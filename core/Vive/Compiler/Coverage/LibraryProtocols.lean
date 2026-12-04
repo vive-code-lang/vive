@@ -2,6 +2,7 @@
 import Vive.Compiler.ProofReport
 import Vive.Compiler.Inspect
 import Vive.Core.Reference.Library.Protocols
+import Vive.C.Sync.Cancel.History
 
 /-! Check source-library protocols in the selected graph. Each
     instance names the body and the bindings to which its claim applies. -/
@@ -25,6 +26,16 @@ private def workerClaim : Client → String
   | .readJoin => "Join consumes its handle on either reply. Success publishes the response's kind and value"
   | .cancelAndJoin => "Both cancellation replies lead to one join of the original handle, which can still supply a read"
   | .readJobs => "The two-job client joins each started handle in start order, including when the second start or first join refuses. Success publishes both corresponding pairs"
+
+private def atomicSupply := [
+  "For the parsed runtime, supply active C definitions accepted by Vive.C.Sync.Atomic.Checked. The modeled primitives execute at a linearized order, with unsigned 64-bit size_t and pointer handles, fresh nonzero allocation or failure, live borrowed handles and representable reference counts"]
+
+private def atomic (op : C.Sync.Atomic.Op) : Details :=
+  let ns := "Vive.C.Sync.Atomic."
+  ⟨[op.symbol],["Public.correct","Checked.refines","Checked.seqCst","Checked.exchange","Checked.final_release"].map (ns ++ ·),
+    ["The source wrapper returns with the status, word slots and state transition of the corresponding parsed atomic C operation. This holds for every admitted input at every sufficiently large instruction budget",
+     "Value accesses use sequential consistency. Each update and strong compare-exchange publishes the previous word. Release frees exactly the last reference"],
+    atomicSupply⟩
 
 private def cancellationClaim : Reference.Library.Cancellation.Operation → String
   | .create => "One atomic creation with initial value zero. Success returns a token with the supplied identity"
@@ -73,9 +84,11 @@ private def details (p : Checked) (instance_ : Instance p q) : Details :=
   | .cancellation op _ =>
     let ns := "Vive.Core.Reference.Library.Cancellation."
     ⟨called,[ns ++ "Operation.recorded",ns ++ "Operation.effect",ns ++ "Uses.history",
-             ns ++ "History.balance",ns ++ "History.monotone",ns ++ "check_after_request"],
-      [cancellationClaim op, "In a sequence of token operations, each reference is accounted for. After a request every surviving clone observes one and its check returns refusal"],
-      ["The logical ABI stages the declared word outputs. For the history claims, the provider implements fresh creation, reference counting and atomic loads and stores in one order. A surviving token addresses the same cell throughout"]⟩
+             ns ++ "History.balance",ns ++ "History.monotone",ns ++ "check_after_request",
+             "Vive.C.Sync.Cancel.correct","Vive.C.Sync.Cancel.Invocations.replay","Vive.C.Sync.Cancel.requested"],
+      [cancellationClaim op, "In a sequence of token operations, each reference is accounted for. After a request every surviving clone observes one and its check returns refusal",
+       "An admitted sequence through the parsed C runtime produces exactly such a registry history, with the corresponding statuses and source frames"],
+      ["The logical ABI stages the declared word outputs. For the history claims, the provider implements fresh creation, reference counting and atomic loads and stores in one order. A surviving token addresses the same cell throughout"] ++ atomicSupply⟩
   | .shared .. => shared p q called
   | .construction .. =>
     ⟨called,["Vive.Core.Reference.Library.Construction.publish_or_discard"],
@@ -269,6 +282,10 @@ def libraryProtocolReports (p : Checked) : List (String × Value) :=
   let rows := p.procs.filterMap fun q =>
     if q.decl.sourceName == "task_group" then some (q,taskGroup p q)
     else if q.decl.sourceName == "task_pair" then some (q,taskPair p q)
+    else if let some op := C.Sync.Atomic.all.find? (C.Sync.Atomic.Public.name · == q.decl.sourceName) then
+      let outcome := if (C.Sync.Atomic.Public.select op p q).isSome then .ok (atomic op)
+        else .error "the atomic wrapper needs the declared raw symbol and matching public and provider slots on both exits"
+      some (q,outcome)
     else if let some s := Reference.Library.BorrowedCallback.select? .weigh src p q then some (q,.ok (borrowed s))
     else if let some s := Reference.Library.BorrowedCallback.select? .read src p q then some (q,.ok (borrowed s))
     else if let some s := Reference.Library.VisitLines.Cancel.select? src p q then some (q,.ok (lineCancel s))

@@ -24,7 +24,7 @@ private def identifier : Tokens → Option (String × Tokens)
   | .name x :: rest => some (x,rest)
   | _ => none
 
-private def prologue (vars : Vars) : Tokens → Option (Option Tail × Tokens)
+def prologue (vars : Vars) : Tokens → Option (Option Tail × Tokens)
   | .name "if" :: .symbol "(" :: ts => do
     let (cond_,.symbol ")" :: .name "return" :: rest) ← Scalar.Parser.expression {} ts | none
     let (symbol,args,.symbol ";" :: rest) ← Scalar.Parser.callHeadWith identifier rest | none
@@ -33,12 +33,12 @@ private def prologue (vars : Vars) : Tokens → Option (Option Tail × Tokens)
   | ts => some (none,ts)
 
 def callable (text : String) :=
-  ((Scalar.Parser.parseWorkerParts declarations prologue labeled text Packed.tokens).filter (uniqueLabels ·.1)).map fun (w,tail) => Callable.mk (proposals w) tail
+  ((Scalar.Parser.readWith prologue declarations contents text id Packed.tokens).filter (uniqueLabels ·.1)).map fun (w,tail) => Callable.mk (proposals w) tail
 
 theorem references (read : callable text = some f) :
     ∃ ts, Packed.tokens text = some ts ∧ f.worker.helpers = Scalar.WordHelper.references ts := by
   obtain ⟨_,hit,rfl⟩ := Option.map_eq_some'.mp read
-  exact Scalar.Parser.helper_referencesParts (Option.filter_eq_some.mp hit).1
+  exact Scalar.Parser.referencesWith (Option.filter_eq_some.mp hit).1
 end Parser
 
 namespace Program

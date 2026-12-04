@@ -246,15 +246,14 @@ private theorem path_order (hit : PlacePath.parse e = some path) :
   rw [←path_coordinates hit]
   cases (term e).coordinates.toList <;> simp [List.any_map,Function.comp_def]
 
-/-- Pure inner subscripts can use a path through projected views.
+/-- Pure inner subscripts can follow a path of projected views or loans.
     Its names and subscripts belong to this exact expression. -/
-theorem view_recorded (parsed : PlacePath.parse e = some (.index path site i fs))
+theorem path_recorded (parsed : PlacePath.parse e = some (.index path site i fs))
     (host : ((hostPath? e).run ctx).run s = .ok (none,next))
     (typed : ((selected? e).run ctx).run next = .ok (some p,begin_))
     (nested : path.coordinates ≠ [] ∨ fs ≠ [])
     (quiet : path.later i = false)
-    (view : p.steps[0]?.any (·.kind == "view"))
-    (ran : ((value e target).run ctx).run s = .ok (dst,out)) : CapturedView e dst out := by
+    (ran : ((value e target).run ctx).run s = .ok (dst,out)) : CapturedPath p.view e dst out := by
   obtain ⟨len,step,last,fields⟩ := selected_fields parsed typed
   have multiple : singleIndex p step = false := by
     simp only [singleIndex,len,fields]
@@ -265,7 +264,16 @@ theorem view_recorded (parsed : PlacePath.parse e = some (.index path site i fs)
   have staged := (path_order parsed).trans quiet
   unfold value at ran
   rw [expr] at ran staged
-  exact selection_view base pos host typed last multiple staged view ran
+  exact selection_path base pos host typed last multiple staged ran
+
+theorem view_recorded (parsed : PlacePath.parse e = some (.index path site i fs))
+    (host : ((hostPath? e).run ctx).run s = .ok (none,next))
+    (typed : ((selected? e).run ctx).run next = .ok (some p,begin_))
+    (nested : path.coordinates ≠ [] ∨ fs ≠ [])
+    (quiet : path.later i = false)
+    (view : p.steps[0]?.any (·.kind == "view"))
+    (ran : ((value e target).run ctx).run s = .ok (dst,out)) : CapturedView e dst out := by
+  simpa [Selected.view,view] using path_recorded parsed host typed nested quiet ran
 
 def replaceCell? (site : Surface.Site) (origin : WrittenStore) : Read Bool := do
   let target := requested origin.target

@@ -9,11 +9,16 @@ open Lexical.Owned.Results (Assumption Contract Format Kind only inspect)
 run_cmd do
   let vector := "../../core/std/owned_vector.vive"
   let tests := "../../surface/tests/"
+  let fields := "host-fields/"
+  let capture := "modules/composition/"
   let host := "host-ordering/algorithm/"
   let repeated := "temporary-words/slot-budget/peer/"
   let nested := "records/owned-wrappers/"
   let examples : List (String × String × String × Bool) := [
     ("collections/counted/candidate.vive",vector,"run",true),
+    (fields ++ "informed/leaf.vive",tests ++ fields ++ "captures/provider.vive","ready",true),
+    (fields ++ "text/accessor.vive",tests ++ fields ++ "text/provider.vive","different",true),
+    (capture ++ "capture.vive",tests ++ capture ++ "host-provider.vive","select",true),
     (repeated ++ "retained-16.vive",tests ++ repeated ++ "provider.vive","run",true),
     (host ++ "source.vive",tests ++ host ++ "provider.vive","run",true),
     (nested ++ "call-returns/source.vive",vector,"wrap",false),

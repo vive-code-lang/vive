@@ -29,6 +29,7 @@ private def streamVerdict {α : Type} [Admission.Origin α] {src : Result α}
   | .ok c =>
     let claim := "ViveProofs.Scheduling.Admission.Dynamic.Certificate"
     object [("status",encode "proved"),("theorem",encode (claim ++ ".results")),("timing",encode (claim ++ ".exact_iff")),
+      ("total",encode (claim ++ ".total_iff")),("divergence",encode (claim ++ ".possible_iff")),
       ("assumptions",encode (inputs nominal c.unrestricted)),("unrestricted",encode c.unrestricted)]
 
 private def verdict {α : Type} [Admission.Origin α] {src : Result α}

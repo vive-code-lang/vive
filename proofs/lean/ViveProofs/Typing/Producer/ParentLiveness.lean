@@ -33,20 +33,20 @@ theorem FormedBody.positioned (ok : FormedBody p q plan) (sent : Issued q c tabl
     cases ins with
     | step op y n =>
       obtain ⟨raw,r,source,rfl,ready,_,ran⟩ := inspected
-      have types := sent.checked_operand (links.operands plan ok.1.1) source fetch ran
+      have types := sent.checked_operand (links.operands plan) source fetch ran
       have allowed : CalleeSignature g (r.operation raw) ∧ NoScopedCopies g (r.operation raw) :=
         of_decide_eq_true (permissions _ _ _ _ fetch)
       obtain ⟨header_,copy⟩ := allowed
       have schema : Schema g := ⟨scope_.signature,scope_.nominals,links.anchors⟩
       have open_ := schema.openFields links.roles types
-      have matched := sent.aggregates (plan:=plan) ok.1.1 links.records
+      have matched := sent.aggregates (plan:=plan) links.origins links.records
       have formed := ready.formed legal
       have use_ : PositionUse g (retire g pt.frame (r.operation raw)) (r.operation raw) :=
         matched.positionUse schema (sent.reuse formed) scope_.protects old.retire types ran (by
           intro n ts args ws eq
           subst raw
           rw [Allocation.map_call] at types ⊢
-          exact links.call_duties sent ok.1.1 formed types ran)
+          exact links.call_duties sent links.origins formed types ran)
       apply follows_position old
       intro outcome
       exact old.retire.advance scope_ header_ homes types use_ open_ copy

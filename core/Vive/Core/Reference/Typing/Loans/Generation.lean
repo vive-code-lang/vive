@@ -90,27 +90,34 @@ theorem Makes.retained (m : Makes op i j path) (rule : Rule g f op) (d : Direct 
   have held := m.live rule.reads
   have free : ¬Changes op j := by
     rintro (issue | bad)
-    · have empty := (rule.creation d read issue).2
+    · have empty := (rule.creation d.independent read issue).2
       obtain ⟨_,at_,ok⟩ := held
       cases Option.some.inj (empty.symm.trans at_)
       contradiction
     cases m <;> simp [Captures,Closes] at bad
   simp only [CallInventory.value_eq_join,physical j (rule.keeps read ran free) ran]
 
-theorem Makes.published (m : Makes op i j path) (rule : Rule g f op) (d : Direct g op)
-    (kind : readType (g.ty i)) (issue : Issues op i) (post : parents (result g f op true) i ≠ []) :
-    parents (result g f op true) i = ((g.roots i).getD (.exact j path)).roots := by
+private theorem unpartitioned (normal : partitioned g op = false) : takeState g f op = .vacant := by
+  have empty : retainedPartition g op = none := by
+    unfold retainedPartition
+    split <;> first | rfl | simp [normal,guard]
+  rw [takeState,empty]
+
+theorem Rule.published (rule : Rule g f op) (normal : Independent g op)
+    (kind : readType (g.ty i)) (issue : Issues op i) (src : writeRoots g op i = some root)
+    (post : parents (result g f op true) i ≠ []) :
+    parents (result g f op true) i = ((g.roots i).getD root).roots := by
   obtain kept | ⟨v,found,edit⟩ := result_at g f op true i
-  · simp [parents,kept,(rule.creation d kind issue).2,SlotState.parents] at post
+  · simp [parents,kept,(rule.creation normal kind issue).2,SlotState.parents] at post
   cases edit with
-  | called | cleanup => cases m
+  | called | cleanup => contradiction
   | clear => simp [parents,found,SlotState.parents] at post
   | take =>
-    have clear : takeState g f op = .vacant := by cases m <;> rfl
+    have clear : takeState g f op = .vacant := unpartitioned (normal kind (.inl issue))
     simp [parents,found,clear,SlotState.parents] at post
   | write =>
     unfold parents
     rw [found]
-    exact write_parents kind m.source
+    exact write_parents kind src
 
 end Vive.Core.Reference.Typed.Loans

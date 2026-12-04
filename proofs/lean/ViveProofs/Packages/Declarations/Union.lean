@@ -81,4 +81,62 @@ theorem merged : unionBy xs key = .ok ys ↔ Consistent key [] xs ∧ ys = order
   change read key xs ⟨#[],{}⟩ = .ok ys ↔ _
   exact loop (by simp [Memory,find])
 
+namespace Directory
+variable {α β σ : Type} {f : α → α} {R : σ → σ → Prop}
+
+def Related (f : α → α) (s t : Std.HashMap String α) := ∀ n : String, t[n]? = (s[n]?).map f
+
+theorem Related.empty : Related f {} {} := by intro k; simp
+theorem Related.insert (ok : Related f s t) (n : String) (x : α) : Related f (s.insert n x) (t.insert n (f x)) := by
+  intro k
+  rw [Std.HashMap.getElem?_insert,Std.HashMap.getElem?_insert]
+  split
+  · rfl
+  · exact ok k
+
+def Moves (R : σ → σ → Prop) (a b : Result (ForInStep σ)) :=
+  (∃ e, a = .error e ∧ b = .error e) ∨ (∃ s t, a = .ok (.yield s) ∧ b = .ok (.yield t) ∧ R s t)
+
+theorem scan (step : α → σ → Result (ForInStep σ)) (move : ∀ a s t, R s t → Moves R (step a s) (step (f a) t))
+    (finish : σ → Result β) (g : β → β) (last : ∀ s t, R s t → finish t = (finish s).map g)
+    (xs : List α) (ok : R s t) :
+    (forIn (xs.map f) t step >>= finish) = (forIn xs s step >>= finish).map g := by
+  induction xs generalizing s t with
+  | nil => exact last _ _ ok
+  | cons a xs ih =>
+    rw [List.map_cons,List.forIn_cons,List.forIn_cons]
+    rcases move a _ _ ok with ⟨_,h,k⟩ | ⟨_,_,h,k,next⟩
+    · rw [h,k]; rfl
+    · rw [h,k]; exact ih next
+
+end Directory
+
+open Directory
+variable {f : α → α}
+
+private def Match (f : α → α) (s t : State α) := t.fst = s.fst.map f ∧ Related f s.snd t.snd
+
+private theorem move (named : ∀ x, key (f x) = key x) (wire : ∀ x, toJson (f x) = toJson x)
+    (a : α) (s t : State α) (ok : Match f s t) : Moves (Match f) (next key a s) (next key (f a) t) := by
+  simp only [next,named,ok.2 (key a)]
+  cases s.snd[key a]? with
+  | none =>
+    right
+    refine ⟨_,_,rfl,rfl,?_,?_⟩
+    · simp [put,ok.1]
+    · simp only [put,named]; exact ok.2.insert _ _
+  | some b =>
+    rw [show Option.map f (some b) = some (f b) from rfl]
+    simp only [wire b,wire a]
+    split
+    · exact .inr ⟨_,_,rfl,rfl,ok⟩
+    · exact .inl ⟨_,rfl,rfl⟩
+
+theorem transport_rows (named : ∀ x, key (f x) = key x) (wire : ∀ x, toJson (f x) = toJson x) (xs : List α) :
+    unionBy (xs.map f) key = (unionBy xs key).map (List.map f) := by
+  let last := fun s : State α => (Except.ok s.fst.toList : Result (List α))
+  have eq := scan (next key) (move named wire) last (List.map f) (by
+    intro s t h; simp only [last,h.1,Array.toList_map]; rfl) xs (s := ⟨#[],{}⟩) (t := ⟨#[],{}⟩) ⟨rfl,.empty⟩
+  exact eq
+
 end ViveProofs.Packages.Declarations

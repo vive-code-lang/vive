@@ -21,8 +21,8 @@ inductive Rule (all : List (Member p u)) (f : Member p u) (pc : Nat) : Instr →
   | access (ok : Locals.Rule (f.scope (alignments all)) op (C.label y) (C.label n) b)
       (next : retains all f pc (.step op y n)) : Rule all f pc (.step op y n) (.local_ b)
   | atom (next : retains all f pc i) (ok : Machine.Rule f.proc pc (f.scope (alignments all)) i b) : Rule all f pc i (.atom b)
-  | call {site : C.Objects.Group.Invocation} (g : Member p u) (known : g ∈ all) (pass : Edge f g (alignments all) site args y n) (safe : pass.permits pc) :
-      Rule all f pc (.step (.call g.key.1 [] args []) y n) (.call site g.worker.signed)
+  | call {site : C.Objects.Group.Invocation} (g : Member p u) (known : g ∈ all) (pass : Edge f g (alignments all) site args ws y n) (safe : pass.permits pc) :
+      Rule all f pc (.step (.call g.key.1 [] args ws) y n) (.call site g.worker.signed)
 
 private def ordinary (all : List (Member p u)) (f : Member p u) (analysis : Machine.Analysis f.proc)
     (pc : Nat) (ins : Instr) (body : Statement) : Result (PLift (Rule all f pc ins body)) :=
@@ -40,11 +40,11 @@ private def ordinary (all : List (Member p u)) (f : Member p u) (analysis : Mach
       | some ok => .ok ⟨.atom next ok.down⟩
       | none => .error "C instruction differs from the source"
     else .error "missing local pointer provenance"
-  | .call site mode,.step (.call name [] args []) y n =>
+  | .call site mode,.step (.call name [] args ws) y n =>
     match found : all.find? (·.key == (name,site.symbol)) with
     | none => .error s!"missing callee {site.symbol}"
     | some g => do
-      let pass ← edge f g (alignments all) site args y n
+      let pass ← edge f g (alignments all) site args ws y n
       have eq : g.key = (name,site.symbol) := by simpa using List.find?_some found
       have id : g.key.1 = name := congrArg Prod.fst eq
       if safe : pass.permits pc then

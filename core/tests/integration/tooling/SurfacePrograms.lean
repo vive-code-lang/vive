@@ -132,8 +132,9 @@ fn lookup val items:slice.Row val index -> result
 /-- A specialized view may change its shape, but must use the geometry
     of the instantiated type. Leave all names and types intact. -/
 private def misplace : Instr → Instr
-  | .step (.object (.view v s x n shape)) y z =>
-    .step (.object (.view v s x n {shape with offsets := shape.offsets.reverse})) y z
+  | .step (.object (.view v s x n opening)) y z =>
+    let layout := {opening.layout with offsets := opening.layout.offsets.reverse}
+    .step (.object (.view v s x n {opening with layout})) y z
   | ins => ins
 
 private def specialized : IO Unit := do

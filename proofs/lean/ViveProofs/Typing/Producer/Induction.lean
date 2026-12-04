@@ -71,7 +71,7 @@ theorem FormedBody.maintains (ok : FormedBody p q plan) (made : Issued q c t) (l
   have start : ∀ s, c.slots.mapM (Check.entrySlot c.scope.decl) = .ok s → good 0 s := by
     intro s init
     obtain ⟨v,here,_⟩ := best.1.entry links.graph.entry
-    rw [made.start ok.1.1 init (p:=p) (plan:=plan)]
+    rw [made.start links.origins init (p:=p) (plan:=plan)]
     exact ⟨⟨links.graph.entry,by simp [here],ok.2.1,.start⟩,rule.start⟩
   exact (made.recorded.trace.establishes holds start hit).2
 

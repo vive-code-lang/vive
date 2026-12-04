@@ -12,7 +12,7 @@ open Physical (Present)
 def Grounded (s : Scope) (units : Forwarding.Units) := ∀ p d fn toks, Present units p d → d.value = .function fn →
   Promise s d.name.text toks → Witness units d.name.text toks
 
-private theorem before (b : Physical.Batch s hdr us ds st ys) (mem : Present ys p d) :
+theorem before (b : Physical.Batch s hdr us ds st ys) (mem : Present ys p d) :
     ∃ original, Present us p original ∧ forwardedDecl st original = d := by
   obtain ⟨u,unit,decl⟩ := mem
   rw [b.installed] at unit

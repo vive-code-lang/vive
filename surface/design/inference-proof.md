@@ -752,6 +752,27 @@ needed for the converse and the permutation theorem.
 [Decision and permutation](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Decision.lean) ·
 [Frontend result](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Frontend.lean)
 
+### Written public signatures
+
+`Persistence.Written.checkPrepared_row` covers each emitted
+function under a distinct source name outside the instance
+namespace. Its parameter labels and every explicitly written
+parameter type agree with the resolved declaration. The result
+agrees whenever the declaration supplies its own result or the
+environment supplies one. This applies independently at each
+position, including in declarations with other omitted types.
+It covers all bodies accepted by the compiler.
+
+For fully annotated signatures, `Written.Matches.exact` gives
+the entire ordered parameter and result contract. It uses the
+resolved mode for each input, including mutable byte views.
+`Written.restored` establishes the position facts for every
+linked declaration and every emitted row of that name in an
+ordinary restored graph. `Written.Registry.header` equates the
+resulting table entry with the resolved written header.
+[Positional types](../../proofs/lean/ViveProofs/Inference/Persistence/Written/Contract.lean) ·
+[Restored declarations](../../proofs/lean/ViveProofs/Inference/Persistence/Written.lean)
+
 ## Solver theorems
 
 The [equality engine](../../core/Vive/Surface/Elaboration/Unification.lean)
@@ -1051,6 +1072,23 @@ results in the compiler’s retained source index.
 [Checked permission](../../proofs/lean/ViveProofs/Effects/Package/Grants/Pipeline.lean) ·
 [External signatures](../../proofs/lean/ViveProofs/Effects/Environment/Entry.lean) ·
 [Registry and index](../../proofs/lean/ViveProofs/Effects/Package/Grants/Registry.lean)
+
+For documents built from source, `Grants.input_masks` and
+`Grants.index_masks` identify the complete effect array in each
+installed public signature. It equals the header’s array of names,
+either `[]` or `["spawn"]`. The premise `FromSource` describes a
+finite graph of successful package builds. Each dependency document
+comes from a producer whose own inputs satisfy the same condition.
+The proof follows each public header to its parsed terminal,
+through physical implementation selection, logical publication
+and archive decoding. `Consumer.package_masks` then compares two
+actual builds. When the consumer loads the emitted module document
+at its external origin, both final registries install the same
+array at the same physical key. This requires only the member’s
+own document to match in the consumer.
+[Source documents](../../proofs/lean/ViveProofs/Effects/Package/Grants/Emitted.lean) ·
+[Installed arrays](../../proofs/lean/ViveProofs/Effects/Package/Grants/Masks.lean) ·
+[Consumer arrays](../../proofs/lean/ViveProofs/Effects/Package/Consumer/Masks.lean)
 
 An exact local module name has priority over a generated package
 qualifier. In a package named `owner`, the declared modules `owner.a`

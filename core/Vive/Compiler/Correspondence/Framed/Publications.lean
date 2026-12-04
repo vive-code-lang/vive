@@ -3,6 +3,7 @@ import Vive.Compiler.Correspondence.Framed.Published
 import Vive.Compiler.Correspondence.Framed.LoanOrder
 import Vive.Compiler.Correspondence.Framed.Windows.Check
 import Vive.Compiler.Correspondence.Framed.Indexed.Views.Check
+import Vive.Compiler.Correspondence.Framed.Indexed.Residents.Check
 import Vive.Compiler.Correspondence.Framed.Indexed.Cells.Code
 import Vive.Compiler.Correspondence.Framed.Choices
 import Vive.Compiler.Correspondence.Framed.Membership.Checks
@@ -112,6 +113,7 @@ structure Properties (b : Body src ctx g q) : Prop where
   loans : ∀ p, readProgram src q.decl.origin = .ok p → LoanOrder.Valid b.script p.calls.toList
   lookup : ∀ p, readProgram src q.decl.origin = .ok p → ∀ x ∈ p.lookups.toList, x.Valid (Frame.Expansion.source b) q
   projected : ∀ p, readProgram src q.decl.origin = .ok p → ∀ x ∈ p.views.toList, x.Valid (Frame.Expansion.source b) q
+  residents : ∀ p, readProgram src q.decl.origin = .ok p → ∀ x ∈ p.residentReads.toList, x.Valid (Frame.Expansion.source b) q
   stores : ∀ p, readProgram src q.decl.origin = .ok p → ∀ w ∈ p.stores.toList, w.Valid (Frame.Expansion.source b) q
   windows : ∀ p, readProgram src q.decl.origin = .ok p → ∀ i ∈ p.windows.toList, i.Valid src (Frame.Expansion.source b) q
   conditions : ∀ p, readProgram src q.decl.origin = .ok p → ∀ i ∈ p.conditions.toList, i.Checked (Frame.Expansion.source b)
@@ -155,6 +157,7 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
     let sites := Thunk.mk fun _ => Indexed.sites (Frame.Expansion.source body) q
     let lookup ← Indexed.Cells.all (Frame.Expansion.source body) q sites plan.lookups.toList
     let projected ← Indexed.Views.all (Frame.Expansion.source body) q sites plan.views.toList
+    let residents ← Indexed.Residents.all (Frame.Expansion.source body) q sites plan.residentReads.toList
     let stores ← Indexed.all (Frame.Expansion.source body) q plan.stores.toList sites
     let windows ← Windows.all src (Frame.Expansion.source body) q plan.windows.toList
     let tests ← Condition.all (Frame.Expansion.source body) plan.conditions.toList
@@ -173,6 +176,9 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
         intro p eq
         cases Except.ok.inj (read.symm.trans eq)
         exact projected.down,by
+        intro p eq
+        cases Except.ok.inj (read.symm.trans eq)
+        exact residents.down,by
         intro p eq
         cases Except.ok.inj (read.symm.trans eq)
         exact stores.down,by
