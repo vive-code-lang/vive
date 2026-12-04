@@ -312,6 +312,8 @@ A logical count loop evaluates its bounds once from left to right. In `for j in 
 
 In a logical procedure, `for i, item in rows` runs `for i in 0..rows.len` with `item := rows[i]` at the start of each iteration. Use a named collection or field with both a length and a checked value read. The two local names can shadow outer bindings. They must differ from each other and from the root collection name. The length is captured once. Each read copies the current element before the body runs. Changing `item` leaves the collection untouched. Write back explicitly with `rows[i] = item` when the collection is mutable. A later read sees earlier writes, and a refused read preserves them.
 
+On a named `view<T>` or `mutview<T>` place, `rows.stride` is the native object size of `T` in bytes, including padding. It is constant after type specialization and available before opening the view. A record field named `stride` retains its ordinary meaning. [Borrowing a whole byte region](../../core/std/primitives.md#work-with-strided-rows)
+
 For a fixed byte layout such as `for i, value in data.u24be`, the count is `data.len / 3` and the read is `data.u24be[i * 3]`. The index counts complete cells from zero. Any trailing partial cell stays unread. A declared field with the same name takes precedence over a layout. [Worked example](../../core/tests/integration/source_forms/logical_calls.py)
 
 An advancing field write also captures the cursor before it evaluates the value. If `pos` is 1, `write lane[edit pos] u8(tick(edit pos)?)` writes byte 1 at offset 1, then advances the saved cursor to 2. The edit inside `tick` precedes the write. [Native case](../../core/tests/integration/source_forms/logical_calls.py)

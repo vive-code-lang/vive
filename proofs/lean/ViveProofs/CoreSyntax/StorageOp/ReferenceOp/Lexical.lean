@@ -15,10 +15,16 @@ private theorem borrow (names : Names s) (fields : FieldsNamed rs) (h : Borrow r
 
 private theorem read (names : Names s) (fields : FieldsNamed rs) (h : Read rs s a b keys op) :
     Operands "read.place" (a::b::keys) := by
-  obtain ⟨i,src,q|copy⟩ := h
+  obtain ⟨i,src,q|stride|copy⟩ := h
   · obtain ⟨key,_,rfl,measure,_,dst,_⟩ := q
     have name : ∀ n ∈ [key], Header.Name n := by simpa using measure.keyName
     exact ⟨names.typed dst,place names src,name⟩
+  · obtain ⟨rfl,_,_,_,_,_,_,_,dst,_⟩ := stride
+    refine ⟨names.typed dst,place names src,?_⟩
+    change ∀ n ∈ ["stride"], Header.Name n
+    simp only [List.mem_singleton,forall_eq]
+    unfold Header.Name Grammar.Lexical.Name Grammar.Lexical.Subsequent Grammar.Lexical.Initial
+    dsimp; decide
   · obtain ⟨_,_,route,_,_,dst,_⟩ := copy
     exact ⟨names.typed dst,place names src,Fields.Route.names fields route⟩
 

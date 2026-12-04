@@ -15,6 +15,11 @@ ties `rows` to the actual input, including through a type alias.
 
 For a byte parent, `first` is a **byte offset** and `count` is an **element count**. The region must fit. If it is nonempty, the address `base + first` must satisfy the alignment of `T`. The mutable view requires exclusive access. While it is live, the parent cannot read or write the borrowed bytes.
 
+Use [`byte_view<T>` or `byte_view_mut<T>`](../../../std/byte_views.vive)
+to borrow an entire region of complete native objects. For example,
+`rows = byte_view_mut<FrameRow>(data)?` in [`snapshot`](access.vive)
+needs no handwritten element size. A partial last row refuses.
+
 With a `view<T>` or `mutview<T>` parent, `view.open` takes both `first`
 and `count` in **elements of T**. A fresh Surface local inherits the
 parent’s type and access. Declare a `view<T>` child explicitly to borrow
