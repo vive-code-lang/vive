@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Expressions.Resources.Protocol
+import ViveProofs.Expressions.Resources.Interactions
 import ViveProofs.Expressions.Clients
 
 /-! Use captured source documents and import bindings to interpret an
@@ -7,7 +7,10 @@ import ViveProofs.Expressions.Clients
     Reference worker have identical ordinary outputs, public grants,
     final memory and host state, and equivalent divergence. A protocol
     certificate also matches faults and blocked calls under the input
-    roles and native contracts of the captured documents. -/
+    roles and native contracts of the captured documents.
+    `Interactions.history_iff` preserves each complete native
+    history on a divergent invocation, including operations
+    reached inside its supplied framed helpers. -/
 namespace ViveProofs.Expressions.Resources
 open Vive.Core Vive.Compiler.Correspondence
 

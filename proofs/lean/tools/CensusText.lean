@@ -156,10 +156,11 @@ abbrev Probe (p : Checked) := (key : String) → Selection p key → String → 
 
 private def observations (c : Resources.Certificate text built name key) : Claim :=
   let attrs := match c.protocol with
-    | .error e => [("protocolUnsupported",encode e)]
+    | .error e => [("protocolUnsupported",encode e),("historyTheorem",encode "ViveProofs.Expressions.Resources.Interactions.compiled_iff")]
     | .ok _ =>
       let exact_ := if c.inert then [("faultMemoryTheorem",encode "ViveProofs.Expressions.Resources.Protocol.incident_iff")] else []
       [("protocolTheorem",encode "ViveProofs.Expressions.Resources.Protocol.compiled_iff"),
+       ("historyTheorem",encode "ViveProofs.Expressions.Resources.Interactions.history_iff"),
        ("protocolInputs",encode "ViveProofs.Expressions.Resources.Text.accepts")] ++ exact_
   {resource with result := "Resources.Certificate.diverges_iff", attributes := attrs}
 
