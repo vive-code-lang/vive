@@ -22,19 +22,20 @@ def memo (names : List String) (f : Names permit) : Names permit :=
     | some result => result.get
     | none => f n
 
-private def one (p : Program) (safe : String → Prop) (ok : Names (AllowsCall p safe)) (name : String) :
-    Result (PLift (Settled p safe name)) := do
+private def one (p : Program) (safe : String → Prop) (law : Law) (header : Header (rules p safe law))
+    (ok : Names (AllowsCall p safe law)) (name : String) :
+    Result (PLift (FiniteUsing p safe law name)) := do
   match h : p.scripts name with
   | none => throw s!"missing lexical protocol for '{name}'"
   | some s =>
-    let ⟨proof⟩ ← (analyze decideHeader ok (p.contracts name) s).mapError fun why => s!"{name}: {why}"
-    return ⟨settled (body := s.protocol (p.contracts name)) (by simp [Program.plan,h]) (proof none)⟩
+    let ⟨proof⟩ ← (analyze header ok (p.contracts name) s).mapError fun why => s!"{name}: {why}"
+    return ⟨finiteUsing (body := s.protocol (p.contracts name)) (by simp [Program.plan,h]) (proof none)⟩
 
-def hierarchy (p : Program) (keys : List String) (suppliers : Names safe) : Nat → Names (Settled p safe)
+def hierarchy (p : Program) (law : Law) (header : Header (rules p safe law)) (keys : List String) (suppliers : Names safe) : Nat → Names (FiniteUsing p safe law)
   | 0 => fun name => .error s!"call depth exhausted at '{name}'"
   | depth+1 =>
-    let prior := Thunk.mk fun _ => hierarchy p keys suppliers depth
-    memo keys <| one p safe fun name => do
+    let prior := Thunk.mk fun _ => hierarchy p law header keys suppliers depth
+    memo keys <| one p safe law header fun name => do
       match own : p.definition name with
       | none =>
         let ⟨ok⟩ ← suppliers name
@@ -43,8 +44,12 @@ def hierarchy (p : Program) (keys : List String) (suppliers : Names safe) : Nat 
         let ⟨ok⟩ ← prior.get name
         return ⟨fun _ => ok,(by simp [own])⟩
 
-def check (p : Program) (keys : List String) (suppliers : Names safe) :=
-  hierarchy p keys suppliers (keys.length+1)
+def under (p : Program) (keys : List String) (suppliers : Names safe) (law : Law) (header : Header (rules p safe law)) :=
+  hierarchy p law header keys suppliers (keys.length+1)
+
+def check (p : Program) (keys : List String) (suppliers : Names safe) : Names (Settled p safe) :=
+  let options := under p keys suppliers anyReply decideHeader
+  fun n => (options n).map (fun ⟨ok⟩ => ⟨ok.settled⟩)
 
 def intrinsic (p : Program) (keys : List String) := check p keys (safe := fun _ => True) (fun _ => .ok ⟨True.intro⟩)
 
