@@ -18,13 +18,18 @@ theorem Prepared.produced (prep : Prepared p name g proc) (lib : Execution.Speci
   exact Execution.Assembly.issued lib source forms lower fragment ordinary prep.resolved
     (Typed.Internal.of_closed prep.closed _ (findDecl?_member prep.resolved).1)
 
-theorem Prepared.compiled (prep : Prepared p name g proc) (lib : Execution.Specialization.Library)
+theorem Prepared.fromFiles (prep : Prepared p name g proc) (lib : Execution.Specialization.Library)
     (src : Vive.Compiler.fromFiles files = .ok p) (fragment : Fragment g)
-    (tags : Typed.WordTags g.records) (ordinary : Typed.Unscheduled g) : ∃ n, Serial g name n := by
+    (ordinary : Typed.Unscheduled g) : ∃ n, Produced g name n := by
   have forms := Vive.Compiler.file_forms src
   obtain ⟨_,_,src⟩ := Result.bind_ok src
   obtain ⟨_,_,checked⟩ := Result.bind_ok src
-  obtain ⟨n,h⟩ := prep.produced lib (.of_check checked) forms fragment ordinary
+  exact prep.produced lib (.of_check checked) forms fragment ordinary
+
+theorem Prepared.compiled (prep : Prepared p name g proc) (lib : Execution.Specialization.Library)
+    (src : Vive.Compiler.fromFiles files = .ok p) (fragment : Fragment g)
+    (tags : Typed.WordTags g.records) (ordinary : Typed.Unscheduled g) : ∃ n, Serial g name n := by
+  obtain ⟨n,h⟩ := prep.fromFiles lib src fragment ordinary
   exact ⟨n,.image h.image h.typed tags ordinary⟩
 
 /-- On data of the declared input types, every fuel and allocation
