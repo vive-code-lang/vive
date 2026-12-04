@@ -125,7 +125,14 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
   let pairs := resultRows.foldl (fun n row => n + row.2.length) 0 +
     rows.foldl (fun n row => n + results.length + row.2.length) 0
   let slices := views.filter (fun (s,_) => s.ty == .slice .bytes)
-  if !slices.isEmpty || (regions.length ≥ 2 && pairs > regions.length + results.length) then
+  let forRows := fun (checks : String → List String) => slices.flatMap fun (_,i) =>
+    let extent := s!"p{i}[at].data, p{i}[at].len"
+    [s!"  for (size_t at = 0; at < n{i}; ++at) " ++ "{"] ++ checks extent ++ ["  }"]
+  -- Across rows, reuse the endpoints of edited regions. If only fixed-size
+  -- results can alias a row, keep their widths constant in the overlap test.
+  let reuse := if slices.isEmpty then regions.length ≥ 2 && pairs > regions.length + results.length
+    else regions.any Prod.fst
+  if reuse then
     let rangeName := fun name => "range_" ++ name
     let openRange := fun name extent =>
       let r := rangeName name
@@ -143,15 +150,10 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
         prior.map fun (_, j) => checkPair name (viewName j)
     let flat := spanSizes ++ wordChecks ++ inputChecks
     if slices.isEmpty then return flat
-    -- Open each writable range once, then compare every nested view against it.
     let writes := results ++ regions.zipIdx.filterMap fun (r,i) =>
       if r.1 then some (viewName i) else none
-    let nested := slices.flatMap fun (_,i) =>
-      let extent := s!"p{i}[at].data, p{i}[at].len"
-      let checks := openRange "row" extent ++ writes.map (checkPair "row")
-      [s!"  for (size_t at = 0; at < n{i}; ++at) " ++ "{"] ++
-        checks.map ("  " ++ ·) ++ ["  }"]
-    return flat ++ nested
+    return flat ++ forRows fun extent =>
+      (openRange "row" extent ++ writes.map (checkPair "row")).map ("  " ++ ·)
   let viewGuards := fun (outRanges : List String) => Id.run do
     let checks := spanSizes ++ rows.flatMap fun ((_, r), partners) =>
       let bounds := invalid r :: outRanges.map (overlaps r)
@@ -164,6 +166,9 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
   let guards := resultRows.flatMap fun (n, rest) =>
     reject (invalid (wordRange n)) :: rest.map (fun b => reject (overlaps (wordRange n) (wordRange b)))
   let separate := guards ++ viewGuards (results.map wordRange)
+  unless slices.isEmpty do
+    return separate ++ forRows fun extent =>
+      [reject (String.intercalate " || " (invalid extent :: results.map (overlaps extent ∘ wordRange)))]
   let [_] := regions | return separate
   if !wordResults || results.length < 3 then return separate
   let some bytes := byteExtent? (8 * results.length) | return separate
@@ -478,10 +483,11 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     rules. Only flat address ranges can be reused across calls. -/
 def companion (form : Form) (m : Module) (proc : CheckedProc) (symbol : String)
     (protectCancellation : Bool) (invalidInputs : List String) : Result (String × String) := do
-  if proc.decl.args.any (fun s => s.ty matches .owner | .host _) then
-    throw s!"{symbol}: copied owners and host views cannot use a call site or bound call"
-  if form == .site && proc.decl.args.any (·.ty == .slice .bytes) then
-    throw s!"{symbol}: a call site requires flat borrowed inputs. Bind a stable descriptor table or use the ordinary entry."
+  if proc.decl.args.any (fun s => (s.ty matches .owner | .host _) ||
+      (form == .site && s.ty == .slice .bytes)) then
+    let reason := if form == .site then "a call site requires flat borrowed inputs"
+      else "a bound call cannot retain a copied owner or host view"
+    throw s!"{symbol}: {reason}"
   let w ← exportWrapper m proc symbol protectCancellation false false
     (invalidInputs := invalidInputs) (form := form)
   return (w.code, w.publicHeader)
