@@ -34,6 +34,7 @@ inductive Choice (root : String) (f : Member p texts) : Instr → C.Views.Block 
       (view : Accessible f s.limits) : Choice root f (.step (.cmp .lt (.reg i) (.reg j)) y n) (.tiled s) s.loop.gate.edges
   | bounded (h : BoundedCheck f d i j) : Choice root f (.step (.cmp .lt (.reg i) (.reg j)) y n) (.bounded d) d.edges
 
+  | memmove (check : FullCopy f plan i) : Choice root f (.step (.cmp .eq (.reg i) z) y n) (.memmove plan) plan.edges
   | relocate (check : Relocation f plan i) : Choice root f (.step (.cmp .eq (.reg i) z) y n) (.relocate plan)
       ⟨plan.fallback,plan.fallback⟩
   | capacity (count : ready f.worker.vars (.step (.cmp op a (.reg j)) y n) c.trip.count)
@@ -57,6 +58,8 @@ def choice? (root : String) (f : Member p texts) (ins : Instr) (b : C.Views.Bloc
   | .step (.cmp .lt (.reg i) (.reg j)) ..,.bounded d => do
     let ok ← boundedCheck? f d i j
     return ⟨_,.bounded ok⟩
+  | .step (.cmp .eq (.reg i) _) ..,.memmove plan => do
+    return ⟨_,.memmove (← fullCopy? f plan i)⟩
   | .step (.cmp .eq (.reg i) _) ..,.relocate plan => do
     return ⟨_,.relocate (← relocation? f plan i)⟩
   | .step (.cmp op a (.reg j)) y n,.capacity c => do
