@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.PlaceKeys
 import Vive.Core.IR.Operands
 import Vive.Core.Loans
 
@@ -18,72 +19,33 @@ def partition (slot : Nat → Slot) (root : Nat) (members : List Nat) : Bool :=
     owners.mergeSort (fun a b => compare addresses[a]! addresses[b]! != .lt)
   else owners
 
-/-- Containment in the projection forest is exactly ancestor/descendant overlap. -/
-structure Places where
-  first : Array Nat
-  stop : Array Nat
-
-def Places.ofSlots (slots : Array Slot) : Option Places := Id.run do
-  unless slots.any (·.placeHome.isSome) do return none
-  let mut children := Array.replicate slots.size ([] : List Nat)
-  let mut work := []
-  for (s,i) in slots.toList.zipIdx do
-    if let some (parent,_) := s.placeHome then
-      children := children.modify parent (i :: ·)
-    else work := (i,false) :: work
-  let mut order := 0
-  let mut first := Array.replicate slots.size 0
-  let mut stop := Array.replicate slots.size 0
-  while true do
-    let (i,leaving) :: rest := work | break
-    if leaving then
-      stop := stop.set! i order
-      work := rest
-    else
-      first := first.set! i order
-      order := order+1
-      work := children[i]!.foldl (fun xs c => (c,false) :: xs) ((i,true) :: rest)
-  return some ⟨first,stop⟩
-
-private def Places.overlaps (ps : Places) (a b : Nat) : Bool :=
-  a != b && ps.first[a]! < ps.stop[b]! && ps.first[b]! < ps.stop[a]!
-
-/-- Active loan counts by root. A preorder index locates a live descendant,
-    and endpoint deltas count live strict ancestors of a projected place. -/
+/-- Root multiplicities serve exact and mutable loan checks. The
+    place tables count loans at a label and beneath a prefix. -/
 structure PlaceLoans where
   roots : Std.HashMap Nat Nat := {}
   mutableRoots : Std.HashMap Nat Nat := {}
-  descendants : Std.TreeSet Nat := {}
-  ancestors : Std.HashMap Nat Int := {}
+  homes : Std.HashMap Nat Nat := {}
+  subtrees : Std.HashMap Nat Nat := {}
   deriving Inhabited
 
 def PlaceLoans.adjust (counts : Std.HashMap Nat Nat) (root : Nat) (add : Bool) :=
   let n := counts.getD root 0
   if add then counts.insert root (n+1) else if n ≤ 1 then counts.erase root else counts.insert root (n-1)
 
-private def endpoint (tree : Std.HashMap Nat Int) (rank stop : Nat) (by_ : Int) := Id.run do
-  let mut i := rank+1
-  let mut tree := tree
-  while i ≤ stop do
-    let next := tree.getD i 0 + by_
-    tree := if next == 0 then tree.erase i else tree.insert i next
-    i := i + (i - (i &&& (i-1)))
-  return tree
+def PlaceLoans.adjustAll (counts : Std.HashMap Nat Nat) (keys : List Nat) (add : Bool) :=
+  keys.foldl (fun table key => adjust table key add) counts
 
 def PlaceLoans.change (loans : PlaceLoans) (places : Option Places) (slot : Slot)
-    (parent : Nat) (add : Bool) : PlaceLoans := Id.run do
-  let prior := loans.roots.contains parent
+    (parent : Nat) (add : Bool) : PlaceLoans :=
   let roots := adjust loans.roots parent add
   let mutableRoots := if slot.ty.isExclusiveView then adjust loans.mutableRoots parent add else loans.mutableRoots
-  let mut loans := {loans with roots,mutableRoots}
-  let some ps := places | return loans
-  unless prior != roots.contains parent do return loans
-  let first := ps.first[parent]!
-  let stop := ps.stop[parent]!
-  let descendants := if add then loans.descendants.insert first else loans.descendants.erase first
-  let delta : Int := if add then 1 else -1
-  let ancestors := endpoint (endpoint loans.ancestors (first+1) ps.first.size delta) stop ps.first.size (-delta)
-  return {loans with descendants,ancestors}
+  match places with
+  | none => {loans with roots,mutableRoots}
+  | some ps =>
+    let path := ps.path parent
+    let homes := adjust loans.homes path.head! add
+    let subtrees := adjustAll loans.subtrees path add
+    {roots,mutableRoots,homes,subtrees}
 
 def PlaceLoans.ofState (places : Option Places) (slots : Array Slot) (state : Array SlotState) : PlaceLoans := Id.run do
   let mut loans : PlaceLoans := {}
@@ -110,15 +72,12 @@ def PlaceLoans.after (loans : PlaceLoans) (places : Option Places) (slots : Arra
     for parent in value.parents do loans := loans.change places slots[i]! parent true
   return loans
 
-private def PlaceLoans.overlaps (loans : PlaceLoans) (ps : Places) (i : Nat) : Bool := Id.run do
-  let start := ps.first[i]!
-  if (loans.descendants.getGT? start).any (· < ps.stop[i]!) then return true
-  let mut k := start+1
-  let mut count := 0
-  while k != 0 do
-    count := count + loans.ancestors.getD k 0
-    k := k &&& (k-1)
-  return count > 0
+/-- Only a strict ancestor or a different active slot at or below
+    this location can cause an overlap. Confirm candidates against
+    their full addresses when reporting a loan conflict. -/
+def PlaceLoans.overlaps (loans : PlaceLoans) (ps : Places) (i : Nat) : Bool :=
+  let path := ps.path i
+  loans.subtrees.getD path.head! 0 > loans.roots.getD i 0 || path.tail.any loans.homes.contains
 
 /-- Fixed inputs shared across an entire procedure's ownership transfers. -/
 structure TransferScope where
@@ -141,20 +100,31 @@ def TransferScope.loanNote (scope : TransferScope) (pc : Nat) (states : Array Sl
     if blocks i states[i] then return scope.finishLoan pc i
   return ""
 
+def inPlace (slot : Nat → Slot) : Op → Bool
+  | .pack root fields | .unpack root fields => partition slot root fields
+  | _ => false
+
+def placeOperands (op : Op) := op.foldOperands [] (fun xs role i => (role,i) :: xs) (fun xs _ => xs)
+
+def checkPlaceLoan (scope : TransferScope) (pc : Nat) (ps : Places)
+    (states : Array SlotState) (loans : PlaceLoans) (i : Nat) : Result Unit := do
+  if loans.overlaps ps i then
+    if let some holder := states.findIdx? (fun s => s.parents.any (ps.overlaps i)) then
+      let other := (states[holder]!.parents.find? (ps.overlaps i)).get!
+      throw s!"'{(scope.slot i).name}' overlaps a live loan of '{(scope.slot other).name}'{scope.finishLoan pc holder}"
+
+def checkPlaceOperands (scope : TransferScope) (ps : Places) (touched : List (IR.Role × Nat)) (i : Nat) : Result Unit :=
+  match touched.find? (fun (_,j) => ps.overlaps i j) with
+  | some (_,other) => .error s!"overlapping places '{(scope.slot i).name}' and '{(scope.slot other).name}'"
+  | none => .ok ()
+
 def checkPlaceAccess (scope : TransferScope) (pc : Nat) (ps : Places)
     (states : Array SlotState) (loans : PlaceLoans) (op : Op) : Result Unit := do
-  match op with
-  | .pack root fields | .unpack root fields => if partition scope.slot root fields then return
-  | _ => pure ()
-  let touched := op.foldOperands [] (fun xs role i => (role,i) :: xs) (fun xs _ => xs)
+  if inPlace scope.slot op then return
+  let touched := placeOperands op
   for (role,i) in touched do
     if role matches .read | .address then continue
-    if loans.overlaps ps i then
-      for h : holder in [:states.size] do
-        if let some other := states[holder].parents.find? (ps.overlaps i) then
-          throw s!"'{(scope.slot i).name}' overlaps a live loan of '{(scope.slot other).name}'{scope.finishLoan pc holder}"
-    if let some (_,other) := touched.find? (fun (_,j) => ps.overlaps i j) then
-      throw s!"overlapping places '{(scope.slot i).name}' and '{(scope.slot other).name}'"
-
+    checkPlaceLoan scope pc ps states loans i
+    checkPlaceOperands scope ps touched i
 
 end Vive.Core.Check

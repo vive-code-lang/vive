@@ -11,7 +11,7 @@ def reads (op : Op) := op.foldOperands [] (fun xs role i => match role with
   | .read | .update | .address | .actual => i :: xs
   | _ => xs) (fun xs _ => xs)
 
-def guarded (c : Config) (op : Op) := c.mutableWindows && !(op matches .returnOctets .. | .object (.restore ..))
+def guarded (op : Op) := !(op matches .returnOctets .. | .object (.restore ..))
 
 def window (c : Config) (pc : Nat) (s : Live) (root : Nat) :=
   let note := c.scope.loanNote pc s (fun j st => c.slots[j]!.ty.isExclusiveView && st.retains root)
@@ -29,7 +29,7 @@ def barrier (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (xs : List N
 
 def access (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) : CheckedStep Unit := do
   (places c pc s loans op).mapError Cause.place
-  if guarded c op then barrier c pc s loans (reads op) else .ok ()
+  if guarded op then barrier c pc s loans (reads op) else .ok ()
 
 private def checkOne (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (i : Nat) (_ : Unit) :
     Result (ForInStep Unit) := do
@@ -48,18 +48,24 @@ private theorem scan (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (xs
     · rfl
 
 private theorem guard_ (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) :
-    (if guarded c op then forIn (reads op) () (checkOne c pc s loans) else .ok ()) =
-    publish c.scope.decl pc (if guarded c op then barrier c pc s loans (reads op) else .ok ()) := by
-  split
-  · exact scan ..
-  · rfl
+    (if !loans.mutableRoots.isEmpty && guarded op then forIn (reads op) () (checkOne c pc s loans) else .ok ()) =
+    publish c.scope.decl pc (if guarded op then barrier c pc s loans (reads op) else .ok ()) := by
+  cases empty : loans.mutableRoots.isEmpty
+  · simp only [Bool.not_false, Bool.true_and]
+    split
+    · exact scan ..
+    · rfl
+  have absent : (reads op).find? (loans.mutableRoots.contains ·) = none :=
+    List.find?_eq_none.mpr (fun _ _ => Bool.eq_false_iff.mp (Std.HashMap.contains_of_isEmpty empty))
+  simp only [Bool.not_true, Bool.false_and, Bool.false_eq_true, ↓reduceIte, barrier, absent, ite_self]
+  rfl
 
 private theorem unit (r : Result Unit) : (r >>= fun _ => pure ()) = r := by cases r <;> rfl
 
 private theorem runtime (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) :
     Check.Flow.access c pc s loans op =
       (c.scope.decl.atInstruction pc (places c pc s loans op) >>= fun _ =>
-        if guarded c op then forIn (reads op) () (checkOne c pc s loans) else .ok ()) := by
+        if !loans.mutableRoots.isEmpty && guarded op then forIn (reads op) () (checkOne c pc s loans) else .ok ()) := by
   unfold Check.Flow.access places
   cases c.places <;> simp only [pure_bind,bind_pure,unit] <;> rfl
 

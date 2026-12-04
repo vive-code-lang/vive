@@ -102,56 +102,24 @@ theorem Context.instruction (c : Context g h code) (active : ProcFlow.Visited co
     rw [←focused_reads,c.focus active fetch,focused_reads] at read
     exact .step operands_ read (by simpa only [Retirable,c.windows] using valid)
 
-private theorem Context.unlocked (c : Context g h code) :
-    Residence.unlocked g code = Residence.unlocked h code := by
-  funext pc i
-  simp only [Residence.unlocked,Residence.clear,Env.ty,Env.slot,c.slots,c.reaching]
-
-private theorem Context.predicates (c : Context g h code) :
-    Residence.predicates g code = Residence.predicates h code := by
-  have eq : Residence.unclaimed g code = Residence.unclaimed h code := by
-    funext pc i
-    simp only [Residence.unclaimed,Residence.clear,Env.slot,c.slots,c.reaching]
-  simp only [Residence.predicates,Residence.live,c.reaching,c.unlocked,eq]
-
-private theorem Context.tracking (c : Context g h code) : Tracking g code = Tracking h code := by
-  simp only [Tracking,WindowIndex,c.slots,c.predicates]
-
-private theorem Context.placement (c : Context g h code) (t : Residence.Table) :
-    Placement g t code = Placement h t code := by
+private theorem Context.descriptors (c : Context g h code) : DescriptorHomes g = DescriptorHomes h := by
   have slot : g.slot = h.slot := by funext i; simp only [Env.slot,c.slots]
   have same := congrArg Proc.slots c.caller
   change g.caller.slots = h.caller.slots at same
   have origin : g.roots = h.roots := by funext i; simp only [Env.roots,slot,same]
-  have places_ : partitioned g = partitioned h := by
-    funext op
-    unfold partitioned
-    split <;> first | rfl | rw [slot]
-  have site (locs pc ins) : placeAt locs g t pc ins = placeAt locs h t pc ins := by
-    cases ins <;> simp only [placeAt,places_,c.slots]
-  simp only [Placement,NoPlaces,DescriptorHomes,PlaceSites,site,Env.ty,origin,slot,c.slots]
-
-private theorem Context.homes (c : Context g h a.code) (same : unhide a = unhide b) : Homes g a = Homes h b := by
-  have frame := congrArg CheckedProc.code same
-  have graph := congrArg CheckedProc.graph same
-  change a.code = b.code at frame
-  change a.graph = b.graph at graph
-  simp only [Homes,Placed,←frame,←graph,c.predicates,c.placement]
+  simp only [DescriptorHomes,Env.ty,origin,slot]
 
 private theorem Context.inspectedBody {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
-    (same : unhide a = unhide b) (carry : FramePolicy p a plan → FramePolicy q b plan) (ok : InspectedBody p a plan) : InspectedBody q b plan := by
-  obtain ⟨form,window,orig⟩ := ok
-  have code := congrArg CheckedProc.code same
-  change a.code = b.code at code
-  rw [c.homes same] at orig
-  refine ⟨carry form,?_,orig⟩
-  rwa [c.tracking,code] at window
+    (carry : FramePolicy p a plan → FramePolicy q b plan) (ok : InspectedBody p a plan) : InspectedBody q b plan := by
+  refine ⟨carry ok.1,?_⟩
+  rw [←c.descriptors]
+  exact ok.2
 
 theorem Context.inspectable {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
     (same : unhide a = unhide b) (carry : FramePolicy p a plan → FramePolicy q b plan) (ok : Inspectable p a plan) : Inspectable q b plan := by
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
-  refine ⟨c.inspectedBody same carry ok.1,code ▸ c.aggregates ok.2.1,?_,?_⟩
+  refine ⟨c.inspectedBody carry ok.1,code ▸ c.aggregates ok.2.1,?_,?_⟩
   · simpa only [Protects,Env.ty,Env.slot,c.slots] using ok.2.2.1
   intro pc op y n active hit
   rw [←code] at active hit

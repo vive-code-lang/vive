@@ -115,10 +115,7 @@ def Formal (g : Env) (f : Frame) (q : Proc) (args : List Nat) (i : Nat) (s : Slo
 
 instance : Decidable (Formal g f q args i s) := by unfold Formal; infer_instance
 
-def placeOverlap (locations : Array (Nat × List Nat)) (i j : Nat) : Bool :=
-  let a := locations[i]?.getD (i,[])
-  let b := locations[j]?.getD (j,[])
-  i != j && a.1 == b.1 && (a.2.isPrefixOf b.2 || b.2.isPrefixOf a.2)
+abbrev placeOverlap := Check.overlaps
 
 theorem partition_slot {s : Frame} {a : Nat} (h : s[a]! matches .partitioned ..) : (s[a]? matches some (.partitioned ..)) := by
   cases eq : s[a]? <;> simp only [getElem!_def,eq] at h

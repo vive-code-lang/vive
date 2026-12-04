@@ -24,7 +24,7 @@ private theorem scanned (places : Option Places) (slots : Array Slot) (state : A
   · rw [List.forIn'_yield_eq_foldl,List.foldl_attach (f:=f)]
 
 private theorem range_counts (places : Option Places) (slots : Array Slot) (read : Contents) (n : Nat) :
-    Counts ((List.range n).foldl (add places slots read) {}) slots n read := by
+    Counts places ((List.range n).foldl (add places slots read) {}) slots n read := by
   induction n with
   | zero => exact Counts.empty
   | succ n ih =>
@@ -32,7 +32,7 @@ private theorem range_counts (places : Option Places) (slots : Array Slot) (read
     exact ih.add
 
 theorem ofState_indexed (places : Option Places) (slots : Array Slot) (state : Array SlotState) :
-    Indexed (ofState places slots state) slots state := by
+    Indexed (ofState places slots state) places slots state := by
   rw [scanned]
   exact range_counts _ _ _ _
 
@@ -94,9 +94,9 @@ private theorem applyOne_new (h : mixed old next st.fst i ≠ next i) :
   simp [applyOne,mixed,absent,h]
 
 private theorem complete (xs : List Nat) (st : Pair) (old next : Contents)
-    (before : Counts st.snd slots n (mixed old next st.fst))
+    (before : Counts places st.snd slots n (mixed old next st.fst))
     (remaining : ∀ j, mixed old next st.fst j ≠ next j → j < n ∧ j ∈ xs) :
-    Counts (xs.foldl (applyOne places slots old next) st).snd slots n next := by
+    Counts places (xs.foldl (applyOne places slots old next) st).snd slots n next := by
   induction xs generalizing st with
   | nil =>
     exact before.congr (fun i _ => by
@@ -120,11 +120,11 @@ private theorem complete (xs : List Nat) (st : Pair) (old next : Contents)
     obtain ⟨hi,more⟩ := remaining j prem
     exact ⟨hi,(List.mem_cons.mp more).resolve_left ne⟩
 
-theorem Indexed.after (h : Indexed loans slots old) (size : next.size = old.size) (changes : Outside op old next) :
-    Indexed (loans.after places slots old next op) slots next := by
+theorem Indexed.after (h : Indexed loans places slots old) (size : next.size = old.size) (changes : Outside op old next) :
+    Indexed (loans.after places slots old next op) places slots next := by
   cases single : refreshAll op with
   | true =>
-    change Indexed (if refreshAll op then ofState _ _ _ else _) _ _
+    change Indexed (if refreshAll op then ofState _ _ _ else _) _ _ _
     rw [if_pos single]
     exact ofState_indexed _ _ _
   | false =>
