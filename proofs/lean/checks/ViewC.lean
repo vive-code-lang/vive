@@ -186,6 +186,15 @@ run_cmd
   if (Native.ViewC.Group.readGroup cmp.code.graph "compare" cmp.wrapper.target swapped).isOk then
     throwError "accepted reversed operands in the byte comparison tail"
 
+  -- Continue returns to the lexical header of the current row's
+  -- traversal. The two loops operate on the same byte allocation.
+  let affine ← Vive.Compiler.load "../../core/tests/integration/loop_affine/kernels.vive"
+  let loop ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) affine "row_pair" (profile:=some false))
+  let early := loop.product.unit.definitions.map (·.replace "continue;" "return true;")
+  let exit := {loop.product.unit with definitions := early}
+  if (Native.ViewC.Group.readGroup loop.graph "row_pair" loop.header.wrapper.target exit).isOk then
+    throwError "accepted a premature return at a loop continuation"
+
   -- Versioned fills can use memset after proving the full extent.
   -- An unsuccessful fast-path guard resumes the original stores.
   let fills ← Vive.Compiler.load "../../core/tests/integration/ordered_loops/transfers.vive"
