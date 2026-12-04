@@ -287,6 +287,11 @@ element types, the exact `view.project` route, and the local byte
 descriptor used by `slice.get`. `Arrays.lexical` obtains all projection
 labels from the declared fields of source products.
 
+`StorageOp.ReferenceOp.checked_iff` covers the direct cell and
+reference operations. `ReferenceOp.read_iff` distinguishes copying
+a declared place from measuring a built-in descriptor. `apart`
+proves these readings disjoint for the same receiver and path.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers

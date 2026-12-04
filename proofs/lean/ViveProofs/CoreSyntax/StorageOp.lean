@@ -11,6 +11,8 @@ import ViveProofs.CoreSyntax.StorageOp.Integer.Checked
 import ViveProofs.CoreSyntax.StorageOp.Key.Checked
 import ViveProofs.CoreSyntax.StorageOp.Lane
 import ViveProofs.CoreSyntax.StorageOp.Object.Bounds
+import ViveProofs.CoreSyntax.StorageOp.ReferenceOp.Checked
+import ViveProofs.CoreSyntax.StorageOp.ReferenceOp.Lexical
 import ViveProofs.CoreSyntax.StorageOp.Sparse.Checked
 import ViveProofs.CoreSyntax.StorageOp.WordOp.Inline
 
