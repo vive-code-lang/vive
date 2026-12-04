@@ -95,7 +95,10 @@ private def unary (e : Expr) (t : Token) (x : Term) : Term :=
   if t.text == "!" then negation e x
   else scalar e fun dst => do
     match t.text with
-    | "&" => borrow t.toSite x.term dst
+    | "&" =>
+      if let some p ← selected? x.term then
+        return ← borrowPath t.toSite x.term.site p x.coordinates dst
+      borrow t.toSite x.term dst
     | "move" => move t.toSite x.term dst
     | "-" =>
       if let .name n := x.term then

@@ -356,6 +356,8 @@ private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
   let canBorrow := contract.argument.isEmpty || (contract.argument == "edit" && f.type.any (·.startsWith "ref<"))
   let marker := if !callee.logical || (mode == "&" && canBorrow) then mode else contract.argument
   if marker.isEmpty && mode.isEmpty then return none
+  -- An indexed loan evaluates its subscripts as a regular borrow expression.
+  if marker == "&" && mode == marker && ((fieldPath arg).1 matches .index ..) then return none
   let place := placePath (match arg with | .window root .. => root | _ => arg)
   let reason ← match place with
     | some (n,_) =>
@@ -496,34 +498,42 @@ private def accessView (site : Site) (root target : String) (steps : Array Index
   else emit site ["view.read",value,place,idx,"?"]
   for loan in loans do emit site ["drop",loan]
 
-private def borrowIndexed (site : Site) (kind elem root idx : String) : Compile String := do
-  let cell ← freshSlot ("ref<" ++ elem ++ ">")
+/-- These descriptors yield a value or a byte window instead of an element address. -/
+private def elementRead? (kind elem : String) : Option String :=
+  if kind == "view" then some "view.read"
+  else if kind == "slice" && elem == "bytes" then some "slice.get"
+  else none
+
+private def borrowIndexed (site : Site) (kind elem root idx : String)
+    (dest : Option String := none) : Compile String := do
+  let cell ← match dest with | some dst => pure dst | none => freshSlot ("ref<" ++ elem ++ ">")
   emit site [if kind == "buffer" then "buffer.borrow" else kind ++ ".get",cell,root,idx,"?"]
   return cell
 
 /-- Follow addressed elements once. A snapshot releases the loans in reverse
     order. A call keeps the final place borrowed through its last use. -/
-private def residentPlace (e : Expr) (path : IndexedPath) (index : Expr → Compile String) :
-    Compile (Place × List String) := do
+private def residentPlace (e : Expr) (path : IndexedPath) (index : Expr → Compile String)
+    (dest : Option String := none) : Compile (Place × List String) := do
   let site := e.site
   let base ← resolvePlace (site.token "[") path.base
   captureUse base.root .read
   let mut place := base
   let mut loans := []
-  for step in path.steps do
+  for h : i in [:path.steps.size] do
+    let step := path.steps[i]
     let mut parent := place.root
     if !place.fields.isEmpty then
       parent ← freshSlot (← place.borrowType (site.token "["))
       emit site (["borrow.place",parent,place.root] ++ place.fields)
       loans := parent :: loans
-    let cell ← borrowIndexed site step.kind step.elem parent (← index step.index)
+    let target := if i+1 == path.steps.size && step.fields.isEmpty then dest else none
+    let cell ← borrowIndexed site step.kind step.elem parent (← index step.index) target
     loans := cell :: loans
     place := ⟨cell,step.fields⟩
   return (place,loans)
 
 private def readIndexed (site : Site) (kind elem root idx out : String) (borrowed := false) : Compile Unit := do
-  if kind == "view" || (kind == "slice" && elem == "bytes") then
-    let read := if kind == "view" then "view.read" else "slice.get"
+  if let some read := elementRead? kind elem then
     emit site [read,out,root,idx,"?"]
   else
     let cell ← borrowIndexed site kind elem root idx
@@ -541,6 +551,12 @@ private def tableKind? (t : Token) : Compile (Option TableKind) := do
   if (← placeType t.text).isSome then return none
   if let some kind := (← get).tables[t.text]? then return some kind
   column? t
+
+private def borrowedPath? (t : Token) (e : Expr) : Compile (Option IndexedPath) := do
+  let some path ← indexedPath? e | return none
+  if path.steps[0]?.any (fun s => (elementRead? s.kind s.elem).isSome) then
+    problem t "expected an addressable element of an array, buffer or slice"
+  return some path
 
 partial def bindingType (e : Expr) : Compile String := do
   if let some ty ← hostType? e then return ty
@@ -575,7 +591,9 @@ partial def bindingType (e : Expr) : Compile String := do
     if ← integerConstructor target then return target
     if let some (ty,_) := constructorType? (← get).shapes (← get).calls.nominals t.text none then return ty
   | .unary op arg =>
-    if op.text == "&" then return ← (← resolvePlace op arg).borrowType op
+    if op.text == "&" then
+      if let some path ← borrowedPath? op arg then return "ref<" ++ path.ty ++ ">"
+      return ← (← resolvePlace op arg).borrowType op
     if op.text == "move" then return (← transfer op arg).2.2
     if op.text == "-" then return ← bindingType arg
   | _ => pure ()
@@ -583,8 +601,7 @@ partial def bindingType (e : Expr) : Compile String := do
 
 /-- A declared destination supplies the result type even when the record's
     definition lives in another module. Core checks access and loan origin. -/
-private def borrowValue (t : Token) (arg : Expr) (dest : Option String) : Compile String := do
-  let p ← resolvePlace t arg
+private def Place.borrow (p : Place) (t : Token) (dest : Option String) : Compile String := do
   let out ← match dest with
     | some dst => pure dst
     | none => freshSlot (← p.borrowType t)
@@ -856,7 +873,12 @@ mutual
         let dst ← if let some dst := dest then pure dst else freshSlot ty
         emit op.toSite [instruction,src,dst]
         return dst
-      if op.text == "&" then return ← borrowValue op arg dest
+      if op.text == "&" then
+        if let some path ← borrowedPath? op arg then
+          let (p,_) ← residentPlace arg path (word ·) dest
+          if p.fields.isEmpty then return p.root
+          return ← p.borrow op dest
+        return ← (← resolvePlace op arg).borrow op dest
       if op.text == "!" && (← isBoolean dest) then return ← materialize e dest
       if op.text == "-" then
         if let .name t := arg then
@@ -916,7 +938,7 @@ mutual
       if let some ty ← fieldType? base then
         if let some (kind,elem) := (← get).shapes.indexed? ty then
           let place ← resolvePlace (s.token "[") base
-          let root ← if place.fields.isEmpty then pure place.root else borrowValue (s.token "[") base none
+          let root ← if place.fields.isEmpty then pure place.root else place.borrow (s.token "[") none
           let out ← match dest with | some d => pure d | none => freshSlot elem
           readIndexed s kind elem root (← word idx) out (root != place.root)
           return out
@@ -1126,11 +1148,11 @@ mutual
           if mode == "&" then
             let refType := f.type.filter (·.startsWith "ref<")
             let expected ← if callee.typeParams.isEmpty then refType.mapM freshSlot else pure none
-            borrowValue n arg expected
+            (← resolvePlace n arg).borrow n expected
           else
             let path := String.intercalate "." (n.text :: fields)
             pure (c.projections[path]?.getD (String.intercalate "." ((← resolve n.text) :: fields)))
-        else input arg (f.type <|> some "word") (callee.inputHint f)
+        else input a (f.type <|> some "word") (callee.inputHint f)
         let needed ← if callee.logical || f.byValue || !mode.isEmpty then pure false
           else match f.type with
             | some ty => pure (ty == "word")
