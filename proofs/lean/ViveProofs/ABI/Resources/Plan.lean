@@ -36,6 +36,23 @@ private theorem elements (xs : List Entry) (h : ∀ e ∈ xs, Performs elem e.it
     unfold Performs at head
     simp [reverse,head,ih rest,cleared,collect,join]
 
+private theorem boxed (ptr : Nat) (name : String) (visit : Bool) (h : Performs t x go) :
+    Performs (.cell name visit t) (.cell ptr x) go := by
+  change t.plan.follow retire go x = _ at h
+  cases hit : t.plan.guardType name visit with
+  | none =>
+    have no : t.plan = .done := by
+      by_cases stop : t.plan = .done
+      · exact stop
+      · simp [Plan.guardType,stop] at hit
+    rw [no] at h
+    obtain ⟨same,empty⟩ := Prod.mk.inj (Option.some.inj h.symm)
+    simp [Performs,Shape.plan,Plan.under,Plan.follow,hit,same,empty,Payload.cleared,Payload.trace]
+    rfl
+  | some key =>
+    simp [Performs,Shape.plan,Plan.under,Plan.follow,hit,h,Payload.cleared,Payload.trace]
+    rfl
+
 private theorem stored (s : Storage) (cast : String) (visit : Bool) (data : List Payload)
     (view : View s data xs v) (all : ∀ e ∈ xs, Performs t e.item go) :
     Performs (.store s.kind cast visit t) (.storage s (.ofList data)) go := by
@@ -65,13 +82,27 @@ private theorem stored (s : Storage) (cast : String) (visit : Bool) (data : List
     simp [Performs,Shape.plan,Plan.under,Plan.follow,hit,guard,Storage.dispose,unchanged,empty,Payload.cleared,Storage.released,Storage.snapshot]
     rfl
 
+private theorem someCase (path : Path) (tag : Nat) (xs : List Entry)
+    (live : (Payload.aggregate (.ofList (xs.map Entry.item))).address? path = some (some addr))
+    (good : ∀ e ∈ xs, Performs e.ty e.item go) :
+    Performs (.nullable path tag (.ofList (xs.map Entry.ty))) (.niche path (.ofList (xs.map Entry.item))) go := by
+  let raw := Payloads.ofList (xs.map Entry.item)
+  have pass : ((Shapes.ofList (xs.map Entry.ty)).plan 0).follow retire go (.aggregate raw) =
+      some (.aggregate raw.cleared,join raw.traces) := by
+    change Performs (.product (.ofList (xs.map Entry.ty))) (.pack (xs.map Entry.item)) go
+    simpa [Performs,Shape.plan,cleared] using fields xs good []
+  dsimp [raw] at pass
+  simp [Performs,Plan.under,Shape.plan,Plan.follow,live,guard,pass,Payload.trace,Payload.cleared]
+
 theorem RepresentsIn.performs (rep : RepresentsIn family depth shape x val) : Performs shape x (handler family depth) := by
   induction rep with
   | link hit _ ih =>
     simp only [Performs,Shape.plan,Plan.under,Plan.follow,handler,hit,Option.bind_some]
     exact ih
-  | word | owner => rfl
-  | product xs _ ih => simpa [Performs,Shape.plan,cleared] using fields xs ih []
+  | atom | word | owner => rfl
+  | absent _ _ _ _ h => simp [Performs,Plan.under,Shape.plan,Plan.follow,h,guard,Payload.trace,Payload.cleared]
+  | present key tag xs live _ ih => exact someCase key tag xs live ih
+  | fixed xs _ ih | product xs _ ih => simpa [Performs,Shape.plan,cleared] using fields xs ih []
   | @array elem level xs same _ ih =>
     have all : ∀ e ∈ xs, Performs elem e.item (handler family level) := fun e hit => (same e hit) ▸ ih e hit
     simpa [Performs,Shape.plan,cleared] using ViveProofs.ABI.Resources.array (elements xs all)
@@ -82,6 +113,7 @@ theorem RepresentsIn.performs (rep : RepresentsIn family depth shape x val) : Pe
       change Performs row (Payload.pack (xs.map Entry.item)) (handler family level)
       simpa [Performs,row,Shape.plan,cleared] using fields xs ih []
     simpa [Performs,Shape.plan,Payload.cleared,Payload.trace,row,members] using branch before after_ row 0 0 passed
+  | cell ptr _ ih => exact boxed ptr _ _ ih
   | store d data xs v view _ same _ ih =>
     exact stored d _ _ data view (fun x hit => (same x hit) ▸ ih x hit)
 

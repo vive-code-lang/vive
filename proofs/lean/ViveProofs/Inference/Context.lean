@@ -55,7 +55,7 @@ def Seeds (e : Expr) (spec : Ground γ) (basis : Basis γ := by exact lexical) :
   ∀ q i, basis.supports q → i < q.store.size →
     Defines variableRead q (basis.withType q i) (seeded e (spec q.path)) (expressionCore e (some i) q)
 
-private def finish (e : Expr) (want actual : Var) : Solve Var := do
+def joinExpected (e : Expr) (want actual : Var) : Solve Var := do
   if let some ty ← typeOf want then
     let env := (← get).env
     if env.isOutcome ty then
@@ -64,11 +64,11 @@ private def finish (e : Expr) (want actual : Var) : Solve Var := do
   unify e.site actual want
   return actual
 
-private theorem enter_value (ready : Ready q) (e : Expr) (want : Var) :
-    ∃ z, Change q z [] ∧ (∀ σ, Model q.store σ → Model z.store σ) ∧
-      expression e (some want) q = (expressionCore e (some want) >>= finish e want) z := by
+theorem enter_value (ready : Ready q) (e : Expr) (want : Var) :
+    ∃ z, Change q z [] ∧ (∀ σ, Model q.store σ → Model z.store σ) ∧ z = {q with store := z.store} ∧
+      expression e (some want) q = (expressionCore e (some want) >>= joinExpected e want) z := by
   obtain ⟨ty, z, eq, step, model, good⟩ := typeOf_stable ready want
-  refine ⟨z, step, model, ?_⟩
+  refine ⟨z, step, model, by cases eq; rfl, ?_⟩
   rw [Elaboration.expression.eq_def e (some want)]
   dsimp only [Bind.bind, EStateM.bind]
   rw [eq]
@@ -80,12 +80,12 @@ private theorem enter_value (ready : Ready q) (e : Expr) (want : Var) :
     simp only [no, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
     rfl
 
-private theorem finish_value (ready : Ready q) (e : Expr) (want actual : Var) :
-    ∃ z, Change q z [] ∧ (∀ σ, Model q.store σ → Model z.store σ) ∧
-      finish e want actual q = ((do unify e.site actual want; pure actual) : Solve Var) z := by
+theorem finish_value (ready : Ready q) (e : Expr) (want actual : Var) :
+    ∃ z, Change q z [] ∧ (∀ σ, Model q.store σ → Model z.store σ) ∧ z = {q with store := z.store} ∧
+      joinExpected e want actual q = ((do unify e.site actual want; pure actual) : Solve Var) z := by
   obtain ⟨ty, z, eq, step, model, good⟩ := typeOf_stable ready want
-  refine ⟨z, step, model, ?_⟩
-  dsimp only [finish, Bind.bind, EStateM.bind]
+  refine ⟨z, step, model, by cases eq; rfl, ?_⟩
+  dsimp only [joinExpected, Bind.bind, EStateM.bind]
   rw [eq]
   cases ty with
   | none => rfl
@@ -106,18 +106,18 @@ theorem joins (site : Site) (ready : Ready q) (hi : i < q.store.size) (hj : j < 
   exact pure_var same.ready (Nat.lt_of_lt_of_le hi same.size) (fun _ => rfl)
 
 private theorem finish_matches (ready : Ready q) (want : i < q.store.size) (actual : j < q.store.size) :
-    Defines variableRead q (pairRead j i) Joined (finish e i j q) := by
-  obtain ⟨z, step, model, eq⟩ := finish_value ready e i j
+    Defines variableRead q (pairRead j i) Joined (joinExpected e i j q) := by
+  obtain ⟨z, step, model, _, eq⟩ := finish_value ready e i j
   rw [eq]
   exact (joins _ step.ready (Nat.lt_of_lt_of_le actual step.size) (Nat.lt_of_lt_of_le want step.size)).enter step model
 
 private theorem enter_then_join {basis : Basis γ} (ready : basis.supports q) (hi : i < q.store.size) (seed : Seeds e spec basis) :
     Defines variableRead q (basis.withType q i) (contextual (spec q.path))
-      ((expressionCore e (some i) >>= finish e i) q) := by
+      ((expressionCore e (some i) >>= joinExpected e i) q) := by
   let endRule : Rule ((γ × Ty) × Ty) Ty := fun g => Joined (g.2,g.1.2)
   have typed := seed q i ready hi
   have end_ (v z cs) (s : Generated variableRead q (basis.withType q i) (seeded e (spec q.path)) v z cs) :
-      Defines variableRead z (extended (basis.withType q i) variableRead v) endRule (finish e i v z) :=
+      Defines variableRead z (extended (basis.withType q i) variableRead v) endRule (joinExpected e i v z) :=
     (finish_matches s.state.ready (Nat.lt_of_lt_of_le hi s.state.size) s.result).congr (fun _ _ _ => Iff.rfl)
   have emitted := Defines.bind (basis.captureType ready hi) typed end_
   refine emitted.congr ?_
@@ -131,7 +131,7 @@ private theorem enter_then_join {basis : Basis γ} (ready : basis.supports q) (h
 
 theorem Seeds.context {basis : Basis γ} (seed : Seeds e spec basis) : InContext e spec basis := by
   intro q i ready hi
-  obtain ⟨z, step, model, eq⟩ := enter_value (basis.ready ready) e i
+  obtain ⟨z, step, model, _, eq⟩ := enter_value (basis.ready ready) e i
   rw [eq]
   have emitted := enter_then_join (basis.after ready step) (Nat.lt_of_lt_of_le hi step.size) seed
   rw [basis.sameType step.same, step.same.path] at emitted

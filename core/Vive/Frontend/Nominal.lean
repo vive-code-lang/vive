@@ -96,7 +96,7 @@ def readField (resolve : Resolve) (r : RecordSource) (token : String) : Result S
   unless s.live do throw s!"record field '{s.name}' cannot be vacant"
   return s
 
-def isMarker (s : String) := s == "read" || s == "order"
+abbrev isMarker := Vive.Source.RecordMembers.isMarker
 
 def readFields (resolve : Resolve) (r : RecordSource) (tokens : List String) : Result (List Field × List String) := do
   let (fields,readable) ← gather tokens [] #[] #[]
@@ -158,7 +158,7 @@ def declaration (resolve : Resolve) (r : RecordSource) : Result Record :=
     let attrs ← attributes resolve r members
     if r.isVariant then
       return variant r attrs (← readArms resolve r members.fields)
-    let (fields,readable) ← readFields resolve r members.fields
+    let (fields,readable) ← readFields resolve r members.productFields
     return product r members attrs fields readable
 
 end RecordSource

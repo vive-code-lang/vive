@@ -8,13 +8,14 @@ namespace ViveProofs.Diagnostics.SourceRows
 open Vive.Core Check
 
 open Elaboration ControlFlow
+variable {holds : Line → Prop} {d : Proc} {line site : Line}
 
-private theorem argument (parent : Source d line) (ready : Ready d b)
+private theorem argument (parent : Accepts holds line.location) (intro_ : Accepts holds d.location) (ready : Ready d b holds)
     (lit : b.literal d line token = .ok (builder,t))
     (resolved : PlaceOperands.actual rs d line builder.toBuilder t formal copy = .ok (places,n)) :
-    Ready d {builder with toBuilder := places} := by
-  have prior := literal ready lit
-  exact prior.places (actual parent prior.1 resolved)
+    Ready d {builder with toBuilder := places} holds := by
+  have prior := literalRows intro_ ready lit
+  exact prior.places (actualRows parent prior.1 resolved)
 
 local macro "complete " parent:term : tactic => `(tactic|
   simp only [Yields,Ready,Builder.addLine,All.empty,All.push,All.append] <;>
@@ -23,17 +24,17 @@ local macro "complete " parent:term : tactic => `(tactic|
       | exact True.intro
       | apply And.intro
       | apply CallsOnly.insert
-      | exact Source.new $parent ⟨rfl,by simp [Line.words,Vive.Source.Instruction.words]⟩)
+      | exact $parent _ rfl (by simp [introduced,Line.words,Vive.Source.Instruction.words]))
 
-theorem call (parent : Source d site) (ready : Ready d b)
-    (hit : prepareCall p scope methods d visible b site pc inv names = .ok out) : Ready d out := by
+theorem callRows (parent : Accepts holds site.location) (intro_ : Accepts holds d.location) (ready : Ready d b holds)
+    (hit : prepareCall p scope methods d visible b site pc inv names = .ok out) : Ready d out holds := by
   unfold prepareCall at hit
   obtain ⟨spec,src,edge⟩ := inv
   obtain ⟨⟨key,spelled⟩,rest⟩ := target_selected hit
   obtain ⟨callee,_,rest⟩ := Result.bind_ok rest
   obtain ⟨tokens,_,rest⟩ := Result.bind_ok rest
   obtain ⟨⟨firstB,bounds⟩,first,rest⟩ := Result.bind_ok rest
-  have initial := loop (fun v => Ready d v.1) first ready (by
+  have initial := loop (fun v => Ready d v.1 holds) first ready (by
     rintro ⟨token,formal⟩ _ ⟨builder,targets⟩ prior
     unfold Result.Ensures
     intro out ok
@@ -43,11 +44,11 @@ theorem call (parent : Source d site) (ready : Ready d b)
     · obtain ⟨⟨b,t⟩,used,ok⟩ := Result.bind_ok ok
       obtain ⟨⟨places,n⟩,place,ok⟩ := Result.bind_ok ok
       cases Except.ok.inj ok
-      exact argument parent prior used place)
+      exact argument parent intro_ prior used place)
   obtain ⟨ops,_,rest⟩ := Result.bind_ok rest
   obtain ⟨types,_,rest⟩ := Result.bind_ok rest
   obtain ⟨⟨actuals,secondB,loans,drops,targets⟩,second,rest⟩ := Result.bind_ok rest
-  have carried := loop (fun v => Ready d v.2.1 ∧ All (Source d) v.2.2.2.1) second ⟨initial,All.empty⟩ (by
+  have carried := loop (fun v => Ready d v.2.1 holds ∧ All holds v.2.2.2.1) second ⟨initial,All.empty⟩ (by
     rintro ⟨⟨operand,formal⟩,pos⟩ _ ⟨as_,work,stored,ds,ns⟩ ⟨⟨pre,rows,lit,table⟩,saved⟩
     unfold Result.Ensures
     intro out ok
@@ -58,7 +59,7 @@ theorem call (parent : Source d site) (ready : Ready d b)
       | split at ok
       | contradiction)
   obtain ⟨finalB,third,rest⟩ := Result.bind_ok rest
-  have final := loop (Ready d) third carried.1 (by
+  have final := loop (fun b => Ready d b holds) third carried.1 (by
     intro token _ builder prior
     unfold Result.Ensures
     intro out ok
@@ -70,12 +71,16 @@ theorem call (parent : Source d site) (ready : Ready d b)
   obtain ⟨op,selected,done⟩ := Result.bind_ok rest
   have invoked := resolvedCall selected
   obtain ⟨pre,rows,lit,table⟩ := final
-  have saved : All (Source d) drops := carried.2
+  have saved : All holds drops := carried.2
   dsimp only at done
   repeat' first
     | cases Except.ok.inj done; complete parent
     | obtain ⟨_,_,done⟩ := Result.bind_ok done
     | split at done
     | contradiction
+
+theorem call (parent : Source d site) (ready : Ready d b)
+    (hit : prepareCall p scope methods d visible b site pc inv names = .ok out) : Ready d out :=
+  callRows parent.accepts (header d) ready hit
 
 end ViveProofs.Diagnostics.SourceRows

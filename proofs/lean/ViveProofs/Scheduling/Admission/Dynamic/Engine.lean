@@ -7,7 +7,7 @@ open Vive.Core Reference
 
 open Machine (Frame Continuation Next)
 open Provider.Replay (Request request?)
-open ViveProofs.Concurrency.Serial (Known)
+open ViveProofs.Concurrency.Serial (Known Within)
 
 abbrev Poller (σ : Type) := NativeLeaf → Slots → Memory → σ → Result (Option Effect × σ)
 
@@ -75,10 +75,11 @@ theorem received (q : Request p f) (has : e.service = some send) :
   simp [and_assoc,eq_comm]
   exact and_comm
 
-theorem keeps (s : e.step p pol f ks m x (.next g stack u) z) (k : Known p f ks) : Known p g stack := by
+theorem within {P : CheckedProc → Prop} (s : e.step p pol f ks m x (.next g stack u) z)
+    (k : Within P f ks) (ok : ViveProofs.Concurrency.Serial.Closed p P) : Within P g stack := by
   unfold step at s
   cases on : e.ask p f <;> rw [on] at s
-  · exact k.next s.1
+  · exact k.follow ok s.1
   rename_i pair
   obtain ⟨q,send⟩ := pair
   change query q send ks m x = .ok _ at s
@@ -87,6 +88,9 @@ theorem keeps (s : e.step p pol f ks m x (.next g stack u) z) (k : Known p f ks)
   rename_i pair
   obtain ⟨val,h⟩ := pair
   cases val <;> cases s.1 <;> exact k
+
+theorem keeps (s : e.step p pol f ks m x (.next g stack u) z) (k : Known p f ks) : Known p g stack :=
+  within s k (fun _ _ found => List.mem_of_find?_eq_some (Provider.resolved found))
 
 end Engine
 

@@ -78,9 +78,62 @@ def Context.codes (ctx : Context) (s : Scope) (d : Declaration) : Except String 
   for (n,kind) in ← Frame.CodeColumns.tables d ctx.locate do tables := tables.insert n kind
   return ({s with codes,tables},#[← Frame.CodeColumns.header group d ctx.locate])
 
-def Context.interface (ctx : Context) (s : Scope) (text : String) (first : Nat) :
+def physicalHeads :=
+  [["codes"],["layouts"],["bytefields"],["record"],["private","record"],["host"],["type"],["variant"],["resource"],
+   ["proc"],["private","proc"],["policy","proc"],["foreign"],["private","foreign"],["table"],["private","table"],
+   ["frame"],["method"],["private","method"],["import","proc"]]
+
+/-- At the start of a field row, write these names with explicit types
+    so an indented declaration cannot become a group of bare names. -/
+def declarationWord (name : String) :=
+  physicalHeads.any (fun ks => ks.head? == some name) ||
+    ["map","bind","mobile","sealed","opaque","signature","fn","places"].contains name
+
+/-- A product with fields or permissions on its header is a complete
+    single-line declaration. Only a layout-only header can open a block. -/
+def productHead (row : Substring) : Bool := Id.run do
+  let r := (RowHead.after? row "private").getD row
+  let r := (RowHead.after? r "mobile").getD r
+  unless RowHead.begins r ["record"] || RowHead.begins r ["resource"] do return false
+  let _ :: _ :: tail := lineTokens r | return false
+  let members := recordMembers tail
+  unless members.fields.isEmpty && members.derives.isEmpty do return false
+  let next := Rows.seekBy row.str (fun r pending =>
+    if pending > 0 then some (pending-1)
+    else if r.slice.trim.isEmpty || r.slice.trimLeft.front == '#' then some 0
+    else Surface.Lexer.noteRows? r.slice) (Row.after ⟨0,row⟩) 0
+  return next.2.any fun r =>
+    r.slice.front.isWhitespace && !(lineTokens r.slice).head?.any declarationWord
+
+def indentedHead (row : Substring) :=
+  Frame.Interface.starts row || productHead row
+
+/-- Complete groups on each line so a stray name or marker cannot
+    change the next row. Nominal admission still resolves every type. -/
+def indentedProduct (file : Option String) (text : String) (first : Nat) :
+    Except String Declaration := do
+  let start := ({number := first - 1} : Cursor).row text
+  let header : Line := ⟨first,lineTokens start.slice,file,1⟩
+  let (fields,traits) ← Rows.foldM text (fun r (state : Array String × List String) => do
+    if let some n := Surface.Lexer.noteRows? r.slice then
+      return (state,r.after.extent (Bodies.afterNote r n))
+    let words := lineTokens r.slice
+    let word :: _ := words | return (state,{})
+    let line : Line := ⟨r.number,words,file,1⟩
+    unless state.2.isEmpty do line.problem "derive must end the product"
+    if word == "derive" then return ((state.1,words),{})
+    if declarationWord word then
+      line.problem "expected fields, indent only members of the product"
+    unless words.getLast!.contains ':' && (RecordMembers.expand [] [] words).isSome do
+      line.problem "expected a complete typed field group on this line"
+    return ((state.1 ++ words.toArray,[]),{})) start.after (#[],[])
+  return {header := {header with content := .text (header.words ++ fields.toList ++ traits)}}
+
+def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     Except String (Scope × Array Declaration) := do
-  let ds ← Frame.Interface.indented ctx.file text first
+  let ds ← if Frame.Interface.starts (({} : Cursor).row text).slice then
+      Frame.Interface.indented ctx.file text first
+    else pure #[← indentedProduct ctx.file text first]
   let ds := ds.map ctx.types.declaration
   let mut calls := s.calls
   let mut shapes := s.shapes
@@ -166,9 +219,9 @@ def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope ×
     let (stop,d) ← codeBody slice.str r.after {header := ctx.line r}
     let (next,ds) ← ctx.codes s d
     return (next,.group stop ds)
-  if Frame.Interface.starts slice then
+  if indentedHead slice then
     let stop := Rows.endIndented slice.str r.after
-    let (next,ds) ← ctx.interface s (slice.str.extract slice.startPos ⟨stop.byte⟩) r.number
+    let (next,ds) ← ctx.indented s (slice.str.extract slice.startPos ⟨stop.byte⟩) r.number
     return (next,.group stop ds)
   if logicalHead slice then ctx.logical s r
   else return (← ctx.ordinary s r,.skip)

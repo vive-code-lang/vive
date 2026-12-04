@@ -96,12 +96,19 @@ theorem blocks_pack (d : Declaration) : (terminalBlocks d).map pack = words d :=
     | cons x xs ih => simp only [List.flatMap_cons,List.map_append,Function.comp_apply,line_packs,ih,List.map_cons]
   simp only [terminalBlocks,words,FrameRules.block,List.map_append,original,rows,List.map_cons,pack_one,List.map_nil,List.append_assoc]
 
+/-- Colons of labels, periods of named states and permit openers
+    belong to packed words. Keep their attachment when searching
+    the grammar on the expanded terminals. -/
+def Attached (ws : List String) := ∀ w ∈ ws, w ∉ [":",".","call.permit["]
+
+instance : Decidable (Attached ws) := by unfold Attached; infer_instance
+
 def certify (g : Rules) (d : Declaration) : Option (PLift (Written g (ref "procedure") (words d))) :=
-  if ok : (Grammar.search g vocabulary (ref "procedure") (terminalBlocks d).flatten).isSome then
-    some ⟨by rw [←blocks_pack d]; exact Written.ofParts (Grammar.search_iff.mp ok)⟩
+  if ok : Attached (words d) ∧ (Grammar.search g vocabulary (ref "procedure") (terminalBlocks d).flatten).isSome then
+    some ⟨by rw [←blocks_pack d]; exact Written.ofParts (Grammar.search_iff.mp ok.2)⟩
   else none
 
-theorem certify_iff : (certify g d).isSome ↔ Accepts g (ref "procedure") (terminalBlocks d).flatten := by
+theorem certify_iff : (certify g d).isSome ↔ Attached (words d) ∧ Accepts g (ref "procedure") (terminalBlocks d).flatten := by
   unfold Accepts
   rw [←Grammar.search_iff]
   unfold certify

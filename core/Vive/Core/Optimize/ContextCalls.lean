@@ -38,6 +38,7 @@ private structure Variant (input : CheckedProc) where
   residual : Nat
   original : worker.decl = input.decl
   positions : Optimizer.SourcePC input.code worker.code
+  source : worker.graph.From input.graph
 
 /-- Private clone names can differ. The rest of the declaration, including
     the lexical name and every source row, comes from one input worker. -/
@@ -47,7 +48,14 @@ def HasSource (g : Checked) (q : CheckedProc) :=
 def Indexed (g : Checked) (q : CheckedProc) :=
   ∃ p ∈ g.procs, q.decl = {p.decl with name := q.decl.name} ∧ Optimizer.SourcePC p.code q.code
 
-private abbrev Sourced (g : Checked) := {q : CheckedProc // Indexed g q}
+def Traced (g : Checked) (q : CheckedProc) :=
+  ∃ p ∈ g.procs, q.decl = {p.decl with name := q.decl.name} ∧ Optimizer.SourcePC p.code q.code ∧ q.graph.From p.graph
+
+theorem Traced.indexed (given : Traced g q) : Indexed g q := by
+  obtain ⟨p,mem,decl,pcs,_⟩ := given
+  exact ⟨p,mem,decl,pcs⟩
+
+private abbrev Sourced (g : Checked) := {q : CheckedProc // Traced g q}
 
 private def issued (p : CheckedProc) : Nat :=
   (p.reachable.toOption.getD []).foldl (fun n (ins,_) => n + match ins with
@@ -93,7 +101,7 @@ private def residual? (q : CheckedProc) (inputs : InputPlan) (group : Group) (or
   let worker := facts.materialize inputs
   let cost := issued worker
   guard (cost < original)
-  return ⟨group,worker,cost,facts.materialize_decl inputs,facts.materialize_sites inputs⟩
+  return ⟨group,worker,cost,facts.materialize_decl inputs,facts.materialize_sites inputs,facts.materialize_graph inputs⟩
 
 /-- Price a private calling context by constant-propagating its actual SSA
     inputs and counting the reachable operations in the residual worker.
@@ -136,13 +144,13 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
         while names.contains target do target := target ++ "_"
         names := names.insert target
         let worker := {v.worker with decl := {v.worker.decl with name := target}}
-        newWorkers := newWorkers.push ⟨worker,q,member,by simp [worker,v.original],v.positions⟩
+        newWorkers := newWorkers.push ⟨worker,q,member,by simp [worker,v.original],v.positions,v.source⟩
         for site in v.group.sites do redirect := redirect.insert (site.caller,site.pc) target
-      else replace := replace.insert name ⟨v.worker,q,member,by rw [v.original],v.positions⟩
+      else replace := replace.insert name ⟨v.worker,q,member,by rw [v.original],v.positions,v.source⟩
       chosen := chosen.insert target ⟨name,v.group.arguments,count,original,v.residual⟩
       budget := budget-charge
   if chosen.isEmpty then return ⟨g,{}⟩
-  let existing := g.procs.attach.map fun ⟨p,member⟩ => replace.getD p.decl.name ⟨p,p,member,rfl,.refl _⟩
+  let existing := g.procs.attach.map fun ⟨p,member⟩ => replace.getD p.decl.name ⟨p,p,member,rfl,.refl _,.self⟩
   let all := existing ++ newWorkers.toList
   let signatures := SSA.signatures (all.map (·.val.decl))
   let patched := Std.HashSet.ofList (redirect.toList.map (fun entry => entry.1.1))
@@ -155,22 +163,22 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
     return {p with graph := SSA.build p.decl changed signatures (inputs.getD · [])}
   return ⟨{g with procs},chosen⟩
 
-private def Retains (g : Checked) (p : Plan) := ∀ q ∈ p.graph.procs, Indexed g q
+private def Retains (g : Checked) (p : Plan) := ∀ q ∈ p.graph.procs, Traced g q
 
 private theorem preserve {g : Checked} {test : Prop} [Decidable test] {rest : Plan}
     (kept : Retains g rest) : Retains g (if test then ⟨g,{}⟩ else rest) := by
   split
-  · exact fun q h => ⟨q,h,rfl,.refl _⟩
+  · exact fun q h => ⟨q,h,rfl,.refl _,.self⟩
   · exact kept
 
 private theorem patch (s : Sourced g) {test : Prop} [Decidable test] (edits : Optimizer.SourcePC s.val.code code) :
-    Indexed g (if test then {s.val with graph := SSA.build s.val.decl code calls inputs} else s.val) := by
+    Traced g (if test then {s.val with graph := SSA.build s.val.decl code calls inputs} else s.val) := by
   split
-  · obtain ⟨q,mem,src,prior⟩ := s.property
-    exact ⟨q,mem,src,(prior.trans edits).trans (.built ..)⟩
+  · obtain ⟨q,mem,src,prior,_⟩ := s.property
+    exact ⟨q,mem,src,(prior.trans edits).trans (.built ..),.built _ _ _ _⟩
   · exact s.property
 
-theorem indexed (member : q ∈ (prepare g root inputs).graph.procs) : Indexed g q := by
+theorem traced (member : q ∈ (prepare g root inputs).graph.procs) : Traced g q := by
   suffices Retains g (prepare g root inputs) from this _ member
   unfold prepare
   apply preserve
@@ -183,6 +191,8 @@ theorem indexed (member : q ∈ (prepare g root inputs).graph.procs) : Indexed g
   split at h
   · cases h
   · rfl
+
+theorem indexed (member : q ∈ (prepare g root inputs).graph.procs) : Indexed g q := (traced member).indexed
 
 theorem source (member : q ∈ (prepare g root inputs).graph.procs) : HasSource g q := by
   obtain ⟨p,mem,src,_⟩ := indexed member

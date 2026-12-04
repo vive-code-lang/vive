@@ -23,6 +23,10 @@ structure Inputs where
 
 def Inputs.localModules (inputs : Inputs) := Std.HashSet.ofList (inputs.modules.toList.map (·.origin))
 
+/-- Source paths already assigned to local files and shared type headers. -/
+def Inputs.occupied (i : Inputs) :=
+  Std.HashSet.ofList (i.units.toList.map InputFile.disk ++ i.scope.modules.toList.map (·.2.path))
+
 def Inputs.consumer (inputs : Inputs) := (inputs.modules[0]?.map (·.package)).getD ""
 
 def Inputs.usesProvider (inputs : Inputs) := inputs.units.any fun unit =>

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.StorageOp.Container
+import ViveProofs.CoreSyntax.StorageOp.Deferred
 
 /-! A command in either container namespace passes the scalar
     and word dispatchers and reaches the storage resolver. -/
@@ -7,15 +7,11 @@ namespace ViveProofs.CoreSyntax.StorageOp.Container
 open Vive.Core.Check (resolveOp resolveOrdinaryOp resolveKeyOrWordOp resolveWordOp resolveStorageOp)
 
 theorem ordinary (h : Container k) :
-    resolveOp p s (k::xs) = resolveOrdinaryOp p s (k::xs) := by
-  cases xs <;> simp only [resolveOp,h.integer,h.lane,h.float,h.library,h.bank,List.headD_cons,Bool.and_false,Bool.false_eq_true,↓reduceIte,pure_bind]
+    resolveOp p s (k::xs) = resolveOrdinaryOp p s (k::xs) := h.direct.ordinary
 
 theorem memory (h : Container k) :
     resolveOrdinaryOp p s (k::xs) = resolveWordOp p s (k::xs) := by
-  delta resolveOrdinaryOp
-  delta resolveOrdinaryOp.match_13
-  dsimp only
-  repeat' rw [dif_neg (h.avoids (by decide))]
+  rw [Deferred.keys (.inl h)]
   delta resolveKeyOrWordOp
   delta resolveKeyOrWordOp.match_1
   dsimp only

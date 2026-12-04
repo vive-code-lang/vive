@@ -13,9 +13,11 @@ def identityOf (r : Admission.Row) := r.member.signature.name
 def dependenciesOf (row : Admission.Row) : MemberReads :=
   ⟨row.inputs.calls.map (·.1.name),row.inputs.records.map (·.name)⟩
 
+def frame (q : CheckedProc) : SavedFrame := ⟨q.unwind,q.occupied,q.implicitForgets⟩
+
 structure Report (rows : List Admission.Row) (prod : Product) : Prop where
   published : emitted prod = rows.map identityOf
-  saved : prod.cache.map Prod.fst = rows.map identityOf
+  frames : prod.cache.map (fun p => (p.1,p.2.toSavedFrame)) = rows.map (fun r => (identityOf r,frame r.member.checked))
   dependencies : prod.dependencies = rows.map fun r => (identityOf r,dependenciesOf r)
   checked : prod.checked = (rows.filter (!·.reused)).map identityOf
   reused : prod.reused = (rows.filter (·.reused)).map identityOf
@@ -41,8 +43,11 @@ theorem reports
   cases done
   obtain ⟨_,pub⟩ := Publication.published checked desc (hidden := hidden)
   refine ⟨pub.names,?_,?_,rfl,rfl⟩
-  · dsimp only; rw [List.map_map]; exact List.map_congr_left (fun r m => (ordered.members r m).name)
+  · dsimp only; rw [List.map_map]; exact List.map_congr_left (fun r m => Prod.ext (ordered.members r m).name rfl)
   · exact List.map_congr_left (fun r m => Prod.ext (ordered.members r m).name rfl)
+
+theorem Report.saved (h : Report rows result) : result.cache.map Prod.fst = rows.map identityOf := by
+  simpa only [List.map_map,Function.comp_def] using congrArg (List.map Prod.fst) h.frames
 
 theorem Report.cache (h : Report rows result) : result.cache.map Prod.fst = emitted result :=
   h.saved.trans h.published.symm
