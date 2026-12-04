@@ -95,7 +95,9 @@ private def inputs (l : Schedule) (extra : List Lane) :=
   (terms.flatMap (fun f => f.terms.map Prod.fst)).eraseDups
 
 private def backs (q : CheckedProc) (head : Nat) (members : List Nat) :=
-  members.flatMap fun pc => (edges q.decl.slots.length q.code[pc]!).filterMap fun (dst,e) => if dst = head then some (pc,e) else none
+  members.flatMap fun pc =>
+    (q.code[pc]?).toList.flatMap fun ins =>
+      (edges q.decl.slots.length ins).filterMap fun (dst,e) => if dst = head then some (pc,e) else none
 
 /-- Use the source update on a return edge to propose the signed
     change of a captured input over a complete lap. All return
