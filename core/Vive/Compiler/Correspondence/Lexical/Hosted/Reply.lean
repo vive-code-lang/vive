@@ -65,6 +65,22 @@ def empty : Table := fun _ => none
 
 def offered (p : Checked) : Table := fun n => (p.findProc? n).bind (identify ∘ CheckedProc.decl)
 
+/-- A verifier may reserve a symbol for its private controller.
+    The ordinary host table remains visible by default. -/
+def visible (p : Checked) (reserved : Option String) : Table :=
+  match reserved with
+  | none => offered p
+  | some key => fun n => (offered p n).filter (·.symbol != key)
+
+theorem public_service {reserved : Option String} (h : visible p reserved n = some f) : offered p n = some f ∧ reserved ≠ some f.symbol := by
+  cases reserved with
+  | none => exact ⟨h,by simp⟩
+  | some k =>
+    cases hit : offered p n <;> simp [visible,hit] at h
+    rename_i hdr
+    obtain ⟨rfl,diff⟩ := h
+    exact ⟨rfl,by simpa [eq_comm] using diff⟩
+
 def conforms (p : Checked) (oracle : Provider.Oracle σ) :=
   ∀ {n f}, offered p n = some f → f.contract oracle
 

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Scheduling.Admission.Dynamic.External.Serial
+import ViveProofs.Scheduling.Admission.Dynamic.External.Authority
 import ViveProofs.Scheduling.Admission.Dynamic.Infinite
 import ViveProofs.Scheduling.Admission.Dynamic.Enumeration.Correctness
 import ViveProofs.Scheduling.Admission.Dynamic.Deadline.Horizon

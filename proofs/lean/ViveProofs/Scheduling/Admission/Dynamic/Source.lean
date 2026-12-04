@@ -40,14 +40,15 @@ structure Sequential (src : Borrowed.Program) (p : Checked) (name target : Strin
   proc : CheckedProc
   selected : p.findProc? target = some proc
   lexical : Borrowed.Certificate src (Virtual.graph p) name target [] enabled nominal .packet (some (Virtual.symbol p))
+  hidden : lexical.reserved = some (Virtual.symbol p)
 
 def prepare {src : Borrowed.Program} (reader : Verifier src) (p : Checked) (symbol : String → String)
     (name target : String) (nominal := false) (enabled := false) : Result (Sequential src p name target nominal enabled) := do
   match sel : p.findProc? target with
   | none => throw s!"missing selected worker '{target}'"
   | some proc =>
-    let lexical ← Borrowed.verify reader (Virtual.graph p) symbol name target (nominal := nominal) (enabled := enabled) (arbiter := some (Virtual.symbol p))
-    return ⟨proc,sel,lexical⟩
+    let ⟨lexical,hidden⟩ ← Borrowed.verifyWith (some (Virtual.symbol p)) reader (Virtual.graph p) symbol name target (nominal := nominal) (enabled := enabled) (arbiter := some (Virtual.symbol p))
+    return ⟨proc,sel,lexical,hidden⟩
 
 namespace Sequential
 variable (s : Sequential src p name target nominal enabled)
