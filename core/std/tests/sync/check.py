@@ -208,6 +208,7 @@ end
     check(children.replace("  call read_fd fd ?", "  slice.len fd left\n  call read_fd fd ?"), "outside the permitted resources")
     check(children.replace("access left right fd a b", "access with left right fd a b"))
     check(children.replace("access left right fd a b %Tail ?", "access ?"))
+    check(children.replace("Tail gate:word", "Tail else:word"))
 
     callback = """module callbacks;
 interface Visitor { fn line(edit self:Self, part:bytes) -> size:word; }

@@ -39,6 +39,34 @@ The signed-product fixtures cover signed byte and halfword shifts, copies, joins
 
 ## Low-word accumulators
 
+In [`peak_quotient`](accumulators.vive), the loop finds the largest
+complete four-byte cell. A division elsewhere in the procedure can
+return a full word or refuse. [Word demand](../../../Vive/Core/WordDemand.lean)
+uses the range at each read to keep the maximum in a 32-bit local.
+The [step proof](../../../Vive/Core/WordDemandBounds.lean) preserves
+both division operands, the quotient and remainder writes and the
+refusal path. The C compiler can vectorize the narrow reduction.
+
+[The row benchmark](../../../../benchmarks/cases/core/optimizer/cell_peak/case.toml)
+measures one call over 1,024 seeded cells. It varies the starting address,
+assembles the reference maximum byte by byte, checks that a partial cell is
+ignored and tests refusal on a zero divisor. The timed calls include the
+division and return. A slowdown of 10% or more warrants checking whether
+the C compiler still vectorizes the reduction. From the repository root,
+run `./benchmarks/bench check opt-u32-peak` to compare Vive, C++ and Rust.
+
+On x86-64 Linux, use the same generated C to measure GCC alongside the
+standard Clang and Rust builds.
+
+```sh
+d=$(mktemp -d)
+./benchmarks/bench check opt-u32-peak --out "$d/build"
+p="$d/build/prepared"
+gcc -std=c11 -O3 -march=native -shared -fPIC -I "$p/runtime/after" \
+  "$p/kernels/cell_peak/after.c" -o "$d/peak.so"
+./benchmarks/bench run opt-u32-peak --built "$d/build" --variant gcc "$d/peak.so" --out "$d/result"
+```
+
 A read-only byte loop can keep a word local in 32 bits when every read of that local either updates the same low word or already discards its upper bits. This covers sums, differences, products and bitwise AND, OR and XOR on full words. The compiler widens every operand back to `uint64_t` before performing its ordinary Core operation. Any full-width use, address escape or unsupported instruction disqualifies the local. Formal parameters retain their original representation.
 
 The reference proof checks each admitted machine step, including a refused byte read, with the same memory and control-flow edge. Local representations compose independently. The original and transformed state agree on every formal argument. The executable examples include a two-byte loop with early refusal, overflowing sums and products, and a control-flow exit that observes the otherwise discarded high word. [Selection](../../../Vive/Core/LowWordPlan.lean) · [Reference proof](../../../Vive/Core/LowWordBounds.lean) · [Examples](accumulators.vive)

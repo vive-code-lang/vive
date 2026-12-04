@@ -34,8 +34,8 @@ private def freshResults (callee : Callable) (args : List String) (store : Optio
     if !f.live && key != "_" && Identifier.valid key && (← typeOf key).isNone then
       let spelling := (f.type <|> callee.frame.resultType f.name).getD "word"
       let names := (← get).scope.names
-      let ty := Surface.Frame.callPlaceType spelling (fun n => names.argument ((named.lookup n).getD n))
-      discard <| inferOutput key ty
+      let place := c.calls.resultPlace spelling (fun n => names.argument ((named.lookup n).getD n))
+      discard <| inferOutput key place.ty
 
 def policyName (p : Policy) (args : List String) : Core.Result String := do
   match p with

@@ -20,7 +20,7 @@ private theorem seq (h : Series (Row tuple n) (Separator flag) s xs t)
   | next item sep _ ih =>
     exact List.forall_mem_cons.mpr ⟨row item input,ih ((input.span (item.span positive).1).span sep.span)⟩
 
-private theorem literal (h : Literal tuple n s xs t) (positive : 0 < n) (input : Stream s) :
+theorem literal (h : Literal tuple n s xs t) (positive : 0 < n) (input : Stream s) :
     ∀ vs ∈ xs.toList, Written vs.toList := by
   have rows := h.2
   split at rows

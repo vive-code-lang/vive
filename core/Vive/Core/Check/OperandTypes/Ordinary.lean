@@ -150,6 +150,7 @@ theorem Matched.ordinary (m : Matched d g) (tickets : RootNames d g) (origin : d
       | (apply property <;> assumption)
       | apply checkRead
       | (apply operands; apply access)
+      | (apply operands; assumption)
     all_goals try assumption
     all_goals try rfl
     all_goals try (apply dereference <;> assumption)

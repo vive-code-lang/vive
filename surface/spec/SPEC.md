@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.364 / contract 377.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `4f5013b61706570c85d922b261cd3fe1a3bf31e1`.
+> **Paired edition 0.1-draft.365 / contract 378.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `3f4c1b65cabcfb353458ddb853a11e642ba04b3c`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -162,6 +162,8 @@ A logical procedure or named signature can list parameters after its name withou
 
 A module can declare common parameter and result types with `places src:bytes, at count:word`. A later signature can use `src`, `at`, or `count` with its declared type. An explicit annotation in the signature takes precedence. A place declaration introduces no value and allocates no storage. Modes and refusal outputs belong to each procedure. Generic type names are resolved in the scope of the procedure that uses them. Imported procedures expose their fully resolved signatures.
 
+A result such as `rows:view<T>@data` ties the returned view to the actual input. An expression call can bind it directly, even when a type alias names the view. A caller that returns the view must still declare a compatible origin. [Typed view example](../../core/tests/integration/object_views/README.md)
+
 Ordinary concrete scalar inputs of a logical `fn` MUST satisfy the checked
 readonly effect contract. Explicit physical operations and calls obey the same
 `edit` requirement as expression assignment, including effects before ordinary
@@ -310,6 +312,8 @@ A logical count loop evaluates its bounds once from left to right. In `for j in 
 
 In a logical procedure, `for i, item in rows` runs `for i in 0..rows.len` with `item := rows[i]` at the start of each iteration. Use a named collection or field with both a length and a checked value read. The two local names can shadow outer bindings. They must differ from each other and from the root collection name. The length is captured once. Each read copies the current element before the body runs. Changing `item` leaves the collection untouched. Write back explicitly with `rows[i] = item` when the collection is mutable. A later read sees earlier writes, and a refused read preserves them.
 
+On a named `view<T>` or `mutview<T>` place, `rows.stride` is the native object size of `T` in bytes, including padding. It is constant after type specialization and available before opening the view. A record field named `stride` retains its ordinary meaning. [Borrowing a whole byte region](../../core/std/primitives.md#work-with-strided-rows)
+
 For a fixed byte layout such as `for i, value in data.u24be`, the count is `data.len / 3` and the read is `data.u24be[i * 3]`. The index counts complete cells from zero. Any trailing partial cell stays unread. A declared field with the same name takes precedence over a layout. [Worked example](../../core/tests/integration/source_forms/logical_calls.py)
 
 An advancing field write also captures the cursor before it evaluates the value. If `pos` is 1, `write lane[edit pos] u8(tick(edit pos)?)` writes byte 1 at offset 1, then advances the saved cursor to 2. The edit inside `tick` precedes the write. [Native case](../../core/tests/integration/source_forms/logical_calls.py)
@@ -438,6 +442,8 @@ fn blue() -> tag:word = Color::Blue
 The header starts at the left margin. Give one or more names on each member line and terminate the family with `end` on a line of its own at the left margin. Blank lines and `#` comments contribute no names. Family and member names use ASCII letters or underscore initially and ASCII letters, digits or underscore afterward. Members must be distinct within their family. Family names and requested C macro names must be distinct across the linked declarations.
 
 Use `Color::Blue` in an indented procedure, a grouped match arm or a family argument. The two colons select the integer value. A single dot in `row.Blue` selects a field. The stored value uses the enclosing field’s declared representation. Appending members preserves the earlier values. Reordering can change implicit values seen by callers and stored records.
+
+In an indented logical procedure, `Family.len` gives the number of members of a visible code family as a word literal. It counts every member, including those of a projected family, regardless of assigned values. A value named `Family` takes precedence.
 
 In an indented logical procedure, `nameof(Family, tag)` evaluates the word expression `tag` once. It borrows the exact member spelling as immutable `bytes` from the visible family. A value with no member takes the ordinary refusal path. The spelling is independent of any `bytes` column used for lookup. A declared callable or constructor named `nameof` takes precedence.
 
@@ -660,7 +666,7 @@ ambient-bits = INT | "(", ambient-bits, ")" ;
 ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", ambient-expression, ")"
              | ambient-name, [ "(", ambient-expressions, ")" ] ) ;
 ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
-logical-declaration = ambient-declaration | logical-type-decl | code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
+logical-declaration = ambient-declaration | logical-type-decl | code-declaration | static-code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
                     | "namespace", [ CORE-NAME ], NEWLINE
                     | fragment-header, NEWLINE,
                       INDENT, logical-statements, DEDENT
@@ -679,6 +685,14 @@ template-declaration = logical-declaration | "private", "ambient", ambient-name,
    one name and its attributes per row. "end" occupies its own line. *)
 code-declaration = "codes", code-name, [ "c", code-name ], [ "lookup", code-name, [ "by", code-name ] ], NEWLINE,
                    ( code-rows | code-attributes ), "end", NEWLINE ;
+static-code-declaration = "static", "codes", code-name, [ "c", code-name ],
+                          [ "lookup", code-name, [ "by", code-name ] ], NEWLINE,
+                          INDENT, "columns", code-column, { code-column }, NEWLINE,
+                          [ "order", "by", "name", NEWLINE ], projected-rows, DEDENT, "end", NEWLINE ;
+projected-rows = projected-row, { projected-row } ;
+projected-row = ( code-member | family-name ), { code-attribute | family-symbol }, NEWLINE
+              | "static", "for", family-parameters, "in", ( code-name | family-name | family-rows ),
+                NEWLINE, INDENT, projected-rows, DEDENT ;
 code-rows = code-row, { code-row } ;
 code-row = code-member, { code-member }, NEWLINE | INDENT, code-rows, DEDENT ;
 code-member = code-name, [ "=", INT ] ;

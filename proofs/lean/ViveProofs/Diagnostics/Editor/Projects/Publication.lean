@@ -33,6 +33,7 @@ structure Built (spec : PackageInput) (img : PackageImage) (a : Admitted) where
   previous : Saved old
   product : Returned (admit spec deps old files) start a middle
   documents : Returned (forIn a.paths ({} : Map) (capture (request spec deps) files old)) middle img.docs stop
+  catalog : img.symbols = Project.catalog (request spec deps) a img.docs
   unit : img.unit = a.product.image
   source : img.admitted = some a
 
@@ -61,7 +62,7 @@ theorem published (known : Saved old) (ok : Returned (Project.check spec deps ol
     obtain ⟨a,mid,run,ok⟩ := then_.mp ok
     obtain ⟨docs,stop,read,ok⟩ := then_.mp ok
     cases (given.mp ok).1
-    exact .source ⟨deps,old,texts,u,mid,stop,ar,known,run,read,rfl,rfl⟩
+    exact .source ⟨deps,old,texts,u,mid,stop,ar,known,run,read,rfl,rfl,rfl⟩
   · obtain ⟨unit,read,ok⟩ := before.mp ok
     cases (given.mp ok).1
     exact .archive ar read rfl rfl

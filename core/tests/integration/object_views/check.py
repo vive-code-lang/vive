@@ -191,7 +191,10 @@ def main():
         assert fn(None, 0, 0, 0, c.byref(n)) and n.value == 0
         snapshot = byte_probe(dll, 'snapshot', short, word)
         frame = struct.pack("<BBhhh", 7, 0xab, 6, -4, 12)
-        snapshot(frame, (0,), -4, frame[:4] + struct.pack("<h", 9) + frame[6:])
+        edited_frame = frame[:4] + struct.pack("<h", 9) + frame[6:]
+        snapshot(frame, (0,), -4, edited_frame)
+        snapshot(frame * 2, (1,), -4, frame + edited_frame)
+        snapshot(frame + b"!", (0,), None, frame + b"!")
         snapshot(frame, (1,), None, frame)
         copy = dll.vive_copy_frames
         copy.argtypes, copy.restype = [ptr, size, ptr, size, word, word, word], c.c_bool

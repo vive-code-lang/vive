@@ -122,6 +122,11 @@ def move (site : Site) (e : Expr) (target : Option String) : Read String := do
 def projection (e : Expr) (target : Option String) : Read String := do
   let .field base f := e | throw "expected a field access"
   let site := f.toSite
+  if f.text == "len" then
+    if let .name n := base then
+      if (← typeOf n.text).isNone then
+        if let some group := (← read).source.environment.codes.group? n.text then
+          return ← put site target (toString group.members.size)
   let (root, fields) ← address e
   if fields.isEmpty then return ← put site target root
   let dst ← result target (← typeFor e)
@@ -182,6 +187,7 @@ def mayWrite : Expr → Bool
   | .unary op a => op.text == "move" || mayWrite a
   | .propagate _ a | .field a _ => mayWrite a
   | .binary _ a b | .index a _ b => mayWrite a || mayWrite b
+  | .window p _ a b => mayWrite p || mayWrite a || mayWrite b
   | _ => false
 
 private def aliasesPlace : Expr → Bool

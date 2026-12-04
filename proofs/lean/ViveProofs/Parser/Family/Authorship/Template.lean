@@ -69,7 +69,7 @@ theorem lookup (exp : Lookup.Expansion (Lookup.block path lines i) rows) (src : 
   obtain ⟨raw,where_,_⟩ := authored read live
   intro x mem
   obtain ⟨line,at_,rfl⟩ := List.mem_map.mp mem
-  exact ⟨text,raw,src,where_,.inr (.inr ⟨lines,rows,read,exp,at_,rfl,rfl⟩)⟩
+  exact ⟨text,raw,src,where_,.inr (.inr (.inl ⟨lines,rows,read,exp,at_,rfl,rfl⟩))⟩
 
 end Authorship
 

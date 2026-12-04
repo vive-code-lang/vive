@@ -20,6 +20,21 @@ theorem fixed {f : α → σ → Id (ForInStep σ)} (g : σ → β)
     | done s => rw [r] at eq; exact eq
     | yield s => rw [r] at eq; exact (ih _).trans eq
 
+theorem preserves {f : α → σ → Id (ForInStep σ)} {xs : List α} (P : σ → Prop) (prior : P start)
+    (step : ∀ a ∈ xs, ∀ s, P s → P (f a s).run.value) : P (forIn xs start f).run := by
+  induction xs generalizing start with
+  | nil => exact prior
+  | cons x xs ih =>
+    have go := step x List.mem_cons_self _ prior
+    rw [List.forIn_cons]
+    cases h : f x start with
+    | done b => rw [h] at go; exact go
+    | yield b => rw [h] at go; exact ih go (fun y mem => step y (List.mem_cons_of_mem _ mem))
+
+theorem retaining {f : α → σ → Id (ForInStep σ)} {xs : List α} (g : σ → β)
+    (stay : ∀ a s, g (f a s).run.value = g s) (root : g start = target) : g (forIn xs start f).run = target :=
+  (fixed g stay xs start).trans root
+
 theorem kept {f : α → Index → Id (ForInStep Index)} {xs : List α}
     (stay : ∀ a s, (f a s).run.value.doc = s.doc) :
     Index.doc (forIn xs start f) = start.doc :=

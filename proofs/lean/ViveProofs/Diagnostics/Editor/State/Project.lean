@@ -25,6 +25,8 @@ open Vive.Editor
 @[simp] theorem qualified (idx : Index) : (Project.qualified idx ctx syms).doc = idx.doc :=
   congrArg Anchors.doc (qualified_anchors idx)
 
+@[simp] theorem private_anchors (idx : Index) : anchors (Project.privateHeaders idx img) = anchors idx := rfl
+
 private theorem step (i : Index) : (ForInStep.yield i).value = i := rfl
 
 theorem frame_index (doc : Document) : anchors (Project.frameIndex doc spec img deps a disk) = anchors {doc} := by
@@ -43,7 +45,7 @@ theorem frame_index (doc : Document) : anchors (Project.frameIndex doc spec img 
   change anchors idx = anchors {doc} at own
   dsimp only
   repeat' first
-    | simp only [frames_anchors,types_anchors,Id.run,qualified_anchors,step]
+    | simp only [private_anchors,frames_anchors,types_anchors,Id.run,qualified_anchors,step]
     | assumption
     | split
     | apply retaining_anchors <;> intros
