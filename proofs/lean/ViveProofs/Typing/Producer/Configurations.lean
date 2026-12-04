@@ -45,7 +45,7 @@ theorem SelectionsTyped.prepared (proof : SelectionsTyped p) (picked : p.prepare
 def CompilerLaw :=
   ∀ {modules cfg p}, KeepsProcedures cfg → Vive.Compiler.check modules cfg = .ok p → SelectionsTyped p
 
-theorem compiler (library : Templates.Library) : CompilerLaw := by
+theorem compiler : CompilerLaw := by
   intro modules cfg p keep read roots g named picked name q hit impl
   obtain ⟨source,decl,run⟩ := Result.bind_ok read
   obtain ⟨raw,set,run⟩ := Result.bind_ok run
@@ -57,17 +57,12 @@ theorem compiler (library : Templates.Library) : CompilerLaw := by
   rw [←same] at cb hdr parsed
   have roles : Packages.Resolution.Roles.CheckedForms p := fun _ mem => Packages.Resolution.Roles.checked parsed run mem
   have meta := Protocol.Callback.Lexical.checked run cb hdr
-  exact specialized library run cb picked (Inputs.ofLexical meta roles) hit impl
+  exact specialized Templates.supplied run cb picked (Inputs.ofLexical meta roles) hit impl
 
 theorem CompilerLaw.files (ok : CompilerLaw) (cfg : KeepsProcedures configure)
     (loaded : Vive.Compiler.fromFiles fs configure = .ok p) : SelectionsTyped p := by
   obtain ⟨_,_,run⟩ := Result.bind_ok loaded
   exact ok cfg run
-
-/-- Check the embedded template headers once to obtain the quantified
-    compiler guarantee for all subsequent module selections. -/
-def certifyCompiler : Result (PLift CompilerLaw) :=
-  Templates.read.map fun t => ⟨compiler t.down⟩
 
 end ViveProofs.Typing.Producer.IssuedProjection
 
