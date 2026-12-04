@@ -58,19 +58,19 @@ private theorem expanded (r : Rules g) (ws : List String) (valid : Marks flags_)
   | cons x ws ih =>
     rw [RecordMembers.expand] at out
     split at out
-    · rename_i marker
-      simp [Option.map_eq_some'] at out
-      obtain ⟨rfl,_,tail,rfl⟩ := out
-      cases h with
-      | field no => exact (no ((Physical.Nominal.marker_iff x).mp marker)).elim
-      | flag m fresh next => simpa using ih (grows valid m fresh) (by simp) tail next
-    · rename_i plain
-      split at out
-      · rename_i bare
-        have ok := (Grammar.Lexical.name_iff _ _).mp (Bool.and_eq_true_iff.mp bare).1
-        have names' : ∀ y ∈ x::ns, Header.Name y := by simpa using And.intro ok names
-        simpa [List.append_assoc] using ih valid names' out h
-      · obtain ⟨ty,_,tail⟩ := Option.bind_eq_some.mp out
+    · rename_i bare
+      have ok := (Grammar.Lexical.name_iff _ _).mp (Bool.and_eq_true_iff.mp bare).1
+      have names' : ∀ y ∈ x::ns, Header.Name y := by simpa using And.intro ok names
+      simpa [List.append_assoc] using ih valid names' out h
+    · split at out
+      · rename_i marker
+        simp [Option.map_eq_some'] at out
+        obtain ⟨rfl,_,tail,rfl⟩ := out
+        cases h with
+        | field no => exact (no ((Physical.Nominal.marker_iff x).mp marker)).elim
+        | flag m fresh next => simpa using ih (grows valid m fresh) (by simp) tail next
+      · rename_i plain
+        obtain ⟨ty,_,tail⟩ := Option.bind_eq_some.mp out
         obtain ⟨zs,rest,done⟩ := Option.bind_eq_some.mp tail
         cases done
         obtain ⟨_,_,_,last⟩ := tailFields _ h

@@ -49,11 +49,11 @@ def origins : List String → Option String × Option String × Option (String �
   | "paired" :: lhs :: rhs :: rest => (none, none, some (lhs,rhs), rest)
   | rest => (none, none, none, rest)
 
-/-- A bare field must be distinguishable from record metadata. The
-    explicit spelling still allows names such as read:word. -/
-def bare (x : String) : Bool :=
-  Identifier.valid x true &&
-    !["read","order","derive","repr","align","allocator","anchored","paired","vtable"].contains x
+/-- The first bare name must be distinct from header syntax and markers.
+    After it, only the permissions delimiter interrupts a group. -/
+def bare (x : String) (first : Bool) : Bool :=
+  Identifier.valid x true && (x != "derive" &&
+    (!first || !["read","order","repr","align","allocator","anchored","paired","vtable"].contains x))
 
 def isMarker (x : String) := x == "read" || x == "order"
 
@@ -62,9 +62,9 @@ def isMarker (x : String) := x == "read" || x == "order"
 def expand (flags names : List String) : List String → Option (List String)
   | [] => if names.isEmpty then some [] else none
   | x :: xs =>
-    if isMarker x then
+    if bare x names.isEmpty then expand flags (x :: names) xs
+    else if isMarker x then
       if names.isEmpty then (expand (x :: flags) [] xs).map (x :: ·) else none
-    else if bare x then expand flags (x :: names) xs
     else do
       let ty ← (x.splitOn ":")[1]?
       let rest ← expand [] [] xs
@@ -72,7 +72,7 @@ def expand (flags names : List String) : List String → Option (List String)
       return before ++ x :: rest
 
 def productFields (m : RecordMembers) : List String :=
-  if m.fields.any bare then (expand [] [] m.fields).getD m.fields else m.fields
+  if m.fields.any (bare · true) then (expand [] [] m.fields).getD m.fields else m.fields
 
 end RecordMembers
 

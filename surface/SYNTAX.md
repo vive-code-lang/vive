@@ -71,6 +71,8 @@ can share one type. In `record Cursor repr C start count:word tag:u8`,
 the two words keep their names and positions in the C layout. A leading
 marker applies to the whole group. For example, `read x y:word z:word`
 makes only `x` and `y` readable outside a private record's module.
+In `x read y:word`, `read` is the second field's name. At the start of a
+group, spell that field `read:word`.
 
 For longer declarations, keep the layout on the header and indent complete
 field groups below it. Put any `derive` clause on the last indented line.

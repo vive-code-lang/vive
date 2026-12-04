@@ -53,11 +53,12 @@ theorem Arm.span (h : Arm s words t) : Span s t := by
 
 def fieldPrefix (now next : Token) :=
   (Vive.Source.RecordMembers.isMarker now.text && next.text != ":") ||
-  (Vive.Source.RecordMembers.bare now.text && Vive.Identifier.valid next.text true)
+  (Vive.Identifier.valid now.text true && Vive.Identifier.valid next.text true)
 
 def Member (s : Cursor) (words : List String) (t : Cursor) :=
   ∃ flags u, TokenPrefix fieldPrefix s flags u ∧ ∃ field v, Operand [";","}"] u field v ∧
-    field.contains ':' ∧ (token v).text = ";" ∧ advance v = t ∧ flags.map (·.text) ++ [field] = words
+    field.contains ':' ∧ (Vive.Source.RecordMembers.expand [] [] (flags.map (·.text) ++ [field])).isSome ∧
+    (token v).text = ";" ∧ advance v = t ∧ flags.map (·.text) ++ [field] = words
 
 theorem member_iff : Reads Nominal.member s words t ↔ Member s words t := by
   unfold Member fieldPrefix
@@ -69,7 +70,7 @@ theorem member_iff : Reads Nominal.member s words t ↔ Member s words t := by
     exact ⟨fs.toArray,_,flags,rest⟩
 
 theorem Member.span (h : Member s words t) : Span s t := by
-  obtain ⟨_,_,flags,_,_,field,_,_,rfl,_⟩ := h
+  obtain ⟨_,_,flags,_,_,field,_,_,_,rfl,_⟩ := h
   exact (flags.span.trans field.span).trans .advance
 
 def Item (kind : String) := if kind = "variant" then Arm else Member

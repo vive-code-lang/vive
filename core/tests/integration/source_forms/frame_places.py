@@ -136,7 +136,7 @@ def packed_words(work):
 def declared_properties(work):
     path = work / 'fields.vive'
     path.write_text("""places: word
-record Pair len capacity spare:word
+record Pair len capacity paired spare:word
 record Box left:Pair
 fn obtain(take x:word) -> out:word
   out = move x
@@ -147,20 +147,20 @@ fn project(take b:Box) -> out:word
   spare = obtain(move b.left.spare)
   return b.left.len
 fn entry val n -> out
-  b = Box(Pair(n,2,9))
+  b = Box(Pair(n,2,3,9))
   return project(move b)
 """)
     run_cases(path, 'entry', work, [(13, 15), (2**64 - 1, 1)])
 
     provider = work / 'triples.vive'
     provider.write_text("""frame module triples;
-private record Triple derive copy forget { read x y:word; z:word; }
-fn pack(n:word) -> out:Triple { return Triple(n, 2, 1); }
+private record Point derive copy forget { read x read y:word; z:word; }
+fn pack(n:word) -> out:Point { return Point(n, 2, 0, 1); }
 """)
     client = """import triples.vive
 fn read_pair(n:word) -> out:word
   row = pack(n)?
-  return row.x +% row.y
+  return row.x +% row.read +% row.y
 """
     path.write_text(client)
     run_cases(path, 'read_pair', work, [(13, 15)])
