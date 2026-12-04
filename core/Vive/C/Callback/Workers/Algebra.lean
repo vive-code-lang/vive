@@ -18,7 +18,7 @@ include h
 theorem val (t : Term) : t.eval b (f.store s) = (t.eval a s).map f.word := by
   induction t with
   | word n => simp [Term.eval,h.value]
-  | cell i => exact f.word_read _
+  | cell i => simp [Term.eval,f.deref]
   | length i =>
     rw [Term.eval,Term.eval,show (f.store s i).bytes? = (s i).bytes?.map f.view from f.bytes_read _]
     cases (s i).bytes? <;> simp [h.extent]

@@ -37,6 +37,11 @@ include fg host in
 theorem invoke (ran : call p h g site w s = some out) :
     call p t k site w (f.store s) = some (f.answer out) := by
   unfold call at ran
+  have valid : isolated s site.passing := by
+    cases h : isolated s site.passing
+    · rw [h] at ran; cases ran
+    · rfl
+  rw [if_pos valid] at ran
   obtain ⟨args,send,rest⟩ := Option.bind_eq_some.mp ran
   obtain ⟨result_,issued,rest⟩ := Option.bind_eq_some.mp rest
   obtain ⟨state,saved,more⟩ := Option.bind_eq_some.mp rest
@@ -45,7 +50,7 @@ theorem invoke (ran : call p h g site w s = some out) :
   have to_ := fg.request host issued
   have resume_ := fg.lift back
   have returned : (f.answer result_).returned = ⟨result_.returned.status,f.slots result_.returned.slots⟩ := rfl
-  simp [call,f.capture,send,to_,returned,f.restore,saved,resume_,f.join]
+  simp [call,f.scope,valid,f.capture,send,to_,returned,f.restore,saved,resume_,f.join]
 
 include fg host in
 theorem next (alg : Preserves f a b) : Lifts f (step p h a g) (step p t b k) := by
@@ -63,6 +68,11 @@ theorem next (alg : Preserves f a b) : Lifts f (step p h a g) (step p t b k) := 
   | set writes l =>
     obtain ⟨next_,put_,rest⟩ := Option.bind_eq_some.mp body
     simp [alg.writes,put_,fg.lift rest]
+  | borrow dst src next => simpa only [f.borrowed] using fg.lift body
+  | head dst view y no =>
+    obtain ⟨tag,test,rest⟩ := Option.bind_eq_some.mp body
+    simp only [alg.compare test]
+    cases tag <;> simp [f.borrowed,fg.lift rest]
   | branch x y yes no =>
     obtain ⟨tag,test,rest⟩ := Option.bind_eq_some.mp body
     simp [alg.compare test,fg.lift rest]
