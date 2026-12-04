@@ -41,7 +41,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         names = ('replace', 'increment', 'length', 'field_edit', 'update_batch',
-                 'visit_sample', 'nested_edit', 'copy_history', 'order_rows', 'mirror', 'snapshot')
+                 'visit_sample', 'nested_edit', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames')
         pairs = [s for name in names for s in (name, 'vive_' + name)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
         library = root / 'views.so'
@@ -139,12 +139,33 @@ def main():
         frame = struct.pack("<BBhhh", 7, 0xab, 6, -4, 12)
         snapshot(frame, (0,), -4, frame[:4] + struct.pack("<h", 9) + frame[6:])
         snapshot(frame, (1,), None, frame)
+        copy = dll.vive_copy_frames
+        copy.argtypes, copy.restype = [ptr, size, ptr, size, word, word, word], c.c_bool
+        class FrameRow(c.Structure):
+            _fields_ = [('tag', c.c_uint8), ('samples', short * 3)]
+
+        src = (FrameRow * 2).from_buffer_copy(bytes(8) + frame)
+        dst = (word * 3)(0, 0, 0x5a00)
+        assert copy(dst, 3, src, 2, 2, 1, 1)
+        copied = bytes(16) + frame[:1] + b"\x5a" + frame[2:]
+        assert bytes(dst) == copied
+        assert not copy(dst, 3, src, 2, 2, 0, 2)
+        assert not copy(dst, 3, src, 2, 1 << 61, 1, 1)
+        assert copy(dst, 3, src, 2, 3, 2, 0)
+        assert bytes(dst) == copied
         mirror = byte_probe(dll, 'mirror', word, word)
         mirror(row * 2, (1,), 4, row + row[:4] + row[6:] * 2)
         mirror(row * 2, (2,), None, row * 2)
         invalid_sibling = row + bytes([2]) + row[1:]
         mirror(invalid_sibling, (1,), None, invalid_sibling)
         invalid = root / 'invalid.vive'
+        invalid.write_text("""fn overwrite(rows:view<u32>)
+  let child:mutview<u32>
+  view.open child rows 0 1 ?
+  child[0] = 9
+""")
+        check = subprocess.run([VIVE, 'check', invalid], text=True, capture_output=True)
+        assert check.returncode == 1 and 'mutable parent' in check.stderr, check.stderr
         for fields in ('flag:bool', 'value:range<0,7>', 'tag:u8 value:u32'):
             invalid.write_text(f"""record Row repr C {fields} derive copy forget
 fn raw(edit rows:mutview<Row>)

@@ -28,7 +28,7 @@ private theorem eqShape_iff (a b : ObjectShape) : eqShape a b = true ↔ a = b :
 
 instance : DecidableEq ObjectShape := fun a b => decidable_of_iff (eqShape a b) (eqShape_iff a b)
 
-deriving instance DecidableEq for Layout, Projection
+deriving instance DecidableEq for Layout, Opening, Projection
 
 private def atom (t : Ty) := t.isScalar || (t matches .var _)
 

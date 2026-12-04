@@ -76,6 +76,16 @@ theorem product_offsets (minimum : Nat) (fields : List ObjectShape) :
   rw [layout]
   simp [offsets]
 
+/-- Opening a view counts the offset in parent elements. A byte parent
+    has stride one. A typed parent has the same element as the child. -/
+structure Opening where
+  layout : Layout
+  byElement : Bool
+  deriving Repr, Inhabited
+
+def Opening.parentStride (opening : Opening) : Nat :=
+  if opening.byElement then opening.layout.size else 1
+
 /-- A typed view over one inline member or the elements of its fixed array. -/
 structure Projection where
   path : List String
