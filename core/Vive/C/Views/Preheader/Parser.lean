@@ -40,9 +40,12 @@ private def terms (before : List Expr) : List Tokens → Option Guard
     if let some n := Scalar.Ordered.Count.parse {} "laps" ts then return ⟨before.reverse,n,← tail.mapM after⟩
     terms ((← term ts) :: before) tail
 
-def Guard.parse (ts : Tokens) : Option (Guard × Tokens) := do
-  let (parts,ts) ← Scalar.Ordered.Guard.parts (← Ordered.start ts)
+def Guard.expression (ts : Tokens) : Option (Guard × Tokens) := do
+  let (parts,ts) ← Scalar.Ordered.Guard.parts ts
   return (← terms [] parts,ts)
+
+def Guard.parse (ts : Tokens) : Option (Guard × Tokens) := do
+  Guard.expression (← Ordered.start ts)
 
 def Dispatch.parse (ts : Tokens) : Option (Dispatch × Tokens) := do
   let (g,ts) ← Guard.parse ts

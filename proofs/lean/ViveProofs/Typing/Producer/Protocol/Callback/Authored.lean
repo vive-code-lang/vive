@@ -40,51 +40,56 @@ theorem Authored.map (ok : Authored d) (args locals : Slot → Slot)
 
 open Vive.Frontend Syntax
 
+def ProviderTarget (leaf : Option NativeLeaf) :=
+  ∃ n, leaf = some (.external n) ∨ leaf = some (.indirect n)
+
+def RawHeader (raw : RawProc) := Unlinked raw.nativeLeaf ∧ (raw.callback ≠ none → ProviderTarget raw.nativeLeaf)
+
 private theorem foreign (read : Vive.Source.Declaration.foreignBinding d = .ok out) :
-    Unlinked (some out.target) := by
+    Unlinked (some out.target) ∧ ProviderTarget (some out.target) := by
   obtain ⟨⟨_,_⟩,_,read⟩ := bind_ok read
   dsimp only at read
   split at read <;> try cases read
   obtain ⟨target,decode,read⟩ := bind_ok read
-  have allowed : Unlinked (some target) := by
+  have allowed : Unlinked (some target) ∧ ProviderTarget (some target) := by
     unfold Vive.Source.ForeignBinding.readTarget at decode
-    split at decode <;> cases decode <;> simp [Unlinked]
+    split at decode <;> cases decode <;> simp [Unlinked,ProviderTarget]
   repeat' first | split at read | obtain ⟨_,_,read⟩ := bind_ok read
   all_goals cases read; exact allowed
 
-private theorem table (read : RawProc.table h v ws = .ok out) : Unlinked out.nativeLeaf := by
+private theorem table (read : RawProc.table h v ws = .ok out) : RawHeader out := by
   unfold RawProc.table at read
   split at read <;> try contradiction
   repeat' obtain ⟨_,_,read⟩ := bind_ok read
   cases read
-  simp [Unlinked]
+  simp [RawHeader,Unlinked]
 
-private theorem assembly (read : RawProc.assembly h ws body = .ok out) : Unlinked out.nativeLeaf := by
+private theorem assembly (read : RawProc.assembly h ws body = .ok out) : RawHeader out := by
   unfold RawProc.assembly at read
   repeat' first | split at read | contradiction | obtain ⟨_,_,read⟩ := bind_ok read
   cases read
-  simp [Unlinked]
+  simp [RawHeader,Unlinked]
 
-private theorem ambient (read : RawProc.ambient h name ty ee = .ok out) : Unlinked out.nativeLeaf := by
+private theorem ambient (read : RawProc.ambient h name ty ee = .ok out) : RawHeader out := by
   unfold RawProc.ambient at read
   repeat' obtain ⟨_,_,read⟩ := bind_ok read
   cases read
-  simp [Unlinked]
+  simp [RawHeader,Unlinked]
 
-private theorem worker (read : Inputs.worker path d = .ok out) : Unlinked out.nativeLeaf := by
+private theorem worker (read : Inputs.worker path d = .ok out) : RawHeader out := by
   simp only [Inputs.worker,pure_bind] at read
   split at read <;> try contradiction
-  all_goals try {cases read; simp [Unlinked,RawProc.pendingMap]}
+  all_goals try {cases read; simp [RawHeader,Unlinked,RawProc.pendingMap]}
   all_goals try exact ambient (of_mapError read)
   all_goals obtain ⟨_,made,read⟩ := bind_ok read; cases read
-  all_goals first | exact foreign made | (have h := table (of_mapError made); exact h) | (have h := assembly (of_mapError made); exact h)
+  all_goals first | exact ⟨(foreign made).1,fun _=>(foreign made).2⟩ | (have h := table (of_mapError made); exact h) | (have h := assembly (of_mapError made); exact h)
 
-private theorem classify (read : Inputs.classify path d = .ok (.proc raw)) : Unlinked raw.nativeLeaf := by
+private theorem classify (read : Inputs.classify path d = .ok (.proc raw)) : RawHeader raw := by
   simp only [Inputs.classify,pure_bind] at read
   split at read
   · split at read <;> try contradiction
     split at read <;> cases read
-    simp [Unlinked,Inputs.ordinary]
+    simp [RawHeader,Unlinked,Inputs.ordinary]
   split at read <;> try cases read
   split at read <;> try cases read
   · unfold Inputs.importItem at read
@@ -93,8 +98,8 @@ private theorem classify (read : Inputs.classify path d = .ok (.proc raw)) : Unl
   cases read
   exact worker made
 
-theorem unlinked (read : Inputs.classify path d = .ok (.proc root)) (origin : CoreSyntax.Linked.Expands v root raw) :
-    Unlinked raw.nativeLeaf := by
+theorem raw_header (read : Inputs.classify path d = .ok (.proc root)) (origin : CoreSyntax.Linked.Expands v root raw) :
+    RawHeader raw := by
   obtain ⟨_,made,mem⟩ := origin
   unfold Vocabulary.expand at made
   split at made
@@ -102,10 +107,13 @@ theorem unlinked (read : Inputs.classify path d = .ok (.proc root)) (origin : Co
     obtain ⟨_,_,made⟩ := bind_ok made
     cases made
     obtain ⟨⟨_,_,_⟩,_,rfl⟩ := List.mem_map.mp mem
-    simp [MapHeader.worker,Unlinked]
+    simp [MapHeader.worker,RawHeader,Unlinked]
   cases made
   rw [List.mem_singleton.mp mem]
   exact classify read
+
+theorem unlinked (read : Inputs.classify path d = .ok (.proc root)) (origin : CoreSyntax.Linked.Expands v root raw) :
+    Unlinked raw.nativeLeaf := (raw_header read origin).1
 
 private theorem argument (read : Header.argument resolve params loc sig edits formal = .ok arg) : arg.derivedForget = none := by
   obtain ⟨_,base,read⟩ := bind_ok read

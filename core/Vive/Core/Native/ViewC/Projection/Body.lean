@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Projection.Mask
 import Vive.Core.Native.ViewC.Group.Primitive
+import Vive.Core.Native.ViewC.Group.Division
+import Vive.Core.Native.ViewC.Group.Order
 import Vive.Core.Native.ViewC.Group.Fields
 import Vive.Core.Native.ViewC.Group.Scalars
 import Vive.Core.Native.ScalarC.Workers
@@ -17,25 +19,65 @@ open Group (Member AccessPlan Fields)
 open C.Views (Vars Block)
 variable {p : Checked} {texts : List String} {f : Member p texts} {root : String}
 
+inductive Step (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (loc : String) : Instr → Block → Prop where
+  | primitive (h : Group.Primitive true f plan pc loc ins b) : Step f plan pc loc ins b
+  | division (spec : Group.Divides true f.worker q r x y yes no t) :
+      Step f plan pc loc (.step (.divmod q r x y) yes no) (.calculation (.division t))
+
+private def step? (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (loc : String) (ins : Instr) (b : Block) :
+    Option (PLift (Step f plan pc loc ins b)) :=
+  match ins,b with
+  | .step (.divmod q r x y) a n,.calculation (.division t) =>
+    if ok : Group.Divides true f.worker q r x y a n t then some ⟨.division ok⟩ else none
+  | i,b => do return ⟨.primitive (← Group.checkPrimitive true f plan pc loc i b).down⟩
+
 def At (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (loc : String) (i : Instr) :=
-  ∃ b, Group.plain b ∧ f.worker.fetch loc = some b ∧ Group.Primitive true f plan pc loc i (C.Views.Control.target b)
+  ∃ b, Group.plain b ∧ f.worker.fetch loc = some b ∧ Step f plan pc loc i (C.Views.Control.target b)
+
+def conditional (b : Block) := b matches .preheader _ | .capacity _
+
+inductive Landing (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (loc : String) (i : Instr) : Prop where
+  | direct (h : At f plan pc loc i)
+  | choice (fetch : f.worker.fetch loc = some b) (kind : conditional b) (ok : Group.Choice root f pc i b d)
+      (y : C.Views.Control.Attached f.worker d.yes pc) (n : C.Views.Control.Attached f.worker d.no pc)
+      (yes : At f plan pc d.yes i) (no : At f plan pc d.no i)
+
+private def ordinary? (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (loc : String) (i : Instr) :
+    Option (PLift (At f plan pc loc i)) :=
+  match fetch : f.worker.fetch loc with
+  | some b => do
+    if simple : Group.plain b then
+      return ⟨b,simple,fetch,(← step? f plan pc loc i (C.Views.Control.target b)).down⟩
+    none
+  | none => none
+
+private def landed? (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (loc : String) (i : Instr) :
+    Option (PLift (Landing f plan pc loc i)) :=
+  match fetch : f.worker.fetch loc with
+  | some b => do
+    if simple : Group.plain b then
+      return ⟨.direct ⟨b,simple,fetch,(← step? f plan pc loc i (C.Views.Control.target b)).down⟩⟩
+    if kind : conditional b then
+      let ⟨d,ok⟩ ← Group.choice? root f pc i b
+      if h : C.Views.Control.Attached f.worker d.yes pc ∧ C.Views.Control.Attached f.worker d.no pc then
+        return ⟨.choice fetch kind ok h.1 h.2 (← ordinary? f plan pc d.yes i).down (← ordinary? f plan pc d.no i).down⟩
+    none
+  | _ => none
 
 private def point (f : Member p texts) (plan : AccessPlan p root f.proc) (row : Nat × String) :
-    Result (PLift (∃ ins, f.proc.code[row.1]? = some ins ∧ At f plan row.1 row.2 ins)) :=
-  match f.proc.code[row.1]?, fetch : f.worker.fetch row.2 with
-  | some i,some b => do
-    if simple : Group.plain b then
-      if let some spec := Group.checkPrimitive true f plan row.1 row.2 i (C.Views.Control.target b) then
-        return ⟨i,rfl,b,simple,fetch,spec.down⟩
-    throw "unrecognized projected block"
-  | _,_ => .error "missing projected block"
+    Result (PLift (∃ ins, f.proc.code[row.1]? = some ins ∧ Landing f plan row.1 row.2 ins)) :=
+  match f.proc.code[row.1]? with
+  | some i => do
+    let some spec := landed? f plan row.1 row.2 i | throw "unrecognized projected block"
+    return ⟨i,rfl,spec.down⟩
+  | none => .error "missing projected block"
 
 structure Body (cfg : Fields p root) (f : Member p texts) where
   plan : AccessPlan p root f.proc
   wide : C.Views.Wide f.worker.params
   widths : (List.range f.proc.code.size).all (fun pc => WordDemand.valid (mask f.worker.vars) plan.stored.get pc f.proc.code[pc]!)
   fields : ∀ pc ∈ List.range f.proc.code.size, BitDemand.Flow.original cfg.read f.proc.decl.name pc f.proc.code[pc]!
-  rows : ∀ row ∈ Group.locations f, ∃ ins, f.proc.code[row.1]? = some ins ∧ At f plan row.1 row.2 ins
+  rows : ∀ row ∈ Group.locations f, ∃ ins, f.proc.code[row.1]? = some ins ∧ Landing f plan row.1 row.2 ins
 
 def inspect (cfg : Fields p root) (f : Member p texts) (plan : AccessPlan p root f.proc) : Option (Body cfg f) := do
   guard (f.worker.vars.any (·.word32))
@@ -58,7 +100,7 @@ theorem Body.intact : BitDemand.Flow.original cfg.read f.proc.decl.name pc ins :
   obtain ⟨bound,eq⟩ := Array.getElem?_eq_some_iff.mp site
   simpa only [getElem!_pos f.proc.code pc bound,eq] using h.fields pc (List.mem_range.mpr bound)
 
-theorem Body.atLabel (live : C.Views.Control.Attached f.worker loc pc) : At f h.plan pc loc ins := by
+theorem Body.atLabel (live : C.Views.Control.Attached f.worker loc pc) : Landing f h.plan pc loc ins := by
   obtain ⟨_,known,at_⟩ := h.rows (pc,loc) (Group.attached site live)
   cases Option.some.inj (site.symm.trans known)
   exact at_

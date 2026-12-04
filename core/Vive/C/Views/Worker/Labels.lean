@@ -20,6 +20,7 @@ def Block.targets : Block → List String
   | .product p => [p.finish]
   | .memmove p => [p.project.fallback,p.direct]
   | .relocate p => [p.fallback,p.body]
+  | .mark p => [p.target]
   | .opening o => [o.gate.yes,o.gate.no]
   | .increment i => [i.target]
   | .preheader p => [p.yes,p.no]

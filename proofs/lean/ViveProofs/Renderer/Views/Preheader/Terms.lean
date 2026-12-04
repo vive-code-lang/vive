@@ -10,8 +10,8 @@ open Vive Vive.C.Views Vive.C.Views.Preheader
 
 open Vive.Core Reference Native ViewC.Group Renderer.Views.Group
 variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root}
-    {im : Image p root sym unit cfg extraRule} {f : Member p unit.definitions}
-variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
+    {im : Image p root sym unit cfg extraRule} {f : Member p unit.definitions} {mode : Option (ViewC.Projection.Body cfg f)}
+variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc mode)
 open ViewC.Group.Preheader (Term relation)
 open Workers (WordVal)
 open C.Scalar (Lookup)

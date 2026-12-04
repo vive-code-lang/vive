@@ -10,8 +10,8 @@ import Vive.Core.Optimize.ElisionProof
 namespace ViveProofs.Renderer.Views.Ordinal
 open Vive Core Reference Native ViewC.Group Native.ViewC.Ordinal Renderer.Views.Group
 variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root}
-    {im : Image p root sym unit cfg extraRule} {f : Member p unit.definitions}
-variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
+    {im : Image p root sym unit cfg extraRule} {f : Member p unit.definitions} {mode : Option (ViewC.Projection.Body cfg f)}
+variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc mode)
 open Vive.Core.Native.ViewC.Group.Preheader (Term)
 open Vive.Core.Optimizer.Elision (values Form)
 open Renderer.Views.Preheader (context retained viewPos)
@@ -39,7 +39,9 @@ theorem observe (term : Term f pc counts.isSome e) (shape : form? f.worker.vars 
     cases kind with
     | @word x =>
       have input : readArg s (.reg i) = .ok x := by simp [readArg,liveAt,val,bind,Except.bind,pure,Except.pure]
-      exact ⟨x,retained (cell slot (cur.storage.wideWord slot input)) ne,Optimizer.Elision.operand input⟩
+      have copy_ : readArg (representedBy mode s) (.reg i) = .ok x := by
+        simpa only [readArg,liveAt,visible slot] using input
+      exact ⟨x,retained (cell slot (cur.storage.wideWord slot copy_)) ne,Optimizer.Elision.operand input⟩
   case extent key i slot occ =>
     simp only [form?,place?,slot,Option.map_some] at shape
     cases shape

@@ -60,6 +60,8 @@ inductive ScalarRule (projection : Bool) (rows : Rows) (q : CheckedProc) (pc : N
       ScalarRule projection rows q pc vars (.step (.cmp cmp x y) yes no) (.jump (C.label dst))
   | compared (h : tested vars cmp x y test_) :
       ScalarRule projection rows q pc vars (.step (.cmp cmp x y) yes no) (.branch test_ (C.label yes) (C.label no))
+  | measured (on : projection) (binding : C.Views.number? vars target = some dst) (input : ViewC.length vars arg val) :
+      ScalarRule projection rows q pc vars (.step (.len dst arg) yes no) (.assign target val (C.label yes))
   | copied (plan : Bounds q) (stores : projection || storableWith rows plan vars yes dst)
       (binding : C.Views.number? vars target = some dst) (input : presented vars arg val) :
       ScalarRule projection rows q pc vars (.step (.set dst arg) yes no) (.assign target val (C.label yes))
@@ -85,6 +87,10 @@ def inspectScalarRule (projection : Bool) (rows : Rows) (bounds : Bounds q) (pc 
   | .step (.cmp cmp x y) yes no,.branch cond_ l r =>
     if ok : tested vars cmp x y cond_ ∧ C.label yes = l ∧ C.label no = r then
       some ⟨ok.2.1 ▸ ok.2.2 ▸ ScalarRule.compared ok.1⟩
+    else none
+  | .step (.len dst arg) yes _,.assign target val l =>
+    if ok : projection ∧ C.Views.number? vars target = some dst ∧ ViewC.length vars arg val ∧ C.label yes = l then
+      some ⟨ok.2.2.2 ▸ ScalarRule.measured ok.1 ok.2.1 ok.2.2.1⟩
     else none
   | .step (.set dst arg) yes _,.assign target val l =>
     if ok : (projection || storableWith rows bounds vars yes dst) ∧ C.Views.number? vars target = some dst ∧ presented vars arg val ∧ C.label yes = l then

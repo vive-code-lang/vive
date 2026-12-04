@@ -13,6 +13,29 @@ private def request (value : Bool) : Request :=
   {symbol := "vive_bytes", options := {valueRoots := if value then ["vive_bytes"] else []}}
 
 run_cmd
+  -- Only the low 16 quotient bits survive. The divisor still
+  -- needs all 64 bits, including for the zero check.
+  let source ← IO.ofExcept (Vive.Compiler.fromSource "fn low_quotient(data:bytes, x y:word) -> out:word
+  return ((x / y) & 65535) ^ data.len")
+  for mode in [false,true] do
+    let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request mode) source "low_quotient")
+    let wrong := a.product.unit.definitions.map (·.replace "d = a2;" "d = (uint32_t)a2;")
+    if (Native.ViewC.Group.readGroup a.graph "low_quotient" a.header.wrapper.target {a.product.unit with definitions := wrong}).isOk then
+      throwError "accepted a quotient with its divisor truncated before the zero test"
+
+run_cmd
+  -- With five trips and one accessible byte, a zero word step
+  -- would enable the flag past the end of the input.
+  let source ← Vive.Compiler.load "../../core/bench/byte-windows/borrowed.vive"
+  let root := "scanned_state"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots root)
+  for mode in [false,true] do
+    let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request mode) graph root (origin := source) (profile := some true))
+    let wrong := hot.product.unit.definitions.map (·.replace "UINT64_C(0), false, UINT64_C(1));" "UINT64_C(0), false, UINT64_C(0));")
+    if (Native.ViewC.Group.readGroup hot.graph root hot.header.wrapper.target {hot.product.unit with definitions := wrong}).isOk then
+      throwError "accepted a hoisted flag with a constant address for a moving load"
+
+run_cmd
   -- The fast worker stores an address in each eight-byte plane.
   -- Its private word replaces the source's shifted index.
   let source ← Vive.Compiler.load "../../benchmarks/studies/avutil/subjects/samplefmt/format.vive"

@@ -6,9 +6,7 @@ import ViveProofs.Renderer.Views.Group.Mapping
 import ViveProofs.Renderer.Views.Group.Affine
 import ViveProofs.Renderer.Views.Group.Paint
 import ViveProofs.Renderer.Views.Group.Scan
-import ViveProofs.Renderer.Views.Group.Preheader
-import ViveProofs.Renderer.Views.Ordinal.Activation
-import ViveProofs.Renderer.Views.Group.Capacity
+import ViveProofs.Renderer.Views.Group.Conditional
 import ViveProofs.Renderer.Views.Group.Memmove
 import ViveProofs.Renderer.Views.Tiling.Entry
 
@@ -40,24 +38,6 @@ private theorem operands (typed : Core.Typing.WellTyped p root notes) (cur : Cur
   obtain ⟨_,b,_⟩ := Result.bind_ok rest
   exact ⟨_,_,a,b⟩
 
-/-- Evidence available at the selected physical label. A general
-    preheader observes the current frame, while the older capacity
-    gates refer to parameters captured on entry to the worker. -/
-def Offered (f : Member p texts) (start s : Slots) (l : String) : C.Views.Block → Prop
-  | .opening _ => False
-  | .preheader d => ∀ r : ViewC.Ordinal.Region f.proc f.worker, d = r.gate → l = d.yes → Renderer.Views.Ordinal.Admitted r.spec s
-  | b => Allowed (C.Views.offered f.worker.vars l b) start
-
-theorem Offered.extents (ok : Offered f start s l b) : Allowed (C.Views.offered f.worker.vars l b) start := by
-  cases b <;> first | exact ok | rfl
-
-theorem Offered.ordinals (ok : Offered f start s l b) (cur : Current im notes policy scope m f start pc s cs loc)
-    (fetch : f.worker.fetch loc = some b) (edge : l ∈ b.targets) : Renderer.Views.Ordinal.Running f.proc f.worker policy l pc s cs := by
-  refine cur.ordinals.choose cur.live cur.frameWidth fetch edge (by intro o eq; cases eq; cases ok) ?_
-  intro r eq pick
-  subst b
-  exact ok r rfl pick
-
 theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
     (stack : Stack im notes policy scope m f start ks ls) (site : f.proc.code[pc]? = some ins)
     (fetch : f.worker.fetch loc = some b) (h : Choice root f pc ins b t) :
@@ -65,6 +45,9 @@ theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current
       (ordinary (C.Views.Program.resolve unit.definitions) f.worker ⟨l,cs,m.regions⟩ ls)
       (advance (C.Views.Program.resolve unit.definitions) f.worker ⟨loc,cs,m.regions⟩ ls) := by
   let get := C.Views.Program.resolve unit.definitions
+  by_cases k : ViewC.Projection.conditional b
+  · obtain ⟨l,arm,provided,eq⟩ := selectConditional (get:=get) (ls:=ls) typed cur site fetch h k
+    exact ⟨l,arm,provided,by rw [eq]; exact .standard .same⟩
   simp only [advance,fetch]
   cases h with
   | spanCopy h => exact ⟨_,.inl rfl,rfl,spanCopy typed cur h⟩
@@ -79,14 +62,7 @@ theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current
   | paint check =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site
     exact ⟨_,.inl rfl,rfl,.standard (paint cur check a b)⟩
-  | preheader ready =>
-    obtain ⟨l,pick,taken⟩ := preheader typed cur ready
-    refine ⟨l,taken,?_,?_⟩
-    · intro r same yes
-      cases same
-      exact Renderer.Views.Ordinal.admitted typed cur ready r.separate (yes ▸ pick) r.parsed
-    simp only [pick]
-    exact .standard .same
+  | preheader _ => contradiction
   | gate ready =>
     obtain ⟨l,pick,taken⟩ := chooses typed (dispatch im) cur.typed site cur.storage ready
     refine ⟨l,taken,rfl,?_⟩
@@ -106,13 +82,7 @@ theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current
     obtain ⟨l,edge,ok⟩ := memmove typed cur site check
     exact ⟨l,edge,rfl,ok⟩
   | relocate check => exact ⟨_,.inl rfl,rfl,relocate typed cur site check⟩
-  | capacity ready spec =>
-    obtain ⟨n,count⟩ := estimateRead typed (dispatch im) cur.typed site cur.storage ready
-    obtain ⟨_,raw,_⟩ := activeStep (m:=m) (op:=.cmp _ _ _) rfl typed (dispatch im) cur.typed site
-    obtain ⟨_,_,rest⟩ := Result.bind_ok raw
-    obtain ⟨_,b,_⟩ := Result.bind_ok rest
-    obtain ⟨l,pick,edge,extra⟩ := capacity cur spec b count
-    exact ⟨l,edge,extra,by simp only [pick]; exact .standard .same⟩
+  | capacity _ _ => contradiction
   | bounded spec =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site
     obtain ⟨l,pick,edge,extra⟩ := bounded cur spec a b

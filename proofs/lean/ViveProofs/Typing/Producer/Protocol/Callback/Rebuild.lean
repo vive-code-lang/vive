@@ -70,13 +70,13 @@ private theorem cloned (src : claim.Issued p) (read : clone p syms nm inst key g
   dsimp only at read
   split at read
   · rename_i native
-    obtain ⟨_,_,read⟩ := bind_ok read
+    obtain ⟨_,cb,read⟩ := bind_ok read
     cases read
     refine move orig ?_ ?_
-    · intro _ leaf
-      change q.decl.nativeLeaf = none at leaf
-      rw [leaf] at native
-      cases native
+    · intro p leaf
+      have no := p (Claim.same rfl leaf)
+      simp [no,Option.mapM,pure,Except.pure] at cb
+      exact cb.symm
     intro h
     have copied := h.map set id (fun _=>rfl) (fun _=>rfl)
     rw [List.map_id] at copied

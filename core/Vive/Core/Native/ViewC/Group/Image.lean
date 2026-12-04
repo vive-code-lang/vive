@@ -4,6 +4,7 @@ import Vive.Core.Native.ViewC.Group.External
 import Vive.Core.Native.ViewC.Projection.Body
 import Vive.Core.Native.ViewC.Group.Fields
 import Vive.Core.Native.ViewC.Group.Order
+import Vive.Core.Native.ViewC.Hoisted.Access
 import Vive.Core.Native.ViewC.Iteration.Reload
 import Vive.Core.Native.ViewC.Group.Division
 import Vive.Core.Native.ViewC.Numeric
@@ -24,6 +25,8 @@ variable {p : Checked} {texts : List String}
 
 inductive Rule (name : String) (members : List (Member p texts)) (f : Member p texts) (pc : Nat) (loc : String) : Instr → Block → Prop where
   | iteration (active : Iteration.Step f pc loc ins b) : Rule name members f pc loc ins b
+  | flagged (plan : AccessPlan p name f.proc) (ok : Hoisted.Form f plan pc loc op y n b) :
+      Rule name members f pc loc (.step op y n) b
   | cached (alias : Iteration.Alias f pc loc b original) (plan : AccessPlan p name f.proc)
       (ok : Primitive false f plan pc loc (.step op y n) original) : Rule name members f pc loc (.step op y n) b
   | primitive (plan : AccessPlan p name f.proc) (h : Primitive false f plan pc loc ins b) : Rule name members f pc loc ins b
@@ -35,7 +38,7 @@ inductive Rule (name : String) (members : List (Member p texts)) (f : Member p t
       Rule name members f pc loc (.step (.move i d) y n) (.assign z (.load (.outer x)) (C.label y))
   | numeric (h : Numeric.site f.worker loc d op y n) :
       Rule name members f pc loc (.step (.scalar d op) y n) b
-  | division (spec : Divides f.worker q r x y yes no t) :
+  | division (spec : Divides false f.worker q r x y yes no t) :
       Rule name members f pc loc (.step (.divmod q r x y) yes no) (.calculation (.division t))
   | table (spec : Indexes f.worker i t yes no g) :
       Rule name members f pc loc (.step (.lookup i t) yes no) (.calculation (.guarded g))
@@ -63,6 +66,7 @@ private def cached (members : List (Member p texts)) (f : Member p texts) (plan 
     (pc : Nat) (loc : String) (ins : Instr) (b : Block) : Option (PLift (Rule root members f pc loc ins b)) :=
   match ins with
   | .step op y n => do
+    if let some scope := Hoisted.form? f plan pc loc op y n b then return ⟨.flagged plan scope.down⟩
     let ⟨original,valid⟩ ← Iteration.alias? f pc loc b
     let step_ ← checkPrimitive false f plan pc loc (.step op y n) original
     return ⟨.cached valid plan step_.down⟩
@@ -84,7 +88,7 @@ private def check (all : List (Member p texts)) (f : Member p texts) (plan : Acc
     | some val => .ok ⟨.reload val⟩
     | none => .error "different cached word"
   | .step (.divmod q r x y) yes no,.calculation (.division t) =>
-    if h : Divides f.worker q r x y yes no t then .ok ⟨.division h⟩ else .error "different division bindings"
+    if h : Divides false f.worker q r x y yes no t then .ok ⟨.division h⟩ else .error "different division bindings"
   | .step (.lookup i t) yes no,.calculation (.guarded g) =>
     if h : Indexes f.worker i t yes no g then .ok ⟨.table h⟩ else .error "different lookup array or edges"
   | .step (.bin op dst x y) next _,.product t =>
@@ -144,6 +148,8 @@ inductive Landing (cfg : Fields p root) (all : List (Member p texts)) (f : Membe
       (arity : f.proc.decl.slots.length ≤ f.worker.vars.length) (label : C.Views.Control.Attached f.worker x.target pc)
       (step : At cfg all f pc ins x.target)
   | direct (run : At cfg all f pc ins loc)
+  | marked (fetch : f.worker.fetch loc = some (.mark o)) (ready : Hoisted.Ready f pc o)
+      (here : C.Views.Control.Attached f.worker o.target pc) (actual : At cfg all f pc ins o.target)
   | opening (fetch : f.worker.fetch loc = some (.opening o))
       (ready : Iteration.Ready f pc o)
       (yes : C.Views.Control.Attached f.worker o.gate.yes pc) (no : C.Views.Control.Attached f.worker o.gate.no pc)
@@ -171,6 +177,12 @@ private def landing (cfg : Fields p root) (all : List (Member p texts)) (f : Mem
       let step ← ordinaryAt cfg all f plan pc ins x.target
       return ⟨.prepared get ok.1 ok.2 step.down⟩
     throw s!"{f.key.1}:{pc}: different motion frame or label"
+  | some (.mark o) => do
+    let some h := Hoisted.ready? f pc o | throw s!"{f.key.1}:{pc}: unproved flag operands"
+    if ok : C.Views.Control.Attached f.worker o.target pc then
+      let a ← ordinaryAt cfg all f plan pc ins o.target
+      return ⟨.marked get h.down ok a.down⟩
+    throw s!"{f.key.1}:{pc}: different flag target"
   | some (.opening o) => do
     let some h := Iteration.ready? f pc o | throw s!"{f.key.1}:{pc}: unproved iteration operands"
     if ok : C.Views.Control.Attached f.worker o.gate.yes pc ∧ C.Views.Control.Attached f.worker o.gate.no pc then
@@ -303,6 +315,7 @@ theorem Image.callWith {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? 
     cases ordinary with
     | projected c => have bad := c.width site; cases bad
     | prepared _ _ _ h | direct h => exact someRule h
+    | marked _ _ _ h => exact someRule h
     | opening _ _ _ _ h _ => exact someRule h
     | choose _ _ _ _ _ h _ => exact someRule h
   · exact .inr ⟨loc,given⟩

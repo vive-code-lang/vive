@@ -27,7 +27,7 @@ private theorem shape : start.size = f.proc.decl.slots.length := by
   obtain ⟨args,ins,eq⟩ := cur.received
   simp [eq,entrySlots,Proc.slots,ins.arity]
 
-private theorem byteStorage (h : readByteView s slot = .ok view) : Elision.Storage s slot .bytes view.length := by
+theorem byteStorage (h : readByteView s slot = .ok view) : Elision.Storage s slot .bytes view.length := by
   obtain ⟨v,live,ok⟩ := Result.bind_ok h
   cases v <;> try contradiction
   cases Except.ok.inj ok
@@ -92,7 +92,7 @@ theorem positioned (hit : f.position plan pc loc op) : Positioned s op := by
   rcases Bool.or_eq_true_iff.mp hit with hit | h
   rotate_left
   · intro i idx width v x addr seen read
-    obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,bound⟩ := cur.ordinals.reached cur.live h addr read
+    obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,bound⟩ := cur.ordinals.counted.reached cur.live h addr read
     simpa [(byteStorage seen).extent] using bound
   rcases Bool.or_eq_true_iff.mp hit with h | h
   · obtain ⟨_,saved⟩ := arrival (grant := Staged p) stack (fun _ _ _ _ h => h)

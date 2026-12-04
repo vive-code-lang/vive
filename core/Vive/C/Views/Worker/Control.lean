@@ -36,6 +36,7 @@ def target : Block → Block
   | .mapping p => .mapping p
   | .affine p => .affine p
   | .fill p => .fill p
+  | .mark t => .mark t
   | .opening o => .opening o
   | .increment i => .increment i
   | .preheader p => .preheader p

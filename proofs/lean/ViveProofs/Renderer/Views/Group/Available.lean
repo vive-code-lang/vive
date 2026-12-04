@@ -7,7 +7,9 @@ namespace ViveProofs.Renderer.Views.Group
 open Vive Vive.Core Reference Native ViewC.Group
 variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root} {im : Image p root sym unit cfg extraRule}
 
-theorem viewRetained (cur : Current im notes policy scope m f start pc s cs loc) (reads : Available f v) :
+variable {f : Member p unit.definitions} {projection : Option (ViewC.Projection.Body cfg f)}
+
+theorem viewRetained (cur : Current im notes policy scope m f start pc s cs loc projection) (reads : Available f v) :
     ∃ i d, C.Views.view? f.worker.vars v = some i ∧ C.Views.readView cs i = some d ∧ Range.extent start i = d.len.toNat := by
   cases reads with
   | @input i bound given kept =>
@@ -19,24 +21,28 @@ theorem viewRetained (cur : Current im notes policy scope m f start pc s cs loc)
     rw [eq,entrySlots,Array.getElem?_append_left valid] at same
     have before : liveAt s i = .ok (.byteView d) := by simpa only [liveAt,same] using source
     have read : readByteView s i = .ok d := by simp [readByteView,before,bind,Except.bind,pure,Except.pure]
-    obtain ⟨desc,view,enc,_⟩ := cur.storage.view read
+    have projectedRead : readByteView (representedBy projection s) i = .ok d := by
+      cases projection with
+      | none => exact read
+      | some _ => exact WordDemand.project_view _ read
+    obtain ⟨desc,view,enc,_⟩ := cur.storage.view projectedRead
     refine ⟨i,desc,bound,view,?_⟩
     rw [←Range.extent_eq steady,enc.length]
     simp [Range.extent,OwnerHeaders.header,OwnerHeaders.tag,before,Except.toOption]
 
-theorem lengthRetained (cur : Current im notes policy scope m f start pc s cs loc) (reads : Available f v) :
+theorem lengthRetained (cur : Current im notes policy scope m f start pc s cs loc projection) (reads : Available f v) :
     ∃ i n, C.Views.view? f.worker.vars v = some i ∧ Workers.WordVal (C.Views.lookup f.worker.vars cs) (C.Views.Tiling.extent v) n ∧
       Range.extent start i = n.toNat := by
   obtain ⟨i,d,bound,view,extent⟩ := viewRetained cur reads
   have present : C.Views.getView f.worker.vars cs v = some d := by simp [C.Views.getView,bound,view]
   exact ⟨i,_,bound,sizeField present,extent⟩
 
-theorem lengthAvailable (cur : Current im notes policy scope m f start pc s cs loc) (reads : Available f v) :
+theorem lengthAvailable (cur : Current im notes policy scope m f start pc s cs loc projection) (reads : Available f v) :
     ∃ n, Workers.WordVal (C.Views.lookup f.worker.vars cs) (C.Views.Tiling.extent v) n := by
   obtain ⟨_,n,_,h,_⟩ := lengthRetained cur reads
   exact ⟨n,h⟩
 
-theorem firstBound (cur : Current im notes policy scope m f start pc s cs loc) (limit : FirstLimit f j)
+theorem firstBound (cur : Current im notes policy scope m f start pc s cs loc projection) (limit : FirstLimit f j)
     (read : readArg s (.reg j) = .ok n) : Range.word start j ≤ n.toNat := by
   cases limit with
   | retained h =>
