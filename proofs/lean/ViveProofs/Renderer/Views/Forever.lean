@@ -81,7 +81,7 @@ theorem decoded (got : rows k stack ts = some result_) : Scoped stack ts result_
 
 theorem issued (read : Parser.callable text = some f) :
     ∃ tokens start w, Packed.tokens text = some tokens ∧
-      Scalar.Parser.beginning Parser.prologue Parser.declarations tokens = some start ∧
+      Scalar.Parser.beginning Parser.prologue Parser.declarations (Vive.C.Floating.Parser.expandLimits tokens) = some start ∧
       Scoped [] start.rest w.blocks ∧ f.worker = proposals w := by
   obtain ⟨⟨w,p⟩,got,rfl⟩ := Option.map_eq_some'.mp read
   obtain ⟨ts,first,_,tok,hdr,got⟩ := Scalar.Parser.bodyWith (Option.filter_eq_some.mp got).1

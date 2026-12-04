@@ -79,7 +79,7 @@ theorem selected_arity {o : Admission.Origin} (ok : o.Produces raw mode excluded
   · simp [Published] at imp
 
 theorem reached_arity {o : Admission.Origin} (ok : o.Produces raw mode excluded p)
-    (run : p.specializeRoots roots = .ok (g,named)) (visit : Needed p (roots.map Instances.concrete) i) : Arity p i := by
+    (run : p.specializeRoots roots imageLayout = .ok (g,named)) (visit : Needed p (roots.map Instances.concrete) i) : Arity p i := by
   obtain ⟨q,found,_⟩ := ((native run).resolved.resolved _ (((native run).needed i).mpr visit)).1
   cases visit with
   | root m =>
@@ -90,7 +90,7 @@ theorem reached_arity {o : Admission.Origin} (ok : o.Produces raw mode excluded 
     obtain ⟨req,site,sel⟩ := step
     exact selected_arity ok (requested_arity ok site) sel found
 
-theorem source_arity (ok : check raw = .ok p) (run : p.specializeRoots roots = .ok (g,named))
+theorem source_arity (ok : check raw = .ok p) (run : p.specializeRoots roots imageLayout = .ok (g,named))
     (visit : Needed p (roots.map Instances.concrete) i) : Arity p i := by
   obtain ⟨_,made⟩ := check_bodies ok
   exact reached_arity made run visit

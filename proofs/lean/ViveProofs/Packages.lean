@@ -6,7 +6,7 @@ import ViveProofs.Packages.Codec.Memo.Pipeline
 import ViveProofs.Packages.Retained.ScalarValues
 import ViveProofs.Packages.Pipeline
 import ViveProofs.Packages.Permission
-import ViveProofs.Packages.Resolution.Winner
+import ViveProofs.Packages.Resolution.Arity
 import ViveProofs.Packages.Resolution.Roles.Package
 import ViveProofs.Packages.Origins
 import ViveProofs.Packages.Instances.Dispatch

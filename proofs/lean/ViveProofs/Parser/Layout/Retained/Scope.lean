@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Layout.Retained.Owners
+import Vive.Compiler.Correspondence.Sources
 
 /-! Ambient arithmetic and the namespace are determined by the
     last visible directive of each kind before the selected header.
@@ -15,22 +15,34 @@ open Vive.Core.Result (bind_ok)
 def mode? (mask : Std.HashSet Nat) (r : Row) :=
   if visible mask r then arithmeticMode? r.slice else none
 
-def namespace? (file : String) (mask : Std.HashSet Nat) (r : Row) :=
-  if visible mask r && isNamespace r.slice then (namespacePrefix file r.number r.slice).toOption else none
+/-- The outer option selects a visible directive. The inner option
+    records whether its namespace spelling is well formed. -/
+def namespaceChange (file : String) (mask : Std.HashSet Nat) (r : Row) :=
+  if visible mask r && isNamespace r.slice then some (namespacePrefix file r.number r.slice).toOption else none
 
-theorem observed (h : Scope.observe env file mask s r = .ok t) :
-    t.arithmetic = (mode? mask r).getD s.arithmetic ∧ t.qualifier = (namespace? file mask r).getD s.qualifier := by
+def namespace? (file : String) (mask : Std.HashSet Nat) (r : Row) :=
+  (namespaceChange file mask r).join
+
+private theorem changed (h : Scope.observe env file mask s r = .ok t) :
+    t.arithmetic = (mode? mask r).getD s.arithmetic ∧
+      some t.qualifier = (namespaceChange file mask r).getD (some s.qualifier) := by
   unfold Scope.observe at h
   by_cases yes : visible mask r
   · simp only [yes,↓reduceIte,pure_bind] at h
     obtain ⟨defaults,_,h⟩ := bind_ok h
     obtain ⟨label,read,h⟩ := bind_ok h
     cases h
-    simp only [mode?,namespace?,yes,↓reduceIte,Bool.true_and,true_and]
+    simp only [mode?,namespaceChange,yes,↓reduceIte,Bool.true_and,true_and]
     split at read <;> simp_all [Except.toOption]
   · simp only [if_neg yes] at h
     cases h
-    simp [mode?,namespace?,yes]
+    simp [mode?,namespaceChange,yes]
+
+theorem observed (h : Scope.observe env file mask s r = .ok t) :
+    t.arithmetic = (mode? mask r).getD s.arithmetic ∧ t.qualifier = (namespace? file mask r).getD s.qualifier := by
+  obtain ⟨mode,name⟩ := changed h
+  refine ⟨mode,?_⟩
+  rcases e : namespaceChange file mask r with _|(_|value) <;> simp_all [namespace?,Option.join]
 
 private theorem last (step : Scope → Row → Except String Scope) (field : Scope → α) (set_ : Row → Option α)
     (effect : ∀ {s r t}, step s r = .ok t → field t = (set_ r).getD (field s))
@@ -61,5 +73,24 @@ def prefixAt (file text : String) (n : Nat) :=
 
 theorem preceding_source (h : preceding schemas env file (hidden text) (prior text n) = .ok scope) :
     scope.arithmetic = ambient text n ∧ scope.qualifier = prefixAt file text n := previous h
+
+def prefixAt? (text : String) (n : Nat) :=
+  ((prior text n).toList.reverse.findSome? (namespaceChange "" (hidden text))).getD (some "")
+
+private theorem same (a b : String) (mask : Std.HashSet Nat) (r : Row) :
+    namespaceChange a mask r = namespaceChange b mask r := by
+  have eq : (namespacePrefix a r.number r.slice).toOption = (namespacePrefix b r.number r.slice).toOption := by
+    unfold namespacePrefix
+    split <;> (try split) <;> rfl
+  simp only [namespaceChange,eq]
+
+theorem preceding_prefix (h : preceding schemas env file (hidden text) (prior text n) = .ok scope) :
+    prefixAt? text n = some scope.qualifier := by
+  unfold preceding at h
+  obtain ⟨ls,_,h⟩ := bind_ok h
+  dsimp only at h
+  rw [←Array.foldlM_toList] at h
+  exact (last (Scope.observe env file (hidden text)) (fun s => some s.qualifier) (namespaceChange "" (hidden text))
+    (fun hit => by rw [same "" file]; exact (changed hit).2) _ h).symm
 
 end ViveProofs.Parser.Layout.Retained

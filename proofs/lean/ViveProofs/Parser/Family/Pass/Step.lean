@@ -21,6 +21,7 @@ inductive Cause where
   | definition
   | instance_ (use : Use)
   | selection (block : StaticBlock)
+  | instances (block : StaticBlock)
   | literal
 
 def Cause.changed : Cause → Bool
@@ -37,6 +38,15 @@ def copy (lines : Array String) (i : Nat) := original (i+1) lines[i]!
 
 def append (s : Buffer) (rows : List ExpandedRow) := {s with rows:=s.rows ++ rows.toArray}
 
+noncomputable def masked (mask : Nat → Prop) (i : Nat) := by
+  classical
+  exact decide (mask i)
+
+theorem masked_eq (ok : Collection.Mask hidden mask) : hidden.contains = masked mask := by
+  funext i
+  apply Bool.eq_iff_iff.mpr
+  simpa [masked] using ok i
+
 inductive Step (path : String) (lines : Array String) (mask : Nat → Prop) (fs : DeclarationFamilies) (s : State) :
     Event → State → Prop where
   | hidden (at_ : route mask lines s.pos = .hidden) :
@@ -52,8 +62,14 @@ inductive Step (path : String) (lines : Array String) (mask : Nat → Prop) (fs 
       (emit : Output.Named u (s.pos+1) s.output.arithmetic rows) (state : Output.Flow s.output rows b) :
       Step path lines mask fs s ⟨s.pos,s.pos+1,.instance_ u,rows⟩ ⟨s.pos+1,b,true⟩
   | selection (at_ : route mask lines s.pos = .selection)
-      (block : Block path lines s.pos b) (emit : Output.Selection path b rows) (state : Output.Flow s.output rows buf) :
+      (block : Block path lines s.pos b) (plain : ¬ Vive.Surface.Frame.FamilyOutput.composed (masked mask) b)
+      (emit : Output.Selection path b rows) (state : Output.Flow s.output rows buf) :
       Step path lines mask fs s ⟨s.pos,b.body.stop,.selection b,rows⟩ ⟨b.body.stop,buf,true⟩
+  | instances (at_ : route mask lines s.pos = .selection)
+      (block : Block path lines s.pos b) (nested : Vive.Surface.Frame.FamilyOutput.composed (masked mask) b)
+      (made : Vive.Surface.Frame.FamilyOutput.instances path fs (masked mask) b {} {arithmetic := s.output.arithmetic} = .ok buf) :
+      Step path lines mask fs s ⟨s.pos,b.body.stop,.instances b,buf.rows.toList⟩
+        ⟨b.body.stop,{buf with rows := s.output.rows ++ buf.rows},true⟩
   | literal (at_ : route mask lines s.pos = .literal) (state : Output.Flow s.output [copy lines s.pos] b) :
       Step path lines mask fs s ⟨s.pos,s.pos+1,.literal,[copy lines s.pos]⟩ ⟨s.pos+1,b,s.expanded⟩
 
@@ -63,8 +79,8 @@ theorem Step.span (h : Step path lines mask fs s e t) : e.first = s.pos ∧ e.st
 theorem Step.written (h : Step path lines mask fs s e t) :
     t.output.rows.toList = s.output.rows.toList ++ e.rows := by
   cases h with
-  | hidden | lookup | definition => simp [append]
-  | instance_ _ _ _ flow | selection _ _ _ flow | literal _ flow => exact flow.1
+  | hidden | lookup | definition | instances => simp [append]
+  | instance_ _ _ _ flow | selection _ _ _ _ flow | literal _ flow => exact flow.1
 
 theorem Step.expanded (h : Step path lines mask fs s e t) : t.expanded = (s.expanded || e.cause.changed) := by
   cases h <;> simp [Cause.changed]
@@ -72,7 +88,7 @@ theorem Step.expanded (h : Step path lines mask fs s e t) : t.expanded = (s.expa
 theorem Step.forward (h : Step path lines mask fs s e t) (live : s.pos < lines.size) :
     s.pos < t.pos ∧ t.pos ≤ lines.size := by
   cases h with
-  | selection _ block => obtain ⟨_,_,_⟩ := block.bounds live; dsimp only; omega
+  | selection _ block | instances _ block => obtain ⟨_,_,_⟩ := block.bounds live; dsimp only; omega
   | definition _ extent =>
     have := extent.order
     have := extent.within (show s.pos+1 ≤ lines.size by omega)

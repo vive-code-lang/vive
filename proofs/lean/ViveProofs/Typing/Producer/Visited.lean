@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Visits
+import ViveProofs.Optimization.Naming.Paths
 import ViveProofs.Typing.Producer.Local
 
 /-! Static instruction premises range over reachable instructions.
@@ -13,31 +14,15 @@ open ProcFlow (Visited)
 private def children (code : Array Instr) (pc : Nat) :=
   (Instr.successors code[pc]!).filter (· < code.size)
 
-private theorem path {code : Array Instr} (seen : Visited code pc) (hi : pc < code.size) : Path (children code) pc := by
-  induction seen with
-  | entry => exact .entry
-  | @edge pc ins dst earlier hit move ih =>
-    apply (ih (Array.getElem?_eq_some_iff.mp hit).1).follow
-    simp [children,getElem!_def,hit,move,hi]
-
-private theorem visit (entry_ : 0 < code.size) (seen : Path (children code) pc) : Visited code pc ∧ pc < code.size := by
-  induction seen with
-  | root h => cases List.mem_singleton.mp h; exact ⟨.entry,entry_⟩
-  | @step pc xs k _ edge move ih =>
-    cases Except.ok.inj edge
-    simp only [children,List.mem_filter,decide_eq_true_eq] at move
-    exact ⟨ih.1.edge (by simp [ih.2,getElem!_pos code pc ih.2]) move.1,move.2⟩
-
 private def mask (code : Array Instr) :=
   (reachable code.size (children code)).toOption.getD #[]
 
 private theorem mark {pc : Nat} (hi : pc < code.size) : (mask code)[pc]? = some true ↔ Visited code pc := by
-  have bound : 0 < code.size := by omega
-  unfold mask
-  cases ran : reachable code.size (children code)
-  · obtain ⟨bad,beyond⟩ := Vive.ControlFlow.reachable_error ran
-    exact (Nat.not_lt.mpr beyond (visit bound bad).2).elim
-  exact ((Vive.ControlFlow.reachable_exact ran).marked pc).trans ⟨fun h => (visit bound h).1,fun h => path h hi⟩
+  have eq : mask code = SSA.Builder.active code := by
+    unfold mask SSA.Builder.active
+    change (reachable code.size (children code)).toOption.getD #[] = (reachable code.size (children code)).toOption.get!
+    cases (reachable code.size (children code)).toOption <;> rfl
+  simp [eq,ViveProofs.Optimization.Naming.active_iff (show 0 < code.size by omega),hi]
 
 def EveryVisited (code : Array Instr) (p : Op → Bool) :=
   ∀ (pc : Nat) op y n, Visited code pc → code[pc]? = some (.step op y n) → p op

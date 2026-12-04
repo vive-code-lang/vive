@@ -83,4 +83,54 @@ theorem word_lower (s : Site) :
     simp only [Function.comp_apply,bindWord,ReadMap.argument,wordHome]
     split <;> rfl
 
+/-- The builder uses the vacant key for a slot absent from the sparse row. -/
+def keyAt (fixed : Array Bool) (row : Std.TreeMap Nat Value) (i : Nat) :=
+  (valueIn fixed row i).getD .vacant
+
+def Graph.key (g : Graph) (pc : Nat) := keyAt g.fixedInputs g.values[pc]!
+
+/-- Each entry in the site's list of homes carries its listed key. -/
+def Representatives (key : Nat → Value) (homes : List (Value × Nat)) :=
+  ∀ v j, (v,j) ∈ homes → key j = v
+
+def Selects (key : Nat → Value) (homes : List (Value × Nat)) (rename : Nat → Nat) :=
+  ∀ i, rename i = i ∨ homes.lookup (key i) = some (rename i)
+
+theorem Selects.key_eq (sel : Selects key homes rename) (assigned : Representatives key homes) (i) :
+    key (rename i) = key i := by
+  rcases sel i with same | lookup
+  · rw [same]
+  obtain ⟨left,right,rfl,_⟩ := List.lookup_eq_some_iff.mp lookup
+  exact assigned _ _ (List.mem_append_right left List.mem_cons_self)
+
+theorem lookup_home {s : Site} (ok : nameable slots s.homes i v) :
+    s.homes.lookup v = some (s.homeOf v) := by
+  unfold nameable at ok
+  unfold Site.homeOf
+  split at ok <;> try contradiction
+  rename_i j hit
+  rw [hit]; rfl
+
+theorem selects_word (site : Site) :
+    Selects (keyAt fixed row) site.homes (wordHome site fixed row (selectWords active slots site.homes)) := by
+  intro i
+  simp only [wordHome]
+  split
+  · rename_i allowed
+    exact .inr (lookup_home (Bool.and_eq_true_iff.mp allowed).2)
+  exact .inl rfl
+
+structure Selection (layout : Array Slot) (key : Nat → Value) (homes : List (Value × Nat)) (r : ReadMap) : Prop where
+  typed : r.Typed layout
+  assigned : Representatives key homes
+  slots : Selects key homes r.slot
+  words : Selects key homes r.word
+
+def Graph.Selects (g : Graph) (slots : Array Slot) (code : Array Core.Instr) :=
+  ∀ pc, ∃ r : ReadMap, Selection slots (g.key pc) ((g.sites[pc]?.map (·.homes)).getD []) r ∧
+    g.frame[pc]? = code[pc]?.map r.instruction
+
+theorem Selection.identity (slots key) (h : Representatives key homes) : Selection slots key homes ⟨id,id⟩ :=
+  ⟨ReadMap.Typed.identity _,h,fun _ => .inl rfl,fun _ => .inl rfl⟩
+
 end Vive.Core.SSA

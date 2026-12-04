@@ -1,9 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Bounded
+import ViveProofs.Renderer.Views.Group.Mapping
 import ViveProofs.Renderer.Views.Group.Paint
 import ViveProofs.Renderer.Views.Group.Scan
+import ViveProofs.Renderer.Views.Group.Preheader
 import ViveProofs.Renderer.Views.Group.Capacity
-import ViveProofs.Renderer.Views.Group.Relocate
+import ViveProofs.Renderer.Views.Group.Memmove
 import ViveProofs.Renderer.Views.Tiling.Entry
 
 /-! First instruction at a scoped dispatch. Both ordinary and
@@ -36,8 +38,8 @@ private theorem operands (typed : Core.Typing.WellTyped p root notes) (cur : Cur
 
 theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
     (stack : Stack im notes policy scope m f start ks ls) (site : f.proc.code[pc]? = some ins)
-    (fetch : f.worker.fetch loc = some b) (h : Choice root f ins b t) :
-    ∃ l, (l = t.yes ∨ l = t.no) ∧ Allowed (C.Views.offered f.worker.vars l b) start ∧ Adjustment (C.Views.Program.resolve unit.definitions)
+    (fetch : f.worker.fetch loc = some b) (h : Choice root f pc ins b t) :
+    ∃ l, (l = t.yes ∨ l = t.no) ∧ Allowed (C.Views.offered f.worker.vars l b) start ∧ Adjustment (C.Views.Program.resolve unit.definitions) im.definition.worker.params.length
       (ordinary (C.Views.Program.resolve unit.definitions) f.worker ⟨l,cs,m.regions⟩ ls)
       (advance (C.Views.Program.resolve unit.definitions) f.worker ⟨loc,cs,m.regions⟩ ls) := by
   let get := C.Views.Program.resolve unit.definitions
@@ -47,9 +49,16 @@ theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current
     obtain ⟨_,_,a,b⟩ := operands typed cur site
     obtain ⟨l,h,step⟩ := scan cur stack check a b
     exact ⟨l,h,rfl,.standard step⟩
+  | copying check => exact ⟨_,.inl rfl,rfl,copying typed cur stack site fetch check⟩
+  | mapping check => exact ⟨_,.inl rfl,rfl,mapping typed cur stack site fetch check⟩
   | paint check =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site
     exact ⟨_,.inl rfl,rfl,.standard (paint cur check a b)⟩
+  | preheader ready =>
+    obtain ⟨l,pick,taken⟩ := preheader typed cur ready
+    refine ⟨l,taken,rfl,?_⟩
+    simp only [pick]
+    exact .standard .same
   | gate ready =>
     obtain ⟨l,pick,taken⟩ := chooses typed (dispatch im) cur.typed site cur.storage ready
     refine ⟨l,taken,rfl,?_⟩
@@ -65,6 +74,9 @@ theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current
     obtain ⟨l,edge,ok⟩ := opening (get:=get) (ls:=ls) (loc:=loc) (m:=m.regions)
       (Tile.opening match_ shape (cur.storage.wideWord shape.1.1 a) (cur.storage.wideWord shape.1.2.1 b) fun item mem => lengthAvailable cur (view item mem))
     exact ⟨l,edge,rfl,.standard ok⟩
+  | memmove check =>
+    obtain ⟨l,edge,ok⟩ := memmove typed cur site check
+    exact ⟨l,edge,rfl,ok⟩
   | relocate check => exact ⟨_,.inl rfl,rfl,relocate typed cur site check⟩
   | capacity ready spec =>
     obtain ⟨n,count⟩ := estimateRead typed (dispatch im) cur.typed site cur.storage ready

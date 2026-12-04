@@ -16,19 +16,30 @@ def index (r : Registry) (layout : Layout) (ty : Ty) : Option Nat := do
   return loc
 
 def root (r : Registry) (rs : List Record) (layout : Layout) (ty : Ty) :=
-  describeWith rs layout.ctype (index r layout) layout.types.length ty
+  describeWith rs layout (index r layout) layout.types.length ty
 
-private def field (r : Registry) (rs : List Record) (layout : Layout) (sys : System) (caller : Stage)
-    (position : Nat) (ty : Ty) : Option Shape := do
-  if let some edge := caller.loop.sites.find? (·.field == position) then
-    guard (index r layout ty = some edge.target)
-    return .link (sys.stages.length + edge.pc) (layout.ctype ty)
-  root r rs layout ty
+private def atMember (r : Registry) (rs : List Record) (layout : Layout) (sys : System) (caller : Stage) :
+    Nat → C.Resources.Path → Ty → Option Shape
+  | 0,_,_ => none
+  | fuel+1,path,ty => do
+    if let some edge := caller.loop.sites.find? (·.path == path) then
+      guard (index r layout ty = some edge.target)
+      return .link (sys.stages.length + edge.pc) (layout.ctype ty)
+    let step := atMember r rs layout sys caller fuel
+    match ty with
+    | .named name args => record rs layout name args (fun n => step (path ++ [.field n]))
+    | .array n elem => do
+      let plain ← root r rs layout ty
+      if plain.plan = .done then return plain
+      let cells ← (List.range n).mapM fun j => step (path ++ [.item j]) elem
+      return .fixed (.ofList cells)
+    | _ => root r rs layout ty
 
-private def payload (ty : Ty) : Option (C.Resources.Kind × Ty) :=
+private def payload (l : Layout) (ty : Ty) : Option (Ty × (Shape → Shape)) :=
   match ty with
-  | .slots elem => some (.slots,elem)
-  | .buf elem => some (.buffer,elem)
+  | .slots elem => some (elem,Shape.store .slots (l.ctype elem) true)
+  | .buf elem => some (elem,Shape.store .buffer (l.ctype elem) true)
+  | .cell elem => some (elem,Shape.cell (l.ctype elem) true)
   | _ => none
 
 /-- A walk entry corresponds to a unique typed store. The payload fields
@@ -37,12 +48,12 @@ private def payload (ty : Ty) : Option (C.Resources.Kind × Ty) :=
 def entry (r : Registry) (rs : List Record) (layout : Layout) (sys : System) (stage : Stage) (id : Nat) :
     Option (Ty × Shape) := do
   let [t] := layout.types.filter (fun ty => index r layout ty == some id) | none
-  let (kind,elem) ← payload t
-  let .named name args := elem | none
-  let form ← record rs name args (field r rs layout sys stage)
-  let value := Shape.store kind (layout.ctype elem) true form
-  guard (r.types.fits value (layout.ctype t))
-  return (t,value)
+  let (elem,body) ← payload layout t
+  guard (stage.loop.mode.cType = layout.ctype t)
+  let decl ← root r rs layout elem
+  guard (r.types.fits (body decl) (layout.ctype t))
+  let inner ← atMember r rs layout sys stage (layout.types.length+1) [] elem
+  return (t,body inner)
 
 def entries (r : Registry) (rs : List Record) (layout : Layout) (sys : System) :=
   sys.stages.zipIdx.mapM fun (stage,i) => entry r rs layout sys stage i

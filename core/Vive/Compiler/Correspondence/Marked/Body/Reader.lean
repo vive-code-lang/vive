@@ -88,14 +88,21 @@ structure Procedure where
   ports : Ports
   script : Script
 
-def read (c : Expression.Source) (records : List Record := []) (counts : Counts := .expanded) : Result Procedure := do
+private def examine (c : Expression.Source) (records : List Record) (counts : Counts) (capture : Bool) : Result Procedure := do
   let .function fn := c.fn.decl.value | throw "requires a function"
   let .statements stmts := fn.body | throw "requires a statement body"
   let frame ← interface c
   let body := do
     entry c frame
     block c stmts.toList
-  return ⟨frame.ports, body.run {records,counts} (fun _ _ => .unsupported "body without return")⟩
+  return ⟨frame.ports, body.run {records,counts,capture} (fun _ _ => .unsupported "body without return")⟩
+
+def read (c : Expression.Source) (records : List Record := []) (counts : Counts := .expanded) : Result Procedure :=
+  examine c records counts false
+
+/-- Each authored request exposes the values retained by its caller. -/
+def suspensions (c : Expression.Source) (records : List Record) : Result Procedure :=
+  examine c records .expanded true
 
 structure Certificate (c : Expression.Source) (q : CheckedProc) (scope : Scope := none) where
   body : Procedure

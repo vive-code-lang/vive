@@ -14,7 +14,7 @@ def width (rs : List Record) (d : Proc) (i : Nat) : Nat :=
   | _ => 1
 
 def retires (f : CheckedProc) := f.code.toList.filterMap fun
-  | .step (.returnOctets i ..) .. => some i
+  | .step (.returnOctets i ..) .. | .step (.object (.restore _ i ..)) .. => some i
   | _ => none
 
 private def protectedSlots (q : CheckedProc) :=
@@ -48,7 +48,7 @@ def grants (p : Checked) (q : CheckedProc) : Op → Bool
 /-- Only issuing a fresh octet loan can create a descriptor that this
     frame may retire. A forwarded view has to come back unchanged. -/
 def accepts (p : Checked) (d : Proc) (temporary : List Nat) (i : Nat) : Instr → Bool
-  | .step (.lendOctets ..) .. | .step (.endLoans ..) .. | .step (.drop _) .. | .step (.clear _) .. => true
+  | .step (.lendOctets ..) .. | .step (.object (.lend ..)) .. | .step (.endLoans ..) .. | .step (.drop _) .. | .step (.clear _) .. => true
   | .step (.openWindow w) .. => w.dst != i || !temporary.contains i
   | .step (.object (.view dst ..)) .. | .step (.object (.project dst ..)) .. => dst != i || !temporary.contains i
   | .step (.call name ts xs ws) y n => Schedule.preserves p d i (.step (.call name ts xs ws) y n) ||

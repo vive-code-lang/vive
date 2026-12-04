@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Lookup
-import Vive.Surface.Frame.Family.Output
+import Vive.Surface.Frame.Family.Instances
 
 /-! Emit declaration-level copies and their source maps in one
     pass over the masked file. Statement fragments are expanded
@@ -51,7 +51,7 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (fam
     return ⟨first,← FamilyOutput.named use first out,true⟩
   | .selection =>
     let b ← StaticBlock.read path lines s.pos
-    return ⟨b.body.stop,← FamilyOutput.selected path b out,true⟩
+    return ⟨b.body.stop,← FamilyOutput.dispatch path families hidden.contains b out,true⟩
   | .literal => return ⟨first,out.add (original first line),s.expanded⟩
 
 def run (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (families : DeclarationFamilies)

@@ -33,18 +33,26 @@ theorem put_eq (r : ReadMap) (op : Op) : put? f (r.operation op) = put? f op := 
 /-- The sparse transfer preserves the same table for both physical
     and renamed read operands on these primitives. -/
 def stable : Op → Bool
-  | .call .. | .boolEq .. | .returnOctets _ _ false | .relateRefs .. | .exchangeField .. | .hashRef .. => false
+  | .call .. | .boolEq .. | .returnOctets _ _ false | .object (.restore _ _ _ _ false) | .relateRefs .. | .exchangeField .. | .hashRef .. => false
   | _ => true
 
 theorem stable_eq (r : ReadMap) (op : Op) : stable (r.operation op) = stable op := by
   cases op <;> try rfl
-  case destination o | object o | host o | protocol o | bank o | returnOctets _ _ o => cases o <;> rfl
+  case destination o | host o | protocol o | bank o | returnOctets _ _ o => cases o <;> rfl
+  case object o =>
+    cases o <;> try rfl
+    rename_i edit
+    cases edit <;> rfl
 
 theorem keeps_eq (r : ReadMap) (op : Op) (prim : stable op) :
     CallFrame.keeps src i ok op = CallFrame.keeps dst i ok (r.operation op) := by
   cases op <;> try rfl
   all_goals try contradiction
-  case destination o | object o | host o | protocol o | bank o => cases o <;> rfl
+  case destination o | host o | protocol o | bank o => cases o <;> rfl
+  case object o =>
+    cases o <;> try rfl
+    rename_i edit
+    cases edit <;> first | contradiction | rfl
   case returnOctets _ _ edit => cases edit <;> first | contradiction | rfl
   case' caseOf _ _ _ edit => cases edit
   all_goals simp [ReadMap.operation,ReadMap.operand,Operation.mapOperands,Operation.traverse,Id.run,List.mapM_id,CallFrame.keeps,Range.writtenSlots]
@@ -101,9 +109,8 @@ theorem Keeps.retain (h : Keeps src dst op op') :
   funext v
   exact h _ _
 
-theorem Keeps.effect (r : ReadMap) (h : Keeps src dst op (r.operation op)) :
-    VacantSuffix.effect f ok op src.plan = VacantSuffix.effect f ok (r.operation op) dst.plan := by
-  have keep := h.retain (f := f) (ok := ok)
+theorem effect_of_retain (r : ReadMap) (keep : VacantSuffix.retain f a ok op = VacantSuffix.retain f b ok (r.operation op)) :
+    VacantSuffix.effect f ok op a = VacantSuffix.effect f ok (r.operation op) b := by
   cases op <;> try exact congrArg some keep
   case destination o | object o | host o | protocol o | bank o | sinit _ o =>
     cases o <;> first | rfl | exact congrArg some keep
@@ -114,6 +121,10 @@ theorem Keeps.effect (r : ReadMap) (h : Keeps src dst op (r.operation op)) :
       | none => some t
     change choose (put? f op) _ = choose (put? f (r.operation op)) _
     rw [put_eq,keep]
+
+theorem Keeps.effect (r : ReadMap) (h : Keeps src dst op (r.operation op)) :
+    VacantSuffix.effect f ok op src.plan = VacantSuffix.effect f ok (r.operation op) dst.plan :=
+  effect_of_retain r h.retain
 
 theorem Compatible.edges (h : Compatible src dst before after) (graph : Allocation.Allocates before after)
     (seed : UsesFacts after) (pc : Nat) (f : Option VacantSuffix.Fact) :

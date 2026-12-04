@@ -3,6 +3,7 @@ import ViveProofs.Renderer.Copying.Ordered
 import ViveProofs.Renderer.Ordered.Span
 import ViveProofs.Renderer.Ordered.Trips
 import ViveProofs.Renderer.Views.Positions
+import ViveProofs.Renderer.Views.Mapping.Native
 import ViveProofs.Renderer.Views.Search
 import ViveProofs.Renderer.Views.Access
 import ViveProofs.Renderer.Views.ABI.Linked
@@ -11,7 +12,8 @@ import ViveProofs.Renderer.Views.Paint
 import ViveProofs.Renderer.Views.Scan.Order
 import ViveProofs.Renderer.Views.Forever
 import ViveProofs.Renderer.Views.Document
-import ViveProofs.Renderer.Views.Providers
+import ViveProofs.Renderer.Views.Providers.Arithmetic
+import ViveProofs.Renderer.Views.Region.Artifact
 import ViveProofs.Renderer.Views.Services.UTF8
 import ViveProofs.Renderer.Views.Services.Edits
 import ViveProofs.Renderer.Views.Services.Comparison
@@ -65,6 +67,9 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     runs all but the last lane in the helper, then reloads its
     final sample from the resulting heap. The remaining labels
     give the same caller-visible words as the ordinary scan.
+    A [memmove branch](Views/Group/Memmove.lean) tests for
+    a direction that preserves all future reads. Its saved byte
+    equals the last sample of the ordinary traversal.
     The [runtime count theorem](Ordered/Trips.lean) covers all six
     comparison operators with signed strides, displacements and
     post-tests. It identifies the first failed comparison and the
@@ -82,6 +87,17 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     the fallback](Views/Paint/Machine.lean) uses a private cursor
     during the bulk operation. Both routes complete with the same
     worker slots and shared bytes.
+    An [element map](Views/Mapping/Trace.lean) combines a packed
+    read, an acyclic helper call and a packed store. The guard
+    establishes the input count and output capacity. The scalar
+    labels produce the same bytes in either byte order, including
+    writes that precede a helper or value-range refusal.
+    [Known word facts](Views/Mapping/Bound.lean) propagate the
+    field width and preheader constraints through the actual C
+    helper to justify omitted result checks and narrow shifts.
+    A zero XOR mask makes the helper an identity. The selected
+    [shortcut](Views/Mapping/Replay.lean) converts each element to
+    the destination byte order or copies a disjoint byte range.
     A helper can also [compare two ranges](Views/Scan/Order.lean)
     with `memcmp`. Its first unequal unsigned byte pair determines
     the sign, and the enclosing caller receives the same parameter
@@ -121,7 +137,10 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     index. For a [tiled row](Views/Tiling/Visits.lean), the nested
     loops visit exactly the consecutive columns. Both the final
     short tile and the assignment of the outer limit preserve the
-    expected index.
+    expected index. [Guarded entries](Views/Group/Preheader.lean)
+    evaluate the parsed trip calculation, span checks, and scalar
+    comparisons with a private lap counter. The reader verifies both
+    possible target labels at the same source instruction.
 
     [Public ABI](Views/ABI.lean) follows the parsed guards and
     worker through return. Source and C admit the same completed

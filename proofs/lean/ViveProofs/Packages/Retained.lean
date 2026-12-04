@@ -37,15 +37,33 @@ theorem emits (h : Plans.Certificate p es trust opts obj pub mode sel out l ws h
   obtain ⟨abi,proof_,pack⟩ := (derive n).defined own
   exact ⟨abi,(h.fact.mp mem).2 ▸ pack,fun i => proof_.retained.symm ▸ Inputs.retained_iff d⟩
 
-theorem compiled {req : LinkRequest} (ran : req.compile units = .ok out) (plain : out.specialized = false) :
-    ∃ p l, link units = .ok p ∧ Receipts.before req units = .ok l ∧ Distinct l.workers.graph ∧ BoundaryABI l out := by
+/-- The native symbol table identifies each selected declaration, so
+    published boundary masks are exact even when selection introduces
+    instance workers and generated key helpers. -/
+def Complete (req : LinkRequest) (units : List Vive.Compiler.Package.Unit) (out : LinkPlan) :=
+  ∃ p l, link units = .ok p ∧ Receipts.before req units = .ok l ∧ Distinct l.workers.graph ∧ BoundaryABI l out
+
+open ViveProofs.Typing.Producer.Templates (Library)
+
+/-- A successful package link publishes exactly the retained source
+    positions of each concrete worker in its materialized graph. -/
+private theorem masks {req : LinkRequest} (ran : req.compile units = .ok out)
+    (keys : out.specialized = false ∨ Library) : Complete req units out := by
   obtain ⟨p,read,more⟩ := Result.bind_ok ran
   obtain ⟨l,ready,plan⟩ := Result.bind_ok more
   obtain ⟨_,_,info⟩ := Products.linked plan
-  have empty : l.workers.named = [] := by simpa [info.specialized] using plain
   have layout := Layout.derived ready
   obtain ⟨_,_,b⟩ := layout.sources
-  have d := worker_names b empty
+  have d : Distinct l.workers.graph := by
+    rcases keys with plain|lib
+    · exact worker_names b (by simpa [info.specialized] using plain)
+    · exact b.distinct lib
   exact ⟨p,l,read,by rw [Receipts.before,read]; exact ready,d,emits ⟨layout,info⟩ d⟩
+
+theorem compiled {req : LinkRequest} (ran : req.compile units = .ok out) (plain : out.specialized = false) :
+    Complete req units out := masks ran (.inl plain)
+
+theorem archived (library : Library) {req : LinkRequest} (ran : req.compile units = .ok out) :
+    Complete req units out := masks ran (.inr library)
 
 end ViveProofs.Packages.Retained

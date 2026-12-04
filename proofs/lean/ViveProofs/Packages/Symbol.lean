@@ -47,62 +47,68 @@ namespace NativeWorkers.Basis
 variable (h : Basis p roots trust archive w g providers)
 include h
 
-theorem source_key (hit : w.index.instances[n]? = some i) :
-    Instances.Needed p (roots.map concrete) i ∧ ∃ owner selected, p.findProc? i.name = some owner ∧
-      n = workerSymbol p.records owner i (if i.types.isEmpty then [] else selected) := by
-  obtain ⟨a,m,rfl,rfl⟩ := h.table.origin hit
-  obtain ⟨body,get,eq⟩ := (h.origin m).identity
-  exact ⟨(h.origin m).instance_,body,a.providers,get,eq⟩
-
-theorem reverse (key : a ∈ assignments p g w.named providers) :
-    ∃ i, w.index.instances[a.symbol]? = some i ∧ i.name = a.instance_.name ∧ i.types.isEmpty = a.instance_.types.isEmpty := by
-  obtain ⟨i,get⟩ := h.table.indexed key
-  obtain ⟨_,_,src,_,id⟩ := h.source_key get
-  obtain ⟨owner,_,eq⟩ := (h.origin key).identity
-  exact ⟨i,get,Symbol.kinds (id.symm.trans eq)⟩
-
 omit h in
-def Recoverable (xs : List Assignment) (a : Assignment) :=
-  ∀ b ∈ xs, b.symbol = a.symbol → b.instance_ = a.instance_
+private theorem required (req : Providers.Requires p named n key) : Symbol.Encoding.Provider key := by
+  induction req with
+  | own mem =>
+    obtain ⟨_,_,_,_,_,_,_,_,_,rfl⟩ := mem
+    exact Symbol.Encoding.provider _ _ _ _
+  | call _ _ ih => exact ih
 
-theorem concrete_identity (m : a ∈ assignments p g w.named providers) (empty : a.instance_.types = []) :
-    Recoverable (assignments p g w.named providers) a := by
-  intro b mb key
-  obtain ⟨_,_,xa⟩ := (h.origin m).identity
+private theorem providerNames (m : a ∈ assignments p g w.named providers) :
+    Symbol.ProviderNames (if a.instance_.types.isEmpty then [] else a.providers) := by
+  split
+  · intro k hit; contradiction
+  exact fun k hit => required (((h.origin m).bindings k).mp hit)
+
+theorem recover (ma : a ∈ assignments p g w.named providers) (mb : b ∈ assignments p g w.named providers)
+    (eq : b.symbol = a.symbol) : b.instance_ = a.instance_ := by
+  obtain ⟨_,_,xa⟩ := (h.origin ma).identity
   obtain ⟨_,_,xb⟩ := (h.origin mb).identity
-  obtain ⟨name,mode⟩ := Symbol.kinds (xb.symm.trans (key.trans xa))
-  have none_ : b.instance_.types = [] := by simpa [empty] using mode
-  cases i : a.instance_; cases j : b.instance_; simp_all
+  exact ((Symbol.assigned (h.providerNames mb) (h.providerNames ma)).mp (xb.symm.trans (eq.trans xa))).2.1
 
-theorem typed_identity (m : a ∈ assignments p g w.named providers)
-    (forms : ∀ i, Instances.Needed p (roots.map concrete) i → i.name = a.instance_.name →
-      i.types.length = a.instance_.types.length) :
-    Recoverable (assignments p g w.named providers) a := by
-  intro b mb key
-  obtain ⟨_,_,xa⟩ := (h.origin m).identity
-  obtain ⟨_,_,xb⟩ := (h.origin mb).identity
-  have names := xb.symm.trans (key.trans xa)
-  have arity := forms _ (h.origin mb).instance_ (Symbol.kinds names).1
-  exact ((Symbol.typed arity).mp names).2.1
-
-theorem binding (ma : a ∈ assignments p g w.named providers) (aligned : Recoverable (assignments p g w.named providers) a) :
+theorem binding (ma : a ∈ assignments p g w.named providers) :
     w.index.instances[a.symbol]? = some a.instance_ ∧ w.index.bindings.getD a.symbol [] = a.providers := by
   constructor
   · obtain ⟨i,found⟩ := h.table.indexed ma
     obtain ⟨b,m,eq,rfl⟩ := h.table.origin found
-    rw [found,aligned _ m eq]
+    rw [found,h.recover ma m eq]
   · apply h.table.providers_eq ma
     intro b m label
-    have local_ := (h.same (h.origin m).index (h.origin ma).index).mpr (aligned _ m label)
+    have local_ := (h.same (h.origin m).index (h.origin ma).index).mpr (h.recover ma m label)
     rw [(h.origin m).providers,(h.origin ma).providers,local_]
+
+omit h in
+def payload (w : Workers) (n : String) (i : ProcInstance) :=
+  if i.types.isEmpty then [] else w.index.bindings.getD n []
+
+theorem source_key (hit : w.index.instances[n]? = some i) :
+    Instances.Needed p (roots.map concrete) i ∧ ∃ owner, p.findProc? i.name = some owner ∧
+      n = workerSymbol p.records owner i (payload w n i) ∧ Symbol.ProviderNames (payload w n i) := by
+  obtain ⟨a,m,rfl,rfl⟩ := h.table.origin hit
+  obtain ⟨body,get,eq⟩ := (h.origin m).identity
+  unfold payload
+  rw [(h.binding m).2]
+  exact ⟨(h.origin m).instance_,body,get,eq,h.providerNames m⟩
+
+/-- In two independently selected images, equality of issued native
+    symbols recovers the full source linkage identity of each worker. -/
+theorem same_symbol (other : Basis p' roots' trust' archive' w' g' providers')
+    (one : w.index.instances[n]? = some i) (two : w'.index.instances[n']? = some j) :
+    n = n' ↔ (p.findProc? i.name).map Symbol.owner = (p'.findProc? j.name).map Symbol.owner ∧
+      i = j ∧ payload w n i = payload w' n' j ∧ Symbol.Agreement p.records p'.records (Symbol.Sources i) := by
+  obtain ⟨_,a,sa,eq,l⟩ := h.source_key one
+  obtain ⟨_,b,sb,eq',r⟩ := other.source_key two
+  have same := Symbol.assigned (records := p.records) (other := p'.records) (p := a) (q := b) (i := i) (j := j) l r
+  rw [←eq,←eq'] at same
+  simpa only [sa,sb,Option.map,Option.some.injEq] using same
 
 theorem root_binding (asked : n ∈ roots) :
     w.index.instances[w.root n]? = some (concrete n) ∧
       (∀ key, key ∈ w.index.bindings.getD (w.root n) [] ↔ Providers.Requires p w.named (workerName w.named n) key) := by
   obtain ⟨a,m,eq,inst⟩ := h.localRoot asked
   obtain ⟨_,_,_,_,target,_⟩ := h.root asked
-  have identity := h.concrete_identity m (by rw [inst]; rfl)
-  have entry := h.binding m identity
+  have entry := h.binding m
   rw [target,←eq,h.change m,entry.1,entry.2,inst]
   exact ⟨rfl,(h.origin m).bindings⟩
 
@@ -129,7 +135,7 @@ theorem concrete_node {row : Node} (node : (n,row) ∈ out.nodes) (bound : row.c
     obtain ⟨name,types⟩ := i
     have none_ : types = [] := by simpa using bound
     subst types
-    obtain ⟨inside,owner,_,find,eq⟩ := src.source_key key
+    obtain ⟨inside,owner,find,eq,_⟩ := src.source_key key
     refine ⟨name,owner,?_,?_,find,eq⟩
     · change (l.workers.index.instances[sym]?).map (·.name) = _
       rw [key]; rfl

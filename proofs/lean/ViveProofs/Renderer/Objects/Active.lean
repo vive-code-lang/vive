@@ -48,7 +48,7 @@ private theorem extra_preserve (h : extra op) : Preserves env op := by
   cases pass : out.ok
   · exact state.refused ran pass
   cases op <;> try contradiction
-  case object => exact state.objects types.1 ran pass
+  case object => exact state.objects types.1 ran pass reads (by unfold Fresh; intros; trivial)
   case scalar => simpa only [pass] using state.scalar types reads ran
   case move | endLoans => exact state.simple types.1 reads ran pass rfl (by unfold Fresh; intros; trivial)
 

@@ -37,6 +37,7 @@ def paid (d : Demand) (r : Input) (m : Memory) (granted : Bool) :=
 def extend {kind : Form} (d : Store kind) (target : Nat) : Value :=
     match kind,d with
     | .buffer,(_,values) => .buffer target values
+    | .octetBuffer,(_,values) => .buffer target values.val
     | .sparse,rows => .indexed (Store.count rows) (IndexedBuffer.extend rows target none)
     | .owner,(id,data) => .owner id (IndexedBuffer.extend data target 0)
     | _,data => Store.raw data
@@ -45,6 +46,7 @@ def grown {kind : Form} (d : Store kind) (target : Nat) :=
 def trimmed {kind : Form} (d : Store kind) (floor : Nat) : Value :=
   match kind,d with
   | .buffer,(cap,values) => .buffer (min cap (max values.size floor)) values
+  | .octetBuffer,(cap,values) => .buffer (min cap (max values.val.size floor)) values.val
   | _,data => Store.raw data
 def build (r : Input) (id : Nat) : Demand → Value
   | .fresh kind n => kind.fresh (index r n) id

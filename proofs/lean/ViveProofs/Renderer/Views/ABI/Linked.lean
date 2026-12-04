@@ -13,20 +13,20 @@ open C.Views.Runtime (Environment Active active?)
 open Renderer.Optimization (Completed)
 
 def linked (product : C.Export) (env : Environment) (header : String) (macros : C.Scalar.Helpers)
-    (fuel : Nat) (h : Caller) (heap : Heap) : Result :=
+    (fuel : Nat) (h : Caller) (heap : Heap) (control := true) : Result :=
   match active? env h.bigEndian header with
   | none => .undefined
-  | some contents => run product env.clang header macros fuel h heap contents.host
+  | some contents => run product env.clang header macros fuel h heap contents.host control
 
-theorem host (product clang header macros fuel h heap profile) :
-    run product clang header macros fuel h heap profile = run product clang header macros fuel h heap := by
+theorem host (product clang header macros fuel h heap profile) {control : Bool} :
+    run product clang header macros fuel h heap profile control = run product clang header macros fuel h heap (control := control) := by
   simp only [run,call,invoke,C.Views.Program.launch,Packed.execute profile]
 
 variable {req : Compiler.Rendered.Request} {source : Checked} {root header : String} {env : Environment}
-variable {h : Caller} {m : Memory} {reply : Reply} {heap : Heap}
+variable {control : Bool} {h : Caller} {m : Memory} {reply : Reply} {heap : Heap}
 
 theorem linked_eq (contents : Active env h.bigEndian header) (product macros fuel data) :
-    linked product env header macros fuel h data = run product env.clang header macros fuel h data := by
+    linked product env header macros fuel h data control = run product env.clang header macros fuel h data (control := control) := by
   rw [linked,Packed.selected contents]
   exact host product env.clang header macros fuel h data contents.host
 

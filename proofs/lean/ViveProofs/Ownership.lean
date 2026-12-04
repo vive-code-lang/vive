@@ -4,6 +4,7 @@ import Vive.Compiler.Correspondence.Marked.Body.Sites
 import ViveProofs.Ownership.Operations
 import ViveProofs.Ownership.Lexical
 import ViveProofs.Ownership.Results.HostInputs
+import ViveProofs.Ownership.Termination
 
 /-!
 # Source ownership and settlement, S-OWNER-001 through S-OWNER-016
@@ -13,7 +14,8 @@ terminals of S-OWNER-001 through S-OWNER-007. For private whole-operation
 forwarding and continuation roles in S-OWNER-008 through S-OWNER-011,
 see `ViveProofs.Ownership.Operations`. `ViveProofs.Ownership.Lexical`
 interprets source helpers recursively and traces memory through the
-complete invocation.
+complete invocation. `ViveProofs.Ownership.Termination` derives
+strong normalization for finite call hierarchies and ranked loops.
 
 The ordinary `certifyBody` reader follows each live nominal resource
 through acquisition, borrow, edit, taking calls, return and modeled

@@ -17,23 +17,50 @@ private theorem arrived (s : System) (closed : s.program.closed) (target : s.tar
   | some j =>
     have code := s.returns closed target at_
     have saved : parent.memory parent.addr = some (parent.resident.pick parent.index) := by simp [Parent.memory]
-    have same := resume_site g parent.memory j t.stage.loop.dispatch parent.resident code saved (base := parent.base)
+    have same := resume_site g parent.memory j t.stage.loop.dispatch parent.resident code parent.usable saved (base := parent.base)
     simp [resumed,incoming,at_,same]
+
+private theorem vector (node : Stage) (g : Geometry) (go : Handler) (parents : Parents)
+    (token : Return) (v : Payload) (allowed : node.loop.mode.accepts token.route) :
+    node.traverse g retire (fun _ => go) parents token v = (node.vector.under go v).map (token,·) := by
+  cases v <;> try rfl
+  case storage s items =>
+    obtain ⟨child,up,i⟩ := token
+    have routed := Resident.back g node.loop.mode s child up i 0 allowed
+    by_cases ok : s.kind = node.loop.mode.kind
+    · cases done : walk (fun x => Plan.follow retire go node.instructions x) s.mask items.toList <;>
+        simp [Stage.traverse,Stage.vector,Plan.under,Plan.follow,guard,ok,Storage.dispose,indexed_constant,
+          Resident.members _ _ ok,Resident.finished,routed,Storage.retirement,done] <;> rfl
+    · simp [Stage.traverse,Stage.vector,Plan.under,Plan.follow,guard,ok]
+      rfl
+
+private theorem cell_ (node : Stage) (g : Geometry) (go : Handler) (parents : Parents)
+    (token : Return) (v : Payload) (allowed : node.loop.mode.accepts token.route) :
+    node.boxed g retire (fun _ => go) parents token v = (node.box.under go v).map (token,·) := by
+  cases v <;> try rfl
+  case cell ptr item =>
+    obtain ⟨child,up,i⟩ := token
+    have routed := Resident.back g node.loop.mode ⟨some ptr,1,1,.buffer⟩ child up i 0 allowed
+    cases done : node.instructions.follow retire go item <;>
+      simp [Stage.boxed,Address.start,Stage.box,Plan.under,Plan.follow,routed,done] <;> rfl
+
+private theorem permits (s : System) (closed : s.program.closed) (target : s.target key = some t)
+    (g : Geometry) (ctx : Parent) (root : Address) : t.stage.loop.mode.accepts (incoming g root ctx t.site).route := by
+  have ok := s.safe closed target
+  cases site : t.site with
+  | none => exact t.stage.loop.zero ok
+  | some e => exact t.stage.loop.allowed ok (s.returns closed target site)
 
 /-- The state encoded in a child's descriptor survives all of its visits.
     Its free hook gets the original base, and its return carries the link and
     ticket set by the caller before the first visited element. -/
-theorem stage (node : Stage) (go : Handler) (parents : Parents) (token : Return) (v : Payload) :
-    node.run retire (fun _ => go) parents token v = (node.plan.under go v).map (token,·) := by
-  cases v <;> try rfl
-  case storage s items =>
-    cases token
-    by_cases ok : s.kind = node.loop.mode.kind
-    · cases step : walk (fun x => Plan.follow retire go node.instructions x) s.mask items.toList <;>
-        simp [Stage.run,Stage.plan,Plan.under,Plan.follow,guard,ok,Storage.dispose,indexed_constant,
-          Resident.members _ _ ok,Resident.finished,Resident.back,Storage.retirement,step] <;> rfl
-    · simp [Stage.run,Stage.plan,Plan.under,Plan.follow,guard,ok]
-      rfl
+theorem stage (node : Stage) (g : Geometry) (go : Handler) (parents : Parents)
+    (token : Return) (v : Payload) (allowed : node.loop.mode.accepts token.route) :
+    node.run g retire (fun _ => go) parents token v = (node.plan.under go v).map (token,·) := by
+  unfold Stage.run Stage.plan
+  split
+  · exact cell_ _ _ _ _ _ _ allowed
+  · exact vector _ _ _ _ _ _ allowed
 
 /-- At any depth, the serialized native continuation has the same release
     behavior as a recursive call on the source shape. The recovered parent,
@@ -50,7 +77,8 @@ theorem calls (s : System) (closed : s.program.closed) (typed : s.realizes types
     | some node =>
       obtain ⟨shape,found,eq⟩ := s.same typed got
       have accepted := arrived s closed got g parent (locations key v)
+      have permit := permits s closed got g parent (locations key v)
       cases res : node.stage.plan.under (handler (s.family types) n) v <;>
-        simp [call,handler,got,found,eq,ih,stage,res,accepted,guard]
+        simp [call,handler,got,found,eq,ih,stage _ _ _ _ _ _ permit,res,accepted,guard]
 
 end ViveProofs.ABI.Resources.Threaded

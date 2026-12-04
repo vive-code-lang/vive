@@ -21,12 +21,12 @@ theorem parts (h : Members words m) : words ++ ["\n"] = layout m ++ contents m :
 
 namespace Rules
 
-theorem items (r : Rules g) (a : Attributes scope raw m attrs_) (f : Fields scope raw m.fields [] fs rs) :
+theorem items (r : Rules g) (a : Attributes scope raw m attrs_) (f : Fields scope raw m.productFields [] fs rs) :
     Written g (ref "storage-product") (contents m) :=
   ((r.origin a).seq ((r.members f).seq (r.ending a.derives))).grant (r.forms _ product (by simp [shapes]))
 
 theorem ordinary (r : Rules g) (h : NameForm name_ n ps) (cut : Members words m) (a : Attributes scope raw m attrs_)
-    (f : Fields scope raw m.fields [] fs rs) (ok : Symbols m.allocator) : Written g body (name_ :: (words ++ ["\n"])) := by
+    (f : Fields scope raw m.productFields [] fs rs) (ok : Symbols m.allocator) : Written g body (name_ :: (words ++ ["\n"])) := by
   rw [parts cut]
   exact (declared h).seq ((r.attributes a ok).seq (r.items a f))
 
@@ -36,7 +36,7 @@ theorem tagged (r : Rules g) (h : NameForm name_ n ps) (cut : Members words m) (
   exact (declared h).seq ((r.origin a).seq (r.choice cs (r.ending a.derives)))
 
 theorem borrowed (r : Rules g) (h : NameForm name_ n []) (cut : Members words m) (a : Attributes scope raw m attrs_)
-    (flag : raw.isHostView) (f : Fields scope raw m.fields [] fs rs) :
+    (flag : raw.isHostView) (f : Fields scope raw m.productFields [] fs rs) :
     Written g (ref "storage-host") ("host" :: name_ :: (words ++ ["\n"])) := by
   rw [parts cut,noLayout a (.inl flag)]
   exact ((Written.lit "host").seq ((concrete h).seq (r.items a f))).grant (r.forms _ host (by simp [shapes]))

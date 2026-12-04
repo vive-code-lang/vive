@@ -110,7 +110,7 @@ def operands? (layouts : List ByteFields) (recordReceiver : String → Bool)
   fieldArgs? layouts command args
 
 /-- Expand only the two byte-field positions and qualified extent literals. -/
-def resolveLine (layouts : List ByteFields) (recordReceiver : String → Bool) (line : Line) : Result Line := do
+def resolveText (layouts : List ByteFields) (recordReceiver : String → Bool) (line : Line) : Result Line := do
   let first :: rest := line.words | return line
   if first.endsWith ":" then
     let command :: args := rest | return line
@@ -118,6 +118,13 @@ def resolveLine (layouts : List ByteFields) (recordReceiver : String → Bool) (
     return { line with content := first :: command :: expanded }
   let some expanded ← operands? layouts recordReceiver first rest | return line
   return { line with content := first :: expanded }
+
+def resolveLine (layouts : List ByteFields) (recordReceiver : String → Bool) (line : Line) : Result Line :=
+  match line.content with
+  | .supplied c => do
+    let args ← c.args.mapM (extentWord layouts recordReceiver)
+    return {line with content := .supplied {c with args}}
+  | _ => resolveText layouts recordReceiver line
 
 end ByteFields
 end Vive.Core

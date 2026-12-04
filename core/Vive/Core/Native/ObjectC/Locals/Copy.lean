@@ -28,19 +28,23 @@ theorem carry (form : Packed data (.scalar ty) pos v) (sel : stage (.scalar ty) 
     exact leaf.1
   | fields comp _ _ => cases comp
 
-theorem materialize (image : Packed p.captured t p.off v) (shape : aligned t) (fit : p.off+t.layout.size ≤ p.captured.size) :
-    Machine.Holds req base m (target t) v (C.Objects.Locals.copy (stage t) p t.layout.size) := by
+theorem materializeAt (image : Packed data t off v) (shape : aligned t) (fit : off+t.layout.size ≤ data.size) :
+    Machine.Holds req base m (target t) v (C.Objects.Locals.copyAt (stage t) data off t.layout.size) := by
   cases h : stage t with
   | none =>
-    simp only [target,h,Option.map_none,Option.getD_none,C.Objects.Locals.copy]
+    simp only [target,h,Option.map_none,Option.getD_none,C.Objects.Locals.copyAt]
     refine .packed (by simp) (image.move shape ?_)
     intro i hi b old
     have small := hi.inside.2
     simp only [Nat.zero_add] at small
     exact (C.Objects.memcpy_in small (by omega) (by simpa using small)).trans old
   | some k =>
-    simp only [target,h,Option.map_some',Option.getD_some,C.Objects.Locals.copy]
+    simp only [target,h,Option.map_some',Option.getD_some,C.Objects.Locals.copyAt]
     cases t <;> try contradiction
     exact .number (carry image h) (Machine.normalized _ _)
+
+theorem materialize (image : Packed p.captured t p.off v) (shape : aligned t) (fit : p.off+t.layout.size ≤ p.captured.size) :
+    Machine.Holds req base m (target t) v (C.Objects.Locals.copy (stage t) p t.layout.size) :=
+  materializeAt image shape fit
 
 end Vive.Core.Native.ObjectC.Locals

@@ -26,6 +26,8 @@ structure Store extends ResidentSource where
   item : String
   rhsFirst : String
   rhsReady : String
+  committed : String
+  refused : String
 
 def Store.receiver (w : Store) := w.names.place w.path.receiver
 def Store.selectors (w : Store) := w.coords.zip w.path.selectors

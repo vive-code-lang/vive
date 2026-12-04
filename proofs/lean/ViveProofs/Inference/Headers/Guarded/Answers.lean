@@ -51,13 +51,14 @@ theorem infer_positions (headers : LegalHeaders work env ext)
   exact ⟨c,z,ok,run,ans⟩
 
 theorem infer_order (headers : LegalHeaders work env ext) (unique : UniqueNames work)
-    (same : ∀ w, w ∈ work ↔ w ∈ other) (h : Recognized (specification work env ts) (declarations work) eqs)
+    (order : work.toList.Perm other.toList) (h : Recognized (specification work env ts) (declarations work) eqs)
     (model : Compatible (specification work env ts) (declarations work) eqs) :
     ∃ a b z y, prepare work env ext ts = .ok a ∧ prepare other env ext ts = .ok b ∧
       privateInputs (declarations work) a.problem = .ok () z ∧ privateInputs (declarations other) b.problem = .ok () y ∧
       readPosition z = readPosition y := by
   obtain ⟨a,z,prep,left,ans⟩ := infer_positions headers h model
-  have hs : LegalHeaders other env ext := by simpa only [LegalHeaders,same] using headers
+  have same : ∀ w, w ∈ work ↔ w ∈ other := fun w => by simpa using (order.mem_iff (a := w))
+  have hs := headers.reordered order
   have schema_ := specification_same (env := env) (ts := ts) unique same
   have members := declarations_same same
   have pool := models_same (s := specification other env ts) (rules := eqs) members

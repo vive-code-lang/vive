@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Visible
+import Vive.Core.Check.ProcedureNames
 import Vive.Core.SSA.Identity
 import ViveProofs.Typing.Allocation
 
@@ -13,13 +14,29 @@ open Vive.Core.Check (Live)
 open Vive.Core.Check.Flow
 
 structure Issued (q : CheckedProc) (c : Config) (table : Arrivals) : Prop where
-  physical : ∀ pc : Nat, ∃ r : ReadMap, r.Typed q.decl.slots.toArray ∧ q.code[pc]? = c.code[pc]?.map r.instruction
-  encoded : SSA.Encodes q.graph c.code
-  children : q.decl.childWindows ≠ [] → SSA.RetainsCoordinates c.code q.code
+  unique : (c.scope.program.procs.map Proc.name).Nodup
+  built : q.graph = SSA.build q.decl c.code (SSA.signatures c.scope.program.procs)
   slots : c.slots = c.scope.decl.slots.toArray
   layout : Admission.layout q.decl = Admission.layout c.scope.decl
   visible : Admission.frameDecl (ValueInputs.bodyScope q.decl) = Admission.frameDecl c.scope.decl
   recorded : Recorded c (q.cleanup,q.occupancy,q.implicitForgets) table
+
+theorem Issued.selected (sent : Issued q c t) : q.graph.Selects q.decl.slots.toArray c.code := by
+  rw [sent.built]
+  exact SSA.build_selects _ _ _ _
+
+theorem Issued.physical (sent : Issued q c t) (pc : Nat) :
+    ∃ r : ReadMap, r.Typed q.decl.slots.toArray ∧ q.code[pc]? = c.code[pc]?.map r.instruction := by
+  obtain ⟨r,sel,eq⟩ := sent.selected pc
+  exact ⟨r,sel.typed,eq⟩
+
+theorem Issued.encoded (sent : Issued q c t) : SSA.Encodes q.graph c.code := by
+  rw [sent.built]
+  exact SSA.build_encodes _ _ _ _
+
+theorem Issued.children (sent : Issued q c t) (h : q.decl.childWindows ≠ []) : SSA.RetainsCoordinates c.code q.code := by
+  rw [CheckedProc.code,sent.built]
+  exact SSA.build_children h
 
 theorem Issued.graph (sent : Issued q c t) : Allocation.Allocates c.code q.code := by
   intro pc
@@ -34,14 +51,9 @@ theorem emitted_frame {o : Admission.Origin} (done : o.Produces p concrete exclu
   obtain ⟨decl,h,b,resolve,frame⟩ := done.frame member
   obtain ⟨leaf,method⟩ := Bool.and_eq_true_iff.mp body
   obtain ⟨table,report⟩ := frame.recorded leaf (by simpa using method)
-  refine ⟨decl,h,b,table,resolve,frame,frame.typed_reads,?_,?_,rfl,frame.layout resolve,frame.visible resolve body,report⟩
-  · rw [frame.graph]
-    exact SSA.build_encodes _ _ _ _
-  intro children
-  have same := congrArg Proc.childWindows frame.decl
-  change q.decl.childWindows = (o.candidate b).decl.childWindows at same
-  rw [CheckedProc.code,frame.graph]
-  exact SSA.build_children (same ▸ children)
+  obtain ⟨scope,bind,same,_⟩ := done.bound
+  have names : (o.source.procs.map Proc.name).Nodup := same ▸ Admission.bound_unique bind
+  exact ⟨decl,h,b,table,resolve,frame,names,frame.constructed,rfl,frame.layout resolve,frame.visible resolve body,report⟩
 
 theorem emitted {o : Admission.Origin} (done : o.Produces p concrete excluded checked)
     (member : q ∈ checked.procs) (body : Vive.Core.Typing.body q) :

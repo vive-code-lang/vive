@@ -29,6 +29,19 @@ def InspectedBody (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := {}) 
 
 instance : Decidable (InspectedBody p q plan) := by unfold InspectedBody; infer_instance
 
+/-- Physical storage and the retiring child windows, in the frame
+    inferred under the supplied preservation plan. -/
+def Storage (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := CallFrame.infer p) :=
+  let g := env p q.decl plan
+  WindowPlan g q.code ∧ Tracking g q.code ∧ Homes g q
+
+instance : Decidable (Storage p q plan) := by unfold Storage; infer_instance
+
+theorem Storage.inspected (h : Storage p q) : InspectedBody p q (CallFrame.infer p) :=
+  ⟨⟨.inferred p q,h.1⟩,h.2⟩
+
+theorem InspectedBody.storage (h : InspectedBody p q plan) : Storage p q plan := ⟨h.1.2,h.2⟩
+
 /-- Standalone procedure premise. In a program, the existing structural
     permissions and declarations supply the aggregate and position claims. -/
 def Inspectable (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := {}) :=

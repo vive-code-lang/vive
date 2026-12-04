@@ -49,7 +49,7 @@ private theorem question_stop (h : Steps Question a s e t) (lit : scalarExpr e) 
     cases first
     cases lit
 
-private theorem selector_stop (h : Steps (Selector child) a s e t) (lit : scalarExpr e) :
+private theorem selector_stop (h : Steps (Selector false child) a s e t) (lit : scalarExpr e) :
     a = e ∧ s = t ∧ (token s).text ≠ "." ∧ (token s).text ≠ "[" := by
   induction h with
   | done stop =>

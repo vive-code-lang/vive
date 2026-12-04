@@ -32,7 +32,7 @@ theorem Spans.objectView (proof : Spans p f m)
   obtain ⟨width,_⟩ := Bool.and_eq_true_iff.mp (proof.body.dimensions site rfl)
   have backing := proof.region site (.head _) read (beq_iff_eq.mp width)
   have within : Within (scale u opening.parentStride) (scale c opening.layout.size) := ⟨region,lower,upper⟩
-  have effect := Reference.Backing.extents ran (by simp) (by simp)
+  have effect := Reference.Backing.extents ran rfl rfl
   exact .inr ⟨u,c,read,write,within,effect.backed (within.backed backing)⟩
 
 /-- A read at an in-range element returns precisely the decoded

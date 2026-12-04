@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Provider.Requires.Trail
+import Vive.Core.Reference.Provider.Requires.Projection
 
 namespace Vive.Core.Reference.Provider.Requires
 
@@ -91,6 +91,34 @@ theorem Rules.checked {q : CheckedProc} (proof : Rules p policy condition inv 0 
   rw [compiled,List.getElem?_toArray] at site
   simpa using proof.at site
 
+theorem Rule.pull (r : Rule p policy condition inv (point i) (Projection.rename point ins)) :
+    Rule p policy condition (fun pc => inv (point pc)) i ins := by
+  cases ins with
+  | fault => cases r
+  | ret => exact .ret
+  | jump => cases r; exact .jump (by assumption)
+  | step =>
+    cases r with
+    | op plain next =>
+      refine .op plain ?_
+      intro s log m out ok run
+      have h := next s log m out ok run
+      cases e : out.ok <;> simpa only [e,Bool.false_eq_true,↓reduceIte] using h
+    | call next =>
+      refine .call ?_
+      intro s log child tag slots replies ok found ret good
+      have h := next s log child tag slots replies ok found ret good
+      cases tag <;> exact h
+
+theorem Rules.project (proof : Rules p policy condition inv 0 code) (map : Projection actual code)
+    (i : Nat) (ins : Instr) (site : actual[i]? = some ins) :
+    Rule p policy condition (fun pc => inv (map.point pc)) i ins := by
+  rcases map.matched i ins site with expected | jump
+  · apply Rule.pull
+    simpa using proof.at expected
+  · cases ins <;> try contradiction
+    exact .jump (fun s log h => by rw [←beq_iff_eq.mp jump]; exact h)
+
 structure Binding (p : Checked) (name : String) (leaf : NativeLeaf) where
   proc : CheckedProc
   hit : p.findProc? name = some proc
@@ -137,7 +165,7 @@ structure Body (p : Checked) (name : String) (code : List Instr) (locals : Nat) 
   proc : CheckedProc
   found : p.findProc? name = some proc
   plain : proc.decl.nativeLeaf = none
-  checked : proc.code = code.toArray
+  layout : Projection proc.code code
   space : locals ≤ proc.decl.locals.length
 
 def exits (code : List Instr) : List Nat :=
@@ -151,21 +179,22 @@ theorem Body.apply (b : Body p name code locals) (site : p.findProc? name = some
   cases finished with
   | native impl _ => rw [b.plain] at impl; contradiction
   | @managed i _ _ _ _ path ret =>
-    have last : i ∈ exits code := by
+    have last : b.layout.point i ∈ exits code := by
       apply List.mem_map.mpr
-      refine ⟨(.ret true,i),List.mem_filter.mpr ⟨?_,rfl⟩,rfl⟩
-      exact List.mem_zipIdx_iff_getElem?.mpr (by simpa [b.checked] using ret)
+      refine ⟨(.ret true,b.layout.point i),List.mem_filter.mpr ⟨?_,rfl⟩,rfl⟩
+      exact List.mem_zipIdx_iff_getElem?.mpr (b.layout.returns ret)
     simp only [exit,List.mem_singleton] at last
-    subst i
-    exact path.verify good entry (rules.checked b.checked)
+    have init : inv (b.layout.point 0) (entrySlots b.proc args) [] := by rw [b.layout.first]; exact entry
+    rw [←last]
+    exact path.verify good init (rules.project b.layout)
 
 def body? [DecidableEq Instr] (p : Checked) (name : String) (code : List Instr) (locals : Nat) :
     Option (Body p name code locals) :=
   match hit : p.findProc? name with
   | none => none
   | some q =>
-    if h : q.decl.nativeLeaf.isNone ∧ q.code = code.toArray ∧ locals ≤ q.decl.locals.length then
-      some ⟨q,hit,Option.isNone_iff_eq_none.mp h.1,h.2.1,h.2.2⟩
+    if h : q.decl.nativeLeaf.isNone ∧ locals ≤ q.decl.locals.length then do
+      return ⟨q,hit,Option.isNone_iff_eq_none.mp h.1,←projection? q.code code,h.2⟩
     else none
 
 def external? (p : Checked) (name symbol : String) : Option (Binding p name (.external symbol)) :=
