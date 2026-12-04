@@ -14,6 +14,7 @@ import ViveProofs.Concurrency.External.Visit
 import ViveProofs.CoreSyntax
 import ViveProofs.CoreSyntax.Types.Rendering
 import ViveProofs.Cost
+import ViveProofs.Cost.KeyRequests.Images
 import ViveProofs.Diagnostics
 import ViveProofs.Diagnostics.Editor.Position.Lines
 import ViveProofs.Diagnostics.Editor.Position.Units
@@ -97,5 +98,6 @@ import ViveProofs.Typing.Producer.Induction
 import ViveProofs.Typing.Producer.Positions
 import ViveProofs.Typing.Producer.Products
 import ViveProofs.Typing.Producer.Promises
+import ViveProofs.Typing.Producer.SafetyAgreement.Guards
 import ViveProofs.Typing.Producer.SafetyScalar
 import ViveProofs.Wire
