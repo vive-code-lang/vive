@@ -13,6 +13,7 @@ import ViveProofs.Renderer.Views.Scan.Order
 import ViveProofs.Renderer.Views.Forever
 import ViveProofs.Renderer.Views.Document
 import ViveProofs.Renderer.Views.Providers.Arithmetic
+import ViveProofs.Renderer.Views.Region.Artifact
 import ViveProofs.Renderer.Views.Services.UTF8
 import ViveProofs.Renderer.Views.Services.Edits
 import ViveProofs.Renderer.Views.Services.Comparison
