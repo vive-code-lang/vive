@@ -5,7 +5,7 @@ import ViveProofs.Packages.Codec.Issued.Loader
 import ViveProofs.Packages.Retained.ScalarValues
 import ViveProofs.Packages.Pipeline
 import ViveProofs.Packages.Permission
-import ViveProofs.Packages.Resolution.Winner
+import ViveProofs.Packages.Resolution.Arity
 import ViveProofs.Packages.Origins
 import ViveProofs.Packages.Instances.Dispatch
 import ViveProofs.Packages.Instances.Witness.Named
