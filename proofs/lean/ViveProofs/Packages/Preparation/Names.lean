@@ -99,6 +99,18 @@ theorem selected_names (library : Templates.Library) {p : Checked}
       have calls := rechecked_calls library made read
       exact pruned_names prune calls
 
+/-- The public reference runner forces specialization even when
+    the original graph is reusable. Its pruned names are unique. -/
+theorem lowered_names (library : Templates.Library) (run : lowerKeys p root = .ok g) :
+    (g.procs.map (·.decl.name)).Nodup := by
+  obtain ⟨_,_,run⟩ := Result.bind_ok run
+  obtain ⟨_,made,run⟩ := Result.bind_ok run
+  cases run
+  rcases lowerInstances_prune made with ⟨bad,_⟩|⟨_,_,_,_,built,read,_,prune⟩
+  · contradiction
+  have calls := rechecked_calls library built read
+  exact pruned_names prune calls
+
 theorem prepared_names (library : Templates.Library) {p : Checked}
     (run : p.prepareRoots root = .ok (g,named)) : (g.procs.map (·.decl.name)).Nodup := by
   rw [Surface.RootSelection.cached_eq] at run
