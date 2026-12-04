@@ -1044,7 +1044,8 @@ storage-signature = "in", TYPED-SLOTS, "ok", LIVE-NAMES, "err", LIVE-NAMES, NL ;
 storage-header = GENERIC-NAME, [ "cold" ], [ "deadlock_free" ], storage-signature ;
 storage-proc-header = [ "private" | "policy" ], "proc", storage-header ;
 storage-proc = storage-proc-header, storage-body, "end", NL ;
-storage-body = { storage-directive }, { storage-line } ;
+storage-body = { storage-directive }, { storage-line } | storage-embedded ;
+storage-embedded = "surface", ( [ "->", NAME ], S0-BLOCK | "frame", S0-FRAME-BLOCK ), NL ;
 storage-line = [ NAME, ":" ], [ storage-instruction ], NL ;
 storage-instruction = instruction | storage-call | "fault" | storage-value, [ edges ] ;
 storage-method = [ "private" ], "method", storage-header ;
@@ -1212,6 +1213,8 @@ storage-call = ( storage-direct | storage-child ), [ edges ]
 ```
 
 `GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. The dotted prefix in `slice.Row` constructs `slice<Row>` and can also occur within a type argument. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource header may start with `resource`, `private resource` or `mobile resource`. In all three forms, the defining module controls packing and unpacking. An opaque host type uses the complete header `opaque NAME`. [Resource declarations](../tests/integration/private_resource_headers/provider.vive) · [Nominal declaration parser](../Vive/Frontend/Nominal.lean)
+
+`S0-BLOCK` is a complete brace-delimited value block, read with Surface’s value lexer. `S0-FRAME-BLOCK` is a physical frame block, read with its mixed lexer. The opening brace terminates the `surface` row. The matching visible closing brace ends the payload, followed by trivia and the Core `end` row. The two block classes use `block` and `frame-block` in the paired grammar. [Surface grammar](../../surface/spec/grammar.ebnf) · [Embedded source reader](../Vive/Source/Braced.lean)
 
 A `FIELD-PATH` is one word with at least two dot-separated Core names. A `FIELD-REF` has exactly two such names. `BYTE-EXTENT` selects a declared byte layout’s extent with `Name.extent`. For a static width, its value must be one of the listed widths. `NEGATIVE-DECIMAL` is a minus sign followed by at least one decimal digit. An integer literal must fit its operand representation. The operation productions give the lexical arguments. Slot types, layout visibility, aliasing, and continuations are checked in their enclosing procedure.
 
