@@ -73,9 +73,9 @@ theorem Body.Properties.serial_lookup {f : Machine.Frame} {b : Body s ctx g f.pr
         ∃ l, Indexed.Cells.Prepared x (Frame.Expansion.source b) f.proc l ∧
           Indexed.Cells.Reading x l (Frame.Expansion.source b) policy oracle ⟨f.proc,entry,before,issued⟩ ks f.pc f.slots events current host := by
   have width := (typed _ _ _ _ prefix_).view.backed.width
-  obtain ⟨entry,before,issued,events,i,saved,act,here,path⟩ := b.ordered.effect_prefix width prefix_
-  refine ⟨i,entry,before,issued,events,here,saved,⟨act,path⟩,?_⟩
+  obtain ⟨entry,before,issued,events,i,saved,path⟩ := b.ordered.joint_prefix width prefix_
+  refine ⟨i,entry,before,issued,events,path.reached,saved,path,?_⟩
   intro x member marker
-  exact (claims.lookup prog program x member).read typed saved ⟨act,path⟩ here marker
+  exact (claims.lookup prog program x member).read typed saved path path.reached marker
 
 end Vive.Compiler.Correspondence.Framed

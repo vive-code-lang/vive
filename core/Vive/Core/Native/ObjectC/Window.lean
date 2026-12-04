@@ -74,4 +74,24 @@ theorem equivalent (geo : Geometric l) (span : b.toNat+v.start.toNat+v.length.to
     (v.window b o n l.size l.alignment).map logical = opened 0 (logical v) o.toNat n.toNat l := by
   rw [absolute geo span,relative base]
 
+/-- A typed parent counts complete elements. No representation is inspected. -/
+def narrowed (v : ByteView) (off count width : Nat) : Option ByteView :=
+  if off + count > v.length then none
+  else some {v with start := if count == 0 then v.start else v.start + off * width, length := count}
+
+theorem elements (width : 0 < w) (span : b.toNat+v.start.toNat+v.length.toNat*w ≤ 2^64) :
+    (v.opening b o n w a true).map logical = narrowed (logical v) o.toNat n.toNat w := by
+  have bound : (o > v.length || n > v.length - o) = decide (o.toNat + n.toNat > v.length.toNat) := by
+    simpa using limits v.length o n (w := 1) (by decide) (by decide)
+  simp only [View.opening,Bool.not_true,Bool.false_eq_true,↓reduceIte,bound,narrowed,logical]
+  by_cases out : o.toNat+n.toNat > v.length.toNat
+  · simp [out]
+  by_cases empty : n = 0
+  · subst n
+    have fit : ¬o.toNat > v.length.toNat := by simpa using out
+    simp [fit,logical]
+  have nz := nonzero.mp empty
+  have less := Nat.mul_lt_mul_of_pos_right (show o.toNat < v.length.toNat by omega) width
+  have offset := position (v := v) (i := o) (w := w) (by omega)
+  simp [out,empty,nz,logical,offset]
 end Vive.Core.Native.ObjectC

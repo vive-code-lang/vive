@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Admission.Dynamic.Infinite
+import ViveProofs.Scheduling.Admission.Dynamic.Correctness
 import ViveProofs.Scheduling.Admission.Paths.Infinite
 import ViveProofs.Scheduling.Admission.Declarations
 import ViveProofs.Scheduling.Admission.Divergence
@@ -61,4 +62,35 @@ import ViveProofs.Scheduling.Admission.Memory
     captures every reachable state and infinite path of the
     actual hosted graph, including repeated visits to a gate
     and provider waits. `same_ticks` preserves the given schedule
-    when its timestamps are distinct. -/
+    when its timestamps are distinct.
+
+    `Dynamic.source` reads a fresh bit at each lexical launch.
+    `Dynamic.Sequential.evaluate_iff` relates its results and
+    residual stream to execution of a graph with an explicit
+    provider at each discretionary gate. The other instructions
+    retain their positions. `Sequential.ready` proves progress
+    in the unbounded lexical transition system. `Sequential.serial_iff`
+    then recovers the original serial graph with a fresh decision
+    on each discretionary launch. For this theorem the original
+    worker graph is closed.
+
+    `Dynamic.Workers.left_iff` relates the same lexical model
+    to decisions in the actual left-priority task scheduler.
+    `Workers.realized` recovers a time-indexed host admission
+    function issuing all decisions of a completed execution.
+
+    `Dynamic.certifyFiles` and `Dynamic.certifyText` additionally
+    check that each fork has an arm whose descendants issue no
+    conditional launches. This allows the other arm to ask for
+    more decisions, including through recursion and iteration.
+    `Dynamic.Certificate.results` equates lexical and hosted
+    results over every policy and order. `exact_iff` gives a
+    sharp threshold, complete output, memory and residual stream
+    on every worker order for each fixed choice stream.
+
+    `Dynamic.Certificate.diverges_iff` and `forever_iff` equate
+    infinite lexical runs with live hosted executions for that
+    stream on all worker orders. `possible_iff` quantifies over
+    the real host voters. `safe_iff` and `total_iff` transfer
+    arbitrary postconditions on the packet and complete memory
+    between the source and the hosted scheduler. -/

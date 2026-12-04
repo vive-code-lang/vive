@@ -18,18 +18,33 @@ private def domains (nominal : Bool) : List String :=
 private def unsupported (why : String) : Value :=
   object [("status",encode "unsupported"),("firstUnsupported",encode why)]
 
-private def verdict {α : Type} [Admission.Origin α] {src : Result α}
-    (cert : Result (Admission.Catalog src built root target nominal)) : Value :=
+private def inputs (nominal free : Bool) :=
+  ["Arguments use the checked parent ABI"] ++ domains nominal ++
+    (if free then [] else ["Editable input ranges are disjoint from other input ranges"])
+
+private def streamVerdict {α : Type} [Admission.Origin α] {src : Result α}
+    (cert : Result (Admission.Dynamic.Certificate src built root target nominal)) : Value :=
   match cert with
   | .error why => unsupported why
   | .ok c =>
+    let claim := "ViveProofs.Scheduling.Admission.Dynamic.Certificate"
+    object [("status",encode "proved"),("theorem",encode (claim ++ ".results")),("timing",encode (claim ++ ".exact_iff")),
+      ("total",encode (claim ++ ".total_iff")),("divergence",encode (claim ++ ".possible_iff")),
+      ("assumptions",encode (inputs nominal c.unrestricted)),("unrestricted",encode c.unrestricted)]
+
+private def verdict {α : Type} [Admission.Origin α] {src : Result α}
+    (cert : Result (Admission.Catalog src built root target nominal)) : Value :=
+  let stream := match Admission.Dynamic.certify src built root target with
+    | .ok dynamic => streamVerdict (.ok dynamic)
+    | .error _ => streamVerdict (Admission.Dynamic.certify src built root target true)
+  match cert with
+  | .error why => object [("status",encode "unsupported"),("firstUnsupported",encode why),("stream",stream)]
+  | .ok c =>
     let free := c.unrestricted
-    let assumptions := ["Arguments use the checked parent ABI"] ++
-      domains nominal ++
-      (if free then [] else ["Editable input ranges are disjoint from other input ranges"])
+    let assumptions := inputs nominal free
     let launches := c.keys.map (fun (group,job) => object [("scope",encode group),("worker",encode job)])
     object [("status",encode "proved"),("theorem",encode "ViveProofs.Scheduling.Admission.Catalog.results"),
-      ("assumptions",encode assumptions),("unrestricted",encode free),("launches",encode launches)]
+      ("assumptions",encode assumptions),("unrestricted",encode free),("launches",encode launches),("stream",stream)]
 
 private def task {α : Type} [Admission.Origin α] (src : Result α) (built : Checked) (name target : String) : Value :=
   let check := fun nominal => Admission.translate src (.ok built) name target nominal >>= Admission.catalog

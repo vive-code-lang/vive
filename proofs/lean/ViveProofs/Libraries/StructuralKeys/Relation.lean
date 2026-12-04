@@ -45,9 +45,11 @@ theorem Answer.skip (part : Answer op k (Keys.Field x i) (Keys.Field y i) r) (di
   | order => exact IndexedSort.Rank.skip (IndexedSort.Rank.on part) diff
   | equality => simpa [Answer,Plan.same,ne] using part
 
-def Related (op : Relation) (p : Checked) (q : CheckedProc) (k : Plan) :=
+def RelatedFrom (initial : UInt64) (op : Relation) (p : Checked) (q : CheckedProc) (k : Plan) :=
   ∀ pol m x y, k.Ready x → k.Ready y → ∃ fuel r,
-    Returns p pol fuel (Machine.frame q (pair x y 1)) m true (pair x y r) m ∧ Answer op k x y r
+    Returns p pol fuel (Machine.frame q (pair x y initial)) m true (pair x y r) m ∧ Answer op k x y r
+
+abbrev Related := RelatedFrom 1
 
 def result (op : Relation) (plan : Plan) (x y : Value) (m : Memory) : Post := fun ok fields t =>
   ∃ r, ok = true ∧ fields = pair x y r ∧ t = m ∧ Answer op plan x y r

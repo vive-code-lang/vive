@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Selection
-import ViveProofs.Renderer.Views.Group.Products
+import ViveProofs.Renderer.Views.Group.Division
+import ViveProofs.Renderer.Views.Group.Tables
 import ViveProofs.Renderer.Views.Group.Targets
 import ViveProofs.Renderer.Views.Group.Calls
 import ViveProofs.Renderer.Views.Group.Access
@@ -23,6 +24,7 @@ private theorem advanced {get : C.Views.Program.Resolver} {w : Worker} {block : 
     C.Views.Program.ordinary get w ⟨l,slots,heap⟩ ks = .go w next ks := by
   cases block
   case call => cases eval
+  case calculation => cases eval
   case product => cases eval
   case counted => cases eval
   case bounded => cases eval
@@ -110,6 +112,16 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
   | step op y n =>
     cases rule with
     | plain h => exact transfer typed cur stack edits site fetch same (atomic h) (fun _ => follows cur.storage h)
+    | @division _ _ _ _ _ _ t spec =>
+      have b : rawBlock = .calculation (.division t) := by cases rawBlock <;> first | contradiction | exact same
+      rw [b] at fetch
+      obtain ⟨next,go,relation⟩ := division typed cur stack edits site fetch spec
+      exact ⟨next,go,by simpa [C.Views.Program.ordinary,fetch] using relation⟩
+    | @table _ _ _ _ g spec =>
+      have b : rawBlock = .calculation (.guarded g) := by cases rawBlock <;> first | contradiction | exact same
+      rw [b] at fetch
+      obtain ⟨next,go,relation⟩ := subscripted typed cur stack edits site fetch spec
+      exact ⟨next,go,by simpa [C.Views.Program.ordinary,fetch] using relation⟩
     | @product _ _ _ _ _ _ t _ src spec =>
       have b : rawBlock = .product t := by cases rawBlock <;> first | contradiction | exact same
       rw [b] at fetch
@@ -192,7 +204,7 @@ theorem ordinaryStep (site : f.proc.code[pc]? = some ins) (land : Landing cfg im
     exact match_
   | choose t fetch ready yes no y n =>
     obtain ⟨l,taken,premises,physical⟩ := selectBranch (get:=C.Views.Program.resolve unit.definitions) (ls:=ls)
-      typed cur site fetch ready
+      typed cur stack site fetch ready
     have edge : l ∈ [t.yes,t.no] := by simpa using taken
     have edge := ready.includes edge
     obtain ⟨here,proof⟩ : C.Views.Control.Attached f.worker l pc ∧ At cfg im.all f pc ins l := by

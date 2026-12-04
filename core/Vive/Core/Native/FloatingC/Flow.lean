@@ -132,7 +132,7 @@ structure Request where
   args : List Nat
   yes : Nat
   no : Nat
-  site : C.Scalar.Invocation
+  site : C.Floating.WorkerCall
   deriving DecidableEq
 
 abbrev Request.key (r : Request) := (r.name, r.site.symbol)

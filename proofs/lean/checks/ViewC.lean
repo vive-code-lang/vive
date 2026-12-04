@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.Compiler.Rendered.Objects
 import ViveProofs.Renderer.Views
 import ViveProofs.Optimization.BitDemand
 import ViveProofs.Supplied
@@ -8,6 +9,24 @@ open ViveProofs.Renderer.Views Vive.Compiler.Rendered Vive.Core
 
 private def request (value : Bool) : Request :=
   {symbol := "vive_bytes", options := {valueRoots := if value then ["vive_bytes"] else []}}
+
+run_cmd
+  let input ← Vive.Compiler.load "../../core/tests/integration/object_views/access.vive"
+  let root := "copy_pairs"
+  let r : Request := {symbol := "vive_entry"}
+  let graph ← IO.ofExcept (Objects.specialize r input root)
+  let worker ← IO.ofExcept (r.prepare graph root)
+  let raw ← IO.ofExcept (r.emit input root)
+  let accepts := fun unit => (Objects.inspectProfiles worker.lowering root unit).isOk
+  unless accepts raw.unit do throwError "uncertified pair store"
+  for fast in [false,true] do
+    let definitions := raw.unit.definitions.map fun text =>
+      let bad := text.replace "sizeof(vv_obj_Pair) + 4" "sizeof(vv_obj_Pair) + 0"
+      if bad == text then text else
+        "#if defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)\n" ++
+          (if fast then bad else text) ++ "\n#else\n" ++ (if fast then text else bad) ++ "\n#endif"
+    if accepts {raw.unit with definitions} then
+      throwError "accepted a shifted pair store in one optimization profile"
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
@@ -61,10 +80,10 @@ run_cmd
   if (Native.ViewC.Group.readGroup fast.code.graph "read" fast.code.header.wrapper.target changed).isOk then
     throwError "accepted the wrong stride for a cached bit position"
   let writer ← IO.ofExcept (Services.Endian.certify le "write" (request true) .little .write (some true))
-  let defs := writer.code.product.unit.definitions.map (·.replace "= aff_column;" "= aff_column_start;")
+  let defs := writer.code.product.unit.definitions.map (·.replace "= aff_column;" "= 0;")
   let bad := {writer.code.product.unit with definitions := defs}
   if (Native.ViewC.Group.readGroup writer.code.graph "write" writer.code.header.wrapper.target bad).isOk then
-    throwError "accepted a tile that writes each byte at the first column"
+    throwError "accepted a loop that writes each byte at the first column"
 
   for wide in [false,true] do
     unless (Vive.C.Scalar.Header.Product.inspect wide header).isSome do throwError "unproved product helper"
@@ -173,8 +192,27 @@ run_cmd
     for fast in [false,true] do
       discard <| IO.ofExcept (Services.Edits.certify bytes "fill" (request mode) .fill (some fast))
       discard <| IO.ofExcept (Services.Edits.certify bytes "reverse" (request mode) .reverse (some fast))
-    discard <| IO.ofExcept (Services.Comparison.certify bytes "compare" (request mode) .compare (some false))
-    discard <| IO.ofExcept (Services.Comparison.certify bytes "equal" (request mode) .equal (some false))
+      discard <| IO.ofExcept (Services.Comparison.certify bytes "compare" (request mode) .compare (some fast))
+      discard <| IO.ofExcept (Services.Comparison.certify bytes "equal" (request mode) .equal (some fast))
+
+  -- The private comparison helper chooses a destination from the
+  -- sign of memcmp on the remaining bytes after packed words.
+  let cmp ← IO.ofExcept (Services.Comparison.certify bytes "compare" (request true) .compare (some true))
+  let reversed := cmp.code.product.unit.definitions.map fun s =>
+    (s.replace "end <= a0.len && end <= a1.len" "end <= a1.len && end <= a0.len").replace
+      "a0.data+s5, a1.data+s5" "a1.data+s5, a0.data+s5"
+  let swapped := {cmp.code.product.unit with definitions := reversed}
+  if (Native.ViewC.Group.readGroup cmp.code.graph "compare" cmp.wrapper.target swapped).isOk then
+    throwError "accepted reversed operands in the byte comparison tail"
+
+  -- Continue returns to the lexical header of the current row's
+  -- traversal. The two loops operate on the same byte allocation.
+  let affine ← Vive.Compiler.load "../../core/tests/integration/loop_affine/kernels.vive"
+  let loop ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) affine "row_pair" (profile:=some false))
+  let early := loop.product.unit.definitions.map (·.replace "continue;" "return true;")
+  let exit := {loop.product.unit with definitions := early}
+  if (Native.ViewC.Group.readGroup loop.graph "row_pair" loop.header.wrapper.target exit).isOk then
+    throwError "accepted a premature return at a loop continuation"
 
   -- Versioned fills can use memset after proving the full extent.
   -- An unsuccessful fast-path guard resumes the original stores.

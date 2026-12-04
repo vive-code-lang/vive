@@ -42,7 +42,7 @@ private theorem Member.pending (root : Member p name q) (calls : Provider.SavedP
   | push _ _ site _ found _ ih =>
     exact ih.invokes site (by simp [Machine.findProc,Checked.findProc?_eq,found,pure,Except.pure])
 
-private theorem Member.leaves (tree : Hosted.Visits src p names policy q args t) (root : Member p name q) :
+theorem Member.leaves (tree : Hosted.Visits src p names policy q args t) (root : Member p name q) :
     ∀ a ∈ leaves (job t), Member p name a.frame.proc := by
   induction tree with
   | active h =>

@@ -77,7 +77,8 @@ theorem location (c : Certificate p l root u) (init : Initial c base args m) (po
     let graph := c.link.target.graph
     ∃ proc ∈ im.all, ∃ pc s stack last, Workers.Prefix graph policy fuel (Group.first im args m)
       (.next ⟨proc.proc,pc,s⟩ stack last) ∧ f.label = C.label pc ∧ f.heap = last.regions ∧
-      Match (im.context proc) base last s f.slots := by
+      Match (im.context proc) base last s f.slots ∧
+      ObjectC.Partition.Located (im.context proc) base last (ObjectC.Partition.phase proc.aliases pc) s f.slots := by
   have run := execution c init policy fuel
   rw [ran] at run
   exact run.location

@@ -41,7 +41,8 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         names = ('replace', 'increment', 'length', 'field_edit', 'update_batch',
-                 'visit_sample', 'nested_edit', 'copy_history', 'order_rows', 'mirror', 'snapshot')
+                 'visit_sample', 'nested_edit', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames',
+                 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span')
         pairs = [s for name in names for s in (name, 'vive_' + name)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
         library = root / 'views.so'
@@ -139,12 +140,68 @@ def main():
         frame = struct.pack("<BBhhh", 7, 0xab, 6, -4, 12)
         snapshot(frame, (0,), -4, frame[:4] + struct.pack("<h", 9) + frame[6:])
         snapshot(frame, (1,), None, frame)
+        copy = dll.vive_copy_frames
+        copy.argtypes, copy.restype = [ptr, size, ptr, size, word, word, word], c.c_bool
+        class FrameRow(c.Structure):
+            _fields_ = [('tag', c.c_uint8), ('samples', short * 3)]
+
+        src = (FrameRow * 2).from_buffer_copy(bytes(8) + frame)
+        dst = (word * 3)(0, 0, 0x5a00)
+        assert copy(dst, 3, src, 2, 2, 1, 1)
+        copied = bytes(16) + frame[:1] + b"\x5a" + frame[2:]
+        assert bytes(dst) == copied
+        assert not copy(dst, 3, src, 2, 2, 0, 2)
+        assert not copy(dst, 3, src, 2, 1 << 61, 1, 1)
+        assert copy(dst, 3, src, 2, 3, 2, 0)
+        assert bytes(dst) == copied
+        class Pair(c.Structure):
+            _fields_ = [('left', c.c_uint32), ('right', c.c_uint32)]
+
+        pairs = dll.vive_copy_pairs
+        pairs.argtypes, pairs.restype = [ptr, size, ptr, size, word, word], c.c_bool
+        src = (c.c_uint32 * 10)(*range(1, 11))
+        rows = (Pair * 5).from_buffer_copy(src)
+        for ndst, nsrc, complete in ((5, 5, True), (5, 3, False), (3, 5, False)):
+            dst = (c.c_uint32 * 10)()
+            assert pairs(dst, ndst, rows, nsrc, 1, 4) == complete
+            final_pair = [7, 8] if complete else [0, 0]
+            assert list(dst) == [0, 0, 3, 4, 5, 6, *final_pair, 0, 0]
+        fill = dll.vive_fill_pairs
+        fill.argtypes, fill.restype = [ptr, size, word, word], c.c_bool
+        for stop in (5, 6):
+            rows = (Pair * 5).from_buffer_copy(src)
+            assert fill(rows, 5, 1, stop) == (stop == 5)
+            assert bytes(rows) == bytes(src)[:8] + b"\xab" * 32
+        span = dll.vive_copy_span
+        span.argtypes, span.restype = [ptr, size, ptr, size, word], c.c_bool
+        dst = (c.c_uint32 * 10)()
+        assert span(dst, 10, src, 10, 7)
+        assert list(dst) == [0, 0, *range(2, 9), 0]
+        assert span(dst, 2, src, 1, 0)
+        values = dll.vive_copy_values
+        values.argtypes, values.restype = [ptr, size, ptr, size, word, ptr], c.c_bool
+        last = c.c_uint32(71)
+        assert values(None, 0, None, 0, 0, c.byref(last)) and last.value == 0
+        assert values(dst, 10, src, 10, 9, c.byref(last)) and last.value == 9
+        assert list(dst) == [*range(1, 10), 0]
+        digits = dll.vive_copy_digits
+        digits.argtypes, digits.restype = [ptr, size, ptr, size, word], c.c_bool
+        dst = (c.c_uint8 * 4)()
+        assert not digits(dst, 4, (c.c_uint8 * 4)(3, 7, 10, 8), 4, 4)
+        assert list(dst) == [3, 7, 0, 0]
         mirror = byte_probe(dll, 'mirror', word, word)
         mirror(row * 2, (1,), 4, row + row[:4] + row[6:] * 2)
         mirror(row * 2, (2,), None, row * 2)
         invalid_sibling = row + bytes([2]) + row[1:]
         mirror(invalid_sibling, (1,), None, invalid_sibling)
         invalid = root / 'invalid.vive'
+        invalid.write_text("""fn overwrite(rows:view<u32>)
+  let child:mutview<u32>
+  view.open child rows 0 1 ?
+  child[0] = 9
+""")
+        check = subprocess.run([VIVE, 'check', invalid], text=True, capture_output=True)
+        assert check.returncode == 1 and 'mutable parent' in check.stderr, check.stderr
         for fields in ('flag:bool', 'value:range<0,7>', 'tag:u8 value:u32'):
             invalid.write_text(f"""record Row repr C {fields} derive copy forget
 fn raw(edit rows:mutview<Row>)

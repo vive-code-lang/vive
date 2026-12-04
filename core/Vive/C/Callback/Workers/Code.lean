@@ -26,6 +26,8 @@ abbrev Assignment := Nat × Term
 inductive Block where
   | ret (code : Status)
   | set (writes : List Assignment) (target : String)
+  | borrow (dst src : Nat) (target : String)
+  | head (dst view : Nat) (yes no : String)
   | branch (x y : Term) (yes no : String)
   | call (s : Call)
   deriving Repr, DecidableEq
@@ -61,6 +63,11 @@ def assignment (vars : Frame) (action : Scalar.Action) : Option Assignment := do
   let out ← object vars dst
   guard out.mutable_
   if out.shape == .unused && rhs == .literal .int 0 then return (out.start,.word 0)
+  if let .record alias 1 := out.shape then
+    let .load (.outer address) := rhs | none
+    let src ← object vars address
+    guard (src.shape == .record alias 1)
+    return (out.start,.cell src.start)
   guard (out.shape == .word)
   return (out.start,←term vars rhs)
 

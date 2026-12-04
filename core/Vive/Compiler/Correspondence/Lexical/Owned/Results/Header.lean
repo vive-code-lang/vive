@@ -38,8 +38,13 @@ def argument (types : Surface.TypeEnv) (mode : Surface.ParamMode) (ty : Surface.
 def Header.parameter {src : Expression.Source} (_ : Header rs src) (field : Marked.Body.Parameter) :=
   (Schema.read src.types rs field.ty).toOption.map (·.render (argument src.types field.mode field.ty) field.slot)
 
+def hostParam (fields : HostValues.Catalog) (field : Marked.Body.Parameter) : Option (Format Place) :=
+  match field.ty with
+  | .host _ | .hostSlice _ => some (Format.only (.slot field.slot) (.host fields (HostValues.surface field.ty)))
+  | _ => none
+
 def Header.input (head : Header rs src) : Profile Place :=
-  head.frame.params.filterMap head.parameter
+  head.frame.params.filterMap head.parameter ++ head.frame.params.filterMap (hostParam (HostValues.catalog src.types))
 
 def Header.grants (head : Header rs src) : Profile Place :=
   (Exact.loans src head.frame).filterMap head.parameter

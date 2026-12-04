@@ -18,7 +18,7 @@ theorem captures (c : Config) (limit rows : UInt64) :
   unfold fields Config.capture
   split <;> rfl
 
-def weightPath (c : Config) (l : Linked text u sym s t) (ok : Bool) : Path :=
+def weightPath (c : Config) (l : Port u sym s t) (ok : Bool) : Path :=
   let limit := Term.cell 0
   let rows := Term.cell 1
   let length := Term.length 0
@@ -27,7 +27,7 @@ def weightPath (c : Config) (l : Linked text u sym s t) (ok : Bool) : Path :=
   let after_ := if ok then args (fields c limit next) 0 (some (.times length next)) else before_
   ⟨t.worker,modes l.alias 2,before_,some ⟨length,limit,ok⟩,none,⟨.ofBool ok,after_⟩⟩
 
-structure Weigh (c : Config) (l : Linked text u sym s t) : Prop where
+structure Weigh (c : Config) (l : Port u sym s t) : Prop where
   frame : Frame l 2
   yes : (weightPath c l true).check (Workers.program u)
   no : (weightPath c l false).check (Workers.program u)
@@ -36,7 +36,8 @@ instance : Decidable (Weigh c l) := decidable_of_iff' _
   ⟨fun h => And.intro h.frame (And.intro h.yes h.no),fun ⟨a,b,c⟩ => ⟨a,b,c⟩⟩
 
 open VisitLines.Score (update value fits reply)
-variable {c : Config} {l : Linked text u sym s t} (h : Weigh c l) (enough : Ready u n)
+section
+variable {c : Config} {l : Port u sym s t} (h : Weigh c l) (enough : Ready u n)
 include h enough
 
 theorem Weigh.exec (part : ByteView) (ok : Bool) (test : fits limit part = ok) (rows : UInt64) :
@@ -70,7 +71,7 @@ theorem Weigh.corresponds (q_ : VisitLines.Score.Handler c p q) (room : q_.bound
   induction parts generalizing rows sum j with
   | nil =>
     cases ran
-    simp [Linked.corresponds]
+    simp [Port.corresponds]
   | cons part tail ih =>
     rw [VisitLines.issue,q_.invoke room] at ran
     cases hit : fits lim part <;> rw [hit] at ran
@@ -86,6 +87,10 @@ theorem Weigh.corresponds (q_ : VisitLines.Score.Handler c p q) (room : q_.bound
     · cases now; exact h.matches enough part true hit rows
     · exact ih later _ next
 
+end
+
+variable {c : Config} {l : Linked text u sym s t} (h : Weigh c l.toPort) (enough : Ready u n)
+include h enough
 theorem Weigh.scan (q_ : VisitLines.Score.Handler c p q) (backed : Reads heap d view (VisitLines.contents mem view))
     (limit : UInt64) (policy : Core.RunPolicy) :
     invoke text u s.worker (machine u n) heap (fields c limit c.first) d old =

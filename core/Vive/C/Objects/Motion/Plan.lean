@@ -51,6 +51,7 @@ abbrev Remembers (m : Memo) (before after : Need) :=
   sources m.expr ⊆ before.inputs ∧ after.inputs ⊆ before.inputs ∧
     ∀ x ∈ after.saved, x = m ∨ x ∈ before.saved ∧ m.key ≠ x.key
 
-def Plan.call (p : Plan) (s : Invocation) := {s with yes := p.label s.yes, no := p.label s.no}
+def Plan.call (p : Plan) (s : Invocation) :=
+  {s with yes := p.label s.yes, no := p.label s.no, preflight := s.preflight.map (Prod.map id p.label)}
 
 end Vive.C.Objects.Motion

@@ -104,12 +104,13 @@ theorem Agreement.aborted (a : Agreement im notes policy base r fuel v) (ok : re
 
 theorem Agreement.location (a : Agreement im notes policy base r fuel (.running target)) :
     ∃ f ∈ im.all, ∃ pc s stack m, Workers.Prefix p policy fuel r (.next ⟨f.proc,pc,s⟩ stack m) ∧
-      target.label = C.label pc ∧ target.heap = m.regions ∧ ObjectC.Machine.Match (im.context f) base m s target.slots := by
+      target.label = C.label pc ∧ target.heap = m.regions ∧ ObjectC.Machine.Match (im.context f) base m s target.slots ∧
+      ObjectC.Partition.Located (im.context f) base m (ObjectC.Partition.phase f.aliases pc) s target.slots := by
   obtain ⟨_,_,⟨pair,_,size,path⟩,visible⟩ := a
   cases pair with
   | done | fault => cases visible
   | active state saved =>
     cases visible; cases size
-    exact ⟨_,state.member,_,_,_,_,path,rfl,rfl,state.store⟩
+    exact ⟨_,state.member,_,_,_,_,path,rfl,rfl,state.store,ObjectC.Partition.locations state.store state.fields⟩
 
 end ViveProofs.Renderer.Objects.Group

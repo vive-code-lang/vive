@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.Decisions
+import Vive.Compiler.Correspondence.Framed.PathOperations
 
 /-! Select a field or index from its receiver type. Host views retain
     the declared path at every step. Indexed storage obtains a loan
@@ -23,75 +23,6 @@ private def hostStep (path : Surface.Host.Path) (base : Input) (coordinate : Opt
   | .length site => effect site "len" [dst, from_]
   if directly then return dst
   put base.term.site target dst
-
-private def borrowCell (site : Site) (step : Subscript) (place index : String) : Read String := do
-  let loan ← temporary ("ref<" ++ step.element ++ ">")
-  let get_ := if step.kind == "buffer" then "buffer.borrow" else step.kind ++ ".get"
-  effect site get_ [loan, place, index] .propagate
-  return loan
-
-/-- Copy the selected cell. A slice of byte views lends the descriptor
-    itself, whereas a storage element needs a short-lived reference. -/
-private def cell (site : Site) (step : Subscript) (place index dst : String)
-    (borrowed := false) : Read Unit := do
-  match step.kind, step.element with
-  | "view", _ => effect site "view.read" [dst, place, index] .propagate
-  | "slice", "bytes" => effect site "slice.get" [dst, place, index] .propagate
-  | _, _ =>
-    let loan ← borrowCell site step place index
-    effect site "dup" [dst, loan]
-    effect site "drop" [loan]
-    if borrowed then effect site "drop" [place]
-
-inductive Access where
-  | read (destination : String)
-  | write (value : String)
-
-private def Access.run (site : Site) (root index : String) : Access → Read Unit
-  | .read dst => effect site "view.read" [dst,root,index] .propagate
-  | .write src => effect site "view.write" [root,index,src] .propagate
-
-/-- A path through a view lends each selected array to the next
-    subscript. The innermost projection is released first. -/
-private def viewPath (site : Site) (ty : String) (access : Access) (root : String) :
-    List (Subscript × Read String) → Read Unit
-  | [] => access.run site root "0"
-  | (step,coordinate) :: rest => do
-    let i ← coordinate
-    if rest.isEmpty && step.fields.isEmpty then return ← access.run site root i
-    let element := rest.head?.elim ty (·.1.element)
-    let mode := match access with | .read _ => "view" | .write _ => "mutview"
-    let child ← temporary (mode ++ "<" ++ element ++ ">")
-    effect site "view.project" ([child,root,i] ++ step.fields) .propagate
-    viewPath site ty access child rest
-    effect site "drop" [child]
-
-private def resident (site : Site) (root dst : String) : List (Subscript × Input) → Read Unit
-  | [] => throw "missing resident"
-  | (step,pos) :: rest => do
-    let index ← pos.word
-    let loan ← borrowCell site step root index
-    if rest.isEmpty then
-      if step.fields.isEmpty then effect site "dup" [dst,loan]
-      else effect site "read.place" ([dst,loan] ++ step.fields)
-    else if step.fields.isEmpty then resident site loan dst rest
-    else
-      let ty ← liftM ((← read).source.environment.shapes.project step.element step.fields)
-      let member ← temporary ("ref<" ++ ty ++ ">")
-      effect site "borrow.place" ([member,loan] ++ step.fields)
-      resident site member dst rest
-      effect site "drop" [member]
-    effect site "drop" [loan]
-
-private def residents (site : Site) (p : Selected) (out : String) (coordinates : Array Input) : Read Unit := do
-  let steps := p.steps.toList.zip coordinates.toList
-  let root :: fields := p.root.splitOn "." | throw "missing indexed receiver"
-  if fields.isEmpty then return ← resident site root out steps
-  let ty := (← typeOf p.root).get!
-  let view ← temporary ("ref<" ++ ty ++ ">")
-  effect site "borrow.place" ([view,root] ++ fields)
-  resident site view out steps
-  effect site "drop" [view]
 
 private def content (step : Subscript) : Indexed.Cells.Kind :=
   match step.kind,step.element with
@@ -154,9 +85,7 @@ private def selectedRead (site : Site) (p : Selected) (base : Term)
     let row ← (base.element?.getD base.toInput).word
     effect site "read.place" ([out,row] ++ step.fields)
     effect site "clear" [row]
-  else if p.steps[0]?.any (·.kind == "view") then
-    viewPath site p.ty (.read out) p.root (p.steps.toList.zip (coordinates.toList.map Input.word))
-  else residents site p out coordinates
+  else readPath site p coordinates out
   return out
 
 private def readPlace (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)
@@ -214,6 +143,39 @@ theorem selection_recorded (base : Term) (pos : Input)
   dsimp only at tail_
   simp only [bind_pure] at tail_
   exact selected_recorded base pos last category tail_
+
+theorem selection_path (base : Term) (pos : Option Input)
+    (host : ((hostPath? e).run ctx).run state = .ok (none,next))
+    (typed : ((selected? e).run ctx).run next = .ok (some p,ready))
+    (last : p.steps.back? = some step)
+    (nested : singleIndex p step = false)
+    (quiet : snapshotNeeded (selection e base pos).coordinates = false)
+    (ran : (((selection e base pos).eval target).run ctx).run state = .ok (dst,out)) :
+    CapturedPath p.view e dst out := by
+  change ((readPlace e base pos (selection e base pos).coordinates target).run ctx).run state = _ at ran
+  obtain ⟨⟨_,_⟩,seen,tail_⟩ := Core.Result.bind_ok ran
+  cases Except.ok.inj (host.symm.trans seen)
+  obtain ⟨⟨_,_⟩,place,tail_⟩ := Core.Result.bind_ok tail_
+  cases Except.ok.inj (typed.symm.trans place)
+  dsimp only at tail_
+  simp only [bind_pure,selectedRead,last,nested,quiet,Bool.false_eq_true,↓reduceIte] at tail_
+  obtain ⟨⟨_,_⟩,_,u⟩ := Core.Result.bind_ok tail_
+  obtain ⟨⟨_,_⟩,read_,eq⟩ := Core.Result.bind_ok u
+  cases eq
+  have found := readPath_recorded read_
+  rw [PlacePath.exact (selected_source typed)] at found
+  exact found
+
+theorem selection_view (base : Term) (pos : Option Input)
+    (host : ((hostPath? e).run ctx).run state = .ok (none,next))
+    (typed : ((selected? e).run ctx).run next = .ok (some p,ready))
+    (last : p.steps.back? = some step)
+    (nested : singleIndex p step = false)
+    (quiet : snapshotNeeded (selection e base pos).coordinates = false)
+    (view : p.steps[0]?.any (·.kind == "view"))
+    (ran : (((selection e base pos).eval target).run ctx).run state = .ok (dst,out)) :
+    CapturedView e dst out := by
+  simpa [Selected.view,view] using selection_path base pos host typed last nested quiet ran
 
 structure Indexed.Inputs extends ResidentSource where
   rhs : Input
@@ -303,7 +265,7 @@ private def replacement (site : Site) (p : Selected) (target : Indexed.Inputs) :
   if first.kind == "buffer" && (!tail.isEmpty || !first.fields.isEmpty) then
     edit site first tail p coords item target.toResidentSource
   else if first.kind == "view" then
-    viewPath site p.ty (.write item) p.root (p.steps.toList.zip (coords.map (pure ·.saved)))
+    writeView site p item (saved.val.map Prod.snd)
   else exchange site item p.root (p.steps.toList.zip (coords.map (·.saved)))
   effect site "clear" [item]
   let store := Indexed.Store.mk target.toResidentSource names (saved.val.map Prod.snd)

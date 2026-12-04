@@ -30,6 +30,23 @@ theorem no_call {w : C.Views.Worker} (track : Tracked w c f state) :
 
 end ViveProofs.Renderer.Views.Paint
 
+namespace ViveProofs.Renderer.Views.Scan
+open Vive C.Views C.Views.Scan
+
+theorem no_call {w : C.Views.Worker} (track : Tracked w ks c f state) :
+    ∀ call_, w.fetch state.label ≠ some (.call call_) := by
+  obtain ⟨_,linked_⟩ := track
+  cases linked_ with
+  | done finish same =>
+    cases finish with
+    | ret fetch => rw [fetch]; intro _ bad; cases bad
+    | put fetch _ => rw [fetch]; intro _ bad; cases bad
+  | @active c p g real target loc m h =>
+    rw [h.line]
+    cases p.row c.job.plan c.phase.point <;> intro _ bad <;> cases bad
+
+end ViveProofs.Renderer.Views.Scan
+
 namespace ViveProofs.Renderer.Views.Providers
 open Vive Core Core.Reference Native.ViewC.Providers
 open Core.Native.ScalarC.Hosted (Writes Supplies)
@@ -89,6 +106,9 @@ theorem step (sup : Supplies reg host) (same : Related im notes policy scope bef
   | inside cur stack bounds track =>
     obtain ⟨next,ran,after_⟩ := nonCall typed cur stack bounds (CountedLoop.Tracked.no_call track)
     exact ⟨_,rfl,ordinary_match ran rfl (after_.follow (CountedLoop.interior track))⟩
+  | comparing cur stack bounds track =>
+    obtain ⟨next,ran,after_⟩ := nonCall typed cur stack bounds (Scan.no_call track)
+    exact ⟨_,rfl,ordinary_match ran rfl (after_.follow (Scan.advance track))⟩
   | painting cur stack bounds track =>
     obtain ⟨next,ran,after_⟩ := nonCall typed cur stack bounds (Paint.no_call track)
     exact ⟨_,rfl,ordinary_match ran rfl (after_.follow (Paint.advance track))⟩

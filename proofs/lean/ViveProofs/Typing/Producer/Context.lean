@@ -136,16 +136,6 @@ theorem Context.principal (c : Context g h code) (best : PrincipalAssignment g c
   refine ⟨c.solution best.1,fun u b => ?_⟩
   simpa only [Flow.Finer,Flow.Accepts,c.weaker] using best.2 _ (c.symm.solution b)
 
-private theorem unhide_names (a : CheckedProc) :
-    Names (unhide a).decl = Names a.decl := by
-  unfold Names
-  have same : (ValueInputs.bodyScope (unhide a).decl).slots = (ValueInputs.bodyScope a.decl).slots := by
-    unfold ValueInputs.bodyScope unhide
-    dsimp
-    split <;> rfl
-  simp only [Check.names,same]
-  rfl
-
 private theorem unhide_linked (a : CheckedProc) : LinkedBody (unhide a) s windows = LinkedBody a s windows := by
   have retained : Retained (unhide a).decl = Retained a.decl := by
     unfold Retained ValueInputs.bodyScope unhide
@@ -155,7 +145,7 @@ private theorem unhide_linked (a : CheckedProc) : LinkedBody (unhide a) s window
     funext op
     simp only [linkedOp,retained]
     rfl
-  simp only [LinkedBody,unhide_names,same]
+  simp only [LinkedBody,same]
   rfl
 
 theorem Context.aggregates (c : Context g h code) (ok : AggregateBody g code) : AggregateBody h code := by

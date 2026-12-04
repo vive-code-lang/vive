@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Owned.Results.Invariant
+import Vive.Compiler.Correspondence.Lexical.Owned.Results.Sequence
 
 /-!
 # Deriving a lexical profile proof
@@ -60,11 +61,24 @@ def check (sigs : Contracts) (rules : Rules) (name : String) (turn : Option (Pro
     (plan : Protocol) : Result (PLift (Safe sigs rules name turn k plan)) :=
   (derive sigs rules name turn k plan).mapError Gap.text
 
+private def scripts (sigs : Contracts) (rules : Rules) (name : String) (k : Knowledge) (body : Exact.Scripts) :
+    Result (PLift (Safe sigs rules name none k (body.protocol (sigs name)))) :=
+  match body with
+  | .body plan => check sigs rules name none k plan
+  | .series _ parts =>
+    let width := (sigs name).first
+    let tryParts := Pieces.validate (check sigs rules name) width
+    match tryParts [] none k parts with
+    | .ok proof => .ok proof
+    | .error _ => match tryParts (rules name).input none k parts with
+      | .ok proof => .ok proof
+      | .error _ => check sigs rules name none k (Exact.Joins.sequence width parts)
+
 def inspect (p : Exact.Program) (rules : Rules) (name : String) : Result (PLift (Ready p rules name)) := do
-  match found : p.plan name with
-  | none => return ⟨by intro _ h; rw [found] at h; contradiction⟩
-  | some plan =>
-    let ⟨proved⟩ ← check p.contracts rules name none (.initial (rules name).input) plan
-    return ⟨by intro _ h; cases Option.some.inj (found.symm.trans h); exact proved⟩
+  match found : p.scripts name with
+  | none => return ⟨by intro _ h; simp [Exact.Program.plan,found] at h⟩
+  | some body =>
+    let ⟨proved⟩ ← scripts p.contracts rules name (.initial (rules name).input) body
+    return ⟨by intro _ h; simp [Exact.Program.plan,found] at h; cases h; exact proved⟩
 
 end Vive.Compiler.Correspondence.Lexical.Owned.Results

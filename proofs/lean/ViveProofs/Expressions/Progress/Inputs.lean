@@ -78,7 +78,7 @@ theorem supplied_inputs {xs : Actuals} (types : aligned q xs) (abi : ABI q xs.le
     obtain ⟨x,rfl,fits,_⟩ := h live
     exact ⟨x,by simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,read],fits⟩
 
-variable {enabled nominal : Bool} (c : Vive.Compiler.Correspondence.Lexical.Borrowed.Certificate src p name target denials enabled nominal encoding)
+variable {enabled nominal : Bool} (c : Vive.Compiler.Correspondence.Lexical.Borrowed.Certificate src p name target denials enabled nominal encoding arbiter)
 
 theorem typed (ok : aligned c.entry.proc xs) : Inputs p.records c.entry.proc.decl (callArgs xs (resultWidth c.entry.proc)) := by
   let m := c.entry

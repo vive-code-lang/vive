@@ -52,7 +52,7 @@ def Step (fs : List Frame) (ns : MemberNames) (op : String) (ws xs : List String
 
 theorem bindWords_iff (schemas : Collection ms fs) :
     bindWords fs ns (op::ws) = .ok (op::xs) ↔ Step fs ns op ws xs := by
-  have guard_ : (Vive.Frontend.Layouts.directCall op || ["fork","dispatch","taildispatch","parallel"].contains op) ↔ Calling op :=
+  have guard_ : (Vive.Source.Call.direct op || ["fork","dispatch","taildispatch","parallel"].contains op) ↔ Calling op :=
     by simp only [Bool.or_eq_true,directCall_iff,List.contains_iff_mem,Calling]
   unfold bindWords Step
   dsimp only

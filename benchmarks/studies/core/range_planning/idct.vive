@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ../../../../ports/ffmpeg/mjpeg/idct.vive
+import ../../../../core/tests/fixtures/media/idct.vive
 
 # Expose the real two-pass transform through Core's copied-owner callable ABI.
 proc idct_export in block:owner result?:word ok = result err = result

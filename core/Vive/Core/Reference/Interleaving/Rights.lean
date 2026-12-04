@@ -32,7 +32,7 @@ def grants (p : Checked) (q : CheckedProc) : Op → Bool
   | .object (.write d _ src shape) => editable q.decl d && width p.records q.decl d == shape.layout.size &&
       Objects.fits p.records shape (FrameOccupancy.Composition.layout p.records (Check.slotAt q.decl src).ty)
   | .object (.view d src _ _ repr) => !editable q.decl d ||
-      (editable q.decl src && width p.records q.decl src == 1 && width p.records q.decl d == repr.size)
+      (editable q.decl src && width p.records q.decl src == repr.parentStride && width p.records q.decl d == repr.layout.size)
   | .object (.project d src _ pr) =>
       decide (pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size) &&
         (!editable q.decl d || (editable q.decl src && width p.records q.decl src == pr.parent.layout.size &&
