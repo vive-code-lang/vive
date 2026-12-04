@@ -64,7 +64,7 @@ private theorem protected_ (row : String) : ¬Pipe (blanks row) := by
   unfold blank at eq
   split at eq <;> simp_all
 
-private theorem original (h : Pipe (visible indent row)) : visible indent row = row := by
+theorem visible_pipe (h : Pipe (visible indent row)) : visible indent row = row := by
   have either : visible indent row = row ∨ visible indent row = blanks row := by
     unfold visible; dsimp only; split <;> first | exact .inl rfl | split <;> simp
   rcases either with ok | hide
@@ -75,7 +75,7 @@ theorem aligned (h : Body lines first part) (at_ : i < part.rows.size) : Aligned
   obtain ⟨live,pos,_,fits⟩ := h.member at_
   intro pipe
   rw [pos] at pipe
-  have same := original pipe
+  have same := visible_pipe pipe
   rw [same] at pipe
   rw [pos,same]
   have b := fits pipe.content

@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.Body.Extension
 namespace ViveProofs.CoreSyntax.Body
 open Unicode
 
-private theorem stops (pre : List Char) (plain : ∀ c ∈ pre, advance {} c = {})
+theorem stops (pre : List Char) (plain : ∀ c ∈ pre, advance {} c = {})
     (w : Word {} source (pre ++ ' ' :: rest) tail) : False := by
   induction pre generalizing source with
   | nil =>
