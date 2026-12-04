@@ -29,6 +29,7 @@ import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
 import ViveProofs.CoreSyntax.StorageOp
 import ViveProofs.CoreSyntax.Composition.Prepared
 import ViveProofs.CoreSyntax.Composition.SurfaceRegion.Retained
+import ViveProofs.CoreSyntax.Dispatch.Selection.Compiler
 import ViveProofs.CoreSyntax.Ebnf.Invocation.Indexed
 import ViveProofs.CoreSyntax.Ebnf.Invocation.Lowering
 import ViveProofs.CoreSyntax.Ebnf.StorageCall
@@ -285,6 +286,16 @@ its expansion. `Dispatch.worker` identifies the test and typed invocation
 at offsets `2*i` and `2*i+1`. `binding_iff` and `grants_only` prove slot
 selection, and `tail_iff` recovers the implicit prefix of the caller’s
 formals. `Invocation.indexed` links a named row to the Core grammar.
+`Dispatch.Selection.fromSource_iff` and `fromFiles_iff` characterize
+an additional certificate over the actual compiler result. For every
+visible indexed call they recover a checked route at the original row,
+with the authored tag, ordered targets and single-slot arguments. This
+reader covers names that retain their spelling through elaboration.
+`Layout.selected` and `missed` count the actual jump and comparisons
+and preserve the complete caller state at each step. `Layout.argument`
+recovers a named slot entering the worker. For an ordinary Reference
+callee, `returned`, `faulted` and `forwarded` compose its execution
+with the source continuations, fault unwinding and tail return.
 `Ebnf.CutRule.syntax_iff` recognizes exactly a dash or a nonempty
 sequence of individually packed names, frame references and
 capability cuts.
