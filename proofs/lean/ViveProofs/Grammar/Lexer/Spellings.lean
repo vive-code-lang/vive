@@ -58,7 +58,7 @@ theorem float_bare (h : Lexical.Floating text) : BareWord text := by
   · exact digit_char d
   · exact (by decide : ∀ x ∈ ['_', '.', 'e', 'E', '+', '-'], WordChar x) c mark
 
-/-- The six external spelling classes of the EBNF have either a
+/-- The external spelling classes of the EBNF have either a
     delimited spelling or a nonempty ASCII word. -/
 theorem class_form {t : Token} (h : Lexical.vocabulary.token kind t) : BareWord t.text ∨ Quoted t.text := by
   unfold Lexical.vocabulary at h
@@ -75,6 +75,8 @@ theorem class_form {t : Token} (h : Lexical.vocabulary.token kind t) : BareWord 
   · rcases (Lexical.core_name_iff t).mp h with name | ⟨_,eq,body⟩
     · exact .inl (name_bare name)
     · exact .inr ⟨_,_,eq,by decide,body⟩
+  · exact .inl (name_bare ((Lexical.group_name_iff t).mp h).1)
+  · exact .inl (name_bare ((Lexical.group_tail_iff t).mp h).1)
   · contradiction
 
 private theorem WordChar.route (piece : WordChar c) : select true c rest = .token := by

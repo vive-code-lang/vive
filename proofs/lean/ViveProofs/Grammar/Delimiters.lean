@@ -46,6 +46,10 @@ private theorem classification (valid : vocabulary.token kind t) : possible t.te
       have spelling : t.text = String.mk (c::cs) := congrArg String.mk e
       have digit : t.text.front.isDigit := by rw [spelling]; exact first
       simp [digit]
+  · have name : Lexical.physicalName t.text := (Lexical.core_name_iff t).mpr (.inl ((Lexical.group_name_iff t).mp valid).1)
+    simp [name]
+  · have name : Lexical.physicalName t.text := (Lexical.core_name_iff t).mpr (.inl ((Lexical.group_tail_iff t).mp valid).1)
+    simp [name]
   · contradiction
 
 theorem lexical_eof (valid : vocabulary.token kind t) : t.text ≠ "<eof>" := by
