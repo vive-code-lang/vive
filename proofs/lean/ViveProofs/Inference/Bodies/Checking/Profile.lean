@@ -34,15 +34,21 @@ theorem reindex {old new_ : Token → Prop} (each : ∀ n, old n → new_ n) (h 
   | binary op _ _ x y => exact .binary op x y
   | call head _ ih => exact .call (each _ head) ih
 
-theorem reindex_step {old new_ : Token → Prop} (each : ∀ n, old n → new_ n)
-    (h : Blocks.Form old env st) : Blocks.Form new_ env st := by
-  cases h with
+theorem shape_map {old new_ : Token → Prop} (each : ∀ n, old n → new_ n) {prop result : Option Token → Prop} (notes : ∀ a, prop a → result a)
+    (h : Blocks.Shape old prop st) : Blocks.Shape new_ result st := by
+  induction h with
   | ret value => exact .ret (reindex each value)
-  | binding value note => exact .binding (reindex each value) note
+  | binding value note => exact .binding (reindex each value) (notes _ note)
+  | loop term _ go => exact .loop (reindex each term) go
+  | branch term _ _ y n => exact .branch (reindex each term) y n
+  | count term _ go => exact .count (reindex each term) go
+  | transfer => exact .transfer
 
-theorem shared (form : Blocks.Form (Allowed s) s.env st) : Declarations.Shared (Declarations.Head s) st := by
-  cases form with
-  | ret h | binding h _ => exact reindex (fun _ n => n.source) h
+theorem reindex_step {old new_ : Token → Prop} (each : ∀ n, old n → new_ n)
+    (h : Blocks.Form old env st) : Blocks.Form new_ env st := shape_map each (fun _ a => a) h
+
+theorem shared (form : Blocks.Form (Allowed s) s.env st) : Declarations.Shared (Declarations.Head s) st :=
+  shape_map (fun _ head => head.source) (fun _ _ => True.intro) form
 
 def Syntax (s : Schema) (work : Array Work) := ∀ w ∈ work, ∃ xs, w.function.body = .statements xs ∧
   Blocks.Forms (Allowed s) s.env xs
