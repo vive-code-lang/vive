@@ -39,6 +39,14 @@ The signed-product fixtures cover signed byte and halfword shifts, copies, joins
 
 ## Low-word accumulators
 
+In [`peak_quotient`](accumulators.vive), the loop finds the largest
+complete four-byte cell. A division elsewhere in the procedure can
+return a full word or refuse. [Word demand](../../../Vive/Core/WordDemand.lean)
+uses the range at each read to keep the maximum in a 32-bit local.
+The [step proof](../../../Vive/Core/WordDemandBounds.lean) preserves
+both division operands, the quotient and remainder writes and the
+refusal path. The C compiler can vectorize the narrow reduction.
+
 A read-only byte loop can keep a word local in 32 bits when every read of that local either updates the same low word or already discards its upper bits. This covers sums, differences, products and bitwise AND, OR and XOR on full words. The compiler widens every operand back to `uint64_t` before performing its ordinary Core operation. Any full-width use, address escape or unsupported instruction disqualifies the local. Formal parameters retain their original representation.
 
 The reference proof checks each admitted machine step, including a refused byte read, with the same memory and control-flow edge. Local representations compose independently. The original and transformed state agree on every formal argument. The executable examples include a two-byte loop with early refusal, overflowing sums and products, and a control-flow exit that observes the otherwise discarded high word. [Selection](../../../Vive/Core/LowWordPlan.lean) · [Reference proof](../../../Vive/Core/LowWordBounds.lean) · [Examples](accumulators.vive)
