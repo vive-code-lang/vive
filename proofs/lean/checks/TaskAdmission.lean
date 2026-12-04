@@ -622,6 +622,9 @@ private def sharedLibrary := serviceText "private proc probe_worker" ++
 private def rate (double : Bool) : Alternatives.Template := fun _ args =>
   some (true,fun _ => ((args[0]?).join.getD 0) * (if double then 2 else 1))
 
+private def pricePackets : List (Option (List UInt64)) :=
+  [(1,3),(2,5),(1,4),(2,6)].flatMap fun (a,b) => [some [1,0],some [0,a],some [1,0],some [0,b]]
+
 private def varying : WordService.Generator Nat := fun key args state => (rate (state != 0) key args,state+1)
 private theorem priced : Alternatives.Admits rate varying := fun _ _ h => ⟨h != 0,rfl⟩
 
@@ -639,6 +642,24 @@ run_cmd
           Alternatives.YieldsWith (Alternatives.words frames rate) (ViveProofs.Expressions.Clients.program s) "driven" policy [.word 0] memory v mem :=
       fun _ _ _ hit => Alternatives.contained (g := WordService.build frames varying) c valid
         (Alternatives.valid ready.1 rate) (c.workers.protected_inputs ready.2) (Alternatives.admitted priced) hit
+    let rules := Alternatives.words frames rate
+    match batch_ : Alternatives.explore rules (ViveProofs.Expressions.Clients.program s) "driven" policy [.word 0] memory [false,true] 2 3 100 with
+    | none => throwError "incomplete two-rate contract exploration"
+    | some batch =>
+      have letter : ∀ x : Bool, x ∈ [false,true] := by intro x; cases x <;> simp
+      have _ : ∀ v m, (v,m) ∈ Alternatives.results batch ↔
+        Alternatives.Observable rules (ViveProofs.Expressions.Clients.compiled s) "driven" {} policy [.word 0] memory v m :=
+        fun _ _ => Alternatives.exhaustive c valid (Alternatives.valid ready.1 rate) (c.workers.protected_inputs ready.2) letter batch_
+      if eq : (Alternatives.results batch).map Prod.fst = pricePackets then
+        Lean.logInfo m!"The shared supplier contract yields exactly refusal and the integers from 1 to 6."
+      else throwError "unexpected contract results {repr ((Alternatives.results batch).map Prod.fst)}"
+      let root := Alternatives.origin c.workers {} policy [.word 0] memory
+      match time : Alternatives.measure root rules batch 100 with
+      | none => throwError "missing elapsed time for provider choices"
+      | some n =>
+        have _ : Alternatives.Budget root rules n :=
+          ((Alternatives.measure_iff c valid (Alternatives.valid ready.1 rate) (c.workers.protected_inputs ready.2) letter batch_).mp time).1
+        Lean.logInfo m!"All providers that choose either rate at each call have a sharp deadline of {n} turns."
     Lean.logInfo m!"A shared supplier charges the second worker twice its argument. Reversing the order changes {l.val} to {r.val}. Every result meets the lexical per-call contract."
   else throwError "unavailable shared supplier"
 
