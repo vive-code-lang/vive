@@ -17,7 +17,10 @@ private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (pr
   let extra := if profiles then
     ["Both speed settings execute the C labels selected by the incoming macro definitions. Cached words match their expressions through the inner loop and its worker calls"]
     else []
-  let body := proved methods (extra ++
+  let slices := c.link.image.all.any (fun f => f.proc.code.any (fun ins => ins matches .step (.openSlice ..) ..))
+  let sliceProofs := if slices then ["ViveProofs.Renderer.Objects.Arrays.linked","Vive.Core.Native.ObjectC.Arrays.backing"] else []
+  let sliceClaim := if slices then ["When the active header passes Vive.C.Objects.Arrays.Helper.checked, its vv_slice_open constructs the exact element interval. Empty slices have a null pointer. Each other slice still addresses the original allocation and represents every selected element, including through nested calls"] else []
+  let body := proved (methods ++ sliceProofs) (extra ++ sliceClaim ++
     ["Each reached C worker parses from its named definition in the emitted translation unit. The declaration table determines the object layouts",
      "Every finite prefix has defined operations in the model. At its fuel limit the location, stack, live values and entire allocation table agree with the optimized reference continuation",
      "Each live source slot has its value in a declared C cell or in the corresponding member bytes of a partitioned inline object",

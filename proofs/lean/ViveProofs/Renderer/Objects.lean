@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Objects.Configured
+import ViveProofs.Renderer.Objects.Slices
 import ViveProofs.Diagnostics.Debug.Definition
 
 namespace ViveProofs.Renderer.Objects
