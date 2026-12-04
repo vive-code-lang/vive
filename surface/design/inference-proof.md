@@ -942,6 +942,27 @@ agree. It recovers the optional grant by decoding the nested field.
 [Grant identity](../../proofs/lean/ViveProofs/Effects/Api/Edits/Bound.lean) ·
 [Header fields](../../proofs/lean/ViveProofs/Effects/Api/Edits/Header.lean)
 
+For a restored, provider-free ordinary module, `Edits.source_query`
+derives named API identity from the original source declarations.
+The builds share a root name, the value schemas and framed result
+names, and the explicitly typed public header at the requested
+name. The schema and header projections read the written names,
+types, modes and effect annotation. They omit token positions and
+statement bodies. Each graph takes the direct linking path for
+one module, with no projection groups or public record or resource
+declarations. The two builds may add or replace private procedures
+and may use different source locations or body checking options.
+Both must admit successfully. `Edits.input_query` covers acquired
+graphs of arbitrary size using the same projection on linked
+declarations before inference. `Declarations.environment`
+derives the compiler’s value tables from that projection, including
+the layouts. `Written.claimed` supplies the selected parameter
+types and result through the actual inference and effect passes.
+[Original source query](../../proofs/lean/ViveProofs/Effects/Api/Edits/Query.lean) ·
+[Linked input query](../../proofs/lean/ViveProofs/Effects/Api/Edits/Inputs.lean) ·
+[Value declarations](../../proofs/lean/ViveProofs/Effects/Environment/Declarations/Tables.lean) ·
+[Selected signature](../../proofs/lean/ViveProofs/Effects/Api/Edits/Inspected.lean)
+
 The type layout in that contract uses the production word count.
 `Layout.measure_iff` characterizes this recursive read by a finite
 derivation. A cached layout supplies its stored width. Expanding
