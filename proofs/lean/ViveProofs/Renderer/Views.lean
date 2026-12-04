@@ -13,7 +13,7 @@ import ViveProofs.Renderer.Views.Scan.Order
 import ViveProofs.Renderer.Views.Forever
 import ViveProofs.Renderer.Views.Document
 import ViveProofs.Renderer.Views.Providers.Arithmetic
-import ViveProofs.Renderer.Views.Region.Artifact
+import ViveProofs.Renderer.Views.Region.Equivalent
 import ViveProofs.Renderer.Views.Services.UTF8
 import ViveProofs.Renderer.Views.Services.Edits
 import ViveProofs.Renderer.Views.Services.Comparison
@@ -88,10 +88,14 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     during the bulk operation. Both routes complete with the same
     worker slots and shared bytes.
     An [element map](Views/Mapping/Trace.lean) combines a packed
-    read, an acyclic helper call and a packed store. The guard
+    read, a scalar helper call and a packed store. The guard
     establishes the input count and output capacity. The scalar
     labels produce the same bytes in either byte order, including
-    writes that precede a helper or value-range refusal.
+    writes that precede a helper or value-range refusal. Each
+    [nested call](Views/Mapping/Kernel.lean) follows the selected
+    definition, including guarded table reads and a
+    [literal-counted loop](Views/Mapping/Fixed.lean) with its own
+    private counter.
     [Known word facts](Views/Mapping/Bound.lean) propagate the
     field width and preheader constraints through the actual C
     helper to justify omitted result checks and narrow shifts.

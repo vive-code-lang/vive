@@ -27,7 +27,7 @@ def complete (g : Granularity) (op : Last) (blocked : Bool) : Status → Turn
 def request (g : Granularity) (defs : Definitions) (a : Active) (op : Last) (blocked : Bool) : Effect (Option Turn) :=
   (transfer defs a op).map (Option.map (complete g op blocked))
 
-private def last (g : Granularity) (defs : Definitions) (started : Bool) (a : Active) (op : Last) : Effect (Option Turn) :=
+def transferAt (g : Granularity) (defs : Definitions) (started : Bool) (a : Active) (op : Last) : Effect (Option Turn) :=
   match freeze a op with
   | none => .fixed none
   | some (.fork s) => .fixed ((launch a s started g).map Turn.move)
@@ -43,7 +43,7 @@ def label (g : Granularity) (defs : Definitions) (started : Bool) (a : Active) (
   | _,_ =>
     match block.before.foldlM Prefix.run a with
     | none => .fixed none
-    | some next => last g defs started next block.last
+    | some next => transferAt g defs started next block.last
 
 def active (g : Granularity) (defs : Definitions) (started : Bool) (a : Active) : Effect (Option Turn) :=
   match a.toThread.fetch with
@@ -51,9 +51,9 @@ def active (g : Granularity) (defs : Definitions) (started : Bool) (a : Active) 
   | some b => label g defs started a b
 
 private theorem last_wait {defs : Definitions}
-    (h : (last g defs before a op).run cfg = some .still) :
-    (last g defs after a op).run cfg = some .still := by
-  unfold last at h ⊢
+    (h : (transferAt g defs before a op).run cfg = some .still) :
+    (transferAt g defs after a op).run cfg = some .still := by
+  unfold transferAt at h ⊢
   split at h <;> simp_all [Effect.run]
 
 theorem label_wait {defs : Definitions}

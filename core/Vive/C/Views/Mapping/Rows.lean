@@ -42,15 +42,23 @@ def outputShift (w : Worker) (r : Route) (l k : Nat) :=
     r.limit.small ∧ fetch = some (.assign r.temp (Core.Native.ScalarC.Workers.shift32 (operand r.sample) k.toUInt64) to_)
 instance : Decidable (outputShift w r l k) := by unfold outputShift; infer_instance
 
-def writes (w : Worker) (r : Route) (p : Plan) (i : Nat) :=
+def sampleRows (w : Worker) (r : Route) (l k : Nat) :=
+  outputShift w r l k ∧ w.fetch (r.label (l+1)) = some (.assign r.temp (shiftedMask r k) (r.label (l+2)))
+instance : Decidable (sampleRows w r l k) := by unfold sampleRows; infer_instance
+
+def buffered (w : Worker) (r : Route) (l : Nat) :=
+  w.fetch (r.label l) = some (.assign r.temp (operand r.temp) (r.label (l+1))) ∧
+  w.fetch (r.label (l+1)) = some (.assign r.temp (Copy.octet r.temp) (r.label (l+2)))
+instance : Decidable (buffered w r l) := by unfold buffered; infer_instance
+
+def writes (w : Worker) (r : Route) (p : Plan) (i : Nat) (pointer : Bool) :=
   let l := r.writeLane p i
   let pos := Place.name p.guard_.written
   let k := p.target.shiftAt i
-  outputShift w r l k ∧
-  w.fetch (r.label (l+1)) = some (.assign r.temp (shiftedMask r k) (r.label (l+2))) ∧
+  (sampleRows w r l k ∨ pointer = false ∧ i = 0 ∧ k = 0 ∧ p.source.bytes = 1 ∧ buffered w r l) ∧
   w.fetch (r.label (l+2)) = some (store p r.temp (r.label (l+3))) ∧
   w.fetch (r.label (l+3)) = some (.assign pos (bump pos) (r.label (r.writeLane p (i+1))))
-instance : Decidable (writes w r p i) := by unfold writes; infer_instance
+instance : Decidable (writes w r p i pointer) := by unfold writes; infer_instance
 
 def initial (w : Worker) (r : Route) (p : Plan) :=
   w.fetch p.fallback = some (.branch (.binary .lt (operand (.name p.guard_.read)) (operand (.name p.guard_.size))) (r.label 1) p.exit) ∧

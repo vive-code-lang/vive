@@ -28,8 +28,9 @@ private def numeric (ts : Types) (t : Ty) : Option Scalar.CType := do
   return s
 
 private def target (ts : Types) (t : Ty) : Option Ty := do
-  let .pointer ty _ := (← ts.layout t).form | none
-  return ty
+  match (← ts.layout t).form with
+  | .array ty _ | .pointer ty _ => return ty
+  | _ => none
 
 private def common (ts : Types) (a b : Ty) : Option Ty := do
   if let some x := numeric ts a then

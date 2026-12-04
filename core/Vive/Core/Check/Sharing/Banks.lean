@@ -8,10 +8,31 @@ import Vive.Core.Disposal.Specialization
     forwarding path preserves that bank at the active sites. -/
 namespace Vive.Core
 
-theorem Typing.Application.formal_byte (app : Application g q ts args ws) (mono : q.params = [])
+private theorem formed_no_byte (h : Typing.Formed lookup params mode t) : t.isByteView = false := by
+  cases h <;> rfl
+
+private theorem byte_argument {ty : Ty} {ps : List String} (forms : ∀ t ∈ ts, Typing.Formed lookup params false t)
+    (resolved : (ty.subst (ps.zip ts)).isByteView) : ty.isByteView := by
+  cases ty <;> simp [Ty.subst,Ty.isByteView] at resolved ⊢
+  rename_i n
+  cases h : (ps.zip ts).lookup n with
+  | none => simp [h] at resolved
+  | some t =>
+    have member : (n,t) ∈ ps.zip ts := by
+      obtain ⟨_,_,e,_⟩ := List.lookup_eq_some_iff.mp h
+      rw [e]
+      simp
+    have bad := formed_no_byte (forms _ (List.of_mem_zip member).2)
+    change t.isByteView = false at bad
+    rw [h] at resolved
+    change t.isByteView at resolved
+    rw [bad] at resolved
+    contradiction
+
+theorem Typing.Application.formal_byte (app : Application g q ts args ws)
     (pos : (slot,index) ∈ args.zipIdx) (ty : (g.ty slot).isByteView) :
     ∃ s, q.args[index]? = some s ∧ s.ty.isByteView := by
-  obtain ⟨_,len,_,_,_,_,paired,_⟩ := app
+  obtain ⟨_,len,validTypes,_,_,_,paired,_⟩ := app
   have at_ : args[index]? = some slot := List.mem_zipIdx_iff_getElem?.mp pos
   have valid := (List.getElem?_eq_some_iff.mp at_).1
   let s := q.args[index]'(by omega)
@@ -19,14 +40,17 @@ theorem Typing.Application.formal_byte (app : Application g q ts args ws) (mono 
   have entry : ((slot,s),index) ∈ (args.zip q.args).zipIdx := by
     apply List.mem_zipIdx_iff_getElem?.mpr
     simp [List.zip,List.getElem?_zipWith,at_,here]
-  have fit : WindowActual.mk slot s.ty (ws.find? (·.position == index)) ∈ actuals q ts args ws := by
+  let t := s.ty.subst (q.params.zip ts)
+  have fit : WindowActual.mk slot t (ws.find? (·.position == index)) ∈ actuals q ts args ws := by
     refine List.mem_map.mpr ⟨_,entry,?_⟩
-    simp [mono,Disposal.subst_empty]
+    rfl
+  refine ⟨s,here,byte_argument validTypes (ps:=q.params) ?_⟩
+  change t.isByteView
   rcases (paired _ fit).1 with agree | borrow
-  · change g.ty slot = s.ty at agree
-    exact ⟨s,here,agree ▸ ty⟩
+  · change g.ty slot = t at agree
+    exact agree ▸ ty
   rcases Ty.sharedView_cases borrow with ⟨_,eq⟩ | ⟨_,other,_⟩
-  · exact ⟨s,here,by rw [show s.ty = .bytes from eq]; rfl⟩
+  · rw [show t = .bytes from eq]; rfl
   change g.ty slot = .view true _ at other
   simp [other,Ty.isByteView] at ty
 

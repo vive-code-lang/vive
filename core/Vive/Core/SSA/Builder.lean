@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
 import Vive.Core.SSA.IR
+import Vive.Core.SSA.Search
 import Vive.Core.ValueInputs
 import Vive.ControlFlow
 
@@ -113,16 +114,8 @@ def CFG.index (entry : Array Bool) (code : Array Core.Instr) (effects : Array Si
   return ⟨entry,fixed,effects,preds,incoming,heads,writes⟩
 
 /-- Find the last write before a use, within its own basic block. -/
-def CFG.localWrite? (cfg : CFG) (head pc slot : Nat) : Option (Nat × Definition) := Id.run do
-  let writes := cfg.writes[slot]!
-  let mut lo := 0
-  let mut hi := writes.size
-  while lo < hi do
-    let mid := (lo+hi)/2
-    if writes[mid]!.1 < pc then lo := mid+1 else hi := mid
-  if lo == 0 then return none
-  let previous := writes[lo-1]!
-  return if head ≤ previous.1 then some previous else none
+def CFG.localWrite? (cfg : CFG) (head pc slot : Nat) : Option (Nat × Definition) :=
+  latest? cfg.writes[slot]! head pc
 
 def returned (d : Proc) : Core.Instr → List Nat :=
   let formals := d.args.zipIdx

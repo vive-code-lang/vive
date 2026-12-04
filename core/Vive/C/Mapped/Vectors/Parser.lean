@@ -12,14 +12,20 @@ open Scalar (Tokens)
 open Scalar.Header (consume)
 open Scalar.Parser (jump)
 
-private def init (vs : Vars) (ts : Tokens) : Option (Operation × Tokens) := do
-  let ts ← consume "if (vv_buffer_init(&" ts
+private def request (vs : Vars) (ts : Tokens) : Option (Operation × Tokens) := do
+  let .name "if" :: .symbol "(" :: .name helper :: ts := ts | none
+  let ctor ← match helper with
+    | "vv_buffer_init" => some Operation.init
+    | "vv_buffer_shrink_to" => some Operation.shrink
+    | "vv_buffer_reserve" => some Operation.reserve
+    | _ => none
+  let ts ← consume "(&" ts
   let (p,.symbol "," :: ts) ← place ts | none
   let (x,ts) ← Scalar.Parser.expression {} ts
   let ts ← consume ", sizeof(uint64_t)))" ts
   let (y,ts) ← jump ts
   let (n,ts) ← jump ts
-  return (.init (← vs.id? p) (← operand vs x) y n,ts)
+  return (ctor (← vs.id? p) (← operand vs x) y n,ts)
 
 private def capacity (vs : Vars) (ts : Tokens) : Option (Operation × Tokens) := do
   let (p,.symbol "=" :: ts) ← place ts | none
@@ -34,7 +40,7 @@ private def drop (vs : Vars) (ts : Tokens) : Option (Operation × Tokens) := do
   return (.drop (← vs.id? p) call.target next,ts)
 
 def operation (vs : Vars) (ts : Tokens) (storage : Body.CType := .object "vv_buffer") :=
-  (init vs ts <|> capacity vs ts <|> transfer vs ts <|> drop vs ts).filter
+  (request vs ts <|> capacity vs ts <|> transfer vs ts <|> drop vs ts).filter
     (fun (op,_) => vs.type? op.vector == some storage)
 
 end Vive.C.Mapped.Vectors.Parser

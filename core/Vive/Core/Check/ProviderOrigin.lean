@@ -14,7 +14,11 @@ inductive Retargeted : Line → Prop where
   | call (row : Line) (called : row.words = "call" :: target :: rest) : Retargeted (retargetWorker name row)
 
 def ProviderRows (d : Proc) (rows : Array Line) := ∀ l ∈ rows, l ∈ d.body ∨ Retargeted l
-def ProviderAdapter (d : Proc) := d.body.toList.all fun l => ["call","return"].contains (l.words.headD "")
+def ProviderAdapter (d : Proc) := ∃ name target callee caller line, d = providerWorker name target callee caller line
+
+theorem ProviderAdapter.commands (h : ProviderAdapter d) : d.body.toList.all fun l => ["call","return"].contains (l.words.headD "") := by
+  obtain ⟨_,_,_,_,_,rfl⟩ := h
+  rfl
 
 private theorem ProviderRows.refl : ProviderRows d d.body := fun _ h => .inl h
 
@@ -106,7 +110,7 @@ theorem parallel_origin (done : parallelProviders p [] = .ok q) :
     · cases step; exact ⟨inv.1.update (replace_ _),inv.2⟩
     cases step
     refine ⟨inv.1.update (replace_ _),pushed inv.2 ?_⟩
-    refine ⟨d,member,.forward ?_ ?_ ?_ rfl rfl ?_ rfl rfl ⟨rfl,rfl⟩ rfl rfl rfl⟩
+    refine ⟨d,member,.forward ?_ ?_ ?_ rfl rfl ?_ rfl ⟨_,_,_,_,_,rfl⟩ ⟨rfl,rfl⟩ rfl rfl rfl⟩
     · rw [shape] at native; exact native
     · have eq := congrArg Proc.params shape; exact eq
     · have eq := congrArg Proc.args shape; exact eq

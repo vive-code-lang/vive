@@ -94,10 +94,22 @@ theorem Static.positionPermissions (ok : Static p plan) (mem : q ∈ p.procs) :
   refine ⟨secure,fun pc op y n _ hit => decide_eq_true ?_⟩
   exact ⟨headers.atOp op,closed.noScopedCopies (fun _ h => allowed _ (instruction_uses mem hit h))⟩
 
+def activeInputs (p : Checked) (n : Notes) := Contracts.roots p n Contracts.guarded (fun _ _ _ _ ins => repeated ins)
+
+theorem active_contained {n : Notes} : activeInputs p n ⊆ sharedInputs p n.plan := by
+  apply (Contracts.all_roots (· ∈ sharedInputs p n.plan)).mpr
+  exact fun _ mem => ⟨guarded mem,fun _ _ _ _ hit => aliased mem (Array.mem_toList_iff.mpr (Array.mem_of_getElem? hit))⟩
+
+theorem shares_active {n : Notes} (h : Contracts.Shares p n.active (sharedInputs p n.plan)) :
+    Contracts.Shares p n.active (activeInputs p n) := by
+  obtain ⟨xs,ok,all⟩ := h
+  exact ⟨xs,ok,fun _ m => all _ (active_contained m)⟩
+
+
 /-- Authorities for the exact active frame table and its fault policy. -/
 structure IssuedPolicy (p : Checked) (n : Notes) : Prop where
   permissions : Contracts.Authorizes p.records (Contracts.roots p n declaredUses needs)
-  shared : Contracts.Shares p n.active (sharedInputs p n.plan)
+  shared : Contracts.Shares p n.active (activeInputs p n)
   faults : Faults.Policy p n n.faulty
   grants : protocols p → ∀ q ∈ p.procs, ∃ held, Protocols p q held n.faulty
   interfaces : ∀ q ∈ p.procs, Interface p n.plan q
@@ -105,14 +117,15 @@ structure IssuedPolicy (p : Checked) (n : Notes) : Prop where
 private theorem issued_procedure (bodies : Bodies p n.plan) (seen : Contexts p n.plan p.procs n.frames)
     (distinct : (p.procs.map (·.decl.name)).Nodup) (names : Faults.Policy p n n.faulty)
     (uses_ : ∀ u ∈ Contracts.roots p n declaredUses needs, u ∈ n.permissions)
-    (shares : ∀ i ∈ sharedInputs p n.plan, i ∈ n.shared) (mem : q ∈ p.procs)
+    (shares : ∀ i ∈ activeInputs p n, i ∈ n.shared) (mem : q ∈ p.procs)
     (header_ : Interface p n.plan q) : Procedure p n q := by
   obtain ⟨declared,instruction⟩ := (Contracts.all_roots _).mp uses_ q mem
+  obtain ⟨guards,alias_⟩ := (Contracts.all_roots _).mp shares q mem
   obtain ⟨sig,readonly,callback,size⟩ := header_
   refine ⟨⟨sig,declared,?_,names.linked _ mem,?_⟩,?_⟩
   · intro i hi
     obtain ⟨slot,found,live⟩ := readonly i hi
-    have aliases := Contracts.guarded_iff.mp (fun a h => shares a (guarded mem h))
+    have aliases := Contracts.guarded_iff.mp guards
     exact ⟨slot,found,live,aliases i hi slot found⟩
   · intro cb h
     obtain ⟨target,found,arity⟩ := callback cb h
@@ -129,9 +142,8 @@ private theorem issued_procedure (bodies : Bodies p n.plan) (seen : Contexts p n
     intro pc hi pt attached
     have op := getElem?_pos q.code pc hi
     have active : n.active q.decl.name pc := by simp [Notes.active,attached]
-    have site := Array.mem_toList_iff.mpr (Array.mem_of_getElem? op)
     have allowed : Permitted (env p q.decl n.plan) n q pc q.code[pc] :=
-      ⟨fun i h => shares i (aliased mem site h),names.event _ mem _ _ impl active op,instruction pc _ impl active op⟩
+      ⟨alias_ pc _ impl active op,names.event _ mem _ _ impl active op,instruction pc _ impl active op⟩
     exact ⟨rows.row hi attached,_,op,allowed,ops _ _ _ attached op,best.1.next _ _ _ attached op⟩
   simpa only [impl,if_false] using size
 
@@ -161,13 +173,13 @@ theorem Static.procedure (static_ : Static p n.plan) (bodies : Bodies p n.plan)
     (seen : Contexts p n.plan p.procs n.frames) (distinct : (p.procs.map (·.decl.name)).Nodup)
     (known : n.faulty = Faults.potential p) (authorized : ∀ x ∈ requirements p n.plan, x ∈ n.permissions)
     (shares : ∀ i ∈ sharedInputs p n.plan, i ∈ n.shared) (mem : q ∈ p.procs) : Procedure p n q :=
-  issued_procedure bodies seen distinct (potential known) (fun _ h => authorized _ (all_uses known h)) shares mem (static_.2.2.2 _ mem)
+  issued_procedure bodies seen distinct (potential known) (fun _ h => authorized _ (all_uses known h)) (fun i h => shares i (active_contained h)) mem (static_.2.2.2 _ mem)
 
 theorem Static.issued (ok : Static p n.plan) (source : Capabilities.Source p) (known : n.faulty = Faults.potential p) :
     IssuedPolicy p n := by
   obtain ⟨growth,ps,closed,uses_⟩ := ok.1
   obtain ⟨shared,keeps,shares⟩ := ok.2.1
-  refine ⟨⟨growth,ps,closed,fun _ h => uses_ _ (all_uses known h)⟩,⟨shared,retains keeps,shares⟩,potential known,?_,ok.2.2.2⟩
+  refine ⟨⟨growth,ps,closed,fun _ h => uses_ _ (all_uses known h)⟩,shares_active ⟨shared,retains keeps,shares⟩,potential known,?_,ok.2.2.2⟩
   rw [known]
   exact source.grants ok.2.2.1
 

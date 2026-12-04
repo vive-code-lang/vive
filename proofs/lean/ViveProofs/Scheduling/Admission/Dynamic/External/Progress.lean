@@ -19,6 +19,15 @@ open Vive.Compiler.Correspondence.Scheduling (phase turn forms Branch)
 variable {s z : World × σ} {bits : Bits}
 open Vive.Compiler.Correspondence.Lexical.Borrowed (aligned)
 
+theorem NoErrors.accepts (reply : NoErrors poll) (linked : Linked p d poll) : Runnable.Accepts p names d := by
+  intro q reg has args _ m h
+  obtain ⟨n,_,hit⟩ := reg
+  have found : Machine.findProc p n = .ok q := by rw [Machine.findProc,hit]
+  obtain ⟨_,leaf⟩ := Option.isSome_iff_exists.mp has
+  rw [linked found leaf]
+  exact reply _ _ _ _
+
+
 namespace Workers
 variable (c : Workers src p name target nominal) (fit : aligned c.proc xs) (ans : Hosted.Respondent p c.names d)
   {poll : Poller σ} (service : Supplies p c.names d poll)

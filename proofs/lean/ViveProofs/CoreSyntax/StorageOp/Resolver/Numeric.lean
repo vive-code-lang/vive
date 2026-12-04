@@ -35,11 +35,14 @@ theorem Numeric.read (h : Numeric s ws op) : resolveOp p s ws = .ok op := by
   | lane e => exact (Lane.checked_iff _).mpr e
   | float e => exact (Floating.checked_iff (Floating.prefix e)).mpr e
 
-theorem Numeric.lexical (names : Names s) (h : Numeric s ws op) : Form ws := by
+theorem Numeric.lexical_on (names : NamesOn s ws) (h : Numeric s ws op) : Form ws := by
   cases h with
-  | integer e => exact ⟨integerOps,by simp [sections,moreOps],Integer.lexical names e⟩
-  | lane e => exact ⟨laneOps,by simp [sections,moreOps],Lane.lexical names e⟩
-  | float e => exact ⟨floatOps,by simp [sections,moreOps],Floating.lexical names e⟩
+  | integer e => exact ⟨integerOps,by simp [sections,moreOps],Integer.lexical_on names e⟩
+  | lane e => exact ⟨laneOps,by simp [sections,moreOps],Lane.lexical_on names e⟩
+  | float e => exact ⟨floatOps,by simp [sections,moreOps],Floating.lexical_on names e⟩
+
+theorem Numeric.lexical (names : Names s) (h : Numeric s ws op) : Form ws :=
+  Numeric.lexical_on (names.on _) h
 
 end Resolver
 end ViveProofs.CoreSyntax.StorageOp

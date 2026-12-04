@@ -42,7 +42,60 @@ def Readable (s : OperandScope) (kind : Ty → Ty) (n : String) (i : Nat) (t : T
 
 def Visible (s : OperandScope) (kind : Ty → Ty) (n : String) (i : Nat) := ∃ t, Readable s kind n i t
 
-def Names (s : OperandScope) := ∀ w i, SystemOp.Place s w i → Place w
+def Named (s : OperandScope) (w : String) := ∀ i, SystemOp.Place s w i → Place w
+
+namespace Named
+
+theorem place (h : Named s n) (t : SystemOp.Place s n i) : Place n := h i t
+
+theorem loan (h : Named s n) (t : Loan s n ty i) : Place n := h i t.1.1
+
+theorem typed (h : Named s n) (t : Typed s n ty i) : Place n := h _ t.1
+
+theorem owned (h : Named s n) (t : Owned s k n i) : Place n := let ⟨_,p⟩ := t; h.typed p
+
+theorem readable (h : Named s n) (t : Readable s k n i elem) : Place n := t.elim h.typed h.typed
+
+theorem visible (h : Named s n) (t : Visible s k n i) : Place n := let ⟨_,r⟩ := t; h.readable r
+
+theorem ref (h : Named s n) (t : Ref s n elem i) : Place n := h.typed t.1
+
+theorem word (h : Named s n) (t : SystemOp.Word s n a) : Word n := by
+  cases t with
+  | literal num => exact .inr ⟨_,num⟩
+  | register _ p => exact .inl (h.typed p)
+
+end Named
+
+def Names (s : OperandScope) := ∀ w, Named s w
+
+/-- Only registers actually spelled in this command need a
+    source-level name. Compiler-created slots may coexist. -/
+def NamesOn (s : OperandScope) (ws : List String) := ∀ w ∈ ws, Named s w
+
+theorem Names.on (s : Names scope) (ws : List String) : NamesOn scope ws := fun w _ => s w
+
+theorem NamesOn.get (names : NamesOn scope ws) (n : String) (mem : n ∈ ws := by simp) : Named scope n :=
+  names n mem
+
+theorem NamesOn.tail (names : NamesOn scope (x::xs)) : NamesOn scope xs :=
+  fun w m => names w (.tail _ m)
+
+macro "expose_names " h:ident : tactic =>
+  `(tactic|
+    (simp only [NamesOn,List.forall_mem_cons] at $h:ident
+     repeat' rcases ($h:ident) with ⟨_, $h:ident⟩))
+
+macro "named_operand" : tactic =>
+  `(tactic| first
+    | (apply Named.typed <;> assumption)
+    | (apply Named.word <;> assumption)
+    | (apply Named.visible <;> assumption)
+    | (apply Named.owned <;> assumption)
+    | (apply Named.readable <;> assumption)
+    | (apply Named.ref <;> assumption)
+    | (apply Named.place <;> assumption)
+    | (apply Named.loan <;> assumption))
 
 namespace Names
 
@@ -53,20 +106,17 @@ theorem ofProc (d : Proc) (h : ∀ w ∈ SystemOp.names d, Place w) : Names (.of
   rw [←eq]
   exact List.getElem_mem ..
 
-theorem typed (h : Names s) (t : Typed s n ty i) : Place n := h _ _ t.1
+theorem typed (h : Names s) (t : Typed s n ty i) : Place n := (h n).typed t
 
-theorem owned (h : Names s) (t : Owned s k n i) : Place n := let ⟨_,p⟩ := t; h.typed p
+theorem owned (h : Names s) (t : Owned s k n i) : Place n := (h n).owned t
 
-theorem readable (h : Names s) (t : Readable s k n i elem) : Place n := t.elim h.typed h.typed
+theorem readable (h : Names s) (t : Readable s k n i elem) : Place n := (h n).readable t
 
-theorem visible (h : Names s) (t : Visible s k n i) : Place n := let ⟨_,r⟩ := t; h.readable r
+theorem visible (h : Names s) (t : Visible s k n i) : Place n := (h n).visible t
 
-theorem ref (h : Names s) (t : Ref s n elem i) : Place n := h.typed t.1
+theorem ref (h : Names s) (t : Ref s n elem i) : Place n := (h n).ref t
 
-theorem word (h : Names s) (t : SystemOp.Word s n a) : Word n := by
-  cases t with
-  | literal num => exact .inr ⟨_,num⟩
-  | register _ p => exact .inl (h.typed p)
+theorem word (h : Names s) (t : SystemOp.Word s n a) : Word n := (h n).word t
 
 end Names
 end ViveProofs.CoreSyntax.StorageOp

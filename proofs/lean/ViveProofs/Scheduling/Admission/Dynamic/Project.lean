@@ -20,6 +20,19 @@ open Vive.Compiler.Correspondence.Scheduling (phase turn forms Branch)
 variable {s z : World × σ} {bits : Bits}
 open Vive.Compiler.Correspondence.Tasks.History (child)
 
+theorem pick_mem {a : Activation} (hit : pick i t = some a) : thread a ∈ leaves (job t) := by
+  induction t generalizing i with
+  | active a =>
+    cases Option.some.inj hit
+    exact List.mem_singleton_self _
+  | returned => cases hit
+  | joining _ _ _ l r il ir =>
+    simp only [pick] at hit
+    split at hit
+    · exact List.mem_append_left _ (il hit)
+    · exact List.mem_append_right _ (ir hit)
+    · cases hit
+
 theorem adjusted (pol : RunPolicy) (a : Activation) (bits : Bits) :
     adjust pol a (bits 0) = mode pol a.frame bits := by
   unfold adjust mode

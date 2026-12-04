@@ -7,8 +7,12 @@ namespace Vive.Core.ExclusiveSlices
 open Result
 
 /-- A signature constructed with fresh slots and ordinary bindings. -/
-def FreshSignature (d : Proc) :=
-  d.valueInputs = [] ∧ d.stagedResults = [] ∧ d.args.all (·.placeHome.isNone) ∧ d.locals.all (·.placeHome.isNone)
+structure FreshSignature (d : Proc) : Prop where
+  values : d.valueInputs = []
+  staged : d.stagedResults = []
+  args : d.args.all (·.placeHome.isNone)
+  locals : d.locals.all (·.placeHome.isNone)
+  mapped : d.byteMap = none
 
 theorem generation {P : Proc → Prop} (done : lower p [] [] "" = .ok (q,ws,a,rs))
     (inputs : ∀ d ∈ p.procs, P d)
@@ -40,12 +44,12 @@ theorem generation {P : Proc → Prop} (done : lower p [] [] "" = .ok (q,ws,a,rs
       exact edited bind_ ((ProcedureScope.bind_lexical bind_).resolves selected) made
     cases done
     simp only [show "".isEmpty = true from rfl,↓reduceIte,List.forall_mem_append,List.forall_mem_cons]
-    refine ⟨optionalHead _ _ _ (kernel ⟨rfl,rfl,rfl,rfl⟩) ?_,workers⟩
+    refine ⟨optionalHead _ _ _ (kernel ⟨rfl,rfl,rfl,rfl,rfl⟩) ?_,workers⟩
     simp only [List.forall_mem_cons,List.forall_mem_append]
-    refine ⟨kernel ⟨rfl,rfl,rfl,rfl⟩,?_,editors⟩
+    refine ⟨kernel ⟨rfl,rfl,rfl,rfl,rfl⟩,?_,editors⟩
     split
     · simp only [List.mem_singleton,forall_eq]
-      exact kernel ⟨rfl,rfl,rfl,rfl⟩
+      exact kernel ⟨rfl,rfl,rfl,rfl,rfl⟩
     · simp
   · cases done
     exact inputs

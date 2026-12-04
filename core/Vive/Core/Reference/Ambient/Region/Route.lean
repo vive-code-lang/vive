@@ -1,0 +1,100 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Ambient.Region.Rules
+
+/-!
+# Checked paths between the reduction boundaries
+
+A path follows actual instruction successors. It accepts intervening
+jumps and verifies the operation at each ordinary step together
+with its operand bindings and destination. The loop condition
+and the numerical request delimit the paths; each is read at the
+position returned by the preceding path.
+-/
+
+namespace Vive.Core.Reference.Ambient.Region
+
+inductive Walk (d : Plan) (q : CheckedProc) : Nat → Facts → List Rule → Nat → Facts → Prop where
+  | done (known : target ⊆ facts) : Walk d q pc facts [] pc target
+  | jump (hit : q.code[pc]? = some (.jump next)) (tail : Walk d q next facts rs finish target) :
+      Walk d q pc facts rs finish target
+  | alias {r : Rule} (always : ∀ pt : Point d, r.ready pt) (hit : q.code[pc]? = some (.step (r.op d) yes no))
+      (known : r.needs d ⊆ facts) (place : (r.write d).1 < q.decl.slots.length)
+      (tail : Walk d q yes (facts.put (r.write d)) rs finish target) : Walk d q pc facts rs finish target
+  | step {r : Rule} (hit : q.code[pc]? = some (.step (r.op d) yes no))
+      (known : r.needs d ⊆ facts) (place : (r.write d).1 < q.decl.slots.length)
+      (tail : Walk d q yes (facts.put (r.write d)) rs finish target) : Walk d q pc facts (r::rs) finish target
+
+private def walk [DecidableEq Op] (d : Plan) (q : CheckedProc) (target : Facts) :
+    Nat → (pc : Nat) → (facts : Facts) → (rules : List Rule) → Option {end_ // Walk d q pc facts rules end_ target}
+  | 0,_,_,_ => none
+  | fuel+1,pc,facts,rules =>
+    match hit : q.code[pc]? with
+    | some (.jump dst) => do
+      let ⟨last,proof⟩ ← walk d q target fuel dst facts rules
+      return ⟨last,.jump hit proof⟩
+    | item => match rules with
+      | [] => if h : target ⊆ facts then some ⟨pc,.done h⟩ else none
+      | r::rs =>
+        match item with
+        | some (.step op yes no) => do
+          if op_ : op = r.op d then
+            if ok : r.needs d ⊆ facts ∧ (r.write d).1 < q.decl.slots.length then
+              let ⟨last,tail⟩ ← walk d q target fuel yes (facts.put (r.write d)) rs
+              return ⟨last,.step (op_ ▸ hit) ok.1 ok.2 tail⟩
+          match op with
+          | .set dst (.reg src) =>
+            let alias := Rule.alias dst src (src == d.counter)
+            if ok : alias.needs d ⊆ facts ∧ dst < q.decl.slots.length then
+              let ⟨last,tail⟩ ← walk d q target fuel yes (facts.put (alias.write d)) (r::rs)
+              return ⟨last,.alias (r := alias) (fun _ => True.intro) hit ok.1 ok.2 tail⟩
+            none
+          | _ => none
+        | _ => none
+
+def route [DecidableEq Op] (d : Plan) (q : CheckedProc) (target : Facts) := walk d q target (q.code.size+1)
+
+def Plan.test (d : Plan) : Op := .cmp .lt (.reg d.counter) (.reg d.limit)
+
+def regional : AmbientOp → Bool
+  | .expressionCall _ _ .region | .expressionCall _ _ .orderedRegion => true
+  | _ => false
+
+def Plan.declared (d : Plan) (op : AmbientOp) : Prop := regional op ∧ Formula.program? op = some d.operation
+
+def Plan.signature (d : Plan) := d.args.map fun
+  | .view => (Ty.bytes,true)
+  | .word => (.word,true)
+  | .scalar => (.fp d.p,true)
+  | .empty => (if d.typed then .fp d.p else .word,false)
+
+def Plan.aligned (d : Plan) (q : CheckedProc) :=
+  q.decl.args.map (fun a => (a.ty,a.live)) = d.signature ∧
+  d.args[d.output]? = some .empty ∧ d.args.length ≤ d.next ∧ d.next < q.decl.slots.length ∧
+  q.decl.locals[d.next-d.args.length]?.all (·.byteSource.isNone)
+
+structure Code (d : Plan) (p : Checked) (q : CheckedProc) where
+  head : Nat
+  yes : Nat
+  done : Nat
+  call : Nat
+  key : String
+  callee : CheckedProc
+  op : AmbientOp
+  cont : Nat
+  refused : Nat
+  ret : Nat
+  aligned : d.aligned q
+  parameter : (d.limit,Atom.word d.limit) ∈ d.ports
+  begin_ : Walk d q 0 d.intro [.seed,.init] head d.invariant
+  condition : q.code[head]? = some (.step d.test yes done)
+  reads : Walk d q yes d.invariant d.read call d.request
+  invoke : q.code[call]? = some (.step (.call key [] d.ids []) cont refused)
+  resolved : Machine.findProc p key = .ok callee
+  leaf : callee.decl.nativeLeaf = some (.ambient op)
+  meaning : d.declared op
+  separate : d.next ∉ d.kept.map Prod.fst
+  back : Walk d q cont d.response d.commit head (d.invariant .advance)
+  write : Walk d q done d.invariant [.publish] ret d.observation
+  finish : q.code[ret]? = some (.ret true)
+
+end Vive.Core.Reference.Ambient.Region

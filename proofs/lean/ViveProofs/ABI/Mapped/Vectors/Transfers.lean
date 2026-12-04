@@ -42,7 +42,7 @@ theorem push (site : w.proc.code[pc]? = some (.step (.put i d) y n))
     (ok : pushes w pc i d y) (fail : w.next n (w.row pc)) : Progresses c alloc := by
   obtain ⟨src,elem,valid,edge⟩ := ok
   obtain ⟨b,got⟩ := receive c src
-  have len := got.valid.2.1
+  have len := got.valid.count
   by_cases full : b.values.size ≥ b.storage.capacity
   · apply refusal c read site _ _ fail
     · simp [runOp,got.read,full,bind,Except.bind,pure,Except.pure]
@@ -66,7 +66,7 @@ theorem pop (site : w.proc.code[pc]? = some (.step (.take i d) y n))
     (ok : takes w pc i d y) (fail : w.next n (w.row pc)) : Progresses c alloc := by
   obtain ⟨src,valid,dst,edge⟩ := ok
   obtain ⟨b,got⟩ := receive c src
-  have len := got.valid.2.1
+  have len := got.valid.count
   by_cases empty : b.values.size = 0
   · have none_ := Array.size_eq_zero_iff.mp empty
     apply refusal c read site _ _ fail
