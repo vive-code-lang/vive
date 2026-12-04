@@ -34,20 +34,28 @@ structure Test where
   stride : UInt64
   deriving Repr, DecidableEq
 
-def Test.expr (c : Test) (bound : Place) : Expr :=
+def Test.start (c : Test) := (c.offset.getD 0).toNat
+
+def Test.exprFor (c : Test) (bound : Expr) : Expr :=
   let room := Tiling.extent c.view
-  let enough := fun k => Expr.binary .le (operand bound) (.binary .div k (constant c.stride))
+  let enough := fun k => Expr.binary .le bound (.binary .div k (constant c.stride))
   match c.offset with
   | none => enough room
   | some x => .andAlso (.binary .ge room (constant x)) (enough (.binary .sub room (constant x)))
 
-def Test.from? : Expr → Option (Place × Test)
-  | .binary .le (.load (.outer limit)) (.binary .div (.load (.outer (.field v "len"))) (.literal _ step)) =>
+def Test.expr (c : Test) (bound : Place) := c.exprFor (operand bound)
+
+def Test.pattern? : Expr → Option (Expr × Test)
+  | .binary .le limit (.binary .div (.load (.outer (.field v "len"))) (.literal _ step)) =>
     some (limit,⟨v,none,step.toNat.toUInt64⟩)
   | .andAlso (.binary .ge (.load (.outer (.field v "len"))) (.literal _ k))
-      (.binary .le (.load (.outer limit)) (.binary .div _ (.literal _ step))) =>
+      (.binary .le limit (.binary .div _ (.literal _ step))) =>
     some (limit,⟨v,some k.toNat.toUInt64,step.toNat.toUInt64⟩)
   | _ => none
+
+def Test.from? (e : Expr) : Option (Place × Test) := do
+  let (.load (.outer p),test_) ← Test.pattern? e | none
+  return (p,test_)
 
 inductive Tests where
   | single (c : Test)

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Available
-import ViveProofs.Renderer.Words.Snapshots
+import ViveProofs.Renderer.Views.Preheader.Capacity
 
 /-! Each reached capacity comparison reads the retained descriptor
     and current bound. A successful comparison proves that the
@@ -14,28 +14,15 @@ variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p un
 variable {f : Member p unit.definitions} (cur : Current im notes policy scope m f start pc s cs loc)
 variable {v : C.Scalar.Place} {get : C.Scalar.Lookup} {len n : UInt64}
 
-private theorem word (k : UInt64) : WordVal get (constant k) k := eval_literal (word_range k)
-
 private theorem testOne (t : Capacity.Test) (pos : t.stride ≠ 0) (arg : WordVal get (operand v) n)
     (extent : WordVal get (C.Views.Tiling.extent t.view) len) :
     ∃ b, Renderer.Test get (t.expr v) b ∧ (b = true → n.toNat ≤ len.toNat) := by
-  have divides {expr size} (ok : WordVal get expr size) :=
-    (eval_binary .div ok (word t.stride)).trans (Words.Division.quotient pos)
-  have cut {size : UInt64} (ok : n ≤ size / t.stride) : n.toNat ≤ size.toNat := by
-    rw [UInt64.le_iff_toNat_le,UInt64.toNat_div] at ok
-    exact Nat.le_trans ok (Nat.div_le_self ..)
-  unfold Capacity.Test.expr
-  cases selected : t.offset with
-  | none => exact ⟨_,(asWord arg).le (asWord (divides extent)),fun h => cut (of_decide_eq_true h)⟩
-  | some k =>
-    have safe := (eval_binary .ge extent (word k)).trans (Words.ge len k)
-    have room := (eval_binary .sub extent (word k)).trans (Words.sub len k)
-    refine ⟨_,eval_and safe ((asWord arg).le (asWord (divides room))),?_⟩
-    intro yes
-    obtain ⟨first,cmp⟩ := Bool.and_eq_true_iff.mp yes
-    have h := cut (of_decide_eq_true cmp)
-    rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (of_decide_eq_true first))] at h
-    omega
+  obtain ⟨b,run_,bound⟩ := Renderer.Views.Preheader.capacity t pos arg extent
+  refine ⟨b,run_,fun yes => ?_⟩
+  have enough := bound yes
+  have nonzero : 1 ≤ t.stride.toNat := Nat.pos_of_ne_zero fun h => pos (UInt64.toNat_inj.mp h)
+  have size := Nat.mul_le_mul_left n.toNat nonzero
+  omega
 
 private def facts (vars : C.Views.Vars) (j : Nat) (ts : Capacity.Tests) :=
   ts.views.filterMap fun v => (C.Views.view? vars v).map (·,j)
