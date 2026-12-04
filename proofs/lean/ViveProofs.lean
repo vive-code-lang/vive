@@ -40,6 +40,7 @@ import ViveProofs.Objects
 import ViveProofs.Optimization
 import ViveProofs.Optimization.BitDemand
 import ViveProofs.Optimization.BitDemand.Operands
+import ViveProofs.Optimization.BitDemand.Worklist.Native
 import ViveProofs.Optimization.WordFacts
 import ViveProofs.Ownership
 import ViveProofs.Packages

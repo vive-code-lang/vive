@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Composition.Decision
 import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
+import ViveProofs.CoreSyntax.Ebnf.Maps.Reference
 import ViveProofs.CoreSyntax.Composition.Nominal
 import ViveProofs.CoreSyntax.Composition.Rows
 
@@ -48,8 +49,13 @@ def binding (r : Reference md) (scope : TypeScope) (path : String) (ln) :
     Decidable (Binding r.rules scope path ln) :=
   test (Vive.Frontend.readBinding scope.resolve path ln) (fun _ => r.methods.binding_iff scope)
 
+def Layouts (g : Grammar.Rules) (ws : List String) := ∃ s, Ebnf.Maps.Layouts g ws s
+
+def layouts (r : Reference md) (ws) : Decidable (Layouts r.rules ws) :=
+  test (Vive.Core.LayoutSet.parse ws) (fun _ => r.mapRules.layouts_iff)
+
 def Immediate (cg : Grammar.Rules) (scope : TypeScope) (path : String) (ws : List String) :=
-  Provider cg ws ∨ Method cg ws ∨ Fields cg ws ∨
+  Provider cg ws ∨ Method cg ws ∨ Fields cg ws ∨ Layouts cg ws ∨ Ebnf.Maps.Request cg ws ∨
   Binding cg scope path (locate path ws) ∨ Nominal cg scope path (locate path ws)
 
 def immediate (r : Reference md) (scope : TypeScope) (path : String) (ws) :
@@ -57,9 +63,11 @@ def immediate (r : Reference md) (scope : TypeScope) (path : String) (ws) :
   letI := provider r ws
   letI := method r ws
   letI := fields r ws
+  letI := layouts r ws
+  letI := Ebnf.Maps.requestDecision r.mapRules ws
   letI := binding r scope path (locate path ws)
   letI := nominalHeader r scope path (locate path ws)
-  inferInstanceAs (Decidable (_ ∨ _ ∨ _ ∨ _ ∨ _))
+  inferInstanceAs (Decidable (_ ∨ _ ∨ _ ∨ _ ∨ _ ∨ _ ∨ _))
 
 def OneLine (g : Grammar.Rules) (scope : TypeScope) (path line : String) :=
   ∃ ws, Unicode.Sentence line.toList ws ∧ Immediate g scope path ws

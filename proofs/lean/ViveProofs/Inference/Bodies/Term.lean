@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inference.Bodies.Procedure
+import ViveProofs.Inference.Predicates.Equality
 
 /-! The production expression reader for ordinary calls is sound
     and complete for the joint lexical and procedure judgment, with
@@ -52,6 +53,12 @@ theorem Term.read (shape : Term allowed e) : Reads allowed e := by
     apply separate
     · rw [binary_iff op]
       exact numeric_generates op left.value right.value
+    · rfl
+    · intro i; rw [expressionCore.eq_def,expressionCore.eq_def]
+  | predicate op _ _ left right =>
+    apply separate
+    · rw [predicate_iff op]
+      exact Predicates.generates op left.value right.value left.expected right.expected
     · rfl
     · intro i; rw [expressionCore.eq_def,expressionCore.eq_def]
   | call use _ inputs =>

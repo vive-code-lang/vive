@@ -1,0 +1,78 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Requirements.Graph
+import ViveProofs.CoreSyntax.Policy.Check
+
+/-! A generic body can publish an unresolved policy for a
+    parameterized target. The concrete branch discharges the
+    requirement only after the worker and resource checks. -/
+namespace ViveProofs.CoreSyntax.Policy
+open Vive.Core (CallRestrictions ProcInstance Result)
+open Vive.Core.Effects (Permit)
+open Vive.Core.Requirements (Application Use Fact Context reduce)
+open Header (bind_iff)
+
+def pending (ctx : Context) (name : String) (application : Application) :=
+  ctx.isConcrete name = false ∧ application.types ≠ []
+
+def instanceOf (a : Application) : ProcInstance := ⟨a.name,a.types⟩
+
+def worker (w : CallRestrictions) (a : Application) :=
+  w.callEffect a.name a.types = .safe ∧ w.external a.types = false
+
+def analysis (ctx : Context) (iso : CallRestrictions) : Vive.Core.Effects.Context :=
+  ⟨ctx.program,ctx.procs,iso⟩
+
+def Discharged (ctx : Context) (a : Application) (perms : List Permit) :=
+  (∃ w, ctx.workers = some w ∧ worker w a) ∧
+    ∃ iso, ctx.isolation.get = .ok iso ∧ Accepted (analysis ctx iso) (instanceOf a) perms
+
+def Reduction (ctx : Context) (name : String) (use : Use) (a : Application) (ps : List Permit) (out : List Fact) :=
+  (pending ctx name a ∧ out = [⟨name,use⟩]) ∨
+    (¬pending ctx name a ∧ Discharged ctx a ps ∧ out = [])
+
+private theorem pending_iff {ctx : Context} {a : Application} :
+    (!ctx.isConcrete proc && !a.types.isEmpty) ↔ pending ctx proc a := by simp [pending]
+
+private theorem worker_iff {r : CallRestrictions} {a : Application} :
+    (r.callEffect a.name a.types == .safe && !r.external a.types) ↔ worker r a := by
+  simp [worker,safe_iff]
+
+private theorem map_iff (r : Result α) : r.mapError f = .ok x ↔ r = .ok x := by cases r <;> simp [Except.mapError]
+
+theorem reduce_iff (form : (u : Use).goal = .restricted app (.allows ps)) :
+    reduce ctx proc u = .ok out ↔ Reduction ctx proc u app ps out := by
+  unfold reduce Reduction
+  dsimp only
+  rw [form]
+  by_cases p : pending ctx proc app
+  · simp only [pending_iff,p,if_true,true_and,not_true_eq_false,false_and,or_false,pure,Except.pure,Except.ok.injEq]
+    rw [←form]
+    exact eq_comm
+  simp only [pending_iff,p,if_false,false_and,not_false_eq_true,true_and,false_or,pure_bind,Discharged]
+  cases w : ctx.workers with
+  | none => simp
+  | some r =>
+    dsimp only
+    simp only [Option.some.injEq,exists_eq_left']
+    by_cases safe : worker r app
+    · rw [if_pos (worker_iff.mpr safe)]
+      simp only [safe,true_and,pure_bind,bind_iff,map_iff,pure,Except.pure,Except.ok.injEq]
+      constructor
+      · rintro ⟨iso,read,_,check,rfl⟩; exact ⟨⟨iso,read,check_iff.mp check⟩,rfl⟩
+      · rintro ⟨⟨iso,read,check⟩,rfl⟩; exact ⟨iso,read,(),check_iff.mpr check,rfl⟩
+    · rw [if_neg (fun h => safe (worker_iff.mp h))]
+      simp only [safe,false_and,bind_iff,iff_false]
+      rintro ⟨_,_,_,bad,_⟩; cases bad
+
+theorem discharge_iff (form : (u : Use).goal = .restricted app (.allows ps)) :
+    reduce ctx proc u = .ok [] ↔ ¬pending ctx proc app ∧ Discharged ctx app ps := by
+  simp [reduce_iff form,Reduction]
+
+theorem concrete (form : (u : Use).goal = .restricted app (.allows ps)) (when_ : ¬pending ctx proc app)
+    (ok : reduce ctx proc u = .ok out) : Discharged ctx app ps :=
+  ((reduce_iff form).mp ok).resolve_left (fun h => when_ h.1) |>.2.1
+
+theorem deferred (form : (u : Use).goal = .restricted app (.allows ps)) (wait_ : pending ctx proc app) :
+    reduce ctx proc u = .ok [⟨proc,u⟩] := (reduce_iff form).mpr (.inl ⟨wait_,rfl⟩)
+
+end ViveProofs.CoreSyntax.Policy

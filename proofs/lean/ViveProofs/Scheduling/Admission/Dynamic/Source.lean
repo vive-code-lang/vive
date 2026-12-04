@@ -78,6 +78,16 @@ theorem evaluate_iff (ok : s.valid xs) :
       Borrowed.executes (Virtual.graph p) (Virtual.worker p s.proc) policy (oracle policy) xs before_ v stop :=
   Borrowed.Program.evaluate_iff.symm.trans (s.produces_iff ok)
 
+theorem observes (ok : s.valid xs) (fit : Borrowed.aligned s.proc xs)
+    (run : Provider.Execution (Virtual.graph p) policy (oracle policy)
+      (Borrowed.start (Virtual.worker p s.proc) xs (resultWidth (Virtual.worker p s.proc))) [] m b tag n r) :
+    ∃ v, (source src policy).produces name xs (m,b) v (n,r) := by
+  let mem := s.lexical.entry
+  have align : Borrowed.aligned mem.proc xs := by unfold mem; rw [s.worker]; exact fit
+  rw [←s.worker,s.lexical.entry.valid.abi.width] at run
+  obtain ⟨v,_,produced,_⟩ := (mem.serial policy).host_backward (s.lexical.closed.serial policy) (available p) rfl (s.fits ok) align run
+  exact ⟨v,produced⟩
+
 theorem ready (inputs : Borrowed.aligned s.proc xs) (ok : s.valid xs) : SmallStep.Ready (source src policy) name xs before_ := by
   have align : Borrowed.aligned s.lexical.entry.proc xs := by rw [s.worker]; exact inputs
   intro _ _ path

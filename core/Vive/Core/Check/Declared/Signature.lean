@@ -89,6 +89,7 @@ private theorem growth (ok : checkIssued p d xs = .ok ()) :
     simp [empty]
   simp only [pure_bind] at ok
   obtain ⟨_,names,ok⟩ := Result.bind_ok ok
+  obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   obtain ⟨_,positions,ok⟩ := Result.bind_ok ok
   obtain ⟨_,locals,ok⟩ := Result.bind_ok ok
   refine ⟨.inr ((unique_iff _).mp names),fun s mem => ?_⟩

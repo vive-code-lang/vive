@@ -40,6 +40,9 @@ theorem builtin_exact (f : Integer.Builtin) (a b : Int) :
 
 theorem computed_range (h : Compiler.compute c src dst a b = .value n) : InRange dst n := by
   cases c <;> simp only [Compiler.compute] at h
+  case convert =>
+    unfold Compiler.overflow at h
+    split at h <;> first | contradiction | cases h; assumption
   case overflow =>
     split at h <;> try contradiction
     unfold Compiler.overflow at h
@@ -64,6 +67,10 @@ theorem compute_exec (valid : ValidCompute src c)
     (ScalarC.compute c x y no).exec addr k (initial store dst) =
       thenStage store dst no k (Compiler.compute c src dst a b) := by
   cases c with
+  | convert =>
+    simp only [ScalarC.compute,Compiler.compute]
+    rw [overflow_temp _ hx eval_zero]
+    simp [Builtin.exact]
   | overflow f l r =>
     obtain ⟨_,_,left,u⟩ := operand_eval hx hy valid.1
     obtain ⟨_,_,right,v⟩ := operand_eval hx hy valid.2

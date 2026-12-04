@@ -11,7 +11,7 @@ variable {p : Checked} {pol : RunPolicy} {q : CheckedProc} {w : Window} {m : Mem
   (g : Layout p q hooks.projection mode) (valid : w.Valid w.initial) (methods : Methods hooks g pol w)
 
 variable {ks : Storage} {before t : Memory} {candidate : Plan} (input : Scanned w hooks pol m true ks before)
-  (built : Plan.Calculation input.rows pol before (some candidate) t)
+  (built : Planner.Computed hooks.strategy input.rows pol before (some candidate) t)
 
 include g valid input built in
 private theorem store (done_ : Retired mode hooks w.n ks t true next_) (s : Bank) :

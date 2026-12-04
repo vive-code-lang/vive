@@ -56,6 +56,7 @@ def overflow (r : IntRep) (n : Int) : Outcome :=
 
 def compute (stage : Stage) (src dst : IntRep) (a b : Int) : Outcome :=
   match stage with
+  | .convert => overflow dst a
   | .overflow f lhs rhs =>
     match operand lhs a b, operand rhs a b with
     | some x, some y => overflow dst (builtin f x y)

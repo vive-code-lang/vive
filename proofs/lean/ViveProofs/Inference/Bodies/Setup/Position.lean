@@ -48,13 +48,13 @@ theorem same_positions {q z : Problem} (signatures : z.signatures = q.signatures
   funext a t
   simp only [Known,readPosition,lookup_same signatures,positions]
 
-theorem solved_positions (src : Group.Profile allowed q work) (start : FreshBody q) (ok : Group.solve work q = .ok rows out)
+theorem built_positions (init : Captures q.store.size (world q)) (made : Group.Builds q work) (start : FreshBody q) (ok : Group.solve work q = .ok rows out)
     (addr : Address) : Known out addr ty ↔ Determines q (Group.language q work.toList) (position addr) ty := by
   obtain ⟨z,read,done_⟩ := (Group.stages ..).mp ok
-  have generated := Group.generates src
+  unfold Group.Builds at made
   change work.mapM infer q = .ok rows z at read
-  rw [read] at generated
-  obtain ⟨cs,h⟩ := generated
+  rw [read] at made
+  obtain ⟨cs,h⟩ := made
   have holds := Group.preserves start h.state done_
   have next := Persistence.solve_keeps.success done_
   have same (i : Var) : (out.store.typeOf i).1 = (z.store.typeOf i).1 := by
@@ -63,6 +63,10 @@ theorem solved_positions (src : Group.Profile allowed q work) (start : FreshBody
     change _ = some t ↔ _ = some t
     rw [holds.typeOf,(represents_model h.state.ready.valid).typeOf]
   rw [same_positions next.signatures same]
-  exact generated_position h src.start.inputs.captures addr
+  exact generated_position h init addr
+
+theorem solved_positions (src : Group.Profile allowed q work) (start : FreshBody q) (ok : Group.solve work q = .ok rows out)
+    (addr : Address) : Known out addr ty ↔ Determines q (Group.language q work.toList) (position addr) ty :=
+  built_positions src.start.inputs.captures (Group.generates src) start ok addr
 
 end ViveProofs.Inference.Bodies.Setup

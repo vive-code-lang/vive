@@ -114,7 +114,43 @@ def labeled (ts : Tokens) : Option (Block × Tokens) := do
   let (b,rest) ← block ts
   return (b,unlabeled rest.length rest)
 
-def worker (text : String) : Option Worker := Scalar.Parser.parseWorkerAs declarations labeled text (lex := Packed.tokens)
+namespace Forever
+
+def skip (ts : Tokens) := unlabeled ts.length ts
+
+/-- The emitter negates the test when it places the exit jump first. -/
+def header : Block → Block
+  | .branch (.unary .logicalNot e) no yes => .branch e yes no
+  | b => b
+
+def transfer (enclosing : List String) : Tokens → Option (Block × Tokens)
+  | .name "continue" :: .symbol ";" :: rest => do
+    return (.jump (← enclosing.head?),skip rest)
+  | ts => labeled ts
+
+/-- A bare for loop begins at its label. Each continue in its
+    lexical scope transfers to that label. Every parsed label
+    includes a complete control transfer. -/
+def rows : Nat → List String → Tokens → Option (List (String × Block))
+  | _,[],[.symbol "}"] => some []
+  | n+1,_::outer,.symbol "}" :: rest => rows n outer (skip rest)
+  | n+1,scope,.name l :: .symbol ":" :: ts => do
+    guard (Scalar.Lexer.identifier l)
+    match Scalar.Parser.loopHeader? ts with
+    | some body =>
+      let (b,tail) ← transfer (l::scope) body
+      return (l,header b) :: (← rows n (l::scope) tail)
+    | none =>
+      let (b,tail) ← transfer scope ts
+      return (l,b) :: (← rows n scope tail)
+  | _,_,_ => none
+
+end Forever
+
+def contents (_ : Vars) (ts : Tokens) : Option (Scalar.Parser.Contents Block Variable) :=
+  (Forever.rows ts.length [] ts).map ([],·)
+
+def worker (text : String) : Option Worker := Scalar.Parser.readFunction declarations contents text id Packed.tokens
 end Parser
 
 abbrev Definition := Scalar.Worker.DefinitionWith Parser.worker

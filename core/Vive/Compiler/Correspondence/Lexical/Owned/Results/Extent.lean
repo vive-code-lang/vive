@@ -35,7 +35,7 @@ theorem Extent.present (claim : Extent.has v e) (notEmpty : e ≠ .unknown) : �
 def declared (facts : Clause Atom) (t : Atom) : Extent :=
   match facts.find? (fun f => decide (f.term = t)) with
   | some ⟨_,.packed n⟩ => .fields n
-  | some ⟨_,.nominal _⟩ | some ⟨_,.word _⟩ => .live
+  | some ⟨_,.host ..⟩ | some ⟨_,.nominal _⟩ | some ⟨_,.word _⟩ => .live
   | _ => .unknown
 
 private theorem leaves (known_ : Clause.holds facts owner (Atom.value env)) :
@@ -51,7 +51,7 @@ private theorem leaves (known_ : Clause.holds facts owner (Atom.value env)) :
     cases kind with
     | packed => exact h
     | vacant => trivial
-    | nominal | word => obtain ⟨_,got,_⟩ := h; exact ⟨_,got⟩
+    | host | nominal | word => obtain ⟨_,got,_⟩ := h; exact ⟨_,got⟩
 
 def extent (facts : Clause Atom) (tests : Marked.Facts) : Atom → Extent
   | .emptyRecord => .fields 0

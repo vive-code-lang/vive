@@ -8,4 +8,6 @@ import Vive.Compiler.Correspondence.Framed.Windows.Delivery
 import Vive.Compiler.Correspondence.Framed.Indexed.Serial
 import Vive.Compiler.Correspondence.Framed.Indexed.Cells.Serial
 import Vive.Compiler.Correspondence.Framed.Indexed.Views.Samples
+import Vive.Compiler.Correspondence.Framed.Indexed.Residents.Serial
+import Vive.Compiler.Correspondence.Framed.Indexed.Parents.Serial
 import Vive.Compiler.Correspondence.Framed.ConditionRuns

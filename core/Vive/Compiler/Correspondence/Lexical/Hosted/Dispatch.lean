@@ -29,13 +29,14 @@ def interaction (w : Worker) (pc : Nat) (s : Lexical.State) (f : HostFrame) (ts 
     if can : w.imports.native target = some f ∧ ∀ i ∈ args, i < w.proc.decl.slots.length then
       let prep ← prepare s f.formals args ts
       return ⟨modes f,continuation f s args yes no,fun {σ} {α} {oracle} {k} {meaning} {p} {policy}
-        {calls} {v} {slots} {world} _ _ agree seen rest => by
+        {calls} {v} {slots} {world} _ _ {probe} agree seen rest => by
         let initial := Machine.Frame.mk w.proc pc slots
         have loc : initial.proc.code[initial.pc]? = some (.step (.call target tys args []) yes no) := site
         have gather := prep.down.gather seen
         obtain ⟨⟨q,selected,leaf⟩,typed,source⟩ := agree.native can.1
         have shape : (ts.eval v).length = f.formals.length := by simp [Terms.eval,prep.down.values]
-        refine Follows.ask (P := receipt _ _ _ v) (k := k) (.foreign can.1 shape) (fun h => h) ?_ ?_ rest
+        have signal := (agree.signals.native (args := ts.eval v) (w := world) can.1).trans (probe.tested loc gather).symm
+        refine Follows.ask (P := receipt _ _ _ v) (k := k) signal (.foreign can.1 shape) (fun h => h) ?_ ?_ rest
         · rintro ans ⟨m,z⟩ hit
           obtain ⟨_,out,ran,live,rfl,rfl⟩ := (source _ _ _ _).mp hit
           have called := Invoked.external (calls := calls) selected leaf ran

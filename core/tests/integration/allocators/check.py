@@ -30,7 +30,7 @@ def check(work):
     subprocess.run([*inspect, *grant], check=True)
     subprocess.run([*export, POOL, work, 'hidden', 'vive_hidden', 'chain', 'vive_chain', *grant], check=True)
     subprocess.run([*export, POOL, work, 'plain', 'vive_plain'], check=True)
-    cc = [os.getenv('CC', 'clang'), '-std=c11', '-O2', '-I', CORE / 'runtime',
+    cc = [os.getenv('CC', 'clang'), '-std=c11', '-O2', '-DVIVE_PAYLOAD_ALIGNMENT=64', '-I', CORE / 'runtime',
           '-I', work, HERE / 'arena.c', '-o', work / 'probe']
     subprocess.run([*cc, *work.glob('*.c')], check=True)
     subprocess.run([work / 'probe'], check=True)

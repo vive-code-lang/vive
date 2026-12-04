@@ -26,7 +26,7 @@ instance : Decidable (Original q) := by unfold Original; infer_instance
     reaching definitions of coalesced reads. -/
 def InspectedBody (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := {}) :=
   let g := env p q.decl plan
-  FormedBody p q plan ∧ ExitNames q.decl ∧ Tracking g q.code ∧ Homes g q
+  FormedBody p q plan ∧ Tracking g q.code ∧ Homes g q
 
 instance : Decidable (InspectedBody p q plan) := by unfold InspectedBody; infer_instance
 
@@ -41,41 +41,42 @@ private theorem direct_local (one : direct op) : Plain.localOp op := by
   unfold Plain.localOp
   split <;> first | contradiction | rfl
 
-private theorem LinkedBody.backing (h : LinkedBody q support windows) (made : Issued q c t) (r : ReadMap) (one : direct op) {pc : Nat}
+private theorem LinkedBody.backing (h : LinkedBody q support windows) (made : Issued q c t) (links : Links p q c) (r : ReadMap) (one : direct op) {pc : Nat}
     (fetch : q.code[pc]? = some (.step (r.operation op) y n)) :
     Allocated.Backing c.scope (env p q.decl plan) op ∨ (¬Unrooted q.decl ∧ Check.Flow.Product.composite op) := by
   have ready := h.write ((Plain.local_eq r op).trans (direct_local one)) fetch
   by_cases roots : Unrooted q.decl
   · exact .inl (.inl roots.locals)
   rcases ready.resolve_left roots with creation | group_
-  · exact .inl (.inr ⟨made.parents h.1,(direct_map r op).symm.trans creation.1,(backed_map r op) ▸ creation.backed⟩)
+  · exact .inl (.inr ⟨made.parents links.origins,(direct_map r op).symm.trans creation.1,(backed_map r op) ▸ creation.backed⟩)
   exact .inr ⟨roots,by rwa [Check.Flow.Product.mapped] at group_⟩
 
 def LocalAt (g : Env) (q : CheckedProc) (labels : Flow.AtPC) :=
   ∀ pc point ins, labels pc = some point → q.code[pc]? = some ins → Local g point ins
 
-theorem FormedBody.guarded {pc : Nat} (form : FormedBody p q plan) (fetch : q.code[pc]? = some (.step op y n))
+theorem FormedBody.guarded {pc : Nat} (form : FormedBody p q plan) (made : Issued q c t) (links : Links p q c)
+    (fetch : q.code[pc]? = some (.step op y n))
     (types : Shape (env p q.decl plan) op) : Guarded (env p q.decl plan) op := by
   apply Check.Flow.AccessFacts.guarded_of_opening types
   intro opening
   by_cases roots : Unrooted q.decl
   · exact .inl roots.locals
   have group_ : Check.Flow.Product.composite op := by split at opening <;> first | contradiction | rfl
-  exact .inr ((form.aggregate fetch) roots group_).1
+  exact .inr ((form.aggregate made links fetch) roots group_).1
 
 theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (links : Links p q c)
     (best : PrincipalFacts (env p q.decl plan) q.code facts) :
     LocalAt (env p q.decl plan) q (assignment facts t) := by
-  obtain ⟨⟨formed,exits,tracking,homes⟩,secure,allowed⟩ := ok
+  obtain ⟨⟨formed,tracking,homes⟩,secure,allowed⟩ := ok
   intro pc pt ins hit fetch
   cases ins
   case fault => exact .fault
   case jump => exact .jump
-  case ret side => exact .ret (formed.returns exits made hit fetch)
+  case ret side => exact .ret (formed.returns links made hit fetch)
   rename_i op y n
   obtain ⟨row,here,rfl⟩ := Option.map_eq_some'.mp hit
-  have types := made.allocated_operand (links.operands plan formed.1.1) here fetch
-  have guards := formed.guarded fetch types.1
+  have types := made.allocated_operand (links.operands plan) here fetch
+  have guards := formed.guarded made links fetch types.1
   obtain ⟨raw,r,source,map_⟩ := homes.projection formed tracking made links best here fetch
   have same := map_.selected
   subst op
@@ -94,14 +95,14 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
     have width := legal.1.trans (made.length (p:=p) (plan:=plan))
     exact Check.Flow.Cleanup.reads (made.releases (formed.1.retained fetch)) width ran sep
   rcases modes valid with simple_ | ⟨name,ts,args,windows,rfl⟩
-  · rcases formed.1.backing (p:=p) (plan:=plan) made r simple_ fetch with roots | ⟨named,one⟩
+  · rcases formed.1.backing (plan:=plan) made links r simple_ fetch with roots | ⟨named,one⟩
     · exact Allocated.direct_reads r simple_ map_.output ticket map_.slots map_.words (made.products links.records).places roots
         (made.reuse legal) legal.1 made.ty types guards sep ran
     rw [Check.Flow.Product.locations r one] at fetch guards sep ran ⊢
     have stays := (stationary_composite (d:=q.decl) one).retired (p:=p) (plan:=plan) (f:=row.live)
     simp only [view,stays] at sep ran ⊢
     exact formed.group_reads made links best here fetch named one homes.1.descriptors secure allowed guards sep ran
-  exact Allocated.call_reads links made formed.1.1 legal r map_.slots map_.words types guards sep ran
+  exact Allocated.call_reads links made links.origins legal r map_.slots map_.words types guards sep ran
 
 def LocallyTyped (g : Env) (q : CheckedProc) := ∃ a, Reports g q a ∧ LocalAt g q a
 

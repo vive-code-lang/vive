@@ -20,7 +20,7 @@ theorem At.evaluates (h : At c w f i j x n) (hit : c.loop.rows.lookup f.label = 
     unfold Loop.begin at row
     split at row <;> try contradiction
     have test_ := h.check top
-    by_cases go : c.lap < c.laps <;> simp [Cursor.statement,Loop.proposal,Loop.project,Statement.block,Block.eval,top,h.live,go,row.1,test_]
+    by_cases go : c.lap < c.laps <;> simp [Cursor.statement,Loop.proposal,Loop.project,Statement.block,Block.eval,top,Cursor.active,go,row.1,test_]
   cases raw with
   | assign p expr l =>
     have cache := h.cached (by simp [Loop.tail,hit])

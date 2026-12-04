@@ -19,6 +19,19 @@ On success, length and capacity both equal `n`. Zero elements require no storage
 
 The checked worker copies the first element and repeatedly extends the initialized prefix. Native code can request zeroed storage for all-zero scalar and record values. This preserves floating-point bits, including negative zero. Page allocation depends on the allocator.
 
+## Copy bytes into a fresh buffer
+
+Import [byte_buffer.vive](byte_buffer.vive), or add `byte_buffer` to the
+standard modules in your package. Use `data = byte_buffer_copy(src)?`
+for a whole byte view. To copy a window, write
+`byte_buffer_copy(src[offset,count], data)?`. The result owns its
+storage and has length and capacity equal to the number of bytes copied.
+It stays valid after the source loan ends.
+
+Use `byte_buffer_zeroed(size, data)?` when you need zeros. It uses
+`buffer.repeat`. If you already have the bytes, copying them directly
+avoids initializing the buffer twice.
+
 ## Follow one record through both exits
 
 After [building Core](../README.md#try-it), run the [sensor example](../examples/owned-records.vive) from `core/`.
@@ -75,6 +88,17 @@ A `slice<T>` borrows a half-open interval. You can hold overlapping windows and 
 | Filter or edit in place | `vector_retain` scans the whole vector. `vector_extract_if` selects an interval. Probe with a shared reference, or take an item and a visit. Refill or omit the item before advancing. `vector_retain_finish` recovers the prefix, retained items and unread suffix. | [Retention](vector_retain.vive) · [Extraction checks](../bench/vector-extract/README.md) |
 
 `vector_into_slice` and `vector_drain_slice` lend the unread interval through a shared iterator or drain view. After taking both ends of `[a, b, c, d]`, the slice contains `[b, c]`. It becomes empty after exhaustion. End the loan before advancing again. Native code opens the view over the existing storage. [Unread views](../bench/vector-cursor-slice/README.md)
+
+The consuming iterator has a checked contract for all seven operations.
+For any sequence of front and back requests, the front replies, remaining
+slice and reversed back replies reconstruct the original vector. Each
+request succeeds until exhaustion. Each subsequent request refuses with
+the iterator intact. At every prefix a caller can recover the remaining
+vector with its capacity, or try to release it. Release refunds the capacity
+when the iterator is empty and returns the iterator on refusal. From
+`proofs/lean`, run `lake env lean --run tools/CoreLibrary.lean ../../core/std/vector_into_iter.vive`
+to see the contracts for the selected library bodies.
+[Session theorem](../../proofs/lean/ViveProofs/Libraries/Authored/ConsumingVector.lean) · [Endpoint order](../Vive/Core/Reference/Library/VectorInto/Journal.lean)
 
 ## Storage, costs and evidence
 

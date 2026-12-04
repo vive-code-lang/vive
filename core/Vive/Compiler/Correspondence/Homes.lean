@@ -359,6 +359,19 @@ theorem projection {op : Op} (h : matchesOp facts (.object (.project dst src idx
     obtain ⟨rfl,rfl,same,rfl⟩ := ObjectOp.project.inj (Operation.object.inj eq)
     exact ⟨i,rfl,by simp [sameWord,same]⟩
 
+theorem objectRead {op : Op} (h : matchesOp facts (.object (.read dst src idx pr)) op = true) :
+    ∃ arg, op = .object (.read dst src arg pr) ∧ sameWord facts idx arg := by
+  have eq := read_match (a:=.object (.read dst src idx pr)) (b:=op) h
+  cases op <;> try contradiction
+  case host op | destination op => cases op <;> contradiction
+  case object value =>
+    cases value <;> try contradiction
+    rename_i out from_ i fmt
+    change Operation.object (ObjectOp.read dst src (original facts idx) pr) =
+      Operation.object (ObjectOp.read out from_ (original facts i) fmt) at eq
+    obtain ⟨rfl,rfl,same,rfl⟩ := ObjectOp.read.inj (Operation.object.inj eq)
+    exact ⟨i,rfl,by simp [sameWord,same]⟩
+
 theorem same_effect (h : matchesOp facts a b = true) (holds : Holds facts s)
     (ran : runOp policy s m b = .ok out) : runOp policy s m a = .ok out := by
   unfold matchesOp at h

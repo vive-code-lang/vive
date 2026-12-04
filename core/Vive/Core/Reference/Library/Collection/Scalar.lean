@@ -17,12 +17,13 @@ def Metric.value (r : Input) : Metric → UInt64
   | .length s => (s.len r).toUInt64
   | .capacity s => (s.cap r).toUInt64
 inductive Operator where
-  | quotient | remainder
+  | quotient | remainder | lowByte
   | word (s : Source)
   | byte (s : Source) (layout : ByteLayout)
   deriving DecidableEq
 def Operator.execute (r : Input) (op : Operator) (a b : UInt64) := match op with
   | .quotient => a / b | .remainder => a % b
+  | .lowByte => a.toUInt8.toUInt64
   | .word s => ((Store.words (r.store s))[a.toNat]?).getD 0
   | .byte s layout => (Store.bytes (r.store s)).wordAt r.mem a.toNat layout
 abbrev Scalar := Formula Metric Operator

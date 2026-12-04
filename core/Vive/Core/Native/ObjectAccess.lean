@@ -56,13 +56,15 @@ def render (e : Emitter) (op : ObjectOp Nat Arg) (yes no : Nat) : Result Stateme
   match op with
   | .fill dst src n =>
     return s!"for (size_t i = 0; i < {n}; ++i) {r dst}.data[i] = {r src}; " ++ go yes
-  | .view dst src off count _ =>
+  | .view dst src off count opening =>
     let ty ← e.typeAt dst
     let .view _ elem := ty | throw "expected typed view"
     let t := e.layout.ctype elem
-    let test := s!"{a off} > {r src}.len || {a count} > ({r src}.len - {a off}) / sizeof({t})" ++
+    let bound := s!"{a off} > {r src}.len || {a count} > ({r src}.len - {a off})"
+    let test := if opening.byElement then bound else bound ++ s!" / sizeof({t})" ++
       s!" || ({a count} && (uintptr_t)({r src}.data + {a off}) % alignof({t}))"
-    let data := s!"({a count} ? {r src}.data + {a off} : {r src}.data)"
+    let start := if opening.byElement then s!"{a off} * sizeof({t})" else a off
+    let data := s!"({a count} ? {r src}.data + {start} : {r src}.data)"
     return reject test ++ r dst ++ " = VV_LITERAL(" ++ e.layout.ctype ty ++ "){" ++ data ++ ", (size_t)" ++ a count ++ "}; " ++ go yes
   | .project dst src index field =>
     let .view _ elem ← e.typeAt src | throw "expected typed view"

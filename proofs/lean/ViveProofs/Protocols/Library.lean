@@ -20,7 +20,7 @@ structure Body (files : Vive.Source.Files) (root name : String)
   found : program.findProc? name = some proc
   protocol : kind program proc
 
-private def capture {kind : Contract} (assess : ∀ p q, Option (Result (kind p q)))
+def capture {kind : Contract} (assess : ∀ p q, Option (Result (kind p q)))
     (files : Vive.Source.Files) (root name : String) : Result (Body files root name kind) :=
   match loaded : ViveProofs.Protocols.Reference.graph files root with
   | .error reason => .error reason

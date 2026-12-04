@@ -20,7 +20,7 @@ private theorem imported (neq : p ≠ C.Scalar.Place.name "aff_columns") (held :
 def Extents (get : C.Scalar.Lookup) (ls : List Limit) :=
   ∀ l ∈ ls, ∃ n, WordVal get (extent l.view) n
 
-private theorem checks (idx : WordVal get (operand index) x) (bound : WordVal get columns n)
+private theorem checks (idx : WordVal get (operand index) x) (bound : WordVal get Tiling.columns n)
     (sizes : Extents get ls) (nz : ∀ l ∈ ls, l.stride ≠ 0) :
     ∃ b, Renderer.Test get (expected index ls) b ∧ (b = true → x = 0) := by
   induction ls with
@@ -45,8 +45,8 @@ theorem guard (match_ : t.shape vars) (lhs : WordVal get (operand t.loop.index) 
     intro l mem
     obtain ⟨size,len⟩ := av l mem
     exact ⟨size,imported (by simp) len⟩
-  have bound : WordVal (bindColumns get n) columns n := rfl
-  obtain ⟨b,h,ok⟩ := checks idx bound views match_.2.2.2.2.1
+  have bound : WordVal (bindColumns get n) Tiling.columns n := rfl
+  obtain ⟨b,h,ok⟩ := checks idx bound views match_.2.2.2.1
   rw [match_.1]
   exact ⟨b,condition h,ok⟩
 
@@ -68,7 +68,7 @@ theorem opening (match_ : t.shape w.vars) (shape : t.loop.shape w i j)
     · simp
     · simp
     · simpa [CountedLoop.borrowed,shape.2.2.1] using left
-    · exact ⟨rfl,entering match_.2.2.1 (Nat.zero_le _)⟩
+    · simp
 
 
 end ViveProofs.Renderer.Views.Tile

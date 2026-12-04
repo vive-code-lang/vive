@@ -1,10 +1,34 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
 import Vive.Core.Destination.Steps
+import Vive.Core.KeyLower
+import Vive.Compiler.Coverage.ProviderUnit
+import Vive.C.Sync.Workers.Link
+import Vive.C.Sync.Runtime.Machine
 
 open Vive.Core Destination.Worker
 
+open Vive.C.Sync.Workers Vive.Compiler.Coverage in
+private def selected (program : Checked) (name : String) : IO Unit := do
+  let p := (← IO.ofExcept (program.reachable name)).declineAssembly
+  let some q := p.findProc? name | throw (IO.userError s!"missing {name}")
+  let some role := Role.named name | throw (IO.userError name)
+  let (m,u,_) ← IO.ofExcept (providerUnit p name (products program p name))
+  unless (connect p q u (m.symbol name) role).isSome do throw (IO.userError s!"invalid source or C worker at {name}")
+
+open Vive.C.Sync in
+private def synchronization : IO Unit := do
+  let text ← IO.FS.readFile "runtime/sync.c"
+  unless Runtime.Installed text do throw (IO.userError "sync.c is outside the atomic and shared-cell provider contract")
+  let program ← Vive.Compiler.load "std/sync.vive"
+  for op in Atomic.all do
+    selected program (Atomic.Public.name op)
+  for name in ["cancel_new","cancel_clone","cancel_request","cancel_requested","cancel_check","cancel_release"] do
+    selected program name
+  IO.println "The atomic word and cancellation wrappers agree with their emitted C workers and parsed provider effects."
+
 def main : IO Unit := do
+  synchronization
   let program ← Vive.Compiler.load "std/tests/sync/tasks.vive"
   let some worker := program.findProc? "task_lane" | throw <| IO.userError "missing worker"
   let some issuer := program.findProc? "claim" | throw <| IO.userError "missing issuer"
