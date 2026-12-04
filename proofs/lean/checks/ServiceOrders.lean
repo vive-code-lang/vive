@@ -110,7 +110,7 @@ end NativeBankOrder
 private def native (files : Vive.Source.Files) : IO Unit := do
   let p ← IO.ofExcept (Vive.Compiler.fromFiles files)
   let product ← IO.ofExcept (Vive.Compiler.Service.product p)
-  discard <| IO.ofExcept (Vive.Compiler.Service.Worker.Schedules.certify product)
+  discard <| IO.ofExcept (Vive.Compiler.Service.Worker.Schedules.certify product (profile := .fine))
 
 run_cmd
   let files ← Vive.Source.load "../../core/examples/service.vive"
@@ -122,3 +122,21 @@ run_cmd
   native recursive
   native (← Vive.Source.load "../../core/tests/integration/linked_calls/private-banks.vive")
   discard <| IO.ofExcept NativeBankOrder.witness
+
+run_cmd
+  let files ← Vive.Source.load "../../core/spec/examples/utf8-octet-search.vive"
+  let p ← IO.ofExcept (Vive.Compiler.fromFiles files)
+  let product ← IO.ofExcept (Vive.Compiler.Service.product p)
+  discard <| IO.ofExcept (Vive.Compiler.Service.Worker.Schedules.certify product)
+  let kernels := (Vive.C.Service.Body.Parser.catalogOfUnit product.unit).searches
+  -- Reverse search enters the packed word path. Forward search skips
+  -- two bytes in the memchr profile before the first matching lane.
+  let data : Array UInt8 := #[0,0,90,0,7,90,0,0,0,0,0,0,0]
+  let cases_ : List (String × Option UInt64 × UInt64) := [("find",some 0,2),("rfind",none,5)]
+  for (kind,start,want) in cases_ do
+    let name := "vv_scan_byte_" ++ kind ++ "_"
+    let some k := kernels.find? (·.alias.startsWith name) | throwError "missing byte search"
+    unless k.invoke ⟨data,start,90,none⟩ == some ⟨true,some want⟩ do
+      throwError "incorrect byte search index"
+    unless k.invoke ⟨data,start,256,none⟩ == some ⟨true,some 13⟩ do
+      throwError "out-of-range needle matched a byte"

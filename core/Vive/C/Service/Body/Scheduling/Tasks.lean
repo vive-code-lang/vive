@@ -21,18 +21,25 @@ structure Captured where
 def capture (parent : Active) (c : Call) : Option Captured := do
   return ⟨← c.args.mapM (Actual.pass parent),← c.rows.pass parent.frame⟩
 
+inductive Granularity where
+  | label
+  | effect
+  deriving DecidableEq, Repr
+
 structure Scope where
   parent : Thread
   site : Fork
   right : Option Captured
   pair : Pair
+  granularity : Granularity
 
 def Scope.parallel (s : Scope) := s.right.isSome
 
 inductive Task where
   | queued
-  | active (thread : Thread)
-  | blocked (thread : Thread) (request : Last)
+  | active (thread : Thread) (g : Granularity)
+  | part (thread : Thread) (block : Block)
+  | blocked (thread : Thread) (request : Last) (g : Granularity)
   | done (code : Int) (seen : Local)
   | joined (s : Scope) (left right : Task)
   | exit (code : Int)
@@ -47,7 +54,9 @@ def Task.depth : Task → Nat
   | .joined _ l r => max l.depth r.depth + 1
   | _ => 0
 
-def boot (a : Active) : State := (.active a.toThread,a.world)
+def bootAt (g : Granularity) (a : Active) : State := (.active a.toThread g,a.world)
+
+def boot (a : Active) : State := bootAt .label a
 
 inductive Turn where
   | still
