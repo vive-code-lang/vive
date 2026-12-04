@@ -68,38 +68,53 @@ private theorem forwarded (h : permits xs i ins) : forwards i ins ⊆ xs := by
     simp_all
   simp
 
-private theorem permitted (store : ScalarStores q) (site : ins ∈ q.code.toList)
-    (hit : q.decl.args[i]? = some s) (ty : s.ty.isScalar) (h : permits xs i ins) :
-    Keeps q.decl i s.ty ins := by
+/-- A certified position identifies a scalar and its provider contract.
+    For a local implementation every site permits that scalar's use. -/
+theorem Confirmed.input (ready : Confirmed xs r i) (scope_ : ScalarWorker q) (same : q.decl = r.decl) :
+    ∃ s, q.decl.args[i]? = some s ∧ s.ty.isScalar ∧ ProviderKeeps q.decl i s ∧
+      (q.decl.nativeLeaf = none → ∀ ins ∈ r.code.toList, permits xs i ins) := by
+  cases ready with
+  | linked leaf pos => exact (scope_.linked _ (same.symm ▸ leaf)).elim
+  | external yes =>
+    obtain ⟨live,s,hit,ty,keep⟩ := ScalarInputs.external scope_.linked (same.symm ▸ yes)
+    exact ⟨s,hit,ty,keep,fun gone => by simp [gone] at live⟩
+  | checked input rows =>
+    have eq : eligible q i = eligible r i := by unfold eligible; rw [same]
+    obtain ⟨s,hit,ty,keep⟩ := eligible_slot scope_ (eq.symm ▸ input)
+    refine ⟨s,hit,ty,keep,fun _ ins present => ?_⟩
+    obtain ⟨j,valid,at_⟩ := List.getElem_of_mem present
+    have allowed := Array.all_eq_true.mp rows j (by simpa using valid)
+    simp at at_
+    rwa [at_] at allowed
+
+theorem permits_keeps (ty : t.isScalar)
+    (separate : ∀ j x v n y z, ins = .step (.byteStore j x v n) y z → i ≠ j)
+    (h : permits xs i ins) : Keeps d i t ins ∧ forwards i ins ⊆ xs := by
+  refine ⟨?_,forwarded h⟩
   unfold permits at h
   split at h
   · exact call_keeps (no_bytes ty)
   · refine scalar_keeps (no_bytes ty) ?_ h
-    rintro j x v n rfl rfl
-    have impossible := store _ _ _ _ _ _ site s hit
-    simp [ty] at impossible
+    rintro j x v n rfl
+    exact separate j x v n _ _ rfl
   unfold Keeps
   split <;> simp_all
 
 private theorem confirmed (scope_ : ScalarWorker q) (ready : Confirmed xs q i) :
     ∃ s, q.decl.args[i]? = some s ∧ ProviderKeeps q.decl i s ∧
       ∀ ins ∈ q.code.toList, Keeps q.decl i s.ty ins ∧ forwards i ins ⊆ xs := by
-  cases ready with
-  | linked leaf pos => exact (scope_.linked _ leaf).elim
-  | external yes =>
-    obtain ⟨live,s,hit,_,kept⟩ := external (scope_.linked) yes
-    refine ⟨s,hit,kept,?_⟩
-    simp [Array.isEmpty_iff.mp (scope_.leaves live)]
-  | checked input rows =>
-    obtain ⟨s,hit,ty,kept⟩ := eligible_slot scope_ input
-    refine ⟨s,hit,kept,fun ins present => ?_⟩
-    obtain ⟨index,valid,at_⟩ := List.getElem_of_mem present
-    have allowed := Array.all_eq_true.mp rows index (by simpa using valid)
-    simp at at_
-    rw [at_] at allowed
-    exact ⟨permitted (scope_.stores) present hit ty allowed,forwarded allowed⟩
+  obtain ⟨s,hit,ty,keep,rows⟩ := ready.input scope_ rfl
+  refine ⟨s,hit,keep,fun ins present => ?_⟩
+  have body : q.decl.nativeLeaf = none := by
+    cases eq : q.decl.nativeLeaf
+    · rfl
+    simp [Array.isEmpty_iff.mp (scope_.leaves (by simp [eq]))] at present
+  refine permits_keeps ty ?_ (rows body _ present)
+  rintro j x v n y z rfl rfl
+  have impossible := scope_.stores _ _ _ _ _ _ present s hit
+  simp [ty] at impossible
 
-private theorem inSet (xs : List Formal) (k : Formal) : k ∈ Std.HashSet.ofList xs ↔ k ∈ xs := by
+theorem inSet (xs : List Formal) (k : Formal) : k ∈ Std.HashSet.ofList xs ↔ k ∈ xs := by
   simp [Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
 
 /-- A downstream concrete reader needs the checked position only at
@@ -141,4 +156,3 @@ theorem ReadPlan.shares (plan : ReadPlan p seed) (scope_ : ScalarScope p) :
   exact ⟨q,found,ok trivial⟩
 
 end Vive.Core.ScalarInputs
-
