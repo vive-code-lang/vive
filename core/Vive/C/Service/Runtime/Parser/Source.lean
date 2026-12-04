@@ -26,10 +26,13 @@ private def enclosing : Nat → List String → Option Tokens
     if opened == closed && opened > 0 then return ts
     return ts ++ (← enclosing (opened-closed) ss)
 
+def chunk (lines : List String) (head : String) : Option Tokens := do
+  guard (lines.countP (·.startsWith head) == 1)
+  enclosing 0 (lines.dropWhile (!·.startsWith head))
+
 def definition (lines : List String) (head args : String) : Option Tokens := do
   let head := head ++ "("
-  guard (lines.countP (·.startsWith head) == 1)
-  let tokens ← enclosing 0 (lines.dropWhile (!·.startsWith head))
+  let tokens ← chunk lines head
   Scalar.Header.consume (head ++ args ++ ") {") tokens
 
 inductive LocalTerm where
