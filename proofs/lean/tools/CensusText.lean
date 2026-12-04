@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Edits
 import ViveProofs.Expressions.Components
-import ViveProofs.Expressions.Protocol
+import ViveProofs.Expressions.HostContracts
 import ViveProofs.Expressions.Results
 import ViveProofs.Ownership.Results.Deployment
 import ViveProofs.Expressions.Resources
@@ -97,9 +97,10 @@ structure Claims where
   divergence : Result Claim
   domains : Result Claim
 
-private def packet (finite : Claim) (statement : String) (shape : Result α) (withHost := false) : Claims :=
+private def packet (finite : Claim) (statement : String) (shape : Result α) (withHost := false) (declared := false) : Claims :=
   let d := if withHost then "Progress.hosted_iff" else "Progress.compiled_iff"
-  let all := [("protocolTheorem",encode "ViveProofs.Expressions.Protocol.compiled_iff")]
+  let protocol := if declared then "HostContracts.compiled_iff" else "Protocol.compiled_iff"
+  let all := [("protocolTheorem",encode ("ViveProofs.Expressions." ++ protocol))]
   ⟨finite, .ok {finite with result := d, assumptions := carriers :: finite.assumptions, attributes := all},
     shape.map (fun _ => {finite with result := statement, assumptions := payload :: finite.assumptions})⟩
 
@@ -160,8 +161,8 @@ def probe (text : Resources.Text) : Probe p :=
     | .ok _ => return packet components "Results.Certificate.compiled" (shape.get name)
     | .error why =>
       if s.graph.procs.any (·.decl.nativeLeaf.isSome) then
-        if let .ok _ := s.components plain.get name true then
-          return packet hosted "Results.Certificate.hosted" (shape.get name) true
+        if let .ok cert := s.components plain.get name true then
+          return packet hosted "Results.Certificate.hosted" (shape.get name) true (decide (HostContracts.Covers cert.front cert.graph))
       (supplied.get key s name).mapError fun e => why ++ " / " ++ e
 
 def package (src : Result Packages.Text) : Probe p :=
