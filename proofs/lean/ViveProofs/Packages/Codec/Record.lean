@@ -15,6 +15,7 @@ instance : Payload HostOwnedBinding := ⟨fun _ h => by cases h⟩
 instance : Roundtrip StorageAllocator := ⟨fun x => by restore_fields⟩
 instance : Payload StorageAllocator := ⟨fun _ h => by cases h⟩
 instance : Roundtrip ValueUse := ⟨fun x => by cases x <;> rfl⟩
+instance : Roundtrip MethodMode := ⟨fun x => by cases x <;> rfl⟩
 
 set_option maxHeartbeats 800000 in
 theorem record_roundtrip (r : Record) : fromJson? (toJson r) = .ok r := by restore_fields

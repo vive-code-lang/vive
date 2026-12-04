@@ -172,6 +172,7 @@ theorem Matched.ordinary (m : Matched d g) (tickets : RootNames d g) (origin : d
   all_goals repeat' first | assumption | rfl | constructor
   all_goals first
     | exact ObjectShape.selected lookup (by assumption)
+    | (rw [← ObjectShape.elementLoan_lookup lookup]; assumption)
     | exact ObjectShape.described lookup (by assumption)
     | (intro eq; simp_all)
 

@@ -13,6 +13,10 @@ theorem ofType_lookup (same : Check.SameLookup rs ts) : ofType rs = ofType ts :=
   delta ofType
   simp only [find same]
 
+theorem elementLoan_lookup (same : Check.SameLookup rs ts) (actual formal : Ty) :
+    actual.elementLoan? formal rs = actual.elementLoan? formal ts := by
+  simp only [Ty.elementLoan?, ofType_lookup same]
+
 theorem selectWindow_lookup (same : Check.SameLookup rs ts) : selectWindow rs = selectWindow ts := by
   unfold selectWindow
   simp only [find same,ofType_lookup same]
