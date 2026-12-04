@@ -164,7 +164,7 @@ structure Formal where
   success : Bool
   refusal : Bool
   sharedReference : Bool := false
-  deriving Repr, Inhabited
+  deriving Repr, Inhabited, DecidableEq
 
 /-- A refused window preflight leaves the call frame at its input occupancy. -/
 def Formal.occupied (f : Formal) : Exit → Bool
@@ -216,6 +216,8 @@ def Graph.ofSites (sites : Array Site) (heads : Array Nat) (params : Array Param
     if let .param pc _ := p.value then atBlock := atBlock.modify pc (p :: ·)
   let frame := sites.map Site.lower
   return ⟨⟨sites,heads,params,values,atBlock,calls,fixedInputs⟩,frame,rfl,Thunk.mk fun _ => ProcFlow.ofCode frame,rfl⟩
+
+def Graph.withCalls (g : Graph) (calls : Signatures) : Graph := {g with calls}
 
 def Graph.edgeArguments (g : Graph) (edge : Edge) : List (Value × Value) := Id.run do
   let dst ← match edge with

@@ -77,12 +77,11 @@ theorem Frame.bind (valid : ConcreteCalls p q) : Frame q (bindCalls (dispatchFor
   refine ⟨rfl,rfl,rfl,?_⟩
   intro pc ins live hit
   let dispatch := dispatchFor p (nameInstances p all)
-  let f := fun i => calls p.methods (nameInstances p all) [] i (!q.decl.params.isEmpty)
-  obtain ⟨m,types,at_⟩ := SSA.build_typed_reads q.decl (q.code.map f) dispatch.signatures (fun _ => []) pc
-  refine ⟨m,types,?_⟩
-  rw [Array.getElem?_map,hit] at at_
-  simp only [f,Option.map,identity valid live hit] at at_
-  exact at_
+  obtain ⟨m,types,at_⟩ := bindCalls_reads dispatch [] q hit
+  have same : calls dispatch.methods dispatch.names [] ins (!q.decl.params.isEmpty) = ins :=
+    identity valid live hit
+  rw [same] at at_
+  exact ⟨m,types,at_⟩
 
 private theorem successors (m : ReadMap) (ins : Instr) : Instr.successors (m.instruction ins) = Instr.successors ins := by
   cases ins <;> simp [ReadMap.instruction,Instr.successors,Instr.edges,Allocation.canTakeFailure_eq]

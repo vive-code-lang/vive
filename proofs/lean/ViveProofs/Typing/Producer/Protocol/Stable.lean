@@ -102,14 +102,12 @@ theorem Stable.bind (ok : Stable p q) (all : List ProcInstance) :
     intro i _ hi
     rw [Array.getElem_map,Array.getElem_map]
     exact invariant (getElem?_pos q.code i (by simpa using hi))
-  have match_ : (dispatchFor p (nameInstances p all)).methods = p.methods ∧
-      (dispatchFor p (nameInstances p all)).names = nameInstances p all := by
-    unfold dispatchFor
-    exact ⟨rfl,rfl⟩
   refine ⟨?_,rfl⟩
-  unfold bindCalls
-  rw [match_.1,match_.2,agree]
-  exact Allocation.built _ _ _ _
+  intro pc
+  obtain ⟨r,_,same⟩ := AdmissionInstances.bindCalls_typed_reads (dispatchFor p (nameInstances p all)) [] q pc
+  change _ = (q.code.map f)[pc]?.map r.instruction at same
+  rw [agree] at same
+  exact ⟨r,same⟩
 
 private def Reachable (p safety : Checked) :=
   ∀ q ∈ p.procs, Stable p q → ∃ at_ ∈ safety.procs, Gates at_ → Gates q

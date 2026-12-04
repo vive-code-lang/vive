@@ -35,14 +35,9 @@ private theorem intended : ∃ (a : Application),
 theorem rebound (d : Dispatch) (site : Limited q pc ln app ps) :
     ∃ a, Picks q pc d a ∧ Limited (bindCalls d [] q) pc ln a ps := by
   obtain ⟨hit,perms,args,ws,y,z,loc⟩ := site
-  let lift := fun i => calls d.methods d.names [] i (!q.decl.params.isEmpty)
   obtain ⟨a,chosen⟩ := intended (methods := d.methods) (names := d.names) (symbolic := !q.decl.params.isEmpty)
     (n := app.name) (ts := app.types) (args := args) (windows := ws) (y := y) (z := z)
-  obtain ⟨r,index⟩ := Vive.Core.SSA.build_reads q.decl (q.code.map lift) d.signatures (fun _ => []) pc
-  change (bindCalls d [] q).code[pc]? = _ at index
-  simp only [Array.getElem?_map,loc,lift,Option.map_some,chosen] at index
-  change (bindCalls d [] q).code[pc]? = some (r.instruction (calls d.methods d.names []
-    (.step (.call app.name app.types args ws) y z) (!q.decl.params.isEmpty))) at index
+  obtain ⟨r,_,index⟩ := Vive.Core.AdmissionInstances.bindCalls_reads d [] q loc
   rw [chosen,Vive.Core.ReadMap.instruction,r.call] at index
   exact ⟨a,⟨_,_,_,_,_,loc,chosen⟩,hit,perms,_,_,_,_,index⟩
 
