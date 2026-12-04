@@ -22,7 +22,7 @@ def At (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (loc : 
 
 private def point (f : Member p texts) (plan : AccessPlan p root f.proc) (row : Nat × String) :
     Result (PLift (∃ ins, f.proc.code[row.1]? = some ins ∧ At f plan row.1 row.2 ins)) :=
-  match hit : f.proc.code[row.1]?, fetch : f.worker.fetch row.2 with
+  match f.proc.code[row.1]?, fetch : f.worker.fetch row.2 with
   | some i,some b => do
     if simple : Group.plain b then
       if let some spec := Group.checkPrimitive true f plan row.1 row.2 i (C.Views.Control.target b) then

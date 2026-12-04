@@ -171,10 +171,10 @@ def group (cfg : Fields p name) (symbol : String) (unit : C.TranslationUnit)
   | some top =>
     have key : top.version = ((name,symbol),[]) := by simpa using List.find?_some found
     let choices ← ScalarC.Workers.each (dispatches all) all
-    let words := incoming p name
+    let words := entries p name
     let ctx := Thunk.mk fun _ => extents p name
     let rules ← ScalarC.Workers.each (fun f =>
-      let plan := accessPlan ctx (ScalarC.Workers.bounds f.proc) (words f.proc)
+      let plan := accessPlan ctx (ScalarC.Workers.bounds f.proc) (words.forProc f.proc)
       procedure read cfg all f plan) all
     if links : (∀ f ∈ all, C.Views.Loans.declared unit.declarations f.worker) ∧
         (∀ f ∈ all, C.Scalar.WordHelper.Linked unit.declarations f.worker.helpers) then
