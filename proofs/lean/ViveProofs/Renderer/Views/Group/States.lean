@@ -85,7 +85,7 @@ end
 
 inductive Stack (im : Image p root sym unit cfg extraRule) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses) (m : Memory) :
     Member p unit.definitions → Slots → List Machine.Continuation → List C.Views.Program.Saved → Prop where
-  | root (form : Interface im.top f) : Stack im notes policy scope m f start [] []
+  | root (form : Interface im.top f) (ranges : Transfers.Separation.Accounts im.separation.claims f.proc start) : Stack im notes policy scope m f start [] []
   | push {f g : Member p unit.definitions} {site : Site} (b : Bridge f g site xs ws y n) (where_ : Invocation b pc)
       (fetch : f.worker.fetch loc = some (.call site))
       (before : Current im notes policy scope m f start pc s c loc)
@@ -159,7 +159,7 @@ theorem Current.after (cur : Current im notes policy scope m f start pc s c loc)
 theorem Stack.after (stack : Stack im notes policy scope m f start ks ls) (edit : Confined scope m next) :
     Stack im notes policy scope next f start ks ls := by
   induction stack with
-  | root form => exact .root form
+  | root form ranges => exact .root form ranges
   | push b site fetch before prep _ form ih => exact .push b site fetch (before.after edit) prep ih form
 
 theorem frameEntry {q : CheckedProc} {w : C.Views.Worker} (shape : ViewC.Group.layout q w) (st : Storage w.params.length m s c) :

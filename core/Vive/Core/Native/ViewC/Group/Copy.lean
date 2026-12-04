@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 import Vive.C.Views.Copy.Route
+import Vive.Core.Native.Transfers.Separation.Propagation
 import Vive.Core.Native.ViewC.Group.Routing
 import Vive.Core.Reference.FrameOccupancy.Layout
 
@@ -9,6 +10,21 @@ import Vive.Core.Reference.FrameOccupancy.Layout
     by the compiler and verify it at every matching comparison. -/
 namespace Vive.Core.Native.ViewC.Group
 variable {p : Checked}
+
+def copyPair (f : Member p texts) : Transfers.Separation.Demand := ⟨f.proc.decl.name,0,1⟩
+
+def copyPairs (ms : List (Member p texts)) :=
+  ms.filterMap fun f => if f.worker.blocks.any (fun item => item.2 matches .copying _) then some (copyPair f) else none
+
+theorem copyPair_mem {f : Member p texts} (has : f ∈ ms) (fetch : f.worker.fetch l = some (.copying t)) :
+    copyPair f ∈ copyPairs ms := by
+  obtain ⟨_,_,eq,_⟩ := List.lookup_eq_some_iff.mp fetch
+  have any : f.worker.blocks.any (fun item => item.2 matches .copying _) := by
+    apply List.any_eq_true.mpr
+    refine ⟨(l,.copying t),?_,rfl⟩
+    rw [eq]
+    simp
+  exact List.mem_filterMap.mpr ⟨f,has,by simp only [any,↓reduceIte]⟩
 
 def occupiedSlot (f : Member p texts) (pc i : Nat) (kind : Reference.FrameOccupancy.Composition.Layout) :=
   i < f.proc.decl.slots.length ∧ f.proc.occupiedAt pc i ∧

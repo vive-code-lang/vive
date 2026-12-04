@@ -47,7 +47,7 @@ theorem filled (t : Locals) (x : UInt64) (last : Option UInt8) :
 
 include c a in
 theorem replay (rd : readWord s (w.params.length+3) = some 0) (wr : readWord s (w.params.length+4) = some 0)
-    (live : Holds j heap) :
+    (live : Holds j heap) (sep : j.disjoint) :
     ∃ out, p.finish j w ⟨loc,s,heap⟩ = some out ∧ Passage find Packed.portable (j.count.toNat*14+1)
       (.go w ⟨p.fallback,s,heap⟩ ks) (.go w out ks) := by
   let base := origin w.params.length s
@@ -58,7 +58,7 @@ theorem replay (rd : readWord s (w.params.length+3) = some 0) (wr : readWord s (
   rw [first] at write
   change p.counters _ _ _ = some (board w s (base.after j.count none)) at write
   refine ⟨⟨p.exit,board w s (base.after j.count result.last),result.heap⟩,?_,?_⟩
-  · simp [Plan.finish,ok,write,scratch c,filled c a]
+  · simp [Plan.finish,guard,sep,ok,write,scratch c,filled c a]
   · simpa only [Steps,point,first,c.path.1,c.path.2.1] using path
 
 end ViveProofs.Renderer.Views.ByteCopy

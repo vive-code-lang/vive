@@ -13,6 +13,17 @@ variable {s t : Slots} {a b : Nat} {v : ByteView}
 
 def Apart (u v : ByteView) := ∀ r pos, covers u r pos → ¬covers v r pos
 
+theorem Apart.bounds (apart : Apart u v) (src : n ≤ u.length) (dst : n ≤ v.length) :
+    u.region ≠ v.region ∨ u.start+n ≤ v.start ∨ v.start+n ≤ u.start := by
+  by_cases same : u.region = v.region
+  · by_cases before : u.start+n ≤ v.start
+    · exact .inr (.inl before)
+    by_cases after : v.start+n ≤ u.start
+    · exact .inr (.inr after)
+    exfalso
+    apply apart u.region (max u.start v.start) <;> unfold covers <;> omega
+  · exact .inl same
+
 def Separate (s : Slots) (i j : Nat) :=
   ∀ x y, s[i]! = some (.byteView x) → s[j]! = some (.byteView y) → Apart x y
 

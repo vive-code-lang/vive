@@ -49,6 +49,7 @@ def Scratch.complete (a : Scratch) (vars : Vars) (s : Slots) : Option UInt8 → 
     putWord vars s a.element b.toUInt64
 
 def Plan.finish (t : Plan) (job : Job) (w : Worker) (f : Frame) : Option Frame := do
+  guard job.disjoint
   let payload ← job.copy f.heap
   let slots ← t.counters job.count w.vars f.slots
   let a ← scratch? t w

@@ -47,7 +47,7 @@ theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current
     obtain ⟨_,_,a,b⟩ := operands typed cur site
     obtain ⟨l,h,step⟩ := scan cur stack check a b
     exact ⟨l,h,rfl,.standard step⟩
-  | copying check => exact ⟨_,.inl rfl,rfl,copying typed cur site check⟩
+  | copying check => exact ⟨_,.inl rfl,rfl,copying typed cur stack site fetch check⟩
   | paint check =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site
     exact ⟨_,.inl rfl,rfl,.standard (paint cur check a b)⟩

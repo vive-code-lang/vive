@@ -51,18 +51,20 @@ theorem Certificate.forward {pc : Nat} (member : q ∈ p.procs) (known : Account
     · exact split.call same prepared
   exact next.entry ((prepare_size prepared).symm ▸ i) ((prepare_size prepared).symm ▸ j)
 
+theorem Certificate.origin (found : p.findProc? name = some root) (input : Supplied root.decl args) :
+    Accounts c.claims root args := by
+  obtain ⟨eq,_⟩ := lookup (by simpa using found)
+  intro d used key
+  have h := c.publicAt d used (key.trans eq.symm)
+  rw [found] at h
+  exact input _ _ h
+
 include cover in
 theorem Certificate.arrival (found : p.findProc? name = some root) (input : Supplied root.decl args)
     (arrived : Provider.Arrival p policy grant root args q start) :
     p.findProc? q.decl.name = some q ∧ Accounts c.claims q start := by
   induction arrived with
-  | root =>
-    obtain ⟨eq,chosen⟩ := lookup (by simpa using found)
-    refine ⟨chosen,?_⟩
-    intro d used key
-    have h := c.publicAt d used (key.trans eq.symm)
-    rw [found] at h
-    exact input _ _ h
+  | root => exact ⟨(lookup (by simpa using found)).2,c.origin found input⟩
   | called _ path _ site prepared target ih =>
     obtain ⟨key,held⟩ := ih
     have active := c.history cover held key path
