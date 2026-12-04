@@ -453,6 +453,14 @@ instances. `formals` describes the worker’s slots and both exits.
 `mapper_iff` and `checked` give its contract at Core declaration
 checking, including the separate destination required for reversal.
 
+`Ebnf.Maps.Rules.entry_iff` and `operand_iff` characterize packed
+layout tags and operands in the reference grammar. `layouts_iff`
+covers a whole layout set. `expand_iff` derives each original
+symbolic header from production expansion under declared sets.
+`program` supplies these proofs for every layout set and map
+in a successful frontend input. `Reference.readMap` certifies
+syntax before name resolution and `readMaps` links the graph.
+
 `Ebnf.Tables.Rules.table_iff` identifies the literal table header,
 optional offsets clause, rows and closing marker in the linked
 grammar. `Rules.typed` and `Rules.offsets` derive the grammar from
