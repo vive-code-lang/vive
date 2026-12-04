@@ -364,10 +364,13 @@ import missing.vive
 arithmetic\twrapping # increment modulo the word width
 fn\tincrement(val x:word) -> y:word
   y = x + 1
+fn decrement(val x:word) -> y:word
+  y = x - 1
 fn probe(val x:word) -> y:word
   y = increment(x)
   y = y + 1"
-  framedEdits (fileCatalog scope workers) workers [("ns_probe","1","2")]
+  framedEdits (fileCatalog scope workers) workers
+    [("ns_probe","1","2"),("ns_probe","increment","decrement")]
   let files ← Source.load "tests/integration/source_forms/frame_places.vive"
   let p ← IO.ofExcept (Compiler.fromFiles files)
   framedEdits (fileCatalog files p) p

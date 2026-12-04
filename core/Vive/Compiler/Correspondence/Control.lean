@@ -38,13 +38,15 @@ def certifyCommands (ctx : Selection.Context) (graph : Checked) (q : CheckedProc
   | .error e => throw e
   | .ok script =>
     let schedule ← script.schedule ctx graph
+    -- SSA needs the selected callee's frame. Reject a different call before
+    -- interpreting a script whose target may lie outside the selected graph.
+    let source : Order.Program := ⟨script,ctx,graph,schedule⟩
+    let order ← Order.certify source q
     match h : script.interpret ctx graph with
     | .error e => throw e
     | .ok proc =>
       if valid : proc.decl.name = q.decl.name ∧
           proc.decl.nativeLeaf = none ∧ q.decl.nativeLeaf = none then
-        let source : Order.Program := ⟨script,ctx,graph,schedule⟩
-        let order ← Order.certify source q
         let words ← certifyUses source.read q.decl.slots.length script.calculations
         let held ← ReadUse.certify source q.decl.slots.length
         let tests ← Predicate.certify source
