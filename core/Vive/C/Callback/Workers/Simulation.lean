@@ -73,7 +73,7 @@ theorem next (alg : Preserves f a b) : Lifts f (step p h a g) (step p t b k) := 
     obtain ⟨tag,test,rest⟩ := Option.bind_eq_some.mp body
     simp only [alg.compare test]
     cases tag <;> simp [f.borrowed,fg.lift rest]
-  | branch x y yes no =>
+  | branch pred x y yes no =>
     obtain ⟨tag,test,rest⟩ := Option.bind_eq_some.mp body
     simp [alg.compare test,fg.lift rest]
 end Lifts

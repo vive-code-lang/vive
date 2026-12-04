@@ -37,6 +37,14 @@ theorem separated (room : profile.separate)
   obtain ⟨_,_,ready⟩ := cert.works cfg
   exact ready.separated room seen
 
+/-- Every next action preserves the captured inputs, lifetimes and
+    contents reachable by all of its parked parallel siblings. -/
+theorem protects (room : profile.separate)
+    (seen : execution model.defs cfg cert.body ticks k profile.granularity = some s) :
+    C.Service.Body.Scheduling.Shield model.defs s := by
+  obtain ⟨_,_,ready⟩ := cert.works cfg
+  exact (ready.protection room seen).2
+
 /-- A finite worker return agrees with the public source response
     even for a selector that could starve a different computation. -/
 theorem completed (got : (orderAt profile.granularity ticks model.defs).worker cfg cert.body.input n = some worker) :

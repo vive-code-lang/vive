@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Admission.Dynamic.Infinite
-import ViveProofs.Scheduling.Admission.Dynamic.Certificate
+import ViveProofs.Scheduling.Admission.Dynamic.Enumeration.Correctness
 import ViveProofs.Scheduling.Admission.Paths.Infinite
 import ViveProofs.Scheduling.Admission.Declarations
 import ViveProofs.Scheduling.Admission.Divergence
@@ -86,4 +86,26 @@ import ViveProofs.Scheduling.Admission.Memory
     `Dynamic.Certificate.results` equates lexical and hosted
     results over every policy and order. `exact_iff` gives a
     sharp threshold, complete output, memory and residual stream
-    on every worker order for each fixed choice stream. -/
+    on every worker order for each fixed choice stream.
+
+    `Dynamic.Certificate.diverges_iff` and `forever_iff` equate
+    infinite lexical runs with live hosted executions for that
+    stream on all worker orders. `possible_iff` quantifies over
+    the real host voters. `safe_iff` and `total_iff` transfer
+    arbitrary postconditions on the packet and complete memory
+    between the source and the hosted scheduler.
+
+    `Dynamic.History.actual` recovers the chronological list
+    of named lexical requests in an actual run. Each position
+    matches the vote and its effective grant at a concrete
+    activation, with the timestamp and both ends of the visit.
+    `History.reports_iff` equates possible outcomes for one
+    exact list of votes. `History.Capture.unique` proves the
+    names and outcome are determined by that list.
+
+    `Dynamic.Enumeration.collect` evaluates the source decision
+    tree. `histories` and `results` give its exact relationship
+    to the actual host. `total_iff` equates total correctness
+    with a finite table satisfying the postcondition. Failure
+    at every budget is equivalent to some actual infinite run
+    (`diverges_iff`), by finite branching of the launch choices. -/

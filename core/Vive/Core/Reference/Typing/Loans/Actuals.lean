@@ -10,6 +10,13 @@ namespace Vive.Core.Reference.Typed.Loans
 open Typing
 variable {g : Env} {f : Frame} {d : Proc} {xs : List Nat} {s out : Slots} {i j : Nat} {dst : Slot} {src : Roots}
 
+theorem actual_rule (target : g.callee name = some d) (read : Reads g f (.call name ts xs ws))
+    (actual : xs[j]? = some i) (formal : d.args[j]? = some dst) : Formal g f d xs i dst := by
+  have pair : (i,dst) ∈ xs.zip d.args := by
+    apply List.mem_of_getElem? (i:=j)
+    simp [List.zip,List.getElem?_zipWith,actual,formal]
+  exact read.arguments target _ pair
+
 theorem actual_read (app : Application g d [] xs ws) (atArg : xs[j]? = some i) (formal : d.args[j]? = some dst) :
     readType (g.ty i) = readType dst.ty := by
   have kind := (actual_type app atArg formal).1
@@ -24,13 +31,13 @@ private theorem untouched {views : List (Nat × ByteView)} (outside : j ∉ view
   exact fun pair mem eq => outside (List.mem_map.mpr ⟨pair,mem,eq⟩)
 
 theorem unwindowed (app : Application g d [] xs ws) (atArg : xs[j]? = some i)
-    (formal : d.args[j]? = some dst) (kind : readType dst.ty)
+    (formal : d.args[j]? = some dst) (kind : dst.ty.isWindow = false)
     (prep : prepareCall s xs ws = .ok (some (args,views))) :
     args[j]! = s[i]! ∧ (restoreParents views out)[j]! = out[j]! := by
   have from_ : j ∉ ws.map (·.position) := by
     intro bad
     have byte := (window_formal app bad formal).2
-    cases t : dst.ty <;> rw [t] at byte kind <;> contradiction
+    simp [Ty.isWindow,byte] at kind
   obtain ⟨children,eq,chosen,saved⟩ := prepare_views prep
   constructor
   · rw [eq,untouched (by rwa [chosen])]
@@ -43,7 +50,7 @@ theorem SuppliedBy.actual (h : SuppliedBy d args dst v) (app : Application g d [
   obtain ⟨k,⟨slot,hit,_,kind,name,idx⟩,value⟩ := h
   have inside : k < xs.length := app.2.1.symm ▸ (List.getElem?_eq_some_iff.mp hit).1
   have actual := getElem?_pos xs k inside
-  have old := (unwindowed (out:=s) app actual hit kind prep).1
+  have old := (unwindowed (out:=s) app actual hit (read_window kind) prep).1
   refine ⟨xs[k],?_,(actual_read app actual hit).trans kind,old.symm.trans value⟩
   rw [origin_indices named]
   refine List.mem_map.mpr ⟨slot.name,name,?_⟩

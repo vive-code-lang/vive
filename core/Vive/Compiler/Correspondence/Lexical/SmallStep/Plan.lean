@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.SmallStep.Code
+import Vive.Compiler.Correspondence.Lexical.SmallStep.Sites
 
 /-! Interpret each source region as lexical control. Its executions under
     complete request responses are exactly the finite derivations of
@@ -11,16 +11,18 @@ def Evaluates (body : Region Event α β) (respond : Region.Meaning Event ω) (v
 
 structure Plan (ι : Type) (body : Region Event α β) where
   code : ι → α → Code ι β
+  sites : ∀ i j x, Shadows i j (code i x) (code j x)
   exact : ∀ {ω} {supply : Responses ι ω} {env x s v z},
     Run supply (code env x) s v z ↔ Evaluates body (supply env) x s v z
 
 namespace Plan
 
 def pure (f : α → β) : Plan ι (.pure f) :=
-  ⟨fun _ v => .done (f v),by intro _ _ _ _ _ _ _; simp [Evaluates,Region.pure,and_assoc,eq_comm]⟩
+  ⟨fun _ v => .done (f v),fun _ _ _ => .done,by intro _ _ _ _ _ _ _; simp [Evaluates,Region.pure,and_assoc,eq_comm]⟩
 
 def blocked : Plan ι (fun (_ : α) _ (_ : β) => False) where
   code := fun _ _ => .blocked
+  sites := fun _ _ _ => .blocked
   exact := by
     intro _ _ _ _ _ _ _
     constructor
@@ -28,10 +30,14 @@ def blocked : Plan ι (fun (_ : α) _ (_ : β) => False) where
     · rintro ⟨_,h,_⟩; cases h
 
 def compute (f : α → Computation β) : Plan ι (Computation.action f) :=
-  ⟨fun i a => Code.compute i (f a),Run.compute⟩
+  ⟨fun i a => Code.compute i (f a),fun _ _ _ => Shadows.compute _,Run.compute⟩
 
 def cases (a : Plan ι r) (b : Plan ι s) : Plan ι (.cases r s) where
   code := fun env => Sum.elim (a.code env) (b.code env)
+  sites := by
+    rintro i j (x|y)
+    · exact a.sites i j x
+    · exact b.sites i j y
   exact := by
     rintro _ _ _ (x|y) _ _ _
     · exact a.exact
@@ -39,6 +45,7 @@ def cases (a : Plan ι r) (b : Plan ι s) : Plan ι (.cases r s) where
 
 def seq (a : Plan ι r) (b : Plan ι s) : Plan ι (.seq r s) where
   code := fun env x => .seq (a.code env x) (b.code env)
+  sites := fun i j x => .seq (a.sites i j x) (b.sites i j)
   exact := by
     intro _ _ _ _ _ _ _
     constructor
@@ -65,6 +72,7 @@ private theorem repeats {c : Code ι β} (h : Run supply c s v z) :
 
 def loop {f : Region Event α (α ⊕ β)} (step : Plan ι f) : Plan ι (.Repeat f) where
   code := fun env => .loop (step.code env)
+  sites := fun i j _ => .loop (step.sites i j)
   exact := by
     intro _ _ _ _ a _ _
     refine ⟨fun h => repeats h step _ rfl,?_⟩

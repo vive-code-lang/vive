@@ -25,7 +25,7 @@ logical-declaration = ambient-declaration | logical-type-decl | code-declaration
                       INDENT, logical-statements, DEDENT
                     | family-member
                     | family-header, NEWLINE,
-                      INDENT, family-member, { family-member }, DEDENT
+                      INDENT, family-declaration, { family-declaration }, DEDENT
                     | family-instance, NEWLINE
                     | static-header, NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ;
 (* The precision in a static template can name a parameter. Its expansion
@@ -50,6 +50,7 @@ code-column = code-name, ":", ( "u8" | "u16" | "u32" | "u64" | "f32" | "f64" | "
 code-entries = code-entry, { code-entry } ;
 code-entry = code-member, code-attribute, { code-attribute }, NEWLINE | INDENT, code-entries, DEDENT ;
 code-attribute = code-number | [ "-" ], FLOAT | BYTE-STRING ;
+family-declaration = family-member | logical-type-decl | ambient-declaration ;
 family-member = logical-procedure | logical-provider | "arithmetic", ( "checked" | "wrapping" ), NEWLINE
                     | "places", ( ":", frame-word | typed-names, { ",", typed-names } ), NEWLINE
                     | "signature", CORE-NAME, logical-signature, NEWLINE ;
@@ -247,6 +248,7 @@ logical-line = ( "let", logical-local, { ",", logical-local } | parallel-call, [
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | frame-assignment, [ "or", "return", [ logical-values ] ]
                  | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value
+                 | CORE-NAME, ":=", logical-value
                  | logical-update
                  | ( logical-operation, frame-arguments | call-policy, logical-operation, policy-arguments ), [ frame-successors | "either" | "or", "retry" ]
                  | "guard", logical-values, [ frame-successors ]

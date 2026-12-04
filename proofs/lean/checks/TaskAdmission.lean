@@ -127,29 +127,48 @@ pub loop(n:Word)->Word !{spawn} {
 
 private def looped := Vive.Compiler.Correspondence.Lexical.resolveText revisited
 
-private def stream : Dynamic.Bits := fun k => k == 0 || k == 2
+private def planned := [true,false,true]
 
-private def Computed (v : Option (List UInt64)) :=
+private def Computed (packet : Option (List UInt64)) :=
+  ∃ (c : Dynamic.Text revisited "loop") (ticks : List Nat) (slots : Slots) (final : Memory),
+    Dynamic.History.Observed (c.engine Hosted.closed {} policy () [.word 3] memory) ticks planned (.returned packet.isSome slots) final ∧
+      Vive.Compiler.Correspondence.Lexical.emitted 1 (Vive.Compiler.Correspondence.Lexical.resultWidth c.proc) packet slots
+
+private def range_ : List (Option (List UInt64)) := (List.range 8).map fun i => some [i.toUInt64]
+
+private def Enumerated := ∀ v, v ∈ range_ ↔
   ∃ n, HostResult (Vive.Compiler.fromSource revisited) "loop" policy Hosted.closed {} () [.word 3] memory v n
 
-private def dynamic : Result (PLift (Computed (some [5]))) := do
+private def enumerate (c : Dynamic.Text revisited "loop") (free : c.unrestricted) : Result (PLift Enumerated) := do
+  match read : Dynamic.Enumeration.collect looped "loop" policy [.word 3] memory 100 with
+  | none => throw "the decision tree is incomplete"
+  | some rows =>
+    if eq : Dynamic.Enumeration.values rows = range_ then
+      return ⟨fun _ => by
+        rw [←eq]
+        exact Dynamic.Enumeration.packets c (c.any_memory free) read⟩
+    throw "unexpected lexical decision tree"
+
+private def dynamic : Result (PLift (Computed (some [5]) ∧ Enumerated)) := do
   let c ← Dynamic.certifyText revisited "loop"
   if free : c.unrestricted then
-    let p := Dynamic.source (Origin.program c.front) policy
-    match v : p.evaluate 100 "loop" [.word 3] (memory,stream) with
-    | none => throw "the three lexical calls did not finish"
-    | some (_log,packet,final,rest) =>
+    match read : Dynamic.History.evaluate looped "loop" policy [.word 3] memory planned 100 with
+    | some (_log,packet,final,[]) =>
       if eq : packet = some [5] then
-        have got := Vive.Compiler.Correspondence.Lexical.Borrowed.Program.evaluate_iff.mpr ⟨_,_,v⟩
-        have sent : Dynamic.Produced looped "loop" policy [.word 3] memory stream packet final rest := c.produced.mpr got
-        have completed := (c.results (d := Hosted.closed) (cfg := {}) (host := ()) (c.any_memory free)).mp ⟨_,_,sent⟩
-        return ⟨⟨final,eq ▸ completed⟩⟩
+        have sent : Dynamic.History.Supplied looped "loop" policy [.word 3] memory planned (some [5]) final :=
+          Dynamic.History.evaluated_iff.mp ⟨_,_,eq ▸ read⟩
+        have report := (Dynamic.History.reports_iff (d := Hosted.closed) (cfg := {}) (h := ()) c (c.any_memory free)).mp sent
+        let all ← enumerate c free
+        return ⟨by
+          obtain ⟨_,ts,slots,seen_,fields,_⟩ := report
+          exact ⟨⟨c,ts,slots,final,seen_,fields⟩,all.down⟩⟩
       throw "unexpected result of three launches"
+    | _ => throw "expected three launch requests"
   throw "unexpected interference requirements"
 
 run_cmd
   let _ ← IO.ofExcept dynamic
-  Lean.logInfo "Three visits to one launch site with grants true, false, true yield 5 in the hosted worker."
+  Lean.logInfo "Three visits to one launch site yield exactly 0 through 7 in the hosted worker. Grants true, false, true yield 5."
 
 open Vive Vive.Compiler ViveProofs.Expressions ViveProofs.Scheduling in
 run_cmd

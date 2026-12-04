@@ -1,0 +1,103 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Service.Worker.Orders
+import Vive.Compiler.Service.Worker.Grants
+import Vive.C.Service.Body.Origin
+
+/-!
+# Across native preprocessing targets
+
+A profile selects the actual branch of each preprocessor conditional
+in the unit. Both the parsed main and the parsed definitions must
+correspond to that profile. Two profiles inducing equal worker models
+may share the same order certificate. The main is read separately
+under each profile.
+-/
+namespace Vive.Compiler.Service.Worker.Targets
+
+open Core
+open C.Service (Profile Response Report)
+open C.Service.Body.Scheduling (Granularity)
+open C.Service.Body.Parser (Selection select)
+variable {c : Product p trusted opts}
+
+def fromSelection (u : C.TranslationUnit) (src : Selection) : Backend :=
+  ⟨src.observe,C.Service.Body.Parser.compile u src⟩
+
+def backendFor (u : C.TranslationUnit) (target : Profile) := fromSelection u (select u target)
+
+theorem portable (u : C.TranslationUnit) : backendFor u {} = backend u := rfl
+
+def schedule : Granularity → C.Service.Body.Scheduling.Profile
+  | .label => {}
+  | .effect => .fine
+
+structure Pair (c : Product p trusted opts) (model : Backend) where
+  order : Orders c model
+  effects : Orders c model .fine
+
+def Pair.use (v : Pair c model) : (kind : Granularity) → Orders c model (schedule kind)
+  | .label => v.order
+  | .effect => v.effects
+
+private theorem same (lhs rhs : Wrapper.Image c.unit c.workers mode) :
+    lhs.text = rhs.text ∧ lhs.body = rhs.body :=
+  ⟨(List.cons.inj (lhs.unique.symm.trans rhs.unique)).1,Option.some.inj (lhs.shape.symm.trans rhs.shape)⟩
+
+structure Evidence (c : Product p trusted opts) (target : Profile) extends Pair c (backendFor c.unit target) where
+  preprocessed : ∀ img : Wrapper.Image c.unit c.workers target.observe, C.Service.Parser.wrapperAt img.text target = .ok img.body
+
+/-- Cache the proof by the exact selected declarations, definitions
+and disclosure mode. Equal inputs produce the same parsed workers. -/
+abbrev Cache (c : Product p trusted opts) := List ((key : Selection) × Pair c (fromSelection c.unit key))
+
+private def find (key : Selection) : Cache c → Option (Pair c (fromSelection c.unit key))
+  | [] => none
+  | ⟨origin,proof⟩::more => if h : origin = key then some (h ▸ proof) else find key more
+
+private def cached (c : Product p trusted opts) (key : Selection) (cache : Cache c) :
+    Result (Pair c (fromSelection c.unit key) × Cache c) := do
+  if let some hit := find key cache then return (hit,cache)
+  let m := fromSelection c.unit key
+  let checked := Pair.mk (← Worker.certify c m) (← Worker.certify c m .fine)
+  return (checked,⟨key,checked⟩::cache)
+
+def check (c : Product p trusted opts) (target : Profile) (cache : Cache c := []) :
+    Result (Evidence c target × Cache c) := do
+  let (orders,cache) ← cached c (select c.unit target) cache
+  match found : C.Service.Parser.wrapperAt orders.order.image.text target with
+  | .error msg => throw msg
+  | .ok wrapper =>
+    if ok : wrapper = orders.order.image.body then
+      let pf := found.trans (congrArg Except.ok ok)
+      return (⟨orders,fun img => by
+        obtain ⟨text_,body⟩ := same img orders.order.image
+        rw [text_,body]
+        exact pf⟩,cache)
+    throw "the service caller differs under the requested preprocessing profile"
+
+abbrev Family (c : Product p trusted opts) := (profile : Profile) → Evidence c profile
+
+private def each (c : Product p trusted opts) (seen : Cache c) :
+    (xs : List Profile) → Result (∀ profile ∈ xs, Evidence c profile)
+  | [] => .ok (fun _ mem => False.elim (List.not_mem_nil mem))
+  | x::xs => do
+    let (here,seen) ← (check c x seen).mapError (x.name ++ ": " ++ ·)
+    let rest ← each c seen xs
+    return fun k h => if eq : x = k then eq ▸ here else rest k ((List.mem_cons.mp h).resolve_left (Ne.symm eq))
+
+def certify (c : Product p trusted opts) : Result (Family c) := do
+  let all ← each c [] Profile.all
+  return fun k => all k k.listed
+
+theorem Evidence.invocation {target : Profile} (ev : Evidence c target) (kind : Granularity)
+    (chosen : (ev.toPair.use kind).Offered ticks) (route : flags? p args = some flags)
+    (parsed : Runtime.Service.RunOptions.parse {} flags = .ok cfg) (use_ : observe || Vive.Compiler.Service.selected p)
+    (ok : (ev.toPair.use kind).image.body.environment = false ∨ env = true) (text_ : Vive.Compiler.reference p args = .ok text) :
+    Vive.Compiler.executable p observe policy trusted opts = .ok c.unit ∧ (ev.toPair.use kind).image.text ∈ c.unit.definitions ∧
+      C.Service.Parser.wrapperAt (ev.toPair.use kind).image.text target = .ok (ev.toPair.use kind).image.body ∧
+      ∃ report k, Report.decode text = .ok report ∧
+        ∀ n ≥ k, (ev.toPair.use kind).execute ticks env cfg n = .ok (Response.ordinary target.observe report) := by
+  obtain ⟨a,b,c⟩ := (ev.toPair.use kind).invocation chosen route parsed use_ ok text_
+  exact ⟨a,b,ev.preprocessed _,c⟩
+
+end Vive.Compiler.Service.Worker.Targets

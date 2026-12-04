@@ -8,9 +8,7 @@ import ViveProofs.Inference.Bodies.Declarations.Formal
 namespace ViveProofs.Inference.Bodies.Declarations
 open Vive.Surface Vive.Surface.Elaboration Unification
 
-def Shared (allowed : Token → Prop) : Stmt → Prop
-  | .bind _ _ e | .ret _ (some e) => Term allowed e
-  | _ => False
+abbrev Shared (allowed : Token → Prop) := Blocks.Shape allowed fun _ => True
 
 def Script (allowed : Token → Prop) (xs : List Stmt) := ∀ a ∈ xs, Shared allowed a
 
@@ -25,14 +23,10 @@ theorem accept {lang : Discovery.Language} (old : Blocks.Accepts lang.calls.env 
   intro token found
   exact ⟨(old token found).1,new_ _ (by simp [Discovery.annotation,found])⟩
 
-theorem erase_step (h : Blocks.Step c w a stop z ds) (config : c.env = lang.calls.env)
-    (shape : Shared allowed a) (map : Resolves allowed hs w) :
-    z.procedures = w.procedures ∧ Discovery.Step lang hs c.result w.locals a z.locals := by
-  cases h with
-  | ret val => exact ⟨rfl,.ret ((value shape map).mp ⟨_,val⟩)⟩
-  | binding val note fresh_ =>
-    rw [install_locals]
-    exact ⟨rfl,.bind ((value shape map).mp ⟨_,val⟩) (annotated (config ▸ note))⟩
+def Erases (allowed : Token → Prop) (a : Stmt) :=
+  ∀ {c : Blocks.Config} {w stop z ds} {lang : Discovery.Language} {hs},
+    Blocks.Step c w a stop z ds → c.env = lang.calls.env → Resolves allowed hs w →
+    z.procedures = w.procedures ∧ Discovery.Step lang hs c.result w.locals a z.locals
 
 structure Corresponds (base start finish : World) (names : Names) : Prop where
   keys : SameKeys base finish
@@ -42,22 +36,19 @@ structure Corresponds (base start finish : World) (names : Names) : Prop where
 theorem Corresponds.next (first : Corresponds x v u Γ) (later : Corresponds z u last ns) :
     Corresponds z v last ns := ⟨later.keys,later.procedures.trans first.procedures,later.locals⟩
 
-theorem restore_step (h : Blocks.Step c w a stop z ds) (config : c.env = lang.calls.env)
-    (shape : Shared allowed a) (same : SameKeys w v) (map : Resolves allowed hs v)
-    (model : Discovery.Step lang hs ty v.locals a ns) :
-    ∃ u uses, Blocks.Step {c with result := ty} v a stop u uses ∧ Corresponds z v u ns := by
-  cases h with
-  | ret =>
-    cases model with
-    | ret m =>
-      obtain ⟨_,t⟩ := (value (path := c.path) shape map).mpr m
-      exact ⟨_,_,.ret t,same,rfl,rfl⟩
-  | binding old note fresh_ =>
-    cases model with
-    | bind m eq =>
-      obtain ⟨_,t⟩ := (value (path := c.path) shape map).mpr m
-      have val := accept (config ▸ note) eq
-      rw [←config] at val
-      exact ⟨_,_,.binding t val (by rw [same.1]; exact fresh_),same.install ..,rfl,install_locals ..⟩
+def Restores (allowed : Token → Prop) (a : Stmt) :=
+  ∀ {c : Blocks.Config} {w stop z ds} {lang : Discovery.Language} {hs ty v ns},
+    Blocks.Step c w a stop z ds → c.env = lang.calls.env → SameKeys w v → Resolves allowed hs v →
+    Discovery.Step lang hs ty v.locals a ns →
+    ∃ u uses, Blocks.Step {c with result := ty} v a stop u uses ∧ Corresponds z v u ns
+
+theorem SameKeys.inner (same : SameKeys w v) : SameKeys (Blocks.enterScope w) (Blocks.enterScope v) :=
+  ⟨rfl,same.2⟩
+
+theorem SameKeys.deeper (same : SameKeys w v) : SameKeys (Blocks.enterLoop w) (Blocks.enterLoop v) :=
+  ⟨same.1,same.2.1,congrArg Nat.succ same.2.2⟩
+
+theorem Resolves.inner (h : Resolves allowed hs w) : Resolves allowed hs (Blocks.enterScope w) := h
+theorem Resolves.deeper (h : Resolves allowed hs w) : Resolves allowed hs (Blocks.enterLoop w) := h
 
 end ViveProofs.Inference.Bodies.Declarations

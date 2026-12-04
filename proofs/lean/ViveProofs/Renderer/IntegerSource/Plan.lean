@@ -20,6 +20,9 @@ open Statement (plain)
 theorem stage (ok : ValidCompute r s) (a : Simple sa x scope) (b : Simple sb y scope) (uses : Targets) (no : Nat) :
     Code scope (plain uses (s.render sa sb (go no))) [ScalarC.compute s x y (label no)] := by
   cases s with
+  | convert =>
+    rw [Integer.Stage.render,reject_plain]
+    simpa only [ScalarC.compute,ScalarC.builtin,String.append_assoc] using Code.overflow .add a .zero no
   | overflow fn l h =>
     rw [Integer.Stage.render,reject_plain]
     exact Code.overflow fn (operand a b ok.1) (operand a b ok.2) no
@@ -67,11 +70,12 @@ theorem guarded (ok : ValidCheck r g) (a : Simple sa x scope) (b : Simple sb y s
       simp only [Integer.Precheck.render,Statement.append,reject_plain]
       exact nonzero.concat ((Code.test (special a b n) (by decide) no).concat later)
 
-theorem refinements (d : IntDomain) (uses : Targets) (no : Nat) :
-    Code scope (plain uses (Vive.C.Statement.join "" ((Integer.invalid d "value").map (Integer.reject (go no)))))
-      (ScalarC.refinements d (label no)) := by
-  have low (n : Int) := Code.test (wide.binary (literal n) "<" 8 (.binary .lt)) (by decide) no
-  have high (n : Int) := Code.test (wide.binary (literal n) ">" 8 (.binary .gt)) (by decide) no
+theorem refinements (a : Simple sa x scope) (d : IntDomain) (uses : Targets) (no : Nat) :
+    Code scope (plain uses (Vive.C.Statement.join "" ((Integer.invalid d sa).map (Integer.reject (go no)))))
+      (ScalarC.refinements d (label no) x) := by
+  have low (n : Int) := Code.test ((wide a).binary (literal n) "<" 8 (.binary .lt)) (by decide) no
+  have high (n : Int) := Code.test ((wide a).binary (literal n) ">" 8 (.binary .gt)) (by decide) no
+  simp only [String.append_assoc ("(__int128)(" ++ sa) ")"] at low high
   unfold Integer.invalid ScalarC.refinements
   cases Integer.lowerTest? d <;> cases Integer.upperTest? d <;> simp [Vive.C.Statement.join,text_string]
   · exact Code.empty

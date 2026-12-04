@@ -34,7 +34,7 @@ private theorem refuse (ready : Ready hooks.projection ks)
 include valid in
 private theorem planner (input : Scanned w hooks pol m true ks t) (s : Bank) :
     Work p pol q mode w hooks m t 7 (storage w mode ks none s) := by
-  obtain ⟨_,plan,next_,ran,post⟩ := Planner.worker (m := t) (pol := pol) (v := input.rows) g.compute
+  obtain ⟨_,plan,next_,ran,post⟩ := Planner.Choice.run (m := t) (pol := pol) (v := input.rows) g.compute methods.strategy
   refine At.call g.plan (g.body.site 7) (·.set (slot mode) (plan.map Plan.value)) ran (by cases mode <;> rfl)
     (by exact Nat.le_refl 2) (restore_set (by simp) (by cases mode <;> rfl)) ?_
   cases plan with

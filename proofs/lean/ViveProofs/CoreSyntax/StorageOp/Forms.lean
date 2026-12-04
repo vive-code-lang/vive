@@ -1,0 +1,145 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.StorageOp.Family
+
+/-! Operand roles of typed storage instructions. The first word
+    chooses a family. Byte-field access and optional arguments
+    can give a verb several source forms. -/
+namespace ViveProofs.CoreSyntax.StorageOp
+
+private def family (name : String) (verbs : List String) (args : List Role) (extra : Option Role := none) : Family :=
+  ⟨name,verbs,args,extra⟩
+
+def wordOps : Section where
+  label := "storage-word-op"
+  first := family "set" [] [.place,.word]
+  more := [
+    family "clz" ["ctz"] [.place,.word],
+    family "sext" [] [.place,.word,.width],
+    family "sar" [] [.place,.word,.word,.width],
+    family "divmod" [] [.place,.place,.word,.word],
+    family "add" ["sub","mul","mulhi","and","or","xor","shl","shr"] [.place,.word,.word],
+    family "eq" ["lt","le"] [.word,.word],
+    family "select.eq" ["select.lt","select.le"] [.place,.word,.word,.word,.word]]
+
+def integerOps : Section where
+  label := "storage-integer-op"
+  first := family "int.set" ["int.cast","int.bits","int.neg"] [.place,.integer]
+  more := [
+    family "int.add" ["int.sub","int.mul","int.div","int.rem"] [.place,.integer,.integer],
+    family "int.wrap_add" ["int.wrap_sub","int.wrap_mul"] [.place,.integer,.integer],
+    family "int.and" ["int.or","int.xor","int.shift_left","int.shift_right","int.shl","int.shr"]
+      [.place,.integer,.integer],
+    family "int.eq" ["int.lt","int.le"] [.place,.integer,.integer]]
+
+def laneOps : Section where
+  label := "storage-lane-op"
+  first := family "lane.splat" ["lane.widen_lo","lane.widen_hi","lane.reduce_add"] [.place,.word,.lane]
+  more := [
+    family "lane.add" ["lane.sub","lane.mul","lane.add_sat","lane.sub_sat"]
+      [.place,.word,.word,.lane],
+    family "lane.min" ["lane.max","lane.absdiff","lane.avg","lane.avg_up"] [.place,.word,.word,.lane],
+    family "lane.shl" ["lane.shr","lane.pack","lane.dot"] [.place,.word,.word,.lane]]
+
+def floatOps : Section where
+  label := "storage-float-op"
+  first := family "fp.from_bits" ["fp.of_word"] [.place,.word]
+  more := [
+    family "fp.bits" ["fp.convert","fp.neg","fp.sqrt"] [.place,.place],
+    family "fp.add" ["fp.sub","fp.mul","fp.div"] [.place,.place,.place],
+    family "fp.fma" [] [.place,.place,.place,.place]]
+
+def dataOps : Section where
+  label := "storage-data-op"
+  first := family "clear" ["release","drop"] [.place]
+  more := [
+    family "move" ["dup"] [.place,.place],
+    family "bool-set" [] [.place,.truth],
+    family "bool-eq" ["bool-word","str-eq"] [.place,.place],
+    family "bool-xor" [] [.place,.place,.place],
+    family "u8.from_word" [] [.place,.word],
+    family "u8.to_word" [] [.place,.place],
+    family "pack" ["unpack"] [.place] (some .place),
+    family "inject" ["case"] [.place,.name] (some .place),
+    family "value.hash" ["value.eq"] [.place,.place],
+    family "value.cmp" [] [.place,.place,.place],
+    family "field" [] [.place,.place,.member],
+    family "len" [] [.place,.place],
+    family "get" [] [.place,.place,.word]]
+
+def referenceOps : Section where
+  label := "storage-reference-op"
+  first := family "borrow.place" ["read.place"] [.place,.place] (some .name)
+  more := [
+    family "ref.local" ["ref.u8","ref.word","ref.len","ref.hash"] [.place,.place],
+    family "ref.field" [] [.place,.place,.name],
+    family "ref.cmp" ["ref.eq"] [.place,.place,.place],
+    family "ref.load" [] [.place,.place,.word],
+    family "cell.new" ["cell.take","cell.borrow"] [.place,.place]]
+
+def byteOps : Section where
+  label := "storage-byte-op"
+  first := family "alloc" ["grow","owner.new","owner.grow"] [.place,.word]
+  more := [
+    family "owner.from" [] [.place] (some .word),
+    family "owner.len" ["span.len","bytes.len"] [.place,.place],
+    family "load" ["owner.load","span.load","bytes.load"] [.place,.place,.word],
+    family "store" ["owner.store","bytes.store"] [.place,.word,.word],
+    family "span.open" ["bytes.window"] [.place,.place,.word,.word],
+    family "bytes.window" [] [.place,.place,.word,.word,.word,.word,.word],
+    family "bytes.read" ["slice.read"] [.place,.place,.word,.layout],
+    family "bytes.read" [] [.place,.place,.member],
+    family "bytes.write" [] [.place,.word,.layout,.word],
+    family "bytes.write" [] [.place,.member,.word],
+    family "bytes.equal" [] [.place,.place,.place]]
+
+def arrayOps : Section where
+  label := "storage-array-op"
+  first := family "view.open" ["slice.open"] [.place,.place,.word,.word]
+  more := [
+    family "view.project" [] [.place,.place,.word] (some .name),
+    family "view.len" ["array.len","array.fill","slice.len","slice.view"] [.place,.place],
+    family "view.read" ["array.get","slice.get"] [.place,.place,.word],
+    family "view.write" ["array.exchange","slice.exchange"] [.place,.word,.place],
+    family "slice.find_byte" ["slice.rfind_byte","slice.eq_words"] [.place,.place,.place],
+    family "slice.swap" [] [.place,.word,.word],
+    family "slice.reverse" [] [.place]]
+
+def bufferOps : Section where
+  label := "storage-buffer-op"
+  first := family "buffer.init" ["buffer.reserve","buffer.shrink_to"] [.place,.word]
+  more := [
+    family "buffer.len" ["buffer.capacity","buffer.put","buffer.take","buffer.extend_from_slice"]
+      [.place,.place],
+    family "buffer.borrow" [] [.place,.place,.word],
+    family "buffer.exchange" ["buffer.repeat"] [.place,.word,.place],
+    family "buffer.swap" ["buffer.extend_within","buffer.reverse_range"] [.place,.word,.word],
+    family "buffer.copy_within" [] [.place,.word,.word,.word],
+    family "buffer.copy_from_slice" [] [.place,.word,.word,.place],
+    family "buffer.release_empty" [] [.place],
+    family "compact.open" ["compact.len","compact.close","compact.last"] [.place,.place],
+    family "compact.open" [] [.place,.place,.word],
+    family "compact.next" ["compact.next_back","compact.keep"] [.place,.place]]
+
+def slotOps : Section where
+  label := "storage-slot-op"
+  first := family "slots.prepare" ["slots.init","slots.reserve","slots.has"] [.place,.word]
+  more := [
+    family "slots.claim" ["slots.mask","slots.borrow"] [.place,.place,.word],
+    family "slots.fill" [] [.place,.place,.place],
+    family "slots.cancel" ["slots.finish","slots.len","slots.capacity"] [.place,.place],
+    family "slots.find" [] [.place,.place,.word,.word],
+    family "slots.put" ["slots.take"] [.place,.word,.place],
+    family "slots.exchange_field" [] [.place,.word,.name,.place],
+    family "slots.release_empty" [] [.place],
+    family "slots.rotate" ["slots.move_within"] [.place,.word,.word,.word],
+    family "slots.move" [] [.place,.word,.place,.word]]
+
+def moreOps := [integerOps,laneOps,floatOps,dataOps,referenceOps,byteOps,arrayOps,bufferOps,slotOps]
+
+def sections := wordOps :: moreOps
+
+def Form (ws : List String) := ∃ s ∈ sections, s.accepts ws
+
+instance : Decidable (Form ws) := by unfold Form; infer_instance
+
+end ViveProofs.CoreSyntax.StorageOp

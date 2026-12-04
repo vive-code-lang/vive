@@ -42,7 +42,42 @@ structure Lowering extends Module where
   copySymbol : String := toModule.helperSymbols "copy_bounded"
   libraryScans : Bool := true
 
+/-- An aggregate built in a private local and immediately moved to a
+    vacant result can use the result's physical home. The move still
+    transfers custody and exchanges the independent slot banks. -/
+private def Emitter.constructorHomes (e : Emitter) : Std.HashMap Nat (Nat × List Nat) := Id.run do
+  let mut homes := e.fieldHomes
+  if e.debugInfo.any (·.stepping) then return homes
+  unless e.proc.decl.args.any (fun s => !s.live && (s.ty matches .named .. | .array ..)) do return homes
+  let mut candidates := #[]
+  for ins in e.proc.code do
+    let .step op next _ := ins | continue
+    let some (tmp,fields) := (match op with
+      | .inject i _ fs | .pack i fs => some (i,fs)
+      | _ => none) | continue
+    let some (.step (.move src dst) ..) := e.proc.code[next]? | continue
+    unless src == tmp && tmp ≥ e.argumentCount && dst < e.argumentCount &&
+      !e.slots[tmp]!.live && !e.slots[dst]!.live && e.slots[tmp]!.ty == e.slots[dst]!.ty &&
+      !fields.contains dst do continue
+    candidates := candidates.push (tmp,dst)
+  if candidates.isEmpty then return homes
+  let mut shared : Std.HashSet Nat := {}
+  for (field,(root,_)) in homes do shared := (shared.insert root).insert field
+  for plan in e.recordFields do shared := (shared.insert plan.root).insertMany plan.fields
+  let mut uses := Array.replicate e.slots.size 0
+  for ins in e.proc.code do
+    let .step op .. := ins | continue
+    -- These operations can access frame slots outside the operand fold.
+    if op matches .bank _ | .protocol _ | .choice | .joinStart then return homes
+    uses := op.foldOperands uses (fun ns _ i => ns.modify i (· + 1)) fun ns a =>
+      match a with | .reg i => ns.modify i (· + 1) | .lit _ => ns
+  for (tmp,dst) in candidates do
+    if uses[tmp]! == 2 && !shared.contains tmp && !shared.contains dst then
+      homes := homes.insert tmp (dst,[])
+  return homes
+
 def Lowering.emitter (l : Lowering) (frame : Optimizer.Workers.Frame) : Emitter :=
-  {toModule := l.toModule, toFrame := frame, libraryScans := l.libraryScans, copySymbol := l.copySymbol}
+  let e : Emitter := {toModule := l.toModule, toFrame := frame, libraryScans := l.libraryScans, copySymbol := l.copySymbol}
+  {e with fieldHomes := e.constructorHomes}
 
 end Vive.Core.Native
