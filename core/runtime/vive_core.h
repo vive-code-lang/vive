@@ -262,12 +262,33 @@ static inline uint64_t vv_word_max(uint64_t x, uint64_t y) {
 #ifndef __cplusplus
 #include "allocation.h"
 
+/* Optional alignment for whole blocks of fresh, uninitialized storage.
+   Existing allocations retain ordinary realloc semantics. */
+#if defined(VIVE_PAYLOAD_ALIGNMENT) && !defined(VV_MALLOC) && !defined(VV_CALLOC) && \
+    !defined(VV_REALLOC) && !defined(VV_FREE) && !defined(VV_OVERWRITE_ALLOC)
+_Static_assert(VIVE_PAYLOAD_ALIGNMENT > 0 && VIVE_PAYLOAD_ALIGNMENT <= SIZE_MAX &&
+               (VIVE_PAYLOAD_ALIGNMENT & (VIVE_PAYLOAD_ALIGNMENT - 1)) == 0,
+               "VIVE_PAYLOAD_ALIGNMENT must be a positive power of two");
+static inline void *vv_payload_alloc(size_t bytes) {
+    const size_t alignment = VIVE_PAYLOAD_ALIGNMENT;
+    if (alignment > alignof(max_align_t) && bytes % alignment == 0)
+        return aligned_alloc(alignment, bytes);
+    return malloc(bytes);
+}
+static inline void *vv_payload_reserve(void *data, size_t bytes) {
+    return data ? realloc(data, bytes) : vv_payload_alloc(bytes);
+}
+#else
+#define vv_payload_alloc VV_MALLOC
+#define vv_payload_reserve VV_REALLOC
+#endif
+
 /* Untimed tests can supply allocators with the same signatures as libc. */
 /* Custom allocators retain their zero-allocation hook unless they explicitly
    supply an equivalent allocation attempt for a completely overwritten owner. */
 #ifndef VV_OVERWRITE_ALLOC
 #if !defined(VV_MALLOC) && !defined(VV_CALLOC)
-#define VV_OVERWRITE_ALLOC(n, s) malloc((n) * (s))
+#define VV_OVERWRITE_ALLOC(n, s) vv_payload_alloc((n) * (s))
 #else
 #define VV_OVERWRITE_ALLOC(n, s) VV_CALLOC((n), (s))
 #endif
@@ -466,6 +487,30 @@ static inline bool vv_loop_span(uint64_t count, uint64_t extent, uint64_t width,
     return !step || count - 1 <= (down ? first : extent - first - width) / step;
 }
 
+/* The element has no padding and every byte is initialized. Use a byte
+   fill only if the compiler can fold the comparison. Otherwise retain
+   the original typed stores, with no scan of a dynamic value. */
+static inline int vv_fill_byte(const void *src, size_t width) {
+#if VV_HAS_BUILTIN(__builtin_constant_p)
+    const unsigned char *p = (const unsigned char *)src;
+    const unsigned char byte = p[0];
+    const uint64_t pattern = (UINT64_MAX / UINT8_MAX) * byte;
+    uint64_t diff = 0;
+    for (; width > sizeof pattern; p += sizeof pattern, width -= sizeof pattern) {
+        uint64_t word;
+        (memcpy)(&word, p, sizeof word);
+        diff |= word ^ pattern;
+    }
+    uint64_t tail = pattern;
+    (memcpy)(&tail, p, width);
+    bool uniform = (diff | (tail ^ pattern)) == 0;
+    return __builtin_constant_p(uniform) && uniform ? byte : -1;
+#else
+    (void)src; (void)width;
+    return -1;
+#endif
+}
+
 /* With width <= n <= 2*width, the two fixed-size transfers cover every byte.
    The source and destination are disjoint. Overlapping writes copy the same bytes. */
 static inline void vv_copy_ends(uint8_t *dst, const uint8_t *src, size_t n, size_t width) {
@@ -584,7 +629,7 @@ static inline bool vv_owner_from(vv_owner *out, const uint64_t *words, size_t co
     if (count) {
         if (count > SIZE_MAX / sizeof(*data)) return false;
         size_t bytes = count * sizeof(*data);
-        data = (uint64_t *)vv_allocation_result(VV_MALLOC(bytes));
+        data = (uint64_t *)vv_allocation_result(vv_payload_alloc(bytes));
         if (!data) return false;
         vv_copy_disjoint_elements(data, words, count, sizeof *words);
     }
@@ -625,7 +670,7 @@ static inline bool vv_owner_grow(vv_owner *owner, uint64_t words) {
 static inline bool vv_buffer_reserve(vv_buffer *buf, uint64_t count, size_t elem_size) {
     if (count <= buf->cap) return true;
     if (count > SIZE_MAX / elem_size) return false;
-    void *data = vv_allocation_result(VV_REALLOC(buf->data, (size_t)count * elem_size));
+    void *data = vv_allocation_result(vv_payload_reserve(buf->data, (size_t)count * elem_size));
     if (!data) return false;
     buf->data = data;
     buf->cap = (size_t)count;

@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.359 / contract 372.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `871cbd94e5e2b370a7d07ea5bf44e07d7194d618`.
+> **Paired edition 0.1-draft.360 / contract 373.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `305d989f1587d3adbd7ea896b248fa1590a96a8f`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -969,9 +969,11 @@ A live record or a shared reference to it can supply a `word` field. For example
 
 An ordinary call takes field snapshots before transferring its inputs. In `call consume sample sample.key out ?`, the callee receives the key and may consume `sample`. A direct field argument requires the receiving word parameter to preserve its value on both ordinary exits. To capture a change, use `sample.key => dst`. The callee then works on a private word, and only success publishes it into `dst`. [Retained field value](examples/scalar-field-snapshot.vive) · [Private field rejection](examples/scalar-field-private.vive)
 
-In a scalar `set` or ordinary call input, `name.extent` can refer to a local record field or to a named byte layout's declared size. If only one receiver is present, Core uses it. If the same name belongs to both, Core reports an ambiguity at that expression. Rename the local to use both, or use `ref.field` followed by `ref.word` to read the record explicitly. Byte-layout offsets in `bytes.read` and `bytes.write` retain their ordinary layout lookup. [Ambiguous extent](examples/scalar-field-extent-clash.vive)
+In a scalar `set` or a direct call input (ordinary, restricted, isolated or tail), `name.extent` can refer to a local record field or to a named byte layout's declared size. If only one receiver is present, Core uses it. If the same name belongs to both, Core reports an ambiguity at that expression. Rename the local to use both, or use `ref.field` followed by `ref.word` to read the record explicitly. Byte-layout offsets in `bytes.read` and `bytes.write` retain their ordinary layout lookup. [Ambiguous extent](examples/scalar-field-extent-clash.vive)
 
 An ordinary call can pass a live word or a word literal as `input => result`. Each such argument receives a private word initialized before the call. On success, the final value of that word is assigned to `result`. On refusal this assignment is skipped, so a vacant result can stay vacant. Other arguments have their usual effects on either exit. Each named result destination must be distinct within the call. For example, `call weights cursor => weight ?` looks up a weight while preserving the cursor for the next iteration.
+
+For layout inference, `input => result` occupies one argument position. In `call use key => result scratch ?`, `scratch` receives the second formal’s type. The same grouping determines which input a named effect permits and where the emitted call reads it.
 
 An ordinary call may name the same continuation for both results with
 `call f args -> joined`. It has the same two edges as `-> joined joined`.
@@ -1295,6 +1297,8 @@ For a borrowed `mutview<T>` with a declared order, `view_sort_unstable(edit rows
 The [sort reader](../../proofs/lean/ViveProofs/Libraries/IndexedSort.lean) derives the declared key fields from the selected nominal type and checks their generated comparators. For a backed view of representable length and a certified comparator, sorting succeeds exactly when the view has at most one element or all its elements can be decoded. Both outcomes preserve a permutation of the complete decoded values and the positions of malformed elements. The result is ordered on success. For `order_rows` the key is the pair `(page, line)`, and the restricted `stamp` travels with its record. The byte-view caller first checks capacity and alignment. These guarantees apply to the expanded source and callable Reference execution. [Record client](../tests/integration/object_views/access.vive)
 
 The [cached-key slice helpers](../std/slice_stable_by.vive) bind `cache_key<P,T,K:ord>`. Projection runs at most once per resident; a child of length zero or one requires none. `slice_sort_by_cached_key` uses normally disposable keys. `slice_sort_by_cached_key_with_settlement` instead binds `settle_cached_key<P,K:ord>` to a procedure that consumes its key on both ordinary exits. It settles every acquired key even if one settlement refuses. Both variants finish key disposal or settlement before the first resident moves. Projection, scratch-allocation and settlement refusal preserve the original child and encounter order. These are ordinary library calls under the existing static binding, borrow and outcome rules. The key needs borrowed ordering, without a structural-key requirement. [Independent Rust, ownership and allocation checks](../bench/slice-bound-sort/README.md)
+
+The generic planner’s Reference theorem starts with a valid typed window, a checked ordering of its keys and a terminating projection method that preserves the policy and borrowed resident. The projection may change memory. The result records one call for each visited resident, stopping on refusal. With settlement, a terminating method consumes every acquired key in reverse order, including after an earlier decline. Successful sorting uses the keys in that history and preserves tie order. A relation identifying a fixed key order on residents transfers the result to that order. [Generic planner and settlement](../../proofs/lean/ViveProofs/Libraries/Resident/Cached.lean)
 
 #### Vectors, deques, lists and heaps
 
@@ -2816,6 +2820,8 @@ The `selectedExecution` comparison starts with the linked Core graph. It follows
 
 `serviceWorker` interprets the worker parsed from the issued C unit together with its reporting entry. With observation enabled, a completed launch has the same decoded report and process status as the Reference result. The proof uses portable preprocessing, successful launch preflight and pthread creation, and the modeled little-endian LP64 helpers with available in-range storage. `workerSchedule` reports the checked selector class. `stock` compares the stock turns at 100,000 Reference ticks and C labels, with the same completed result for larger C budgets. `any-selector` covers every native selector at the checked budget. `all-orders` proves correctness of every finite return, with eventual return or quiescence under recurrent selection. `promptTurns` bounds prompt selectors for those certificates. A public-budget exhaustion with an `all-orders` certificate proves permanent nonreturn. [Worker invocation](../Vive/Compiler/Service/Worker/Invocation.lean) · [Schedules](../Vive/Compiler/Service/Worker/Orders.lean)
 
+Each comparison uses the same launch options, including the selected bank or epoch denial. Native turns may issue private identities in a different order. A checked response identifies the original stock report for those options. For `all-orders`, recurrence supplies eventual progress, while finite return agreement and permanent nonreturn hold for every selector.
+
 Callable permission is checked on the linked workers. A Reference host then runs its original linked graph with the original engine, policy and fuel. Any reached protocol primitive uses the declared grants and protocol world. Service entry and `--observe` have their own fresh-grant checks. `Pipeline.public` compares denials and completions from independently interpreted source behavior with the prepared graph, given matched preflights and typed inputs. [Preflight](../Vive/Core/Reference/Callable.lean) · [Public comparison](../../proofs/lean/ViveProofs/Optimization/Pipeline.lean)
 
 `scheduleOptions` identifies the options for which the comparison holds. If the source uses the scheduler and the prepared graph executes serially, the reader can combine a comparison of both scheduled graphs with a proof of serial replay for the prepared worker. At certain entries this relies on the default scheduler allocation settings and a fresh bank epoch, in which case the report gives `default`. The `arbitrary` cases quantify over all common scheduler options. Each case supports the callable theorem at its actual default options, subject to the two capability checks. [Option scope](../Vive/Compiler/Optimization/Selected/Bridge.lean) · [Comparison of the engines](../../proofs/lean/ViveProofs/Optimization/Selected.lean) · [Prepared replay](../../proofs/lean/ViveProofs/Concurrency/Bridge.lean)
@@ -3181,10 +3187,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/871cbd94e5e2b370a7d07ea5bf44e07d7194d618/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/305d989f1587d3adbd7ea896b248fa1590a96a8f/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 871cbd94e5e2b370a7d07ea5bf44e07d7194d618:core/Vive/Core/Check.lean
+git show 305d989f1587d3adbd7ea896b248fa1590a96a8f:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

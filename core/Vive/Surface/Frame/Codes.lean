@@ -5,9 +5,18 @@ import Vive.Core.WordLiteral
 
 namespace Vive.Surface.Frame
 
+inductive CodeGroup.Attributes where
+  | source (rows : Thunk Source.Declaration)
+  | compiled (rows : Source.Declaration)
+
+def CodeGroup.Attributes.declaration : CodeGroup.Attributes → Source.Declaration
+  | .source d => d.get
+  | .compiled d => d
+
 structure CodeGroup where
   byName : Std.HashMap String Nat
   members : Array (String × Nat)
+  attributes : Option CodeGroup.Attributes := none
   deriving Inhabited
 
 structure CodeGroup.Builder where
@@ -43,7 +52,7 @@ def CodeGroup.Builder.row (family : String) (b : Builder) (line : Source.Line) :
 def CodeGroup.read (header : Source.Line) (body : Array Source.Line) : Except String CodeGroup := do
   let b ← body.foldlM (CodeGroup.Builder.row header.words[1]!) {}
   if b.members.isEmpty then header.problem s!"empty code family '{header.words[1]!}'"
-  return ⟨b.byName,b.members⟩
+  return ⟨b.byName,b.members,none⟩
 
 /-- Export resolved values so clients need no numbering rules. -/
 def CodeGroup.header (group : CodeGroup) (d : Source.Declaration) : Source.Declaration :=
@@ -62,6 +71,13 @@ structure Codes where
   indirect : Option (String → Option CodeGroup) := none
   deriving Inhabited
 
+/-- Remap expanded source rows only when a consumer binds their columns. -/
+def Codes.mapOrigins (codes : Codes) (locate : Source.Declaration → Source.Declaration) : Codes :=
+  {codes with direct := codes.direct.map fun _ group =>
+    match group.attributes with
+    | some (.source d) => {group with attributes := some (.source (d.map locate))}
+    | _ => group}
+
 def Codes.group? (codes : Codes) (name : String) : Option CodeGroup :=
   codes.direct[name]? <|> codes.indirect.bind (· name)
 
@@ -78,12 +94,14 @@ def Codes.checkHeader (line : Source.Line) (name : String) (options : List Strin
       line.problem "expected a C macro name starting with VIVE_CODES_"
   | _ => line.problem "expected codes NAME [c VIVE_CODES_NAME]"
 
-/-- Keep the ordered names in the source vocabulary. Only ordinal literals
-    enter procedure bodies. -/
-def Codes.declare (codes : Codes) (d : Source.Declaration) : Except String (Codes × CodeGroup) := do
+/-- Keep member order and any column data together through imports.
+    A qualified member reference still resolves to its ordinal. -/
+def Codes.declare (codes : Codes) (d : Source.Declaration) (attrs : Option CodeGroup.Attributes := none) :
+    Except String (Codes × CodeGroup) := do
   let "codes" :: name :: options := d.header.words | d.header.problem "expected a code family name"
   Codes.checkHeader d.header name options
   let group ← CodeGroup.read d.header d.body
+  let group := match attrs with | none => group | some a => {group with attributes := some a}
   return ({codes with direct := codes.direct.insert name group},group)
 
 def Codes.add (codes : Codes) (d : Source.Declaration) : Except String Codes := do

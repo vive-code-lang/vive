@@ -8,7 +8,6 @@ namespace ViveProofs.Cost.Cache
 
 open Vive.Core Admission
 open Vive.Compiler.Package (Product MemberReads AdmissionReport DescribeMember packageMemo admissionProgram publishRow admit)
-open Packages.Publication (Snapshot Consumer consume)
 
 def result (p : Product) : AdmissionReport := {p.toAdmissionReport with checked := [],reused := []}
 
@@ -18,12 +17,6 @@ private theorem common {x : Result α} {f g : α → Result β} {see : β → γ
   cases x with
   | error _ => rfl
   | ok a => exact same a rfl
-
-private theorem returned (memo : Memo) (finish : Consumer (Result Product)) :
-    (do let r ← checkPackage prog env memo finish; r) =
-      (checkPackage prog env memo Snapshot.mk >>= Snapshot.consume finish) := by
-  rw [consume finish]
-  cases checkPackage prog env memo Snapshot.mk <;> rfl
 
 private theorem names {rs ts : List Row} (h : rs.map report = ts.map report) :
     rs.map (·.member.signature.name) = ts.map (·.member.signature.name) := by
@@ -62,12 +55,12 @@ theorem replay (h : Eligible r prev) (f : Refine) :
     rw [decls,dep]
     rfl
   dsimp only
-  rw [returned,returned,map_bind,map_bind]
+  rw [map_bind,map_bind]
   apply follow (snapshot (h.valid context_) f)
-  rintro ⟨checked_,req,rs,slices⟩ ⟨_,_,ts,_⟩ eq
+  rintro ⟨checked_,selected,req,rs,slices⟩ ⟨_,_,_,ts,_⟩ eq
   simp only [unmarked,Snapshot.mk.injEq] at eq
-  obtain ⟨rfl,rfl,same,rfl⟩ := eq
-  dsimp only [Snapshot.consume]
+  obtain ⟨rfl,rfl,rfl,same,rfl⟩ := eq
+  dsimp only
   rw [names same]
   apply common
   intro describe _

@@ -13,7 +13,7 @@ import ViveProofs.CoreSyntax.Protocol.Resolve
 import ViveProofs.CoreSyntax.Linked.LibraryOrigin
 import ViveProofs.CoreSyntax.Layouts.Cuts
 import ViveProofs.CoreSyntax.Protocol.Cut
-import ViveProofs.CoreSyntax.Linked.CapturedPolicy
+import ViveProofs.CoreSyntax.Linked.FileWorker
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
 import ViveProofs.CoreSyntax.Body.Position
@@ -242,6 +242,10 @@ assigned PC in the worker supplied to configuration. Its `PolicySite`
 records the same source address and each operand after frame expansion,
 byte-layout resolution, and scalar staging. `PolicySite.read` and
 `policy_eq` tie the selected limit to the metadata at that PC.
+`Linked.fromFiles_physical` pairs each worker with its original declaration.
+`FileWorker.tokens` recovers the Unicode sentence at its physical row,
+`target` and `initial` preserve every direct-call argument across imports,
+and `policy` follows an original restricted call through those substitutions.
 
 `Call.Permissions.limit_iff` gives the exact effect, operand and field
 selection of every restricted call. `reparse` preserves the policy under

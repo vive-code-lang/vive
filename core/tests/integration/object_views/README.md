@@ -9,7 +9,23 @@ proc project<T> in data:mutbytes first:word count:word out?:mutview<T>@data ok =
 end
 ```
 
-`first` is a **byte offset** and `count` is an **element count**. The region must fit. If it is nonempty, the address `base + first` must satisfy the alignment of `T`. The mutable view requires exclusive access. While it is live, the parent cannot read or write the borrowed bytes.
+For a byte parent, `first` is a **byte offset** and `count` is an **element count**. The region must fit. If it is nonempty, the address `base + first` must satisfy the alignment of `T`. The mutable view requires exclusive access. While it is live, the parent cannot read or write the borrowed bytes.
+
+With a `view<T>` or `mutview<T>` parent, `view.open` takes both `first`
+and `count` in **elements of T**. A fresh Surface local inherits the
+parent’s type and access. Declare a `view<T>` child explicitly to borrow
+read-only from a mutable parent. An empty child can start at the end.
+Use `slice.open` for a `slice<T>` parent. Its child also inherits the parent’s type.
+
+[`copy_frames`](access.vive) checks both ranges before the first write.
+An invalid range leaves the destination unchanged.
+
+```vive
+slice.open input source first count ?
+view.open output rows dest count ?
+for i in 0..count
+  output[i] = input[i]
+```
 
 A read-only helper can accept the whole view. For example, `touch` passes
 its `mutview<Entry>` to `row_stamp(rows:view<Entry>, index:word)` in
