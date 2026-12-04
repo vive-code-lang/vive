@@ -45,6 +45,16 @@ theorem writes (xs : List Assignment) : assign b (f.store s) xs = (assign a s xs
       rw [f.set,ih]
       rfl
 
+theorem extraction (run_ : extract a s i tag dst yes no = some (l,r)) :
+    extract b (f.store s) i tag dst yes no = some (l,f.store r) := by
+  obtain ⟨v,test,next_⟩ := Option.bind_eq_some.mp run_
+  simp only [extract,h.compare test]
+  cases v
+  · obtain ⟨_,ok,got⟩ := Option.bind_eq_some.mp next_
+    cases got; simp [ok]
+  · obtain ⟨_,ok,got⟩ := Option.bind_eq_some.mp next_
+    cases got; simp [h.writes,ok]
+
 end Preserves
 
 end Vive.C.Callback.Workers

@@ -9,32 +9,8 @@ open Joined (Side Phase Journal)
 open Native (Recipe Keys notes)
 variable {p : Core.Checked} {nodes : List (Node p)} {x : Keys} {t : Timer p}
 
-theorem Timer.again (v : Timer p) : (v.set s n).set s k = v.set s k := by
-  unfold Timer.set
-  congr 1
-  funext side
-  split <;> simp_all
-
-theorem Timer.self (v : Timer p) : v.set s (v.wait_ s) = v := by
-  cases v
-  unfold Timer.set
-  congr 1
-  funext side
-  split <;> simp_all
-
-theorem Action.direct (one : Action cfg seed t side u rs) : Tour cfg seed t [index side] rs u := by
-  have chosen : t.choose (priority (index side)) = side := by rw [choice_eq,t.chose one.active]
-  have step_ : Action cfg seed t (t.choose (priority (index side))) u rs := by rw [chosen]; exact one
-  simpa using Tour.next step_ .nil
-
-theorem flush (t : Timer p) (s : Side) : Tour cfg seed t (List.replicate (t.wait_ s) (index s)) [] (t.set s 0) := by
-  generalize h : t.wait_ s = n
-  induction n generalizing t with
-  | zero => rw [←h,Timer.self,h]; exact .nil
-  | succ k ih =>
-    have one := (Action.local_ (cfg := cfg) (seed := seed) h).direct
-    have rest := ih (t.set s k) (by simp)
-    simpa [Timer.again,List.replicate_succ] using one.append rest
+theorem flush (t : Timer p) (s : Side) : Tour cfg seed t (List.replicate (t.wait_ s) (index s)) [] (t.set s 0) :=
+  Play.flush t s
 
 private theorem settled (graph : Closed cfg seed last nodes) (mem : t.node ∈ nodes) (phase : t.phase = .done) :
     ∃ ticks u, Tour cfg seed t ticks [] u ∧ Arrived u last := by
@@ -53,7 +29,7 @@ private theorem call (graph : Closed cfg seed last nodes) (mem : t.node ∈ node
   let at_ := t.set side 0
   have same : at_.node ∈ nodes := mem
   obtain ⟨z,took,_⟩ := graph.call same turn
-  have dispatch := (Action.event (t := at_) (side := side) (by simp [at_]) turn took).direct
+  have dispatch := (Move.event (rules := rulesFor p cfg seed) (t := at_) (side := side) (by simp [at_]) turn took).direct
   exact ⟨_,_,_,(flush t side).append dispatch,rfl,rfl⟩
 
 private theorem replay (graph : Closed cfg seed last nodes) (story : Journal (x.pair cfg) seed a xs)

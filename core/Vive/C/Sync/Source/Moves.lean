@@ -51,11 +51,6 @@ theorem Closed.available (s : Closed cfg seed last nodes) (mem : t.node ∈ node
       obtain ⟨z,take,_⟩ := s.call mem op
       exact ⟨_,_,.event timer op take⟩
 
-theorem Action.active (act : Action cfg seed t side u rs) : t.stopped side = false := by
-  cases act with
-  | local_ count => simp [Timer.stopped,count]
-  | @event r phase z count _ _ => rw [Timer.stopped,z.open_]; simp [Segments.Head.stopped]
-
 theorem Action.stays (act : Action cfg seed t side u rs) (s : Closed cfg seed last nodes) (mem : t.node ∈ nodes) :
     u.node ∈ nodes := by
   cases act with
@@ -69,7 +64,7 @@ theorem Tour.stays (tour : Tour cfg seed t ticks rs u) (s : Closed cfg seed last
     u.node ∈ nodes := by
   induction tour with
   | nil => exact mem
-  | next a _ ih => exact ih (a.stays s mem)
+  | next a _ ih => exact ih (Action.stays a s mem)
 
 def Arrived (t : Timer p) (last : Last) :=
   t.node.phase = .done ∧ t.node.team = last.team p ∧ t.wait_ .left = 0 ∧ t.wait_ .right = 0
@@ -80,7 +75,7 @@ theorem Closed.arrived (s : Closed cfg seed last nodes) (mem : t.node ∈ nodes)
   unfold finished at stop
   split at stop
   · exact ⟨by assumption,stop,done_.1.1,done_.2.1⟩
-  · simp only [Timer.top,Team.at] at done_
+  · simp only [Timer.top,Joined.Network.Team.at] at done_
     simp [done_.1.2,done_.2.2] at stop
 
 end Vive.C.Sync.Source
