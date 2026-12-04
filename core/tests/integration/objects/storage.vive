@@ -315,3 +315,33 @@ fn repeat_sample(count bits:word) -> result:word
   fp.bits observed value
   drop samples
   return observed
+
+record Label repr C tag:u8 cost:word derive copy forget
+
+private fn price(edit window:mutview<Label>, accept)
+  if window.len != 0
+    window[0].cost = 10
+  guard accept
+
+private fn change_range(edit all:mutview<Label>, first count accept)
+  let window:mutview<Label>
+  view.open window all first count ?
+  price(edit window, accept)?
+
+private fn visible_count<T>(items:view<T>) -> n:word
+  return items.len
+
+fn loan_items(first count accept) -> total
+  let items:buffer<Label>
+  seed = Label(7, 3)
+  buffer.repeat items 3 seed ?
+  on fail drop(items)
+  accepted = 0
+  if try change_range(items, first, count, accept)
+    accepted = 100
+  size = visible_count(items)?
+  guard items.capacity == 3 && size == 3
+  guard items[0].cost == 3 && items[2].cost == 3
+  guard items[1].tag == 7
+  total = accepted + items[1].cost
+  drop items

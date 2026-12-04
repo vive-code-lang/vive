@@ -29,7 +29,7 @@ theorem Route.length {read : Lookup} (h : Route read base dst pc ops) : dst + op
   induction h <;> simp only [List.length_cons,List.length_nil] <;> omega
 
 def returnOp? (p : Plan) (i : Nat) : Option Op :=
-  p.lenders[i]?.map fun root => restore i root p.slots[root]!.ty p.slots[i]!.ty
+  p.lenders[i]?.map fun root => restore i root p.slots[i]!.ty
 
 def returns (p : Plan) (loans : List Nat) :=
   if p.lenders.isEmpty then [] else (loans.filterMap (returnOp? p)).reverse

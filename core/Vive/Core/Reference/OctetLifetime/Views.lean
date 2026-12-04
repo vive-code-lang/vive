@@ -24,7 +24,7 @@ theorem Session.prepared (session : Session p post base f ks m) (member : i ∈ 
     cases kind : elements? f.proc i with
     | none => simpa [physical,kind]
     | some a =>
-      have scaled := Nat.mul_le_mul_right (ObjectShape.scalar a.2).layout.size inside
+      have scaled := Nat.mul_le_mul_right (a.1.element a.2).layout.size inside
       simp only [physical,kind,Option.elim_some,Nat.add_mul] at offset scaled ⊢
       omega
   obtain ⟨data,read,len⟩ := backed

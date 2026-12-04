@@ -97,17 +97,36 @@ theorem State.objects (h : State g s) (shape : Typing.Object g op)
     obtain ⟨_,_,_,saved⟩ := ElementLoan.restored run
     cases edit
     · rw [show out.slots = s from saved]; exact h.values
-    obtain ⟨len,rfl,_,_,_,read,slots⟩ := saved
+    obtain ⟨_,_,_,read,slots⟩ := saved
     rw [slots]
     apply h.values.put
-    obtain ⟨_,extent,owned⟩ := Ty.elementLoan_exclusive shape.1 shape.2.symm
-    cases LoanExtent.fixed.inj extent
+    obtain ⟨owned,exclusive⟩ := Ty.elementLoan_exclusive shape.1 shape.2.symm
     rw [owned]
-    apply decoded _ read
-    have good := (Ty.elementLoan_spec shape.1).2.2
-    simp [ObjectShape.describes]
-    rw [ObjectShape.bytePlain.eq_def] at good
-    cases t <;> first | rfl | contradiction
+    cases n with
+    | slice => contradiction
+    | fixed len =>
+      apply decoded _ read
+      have good := (Ty.elementLoan_spec shape.1).2.2
+      simp [LoanExtent.sourceType,ObjectShape.describes]
+      simp only [LoanExtent.element,ObjectShape.plain] at good
+      rw [ObjectShape.bytePlain.eq_def] at good
+      cases t <;> first | rfl | contradiction
+    | buffer layout =>
+      obtain ⟨cap,xs,ys,_,decodedRows,rfl⟩ := ElementLoan.buffer_restored read
+      have item := ObjectShape.ofType_describes (Ty.elementLoan_buffer shape.1).2
+      have ok : Valid g.records (.array xs.size t) (.record ys) :=
+        decoded (by simp [ObjectShape.describes,item]) decodedRows
+      refine .mk True.intro (.buffer ?_)
+      have rows := ok.children
+      change Contents _ (.product (List.replicate xs.size t)) _ at rows
+      intro value hit
+      obtain ⟨i,idx⟩ := List.mem_iff_getElem?.mp (by simpa using hit : value ∈ ys)
+      have bound := (List.getElem?_eq_some_iff.mp idx).1
+      have width : xs.size = ys.length := by
+        cases rows with
+        | plain => contradiction
+        | product width _ => simpa using width
+      exact rows.field (by simp [width,bound]) idx
   case write d _ _ _ | lend d _ _ _ | view d _ _ _ _ | project d _ _ _ =>
     have bare : relevant g.records (g.ty d) = false := by
       first

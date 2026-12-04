@@ -9,8 +9,8 @@ open Vive.Core Check.LoanLiveness
 inductive Release (p : Plan) (loc : String) : Row → Prop where
   | end_ (mask : Nat) :
       Release p loc (.step (.endLoans (p.locals.filter mask.testBit)) 0 0,endLine p loc (p.locals.filter mask.testBit))
-  | returned (i root : Nat) (found : p.lenders[i]? = some root) :
-      Release p loc (.step (restore i root p.slots[root]!.ty p.slots[i]!.ty) 0 0,returnLine p loc i root)
+  | returned (i : Nat) (root : Lender) (found : p.lenders[i]? = some root) :
+      Release p loc (.step (restore i root p.slots[i]!.ty) 0 0,returnLine p loc i root)
 
 theorem Release.location (h : Release p loc item) : item.2.location = loc := by cases h <;> rfl
 

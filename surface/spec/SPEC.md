@@ -383,7 +383,9 @@ An inline array supports `batch.entries[i].row.on = batch.entries[j].row.on`. Th
 
 A logical buffer element supports the same field paths through a checked callback. In `groups[index].samples[i] = mark_group(edit groups, edit index)?` the two indices are evaluated before the call. The editor opens the current resident at the saved index, checks the inner index and writes the selected sample. Other changes the call made to the group persist. On a read, evaluating an inner index that edits the group uses a snapshot of the enclosing array. A stored buffer field can be reached through its owning record. [Buffer examples](../../core/tests/integration/objects/storage.vive) · [Callback rules](../../core/spec/SPEC.md#vc-004)
 
-A procedure can edit a resident or several of its fields in a single call. In `insert(edit store[i].values, edit store[i].edits, item)?`, the first indexed edit captures `i` as the arguments are evaluated from left to right. A single selection may compute its index. Multiple selections MUST use the same store and either the same index name or equal integer literals. The ordinary rules for conflicting accesses still apply. After evaluating the arguments, a private worker opens that resident with [`edit.call`](../../core/spec/SPEC.md#editing-and-forwarding-a-mutable-child) and passes the selected places to the callee. Each live input must remain live on both ordinary exits. Fresh outputs are available only on success.
+A call can edit one resident per store. For example, `insert(edit store[i].values, edit store[i].edits, item)?` selects two fields of one resident. `pair(edit a[i].left, edit b[j].right)?` selects a field from each of two stores. Arguments evaluate from left to right. The first selection of each store captures its index. A single selection may compute the index. Repeated selections of that store MUST use the same index name or equal integer literals. The ordinary rules for conflicting accesses still apply.
+
+After evaluating the arguments, private workers open the residents in order of first selection with [`edit.call`](../../core/spec/SPEC.md#editing-and-forwarding-a-mutable-child). A failed selection restores the earlier residents without calling the callee. Once the callee runs, each resident retains its edits on either ordinary exit. Each live input must remain live on both ordinary exits. Fresh outputs are available only on success.
 
 A storage place exposes its element count as `.len`. Growable buffers and sparse slots also expose `.capacity` in elements. The receiver's checked type chooses the operation. A type alias such as `type Backing<T> = slots<T>` therefore has both properties. A record with fields named `len` or `capacity` reads its declared fields. After moving `b.left.spare`, the disjoint fields `b.left.len` and `b.left.capacity` remain available. A mutable slice child reports its own window length. The same property expression applies to a borrowed buffer or sparse store and to a store opened from a record. A nested selection such as `drain.entries.cells.len` measures the resident store. An expression such as `&entry.state.key` borrows the original key. Inside `with edit`, a nested path starts at the opened field. Core checks visibility and loan origin for the entire path.
 
@@ -2336,6 +2338,16 @@ byte and typed view inputs can also borrow the entire field. To edit
 the parent in the same call, first take a snapshot with
 `saved = rows[i].samples` and lend `saved`.
 [Examples](../../core/tests/integration/object_providers/provider.vive)
+
+For a directly held `buffer<T>`, pass `items` to a `view<T>` input
+or `edit items` to an `edit rows:mutview<T>` input. The call borrows
+the initialized elements. Every scalar leaf of `T` must admit all bit
+patterns. Nested arrays and ordinary `repr C` products can include
+padding. To operate on a subrange, open `view.open window rows first
+count ?` in the worker and pass `edit window` to the next call.
+Bounds count elements. The loan cannot escape, and writes completed
+before an ordinary refusal remain visible.
+[Edit a range of records](../../core/tests/integration/objects/storage.vive)
 
 A reader that takes `view<T>` can also accept a whole `slice<T>` when
 the scalar `T` admits every bit pattern. The call infers `T` from the

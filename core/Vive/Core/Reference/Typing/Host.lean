@@ -81,15 +81,20 @@ theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
     obtain ⟨_,_,_,saved⟩ := ElementLoan.restored ran
     cases edit
     · rw [show out.slots = s from saved]; exact st
-    obtain ⟨len,rfl,_,_,_,read,slots⟩ := saved
+    obtain ⟨_,_,_,read,slots⟩ := saved
     rw [slots]
     have held : Holds f src true := (reads.2.1 (.write,src) List.mem_cons_self).1
     apply st.describes.realizes (args := #[])
     apply st.facts.update (live_fact held)
-    obtain ⟨_,eq,root⟩ := Ty.elementLoan_exclusive shape.1 shape.2.symm
-    cases LoanExtent.fixed.inj eq
+    obtain ⟨root,exclusive⟩ := Ty.elementLoan_exclusive shape.1 shape.2.symm
     rw [root]
-    exact FrameOccupancy.Composition.readArray_typed read
+    cases n with
+    | fixed _ => exact FrameOccupancy.Composition.readArray_typed read
+    | slice => contradiction
+    | buffer obj =>
+      obtain ⟨_,_,_,_,decoded,rfl⟩ := ElementLoan.buffer_restored read
+      exact FrameOccupancy.Composition.readBuffer_typed
+        (ObjectShape.ofType_describes (Ty.elementLoan_buffer shape.1).2) decoded
   case fill d src n =>
     obtain ⟨v, held, done⟩ := Result.bind_ok ran
     cases done

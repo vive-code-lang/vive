@@ -36,7 +36,7 @@ theorem Physical.lexical (names : Names s) (env : NominalNames rs) (h : Physical
   Physical.lexical_on (names.on _) env h
 
 def Ordinary (rs : List Record) (s : OperandScope) (ws : List String) (op : Op) :=
-  Physical rs s ws op ∨ Generated.Meaning s ws op
+  Physical rs s ws op ∨ Generated.Meaning rs s ws op
 
 theorem Ordinary.read (h : Ordinary p.records s ws op) : resolveOp p s ws = .ok op :=
   h.elim Physical.read Generated.read

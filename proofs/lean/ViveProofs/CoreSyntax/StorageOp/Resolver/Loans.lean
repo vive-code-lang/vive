@@ -14,7 +14,7 @@ private theorem refused (h : Tag k) : resolveKeyOrWordOp p s (k::args) = .ok op 
   obtain ⟨_,_,e,t⟩ := Key.tagged yes
   cases e; exact h.facts.2.1 t
 
-theorem checked_iff (h : Tag k) : resolveOp p s (k::args) = .ok op ↔ Meaning s (k::args) op := by
+theorem checked_iff (h : Tag k) : resolveOp p s (k::args) = .ok op ↔ Meaning p.records s (k::args) op := by
   rw [h.facts.1.ordinary]
   select_cases Meaning via Meaning.match_1 with h on k
   all_goals try rw [refused h]
@@ -24,7 +24,7 @@ theorem checked_iff (h : Tag k) : resolveOp p s (k::args) = .ok op ↔ Meaning s
     SystemOp.Place,pure,Except.pure,Except.ok.injEq,exists_and_left]
   all_goals first | rfl | simp
 
-theorem read (h : Meaning s ws op) : resolveOp p s ws = .ok op := by
+theorem read (h : Meaning p.records s ws op) : resolveOp p s ws = .ok op := by
   obtain ⟨_,_,rfl,t⟩ := tagged h
   exact (checked_iff t).mpr h
 

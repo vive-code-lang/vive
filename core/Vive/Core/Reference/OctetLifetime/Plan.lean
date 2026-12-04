@@ -17,12 +17,17 @@ def source (q : CheckedProc) (i : Nat) := (q.code.toList.findSome? fun
   | .step (.lendOctets dst src) .. | .step (.object (.lend dst src ..)) .. => if i = dst then some src else none
   | _ => none).getD i
 
-def elements? (q : CheckedProc) (i : Nat) :=
-  q.decl.slots[source q i]!.ty.elementLoan? q.decl.slots[i]!.ty
+/-- The issued descriptor contains the resolved layout of a nominal element.
+    One logical element must occupy at least one byte of its region. -/
+def elements? (q : CheckedProc) (i : Nat) : Option (LoanExtent × Ty) :=
+  let issued := q.code.toList.findSome? fun
+    | .step (.object (.lend dst _ extent elem)) .. => if i = dst then some (extent,elem) else none
+    | _ => none
+  issued.filter fun (extent,elem) => 0 < (extent.element elem).layout.size
 
 /-- Count a temporary in bytes even when its descriptor counts elements. -/
 def physical (q : CheckedProc) (i : Nat) (v : ByteView) : ByteView :=
-  {v with length := (elements? q i).elim v.length (fun a => v.length * (ObjectShape.scalar a.2).layout.size)}
+  {v with length := (elements? q i).elim v.length (fun a => v.length * (a.1.element a.2).layout.size)}
 
 /-- A lease is outstanding before a reachable return and after its
     issuance. The plan checks the proposed set on every edge. -/

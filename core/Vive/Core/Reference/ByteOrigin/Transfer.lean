@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.ByteOrigin.Operations
+import Vive.Core.Reference.ObjectCodec.Parts
 
 namespace Vive.Core.Reference.ByteOrigin
 open Interleaving.Hosted (Stored)
@@ -77,19 +78,26 @@ private theorem scalarNoView (ran : readObject (.scalar elem) bytes offset = som
     unfold integerValue
     split <;> intro h <;> cases h
 
-private theorem cellsNoView (is : List Nat) (at_ : Nat → Nat)
-    (ran : is.mapM (fun i => readObject (.scalar elem) bytes (at_ i)) = some xs) (hit : x ∈ xs) :
-    ¬Contains x v := by
-  induction is generalizing xs with
-  | nil => cases ran; contradiction
-  | cons _ rest ih =>
-    rw [List.mapM_cons] at ran
-    obtain ⟨_,head,tail⟩ := Option.bind_eq_some.mp ran
-    obtain ⟨_,children,done⟩ := Option.bind_eq_some.mp tail
-    cases done
-    rcases List.mem_cons.mp hit with rfl | member
-    · exact scalarNoView head
-    · exact ih children member
+private theorem fieldView (found : Contains (.record xs) v) : ∃ x ∈ xs, Contains x v := by
+  cases found with | field hit contains => exact ⟨_,hit,contains⟩
+
+open ObjectCodec in
+private theorem decodedNoView (ran : readObject obj bytes offset = some x) : ¬Contains x v := by
+  by_cases many : composite obj
+  · rw [decode_parts many,Option.map_eq_some'] at ran
+    obtain ⟨xs,rows,rfl⟩ := ran
+    obtain ⟨len,each⟩ := unpacked.mp rows
+    intro found
+    obtain ⟨_,hit,contains⟩ := fieldView found
+    obtain ⟨i,hi,rfl⟩ := List.getElem_of_mem hit
+    have at_ := List.getElem_mem (l := (parts obj).zip xs) (n := i) (by simp [←len,hi])
+    rw [List.getElem_zip] at at_
+    obtain ⟨child,k,member⟩ : ∃ t k, ((t,k),xs[i]) ∈ (parts obj).zip xs := ⟨_,_,at_⟩
+    exact decodedNoView (each _ _ _ member) contains
+  · cases obj <;> try contradiction
+    exact scalarNoView ran
+termination_by sizeOf obj
+decreasing_by exact ObjectCodec.smaller (List.of_mem_zip member).1
 
 private theorem elementsRetired (ran : runOp policy s m (.object (.restore root j count elem edit)) = .ok out)
     (found : Present out.slots[i]! v) : Present s[i]! v := by
@@ -97,14 +105,17 @@ private theorem elementsRetired (ran : runOp policy s m (.object (.restore root 
   cases edit
   · rw [show out.slots = s from update] at found
     exact found
-  · obtain ⟨_,_,_,_,_,decoded,wrote⟩ := update
+  · obtain ⟨_,_,_,decoded,wrote⟩ := update
     rw [wrote] at found
     rcases found.set with ⟨_,item⟩|⟨_,prior⟩
-    · rw [readObject.eq_def] at decoded
-      obtain ⟨_,cells,done⟩ := Option.bind_eq_some.mp decoded
-      cases done
-      cases item.spec with
-      | field hit contains => exact (cellsNoView _ _ cells hit contains).elim
+    · cases count with
+      | slice => contradiction
+      | fixed _ => exact (decodedNoView decoded item.spec).elim
+      | buffer obj =>
+        obtain ⟨_,_,_,_,read,rfl⟩ := ElementLoan.buffer_restored decoded
+        cases item.spec with
+        | buffer hit contains =>
+          exact (decodedNoView read (.field (by simpa using hit) contains)).elim
     · exact prior
 
 private theorem retiring [Measure] (old : Every p q (scope p q params before s) (roots r) s)
@@ -118,7 +129,7 @@ theorem raw [Measure] (old : Every p q (scope p q params before s) (roots r) s)
     (shape : OctetLifetime.Holds q s before) (unique : before.Nodup)
     (inv : OctetLifetime.Inventory base m (OctetLifetime.locals q s before))
     (unit : ∀ j src, op = .lendOctets j src → stride p q j = 1)
-    (scaled : ∀ j src n t, op = .object (.lend j src n t) → stride p q j ≤ (ObjectShape.scalar t).layout.size)
+    (scaled : ∀ j src n t, op = .object (.lend j src n t) → stride p q j ≤ (n.element t).layout.size)
     (edge : OctetLifetime.transfer p q before next op y n) (ran : runOp policy s m op = .ok out) :
     Every p q (scope p q params next out.slots) (fun i => after p q r out.ok i op) out.slots := by
   intro i view here
@@ -169,7 +180,7 @@ theorem StoredAt.primitive [Measure] (state : StoredAt p q params pc s) (plan : 
   have unit : ∀ j src, op = .lendOctets j src → stride p q j = 1 := by
     rintro j src rfl
     exact beq_iff_eq.mp (plan.step site true).2.1
-  have scaled : ∀ j src n t, op = .object (.lend j src n t) → stride p q j ≤ (ObjectShape.scalar t).layout.size := by
+  have scaled : ∀ j src n t, op = .object (.lend j src n t) → stride p q j ≤ (n.element t).layout.size := by
     rintro j src n t rfl
     exact of_decide_eq_true (plan.step site true).2.1
   have all := raw (state.all width typed) own (OctetLifetime.active_nodup ..) inv unit scaled (life.edge site out.ok) ran

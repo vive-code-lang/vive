@@ -61,7 +61,7 @@ def render (e : Emitter) (op : ObjectOp Nat Arg) (yes no : Nat) : Result Stateme
     let owner := placeExpression (r src) ⟨(← e.typeAt src) matches .ref _, []⟩
     let (data,count) := match n with
       | .fixed k => (s!"&({owner}.data)",toString k)
-      | .slice => (owner ++ ".data",owner ++ ".len")
+      | .slice | .buffer _ => (owner ++ ".data",owner ++ ".len")
     return r dst ++ " = VV_LITERAL(" ++ e.layout.ctype ty ++ "){(" ++ ptr ++ " *)" ++ data ++ ", " ++ count ++ "}; " ++ go yes
   | .restore .. => return go yes
   | .fill dst src n =>

@@ -185,12 +185,18 @@ instance : FromJson Core.ObjectShape.Opening where
 
 deriving instance ToJson, FromJson for Core.ObjectShape.Projection
 
--- A count is either a number of elements or the slice's own extent.
+-- A buffer also carries the resolved layout of its initialized elements.
 instance : ToJson Core.LoanExtent where
-  toJson | .fixed n => toJson n | .slice => .str "slice"
+  toJson
+    | .fixed n => toJson n
+    | .slice => .str "slice"
+    | .buffer shape => .mkObj [("buffer",toJson shape)]
 
 instance : FromJson Core.LoanExtent where
-  fromJson? | .str "slice" => pure .slice | j => Core.LoanExtent.fixed <$> fromJson? j
+  fromJson?
+    | .str "slice" => pure .slice
+    | j@(.obj _) => Core.LoanExtent.buffer <$> j.getObjValAs? Core.ObjectShape "buffer"
+    | j => Core.LoanExtent.fixed <$> fromJson? j
 
 deriving instance ToJson, FromJson for Core.ObjectOp
 deriving instance ToJson, FromJson for Core.DestinationOp

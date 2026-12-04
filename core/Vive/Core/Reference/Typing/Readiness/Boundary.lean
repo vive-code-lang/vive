@@ -44,10 +44,14 @@ theorem object_inputs (types : HasOperands g (.object op)) (reads : Reads g f (.
   cases op <;> operand_facts at refs args <;> simp only [ObjectOperands, refs]
   case fill => rfl
   case lend dst src extent elem =>
-    refine ⟨rfl,?_⟩
-    rintro rfl
-    rw [Ty.elementLoan_slice shape]
-    exact .inr rfl
+    refine ⟨rfl,?_,?_⟩
+    · rintro rfl
+      rw [Ty.elementLoan_slice shape]
+      exact .inr rfl
+    · intro buffer
+      cases extent <;> try contradiction
+      rw [(Ty.elementLoan_buffer shape).1]
+      exact .inr rfl
   case restore root view n elem edit =>
     obtain ⟨_,window,plain⟩ := Ty.elementLoan_spec shape.1
     have rootLive : Holds f root true := by
@@ -59,11 +63,12 @@ theorem object_inputs (types : HasOperands g (.object op)) (reads : Reads g f (.
       intro eq
       cases edit
       · rfl
-      obtain ⟨_,fixed,_⟩ := Ty.elementLoan_exclusive shape.1 shape.2.symm
-      rw [eq] at fixed
-      contradiction
-    refine ⟨?_,plain,shared⟩
-    simp [FrameOccupancy.Composition.returnsLoan,live_fact rootLive,live_fact viewLive,window_layout window,plain,Fact.present,data_fits]
+      exact ((Ty.elementLoan_exclusive shape.1 shape.2.symm).2 eq).elim
+    refine ⟨?_,plain,shared,?_⟩
+    · simp [FrameOccupancy.Composition.returnsLoan,live_fact rootLive,live_fact viewLive,window_layout window,plain,Fact.present,data_fits]
+    · intro buffer
+      cases n <;> try contradiction
+      simp [live_fact rootLive,(Ty.elementLoan_buffer shape.1).1,layout,data_fits]
   case view => rw [window_layout shape.2.1]; exact ⟨.inr rfl, args.2, args.1⟩
   case project => rw [typed_view_layout shape.2.1]; exact ⟨.inr rfl, args⟩
   case read => rw [typed_view_layout shape.1]; exact ⟨.inr rfl, args⟩

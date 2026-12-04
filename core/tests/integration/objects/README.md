@@ -44,10 +44,15 @@ buffer in cell 0. It passes the caller's `index` and `value` and names
 the handler's `old` result `previous`. A logical `fn` can infer a fresh
 result's type from the resident, even when the handler is generic.
 
-Use the ordinary function call when the handler edits fields of one item.
+Use an ordinary function call to edit one item per store.
 In `write_at`, `insert` receives the owned buffer and the counter in a
 single slot. A vacant slot refuses before `insert` runs. Once it runs,
 both changes survive ordinary refusal and only success publishes the count.
+
+In [`visit`](packets.vive), `pair(edit a[0].left, edit b[index].right, accept)?`
+lends two initialized buffers as mutable views. If the second slot is vacant,
+the first stays occupied and neither buffer changes. To lend two fields of
+one image, use `pair(edit a[0].left, edit a[0].right, 1)?`.
 
 ## Native objects
 

@@ -108,3 +108,41 @@ private fn stamp(edit p:Packet, index:word) -> sample:i16
 
 fn stamp_row(edit pair:PacketPair, row index:word) -> sample:i16
   edit.call stamp pair.rows row index sample ?
+
+private record Image left right:buffer<word>
+
+private fn install(edit store:slots<Image>)
+  let left right:buffer<word>
+  zero := 0
+  buffer.repeat left 1 zero ?
+  on fail drop(left)
+  buffer.repeat right 1 zero ?
+  row := Image(move left, move right)
+  if try slots.put(store, 0, row) return
+  drop row
+  fail
+
+private fn pair(edit x y:mutview<word>, accept:word) -> sum:word
+  x[0] += 1
+  y[0] += 2
+  guard accept != 0
+  return x[0] + y[0]
+
+private fn visit(edit a b:slots<Image>, index accept:word) -> sum:word
+  return pair(edit a[0].left, edit b[index].right, accept)?
+
+fn images(index accept:word) -> result:word
+  let a b:slots<Image>
+  slots.init a 1 ?
+  on fail drop(a)
+  slots.init b 2 ?
+  on fail drop(b)
+  install(edit a)?
+  install(edit b)?
+  total := 0
+  if try invoke visit(a,b,index,accept,sum)
+    total = sum
+  x := pair(edit a[0].left, edit a[0].right, 1)?
+  y := pair(edit b[0].left, edit b[0].right, 1)?
+  drop a, b
+  return total *% 100 +% x *% 10 +% y

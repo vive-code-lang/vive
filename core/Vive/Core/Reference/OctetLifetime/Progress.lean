@@ -57,13 +57,13 @@ theorem recovered (octets : elements? q i = none) (same : source q i = root) (he
   obtain ⟨storage,retired⟩ := returned_exact initial.packed read loan (same ▸ live lent.source) returned
   exact ⟨v,parent,original,data,value,lent,read,eq.trans lent.length.symm,storage,by simpa [Snapshot,octets] using lent.snapshot,by rw [same],retired⟩
 
-/-- The updated typed array is decoded from the complete region
+/-- The updated array or buffer is decoded from the complete region
     before retirement. Read-only loans leave the original slots alone. -/
 def RecoveredElements (q : CheckedProc) (s : Slots) (m : Memory) (i : Nat) (count : LoanExtent) (elem : Ty)
     (edit : Bool) (out : Effect) :=
   ∃ v parent original data, Lent q s i v parent original ∧ (store m).read v.region = some data ∧
       data.size = original.size ∧ Reclaimed m out.mem v.region ∧
-      (if edit then ∃ n, count = .fixed n ∧ ∃ item, readObject (.array n (.scalar elem)) data 0 = some item ∧
+      (if edit then ∃ item, ElementLoan.restore count elem data parent = some item ∧
         out.slots = s.set! (source q i) (some item) else out.slots = s)
 
 theorem recoveredElements (same : source q i = root) (held : Holds q s before) (unique : before.Nodup)
@@ -79,10 +79,11 @@ theorem recoveredElements (same : source q i = root) (held : Holds q s before) (
   refine ⟨_,_,_,_,lent,read,eq.trans lent.length.symm,retired,?_⟩
   cases edit
   · exact stored
-  · obtain ⟨n,fixed,w,item,at_,decoded,published⟩ := stored
+  · obtain ⟨w,item,at_,decoded,published⟩ := stored
+    cases Except.ok.inj ((ElementLoan.held closed).symm.trans (same ▸ live lent.source))
     cases Except.ok.inj (at_.symm.trans loan)
     rw [show m.regions[v.region]! = data from Store.payload read] at decoded
-    exact ⟨n,fixed,_,decoded,by rwa [same]⟩
+    exact ⟨_,decoded,by rwa [same]⟩
 
 private theorem retire (held : Holds q s before) (initial : Inventory base m (locals q s before))
     (unique : before.Nodup) (same : Same q after s out.slots)

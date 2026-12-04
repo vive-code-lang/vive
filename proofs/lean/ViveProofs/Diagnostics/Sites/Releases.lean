@@ -16,12 +16,12 @@ def ended (p : Plan) (pc dest : Nat) (e : Edge) :=
 def endLine (p : Plan) (site : String) (loans : List Nat) : Line :=
   {location := site, content := "end loans" :: loans.map (p.slots[·]!.name)}
 
-def returnLine (p : Plan) (site : String) (i root : Nat) : Line :=
-  let op := restore i root p.slots[root]!.ty p.slots[i]!.ty
-  {location := site, content := [restoreName op,p.slots[i]!.name,p.slots[root]!.name]}
+def returnLine (p : Plan) (site : String) (i : Nat) (root : Lender) : Line :=
+  let op := restore i root p.slots[i]!.ty
+  {location := site, content := [restoreName op,p.slots[i]!.name,p.slots[root.root]!.name]}
 
 def returned (p : Plan) (site : String) (i : Nat) : Option Row :=
-  p.lenders[i]?.map fun root => (.step (restore i root p.slots[root]!.ty p.slots[i]!.ty) 0 0,returnLine p site i root)
+  p.lenders[i]?.map fun root => (.step (restore i root p.slots[i]!.ty) 0 0,returnLine p site i root)
 
 def releases (p : Plan) (site : String) (mask : Nat) : List Row :=
   if mask == 0 then [] else
@@ -46,7 +46,7 @@ private theorem step {s : Nat × Body} (p : Plan) (site : String) (i : Nat)
     let (pc,ops,ls) := s
     let next : Nat × Body := match p.lenders[i]? with
       | none => (pc,ops,ls)
-      | some root => (ops.size,ops.push (.step (restore i root p.slots[root]!.ty p.slots[i]!.ty) pc pc),
+      | some root => (ops.size,ops.push (.step (restore i root p.slots[i]!.ty) pc pc),
                      ls.push (returnLine p site i root))
     Added s.2 next.2 (returned p site i).toList := by
   obtain ⟨start,ops,ls⟩ := s

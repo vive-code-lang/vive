@@ -64,7 +64,7 @@ private def byteOutput : Operand × Slot → Option Nat
   | _ => none
 
 private def loanType (callee : Proc) (types : List Ty) (src formal : Slot) (w : Option CallWindow) : Ty :=
-  if types.isEmpty || (w.isNone && !(src.ty.referent matches .array .. | .slice ..)) then formal.ty
+  if types.isEmpty || (w.isNone && !(src.ty.referent matches .array .. | .slice .. | .buf ..)) then formal.ty
   else formal.ty.subst (callee.params.zip types)
 
 /-- Each typed window opens its own immutable descriptor. An unprojected
@@ -131,7 +131,7 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
       let src := b.slots[i]!
       let ty := loanType callee types src formal w
       let slice := sliceBounds? b.slots src.ty ty w formal.live
-      let elements := (src.ty.elementLoan? ty).any fun loan => w.isNone || loan.1 != .slice
+      let elements := (src.ty.elementLoan? ty p.records).any fun loan => w.isNone || (loan.1 matches .fixed _)
       if freshByteResult formal w && ResultSlots.overridden last.get i pos then
         let temp := unusedResult pc pos
         let slot := b.slots[i]!

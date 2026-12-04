@@ -182,7 +182,7 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
     let root ← i src
     let dst ← i view
     let ty := (d.slot dst).ty
-    let some (count,elem) := (d.slot root).ty.elementLoan? ty | throw "incompatible element loan"
+    let some (count,elem) := (d.slot root).ty.elementLoan? ty p.records | throw "incompatible element loan"
     return .object (if op == "lend elements" then .lend dst root count elem
       else .restore root dst count elem ty.isExclusiveView)
   | ["clear", src] => return .clear (← i src)

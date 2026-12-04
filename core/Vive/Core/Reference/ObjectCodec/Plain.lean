@@ -102,17 +102,40 @@ private theorem all_decoded (ps : List (ObjectShape × Nat))
     simp only [decodeParts] at tail ⊢
     simp [List.mapM_cons,head,tail]
 
-/-- The decoder accepts every bit pattern of an unrestricted scalar array.
-    Physical access still requires a separate region and extent proof. -/
+/-- Padding does not participate in decoding. Every member must accept
+    all bit patterns, including the leaves of nested products. -/
+theorem plain_decodes {s : ObjectShape} (plain : s.plain) : (readObject s data off).isSome := by
+  by_cases many : composite s
+  · rw [decode_parts many,Option.isSome_map']
+    apply all_decoded
+    intro t k hit
+    have leaf : t.plain := by
+      cases s with
+      | scalar => cases hit
+      | array n e =>
+        obtain ⟨_,_,eq⟩ := List.mem_map.mp hit
+        cases (Prod.mk.inj eq).1
+        simpa [ObjectShape.plain] using plain
+      | product =>
+        rw [ObjectShape.plain,List.all_eq_true] at plain
+        exact plain ⟨t,(List.of_mem_zip hit).1⟩ (by simp)
+    exact plain_decodes leaf
+  · cases s <;> try contradiction
+    rw [read_scalar]
+    rw [ObjectShape.plain] at plain
+    exact plain_scalar plain _
+termination_by sizeOf s
+decreasing_by exact smaller hit
+
 theorem array_decodes (plain : (ObjectShape.scalar t).bytePlain) :
-    (readObject (.array n (.scalar t)) data off).isSome := by
-  rw [decode_parts (s := .array n (.scalar t)) rfl,Option.isSome_map']
-  apply all_decoded
-  intro elem k hit
-  obtain ⟨_,_,eq⟩ := List.mem_map.mp hit
-  cases (Prod.mk.inj eq).1
-  rw [read_scalar]
-  exact plain_scalar plain _
+    (readObject (.array n (.scalar t)) data off).isSome :=
+  plain_decodes (by simpa [ObjectShape.plain] using plain)
+
+theorem array_items (plain : s.plain) : ∃ vs, readObject (.array n s) data off = some (.record vs) := by
+  have known := plain_decodes (s := .array n s) (data := data) (off := off) (by rwa [ObjectShape.plain])
+  rw [decode_parts (s := .array n s) rfl,Option.isSome_map'] at known
+  obtain ⟨vs,read⟩ := Option.isSome_iff_exists.mp known
+  exact ⟨vs,by rw [decode_parts (s := .array n s) rfl,read]; rfl⟩
 
 /-- Every representation of a fitted plain object decodes. -/
 theorem plain_read {s : ObjectShape} (ok : aligned s) (plain : s.bytePlain)

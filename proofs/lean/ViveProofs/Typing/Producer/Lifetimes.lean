@@ -38,17 +38,17 @@ theorem Path.local_loan (made : o.Frame q s.candidate) (hit : i ∈ s.loanPlan.l
   simp only [Signature.frame,List.length_map] at args
   exact ⟨args.symm ▸ local_,(s.loans_width made) ▸ bound,(s.loans_type made i) ▸ loan⟩
 
-theorem Path.lender {i root : Nat} (hit : s.loanPlan.lenders[i]? = some root) :
-    ∃ (pc y n : Nat) (op : Op), s.code[pc]? = some (.step op y n) ∧ op.lend? = some (i,root) := by
-  obtain ⟨pc,y,n,op,found,pair⟩ := LoanLiveness.lender hit
+theorem Path.lender {i : Nat} {root : LoanLiveness.Lender} (hit : s.loanPlan.lenders[i]? = some root) :
+    ∃ (pc y n : Nat), s.code[pc]? = some (.step root.issue y n) ∧ root.issue.lend? = some (i,root.root) := by
+  obtain ⟨pc,y,n,found,pair⟩ := LoanLiveness.lender hit
   have bound := (Array.getElem?_eq_some_iff.mp found).1
   have line := getElem?_pos s.placed.decl.body pc (s.placedWidth ▸ bound)
   have at_ := Fields.atIndex s.decoded.length (get found line)
   obtain ⟨_,_,bad|bad⟩ | located := Fields.Origin.operation at_
-  · subst op; contradiction
-  · subst op; contradiction
+  · rw [bad] at pair; contradiction
+  · rw [bad] at pair; contradiction
   obtain ⟨k,y,n,found⟩ := located
-  exact ⟨k,y,n,op,found,pair⟩
+  exact ⟨k,y,n,found,pair⟩
 
 def Path.lenders (s : Path o) (g : Env) :=
   ∀ {pc i root y n : Nat} {op : Op}, s.code[pc]? = some (.step op y n) → op.lend? = some (i,root) → HasOperands g op
@@ -64,8 +64,8 @@ private theorem Path.release_type (made : o.Frame q s.candidate) (typed : s.lend
   | returned i root found =>
     cases (IR.Instruction.step.inj action_).1
     refine ⟨?_,?_⟩
-    · obtain ⟨pc,y,n,_,source_,pair⟩ := s.lender found
-      rw [s.loans_type made i, s.loans_type made root]
+    · obtain ⟨pc,y,n,source_,pair⟩ := s.lender found
+      rw [s.loans_type made i]
       exact LoanLiveness.return_operands pair (typed source_ pair)
     · unfold LoanLiveness.restore
       split <;> trivial

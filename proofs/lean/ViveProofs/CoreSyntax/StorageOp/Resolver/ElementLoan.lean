@@ -2,7 +2,7 @@
 import ViveProofs.CoreSyntax.StorageOp.Scope
 import Vive.Core.Check.Resolve
 
-/-! Only an owned fixed array can lend an exclusive view.
+/-! Only an owned buffer or fixed array can lend an exclusive view.
     A slice lends a shared typed view of all its visible elements. -/
 namespace ViveProofs.CoreSyntax.StorageOp.Generated
 open Vive.Core
@@ -14,17 +14,19 @@ def Permitted (actual formal elem : Ty) :=
     (ObjectShape.scalar elem).bytePlain ∧
     (formal = Ty.view true elem ∨ formal = Ty.view false elem ∨ elem = Ty.octet ∧ formal.isByteView)
 
-def ElementLoan (actual formal : Ty) (extent : LoanExtent) (elem : Ty) :=
+def ElementLoan (records : List Record) (actual formal : Ty) (extent : LoanExtent) (elem : Ty) :=
   match extent with
   | .fixed n => actual.referent = Ty.array n elem ∧ Permitted actual formal elem
+  | .buffer shape => actual = Ty.buf elem ∧ ObjectShape.ofType records elem = Except.ok shape ∧
+      shape.plain ∧ (formal = Ty.view true elem ∨ formal = Ty.view false elem)
   | .slice => actual = Ty.slice elem ∧ formal = Ty.view false elem ∧ (ObjectShape.scalar elem).bytePlain
 
 private theorem permission (e : actual.referent = Ty.array n t) :
-    actual.elementLoan? formal = some (.fixed n,t) ↔ Permitted actual formal t := by
+    actual.elementLoan? formal records = some (.fixed n,t) ↔ Permitted actual formal t := by
   simp [Ty.elementLoan?,e,Permitted,guard,Option.bind_eq_some,or_assoc]
   cases actual.isLoan <;> by_cases l : formal = Ty.view true t <;> by_cases r : formal = Ty.view false t <;> simp [l,r]
 
-theorem element_iff : actual.elementLoan? formal = some (extent,t) ↔ ElementLoan actual formal extent t := by
+theorem element_iff : actual.elementLoan? formal records = some (extent,t) ↔ ElementLoan records actual formal extent t := by
   cases extent with
   | fixed n =>
     constructor
@@ -32,6 +34,11 @@ theorem element_iff : actual.elementLoan? formal = some (extent,t) ↔ ElementLo
       have e : actual.referent = Ty.array n t := (Ty.elementLoan_spec ok).1
       exact ⟨e,(permission e).mp ok⟩
     · rintro ⟨e,p⟩; exact (permission e).mpr p
+  | buffer shape =>
+    by_cases h : actual = Ty.buf t ∧ ObjectShape.ofType records t = Except.ok shape
+    · simp [ElementLoan,h.1,h.2,Ty.elementLoan?,Ty.referent,guard,Option.bind_eq_some]
+      by_cases yes : formal = .view true t <;> simp [yes, and_comm, Except.toOption]
+    · exact ⟨fun ok => (h (Ty.elementLoan_buffer ok)).elim,fun loan => (h ⟨loan.1,loan.2.1⟩).elim⟩
   | slice =>
     by_cases h : actual = Ty.slice t
     · simp [ElementLoan,h,Ty.elementLoan?,Ty.referent,guard,Option.bind_eq_some]
@@ -40,17 +47,17 @@ theorem element_iff : actual.elementLoan? formal = some (extent,t) ↔ ElementLo
 def emit (lend : Bool) (root dst : Nat) (n : LoanExtent) (t formal : Ty) : Op :=
   .object (if lend then .lend dst root n t else .restore root dst n t formal.isExclusiveView)
 
-def Transfer (s : OperandScope) (lend : Bool) (view src : String) (op : Op) :=
+def Transfer (records : List Record) (s : OperandScope) (lend : Bool) (view src : String) (op : Op) :=
   ∃ j i n t, SystemOp.Place s src j ∧ SystemOp.Place s view i ∧
-    ElementLoan (s.slot j).ty (s.slot i).ty n t ∧ emit lend j i n t (s.slot i).ty = op
+    ElementLoan records (s.slot j).ty (s.slot i).ty n t ∧ emit lend j i n t (s.slot i).ty = op
 
 theorem transfer_iff (s : OperandScope) (lend : Bool) (view src : String) :
     (do
       let root ← s.index src
       let dst ← s.index view
       let ty := (s.slot dst).ty
-      let some (count,elem) := (s.slot root).ty.elementLoan? ty | throw "incompatible element loan"
-      return emit lend root dst count elem ty) = .ok op ↔ Transfer s lend view src op := by
+      let some (count,elem) := (s.slot root).ty.elementLoan? ty records | throw "incompatible element loan"
+      return emit lend root dst count elem ty) = .ok op ↔ Transfer records s lend view src op := by
   constructor
   · intro ok
     obtain ⟨j,r,h⟩ := bind_iff.mp ok

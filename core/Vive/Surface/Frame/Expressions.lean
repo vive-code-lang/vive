@@ -666,75 +666,91 @@ private def Destination.expectedType : Destination → Compile (Option String)
     let declared ← if lexical then pure none else placeType t.text
     return declared <|> (← get).placeTypes.named[t.text]?
 
-/-- The selected arguments share one resident and one preflight.
-    Capture its index at the first selection, before any later effects. -/
+/-- Each store selects one resident. Capture its index on first use,
+    before any later effects. -/
 private structure Resident where
   store : String
+  ty : String
   coordinate : Option String
   index : String
   elem : String
-  paths : List (String × List String) := []
+  paths : List (String × List String)
 
-private def Resident.select (previous : Option Resident) (eval : Expr → Compile String)
-    (t : Token) (f : Source.Formal) (root index : Expr) (fields : List String) : Compile Resident := do
+private def Resident.select (previous : Array Resident) (eval : Expr → Compile String)
+    (t : Token) (f : Source.Formal) (root index : Expr) (fields : List String) : Compile (Array Resident) := do
   let place ← resolvePlace t root
   let store := String.intercalate "." (place.root :: place.fields)
   let coord := match index with
     | .name n => some n.text
     | .literal _ n => some (toString n)
     | _ => none
-  let r ← match previous with
-    | some r =>
-      unless r.store == store && coord.isSome && r.coordinate == coord do
-        problem t "indexed edits must share a store and one named or literal index"
-      pure r
-    | none =>
-      let calls := (← get).calls
-      let some elem := (← fieldType? root).bind calls.residentType?
-        | problem t "expected editable indexed storage"
-      captureUse place.root .edit
-      let value ← eval index
-      let saved ← freshWord
-      emit index.site ["set",saved,value]
-      pure {store,coordinate := coord,index := saved,elem : Resident}
-  return {r with paths := (f.name,fields) :: r.paths}
+  let path := (f.name,fields)
+  for h:i in [:previous.size] do
+    let r := previous[i]
+    if r.store != store then continue
+    unless coord.isSome && r.coordinate == coord do
+      problem t "indexed edits of one store must share one named or literal index"
+    return previous.set! i {r with paths := path :: r.paths}
+  let calls := (← get).calls
+  let ty := (← fieldType? root).getD ""
+  let some elem := calls.residentType? ty | problem t "expected editable indexed storage"
+  captureUse place.root .edit
+  let value ← eval index
+  let saved ← freshWord
+  emit index.site ["set",saved,value]
+  return previous.push {store,ty,coordinate := coord,index := saved,elem,paths := [path]}
 
-/-- Delegate projection and overlap checks to an ordinary call inside
-    the resident editor. Both exits must retain every input. -/
-private def Resident.invoke (r : Resident) (t : Token) (callee : Callable)
+/-- Nest checked editors in selection order. Each restores its resident on
+    either exit. Only the innermost call projects fields of the residents. -/
+private def Resident.invoke (rs : Array Resident) (t : Token) (callee : Callable)
     (actuals : List String) : Compile Unit := do
   let formals := callee.frame.formals
   if !callee.logical || formals.any (fun f => callee.mode f == .take) ||
       !callee.failureResults.isEmpty || (← get).localCalls.contains t.text then
     problem t "indexed edits require a logical procedure with retained inputs and success-only results"
-  let kept := (formals.zip actuals).filter fun (f,_) => (r.paths.lookup f.name).isNone
+  let mut rows := []
   let mut row := "resident"
-  while formals.any (·.name == row) do row := row ++ "_"
-  let args := formals.map fun f => match r.paths.lookup f.name with
-    | some path => String.intercalate "." (row :: path)
-    | none => f.name
-  let entry := Source.Field.slot {name := row, type := some r.elem, live := true} ::
-    kept.map fun (f,_) => Source.Field.slot {f with type := f.type <|> callee.frame.resultType f.name}
-  let sig : Source.Signature := {entry,ok := ⟨true,callee.successResults.map (·.name)⟩,err := ⟨true,[]⟩}
-  let identity := String.intercalate "\n" (t.text :: args ++ sig.formals.map (fun f => f.type.getD "word"))
-  let suffix := "call_" ++ toString (← get).helpers.size
-  let worker ← internWorker "exchange" suffix (identity := identity) fun name parent => do
-    let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
-    let body := #[{site with content := .invoke ⟨t.text,Source.Call.parse args,.propagate⟩},
-                  {site with content := .text ["return","ok"]}]
-    return Source.Declaration.worker site name.declaration sig body
-  emit t.toSite (["edit.call",worker.target,r.store,r.index] ++ kept.map Prod.snd ++ ["?"])
+  for r in rs do
+    while formals.any (fun f => f.name == row || f.name == row ++ "_index") do row := row ++ "_"
+    rows := (row,r) :: rows
+    row := row ++ "_"
+  let projection := fun (f : Source.Formal) => rows.findSome? fun (n,r) =>
+    (r.paths.lookup f.name).map fun path => String.intercalate "." (n :: path)
+  let kept := (formals.zip actuals).filter fun (f,_) => (projection f).isNone
+  let live := fun name ty => ({name,type := some ty,live := true} : Source.Formal)
+  let mut inputs := rows.map (fun (n,r) => live n r.elem) ++
+    kept.map fun (f,_) => {f with type := f.type <|> callee.frame.resultType f.name}
+  let args := formals.map fun f => (projection f).getD f.name
+  let mut action := Source.Instruction.invoke ⟨t.text,Source.Call.parse args,.propagate⟩
+  let mut extra := kept.map Prod.snd
+  for (n,r) in rows, i in [:rs.size] do
+    let sig : Source.Signature :=
+      {entry := inputs.map Source.Field.slot,
+       ok := ⟨true,callee.successResults.map (·.name)⟩,err := ⟨true,[]⟩}
+    let identity := String.intercalate "\n" (action.words ++ inputs.map (fun f => f.type.getD "word"))
+    let suffix := "call_" ++ toString (← get).helpers.size
+    let worker ← internWorker "exchange" suffix (identity := identity) fun name parent => do
+      let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
+      let body := #[{site with content := action},{site with content := .text ["return","ok"]}]
+      return Source.Declaration.worker site name.declaration sig body
+    if i+1 == rs.size then
+      emit t.toSite (["edit.call",worker.target,r.store,r.index] ++ extra ++ ["?"])
+      return
+    -- Pass this store and its captured index through the enclosing editor.
+    let index := n ++ "_index"
+    action := .text (["edit.call",worker.target,n,index] ++ inputs.tail.map (·.name) ++ ["?"])
+    inputs := inputs.tail ++ [live n r.ty,live index "word"]
+    extra := extra ++ [r.store,r.index]
 
-private def inferResultStorage (resident : Option Resident) (t : Token) (c : Callable) (args : Std.HashMap String String)
+private def inferResultStorage (residents : Array Resident) (t : Token) (c : Callable) (args : Std.HashMap String String)
     (dests : Option (Array Destination)) (expected : Option String) : Compile Callable := do
   if c.typeParams.isEmpty then return c
   let mut evidence := #[]
   for f in c.inputs do
-    if let some r := resident then
-      if let some fields := r.paths.lookup f.name then
-        let ty ← liftM <| (← get).shapes.project r.elem fields
-        evidence := evidence.push (f,ty)
-        continue
+    if let some (elem,fields) := residents.findSome? (fun r => (r.paths.lookup f.name).map (r.elem,·)) then
+      let ty ← liftM <| (← get).shapes.project elem fields
+      evidence := evidence.push (f,ty)
+      continue
     let name := args.get! f.name
     if let some ty ← placeType name then evidence := evidence.push (f,ty)
     else if name.front.isDigit then evidence := evidence.push (f,"word")
@@ -1184,8 +1200,8 @@ mutual
     -- A result may borrow a later input, so evaluate all supplied actuals
     -- before allocating vacant result storage and substituting loan origins.
     let declared := (← get).newlyDeclared
-    let (names,windows,resident) ← Observe.group do
-      let mut resident := none
+    let (names,windows,residents) ← Observe.group do
+      let mut residents := #[]
       let mut names : Std.HashMap String String := {}
       let mut windows : Std.HashMap String String := {}
       let mut saved : Std.HashMap String String := {}
@@ -1216,7 +1232,7 @@ mutual
         if mode == "edit" then
           if let (.index root _ index,fields) := fieldPath arg then
             discard <| callInputPlace? t callee f a.site root mode
-            resident := some (← Resident.select resident (word ·) t f root index fields)
+            residents ← Resident.select residents (word ·) t f root index fields
             names := names.insert f.name f.name
             i := i+1
             continue
@@ -1244,9 +1260,9 @@ mutual
           else if mode.isEmpty then hold arg v (edits > 0) else pure v
         names := names.insert f.name value
         i := i+1
-      return (names,windows,resident)
+      return (names,windows,residents)
     let mut names := names
-    let callee ← inferResultStorage resident t callee names dests expected
+    let callee ← inferResultStorage residents t callee names dests expected
     let formals := callee.frame.formals
     let success := callee.successResults
     let mut destinations := #[]
@@ -1282,7 +1298,7 @@ mutual
     let failure := Std.HashSet.ofList ((callee.failureResults).map (·.name))
     let results := success.toArray.map fun f => names.get! f.name
     let refused := fresh.filter fun (f,_) => failure.contains f.name
-    if let some r := resident then r.invoke t callee actuals.toList
+    if !residents.isEmpty then Resident.invoke residents t callee actuals.toList
     else if refused.isEmpty then emitCall t.toSite t.text actuals.toList .propagate
     else
       let ok ← freshLabel

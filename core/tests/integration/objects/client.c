@@ -6,8 +6,10 @@
 #include "vive_mark.h"
 #include "vive_stamp_row.h"
 extern bool vive_chain(uint64_t, uint64_t *);
+extern bool vive_loan_items(uint64_t, uint64_t, uint64_t, uint64_t *);
 extern bool vive_repeat_sample(uint64_t, uint64_t, uint64_t *);
 extern bool vive_resident_fields(uint64_t, uint64_t, uint64_t *);
+extern bool vive_images(uint64_t, uint64_t, uint64_t *);
 extern bool vive_edit_buffer(uint64_t *);
 extern bool vive_edit_entry(uint64_t *);
 extern bool vive_nested(uint64_t, uint64_t *);
@@ -39,6 +41,10 @@ int main(void) {
     uint64_t value;
     assert(vive_chain(0, &value) && value == 42);
     assert(vive_chain(200000, &value) && value == 199999);
+    assert(vive_loan_items(1, 1, 1, &value) && value == 110);
+    assert(vive_loan_items(1, 1, 0, &value) && value == 10);
+    assert(vive_loan_items(1, 3, 1, &value) && value == 3);
+    assert(vive_loan_items(3, 0, 1, &value) && value == 103);
     assert(vive_repeat_sample(0, 0, &value) && value == 0);
     assert(vive_repeat_sample(7, 0, &value) && value == 0);
     assert(vive_repeat_sample(9, 0x80000000, &value) && value == 0x80000000);
@@ -46,6 +52,9 @@ int main(void) {
     assert(vive_resident_fields(0, 9, &value) && value == 3);
     assert(vive_resident_fields(0, 0, &value) && value == 2);
     assert(vive_resident_fields(1, 7, &value) && value == 0);
+    assert(vive_images(0, 1, &value) && value == 345);
+    assert(vive_images(0, 0, &value) && value == 45);
+    assert(vive_images(1, 1, &value) && value == 33);
     assert(vive_edit_buffer(&value) && value == 0);
     assert(vive_edit_entry(&value) && value == 31);
     assert(vive_selected(1, &value) && value == 28);

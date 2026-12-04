@@ -601,6 +601,14 @@ A call may borrow `array<T,N>` as `slice<T>` for `N` elements. When
 or a shared record containing it permits only read access. An implicit
 slice borrows the same storage as `slice.open` over the full extent.
 
+A synchronous call can borrow a directly held `buffer<T>` as
+`view<T>` or `mutview<T>` when `T` has a C layout and every scalar
+leaf admits every bit pattern. A product can have padding. The view
+counts initialized elements and retains the exact element type.
+Exclusive access to the buffer is required for a mutable loan. The
+temporary descriptor cannot anchor a result. Both ordinary exits
+preserve the owner's capacity, length and completed edits.
+
 A whole `slice<T>` can supply a live `view<T>` input for the same
 unrestricted scalar `T`. The view begins at the slice's first element
 and keeps its element count. It cannot confer write access or anchor

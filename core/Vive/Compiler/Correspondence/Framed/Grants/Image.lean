@@ -17,15 +17,15 @@ def elements : Reference.Value → Result Cells
   | .slice values lo hi => pure (values.toSubarray lo hi)
   | _ => throw "reference: expected elements for a slice"
 
-def encoded (items : Reference.Value) (n : Nat) (t : Ty) :=
-  let shape := ObjectShape.array n (.scalar t)
+def encoded (extent : LoanExtent) (items : Reference.Value) (n : Nat) (t : Ty) :=
+  let shape := ObjectShape.array n (extent.element t)
   writeObject shape ⟨Array.replicate shape.layout.size 0⟩ 0 items
 
 inductive Image (s : Slots) (raw : Reference.Value) (m : Memory) : Method → Reference.Value → Memory → Prop where
   | dense (contents : OctetLifetime.Contents raw data) :
       Image s raw m .dense (.byteView ⟨m.regions.size,0,data.size⟩) {m with regions := m.regions.push data}
   | elements (payload : ElementLoan.payload extent raw = .ok (n,items)) :
-      Image s raw m (.elements extent t) (.byteView ⟨m.regions.size,0,n⟩) {m with regions := m.regions.push (encoded items n t)}
+      Image s raw m (.elements extent t) (.byteView ⟨m.regions.size,0,n⟩) {m with regions := m.regions.push (encoded extent items n t)}
   | slice (available : Grants.elements raw = .ok cells) (start : readArg s a = .ok i) (count : readArg s b = .ok n)
       (projected : Core.Span.project cells i.toNat n.toNat = some view) :
       Image s raw m (.slice a b) (.slice view.array view.start view.stop) m

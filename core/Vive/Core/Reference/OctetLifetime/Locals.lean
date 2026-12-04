@@ -63,7 +63,7 @@ def Snapshot (q : CheckedProc) (i : Nat) (parent : Value) (original : ByteArray)
   match elements? q i with
     | none => Contents parent original
     | some (extent,t) => ∃ n items, ElementLoan.payload extent parent = .ok (n,items) ∧
-      let shape := ObjectShape.array n (.scalar t)
+      let shape := ObjectShape.array n (extent.element t)
       original = writeObject shape ⟨Array.replicate shape.layout.size 0⟩ 0 items
 
 /-- The full pre-edit snapshot is associated with the buffer or
@@ -101,14 +101,12 @@ theorem Backed.valid (backed : Backed m v) (origin : v.start = 0) : Interleaving
 
 theorem physical_ge : v.length ≤ (physical q i v).length := by
   unfold physical
-  cases elements? q i with
+  cases found : elements? q i with
   | none => exact Nat.le_refl _
   | some a =>
-    have pos := (ObjectCodec.geometry (shape := .scalar a.2) (by simp [ObjectCodec.aligned])).1
-    have same : (ObjectShape.scalar a.2).layout.alignment = (ObjectShape.scalar a.2).layout.size := by
-      rw [ObjectShape.layout.eq_def]
-    rw [same] at pos
-    exact Nat.le_mul_of_pos_right _ pos
+    unfold elements? at found
+    have pos := (Option.filter_eq_some.mp found).2
+    exact Nat.le_mul_of_pos_right _ (of_decide_eq_true pos)
 
 theorem Lent.backed (h : Lent q s i v parent original) (inv : Inventory base m (locals q s live))
     (unique : live.Nodup) (member : i ∈ live) : Backed m (physical q i v) := by

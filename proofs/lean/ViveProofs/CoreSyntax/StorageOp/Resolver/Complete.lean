@@ -25,7 +25,7 @@ theorem Value.lexical (names : Names s) (env : NominalNames rs) (v : Value rs s 
   Value.lexical_on (names.on _) env v
 
 def Meaning (rs : List Record) (s : OperandScope) (words : List String) (op : Op) :=
-  Value rs s words op ∨ Generated.Meaning s words op ∨ Imported s words op ∨ Bank s words op
+  Value rs s words op ∨ Generated.Meaning rs s words op ∨ Imported s words op ∨ Bank s words op
 
 private theorem ordinary (h : resolveOrdinaryOp p s ws = .ok op) : Meaning p.records s ws op :=
   (ordinary_iff.mp h).elim (fun v => .inl (.inr v)) (fun g => .inr (.inl g))

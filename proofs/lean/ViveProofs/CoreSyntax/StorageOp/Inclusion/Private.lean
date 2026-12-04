@@ -17,7 +17,7 @@ theorem privateOp (tag : Generated.Tag k) : ¬ Authored.Token k := by
   · exact spaced "return" (by unfold Bare; decide) ⟨_,rfl⟩
   · exact spaced "parallel" (by unfold Bare; decide) ⟨_,rfl⟩
 
-theorem excludes (w : Words ws) (op : Generated.Meaning s ws x) : False := by
+theorem excludes (w : Words ws) (op : Generated.Meaning rs s ws x) : False := by
   obtain ⟨_,_,rfl,tag⟩ := Generated.tagged op
   exact privateOp tag (w _ (.head _))
 

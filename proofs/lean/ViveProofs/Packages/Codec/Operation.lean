@@ -36,6 +36,10 @@ record_codec ObjectShape.Projection
 instance : Roundtrip LoanExtent where
   restored
     | .slice => rfl
+    | .buffer shape => by
+      change LoanExtent.buffer <$> fromJson? (toJson shape) = .ok (.buffer shape)
+      rw [Roundtrip.restored shape]
+      rfl
     | .fixed n => by
       change LoanExtent.fixed <$> fromJson? (toJson n) = .ok (.fixed n)
       rw [Roundtrip.restored n]

@@ -8,13 +8,13 @@ import Std.Data.HashMap.Lemmas
 namespace Vive.Core.Check.LoanLiveness
 open Typing
 
-private theorem collected {prior : Std.HashMap Nat Nat} {xs : List Instr} {v parent : Nat}
+private theorem collected {prior : Std.HashMap Nat Lender} {xs : List Instr} {v : Nat} {parent : Lender}
     (hit : (xs.foldl collectLender prior)[v]? = some parent) :
-    prior[v]? = some parent ∨ ∃ op y n, .step op y n ∈ xs ∧ op.lend? = some (v,parent) := by
+    prior[v]? = some parent ∨ ∃ y n, .step parent.issue y n ∈ xs ∧ parent.issue.lend? = some (v,parent.root) := by
   induction xs generalizing prior with
   | nil => exact .inl hit
   | cons ins tail ih =>
-    obtain old | ⟨op,y,n,found,pair⟩ := ih hit
+    obtain old | ⟨y,n,found,pair⟩ := ih hit
     · unfold collectLender at old
       split at old <;> try exact .inl old
       split at old <;> try exact .inl old
@@ -23,18 +23,18 @@ private theorem collected {prior : Std.HashMap Nat Nat} {xs : List Instr} {v par
       · rename_i same
         cases eq_of_beq same
         cases Option.some.inj old
-        exact .inr ⟨_,_,_,.head _,by assumption⟩
+        exact .inr ⟨_,_,.head _,by assumption⟩
       exact .inl old
-    exact .inr ⟨op,y,n,.tail _ found,pair⟩
+    exact .inr ⟨y,n,.tail _ found,pair⟩
 
-theorem lender {v parent : Nat} (hit : (plan callee quiet d code).lenders[v]? = some parent) :
-    ∃ (pc y n : Nat) (op : Op), code[pc]? = some (.step op y n) ∧ op.lend? = some (v,parent) := by
+theorem lender {v : Nat} {parent : Lender} (hit : (plan callee quiet d code).lenders[v]? = some parent) :
+    ∃ (pc y n : Nat), code[pc]? = some (.step parent.issue y n) ∧ parent.issue.lend? = some (v,parent.root) := by
   change (code.foldl collectLender {})[v]? = some parent at hit
   rw [←Array.foldl_toList] at hit
-  obtain bad | ⟨op,y,n,mem,pair⟩ := collected hit
+  obtain bad | ⟨y,n,mem,pair⟩ := collected hit
   · simp at bad
   obtain ⟨pc,found⟩ := List.mem_iff_getElem?.mp mem
-  exact ⟨pc,y,n,op,by simpa using found,pair⟩
+  exact ⟨pc,y,n,by simpa using found,pair⟩
 
 theorem local_loan {i : Nat} (hit : i ∈ (plan callee quiet d code).locals) :
     let slots := (plan callee quiet d code).slots
@@ -65,21 +65,16 @@ theorem end_operands {g : Env} {ids : List Nat}
   simp
 
 theorem return_operands {g : Env} (loan : op.lend? = some (v,root)) (has : HasOperands g op) :
-    HasOperands g (restore v root (g.ty root) (g.ty v)) := by
+    HasOperands g (restore v ⟨root,op⟩ (g.ty v)) := by
   unfold Operation.lend? at loan
   split at loan <;> try contradiction
   all_goals cases Option.some.inj loan
-  · have octets : (g.ty root).elementLoan? (g.ty v) = none := by
-      have typed : (g.ty root).lendsOctets (g.ty v) := has.1
-      unfold Ty.lendsOctets at typed
-      split at typed <;> try contradiction
-      all_goals rename_i src dst; rw [src,dst]; rfl
-    rw [restore,octets]
+  · simp only [restore]
     refine ⟨⟨has.1,beq_iff_eq⟩,?_,?_⟩
     all_goals have bounds := has.2.1
     all_goals cases (g.ty v == .mutbytes) <;> simp [Traversal.operands_eq,Operation.traverse,StateT.run_bind,
       StateT.run_pure,Traversal.recordSlot_run] at bounds ⊢ <;> exact bounds
-  · rw [restore,has.1]
+  · simp only [restore]
     refine ⟨⟨has.1,rfl⟩,?_,?_⟩
     all_goals have bounds := has.2.1
     all_goals cases (g.ty v).isExclusiveView <;> simp [Traversal.operands_eq,Operation.traverse,StateT.run_bind,

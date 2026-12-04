@@ -202,13 +202,17 @@ def locateBindings (d : Proc) (code : Array Instr) (pc holder : Nat) (edges : Ar
 def bindingSites (p : Program) (d : Proc) (code : Array Instr) (pc holder : Nat) : List String :=
   locateBindings d code pc holder (bindingEffects p d code holder)
 
+structure Lender where
+  root : Nat
+  issue : Op
+
 /-- Decisions for the original instruction positions. Inserting an
     edge-local lifetime end uses these facts at the source and target. -/
 structure Plan where
   slots : Array Slot
   locals : List Nat
   mask : Nat
-  lenders : Std.HashMap Nat Nat
+  lenders : Std.HashMap Nat Lender
   canRefuse : Op → Bool
   info : Array Uses
   live : Array Nat
@@ -246,17 +250,18 @@ def Uses.narrow (tracked : Nat) (u : Uses) : Uses :=
   let info := retainPositions can d slots tracked code raw
   (info.map (Uses.narrow tracked),links)
 
-def collectLender (loans : Std.HashMap Nat Nat) (ins : Instr) :=
+def collectLender (loans : Std.HashMap Nat Lender) (ins : Instr) :=
   if let .step op .. := ins then
     match op.lend? with
-    | some (view,root) => loans.insert view root
+    | some (view,root) => loans.insert view ⟨root,op⟩
     | none => loans
   else loans
 
-def restore (view root : Nat) (parent child : Ty) : Op :=
-  match parent.elementLoan? child with
-  | some (count,elem) => .object (.restore root view count elem child.isExclusiveView)
-  | _ => .returnOctets view root (child == .mutbytes)
+/-- Reuse the representation selected when issuing the loan. -/
+def restore (view : Nat) (lender : Lender) (child : Ty) : Op :=
+  match lender.issue with
+  | .object (.lend _ _ count elem) => .object (.restore lender.root view count elem child.isExclusiveView)
+  | _ => .returnOctets view lender.root (child == .mutbytes)
 
 def restoreName (op : Op) :=
   if op matches .object _ then "return elements" else "return octets"
@@ -288,9 +293,9 @@ def Plan.edge (p : Plan) (d : Proc) (pc dst : Nat) (e : Edge)
       loans.foldl (init := next) fun (pc,ops,lines) i =>
         match p.lenders[i]? with
         | none => (pc,ops,lines)
-        | some root =>
-          let op := restore i root p.slots[root]!.ty p.slots[i]!.ty
-          let release := {line with content := [restoreName op, p.slots[i]!.name, p.slots[root]!.name]}
+        | some loan =>
+          let op := restore i loan p.slots[i]!.ty
+          let release := {line with content := [restoreName op, p.slots[i]!.name, p.slots[loan.root]!.name]}
           (ops.size,ops.push (.step op pc pc),lines.push release)
 
 @[inline] def Plan.insert (p : Plan) (d : Proc) (pc : Nat) (ins : Instr)

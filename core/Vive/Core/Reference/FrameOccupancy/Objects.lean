@@ -140,6 +140,71 @@ theorem readArray_typed (read : readObject (.array n (.scalar t)) bytes offset =
   apply read_shape _ read
   simp [layout,representation,List.all_eq_true]
 
+theorem readBuffer_typed (spec : ObjectShape.describes rs shape t)
+    (read : readObject (.array n shape) bytes 0 = some (.record vs)) :
+    Shaped rs (.buffer t) (.buffer cap vs.toArray) := by
+  have item : Shaped rs (layout rs (.array n t)) (.record vs) :=
+    readObject_typed (by simp [ObjectShape.describes,spec]) read
+  rw [layout] at item
+  cases item with
+  | product len fields =>
+    apply Shaped.buffer
+    intro v member
+    have mem : v ∈ vs := by simpa using member
+    obtain ⟨i,hi,rfl⟩ := List.getElem_of_mem mem
+    have hit := List.getElem_mem (l := (List.replicate n t).zip vs) (n := i) (by simp [len,hi])
+    exact fields _ _ (by simpa using hit)
+
+private theorem product_zero (a : Asset) (held : Shaped rs (.product ts) v)
+    (each : ∀ t ∈ ts, ∀ v, Shaped rs (layout rs t) v → a.value v = 0) : a.value v = 0 := by
+  cases held with
+  | @product _ vs len fields =>
+    rw [Asset.record]
+    apply weight.zero
+    intro v mem
+    obtain ⟨i,hi,rfl⟩ := List.getElem_of_mem mem
+    have hit := List.getElem_mem (l := ts.zip vs) (n := i) (by simp [len,hi])
+    rw [List.getElem_zip] at hit
+    exact each _ (List.getElem_mem (by omega)) _ (fields _ _ hit)
+
+private theorem inline_zero (a : Asset) (fit : representation rs obj k)
+    (plain : obj.plain) (held : Shaped rs k v) : a.value v = 0 := by
+  rw [representation.eq_def] at fit
+  split at fit <;> try contradiction
+  · rename_i t
+    rw [← beq_iff_eq.mp fit] at held
+    rw [ObjectShape.plain] at plain
+    cases t <;> simp only [ObjectShape.bytePlain] at plain <;> try contradiction
+    all_goals simp only [layout,Layout.integer] at held
+    all_goals first | cases held; simp | split at held <;> cases held <;> simp
+  · rw [ObjectShape.plain] at plain
+    exact product_zero a held fun t mem _ value =>
+      inline_zero a (List.all_eq_true.mp (Bool.and_eq_true_iff.mp fit).2 t mem) plain value
+  · rename_i align fs ts
+    simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq] at fit
+    rw [ObjectShape.plain,List.all_eq_true] at plain
+    apply product_zero a held
+    intro t mem v item
+    obtain ⟨i,hi,rfl⟩ := List.getElem_of_mem mem
+    have hit := List.getElem_mem (l := fs.attach.zip ts) (n := i) (by simp [fit.1.1,hi])
+    rw [List.getElem_zip] at hit
+    obtain ⟨f,hit⟩ : ∃ f, (f,ts[i]) ∈ fs.attach.zip ts := ⟨_,hit⟩
+    exact inline_zero a (List.all_eq_true.mp fit.2 _ hit) (plain _ (List.of_mem_zip hit).1) item
+termination_by sizeOf obj
+decreasing_by
+  · simp_all; omega
+  · have := List.sizeOf_lt_of_mem f.property
+    simp_all; omega
+
+/-- All resources of a plain buffer belong to the container itself. -/
+private theorem buffer_quota (a : Asset) (spec : ObjectShape.describes rs obj t) (plain : obj.plain)
+    (held : Shaped rs (.buffer t) (.buffer cap xs)) : a.value (.buffer cap xs) = a.quota cap := by
+  cases held with
+  | buffer items =>
+    rw [Asset.buffer,weight.zero,Nat.add_zero]
+    intro x hit
+    exact inline_zero a (represents spec) plain (items x (by simpa using hit))
+
 private theorem region_update (regions : out.mem = {m with regions := out.mem.regions, vacantRegions := out.mem.vacantRegions})
     (same : ∀ a : Asset, a.frame out.slots = a.frame s) : Step s m out := by
   unfold Step
@@ -154,6 +219,9 @@ def objects (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Opt
   | .object (.restore dst _ n t edit) =>
     let target := Fact.store (layout rs (n.sourceType t))
     if !edit then some {yes := a}
+    else if let .buffer shape := n then
+      if a[dst]!.fits (.buffer t) ∧ shape.describes rs t ∧ shape.plain then some {yes := a.set! dst target}
+      else none
     else if disposable rs a[dst]! ∧ disposable rs target then some {yes := a.set! dst target}
     else none
   | .object (.fill dst src n) => do
@@ -194,9 +262,24 @@ theorem objects_sound (seen : Matches rs args a s)
         exact ⟨by simpa [Edges.observed,pass,result] using seen,
           fun _ => region_update regions fun _ => by rw [result]⟩
       simp only [Bool.not_true,Bool.false_eq_true,↓reduceIte] at check
+      obtain ⟨_,_,_,read,slots⟩ := result
+      cases n <;> simp only at check
+      case slice => contradiction
+      case buffer shape =>
+        split at check <;> cases check
+        rename_i ok
+        obtain ⟨cap,xs,ys,rfl,decoded,rfl⟩ := ElementLoan.buffer_restored read
+        have before := seen.value ok.1 (ElementLoan.held closed)
+        have after := readBuffer_typed (resources := Resources.unrestricted) (cap := cap) ok.2.1 decoded
+        refine ⟨?_,fun _ => region_update regions ?_⟩
+        · simpa [Edges.observed,pass,slots,LoanExtent.sourceType,layout] using seen.put dst (Fact.stored after)
+        intro key
+        rw [slots]
+        apply key.replace
+        rw [source_slot (ElementLoan.held closed),Asset.some,Asset.some,
+          buffer_quota key ok.2.1 ok.2.2 before,buffer_quota key ok.2.1 ok.2.2 after]
       split at check <;> cases check
       rename_i clean
-      obtain ⟨len,rfl,_,_,_,read,slots⟩ := result
       have item := Fact.stored (args := args) (readArray_typed (rs := rs) read)
       refine ⟨by simpa [Edges.observed,pass,slots] using seen.put dst item,fun _ => region_update regions ?_⟩
       intro key

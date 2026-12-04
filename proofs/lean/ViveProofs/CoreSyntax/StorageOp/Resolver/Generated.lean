@@ -33,17 +33,17 @@ def Octets (s : OperandScope) (lend : Bool) (view src : String) (op : Op) :=
   ∃ j i, SystemOp.Place s src j ∧ SystemOp.Place s view i ∧ Lends (s.slot j).ty (s.slot i).ty ∧
     (if lend then Operation.lendOctets i j else Operation.returnOctets i j ((s.slot i).ty == .mutbytes)) = op
 
-def Meaning (s : OperandScope) (ws : List String) (op : Op) :=
+def Meaning (rs : List Record) (s : OperandScope) (ws : List String) (op : Op) :=
   match ws with
   | ["lend octets",view,src] => Octets s true view src op
   | ["return octets",view,src] => Octets s false view src op
   | "end loans"::loans => ∃ ids, Types.Each (SystemOp.Place s) loans ids ∧ Operation.endLoans ids = op
-  | ["lend elements",view,src] => Transfer s true view src op
-  | ["return elements",view,src] => Transfer s false view src op
+  | ["lend elements",view,src] => Transfer rs s true view src op
+  | ["return elements",view,src] => Transfer rs s false view src op
   | ["parallel dispatch"] => Operation.joinStart = op
   | _ => False
 
-theorem tagged (h : Meaning s ws op) : ∃ key args, ws = key::args ∧ Tag key := by
+theorem tagged (h : Meaning rs s ws op) : ∃ key args, ws = key::args ∧ Tag key := by
   prove_tagged Meaning via Meaning.match_1 with h on ws
 
 end ViveProofs.CoreSyntax.StorageOp.Generated

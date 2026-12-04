@@ -53,9 +53,9 @@ def check (h : Release) (g : Checked) (q : CheckedProc) : Option (PLift (h.Relea
 def Recovered (m : Encoding) (dst holder : Nat) (edit : Bool) (s : Slots) (mem : Memory) (after : Effect) : Prop :=
   match m with
   | .dense => ∃ v, returnOctets s mem dst holder edit = Except.ok (v,after.mem) ∧ after.slots = s.set! holder (some v)
-  | .elements extent t => (∃ v, returnOctets s mem dst holder false = Except.ok (v,after.mem)) ∧
-    (if edit then ∃ n, extent = .fixed n ∧ ∃ (view : ByteView) (item : Reference.Value), readByteView s dst = Except.ok view ∧
-      readObject (.array n (.scalar t)) mem.regions[view.region]! 0 = some item ∧
+  | .elements extent t => ∃ v, returnOctets s mem dst holder false = Except.ok (v,after.mem) ∧
+    (if edit then ∃ (view : ByteView) (item : Reference.Value), readByteView s dst = Except.ok view ∧
+      ElementLoan.restore extent t mem.regions[view.region]! v = some item ∧
       after.slots = s.set! holder (some item)
      else after.slots = s)
 
@@ -73,7 +73,7 @@ theorem recovery {o : Op} (he : o = h.op) (ran : Performs g d policy s o e tag t
       exact ⟨_,_,raw,rfl,rfl,rfl,v,back,rfl⟩
     | elements n el =>
       obtain ⟨v,ret,tag,same⟩ := ElementLoan.restored raw
-      exact ⟨_,_,raw,tag,rfl,rfl,⟨v,ret⟩,same⟩
+      exact ⟨_,_,raw,tag,rfl,rfl,v,ret,same⟩
   | denied may => rw [he] at may; cases method <;> contradiction
   | scheduled got => cases got <;> cases method <;> cases he
   | declined | returned => cases method <;> cases he

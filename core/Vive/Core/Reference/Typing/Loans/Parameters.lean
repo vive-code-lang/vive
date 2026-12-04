@@ -143,9 +143,9 @@ theorem Input.avoids (given : Input g i) (sig : Signature g) (nom : ∀ r ∈ g.
         cases edit <;> operand_facts at port
         subst i
         have loan := given.kind
-        obtain ⟨_,_,root⟩ := Ty.elementLoan_exclusive types.1.1 types.1.2.symm
+        obtain ⟨root,_⟩ := Ty.elementLoan_exclusive types.1.1 types.1.2.symm
         rw [root] at loan
-        contradiction
+        cases ‹LoanExtent› <;> contradiction
       rename_i edit
       cases edit <;> operand_facts at port
       subst i

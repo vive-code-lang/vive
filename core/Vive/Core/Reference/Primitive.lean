@@ -452,24 +452,35 @@ def ElementLoan.payload : LoanExtent → Value → Result (Nat × Value)
     let cells := xs.extract first stop
     pure (cells.size,.record cells.toList)
   | .slice, _ => throw "reference: expected a slice"
+  | .buffer _, .buffer _ xs => pure (xs.size,.record xs.toList)
+  | .buffer _, _ => throw "reference: expected a buffer"
 
 /-- Native borrows initialized elements directly. Reference represents
     their bytes in a fresh region with a descriptor measured in elements. -/
 def lendElements (slots : Slots) (mem : Memory) (root : Nat) (extent : LoanExtent) (elem : Ty) : Result (ByteView × Memory) := do
   let value ← liveAt slots root
   let (count,items) ← ElementLoan.payload extent value
-  let shape := ObjectShape.array count (.scalar elem)
+  let shape := ObjectShape.array count (extent.element elem)
   let data := writeObject shape ⟨Array.replicate shape.layout.size 0⟩ 0 items
   return (⟨mem.regions.size, 0, count⟩, {mem with regions := mem.regions.push data})
+
+/-- Restore only initialized elements, retaining the original buffer capacity. -/
+def ElementLoan.restore (extent : LoanExtent) (elem : Ty) (data : ByteArray) (value : Value) : Option Value :=
+  match extent with
+  | .fixed n => readObject (.array n (.scalar elem)) data 0
+  | .slice => none
+  | .buffer shape => do
+    let .buffer cap xs := value | none
+    let .record ys ← readObject (.array xs.size shape) data 0 | none
+    return .buffer cap ys.toArray
 
 def returnElements (slots : Slots) (mem : Memory) (loan root : Nat) (extent : LoanExtent) (elem : Ty) (edit : Bool) :
     Result (Value × Memory) := do
   let (value,after) ← returnOctets slots mem loan root false
   if !edit then return (value,after)
-  let .fixed count := extent | throw "reference: cannot edit a shared slice"
   let view ← readByteView slots loan
-  let some updated := readObject (.array count (.scalar elem)) mem.regions[view.region]! 0
-    | throw "reference: invalid array loan contents"
+  let some updated := ElementLoan.restore extent elem mem.regions[view.region]! value
+    | throw "reference: invalid element loan restoration"
   return (updated,after)
 
 def objectOp (slots : Slots) (mem : Memory) (op : ObjectOp Nat Arg) : Result Effect := do

@@ -62,7 +62,7 @@ theorem primitive_keeps (here : carrier (g.ty i)) (ty : r.Typed g.slots) (known 
     change (![s].contains i) = (![r.slot s].contains i)
     simp [Ne.symm x,Ne.symm y]
   · rename_i s v n elem
-    have h : (g.ty (r.slot s)).elementLoan? (g.ty (r.slot v)) = some (n,elem) := t.1.1
+    have h : (g.ty (r.slot s)).elementLoan? (g.ty (r.slot v)) g.records = some (n,elem) := t.1.1
     obtain ⟨x,y⟩ := elsewhere here ty.places (element_lender (Ty.elementLoan_spec h).1)
     change (![s].contains i) = (![r.slot s].contains i)
     simp [Ne.symm x,Ne.symm y]

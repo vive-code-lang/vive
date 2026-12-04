@@ -20,9 +20,11 @@ def export(source, root, names):
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        export(SOURCE, root, ['make', 'sample', 'stamp_row', 'lookup', 'mark', 'roundtrip', 'reserve', 'copied_array'])
+        export(SOURCE, root, ['make', 'sample', 'stamp_row', 'lookup', 'mark', 'roundtrip', 'reserve', 'copied_array', 'images'])
         storage = HERE / 'storage.vive'
         cases = [('repeat_sample', [0, 0], 0), ('repeat_sample', [7, 0], 0),
+                 ('loan_items', [1, 1, 1], 110), ('loan_items', [1, 1, 0], 10),
+                 ('loan_items', [1, 3, 1], 3), ('loan_items', [3, 0, 1], 103),
                  ('repeat_sample', [9, 0x80000000], 0x80000000),
                  ('edit_entry', [], 31), ('edit_buffer', [], 0), ('chain', [7], 6), ('fan', [], 9),
                  ('replace_twice', [7], 21787),
@@ -50,6 +52,8 @@ bool through_owners(uint64_t x, uint64_t *out) {
                         HERE / 'client.c', *sorted(root.glob('*.c')), '-o', exe], check=True)
         subprocess.run([exe], check=True)
         for name, inputs, expected in [('copied_array', ['7'], 14), ('roundtrip', ['-13'], -13),
+                                       ('images', ['0', '1'], 345), ('images', ['0', '0'], 45),
+                                       ('images', ['1', '1'], 33),
                                        ('reserve', ['-21', '80'], -21),
                                        ('reserve', ['14', str(2**64-1)], 14)]:
             ref = json.loads(subprocess.check_output([VIVE, 'run', SOURCE, name, *inputs]))

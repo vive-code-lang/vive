@@ -114,6 +114,17 @@ decreasing_by
   · have := List.sizeOf_lt_of_mem f.property
     simp; omega
 
+/-- Typed access preserves padding and requires unrestricted scalar leaves. -/
+def plain : ObjectShape → Bool
+  | .scalar t => (ObjectShape.scalar t).bytePlain
+  | .array _ elem => elem.plain
+  | .product _ fields => fields.attach.all (fun f => f.val.plain)
+termination_by shape => sizeOf shape
+decreasing_by
+  · simp; omega
+  · have := List.sizeOf_lt_of_mem f.property
+    simp; omega
+
 def selectWindow (records : List Record) (outer : Ty) (target : Option Ty) (path : List String) : Result Projection := do
   let parent ← ofType records outer
   let mut ty := outer
@@ -150,66 +161,82 @@ end ObjectShape
 inductive LoanExtent where
   | fixed (count : Nat)
   | slice
-  deriving BEq, DecidableEq, Repr, Inhabited
+  | buffer (shape : ObjectShape)
+  deriving Repr, Inhabited
 
 def LoanExtent.sourceType (extent : LoanExtent) (t : Ty) : Ty :=
-  match extent with | .fixed n => .array n t | .slice => .slice t
+  match extent with | .fixed n => .array n t | .slice => .slice t | .buffer _ => .buf t
+
+def LoanExtent.element (extent : LoanExtent) (t : Ty) : ObjectShape :=
+  match extent with | .buffer shape => shape | _ => .scalar t
 
 /-- Only unrestricted elements can cross from typed storage to a native layout.
-    A slice or array reference lends shared access. Only the array can lend edits. -/
-def Ty.elementLoan? (actual formal : Ty) : Option (LoanExtent × Ty) := do
-  let .array n elem := actual.referent |
-    let .slice t := actual | none
+    A slice or array reference lends shared access. Directly held arrays and buffers can lend edits. -/
+def Ty.elementLoan? (actual formal : Ty) (records : List Record) : Option (LoanExtent × Ty) := do
+  match actual.referent, actual with
+  | .array n t, _ =>
+    guard (!actual.isLoan || !formal.isExclusiveView)
+    guard (ObjectShape.scalar t).bytePlain
+    guard (formal == .view true t || formal == .view false t ||
+      (t == .octet && formal.isByteView))
+    return (.fixed n,t)
+  | _, .slice t =>
     guard (formal == .view false t && (ObjectShape.scalar t).bytePlain)
     return (.slice,t)
-  guard (!actual.isLoan || !formal.isExclusiveView)
-  guard (ObjectShape.scalar elem).bytePlain
-  guard (formal == .view true elem || formal == .view false elem ||
-    (elem == .octet && formal.isByteView))
-  return (.fixed n,elem)
+  | _, .buf t =>
+    guard (formal == .view true t || formal == .view false t)
+    let shape ← (ObjectShape.ofType records t).toOption
+    guard shape.plain
+    return (.buffer shape,t)
+  | _, _ => none
 
-theorem Ty.elementLoan_spec {actual formal : Ty} (ok : actual.elementLoan? formal = some (count,elem)) :
-    actual.referent = count.sourceType elem ∧ formal.isWindow ∧ (ObjectShape.scalar elem).bytePlain := by
+private theorem loanFacts (ok : Ty.elementLoan? actual formal records = some (count,elem)) :
+    formal.isWindow ∧ (count.element elem).plain ∧
+    match (generalizing := false) count with
+    | .fixed n => actual.referent = .array n elem ∧ (formal.isExclusiveView → !actual.isLoan)
+    | .slice => actual = .slice elem ∧ formal = .view false elem
+    | .buffer shape => actual = .buf elem ∧ ObjectShape.ofType records elem = .ok shape := by
   unfold Ty.elementLoan? at ok
-  split at ok
-  · simp [guard,Option.bind_eq_some] at ok
-    rename_i cardinal type eq
-    obtain ⟨_,plain,allowed,n,e⟩ := ok
-    subst count; subst elem
-    refine ⟨eq,?_,plain⟩
-    by_cases a : formal = .view true type
-    · subst formal; rfl
-    by_cases b : formal = .view false type
-    · subst formal; rfl
-    simp [Ty.isWindow,(allowed a b).2]
-  · split at ok <;> try contradiction
-    simp [guard,Option.bind_eq_some] at ok
-    obtain ⟨⟨rfl,plain⟩,rfl,rfl⟩ := ok
-    exact ⟨rfl,rfl,plain⟩
+  split at ok <;> simp [guard,Option.bind_eq_some] at ok
+  · rename_i n t source
+    obtain ⟨perm,plain,mode,rfl,rfl⟩ := ok
+    refine ⟨?_,by simpa [LoanExtent.element,ObjectShape.plain] using plain,source,?_⟩
+    · by_cases a : formal = .view true t
+      · subst formal; rfl
+      by_cases b : formal = .view false t
+      · subst formal; rfl
+      simp [Ty.isWindow,(mode a b).2]
+    · intro edit; simpa [edit] using perm
+  · obtain ⟨⟨rfl,plain⟩,rfl,rfl⟩ := ok
+    exact ⟨rfl,by simpa [LoanExtent.element,ObjectShape.plain] using plain,rfl,rfl⟩
+  · obtain ⟨mode,shape,repr,plain,rfl,eq⟩ := ok
+    rw [eq] at mode repr ⊢
+    refine ⟨?_,plain,rfl,by cases e : ObjectShape.ofType records elem <;> simp_all [Except.toOption]⟩
+    by_cases yes : formal = .view true elem
+    · rw [yes]; rfl
+    · rw [mode yes]; rfl
 
-theorem Ty.elementLoan_slice {actual formal : Ty} (h : actual.elementLoan? formal = some (.slice,t)) :
-    actual = Ty.slice t := by
-  unfold Ty.elementLoan? at h
-  split at h
-  · simp [guard,Option.bind_eq_some] at h
-  · split at h <;> try contradiction
-    simp [guard,Option.bind_eq_some] at h
-    obtain ⟨_,rfl⟩ := h
-    rfl
+theorem Ty.elementLoan_spec (ok : Ty.elementLoan? actual formal records = some (count,elem)) :
+    actual.referent = count.sourceType elem ∧ formal.isWindow ∧ (count.element elem).plain := by
+  obtain ⟨window,plain,source⟩ := loanFacts ok
+  refine ⟨?_,window,plain⟩
+  cases count <;> rw [source.1] <;> rfl
 
-theorem Ty.elementLoan_exclusive {actual formal : Ty} (ok : actual.elementLoan? formal = some (count,elem))
-    (edit : formal.isExclusiveView) : ∃ n, count = .fixed n ∧ actual = Ty.array n elem := by
+theorem Ty.elementLoan_slice (ok : Ty.elementLoan? actual formal records = some (.slice,t)) :
+    actual = Ty.slice t := (loanFacts ok).2.2.1
+
+theorem Ty.elementLoan_buffer (ok : Ty.elementLoan? actual formal records = some (.buffer shape,t)) :
+    actual = Ty.buf t ∧ ObjectShape.ofType records t = .ok shape := (loanFacts ok).2.2
+
+theorem Ty.elementLoan_exclusive (ok : Ty.elementLoan? actual formal records = some (count,elem))
+    (edit : formal.isExclusiveView) : actual = count.sourceType elem ∧ count ≠ .slice := by
+  have source := (loanFacts ok).2.2
   cases count with
-  | slice =>
-    rw [Ty.elementLoan_slice ok] at ok
-    simp [Ty.elementLoan?, Ty.referent,guard,Option.bind_eq_some] at ok
-    rw [ok.1] at edit
-    contradiction
+  | slice => rw [source.2] at edit; contradiction
+  | buffer shape => exact ⟨source.1,by simp⟩
   | fixed n =>
-    refine ⟨n,rfl,?_⟩
-    have shape := (Ty.elementLoan_spec ok).1
-    change actual.referent = Ty.array n elem at shape
-    cases actual <;> try exact shape
-    simp [Ty.elementLoan?,shape,Ty.isLoan,edit,guard,Option.bind_eq_some] at ok
+    have owned := source.2 edit
+    refine ⟨?_,by simp⟩
+    cases actual <;> first | exact source.1 | contradiction
 
 end Vive.Core
