@@ -416,12 +416,32 @@ run_cmd
 run_cmd
   let fills ← Vive.Compiler.load "../../core/tests/integration/ordered_loops/transfers.vive"
   -- The accumulator mixes IEEE arithmetic with overlapping byte stores.
-  let (graph,_) ← IO.ofExcept (fills.prepareRoots "strided_f32")
-  let l ← IO.ofExcept (Native.Lowering.prepare graph "strided_f32" "" false (admittedByteLoans:=true))
-  let raw ← IO.ofExcept l.render
-  let some unit := Vive.C.Preprocessor.Projection.specialize false raw | throwError "missing size profile"
-  let target := l.toModule.symbol "strided_f32"
-  discard <| IO.ofExcept (Native.ViewC.Group.readGroup l.graph "strided_f32" target unit)
+  let name := "strided_f32"
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) fills name (profile:=some false))
+  let unit := a.product.unit
+  let w := a.header.wrapper
   let sub := unit.definitions.map (·.replace " + vv_ieee_f32(" " - vv_ieee_f32(")
-  if (Native.ViewC.Group.readGroup l.graph "strided_f32" target {unit with definitions:=sub}).isOk then
+  if (Native.ViewC.Group.readGroup a.graph name w.target {unit with definitions:=sub}).isOk then
     throwError "accepted a subtracting float accumulator"
+  let h : ABI.Caller := ⟨fun _ => 16,[.view ⟨some ⟨0,0⟩,4⟩,.word 0,.word 1,.word 0,.word 0x3f800000],fun _ => none,false⟩
+  let heap := #[ByteArray.mk #[0,0,0x80,0x3f]]
+  let run := fun ctrl => ABI.call unit.definitions w .specified 40 h heap (control := ctrl)
+  let .returned (.flag true) ok := run true | throwError "refused the admitted thread"
+  let .returned (.flag false) bad := run false | throwError "missed IEEE refusal before worker entry"
+  unless ok[0]!.data == #[0,0,0,0x40] && bad[0]!.data == heap[0]!.data do throwError "wrong IEEE edit"
+
+run_cmd
+  -- A numerical handler and a foreign observer share the state of a
+  -- reduction over little-endian bytes. Check its actual C formula.
+  let input ← Vive.Compiler.load "../../core/tests/integration/ambient_region/energy.vive"
+  let name := "watched_energy"
+  let (p,_) ← IO.ofExcept (input.prepareRoots name)
+  let r := request false
+  let prod := (← IO.ofExcept (Authority.inspect r input p name)).product
+  let lower := (← IO.ofExcept (r.prepare p name)).lowering
+  let read := fun raw => Vive.Compiler.Rendered.Views.Providers.read r p lower.graph name
+    (Vive.Compiler.Rendered.Views.Profile.output (some false) (.ok raw)) (Vive.Compiler.Optimization.choices lower) .ambient
+  discard <| IO.ofExcept (read prod)
+  let wrong := prod.unit.definitions.map (·.replace "x1 * x1" "x0 * x1")
+  if (read {prod with unit := {prod.unit with definitions := wrong}}).isOk then
+    throwError "accepted the wrong operand in the numerical provider"

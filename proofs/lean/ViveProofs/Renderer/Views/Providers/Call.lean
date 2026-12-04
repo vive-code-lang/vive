@@ -16,7 +16,7 @@ open Interleaving (Confined)
 variable {req : Compiler.Rendered.Request} {src tgt : Checked} {root : String} {action : Core.Result C.Export}
 variable {v : Protocol}
 variable (a : Compiler.Rendered.Views.Providers.Artifact req src tgt root action v)
-variable {σ : Type} {logic : Provider.Oracle σ} {host : v.Host σ} {svc : v.Service σ} {h : ABI.Caller} {m final : Memory} {policy : RunPolicy} {st last : σ} {result : ABI.Result}
+variable {σ : Type} {logic : Provider.Oracle σ} {host : v.Host σ} {svc : v.Service σ} {control : Bool} {h : ABI.Caller} {m final : Memory} {policy : RunPolicy} {st last : σ} {result : ABI.Result}
 
 open C.Views (Admitted Heap Helpers)
 open C.Views.Public (Wrapper)
@@ -28,17 +28,17 @@ def publicResult (w : Wrapper) (h : Caller) : C.Views.Program.Next → ABI.Resul
   | .stop ok out m => ABI.finish w h (.returned ok out m)
   | _ => .running
 
-def prepare (product : C.Export) (h : Caller) (heap : Heap) (lib : Helpers) : Sum ABI.Result Wrapper := Id.run do
+def prepare (product : C.Export) (h : Caller) (heap : Heap) (lib : Helpers) (control := true) : Sum ABI.Result Wrapper := Id.run do
   let ds := product.unit.definitions
   let some w := (C.Views.Public.lastDefinition ds).bind C.Views.Public.Parser.parse | return .inl .undefined
-  unless C.Views.allowed h.addresses w.grouped w.tests lib do return .inl (.returned (ABI.decline w) heap)
+  unless w.permits control && C.Views.allowed h.addresses w.grouped w.tests lib do return .inl (.returned (ABI.decline w) heap)
   let some f := C.Views.Program.resolve ds w.target | return .inl .undefined
   unless f.worker.params.map C.Views.Variable.mode = w.modes do return .inl .undefined
   return .inr w
 
 def run (v : Protocol) (product : C.Export) (svc : v.Service σ) (h : Caller) (heap : Heap) (initial : σ) (fuel : Nat)
-    (lib : Helpers := .specified) (target := C.Views.Packed.portable) : ABI.Result × σ :=
-  match prepare product h heap lib with
+    (lib : Helpers := .specified) (target := C.Views.Packed.portable) (control := true) : ABI.Result × σ :=
+  match prepare product h heap lib control with
   | .inl result => (result,initial)
   | .inr w =>
     let (state,last) := v.drive product.unit.definitions svc w.target (h.actuals w.outputs.length) heap initial fuel target
@@ -47,19 +47,19 @@ def run (v : Protocol) (product : C.Export) (svc : v.Service σ) (h : Caller) (h
 /-- The finite prefixes of the public invocation, including both complete
     returns and suspensions. Each external reply may have multiple outcomes. -/
 def Visit (v : Protocol) (product : C.Export) (host : v.Host σ) (h : Caller) (heap : Heap) (initial : σ)
-    (lib : Helpers) (result : ABI.Result) (last : σ) (target := C.Views.Packed.portable) : Prop :=
+    (lib : Helpers) (result : ABI.Result) (last : σ) (target := C.Views.Packed.portable) (control := true) : Prop :=
   let ds := product.unit.definitions
-  match prepare product h heap lib with
+  match prepare product h heap lib control with
   | .inl ret => ret = result ∧ initial = last
   | .inr w =>
     ∃ next, C.Scalar.Foreign.Trace (v.move ds target) host (C.Views.Provider.start ds w.target (h.actuals w.outputs.length) heap)
       initial next last ∧ publicResult w h next = result
 
 theorem visit_iff (product : C.Export) :
-    Visit v product (responses svc) h heap st lib result last target ↔
-      ∃ n, run v product svc h heap st n lib target = (result,last) := by
+    Visit v product (responses svc) h heap st lib result last target control ↔
+      ∃ n, run v product svc h heap st n lib target control = (result,last) := by
   unfold Visit run
-  cases prepare product h heap lib with
+  cases prepare product h heap lib control with
   | inl ret => simp
   | inr w =>
     constructor

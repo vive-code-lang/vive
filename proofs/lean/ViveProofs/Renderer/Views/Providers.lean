@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Views.Providers.Linked
+import ViveProofs.Renderer.Views.Providers.Control
 import ViveProofs.Exports.Authority
 import Vive.Compiler.Rendered.Views.Profile
 
@@ -51,6 +51,22 @@ theorem permitted_history {profile : Option Bool} (preview : Preview req input s
   refine ⟨?_,lexical_history s rt compiled sup a ok⟩
   rw [Exports.Authority.includes preview s.reachableNamed grants]
   exact a.generated
+
+include sup in
+theorem permitted_control {profile : Option Bool} (preview : Preview req input s.graph root) (grants : preview.names ⊆ given)
+    (a : Compiler.Rendered.Views.Providers.Artifact req s.graph tgt root
+      (Compiler.Rendered.Views.Profile.output profile (.ok preview.product)) v) (ok : ABI.Supplied (wrapper a) h m)
+    (cert : C.Floating.Control.Certificate arch ieee registers) (r : C.Floating.Control.Registers) :
+    Compiler.Rendered.Views.Profile.output profile ((req.withGrants given).emit input root) = .ok a.product ∧
+      (LinkedHistory v a.product host h m.regions st env header macros (.returned reply heap) last (cert.gate.test r) ↔
+        if ABI.Eligible (wrapper a) arch.target r then Meaning s a policy logic h m st reply heap last
+        else reply = ABI.decline (wrapper a) ∧ heap = m.regions ∧ last = st) := by
+  constructor
+  · rw [Exports.Authority.includes preview s.reachableNamed grants]
+    exact a.generated
+  · unfold Meaning
+    rw [Exports.Hosted.retained_with s a.selected rfl]
+    exact controlled_history a rt compiled cert r ok sup
 
 variable (supplied : Connection s.graph v logic (responses svc))
 include supplied
