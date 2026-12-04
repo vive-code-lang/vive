@@ -31,13 +31,20 @@ theorem Providers.calls (only : Providers p) : Requirements.Callbacks p := by
 inductive Claim where
   | callback
   | authored
+  | foreign
 
 private def chooseClaim (claim : Claim) (cb frame : Prop) :=
   match claim with
-  | .callback => cb
+  | .callback | .foreign => cb
   | .authored => frame
 
-def Claim.Holds (claim : Claim) (d : Proc) : Prop := chooseClaim claim (Provider d) (Authored d)
+/-- For lexical providers the callback is part of the external C or vtable contract. -/
+def Claim.absent (claim : Claim) (d : Proc) :=
+  match claim with | .foreign => d.foreignSymbol = none | _ => d.nativeLeaf = none
+
+def Claim.closed (claim : Claim) (d : Proc) := claim.absent d → d.callback = none
+
+def Claim.Holds (claim : Claim) (d : Proc) : Prop := chooseClaim claim (claim.closed d) (Authored d)
 abbrev Claim.Inputs (claim : Claim) (ds : List Proc) := ∀ d ∈ ds, claim.Holds d
 abbrev Claim.Issued (claim : Claim) (p : Checked) := ∀ q ∈ p.procs, claim.Holds q.decl
 
@@ -45,9 +52,18 @@ namespace Claim
 
 variable {claim : Claim}
 
-theorem known (cb : Provider d) (meta : Authored d) : claim.Holds d := by cases claim <;> assumption
+theorem local_ (leaf : d.nativeLeaf = none) : claim.absent d := by
+  cases claim <;> simp [absent,Proc.foreignSymbol,leaf]
 
-theorem move (ok : claim.Holds d) (cb : Provider d → Provider q) (meta : Authored d → Authored q) :
+theorem same (eq : d.nativeLeaf = q.nativeLeaf) (h : claim.absent q) : claim.absent d := by
+  cases claim <;> simpa [absent,Proc.foreignSymbol,eq] using h
+
+theorem required (m : ProviderTarget d.nativeLeaf) : ¬claim.absent d := by
+  obtain ⟨n,h|h⟩ := m <;> cases claim <;> simp [absent,Proc.foreignSymbol,h]
+
+theorem known (cb : claim.closed d) (meta : Authored d) : claim.Holds d := by cases claim <;> assumption
+
+theorem move (ok : claim.Holds d) (cb : claim.closed d → claim.closed q) (meta : Authored d → Authored q) :
     claim.Holds q := by cases claim <;> first | exact cb ok | exact meta ok
 
 theorem ordinary (leaf : d.nativeLeaf = none) (method : d.isMethod = false) (cb : d.callback = none)
@@ -64,7 +80,7 @@ private theorem table (read : WordTable.procedure name file loc private_ width r
   cases read
   exact ordinary rfl rfl rfl rfl
 
-private theorem issued (read : procedure resolve rs fs file imports raw = .ok d) (plain : Unlinked raw.nativeLeaf) :
+private theorem issued (read : procedure resolve rs fs file imports raw = .ok d) (info : RawHeader raw) :
     claim.Holds d := by
   simp only [procedure,pure_bind,bind_pure] at read
   split at read
@@ -85,11 +101,17 @@ private theorem issued (read : procedure resolve rs fs file imports raw = .ok d)
     cases transport
   split at read
   · rename_i native hit
-    obtain ⟨_,_,read⟩ := bind_ok read
+    obtain ⟨cb_,pick,read⟩ := bind_ok read
     obtain ⟨_,_,read⟩ := bind_ok read
     cases read
-    rw [hit] at plain
-    exact known (fun bad => by cases bad) ⟨plain,fun _ => slots,fun _ => ⟨rfl,locals⟩⟩
+    obtain ⟨plain,src⟩ := info
+    rw [hit] at plain src
+    refine known ?_ ⟨plain,fun _ => slots,fun _ => ⟨rfl,locals⟩⟩
+    intro bad
+    by_cases there : raw.callback = none
+    · simp [there,Option.mapM,pure,Except.pure] at pick
+      exact pick.symm
+    exact (required (src there) bad).elim
   have preserve := (CoreSyntax.Body.finished read).header
   exact ordinary ((congrArg Proc.nativeLeaf preserve).trans leaf)
     ((congrArg Proc.isMethod preserve).trans method)
@@ -100,7 +122,7 @@ theorem linked (read : parseLinked modules = .ok out) : claim.Inputs out.program
   obtain ⟨_,_,plan⟩ := CoreSyntax.Linked.parseLinked_iff.mp read
   intro d mem
   obtain ⟨_,_,_,_,_,_,_,_,chosen,expanded,built⟩ := plan.members.mp mem
-  exact issued built (unlinked chosen expanded)
+  exact issued built (raw_header chosen expanded)
 
 theorem modules (read : declarations ms = .ok out) : claim.Inputs out.program.procs := by
   obtain ⟨_,_,done⟩ := bind_ok read

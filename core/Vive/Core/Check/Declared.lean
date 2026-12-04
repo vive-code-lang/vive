@@ -77,6 +77,15 @@ theorem declaration_callback (ok : checkDeclarations p locals mode = .ok rs)
     exact callback_arity arity
   exact callback_arity checked
 
+theorem declaration_callback_types (ok : checkDeclarations p locals mode = .ok rs)
+    (mem : d ∈ locals.getD p.procs) (callback : d.callback = some (name,ts)) (symbol : d.foreignSymbol.isSome) :
+    ∀ t ∈ ts, Typing.Formed (findDecl? p.records Record.name) d.params false t := by
+  have checked := checked_callback (local_decl (declaration_local ok mem)).1
+  simp only [checkCallbackHeader,callback,symbol,if_true] at checked
+  obtain ⟨_,_,checked⟩ := bind_ok checked
+  obtain ⟨_,checked,_⟩ := bind_ok checked
+  exact fun _ h => (validTy_iff p).mp (forM_ok checked h)
+
 theorem declaration_slots_distinct (checked : checkDeclarations p locals mode = .ok rs) (local_ : d ∈ locals.getD p.procs) :
     (d.slots.map (·.name)).Nodup := by
   have h := (local_decl (declaration_local checked local_)).1
