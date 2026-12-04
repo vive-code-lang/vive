@@ -1,0 +1,60 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.ViewC.Iteration.Arithmetic
+import ViveProofs.Renderer.Views.Ordinal.Numbers
+
+/-! At each lap a private word is the residue of its signed
+    mathematical lane. The unsigned increment advances that residue. -/
+namespace ViveProofs.Renderer.Views.Iteration
+open Vive Core Reference Native.ViewC.Ordinal Native.ViewC.Iteration
+open Renderer.Views.Ordinal (Same number)
+
+def residue (z : Int) := (z % (2^64)).toNat.toUInt64
+
+theorem congruent (z : Int) : Same (residue z).toNat z := by
+  unfold residue Same
+  have small : (z % (2^64)).toNat < 2^64 := by omega
+  rw [UInt64.toNat_ofNat_of_lt' small]
+  omega
+
+theorem equal {n : UInt64} (h : Same n.toNat z) : n = residue z := by
+  have val := congruent z
+  unfold Same at *
+  have := n.toNat_lt
+  have := (residue z).toNat_lt
+  apply UInt64.toNat_inj.mp
+  omega
+
+def projected (x : Lane) (start : Slots) (lap : Nat) := residue (number x start lap)
+
+def fields (memos : List Lane) (start : Slots) (lap : Nat) := memos.map (projected · start lap)
+def frame (memos : List Lane) (start : Slots) (lap : Nat) (count : UInt64) := lap.toUInt64 :: count :: fields memos start lap
+
+private theorem increased (x : Lane) (step : UInt64) (eq : x.step = step.toNat) :
+    projected x s i + step = projected x s (i+1) := by
+  apply equal
+  have h := (congruent (number x s i)).add (show Same (step.toNat:Int) step.toNat from rfl)
+  have add : number x s (i+1) = number x s i + step.toNat := by
+    simp only [number,Int.natCast_add,Int.natCast_one,Int.add_mul,Int.one_mul,eq]
+    omega
+  rw [add]
+  exact h
+
+theorem length (h : Declared vars xs ys) : xs.length = ys.length := by
+  induction h <;> simp_all
+
+private theorem updates (h : Declared vars xs ys) :
+    (fields ys s i).zipWith (· + ·) (xs.map C.Views.Iteration.Memo.step) = fields ys s (i+1) := by
+  induction h with
+  | nil => rfl
+  | next _ _ ih =>
+    simp only [fields,List.zipWith_cons_cons,List.map_cons]
+    exact List.cons.injEq .. |>.mpr ⟨increased _ _ rfl,ih⟩
+
+theorem increment (taken : Declared vars xs ys) :
+    (frame ys s i k).zipWith (· + ·) (C.Views.Iteration.steps xs) = frame ys s (i+1) k := by
+  have next : i.toUInt64 + 1 = (i+1).toUInt64 := by
+    apply UInt64.toNat_inj.mp
+    simp [UInt64.toNat_add,UInt64.toNat_ofNat]
+  simp only [frame,C.Views.Iteration.steps,List.zipWith_cons_cons,next,UInt64.add_zero,updates taken]
+
+end ViveProofs.Renderer.Views.Iteration

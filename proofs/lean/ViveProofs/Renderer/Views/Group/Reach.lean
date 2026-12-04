@@ -23,7 +23,8 @@ theorem callee (im : Image p root sym unit cfg) (caller : f ∈ im.all)
     ∃ child ∈ im.all, child.key.1 = name ∧ ts = [] := by
   obtain ⟨_,_,rule⟩ := im.call caller hit
   cases rule with
-  | primitive _ h => have := primitiveAtom h; contradiction
+  | iteration h => cases h
+  | cached _ _ h | primitive _ h => have := primitiveAtom h; contradiction
   | reload r => have := scalarAtom r.effect; contradiction
   | loan h => have := Loans.atomic h; contradiction
   | call f mem path => exact ⟨f,mem,rfl,rfl⟩
@@ -35,7 +36,8 @@ private theorem targets (im : Image p root sym unit cfg extraRule) (caller : f �
   rcases im.callWith caller hit with regular | ⟨_,given⟩
   · obtain ⟨_,_,rule⟩ := regular
     cases rule with
-    | primitive _ h => have := primitiveAtom h; contradiction
+    | iteration h => cases h
+    | cached _ _ h | primitive _ h => have := primitiveAtom h; contradiction
     | reload r => have := scalarAtom r.effect; contradiction
     | loan h => have := Loans.atomic h; contradiction
     | call f mem path => exact ⟨rfl,.inl ⟨f,mem,rfl⟩⟩

@@ -48,7 +48,7 @@ private theorem boundedWord (mode : Option (ViewC.Projection.Body cfg f)) (fits 
   | some _ => exact Projection.bounded fits
 
 include typed cur stack in
-private theorem followPrimitive (site : f.proc.code[pc]? = some (.step op y n))
+theorem followPrimitive (site : f.proc.code[pc]? = some (.step op y n))
     (rule : Primitive mode.isSome f plan pc loc (.step op y n) b) (ran : runOp policy s m op = .ok effect) :
     Follows b f.worker.vars m c y n (display mode effect) (some ⟨f.worker.params.length,f.worker.vars⟩) := by
   obtain ⟨alt,pref,eq⟩ := translate mode site cur.history ran
@@ -110,7 +110,7 @@ theorem primitiveStep (site : f.proc.code[pc]? = some ins) (fetch : f.worker.fet
     have next : Current im notes policy scope m f start k s c l mode :=
       ⟨cur.member,continueAt cur.gates fetch ran,cur.received,live,cur.typed.jump typed (dispatch im) site,.jump cur.history site,
         Loans.stay fetch (Block.successor ran).1 cur.pins,cur.normalized,cur.storage,cur.permits,
-        cur.advanceOrdinal fetch (Block.successor ran).1 (Renderer.Views.Ordinal.primitive ran) (.jump site),cur.written fetch ran⟩
+        cur.stepOrdinal fetch ran (.jump site),cur.written fetch ran⟩
     refine ⟨.next ⟨f.proc,k,s⟩ ks m,by simp [Machine.advance,site,pure,Except.pure],?_⟩
     rw [advanced fetch ran]
     exact .next next stack edits

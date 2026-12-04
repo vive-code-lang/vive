@@ -3,7 +3,7 @@ import Vive.Surface.Package.Resolve
 import Vive.Surface.Lowering.Emit
 import Vive.Surface.Layout
 import Vive.Surface.Frame.Callable
-import Vive.Compiler.Package.Refinements
+import Vive.Surface.Package.Ranges
 
 namespace Vive.Surface.Package
 open Vive.Compiler.Package (WordContract CallContract)
@@ -14,31 +14,6 @@ private def physical (env : TypeEnv) (ty : Ty) (name : String) (live byValue : B
     (carrier := Layout.carrier env ty) : Array Source.Formal :=
   (Array.range (Layout.carrierCount env ty)).map fun i =>
     ⟨laneName name i,some carrier,live,byValue && carrier == "word",none⟩
-
-private def limits (ty : Ty) (env : TypeEnv) : Option (Int × Int) :=
-  if ty == .named "Bool" then some (0,1) else (env.domain ty).map (fun n => (n.lower,n.upper))
-
-/-- A value uses its selected constructor's payload and canonical zero padding. Owned
-    values travel through a single nominal place, outside the numeric refinement ABI. -/
-private partial def ranges (env : TypeEnv) (ty : Ty) (offset : Nat) (edge : String)
-    (guards : List (Nat × Nat) := []) : Array WordContract := Id.run do
-  let bound := fun (lo hi : Int) => show Array WordContract from
-    if lo == 0 && hi == 2^64-1 then #[] else
-      #[⟨edge,offset,(lo % (2^64)).toNat,(hi % (2^64)).toNat,lo < 0 && 0 ≤ hi,guards⟩]
-  if (Ownership.coreType? env ty).isSome then return #[]
-  if let some (lo,hi) := limits ty env then return bound lo hi
-  if env.isRecord ty then
-    return (Layout.recordFields env ty).foldl (fun acc f => acc ++ ranges env f.type (offset+f.offset) edge guards) #[]
-  if env.isOutcome ty then
-    let arms := Layout.arms env ty
-    let mut out := bound 0 (Int.ofNat (arms.size-1))
-    let width := arms.foldl (fun n a => max n a.width) 0
-    for a in arms do
-      let active := guards ++ [(offset,a.ordinal)]
-      for f in a.fields do out := out ++ ranges env f.type (offset+f.offset) edge active
-      for lane in [a.width:width] do out := out.push ⟨edge,offset+1+lane,0,0,false,active⟩
-    return out
-  return #[]
 
 structure ABI where
   layout : ProcedureLayout

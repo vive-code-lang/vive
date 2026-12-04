@@ -18,6 +18,8 @@ def Block.targets : Block → List String
   | .product p => [p.finish]
   | .memmove p => [p.project.fallback,p.direct]
   | .relocate p => [p.fallback,p.body]
+  | .opening o => [o.gate.yes,o.gate.no]
+  | .increment i => [i.target]
   | .preheader p => [p.yes,p.no]
   | .capacity c => [c.trip.yes,c.trip.no]
   | .bounded b => [b.edges.yes,b.edges.no]

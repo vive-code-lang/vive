@@ -13,6 +13,18 @@ private def request (value : Bool) : Request :=
   {symbol := "vive_bytes", options := {valueRoots := if value then ["vive_bytes"] else []}}
 
 run_cmd
+  -- The fast worker stores an address in each eight-byte plane.
+  -- Its private word replaces the source's shifted index.
+  let source ← Vive.Compiler.load "../../benchmarks/studies/avutil/subjects/samplefmt/format.vive"
+  let root := "sample_fill"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots root)
+  for mode in [false,true] do
+    let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request mode) graph root (origin := source) (profile := some true))
+    let wrong := hot.product.unit.definitions.map (·.replace " += UINT64_C(8);" " += UINT64_C(7);")
+    if (Native.ViewC.Group.readGroup hot.graph root hot.header.wrapper.target {hot.product.unit with definitions := wrong}).isOk then
+      throwError "accepted a cached offset that moves one byte short of the next plane"
+
+run_cmd
   -- A short view can refuse after several complete groups. An
   -- earlier high byte ends the scalar loop before that refusal.
   let input ← IO.ofExcept (Vive.Compiler.fromSource "fn prefix data:bytes first stop:word -> count:word
