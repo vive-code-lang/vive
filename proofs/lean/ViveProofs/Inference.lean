@@ -6,7 +6,7 @@ import ViveProofs.Inference.Bodies.Checking.Frontend
 import ViveProofs.Inference.Persistence.Written
 import ViveProofs.Inference.Bodies.Replacements.Order
 import ViveProofs.Inference.Bodies.Finalization.Program
-import ViveProofs.Inference.Bodies.Occurrences.Correspondence
+import ViveProofs.Inference.Bodies.Occurrences.Rows.Order
 import ViveProofs.Inference.Anchors
 import ViveProofs.Inference.Shadowing
 import ViveProofs.Inference.Discovery.Examples
