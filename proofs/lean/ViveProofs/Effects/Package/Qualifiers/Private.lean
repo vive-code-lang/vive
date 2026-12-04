@@ -43,9 +43,10 @@ theorem keys (read : Sources p u) : Keys p (unitNames m file u) := by
   refine traversal (p := Keys p) ?_ (by simp [Keys])
   intro d mem prev ok
   cases eq : d.value <;> simp only [eq,Bool.false_eq_true,↓reduceIte] <;> try exact ⟨prev,rfl,ok⟩
-  split
-  · exact ⟨prev,rfl,ok⟩
-  · exact ⟨_,rfl,ok.insert (read d (Array.mem_toList.mp mem) ⟨_,eq⟩)⟩
+  repeat' first
+    | split
+    | exact ⟨prev,rfl,ok⟩
+    | exact ⟨_,rfl,ok.insert (read d (Array.mem_toList.mp mem) ⟨_,eq⟩)⟩
 
 theorem frame_name (ok : Frame.Callable.ofProcedure line proc = .ok (name,c)) : Simple name := by
   unfold Frame.Callable.ofProcedure at ok
