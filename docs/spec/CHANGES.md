@@ -4,6 +4,14 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 373 / contract 386 — construct fields from their declarations
+
+A [Surface constructor](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields)
+can use one `..` to supply matching names or a literal such as `..0`
+to fill the omitted fields. Each operand retains its normal type and
+ownership checks under VC-004 and VC-007. Existing programs, Core
+instructions and host interfaces need no changes.
+
 ## Draft 372 / contract 385 — bind a stable table of byte regions
 
 Under [VC-013](../../core/spec/SPEC.md#vc-013), a C++ caller can
@@ -6769,3 +6777,5 @@ Interface review at `9cfd692ef736ea0d05fda693a90dde1c476def72`: Reviewed deferre
 Interface review at `d66a02e422e7dd47f353ed24dcef26b16d66e73c`: Reviewed VC-005 and the native and Reference loan paths. A scalar slice lends its visible interval to a shared view during a call. Both exits release the loan. The slice cannot lend edits or let the view escape.
 
 Interface review at `081c84fbe95ada6e0598f5170545e4eb3a371667`: Reviewed VC-013 and call effects. Bound byte tables retain every checked descriptor. Ordinary entries reuse checked endpoints. Wide effect masks preserve the same set of writes.
+
+Interface review at `76932136af1809e96f363a704c6e49bdf00aac6f`: Reviewed VC-004, VC-007 and VC-013. Range expansion preserves explicit operands and supplies the declared middle fields in order. Each field still requires its usual type and transfer checks. Native readers keep constant result widths in their range checks.
