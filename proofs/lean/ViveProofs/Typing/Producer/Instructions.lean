@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Flow.Guards
 import ViveProofs.Typing.Producer.Storage
 import ViveProofs.Typing.Producer.GroupReads
 
-/-! Source-backed local typing in the fragment with direct operand
-    checks and live reaching definitions. The requirements inspect
-    declarations, instructions and allocation metadata. -/
+/-! Source-backed local typing. Operand roles and types come from
+    resolution, the actual transfer and typed SSA allocation. The
+    reaching definitions supply physical read availability. -/
 namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
 open Check.Flow.AccessFacts (Guarded)
@@ -17,17 +18,15 @@ private theorem modes (plain : op ≠ .bank .cleanup) :
   case call => exact .inr ⟨_,_,_,_,rfl⟩
   all_goals rename_i inner; cases inner <;> first | contradiction | exact .inl rfl
 
-def InspectedOp (g : Env) (op : Op) := decide (HasOperands g op ∧ Guarded g op)
-
 def Original (q : CheckedProc) := ∀ pc ∈ List.range q.code.size, SSA.original q.graph pc
 
 instance : Decidable (Original q) := by unfold Original; infer_instance
 
-/-- Formation of entry and written states, static operands, and the
+/-- Formation of entry and written states, and the
     reaching definitions of coalesced reads. -/
 def InspectedBody (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := {}) :=
   let g := env p q.decl plan
-  FormedBody p q plan ∧ ExitNames q.decl ∧ Tracking g q.code ∧ Homes g q ∧ Every q.code (InspectedOp g)
+  FormedBody p q plan ∧ ExitNames q.decl ∧ Tracking g q.code ∧ Homes g q
 
 instance : Decidable (InspectedBody p q plan) := by unfold InspectedBody; infer_instance
 
@@ -55,25 +54,28 @@ private theorem LinkedBody.backing (h : LinkedBody q support windows) (made : Is
 def LocalAt (g : Env) (q : CheckedProc) (labels : Flow.AtPC) :=
   ∀ pc point ins, labels pc = some point → q.code[pc]? = some ins → Local g point ins
 
+theorem FormedBody.guarded {pc : Nat} (form : FormedBody p q plan) (fetch : q.code[pc]? = some (.step op y n))
+    (types : Shape (env p q.decl plan) op) : Guarded (env p q.decl plan) op := by
+  apply Check.Flow.AccessFacts.guarded_of_opening types
+  intro opening
+  by_cases roots : Unrooted q.decl
+  · exact .inl roots.locals
+  have group_ : Check.Flow.Product.composite op := by split at opening <;> first | contradiction | rfl
+  exact .inr ((form.aggregate fetch) roots group_).1
+
 theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (links : Links p q c)
     (best : PrincipalFacts (env p q.decl plan) q.code facts) :
     LocalAt (env p q.decl plan) q (assignment facts t) := by
-  obtain ⟨⟨formed,exits,tracking,homes,ops⟩,secure,allowed⟩ := ok
-  have operands_ : PositionOperands (env p q.decl plan) q.code := by
-    intro pc op y n at_
-    have got : HasOperands (env p q.decl plan) op ∧ Guarded (env p q.decl plan) op :=
-      of_decide_eq_true (ops pc op y n at_)
-    exact ⟨got.1,of_decide_eq_true (allowed pc op y n at_)⟩
+  obtain ⟨⟨formed,exits,tracking,homes⟩,secure,allowed⟩ := ok
   intro pc pt ins hit fetch
   cases ins
   case fault => exact .fault
   case jump => exact .jump
   case ret side => exact .ret (formed.returns exits made hit fetch)
   rename_i op y n
-  have op_ := ops pc op y n fetch
-  simp only [InspectedOp,Bool.and_eq_true,decide_eq_true_eq] at op_
-  obtain ⟨types,guards⟩ := op_
   obtain ⟨row,here,rfl⟩ := Option.map_eq_some'.mp hit
+  have types := made.allocated_operand (links.operands plan formed.1.1) here fetch
+  have guards := formed.guarded fetch types.1
   obtain ⟨raw,r,source,map_⟩ := homes.projection formed tracking made links best here fetch
   have same := map_.selected
   subst op
@@ -98,7 +100,7 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
     rw [Check.Flow.Product.locations r one] at fetch guards sep ran ⊢
     have stays := (stationary_composite (d:=q.decl) one).retired (p:=p) (plan:=plan) (f:=row.live)
     simp only [view,stays] at sep ran ⊢
-    exact formed.group_reads made links best here fetch named one homes.1.descriptors secure operands_ guards sep ran
+    exact formed.group_reads made links best here fetch named one homes.1.descriptors secure allowed guards sep ran
   exact Allocated.call_reads links made formed.1.1 legal r map_.slots map_.words types guards sep ran
 
 def LocallyTyped (g : Env) (q : CheckedProc) := ∃ a, Reports g q a ∧ LocalAt g q a

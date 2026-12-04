@@ -27,22 +27,11 @@ private def Kernel.prelude (k : Kernel) (fast : Bool) (w : Worker) (f : Frame) :
     | none => some f
   else some f
 
-def Kernel.loop (k : Kernel) (fast : Bool) (host : ByteIO.Host) : Nat → Next → Status
-  | _,.stop ok slots m => .returned ok slots m
-  | _,.undefined => .undefined
-  | 0,.go _ f _ | 0,.inside _ f .. | 0,.painting _ f .. | 0,.writing _ f .. => .running f
-  | n+1,.go w f stack => match k.prelude fast w f with
-    | some staged => k.loop fast host n (Views.Program.advance k.resolve w staged stack host)
-    | none => .undefined
-  | n+1,.inside w f c stack => k.loop fast host n (Views.Program.inside w f c stack host)
-  | n+1,.painting w f c stack => k.loop fast host n (Views.Program.paint w f c stack)
-  | n+1,.writing w f p lo dst stack => k.loop fast host n (Views.Program.last w f p lo dst stack)
+def Kernel.loop (k : Kernel) (fast : Bool) (host : ByteIO.Host) (fuel : Nat) (current : Next) : Status :=
+  Views.Program.runFrom k.resolve host fuel current (k.prelude fast)
 
 theorem Kernel.baseline (k : Kernel) (host : ByteIO.Host) (n : Nat) (at_ : Next) :
-    k.loop false host n at_ = Views.Program.runFrom k.resolve host n at_ := by
-  induction n generalizing at_ with
-  | zero => cases at_ <;> rfl
-  | succ n ih => cases at_ <;> first | rfl | exact ih _
+    k.loop false host n at_ = Views.Program.runFrom k.resolve host n at_ := rfl
 
 structure Query where
   data : Array UInt8
