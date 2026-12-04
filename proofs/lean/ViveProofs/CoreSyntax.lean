@@ -16,7 +16,7 @@ import ViveProofs.CoreSyntax.Layouts.Cuts
 import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Linked.FileWorker
 import ViveProofs.CoreSyntax.Policy.Origin.Original
-import ViveProofs.CoreSyntax.Policy.Transport.Checked
+import ViveProofs.CoreSyntax.Policy.Binding.Compiler
 import ViveProofs.CoreSyntax.Policy.Children.Lowering
 import ViveProofs.CoreSyntax.Policy.Children.Wrappers
 import ViveProofs.CoreSyntax.Policy.Children.Implicit
@@ -478,6 +478,22 @@ gives the resident editor's callback, with the original slot names
 in declaration order and both continuations. `read` retrieves the
 complete selected arguments even when a slot is named `else` or
 `with`.
+
+`Policy.Binding.fromFiles` and `fromSource` start at successful
+ordinary compilation of captured files and standalone physical
+text, respectively. An authored procedure has its own published
+worker when it is a single implementation (any concrete caller,
+or a generic caller outside an open floating family).
+`Published.physical` recovers a `Receipt` for each restricted
+row from the original file through import renaming, group
+expansion, scalar writebacks, declaration binding and actual
+instruction allocation. `Receipt.authority` connects the original
+lexical selectors to the checked safety review for a concrete
+caller. Its entire limit is the ordered source list projected
+through a single shift for zero, one or two children. Every
+reviewed permission identifies its original effect, fields
+and input. `Receipt.explicit` identifies the same explicitly
+named operand at the source and shifted positions.
 
 `Policy.Transport.checked` recovers the actual body-checking input
 after declaration binding. Every ordinary worker there has a
