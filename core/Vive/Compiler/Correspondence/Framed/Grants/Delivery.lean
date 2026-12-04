@@ -21,7 +21,7 @@ theorem Carrier.image {slot dst : Nat} {path : Core.PlacePath} (h : Carrier g q 
   | same e route =>
     simp only [Contains,e,route,Custody.read_select]
     cases liveAt s dst <;> rfl
-  | issued r e route target cert =>
+  | issued r e route target cert _ =>
     subst slot; subst path; subst dst
     exact (cert.issued size path_ call use_).image size cert.1
 
@@ -54,7 +54,7 @@ theorem Body.Properties.grants_at {b : Body src ctx graph q} {pc : Nat} {start :
       Capture.Record (Frame.Expansion.source b) q policy start slots log i seen ∧
       ∀ plan ∈ prog.calls.toList, ∀ inv, plan.call b.script = .ok inv → inv.pc = i →
         inv.Applied ctx slots n ts args ws ∧
-        ∀ pair ∈ plan.arguments.expanded.zip plan.arguments.inputs, pair.2.grant?.isSome = true →
+        ∀ pair ∈ plan.arguments.expanded.zip plan.arguments.inputs, Grants.Needed pair →
           ∃ x : Grants.Bound plan inv (Frame.Expansion.source b) q pair.1 pair.2,
             Grants.Presented x policy start slots log seen := by
   obtain ⟨i,reached,projected,all⟩ := b.applied size visit call
