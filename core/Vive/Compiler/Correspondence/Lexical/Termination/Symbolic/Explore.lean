@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Termination.Symbolic.Checked
+import Vive.Compiler.Correspondence.Lexical.Termination.Symbolic.WordForms
 
 /-! Recognize word formulas, conditionals and local bindings in a
     lexical segment. Opaque calls contribute unconstrained values.
@@ -18,6 +18,8 @@ def explore (env : Environment) : (e : Scalar) → Summary env e
   | .choose c y n => .choose (explore env c) (explore env y) (explore env n)
   | .withVar n v b => .declare n (explore env v) (fun p => explore (env.add n p) b)
   | .recover n t y z => .recover n (explore env t) (fun p => explore (env.add n p) y) (explore env z)
+  | .form op xs => shaped op (group env xs)
+  | .variant tag size xs => variant tag size (group env xs)
   | .tuple xs => .tuple (group env xs)
   | .project p v => .project p (explore env v)
   | .refuse => .refuse

@@ -162,6 +162,12 @@ run_cmd
   unless ((model.evaluate 90 "compare" xs mem).map (·.2.1)) == some (some [2]) do
     throwError "incorrect lexical ordering over borrowed prefixes"
 
+  -- Both the packed scan and its outer loop require a positive stride
+  -- bounded by the remaining input, including the partial final window.
+  let snap ← ViveProofs.Supplied.Snapshot.load "../../surface/tests/libraries/utf8/source.vive" "../../core/std/utf8.vive"
+  let proof ← IO.ofExcept (Components.certify snap "validate")
+  let _ ← IO.ofExcept (Convergence.certify (Components.program snap) "validate" proof.graph.procs.length)
+
   -- Reconstruct the raw place helper from its defining text. Compare
   -- the changed source against the previously selected worker.
   let files ← Vive.Source.load "../../core/tests/integration/typed_modules/mixed.vive"

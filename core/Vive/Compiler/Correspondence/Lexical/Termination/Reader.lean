@@ -3,6 +3,7 @@ import Vive.Compiler.Correspondence.Lexical.Termination.Programs
 import Vive.Compiler.Correspondence.Lexical.Termination.Affine
 import Vive.Compiler.Correspondence.Lexical.Termination.Segments.Reader
 import Vive.Compiler.Correspondence.Lexical.Termination.Symbolic.Interval
+import Vive.Compiler.Correspondence.Lexical.Termination.Contracts.Reader
 
 /-! Validate a call order over the lexical declarations, caching each
     proved callee. The search depth bounds the inspection of nested
@@ -105,10 +106,16 @@ private def find (r : Ranking) (p : Borrowed.Program) : Nat → (key : String) �
             return ⟨fun _ eq => by cases Option.some.inj (name.symm.trans eq); exact Settled.absent (Option.isNone_iff_eq_none.mp absent)⟩
           let next ← find r p n dst
           return ⟨fun t target => by cases Option.some.inj (name.symm.trans target); exact next.down⟩
-      let body ← inspect r child d.decl.body.body
-      let end_ := Settled.intro hit body.down
-      modify (Cache.add · key end_)
-      return ⟨end_⟩
+      let done : PLift (Settled p key) ← try
+        let body ← inspect r child d.decl.body.body
+        pure ⟨Settled.intro hit body.down⟩
+      catch failure =>
+        let lookup := fun dst => ((find r p n dst).run' cache).toOption
+        match Contracts.check lookup key with
+        | some answer => pure answer
+        | none => throw failure
+      modify (Cache.add · key done.down)
+      return done
 
 def certify (p : Borrowed.Program) (key : String) (depth : Nat) (r : Ranking := simple) : Result (PLift (Settled p key)) :=
   (find r p depth key).run' ⟨[],by simp⟩

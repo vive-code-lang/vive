@@ -35,7 +35,13 @@ import ViveProofs.Expressions.Progress
       worker and the corresponding deployment assumptions.
     * `Convergence.certify` checks a call order over the lexical
       declarations. Counted loops consume the saved cursor's finite
-      range after each continuing iteration. `Convergence.Ranked.finite`
+      range after each continuing iteration. The rank checks cover
+      interval narrowing, updates to mutable cursors, and labelled
+      loops. When the cursor depends on a call, `Termination.Contracts`
+      checks the supplied lexical definitions against postconditions.
+      The UTF-8 scan uses a packed window that always consumes a
+      positive count within the remaining input on success.
+      `Convergence.Ranked.finite`
       excludes every infinite path under arbitrary grants and partial
       providers. `total` gives a result for admitted inputs with
       responsive providers. `stable` gives an instruction budget after
