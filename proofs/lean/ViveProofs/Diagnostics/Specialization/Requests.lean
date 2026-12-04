@@ -2,7 +2,7 @@
 import ViveProofs.Diagnostics.Sites.Concrete
 import ViveProofs.Diagnostics.SourceRows.Origin
 import Vive.Core.KeyLower.Reuse
-import Vive.Core.Instantiation.ReachProof
+import ViveProofs.Cost.KeyRequests.Emission
 
 /-! A demanded structural helper has a reachable operand in the discovered instance list. -/
 namespace ViveProofs.Diagnostics.Specialization
@@ -30,33 +30,18 @@ theorem Operand.instruction (o : Operand g all) :
   obtain ⟨_,vis,ins⟩ := (CheckedProc.reachable_iff o.reachable).mp o.visited
   exact ⟨KeyLower.procedure_member o.chosen,vis,ins⟩
 
-private theorem absent (h : ¬Nonempty (Operand g all)) (m : x ∈ all) (found : g.procedure x.name = .ok q)
-    (live : q.reachable = .ok items) (op : (ins,pc) ∈ items) : keyOperand? ins = none := by
-  cases at_ : keyOperand? ins with
-  | none => rfl
-  | some k =>
-    obtain ⟨kind,slot⟩ := k
-    exact (h ⟨⟨x,m,q,found,items,live,pc,ins,op,kind,slot,at_⟩⟩).elim
-
 theorem empty_requests (ok : requests g all = .ok keys) (h : ¬Nonempty (Operand g all)) : keys = [] := by
-  unfold requests at ok
-  obtain ⟨found,scan,ok⟩ := Result.bind_ok ok
-  cases Except.ok.inj ok
-  apply SourceRows.loop (· = []) scan rfl
-  intro x m v prior
-  unfold Result.Ensures
-  intro s step
-  obtain ⟨q,proc,step⟩ := Result.bind_ok step
-  split at step
-  · cases Except.ok.inj step; exact prior
-  simp only [pure_bind] at step
-  obtain ⟨items,live,step⟩ := Result.bind_ok step
-  obtain ⟨result,read,step⟩ := Result.bind_ok step
-  cases Except.ok.inj step
-  apply SourceRows.loop (· = []) read prior
-  rintro ⟨ins,idx⟩ site acc kept
-  simp only [absent h m proc live site,Result.ensures_pure]
-  exact kept
+  have empty : Cost.KeyRequests.roots g all = [] := by
+    cases e : Cost.KeyRequests.roots g all
+    · rfl
+    rename_i key tail
+    have first : key ∈ Cost.KeyRequests.roots g all := by rw [e]; exact List.mem_cons_self
+    obtain ⟨i,member,q,hit,rows,read,ins,pc,⟨kind,slot⟩,index,op,_⟩ := Cost.KeyRequests.origin first
+    exact (h ⟨⟨i,member,q,hit,rows,read,pc,ins,index,kind,slot,op⟩⟩).elim
+  have emitted := Cost.KeyRequests.expansion_iff.mp (Cost.KeyRequests.issued_iff.mp ok).2
+  rw [empty] at emitted
+  cases emitted
+  rfl
 
 structure Dependency (g : Checked) (root : String) where
   all : List ProcInstance
