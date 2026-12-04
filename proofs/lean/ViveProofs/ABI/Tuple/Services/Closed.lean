@@ -46,7 +46,7 @@ include h
 
 theorem ordinary : Retained s n k policy svc w m st = Local s n k policy w m st := by
   funext obs out last
-  unfold Retained Exports.Hosted.Observed Local
+  unfold Retained Exports.Hosted.Observed Exports.Hosted.ObservedWith Local
   rw [service_closed h]
   apply propext
   constructor

@@ -37,6 +37,7 @@ private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (mo
     ["Every finite prefix has defined operations in the model. At its fuel limit the location, stack, live values and entire allocation table agree with the optimized reference continuation",
      "Each live source slot has its value in a declared C cell or in the corresponding member bytes of a partitioned inline object",
      "A source fault propagates through signed C handlers to a negative worker result with precisely the final source bytes. The emitted destructor chains on these paths terminate without changing the bytes",
+     "Window calls preserve the parent allocation and pass the exact subrange. Both implementations of a packed transfer read and write the same bytes, and the reachable invocation justifies any omitted bounds or size check",
      "At every block the object pointers in the active function resolve to the captured bytes in their own or a suspended activation. Selecting a field yields its declared value"]
   let body := proved methods (extra ++ prefixes ++
     ["Each reached C worker parses from its named definition in the emitted translation unit. The declaration table determines the object layouts",

@@ -1,0 +1,40 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Service.Body.Parser.Bytes
+import Vive.C.Service.Profile
+import Vive.C.TranslationUnit
+
+/-! The source texts selected by preprocessing, before interpreting
+labels and types. Identical selected inputs share the complete
+backend proof, even when different macros select them. -/
+namespace Vive.C.Service.Body.Parser
+open Scalar (Tokens)
+
+private def quoted : List String → Option Tokens
+  | [code] => tokenize code
+  | code::raw::args => do
+    let xs ← tokenize code
+    let field := "\"" ++ raw ++ "\""
+    guard (raw.toNat?.any (toString · == raw) || (octets field).isSome)
+    return xs ++ [.symbol field] ++ (← quoted args)
+  | _ => none
+
+def original (profile : Vive.C.Service.Profile) (text : String) : Option String := do
+  let hint := "#if defined(__clang__) && __has_attribute(musttail)\n__attribute__((musttail))\n#endif"
+  let src ← Scalar.Lexer.functionSource (text.replace hint "")
+  let lines ← profile.preprocess src
+  return String.intercalate "\n" lines
+
+def tokens (raw : String) := quoted (raw.splitOn "\"")
+
+def lex (text : String) (profile : Vive.C.Service.Profile := {}) := (original profile text).bind tokens
+
+structure Selection where
+  observe : Bool
+  declarations : List String
+  definitions : List String
+  deriving DecidableEq
+
+def select (u : C.TranslationUnit) (profile : Vive.C.Service.Profile) : Selection :=
+  ⟨profile.observe,u.declarations.filterMap (original profile),u.definitions.filterMap (original profile)⟩
+
+end Vive.C.Service.Body.Parser

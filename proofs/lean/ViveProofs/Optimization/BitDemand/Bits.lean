@@ -62,6 +62,23 @@ instance (need mask) : Decidable (Within need mask) := inferInstanceAs (Decidabl
 theorem Within.at (h : Within need mask) (hit : bit need i) : bit mask i := by
   simpa [hit] using congrArg (bit · i) h
 
+theorem Within.refl : Within m m := by simp [Within]
+
+theorem Within.total : Within m all := by change m &&& -1 = m; simp
+
+theorem Within.left : Within m (m ||| n) := by
+  apply ext; intro i _; simp; exact Or.inl
+
+theorem Within.right : Within n (m ||| n) := by
+  apply ext; intro i _; simp; exact Or.inr
+
+theorem Within.trans (a : Within x y) (b : Within y z) : Within x z := by
+  unfold Within at *
+  calc x &&& z = (x &&& y) &&& z := by rw [a]
+       _ = x := by rw [UInt64.and_assoc,b,a]
+
+theorem Within.zero : Within 0 m := by simp [Within]
+
 theorem Agrees.restrict (h : Agrees mask x y) (subset : Within need mask) : Agrees need x y :=
   agrees (fun _ hit => h.at (subset.at hit))
 

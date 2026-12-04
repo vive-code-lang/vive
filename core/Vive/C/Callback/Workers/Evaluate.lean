@@ -32,8 +32,8 @@ def step (p : Program) (h : Host W V) (a : Algebra W V) (k : Step W V) (w : Code
   | .set writes l => k w l (←assign a s writes)
   | .borrow dst src next => k w next (put s dst (.loan src))
   | .head dst view yes no =>
-    if ← branch a s (.length view) (.word 0) then k w no s else k w yes (put s dst (.loan (view+1)))
-  | .branch x y yes no => k w (if ←branch a s x y then yes else no) s
+    if ← branch a s .le (.length view) (.word 0) then k w no s else k w yes (put s dst (.loan (view+1)))
+  | .branch pred x y yes no => k w (if ←branch a s pred x y then yes else no) s
   | .call c => call p h k c w s
 
 /-- Fuel bounds the depth of the derivation. A completed run

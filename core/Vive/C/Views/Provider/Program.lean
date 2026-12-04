@@ -56,13 +56,17 @@ def effect (ds : List String) (w : Worker) (f : Frame) (ks : List Saved) (host :
     | some req => .query req
     | none => .pure .undefined
 
-def dispatchWith (ds : List String) (host : ByteIO.Host) : Scalar.Foreign.Dispatch Next
-  | .go w f ks => some (effect ds w f ks host)
+abbrev Offer (A R : Type) := Worker → Frame → List Saved → Scalar.Foreign.BlockEffect Next A R
+
+def dispatchFor (send : Offer A R) (host : ByteIO.Host) : Scalar.Foreign.Dispatch Next A R
+  | .go w f ks => some (send w f ks)
   | .inside w f c ks => some (.pure (Program.inside w f c ks host))
   | .comparing w f c ks => some (.pure (Program.scan w f c ks host))
   | .painting w f c ks => some (.pure (Program.paint w f c ks))
   | .writing w f low n dst ks => some (.pure (Program.last w f low n dst ks))
   | .stop .. | .undefined => none
+
+def dispatchWith (ds : List String) (host : ByteIO.Host) := dispatchFor (fun w f ks => effect ds w f ks host) host
 
 def dispatch (ds : List String) := dispatchWith ds Packed.portable
 

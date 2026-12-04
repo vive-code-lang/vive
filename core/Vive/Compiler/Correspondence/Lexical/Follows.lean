@@ -8,8 +8,10 @@ import Vive.Compiler.Correspondence.Regions.Interpretation
 namespace Vive.Compiler.Correspondence.Lexical
 open Region
 
-structure Follows (m : Machine Empty σ) (meaning : Meaning Event δ) (permit : SmallStep.Permission)
+structure Follows (m : Machine Empty σ) (meaning : Meaning Event δ) (permit : SmallStep.Permission) (focus : SmallStep.Focus δ σ)
     (c : Computation α) (state : δ) (x : σ) (post : α → δ → σ → Prop) (min : Nat) : Prop where
+  visible : ∀ (ι : Type) (e : SmallStep.Listener ι focus meaning),
+    SmallStep.Sees m e (.compute e.site c) state x post min
   pending : SmallStep.Pending permit meaning c state
   forward : ∀ {log a w}, c.Run log a → Trace meaning state log w →
     ∃ n y, Walk m.step n x [] y ∧ post a w y ∧ min ≤ n
@@ -19,9 +21,10 @@ structure Follows (m : Machine Empty σ) (meaning : Meaning Event δ) (permit : 
 
 namespace Follows
 
-variable {m : Machine Empty σ} {meaning : Meaning Event δ} {permit : SmallStep.Permission} {post : α → δ → σ → Prop}
+variable {m : Machine Empty σ} {meaning : Meaning Event δ} {permit : SmallStep.Permission} {focus : SmallStep.Focus δ σ} {post : α → δ → σ → Prop}
 
-theorem done (h : post a state x) : Follows m meaning permit (.done a) state x post 0 where
+theorem done (h : post a state x) : Follows m meaning permit focus (.done a) state x post 0 where
+  visible := fun _ _ => SmallStep.Sees.done h
   pending := .done
   forward := by
     intro log b w r t
@@ -31,10 +34,11 @@ theorem done (h : post a state x) : Follows m meaning permit (.done a) state x p
     intro n trace z path _
     exact ⟨a,[],state,0,x,n,.done,.nil,h,.nil,path,by simp,Nat.le_refl _⟩
 
-theorem advance (active : ¬m.ended x) (first : m.step x [] y)
+theorem advance (quiet : ¬focus.location x) (active : ¬m.ended x) (first : m.step x [] y)
     (unique : ∀ {tr z}, m.step x tr z → tr = [] ∧ z = y)
-    (rest : Follows m meaning permit c w y post (cost-1)) :
-    Follows m meaning permit c w x post cost where
+    (rest : Follows m meaning permit focus c w y post (cost-1)) :
+    Follows m meaning permit focus c w x post cost where
+  visible := fun i e => SmallStep.Sees.advance quiet first (fun _ t => (unique t).2) (rest.visible i e)
   pending := rest.pending
   forward := by
     intro log a state r t
@@ -49,11 +53,12 @@ theorem advance (active : ¬m.ended x) (first : m.step x [] y)
       obtain ⟨a,log,w,i,v,j,r,t,h,u,b,count,k⟩ := rest.backward tail stop
       exact ⟨a,log,w,i+1,v,j,r,t,h,.cons first u,b,by omega,by omega⟩
 
-theorem ask (can : permit name args) (active : ¬m.ended x) {P : Option Packet → δ → σ → Prop}
+theorem ask (signal : focus.request name args w ↔ focus.location x) (can : permit name args) (active : ¬m.ended x) {P : Option Packet → δ → σ → Prop}
     (invoke : ∀ {out s}, meaning ⟨name,args,out⟩ w s → ∃ y, m.step x [] y ∧ P out s y)
     (observe : ∀ {tr y}, m.step x tr y → tr = [] ∧ ∃ out s, meaning ⟨name,args,out⟩ w s ∧ P out s y)
-    (rest : ∀ {out s y}, P out s y → Follows m meaning permit (k out) s y post (cost-1)) :
-    Follows m meaning permit (.ask name args k) w x post cost where
+    (rest : ∀ {out s y}, P out s y → Follows m meaning permit focus (k out) s y post (cost-1)) :
+    Follows m meaning permit focus (.ask name args k) w x post cost where
+  visible := fun i e => SmallStep.Sees.ask signal invoke (fun t => (observe t).2) (fun ok => (rest ok).visible i e)
   pending := .ask can (fun h => by
     obtain ⟨_,_,ok⟩ := invoke h
     exact (rest ok).pending)
@@ -75,9 +80,10 @@ theorem ask (can : permit name args) (active : ¬m.ended x) {P : Option Packet �
       obtain ⟨a,log,w,i,v,j,r,t,done,u,b,count,bound⟩ := (rest h).backward tail stop
       exact ⟨a,_,w,i+1,v,j,.ask r,.cons seen t,done,.cons s u,b,by omega,by omega⟩
 
-theorem strengthen {q : α → δ → σ → Prop} (r : Follows m meaning permit c w x post cost)
+theorem strengthen {q : α → δ → σ → Prop} (r : Follows m meaning permit focus c w x post cost)
     (imp : ∀ {n y b a}, Walk m.step n x [] y → post b a y → q b a y) :
-    Follows m meaning permit c w x q cost where
+    Follows m meaning permit focus c w x q cost where
+  visible := fun i e => ((r.visible i e).weaken imp (Nat.le_refl _))
   pending := r.pending
   forward := by
     intro l a w h t
@@ -88,7 +94,7 @@ theorem strengthen {q : α → δ → σ → Prop} (r : Follows m meaning permit
     obtain ⟨a,log,w,i,y,j,src,used,out,p,s,count,k⟩ := r.backward h t
     exact ⟨a,log,w,i,y,j,src,used,imp p out,p,s,count,k⟩
 
-theorem tracks (h : ∀ {a w x}, pre a w x → Follows m meaning permit (c a) w x post cost) :
+theorem tracks (h : ∀ {a w x}, pre a w x → Follows m meaning permit focus (c a) w x post cost) :
     Tracks m meaning pre (Computation.action c) post cost where
   forward := by
     rintro ⟨a,w⟩ x _ ⟨b,t⟩ ready ⟨rfl,_,s,supplied⟩
@@ -98,9 +104,9 @@ theorem tracks (h : ∀ {a w x}, pre a w x → Follows m meaning permit (c a) w 
     obtain ⟨b,log,t,i,y,j,s,supplied,out,p,q,count,k⟩ := (h ready).backward run stop
     exact ⟨(b,t),i,y,[],j,trace,⟨rfl,log,s,supplied⟩,out,p,q,count,rfl,k⟩
 
-theorem relates (h : ∀ {a w x}, pre a w x → Follows m meaning permit (c a) w x post cost) :
-    SmallStep.Relates m permit meaning pre (.compute (ι := ι) c) post cost :=
-  ⟨tracks h,fun env {_ _ _} init => (h init).pending.safe env⟩
+theorem relates (h : ∀ {a w x}, pre a w x → Follows m meaning permit focus (c a) w x post cost) :
+    SmallStep.Relates m permit focus meaning pre (.compute (ι := ι) c) post cost :=
+  ⟨tracks h,fun env {_ _ _} init => (h init).pending.safe env,fun e {_ _ _} init => (h init).visible _ e⟩
 
 end Follows
 

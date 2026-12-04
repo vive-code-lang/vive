@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Admission.Dynamic.Infinite
 import ViveProofs.Scheduling.Admission.Dynamic.Correctness
+import ViveProofs.Scheduling.Admission.Dynamic.History.Caller
 import ViveProofs.Scheduling.Admission.Paths.Infinite
 import ViveProofs.Scheduling.Admission.Declarations
 import ViveProofs.Scheduling.Admission.Divergence
@@ -93,4 +94,12 @@ import ViveProofs.Scheduling.Admission.Memory
     stream on all worker orders. `possible_iff` quantifies over
     the real host voters. `safe_iff` and `total_iff` transfer
     arbitrary postconditions on the packet and complete memory
-    between the source and the hosted scheduler. -/
+    between the source and the hosted scheduler.
+
+    `Dynamic.History.actual` recovers the chronological list
+    of named lexical requests in an actual run. Each position
+    matches the vote and its effective grant at a concrete
+    activation, with the timestamp and both ends of the visit.
+    `History.reports_iff` equates possible outcomes for one
+    exact list of votes. `History.Capture.unique` proves the
+    names and outcome are determined by that list. -/

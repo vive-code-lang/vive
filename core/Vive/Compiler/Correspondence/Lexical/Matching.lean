@@ -44,15 +44,17 @@ def Arms.branch (arms : Arms) (subject : Scalar) (out : Edges) (enter : Fin arms
 theorem Implements.indexed {start : ι → Scope → Endpoint} {body : ι → Region Event Scope α}
     {plans : ∀ i, Script (body i)} (work : ∀ i, Implements w (start i) (plans i) out k) :
     Implements w (fun (a : ι × Scope) => start a.1 a.2) (syntaxPlan.indexed plans) out k := by
-  intro σ p policy oracle calls meaning roots ok
+  intro σ p policy oracle calls meaning roots probe ok
   have one := fun i => work i σ p policy oracle calls meaning roots ok
-  refine ⟨⟨?_,?_⟩,?_⟩
+  refine ⟨⟨?_,?_⟩,?_,?_⟩
   · rintro ⟨⟨i,s⟩,world⟩ _ _ _ h source
     exact (one i).tracks.forward (a := (s,world)) h source
   · rintro ⟨⟨i,s⟩,world⟩ _ _ _ _ h run final
     exact (one i).tracks.backward (a := (s,world)) h run final
   · rintro ctx ⟨i,s⟩ _ _ ready
     exact (one i).safe ctx ready
+  · rintro ctx ⟨i,s⟩ _ _ ready
+    exact (one i).visible ctx ready
 
 theorem Implements.inspect {arms : Arms} {work : Fin arms.size → Action} {plan : ∀ i, Script (work i)} {dest : Fin arms.size → Destination} {e : Edges}
     (first : Implements w pre (.compute (arms.subject subject)) (arms.enter dest e))

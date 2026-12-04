@@ -1044,8 +1044,11 @@ storage-vtable = [ "private" ], "record", NAME, "vtable", storage-arms, NL ;
 storage-alias = "type", GENERIC-NAME, "=", storage-type, NL ;
 storage-signature = "in", TYPED-SLOTS, "ok", LIVE-NAMES, "err", LIVE-NAMES, NL ;
 storage-header = GENERIC-NAME, [ "cold" ], [ "deadlock_free" ], storage-signature ;
-storage-proc = [ "private" ], "proc", storage-header,
-               { storage-directive }, { STORAGE-LINE }, "end", NL ;
+storage-proc-header = [ "private" | "policy" ], "proc", storage-header ;
+storage-proc = storage-proc-header, storage-body, "end", NL ;
+storage-body = { storage-directive }, { storage-line } ;
+storage-line = [ NAME, ":" ], [ storage-instruction ], NL ;
+storage-instruction = instruction | storage-call | "fault" | storage-value, [ edges ] ;
 storage-method = [ "private" ], "method", storage-header ;
 storage-binding = "bind", GENERIC-NAME, GENERIC-NAME, NL ;
 storage-assembly = "private", "asm", "proc", NAME, storage-signature,
@@ -1059,10 +1062,10 @@ foreign-target = "c", C-SYMBOL | "vtable", NAME ;
 provider-effect = "effect", provider-spec | "nowait", provider-spec ;
 provider-spec = "pure" | NAME, { ".", NAME }, "@", NAME, [ ":", NAME ] ;
 foreign-mode = [ "threadsafe" ], "nounwind", [ "noescape" ] | "transfer", "nounwind" ;
-storage-parallel = "parallel", GENERIC-NAME, { NAME }, "|", GENERIC-NAME, { NAME },
-                   "->", LABEL, LABEL, LABEL, LABEL, LABEL, NL ;
+storage-parallel = storage-workers, NL ;
 storage-directive = "locals", TYPED-SLOTS, NL
-                  | "tabulate", ( "u8" | "u16" | "u32" | "u64" ), NAT, NL ;
+                  | "tabulate", table-width, NAT, NL
+                  | "stage", "results", NL ;
 table-width = "u8" | "u16" | "u32" | "u64" ;
 table-row = table-entry, { table-entry }, NL ;
 table-entry = WORD-LITERAL | BE-QUOTED-BYTES | QUOTED-BYTES ;
@@ -1078,10 +1081,135 @@ layout-use = byte-layout | NAME | NAME, ":", NAME ;
 storage-map = [ "private" ], "map", LAYOUT-NAME, [ "reverse" ],
               ( layout-use, layout-use | "inplace", layout-use ),
               NAME, [ "with", ( "word" | "bytes" ) ], NL ;
+place = NAME | FIELD-PATH ;
+storage-word = place | WORD-LITERAL ;
+storage-integer = storage-word | NEGATIVE-DECIMAL ;
+bit-width = ( "8" | "16" | "32" | "64" ) | BYTE-EXTENT ;
+lane-width = ( "8" | "16" | "32" ) | BYTE-EXTENT ;
+boolean-literal = "true" | "false" ;
+storage-value = storage-word-op | storage-integer-op | storage-lane-op | storage-float-op
+              | storage-data-op | storage-reference-op | storage-byte-op | storage-array-op
+              | storage-buffer-op | storage-slot-op ;
+storage-word-op = "set", place, storage-word
+                | ( "clz" | "ctz" ), place, storage-word
+                | "sext", place, storage-word, bit-width
+                | "sar", place, storage-word, storage-word, bit-width
+                | "divmod", place, place, storage-word, storage-word
+                | ( "add" | "sub" | "mul" | "mulhi" | "and" | "or" | "xor" | "shl" | "shr" ),
+                  place, storage-word, storage-word
+                | ( "eq" | "lt" | "le" ), storage-word, storage-word
+                | ( "select.eq" | "select.lt" | "select.le" ),
+                  place, storage-word, storage-word, storage-word, storage-word ;
+storage-integer-op = ( "int.set" | "int.cast" | "int.bits" | "int.neg" ), place, storage-integer
+                   | ( "int.add" | "int.sub" | "int.mul" | "int.div" | "int.rem" ),
+                     place, storage-integer, storage-integer
+                   | ( "int.wrap_add" | "int.wrap_sub" | "int.wrap_mul" ),
+                     place, storage-integer, storage-integer
+                   | ( "int.and" | "int.or" | "int.xor" | "int.shift_left" | "int.shift_right" | "int.shl" | "int.shr" ),
+                     place, storage-integer, storage-integer
+                   | ( "int.eq" | "int.lt" | "int.le" ), place, storage-integer, storage-integer ;
+storage-lane-op = ( "lane.splat" | "lane.widen_lo" | "lane.widen_hi" | "lane.reduce_add" ),
+                  place, storage-word, lane-width
+                | ( "lane.add" | "lane.sub" | "lane.mul" | "lane.add_sat" | "lane.sub_sat" ),
+                  place, storage-word, storage-word, lane-width
+                | ( "lane.min" | "lane.max" | "lane.absdiff" | "lane.avg" | "lane.avg_up" ),
+                  place, storage-word, storage-word, lane-width
+                | ( "lane.shl" | "lane.shr" | "lane.pack" | "lane.dot" ),
+                  place, storage-word, storage-word, lane-width ;
+storage-float-op = ( "fp.from_bits" | "fp.of_word" ), place, storage-word
+                 | ( "fp.bits" | "fp.convert" | "fp.neg" | "fp.sqrt" ), place, place
+                 | ( "fp.add" | "fp.sub" | "fp.mul" | "fp.div" ), place, place, place
+                 | "fp.fma", place, place, place, place ;
+storage-data-op = ( "clear" | "release" | "drop" ), place
+                | ( "move" | "dup" ), place, place
+                | "bool-set", place, boolean-literal
+                | ( "bool-eq" | "bool-word" | "str-eq" ), place, place
+                | "bool-xor", place, place, place
+                | "u8.from_word", place, storage-word
+                | "u8.to_word", place, place
+                | ( "pack" | "unpack" ), place, { place }
+                | ( "inject" | "case" ), place, NAME, { place }
+                | ( "value.hash" | "value.eq" ), place, place
+                | "value.cmp", place, place, place
+                | "field", place, place, FIELD-REF
+                | "len", place, place
+                | "get", place, place, storage-word ;
+storage-reference-op = ( "borrow.place" | "read.place" ), place, place, { NAME }
+                     | ( "ref.local" | "ref.u8" | "ref.word" | "ref.len" | "ref.hash" ), place, place
+                     | "ref.field", place, place, NAME
+                     | ( "ref.cmp" | "ref.eq" ), place, place, place
+                     | "ref.load", place, place, storage-word
+                     | ( "cell.new" | "cell.take" | "cell.borrow" ), place, place ;
+storage-byte-op = ( "alloc" | "grow" | "owner.new" | "owner.grow" ), place, storage-word
+                | "owner.from", place, { storage-word }
+                | ( "owner.len" | "span.len" | "bytes.len" ), place, place
+                | ( "load" | "owner.load" | "span.load" | "bytes.load" ), place, place, storage-word
+                | ( "store" | "owner.store" | "bytes.store" ), place, storage-word, storage-word
+                | ( "span.open" | "bytes.window" ), place, place, storage-word, storage-word
+                | "bytes.window",
+                  place, place, storage-word, storage-word, storage-word, storage-word, storage-word
+                | ( "bytes.read" | "slice.read" ), place, place, storage-word, byte-layout
+                | "bytes.read", place, place, FIELD-REF
+                | "bytes.write", place, storage-word, byte-layout, storage-word
+                | "bytes.write", place, FIELD-REF, storage-word
+                | "bytes.equal", place, place, place ;
+storage-array-op = ( "view.open" | "slice.open" ), place, place, storage-word, storage-word
+                 | "view.project", place, place, storage-word, { NAME }
+                 | ( "view.len" | "array.len" | "array.fill" | "slice.len" | "slice.view" ),
+                   place, place
+                 | ( "view.read" | "array.get" | "slice.get" ), place, place, storage-word
+                 | ( "view.write" | "array.exchange" | "slice.exchange" ), place, storage-word, place
+                 | ( "slice.find_byte" | "slice.rfind_byte" | "slice.eq_words" ), place, place, place
+                 | "slice.swap", place, storage-word, storage-word
+                 | "slice.reverse", place ;
+storage-buffer-op = ( "buffer.init" | "buffer.reserve" | "buffer.shrink_to" ), place, storage-word
+                  | ( "buffer.len" | "buffer.capacity" | "buffer.put" | "buffer.take" | "buffer.extend_from_slice" ),
+                    place, place
+                  | "buffer.borrow", place, place, storage-word
+                  | ( "buffer.exchange" | "buffer.repeat" ), place, storage-word, place
+                  | ( "buffer.swap" | "buffer.extend_within" | "buffer.reverse_range" ),
+                    place, storage-word, storage-word
+                  | "buffer.copy_within", place, storage-word, storage-word, storage-word
+                  | "buffer.copy_from_slice", place, storage-word, storage-word, place
+                  | "buffer.release_empty", place
+                  | ( "compact.open" | "compact.len" | "compact.close" | "compact.last" ), place, place
+                  | "compact.open", place, place, storage-word
+                  | ( "compact.next" | "compact.next_back" | "compact.keep" ), place, place ;
+storage-slot-op = ( "slots.prepare" | "slots.init" | "slots.reserve" | "slots.has" ),
+                  place, storage-word
+                | ( "slots.claim" | "slots.mask" | "slots.borrow" ), place, place, storage-word
+                | "slots.fill", place, place, place
+                | ( "slots.cancel" | "slots.finish" | "slots.len" | "slots.capacity" ), place, place
+                | "slots.find", place, place, storage-word, storage-word
+                | ( "slots.put" | "slots.take" ), place, storage-word, place
+                | "slots.exchange_field", place, storage-word, NAME, place
+                | "slots.release_empty", place
+                | ( "slots.rotate" | "slots.move_within" ),
+                  place, storage-word, storage-word, storage-word
+                | "slots.move", place, storage-word, place, storage-word ;
 storage-edges = "else", NAME | "->", NAME, NAME | "?" ;
+storage-target = GENERIC-NAME | NAME, ".", storage-target
+               | NAME, "<", storage-target, { ",", storage-target }, ">" ;
+storage-index = NAME | WORD-LITERAL ;
+storage-window = NAME, "[", storage-index, ",", storage-index, "]" ;
+storage-operand = storage-index | storage-window | QUOTED-BYTES | frame-ref | CUT-CAPABILITY ;
+storage-argument = storage-operand | storage-index, "=>", NAME ;
+storage-cut = "-" | storage-argument, { storage-argument } ;
+storage-direct = ( "call" | "call.isolated" | "call.permit[", [ permit, { ",", permit } ], "]" ),
+                 storage-target, [ [ "with" ], storage-cut ] ;
+storage-child = ( "split.call" | "edit.call" ), storage-target, NAME, storage-index, { storage-operand }
+              | "ranges.call", storage-target, NAME, storage-index, storage-index, storage-index, storage-index, { storage-operand } ;
+storage-workers = "parallel", storage-target, { NAME }, "|", storage-target, { NAME },
+                  "->", LABEL, LABEL, LABEL, LABEL, LABEL ;
+storage-call = ( storage-direct | storage-child ), [ edges ]
+             | "tail", storage-target, [ [ "with" ], storage-cut ]
+             | "fork", storage-target, storage-target, "with", cut, "->", LABEL, LABEL
+             | storage-workers ;
 ```
 
 `GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. The dotted prefix in `slice.Row` constructs `slice<Row>` and can also occur within a type argument. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource header may start with `resource`, `private resource` or `mobile resource`. In all three forms, the defining module controls packing and unpacking. An opaque host type uses the complete header `opaque NAME`. [Resource declarations](../tests/integration/private_resource_headers/provider.vive) · [Nominal declaration parser](../Vive/Frontend/Nominal.lean)
+
+A `FIELD-PATH` is one word with at least two dot-separated Core names. A `FIELD-REF` has exactly two such names. `BYTE-EXTENT` selects a declared byte layout’s extent with `Name.extent`. For a static width, its value must be one of the listed widths. `NEGATIVE-DECIMAL` is a minus sign followed by at least one decimal digit. An integer literal must fit its operand representation. The operation productions give the lexical arguments. Slot types, layout visibility, aliasing, and continuations are checked in their enclosing procedure.
 
 A `provider-spec` occupies one physical word. `pure` has no operands. A named effect such as `lock.acquire@id:wait` has an ASCII identifier in each dot-separated label component. Its identity and optional wait flag name formal slots in the same provider. Lock and channel transitions determine their own wait behavior. For a custom effect label, `nowait` marks the provider as immediate. [Provider effect reader](../Vive/Frontend/Provider.lean)
 

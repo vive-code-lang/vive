@@ -14,7 +14,6 @@ open Vive.Frontend (Vocabulary locatedLine)
 open Vive.Frontend.Body (Reader start)
 open Call.Forwarding (FrameArgs Expanded Groups Staged Input before inputs atLine actual)
 open Call.Permissions (Limits)
-open Schemas (marked)
 
 structure PolicySite {ms : List Module} {v : Vocabulary} {m : Module} {d : Declaration} {p : Proc}
     (w : AuthoredWorker ms v m d p) (i : Nat) (line : Vive.Source.Line) (op target : String) (args : List String) where
@@ -43,9 +42,8 @@ structure PolicySite {ms : List Module} {v : Vocabulary} {m : Module} {d : Decla
     {(locatedLine (m.file.getD "") line) with effectLimit := some policy} target slots emitted
 
 theorem AuthoredWorker.policy {i : Nat} (w : AuthoredWorker ms v m d p) (hit : d.body[i]? = some ln)
-    (words : (statement ln.words).2 = op :: target :: args) (perm : op.startsWith "call.permit[")
-    (named : ¬marked '%' target) : Nonempty (PolicySite w i ln op target args) := by
-  obtain ⟨row,terms,new_,same,shape,frame⟩ := Call.Forwarding.frame_args w.mapped hit words perm named
+    (words : (statement ln.words).2 = op :: target :: args) (perm : op.startsWith "call.permit[") : Nonempty (PolicySite w i ln op target args) := by
+  obtain ⟨row,terms,new_,same,shape,frame⟩ := Call.Forwarding.frame_args w.mapped hit words perm
   obtain ⟨_,_,_,r,hdr⟩ := w.typed.header
   unfold BodyRead at r
   rw [←hdr] at r

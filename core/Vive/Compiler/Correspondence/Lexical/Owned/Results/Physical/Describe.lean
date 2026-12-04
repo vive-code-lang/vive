@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Owned.Results.Physical.Fields
+import Vive.Compiler.Correspondence.Lexical.Owned.Results.HostValues.Representation
 
 /-!
 # Profiles guaranteed by the physical representation judgment
@@ -62,17 +63,25 @@ theorem parameters_hold {live : Slot → Bool} {show_ : Nat → Bool} {s out : S
   obtain ⟨v,found,item⟩ := (args i param (List.mem_zipIdx_iff_getElem?.mp member)).get present
   exact correct covers depth _ _ _ ((visible i public_).trans found) item
 
+private def visibleRoles (rs : List Core.Record) (ix : Index) (d : Proc) (live : Slot → Bool) (show_ : Nat → Bool) :=
+  parameters rs ix 3 d live show_ ++ HostValues.representation rs d.args live show_
+
+private theorem values_hold {show_ : Nat → Bool} {raw out : Slots} (covers : Covers rs ix θ)
+    (params : Typed.Parameters rs d live raw) (public_ : ∀ i : Nat, show_ i → out[i]! = raw[i]!) :
+    Agrees (visibleRoles rs ix d live show_) θ out :=
+  List.forall_mem_append.mpr ⟨parameters_hold covers params public_,HostValues.supported params public_⟩
+
 def entry (rs : List Core.Record) (ix : Index) (d : Proc) :=
-  parameters rs ix 3 d Slot.live (fun _ => true)
+  visibleRoles rs ix d Slot.live (fun _ => true)
 
 def output (rs : List Core.Record) (ix : Index) (sig : Exact.Signature) (d : Proc) (bit : Bool) :=
-  parameters rs ix 3 d (d.liveOnExit bit) sig.projection.contains
+  visibleRoles rs ix d (d.liveOnExit bit) sig.projection.contains
 
 theorem inputs_hold (covers : Covers rs ix θ) (args : Inputs rs d s) : Agrees (entry rs ix d) θ s :=
-  parameters_hold covers (Typed.input_parameters args) (fun _ _ => rfl)
+  values_hold covers (Typed.input_parameters args) (fun _ _ => rfl)
 
 theorem output_holds (covers : Covers rs ix θ) (out : Typed.Parameters rs d (d.liveOnExit bit) s) :
     Agrees (output rs ix sig d bit) θ (sig.projection.project s) :=
-  parameters_hold covers out (fun _ h => by rw [Exact.Projection.slot,if_pos h])
+  values_hold covers out (fun _ h => by rw [Exact.Projection.slot,if_pos h])
 
 end Vive.Compiler.Correspondence.Lexical.Owned.Results.Physical

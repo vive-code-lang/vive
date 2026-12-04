@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Objects.Cleanup
 import Vive.C.Service.Body.Objects.Search
+import Vive.C.Service.Body.Objects.Representation
 import Vive.C.Storage.Execution
 
 /-! Interpretation of an aggregate-bearing block using the C types
@@ -24,6 +25,9 @@ private def library (cat : Storage.Catalog) (w : World) (allow : Bool) (name : S
   if Views.Search.known name then return ← byteSearch cat w name xs
   if let some (k,m) := resize? name then return ← resize ts w allow k m args xs
   match name,xs with
+  | "memcpy",[.pointer dst,.pointer src,n] | "memmove",[.pointer dst,.pointer src,n] =>
+    copyBytes ts w dst src (← n.asNat) (name == "memcpy")
+  | "VV_LITTLE_WORD",[bits,x] | "VV_BIG_WORD",[bits,x] => return (← wordOrder (name == "VV_BIG_WORD") (← bits.asNat) x,w)
   | "vv_word_slices_equal",[.pointer l,.pointer r] => wordEqual ts w l r
   | "vv_compact_unread",_ | "vv_compact_slice_open",_ => compact ts w name xs
   | "vv_copy_disjoint",[.pointer x,.pointer y,n] =>

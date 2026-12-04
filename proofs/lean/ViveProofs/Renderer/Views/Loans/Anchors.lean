@@ -37,7 +37,7 @@ structure Bound (w : Worker) (label : String) (s : Slots) (slot home : Nat) (x :
 structure Pinned (w : Worker) (label : String) (s : Slots) : Prop where
   bound : ∀ {i home : Nat} {x}, s[i]? = some (some (.loan (some home) x)) → Bound w label s i home x
 
-private theorem incoming {i home : Nat} {x : UInt64} (args : Slots) : (inherit args)[i]? ≠ some (some (.loan (some home) x)) := by
+theorem incoming {i home : Nat} {x : UInt64} (args : Slots) : (inherit args)[i]? ≠ some (some (.loan (some home) x)) := by
   intro got
   simp only [inherit,Array.getElem?_map] at got
   obtain ⟨a,_,eq⟩ := Option.map_eq_some.mp got

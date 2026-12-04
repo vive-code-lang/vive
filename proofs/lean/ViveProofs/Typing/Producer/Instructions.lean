@@ -54,14 +54,15 @@ private theorem LinkedBody.backing (h : LinkedBody q support windows) (made : Is
 def LocalAt (g : Env) (q : CheckedProc) (labels : Flow.AtPC) :=
   ∀ pc point ins, labels pc = some point → q.code[pc]? = some ins → Local g point ins
 
-theorem FormedBody.guarded {pc : Nat} (form : FormedBody p q plan) (fetch : q.code[pc]? = some (.step op y n))
+theorem FormedBody.guarded {pc : Nat} (form : FormedBody p q plan) (made : Issued q c t) (links : Links p q c)
+    (fetch : q.code[pc]? = some (.step op y n))
     (types : Shape (env p q.decl plan) op) : Guarded (env p q.decl plan) op := by
   apply Check.Flow.AccessFacts.guarded_of_opening types
   intro opening
   by_cases roots : Unrooted q.decl
   · exact .inl roots.locals
   have group_ : Check.Flow.Product.composite op := by split at opening <;> first | contradiction | rfl
-  exact .inr ((form.aggregate fetch) roots group_).1
+  exact .inr ((form.aggregate made links fetch) roots group_).1
 
 theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (links : Links p q c)
     (best : PrincipalFacts (env p q.decl plan) q.code facts) :
@@ -75,7 +76,7 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
   rename_i op y n
   obtain ⟨row,here,rfl⟩ := Option.map_eq_some'.mp hit
   have types := made.allocated_operand (links.operands plan) here fetch
-  have guards := formed.guarded fetch types.1
+  have guards := formed.guarded made links fetch types.1
   obtain ⟨raw,r,source,map_⟩ := homes.projection formed tracking made links best here fetch
   have same := map_.selected
   subst op

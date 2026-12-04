@@ -127,24 +127,27 @@ pub loop(n:Word)->Word !{spawn} {
 
 private def looped := Vive.Compiler.Correspondence.Lexical.resolveText revisited
 
-private def stream : Dynamic.Bits := fun k => k == 0 || k == 2
+private def planned := [true,false,true]
 
-private def Computed (v : Option (List UInt64)) :=
-  ∃ n, HostResult (Vive.Compiler.fromSource revisited) "loop" policy Hosted.closed {} () [.word 3] memory v n
+private def Computed (packet : Option (List UInt64)) :=
+  ∃ (c : Dynamic.Text revisited "loop") (ticks : List Nat) (slots : Slots) (final : Memory),
+    Dynamic.History.Observed (c.engine Hosted.closed {} policy () [.word 3] memory) ticks planned (.returned packet.isSome slots) final ∧
+      Vive.Compiler.Correspondence.Lexical.emitted 1 (Vive.Compiler.Correspondence.Lexical.resultWidth c.proc) packet slots
 
 private def dynamic : Result (PLift (Computed (some [5]))) := do
   let c ← Dynamic.certifyText revisited "loop"
   if free : c.unrestricted then
-    let p := Dynamic.source (Origin.program c.front) policy
-    match v : p.evaluate 100 "loop" [.word 3] (memory,stream) with
-    | none => throw "the three lexical calls did not finish"
-    | some (_log,packet,final,rest) =>
+    match read : Dynamic.History.evaluate looped "loop" policy [.word 3] memory planned 100 with
+    | some (_log,packet,final,[]) =>
       if eq : packet = some [5] then
-        have got := Vive.Compiler.Correspondence.Lexical.Borrowed.Program.evaluate_iff.mpr ⟨_,_,v⟩
-        have sent : Dynamic.Produced looped "loop" policy [.word 3] memory stream packet final rest := c.produced.mpr got
-        have completed := (c.results (d := Hosted.closed) (cfg := {}) (host := ()) (c.any_memory free)).mp ⟨_,_,sent⟩
-        return ⟨⟨final,eq ▸ completed⟩⟩
+        have sent : Dynamic.History.Supplied looped "loop" policy [.word 3] memory planned (some [5]) final :=
+          Dynamic.History.evaluated_iff.mp ⟨_,_,eq ▸ read⟩
+        have report := (Dynamic.History.reports_iff (d := Hosted.closed) (cfg := {}) (h := ()) c (c.any_memory free)).mp sent
+        return ⟨by
+          obtain ⟨_,ts,slots,seen_,fields,_⟩ := report
+          exact ⟨c,ts,slots,final,seen_,fields⟩⟩
       throw "unexpected result of three launches"
+    | _ => throw "expected three launch requests"
   throw "unexpected interference requirements"
 
 run_cmd
