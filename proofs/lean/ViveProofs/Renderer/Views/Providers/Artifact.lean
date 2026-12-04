@@ -25,7 +25,7 @@ abbrev wrapper := a.header.wrapper
 abbrev count := (wrapper a).outputs.length
 abbrev logical (h : ABI.Caller) := h.logical (count a)
 abbrev actual (h : ABI.Caller) := h.actuals (count a)
-abbrev Represents := WorkerReceipt a.chain.target.graph (image a).proc (image a).definition.worker.vars.length
+abbrev Represents := WorkerReceipt a.chain.target.graph (image a).proc (image a).definition.worker.vars
 abbrev Confines (h : ABI.Caller) := Confined (scope (image a) (actual a h))
 
 abbrev Source (policy : RunPolicy) (svc : v.Service σ) (h : ABI.Caller) :=
@@ -69,14 +69,14 @@ theorem source_to_worker (has : Source a policy svc h m st obs final last) :
   obtain ⟨ok,slots,dest,rfl,trace,t,store,area⟩ :=
     realizes (image a) a.chain.target.checked.typed (admit a in_) (initialized a in_) sup ran
   obtain ⟨fuel,done⟩ := Hosted.drive_of_trace trace
-  exact ⟨fuel,ok,dest,done,⟨slots,seen,t,store⟩,area⟩
+  exact ⟨fuel,ok,dest,done,⟨slots,seen,t,forReceipt (image a).top store⟩,area⟩
 
 theorem worker_to_source (done : invocation a svc h m st fuel = (.stop ok dest heap,last)) (policy : RunPolicy) :
     ∃ obs out, Source a policy svc h m st obs out last ∧ heap = out.regions ∧
       Represents a ok dest obs out ∧ Confines a h m out := by
   obtain ⟨slots,out,eq,ran,t,store,area⟩ := reflects (policy := policy) (image a) a.chain.target.checked.typed
     (admit a in_) (initialized a in_) sup (Hosted.trace_of_drive done)
-  refine ⟨observed (image a).proc.decl.args.length (.returned ok slots),out,?_,eq,⟨slots,rfl,t,store⟩,area⟩
+  refine ⟨observed (image a).proc.decl.args.length (.returned ok slots),out,?_,eq,⟨slots,rfl,t,forReceipt (image a).top store⟩,area⟩
   exact (equivalent a in_ sup).mpr ⟨_,_,(image a).found,ran,rfl⟩
 
 theorem worker_defined : (invocation a svc h m st fuel).1 ≠ .undefined := by

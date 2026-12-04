@@ -9,7 +9,7 @@ namespace ViveProofs.Renderer.Views.Tables
 open Vive Core Native Reference ViewC.Group
 open C.Views (Guarded)
 variable {w : C.Views.Worker} {g : Guarded} {t : WordTable} {i : Nat} {c : C.Views.Slots}
-  (spec : Indexes w i t y n g) (st : Storage w.vars.length m s c) (read_ : readArg s (.reg i) = .ok k)
+  (spec : Indexes w i t y n g) (st : Storage w.vars.length m s c homes) [Named homes w.vars] (read_ : readArg s (.reg i) = .ok k)
 include spec st read_
 
 theorem read : g.step w.vars c = match t.words[k.toNat]? with

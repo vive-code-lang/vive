@@ -55,12 +55,12 @@ theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current
   | loop shape =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site
     obtain ⟨l,edge,ok⟩ := opening (get:=get) (ls:=ls) (loc:=loc) (m:=m.regions)
-      (CountedLoop.opening shape (cur.storage.word a) (cur.storage.word b))
+      (CountedLoop.opening shape (cur.storage.wideWord shape.1.1 a) (cur.storage.wideWord shape.1.2.1 b))
     exact ⟨l,edge,rfl,ok⟩
   | tile strip match_ shape view =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site
     obtain ⟨l,edge,ok⟩ := opening (get:=get) (ls:=ls) (loc:=loc) (m:=m.regions)
-      (Tile.opening match_ shape (cur.storage.word a) (cur.storage.word b) fun item mem => lengthAvailable cur (view item mem))
+      (Tile.opening match_ shape (cur.storage.wideWord shape.1.1 a) (cur.storage.wideWord shape.1.2.1 b) fun item mem => lengthAvailable cur (view item mem))
     exact ⟨l,edge,rfl,ok⟩
   | capacity ready spec =>
     obtain ⟨n,count⟩ := estimateRead typed (dispatch im) cur.typed site cur.storage ready

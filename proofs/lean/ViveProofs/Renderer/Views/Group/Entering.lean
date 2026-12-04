@@ -14,7 +14,7 @@ variable {s : Reference.Slots} {m : Memory} {c : C.Views.Slots}
 variable (b : Bridge f g site xs ws yes no)
 
 theorem gather (pins : Loans.Pinned f.worker label c) (input : Inputs rs g.proc.decl (Transfers.enter s b.plan)) (ready : Windows s xs ws)
-    (accepted : Transfers.Guards s b.plan) (st : Storage f.worker.vars.length m s c) :
+    (accepted : Transfers.Guards s b.plan) (st : FrameStore f.worker m s c) :
     ∃ args, C.Views.Call.gather f.worker.vars c m.regions b.routes = some args ∧
       Storage g.params.length m (Transfers.enter s b.plan) args ∧
       Within (footprint g.params args) (footprint f.worker.vars c) := by
@@ -36,7 +36,7 @@ theorem gather (pins : Loans.Pinned f.worker label c) (input : Inputs rs g.proc.
   · change (b.routes.mapM transfer).map _ = _
     rw [all]; rfl
   · refine ⟨by simp [Transfers.enter,size b],by simp [args,←b.binds.1,size b],?_⟩
-    intro j v found
+    intro j v found _
     simp only [Transfers.enter,List.getElem?_toArray,List.getElem?_map] at found
     obtain ⟨a,pos,value⟩ := Option.map_eq_some'.mp found
     obtain ⟨r,route,_⟩ := partner b pos
