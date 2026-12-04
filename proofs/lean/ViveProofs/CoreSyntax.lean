@@ -15,7 +15,7 @@ import ViveProofs.CoreSyntax.Linked.LibraryOrigin
 import ViveProofs.CoreSyntax.Layouts.Cuts
 import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Linked.FileWorker
-import ViveProofs.CoreSyntax.Policy.Admission
+import ViveProofs.CoreSyntax.Policy.Origin.Original
 import ViveProofs.CoreSyntax.Layouts.Regions
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
@@ -385,6 +385,18 @@ and ordered, typed field projections. The call either has a safe isolation
 verdict or every event in its inferred flow matches a permit with the
 same effect and input, at the named field path or a descendant. The
 claim concerns the checker’s inferred effects.
+
+`Policy.Origin.fromFiles_iff` and `fromSource_iff` describe a
+proof-side reader that retains the frontend declarations during
+compilation. It checks the ordered restricted calls in each caller
+against the checked instructions, including the location, target,
+permits and every selected argument. Their PCs may differ.
+`Origin.files` and `CoveredWorker.physical` give a `Witness` for
+each restricted row in an original physical procedure when the
+reader succeeds. `Witness.selected` identifies the argument slot in
+the checked call corresponding to each lexical permit after staging.
+`Witness.resources` gives the concrete safety review for that same
+policy when the caller has no type parameters.
 
 `Call.Permissions.limit_iff` gives the exact effect, operand and field
 selection of every restricted call. `reparse` preserves the policy under

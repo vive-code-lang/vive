@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.CoreSyntax.Dispatch.Selection.Compiler
+import ViveProofs.CoreSyntax.Policy.Origin.Reader
 import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
 import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
@@ -85,6 +86,7 @@ run_cmd
     if decide (CoreSyntax.Ebnf.StorageCall.Source reference.rules (Vive.Source.tokens call)) then
       throwError "accepted malformed typed call '{call}'"
   let destination ← Vive.Source.load "../../core/std/tests/sync/destinations.vive"
+  discard <| IO.ofExcept (CoreSyntax.Policy.Origin.fromFiles destination)
   let modules ← IO.ofExcept destination.modules
   let operations := (modules.flatMap body).map fun words => (Vive.Source.statement words).2
   let some (op :: _ :: args) := operations.find? (fun ws => (ws.headD "").startsWith "call.permit[")
