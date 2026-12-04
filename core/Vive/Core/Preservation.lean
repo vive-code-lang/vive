@@ -118,7 +118,7 @@ theorem discovered (p : Checked) (roots : List Formal) : ∃ found, discovery (b
 
 /-- Only forwarded inputs on a route out of this procedure can affect
     the rule. A stronger set of callee facts can only retain more values. -/
-private def Extends (scope : List Formal) (s t : Plan) : Prop :=
+def Extends (scope : List Formal) (s t : Plan) : Prop :=
   ∀ k, formal k ∈ scope → k ∈ s → k ∈ t
 
 private theorem more_kept {code : Array Instr} {pc : Nat} (has : Extends (forwards code (· == i)) s t)
@@ -173,7 +173,7 @@ private theorem parallel_path (more : Extends (forwards code (· == i)) s t)
         · exact follow true
         · exact follow false
 
-private theorem extends_check (h : checks lookup s k = true) (incl : Extends (children lookup (formal k)) s t) :
+theorem extends_check (h : checks lookup s k = true) (incl : Extends (children lookup (formal k)) s t) :
     checks lookup t k = true := by
   obtain ⟨code,hit,ok⟩ := checks_iff.mp h
   refine checks_iff.mpr ⟨code,hit,?_⟩
