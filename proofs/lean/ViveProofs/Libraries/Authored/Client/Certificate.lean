@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Client.Enumeration
-import ViveProofs.Libraries.Authored.Report
+import ViveProofs.Libraries.Authored.Client.Execution
 
 /-! The functional proof runs on the selected worker of the original
     client and covers every input of its declared model. -/
@@ -40,22 +40,26 @@ theorem issued (registry : Registry) (i : Installed s q) (h : positive (verdict 
   rename_i proof
   exact ⟨model,chosen,⟨i,proof⟩,rfl⟩
 
-def reportRow (registry : Registry) (r : Row s) :=
+def reportRow (registry : Registry) (r : Row s) (model : Result s.Model := s.interpret) :=
   let d := r.1.authored.val
   let b := r.2.val
   object [("procedure",encode (lib.spelling d.proc)),("location",encode d.proc.location),
     ("kind",encode (entryKind d.proc)),("signature",encode d.signature),("typeArguments",encode r.1.types),
     ("instance",encode b.inst.spelling),("symbol",encode b.symbol),("source",encode b.proc.decl.sourceName),
-    ("origin",encode b.proc.decl.origin),("functional",verdict registry r.2)]
+    ("origin",encode b.proc.decl.origin),("functional",verdict registry r.2),
+    ("instanceExecution",execution r.2 model)]
 
 def report (lib : Inventory files) (root : String) : Result Vive.JsonOutput.Value := do
   let s ← Root.capture lib.checked root
   let bindings := s.bindings
   let calls := bindings.flatMap Binding.calls
+  let model := s.interpret
   let modules := files.texts.filterMap fun (origin,_) =>
     let i := lib.inModule origin
     let rows := within i bindings calls
-    if rows.isEmpty then none else some <| object [("path",encode i.root),("rows",encode (rows.map (reportRow i.rules)))]
+    let registry := i.rules
+    if rows.isEmpty then none else some <| object
+      [("path",encode i.root),("rows",encode (rows.map fun row => reportRow (lib := i) registry row model))]
   return object [("path",encode lib.root),("root",encode root),("workers",encode s.graph.procs.length),("modules",encode modules)]
 end Client
 

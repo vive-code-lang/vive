@@ -57,7 +57,8 @@ run_cmd
   let some g := ViveProofs.Libraries.Resident.Cached.inspect stable.checked.records root.graph a.val.proc true
     | throwError "unrecognized cached sort"
   let project ← IO.ofExcept (stable.query "cache_key" tuple)
-  let some _ := root.link? project g.impl.collect.method_ | throwError "unresolved key projection"
+  let some proj := root.link? project g.impl.collect.method_ | throwError "unresolved key projection"
+  discard <| IO.ofExcept (Client.Installed.execution proj.val)
   let settle ← IO.ofExcept (stable.query "settle_cached_key" [order,key])
   match g.impl.cleanup with
   | .settle _ impl =>
