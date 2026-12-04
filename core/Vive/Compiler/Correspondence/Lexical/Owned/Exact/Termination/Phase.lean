@@ -17,14 +17,14 @@ open Vive.Analysis (Infinite)
 open Owned.Results (Permits)
 
 abbrev Back := Slots → Slots → Prop
-abbrev Uniform (permit : String → Prop) (plan : Protocol) := ∀ slots, Visits permit (some plan) ⟨slots,[]⟩ plan
+abbrev Uniform (permit : Rules) (plan : Protocol) := ∀ slots, Visits permit (some plan) ⟨slots,[]⟩ plan
 
-inductive Phase (permit : String → Prop) (back : Back) : Tape → Protocol → Prop where
+inductive Phase (permit : Rules) (back : Back) : Tape → Protocol → Prop where
   | free : Phase permit back env .free
   | unsupported : Phase permit back env (.unsupported why)
   | returns : Phase permit back env (.returns bit bs)
-  | call (allowed : AcceptsName permit t)
-      (more : ∀ (r : Exchange), Permits t r.ok → Phase permit back (Exact.received env r) (k r.ok)) :
+  | call (allowed : AcceptsName permit.names t)
+      (more : ∀ (r : Exchange), Permits t r.ok → permit.reply env t xs r → Phase permit back (Exact.received env r) (k r.ok)) :
       Phase permit back env (.call t xs k)
   | test {t : Test} (more : ∀ b, t.value env = some b → Phase permit back env (k b)) :
       Phase permit back env (.test t k)
@@ -40,7 +40,7 @@ theorem Phase.visits (phase : Phase permit back env plan)
   | unsupported => exact .unsupported
   | returns => exact .returns
   | enter ready => exact .enter ready
-  | call child _ ih => exact .call child (fun r legal => ih r legal resume)
+  | call child _ ih => exact .call child (fun r legal approved => ih r legal approved resume)
   | test _ ih => exact .test (fun bit found => ih bit found resume)
   | again transfer =>
     obtain ⟨run,rfl,more⟩ := resume _ transfer

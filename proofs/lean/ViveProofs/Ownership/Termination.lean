@@ -10,6 +10,12 @@ partial supply, divergence requires a finite lexical prefix
 ending at an opaque procedure that itself diverges.
 `Intrinsic.external` gives the converse as well.
 
+`client` uses the actual supplied responses when checking local
+termination. A positive pop decreases the receiver’s initialized
+length. Its captured public reply provides the rank if the client
+restores that receiver for the next visit. `Relative.external`
+again identifies possible divergence with a reached supplier.
+
 `check` additionally checks each such procedure in the supplier
 interpretation reconstructed from the source documents. A
 `Normalized` proof excludes all infinite serial runs of the

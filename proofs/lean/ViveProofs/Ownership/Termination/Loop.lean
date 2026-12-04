@@ -51,7 +51,7 @@ theorem Valid.moves {d : Domain q} {a : d.State} (calls : Children g q i)
   obtain ⟨b,listed,later⟩ := d.step here step
   exact next _ listed later ih
 
-private def collect {α : Type} {claim : α → Prop} (f : (x : α) → Option (PLift (claim x))) :
+def collect {α : Type} {claim : α → Prop} (f : (x : α) → Option (PLift (claim x))) :
     (xs : List α) → Option (PLift (∀ x ∈ xs, claim x))
   | [] => some ⟨by simp⟩
   | x::xs => do
