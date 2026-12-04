@@ -930,6 +930,19 @@ agree. It recovers the optional grant by decoding the nested field.
 [Grant identity](../../proofs/lean/ViveProofs/Effects/Api/Edits/Bound.lean) ·
 [Header fields](../../proofs/lean/ViveProofs/Effects/Api/Edits/Header.lean)
 
+`Edits.Changes.named_query` applies directly to body edits in
+the parsed source. Its `Edit` relation compares module names,
+imports and declarations by position. It reads each name,
+visibility, nominal schema and written callable header, including
+the binding labels and target of a forwarder. Statement lists
+and token locations can differ arbitrarily. `Headings.body`
+establishes the declaration relation for any two statement bodies
+under a common header. After successful provider-free ordinary
+admission on both sides, every original concrete public entry
+returns exactly the same named API with its fingerprint.
+[Statement edits](../../proofs/lean/ViveProofs/Effects/Api/Edits/Changes/Headers.lean) ·
+[Query preservation](../../proofs/lean/ViveProofs/Effects/Api/Edits/Changes/Query.lean)
+
 For provider-free ordinary graphs of any size,
 `Edits.graph_query` derives named API identity from the original
 declarations. The builds share a root name and the ordered value
