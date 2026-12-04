@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Executability
-import Vive.Core.Reference.Typing.Loans.Ancestry
+import Vive.Core.Reference.Typing.Loans.World
 import ViveProofs.Packages.Inventory
 import ViveProofs.HostEntry.Source
 import ViveProofs.HostEntry.Stores
@@ -131,5 +131,17 @@ theorem Image.descriptors (h : Image g root) (typed : Typing.WellTyped g root n)
     (run : Provider.Execution g policy oracle (Machine.frame q args) [] m host (.returned ok slots) mem state) :
     Typed.Loans.Same q.decl args slots :=
   Typed.Loans.returned typed (h.dispatch typed) (h.code.executable typed).instantiated (.enter found) given arity run
+
+/-- In a selected ordinary execution, the resource interpretation
+    may grow. Each new named reference or slice still descends from
+    a live input of this invocation (see `Typed.Loans.Outcome.ancestor`). -/
+theorem Image.origins {r : Resources} (h : Image g root) (typed : Typing.WellTyped g root n)
+    (tags : Typed.WordTags g.records) (direct : Typed.Loans.DirectReturns g root n)
+    (found : g.findProc? root = some q) (supplied : Typed.Loans.Supplies g source oracle)
+    (store : Typed.Stores r g source m) (inputs : @FrameOccupancy.Composition.Inputs r g.records q.decl args)
+    (run : Provider.Execution g policy oracle (Machine.frame q args) [] m state (.returned ok slots) final next) :
+    ∃ t, Typed.Later r t ∧ Typed.Stores t g source final ∧ @Typed.Loans.Outcome t g.records q.decl args ok slots :=
+  Typed.Loans.returned_stores typed (h.dispatch typed) (h.code.executable typed).instantiated h.records tags
+    direct supplied store found inputs run
 
 end ViveProofs.Execution
