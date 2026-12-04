@@ -36,7 +36,7 @@ theorem expand {path : Routes cfg} (layout : Layout cfg) (src : Named cfg pc i k
     apply bounded
     intro inside
     have origin := layout.hit inside hit
-    exact located_send origin (.store origin.1)
+    exact located_send origin (.store ⟨origin.1,.inr ⟨_,inside,hit⟩⟩)
   · intro pc i k j v hit _ sooner
     apply bounded
     intro inside
@@ -53,14 +53,14 @@ theorem expand {path : Routes cfg} (layout : Layout cfg) (src : Named cfg pc i k
     exact bypass (layout.shortcut _ inside _ one) ih
   · exact fun rs order _ picked ih => rows order ih picked
   · exact .entry
-  · exact fun hit => .store (found hit)
+  · exact fun hit => .store ⟨found hit,.inl hit⟩
   · exact fun hit _ ih => .copy (found hit) ih
   · exact fun miss _ ih => .keep (fun _ => skipped miss) ih
 
 theorem expand_input {path : Routes cfg} (layout : Layout cfg) (src : Incoming cfg e i key) : Sends path e i key := by
   cases src with
   | entry => exact .entry
-  | write hit => exact .store (found hit)
+  | write hit => exact .store ⟨found hit,.inl hit⟩
   | copied hit earlier => exact .copy (found hit) (expand layout earlier)
   | kept miss earlier => exact .keep (fun _ => skipped miss) (expand layout earlier)
 
