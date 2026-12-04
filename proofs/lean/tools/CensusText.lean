@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Edits
 import ViveProofs.Expressions.Components
-import ViveProofs.Expressions.Classification
+import ViveProofs.Expressions.History
 import ViveProofs.Expressions.Results
 import ViveProofs.Ownership.Results.Deployment
 import ViveProofs.Ownership.Termination
@@ -124,7 +124,8 @@ private def packet (effort : Nat) {meaning : α → Lexical.Borrowed.Program}
     (w : Views.Translation meaning src built name key withHost nominal fmt) (finite : Claim) (statement : String) (shape : Result β) (declared := false) : Claims :=
   let d := if withHost then "Progress.hosted_iff" else "Progress.compiled_iff"
   let protocol := if declared then "HostContracts.compiled_iff" else "Protocol.compiled_iff"
-  let all := [("protocolTheorem",encode ("ViveProofs.Expressions." ++ protocol))]
+  let history := if declared then "History.hosted_iff" else "History.compiled_iff"
+  let all := [("protocolTheorem",encode ("ViveProofs.Expressions." ++ protocol)),("historyTheorem",encode ("ViveProofs.Expressions." ++ history))]
   ⟨finite, .ok {finite with result := d, assumptions := carriers :: finite.assumptions, attributes := all},
     shape.map (fun _ => {finite with result := statement, assumptions := payload :: finite.assumptions}),termination effort w finite declared⟩
 

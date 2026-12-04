@@ -11,6 +11,7 @@ import ViveProofs.Expressions.Resources
 import ViveProofs.Expressions.Results
 import ViveProofs.Expressions.Execution
 import ViveProofs.Expressions.Classification
+import ViveProofs.Expressions.History
 import ViveProofs.Expressions.Requests
 import ViveProofs.Expressions.Progress
 
@@ -23,6 +24,14 @@ import ViveProofs.Expressions.Progress
       continues a suspended expression. `SmallStep.finite` proves
       agreement with the fuelled source evaluator at completion.
       `SmallStep.Diverges` requires one infinite path of transitions.
+    * `History.compiled_iff` equates the entire ordered sequence of
+      native operations on a divergent invocation. Each receipt holds
+      the leaf, prepared slots, memory, reply and surrounding host
+      states. `History.forward` and `backward` match individual infinite
+      runs. Their common history is a finite list followed by silence
+      or an infinite stream. `History.replacement` replays that history
+      on another certified deployment exactly when its provider admits
+      the recorded calls.
     * `Expressions.Results.Certificate.source` proves the declared
       nominal result domain directly from the source program. The
       lexical proof checks assignments, scopes, loop transfers,

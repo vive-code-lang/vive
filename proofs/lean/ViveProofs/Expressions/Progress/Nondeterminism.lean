@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Expressions.Progress.Program
+import ViveProofs.Expressions.History.Selected
 import ViveProofs.Expressions.Progress.ReplayMachine
 import ViveProofs.Expressions.Progress.ReplaySource
 
@@ -14,11 +14,9 @@ variable {enabled nominal : Bool} {policy : RunPolicy} {oracle : Provider.Oracle
 theorem may_iff (c : Lexical.Borrowed.Certificate p g name target denials enabled nominal format arbiter)
     (h : Lexical.SmallStep.Inputs c xs) (service : Lexical.Launch.supplies g arbiter (enabled → Lexical.HostFrame.conforms g oracle)) :
     Lexical.SmallStep.Diverges ((p.serial policy denials).on (.host enabled oracle arbiter)) name xs (mem,state) ↔
-      ViveProofs.Divergence.Diverges g policy oracle (entry c.entry.proc xs mem state) := by
-  have law (seq : Responses σ) :
-      Lexical.SmallStep.Diverges ((p.serial policy denials).on (.host enabled (resolve oracle seq) arbiter)) name xs (mem,state,0) ↔
-        ViveProofs.Divergence.Diverges g policy (resolve oracle seq) (entry c.entry.proc xs mem (state,0)) :=
-    deterministic c h (resolve.valid service) resolve.functional
-  exact Source.recorded.trans ((exists_congr law).trans (Physical.recorded (p := g) (policy := policy) (oracle := oracle) (root := entry c.entry.proc xs mem state)).symm)
+      ViveProofs.Divergence.Diverges g policy oracle (entry c.entry.proc xs mem state) :=
+  History.Source.all.trans ((exists_congr fun _ => History.selected c h service).trans
+    (History.Physical.all (v := entry c.entry.proc xs mem state)).symm)
 
 end ViveProofs.Expressions.Progress
+
