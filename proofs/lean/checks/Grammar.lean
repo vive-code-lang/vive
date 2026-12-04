@@ -13,6 +13,16 @@ open ViveProofs
 run_cmd
   let text ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
   let grammar ← IO.ofExcept (Grammar.read text)
+  let closed := "private dynamic Operation = Accumulate<word>
+  Sum:Total
+  Max:Largest"
+  discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "dynamic" closed .logical)
+  for source in ["invoke f(mode, =>, edges) ?", "permit[read@input] f(input, 1, =>, status) ?"] do
+    discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "call" source .logical)
+  for source in ["invoke f(mode, =>) ?", "invoke f(mode => edges) ?"] do
+    if (Grammar.recognize grammar "logical-line" "call" source .logical).isOk then
+      throwError "accepted an incomplete staged call argument '{source}'"
+
   let schema ← IO.ofExcept (Parser.Logical.schema grammar)
   for expr in ["first<word,word>(x,y)", "x in y +% 1 .. z", "first<word,ref<word>>(x,y)", "x < y >> (z)"] do
     discard <| IO.ofExcept (Parser.Logical.certify schema.down "expression" expr)
@@ -45,6 +55,19 @@ family Probe()
     expand Select(dark, Palette, Dark)
 instantiate Probe()"
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "family" family .logical)
+
+  let columns := "codes Action
+  columns value:u16
+  Begin 40
+  End 12
+end
+fn cost() -> total:word
+  total = 0
+  static for (member, value) in Action
+    total +%= value
+  return total"
+  discard <| IO.ofExcept (Vive.Source.parse columns)
+  discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "columns" columns .logical)
 
   let continued := "fn probe() -> out:word
   static for (x, y) in [(2,3)

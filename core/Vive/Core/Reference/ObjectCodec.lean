@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.ObjectCodec.Plain
 import Vive.Core.Reference.ObjectCodec.Published
 import Vive.Core.Reference.ObjectCodec.Relations
 
@@ -18,6 +19,8 @@ alignments are positive.
 over a fitting interval. A refusal means no logical value has those
 member bytes. `Update` specifies the bytes of a write and preservation
 of every other position, including interior and trailing padding.
+For a fitted, aligned `bytePlain` shape, `plain_read` proves that every
+representation decodes and `plain_member` excludes padding.
 `encode_iff` identifies the unique result of `writeObject` by this
 specification for any structurally typed, writable input.
 

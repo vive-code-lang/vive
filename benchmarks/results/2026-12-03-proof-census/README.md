@@ -1,6 +1,6 @@
 # Certificate coverage on a fixed Vive source tree
 
-The draft-355 reader supplied certificates for **34,154 of 34,154 concrete root occurrences** in 5,752 admitted contexts of the fixed `39d12f0573` tree. These include the original 32,390 standalone roots and 45 later admissions. A module certificate proves a positive `sourceProgram` verdict for each local file or supplied-client entry in the compiler's coverage inventory. Independent claims cover particular source forms, runtime protocols and emitted C. In the generated standard library clients, all 118 public calls have both the general certificate and the operation-specific library proof. [Fixed sources](https://github.com/vive-code-lang/vive/tree/39d12f05736fb8f0f72e9c3e14979df4ac197fbe) · [Draft 355](https://github.com/vive-code-lang/vive/commit/eb189069af63f3a047626a602c51eb406a6bc30f) · [Inventory verdict theorem](../../../proofs/lean/ViveProofs/Specification/Modules.lean)
+The draft-359 reader supplied certificates for **34,154 of 34,154 concrete root occurrences** in 5,752 admitted contexts of the fixed `39d12f0573` tree. These include the original 32,390 standalone roots and 45 later admissions. A module certificate proves a positive `sourceProgram` verdict for each local file or supplied-client entry in the compiler's coverage inventory. Independent claims cover particular source forms, runtime protocols and emitted C. In the generated standard library clients, all 118 public calls have both the general certificate and the operation-specific library proof. [Fixed sources](https://github.com/vive-code-lang/vive/tree/39d12f05736fb8f0f72e9c3e14979df4ac197fbe) · [Draft 359](https://github.com/vive-code-lang/vive/commit/2825dae63d009531f78f301b25ef025e06d86c53) · [Inventory verdict theorem](../../../proofs/lean/ViveProofs/Specification/Modules.lean)
 
 The fifth measurement used `2c46b029e57c316f8f7d0c823491a5bb0ffe2f3a`. Its Git tree is `ee784d88f0af3f0c4262bf10b6e72f98d330a5a5`, identical to published `c84048c1b29815b146a9c0bcbca11c56223dab39` after eight commit subjects were edited. The tables label it “draft 349” and the reproduction commands use the published revision. The fourth measurement used `cdc45ea65541cee7455ca4056328bdafa362774b`.
 
@@ -115,6 +115,25 @@ The engine comparison covers completed observations from the linked and prepared
 Of the previous positive claims, two byte-view results declined in draft 354. Both `qoi_header` and `qoi_info` call `qoi_be32`. The C reader split its function at the declaration after a target-clones directive. The paired archive contains the exact emitted-text diagnostic. [QOI source](https://github.com/vive-code-lang/vive/blob/39d12f05736fb8f0f72e9c3e14979df4ac197fbe/ports/ffmpeg/qoi.vive)
 
 Draft 355 recovers both QOI results and proves the complete engine comparison for **32,435/32,435** concrete standalone roots. Word decisions cover all 2,069 applicable standalone roots, including 71 that require the stated provider assumptions. They contribute 6,090 sites on proved roots and 219 on conditional roots. The original clients contribute another 722 sites in 212 proved roots. The remaining unsupported cases are three package selections reaching `emit_digit` in the pidigits benchmark and one supplied record-filter binding. The C scalar worker reader proves 17,387/32,435 and the public byte-view reader proves 1,143/6,290. [Measured compiler](https://github.com/vive-code-lang/vive/commit/eb189069af63f3a047626a602c51eb406a6bc30f)
+
+## Source text, worker policies and emitted C in drafts 356–359
+
+Draft 359 proves equivalence of finite execution from captured source text and the selected Reference graph for **3,147/3,147 applicable entries** in the fixed contexts. These comprise 1,744 standalone, 938 original supplied clients, 111 bindings, 301 vendored clients, five package entries and 48 package fixtures. Each record names the lexical entry, its interpretation, the supplying provider or imported archive, the theorem and its assumptions. The same reader proves all 146 applicable entries in the generated forwarding contexts and all 65 in its own family fixtures. The manifest command reader proves the exact response to every input string for 26 public package entries and the universal preparation diagnostic for the remaining entry. The public host reader verifies all 989 eligible standalone entries and all 238 preparable original client entries for arbitrary host input. Of the 158 client entries with a universal preparation diagnostic, 146 require trusted foreign leaves and 12 require a different result ABI. [Text reader](../../../proofs/lean/tools/CensusText.lean) · [Command reader](../../../proofs/lean/tools/CensusCommands.lean) · [Host reader](../../../proofs/lean/tools/CensusTasks.lean)
+
+| Fixed standalone claim | Draft 356 | Draft 357 | Draft 358 | Draft 359 |
+| --- | ---: | ---: | ---: | ---: |
+| Worker safety, proved / refuted / unresolved | 17,733 / 0 / 14,702 | 17,733 / 0 / 14,702 | 17,733 / 14,385 / 317 | 18,021 / 14,414 / 0 |
+| Isolation, proved / refuted / unresolved | 17,489 / 0 / 14,946 | 17,489 / 0 / 14,946 | 17,489 / 14,629 / 317 | 17,754 / 14,681 / 0 |
+| Parsed scalar C worker | 17,436/32,435 | 18,587/32,435 | 18,683/32,435 | 18,711/32,435 |
+| Parsed public word export, default grants | 2,583/8,164 | 5,760/13,735 | 5,772/13,735 | 5,858/13,735 |
+| Parsed public word export, conditional on required grants | — | — | 6,658/7,161 | 6,737/7,161 |
+| Parsed public byte-view call | 1,170/6,290 | 1,172/6,290 | 1,180/6,290 | 1,218/6,290 |
+
+A refuted static policy includes a feasible call path in the selected graph and the violating declaration. Draft 359 decides the remaining cases with registered methods. Among 287 fixed package roots it proves worker safety for 282 and refutes it for five, and proves isolation for 228 and refutes it for 59. The separate scheduler service query covers 136 joined-worker roots. It proves the next turn for 116, requires a provider model for 19 and exhibits an execution stranded at a receive after nine turns for one.
+
+Draft 357 added 5,571 eligible exports returning a status alone, including 3,164 with an emitted C proof. For withheld exports, the conditional reader quantifies over grant lists containing all the reported required grants. The decision reader certifies 6,090 fixed word comparisons in 1,998 roots and 94 tag decisions in 74 roots. Its provider frame assumptions cover another 219 word comparisons in 71 roots and 26 tag decisions in 19 roots. Each decision counts a site in a selected graph.
+
+The syntax reader checks the original text against the Surface and Core editions recorded in `compositionRevision`. With the draft-359 editions and 5,407 admitted standalone inputs, 3,766 derive directly from the Surface grammar, 502 have a composed derivation and 1,139 lack a derivation in this reader. Each composed record includes the counts by declaration form and a second result after family preparation. The draft-358 full replay required a larger process stack for the 558,023-byte `metasound_data.vive`. Draft 359 uses a tail-recursive layout reader and completed with the default stack. [Syntax reader](../../../proofs/lean/tools/CensusComposition.lean)
 
 ## Public standard library calls
 
@@ -254,10 +273,15 @@ git worktree add --detach "$study/352" 81052f82e17dabcd4f68b6d0b65d57dff95272e8
 git worktree add --detach "$study/353" 741057acd581ec0970cc1dfbc786f16a0cb5df03
 git worktree add --detach "$study/354" 81102ea666cd2ebdd3ca43965374cbdb1d22ddf7
 git worktree add --detach "$study/355" eb189069af63f3a047626a602c51eb406a6bc30f
-for rev in 350 351 352 353 354 355; do
+git worktree add --detach "$study/356" feddad05549bd83ef1b395d41ae4549bd740ec56
+git worktree add --detach "$study/357" 53e04fa78b96d276979fd5c94e9db7490730ad55
+git worktree add --detach "$study/358" f9c4afbe2a128b23834fe0bfb3db399ec65e84e2
+git worktree add --detach "$study/359" 2825dae63d009531f78f301b25ef025e06d86c53
+for rev in 350 351 352 353 354 355 356 357 358 359; do
   tool="$study/$rev/proofs/lean/tools/census.py"
   for cohort in base complete apps public-calls; do
-    python3 "$tool" run "$study/$rev-$cohort.tar.xz" --repeat "$study/$cohort.tar.xz"
+    (if [ "$rev" = 358 ]; then ulimit -s unlimited; fi
+     python3 "$tool" run "$study/$rev-$cohort.tar.xz" --repeat "$study/$cohort.tar.xz")
   done
   python3 "$tool" run "$study/$rev-own.tar.xz"
 done

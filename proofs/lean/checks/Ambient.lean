@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Floating.Ambient.Half.Profiled
 import Lean
 import ViveProofs.Exports.Floating.Tuple.Source
 import ViveProofs.Exports.Floating.Hosted.Optimized
@@ -75,7 +76,7 @@ run_cmd do
   IO.println s!"Certified {count} expression handlers across {formulaClients.length} maintained clients."
 
 run_cmd do
-  let clients := [("ambient_f32/operations","evaluate")] ++ formulaClients.filter (·.1 == "ambient_groups/groups")
+  let clients := [("ambient_f32/operations","evaluate"),("ambient_f32/wide","evaluate64")] ++ formulaClients.filter (·.1 == "ambient_groups/groups")
   for (path,name) in clients do
     let files ← Vive.Source.load s!"../../core/tests/integration/{path}.vive"
     let t ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.certifyFile files name)
@@ -106,7 +107,8 @@ run_cmd do
   let service : Vive.Source.Files := { texts := [("mixed.vive",serviceProgram)] }
   let operations ← Vive.Source.load "../../core/tests/integration/ambient_f32/operations.vive"
   let groups ← Vive.Source.load "../../core/tests/integration/ambient_groups/groups.vive"
-  for (files,root) in [(service,"observe"),(operations,"evaluate"),(groups,"below_bits")] do
+  let wide ← Vive.Source.load "../../core/tests/integration/ambient_f32/wide.vive"
+  for (files,root) in [(wide,"evaluate64"),(service,"observe"),(operations,"evaluate"),(groups,"below_bits")] do
     let request : Vive.Compiler.Rendered.Request := { symbol := "vive_entry", options.trusted := files.texts.map Prod.fst }
     let public_ ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.certifyFile files root request)
     let t := public_.artifact.call
@@ -163,3 +165,28 @@ run_cmd do
     let entry ← IO.ofExcept (ViveProofs.Exports.Floating.Tuple.certifyFile files root request)
     let c := entry.artifact.call
     IO.println s!"Certified {root} through public tuple publication with {c.header.width} results."
+
+open Vive.C.Floating.Header in
+run_cmd do
+  let primary ← IO.FS.readFile "../../core/runtime/ieee.h"
+  let half ← IO.FS.readFile "../../core/runtime/ieee_half.h"
+  for cxx in [false,true] do
+    for mantissa in [none,some 11,some 12] do
+      let driver : Half.Compiler := { mantissa,maxExponent := some 16,cxx }
+      let profile : Profile := { clang := true,builtinQuery := true,bitCast := true }
+      let some _ := Half.inspect? profile driver primary half | throwError "binary16 feature binding failed for {repr driver}"
+  let files ← Vive.Source.load "../../core/tests/integration/ambient_f32/half.vive"
+  let req : Vive.Compiler.Rendered.Request := { symbol := "vive_half_bits", options.trusted := files.texts.map Prod.fst }
+  let _ ← IO.ofExcept (ViveProofs.Exports.Floating.Hosted.certifyFile files "half_bits" req)
+  IO.println "Certified both ambient half casts and their public wrapper across enabled and disabled compiler profiles."
+
+open ViveProofs.Arithmetic.Ambient in
+run_cmd do
+  let cast := Vive.IEEE.Ambient.Half.Cast.narrow .strict
+  let midpoint := BitVec.ofNat 32 0x3f801000
+  for (mode,bits) in [(Mode.nearest,0x3c00),(.toZero,0x3c00),(.upward,0x3c01),(.downward,0x3c00)] do
+    unless (Half.answer mode cast midpoint).toNat == bits && (Half.raised mode .after cast midpoint).inexact do
+      throwError "wrong binary16 midpoint under {repr mode}"
+  let edge := BitVec.ofNat 32 0x387ff800
+  unless (Half.raised .nearest .before cast edge).underflow && !(Half.raised .nearest .after cast edge).underflow do
+    throwError "wrong binary16 tininess at the first normal binade"

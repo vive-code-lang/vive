@@ -32,7 +32,6 @@ theorem Growth.le (h : Growth s t a b) (wide : a ≤ c) (long : b ≤ d) : Growt
 theorem fresh_growth (h : fresh kind s = .ok n t) : Growth s t 0 0 := by
   obtain ⟨_,_,get_,rest⟩ := ran h
   obtain ⟨rfl,rfl⟩ := EStateM.Result.ok.inj get_
-  obtain ⟨⟨_,_⟩,_,_,rest⟩ := ran rest
   obtain ⟨_,rfl⟩ := EStateM.Result.ok.inj rest
   exact ⟨Nat.le_refl _,Nat.le_refl _⟩
 

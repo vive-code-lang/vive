@@ -199,6 +199,13 @@ proc scalar in x:word result?:word scratch ok = result err =
 end
 """)
         run(binaries / "vive", "check", source)
+        valid = source.read_text()
+        for place, original, replacement in (
+            ("echo", "echo with", "%Alias with"),
+            ("done", "-> done failed", "-> %Alias failed"),
+        ):
+            source.write_text(f"frame Alias {place}:word\nend\n" + valid.replace(original, replacement))
+            rejected(binaries / "vive", source, f"{opcode} target {place}", "unknown|invalid", "%Alias")
 
 
 def check_layouts(root, binaries):

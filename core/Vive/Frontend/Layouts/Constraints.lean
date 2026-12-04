@@ -42,17 +42,12 @@ def Caller.hints (c : Caller) (args : List String) : List Job :=
   let hints := c.index.hostTypes args ++ (owners args).map (·,"owner")
   hints.filterMap fun (name,ty) => if c.formals.contains name then some ((c.site,name),ty) else none
 
-/-- Direct call modes share the same physical binding and callee
-    type requirements. The body reader handles each mode's effects. -/
-def directCall (op : String) :=
-  ["call","tail","call.isolated"].contains op || op.startsWith "call.permit["
-
 def Caller.calls (c : Caller) : List String → List (String × Call)
   | "fork" :: left :: right :: "with" :: xs =>
     let first := Call.parse ("with" :: xs)
     [(left,first),(right,⟨some (c.formals.filter (!(first.operands.getD []).contains ·)),[]⟩)]
   | op :: name :: xs =>
-    if directCall op then
+    if Call.direct op then
       match Call.parseInputs xs with
       | .ok call => [(name,call)]
       | .error _ => []

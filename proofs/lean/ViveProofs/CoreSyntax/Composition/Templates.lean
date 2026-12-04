@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Composition.Rows
+import ViveProofs.CoreSyntax.Composition.Template.Origin
 import ViveProofs.CoreSyntax.Composition.Assembly
 
 /-! The fragment and static headers use the Surface grammar. Their
     indented payloads contain assembly members and physical frame
-    fields and state clauses respectively. -/
+    fields, tables or maps together with logical declarations. -/
 namespace ViveProofs.CoreSyntax.Composition
 open Grammar (Closed Rules Sentence)
 open Ebnf (Accepts)
@@ -27,11 +27,13 @@ instance : Decidable (FrameBlock cg xs) := by
     · infer_instance
 
 def Static (sg cg : Rules) (path hd : String) (xs : List String) :=
-  Sentence sg "static-header" path hd .mixed ∧ Indented (active false xs) ∧ FrameBlock cg (active false xs)
+  (Sentence sg "static-header" path hd .mixed ∧ Indented (active false xs) ∧ FrameBlock cg (active false xs)) ∨
+    Template.Static sg cg path hd xs
 
 def static_ (c : Closed sg) (cg : Rules) (path hd xs) : Decidable (Static sg cg path hd xs) :=
   letI := sentence c "static-header" path hd .mixed
-  inferInstanceAs (Decidable (_ ∧ _ ∧ _))
+  letI := Template.static_ c cg path hd xs
+  inferInstanceAs (Decidable ((_ ∧ _ ∧ _) ∨ _))
 
 def Fragment (sg cg : Rules) (path hd : String) (xs : List String) :=
   Sentence sg "fragment-header" path hd .mixed ∧ Indented (active true xs) ∧

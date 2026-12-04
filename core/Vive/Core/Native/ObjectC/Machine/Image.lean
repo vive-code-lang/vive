@@ -24,6 +24,9 @@ def writes (vs : C.Objects.Machine.Vars) : Block → Bool
   | .assign p .. | .byte _ {action := .load p, ..} |
     .object (.fill p ..) | .object (.window p ..) | .object (.project p ..) | .object (.read p ..) => writable vs p
   | .object (.write _ g ..) => C.Objects.Machine.kind vs g.view == some "vv_mutbytes"
+  | .packed t => match t.action with
+    | .load p => writable vs p
+    | .store _ => C.Objects.Machine.kind vs t.view == some "vv_mutbytes"
   | .fragment f => f.body.all fun action => match action with
     | .assign (.outer p) _ | .overflow _ _ _ (.outer p) _ => writable vs p
     | _ => true
@@ -31,13 +34,13 @@ def writes (vs : C.Objects.Machine.Vars) : Block → Bool
 
 def declarations (q : CheckedProc) (c : Code) :=
   let vars := c.worker.vars
-  decide ((vars.map (·.name)).Nodup) && vars.length == q.decl.slots.length &&
+  decide ((vars.map (·.name)).Nodup) && (q.decl.slots.drop vars.length).all (·.placeHome.isSome) &&
     (q.decl.slots.zip vars).all (fun (s,v) => declaration s.ty v.ty) &&
     c.blocks.all (fun (_,b) => b.all (writes vars))
 
 def layout (q : CheckedProc) (c : Code) :=
   c.worker.entry = C.label 0 ∧ q.decl.args.length = c.worker.params.length ∧
-    VacantLocals q c.worker.locals.length ∧ q.decl.nativeLeaf.isNone ∧ declarations q c
+    VacantLocals q q.decl.locals.length ∧ q.decl.nativeLeaf.isNone ∧ declarations q c ∧ c.worker.locals.length ≤ q.decl.locals.length
 
 instance : Decidable (layout q c) := by unfold layout; infer_instance
 

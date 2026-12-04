@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.IEEE.Ambient.Formula.Program
+import Vive.IEEE.Ambient.Half
 
 /-!
 # Values and requests in an ambient formula
@@ -60,6 +61,7 @@ structure Host (σ : Type) where
   numeric : Style → Environment σ
   library : Style → (p : Precision) → Math p → σ → Value p → σ → Prop
   contract : Style → Bool
+  binary16 : Half.Backend σ := none
 
 structure Context (σ : Type) where
   host : Host σ

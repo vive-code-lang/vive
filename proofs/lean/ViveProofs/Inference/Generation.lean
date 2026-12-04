@@ -75,6 +75,20 @@ inductive Phase where
 abbrev Phase.expression := Phase.within .expression
 abbrev Phase.block := Phase.within .block
 
+def obligations (phase : Phase) (pending : Std.HashSet String) : Std.HashSet String :=
+  if phase matches .within .expression then pending else if pending.isEmpty then {} else pending
+
+private theorem obligations_empty (phase : Phase) (p : Std.HashSet String) : (obligations phase p).isEmpty = p.isEmpty := by
+  cases phase with
+  | group => by_cases h : p.isEmpty <;> simp [obligations,h]
+  | within level => cases level <;> by_cases h : p.isEmpty <;> simp [obligations,h]
+
+private theorem obligations_group (phase : Phase) (p : Std.HashSet String) :
+    obligations .group (obligations phase p) = obligations .group p := by
+  change (if (obligations phase p).isEmpty then {} else obligations phase p) = if p.isEmpty then {} else p
+  rw [obligations_empty]
+  by_cases h : p.isEmpty <;> simp [obligations,h]
+
 /-- All phases preserve the declaration environment. A block can
     extend its lexical context. Starting a procedure selects a new
     source file, header, result and body. -/
@@ -88,8 +102,9 @@ def background (q : Problem) (phase := Phase.expression) : Problem :=
     locals := if phase matches .within .expression then q.locals else {},
     scope := if phase matches .within .expression then q.scope else {},
     inside := if phase matches .within .expression then q.inside else 0,
+    pending := obligations phase q.pending,
     store := {}, constraints := #[], exprs := {}, bindings := {}, origins := {},
-    synthetic := {}, stored := {}, calls := {}, templateCalls := #[]}
+    synthetic := {}, stored := {}, calls := {}}
 
 def Same (q z : Problem) (phase := Phase.expression) := background z phase = background q phase
 
@@ -100,10 +115,15 @@ theorem Same.env (h : Same q z phase) : z.env = q.env := h.project Problem.env
 theorem Same.path (h : Same q z (.within level)) : z.path = q.path := h.project Problem.path
 theorem Same.signatures (h : Same q z phase) : z.signatures = q.signatures := h.project Problem.signatures
 theorem Same.templates (h : Same q z phase) : z.templates = q.templates := h.project Problem.templates
+theorem Same.requests (h : Same q z phase) : z.templateCalls = q.templateCalls := h.project Problem.templateCalls
 theorem Same.defaults (h : Same q z phase) : z.defaults = q.defaults := h.project Problem.defaults
 theorem Same.needs (h : Same q z phase) : z.needs = q.needs := h.project Problem.needs
 theorem Same.binder (h : Same q z phase) : z.binder? = q.binder? := h.project Problem.binder?
-theorem Same.pending (h : Same q z phase) : z.pending = q.pending := h.project Problem.pending
+theorem Same.pending (h : Same q z) : z.pending = q.pending := h.project Problem.pending
+theorem Same.obligations (h : Same q z phase) : Inference.obligations phase z.pending = Inference.obligations phase q.pending :=
+  h.project Problem.pending
+theorem Same.settled (h : Same q z phase) : z.pending.isEmpty = q.pending.isEmpty := by
+  simpa only [obligations_empty] using congrArg Std.HashSet.isEmpty h.obligations
 theorem Same.result (h : Same q z (.within level)) : z.result = q.result := h.project Problem.result
 theorem Same.scope (h : Same q z) : z.scope = q.scope := h.project Problem.scope
 theorem Same.locals (h : Same q z) : z.locals = q.locals := h.project Problem.locals
@@ -114,8 +134,11 @@ theorem Same.block (h : Same q z) : Same q z .block := by
   exact eq
 
 theorem Same.group (h : Same q z phase) : Same q z .group := by
-  have eq := h.project (fun p => background p .group)
-  exact eq
+  have collapse (x : Problem) : background (background x phase) .group = background x .group := by
+    unfold background
+    simp only [obligations_group]
+    rfl
+  exact (collapse z).symm.trans ((h.project (fun p => background p .group)).trans (collapse q))
 
 theorem Ready.after (ready : Ready q) (same : Same q z) (size : q.store.size ≤ z.store.size)
     (valid : Valid z.store) (anchors : AnchorsWithin (Ordinary q.env) z.store) : Ready z :=

@@ -12,25 +12,38 @@ namespace SmallStep
 open Borrowed (Channel Executable Actuals)
 variable {ch : Channel} {p : Borrowed.Program ch}
 
-private theorem immediate [Executable ch] {i : Activation}
+structure Exclusive (c : Channel) : Prop where
+  call : ∀ {f args m v s w t}, c.external f args m v s → c.external f args m w t → v = w ∧ s = t
+  choose : ∀ {grant m v s w t}, c.launch grant m v s → c.launch grant m w t → v = w ∧ s = t
+
+theorem Exclusive.executable [Executable ch] : Exclusive ch where
+  call := by
+    intro f args m v s w t a b
+    have first := (Executable.received (ch := ch) f args m v s).mpr a
+    have second := (Executable.received (ch := ch) f args m w t).mpr b
+    exact Prod.mk.inj (Option.some.inj (first.symm.trans second))
+  choose := by
+    intro grant m v s w t a b
+    have one := (Executable.admitted (ch := ch) grant m v s).mpr a
+    have two := (Executable.admitted (ch := ch) grant m w t).mpr b
+    exact Prod.mk.inj (Option.some.inj (one.symm.trans two))
+
+private theorem immediate (single : Exclusive ch) {i : Activation}
     (a : replies p (p.tree 0) i ⟨req,args,v⟩ m s)
     (b : replies p (p.tree 0) i ⟨req,args,w⟩ m t) : v = w ∧ s = t := by
   cases req
   case procedure =>
     obtain ⟨_,_,_,_,_,_,_,bad⟩ := a
     contradiction
-  case launch => exact ⟨a.1.trans b.1.symm,a.2.trans b.2.symm⟩
+  case launch => exact single.choose a b
   case access =>
     obtain ⟨_,_,get,run⟩ := a
     obtain ⟨_,_,same,other⟩ := b
     cases Option.some.inj (get.symm.trans same)
     exact Prod.mk.inj (run.symm.trans other)
-  case foreign f =>
-    have first := (Executable.received (ch := ch) f args m v s).mpr a
-    have second := (Executable.received (ch := ch) f args m w t).mpr b
-    exact Prod.mk.inj (Option.some.inj (first.symm.trans second))
+  case foreign => exact single.call a b
 
-theorem functional [Executable ch] : Functional (dispatch p) := by
+theorem fixed (single : Exclusive ch) : Functional (dispatch p) := by
   constructor
   intro site req args m _ _ _ _ h other
   cases req
@@ -44,8 +57,10 @@ theorem functional [Executable ch] : Functional (dispatch p) := by
   all_goals
     obtain ⟨_,a,rfl⟩ := h
     obtain ⟨_,b,rfl⟩ := other
-    obtain ⟨rfl,rfl⟩ := immediate a b
+    obtain ⟨rfl,rfl⟩ := immediate single a b
     exact ⟨rfl,rfl⟩
+
+theorem functional [Executable ch] : Functional (dispatch p) := fixed .executable
 
 def Ready (p : Borrowed.Program ch) (k : String) (args : Actuals) (m : ch.carrier) :=
   Progress (dispatch p) (start p k args) m

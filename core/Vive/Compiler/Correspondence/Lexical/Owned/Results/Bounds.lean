@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Owned.Results.Knowledge
+import Vive.Compiler.Correspondence.Lexical.Owned.Results.Place
 
 /-!
 # Domain obligations as lexical comparisons
@@ -64,6 +64,14 @@ theorem Clause.known (valid : Clause.holds fs owner (Atom.value env)) : Marked.H
   intro t hit
   obtain ⟨f,mem,h⟩ := List.mem_flatMap.mp hit
   exact Fact.known (valid f mem) _ h
+
+def Learned (facts : Clause Atom) := facts.flatMap Fact.tests
+
+def Extras (facts : Clause Atom) (tests : Marked.Facts) := tests ++ Learned facts
+
+theorem extras (seen : Clause.holds facts owner (Atom.value env)) (prior : Marked.Holds env tests) :
+    Marked.Holds env (Extras facts tests) :=
+  List.forall_mem_append.mpr ⟨prior,Clause.known seen⟩
 
 def Covers (tests : Marked.Facts) (d : Domain) (t : Atom) :=
   (d.lo = 0 ∨ (lower d t).known tests = some true) ∧ (d.hi = Domain.word.hi ∨ (upper d t).known tests = some true)

@@ -391,3 +391,40 @@ end"
   return (Typing.certify same "run").isOk && !(Vive.Compiler.check [caller,target]).isOk
 
 #guard methodFrame
+
+/-- A suppressed refusal can leave distinct types vacant at the
+    same time. Their reads must still refer to compatible homes. -/
+private def vacantHomes : Bool := Id.run do
+  let .ok p := Vive.Compiler.fromSource "proc quiet in - ok - err -
+  return ok
+end
+proc main in - ok - err -
+  locals cells:slots<word> index:word mask:word
+  call quiet -> done missing
+missing:
+  slots.mask mask cells index
+done:
+  return ok
+end" | return false
+  let some q := p.findProc? "main" | return false
+  return q.code.all fun ins => match ins with
+    | .step op .. => decide (Typing.HasOperands (Typing.env p q.decl {}) op)
+    | _ => true
+
+#guard vacantHomes
+
+/-- Reified private copies have public positions for loan parents and
+    one distinct name for every slot in the worker. -/
+private def privatePositions : Result Bool := do
+  let loan ← Vive.Compiler.fromSource "proc loan in p:ref<word> out?:ref<word>@p ok p out err p\n  return err\nend"
+  let d := (← loan.procedure "loan").decl
+  let local_ := {d.args.head! with name := StagedResults.workingSlot "p",live := false}
+  let shifted := {d with stagedResults := ["p"],locals := [local_]}
+  let run ← Vive.Compiler.fromSource "proc run in a:word b:word ok a b err a b\n  return ok\nend"
+  let d := (← run.procedure "run").decl
+  let args := d.args.map fun s => if s.name == "b" then {s with name := StagedResults.destination "a"} else s
+  let merged := {d with stagedResults := ["a"],args,yes := ["a"],no := ["a"]}
+  return [shifted,merged].all fun proc =>
+    !(Admission.prepareBindings {procs := [proc]} true {} none {}).isOk
+
+#guard privatePositions.toOption == some true

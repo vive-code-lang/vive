@@ -89,10 +89,15 @@ theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
     obtain ⟨_, _, next⟩ := Result.bind_ok next
     obtain ⟨_, _, done⟩ := Result.bind_ok next
     dsimp only at done
+    have valid := st.byteRegion (window_layout shape.2.1) held
+    split at done
+    · split at done <;> cases done <;> try contradiction
+      apply st.write (writeState_occupied _ _ _)
+      rw [typed_view_layout shape.1]
+      exact .bytes valid
     split at done <;> try (cases done; contradiction)
     rename_i child formed
     split at done <;> cases done <;> try contradiction
-    have valid := st.byteRegion (byte_layout shape.2.1) held
     apply st.write (writeState_occupied _ _ _)
     rw [typed_view_layout shape.1]
     constructor

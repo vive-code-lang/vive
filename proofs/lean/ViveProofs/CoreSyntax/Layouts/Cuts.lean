@@ -8,7 +8,7 @@ import ViveProofs.CoreSyntax.Layouts.Binding
     caller's member table supplies private or public spellings. -/
 namespace ViveProofs.CoreSyntax.Layouts.Cuts
 open Vive.FrameSyntax (Frame cutTokens)
-open Vive.Frontend.Layouts (MemberNames bindArguments bindWords)
+open Vive.Frontend.Layouts (MemberNames bindPrefix bindInputs bindArguments bindWords)
 open Schemas (Chosen Collection marked)
 open Header (bind_iff)
 
@@ -47,23 +47,59 @@ theorem bindArguments_iff (schemas : Collection ms fs) :
     bindArguments fs ns ws = .ok xs ↔ Segments (Item fs ns) ws xs :=
   Segments.flatMapM_iff (fun _ _ => item_iff schemas)
 
+def directOperand (w : String) := !["->","else","?"].contains w
+
+def Region (fs : List Frame) (ns : MemberNames) (keep : String → Bool) (ws us : List String) :=
+  ∃ xs, Segments (Item fs ns) (ws.takeWhile keep) xs ∧ xs ++ ws.dropWhile keep = us
+
+abbrev UntilArrow (fs : List Frame) (ns : MemberNames) := Region fs ns (· != "->")
+
+def DirectArgs (fs : List Frame) (ns : MemberNames) (args out : List String) :=
+  match args with
+  | [] => [] = out
+  | target :: ws => ∃ xs, Region fs ns directOperand ws xs ∧ target :: xs = out
+
+def Joined (fs : List Frame) (ns : MemberNames) (op : String) (args out : List String) :=
+  match op,args with
+  | "fork", left :: right :: "with" :: ws => ∃ xs, UntilArrow fs ns ws xs ∧ left :: right :: "with" :: xs = out
+  | "dispatch", tag :: "in" :: ws =>
+    match ws.dropWhile (· != "with") with
+    | "with" :: rest => ∃ xs, UntilArrow fs ns rest xs ∧ tag :: "in" :: (ws.takeWhile (· != "with") ++ "with" :: xs) = out
+    | _ => args = out
+  | "parallel", left :: ws =>
+    match ws.dropWhile (· != "|") with
+    | "|" :: right :: rest => ∃ xs ys, Segments (Item fs ns) (ws.takeWhile (· != "|")) xs ∧ UntilArrow fs ns rest ys ∧
+        left :: (xs ++ "|" :: right :: ys) = out
+    | _ => args = out
+  | _,_ => args = out
+
 def Step (fs : List Frame) (ns : MemberNames) (op : String) (ws xs : List String) :=
-  (Calling op ∧ Segments (Item fs ns) ws xs) ∨ (¬Calling op ∧ xs = ws)
+  (DirectCall op ∧ DirectArgs fs ns ws xs) ∨ (¬DirectCall op ∧ Joined fs ns op ws xs)
+
+theorem region_iff (schemas : Collection ms fs) :
+    bindPrefix fs ns keep ws = .ok out ↔ Region fs ns keep ws out := by
+  simp [bindPrefix,Region,span_eq,bind_iff,bindArguments_iff schemas,pure,Except.pure]
+
+theorem inputs_iff (schemas : Collection ms fs) : bindInputs fs ns op ws = .ok out ↔ Step fs ns op ws out := by
+  unfold bindInputs Step
+  by_cases mode : DirectCall op
+  · simp only [directCall_iff,mode,if_true,true_and,not_true_eq_false,false_and,or_false]
+    cases ws <;> simp only [DirectArgs,bind_iff,region_iff schemas,pure,Except.pure,Except.ok.injEq] <;> rfl
+  simp only [directCall_iff,mode,if_false,not_false_eq_true,false_and,true_and,false_or,pure_bind]
+  unfold Joined
+  split
+  all_goals simp_all [span_eq,bind_iff,region_iff schemas,bindArguments_iff schemas,pure,Except.pure,UntilArrow]
+  all_goals split <;> simp_all [bind_iff,region_iff schemas,bindArguments_iff schemas,pure,Except.pure]
 
 theorem bindWords_iff (schemas : Collection ms fs) :
     bindWords fs ns (op::ws) = .ok (op::xs) ↔ Step fs ns op ws xs := by
-  have guard_ : (Vive.Frontend.Layouts.directCall op || ["fork","dispatch","taildispatch","parallel"].contains op) ↔ Calling op :=
-    by simp only [Bool.or_eq_true,directCall_iff,List.contains_iff_mem,Calling]
-  unfold bindWords Step
-  dsimp only
-  by_cases selected : Calling op <;>
-    simp only [guard_,selected,if_true,if_false,pure_bind,bind_iff,pure,Except.pure,Except.ok.injEq,List.cons.injEq,
-      true_and,not_true_eq_false,not_false_eq_true,false_and,false_or,or_false,bindArguments_iff schemas]
-  all_goals simp [eq_comm]
+  simp [bindWords,bind_iff,inputs_iff schemas,pure,Except.pure]
 
 theorem direct_iff (schemas : Collection ms fs) (mode : DirectCall op) :
-    bindWords fs ns (op::ws) = .ok (op::xs) ↔ Segments (Item fs ns) ws xs := by
-  have yes : Calling op := .inl mode
-  simp [bindWords_iff schemas,Step,yes]
+    bindWords fs ns (op::target::ws) = .ok out ↔ ∃ xs, Region fs ns directOperand ws xs ∧ op :: target :: xs = out := by
+  simp [bindWords,bind_iff,inputs_iff schemas,Step,mode,DirectArgs,pure,Except.pure]
+  constructor
+  · rintro ⟨_,⟨xs,h,rfl⟩,e⟩; exact ⟨xs,h,e⟩
+  · rintro ⟨xs,h,e⟩; exact ⟨_,⟨xs,h,rfl⟩,e⟩
 
 end ViveProofs.CoreSyntax.Layouts.Cuts

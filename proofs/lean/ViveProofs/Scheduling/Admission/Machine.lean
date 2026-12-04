@@ -56,36 +56,9 @@ theorem fetched (h : unchanged ds f) : (ds.proc f.proc).code[f.pc]! = f.proc.cod
 theorem machine (ds : Mask) (hit : unchanged ds f) :
     Machine.advance (ds.graph p) policy (ds.frame f) (ds.stack ks) mem =
       (Machine.advance p policy f ks mem).map ds.next := by
-  unfold Machine.advance
-  unfold frame
-  dsimp only
-  rw [hit]
-  cases f.proc.code[f.pc]? with
-  | none => rfl
-  | some instr =>
-    dsimp only
-    split
-    · simp [stack,caller,frame,List.foldl_map,Except.map,next]
-      rfl
-    · cases ks <;> rfl
-    · rfl
-    · rename_i name types args windows yes no
-      simp only [resolve,bind,Except.bind]
-      cases k : prepareCall f.slots args windows with
-      | error => rfl
-      | ok v =>
-        cases v with
-        | none => rfl
-        | some pair_ =>
-          obtain ⟨_,_⟩ := pair_
-          cases found : Machine.findProc p name with
-          | error => rfl
-          | ok q =>
-            simp [found,pure,Except.pure,Except.map,Machine.frame,next]
-            split <;> rfl
-    · rename_i op yes no _
-      simp
-      cases runOp policy f.slots mem op <;> rfl
+  apply ds.relabel.machine hit
+  unfold Relabel.Resolves
+  split <;> first | exact ds.resolve _ _ | trivial
 
 end Mask
 

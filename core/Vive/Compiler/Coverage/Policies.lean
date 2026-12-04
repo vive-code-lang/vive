@@ -72,7 +72,8 @@ theorem IssuedClaims.policies (h : IssuedClaims p e d brief output i) :
   refine ⟨w,a,worker,alone,?_⟩
   generalize h.rows = out at run ⊢
   cases Except.ok.inj run
-  constructor <;> rfl
+  simp only [List.append_assoc,List.cons_append,List.nil_append]
+  exact ⟨rfl,rfl⟩
 
 theorem IssuedClaims.workerSafety_iff (h : IssuedClaims p e d brief output i) :
     verdictAt? output i "workerSafety" = some (.string "proved") ↔ Policy.Permitted h.graph d.name .concurrent := by

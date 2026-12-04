@@ -29,11 +29,15 @@ private theorem masked {op : Solve α} : Returns (closeResult ((fun _ => ()) <$>
 def Solvable (q : Problem) (work : Array Work) :=
   PrincipalType (Alternatives q (world q)) (language q work.toList) q.env ()
 
-theorem solve_iff (profile : Profile allowed q work) (start : FreshBody q) :
+theorem closes (built : Builds q work) (start : FreshBody q) :
     (∃ rows z, solve work q = .ok rows z) ↔ Solvable q work := by
-  have h := ignore_map (fun _ => ()) (generates profile)
+  have h := ignore_map (fun _ => ()) built
   change Defines (unchanged Unit) _ _ _ _ .group at h
   exact masked.symm.trans (h.close_result start)
+
+theorem solve_iff (profile : Profile allowed q work) (start : FreshBody q) :
+    (∃ rows z, solve work q = .ok rows z) ↔ Solvable q work :=
+  closes (generates profile) start
 
 theorem preserves (init : FreshBody q) (h : Change q z cs phase) (ok : solveConstraints z = .ok () out) :
     Represents out.store (Model z.store) := by

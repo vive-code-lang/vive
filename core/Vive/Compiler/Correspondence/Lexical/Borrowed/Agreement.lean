@@ -9,15 +9,15 @@ import Vive.Compiler.Correspondence.Lexical.Borrowed.Congruence
 namespace Vive.Compiler.Correspondence.Lexical.Borrowed
 open Core Core.Reference Region.Reference
 
-def Family.bounded (b : Family enabled) (policy : RunPolicy) (oracle : Provider.Oracle σ) (behavior : Behavior (World σ)) :=
+def Family.bounded (b : Family enabled arbiter) (policy : RunPolicy) (oracle : Provider.Oracle σ) (behavior : Behavior (World σ)) :=
   Nested.closed b.graph policy oracle (b.restrict behavior)
 
-theorem Family.bounded_mono {b : Family enabled} {oracle : Provider.Oracle σ} {r s : Behavior (World σ)} (h : includes r s) :
+theorem Family.bounded_mono {b : Family enabled arbiter} {oracle : Provider.Oracle σ} {r s : Behavior (World σ)} (h : includes r s) :
     entails (b.bounded policy oracle r) (b.bounded policy oracle s) := by
   intro f m a ret out z x
   exact Nested.mono (Family.restrict_mono h) x
 
-theorem Family.transparent {b : Family enabled} : Routes.Transparent b.routes b.graph policy oracle (b.bounded policy oracle r) := by
+theorem Family.transparent {b : Family enabled arbiter} : Routes.Transparent b.routes b.graph policy oracle (b.bounded policy oracle r) := by
   apply Routes.transparent Nested.decompose
   intro f m a ret s z fresh call
   refine Nested.compose ?_ call
@@ -28,14 +28,14 @@ theorem Family.transparent {b : Family enabled} : Routes.Transparent b.routes b.
   rw [Routes.memberName v.selected]
   exact List.mem_map.mpr ⟨_,v.listed,rfl⟩
 
-theorem Family.Closed.agree {b : Family enabled} {oracle : Provider.Oracle σ} {r : Behavior (World σ)} (ok : b.Closed) (host : b.admits oracle) (permit : b.program.agrees policy b.denials)
+theorem Family.Closed.agree {b : Family enabled arbiter} {oracle : Provider.Oracle σ} {r : Behavior (World σ)} (ok : b.Closed) (host : b.admits oracle) (permit : b.program.agrees policy b.denials)
     (equiv : congruent r) (lower : b.offers (b.bounded policy oracle r) r) :
     Agreement (b.imports d) b.graph policy oracle (b.bounded policy oracle r) ((b.model oracle).reply r d ctx) ctx where
   native := by
     cases enabled with
     | false => intro _ _ h; cases h
     | true =>
-      apply HostFrame.dispatch (host rfl)
+      apply HostFrame.dispatch ((Launch.supplies.rest host) rfl)
       intro f args v a z
       simp [Program.reply,Channel.host]
   exits := fun imp ran => by
@@ -43,11 +43,13 @@ theorem Family.Closed.agree {b : Family enabled} {oracle : Provider.Oracle σ} {
     exact Routes.returned Nested.runs ran
   routes := b.transparent
   runs := Nested.runs
+  signals := Listening.none
+  controller := Launch.supplies.offers host
   launch := by
     intro _ g n v a z
     change b.program.grant = _ at permit
     cases a; cases z
-    simp [Program.reply,Family.model,Program.on,permit,Family.imports]
+    simp [Program.reply,Family.model,Program.on,permit,Family.imports,Channel.host]
   access := by
     intro name op v args a z value permit held
     change d.decl.params.access name op = true at permit

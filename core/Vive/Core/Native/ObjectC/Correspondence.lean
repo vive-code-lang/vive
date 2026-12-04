@@ -65,9 +65,9 @@ inductive Operands (h : Homes) (env : Inputs Value) (slots : Slots) (m : Memory)
   | fill (ref : liveAt slots src = .ok x) (input : (h.place src).bind env.element = some x) :
       Operands h env slots m (.fill dst src n)
   | window (src : ViewAt h env slots a v) (start : WordAt h env slots off first) (length : WordAt h env slots n count)
-      (backing : Interleaving.valid m (logical v))
-      (aligned : (env.address v.region).toNat % l.alignment = 0)
-      (address : (env.address v.region).toNat+v.start.toNat+v.length.toNat ≤ 2^64) :
+      (backing : Interleaving.valid m (Interleaving.Objects.scale (logical v) l.parentStride))
+      (aligned : l.byElement = false → (env.address v.region).toNat % l.layout.alignment = 0)
+      (address : (env.address v.region).toNat+v.start.toNat+v.length.toNat*l.parentStride ≤ 2^64) :
       Operands h env slots m (.view dst a off n l)
   | project (src : ViewAt h env slots a v) (index : WordAt h env slots idx i) (extent : Resident m v pr.parent.layout.size) :
       Operands h env slots m (.project dst a idx pr)

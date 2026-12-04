@@ -26,7 +26,7 @@ theorem request_iff : (t,b) ∈ (c : Caller).calls args ↔ Request c.formals t 
   · simp [Request,←Call.parse_iff,complement,eq_comm]
   · rename_i op name xs absent
     rw [Request.eq_2 _ _ _ _ _ _ absent,←directCall_iff]
-    cases read : Vive.Source.Call.parseInputs xs <;> by_cases cond : directCall op <;>
+    cases read : Vive.Source.Call.parseInputs xs <;> by_cases cond : Vive.Source.Call.direct op <;>
       simp [cond,←Call.Forwarding.binding_iff,read,eq_comm]
   · rw [Request.eq_3] <;> simp_all
 

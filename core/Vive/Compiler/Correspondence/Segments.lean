@@ -82,6 +82,21 @@ private theorem Increasing.at_ (proof : Increasing p base stop) (hit : p.read i 
   obtain ⟨bound,eq⟩ := Array.getElem?_eq_some_iff.mp hit
   simpa only [getElem!_pos p.schedule.code i bound,eq] using proof i (List.mem_range.mpr bound)
 
+theorem Increasing.previous (inc : Increasing p base stop)
+    (tick : SourceTick p q policy i s before j t log) (started : base < j) (here : j ≤ stop) : base ≤ i ∧ i ≤ j := by
+  cases tick with
+  | stay | localTransfer => exact ⟨Nat.le_of_lt started,Nat.le_refl _⟩
+  | jump site =>
+    obtain ⟨lo,lt⟩ := inc.at_ site started here
+    exact ⟨lo,Nat.le_of_lt lt⟩
+  | act site run =>
+    have h := inc.at_ site
+    split at started <;> rename_i mode <;> simp only [mode,Bool.false_eq_true,↓reduceIte] at here ⊢
+    · obtain ⟨lo,lt⟩ := h.1 started here
+      exact ⟨lo,Nat.le_of_lt lt⟩
+    · obtain ⟨lo,lt⟩ := h.2 started here
+      exact ⟨lo,Nat.le_of_lt lt⟩
+
 /-- The current run inside a checked region starts at its entry,
     even if an enclosing loop has visited the same region before. -/
 theorem Increasing.segment (inc : Increasing p base stop)

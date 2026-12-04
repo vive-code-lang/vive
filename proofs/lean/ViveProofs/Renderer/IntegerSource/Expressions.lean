@@ -38,8 +38,8 @@ variable {ctx : Scope}
 theorem promoted (a : Simple s x ctx) : Simple ("(uint64_t)" ++ s) (.cast .u64 x) ctx :=
   a.convert (type_ := "uint64_t") (Lexer.tokenize_iff.mp rfl) rfl
 
-theorem wide : Simple "(__int128)(value)" (.cast .wide (.load (.temp 0))) scope :=
-  temp.group.convert (type_ := "__int128") (Lexer.tokenize_iff.mp rfl) rfl
+theorem wide (a : Simple s x scope) : Simple ("(__int128)(" ++ s ++ ")") (.cast .wide x) scope := by
+  simpa only [String.append_assoc] using a.group.convert (type_ := "__int128") (Lexer.tokenize_iff.mp rfl) rfl
 
 theorem casted (r : IntRep) (a : Simple s x ctx) : Simple (Native.Integer.cast r s) (.cast (.fixed r) x) ctx := by
   simpa only [Native.Integer.cast,String.append_assoc] using (a.group.convert (type_name r) (type_checked r)).group

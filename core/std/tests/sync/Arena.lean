@@ -7,6 +7,7 @@ import Vive.Core.Reference.FrameOccupancy.Arena.Grants
 import Vive.Core.Reference.FrameOccupancy.Arena.Scoped.Execution
 import Vive.Core.Reference.Interleaving.Partitions
 import Vive.Core.Reference.Provider.Shared
+import Vive.C.Sync.Runtime.Tasks
 
 open Vive Core Reference Ownership
 
@@ -40,36 +41,30 @@ private def run (p : Checked) (entry : String) (input expected : List Nat) (poli
   let result := if expected.isEmpty then "refusal" else s!"one of {expected}"
   IO.println s!"{entry} {input} returns {result} with no open arena on every schedule"
 
-/-- The shared bank transports the actual buffer. Siblings wait for
-    its holder before they can attempt another claim. -/
-private def driver : Interleaving.Hosted.Driver (Bool × Bool) := fun d args m (locked,cancelled) => do
-  let mut staged := Array.replicate d.args.length (some (Value.word 5))
-  let mut locked := locked
-  let mut cancelled := cancelled
-  match d.foreignSymbol with
-  | some "vv_atomic_load" => staged := staged.set! 1 (some (.word (if cancelled then 1 else 0)))
-  | some "vv_atomic_store" => cancelled := true
-  | some "vv_shared_lock" =>
-    if locked then return (none,locked,cancelled)
-    locked := true
-  | some "vv_shared_unlock" => locked := false
-  | some "vv_shared_new" | some "vv_shared_acquire" | some "vv_shared_release" | some "vv_shared_close"
-  | some "vv_atomic_new" | some "vv_atomic_clone" | some "vv_atomic_release" => pure ()
-  | _ => throw s!"unexpected task operation {d.sourceName}"
-  return (some ⟨true,Provider.commit d args staged true,m⟩,locked,cancelled)
+/-- Run the provider selected from runtime/sync.c alongside the
+    independent typed transfer bank. Both must finish with all
+    allocations retired. -/
+private def choices (init : Bool) : C.Sync.Runtime.Choices := fun symbol _ _ =>
+  {key := some (if symbol == "vv_atomic_new" then 2 else 5), initialized := init, actor := 0, denied := false}
 
 private def taskGroup (g : Checked) (c : Arena.Certificate (source g) g "grouped") (element : Ty) : IO Unit := do
   unless Provider.Shared.covered g do throw (IO.userError "unaccounted provider")
+  let text ← IO.FS.readFile "runtime/sync.c"
+  let cert ← IO.ofExcept (if h : C.Sync.Runtime.Installed text then .ok (PLift.up h) else .error "invalid synchronization runtime")
+  unless C.Sync.Runtime.Profiles g do throw (IO.userError "incompatible raw method profiles")
   let grants := Runtime.Service.Grants.ofEntry c.root.decl.capabilities.entry.model
-  for (reject,admit,expected) in [(0,true,285),(1,true,304),(0,false,285)] do
+  for (reject,admit,init,expected) in [(0,true,true,285),(1,true,true,304),(0,false,true,285),(0,true,false,1285)] do
     let args : Slots := #[some (.word 4),some (.word reject),none]
     let (banks,world) := Scheduler.privateBanks {protocols := grants.shared} (System.initial args.size).toArray c.root.decl.locals.length
     let task := Interleaving.Execution.start c.root args banks
+    let driver := C.Sync.Runtime.driver cert.down (choices init)
     let result ← IO.ofExcept (Arena.schedule (fun _ => element) (Provider.Shared.withBank driver) g {} {} task
-      (world,(false,false),fun _ => .closed) (List.range 2048) (fun _ _ => admit))
-    let (.returned (.returned true out) ..,state,_) := result.val | throw (IO.userError "task group did not complete")
+      (world,C.Sync.Runtime.State.empty,fun _ => .closed) (List.range 2048) (fun _ _ => admit))
+    let (.returned (.returned true out) ..,state,provider,bank) := result.val | throw (IO.userError "task group did not complete")
     unless Destination.ticketIndex out 2 == some expected && state.memory.held == 0 && state.memory.arenas.isEmpty do
       throw (IO.userError "task group lost a result or retained storage")
+    unless (provider.words 2).isNone && (provider.heap 5).isNone && (bank 5 matches .closed) do
+      throw (IO.userError "task group leaked a synchronization cell")
     IO.println s!"grouped(4, {reject}), launch {admit} returned {expected}"
 
 private def allocated := "places: word

@@ -41,7 +41,7 @@ def reply (p : Program channel) (calls : Behavior channel.carrier) (fn : Definit
   fun e m s =>
     match e.request with
     | .foreign f => channel.external f e.args m e.answer s
-    | .launch g n => e.answer = Task.answer (p.grant g n) ∧ s = m
+    | .launch g n => channel.launch (p.grant g n) m e.answer s
     | .access name k => fn.decl.params.access name k ∧ ∃ d, env name = some d ∧ channel.perform k d m e.args = (e.answer,s)
     | .procedure name loans => ∃ key defn args, fn.resolve name = some key ∧ p key = some defn ∧
         fn.decl.params.lends defn.decl.params loans ∧ defn.decl.params.supply env loans e.args = some args ∧ calls key args m e.answer s

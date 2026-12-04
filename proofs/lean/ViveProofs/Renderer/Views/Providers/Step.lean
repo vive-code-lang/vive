@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Providers.Resume
+import ViveProofs.Renderer.Views.Foreign.Match
+import Vive.Core.Native.ViewC.Providers.Protocol
 import ViveProofs.Renderer.Views.Group.Execution
 
 /-! An ordinary byte-worker transition executes locally. At a
@@ -30,12 +32,29 @@ theorem no_call {w : C.Views.Worker} (track : Tracked w c f state) :
 
 end ViveProofs.Renderer.Views.Paint
 
+namespace ViveProofs.Renderer.Views.Scan
+open Vive C.Views C.Views.Scan
+
+theorem no_call {w : C.Views.Worker} (track : Tracked w ks c f state) :
+    ∀ call_, w.fetch state.label ≠ some (.call call_) := by
+  obtain ⟨_,linked_⟩ := track
+  cases linked_ with
+  | done finish same =>
+    cases finish with
+    | ret fetch => rw [fetch]; intro _ bad; cases bad
+    | put fetch _ => rw [fetch]; intro _ bad; cases bad
+  | @active c p g real target loc m h =>
+    rw [h.line]
+    cases p.row c.job.plan c.phase.point <;> intro _ bad <;> cases bad
+
+end ViveProofs.Renderer.Views.Scan
+
 namespace ViveProofs.Renderer.Views.Providers
 open Vive Core Core.Reference Native.ViewC.Providers
-open Core.Native.ScalarC.Hosted (Writes Supplies)
-open C.Scalar.Foreign (Reply)
+open C.Views.Foreign (Protocol)
 open Group (Current Stack Related)
-variable {p : Checked} {root symbol : String} {u : C.TranslationUnit} {reg : Native.ScalarC.Hosted.Catalog} {im : Image reg p root symbol u}
+variable {p : Checked} {root symbol : String} {u : C.TranslationUnit}
+variable {v : Protocol} {src : Checked} {im : Workers v src p root symbol u}
 variable {notes : Core.Typing.Notes} {policy : RunPolicy} {scope : Interleaving.Addresses}
   {m before : Memory} {f : Native.ViewC.Group.Member p u.definitions} {start s : Slots}
   {pc : Nat} {c : C.Views.Slots} {loc : String} {ks : List Machine.Continuation} {ls : List C.Views.Program.Saved}
@@ -43,7 +62,7 @@ variable (typed : Core.Typing.WellTyped p root notes)
 variable (cur : Current im notes policy scope m f start pc s c loc)
   (stack : Stack im notes policy scope m f start ks ls) (bounds : Interleaving.Confined scope before m)
 
-open Hosted (Matched Src ordinary_match query_match)
+open Hosted (Matched pure_match query_match)
 
 theorem defined (h : Related im notes policy scope before source state) : state ≠ .undefined := by
   intro bad
@@ -62,17 +81,29 @@ private theorem nonCall (h : ∀ k, f.worker.fetch loc ≠ some (.call k)) : Gro
   rcases im.siteWith cur.member site cur.live with land | provided
   · exact localStep typed cur stack bounds site land
   · cases provided with | call _ _ _ given =>
-    obtain ⟨_,⟨b⟩⟩ := given
-    exact (h _ b.found).elim
+    cases v with
+    | words =>
+      obtain ⟨_,⟨b⟩⟩ := given
+      exact (h _ b.found).elim
+    | borrowed =>
+      obtain ⟨b⟩ := given
+      exact (h _ b.found).elim
 
 private theorem named (found : p.findProc? name = some q) : q.decl.name = name := by
   have hit : p.procs.find? (·.decl.name == name) = some q := by simpa using found
   simpa using List.find?_some hit
 
+private theorem offered {w : C.Views.Worker} {x : C.Views.Frame}
+    (ok : C.Views.Program.advance (C.Views.Program.resolve ds) w x ls ≠ .undefined) :
+    v.offer ds C.Views.Packed.portable w x ls = .pure (C.Views.Program.advance (C.Views.Program.resolve ds) w x ls) := by
+  cases v with
+  | words => exact ordinary ok
+  | borrowed => exact Foreign.ordinary ok
+
 include typed in
-theorem step (sup : Supplies reg host) (same : Related im notes policy scope before (.next frame_ parents m) state) :
-    ∃ op, C.Views.Provider.dispatch u.definitions state = some op ∧
-      Matched (Src p policy reg host frame_ parents m st) (C.Scalar.Foreign.Step host op st)
+theorem step (sup : contract v src host) (same : Related im notes policy scope before (.next frame_ parents m) state) :
+    ∃ op, v.move u.definitions C.Views.Packed.portable state = some op ∧
+      Matched (Provider.Step p policy (semantics v src host) frame_ parents m st) (C.Scalar.Foreign.Step host op st)
         (Related im notes policy scope before) := by
   cases same with
   | next cur stack bounds =>
@@ -80,20 +111,28 @@ theorem step (sup : Supplies reg host) (same : Related im notes policy scope bef
     obtain ⟨_,_,ins,site,_,_,_⟩ := Typed.site typed cur.typed.position.reached
     rcases im.siteWith cur.member site cur.live with land | provided
     · obtain ⟨next,ran,after_⟩ := localStep typed cur stack bounds site land
-      exact ordinary_match ran (ordinary (defined after_)) after_
+      exact pure_match ran (offered (defined after_)) after_
     · cases provided with | call resolved _ _ given =>
-      obtain ⟨rfl,⟨b⟩⟩ := given
       rw [←named resolved] at site
-      exact query_match b.adapter sup site (requested b cur.storage (inputs typed cur b site))
-        (fun _ writes => resume typed cur stack bounds b site writes)
+      cases v with
+      | words =>
+        obtain ⟨rfl,⟨b⟩⟩ := given
+        exact query_match b.adapter sup site (requested b cur.storage (inputs typed cur b site))
+          (fun _ writes => resume typed cur stack bounds b site writes)
+      | borrowed =>
+        obtain ⟨b⟩ := given
+        exact Foreign.matchCall typed cur stack bounds b site sup
   | inside cur stack bounds track =>
     obtain ⟨next,ran,after_⟩ := nonCall typed cur stack bounds (CountedLoop.Tracked.no_call track)
-    exact ⟨_,rfl,ordinary_match ran rfl (after_.follow (CountedLoop.interior track))⟩
+    exact ⟨_,rfl,pure_match ran rfl (after_.follow (CountedLoop.interior track))⟩
+  | comparing cur stack bounds track =>
+    obtain ⟨next,ran,after_⟩ := nonCall typed cur stack bounds (Scan.no_call track)
+    exact ⟨_,rfl,pure_match ran rfl (after_.follow (Scan.advance track))⟩
   | painting cur stack bounds track =>
     obtain ⟨next,ran,after_⟩ := nonCall typed cur stack bounds (Paint.no_call track)
-    exact ⟨_,rfl,ordinary_match ran rfl (after_.follow (Paint.advance track))⟩
+    exact ⟨_,rfl,pure_match ran rfl (after_.follow (Paint.advance track))⟩
   | writing more after_ =>
     simp only [Native.ViewC.Group.Fields.read,ViveProofs.Optimization.BitDemand.advance_whole] at more
-    exact ⟨_,rfl,ordinary_match more rfl after_⟩
+    exact ⟨_,rfl,pure_match more rfl after_⟩
 
 end ViveProofs.Renderer.Views.Providers

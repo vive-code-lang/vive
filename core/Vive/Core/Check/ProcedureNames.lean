@@ -17,7 +17,7 @@ private theorem located {α : Type} {r : Result α} {v : α} (h : problemAt loc 
   | error _ => cases h
   | ok _ => exact h
 
-private theorem fresh_widths (done : Check.floatImplementations scope d = .ok emitted) :
+theorem fresh_widths (done : Check.floatImplementations scope d = .ok emitted) :
     Fresh scope d := by
   obtain ⟨t,_,_,params,_,_,_⟩ := FloatFamilies.materialized _ _ _ done
   unfold Check.floatImplementations at done

@@ -33,7 +33,7 @@ def wire (k : Kind) : Plan k p q → CheckedProc × CheckedProc :=
 abbrev Port (k : Kind) (b : Plan k p q) (text : String) (m : Native.Module) (u : C.TranslationUnit) :=
   Linked text u VisitLines.symbol (profile m (wire k b).1.decl) (profile m (wire k b).2.decl)
 
-def Valid (k : Kind) (plan : Plan k p q) (l : Linked text unit sym v w) (name : String) : Prop :=
+def Valid (k : Kind) (plan : Plan k p q) (l : C.Callback.Lines.Port unit sym v w) (name : String) : Prop :=
   match k,plan with
   | .score,s => C.Callback.Lines.Score.Client s.config l name
   | .cancel,s => C.Callback.Lines.Cancel.Client l name s.fallback
@@ -58,13 +58,21 @@ structure Certificate (k : Kind) (text : String) (r : Request) (g : Checked) (na
   wrapper : Native.ViewC.Public root r.symbol false product.output
   form : ABI k wrapper.wrapper
   channel : Port k plan text product.module_ product.output.unit
-  paths : Valid k plan channel wrapper.wrapper.target
+  paths : Valid k plan channel.toPort wrapper.wrapper.target
+
+abbrev ClientPort (k : Kind) (b : Plan k p q) (m : Native.Module) (u : C.TranslationUnit) :=
+  C.Callback.Lines.Port u VisitLines.symbol (profile m (wire k b).1.decl) (profile m (wire k b).2.decl)
+
+def prepare (k : Kind) (b : Plan k p q) (m : Native.Module) (u : C.TranslationUnit) :
+    Result (ClientPort k b m u) := do
+  let targets := wire k b
+  let i ← C.Callback.inspect u VisitLines.symbol (profile m targets.1.decl) (profile m targets.2.decl)
+  let some l := C.Callback.Lines.port i | throw "incompatible byte-view callback"
+  return l
 
 def connect (k : Kind) (b : Plan k p q) (text : String) (m : Native.Module) (u : C.TranslationUnit) :
     Result (Port k b text m u) := do
-  let targets := wire k b
-  let i ← C.Callback.inspect u VisitLines.symbol (profile m targets.1.decl) (profile m targets.2.decl)
-  let some l := C.Callback.Lines.link text i | throw "incompatible visit_lines C implementation"
+  let some l := (←prepare k b m u).link text | throw "incompatible visit_lines C implementation"
   return l
 
 def read (k : Kind) (text : String) (product : Product r g name) : Result (Certificate k text r g name) := do
@@ -74,7 +82,7 @@ def read (k : Kind) (text : String) (product : Product r g name) : Result (Certi
     let some plan := source k product.program q | throw ("expected line client " ++ name)
     let port ← connect k plan text product.module_ product.output.unit
     let wrapper ← Native.ViewC.inspect q r.symbol false product.output
-    if h : ABI k wrapper.wrapper ∧ Valid k plan port wrapper.wrapper.target then
+    if h : ABI k wrapper.wrapper ∧ Valid k plan port.toPort wrapper.wrapper.target then
       return ⟨product,q,eq,plan,wrapper,h.1,port,h.2⟩
     throw ("different callback, public wrapper or client paths for " ++ name)
 

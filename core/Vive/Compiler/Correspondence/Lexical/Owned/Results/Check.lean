@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Owned.Results.Invariant
+import Vive.Compiler.Correspondence.Lexical.Owned.Results.Sequence
 
 /-!
 # Deriving a lexical profile proof
@@ -23,7 +24,6 @@ private def cases_ {claim : Bool → Prop} (f : ∀ b, Attempt (PLift (claim b))
 
 private def derive (sigs : Contracts) (rules : Rules) (name : String) (turn : Option (Profile Place)) (k : Knowledge)
     (plan : Protocol) : Try sigs rules name turn k plan := do
-  if no : rejects k then return ⟨.absent (rejected no)⟩
   match plan with
   | .free => return ⟨.free⟩
   | .unsupported _ => return ⟨.unsupported⟩
@@ -32,11 +32,21 @@ private def derive (sigs : Contracts) (rules : Rules) (name : String) (turn : Op
     return ⟨.returns ok⟩
   | .call target bs fn =>
     let ⟨args⟩ ← ensure k (lane (Exact.inputs sigs target bs)) (rules.request target) "call"
-    let ⟨children⟩ ← cases_ fun b => derive sigs rules name turn (k.after (rules.reply target b)) (fn b)
-    return ⟨.call args children⟩
+    let branches := fun b => derive sigs rules name turn (k.after (rules.reply target b)) (fn b)
+    if release : target = .release then
+      let ⟨tail⟩ ← branches true
+      return ⟨.call args (by intro b h; rw [h release]; exact tail)⟩
+    let ⟨children⟩ ← cases_ branches
+    return ⟨.call args (fun b _ => children b)⟩
   | .test t fn =>
-    let ⟨children⟩ ← cases_ fun b => derive sigs rules name turn (k.test t b) (fn b)
-    return ⟨.test children⟩
+    let branches := fun b => derive sigs rules name turn (k.test t b) (fn b)
+    match h : predicted k t with
+    | some yes =>
+      let ⟨tail⟩ ← branches yes
+      return ⟨.test (by intro b can; rw [can.agrees h]; exact tail)⟩
+    | none =>
+      let ⟨children⟩ ← cases_ branches
+      return ⟨.test (fun b _ => children b)⟩
   | .enter xs fn =>
     let profile := suggest k xs (rules name)
     establish (fun ps => derive sigs rules name (some ps) (.initial ps) (fn (Exact.homes xs.values.length))) profile.length profile
@@ -51,11 +61,24 @@ def check (sigs : Contracts) (rules : Rules) (name : String) (turn : Option (Pro
     (plan : Protocol) : Result (PLift (Safe sigs rules name turn k plan)) :=
   (derive sigs rules name turn k plan).mapError Gap.text
 
+private def scripts (sigs : Contracts) (rules : Rules) (name : String) (k : Knowledge) (body : Exact.Scripts) :
+    Result (PLift (Safe sigs rules name none k (body.protocol (sigs name)))) :=
+  match body with
+  | .body plan => check sigs rules name none k plan
+  | .series _ parts =>
+    let width := (sigs name).first
+    let tryParts := Pieces.validate (check sigs rules name) width
+    match tryParts [] none k parts with
+    | .ok proof => .ok proof
+    | .error _ => match tryParts (rules name).input none k parts with
+      | .ok proof => .ok proof
+      | .error _ => check sigs rules name none k (Exact.Joins.sequence width parts)
+
 def inspect (p : Exact.Program) (rules : Rules) (name : String) : Result (PLift (Ready p rules name)) := do
-  match found : p.plan name with
-  | none => return ⟨by intro _ h; rw [found] at h; contradiction⟩
-  | some plan =>
-    let ⟨proved⟩ ← check p.contracts rules name none (.initial (rules name).input) plan
-    return ⟨by intro _ h; cases Option.some.inj (found.symm.trans h); exact proved⟩
+  match found : p.scripts name with
+  | none => return ⟨by intro _ h; simp [Exact.Program.plan,found] at h⟩
+  | some body =>
+    let ⟨proved⟩ ← scripts p.contracts rules name (.initial (rules name).input) body
+    return ⟨by intro _ h; simp [Exact.Program.plan,found] at h; cases h; exact proved⟩
 
 end Vive.Compiler.Correspondence.Lexical.Owned.Results
