@@ -235,6 +235,12 @@ the result domain and the complete list of inputs. The packed relation
 selects the terminal width and both IR inputs. Their `syntax_iff` theorems
 derive the corresponding grammar rules under `StorageOp.Names`.
 
+`StorageOp.Floating.checked_iff` specifies every `fp.` instruction
+with a destination, including source and target precision, the
+width change in `fp.convert`, and all three inputs to `fp.fma`.
+`Floating.syntax_iff` derives its complete C0 production from this
+meaning and valid register names.
+
 `StorageOp.Buffer.resolve_iff` characterizes the 16 direct buffer
 instructions with their exact typed slots, word operands and IR
 constructors. `checked_iff` connects every `buffer.` opcode to the
