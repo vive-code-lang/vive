@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Flow.Guards
 import ViveProofs.Typing.Producer.Storage
 import ViveProofs.Typing.Producer.GroupReads
 
@@ -17,7 +18,7 @@ private theorem modes (plain : op ≠ .bank .cleanup) :
   case call => exact .inr ⟨_,_,_,_,rfl⟩
   all_goals rename_i inner; cases inner <;> first | contradiction | exact .inl rfl
 
-def InspectedOp (g : Env) (op : Op) := decide (HasOperands g op ∧ Guarded g op)
+def InspectedOp (g : Env) (op : Op) := decide (HasOperands g op)
 
 def Original (q : CheckedProc) := ∀ pc ∈ List.range q.code.size, SSA.original q.graph pc
 
@@ -55,24 +56,30 @@ private theorem LinkedBody.backing (h : LinkedBody q support windows) (made : Is
 def LocalAt (g : Env) (q : CheckedProc) (labels : Flow.AtPC) :=
   ∀ pc point ins, labels pc = some point → q.code[pc]? = some ins → Local g point ins
 
+theorem FormedBody.guarded {pc : Nat} (form : FormedBody p q plan) (fetch : q.code[pc]? = some (.step op y n))
+    (types : Shape (env p q.decl plan) op) : Guarded (env p q.decl plan) op := by
+  apply Check.Flow.AccessFacts.guarded_of_opening types
+  intro opening
+  by_cases roots : Unrooted q.decl
+  · exact .inl roots.locals
+  have group_ : Check.Flow.Product.composite op := by split at opening <;> first | contradiction | rfl
+  exact .inr ((form.aggregate fetch) roots group_).1
+
 theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (links : Links p q c)
     (best : PrincipalFacts (env p q.decl plan) q.code facts) :
     LocalAt (env p q.decl plan) q (assignment facts t) := by
   obtain ⟨⟨formed,exits,tracking,homes,ops⟩,secure,allowed⟩ := ok
   have operands_ : PositionOperands (env p q.decl plan) q.code := by
     intro pc op y n at_
-    have got : HasOperands (env p q.decl plan) op ∧ Guarded (env p q.decl plan) op :=
-      of_decide_eq_true (ops pc op y n at_)
-    exact ⟨got.1,of_decide_eq_true (allowed pc op y n at_)⟩
+    exact ⟨of_decide_eq_true (ops pc op y n at_),of_decide_eq_true (allowed pc op y n at_)⟩
   intro pc pt ins hit fetch
   cases ins
   case fault => exact .fault
   case jump => exact .jump
   case ret side => exact .ret (formed.returns exits made hit fetch)
   rename_i op y n
-  have op_ := ops pc op y n fetch
-  simp only [InspectedOp,Bool.and_eq_true,decide_eq_true_eq] at op_
-  obtain ⟨types,guards⟩ := op_
+  have types : HasOperands (env p q.decl plan) op := of_decide_eq_true (ops pc op y n fetch)
+  have guards := formed.guarded fetch types.1
   obtain ⟨row,here,rfl⟩ := Option.map_eq_some'.mp hit
   obtain ⟨raw,r,source,map_⟩ := homes.projection formed tracking made links best here fetch
   have same := map_.selected
