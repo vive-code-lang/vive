@@ -58,7 +58,7 @@ private theorem derived {r : KeySources.Request} (d : KeySources.Derived src rs 
     dsimp only [Id.run,pure,bind,Id.instMonad]
     repeat' first | rfl | split
 
-private theorem initial (built : ConcreteImage.build p root all requestList = .ok img)
+private theorem initial (built : ConcreteImage.build p root all requestList .shared = .ok img)
     (m : q ∈ img.program.procs) (has : Possible q.name) : ∃ i, (i,q.name) ∈ img.named := by
   obtain ⟨copies,helpers,procs,ids,run⟩ := Clone.image built
   rw [procs,List.mem_append] at m
@@ -129,7 +129,7 @@ private theorem source (run : Admission.bindBodies input true {} none = .ok b) (
   obtain ⟨d,md,done⟩ := Result.mapM_produced t.expand ma
   exact ⟨d,md,(rechecking_name done).symm.trans (ac.trans (cs.trans same))⟩
 
-private theorem pruned (made : ConcreteImage.build p root all requestList = .ok img) (done : img.recheck = .ok z)
+private theorem pruned (made : ConcreteImage.build p root all requestList .shared = .ok img) (done : img.recheck = .ok z)
     (h : Pruned z g) (mem : q ∈ g.procs) (ok : Possible q.decl.name) : ∃ i, (i,q.decl.name) ∈ img.named := by
   obtain ⟨a,ma,shape⟩ := h.worker mem
   have eq := congrArg (fun v : CheckedProc => v.decl.name) shape.unhide
@@ -145,7 +145,7 @@ private theorem pruned (made : ConcreteImage.build p root all requestList = .ok 
   rw [←same,←id_] at ok ⊢
   exact initial made member ok
 
-private theorem local_instance {p : Checked} (run : p.specializeRoots roots = .ok (graph,ids))
+private theorem local_instance {p : Checked} (run : p.specializeRoots roots .shared = .ok (graph,ids))
     (mem : q ∈ graph.procs) (ok : Possible q.decl.name) : ∃ i, Identifies ids q.decl.name i := by
   cases roots with
   | nil => cases run; cases mem

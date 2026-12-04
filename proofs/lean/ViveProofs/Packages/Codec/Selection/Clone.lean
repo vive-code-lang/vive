@@ -10,10 +10,18 @@ theorem scope (d : Proc) : ValueInputs.bodyScope (procedure d) = procedure (Valu
   simp only [procedure,ValueInputs.bodyScope,Id.run,bind,pure,Id.instMonad]
   split <;> rfl
 
+private theorem concurrent (p : Checked) (xs) :
+    KeyLower.concurrent (graph p) xs = KeyLower.concurrent p xs := by
+  unfold KeyLower.concurrent
+  congr 1
+  funext x
+  simp only [pick]
+  cases p.procedure x.1.name <;> rfl
+
 private theorem reify (p : Checked) (d : Proc) (ln : Line) :
     reifyInstruction (graph p) named key (procedure d) bindings locals (text ln) i more =
     reifyInstruction p named key d bindings locals ln i more := by
-  simp only [reifyInstruction,method,← Check.indexedSlot]
+  simp only [reifyInstruction,method,concurrent,← Check.indexedSlot]
   rfl
 
 private theorem row (d : Proc) (pc : Nat) : (procedure d).body[pc]! = text d.body[pc]! := by

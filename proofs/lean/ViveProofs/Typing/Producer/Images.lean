@@ -11,7 +11,7 @@ namespace ViveProofs.Typing.Producer.Images
 
 open Vive.Core Vive.Core.Typing KeyLower Check.Homes Result
 
-theorem built_headers (made : ConcreteImage.build p name all wanted = .ok image)
+theorem built_headers (made : ConcreteImage.build p name all wanted imageLayout = .ok image)
     (library : wanted = [] ∨ Templates.Library) : Headers image.program := by
   obtain ⟨_,source,each⟩ := ConcreteImage.headers made
   intro d member
@@ -19,7 +19,7 @@ theorem built_headers (made : ConcreteImage.build p name all wanted = .ok image)
   · exact h
   · exact .inl (Templates.headers source library d h).1
 
-theorem built (made : ConcreteImage.build p name all wanted = .ok image) (source : Clones.Sources p)
+theorem built (made : ConcreteImage.build p name all wanted imageLayout = .ok image) (source : Clones.Sources p)
     (library : wanted = [] ∨ Templates.Library) : Inventory image.program.records image.program.procs := by
   obtain ⟨workers,each,rest⟩ := bind_ok made
   obtain ⟨helpers,produced,rest⟩ := bind_ok rest
@@ -38,14 +38,14 @@ def Signatures (graph : Checked) := ∀ q ∈ graph.procs, ∀ plan, Signature (
 
 open Reference.Typed (Monomorphic)
 
-theorem rechecked (src : Clones.Sources p) (made : ConcreteImage.build p name all wanted = .ok image)
+theorem rechecked (src : Clones.Sources p) (made : ConcreteImage.build p name all wanted imageLayout = .ok image)
     (library : wanted = [] ∨ Templates.Library) (run : image.recheck = .ok checked) :
     Signatures checked ∧ Monomorphic checked := by
   have homes := built made src library
   have types := built_headers made library
   exact ⟨ConcreteImage.recheck_signatures run homes,fun _ h => image.recheck_parameters types run h⟩
 
-theorem fromSource (src : check program = .ok p) (made : ConcreteImage.build p name all wanted = .ok image)
+theorem fromSource (src : check program = .ok p) (made : ConcreteImage.build p name all wanted imageLayout = .ok image)
     (library : wanted = [] ∨ Templates.Library) (run : image.recheck = .ok checked) :
     Signatures checked ∧ Monomorphic checked :=
   rechecked (accepted src) made library run
@@ -73,9 +73,9 @@ private theorem reuse (src : Signatures p) (hit : sourceGraph? p all = .ok (some
   rw [same records_]
   exact src _ (members _ h).1 plan
 
-theorem stages {p : Checked} (ran : p.specializeRoots roots = .ok (g,named)) :
+theorem stages {p : Checked} (ran : p.specializeRoots roots imageLayout = .ok (g,named)) :
     g.procs = [] ∨ (∃ all, sourceGraph? p all = .ok (some g)) ∨
-    ∃ root all wanted image checked, ConcreteImage.build p root all wanted = .ok image ∧
+    ∃ root all wanted image checked, ConcreteImage.build p root all wanted imageLayout = .ok image ∧
       image.recheck = .ok checked ∧ Pruned checked g := by
   cases roots with
   | nil => cases ran; exact .inl rfl
@@ -92,7 +92,7 @@ theorem stages {p : Checked} (ran : p.specializeRoots roots = .ok (g,named)) :
 
 /-- Monomorphism also holds for inputs linked from checked package members. -/
 theorem specialized_monomorphic {p : Checked} (library : Templates.Library)
-    (ran : p.specializeRoots roots = .ok (g,named)) : Monomorphic g := by
+    (ran : p.specializeRoots roots imageLayout = .ok (g,named)) : Monomorphic g := by
   rcases stages ran with empty|⟨_,reuse_⟩|⟨_,_,_,img,_,made,again,cut⟩
   · simp [Monomorphic,empty]
   · exact fun _ h => reusable_parameters ((sourceGraph_workers reuse_).2.2 _ h).2
@@ -104,7 +104,7 @@ theorem specialized_monomorphic {p : Checked} (library : Templates.Library)
     any number of roots from an admitted source issues only monomorphic
     declarations satisfying the full signature in their new graph. -/
 theorem specialized (library : Templates.Library) (checked : check raw = .ok p)
-    (ran : p.specializeRoots roots = .ok (g,named)) : Concrete g := by
+    (ran : p.specializeRoots roots imageLayout = .ok (g,named)) : Concrete g := by
   rcases stages ran with empty|⟨_,kept⟩|⟨_,_,_,_,_,made,again,cut⟩
   · simp [Concrete,Signatures,Monomorphic,empty]
   · exact reuse (check_signatures checked) kept
