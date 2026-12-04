@@ -288,16 +288,17 @@ private def explore {α : Type} [DecidableEq α] (c : Client s name name) (args 
     if eq : rows.map (fun row => (row.1,f row.2)) = expected then
       have valid : c.workers.valid args := by intro h; cases h
       have service : Supplies c.graph c.workers.names (driver (WordService.build frames g)) (WordService.build frames g) := WordService.realizes cover g
+      have works := c.workers.compatible sync
       have results : Predictions g start_ s name args f expected := by
         constructor
         · intro v
           rw [←eq,List.map_map]
-          exact Translation.observed c valid sync service table f
+          exact Translation.observed c valid works service table f
         · intro bs v
           rw [←eq]
-          exact Translation.projection c valid sync service table f
+          exact Translation.projection c valid works service table f
       match time : Dynamic.Deadline.measure (SessionAt g start_ c args) (rows.map Prod.fst) (List.range 300) with
-      | some n => return ⟨n,results,((c.measure_iff valid sync service table).mp time).1⟩
+      | some n => return ⟨n,results,((c.measure_iff valid works service table).mp time).1⟩
       | none => throw "the scheduler probe has not reached the deadline"
     throw "unexpected final values or memory"
 
@@ -310,7 +311,7 @@ private theorem sleeps (c : Client s "driven" "driven") (cover : WordService.cov
   have valid : c.workers.valid [.word 0] := by intro h; cases h
   have service : Supplies c.graph c.workers.names (driver supplier) supplier := WordService.realizes cover sender
   obtain ⟨v,n,k,seen,eq⟩ := (ranges.results (some [0,10],3)).mp List.mem_cons_self
-  obtain ⟨b,r,fuel,tries,log,done⟩ := (c.results valid (c.workers.outer apart) service).mpr seen
+  obtain ⟨b,r,fuel,tries,log,done⟩ := (c.results valid (c.workers.compatible (c.workers.outer apart)) service).mpr seen
   have host : k = 3 := (Prod.mk.inj eq).2
   exact Translation.parked (cfg := {}) (advance := Nat.succ) c valid apart cover done (by simp [host])
 

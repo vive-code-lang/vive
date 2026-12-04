@@ -21,7 +21,7 @@ namespace Translation
 variable {α σ : Type} {src : Result α} {compiled : Result Checked} {name target : String}
   {meaning : α → Lexical.Borrowed.Program} {nominal : Bool} {xs : Actuals}
   (c : Translation meaning src compiled name target nominal) {poll : Poller σ} {d : Hosted.Driver σ}
-  (ok : c.workers.valid xs) (separated : c.workers.Coherent xs poll)
+  (ok : c.workers.valid xs) (separated : c.workers.Compatible xs poll)
 include c ok separated
 
 /-- All observed outcomes in the physical selected graph agree
@@ -35,7 +35,7 @@ omit separated in
 theorem word_results (apart : c.workers.Separated xs) (coverage : WordService.covers layouts c.graph) (gen : WordService.Generator σ) :
     Yields (src.map meaning) name (WordService.build layouts gen) pol xs m h v n k ↔
       Occurs compiled target (driver (WordService.build layouts gen)) cfg pol xs m h v n k :=
-  c.results ok (c.workers.outer apart) (WordService.realizes coverage gen)
+  c.results ok (c.workers.compatible (c.workers.outer apart)) (WordService.realizes coverage gen)
 
 end Translation
 

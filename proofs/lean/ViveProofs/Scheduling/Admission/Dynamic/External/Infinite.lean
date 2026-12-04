@@ -39,7 +39,7 @@ theorem never {x : Store σ} (no : ¬Converges (source src pol (settled poll)) n
   apply Classical.byContradiction
   intro ended
   obtain ⟨_,done⟩ := finished_at path ended
-  obtain ⟨v,_,returned_,_⟩ := c.terminal ok service law fit (x := x) done
+  obtain ⟨v,_,returned_,_⟩ := c.terminal ok service (c.compatible law) fit (x := x) done
   exact no ⟨v,_,returned_⟩
 
 theorem absent_iff {x : Store σ} : ¬Converges (source src pol (settled poll)) name xs x ↔
@@ -48,7 +48,7 @@ theorem absent_iff {x : Store σ} : ¬Converges (source src pol (settled poll)) 
   · intro no
     exact (Session.Never.always (c.never ok service law fit no) (c.available fit service.replies yes) id).endless
   · rintro inf ⟨_,_,done⟩
-    obtain ⟨_,_,_,time,_⟩ := (c.exact_iff (cfg := cfg) ok service law).mp done
+    obtain ⟨_,_,_,time,_⟩ := (c.exact_iff (cfg := cfg) ok service (c.compatible law)).mp done
     exact time.finite inf
 
 omit yes
@@ -89,7 +89,7 @@ theorem infinite_iff {x : Store σ} : Infinite src pol poll name xs x ↔
     apply (infinite_cases c.toSequential ok fit service.words).mpr
     refine ⟨?_,fun ⟨_,bad⟩ => c.failed_finite ok service law fit bad inf⟩
     rintro ⟨_,_,done⟩
-    obtain ⟨_,_,_,time,_⟩ := (c.exact_iff (cfg := cfg) ok service law).mp done
+    obtain ⟨_,_,_,time,_⟩ := (c.exact_iff (cfg := cfg) ok service (c.compatible law)).mp done
     exact time.finite inf
 
 theorem forever_iff {x : Store σ} : Infinite src pol poll name xs x ↔

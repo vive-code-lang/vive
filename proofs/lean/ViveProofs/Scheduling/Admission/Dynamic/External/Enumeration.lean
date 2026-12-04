@@ -18,7 +18,7 @@ namespace Translation
 variable {α σ : Type} {src : Result α} {compiled : Result Checked} {name target : String}
   {meaning : α → Lexical.Borrowed.Program} {nominal : Bool} {xs : Actuals}
   (c : Translation meaning src compiled name target nominal) {poll : Poller σ} {d : Hosted.Driver σ}
-  (ok : c.workers.valid xs) (separated : c.workers.Coherent xs poll) (fit : aligned c.workers.proc xs)
+  (ok : c.workers.valid xs) (separated : c.workers.Compatible xs poll) (fit : aligned c.workers.proc xs)
 include c ok separated fit
 variable (service : Supplies c.graph c.workers.names d poll)
 include service
@@ -56,17 +56,18 @@ theorem complete_iff : (Invocation.mk (src.map meaning) name poll pol xs m h).Co
     obtain ⟨r,⟨v,n,k⟩,run⟩ := all b
     refine ⟨v,n,r,k,?_⟩
     rw [Execution,c.at_root]
-    exact (c.workers.describes_iff ok service separated fit).mp ((c.stored _).mp run)
+    exact ((c.workers.exact_iff ok service separated).mp ((c.stored _).mp run)).2
   · intro all b
     obtain ⟨v,n,r,k,run⟩ := all b
     rw [Execution,c.at_root] at run
-    exact ⟨r,(v,n,k),(c.stored _).mpr ((c.workers.describes_iff ok service separated fit).mpr run)⟩
+    exact ⟨r,(v,n,k),(c.stored _).mpr ((c.workers.exact_iff ok service separated).mpr ⟨fit,run⟩)⟩
 
+omit separated in
 /-- Failure at every finite pair of exploration budgets
     yields one real execution with a supplier diagnostic or
     an infinite live path. Each such execution prevents any
     exhaustive table of completed responses. -/
-theorem incomplete_iff : ¬(Invocation.mk (src.map meaning) name poll pol xs m h).Complete ↔
+theorem incomplete_iff (separated : c.workers.Coherent xs poll) : ¬(Invocation.mk (src.map meaning) name poll pol xs m h).Complete ↔
     (∃ msg, Failing compiled target d cfg pol xs m h msg) ∨ Running compiled target d cfg pol xs m h := by
   rw [Invocation.complete_iff,←c.unbounded ok separated fit service]
   simp only [←c.diagnostics ok separated fit service,Diagnostics,Unbounded,c.origin,Except.ok.injEq,exists_eq_left']

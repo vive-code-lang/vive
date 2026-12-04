@@ -60,7 +60,7 @@ include c ok service law fit
 theorem describes_iff {x : Store σ} : describes src pol poll name xs x ans ↔
     exhibits (c.session d cfg pol xs x.1 x.2.2) xs x.2.1 (resultWidth c.proc) ans := by
   cases ans with
-  | returned v z => exact (c.exact_iff ok service law).trans (and_iff_right fit)
+  | returned v z => exact (c.exact_iff ok service (c.compatible law)).trans (and_iff_right fit)
   | failed why => exact c.exact_error ok service law fit
   | ongoing => exact ⟨fun h _ => c.ongoing ok service law fit h,fun all => (c.forever_iff ok service law fit).mpr (all id)⟩
 
