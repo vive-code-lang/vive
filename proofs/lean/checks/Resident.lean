@@ -53,6 +53,11 @@ run_cmd
   unless verification.workers.any (·.decl.sourceName == KeySort.Operation.sort.name) do
     throwError "expected key-value vector sort in stable_run"
   IO.println s!"Vector key order: {verification.workers.length} workers in stable_run"
+  let _ ← IO.ofExcept (Cached.check g.source.input.records graph)
+  for mode in [false,true] do
+    unless graph.procs.any (·.decl.sourceName == Cached.name mode) do
+      throwError "expected {Cached.name mode} specialization in natural_residents"
+  IO.println "Resident cached keys: both projection and settlement workers verified"
   let scope ← Vive.Compiler.load "../../core/bench/slice-bound-sort/host.vive"
   host scope "words_select_child" true
   host scope "words_sort_child" false
