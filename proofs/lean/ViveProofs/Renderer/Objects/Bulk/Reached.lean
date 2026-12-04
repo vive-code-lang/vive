@@ -2,7 +2,7 @@
 import Vive.Compiler.Rendered.ObjectCopies
 import ViveProofs.Renderer.Objects.Compiled
 import ViveProofs.Renderer.Objects.Bulk.Geometry
-import ViveProofs.Renderer.Objects.Bulk.Copy
+import ViveProofs.Renderer.Objects.Bulk.Slice
 import ViveProofs.Renderer.Objects.Bulk.Uniform
 
 namespace ViveProofs.Renderer.Objects.Bulk
@@ -66,20 +66,21 @@ private theorem resident
 
 /-- A fill reads initialized bytes from a live value. A copy reads
     a descriptor with a complete physical extent. -/
-def LiveInput (b : C.Objects.Bulk.Counter c.link.image.worker g)
-    (base : Bases) (m : Memory) (cells : C.Objects.Machine.Slots) (j : Job) :=
-  if g.fill.isSome then
-    j.src = j.dst ∧ ∃ val buf, cells[b.src]? = some (some (.inline buf)) ∧
-      buf.size = g.width ∧ ObjectC.ImageAt b.shape val buf
-  else
-    cells[b.src]? = some (some (.descriptor j.src)) ∧
-      ObjectC.Machine.Live c.link.image.scope.alignments base m j.src j.width
+def LiveInput (loop : C.Objects.Bulk.Loop c.link.image.worker g)
+    (base : Bases) (m : Memory) (cells : C.Objects.Machine.Slots) (j : Job) : Prop :=
+  match loop with
+  | .fill p =>
+    j.src = j.dst ∧ ∃ val buf, cells[p.src]? = some (some (.inline buf)) ∧
+      buf.size = g.width ∧ ObjectC.ImageAt p.shape val buf
+  | _ =>
+    cells[loop.counter.src]? = some (some (.descriptor j.src)) ∧
+      ObjectC.Machine.Live c.link.image.scope.alignments base m j.src j.width (loop matches .slice ..)
 
 /-- Nonempty ranges additionally require non-null host pointers for
     the runtime helper correspondence. -/
 def LiveJob (p : C.Objects.Bulk.Loop c.link.image.worker g) (base : Bases) (w : C.Objects.Machine.Frame) :=
   ∃ (j : Job) (m : Memory), j.width = g.width ∧ Progress p.counter j w.slots j.first ∧ m.regions = w.heap ∧
-    LiveInput c p.counter base m w.slots j ∧
+    LiveInput c p base m w.slots j ∧
     ObjectC.Machine.Live c.link.image.scope.alignments base m j.dst j.width ∧
     ∀ i ∈ p.temps, i < w.slots.size
 
@@ -95,19 +96,20 @@ private theorem ready {b : C.Objects.Bulk.Loop c.link.image.worker g} (layout : 
   have room : ∀ i ∈ b.temps, i < cells.size := by rw [cur.store.size]; exact layout.1
   have tmp := room b.counter.temp (by cases b <;> simp [C.Objects.Bulk.Loop.temps,C.Objects.Bulk.Loop.counter])
   cases ki; cases kn
-  cases kd with | @view dst _ target =>
-    unfold input at ks
-    split at ks
-    · rename_i fill
+  cases kd with | @view dstView _ target =>
+    cases b with
+    | fill p =>
       cases ks with | packed width image =>
-        refine ⟨⟨dst,_,_,_,g.width⟩,m,rfl,⟨i,n,d,tmp⟩,rfl,?_,target,room⟩
-        rw [LiveInput,if_pos fill]
-        exact ⟨rfl,val,_,s,width.trans b.counter.width,by omega,image.raw⟩
-    · rename_i copy
+        refine ⟨⟨dstView,_,_,_,g.width⟩,m,rfl,⟨i,n,d,tmp⟩,rfl,?_,target,room⟩
+        exact ⟨rfl,val,_,s,width.trans p.width,by omega,image.raw⟩
+    | copy p =>
       cases ks with | @view src _ source =>
         refine ⟨⟨src,_,_,_,g.width⟩,m,rfl,⟨i,n,d,tmp⟩,rfl,?_,target,room⟩
-        rw [LiveInput,if_neg copy]
         exact ⟨s,source⟩
+    | slice p =>
+      cases ks with | @external src _ _ _ source _ _ _ _ =>
+        refine ⟨⟨src,_,_,_,g.width⟩,m,rfl,⟨i,n,d,tmp⟩,rfl,?_,target,room⟩
+        exact ⟨s,p.width ▸ source⟩
 
 theorem header (a : ∀ l, C.Objects.Bulk.Plain (C.Objects.Group.lookup c.link.image.worker l)) {b : C.Objects.Bulk.Loop c.link.image.worker g} (layout : Layout c b)
     (init : Initial c base args m)
@@ -131,11 +133,14 @@ private theorem shortcut {b : C.Objects.Bulk.Loop c.link.image.worker g} (h : Li
   obtain ⟨j,m,width,progress,heap,src,dst,room⟩ := h
   cases b with
   | copy p =>
-    simp only [LiveInput,p.copy,Option.isSome_none,Bool.false_eq_true,↓reduceIte] at src
-    exact copyShortcut (p := p) ⟨j,width,progress,src.1,
-      fun yes => heap ▸ fits yes src.2.resident dst.resident⟩
+    obtain ⟨slot,live⟩ := src
+    exact copyShortcut (p := p) ⟨j,width,progress,slot,
+      fun yes => heap ▸ fits yes live.resident dst.resident⟩
+  | slice p =>
+    obtain ⟨slot,live⟩ := src
+    exact SliceReady.shortcut (p := p) ⟨j,width,progress,slot,room p.ref (by simp [C.Objects.Bulk.Loop.temps]),
+      fun yes => heap ▸ fits yes live.resident dst.resident⟩
   | fill p =>
-    simp only [LiveInput,p.fill,Option.isSome_some,↓reduceIte] at src
     obtain ⟨same,v,buf,slot,len,image⟩ := src
     exact FillReady.shortcut (p := p) ⟨j,same,width,progress,v,buf,slot,len,image,
       fun _ _ yes => heap ▸ fill_fits yes dst.resident⟩
@@ -144,7 +149,9 @@ theorem safe (pair : C.Objects.Bulk.Transfer hot c.link.image.worker) (layout : 
     (init : Initial c base args m) :
     Safe pair.toPair base pair.cycle.temps (C.Objects.Machine.initial c.link.image.worker (arguments args) m.regions) := by
   refine ⟨?_,?_,?_⟩
-  · simpa [C.Objects.Bulk.Loop.temps] using pair.cycle.counter.privateTmp
+  · cases pair.cycle with
+    | copy p | fill p => simpa [C.Objects.Bulk.Loop.temps,C.Objects.Bulk.Loop.counter] using p.privateTmp
+    | slice p => simpa [C.Objects.Bulk.Loop.temps] using And.intro p.privateTmp p.privateRef
   · intro n
     rw [←cold c pair.plain n]
     exact Objects.defined c init n

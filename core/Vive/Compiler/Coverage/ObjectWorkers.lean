@@ -13,10 +13,12 @@ inductive ObjectProfile where
 def copyMethods (names : List String) :=
   (names ++ ["header","linked_gate","linked_prefix","linked_fill"]).map ("ViveProofs.Renderer.Objects.Bulk." ++ ·)
 
-def ObjectProfile.assumptions (mode : ObjectProfile) :=
+def ObjectProfile.assumptions (mode : ObjectProfile) (borrowed : List Nat) :=
+  let slices := if borrowed.isEmpty then [] else
+    ["Each incoming slice occupies its own immutable allocation, indexed by its parameter position, starting at offset zero. Its initialized elements have their declared representations. Other views use separate allocations"]
   if mode == .copy then
-    ["The active range helpers implement the checked runtime header. Nonempty views have non-null pointers, and storage and fill values have the modeled bytes"]
-  else []
+    slices ++ ["The active range helpers implement the checked runtime header. Nonempty views have non-null pointers, and storage and fill values have the modeled bytes"]
+  else slices
 
 private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (mode : ObjectProfile) :=
   let methods := if mode == .copy then
@@ -42,7 +44,7 @@ private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (mo
   let body := proved methods (extra ++ prefixes ++
     ["Each reached C worker parses from its named definition in the emitted translation unit. The declaration table determines the object layouts",
      "The original selected source and the emitted worker have identical return statuses, public tuples and final allocation contents in both directions, including earlier writes on a path that refuses"])
-    (mode.assumptions ++ ["Initially present values have the declared types, occupancy and physical representations. Each descriptor refers to its full element extent in a live allocation",
+    (mode.assumptions c.link.image.scope.alignments.borrowed ++ ["Initially present values have the declared types, occupancy and physical representations. Each descriptor refers to its full element extent in a live allocation",
      "Region lengths fit size_t, addresses do not wrap, and region bases support the alignments of typed window openings in the worker",
      "LP64 little-endian C ABI, valid distinct argument slots and restrict pointers, active C layout assertions, integer macros, arithmetic signed right shift, GCC/Clang overflow builtins and headers",
      "The native C frontend, compilation, ABI realization and machine execution are trusted"])

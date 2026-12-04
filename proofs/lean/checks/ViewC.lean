@@ -29,7 +29,13 @@ run_cmd
           (if fast then bad else text) ++ "\n#else\n" ++ (if fast then text else bad) ++ "\n#endif"
     if accepts {raw.unit with definitions} then
       throwError "accepted a shifted pair store in one optimization profile"
-  for (name,width) in [("copy_span",4),("fill_pairs",8)] do
+  -- A padded record still takes the ordered path after opening a slice.
+  let name := "copy_frames"
+  let graph ← IO.ofExcept (Objects.specialize r input name)
+  let worker ← IO.ofExcept (r.prepare graph name)
+  let raw ← IO.ofExcept (r.emit input name)
+  let _ ← IO.ofExcept (ObjectExports.readArtifact graph worker.lowering name r.symbol (.ok raw))
+  for (name,width) in [("copy_span",4),("copy_pairs",8),("fill_pairs",8)] do
     let graph ← IO.ofExcept (Objects.specialize r input name)
     let worker ← IO.ofExcept (r.prepare graph name)
     let raw ← IO.ofExcept (r.emit input name)

@@ -30,7 +30,7 @@ private def exportReport (e : Rendered.ObjectExports.Artifact p l root symbol ac
      "An admitted public call publishes the original selected source's return flag. Source faults propagate through negative worker statuses and become public refusal. Earlier view edits remain visible on every exit",
      "Success publishes each live scalar result to its own pointer in little-endian order. Publication preserves the source's final input bytes, including other spans of the same allocation",
      "Every finite invocation in the model has defined behavior"])
-    (mode.assumptions ++ ["For an admitted call the initial slots have the declared types, occupancy and scalar representations. Each supplied view has its complete extent in a live backing allocation, and each result pointer denotes aligned writable storage",
+    (mode.assumptions e.worker.link.image.scope.alignments.borrowed ++ ["For an admitted call the initial slots have the declared types, occupancy and scalar representations. Each supplied view has its complete extent in a live backing allocation, and each result pointer denotes aligned writable storage",
      "Region sizes fit size_t, addresses do not wrap, and allocation bases support the alignments of typed window openings inside the worker",
      "The range helpers implement the specified policy, as proved for a checked active runtime header",
      "LP64 little-endian C ABI, valid restrict and typed pointers, integer macros, arithmetic signed right shift, GCC/Clang overflow builtins and active C layout assertions. The C frontend, compilation and machine execution are trusted"])

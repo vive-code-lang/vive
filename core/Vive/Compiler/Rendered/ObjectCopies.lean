@@ -10,15 +10,17 @@ abbrev Held (c : ObjectWorkers.Certificate p l root u) (pc i : Nat) (k : Kind) :
   c.link.image.scope.kind i = k ∧ i < c.link.image.scope.vars.length ∧
     Typing.occupied (Reference.Typed.context c.link.target.notes c.link.image.proc pc).frame[i]!
 
-def input (b : Bulk.Counter w g) : Kind :=
-  if g.fill.isSome then .object b.shape else .view g.width
+def input : Bulk.Loop w g → Kind
+  | .fill p => .object p.shape
+  | .copy _ => .view g.width
+  | .slice p => .external p.src p.shape
 
 abbrev Layout (c : ObjectWorkers.Certificate p l root u) (loop : Bulk.Loop c.link.image.worker g) :=
   let b := loop.counter
   (∀ i ∈ loop.temps, i < c.link.image.scope.vars.length) ∧
   ∀ pc : Fin c.link.image.proc.code.size, C.label pc = g.header →
     Held c pc b.cursor (.number wide) ∧ Held c pc b.bound (.number wide) ∧
-    Held c pc b.src (input b) ∧ Held c pc b.dst (.view g.width)
+    Held c pc b.src (input loop) ∧ Held c pc b.dst (.view g.width)
 
 def copies : ObjectProfiles.Relation := fun {_ l root} unit c =>
   ∃ hot, Machine.parse (unit true) (l.toModule.symbol root) = some hot ∧

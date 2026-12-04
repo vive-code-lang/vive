@@ -62,6 +62,15 @@ private def source (p : Counter c g) : Option (Loop c g) := do
       return .fill ⟨p,ty,fill,valid.1,valid.2,hit.down⟩
     else none
   | none =>
+    if let .local_ (.sequence (.item ref e _ next no)) := row.val then
+      let ty := e.element
+      if valid : Storage.named ty = none ∧ ObjectC.stage p.shape = none ∧ c.worker.params.length ≤ ref ∧
+          ref ≠ p.cursor ∧ ref ≠ p.bound ∧ ref ≠ p.dst ∧ ref ≠ p.src ∧ ref ≠ p.temp then
+        let hit ← expect row (.local_ (.sequence (.item ref ⟨⟨p.src,false,0,"vv_slice"⟩,none,g.width,ty⟩
+          (load g.index) next no)))
+        let copied ← follow c next (.local_ (.copy p.temp ⟨ref,true,0,ty⟩ g.width none p.store))
+        return .slice ⟨p,fill,ty,ref,next,no,valid.1,valid.2.1,valid.2.2.1,valid.2.2.2,hit.down,copied.down⟩
+      else none
     let .atom (.object (.read _ a ..)) := row.val | none
     [ObjectC.LoadMode.whole,.fields,.scalars].findSome? fun mode => do
       let hit ← expect row (.atom (.object (.read p.tmp ⟨⟨g.src,load g.index⟩,a.failure⟩
@@ -72,7 +81,10 @@ def readCycle (c : Code) (g : Gate) (given : Nat → Option Core.ObjectShape) : 
   let .load (.outer limit) := g.limit | none
   let some (.atom (.branch _ start _)) := Group.lookup c g.header | none
   let read ← seek c start c.blocks.length
-  let store ← match read.val with
+  let value ← match read.val with
+    | .local_ (.sequence (.item _ _ _ next _)) => (seek c next c.blocks.length).map Subtype.val
+    | value => some value
+  let store ← match value with
     | .atom (.object (.read _ _ _ _ _ next)) | .local_ (.copy _ _ _ _ next) => some next
     | _ => none
   let write ← seek c store c.blocks.length

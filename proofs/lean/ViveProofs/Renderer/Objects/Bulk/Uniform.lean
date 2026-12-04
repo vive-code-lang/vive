@@ -26,7 +26,7 @@ private theorem snapshot (source : s[p.src]? = some (some (.inline buf)))
     (Locals.Block.copy p.temp ⟨p.src,false,0,p.ty⟩ g.width none p.store).eval c.worker.vars s [] base m =
       some ⟨p.store,s.set! p.temp (some (.inline buf)),m⟩ := by
   simp [Locals.Block.eval,Locals.Source.locate,Locals.Source.owner,Machine.slot,source,size,guard,
-    Locals.copy,entire size,Locals.write,temp]
+    Locals.copy,Locals.copyAt,entire size,Locals.write,temp]
 
 def FillReady (p : Fill c g) (f : Frame) :=
   ∃ j : Job, j.src = j.dst ∧ j.width = g.width ∧ Progress p.toCounter j f.slots j.first ∧

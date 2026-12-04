@@ -51,6 +51,19 @@ structure Cycle (c : Code) (g : Gate) extends Counter c g where
   mode : ObjectC.LoadMode
   read : Reaches c (.atom (.object (.read tmp ⟨⟨g.src,load g.index⟩,failRead⟩ g.width (ObjectC.copies mode shape) (ObjectC.block shape).checks store))) start
 
+structure SliceCycle (c : Code) (g : Gate) extends Counter c g where
+  copy : g.fill = none
+  ty : String
+  ref : Nat
+  (next failRead : String)
+  object_ : Storage.named ty = none
+  aggregate : ObjectC.stage shape = none
+  privateRef : c.worker.params.length ≤ ref
+  distinct : ref ≠ cursor ∧ ref ≠ bound ∧ ref ≠ dst ∧ ref ≠ src ∧ ref ≠ temp
+  refRead : Reaches c (.local_ (.sequence (.item ref ⟨⟨src,false,0,"vv_slice"⟩,none,g.width,ty⟩
+    (load g.index) next failRead))) start
+  read : Reaches c (.local_ (.copy temp ⟨ref,true,0,ty⟩ g.width none store)) next
+
 structure Fill (c : Code) (g : Gate) extends Counter c g where
   ty : String
   fill : g.fill = some ty
@@ -60,13 +73,17 @@ structure Fill (c : Code) (g : Gate) extends Counter c g where
 
 inductive Loop (c : Code) (g : Gate)
   | copy (p : Cycle c g)
+  | slice (p : SliceCycle c g)
   | fill (p : Fill c g)
 
 def Loop.counter : Loop c g → Counter c g
   | .copy p => p.toCounter
+  | .slice p => p.toCounter
   | .fill p => p.toCounter
 
-def Loop.temps (p : Loop c g) := [p.counter.temp]
+def Loop.temps : Loop c g → List Nat
+  | .slice p => [p.temp,p.ref]
+  | p => [p.counter.temp]
 
 def Plain : Option Group.Statement → Prop
   | some (.call ..) | some .fault => False
