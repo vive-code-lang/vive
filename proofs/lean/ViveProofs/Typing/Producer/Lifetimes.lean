@@ -7,7 +7,7 @@ import ViveProofs.Typing.Producer.Generated
     input. The slot layout survives placement and publication. -/
 namespace ViveProofs.Diagnostics.Sites
 open Vive.Core Check Typing
-variable {o : Admission.Origin} {s : Path o}
+variable {checked : Checked} {o : Admission.Origin} {s : Path o}
 
 private theorem Path.loans_layout (made : o.Frame q s.candidate) :
     Admission.layout (ValueInputs.bodyScope s.placed.decl) = Admission.layout q.decl := by
@@ -54,20 +54,22 @@ def Path.lenders (s : Path o) (g : Env) :=
 
 private theorem Path.release_type (made : o.Frame q s.candidate) (typed : s.lenders (env p q.decl plan))
     (issued : Loans.Release s.loanPlan loc item) (action_ : item.1 = .step op 0 0) :
-    HasOperands (env p q.decl plan) op := by
+    HasOperands (env p q.decl plan) op ∧ OperandScope.Copies (env p q.decl plan) op := by
   cases issued with
   | end_ mask =>
     cases (IR.Instruction.step.inj action_).1
+    refine ⟨?_,True.intro⟩
     exact LoanLiveness.end_operands (fun _ mem => s.local_loan made (List.mem_filter.mp mem).1)
   | octet i root found =>
     cases (IR.Instruction.step.inj action_).1
+    refine ⟨?_,True.intro⟩
     obtain ⟨pc,y,n,source_⟩ := s.lender found
     rw [s.loans_type made i]
     exact LoanLiveness.return_operands (typed source_)
 
 theorem Route.generated (ok : o.Produces p concrete excluded checked) (made : o.Frame q s.candidate)
     (typed : s.lenders (env checked q.decl plan)) (path : Route s i (pair (.step op y n) row)) :
-    HasOperands (env checked q.decl plan) op ∨ ∃ (pc yes no : Nat), s.code[pc]? = some (.step op yes no) := by
+    (HasOperands (env checked q.decl plan) op ∧ OperandScope.Copies (env checked q.decl plan) op) ∨ ∃ (pc yes no : Nat), s.code[pc]? = some (.step op yes no) := by
   cases path with
   | placed site => exact Path.field_operands ok made site
   | lifetime _ _ _ _ _ _ _ _ _ inserted => exact .inl (s.release_type made typed inserted rfl)

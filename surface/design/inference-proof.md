@@ -836,7 +836,42 @@ the worklist and gives the same types by name and position.
 [Rescan invariant](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Round.lean) ·
 [Worklist reports](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Reports.lean) ·
 [Decision](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Decision.lean) ·
-[Order](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Order.lean)### Written public signatures
+[Order](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Order.lean)
+
+### Deciding finalization in the models of the solved store
+
+Elaboration queries the type of each recorded expression, binding
+and signature slot before publishing a function. `Finalization.Chart`
+reads those types and call targets from a ground assignment.
+`Finalization.finish_model` proves the exact result of the compiler's
+`finish` on any chosen model. Every queried slot must have the same
+type in all solutions. The constant evaluator then consumes the
+expression types in that model. This equivalence covers every
+inferred row, including a rigid numeric scheme and its specialized
+workers. Compression during a query preserves the set of models.
+
+In a monomorphic procedure, `Finalization.agrees_with` characterizes
+the possible emitted charts using two conditions. Every model must
+yield the same chart, including types for unused parameters, and
+the independent constant rules must admit it. These rules account
+for the carrier of each literal, each stored value's domain and
+each folded arithmetic operation. `Finalization.recorded` matches
+the charts with the checked functions by position. The constant
+model uses an ambient domain for rigid numeric schemes. With no
+binder, its acceptance criterion is the same on every legal domain.
+
+For units with no numeric schemes and the ordinary syntax profile,
+`Finalization.program_iff` proves that `checkPrepared` succeeds
+exactly when the shared solve succeeds and every inferred row
+satisfies these conditions. The syntax establishes that the
+instance queue is empty and all template policies hold. This
+criterion reads the site cells produced during constraint generation.
+[Ground row](../../proofs/lean/ViveProofs/Inference/Bodies/Finalization/Result.lean) ·
+[Types and targets](../../proofs/lean/ViveProofs/Inference/Bodies/Finalization/Chart.lean) ·
+[Constant conditions](../../proofs/lean/ViveProofs/Inference/Bodies/Finalization/Conditions.lean) ·
+[Full elaboration](../../proofs/lean/ViveProofs/Inference/Bodies/Finalization/Program.lean)
+
+### Written public signatures
 
 `Persistence.Written.checkPrepared_row` covers each emitted
 function under a distinct source name outside the instance
