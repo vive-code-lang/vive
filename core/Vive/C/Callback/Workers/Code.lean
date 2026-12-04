@@ -23,12 +23,19 @@ def Call.exit (s : Call) : Status → String
 
 abbrev Assignment := Nat × Term
 
+inductive Predicate where
+  | le | eq
+  deriving Repr, DecidableEq
+
+def Predicate.holds (p : Predicate) (v w : UInt64) :=
+  match p with | .le => decide (v ≤ w) | .eq => v == w
+
 inductive Block where
   | ret (code : Status)
   | set (writes : List Assignment) (target : String)
   | borrow (dst src : Nat) (target : String)
   | head (dst view : Nat) (yes no : String)
-  | branch (x y : Term) (yes no : String)
+  | branch (p : Predicate) (x y : Term) (yes no : String)
   | call (s : Call)
   deriving Repr, DecidableEq
 
@@ -73,8 +80,9 @@ def assignment (vars : Frame) (action : Scalar.Action) : Option Assignment := do
 
 def fragment (vars : Frame) (f : Scalar.Fragment) : Option Block := do
   guard f.declarations.isEmpty
-  if let [.branch (.binary .le a b) yes] := f.body then
-    return .branch (←term vars a) (←term vars b) yes f.next
+  if let [.branch (.binary op a b) yes] := f.body then
+    let p ← match op with | .le => some Predicate.le | .eq => some Predicate.eq | _ => none
+    return .branch p (←term vars a) (←term vars b) yes f.next
   return .set (← f.body.mapM (assignment vars)) f.next
 
 def call (vars : Frame) (s : Scalar.Invocation) (fault : Option String) : Option Block := do

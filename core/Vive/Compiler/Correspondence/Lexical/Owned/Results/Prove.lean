@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Owned.Results.Reduce
+import Vive.Compiler.Correspondence.Lexical.Owned.Results.Boolean
+import Vive.Compiler.Correspondence.Lexical.Owned.Results.HostValues.Projection
 
 /-!
 # Proving one lane from active roles and lexical tests
@@ -28,15 +30,15 @@ private theorem accepts (prior : Marked.Holds env fs) (ok : admitted fs d t) :
   · obtain ⟨yes,within⟩ := Bool.and_eq_true_iff.mp ok
     exact bounds prior yes (of_decide_eq_true within)
 
-def testLane (facts : Clause Atom) (tests : Marked.Facts) (f : Fact Atom) : Bool :=
+private def primitiveLane (facts : Clause Atom) (tests : Marked.Facts) (f : Fact Atom) : Bool :=
   decide (f ∈ facts) || match f.kind with
     | .word d => admitted tests d f.term
     | .packed n => decide (extent facts tests f.term = .fields n)
     | .vacant => decide (f.term = .vacant)
     | _ => false
 
-private theorem checked (path : Marked.Holds env tests) (seen : Clause.holds facts owner (Atom.value env))
-    (found : testLane facts tests f) : Fact.holds f owner (Atom.value env) := by
+private theorem primitiveChecked (path : Marked.Holds env tests) (seen : Clause.holds facts owner (Atom.value env))
+    (found : primitiveLane facts tests f) : Fact.holds f owner (Atom.value env) := by
   obtain ⟨v,k⟩ := f
   rcases Bool.or_eq_true_iff.mp found with h | h
   · exact seen _ (of_decide_eq_true h)
@@ -50,6 +52,37 @@ private theorem checked (path : Marked.Holds env tests) (seen : Clause.holds fac
     case vacant =>
       have eq : v = .vacant := of_decide_eq_true h
       cases eq; rfl
+
+private def atomic (facts : Clause Atom) (tests : Marked.Facts) (f : Fact Atom) :=
+  primitiveLane facts tests f || (HostValues.infer facts tests f).isSome
+
+private theorem atomic_holds (path : Marked.Holds env tests) (seen : Clause.holds facts owner (Atom.value env))
+    (found : atomic facts tests f) : Fact.holds f owner (Atom.value env) := by
+  rcases Bool.or_eq_true_iff.mp found with left | right
+  · exact primitiveChecked path seen left
+  · exact HostValues.infer_sound right seen path
+
+private def booleanLane (facts : Clause Atom) (tests : Marked.Facts) : Fact Atom → Bool
+  | ⟨.binary op x y,.word d⟩ =>
+    decide (BooleanTable op d) && atomic facts tests ⟨x,.word .boolean⟩ && atomic facts tests ⟨y,.word .boolean⟩
+  | _ => false
+
+private theorem boolean_holds (path : Marked.Holds env tests) (seen : Clause.holds facts owner (Atom.value env))
+    (found : booleanLane facts tests f) : Fact.holds f owner (Atom.value env) := by
+  unfold booleanLane at found
+  split at found <;> try contradiction
+  obtain ⟨h,y⟩ := Bool.and_eq_true_iff.mp found
+  obtain ⟨ok,x⟩ := Bool.and_eq_true_iff.mp h
+  exact BooleanTable.word (of_decide_eq_true ok) (atomic_holds path seen x) (atomic_holds path seen y)
+
+def testLane (facts : Clause Atom) (tests : Marked.Facts) (f : Fact Atom) :=
+  atomic facts tests f || booleanLane facts tests f
+
+private theorem checked (path : Marked.Holds env tests) (seen : Clause.holds facts owner (Atom.value env))
+    (found : testLane facts tests f) : Fact.holds f owner (Atom.value env) := by
+  rcases Bool.or_eq_true_iff.mp found with left | right
+  · exact atomic_holds path seen left
+  · exact boolean_holds path seen right
 
 def direct (facts : Clause Atom) (tests : Marked.Facts) (f : Fact Atom) :=
   testLane facts tests ⟨simplify facts tests f.term,f.kind⟩

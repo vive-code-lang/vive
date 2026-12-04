@@ -40,6 +40,7 @@ import ViveProofs.Objects
 import ViveProofs.Optimization
 import ViveProofs.Optimization.BitDemand
 import ViveProofs.Optimization.BitDemand.Operands
+import ViveProofs.Optimization.BitDemand.Worklist.Native
 import ViveProofs.Optimization.WordFacts
 import ViveProofs.Ownership
 import ViveProofs.Packages
@@ -48,6 +49,7 @@ import ViveProofs.Parser
 import ViveProofs.Parser.Application.Syntax
 import ViveProofs.Parser.Declarations
 import ViveProofs.Parser.Declarations.Effects
+import ViveProofs.Parser.Frames.Indented
 import ViveProofs.Parser.Operands
 import ViveProofs.Protocols
 import ViveProofs.Renderer

@@ -18,7 +18,7 @@ open Domain (Refines)
 open Runtime.Service (RunOptions)
 open C.Service (Wrapper Response)
 open C.Service.Body (Definitions Effect)
-open C.Service.Body.Scheduling (State matching offers expand inspect layer breadth unique search cost boot)
+open C.Service.Body.Scheduling (Profile Granularity examine Goal State offers expand inspect layer breadth unique search cost bootAt)
 
 private def questionsAt (defs : Definitions) (s : State) :=
   (offers defs true s).flatMap Worker.questions
@@ -43,7 +43,7 @@ theorem same_layer (ready : Ready scope (questions defs states)) (ok : scope.has
     have tail : Ready scope (questions defs rest) := fun k h => ready k (List.mem_append_right _ h)
     simp only [layer,same_inspection first ok,ih tail]
 
-private def loop (defs : Definitions) (want : State → Bool) (finish : Continue domain f goal)
+private def loop (defs : Definitions) (want : Goal) (finish : Continue domain f goal)
     (spent : Nat) (states : List State) (fuel : Nat) (scope : Domain) (sub : Refines scope domain)
     (valid : ∀ cfg, scope.has cfg → f cfg = (search defs cfg true want fuel states).map (spent + ·)) :
     Build scope goal :=
@@ -61,11 +61,15 @@ private def loop (defs : Definitions) (want : State → Bool) (finish : Continue
             simp only [valid cfg (smaller cfg ok),search,same_layer ready ok,shift]
             cases out : search defs cfg true want n (unique ys) <;> simp [out,Nat.add_assoc])
 
-def costs (defs : Definitions) (main : C.Service.Wrapper) (out : Option Response) (fuel : Nat)
-    (scope : Domain) (finish : Continue scope (fun cfg => cost defs cfg main out fuel) goal) : Build scope goal :=
+def examineAt (defs : Definitions) (main : C.Service.Wrapper) (want : Goal) (fuel : Nat) (g : Granularity)
+    (scope : Domain) (finish : Continue scope (fun cfg => examine defs cfg main want fuel g) goal) : Build scope goal :=
   match start : defs.start main.input with
-  | none => finish scope none (fun _ x => x) (by intro cfg _; simp [cost,start])
-  | some a => loop defs (matching main out) finish 0 [boot a] fuel scope (fun _ x => x)
-      (by intro cfg _; simp [cost,start])
+  | none => finish scope none (fun _ x => x) (by intro cfg _; simp [examine,start])
+  | some a => loop defs want finish 0 [bootAt g a] fuel scope (fun _ x => x)
+      (by intro cfg _; simp [examine,start])
+
+def costs (defs : Definitions) (main : C.Service.Wrapper) (out : Option Response) (fuel : Nat)
+    (profile : Profile) (scope : Domain) (finish : Continue scope (fun cfg => cost defs cfg main out fuel profile) goal) : Build scope goal :=
+  examineAt defs main (profile.goal defs main out) fuel profile.granularity scope finish
 
 end Vive.Compiler.Service.Worker.Schedules

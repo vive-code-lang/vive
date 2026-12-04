@@ -38,10 +38,10 @@ def Profile.ofText (text : String) : Profile :=
   else if Vive.Source.isSurface text then .value
   else .logical
 
-def Profile.lex (profile : Profile) (path text : String) : Except String (Array Token) :=
+def Profile.lex (profile : Profile) (path text : String) (firstLine : Nat := 1) : Except String (Array Token) :=
   match profile with
-  | .value => Vive.Surface.lex path text 1
-  | .mixed | .logical => Vive.Surface.lexMixed path text 1
+  | .value => Vive.Surface.lex path text firstLine
+  | .mixed | .logical => Vive.Surface.lexMixed path text firstLine
 
 def Profile.Derivation (profile : Profile) (g : Rules) (rule : Rule) (xs : List Token) : Prop :=
   match profile with
@@ -49,9 +49,10 @@ def Profile.Derivation (profile : Profile) (g : Rules) (rule : Rule) (xs : List 
   | .mixed => Angles.Derives g Lexical.vocabulary rule xs
   | .logical => ∃ ys, Layout.Valid xs ys ∧ Angles.Derives g Layout.vocabulary rule ys
 
-/-- The entire lexer output, up to the final marker, has a derivation. -/
-def Sentence (g : Rules) (rule path text : String) (profile := Profile.ofText text) : Prop :=
-  ∃ ts, profile.lex path text = .ok ts ∧ ts.back?.map (·.text) = some "<eof>" ∧
+/-- The entire stream, up to the final marker, derives from the chosen rule.
+    A captured payload starts at its opening source line. -/
+def Sentence (g : Rules) (rule path text : String) (profile := Profile.ofText text) (firstLine : Nat := 1) : Prop :=
+  ∃ ts, profile.lex path text firstLine = .ok ts ∧ ts.back?.map (·.text) = some "<eof>" ∧
     profile.Derivation g (.ref rule) ts.toList.dropLast
 
 /-- The relation includes exactly the token streams with a finite tree that
@@ -104,9 +105,9 @@ private theorem Profile.derive_complete (profile : Profile) (closed : Closed g)
 
 /-- Decide whether the source has a grammar derivation, including angle
     and layout constraints when relevant. -/
-def recognize (g : Rules) (rule path text : String) (profile := Profile.ofText text) :
-    Except String (PLift (Sentence g rule path text profile)) := do
-  match h : profile.lex path text with
+def recognize (g : Rules) (rule path text : String) (profile := Profile.ofText text) (firstLine : Nat := 1) :
+    Except String (PLift (Sentence g rule path text profile firstLine)) := do
+  match h : profile.lex path text firstLine with
   | .error reason => throw reason
   | .ok ts =>
     if eof : ts.back?.map (·.text) = some "<eof>" then
@@ -118,11 +119,11 @@ def recognize (g : Rules) (rule path text : String) (profile := Profile.ofText t
 /-- For a closed grammar, every successful tokenization ending in the
     required marker is recognized exactly when the chosen production has
     a derivation over that stream. This covers all three profiles. -/
-theorem recognize_iff (closed : Closed g) (profile : Profile) :
-    (recognize g rule path text profile).isOk ↔ Sentence g rule path text profile := by
+theorem recognize_iff (closed : Closed g) (profile : Profile) (firstLine : Nat := 1) :
+    (recognize g rule path text profile firstLine).isOk ↔ Sentence g rule path text profile firstLine := by
   constructor
   · intro ok
-    cases result : recognize g rule path text profile with
+    cases result : recognize g rule path text profile firstLine with
     | ok p => exact p.down
     | error reason => rw [result] at ok; contradiction
   · rintro ⟨ts,lexed,eof,d⟩

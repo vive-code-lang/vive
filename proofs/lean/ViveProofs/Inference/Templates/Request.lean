@@ -46,7 +46,7 @@ inductive Issued (table : Table) (r : TemplateCall) (a : Ty) (start : Instances)
       (sigs : z.signatures = q.signatures.insert (freshName start (key r a)) sig) (types : Contract z.store sig t a) :
       Issued table r a start q ((created start (key r a) t row).record r (freshName start (key r a))) z
 
-private theorem lookup_ok (ts : Table) (k : String) (ok : instantiate (ts.get! k) a name = .ok d) :
+theorem lookup_ok (ts : Table) (k : String) (ok : instantiate (ts.get! k) a name = .ok d) :
     ts[k]? = some (ts.get! k) := by
   obtain ⟨fn,_,decl,_⟩ := (instantiate_iff ..).mp ok
   simp only [Std.HashMap.get!_eq_getElem!, Std.HashMap.getElem!_eq_getD_default,

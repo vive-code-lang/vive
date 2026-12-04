@@ -8,27 +8,18 @@ namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
 
 theorem specialized_source (src : Published p) (sel : p.specializeRoots roots = .ok (graph,names))
-    (mem : b ∈ graph.procs) (impl : body b) (form : FormedBody graph b plan) : WorkerSource graph b := by
-  have inventory := Packages.Instances.native sel
-  cases roots with
-  | nil => cases sel; contradiction
-  | cons entry rest =>
-    obtain ⟨_,_,sel⟩ := Result.bind_ok sel
-    obtain ⟨all,hit,sel⟩ := Result.bind_ok sel
-    obtain ⟨maybe,used,done⟩ := Result.bind_ok sel
-    cases maybe
-    case some g =>
-      cases done
-      exact reused_source src used inventory.workers mem impl
-    rcases KeyLower.lowerInstances_build done with ⟨bad,_⟩ | ⟨_,_,_,built,accepted,pruned⟩
-    · contradiction
-    exact pruned_source built accepted pruned mem impl form
+    (mem : b ∈ graph.procs) (impl : body b) : WorkerSource graph b := by
+  have targets := Packages.Preparation.targets sel
+  rcases Images.stages sel with empty | ⟨_,reuse⟩ | ⟨_,_,_,_,_,_,accepted,pruned⟩
+  · simp [empty] at mem
+  · exact (selection_reused reuse).source src targets mem impl
+  exact pruned_source accepted pruned targets mem impl
 
 /-- Successful native specialization of an admitted program yields
     the principal frames and exact masks for each formed worker. -/
 theorem specialized_inferred (src : Published p) (sel : p.specializeRoots roots = .ok (graph,names))
     (mem : b ∈ graph.procs) (impl : body b) (form : FormedBody graph b plan) :
-    Inferred (env graph b.decl plan) b := (specialized_source src sel mem impl form).inferred form
+    Inferred (env graph b.decl plan) b := (specialized_source src sel mem impl).inferred form
 
 theorem prepared_inferred (src : Published p) (sel : p.prepareRoots root = .ok (graph,names))
     (mem : b ∈ graph.procs) (impl : body b) (form : FormedBody graph b plan) :
@@ -60,7 +51,7 @@ theorem native_masks (src : Vive.Compiler.fromFiles files configure = .ok p)
 
 theorem specialized_frames (src : Published p) (sel : p.specializeRoots roots = .ok (graph,names))
     (mem : b ∈ graph.procs) (impl : body b) (form : FormedBody graph b plan) :
-    SelectedFrames (env graph b.decl plan) b := (specialized_source src sel mem impl form).frames form
+    SelectedFrames (env graph b.decl plan) b := (specialized_source src sel mem impl).frames form
 
 theorem files_prepared_frames (src : Vive.Compiler.fromFiles files configure = .ok p)
     (sel : p.prepareRoots root = .ok (graph,names)) (mem : b ∈ graph.procs) (impl : body b)

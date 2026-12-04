@@ -6,7 +6,6 @@ namespace ViveProofs.Packages.Declarations
 open Vive.Core Vive.Compiler.Package
 open Typing.Nominals (Admitted dependencies origin_iff Ranked)
 open Records (Valid)
-open Publication (Snapshot)
 
 private theorem included_edges (unique : (rs.map Record.name).Nodup) (sub : keep ⊆ rs) :
     dependencies keep ⊆ dependencies rs := by
@@ -25,8 +24,8 @@ theorem restrict (ok : Valid rs) (sub : keep.Sublist rs) : Valid keep := by
   have local_ : Ranked keep rank := fun _ h => proof _ (included_edges ok.distinct sub.subset h)
   exact ⟨local_.admitted,(sub.map Record.name).nodup ok.distinct⟩
 
-theorem checked (done : checkPackage p imports memo Snapshot.mk = .ok s) : Valid s.checked.records := by
-  obtain ⟨_,_,prepared,eq⟩ := Admission.prepared_output done
+theorem checked (done : checkPackage p imports memo = .ok s) : Valid s.checked.records := by
+  obtain ⟨_,_,_,prepared,eq⟩ := Admission.prepared_output done
   cases eq
   exact ⟨Admission.prepared_nominals prepared,Admission.records_distinct prepared⟩
 

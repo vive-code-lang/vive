@@ -16,20 +16,22 @@ private theorem retained (h : Subsequent c true) : c.isWhitespace = false := by
   simp only [Char.isWhitespace,Bool.or_eq_true,decide_eq_true_eq] at space
   rcases space with (((rfl | rfl) | rfl) | rfl) <;> unfold Subsequent Initial at h <;> contradiction
 
-private theorem unspaced (h : Header.Name n) : ∀ c ∈ n.toList, c.isWhitespace = false := by
+theorem unspaced (h : Header.Name n) : ∀ c ∈ n.toList, c.isWhitespace = false := by
   intro c m
   apply retained
   exact Classical.byContradiction fun bad => h.excludes bad m
 
 theorem packed_name (h : Header.Name s) : compact s = s := Text.compact_eq _ (unspaced h)
 
-theorem strip_name (h : Header.Name s) : Text.strip s.toList = s.toList := by
+theorem strip_eq {xs : List Char} (h : ∀ c ∈ xs, c.isWhitespace = false) : Text.strip xs = xs := by
   have noDrop (xs : List Char) (ok : ∀ c ∈ xs, c.isWhitespace = false) : xs.dropWhile Char.isWhitespace = xs := by
     cases xs with
     | nil => rfl
     | cons c cs => simp [ok c List.mem_cons_self]
-  have back : ∀ c ∈ s.toList.reverse, c.isWhitespace = false := by simpa using unspaced h
-  rw [Text.strip,noDrop _ (unspaced h),Text.dropEnd,noDrop _ back,List.reverse_reverse]
+  have back : ∀ c ∈ xs.reverse, c.isWhitespace = false := by simpa using h
+  rw [Text.strip,noDrop _ h,Text.dropEnd,noDrop _ back,List.reverse_reverse]
+
+theorem strip_name (h : Header.Name s) : Text.strip s.toList = s.toList := strip_eq (unspaced h)
 
 theorem atom (h : Header.Name n) : Application n n [] := by
   unfold Application

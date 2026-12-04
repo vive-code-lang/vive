@@ -9,7 +9,7 @@ namespace ViveProofs.Renderer.Views.Group
 open Vive Vive.Core Reference Native ViewC.Group
 open C.Views.Call (Site Route)
 open FrameOccupancy.Composition (Inputs)
-variable {p : Checked} {texts : List String} {f g : Member p texts}
+variable {p : Checked} {texts : List String} {f : Member p texts} {g : Endpoint p}
 variable {site : Site} {xs : List Nat} {ws : List CallWindow} {yes no j : Nat}
 variable {s : Reference.Slots} {m : Memory} {c : C.Views.Slots}
 variable (b : Bridge f g site xs ws yes no)
@@ -31,7 +31,7 @@ theorem pass (pins : Loans.Pinned f.worker label c) (input : Inputs rs g.proc.de
     (accepted : Transfers.Guards s b.plan) (st : Storage f.worker.vars.length m s c)
     (pos : b.plan[j]? = some a) (at_ : b.routes[j]? = some r) :
     ∃ u, r.pass f.worker.vars c m.regions = some u ∧ Corresponds m (Transfers.read s a) u ∧
-      (editable g.worker.params j → Covered (footprint f.worker.vars c) u) := by
+      (editable g.params j → Covered (footprint f.worker.vars c) u) := by
   obtain ⟨slot,wr,inside,need,permit,_,scope⟩ := bound b pos at_
   cases src : a.window <;> cases dst : r.window
   case none.some | some.none => simp [src,dst,window] at scope

@@ -34,20 +34,32 @@ private def scalarDecls : Declarations Variable := ⟨boolSignature .restricted,
 
 abbrev Prologue (V P : Type) := List V → Tokens → Option (P × Tokens)
 
-private def definition? (decls : Declarations V) (contents : List V → Tokens → Option (Contents B V))
-    (pre : Prologue V P) (ts : Tokens) : Option (Worker B V × P) := do
+structure Beginning (V P : Type) where
+  name : String
+  args : List V
+  locals : List V
+  check : P
+  entry : String
+  rest : Tokens
+
+def beginning (pre : Prologue V P) (decls : Declarations V) (ts : Tokens) : Option (Beginning V P) := do
   let .name "static" :: .name "inline" :: ts := ts | none
   let (name,args,.symbol "{" :: rest) ← decls.signature ts | none
   let (vars,rest) := decls.locals rest
   let (head,rest) ← pre args rest
   let (first,rest) ← jump rest
-  let (scope,body) ← contents (args ++ vars) rest
-  return (⟨name,args,vars ++ scope,first,body,[]⟩,head)
+  return ⟨name,args,vars,head,first,rest⟩
+
+private def definition? (decls : Declarations V) (contents : List V → Tokens → Option (Contents B V))
+    (pre : Prologue V P) (ts : Tokens) : Option (Worker B V × P) := do
+  let start ← beginning pre decls ts
+  let (scope,body) ← contents (start.args ++ start.locals) start.rest
+  return (⟨start.name,start.args,start.locals ++ scope,start.entry,body,[]⟩,start.check)
 
 private def declared (ts : Tokens) (row : Worker B V × P) :=
   ({row.1 with helpers := WordHelper.references ts},row.2)
 
-private def readWith (pre : Prologue V P) (decls : Declarations V) (entries : List V → Tokens → Option (Contents B V))
+def readWith (pre : Prologue V P) (decls : Declarations V) (entries : List V → Tokens → Option (Contents B V))
     (text : String) (expand : Tokens → Tokens) (lex : String → Option Tokens) : Option (Worker B V × P) :=
   let w := (lex text).bind fun ts => (definition? decls entries pre (expand ts)).map (declared ts)
   w.filter fun (worker,_) => decide ((worker.vars.map decls.name).Nodup ∧ (worker.blocks.map Prod.fst).Nodup)
@@ -93,7 +105,17 @@ theorem unique (h : parseWorker text = some w) : (w.vars.map Variable.name).Nodu
   obtain ⟨_,read,rfl⟩ := Option.map_eq_some'.mp hit
   exact (of_decide_eq_true (Option.filter_eq_some.mp read).2).1
 
-private theorem referencesWith (read : readWith pre decls entries text expand lex = some row) :
+theorem bodyWith (read : readWith pre decls entries text expand lex = some row) :
+    ∃ tokens start locals, lex text = some tokens ∧ beginning pre decls (expand tokens) = some start ∧
+      entries (start.args ++ start.locals) start.rest = some (locals,row.1.blocks) := by
+  obtain ⟨tokens,input,get⟩ := Option.bind_eq_some.mp (Option.filter_eq_some.mp read).1
+  obtain ⟨found,part,rfl⟩ := Option.map_eq_some'.mp get
+  obtain ⟨start,head,labels⟩ := Option.bind_eq_some.mp part
+  obtain ⟨⟨scope,body⟩,contents,ok⟩ := Option.bind_eq_some.mp labels
+  cases Option.some.inj ok
+  exact ⟨tokens,start,scope,input,head,contents⟩
+
+theorem referencesWith (read : readWith pre decls entries text expand lex = some row) :
     ∃ ts, lex text = some ts ∧ row.1.helpers = WordHelper.references ts := by
   obtain ⟨ts,hit,got⟩ := Option.bind_eq_some.mp (Option.filter_eq_some.mp read).1
   obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp got

@@ -13,6 +13,7 @@ structure Layout where
   drops : List (String × String)
   references : Objects.Machine.References
   leadingWord : List String
+  boxed : List (String × String)
   deriving Repr, DecidableEq
 
 private def product (lines : List String) : Option (String × Nat) := do
@@ -24,6 +25,14 @@ private def product (lines : List String) : Option (String × Nat) := do
        .symbol "}",.name alias,.symbol ";"] ← Scalar.Lexer.tokenize part | none
   guard (Scalar.Lexer.identifier alias)
   return (alias,0)
+
+private def boxed (lines : List String) : Option (String × String) := do
+  guard (lines.head? == some "typedef struct {")
+  let (pre,last::_) := lines.span (!·.startsWith "}") | none
+  let [.name "typedef",.name "struct",.symbol "{",.name inner,.name "f0",.symbol ";",
+    .symbol "}",.name alias,.symbol ";"] ← Scalar.Lexer.tokenize (String.intercalate "\n" (pre ++ [last])) | none
+  guard (Scalar.Lexer.identifier alias && Scalar.Lexer.identifier inner)
+  return (alias,inner)
 
 private def emptyDrop (lines : List String) : Option (String × String) := do
   guard (lines.head?.any (·.startsWith "static inline void "))
@@ -43,7 +52,9 @@ def layout (ds : List String) : Layout :=
     match d.form with
     | .record _ (f::_) => if f.type_ == "uint64_t" then some d.name else none
     | _ => none
-  ⟨blocks.flatMap (entries product),blocks.flatMap (entries emptyDrop),Objects.Machine.references ds,leading⟩
+  let products := blocks.flatMap (entries product)
+  let wraps := (blocks.flatMap (entries boxed)).filter fun (_,inner) => products.lookup inner == some 1
+  ⟨products,blocks.flatMap (entries emptyDrop),Objects.Machine.references ds,leading,wraps⟩
 
 /-- Supported referent observations. For a record, only its first
     uint64_t member is read. A separate opaque item is passed but
@@ -63,6 +74,7 @@ inductive Shape where
   | word
   | bytes
   | record (alias : String) (members : Nat)
+  | box (alias inner : String)
   | ref (alias : String) (target : Target)
   | slice
   | unused
@@ -72,7 +84,7 @@ def Layout.shape (l : Layout) : String → Option Shape
   | "uint64_t" => some .word
   | "vv_bytes" => some .bytes
   | "vv_slice" => some .slice
-  | alias => (l.products.lookup alias).map (.record alias) <|>
+  | alias => (l.products.lookup alias).map (.record alias) <|> (l.boxed.lookup alias).map (.box alias) <|>
       (l.references.lookup alias).map fun t => .ref alias (l.target t)
 
 def Shape.width : Shape → Nat
@@ -89,6 +101,9 @@ structure Object where
   deriving Repr, DecidableEq
 
 def Object.member (obj : Object) (id : String) : Option Object := do
+  if let .box _ inner := obj.shape then
+    guard (id == "f0")
+    return {obj with shape := .record inner 1}
   let .record _ n := obj.shape | none
   if n == 0 && id == "unused" then return {obj with shape := .unused}
   let i ← (id.drop 1).toNat?

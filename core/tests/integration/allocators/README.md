@@ -10,6 +10,21 @@ pub record Cell<T> align 64 allocator c pool_alloc pool_free {
 
 The line-oriented Core declaration is `record Cell<T> align 64 allocator c pool_alloc pool_free value:T`. Both `align` and `repr C` are optional. The compiler chooses an allocator from the resident type, so a buffer, sparse table or box needs no allocator field. A buffer of cells uses their allocator. A buffer of inline arrays of cells inherits their alignment and uses the default allocator for the arrays. Each nested owned block follows its own policy. See [object layout](../objects/README.md#allocation).
 
+## Align a fresh payload
+
+When compiling generated C, use `-DVIVE_PAYLOAD_ALIGNMENT=64` to
+request 64-byte alignment for fresh buffers and word owners whose
+contents will be written in full. Choose a power of two supported by
+the host allocator. For sizes divisible by that power of two, the
+ordinary C allocator uses `aligned_alloc` if it needs extra alignment.
+Other sizes use the ordinary allocation path with no rounding.
+
+This preference applies to the C unit making the allocation, including
+a [byte buffer copy](../../../std/owned-vector.md#copy-bytes-into-a-fresh-buffer).
+It leaves zeroed allocations, custom allocators and object layout alone.
+Growth or shrinkage can move the payload and lose the extra alignment.
+Use `align` on a record when alignment must survive a resize.
+
 ## See what survives a refused resize
 
 From the repository root, run `./dev build` with the [Core toolchain](../../../README.md#try-it). Then run the [consumer](client.vive) with and without an allocation failure.

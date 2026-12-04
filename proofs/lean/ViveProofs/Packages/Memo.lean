@@ -40,7 +40,7 @@ theorem ordinary : Refines (refineMember surface types) := by
 
 theorem direct : Refines (fun q _ => pure q) := by rintro _ _ _ r; cases r; rfl
 
-structure Corresponds (snap : Publication.Snapshot) (g : Checked) (rs : List Record)
+structure Corresponds (snap : Admission.Snapshot) (g : Checked) (rs : List Record)
     (member : Member) (orig : Admission.Row) : Prop where
   name : member.signature.name = orig.member.signature.name
   body : member.workerName = member.signature.name
@@ -70,7 +70,7 @@ theorem admitted (ok : Refines refine_) (ran : admit identity modules deps previ
       Vive.Frontend.packageDeclarations modules ([combined].flatMap (·.headers)) = .ok (source,headers) ∧
       product.image.headers = headers ∧ imported [combined] = .ok imported_ ∧
       checkPackage (admissionProgram source.program origins edits) imported_
-        (packageMemo identity (.ofList previous) refine_) Publication.Snapshot.mk = .ok s ∧
+        (packageMemo identity (.ofList previous) refine_) = .ok s ∧
       Ordered source.program.records imported_ s.rows s.checked ∧ Report s.rows product ∧
       Inputs.Distinct s.checked ∧ Inputs.Distinct graph ∧
       Publication.Published s graph [combined] hidden product.image.members ∧

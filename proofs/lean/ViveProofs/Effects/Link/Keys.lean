@@ -28,7 +28,7 @@ private theorem form (h : Simple d.name.text) :
   by_cases q : (Names.collect g).qualifiedTypes <;> by_cases root : u.parsed.name.text = g.root <;>
     cases isType d.value <;> simp [q,root]
 
-private theorem same_owner (a : u ∈ g.modules) (b : v ∈ g.modules)
+theorem same_owner (a : u ∈ g.modules) (b : v ∈ g.modules)
     (x : (Names.collect g).qualifiedTypes → u.parsed.name.text = g.root)
     (y : (Names.collect g).qualifiedTypes → v.parsed.name.text = g.root) : u.parsed.name.text = v.parsed.name.text := by
   by_cases q : (Names.collect g).qualifiedTypes
@@ -40,11 +40,8 @@ private theorem same_owner (a : u ∈ g.modules) (b : v ∈ g.modules)
   cases this
   rfl
 
-theorem Identifiers.resolved (ids : Identifiers g) (u_ : u ∈ g.modules) (d_ : d ∈ u.parsed.declarations)
-    (v_ : v ∈ g.modules) (e_ : e ∈ v.parsed.declarations) (eq : resolvedName g u d = resolvedName g v e) :
-    u.parsed.name.text = v.parsed.name.text ∧ d.name.text = e.name.text := by
-  have x := ids.simple _ u_ _ d_
-  have y := ids.simple _ v_ _ e_
+theorem resolved_simple (u_ : u ∈ g.modules) (v_ : v ∈ g.modules) (x : Simple d.name.text) (y : Simple e.name.text)
+    (eq : resolvedName g u d = resolvedName g v e) : u.parsed.name.text = v.parsed.name.text ∧ d.name.text = e.name.text := by
   rcases form (g := g) (u := u) x with a|⟨a,ar⟩ <;>
     rcases form (g := g) (u := v) y with b|⟨b,br⟩ <;> rw [a,b] at eq
   · exact Symbols.dotted_inj x.2 y.2 eq
@@ -52,18 +49,40 @@ theorem Identifiers.resolved (ids : Identifiers g) (u_ : u ∈ g.modules) (d_ : 
   · exact (x.2 (by rw [eq]; simp)).elim
   · exact ⟨same_owner u_ v_ ar br,eq⟩
 
-theorem Identifiers.clear (ids : Identifiers g) (hu : u ∈ g.modules) (hd : d ∈ u.parsed.declarations) :
-    Plain (resolvedName g u d) := by
-  have a := ids.simple _ hu _ hd
+theorem Identifiers.resolved (ids : Identifiers g) (u_ : u ∈ g.modules) (d_ : d ∈ u.parsed.declarations)
+    (v_ : v ∈ g.modules) (e_ : e ∈ v.parsed.declarations) (eq : resolvedName g u d = resolvedName g v e) :
+    u.parsed.name.text = v.parsed.name.text ∧ d.name.text = e.name.text :=
+  resolved_simple u_ v_ (ids.simple _ u_ _ d_) (ids.simple _ v_ _ e_) eq
+
+theorem simple_clear (p : Plain u.parsed.name.text) (a : Simple d.name.text) : Plain (resolvedName g u d) := by
   rcases form (g := g) (u := u) a with eq|⟨eq,_⟩ <;> rw [eq]
-  · simp [Plain]; exact ⟨ids.plain _ hu,a.1⟩
+  · simp [Plain]; exact ⟨p,a.1⟩
   · exact a.1
 
-private theorem local_keys (ids : Identifiers g) (hu : u ∈ g.modules) : (unitKeys g u).Nodup := by
+theorem Identifiers.clear (ids : Identifiers g) (hu : u ∈ g.modules) (hd : d ∈ u.parsed.declarations) :
+    Plain (resolvedName g u d) :=
+  simple_clear (ids.plain _ hu) (ids.simple _ hu _ hd)
+
+def Distinguishes (g : ModuleGraph) :=
+  ∀ u ∈ g.modules, ∀ d ∈ u.parsed.declarations, ∀ v ∈ g.modules, ∀ e ∈ v.parsed.declarations,
+    resolvedName g u d = resolvedName g v e → u.parsed.name.text = v.parsed.name.text ∧ d.name.text = e.name.text
+
+private theorem local_keys (resolve : Distinguishes g) (hu : u ∈ g.modules) (distinct : (labels u.parsed.declarations).Nodup) : (unitKeys g u).Nodup := by
   apply List.pairwise_map.mpr
-  apply List.Pairwise.imp_of_mem _ (List.pairwise_map.mp (ids.distinct _ hu))
+  apply List.Pairwise.imp_of_mem _ (List.pairwise_map.mp distinct)
   intro _ _ a b apart eq
-  exact apart (ids.resolved hu (Array.mem_toList.mp a) hu (Array.mem_toList.mp b) eq).2
+  exact apart (resolve _ hu _ (Array.mem_toList.mp a) _ hu _ (Array.mem_toList.mp b) eq).2
+
+theorem unique_keys (resolve : Distinguishes g) (owners : (ViveProofs.Parser.Capture.names g.modules).Nodup)
+    (distinct : ∀ u ∈ g.modules, (labels u.parsed.declarations).Nodup) : (keys g).Nodup := by
+  apply List.pairwise_flatMap.mpr
+  refine ⟨fun _ mem => local_keys resolve (Array.mem_toList.mp mem) (distinct _ (Array.mem_toList.mp mem)),?_⟩
+  apply List.Pairwise.imp_of_mem _ (List.pairwise_map.mp owners)
+  intro _ _ a b apart _ left _ right eq
+  obtain ⟨_,d,rfl⟩ := List.mem_map.mp left
+  obtain ⟨_,e,rfl⟩ := List.mem_map.mp right
+  exact apart (resolve _ (Array.mem_toList.mp a) _ (Array.mem_toList.mp d)
+    _ (Array.mem_toList.mp b) _ (Array.mem_toList.mp e) eq).1
 
 theorem Identifiers.keys (ids : Identifiers g) : DistinctNames (keys g) := by
   constructor
@@ -71,13 +90,6 @@ theorem Identifiers.keys (ids : Identifiers g) : DistinctNames (keys g) := by
     obtain ⟨u,member,here⟩ := List.mem_flatMap.mp mem
     obtain ⟨d,hit,rfl⟩ := List.mem_map.mp here
     exact ids.clear (Array.mem_toList.mp member) (Array.mem_toList.mp hit)
-  apply List.pairwise_flatMap.mpr
-  refine ⟨fun _ mem => local_keys ids (Array.mem_toList.mp mem),?_⟩
-  apply List.Pairwise.imp_of_mem _ (List.pairwise_map.mp ids.modules)
-  intro _ _ a b apart _ left _ right eq
-  obtain ⟨_,d,rfl⟩ := List.mem_map.mp left
-  obtain ⟨_,e,rfl⟩ := List.mem_map.mp right
-  exact apart (ids.resolved (Array.mem_toList.mp a) (Array.mem_toList.mp d)
-    (Array.mem_toList.mp b) (Array.mem_toList.mp e) eq).1
+  exact unique_keys (fun _ a _ b _ c _ d => ids.resolved a b c d) ids.modules ids.distinct
 
 end ViveProofs.Effects.Link

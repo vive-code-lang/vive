@@ -13,29 +13,30 @@ theorem host (kind : HostView.Kind) : fromJson? (toJson kind) = .ok kind := by
   cases kind <;> try rfl
   rename_i e; cases e <;> rfl
 
-private theorem unary (f : Ty → Ty) (h : decode (write x) = some x) : (decode (write x)).map f = some (f x) := by
+private theorem unary (f : Ty → Ty) (h : reader.decode (write x) = some x) : (reader.decode (write x)).map f = some (f x) := by
   rw [h]; rfl
 
 private theorem structure_ [FromJson α] [ToJson α] (f : α → Ty) (h : fromJson? (toJson x) = .ok x) :
     ((fromJson? (toJson x)).toOption).map f = some (f x) := by rw [h]; rfl
 
 set_option maxRecDepth 2048 in
-private theorem decoded (ty : Ty) : decode (write ty) = some ty := by
-  induction ty using Ty.rec (motive_2 := fun ts => (writeArgs ts).mapM decode = some ts)
+private theorem decoded (ty : Ty) : reader.decode (write ty) = some ty := by
+  induction ty using Ty.rec (motive_2 := fun ts => (ts.map write).mapM reader.decode = some ts)
   case nil => rfl
-  case cons t ts ht hs => rw [writeArgs,List.mapM_cons,ht,hs]; rfl
-  all_goals rw [decode,write]
+  case cons t ts ht hs => rw [List.map_cons,List.mapM_cons,ht,hs]; rfl
+  all_goals rw [Vive.Compiler.Package.TreeCodec.Reader.decode,write]
   case integer d => exact structure_ Ty.integer (domain d)
   case host k => exact structure_ Ty.host (host k)
   case fp p => cases p <;> rfl
   case array n t ih =>
-    change ((decode (write t)) >>= fun x => some (Ty.array n x)) = _
+    change ((reader.decode (write t)) >>= fun x => some (Ty.array n x)) = _
     rw [ih]; rfl
   case view w t ih =>
-    change ((decode (write t)) >>= fun x => some (Ty.view w x)) = _
+    change ((reader.decode (write t)) >>= fun x => some (Ty.view w x)) = _
     rw [ih]; rfl
   case named n ts ih =>
-    change (((writeArgs ts).attach.mapM fun c => decode c.val) >>= fun xs => some (Ty.named n xs)) = _
+    rw [List.map_toArray,List.attach_map_val]
+    change (((ts.map write).attach.mapM fun c => reader.decode c.val) >>= fun xs => some (Ty.named n xs)) = _
     rw [Reference.ObjectCodec.attached,ih]; rfl
   case cell t ih => exact unary Ty.cell ih
   case buf t ih => exact unary Ty.buf ih
@@ -48,8 +49,8 @@ private theorem decoded (ty : Ty) : decode (write ty) = some ty := by
   all_goals rfl
 
 theorem type_roundtrip (t : Ty) : fromJson? (toJson t) = .ok t := by
-  change read (write t) = _
-  rw [Vive.Compiler.Package.TypeCodec.read,decoded]
+  change reader.read (write t) = _
+  rw [Vive.Compiler.Package.TreeCodec.Reader.read,decoded]
 
 theorem type_present (t : Ty) : toJson t ≠ Json.null := by
   change write t ≠ Json.null

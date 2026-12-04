@@ -7,6 +7,7 @@ import ViveProofs.Renderer.Views.ABI.Linked
 import ViveProofs.Renderer.Views.Tiling.Visits
 import ViveProofs.Renderer.Views.Paint
 import ViveProofs.Renderer.Views.Scan.Order
+import ViveProofs.Renderer.Views.Forever
 import ViveProofs.Renderer.Views.Document
 import ViveProofs.Renderer.Views.Providers
 import ViveProofs.Renderer.Views.Services.UTF8
@@ -26,6 +27,10 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     mixed word and byte workers. It supports scalar arithmetic,
     branches, length reads, guarded or proven in-bounds fields in all
     11 byte layouts, whole operands and scoped windows.
+    A single masked assignment can implement two literal arms of a
+    comparison. The optimizer replays the chosen arm to its join,
+    and the word proof evaluates the parsed C mask. A [word move](Views/Group/Scalars.lean)
+    transfers the source value and vacates its logical slot.
     [Demand validation](../Optimization/BitDemand.lean) checks each shortened
     read against the bits observed across both local and call exits.
     The call parser interprets
@@ -38,6 +43,10 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     array objects. [Range dispatch](Views/Group/Dispatch.lean)
     reads each entry test and follows the selected worker, using
     its tested bounds to justify unchecked accesses on backedges.
+    [Lexical loop scopes](Views/Forever.lean) connect every
+    `continue` to its enclosing unconditional loop. The source
+    validation follows the physical label used by each call and
+    its status-dependent destinations throughout those loops.
     [Inside a worker](Views/Group/Bounded.lean), comparisons of the
     remaining trips with the remaining bytes establish the exact
     extent assumptions for a bounded copy. Every incoming edge

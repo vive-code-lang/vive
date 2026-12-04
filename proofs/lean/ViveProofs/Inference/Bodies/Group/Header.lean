@@ -41,7 +41,7 @@ structure ReadyGroup (allowed : Token → Prop) (q : Problem) : Prop where
   empty : q.pending.isEmpty
 
 theorem ReadyGroup.after (ctx : ReadyGroup allowed q) (h : Change q z cs phase) : ReadyGroup allowed z :=
-  ⟨ctx.inputs.after h,h.same.pending.symm ▸ ctx.empty⟩
+  ⟨ctx.inputs.after h,h.same.settled.symm ▸ ctx.empty⟩
 
 def initial (w : World) : World :=
   { locals := fun _ => none

@@ -109,14 +109,14 @@ def Ty.subst (t : Ty) (bindings : List (String × Ty)) : Ty := match t with
   | .slice e => .slice (e.subst bindings)
   | s => s
 
-partial def Ty.spelling : Ty → String
+def Ty.spelling : Ty → String
   | .boolean => "bool" | .host h => h.spelling
   | .integer d => d.spelling
   | .fp p => p.spelling
   | .word => "word" | .octet => "u8" | .owner => "owner" | .span => "span"
   | .bytes => "bytes" | .mutbytes => "mutbytes" | .var n => n
   | .named n [] => n
-  | .named n args => n ++ "<" ++ String.intercalate "," (args.map Ty.spelling) ++ ">"
+  | .named n args => n ++ "<" ++ String.intercalate "," (args.map fun t => t.spelling) ++ ">"
   | .view w e => (if w then "mutview" else "view") ++ "<" ++ e.spelling ++ ">"
   | .array n e => s!"array<{e.spelling},{n}>"
   | .destinations e => "destinations<" ++ e.spelling ++ ">"

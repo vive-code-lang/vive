@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Effects.Package.Manifest.Windows
+import ViveProofs.Effects.Link.Headings
 
 /-! The source forwarding syntax has no authored grant. Both the
     ordinary and mixed readers produce that form from the actual
@@ -56,23 +57,27 @@ private theorem unmarked (read : Call completeBodies pub idx role s f t) : Bare 
     | terminator _ => cases sig; simp [Bare]
     | provider => simp [Bare]
 
-private def Unmarked : DeclValue → Prop
-  | .function f => Bare f
+private def Decoded : DeclValue → Prop
+  | .function f => Bare f ∧ Mask (mask f.effects)
   | _ => True
 
-private theorem unmarked_body (body : Body completeBodies path role pub idx s v t) : Unmarked v.2.1 := by
+private theorem unmarked_body (body : Body completeBodies path role pub idx s v t) : Decoded v.2.1 := by
   cases body with
-  | nominal _ _ decl => cases decl <;> rename_i form <;> cases form <;> simp [Unmarked]
-  | implementation _ decl => cases decl; simp [Unmarked]
-  | projection _ decl => cases decl; simp [Unmarked]
-  | frame _ decl => cases decl; simp [Unmarked,ViveProofs.Parser.Frames.project,Bare]
-  | callable _ _ read => exact unmarked read
+  | nominal _ _ decl => cases decl <;> rename_i form <;> cases form <;> simp [Decoded]
+  | implementation _ decl => cases decl; simp [Decoded]
+  | projection _ decl => cases decl; simp [Decoded]
+  | frame _ decl => cases decl; simp [Decoded,ViveProofs.Parser.Frames.project,Bare,Mask,mask]
+  | callable _ _ read => exact ⟨unmarked read,Effects.Link.call_mask read⟩
 
-theorem unannotated (read : Manifest.Read body file path text u) (mem : d ∈ u.declarations) (decl : d.value = .function f) : Bare f := by
-  have clean : Unmarked d.value := by
+theorem parsed_form (read : Manifest.Read body file path text u) (mem : d ∈ u.declarations) (decl : d.value = .function f) :
+    Bare f ∧ Mask (mask f.effects) := by
+  have clean : Decoded d.value := by
     obtain ⟨_,_,_,_,it⟩ := item read mem
     exact unmarked_body it
   rw [decl] at clean
   exact clean
+
+theorem unannotated (read : Manifest.Read body file path text u) (mem : d ∈ u.declarations) (decl : d.value = .function f) :
+    Bare f := (parsed_form read mem decl).1
 
 end ViveProofs.Effects.Package.Grants

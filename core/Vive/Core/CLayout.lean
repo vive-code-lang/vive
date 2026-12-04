@@ -106,15 +106,19 @@ private def Layout.allocatorBindings (l : Layout) : List String :=
       "{ " ++ s!"(void){v}n; (void){v}a; {a.release}({v}); " ++ "}",
      s!"static const vv_storage_allocator {pool} = " ++ "{" ++ a.allocate ++ ", " ++ pool ++ "_release};"]
 
+/-- The types for which this layout emits named destructor helpers. -/
+def Layout.dropTypes (l : Layout) (p : Checked) :=
+  l.types.filter fun t => match t with
+    | .array .. | .named .. | .cell _ | .buf _ | .slots _ | .compact _ => (t.dropParams p.records).isSome && (l.hostBinding t).isNone
+    | _ => false
+
 def Layout.emit (l : Layout) (p : Checked) : Result String := do
   let declarations ← l.types.filterMapM fun t => match t with
     | .array .. => return some (← objectDeclaration p l t)
     | .named .. => return some (← emitRecord p l t)
     | .ref e => return some ("typedef const " ++ l.ctype e ++ " *" ++ l.ctype t ++ ";")
     | _ => return none
-  let dropTypes := l.types.filter fun t => match t with
-    | .array .. | .named .. | .cell _ | .buf _ | .slots _ | .compact _ => (t.dropParams p.records).isSome && (l.hostBinding t).isNone
-    | _ => false
+  let dropTypes := l.dropTypes p
   let prototypes := if l.recursiveDrops then dropTypes.map (fun t => dropSignature l t ++ ";") else []
   let plans ← RecursiveDrop.plans p l dropTypes
   let walk := RecursiveDrop.emit l plans

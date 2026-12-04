@@ -16,6 +16,7 @@ structure Bound (d : Document) (fn : CheckedFunction) (at_ : Pos) (s : Symbol) w
   token : Token
   type : Vive.Surface.Ty
   located : line ≠ 0
+  separate : token.toSite.key ≠ fn.decl.name.toSite.key
   binding : fn.origins[(line,column)]? = some token
   typed : fn.bindings[(line,column)]? = some type
   site : d.pos line column = at_
@@ -35,10 +36,11 @@ theorem scalarLocals {i : Index} {p : Pos} (hit : (i.scalarLocals fs).uses[p]? =
   refine origin (lookup p sym) applied ?_
   rintro ⟨⟨line,column⟩,token⟩ has idx part
   simp only [Id.run] at part
-  by_cases zero : line = 0
-  · simp only [zero,beq_self_eq_true,↓reduceIte] at part
+  by_cases ignored : line = 0 ∨ token.toSite.key = fn.decl.name.toSite.key
+  · simp only [Bool.or_eq_true,beq_iff_eq,ignored,↓reduceIte] at part
     exact .inl part
-  simp only [beq_iff_eq,zero,↓reduceIte] at part
+  simp only [Bool.or_eq_true,beq_iff_eq,ignored,↓reduceIte] at part
+  obtain ⟨zero,separate⟩ := not_or.mp ignored
   cases ty : fn.bindings[(line,column)]? <;> rw [ty] at part
   · exact .inl part
   · rename_i t
@@ -49,7 +51,7 @@ theorem scalarLocals {i : Index} {p : Pos} (hit : (i.scalarLocals fs).uses[p]? =
       · exact .inl old
       · cases eq
         exact .inr ⟨fn,Array.mem_toList.mp mem,
-          ⟨⟨line,column,token,t,zero,Std.HashMap.mem_toList_iff_getElem?_eq_some.mp has,ty,pos,rfl,rfl,rfl,rfl⟩⟩⟩
+          ⟨⟨line,column,token,t,zero,separate,Std.HashMap.mem_toList_iff_getElem?_eq_some.mp has,ty,pos,rfl,rfl,rfl,rfl⟩⟩⟩
 
 
 end Navigation

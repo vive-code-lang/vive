@@ -26,6 +26,7 @@ structure Destructor where
   deriving DecidableEq, Repr
 
 structure Catalog where
+  observed : Bool := true
   types : Types := []
   cleanup : List Destructor := []
   searches : List Views.Search.Kernel := []

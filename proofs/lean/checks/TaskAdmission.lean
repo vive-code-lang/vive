@@ -113,6 +113,70 @@ run_cmd
   let n ← IO.ofExcept choices
   Lean.logInfo m!"Two calls to the same helper have exactly four hosted results and a sharp deadline of {n.val} turns."
 
+private def revisited := repeated ++ "
+pub loop(n:Word)->Word !{spawn} {
+  i:=Word(0);
+  value:=Word(0);
+  while i<n {
+    value=value*2+bit(i);
+    i=i+1;
+  }
+  return value;
+}
+"
+
+private def looped := Vive.Compiler.Correspondence.Lexical.resolveText revisited
+
+private def planned := [true,false,true]
+
+private def Computed (packet : Option (List UInt64)) :=
+  ∃ (c : Dynamic.Text revisited "loop") (ticks : List Nat) (slots : Slots) (final : Memory),
+    Dynamic.History.Observed (c.engine Hosted.closed {} policy () [.word 3] memory) ticks planned (.returned packet.isSome slots) final ∧
+      Vive.Compiler.Correspondence.Lexical.emitted 1 (Vive.Compiler.Correspondence.Lexical.resultWidth c.proc) packet slots
+
+private def range_ : List (Option (List UInt64)) := (List.range 8).map fun i => some [i.toUInt64]
+
+private def Enumerated := ∀ v, v ∈ range_ ↔
+  ∃ n, HostResult (Vive.Compiler.fromSource revisited) "loop" policy Hosted.closed {} () [.word 3] memory v n
+
+private def Limit (n : Nat) :=
+  ∃ c : Dynamic.Text revisited "loop", Dynamic.Deadline.Budget (c.engine Hosted.closed {} policy () [.word 3] memory) n
+
+private def enumerate (c : Dynamic.Text revisited "loop") (free : c.unrestricted) : Result {n // Enumerated ∧ Limit n} := do
+  match read : Dynamic.Enumeration.collect looped "loop" policy [.word 3] memory 100 with
+  | none => throw "the decision tree is incomplete"
+  | some rows =>
+    if eq : Dynamic.Enumeration.values rows = range_ then
+      have all : Enumerated := fun _ => by
+        rw [←eq]
+        exact Dynamic.Enumeration.packets c (c.any_memory free) read
+      let session := c.engine Hosted.closed {} policy () [.word 3] memory
+      match time : Dynamic.Deadline.measure session (Dynamic.Deadline.cases_ rows) (List.range 500) with
+      | none => throw "the scheduling probe is shorter than the deadline"
+      | some k => return ⟨k,all,c,((Dynamic.Deadline.table_iff c (c.any_memory free) read).mp time).1⟩
+    throw "unexpected lexical decision tree"
+
+private def dynamic : Result {n // Computed (some [5]) ∧ Enumerated ∧ Limit n} := do
+  let c ← Dynamic.certifyText revisited "loop"
+  if free : c.unrestricted then
+    match read : Dynamic.History.evaluate looped "loop" policy [.word 3] memory planned 100 with
+    | some (_log,packet,final,[]) =>
+      if eq : packet = some [5] then
+        have sent : Dynamic.History.Supplied looped "loop" policy [.word 3] memory planned (some [5]) final :=
+          Dynamic.History.evaluated_iff.mp ⟨_,_,eq ▸ read⟩
+        have report := (Dynamic.History.reports_iff (d := Hosted.closed) (cfg := {}) (h := ()) c (c.any_memory free)).mp sent
+        let all ← enumerate c free
+        return ⟨all.val,by
+          obtain ⟨_,ts,slots,seen_,fields,_⟩ := report
+          exact ⟨⟨c,ts,slots,final,seen_,fields⟩,all.property⟩⟩
+      throw "unexpected result of three launches"
+    | _ => throw "expected three launch requests"
+  throw "unexpected interference requirements"
+
+run_cmd
+  let bound ← IO.ofExcept dynamic
+  Lean.logInfo m!"Three visits to one launch site yield exactly 0 through 7 with a sharp deadline of {bound.val} turns. Grants true, false, true yield 5."
+
 open Vive Vive.Compiler ViveProofs.Expressions ViveProofs.Scheduling in
 run_cmd
   let mod := "task_projection"
@@ -127,6 +191,13 @@ run_cmd
   let units := [admitted.product.image]
 
   let key := t.key mod "run"
+  let stream ← IO.ofExcept (Manifest.streams t units key)
+  if free : stream.unrestricted then
+    have _ : ∀ args m packet final, t.accepts key args →
+        (ViveProofs.Scheduling.Admission.Dynamic.Produces t.read key policy args m packet final ↔
+          HostResult (Vive.Compiler.Package.link units) key policy Hosted.closed {} () args m packet final) :=
+      fun _ _ _ _ valid => Manifest.successive stream valid (stream.workers.any_memory free)
+  else throwError "unexpected input separation requirement"
   let c ← IO.ofExcept (Manifest.tasks t units key)
   if free : c.unrestricted then
     have _ : ∀ args m packet final, t.accepts key args →

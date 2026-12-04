@@ -87,4 +87,38 @@ theorem refinements_exec (hd : Representable d) (fit : InRange d.rep n)
   cases (Native.Integer.lowerTest? d).any (n < ·) <;>
     cases (Native.Integer.upperTest? d).any (· < n) <;> rfl
 
+/-- A conversion only compares endpoints supplied by its destination.
+    The two intervals need not intersect. -/
+theorem source_tests (p : Native.Integer.CheckedPlan) (hd : Representable p.dst)
+    (hx : Eval (s.lookup addr) x (.fixed p.src) a) (ha : InRange p.src a) :
+    execute addr (Native.ScalarC.refinements p.sourceDomain no x) k s =
+      if p.dst.lo ≤ a ∧ a ≤ p.dst.hi then k s else some ⟨no,s.store⟩ := by
+  let d := p.sourceDomain
+  have lower (n : Int) (h : n ∈ Native.Integer.lowerTest? d) : InRange p.dst.rep n := by
+    simp only [Native.Integer.lowerTest?,d,Native.Integer.CheckedPlan.sourceDomain,beq_iff_eq] at h
+    split at h
+    · contradiction
+    · have eq := Option.some.inj h
+      unfold InRange Representable at *
+      omega
+  have upper (n : Int) (h : n ∈ Native.Integer.upperTest? d) : InRange p.dst.rep n := by
+    simp only [Native.Integer.upperTest?,d,Native.Integer.CheckedPlan.sourceDomain,beq_iff_eq] at h
+    split at h
+    · contradiction
+    · have eq := Option.some.inj h
+      unfold InRange Representable at *
+      omega
+  have low := fun n seen => eval_lower hx ha (lower n seen)
+  have high := fun n seen => eval_upper hx ha (upper n seen)
+  have cover : d.lo ≤ a ∧ a ≤ d.hi ↔ p.dst.lo ≤ a ∧ a ≤ p.dst.hi := by
+    simp only [d,Native.Integer.CheckedPlan.sourceDomain]
+    unfold InRange at ha
+    omega
+  have check := Compiler.finish_value (d := d) ha
+  change execute addr (Native.ScalarC.refinements d no x) k s = _
+  rw [Native.ScalarC.refinements, execute_append, test_exec low, test_exec high]
+  simp only [Compiler.finish,checked,cover] at check
+  cases h₁ : (Native.Integer.lowerTest? d).any (a < ·) <;>
+    cases h₂ : (Native.Integer.upperTest? d).any (· < a) <;>
+    by_cases ok : p.dst.lo ≤ a ∧ a ≤ p.dst.hi <;> simp [h₁,h₂,ok,Compiler.outcome] at check ⊢
 end ViveProofs.Renderer
