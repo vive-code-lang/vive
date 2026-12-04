@@ -75,6 +75,33 @@ end
         assert result.returncode and "'work' expects 1 arguments" in result.stderr, result
 
 
+def worker_grants(path):
+    vive = TOOLS / "vive"
+    source = """import channel
+import transaction
+proc send in @tx @txn:fresh ok @tx @txn:fresh err @tx @txn:fresh
+  return ok
+end
+proc receive in @rx ok @rx err @rx
+  return ok
+end
+proc probe in @tx @rx @txn:fresh ok @tx @rx @txn:fresh err @tx @rx @txn:fresh
+  parallel {arms} -> done bad bad bad bad
+done: return ok
+bad: return err
+end
+"""
+    # Naming one arm's endpoint leaves other grants inferred from the signatures.
+    path.write_text(source.format(arms="send | receive @rx"))
+    run(vive, "check", path)
+    for arms, error in (("send @rx | receive", "parallel grant '@rx' disagrees"),
+                        ("send | receive @txn:right", "parallel grant '@txn:right' disagrees"),
+                        ("send @tx | receive @tx", "endpoint is named twice")):
+        path.write_text(source.format(arms=arms))
+        result = subprocess.run([vive, "check", path], capture_output=True, text=True)
+        assert result.returncode and error in result.stderr, result
+
+
 def main():
     vive, native = TOOLS / "vive", TOOLS / "nativeC"
     run(vive, "check-exe", ROOT)
@@ -90,6 +117,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         worker_cuts(work / "cuts.vive")
+        worker_grants(work / "grants.vive")
         cc = os.environ.get("CC", "cc")
         flags = ["-O2", "-std=c11", "-pthread", "-I", CORE / "runtime"]
         runtime = CORE / "runtime/runtime.c"

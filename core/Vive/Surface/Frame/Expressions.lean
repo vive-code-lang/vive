@@ -739,20 +739,20 @@ private def windowActual (eval : Expr → Compile String) (root : String) (first
     bounds := bounds.push bound
   return (root ++ "[" ++ bounds[0]! ++ "," ++ bounds[1]! ++ "]",saved)
 
-private def sharedArray? (e : Expr) (formal : String) (index : Expr → Compile String) : Compile (Option String) := do
+private def sharedSequence? (e : Expr) (formal : String) (index : Expr → Compile String) : Compile (Option String) := do
   unless (e matches .field .. | .index ..) &&
       ((← get).calls.storageType? formal).any (fun dst => dst matches .bytes | .view false _ | .slice _) do
     return none
   let shapes := (← get).shapes
-  let array := fun ty => (shapes.indexed? ty).any (·.1 == "array")
+  let sequence := fun ty => (shapes.indexed? ty).any fun (kind,_) => kind == "array" || kind == "buffer"
   if (placePath e).isSome then
     let place ← resolvePlace (e.site.token "") e
     let path := String.intercalate "." (place.root :: place.fields)
-    unless (← placeType path).any array do return none
+    unless (← placeType path).any sequence do return none
     captureUse place.root .read
     return some path
   let some path ← indexedPath? e | return none
-  unless array path.ty && !path.steps[0]?.any (·.kind == "view") &&
+  unless sequence path.ty && !path.steps[0]?.any (·.kind == "view") &&
       !(path.steps.extract 1 path.steps.size).any (mayEdit ·.index) do return none
   let (place,_) ← residentPlace e path index
   return some (String.intercalate "." (place.root :: place.fields))
@@ -1041,7 +1041,7 @@ mutual
   private partial def input (e : Expr) (ty : Option String) : Compile String := do
     if ty == some "word" then return ← word e
     if let some t := ty then
-      if let some path ← sharedArray? e t (word ·) then return path
+      if let some path ← sharedSequence? e t (word ·) then return path
       if (← isFloatType t) && decimalOnly e then
         return ← value e (some (← freshSlot t))
       if (← isFixedInteger t) && !(e matches .name _) then return ← value e (some (← freshSlot t))
@@ -1084,7 +1084,7 @@ mutual
           unless (← get).cursor.logicalFrame && (mode.isEmpty || mode == "edit") do
             problem (site.token "[") "expected a window argument with offset and count"
           discard <| callInputPlace? t callee f a.site arg mode
-          let name ← if let some path ← sharedArray? root (f.type.getD "") (word ·) then pure path else do
+          let name ← if let some path ← sharedSequence? root (f.type.getD "") (word ·) then pure path else do
             let place ← resolvePlace (site.token "[") root
             captureUse place.root (callee.mode f)
             pure (String.intercalate "." (place.root :: place.fields))

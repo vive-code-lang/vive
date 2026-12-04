@@ -103,6 +103,7 @@ run_cmd
   let some (origin,_) := src.texts.find? (fun t => t.1.endsWith "/utf8.vive")
     | throwError "missing text construction module"
   discard <| IO.ofExcept (TextViews.owned lib origin)
+  discard <| IO.ofExcept (Characters.certify lib)
   let query ← IO.ofExcept (lib.query "utf8_str_get")
   let c ← IO.ofExcept (Closed.certify (← IO.ofExcept (select query)))
   let bytes := Vive.Core.Reference.Value.buffer 8 #[.octet 32,.octet 0xc3,.octet 0xa9,.octet 10]
