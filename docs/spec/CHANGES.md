@@ -6839,3 +6839,5 @@ Interface review at `5ca67f8e672f57f735502c6964eab7e04b3e9bd9`: Reviewed VC-013 
 Interface review at `a37a906baced4eec7b3cb42b84fb185558153ed9`: Reviewed VC-013 and VC-017 for retained stores in inline calls, shared disposer identity, placement of private workers and fixed-size argument checks. Calls with dynamic extents retain their shared endpoints.
 
 Interface review at `2b62be390e1e064bda39f1236b70d0432863b2c3`: Reviewed VC-005, VC-012, VC-013 and VC-017 for typed buffer loans, nested resident edits, native method modes, owner bindings and shared results on both ordinary exits and faults.
+
+Interface review at `6bbec682ae7b95e7b30caf89d279b0d7b92e7180`: Reviewed VC-005, VC-013 and VC-017 for shared inline projections, synchronous store edits, nested faults and package disposer identity.

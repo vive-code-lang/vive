@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "2b62be390e1e064bda39f1236b70d0432863b2c3",
+  "reviewed_commit": "6bbec682ae7b95e7b30caf89d279b0d7b92e7180",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18682,5 +18682,5 @@
       "path": "core/Vive/Compiler/Correspondence/Framed/EditCall/Relay.lean"
     }
   ],
-  "review_reason": "Reviewed VC-005, VC-012, VC-013 and VC-017 for typed buffer loans, nested resident edits, native method modes, owner bindings and shared results on both ordinary exits and faults."
+  "review_reason": "Reviewed VC-005, VC-013 and VC-017 for shared inline projections, synchronous store edits, nested faults and package disposer identity."
 }
