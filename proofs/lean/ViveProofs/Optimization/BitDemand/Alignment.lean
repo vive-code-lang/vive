@@ -20,16 +20,6 @@ structure Aligned (need : Need) (s t : Slots) : Prop where
   size : s.size = t.size
   cell : ∀ i : Nat, CellBits (need i) s[i]?.join t[i]?.join
 
-theorem Within.refl : Within m m := by simp [Within]
-
-theorem Within.total : Within m all := by change m &&& -1 = m; simp
-
-theorem Within.left : Within m (m ||| n) := by
-  apply ext; intro i _; simp; exact Or.inl
-
-theorem Within.right : Within n (m ||| n) := by
-  apply ext; intro i _; simp; exact Or.inr
-
 theorem supports_all {row : Row} (ok : supports row d) (i : Nat) : Within (d i) (row.need i) := by
   by_cases h : i < row.size
   · exact ok i (List.mem_range.mpr h)

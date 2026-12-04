@@ -50,15 +50,17 @@ private theorem gate (seen : q.code[pc]? = some (.step .joinStart y n)) : Parall
   simp only [Parallel.gates,yes,Bool.not_true,Bool.false_eq_true,↓reduceIte]
   exact List.mem_filterMap.mpr ⟨(.step .joinStart y n,pc),List.mem_zipIdx_iff_getElem?.mpr (by simpa using seen),rfl⟩
 
-theorem Inference.workers_enabled (r : Inference p instances seeds table) (proc : q ∈ p.procs)
-    (need : Parallel.hasGate q ∨ (q.decl.foreignMode == .transport)) : r.workers.isSome := by
-  have enabled : hasWorkers p := List.any_eq_true.mpr ⟨q,proc,by rcases need with h | h <;> simp [h]⟩
+theorem Inference.workers_present (r : Inference p instances seeds table) (enabled : hasWorkers p) : r.workers.isSome := by
   have check_ := r.restrictions
   unfold workerRestrictions at check_
   simp only [enabled,Bool.true_or,if_true] at check_
   cases h : p.callRestrictions instances .concurrent <;> rw [h] at check_
   · contradiction
   rw [←Except.ok.inj check_]; rfl
+
+theorem Inference.workers_enabled (r : Inference p instances seeds table) (proc : q ∈ p.procs)
+    (need : Parallel.hasGate q ∨ (q.decl.foreignMode == .transport)) : r.workers.isSome :=
+  r.workers_present (List.any_eq_true.mpr ⟨q,proc,by rcases need with h | h <;> simp [h]⟩)
 
 theorem Inference.parallel (r : Inference p instances seeds table) (proc : q ∈ p.procs)
     (need : Parallel.hasGate q ∨ (q.decl.foreignMode == .transport)) :
@@ -157,6 +159,13 @@ private theorem submitted {pcs : List Nat} (ran : pcs.foldlM (collect p q) acc =
     obtain ⟨inc,here⟩ := join (plan := plan) one
     obtain ⟨later,there⟩ := ih more
     exact ⟨fun _ h => later (inc h),List.forall_mem_cons.mpr ⟨here.more later,there⟩⟩
+
+/-- Capturing worker arguments retains each restriction supplied by a call site. -/
+theorem restrictions_included (ok : Parallel.requirements p q = .ok uses) : Parallel.restrictions q ⊆ uses := by
+  rw [requirement_fold] at ok
+  obtain ⟨_,run,final⟩ := Result.bind_ok ok
+  cases Except.ok.inj final
+  exact fun _ mem => List.mem_append_right _ (List.mem_reverse.mpr ((submitted (plan := {}) run).1 mem))
 
 theorem Inference.captures (r : Inference p instances seeds table) (proc : q ∈ p.procs)
     (read_ : q.code[pc]? = some (.step .joinStart y n)) (used : d ∈ Typing.captures (Typing.env p q.decl plan) q pc) :

@@ -1,0 +1,176 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Decisions
+
+/-! Interpret a path through several indexed containers. For a
+    view the next subscript consumes a projected view. For a
+    resident it consumes a loan of the enclosing element or field.
+    Release each loan after its last use in reverse order. -/
+namespace Vive.Compiler.Correspondence.Framed
+open Surface (Site Expr)
+
+private def borrowCell (site : Site) (step : Subscript) (place index : String) : Read String := do
+  let loan ← temporary ("ref<" ++ step.element ++ ">")
+  let get_ := if step.kind == "buffer" then "buffer.borrow" else step.kind ++ ".get"
+  effect site get_ [loan, place, index] .propagate
+  return loan
+
+/-- Copy the selected cell. A slice of byte views lends the descriptor
+    itself, whereas a storage element needs a short-lived reference. -/
+def publishCell (site : Site) (step : Subscript) (place index dst : String) (borrowed : Bool) : Read String := do
+  match step.kind,step.element with
+  | "view",_ =>
+    let key ← checkpoint site
+    effect site "view.read" [dst,place,index] .propagate
+    return key
+  | "slice","bytes" =>
+    let key ← checkpoint site
+    effect site "slice.get" [dst,place,index] .propagate
+    return key
+  | _,_ =>
+    let loan ← borrowCell site step place index
+    let key ← checkpoint site
+    effect site "dup" [dst,loan]
+    effect site "drop" [loan]
+    if borrowed then effect site "drop" [place]
+    return key
+
+def cell (site : Site) (step : Subscript) (place index dst : String)
+    (borrowed := false) : Read Unit := do
+  discard <| publishCell site step place index dst borrowed
+
+private structure PathArg where
+  expr : Expr
+  position : Read {c : Windows.Coordinate // c.expr = expr}
+
+private def PathArg.reading (e : Expr) (i : Input) : PathArg := ⟨e,do
+  let state ← get
+  let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
+  let first ← checkpoint e.site
+  let index ← i.word
+  let ready ← checkpoint e.site
+  return ⟨⟨e,scope,index,index,first,ready,ready⟩,rfl⟩⟩
+
+private def PathArg.staged (c : Windows.Coordinate) : PathArg := ⟨c.expr,pure ⟨c,rfl⟩⟩
+
+private def reading : (xs : List Expr) → List Input → Core.Result {args : List PathArg // args.map PathArg.expr = xs}
+  | [],[] => .ok ⟨[],rfl⟩
+  | e::es,x::xs => do
+    let rest ← reading es xs
+    return ⟨PathArg.reading e x::rest.val,by simp only [List.map_cons,PathArg.reading,rest.property]⟩
+  | _,_ => .error "missing indexed subscript"
+
+private structure Loaded (args : List PathArg) where
+  coordinates : List Windows.Coordinate
+  written : coordinates.map Windows.Coordinate.expr = args.map PathArg.expr
+  ready : String
+
+private structure Lent where
+  place : String
+  loans : List String
+
+private def Lent.release (x : Lent) (site : Site) : Read Unit := do
+  for loan in x.loans do effect site "drop" [loan]
+
+private inductive Access where
+  | view (write : Bool) (value : String)
+  | resident (dst : String)
+
+private def projectView (site : Site) (write : Bool) (ty root index : String) (fields : List String) : Read Lent := do
+  let child ← temporary ((if write then "mutview<" else "view<") ++ ty ++ ">")
+  effect site "view.project" ([child,root,index] ++ fields) .propagate
+  return ⟨child,[child]⟩
+
+private def lendField (site : Site) (ty root : String) (fields : List String) : Read String := do
+  let dst ← temporary ("ref<" ++ ty ++ ">")
+  effect site "borrow.place" ([dst,root] ++ fields)
+  return dst
+
+private def lend (op : Access) (site : Site) (step : Subscript) (ty root i : String) : Read Lent := do
+  match op with
+  | .view write _ => projectView site write ty root i step.fields
+  | .resident _ =>
+    let loan ← borrowCell site step root i
+    if step.fields.isEmpty then return ⟨loan,[loan]⟩
+    let memberTy ← liftM ((← read).source.environment.shapes.project step.element step.fields)
+    let member ← lendField site memberTy loan step.fields
+    return ⟨member,[member,loan]⟩
+
+private def viewAction (site : Site) (write : Bool) (dst root i : String) : Read String := do
+  let key ← checkpoint site
+  if write then effect site "view.write" [root,i,dst] .propagate
+  else effect site "view.read" [dst,root,i] .propagate
+  return key
+
+private def Access.finish (op : Access) (site : Site) (step : Subscript) (ty root i : String) : Read String := do
+  match op with
+  | .view write dst =>
+    if step.fields.isEmpty then return ← viewAction site write dst root i
+    let child ← projectView site write ty root i step.fields
+    let key ← viewAction site write dst child.place "0"
+    child.release site
+    return key
+  | .resident dst =>
+    let loan ← borrowCell site step root i
+    let key ← checkpoint site
+    if step.fields.isEmpty then effect site "dup" [dst,loan]
+    else effect site "read.place" ([dst,loan] ++ step.fields)
+    effect site "drop" [loan]
+    return key
+
+private def walk (site : Site) (ty : String) (op : Access) (root : String) :
+    List Subscript → (args : List PathArg) → Read (Loaded args)
+  | [step],[arg] => do
+    let v ← arg.position
+    let key ← op.finish site step ty root v.val.saved
+    return ⟨[v.val],by rw [List.map_singleton,List.map_singleton,v.property],key⟩
+  | step::next::steps,arg::args => do
+    let v ← arg.position
+    let loan ← lend op site step next.element root v.val.saved
+    let rest ← walk site ty op loan.place (next::steps) args
+    loan.release site
+    return ⟨v.val::rest.coordinates,by simp only [List.map_cons,v.property,rest.written],rest.ready⟩
+  | _,_ => throw "missing indexed subscript"
+
+def writeView (site : Site) (p : Selected) (item : String) (coords : List Windows.Coordinate) : Read Unit := do
+  discard <| walk site p.ty (.view true item) p.root p.steps.toList (coords.map PathArg.staged)
+
+def Selected.view (p : Selected) := p.steps[0]?.any (·.kind == "view")
+
+private def receiver (site : Site) (p : Selected) : Read Lent := do
+  let root :: fields := p.root.splitOn "." | throw "missing indexed receiver"
+  if p.view || fields.isEmpty then return ⟨p.root,[]⟩
+  let src ← lendField site (← typeOf p.root).get! root fields
+  return ⟨src,[src]⟩
+
+private def route (site : Site) (p : Selected) (inputs : Array Input) (dst : String) :
+    Read {q : Indexed.PathRead // q.path = p.path ∧ q.output = dst} := do
+  let names := (← get).scope.names
+  let positions ← liftM (reading p.path.coordinates inputs.toList)
+  let first ← checkpoint site
+  let root ← receiver site p
+  let op := if p.view then Access.view false dst else .resident dst
+  let row ← walk site p.ty op root.place p.steps.toList positions.val
+  root.release site
+  let query := Indexed.PathRead.mk p.path names row.coordinates (row.written.trans positions.property) dst row.ready first
+  return ⟨query,rfl,rfl⟩
+
+def readPath (site : Site) (p : Selected) (inputs : Array Input) (dst : String) : Read Unit := do
+  let q ← route site p inputs dst
+  modify fun s =>
+    let program := if p.view then {s.program with views := s.program.views.push q.val}
+      else {s.program with residentReads := s.program.residentReads.push q.val}
+    {s with program}
+
+def CapturedPath (view : Bool) (e : Expr) (dst : String) (s : Environment) :=
+  ∃ q ∈ (if view then s.program.views else s.program.residentReads).toList, q.path.rebuild = e ∧ q.output = dst
+
+abbrev CapturedView := CapturedPath true
+
+theorem readPath_recorded (ok : ((readPath site p inputs dst).run ctx).run s = .ok ((),out)) :
+    CapturedPath p.view p.path.rebuild dst out := by
+  obtain ⟨⟨q,_⟩,_,eq⟩ := Core.Result.bind_ok ok
+  cases eq
+  refine ⟨q.val,?_,congrArg PlacePath.rebuild q.property.1,q.property.2⟩
+  cases p.view <;> simp
+
+end Vive.Compiler.Correspondence.Framed

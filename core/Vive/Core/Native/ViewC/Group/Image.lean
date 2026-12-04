@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.ViewC.Group.Discovery
 import Vive.Core.Native.ViewC.Group.External
 import Vive.Core.Native.ViewC.Group.Fields
 import Vive.Core.Native.ViewC.Group.Order
@@ -16,28 +17,6 @@ namespace Vive.Core.Native.ViewC.Group
 open C.Views (Block)
 open Analysis.Reachable
 variable {p : Checked} {texts : List String}
-
-private def needed (f : Member p texts) (pc : Nat) :=
-  labeled f pc || (f.proc.code[pc]? matches some (.step (.call ..) ..))
-
-def locations (f : Member p texts) :=
-  let extra := C.Views.Control.copies f.worker
-  (List.range f.proc.code.size).flatMap fun pc =>
-    let main := if needed f pc then [(pc,C.label pc)] else []
-    main ++ (C.Views.Control.labels extra pc).map (pc,·)
-
-private def Member.children (skip : String → Bool) (f : Member p texts) : List Version :=
-  f.alternate.toList ++ (locations f).filterMap fun (pc,loc) => do
-    let .step (.call name ..) .. ← f.proc.code[pc]? | none
-    guard (!skip name)
-    let .call site ← f.worker.fetch loc | none
-    return ((name,site.symbol),[])
-
-def members (p : Checked) (texts : List String) (root : Key) (skip : String → Bool := fun _ => false)
-    (idx := C.Views.Program.index texts) : Result (List (Member p texts)) := do
-  let get := fun k : Version => member p idx k.1 k.2
-  let keys ← reachableFromRoots [(root,[])] (fun k => (get k).map (Member.children skip))
-  keys.mapM get
 
 inductive Rule (name : String) (members : List (Member p texts)) (f : Member p texts) (pc : Nat) (loc : String) : Instr → Block → Prop where
   | plain (h : ViewC.block f.worker.vars ins b) : Rule name members f pc loc ins b
@@ -227,7 +206,7 @@ theorem Image.resolved : C.Views.Program.resolve unit.definitions symbol = some 
   exact (congrArg (C.Views.Program.resolve unit.definitions) key.symm).trans im.top.definition.selected
 
 private theorem Image.body {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? = some ins)
-    (need : (needed f pc ∧ loc = C.label pc) ∨ loc ∈ C.Views.Control.labels (C.Views.Control.copies f.worker) pc) :
+    (need : (needed f pc (C.Views.Control.labels (C.Views.Control.copies f.worker) pc) ∧ loc = C.label pc) ∨ loc ∈ C.Views.Control.labels (C.Views.Control.copies f.worker) pc) :
     Landing cfg im.all f pc ins loc ∨ Provided rule f loc ins := by
   have hit : (pc,loc) ∈ locations f := by
     refine List.mem_flatMap.mpr ⟨pc,List.mem_range.mpr (Array.getElem?_eq_some_iff.mp site).1,?_⟩
@@ -247,17 +226,22 @@ theorem Image.siteWith {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? 
 
 theorem Image.callWith {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? = some (.step (.call target ts xs ws) y n)) :
     (∃ loc b, Rule name im.all f pc loc (.step (.call target ts xs ws) y n) b) ∨
-      Provided rule f (C.label pc) (.step (.call target ts xs ws) y n) := by
+      (∃ loc, Provided rule f loc (.step (.call target ts xs ws) y n)) := by
   have someRule {l} (h : At cfg im.all f pc (.step (.call target ts xs ws) y n) l) :
       ∃ loc b, Rule name im.all f pc loc (.step (.call target ts xs ws) y n) b := by
     obtain ⟨b,_,_,rule⟩ := h
     cases rule.action with | regular _ h => exact ⟨_,_,h⟩
-  rcases im.body mem site (.inl ⟨by simp [needed,site],rfl⟩) with ordinary | given
+  let op : Instr := .step (.call target ts xs ws) y n
+  obtain ⟨loc,step⟩ : ∃ loc, Landing cfg im.all f pc op loc ∨ Provided rule f loc op := by
+    cases names : C.Views.Control.labels (C.Views.Control.copies f.worker) pc with
+    | nil => exact ⟨_,im.body mem site (.inl ⟨by simp [needed,site,names],rfl⟩)⟩
+    | cons l _ => exact ⟨l,im.body mem site (.inr (by simp [names]))⟩
+  rcases step with ordinary | given
   · left
     cases ordinary with
     | direct h => exact someRule h
     | choose _ _ _ _ _ h _ => exact someRule h
-  · exact .inr given
+  · exact .inr ⟨loc,given⟩
 
 theorem Image.site (im : Image p name symbol unit cfg) {pc : Nat} (mem : f ∈ im.all)
     (site : f.proc.code[pc]? = some ins) (live : C.Views.Control.Attached f.worker loc pc) :
@@ -267,6 +251,6 @@ theorem Image.site (im : Image p name symbol unit cfg) {pc : Nat} (mem : f ∈ i
 theorem Image.call (im : Image p name symbol unit cfg) {pc : Nat} (mem : f ∈ im.all)
     (site : f.proc.code[pc]? = some (.step (.call target ts xs ws) y n)) :
     ∃ loc b, Rule name im.all f pc loc (.step (.call target ts xs ws) y n) b :=
-  (im.callWith mem site).resolve_right Provided.impossible
+  (im.callWith mem site).resolve_right (fun ⟨_,h⟩ => h.impossible)
 
 end Vive.Core.Native.ViewC.Group

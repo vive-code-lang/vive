@@ -88,7 +88,9 @@ def Index.scalarLocals (index : Index) (functions : Array Surface.CheckedFunctio
   for f in functions do
     let stop := d.stop f.decl.span.2
     for ((line,col),origin) in f.origins do
-      if line == 0 then continue
+      -- Frame and host getter signatures place synthetic formals at the
+      -- callable's name site, which may belong to an imported document.
+      if line == 0 || origin.toSite.key == f.decl.name.toSite.key then continue
       let some ty := f.bindings[(line,col)]? | continue
       let s := d.symbol origin .variable (origin.text ++ ": " ++ idx.typeNames.getD ty.spelling ty.spelling)
       let s := {s with typeName := ty.spelling}

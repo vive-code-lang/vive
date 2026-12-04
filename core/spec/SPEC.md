@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.359 / contract 372.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `871cbd94e5e2b370a7d07ea5bf44e07d7194d618`.
+> **Paired edition 0.1-draft.360 / contract 373.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `305d989f1587d3adbd7ea896b248fa1590a96a8f`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -969,9 +969,11 @@ A live record or a shared reference to it can supply a `word` field. For example
 
 An ordinary call takes field snapshots before transferring its inputs. In `call consume sample sample.key out ?`, the callee receives the key and may consume `sample`. A direct field argument requires the receiving word parameter to preserve its value on both ordinary exits. To capture a change, use `sample.key => dst`. The callee then works on a private word, and only success publishes it into `dst`. [Retained field value](examples/scalar-field-snapshot.vive) · [Private field rejection](examples/scalar-field-private.vive)
 
-In a scalar `set` or ordinary call input, `name.extent` can refer to a local record field or to a named byte layout's declared size. If only one receiver is present, Core uses it. If the same name belongs to both, Core reports an ambiguity at that expression. Rename the local to use both, or use `ref.field` followed by `ref.word` to read the record explicitly. Byte-layout offsets in `bytes.read` and `bytes.write` retain their ordinary layout lookup. [Ambiguous extent](examples/scalar-field-extent-clash.vive)
+In a scalar `set` or a direct call input (ordinary, restricted, isolated or tail), `name.extent` can refer to a local record field or to a named byte layout's declared size. If only one receiver is present, Core uses it. If the same name belongs to both, Core reports an ambiguity at that expression. Rename the local to use both, or use `ref.field` followed by `ref.word` to read the record explicitly. Byte-layout offsets in `bytes.read` and `bytes.write` retain their ordinary layout lookup. [Ambiguous extent](examples/scalar-field-extent-clash.vive)
 
 An ordinary call can pass a live word or a word literal as `input => result`. Each such argument receives a private word initialized before the call. On success, the final value of that word is assigned to `result`. On refusal this assignment is skipped, so a vacant result can stay vacant. Other arguments have their usual effects on either exit. Each named result destination must be distinct within the call. For example, `call weights cursor => weight ?` looks up a weight while preserving the cursor for the next iteration.
+
+For layout inference, `input => result` occupies one argument position. In `call use key => result scratch ?`, `scratch` receives the second formal’s type. The same grouping determines which input a named effect permits and where the emitted call reads it.
 
 An ordinary call may name the same continuation for both results with
 `call f args -> joined`. It has the same two edges as `-> joined joined`.
@@ -1042,8 +1044,12 @@ storage-vtable = [ "private" ], "record", NAME, "vtable", storage-arms, NL ;
 storage-alias = "type", GENERIC-NAME, "=", storage-type, NL ;
 storage-signature = "in", TYPED-SLOTS, "ok", LIVE-NAMES, "err", LIVE-NAMES, NL ;
 storage-header = GENERIC-NAME, [ "cold" ], [ "deadlock_free" ], storage-signature ;
-storage-proc = [ "private" ], "proc", storage-header,
-               { storage-directive }, { STORAGE-LINE }, "end", NL ;
+storage-proc-header = [ "private" | "policy" ], "proc", storage-header ;
+storage-proc = storage-proc-header, storage-body, "end", NL ;
+storage-body = { storage-directive }, { storage-line } | storage-embedded ;
+storage-embedded = "surface", ( [ "->", NAME ], S0-BLOCK | "frame", S0-FRAME-BLOCK ), NL ;
+storage-line = [ NAME, ":" ], [ storage-instruction ], NL ;
+storage-instruction = instruction | storage-call | "fault" | storage-value, [ edges ] ;
 storage-method = [ "private" ], "method", storage-header ;
 storage-binding = "bind", GENERIC-NAME, GENERIC-NAME, NL ;
 storage-assembly = "private", "asm", "proc", NAME, storage-signature,
@@ -1057,10 +1063,10 @@ foreign-target = "c", C-SYMBOL | "vtable", NAME ;
 provider-effect = "effect", provider-spec | "nowait", provider-spec ;
 provider-spec = "pure" | NAME, { ".", NAME }, "@", NAME, [ ":", NAME ] ;
 foreign-mode = [ "threadsafe" ], "nounwind", [ "noescape" ] | "transfer", "nounwind" ;
-storage-parallel = "parallel", GENERIC-NAME, { NAME }, "|", GENERIC-NAME, { NAME },
-                   "->", LABEL, LABEL, LABEL, LABEL, LABEL, NL ;
+storage-parallel = storage-workers, NL ;
 storage-directive = "locals", TYPED-SLOTS, NL
-                  | "tabulate", ( "u8" | "u16" | "u32" | "u64" ), NAT, NL ;
+                  | "tabulate", table-width, NAT, NL
+                  | "stage", "results", NL ;
 table-width = "u8" | "u16" | "u32" | "u64" ;
 table-row = table-entry, { table-entry }, NL ;
 table-entry = WORD-LITERAL | BE-QUOTED-BYTES | QUOTED-BYTES ;
@@ -1076,10 +1082,143 @@ layout-use = byte-layout | NAME | NAME, ":", NAME ;
 storage-map = [ "private" ], "map", LAYOUT-NAME, [ "reverse" ],
               ( layout-use, layout-use | "inplace", layout-use ),
               NAME, [ "with", ( "word" | "bytes" ) ], NL ;
+place = NAME | FIELD-PATH ;
+storage-word = place | WORD-LITERAL ;
+storage-integer = storage-word | NEGATIVE-DECIMAL ;
+bit-width = ( "8" | "16" | "32" | "64" ) | BYTE-EXTENT ;
+lane-width = ( "8" | "16" | "32" ) | BYTE-EXTENT ;
+boolean-literal = "true" | "false" ;
+storage-value = storage-word-op | storage-integer-op | storage-lane-op | storage-float-op
+              | storage-data-op | storage-reference-op | storage-byte-op | storage-array-op
+              | storage-buffer-op | storage-slot-op ;
+storage-word-op = "set", place, storage-word
+                | ( "clz" | "ctz" ), place, storage-word
+                | "sext", place, storage-word, bit-width
+                | "sar", place, storage-word, storage-word, bit-width
+                | "divmod", place, place, storage-word, storage-word
+                | ( "add" | "sub" | "mul" | "mulhi" | "and" | "or" | "xor" | "shl" | "shr" ),
+                  place, storage-word, storage-word
+                | ( "eq" | "lt" | "le" ), storage-word, storage-word
+                | ( "select.eq" | "select.lt" | "select.le" ),
+                  place, storage-word, storage-word, storage-word, storage-word ;
+storage-integer-op = ( "int.set" | "int.cast" | "int.bits" | "int.neg" ), place, storage-integer
+                   | ( "int.add" | "int.sub" | "int.mul" | "int.div" | "int.rem" ),
+                     place, storage-integer, storage-integer
+                   | ( "int.wrap_add" | "int.wrap_sub" | "int.wrap_mul" ),
+                     place, storage-integer, storage-integer
+                   | ( "int.and" | "int.or" | "int.xor" | "int.shift_left" | "int.shift_right" | "int.shl" | "int.shr" ),
+                     place, storage-integer, storage-integer
+                   | ( "int.eq" | "int.lt" | "int.le" ), place, storage-integer, storage-integer ;
+storage-lane-op = ( "lane.splat" | "lane.widen_lo" | "lane.widen_hi" | "lane.reduce_add" ),
+                  place, storage-word, lane-width
+                | ( "lane.add" | "lane.sub" | "lane.mul" | "lane.add_sat" | "lane.sub_sat" ),
+                  place, storage-word, storage-word, lane-width
+                | ( "lane.min" | "lane.max" | "lane.absdiff" | "lane.avg" | "lane.avg_up" ),
+                  place, storage-word, storage-word, lane-width
+                | ( "lane.shl" | "lane.shr" | "lane.pack" | "lane.dot" ),
+                  place, storage-word, storage-word, lane-width ;
+storage-float-op = ( "fp.from_bits" | "fp.of_word" ), place, storage-word
+                 | ( "fp.bits" | "fp.convert" | "fp.neg" | "fp.sqrt" ), place, place
+                 | ( "fp.add" | "fp.sub" | "fp.mul" | "fp.div" ), place, place, place
+                 | "fp.fma", place, place, place, place ;
+storage-data-op = ( "clear" | "release" | "drop" ), place
+                | ( "move" | "dup" ), place, place
+                | "bool-set", place, boolean-literal
+                | ( "bool-eq" | "bool-word" | "str-eq" ), place, place
+                | "bool-xor", place, place, place
+                | "u8.from_word", place, storage-word
+                | "u8.to_word", place, place
+                | ( "pack" | "unpack" ), place, { place }
+                | ( "inject" | "case" ), place, NAME, { place }
+                | ( "value.hash" | "value.eq" ), place, place
+                | "value.cmp", place, place, place
+                | "field", place, place, FIELD-REF
+                | "len", place, place
+                | "get", place, place, storage-word ;
+storage-reference-op = ( "borrow.place" | "read.place" ), place, place, { NAME }
+                     | ( "ref.local" | "ref.u8" | "ref.word" | "ref.len" | "ref.hash" ), place, place
+                     | "ref.field", place, place, NAME
+                     | ( "ref.cmp" | "ref.eq" ), place, place, place
+                     | "ref.load", place, place, storage-word
+                     | ( "cell.new" | "cell.take" | "cell.borrow" ), place, place ;
+storage-byte-op = ( "alloc" | "grow" | "owner.new" | "owner.grow" ), place, storage-word
+                | "owner.from", place, { storage-word }
+                | ( "owner.len" | "span.len" | "bytes.len" ), place, place
+                | ( "load" | "owner.load" | "span.load" | "bytes.load" ), place, place, storage-word
+                | ( "store" | "owner.store" | "bytes.store" ), place, storage-word, storage-word
+                | ( "span.open" | "bytes.window" ), place, place, storage-word, storage-word
+                | "bytes.window",
+                  place, place, storage-word, storage-word, storage-word, storage-word, storage-word
+                | ( "bytes.read" | "slice.read" ), place, place, storage-word, byte-layout
+                | "bytes.read", place, place, FIELD-REF
+                | "bytes.write", place, storage-word, byte-layout, storage-word
+                | "bytes.write", place, FIELD-REF, storage-word
+                | "bytes.equal", place, place, place ;
+storage-array-op = ( "view.open" | "slice.open" ), place, place, storage-word, storage-word
+                 | "view.project", place, place, storage-word, { NAME }
+                 | ( "view.len" | "array.len" | "array.fill" | "slice.len" | "slice.view" ),
+                   place, place
+                 | ( "view.read" | "array.get" | "slice.get" ), place, place, storage-word
+                 | ( "view.write" | "array.exchange" | "slice.exchange" ), place, storage-word, place
+                 | ( "slice.find_byte" | "slice.rfind_byte" | "slice.eq_words" ), place, place, place
+                 | "slice.swap", place, storage-word, storage-word
+                 | "slice.reverse", place ;
+storage-buffer-op = ( "buffer.init" | "buffer.reserve" | "buffer.shrink_to" ), place, storage-word
+                  | ( "buffer.len" | "buffer.capacity" | "buffer.put" | "buffer.take" | "buffer.extend_from_slice" ),
+                    place, place
+                  | "buffer.borrow", place, place, storage-word
+                  | ( "buffer.exchange" | "buffer.repeat" ), place, storage-word, place
+                  | ( "buffer.swap" | "buffer.extend_within" | "buffer.reverse_range" ),
+                    place, storage-word, storage-word
+                  | "buffer.copy_within", place, storage-word, storage-word, storage-word
+                  | "buffer.copy_from_slice", place, storage-word, storage-word, place
+                  | "buffer.release_empty", place
+                  | ( "compact.open" | "compact.len" | "compact.close" | "compact.last" ), place, place
+                  | "compact.open", place, place, storage-word
+                  | ( "compact.next" | "compact.next_back" | "compact.keep" ), place, place ;
+storage-slot-op = ( "slots.prepare" | "slots.init" | "slots.reserve" | "slots.has" ),
+                  place, storage-word
+                | ( "slots.claim" | "slots.mask" | "slots.borrow" ), place, place, storage-word
+                | "slots.fill", place, place, place
+                | ( "slots.cancel" | "slots.finish" | "slots.len" | "slots.capacity" ), place, place
+                | "slots.find", place, place, storage-word, storage-word
+                | ( "slots.put" | "slots.take" ), place, storage-word, place
+                | "slots.exchange_field", place, storage-word, NAME, place
+                | "slots.release_empty", place
+                | ( "slots.rotate" | "slots.move_within" ),
+                  place, storage-word, storage-word, storage-word
+                | "slots.move", place, storage-word, place, storage-word ;
 storage-edges = "else", NAME | "->", NAME, NAME | "?" ;
+storage-target = GENERIC-NAME | NAME, ".", storage-target
+               | NAME, "<", storage-target, { ",", storage-target }, ">" ;
+storage-index = NAME | WORD-LITERAL ;
+storage-window = NAME, "[", storage-index, ",", storage-index, "]" ;
+storage-projection = NAME, ".", NAME, { ".", NAME } ;
+storage-operand = storage-projection | storage-index | storage-window | QUOTED-BYTES | frame-ref | CUT-CAPABILITY ;
+storage-argument = storage-operand | storage-index, "=>", NAME ;
+storage-cut = "-" | storage-argument, { storage-argument } ;
+storage-direct = ( "call" | "call.isolated" | "call.permit[", [ permit, { ",", permit } ], "]" ),
+                 storage-target, [ [ "with" ], storage-cut ] ;
+storage-child = ( "split.call" | "edit.call" ), storage-target, NAME, storage-index, { storage-operand }
+              | "ranges.call", storage-target, NAME, storage-index, storage-index, storage-index, storage-index, { storage-operand } ;
+storage-workers = "parallel", storage-target, { storage-operand }, "|", storage-target, { storage-operand },
+                  "->", LABEL, LABEL, LABEL, LABEL, LABEL ;
+storage-branch = NAME, { NAME }, "->", LABEL ;
+storage-branches = storage-branch, { "|", storage-branch } ;
+storage-match = "match", NAME, storage-branches ;
+storage-match-call = "match", "call", storage-target, { storage-operand }, [ "else", LABEL ], "with", storage-branches ;
+storage-return = "return", NAME, NAME, { storage-operand } ;
+storage-call = ( storage-direct | storage-child ), [ edges ]
+             | "tail", storage-target, [ [ "with" ], storage-cut ]
+             | "fork", storage-target, storage-target, "with", cut, "->", LABEL, LABEL
+             | storage-workers | storage-match | storage-match-call | storage-return ;
 ```
 
 `GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. The dotted prefix in `slice.Row` constructs `slice<Row>` and can also occur within a type argument. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource header may start with `resource`, `private resource` or `mobile resource`. In all three forms, the defining module controls packing and unpacking. An opaque host type uses the complete header `opaque NAME`. [Resource declarations](../tests/integration/private_resource_headers/provider.vive) · [Nominal declaration parser](../Vive/Frontend/Nominal.lean)
+
+`S0-BLOCK` is a complete brace-delimited value block, read with Surface’s value lexer. `S0-FRAME-BLOCK` is a physical frame block, read with its mixed lexer. The opening brace terminates the `surface` row. The matching visible closing brace ends the payload, followed by trivia and the Core `end` row. The two block classes use `block` and `frame-block` in the paired grammar. [Surface grammar](../../surface/spec/grammar.ebnf) · [Embedded source reader](../Vive/Source/Braced.lean)
+
+A `FIELD-PATH` is one word with at least two dot-separated Core names. A `FIELD-REF` has exactly two such names. `BYTE-EXTENT` selects a declared byte layout’s extent with `Name.extent`. For a static width, its value must be one of the listed widths. `NEGATIVE-DECIMAL` is a minus sign followed by at least one decimal digit. An integer literal must fit its operand representation. The operation productions give the lexical arguments. Slot types, layout visibility, aliasing, and continuations are checked in their enclosing procedure.
 
 A `provider-spec` occupies one physical word. `pure` has no operands. A named effect such as `lock.acquire@id:wait` has an ASCII identifier in each dot-separated label component. Its identity and optional wait flag name formal slots in the same provider. Lock and channel transitions determine their own wait behavior. For a custom effect label, `nowait` marks the provider as immediate. [Provider effect reader](../Vive/Frontend/Provider.lean)
 
@@ -1295,6 +1434,8 @@ For a borrowed `mutview<T>` with a declared order, `view_sort_unstable(edit rows
 The [sort reader](../../proofs/lean/ViveProofs/Libraries/IndexedSort.lean) derives the declared key fields from the selected nominal type and checks their generated comparators. For a backed view of representable length and a certified comparator, sorting succeeds exactly when the view has at most one element or all its elements can be decoded. Both outcomes preserve a permutation of the complete decoded values and the positions of malformed elements. The result is ordered on success. For `order_rows` the key is the pair `(page, line)`, and the restricted `stamp` travels with its record. The byte-view caller first checks capacity and alignment. These guarantees apply to the expanded source and callable Reference execution. [Record client](../tests/integration/object_views/access.vive)
 
 The [cached-key slice helpers](../std/slice_stable_by.vive) bind `cache_key<P,T,K:ord>`. Projection runs at most once per resident; a child of length zero or one requires none. `slice_sort_by_cached_key` uses normally disposable keys. `slice_sort_by_cached_key_with_settlement` instead binds `settle_cached_key<P,K:ord>` to a procedure that consumes its key on both ordinary exits. It settles every acquired key even if one settlement refuses. Both variants finish key disposal or settlement before the first resident moves. Projection, scratch-allocation and settlement refusal preserve the original child and encounter order. These are ordinary library calls under the existing static binding, borrow and outcome rules. The key needs borrowed ordering, without a structural-key requirement. [Independent Rust, ownership and allocation checks](../bench/slice-bound-sort/README.md)
+
+The generic planner’s Reference theorem starts with a valid typed window, a checked ordering of its keys and a terminating projection method that preserves the policy and borrowed resident. The projection may change memory. The result records one call for each visited resident, stopping on refusal. With settlement, a terminating method consumes every acquired key in reverse order, including after an earlier decline. Successful sorting uses the keys in that history and preserves tie order. A relation identifying a fixed key order on residents transfers the result to that order. [Generic planner and settlement](../../proofs/lean/ViveProofs/Libraries/Resident/Cached.lean)
 
 #### Vectors, deques, lists and heaps
 
@@ -2816,6 +2957,8 @@ The `selectedExecution` comparison starts with the linked Core graph. It follows
 
 `serviceWorker` interprets the worker parsed from the issued C unit together with its reporting entry. With observation enabled, a completed launch has the same decoded report and process status as the Reference result. The proof uses portable preprocessing, successful launch preflight and pthread creation, and the modeled little-endian LP64 helpers with available in-range storage. `workerSchedule` reports the checked selector class. `stock` compares the stock turns at 100,000 Reference ticks and C labels, with the same completed result for larger C budgets. `any-selector` covers every native selector at the checked budget. `all-orders` proves correctness of every finite return, with eventual return or quiescence under recurrent selection. `promptTurns` bounds prompt selectors for those certificates. A public-budget exhaustion with an `all-orders` certificate proves permanent nonreturn. [Worker invocation](../Vive/Compiler/Service/Worker/Invocation.lean) · [Schedules](../Vive/Compiler/Service/Worker/Orders.lean)
 
+Each comparison uses the same launch options, including the selected bank or epoch denial. Native turns may issue private identities in a different order. A checked response identifies the original stock report for those options. For `all-orders`, recurrence supplies eventual progress, while finite return agreement and permanent nonreturn hold for every selector.
+
 Callable permission is checked on the linked workers. A Reference host then runs its original linked graph with the original engine, policy and fuel. Any reached protocol primitive uses the declared grants and protocol world. Service entry and `--observe` have their own fresh-grant checks. `Pipeline.public` compares denials and completions from independently interpreted source behavior with the prepared graph, given matched preflights and typed inputs. [Preflight](../Vive/Core/Reference/Callable.lean) · [Public comparison](../../proofs/lean/ViveProofs/Optimization/Pipeline.lean)
 
 `scheduleOptions` identifies the options for which the comparison holds. If the source uses the scheduler and the prepared graph executes serially, the reader can combine a comparison of both scheduled graphs with a proof of serial replay for the prepared worker. At certain entries this relies on the default scheduler allocation settings and a fresh bank epoch, in which case the report gives `default`. The `arbitrary` cases quantify over all common scheduler options. Each case supports the callable theorem at its actual default options, subject to the two capability checks. [Option scope](../Vive/Compiler/Optimization/Selected/Bridge.lean) · [Comparison of the engines](../../proofs/lean/ViveProofs/Optimization/Selected.lean) · [Prepared replay](../../proofs/lean/ViveProofs/Concurrency/Bridge.lean)
@@ -3181,10 +3324,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/871cbd94e5e2b370a7d07ea5bf44e07d7194d618/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/305d989f1587d3adbd7ea896b248fa1590a96a8f/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 871cbd94e5e2b370a7d07ea5bf44e07d7194d618:core/Vive/Core/Check.lean
+git show 305d989f1587d3adbd7ea896b248fa1590a96a8f:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

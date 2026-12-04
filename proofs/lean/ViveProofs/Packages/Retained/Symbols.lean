@@ -1,5 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Types.Rendering
+import ViveProofs.Packages.Resolution.Arity
 import ViveProofs.Packages.Retained.Names
+import ViveProofs.CoreSyntax.Types.Rendering
+import ViveProofs.Packages.Resolution.Arity
 import ViveProofs.Packages.Retained.Namespace
 import ViveProofs.Packages.Preparation.Names
 import ViveProofs.Packages.WorkerLookup
@@ -79,6 +83,30 @@ theorem typed_names (lib : Library)
   apply (basis.distinct_iff lib).mpr
   intro a m
   exact basis.typed_identity m (fun _ hit same => types _ _ hit (basis.origin m).instance_ same)
+
+theorem source_names (lib : Library) (ok : check raw = .ok p)
+    (labels : ∀ i j, Instances.Needed p (roots.map Instances.concrete) i → Instances.Needed p (roots.map Instances.concrete) j →
+      i.name = j.name → Symbol.Labels i.types j.types) : Distinct w.graph := by
+  apply basis.typed_names lib
+  intro i j a b same
+  exact ⟨(Resolution.source_arity ok basis.selected a).agree (Resolution.source_arity ok basis.selected b) same,
+    labels i j a b same⟩
+
+/-- Re-parsability of the selected type arguments in one alias-free
+    scope suffices. The original witnesses may use different spellings,
+    aliases for a range width or unnormalized whitespace. -/
+theorem parsed_names (lib : Library) (ok : check raw = .ok p)
+    (clean : CoreSyntax.Types.Rendering.Scope scope)
+    (labels : ∀ i ∈ w.named.map Prod.fst, ∀ t ∈ i.types, ∃ src, scope.resolve [] src = .ok t) : Distinct w.graph := by
+  by_cases plain : w.named = []
+  · exact Retained.worker_names basis plain
+  have printed {i} (hit : Instances.Needed p (roots.map Instances.concrete) i) {t} (mem : t ∈ i.types) :
+      CoreSyntax.Types.Rendering.Printed scope t := by
+    have m := (basis.inventory.needed i).mpr hit
+    rw [Instances.inventory,if_neg (mt List.isEmpty_iff.mp plain)] at m
+    obtain ⟨_,read⟩ := labels i m t mem
+    exact CoreSyntax.Types.Rendering.printed_of_resolve clean read
+  exact basis.source_names lib ok (fun _ _ a b _ _ t _ u => (printed a t).unique (printed b u))
 
 /-- A graph that needs only concrete source instances may still use the
     numbered path when it synthesizes helpers or prunes dead PCs. -/

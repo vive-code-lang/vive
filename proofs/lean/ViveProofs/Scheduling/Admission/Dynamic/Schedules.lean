@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Scheduling.Admission.Dynamic.Script
+import ViveProofs.Scheduling.Admission.Dynamic.History.Restore
 
 namespace ViveProofs.Scheduling.Admission.Dynamic
 open Vive.Core Reference
@@ -9,8 +9,6 @@ open Vive.Runtime.Service (RunOptions)
 open Interleaving
 
 variable {p : Checked} {cfg : RunOptions} {policy : RunPolicy} {d : Hosted.Driver σ}
-
-abbrev timed (f : Bits) := fun i (_ : Activation) => f i
 
 theorem same {f g : Bits} (eq : ∀ i ∈ ticks, f i = g i) :
     Hosted.run d p cfg policy t s ticks (timed f) = Hosted.run d p cfg policy t s ticks (timed g) := by
@@ -26,20 +24,8 @@ theorem same {f g : Bits} (eq : ∀ i ∈ ticks, f i = g i) :
     realize any stream by using only the timestamp for its vote. -/
 theorem Script.restore (run : Script d p cfg policy t s bits ticks u v rest) (fresh : ticks.Nodup) :
     ∃ f : Bits, Hosted.run d p cfg policy t s ticks (timed f) = .ok (u,v) := by
-  induction run with
-  | nil => exact ⟨fun _ => true,rfl⟩
-  | @cons i start t bits mid x tail last z end_ step _ ih =>
-    obtain ⟨unused,distinct⟩ := List.nodup_cons.mp fresh
-    obtain ⟨after,done⟩ := ih distinct
-    let f := fun j => if i = j then bits 0 else after j
-    have one : timed f i = fun _ => bits 0 := by funext a; simp [timed,f]
-    refine ⟨f,?_⟩
-    unfold take at step
-    rw [Hosted.run,one,step]
-    apply (same (f := f) (g := after) ?_).trans done
-    intro j mem
-    have ne : i ≠ j := fun eq => unused (eq ▸ mem)
-    simp [f,ne]
+  obtain ⟨vote,_,log,_⟩ := Dynamic.History.recorded run fresh
+  exact ⟨vote,Dynamic.History.recorded_run log⟩
 
 theorem same_ticks (fresh : ticks.Nodup) :
     (∃ vote, Hosted.run d p cfg policy t s ticks vote = .ok (u,v)) ↔

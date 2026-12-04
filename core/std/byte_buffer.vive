@@ -5,11 +5,8 @@ places data:buffer<u8>
 # Allocate and initialize the complete range in one construction.
 fn byte_buffer_zeroed val size:word -> data
   let zero:u8
-  buffer.init data size ?
-  on fail drop(data)
-  for i in 0..size
-    u8.from_word zero 0 ?
-    buffer.put data zero ?
+  u8.from_word zero 0 ?
+  buffer.repeat data size zero ?
 
 fn byte_buffer_copy src:bytes -> data
   let byte:u8

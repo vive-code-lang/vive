@@ -19,6 +19,19 @@ On success, length and capacity both equal `n`. Zero elements require no storage
 
 The checked worker copies the first element and repeatedly extends the initialized prefix. Native code can request zeroed storage for all-zero scalar and record values. This preserves floating-point bits, including negative zero. Page allocation depends on the allocator.
 
+## Copy bytes into a fresh buffer
+
+Import [byte_buffer.vive](byte_buffer.vive), or add `byte_buffer` to the
+standard modules in your package. Use `data = byte_buffer_copy(src)?`
+for a whole byte view. To copy a window, write
+`byte_buffer_copy(src[offset,count], data)?`. The result owns its
+storage and has length and capacity equal to the number of bytes copied.
+It stays valid after the source loan ends.
+
+Use `byte_buffer_zeroed(size, data)?` when you need zeros. It uses
+`buffer.repeat`. If you already have the bytes, copying them directly
+avoids initializing the buffer twice.
+
 ## Follow one record through both exits
 
 After [building Core](../README.md#try-it), run the [sensor example](../examples/owned-records.vive) from `core/`.

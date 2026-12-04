@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inference.Bodies.World
+import ViveProofs.Inference.Predicates.Rules
 
 /-! An expression and its ordered arguments use lexical names and a
     shared ground procedure table. Equalities are implicit in the
@@ -14,6 +15,8 @@ inductive Term (allowed : Token → Prop) : Expr → Prop
   | unary (operator : op.text = "!" ∨ op.text = "-") (inner : Term allowed a) : Term allowed (.unary op a)
   | binary (operator : NumericOperator op.text) (left : Term allowed a) (right : Term allowed b) :
       Term allowed (.binary op a b)
+  | predicate (operator : Predicates.Operator op.text) (left : Term allowed a) (right : Term allowed b) :
+      Term allowed (.binary op a b)
   | call (ordinary : allowed fn) (inputs : ∀ a ∈ args, Term allowed a) : Term allowed (.call fn args)
 
 mutual
@@ -25,6 +28,8 @@ mutual
         (rule : unaryRule op a path t u ys) : Typed path w (.unary op a) u (xs ++ ys)
     | binary (eligible : NumericOperator op.text) (left : Typed path w a x xs) (right : Typed path w b y ys)
         (rule : binaryRule op path (x,y) t zs) : Typed path w (.binary op a b) t (xs ++ ys ++ zs)
+    | predicate (eligible : Predicates.Operator op.text) (left : Typed path w a x xs) (right : Typed path w b y ys)
+        (rule : Predicates.rule op path (x,y) t zs) : Typed path w (.binary op a b) t (xs ++ ys ++ zs)
     | procedure (find : w.procedures fn.text = some ⟨types,ret⟩) (actuals : Args path w args.toList types ds) :
         Typed path w (.call fn args) ret ds
 
@@ -69,10 +74,24 @@ theorem binary_iff (op : NumericOperator t.text) :
   funext path w u ds
   apply propext
   constructor
-  · intro h; cases h
-    exact ⟨_,_,_,_,_,by assumption,by assumption,by assumption,rfl⟩
+  · intro h
+    cases h with
+    | binary _ left right rule => exact ⟨_,_,_,_,_,left,right,rule,rfl⟩
+    | predicate bad _ _ _ => exact (Predicates.only bad op).elim
   · rintro ⟨_,_,_,_,_,left,right,rule,rfl⟩
     exact .binary op left right rule
+
+theorem predicate_iff (op : Predicates.Operator t.text) :
+    typing (.binary t a b) = (typing a).binary (typing b) (Predicates.rule t) := by
+  funext path w u ds
+  apply propext
+  constructor
+  · intro h
+    cases h with
+    | predicate _ left right rule => exact ⟨_,_,_,_,_,left,right,rule,rfl⟩
+    | binary bad _ _ _ => exact (Predicates.only op bad).elim
+  · rintro ⟨_,_,_,_,_,left,right,rule,rfl⟩
+    exact .predicate op left right rule
 
 theorem procedure_iff (target : w.procedures fn.text = some f) :
     Typed path w (.call fn args) t ds ↔ t = f.result ∧ Args path w args.toList f.inputs ds := by

@@ -45,6 +45,11 @@ theorem Matches.target (h : Matches rule xs ys) (found : a ∈ xs) : ∃ b ∈ y
     · obtain ⟨b,mem,pair⟩ := ih tail
       exact ⟨b,List.mem_cons_of_mem _ mem,pair⟩
 
+theorem Matches.imp {r s : α → β → Prop} (h : Matches r xs ys) (f : ∀ a b, r a b → s a b) : Matches s xs ys := by
+  induction h with
+  | nil => exact .nil
+  | cons one _ ih => exact .cons (f _ _ one) ih
+
 theorem Matches.refl {rule : α → α → Prop} (same : ∀ x, rule x x) (xs : List α) : Matches rule xs xs := by
   induction xs with
   | nil => exact .nil

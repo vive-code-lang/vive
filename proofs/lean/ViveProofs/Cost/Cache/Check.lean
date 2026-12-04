@@ -9,7 +9,6 @@ namespace ViveProofs.Cost.Cache
 
 open Vive.Core Admission
 open Vive.Compiler.Package (packageMemo)
-open Packages.Publication (Snapshot consume)
 
 def SourceContext.memo (c : SourceContext) (prev : Archive) (f : Refine) :=
   packageMemo c.identity (.ofList prev) f
@@ -64,27 +63,20 @@ theorem staged (h : ValidAt ctx prev) (f : Refine) :
 
 def unmarked (s : Snapshot) := {s with rows := s.rows.map report}
 
-private def collect (p : Checked) (req : Requirements.Table) (rows : List Row) (slices : List SliceInterface) :=
-  Snapshot.mk p req (rows.map report) slices
-
-private theorem collect_eq (p env memo) :
-    (checkPackage p env memo Snapshot.mk).map unmarked = checkPackage p env memo collect := by
-  rw [consume collect]
-  rfl
-
 def SourceContext.check (ctx : SourceContext) (previous : Archive) (f : Refine) :=
-  checkPackage ctx.program ctx.env (ctx.memo previous f) Snapshot.mk
+  checkPackage ctx.program ctx.env (ctx.memo previous f)
 
 theorem snapshot (h : ValidAt ctx prev) (f : Refine) :
     (ctx.check prev f).map unmarked = (ctx.check [] f).map unmarked := by
-  unfold SourceContext.check
-  rw [collect_eq,collect_eq]
-  unfold checkPackage checkBindings
+  unfold SourceContext.check checkPackage checkBindings
+  rw [map_bind,map_bind]
   apply follow (staged h f)
   rintro ⟨scope,methods,checked,sources,project,rs,slices⟩ ⟨_,_,_,_,_,ts,_⟩ eq
   simp only [mark,Prepared.mk.injEq] at eq
   obtain ⟨rfl,rfl,rfl,rfl,rfl,rows,rfl⟩ := eq
-  simp only [collect,rows]
+  have done (s : Snapshot) : (pure s : Result Snapshot).map unmarked = pure (unmarked s) := rfl
+  cases route : checked.methods.preparesInstances || checked.needsLogicalInstances <;>
+    simp only [route, Bool.false_eq_true, if_true, if_false, map_bind, done, unmarked, rows]
 
 /-- An actual checking snapshot, encompassing all package admission
     stages, is independent of the cache's prior hits and evictions. -/

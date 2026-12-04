@@ -43,18 +43,21 @@ theorem sees (covered : Covers registry p) (located : Machine.findProc p name = 
   have ok := covered q (List.mem_of_find?_eq_some hit)
   simpa [Consistent,leaf,found] using ok
 
-theorem written (words : Direct d) (ok : Writes (ports d) reply) :
+theorem written_of (stage : ∀ a ∈ d.args, a.live = false → a.ty = .word) (ok : Writes (ports d) reply) :
     Provider.Written (Provider.stored records) d reply.ok (staged d.args.length reply) := by
   intro a j posted
   obtain ⟨decl,empty,publish⟩ := Foreign.mem_exitWrites.mp posted
   have sends : (Port.of d a).write reply.ok := by
     simp only [Port.write,port_live]
     simpa [Port.of,empty,Proc.liveOnExit] using publish
-  have ty : a.ty = .word := by simpa using List.all_eq_true.mp words.1 a (List.mem_of_getElem? decl)
+  have ty : a.ty = .word := stage a (List.mem_of_getElem? decl) empty
   obtain ⟨n,num⟩ := Option.isSome_iff_exists.mp (ok j _ (port_find decl) sends)
   refine ⟨.word n,?_,?_⟩
   · rw [staged_at (List.getElem?_eq_some_iff.mp decl).1,num]; rfl
   · rw [ty]; exact .word
+
+theorem written (words : Direct d) (ok : Writes (ports d) reply) :
+    Provider.Written (Provider.stored records) d reply.ok (staged d.args.length reply) := written_of (fun a mem _ => by simpa using List.all_eq_true.mp words.1 a mem) ok
 
 theorem supplies (cover : Covers registry p) (host : Supplies registry service) :
     Provider.Supplies p (oracle registry service) (FrameOccupancy.Composition.Supply p.records) := by

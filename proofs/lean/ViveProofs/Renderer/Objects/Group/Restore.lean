@@ -5,8 +5,8 @@ import Vive.Core.Native.ObjectC.Partition.State
 namespace ViveProofs.Renderer.Objects.Group
 open Vive Core Reference Native ObjectC.Group
 open ObjectC.Machine (Match Store Cells)
-variable {p : Checked} {u : C.TranslationUnit} {f g : Member p u} {site : C.Objects.Group.Invocation} {req xs : List Nat}
-variable (e : Edge f g req site xs y n) {s t : Slots} {c out : Cells} {i : Nat}
+variable {p : Checked} {u : C.TranslationUnit} {f g : Member p u} {site : C.Objects.Group.Invocation} {req xs : List Nat} {ws : List CallWindow}
+variable (e : Edge f g req site xs ws y n) {s t : Slots} {c out : Cells} {i : Nat}
 
 private def puts (i : Nat) (row : Native.Argument × Nat) := row.1.slot == i && row.1.writes
 
@@ -19,19 +19,19 @@ private theorem source (bound : i < s.size) :
   cases e.plan.zipIdx.find? _ <;> rfl
 
 private theorem target (bound : i < c.size) :
-    (C.Objects.Group.restore c out (e.plan.map route))[i]? =
+    (C.Objects.Group.restore c out (e.destinations))[i]? =
       some (match e.plan.zipIdx.find? (puts i) with | none => c[i] | some (_,j) => out[j]!) := by
   rw [C.Objects.Group.restore,Array.getElem?_ofFn]
-  simp only [dif_pos bound,List.zipIdx_map,List.find?_map]
-  change some (match (e.plan.zipIdx.find? (puts i)).map (Prod.map route id) with
+  simp only [dif_pos bound,Edge.destinations,List.zipIdx_map,List.find?_map]
+  change some (match (e.plan.zipIdx.find? (puts i)).map (Prod.map (route (f.scope req)) id) with
     | some (_,j) => out[j]! | none => c[i]) = _
   cases e.plan.zipIdx.find? (puts i) <;> rfl
 
-theorem regain (input : prepareCall s xs [] = .ok (some (Transfers.enter s e.plan,parents)))
+theorem regain (input : prepareCall s xs ws = .ok (some (Transfers.enter s e.plan,parents)))
     (retained : Transfers.Holds (Transfers.demands xs e.plan) (Transfers.enter s e.plan) t)
     (caller : Match (f.scope req) base m s c) (callee : Match (g.scope req) base m t out) :
     Match (f.scope req) base m (restoreArgs (moveArgs s xs) xs (restoreParents parents t))
-      (C.Objects.Group.restore c out (e.plan.map route)) := by
+      (C.Objects.Group.restore c out (e.destinations)) := by
   rw [←e.input.leave input retained]
   refine ⟨by simp [Transfers.leave,caller.width],by simp [C.Objects.Group.restore,caller.size],caller.fits,?_⟩
   intro i v visible hit
@@ -69,7 +69,7 @@ private theorem silent (safe : available (f.scope req) pins e.plan) (slot : i �
   exact (safe a (List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp h)) eq.2).1 (eq.1.symm ▸ slot)
 
 private theorem preserve (safe : available (f.scope req) pins e.plan) :
-    ObjectC.Locals.keeps c (C.Objects.Group.restore c out (e.plan.map route)) pins := by
+    ObjectC.Locals.keeps c (C.Objects.Group.restore c out (e.destinations)) pins := by
   intro i h
   by_cases in_ : i < c.size
   · rw [target e in_,silent e safe h,getElem?_pos c i in_]
@@ -80,7 +80,7 @@ private theorem preserve (safe : available (f.scope req) pins e.plan) :
     escape into a writable parent slot. -/
 theorem regainPointers (old : ObjectC.Locals.Frozen (f.scope req) c outer (guards f.anchors pc))
     (child : ObjectC.Locals.Frozen (g.scope req) out their ps) (ok : e.permits pc) (flag : Bool) :
-    ObjectC.Locals.Frozen (f.scope req) (C.Objects.Group.restore c out (e.plan.map route)) outer
+    ObjectC.Locals.Frozen (f.scope req) (C.Objects.Group.restore c out (e.destinations)) outer
       (guards f.anchors (if flag then y else n)) := by
   intro i p present
   have bound := (Array.getElem?_eq_some_iff.mp (Option.join_eq_some.mp present)).1
@@ -105,7 +105,7 @@ theorem regainPointers (old : ObjectC.Locals.Frozen (f.scope req) c outer (guard
 
 open ObjectC.Partition (Ready phase)
 
-theorem regainFields (input : prepareCall s xs [] = .ok (some (Transfers.enter s e.plan,parents)))
+theorem regainFields (input : prepareCall s xs ws = .ok (some (Transfers.enter s e.plan,parents)))
     (retained : Transfers.Holds (Transfers.demands xs e.plan) (Transfers.enter s e.plan) t)
     (caller : Match (f.scope req) base m s c) (old : Ready (f.scope req) (phase f.aliases pc) s c)
     (permit : e.permits pc) (flag : Bool) :

@@ -260,14 +260,32 @@ family Select(operation)
     pack Kind tag
     return Word(Kind.Large)
 """)
+    (tags/'labels.vive').write_text('''frame module labels;
+codes(Labels) {
+  columns(label:bytes);
+  First("one");
+}
+''')
+    # Both declaration syntaxes must also work from an archived header.
+    reporting = """fn reported() -> value:word
+  sum = 0
+  static for (member,text) in Labels
+    guard channel(text)? == Channel::{member}
+  static for (member,wire,text) in Channel
+    guard channel(text)? == Channel::{member}
+    sum = sum * 100 + wire
+  return sum
+"""
     (tags/'lib.vive').write_text("""import getter.vive
+import labels.vive
 instantiate Select(selected)
-""")
+""" + reporting)
+    assert command('run', tags, cache, '--entry', 'reported') == {'status': 'ok', 'result': 3334}
     assert command('run', tags, cache, '--entry', 'selected') == {'status': 'ok', 'result': 33}
     command('pack', tags, cache, '-o', tmp/'tags.vpkg')
     (app/'vive.toml').write_text('[package]\nname="dispatch"\nversion="1"\n'
         '[dependencies]\ntags={artifact="../tags.vpkg"}\n[exports]\nsize="vive_size"\n'
-        'read_kind="vive_read"\nknown="vive_known"\nrank="vive_rank"\nroute="vive_route"\nsample="vive_sample"\n')
+        'read_kind="vive_read"\nknown="vive_known"\nrank="vive_rank"\nreplay="vive_replay"\nroute="vive_route"\nsample="vive_sample"\n')
     (app/'lib.vive').write_text("""family Choose(big)
   fn size tag:word -> value:word
     match tag
@@ -291,7 +309,7 @@ fn sample(id:word) -> gain:word, delay:word
   x = Sample_gain[id]
   y = Sample_delay[id]
   return x.bits, y.bits
-""")
+""" + reporting.replace('fn reported', 'fn replay'))
     command('build', app, cache, '--kind', 'static', '--header', tmp/'tags.h', '-o', tmp/'libtags.a')
     (tmp/'use.c').write_text("""#include "tags.h"
 #include <string.h>
@@ -315,6 +333,7 @@ int main(void) {
     }
     uint64_t a = 1, b = 2;
     if (vive_sample(3, &a, &b) || a != 1 || b != 2) return 1;
+    if (!vive_replay(&n) || n != 3334) return 1;
     if (Large != 34 || MultiwordTestCode != 65536) return 1;
     if (!vive_known(Large, &n) || !n || !vive_known(32, &n) || n) return 1;
     const unsigned char *label = (const unsigned char *)channels[1].label;

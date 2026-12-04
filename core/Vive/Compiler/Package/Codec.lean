@@ -169,6 +169,20 @@ deriving instance ToJson, FromJson for Core.ScalarOp
 deriving instance ToJson, FromJson for Core.WindowSeries
 deriving instance ToJson, FromJson for Core.WindowBorrow
 deriving instance ToJson, FromJson for Core.ObjectShape.Layout
+
+-- A plain layout describes an offset in bytes. Tag a row offset so that
+-- a reader cannot interpret it as a byte offset.
+instance : ToJson Core.ObjectShape.Opening where
+  toJson o :=
+    let l := toJson o.layout
+    if o.byElement then Json.mkObj [("elements",l)] else l
+
+instance : FromJson Core.ObjectShape.Opening where
+  fromJson? j := do
+    match j.getObjVal? "elements" with
+    | .ok l => return ⟨← fromJson? l, true⟩
+    | .error _ => return ⟨← fromJson? j, false⟩
+
 deriving instance ToJson, FromJson for Core.ObjectShape.Projection
 deriving instance ToJson, FromJson for Core.ObjectOp
 deriving instance ToJson, FromJson for Core.DestinationOp

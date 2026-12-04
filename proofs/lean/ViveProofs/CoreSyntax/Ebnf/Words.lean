@@ -8,6 +8,7 @@ import Vive.Std.GrantSyntax
 import ViveProofs.Grammar.Derivation
 import ViveProofs.CoreSyntax.Header.Names
 import ViveProofs.CoreSyntax.Physical.Maps.Template
+import ViveProofs.CoreSyntax.StorageOp.Words
 import ViveProofs.Text.Natural
 
 /-! The lexical classes used by complete view programs and control
@@ -29,6 +30,10 @@ def vocabulary : Grammar.Vocabulary String where
     | "QUOTED-BYTES" => (Vive.Core.ByteLiterals.decode text).isOk
     | "BE-QUOTED-BYTES" => text.startsWith "be\"" && (Vive.Core.ByteLiterals.decode (text.drop 2)).isOk
     | "TARGET-MACRO" => text.startsWith "__" && Vive.Identifier.valid text
+    | "FIELD-PATH" => decide (StorageOp.Path text)
+    | "FIELD-REF" => decide (StorageOp.Member text)
+    | "BYTE-EXTENT" => decide (StorageOp.Extent text)
+    | "NEGATIVE-DECIMAL" => decide (StorageOp.Negative text)
     | "LAYOUT-NAME" => decide (Physical.Maps.ValidTemplate text)
     | "GENERIC-NAME" => (Vive.Core.nameArg text).isOk || (Vive.Core.declaredProc text).isOk
     | "WORD-LITERAL" => if let .ok (some _) := Vive.Core.wordLiteral? text then true else false

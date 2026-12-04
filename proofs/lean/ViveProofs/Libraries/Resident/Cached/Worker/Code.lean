@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Resident.Cached.Model.Outcome
-import ViveProofs.Libraries.Resident.Cached.Planner
 import ViveProofs.Libraries.Resident.Cached.Project.Worker
 import ViveProofs.Libraries.Resident.Cached.Settle.Worker
 import ViveProofs.Libraries.Resident.Cached.Installing.Worker
@@ -64,7 +63,7 @@ structure Layout (p : Checked) (q : CheckedProc) (projection : StructuralKeys.Pl
   cleanup : Cleanup p mode
   body : Body q (code project.name plan.name install.name cleanup) (locals mode)
   collect : Project.Layout p project.proc
-  compute : Planner.Layout p plan.proc projection
+  compute : Planner.Choice p plan.proc projection
   apply_ : Installing.Layout p install.proc
 
 def inspect (p : Checked) (q : CheckedProc) (projection : StructuralKeys.Plan) (mode : Bool) :
@@ -74,10 +73,11 @@ def inspect (p : Checked) (q : CheckedProc) (projection : StructuralKeys.Plan) (
   let c ← target p q 9
   let f ← Cleanup.read p q mode
   let body ← body? q (code a.name b.name c.name f) (locals mode)
-  return ⟨a,b,c,f,body.down,← Project.inspect p a.proc,← Planner.inspect p b.proc projection,
+  return ⟨a,b,c,f,body.down,← Project.inspect p a.proc,← Planner.read p b.proc projection,
     ← Installing.inspect p c.proc⟩
 
 structure Methods (hooks : Hooks) (g : Layout p q hooks.projection mode) (pol : RunPolicy) (w : Window) : Prop where
+  strategy : g.compute.kind = hooks.strategy
   project : Project.Instance p g.collect.method_.proc pol w hooks.method_
   settle : g.cleanup.resolves w.policy pol hooks
 

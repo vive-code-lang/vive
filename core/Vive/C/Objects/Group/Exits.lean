@@ -1,11 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Machine.Blocks
-import Vive.C.Views.Worker.Calls
+import Vive.C.Views.Worker.Route
 
 namespace Vive.C.Objects.Group
 open Machine (Code)
 open Scalar (Tokens)
-abbrev Invocation := Scalar.Invocation Views.Call.Operand
+abbrev Invocation := Views.Call.Site
+abbrev Invocation.exit (s : Invocation) := s.toInvocation.exit
 
 def actions (c : Code) (ts : Tokens) := Machine.Cleanup.actions c.registry c.worker.vars ts.length ts
 
@@ -51,7 +52,7 @@ def signedCall (c : Code) (ts : Tokens) : Option (Invocation × String) := do
   let (no,[.symbol "}"]) ← Scalar.Parser.jump ts | none
   guard (Scalar.Lexer.identifier status && status != name && !c.worker.vars.any (·.name == status))
   guard (status == cmp && status == flag)
-  return (⟨name,args,yes,no⟩,bad)
+  return (⟨⟨name,args,yes,no⟩,none⟩,bad)
 
 def guarded (c : Code) (ts : Tokens) : Option Invocation := do
   let (site,bad) ← signedCall c ts

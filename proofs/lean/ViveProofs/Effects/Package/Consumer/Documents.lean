@@ -50,26 +50,36 @@ theorem supplied (cap : Captured o pkg ordinary specs docs trace i) (run : Prepa
   obtain ⟨u,load,reg⟩ := other.available sep.1 (sep.2.trans here)
   exact ⟨u,reg,to_ u load⟩
 
-structure Connected (src dst : Inputs) (out : Json) (m recv : Interface) (doc : Json) : Prop where
+structure Delivery (dst : Inputs) (out : Json) (m recv : Interface) (doc : Json) : Prop where
   emitted : field? out m.origin = some doc
   read : Interface.fromApi doc = .ok recv
   selected : dst.scope.modules[m.origin]? = some recv
   registered : Known dst.scope recv
+
+theorem delivery (cap : Captured o pkg ordinary specs docs trace i) (run : Preparation.Run i provider retain deps t out)
+    (other : Captured o pkg' ordinary' specs' docs' trace' j) (mem : m ∈ i.modules)
+    (load : Deliver ⟨pkg,specs,docs⟩ ⟨pkg',specs',docs'⟩ out.logical m.origin) :
+    ∃ recv doc, Delivery j out.logical m recv doc := by
+  have src := emitted cap run mem
+  have found := load.2
+  rw [Inventory.document?,if_pos (cap.own mem),src] at found
+  obtain ⟨owner,read,reg⟩ := other.available load.1 found
+  have copy := Inference.Package.Nominal.snapshot read
+  exact ⟨owner,_,src,read,reg,by rw [Known,copy.origin,reg]⟩
+
+structure Connected (src dst : Inputs) (out : Json) (m recv : Interface) (doc : Json) : Prop extends Delivery dst out m recv doc where
   providers : Supplies src.scope dst.scope m
 
 theorem connection (cap : Captured o pkg ordinary specs docs trace i) (run : Preparation.Run i provider retain deps t out)
     (other : Captured o pkg' ordinary' specs' docs' trace' j) (mem : m ∈ i.modules)
     (load : Reads ⟨pkg,specs,docs⟩ ⟨pkg',specs',docs'⟩ out.logical m.origin) :
     ∃ recv doc, Connected i j out.logical m recv doc := by
-  have src := emitted cap run mem
-  have found := load.module_.2
-  rw [Inventory.document?,if_pos (cap.own mem),src] at found
-  obtain ⟨owner,read,reg⟩ := other.available load.module_.1 found
-  have copy := Inference.Package.Nominal.snapshot read
-  refine ⟨owner,_,src,read,reg,by rw [Known,copy.origin,reg],?_⟩
+  obtain ⟨recv,doc,delivered⟩ := delivery cap run other mem load.module_
+  have copy := Inference.Package.Nominal.received cap run mem delivered.emitted delivered.read
+  refine ⟨recv,doc,delivered,?_⟩
   intro q m' used_ slot
   have key_ := (copy.owners q m'.origin).mpr ⟨used_,by rw [slot]; rfl⟩
-  obtain ⟨spell,select_⟩ := load.bindings _ _ src read q _ key_
+  obtain ⟨spell,select_⟩ := load.bindings _ _ delivered.emitted delivered.read q _ key_
   have valid := cap.exported.1
   exact ⟨spell,supplied cap run other (((binding_iff valid).mp slot).known valid) select_⟩
 

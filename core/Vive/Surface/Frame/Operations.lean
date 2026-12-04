@@ -112,6 +112,24 @@ private def needsDeclaration (f : Source.Formal) (n : String) : Compile Bool := 
   if f.live || n == "_" || !Identifier.valid n then return false
   return (← placeType n).isNone
 
+private def Callables.storageType? (calls : Callables) (ty : String) : Option Core.Ty :=
+  let scope := (calls.aliasScope.bind fun s => s.get.toOption).getD {}
+  (scope.resolve calls.parameters (ty.splitOn "@").head!).toOption
+
+/-- A fresh range inherits a typed parent's element and permission.
+    Its loan originates at the parent, even when the parent is itself borrowed. -/
+def Callables.rangeType? (calls : Callables) (parent : Option String) : Option String := do
+  let ty ← parent
+  match ← calls.storageType? ty with
+  | .view .. | .slice _ => return (ty.splitOn "@").head!
+  | _ => none
+
+def rangeOperands? (op : String) (args : List String) : Option (String × String) := do
+  guard (op == "view.open" || op == "slice.open")
+  let [dst,src,_,_] := args | none
+  guard (Identifier.valid dst)
+  return (dst,src)
+
 /-- The resident has no named actual. Use the store's element type to
     infer a generic output just as a regular input type would. -/
 def Callables.residentEvidence (calls : Callables) (callee : Callable)
@@ -119,8 +137,7 @@ def Callables.residentEvidence (calls : Callables) (callee : Callable)
   let some ty := store | return #[]
   if callee.typeParams.isEmpty then return #[]
   let some resident := callee.frame.formals.head? | return #[]
-  let scope := (calls.aliasScope.bind fun s => s.get.toOption).getD {}
-  let .ok storage := scope.resolve calls.parameters (ty.splitOn "@").head! | return #[]
+  let some storage := calls.storageType? ty | return #[]
   match storage with
   | .array _ elem | .buf elem | .slots elem | .view true elem | .named "mutslice" [elem] =>
     return #[(resident,elem.spelling)]
@@ -203,6 +220,10 @@ private def singleOperation (callArgs : Compile (List String)) (worker := false)
   let invoke := worker || isolated || limit.isSome || explicit || ((← get).logical.isSome && (← hasCall (Source.Targets.name op)))
   let args ← if invoke && (← get).logical.isSome then callArgs else arguments
   if !invoke && (← get).logical.isSome then
+    if let some (dst,src) := rangeOperands? op args then
+      if (← placeType dst).isNone then
+        if let some ty := (← get).calls.rangeType? (← placeType src) then
+          discard <| bindOutput (start.toSite.token dst) ((← get).placeTypes.named.getD dst ty)
     for dst in args.take (wordResults op) do
       if Identifier.valid dst && !(← get).cursor.hasPlace dst then
         discard <| bindLocal (start.toSite.token dst) "word"

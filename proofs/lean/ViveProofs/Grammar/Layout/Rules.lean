@@ -42,7 +42,10 @@ def tableStart (head : Token) (rest : List Token) :=
   match rest with
   | [] => false
   | t :: _ =>
-    Vive.Surface.Frame.Logical.Calls.literalPrefix head t rest[1]? rest[3]? &&
+    let source := if rest[1]?.any (fun (u : Token) => u.text == "(") then
+        (rest.dropWhile (fun (u : Token) => u.text != ")"))[2]?
+      else rest[3]?
+    Vive.Surface.Frame.Logical.Calls.literalPrefix head t none source &&
       (head.column != 1 || (rest.takeWhile (fun (t : Token) => t.line == head.line)).getLast?.any (fun (t : Token) => t.text == "["))
 
 /-- Visible boundaries in a bracketed table determine whether

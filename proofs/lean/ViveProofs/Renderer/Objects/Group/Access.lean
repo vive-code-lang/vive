@@ -1,0 +1,99 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Objects.Group.States
+import ViveProofs.Renderer.Objects.Group.Packed
+import ViveProofs.Renderer.Views.Group.Access
+
+namespace ViveProofs.Renderer.Objects.Group
+open Vive Core Reference Native ObjectC.Group
+open ObjectC.Machine (Follows writesSlot)
+open ViewC.Group (Staged AccessPlan)
+variable {p : Checked} {u : C.TranslationUnit} {root sym : String} {im : Image p root sym u}
+variable {f : Member p u} {init s : Slots} {pc : Nat} {ls : List C.Objects.Group.Saved}
+variable {notes : Core.Typing.Notes} {policy : RunPolicy} {base : C.Objects.Machine.Bases} {m : Memory}
+variable (cur : Current im notes policy base m f init pc s c ls) (stack : Stack im notes policy base m f init ks ls)
+
+include stack in
+/-- The C caller stack witnesses every window-producing invocation
+    from the selected export, with the actual source argument cells. -/
+theorem arrival : ∃ first, Provider.Arrival p policy grant im.proc first f.proc init := by
+  induction stack with
+  | root => exact ⟨_,.root⟩
+  | push edge site _ before prep _ ih =>
+    obtain ⟨first,path⟩ := ih
+    exact ⟨first,.called path (.lift before.history) .current site prep (source _)⟩
+
+include cur in
+private theorem shape : init.size = f.proc.decl.slots.length := by
+  have path : ViewC.Group.StagedPath p policy f.proc init pc s := .lift cur.history
+  rw [←path.frame_size,cur.store.width]
+  simp [Image.context,Member.scope,ObjectC.Machine.scope]
+
+include cur stack in
+/-- A packed operation inherits both range proofs from the complete
+    call path, including sliced descriptors of object fields. -/
+theorem access (plan : AccessPlan p root f.proc) (pass : permitted plan (im.context f) pc t y n op)
+    (ran : runOp policy s m op = .ok out) :
+    Follows (im.context f) base m c (writesSlot op) out (C.label y) (C.label n)
+      ((C.Objects.Machine.Block.packed t).eval (im.context f).vars c m.regions base) := by
+  obtain ⟨bounds,size,h,inside,fits⟩ := pass
+  obtain ⟨_,ready⟩ := arrival (grant := Staged p) stack
+  exact transferField cur.store h
+    (fun skip => Renderer.Views.Group.positionOnPath plan im.named ready (.lift cur.history) (shape cur) (inside skip))
+    (fun skip => Renderer.Views.Group.narrowOnPath plan (.lift cur.history) (fits skip)) ran
+
+private theorem succeeds (form : op matches .byteLoad .. | .byteStore ..)
+    (pos : Renderer.Views.Positioned s op) (fit : Renderer.Views.Narrow s op)
+    (got : runOp policy s m op = .ok effect) : effect.ok = true := by
+  cases op <;> try contradiction
+  case byteLoad dst src idx l =>
+    obtain ⟨v,view,more⟩ := Result.bind_ok got
+    obtain ⟨i,read,_⟩ := Result.bind_ok more
+    have h := pos (width := l.bytes) rfl view read
+    simp [runOp,view,read,Nat.not_lt.mpr h,bind,Except.bind,pure,Except.pure] at got
+    cases got; rfl
+  case byteStore dst idx rhs l =>
+    obtain ⟨v,view,more⟩ := Result.bind_ok got
+    obtain ⟨i,read,tail⟩ := Result.bind_ok more
+    obtain ⟨w,val,_⟩ := Result.bind_ok tail
+    rw [RepeatedStores.run_store_field view read val (pos (width := l.bytes) rfl view read) (fit val)] at got
+    cases got; rfl
+
+/-- At the last transition into a source position, one of its
+    syntactic predecessors was taken with the actual result flag.
+    A proven packed access cannot take its negative edge. -/
+theorem visited {first q : CheckedProc} {initial : Slots} (plan : AccessPlan p root q) (found : p.findProc? root = some first)
+    (saved : Provider.Arrival p policy (Staged p) first initial q init)
+    (size : init.size = q.decl.slots.length) (path : Reference.History p policy q init pc s) : ¬ excluded plan pc := by
+  intro never
+  cases path with
+  | entry => exact never.1 rfl
+  | jump _ ins => exact predecessor never ins rfl
+  | op prior ins ran =>
+    obtain ⟨yes,no⟩ := predecessor never ins
+    rcases no with no | ⟨kind,pos,fit⟩
+    · split at yes <;> simp_all
+    have good := succeeds kind (Renderer.Views.Group.positionOnPath plan found saved (.lift prior) size pos)
+      (Renderer.Views.Group.narrowOnPath plan (.lift prior) fit) ran
+    simp [good] at yes
+  | windowRefused prior ins _ =>
+    obtain ⟨_,no⟩ := predecessor never ins
+    exact no.elim (fun h => h rfl) (fun h => Bool.noConfusion h.1)
+  | call prior ins _ _ _ _ =>
+    obtain ⟨yes,no⟩ := predecessor never ins
+    rcases no with h | h
+    · split at yes <;> simp_all
+    · exact Bool.noConfusion h.1
+
+include cur stack in
+/-- An actual visit always names a parsed block in this worker.
+    This remains true when the compiler removes an error label. -/
+theorem located (site : f.proc.code[pc]? = some ins) :
+    ∃ b, C.Objects.Group.lookup f.worker (C.label pc) = some b ∧ Rule root im.all f pc ins b := by
+  rcases im.checked f cur.member pc (Typed.Calls.visited cur.typed.position.reached) with
+    ⟨_,b,read,found,ok⟩ | ⟨_,plan,never⟩
+  · cases Option.some.inj (site.symm.trans read)
+    exact ⟨b,found,ok⟩
+  · obtain ⟨_,received⟩ := arrival (grant := Staged p) stack
+    exact (visited plan im.named received (shape cur) cur.history never).elim
+
+end ViveProofs.Renderer.Objects.Group
