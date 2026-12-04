@@ -50,3 +50,10 @@ fn observe(row:ref<Row>) -> matched:word
   if try inspect_row(row.items, row.flags, row.offsets)
     return
   matched = 0
+
+extern c noescape inspect_parts(left:slice<i64>, right:slice<i64>) = inspect_offsets
+
+fn split(parts:slice<i64>, width:word) -> matched:word
+  if try inspect_parts(parts[0,2], parts[2,width])
+    return 1
+  return 0

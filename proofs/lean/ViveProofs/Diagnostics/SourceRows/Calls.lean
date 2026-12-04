@@ -17,9 +17,9 @@ private theorem argument (parent : Accepts holds line.location) (intro_ : Accept
   have prior := literalRows intro_ ready lit
   exact prior.places (actualRows parent prior.1 resolved)
 
-private theorem loanRow (slice array : Bool) :
-    (if slice then "slice.open" else if array then "lend array" else "lend octets") ∈ introduced := by
-  cases slice <;> cases array <;> decide
+private theorem loanRow (array : Bool) :
+    (if array then "lend array" else "lend octets") ∈ introduced := by
+  cases array <;> decide
 
 local macro "complete " parent:term : tactic => `(tactic|
   simp only [Yields,Ready,Builder.addLine,All.empty,All.push,All.append] <;>
@@ -28,7 +28,7 @@ local macro "complete " parent:term : tactic => `(tactic|
       | exact True.intro
       | apply And.intro
       | apply CallsOnly.insert
-      | exact $parent _ rfl (by first | exact loanRow _ _ | simp [introduced,Line.words,Vive.Source.Instruction.words]))
+      | exact $parent _ rfl (by first | exact loanRow _ | simp [introduced,Line.words,Vive.Source.Instruction.words]))
 
 theorem callRows (parent : Accepts holds site.location) (intro_ : Accepts holds d.location) (ready : Ready d b holds)
     (hit : prepareCall p scope methods d visible b site pc inv names = .ok out) : Ready d out holds := by

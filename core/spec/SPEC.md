@@ -595,6 +595,13 @@ A call may borrow `array<T,N>` as `slice<T>` for `N` elements. When
 or a shared record containing it permits only read access. An implicit
 slice borrows the same storage as `slice.open` over the full extent.
 
+For a live `slice<T>` formal, `data[first,count]` opens a temporary
+`slice.open` loan from any parent accepted by that operation. Both
+bounds count elements. Each argument gets its own descriptor. A range
+outside the parent takes the call's refusal edge before entering the
+callee. The temporary descriptor cannot anchor a result.
+[Shared slice windows](../tests/integration/object_providers/provider.vive)
+
 Distinct fields of an editable record can lend their arrays in the same
 call. The ordinary exclusivity and window checks still apply. An edit
 requires the actual array and cannot use a copy of a shared field. No

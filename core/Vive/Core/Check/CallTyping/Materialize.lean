@@ -73,6 +73,11 @@ theorem materialize (ok : Ready p scope ms d visible b)
       split at h
       · split at h
         · contradiction
+        cases h
+        exact ⟨_,_,rfl,⟨g,t,u.push _ rfl⟩,by simp,rfl,plain (by simp)⟩
+      split at h
+      · split at h
+        · contradiction
         split at h
         · rename_i fresh
           cases h

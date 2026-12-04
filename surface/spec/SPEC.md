@@ -2220,6 +2220,14 @@ argument order before lending storage. With one index, `data[at]` still
 reads one element. Ordinary braced Source calls use `data[first..stop]`
 with an exclusive endpoint.
 
+With `slice<T>` inputs, `scan(data[0,2], data[2,n])?` lends two
+read-only ranges of elements. The parent can be an array, buffer,
+compaction cursor, reference to one of these, or another slice.
+The caller evaluates the bounds in argument order, opens each range
+with `slice.open` and takes the call's refusal branch if any range
+is invalid. The slices share the parent's storage and cannot escape
+the call. [Example](../../core/tests/integration/object_providers/provider.vive)
+
 A synchronous call can borrow `array<T,N>` as a `slice<T>` or, for scalars
 that admit all bit patterns, as a `view<T>` or `mutview<T>`. An array
 reference or a field of a shared record can supply a read-only parameter.

@@ -15,13 +15,13 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         export = [NATIVE, 'export-many', '--interface', root / 'api.json',
-                  SOURCE, root, 'twice', 'vive_twice', 'advance', 'vive_advance', 'observe', 'vive_observe']
+                  SOURCE, root, 'twice', 'vive_twice', 'advance', 'vive_advance', 'observe', 'vive_observe', 'split', 'vive_split']
         denied = subprocess.run(export, text=True, capture_output=True)
         assert denied.returncode == 1 and 'requires host trust' in denied.stderr, denied.stderr
         subprocess.run([*export, '--trust-foreign-module', SOURCE], check=True)
         compiler = os.environ.get('CC', 'clang')
         flags = ['-O2', '-I', CORE / 'runtime', '-I', root]
-        workers = [root / 'vive_twice.o', root / 'vive_advance.o', root / 'vive_observe.o']
+        workers = [root / 'vive_twice.o', root / 'vive_advance.o', root / 'vive_observe.o', root / 'vive_split.o']
         for worker in workers:
             subprocess.run([compiler, '-std=c11', *flags, '-c', worker.with_suffix('.c'), '-o', worker], check=True)
         for driver in ([compiler, '-std=c11'], [os.environ.get('CXX', 'c++'), '-std=c++20', '-x', 'c++']):

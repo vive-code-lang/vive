@@ -359,9 +359,8 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
     return .exchange src (← w index) (← d.typed value elem)
   | ["slice.open", a, b, start, count] =>
     let src ← i b
-    let elem ← match (d.slot src).ty with
-      | .array _ t | .ref (.array _ t) | .buf t | .ref (.buf t) | .compact t | .ref (.compact t) | .slice t => pure t
-      | _ => throw "slice.open requires a buffer, compaction cursor, borrowed buffer or cursor, or slice"
+    let some elem := (d.slot src).ty.sliceElement? |
+      throw "slice.open requires an array, buffer, compaction cursor, reference to one of these, or slice"
     return .openSlice (← d.loan a (.slice elem)) src (← w start) (← w count)
   | ["slice.len", a, b] =>
     let src ← i b

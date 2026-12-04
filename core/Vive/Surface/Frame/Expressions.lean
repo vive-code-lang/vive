@@ -1049,7 +1049,7 @@ mutual
           | _ => (a,"")
         if let .window root site first count := arg then
           unless (← get).cursor.logicalFrame && (mode.isEmpty || mode == "edit") do
-            problem (site.token "[") "expected a byte window argument with offset and count"
+            problem (site.token "[") "expected a window argument with offset and count"
           discard <| callInputPlace? t callee f a.site arg mode
           let place ← resolvePlace (site.token "[") root
           captureUse place.root (callee.mode f)

@@ -63,18 +63,23 @@ private def byteOutput : Operand × Slot → Option Nat
   | (.place _ i window,formal) => if freshByteResult formal window then some i else none
   | _ => none
 
-private def loanType (callee : Proc) (types : List Ty) (src formal : Slot) : Ty :=
-  if types.isEmpty || !(src.ty.referent matches .array ..) then formal.ty
+private def loanType (callee : Proc) (types : List Ty) (src formal : Slot) (w : Option CallWindow) : Ty :=
+  if types.isEmpty || (w.isNone && !(src.ty.referent matches .array ..)) then formal.ty
   else formal.ty.subst (callee.params.zip types)
 
-/-- A slice borrows whole elements and needs no byte representation. -/
-private def sliceExtent? (source formal : Ty) : Option Nat := do
-  let .slice expected := formal | none
-  let .array n elem := source.referent | none
-  guard (expected == elem)
-  return n
+/-- Each typed window opens its own immutable descriptor. An unprojected
+    inline array supplies its full extent. -/
+private def sliceBounds? (slots : Array Slot) (source formal : Ty) (window : Option CallWindow) (live : Bool) :
+    Option (String × String) := do
+  guard live
+  let .slice _ := formal | none
+  if let some w := window then
+    let word : Arg → String := fun | .lit v => toString v | .reg i => slots[i]!.name
+    return (word w.start, word w.count)
+  let .array n _ := source.referent | none
+  return ("0", toString n)
 
-abbrev LoanKey := Nat × Bool × Bool
+abbrev LoanKey := Nat × Bool
 abbrev CallLoans := Std.HashMap LoanKey Nat
 
 def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
@@ -112,8 +117,7 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
   let types ← callTypes callee frame spelled (operands.map Operand.actual?) methods
   let mut names := #[]
   let mut actuals := #[]
-  -- Reuse the descriptor for repeated windows of the same kind.
-  -- A slice and a byte view of one array have different representations.
+  -- Byte windows of one lender must share a descriptor for separation checks.
   let roots := Thunk.mk fun _ => callee.args.foldl (init := ({} : Std.HashSet String))
     fun seen arg => arg.roots.foldl (·.insert ·) seen
   let mut callLoans : CallLoans := {}
@@ -125,9 +129,9 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
     match operand with
     | .place n i w =>
       let src := b.slots[i]!
-      let ty := loanType callee types src formal
-      let slice := sliceExtent? src.ty ty
-      let array := slice.isSome || (src.ty.arrayLoan? ty).isSome
+      let ty := loanType callee types src formal w
+      let slice := sliceBounds? b.slots src.ty ty w formal.live
+      let array := (src.ty.arrayLoan? ty).isSome
       if freshByteResult formal w && ResultSlots.overridden last.get i pos then
         let temp := unusedResult pc pos
         let slot := b.slots[i]!
@@ -135,20 +139,27 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
         names := names.push temp
         actuals := actuals.push (b.slots.size,none)
         b := {b with discards := true, slots := b.slots.push localSlot}
+      else if let some (first,count) := slice then
+        if roots.get.contains formal.name then
+          throw s!"slice loan to '{name}.{formal.name}' cannot escape the call"
+        let j := b.slots.size
+        let temp := s!"slice loan {j}"
+        let failure : Continuation := match edge.insertOnSuccess with | .next => .propagate | other => other
+        let opener : Line := {location := line.location, content := ["slice.open",temp,src.name,first,count] ++ failure.words}
+        names := names.push temp
+        actuals := actuals.push (j,none)
+        b := {b with viewInputs := true, slots := b.slots.push {name := temp, ty, location := some line.location},
+                     before := b.before.push opener}
       else if formal.live && (array || src.ty.lendsOctets ty) then
         if array && roots.get.contains formal.name then
           throw s!"inline array loan to '{name}.{formal.name}' cannot escape the call"
-        let key := (i,ty.isByteView,slice.isSome)
+        let key := (i,ty.isByteView)
         let j := callLoans.getD key b.slots.size
         if j == b.slots.size then
           let temp := if array then s!"array loan {j}" else s!"octet loan {j}"
           let loan : Slot := {name := temp, ty, location := some line.location}
-          let action := if slice.isSome then "slice.open" else if array then "lend array" else "lend octets"
-          let window := slice.elim [] fun n =>
-            let failure : Continuation := match edge.insertOnSuccess with | .next => .propagate | other => other
-            "0" :: toString n :: failure.words
-          let words := action :: temp :: src.name :: window
-          let opener : Line := {location := line.location, content := words}
+          let action := if array then "lend array" else "lend octets"
+          let opener : Line := {location := line.location, content := [action,temp,src.name]}
           b := {b with viewInputs := true, slots := b.slots.push loan, before := b.before.push opener}
           callLoans := callLoans.insert key j
         else if formal.ty == .mutbytes then

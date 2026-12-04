@@ -4,6 +4,8 @@
 #include "vive_advance.abi.h"
 #include "vive_observe.abi.h"
 #include "vive_observe.providers.h"
+#include "vive_split.abi.h"
+#include "vive_split.providers.h"
 
 static uintptr_t previous;
 static unsigned calls;
@@ -41,11 +43,18 @@ bool inspect_fields(const uint32_t *items, size_t count, const uint8_t *flags, s
            offsets == row.field_offsets.data && width == 4 && offsets[3] == -7;
 }
 
+bool inspect_offsets(const int64_t *left, size_t n, const int64_t *right, size_t m) {
+    assert(left == row.field_offsets.data && n == 2 && right == left + 2 && m == 2);
+    return right[1] == -7;
+}
+
 int main(void) {
     row.field_items.data[1] = UINT32_MAX;
     row.field_flags.data[2] = 255;
     row.field_offsets.data[3] = -7;
     uint64_t matched;
+    assert(vive_split(row.field_offsets.data, 4, 2, &matched) && matched);
+    assert(vive_split(row.field_offsets.data, 4, UINT64_MAX, &matched) && !matched);
     assert(vive_observe(&row, &matched) && matched);
     row.field_flags.data[2] = 0;
     assert(vive_observe(&row, &matched) && !matched);
