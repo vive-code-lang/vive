@@ -9,6 +9,7 @@ import ViveProofs.Inference.Bodies.Finalization.Program
 import ViveProofs.Inference.Bodies.Occurrences.Rows.Order
 import ViveProofs.Inference.Bodies.Conversions.Conflict
 import ViveProofs.Inference.Bodies.Conversions.Groups.Frontend
+import ViveProofs.Inference.Bodies.Conversions.DiscoveryRules.Frontend
 import ViveProofs.Inference.Anchors
 import ViveProofs.Inference.Shadowing
 import ViveProofs.Inference.Discovery.Examples
