@@ -40,6 +40,8 @@ fn result_wide_divmod(hi lo divisor part:word) -> result:word
 fn shift(x:i32, count:i32) -> result:i32 = x << count
 fn magnitude(x:i8) -> result:u8 = u8(x)
 fn negative(x:u32) -> result:i8 = i8(x)
+type Position = range<1,255,u64>
+fn position(x:i16) -> result:Position = Position(x)
 
 proc ranked in left:i32 right:i32 result?:word ok = result err =
   value.cmp result left right
