@@ -32,7 +32,7 @@ private theorem captured {plan : Plan} (c : C.Views.Mapping.Check find f.worker 
 
 include typed cur in
 theorem mapping (stack : Stack im notes policy scope m f start ks ls)
-    (site : f.proc.code[pc]? = some (.step (.cmp .lt (.reg i) (.reg k)) y n)) (ok : MapCheck f plan i k) :
+    (site : f.proc.code[pc]? = some (.step (.cmp .lt (.reg i) (.reg k)) y n)) (hit : f.worker.fetch loc = some (.mapping plan)) (ok : MapCheck f plan i k) :
     Adjustment (resolve unit.definitions) im.definition.worker.params.length
       (ordinary (resolve unit.definitions) f.worker ⟨plan.fallback,cs,m.regions⟩ ls)
       (openMap (resolve unit.definitions) f.worker ⟨loc,cs,m.regions⟩ ls C.Views.Packed.portable plan) := by
@@ -48,6 +48,7 @@ theorem mapping (stack : Stack im notes policy scope m f start ks ls)
   have columns : Mapping.Inputs f.worker cs plan job :=
     ⟨⟨src,dst,size,by rw [cur.storage.size]; exact c.places.space⟩,space,ready⟩
   have span : Mapping.Window job u v m := ⟨enc,rep,has,live⟩
+  have apart : Mapping.Separated plan u v := fun wants => pairIf cur stack hit wants _ _ su sv
   have pick := Mapping.open_ c columns rd wr
   unfold openMap
   generalize plan.open? f.worker.vars cs = x at pick ⊢
@@ -55,7 +56,7 @@ theorem mapping (stack : Stack im notes policy scope m f start ks ls)
   | fallback => exact .standard .same
   | fast fits start allow =>
     let run := plan.finish (resolve unit.definitions) C.Views.Packed.portable job f.worker ⟨loc,cs,m.regions⟩
-    obtain ⟨nonzero,out,pass,published⟩ := Mapping.replay (loc:=loc) (ks:=ls) c columns start (Mapping.bounds c fits span) allow C.Views.Packed.portable span
+    obtain ⟨nonzero,out,pass,published⟩ := Mapping.replay (loc:=loc) (ks:=ls) c columns start (Mapping.bounds c fits span) apart allow C.Views.Packed.portable span
     change 0 < run.steps at nonzero
     change C.Views.Program.Passage _ _ run.steps _ _ at pass
     change Mapping.Published _ _ run.result _ at published
