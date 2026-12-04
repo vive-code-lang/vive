@@ -29,12 +29,21 @@ inductive Expression (q : CheckedProc) (pc : Nat) (mask : Mask) (w : Worker) (ds
   | original (known : Workers.Rendered q pc (homes mask w) (layout w) f e)
   | reduced (small : narrow mask dst) (rhs : reduced w f = some e)
 
+abbrev Output (mask : Mask) (w : Worker) (i : Nat) := (binding w i).all (·.ty == ty mask i) = true
+
+abbrev Division (mask : Mask) (w : Worker) (pcs : List Nat) (q r : Nat) (x y : Arg) (yes no : Nat) (b : Block) :=
+  Word mask w x ∧ Word mask w y ∧ Output mask w q ∧ Output mask w r ∧
+    (Workers.Division.check y ≠ .alwaysRefuse → yes ∈ pcs) ∧ (Workers.Division.check y ≠ .known → no ∈ pcs) ∧
+    Workers.Division.expectedWith (homes mask w) w q r x y yes no = some b
+
 inductive Rule (q : CheckedProc) (pc : Nat) (mask : Mask) (w : Worker) (pcs : List Nat) : Instr → Block → Prop where
   | ret : Rule q pc mask w pcs (.ret ok) (.ret ok)
   | jump (next : dst ∈ pcs) : Rule q pc mask w pcs (.jump dst) (Workers.jump dst)
   | write {f : Formula} (uses : Inputs mask w f) (rhs : Expression q pc mask w dst f e)
       (out : binding w dst = some v) (kind : v.ty = ty mask dst) (next : yes ∈ pcs) :
       Rule q pc mask w pcs (.step (f.source dst) yes no) (Workers.assignment v e yes)
+  | division (h : Division mask w pcs i j x y yes no b) :
+      Rule q pc mask w pcs (.step (.divmod i j x y) yes no) b
   | compare (left : Word mask w x) (right : Word mask w y)
       (target : Workers.Branch q pc (homes mask w) pcs op x y yes no b) :
       Rule q pc mask w pcs (.step (.cmp op x y) yes no) b
@@ -52,6 +61,8 @@ private def check (plan : StoredWord.Plan q) (pc : Nat) (mask : Mask) (w : Worke
   match i with
   | .ret ok => if same : Block.ret ok = b then some ⟨same ▸ Rule.ret⟩ else none
   | .jump j => if h : j ∈ pcs ∧ Workers.jump j = b then some ⟨h.2 ▸ Rule.jump h.1⟩ else none
+  | .step (.divmod i j x y) yes no =>
+    if h : Division mask w pcs i j x y yes no b then some ⟨.division h⟩ else none
   | .step (.cmp cmp x y) yes no => do
     if h : Word mask w x ∧ Word mask w y then
       let edge ← Workers.checkBranch (Thunk.pure plan) pc (homes mask w) pcs cmp x y yes no b

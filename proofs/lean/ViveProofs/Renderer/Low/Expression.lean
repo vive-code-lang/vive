@@ -43,17 +43,24 @@ theorem project_result (c : WordDemand.Certificate q plan)
   cases ran
   simpa only [WordDemand.project_set,WordDemand.project_twice,projectCell] using eq.symm
 
-theorem compare_inputs (c : WordDemand.Certificate q plan)
+theorem pair_inputs (c : WordDemand.Certificate q plan)
     (visit : Vive.Analysis.Visit (RawStep q policy) start pc s)
-    (hit : q.code[pc]? = some (.step (.cmp cmp x y) yes no))
+    (hit : q.code[pc]? = some (.step op yes no)) (needs : WordDemand.reads op = some [(x,.full),(y,.full)])
     (left : readArg s x = .ok a) (right : readArg s y = .ok b) :
     readArg (project c.mask s) x = .ok a ∧ readArg (project c.mask s) y = .ok b := by
   obtain ⟨uses,found,ok⟩ := c.reads_at hit
-  have eq : [(x,WordDemand.Need.full),(y,.full)] = uses := by simpa [WordDemand.reads] using found
+  have eq : [(x,WordDemand.Need.full),(y,.full)] = uses := Option.some.inj (needs.symm.trans found)
   subst uses
   rw [WordDemand.project_read c.mask left,WordDemand.project_read c.mask right,
     WordDemand.operand_on_visit plan (need := .full) visit left (ok _ (by simp)) trivial,
     WordDemand.operand_on_visit plan (need := .full) visit right (ok _ (by simp)) trivial]
   exact ⟨rfl,rfl⟩
+
+theorem compare_inputs (c : WordDemand.Certificate q plan)
+    (visit : Vive.Analysis.Visit (RawStep q policy) start pc s)
+    (hit : q.code[pc]? = some (.step (.cmp cmp x y) yes no))
+    (left : readArg s x = .ok a) (right : readArg s y = .ok b) :
+    readArg (project c.mask s) x = .ok a ∧ readArg (project c.mask s) y = .ok b :=
+  pair_inputs c visit hit rfl left right
 
 end ViveProofs.Renderer.Low

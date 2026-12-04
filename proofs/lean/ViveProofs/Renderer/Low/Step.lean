@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Low.Expression
+import ViveProofs.Renderer.Low.Division
 import ViveProofs.Renderer.Workers
 
 /-! Compare a Reference step on full words to an actual C block on
@@ -55,6 +55,7 @@ theorem steps (cert : Certificate q w) (sep : Distinct w addr) (typed : Typing.W
     apply Workers.RelatedBy.next next
     rw [project_result cert.demand visit hit got value]
     exact live.put sep slot (kind.symm ▸ fits _ _ _) (payload ..)
+  | division checked => exact Division.step cert.demand typed ready hit visit checked fetch sep live
   | @compare x y cmp yes no _ lhs rhs target =>
     have both := Words.compare_uses typed ready hit
     obtain ⟨a,l⟩ := readable live lhs (fun i eq => ready.supplied i (both i (by simp [Words.ids,eq])))

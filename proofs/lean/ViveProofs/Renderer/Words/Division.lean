@@ -30,13 +30,16 @@ def dest (addr : Address) (store : Store) (q r : Option Variable) (a b : UInt64)
 def effect (addr : Address) (store : Store) (q r : Option Variable) (ok fail : String) (a b : UInt64) : Exit :=
   if b = 0 then ⟨fail,store⟩ else ⟨ok,dest addr store q r a b⟩
 
-theorem worker_eval_of (qRoom : Room addr store qVar) (rRoom : Room addr store rVar)
+def storedEffect (addr : Address) (store : Store) (q r : Option Variable) (ok fail : String) (b quo rem : UInt64) : Exit :=
+  if b = 0 then ⟨fail,store⟩ else ⟨ok,save (save store addr q quo) addr r rem⟩
+
+theorem worker_store (qRoom : Stores addr store qVar (a/b) quotient_) (rRoom : Stores addr store rVar (a%b) remainder_)
     (h : Compatible how b) (lhs : Outer addr store l a) (rhs : Outer addr store r b) :
     (workerBlock how l r qVar rVar ok fail).exec addr store =
-      some (effect addr store qVar rVar ok fail a b) := by
+      some (storedEffect addr store qVar rVar ok fail b quotient_ remainder_) := by
   unfold workerBlock
   by_cases zero : how = .alwaysRefuse
-  · rw [if_pos zero,effect,if_pos (h.1 zero)]
+  · rw [if_pos zero,storedEffect,if_pos (h.1 zero)]
     rfl
   rw [if_neg zero]
   have tested : b = 0 → how = .test := by
@@ -48,19 +51,24 @@ theorem worker_eval_of (qRoom : Room addr store qVar) (rRoom : Room addr store r
   split
   · rename_i empty
     simp at empty
-    rw [Fragment.exec_specified, guards (s := State.enter [] store) (rhs _) tested, empty.1,empty.2,effect]
+    rw [Fragment.exec_specified, guards (s := State.enter [] store) (rhs _) tested, empty.1,empty.2,storedEffect]
     by_cases hz : b = 0 <;> simp [hz,State.enter,dest,save]
   · simp only [Fragment.exec_specified,execute_append]
-    rw [snapshot lhs rhs,guards read_den tested,effect]
+    rw [snapshot lhs rhs,guards read_den tested,storedEffect]
     by_cases hz : b = 0
     · rw [if_pos hz,if_pos hz]
     rw [if_neg hz,if_neg hz]
     have qu : WordVal ((State.mk store (captured a b)).lookup addr) (.binary .div num den) (a/b) :=
       (eval_binary .div read_num read_den).trans (quotient hz)
-    have re : WordVal ((State.mk (save store addr qVar (a/b)) (captured a b)).lookup addr)
+    have re : WordVal ((State.mk (save store addr qVar quotient_) (captured a b)).lookup addr)
         (.binary .rem num den) (a%b) := (eval_binary .rem read_num read_den).trans (remainder hz)
-    rw [store_result_of qRoom qu,store_result_of (qRoom.after rRoom _) re]
-    rfl
+    rw [store_cast qRoom qu,store_cast (qRoom.after rRoom) re]
+
+theorem worker_eval_of (qRoom : Room addr store qVar) (rRoom : Room addr store rVar)
+    (h : Compatible how b) (lhs : Outer addr store l a) (rhs : Outer addr store r b) :
+    (workerBlock how l r qVar rVar ok fail).exec addr store =
+      some (effect addr store qVar rVar ok fail a b) :=
+  worker_store qRoom.stores rRoom.stores h lhs rhs
 
 theorem advance_div (hit : q.code[pc]? = some (.step (.divmod quot rem x y) yes no))
     (left : readArg slots x = .ok a) (right : readArg slots y = .ok b) :

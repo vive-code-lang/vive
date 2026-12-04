@@ -114,15 +114,45 @@ theorem Room.after (first : Room addr store q) (next : Room addr store r) (n : U
     · exact ⟨ty,some n.toNat,by simp [save,writeVar,put,same,(first u rfl).1]⟩
     · exact ⟨ty,was,by simp [save,writeVar,put,same,Ne.symm same,cell]⟩
 
-theorem store_result_of (room_ : Room addr store dst)
+/-- C assignment conversion at a writable destination, if the result is used. -/
+def Stores (addr : Address) (store : Store) (dst : Option Variable) (full saved : UInt64) :=
+  ∀ v, dst = some v → (∃ old, store (addr v.place) = some ⟨v.ty,old,true⟩) ∧ v.ty.convert full.toNat = saved.toNat
+
+theorem Room.stores {x : UInt64} (h : Room addr store dst) : Stores addr store dst x x := by
+  intro v hit
+  obtain ⟨ty,cell⟩ := h v hit
+  rw [ty]
+  exact ⟨cell,word_cast x⟩
+
+theorem Stores.after {x y : UInt64} (first : Stores addr store q a x) (next : Stores addr store r b y) :
+    Stores addr (save store addr q x) r b y := by
+  intro v hit
+  obtain ⟨⟨old,cell⟩,cast_⟩ := next v hit
+  refine ⟨?_,cast_⟩
+  cases q with
+  | none => exact ⟨old,cell⟩
+  | some u =>
+    by_cases same : addr v.place = addr u.place
+    · obtain ⟨_,orig⟩ := (first u rfl).1
+      rw [same,orig] at cell
+      have ty : u.ty = v.ty := congrArg (fun o => o.ty) (Option.some.inj cell)
+      exact ⟨some x.toNat,by simp [save,writeVar,put,same,ty]⟩
+    · exact ⟨old,by simp [save,writeVar,put,same,Ne.symm same,cell]⟩
+
+theorem store_cast (room_ : Stores addr store dst a saved)
     (eval : WordVal ((State.mk store temps).lookup addr) (.binary op num den) a) :
-    execute addr (write dst op) k ⟨store,temps⟩ = k ⟨save store addr dst a,temps⟩ := by
+    execute addr (write dst op) k ⟨store,temps⟩ = k ⟨save store addr dst saved,temps⟩ := by
   cases dst with
   | none => rfl
   | some v =>
-    obtain ⟨ty,_,cell⟩ := room_ v rfl
+    obtain ⟨⟨_,cell⟩,cast_⟩ := room_ v rfl
     unfold WordVal Eval at eval
-    simp [write,execute,executeWith,Action.exec,eval,State.write,State.lookup,cell,save,writeVar,ty,word_cast,guard]
+    simp [write,execute,executeWith,Action.exec,eval,State.write,State.lookup,cell,save,writeVar,cast_,guard]
+
+theorem store_result_of (room_ : Room addr store dst)
+    (eval : WordVal ((State.mk store temps).lookup addr) (.binary op num den) a) :
+    execute addr (write dst op) k ⟨store,temps⟩ = k ⟨save store addr dst a,temps⟩ :=
+  store_cast room_.stores eval
 
 theorem store_result (live : Aligned w addr store slots) (typed : IsWord (ScalarC.Workers.binding w i))
     (eval : WordVal ((State.mk store temps).lookup addr) (.binary op num den) a) :
