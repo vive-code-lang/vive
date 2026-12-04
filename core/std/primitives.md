@@ -69,6 +69,35 @@ To include trailing padding, use `byte_plane_padded` or `byte_plane_mut_padded` 
 | `ascii_uint_exact`, `ascii_decimal` | The first refuses at the first overflowing digit or an empty digit sequence, leaving outputs vacant. The second also requires the digits to occupy the entire view. [Source](ascii.vive) |
 | `hex_decode` | Accepts either letter case and returns the decoded byte count. Odd length or insufficient space refuses before writing. An invalid digit leaves earlier decoded bytes in the destination. [Source](hex.vive) |
 
+### Scan an integer prefix
+
+Import [`ascii_unsigned.vive`](ascii_unsigned.vive) or
+[`ascii_signed.vive`](ascii_signed.vive). For a package, add
+`ascii_unsigned` or `ascii_signed` to its standard library modules.
+
+```text
+fn read_hex(src:bytes) -> value:word
+  end, n, overflow = ascii_unsigned(src, 0, 16, 0xffffffff)?
+  guard end > 0, end == src.len, overflow == 0
+  return n
+```
+
+`ascii_unsigned(src, start, radix, max)` returns the next byte offset,
+the value and an overflow flag. Supply an all-ones mask for the desired
+width. A leading minus negates a fitting magnitude modulo `max + 1`.
+Overflow saturates to `max` for either sign. `ascii_unsigned_decimal(src,
+start, max)` selects radix 10. `ascii_signed(src, start, radix)` returns
+a signed 64-bit integer as a two's-complement word and saturates at the
+corresponding signed limit.
+
+Both readers skip ASCII whitespace and accept one optional sign. Digits
+include letters in either case. Radix 16 recognizes `0x` or `0X` and
+radix 2 recognizes `0b` or `0B` only before a valid digit. A bare prefix
+consumes just the zero. Scanning stops at the first other byte or the end
+of the view, even after overflow. With no digits the result is
+`(start, 0, 0)`. A start beyond the view or a radix outside 2 through 36
+refuses.
+
 ## Compute with words
 
 - [Signed division](signed_divmod.vive) reads two's-complement words. `signed_divmod` uses all 64 bits and `signed_divmod32` uses the low 32. Both return sign-extended words. The quotient truncates toward zero and a nonzero remainder has the dividend's sign. A zero divisor refuses. Dividing the signed minimum by −1 returns the minimum and zero remainder.

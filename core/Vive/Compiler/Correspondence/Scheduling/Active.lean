@@ -43,9 +43,6 @@ private theorem fork (c : Certificate p q root pace) (s : Activations p c.scope 
       · simp only [Link.entrySlots_eq ls.header.1,Link.entrySlots_eq rs.header.1]
         exact ⟨.joining (.at_ here saved) ⟨l,r,joins⟩ (.active (.at_ ls .nil)) (.active (.at_ rs .nil)),rfl⟩
 
-private theorem allowed (h : plain op) (scope : Scope) : scope.refusal op = true := by
-  unfold Scope.refusal; split <;> first | rfl | contradiction
-
 private theorem work (cert : Certificate p q root pace) (s : Activations p cert.scope a b)
     (left : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
     (right : b.frame.proc.code[b.frame.pc]? = some (.step op z m))
@@ -54,18 +51,17 @@ private theorem work (cert : Certificate p q root pace) (s : Activations p cert.
     (no : cert.scope.refusal op → Site p cert.scope a.frame.proc b.frame.proc n m) :
     Advance p cert.scope Eq (Scheduler.active p cfg policy a w) (Scheduler.active q cfg policy b w) := by
   by_cases regular : plain op
-  · have declined := no (allowed regular cert.scope)
-    have action := primitive (q := q) (cfg := cfg) (policy := policy) (w := w) s left right yes declined regular
+  · have action := primitive (q := q) (cfg := cfg) (policy := policy) (w := w) s left right yes no regular
     simp only [Scheduler.active,hit left,hit right]
     split
-    · rename_i e; cases e; exact bank s yes declined
-    · rename_i e; cases e; exact protocol s yes declined
+    · rename_i e; cases e; exact bank s yes (no rfl)
+    · rename_i e; cases e; exact protocol s yes (no rfl)
     · rename_i e; cases e
       cases s with
       | at_ _ saved =>
         split
         · exact ⟨.active (.at_ yes saved),rfl⟩
-        · exact ⟨.active (.at_ declined saved),rfl⟩
+        · exact ⟨.active (.at_ (no rfl) saved),rfl⟩
     · rename_i e; cases e; contradiction
     · split <;> first | exact action | (rename_i e; cases e <;> simp_all)
   · unfold plain at regular

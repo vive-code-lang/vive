@@ -74,6 +74,35 @@ guarded_read = "vive_guarded_read"
 - **Features and revisions.** A dependency can specify a Git `revision` and `features`. A `[features.NAME]` table adds sources and can override the default `[providers]` files. `--locked` checks identities, paths, features, provider choices and revisions. Editable sources come from the working tree.
 - **Native authority.** The final host grants foreign, assembly and [ambient arithmetic](#use-the-callers-floating-point-rounding-mode) access in `[native].trust` with origins such as `wire@1/provider.vive`, `asm:wire@1/instructions.vive` and `std@1/ambient_f32.vive`. An archived worker carries the grants required by its reachable providers. Supply external provider objects with `--provider-object FILE`.
 
+### Group public procedures
+
+Use one or more `[[exports]]` tables to name a set
+of C symbols and select their [native placement](#compile-a-host-export-with-its-callees)
+together. A manifest can use either this form or the flat `[exports]` table.
+
+```toml
+[[exports]]
+prefix = "vive_packet_"
+procedures = ["read", "write"]
+local = true
+
+[[exports]]
+inline = true
+[exports.aliases]
+checksum = "vive_crc"
+```
+
+This exports `read` as `vive_packet_read`, `write` as `vive_packet_write`
+and `checksum` as `vive_crc`. The default prefix is `vive_`. Alias values
+are complete symbols. A group can contain both procedures and
+aliases. Each procedure and each C symbol must occur only once.
+
+The optional booleans `local`, `inline` and `call_sites` apply to every
+symbol in their group, including aliases. The corresponding `[native]`
+symbol lists remain additive. Source placement and authority still come
+from `[native].separate` and `[native].trust`. Group order has no effect
+on the generated units.
+
 ### Mix Surface and Core procedures
 
 In the [packet module](../tests/integration/packages/mixed/vive.toml), the Core caller `accept` invokes the Surface policy `valid`, which calls the Core reader `read`. The [interface](../tests/integration/packages/mixed/interface.vive) declares the types shared by the implementations. `[exports]` selects the entry for C callers.
@@ -159,9 +188,10 @@ codes Event c VIVE_CODES_EVENT
 end
 
 fn known tag:word -> yes:word = tag in Event::*
+fn boundary tag:word -> yes:word = tag in Event::[Start, Stop]
 ```
 
-`known` accepts 32, 33, 34 and 255. Each C macro row and each successful name lookup returns the assigned value. For sparse codes, a string table in declaration order cannot be indexed by that value.
+`known` accepts 32, 33, 34 and 255. `boundary` accepts only 32 and 255. Each C macro row and each successful name lookup returns the assigned value. For sparse codes, a string table in declaration order cannot be indexed by that value.
 
 Inside a procedure, a static loop can visit the names of a visible code family in declaration order. The loop below expands into a direct call for each color, even when the codes are sparse.
 
@@ -194,9 +224,9 @@ line supplies one name and one value per column, in declaration order.
 
 ```text
 codes Action c VIVE_CODES_ACTION lookup action by label
-  columns event:u8 cost:u16 label:bytes
-  Begin Event::Start 40 "begin stream"
-  End   Event::Stop  12 "end stream"
+  columns event:u8<Event> cost:u16 label:bytes
+  Begin Start 40 "begin stream"
+  End   Stop  12 "end stream"
 end
 
 fn event_for name:bytes -> code:word
@@ -230,9 +260,12 @@ after decoding UTF-8 text and byte escapes. Comparison uses every byte,
 including embedded zeros, with no case folding or normalization.
 
 A group with columns uses dense row numbers. Here the rows are 0 and 1
-and the wire codes are 32 and 255. Unsigned columns accept word literals or
-visible code names and must fit their declared `u8`, `u16`, `u32` or
-`u64` width. Each becomes an indexed table named `Family_column`.
+and the wire codes are 32 and 255. With `event:u8<Event>`, each cell names
+a member of the visible `Event` family. This also works when `Event` comes
+from an import. To use numbers or qualified names such as `Event::Start`,
+declare the column as `event:u8`. Either spelling checks the value against
+its declared width and exports the same number. Each unsigned column
+(`u8`, `u16`, `u32` or `u64`) becomes an indexed table named `Family_column`.
 An absent name or an out-of-range index refuses.
 
 Declare a floating column as `f32` or `f64`. Write a decimal point or

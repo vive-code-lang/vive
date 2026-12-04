@@ -71,6 +71,7 @@ import ViveProofs.Renderer.Places
 import ViveProofs.Renderer.Plain
 import ViveProofs.Renderer.Procedures
 import ViveProofs.Renderer.Views
+import ViveProofs.Renderer.Views.Copy.Addresses
 import ViveProofs.Renderer.Views.Packed.Memory
 import ViveProofs.Renderer.Words.Demand
 import ViveProofs.Renderer.Workers.Parameters

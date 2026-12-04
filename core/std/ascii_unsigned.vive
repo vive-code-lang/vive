@@ -1,28 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ascii.vive
+import ascii_radix.vive
 
 places: word
 
-# Read unsigned decimal text into a word of the requested width. max is its
-# all-ones mask. A minus sign negates a representable magnitude modulo max+1.
-# Overflow saturates to max and still consumes every digit. With no digits the
-# cursor stays at start, including when whitespace or a sign was examined.
+arithmetic wrapping
+
+# Read a magnitude in radix 2 through 36. max is the all-ones mask
+# for the requested width. A minus sign negates only a representable
+# magnitude. Overflow consumes every digit and leaves n at max.
+fn ascii_unsigned src:bytes start radix max -> next value overflow
+  expand AsciiUnsignedPrefix(radix)
+
 fn ascii_unsigned_decimal src:bytes start max -> next value overflow
-  guard start <= src.len
-  pos, negative = start, 0
-  ascii_skip_space(src, start, edit pos)?
-  bytes.load c src pos else empty
-  if c == 45
-    negative = 1
-    goto sign
-  guard c == 43 else read
-  sign:
-  pos +%= 1
-  read:
-  ascii_uint src pos max end digits large else empty
-  guard large == 0, negative != 0 else done
-  digits = 0 -% digits & max
-  done:
-  return end, digits, large
-  empty:
-  return start, 0, 0
+  expand AsciiUnsignedPrefix(10)

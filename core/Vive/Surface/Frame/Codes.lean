@@ -134,7 +134,10 @@ def CodeGroup.membership (group : CodeGroup) (site : Site) : Array Token := Id.r
 def Codes.expand (codes : Codes) (path : String) (result : Array Token) (token : Token)
     (name member : String) : Except String (Array Token) := do
   let some group := codes.group? name
-    | failAt path token.toSite "S_SYNTAX" s!"unknown code '{name}::{member}'"
+    | failAt path token.toSite "S_SYNTAX" (if member == "[" then s!"unknown code family '{name}'"
+        else s!"unknown code '{name}::{member}'")
+  if member == "[" && result.back?.any (·.text == "in") then
+    return result.push {token with text := "["}
   if member == "*" then
     unless result.back?.any (·.text == "in") do
       failAt path token.toSite "S_SYNTAX" "use a whole code family after 'in'"
@@ -144,14 +147,21 @@ def Codes.expand (codes : Codes) (path : String) (result : Array Token) (token :
   return result.push {token with text := toString value}
 
 def Codes.resolve (codes : Codes) (path : String) (tokens : Array Token) : Except String (Array Token) :=
-  go 0 #[]
+  go 0 none #[]
 where
-  go (i : Nat) (result : Array Token) : Except String (Array Token) := do
+  go (i : Nat) (subset : Option String) (result : Array Token) : Except String (Array Token) := do
     if h : i < tokens.size then
       let token := tokens[i]
-      if let some (name,member,extra) := Codes.codeAt? token.text tokens i then
-        go (i+1+extra) (← codes.expand path result token name member)
-      else go (i+1) (result.push token)
+      -- Within a subset, qualify bare names and leave list punctuation
+      -- to the ordinary membership parser.
+      let label := match subset with
+        | none => Codes.codeAt? token.text tokens i
+        | some family =>
+          if token.text == "," || token.text == "]" then none else some (family,token.text,0)
+      if let some (name,member,extra) := label then
+        go (i+1+extra) (if member == "[" then some name else subset)
+          (← codes.expand path result token name member)
+      else go (i+1) (if token.text == "]" then none else subset) (result.push token)
     else return result
   termination_by tokens.size - i
 

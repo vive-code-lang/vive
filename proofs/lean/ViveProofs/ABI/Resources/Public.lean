@@ -16,11 +16,11 @@ open Vive.Core.Reference (Value)
 
 open Vive.Core
 open Vive.Compiler.Rendered (Request)
-open Vive.Compiler.Rendered.Resources (Destructor)
+open Vive.Compiler.Rendered.Resources (Destructor Law Reader direct ordinary inspectWith inspectAllWith)
 open Vive.C.Mapped.Owners.Runtime (Checked)
 open ViveProofs.ABI.Mapped.Owners (Paired)
 
-structure File (files : Vive.Source.Files) (root : String) (req : Request) (ty : Ty) where
+structure File (files : Vive.Source.Files) (root : String) (req : Request) (ty : Ty) (law : Law := ordinary) where
   source : Vive.Core.Checked
   built : Vive.Compiler.fromFiles files = .ok source
   graph : Vive.Core.Checked
@@ -29,29 +29,43 @@ structure File (files : Vive.Source.Files) (root : String) (req : Request) (ty :
   prepared : req.prepare graph root = .ok entry
   product : Vive.C.Export
   issued : req.emit source root = .ok product
-  dtor : Destructor (Vive.C.Resources.read product.unit.declarations) entry.lowering ty
+  dtor : Destructor (Vive.C.Resources.read product.unit.declarations) entry.lowering ty law
 
-def verifyFiles (files : Vive.Source.Files) (root : String) (ty : Ty) (req : Request := {symbol := "vive_entry"}) :
-    Result (File files root req ty) := do
+def verifyWith (certify : ∀ r l, Reader law r l) (files : Vive.Source.Files) (root : String) (ty : Ty) (req : Request := {symbol := "vive_entry"}) :
+    Result (File files root req ty law) := do
   let ⟨p,source⟩ ← Inputs.get (Vive.Compiler.fromFiles files)
   let ⟨(g,names),selected⟩ ← Inputs.get (p.reachableNamed root)
   let ⟨e,ready⟩ ← Inputs.get (req.prepare g root)
   let ⟨code,issued⟩ ← Inputs.get (req.emit p root)
-  let match_ ← Vive.Compiler.Rendered.Resources.inspect (Vive.C.Resources.read code.unit.declarations) e.lowering ty
+  let match_ ← inspectWith (certify (Vive.C.Resources.read code.unit.declarations) e.lowering) ty
   return ⟨p,source,g,⟨names,selected⟩,e,ready,code,issued,match_⟩
 
+def verifyFiles (files : Vive.Source.Files) (root : String) (ty : Ty) (req : Request := {symbol := "vive_entry"}) :=
+  verifyWith direct files root ty req
+
 open Vive.Compiler.Rendered.Resources (selection inspectAll)
+
+theorem of_inspection (compiled : Vive.Compiler.fromFiles files = .ok source)
+    (selected : source.reachableNamed root = .ok (graph,names)) (ready : req.prepare graph root = .ok entry)
+    (issued : req.emit source root = .ok product)
+    (reader : Reader law (Vive.C.Resources.read product.unit.declarations) entry.lowering)
+    (ok : (inspectAllWith reader).all (·.checked.isOk))
+    (member : ty ∈ selection entry.lowering) :
+    ∃ f : File files root req ty law, f.product = product ∧ f.entry = entry := by
+  obtain ⟨dtor,_⟩ := Vive.Compiler.Rendered.Resources.completeWith reader ok member
+  exact ⟨⟨source,compiled,graph,⟨names,selected⟩,entry,ready,product,issued,dtor⟩,rfl,rfl⟩
 
 theorem of_selection (compiled : Vive.Compiler.fromFiles files = .ok source)
     (selected : source.reachableNamed root = .ok (graph,names)) (ready : req.prepare graph root = .ok entry)
     (issued : req.emit source root = .ok product)
     (ok : (inspectAll (Vive.C.Resources.read product.unit.declarations) entry.lowering).all (·.checked.isOk))
     (member : ty ∈ selection entry.lowering) :
-    ∃ f : File files root req ty, f.product = product ∧ f.entry = entry := by
-  obtain ⟨dtor,_⟩ := Vive.Compiler.Rendered.Resources.complete ok member
-  exact ⟨⟨source,compiled,graph,⟨names,selected⟩,entry,ready,product,issued,dtor⟩,rfl,rfl⟩
+    ∃ f : File files root req ty, f.product = product ∧ f.entry = entry :=
+  of_inspection compiled selected ready issued (direct _ _) ok member
 
-variable (f : File files root req ty)
+section Provenance
+
+variable (f : File files root req ty law)
 
 theorem File.emission : Exports.Emission req f.source f.graph root f.entry f.product := by
   obtain ⟨graph,_,entry,chosen,sent⟩ := Exports.emission f.issued
@@ -66,7 +80,7 @@ def Declared (unit : Vive.C.TranslationUnit) (part : Vive.C.Scalar.Tokens) :=
   ∃ text, Exports.Occurs text unit.render ∧
     ∃ before after_, Vive.C.Scalar.Lexer.tokenize text = some (before ++ part ++ after_)
 
-private theorem occurs {unit : Vive.C.TranslationUnit} (h : Issued unit.declarations p) : Declared unit p := by
+theorem occurs {unit : Vive.C.TranslationUnit} (h : Issued unit.declarations p) : Declared unit p := by
   obtain ⟨text,decl,rest⟩ := h
   have found : text ∈ unit.declarations ++ unit.definitions := List.mem_append_left _ decl
   exact ⟨text,Exports.inUnit {declarations := [],definitions := unit.declarations ++ unit.definitions} found,rest⟩
@@ -95,6 +109,10 @@ theorem File.declarations :
       Vive.C.Destructors.Sequence action rest f.dtor.fn.body [.symbol "}"]) := by
   obtain ⟨d,where_,def_,body⟩ := body_issued f.dtor.found
   exact ⟨defined f.dtor.parsed,⟨d,where_,occurs def_,body⟩⟩
+
+end Provenance
+
+variable (f : File files root req ty)
 
 def steps (output : Result Vive.C.Export) (header alias symbol : String) (payload : Payload) := do
   let e ← output.toOption
