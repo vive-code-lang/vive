@@ -6861,3 +6861,5 @@ Interface review at `2b62be390e1e064bda39f1236b70d0432863b2c3`: Reviewed VC-005,
 Interface review at `6bbec682ae7b95e7b30caf89d279b0d7b92e7180`: Reviewed VC-005, VC-013 and VC-017 for shared inline projections, synchronous store edits, nested faults and package disposer identity.
 
 Interface review at `e5643c091a9a5fda0b7d0ce0fcf86195a38e1fc0`: Reviewed VC-013 and VC-017 for header layouts of nested stores, typed element access and distinct worker compilation settings.
+
+Interface review at `759c7b1a47986359f4afee6fa15deb414758fcce`: Reviewed VC-012 and VC-017 for imported code rows, their declaration scopes and source locations, and generated workers in separate compilation units.
