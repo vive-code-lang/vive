@@ -5,6 +5,7 @@ import Vive.Compiler.Correspondence.Lexical.Hosted.Reply
 import Vive.Compiler.Correspondence.Lexical.Encoding
 import Vive.Compiler.Correspondence.Lexical.Borrowed.InputDomains
 import Vive.Compiler.Correspondence.Lexical.ReturnSites
+import Vive.Compiler.Correspondence.Lexical.SmallStep.Signals
 import Vive.Compiler.Correspondence.Regions.Interpretation
 
 /-! A lexical call passes its input words in order and receives its
@@ -75,8 +76,35 @@ def Worker.outputs (w : Worker) := List.range' w.output w.width
 
 abbrev Responses (σ : Type) := Region.Meaning Event (World σ)
 
+/-- Relate notices of pending requests before either side supplies an
+    answer. A transparent adapter may contain the matching invocation. -/
+structure Listening (imports : Imports) (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ)
+    (calls : Contract σ) (roots : Roots) (probe : SmallStep.Probe σ) : Prop where
+  call : ∀ {name sig args logical actuals a}, imports name = some sig →
+    sig.params.provide roots name args = some logical → Borrowed.EquivalentArgs logical actuals → sig.accepts actuals →
+    (probe.wanted name args a ↔ probe.raised sig.symbol (Borrowed.callArgs actuals sig.width) a)
+  native : ∀ {key f args w}, imports.native key = some f →
+    (probe.wanted (.foreign f) args w ↔ probe.raised key (HostFrame.initial f.formals args) w)
+  launch : ∀ g n w, probe.wanted (.launch g n) [] w ↔ probe.gate imports.arbiter w
+  access : ∀ n k args w, ¬probe.wanted (.access n k) args w
+  routes : ∀ {name worker}, imports.routes name = some worker → ∀ {args w},
+    probe.raised name args w ↔ ∃ i, SmallStep.Detects (activation p policy oracle calls) probe.focus.location i
+      (.next (Machine.frame worker args) [] w.1,w.2)
+
+theorem Listening.none : Listening imports p policy oracle calls roots {} where
+  call := by intros; rfl
+  native := by intros; rfl
+  launch := by simp [SmallStep.Probe.gate]
+  access := by intros; exact id
+  routes := by
+    intro _ _ _ _ _
+    constructor
+    · exact False.elim
+    · rintro ⟨_,_,y,_,hit,_⟩
+      exact SmallStep.silent y hit
+
 structure Agreement (imports : Imports) (p : Checked) (policy : RunPolicy)
-    (oracle : Provider.Oracle σ) (calls : Contract σ) (accepts : Responses σ) (roots := Roots.empty) : Prop where
+    (oracle : Provider.Oracle σ) (calls : Contract σ) (accepts : Responses σ) (roots := Roots.empty) (probe : SmallStep.Probe σ := {}) : Prop where
   exits : ∀ {name sig args a ok slots z}, imports name = some sig →
     Invoked p oracle calls sig.symbol args a (.returned ok slots) z → sig.exits ok
   native : HostFrame.delegates imports.native p oracle accepts
@@ -97,8 +125,14 @@ structure Agreement (imports : Imports) (p : Checked) (policy : RunPolicy)
     Invoked p oracle calls sig.symbol (Borrowed.callArgs actuals sig.width) a stop b → ∃ value slots,
       accepts ⟨name,args,value⟩ a b ∧ stop = .returned (sig.encoding.flag value) slots ∧
       sig.encoding.present sig.arity sig.result value slots ∧ Borrowed.returned actuals slots
+  signals : Listening imports p policy oracle calls roots probe
+
+theorem Agreement.listen (a : Agreement imports p policy oracle calls reply roots)
+    (signal : Listening imports p policy oracle calls roots probe) : Agreement imports p policy oracle calls reply roots probe :=
+  {a with signals := signal}
 
 theorem Agreement.isolated : Agreement Lexical.isolated p policy oracle (actual p policy oracle) accepts where
+  signals := Listening.none
   exits := fun h => by cases h
   native := HostFrame.no_calls
   routes := Routes.transparent_empty

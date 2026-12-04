@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Protocols.Library
-import Vive.C.Sync.Cancel.History
+import ViveProofs.Protocols.Sync.Workers
 
 /-! The raw runtime and the compiled library instance are separate
     inputs. A linked instance checks both and retains the selected

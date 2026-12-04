@@ -43,6 +43,7 @@ theorem Family.Closed.agree {b : Family enabled arbiter} {oracle : Provider.Orac
     exact Routes.returned Nested.runs ran
   routes := b.transparent
   runs := Nested.runs
+  signals := Listening.none
   controller := Launch.supplies.offers host
   launch := by
     intro _ g n v a z

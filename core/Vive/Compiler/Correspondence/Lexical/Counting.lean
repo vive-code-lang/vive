@@ -47,7 +47,7 @@ def latch (w : Worker) (known : Knowledge w.proc) (name : String) (layout : Layo
     return ⟨.of pos,r.down⟩
   | none =>
     return ⟨{},by
-      intro _ _ _ _ _ _ _ _
+      intro _ _ _ _ _ _ _ _ _
       apply Follows.relates
       rintro _ _ _ ⟨⟨_,_,_,bad,_⟩,_⟩
       cases bad⟩

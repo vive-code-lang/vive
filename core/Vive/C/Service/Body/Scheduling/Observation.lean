@@ -2,7 +2,7 @@
 import Vive.C.Service.Body.Scheduling.Termination
 import Vive.C.Service.Body.Scheduling.Checker
 import Vive.C.Service.Body.Scheduling.Solo
-import Vive.C.Service.Body.Scheduling.Separation
+import Vive.C.Service.Body.Scheduling.Shield
 
 /-!
 # Public observations of a checked native schedule
@@ -33,15 +33,15 @@ structure Profile where
 
 def Profile.fine : Profile := ⟨.effect,true⟩
 
-def Profile.goal (p : Profile) (main : Wrapper) (expected : Option Response) : Goal :=
-  ⟨matching main expected,fun s => !p.separate || Inventory.check s.2 s.1⟩
+def Profile.goal (p : Profile) (defs : Definitions) (main : Wrapper) (expected : Option Response) : Goal :=
+  ⟨matching main expected,fun s => !p.separate || (Inventory.check s.2 s.1 && guardPeers defs s)⟩
 
 def cost (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (expected : Option Response) (fuel : Nat) (profile : Profile := {}) : Option Nat := do
   let a ← defs.start main.input
-  search defs cfg true (profile.goal main expected) fuel [bootAt profile.granularity a]
+  search defs cfg true (profile.goal defs main expected) fuel [bootAt profile.granularity a]
 
 def Resolved (defs : Definitions) (cfg : RunOptions) (main : Wrapper) (expected : Option Response) (budget : Nat) (profile : Profile := {}) :=
-  ∃ a, defs.start main.input = some a ∧ Resolves defs cfg true (profile.goal main expected) budget (bootAt profile.granularity a)
+  ∃ a, defs.start main.input = some a ∧ Resolves defs cfg true (profile.goal defs main expected) budget (bootAt profile.granularity a)
 
 theorem cost_ok (ok : cost defs cfg main expected fuel profile = some budget) : Resolved defs cfg main expected budget profile := by
   obtain ⟨a,start,ok⟩ := Option.bind_eq_some.mp ok
@@ -86,17 +86,22 @@ namespace Resolved
 /-- All finite schedules stay within the interpreter and the same
     resolution invariant. -/
 theorem throughout (ok : Resolved defs cfg main expected budget profile) (ticks : Nat → Nat) (count : Nat) :
-    ∃ s, execution defs cfg main ticks count profile.granularity = some s ∧ Resolves defs cfg true (profile.goal main expected) budget s := by
+    ∃ s, execution defs cfg main ticks count profile.granularity = some s ∧ Resolves defs cfg true (profile.goal defs main expected) budget s := by
   obtain ⟨a,start,ready⟩ := ok
   rw [from_boot start]
   exact ready.walk
 
-theorem separated (ok : Resolved defs cfg main expected budget profile) (require_ : profile.separate)
-    (seen : execution defs cfg main ticks k profile.granularity = some s) : Inventory.Separated s.2 s.1 := by
+theorem protection (ok : Resolved defs cfg main expected budget profile) (require_ : profile.separate)
+    (seen : execution defs cfg main ticks k profile.granularity = some s) : Inventory.Separated s.2 s.1 ∧ Shield defs s := by
   obtain ⟨_,hit,plan⟩ := ok.throughout ticks k
   cases Option.some.inj (hit.symm.trans seen)
-  apply Inventory.sound
-  simpa [Profile.goal,require_] using plan.invariant
+  have good : Inventory.check s.2 s.1 ∧ guardPeers defs s := by
+    simpa [Profile.goal,require_] using plan.invariant
+  exact ⟨Inventory.sound good.1,shield good.2⟩
+
+theorem separated (ok : Resolved defs cfg main expected budget profile) (require_ : profile.separate)
+    (seen : execution defs cfg main ticks k profile.granularity = some s) : Inventory.Separated s.2 s.1 :=
+  (ok.protection require_ seen).1
 
 theorem completed (ok : Resolved defs cfg main expected budget profile)
     (got : (session defs ticks profile.granularity).worker cfg main.input k = some worker) :
