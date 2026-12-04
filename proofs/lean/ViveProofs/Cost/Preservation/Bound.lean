@@ -6,7 +6,7 @@ import ViveProofs.Cost.Worklist
 /-! The number of worklist pops, parent lookups, predicate tests and simultaneous pending entries in preservation planning. -/
 namespace ViveProofs.Cost.Preservation
 
-open Vive.Core CallFrame
+open Vive.Core CallFrame Scheduling
 
 /-- Parent records read by removals. Repeated occurrences in the
     actual reverse index are counted separately. -/
@@ -63,7 +63,6 @@ theorem Run.account (r : Run lookup work plan q visits out) (ok : Scheduled look
     occurrences. A failed key is erased exactly once. -/
 structure Bound (lookup : Bodies) (work : List Formal) (visits : History) (out : Plan) : Prop where
   pops : visits.length ≤ 2*work.length + 4*(links lookup work).length
-  inspected : visits.length + out.size ≤ 4*(work.length + (links lookup work).length)
   notifications : notifications (parents lookup work) visits ≤ 2*(links lookup work).length
   losses : losses visits + out.size = 2*work.length
   peak : ∀ t ∈ visits, t.pending ≤ 2*work.length
@@ -76,7 +75,7 @@ theorem result_bound (once : work.Nodup) (r : ResultOf lookup work visits out) :
   rw [sz,claims_length] at lost
   change visits.length ≤ (claims work).length + _ at pops
   rw [claims_length] at pops
-  exact ⟨by omega,by omega,by omega,lost,peak⟩
+  exact ⟨by omega,by omega,lost,peak⟩
 
 theorem bounded (run : discovery lookup needs = .ok work) :
     ∃ visits, ResultOf lookup work visits (inferFrom lookup needs) ∧ Bound lookup work visits (inferFrom lookup needs) := by

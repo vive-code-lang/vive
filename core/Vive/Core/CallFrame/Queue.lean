@@ -1,10 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Cost.Preservation.Index
+import Vive.Core.CallFrame.Index
 
 /-! Popping a claim and scheduling both outcomes for each parent maintains a duplicate-free queue. -/
-namespace ViveProofs.Cost.Preservation
-
-open Vive.Core CallFrame
+namespace Vive.Core.CallFrame.Scheduling
 
 theorem exits_iff (k : Claim) (i : Formal) : k ∈ exits i ↔ formal k = i := by
   rcases k with ⟨_,_,side⟩; cases i; cases side <;> simp [exits,formal]
@@ -88,4 +86,4 @@ theorem revisited (ok : Synced (todo,queued)) (k : Claim) (back : Parents) :
   rw [eq]
   simpa only [claims_length,claims_iff] using batch ok ((back.getD (formal k) []).flatMap exits)
 
-end ViveProofs.Cost.Preservation
+end Vive.Core.CallFrame.Scheduling
