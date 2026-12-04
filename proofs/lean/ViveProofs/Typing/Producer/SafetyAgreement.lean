@@ -16,7 +16,7 @@ open Vive.Core Vive.Core.Typing
 open KeyLower AdmissionInstances
 open ProcFlow (Visited)
 
-private theorem no_name (p : Checked) (xs : List ProcInstance) (name : String) :
+theorem no_name (p : Checked) (xs : List ProcInstance) (name : String) :
     (nameInstances p xs).lookup ⟨name,[]⟩ = none := by
   cases eq : (nameInstances p xs).lookup ⟨name,[]⟩
   · rfl
