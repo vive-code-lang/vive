@@ -789,6 +789,23 @@ theorems above include these forms at arbitrary nesting depths.
 [Count](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Count.lean) ·
 [Transfers](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Transfer.lean)
 
+### Assignment in ordinary bodies
+
+The lexical assignment rule requires an existing mutable binding.
+It types the replacement expression at the destination's type,
+adds the assignability requirement and keeps the current lexical
+environment. A count index is immutable. `Blocks.Assign.statement`
+proves that this rule describes the compiler's checks for lookup,
+incoming values, inferred type and storage when the environment
+has ordinary anchors and no declared records. The shared solver
+and output theorems using `Setup.Profile` cover this form.
+`Checking.replacing` also bounds the type of each worklist probe,
+whether the destination is known or its equation is deferred.
+The syntax-only decision in `Checking.decision` uses the grammar
+without assignments.
+[Replacement checks](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Assign.lean) ·
+[Worklist action](../../proofs/lean/ViveProofs/Inference/Discovery/Replacement/Actions.lean)
+
 ### Written public signatures
 
 `Persistence.Written.checkPrepared_row` covers each emitted
