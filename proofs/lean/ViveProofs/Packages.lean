@@ -7,7 +7,7 @@ import ViveProofs.Packages.Retained.ScalarValues
 import ViveProofs.Packages.Pipeline
 import ViveProofs.Packages.Permission
 import ViveProofs.Packages.Resolution.Winner
-import ViveProofs.Packages.Resolution.Roles.Lexical
+import ViveProofs.Packages.Resolution.Roles.Package
 import ViveProofs.Packages.Origins
 import ViveProofs.Packages.Instances.Dispatch
 import ViveProofs.Packages.Instances.Witness.Named
