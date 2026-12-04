@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Tiling.Limits
-import Vive.C.Views.Tiling.Span
 
-/-! Read a single row of a tiled C loop. Body transfers advance to
+/-! Read a guarded, increasing column loop. Body transfers advance to
     the immediate next statement, including explicit jumps to a
     following empty label. The row's entries are numbered in order
     for comparison with the selected source graph. -/
@@ -12,7 +11,6 @@ open Counted (Loop Statement operand constant)
 
 structure Strip where
   loop : Loop
-  width : UInt64
   limits : List Limit
   guard_ : Expr
   labels : List String
@@ -22,15 +20,6 @@ private def consume (text : String) (ts : Tokens) : Option Tokens := do
   let items ← Scalar.Lexer.tokenize text
   guard (ts.take items.length == items)
   return ts.drop items.length
-
-private def header (ts : Tokens) : Option (UInt64 × Tokens) := do
-  let ts ← consume "for (uint64_t aff_column_start = 0, aff_column_stop; aff_column_start < aff_columns; aff_column_start = aff_column_stop) { aff_column_stop = aff_columns - aff_column_start <" ts
-  let .number width :: ts := ts | none
-  guard (0 < width && width < 2^31)
-  let .number same :: ts ← consume "? aff_columns : aff_column_start +" ts | none
-  guard (same == width)
-  let ts ← consume "; for (uint64_t aff_column = aff_column_start; aff_column < aff_column_stop; ++aff_column) {" ts
-  return (width.toUInt64,ts)
 
 private def assignment (ts : Tokens) : Option (Place × Expr × Tokens) := do
   let (.outer dst,.symbol "=" :: ts) ← Scalar.Parser.object {} ts | none
@@ -51,7 +40,7 @@ private def point (ts : Tokens) : Option (Statement × Option String × Tokens) 
   return (.assign dst expr "",none,rest)
 
 private def body : Nat → Tokens → Option (List Statement × List String × Tokens)
-  | _,.symbol "}" :: .symbol "}" :: rest => some ([],[],rest)
+  | _,.symbol "}" :: rest => some ([],[],rest)
   | k+1,ts => do
     let (op,mark,rest) ← point ts
     let (tail,labels,ts) ← body k rest
@@ -72,7 +61,7 @@ def Strip.parse (ts : Tokens) : Option (Strip × Tokens) := do
   let (.load (.outer until_),.symbol ";" :: .name "if" :: .symbol "(" :: ts) ← Scalar.Parser.expression {} ts | none
   let (cond_,.symbol ")" :: .symbol "{" :: rest) ← Scalar.Parser.expression {} ts | none
   let limits := limits? cond_
-  let (width,ts) ← header rest
+  let ts ← consume "for (uint64_t aff_column = 0; aff_column < aff_columns; ++aff_column) {" rest
   let (idx,.load (.outer (.name "aff_column")),ts) ← assignment ts | none
   let (ops,labels,ts) ← body ts.length ts
   let (same,.load (.outer (.name "aff_columns")),ts) ← assignment ts | none
@@ -84,6 +73,6 @@ def Strip.parse (ts : Tokens) : Option (Strip × Tokens) := do
   let m := Expr.cond (.binary .gt (operand until_) (operand idx)) (.binary .sub (operand until_) (operand idx)) (.literal .int 0)
   let gate : Ordered := ⟨m,1,UInt64.size.pred.toUInt64,first,other⟩
   let loop := Loop.mk gate idx until_ none body_ next exit
-  return (⟨loop,width,limits,cond_,labels⟩,tail)
+  return (⟨loop,limits,cond_,labels⟩,tail)
 
 end Vive.C.Views.Tiling

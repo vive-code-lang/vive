@@ -61,10 +61,10 @@ run_cmd
   if (Native.ViewC.Group.readGroup fast.code.graph "read" fast.code.header.wrapper.target changed).isOk then
     throwError "accepted the wrong stride for a cached bit position"
   let writer ← IO.ofExcept (Services.Endian.certify le "write" (request true) .little .write (some true))
-  let defs := writer.code.product.unit.definitions.map (·.replace "= aff_column;" "= aff_column_start;")
+  let defs := writer.code.product.unit.definitions.map (·.replace "= aff_column;" "= 0;")
   let bad := {writer.code.product.unit with definitions := defs}
   if (Native.ViewC.Group.readGroup writer.code.graph "write" writer.code.header.wrapper.target bad).isOk then
-    throwError "accepted a tile that writes each byte at the first column"
+    throwError "accepted a loop that writes each byte at the first column"
 
   for wide in [false,true] do
     unless (Vive.C.Scalar.Header.Product.inspect wide header).isSome do throwError "unproved product helper"

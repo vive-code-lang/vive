@@ -140,6 +140,12 @@ can commit the whole group even when a result is infinite or NaN.
 
 A known trip count and a stable descriptor can move repeated checks to the loop entry. A proven stride can separate writes and allow groups of iterations. A legal affine schedule can reorder a nest. A contiguous nest with a known outer trip and a single latch can also stay a C loop that Clang may unroll. The [historical implementation walkthrough](https://github.com/vive-code-lang/vive/blob/55943b26ed1de6a2b16035995934688ecf4091a6/core/design/loop-optimizer.md#what-additional-loop-structure-buys) traces transfer, map, collection and affine cases at its recorded revision.
 
+The `ordered` affine schedule visits every column in source order. Even when
+the cost model prices a group of columns together, the emitter keeps the
+whole row in one loop. This lets the native compiler recognize fills and
+choose a vector width. A two-dimensional tile changes the visit order, so
+the emitter retains its row and column boundaries.
+
 ## Inspect, test and measure
 
 From `core/`, check the selection and the observable behavior separately. The first runner checks the reported recipe and fields for `scatter`. The second uses independent expected bytes and status to check both reference execution and native calls, including partial writes and short windows.

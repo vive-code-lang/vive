@@ -162,8 +162,7 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
   | .affine v =>
     let guards := v.guards ⟨slot,toString,fun v => s!"extent({slot v})",
       fun a b => s!"disjoint({slot a}, {slot b})"⟩
-    let tiling := if v.kind == .tile || v.kind == .strip then
-      some v.blockSize else none
+    let tiling := if v.kind == .tile then some v.blockSize else none
     let shuffleTile := v.transposeCopy?.isSome
     return {label := v.kindName, guards := some guards, dimensions := v.dimensions, tiling, shuffleTile}
   | .version v =>

@@ -206,7 +206,7 @@ def schedules(binary, root, source):
 def check_schedules(binary):
     for root, source, rank, kinds in [
         ("rank_transform", "rank_transform", 3, ("tile", "interchange")),
-        ("rank_idct", "jpeg_idct_equation", 3, ("strip-mine", "tile", "interchange")),
+        ("rank_idct", "jpeg_idct_equation", 3, ("ordered", "tile", "interchange")),
         ("triangle_strict", "triangle", 2, ("tile", "interchange")),
         ("triangle_inclusive", "triangle", 2, ("tile", "interchange")),
     ]:
