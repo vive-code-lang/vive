@@ -39,6 +39,8 @@ def block (p : Program) (a : Algebra W V) (s : Cursor W V) (op : Block) : Option
   | .set xs label => (assign a cells xs).map fun after_ => .cont (s.write after_ label)
   | .branch rel x y yes no =>
     (Callback.Workers.branch a cells rel x y).map fun tag => .cont (s.write cells (if tag then yes else no))
+  | .extract i tag dst yes no =>
+    (Callback.Workers.extract a cells i tag dst yes no).map fun (l,r) => .cont (s.write r l)
   | .call call => invoke p s call
   | .fork gate => split_ p s gate
   | .borrow .. | .head .. => none

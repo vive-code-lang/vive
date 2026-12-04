@@ -249,6 +249,7 @@ def package_codes(tmp):
     (tags/'codes.vive').write_text('record EntrySize Large:u8 derive copy forget\n'
                                   'record Sizes<T> Small:T Large:T derive copy forget\n'
                                   'private record Hidden Large:word derive copy forget\n'
+                                  'codes Limit\n  columns id:u8 a:f32 b:f64\n  Low 7 -0.0 0.5\nend\n'
                                   'namespace kind\ncodes Kind c VIVE_CODES_KIND lookup decode\n'
                                   '  Other ITEM\n  Small=0x21 Large Sqall\n'
                                   '  FirstTag MultiwordTestCase=65535 MultiwordTestCode\nend\n')
@@ -259,10 +260,10 @@ codes Channel c VIVE_CODES_CHANNEL lookup channel by label
   Second Large "\\xffA\\07"
 end
 codes Sample c VIVE_CODES_SAMPLE
-  columns gain:f32 delay:f64
-  Zero -0.0 -5e-324
-  Near 1.00000005960464477539062500001 -1.00000000000000011102230246251565404236316680908203126
-  Far 1e999 -0.0
+  columns gain:f32 delay:f64 note:bytes
+  Zero -0.0 -5e-324 ""
+  Near 1.00000005960464477539062500001 -1.00000000000000011102230246251565404236316680908203126 "x"
+  Far 1e999 -0.0 "x"
 end
 codes Groups
   Light=17 Dark=3
@@ -292,6 +293,7 @@ static codes Tokens lookup token_key
   static for member in Index
     member Index::{member}
 end
+record Counts cells:array<word,Kind.len> derive copy forget
 type Size = EntrySize
 family Select(operation)
   fn operation() -> result:word
@@ -309,6 +311,7 @@ codes(Labels) {
 ''')
     # Both declaration syntaxes must also work from an archived header.
     reporting = """private fn reported_at_end(row: ref<array<word,Kind::Small>>) -> value:word = row[32]?
+private fn reported_count(rows:ref<array<Counts,Index.len>>) -> n:word = rows[2].cells[7]?
 private fn keys<T>(row:ref<Sizes<T>>) -> result:word
   n = 0
   static for f in [Large, Small]
@@ -318,10 +321,14 @@ private fn keys<T>(row:ref<Sizes<T>>) -> result:word
 fn reported() -> value:word
   sizes = Sizes<word>(0,0)
   guard keys<word>(&sizes)? == 3433
+  low = Limit_a[Limit::Low]
+  high = Limit_b[Limit::Low]
+  guard Limit_id[0] == 7 && low.bits == 0x80000000 && high.bits == 0x3fe0000000000000
   guard Kind.len == 8 && Index.len == 3
   guard token_key("Black")? == 0
   guard index_key("ink")? == 0
   guard Index_group[0] == 3 && Index_id[0] == 1
+  guard index_key(Index_label[2])? == 2
   guard Index_group[2] == 17 && Tokens_row[2] == 2
   sum = 0
   static for (member,text,ordinal) in Labels
@@ -332,6 +339,11 @@ fn reported() -> value:word
     guard kind_decode(nameof(Kind, wire))? == wire
     guard channel(text)? == Channel::{member}
     sum = sum * 100 + wire
+  let counts:array<Counts,3>, cells:array<word,Kind.len>
+  array.fill cells sum
+  item = Counts(move cells)
+  array.fill counts item
+  guard reported_count(counts)? == sum
   let row:array<word,33>
   array.fill row sum
   return reported_at_end(row)?
@@ -373,8 +385,11 @@ fn route name:bytes -> kind:word
   id = channel(name)?
   Channel = nameof(Channel, id)
   guard Channel.len == 5 + id
+  guard channel(Channel_label[id])? == id
   return Channel_kind[id]
 fn sample(id:word) -> gain:word, delay:word
+  note = Sample_note[id]
+  guard note.len == (id != 0)
   x = Sample_gain[id]
   y = Sample_delay[id]
   return x.bits, y.bits
@@ -382,7 +397,7 @@ fn sample(id:word) -> gain:word, delay:word
     command('build', app, cache, '--kind', 'static', '--header', tmp/'tags.h', '-o', tmp/'libtags.a')
     (tmp/'use.c').write_text("""#include "tags.h"
 #include <string.h>
-#define SAMPLE(name, id, a, b) {a, b},
+#define SAMPLE(name, id, a, b, note) {a, b},
 static const struct { float gain; double delay; } values[] = { VIVE_CODES_SAMPLE(SAMPLE) };
 #define ENTRY(name, id) name = id,
 enum Kind { VIVE_CODES_KIND(ENTRY) };

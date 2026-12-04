@@ -18,12 +18,18 @@ theorem primitiveAtom {f : Member p texts} {plan : AccessPlan p root f.proc} (ru
   | field h => obtain ⟨_,_,spec,_⟩ := h; exact packedAtom spec
   | scalar h => exact scalarAtom h
 
+theorem flaggedAtom {f : Member p texts} {plan : AccessPlan p root f.proc} (rule : ViewC.Hoisted.Form f plan pc loc op y n b) : atom op := by
+  cases rule with
+  | octet _ ok _ => exact byteAtom (ok.2.2 false)
+  | field _ ok _ => exact packedAtom (ok.2 false)
+
 theorem callee (im : Image p root sym unit cfg) (caller : f ∈ im.all)
     (hit : f.proc.code[pc]? = some (.step (.call name ts args ws) y n)) :
     ∃ child ∈ im.all, child.key.1 = name ∧ ts = [] := by
   obtain ⟨_,_,rule⟩ := im.call caller hit
   cases rule with
   | iteration h => cases h
+  | flagged _ h => have := flaggedAtom h; contradiction
   | cached _ _ h | primitive _ h => have := primitiveAtom h; contradiction
   | reload r => have := scalarAtom r.effect; contradiction
   | loan h => have := Loans.atomic h; contradiction
@@ -37,6 +43,7 @@ private theorem targets (im : Image p root sym unit cfg extraRule) (caller : f �
   · obtain ⟨_,_,rule⟩ := regular
     cases rule with
     | iteration h => cases h
+    | flagged _ h => have := flaggedAtom h; contradiction
     | cached _ _ h | primitive _ h => have := primitiveAtom h; contradiction
     | reload r => have := scalarAtom r.effect; contradiction
     | loan h => have := Loans.atomic h; contradiction

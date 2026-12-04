@@ -25,7 +25,9 @@ structure Checked {files : Option Overlay} (i : Input r deps files u idx) where
   elaboration : Active i.inputs.scope phases.sources.sources phases.imported i.provider phases.required.names units pipeline
   emitted : idx.functions = pipeline.checked.functions
 
-theorem Input.checked (i : Input r deps files u idx) (member : fn ∈ idx.functions) : Nonempty (Checked i) := by
+theorem Input.retained (i : Input r deps files u idx) :
+    ∃ stage, Run i.inputs i.provider files.isSome i.frames stage i.prepared ∧
+      idx.units = i.inputs.units ∧ idx.functions = (stage.checked.pipeline.map (·.checked.functions)).getD #[] := by
   obtain ⟨stage,run⟩ := stages i.source
   have kept := (materialized run.materialize).1
   rw [←run.index,i.index] at kept
@@ -33,6 +35,10 @@ theorem Input.checked (i : Input r deps files u idx) (member : fn ∈ idx.functi
   split at kept <;> try contradiction
   obtain ⟨_,eq,orig,_,rows⟩ := kept
   cases Option.some.inj eq
+  exact ⟨stage,run,orig,rows⟩
+
+theorem Input.checked (i : Input r deps files u idx) (member : fn ∈ idx.functions) : Nonempty (Checked i) := by
+  obtain ⟨stage,run,orig,rows⟩ := i.retained
   cases use_ : stage.checked.pipeline with
   | none => simp [rows,use_] at member
   | some p =>

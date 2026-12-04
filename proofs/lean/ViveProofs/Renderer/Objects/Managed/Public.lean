@@ -78,4 +78,9 @@ theorem publicProvider (c : Wrapper p root u symbol xs) (profile : cfg.observe =
   obtain ⟨ok,same⟩ := reproduced t.possible hit
   exact ⟨_,publication t hit (paired ok hit same) writable⟩
 
+theorem publicIndices (c : Compiler.Rendered.ObjectStorage.Indexed.All req p root) (profile : cfg.observe = false)
+    (writable : caller dst = some ⟨.u64,old,true⟩) (policy : RunPolicy) :
+    ∀ i, Published (c i).artifact.adapter cfg (Native.ObjectC.Managed.Source.permit policy) caller dst policy :=
+  fun i => publicCall (c i).artifact.adapter profile writable policy
+
 end ViveProofs.Renderer.Objects.Managed

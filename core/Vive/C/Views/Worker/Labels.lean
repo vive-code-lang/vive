@@ -13,6 +13,7 @@ def Block.targets : Block → List String
   | .scan p => [p.testLabel,p.direct,p.edges.less,p.edges.equal,p.edges.greater]
   | .copying p => [p.fallback,p.exit]
   | .mapping p => [p.fallback,p.exit,p.binding.site.no]
+  | .affine p => p.fallback :: p.exit :: p.body.flatMap Affine.Action.targets
   | .fill p => [p.fallback,p.exit]
   | .tiled s => [s.loop.head,s.loop.gate.no]
   | .counted t => [t.head,t.gate.no]
@@ -20,6 +21,7 @@ def Block.targets : Block → List String
   | .product p => [p.finish]
   | .memmove p => [p.project.fallback,p.direct]
   | .relocate p => [p.fallback,p.body]
+  | .mark p => [p.target]
   | .opening o => [o.gate.yes,o.gate.no]
   | .increment i => [i.target]
   | .preheader p => [p.yes,p.no]

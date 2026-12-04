@@ -9,17 +9,19 @@ namespace ViveProofs.Inference.Bodies.Occurrences
 open Vive.Surface Vive.Surface.Elaboration Unification
 
 mutual
-  inductive Value (reg : Registry) : Expr → Ty → Receipt → Prop
+  inductive Value (reg : Catalog) : Expr → Ty → Receipt → Prop
     | literal : Value reg (.literal s n) t (record s t)
     | boolean : Value reg (.boolean s b) boolTy (record s boolTy)
     | name : Value reg (.name n) t (reference n t)
     | unary (inner : Value reg a ty xs) : Value reg (.unary op a) ty (xs ++ unaryTail op ty)
     | binary (left : Value reg a arg xs) (right : Value reg b arg ys) (test : logic op → arg = boolTy) :
       Value reg (.binary op a b) ty ((xs ++ ys) ++ binaryTail op arg ty)
-    | call (contract_ : reg fn.text = some ⟨types,ret⟩) (actuals : Arguments reg args.toList types xs) :
+    | call (head : reg.domains fn = none) (contract_ : reg.procedures fn.text = some ⟨types,ret⟩) (actuals : Arguments reg args.toList types xs) :
       Value reg (.call fn args) ret (xs ++ proc fn ret)
+    | convert (head : reg.domains fn = some dest) (arg : Value reg e t xs) :
+      Value reg (.call fn #[e]) dest (xs ++ conversion fn dest t)
 
-  inductive Arguments (reg : Registry) : List Expr → List Ty → Receipt → Prop
+  inductive Arguments (reg : Catalog) : List Expr → List Ty → Receipt → Prop
     | nil : Arguments reg [] [] skip
     | cons (val : Value reg a t xs) (tail : Arguments reg args ts ys) :
       Arguments reg (a::args) (t::ts) ((xs ++ save a) ++ ys)
@@ -30,7 +32,7 @@ def assignment (n : Token) (e : Expr) (ty : Ty) (xs : Receipt) := (label n ty ++
 def countTail (n : Token) (e : Expr) (ty : Ty) := (demand ty ++ save e) ++ label n ty
 
 mutual
-  inductive Command (reg : Registry) (ret : Ty) : Stmt → Receipt → Prop
+  inductive Command (reg : Catalog) (ret : Ty) : Stmt → Receipt → Prop
     | result (val : Value reg e ret xs) : Command reg ret (.ret s (some e)) (xs ++ save e)
     | bind (val : Value reg e ty xs) : Command reg ret (.bind n hint e) (xs ++ bindingTail n e ty)
     | assign (val : Value reg e ty xs) : Command reg ret (.assign n e) (assignment n e ty xs)
@@ -42,7 +44,7 @@ mutual
       Command reg ret (.count n e a) ((xs ++ countTail n e ty) ++ ys)
     | transfer : Command reg ret (.transfer t) skip
 
-  inductive Script (reg : Registry) (ret : Ty) : List Stmt → Receipt → Prop
+  inductive Script (reg : Catalog) (ret : Ty) : List Stmt → Receipt → Prop
     | nil : Script reg ret [] skip
     | cons (cmd : Command reg ret s xs) (tail : Script reg ret sts ys) : Script reg ret (s::sts) (xs ++ ys)
 end

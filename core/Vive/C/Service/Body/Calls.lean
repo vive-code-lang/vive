@@ -35,16 +35,37 @@ def Banks.pass (frame : Frame) : Banks → Option (Option (List Nat))
     return some (frame.banks.drop i)
   | .vector xs => do return some (← xs.mapM fun i => frame.banks[i]?)
 
-private def adapt (ts : Storage.Types) (formal : Mapped.Body.Variable) : Passing → Option Passing
+def adapt (ts : Storage.Types) (formal : Mapped.Body.Variable) : Passing → Option Passing
   | .argument v => do
     let ty := storageType formal.ty
     if formal.pointer then return .address (← (← v.convert ts (.ptr ty false)).asPointer)
     return .value (← Datum.unpack ts ty (← Storage.encode ts ty v))
   | x => some x
 
-private def referenced (ts : Storage.Types) : Passing → Option Storage.Access
+def referenced (ts : Storage.Types) : Passing → Option Storage.Access
   | .address l => l.access ts true
   | .value _ | .argument _ => none
+
+abbrev Homes := Std.HashMap Nat Storage.Location × Array (Option Datum)
+
+def Function.parameter (fn : Function) (serial : Nat) (homes : Homes)
+    (arg : Mapped.Body.Variable × Passing) : Option Homes := do
+  let (refs,cells) := homes
+  let (formal,x) := arg
+  match x with
+  | .argument _ => none
+  | .address address =>
+    guard (formal.pointer && !address.readOnly && fn.types.same (storageType formal.ty) address.ty)
+    return (refs.insert formal.slot address,cells)
+  | .value v =>
+    guard (!formal.pointer && v.hasType formal.ty)
+    let loc ← Objects.automatic fn.types (storageType formal.ty) cells.size serial
+    return (refs.insert formal.slot loc,cells.push (some v))
+
+def Function.declare (fn : Function) (serial : Nat) (homes : Homes) (x : Mapped.Body.Variable) : Option Homes := do
+  let (refs,cells) := homes
+  let loc ← Objects.automatic fn.types (storageType x.ty) cells.size serial
+  return (refs.insert x.slot loc,cells.push ((fn.literals.lookup x.slot).map Datum.bytes))
 
 def Definitions.bindArgs (defs : Definitions) (name : String) (w : World) (args : List Passing)
     (rows : Option (List Nat)) (reserved : Option UInt64) (seen : Local) : Option Active := do
@@ -52,22 +73,8 @@ def Definitions.bindArgs (defs : Definitions) (name : String) (w : World) (args 
   guard (fn.proc.params.length == args.length && fn.banked == rows.isSome)
   let args ← (fn.proc.params.zip args).mapM (fun (formal,a) => adapt fn.types formal a)
   guard (decide ((args.filterMap (referenced fn.types)).Pairwise (fun p q => p.together q = true)))
-  let localAddr := fun ty idx => Objects.automatic fn.types (storageType ty) idx w.serial
-  let mut refs : Std.HashMap Nat Storage.Location := {}
-  let mut cells := w.cells
-  for (formal,x) in fn.proc.params.zip args do
-    match x with
-    | .argument _ => none
-    | .address address =>
-      guard (formal.pointer && !address.readOnly && fn.types.same (storageType formal.ty) address.ty)
-      refs := refs.insert formal.slot address
-    | .value v =>
-      guard (!formal.pointer && v.hasType formal.ty)
-      refs := refs.insert formal.slot (← localAddr formal.ty cells.size)
-      cells := cells.push (some v)
-  for x in fn.proc.locals do
-    refs := refs.insert x.slot (← localAddr x.ty cells.size)
-    cells := cells.push ((fn.literals.lookup x.slot).map Datum.bytes)
+  let homes ← (fn.proc.params.zip args).foldlM (fn.parameter w.serial) ({},w.cells)
+  let (refs,cells) ← fn.proc.locals.foldlM (fn.declare w.serial) homes
   let reservedTemps := Array.replicate fn.tempCount none
   let banks := (rows.getD []).take args.length
   guard (!fn.banked || (banks.length == args.length && banks.all (· < w.rows.size)))
@@ -116,7 +123,7 @@ def Call.target (site : Call) (code : Int) : String :=
 
 def Function.convert (fn : Function) (code : Int) := if fn.signed || code == 0 then code else 1
 
-private def leave (code : Int) (seen : Local) (w : World) : List Caller → Status
+def leave (code : Int) (seen : Local) (w : World) : List Caller → Status
   | [] => .returned code seen w
   | k::ks =>
     let tls := if k.site.restoreFIFO then k.seen else seen

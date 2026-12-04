@@ -52,15 +52,19 @@ private theorem distance (len x width : UInt64) :
     have := UInt64.lt_iff_toNat_lt.mp lt
     simp [lt,show len.toNat < x.toNat + width.toNat by omega]
 
+theorem indexed (size_ : WordVal get (.load (.outer (.field ptr "len"))) len) :
+    Test (locals get x val) (short ptr (.reg k) l) (len.toNat < x.toNat + l.bytes) := by
+  have n : WordVal (locals get x val) (.load (.outer (.field ptr "len"))) len := size_
+  have offset : WordVal (locals get x val) (.load (.temp 0)) x := by rfl
+  have check := orTest ((asWord n).lt (small l)) (above offset (subtracted (l := l) n))
+  simpa only [short,distance,count] using check
+
 private theorem bounded (read : readArg s idx = .ok x)
     (size_ : WordVal get (.load (.outer (.field ptr "len"))) len) :
     Test (locals get x val) (short ptr idx l) (len.toNat < x.toNat + l.bytes) := by
   have n : WordVal (locals get x val) (.load (.outer (.field ptr "len"))) len := size_
   cases idx with
-  | reg k =>
-    have offset : WordVal (locals get x val) (.load (.temp 0)) x := by rfl
-    have check := orTest ((asWord n).lt (small l)) (above offset (subtracted (l := l) n))
-    simpa only [short,distance,count] using check
+  | reg _ => exact indexed size_
   | lit pos =>
     cases read
     have fits := l.literalEnd?_fits x len

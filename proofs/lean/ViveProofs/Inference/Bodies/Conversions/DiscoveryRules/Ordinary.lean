@@ -12,6 +12,14 @@ abbrev noTargets : Targets := fun _ => none
 
 def ordinary (heads_ : Token → Prop) : Heads := ⟨heads_,noTargets⟩
 
+theorem legacy (h : Bodies.Context permit q) : Input (ordinary permit) q :=
+  ⟨⟨h.ready,h.allocated,fun n x => h.calls n x.1⟩,fun _ _ _ wrong => by cases wrong⟩
+
+theorem scriptEntry (h : Blocks.Entry permit q) : Scripts.Entry (ordinary permit) q :=
+  ⟨legacy h.context,h.result,h.settled⟩
+
+theorem groupEntry (h : Group.ReadyGroup permit q) : Groups.Entry (ordinary permit) q := ⟨legacy h.inputs,h.empty⟩
+
 mutual
   theorem lift_value (s : Bodies.Typed p w e t ds) : Value noTargets p w e t [] ds :=
     match s with

@@ -123,21 +123,30 @@ private def editorArgs (c : Context) (target store : String) (written : List Str
       if let some callee := signature then freshResults callee actual (some store)
     return ⟨fields,actual,forwarded_iff.mp h⟩
 
-private def editorPlan (c : Context) (site : Site) (op : Operation) :
+private def callbackPlan (c : Context) (more : String → String → (xs : List String) → Read (EditCall.Extra xs)) (site : Site) (op : Operation) :
     Read {p : EditCall.Plan // p.site = site ∧ p.op = op ∧ p.target = resolveTarget c p.handler} := do
   match h : op.operands with
   | handler :: store :: index :: state =>
     let target := resolveTarget c handler
-    let args ← editorArgs c target store state
+    let args ← more target store state
     let names := (← get).scope.names
     let key ← checkpoint site
     return ⟨⟨site,op,handler,target,store,index,state,h,args,names,key⟩,rfl,rfl,rfl⟩
   | _ => throw "missing resident edit arguments"
 
 private def issueEditor (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
-  let plan ← editorPlan c site op
+  let plan ← callbackPlan c (editorArgs c) site op
   effect site "edit.call" plan.val.request edge
   modify fun s => {s with program := {s.program with editors := s.program.editors.push plan.val}}
+
+private def pairArgs (_ _ : String) (xs : List String) : Read (EditCall.Extra xs) :=
+  if h : ∀ x ∈ xs, x ≠ ".." then pure ⟨[],xs,.explicit h⟩ else throw "missing pair argument"
+
+private def issuePair (splitAt : Bool) (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
+  let plan ← callbackPlan c pairArgs site op
+  effect site (PairCall.form splitAt) plan.val.request edge
+  let pair := PairCall.Plan.mk plan.val splitAt
+  modify fun s => {s with program := {s.program with pairs := s.program.pairs.push pair}}
 
 private def issueRepeat (site : Site) (names : Names) (op : Operation) (edge : Continuation) : Read Unit := do
   match args : op.operands with
@@ -154,6 +163,8 @@ private def performIn (c : Context) (site : Site) (op : Operation) (edge : Conti
   if invokes c op then return ← invoke site op target edge
   if target = "edit.call" then return ← issueEditor c site op edge
   if target = "buffer.repeat" then return ← issueRepeat site (← get).scope.names op edge
+  if target = "split.call" then return ← issuePair true c site op edge
+  if target = "ranges.call" then return ← issuePair false c site op edge
   if logical then
     for dst in op.operands.take (Surface.Frame.wordResults target) do
       if Identifier.valid dst then discard <| ensure dst "word"
@@ -178,6 +189,21 @@ theorem editor_recorded {op : Operation} {ctx : Context}
   obtain ⟨_,_,last⟩ := Core.Result.bind_ok more
   cases last
   exact ⟨plan.val,by simp,plan.property⟩
+
+theorem pair_recorded {op : Operation} {ctx : Context}
+    (primitive : invokes ctx op = false) (target : resolveTarget ctx op.target = PairCall.form splitAt)
+    (run : ((perform site op edge).run ctx).run s = .ok ((),done)) :
+    ∃ p ∈ done.program.pairs.toList, p.splitAt = splitAt ∧ p.call.site = site ∧
+      p.call.op = op ∧ p.call.target = resolveTarget ctx p.call.handler := by
+  change ((performIn ctx site op edge).run ctx).run s = .ok ((),done) at run
+  have use_ : ((issuePair splitAt ctx site op edge).run ctx).run s = .ok ((),done) := by
+    unfold performIn at run
+    simp only [primitive,target,Bool.false_eq_true,↓reduceIte,bind_pure] at run
+    cases splitAt <;> simpa [PairCall.form] using run
+  obtain ⟨⟨plan,_⟩,_,more⟩ := Core.Result.bind_ok use_
+  obtain ⟨_,_,last⟩ := Core.Result.bind_ok more
+  cases last
+  exact ⟨⟨plan.val,splitAt⟩,by simp,rfl,plan.property⟩
 
 theorem repeat_recorded {op : Operation} {ctx : Context}
     (primitive : invokes ctx op = false) (target : resolveTarget ctx op.target = "buffer.repeat")

@@ -54,6 +54,10 @@ def objectExport? (g : Checked) (q : CheckedProc) (product : Thunk (Result C.Exp
   if closedStorage g q then
     if let .ok cert := Rendered.ObjectStorage.readArtifact g name "vive_entry" [] raw then
       return storageReport cert.adapter.worker true
+  if indexedStorage g q then
+    if let .ok product := raw then
+      if let .ok cert := Rendered.ObjectStorage.Indexed.entry? g name product.unit "vive_entry" then
+        return indexReport cert.worker true
   if raw.toOption.any (C.Preprocessor.Projection.sensitive ·.unit) then
     match Rendered.ObjectProfiles.readArtifact g callable.lowering name "vive_entry" raw with
     | .ok both => return exportReport both.base .motion

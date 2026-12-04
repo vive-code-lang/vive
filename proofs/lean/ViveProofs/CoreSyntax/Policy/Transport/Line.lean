@@ -43,7 +43,7 @@ theorem line (ok : prepareLine p scope methods d visible names b pc site = .ok o
   cases inv with
   | some v =>
     simp only [bind_pure] at ok
-    obtain ⟨c,h⟩ := invocation ok
+    obtain ⟨c,h⟩ := invocation_as rfl read ok
     exact ⟨h.1,fun _ => ⟨c.op,⟨v,read,c,rfl⟩,h⟩⟩
   | none =>
     refine ⟨?_,fun call_ => (call_.active read).elim⟩

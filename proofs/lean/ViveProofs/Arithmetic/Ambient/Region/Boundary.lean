@@ -33,7 +33,7 @@ theorem same (eq : Same p policy oracle q m pc s pc' s') :
   unfold Sees
   simp only [eq]
 
-variable (code : Code d p q) (h : State pt q s d.invariant)
+variable (code : Cycle d p q) (h : State pt q s d.invariant)
 
 include h in
 private theorem compared :
@@ -51,7 +51,7 @@ theorem branch :
   same (fun _ _ _ _ => Execution.after (compared code h))
 
 include h in
-theorem finish :
+theorem finish (code : Code d p q) :
     Sees p policy oracle q code.done s pt.x.mem st res mem last ↔
       res = .returned true (published d pt.x pt.value) ∧ mem = pt.x.mem ∧ last = st := by
   obtain ⟨t,end_,next⟩ := walk (p := p) (policy := policy) (oracle := oracle) code.write (by simp [Safe,Rule.ready]) h

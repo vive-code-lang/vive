@@ -125,8 +125,50 @@ def specializedObject (src : Inputs) (d : Proc) (args : List (String × Ty))
   | .write v i s _ => return .write v i s shape
   | .lend .. | .restore .. | .fill .. | .project .. => return op
 
+/-- A stride query has already become a word assignment. Only its original
+    source operands and the layout before and after substitution can change it. -/
+def specializedLiteral (src : Inputs) (d : Proc) (args : List (String × Ty))
+    (pc dst : Nat) (old : UInt64) : Option UInt64 := do
+  if args.isEmpty then return old
+  let some line := d.body[pc]? | return old
+  let "read.place" :: out :: view :: "stride" :: edge := line.words | return old
+  guard (Check.Continuation.parse edge).isOk
+  let scope := Check.OperandScope.ofProc d
+  guard ((← (scope.typed out .word).toOption) == dst)
+  let .view _ elem := (scope.slot (← (scope.index view).toOption)).ty | none
+  let formal ← (ObjectShape.ofType src.records elem).toOption
+  guard (formal.layout.size == old.toNat)
+  let actual ← (ObjectShape.ofType src.records (elem.subst args)).toOption
+  let size := actual.layout.size
+  guard (size < UInt64.size)
+  return size.toUInt64
+
+theorem specializedLiteral_changed (made : specializedLiteral src d args pc dst old = some size)
+    (changed : old ≠ size) :
+    let scope := Check.OperandScope.ofProc d
+    ∃ row name view edge index w t before after,
+      d.body[pc]? = some row ∧ row.words = "read.place" :: name :: view :: "stride" :: edge ∧
+      (Check.Continuation.parse edge).isOk ∧ scope.typed name .word = .ok dst ∧
+      scope.index view = .ok index ∧ (scope.slot index).ty = .view w t ∧
+      ObjectShape.ofType src.records t = .ok before ∧ before.layout.size = old.toNat ∧
+      ObjectShape.ofType src.records (t.subst args) = .ok after ∧ after.layout.size = size.toNat := by
+  unfold specializedLiteral at made
+  repeat' first | exact (changed (Option.some.inj made)).elim | split at made
+  simp [guard, Option.bind_eq_some] at made
+  obtain ⟨suffix, _, dest, same, index, input, made⟩ := made
+  subst dst
+  split at made <;> try contradiction
+  rename_i w t ty
+  simp [Option.bind_eq_some] at made
+  obtain ⟨before, hb, was, after, ha, fits, result⟩ := made
+  have ok {α} {r : Result α} {v} : r.toOption = some v → r = .ok v := by
+    cases r <;> simp [Except.toOption]
+  refine ⟨_,_,_,_,index,w,t,before,after,by assumption,by assumption,suffix,ok dest,ok input,ty,ok hb,was,ok ha,?_⟩
+  subst size
+  exact (UInt64.toNat_ofNat_of_lt fits).symm
+
 def instruction (src : Inputs) (linked : Checked) (named : Names)
-    (d : Proc) (args : List (String × Ty)) : Instr → Option Instr
+    (d : Proc) (args : List (String × Ty)) (pc : Nat) : Instr → Option Instr
   | .step (.call n ts xs ws) y z =>
     (target src linked named (.ofCall n ts args)).map fun sym => .step (.call sym [] xs ws) y z
   | ins@(.step (.scalar dst (.copy s)) y z) =>
@@ -135,6 +177,8 @@ def instruction (src : Inputs) (linked : Checked) (named : Names)
     else some ins
   | .step (.object op) y z =>
     (specializedObject src d args op).map fun resolved => .step (.object resolved) y z
+  | .step (.set dst (.lit value)) y z =>
+    (specializedLiteral src d args pc dst value).map fun size => .step (.set dst (.lit size)) y z
   | ins => some ins
 
 def decl (d : Proc) (inst : ProcInstance) (symbol : String) : Proc :=
@@ -150,7 +194,7 @@ def physical (d : Proc) (code : Array Instr) (cleanup : Cleanup)
 def prepare (src : Inputs) (linked : Checked) (named : Names) (symbol : String) : Option CheckedProc := do
   let inst ← instanceOf named symbol
   let d ← src.definition inst.name
-  let mapped := d.code.map (instruction src linked named d.decl (d.decl.params.zip inst.types))
+  let mapped := d.code.mapIdx (instruction src linked named d.decl (d.decl.params.zip inst.types))
   let worker := physical (decl d.decl inst symbol) (mapped.map (·.getD .fault))
     (.explicit d.unwind) (d.occupied.map Occupancy.narrow)
   if d.decl.name = inst.name ∧ d.decl.params.length = inst.types.length ∧ worker.code.map some = mapped
@@ -159,7 +203,7 @@ def prepare (src : Inputs) (linked : Checked) (named : Names) (symbol : String) 
 private theorem prepared (h : prepare src linked named symbol = some worker) :
     ∃ i raw, instanceOf named symbol = some i ∧ src.definition i.name = some raw ∧
       worker.decl = decl raw.decl i symbol ∧
-      worker.code.map some = raw.code.map (instruction src linked named raw.decl (raw.decl.params.zip i.types)) := by
+      worker.code.map some = raw.code.mapIdx (instruction src linked named raw.decl (raw.decl.params.zip i.types)) := by
   unfold prepare at h
   cases request : instanceOf named symbol <;> simp only [request,bind,Option.bind,reduceCtorEq] at h
   rename_i i
@@ -206,7 +250,7 @@ theorem Certificate.definition (cert : Certificate src linked graph named root)
     (inside : n ∈ cert.link.names) :
     ∃ i raw concrete, instanceOf named n = some i ∧ src.definition i.name = some raw ∧
       graph.findProc? n = some concrete ∧ Link.SameFrame (decl raw.decl i n) concrete.decl ∧
-      concrete.code.map some = raw.code.map (instruction src linked named raw.decl (raw.decl.params.zip i.types)) := by
+      concrete.code.map some = raw.code.mapIdx (instruction src linked named raw.decl (raw.decl.params.zip i.types)) := by
   obtain ⟨a,b,ha,hb,agrees⟩ := cert.link.valid.pair inside
   rw [Checked.findProc?_eq] at ha
   have key : a.decl.name = n := by simpa using List.find?_some ha
@@ -234,7 +278,7 @@ theorem Certificate.call {pc : Nat} (cert : Certificate src linked graph named r
   cases Option.some.inj (hs.symm.trans body)
   cases Option.some.inj (hq.symm.trans compiled)
   have atPC := congrArg (fun code : Array (Option Instr) => code[pc]?) code
-  simp only [Array.getElem?_map,fetch,Option.map_some,instruction] at atPC
+  simp only [Array.getElem?_map,Array.getElem?_mapIdx,fetch,Option.map_some,instruction] at atPC
   cases hit : q.code[pc]? <;> simp [hit] at atPC
   cases picked : target src linked named (ProcInstance.ofCall name ts (raw.decl.params.zip i.types)) <;> simp [instruction,picked] at atPC
   rename_i sym
@@ -257,7 +301,7 @@ theorem Certificate.package (cert : Certificate (packages units) linked graph na
       instanceOf named n = some i ∧ m.signature.name = i.name ∧ m.body = some raw ∧
       SameContract m.signature raw.decl ∧ graph.findProc? n = some q ∧
       Link.SameFrame (decl raw.decl i n) q.decl ∧
-      q.code.map some = raw.code.map (instruction (packages units) linked named raw.decl (raw.decl.params.zip i.types)) := by
+      q.code.map some = raw.code.mapIdx (instruction (packages units) linked named raw.decl (raw.decl.params.zip i.types)) := by
   obtain ⟨i,raw,q,selected,body,rest⟩ := cert.definition inside
   obtain ⟨u,inU,m,inM,nm,content,header⟩ := package_member body
   exact ⟨u,inU,m,inM,i,raw,q,selected,nm,content,header,rest⟩

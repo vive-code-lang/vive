@@ -1,0 +1,133 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Packages.Publication.Naming
+import ViveProofs.Cost.Cache.Archive
+import ViveProofs.Packages.Publication
+import Vive.Core.Check.Declared.Signature
+
+/-! Publication keeps the header and source position of each local
+    callable. A worker with an internal spelling is private. A worker
+    with a lexical spelling has exactly its authored name and site, and
+    the publication's hidden set determines its exported visibility. -/
+namespace ViveProofs.Packages.Publication.Naming
+open Vive.Core
+open Result
+open CoreSyntax.Header (Name)
+open Vive.Frontend (packageDeclarations)
+open Vive.Compiler.Package (coalesce admit admissionProgram)
+open Admission (bindBodies)
+
+def Exposed (src : List Proc) (hidden : Std.HashSet String) (d : Proc) :=
+  Private d ∨ (d.isPrivate = hidden.contains d.name ∧ Name d.name ∧ Public src d)
+
+def Valid (d : Proc) := (Private d ∨ Name d.name) ∧ Typing.Signature.Header d
+
+theorem parsed (ran : packageDeclarations modules hs = .ok (s,headers)) (member : d ∈ s.program.procs) :
+    Name d.name := by
+  obtain ⟨_,_,more⟩ := bind_ok ran
+  obtain ⟨_,_,more⟩ := bind_ok more
+  obtain ⟨_,ok,done⟩ := bind_ok more
+  cases done
+  exact CoreSyntax.Linked.names ok member
+
+theorem before (origins edits) (src : Program)
+    (own : Public (admissionProgram src origins edits).procs d) : Public src.procs d := by
+  unfold admissionProgram at own
+  split at own
+  · exact own
+  obtain ⟨_,mem,priv,coord⟩ := own
+  obtain ⟨v,m,rfl⟩ := List.mem_map.mp mem
+  exact ⟨v,m,priv,coord⟩
+
+private theorem spelled (spell : ∀ d ∈ xs, Name d.name) (own : Public xs d) : Name d.name := by
+  obtain ⟨src,mem,_,pos⟩ := own
+  rw [(Prod.mk.inj pos).1]
+  exact spell src mem
+
+theorem prepared (source : packageDeclarations modules hs = .ok (src,headers))
+    (bound_ : bindBodies (admissionProgram src.program origins edits) false env (some memo) = .ok b)
+    (hit : d ∈ b.locals) :
+    Assigned src.program.procs d ∧ Valid d := by
+  have checked := (Admission.bound_records bound_).2.2
+  have form := Check.decl_header (Check.local_decl (Check.declaration_local checked hit)).1
+  rcases local_names bound_ hit with private_ | ⟨public_,named⟩
+  · exact ⟨.inl private_,.inl private_,form⟩
+  have own := before origins edits src.program named
+  exact ⟨.inr ⟨public_,own⟩,.inr (spelled (fun _ m => parsed source m) own),form⟩
+
+private theorem retained (run : Cost.Cache.rows c locals memo = .ok rows) (mem : r ∈ rows) :
+    r.member.signature ∈ locals := by
+  obtain ⟨⟨d,body⟩,source,done⟩ := mapM_produced run mem
+  change c.cached memo d body = .ok r at done
+  obtain ⟨_,_,done⟩ := bind_ok done
+  obtain ⟨_,_,done⟩ := bind_ok done
+  obtain ⟨_,_,done⟩ := bind_ok done
+  cases done
+  exact (List.of_mem_zip source).1
+
+private theorem tagged (source : Assigned srcs d) (spell : ∀ t ∈ srcs, Name t.name) :
+    Exposed srcs hidden (mark (hidden.contains d.name) (header d)) := by
+  rcases source with priv | ⟨pub,own⟩
+  · left; unfold Private mark
+    split
+    · exact ⟨rfl,priv.2⟩
+    · exact priv
+  right
+  have lex := spelled spell own
+  unfold mark
+  split
+  · rename_i yes; exact ⟨yes.symm,lex,own⟩
+  rename_i no;exact ⟨pub.trans (Bool.eq_false_iff.mpr no).symm,lex,own⟩
+
+private theorem advertised (h : Typing.Signature.Header d) : Typing.Signature.Header (mark hidden (header d)) := by
+  unfold mark
+  split <;> refine ⟨h.params,h.keys,h.bound,h.yes,h.no,?_⟩
+  all_goals
+    simp only [header,Admission.header,List.map_map]
+    exact h.exits
+
+/-- The effective name and visibility of every advertised member.
+    The signature is checked for all refinement hooks and memo inputs. -/
+theorem published (ran : admit id_ modules deps old origins hidden refine_ edits = .ok product) :
+    ∃ dep src hs, coalesce deps = .ok dep ∧ packageDeclarations modules dep.headers = .ok (src,hs) ∧
+      ∀ m ∈ product.image.members, Exposed src.program.procs hidden m.signature ∧ Valid m.signature := by
+  obtain ⟨dep,src,hs,env,s,graph,merged,read,_,_,ok,names⟩ := Publication.admitted ran
+  obtain ⟨b,bound_,rows⟩ := Cost.Cache.prepared_rows ok
+  simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil] at read
+  refine ⟨dep,src,hs,merged,read,?_⟩
+  intro member mem
+  obtain ⟨row,got,from_⟩ := names.fromSource _ mem
+  obtain ⟨origin,_,shape⟩ := prepared read bound_ (retained rows got)
+  rw [from_.signature]
+  have identified := tagged (hidden := hidden) origin (fun _ m => parsed read m)
+  refine ⟨identified,?_,advertised shape⟩
+  exact identified.imp_right fun h => h.2.1
+private theorem reserved (ok : Name n) : '@' ∉ n.toList := by
+  apply CoreSyntax.Header.Name.excludes ok
+  unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial
+  decide
+
+theorem Valid.internal_iff (ok : Valid d) : '@' ∈ d.name.toList ↔ ¬ Name d.name := by
+  rcases ok.1 with priv | public_
+  · exact ⟨fun _ h => reserved h priv.2,fun _ => priv.2⟩
+  · exact ⟨fun tag _ => reserved public_ tag,fun h => (h public_).elim⟩
+
+theorem Valid.named (ok : Valid d) : d.name ≠ "" := by
+  cases ok.1 with
+  | inl priv => intro eq; simp [Private,eq] at priv
+  | inr valid =>
+    obtain ⟨_,_,form,_⟩ := CoreSyntax.Header.Name.first valid
+    intro eq; simp [eq] at form
+
+theorem Exposed.public_iff (h : Exposed srcs hidden d) :
+    d.isPrivate = false ↔ Name d.name ∧ hidden.contains d.name = false := by
+  rcases h with priv | ⟨flag,lex,_⟩
+  · have no : ¬ Name d.name := fun valid => reserved valid priv.2
+    simp [no,priv.1]
+  · simp [flag,lex]
+
+theorem Exposed.public (h : Exposed srcs hidden d) (visible : d.isPrivate = false) : Public srcs d := by
+  rcases h with private_ | ⟨_,_,origin⟩
+  · rw [private_.1] at visible; contradiction
+  · exact origin
+
+end ViveProofs.Packages.Publication.Naming

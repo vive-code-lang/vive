@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Ownership.Termination.Size
+import ViveProofs.Ownership.Termination.WordRank
+import ViveProofs.Ownership.Termination.FirstItem
 
 /-!
 # Actual occupancy of indexed storage
@@ -89,6 +90,11 @@ def drains (names : Names (Quiet g)) (q : CheckedProc) : Proposer g q :=
   let tables := cells.eraseDups.map fun slot => Effects.domain _ (extract (g := g) q slot)
   fun seen pc => falling names q seen pc <|> tables.findSome? (head names seen pc)
 
-def checkWorkers (g : Checked) := supplied g (loops drains)
+def ranked (names : Names (Quiet g)) (q : CheckedProc) : Proposer g q :=
+  let stores := drains names q
+  let words := WordBounds.propose names q
+  fun seen pc => stores seen pc <|> words seen pc <|> FirstItem.propose names q seen pc
+
+def checkWorkers (g : Checked) := supplied g (loops ranked)
 
 end ViveProofs.Ownership.Termination

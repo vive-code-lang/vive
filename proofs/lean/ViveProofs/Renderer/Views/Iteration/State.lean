@@ -21,7 +21,7 @@ theorem updated (arity : f.proc.decl.slots.length ≤ f.worker.vars.length) (ret
     (here : C.Views.Control.Attached f.worker dst j) (silent : quiet f dst)
     (act : Typed.Active p root notes policy f.proc start j s) (seen : StagedPath p policy f.proc start j s)
     (gate : Allowed (f.under dst) start) (pins : Loans.Pinned f.worker dst cs)
-    (ordinal : Renderer.Views.Ordinal.Running f.proc f.worker policy dst j s out) :
+    (ordinal : Renderer.Views.Ordinal.Tracking f.proc f.worker policy dst j s out) :
     Current im notes policy scope m f start j s out dst := by
   have width : s.size = f.proc.decl.slots.length := by
     obtain ⟨args,ins,eq⟩ := cur.received

@@ -1,9 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Route
 import Vive.C.Views.Iteration.Parser
+import Vive.C.Views.Hoisted.Model
 import Vive.C.Views.Relocate.Projection
 import Vive.C.Views.Copy.Syntax
 import Vive.C.Views.Mapping.Parser
+import Vive.C.Views.Affine.Parser
 import Vive.C.Views.Paint.Syntax
 import Vive.C.Views.Scan.Path
 import Vive.C.Views.Worker.Capacity
@@ -30,9 +32,11 @@ inductive Block where
   | scan (p : Scan.Plan)
   | copying (p : Copy.Plan)
   | mapping (p : Mapping.Plan)
+  | affine (p : Affine.Loop)
   | fill (p : Paint.Plan)
   | counted (t : Counted.Loop)
   | tiled (s : Tiling.Strip)
+  | mark (t : Hoisted.Set)
   | opening (o : Iteration.Opening)
   | increment (i : Iteration.Increment)
   | preheader (p : Preheader.Dispatch)
@@ -112,8 +116,26 @@ def arrange (w : Worker) :=
   let locals := if budget = 0 then w.locals else (positioned w.params.length budget w.locals).getD w.locals
   {w with locals}
 
+private def names (w : Worker) := w.blocks.filterMap fun
+  | (_,Block.mark p) => some p.name
+  | _ => none
+
+abbrev declared (w : Worker) (flags : List String) :=
+  flags.Nodup ∧ (∀ f ∈ flags, f ∉ w.vars.map Variable.name) ∧ names w ⊆ flags
+
+private def bindFlag (flags : List String) : Block → Block
+  | .mark p => .mark {p with slot := flags.idxOf p.name}
+  | .byte check t => .byte (check.map (Hoisted.bind flags)) t
+  | .packed t => .packed {t with refusal := t.refusal.map (fun (e,l) => (Hoisted.bind flags e,l))}
+  | b => b
+
+private def bindFlags (w : Worker) :=
+  let xs := names w
+  let blocks := if xs.isEmpty then w.blocks else w.blocks.map fun (l,b) => (l,bindFlag xs b)
+  {w with blocks}
+
 def proposals (w : Worker) : Worker :=
-  let w := arrange w
+  let w := bindFlags (arrange w)
   let base := w.blocks.map fun (l,b) => match b with
     | .seeking p => (l,Block.seeking {p with head := l})
     | .scan p => (l,Block.scan {p with head := l})
@@ -151,6 +173,7 @@ private def block : Tokens → Option (Block × Tokens)
     if let some (t,tail) := Ordered.parse ts then return (.gate t,tail)
     if let some (c,tail) := Capacity.parse ts then return (.capacity c,tail)
     if let some code := relocation ts then return code
+    if let some (m,tail) := Hoisted.Set.parse ts then return (.mark m,tail)
     if let some (t,tail) := Preheader.Dispatch.parse ts then return (.preheader t,tail)
     if let some (s,tail) := Tiling.Strip.parse ts then return (.tiled s,tail)
     if let some (t,tail) := Counted.Loop.parse ts then return (.counted t,tail)
@@ -159,6 +182,7 @@ private def block : Tokens → Option (Block × Tokens)
     if let some (p,tail) := Lanes.read ts then return (.lanes p,tail)
     if let some (p,tail) := Scan.parse ts then return (.scan p,tail)
     if let some code := transfer ts then return code
+    if let some (p,tail) := Affine.Parser.parse ts then return (.affine p,tail)
     if let some (p,tail) := Paint.parse ts then return (.fill p,tail)
     if let some (op,rest) := Counted.Statement.bytes ts then return (op.block,rest)
     if let some (site,tail) := Call.Parser.call ts then return (.call site,tail)
@@ -350,7 +374,7 @@ def Numeric.form : Block → Option Floating.Fragment
 def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.Host := Packed.portable) : Option Status := do
   match b with
   | .gate t => return .running ⟨← t.choose (lookup vars s),s,m⟩
-  | .seeking _ | .spanCopy _ | .lanes _ | .scan _ | .copying _ | .mapping _ | .fill _ | .capacity _ | .preheader _ | .opening _ | .increment _ | .relocate _ | .memmove _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
+  | .seeking _ | .spanCopy _ | .lanes _ | .scan _ | .copying _ | .mapping _ | .affine _ | .fill _ | .capacity _ | .preheader _ | .opening _ | .mark _ | .increment _ | .relocate _ | .memmove _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
   | .borrow dst src l => return .running ⟨l,← capture vars s dst src,m⟩

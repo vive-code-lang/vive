@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Flow
+import ViveProofs.CoreSyntax.Delimiter
 
 /-! Expansion of a final standalone question mark. A common ordinary
     refusal target is either the first existing refusal return or one
@@ -10,7 +11,31 @@ open Check (expandRefusals refusalLabel refusalRequest)
 
 def Operator (words : List String) := words.headD "" ∉ ["return","fault","jump","branch"]
 
-def Request (ln : Line) := Operator ln.words ∧ ∃ args, ln.words = args ++ ["?"]
+def before (w : String) := !["->","else","?"].contains w
+
+def Ending : Vive.Source.Instruction → Prop
+  | .text ws => ∃ args, Cut before ws args ["?"]
+  | .invoke c => c.edge = .propagate
+  | .supplied c => c.suffix = ["?"]
+
+def Request (ln : Line) := Operator ln.words ∧ Ending ln.content
+
+theorem Request.suffix (h : Request ln) : ∃ args, ln.words = args ++ ["?"] := by
+  have end_ := h.2
+  unfold Line.words
+  generalize ln.content = c at end_ ⊢
+  cases c with
+  | text ws => obtain ⟨args,cut⟩ := end_; exact ⟨args,cut.source⟩
+  | invoke c =>
+    change c.edge = .propagate at end_
+    refine ⟨"call" :: c.target :: c.binding.words,?_⟩
+    simp [Vive.Source.Instruction.words,end_,Check.Continuation.words]
+  | supplied c =>
+    change c.suffix = ["?"] at end_
+    refine ⟨(c.label.map (· ++ ":")).toList ++ c.mode.word :: c.target :: (if c.marked then "with"::c.args else c.args),?_⟩
+    simp [Vive.Source.Instruction.words,Vive.Source.SuppliedCall.words,end_]
+
+theorem Request.last (h : Request ln) : ln.words.getLast? = some "?" := List.getLast?_eq_some_iff.mpr h.suffix
 
 def Requested (d : Proc) := ∃ ln ∈ d.body, Request ln
 
@@ -24,11 +49,22 @@ def Missing (d : Proc) := ∀ ln ∈ d.body, ln.words ≠ ["return","err"]
 
 private def returns (ln : Line) := ln.words == ["return","err"]
 
+private theorem text_iff : List.dropWhile before ws = ["?"] ↔ ∃ args, Cut before ws args ["?"] := by
+  simp [←cut_iff,span_eq]
+
+theorem propagation_iff : Check.propagationSuffix c ↔ Ending c := by
+  cases c with
+  | text ws =>
+    change (ws.dropWhile before == ["?"]) = true ↔ _
+    rw [beq_iff_eq]; exact text_iff
+  | invoke c => simp [Check.propagationSuffix,Ending]; cases c.edge <;> simp
+  | supplied c => simp [Check.propagationSuffix,Ending]
+
 theorem asks_iff : refusalRequest ln ↔ Request ln := by
   unfold refusalRequest Request Operator
   cases ln.words with
-  | nil => simp
-  | cons w ws => split <;> simp_all [List.getLast?_eq_some_iff]
+  | nil => simp [propagation_iff]
+  | cons w ws => split <;> simp_all [propagation_iff]
 
 private theorem absence : d.body.find? refusalRequest = none ↔ ¬Requested d := by
   simp [Array.find?_eq_none,Requested,← asks_iff]

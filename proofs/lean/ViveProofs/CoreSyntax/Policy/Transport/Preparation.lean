@@ -7,16 +7,18 @@ import ViveProofs.CoreSyntax.Policy.Transport.History
 namespace ViveProofs.CoreSyntax.Policy.Transport
 open Vive.Core Check Elaboration
 
-private theorem normalized (d : Proc) (b : PlaceOperands.Builder) (rows : Array Line) :
-    (PlaceOperands.finish d b rows).decl.body.map metadata = rows.map metadata := by
+private theorem normalized (d : Proc) (b : PlaceOperands.Builder) {rows : Array Line} {i : Nat}
+    (hit : rows[i]? = some ln) (content : ln.content = .invoke inv) :
+    (PlaceOperands.finish d b rows).decl.body[i]? = some ln := by
   simp only [PlaceOperands.finish,Id.run,pure]
   split
-  · rfl
-  rw [Array.map_map]
-  congr 1
-  funext l
-  simp only [Function.comp_apply]
+  · exact hit
+  rw [Array.getElem?_map,hit]
+  simp only [Option.map,Line.words,content,Vive.Source.Instruction.words]
   repeat' first | rfl | split
+  rename_i eq test
+  rw [←(List.cons.inj eq).1] at test
+  contradiction
 
 private theorem recorded (seen : Recorded (stream b) i src op edge) :
     let done := b.finish d slots starts
@@ -26,10 +28,8 @@ private theorem recorded (seen : Recorded (stream b) i src op edge) :
   · change b.lines[i]? = some row at at_
     have hit : (b.initializers ++ b.lines)[b.initializers.size+i]? = some row := by
       simpa [Array.getElem?_append_right,Nat.add_sub_cancel_left] using at_
-    have keep : (b.finish d slots starts).decl.body.map metadata = (b.initializers ++ b.lines).map metadata := normalized ..
-    have pos := congrArg (fun a : Array Line => a[b.initializers.size+i]?) keep
-    simp only [Array.getElem?_map,hit,Option.map,same] at pos
-    exact Option.map_eq_some'.mp pos
+    obtain ⟨_,_,_,_,call_,_⟩ := same.payload
+    exact ⟨row,normalized _ _ hit call_,same⟩
   · simpa [Body.callAt,stream,Nat.add_sub_cancel_left] using plan
 
 def Offset (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc)

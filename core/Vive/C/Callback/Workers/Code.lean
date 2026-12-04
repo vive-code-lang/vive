@@ -59,6 +59,7 @@ inductive Block where
   | borrow (dst src : Nat) (target : String)
   | head (dst view : Nat) (yes no : String)
   | branch (p : Predicate) (x y : Term) (yes no : String)
+  | extract (tagSlot : Nat) (tag : UInt64) (dst : Nat) (yes : String) (no : Option String)
   | call (s : Call)
   | fork (f : Fork)
   deriving Repr, DecidableEq

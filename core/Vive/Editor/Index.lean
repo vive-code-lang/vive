@@ -2,7 +2,7 @@
 import Lean.Data.Lsp.LanguageFeatures
 import Init.System.Uri
 import Vive.Editor.Changes
-import Vive.Surface.Syntax
+import Vive.Surface.Frame.Operands
 
 namespace Vive.Editor
 
@@ -48,6 +48,36 @@ def Document.findName (d : Document) (name : String) (line column : Nat) : Optio
     guard (d.map.source.extract at_ (at_ + name) == name)
     return {t with text := name}
 
+/-- Find the consecutive parts of a frame word. The reader joins
+    their spellings across whitespace, comments and quoted parts.
+    The returned endpoints retain the full authored interval. -/
+def Document.nameSpan? (d : Document) (name : String) (row index : Nat) : Option (Token × Token) :=
+  if row < d.rows.size then
+    if h : index < (d.row (row+1)).size then
+      let t := (d.row (row+1))[index]
+      let part := Surface.Frame.symbolText t
+      if name == part then some (t,t)
+      else if name.startsWith part then
+        (d.nameSpan? (name.drop part.length) row (index+1)).map (fun rest => (t,rest.2))
+      else none
+    else d.nameSpan? name (row+1) 0
+  else none
+termination_by (d.rows.size-row, (d.row (row+1)).size-index)
+
+/-- The diagnostic header starts at the keyword. Definition links
+    select the spelling immediately after it, even for "proc proc". -/
+def Document.afterProc? (d : Document) (name : String) (line column : Nat) : Option (Token × Token) := do
+  let row := d.row line
+  let i ← row.findIdx? fun t => t.column >= column && t.text != "pub" && t.text != "private"
+  let keyword ← row[i]?
+  guard (keyword.text == "proc")
+  d.nameSpan? name (line-1) (i+1)
+
+def Document.findProcedure (d : Document) (name : String) (line column : Nat) : Option (Token × Token) :=
+  d.afterProc? name line column <|> (d.findName name line column).map fun t => (t,t)
+
+def Document.atSpan (d : Document) (ts : Token × Token) : Location := ⟨d.uri,d.span ts⟩
+
 structure Symbol where
   name : String
   kind : SymbolKind
@@ -58,8 +88,11 @@ structure Symbol where
   parameters : Array String := #[]
   deriving Inhabited
 
+def Document.symbolAt (d : Document) (name : String) (ts : Token × Token) (kind : SymbolKind) (detail : String) : Symbol :=
+  {name,kind,location := some (d.atSpan ts),detail}
+
 def Document.symbol (d : Document) (t : Token) (kind : SymbolKind) (detail : String) : Symbol :=
-  {name := t.text,kind,location := some (d.atToken t),detail}
+  d.symbolAt t.text (t,t) kind detail
 
 abbrev Symbols := Std.HashMap String Symbol
 

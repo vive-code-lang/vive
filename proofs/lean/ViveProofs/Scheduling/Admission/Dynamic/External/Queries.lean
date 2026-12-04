@@ -27,16 +27,21 @@ variable {α σ : Type} {src : Result α} {compiled : Result Checked} {name targ
   (ok : c.workers.valid xs) (separated : c.workers.Separated xs) (fit : aligned c.workers.proc xs)
 include c ok separated fit
 
-theorem queries (service : Supplies c.graph c.workers.names d poll) (req : Notice σ) :
+omit separated in
+theorem requests (solo : outside c.graph) (free : c.workers.Protected xs) (service : Supplies c.graph c.workers.names d poll) (req : Notice σ) :
     Reaches (src.map meaning) name poll pol xs m h req ↔ Queries compiled target d cfg pol xs m h req := by
   rw [Queries,c.at_root]
   simp only [Reaches,c.origin,Except.ok.injEq]
   constructor
   · rintro ⟨_,b,rfl,go⟩
-    exact (c.workers.issued ok service separated fit req).mp ⟨b,go⟩
+    exact (c.workers.requests ok service fit solo free req).mp ⟨b,go⟩
   · intro hit
-    obtain ⟨b,go⟩ := (c.workers.issued ok service separated fit req).mpr hit
+    obtain ⟨b,go⟩ := (c.workers.requests ok service fit solo free req).mpr hit
     exact ⟨_,b,rfl,go⟩
+
+theorem queries (service : Supplies c.graph c.workers.names d poll) (req : Notice σ) :
+    Reaches (src.map meaning) name poll pol xs m h req ↔ Queries compiled target d cfg pol xs m h req :=
+  c.requests ok fit separated.1 (c.workers.protected_ separated.2) service req
 
 /-- Individual polls of a staged word provider are observable
     with their original arguments, memory and current host state,

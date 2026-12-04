@@ -4,9 +4,7 @@ record Packet repr C align 32 tag:range<0,5> values:Samples serial:u32 derive co
 
 fn sample(p:ref<Packet>, index:word) -> value:i16 = p.values[index]
 fn lookup(packets:slice<Packet>, row:word, index:word) -> result:i16
-  let packet:ref<Packet>
-  slice.get packet packets row ?
-  return packet.values[index]
+  return sample(&packets[row], index)?
 
 private fn center(edit p:Packet, index:word)
   p.values[index] = 42

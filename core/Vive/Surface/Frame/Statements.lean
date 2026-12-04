@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Expressions
 import Vive.Surface.Frame.Closure
+import Vive.Surface.Frame.Logical.Calls
 
 namespace Vive.Surface.Frame
 
@@ -371,12 +372,16 @@ private def procedureStatement? (head : Token) : Compile Bool := do
     target := target ++ "." ++ (← peekAt (i+1)).text
     i := i+2
   unless ["(","<"].contains (← peekAt i).text do return false
-  target ← callTarget target
-  unless ← hasCall target do return false
-  if ← physicalArguments ((← get).calls.get! target) then operation
+  let direct ← callTarget target
+  if ← hasCall direct then
+    if ← physicalArguments ((← get).calls.get! direct) then
+      operation
+      return true
   else
-    discard <| expressionValue (← syntaxP Surface.expression)
-    expect ";"
+    unless i == 3 && Logical.Calls.writtenArguments (← peekAt i) (← peekAt (i+1)) do return false
+    unless (← receiverCall? {head with text := target} #[]).isSome do return false
+  discard <| expressionValue (← syntaxP Surface.expression)
+  expect ";"
   return true
 
 /-- Resolve implicit scalar modes after imported aliases and local formals

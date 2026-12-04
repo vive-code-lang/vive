@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.WordOps
+import Vive.Compiler.Correspondence.Framed.CodeNames
 import Vive.Compiler.Correspondence.Framed.Selections
 
 namespace Vive.Compiler.Correspondence.Framed
@@ -11,6 +11,7 @@ def address (e : Expr) : Read (String × List String) := do
   return (root, fields)
 
 def borrowType (e : Expr) : Read String := do
+  if let some p ← selected? e then return "ref<" ++ p.ty ++ ">"
   let (root, fields) ← address e
   let some ty ← typeOf (".".intercalate (root :: fields)) | throw "missing referent type"
   return "ref<" ++ (ty.splitOn "@").head! ++ ">"
@@ -62,8 +63,12 @@ def typeFor : Expr → Read String
     if let some p ← selected? e then return p.ty
     let (root, fields) ← address e
     return (← typeOf (".".intercalate (root :: fields))).getD "word"
-  | e@(.index ..) => do
+  | e@(.index base ..) => do
     if let some ty ← hostStorage? e then return ty
+    match ← tableKind? base with
+    | some (.bytes _) => return "bytes"
+    | some (.floating p) => return p.spelling
+    | _ => pure ()
     return ((← selected? e).map Selected.ty).getD "word"
   | .binary op a b => do
     if (Surface.comparison? op.text).isNone then
@@ -76,6 +81,7 @@ def typeFor : Expr → Read String
     return "word"
   | .call t _ => do
     let target := resolveTarget (← read) t.text
+    if intrinsicName (← read) target then return "bytes"
     if (← fixed target) && !(← read).calls.contains target then return target
     return ((← constructorType? t.text none).map Prod.fst).getD "word"
   | _ => pure "word"
@@ -168,14 +174,22 @@ def packed (site : Site) (receiver selector : String)
 
 def load (site : Site) (base : Expr) (index : Read String) (target : Option String) : Read String := do
   let (root, fields) ← address base
+  if let some kind ← tableKind? base then
+    if let .bytes pool := kind then
+      return ← indexedBytes site (← liftM pool.get) (← index) target
+    let bits ← if kind matches .floating _ then temporary else result target
+    let i ← index
+    let args := if i == bits then [root, i] else [root, i, "=>", bits]
+    effect site "call" args .propagate
+    if let .floating p := kind then
+      let value ← temporary p.spelling
+      effect site "fp.from_bits" [value,bits] (if p == .binary32 then .propagate else .next)
+      return ← put site target value
+    return bits
   let dst ← result target
   let i ← index
   match fields with
-  | [] =>
-    if (← typeOf root).isNone && (← read).source.environment.tables.contains root then
-      let args := if i == dst then [root, i] else [root, i, "=>", dst]
-      effect site "call" args .propagate
-    else effect site ((← carrier root) ++ ".load") [dst, root, i] .propagate
+  | [] => effect site ((← carrier root) ++ ".load") [dst, root, i] .propagate
   | [fmt] =>
     discard <| liftM (Core.ByteLayout.parse fmt)
     effect site "bytes.read" [dst, root, i, fmt] .propagate

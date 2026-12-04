@@ -3,6 +3,7 @@ import Vive.Compiler.Coverage.ProviderUnit
 import Vive.C.Sync.Workers.Link
 import Vive.C.Sync.Source.Comparison
 import Vive.C.Sync.Lock.Typed.Comparison
+import Vive.C.Sync.TaskPair.Comparison
 
 /-! Check the atomic and cancellation wrappers present in the
     selected graph against their emitted worker and adapter paths. -/
@@ -96,11 +97,37 @@ private def mutexEdit (graph : Checked) (root : String) (units : Products) : Opt
        "A finite number of errors before successful blocking acquisition and positive count observations before successful close. Valid caller storage, ordinary synchronous calls, successful mask and restore and the modeled C and pthread operations"]
     return withField report "stage" (encode (if pub then "export" else "lowering"))
 
+open C.Sync.TaskPair in
+private def taskPair (graph : Checked) (root : String) (units : Products) : Option Value := do
+  let p := graph.declineAssembly
+  let r ← C.Sync.Source.reference p root
+  let c ← suggest p r.body
+  let pl ← (select r.found c).toOption
+  match prefixedUnit graph root units with
+  | .error why => return unsupported graph root none why
+  | .ok (m,u,pub) =>
+    let worker := m.symbol root
+    if pub && Generated.target u publicRequest.symbol != some worker then return unsupported graph root none "expected the masked public caller"
+    match Generated.certify (program u) worker c with
+    | .error why => return unsupported graph root none why
+    | .ok client =>
+      let names := if pub then ["ViveProofs.Protocols.Sync.TaskPair.Issued.equivalent","ViveProofs.Protocols.Sync.TaskPair.Issued.criterion"] else []
+      let report := conditional (names ++ ["Vive.C.Sync.TaskPair.Selected.worker","Vive.C.Sync.TaskPair.Selected.criterion",
+          "Vive.C.Sync.TaskPair.Typed.Gate.results","Vive.C.Sync.TaskPair.Generated.PlanAt.jobs","Vive.C.Sync.TaskPair.Generated.Plan.finished"])
+        [s!"The source and emitted pthread caller have identical sets of returned observations, including the complete primitive journal and post-state. When the two jobs start, input zero yields two tagged errors and the result {c.bias+c.error}. A nonzero input yields two tagged successes and the input plus {c.success} modulo 2^64",
+          "Allocator refusal propagates, launch refusal returns the initial word, and every completed join releases both token references. For input zero the sibling can poll the clear flag any finite number of times before the primary signal. It then observes cancellation and signals its own refusal",
+          s!"After launching with input zero the source scheduler terminates exactly when at least {pl.needed} even priorities occur after the launch. The emitted primitive order must contain left, right, right as a subsequence. Every fair schedule suffices. For nonzero input the children complete with any priority sequence"]
+        ["The supplied sync.c is accepted by Vive.C.Sync.Runtime.Installed. The two clients share a launch-independent allocator decision of refusal or a fresh non-null handle, and atomic effects follow the modeled linearization order",
+          "Valid disjoint storage for generated frames and caller outputs. The C toolchain and pthread calls implement the modeled word arithmetic, tagged unions, conditional launch, successful cancellation masking and restoration, and join of any started sibling"]
+      let report := counted report [("primaryTurns",encode pl.needed),("pollingStates",encode (client true).closure.nodes.length),
+        ("typedPollingStates",encode (pl.plan true).closure.nodes.length)]
+      return withField report "stage" (encode (if pub then "export" else "lowering"))
+
 def renderedSyncReports (graph : Checked) (root : String) (units : Products) : List (String × Value) :=
   let p := graph.declineAssembly
   let rows := p.procs.filterMap fun q => (Role.named q.decl.sourceName).map (q,·)
   let join := (handshake graph root units).toList.map ("renderedHandshake",·) ++
-    (mutexEdit graph root units).toList.map ("renderedMutexEdit",·)
+    (mutexEdit graph root units).toList.map ("renderedMutexEdit",·) ++ (taskPair graph root units).toList.map ("renderedTaskPair",·)
   if rows.isEmpty then join else
   let claim := match providerUnit graph root units with
     | .error why => unsupported graph root none why

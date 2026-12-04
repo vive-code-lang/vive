@@ -2,7 +2,7 @@
 import Vive.Compiler.Rendered.ObjectCopies
 import Vive.Compiler.Rendered.BufferFactories
 import Vive.Compiler.Rendered.ObjectArguments
-import Vive.Compiler.Rendered.ObjectStorage
+import Vive.Compiler.Rendered.ObjectStorage.Indexed
 import Vive.Compiler.ProofReport
 
 namespace Vive.Compiler.Coverage
@@ -103,10 +103,14 @@ private def requestsStorage (q : CheckedProc) :=
 def closedStorage (p : Checked) (q : CheckedProc) :=
   decide (Rendered.ObjectStorage.accepts q 0) && p.procs.any requestsStorage
 
-def storageReport (c : Rendered.ObjectStorage.Certificate p root u symbol []) (public_ : Bool) :=
-  let methods := ["Vive.Compiler.Rendered.ObjectStorage.verifyWorker","Vive.C.Storage.array_access"] ++
+def indexedStorage (p : Checked) (q : CheckedProc) :=
+  decide (Rendered.ObjectStorage.accepts q 1) && p.procs.any requestsStorage
+
+private def managedReport (paths : List (C.Objects.Managed.Tree C.Objects.Managed.Output)) (indexed public_ : Bool) :=
+  let prefix_ := "Vive.Compiler.Rendered.ObjectStorage." ++ (if indexed then "Indexed." else "")
+  let methods := [prefix_ ++ "verifyWorker","Vive.C.Storage.array_access"] ++
     ["worker","provider","terminals","decisions"].map ("ViveProofs.Renderer.Objects.Managed." ++ ·)
-  let wrappers := if public_ then ["Vive.Compiler.Rendered.ObjectStorage.verify",
+  let wrappers := if public_ then [prefix_ ++ "verify",
     "ViveProofs.Renderer.Objects.Managed.publicCall","ViveProofs.Renderer.Objects.Managed.publicProvider"] else []
   let publication := if public_ then
     ["The parsed public caller invokes the worker with a staging slot. Success writes the exact scalar to the designated pointer. On refusal the caller's store is retained"] else []
@@ -116,8 +120,22 @@ def storageReport (c : Rendered.ObjectStorage.Certificate p root u symbol []) (p
   let claims := ["At every allocator budget and denial ordinal the selected reference machine and the parsed C worker terminate with the same status, result, attempt count and retained credits. Each possible native provider response also has such a source policy",
     "The entire ordered trace of nonempty dense or sparse requests agrees, including counts, decisions and already held capacity. The final physical heap carries the exact members, array elements and initialized buffer contents of the logical result. Each surviving allocation belongs to that result exactly once",
     "The result holds for all modeled ordinary optimization and word-order profiles. Every terminal state persists at every larger source and C budget"]
-  counted (proved (methods ++ wrappers) (publication ++ claims) scope)
-    [("allocationPaths",encode c.primary.results.count),("profiles",encode ((C.Service.Profile.all.filter (!·.observe)).length))]
+  let inputs := if indexed then
+    ["For every unsigned 64-bit input, the allocation and output guarantees hold at the supplied value"] else []
+  let lemmas := if indexed then ["Vive.Core.Native.ObjectC.Managed.Partition.get",
+    "Vive.Core.Native.ObjectC.Managed.Symbolic.runs","Vive.C.Objects.Managed.Symbolic.Range.runs",
+    "ViveProofs.Renderer.Objects.Managed.allIndices"] ++
+      (if public_ then ["ViveProofs.Renderer.Objects.Managed.publicIndices"] else []) else []
+  let stats := if indexed then [("inputClasses",encode paths.length)] else []
+  let count := paths.foldl (fun n t => n+t.count) 0
+  counted (proved (methods ++ wrappers ++ lemmas) (inputs ++ publication ++ claims) scope)
+    (stats ++ [("allocationPaths",encode count),("profiles",encode ((C.Service.Profile.all.filter (!·.observe)).length))])
+
+def storageReport (c : Rendered.ObjectStorage.Certificate p root u symbol []) (public_ : Bool) :=
+  managedReport [c.primary.results] false public_
+
+def indexReport (family : Rendered.ObjectStorage.Indexed.Family p root u sym) (public_ : Bool) :=
+  managedReport family.trees true public_
 
 def hasSlice (s : Core.CheckedProc) := s.decl.args.any (fun a => a.ty matches .slice ..)
 
@@ -127,6 +145,9 @@ def renderedObjectWorker? (g : Checked) (l : Native.Lowering) (root : String) : 
   if (g.findProc? root).any (closedStorage g) then
     if let .ok cert := Rendered.ObjectStorage.inspect g root emitted.unit (l.toModule.symbol root) [] then
       return storageReport cert false
+  if (g.findProc? root).any (indexedStorage g) then
+    if let .ok cert := Rendered.ObjectStorage.Indexed.inspect g root emitted.unit (l.toModule.symbol root) then
+      return indexReport cert false
   if C.Preprocessor.Projection.sensitive emitted.unit then
     if let .ok cert := Rendered.ObjectProfiles.inspect g l root emitted.unit then
       return workerReport cert.baseline .motion

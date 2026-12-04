@@ -31,6 +31,11 @@ def Index.noteBody (idx : Index) (raw : Decl) : Index :=
     else idx
   else idx
 
+def declarationSite (d : Document) (raw : Decl) : Token × Token :=
+  if raw.value matches .function {body := .framed ..,..} then
+    (d.afterProc? raw.name.text raw.name.line raw.name.column).getD (raw.name,raw.name)
+  else (raw.name,raw.name)
+
 def declaration (d : Document) (raw : Decl) : Symbol :=
   let kind : SymbolKind := match raw.value with
     | .domain .. => .number | .sum .. => .enum | .record .. | .resource .. => .struct | _ => .function
@@ -38,7 +43,7 @@ def declaration (d : Document) (raw : Decl) : Symbol :=
     | some (first,_) => d.start first
     | none => d.stop raw.span.2
   let header := d.map.source.extract (Document.offset d.map (d.start raw.span.1)) (Document.offset d.map stop)
-  {d.symbol raw.name kind header.trim with range := d.span raw.span}
+  {d.symbolAt raw.name.text (declarationSite d raw) kind header.trim with range := d.span raw.span}
 
 /-- Use the frontend's declaration scope. Imported private names never enter
     completion, even if their implementation is reachable. -/

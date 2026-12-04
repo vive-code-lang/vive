@@ -21,8 +21,8 @@ private theorem base (h : Term heads.procedure e)
     exact lift (s.value q ctx.base)
   intro q i ctx hi
   rw [law]
-  exact (lift (s.expected q i ctx.base hi)).congr (by
-    simp [plain,contextual,expected,Basis.withType,basis,against,and_comm,and_assoc,and_left_comm])
+  exact (lift (s.seed q i ctx.base hi)).congr (by
+    simp [plain,seeded,given,Basis.withType,basis,against,and_comm,and_assoc,and_left_comm])
 
 private theorem predicate (op : Predicates.Operator t.text) (lhs : Reads heads a) (rhs : Reads heads b) :
     Free heads (expression (.binary t a b)) (spec heads.target (.binary t a b)) := by
@@ -69,7 +69,6 @@ theorem reads (shape : Term heads.allowed e) : Reads heads e := by
     · intro q ctx
       rw [expression_none]
       exact called ctx use none (fun a h => ⟨direct (args a h),inputs a h⟩)
-    apply Seeds.checked
     intro q i ctx _
     exact (called ctx use (some i) (fun a h => ⟨direct (args a h),inputs a h⟩)).congr
       (by simp [given,against,isLiteral])

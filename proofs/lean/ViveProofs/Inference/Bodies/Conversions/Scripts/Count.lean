@@ -11,7 +11,7 @@ open Bodies.Blocks (Config config action observe output)
 
 open Blocks (endpoint useCount count_method countUse countScope)
 
-private theorem read_end (ctx : Input lang q) (r : Reads lang e) :
+theorem read_end (ctx : Input lang q) (r : Reads lang e) :
     Describes variableRead q (world q) (spec lang.target e q.path) (endpoint e q) := by
   cases e
   case name n =>

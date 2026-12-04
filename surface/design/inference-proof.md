@@ -1061,6 +1061,73 @@ worlds, local selection rule and selected worlds all depend only
 on membership of the declarations, so moving a conversion to a
 different worklist position keeps its operand's choice.
 
+### Complete lexical decision with numeric conversions
+
+`Bodies.Conversions.Annotations.principal_iff` characterizes the
+signature table returned by full monomorphic `checkPrepared`. The
+compiler returns a given table precisely when the written headers
+are legal, the positions determined in the **raw** family satisfy
+the early contract policy, and selecting the conversion defaults
+leaves that table and one permitted demand list. Each procedure's
+lexical report must also satisfy its constant checks. These are
+conditions on the resolved declarations and their typings. The
+theorem uses the ordinary syntax profile of `DiscoveryRules`,
+eligible scalars and annotated readonly resource view parameters.
+`program_iff` and `check_iff` additionally start with a successful
+construction of the ordinary type environment.
+
+`Annotations.restored` identifies the unique selected table after
+ordinary graph admission, together with every site's actual type
+and call target and every binding's type. This includes the nominal
+target of each conversion, the operand's own type, the stored-value
+markers used for constant checks and the parameter labels. The
+solver's partial default list has been accounted for by the global
+selection rule. `reports` proves a two-way correspondence between
+possible source reports for each declaration and the reports read
+from all models of the solved store. The report for a returned
+function is the unique member of that family. `permutes` proves
+that every permutation of the monomorphic declarations preserves
+full success and the complete chart at each corresponding source
+declaration, including its expression, binding, and signature types.
+
+For both ordinary calls and numeric conversions, one occurrence
+judgment records the lookup of the appropriate nominal target.
+`Occurrences.Rows.Rules` relates families of source reports to
+publication. The ordinary and conversion-aware body checkers share
+the proof of occurrence collection and the decision for each
+constant-admissible chart.
+
+### Intervals admitted by a numeric package definition
+
+`Bodies.Rigid.checkScheme_iff` characterizes `Elaboration.checkScheme`
+for a single public definition with a valid numeric package header and a
+body in `Rigid.Profile`. Preparation assigns the written type to every
+parameter and the result. The numeric positions share one rigid nominal
+type, and the fixed positions retain their declared types. The lexical
+body judgment uses that single signature and begins with empty locals.
+It gathers every operand demand and conversion suggestion. Applying the
+suggestions that are active across the possible typings must leave exactly
+one demand list and one report of site types, call targets, local types,
+stored values and signature. Some legal interval must permit all those
+demands and the constant evaluations at the reported sites.
+
+`Rigid.checked` proves that for one principal report and every legal
+interval, the returned requirement admits the interval exactly when this
+source judgment does. `Rigid.Judgment.unique` identifies the reports
+across different admissible intervals. `Rigid.archive_domains` applies
+the same criterion to the definition recovered by `Interface.fromApi`.
+`Rigid.archive_replacement` identifies numeric requirement implication
+with inclusion between the two sets of source-admitted legal intervals.
+
+The body profile uses `Blocks.Forms` on the rigid substitution. Calls
+select the binder conversion, and local annotations satisfy
+`Blocks.OrdinaryNote`. Expressions cover names, literals, Boolean
+terms, the `NumericOperator` arithmetic, order and bitwise operations,
+logical and equality predicates, and conversions. Statements cover
+bindings, replacement, returns, branches, loops, counts and transfers.
+The separate `Package.Intervals` correspondence over solved annotations
+and operation constraints covers the broader package expression syntax.
+
 ### Written public signatures
 
 `Persistence.Written.checkPrepared_row` covers each emitted
@@ -1304,6 +1371,36 @@ through the actual inference and effect passes.
 [Linked input query](../../proofs/lean/ViveProofs/Effects/Api/Edits/Inputs.lean) ·
 [Value declarations](../../proofs/lean/ViveProofs/Effects/Environment/Declarations/Tables.lean) ·
 [Selected signature](../../proofs/lean/ViveProofs/Effects/Api/Edits/Inspected.lean)
+
+`Package.Allocation.member` proves that every successful shared
+procedure ABI has distinct formal labels in input-group order
+followed by its fresh output slots. `takes_first` proves that
+each nonempty parameter group keeps its authored first label
+when parameter names are distinct and the modes have matching
+arity. Secondary words and return slots select the first free
+numbered spelling on a collision. Split exits reuse a logical
+output at its nominal type. `reuse_iff` describes when a lane
+owned by a different output is available on an alternate exit.
+Such reuse can leave a logical group at noncontiguous positions.
+`placed_all` proves that rebinding both word constraints and
+their enclosing tags to the actual formal indices is equivalent
+to checking the gathered logical group, given in-bounds indices.
+[Physical names](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Outputs.lean) ·
+[Parameter labels](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Primary.lean) ·
+[Shared positions](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Positions.lean)
+
+For ordinary programs, `Representation.source_program` derives
+positive word widths from the actual filesystem load, parsed
+nonempty declarations, and well-founded field dependencies.
+`Contracts.carrier_bounds` then proves that each check has the
+requested edge, representable interval endpoints, and a position
+inside the carrier. Its enclosing tags occur in strictly
+increasing order before that position. `Allocation.placed_checked`
+uses those facts to prove structural acceptance on the gathered
+words whenever the output has the declared carrier width.
+[Source widths](../../proofs/lean/ViveProofs/Surface/Layout/Representation/Positive.lean) ·
+[Contract bounds](../../proofs/lean/ViveProofs/Surface/Layout/Contracts/Bounds.lean) ·
+[Physical checks](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Checked.lean)
 
 `Layout.Contracts.checks_iff` connects the package ABI’s actual
 range-list producer to the consumer’s `WordContract.accepts` on

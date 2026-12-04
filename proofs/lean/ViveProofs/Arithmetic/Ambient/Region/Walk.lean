@@ -69,9 +69,11 @@ theorem loads (ok : Ready d ctx.x) (lower : ctx.x.word d.initial ≤ ctx.i) (upp
   intro r used
   rcases List.mem_append.mp used with load|cast
   · obtain ⟨s,member,h⟩ := List.mem_flatMap.mp load
-    rcases (by simpa using h : r = .offset s ∨ r = .load s) with rfl|rfl
-    · trivial
-    · exact ok.read _ lower upper _ member
+    have bound := ok.read _ lower upper _ member
+    unfold Lane.preflight at h
+    split at h <;> simp at h
+    · rcases h with rfl|rfl|rfl|rfl <;> first | exact bound | trivial
+    · rcases h with rfl|rfl <;> first | exact bound | trivial
   · obtain ⟨s,member,rfl⟩ := List.mem_map.mp cast
     exact ok.read _ lower upper _ member
 

@@ -24,6 +24,7 @@ structure Route where
   latch : String
   exit : String
   sample : Place
+  widened : Bool
   loadFail : Option String
   storeFail : Option String
   deriving Repr, DecidableEq
@@ -48,10 +49,12 @@ def accessRow (v i : Place) (action : Transfer.Action) (ok : String) (fail : Opt
   let bounds := if fail.isSome then Transfer.Bounds.checked else .omitted
   .byte cond_ ⟨⟨v,operand i,action⟩,⟨bounds,false⟩,ok,fail⟩
 
+def Route.value (r : Route) := if r.widened then Expr.cast .u64 (operand r.sample) else operand r.sample
+
 def Route.block (r : Route) (t : Plan) : Phase → Block
   | .test => .branch (.binary .eq (operand t.laps) (constant 0)) r.exit t.body
   | .fetch => accessRow t.view t.read (.load r.sample) r.put r.loadFail
-  | .put => accessRow t.view t.write (.store (operand r.sample)) (r.label t (afterPut t.down)) r.storeFail
+  | .put => accessRow t.view t.write (.store r.value) (r.label t (afterPut t.down)) r.storeFail
   | .advanceSrc => .assign t.read (inc t.down t.read) r.advanceDst
   | .advanceDst => .assign t.write (inc t.down t.write) (r.label t (afterAdvance t.down))
   | .decrement => .assign t.laps (inc true t.laps) r.latch
@@ -74,7 +77,8 @@ def route? (w : Worker) (p : Plan) : Option Route := do
   let .byte _ get ← w.fetch x | none
   let .load sample := get.action | none
   let .byte _ set ← w.fetch y | none
-  return ⟨a,b,x,y,l5,l6,exit,sample,get.failure,set.failure⟩
+  let widened := set.action matches .store (.cast .u64 _)
+  return ⟨a,b,x,y,l5,l6,exit,sample,widened,get.failure,set.failure⟩
 
 inductive Port where
   | read | write | laps | sample
@@ -99,9 +103,15 @@ structure Check (w : Worker) (p : Plan) where
   descriptor : view? w.vars p.view = some view
   mutable : view? w.vars p.view true = some view
   separate : owner index view = none
-  word : ∀ u, word? w.vars (route.place p u) = some (index u)
+  number : ∀ u, number? w.vars (route.place p u) = some (index u)
+  full : ∀ u, word32 w.vars (index u) → u = .sample ∧ route.widened
   unique : ∀ u, owner index (index u) = some u
   fresh : w.vars.all fun v => v.name != "laps" && v.name != "bytes" && v.name != "skip"
+
+theorem Check.word (c : Check w p) (u : Port) (ok : u ≠ .sample := by decide) :
+    word? w.vars (c.route.place p u) = some (c.index u) := by
+  have wide : word32 w.vars (c.index u) = false := Bool.eq_false_iff.mpr fun on => ok (c.full u on).1
+  simp [word?,c.number u,wide]
 
 private theorem allPorts (u : Port) : u ∈ ports := by cases u <;> simp [ports]
 private theorem allPhases (ph : Phase) : ph ∈ phases := by cases ph <;> simp [phases]
@@ -109,13 +119,13 @@ private theorem allPhases (ph : Phase) : ph ∈ phases := by cases ph <;> simp [
 def inspect (w : Worker) (p : Plan) : Option (Check w p) := do
   let r ← route? w p
   let i ← view? w.vars p.view true
-  let idx := fun u => (word? w.vars (r.place p u)).getD 0
+  let idx := fun u => (number? w.vars (r.place p u)).getD 0
   if path : p.body = r.label p (firstPhase p.down) ∧ ∀ ph ∈ phases, w.fetch (r.label p ph) = some (r.block p ph) then
     if view : view? w.vars p.view = some i ∧ view? w.vars p.view true = some i ∧ owner idx i = none then
-      if words : ∀ u ∈ ports, word? w.vars (r.place p u) = some (idx u) ∧ owner idx (idx u) = some u then
+      if words : ∀ u ∈ ports, number? w.vars (r.place p u) = some (idx u) ∧ (word32 w.vars (idx u) → u = .sample ∧ r.widened) ∧ owner idx (idx u) = some u then
         if fresh : w.vars.all fun v => v.name != "laps" && v.name != "bytes" && v.name != "skip" then
           return ⟨r,i,idx,path.1,fun ph => path.2 ph (allPhases ph),view.1,view.2.1,view.2.2,
-            fun u => (words u (allPorts u)).1,fun u => (words u (allPorts u)).2,fresh⟩
+            fun u => (words u (allPorts u)).1,fun u => (words u (allPorts u)).2.1,fun u => (words u (allPorts u)).2.2,fresh⟩
   none
 
 end Vive.C.Views.Relocate

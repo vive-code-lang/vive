@@ -32,9 +32,7 @@ structure Export extends Core.Native.HostABI.Interface where
   requiresUnsafe : Bool := false
 
 def Export.interfaceHeader (e : Export) : String :=
-  let key := "VV_ABI_HEADER_" ++ e.symbol
-  s!"#ifndef {key}\n#define {key}\n" ++ e.publicHeader ++
-    String.join (e.providerObjects.map (· ++ "\n")) ++ Core.Native.providerDeclarations e.providers ++ "#endif\n"
+  e.publicHeader ++ String.join (e.providerObjects.map (· ++ "\n")) ++ Core.Native.providerDeclarations e.providers
 
 def Export.code (e : Export) := e.unit.render
 

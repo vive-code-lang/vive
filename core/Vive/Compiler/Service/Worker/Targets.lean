@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Service.Worker.Orders
+import Vive.Compiler.Service.Worker.Channel
+import Vive.Compiler.Service.Worker.Threads
 import Vive.Compiler.Service.Worker.Transaction
 import Vive.Compiler.Service.Worker.Grants
 import Vive.C.Service.Body.Origin
@@ -36,6 +38,8 @@ structure Pair (c : Product p trusted opts) (model : Backend) where
   order : Orders c model
   effects : Orders c model .fine
   creation : Creation c model .fine
+  threads? : Option (Threads.Certificate c model)
+  channel? : Option (Channel.Certificate c model)
   transaction? : Option (Transaction.Certificate c model)
 
 def Pair.use (v : Pair c model) : (kind : Granularity) → Orders c model (schedule kind)
@@ -63,7 +67,7 @@ private def cached (c : Product p trusted opts) (key : Selection) (cache : Cache
   let m := fromSelection c.unit key
   let labels ← Worker.certify c m
   let (effects,creation) ← Worker.withCreation c m .fine
-  let checked := Pair.mk labels effects creation (Transaction.collect c m)
+  let checked := Pair.mk labels effects creation (Threads.collect c m) (Channel.collect c m) (Transaction.collect c m)
   return (checked,⟨key,checked⟩::cache)
 
 def check (c : Product p trusted opts) (target : Profile) (cache : Cache c := []) :

@@ -13,7 +13,7 @@ open Region.Reference (Span)
 namespace EditCall
 variable {p : Frame.Order.Program} {policy : RunPolicy} {oracle : Provider.Oracle σ}
 
-private theorem advance {result : Machine.Stop} (path : Span g policy steps a b) :
+theorem advance {result : Machine.Stop} (path : Span g policy steps a b) :
     Provider.After g policy oracle a h result m final ↔ Provider.After g policy oracle b h result m final := by
   induction path with
   | nil => rfl

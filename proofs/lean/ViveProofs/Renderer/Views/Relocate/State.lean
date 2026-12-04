@@ -52,7 +52,18 @@ theorem Inputs.readAt (t : Cells) : WordVal (access c s t) (operand p.read) t.re
 theorem Inputs.writeAt (t : Cells) : WordVal (access c s t) (operand p.write) t.write := a.get t (u:=.write) rfl
 theorem Inputs.lapsAt (t : Cells) : WordVal (access c s t) (operand p.laps) t.laps := a.get t (u:=.laps) rfl
 theorem Inputs.sampleAt (t : Cells) (hit : t.sample = wordValue x) :
-    WordVal (access c s t) (operand c.route.sample) x := a.get t (u:=.sample) hit
+    WordVal (access c s t) c.route.value x := by
+  have pos := c.number .sample
+  have read := numberCell pos (a.readCell t (u:=.sample) hit)
+  unfold Route.value
+  split
+  · have cast := Renderer.eval_cast read .u64
+    rw [Workers.word_cast] at cast
+    exact cast
+  · rename_i other
+    have wide : word32 w.vars (c.index .sample) = false := Bool.eq_false_iff.mpr fun on => other (c.full .sample on).2
+    rw [wide] at read
+    exact read
 
 theorem Inputs.lapsSlot (t : Cells) (x : UInt64) :
     putWord w.vars (board c s t) p.laps x = some (board c s {t with laps := x}) := a.writePort t .laps x
@@ -60,8 +71,12 @@ theorem Inputs.readSlot (t : Cells) (x : UInt64) :
     putWord w.vars (board c s t) p.read x = some (board c s {t with read := x}) := a.writePort t .read x
 theorem Inputs.writeSlot (t : Cells) (x : UInt64) :
     putWord w.vars (board c s t) p.write x = some (board c s {t with write := x}) := a.writePort t .write x
-theorem Inputs.sampleSlot (t : Cells) (x : UInt64) :
-    putWord w.vars (board c s t) c.route.sample x = some (board c s {t with sample := wordValue x}) := a.writePort t .sample x
+theorem Inputs.sampleSlot (t : Cells) (x : UInt8) :
+    putWord w.vars (board c s t) c.route.sample x.toUInt64 = some (board c s {t with sample := wordValue x.toUInt64}) := by
+  apply a.put t .sample x.toUInt64
+  intro _
+  have bound := x.toNat_lt
+  simpa using (show x.toNat < 2^32 by omega)
 
 theorem Inputs.publish : p.publish j w.vars s = some (board c s (frame j j.skip (previous c s))) := by
   have all (t : Cells) : p.publish j w.vars (board c s t) = some (board c s (frame j j.skip t.sample)) := by

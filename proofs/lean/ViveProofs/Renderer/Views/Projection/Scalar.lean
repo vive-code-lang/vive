@@ -38,6 +38,11 @@ theorem scalar (correct : Accurate rows p policy q start) (typed : Core.Typing.W
     refine ⟨_,?_,state,.refl⟩
     simp [C.Views.Block.eval,Group.compare_values state norm rule left right]
     cases cmp.eval a b <;> rfl
+  | measured _ bind_ value_ =>
+    rw [←same]
+    obtain ⟨x,read,e⟩ := Result.bind_ok pref
+    cases e
+    simpa only [display,write] using Group.assignedAs state bind_ (integer (state.extent read value_))
   | copied plan perm bind_ value_ =>
     rw [←same]
     obtain ⟨x,read,e⟩ := Result.bind_ok pref

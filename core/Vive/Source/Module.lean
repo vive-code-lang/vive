@@ -151,15 +151,20 @@ def locateDeclaration (expanded : Surface.Frame.Expansion) (d : Declaration) : D
   let locate := expanded.locate
   {d with header := locate d.header, body := d.body.map locate}
 
-def prepareFrame (source : String) (file : Option String)
-    (families : Surface.Frame.DeclarationFamilies) (exportsOnly := false)
-    (types : Surface.Frame.TypeNames := {}) : Except String FrameSource := do
-  let expansion ← expandFrame file source families
+def expandedHeaders (source : String) (file : Option String) (exportsOnly : Bool)
+    (types : Surface.Frame.TypeNames) (expanded : Except String (Option Surface.Frame.Expansion)) :
+    Except String FrameSource := do
+  let expansion ← expanded
   let some e := expansion | return ← frameHeaders source file exportsOnly types
   let parsed ← (frameHeaders e.source file exportsOnly types).mapError (e.locateError file)
   let calls := parsed.scope.calls.mapOrigins e.locate
   let codes := parsed.scope.codes.mapOrigins (locateDeclaration e)
   return {parsed with expansion, scope := {parsed.scope with calls,codes}}
+
+def prepareFrame (source : String) (file : Option String)
+    (families : Surface.Frame.DeclarationFamilies) (exportsOnly := false)
+    (types : Surface.Frame.TypeNames := {}) : Except String FrameSource :=
+  expandedHeaders source file exportsOnly types (expandFrame file source families)
 
 def hasEmbedded (src : String) :=
   Rows.any src Braced.starts
@@ -407,32 +412,45 @@ private def codeHeaders (file : String) (rows : Array Rows.Row) (needed : Std.Ha
   let mut codes : Surface.Frame.Codes := {}
   for r in rows do
     let words := lineTokens r.slice
-    let some name := words[1]? | continue
+    let "codes" :: name :: _ := words | continue
     unless needed.contains name && !hidden.get.contains r.number do continue
     let .ok (_,d) := Headers.codeBody r.slice.str r.after {header := ⟨r.number,words,file,1⟩} | continue
     let .ok group := Surface.Frame.CodeGroup.read d.header (Surface.Frame.CodeColumns.vocabulary d).body | continue
     codes := {codes with direct := codes.direct.insert name group}
   return codes
 
-/-- Index only the code members named as dimensions. Ordinary signatures
+abbrev ExpandedTexts := List ((String × String) × Thunk (Except String (Option Surface.Frame.Expansion)))
+
+/-- Share each physical input's expansion between the dimension and header passes. -/
+def Files.expansions (files : Files) (available : FamilyMap) : ExpandedTexts :=
+  files.texts.map fun (file,src) =>
+    ((file,src), Thunk.mk fun _ => expandFrame (some file) src (files.importedFamilies available file))
+
+/-- Index only the code families named as dimensions. Ordinary signatures
     can then use the same lexical type bindings as imported constructors. -/
-def Files.dimensions (files : Files) (external : Surface.Frame.Codes := {}) : Std.HashMap String Surface.Frame.TypeNames := Id.run do
+def Files.dimensions (files : Files) (sources : ExpandedTexts)
+    (external : Surface.Frame.Codes := {}) : Std.HashMap String Surface.Frame.TypeNames := Id.run do
   let mut providers := #[]
   let mut requests := #[]
   let mut families : Std.HashSet String := {}
-  for (file,src) in files.texts do
-    let dims := Headers.dimensions src
-    if !dims.groups.isEmpty || (files.declaredModule? file).isSome then providers := providers.push (file,dims.groups)
+  for ((file,src),expanded) in sources do
+    let mut dims := Headers.dimensions src
+    if dims.instances then
+      if let .ok (some e) := expanded.get then dims := Headers.dimensions e.source
+    if !dims.groups.isEmpty || (files.declaredModule? file).isSome then providers := providers.push (file,dims.groups,expanded)
     if dims.names.isEmpty then continue
     for (family,_) in dims.names do families := families.insert family
     requests := requests.push (file,dims.names)
   if requests.isEmpty then return {}
   let mut headers := {}
   let mut origins : CodeOrigins := {}
-  for (file,rows) in providers do
+  for (file,rows,expanded) in providers do
+    let mut groups := rows
+    if rows.any (fun r => staticCodes r.slice && (lineTokens r.slice)[2]?.any families.contains) then
+      if let .ok (some e) := expanded.get then groups := (Headers.dimensions e.source).groups
     let provider := match files.declaredModule? file with
       | some m => (FrameInterface.ofModule m true).toOption.getD {}
-      | none => {codes := codeHeaders file rows families}
+      | none => {codes := codeHeaders file groups families}
     headers := headers.insert file provider
     origins := origins.addProvider file provider
   let mut result := {}
@@ -443,7 +461,8 @@ def Files.dimensions (files : Files) (external : Surface.Frame.Codes := {}) : St
     let mut names : Surface.Frame.TypeNames := {}
     for (family,member) in dims do
       let some group := codes.group? family <|> external.group? family | continue
-      if let some v := group.byName[member]? then names := names.insert (family ++ "::" ++ member) (toString v)
+      if let some v := member.elim (some group.members.size) (group.byName[·]?) then
+        names := names.insert (Surface.Frame.TypeNames.dimensionKey family member) (toString v)
     result := result.insert file names
   return result
 
@@ -459,21 +478,21 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     if includeValues || focus == some file || files.frames.contains file || needsFrameImports src includeValues then some file else none
   if callers.isEmpty then return files
   let available ← files.availableFamilies
-  let dimensions := files.dimensions codes
+  let sources := files.expansions available
+  let dimensions := files.dimensions sources codes
   let mut publicCalls := ({} : Surface.Frame.Callables).publish seed
   let mut preparedFrames := {}
   let mut headers : Std.HashMap String FrameInterface := {}
   let mut codeGroups : CodeOrigins := {}
   let mut shapes : Origins Surface.Frame.RecordShape := {}
-  for (file,src) in files.texts do
-    let families := files.importedFamilies available file
+  for ((file,src),expanded) in sources do
     let mut provider : FrameInterface := {}
     if let some m := files.declaredModule? file then
       provider ← FrameInterface.ofModule m true
     else
       let localTypes := (files.names[file]?.map (·.types)).getD {}
       let nominals := (localTypes.insertMany (types file)).insertMany (dimensions.getD file {})
-      let prepared ← prepareFrame src (some file) families (types := nominals)
+      let prepared ← expandedHeaders src (some file) false nominals expanded.get
       provider := prepared.scope
       preparedFrames := preparedFrames.insert file prepared
     let rename := (files.names[file]?).elim (symbol file) fun names => (symbol file) ∘ names.symbol

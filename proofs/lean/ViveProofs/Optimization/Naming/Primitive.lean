@@ -14,10 +14,10 @@ def Changes : IR.Role → Prop
   | .write | .take | .clear | .update => True
   | _ => False
 
-private def Local (xs : List (IR.Role × Nat)) := ∀ j, (.actual,j) ∉ xs
+def Local (xs : List (IR.Role × Nat)) := ∀ j, (.actual,j) ∉ xs
 
 set_option maxHeartbeats 1200000 in
-private theorem local_ (op : Vive.Core.Op) (h : Primitive op) : Local (Typing.operands op).1 := by
+theorem Primitive.local_ (op : Vive.Core.Op) (h : Primitive op) : Local (Typing.operands op).1 := by
   intro j
   cases op <;> try contradiction
   case' destination arg | object arg | host arg | protocol arg | bank arg | scalar _ arg => cases arg
@@ -58,6 +58,6 @@ private theorem excluded (prim : Primitive op) :
 
 theorem Untouched.primitive (safe : Untouched d calls retained pc (.step op y n) i)
     (prim : Primitive op) (mem : (r,i) ∈ (Typing.operands op).1) : ¬Changes r :=
-  excluded prim safe.1 (local_ op prim) r mem
+  excluded prim safe.1 (Primitive.local_ op prim) r mem
 
 end ViveProofs.Optimization.Naming

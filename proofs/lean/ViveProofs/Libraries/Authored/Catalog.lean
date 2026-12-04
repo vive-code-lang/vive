@@ -4,8 +4,12 @@ import ViveProofs.Libraries.Authored.Catalog.Ordered
 import ViveProofs.Libraries.Authored.Catalog.ViewSort
 import ViveProofs.Libraries.Authored.Catalog.RowsByKey
 import ViveProofs.Libraries.Authored.Structural.Catalog
+import ViveProofs.Libraries.Authored.Catalog.Decision
 import ViveProofs.Libraries.Authored.Catalog.SliceSearch
 import ViveProofs.Libraries.Authored.Catalog.Basic
+import ViveProofs.Libraries.Authored.Catalog.Numbers
+import ViveProofs.Libraries.Authored.Catalog.Joining
+import ViveProofs.Libraries.Authored.Catalog.Within
 import ViveProofs.Libraries.Authored.Catalog.Cloning
 import ViveProofs.Libraries.Authored.Catalog.Compacting
 import ViveProofs.Libraries.Authored.Catalog.UTF16
@@ -68,11 +72,14 @@ private def families : List Registry :=
    Catalog.Unicode.registry,
    Catalog.UTF16.registry,
    Catalog.Compacting.registry,
-   Catalog.Cloning.registry]
+   Catalog.Cloning.registry,
+   Catalog.Within.registry,
+   Catalog.Joining.registry,
+   Catalog.Numbers.registry]
 
 def declared (rs : List Record) : Registry := fun name types =>
   let group := Catalog.ResidentSort.registry rs :: Catalog.ViewSort.registry rs :: Catalog.RowsByKey.registry rs :: 
-    Catalog.SliceSearch.registry rs :: Membership.registry rs :: Structural.registry :: families
+    Catalog.Decision.registry rs :: Catalog.SliceSearch.registry rs :: Membership.registry rs :: Structural.registry :: families
   Catalog.Ordered.registry rs name types <|> group.findSome? (fun family => family name types)
 def registry : Registry := declared []
 /-- Keep the original module spelling when an import renames a procedure. -/

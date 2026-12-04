@@ -31,11 +31,18 @@ mutual
     | binary l r guard_ =>
       cases k with
       | binary a b other => exact ((l.agreement a).then (r.agreement b)).binary guard_ other
-    | call hit args =>
+    | call spec_ hit args =>
       cases k with
-      | call found other =>
+      | convert bad _ => cases spec_.symm.trans bad
+      | call _ found other =>
         obtain ⟨rfl,rfl⟩ := Contract.mk.inj (Option.some.inj (hit.symm.trans found))
         exact ((args.agreement other).guard (fun _ => rfl)).then (.refl _)
+    | convert head val =>
+      cases k with
+      | call bad _ _ => cases head.symm.trans bad
+      | convert hit arg =>
+        cases Option.some.inj (head.symm.trans hit)
+        exact ((val.agreement arg).single (fun _ => rfl)).guard (fun _ => True.intro)
 
   theorem Arguments.agreement (h : Arguments reg es ts x) (k : Arguments reg es us y) : Compared (ts = us) x y := by
     cases h with

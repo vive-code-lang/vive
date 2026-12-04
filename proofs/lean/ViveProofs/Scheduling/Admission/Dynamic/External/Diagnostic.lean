@@ -108,12 +108,17 @@ theorem fails_voted : Fails (c.session d cfg pol xs m h) msg ↔ Occurred (c.ses
       (declined picked q service.linked).mpr hit
     exact ⟨ticks ++ [i],vote,run_failed.mpr ⟨ticks,i,[],_,_,rfl,run,recorded.symm.trans step⟩⟩
 
-theorem diagnostics :
+omit law in
+theorem problems (free : c.Shareable xs poll) :
     (∃ b, Diagnostic src pol poll name xs (m,b,h) msg) ↔ Fails (c.session d cfg pol xs m h) msg := by
-  refine c.root_iff law (fun no ⟨_,hit⟩ => no.absent hit) (c.no_run service fit) ?_
-  intro law
-  rw [c.fails_voted service fit,←c.issued ok service law fit]
-  simp only [Diagnostic,reporting_eq]
+  rcases free.1.errors with solo | no
+  · rw [c.fails_voted service fit,←c.requests ok service fit solo free.2]
+    simp only [Diagnostic,reporting_eq]
+  · exact ⟨fun ⟨_,err⟩ => (no.absent err).elim,fun bad => (c.no_run service fit no bad).elim⟩
+
+theorem diagnostics :
+    (∃ b, Diagnostic src pol poll name xs (m,b,h) msg) ↔ Fails (c.session d cfg pol xs m h) msg :=
+  c.problems ok service fit (c.shareable law)
 
 end Workers
 

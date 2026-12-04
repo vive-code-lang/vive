@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Selection
 import ViveProofs.Renderer.Views.Group.Motion
+import ViveProofs.Renderer.Views.Hoisted.Opening
+import ViveProofs.Renderer.Views.Hoisted.Transition
 import ViveProofs.Renderer.Views.Iteration.Opening
 import ViveProofs.Renderer.Views.Iteration.Transition
 import ViveProofs.Renderer.Views.Group.Division
@@ -34,6 +36,7 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
     (rule : Rule root im.all f pc loc ins b) : Ordinary cur stack edits := by
   cases rule with
   | iteration found => exact Renderer.Views.Iteration.advance typed cur stack edits site fetch same found
+  | flagged _ rule => exact Renderer.Views.Hoisted.advance typed cur stack edits site fetch same rule
   | cached alias _ ok => exact Renderer.Views.Iteration.replaced typed cur stack edits site fetch same alias ok
   | primitive _ h => exact primitiveStep typed cur stack edits site fetch same h
   | @reload op y n u proof =>
@@ -119,6 +122,11 @@ private theorem fullStep (site : f.proc.code[pc]? = some ins) (land : Landing cf
     unfold AdvancesWith
     rw [direct fetch h]
     exact match_
+  | marked fetch ready here proof =>
+    obtain ⟨out,ok,next⟩ := Renderer.Views.Hoisted.set typed cur ready fetch here
+    unfold AdvancesWith
+    simp only [C.Views.Program.advance,fetch,C.Views.Program.mark,ok]
+    exact mappedStep typed next stack edits site proof
   | opening fetch ready yes no y n =>
     obtain ⟨l,out,ok,side,next⟩ := Renderer.Views.Iteration.open_ typed cur ready fetch yes no
     have proof : At cfg im.all f pc ins l := by rcases side with rfl | rfl <;> assumption
@@ -133,13 +141,7 @@ private theorem fullStep (site : f.proc.code[pc]? = some ins) (land : Landing cf
       rcases taken with rfl | rfl
       · exact ⟨yes,y⟩
       · exact ⟨no,n⟩
-    let next : Current im notes policy scope m f start pc s c l :=
-      {cur with
-        live := here
-        gates := carryExtent cur.gates fetch edge premises.extents
-        pins := Loans.stay fetch edge cur.pins
-        ordinals := premises.ordinals cur fetch edge,
-        memos := cur.retain fetch edge (by cases ready <;> rfl)}
+    have next := cur.selected fetch ready edge here premises
     obtain ⟨out,run_,rel⟩ := mappedStep typed next stack edits site proof
     exact ⟨out,run_,rel.adjust physical⟩
 

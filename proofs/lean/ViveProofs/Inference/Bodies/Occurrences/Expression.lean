@@ -3,7 +3,7 @@ import ViveProofs.Inference.Bodies.Occurrences.Unary
 import ViveProofs.Inference.Bodies.Occurrences.Logic
 import ViveProofs.Inference.Bodies.Occurrences.Equality
 import ViveProofs.Inference.Bodies.Occurrences.Arithmetic
-import ViveProofs.Inference.Bodies.Occurrences.Application
+import ViveProofs.Inference.Bodies.Occurrences.Conversion
 
 /-! Every successful ordinary expression read assigns
     precisely the occurrence types of its source rule in
@@ -11,7 +11,7 @@ import ViveProofs.Inference.Bodies.Occurrences.Application
 namespace ViveProofs.Inference.Bodies.Occurrences
 open Vive.Surface Vive.Surface.Elaboration Unification
 
-theorem reader (source : Term allowed e) : Reader allowed e := by
+theorem reader (source : Term plan.allowed e) : Reader plan e := by
   induction source with
   | literal => exact literal.reader .literal
   | boolean => exact boolean.reader .boolean
@@ -22,6 +22,6 @@ theorem reader (source : Term allowed e) : Reader allowed e := by
     rcases op with op|op
     · exact Core.reader (logical op l r) (.predicate (.inl op) a b)
     · exact Core.reader (equality op l r) (.predicate (.inr op) a b)
-  | call head args ih => exact Core.reader (call head (fun a h => ⟨args a h,ih a h⟩)) (.call head args)
+  | call head args ih => exact Core.reader (selected head (fun a h => ⟨args a h,ih a h⟩)) (.call head args)
 
 end ViveProofs.Inference.Bodies.Occurrences

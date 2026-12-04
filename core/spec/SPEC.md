@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.365 / contract 378.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `3f4c1b65cabcfb353458ddb853a11e642ba04b3c`.
+> **Paired edition 0.1-draft.365 / contract 378.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `df767079afcffe9852f6b12512c4d8963d607fcc`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -773,6 +773,8 @@ split.call forward_siblings<T> root mid li ri first second reverse outcome -> re
 ```
 
 The callee MUST take exactly two leading live `mutslice<T>` formals with the same element type and retain both in their own parameters on both ordinary exits. The caller supplies the root, the cut, then the ordinary arguments in declaration order. The cut counts initialized elements. A cut greater than the live length MUST take the refusal edge before entering the callee. Otherwise the first child covers `[0, mid)` and the second covers `[mid, len)`. Either can be empty. Each child uses indices relative to its own start. [Direct caller and callback](../bench/typed-slice-loans/lexical/halves.vive) · [Forwarded caller](../bench/typed-slice-loans/lexical/forward_pair.vive)
+
+The implicit prefix of a call uses the authored formals. A leading child may pass to a corresponding child parameter, including through a type alias. Its backing owner and bounds are private to the generated worker. Within a child worker, an ordinary target with a nonempty input list needs explicit operands. A target with zero inputs can use an omitted cut. [Implicit argument proof](../../proofs/lean/ViveProofs/CoreSyntax/Policy/Children/Implicit.lean)
 
 In the [mutable-child example](examples/storage-mutable-child-view.vive), the buffer starts as `[7, 11, 13]`. A cut at 1 gives the callback `[7]` and `[11, 13]`. The callback reads 13 at index 1 of the right child, releases its read loans and swaps the two elements there. The caller regains `[7, 13, 11]`. Taking the last element produces 11, so the example returns `13 + 11 = 24` on success.
 
@@ -3402,10 +3404,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/3f4c1b65cabcfb353458ddb853a11e642ba04b3c/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/df767079afcffe9852f6b12512c4d8963d607fcc/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 3f4c1b65cabcfb353458ddb853a11e642ba04b3c:core/Vive/Core/Check.lean
+git show df767079afcffe9852f6b12512c4d8963d607fcc:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

@@ -21,7 +21,7 @@ theorem failed (h : Heap) : Sends h (created n none) h := rfl
 theorem add (held : h k = some ⟨1,v⟩) : Sends h (cloned k) (put h k (some ⟨2,v⟩)) := by
   simp [Sends,Joined.query,cloned,Joined.ack,Atomic.Request.op,Atomic.Code.eval,Atomic.Op.expected,held,Atomic.increased]
 
-private theorem sub (held : h k = some ⟨2,v⟩) : Sends h (dropped k) (put h k (some ⟨1,v⟩)) := by
+theorem sub (held : h k = some ⟨2,v⟩) : Sends h (dropped k) (put h k (some ⟨1,v⟩)) := by
   simp [Sends,Joined.query,dropped,Joined.ack,Atomic.Request.op,Atomic.Code.eval,Atomic.Op.expected,held,Atomic.decreased]
 
 theorem drop (held : h k = some ⟨1,v⟩) : Sends h (dropped k) (put h k none) := by

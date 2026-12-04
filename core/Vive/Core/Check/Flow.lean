@@ -15,12 +15,19 @@ namespace Vive.Core
 
 open Check
 
+/-- A propagation marker occupies the complete continuation. A call
+    retains its parsed edge separately from its operand names. -/
+def Check.propagationSuffix : Vive.Source.Instruction → Bool
+  | .invoke call => (call.edge matches .propagate)
+  | .supplied call => call.suffix == ["?"]
+  | .text words => words.dropWhile (fun w => !["->","else","?"].contains w) == ["?"]
+
 /-- An operation can use a refusal suffix. Direct control instructions
     carry their complete set of operands, including any named targets. -/
 def Check.refusalRequest (line : Line) :=
   match line.words with
   | "return" :: _ | "fault" :: _ | "jump" :: _ | "branch" :: _ => false
-  | words => words.getLast? == some "?"
+  | _ => propagationSuffix line.content
 
 /-- A standalone final `?` branches to an ordinary refusal. Share one return
     block, including an existing source `return err` when one is present. -/

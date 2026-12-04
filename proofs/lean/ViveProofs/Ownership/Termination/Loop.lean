@@ -36,6 +36,14 @@ theorem Valid.proved {d : Domain g q} (seen : Valid d head head d.start) (s : Sl
   seen (d.init s) (fun t _ => seen.proved t)
 termination_by d.rank s
 
+/-- A prefix may establish a strict upper bound on the rank before
+    entering the loop. Every backedge then preserves that bound. -/
+theorem Valid.below {d : Domain g q} {a : d.State} (proof : Valid d pc pc a)
+    (start : ∀ s, d.rank s < limit → d.holds a (d.rank s) s) (s : Slots) (small : d.rank s < limit) :
+    Stops g q pc s :=
+  proof (start s small) (fun t less => proof.below start t (Nat.lt_trans less small))
+termination_by d.rank s
+
 theorem Valid.output {d : Domain g q} {a : d.State} (known : Stable g q i) : Valid d head i a := by
   intro s n _ _
   exact known s
@@ -76,6 +84,12 @@ def head (names : Names (Quiet g)) (seen : Cache g q) (i : Nat) (d : Domain g q)
     Option (PLift (Stable g q i)) := do
   let ⟨ok⟩ ← certify names seen d i (q.code.size+2) [] i d.start
   return ⟨Valid.proved ok⟩
+
+def headBelow (names : Names (Quiet g)) (seen : Cache g q) (i : Nat) (d : Domain g q) (a : d.State)
+    (limit : Nat) (start : ∀ s, d.rank s < limit → d.holds a (d.rank s) s) :
+    Option (PLift (∀ s, d.rank s < limit → Stops g q i s)) := do
+  let ⟨ok⟩ ← certify names seen d i (q.code.size+2) [] i a
+  return ⟨ok.below start⟩
 
 def close (names : Names (Quiet g)) (seen : Cache g q) (pc : Nat) : Option (PLift (Stable g q pc)) := do
   let ⟨neighbors⟩ ← collect seen.get? (edges q pc)

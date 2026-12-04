@@ -53,6 +53,23 @@ end
     path.write_text(probe.format(worker=provider, statement="parallel inc %Inputs | keep -> done bad bad bad bad"))
     run(vive, "check", path)
 
+    # The backing buffer stays private to a worker that received only a child.
+    child = """private proc whole in backing:buffer<word> spare:word ok = err =
+  locals value:word
+  set value 99
+  buffer.exchange backing 1 value ?
+  return ok
+end
+proc visit in child:mutslice<word> index:word ok = err =
+  {statement}
+done: return ok
+end
+"""
+    for statement in ("call whole ?", "taildispatch index in whole -> done"):
+        path.write_text(child.format(statement=statement))
+        result = subprocess.run([vive, "check", path], capture_output=True, text=True)
+        assert result.returncode and "'whole' expects 2 arguments" in result.stderr, result
+
     # A grant-only cut supplies zero slots, even when the caller has a live tag.
     grant = """import transaction
 proc work in x:word @txn:fresh ok x:word @txn:fresh err x:word @txn:fresh

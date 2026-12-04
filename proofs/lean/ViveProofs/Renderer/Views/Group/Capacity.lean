@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Available
+import ViveProofs.Renderer.Views.Group.Occupancy
 import ViveProofs.Renderer.Views.Preheader.Capacity
 
 /-! Each reached capacity comparison reads the retained descriptor
@@ -11,7 +12,7 @@ open C.Views (Capacity)
 open C.Views.Counted (operand constant)
 open Workers (WordVal)
 variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root} {im : Image p root sym unit cfg extraRule}
-variable {f : Member p unit.definitions} (cur : Current im notes policy scope m f start pc s cs loc)
+variable {f : Member p unit.definitions} {projection : Option (ViewC.Projection.Body cfg f)} (cur : Current im notes policy scope m f start pc s cs loc projection)
 variable {v : C.Scalar.Place} {get : C.Scalar.Lookup} {len n : UInt64}
 
 private theorem testOne (t : Capacity.Test) (pos : t.stride ≠ 0) (arg : WordVal get (operand v) n)
@@ -52,7 +53,9 @@ theorem capacity (h : CapacityCheck f cap j) (read : readArg s (.reg j) = .ok n)
     (count : C.Views.value (C.Views.lookup f.worker.vars cs) cap.trip.count = some trips) :
     ∃ l, cap.choose (C.Views.lookup f.worker.vars cs) = some l ∧
       (l = cap.trip.yes ∨ l = cap.trip.no) ∧ Allowed (C.Views.offered f.worker.vars l (.capacity cap)) start := by
-  have arg := Views.cell h.bound (cur.storage.wideWord h.bound read)
+  have raw : readArg (representedBy projection s) (.reg j) = .ok n := by
+    simpa only [readArg,liveAt,visible h.bound] using read
+  have arg := Views.cell h.bound (cur.storage.wideWord h.bound raw)
   obtain ⟨flag,raw,ok⟩ := allTests cur h.tests h.safe arg (firstBound cur h.limit read) h.views
   have tests : C.Views.test (C.Views.lookup f.worker.vars cs) cap.guard_ = some flag := by rw [h.test_]; exact condition raw
   by_cases pass : cap.trip.takes trips ∧ flag

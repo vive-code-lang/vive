@@ -1,0 +1,81 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Libraries.Authored.Numbers.Rows.Reader
+import ViveProofs.Libraries.Authored.Numbers.Unsigned
+import ViveProofs.Arithmetic.BFloat16.Result
+import ViveProofs.Arithmetic.Binary16.WidenResult
+import ViveProofs.Arithmetic.Binary16.NarrowResult
+import ViveProofs.Arithmetic.Order.Result
+
+/-! Bind the numerical conversion and IEEE ordering laws to
+    the selected public worker, retaining its full argument
+    frame on success and on conversion refusal. -/
+namespace ViveProofs.Libraries.Authored
+open Vive.Core
+
+namespace Catalog.Numbers
+open Vive.IEEE (Precision)
+open Vive.Compiler.Correspondence.Conversion (Schema)
+open Vive.Compiler.Correspondence.Conversion.Binary16 (Policy)
+open Vive.Compiler.Correspondence.Conversion.Order (Operation)
+open Arithmetic.Conversion (WordLaw)
+open ViveProofs.Libraries.Authored.Numbers
+private def frame := "preserves every input encoding and memory, filling the result slot on success"
+private def total := "total"
+private def timed := "constant"
+private def raw := "an arbitrary word carrying the source encoding in its low bits"
+private def widening := "exact widening with original sign and selected NaN policy"
+private def narrowing := "round to nearest, ties to even, with selected NaN policy"
+private def scalar {schema : Schema} (name behavior : String) (law : WordLaw schema f) :=
+  rule name raw behavior total frame timed (one (result f)) (one? law)
+def bfWide (canonical) := scalar "Arithmetic.BFloat16.wideWord" widening (Arithmetic.BFloat16.widen_law canonical)
+def bfNarrow := scalar "Arithmetic.BFloat16.narrowWord" narrowing Arithmetic.BFloat16.narrow_law
+def wide (mode) := scalar "Arithmetic.Binary16.wideWord" widening (Arithmetic.Binary16.widen_law mode)
+def narrow (p raw) := scalar "Arithmetic.Binary16.narrowWord" narrowing (Arithmetic.Binary16.narrow_law p raw)
+def compare_ (prec : Precision) (m : Operation) := rule "Arithmetic.Order.output" "two arbitrary words carrying IEEE encodings"
+  (match m with
+  | .eq | .lt | .le => "returns the comparison bit, unordered for NaNs and equal for signed zeros"
+  | .min | .max => "returns the number extremum with signed-zero ordering and canonical quiet NaN if both are NaNs")
+  total frame timed (two (both (Arithmetic.Order.output prec m))) (two? (Arithmetic.Order.comparison_law prec m))
+def signed := rule "Arithmetic.Floating.signedConvert" "a signed two's-complement 64-bit word"
+  "nearest-even binary64 value of the signed integer" total frame timed
+  (one (signedResult .binary64)) (unary? (signedLaw .binary64))
+def unsigned (up) := rule "Arithmetic.Conversion.unsignedResult" "an arbitrary binary64 encoding"
+  (if up then "ceiling rounded to an unsigned integer" else "truncation rounded to an unsigned integer")
+  "nonfinite values and values ≤ -1 or ≥ 2^64 leave the output vacant" frame timed
+  (Unsigned.spec up) (Unsigned.read? up)
+def row (alias_ : Bool) (f : Rows.Format) := rule "Numbers.Rows.Windows.output_map"
+  "two disjoint, representable byte windows with backed destination"
+  "maps the numerical conversion over every original little-endian field"
+  "partial fields or unequal element counts preserve the complete initial memory"
+  "preserves both descriptors and all bytes outside the destination" "number of fields"
+  (Rows.spec f) (if alias_ then Rows.Alias.read? f else Rows.read? f)
+private def order (p : Precision) : String → Option Rule
+  | "eq" => some (compare_ p .eq) | "lt" => some (compare_ p .lt) | "le" => some (compare_ p .le)
+  | "min_number" => some (compare_ p .min) | "max_number" => some (compare_ p .max)
+  | "to_raw_f16_bits" => some (narrow p true) | "to_f16_bits" => some (narrow p false)
+  | _ => none
+def method : String → Option Rule
+  | "widen_bits_row" => some (row true (.widen false))
+  | "widen_canonical_row" => some (row true (.widen true))
+  | "narrow_row" => some (row true .narrow)
+  | "bf16_to_f32_row" => some (row false (.widen false))
+  | "bf16_to_canonical_f32_row" => some (row false (.widen true))
+  | "f32_to_bf16_row" => some (row false .narrow)
+  | "i64_to_f64" => some signed
+  | "f64_ceil_u64" => some (unsigned true)
+  | "f64_trunc_u64" => some (unsigned false)
+  | "bf16_bits_to_f32_bits" | "widen_bits" => some (bfWide false)
+  | "bf16_bits_to_canonical_f32_bits" | "widen_canonical" => some (bfWide true)
+  | "f32_bits_to_bf16_bits" | "narrow" => some bfNarrow
+  | "f16_bits_to_f32_bits" => some (wide .raw)
+  | "f16_bits_to_quiet_f32_bits" => some (wide .quiet)
+  | "f16_bits_to_canonical_f32_bits" => some (wide .canonical)
+  | n =>
+    let part := n.drop 9
+    if n.startsWith "f32_bits_" then order .binary32 part
+    else if n.startsWith "f64_bits_" then order .binary64 part
+    else none
+def registry : Registry | n,[] => method n | _,_ => none
+end Catalog.Numbers
+
+end ViveProofs.Libraries.Authored
