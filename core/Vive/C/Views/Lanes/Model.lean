@@ -7,10 +7,6 @@ import Vive.C.Views.Worker.Variables
     last value and advanced cursor. A partial group stays in the
     scalar loop. -/
 namespace Vive.C.Views.Lanes
-open Scalar (Place Expr)
-
-abbrev octet := Scalar.CType.fixed ⟨false,.u8⟩
-
 def field (x : UInt8) : Scalar.Lookup := fun obj =>
   if obj == .outer (.name "lv0") then some ⟨octet,some x.toNat,false⟩ else none
 
@@ -28,19 +24,31 @@ def samples (d : Descriptor) (heap : Heap) (first : UInt64) : Nat → Option (Li
     let x ← d.load? heap first
     return x :: (← samples d heap (first+1) n)
 
-def Plan.commit (p : Plan) (vars : Vars) (s : Slots) (i : UInt64) (last : UInt8) : Option Slots := do
+/-- Last byte and optional partial reduction are both staged
+    until the entire batch passes the predicate. -/
+def Plan.keep (p : Plan) (vars : Vars) (s : Slots) (part_ : UInt64) : Option Slots :=
+  match p.target with
+  | none => some s
+  | some dst => do
+    let old ← value (lookup vars s) (word dst)
+    putWord vars s dst (p.method.combine old part_)
+
+def Plan.commit (p : Plan) (vars : Vars) (s : Slots) (i : UInt64) (last : UInt8) (part_ : UInt64) : Option Slots := do
   let out ← putWord vars s p.last last.toUInt64
+  let out ← p.keep vars out part_
   putWord vars out p.range.cursor i
 
 def Plan.iterate (p : Plan) (vars : Vars) (data : Descriptor) (heap : Heap)
     (s : Slots) (i : UInt64) (n : Nat) : Option (Nat × Slots) := do
-  if _h : 0 < p.width ∧ p.width ≤ n then
-    let group ← samples data heap i p.width
+  let width := p.batch.size n
+  if _h : 0 < width ∧ width ≤ n then
+    let group ← samples data heap i width
+    let part_ ← p.method.subtotal group
     unless ← p.permit group do return (0,s)
-    let next := i+p.width.toUInt64
-    let out ← p.commit vars s next (← group.getLast?)
-    let (k,after_) ← p.iterate vars data heap out next (n-p.width)
-    return (p.width+k,after_)
+    let next := i+width.toUInt64
+    let out ← p.commit vars s next (← group.getLast?) part_
+    let (k,after_) ← p.iterate vars data heap out next (n-width)
+    return (width+k,after_)
   else return (0,s)
 termination_by n
 decreasing_by omega
@@ -53,4 +61,5 @@ def Plan.run (p : Plan) (vars : Vars) (s : Slots) (heap : Heap) : Option (Nat ×
     let count := p.range.count idx hi data.len
     p.iterate vars data heap s idx count.toNat
   else return (0,s)
+
 end Vive.C.Views.Lanes
