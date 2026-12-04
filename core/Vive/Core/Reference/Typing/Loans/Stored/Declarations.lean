@@ -87,7 +87,7 @@ def DirectFrames (p : Checked) := ∀ q ∈ p.procs, NamedResult q.decl → ¬Us
 instance : Decidable (DirectFrames p) := by unfold DirectFrames; infer_instance
 
 theorem DirectFrames.valid (only : DirectFrames p) (typed : WellTyped p root notes) : Valid [] p root notes := by
-  intro q needed pc op y n reach site
+  intro q needed pc op y n reach site _ _ _ _ _
   have member := (Typing.reachable_typed typed reach).1
   have sig := (typed.atProc _ member).1.1
   exact Step.empty (direct_of_unused sig (local_operands typed reach site).1 (only q member needed.empty))
