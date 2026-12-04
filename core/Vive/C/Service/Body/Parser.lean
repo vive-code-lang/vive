@@ -24,10 +24,10 @@ private def quoted : List String → Option Tokens
     return xs ++ [.symbol field] ++ (← quoted args)
   | _ => none
 
-def lex (text : String) : Option Tokens := do
+def lex (text : String) (profile : Vive.C.Service.Profile := {}) : Option Tokens := do
   let hint := "#if defined(__clang__) && __has_attribute(musttail)\n__attribute__((musttail))\n#endif"
   let src ← Scalar.Lexer.functionSource (text.replace hint "")
-  let lines ← Service.Parser.preprocess src true
+  let lines ← profile.preprocess src
   quoted ((String.intercalate "\n" lines).splitOn "\"")
 
 /-- Each parsed block ends with a transfer. An unlabelled block after
@@ -95,40 +95,44 @@ private def members (catalog : Storage.Catalog) : Nat → Tokens → Option (Lis
 
 /-- A grouped definition may include the specialized worker followed
 by its dispatcher, or the private row adapter of a single worker. -/
-def family (text : String) (context : Storage.Catalog := {}) : Option (List Function) := do
-  let ts ← lex text
+def family (text : String) (context : Storage.Catalog := {}) (profile : Vive.C.Service.Profile := {}) : Option (List Function) := do
+  let ts ← lex text profile
   members context ts.length ts
 
-def parse (text : String) (context : Storage.Catalog := {}) : Option Function := do
-  let [f] ← family text context | none
+def parse (text : String) (context : Storage.Catalog := {}) (profile : Vive.C.Service.Profile := {}) : Option Function := do
+  let [f] ← family text context profile | none
   return f
 
-def unit (definitions : List String) (context : Storage.Catalog := {}) :=
-  definitions.flatMap (fun d => (family d context).getD [])
+def unit (definitions : List String) (context : Storage.Catalog := {}) (profile : Vive.C.Service.Profile := {}) :=
+  definitions.flatMap (fun d => (family d context profile).getD [])
 
-def catalog (declarations : List String) : Storage.Catalog :=
+def catalog (declarations : List String) (profile : Vive.C.Service.Profile := {}) : Storage.Catalog :=
   declarations.foldl (fun seen raw =>
-    if let some ts := lex raw then Cleanup.declarations seen ts else seen) {}
+    if let some ts := lex raw profile then Cleanup.declarations seen ts else seen)
+    {types := Storage.initial profile.observe,observed := profile.observe}
 
 def hasWalker (u : C.TranslationUnit) :=
   u.declarations.any (fun t => (t.splitOn "static void vv_drop_walk(").length > 1)
 
-def linked (u : C.TranslationUnit) (context : Storage.Catalog) : Definitions :=
-  let workers := unit u.definitions context
+def linked (u : C.TranslationUnit) (context : Storage.Catalog) (profile : Vive.C.Service.Profile := {}) : Definitions :=
+  let workers := unit u.definitions context profile
   if hasWalker u then
-    let extra := u.declarations.flatMap (fun d => (lex d).elim [] (Recursive.helpers context))
+    let extra := u.declarations.flatMap (fun d => (lex d profile).elim [] (Recursive.helpers context))
     (workers++extra).map Recursive.link
   else workers
 
-def catalogOfUnit (u : C.TranslationUnit) : Storage.Catalog :=
-  {catalog u.declarations with searches := Views.Search.Parser.kernels u.definitions}
+def catalogOfUnit (u : C.TranslationUnit) (profile : Vive.C.Service.Profile := {}) : Storage.Catalog :=
+  {catalog u.declarations profile with searches := Views.Search.Parser.kernels u.definitions}
 
-def translation (u : C.TranslationUnit) := linked u (catalogOfUnit u)
+def translationAt (u : C.TranslationUnit) (profile : Vive.C.Service.Profile) :=
+  linked u (catalogOfUnit u profile) profile
 
-theorem found (h : find? (unit texts context) name = some f) :
-    ∃ text ∈ texts, ∃ fs, family text context = some fs ∧ f ∈ fs ∧ f.symbol = name := by
+def translation (u : C.TranslationUnit) := translationAt u {}
+
+theorem found (h : find? (unit texts context profile) name = some f) :
+    ∃ text ∈ texts, ∃ fs, family text context profile = some fs ∧ f ∈ fs ∧ f.symbol = name := by
   obtain ⟨t,mem,fs⟩ := List.mem_flatMap.mp (List.mem_of_find?_eq_some h)
-  cases eq : family t context with
+  cases eq : family t context profile with
   | none => simp [eq] at fs
   | some xs =>
     simp only [eq,Option.getD_some] at fs

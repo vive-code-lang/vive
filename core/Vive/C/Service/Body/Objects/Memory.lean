@@ -35,7 +35,7 @@ structure Element where
   offset : Nat
   data : Data
 
-private def element (w : World) (ts : Types) (addr : Address) : Option Element := do
+def element (w : World) (ts : Types) (addr : Address) : Option Element := do
   let p := addr.pos
   match addr.base with
   | .automatic i life root => return ⟨root,0,p,← object w ts i life root⟩
@@ -68,10 +68,10 @@ def bytes (ts : Types) (w : World) (l : Location) : Option Data := do
 def load (ts : Types) (w : World) (l : Location) : Option Value := do
   Storage.decode ts l.ty (← bytes ts w l)
 
-private def put (w : World) (ts : Types) (base : Base) (idx : Nat) (data : Data) : Option World := do
+def put (w : World) (ts : Types) (base : Base) (idx : Nat) (data : Data) : Option World := do
   match base with
   | .automatic i _ ty =>
-    let val ← Datum.unpack ts ty data
+    let val := (Datum.unpack ts ty data).getD (.stored ty data)
     return {w with cells := w.cells.set! i (some val)}
   | .elements id =>
     let r ← w.regions[id]?.join

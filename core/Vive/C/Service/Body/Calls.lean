@@ -98,9 +98,10 @@ private def publicType : InitialSlot → CType
   | .owner => .owner
 
 def Definitions.start (defs : Definitions) (input : Inputs) : Option Active := do
+  let fn ← find? defs input.call.symbol
   let args ← input.call.slots.mapM fun i => do
     let ty := storageType (publicType (← input.slots[i]?))
-    return Passing.address (← Objects.automatic [] ty i 1)
+    return Passing.address (← Objects.automatic fn.types ty i 1)
   defs.bindArgs input.call.symbol (setup input) args input.call.banks none {}
 
 def Frame.close (f : Frame) (w : World) : World :=
