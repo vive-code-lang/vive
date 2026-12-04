@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.Codec.Type
+import Vive.Compiler.Package.Codec.Value
 import Vive.Core.IR.Operation
 import Vive.Source.Syntax
 
@@ -7,19 +7,7 @@ import Vive.Source.Syntax
 namespace Vive
 open Lean
 
-private def bounded (j : Json) (limit : Nat) : Except String Nat := do
-  let n ← j.getNat?
-  unless n < limit do throw "integer outside its encoded width"
-  return n
-
-private instance : ToJson UInt8 := ⟨fun n => toJson n.toNat⟩
-private instance : FromJson UInt8 := ⟨fun j => Nat.toUInt8 <$> bounded j 256⟩
-private instance : ToJson UInt32 := ⟨fun n => toJson n.toNat⟩
-private instance : FromJson UInt32 := ⟨fun j => Nat.toUInt32 <$> bounded j (2^32)⟩
-private instance : ToJson (Fin n) := ⟨fun v => toJson v.val⟩
-private instance : FromJson (Fin n) := ⟨fun j => do
-  let v ← j.getNat?
-  if h : v < n then return ⟨v,h⟩ else throw "index outside its encoded width"⟩
+open scoped Compiler.Package.WordCodec
 
 deriving instance ToJson, FromJson for Protocol.Kind
 deriving instance ToJson, FromJson for Protocol.Value
@@ -35,7 +23,6 @@ deriving instance ToJson, FromJson for ProtocolLibrary.Ty
 deriving instance ToJson, FromJson for ProtocolLibrary.Op
 
 deriving instance ToJson, FromJson for HostView.Operation
-deriving instance ToJson, FromJson for IEEE.Binary
 deriving instance ToJson, FromJson for BitEnd
 deriving instance ToJson, FromJson for Std.Library
 deriving instance ToJson, FromJson for Std.ProtocolOp
@@ -45,12 +32,6 @@ deriving instance ToJson, FromJson for Core.IR.Cmp
 deriving instance ToJson, FromJson for Core.IR.LaneOp
 deriving instance ToJson, FromJson for Core.IR.LaneWidth
 deriving instance ToJson, FromJson for Core.IR.Bin
-deriving instance ToJson, FromJson for Memory.Span
-deriving instance ToJson, FromJson for Memory.Mode
-deriving instance ToJson, FromJson for Memory.Loan
-deriving instance ToJson, FromJson for Memory.Action
-deriving instance ToJson, FromJson for Memory.Instr
-deriving instance ToJson, FromJson for Memory.Program
 deriving instance ToJson, FromJson for Core.IR.BankOp
 deriving instance ToJson, FromJson for Core.IR.Instruction
 deriving instance ToJson, FromJson for Core.IR.FieldIdentity
@@ -159,10 +140,6 @@ deriving instance ToJson, FromJson for Core.MapCapture
 deriving instance ToJson, FromJson for Core.MapSpec
 deriving instance ToJson, FromJson for Core.ForeignMode
 deriving instance ToJson, FromJson for Core.ChildWindow
-deriving instance ToJson, FromJson for IEEE.Comparison
-deriving instance ToJson, FromJson for IEEE.Logical
-deriving instance ToJson, FromJson for IEEE.InputKind
-deriving instance ToJson, FromJson for IEEE.Expression
 deriving instance ToJson, FromJson for Core.CastEvaluation
 deriving instance ToJson, FromJson for Core.ExpressionPolicy
 deriving instance ToJson, FromJson for Core.AmbientOp
@@ -191,7 +168,6 @@ deriving instance ToJson, FromJson for Core.RefRelation
 deriving instance ToJson, FromJson for Core.ScalarOp
 deriving instance ToJson, FromJson for Core.WindowSeries
 deriving instance ToJson, FromJson for Core.WindowBorrow
-deriving instance ToJson, FromJson for Core.ObjectShape
 deriving instance ToJson, FromJson for Core.ObjectShape.Layout
 deriving instance ToJson, FromJson for Core.ObjectShape.Projection
 deriving instance ToJson, FromJson for Core.ObjectOp

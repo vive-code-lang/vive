@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Targets
 import Vive.Surface.Export.Retained
+import Vive.Surface.Export.Symbols
 import Vive.Surface.Export.Estimate
 import Lean.Data.Json.FromToJson
 
@@ -85,20 +86,8 @@ def buildGraph (input : Input) : Except String Graph := do
   let source := if input.calls.isEmpty then physical else CallPlan.analyze input.calls input.entry
   return ⟨index.declarations,physical,source,root⟩
 
-def symbolMap (input : Input) (entry : String) (order : List String) : Std.HashMap String String := Id.run do
-  let mut names := ({} : Std.HashMap String String).insert input.entry entry
-  let mut occupied := input.imported.insert entry
-  for name in order do
-    if input.authored.any (!·.contains name) then occupied := occupied.insert name
-  let mut i := 1
-  for name in order do
-    if name == input.entry || input.authored.any (!·.contains name) then continue
-    while occupied.contains s!"surface_fn_{i}" do i := i+1
-    let symbol := s!"surface_fn_{i}"
-    names := names.insert name symbol
-    occupied := occupied.insert symbol
-    i := i+1
-  return names
+def symbolMap (input : Input) (entry : String) (order : List String) :=
+  (Symbols.number (Symbols.verbatim input.authored entry) input.imported input.entry entry order).names
 
 /-- Estimate the frame and code duplicated by a full expansion. Reusing
     temporary words and skipping callee entry checks can reduce the actual

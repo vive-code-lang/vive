@@ -146,4 +146,24 @@ theorem Equations.unique {order : Array String} (ok : CallPlan.Postorder g order
   obtain ⟨v,load',rfl⟩ := ((solving ok align unique).mpr b).readable
   exact congrArg read (Option.some.inj (load.symm.trans load'))
 
+/-- The rates charged by each step already include the final rate for
+    every physical child, even if the index contains unusual names. -/
+theorem Account.prices (account : Account ds root xs rate) (post : CallPlan.Postorder g xs) (once : xs.Nodup) :
+    ∀ x ∈ xs, ∃ prior, rate x = frame ds root prior x ∧
+      ∀ y ∈ CallPlan.children g x, rate y = prior y := by
+  induction post generalizing rate with
+  | empty => simp
+  | @add ys n order deps ih =>
+    obtain ⟨prior,old,_,rfl⟩ := next account
+    have dup := List.pairwise_append.mp once
+    have keep (x) (hx : x ∈ ys) : charged ds root prior n x = prior x := by
+      have ne : n ≠ x := Ne.symm (dup.2.2 x hx n List.mem_cons_self)
+      simp [charged,book,ne]
+    intro x mem
+    rcases List.mem_append.mp mem with early | final_
+    · obtain ⟨p,eq,used⟩ := ih old dup.1 x early
+      exact ⟨p,(keep x early).trans eq,fun y edge=>(keep y (closed order x early edge)).trans (used y edge)⟩
+    cases List.mem_singleton.mp final_
+    exact ⟨prior,by simp [charged,book],fun y edge=>keep y (deps edge)⟩
+
 end ViveProofs.Cost.Export
