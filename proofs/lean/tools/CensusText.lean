@@ -128,6 +128,15 @@ private def nominal (worker : Resources.Certificate t compiled name target) (c :
 
 abbrev Probe (p : Checked) := (key : String) → Selection p key → String → Result Claims
 
+private def observations (c : Resources.Certificate text built name key) : Claim :=
+  let attrs := match c.protocol with
+    | .error e => [("protocolUnsupported",encode e)]
+    | .ok _ =>
+      let exact_ := if c.inert then [("faultMemoryTheorem",encode "ViveProofs.Expressions.Resources.Protocol.incident_iff")] else []
+      [("protocolTheorem",encode "ViveProofs.Expressions.Resources.Protocol.compiled_iff"),
+       ("protocolInputs",encode "ViveProofs.Expressions.Resources.Text.accepts")] ++ exact_
+  {resource with result := "Resources.Certificate.diverges_iff", attributes := attrs}
+
 private def owning (text : Resources.Text) : Probe p :=
   let syntax_ := text.declarations
   let read := text.interpreter syntax_
@@ -138,7 +147,7 @@ private def owning (text : Resources.Text) : Probe p :=
     let proof : Result (Resources.Certificate text (.ok p) name key) := s.resource (read name) name
     let worker ← proof
     let domains := profiles.bind fun r => r.check name
-    return ⟨resource,.ok {resource with result := "Resources.Certificate.diverges_iff"},domains.map (nominal worker)⟩
+    return ⟨resource,.ok (observations worker),domains.map (nominal worker)⟩
 
 def probe (text : Resources.Text) : Probe p :=
   let plain := Thunk.mk fun _ => match text with
