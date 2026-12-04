@@ -30,6 +30,7 @@ logical-declaration = ambient-declaration | logical-type-decl | code-declaration
                     | static-header, NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ;
 (* The precision in a static template can name a parameter. Its expansion
    must yield f32 or f64 in the ambient declaration. *)
+(* A logical declaration can itself be a family instance or another static header with its body. *)
 template-declaration = logical-declaration | "private", "ambient", ambient-name, ambient-name, ".", ambient-operation, NEWLINE
                      | provider-binding, ( "effect" | "nowait" ), template-effect-name, effect-target, [ ":", CORE-NAME ], NEWLINE ;
 (* Each name takes the next integer starting from zero unless the author

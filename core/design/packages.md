@@ -161,6 +161,17 @@ fn run x y:f32 -> z:f32 = add(x, y)?
 
 List each consumer in its module's `core` sources. The file import brings in the family without a separate manifest entry. A named module import exposes public declarations and cannot supply a family to `instantiate`. Each private instance belongs to its consumer, so the C compiler can inline the helper within that compilation unit.
 
+A declaration loop can instantiate a family for each row. This example declares `offset_left_1`, `offset_left_2`, `offset_right_1` and `offset_right_2`.
+
+```text
+family Offset(name, amount)
+  fn name x:word -> offset:word = x +% amount
+
+static for group in [left, right]
+  static for amount in [1, 2]
+    instantiate Offset(offset_{group}_{amount}, amount)
+```
+
 ### Share integer codes with a C or C++ caller
 
 Declare the names in order. Values start at zero and continue across lines. Append names to preserve existing values.
