@@ -33,6 +33,7 @@ def target : Block → Block
   | .bounded b => .bounded b
   | .tiled s => .tiled s
   | .counted t => .counted t
+  | .calculation p => .calculation p
   | .product p => .product p
   | .call site => .call site
   | .ret k => .ret k

@@ -30,6 +30,7 @@ structure AccessPlan (p : Checked) (root : String) (q : CheckedProc) where
   stored : Thunk (StoredWord.Plan q)
   context : Thunk (Extents p root)
   localSites : Thunk (Elision.Sites q (Elision.Frames.prepare (CallFrame.bodies p) context.get.inputs q))
+  groups : Thunk (List (FixedGroups.Preflight.Field q))
   ranges : Thunk (Range.Plan q)
   gaps : Thunk (GapPlan.Plan q)
 
@@ -40,6 +41,7 @@ def accessPlan (ctx : Thunk (Extents p root)) (stored : Thunk (StoredWord.Plan q
       let frames := Elision.Frames.prepare (CallFrame.bodies p) ctx.get.inputs q
       let sites := q.code.toList.zipIdx.filterMap fun (ins,pc) => (Access.atInstr ins).map fun _ => pc
       Elision.selectSites q frames {} {} sites.toArray
+    groups := Thunk.mk fun _ => FixedGroups.Preflight.analyze q
     ranges := Thunk.mk fun _ => Range.select q
     gaps := Thunk.mk fun _ => GapPlan.planAccesses q }
 
@@ -54,7 +56,10 @@ def position (op : Op) :=
   (Access.ofOp op).any fun addr =>
     a.window pc addr.owner addr.index addr.width ||
     (Elision.sameAddress q pc op && a.localSites.get.pcs.contains pc) ||
-    a.gaps.get.proves (.indexed pc addr.owner addr.index addr.width)
+    a.gaps.get.proves (.indexed pc addr.owner addr.index addr.width) ||
+    match addr.index with
+    | .lit _ => false
+    | .reg i => a.groups.get.any (·.admits pc addr.owner i addr.width)
 
 def positionAt (op : Op) (gates : List (Nat × Nat)) :=
   a.position pc op || (Access.ofOp op).any fun addr =>

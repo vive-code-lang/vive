@@ -48,8 +48,14 @@ def last (w : Worker) (f : Frame) (place : Scalar.Place) (lo : UInt64) (finish :
   | none => .undefined
   | some output => .go w ⟨finish,output,f.heap⟩ stack
 
+def calculate (p : Calculation) (w : Worker) (f : Frame) (stack : List Saved) : Next :=
+  match p.step w.vars f.slots with
+  | none => .undefined
+  | some (label,slots) => .go w ⟨label,slots,f.heap⟩ stack
+
 def ordinary (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
   match w.fetch f.label with
+  | some (.calculation d) => calculate d w f stack
   | some (.product p) => first p w f stack
   | some (.call site) => (enter find site w f.slots f.heap stack).getD .undefined
   | _ => match step w f host with

@@ -4,6 +4,7 @@ import Vive.C.Views.Paint.Syntax
 import Vive.C.Views.Scan.Path
 import Vive.C.Views.Worker.Capacity
 import Vive.C.Views.Tiling.Syntax
+import Vive.C.Views.Worker.Calculation
 import Vive.C.Views.Worker.Product
 import Vive.C.Views.Packed.Memory
 import Vive.C.Scalar.Definitions
@@ -22,6 +23,7 @@ inductive Block where
   | capacity (c : Capacity)
   | bounded (b : Bounded)
   | gate (t : Ordered)
+  | calculation (d : Calculation)
   | product (p : Product)
   | call (site : Call.Site)
   | jump (target : String)
@@ -96,6 +98,7 @@ private def block : Tokens → Option (Block × Tokens)
     if let some (b,tail) := Bounded.parse ts then return (.bounded b,tail)
     let (f,tail) ← Scalar.Parser.fragment ts
     if let some op := Counted.Statement.scalar f then return (op.block,tail)
+    if let some d := Calculation.read f then return (.calculation d,tail)
     return (.product (← Product.read f),tail)
 
 /-- Each block ends in a jump or return. Further statements before
@@ -208,7 +211,7 @@ def packed (profile : ByteIO.Host) (vars : Vars) (s : Slots) (m : Heap) (t : Pac
 def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.Host := Packed.portable) : Option Status := do
   match b with
   | .gate t => return .running ⟨← t.choose (lookup vars s),s,m⟩
-  | .scan _ | .fill _ | .capacity _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ => none
+  | .scan _ | .fill _ | .capacity _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
   | .borrow dst src l => return .running ⟨l,← capture vars s dst src,m⟩
