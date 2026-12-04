@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Path
-import ViveProofs.Parser.Suffix
+import ViveProofs.Parser.Arguments.Fill
 
 /-! In a value expression, a dotted name followed by parentheses is
     a qualified callee. Otherwise its fields become successive field
@@ -136,40 +136,24 @@ private theorem fields_iff (plain : s.logicalFrame = false) :
   · intro h
     simpa using h.complete #[] plain
 
-/-- The logical call reader recognizes the rest argument in place
-    of an ordinary value expression. -/
-def CallActual (logical : Bool) (child : ExprRule) : ExprRule := fun m s e t =>
-  if logical && (token s).text == ".." then e = .name (token s) ∧ t = advance s else child m s e t
-
 theorem Lifts.callActual {child other : ExprRule} (f : Lifts (child 1) (other 1) lo hi) (mode) :
     Lifts (CallActual mode child 1) (CallActual mode other 1) lo hi := by
   intro s x t h
   unfold CallActual at h ⊢
-  split
-  · split at h
-    · obtain ⟨value,rfl⟩ := h
-      exact .known .advance ⟨value,rfl⟩
-    · contradiction
-  · split at h
-    · contradiction
-    · exact f h
-
-private def readActual (logical : Bool) : Parse Expr := do
-  if logical && (← peek).text == ".." then pure (Expr.name (← take)) else expression
-
-private theorem actual_iff : Reads (readActual mode) s e t ↔ CallActual mode ReadExpr 1 s e t := by
-  unfold readActual CallActual
-  simp only [reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
-  split <;> simp [ReadExpr,reads_bind,and_assoc,exists_and_left,eq_comm,and_comm]
+  by_cases dots : (mode && (token s).text == "..") = true
+  · simp only [dots, ↓reduceIte] at h ⊢
+    exact .known h.span h
+  · simp only [dots, ↓reduceIte] at h ⊢
+    exact f h
 
 private def arg (logical : Bool) (xs : Array Expr) : Parse (ForInStep (Array Expr)) := do
-  let e ← readActual logical
+  let e ← Parser.argument logical
   if ← accept "," then return .yield (xs.push e)
   return .done (xs.push e)
 
 private theorem arg_iff (mode xs s y t) : Reads (arg mode xs) s y t ↔ Argument (CallActual mode ReadExpr) xs s y t := by
   rw [arg, reads_bind]
-  simp only [actual_iff, accept_bind, reads_pure, pure_bind, ↓reduceIte, Bool.false_eq_true]
+  simp only [argument_iff, accept_bind, reads_pure, pure_bind, ↓reduceIte, Bool.false_eq_true]
   constructor
   · rintro ⟨_, _, value, ⟨comma,rfl,rfl⟩ | ⟨end_,rfl,rfl⟩⟩
     · exact .more value comma
@@ -216,7 +200,7 @@ private theorem implementation {word : String} (name : word ∉ headWords) (digi
         return .call fn (← parseArguments mode)
       return xs.foldl Expr.field (.name root)) := by
   rw [primary] <;> try solve | intro h; subst word; simp [headWords] at name
-  unfold field parseArguments arg readActual
+  unfold field parseArguments arg
   simp only [Token.isDecimal, digit, plain, Bool.false_and, Bool.false_eq_true, ↓reduceIte, bind_assoc, ite_bind,
     pure_bind, forIn_eq]
 

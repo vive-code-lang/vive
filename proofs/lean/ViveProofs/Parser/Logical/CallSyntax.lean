@@ -12,6 +12,21 @@ open Vive.Surface (Cursor)
 open Applications (Applied Member Qualified)
 local infixr:60 " ⋅ " => Rule.seq
 
+private theorem fieldLiteral (forms : Supplies g shapes) (scope : Scope g body s)
+    (read : FillLiteral negative s x) (sign_ : AngleSyntax g (optional (literal "-")) u s)
+    (unsigned : negative = false → u = s) : AngleSyntax g (ref "field-literal") u (advance s) := by
+  have number (num : AngleSyntax g magnitude s (advance s)) : AngleSyntax g (ref "field-literal") u (advance s) :=
+    (sign_.seq num).grant (forms.get _ signedLiteral (by simp [shapes]))
+  cases read with
+  | integer _ _ n =>
+    have num : AngleSyntax g (Rule.token "INT") s (advance s) :=
+      .lexical ((Grammar.Lexical.integer_iff _).mpr ⟨_,n⟩)
+    exact number num.left
+  | decimal mark => exact number (AngleSyntax.lexical ((Grammar.Lexical.float_iff _).mpr (scope.decimals.at mark))).right
+  | boolean pos word =>
+    cases unsigned pos
+    rcases word with h|h <;> exact (AngleSyntax.literal h).grant (forms.get _ _ (by simp [shapes]))
+
 private theorem actual (read : Children g body child) (forms : Supplies g shapes) :
     Produces g body (CallActual true child 1) arg := by
   intro s x t scope h
@@ -19,8 +34,17 @@ private theorem actual (read : Children g body child) (forms : Supplies g shapes
   simp only [Bool.true_and,beq_iff_eq] at h
   split at h
   · rename_i dots
-    obtain ⟨_,rfl⟩ := h
-    exact ⟨.advance,(AngleSyntax.literal dots).grant (forms.get _ _ (by simp [shapes]))⟩
+    have start : AngleSyntax g (literal "..") s (advance s) := .literal dots
+    have form := forms.get "frame-value-argument" remaining (by simp [shapes])
+    refine ⟨h.span,?_⟩
+    cases h with
+    | bare => exact (start.seq .absent).grant form
+    | pos arg =>
+      have item := fieldLiteral forms scope.advance arg .absent (fun _ => rfl)
+      exact (start.seq item.present).grant form
+    | neg minus arg =>
+      have item := fieldLiteral forms scope.advance.advance arg (AngleSyntax.literal minus).present (by simp)
+      exact (start.seq item.present).grant form
   · obtain ⟨span,val⟩ := read.full forms scope h
     exact ⟨span,val.grant (forms.get _ _ (by simp [shapes]))⟩
 

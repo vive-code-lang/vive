@@ -38,6 +38,9 @@ def suffix := alt call (alt field (alt index (literal "?")))
 def pre := many (ref "prefix-op") ⋅ head ⋅ many suffix
 def choose := literal "if" ⋅ value ⋅ literal "then" ⋅ value ⋅ literal "else" ⋅ value
 def group := literal "(" ⋅ ref "logical-values" ⋅ literal ")"
+def magnitude := alt (Rule.token "INT") (Rule.token "FLOAT")
+def signedLiteral := optional (literal "-") ⋅ magnitude
+def remaining := literal ".." ⋅ optional (ref "field-literal")
 def nextArg := literal "," ⋅ arg
 def arguments := arg ⋅ many nextArg
 def nextInt := literal "," ⋅ int
@@ -51,7 +54,8 @@ def shapes : Rules := expressionShapes ++ [
   ("logical-value",expr), ("logical-bound",high), ("frame-prefix",pre), ("frame-primary",ref "atom"),
   ("frame-primary",core), ("frame-primary",bytes), ("frame-primary",choose), ("frame-primary",group),
   ("logical-values",value), ("code-number",Rule.token "INT"), ("logical-membership-set",bytes), ("logical-membership-set",set),
-  ("frame-value-argument",value), ("frame-value-argument",literal ".."), ("frame-value-arguments",arguments)]
+  ("field-literal",signedLiteral), ("field-literal",literal "true"), ("field-literal",literal "false"),
+  ("frame-value-argument",value), ("frame-value-argument",remaining), ("frame-value-arguments",arguments)]
 
 namespace Shapes
 theorem common (forms : Supplies g shapes) : Supplies g expressionShapes :=
