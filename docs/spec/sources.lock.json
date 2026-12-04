@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "d66a02e422e7dd47f353ed24dcef26b16d66e73c",
+  "reviewed_commit": "081c84fbe95ada6e0598f5170545e4eb3a371667",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18676,5 +18676,5 @@
       "path": "core/Vive/Compiler/Correspondence/Framed/EditCall/Relay.lean"
     }
   ],
-  "review_reason": "Reviewed VC-005 and the native and Reference loan paths. A scalar slice lends its visible interval to a shared view during a call. Both exits release the loan. The slice cannot lend edits or let the view escape."
+  "review_reason": "Reviewed VC-013 and call effects. Bound byte tables retain every checked descriptor. Ordinary entries reuse checked endpoints. Wide effect masks preserve the same set of writes."
 }

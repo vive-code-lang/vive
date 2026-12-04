@@ -4,6 +4,14 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 372 / contract 385 — bind a stable table of byte regions
+
+Under [VC-013](../../core/spec/SPEC.md#vc-013), a C++ caller can
+[bind a `slice<bytes>`](../../core/design/packages.md#bind-stable-storage-once)
+for repeated calls. Keep the table and every row's address and length
+fixed while bound. Reset before replacing a row. The bytes can change
+between calls. Ordinary entries and existing callers keep their contracts.
+
 ## Draft 371 / contract 384 — share a reader across arrays, slices and views
 
 Under [VC-005](../../core/spec/SPEC.md#vc-005), a live `slice<T>` can
@@ -6759,3 +6767,5 @@ Interface review at `a99bd17d51b1a83eaee3a2e1c1cbe0f79f617b1f`: Reviewed direct 
 Interface review at `9cfd692ef736ea0d05fda693a90dde1c476def72`: Reviewed deferred C++ range conversion. Fixed loans are described at bind time. Watched operands still compare their address and extent before dispatch.
 
 Interface review at `d66a02e422e7dd47f353ed24dcef26b16d66e73c`: Reviewed VC-005 and the native and Reference loan paths. A scalar slice lends its visible interval to a shared view during a call. Both exits release the loan. The slice cannot lend edits or let the view escape.
+
+Interface review at `081c84fbe95ada6e0598f5170545e4eb3a371667`: Reviewed VC-013 and call effects. Bound byte tables retain every checked descriptor. Ordinary entries reuse checked endpoints. Wide effect masks preserve the same set of writes.

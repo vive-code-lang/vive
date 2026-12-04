@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.371 / contract 384.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `d66a02e422e7dd47f353ed24dcef26b16d66e73c`.
+> **Paired edition 0.1-draft.372 / contract 385.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `081c84fbe95ada6e0598f5170545e4eb3a371667`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -4309,7 +4309,7 @@ For an optimized C export, `[native] local` selects host workers that can import
 
 A status export can retain several live `slots<T>` stores across C or C++ calls. Pass each exclusive handle in its declared position. Stores can have different types. Their disposable residents must contain no call-scoped loans. Both ordinary exits preserve live stores. A fault disables all handles in the call until reset. [Handle lifecycle](../../core/spec/SPEC.md#copying-a-buffer-or-keeping-a-slot-store)
 
-For repeated calls from C++, `call_sites` reuses range checks while you supply storage each time. With `bound_calls`, bind the pointers and counts once and pass only by-value inputs on each invocation. You must keep the bound ranges and output locations valid. Both adapters run the same checked procedure. [Examples and lifetime requirements](../../core/design/packages.md#bind-stable-storage-once)
+For repeated calls from C++, `call_sites` reuses range checks while you supply storage each time. With `bound_calls`, bind the pointers and counts once and pass only by-value inputs on each invocation. Keep the bound ranges and output locations valid. With `slice<bytes>`, keep the table and each descriptor fixed until reset. You can update the payload bytes between calls. Both adapters run the same checked procedure. [Examples and lifetime requirements](../../core/design/packages.md#bind-stable-storage-once)
 
 Core rejects C11 keywords as foreign symbols and granted destructor symbols. Sparse storage reserves the exact helper names `vv_slots_find` and `vv_slots_mask`. Banked and copied-owner wrappers also reserve `vive_allocation_policy`. Choose another `vive_` wrapper symbol when migrating a conflicting export. Target admission and declaring-module grants apply independently of the generated Core name. [Core symbol rules](../../core/spec/SPEC.md#vc-013)
 
