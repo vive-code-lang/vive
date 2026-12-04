@@ -35,23 +35,26 @@ namespace Virtual
 def Issued (p : Checked) (policy : RunPolicy) (f : Frame) (ks : List Continuation) (m : Memory) (b : Bits) :=
   Step (graph p) policy (oracle policy) ((map p).frame f) ((map p).stack ks) m b
 
+theorem chose (on : request f) (site : f.proc.code[f.pc]? = some (.step .joinStart y n)) :
+    Machine.advance p (mode policy f b) f ks m = .ok (.next {f with pc := if policy.admitParallel && b 0 then y else n} ks m) := by
+  simp [mode,on,Machine.advance,site,runOp,bind,Except.bind,pure,Except.pure]
+
+theorem proposed (site : f.proc.code[f.pc]? = some (.step .joinStart y n)) (flag : f.proc.decl.body[f.pc]!.totalFork = false) :
+    ((map p).frame f).proc.code[((map p).frame f).pc]? = some (.step (.call (symbol p) [] [] []) y n) := by
+  change (copy (symbol p) f.proc).code[f.pc]? = _
+  rw [copied,site,flag]; rfl
+
+theorem received {env : Provider.Oracle σ} (site : f.proc.code[f.pc]? = some (.step .joinStart y n))
+    (flag : f.proc.decl.body[f.pc]!.totalFork = false) (reply : env (.external (symbol p)) #[] m x ⟨choice,#[],m⟩ z) :
+    Provider.Call (graph p) env ((map p).frame f) ((map p).stack ks) m x
+      ((map p).next (.next {f with pc := if choice then y else n} ks m)) z := by
+  have prep : prepareCall ((map p).frame f).slots [] [] = .ok (some (#[],[])) := rfl
+  exact .dispatch (proposed site flag) prep (active p) rfl reply
+
 private theorem forced (on : request f) :
     ∃ u, Transition p policy f ks m b u b.tail ∧ Issued p policy f ks m b ((map p).next u) b.tail := by
-  obtain ⟨y,n,site,no⟩ := gate on
-  let choice := policy.admitParallel && b 0
-  let next := Next.next {f with pc := if choice then y else n} ks m
-  have move : Transition p policy f ks m b next b.tail := by
-    unfold Transition
-    simp [mode,on,Machine.advance,site,runOp,next,choice,Bits.next,bind,Except.bind,pure,Except.pure]
-  refine ⟨next,move,?_⟩
-  let frame := (map p).frame f
-  have pc : frame.proc.code[frame.pc]? = some (.step (.call (symbol p) [] [] []) y n) := by
-    change (copy (symbol p) f.proc).code[f.pc]? = _
-    rw [copied,site,no]; rfl
-  have prep : prepareCall frame.slots [] [] = .ok (some (#[],[])) := rfl
-  have native : (service (symbol p)).decl.nativeLeaf = some (.external (symbol p)) := rfl
-  have reply : oracle policy (.external (symbol p)) #[] m b ⟨choice,#[],m⟩ b.tail := rfl
-  exact .foreign (.dispatch pc prep (active p) native reply)
+  obtain ⟨_,_,site,no⟩ := gate on
+  exact ⟨_,⟨chose on site,by simp [Bits.next,on]⟩,.foreign (received site no rfl)⟩
 
 theorem forward (found : f.proc ∈ p.procs) (go : Transition p policy f ks m b u r) :
     Issued p policy f ks m b ((map p).next u) r := by

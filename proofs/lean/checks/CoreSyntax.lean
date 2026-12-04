@@ -49,6 +49,10 @@ run_cmd
   let missing := sourceTemplate.replace "16, 4" "16, missing"
   if @decide _ (CoreSyntax.Composition.Template.verified pair.closed pair.storage.rules "tables" missing) then
     throwError "the second substitution produces a table entry outside the Core grammar"
+  let half := "../../core/std/binary16_rows.vive"
+  let halfSource ← IO.FS.readFile half
+  discard <| IO.ofExcept (pair.read half halfSource)
+  discard <| IO.ofExcept (pair.prepare half halfSource)
   let sha := "../../core/std/native/sha256.vive"
   let original ← IO.FS.readFile sha
   discard <| IO.ofExcept (pair.read sha original)
