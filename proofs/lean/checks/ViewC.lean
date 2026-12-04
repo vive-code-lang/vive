@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import Vive.Compiler.Rendered.Objects
+import Vive.Compiler.Rendered.ObjectCopies
 import ViveProofs.Renderer.Views
 import ViveProofs.Optimization.BitDemand
 import ViveProofs.Supplied
@@ -27,6 +28,15 @@ run_cmd
           (if fast then bad else text) ++ "\n#else\n" ++ (if fast then text else bad) ++ "\n#endif"
     if accepts {raw.unit with definitions} then
       throwError "accepted a shifted pair store in one optimization profile"
+  let name := "copy_span"
+  let graph ← IO.ofExcept (Objects.specialize r input name)
+  let worker ← IO.ofExcept (r.prepare graph name)
+  let raw ← IO.ofExcept (r.emit input name)
+  let readCopy := ObjectCopies.readArtifact graph worker.lowering name r.symbol
+  let _ ← IO.ofExcept (readCopy (.ok raw))
+  let definitions := raw.unit.definitions.map (·.replace ", UINT64_C(4))) {" ", UINT64_C(8))) {")
+  let wrong := {raw with unit := {raw.unit with definitions}}
+  if (readCopy (.ok wrong)).isOk then throwError "accepted a copy at twice the element width"
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"

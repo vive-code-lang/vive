@@ -55,7 +55,15 @@ Each opcode starts with `int.` and takes the destination first. A binary operand
 | `wrap_add`, `wrap_sub`, `wrap_mul`, `and`, `or`, `xor`, `shl`, `shr` | Operate on fixed-width bits. |
 | `eq`, `lt`, `le` | Compare equal-typed operands and produce a boolean. |
 
-Reference checks operations on mathematical integers. Generated C uses overflow builtins and stages each result until its domain check succeeds. The fixture compares selected cases across these implementations. C lowering and the host compiler sit outside the scheduler theorem. See the [Core arithmetic contract](../../../spec/SPEC.md#physical-values-and-arithmetic).
+Reference checks operations on mathematical integers. For a checked cast
+to the same or a wider representation, generated C tests only the bounds
+that exclude source values. For example, `word(x)` for `x:i8` needs
+only the lower bound. The `position` fixture also checks the upper
+bound because the result is restricted to 1 through 255. Narrowing casts
+and arithmetic can use overflow builtins. On refusal the destination
+keeps its previous value.
+
+C lowering and the host compiler sit outside the scheduler theorem. See the [Core arithmetic contract](../../../spec/SPEC.md#physical-values-and-arithmetic).
 
 ## Check the rendered C statement
 

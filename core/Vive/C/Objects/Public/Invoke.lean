@@ -45,6 +45,11 @@ theorem aborted (check : w.status = .one) : release w args base (.fault slots m)
   rw [release,finish,check]
   rfl
 
+theorem release_congr {w : Wrapper} {s t : Machine.Slots}
+    (same : ∀ d ∈ destinations w.parameters, s[d.1]?.join = t[d.1]?.join) :
+    release w args base (.returned ok s m) = release w args base (.returned ok t m) := by
+  simp only [release,finish,publish_congr (f := fun i => s[i]?.join) (g := fun i => t[i]?.join) same]
+
 theorem refused : release w args base (.returned false slots m) = .returned false m := by
   rw [release,finish,Scalar.StatusTest.boolean]
   rfl
