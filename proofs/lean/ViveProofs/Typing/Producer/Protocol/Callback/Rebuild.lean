@@ -47,9 +47,12 @@ private theorem derived (lib : claim.Inputs source.procs) (made : Derived source
     exact args
 
 private theorem helpers (made : Keys.generate rs needs_ gen aux = .ok out) : claim.Inputs out := by
-  rcases generated made with ⟨_,rfl⟩|⟨_,parse_,built⟩
+  rcases generated made with ⟨_,rfl⟩|⟨src,parse_,built⟩
   · simp [Claim.Inputs]
-  have lib := file (claim:=claim) parse_
+  have lib : claim.Inputs (Keys.recipes src.program).procs := by
+    intro d mem
+    obtain ⟨origin,hit,rfl⟩ := List.mem_map.mp mem
+    exact mapped (file (claim:=claim) parse_ origin hit) _ _ (fun _ => rfl) (fun _ => rfl)
   intro p mem
   rcases built.member mem with ⟨_,_,h⟩ | ⟨d,member,rfl⟩
   · exact derived lib h

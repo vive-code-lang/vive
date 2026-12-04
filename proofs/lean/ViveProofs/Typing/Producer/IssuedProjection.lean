@@ -208,17 +208,28 @@ theorem Inputs.ofLexical (meta : Protocol.Callback.Lexical p) (roles : Packages.
 theorem inputs (loaded : Vive.Compiler.fromFiles files = .ok p) : Inputs p :=
   Inputs.ofLexical (Protocol.Callback.Lexical.files loaded) (fun _ h => Packages.Resolution.Roles.fromFiles loaded h)
 
+/-- Every local worker in an ordinary source selection has a
+    declarative annotation and passes independent certification. -/
+theorem workers (loaded : Vive.Compiler.fromFiles files = .ok p)
+    (picked : p.specializeRoots roots = .ok (g,named)) (member : q ∈ g.procs) (impl : body q) :
+    (∃ n, WellTyped g q.decl.name n) ∧ (certify g q.decl.name).isOk := by
+  obtain ⟨_,_,run⟩ := Result.bind_ok loaded
+  obtain ⟨_,decl,run⟩ := Result.bind_ok run
+  exact specialized Templates.supplied run (Protocol.Callback.modules decl) picked (inputs loaded)
+    (Packages.WorkerLookup.specialized picked _ member) impl
+
 /-- Every concrete local root successfully prepared from ordinary
     source files admits a declarative typing certificate. -/
-theorem prepared (library : Templates.Library) (loaded : Vive.Compiler.fromFiles files = .ok p)
+theorem prepared (loaded : Vive.Compiler.fromFiles files = .ok p)
     (picked : p.prepareRoots root = .ok (g,named))
     (entry : g.findProc? root = some q) (impl : body q) :
     (∃ n, WellTyped g root n) ∧ (certify g root).isOk := by
-  obtain ⟨_,_,run⟩ := Result.bind_ok loaded
-  obtain ⟨_,decl,run⟩ := Result.bind_ok run
   rw [Surface.RootSelection.cached_eq] at picked
   have sel := (Surface.RootSelection.singleton_iff p root).mpr picked
-  exact specialized library run (Protocol.Callback.modules decl) sel (inputs loaded) entry impl
+  obtain ⟨member,eq⟩ := findDecl?_member entry
+  change q.decl.name = root at eq
+  rw [←eq]
+  exact workers loaded sel member impl
 
 end IssuedProjection
 

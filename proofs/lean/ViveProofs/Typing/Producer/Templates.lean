@@ -2,9 +2,9 @@
 import Vive.Core.KeyLower.Homes
 import ViveProofs.Diagnostics.KeySources.Library
 
-/-! Concrete synthesized keys have fresh slots. A single proof about the
-    embedded lexical library supplies the header premise for every
-    specialization that uses its parsed templates. -/
+/-! Generated keys have fresh, monomorphic declarations. The captured
+    lexical recipes supply that header by construction. The independent
+    reader also proves that capture preserves the entire parsed library. -/
 namespace ViveProofs.Typing.Producer.Templates
 
 open Vive.Core Check.Homes
@@ -14,15 +14,59 @@ def Header (d : Proc) := d.params = [] ∧ d.floatFamily = false ∧ Clean d
 
 instance (d : Proc) : Decidable (Header d) := by unfold Header Clean Free; infer_instance
 
-def Library := ∀ parsed, Vive.Frontend.fromFiles files = .ok parsed → ∀ d ∈ parsed.program.procs, Header d
+/-- The captured declarations supplied to key generation. -/
+def Library := ∀ parsed, Vive.Frontend.fromFiles files = .ok parsed → ∀ d ∈ (Keys.recipes parsed.program).procs, Header d
 
-def read : Result (PLift Library) :=
+theorem supplied : Library := by
+  intro parsed _ d member
+  obtain ⟨src,_,rfl⟩ := List.mem_map.mp member
+  refine ⟨rfl,rfl,?_,?_⟩ <;> simp [Keys.recipe,Free]
+
+private theorem fresh (slots : List Slot) (h : Free slots) :
+    (slots.map fun s => {s with placeHome := none}) = slots := by
+  apply Eq.trans _ (List.map_id _)
+  apply List.map_congr_left
+  intro s m
+  rw [←h s m]
+  rfl
+
+theorem recipe_eq (h : Header d) : Keys.recipe d = d := by
+  unfold Keys.recipe
+  dsimp only
+  rw [fresh _ h.2.2.1,fresh _ h.2.2.2,←h.1,←h.2.1]
+
+theorem recipes_eq (h : ∀ d ∈ p.procs, Header d) : Keys.recipes p = p := by
+  have stages : p.procs.map Keys.recipe = p.procs :=
+    (List.map_congr_left fun d m => recipe_eq (h d m)).trans (List.map_id _)
+  simp [Keys.recipes,stages]
+
+/-- Checking the authored headers independently establishes that the
+    captured library equals the entire parsed input. -/
+def Unmodified := ∀ parsed, Vive.Frontend.fromFiles files = .ok parsed → Keys.recipes parsed.program = parsed.program
+
+theorem Unmodified.generate (same : Unmodified) :
+    Keys.generate rs req name helpers =
+      Keys.generateFrom (Thunk.mk fun _ => (Vive.Frontend.fromFiles files).map (·.program)) rs req name helpers := by
+  let captured := Thunk.mk fun _ => (Vive.Frontend.fromFiles files).map (fun d => Keys.recipes d.program)
+  let parsed := Thunk.mk fun _ => (Vive.Frontend.fromFiles files).map (·.program)
+  have eq : captured = parsed := by
+    apply Thunk.ext
+    change (Vive.Frontend.fromFiles files).map _ = (Vive.Frontend.fromFiles files).map _
+    cases h : Vive.Frontend.fromFiles files with
+    | error _ => rfl
+    | ok d => exact congrArg Except.ok (same d h)
+  change Keys.generateFrom captured _ _ _ _ = Keys.generateFrom parsed _ _ _ _
+  rw [eq]
+
+def original : Result (PLift Unmodified) :=
   match h : Vive.Frontend.fromFiles files with
   | .error e => .error e
   | .ok p =>
     if clear : ∀ d ∈ p.program.procs, Header d then
-      .ok ⟨fun _ eq => Except.ok.inj (h.symm.trans eq) ▸ clear⟩
+      .ok ⟨fun _ eq => Except.ok.inj (h.symm.trans eq) ▸ recipes_eq clear⟩
     else .error "structural key library requires ordinary concrete headers"
+
+def read : Result (PLift Library) := original.map (fun _ => ⟨supplied⟩)
 
 private theorem blocks (args : Free xs) (locals : Free ys) :
     Header (Keys.fromBlocks name src xs ys outs parts_) := ⟨rfl,rfl,args,locals⟩

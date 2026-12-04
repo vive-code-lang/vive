@@ -20,27 +20,29 @@ theorem Derived.source {name : Naming} {h : String → String} (r : Derived lib 
 
 /-- Recover the actual parsed library for every generated worker.
     Direct workers have a fixed concrete vocabulary. Template and
-    helper workers retain their source parameters and full body
+    helper workers retain the concrete recipe and full body
     after renaming each call target. -/
 theorem source (run : Keys.generate records requests name helpers = .ok out) (mem : q ∈ out) :
     ∃ lib, Vive.Frontend.fromFiles files = .ok lib ∧
       ((∃ request ∈ requests, Direct (name request.1 request.2) q) ∨
-       ∃ d ∈ lib.program.procs, ∃ targets, Renamed d q targets) := by
+       ∃ d ∈ lib.program.procs, ∃ targets, Renamed (Keys.recipe d) q targets) := by
   rcases generated run with ⟨_,rfl⟩|⟨lib,read,all_⟩
   · simp at mem
   refine ⟨lib,read,?_⟩
   rcases all_.member mem with ⟨req,member,role⟩|⟨d,index,rfl⟩
   · rcases role.source with direct|⟨d,idx,mapping⟩
     · exact .inl ⟨req,member,direct⟩
-    · exact .inr ⟨d,idx,_,mapping⟩
-  · exact .inr ⟨d,index,_,renamedHelper ..⟩
+    · obtain ⟨original,hit,rfl⟩ := List.mem_map.mp idx
+      exact .inr ⟨original,hit,_,mapping⟩
+  · obtain ⟨original,hit,rfl⟩ := List.mem_map.mp index
+    exact .inr ⟨original,hit,_,renamedHelper ..⟩
 
 /-- Every explicit fault in the generated closure occurs at the
     identical template PC in the compiler's structural-key library. -/
 theorem fault {i : Nat} (run : Keys.generate records requests name helpers = .ok out)
     (mem : q ∈ out) (site : q.body[i]? = some line) (words : line.words = ["fault"]) :
     ∃ lib, Vive.Frontend.fromFiles files = .ok lib ∧ ∃ d ∈ lib.program.procs, ∃ names,
-      Renamed d q names ∧ d.body[i]? = some line := by
+      Renamed (Keys.recipe d) q names ∧ d.body[i]? = some line := by
   obtain ⟨lib,read,kind⟩ := source run mem
   rcases kind with ⟨_,_,direct⟩ | ⟨d,index,names,h⟩
   · exact (direct.noFault site words).elim
