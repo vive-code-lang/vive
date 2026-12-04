@@ -83,10 +83,10 @@ omit separated in
     yields one real execution with a supplier diagnostic or
     an infinite live path. Each such execution prevents any
     exhaustive table of completed responses. -/
-theorem incomplete_iff (separated : c.workers.Coherent xs poll) : ¬(Invocation.mk (src.map meaning) name poll pol xs m h).Complete ↔
+theorem unfinished (layout : c.workers.Shareable xs poll) : ¬(Invocation.mk (src.map meaning) name poll pol xs m h).Complete ↔
     (∃ msg, Failing compiled target d cfg pol xs m h msg) ∨ Running compiled target d cfg pol xs m h := by
-  rw [Invocation.complete_iff,←c.unbounded ok separated fit service]
-  simp only [←c.diagnostics ok separated fit service,Diagnostics,Unbounded,c.origin,Except.ok.injEq,exists_eq_left']
+  rw [Invocation.complete_iff,←c.diverges ok fit layout service]
+  simp only [←c.problems ok fit layout service,Diagnostics,Unbounded,c.origin,Except.ok.injEq,exists_eq_left']
   constructor
   · intro bad
     obtain ⟨b,no⟩ := Classical.not_forall.mp bad
@@ -104,6 +104,11 @@ theorem incomplete_iff (separated : c.workers.Coherent xs poll) : ¬(Invocation.
     · obtain ⟨_,_,_,eq,run⟩ := done b
       cases Except.ok.inj eq
       exact inf.unfinished ⟨_,_,run⟩
+
+omit separated in
+theorem incomplete_iff (separated : c.workers.Coherent xs poll) : ¬(Invocation.mk (src.map meaning) name poll pol xs m h).Complete ↔
+    (∃ msg, Failing compiled target d cfg pol xs m h msg) ∨ Running compiled target d cfg pol xs m h :=
+  c.unfinished ok fit service (c.workers.shareable separated)
 
 end Translation
 
