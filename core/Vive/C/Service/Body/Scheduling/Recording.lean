@@ -28,7 +28,7 @@ private theorem take_ {how : Starts} (live : s.1.stopped = false) (first : (step
 
 variable {defs : Definitions} {cfg : RunOptions} {ticks : Nat → Nat} {how : Starts}
 
-theorem Trace.visited (trace : Trace mark defs cfg how ticks i k s es t) : walk defs cfg how ticks i k s = some t := by
+theorem Trace.visited {mark : State → Nat → α} (trace : Trace mark defs cfg how ticks i k s es t) : walk defs cfg how ticks i k s = some t := by
   induction trace with
   | empty => rfl
   | done h => exact walk_stopped h
