@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Ownership.Termination.Models.Client
+import ViveProofs.Ownership.Termination.Models.Deployment
 
 /-!
 # Termination of a declared resource invocation
@@ -31,11 +31,20 @@ input requirements. Each item names a public role and the
 collection representation it must hold. For word vector
 append these are the receiver and donor, each an ordered
 word array with length ≤ capacity < 2⁶⁴. The proof uses
-the library's reservation and transfer model, then checks
+the library’s reservation and transfer model, then checks
 every reached lexical request against its callee's premise.
 `Models.Certificate.deployed` adds these input requirements
-to the ordinary text correspondence premises. An empty
-list gives an unrestricted `Normalized` proof.
+to the ordinary text correspondence premises. A hash map
+requires the library’s exact placement and load invariants,
+distinct keys and probe reachability. A word position
+carries any unsigned 64-bit payload. Constructor and
+mutation contracts can establish these conditions within
+a client. An empty list gives an unrestricted `Normalized`
+proof. `Models.verified` also tries model proposals on the
+rekeyed deployment and transports each accepted proof
+through the independent text-level supplier correspondence.
+`Models.Certificate.requirements` encodes the checked
+positions and representations for a coverage report.
 
 The checks derive a finite call hierarchy. Within a recurrent
 lexical phase a checked strict bound and restored unit increment

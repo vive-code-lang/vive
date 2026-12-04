@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Ownership.Termination.Models.Body
-import ViveProofs.Ownership.Termination.Models.Append
+import ViveProofs.Ownership.Termination.Models.Vector
+import ViveProofs.Ownership.Termination.Models.Rehash
 
 /-!
 # Inferring the required collection representations of a client
@@ -29,19 +30,28 @@ structure Proposed where
 
 def Proposed.contract (p : Proposed) : Contract := ⟨shape p.inputs,p.output⟩
 
+def model (at_ : Place) : Vive.Core.Ty → Option Requirement
+  | .buf .word => some ⟨at_, vector⟩
+  | .named "HashMap" [.word,.word] => some ⟨at_,mapModel⟩
+  | .ref t => model (.deref at_) t
+  | .word => some ⟨at_,"word"⟩
+  | _ => none
+
 def expect (src : Meaning) (key : String) (active : Nat → Bool) :=
   match src.suppliers.findProc? key with
   | none => []
   | some q => q.decl.args.zipIdx.filterMap fun (slot,i) =>
-    if active i && (((slot : Vive.Core.Slot).ty : Vive.Core.Ty) matches .buf .word) then some (contains vector i) else none
+    if active i then model (.slot i) (slot : Vive.Core.Slot).ty else none
+
+def owners (xs : List Requirement) := xs.filter (·.model != "word")
 
 def proposals (src : Meaning) (name : String) (strong : Bool) : List Proposed :=
   let sig := src.program.contracts name
   let requirements := expect src name sig.input
-  let inputs := if requirements.isEmpty then [[]] else [[],requirements]
-  let both := fun b => shape (expect src name ((sig.exit b).active))
+  let inputs := [[],owners requirements,requirements].eraseDups
+  let all := fun b => expect src name ((sig.exit b).active)
   let simple := fun (_ : Bool) => []
-  let outputs := if strong && !((both true).isEmpty && (both false).isEmpty) then [both,simple] else [simple]
+  let outputs := if strong then [shape ∘ all,shape ∘ owners ∘ all,simple] else [simple]
   outputs.flatMap fun post => inputs.map fun pre => ⟨pre,post⟩
 
 def attempt (previous : Methods src represented) (name : String) (p : Proposed)
@@ -133,7 +143,9 @@ def certify (library : LibraryCheck) (g : Meaning) (name : String)
       exact checked.claims.reached owned fits path called⟩
   throw "missing source entry"
 
+def libraryOffer : LibraryCheck := fun src name => vectorOffer src name <|> find Mapping.entries src name
+
 def check (src : Meaning) (name : String) :=
-  certify Append.offer src name (Termination.supplied src.suppliers (loops falling))
+  certify libraryOffer src name (Termination.checkWorkers src.suppliers)
 
 end ViveProofs.Ownership.Termination.Models
