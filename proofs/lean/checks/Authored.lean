@@ -30,7 +30,7 @@ run_cmd
     let some model := chooseRule lib.rules req | throwError "missing model for {name}"
     discard <| IO.ofExcept (model.certify req)
 
-  for family in ["byte_io","byte_plane","vector_transfer","fixed_rows","compaction","vector_retain","slice_fill","utf16_unit","utf8_scalar","byte_buffer","slice_chunk_by","slice_split_inclusive","slice_match","slice_search","structural_keys","slice_natural_order","stable_sort"] do
+  for family in ["byte_io","byte_plane","vector_transfer","fixed_rows","slice_clone","compaction","vector_retain","slice_fill","utf16_unit","utf8_scalar","byte_buffer","slice_chunk_by","slice_split_inclusive","slice_match","slice_search","structural_keys","slice_natural_order","stable_sort"] do
     let src ← Vive.Source.load ("../../core/std/"++family++".vive")
     let lib ← IO.ofExcept (discover src)
     let requests := Requests.withTypes lib fun e => e.val.proc.params.map (fun _ => .owner)
@@ -65,6 +65,8 @@ run_cmd
     let some _ := root.link? settle impl.method_ | throwError "unresolved key settlement"
 
   let nested := Vive.Core.Ty.buf .owner
+  let src ← Vive.Source.load "../../core/std/slice_clone.vive"
+  discard <| IO.ofExcept (Copying.certify (← IO.ofExcept (discover src)) nested)
   let src ← Vive.Source.load "../../core/std/vector_retain.vive"
   discard <| IO.ofExcept (Editing.Retain.certify (← IO.ofExcept (discover src)) nested)
   let src ← Vive.Source.load "../../core/std/slice_fill.vive"
