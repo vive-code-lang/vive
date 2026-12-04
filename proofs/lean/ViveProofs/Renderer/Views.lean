@@ -94,6 +94,9 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     A zero XOR mask makes the helper an identity. The selected
     [shortcut](Views/Mapping/Replay.lean) converts each element to
     the destination byte order or copies a disjoint byte range.
+    A shift aligned to a byte boundary within the input width
+    [selects one lane](Views/Mapping/Lane.lean) directly. Its
+    physical index accounts for the source byte order.
     A helper can also [compare two ranges](Views/Scan/Order.lean)
     with `memcmp`. Its first unequal unsigned byte pair determines
     the sign, and the enclosing caller receives the same parameter
