@@ -5,6 +5,8 @@ import ViveProofs.CoreSyntax.StorageOp.Buffer.Checked
 import ViveProofs.CoreSyntax.StorageOp.Bytes.Checked
 import ViveProofs.CoreSyntax.StorageOp.Bytes.Lexical
 import ViveProofs.CoreSyntax.StorageOp.Compact.Checked
+import ViveProofs.CoreSyntax.StorageOp.Data.Checked
+import ViveProofs.CoreSyntax.StorageOp.Data.Lexical
 import ViveProofs.CoreSyntax.StorageOp.Fields
 import ViveProofs.CoreSyntax.StorageOp.Floating.Checked
 import ViveProofs.CoreSyntax.StorageOp.Integer.Checked
