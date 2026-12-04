@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "6e1f0f94faa13a1d261fbf933ea8284af358f207",
+  "reviewed_commit": "393a891b9ec2f3731bd6239174978adfeaeb6c99",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18448,6 +18448,78 @@
       "path": "core/Vive/C/Service/Body/Scheduling/Threads/Source.lean"
     },
     {
+      "path": "core/Vive/C/Sync/Carried/Allocator.lean"
+    },
+    {
+      "path": "core/Vive/C/Sync/Carried/Classification.lean"
+    },
+    {
+      "path": "core/Vive/C/Sync/Carried/Comparison.lean"
+    },
+    {
+      "path": "core/Vive/C/Sync/Carried/Inventory.lean"
+    },
+    {
+      "path": "core/Vive/C/Sync/Carried/Invocation.lean"
+    },
+    {
+      "path": "core/Vive/C/Sync/Carried/Observed.lean"
+    },
+    {
+      "path": "core/Vive/C/Sync/Carried/Publication.lean"
+    },
+    {
+      "path": "core/Vive/C/Sync/Carried/Representation.lean"
+    },
+    {
+      "path": "core/Vive/C/Sync/Carried/Response.lean"
+    },
+    {
+      "path": "core/Vive/C/Sync/Carried/Script.lean"
+    },
+    {
+      "path": "core/Vive/C/Sync/Carried/Typed/Completion.lean"
+    },
+    {
+      "path": "core/Vive/C/Sync/Carried/Typed/Journal.lean"
+    },
+    {
+      "path": "core/Vive/C/Sync/Carried/Typed/Local.lean"
+    },
+    {
+      "path": "core/Vive/C/Sync/Carried/Typed/Observed.lean"
+    },
+    {
+      "path": "core/Vive/C/Sync/Carried/Typed/Packet.lean"
+    },
+    {
+      "path": "core/Vive/C/Sync/Carried/Typed/Plan.lean"
+    },
+    {
+      "path": "core/Vive/C/Sync/Carried/Typed/Retries.lean"
+    },
+    {
+      "path": "core/Vive/C/Sync/Carried/Typed/Sample.lean"
+    },
+    {
+      "path": "core/Vive/C/Sync/Carried/Typed/Sequence.lean"
+    },
+    {
+      "path": "core/Vive/C/Sync/Carried/Typed/Step.lean"
+    },
+    {
+      "path": "core/Vive/C/Sync/Carried/Typed/Supply.lean"
+    },
+    {
+      "path": "core/Vive/C/Sync/Lock/Budgets.lean"
+    },
+    {
+      "path": "core/Vive/C/Sync/Lock/Observed.lean"
+    },
+    {
+      "path": "core/Vive/C/Sync/Lock/Typed/Observed.lean"
+    },
+    {
       "path": "core/Vive/C/Views/Rectangle/Check.lean"
     },
     {
@@ -18467,6 +18539,15 @@
     },
     {
       "path": "core/Vive/C/Views/Rectangle/Syntax.lean"
+    },
+    {
+      "path": "core/Vive/C/Views/Region/Ordered/Data.lean"
+    },
+    {
+      "path": "core/Vive/C/Views/Region/Ordered/Directives.lean"
+    },
+    {
+      "path": "core/Vive/C/Views/Region/Ordered/Parser.lean"
     },
     {
       "path": "core/Vive/Compiler/Correspondence/Framed/Grants/Entry.lean"
@@ -18530,6 +18611,42 @@
     },
     {
       "path": "core/Vive/Core/Native/ViewC/Iteration/Capture.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/ViewC/Region/Ordered/Binding.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Ambient/Region/Ordered/Plan.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Ambient/Region/Ordered/Reader.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Ambient/Region/Ordered/Semantics.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/Collection/Ring/History.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/Collection/Ring/Interval.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/Collection/Ring/Model.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/Collection/Ring/Open.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/Collection/Ring/Plan.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/Collection/Ring/Put.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/Collection/Ring/Request.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/Collection/Ring/Visit.lean"
     },
     {
       "path": "core/Vive/Core/Reference/Library/Collection/Separator/Fields.lean"
