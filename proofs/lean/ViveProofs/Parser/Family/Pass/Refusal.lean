@@ -25,6 +25,7 @@ def Problem (path : String) (lines : Array String) (mask : Nat → Prop) (fs : D
   let row := lines[s.pos]!
   match route mask lines s.pos with
   | .lookup => expand path lines s.pos = .error msg
+  | .project => Vive.Surface.Frame.CodeProjection.expand path lines s.pos s.output.rows s.books = .error msg
   | .selection => StaticBlock.read path lines s.pos = .error msg ∨
       ∃ b, Block path lines s.pos b ∧ dispatch path fs (masked mask) b s.output = .error msg
   | .instance_ => application path row n fs = .error msg ∨

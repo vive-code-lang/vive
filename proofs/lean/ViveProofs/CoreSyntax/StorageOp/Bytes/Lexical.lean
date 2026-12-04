@@ -6,33 +6,37 @@ import ViveProofs.CoreSyntax.StorageOp.Bytes.Meaning
     the compiler and the entire literal list of an owner. -/
 namespace ViveProofs.CoreSyntax.StorageOp.Bytes
 
-private theorem named (names : Names s) (h : View s n i) : Place n := names _ _ h.1
+private theorem named (names : Named s n) (h : View s n i) : Place n := names _ h.1
 
-private theorem span (names : Names s) (h : SpanSource s n i) : Place n := names _ _ h.1
+private theorem span (names : Named s n) (h : SpanSource s n i) : Place n := names _ h.1
 
 private theorem layout (h : LayoutName n l) : Layout n := ⟨l,h⟩
 
-private theorem each (names : Names s) (h : Types.Each (SystemOp.Word s) vs xs) : ∀ v ∈ vs, Word v := by
+private theorem each (names : NamesOn s vs) (h : Types.Each (SystemOp.Word s) vs xs) : ∀ v ∈ vs, Word v := by
   induction h with
   | nil => simp
-  | cons w _ ih => exact List.forall_mem_cons.mpr ⟨names.word w,ih⟩
+  | cons w _ ih => exact List.forall_mem_cons.mpr ⟨(names.get _).word w,ih names.tail⟩
 
-private theorem window (names : Names s) (h : Window s a b start count args op) :
+private theorem window (names : NamesOn s ("bytes.window"::a::b::start::count::args)) (h : Window s a b start count args op) :
     Operands "bytes.window" (a::b::start::count::args) := by
   obtain ⟨_,_,target,parent,_,_,shape,_,_,lo,n,_⟩ := h
   rcases args with _ | ⟨_, _ | ⟨_, _ | ⟨_, _ | ⟨_,_⟩⟩⟩⟩ <;> try contradiction
-  · exact ⟨named names target,named names parent,names.word lo,names.word n,rfl⟩
+  · exact ⟨named (names.get _) target,named (names.get _) parent,(names.get _).word lo,(names.get _).word n,rfl⟩
   · obtain ⟨_,_,_,pitch,rows,index,_⟩ := shape
-    exact ⟨named names target,named names parent,names.word lo,names.word n,names.word pitch,
-      names.word rows,names.word index,rfl⟩
+    exact ⟨named (names.get _) target,named (names.get _) parent,(names.get _).word lo,(names.get _).word n,(names.get _).word pitch,
+      (names.get _).word rows,(names.get _).word index,rfl⟩
 
-theorem lexical (names : Names s) : Meaning s ws op → Form ws := by
+theorem lexical_on (names : NamesOn s ws) : Meaning s ws op → Form ws := by
   form_cases Meaning via Meaning.match_1 on ws as h
   all_goals try exact window names h
   all_goals simp only [Args.two,Args.three,Args.four,Span] at h
   all_goals repeat' rcases h with ⟨_,h⟩
   all_goals repeat' apply And.intro
   all_goals try rfl
-  all_goals solve_by_elim [names.typed,names.word,named names,span names,layout,each names]
+  all_goals expose_names names
+  all_goals solve_by_elim [Named.typed,Named.word,named,span,layout,each]
+
+theorem lexical (names : Names s) : Meaning s ws op → Form ws :=
+  lexical_on (names.on _)
 
 end ViveProofs.CoreSyntax.StorageOp.Bytes

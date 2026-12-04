@@ -21,6 +21,7 @@ theorem Step.run {hidden : Std.HashSet Nat} (ok : Collection.Mask hidden mask) (
     have gen := (Lookup.expand_iff (out:=List.toArray _)).mpr out
     rw [at_]
     simp [gen,append,bind,Except.bind,pure,Except.pure]
+  | project at_ made => rw [at_]; dsimp only; rw [made]; rfl
   | definition at_ extent => rw [at_]; dsimp only; rw [Body.limit_iff.mpr extent]; rfl
   | instance_ at_ call emit state =>
     have made := Output.named_iff.mpr ⟨_,emit,state⟩
@@ -55,6 +56,10 @@ theorem visit_iff (ok : Collection.Mask hidden mask) (live : s.pos < lines.size)
     have step := Step.lookup (fs:=fs) at_ (Lookup.expand_iff.mp read)
     simp only [append,←Array.toList_map,Array.toArray_toList] at step
     exact ⟨_,step⟩
+  case project =>
+    obtain ⟨_,made,end_⟩ := bind_ok h
+    cases end_
+    exact ⟨_,.project at_ made⟩
   case definition =>
     cases h
     exact ⟨_,.definition at_ (Body.limit_extent ..)⟩

@@ -4,6 +4,7 @@ import ViveProofs.Renderer.Objects.Slices
 import ViveProofs.Renderer.Objects.Buffers.Wrapper
 import ViveProofs.Renderer.Objects.Buffers.Growth
 import ViveProofs.Renderer.Objects.Incoming.Public
+import ViveProofs.Renderer.Objects.Managed.Public
 import ViveProofs.Renderer.Objects.Incoming.Runtime
 import ViveProofs.Renderer.Objects.Bulk.Public
 import ViveProofs.Renderer.Objects.Bulk.Runtime

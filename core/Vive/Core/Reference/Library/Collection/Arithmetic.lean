@@ -21,13 +21,18 @@ private theorem divides (x : Given b) (f : Frame) (num : readArg ((world b x).sl
   · simp only [Bool.false_eq_true,↓reduceIte,answer,Adapter.Env.put]; rfl
   · rfl
 
+private def zero? (b : Branch c) (d : Scalar) : Option (Fact b (.cmp .eq d 0)) :=
+  match d with
+  | .lit n => some ⟨n == 0,fun _ => rfl⟩
+  | v => ask b (.cmp .eq v 0)
+
 def effect? (b : Branch c) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world b) op f m) :=
   match op with
   | .divmod q r a d => do
     let ⟨i,h⟩ ← Adapter.Reader.number f a
     let ⟨j,k⟩ ← Adapter.Reader.number f d
     let den := Formula.get j
-    let ⟨z,eq⟩ ← ask b (.cmp .eq den 0)
+    let ⟨z,eq⟩ ← zero? b den
     return ⟨!z,if z then f else answer q r f (Formula.get i) den,m,fun x =>
       divides x f (wordValue x h) (wordValue x k) (eq x)⟩
   | .countZeros side j a => do

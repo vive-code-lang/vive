@@ -58,7 +58,7 @@ theorem releaseEmpty (site : w.proc.code[pc]? = some (.step (.releaseEmpty i) y 
     (read : At w pc (.releaseEmpty i (Vive.C.label y) (some (Vive.C.label n))))
     (ok : closes w pc i y) (fail : w.next n (w.row pc)) : Progresses c alloc := by
   obtain ⟨b,got⟩ := receive c ok.1
-  have len := got.valid.2.1
+  have len := got.valid.count
   by_cases empty : b.values.size = 0
   · apply dispose c site read got _ _ rfl ok
     · simp [runOp,got.live,logical,words,Buffer.owner,Buffer.data,Buffer.disposed,empty,bind,Except.bind,pure,Except.pure]
