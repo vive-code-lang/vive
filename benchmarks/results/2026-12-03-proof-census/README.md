@@ -1,6 +1,6 @@
 # Certificate coverage on a fixed Vive source tree
 
-The draft-359 reader supplied certificates for **34,154 of 34,154 concrete root occurrences** in 5,752 admitted contexts of the fixed `39d12f0573` tree. These include the original 32,390 standalone roots and 45 later admissions. A module certificate proves a positive `sourceProgram` verdict for each local file or supplied-client entry in the compiler's coverage inventory. Independent claims cover particular source forms, runtime protocols and emitted C. In the generated standard library clients, all 118 public calls have both the general certificate and the operation-specific library proof. [Fixed sources](https://github.com/vive-code-lang/vive/tree/39d12f05736fb8f0f72e9c3e14979df4ac197fbe) · [Draft 359](https://github.com/vive-code-lang/vive/commit/2825dae63d009531f78f301b25ef025e06d86c53) · [Inventory verdict theorem](../../../proofs/lean/ViveProofs/Specification/Modules.lean)
+The 4 December reader supplied certificates for **34,154 of 34,154 concrete root occurrences** in 5,752 admitted contexts of the fixed `39d12f0573` source tree. All 34,109 concrete entries from the original compiler have certificates, including its 32,390 standalone roots. A module certificate proves a positive `sourceProgram` verdict for each local file or supplied-client entry in the compiler's coverage inventory. The generated standard library clients have both the general certificate and the operation-specific library proof for all 118 public calls. [Paired results](#paired-results-on-4-december-2026) · [Fixed sources](https://github.com/vive-code-lang/vive/tree/39d12f05736fb8f0f72e9c3e14979df4ac197fbe) · [Measured compiler](https://github.com/vive-code-lang/vive/commit/4d4aeab176086cd55b4778432d2fd0f129de41f9) · [Inventory verdict theorem](../../../proofs/lean/ViveProofs/Specification/Modules.lean)
 
 The fifth measurement used `2c46b029e57c316f8f7d0c823491a5bb0ffe2f3a`. Its Git tree is `ee784d88f0af3f0c4262bf10b6e72f98d330a5a5`, identical to published `c84048c1b29815b146a9c0bcbca11c56223dab39` after eight commit subjects were edited. The tables label it “draft 349” and the reproduction commands use the published revision. The fourth measurement used `cdc45ea65541cee7455ca4056328bdafa362774b`.
 
@@ -153,6 +153,40 @@ All three revisions produce entry certificates for all 34,154 concrete root occu
 | Generated destruction helpers for an export | — | 474/554 | 489/554 |
 
 Draft 362 validates the sequence of observable scheduler actions for all 303 applicable roots in the original contexts and all 304 in its own tree. The stronger tick-by-tick correspondence succeeds for 293 in each population. The original contexts include eight package roots and 295 standalone roots. Each comparison starts with the retained source workers for that concrete selection. [Scheduling reader](../../../proofs/lean/ViveProofs/Scheduling.lean)
+
+## Paired results on 4 December 2026
+
+The original compiler admitted 5,748 of 7,246 contexts. The final compiler admitted 5,752, adding 45 standalone entries. The two tables cover the **34,109 original concrete local entries**. The unit is a procedure in a particular input context, which fixes its files, manifest, providers and grants. Of those entries, 34,093 retain their physical name. For the 16 renamed package and fixture entries, splitting the package and module components of the encoded `mixed` symbol gives the same module, procedure, specialization and source location. The original compiler prepared the package fixtures for both measurements. [Original source and compiler](https://github.com/vive-code-lang/vive/commit/39d12f05736fb8f0f72e9c3e14979df4ac197fbe) · [Original harness](https://github.com/vive-code-lang/vive/commit/d6850246b30a569ec465cfb2888f72941d35c435) · [Final compiler and harness](https://github.com/vive-code-lang/vive/commit/4d4aeab176086cd55b4778432d2fd0f129de41f9)
+
+| Source context | Matched entries | Combined certificates | Source program | Typing | Selected execution |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Standalone files | 32,390 | 32,382 → 32,390 | 32,390 → 32,390 | 32,390 → 32,390 | 32,390 |
+| Package manifests | 287 | 287 → 287 | 287 → 287 | 287 → 287 | 287 |
+| Constructed manifests | 48 | 48 → 48 | 48 → 48 | 48 → 48 | 48 |
+| Explicit source providers | 947 | 947 → 947 | 947 → 947 | 947 → 947 | 947 |
+| Metadata bindings | 111 | 111 → 111 | 111 → 111 | 111 → 111 | 111 |
+| Vendored module trees | 309 | 306 → 309 | 306 → 309 | 309 → 309 | 309 |
+| Host grants | 17 | 17 → 17 | 17 → 17 | 17 → 17 | 17 |
+| All matched occurrences | 34,109 | 34,098 → 34,109 | 34,106 → 34,109 | 34,109 → 34,109 | 34,109 |
+
+The combined certificate links source expansion, selection, typing and resource behavior. The original client reader started at the admitted graph. The final reader replays the importing source and its supplied provider. The proof assumes the behavior and resource contract of native leaves on 14,404 matched entries. Storage uses an ordinary frame on 34,101 entries, an initially closed pool on 5 and shared reservations on 3. [Certificate and storage hypotheses](../../../proofs/lean/ViveProofs/Specification.lean)
+
+The typing counts record successful decisions by the independent checker. The compiler law also proves that *every* local body in a successful selection from lexically compiled modules is well typed and that the checker accepts it. It covers captured files, host grant binding and supplied Surface clients where configuration preserves the procedure declarations. Selected execution compares the original linked and prepared engines on typed inputs, including return or refusal, output slots, faults and final memory. The comparison uses the stated scheduler options, a common policy and initial memory, and abstracts instruction counts and fault location text. Both call preflights accept for 34,038 entries. The other 71 give a preflight diagnostic. [Compiler law](../../../proofs/lean/ViveProofs/Typing/Producer/Configurations.lean) · [Supplied clients](../../../proofs/lean/ViveProofs/Typing/Producer/Snapshots.lean) · [Execution comparison](../../../core/Vive/Compiler/Coverage/Selected.lean)
+
+Among the original entries, `sourceText` and `sourceDivergence` each certify 3,114 authored value bodies. `sourceFramed` certifies 25,262 retained framed bodies. The termination reader proves normalization for 2,965 of the 3,114 value bodies under their stated input and provider contracts. A further 148 require representation invariants. It proves divergence for `scalars.vive` entry `stall` on input `[10]`. The expression-order reader `sourceEvaluation` proves 26,750 of the 34,109 original entries, up from 26,748. The applicability of each source reader depends on what lexical evidence the compiler retained. [Source readers](../../../proofs/lean/tools/README.md)
+
+The C columns count complete correspondence claims over entries with that verdict. The reader checks a model of the parsed emitted C. A granted export assumes a permission list containing its required grants. Default exports use the compiler’s ordinary permissions. ABI-specific columns can overlap. Clang, machine execution and external services remain trusted components. The C worker reader has 14,781 outstanding cases. Of 8,109 unsupported default exports, 6,837 have a conditional proof under explicit permissions. [Native claims](../../../core/design/checked-declarations.md#check-proof-coverage)
+
+| Source context | C worker | Default C export | Granted C export | C byte views | C value export | C host inputs |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Standalone files | 18,800/32,390 | 5,898/13,735 | 6,785/7,161 | 2,607/6,290 | 812/837 | 114/124 |
+| Package manifests | 38/287 | 16/35 | 0/13 | 9/14 | 0/2 | — |
+| Constructed manifests | 48/48 | 24/24 | — | — | 2/24 | — |
+| Explicit source providers | 371/947 | 30/242 | 47/143 | 33/54 | 21/242 | 57/57 |
+| Metadata bindings | 51/111 | 38/46 | 5/6 | 11/13 | 37/46 | — |
+| Vendored module trees | 20/309 | 9/41 | — | 28/30 | 8/41 | — |
+| Host grants | 0/17 | 3/4 | — | — | — | — |
+| All matched occurrences | 19,328/34,109 | 6,018/14,127 | 6,837/7,323 | 2,688/6,401 | 880/1,192 | 171/181 |
 
 ## Public standard library calls
 
@@ -327,4 +361,15 @@ python3 proofs/lean/tools/census.py paths "$study/literal.tar.xz" "$study/352-co
   "$study/imports.tar.xz" "$study/pairs.tar.xz"
 python3 "$study/lexical/proofs/lean/tools/census.py" run "$study/lexical-pairs.tar.xz" --repeat "$study/pairs.tar.xz"
 python3 "$study/355/proofs/lean/tools/census.py" run "$study/355-pairs.tar.xz" --repeat "$study/pairs.tar.xz"
+```
+
+To reproduce the 4 December comparison, reuse the base and complete archives from the shell above. The first invocation repeats the original standalone, package, fixture and provider queries. The second adds metadata bindings, vendored trees and host grants. The equivalent combined invocation produces one archive for `compare`. Its `pairedClaims.file` counts cover the 32,390 unchanged standalone symbols. For each other context the two `summary.json` inventories cover the same local entries, including the 16 renamed symbols.
+
+```sh
+git worktree add --detach "$study/final" 4d4aeab176086cd55b4778432d2fd0f129de41f9
+tool="$study/final/proofs/lean/tools/census.py"
+python3 "$tool" run "$study/final.tar.xz" --repeat "$study/base.tar.xz"
+python3 "$tool" run "$study/final-supp.tar.xz" --repeat "$study/complete.tar.xz" --kind binding --kind vendored --kind host
+python3 "$tool" run "$study/final-complete.tar.xz" --repeat "$study/complete.tar.xz"
+python3 "$tool" compare "$study/complete.tar.xz" "$study/final-complete.tar.xz" > "$study/final-change.json"
 ```
