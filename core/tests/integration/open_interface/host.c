@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "vive_run.abi.h"
+#include "vive_verify.abi.h"
 #include "vive_scale.abi.h"
 #include "vive_direct.abi.h"
 #include <assert.h>
@@ -19,6 +20,9 @@ int main(int argc, char **argv) {
     uint64_t out = 0;
     assert(vive_run(&a, data, sizeof data, &out) && out == 42);
     assert(vive_run(&b, data, sizeof data, &out) && out == 21);
+    assert(vive_verify(&a, data, sizeof data, 3));
+    assert(!vive_verify(&a, data, sizeof data, 4));
+    assert(!vive_verify(&a, NULL, 0, 0));
     assert(vive_direct(&left, data, sizeof data, &out) && out == 42);
 
     // Refusal by the byte reader, rejection by the predicate, then overflow.

@@ -73,6 +73,7 @@ private theorem rebuilt (tokens : Headers p) (all : List ProcInstance) :
     (ConcreteImage.build (graph p) entry all req imageLayout).map data = (ConcreteImage.build p entry all req imageLayout).map data := by
   simp only [ConcreteImage.build,clones tokens,types,excluded,then_map,map_then,after,data,prepared,
     List.foldl_map,List.map_map,Function.comp_def,List.map_append,installed]
+  unfold markPrivate
   simp only [name,private_,leaf]
 
 private theorem permitted (a b : Result ConcreteImage) (order : a.map data = b.map data)

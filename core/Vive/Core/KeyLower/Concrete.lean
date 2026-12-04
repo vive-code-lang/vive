@@ -43,6 +43,13 @@ def ImageLayout.clock (mode : ImageLayout) (p : Checked) (named : List (ProcInst
   | .entry => concurrent p named
   | .shared => false
 
+/-- A checked call may select a private worker from another module. Make
+    its concrete name linkable until pruning restores visibility. Indirect
+    table slots retain their declaring module and its trust requirement. -/
+def markPrivate (names : _root_.Std.HashSet String) (d : Proc) :=
+  if d.isPrivate && (d.nativeLeaf matches none | some (.linked _) | some (.indirect _)) then
+    names.insert d.name else names
+
 def ConcreteImage.build (p : Checked) (entry : String) (all : List ProcInstance)
     (requests : List (Keys.Kind × Ty)) (layout : ImageLayout := .entry) : Result ConcreteImage := do
   let stem := freshPrefix entry ++ "proc_"
@@ -53,13 +60,7 @@ def ConcreteImage.build (p : Checked) (entry : String) (all : List ProcInstance)
   let clock := layout.clock p named
   let procs ← named.mapM fun (inst, symbol) => clone p named nameAt inst symbol keyName clock
   let derived ← Keys.generate p.records requests keyName (helperSymbol entry)
-  -- Each cloned call already names its checked target. Its fresh concrete
-  -- symbol must link even when its private implementation came from another
-  -- module, including when its checked body was packaged as a linked worker.
-  -- Source foreign grants and their lexical origins remain private.
-  let privateNames : _root_.Std.HashSet String := procs.foldl (fun names d =>
-    if d.isPrivate && (d.nativeLeaf.isNone || d.nativeLeaf matches some (.linked _)) then
-      names.insert d.name else names) {}
+  let privateNames := procs.foldl markPrivate {}
   let linked := procs.map fun d =>
     if privateNames.contains d.name then {d with isPrivate := false} else d
   let excluded := Std.HashSet.ofList ((p.procs.filter (·.excludesExplicitFault)).map (·.decl.name))

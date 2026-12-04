@@ -84,25 +84,28 @@ private def bytePool (attrs : CodeGroup.Attributes) (col : CodeColumns.Column) (
     if stop < 2^8 then .u8 else if stop < 2^16 then .u16le else if stop < 2^32 then .u32le else .u64le
   return ⟨rows.size-1,layout,packedWords offsets layout.bytes,CodeColumns.byteToken hex⟩
 
-/-- Only an unresolved indexed name can denote a byte column. Both parts
-    may contain underscores, so check every possible family in lexical scope. -/
-def Codes.byteColumn? (codes : Codes) (name : String) : Except String (Option TableKind) := do
+/-- Resolve a column through the same imports as its vocabulary. A numeric
+    table takes precedence over byte columns at any split of the name. -/
+def Codes.column? (codes : Codes) (name : String) : Except String (Option TableKind) := do
   let mut family := ""
-  let mut found : Option TableKind := none
+  let mut pools := []
   for c in name.toList do
     if c == '_' then
       if let some attrs := (codes.group? family).bind (·.attributes) then
         let .ok fields := CodeColumns.columns attrs.declaration id
           | throw s!"invalid columns in '{family}'"
         for (col,j) in fields.zipIdx do
-          if col.name == name && col.encoding matches .bytes then
-            if found.isSome then throw s!"ambiguous byte column '{name}'"
-            found := some (.bytes (Thunk.mk fun _ => bytePool attrs col j))
+          if col.name == name then
+            if let some (_,kind) := col.numericTable? then return some kind
+            pools := (Thunk.mk fun _ => bytePool attrs col j) :: pools
     family := family.push c
-  return found
+  match pools with
+  | [] => return none
+  | [pool] => return some (.bytes pool)
+  | _ => throw s!"ambiguous byte column '{name}'"
 
-def byteColumn? (t : Token) : Compile (Option TableKind) := do
-  match (← get).codes.byteColumn? t.text with
+def column? (t : Token) : Compile (Option TableKind) := do
+  match (← get).codes.column? t.text with
   | .error msg => problem t msg
   | .ok none => return none
   | .ok (some kind) =>

@@ -135,9 +135,12 @@ def columns (d : Declaration) (locate : Line → Line) : Except String (Array Co
   unless Vive.allDistinct (result.toList.map Column.name) do site.problem "duplicate code column"
   return result
 
-def tables (d : Declaration) (locate : Line → Line := id) : Except String (List (String × TableKind)) := do
-  return (← columns d locate).toList.filterMap fun c => c.width.map fun _ =>
+def Column.numericTable? (c : Column) : Option (String × TableKind) :=
+  c.width.map fun _ =>
     (c.name, match c.encoding with | .floating p => .floating p | _ => .word)
+
+def tables (d : Declaration) (locate : Line → Line := id) : Except String (List (String × TableKind)) := do
+  return (← columns d locate).toList.filterMap Column.numericTable?
 
 def header (group : CodeGroup) (d : Declaration) (locate : Line → Line) : Except String Declaration := do
   if (schema? d).isNone then return group.header d
