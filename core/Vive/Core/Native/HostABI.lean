@@ -150,17 +150,18 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
     -- Validate each pair as soon as both endpoints are available.
     let words := ByteRanges.guardRows (fun _ => true) results.reverse
     let inputs := ByteRanges.guardRows (fun (r, _) => r.writable) regions.zipIdx.reverse
-    -- For two objects the sum of widths is constant. One unsigned distance
-    -- comparison suffices. A pair with a variable length can reuse endpoints.
-    let fixedPair := fun previous current => reject (overlaps previous current)
+    -- With only fixed widths, each overlap is one unsigned distance
+    -- comparison. Otherwise share the endpoints needed by variable ranges.
+    let fixed := regions.all Region.fixed
+    let pair := fun current extent previous before =>
+      if fixed then reject (overlaps before extent) else checkPair current previous
     let wordChecks := words.reverse.flatMap fun (name, prior) =>
-      openRange name (wordRange name) ++ prior.map (fun p => fixedPair (wordRange p) (wordRange name))
+      let extent := wordRange name
+      openRange name extent ++ prior.map (fun p => pair name extent p (wordRange p))
     let inputChecks := inputs.reverse.flatMap fun ((r, i), prior) =>
       let name := viewName i
-      let check := fun p (other : Region) =>
-        if r.fixed && other.fixed then fixedPair other.extent r.extent else checkPair name p
-      openRange name r.extent ++ results.map (fun p => check p (.object true p)) ++
-        prior.map fun (other, j) => check (viewName j) other
+      openRange name r.extent ++ results.map (fun p => pair name r.extent p (wordRange p)) ++
+        prior.map fun (other, j) => pair name r.extent (viewName j) other.extent
     let flat := spanSizes ++ wordChecks ++ inputChecks
     if slices.isEmpty then return flat
     let writes := results ++ regions.zipIdx.filterMap fun (r,i) =>
