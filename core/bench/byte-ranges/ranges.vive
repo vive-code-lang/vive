@@ -11,3 +11,8 @@ proc fill_checked in data:mutbytes start:word n:word byte:word out?:word ok = ou
   set out n
   return ok
 end
+
+fn matches_prefix(src:mutbytes, first count prefix:word) -> yes:word
+  if try invoke byte_equal(src[first,count], src[0,prefix])
+    return 1
+  return 0

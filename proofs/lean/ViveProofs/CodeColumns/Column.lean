@@ -2,6 +2,8 @@
 import ViveProofs.CodeColumns.Schema
 
 import ViveProofs.Text.StripPrefix
+import ViveProofs.Text.Split
+import ViveProofs.Text.Prefix
 
 namespace ViveProofs.CodeColumns
 open Vive.Surface.Frame
@@ -60,7 +62,8 @@ private theorem encoding_iff : Column.parseEncoding site ty = .ok value ↔ ty =
     simp_all [unsigned_ok]
 
 def Field (family raw : String) (col : Column) : Prop :=
-  ∃ k, raw.splitOn ":" = [k,typeName col.encoding] ∧ Grammar.Lexical.Name k ∧ col.name = family ++ "_" ++ k
+  ∃ k spelling, raw.splitOn ":" = [k,spelling] ∧ (storage spelling).1 = typeName col.encoding ∧
+    Grammar.Lexical.Name k ∧ col.name = family ++ "_" ++ k
 
 theorem field_iff (family : String) (site : Line) (raw : String) :
     Column.read family site raw = .ok col ↔ Field family raw col := by
@@ -72,11 +75,11 @@ theorem field_iff (family : String) (site : Line) (raw : String) :
     by_cases valid : Vive.Identifier.valid key
     · simp only [valid,↓reduceIte,pure_bind]
       change (do
-        let w ← Column.parseEncoding site spelling
+        let w ← Column.parseEncoding site (storage spelling).1
         return (⟨family ++ "_" ++ key,w⟩ : Column)) = .ok _ ↔ _
       have keyOK := (Grammar.Lexical.name_iff key).mp valid
       simp only [shape,List.cons.injEq,and_true,← encoding_iff (site := site)]
-      cases read : Column.parseEncoding site spelling <;>
+      cases read : Column.parseEncoding site (storage spelling).1 <;>
         simp [read,keyOK,bind,Except.bind,pure,Except.pure,and_assoc]
       exact ⟨fun h => ⟨h.2,h.1.symm⟩,fun h => ⟨h.2.symm,h.1⟩⟩
     · simp [shape,valid,Line.problem,bind,Except.bind,← Grammar.Lexical.name_iff,and_assoc]
@@ -84,7 +87,69 @@ theorem field_iff (family : String) (site : Line) (raw : String) :
     simp only [Line.problem]
     constructor
     · intro bad; contradiction
-    · rintro ⟨_,e,_⟩
+    · rintro ⟨_,_,e,_⟩
       exact (invalid _ _ e).elim
+
+theorem bytes_storage : (storage ty).1 = "bytes" ↔ ty = "bytes" := by
+  constructor
+  · intro h
+    unfold storage at h
+    split at h
+    · dsimp only at h
+      split at h
+      · rename_i yes
+        dsimp only at h
+        rw [h] at yes
+        simp only [Bool.and_eq_true, Text.startsWith_iff] at yes
+        obtain ⟨suffix,bad⟩ := yes.1.1
+        cases bad
+      · exact h
+    · exact h
+  · rintro rfl
+    unfold storage
+    split
+    · rename_i w tail parts
+      obtain ⟨eq,_,_⟩ := (Text.splitOn_two "bytes" '<').mp parts
+      have : '<' ∈ "bytes".toList := by rw [eq]; simp
+      contradiction
+    · rfl
+
+private theorem spelled_bytes : typeName enc = "bytes" ↔ enc = .bytes := by
+  cases enc with
+  | bytes => simp [typeName]
+  | unsigned w => cases w <;> simp [typeName,CodeColumns.suffix]
+  | floating p => cases p <;> simp [typeName,CodeColumns.suffix]
+
+private theorem delimiter {xs a ys b : List Char} (l : ':' ∉ a) (r : ':' ∉ b)
+    (same : xs ++ ':' :: a = ys ++ ':' :: b) : xs = ys ∧ a = b := by
+  have unique (src ty : List Char) (no : ':' ∉ ty) :
+      ((src ++ ':' :: ty).reverse.takeWhile (· != ':')) = ty.reverse := by
+    have clean : ∀ c ∈ ty.reverse, c != ':' := fun c hit =>
+      bne_iff_ne.mpr fun eq => no (eq ▸ List.mem_reverse.mp hit)
+    rw [List.reverse_append,List.reverse_cons,List.append_assoc,List.takeWhile_append_of_pos clean]
+    simp
+  have cut := congrArg (fun cs : List Char => cs.reverse.takeWhile (· != ':')) same
+  dsimp only at cut
+  rw [unique xs a l,unique ys b r] at cut
+  have : a = b := List.reverse_inj.mp cut
+  subst b
+  exact ⟨List.append_left_inj _ |>.mp same,rfl⟩
+
+theorem Field.bytes_iff (h : Field fam raw col) :
+    (col.name = fam ++ "_" ++ field ∧ col.encoding = .bytes) ↔ raw = field ++ ":bytes" := by
+  obtain ⟨k,spelling,split,enc,_,key⟩ := h
+  obtain ⟨text,_,clean⟩ := (Text.splitOn_two raw ':').mp split
+  have named : col.name = fam ++ "_" ++ field ↔ k = field := by
+    rw [key]
+    change String.mk (_ ++ k.toList) = String.mk (_ ++ field.toList) ↔ _
+    cases k; cases field; simp
+  rw [named, ←spelled_bytes, ←enc, bytes_storage]
+  constructor
+  · rintro ⟨rfl,ty⟩; rw [ty] at text; exact congrArg String.mk text
+  · intro eq
+    have join : k.toList ++ ':' :: spelling.toList = field.toList ++ ':' :: "bytes".toList :=
+      text.symm.trans (congrArg String.toList eq)
+    obtain ⟨a,b⟩ := delimiter clean (by decide) join
+    exact ⟨congrArg String.mk a,congrArg String.mk b⟩
 
 end ViveProofs.CodeColumns
