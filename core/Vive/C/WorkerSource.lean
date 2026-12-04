@@ -15,20 +15,34 @@ private def qualifiers := ["static inline ","static __attribute__((cold, noinlin
 def tokensAt (lines : List String) (signature : String) : Option Tokens :=
   qualifiers.findSome? fun q => do
     let head := q ++ signature ++ " {"
-    let ts ← Service.Runtime.Parser.chunk lines head
+    let ts ← Service.Runtime.Parser.chunkWith Service.Body.Parser.tokens lines head
     Scalar.Header.consume head ts
 
-def functionAt (profile : Service.Profile) (raw signature : String) : Option Labels := do
+structure Function where
+  prologue : Tokens
+  labels : Labels
+
+def parse (profile : Service.Profile) (raw signature : String) : Option Function := do
   let source ← if raw.contains '#' then Service.Body.Parser.original profile raw else some raw
   let body ← tokensAt (source.splitOn "\n") signature
   let packet := fun ts => Objects.Parser.packet ts
-  let (_,rest) ← packet body
+  let (prologue,rest) ← packet body
   let blocks ← Scalar.Parser.labelledBlocks packet rest
   guard (blocks.map Prod.fst).Nodup
-  return blocks
+  return ⟨prologue,blocks⟩
+
+def functionAt (profile : Service.Profile) (raw signature : String) := (parse profile raw signature).map Function.labels
 
 def definition (texts : List String) (signature : String) :=
   texts.find? fun text => (text.splitOn (signature ++ " {")).length > 1
+
+def locate (texts : List String) (profile : Service.Profile) (sig : String) :=
+  (definition texts sig).bind (parse profile · sig)
+
+theorem located (hit : locate texts profile sig = some fn) :
+    ∃ text ∈ texts, parse profile text sig = some fn := by
+  obtain ⟨text,defn,found⟩ := Option.bind_eq_some.mp hit
+  exact ⟨text,List.mem_of_find?_eq_some defn,found⟩
 
 def fromLabels (parse : Tokens → Option α) (labels : Labels) (label : String) := (labels.lookup label).bind parse
 
@@ -46,7 +60,10 @@ theorem origin {parse : Tokens → Option α} {label : String} (chosen : readAt 
   obtain ⟨ts,l,h⟩ := Option.bind_eq_some.mp h
   exact ⟨text,List.mem_of_find?_eq_some defn,labels,ts,f,l,h⟩
 
+theorem parse_plain (h : raw.contains '#' = false) (p q : Service.Profile) :
+    parse p raw sig = parse q raw sig := by simp [parse,h]
+
 theorem plain (h : raw.contains '#' = false) (p q : Service.Profile) :
-    functionAt p raw sig = functionAt q raw sig := by simp [functionAt,h]
+    functionAt p raw sig = functionAt q raw sig := congrArg (Option.map Function.labels) (parse_plain h p q)
 
 end Vive.C.WorkerSource
