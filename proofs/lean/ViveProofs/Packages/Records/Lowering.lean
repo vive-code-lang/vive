@@ -29,10 +29,12 @@ theorem Equivalent.decorated (eq : Equivalent a b) (s : Native.Layout) :
     have right := same_products (a := b) (b := decorate b s) rfl t
     exact (left.trans (eq.public_types _ h)).trans right
 
-private theorem module_layout (h : Module.lower pr entry layout facts_ watch banks loans = .ok m) :
-    m.graph = pr.graph ∧ decorate layout m.layout = m.layout := by
-  suffices ok : Result.Ensures (fun m : Module => m.graph = pr.graph ∧ decorate layout m.layout = m.layout)
-      (Module.lower pr entry layout facts_ watch banks loans) by
+private theorem module_layout (h : Module.lower pr entry layout facts_ watch banks loans report = .ok m) :
+    m.graph = pr.graph ∧ decorate layout m.layout = m.layout ∧
+      m.layout.namePrefix = layout.namePrefix ∧ m.layout.separate = layout.separate := by
+  suffices ok : Result.Ensures (fun m : Module => m.graph = pr.graph ∧ decorate layout m.layout = m.layout ∧
+      m.layout.namePrefix = layout.namePrefix ∧ m.layout.separate = layout.separate)
+      (Module.lower pr entry layout facts_ watch banks loans report) by
     unfold Result.Ensures at ok
     exact ok m h
   unfold Module.lower
@@ -47,8 +49,8 @@ structure Generated (g : Checked) (l : Lowering) : Prop where
   inputs : slots l.graph ⊆ slots g
   layout : ∃ base, Native.Layout.make l.graph (slots l.graph) = .ok base ∧ decorate base l.layout = l.layout
 
-theorem lowered (ran : Lowering.prepare g entry naming watch fresh loans none plan_ policy opts separate imports abi = .ok l) :
-    Generated g l := by
+theorem lowered_layout (ran : Lowering.prepare g entry naming watch fresh loans none plan_ policy opts separate imports abi report = .ok l) :
+    Generated g l ∧ l.layout.namePrefix = naming ∧ l.layout.separate = separate := by
   unfold Lowering.prepare at ran
   cases hit : abi.cBinding? <;> rw [hit] at ran <;> obtain ⟨_,_,h⟩ := Result.bind_ok ran
   all_goals
@@ -62,12 +64,18 @@ theorem lowered (ran : Lowering.prepare g entry naming watch fresh loans none pl
     all_goals
       obtain ⟨m,built,done⟩ := Result.bind_ok h
       cases done
-      obtain ⟨graph,fields⟩ := module_layout built
+      obtain ⟨graph,fields,prefix_,distinct⟩ := module_layout built
       have same : (opts.debugInfo.elim m m.withDebug).graph = pr.graph := by
         cases opts.debugInfo <;> exact graph
       have original : decorate layout (opts.debugInfo.elim m m.withDebug).layout = (opts.debugInfo.elim m m.withDebug).layout := by
         cases opts.debugInfo <;> exact fields
-      exact ⟨(congrArg Checked.records same).trans records,by simpa only [same] using subset,layout,by simpa only [same] using made,original⟩
+      refine ⟨⟨(congrArg Checked.records same).trans records,by simpa only [same] using subset,
+        layout,by simpa only [same] using made,original⟩,?_,?_⟩
+      · cases opts.debugInfo <;> exact prefix_
+      · cases opts.debugInfo <;> exact distinct
+
+theorem lowered (ran : Lowering.prepare g entry naming watch fresh loans none plan_ policy opts separate imports abi report = .ok l) :
+    Generated g l := (lowered_layout ran).1
 
 theorem prepared {r : Recipe} (ok : r.prepare naming = .ok (g,l)) :
     Generated g l ∧ g.records = r.records ∧ slots g = WorkerRecipe.types r.bodies := by
