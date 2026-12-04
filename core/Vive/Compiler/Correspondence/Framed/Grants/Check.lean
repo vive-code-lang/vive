@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.Grants.Requests
+import Vive.Compiler.Correspondence.Framed.Grants.Path
 
 /-! Identify how each granted argument is supplied in the actual
     call. A lexical descriptor may pass directly. A borrowed one
@@ -35,6 +35,7 @@ structure Bound (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Prog
   pos : Nat
   descriptor : Nat
   window : Option Bounds
+  indexed : CarrierOf plan.arguments.scope e x p q inv.pc slot path
   suitable : Suitable inv
   named : Lexical plan.arguments.scope e x.actual
   origin : Addressed p x.actual slot path
@@ -46,13 +47,14 @@ structure Bound (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Prog
 def bind (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc)
     (e : Surface.Expr) (x : NamedInput) (request : Grant) : Result (Bound plan inv p q e x) := do
   let ⟨⟨slot,path⟩,source⟩ ← locate p x.actual
+  let nested ← Grants.source plan.arguments.scope e x request p q inv.pc slot path
   let ⟨window,req⟩ ← bounds p q inv.pc e request
   match h : inv.argument plan.signature x.formal with
   | .error why => throw why
   | .ok (pos,dst) =>
     let some ⟨method,issued⟩ := carrier p.graph q slot path dst | throw s!"missing carrier of '{x.actual}' at {dst}"
     if form : Suitable inv ∧ Lexical plan.arguments.scope e x.actual ∧ accepts method window pos inv then
-      return ⟨slot,path,method,pos,dst,window,form.1,form.2.1,source,Invocation.position h,issued,req,form.2.2⟩
+      return ⟨slot,path,method,pos,dst,window,nested.down,form.1,form.2.1,source,Invocation.position h,issued,req,form.2.2⟩
     throw s!"different grant to '{x.formal}'"
 
 abbrev Needed (x : Surface.Expr × NamedInput) := x.2.grant?.isSome = true ∨ (range? x.1).isSome = true

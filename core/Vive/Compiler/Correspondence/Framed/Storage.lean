@@ -114,12 +114,12 @@ private def readPlace (e : Expr) (base : Term) (index : Option Input) (coordinat
   let some pos := index | projection e dst
   load e.site base.term pos.word dst
 
-def sequencePlace (e : Expr) (positions : Array Input) : Read (Option String) := do
+def sequencePlace (e : Expr) (positions : Array Input) : Read (Option SequencePlace) := do
   let shapes := (← read).source.environment.shapes
   let sequence := fun ty => (shapes.indexed? ty).any (fun (kind,_) => kind == "array" || kind == "buffer")
   if let some path := components e then
     let key ← name (".".intercalate path)
-    return if (← typeOf key).any sequence then some key else none
+    return if (← typeOf key).any sequence then some ⟨key,[]⟩ else none
   let some p ← selected? e | return none
   if !sequence p.ty || p.view || snapshotNeeded positions then return none
   return some (← loanPath e.site p positions)
@@ -127,7 +127,7 @@ def sequencePlace (e : Expr) (positions : Array Input) : Read (Option String) :=
 def selection (e : Expr) (base : Term) (index : Option Input) : Term :=
   let coordinates := index.elim base.coordinates base.coordinates.push
   let whole := if index.isSome then none else some (base.element?.getD base.toInput)
-  {scalar e (readPlace e base index coordinates) with coordinates, element? := whole,sequence? := some (e,sequencePlace e coordinates)}
+  {scalar e (readPlace e base index coordinates) with coordinates, element? := whole,sequence? := some (sequencePlace e coordinates)}
 
 def CapturedLookup (e : Expr) (snapshot : Bool) (dst : String) (s : Environment) :=
   ∃ q ∈ s.program.lookups.toList, q.expr = e ∧ q.snapshot = snapshot ∧ q.output = dst

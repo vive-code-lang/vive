@@ -42,7 +42,7 @@ structure Application where
 
 structure WindowRead where
   parent : Expr
-  receiver : Read String
+  receiver : Read SequencePlace
   start : Expr
   readStart : Read String
   count : Expr
@@ -53,13 +53,13 @@ def WindowRead.evaluate (x : WindowRead) (later : Bool) (saved : Windows.Saved) 
   let saved := if mayWrite x.parent then {saved with slots := {}} else saved
   let (a,saved) ← Windows.Bound.evaluate ⟨x.start,later || mayWrite x.count⟩ x.readStart saved
   let (b,saved) ← Windows.Bound.evaluate ⟨x.count,later⟩ x.readCount saved
-  return (root,⟨x.parent,some (a.val,b.val)⟩,saved)
+  return (root.name,⟨root.indices,some (a.val,b.val)⟩,saved)
 
 structure Input where
   term : Expr
   eval : Option String → Read String
   produce? : Option Application := none
-  sequence? : Option (Expr × Read (Option String)) := none
+  sequence? : Option (Read (Option SequencePlace)) := none
   window? : Option WindowRead := none
 
 private def Input.named (t : Token) (key mode : String) : Input :=
@@ -93,9 +93,8 @@ private def pass (term : Input) (ty : String) : Read String := do
     return ← term.eval (some (← temporary ty))
   term.eval none
 
-private def argument (scope : PlaceScope) (c : Callable) (f : Source.Formal) (arg : Input) (later : Bool) :
+private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : Source.Formal) (arg : Input) (later : Bool) :
     Read (NamedInput × Option Surface.Frame.ScalarRead) := do
-  let begin_ ← checkpoint arg.term.site
   let finish (name : String) (read_ : Option InputRead) (held : Option Surface.Frame.ScalarRead) := do
     let ready ← checkpoint arg.term.site
     return (NamedInput.mk f.name name read_ begin_ ready none,held)
@@ -137,11 +136,11 @@ private def parameter (scope : PlaceScope) (c : Callable) (f : Source.Formal) (a
     let (root,grant,next) ← w.evaluate later saved
     return ← issued root grant next
   let next := if mayWrite arg.term then {saved with slots := {}} else saved
-  if let some (base,read_) := arg.sequence? then
+  if let some read_ := arg.sequence? then
     let ty := (← read).calls.storageType? (f.type.getD "")
     if ty.any (fun t => t.isWindow || (t matches .slice _)) then
-      if let some src ← read_ then return ← issued src ⟨base,none⟩ next
-  let (v,seen) ← argument scope c f arg later
+      if let some src ← read_ then return ← issued src.name ⟨src.indices,none⟩ next
+  let (v,seen) ← argument first scope c f arg later
   return (v,{next with reads := seen.elim next.reads next.reads.push})
 
 abbrev Bindings := List (String × String)

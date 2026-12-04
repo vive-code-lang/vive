@@ -142,14 +142,17 @@ private def receiver (site : Site) (p : Selected) : Read Lent := do
   let src ← lendField site (← typeOf p.root).get! root fields
   return ⟨src,[src]⟩
 
-def loanPath (site : Site) (p : Selected) (inputs : Array Input) : Read String := do
+def loanPath (site : Site) (p : Selected) (inputs : Array Input) : Read SequencePlace := do
+  let mut indices := #[]
   let mut root := (← receiver site p).place
   let mut fields := []
   for (step,input) in p.steps.toList.zip inputs.toList do
     if !fields.isEmpty then root ← lendField site (← typeOf (".".intercalate (root::fields))).get! root fields
-    root ← borrowCell site step root (← input.word)
+    let pos ← (PathArg.reading input.term input).position
+    indices := indices.push pos.val
+    root ← borrowCell site step root pos.val.saved
     fields := step.fields
-  return ".".intercalate (root::fields)
+  return ⟨".".intercalate (root::fields),indices.toList⟩
 
 private def route (site : Site) (p : Selected) (inputs : Array Input) (dst : String) :
     Read {q : Indexed.PathRead // q.path = p.path ∧ q.output = dst} := do

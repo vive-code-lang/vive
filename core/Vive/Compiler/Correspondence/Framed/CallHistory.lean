@@ -22,19 +22,25 @@ def Invocation.Applied (inv : Invocation) (ctx : Selection.Context) (slots : Slo
     inv.windows.map (windowRead slots) = ws.map (windowRead slots) ∧
     prepareCall slots args inv.windows = prepareCall slots args ws
 
+theorem Body.applied_here (b : Body s ctx graph q)
+    (size : start.size = q.decl.slots.length) (visit : Actual graph q policy start pc slots events)
+    (at_ : Reached (Frame.Expansion.source b) q i pc) (pred : Projected (Frame.Expansion.source b) q policy start i slots events)
+    (call : q.code[pc]? = some (.step (.call n ts args ws) yes no)) :
+      ∀ inv : Invocation, b.script.forms[inv.pc]? = some inv.form → inv.pc = i → inv.Applied ctx slots n ts args ws := by
+  obtain ⟨_,_,_,site_,coords,ready⟩ := b.call_site size visit at_ call
+  intro inv form key
+  subst i
+  obtain ⟨inst,symbol,_,_,_,_,choice,picked,label,op⟩ := b.schedule.call form pred.authored.live
+  obtain ⟨nm,ty,xs,windows⟩ := Operation.call.inj (IR.Instruction.step.inj (Option.some.inj (op.symm.trans site_))).1
+  exact ⟨⟨inst,choice,picked,nm ▸ label⟩,ty.symm,xs,windows ▸ coords,windows ▸ ready⟩
+
 theorem Body.applied (b : Body s ctx graph q)
     (size : start.size = q.decl.slots.length) (visit : Actual graph q policy start pc slots events)
     (call : q.code[pc]? = some (.step (.call n ts args ws) yes no)) :
     ∃ i, Reached (Frame.Expansion.source b) q i pc ∧ Projected (Frame.Expansion.source b) q policy start i slots events ∧
       ∀ inv : Invocation, b.script.forms[inv.pc]? = some inv.form → inv.pc = i → inv.Applied ctx slots n ts args ws := by
   obtain ⟨i,at_,pred⟩ := b.ordered.project size visit
-  obtain ⟨_,_,_,site_,coords,ready⟩ := b.call_site size visit at_ call
-  refine ⟨i,at_,pred,?_⟩
-  intro inv form key
-  subst i
-  obtain ⟨inst,symbol,_,_,_,_,choice,picked,label,op⟩ := b.schedule.call form pred.authored.live
-  obtain ⟨nm,ty,xs,windows⟩ := Operation.call.inj (IR.Instruction.step.inj (Option.some.inj (op.symm.trans site_))).1
-  exact ⟨⟨inst,choice,picked,nm ▸ label⟩,ty.symm,xs,windows ▸ coords,windows ▸ ready⟩
+  exact ⟨i,at_,pred,b.applied_here size visit at_ pred call⟩
 
 abbrev InvocationPlan.Executes (site : InvocationPlan) (src : Frame.Source) (program : Frame.Order.Program)
     (q : CheckedProc) (inv : Invocation) (n : String) (ts : List Ty) (args : List Nat) (ws : List CallWindow)

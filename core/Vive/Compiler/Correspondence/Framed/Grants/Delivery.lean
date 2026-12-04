@@ -40,6 +40,20 @@ structure Presented (x : Bound plan inv p q e input) (policy : RunPolicy) (start
   image : Contains s log x.slot x.path x.descriptor x.method
   bounds : ∀ b, x.window = some b → Samples p q policy start s log seen b
 
+theorem Bound.presented (x : Bound plan inv p q e input) (applied : inv.Applied ctx s name_ ts args ws)
+    (size : start.size = q.decl.slots.length) (visit : Actual p.graph q policy start pc s log)
+    (call : q.code[pc]? = some (.step (.call name_ ts args ws) y no))
+    (pts : Capture.Record p q policy start s log inv.pc seen) : Presented x policy start s log seen := by
+  have here : x.descriptor ∈ args := by
+    obtain ⟨_,_,_,_,use_⟩ := x.actual
+    rw [←applied.2.2.1]
+    exact List.mem_of_getElem? use_
+  refine ⟨x.route.image size visit call here,?_⟩
+  intro bounds eq
+  have ok := x.request
+  rw [eq] at ok
+  exact ok.read size pts
+
 end Vive.Compiler.Correspondence.Framed.Grants
 
 namespace Vive.Compiler.Correspondence.Framed
@@ -67,14 +81,6 @@ theorem Body.Properties.grants_at {b : Body src ctx graph q} {pc : Nat} {start :
   refine ⟨applied,?_⟩
   intro pair mem marked
   obtain ⟨x⟩ := ((props.calls prog h _ member).protection hit).2.2 pair mem marked
-  have here : x.descriptor ∈ args := by
-    obtain ⟨_,_,_,_,use_⟩ := x.actual
-    rw [←applied.2.2.1]
-    exact List.mem_of_getElem? use_
-  refine ⟨x,x.route.image size visit call here,?_⟩
-  intro bounds e
-  have ok := x.request
-  rw [e] at ok
-  exact ok.read size pts
+  exact ⟨x,x.presented applied size visit call pts⟩
 
 end Vive.Compiler.Correspondence.Framed
