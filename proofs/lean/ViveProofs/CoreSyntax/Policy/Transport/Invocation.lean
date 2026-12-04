@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Policy.Transport.Record
-import ViveProofs.CoreSyntax.Policy.Transport.Choice
+import ViveProofs.CoreSyntax.Policy.Transport.Arguments.Index
 import ViveProofs.Diagnostics.SourceRows.Origin
 
 /-! The resolver binds one actual for each selected input. It emits
@@ -73,24 +73,26 @@ theorem invocation_as (same : metadata ln = metadata original) (orig_ : original
   obtain ⟨inputs,bound,rest⟩ := Result.bind_ok rest
   have arity := (Call.bind_iff.mp bound).1
   obtain ⟨⟨start,names⟩,args,rest⟩ := Result.bind_ok rest
-  have first := progress (i:=0) (fun i v => stream v.1 = stream b ∧ v.2.size = i) ⟨rfl,rfl⟩ args (by
-    rintro i ⟨token,formal⟩ ⟨prior,bound_⟩ ⟨keep,len⟩
-    unfold Result.Ensures
-    intro next read
-    dsimp only at read
-    split at read
-    · cases Except.ok.inj read
-      exact ⟨keep,by simp [len]⟩
-    · obtain ⟨⟨filled,t⟩,used,read⟩ := Result.bind_ok read
-      obtain ⟨⟨places,n⟩,_,read⟩ := Result.bind_ok read
-      cases Except.ok.inj read
-      exact ⟨(literal used).trans keep,by simp [len]⟩)
-  have width : names.size = inputs.length := by simpa [arity] using first.2
+  obtain ⟨first,staged⟩ := Arguments.gathered (fun v => stream v.1) (fun v => v.2)
+    (Arguments.Input p.records d ln callee) args rfl (by
+      rintro ⟨token,formal⟩ ⟨prior,bound_⟩ next read
+      dsimp only at read
+      split at read
+      · rename_i skip
+        have n := eq_of_beq (Bool.and_eq_true_iff.mp skip).1
+        subst token
+        cases Except.ok.inj read
+        exact ⟨_,none,rfl,rfl,rfl,.omitted⟩
+      · obtain ⟨⟨filled,t⟩,used,read⟩ := Result.bind_ok read
+        obtain ⟨⟨places,n⟩,hit,read⟩ := Result.bind_ok read
+        cases Except.ok.inj read
+        exact ⟨_,some (Arguments.restored t n),rfl,literal used,rfl,.place prior used hit⟩)
+  have width : names.size = inputs.length := by simpa [arity] using Arguments.width staged
   obtain ⟨operands,read,rest⟩ := Result.bind_ok rest
   have os : operands.length = inputs.length := by simpa [width] using count read
   obtain ⟨inferred,types,rest⟩ := Result.bind_ok rest
   obtain ⟨⟨actuals,middle,loans,drops,targets⟩,places,rest⟩ := Result.bind_ok rest
-  have second := progress (i:=0) (fun i v => stream v.2.1 = stream b ∧ v.1.size = i) ⟨first.1,rfl⟩ places (by
+  have second := progress (i:=0) (fun i v => stream v.2.1 = stream b ∧ v.1.size = i) ⟨first,rfl⟩ places (by
     rintro i ⟨⟨operand,formal⟩,pos⟩ ⟨as_,work,stored,ds,ns⟩ ⟨keep,len⟩
     unfold Result.Ensures
     intro next read
@@ -113,7 +115,7 @@ theorem invocation_as (same : metadata ln = metadata original) (orig_ : original
       | contradiction)
   obtain ⟨op,chosen,done⟩ := Result.bind_ok rest
   obtain ⟨target,tys,selected,rfl⟩ := resolved chosen
-  refine ⟨⟨key,ts,callee,inputs,inferred,actuals.toList,target,tys,word,lookup,bound,⟨_,_,types⟩,length,selected,_,chosen⟩,?_⟩
+  refine ⟨⟨key,ts,callee,inputs,inferred,actuals.toList,target,tys,word,lookup,bound,⟨_,_,_,staged,Arguments.indices read,types⟩,length,selected,_,chosen⟩,?_⟩
   change Issued (stream b) (stream out) original (operation target tys actuals.toList)
   rw [←last]
   have extra := cleaned done
