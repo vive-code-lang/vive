@@ -34,11 +34,7 @@ theorem Covers.put (h : Covers q) {k : String} (empty : q.signatures[k]? = none)
 
 private theorem added (ok : Reads (registerWork w) q () z) (h : Frame q.store) :
     ∃ f, Segment q.store z.store (refs f) ∧ z.signatures = q.signatures.insert w.decl.name.text f := by
-  unfold registerWork at ok
-  obtain ⟨_,_,path,read⟩ := (reads_bind ..).mp ok
-  cases path
-  obtain ⟨f,_,slots,put⟩ := (reads_bind ..).mp read
-  cases put
+  obtain ⟨_,f,_,slots,rfl⟩ := Headers.register_steps.mp ok
   obtain ⟨assigned,eq⟩ := Headers.formals_ok slots
   exact ⟨f,(assigned.layout h).1,congrArg (fun m : Std.HashMap String Signature => m.insert w.decl.name.text f) eq.signatures⟩
 

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inference.Headers.Catalog
+import ViveProofs.Inference.Headers.Registration
 import ViveProofs.Inference.Traversal
 
 /-! Source signatures are allocated in declaration order. Imported
@@ -31,11 +32,7 @@ private theorem Records.added {q z : Problem} (h : Catalog q) (slots : Assigned 
 
 theorem registerWork_ok (start : Catalog q) (read : Reads (registerWork w) q () z) :
     Records q z (write q.env (index q) w) := by
-  unfold registerWork at read
-  obtain ⟨_, _, path, rest⟩ := (reads_bind ..).mp read
-  cases path
-  obtain ⟨_, _, header, put⟩ := (reads_bind ..).mp rest
-  cases put
+  obtain ⟨_,_,_,header,rfl⟩ := register_steps.mp read
   obtain ⟨slots, same⟩ := formals_ok header
   have result := Records.added (start.changePath w.path) slots same w.decl.name.text
   exact ⟨result.catalog, result.same, result.rows⟩
