@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport
 import Vive.Compiler.Optimization.Compaction.Emission
-import Vive.Compiler.Rendered.Compaction.Drain.Product
+import Vive.Compiler.Rendered.Compaction.Drain.Ordered
 
 namespace Vive.Compiler.Coverage
 open Core ProofReport
@@ -53,22 +53,35 @@ private def intoReport (rows : List (Σ name, Rendered.Compaction.Into.Image g l
   let n := rows.foldl (fun k row => k + row.2.worker.blocks.length) 0
   withField (counted result [("workers",encode rows.length),("blocks",encode n)]) "instances" (encode (rows.map intoFacts))
 
-private def drainFacts (row : Σ name, Rendered.Compaction.Drain.Image g l name) :=
-  let c := row.2
-  object [("procedure",encode row.1),("sourceName",encode c.input.proc.decl.sourceName),
-    ("symbol",encode c.worker.name),("element",encode c.input.types.element.spelling)]
+private def domainName : Rendered.Compaction.Drain.Domain → String
+  | .ordered => "ordered endpoints"
+  | .unused => "unreachable"
 
-private def drainReport (rows : List (Σ name, Rendered.Compaction.Drain.Image g l name)) : Value :=
-  let names := ["reverse","rotate","begin_","take","length","slice","finish","close","settled"]
+private def drainFacts (row : Σ name, Rendered.Compaction.Drain.Case g l root name) :=
+  let info := fun (ordered : Bool) (c : Rendered.Compaction.Drain.Image g l row.1 ordered) =>
+    [("procedure",encode row.1),("sourceName",encode c.input.proc.decl.sourceName),
+      ("symbol",encode c.worker.name),("element",encode c.input.types.element.spelling)]
+  match row.2 with
+  | .ordinary c => object (info false c)
+  | .ordered c =>
+    object (info true c.image ++ [("sourceEntry",encode (domainName c.initial)),("selectedEntry",encode (domainName c.final_))])
+
+private def blockCount : Rendered.Compaction.Drain.Case g l root name → Nat
+  | .ordinary c => c.worker.blocks.length
+  | .ordered c => c.image.worker.blocks.length
+
+private def drainReport (rows : List (Σ name, Rendered.Compaction.Drain.Case g l root name)) : Value :=
+  let names := ["reverse","specializedReverse","rotate","begin_","take","length","slice","finish","close","settled"]
   let result := proved ("Vive.Compiler.Rendered.Compaction.Drain.Image.origin" ::
       names.map ("ViveProofs.Renderer.Compaction.Drain." ++ ·))
-    ["The listed source workers match their parsed C bodies, including the complete nested call chains, typed swap leaves, record wrappers and projections",
+    ["If the private reversal omits its endpoint comparison, each listed entry fact is derived on all call paths from the selected root in the corresponding graph. The specialized guarantee applies to such invocations",
+     "The listed source workers match their parsed C bodies, including the complete nested call chains, typed swap leaves, record wrappers and projections",
      "Reversal and rotation preserve the backing and the physical cells outside the selected range. Opening a drain retains the prefix and suffix in order and positions the cursor at the selected sequence. Invalid bounds preserve the vector",
      "The endpoints, count and view describe the unread interval. The empty finish recovers the surviving residents and capacity. Early close invokes the selected destructor on each unread resident from the front, with the Core release effects",
      "Each exact C label count including nested workers suffices for the corresponding Core return"]
     ["The input satisfies the specified typed model. Its backing is live, its byte extent fits size_t, and the homes of the parameters and locals are valid and disjoint",
      "The C compiler implements the declared types, field assignments and runtime calls. Destruction uses the checked runtime header, represented payloads, a paired prior ledger and an allocator honoring frees"]
-  let n := rows.foldl (fun k row => k + row.2.worker.blocks.length) 0
+  let n := rows.foldl (fun k row => k + blockCount row.2) 0
   withField (counted result [("workers",encode rows.length),("blocks",encode n)]) "instances" (encode (rows.map drainFacts))
 
 private def group {α : String → Type} (source : Checked) (root : String) (expected : List String)
@@ -103,7 +116,7 @@ def cursorWorkers (source : Checked) (l : Native.Lowering) (root : String)
     finishReport "C worker is outside the compact finish profile"
   let (b,consuming) := group source root (iter.map Sigma.fst) (Rendered.Compaction.Into.images index iter)
     intoReport "C worker is outside the consuming vector profile"
-  let (c,drain) := group source root range (Rendered.Compaction.Drain.images index source range)
+  let (c,drain) := group source root range (Rendered.Compaction.Drain.casesFor index source root range)
     drainReport "source or C worker is outside the vector drain profile"
   return ⟨a <|> b <|> c,finish,consuming,drain⟩
 

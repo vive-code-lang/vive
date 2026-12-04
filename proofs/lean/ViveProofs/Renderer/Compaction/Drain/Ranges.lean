@@ -14,8 +14,8 @@ open Compiler.Rendered.Compaction.Drain (Image)
 open C.Compaction.Rearrange (Pair Triple Publishes Frame)
 variable (im : Image g l name) {b : C.Compaction.Buffer Value}
 
-theorem reverse (kind : im.input.kind = .reverse) (x : Input) (model : b.Models x.cap x.xs.toArray)
-    (args : Pair s b x.first.toNat x.stop.toNat) :
+theorem reverseWhen (im : Image g l name skipped) (kind : im.input.kind = .reverse) (x : Input) (model : b.Models x.cap x.xs.toArray)
+    (args : Pair s b x.first.toNat x.stop.toNat) (known : skipped = true → x.first.toNat ≤ x.stop.toNat) :
     let call := Core.Reference.Library.Rearrange.reverse x
     let n := reverseSteps x
     call.runs g im.input.proc n ∧ ∃ out, Publishes im.worker im.lookup im.worker.entry s call.ok n out ∧
@@ -32,7 +32,16 @@ theorem reverse (kind : im.input.kind = .reverse) (x : Input) (model : b.Models 
     obtain ⟨t,run_,actual,frame_⟩ := f.accepts (lookup := im.lookup) args model ok bound
     exact ⟨t,run_,frame_,actual⟩
   · simp only [if_neg ok,decide_eq_false ok]
-    exact ⟨b,f.refuses args x.first.toNat_lt x.stop.toNat_lt bound (by rwa [size]),.refl _,rfl⟩
+    exact ⟨b,f.refusesWhen known args x.first.toNat_lt x.stop.toNat_lt bound (by rwa [size]),.refl _,rfl⟩
+
+theorem reverse (kind : im.input.kind = .reverse) (x : Input) (model : b.Models x.cap x.xs.toArray)
+    (args : Pair s b x.first.toNat x.stop.toNat) :
+    let call := Core.Reference.Library.Rearrange.reverse x
+    let n := reverseSteps x
+    call.runs g im.input.proc n ∧ ∃ out, Publishes im.worker im.lookup im.worker.entry s call.ok n out ∧
+      Frame x.first.toNat x.stop.toNat b out ∧
+      (if x.valid then out.Models x.cap (reversed x.xs x.first.toNat x.stop.toNat).toArray else out = b) :=
+  reverseWhen im kind x model args (by simp)
 
 theorem rotate (kind : im.input.kind = .rotate) (x : Split) (model : b.Models x.cap x.xs.toArray)
     (args : Triple s b x.first.toNat x.middle.toNat x.stop.toNat) :
