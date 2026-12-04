@@ -25,14 +25,17 @@ theorem proposal (ok : Compatible s work) (h : Declarations.Required s work a t)
     have same : ty = t := (m.1 a ty slot).symm.trans eq
     exact .inl (same ▸ slot)
 
-theorem open_result (def_ : Placed s w) (hole : Headers.slot s.plans (w.decl.name.text,w.function.params.size) = some none) :
+theorem open_decl {s : Headers.Schema} {w : Work} (plan : s.plans w.decl.name.text = some (Headers.source s.env w)) (hole : Headers.slot s.plans (w.decl.name.text,w.function.params.size) = some none) :
     Persistence.InferredResult s.env w.decl w.function := by
   have result : Headers.sourceResult s.env w = none := by
-    simpa [Headers.slot,def_.plan,Headers.source,Headers.annotations] using hole
+    simpa [Headers.slot,plan,Headers.source,Headers.annotations] using hole
   unfold Headers.sourceResult at result
   cases opt : w.function.result with
   | some t => simp [opt] at result
   | none => exact ⟨opt,by simpa [opt] using result⟩
+
+theorem open_result (def_ : Placed s w) (hole : Headers.slot s.plans (w.decl.name.text,w.function.params.size) = some none) :
+    Persistence.InferredResult s.env w.decl w.function := open_decl def_.plan hole
 
 theorem eligible_view (mem : w ∈ work) (src : Placed s w) (body : Discovery.ViewHeader w.decl w.function)
     (bound : i < w.function.params.size) (missing : w.function.params[i].type = none) (view : w.function.params[i].mode = .view)

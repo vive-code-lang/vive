@@ -188,7 +188,7 @@ private def publicClaim (route family : String) (view : PublicDomains.Interface)
     result := "PublicDomains." ++ family ++ (if packet then ".packet" else ".published")
     assumptions := ["The public host runner returns a successful report"] ++
       (if nominal then ["Input words satisfy the declared parameter domains"] else [])
-    attributes := [("encoding",if packet then "packet" else "split"),("domainInputs",if nominal then "declared" else "host")]
+    attributes := [("encoding",encode (if packet then "packet" else "split")),("domainInputs",encode (if nominal then "declared" else "host"))]
   }
 
 def hosts (src : Resources.Text) : HostProbe p :=

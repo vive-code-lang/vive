@@ -76,14 +76,14 @@ theorem concrete_identity (m : a ∈ assignments p g w.named providers) (empty :
 
 theorem typed_identity (m : a ∈ assignments p g w.named providers)
     (forms : ∀ i, Instances.Needed p (roots.map concrete) i → i.name = a.instance_.name →
-      i.types.length = a.instance_.types.length ∧ Symbol.Labels i.types a.instance_.types) :
+      i.types.length = a.instance_.types.length) :
     Recoverable (assignments p g w.named providers) a := by
   intro b mb key
   obtain ⟨_,_,xa⟩ := (h.origin m).identity
   obtain ⟨_,_,xb⟩ := (h.origin mb).identity
   have names := xb.symm.trans (key.trans xa)
-  obtain ⟨arity,valid⟩ := forms _ (h.origin mb).instance_ (Symbol.kinds names).1
-  exact ((Symbol.typed arity valid).mp names).2.1
+  have arity := forms _ (h.origin mb).instance_ (Symbol.kinds names).1
+  exact ((Symbol.typed arity).mp names).2.1
 
 theorem binding (ma : a ∈ assignments p g w.named providers) (aligned : Recoverable (assignments p g w.named providers) a) :
     w.index.instances[a.symbol]? = some a.instance_ ∧ w.index.bindings.getD a.symbol [] = a.providers := by

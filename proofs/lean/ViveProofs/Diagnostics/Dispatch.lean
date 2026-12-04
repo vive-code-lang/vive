@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Dispatch
+import ViveProofs.CoreSyntax.Dispatch.Rows
 import ViveProofs.Diagnostics.Ordered
 
 /-! VC-018. A dispatch expands into a jump at the authored PC and
@@ -62,18 +63,7 @@ theorem first_error_iff (scope : ProcedureScope) (p : Proc) :
   cases (List.range p.body.size).mapM (read scope p) <;> simp [Except.map]
 
 
-def IsDispatch (line : Line) :=
-  ∃ op tag rest, line.words = op :: tag :: "in" :: rest ∧ (op = "dispatch" ∨ op = "taildispatch")
-
-private theorem ordinary (line : Line) (h : ¬ IsDispatch line) :
-    expand scope p i line = .ok #[] := by
-  unfold expand
-  split
-  · rename_i op tag rest found
-    have no : op ≠ "dispatch" ∧ op ≠ "taildispatch" :=
-      ⟨fun yes => h ⟨op,tag,rest,found,.inl yes⟩,fun yes => h ⟨op,tag,rest,found,.inr yes⟩⟩
-    simp [no,pure,Except.pure]
-  · rfl
+def IsDispatch (line : Line) := CoreSyntax.Dispatch.Indexed line.words
 
 /-- The first rejection contains the entire underlying error and the
     reported location belongs to the failing input instruction. -/
@@ -92,7 +82,7 @@ theorem reported (scope : ProcedureScope) (p : Proc) (bad : Check.dispatch scope
   refine ⟨pc,_,_,err,getElem?_pos p.body pc inside,?_,cause,failure.symm⟩
   apply Classical.byContradiction
   intro h
-  rw [ordinary _ h] at cause
+  rw [CoreSyntax.Dispatch.skipped h] at cause
   contradiction
 
 
@@ -226,7 +216,7 @@ theorem generated_location (found : Check.dispatch scope p = .ok out)
   apply Classical.byContradiction
   intro h
   rw [read, ←source] at ok
-  simp [readAt, ordinary _ h, Check.atSource, Except.mapError, bind, Except.bind, pure, Except.pure] at ok
+  simp [readAt, CoreSyntax.Dispatch.skipped h, Check.atSource, Except.mapError, bind, Except.bind, pure, Except.pure] at ok
   have empty := congrArg Plan.generated ok
   rw [←empty] at generated
   simp [Plan.generated] at generated

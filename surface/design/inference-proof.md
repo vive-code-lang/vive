@@ -806,7 +806,37 @@ without assignments.
 [Replacement checks](../../proofs/lean/ViveProofs/Inference/Bodies/Blocks/Assign.lean) ·
 [Worklist action](../../proofs/lean/ViveProofs/Inference/Discovery/Replacement/Actions.lean)
 
-### Written public signatures
+The deferred worklist keeps one set of replacement pairs per
+procedure. `Replacements.script` shows that a lexical typing of a
+body extends to a model of its probes and new pairs. Every model
+of the resulting forest that satisfies the current procedure's
+pairs gives a typing of that procedure. Rescanning clears exactly
+that procedure's pairs. `Replacements.step` maintains the invariant
+that each body is either scheduled or justified by its current
+pairs. At exhaustion the trial propagates every scalar forced by
+the union of the pairs and the forest.
+
+`Replacements.report` proves every reported signature position
+agrees with all joint typings under the written headers. Given
+one joint typing, `Replacements.scalar_iff` also proves that the
+worklist reports each common scalar position. This applies to
+arbitrarily many writes and rescans, including nested scopes and
+cycles between procedures. The worklist preserves the entire set
+of solutions for the subsequent shared solve.
+
+With assignments enabled in `Checking.SyntaxOnly`,
+`Checking.restored` gives the exact emitted table and contract
+policies for every successful ordinary frontend run in this
+profile. `Replacements.decision` also proves the converse through
+the first shared solve when scalar types are eligible for private
+inference and resource view parameters in eligible headers are
+annotated. `Replacements.order` then permits any permutation of
+the worklist and gives the same types by name and position.
+[Lexical scan](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Control.lean) ·
+[Rescan invariant](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Round.lean) ·
+[Worklist reports](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Reports.lean) ·
+[Decision](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Decision.lean) ·
+[Order](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Order.lean)### Written public signatures
 
 `Persistence.Written.checkPrepared_row` covers each emitted
 function under a distinct source name outside the instance
