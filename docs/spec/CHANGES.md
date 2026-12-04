@@ -6797,3 +6797,7 @@ Interface review at `58232f6b7ce6ea51a213b29e3f30abc251accdf0`: Reviewed VC-013 
 Interface review at `2d8326e3bc06d1c319104226b4b0862d01bbad20`: Reviewed VC-005 and VC-013. Indexed edits name their private adapters by handler and storage type. This preserves linkage across unrelated edits, the two exit masks and the host ABI.
 
 Interface review at `65e91c9345e1f62a64577980ffab022db51fe4ce`: Reviewed the proofs for VC-005 indexed edits. Every generated adapter is tied to a source instruction, the resolved handler and the collection it edits. The diagnostics and typing proofs use the same evidence.
+
+Interface review at `5ca67f8e672f57f735502c6964eab7e04b3e9bd9`: Reviewed VC-013 and VC-017 for retained stores in inline calls, shared disposer identity, placement of private workers and comparisons between fixed-size arguments.
+
+Interface review at `a37a906baced4eec7b3cb42b84fb185558153ed9`: Reviewed VC-013 and VC-017 for retained stores in inline calls, shared disposer identity, placement of private workers and fixed-size argument checks. Calls with dynamic extents retain their shared endpoints.
