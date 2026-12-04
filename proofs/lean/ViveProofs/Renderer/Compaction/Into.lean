@@ -3,6 +3,7 @@ import Vive.Compiler.Rendered.Compaction.Into.Product
 import Vive.C.Compaction.Into.Endpoints
 import Vive.C.Compaction.Into.Recovery
 import Vive.C.Compaction.Into.Release
+import Vive.C.Compaction.Header.Execution
 
 /-! Match each selected consuming-iterator operation to its complete
 C function in the actual emitted product. The C state retains the
@@ -134,5 +135,24 @@ theorem release (method : im.input.kind = .release) (x : VectorInto.Consuming)
   · by_cases h : x.val.value.pending.size = 0 <;>
       simp only [VectorInto.release,dispose,count_,h,↓reduceIte] <;>
       simp [released,retained,receipt,model.cap_eq,arg]
+
+/-- The runtime functions in the supplied C header implement the
+same measure, full borrowed descriptor and reclaimed allocation. -/
+theorem helpers (rt : C.Compaction.Header.Checked header) (model : c.Models cap logical) (fit : layout.Fits cap) :
+    (C.Compaction.Header.read header).map (fun lib => lib.count.eval layout c) = some logical.pending.size ∧
+    (C.Compaction.Header.read header).bind (fun lib => lib.eval layout c 0 c.count) =
+      some (C.Compaction.Header.publish layout (full c)) ∧
+    (C.Resources.Header.read header).bind (fun lib => lib.link (C.Compaction.Header.descriptor c.close)) =
+      some (C.Compaction.Header.descriptor (C.Compaction.Buffer.empty : C.Compaction.Buffer Value),
+        C.Compaction.Header.allocation c.storage.base cap) := by
+  have valid := model.order.2.1
+  have enough : layout.Fits c.storage.cap := by rw [model.cap_eq]; exact fit
+  have count_ : c.count = logical.pending.size := model.unread
+  have win : c.view 0 c.count = some (full c) := by simp [C.Compaction.Cursor.view,full,C.Compaction.Cursor.count,valid]
+  refine ⟨(rt.measure enough valid model.room).trans (congrArg some count_),?_,?_⟩
+  · rw [rt.window enough valid model.room,win]
+    rfl
+  · rw [←model.cap_eq]
+    exact rt.free c.close
 
 end ViveProofs.Renderer.Compaction.Into

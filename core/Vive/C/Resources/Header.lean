@@ -38,6 +38,11 @@ private theorem present (part : List String) (xs : List String) (h : search part
 
 private def found (header : String) (k : Kind) := search (signature k) ((header.splitOn "\n").map String.trim)
 
+def layout? (header : String) (fields : List String) :
+    Option (PLift (fields <:+: (header.splitOn "\n").map String.trim)) :=
+  let lines := (header.splitOn "\n").map String.trim
+  if h : search fields lines then some ⟨present fields lines h⟩ else none
+
 inductive Op where
   | free
   | data
