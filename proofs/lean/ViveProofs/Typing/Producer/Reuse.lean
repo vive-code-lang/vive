@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Packages.WorkerLookup
+import ViveProofs.Packages.Preparation.Calls
 import ViveProofs.Typing.Producer.Selection
 
 /-! Lexical reuse preserves every visited procedure intact. The
@@ -20,21 +20,6 @@ private theorem invoked (impl : body b) (all_ : b.allReachable = .ok true) (site
   obtain ⟨pc,ts,args,ws,y,no,hit⟩ := site
   exact ⟨ts,.inl ⟨local_,pc,_,_,_,_,(entire pc).mpr (Array.getElem?_eq_some_iff.mp hit).1,hit⟩⟩
 
-theorem retained_call {p : Checked} (workers : Workers p roots) (lookup : p.findProc? b.decl.name = some b)
-    (called : b.Invokes n ts) (plain : p.methods.lookup n = none) : ∃ d, p.findProc? n = some d := by
-  obtain ⟨used,ran,names⟩ := workers
-  have cover := Packages.Instances.covers ran
-  have mem : b.decl.name ∈ used.map ProcInstance.name := names ▸ List.mem_map.mpr ⟨b,(findDecl?_member lookup).1,rfl⟩
-  obtain ⟨i,hi,name⟩ := List.mem_map.mp mem
-  let req := ProcInstance.ofCall n ts (b.decl.params.zip i.types)
-  have actual : Packages.Instances.Requested p i req := ⟨b,name ▸ lookup,n,ts,called,rfl⟩
-  have ready : req ∈ used := by
-    refine cover.closed i hi req ⟨req,actual,?_⟩
-    have absent : p.methods.lookup req.name = none := plain
-    simp [Checked.selectMethod,MethodTable.select,Checked.checkMethodBounds,absent,pure,bind,Except.bind,Except.pure]
-  obtain ⟨d,hit,_⟩ := (cover.resolved _ ready).1
-  exact ⟨d,hit⟩
-
 theorem reused_source (published : Published p) (ran : sourceGraph? p all = .ok (some graph))
     (workers : Workers graph roots) (mem : b ∈ graph.procs) (impl : body b) : WorkerSource graph b := by
   obtain ⟨unchanged,_,_,old⟩ := sourceGraphWith_results ran
@@ -46,7 +31,7 @@ theorem reused_source (published : Published p) (ran : sourceGraph? p all = .ok 
   obtain ⟨ok,entire⟩ := old b mem
   obtain ⟨ts,inv⟩ := invoked impl entire site
   have noMethod : graph.methods.lookup n = none := method ▸ method_absent ok site
-  obtain ⟨d,hit⟩ := retained_call workers (lookup b mem) inv noMethod
+  obtain ⟨d,hit⟩ := Packages.Preparation.retained_call workers (lookup b mem) inv noMethod
   exact ⟨by rw [hit]; rfl,by simp [noMethod]⟩
 
 theorem reused_inferred (published : Published p) (ran : sourceGraph? p all = .ok (some graph))
