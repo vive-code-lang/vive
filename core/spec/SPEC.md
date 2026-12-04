@@ -1190,19 +1190,25 @@ storage-target = GENERIC-NAME | NAME, ".", storage-target
                | NAME, "<", storage-target, { ",", storage-target }, ">" ;
 storage-index = NAME | WORD-LITERAL ;
 storage-window = NAME, "[", storage-index, ",", storage-index, "]" ;
-storage-operand = storage-index | storage-window | QUOTED-BYTES | frame-ref | CUT-CAPABILITY ;
+storage-projection = NAME, ".", NAME, { ".", NAME } ;
+storage-operand = storage-projection | storage-index | storage-window | QUOTED-BYTES | frame-ref | CUT-CAPABILITY ;
 storage-argument = storage-operand | storage-index, "=>", NAME ;
 storage-cut = "-" | storage-argument, { storage-argument } ;
 storage-direct = ( "call" | "call.isolated" | "call.permit[", [ permit, { ",", permit } ], "]" ),
                  storage-target, [ [ "with" ], storage-cut ] ;
 storage-child = ( "split.call" | "edit.call" ), storage-target, NAME, storage-index, { storage-operand }
               | "ranges.call", storage-target, NAME, storage-index, storage-index, storage-index, storage-index, { storage-operand } ;
-storage-workers = "parallel", storage-target, { NAME }, "|", storage-target, { NAME },
+storage-workers = "parallel", storage-target, { storage-operand }, "|", storage-target, { storage-operand },
                   "->", LABEL, LABEL, LABEL, LABEL, LABEL ;
+storage-branch = NAME, { NAME }, "->", LABEL ;
+storage-branches = storage-branch, { "|", storage-branch } ;
+storage-match = "match", NAME, storage-branches ;
+storage-match-call = "match", "call", storage-target, { storage-operand }, [ "else", LABEL ], "with", storage-branches ;
+storage-return = "return", NAME, NAME, { storage-operand } ;
 storage-call = ( storage-direct | storage-child ), [ edges ]
              | "tail", storage-target, [ [ "with" ], storage-cut ]
              | "fork", storage-target, storage-target, "with", cut, "->", LABEL, LABEL
-             | storage-workers ;
+             | storage-workers | storage-match | storage-match-call | storage-return ;
 ```
 
 `GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. The dotted prefix in `slice.Row` constructs `slice<Row>` and can also occur within a type argument. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource header may start with `resource`, `private resource` or `mobile resource`. In all three forms, the defining module controls packing and unpacking. An opaque host type uses the complete header `opaque NAME`. [Resource declarations](../tests/integration/private_resource_headers/provider.vive) · [Nominal declaration parser](../Vive/Frontend/Nominal.lean)
