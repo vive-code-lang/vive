@@ -75,31 +75,48 @@ def reduce (pick : Control → Option Bool) : Tree → Tree
 
 /-- The selected and original trees produce exactly the same lines
     when all remaining conditions are evaluated on the real target. -/
-theorem visible (t : Tree) (cfg : Settings) (defs : Defines) :
-    active cfg defs (reduce (Control.pick (Speed.enabled defs)) t) = active cfg defs t := by
+theorem preserved (t : Tree) (pick : Control → Option Bool)
+    (sound : ∀ k take, pick k = some take → k.evaluate cfg defs = some take) :
+    active cfg defs (reduce pick t) = active cfg defs t := by
   induction t with
   | empty | line => rfl
   | append _ _ ih ih' => simp only [reduce,active,ih,ih']
   | when key a ih =>
-    cases h : key.test_.pick (Speed.enabled defs) with
+    cases h : pick key.test_ with
     | none => simp only [reduce,h,active,ih]
     | some b =>
-      have truth := Control.valid (cfg := cfg) h
+      have truth := sound _ _ h
       cases b <;> simp [reduce,h,active,truth,ih]
   | choice key a b ih ih' =>
-    cases h : key.test_.pick (Speed.enabled defs) with
+    cases h : pick key.test_ with
     | none => simp only [reduce,h,active,ih,ih']
     | some v =>
-      have truth := Control.valid (cfg := cfg) h
+      have truth := sound _ _ h
       cases v <;> simp [reduce,h,active,truth,ih,ih']
 
-def relevant (s : String) :=
-  s.contains '#' && (s.splitOn "\n").any fun line => ((control line).bind (Control.pick false)).isSome
+theorem visible (t : Tree) (cfg : Settings) (defs : Defines) :
+    active cfg defs (reduce (Control.pick (Speed.enabled defs)) t) = active cfg defs t :=
+  preserved t _ (fun _ _ h => Control.valid h)
 
-def applyWith (pick : Control → Option Bool) (s : String) : Option String :=
-  if relevant s then
+def relevantWith (pick : Control → Option Bool) (s : String) :=
+  s.contains '#' && (s.splitOn "\n").any fun line => ((control line).bind pick).isSome
+
+def relevant := relevantWith (Control.pick false)
+
+def applyIf (need : String → Bool) (pick : Control → Option Bool) (s : String) : Option String :=
+  if need s then
     (readWith grammar (s.splitOn "\n")).map fun t => String.intercalate "\n" (reduce pick t.val).lines
   else some s
+
+theorem parsed (hit : applyIf need pick text = some output) : output = text ∨
+    ∃ t : Tree, t.lines = text.splitOn "\n" ∧ String.intercalate "\n" (reduce pick t).lines = output := by
+  unfold applyIf at hit
+  split at hit
+  · obtain ⟨tree,_,eq⟩ := Option.map_eq_some'.mp hit
+    exact .inr ⟨tree.val,tree.property,eq⟩
+  · exact .inl (Option.some.inj hit.symm)
+
+def applyWith := applyIf relevant
 
 def select (fast : Bool) := applyWith (Control.pick fast)
 
@@ -107,11 +124,9 @@ theorem body (hit : select fast text = some output) : output = text ∨
     ∃ t : Tree, t.lines = text.splitOn "\n" ∧
       String.intercalate "\n" (reduce (Control.pick fast) t).lines = output ∧
       ∀ cfg defs, Speed.enabled defs = fast → active cfg defs (reduce (Control.pick fast) t) = active cfg defs t := by
-  unfold select applyWith at hit
-  split at hit
-  · obtain ⟨tree,_,eq⟩ := Option.map_eq_some'.mp hit
-    exact .inr ⟨tree.val,tree.property,eq,fun cfg defs h => h ▸ visible tree.val cfg defs⟩
-  · exact .inl (Option.some.inj hit.symm)
+  rcases parsed hit with same | ⟨tree,source_,output_⟩
+  · exact .inl same
+  · exact .inr ⟨tree,source_,output_,fun cfg defs h => h ▸ visible tree cfg defs⟩
 
 /-- Evaluate the selected directives directly using the definitions
     and builtin queries supplied to the runtime-header reader. -/
