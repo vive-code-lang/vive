@@ -43,6 +43,7 @@ theorem wide_word (x : UInt64) : Normal wide x := by
     nested ranges agree at each matching pair of indices. -/
 structure Segment (t : ObjectShape) (p : C.Objects.Machine.Loan) (xs : Subarray Value) : Prop where
   length : p.length = xs.size
+  bound : sized t p.length
   fits : p.off + p.length*t.layout.size ≤ p.captured.size
   members : ∀ i, i < p.length → ∃ val, xs[i]? = some val ∧ Packed p.captured t (p.off+i*t.layout.size) val
 
@@ -56,7 +57,7 @@ inductive Holds (as : List Nat) (base : Bases) (m : Memory) : Kind → Value →
   | packed {t : ObjectShape} {data : ByteArray} (width : data.size = t.layout.size) (form : Packed data t 0 v) :
       Holds as base m (.object t) v (.inline data)
   | empty {xs : Subarray Value} (nil : xs.size = 0) : Holds as base m (.slice t) (.slice xs.array xs.start xs.stop) .emptySlice
-  | slice (image : Segment t p xs) : Holds as base m (.slice t) (.slice xs.array xs.start xs.stop) (.loan p)
+  | slice (image : Segment t p xs) (nonempty : p.length ≠ 0) : Holds as base m (.slice t) (.slice xs.array xs.start xs.stop) (.loan p)
   | loan {t : ObjectShape} {l : C.Objects.Machine.Loan} (extent : l.off+t.layout.size ≤ l.captured.size) (form : Packed l.captured t l.off v) :
       Holds as base m (.reference t) (.reference v) (.loan l)
 
@@ -87,7 +88,7 @@ theorem after (h : Store n count ctx bases m s c) : Store n count ctx bases (rew
   | view d => exact .view d.after
   | packed width w => exact .packed width w
   | empty z => exact .empty z
-  | slice h => exact .slice h
+  | slice h live => exact .slice h live
   | loan extent w => exact .loan extent w
 
 theorem updated (h : Store n count ctx bases m s c) (bound : i < n) (item : Holds ctx.alignments bases m (ctx.kind i) x y) :

@@ -26,6 +26,7 @@ import ViveProofs.CoreSyntax.Refusal.Graph
 import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
 import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
+import ViveProofs.CoreSyntax.StorageOp
 import ViveProofs.CoreSyntax.Composition.Prepared
 import ViveProofs.CoreSyntax.Composition.SurfaceRegion.Retained
 import ViveProofs.CoreSyntax.Ebnf.Invocation.Indexed
@@ -226,6 +227,14 @@ terminals require S0 `block` or `frame-block` derivations from
 the captured code. `retained_frame` identifies the exact array
 of tokens in a retained source frame and equates the grammar
 query with a derivation over that array at the original line.
+
+`StorageOp.Buffer.resolve_iff` characterizes the 16 direct buffer
+instructions with their exact typed slots, word operands and IR
+constructors. `checked_iff` connects every `buffer.` opcode to the
+top-level resolver, including the element permissions for bulk
+transfers. `syntax_iff` derives the live grammar for each accepted
+instruction when its resolved slot names are physical places.
+`StorageOp.Names.ofProc` supplies this premise from a declaration.
 
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
