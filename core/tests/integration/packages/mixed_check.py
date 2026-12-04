@@ -284,7 +284,8 @@ codes(Labels) {
 private fn keys<T>(row:ref<Sizes<T>>) -> result:word
   n = 0
   static for f in [Large, Small]
-    n = 100 * n + kind_decode(nameof(row.f))?
+    label = nameof(row.f)
+    n = 100 * n + kind_decode(label)?
   return n
 fn reported() -> value:word
   sizes = Sizes<word>(0,0)

@@ -448,7 +448,7 @@ private def fieldSpelling (site : Token) (arg : Expr) : Compile String := do
   let s ← get
   let some ty := s.types[s.bindings.getD root.text root.text]? | problem root "unknown record place"
   if let .error why := s.shapes.project ty fields then problem last why
-  return "\"" ++ last.text ++ "\""
+  return last.text
 
 private structure IndexedStep where
   index : Expr
@@ -566,9 +566,9 @@ partial def bindingType (e : Expr) : Compile String := do
       if ← isFixedInteger other then return other
       if ty == "f32" || other == "f32" then return "f32"
       if ty == "f64" || other == "f64" then return "f64"
-  | .call t args =>
+  | .call t _ =>
     let target ← callTarget t.text
-    if args.size == 2 && (← intrinsicName {t with text := target}) then return "bytes"
+    if ← intrinsicName {t with text := target} then return "bytes"
     if ← integerConstructor target then return target
     if let some (ty,_) := constructorType? (← get).shapes (← get).calls.nominals t.text none then return ty
   | .unary op arg =>
@@ -953,10 +953,11 @@ mutual
               return ← writeBytes t root pos src dest
       let t := {t with text := ← callTarget t.text}
       if ← intrinsicName t then
-        if args.size == 1 then return ← assignSlot t.toSite dest (← fieldSpelling t args[0]!)
+        if args.size == 1 then return ← literalName t.toSite (← fieldSpelling t args[0]!) dest
         if args.size == 2 then
           let .name book := args[0]! | problem t "nameof expects a code family and its numeric value"
           return ← codeSpelling t book (← word args[1]!) dest
+        problem t "nameof expects a field or a code family and its numeric value"
       let builtin := ["min","max","clz","ctz","sext","sar","mulhi"].contains t.text ||
         (Core.IR.LaneOp.parse? t.text).isSome
       if (← get).logical.isSome && builtin && !(← hasCall t.text) then

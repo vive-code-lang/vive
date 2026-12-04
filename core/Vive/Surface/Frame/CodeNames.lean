@@ -3,6 +3,13 @@ import Vive.Surface.Frame.Parser
 
 namespace Vive.Surface.Frame
 
+/-- A literal actual needs no slot. A local binding borrows the same bytes. -/
+def literalName (site : Site) (name : String) (dest : Option String) : Compile String := do
+  let bytes := "\"" ++ name ++ "\""
+  let some dst := dest | return bytes
+  emit site ["bytes.window",dst,bytes,"0",toString name.utf8ByteSize,"?"]
+  return dst
+
 private def packedWords (values : Array Nat) : String := Id.run do
   let mut out := "\""
   for n in values do
@@ -51,12 +58,12 @@ private def position (s : Site) (keys : Array Nat) (tag : String) : Compile Stri
     The extra final offset gives the length of the last spelling. -/
 def codeSpelling (site book : Token) (tag : String) (dest : Option String) : Compile String := do
   let some g := (← get).codes.group? book.text | problem book s!"unknown code family '{book.text}'"
-  let dst ← if let some d := dest then pure d else freshSlot "bytes"
   let s := site.toSite
   if let some n := tag.toNat? then
-    if let some (name,_) := g.members.find? (·.2 == n) then
-      emit s ["bytes.window",dst,"\"" ++ name ++ "\"","0",toString name.utf8ByteSize,"?"]
-      return dst
+    let direct := g.members[n]?.filter (·.2 == n)
+    if let some (name,_) := direct <|> g.members.find? (·.2 == n) then
+      return ← literalName s name dest
+  let dst ← if let some d := dest then pure d else freshSlot "bytes"
   let sorted := g.members.qsort (·.2 < ·.2)
   let pos ← position s (sorted.map Prod.snd) tag
   let mut labels := ""
