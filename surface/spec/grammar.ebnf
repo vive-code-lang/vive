@@ -87,7 +87,9 @@ family-row = family-constant | "(", family-constant, { ",", family-constant }, "
 (* In template bodies the pieces of an interpolated name are adjacent.
    Each braced parameter supplies its spelling before name resolution. *)
 family-name = [ code-name ], "{", CORE-NAME, "}", { code-name | INT | "{", CORE-NAME, "}" } ;
-family-symbol = ( code-name | family-name ), { ".", ( IDENT | family-name ) }, [ ":", ":", ( code-name | family-name | "*" ) ] ;
+family-symbol = ( code-name | family-name ), { ".", ( IDENT | family-name ) },
+                ( ":", ":", ( code-name | family-name | "*" )
+                | { "[", ( code-name | INT ), "]", { ".", ( IDENT | family-name ) } } ) ;
 family-constant = family-symbol | INT | FLOAT | BYTE-STRING ;
 value-program = "module", path, ";", { import-decl }, { declaration } ;
 (* Package interfaces and implementation files accept these additional declarations. *)

@@ -20,7 +20,25 @@ private theorem name (valid : Schema g) (id : Vive.Identifier.valid (token s).te
   · have form : Syntax g ident s (advance s) := Syntax.ident (by simp [validName,id,kw])
     exact form.grant (valid.cells _ _ (by simp [values]))
 
-private theorem reference (valid : Schema g) (stem : Syntax g symbol s u) (q : Qualified key u v t) :
+private theorem selections (h : Indices stem s v t) (valid : Schema g) (input : Input s) :
+    Syntax g (many selection) s t := by
+  induction h with
+  | done last =>
+    simp [IndexStep] at last
+    obtain ⟨_,_,rfl⟩ := last
+    exact .none
+  | more next _ ih =>
+    simp [IndexStep] at next
+    obtain ⟨mark,index,close,_,fields,_⟩ := next
+    have pos : Syntax g (.alt word (.token "INT")) _ _ :=
+      match index with
+      | .inl id => (name valid id).left
+      | .inr n => by apply Syntax.right; exact Syntax.lexical n
+    have start := input.advance.advance.advance
+    exact ((Syntax.literal mark).seq (pos.seq ((Syntax.literal close).seq
+      (fields.grammar start.plain)))).more (ih (start.span fields.span))
+
+private theorem reference (valid : Schema g) (input : Input u) (stem : Syntax g symbol s u) (q : Qualified key u v t) :
     Syntax g (ref "family-symbol") s t := by
   unfold Qualified at q
   split at q
@@ -32,8 +50,7 @@ private theorem reference (valid : Schema g) (stem : Syntax g symbol s u) (q : Q
     · have form := stem.seq ((Syntax.literal mark).seq ((Syntax.literal colon).seq (name valid id)))
       exact form.grant (valid.cells _ (qualified word) (by simp [values]))
   next =>
-    rw [←q.2]
-    exact stem.grant (valid.cells _ _ (by simp [values]))
+    exact (stem.seq (selections q valid input)).grant (valid.cells _ _ (by simp [values]))
 
 theorem value (valid : Schema g) (input : Input s) (h : Value s v t) : Syntax g cell s t := by
   have atom := input.at_ (t:=s) rfl
@@ -45,7 +62,7 @@ theorem value (valid : Schema g) (input : Input s) (h : Value s v t) : Syntax g 
   next id =>
     obtain ⟨xs,u,fields,member⟩ := h
     have key := (name valid id).seq (fields.grammar input.plain.advance)
-    exact (reference valid key member).grant (valid.cells _ _ (by simp [values]))
+    exact (reference valid (input.advance.span fields.span) key member).grant (valid.cells _ _ (by simp [values]))
   next =>
     rw [←h.2.2]
     rcases atom.number h.1 with n | f

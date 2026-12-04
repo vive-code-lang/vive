@@ -13,6 +13,17 @@ structure Family where
 
 namespace Family
 
+/-- An indexed place is substituted as written. Each use resolves the
+    index in its own expression context. -/
+def indices (stem : String) : Parse String := do
+  let mut path := stem
+  while ← accept "[" do
+    let i ← take
+    unless Identifier.valid i.text do discard (number i)
+    expect "]"
+    path ← referenceFields (path ++ "[" ++ i.text ++ "]")
+  return path
+
 def qualified (symbol : String) : Parse String := do
   if ← accept ":" then
     expect ":"
@@ -20,7 +31,7 @@ def qualified (symbol : String) : Parse String := do
     unless member.text == "*" || Identifier.valid member.text do
       syntaxError member "expected a code member name or '*'"
     return symbol ++ "::" ++ member.text
-  return symbol
+  indices symbol
 
 def value : Parse String := do
   let t ← take

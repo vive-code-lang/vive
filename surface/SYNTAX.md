@@ -107,6 +107,12 @@ record Cursor repr C
 The [record sorting example](../core/tests/integration/object_views/access.vive)
 uses an `order` group followed by a separate field.
 
+A [statement fragment](spec/SPEC.md#expand-declarations-at-compile-time)
+can use the same algorithm on a record and an indexed row. For example,
+`expand Count(total)` and `expand Count(rows[i])` substitute the selected
+place wherever the fragment uses its parameter. Each use reads the
+current index.
+
 For [named integer codes](spec/SPEC.md#share-named-integer-codes), use
 `tag in Event::[Start, Stop]` to select members or `columns event:u8<Event>`
 to name the family once for a column of bare member names.

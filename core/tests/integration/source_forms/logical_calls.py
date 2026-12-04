@@ -291,8 +291,10 @@ fn caller(x) -> packed acc accepted
         work = Path(directory)
         (work / "walk.vive").write_text("""fragment Next(position)
   position +%= 1
-fragment Read(source, position, output)
-  output = source[position]
+fragment Read(cell, position, one, two)
+  one = cell
+  expand Next(position)
+  two = cell
   expand Next(position)
 """)
         fn = export(work, """import walk.vive
@@ -300,8 +302,7 @@ places: word
 fn caller(src:bytes) -> first second cursor
   first, second, cursor = 91, 92, 0
   on fail goto done
-  expand Read(src, cursor, first)
-  expand Read(src, cursor, second)
+  expand Read(src[cursor], cursor, first, second)
   done:
 """, [BYTE, c.c_size_t])
         data = (c.c_uint8 * 2)(3, 7)
