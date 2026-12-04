@@ -3,7 +3,7 @@ import ViveProofs.Typing.Producer.Calls
 import ViveProofs.Typing.Producer.Protocol
 import ViveProofs.Typing.Producer.CallArity
 import ViveProofs.Typing.Producer.SharedInputs
-import ViveProofs.Typing.Producer.PermissionProjection
+import ViveProofs.Typing.Producer.IssuedProjection
 import ViveProofs.Typing.Producer.Headers
 import ViveProofs.Typing.Producer.Source
 import ViveProofs.Typing.Producer.Selected

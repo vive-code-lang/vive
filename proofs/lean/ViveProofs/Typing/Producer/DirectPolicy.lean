@@ -19,6 +19,17 @@ def PrimitiveUses (p : Checked) (plan : CallFrame.Plan) :=
   ∀ q ∈ p.procs, body q → ∀ pc op y no, ProcFlow.Visited q.code pc → q.code[pc]? = some (.step op y no) →
     Primitive (env p q.decl plan) op
 
+theorem produced_primitives {o : Admission.Origin} (ok : o.Produces input mode excluded p) (plan) : PrimitiveUses p plan := by
+  intro q mem _ pc op y z _ hit
+  by_cases plain : Check.OperandScope.delayed op = false
+  · exact .inr (.inr (.inr (fun _ claim => produced_permissions ok mem hit plain claim)))
+  unfold Check.OperandScope.delayed at plain
+  split at plain
+  · exact .inr (.inr (.inl ⟨_,_,_,_,rfl⟩))
+  · exact .inl ⟨_,rfl⟩
+  · exact .inr (.inl ⟨_,rfl⟩)
+  contradiction
+
 theorem Bodies.scheduled {n : Notes} (bodies : Bodies p n.plan) (ctx : Contexts p n.plan p.procs n.frames)
     (unique : (p.procs.map (·.decl.name)).Nodup) (member : q ∈ p.procs) (impl : body q)
     (active : n.active q.decl.name pc) (read_ : q.code[pc]? = some ins) : ∃ pt, Local (env p q.decl n.plan) pt ins := by
@@ -138,19 +149,21 @@ theorem check_policy_direct {n : Notes} (checked : Vive.Core.check raw = .ok p) 
 
 theorem check_certified_policy (checked : Vive.Core.check raw = .ok p) (mono : Reference.Typed.Monomorphic p)
     (methods : p.methods = []) (external : Requirements.External p)
-    (uses_ : PrimitiveUses p (CallFrame.infer p)) (sites : ∀ q ∈ p.procs, body q → InspectedBody p q (CallFrame.infer p))
+    (sites : ∀ q ∈ p.procs, body q → Storage p q)
     (entry : p.findProc? root = some q) (impl : body q) :
     (∃ n, WellTyped p root n) ∧ (certify p root).isOk := by
   let plan := CallFrame.infer p
   have header : ∀ d ∈ p.procs, Signature (env p d.decl plan) := fun d m => check_signatures checked d m plan
   have plain : Admission.Ordinary p := ⟨methods,Signature.logical header mono⟩
+  obtain ⟨_,src⟩ := check_bodies checked
+  have uses_ := produced_primitives src plan
   cases run : Requirements.needsInference p with
-  | true => exact check_certified_active checked mono plain run external sites entry impl
+  | true => exact check_certified_active checked mono plain run external (fun d m b => (sites d m b).inspected) entry impl
   | false =>
     have had := check_published checked
     have nominal := admitted_nominal checked
     have bodies : Bodies p plan := fun d m b => had.recognized m b
-      ⟨sites _ m b,.inr (.inr ⟨header d m,nominal.fields⟩),direct_positions checked run external uses_ m b⟩
+      ⟨(sites _ m b).inspected,.inr (.inr ⟨header d m,nominal.fields⟩),direct_positions checked run external uses_ m b⟩
     obtain ⟨table,ctx⟩ := bodies.contexts
     let seed : Notes := {plan,frames := table}
     obtain ⟨s,ran⟩ := Faults.terminates p seed

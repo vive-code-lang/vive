@@ -34,20 +34,19 @@ theorem inferred (r : Requirements.Inference p [] seeds table)
 theorem direct {o : Admission.Origin} (src : o.Produces raw mode excluded p)
     (off : Requirements.needsInference p = false) (nom : Typing.Nominals.Admitted p.records)
     (fields : ∀ r ∈ p.records, Nominal p.records r) (hd : ∀ q ∈ p.procs, Requirements.Header p.records q)
-    (types : Images.Signatures p) (prim : ∀ plan, PrimitiveUses p plan) : Rights p names := by
+    (types : Images.Signatures p) : Rights p names := by
   refine ⟨fun _ _ m _ h => src.declaration_permits off hd m h,?_,?_⟩
   · intro plan q m b pc op y z live hit
-    exact Primitive.copies nom (prim plan q m b pc op y z live hit) (fun _ _ _ _ => Requirements.disabled_call off (fun c mc => types c mc plan))
+    exact Primitive.copies nom (produced_primitives src plan q m b pc op y z live hit) (fun _ _ _ _ => Requirements.disabled_call off (fun c mc => types c mc plan))
   intro n _ q mem impl pc ins _ visit hit pt loc
   apply primitive_duties _ n q pc (Requirements.disposal off nom fields (types _ mem n.plan) mem)
   rintro op y z rfl
   refine ⟨fun same => Requirements.no_gate off mem (same ▸ hit),?_⟩
-  exact Primitive.valid off nom fields (hd q mem) (fun d m => types d m n.plan) mem loc (prim _ _ mem impl _ _ _ _ visit hit)
+  exact Primitive.valid off nom fields (hd q mem) (fun d m => types d m n.plan) mem loc (produced_primitives src _ _ mem impl _ _ _ _ visit hit)
 
 def Certified (p : Checked) := ∃ names, p.faultingProcs = .ok names ∧ Rights p names
 
-theorem checked (accepted : Vive.Core.check raw = .ok p) (plain : Admission.Ordinary p) (ext : Requirements.External p)
-    (prim : ∀ plan, PrimitiveUses p plan) : Certified p := by
+theorem checked (accepted : Vive.Core.check raw = .ok p) (plain : Admission.Ordinary p) (ext : Requirements.External p) : Certified p := by
   obtain ⟨_,source⟩ := check_bodies accepted
   have nom := check_nominals accepted
   have sig := check_signatures accepted
@@ -58,11 +57,11 @@ theorem checked (accepted : Vive.Core.check raw = .ok p) (plain : Admission.Ordi
     exact ⟨_,supplied.report.1,inferred supplied plain.1 nom hd sig⟩
   | false =>
     obtain ⟨_,run,_⟩ := Protocol.admitted accepted plain
-    exact ⟨_,run,direct source active nom (admitted_nominal accepted).fields hd sig prim⟩
+    exact ⟨_,run,direct source active nom (admitted_nominal accepted).fields hd sig⟩
 
 theorem rechecked {image : KeyLower.ConcreteImage} (accepted : image.recheck = .ok p)
     (plain : Admission.Ordinary p) (ext : Requirements.External p) (receipt : Protocol.Receipt p)
-    (sig : Images.Signatures p) (prim : ∀ plan, PrimitiveUses p plan) : Certified p := by
+    (sig : Images.Signatures p) : Certified p := by
   obtain ⟨_,source⟩ := image.recheck_bodies accepted
   have nom := image.recheck_nominals accepted
   have hd := ext.headers source
@@ -72,7 +71,7 @@ theorem rechecked {image : KeyLower.ConcreteImage} (accepted : image.recheck = .
     exact ⟨_,supplied.report.1,inferred supplied plain.1 nom hd sig⟩
   | false =>
     obtain ⟨_,run,_⟩ := receipt
-    exact ⟨_,run,direct source active nom (rechecked_nominal accepted).fields hd sig prim⟩
+    exact ⟨_,run,direct source active nom (rechecked_nominal accepted).fields hd sig⟩
 
 end PermissionProjection
 
