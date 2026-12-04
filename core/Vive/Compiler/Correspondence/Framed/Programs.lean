@@ -141,12 +141,14 @@ def Context.workerName (ctx : Context) (kind suffix : String) : Surface.Frame.Wo
 
 /-- Repeated uses of a path or ambient operation name one worker.
     The ordinal is shared with later local function declarations. -/
-def intern (kind suffix : String) : Read (Surface.Frame.WorkerName × Bool) := do
-  let key := (kind,suffix)
+def internAs (kind suffix identity : String) : Read (Surface.Frame.WorkerName × Bool) := do
+  let key := (kind,identity)
   if let some w := (← get).generated[key]? then return (w,false)
   let w := (← read).workerName kind suffix
   modify fun s => {s with generated := s.generated.insert key w, helperCount := s.helperCount+1}
   return (w,true)
+
+def intern (kind suffix : String) := internAs kind suffix suffix
 
 def syntaxContext : Read SyntaxContext := do
   let c ← read

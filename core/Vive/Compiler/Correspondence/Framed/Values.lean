@@ -56,7 +56,7 @@ private def application (token : Token) (args : List Input) (expected dst : Opti
   if intrinsic ctx target then
     return ← builtin token.toSite target (← inputWords args) dst
   let some callee ← callee? token | construct token.toSite target args expected dst
-  match ← callee.bind args (dst.map (fun n => [.place n])) expected with
+  match ← callee.apply args (dst.map (fun n => [.place n])) expected with
   | [out] => return out
   | [] => return ""
   | _ => throw "expected one call result"
@@ -72,7 +72,7 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) : Term :=
   else
     let word? := fun (dst : Option String) => do
       let some callee ← callee? t | return none
-      let [out] ← callee.bind inputs (dst.map (fun n => [.word n])) | throw "expected one call result"
+      let [out] ← callee.apply inputs (dst.map (fun n => [.word n])) | throw "expected one call result"
       return some out
     {scalar e (application t inputs none) with
       produce? := some ⟨fun expected => application t inputs expected none,word?⟩}
@@ -147,7 +147,10 @@ def term (e : Expr) : Term :=
   | .unary t arg =>
     let input := term arg
     let v := unary e t input
-    if t.text == "edit" then {v with window? := input.window?, sequence? := some (sequencePlace arg input.coordinates)} else v
+    if t.text == "edit" then
+      {v with window? := input.window?, sequence? := some (sequencePlace arg input.coordinates),
+              coordinate? := input.coordinates[0]?.map Input.word}
+    else v
   | .binary t lhs rhs => binary e t (term lhs) (term rhs)
   | .call t args => invokeTerm e t (args.map term).toList
   | _ => scalar e fun _ => throw s!"unsupported value at line {e.site.line}"
@@ -178,7 +181,7 @@ def applyCall? (e : Expr) (dest : Option (List Destination)) : Read Bool := do
   let some (token, args) := invocation e | return false
   let some callee ← callee? token | return false
   let given := args.toList.map fun e => (term e).toInput
-  discard <| callee.bind given dest
+  discard <| callee.apply given dest
   return true
 
 theorem term_written (e : Expr) : (term e).term = e := by

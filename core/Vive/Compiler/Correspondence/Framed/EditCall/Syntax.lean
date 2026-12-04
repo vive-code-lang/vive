@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.Phrases
+import Vive.Compiler.Correspondence.Framed.EditCall.Relay
 import Vive.Compiler.Correspondence.Framed.Places
 import Vive.Compiler.Correspondence.Framed.Names
 
@@ -25,6 +25,7 @@ structure Plan where
   extra : Extra written
   scope : Names
   key : String
+  relay? : Option {r : Relay // r.written.toSite = site ∧ r.at root pos} := none
 
 def Plan.owner (x : Plan) := x.scope.argument x.root
 def Plan.index (x : Plan) := x.scope.argument x.pos

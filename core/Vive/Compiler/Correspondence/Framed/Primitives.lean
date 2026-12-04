@@ -131,7 +131,7 @@ private def callbackPlan (c : Context) (more : String → String → (xs : List 
     let args ← more target store state
     let names := (← get).scope.names
     let key ← checkpoint site
-    return ⟨⟨site,op,handler,target,store,index,state,h,args,names,key⟩,rfl,rfl,rfl⟩
+    return ⟨⟨site,op,handler,target,store,index,state,h,args,names,key,none⟩,rfl,rfl,rfl⟩
   | _ => throw "missing resident edit arguments"
 
 private def issueEditor (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do

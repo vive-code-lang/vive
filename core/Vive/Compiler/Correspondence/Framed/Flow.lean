@@ -257,5 +257,20 @@ theorem readProgram_resident (made : readProgram s origin = .ok p)
   simp only [HasOrigin,generated,loc,Option.map_some,Option.getD_some] at member
   exact ⟨outer,scope,body,prog,loc,member,source.parsed,source.targetAt,path_coordinates source.located⟩
 
+/-- Each projected formal comes from an indexed edit in the expanded
+    invocation. Its handler belongs to the enclosing lexical scope. -/
+theorem readProgram_relay (made : readProgram s origin = .ok p)
+    (generated : p.origin = .relay call) (part : (field,path) ∈ EditCall.paths call.inputs) :
+    ∃ flow scope slot marker, readFlow s = .ok flow ∧ meaning s origin flow = .ok p ∧
+      scopeAt flow p.scopePath = some scope ∧
+      (sites scope).mentions call.written.toSite ∧
+      slot.formal = field ∧ marker.text = "edit" ∧
+      (slot,Surface.Expr.unary marker path.rebuild) ∈ call.inputs.inputs.zip call.inputs.expanded := by
+  obtain ⟨outer,body,prog,complete⟩ := readProgram_lexical made
+  obtain ⟨scope,loc,_⟩ := complete.atScope
+  have member := complete.2
+  simp only [HasOrigin,generated,loc,Option.map_some,Option.getD_some] at member
+  obtain ⟨slot,op,named,edit,at_⟩ := EditCall.paths_written part
+  exact ⟨outer,scope,slot,op,body,prog,loc,member,named,edit,at_⟩
 
 end Vive.Compiler.Correspondence.Framed

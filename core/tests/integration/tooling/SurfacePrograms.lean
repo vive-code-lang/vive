@@ -470,7 +470,7 @@ pub fn put(edit groups:buffer<Cell>, index:word) -> out:word {
   let input ← Source.load "tests/integration/objects/storage.vive"
   let buffers ← IO.ofExcept (Compiler.fromFiles input)
   let catalog := fileCatalog input buffers
-  framedEdits catalog buffers [("set_item", "17", "18")]
+  framedEdits catalog buffers [("set_item", "17", "18"), ("edit_buffer", "9", "8"), ("write_at", "index", "value")]
   for q in buffers.procs do
     if q.decl.name.startsWith "_exchange_" then
       let .framed body ← IO.ofExcept (catalog.retained q.decl.name) | throw (IO.userError q.decl.name)

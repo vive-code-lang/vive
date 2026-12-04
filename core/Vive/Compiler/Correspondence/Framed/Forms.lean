@@ -32,6 +32,10 @@ structure Sites where
   children : Array (List Flow) := #[]
   headers : Array Phrase := #[]
   statements : Array Phrase := #[]
+  tests : Array Phrase := #[]
+
+abbrev Sites.mentions (s : Sites) (site : Site) :=
+  ∃ phrase ∈ s.statements.toList ++ s.tests.toList ++ s.headers.toList, ∃ t ∈ phrase, t.val.toSite = site
 
 def Sites.exits (s : Sites) := s.statements.filter writtenExit
 
@@ -42,9 +46,12 @@ private def walk : List Flow → Sites → Sites
       | .atom words => {seen with statements := seen.statements.push words}
       | .letFn _ body => {seen with children := seen.children.push body}
       | .each _ header body => walk body {seen with headers := seen.headers.push header}
-      | .choose _ _ yes no => walk no (walk yes seen)
-      | .scope body | .ambient body | .openRecord _ _ body | .arm _ body | .dispatch _ _ body
-      | .repeatBody _ _ body | .loop _ _ body | .retry _ body | .handler _ body => walk body seen
+      | .choose _ test yes no => walk no (walk yes {seen with tests := seen.tests.push test})
+      | .dispatch _ test body | .loop _ test body
+      | .repeatBody _ (.times test) body | .repeatBody _ (.post test) body =>
+        walk body {seen with tests := seen.tests.push test}
+      | .scope body | .ambient body | .openRecord _ _ body | .arm _ body
+      | .retry _ body | .handler _ body => walk body seen
       | _ => seen
     walk fs next
 
@@ -56,7 +63,7 @@ def scopeAt (body : List Flow) : List Nat → Option (List Flow)
 
 def FrameOrigin.sites (from_ : FrameOrigin) (scope : List Flow) : Sites :=
   match from_ with
-  | .adapter _ | .resident .. => {}
+  | .adapter _ | .resident .. | .relay _ => {}
   | _ => Framed.sites scope
 
 abbrev FrameOrigin.headers (o : FrameOrigin) (scope : List Flow) := (o.sites scope).headers
@@ -68,6 +75,7 @@ private def written (o : FrameOrigin) (scope : List Flow) :=
 
 def HasOrigin (body : List Flow) (p : Program) : Prop :=
   match p.origin with
+  | .relay call => (((scopeAt body p.scopePath).map sites).getD {}).mentions call.written.toSite
   | .resident w _ _ =>
     w.header ∈ ((scopeAt body p.scopePath).map (fun scope => (sites scope).statements.toList)).getD []
   | _ => True

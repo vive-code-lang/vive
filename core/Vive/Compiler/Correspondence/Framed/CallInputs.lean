@@ -63,6 +63,7 @@ structure Input where
   produce? : Option Application := none
   sequence? : Option (Read (Option SequencePlace)) := none
   window? : Option WindowRead := none
+  coordinate? : Option (Read String) := none
 
 private def Input.named (t : Token) (key mode : String) : Input :=
   let ref := Expr.name {t with text := key}
@@ -156,7 +157,7 @@ def Callee.Written (c : Callee) (given : List Input) (a : Arguments) :=
 
 /-- Each actual is read before the next operand. Snapshot obligations
     end at the call, after all expression effects and before publication. -/
-private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceScope) : Read {a // c.Written given a ∧ a.scope = scope} := do
+private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceScope) (indexed := false) : Read {a // c.Written given a ∧ a.scope = scope} := do
   match expand : c.arguments given with
   | .error reason => throw reason
   | .ok args =>
@@ -164,8 +165,34 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let mut pending := args.countP fun a => mayWrite a.term
     let mut held : Windows.Saved := {}
     let mut actual := #[]
+    let mut resident := none
     for (f, arg) in fields.zip args do
       if mayWrite arg.term then pending := pending - 1
+      if indexed then
+        if let some path := EditCall.path? arg.term then
+          let [pos] := path.coordinates | throw "expected a single resident subscript"
+          let owner ← name path.receiver
+          let selector := match pos with
+            | .name key => some key.text
+            | .literal _ n => some (toString n)
+            | _ => none
+          let first ← checkpoint pos.site
+          let mut saved := ""
+          if let some (root,key,slot) := resident then
+            unless root == owner && key.isSome && key == selector do throw "different resident selections"
+            saved := slot
+          else
+            request owner .edit
+            let some action := arg.coordinate? | throw "missing resident coordinate"
+            let index ← action
+            saved ← temporary
+            let start := (← get).program.commands.size
+            effect pos.site "set" [saved,index]
+            held := {held with reads := held.reads.push {place := index,saved,start}}
+            resident := some (owner,selector,saved)
+          held := {held with slots := {}}
+          actual := actual.push ⟨f.name,saved,none,first,← checkpoint pos.site,none⟩
+          continue
       let (v, next) ← parameter scope c.signature f arg (pending > 0) held
       actual := actual.push v
       held := next
@@ -180,16 +207,16 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       return ⟨⟨written,inferred,original,forwarded,fields,inputs,h.1,h.2.1,scope,h.2.2⟩,⟨rfl,rfl,rfl⟩,rfl⟩
     else throw s!"input arity of '{c.target.text}'"
 
-def Callee.evaluate (c : Callee) (given : List Input) : Read {a // c.Written given a} := do
+def Callee.evaluate (c : Callee) (given : List Input) (indexed := false) : Read {a // c.Written given a} := do
   let state ← get
   let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
-  let r ← c.evaluateIn given scope
+  let r ← c.evaluateIn given scope indexed
   return ⟨r.val,r.property.1⟩
 
 theorem Callee.evaluate_scope {c : Callee} {given : List Input} {args : {a // c.Written given a}}
-    (found : ((c.evaluate given).run ctx).run start = .ok (args,done)) :
+    (found : ((c.evaluate given indexed).run ctx).run start = .ok (args,done)) :
     args.val.scope = ⟨start.scope.names,start.types,ctx.source.environment.shapes⟩ := by
-  change (((c.evaluateIn given ⟨start.scope.names,start.types,ctx.source.environment.shapes⟩).run ctx).run start >>=
+  change (((c.evaluateIn given ⟨start.scope.names,start.types,ctx.source.environment.shapes⟩ indexed).run ctx).run start >>=
     fun (r,next) => pure (⟨r.val,r.property.1⟩,next)) = .ok (args,done) at found
   obtain ⟨⟨r,_⟩,_,eq⟩ := Core.Result.bind_ok found
   cases eq

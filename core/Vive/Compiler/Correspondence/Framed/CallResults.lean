@@ -27,11 +27,11 @@ def Destination.allocate (d : Destination) (ty : String) : Read String :=
   | .binding key false => ensure key ty
 
 private def instanceFor (sig : Callable) (actual : Bindings) (dest : List Destination)
-    (expected : Option String) : Read Callable := do
+    (expected : Option String) (hints : Bindings) : Read Callable := do
   if sig.typeParams.isEmpty then return sig
   let inputs ← sig.inputs.filterMapM fun f => do
     let place := (actual.lookup f.name).get!
-    let ty := (← typeOf place) <|> if place.front.isDigit then some "word" else none
+    let ty := hints.lookup f.name <|> (← typeOf place) <|> if place.front.isDigit then some "word" else none
     return ty.map (f, ·)
   let results ← (sig.successResults.zip dest).filterMapM fun (f, d) => do
     return (← d.type?).map (f, ·)
@@ -56,8 +56,8 @@ theorem CallFrame.actual (cs : CallFrame) {i : Nat} (formal : cs.signature.frame
   simp [CallFrame.row, formal, CallFrame.slot, found]
 
 private def prepare (sig : Callable) (inputs : Bindings) (outs : Option (List Destination))
-    (expected : Option String) : Read CallFrame := do
-  let callee ← instanceFor sig inputs (outs.getD []) expected
+    (expected : Option String) (hints : Bindings := []) : Read CallFrame := do
+  let callee ← instanceFor sig inputs (outs.getD []) expected hints
   let calls := (← read).calls
   let storage := fun (f : Source.Formal) =>
     calls.resultPlace ((f.type <|> callee.frame.resultType f.name).getD "word")
@@ -208,5 +208,60 @@ theorem Callee.recorded {callee : Callee} (run : ((callee.bind given dest expect
   · exact congrArg Prod.fst (Except.ok.inj eq)
   rw [←arg.property.1,←arg.property.2.1]
   exact arg.val.forwarded
+
+/-- A relay has one ordinary call and a return for each continuation.
+    It has no body-specific locals or independent declarations. -/
+def EditCall.Relay.program (r : EditCall.Relay) (scope : List Nat) : Program :=
+  let site := r.written.toSite
+  let refused := "(ordinary refusal)"
+  {origin := .relay r,scopePath := scope,commands := #[
+    (site,.effect "call" (r.target :: r.arguments) (.otherwise refused)),
+    (site,.finish true),(site,.label refused),(site,.finish false)]}
+
+private def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List Destination))
+    (expected : Option String) : Read (List String) := do
+  let args := (← callee.evaluate given true).val
+  let paths := EditCall.paths args
+  match first : paths.head? with
+  | none => throw "missing indexed edit"
+  | some (field,path) =>
+    let ctx ← read
+    let owner := args.scope.names.place path.receiver
+    let some element := (← typeOf owner).bind ctx.calls.residentType? | throw "missing resident type"
+    let hints ← paths.mapM fun (key,p) => do
+      return (key,← liftM (args.scope.shapes.project element p.selectors.flatten))
+    let frame ← prepare callee.signature args.row dest expected hints
+    let c := frame.signature
+    unless c.logical && c.failureResults.isEmpty && c.successResults.all (!·.live) &&
+        c.inputs.all (fun f => c.mode f != .take && ((paths.lookup f.name).isNone || c.mode f == .edit)) &&
+        !ctx.localCalls.contains callee.target.text do throw "unsupported resident call frame"
+    let mut key := "resident"
+    for _ in c.frame.formals do
+      unless c.frame.formals.any (·.name == key) do break
+      key := key ++ "_"
+    let r : EditCall.Relay := ⟨callee.written,callee.target.text,c,args,key,element⟩
+    let identity := "\n".intercalate (r.target :: r.arguments ++ r.signature.formals.map (fun f => f.type.getD "word"))
+    let suffix := "call_" ++ toString (← get).helperCount
+    let (w,created) ← internAs "exchange" suffix identity
+    if created then
+      modify fun s => {s with workers := s.workers.push (w.declaration,r.program s.program.scopePath)}
+    let site := callee.written.toSite
+    let slot := (args.row.lookup field).get!
+    let ranges := args.inputs.filterMap fun x => x.bounds?.map (x.formal,·)
+    let state := r.kept.map fun f => (ranges.lookup f.name).getD (frame.slot f)
+    let op : Operation := ⟨.infer,"edit.call",w.target :: owner :: slot :: state,none⟩
+    if h : ∀ x ∈ state, x ≠ ".." then
+      let at_ ← checkpoint site
+      let plan : EditCall.Plan := ⟨site,op,w.target,w.target,owner,slot,state,rfl,⟨[],state,.explicit h⟩,{},at_,
+        some ⟨r,rfl,field,path,first,rfl,rfl⟩⟩
+      effect site "edit.call" plan.request .propagate
+      modify fun s => {s with program := {s.program with editors := s.program.editors.push plan}}
+      return (← frame.accepted site).results
+    throw "unexpanded resident forwarding"
+
+def Callee.apply (c : Callee) (given : List Input) (dest : Option (List Destination))
+    (expected : Option String := none) : Read (List String) :=
+  if given.any (fun x => (EditCall.path? x.term).isSome) then c.resident given dest expected
+  else c.bind given dest expected
 
 end Vive.Compiler.Correspondence.Framed

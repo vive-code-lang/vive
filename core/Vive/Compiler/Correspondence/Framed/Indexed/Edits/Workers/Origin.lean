@@ -32,13 +32,21 @@ def editor (s : ResidentSource) (p : Checked) (q : CheckedProc) : Result (PLift 
     return ⟨_,_,_,args,path.property,ran.down⟩
   else throw "different resident editor arguments"
 
+/-- All input columns, including the selected row, survive either
+    return. Only success fills the vacant result columns. -/
+abbrev Retains (r : EditCall.Relay) (q : CheckedProc) :=
+  q.decl.args.map (fun x => (x.name,x.live)) = r.signature.formals.map (fun x => (x.name,x.live)) ∧
+  ∀ x ∈ q.decl.args, q.decl.liveOnExit true x = true ∧ q.decl.liveOnExit false x = x.live
+
 def Recognized (p : Checked) (q : CheckedProc) : FrameOrigin → Prop
   | .resident s .. => Valid s p q
+  | .relay r => Retains r q
   | _ => True
 
 def certify (p : Checked) (q : CheckedProc) : (o : FrameOrigin) → Result (PLift (Recognized p q o))
   | .resident s .. => editor s p q
   | .authored => .ok ⟨True.intro⟩
+  | .relay r => if h : Retains r q then .ok ⟨h⟩ else .error "different resident forwarding frame"
   | .adapter _ => .ok ⟨True.intro⟩
   | .lifted .. => .ok ⟨True.intro⟩
 

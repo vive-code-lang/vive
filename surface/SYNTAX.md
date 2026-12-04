@@ -81,8 +81,11 @@ arguments select fields, repeat the same index name or integer literal.
 The [storage example](../core/tests/integration/objects/storage.vive)
 shows how the caller recovers both edits even when the function refuses.
 In `vive coverage`, `sourceResidentEdit` checks the generated resident
-adapter. The independent `sourceFramed` reader still requires an explicit
-`edit.call` and a named handler to check this call against its source.
+adapter. For a supported indexed call, `sourceFramed` also checks the
+saved index, the ordered field arguments, the selected procedure and
+both exits against the written call. It handles one subscript per
+edited argument and requires the surrounding expressions and all
+reached procedures to have independent readings.
 
 To see the available call forms and live places in a file you're editing, [ask for its signature](BUILDING.md#inspect-a-call). Consult the [procedure reference](spec/SPEC.md#physical-frame-procedures) when writing a logical header, a physical `proc` or a call across those forms.
 
