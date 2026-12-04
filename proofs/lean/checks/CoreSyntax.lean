@@ -4,7 +4,7 @@ import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
 import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
 import ViveProofs.CoreSyntax.Composition.Prepared
-import ViveProofs.CoreSyntax.Ebnf.StorageCall.Projection
+import ViveProofs.CoreSyntax.Ebnf.StorageCall
 import ViveProofs.CoreSyntax.File.Source
 
 open ViveProofs
@@ -62,8 +62,9 @@ run_cmd
   let family ← Vive.Source.load "../../core/spec/examples/storage-layout-family.vive"
   let workers ← IO.ofExcept (reference.readMaps (← IO.ofExcept family.modules))
   if (workers.val.filter (·.byteMap.isSome)).length != 4 then throwError "expected four byte orders"
-  unless decide (CoreSyntax.Ebnf.StorageCall.Schema reference.rules) do
-    throwError "typed window indices must match the maintained grammar"
+  discard <| IO.ofExcept (CoreSyntax.Ebnf.StorageCall.Forms.link reference.rules)
+  unless decide (CoreSyntax.Ebnf.StorageCall.Variant.Linked reference.rules) do
+    throwError "the typed variant branches must match the maintained grammar"
   for call in ["call nested<db.Item<word>> view[pos,n] 1 => result -> joined",
                "match call find_x row.pair.first else refuse with Missing -> none | Present x -> yes",
                "ranges.call visit<T,U> xs 0 cut cut n state -> left right"] do

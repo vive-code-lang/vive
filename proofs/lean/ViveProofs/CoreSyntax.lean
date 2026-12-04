@@ -28,7 +28,7 @@ import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
 import ViveProofs.CoreSyntax.Composition.Prepared
 import ViveProofs.CoreSyntax.Composition.SurfaceRegion.Retained
-import ViveProofs.CoreSyntax.Ebnf.StorageCall.Projection
+import ViveProofs.CoreSyntax.Ebnf.StorageCall
 import ViveProofs.CoreSyntax.Physical
 
 /-!
