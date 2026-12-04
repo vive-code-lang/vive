@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "58232f6b7ce6ea51a213b29e3f30abc251accdf0",
+  "reviewed_commit": "2d8326e3bc06d1c319104226b4b0862d01bbad20",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18676,5 +18676,5 @@
       "path": "core/Vive/Compiler/Correspondence/Framed/EditCall/Relay.lean"
     }
   ],
-  "review_reason": "Reviewed VC-013 for native calls with nested byte rows and variable-size writes. Empty rows cover no bytes. Every nonempty row, including a final unpaired row, is still checked against each write before entry."
+  "review_reason": "Reviewed VC-005 and VC-013. Indexed edits name their private adapters by handler and storage type. This preserves linkage across unrelated edits, the two exit masks and the host ABI."
 }

@@ -6783,3 +6783,5 @@ Interface review at `76932136af1809e96f363a704c6e49bdf00aac6f`: Reviewed VC-004,
 Interface review at `4436a634c8e2ea8a22f7bc4a4b77903af9b8af10`: Reviewed VC-013 across variable-size loans and fixed-size outputs, edited records and stored handles. Both native entry forms check every nested view against every writable range.
 
 Interface review at `58232f6b7ce6ea51a213b29e3f30abc251accdf0`: Reviewed VC-013 for native calls with nested byte rows and variable-size writes. Empty rows cover no bytes. Every nonempty row, including a final unpaired row, is still checked against each write before entry.
+
+Interface review at `2d8326e3bc06d1c319104226b4b0862d01bbad20`: Reviewed VC-005 and VC-013. Indexed edits name their private adapters by handler and storage type. This preserves linkage across unrelated edits, the two exit masks and the host ABI.
