@@ -12,12 +12,15 @@ open Vive.Source (statement)
 open CoreSyntax.Linked (AuthoredWorker PolicySite FileWorker)
 open Call.Forwarding (atLine inputs actual formals)
 
-theorem eligible {w : AuthoredWorker ms v m d p} (shape : Single p) : Eligible p := by
+theorem ordinary (w : AuthoredWorker ms v m d p) : p.byteMap = none ∧ Transport.Ordinary p := by
   obtain ⟨_,h,contract,_,eq⟩ := w.typed.header
   have flags : (Body.header p).byteMap = none ∧ Transport.Ordinary (Body.header p) := by
     rw [eq,contract.result]
     exact ⟨rfl,rfl⟩
-  exact ⟨flags.1,flags.2,shape⟩
+  exact flags
+
+theorem eligible {w : AuthoredWorker ms v m d p} (shape : Single p) : Eligible p :=
+  ⟨(ordinary w).1,(ordinary w).2,shape⟩
 
 theorem direct {w : AuthoredWorker ms v m d p} (site : PolicySite w i ln op target args) :
     Transport.Direct site.emitted := by

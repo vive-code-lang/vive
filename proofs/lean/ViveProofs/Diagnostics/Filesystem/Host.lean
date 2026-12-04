@@ -2,6 +2,7 @@
 import ViveProofs.CoreSyntax.Linked.FileWorker
 import ViveProofs.Diagnostics.Editor.Snapshot.Textual
 import ViveProofs.Diagnostics.Specialization.Restored
+import ViveProofs.CoreSyntax.Policy.Families.Compiler
 
 /-! VC-018. From the host’s public loader and reported fault to the actual source-file bytes. -/
 namespace ViveProofs.Diagnostics.Filesystem
@@ -66,6 +67,26 @@ theorem protocols :
     CoreSyntax.Protocol.admit (select := fun _ text => CoreSyntax.File.standalone text) h.checked (fun _ _ => h.original)
   cases Except.ok.inj config
   exact ⟨ms,out,ordered,front,origins,ok⟩
+
+/-- Every ordinary physical procedure in a captured file has its
+    checked implementation and its original body rows. A limited
+    source row therefore obtains all reviews from
+    `Policy.Families.Implemented.physical`. -/
+theorem policies :
+    ∃ ms out, h.files.modules = .ok ms ∧ Vive.Frontend.declarations ms = .ok out ∧
+      Vive.Core.check out.program = .ok g ∧
+      ∀ key text, (key,text) ∈ h.files.texts → CoreSyntax.File.standalone text →
+        Bytes key text ∧ ∃ m ∈ ms, h.files.moduleAt key text = .ok m ∧
+          ∀ d ∈ m.declarations.toList, CoreSyntax.Linked.Physical d.header.words →
+            ∃ w : CoreSyntax.Policy.Binding.Worker ms out g m d, w.source.origin = key ∧
+              Nonempty (CoreSyntax.Linked.FileWorker text key w.authored) ∧
+              CoreSyntax.Policy.Families.Implemented out.program g w.source := by
+  obtain ⟨ms,ds,mods,decls,checked,workers⟩ := CoreSyntax.Policy.Binding.fromFiles h.checked
+  refine ⟨ms,ds,mods,decls,checked,fun key text mem format => ?_⟩
+  obtain ⟨m,member,here,every⟩ := workers key text mem (h.original mem format)
+  refine ⟨h.bytes mem,m,member,here,fun d contains physical => ?_⟩
+  obtain ⟨w,origin,site⟩ := every d contains physical
+  exact ⟨w,origin,site,CoreSyntax.Policy.Families.checked w checked⟩
 
 theorem document (src : Specialization.Capture h.files site) (chosen : src.snapshot = h.files) :
     Bytes src.path src.text ∧ (CoreSyntax.File.standalone src.text → Captured.Textual src.snapshot src.path src.text) := by

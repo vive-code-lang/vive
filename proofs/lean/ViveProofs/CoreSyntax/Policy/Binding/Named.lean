@@ -66,15 +66,15 @@ theorem Linked.row {i : Nat} (h : Linked src dst) (at_ : src.body[i]? = some ln)
   obtain ⟨j,target,seen,post⟩ := Stage.at_index h.after pos (pre.direct plain)
   exact ⟨j,target,seen,⟨⟨middle,pre,post⟩⟩⟩
 
-theorem bound (t : Admission.ScopeTrace src false hs memo b) (mem : d ∈ src.procs)
-    (proc : Eligible d) : ∃ dst ∈ b.source.procs, Nonempty (Linked d dst) := by
+theorem installed (t : Admission.ScopeTrace src false hs memo b) (mem : d ∈ src.procs)
+    (plain : d.byteMap = none) : ∃ placed ∈ t.localScope.procs, Nonempty (Linked d placed) := by
   obtain ⟨initial,here,read⟩ := Result.mapM_keeps t.expand mem
   obtain ⟨caller,present,rename,args⟩ := provider_slots t.providers here
-  have prior := (expanded read proc.1).then_ rename
+  have prior := (expanded read plain).then_ rename
   have names : offered caller = offered d := by
     calc
       _ = offered initial := by simp only [offered,args]
-      _ = offered d := expanded_names read proc.1
+      _ = offered d := expanded_names read plain
   obtain ⟨revised,member,carry,vis⟩ := child_slots t.split present
   have slots : Available (offered d) revised := by
     cases vis with
@@ -88,20 +88,25 @@ theorem bound (t : Admission.ScopeTrace src false hs memo b) (mem : d ∈ src.pr
     unfold placed
     rw [ProcedureScope.installed_shape t.bind member]
     exact Kept.same rfl rfl
-  have tag : Single placed := single (keep.header.trans (carry.header.trans prior.header)) proc.2.2
-  obtain ⟨dst,pub,eq⟩ := t.published placed add tag
+  have available : Available (offered d) placed := by
+    unfold placed
+    rw [ProcedureScope.installed_shape t.bind member]
+    exact slots
+  exact ⟨placed,add,⟨⟨caller,prior,Stage.then_ carry keep (fun _ _ active s => s.direct active),names,available⟩⟩⟩
+
+theorem bound (t : Admission.ScopeTrace src false hs memo b) (mem : d ∈ src.procs)
+    (proc : Eligible d) : ∃ dst ∈ b.source.procs, Nonempty (Linked d dst) := by
+  obtain ⟨placed,add,⟨l⟩⟩ := installed t mem proc.1
+  obtain ⟨dst,pub,eq⟩ := t.published placed add (single l.profile proc.2.2)
   have final : Kept placed dst := by
     unfold Admission.Preserved at eq
     rw [eq]
     exact Kept.same rfl rfl
-  have defaults : Available (offered d) dst := by
+  have avail : Available (offered d) dst := by
     unfold Admission.Preserved at eq
     rw [eq]
-    change Available (offered d) placed
-    unfold placed
-    rw [ProcedureScope.installed_shape t.bind member]
-    exact slots
-  exact ⟨dst,pub,⟨⟨caller,prior,Stage.then_ carry (keep.then_ final) (fun _ _ active s => s.direct active),names,defaults⟩⟩⟩
+    exact l.available
+  exact ⟨dst,pub,⟨⟨l.caller,l.before,Stage.then_ l.after final (fun _ _ active s => s.direct active),l.initial,avail⟩⟩⟩
 
 structure Published (input : Program) (g : Checked) (d : Proc) where
   member : d ∈ input.procs

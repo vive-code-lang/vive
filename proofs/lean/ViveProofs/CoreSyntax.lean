@@ -16,8 +16,7 @@ import ViveProofs.CoreSyntax.Layouts.Cuts
 import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Linked.FileWorker
 import ViveProofs.CoreSyntax.Policy.Origin.Original
-import ViveProofs.CoreSyntax.Policy.Binding.Compiler
-import ViveProofs.CoreSyntax.Policy.Binding.Operands
+import ViveProofs.CoreSyntax.Policy.Families.Compiler
 import ViveProofs.CoreSyntax.Policy.Children.Lowering
 import ViveProofs.CoreSyntax.Policy.Children.Wrappers
 import ViveProofs.CoreSyntax.Policy.Children.Implicit
@@ -500,6 +499,18 @@ the lexical selector and original input for each issued argument
 at a permitted position, including scalar forwarding.
 `Binding.Link.original` also preserves the ordered grants and
 continuation of an arbitrary direct invocation.
+
+`Policy.Families.checked` covers the complete physical-worker
+inventory of the same compiler result. For an open floating
+family, `pair` gives the checked binary32 and binary64 workers,
+their exact substituted headers and each specialized source row.
+`Pair.physical` obtains both issued receipts for one restricted
+input row. `Implemented.physical` gives the receipts for either
+form of procedure. `Families.Receipt.checked` discharges the projected
+lexical policy at each width, including calls to other families.
+`Diagnostics.Filesystem.Input.policies` connects the result to
+the captured bytes of each physical file in a successful
+`Vive.Compiler.load`.
 
 `Policy.Transport.checked` recovers the actual body-checking input
 after declaration binding. Every ordinary worker there has a
