@@ -34,7 +34,7 @@ include ok link host
 
 theorem returns (has : Source a policy svc h m st obs final last) :
     ∃ reply heap, Returns v a.product svc h m st hlp reply heap last ∧ Effect (wrapper a) h m obs final reply heap := by
-  obtain ⟨n,flag,slots,done,rep,area⟩ := source_to_worker a ok.args host has
+  obtain ⟨n,flag,slots,done,rep,area⟩ := source_to_worker a ok.args host ok.admitted has
   obtain ⟨reply,heap,result_,match_⟩ := exposure a ok rep area
   exact ⟨reply,heap,⟨n,by rw [entered a ok.admitted link,done,result_]⟩,match_⟩
 
@@ -47,7 +47,7 @@ theorem source_iff : Returns v a.product svc h m st hlp reply heap last ↔ Agre
       rw [hit] at eq
       obtain ⟨e,rfl⟩ := Prod.mk.inj eq
       cases worker <;> try contradiction
-      obtain ⟨seen,final,source,rfl,rep,area⟩ := worker_to_source a ok.args host hit policy
+      obtain ⟨seen,final,source,rfl,rep,area⟩ := worker_to_source a ok.args host ok.admitted hit policy
       obtain ⟨_,_,same,effect_⟩ := exposure a ok rep area
       cases same.symm.trans e
       exact ⟨seen,final,source,effect_⟩
@@ -61,9 +61,9 @@ theorem public_defined : (run v a.product svc h m.regions st fuel hlp).1 ≠ .un
   cases hit : invocation a svc h m st fuel with
   | mk state t =>
     cases state <;> try {intro h; cases h}
-    case undefined => exact (worker_defined a ok.args host (by rw [hit])).elim
+    case undefined => exact (worker_defined a ok.args host ok.admitted (by rw [hit])).elim
     case stop =>
-      obtain ⟨_,_,_,rfl,rep,area⟩ := worker_to_source a ok.args host hit {}
+      obtain ⟨_,_,_,rfl,rep,area⟩ := worker_to_source a ok.args host ok.admitted hit {}
       obtain ⟨_,_,done,_⟩ := exposure a ok rep area
       rw [done]
       intro neq

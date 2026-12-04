@@ -57,7 +57,7 @@ theorem Protocol.same {c : Certificate t left name first} {d : Certificate t rig
   (a.compiled_iff valid).symm.trans (b.compiled_iff valid)
 
 def Certificate.inert (c : Certificate t compiled name target) :=
-  decide (Lexical.Owned.Exact.InertCallers c.meaning.program c.verified.labels.workers)
+  decide (Lexical.Owned.Exact.InertContexts c.meaning.program c.verified.labels.workers c.verified.notes)
 
 theorem Protocol.incident_iff {c : Certificate t compiled name target} (proof : Protocol c)
     (inert : c.inert) (valid : t.accepts name args oracle) :

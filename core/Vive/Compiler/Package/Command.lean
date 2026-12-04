@@ -50,16 +50,22 @@ private def interfaceTypes (u : Unit) : List String := Id.run do
   for r in u.records do names := names.erase r.name
   return names.toList
 
-private def emit (input output : String) : IO (Option (String × Nat)) := do
-  let request ← JsonInput.readFile input
-  let (product, boundary) ← IO.ofExcept <| match request with
-    | .arr _ => (fromJson? request >>= renderState).map fun files => (files,none)
-    | _ => (fromJson? request >>= render).map fun p =>
-      let split := p.inline?.bind fun h => p.host?.map fun w => (h.symbol,w.publicHeader.utf8ByteSize)
-      (p.files,split)
+def renderRequest (request : Json) : Result (NativeFiles × Option (String × Nat)) :=
+  match request with
+  | .arr _ => (fromJson? request >>= renderState).map fun files => (files,none)
+  | _ => (fromJson? request >>= render).map fun p =>
+    let split := p.inline?.bind fun h => p.host?.map fun w => (h.symbol,w.publicHeader.utf8ByteSize)
+    (p.files,split)
+
+def writeNative (output : String) (product : NativeFiles) : IO PUnit := do
   IO.FS.writeFile output product.code
   IO.FS.writeFile (output ++ ".remarks") (toJson product.remarks).compress
   if let some header := product.header then IO.FS.writeFile (output ++ ".h") header
+
+def emit (input output : String) : IO (Option (String × Nat)) := do
+  let request ← JsonInput.readFile input
+  let (product, boundary) ← IO.ofExcept (renderRequest request)
+  writeNative output product
   return boundary
 
 private structure AdmissionRequest extends SourceRequest where
@@ -96,20 +102,23 @@ private def publishAdmission (output : String) (result : Product)
     let data := toJson {report with image := {report.image with members := members.toList}}
     return if incremental then data.setObjVal! "cachedBodies" (toJson cached) else data
 
+def Recipe.summary (r : Recipe) : Json := Id.run do
+  let mut calls : Std.HashSet String := {}
+  for body in r.bodies do
+    if let some (.linked w) := body.decl.nativeLeaf then calls := calls.insert w.symbol
+  return Json.mkObj [
+    ("symbol",toJson r.symbol), ("root",toJson r.roots.head!.1), ("host",toJson r.host),
+    ("runtime",toJson r.runtime), ("imports",toJson r.imports), ("states",toJson r.stateTypes),
+    ("calls",toJson calls.toList.mergeSort)]
+
 /-- Only linkage and cache decisions cross into the build driver. Keep
     each recipe encoded until Core consumes it, even on a partial replan. -/
-private def publishPlan (output : String) (plan : LinkPlan) : IO Json := do
+def publishPlan (output : String) (plan : LinkPlan) : IO Json := do
   let units ← IO.FS.withFile (output ++ ".recipes") .write fun h => do
     let mut units := #[]
     for r in plan.units do
       h.putStrLn (toJson r).compress
-      let mut calls : Std.HashSet String := {}
-      for body in r.bodies do
-        if let some (.linked w) := body.decl.nativeLeaf then calls := calls.insert w.symbol
-      units := units.push <| Json.mkObj [
-        ("symbol",toJson r.symbol), ("root",toJson r.roots.head!.1), ("host",toJson r.host),
-        ("runtime",toJson r.runtime), ("imports",toJson r.imports), ("states",toJson r.stateTypes),
-        ("calls",toJson calls.toList.mergeSort)]
+      units := units.push r.summary
     return units
   return (toJson {plan with units := []}).setObjVal! "units" (.arr units)
 

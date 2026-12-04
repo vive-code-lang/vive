@@ -24,13 +24,15 @@ structure Matches (reg : C.Objects.Declarations.Registry) (ctx : Scope) (e : Ele
   storage : C.Objects.Storage.named e.element = stage t
   parent : basis ctx e t
   valid : aligned t
+  size : e.count.all fun k => decide (Machine.sized t k)
 
 def matchElements (reg : C.Objects.Declarations.Registry) (ctx : Scope) (e : Elements) :
     Option {t // Matches reg ctx e t} := do
   let t ← category (ctx.kind e.source.slot)
   let physical ← ABI.physical reg e.element t
-  if h : e.width = t.layout.size ∧ C.Objects.Storage.named e.element = stage t ∧ basis ctx e t ∧ aligned t then
-    return ⟨t,physical.down,h.1,h.2.1,h.2.2.1,h.2.2.2⟩
+  if h : e.width = t.layout.size ∧ C.Objects.Storage.named e.element = stage t ∧ basis ctx e t ∧ aligned t ∧
+      e.count.all (fun k => decide (Machine.sized t k)) then
+    return ⟨t,physical.down,h.1,h.2.1,h.2.2.1,h.2.2.2.1,h.2.2.2.2⟩
   none
 
 def second : Core.Op → Option Nat

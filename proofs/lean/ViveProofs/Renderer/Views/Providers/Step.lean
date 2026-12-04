@@ -59,7 +59,8 @@ variable {notes : Core.Typing.Notes} {policy : RunPolicy} {scope : Interleaving.
   {m before : Memory} {f : Native.ViewC.Group.Member p u.definitions} {start s : Slots}
   {pc : Nat} {c : C.Views.Slots} {loc : String} {ks : List Machine.Continuation} {ls : List C.Views.Program.Saved}
 variable (typed : Core.Typing.WellTyped p root notes)
-variable (cur : Current im notes policy scope m f start pc s c loc)
+variable {mode : Option (Native.ViewC.Projection.Body (root := root) .entire f)}
+variable (cur : Current im notes policy scope m f start pc s c loc mode)
   (stack : Stack im notes policy scope m f start ks ls) (bounds : Interleaving.Confined scope before m)
 
 open Hosted (Matched pure_match query_match)
@@ -76,7 +77,7 @@ private theorem localStep (site : f.proc.code[pc]? = some i)
     Group.ordinaryStep typed cur stack bounds site land
 
 include typed in
-private theorem nonCall (h : ∀ k, f.worker.fetch loc ≠ some (.call k)) : Group.Advances cur stack bounds := by
+private theorem internalStep (h : C.Views.Program.ClosedAt (C.Views.Program.resolve u.definitions) f.worker loc) : Group.Advances cur stack bounds := by
   obtain ⟨_,_,ins,site,_,_,_⟩ := Typed.site typed cur.typed.position.reached
   rcases im.siteWith cur.member site cur.live with land | provided
   · exact localStep typed cur stack bounds site land
@@ -84,10 +85,19 @@ private theorem nonCall (h : ∀ k, f.worker.fetch loc ≠ some (.call k)) : Gro
     cases v with
     | words =>
       obtain ⟨_,⟨b⟩⟩ := given
-      exact (h _ b.found).elim
+      have known := h _ b.found
+      have ext_ := b.pending
+      obtain ⟨fn,hit⟩ := Option.isSome_iff_exists.mp known
+      simp [C.Views.Provider.pending,b.found,hit,guard] at ext_
+      cases ext_
     | borrowed =>
       obtain ⟨b⟩ := given
-      exact (h _ b.found).elim
+      have known := h _ b.found
+      simp [b.unresolved] at known
+
+include typed in
+private theorem nonCall (h : ∀ k, f.worker.fetch loc ≠ some (.call k)) : Group.Advances cur stack bounds :=
+  internalStep typed cur stack bounds (fun k fetch => (h k fetch).elim)
 
 private theorem named (found : p.findProc? name = some q) : q.decl.name = name := by
   have hit : p.procs.find? (·.decl.name == name) = some q := by simpa using found
@@ -113,6 +123,7 @@ theorem step (sup : contract v src host) (same : Related im notes policy scope b
     · obtain ⟨next,ran,after_⟩ := localStep typed cur stack bounds site land
       exact pure_match ran (offered (defined after_)) after_
     · cases provided with | call resolved _ _ given =>
+      cases cur.noProjection site
       rw [←named resolved] at site
       cases v with
       | words =>
@@ -131,6 +142,9 @@ theorem step (sup : contract v src host) (same : Related im notes policy scope b
   | painting cur stack bounds track =>
     obtain ⟨next,ran,after_⟩ := nonCall typed cur stack bounds (Paint.no_call track)
     exact ⟨_,rfl,pure_match ran rfl (after_.follow (Paint.advance track))⟩
+  | delayed cur stack bounds trail finish =>
+    obtain ⟨next,ran,after_⟩ := internalStep typed cur stack bounds trail.closed
+    exact ⟨_,rfl,pure_match ran rfl (after_.hold trail.rest finish)⟩
   | writing more after_ =>
     simp only [Native.ViewC.Group.Fields.read,ViveProofs.Optimization.BitDemand.advance_whole] at more
     exact ⟨_,rfl,pure_match more rfl after_⟩

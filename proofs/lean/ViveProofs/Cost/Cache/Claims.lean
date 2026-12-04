@@ -13,9 +13,7 @@ open Vive.Analysis.Flat
 def Seeded (code : Array Instr) (i : Nat) :=
   ∃ size yes no, .step (.sinit i (.lit size)) yes no ∈ code
 
-private def track (slots : Std.HashSet Nat) : Instr → Std.HashSet Nat
-  | .step (.sinit i (.lit _)) .. | .step (.compactKeep i _) .. => slots.insert i
-  | _ => slots
+open CallFrame (track)
 
 private theorem tracked {lst : List Instr} {s : Std.HashSet Nat}
     (ok : i ∈ s ∨ .step (.sinit i (.lit n)) y z ∈ lst) : i ∈ lst.foldl track s := by

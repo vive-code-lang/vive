@@ -8,6 +8,8 @@ namespace Vive.C.Resources
 mutual
 inductive Shape where
   | word
+  | atom (cType : String)
+  | link (key : Nat) (name : String)
   | owner
   | product (members : Shapes)
   | tagged (cases : Shapes)

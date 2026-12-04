@@ -56,6 +56,7 @@ abbrev headers (imports : Imports) := imports.members.map Member.signature
 inductive Publication (s : ProcedureScope) (src dst : Proc) : Prop
   | ordinary (kind : ¬src.floatFamily = true)
       (decl : dst = {src with callback := dst.callback, byteMap := dst.byteMap})
+      (callback : src.callback = none → dst.callback = none)
   | family (kind : src.floatFamily) (widths : List Proc)
       (emitted : Check.floatImplementations s src = .ok widths) (selected : dst ∈ widths)
 
@@ -125,7 +126,13 @@ theorem scope_trace (h : bindBodies p concrete deps memo = .ok bound) :
     · rename_i kind
       repeat' first | obtain ⟨_,_,made⟩ := bind_ok made | split at made
       all_goals cases made
-      all_goals exact List.forall_mem_cons.mpr ⟨⟨d,mem,.ordinary kind rfl⟩,old⟩
+      all_goals refine List.forall_mem_cons.mpr ⟨⟨d,mem,.ordinary kind rfl ?_⟩,old⟩
+      all_goals
+        intro absent
+        first
+        | exact absent
+        | have no {x : String × List Ty} (present : d.callback = some x) : False := by rw [absent] at present; cases present
+          exact (no (by assumption)).elim
   have sources : ∀ d ∈ locals.reverse ++ headers deps, local_ d ∨ d ∈ headers deps := by
     intro d mem
     exact (List.mem_append.mp mem).imp_left (fun h => origins d (List.mem_reverse.mp h))

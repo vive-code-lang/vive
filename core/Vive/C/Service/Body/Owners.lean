@@ -14,13 +14,15 @@ descriptor keeps its allocation identity across transfers.
 namespace Vive.C.Service.Body
 open Mapped.Owners (Operation)
 
+def releaseStorage (heap : Array (Option Buffer)) : Option Nat → Option (Array (Option Buffer))
+  | none => some heap
+  | some i => do
+    guard (heap[i]?.join.isSome)
+    return heap.set! i none
+
 def dispose (w : World) (h : Handle) : Option (World × Handle) := do
   let released := h.stamp.elim w.released w.released.push
-  let heap ← match h.ptr with
-    | none => some w.heap
-    | some i => do
-      guard (w.heap[i]?.join.isSome)
-      some (w.heap.set! i none)
+  let heap ← releaseStorage w.heap h.ptr
   return ({w with heap,released},{h with ptr := none,count := 0})
 
 def drop (w : World) (f : Frame) (i : Nat) : Option World := do

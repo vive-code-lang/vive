@@ -7,6 +7,7 @@ namespace Vive.C.Resources
 
 mutual
 def Payload.cleared : Payload → Payload
+  | .raw bytes => .raw bytes
   | .vacant => .vacant
   | .storage s _ => .storage s.cleared .nil
   | .word n => .word n
@@ -26,7 +27,7 @@ def join (xs : List Trace) : Trace := xs.foldr (fun x more => more ++ x) []
 
 mutual
 def Payload.trace : Payload → Trace
-  | .vacant | .word _ => []
+  | .raw .. | .vacant | .word _ => []
   | .owner b => [.owner b]
   | .aggregate xs | .tagged _ _ xs => join xs.traces
   | .storage s xs => join (s.select xs.traces) ++ [s.released xs.toList]

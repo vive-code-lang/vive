@@ -4,6 +4,7 @@ import ViveProofs.CoreSyntax.Comments.Spans
 import ViveProofs.CoreSyntax.File.Immediate.Site
 import ViveProofs.CoreSyntax.File.Label
 import ViveProofs.CoreSyntax.File.Names.Position
+import ViveProofs.CoreSyntax.Types.Rendering
 import ViveProofs.CoreSyntax.Preamble.Format
 import ViveProofs.CoreSyntax.Linked.Physical
 import ViveProofs.CoreSyntax.Linked.Vacancy
@@ -26,8 +27,10 @@ import ViveProofs.CoreSyntax.Refusal.Graph
 import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
 import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
+import ViveProofs.CoreSyntax.StorageOp
 import ViveProofs.CoreSyntax.Composition.Prepared
 import ViveProofs.CoreSyntax.Composition.SurfaceRegion.Retained
+import ViveProofs.CoreSyntax.Ebnf.Invocation.Indexed
 import ViveProofs.CoreSyntax.Ebnf.Invocation.Lowering
 import ViveProofs.CoreSyntax.Ebnf.StorageCall
 import ViveProofs.CoreSyntax.Physical
@@ -191,6 +194,14 @@ physical proc in an admitted original file. `Ordinary.HeaderProof.derives`
 combines those clauses with a simple name and admissible body rows.
 `Ebnf.Ordinary.Syntax.physical` derives a complete lexical Core procedure
 from its header, admissible fields and body rows in the ordinary vocabulary.
+`Ebnf.Reference.readDocument_iff` identifies the complete ordinary
+`document` grammar on the original file. `Documents.lines_iff` connects
+the physical LF traversal to the scalar words of every nonempty row.
+`Documents.contents_iff` gives the import prefix and the ordered frame
+or procedure blocks. `Source.written` retains the source spelling of
+their packed words. `Imports.discovered` locates the dependency’s
+original import row and `bare_iff` characterizes the relative filename
+or protocol library admitted by the frontend.
 `Ebnf.Reference.readProcedure` searches the actual grammar for the whole
 procedure after splitting attached punctuation. `Ordinary.blocks_pack`
 recovers the exact original word boundaries from those terminals.
@@ -226,6 +237,37 @@ the captured code. `retained_frame` identifies the exact array
 of tokens in a retained source frame and equates the grammar
 query with a derivation over that array at the original line.
 
+`StorageOp.Integer.checked_iff` and `StorageOp.Lane.checked_iff` specify
+22 integer and 18 packed opcodes at the production dispatcher. The integer
+relation identifies the source of the representation, each literal’s range,
+the result domain and the complete list of inputs. The packed relation
+selects the terminal width and both IR inputs. Their `syntax_iff` theorems
+derive the corresponding grammar rules under `StorageOp.Names`.
+
+`StorageOp.Floating.checked_iff` specifies every `fp.` instruction
+with a destination, including source and target precision, the
+width change in `fp.convert`, and all three inputs to `fp.fma`.
+`Floating.syntax_iff` derives its complete C0 production from this
+meaning and valid register names.
+
+`StorageOp.Buffer.resolve_iff` characterizes the 16 direct buffer
+instructions with their exact typed slots, word operands and IR
+constructors. `checked_iff` connects every `buffer.` opcode to the
+top-level resolver, including the element permissions for bulk
+transfers. `syntax_iff` derives the live grammar for each accepted
+instruction when its resolved slot names are physical places.
+`StorageOp.Names.ofProc` supplies this premise from a declaration.
+
+`StorageOp.Sparse.resolve_iff` specifies all 20 indexed storage
+operations. `Sparse.Ticket` requires a shared arena and a claim
+with its exact element type and root. `Sparse.Resident` records
+the selected record and field, their visibility, and a distinct
+replacement of the instantiated field type. `Sparse.checked_iff`
+relates these meanings to the top-level `slots.` resolver.
+`StorageOp.fields` proves that each product field in an admitted
+frontend graph has a lexical name. `Sparse.frontend_iff` uses
+that result to obtain the live grammar under the slot-name premise.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers
@@ -251,6 +293,12 @@ physical command with its operand groups and continuations in order.
 `Invocation.invoke`, `tail_iff` and `fork_iff` connect these shapes to
 direct binding, the pair of tail returns and the two complementary
 worker bindings in the frontend.
+`Dispatch.parse_iff` and `expanded_iff` recover each indexed call’s
+physical clauses, ordered targets, common frame and grant cut from
+its expansion. `Dispatch.worker` identifies the test and typed invocation
+at offsets `2*i` and `2*i+1`. `binding_iff` and `grants_only` prove slot
+selection, and `tail_iff` recovers the implicit prefix of the caller’s
+formals. `Invocation.indexed` links a named row to the Core grammar.
 `Ebnf.CutRule.syntax_iff` recognizes exactly a dash or a nonempty
 sequence of individually packed names, frame references and
 capability cuts.

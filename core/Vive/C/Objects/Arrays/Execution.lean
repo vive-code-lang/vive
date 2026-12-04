@@ -32,6 +32,27 @@ def slice (p : Loan) (i n width : Nat) : Option Machine.Datum :=
   else if n = 0 then some .emptySlice
   else some (.loan (narrow p i n width))
 
+/-- The helper performs its test and the indexed byte displacement
+    in the LP64 unsigned type used for counts and pointer offsets. -/
+def issued (p : Loan) (i n : UInt64) (width : Nat) : Option Machine.Datum :=
+  let size := p.length.toUInt64
+  if i > size || n > size-i then none
+  else if n.toNat = 0 then some .emptySlice
+  else some (.loan {p with off := p.off+(i*width.toUInt64).toNat, length := n.toNat})
+
+/-- Convert the machine-width calculation to the mathematical
+    interval when the actual object fits the address type. -/
+theorem issued_exact (len : p.length < 2^64) (fit : p.length*width < 2^64) :
+    issued p i n width = slice p i.toNat n.toNat width := by
+  have size : p.length.toUInt64.toNat = p.length := Nat.mod_eq_of_lt len
+  by_cases large : p.length < i.toNat
+  · simp [issued,slice,UInt64.lt_iff_toNat_lt,size,large]
+  have small : i ≤ p.length.toUInt64 := UInt64.le_iff_toNat_le.mpr (by omega)
+  have off : (i*width.toUInt64).toNat = i.toNat*width := by
+    have hi := Nat.mul_le_mul_right width (Nat.le_of_not_gt large)
+    rw [UInt64.toNat_mul,show width.toUInt64.toNat = width % 2^64 from rfl,Nat.mul_mod_mod,Nat.mod_eq_of_lt (by omega)]
+  simp [issued,slice,UInt64.lt_iff_toNat_lt,UInt64.toNat_sub_of_le _ _ small,size,large,narrow,off]
+
 def item (p : Loan) (i width : Nat) := narrow p i 1 width
 
 def piece (e : Elements) (pos val : Nat) : Piece :=
@@ -58,7 +79,7 @@ def Action.eval (vars : Machine.Vars) (s : Slots) (outer : List Slots) (base : M
     let i ← env.word start
     let len ← env.word count
     let request : Option (Option Machine.Datum) := match e.fetch s outer with
-      | some p => some (slice p i.toNat len.toNat e.width)
+      | some p => some (issued p i len e.width)
       | none => do
         let v ← e.descriptor s
         pure ((v.opening (base v.region) i len e.width 1 true).map windowValue)

@@ -2,7 +2,7 @@
 import ViveProofs.Renderer.Views.Providers.Execution
 import Vive.Compiler.Rendered.Views.Providers
 import ViveProofs.Renderer.Hosted
-import ViveProofs.Renderer.Views.ABI.Inputs
+import ViveProofs.Renderer.Views.ABI.Loans
 
 /-! The candidate graph is linked to the original selected graph and
     the function named by the public C adapter. A completed call
@@ -61,27 +61,30 @@ theorem equivalent : Source a policy svc h m st obs final last ↔
   have init : FrameOccupancy.Composition.Inputs src.records a.original.decl (logical a h) := in_.inputs (ABI.signature a.header.layout)
   exact a.chain.optimization.outcomes (a.chain.optimization.requires_of a.selected init (supplies a.covered sup))
 
+variable (ad : C.Views.Admitted h.addresses (wrapper a).regions)
+include ad
+
 theorem source_to_worker (has : Source a policy svc h m st obs final last) :
     ∃ fuel ok dest, invocation a svc h m st fuel = (.stop ok dest final.regions,last) ∧
       Represents a ok dest obs final ∧ Confines a h m final := by
   obtain ⟨q,r,found,ran,seen⟩ := (equivalent a in_ sup).mp has
   cases Option.some.inj ((image a).found.symm.trans found)
   obtain ⟨ok,slots,dest,rfl,trace,t,store,area⟩ :=
-    realizes (image a) a.chain.target.checked.typed (admit a in_) (initialized a in_) sup ran
+    realizes (image a) a.chain.target.checked.typed (in_.ranges ad (ABI.signature a.shape)) (admit a in_) (initialized a in_) sup ran
   obtain ⟨fuel,done⟩ := Hosted.drive_of_trace trace
-  exact ⟨fuel,ok,dest,done,⟨slots,seen,t,forReceipt (image a).top store⟩,area⟩
+  exact ⟨fuel,ok,dest,done,receive (image a).top seen t store,area⟩
 
 theorem worker_to_source (done : invocation a svc h m st fuel = (.stop ok dest heap,last)) (policy : RunPolicy) :
     ∃ obs out, Source a policy svc h m st obs out last ∧ heap = out.regions ∧
       Represents a ok dest obs out ∧ Confines a h m out := by
   obtain ⟨slots,out,eq,ran,t,store,area⟩ := reflects (policy := policy) (image a) a.chain.target.checked.typed
-    (admit a in_) (initialized a in_) sup (Hosted.trace_of_drive done)
-  refine ⟨observed (image a).proc.decl.args.length (.returned ok slots),out,?_,eq,⟨slots,rfl,t,forReceipt (image a).top store⟩,area⟩
+    (in_.ranges ad (ABI.signature a.shape)) (admit a in_) (initialized a in_) sup (Hosted.trace_of_drive done)
+  refine ⟨observed (image a).proc.decl.args.length (.returned ok slots),out,?_,eq,receive (image a).top rfl t store,area⟩
   exact (equivalent a in_ sup).mpr ⟨_,_,(image a).found,ran,rfl⟩
 
 theorem worker_defined : (invocation a svc h m st fuel).1 ≠ .undefined := by
   cases eq : invocation a svc h m st fuel with
   | mk next state =>
-    exact safe (image a) a.chain.target.checked.typed (admit a in_) (initialized a in_) sup (Hosted.trace_of_drive eq)
+    exact safe (image a) a.chain.target.checked.typed (in_.ranges ad (ABI.signature a.shape)) (admit a in_) (initialized a in_) sup (Hosted.trace_of_drive eq)
 
 end ViveProofs.Renderer.Views.Providers

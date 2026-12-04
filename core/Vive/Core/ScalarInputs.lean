@@ -48,18 +48,25 @@ def checkRequiredReadOnly (program : Checked) : Result Unit := do
       if input.ty.isScalar && !acceptsReadOnly program proc i ctx then
         throw s!"{input.location.getD proc.decl.location}: logical input '{input.name}' requires edit. {writeOrigin ctx proc i} Declare 'edit {input.name}' to update it or 'val {input.name}' to work on a copy."
 
-private def requireReadOnly {p : Checked} (ctx : Forwarding p) (target : CheckedProc)
+def requireReadOnly {p : Checked} (ctx : Forwarding p) (target : CheckedProc)
     (position : Nat) (actual : String) : Result Unit :=
   if acceptsReadOnly p target position ctx then .ok ()
   else .error s!"{actual} requires a verified read-only scalar parameter. '{target.decl.name}.{target.decl.args[position]!.name}' may write back. {writeOrigin ctx target position} Supply a distinct writable place for this argument."
 
-private def candidateCalls (caller : CheckedProc) (slotCount firstLiteral : Nat) : List (Nat × ProcInstance × List Nat) := Id.run do
+def candidateCalls (caller : CheckedProc) (slotCount firstLiteral : Nat) : List (Nat × ProcInstance × List Nat) := Id.run do
   let mut calls := []
   for h : pc in [:caller.code.size] do
     if let .step (.call name types args _) .. := caller.code[pc] then
       unless args.Nodup && (slotCount == firstLiteral || args.all (· < firstLiteral)) do
         calls := (pc, ⟨name,types⟩, args) :: calls
   return calls.reverse
+
+def candidateArguments (slots : Array Slot) (firstLiteral : Nat) (args : List Nat) :=
+  args.zipIdx.filter fun (slot, _) =>
+    let actual := slots[slot]!
+    (slot ≥ firstLiteral && FieldProjection.isActual actual.name && !actual.ty.isBorrowed) ||
+      (actual.ty.isScalar && slot ≥ firstLiteral && isLiteralSlot actual.name) ||
+      ((actual.ty.isScalar || actual.ty.isByteView) && args.count slot > 1)
 
 /-- Repeated positions and literals have no separate caller places available
     for writeback. Once a resolved parameter is verified, every call in this
@@ -77,11 +84,7 @@ def checkCalls (program : Checked) (sources : List Proc) : Result Unit := do
     if calls.isEmpty then continue
     let slots := (ValueInputs.bodyScope caller.decl).slots.toArray
     for (pc, inst, args) in calls do
-      let selected := args.zipIdx.filter fun (slot, _) =>
-        let actual := slots[slot]!
-        (slot ≥ firstLiteral && FieldProjection.isActual actual.name && !actual.ty.isBorrowed) ||
-          (actual.ty.isScalar && slot ≥ firstLiteral && isLiteralSlot actual.name) ||
-          ((actual.ty.isScalar || actual.ty.isByteView) && args.count slot > 1)
+      let selected := candidateArguments slots firstLiteral args
       if selected.isEmpty then continue
       let location := caller.decl.body[pc]!.location
       for (slot, position) in selected do

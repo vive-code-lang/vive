@@ -17,19 +17,20 @@ theorem filtered (run : Calls.reachable g root = .ok out) : Order g.procs out.pr
 theorem reachable (run : Calls.reachable g root = .ok out) :
     (declarations out.procs).Sublist (declarations g.procs) := (filtered run).sublist
 
-theorem refined (done : Calls.refine q possible fresh returns = .ok next) : (next.getD q).decl = q.decl := by
+theorem preserves (done : Calls.refine q possible fresh returns = .ok next) : Rewrite.Preserves q (next.getD q) := by
   unfold Calls.refine at done
   dsimp only at done
   split at done
-  · cases done; rfl
+  · cases done; exact .self
   simp only [pure_bind] at done
   obtain ⟨_,_,done⟩ := Result.bind_ok done
   split at done
   · obtain ⟨_,edit,done⟩ := Result.bind_ok done
     cases Except.ok.inj done
-    have same := Rewrite.pruned edit
-    exact same
-  · cases done; rfl
+    exact (Rewrite.Preserves.built _ _ _).trans (.pruned edit)
+  · cases done; exact .self
+
+theorem refined (done : Calls.refine q possible fresh returns = .ok next) : (next.getD q).decl = q.decl := (preserves done).decl
 
 theorem ordered (done : Calls.sweep root fresh g fuel = .ok plan) : Order g.procs plan.graph.procs := by
   induction fuel generalizing g with
@@ -46,7 +47,7 @@ theorem ordered (done : Calls.sweep root fresh g fuel = .ok plan) : Order g.proc
       intro ⟨q,id⟩ acc tr ran
       obtain ⟨next,update,ran⟩ := Result.bind_ok ran
       cases Except.ok.inj ran
-      exact ⟨_,next.getD q,rfl,by simp,refined update,Refinement.refined update⟩
+      exact ⟨_,next.getD q,rfl,by simp,refined update,Refinement.refined update,(preserves update).graph⟩
     obtain ⟨changed,rows⟩ := state
     dsimp only at done same
     split at done

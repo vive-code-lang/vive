@@ -9,7 +9,7 @@ namespace Vive.C.Compaction
 open Scalar (Tokens Place Expr)
 open Scalar.Header (consume)
 
-private def place (ts : Tokens) : Option (Place × Tokens) := do
+def place (ts : Tokens) : Option (Place × Tokens) := do
   let (.load (.outer p),ts) ← Scalar.Parser.head (2*ts.length+1) {} ts | none
   return (p,ts)
 
@@ -88,7 +88,7 @@ def assignment (ts : Tokens) : Option (Transfer × Tokens) := do
   let (src,ts) ← lvalue ts
   return (←transfer dst src none,←consume ";" ts)
 
-private def jump : Tokens → Option (String × Tokens)
+def jump : Tokens → Option (String × Tokens)
   | .name "goto" :: .name dst :: .symbol ";" :: rest => some (dst,rest)
   | _ => none
 

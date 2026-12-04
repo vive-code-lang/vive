@@ -2,6 +2,9 @@
 import ViveProofs.Libraries.Authored.Client.Certificate
 import ViveProofs.Libraries.Authored.Behavior
 import ViveProofs.Libraries.Authored.Module
+import ViveProofs.Libraries.Authored.Boundaries
+import ViveProofs.Libraries.Authored.FixedRows
+import ViveProofs.Libraries.Authored.Cursors
 import ViveProofs.Libraries.Authored.Chunks
 import ViveProofs.Libraries.Authored.ConsumingVector
 import ViveProofs.Libraries.Authored.Boxed
@@ -288,6 +291,53 @@ digits. `ByteIO.accepted` gives the width and range checks.
 `Signed.sign` interprets a signed halfword as a full signed
 word. `ByteFields.Match.found` characterizes byte-pattern matches
 at a supplied offset, including the empty pattern at the end.
+
+`Cursors.certify` checks a byte cursor, fork, commit, length,
+front and back peeks, and consuming reads. `Cursors.Family.trial`
+proves that an arbitrary history of such reads on a forked cursor
+can be committed. Each endpoint moves by the sum of successful
+consuming widths at its end. `ByteCursor.Request.read_bytes`
+identifies every returned byte in the original view.
+Opening a bit cursor scales the byte extent by eight and checks
+representability before forming the interval.
+
+`BytePlane.Shape.valid_at` verifies the physical address of an
+indexed row for either sign of pitch. `Shape.project` identifies
+the exact logical or padded view after validation, for read-only
+and mutable planes. A zero-width readable row retains the backing
+pointer. When a zero logical width crops a positive readable
+width, it retains that row’s base.
+
+`Catalog.DenseTransfer.certify` selects vector append and split
+at any admitted element type. Splitting retains the prefix in
+the original allocation and acquires a buffer for the suffix.
+`Family.roundTrip` shows that rejoining the parts of a successful
+split restores the original vector and empties the suffix, with
+zero additional allocations or destruction. Both operations have
+instruction budgets linear in the number of transferred residents.
+
+`FixedRows.certify` checks construction, row validation, push,
+length, lookup and flattening at the requested width marker and
+resident type. `FixedRows.Family.session` identifies the table
+as the ordered sequence of rows accepted by the supplied policy.
+A refused push retains both input values and the held capacity.
+Lookup recovers the indexed row and flattening yields the
+concatenation of the rows, including when every row is empty.
+`Collection.Fixed.Width.exact` specifies both binary width
+constructors with their exact representability checks.
+
+`Boundaries.certify` pairs the workers of `slice_chunk_by` and
+`slice_split_inclusive` with their respective predicate protocols.
+`Boundaries.Family.partition` proves that an arbitrary decision
+function on indices and observed residents gives a unique sequence
+of maximal groups in source order. Choices of end may vary on
+every turn. The trace gives each neighboring pair or single
+delimiter to the caller, includes its reply, and returns the
+original shared descriptor for each completed part. Probing a
+finished scan and publishing an unfinished scan both retain the
+role on refusal. `Collection.Boundary.Segments` states that the
+parts are nonempty, meet end to end and have cuts exactly at
+their boundaries.
 
 The `instanceExecution` field relates the requested source method
 to its selected Reference worker. For example, run the following

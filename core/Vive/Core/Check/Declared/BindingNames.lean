@@ -91,9 +91,9 @@ private theorem extended (ok : checkIssued p e xs = .ok ()) (initial : Valid d)
   rw [head]
   exact initial.2.2
 
-private theorem valid {o : Admission.Origin} (ok : o.Produces input mode excluded p)
-    (mem : q ∈ p.procs) : Valid q.decl := by
-  obtain ⟨d,member,b,resolve,same⟩ := ok.frame mem
+private theorem valid_at {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+    (member : d ∈ o.source.procs) (resolve : Admission.resolveBody o.source o.scope o.raw.methods d = .ok b)
+    (same : o.Frame q (o.candidate b)) : Valid q.decl := by
   obtain ⟨source,xs,head,tail,issued,ct,ls⟩ := Admission.resolveBody_issued resolve
   have shape := same.signature_frame.trans (Signature.frame_eq ct ls)
   rw [←valid_frame,shape,valid_frame]
@@ -101,6 +101,16 @@ private theorem valid {o : Admission.Origin} (ok : o.Produces input mode exclude
   have declared := declaration_local ok.declarations member
   exact ⟨local_known declared,declaration_slots_distinct ok.declarations member,
     (decl_header (local_decl declared).1).exits⟩
+
+theorem Admission.Origin.Frame.scopeNames {o : Admission.Origin} (same : o.Frame q (o.candidate b))
+    (ok : o.Produces input mode excluded p) (member : d ∈ o.source.procs)
+    (resolve : Admission.resolveBody o.source o.scope o.raw.methods d = .ok b) : ScopeNames q.decl :=
+  Check.scopeNames (valid_at ok member resolve same).1 (valid_at ok member resolve same).2.1
+
+private theorem valid {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+    (mem : q ∈ p.procs) : Valid q.decl := by
+  obtain ⟨d,member,b,resolve,same⟩ := ok.frame mem
+  exact valid_at ok member resolve same
 
 theorem Admission.Origin.Produces.scopeNames {o : Admission.Origin}
     (ok : o.Produces input mode excluded p) (mem : q ∈ p.procs) : ScopeNames q.decl :=
@@ -167,4 +177,3 @@ theorem Admission.Origin.Produces.working_exit {o : Admission.Origin} (ok : o.Pr
   mask_visible (ok.scopeNames mem) (valid ok mem).2.2 b
 
 end Vive.Core
-

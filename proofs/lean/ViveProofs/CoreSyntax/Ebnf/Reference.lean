@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.Ebnf.Maps.Shapes
 import ViveProofs.CoreSyntax.Ebnf.System
 import ViveProofs.CoreSyntax.Ebnf.StorageProc.Shapes
 import ViveProofs.CoreSyntax.Ebnf.Invocation.Derivation
-import ViveProofs.CoreSyntax.Ebnf.Ordinary.Tokens
+import ViveProofs.CoreSyntax.Ebnf.Documents.Reader
 import ViveProofs.CoreSyntax.Ebnf.Slots
 import ViveProofs.CoreSyntax.Ebnf.Instructions
 import ViveProofs.CoreSyntax.Ebnf.Nominal.Words
@@ -24,6 +24,7 @@ namespace ViveProofs.CoreSyntax.Ebnf
 structure Reference (markdown : String) where
   rules : Grammar.Rules
   document : Document markdown rules
+  documents : Documents.Ruleset rules
   views : Views rules
   edges : Edges rules
   storage : Storage rules
@@ -56,6 +57,7 @@ def link (markdown : String) : Except String (Reference markdown) := do
   match result : read markdown with
   | .error e => throw e
   | .ok rules =>
+    let documents ← witness "ordinary document and imports" (Documents.Ruleset rules)
     let v ← witness "view program or access mode" (Views rules)
     let e ← witness "continuation syntax" (Edges rules)
     let s ← witness "foreign mode or table width" (Storage rules)
@@ -80,10 +82,17 @@ def link (markdown : String) : Except String (Reference markdown) := do
     let cut ← witness "named argument and capability cuts" (CutRule rules)
     let schemas ← witness "frame declarations" (FrameRules rules)
     let methods ← witness "procedure headers and method bindings" (MethodRules rules)
-    return ⟨rules,read_iff.mp result,v.down,e.down,s.down,tbl.down,maps.down,asm.down,prov.down,calls.down,f.down,n.down,t.down,slots.down,records.down,b.down,system.down,values.down,procedures.down,library.down,capability.down,ordinary.down,permit.down,cut.down,schemas.down,methods.down⟩
+    return ⟨rules,read_iff.mp result,documents.down,v.down,e.down,s.down,tbl.down,maps.down,asm.down,prov.down,calls.down,f.down,n.down,t.down,slots.down,records.down,b.down,system.down,values.down,procedures.down,library.down,capability.down,ordinary.down,permit.down,cut.down,schemas.down,methods.down⟩
 
 namespace Reference
 open Vive.Core
+
+/-- Read the complete ordinary grammar on the supplied physical text. -/
+def readDocument (r : Reference md) (text : String) : Result (PLift (Documents.Source r.rules text)) :=
+  Documents.certify r.documents text
+
+theorem readDocument_iff (r : Reference md) :
+    (r.readDocument text).isOk ↔ Documents.Source r.rules text := Documents.certify_iff r.documents
 
 theorem invocations (r : Reference md) : Invocation.Ruleset r.rules :=
   ⟨r.permit,r.cut,r.frames,r.edges,r.calls⟩

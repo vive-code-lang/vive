@@ -157,6 +157,14 @@ run_cmd
   if (Native.ViewC.Group.inspect chase.graph "chase_range" chase.header.wrapper.target altered).isOk then
     throwError "accepted a range version with a different loop limit"
 
+  -- The adjacent slices reach the fused copy through a nested call.
+  let copy ← Vive.Compiler.load "../../core/bench/byte-copy/copy.vive"
+  let (graph,_) ← IO.ofExcept (copy.prepareRoots "copy_adjacent")
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "copy_adjacent" (origin := copy) (profile := some true))
+  let broken := hot.product.unit.definitions.map (·.replace "vv_copy_disjoint(a1.data, a0.data," "vv_copy_disjoint(a1.data, a1.data,")
+  if (Native.ViewC.Group.readGroup hot.graph "copy_adjacent" hot.header.wrapper.target {hot.product.unit with definitions := broken}).isOk then
+    throwError "accepted a fused copy that reads from its destination"
+
   -- A four-range cached preflight, two of them read-only.
   -- remap_plane consumes a remainder after the unused quotient local.
   -- Substituting the quotient must break the source correspondence.
@@ -191,6 +199,7 @@ run_cmd
   if (Native.ViewC.Group.inspect signs.graph "product_call" signs.header.wrapper.target missing).isOk then
     throwError "accepted missing shift helper"
 
+run_cmd
   -- The output lanes use both the pointer and struct return forms.
   let dir := "../../surface/tests/libraries/"
   let client ← ViveProofs.Supplied.Snapshot.load (dir ++ "scoped-byte-traversal/source.vive") (dir ++ "mutable-bytes/provider.vive")
@@ -273,6 +282,19 @@ end")
     let changed := {e.product.unit with definitions := masks}
     if (Native.ViewC.Group.readGroup e.graph "classify" e.header.wrapper.target changed).isOk then
       throwError "accepted the wrong bit in the byte classification"
+
+  -- The helper copies all but the last lane. The caller observes
+  -- the updated cursors and last load even when the scan refuses.
+  let scans ← Vive.Compiler.load "../../core/bench/byte-ranges/scan.vive"
+  for name in ["observe_up","observe_down"] do
+    for speed in [false,true] do
+      let checked ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) scans name (profile:=some speed))
+      let broken := checked.product.unit.definitions.map fun text =>
+        if speed then text.replace "const uint64_t skip = laps - 1;" "const uint64_t skip = laps;"
+        else text.replace "memmove(" "memcpy("
+      let wrong := {checked.product.unit with definitions := broken}
+      if (Native.ViewC.Group.readGroup checked.graph name checked.header.wrapper.target wrong).isOk then
+        throwError "accepted a different copy of overlapping bytes"
 
   -- Versioned fills can use memset after proving the full extent.
   -- An unsuccessful fast-path guard resumes the original stores.
@@ -411,3 +433,15 @@ run_cmd
     | throwError "lost the foreign refusal or its borrowed arguments"
   unless out[0]!.data == expected.data && out[1]!.data == #[17,0,0,0,0,0,0,0] do
     throwError "missed a host edit visible on refusal"
+
+run_cmd
+  -- The accumulator can wrap a full word while the final signed
+  -- shift observes its low 32 bits. A second client observes the
+  -- high bits on one exit and needs a full-width object there.
+  let input ← Vive.Compiler.load "../../core/bench/optimizer/word-narrow/accumulators.vive"
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "accumulate" (profile := some false))
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "observe_high")
+  let unit := a.product.unit
+  let defs := unit.definitions.map (·.replace "uint64_t s4;" "uint32_t s4;")
+  if (Native.ViewC.Group.readGroup a.graph "observe_high" a.header.wrapper.target {unit with definitions := defs}).isOk then
+    throwError "discarded high bits used on the full-word exit"

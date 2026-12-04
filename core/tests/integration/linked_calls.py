@@ -20,6 +20,38 @@ def run(*args):
     return result.stdout
 
 
+def dispatch_cut(path):
+    vive = TOOLS / "vive"
+    path.write_text("""private proc inc in n:word out?:word ok n out err n
+  add out n 1
+  return ok
+end
+proc probe in tag:word with:word else?:word ok else err -
+  dispatch tag in inc with with else -> done bad
+done: drop tag
+  drop with
+  return ok
+bad: cleanup
+  return err
+end
+""")
+    assert json.loads(run(vive, "run", path, "probe", "0", "20")) == {"status": "ok", "result": 21}
+
+    # A grant-only cut supplies zero slots, even when the caller has a live tag.
+    path.write_text("""import transaction
+proc work in x:word @txn:fresh ok x:word @txn:fresh err x:word @txn:fresh
+  return ok
+end
+proc ask in tag:word @txn:fresh ok tag:word @txn:fresh err tag:word @txn:fresh
+  dispatch tag in work with @txn:left -> done bad
+done: return ok
+bad: return err
+end
+""")
+    result = subprocess.run([vive, "check", path], capture_output=True, text=True)
+    assert result.returncode and "'work' expects 1 arguments" in result.stderr, result
+
+
 def main():
     vive, native = TOOLS / "vive", TOOLS / "nativeC"
     run(vive, "check-exe", ROOT)
@@ -34,6 +66,7 @@ def main():
 
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
+        dispatch_cut(work / "dispatch.vive")
         cc = os.environ.get("CC", "cc")
         flags = ["-O2", "-std=c11", "-pthread", "-I", CORE / "runtime"]
         runtime = CORE / "runtime/runtime.c"

@@ -121,10 +121,20 @@ def arguments (ctx : Context) (env : Names) (op : String) (args : List String) :
 def invokes (c : Context) (op : Operation) :=
   !(op.policy matches .infer) || (c.source.body.logical.isSome && c.calls.contains (Source.Targets.name (resolveTarget c op.target)))
 
+private def issueRepeat (site : Site) (names : Names) (op : Operation) (edge : Continuation) : Read Unit := do
+  match args : op.operands with
+  | [dst,n,seed] =>
+    let start ← checkpoint site
+    let plan := Repeat.Plan.mk site op names dst n seed args start
+    effect site "buffer.repeat" plan.operands edge
+    modify fun s => {s with program := {s.program with repeats := s.program.repeats.push plan}}
+  | _ => throw "expected destination, count and seed for buffer.repeat"
+
 private def performIn (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
   let target := resolveTarget c op.target
   let logical := c.source.body.logical.isSome
   if invokes c op then return ← invoke site op target edge
+  if target = "buffer.repeat" then return ← issueRepeat site (← get).scope.names op edge
   if logical then
     for dst in op.operands.take (Surface.Frame.wordResults target) do
       if Identifier.valid dst then discard <| ensure dst "word"
@@ -136,6 +146,24 @@ private def performIn (c : Context) (site : Site) (op : Operation) (edge : Conti
 
 def perform (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
   performIn (← read) site op edge
+
+theorem repeat_recorded {op : Operation} {ctx : Context}
+    (primitive : invokes ctx op = false) (target : resolveTarget ctx op.target = "buffer.repeat")
+    (run : ((perform site op edge).run ctx).run s = .ok ((),done)) :
+    ∃ p ∈ done.program.repeats.toList, p.site = site ∧ p.op = op ∧ p.scope = s.scope.names := by
+  change ((performIn ctx site op edge).run ctx).run s = .ok ((),done) at run
+  unfold performIn at run
+  simp only [primitive,target,Bool.false_eq_true,↓reduceIte,bind_pure] at run
+  change ((issueRepeat site s.scope.names op edge).run ctx).run s = .ok ((),done) at run
+  unfold issueRepeat at run
+  split at run
+  · rename_i dst n seed eq
+    obtain ⟨⟨start,_⟩,_,more⟩ := Core.Result.bind_ok run
+    obtain ⟨_,_,last⟩ := Core.Result.bind_ok more
+    cases last
+    refine ⟨⟨site,op,s.scope.names,dst,n,seed,eq,start⟩,?_,rfl,rfl,rfl⟩
+    simp
+  · contradiction
 
 private theorem supplied_window {op : Operation} {given : Option (Written op)}
     (source : op.windows? = some terms) (read_ : ((supplied op true fs).run ctx).run s = .ok ((args,given),t)) :
