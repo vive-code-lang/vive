@@ -10,6 +10,13 @@ namespace Decode
 
 def asStore? : (k : Form) → (v : Value) → Option {d : Store k // Store.raw d=v}
   | .buffer,.buffer n values => some ⟨(n,values),rfl⟩
+  | .octetBuffer,.buffer n values =>
+    if h : Octets.Valid values.toSubarray then some ⟨(n,⟨values,h⟩),rfl⟩ else none
+  | .octetSlice,.slice data lo hi => do
+    if h : lo ≤ hi ∧ hi ≤ data.size then
+      let s : Subarray Value := ⟨data,lo,hi,h.1,h.2⟩
+      if bytes : Octets.Valid s then some ⟨⟨s,bytes⟩,rfl⟩ else none
+    else none
   | .sparse,.indexed n values =>
     if h : Store.count values=n then some ⟨values,by simp only [Store.raw,h]⟩ else none
   | .slice,.slice data lo hi =>

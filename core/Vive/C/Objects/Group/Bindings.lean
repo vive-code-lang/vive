@@ -91,13 +91,13 @@ structure Route where
     literal refers to a distinct temporary for this invocation. -/
 def parent : Operand → Scalar.Actual
   | .actual a => a
-  | .copy p | .borrow _ p => ⟨p,false⟩
+  | .copy _ p | .borrow _ p => ⟨p,false⟩
   | .child _ _ w => ⟨w.parent,false⟩
 
 private def compatible (actual formal : Variable) : Operand → Bool
   | .actual arg => arg.pointer == formal.pointer && actual.ty == formal.ty &&
       (!arg.pointer || formal.constant || !actual.constant)
-  | .copy _ => formal.pointer && formal.ty == "uint64_t" && actual.ty == "uint64_t"
+  | .copy ty _ => ty == .u64 && formal.pointer && formal.ty == "uint64_t" && actual.ty == "uint64_t"
   | .borrow pointer _ => pointer == formal.pointer && formal.ty == "vv_bytes" && actual.ty == "vv_mutbytes"
   | .child ptr edit _ => ptr == formal.pointer &&
       (if edit then formal.ty == "vv_mutbytes" && actual.ty == "vv_mutbytes"

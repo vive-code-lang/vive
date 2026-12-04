@@ -81,9 +81,10 @@ def Declared (unit : Vive.C.TranslationUnit) (part : Vive.C.Scalar.Tokens) :=
     ∃ before after_, Vive.C.Scalar.Lexer.tokenize text = some (before ++ part ++ after_)
 
 theorem occurs {unit : Vive.C.TranslationUnit} (h : Issued unit.declarations p) : Declared unit p := by
-  obtain ⟨text,decl,rest⟩ := h
-  have found : text ∈ unit.declarations ++ unit.definitions := List.mem_append_left _ decl
-  exact ⟨text,Exports.inUnit {declarations := [],definitions := unit.declarations ++ unit.definitions} found,rest⟩
+  obtain ⟨block,decl,segment,part_,rest⟩ := h
+  have phrase := Exports.member_text "\n" (fragments block) part_
+  rw [original] at phrase
+  exact ⟨segment,phrase.trans (Exports.unit_piece unit (List.mem_append_left _ decl)),rest⟩
 
 def Definition (unit : Vive.C.TranslationUnit) (alias : String) : Origin → Prop
   | .issued layout => ∃ part, Declared unit part ∧ typedef part = some (alias,layout)

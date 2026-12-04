@@ -478,3 +478,12 @@ run_cmd
   let wrong := prod.unit.definitions.map (·.replace "x1 * x1" "x0 * x1")
   if (read {prod with unit := {prod.unit with definitions := wrong}}).isOk then
     throwError "accepted the wrong operand in the numerical provider"
+
+open Vive.C.Views in
+run_cmd do
+  let some ts := Vive.C.Scalar.Lexer.tokenize "vv_arg_address(VV_LITERAL(uint32_t){ (*a0) })" | throwError "missing word literal tokens"
+  let some (arg,[]) := Call.Parser.operand ts | throwError "unrecognized temporary pointer"
+  let v : Variable := ⟨"a0",⟨.word,true⟩,true,none⟩
+  let some r := arg.route [v] v | throwError "unresolved initial word"
+  unless r.slot == 0 && !r.writes do throwError "unexpected writeback into the temporary source"
+  if (arg.route [v] {v with word32:=false}).isSome then throwError "accepted a temporary with the wrong formal width"

@@ -24,6 +24,7 @@ def question? (past : List Action) (f : Frame) : Op → Option Question
   | .borrowCell _ i pos => do return .has (← locate? f i).source (← word? f pos)
   | .load _ i a => do return .fits (← locate? f i).source (← word? f a) 1
   | .byteStore dst i val layout => do return .writable (← Packed.prepare? f dst i val layout).request
+  | .octetLoad _ i a layout => do return (← Octets.find? f i).val.question (← word? f a) layout
   | .byteLoad _ i a layout => do return .fits (← locate? f i).source (← word? f a) (Load.width layout)
   | .openWindow addr => do return (← Region.prepare? f addr).request.question
   | .openSpan _ i a z => do
@@ -43,28 +44,30 @@ structure Step where
   out : Frame
   trace : List Action
 
-private def tryStep (p : Checked) (op : Op) (f : Frame) (past : List Action) (probe : Option Question) (reply : Bool) (act : List Action) :
+private def tryStep (p : Checked) (op : Op) (f : Frame) (past : List Action) (known : List (Question × Bool)) (probe : Option Question) (reply : Bool) (act : List Action) :
     Option Step := do
   let leaf := success [] (past++act)
   let test := probe.elim leaf fun q => .branch q leaf leaf
-  let b : Branch ⟨[],test⟩ := test.choose (fun _ => reply)
+  let test := known.foldl (fun t prior => if prior.2 then .branch prior.1 t leaf else .branch prior.1 leaf t) test
+  let b : Branch ⟨[],test⟩ := test.choose (fun q => (known.lookup q).getD reply)
   let e ← (reader p b).effect? op f past.length
   return ⟨e.ok,e.out,act.take (e.final-past.length)⟩
 
-private def act (p : Checked) (op : Op) (f : Frame) (past : List Action) (probe : Option Question) (reply : Bool) : Option Step := do
-  if let some e := tryStep p op f past probe reply [] then return e
+private def act (p : Checked) (op : Op) (f : Frame) (past : List Action) (known : List (Question × Bool)) (probe : Option Question) (reply : Bool) : Option Step := do
+  if let some e := tryStep p op f past known probe reply [] then return e
   let action ← action? f reply op
-  tryStep p op f past probe reply [action]
+  tryStep p op f past known probe reply [action]
 
 inductive Decision where
   | next (s : Step)
   | choose (q : Question) (yes no : Step)
 def analyze (p : Checked) (op : Op) (f : Frame) (past : List Action) (known : List (Question × Bool)) : Option Decision := do
-  if let some e := act p op f past none true then return .next e
+  let facts := match op with | .octetLoad .. => known | _ => []
+  if let some e := act p op f past facts none true then return .next e
   let q ← question? past f op
   if let some (_,reply) := known.find? (fun (k,_) => k==q) then
-    return .next (← act p op f past q reply)
-  return .choose q (← act p op f past q true) (← act p op f past q false)
+    return .next (← act p op f past facts q reply)
+  return .choose q (← act p op f past facts q true) (← act p op f past facts q false)
 end Derive
 
 end Vive.Core.Reference.Library.Collection
