@@ -15,7 +15,7 @@ private theorem scanned {s path : String} (h : Suffix s pos cs) (out : Array Tok
   cases cs with
   | nil =>
     refine ⟨_, .eof, ?_⟩
-    rw [scanTokens, dif_neg (by rw [h.empty]; exact Nat.lt_irrefl _), Array.push_eq_append_singleton]
+    rw [scan_tokens, dif_neg (by rw [h.empty]; exact Nat.lt_irrefl _), Array.push_eq_append_singleton]
     simp [Except.map]
   | cons c cs =>
     let site := Site.atPosition line col

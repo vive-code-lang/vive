@@ -592,6 +592,8 @@ Either view can fill a `bytes` parameter. A `mutbytes` actual is reborrowed thro
 
 A live `buffer<u8>`, `ref<buffer<u8>>` or `slice<u8>` can lend its initialized extent as `bytes` for a call. Only the direct exclusive buffer can lend `mutbytes`. The actual can be the whole place or a window `data[first,count]`. Bounds and separation are checked before transfer. Shared loans can overlap. A writer needs exclusive access to its range, including against other live views. Last use releases local views when their dependents have ended. The caller recovers the same storage after either ordinary exit. Completed writes remain visible even if the callee refuses. [Checked octet loans](../std/tests/byte_buffer/main.vive)
 
+A shared record reference can lend a visible nested buffer field directly. For example, `p.chunk.payload[first,count]` lends a shared `bytes` window of a `buffer<u8>` without copying the buffer. Omit the bounds to lend all initialized bytes. A `slice<T>` input can borrow a `buffer<T>` field with explicit element bounds.
+
 A call may borrow `array<T,N>` as `slice<T>` for `N` elements. When
 `T` is a scalar admitting every bit pattern, the array can also supply
 `view<T>` or `mutview<T>`. An array of octets can supply `bytes` or
@@ -2670,6 +2672,8 @@ the caller when an embedded callee changes.
 [Package example](../design/packages.md#inline-an-export-in-a-c-or-c-caller) · [C and C++ clients](../tests/integration/packages/check.py)
 
 Under `[native]`, `local = ["vive_scale"]` lets the selected C export import eligible reachable worker bodies across package boundaries in an optimized build. These imports are exempt from the normal body-size budget. Cold and opaque calls keep external definitions, and provider grants and saved state still determine eligibility. Editing an imported body rebuilds that caller. The C compiler makes its own inlining decisions. [Host-local imports](../design/packages.md#compile-a-host-export-with-its-callees)
+
+A `local` entry such as `"read.vive#compact"` selects a concrete worker by its package-relative file and procedure name. When reachable from a C export, it has a separate worker unit with the same local import policy. Selecting a worker adds no C entry and leaves the procedure’s visibility unchanged. Callers may still import eligible definitions.
 
 Under `[native]`, `separate = ["arithmetic.vive"]` keeps calls to that file’s shared workers from other generated units on their external ABI, including when `local` is set. Specify a package-relative path from `VIVE_ORIGIN`. Same-file calls may import the body, and an explicit `inline` export embeds its closure in the header.
 

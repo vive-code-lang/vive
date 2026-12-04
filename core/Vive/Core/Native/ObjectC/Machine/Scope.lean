@@ -20,6 +20,7 @@ inductive Kind where
   | «section» (shape : ObjectShape)
   | element (shape : ObjectShape)
   | reference (shape : ObjectShape)
+  | incoming (shape : ObjectShape) (pointer : Bool)
   | other
   deriving DecidableEq, Repr
 

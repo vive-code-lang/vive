@@ -36,8 +36,21 @@ private theorem selected_vote {x y : Stored α σ} :
   | none => simp
   | some pair => obtain ⟨b,s⟩ := pair; simp [and_assoc,and_left_comm,and_comm,eq_comm]
 
-private theorem emit :
-    History.Replaces (voted src pol base f) (voted src pol base g) decision changeVote (anonymous f) (anonymous g) := by
+/-- Consult a supplier of proposals at the named group and
+    observation. Other requests use the ordinary lexical call. -/
+def labelled (src : Lexical.Borrowed.Program) (pol : RunPolicy) (base : Provider.Oracle σ) (f : Offer α) :
+    Lexical.SmallStep.Dispatch Lexical.SmallStep.Activation (Stored α σ) :=
+  fun site req args x child z =>
+    match req with
+    | .launch scope name => voted src pol base (f scope name) site req args x child z
+    | _ => voted src pol base (fun _ => none) site req args x child z
+
+@[simp] theorem unlabelled (f : Plain α) : labelled src pol base (anonymous f) = voted src pol base f := by
+  funext site req args x child z
+  cases req <;> rfl
+
+theorem replace {f : Offer α} {g : Offer β} :
+    History.Replaces (labelled src pol base f) (labelled src pol base g) decision changeVote f g := by
   intro site req args x child y go
   cases req with
   | launch scope name =>
@@ -60,8 +73,10 @@ private theorem emit :
 
 theorem carried (p : Lexical.SmallStep.Path (voted src pol base f) c x child y) :
     Replayed (anonymous f) (anonymous g) decision changeVote x y
-      (fun a b => Lexical.SmallStep.Path (voted src pol base g) c a child b) :=
-  transport (emit (g := g)) p
+      (fun a b => Lexical.SmallStep.Path (voted src pol base g) c a child b) := by
+  have map_ := replace (src := src) (pol := pol) (base := base) (f := anonymous f) (g := anonymous g)
+  rw [unlabelled,unlabelled] at map_
+  exact transport map_ p
 
 /-- Passing a finite list of decisions reaches the same command
     as any stream starting with that list, if the list is

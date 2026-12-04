@@ -83,15 +83,19 @@ theorem Certificate.accepts (h : Certificate q) (bound : xs.length < UInt64.size
   apply run_.before
   rw [inspect h,if_pos ordered,step (h.site 2) (fits bound),if_pos (decide_eq_true inside),enter h]
 
+theorem Certificate.rejects (h : Certificate q) (bound : xs.length < UInt64.size)
+    (invalid : ¬ (r.first.toNat ≤ r.stop.toNat ∧ r.stop.toNat ≤ xs.length)) :
+    Returns p policy (if r.first.toNat ≤ r.stop.toNat then 4 else 3) (frame q (r.args xs)) m false (r.args xs) m := by
+  refine ⟨r.inspected xs,?_,rfl⟩
+  by_cases ordered : r.first.toNat ≤ r.stop.toNat
+  · rw [if_pos ordered,inspect h,if_pos ordered,step (h.site 2) (fits bound),if_neg (by simpa using (show ¬ r.stop.toNat ≤ xs.length by omega)),
+       ret (h.site 12)]
+  · rw [if_neg ordered,inspect h,if_neg ordered,ret (h.site 12)]
+
 theorem Certificate.refuses (h : Certificate q) (bound : xs.length < UInt64.size)
     (invalid : ¬ (r.first.toNat ≤ r.stop.toNat ∧ r.stop.toNat ≤ xs.length)) :
     Returns p policy 4 (frame q (r.args xs)) m false (r.args xs) m := by
-  refine ⟨r.inspected xs,?_,rfl⟩
-  rw [inspect h]
-  by_cases ordered : r.first.toNat ≤ r.stop.toNat
-  · rw [if_pos ordered,step (h.site 2) (fits bound),if_neg (by simpa using (show ¬ r.stop.toNat ≤ xs.length by omega)),
-       ret (h.site 12)]
-  · rw [if_neg ordered,ret (h.site 12)]
+  exact (h.rejects bound invalid).extend (by split <;> omega)
 
 theorem Certificate.executes (h : Certificate q) (x : Input) : (reverse x).runs p q (7+3*(x.stop.toNat-x.first.toNat)) := by
   unfold Adapter.Call.runs reverse

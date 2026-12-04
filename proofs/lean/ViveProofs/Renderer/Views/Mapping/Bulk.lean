@@ -2,7 +2,7 @@
 import ViveProofs.Renderer.Views.Mapping.Transfer
 import ViveProofs.Renderer.Views.Mapping.Publish
 
-/-! If the guard selects an identity transfer, every scalar call
+/-! If the guard selects a direct transfer, every scalar call
     succeeds at the same cost. Follow its residual labels to
     publication while accumulating the full transfer receipt. -/
 namespace ViveProofs.Renderer.Views.Mapping
@@ -18,13 +18,13 @@ def fee (c : Check find w p) (j : Job) := c.method.cost j c.route
 
 include b sel in
 private theorem each (span : Window j src dst m) (more : i < j.size p) :
-    elem c host j m i = ⟨fee c j,some (true,⟨(updated p src dst m i).regions,some (unedited (wordAt p src m i) j.cap)⟩)⟩ := by
-  have small : fits p.binding.maximum (wordAt p src m i) := below (Core.CopyBytes.value_fits ..) sel.shape.2.2.2.1
+    elem c host j m i = ⟨fee c j,some (true,⟨(updated f.op p j src dst m i).regions,some (unedited (valueOf f.op p j src m i) j.cap)⟩)⟩ := by
+  have small : fits p.binding.maximum (resultWord f.op j.cap (wordAt p src m i)) := below (boundWord (Core.CopyBytes.value_fits ..)) sel.shape.2.2.2.1
   unfold elem Method.element
   rw [input b span more]
   simp only []
   rw [sel.call (wordAt p src m i)]
-  simp [Timed.bind,Plan.commit,Timed.charge,unedited,small,output b span more,updated,fee,Method.cost]
+  simp [Timed.bind,Plan.commit,Timed.charge,unedited,small,output b span more,updated,valueOf,fee,Method.cost]
 
 def final_ (heap : Heap) : Bool × Payload := (true,⟨heap,none⟩)
 
@@ -47,9 +47,9 @@ theorem bulk (n : Nat) (len : i+n = j.size p) (span : Window j src dst m) (at_ :
     cases after_ with
     | success win cursor_ eq _ =>
       obtain ⟨heap,out,memory,path,post⟩ := ih (by omega) win cursor_
-      change (updated p src dst m i).regions = _ at eq
+      change (updated f.op p j src dst m i).regions = _ at eq
       rw [←eq] at memory
-      refine ⟨heap,out,Progress.step sel.shape.2.2.1 (separated sel apart) b span more memory,?_,post⟩
+      refine ⟨heap,out,Progress.step sel.lane sel.shape.2.2.1 (separated sel apart) b span more memory,?_,post⟩
       rw [Nat.succ_mul,Nat.add_right_comm]
       exact pass.then_ path
 

@@ -98,6 +98,9 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     A zero XOR mask makes the helper an identity. The selected
     [shortcut](Views/Mapping/Replay.lean) converts each element to
     the destination byte order or copies a disjoint byte range.
+    A shift aligned to a byte boundary within the input width
+    [selects one lane](Views/Mapping/Lane.lean) directly. Its
+    physical index accounts for the source byte order.
     A helper can also [compare two ranges](Views/Scan/Order.lean)
     with `memcmp`. Its first unequal unsigned byte pair determines
     the sign, and the enclosing caller receives the same parameter
@@ -140,7 +143,22 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     expected index. [Guarded entries](Views/Group/Preheader.lean)
     evaluate the parsed trip calculation, span checks, and scalar
     comparisons with a private lap counter. The reader verifies both
-    possible target labels at the same source instruction.
+    possible target labels at the same source instruction. A
+    successful preheader starts an [ordinal proof](Views/Ordinal/Activation.lean)
+    for its copy. The ordinal counts returns to the source head.
+    A modular affine recurrence identifies the precise byte offset
+    at each [reached access](Views/Ordinal/Access.lean), and the
+    span check bounds the complete field. An early exit ends the
+    captured path. Each re-entry captures fresh operands.
+
+    [Loop motion](Views/Group/Motion.lean) follows the private word
+    declarations of each physical traversal. A batch establishes
+    equations between cached words and ordinary objects. The proof
+    updates affine offsets when a base or its cache advances, and
+    carries equations through assignments and nested calls. Each
+    reload computes the source instruction's required expression.
+    The public wrapper proofs include these traversals under the
+    selected optimization profile.
 
     [Public ABI](Views/ABI.lean) follows the parsed guards and
     worker through return. Source and C admit the same completed

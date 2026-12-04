@@ -155,4 +155,12 @@ def active (code : Array Core.Instr) :=
     for (dst,exit) in successors ins do preds := preds.modify dst (.from pc exit :: ·)
   return (effects,preds.modify 0 (.entry :: ·))
 
+@[inline] def configure (slots : Array Slot) (code : Array Core.Instr) (live : Array Bool) (returns : Core.Instr → List Nat)
+    (cleanup : Thunk (List Nat)) (calls : Signatures) (retained : String → List Nat) :=
+  let inventory := collect code live returns cleanup calls retained
+  CFG.index (slots.map (·.live)) code inventory.1 inventory.2
+
+def configuration (d : Proc) (code : Array Core.Instr) (calls : Signatures) (retained : String → List Nat) :=
+  configure d.slots.toArray code (active code) (returned d) (cleanup d) calls retained
+
 end Vive.Core.SSA.Builder

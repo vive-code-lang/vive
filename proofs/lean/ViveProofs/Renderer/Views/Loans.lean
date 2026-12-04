@@ -62,7 +62,7 @@ theorem transfer (typed : WellTyped p root notes) (here : Typed.Active p root no
     simp [runOp,readPlace,readRoot,readFields,live,bind,Except.bind,pure,Except.pure] at ran
     cases ran
     refine ⟨c.set! dst (some (.loan (some src) x)),?_,state.updated (loanBound to_) .loan,.scalar _ _ (by simp)⟩
-    simp [Block.eval,C.Views.capture,to_,from_,hit,state.size,loanBound to_,guard]
+    simp [Block.eval,C.Views.capture,to_,from_,hit,state.physical_bound (loanBound to_),guard]
   · obtain ⟨dst,src,no,rfl⟩ := rule
     obtain ⟨_,live,rfl⟩ := refer ran
     obtain ⟨x,home,rfl,loc⟩ := value state live

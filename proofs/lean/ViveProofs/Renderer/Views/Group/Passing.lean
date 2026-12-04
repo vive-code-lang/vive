@@ -39,7 +39,7 @@ theorem pass (pins : Loans.Pinned f.worker label c) (input : Inputs rs g.proc.de
     have plain : Transfers.read s a = s[a.slot]! := by simp [Transfers.read,src]
     have declared := C.Views.Call.addressable b.placed (List.mem_of_getElem? at_)
     have eq := cell st inside (.inr (slot ▸ declared))
-    have h : a.slot < c.size := by rwa [st.size]
+    have h : a.slot < c.size := st.physical_bound inside
     have get : c[a.slot]? = some c[a.slot]! := by rw [getElem?_pos c _ h,getElem!_pos c _ h]
     refine ⟨c[a.slot]!,?_,by rwa [plain],fun v => covered (permit v) get⟩
     simp only [Route.pass,pins.actual,dst,slot,wr,get,Option.join]

@@ -13,7 +13,7 @@ the stock source result eventually becomes available.
 -/
 namespace Vive.Compiler.Service.Worker.Schedules
 
-open C.Service.Body.Scheduling (driver Recurrent Prompt)
+open C.Service.Body.Scheduling (driver Recurrent Prompt matching)
 open C.Service.Body.Scheduling.Starting (Plan Supplied Rejected Decisions)
 open C.Service (Response Report)
 open Runtime.Service (RunOptions)
@@ -31,7 +31,7 @@ def fixed : Certificate c model profile :=
     exact ⟨out,source,Plan.fixed plan⟩⟩
 
 theorem ready (src : Worker.source c.graph cfg model.observe = .ok answer) :
-    Plan model.defs cfg cert.body answer cert.budget profile := by
+    Plan model.defs cfg cert.body (matching cert.body answer) cert.budget profile := by
   obtain ⟨_,same,ok⟩ := cert.works cfg
   cases Except.ok.inj (same.symm.trans src)
   exact ok

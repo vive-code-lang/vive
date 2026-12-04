@@ -19,11 +19,11 @@ variable {get : Lookup} {counts : Option UInt64}
 
 abbrev context (f : Member p texts) (cs : C.Views.Slots) (k : Option UInt64) := local_ (C.Views.lookup f.worker.vars cs) k
 
-private theorem retained (v : WordVal get (.load (.outer key)) x) (distinct : key ≠ .name "laps") :
+theorem retained (v : WordVal get (.load (.outer key)) x) (distinct : key ≠ .name "laps") :
     WordVal (local_ get k) (.load (.outer key)) x := by
   simpa [WordVal,Eval,C.Scalar.Expr.eval,local_,distinct] using v
 
-private theorem viewPos (key : C.Views.view? vars p_ = some i) (held : C.Views.readView slots i = some v) :
+theorem viewPos (key : C.Views.view? vars p_ = some i) (held : C.Views.readView slots i = some v) :
     C.Views.getView vars slots p_ = some v := by simp [C.Views.getView,key,held]
 
 include typed cur in

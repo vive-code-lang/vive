@@ -24,7 +24,7 @@ private theorem local_ (op : Vive.Core.Op) (h : Primitive op) : Local (Typing.op
   case' caseOf _ _ _ b | returnOctets _ _ b => cases b
   case' openWindow w => obtain ⟨a,b,c,d,s⟩ := w; cases s
   all_goals simp [Typing.Traversal.operands_eq,Operation.traverse,ScalarOp.traverse,Option.mapM,StateT.run_bind,StateT.run_pure,
-    Typing.Traversal.recordSlot_run,Typing.Traversal.recordArg_run,Typing.Traversal.slots_run,Typing.Traversal.args_run]
+    Typing.Traversal.recordSlot_run,Typing.Traversal.recordArg_run,Typing.Traversal.slots_run,Typing.Traversal.args_run] <;> split <;> simp
 
 private theorem local_tail (h : Local (p::xs)) : Local xs := fun j mem => h j (List.mem_cons_of_mem _ mem)
 

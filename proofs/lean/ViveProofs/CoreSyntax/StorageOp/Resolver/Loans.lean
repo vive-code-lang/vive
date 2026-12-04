@@ -18,6 +18,8 @@ theorem checked_iff (h : Tag k) : resolveOp p s (k::args) = .ok op ↔ Meaning s
   rw [h.facts.1.ordinary]
   select_cases Meaning via Meaning.match_1 with h on k
   all_goals try rw [refused h]
+  all_goals try rw [←transfer_iff]
+  all_goals try rfl
   all_goals simp only [Octets,pure_bind,refused_bind,require,lends_iff,Header.bind_iff,Types.each_iff,
     SystemOp.Place,pure,Except.pure,Except.ok.injEq,exists_and_left]
   all_goals first | rfl | simp
