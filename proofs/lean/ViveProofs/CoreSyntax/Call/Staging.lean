@@ -94,27 +94,51 @@ def Staged (pc : Nat) (line : Line) (callee : String) (gs : List Input) (out : L
   out.location = line.location ∧ out.effectLimit = line.effectLimit ∧
     ∃ printed, out.words = "call" :: callee :: printed ∧ before printed = gs.map (actual callee pc)
 
+def Placement (start : Nat) (code : Array Line) (row : Line) := ∃ i, start ≤ i ∧ code[i]? = some row
+
+theorem Placement.mem (h : Placement start code row) : row ∈ code := by
+  obtain ⟨_,_,hit⟩ := h
+  obtain ⟨ok,eq⟩ := Array.getElem?_eq_some_iff.mp hit
+  rw [←eq]
+  exact Array.getElem_mem ..
+
+theorem Placement.pushed {code : Array Line} (bound : start ≤ code.size) (row : Line) :
+    Placement start (code.push row) row := ⟨code.size,bound,by simp⟩
+
+theorem kept {i : Nat} {old new : Array Line} (hit : old[i]? = some x) (prev : old.toList <+: new.toList) :
+    new[i]? = some x := by
+  obtain ⟨tail,eq⟩ := prev
+  have before_ : old.toList[i]? = some x := by simpa using hit
+  have after_ : new.toList[i]? = some x := by rw [←eq,List.getElem?_append_left (List.getElem?_eq_some_iff.mp before_).1,before_]
+  simpa using after_
+
+theorem Placement.grow {later : Array Line} (h : Placement start code row) (prefix_ : code.toList <+: later.toList) :
+    Placement start later row := by
+  obtain ⟨i,lo,ok⟩ := h
+  exact ⟨i,lo,kept ok prefix_⟩
+
 def Emitted (pc : Nat) (line : Line) (callee : String) (args : List String) (out : Array Line) :=
-  ∃ gs, Groups (before args) gs ∧ ∃ l ∈ out, Staged pc line callee gs l
+  ∃ gs, Groups (before args) gs ∧ ∃ l, Placement pc out l ∧ Staged pc line callee gs l
 
 private abbrev State := MProd (Array String) (MProd Proc (Array (String × String)))
 
 private theorem accumulated {step : Input → State → Result (ForInStep State)} {xs : List Input}
     (ok : forIn xs first step = .ok last)
-    (one_ : ∀ x s t, step x s = .ok t → ∃ next, t = .yield next ∧ next.1 = s.1.push (actual name pc x)) :
-    last.1.toList = first.1.toList ++ xs.map (actual name pc) := by
+    (one_ : ∀ x s t, step x s = .ok t → ∃ next, t = .yield next ∧ next.1 = s.1.push (actual name pc x) ∧
+      s.2.1.body.size ≤ next.2.1.body.size) :
+    last.1.toList = first.1.toList ++ xs.map (actual name pc) ∧ first.2.1.body.size ≤ last.2.1.body.size := by
   induction xs generalizing first with
   | nil => rw [List.forIn_nil] at ok; cases ok; simp
   | cons x xs ih =>
     rw [List.forIn_cons] at ok
     obtain ⟨tr,h,run⟩ := Result.bind_ok ok
-    obtain ⟨next,rfl,eq⟩ := one_ _ _ _ h
-    rw [ih run,eq]
-    simp
+    obtain ⟨next,rfl,eq,lo⟩ := one_ _ _ _ h
+    obtain ⟨words,size⟩ := ih run
+    exact ⟨by rw [words,eq]; simp,Nat.le_trans lo size⟩
 
 private theorem Emitted.push (h : Emitted pc line callee args out) (x : Line) : Emitted pc line callee args (out.push x) := by
   obtain ⟨gs,g,row,mem,ok⟩ := h
-  exact ⟨gs,g,row,by simp [mem],ok⟩
+  exact ⟨gs,g,row,mem.grow (by simp),ok⟩
 
 private def failure (ws : List String) := (match ws with
   | ["->", yes, no] => (["else", no], some yes)
@@ -140,39 +164,39 @@ theorem append (shape : (line : Line).words = "call" :: callee :: args) (ok : ap
       have eq := (cut_iff.mp (span_eq token ws)).source
       rw [List.contains_eq_mem,decide_eq_true_eq,eq]
       exact List.mem_append_left _ m)
-    refine ⟨_,source ▸ plain none_,row,by simp,loc,limit,ws,printed,?_⟩
+    refine ⟨_,source ▸ plain none_,row,.pushed (Nat.le_refl _) _,loc,limit,ws,printed,?_⟩
     simp [List.map_map,Function.comp_def,bare,actual,source]
   rw [span] at ok
   obtain ⟨gs,result,ok⟩ := Result.bind_ok ok
   have gs_ : Groups (before ws) gs := groups_iff.mp result
   obtain ⟨state,collect,ok⟩ := Result.bind_ok ok
-  have mapped : state.1.toList = gs.map (actual callee p.body.size) := by
+  have mapped : state.1.toList = gs.map (actual callee p.body.size) ∧ p.body.size ≤ state.2.1.body.size := by
     apply accumulated collect
     intro x s t h
     obtain ⟨src,dst⟩ := x
     cases dst with
     | none =>
       cases h
-      exact ⟨_,rfl,rfl⟩
+      exact ⟨_,rfl,rfl,by simp⟩
     | some dst =>
       dsimp only at h
       split at h
       · cases h
       · cases h
-        exact ⟨_,rfl,rfl⟩
-  have produced (suffix : List String) (stop : before suffix = []) (body : Array Line) :
-      Emitted p.body.size line callee args (body.push {row with content := "call" :: callee :: (state.1.toList ++ suffix)}) := by
-    refine ⟨gs,source ▸ gs_,_,Array.mem_push_self,loc,limit,_,rfl,?_⟩
-    rw [mapped]
+        exact ⟨_,rfl,rfl,by simp⟩
+  have produced (suffix : List String) (stop : before suffix = []) :
+      Emitted p.body.size line callee args (state.2.1.body.push {row with content := "call" :: callee :: (state.1.toList ++ suffix)}) := by
+    refine ⟨gs,source ▸ gs_,_,.pushed mapped.2 _,loc,limit,_,rfl,?_⟩
+    rw [mapped.1]
     exact until_ (gs_.actuals take) stop
   split at ok
   · cases ok
-    exact produced _ at_edge _
+    exact produced _ at_edge
   · obtain ⟨out,writes,ok⟩ := Result.bind_ok ok
     have final_ : Emitted p.body.size line callee args out := by
       rw [←Array.forIn_toList] at writes
       apply Body.forIn_keeps (inv := Emitted p.body.size line callee args) _ _ writes
-      · exact produced _ boundary _
+      · exact produced _ boundary
       · intro x s e tr h
         cases h
         exact e.push _

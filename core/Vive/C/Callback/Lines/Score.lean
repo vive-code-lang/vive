@@ -11,7 +11,7 @@ open Views (Descriptor Heap)
 open Workers (Path Term)
 namespace Score
 
-def path (c : Config) (l : Linked text u symbol s t) (name : String) (tag : Bool) : Path :=
+def path (c : Config) (l : Port u symbol s t) (name : String) (tag : Bool) : Path :=
   let limit := Term.cell 0
   let rows := Term.cell 1
   let total := Term.cell 2
@@ -21,7 +21,7 @@ def path (c : Config) (l : Linked text u symbol s t) (name : String) (tag : Bool
   let offer := Workers.Offer.mk (modes l.alias 2) (leaf s.worker before after_ 0 status (if tag then some total else none))
   callPath name (some limit) offer status (if tag then some (.plus total rows) else none)
 
-structure Client (c : Config) (l : Linked text u sym s t) (name : String) : Prop where
+structure Client (c : Config) (l : Port u sym s t) (name : String) : Prop where
   callback : Weigh c l
   yes : (path c l name true).check (Workers.program u)
   no : (path c l name false).check (Workers.program u)
@@ -35,7 +35,8 @@ def issued (c : Config) (key : String) (d : Descriptor) (limit rows : UInt64) (t
 def answer (c : Config) (key : String) (d : Descriptor) (limit rows : UInt64) (total : Slot) : Workers.Answer UInt64 Descriptor :=
   ⟨⟨.ofBool total.isSome,publicArgs d (some limit) (total.map (·+rows))⟩,[issued c key d limit rows total]⟩
 
-variable {l : Linked text u sym s t} {c : Config} (b : Client c l name) (ready : Ready u n)
+section
+variable {l : Port u sym s t} {c : Config} (b : Client c l name) (ready : Ready u n)
 include ready
 
 include b in
@@ -67,19 +68,24 @@ theorem formula (c : Config) (lim : UInt64) (parts : List Core.Reference.ByteVie
   unfold total VisitLines.Score.result amount
   split <;> rfl
 
-theorem supplied (callback : Weigh c l) (q_ : Handler c p q)
+end
+
+variable {l : Linked text u sym s t} {c : Config} (b : Client c l.toPort name) (ready : Ready u n)
+include ready
+
+theorem supplied (callback : Weigh c l.toPort) (q_ : Handler c p q)
     (ag : Reads heap d v (VisitLines.contents mem v)) (policy : Core.RunPolicy) :
     let parts := VisitLines.views mem v
     host text u n heap s.worker (modes l.alias 2) (args (fields c limit c.first) d) =
       some (issued c s.worker d limit (rows c limit parts) (total c limit parts)).returned := by
-  have seen := callback.scan (old := none) ready q_ ag limit policy
+  have seen := callback.scan (l := l) (old := none) ready q_ ag limit policy
   rw [VisitLines.Score.initial_eq] at seen
   have r := callback.frame.supplies seen
   unfold observe at r
   dsimp only [retained] at r
   rw [captures] at r
   dsimp only [issued,leaf,rows,total]
-  cases val : amount limit _ _ <;> rw [val] at r <;> exact r
+  cases val : VisitLines.Score.amount limit _ _ <;> rw [val] at r <;> exact r
 
 include b in
 theorem Client.run (q_ : Handler c p q) (ag : Reads heap d v (VisitLines.contents mem v)) (policy : Core.RunPolicy) :

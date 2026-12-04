@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Rule
 import Vive.Compiler.Correspondence.Equality
-import Vive.Core.Reference.Library.Collection.Reader
+import Vive.Core.Reference.Library.Collection.Delegate
 import Vive.Core.Reference.Library.Collection.Laws.Iterator
 
 /-! Each contract specifies the frame through named inputs, array
@@ -21,7 +21,7 @@ def make (c : Reference.Library.Collection.Contract) (name input result failure 
 def mathematical (c : Reference.Library.Collection.Contract) (name input result failure frame : String)
     (encode : I → Reference.Library.Collection.Input) (spec : I → Call) (agrees : ∀ x, c.spec (encode x) = spec x) :=
   rule ("Vive.Core.Reference.Library.Collection."++name) input result failure frame "constant" spec
-    (fun p q => (c.certify? p q).map fun i => ⟨i.cost,fun x => by rw [←agrees]; exact i.executes (encode x)⟩)
+    (Delegate.lift (c:=c) spec encode agrees)
 def sequence (s : Reference.Library.Collection.Source) := if s.kind = .buffer then "A buffer of arbitrary values with representable length" else "A window of arbitrary values with representable length"
 def read (s : Source) (c : Reference.Library.Collection.Contract) (name result failure : String) :=
   make c ("Sequence."++name) (sequence s) result failure "Preserves the sequence, inputs and memory"

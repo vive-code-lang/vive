@@ -42,6 +42,17 @@ theorem response (c : Leaf p ts name sym) (r : Ready c.handler args store xs)
         cases Option.some.inj h
         exact ⟨fit w rfl,True.intro⟩
       · simp only [Leaf.handler,resumed,Ambient.resumed,eq]; rfl
+  | cast _ _ a =>
+    simp only [Leaf.op,Vive.Core.Reference.Ambient.cast16 host a.operation] at step
+    obtain ⟨_,input,v,method,loaded,exec,rfl⟩ := step
+    cases Option.some.inj (a.operation.symm.trans method)
+    cases Arithmetic.Ambient.Half.frame_unique r.valid exec.1 (r.logical.symm.trans loaded)
+    have eq := Arithmetic.Ambient.Half.returned_frame (mem := mem) exec
+    refine ⟨v,?_,rfl,?_⟩
+    · rintro _ rfl
+      exact Arithmetic.Ambient.Half.output_fit exec
+    · simp only [Leaf.handler,resumed,Half.resumed,eq]
+      cases v <;> rfl
   | formulas no a =>
     simp only [Leaf.op,Vive.Core.Reference.Ambient.formulas host a.operation] at step
     obtain ⟨program,raw,v,method,loaded,exec,rfl⟩ := step

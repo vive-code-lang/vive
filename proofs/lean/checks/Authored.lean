@@ -21,7 +21,7 @@ run_cmd
   let lib ← IO.ofExcept (discover src)
   for name in ["vector_init","vector_get"] do
     let req ← IO.ofExcept (lib.query name [.word])
-    let some model := chooseRule registry req | throwError "missing model for {name}"
+    let some model := chooseRule lib.rules req | throwError "missing model for {name}"
     discard <| IO.ofExcept (model.certify req)
 
   let nested := Vive.Core.Ty.buf .owner
@@ -30,7 +30,7 @@ run_cmd
     let src ← Vive.Source.load ("../../core/std/"++file++".vive")
     let lib ← IO.ofExcept (discover src)
     let req ← IO.ofExcept (lib.query name types)
-    let some model := chooseRule registry req | throwError "missing model for {name}"
+    let some model := chooseRule lib.rules req | throwError "missing model for {name}"
     discard <| IO.ofExcept (model.certify req)
     if name == "btree_init" then
       let s ← IO.ofExcept (select req)
@@ -61,11 +61,9 @@ run_cmd
 
   let src ← Vive.Source.load "../../core/std/linked_list.vive"
   let lib ← IO.ofExcept (discover src)
-  discard <| IO.ofExcept (Linked.certify lib nested)
-  discard <| IO.ofExcept (Linked.mutating lib nested)
-  discard <| IO.ofExcept (Linked.lifecycle lib nested)
-  discard <| IO.ofExcept (Linked.filter lib nested)
-  discard <| IO.ofExcept (Linked.division lib nested)
+  let requests := Requests.withTypes lib fun e => [if e.val.proc.sourceName == "list_contains" then .owner else nested]
+  let module_ ← IO.ofExcept (certifyModule lib requests)
+  IO.println s!"linked_list: {module_.rows.length} public owning instances"
   let req ← IO.ofExcept (lib.query "list_pop_back" [nested])
   let s ← IO.ofExcept (select req)
   let cert ← IO.ofExcept (Closed.certify s)
@@ -79,4 +77,4 @@ run_cmd
 
   let src ← Vive.Source.load "../../core/std/list_into_iter.vive"
   let lib ← IO.ofExcept (discover src)
-  discard <| IO.ofExcept (Linked.consuming lib nested)
+  discard <| IO.ofExcept (certifyModule lib (Requests.withTypes lib (fun _ => [nested])))

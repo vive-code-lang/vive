@@ -11,6 +11,7 @@ def Block.targets : Block → List String
   | .fill p => [p.fallback,p.exit]
   | .tiled s => [s.loop.head,s.loop.gate.no]
   | .counted t => [t.head,t.gate.no]
+  | .calculation d => d.targets
   | .product p => [p.finish]
   | .capacity c => [c.trip.yes,c.trip.no]
   | .bounded b => [b.edges.yes,b.edges.no]

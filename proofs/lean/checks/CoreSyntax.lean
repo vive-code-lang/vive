@@ -24,6 +24,21 @@ run_cmd
   discard <| IO.ofExcept (pair.read tableFile (← IO.FS.readFile tableFile))
   let tables ← source tableFile
   for d in tables.declarations do discard <| IO.ofExcept (pair.storage.readTable d)
+  let sourceTemplate := "static for (name, bits, cell) in [
+  (small, 8, \"a b\"), (wide, 16, 4)
+]
+  table labels_{name} u{bits}
+    cell
+  end
+  private fn mask_{name}(edit sample)
+    sample &= 7
+  map apply_{name} u8 u16le mask_{name}"
+  discard <| IO.ofExcept (pair.read "tables" sourceTemplate)
+  unless @decide _ (CoreSyntax.Composition.Template.verified pair.closed pair.storage.rules "tables" sourceTemplate) do
+    throwError "the emitted storage declarations must derive on the same trees as their templates"
+  let missing := sourceTemplate.replace "16, 4" "16, missing"
+  if @decide _ (CoreSyntax.Composition.Template.verified pair.closed pair.storage.rules "tables" missing) then
+    throwError "the second substitution produces a table entry outside the Core grammar"
   let sha := "../../core/std/native/sha256.vive"
   let original ← IO.FS.readFile sha
   discard <| IO.ofExcept (pair.read sha original)

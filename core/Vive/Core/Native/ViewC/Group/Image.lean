@@ -2,7 +2,9 @@
 import Vive.Core.Native.ViewC.Group.External
 import Vive.Core.Native.ViewC.Group.Fields
 import Vive.Core.Native.ViewC.Group.Order
+import Vive.Core.Native.ViewC.Group.Division
 import Vive.Core.Native.ViewC.Group.Product
+import Vive.Core.Native.ViewC.Group.Table
 import Vive.Core.Native.ViewC.Group.Scalars
 import Vive.C.Scalar.Header.WordHelper
 import Vive.Core.Native.ScalarC.Workers
@@ -40,6 +42,10 @@ def members (p : Checked) (texts : List String) (root : Key) (skip : String → 
 inductive Rule (name : String) (members : List (Member p texts)) (f : Member p texts) (pc : Nat) (loc : String) : Instr → Block → Prop where
   | plain (h : ViewC.block f.worker.vars ins b) : Rule name members f pc loc ins b
   | scalar (ctx : Incoming p name f.proc) (h : ScalarWith ctx.rows f.proc pc f.worker.vars ins b) : Rule name members f pc loc ins b
+  | division (spec : Divides f.worker q r x y yes no t) :
+      Rule name members f pc loc (.step (.divmod q r x y) yes no) (.calculation (.division t))
+  | table (spec : Indexes f.worker i t yes no g) :
+      Rule name members f pc loc (.step (.lookup i t) yes no) (.calculation (.guarded g))
   | product (source : WordProducts.followedBy? f.proc op dst x y next = some pair)
       (output : Produces f.worker x y pair t) :
       Rule name members f pc loc (.step (.bin op dst x y) next no) (.product t)
@@ -62,6 +68,10 @@ private def check (all : List (Member p texts)) (f : Member p texts) (plan : Acc
       have key : child.version = ((name,site.symbol),[]) := by simpa using List.find?_some found
       have named : child.key.1 = name := congrArg (·.1.1) key
       return ⟨named ▸ Rule.call child (List.mem_of_find?_eq_some found) route⟩
+  | .step (.divmod q r x y) yes no,.calculation (.division t) =>
+    if h : Divides f.worker q r x y yes no t then .ok ⟨.division h⟩ else .error "different division bindings"
+  | .step (.lookup i t) yes no,.calculation (.guarded g) =>
+    if h : Indexes f.worker i t yes no g then .ok ⟨.table h⟩ else .error "different lookup array or edges"
   | .step (.bin op dst x y) next _,.product t =>
     match src : WordProducts.followedBy? f.proc op dst x y next with
     | none => .error "missing product pair"

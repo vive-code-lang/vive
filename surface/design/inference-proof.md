@@ -671,6 +671,39 @@ constants and applies the remaining program policies.
 [Checked bodies](../../proofs/lean/ViveProofs/Inference/Bodies/Output/Body.lean) ·
 [Frontend admission](../../proofs/lean/ViveProofs/Inference/Bodies/Output/Frontend.lean)
 
+### Deriving private discovery from the ordinary body judgment
+
+`Declarations.Joint` chooses types for the source signature positions,
+requires the written annotations to hold, and types each body with
+those signatures. In the shared grammar, calls have unambiguous
+procedure heads. `Declarations.value` equates the lexical expression
+typing, with its operand requests erased, to the type equations used
+in private discovery. The block proof transports the lexical
+freshness, annotation validity and terminal return of a derivation
+to another family satisfying those equations. Given one joint
+typing, `Declarations.models` identifies the entire solution set
+of the private worklist's equations with the families from
+`Declarations.Joint`.
+
+`Declarations.discovery` characterizes each early answer as a written
+annotation or an eligible omitted input or result shared by every
+joint typing. `Declarations.conservative` proves that installing these
+answers preserves all joint typings and their demands. Consequently
+`Declarations.complete` obtains a successful shared solve and every
+principal position from legal headers and an admissible source typing.
+It derives the worklist's compatibility and recognition premises from
+that typing. The source profile requires distinct names, shared syntax,
+ordinary proposed types, copyable arguments and ready header policies.
+Given a compatible typing in this profile, `Declarations.frontend`
+identifies the table returned by a successful ordinary frontend using
+only the written signatures and the lexical body judgment.
+[Expression equivalence](../../proofs/lean/ViveProofs/Inference/Bodies/Declarations/Value.lean) ·
+[Block transport](../../proofs/lean/ViveProofs/Inference/Bodies/Declarations/Block.lean) ·
+[Joint families](../../proofs/lean/ViveProofs/Inference/Bodies/Declarations/Source.lean) ·
+[Worklist model](../../proofs/lean/ViveProofs/Inference/Bodies/Declarations/Derivation.lean) ·
+[Conservativity](../../proofs/lean/ViveProofs/Inference/Bodies/Declarations/Conservative.lean) ·
+[Elaboration theorem](../../proofs/lean/ViveProofs/Inference/Bodies/Declarations/Inference.lean)
+
 ## Solver theorems
 
 The [equality engine](../../core/Vive/Surface/Elaboration/Unification.lean)

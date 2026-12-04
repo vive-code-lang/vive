@@ -472,6 +472,21 @@ byte copy. The proof applies before the enclosing worker combines
 instructions and simplifies control flow.
 [Reader](../Vive/C/Compaction/Parser.lean) · [Storage model](../Vive/C/Compaction/Storage.lean) · [Instruction proof](../../proofs/lean/ViveProofs/Renderer/Compaction/Statements.lean)
 
+`renderedCompaction` identifies the complete finish helpers in the
+emitted translation unit. Each entry names the source procedure, concrete
+worker, C symbol and element type. The reader checks the function's
+parameters, local declaration and all five labeled blocks. On a matching
+cursor, the original Core worker and C agree at every instruction
+budget. If the gap or the unread suffix is empty, both return after two
+steps. Otherwise, for `n` unread elements, both return after exactly
+`2*n+4` steps. The result contains the kept prefix followed by the
+original unread suffix. At each destination index `i`, the final cell
+comes from original index `i + gap`. This holds for overlapping ranges
+and for elements that themselves own storage. Cells outside the moved
+interval retain their old representations. Run the same finish example
+above to see the helper and its caller in one report.
+[Reader](../Vive/Compiler/Rendered/Compaction/Product.lean) · [Reference worker](../Vive/Core/Reference/Library/Compaction/Finish.lean) · [C interpreter](../Vive/C/Compaction/Worker.lean) · [Correspondence](../../proofs/lean/ViveProofs/Renderer/Compaction/Finish/Correspondence.lean)
+
 `nativeTagDecisions` counts fixed variant tests in the ordinary
 instruction plans. Each selected tag decides whether to copy the payload
 or take the refusal edge. The proof follows the set of possible tags through

@@ -48,6 +48,7 @@ import ViveProofs.Parser
 import ViveProofs.Parser.Application.Syntax
 import ViveProofs.Parser.Declarations
 import ViveProofs.Parser.Declarations.Effects
+import ViveProofs.Parser.Frames.Indented
 import ViveProofs.Parser.Operands
 import ViveProofs.Protocols
 import ViveProofs.Renderer
