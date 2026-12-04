@@ -47,11 +47,11 @@ theorem Chunks.nonempty (writes : Chunks writer fd view count replies) (positive
 def writeLoop (raw : String) : List Instr := [
   .step (.len 4 2) 1 1, .step (.set 5 (.lit 0)) 2 2,
   .step (.cmp .lt (.reg 5) (.reg 4)) 3 12, .step (.bin .sub 7 (.reg 4) (.reg 5)) 4 4,
-  .step (.openWindow ⟨6,2,.reg 5,.reg 7,none⟩) 5 13, .step (.call raw [] [0,1,6,8,3] []) 15 16,
+  .step (.openWindow ⟨6,2,.reg 5,.reg 7,none⟩) 5 13, .step (.call raw [] [0,1,6,8,3] []) 15 17,
   .step (.cmp .eq (.reg 8) (.lit 0)) 7 9, .step (.set 3 (.lit 5)) 8 8, .ret false,
   .step (.bin .add 5 (.reg 5) (.reg 8)) 10 10, .step (.drop 8) 11 11, .jump 2, .ret true,
   .step (.set 3 (.lit 22)) 14 14, .ret false,
-  .step (.endLoans [6]) 6 6, .step (.endLoans [6]) 8 8]
+  .step (.endLoans [6]) 16 16, .jump 6, .step (.endLoans [6]) 18 18, .jump 8]
 
 namespace Loop
 
@@ -89,7 +89,7 @@ def invariant (writer : NativeLeaf) (fd : Value) (v : ByteView) : Assertion := f
   | 3 => ready writer fd v s log fun k => k < v.length
   | 4 => ready writer fd v s log fun k => k < v.length ∧ s[7]! = some (.word (v.length-k).toUInt64)
   | 5 => ready writer fd v s log fun k => s[6]! = some (.byteView (suffix v k))
-  | 6 | 15 => got writer fd v s log false
+  | 6 | 15 | 16 => got writer fd v s log false
   | 9 => got writer fd v s log true
   | 12 => Chunks writer fd v v.length log
   | _ => True
