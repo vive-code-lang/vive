@@ -10,9 +10,11 @@ run_cmd do
   let vector := "../../core/std/owned_vector.vive"
   let tests := "../../surface/tests/"
   let host := "host-ordering/algorithm/"
+  let repeated := "temporary-words/slot-budget/peer/"
   let nested := "records/owned-wrappers/"
   let examples : List (String × String × String × Bool) := [
     ("collections/counted/candidate.vive",vector,"run",true),
+    (repeated ++ "retained-16.vive",tests ++ repeated ++ "provider.vive","run",true),
     (host ++ "source.vive",tests ++ host ++ "provider.vive","run",true),
     (nested ++ "call-returns/source.vive",vector,"wrap",false),
     (nested ++ "result-candidate/source.vive",vector,"make",false),
