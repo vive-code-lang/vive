@@ -19,7 +19,7 @@ structure Shared (n : Nat) (m : Memory) (s : Reference.Slots) (c : C.Views.Slots
   has : ∀ {i : Nat} {x}, i < n → s[i]? = some (some x) → ∃ y, c[i]? = some (some y) ∧ Holds m x y
 
 theorem fromResident (st : Resident n vars m s c) (le : n ≤ vars.length) : Shared n m s c :=
-  ⟨Nat.le_trans le st.covers,by rwa [st.size],fun pos read => st.has read (.inl pos)⟩
+  ⟨Nat.le_trans le st.covers,Nat.le_trans le st.physical,fun pos read => st.has read (.inl pos)⟩
 
 variable {w : C.Views.Worker} (wide : ∀ v ∈ w.params, v.word32 = false)
 include wide
@@ -33,12 +33,12 @@ theorem shared (out : ExitStore w m s c) : Shared w.params.length m s c := by
 omit wide
 
 structure Published (w : C.Views.Worker) (m : Memory) (s : Reference.Slots) (c : C.Views.Slots) : Prop where
-  extent : c.size = w.vars.length
+  extent : w.vars.length ≤ c.size
   prefix_ : Shared w.params.length m s c
 
 theorem Published.replace (h : Published w m s c) {out : C.Views.Slots} (length : out.size = c.size)
     (equal : ∀ (i : Nat), i < w.params.length → out[i]? = c[i]?) : Published w m s out := by
-  refine ⟨length.trans h.extent,h.prefix_.left,by rw [length]; exact h.prefix_.right,?_⟩
+  refine ⟨by rw [length]; exact h.extent,h.prefix_.left,by rw [length]; exact h.prefix_.right,?_⟩
   intro i v bound read
   rw [equal i bound]
   exact h.prefix_.has bound read

@@ -55,7 +55,7 @@ theorem resume (vals : Storage b.adapter.handler.params.length m (passed b s) va
   have childCaps : Group.Within (footprint b.adapter.endpoint.vars output) scope := by
     simpa [Native.ViewC.Group.Endpoint.vars,Adapter.endpoint] using (permissions_after (r := reply.words) start_.size).trans use_
   obtain ⟨st,area⟩ := Group.regain b.plan opened (retains b init.arity) (cur.storage.after edit)
-    ⟨child.covers,child.size,fun live _ => child.has live⟩ cur.permits childCaps
+    ⟨child.covers,child.physical,fun live _ => child.has live⟩ cur.permits childCaps
   have count : b.plan.routes.length = b.adapter.handler.params.length := b.plan.binds.1.symm.trans (Group.size b.plan)
   have remote : ∀ i k v, i < b.plan.routes.length → output[i]! ≠ some (.loan (some k) v) :=
     fun i k v h => no_local start_.size i k v (count ▸ h)
