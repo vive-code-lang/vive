@@ -192,6 +192,14 @@ physical proc in an admitted original file. `Ordinary.HeaderProof.derives`
 combines those clauses with a simple name and admissible body rows.
 `Ebnf.Ordinary.Syntax.physical` derives a complete lexical Core procedure
 from its header, admissible fields and body rows in the ordinary vocabulary.
+`Ebnf.Reference.readDocument_iff` identifies the complete ordinary
+`document` grammar on the original file. `Documents.lines_iff` connects
+the physical LF traversal to the scalar words of every nonempty row.
+`Documents.contents_iff` gives the import prefix and the ordered frame
+or procedure blocks. `Source.written` retains the source spelling of
+their packed words. `Imports.discovered` locates the dependency’s
+original import row and `bare_iff` characterizes the relative filename
+or protocol library admitted by the frontend.
 `Ebnf.Reference.readProcedure` searches the actual grammar for the whole
 procedure after splitting attached punctuation. `Ordinary.blocks_pack`
 recovers the exact original word boundaries from those terminals.
