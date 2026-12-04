@@ -25,8 +25,18 @@ def Formula.get (f : Formula) (vars : Vars) (s : Frame) : Option Known := do
     guard (op.valid a b)
     return binKnown op.bin a b
 
+def modulo : Scalar.Binary → Bool
+  | .add | .sub | .mul | .band | .bor | .xor => true
+  | _ => false
+
+/-- The common operand type can constrain the result independently
+    of any facts about the variables being converted. -/
+def storage : Expr → Known
+  | .binary op (.cast .u32 _) (.cast .u32 _) => if modulo op then interval 0 4294967295 else {}
+  | _ => {}
+
 def amount (vars : Vars) (s : Frame) (e : Expr) :=
-  ((read? e).bind fun x => x.val.get vars s).getD {}
+  ((read? e).bind fun x => x.val.get vars s).getD (storage e)
 
 def assign (vars : Vars) (s : Frame) (dst : Place) (e : Expr) : Frame :=
   match word? vars dst with
