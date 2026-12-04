@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Dispatch
 import Vive.C.Views.Tiling.Run
+import Vive.C.Views.Copy.Model
 import Vive.C.Views.Paint.Cursor
 
 /-! Interpret calls in a supplied unit. Each activation owns its
@@ -89,6 +90,15 @@ def delay (w : Worker) (f : Frame) (ks : List Saved) : Nat → Next
   | 0 => .go w f ks
   | n+1 => .delayed w f ks n
 
+def openCopy (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Copy.Plan) : Next :=
+  match p.open? w.vars f.slots with
+  | none => .undefined
+  | some none => ordinary find w {f with label := p.fallback} stack host
+  | some (some job) =>
+    match p.finish job w f with
+    | none => .undefined
+    | some target => delay w target stack (job.count.toNat*14)
+
 def openPaint (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Paint.Plan) : Next :=
   match p.open? w.vars f.slots with
   | none => .undefined
@@ -125,6 +135,7 @@ def decideBranch (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved)
 def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
   match w.fetch f.label with
   | some (.scan p) => openScan find w f stack host p
+  | some (.copying p) => openCopy find w f stack host p
   | some (.fill p) => openPaint find w f stack host p
   | some (.tiled s) => startLoop find w f stack host s.loop (s.open? (lookup w.vars f.slots))
   | some (.counted t) => startLoop find w f stack host t (t.open? (lookup w.vars f.slots))

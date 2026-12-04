@@ -28,6 +28,7 @@ def target : Block → Block
   | .packed t => .packed (packed t)
   | .gate t => .gate (gate t)
   | .scan p => .scan p
+  | .copying p => .copying p
   | .fill p => .fill p
   | .capacity c => .capacity c
   | .bounded b => .bounded b
