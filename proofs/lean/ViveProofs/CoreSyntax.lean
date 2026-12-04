@@ -319,6 +319,12 @@ the complementary failure result. `Resolver.Value.lexical` derives
 the physical value grammar from every checked value under valid slot
 and declaration names.
 
+`StorageOp.Resolver.line_iff` covers every source line, prepared
+call, control instruction, literal lookup and continuation. `code_iff`
+lifts the specification to `Admission.Resolution.code` at every
+position in a prepared body. `Resolver.Projection.blame_iff` names
+the last prohibited write, update or take of a projected argument.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers
