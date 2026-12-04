@@ -30,6 +30,7 @@ def target : Block → Block
   | .scan p => .scan p
   | .fill p => .fill p
   | .capacity c => .capacity c
+  | .relocate p => .relocate p
   | .bounded b => .bounded b
   | .tiled s => .tiled s
   | .counted t => .counted t

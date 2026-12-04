@@ -62,6 +62,7 @@ def dispatchFor (send : Offer A R) (host : ByteIO.Host) : Scalar.Foreign.Dispatc
   | .go w f ks => some (send w f ks)
   | .inside w f c ks => some (.pure (Program.inside w f c ks host))
   | .comparing w f c ks => some (.pure (Program.scan w f c ks host))
+  | .delayed w f ks n => some (.pure (Program.delay w f ks n))
   | .painting w f c ks => some (.pure (Program.paint w f c ks))
   | .writing w f low n dst ks => some (.pure (Program.last w f low n dst ks))
   | .stop .. | .undefined => none

@@ -12,7 +12,7 @@ open Inference.Templates (checkPrepared_scheme_name checkPrepared_original)
 
 private def allDecls (xs : Units) := xs.toList.flatMap (fun u => u.2.declarations.toList)
 
-private theorem same_decl (ok : DistinctNames (linkedNames units)) (u_ : u ∈ units) (d_ : d ∈ u.2.declarations)
+theorem same_decl (ok : DistinctNames (linkedNames units)) (u_ : u ∈ units) (d_ : d ∈ u.2.declarations)
     (v_ : v ∈ units) (e_ : e ∈ v.2.declarations) (eq : d.name.text = e.name.text) : d = e := by
   have keys : ((allDecls units).map (·.name.text)).Nodup := by
     simpa [allDecls,List.map_flatMap,linkedNames,labels] using ok.unique

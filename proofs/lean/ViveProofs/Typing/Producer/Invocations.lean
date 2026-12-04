@@ -38,7 +38,7 @@ theorem applicable_shape (h : Shape g op) : Applicable g op := by
 
 theorem Links.applicable {pc : Nat} (links : Links p q c) (sent : Issued q c t)
     (fetch : q.code[pc]? = some (.step op y n)) : Applicable (env p q.decl plan) op := by
-  rcases sent.resolved (links.operands plan) fetch with types | pending
+  rcases (sent.resolved (links.operands plan) fetch).resolved with types | pending
   · exact applicable_shape types.1
   unfold Check.OperandScope.Deferred at pending
   split at pending <;> first | contradiction | exact ⟨trivial,trivial⟩

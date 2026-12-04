@@ -25,12 +25,27 @@ def Covers (src : Clients.Sources) (g : Checked) :=
 
 instance : Decidable (Covers src g) := by unfold Covers; infer_instance
 
-theorem Covers.physical (checked : Covers src g) {doc : Result Clients.Sources} (input : doc = .ok src) (native : Conforms doc oracle) :
-    HostFrame.conforms g oracle := by
-  intro name f hit
+def Responsive (source : Result Clients.Sources) (oracle : Provider.Oracle σ) :=
+  ∀ f ∈ (source.toOption.map declarations).getD [], ∀ args, args.length = f.formals.length →
+    ∀ w, ∃ v z, f.response oracle args w v z
+
+variable {doc : Result Clients.Sources}
+
+private theorem Covers.member (checked : Covers src g) (input : doc = .ok src) (hit : HostFrame.offered g name = some f) :
+    f ∈ (doc.toOption.map declarations).getD [] := by
   obtain ⟨q,worker,id_⟩ := HostFrame.selected hit
   have member := List.mem_of_find?_eq_some (Provider.resolved worker)
-  exact @native f (by simpa only [input,Except.toOption,Option.map_some,Option.getD_some] using checked q member f id_)
+  simpa only [input,Except.toOption,Option.map_some,Option.getD_some] using checked q member f id_
+
+theorem Covers.physical (checked : Covers src g) (input : doc = .ok src) (native : Conforms doc oracle) :
+    HostFrame.conforms g oracle := by
+  intro n f hit
+  exact @native f (checked.member input hit)
+
+theorem Covers.available (checked : Covers src g) (input : doc = .ok src) (available : Responsive doc oracle) :
+    Lexical.SmallStep.Responsive g oracle := by
+  intro n f hit
+  exact available f (checked.member input hit)
 
 variable {meaning : Clients.Sources → Lexical.Borrowed.Program} {src : Result Clients.Sources}
     {fmt : Clients.Sources → Lexical.Encoding}
