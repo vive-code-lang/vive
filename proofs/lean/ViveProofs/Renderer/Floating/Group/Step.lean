@@ -33,7 +33,9 @@ abbrev next (u : Vive.C.TranslationUnit) := Vive.C.Floating.Program.step (resolv
 theorem local_step (at_ : Point f.proc f.worker f.pcs pc) :
     next u host (state f pc store parents) =
       continueWith f.worker parents (Worker.step f.worker host f.worker.address ⟨Vive.C.label pc, store⟩) := by
-  obtain ⟨_, _, _, block, rule, _⟩ := at_
+  rcases at_ with ⟨_,_,_,block,rule,_⟩ | ⟨plan,at_⟩
+  · cases rule <;> simp [next, state, Vive.C.Floating.Program.step, block, Native.FloatingC.Flow.assignment, Native.FloatingC.Flow.branch]
+  obtain ⟨_,_,_,block,rule,_⟩ := plan.points _ at_
   cases rule <;> simp [next, state, Vive.C.Floating.Program.step, block, Native.FloatingC.Flow.assignment, Native.FloatingC.Flow.branch]
 
 theorem local_move (valid : Active img f old pc s store) (held : Stack img f old stack parents n)

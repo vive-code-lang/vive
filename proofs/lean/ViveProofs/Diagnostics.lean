@@ -3,7 +3,7 @@ import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
 import ViveProofs.Diagnostics.Editor.Navigation.GoTo
 import ViveProofs.Diagnostics.Editor.Navigation.Headers.Procedure
-import ViveProofs.Diagnostics.Editor.Projects.Globals.Receipts
+import ViveProofs.Diagnostics.Editor.Projects.Globals.Typed
 import ViveProofs.Diagnostics.Editor.Projects.GoTo
 import ViveProofs.Diagnostics.Editor.Projects.Refresh.Client
 import ViveProofs.Diagnostics.Editor.Projects.Message
@@ -208,6 +208,15 @@ or the published worker and its catalog registration. `installed`
 identifies the original read, including its overlay lookup and file
 capture, for each symbol. The definition response carries the selected
 location for the issued package index in the observed client transcript.
+
+`Globals.typed_definition` derives the name's original grammar item,
+token spellings and complete UTF-16 range in the live buffer and the
+actual JSON-RPC response. This applies to a selected file-private
+declaration after checked uses and local bindings. The lexer profiles
+may differ on floating tokens. For a synthetic braced value admitted
+by the strict value lexer, `Navigation.Headers.Compatible` requires
+agreement with frame tokenization. `plain` discharges it for ordinary
+declarations and `compatible` uses `Grammar.Lexer.SameNumbers`.
 
 `Editor.Projects.project_definition` identifies the source of a typed
 local definition across a configured project’s actual request history.

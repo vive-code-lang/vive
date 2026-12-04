@@ -42,8 +42,12 @@ structure Windows.Coordinate where
   ready : String
   copied : String
 
+structure SequencePlace where
+  name : String
+  indices : List Windows.Coordinate
+
 structure Grant where
-  parent : Expr
+  indices : List Windows.Coordinate
   bounds? : Option (Windows.Coordinate × Windows.Coordinate) := none
 
 structure NamedInput where

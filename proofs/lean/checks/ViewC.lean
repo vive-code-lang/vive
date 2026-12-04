@@ -59,6 +59,16 @@ run_cmd
       throwError "accepted a hoisted flag with a constant address for a moving load"
 
 run_cmd
+  -- The column stride separates writes only when its row extent fits.
+  let source ← Vive.Compiler.load "../../core/tests/integration/loop_affine/kernels.vive"
+  let root := "transpose_band"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots root)
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph root (origin := source) (profile := some true))
+  let overlap := hot.product.unit.definitions.map (·.replace "aff_rows <= UINT64_C(16)" "aff_rows <= UINT64_C(17)")
+  if (Native.ViewC.Group.readGroup hot.graph root hot.header.wrapper.target {hot.product.unit with definitions := overlap}).isOk then
+    throwError "accepted a tiled transpose whose destinations overlap at adjacent columns"
+
+run_cmd
   -- The fast worker stores an address in each eight-byte plane.
   -- Its private word replaces the source's shifted index.
   let source ← Vive.Compiler.load "../../benchmarks/studies/avutil/subjects/samplefmt/format.vive"

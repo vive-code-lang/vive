@@ -575,4 +575,45 @@ run_cmd
     Lean.logInfo m!"The same supplier diagnostic follows {l.val} successful turns with left priority and {r.val} with right priority."
   else throwError "unexpected timing for a diagnostic while a sibling runs"
 
+private def fragile := localPeer ++ serviceText "private proc probe_worker" ++
+  branch "private proc ask_left" "probe_worker" "probe_peer" "set x n" ++
+  branch "private proc ask_right" "probe_peer" "probe_peer" "set x n" ++
+  branch "proc report" "ask_left" "ask_right" "add x n 1"
+
+private def observed_ : Result (Dynamic.External.Output Nat) → Sum String (Option (List UInt64))
+  | .error msg => .inl msg
+  | .ok out => .inr out.1
+
+private def fragileValues : List (Sum String (Option (List UInt64))) :=
+  [4,6].flatMap fun v => [.inr (some [1,0]),.inr (some [0,0]),.inr (some [0,v]),.inl diagnostic,.inl diagnostic]
+
+run_cmd
+  let s ← IO.ofExcept (files fragile)
+  let c ← IO.ofExcept (client s "driven")
+  if ready : WordService.covers frames c.graph ∧ c.workers.allProtected ∧ WordService.alone c.graph then
+    let r := SessionAt testProbe (0,none) c [.word 0]
+    have valid : c.workers.valid [.word 0] := by intro h; cases h
+    have law := WordService.comparison (names := c.workers.names) ready.1 afterTwo sender
+    have sync : c.workers.Permutable [.word 0] (WordService.build frames testProbe) := by
+      refine ⟨?_,c.workers.protected_inputs ready.2.1⟩
+      have no : NoErrors (WordService.build frames testProbe) := fun _ _ _ _ => WordService.ok ..
+      rw [retained no]
+      exact WordService.lone ready.2.2 testProbe
+    match table : (probe testProbe (0,none) s "driven" [.word 0]).collect 5 150 with
+    | none => throwError "incomplete nested timeout probe"
+    | some rows =>
+      match time : Dynamic.Deadline.measure r (rows.map Prod.fst) (List.replicate 150 0) with
+      | none => throwError "missing duration for the trial provider"
+      | some n =>
+        have cap := ((c.measure_left_iff valid sync law.offered table).mp time).1
+        if eq : (possibilities rows Prod.fst Prod.snd).map observed_ = fragileValues then
+          have _ : ∀ ts : List Nat, ts.Nodup → n ≤ ts.length → ∀ v, v ∈ fragileValues ↔
+              ∃ out, (∃ vote, Received c.graph c.workers.proc (driver timeout) {} policy [.word 0] memory 0 ts vote out) ∧ observed_ out = v := by
+            intro ts fresh le v
+            rw [←eq,List.mem_map]
+            exact exists_congr fun out => and_congr_left fun _ => c.forecast_order valid law sync table rfl cap le fresh
+          Lean.logInfo m!"With competing launches and a fallible supplier, every order with {n} fresh timestamps admits exactly four return packets and the timeout diagnostic."
+        else throwError "unexpected responses from the nested timeout"
+  else throwError "unsupported trial layout"
+
 end Delayed

@@ -55,7 +55,7 @@ theorem eval (b : Block) :
     cases h : value (lookup vars slots) e <;>
       simp [Function.comp_def,target,Block.eval,Control.gate,Ordered.choose,Ordered.takes,status,frame,h]
     split <;> rfl
-  | seeking _ | spanCopy _ | lanes _ | scan _ | copying _ | mapping _ | affine _ | fill _ | capacity _ | preheader _ | opening _ | mark _ | increment _ | relocate _ | memmove _ | bounded _ | tiled _ | counted _ | product _ | calculation _ | call _ | jump _ | ret _ => rfl
+  | seeking _ | spanCopy _ | lanes _ | scan _ | copying _ | mapping _ | affine _ | rectangle _ | fill _ | capacity _ | preheader _ | opening _ | mark _ | increment _ | relocate _ | memmove _ | bounded _ | tiled _ | counted _ | product _ | calculation _ | call _ | jump _ | ret _ => rfl
   | borrow _ _ _ | assign _ _ _ => simp [Function.comp_def,target,Block.eval,status,frame]
   | branch c y n =>
     simp [Function.comp_def,target,Block.eval,status,frame]

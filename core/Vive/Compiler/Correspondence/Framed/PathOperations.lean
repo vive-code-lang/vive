@@ -151,26 +151,29 @@ private def receiver (site : Site) (p : Selected) : Read Lent := do
     the origin of a new reference. Earlier projections lend each successive
     container before evaluating the next coordinate. -/
 private def residentPath (site : Site) (p : Selected) (inputs : Array Input)
-    (last : Subscript → String → String → Read String) : Read String := do
+    (last : Subscript → String → String → Read String) : Read SequencePlace := do
+  let mut indices := #[]
   let mut place := (← receiver site p).place
   for (step,i) in p.steps.zipIdx do
     if step.kind == "view" || (step.kind == "slice" && step.element == "bytes") then
       throw "expected a resident element"
     let some input := inputs[i]? | throw "missing indexed subscript"
-    let at_ ← input.word
-    if i+1 == p.steps.size then return ← last step place at_
-    place := (← lendResident site site step place at_ none).place
-  return place
+    let pos ← (PathArg.reading input.term input).position
+    indices := indices.push pos.val
+    if i+1 == p.steps.size then place ← last step place pos.val.saved
+    else place := (← lendResident site site step place pos.val.saved none).place
+  return ⟨place,indices.toList⟩
 
-def loanPath (site : Site) (p : Selected) (inputs : Array Input) : Read String :=
+def loanPath (site : Site) (p : Selected) (inputs : Array Input) : Read SequencePlace :=
   residentPath site p inputs fun step place i => do
     let loan ← borrowCell site step place i
     return ".".intercalate (loan :: step.fields)
 
 def borrowPath (marker site : Site) (p : Selected) (inputs : Array Input)
-    (target : Option String) : Read String :=
-  residentPath site p inputs fun step place i => do
+    (target : Option String) : Read String := do
+  let result ← residentPath site p inputs fun step place i => do
     return (← lendResident site marker step place i target).place
+  return result.name
 
 private def route (site : Site) (p : Selected) (inputs : Array Input) (dst : String) :
     Read {q : Indexed.PathRead // q.path = p.path ∧ q.output = dst} := do
@@ -204,3 +207,4 @@ theorem readPath_recorded (ok : ((readPath site p inputs dst).run ctx).run s = .
   cases p.view <;> simp
 
 end Vive.Compiler.Correspondence.Framed
+

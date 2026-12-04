@@ -4,6 +4,7 @@ import ViveProofs.Renderer.Ordered.Span
 import ViveProofs.Renderer.Ordered.Trips
 import ViveProofs.Renderer.Views.Positions
 import ViveProofs.Renderer.Views.Mapping.Native
+import ViveProofs.Renderer.Views.Rectangle.Addresses
 import ViveProofs.Renderer.Views.Search
 import ViveProofs.Renderer.Views.Access
 import ViveProofs.Renderer.Views.ABI.Linked
@@ -71,6 +72,20 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     A [memmove branch](Views/Group/Memmove.lean) tests for
     a direction that preserves all future reads. Its saved byte
     equals the last sample of the ordinary traversal.
+    For an [interchanged or tiled rectangle](Views/Group/Rectangle.lean),
+    the [clipped tile intervals](Views/Rectangle/Order.lean) give a
+    permutation of the original row-major points. The preheader
+    proves each [access bound](Views/Rectangle/Bounds.lean), separates
+    the input and output ranges, and gives distinct destinations
+    to distinct points. The [heap edits](Views/Rectangle/Heap.lean)
+    commute while every load still reads the original input byte.
+    For a placement assigning distinct representable addresses to
+    live bytes, the [runtime overlap test](Views/Rectangle/Addresses.lean)
+    decides whether the two nonempty ranges share a byte.
+    Both orders finish at the same [corner](Views/Rectangle/Last.lean).
+    The [replay theorem](Views/Rectangle/Scheduled.lean) consequently
+    recovers the full frame, including the last sample, at the same
+    residual label cost.
     An [affine column loop](Views/Group/Affine.lean) captures its
     count and tests the available byte extent at entry. The
     [bound proof](Views/Affine/Bounds.lean) covers every column
@@ -244,4 +259,3 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     The [replay](../../checks/ViewC.lean) obtains the reader and
     writer certificates for std.be and both profiles of std.le
     in both publication modes. -/
-

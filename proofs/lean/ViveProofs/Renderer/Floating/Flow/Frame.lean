@@ -47,6 +47,11 @@ private theorem update (types : Typing.HasOperands g (f.source dst)) (st : Reali
   cases f <;> simp only [Formula.source] <;> reduce_writes
   all_goals exact st.write (Typing.writeState_occupied ..) value
 
+theorem readable (typed : Typing.WellTyped p root notes) (here : AtPhysicalFrame p root notes ⟨q, pc, slots⟩)
+    (site : q.code[pc]? = some (.step (f.source dst) yes no)) : Words.Readable slots f := by
+  obtain ⟨_,st,types,reads,_⟩ := AtFrame.instruction typed here site Realizes.weaken
+  exact fun arg h => ((st.retire (f.source dst)).facts (args:=#[])).word (operands types reads arg h)
+
 theorem assignment (typed : Typing.WellTyped p root notes) (here : AtPhysicalFrame p root notes ⟨q, pc, slots⟩)
     (site : q.code[pc]? = some (.step (f.source dst) yes no)) :
     ∃ n, Words.value slots f = .ok n ∧ AtPhysicalFrame p root notes ⟨q, yes, slots.set! dst (some (.word n))⟩ := by

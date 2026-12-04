@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Objects.Group.Singles
 import Vive.Core.Native.ObjectC.Group.Image
 import ViveProofs.Renderer.Objects.Active
 import Vive.Core.Reference.Typing.Calls
@@ -21,6 +22,7 @@ theorem callee (im : Image p root sym unit) (caller : f ∈ im.all) (vis : ProcF
     ∃ child ∈ im.all, child.key.1 = name ∧ ts = [] := by
   obtain ⟨_,_,rule⟩ := im.site caller vis hit (by intro h; cases h)
   cases rule with
+  | simple form _ => have := permittedOne form; contradiction
   | packed _ h _ => have := supported h; contradiction
   | field h _ => cases h
   | array _ _ h => cases h

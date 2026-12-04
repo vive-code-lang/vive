@@ -1150,6 +1150,31 @@ the solver already knows that exact type when it looks up the
 field. Thus an absent member or an incompatible nominal context
 makes the production read fail.
 
+### Private record parameters and local aliases
+
+`Records.computes_guarded` composes private-input discovery with
+the lexical decision for a group of procedures. Discovery uses
+`Headers.Guarded.Covered`, which supplies the guarded equations,
+their compatibility and the determination of each projection
+receiver. The position answer consists of the written types and
+the eligible types common to all ground discovery typings.
+`Records.Total.fixed` derives agreement of the whole entering
+procedure table when these answers cover every signature position.
+
+For the record profile, legal headers and one permitted principal
+demand list for the joint lexical judgment characterize success
+through preparation, private-input installation and ordinary body
+solving. `Records.computes_iff` accepts any proof of the position
+answers, so it also applies to explicitly typed constructors when
+using the corresponding header proof. The body profile uses
+straight-line bindings and returns. Each local has either an
+annotation or a grounded initializer. Aliases can carry complete
+records through a chain of bindings. Calls use ordered positional
+contracts, and field reads follow the current lexical scope.
+`Records.Source` also requires distinct procedure names, ordinary
+slot answers, and satisfaction of the header policies. This
+decision ends before constant folding, publication and lowering.
+
 ### Written public signatures
 
 `Persistence.Written.checkPrepared_row` covers each emitted
@@ -1440,6 +1465,21 @@ entry or exit, including noncontiguous result groups.
 [Split projections](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Branch.lean) ·
 [Payload checks](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Payload.lean) ·
 [Parameter offsets](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Entry.lean)
+
+`Allocation.Exits.input_packets` derives the packet certificate
+for every public member in the checked scope from successful
+`inputFiles` and `prepare`, when dependency interfaces come from
+a chain of source builds. The parser accepts either an absent
+exit annotation or two distinct roles, each with a distinct live
+list covering its constructor payload. Forwarded headers use the
+ordinary return convention. `Exits.roundtrip` identifies each
+role’s ordered live list, constructor, and ordered payload in
+the split archive branch. The null branch emits no exits. The
+coverage proof holds across both branches, including reloading
+and republication by another package.
+[Parser](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Exits/Syntax.lean) ·
+[Exit codec](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Exits/Codec.lean) ·
+[Physical member origin](../../proofs/lean/ViveProofs/Effects/Package/Allocation/Exits/Origin.lean)
 
 `Layout.Contracts.checks_iff` connects the package ABI’s actual
 range-list producer to the consumer’s `WordContract.accepts` on

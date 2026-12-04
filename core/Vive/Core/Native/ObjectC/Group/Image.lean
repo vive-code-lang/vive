@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Group.Division
+import Vive.Core.Native.ObjectC.Group.Singles
 import Vive.Core.Native.ObjectC.Group.Routing
 import Vive.Core.Native.ObjectC.Group.Packed
 import Vive.Core.Native.ObjectC.Arrays.Rule
@@ -23,6 +24,8 @@ abbrev freeAt (f : Member p u) (pc : Nat) (i : Option Nat) :=
 abbrev sibling (f : Member p u) (pc : Nat) (op : Core.Op) := freeAt f pc (Arrays.second op)
 
 inductive Rule (root : String) (all : List (Member p u)) (f : Member p u) (pc : Nat) : Instr → Statement → Prop where
+  | simple (form : extra (f.scope (alignments all)) y n t op) (next : retains all f pc (.step op y n)) :
+      Rule root all f pc (.step op y n) (.atom t)
   | divides (form : Divides (f.scope (alignments all)) q r a b y n frag)
       (next : retains all f pc (.step (.divmod q r a b) y n)) (quot : freeAt f pc (some q)) (rem : freeAt f pc (some r)) :
       Rule root all f pc (.step (.divmod q r a b) y n) (.atom (.fragment frag))
@@ -86,11 +89,19 @@ private def ordinary (all : List (Member p u)) (f : Member p u) (analysis : Mach
       else throw "call could write a borrowed home"
   | _,_ => .error "different call site"
 
+private def simpleRule (all : List (Member p u)) (f : Member p u) (pc : Nat) (op : Core.Op) (y n : Nat) :
+    (body : Statement) → Option (PLift (Rule root all f pc (.step op y n) body))
+  | .atom t =>
+    if form : extra (f.scope (alignments all)) y n t op ∧ retains all f pc (.step op y n) then
+      some ⟨.simple form.1 form.2⟩ else none
+  | _ => none
+
 private def certify (all : List (Member p u)) (f : Member p u) (analysis : Machine.Analysis f.proc)
     (plan : ViewC.Group.AccessPlan p root f.proc)
     (pc : Nat) (ins : Instr) (body : Statement) : Result (PLift (Rule root all f pc ins body)) :=
   match ins with
   | .step op y n => do
+    if let some r := simpleRule all f pc op y n body then return r
     if let some r := Partition.check (f.scope (alignments all)) f.aliases pc (guards f.anchors pc) y op body then
       if h : guards f.anchors pc ⊆ guards f.anchors y then return ⟨.field r.down h⟩
       else throw "missing pointer across a partition"

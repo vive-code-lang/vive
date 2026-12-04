@@ -18,15 +18,19 @@ def onLine (ts : List Token) (n : Nat) := ts.filter (·.line == n)
 
 def below (ts : List Token) (n : Nat) := ts.filter (·.line > n)
 
-theorem real_token (lexed : lexFrame path text 1 = .ok ts) (mem : t ∈ real ts.toList) : Nonempty (Spelling text t) := by
+theorem real_at {text : String} {ts : Array Token} (stream : Grammar.Lexer.LocatedStream mode (.atPosition 1 1) text.toList ts.toList)
+    (mem : t ∈ real ts.toList) : Nonempty (Spelling text t) := by
   obtain ⟨found,no⟩ := List.mem_filter.mp mem
-  obtain ⟨body,eq,all_⟩ := lexMixed_located lexed
+  obtain ⟨body,eq,all_⟩ := stream
   rw [eq] at found
   rcases List.mem_append.mp found with left|right
   · exact Position.spelling (all_ _ left)
   cases List.mem_singleton.mp right
   change ("<eof>" != "<eof>") = true at no
   simp at no
+
+theorem real_token (lexed : lexFrame path text 1 = .ok ts) (mem : t ∈ real ts.toList) : Nonempty (Spelling text t) :=
+  real_at (lexMixed_located lexed) mem
 
 theorem line_mono (lt : Before t v) : t.line ≤ v.line := by
   change t.line < v.line ∨ t.line = v.line ∧ _ at lt

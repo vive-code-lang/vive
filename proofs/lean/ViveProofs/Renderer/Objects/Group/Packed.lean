@@ -21,7 +21,7 @@ theorem host (profile : C.ByteIO.Host) :
     packed profile vs c bytes t = packed C.Views.Packed.portable vs c bytes t := by
   simp only [packed,Views.Packed.reads profile,Views.Packed.writes profile]
 
-private theorem keep (edit : Interleaving.Confined range_ m m')
+theorem byteKeep (edit : Interleaving.Confined range_ m m')
     (fixed : ∀ {i}, req.borrowed.contains i → m'.regions[i]? = m.regions[i]?) : Keeps req m m' := by
   intro ctx base slots vals same st
   subst req
@@ -30,7 +30,7 @@ private theorem keep (edit : Interleaving.Confined range_ m m')
   exact ⟨⟨edit.valid live.resident.valid,by rw [edit.extent]; exact live.resident.extent⟩,
     by rw [edit.extent]; exact live.span,live.alignment,live.protectedRegion⟩
 
-private theorem resident (d : C.Objects.View) (live : Live ctx.alignments base m d 1)
+theorem byteResident (d : C.Objects.View) (live : Live ctx.alignments base m d 1)
     (same : ObjectC.logical d = v) : Renderer.Views.Encodes (ptr d) v ∧ Interleaving.valid m v := by
   subst v
   exact ⟨⟨rfl,.inl rfl⟩,by simpa [Interleaving.Objects.scale] using live.resident.valid⟩
@@ -43,7 +43,7 @@ private theorem staged (name : ctx.mixedWords.arg a = some expr) (ev : Workers.W
     obtain ⟨_,_,end_⟩ := Option.bind_eq_some.mp name
     split at end_ <;> cases end_ <;> exact ev
 
-private theorem length (view : C.Objects.Machine.descriptor vars c p = some d) :
+theorem byteLength (view : C.Objects.Machine.descriptor vars c p = some d) :
     Workers.WordVal (C.Objects.Machine.lookup vars c) (.load (.outer (.field p "len"))) d.length := by
   simp [Workers.WordVal,Renderer.Eval,C.Scalar.Expr.eval,C.Objects.Machine.lookup,view]
 
@@ -64,12 +64,12 @@ theorem transferField (st : Match ctx base m s c) (h : fullField bounds size ctx
     obtain ⟨v,get,more⟩ := Result.bind_ok ran
     obtain ⟨x,read,_⟩ := Result.bind_ok more
     obtain ⟨d,same,live,view⟩ := st.view get kind name
-    obtain ⟨enc,valid⟩ := resident d live same
+    obtain ⟨enc,valid⟩ := byteResident d live same
     have val := integer (st.arg read index)
     have len : d.length.toNat = v.length := enc.length
     have enough : bounds = false → x.toNat + l.bytes ≤ d.length.toNat := fun no =>
       len.symm ▸ pos no (width := l.bytes) rfl get read
-    have test_ := readTest (no := n) read (length view) enough
+    have test_ := readTest (no := n) read (byteLength view) enough
     rw [←guard_,len] at test_
     by_cases fail : v.length < x.toNat + l.bytes
     · simp [runOp,get,read,fail,bind,Except.bind,pure,Except.pure] at ran
@@ -88,13 +88,13 @@ theorem transferField (st : Match ctx base m s c) (h : fullField bounds size ctx
     obtain ⟨x,read,tail⟩ := Result.bind_ok more
     obtain ⟨w,read_,_⟩ := Result.bind_ok tail
     obtain ⟨d,same,live,view⟩ := st.view get kind name
-    obtain ⟨enc,valid⟩ := resident d live same
+    obtain ⟨enc,valid⟩ := byteResident d live same
     have val := integer (st.arg read index)
     have rhs_ := integer (staged (i := x) (v := none) source (st.wordArg read_ source))
     have len : d.length.toNat = v.length := enc.length
     have enough : bounds = false → x.toNat + l.bytes ≤ d.length.toNat := fun no =>
       len.symm ▸ pos no (width := l.bytes) rfl get read
-    have test_ := writeTest (no := n) read (length view) enough (fun no => range_ no read_)
+    have test_ := writeTest (no := n) read (byteLength view) enough (fun no => range_ no read_)
     rw [←guard_,len] at test_
     by_cases fail : v.length < x.toNat + l.bytes ∨ l.maxValue < w
     · simp [runOp,get,read,read_,fail,bind,Except.bind,pure,Except.pure] at ran
@@ -106,7 +106,7 @@ theorem transferField (st : Match ctx base m s c) (h : fullField bounds size ctx
     cases ran
     have written := Renderer.Views.Packed.store (i := x) (skip := 0) (l := l) enc (.inr valid) room profile w
     have stable : Keeps ctx.alignments m (RepeatedStores.writeField v m x.toNat w l) := by
-      apply keep (Interleaving.field (word := w) v valid room)
+      apply byteKeep (Interleaving.field (word := w) v valid room)
       intro i held
       have ne : v.region ≠ i := by
         intro eq

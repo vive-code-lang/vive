@@ -87,10 +87,10 @@ theorem push (parent : Active img b.caller initial b.pc s store) (prev : Stack i
     Motion img policy choose mem (budget img b.caller b.pc + n) (Frame b.caller b.pc s) stack
       (Vive.C.Floating.Program.enter (resolve u.definitions b.call.site.symbol) b.call.site b.caller.worker store parents) := by
   have args := inputs valid fetch parent.here
-  have moved := passed valid args parent.here
+  have moved := passed fetch valid args parent.here
   simp only [valid.resolved, Vive.C.Floating.Program.enter,Vive.C.Scalar.Program.enterWith, moved, b.callee.view.body.entry]
   refine .more (.ordinary (enter_source fetch valid))
-    (.live ⟨member, entering valid args parent.here, .same⟩ (.call b prev parent fetch valid)) ?_
+    (.live ⟨member, entering fetch valid args parent.here, .same⟩ (.call b prev parent fetch valid)) ?_
   intro fwd
   have := child_cost fwd parent.member parent.here fetch valid
   omega

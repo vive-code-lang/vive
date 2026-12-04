@@ -138,16 +138,16 @@ def term (e : Expr) : Term :=
   | .index base _ i => selection e (term base) (some (term i).toInput)
   | .window base _ i n =>
     let root := term base
-    let parent := do
+    let parent : Read SequencePlace := do
       if let some src ← sequencePlace base root.coordinates then return src
       let (place,keys) ← address base
-      return ".".intercalate (place::keys)
+      return ⟨".".intercalate (place::keys),[]⟩
     let window : WindowRead := ⟨base,parent,i,(term i).toInput.word,n,(term n).toInput.word⟩
     {scalar e (fun _ => throw "expected a window argument") with window? := some window}
   | .unary t arg =>
     let input := term arg
     let v := unary e t input
-    if t.text == "edit" then {v with window? := input.window?, sequence? := some (arg,sequencePlace arg input.coordinates)} else v
+    if t.text == "edit" then {v with window? := input.window?, sequence? := some (sequencePlace arg input.coordinates)} else v
   | .binary t lhs rhs => binary e t (term lhs) (term rhs)
   | .call t args => invokeTerm e t (args.map term).toList
   | _ => scalar e fun _ => throw s!"unsupported value at line {e.site.line}"

@@ -33,7 +33,7 @@ theorem room (valid : b.Valid claims) (child : Here b.callee k out result) : b.c
   rw [Flow.width child.physical,valid.2.2.1,count,Proc.slots,List.length_append]
   exact Nat.le_add_right _ _
 
-theorem restored_objects (valid : b.Valid r.claims) (parent : Here b.caller b.pc s store)
+theorem restored_objects (fetch : b.Source) (valid : b.Valid r.claims) (parent : Here b.caller b.pc s store)
     (child : Here b.callee k out result) (kept : Kept r b.callee (initialSlots b s) out) :
     Flow.Space b.caller.view.places b.caller.worker.address (returned b store result) (afterSlots b s out) := by
   have cells : Wiring.Cells b.callee.worker.params out result := fun _ _ hit =>
@@ -44,7 +44,7 @@ theorem restored_objects (valid : b.Valid r.claims) (parent : Here b.caller b.pc
     cases Option.some.inj (path.into.symm.trans hit)
     have inside : j < (arguments b s).size := by simpa [arguments] using (List.getElem?_eq_some_iff.mp pos).1
     rw [kept _ (path.valid.2.2.1 value).2, initialSlots, entrySlots, Array.getElem?_append_left inside]
-  have restored := Wiring.restore valid.connected (wired b parent) cells (room valid child) holds
+  have restored := Wiring.restore valid.connected (wired b fetch parent) cells (room valid child) holds
   exact restored.cells
 
 theorem leaving (valid : b.Valid r.claims) (fetch : b.Source) (parent : Here b.caller b.pc s store)
@@ -52,6 +52,6 @@ theorem leaving (valid : b.Valid r.claims) (fetch : b.Source) (parent : Here b.c
     (ret : b.callee.proc.code[k]? = some (.ret ok)) :
     Here b.caller (b.resume ok) (afterSlots b s out) (returned b store result) :=
   ⟨(valid.after ok (Member.returns_at child.listed ret)).2, resumed valid fetch parent ret (child.outputs ret),
-    restored_objects valid parent child kept, returnedBounds fetch parent⟩
+    .pure (Flow.ordinary_call (c:=b.caller.view) fetch) (restored_objects fetch valid parent child kept), returnedBounds fetch parent⟩
 
 end ViveProofs.Renderer.Floating.Group

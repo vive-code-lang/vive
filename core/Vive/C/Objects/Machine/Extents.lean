@@ -59,14 +59,6 @@ def Status.keeps (m : Memory) : Status → Prop
   | .fault _ bytes | .returned _ _ bytes => extents bytes = extents m
   | .undefined => True
 
-private theorem accessed (h : access vs v heap base tr cond_ = some f) : f.heap = heap := by
-  unfold access at h
-  strip h; split at h
-  · strip h; strip h; split at h
-    · strip h; strip h; cases h; rfl
-    · cases h
-  · strip h; cases h; rfl
-
 private theorem storedBytes (h : Views.Packed.store host d m i skip l x = some out) :
     extents out = extents m := by
   obtain ⟨p,hit,done⟩ := Option.bind_eq_some.mp h
@@ -82,6 +74,17 @@ private theorem storedBytes (h : Views.Packed.store host d m i skip l x = some o
   apply List.foldlRecOn (motive := fun v : ByteArray => v.size = m[p.region].size)
   · rfl
   · intro v eq item _; simpa [ByteArray.set!,ByteArray.size] using eq
+
+private theorem accessed (h : access vs v heap base tr cond_ = some f) : extents f.heap = extents heap := by
+  unfold access at h
+  strip h; split at h
+  · strip h; strip h; split at h
+    · strip h; strip h; cases h; rfl
+    · strip h; strip h
+      obtain ⟨_,put,ok⟩ := Option.bind_eq_some.mp h
+      cases ok
+      exact storedBytes put
+  · strip h; cases h; rfl
 
 theorem packedExtents (h : packed host vs s heap t = some f) : extents f.heap = extents heap := by
   unfold packed at h
@@ -103,7 +106,7 @@ theorem keepsBlock (b : Block) (h : b.eval vs v heap base = some out) : Status.k
   case assign => strip h; strip h; cases h; rfl
   case byte =>
     obtain ⟨f,get,rfl⟩ := Option.map_eq_some'.mp h
-    exact congrArg extents (accessed get)
+    exact accessed get
   case packed =>
     obtain ⟨f,get,rfl⟩ := Option.map_eq_some'.mp h
     exact packedExtents get
