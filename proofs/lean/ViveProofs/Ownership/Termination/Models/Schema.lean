@@ -2,6 +2,8 @@
 import ViveProofs.Ownership.Termination.Models.Claims
 import Vive.Core.Reference.Library.WordVector.Model
 import Vive.Core.Reference.Library.WordMap.Model
+import Vive.Core.Reference.Library.WordDeque.Model
+import Vive.Core.Reference.Library.WordSet.Model
 
 /-!
 # Named collection representations and public positions
@@ -25,14 +27,22 @@ variable {src : Meaning} {owner : Nominal}
 open Library.WordVector (Buffer)
 
 def vector := "std.vector.Vector"
+def ringModel := "std.deque.Deque"
+def setModel := "std.hashset.Set"
 def mapModel := "std.hashmap.Map"
 
 def wordVector (v : Value) := ∃ b : Buffer, b.Valid ∧ v = b.owner
 
 def wordMap (v : Value) := ∃ t : Library.WordMap.Table, t.Valid ∧ v = t.owner
 
+def wordDeque (v : Value) := ∃ t : Library.WordDeque.Ring, t.Valid ∧ v = t.owner
+
+def wordSet (v : Value) := ∃ t : Library.WordSet.Table, t.Valid ∧ v = t.owner
+
 def represented : Nominal
   | .named "std.vector.Vector",v => wordVector v
+  | .named "std.deque.Deque",v => wordDeque v
+  | .named "std.hashset.Set",v => wordSet v
   | .named "std.hashmap.Map",v => wordMap v
   | _,_ => False
 
