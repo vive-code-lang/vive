@@ -4,6 +4,9 @@ import ViveProofs.Diagnostics.Specialization.Positions
 import ViveProofs.Diagnostics.Editor.Navigation.GoTo
 import ViveProofs.Packages.Loader.Checked
 import ViveProofs.Packages.Loader.Files
+import ViveProofs.Diagnostics.Editor.Navigation.Supply
+import ViveProofs.Inference.Origins.Published
+import ViveProofs.Packages.Loader.Product
 import ViveProofs.Diagnostics.Editor.State.Changes
 import ViveProofs.Diagnostics.Editor.Reply
 import ViveProofs.Diagnostics.Editor.Lexical.View
