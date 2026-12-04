@@ -18,10 +18,15 @@ private theorem concurrent (p : Checked) (xs) :
   simp only [pick]
   cases p.procedure x.1.name <;> rfl
 
+theorem clock (mode : ImageLayout) : mode.clock (graph p) named = mode.clock p named := by
+  cases mode
+  · exact concurrent p named
+  · rfl
+
 private theorem reify (p : Checked) (d : Proc) (ln : Line) :
-    reifyInstruction (graph p) named key (procedure d) bindings locals (text ln) i more =
-    reifyInstruction p named key d bindings locals ln i more := by
-  simp only [reifyInstruction,method,concurrent,← Check.indexedSlot]
+    reifyInstruction (graph p) named key (procedure d) bindings locals (text ln) i more timed =
+    reifyInstruction p named key d bindings locals ln i more timed := by
+  simp only [reifyInstruction,method,← Check.indexedSlot]
   rfl
 
 private theorem row (d : Proc) (pc : Nat) : (procedure d).body[pc]! = text d.body[pc]! := by
@@ -63,7 +68,7 @@ private theorem ok_bind (f : α → Result β) : (Except.ok x >>= f) = f x := rf
 private theorem pure_map (f : α → β) : (pure x : Result α).map f = .ok (f x) := rfl
 
 theorem cloned (tokens : Headers p) (inst : ProcInstance) :
-    clone (graph p) named spare inst symbol key = (clone p named spare inst symbol key).map template := by
+    clone (graph p) named spare inst symbol key timed = (clone p named spare inst symbol key timed).map template := by
   unfold clone
   simp only [pick,then_map,method]
   cases hit : p.procedure inst.name with
@@ -85,8 +90,8 @@ theorem cloned (tokens : Headers p) (inst : ProcInstance) :
         · simp [ident,template,ext,family,procedure,pure_map,at_] <;> rfl
       | none =>
         have loop (bindings) := visit (d:=q.decl)
-          (f:=reifyInstruction p named key (ValueInputs.bodyScope q.decl) bindings)
-          (g:=reifyInstruction (graph p) named key (procedure (ValueInputs.bodyScope q.decl)) bindings)
+          (f:=reifyInstruction p named key (ValueInputs.bodyScope q.decl) bindings (clock := timed))
+          (g:=reifyInstruction (graph p) named key (procedure (ValueInputs.bodyScope q.decl)) bindings (clock := timed))
           (fun xs ln i more => reify p _ ln)
         simp only [reach,ident,scope,loop,map_then]
         simp [template,ext,at_,procedure,pure_map] <;> rfl
