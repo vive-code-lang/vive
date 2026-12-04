@@ -54,24 +54,40 @@ private theorem span (h : Explicit spelling before) (end_ : endOfPrefix spelling
 private theorem direct (site : Surface.Token) (h : Explicit spelling args) :
     forwardPlaces site args fields spelling s = .ok args s := by
   have split := span h (rest := []) trivial
-  simp only [List.append_nil] at split
-  simp only [forwardPlaces, split]
+  simp only [List.append_nil, bne] at split
+  simp only [forwardPlaces, expandRange, split]
   rfl
 
-private theorem ranged (site : Surface.Token) (h : Explicit spelling before) (marker : spelling mark = "..") :
-    forwardPlaces site (before ++ mark :: after) fields spelling s = .ok actual t ↔
-      Explicit spelling after ∧ before.length + after.length ≤ fields.length ∧
-      actual = before ++ (fields.drop before.length).take (fields.length - before.length - after.length) ++ after ∧ t = s := by
-  have split := span h (rest := mark :: after) marker
-  simp [forwardPlaces, split, bind, EStateM.bind, pure, EStateM.pure, Explicit, List.any_eq_false]
+/-- The gap supplies operands for exactly the omitted fields. The same
+    rule covers matching names, call modes and repeated constructor literals. -/
+theorem expandRange_iff (site : Surface.Token) (args : List α) (fields : List β)
+    (test : α → Bool) (operand : α → β → α)
+    (found : args.span (!test ·) = (before, mark :: after)) :
+    expandRange site args fields test operand s = .ok actual t ↔
+      after.any test = false ∧ before.length + after.length ≤ fields.length ∧
+      actual = before ++ ((fields.drop before.length).take
+        (fields.length - before.length - after.length)).map (operand mark) ++ after ∧ t = s := by
+  simp [expandRange, found, bind, EStateM.bind, pure, EStateM.pure, Nat.sub_sub]
   split
-  · simp_all [EStateM.bind, EStateM.pure, eq_comm]
+  · rename_i ok
+    simp only [EStateM.bind, EStateM.pure, EStateM.Result.ok.injEq]
+    exact ⟨fun h => ⟨ok.1, ok.2, h.1.symm, h.2.symm⟩, fun h => ⟨h.2.2.1.symm, h.2.2.2.symm⟩⟩
   · change (EStateM.Result.error _ _ = _) ↔ _
     rename_i bad
     simp_all
     intro plain size
     have := bad plain
     omega
+
+private theorem ranged (site : Surface.Token) (h : Explicit spelling before) (marker : spelling mark = "..") :
+    forwardPlaces site (before ++ mark :: after) fields spelling s = .ok actual t ↔
+      Explicit spelling after ∧ before.length + after.length ≤ fields.length ∧
+      actual = before ++ (fields.drop before.length).take (fields.length - before.length - after.length) ++ after ∧ t = s := by
+  have split := span h (rest := mark :: after) marker
+  simp only [bne] at split
+  simpa [forwardPlaces, Explicit, List.any_eq_false] using
+    (expandRange_iff site (before ++ mark :: after) fields (fun x => spelling x == "..")
+      (fun _ field => field) split (s := s) (actual := actual) (t := t))
 
 /-- Exact success, including the case of an empty forwarded range. The
     operation itself leaves the lexical scope unchanged. -/

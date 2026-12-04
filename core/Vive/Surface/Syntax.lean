@@ -331,14 +331,24 @@ mutual
           let mut args := #[]
           unless ← accept ")" do
             repeat
-              let arg ← if logical && (← peek).text == ".." then
-                  pure (Expr.name (← take))
-                else expression
-              args := args.push arg
+              args := args.push (← Parser.argument logical)
               unless ← accept "," do break
             expect ")"
           pure (.call name args)
         else pure (fields.foldl .field (.name root))
+  partial_fixpoint
+
+  def Parser.argument (logical : Bool) : Parse Expr := do
+    unless logical && (← peek).text == ".." do return ← expression
+    let gap ← take
+    let next ← peek
+    if next.text == ")" || next.text == "," then return .name gap
+    let negative ← accept "-"
+    let t ← peek
+    unless t.text.front.isDigit || (!negative && (t.text == "true" || t.text == "false")) do
+      syntaxError t "expected a scalar literal after '..'"
+    let value ← Parser.primary t logical t.text
+    return .unary gap (if negative then .unary next value else value)
   partial_fixpoint
 
   def Parser.postfix (logical : Bool) (first : Expr) : Parse Expr := do

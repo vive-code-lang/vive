@@ -745,6 +745,10 @@ private def inferResultStorage (resident : Option Resident) (t : Token) (c : Cal
   | .ok resolved => pure resolved
   | .error why => problem t s!"{t.text}: {why}"
 
+private def argumentRange : Expr → Bool
+  | .name t | .unary t _ => t.text == ".."
+  | _ => false
+
 /-- Evaluate fields from left to right before packing. A named moved field
     stays in its source until every fallible operand has succeeded. -/
 private def construct? (evalField : Expr → Option String → Compile String)
@@ -753,9 +757,14 @@ private def construct? (evalField : Expr → Option String → Compile String)
   let shapes := (← get).shapes
   let some (ty,tag) := constructorType? shapes (← get).calls.nominals t.text expected | return none
   let fields ← liftM <| shapes.fields ty tag
-  unless args.size == fields.length do problem t "wrong number of record fields"
+  let args ← if args.any argumentRange then
+      expandRange t args.toList fields argumentRange fun gap field => match gap with
+        | .unary _ literal => literal
+        | _ => .name (gap.site.token field.1)
+    else pure args.toList
+  unless args.length == fields.length do problem t "wrong number of record fields"
   let mut operands := #[]
-  for ((_,fieldType),arg) in fields.zip args.toList do
+  for ((_,fieldType),arg) in fields.zip args do
     if let .unary op (.name src) := arg then
       if op.text == "move" then
         operands := operands.push (← resolve src.text)
@@ -1160,16 +1169,13 @@ mutual
       (expected : Option String := none) : Compile (Array String) := do
     let ⟨t,args,callee⟩ := call
     let inputs := callee.inputs
-    let forwarded := fun (arg : Expr) => match arg with
-      | .name n => n.text == ".."
-      | _ => false
-    let args ← if args.any forwarded then do
+    let args ← if let some gap := args.find? argumentRange then do
+      if gap matches .unary .. then problem t "a literal range requires a constructor"
       unless callee.logical do problem t "forwarded expression inputs require a logical signature"
-      let fields := inputs.map fun f =>
-        let n := Expr.name (t.toSite.token f.name)
+      let expanded ← expandRange t args.toList inputs argumentRange fun atGap f =>
+        let n := Expr.name (atGap.site.token f.name)
         let marker := (callee.mode f).argument
-        if marker.isEmpty then n else Expr.unary (t.toSite.token marker) n
-      let expanded ← forwardPlaces t args.toList fields (fun a => if forwarded a then ".." else "")
+        if marker.isEmpty then n else Expr.unary (atGap.site.token marker) n
       pure expanded.toArray
     else pure args
     unless inputs.length == args.size do problem t s!"{t.text} expects {inputs.length} inputs"

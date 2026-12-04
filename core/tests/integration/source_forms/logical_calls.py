@@ -64,6 +64,23 @@ fn caller(x) -> a b c
     assert observe(fn, 7) == (8, 6, 1)
 
 
+def check_constructor_ranges(work):
+    source = """record Sample<T> tag:word low high:T scale:u8 derive copy forget
+
+fn caller(low high:word) -> a b c:word
+  let row:Sample<word> = Sample(17, .., 2)
+  let base:Sample<word> = Sample(..3)
+  return row.low, row.high, row.tag + word(row.scale) * word(base.scale) + base.high
+"""
+    fn = export(work, source, [WORD, WORD])
+    assert observe(fn, 41, 73) == (41, 73, 26)
+    # The repeated literal must fit the last field even when it fits the others.
+    bad = work / "bad.vive"
+    bad.write_text(source.replace("..3", "..256"))
+    check = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True)
+    assert check.returncode == 1 and b"outside u8" in check.stderr
+
+
 def check_input_groups(work):
     source = """places: word
 static for rank in [0, 1]
@@ -256,6 +273,8 @@ fn caller [wrapping] (src:bytes, val x) -> a b checked
 def main():
     with tempfile.TemporaryDirectory() as directory:
         check_result_lifetimes(Path(directory))
+    with tempfile.TemporaryDirectory() as directory:
+        check_constructor_ranges(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_scalar_order(Path(directory))
     with tempfile.TemporaryDirectory() as directory:

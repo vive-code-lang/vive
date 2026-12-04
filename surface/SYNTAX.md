@@ -75,6 +75,24 @@ call can construct it in that local. Splitting the declaration and
 assignment or using a type alias preserves this choice. You still
 have to return, move or drop the owner on every exit that holds it.
 
+When building a record, use `..` for fields with matching local
+names. Append a scalar literal to supply the same literal to those
+fields. For example, these constructors use the declared field order.
+
+```vive
+record Sample<T> tag:word low high:T scale:u8 derive copy forget
+
+fn sample(low high:word) -> row:Sample<word>
+  return Sample(17, .., 2)
+
+fn empty_sample(tag:word) -> row:Sample<word>
+  return Sample(tag, ..0, 2)
+```
+
+In the first call, `..` supplies `low, high`. In the second, `..0`
+supplies `0, 0`. Keep any `move` explicit. The compiler checks each
+field just as it would if you wrote the operands out.
+
 Use a named input group such as `..Sample` in a procedure header. At
 the call, write `..` on its own. The callee’s expanded signature supplies
 the names between any explicit arguments. In

@@ -4,15 +4,20 @@ import Vive.Source.Selectors
 
 namespace Vive.Surface.Frame
 
-/-- A range forwards matching place names in declaration order. Explicit
-    operands before and after it keep their physical positions. -/
-def forwardPlaces (site : Token) (args fields : List α) (spelling : α → String) : Compile (List α) := do
-  let (before,rest) := args.span (fun arg => spelling arg != "..")
-  if rest.isEmpty then return args
-  let after := rest.drop 1
-  unless !after.any (fun arg => spelling arg == "..") && before.length + after.length ≤ fields.length do
+/-- Align the explicit prefix and suffix with the declaration. Only the
+    fields between them need a synthesized operand. -/
+def expandRange (site : Token) (args : List α) (fields : List β)
+    (isRange : α → Bool) (operand : α → β → α) : Compile (List α) := do
+  let (before,rest) := args.span (!isRange ·)
+  let gap :: after := rest | return args
+  let given := before.length + after.length
+  unless !after.any isRange && given ≤ fields.length do
     problem site "expected one forwarded argument range within the declared places"
-  return before ++ (fields.drop before.length).take (fields.length-before.length-after.length) ++ after
+  let omitted := (fields.drop before.length).take (fields.length - given)
+  return before ++ omitted.map (operand gap) ++ after
+
+def forwardPlaces (site : Token) (args fields : List α) (spelling : α → String) :=
+  expandRange site args fields (fun arg => spelling arg == "..") (fun _ field => field)
 
 /-- Places and literals can participate in full-frame forwarding. Modes
     and computations instead forward the logical inputs of the call. -/
