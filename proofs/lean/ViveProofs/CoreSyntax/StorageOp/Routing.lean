@@ -4,7 +4,7 @@ import ViveProofs.CoreSyntax.StorageOp.Container
 /-! A command in either container namespace passes the scalar
     and word dispatchers and reaches the storage resolver. -/
 namespace ViveProofs.CoreSyntax.StorageOp.Container
-open Vive.Core.Check (resolveOp resolveOrdinaryOp resolveWordOp resolveStorageOp)
+open Vive.Core.Check (resolveOp resolveOrdinaryOp resolveKeyOrWordOp resolveWordOp resolveStorageOp)
 
 theorem ordinary (h : Container k) :
     resolveOp p s (k::xs) = resolveOrdinaryOp p s (k::xs) := by
@@ -14,6 +14,10 @@ theorem memory (h : Container k) :
     resolveOrdinaryOp p s (k::xs) = resolveWordOp p s (k::xs) := by
   delta resolveOrdinaryOp
   delta resolveOrdinaryOp.match_13
+  dsimp only
+  repeat' rw [dif_neg (h.avoids (by decide))]
+  delta resolveKeyOrWordOp
+  delta resolveKeyOrWordOp.match_1
   dsimp only
   repeat' rw [dif_neg (h.avoids (by decide))]
 
