@@ -192,7 +192,7 @@ theorem ordinaryStep (site : f.proc.code[pc]? = some ins) (land : Landing cfg im
     exact match_
   | choose t fetch ready yes no y n =>
     obtain ⟨l,taken,premises,physical⟩ := selectBranch (get:=C.Views.Program.resolve unit.definitions) (ls:=ls)
-      typed cur site fetch ready
+      typed cur stack site fetch ready
     have edge : l ∈ [t.yes,t.no] := by simpa using taken
     have edge := ready.includes edge
     obtain ⟨here,proof⟩ : C.Views.Control.Attached f.worker l pc ∧ At cfg im.all f pc ins l := by
