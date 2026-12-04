@@ -32,19 +32,26 @@ private def report (r : Registry) (l : Native.Lowering) (product : C.Export) (xs
   let sizes := counted status [("sites",encode sites),("workers",encode xs.length),("profiles",encode C.Service.Profile.all.length)]
   withField sizes "stage" (encode "lowered")
 
-private def reports (graph : Checked) (name : String) (units : Products) : Option (List (String × Value)) := do
+private abbrev Resources := {rows : List (String × Value) // rows.lookup "sourceProgram" = none}
+
+private def reports (graph : Checked) (name : String) (units : Products) : Option Resources := do
   if let .ok trial := units.lowering.get then
     guard (!(Rendered.Resources.selection trial).isEmpty || applicable trial.graph)
   let product ← units.external.get.toOption
   let entry ← (publicRequest.prepare graph name).toOption
   let l := entry.lowering
   let r := C.Resources.read product.unit.declarations
-  let helpers := if (Rendered.Resources.selection l).isEmpty then [] else [("renderedDestruction",destructorReport r l name)]
+  let helpers : Resources := if (Rendered.Resources.selection l).isEmpty then ⟨[],rfl⟩ else
+    ⟨[("renderedDestruction",destructorReport r l name)],rfl⟩
   if !applicable l.graph then return helpers
   let xs := inventory l
   if xs.isEmpty then return helpers
-  return helpers ++ [("renderedRelease",report r l product xs)]
+  return ⟨helpers.val ++ [("renderedRelease",report r l product xs)], by rw [List.lookup_append,helpers.property]; rfl⟩
 
-def resourceReports (graph : Checked) (name : String) (units : Products) := (reports graph name units).getD []
+def resourceReports (graph : Checked) (name : String) (units : Products) := ((reports graph name units).getD ⟨[],rfl⟩).val
+
+theorem resourceReports_no_sourceProgram (g name units) :
+    (resourceReports g name units).lookup "sourceProgram" = none :=
+  ((reports g name units).getD ⟨[],rfl⟩).property
 
 end Vive.Compiler.Coverage

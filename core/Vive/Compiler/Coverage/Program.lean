@@ -185,7 +185,7 @@ theorem entries_sourceProgram (done : entries p roots evidence brief = .ok outpu
   apply ensured h.read
   simp only [proofRows,concrete,↓reduceIte,ensures_if,Result.ensures_bind,Result.ensures_pure]
   simp +decide only [List.append_assoc,List.cons_append,List.nil_append,skipped,skipped_cons,List.lookup,List.lookup_append,missing_pairs,
-    publicReports_no_sourceProgram,nativeReports_no_sourceProgram,executionReports_no_sourceProgram,
+    resourceReports_no_sourceProgram,publicReports_no_sourceProgram,nativeReports_no_sourceProgram,executionReports_no_sourceProgram,
     Correspondence.Reader.program_verdict,iff_self,implies_true,and_true]
 
 end Vive.Compiler.Coverage
