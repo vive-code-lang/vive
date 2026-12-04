@@ -2,9 +2,15 @@
 import Vive.Core.Check.CallTyping.Storage
 
 /-! Trace an invocation through literal binding, placement of actuals,
-    materialization of byte loans and publication of the call at its PC. -/
+    materialization of view loans and publication of the call at its PC. -/
 namespace Vive.Core.Check.CallTyping
 open Elaboration Result
+
+private theorem reused (ok : Suffix base now m) (h : ¬ (m.getD k now.size == now.size) = true) :
+    m.getD k now.size < now.size := by
+  have := ok.le k
+  simp only [beq_iff_eq] at h
+  omega
 
 private theorem unchanged {b c : Builder} (g : c.originalArity = b.originalArity)
     (same : Homes.frame c.slots = Homes.frame b.slots) (h : c.calls = b.calls) : Preserves b c :=
@@ -67,17 +73,14 @@ theorem materialize (ok : Ready p scope ms d visible b)
       split at h
       · split at h
         · contradiction
-        let lease := descs.getD i work.slots.size
-        have lower := u.temps.indices i work.slots.size u.temps.size
-        have upper := u.le i
         split at h
-        · cases h
-          have lt : lease < work.slots.size + 1 := by dsimp [lease]; omega
-          exact ⟨_,_,rfl,⟨g,t,(u.push _ rfl).record i lower (by simpa using lt)⟩,by simp,rfl,
-            carry (by simpa using lt) available located⟩
+        · rename_i fresh
+          cases h
+          have lt := Nat.lt_succ_of_le (Nat.le_of_eq (eq_of_beq fresh))
+          exact ⟨_,_,rfl,⟨g,t,(u.push _ rfl).record _ (u.temps.indices _ _ u.temps.size) (by simpa using lt)⟩,
+            by simp,rfl,carry (by simpa using lt) available located⟩
         · rename_i diff
-          have lt : lease < work.slots.size := by
-            dsimp only [lease]; simp only [beq_iff_eq] at diff; omega
+          have lt := reused u diff
           split at h <;> cases h
           · exact ⟨_,_,rfl,⟨g,t,u.upgrade _⟩,by simp,rfl,carry (by simpa using lt) available located⟩
           · exact ⟨_,_,rfl,⟨g,t,u⟩,Nat.le_refl _,rfl,carry lt available located⟩
