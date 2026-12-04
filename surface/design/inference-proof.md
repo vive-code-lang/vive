@@ -959,11 +959,17 @@ declarations, private implementations paired with a header, and
 the source stubs of external callees. The proof derives the table
 entry at each hop from the actual file and registry. All checked
 rows sharing a physical name have the same reported permission.
-`Grants.index_grants` gives the reported mask directly in the
-compiler’s retained source index.
+`Grants.input_registry` establishes the same permission at the
+final signature for every public key, including external providers.
+`pipeline_external` proves that environment construction, provider
+binding, ownership metadata and effect checking preserve the entire
+incoming signature at keys outside the compiled function array.
+`Grants.index_grants` and `Grants.index_registry` expose both
+results in the compiler’s retained source index.
 [Physical table](../../proofs/lean/ViveProofs/Effects/Package/Grants/Agreement.lean) ·
 [Checked permission](../../proofs/lean/ViveProofs/Effects/Package/Grants/Pipeline.lean) ·
-[Retained index](../../proofs/lean/ViveProofs/Effects/Package/Grants/Index.lean)
+[External signatures](../../proofs/lean/ViveProofs/Effects/Environment/Entry.lean) ·
+[Registry and index](../../proofs/lean/ViveProofs/Effects/Package/Grants/Registry.lean)
 
 An exact local module name has priority over a generated package
 qualifier. In a package named `owner`, the declared modules `owner.a`
