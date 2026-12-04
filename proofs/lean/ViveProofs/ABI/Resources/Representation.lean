@@ -9,7 +9,14 @@ namespace ViveProofs.ABI.Resources
 open Vive.C.Resources
 open Vive.Core.Reference (Value)
 
+/-- The destructor never observes a scalar's bits or follows a borrowed pointer.
+    Its original bytes can have any representation of the declared C type. -/
+def passive : Value → Bool
+  | .word _ | .fp .. | .span _ | .byteView _ | .slice .. | .reference _ => true
+  | _ => false
+
 inductive RepresentsIn (family : Family) : Nat → Shape → Payload → Value → Prop where
+  | atom (bits : List UInt8) (pure_ : passive v) : RepresentsIn family depth (.atom name_) (.raw bits) v
   | word : RepresentsIn family depth .word (.word n) (.word n)
   | owner {id : Nat} {xs : Array UInt64} (fit : xs.size.toUInt64.toNat = xs.size) :
       RepresentsIn family depth .owner (.owner ⟨some id,xs.map some⟩) (.owner id xs)
@@ -34,6 +41,7 @@ inductive RepresentsIn (family : Family) : Nat → Shape → Payload → Value �
 theorem RepresentsIn.extend (h : RepresentsIn family depth t x val) (extra : Nat) :
     RepresentsIn family (extra+depth) t x val := by
   induction h with
+  | atom bytes ok => exact .atom bytes ok
   | word => exact .word
   | owner size => exact .owner size
   | product xs _ ih => exact .product xs ih
@@ -49,7 +57,7 @@ theorem RepresentsIn.deeper (h : RepresentsIn family depth t x v) (ok : depth �
 abbrev Represents := RepresentsIn (fun _ => none) 0
 
 namespace Represents
-export RepresentsIn (word owner product tagged array store)
+export RepresentsIn (atom word owner product tagged array store)
 end Represents
 
 def Performs (t : Shape) (x : Payload) (go : Handler := absent) := t.plan.under go x = some (x.cleared,x.trace)

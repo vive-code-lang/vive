@@ -70,7 +70,7 @@ theorem RepresentsIn.performs (rep : RepresentsIn family depth shape x val) : Pe
   | link hit _ ih =>
     simp only [Performs,Shape.plan,Plan.under,Plan.follow,handler,hit,Option.bind_some]
     exact ih
-  | word | owner => rfl
+  | atom | word | owner => rfl
   | product xs _ ih => simpa [Performs,Shape.plan,cleared] using fields xs ih []
   | @array elem level xs same _ ih =>
     have all : ∀ e ∈ xs, Performs elem e.item (handler family level) := fun e hit => (same e hit) ▸ ih e hit

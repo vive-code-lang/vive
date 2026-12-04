@@ -78,7 +78,7 @@ theorem origin_header (h : Types.origin ts alias = some (.header k)) : alias = k
 
 mutual
 def Types.fits (types : Types) : Shape → String → Bool
-  | .link _ name,alias => alias == name
+  | .atom name,alias | .link _ name,alias => alias == name
   | .word,alias => alias == "uint64_t"
   | .owner,alias => alias == "vv_owner"
   | .array n elem,alias => match types.lookup alias with

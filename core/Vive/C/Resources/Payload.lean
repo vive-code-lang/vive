@@ -10,6 +10,7 @@ open Mapped.Owners (Buffer)
 
 mutual
 inductive Payload where
+  | raw (bytes : List UInt8)
   | vacant
   | word (x : UInt64)
   | owner (v : Buffer)
