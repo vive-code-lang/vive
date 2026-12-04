@@ -9,8 +9,8 @@ open Vive.Core Check.LoanLiveness
 inductive Release (p : Plan) (loc : String) : Row → Prop where
   | end_ (mask : Nat) :
       Release p loc (.step (.endLoans (p.locals.filter mask.testBit)) 0 0,endLine p loc (p.locals.filter mask.testBit))
-  | octet (i root : Nat) (found : p.octets[i]? = some root) :
-      Release p loc (.step (.returnOctets i root (p.slots[i]!.ty == .mutbytes)) 0 0,octetLine p loc i root)
+  | returned (i root : Nat) (found : p.lenders[i]? = some root) :
+      Release p loc (.step (restore i root p.slots[root]!.ty p.slots[i]!.ty) 0 0,returnLine p loc i root)
 
 theorem Release.location (h : Release p loc item) : item.2.location = loc := by cases h <;> rfl
 
@@ -25,7 +25,7 @@ theorem release (h : item ∈ releases p loc mask) : Release p loc item := by
   split at other <;> try contradiction
   obtain ⟨i,_,found⟩ := List.mem_filterMap.mp other
   obtain ⟨root,read_,rfl⟩ := Option.map_eq_some'.mp found
-  exact .octet i root read_
+  exact .returned i root read_
 
 theorem started (h : item ∈ steps callee quiet d code pc) :
     ∃ op y n, code[pc]! = .step op y n ∧ Release (plan callee quiet d code) d.body[pc]!.location item := by

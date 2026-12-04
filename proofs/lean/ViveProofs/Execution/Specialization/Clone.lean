@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Declared.Working.Published
 import ViveProofs.Execution.Specialization.Scope
 import ViveProofs.Execution.Specialization.Issued
 import ViveProofs.Typing.Producer.Operands
@@ -58,23 +59,33 @@ private theorem complete {d : Proc} {q : CheckedProc} (source : Reifiable q) (re
   have holds := mapped_layout args locals.symm values staged
   exact .inr (.inr (fun l mem => (commands source reach chain (Array.mem_toList.mpr mem)).mono (fun _ w => w.cloned holds)))
 
-theorem clone_ground (run : clone p named fallback inst symbol key = .ok v) (source : ∀ q ∈ p.procs, Reifiable q) : Draft v := by
+private theorem registered {d q : Proc} (source : Working.Registered q)
+    (args : d.args = q.args.map (concrete bs)) (values : d.valueInputs = q.valueInputs)
+    (staged : d.stagedResults = q.stagedResults) : Working.Registered d := by
+  simp only [Working.Registered,args,values,staged,List.map_map,Function.comp_def]
+  exact source
+
+def Origin (q : CheckedProc) := Reifiable q ∧ Working.Registered q.decl
+
+theorem clone_ground (run : clone p named fallback inst symbol key = .ok v) (source : ∀ q ∈ p.procs, Origin q) :
+    Draft v ∧ Working.Registered v := by
   unfold clone at run
   obtain ⟨q,hit,run⟩ := bind_ok run
-  have prep := source q (procedure_member hit)
+  obtain ⟨prep,names_⟩ := source q (procedure_member hit)
   dsimp only at run
   split at run
   · obtain ⟨_,_,run⟩ := bind_ok run
     cases run
-    exact .inl (by assumption)
+    exact ⟨.inl (by assumption),registered (bs:=q.decl.params.zip inst.types) names_ rfl rfl rfl⟩
   simp only [pure_bind] at run
   split at run
   · cases run
-    exact .inr (.inl rfl)
+    exact ⟨.inr (.inl rfl),names_⟩
   obtain ⟨live,issued,run⟩ := bind_ok run
   obtain ⟨⟨ls,labels,body⟩,visit_,run⟩ := bind_ok run
   obtain ⟨_,_,_,rows,chain⟩ := Diagnostics.Clone.expand visit_
   cases run
+  refine ⟨?_,registered (bs:=q.decl.params.zip inst.types) names_ rfl rfl rfl⟩
   apply complete (bs:=q.decl.params.zip inst.types) (p:=p) (named:=named) (key:=key) prep issued
   all_goals try rfl
   change Blocks _ _ _ _ _ _ _ body.toList

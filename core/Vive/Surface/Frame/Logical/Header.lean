@@ -6,8 +6,7 @@ namespace Vive.Surface.Frame.Logical
 
 abbrev Signatures := Std.HashMap String (Array Token)
 
-def signature (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) : Except String (String × Array Token) := do
-  let ts ← lexFrame path text line
+def signatureTokens (path : String) (ts : Array Token) (defaults : PlaceTypes) : Except String (String × Array Token) := do
   let name := ts[1]?.getD ts.back!
   unless Surface.validName name.text do
     failAt path name.toSite "S_SIGNATURE" "expected a named procedure signature"
@@ -17,11 +16,55 @@ def signature (path : String) (line : Nat) (text : String) (defaults : PlaceType
   discard <| Pass.finish (parseHeader none defaults) {path,tokens}
   return (name.text,tokens.extract 2 (tokens.size-1))
 
+def signature (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) : Except String (String × Array Token) := do
+  signatureTokens path (← lexFrame path text line) defaults
+
 def expandNamed (path : String) (table : Signatures) (tokens : Array Token) (i : Nat) : Except String (Array Token) := do
   unless tokens[i]?.any (·.text == ":") do return tokens
   let site := tokens[i+1]!
   let some sig := table[site.text]? | failAt path site.toSite "S_SIGNATURE" s!"unknown signature '{site.text}'"
   return tokens.extract 0 i ++ sig ++ tokens.extract (i+2) tokens.size
+
+namespace InputGroup
+
+def eligible (sig : Array Token) : Bool :=
+  sig.size > 2 && sig[0]!.text == "(" && sig.back!.text == ")" &&
+    !(sig.any fun t => ["?", "%", "!", "->"].contains t.text)
+
+def contents (sig : Array Token) : List Token :=
+  let stop := if sig[sig.size-2]?.any (·.text == ",") then sig.size-2 else sig.size-1
+  (sig.extract 1 stop).toList
+
+def nesting (depth : Nat) (word : String) : Nat :=
+  if word == "(" || word == "[" then depth + 1
+  else if word == ")" || word == "]" then depth - 1
+  else Direct.depth depth word
+
+/-- Splice whole input groups. The closing parenthesis and everything
+    after it belong to the caller, including any expression forwarding. -/
+def scan (path : String) (table : Signatures) (depth : Nat) (start : Bool) :
+    List Token → Except String (List Token)
+  | [] => .ok []
+  | t :: ts => do
+    if depth == 0 && t.text == ")" then return t :: ts
+    if start && t.text == ".." then
+      let name :: rest := ts | failAt path t.toSite "S_SIGNATURE" "expected an input signature"
+      unless rest.head?.any (fun next => next.text == "," || next.text == ")") do
+        failAt path t.toSite "S_SIGNATURE" "an input signature must occupy a whole group"
+      let some sig := table[name.text]? | failAt path name.toSite "S_SIGNATURE" s!"unknown signature '{name.text}'"
+      unless eligible sig do
+        failAt path name.toSite "S_SIGNATURE" "expected a nonempty signature with inputs only"
+      return contents sig ++ (← scan path table 0 false rest)
+    return t :: (← scan path table (nesting depth t.text) (depth == 0 && t.text == ",") ts)
+termination_by xs => xs.length
+
+def expand (path : String) (table : Signatures) (ts : Array Token) : Except String (Array Token) := do
+  let i := argumentStart ts
+  unless ts[i]?.any (·.text == "(") && ts.any (·.text == "..") do return ts
+  let tail ← scan path table 0 true (ts.extract (i+1) ts.size).toList
+  return ts.extract 0 (i+1) ++ tail.toArray
+
+end InputGroup
 
 def qualify (tokens : Array Token) (index : Nat) (qualifier : String) : Array Token :=
   if !qualifier.isEmpty && index+1 < tokens.size then
@@ -31,7 +74,8 @@ def qualify (tokens : Array Token) (index : Nat) (qualifier : String) : Array To
 def substitute (path : String) (tokens : Array Token) (signatures : Signatures) (qualifier : String) :
     Except String (Array Token) := do
   let index := nameIndex tokens
-  return qualify (← expandNamed path signatures tokens (index+1)) index qualifier
+  let named ← expandNamed path signatures tokens (index+1)
+  return qualify (← InputGroup.expand path signatures named) index qualifier
 
 def decorate (prepared : Prepared) (h : Header) : Header :=
   let header := h.declaration.header

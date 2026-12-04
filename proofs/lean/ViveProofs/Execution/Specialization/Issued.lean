@@ -36,7 +36,9 @@ private theorem transfer (slots : Array Slot) (loc : String) (op : Op) : Ground 
 
 private theorem release (made : Loans.Release plan site item) : Ground w (raw item.2) := by
   apply Ground.plain
-  cases made <;> simp [raw,Loans.endLine,Loans.octetLine,Line.words,Vive.Source.Instruction.words,heads]
+  cases made <;> simp [raw,Loans.endLine,Loans.returnLine,Line.words,Vive.Source.Instruction.words,heads]
+  unfold LoanLiveness.restoreName
+  split <;> simp
 
 private theorem placed (from_ : s.fromField idx item) (copy : RetainsText item.1) :
     Ground (WordSlot s.resolver.input.slots) (raw item.2) := by
@@ -83,7 +85,9 @@ private theorem output (route : Route s idx (pair (.step op y n) line)) (rows : 
     obtain ⟨ln,row,_⟩ := (Diagnostics.Resolution.code_result _ s.resolved).2 _ _ site
     exact plain_iff.mp (grounded site row (rows _ (Array.mem_of_getElem? row)))
   | lifetime _ _ _ _ _ _ _ _ _ h =>
-    cases h <;> rfl
+    cases h <;> try rfl
+    unfold LoanLiveness.restore
+    split <;> rfl
 
 theorem allocated (ok : o.Produces src mode excluded p) (mem : q ∈ p.procs)
     (all : ∀ s : Path o, o.Frame q s.candidate → Ready s) : KeyLower.Keyless q := by

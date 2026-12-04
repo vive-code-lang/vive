@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Scheduling.Admission.Dynamic.External.Isolation
+import ViveProofs.Scheduling.Admission.Dynamic.External.Quiet
 import ViveProofs.Scheduling.Admission.Dynamic.Engine.Trace
 
 namespace ViveProofs.Scheduling.Admission.Dynamic.External
@@ -37,8 +37,5 @@ theorem located (ok : outside p) (query : Request p f) : Engine.Located p f := b
   intro q pc fork mem site
   obtain ⟨lo,ro⟩ := Bool.and_eq_true_iff.mp (eachGate.member ok mem site)
   exact ⟨beyond lo query,beyond ro query⟩
-
-theorem independent.outside (ok : independent p) : outside p :=
-  (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp ok).1).1
 
 end ViveProofs.Scheduling.Admission.Dynamic.External

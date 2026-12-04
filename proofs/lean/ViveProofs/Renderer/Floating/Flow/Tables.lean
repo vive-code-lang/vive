@@ -45,7 +45,7 @@ theorem tabulated (typed : Typing.WellTyped p root notes) (here : AtPhysicalFram
   | some value =>
     have ran : runOp {} slots {} (.lookup i t) = .ok ⟨true,slots.set! i (some (.word value)),{}⟩ := by
       simp [runOp,read_,found,bind,Except.bind,pure,Except.pure]
-    exact flow .success (live.simple types.1 reads ran rfl rfl (by simp [Fresh]))
+    exact flow .success (live.simple types.1 reads ran rfl rfl (by simp [Fresh,Operation.lend?]))
 
 theorem tabulation_exec (host : Platform) (state : Space vs addr store slots) (place : vs i = some var)
     (word : var.ty = .u64) (size : t.words.size < 2^64) (read_ : readArg slots (.reg i) = .ok k) :

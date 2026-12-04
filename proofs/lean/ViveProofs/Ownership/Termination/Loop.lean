@@ -16,35 +16,35 @@ open Vive.Core Reference
 
 open Vive.Compiler.Correspondence.Lexical.Owned.Exact.Termination (Names)
 
-structure Domain (q : CheckedProc) where
+structure Domain (g : Checked) (q : CheckedProc) where
   State : Type
   rank : Slots → Nat
   start : State
   holds : State → Nat → Slots → Prop
   init : ∀ s, holds start (rank s) s
   next : Nat → State → List (Nat × State)
-  step : ∀ {i j a s n t}, holds a n s → Turn q i s j t → ∃ b, (j,b) ∈ next i a ∧ holds b n t
+  step : ∀ {i j a s n t}, holds a n s → Turn g q i s j t → ∃ b, (j,b) ∈ next i a ∧ holds b n t
   done : State → Bool
   less : ∀ {a n t}, done a → holds a n t → rank t < n
 
 variable {g : Checked} {q : CheckedProc}
 
-def Valid (d : Domain q) (g : Checked) (head i : Nat) (a : d.State) :=
+def Valid (d : Domain g q) (head i : Nat) (a : d.State) :=
   ∀ {s n}, d.holds a n s → (∀ t, d.rank t < n → Stops g q head t) → Stops g q i s
 
-theorem Valid.proved {d : Domain q} (seen : Valid d g head head d.start) (s : Slots) : Stops g q head s :=
+theorem Valid.proved {d : Domain g q} (seen : Valid d head head d.start) (s : Slots) : Stops g q head s :=
   seen (d.init s) (fun t _ => seen.proved t)
 termination_by d.rank s
 
-theorem Valid.output {d : Domain q} {a : d.State} (known : Stable g q i) : Valid d g head i a := by
+theorem Valid.output {d : Domain g q} {a : d.State} (known : Stable g q i) : Valid d head i a := by
   intro s n _ _
   exact known s
 
-theorem Valid.again {d : Domain q} {a : d.State} (ok : d.done a) : Valid d g head head a :=
+theorem Valid.again {d : Domain g q} {a : d.State} (ok : d.done a) : Valid d head head a :=
   fun proof ih => ih _ (d.less ok proof)
 
-theorem Valid.moves {d : Domain q} {a : d.State} (calls : Children g q i)
-    (next : ∀ x ∈ d.next i a, Valid d g head x.1 x.2) : Valid d g head i a := by
+theorem Valid.moves {d : Domain g q} {a : d.State} (calls : Children g q i)
+    (next : ∀ x ∈ d.next i a, Valid d head x.1 x.2) : Valid d head i a := by
   intro s n here ih
   apply stops calls
   intro j t step
@@ -59,8 +59,8 @@ def collect {α : Type} {claim : α → Prop} (f : (x : α) → Option (PLift (c
     let ⟨tail⟩ ← collect f xs
     return ⟨List.forall_mem_cons.mpr ⟨first,tail⟩⟩
 
-private def certify (names : Names (Quiet g)) (seen : Cache g q) (d : Domain q) (head : Nat) :
-    Nat → List Nat → (pc : Nat) → (a : d.State) → Option (PLift (Valid d g head pc a))
+private def certify (names : Names (Quiet g)) (seen : Cache g q) (d : Domain g q) (head : Nat) :
+    Nat → List Nat → (pc : Nat) → (a : d.State) → Option (PLift (Valid d head pc a))
   | 0,_,_,_ => none
   | fuel+1,path,pc,a => do
     if let some result := seen.get? pc then return ⟨Valid.output result.down⟩
@@ -72,7 +72,7 @@ private def certify (names : Names (Quiet g)) (seen : Cache g q) (d : Domain q) 
     let ⟨next⟩ ← collect (fun (x : Nat × d.State) => read x.1 x.2) (d.next pc a)
     return ⟨Valid.moves children next⟩
 
-def head (names : Names (Quiet g)) (seen : Cache g q) (i : Nat) (d : Domain q) :
+def head (names : Names (Quiet g)) (seen : Cache g q) (i : Nat) (d : Domain g q) :
     Option (PLift (Stable g q i)) := do
   let ⟨ok⟩ ← certify names seen d i (q.code.size+2) [] i d.start
   return ⟨Valid.proved ok⟩

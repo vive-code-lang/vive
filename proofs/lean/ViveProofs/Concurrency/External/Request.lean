@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Interference.Full.Visit
 import Vive.Core.Reference.Interleaving.Runnable.Plan
+import Vive.Core.Reference.Interleaving.Invocation
 
 /-! # A request at the selected foreign call
 
@@ -42,13 +43,7 @@ def Request.valid (r : Request) (p : Checked) (response : Answer) :=
 def Request.typed (r : Request) (p : Checked) (names : List String) :=
   ∃ q, Hosted.Registered p names q ∧ q.decl.nativeLeaf.isSome ∧ r.declaration = q.decl ∧ Inputs p.records q.decl r.values
 
-def applied (k : Continue) (r : Answer × σ) :=
-  let (task,store) := k r.1
-  (task,store,r.2)
-
-def resume (a : Activation) (w : World) (args : List Nat) (parents : List (Nat × ByteView)) (y n : Nat) : Continue
-  | none => (.active a,w)
-  | some out => (.active {a with frame := Provider.resume a.frame args parents y n out},{w with memory := out.mem})
+export Hosted.Invocation (applied resume)
 
 /-- Exact issuance at a successful preflight and a resolved native
     target. A path is the list of left/right decisions at nested joins. -/

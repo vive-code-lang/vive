@@ -20,7 +20,7 @@ def point (c : Check find w p) (s : Slots) (ks : List Saved) (pc : Nat) (t : Loc
 abbrev Steps (c : Check find w p) (s : Slots) (ks : List Saved) (n i : Nat) (t : Locals) (m : Heap) (o : Nat) (u : Locals) (h : Heap) :=
   Passage find C.Views.Packed.portable n (point c s ks i t m) (point c s ks o u h)
 
-private def scalar (b : Block) := b matches .jump .. | .assign .. | .branch .. | .byte .. | .ret ..
+def scalar (b : Block) := b matches .jump .. | .assign .. | .branch .. | .byte .. | .ret ..
 
 private theorem simple (skip : i ≠ 6) : scalar (c.route.row p i) := by
   unfold Route.row
@@ -35,14 +35,16 @@ private theorem first (same : w.fetch l = some b) (ok : scalar b) (post : b.eval
     advance find w ⟨l,s,m⟩ ks = .go w f ks := by
   cases b <;> first | contradiction | simp [advance,ordinary,same,C.Views.step,post]
 
+theorem motion (same : w.fetch l = some b) (ok : scalar b) (post : b.eval w.vars s m = some (.running f)) :
+    Passage find C.Views.Packed.portable 1 (.go w ⟨l,s,m⟩ ks) (.go w f ks) := by
+  refine .step (noCall same ok) ?_
+  rw [first same ok post]
+  exact .done
+
 theorem movement (idx : i < 15) (skip : i ≠ 6)
     (eval : (c.route.row p i).eval w.vars (board w s t) m = some (.running ⟨c.route.label k,board w s v,h⟩)) :
     Steps c s ks 1 i t m k v h := by
-  have fetch := row c i idx
-  have ok := simple c skip
-  refine .step (noCall fetch ok) ?_
-  rw [first fetch ok eval]
-  exact .done
+  exact motion (row c i idx) (simple c skip) eval
 
 theorem assign (idx : i < 15) (skip : i ≠ 6)
     (form : c.route.row p i = .assign dst e (c.route.label k))

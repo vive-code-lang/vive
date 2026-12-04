@@ -25,8 +25,18 @@ private theorem Watch.effect {p : Checked} {k : Watch p.records} {pc : Nat} (h :
       have permission := (h d v (viewAt read)).1 grant.1.1
       rw [grant.1.2] at permission
       exact ⟨edits.valid valid,fun pos missing => edits.outside _ _ (fun hit => missing (permission pos hit))⟩
-    rw [Objects.observed raw (fun d i src shape eq => write ⟨d,i,src,shape,eq⟩)]
-    exact Watch.refl valid
+    cases obj with
+    | lend =>
+      obtain ⟨backed,equal⟩ := Backing.lent_kept raw valid
+      exact ⟨backed,fun _ _ => by rw [equal]⟩
+    | restore root i =>
+      have release : i ∈ retires q :=
+        List.mem_filterMap.mpr ⟨_,Array.mem_toList.mpr (Array.mem_of_getElem? site),rfl⟩
+      obtain ⟨backed,equal⟩ := Backing.restored_kept raw (fun _ seen => (h i _ (viewAt seen)).2 release) valid
+      exact ⟨backed,fun _ _ => by rw [equal]⟩
+    | _ =>
+      rw [Objects.observed raw rfl rfl (fun d i src shape eq => write ⟨d,i,src,shape,eq⟩)]
+      exact Watch.refl valid
   have ordinary : ∀ obj, op ≠ .object obj := fun obj eq => object ⟨obj,eq⟩
   have safe : ∀ i src edit target, op = .returnOctets i src edit → readByteView s i = .ok target →
       target.region ≠ k.view.region := by
@@ -111,6 +121,14 @@ private theorem Watch.primitive {p : Checked} {k : Watch p.records} (was : k.kee
     have different : x.region ≠ k.view.region := by have := valid.1; omega
     rw [row] at live
     exact Watch.update was _ (fun _ _ hit => (different hit.1).elim) (fun _ => different) j v live
+  · rename_i dst src count elem _ _ ins
+    cases ins
+    obtain ⟨_,_,rfl⟩ := ArrayLoan.lent raw
+    let x : ByteView := ⟨m.regions.size,0,count⟩
+    have fresh : x.region = m.regions.size := rfl
+    have different : x.region ≠ k.view.region := by have := valid.1; omega
+    change (s.set! dst (some (.byteView x)))[j]! = _ at live
+    exact Watch.update (v := x) was dst (fun _ _ hit => (different hit.1).elim) (fun _ => different) j v live
   · rename_i ids _ _ ins
     cases ins; cases raw
     exact Watch.release was ids j v live

@@ -16,29 +16,29 @@ abbrev ReadExpr : ExprRule := fun m => Reads (expression m)
 
 /-- The data of a single selector, including the original location of
     its field name or opening bracket. -/
-inductive Selector (child : ExprRule) (base : Expr) (s : Cursor) : ForInStep Expr → Cursor → Prop
+inductive Selector (logical : Bool) (child : ExprRule) (base : Expr) (s : Cursor) : ForInStep Expr → Cursor → Prop
   | stop (boundary : (token s).text ≠ "." ∧ (token s).text ≠ "[") :
-      Selector child base s (.done base) s
+      Selector logical child base s (.done base) s
   | field (dot : (token s).text = ".")
       (name : Named (advance s) (token (advance s)).text) :
-      Selector child base s (.yield (.field base (token (advance s)))) (advance (advance s))
+      Selector logical child base s (.yield (.field base (token (advance s)))) (advance (advance s))
   | index (bracket : (token s).text = "[")
       (value : child 1 (advance s) ix u) (close : (token u).text = "]") :
-      Selector child base s (.yield (.index base (token s).toSite ix)) (advance u)
+      Selector logical child base s (.yield (.index base (token s).toSite ix)) (advance u)
   | window (bracket : (token s).text = "[")
-      (first : child 1 (advance s) lo u) (dots : (token u).text = "..")
+      (first : child 1 (advance s) lo u) (sep : (token u).text = if logical then "," else "..")
       (last : child 1 (advance u) hi v) (close : (token v).text = "]") :
-      Selector child base s (.done (.window base (token s).toSite lo hi)) (advance v)
+      Selector logical child base s (.done (.window base (token s).toSite lo hi)) (advance v)
 
 inductive Question (base : Expr) (s : Cursor) : ForInStep Expr → Cursor → Prop
   | stop (boundary : (token s).text ≠ "?") : Question base s (.done base) s
   | add (op : (token s).text = "?") : Question base s (.yield (.propagate (token s) base)) (advance s)
 
-def Suffix (child : ExprRule) (base : Expr) (s : Cursor) (value : Expr) (t : Cursor) : Prop :=
-  ∃ e u, Steps (Selector child) base s e u ∧ Steps Question e u value t
+def Suffix (logical : Bool) (child : ExprRule) (base : Expr) (s : Cursor) (value : Expr) (t : Cursor) : Prop :=
+  ∃ e u, Steps (Selector logical child) base s e u ∧ Steps Question e u value t
 
 theorem Lifts.selector {child other : ExprRule} (f : Lifts (child 1) (other 1) (advance lo) hi) (base) :
-    Lifts (Selector child base) (Selector other base) lo hi := by
+    Lifts (Selector logical child base) (Selector logical other base) lo hi := by
   intro s x t h
   cases h with
   | stop end_ => exact .known .refl (.stop end_)
@@ -55,15 +55,15 @@ theorem Question.framed (base) : Framed (Question base) := by
   | add _ => exact .advance
 
 theorem Lifts.suffix {child other : ExprRule} (f : Lifts (child 1) (other 1) (advance lo) hi) (base) :
-    Lifts (Suffix child base) (Suffix other base) lo hi := by
+    Lifts (Suffix logical child base) (Suffix logical other base) lo hi := by
   rintro s x t ⟨e,u,pick,mark⟩
   exact (steps f.selector pick).seq (steps (fun x => Lifts.id (p := Question x) (Question.framed x)) mark)
     fun p m => ⟨e,u,p,m⟩
 
-private theorem loops :
+private theorem loops (logical : Bool) :
     ∃ pick mark : Expr → Parse (ForInStep Expr),
-      (∀ base, Vive.Surface.Parser.postfix base = (loop pick base >>= loop mark)) ∧
-      (∀ base s e t, Reads (pick base) s e t ↔ Selector ReadExpr base s e t) ∧
+      (∀ base, Vive.Surface.Parser.postfix logical base = (loop pick base >>= loop mark)) ∧
+      (∀ base s e t, Reads (pick base) s e t ↔ Selector logical ReadExpr base s e t) ∧
       (∀ base s e t, Reads (mark base) s e t ↔ Question base s e t) := by
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   rotate_left 2
@@ -88,7 +88,7 @@ private theorem loops :
       | stop stop => exact .inr ⟨stop.1, .inr ⟨stop.2, rfl, rfl⟩⟩
       | field dot name => exact .inl ⟨dot, name, rfl, rfl⟩
       | index bracket first close =>
-        exact .inr ⟨by simp [bracket], .inl ⟨bracket, _, _, first, .inl ⟨by simp [close], close, rfl, rfl⟩⟩⟩
+        exact .inr ⟨by simp [bracket], .inl ⟨bracket, _, _, first, .inl ⟨by cases logical <;> simp [close], close, rfl, rfl⟩⟩⟩
       | window bracket first dots last close =>
         exact .inr ⟨by simp [bracket], .inl ⟨bracket, _, _, first, .inr ⟨dots, _, _, last, close, rfl, rfl⟩⟩⟩
   · intro base s e t
@@ -103,8 +103,8 @@ private theorem loops :
       | add mark => exact .inl ⟨mark, rfl, rfl⟩
       | stop end_ => exact .inr ⟨end_, rfl, rfl⟩
 
-theorem postfix_iff : Reads (Vive.Surface.Parser.postfix base) s x t ↔ Suffix ReadExpr base s x t := by
-  obtain ⟨pick, mark, eq, hp, hm⟩ := loops
+theorem postfix_iff : Reads (Vive.Surface.Parser.postfix logical base) s x t ↔ Suffix logical ReadExpr base s x t := by
+  obtain ⟨pick, mark, eq, hp, hm⟩ := loops logical
   rw [eq, reads_bind]
   simp only [loop_iff, Steps.congr hp, Steps.congr hm, Suffix]
 

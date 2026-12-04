@@ -57,7 +57,7 @@ theorem order (supply : Headers.Supplies work env ts answer) (also : Headers.Sup
   rw [plan] at after
   obtain ⟨legal,each⟩ := (per_body supply src).mp ⟨_,_,ok⟩
   rw [Group.uniform_order same,plan] at each
-  obtain ⟨ys,v,run⟩ := (per_body (ext := ext) also after).mpr ⟨by simpa only [Headers.LegalHeaders,same] using legal,each⟩
+  obtain ⟨ys,v,run⟩ := (per_body (ext := ext) also after).mpr ⟨legal.reordered eq,each⟩
   refine ⟨ys,v,run,Headers.read_eq ?_⟩
   intro a t
   change Known z a t ↔ Known v a t

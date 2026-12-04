@@ -54,7 +54,7 @@ theorem explained (fit : aligned c.proc xs)
   have finish : e.Finished (pack (proposals vote ticks marks) marker) ticks stop_ w.memory marker := ⟨_,_,_,script,rfl⟩
   obtain ⟨v,slots,src_,out⟩ := c.completed fit ok finish
   obtain ⟨log,eq,known⟩ := supplies_iff.mpr src_
-  exact ⟨log,v,slots,known,⟨eq,granted c.workers.parallel.closed run⟩,rfl,out⟩
+  exact ⟨log,v,slots,known,⟨eq,granted run⟩,rfl,out⟩
 
 /-- For a known lexical history, any sufficiently long schedule
     with distinct timestamps realizes its exact proposed grants.

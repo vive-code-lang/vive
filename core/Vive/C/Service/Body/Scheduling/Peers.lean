@@ -34,4 +34,19 @@ theorem Task.nested (parked : peer ∈ (if s.pickLeft l r tick then l else r).pe
     peer ∈ (Task.joined s l r).peers tick := by
   cases at_ : s.pickLeft l r tick <;> cases live : s.parallel <;> simp_all [peers,park]
 
+abbrev Path := List Bool
+
+/-- Address of the selected scope, or of the leaf taking the turn. -/
+def Task.route (tick : Nat) : Task → Path
+  | .joined s l r =>
+    if (s.finish l r).isSome then []
+    else if s.pickLeft l r tick then false :: l.route (tick/2)
+    else true :: r.route (tick/2)
+  | _ => []
+
+def Task.locate : Task → Path → Option Task
+  | task, [] => some task
+  | .joined _ left right, b::bs => (if b then right else left).locate bs
+  | _, _ => none
+
 end Vive.C.Service.Body.Scheduling

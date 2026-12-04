@@ -49,7 +49,7 @@ instance : Named (some ⟨n,vars⟩) vars := ⟨fun _ h => .inr h⟩
 structure Storage (n : Nat) (m : Reference.Memory) (s : Reference.Slots) (c : C.Views.Slots)
     (homes : Locations := none) : Prop where
   width : Extent homes n s.size
-  size : c.size = n
+  size : Extent homes n c.size
   paired : ∀ {i : Nat} {v}, s[i]? = some (some v) → Required homes i v → ∃ u, c[i]? = some (some u) ∧ Holds m v u
 
 abbrev Resident (n : Nat) (vars : Vars) (m : Reference.Memory) (s : Reference.Slots) (c : C.Views.Slots) :=
@@ -61,6 +61,14 @@ namespace Storage
 variable {i n : Nat} {s : Reference.Slots} {c : C.Views.Slots} {m : Reference.Memory}
 
 variable {homes : Locations}
+
+theorem physical (h : Storage n m s c homes) : n ≤ c.size := by
+  have size := h.size
+  cases homes
+  · exact Nat.le_of_eq size.symm
+  · exact size
+
+theorem physical_bound (h : Storage n m s c homes) (bound : i < n) : i < c.size := Nat.lt_of_lt_of_le bound h.physical
 
 theorem covers (h : Storage n m s c homes) : n ≤ s.size := by
   have width := h.width
@@ -148,7 +156,7 @@ theorem updated (h : Storage n m s c homes) (bound : i < n) (eq : Holds m v u) :
   · subst j
     simp [h.inside bound] at found
     subst w
-    exact ⟨_,by simp [bound,h.size],eq⟩
+    exact ⟨_,by simp [h.physical_bound bound],eq⟩
   · simp only [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne same] at found ⊢
     exact h.paired found need
 
@@ -192,7 +200,7 @@ theorem establish (h : Storage params.length m s c) (vac : VacantLocals q k) (sh
     Resident params.length (params ++ locals) m (entrySlots q s) (c ++ Array.replicate locals.length none) := by
   have w : s.size = params.length := h.width
   rw [entry_vacant_locals vac]
-  refine ⟨?_,by simp [h.size],?_⟩
+  refine ⟨?_,by simp [Extent,h.size],?_⟩
   · simpa [Extent,w] using short
   intro i val hit _
   by_cases left : i < params.length

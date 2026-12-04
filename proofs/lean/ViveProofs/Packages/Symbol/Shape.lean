@@ -5,6 +5,7 @@ import ViveProofs.CoreSyntax.Types.Rendering.Numbers
 /-! A printed native type application has one head tag, its ordered
     child types, and a fixed number of trailing numeric parameters. -/
 namespace ViveProofs.Packages.Symbol.Encoding
+open Vive.Core.Native.Naming
 open Vive.Core Vive.Compiler.Package CoreSyntax.Types.Rendering
 
 structure Shape where

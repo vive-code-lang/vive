@@ -48,6 +48,17 @@ structure Segment (t : ObjectShape) (p : C.Objects.Machine.Loan) (xs : Subarray 
   fits : p.off + p.length*t.layout.size ≤ p.captured.size
   members : ∀ i, i < p.length → ∃ val, xs[i]? = some val ∧ Packed p.captured t (p.off+i*t.layout.size) val
 
+/-- Descriptor forms of slices over an allocation in the caller's
+    table, and element pointers derived from them. The incoming
+    worker invariant also tracks their values in that allocation. -/
+inductive External : Value → Datum → Prop where
+  | range {xs : Subarray Value} (len : d.length.toNat = xs.size) :
+      External (.slice xs.array xs.start xs.stop) (.descriptor d)
+  | empty {xs : Subarray Value} (len : xs.size = 0) : External (.slice xs.array xs.start xs.stop) .emptySlice
+  | element (one : d.length = 1) : External (.reference v) (.descriptor d)
+
+theorem External.discard (h : External v x) : release v m = m := by cases h <;> simp [release]
+
 /-- Values represented in an actual C declaration. The physical
     integer is normalized to its declared signed or unsigned type.
     Descriptor strides are measured in bytes. -/
@@ -71,6 +82,7 @@ inductive Holds (as : Requirements) (base : Bases) (m : Memory) : Kind → Value
       (region : m.regions[d.region]? = some data) (one : d.length = 1)
       (fit : d.start.toNat+t.layout.size ≤ data.size) (fields : Packed data t d.start.toNat v) :
       Holds as base m (.element t) (.reference v) (.descriptor d)
+  | incoming (e : External v d) : Holds as base m (.incoming shape ptr) v d
   | packed {t : ObjectShape} {data : ByteArray} (width : data.size = t.layout.size) (form : Packed data t 0 v) :
       Holds as base m (.object t) v (.inline data)
   | empty {xs : Subarray Value} (nil : xs.size = 0) : Holds as base m (.slice t) (.slice xs.array xs.start xs.stop) .emptySlice
@@ -115,6 +127,7 @@ theorem preserved (h : Store n count ctx bases m s c)
   | sectionEmpty z => exact .sectionEmpty z
   | element held region one fit fields =>
     exact .element held ((fixed held).trans region) one fit fields
+  | incoming e => exact .incoming e
   | packed width w => exact .packed width w
   | empty z => exact .empty z
   | slice h live => exact .slice h live
@@ -187,6 +200,7 @@ theorem release (h : Store n count ctx bases m s c) (bound : i < n) (present : l
   generalize ctx.kind i = k at holds
   cases holds with
   | external | element | «section» | sectionEmpty | view | loan | slice | empty => simp [Reference.release]
+  | incoming e => exact e.discard
   | packed _ w => exact w.discard
   | number val _ => cases val <;> simp [Reference.release]
 

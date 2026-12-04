@@ -9,6 +9,7 @@ namespace Vive.C.Views
 def Block.targets : Block → List String
   | .scan p => [p.testLabel,p.direct,p.edges.less,p.edges.equal,p.edges.greater]
   | .copying p => [p.fallback,p.exit]
+  | .mapping p => [p.fallback,p.exit,p.binding.site.no]
   | .fill p => [p.fallback,p.exit]
   | .tiled s => [s.loop.head,s.loop.gate.no]
   | .counted t => [t.head,t.gate.no]
@@ -16,6 +17,7 @@ def Block.targets : Block → List String
   | .product p => [p.finish]
   | .memmove p => [p.project.fallback,p.direct]
   | .relocate p => [p.fallback,p.body]
+  | .preheader p => [p.yes,p.no]
   | .capacity c => [c.trip.yes,c.trip.no]
   | .bounded b => [b.edges.yes,b.edges.no]
   | .gate t => [t.yes,t.no]

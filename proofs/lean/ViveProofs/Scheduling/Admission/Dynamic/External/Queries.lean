@@ -24,18 +24,18 @@ namespace Translation
 variable {α σ : Type} {src : Result α} {compiled : Result Checked} {name target : String}
   {meaning : α → Lexical.Borrowed.Program} {nominal : Bool} {xs : Actuals}
   (c : Translation meaning src compiled name target nominal) {poll : Poller σ} {d : Hosted.Driver σ}
-  (ok : c.workers.valid xs) (separated : independent c.graph) (fit : aligned c.workers.proc xs)
+  (ok : c.workers.valid xs) (separated : c.workers.Separated xs) (fit : aligned c.workers.proc xs)
 include c ok separated fit
 
-theorem queries (service : Supplies c.graph c.workers.names d poll) (ready : Runnable.Accepts c.graph c.workers.names d) (req : Notice σ) :
+theorem queries (service : Supplies c.graph c.workers.names d poll) (req : Notice σ) :
     Reaches (src.map meaning) name poll pol xs m h req ↔ Queries compiled target d cfg pol xs m h req := by
   rw [Queries,c.at_root]
   simp only [Reaches,c.origin,Except.ok.injEq]
   constructor
   · rintro ⟨_,b,rfl,go⟩
-    exact (c.workers.issued ok service ready separated fit req).mp ⟨b,go⟩
+    exact (c.workers.issued ok service separated fit req).mp ⟨b,go⟩
   · intro hit
-    obtain ⟨b,go⟩ := (c.workers.issued ok service ready separated fit req).mpr hit
+    obtain ⟨b,go⟩ := (c.workers.issued ok service separated fit req).mpr hit
     exact ⟨_,b,rfl,go⟩
 
 /-- Individual polls of a staged word provider are observable
@@ -44,7 +44,7 @@ theorem queries (service : Supplies c.graph c.workers.names d poll) (ready : Run
 theorem word_queries (coverage : WordService.covers layouts c.graph) (gen : WordService.Generator σ) (req : Notice σ) :
     Reaches (src.map meaning) name (WordService.build layouts gen) pol xs m h req ↔
       Queries compiled target (driver (WordService.build layouts gen)) cfg pol xs m h req :=
-  c.queries ok separated fit (WordService.realizes coverage gen) (WordService.accepts _ _) req
+  c.queries ok separated fit (WordService.realizes coverage gen) req
 
 end Translation
 

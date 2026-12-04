@@ -62,12 +62,24 @@ def bindWords (frames : List FrameSyntax.Frame) (names : MemberNames) (words : L
   let op :: rest := words | return []
   return op :: (← bindInputs frames names op rest)
 
+def supplied? (frames : List FrameSyntax.Frame) (names : MemberNames) (label : Option String)
+    (words : List String) : Except String (Option Source.SuppliedCall) := do
+  let op :: target :: rest := words | return none
+  let some mode := Source.CallMode.parse? op | return none
+  let (args, suffix) := rest.span fun w => !["->","else","?"].contains w
+  unless args.any (·.startsWith "%") do return none
+  let marked := args.head? == some "with"
+  let inputs ← bindArguments frames names (if marked then args.drop 1 else args)
+  return some ⟨label,mode,target,marked,inputs,suffix⟩
+
 def bindingLines (frames : List FrameSyntax.Frame) (names : List (String × String))
     (line : Source.Line) : Except String Source.Line := do
   if let .invoke c := line.content then
     let operands ← c.binding.operands.mapM (bindArguments frames names)
     return {line with content := .invoke {c with binding := {c.binding with operands}}}
+  if let .supplied _ := line.content then return line
   let (label,words) := Source.statement line.words
+  if let some call ← supplied? frames names label words then return {line with content := .supplied call}
   let words ← bindWords frames names words
   return {line with content := (label.map (· ++ ":")).toList ++ words}
 

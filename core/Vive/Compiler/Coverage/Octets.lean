@@ -7,10 +7,10 @@ open Core ProofReport Reference.OctetLifetime
 
 private def accepted (external_ : Bool) (tree : String) : JsonOutput.Value :=
   let proofs := ["certify","Covers.prefix","Covers.serial","Covers.provider","Covers." ++ tree,"Running.focus",
-    "Session.live","Session.prepared","Session.retiring","Recovered.shared","Recovered.exclusive",
+    "Session.live","Session.prepared","Session.retiring","Session.retiringArray","Recovered.shared","Recovered.exclusive",
     "Reclaimed.contents","Inventory.sole","Running.restored","Running.preserves","Running.noEscape"]
-  let facts := ["Each outstanding octet loan holds a fresh whole region with the initialized extent of its original buffer, shared buffer reference or slice. All windows prepared from one loan share its region and stay in bounds",
-    "A shared return preserves the source value. An exclusive return publishes the current bytes with the original capacity and length. Either return retires precisely its own region and preserves every other occupied byte",
+  let facts := ["Each temporary loan holds a fresh whole region containing the initialized bytes of its buffer, shared buffer reference, octet slice or inline scalar array. All windows prepared from one loan share its region and stay in bounds",
+    "A shared return preserves the source value. An exclusive return publishes the current buffer bytes with the original capacity and length or decodes the edited array at its declared type and extent. Either return retires precisely its own region and preserves every other occupied byte",
     "On either ordinary root exit, region count, occupied extents, vacancy positions and incoming descriptors are restored. A region held by a temporary loan at any worker during the run is absent at that exit",
     "Existing valid input views retain backing at every successful prefix of a typed provider execution or hosted worker schedule"]
   let inputs := ["Entry occupancy and layouts are as declared. All initial vacant indices are in range and the last region, when present, is occupied"]

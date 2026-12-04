@@ -16,7 +16,7 @@ private def locals : Tokens → List Formal × Tokens
     else ([],.name ty :: .name id :: .symbol ";" :: tail)
   | ts => ([],ts)
 
-private def declarations (faults : Bool) : Scalar.Parser.Declarations Formal where
+def declarations (faults : Bool) : Scalar.Parser.Declarations Formal where
   signature := fun ts => do
     let ts ← Scalar.Header.consume (if faults then "int" else "bool") ts
     Scalar.Parser.functionHeadWith (Callback.Parser.formal true) ts

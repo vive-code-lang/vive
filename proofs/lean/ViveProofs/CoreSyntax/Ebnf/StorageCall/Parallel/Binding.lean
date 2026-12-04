@@ -15,7 +15,7 @@ theorem explicit (written : partitioned = true ∨ args ≠ []) :
   have use_ : (partitioned || !args.isEmpty) = true := by
     rcases written with rfl | h <;> simp_all
   rw [parallelCut,use_]
-  exact Dispatch.explicit args "" "" none
+  exact Call.explicit args
 
 theorem binding_iff (written : partitioned = true ∨ args ≠ []) :
     (parallelCut partitioned args).bind name locals arity = .ok xs ↔ xs.length = arity ∧ xs = Dispatch.operands args := by
@@ -25,7 +25,7 @@ theorem binding_iff (written : partitioned = true ∨ args ≠ []) :
 theorem grants_only (written : partitioned = true ∨ args ≠ []) (only : Call.places args = []) :
     (parallelCut partitioned args).bind name locals arity = .ok xs ↔ xs = [] ∧ arity = 0 := by
   rw [binding_iff written]
-  simp [Dispatch.operands,only]
+  simp [Dispatch.operands,Call.explicitSlots,only]
   constructor <;> rintro ⟨rfl,rfl⟩ <;> exact ⟨rfl,rfl⟩
 
 theorem omitted : (parallelCut false []).bind name locals arity = .ok xs ↔
@@ -49,5 +49,24 @@ theorem Produced.workers (h : Produced resolve ln p out) :
       Installed out (p.proc.body.size+2) (p.rightCall ln.totalFork true) ∧
       Installed out (p.proc.body.size+3) (p.rightCall ln.totalFork false) :=
   ⟨h.invoked rfl,h.invoked rfl,h.invoked rfl⟩
+
+/-- Resolution of a native target changes its name and retains the
+    invocation's type suffix, physical binding and branch. -/
+theorem retarget (src : (site : Line).content = .invoke call) (target : String) :
+    let row := Vive.Core.Check.retargetWorker target site
+    let full := target ++ call.target.drop (Vive.Source.Targets.name call.target).length
+    row.content.call? = .ok (some {call with target:=full}) ∧ row.resolvedCall = site.resolvedCall ∧ row.grantCut = site.grantCut := by
+  dsimp only
+  simp [Vive.Core.Check.retargetWorker,src,Vive.Source.Targets.mapInstruction,Id.run,Vive.Source.Instruction.call?,pure,Except.pure]
+
+def forwarding (target : String) (callee : Proc) : Invocation :=
+  ⟨target,⟨some (callee.args.map (·.name)),[]⟩,.branch "ok" "err"⟩
+
+theorem adapter (name target : String) (callee caller : Proc) (line : Line) :
+    let p := Vive.Core.Check.providerWorker name target callee caller line
+    p.name = name ∧ p.isPrivate = true ∧ p.origin = caller.origin ∧ p.args = callee.args ∧
+    p.yes = callee.yes ∧ p.no = callee.no ∧ Installed p 0 (forwarding target callee) ∧
+    p.labels = [("ok",1),("err",2)] :=
+  ⟨rfl,rfl,rfl,rfl,rfl,rfl,⟨_,rfl,rfl⟩,rfl⟩
 
 end ViveProofs.CoreSyntax.Ebnf.StorageCall.Parallel

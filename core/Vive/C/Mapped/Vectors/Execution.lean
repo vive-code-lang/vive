@@ -1,0 +1,59 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Mapped.Worker.Execution
+import Vive.C.Resources.Execute
+
+/-! A worker starts a vector without allocating its spare elements.
+Physical requests carry byte counts and symbolic pointer identities,
+while the invocation’s budget counts held element slots. -/
+namespace Vive.C.Mapped.Vectors
+
+open Body (Cells Point put)
+open Owners (Ledger Allocator)
+open Resources (Storage Allocation)
+open Resources.Growth (Answer Reallocator)
+
+def fetch (cells : Cells) (i : Nat) : Option Dense := do
+  let .vector v ← cells i | none
+  return v
+
+def provider (alloc : Allocator) (l : Ledger) (count : Nat) : Reallocator := fun _ _ =>
+  if alloc l .reallocate count then some l.attempts else none
+
+def account (l : Ledger) (delta : Nat) (answer : Answer) : Ledger :=
+  {l with
+    attempts := if delta = 0 then l.attempts else l.attempts+1
+    held := if answer.published.isSome then l.held+delta else l.held
+    events := answer.request.elim l.events fun r => l.events.push (.resize r)}
+
+def finish (api : Library) (l : Ledger) (s : Cells) (src : Nat) (next : String) : Option (Point × Ledger) := do
+  let (r,allocation) ← api.drop (← fetch s src).storage
+  return (⟨next,Body.put s src (.vector ⟨r,#[]⟩)⟩,Resources.freeStorage l allocation)
+
+def Operation.execute (api : Library) (alloc : Allocator) (l : Ledger) (s : Cells) :
+    Operation → Option (Point × Ledger)
+  | .init dst count yes no => do
+    let n ← Body.word s count
+    let answer ← api.init (provider alloc l n.toNat) n
+    let book := account l n.toNat answer
+    match answer.published with
+    | none => return (⟨no,s⟩,book)
+    | some r => return (⟨yes,Body.put s dst (.vector ⟨r,#[]⟩)⟩,book)
+  | .capacity dst src next => do
+    let b ← fetch s src
+    return (⟨next,Body.put s dst (.word b.storage.capacity.toUInt64)⟩,l)
+  | .put src elem yes no => do
+    let b ← fetch s src
+    if b.storage.len ≥ b.storage.capacity then return (⟨← no,s⟩,l)
+    let x ← Body.word s (.reg elem)
+    return (⟨yes,Body.put s src (.vector (b.push x))⟩,l)
+  | .take src elem yes no => do
+    let b ← fetch s src
+    if b.storage.len = 0 then return (⟨← no,s⟩,l)
+    let x ← b.values[b.storage.len-1]?
+    return (⟨yes,Body.put (Body.put s src (.vector b.pop)) elem (.word x)⟩,l)
+  | .releaseEmpty src yes no => do
+    if no.isSome && (← fetch s src).storage.len != 0 then return (⟨← no,s⟩,l)
+    finish api l s src yes
+  | .drop src _ next => finish api l s src next
+
+end Vive.C.Mapped.Vectors

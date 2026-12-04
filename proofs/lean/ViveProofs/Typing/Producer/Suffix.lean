@@ -33,18 +33,26 @@ theorem put_eq (r : ReadMap) (op : Op) : put? f (r.operation op) = put? f op := 
 /-- The sparse transfer preserves the same table for both physical
     and renamed read operands on these primitives. -/
 def stable : Op → Bool
-  | .call .. | .boolEq .. | .returnOctets _ _ false | .relateRefs .. | .exchangeField .. | .hashRef .. => false
+  | .call .. | .boolEq .. | .returnOctets _ _ false | .object (.restore _ _ _ _ false) | .relateRefs .. | .exchangeField .. | .hashRef .. => false
   | _ => true
 
 theorem stable_eq (r : ReadMap) (op : Op) : stable (r.operation op) = stable op := by
   cases op <;> try rfl
-  case destination o | object o | host o | protocol o | bank o | returnOctets _ _ o => cases o <;> rfl
+  case destination o | host o | protocol o | bank o | returnOctets _ _ o => cases o <;> rfl
+  case object o =>
+    cases o <;> try rfl
+    rename_i edit
+    cases edit <;> rfl
 
 theorem keeps_eq (r : ReadMap) (op : Op) (prim : stable op) :
     CallFrame.keeps src i ok op = CallFrame.keeps dst i ok (r.operation op) := by
   cases op <;> try rfl
   all_goals try contradiction
-  case destination o | object o | host o | protocol o | bank o => cases o <;> rfl
+  case destination o | host o | protocol o | bank o => cases o <;> rfl
+  case object o =>
+    cases o <;> try rfl
+    rename_i edit
+    cases edit <;> first | contradiction | rfl
   case returnOctets _ _ edit => cases edit <;> first | contradiction | rfl
   case' caseOf _ _ _ edit => cases edit
   all_goals simp [ReadMap.operation,ReadMap.operand,Operation.mapOperands,Operation.traverse,Id.run,List.mapM_id,CallFrame.keeps,Range.writtenSlots]

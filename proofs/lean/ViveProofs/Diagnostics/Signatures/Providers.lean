@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Signatures.Inventory
+import ViveProofs.Diagnostics.Captured.Targets
 import Vive.Core.Check.Dispatch
 
 /-! Joined providers create forwarding workers and rewrite only call-target rows. -/
@@ -44,15 +45,26 @@ private theorem push {arr : Array Proc} (before : Family srcs arr.toList) (next 
     Family srcs (arr.push d).toList := by simpa [Family,or_imp,forall_and] using And.intro before next
 
 private theorem update {lines : Array Line} (before : All (Positioned d) lines)
-    (loc : Position d line.location) (extra : multiple line.words) : All (Positioned d) (lines.set! n line) := by
+    (loc : Position d line.location) (extra : line.words ≠ ["fault"]) : All (Positioned d) (lines.set! n line) := by
   intro row mem
   obtain ⟨i,hit⟩ := Array.mem_iff_getElem?.mp mem
   rw [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds] at hit
   split at hit
   · split at hit <;> try contradiction
     cases Option.some.inj hit
-    exact .new loc (by intro bad; simp [bad,multiple] at extra)
+    exact .new loc extra
   · exact before _ (Array.mem_of_getElem? hit)
+
+private theorem redirected {line : Line} (source : line.words = "call" :: target :: args) (name : String) :
+    (retargetWorker name line).words ≠ ["fault"] := by
+  intro fault
+  have kept : Captured.Same line.words (retargetWorker name line).words :=
+    Captured.instruction _ (fun _ => pure name)
+  have bad : Captured.command (retargetWorker name line).words = ["fault"] := by
+    rw [fault]
+    simp [Captured.command,CoreSyntax.Body.statement_plain (w:="fault") (by decide)]
+  have eq := kept.explicit_ bad
+  simp [source,fault] at eq
 
 private theorem position {n : Nat} (op : d.body[n]!.words = "call" :: spelling :: rest) : Position d d.body[n]!.location := by
   by_cases inside : n < d.body.size
@@ -105,7 +117,7 @@ theorem providerResult (ok : parallelProviders p hs = .ok out) : ProviderResult 
            first
              | exact ⟨body,workers⟩
              | (have loc : Position d d.body[n]!.location := position (by assumption)
-                refine ⟨update body loc rfl,?_⟩
+                refine ⟨update body loc (redirected (by assumption) _),?_⟩
                 first
                 | exact workers
                 | exact push workers (.adapter d mem loc (.fixed rfl rfl))))

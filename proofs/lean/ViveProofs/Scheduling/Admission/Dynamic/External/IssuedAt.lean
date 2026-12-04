@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Admission.Dynamic.External.Issued
-import ViveProofs.Concurrency.External.Active
+import Vive.Core.Reference.Interleaving.Invocation
 
 namespace ViveProofs.Scheduling.Admission.Dynamic.External
 open Vive.Core Reference
@@ -16,7 +16,7 @@ open Confluence (job thread)
 open Vive.Compiler.Correspondence.Scheduling (phase turn forms Branch)
 variable {s z : World × σ} {bits : Bits}
 open Provider.Replay (Request)
-open ViveProofs.Concurrency.External (resume applied)
+open Hosted.Invocation (resume applied)
 
 variable {poll : Poller σ} {a : Activation}
 
@@ -28,9 +28,7 @@ def resumeWith {a : Activation} (q : Request p a.frame) (w : World) (reply : Opt
 theorem submitted (q : Request p a.frame) (linked : Linked p d poll) :
     take d p cfg policy i (w,h) (.active a) bits =
       (poll q.leaf q.values w.memory h).map (resumeWith q w) := by
-  have ask := ViveProofs.Concurrency.External.uses (a := a) (w := w) (cfg := cfg) (policy := policy)
-    (tick := i) (admit := fun _ => bits 0) q.site q.prepared q.found q.native d h
   rw [←linked q.found q.native]
-  exact ask
+  exact Hosted.Invocation.selected q.site q.prepared q.found q.native
 
 end ViveProofs.Scheduling.Admission.Dynamic.External
