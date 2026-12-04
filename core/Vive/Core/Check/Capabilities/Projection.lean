@@ -74,13 +74,17 @@ private theorem Projection.step (map_ : Projection p graph) (ok : Authorized p q
     simp only [linked,found,Option.all_some,Bool.and_eq_true] at inner
     exact ⟨site,found,map_.fork checked inner.1 inner.2⟩
 
-theorem Projection.protocols (map_ : Projection p graph) (ok : Protocols p a held f)
-    (worker : Rescoped a q) (connections : Connected graph q) : Protocols graph q held f := by
+theorem Projection.active (map_ : Projection p graph) (ok : Protocols p a held f)
+    (worker : Rescoped a q) (connected : ∀ (pc : Nat) ins g, q.code[pc]? = some ins → held[pc]? = some g → linked graph q pc ins) :
+    Protocols graph q held f := by
   obtain ⟨header,start,rows⟩ := remap worker ok
   refine ⟨header,start,fun pc hi s on => ?_⟩
   obtain ⟨ins,found,good⟩ := rows pc hi s on
-  have local_ := connections (ins,pc) (List.mem_zipIdx_iff_getElem?.mpr (by simpa using found))
-  exact ⟨ins,found,map_.step good local_⟩
+  exact ⟨ins,found,map_.step good (connected pc ins s found (Option.mem_toList.mp on))⟩
+
+theorem Projection.protocols (map_ : Projection p graph) (ok : Protocols p a held f)
+    (worker : Rescoped a q) (connections : Connected graph q) : Protocols graph q held f :=
+  map_.active ok worker (fun pc ins _ found _=>connections (ins,pc) (List.mem_zipIdx_iff_getElem?.mpr (by simpa using found)))
 
 private theorem Projection.scheduled (map_ : Projection p graph) (on : scheduled graph) : Capabilities.scheduled p := by
   obtain ⟨q,mem,yes⟩ := List.any_eq_true.mp on

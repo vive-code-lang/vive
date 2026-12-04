@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Typing.Producer.Calls
+import ViveProofs.Typing.Producer.Protocol
 import ViveProofs.Typing.Producer.CallArity
 import ViveProofs.Typing.Producer.Headers
 import ViveProofs.Typing.Producer.Source
@@ -162,4 +163,3 @@ theorem declaration_paths (report : declarationStatus p = some (.string "proved"
   exact ⟨n, fun _ mem impl => ⟨reroot h mem impl, fun _ _ path => implicit_path h mem impl path⟩⟩
 
 end ViveProofs.Typing
-
