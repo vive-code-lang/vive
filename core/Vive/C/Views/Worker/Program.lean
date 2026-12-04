@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Dispatch
 import Vive.C.Views.Tiling.Run
+import Vive.C.Views.Relocate.Program
 import Vive.C.Views.Paint.Cursor
 
 /-! Interpret calls in a supplied unit. Each activation owns its
@@ -89,6 +90,16 @@ def delay (w : Worker) (f : Frame) (ks : List Saved) : Nat → Next
   | 0 => .go w f ks
   | n+1 => .delayed w f ks n
 
+def openRelocation (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Relocate.Plan) : Next :=
+  match p.capture w.vars f.slots with
+  | none => .undefined
+  | some j =>
+    if j.test p.minimum then
+      match p.finish j w f.slots f.heap with
+      | none => .undefined
+      | some target => delay w target stack (p.cost j)
+    else ordinary find w {f with label := p.fallback} stack host
+
 def openPaint (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Paint.Plan) : Next :=
   match p.open? w.vars f.slots with
   | none => .undefined
@@ -129,6 +140,7 @@ def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (hos
   | some (.tiled s) => startLoop find w f stack host s.loop (s.open? (lookup w.vars f.slots))
   | some (.counted t) => startLoop find w f stack host t (t.open? (lookup w.vars f.slots))
   | some (.gate t) => decideBranch find w f stack host (t.choose (lookup w.vars f.slots))
+  | some (.relocate r) => openRelocation find w f stack host r
   | some (.capacity c) => decideBranch find w f stack host (c.choose (lookup w.vars f.slots))
   | some (.bounded b) => decideBranch find w f stack host (b.choose (lookup w.vars f.slots))
   | _ => ordinary find w f stack host

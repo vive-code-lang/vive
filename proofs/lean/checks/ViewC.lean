@@ -263,6 +263,16 @@ end")
     if (Native.ViewC.Group.readGroup e.graph "classify" e.header.wrapper.target changed).isOk then
       throwError "accepted the wrong bit in the byte classification"
 
+  -- The helper copies all but the last lane. The caller observes
+  -- the updated cursors and last load even when the scan refuses.
+  let scans ← Vive.Compiler.load "../../core/bench/byte-ranges/scan.vive"
+  for name in ["observe_up","observe_down"] do
+    let checked ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) scans name (profile:=some true))
+    let all := checked.product.unit.definitions.map (·.replace "const uint64_t skip = laps - 1;" "const uint64_t skip = laps;")
+    let wrong := {checked.product.unit with definitions := all}
+    if (Native.ViewC.Group.readGroup checked.graph name checked.header.wrapper.target wrong).isOk then
+      throwError "accepted an extra bulk copy before the residual lane"
+
   -- Versioned fills can use memset after proving the full extent.
   -- An unsuccessful fast-path guard resumes the original stores.
   let fills ← Vive.Compiler.load "../../core/tests/integration/ordered_loops/transfers.vive"
