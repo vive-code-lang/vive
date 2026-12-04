@@ -28,6 +28,7 @@ import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
 import ViveProofs.CoreSyntax.Composition.Prepared
 import ViveProofs.CoreSyntax.Composition.SurfaceRegion.Retained
+import ViveProofs.CoreSyntax.Ebnf.Invocation.Indexed
 import ViveProofs.CoreSyntax.Ebnf.Invocation.Lowering
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Projection
 import ViveProofs.CoreSyntax.Physical
@@ -244,6 +245,12 @@ physical command with its operand groups and continuations in order.
 `Invocation.invoke`, `tail_iff` and `fork_iff` connect these shapes to
 direct binding, the pair of tail returns and the two complementary
 worker bindings in the frontend.
+`Dispatch.parse_iff` and `expanded_iff` recover each indexed call’s
+physical clauses, ordered targets, common frame and grant cut from
+its expansion. `Dispatch.worker` identifies the test and typed invocation
+at offsets `2*i` and `2*i+1`. `binding_iff` and `grants_only` prove slot
+selection, and `tail_iff` recovers the implicit prefix of the caller’s
+formals. `Invocation.indexed` links a named row to the Core grammar.
 `Ebnf.CutRule.syntax_iff` recognizes exactly a dash or a nonempty
 sequence of individually packed names, frame references and
 capability cuts.
