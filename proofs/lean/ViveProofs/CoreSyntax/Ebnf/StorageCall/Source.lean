@@ -60,7 +60,7 @@ def operand (w : String) := !["->","else","?"].contains w
 
 def divide : List String → Option (List String × List String)
   | op::target::args =>
-    if ["parallel","fork","tail"].contains op then none
+    if ["parallel","fork","tail","match","return"].contains op then none
     else some (op :: target :: args.takeWhile operand, args.dropWhile operand)
   | _ => none
 
@@ -86,9 +86,31 @@ private theorem continued (h : Before g left) (after_ : Accepts g edges (parts r
   | error _ => rw [rule] at e; contradiction
   | ok ok => exact ((written x).seq (written after_)).grant (ok.down _ resumed (by simp))
 
+def variant : List String → Option String
+  | "match"::"call"::_ => some "storage-match-call"
+  | "match"::_ => some "storage-match"
+  | "return"::_ => some "storage-return"
+  | _ => none
+
+def Complete (g : Rules) (ws : List String) :=
+  match variant ws with
+  | none => Accepts g (.ref "storage-call") (parts ws).flatten
+  | some name => (Grammar.supply g [("storage-call",.ref name)]).isOk ∧ Accepts g (.ref name) (parts ws).flatten
+
+instance : Decidable (Complete g ws) := by unfold Complete; split <;> infer_instance
+
+private theorem complete (h : Complete g ws) : Written g (.ref "storage-call") ws := by
+  unfold Complete at h
+  split at h
+  · exact written h
+  · rename_i name _
+    cases ok : Grammar.supply g [("storage-call",.ref name)] with
+    | error _ => rw [ok] at h; cases h.1
+    | ok v => exact (written h.2).grant (v.down _ _ (by simp))
+
 def Clauses (g : Rules) (ws : List String) :=
   match divide ws with
-  | none => Accepts g (.ref "storage-call") (parts ws).flatten
+  | none => Complete g ws
   | some (pre,rest) => Before g pre ∧ Accepts g edges (parts rest).flatten
 
 instance : Decidable (Clauses g ws) := by unfold Clauses; split <;> infer_instance
@@ -106,7 +128,7 @@ theorem Source.written (h : Source g ws) : Written g (.ref "storage-call") ws :=
   have forms := h.2
   unfold Clauses at forms
   split at forms
-  · exact StorageCall.written forms
+  · exact complete forms
   · rename_i pre rest cut
     rw [←divide_eq cut]
     exact continued forms.1 forms.2

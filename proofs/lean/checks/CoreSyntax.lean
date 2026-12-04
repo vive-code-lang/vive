@@ -49,6 +49,7 @@ run_cmd
   if (pair.read sha broken).isOk then throwError "clobber before the first target"
   let reference ← IO.ofExcept (CoreSyntax.Ebnf.link markdown)
   for call in ["call nested<db.Item<word>> view[pos,n] 1 => result -> joined",
+               "match call find_x row.pair.first else refuse with Missing -> none | Present x -> yes",
                "ranges.call visit<T,U> xs 0 cut cut n state -> left right"] do
     unless decide (CoreSyntax.Ebnf.StorageCall.Source reference.rules (Vive.Source.tokens call)) do
       throwError "missing typed call '{call}'"
