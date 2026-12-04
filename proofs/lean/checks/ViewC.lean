@@ -12,6 +12,15 @@ private def request (value : Bool) : Request :=
   {symbol := "vive_bytes", options := {valueRoots := if value then ["vive_bytes"] else []}}
 
 run_cmd
+  -- The helper rejects a marker and can publish every other selected byte.
+  let source ← Vive.Compiler.load "../../core/bench/packed-lanes/selection.vive"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots "fallible")
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "fallible" (origin := source) (profile := some true))
+  let narrowed := hot.product.unit.definitions.map (·.replace "if (value > UINT64_C(255))" "if (value > UINT64_C(254))")
+  if (Native.ViewC.Group.readGroup hot.graph "fallible" hot.header.wrapper.target {hot.product.unit with definitions := narrowed}).isOk then
+    throwError "accepted an element map that refuses byte 255"
+
+run_cmd
   let input ← Vive.Compiler.load "../../core/tests/integration/object_views/access.vive"
   let root := "copy_pairs"
   let r : Request := {symbol := "vive_entry"}
