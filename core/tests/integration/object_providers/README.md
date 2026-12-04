@@ -8,6 +8,8 @@ If your C provider takes an edited input by value, change it to a writable point
 
 A [Reference driver](../foreign_callback/Ownership.lean) supplies the updated inputs and fresh outputs separately to `Provider.commit`. [The accounting proof](../../../Vive/Core/Reference/Provider/Assets.lean) assumes that only admitted resource-free inputs change, each value retains its type, and byte writes stay inside the original grants. The host remains responsible for the C implementation and valid scalar refinements.
 
+The same fixture lends three inline array fields of a shared record to a C provider. The provider checks their addresses, lengths and final elements. A generic Vive reader also takes one field as a typed view.
+
 ## Run the check
 
 From the repository root, use the [Core toolchain](../../../README.md#try-it), Python 3.11+, a C11 compiler (`CC`, default `clang`) and a C++20 compiler (`CXX`, default `c++`).

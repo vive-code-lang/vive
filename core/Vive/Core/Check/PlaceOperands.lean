@@ -101,7 +101,12 @@ def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     return (state,state.slots[i]!.name)
   let (_,t) ← FieldProjection.resolve records d.origin ty fields
   let temp := FieldProjection.actual token (site.words[1]?.getD "") b.slots.size
-  if wantsRef then
+  let borrowArray := (t matches .array ..) && match formal with
+    | some f => f.live && (f.ty matches .bytes | .view false _ | .slice _)
+    | none => match site.words with
+      | op :: _ :: source :: _ => source == token && (op == "slice.open" || op == "array.get")
+      | _ => false
+  if wantsRef || borrowArray then
     let slot : Slot := {name := temp, ty := .ref t, location := some site.location}
     let op := {site with content := ["borrow.place",temp,name] ++ fields}
     return ({b with slots := b.slots.push slot, before := b.before.push op}, temp)

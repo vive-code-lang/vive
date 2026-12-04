@@ -1000,6 +1000,12 @@ mutual
   private partial def input (e : Expr) (ty : Option String) : Compile String := do
     if ty == some "word" then return ← word e
     if let some t := ty then
+      -- Keep the array place visible to Core so a view or slice can borrow it.
+      if (e matches .field ..) && (placePath e).isSome &&
+          (t == "bytes" || t.startsWith "view<" || t.startsWith "slice<") then
+        let place ← resolvePlace (e.site.token "") e
+        let path := String.intercalate "." (place.root :: place.fields)
+        if (← placeType path).any (·.startsWith "array<") then return path
       if (← isFloatType t) && decimalOnly e then
         return ← value e (some (← freshSlot t))
       if (← isFixedInteger t) && !(e matches .name _) then return ← value e (some (← freshSlot t))
@@ -1058,9 +1064,9 @@ mutual
           let c ← get
           -- Acquire the projected loan before any later argument runs.
           if mode == "&" then
-            let ty ← if callee.typeParams.isEmpty then pure (f.type.getD "") else (← resolvePlace n arg).borrowType n
-            let tmp ← freshSlot ty
-            borrowValue n arg (some tmp)
+            let refType := f.type.filter (·.startsWith "ref<")
+            let expected ← if callee.typeParams.isEmpty then refType.mapM freshSlot else pure none
+            borrowValue n arg expected
           else
             let path := String.intercalate "." (n.text :: fields)
             pure (c.projections[path]?.getD (String.intercalate "." ((← resolve n.text) :: fields)))

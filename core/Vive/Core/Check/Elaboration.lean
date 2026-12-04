@@ -64,8 +64,18 @@ private def byteOutput : Operand × Slot → Option Nat
   | _ => none
 
 private def loanType (callee : Proc) (types : List Ty) (src formal : Slot) : Ty :=
-  if types.isEmpty || !(src.ty matches .array ..) then formal.ty
+  if types.isEmpty || !(src.ty.referent matches .array ..) then formal.ty
   else formal.ty.subst (callee.params.zip types)
+
+/-- A slice borrows whole elements and needs no byte representation. -/
+private def sliceExtent? (source formal : Ty) : Option Nat := do
+  let .slice expected := formal | none
+  let .array n elem := source.referent | none
+  guard (expected == elem)
+  return n
+
+abbrev LoanKey := Nat × Bool × Bool
+abbrev CallLoans := Std.HashMap LoanKey Nat
 
 def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
     (b : Builder) (line : Line) (pc : Nat) (invocation : Vive.Source.Invocation)
@@ -102,11 +112,11 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
   let types ← callTypes callee frame spelled (operands.map Operand.actual?) methods
   let mut names := #[]
   let mut actuals := #[]
-  -- Use one descriptor per backing slot. Repeated actuals retain their
-  -- identity when the call checker compares mutations and subwindows.
+  -- Reuse the descriptor for repeated windows of the same kind.
+  -- A slice and a byte view of one array have different representations.
   let roots := Thunk.mk fun _ => callee.args.foldl (init := ({} : Std.HashSet String))
     fun seen arg => arg.roots.foldl (·.insert ·) seen
-  let mut callLoans : Std.HashMap Nat Nat := {}
+  let mut callLoans : CallLoans := {}
   let mut drops : Array Line := #[]
   let bound := (operands.zip callee.args).zipIdx
   let last := Thunk.mk fun _ => ResultSlots.latest byteOutput bound
@@ -116,7 +126,8 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
     | .place n i w =>
       let src := b.slots[i]!
       let ty := loanType callee types src formal
-      let array := (src.ty.arrayLoan? ty).isSome
+      let slice := sliceExtent? src.ty ty
+      let array := slice.isSome || (src.ty.arrayLoan? ty).isSome
       if freshByteResult formal w && ResultSlots.overridden last.get i pos then
         let temp := unusedResult pc pos
         let slot := b.slots[i]!
@@ -127,14 +138,19 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
       else if formal.live && (array || src.ty.lendsOctets ty) then
         if array && roots.get.contains formal.name then
           throw s!"inline array loan to '{name}.{formal.name}' cannot escape the call"
-        let j := callLoans.getD i b.slots.size
+        let key := (i,ty.isByteView,slice.isSome)
+        let j := callLoans.getD key b.slots.size
         if j == b.slots.size then
           let temp := if array then s!"array loan {j}" else s!"octet loan {j}"
           let loan : Slot := {name := temp, ty, location := some line.location}
-          let action := if array then "lend array" else "lend octets"
-          let opener : Line := {location := line.location, content := [action,temp,src.name]}
+          let action := if slice.isSome then "slice.open" else if array then "lend array" else "lend octets"
+          let window := slice.elim [] fun n =>
+            let failure : Continuation := match edge.insertOnSuccess with | .next => .propagate | other => other
+            "0" :: toString n :: failure.words
+          let words := action :: temp :: src.name :: window
+          let opener : Line := {location := line.location, content := words}
           b := {b with viewInputs := true, slots := b.slots.push loan, before := b.before.push opener}
-          callLoans := callLoans.insert i j
+          callLoans := callLoans.insert key j
         else if formal.ty == .mutbytes then
           b := {b with slots := b.slots.modify j fun s => {s with ty := .mutbytes}}
         names := names.push (b.slots[j]!.name ++ (n.drop b.slots[i]!.name.length))

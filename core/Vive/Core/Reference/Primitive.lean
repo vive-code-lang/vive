@@ -441,12 +441,16 @@ decreasing_by
   · have := List.sizeOf_lt_of_mem f.property
     simp; omega
 
+def Value.referent : Value → Value
+  | .reference v => v
+  | v => v
+
 /-- The native descriptor points into the array. Reference keeps the same
     contents in a temporary region, with the extent measured in elements. -/
 def lendArray (slots : Slots) (mem : Memory) (root count : Nat) (elem : Ty) : Result (ByteView × Memory) := do
   let value ← liveAt slots root
   let shape := ObjectShape.array count (.scalar elem)
-  let data := writeObject shape ⟨Array.replicate shape.layout.size 0⟩ 0 value
+  let data := writeObject shape ⟨Array.replicate shape.layout.size 0⟩ 0 value.referent
   return (⟨mem.regions.size, 0, count⟩, {mem with regions := mem.regions.push data})
 
 def returnArray (slots : Slots) (mem : Memory) (loan root count : Nat) (elem : Ty) (edit : Bool) :

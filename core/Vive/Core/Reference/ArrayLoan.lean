@@ -6,7 +6,7 @@ namespace Vive.Core.Reference.ArrayLoan
 theorem lent (ran : runOp policy s m (.object (.lend i src count elem)) = .ok out) :
     ∃ value, liveAt s src = .ok value ∧
       let shape := ObjectShape.array count (.scalar elem)
-      let data := writeObject shape ⟨Array.replicate shape.layout.size 0⟩ 0 value
+      let data := writeObject shape ⟨Array.replicate shape.layout.size 0⟩ 0 value.referent
       out = ⟨true,s.set! i (some (.byteView ⟨m.regions.size,0,count⟩)),
         {m with regions := m.regions.push data}⟩ := by
   obtain ⟨⟨_,_⟩,loan,done⟩ := Result.bind_ok ran

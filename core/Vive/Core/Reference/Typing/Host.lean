@@ -86,7 +86,7 @@ theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
     have held : Holds f src true := (reads.2.1 (.write,src) List.mem_cons_self).1
     apply st.describes.realizes (args := #[])
     apply st.facts.update (live_fact held)
-    rw [(Ty.arrayLoan_spec shape.1).1]
+    rw [Ty.arrayLoan_exclusive shape.1 shape.2.symm]
     exact FrameOccupancy.Composition.readArray_typed read
   case fill d src n =>
     obtain ⟨v, held, done⟩ := Result.bind_ok ran

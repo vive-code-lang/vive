@@ -254,12 +254,12 @@ def collectLender (loans : Std.HashMap Nat Nat) (ins : Instr) :=
   else loans
 
 def restore (view root : Nat) (parent child : Ty) : Op :=
-  match parent with
+  match parent.referent with
   | .array count elem => .object (.restore root view count elem child.isExclusiveView)
   | _ => .returnOctets view root (child == .mutbytes)
 
 def restoreName (parent : Ty) :=
-  if parent matches .array .. then "return array" else "return octets"
+  if parent.referent matches .array .. then "return array" else "return octets"
 
 def plan (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet String) (d : Proc)
     (code : Array Instr) : Plan :=

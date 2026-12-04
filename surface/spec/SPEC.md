@@ -2220,9 +2220,10 @@ argument order before lending storage. With one index, `data[at]` still
 reads one element. Ordinary braced Source calls use `data[first..stop]`
 with an exclusive endpoint.
 
-A synchronous call can also borrow an inline scalar array of the same
-element type as `view<T>` or `mutview<T>`. The elements must admit all bit
-patterns. For `array<u8,N>`, byte formals can take the array or a checked
+A synchronous call can borrow `array<T,N>` as a `slice<T>` or, for scalars
+that admit all bit patterns, as a `view<T>` or `mutview<T>`. An array
+reference or a field of a shared record can supply a read-only parameter.
+For `array<u8,N>`, byte formals can take the array or a checked
 window. In `mark(edit packet.data, edit packet.tags, i)?` the two edits
 borrow distinct fields of one record. Refusal preserves any completed
 writes. A borrowed result cannot outlive this temporary view.

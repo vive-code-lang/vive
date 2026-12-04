@@ -143,7 +143,7 @@ theorem Input.avoids (given : Input g i) (sig : Signature g) (nom : ∀ r ∈ g.
         cases edit <;> operand_facts at port
         subst i
         have loan := given.kind
-        rw [(Ty.arrayLoan_spec types.1.1).1] at loan
+        rw [Ty.arrayLoan_exclusive types.1.1 types.1.2.symm] at loan
         contradiction
       rename_i edit
       cases edit <;> operand_facts at port

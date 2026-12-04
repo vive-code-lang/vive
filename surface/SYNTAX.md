@@ -99,6 +99,12 @@ view-taking procedures. In [this example](../core/tests/integration/object_views
 `mutbytes`. Each view points into its own field. An out-of-bounds write
 to `tags` leaves an earlier successful edit to `data` visible.
 
+For a read-only call, pass the field directly. In the
+[C provider example](../core/tests/integration/object_providers/provider.vive),
+`inspect_row(row.items, row.flags, row.offsets)?` passes two slices and a
+byte view from a shared record. The provider receives each field's address
+and element count. A generic Vive reader uses the same storage.
+
 Assigning to a scalar value parameter changes the helper's copy. The scalar bridge also snapshots each word passed to a Core provider, including repeated uses of one local. The provider can write these copies on either exit. The caller sees the declared payload through the result. The [writeback cases](tests/libraries/writeback/README.md) exercise both exits.
 
 For a logical procedure, `edit pair:WordPair` lets the callee change the caller's record. A result `value:ref<word>@pair` names the input that backs the returned reference. In the same [source file](../core/tests/integration/source_forms/logical_calls.vive), `bump` edits the first field. `first_field` then lends that field to `recover_owned`, which copies the word before dropping the references and the record.

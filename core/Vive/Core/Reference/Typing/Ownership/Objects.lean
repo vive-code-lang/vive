@@ -69,7 +69,8 @@ theorem Realizes.object_cost (st : Realizes g f s) (perm : Discards g) (dups : D
     apply basis
     cases edit
     · rfl
-    obtain ⟨root,_,plain⟩ := Ty.arrayLoan_spec types.1.1
+    have root := Ty.arrayLoan_exclusive types.1.1 types.1.2.symm
+    have plain := (Ty.arrayLoan_spec types.1.1).2.2
     have clean := plain_array (n := n) (rs := g.records) plain
     have room := row_disposable (g := g) (i := d) (st.write_bound types (by write_port)) (by rw [root]; exact clean)
     simp only [FrameOccupancy.Composition.objects,Bool.not_true,Bool.false_eq_true,↓reduceIte]

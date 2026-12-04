@@ -69,19 +69,20 @@ theorem return_operands {g : Env} (loan : op.lend? = some (v,root)) (has : HasOp
   unfold Operation.lend? at loan
   split at loan <;> try contradiction
   all_goals cases Option.some.inj loan
-  · have kind : ¬(g.ty root matches .array ..) := by
+  · have kind : ¬((g.ty root).referent matches .array ..) := by
       have typed : (g.ty root).lendsOctets (g.ty v) := has.1
       unfold Ty.lendsOctets at typed
       split at typed <;> try contradiction
       all_goals rename_i src _; rw [src]; decide
     have release : restore v root (g.ty root) (g.ty v) = .returnOctets v root (g.ty v == .mutbytes) := by
-      cases e : g.ty root <;> first | rfl | simp [e] at kind
+      unfold restore
+      cases e : (g.ty root).referent <;> first | rfl | simp [e] at kind
     rw [release]
     refine ⟨⟨has.1,beq_iff_eq⟩,?_,?_⟩
     all_goals have bounds := has.2.1
     all_goals cases (g.ty v == .mutbytes) <;> simp [Traversal.operands_eq,Operation.traverse,StateT.run_bind,
       StateT.run_pure,Traversal.recordSlot_run] at bounds ⊢ <;> exact bounds
-  · rw [(Ty.arrayLoan_spec has.1).1, restore]
+  · rw [restore, (Ty.arrayLoan_spec has.1).1]
     refine ⟨⟨has.1,rfl⟩,?_,?_⟩
     all_goals have bounds := has.2.1
     all_goals cases (g.ty v).isExclusiveView <;> simp [Traversal.operands_eq,Operation.traverse,StateT.run_bind,

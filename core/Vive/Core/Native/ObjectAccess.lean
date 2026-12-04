@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Object
 import Vive.Core.Native.Operands
+import Vive.Core.Native.Scalar
 
 namespace Vive.Core.Native.Object
 
@@ -57,7 +58,8 @@ def render (e : Emitter) (op : ObjectOp Nat Arg) (yes no : Nat) : Result Stateme
   | .lend dst src n _ =>
     let ty ← e.typeAt dst
     let ptr := if ty.isExclusiveView then "uint8_t" else "const uint8_t"
-    let data := s!"({ptr} *)&({r src}.data)"
+    let owner := placeExpression (r src) ⟨(← e.typeAt src) matches .ref _, []⟩
+    let data := s!"({ptr} *)&({owner}.data)"
     return r dst ++ " = VV_LITERAL(" ++ e.layout.ctype ty ++ "){" ++ data ++ ", " ++ toString n ++ "}; " ++ go yes
   | .restore .. => return go yes
   | .fill dst src n =>

@@ -3,16 +3,14 @@ import Vive.Core.Check.Declared.Homes
 import Vive.Core.Check.Elaboration.Target
 
 /-! Operand evaluation issues typed product homes before materializing
-    temporary call slots. The table of shared octet descriptors addresses
+    temporary call slots. The table of shared descriptors addresses
     only the temporary suffix. -/
 namespace Vive.Core.Check.Homes
 open Result Elaboration
 
-private abbrev Loans := Std.HashMap Nat Nat
-
 private def plain (xs : List Slot) := ∀ s ∈ xs, s.placeHome = none
 
-structure Temps (base now : Array Slot) (m : Loans) : Prop where
+structure Temps (base now : Array Slot) (m : CallLoans) : Prop where
   shape : ∃ xs, now.toList = base.toList ++ xs ∧ plain xs
   indices : ∀ (i n), base.size ≤ n → base.size ≤ m.getD i n
 
@@ -23,7 +21,7 @@ theorem Temps.size (ok : Temps base now m) : base.size ≤ now.size := by
   obtain ⟨_,eq,_⟩ := ok.shape
   simpa only [←Array.length_toList,eq,List.length_append] using Nat.le_add_right base.toList.length _
 
-theorem Temps.record (ok : Temps base now m) (k : Nat) (bound : base.size ≤ i) :
+theorem Temps.record (ok : Temps base now m) (k : LoanKey) (bound : base.size ≤ i) :
     Temps base now (m.insert k i) := by
   refine ⟨ok.shape,fun j n h => ?_⟩
   rw [Std.HashMap.getD_insert]
@@ -59,7 +57,7 @@ private theorem mutable_plain (ok : plain xs) (i : Nat) : plain (xs.modify i mut
     | zero => exact List.forall_mem_cons.mpr ⟨one,tail⟩
     | succ n => exact List.forall_mem_cons.mpr ⟨one,ih tail n⟩
 
-theorem Temps.upgrade (ok : Temps base now m) (i : Nat) :
+theorem Temps.upgrade (ok : Temps base now m) (i : LoanKey) :
     Temps base (now.modify (m.getD i now.size) mutable) m := by
   obtain ⟨xs,eq,plain_⟩ := ok.shape
   have bound : base.toList.length ≤ m.getD i now.size := by simpa only [Array.length_toList] using ok.indices i _ ok.size

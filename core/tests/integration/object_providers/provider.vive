@@ -34,3 +34,18 @@ fn advance(edit p:Window, accept:word) -> out:word
   tick = 4
   invoke adjust p tick accept sample ?
   return tick + sample
+
+record Row repr C items:array<u32,2> flags:array<u8,3> offsets:array<i64,4> derive copy forget
+
+extern c noescape inspect_row(items:slice<u32>, flags:bytes, offsets:slice<i64>) = inspect_fields
+
+private fn at<T>(values:view<T>, i:word) -> value:T
+  return values[i]
+
+fn observe(row:ref<Row>) -> matched:word
+  offset = at(row.offsets, 3)?
+  guard offset == -7
+  matched = 1
+  if try inspect_row(row.items, row.flags, row.offsets)
+    return
+  matched = 0

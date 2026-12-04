@@ -84,7 +84,7 @@ theorem Rule.issues (rule : Rule g f op) (read : readType (g.ty i))
   case object.lend =>
     have view := (Ty.arrayLoan_spec shape).2.1
     simp [Ty.isWindow,(nonbyte read).1,(nonbyte read).2] at view
-  case object.restore.true => rw [(Ty.arrayLoan_spec shape.1).1] at read; contradiction
+  case object.restore.true => rw [Ty.arrayLoan_exclusive shape.1 shape.2.symm] at read; contradiction
   case object.view | object.project => simp [Ty.isWindow,(nonbyte read).1,(nonbyte read).2] at shape
   case openWindow.mk.none | openWindow.mk.some => simp [(nonbyte read).1] at shape
   case pack => rw [fields_own shape.2] at loan; contradiction

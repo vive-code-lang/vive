@@ -2,6 +2,8 @@
 #include "vive_twice.providers.h"
 #include "vive_twice.abi.h"
 #include "vive_advance.abi.h"
+#include "vive_observe.abi.h"
+#include "vive_observe.providers.h"
 
 static uintptr_t previous;
 static unsigned calls;
@@ -30,7 +32,23 @@ bool adjust_window(vv_obj_Window *p, uint64_t *tick, uint64_t accept, uint64_t *
     return accept != 0;
 }
 
+static vv_obj_Row row;
+
+bool inspect_fields(const uint32_t *items, size_t count, const uint8_t *flags, size_t n,
+                    const int64_t *offsets, size_t width) {
+    return items == row.field_items.data && count == 2 && items[1] == UINT32_MAX &&
+           flags == row.field_flags.data && n == 3 && flags[2] == 255 &&
+           offsets == row.field_offsets.data && width == 4 && offsets[3] == -7;
+}
+
 int main(void) {
+    row.field_items.data[1] = UINT32_MAX;
+    row.field_flags.data[2] = 255;
+    row.field_offsets.data[3] = -7;
+    uint64_t matched;
+    assert(vive_observe(&row, &matched) && matched);
+    row.field_flags.data[2] = 0;
+    assert(vive_observe(&row, &matched) && !matched);
     vv_obj_Window window = {0};
     uint64_t out = 42;
     assert(!vive_advance(&window, 0, &out) && window.field_bias == 1 && out == 42);

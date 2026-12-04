@@ -588,11 +588,12 @@ Either view can fill a `bytes` parameter. A `mutbytes` actual is reborrowed thro
 
 A live `buffer<u8>`, `ref<buffer<u8>>` or `slice<u8>` can lend its initialized extent as `bytes` for a call. Only the direct exclusive buffer can lend `mutbytes`. The actual can be the whole place or a window `data[first,count]`. Bounds and separation are checked before transfer. Shared loans can overlap. A writer needs exclusive access to its range, including against other live views. Last use releases local views when their dependents have ended. The caller recovers the same storage after either ordinary exit. Completed writes remain visible even if the callee refuses. [Checked octet loans](../std/tests/byte_buffer/main.vive)
 
-A call may borrow a live inline array as a view of its elements. For
-`array<T,N>`, the formal must be `view<T>` or `mutview<T>` and the scalar
-`T` must admit every bit pattern. An array of octets can also supply
-`bytes` or `mutbytes`, including a byte window. The typed extent is
-`N` elements. For octets that is also `N` bytes.
+A call may borrow `array<T,N>` as `slice<T>` for `N` elements. When
+`T` is a scalar admitting every bit pattern, the array can also supply
+`view<T>` or `mutview<T>`. An array of octets can supply `bytes` or
+`mutbytes`, including a checked byte window. A reference to the array
+or a shared record containing it permits only read access. An implicit
+slice borrows the same storage as `slice.open` over the full extent.
 
 Distinct fields of an editable record can lend their arrays in the same
 call. The ordinary exclusivity and window checks still apply. An edit

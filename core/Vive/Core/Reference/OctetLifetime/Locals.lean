@@ -64,7 +64,7 @@ def Snapshot (q : CheckedProc) (i : Nat) (parent : Value) (original : ByteArray)
     | none => Contents parent original
     | some (n,t) =>
       let shape := ObjectShape.array n (.scalar t)
-      original = writeObject shape ⟨Array.replicate shape.layout.size 0⟩ 0 parent
+      original = writeObject shape ⟨Array.replicate shape.layout.size 0⟩ 0 parent.referent
 
 /-- The full pre-edit snapshot is associated with the buffer or
     subarray still held in its original slot. The region itself can
