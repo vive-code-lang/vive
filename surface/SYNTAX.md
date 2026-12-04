@@ -180,30 +180,28 @@ updates one field of the borrowed row. Earlier writes survive a later
 refusal or fault. To check a whole row before calling a procedure and
 skip writeback on fault, [pass `edit rows[i]` to that procedure](../core/spec/SPEC.md#editing-and-forwarding-a-mutable-child).
 
-An inline array or a buffer of records cannot become a `mutview<Tally>`.
-To share the loop as well, give each storage type a signature and
-instantiate one [declaration family](../core/design/packages.md#share-a-private-helper-across-modules).
-This example uses `Count` from above.
+To share the loop as well, take a typed view. This worker uses
+`Count` from above.
 
 ```vive
-signature Fixed(edit rows:array<Tally,4>)
-signature Owned(edit rows:buffer<Tally>)
-signature Borrowed(edit rows:mutview<Tally>)
-
-family CountRows(name, Input)
-  fn name(..Input, size:word)
-    for i in 0..rows.len
-      expand Count(rows[i], size)
-
-instantiate CountRows(count_fixed, Fixed)
-instantiate CountRows(count_owned, Owned)
-instantiate CountRows(count_borrowed, Borrowed)
+fn count_rows(edit rows:mutview<Tally>, size:word)
+  for i in 0..rows.len
+    expand Count(rows[i], size)
 ```
 
-Each procedure operates on the original collection. If a
-`slots<buffer<Tally>>` holds the buffer, call
-`count_owned(edit pool[index], size)?`. A vacant slot refuses before
+Call `count_rows(edit rows, size)?` with a single `Tally`, an
+`array<Tally,4>`, a `buffer<Tally>` or a `mutview<Tally>`. One record
+lends one row. Arrays lend all rows and buffers lend the initialized
+rows. The native worker edits them in place. If a
+`slots<buffer<Tally>>` holds the buffer, write
+`count_rows(edit pool[index], size)?`. A vacant slot refuses before
 the loop starts.
+
+For a generic `view<T>` or `mutview<T>` parameter, an array supplies
+its elements by default. To work on the entire four-row array as
+one object, pass `array<Tally,4>` as the type argument. The
+[typed-view guide](../core/tests/integration/object_views/README.md)
+shows how to project an element or field from that object.
 
 ## Parameter access and writeback
 

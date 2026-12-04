@@ -64,7 +64,7 @@ private def byteOutput : Operand × Slot → Option Nat
   | _ => none
 
 private def loanType (callee : Proc) (types : List Ty) (src formal : Slot) (w : Option CallWindow) : Ty :=
-  if types.isEmpty || (w.isNone && !(src.ty.referent matches .array .. | .slice .. | .buf ..)) then formal.ty
+  if types.isEmpty || (w.isNone && !(src.ty.referent matches .array .. | .slice .. | .buf .. | .named ..)) then formal.ty
   else formal.ty.subst (callee.params.zip types)
 
 /-- Each typed window opens its own immutable descriptor. An unprojected
@@ -79,7 +79,13 @@ private def sliceBounds? (slots : Array Slot) (source formal : Ty) (window : Opt
   let .array n _ := source.referent | none
   return ("0", toString n)
 
-abbrev LoanKey := Nat × Bool
+/-- Reuse an existing window only at the same element type. A scalar
+    array can lend either its elements or the whole inline array. -/
+inductive LoanForm where
+  | bytes | elements | place
+  deriving DecidableEq, Hashable
+
+abbrev LoanKey := Nat × LoanForm
 abbrev CallLoans := Std.HashMap LoanKey Nat
 
 def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
@@ -131,7 +137,8 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
       let src := b.slots[i]!
       let ty := loanType callee types src formal w
       let slice := sliceBounds? b.slots src.ty ty w formal.live
-      let elements := (src.ty.elementLoan? ty p.records).any fun loan => w.isNone || (loan.1 matches .fixed _)
+      let extent := src.ty.elementLoan? ty p.records
+      let elements := extent.any fun loan => w.isNone || (loan.1 matches .fixed ..)
       if freshByteResult formal w && ResultSlots.overridden last.get i pos then
         let temp := unusedResult pc pos
         let slot := b.slots[i]!
@@ -153,7 +160,8 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
       else if formal.live && (elements || src.ty.lendsOctets ty) then
         if elements && roots.get.contains formal.name then
           throw s!"element loan to '{name}.{formal.name}' cannot escape the call"
-        let key := (i,ty.isByteView)
+        let key : LoanKey := (i,if ty.isByteView then .bytes
+          else if extent matches some (.place _,_) then .place else .elements)
         let j := callLoans.getD key b.slots.size
         if j == b.slots.size then
           let temp := if elements then s!"element loan {j}" else s!"octet loan {j}"

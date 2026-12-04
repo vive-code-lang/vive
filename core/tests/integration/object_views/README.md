@@ -69,6 +69,14 @@ It restores the edited arrays when each loan ends. Run `vive coverage
 access.vive packet_edit` to see the checked capabilities. The full
 rendered C worker for this example is outside the current proof profile.
 
+In [`edit_pairs`](access.vive), `mark_pair(edit tables[1], i)?` lends
+a two-element array to a `mutview<Pair>` worker. The write to
+`pairs[i].right` survives a later refusal. `item_at(tables[1][0], 0)?`
+lends one record to a generic reader. Both uses preserve the original
+storage. To keep the array as one object, ask for a
+`view<array<Pair,2>>` instead. Its length is one. Use
+`view.project pairs image 0 ?` to borrow the two elements again.
+
 A path can select record fields and fixed-array elements within a typed
 view. For example, `rows[i].entries[j].stamp = next` evaluates both indices
 once from left to right, then evaluates `next`. It checks the current row

@@ -27,8 +27,13 @@ private theorem lender (ok : Ty.lendsOctets t s) : carrier t = false := by
   unfold Ty.lendsOctets at ok
   split at ok <;> first | rfl | contradiction
 
-private theorem element_lender {n : LoanExtent} (h : t.referent = n.sourceType elem) : carrier t = false := by
-  cases n <;> cases t <;> first | rfl | contradiction
+private theorem element_lender (h : Ty.elementLoan? t formal rs = some (n,elem)) : carrier t = false := by
+  have source := (Ty.elementLoan_spec h).1
+  cases n
+  case place =>
+    have shape := ((Ty.wholeView_iff ..).mp (Ty.elementLoan_place h).2.2.1).1
+    cases t <;> first | rfl | contradiction
+  all_goals cases t <;> first | rfl | contradiction
 
 private theorem same (here : carrier (g.ty i)) (ty : ReadMap.Preserves g.slots f) (other : carrier (g.ty (f j)) = false) :
     (j != i) = (f j != i) := by
@@ -63,7 +68,7 @@ theorem primitive_keeps (here : carrier (g.ty i)) (ty : r.Typed g.slots) (known 
     simp [Ne.symm x,Ne.symm y]
   · rename_i s v n elem
     have h : (g.ty (r.slot s)).elementLoan? (g.ty (r.slot v)) g.records = some (n,elem) := t.1.1
-    obtain ⟨x,y⟩ := elsewhere here ty.places (element_lender (Ty.elementLoan_spec h).1)
+    obtain ⟨x,y⟩ := elsewhere here ty.places (element_lender h)
     change (![s].contains i) = (![r.slot s].contains i)
     simp [Ne.symm x,Ne.symm y]
   · rename_i f d a b

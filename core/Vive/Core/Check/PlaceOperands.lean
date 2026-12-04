@@ -84,7 +84,8 @@ private def unboundPath? (d : Proc) (token : String) : Option (String × List St
 
 /-- A read-only view or element reference keeps the original sequence as its lender. -/
 private def readsSequence (site : Line) (token : String) (formal : Option Slot) (ty : Ty) : Bool :=
-  (ty matches .array .. | .buf _) && match formal with
+  if ty matches .named .. then formal.any (fun f => f.live && f.ty.isTypedView)
+  else (ty matches .array .. | .buf _) && match formal with
     | some f => f.live && (f.ty matches .bytes | .view false _ | .slice _)
     | none => match site.words with
       | op :: _ :: source :: _ => source == token && (op == "slice.open" || op == "array.get")

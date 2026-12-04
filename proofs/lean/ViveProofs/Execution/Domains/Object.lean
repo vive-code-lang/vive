@@ -104,13 +104,11 @@ theorem State.objects (h : State g s) (shape : Typing.Object g op)
     rw [owned]
     cases n with
     | slice => contradiction
-    | fixed len =>
-      apply decoded _ read
-      have good := (Ty.elementLoan_spec shape.1).2.2
-      simp [LoanExtent.sourceType,ObjectShape.describes]
-      simp only [LoanExtent.element,ObjectShape.plain] at good
-      rw [ObjectShape.bytePlain.eq_def] at good
-      cases t <;> first | rfl | contradiction
+    | fixed len layout =>
+      have item := ObjectShape.ofType_describes (Ty.elementLoan_fixed shape.1).2
+      exact decoded (by simp [LoanExtent.sourceType,ObjectShape.describes,item]) read
+    | place _ =>
+      exact decoded (ObjectShape.ofType_describes (Ty.elementLoan_place shape.1).2.1) read
     | buffer layout =>
       obtain ⟨cap,xs,ys,_,decodedRows,rfl⟩ := ElementLoan.buffer_restored read
       have item := ObjectShape.ofType_describes (Ty.elementLoan_buffer shape.1).2

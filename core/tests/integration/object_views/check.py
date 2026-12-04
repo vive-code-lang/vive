@@ -73,6 +73,8 @@ private fn update(edit a:mutview<u32>, edit b:mutview<u32>)
 fn both(edit row:Row)
   update(edit row.x, edit row.y)?
 """
+    mixed = fields.replace('a:mutview<u32>', 'a:mutview<array<u32,2>>').replace(
+        'a[0] = 3', 'let child:mutview<u32>\n  view.project child a 0 ?\n  child[0] = 3')
     escape = """proc borrow in data:mutbytes child?:bytes@data ok = child err =
   bytes.window child data 0 1 ?
   return ok
@@ -104,6 +106,7 @@ fn caller(data:slice<word>) -> n:word = count(data)?
                            (window.replace('edit data[', 'data['), False),
                            (window.replace('0,1', '0..1'), False),
                            (fields.replace('row.y', 'row.x'), False),
+                           (mixed, True), (mixed.replace('row.y', 'row.x'), False),
                            (fields.replace('edit row:Row', 'row:ref<Row>'), False),
                            (fields.replace('y:array<u32', 'y:array<u16'), False),
                            (escape.replace('edit data:mutbytes', 'edit data:array<u8,2>'), False)):
@@ -117,7 +120,7 @@ def main():
         root = Path(tmp)
         names = ('replace', 'increment', 'read_pair', 'length', 'field_edit', 'update_batch',
                  'visit_sample', 'nested_edit', 'accumulate', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames',
-                 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span',
+                 'edit_pairs', 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span',
                  'broadcast', 'packet_edit', 'adjacent')
         pairs = [s for name in names for s in (name, 'vive_' + name)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
@@ -127,13 +130,15 @@ def main():
         dll = c.CDLL(str(library))
         inline_arrays(dll, root)
         ptr, size, word, short = c.c_void_p, c.c_size_t, c.c_uint64, c.c_int16
-        read = dll.vive_read_pair
-        read.argtypes, read.restype = [word, c.POINTER(word)], c.c_bool
-        for i, expected in ((1, 31), (2, 17)):
-            out = word()
-            assert read(i, c.byref(out)) and out.value == expected
-            ref = subprocess.check_output([VIVE, 'run', SOURCE, 'read_pair', str(i)])
-            assert json.loads(ref) == {'status': 'ok', 'result': expected}
+        for name, cases in (('read_pair', ((1, 31), (2, 17))),
+                            ('edit_pairs', ((0, 17), (1, 22), (2, 10)))):
+            read = getattr(dll, 'vive_' + name)
+            read.argtypes, read.restype = [word, c.POINTER(word)], c.c_bool
+            for i, expected in cases:
+                out = word()
+                assert read(i, c.byref(out)) and out.value == expected
+                ref = subprocess.check_output([VIVE, 'run', SOURCE, name, str(i)])
+                assert json.loads(ref) == {'status': 'ok', 'result': expected}
         sort = byte_probe(dll, 'order_rows', word, word)
         records = [(2**32 - 1, 0, 7)] + [(1, n, n) for n in reversed(range(13))]
         def encoded(rows):

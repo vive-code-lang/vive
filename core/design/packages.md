@@ -516,9 +516,13 @@ List only the vector source in `separate`. The file that runs a
 declaration loop owns the workers it generates, even when the list
 or the template comes from another file.
 
-The C compiler decides which calls to inline. Importing bodies can increase
-code size and causes the worker to rebuild when those bodies change.
-Other callers can still use the separate definitions.
+Importing a body makes it available to the C compiler and causes the
+worker to rebuild when that body changes. In a speed-optimized build,
+Vive requests early inlining when a private worker has a single call
+site in the unit and receives a view of fixed extent. The C compiler
+can then simplify the loop with the element count already known.
+Shared workers and calls that loop transformations may duplicate
+keep their usual inlining policy.
 
 To specialize several paths behind one public dispatcher, put the local
 request on each worker. For example, suppose `decode` chooses between

@@ -33,8 +33,12 @@ theorem Matches.runsObject (seen : Matches rs args row slots) (ok : ObjectOperan
     obtain ⟨v,read⟩ := seen.byteView ok.1.1
     cases n with
     | slice => exact Bool.noConfusion (ok.2.2.1 rfl)
-    | fixed len =>
-      obtain ⟨_,decoded⟩ := ObjectCodec.array_items (s := .scalar elem) (n := len) (data := mem.regions[v.region]!) (off := 0) ok.2.1
+    | fixed len shape =>
+      obtain ⟨_,decoded⟩ := ObjectCodec.array_items (s := shape.getD (.scalar elem)) (n := len) (data := mem.regions[v.region]!) (off := 0) ok.2.1
+      simp [runOp,objectOp,returnElements,ElementLoan.restore,closed,read,decoded,bind,Except.bind,pure,Except.pure]
+    | place shape =>
+      obtain ⟨_,decoded⟩ := Option.isSome_iff_exists.mp
+        (ObjectCodec.plain_decodes (s := shape) (data := mem.regions[v.region]!) (off := 0) ok.2.1)
       simp [runOp,objectOp,returnElements,ElementLoan.restore,closed,read,decoded,bind,Except.bind,pure,Except.pure]
     | buffer shape =>
       obtain ⟨_,held,shaped⟩ := seen.operand (ok.2.2.2 rfl)
@@ -45,7 +49,7 @@ theorem Matches.runsObject (seen : Matches rs args row slots) (ok : ObjectOperan
         simp [runOp,objectOp,returnElements,ElementLoan.restore,closed,read,decoded,bind,Except.bind,pure,Except.pure]
   | lend dst src extent elem =>
     cases extent with
-    | fixed _ =>
+    | fixed _ _ | place _ =>
       obtain ⟨_,value⟩ := seen.live ok.1
       simp [runOp,objectOp,lendElements,ElementLoan.payload,value,bind,Except.bind,pure,Except.pure]
     | slice =>

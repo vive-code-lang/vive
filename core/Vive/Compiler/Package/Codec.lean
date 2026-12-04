@@ -199,18 +199,25 @@ instance : FromJson Core.ObjectShape.Opening where
 
 deriving instance ToJson, FromJson for Core.ObjectShape.Projection
 
--- A buffer also carries the resolved layout of its initialized elements.
+-- Scalar arrays need only a count. Inline products retain their resolved shape.
 instance : ToJson Core.LoanExtent where
   toJson
-    | .fixed n => toJson n
+    | .fixed n none => toJson n
+    | .fixed n (some shape) => .mkObj [("fixed",toJson (n,shape))]
     | .slice => .str "slice"
+    | .place shape => .mkObj [("place",toJson shape)]
     | .buffer shape => .mkObj [("buffer",toJson shape)]
 
 instance : FromJson Core.LoanExtent where
   fromJson?
     | .str "slice" => pure .slice
-    | j@(.obj _) => Core.LoanExtent.buffer <$> j.getObjValAs? Core.ObjectShape "buffer"
-    | j => Core.LoanExtent.fixed <$> fromJson? j
+    | j@(.obj _) =>
+      if (j.getObjVal? "fixed").isOk then do
+        let (n,shape) ← j.getObjValAs? (Nat × Core.ObjectShape) "fixed"
+        return .fixed n (some shape)
+      else if (j.getObjVal? "place").isOk then Core.LoanExtent.place <$> j.getObjValAs? Core.ObjectShape "place"
+      else Core.LoanExtent.buffer <$> j.getObjValAs? Core.ObjectShape "buffer"
+    | j => (Core.LoanExtent.fixed · none) <$> fromJson? j
 
 deriving instance ToJson, FromJson for Core.ObjectOp
 deriving instance ToJson, FromJson for Core.DestinationOp

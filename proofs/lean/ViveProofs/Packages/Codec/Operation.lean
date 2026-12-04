@@ -36,12 +36,22 @@ record_codec ObjectShape.Projection
 instance : Roundtrip LoanExtent where
   restored
     | .slice => rfl
+    | .place shape => by
+      change LoanExtent.place <$> fromJson? (toJson shape) = .ok (.place shape)
+      rw [Roundtrip.restored shape]
+      rfl
     | .buffer shape => by
       change LoanExtent.buffer <$> fromJson? (toJson shape) = .ok (.buffer shape)
       rw [Roundtrip.restored shape]
       rfl
-    | .fixed n => by
-      change LoanExtent.fixed <$> fromJson? (toJson n) = .ok (.fixed n)
+    | .fixed n (some shape) => by
+      change (do
+        let (count,elem) ← fromJson? (α := Nat × ObjectShape) (toJson (n,shape))
+        return LoanExtent.fixed count (some elem)) = .ok (.fixed n (some shape))
+      rw [Roundtrip.restored (n,shape)]
+      rfl
+    | .fixed n none => by
+      change (LoanExtent.fixed · none) <$> fromJson? (toJson n) = .ok (.fixed n none)
       rw [Roundtrip.restored n]
       rfl
 

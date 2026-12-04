@@ -862,8 +862,7 @@ private def sharedSequence? (e : Expr) (formal : String) (index : Expr → Compi
   unless (e matches .field .. | .index ..) &&
       ((← get).calls.storageType? formal).any (fun dst => dst matches .bytes | .view false _ | .slice _) do
     return none
-  let shapes := (← get).shapes
-  let sequence := fun ty => (shapes.indexed? ty).any fun (kind,_) => kind == "array" || kind == "buffer"
+  let sequence := (← get).calls.viewStorage
   if (placePath e).isSome then
     let place ← resolvePlace (e.site.token "") e
     let path := String.intercalate "." (place.root :: place.fields)

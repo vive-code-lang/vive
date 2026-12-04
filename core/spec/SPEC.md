@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.378 / contract 391.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `759c7b1a47986359f4afee6fa15deb414758fcce`.
+> **Paired edition 0.1-draft.379 / contract 392.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `759c7b1a47986359f4afee6fa15deb414758fcce`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -594,20 +594,29 @@ A live `buffer<u8>`, `ref<buffer<u8>>` or `slice<u8>` can lend its initialized e
 
 A shared record reference can lend a visible nested buffer field directly. For example, `p.chunk.payload[first,count]` lends a shared `bytes` window of a `buffer<u8>` without copying the buffer. Omit the bounds to lend all initialized bytes. A `slice<T>` input can borrow a `buffer<T>` field with explicit element bounds.
 
-A call may borrow `array<T,N>` as `slice<T>` for `N` elements. When
-`T` is a scalar admitting every bit pattern, the array can also supply
-`view<T>` or `mutview<T>`. An array of octets can supply `bytes` or
-`mutbytes`, including a checked byte window. A reference to the array
-or a shared record containing it permits only read access. An implicit
-slice borrows the same storage as `slice.open` over the full extent.
+A synchronous call can borrow inline storage or an initialized buffer
+as a typed view. The requested element type determines the extent.
 
-A synchronous call can borrow a directly held `buffer<T>` as
-`view<T>` or `mutview<T>` when `T` has a C layout and every scalar
-leaf admits every bit pattern. A product can have padding. The view
-counts initialized elements and retains the exact element type.
-Exclusive access to the buffer is required for a mutable loan. The
-temporary descriptor cannot anchor a result. Both ordinary exits
-preserve the owner's capacity, length and completed edits.
+| Actual storage | View element type | Element count |
+| --- | --- | ---: |
+| `array<T,N>` | `T` | `N` |
+| `buffer<T>` | `T` | Initialized length |
+| A C product `T` | `T` | 1 |
+| `array<T,N>` | `array<T,N>` | 1 |
+
+The element has a C layout and every scalar leaf admits all bit
+patterns. Padding is allowed in a typed view. A `view<T>` shares
+the storage. A `mutview<T>` requires exclusive access. An inline
+place behind a shared reference grants only read access. Overlap
+rules apply even when one argument borrows a whole array and another
+borrows its elements. The temporary view cannot anchor a result.
+Both ordinary exits preserve completed edits. Buffers retain their
+length and capacity.
+
+An array can also supply `slice<T>` over all its elements. An octet
+array can supply `bytes` or `mutbytes`, including a checked window.
+For other layouts, [`view.project`](../tests/integration/object_views/README.md)
+checks whether the selected object can be exposed as bytes.
 
 A whole `slice<T>` can supply a live `view<T>` input for the same
 unrestricted scalar `T`. The view begins at the slice's first element

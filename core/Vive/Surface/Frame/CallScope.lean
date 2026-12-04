@@ -75,7 +75,7 @@ def enter (s : Callables) (name : String) : Callables := Id.run do
 
 def inferStorage (s : Callables) (c : Callable) (evidence : Array (Source.Formal × String)) :
     Except String Callable := do
-  let matched ← c.inferStorage evidence s.associated
+  let matched ← c.inferStorage evidence s.associated (unresolved := s.aliasScope)
   if matched.typeParams.isEmpty then return matched
   let some scope := s.aliasScope | return matched
   c.inferStorage evidence s.associated (← scope.get) s.parameters
@@ -98,6 +98,10 @@ def inferExpression (s : Callables) (c : Callable) (evidence : Array (Source.For
 def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
   let scope := (s.aliasScope.bind fun f => f.get.toOption).getD {}
   (scope.resolve s.parameters (ty.splitOn "@").head!).toOption
+
+/-- Keep these arguments as places. Core checks the layout and access mode. -/
+def viewStorage (s : Callables) (ty : String) : Bool :=
+  (s.storageType? ty).any fun t => t.referent matches .named .. | .array .. | .buf _
 
 /-- Aliases may name the same inline result. Compare anchored types by
     their full spelling since storageType? removes the borrow origin. -/

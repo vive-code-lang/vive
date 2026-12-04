@@ -88,13 +88,7 @@ theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
     apply st.facts.update (live_fact held)
     obtain ⟨root,exclusive⟩ := Ty.elementLoan_exclusive shape.1 shape.2.symm
     rw [root]
-    cases n with
-    | fixed _ => exact FrameOccupancy.Composition.readArray_typed read
-    | slice => contradiction
-    | buffer obj =>
-      obtain ⟨_,_,_,_,decoded,rfl⟩ := ElementLoan.buffer_restored read
-      exact FrameOccupancy.Composition.readBuffer_typed
-        (ObjectShape.ofType_describes (Ty.elementLoan_buffer shape.1).2) decoded
+    exact FrameOccupancy.Composition.restore_typed (FrameOccupancy.Composition.loanShape shape.1 exclusive) read
   case fill d src n =>
     obtain ⟨v, held, done⟩ := Result.bind_ok ran
     cases done

@@ -115,8 +115,7 @@ private def readPlace (e : Expr) (base : Term) (index : Option Input) (coordinat
   load e.site base.term pos.word dst
 
 def sequencePlace (e : Expr) (positions : Array Input) : Read (Option SequencePlace) := do
-  let shapes := (← read).source.environment.shapes
-  let sequence := fun ty => (shapes.indexed? ty).any (fun (kind,_) => kind == "array" || kind == "buffer")
+  let sequence := (← read).calls.viewStorage
   if let some path := components e then
     let key ← name (".".intercalate path)
     return if (← typeOf key).any sequence then some ⟨key,[]⟩ else none

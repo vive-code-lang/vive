@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.378 / contract 391.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `759c7b1a47986359f4afee6fa15deb414758fcce`.
+> **Paired edition 0.1-draft.379 / contract 392.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `759c7b1a47986359f4afee6fa15deb414758fcce`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -2356,9 +2356,13 @@ needed. The temporary view cannot supply `mutview<T>` or anchor a
 result on either exit.
 [Read a slice through a generic view](../../core/tests/integration/object_views/access.vive)
 
-A synchronous call can borrow `array<T,N>` as a `slice<T>` or, for scalars
-that admit all bit patterns, as a `view<T>` or `mutview<T>`. An array
-reference or a field of a shared record can supply a read-only parameter.
+A synchronous call can borrow `array<T,N>` as a `slice<T>`. For
+`view<T>` or `mutview<T>`, a C product lends one element, an array
+lends its elements and a buffer lends its initialized elements. Every
+scalar leaf must admit every bit pattern. A generic view of an array
+infers the immediate element type, including through a type alias.
+Specify `array<T,N>` as the element type to lend the whole array as
+one object. A field reached through a shared reference remains read-only.
 For `array<u8,N>`, byte formals can take the array or a checked
 window. In `mark(edit packet.data, edit packet.tags, i)?` the two edits
 borrow distinct fields of one record. Refusal preserves any completed

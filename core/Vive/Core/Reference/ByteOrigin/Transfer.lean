@@ -110,7 +110,7 @@ private theorem elementsRetired (ran : runOp policy s m (.object (.restore root 
     rcases found.set with ⟨_,item⟩|⟨_,prior⟩
     · cases count with
       | slice => contradiction
-      | fixed _ => exact (decodedNoView decoded item.spec).elim
+      | fixed _ _ | place _ => exact (decodedNoView decoded item.spec).elim
       | buffer obj =>
         obtain ⟨_,_,_,_,read,rfl⟩ := ElementLoan.buffer_restored decoded
         cases item.spec with

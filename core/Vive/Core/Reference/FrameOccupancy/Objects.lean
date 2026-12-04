@@ -155,6 +155,25 @@ theorem readBuffer_typed (spec : ObjectShape.describes rs shape t)
     have hit := List.getElem_mem (l := (List.replicate n t).zip vs) (n := i) (by simp [len,hi])
     exact fields _ _ (by simpa using hit)
 
+theorem loanShape (ok : Ty.elementLoan? actual formal rs = some (n,t)) (editable : n ≠ .slice) :
+    (n.element t).describes rs t := by
+  apply ObjectShape.ofType_describes
+  cases n with
+  | slice => contradiction
+  | fixed _ _ => exact (Ty.elementLoan_fixed ok).2
+  | buffer _ => exact (Ty.elementLoan_buffer ok).2
+  | place _ => exact (Ty.elementLoan_place ok).2.1
+
+theorem restore_typed {n : LoanExtent} (spec : (n.element t).describes rs t)
+    (read : ElementLoan.restore n t data old = some v) : Shaped rs (layout rs (n.sourceType t)) v := by
+  cases n with
+  | slice => contradiction
+  | fixed len shape => exact readObject_typed (by simpa [LoanExtent.sourceType,LoanExtent.element,ObjectShape.describes] using spec) read
+  | place _ => exact readObject_typed spec read
+  | buffer _ =>
+    obtain ⟨_,_,_,_,decoded,rfl⟩ := ElementLoan.buffer_restored read
+    exact readBuffer_typed spec decoded
+
 private theorem product_zero (a : Asset) (held : Shaped rs (.product ts) v)
     (each : ∀ t ∈ ts, ∀ v, Shaped rs (layout rs t) v → a.value v = 0) : a.value v = 0 := by
   cases held with
@@ -217,12 +236,10 @@ def objects (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Opt
   | .object (.lend dst ..) =>
     if disposable rs a[dst]! then some {yes := a.set! dst .bytes} else none
   | .object (.restore dst _ n t edit) =>
-    let target := Fact.store (layout rs (n.sourceType t))
+    let target := layout rs (n.sourceType t)
+    let shape := n.element t
     if !edit then some {yes := a}
-    else if let .buffer shape := n then
-      if a[dst]!.fits (.buffer t) ∧ shape.describes rs t ∧ shape.plain then some {yes := a.set! dst target}
-      else none
-    else if disposable rs a[dst]! ∧ disposable rs target then some {yes := a.set! dst target}
+    else if a[dst]!.fits target ∧ shape.describes rs t ∧ shape.plain then some {yes := a.set! dst (Fact.store target)}
     else none
   | .object (.fill dst src n) => do
     let .product ts := typed dst | none
@@ -263,28 +280,29 @@ theorem objects_sound (seen : Matches rs args a s)
           fun _ => region_update regions fun _ => by rw [result]⟩
       simp only [Bool.not_true,Bool.false_eq_true,↓reduceIte] at check
       obtain ⟨_,_,_,read,slots⟩ := result
-      cases n <;> simp only at check
-      case slice => contradiction
-      case buffer shape =>
-        split at check <;> cases check
-        rename_i ok
-        obtain ⟨cap,xs,ys,rfl,decoded,rfl⟩ := ElementLoan.buffer_restored read
-        have before := seen.value ok.1 (ElementLoan.held closed)
-        have after := readBuffer_typed (resources := Resources.unrestricted) (cap := cap) ok.2.1 decoded
-        refine ⟨?_,fun _ => region_update regions ?_⟩
-        · simpa [Edges.observed,pass,slots,LoanExtent.sourceType,layout] using seen.put dst (Fact.stored after)
-        intro key
-        rw [slots]
-        apply key.replace
-        rw [source_slot (ElementLoan.held closed),Asset.some,Asset.some,
-          buffer_quota key ok.2.1 ok.2.2 before,buffer_quota key ok.2.1 ok.2.2 after]
       split at check <;> cases check
-      rename_i clean
-      have item := Fact.stored (args := args) (readArray_typed (rs := rs) read)
-      refine ⟨by simpa [Edges.observed,pass,slots] using seen.put dst item,fun _ => region_update regions ?_⟩
+      rename_i ok
+      have before := seen.value ok.1 (ElementLoan.held closed)
+      have after := restore_typed (resources := Resources.unrestricted) ok.2.1 read
+      refine ⟨by simpa [Edges.observed,pass,slots] using seen.put dst (Fact.stored after),
+        fun _ => region_update regions ?_⟩
       intro key
       rw [slots]
-      exact key.replace ((omitted key (seen.slot dst) clean.1).trans (omitted key item clean.2).symm)
+      apply key.replace
+      rw [source_slot (ElementLoan.held closed),Asset.some,Asset.some]
+      cases n with
+      | slice => contradiction
+      | buffer _ =>
+        obtain ⟨_,_,_,rfl,_,rfl⟩ := ElementLoan.buffer_restored read
+        rw [buffer_quota key ok.2.1 ok.2.2 before,buffer_quota key ok.2.1 ok.2.2 after]
+      | place _ =>
+        rw [inline_zero key (represents ok.2.1) ok.2.2 before,inline_zero key (represents ok.2.1) ok.2.2 after]
+      | fixed len shape =>
+        let array := ObjectShape.array len (shape.getD (.scalar t))
+        have spec : array.describes rs (.array len t) := by
+          simpa [array,ObjectShape.describes,LoanExtent.element] using ok.2.1
+        have plain : array.plain := by simpa [array,ObjectShape.plain,LoanExtent.element] using ok.2.2
+        rw [inline_zero key (represents spec) plain before,inline_zero key (represents spec) plain after]
     case fill dst src n =>
       split at check <;> try contradiction
       rename_i ts kind

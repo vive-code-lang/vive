@@ -4,6 +4,16 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 379 / contract 392 — lend inline records and arrays to typed workers
+
+[VC-005 in Core](../../core/spec/SPEC.md#vc-005) and
+[Surface](../../surface/spec/SPEC.md#vc-005) now allow a plain C product to
+lend one element and a fixed array can lend all its plain elements
+to a synchronous typed view. Use the complete array type to lend
+the array as one element. This lets [one loop](../../surface/SYNTAX.md#share-an-update-between-a-record-and-a-borrowed-row)
+handle a record, a fixed array, a buffer or an existing view.
+Existing callers need no changes.
+
 ## Draft 378 / contract 391 — generate workers from imported codes
 
 Under [VC-012](../../core/spec/SPEC.md#vc-012) and

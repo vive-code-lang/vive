@@ -71,28 +71,12 @@ theorem Realizes.object_cost (st : Realizes g f s) (perm : Discards g) (dups : D
     · rfl
     obtain ⟨root,exclusive⟩ := Ty.elementLoan_exclusive types.1.1 types.1.2.symm
     have plain := (Ty.elementLoan_spec types.1.1).2.2
-    cases n
-    case slice => contradiction
-    case buffer shape =>
-      have held : Holds f d true := (reads.2.1 (.write,d) List.mem_cons_self).1
-      have spec := ObjectShape.ofType_describes (Ty.elementLoan_buffer types.1.1).2
-      have fit : (row g f)[d]!.fits (.buffer elem) := by
-        rw [live_fact held,root]
-        exact .inr rfl
-      simp only [FrameOccupancy.Composition.objects,Bool.not_true,Bool.false_eq_true,↓reduceIte]
-      split
-      · rfl
-      rename_i no
-      exact (no ⟨fit,spec,plain⟩).elim
-    rename_i len
-    simp only [LoanExtent.element,ObjectShape.plain] at plain
-    have clean := plain_array (n := len) (rs := g.records) plain
-    have room := row_disposable (g := g) (i := d) (st.write_bound types (by write_port)) (by rw [root]; exact clean)
-    simp only [FrameOccupancy.Composition.objects,Bool.not_true,Bool.false_eq_true,↓reduceIte]
-    split
-    · rfl
-    rename_i no
-    exact (no ⟨room,clean⟩).elim
+    have spec := FrameOccupancy.Composition.loanShape types.1.1 exclusive
+    have held : Holds f d true := (reads.2.1 (.write,d) List.mem_cons_self).1
+    have fit : (row g f)[d]!.fits (layout g.records (n.sourceType elem)) := by
+      rw [live_fact held,root]
+      exact .inr rfl
+    simp [FrameOccupancy.Composition.objects,fit,spec,plain]
   case lend d _ _ _ | view d _ _ _ _ | project d _ _ _ =>
     have dst : layout g.records (g.ty d) = .bytes := by
       first | exact typed_view_layout types.1.1 | exact window_layout types.1.1 | exact window_layout (Ty.elementLoan_spec types.1).2.1

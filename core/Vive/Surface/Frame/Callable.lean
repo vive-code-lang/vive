@@ -163,7 +163,8 @@ private def associated? (c : Callable) (associations : Associations) (receiver :
     calls. Nominal aliases can hide their constructors in source; Core checks
     consistency after resolving aliases and the complete set of actuals. -/
 def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
-    (associations : Associations) (scope : Core.TypeScope := {}) (params : List String := []) :
+    (associations : Associations) (scope : Core.TypeScope := {}) (params : List String := [])
+    (unresolved : Option (Thunk (Except String Core.TypeScope)) := none) :
     Except String Callable := do
   if c.typeParams.isEmpty then return c
   let mut bindings := []
@@ -171,6 +172,9 @@ def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
     let some declared := formal.type <|> c.frame.resultType formal.name | continue
     let .ok f := scope.resolve c.typeParams (declared.splitOn "@").head! | continue
     let .ok a := scope.resolve params (actual.splitOn "@").head! | continue
+    -- A nominal spelling may denote an array or buffer that lends its elements.
+    if let (.view .., .named n _, some aliases) := (f,a.referent,unresolved) then
+      if ((← aliases.get).alias? n).isSome then continue
     let a := if (f matches .ref _) && !(a matches .ref _) then .ref a else a
     if let .ok bs := Core.Check.inferCallBinding "" bindings f a then bindings := bs
   if c.frame.member.isSome then

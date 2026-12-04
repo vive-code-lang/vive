@@ -447,7 +447,8 @@ def Value.referent : Value → Value
 
 /-- The payload of a shared slice excludes the rest of its backing array. -/
 def ElementLoan.payload : LoanExtent → Value → Result (Nat × Value)
-  | .fixed n, value => pure (n,value.referent)
+  | .place _, value => pure (1,.record [value.referent])
+  | .fixed n _, value => pure (n,value.referent)
   | .slice, .slice xs first stop =>
     let cells := xs.extract first stop
     pure (cells.size,.record cells.toList)
@@ -467,7 +468,8 @@ def lendElements (slots : Slots) (mem : Memory) (root : Nat) (extent : LoanExten
 /-- Restore only initialized elements, retaining the original buffer capacity. -/
 def ElementLoan.restore (extent : LoanExtent) (elem : Ty) (data : ByteArray) (value : Value) : Option Value :=
   match extent with
-  | .fixed n => readObject (.array n (.scalar elem)) data 0
+  | .place shape => readObject shape data 0
+  | .fixed n shape => readObject (.array n (shape.getD (.scalar elem))) data 0
   | .slice => none
   | .buffer shape => do
     let .buffer cap xs := value | none
