@@ -281,6 +281,12 @@ nominal type and physical object layout. `Object.frontend_iff` derives
 the extent bound from accepted record declarations. `Object.admitted_law`
 gives the storage law for every object made in that environment.
 
+`StorageOp.Arrays.checked_iff` specifies the direct array, slice and
+typed view commands. It includes descriptor mutability, source
+element types, the exact `view.project` route, and the local byte
+descriptor used by `slice.get`. `Arrays.lexical` obtains all projection
+labels from the declared fields of source products.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers
