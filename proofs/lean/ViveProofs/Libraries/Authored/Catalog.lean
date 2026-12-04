@@ -6,6 +6,7 @@ import ViveProofs.Libraries.Authored.Catalog.RowsByKey
 import ViveProofs.Libraries.Authored.Structural.Catalog
 import ViveProofs.Libraries.Authored.Catalog.SliceSearch
 import ViveProofs.Libraries.Authored.Catalog.Basic
+import ViveProofs.Libraries.Authored.Catalog.Numbers
 import ViveProofs.Libraries.Authored.Catalog.Joining
 import ViveProofs.Libraries.Authored.Catalog.Within
 import ViveProofs.Libraries.Authored.Catalog.Cloning
@@ -72,7 +73,8 @@ private def families : List Registry :=
    Catalog.Compacting.registry,
    Catalog.Cloning.registry,
    Catalog.Within.registry,
-   Catalog.Joining.registry]
+   Catalog.Joining.registry,
+   Catalog.Numbers.registry]
 
 def declared (rs : List Record) : Registry := fun name types =>
   let group := Catalog.ResidentSort.registry rs :: Catalog.ViewSort.registry rs :: Catalog.RowsByKey.registry rs :: 
