@@ -23,6 +23,7 @@ def question? (past : List Action) (f : Frame) : Op → Option Question
     return .range (← locate? f i).source (← word? f start) (← word? f size)
   | .borrowCell _ i pos => do return .has (← locate? f i).source (← word? f pos)
   | .load _ i a => do return .fits (← locate? f i).source (← word? f a) 1
+  | .byteStore dst i val layout => do return .writable (← Packed.prepare? f dst i val layout).request
   | .byteLoad _ i a layout => do return .fits (← locate? f i).source (← word? f a) (Load.width layout)
   | .openSpan _ i a z | .openWindow ⟨_,i,a,z,none⟩ => do
     return .fits (← locate? f i).source (← word? f a) (← word? f z)
@@ -31,6 +32,7 @@ def question? (past : List Action) (f : Frame) : Op → Option Question
   | .releaseEmpty i => do return .empty (← locate? f i).source
   | op => (demand? f op).map (.admit past) <|> Mutation.query? f op
 private def action? (f : Frame) (ok : Bool) : Op → Option Action
+  | .byteStore dst i val layout => do return .write (← Packed.prepare? f dst i val layout).request
   | .drop i => (f.slot i).map .drop
   | .releaseEmpty i => (locate? f i).map (fun t => .free t.source)
   | op => (demand? f op).map fun d => .request d ok

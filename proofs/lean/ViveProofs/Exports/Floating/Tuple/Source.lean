@@ -19,6 +19,8 @@ open Vive.Compiler.Rendered (Request)
 open Vive.Compiler.RenderedFloating.Hosted (TupleArtifact)
 open Renderer.Floating.Hosted (Environment Compatible)
 
+variable {control : Bool}
+
 structure File (files : Vive.Source.Files) (root : String) (req : Request) where
   translation : Surface.Translation files root
   artifact : TupleArtifact translation.selected.graph root (req.emit translation.input root)
@@ -31,14 +33,14 @@ variable (f : File files name req)
 
 theorem source_iff (model : Compatible f.artifact.call.image platform) {env : Environment f.translation.selected.graph σ} :
     Emitted (req.emit f.translation.input name) f.artifact.call.header.text f.artifact.call.header.inputs
-        platform env xs dst caller state out final ↔
-      Expected f.translation.selected.graph name f.artifact.call.header policy env m xs dst caller state out final :=
+        control platform env xs dst caller state out final ↔
+      Expected f.translation.selected.graph name f.artifact.call.header control policy env m xs dst caller state out final :=
   artifact_iff f.artifact model
 
 theorem source_bits (raw : f.artifact.call.image.primitives = []) {env : Environment f.translation.selected.graph σ} :
     Emitted (req.emit f.translation.input name) f.artifact.call.header.text f.artifact.call.header.inputs
-        platform env xs dst caller state out final ↔
-      Expected f.translation.selected.graph name f.artifact.call.header policy env m xs dst caller state out final :=
+        control platform env xs dst caller state out final ↔
+      Expected f.translation.selected.graph name f.artifact.call.header control policy env m xs dst caller state out final :=
   source_iff f (Renderer.Floating.Group.Compatible.raw raw)
 
 end ViveProofs.Exports.Floating.Tuple

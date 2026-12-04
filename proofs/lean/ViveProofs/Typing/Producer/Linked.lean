@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Typing.Producer.Aggregates
-import ViveProofs.Typing.Producer.Cleanup
 import ViveProofs.Typing.Producer.Children
 
 /-! Mask fidelity across calls to any described signature. Each
@@ -19,7 +18,7 @@ def ReadyWrite (d : Proc) (op : Op) :=
 instance : Decidable (ReadyWrite d op) := by unfold ReadyWrite; infer_instance
 
 def linkedOp (d : Proc) (op : Op) :=
-  if Plain.localOp op then decide (ReadyWrite d op) else !primitive op || decide (Retained d)
+  !Plain.localOp op || decide (ReadyWrite d op)
 
 private theorem cleanup (prim : primitive op) (plain : ¬Plain.localOp op) : op = .bank .cleanup := by
   unfold Plain.localOp at plain
@@ -54,10 +53,6 @@ theorem LinkedBody.write {pc : Nat} (h : LinkedBody q support windows) (plain : 
 theorem LinkedBody.stationary {pc : Nat} (h : LinkedBody q support) (hit : q.code[pc]? = some (.step op y n)) :
     Stationary q.decl op := of_decide_eq_true (h.2.2 _ _ _ _ hit)
 
-theorem LinkedBody.retained {pc : Nat} (h : LinkedBody q support windows) (hit : q.code[pc]? = some (.step (.bank .cleanup) y n)) :
-    Retained q.decl := by
-  simpa [linkedOp,Plain.localOp,primitive] using h.2.1 _ _ _ _ hit
-
 theorem LinkedBody.action {pc : Nat} (h : LinkedBody q support windows) (sent : Issued q c t) (links : Links p q c) (r : ReadMap)
     (raw : c.code[pc]? = some (.step op y n)) (map : q.code[pc]? = some (.step (r.operation op) y n))
     (ready : Applicable (env p q.decl plan) (r.operation op))
@@ -71,7 +66,7 @@ theorem LinkedBody.action {pc : Nat} (h : LinkedBody q support windows) (sent : 
   · by_cases plain : Plain.localOp op
     case neg =>
       cases cleanup prim plain
-      exact sent.clear (h.retained map) pt row width ran
+      exact sent.clear links.retained pt row width ran
     by_cases bound : Unbounded q.decl (r.operation op)
     case neg => exact sent.child links.origins r raw map bound pt row ran
     have ok := (Plain.local_eq r op).trans plain

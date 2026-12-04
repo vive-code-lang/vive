@@ -2,6 +2,11 @@
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
 import ViveProofs.Diagnostics.Editor.Navigation.GoTo
+import ViveProofs.Packages.Loader.Checked
+import ViveProofs.Packages.Loader.Files
+import ViveProofs.Diagnostics.Editor.Navigation.Supply
+import ViveProofs.Inference.Origins.Published
+import ViveProofs.Packages.Loader.Product
 import ViveProofs.Diagnostics.Editor.State.Changes
 import ViveProofs.Diagnostics.Editor.Reply
 import ViveProofs.Diagnostics.Editor.Lexical.View
@@ -146,6 +151,14 @@ including rows recovered after a lexical failure.
 callable’s own site. Forwarding parameters use generated ordinals.
 `Origins.forward` and `Origins.frame_signature` characterize the sites
 introduced by those transformations.
+
+`Packages.Loader.admitted_product` recovers the compiler admission
+of a source package from its actual filesystem loader. `Loader.loaded`
+traces the editor index through that loader to logical preparation.
+`Input.checked` recovers the checked pipeline and exact input inventory,
+`Checked.worker` identifies each registered worker, and
+`Input.source_file` gives the canonical path, overlay precedence and
+parser result for every retained implementation.
 
 `Editor.Capture.loadRoots` follows the production filesystem reader
 through canonical path resolution, implementation selection, recursive

@@ -59,7 +59,7 @@ theorem Response.view (out : Response w h obs final reply heap) (adm : Admitted 
       · exact out.2.2.2.keepsView adm mode mem inside ptr
       · rw [out.2.2]
 
-theorem finished_of (sig : Signature q.decl w) (body : WorkerReceipt g q width ok c obs final)
+theorem finished_of (sig : Signature q.decl w) (body : WorkerReceipt g q vars ok c obs final)
     (adm : Admitted h.addresses w.regions)
     (present : Destinations w h final.regions) :
     ∃ reply heap, finish w h (.returned ok c final.regions) = .returned reply heap ∧

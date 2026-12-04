@@ -1,8 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Join.Formation
 import Vive.Core.Check.Anchors
 import Vive.Core.Check.CallBoundary
 import ViveProofs.Typing.Producer.Images
 import Vive.Core.Check.ProcedureNames
+import ViveProofs.Typing.Producer.Cleanup
 import ViveProofs.Typing.Producer.Exits
 import ViveProofs.Typing.Producer.Records
 import ViveProofs.Typing.Producer.Operands
@@ -25,6 +27,8 @@ structure Links (p : Checked) (q : CheckedProc) (c : Check.Flow.Config) : Prop w
   graph : ControlFlow.Graph q.code
   origins : Names q.decl
   exits : ExitNames q.decl
+  retained : Retained q.decl
+  scope : ∀ plan, Check.Join.Source (env p q.decl plan)
   operands : ∀ plan, ResolvedCode (env p q.decl plan) c.code
   records : Check.SameLookup c.scope.program.records p.records
   anchors : ∀ r ∈ p.records, Typing.Anchors r
@@ -43,8 +47,10 @@ theorem publishes {o : Admission.Origin} (made : o.Produces source concrete excl
   let raw := o.candidate b
   obtain ⟨leaf,method⟩ := Bool.and_eq_true_iff.mp impl
   have graph := (ControlFlow.produced made mem leaf (by simpa using method)).toGraph
+  have local_ : q.LocalBody := by simpa [Typing.body,CheckedProc.LocalBody] using impl
   have origins := Names.produced made mem
-  refine ⟨o.config raw,t,sent,graph,origins,ExitNames.produced made mem,fun _ => candidate_operands made decl resolved frame impl origins,?_,?_,?_,made.binds,
+  refine ⟨o.config raw,t,sent,graph,origins,ExitNames.produced made mem,Retained.produced made mem,
+    fun _ => Check.Join.Source.produced made mem local_,fun _ => candidate_operands made decl resolved frame impl origins,?_,?_,?_,made.binds,
     fun _ mem => Check.declaration_args_distinct made.declarations mem,fun _ mem => Check.declaration_origins made.declarations mem,?_⟩
   · rw [made.image,Methods.inherit_records,ByteLiterals.intern_records]
     exact Check.declaration_lookup made.declarations
@@ -61,6 +67,14 @@ theorem publishes {o : Admission.Origin} (made : o.Produces source concrete excl
   intro known key hit
   obtain ⟨sparse,valid,need,found⟩ := supported_iff.mp hit
   exact promised made names decl resolved frame sparse valid need found
+
+theorem Links.initial (links : Links p q c) :
+    Check.MergeableFrame (env p q.decl plan).slots (Typing.entry (env p q.decl plan)) :=
+  (links.scope plan).initial
+
+theorem Links.produces {pc : Nat} (links : Links p q c) (made : Issued q c t)
+    (fetch : q.code[pc]? = some (.step op y n)) : Check.Produces (env p q.decl plan) op :=
+  (links.scope plan).produces (made.resolved (links.operands plan) fetch)
 
 theorem check_published (hit : check program = .ok q) : Published q := by
   obtain ⟨_,made⟩ := check_bodies hit

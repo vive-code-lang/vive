@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Adapter
+import Vive.C.Scalar.Tuple.Parser
 import Vive.C.Floating.Worker
 
 /-!
@@ -22,17 +23,25 @@ structure Adapter where
   call : Scalar.Adapter
   deriving Repr, DecidableEq
 
-private def Parser.admission : Tokens → Bool × Tokens
+/-- Consume the IEEE preflight and the refusal appropriate to the
+    declared return type before any output object is inspected. -/
+def Parser.admission (decl : Option Scalar.Parser.Tuple.ResultType) (name : String) (params : List String) :
+    Tokens → Option (Bool × Tokens)
   | .name "if" :: .symbol "(" :: .symbol "!" :: .name "vv_ieee_admitted" ::
-      .symbol "(" :: .symbol ")" :: .symbol ")" :: .name "return" :: .name "false" :: .symbol ";" :: rest =>
-    (true, rest)
-  | rest => (false, rest)
+      .symbol "(" :: .symbol ")" :: .symbol ")" :: rest => do
+    guard (name != "vv_ieee_admitted" && !params.contains "vv_ieee_admitted")
+    return (true, ← Scalar.Parser.Tuple.decline decl rest)
+  | rest => some (false,rest)
 
 def Parser.parseAdapter (text : String) : Option Adapter := do
-  let (name, params, start) ← Scalar.Parser.adapterStart text
-  let (strict, body) := admission start
-  if strict then guard (name != "vv_ieee_admitted" && !params.any (·.name == "vv_ieee_admitted"))
+  let (name,params,start) ← Scalar.Parser.adapterStart text
+  let (strict,body) ← admission none name (params.map (·.name)) start
   return ⟨strict, ← Scalar.Parser.adapterBody name params body⟩
+
+def Parser.parseTuple (text : String) : Option (Bool × Scalar.TupleAdapter) := do
+  let (decl,name,params,ts) ← Scalar.Parser.Tuple.signature text
+  let (strict,ts) ← admission decl name (params.map (·.name)) ts
+  return (strict, ← Scalar.Parser.Tuple.body decl name params ts)
 
 def Adapter.permits (a : Adapter) (control : Bool) := !a.strict || control
 

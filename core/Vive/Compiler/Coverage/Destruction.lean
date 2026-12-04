@@ -19,10 +19,10 @@ private def typeInfo (item : Attempt r l) : Value :=
 
 private def released := proved
   ["ViveProofs.ABI.Resources.of_selection","ViveProofs.ABI.Resources.File.emission","ViveProofs.ABI.Resources.File.declarations",
-   "ViveProofs.ABI.Resources.File.runtime_type","ViveProofs.ABI.Resources.File.steps","ViveProofs.ABI.Resources.snapshot_at",
+   "ViveProofs.ABI.Resources.File.runtime_type","ViveProofs.ABI.Resources.File.steps","ViveProofs.ABI.Resources.branch","ViveProofs.ABI.Resources.snapshot_at",
    "ViveProofs.ABI.Resources.File.disposes","ViveProofs.ABI.Resources.Represents.inventory","ViveProofs.ABI.Resources.applied_once"]
   ["Every destructor selected by the native layout has its ordered body in the issued unit and a matching type in the unit or linked header",
-   "Free arguments follow reverse declaration or live index order. Each backing allocation is released after its live children",
+   "Only the active tagged arm contributes releases, in reverse declaration or live index order. Each backing allocation is released after its live children",
    "The backing snapshot at release retains every vacant slot, cursor gap and spare cell. Dropped owners have a null data pointer and zero length",
    "The resulting allocation ledger agrees with Reference.release. A separated input inventory returns each owner receipt once and the full capacity"]
   ["Represented initialized values, live independently owned allocations, valid store extents and occupancy, and a ledger matching the Reference",

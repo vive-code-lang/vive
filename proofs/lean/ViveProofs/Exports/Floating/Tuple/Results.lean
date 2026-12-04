@@ -58,9 +58,9 @@ theorem collected (h : ReturnedAt c.image true s work) :
     exact ⟨by rw [val]; exact hit,by rw [val]; exact read⟩
   refine ⟨fun i hi => (one i hi).1,?_⟩
   have f := ABI.Tuple.read_fields c.header.adapter (fun i => (word xs (c.header.inputs+i)).toNat) (work := work) (by
-    simp only [TupleHeader.adapter,c.header.view.shape.outputs,ABI.Tuple.Shape.arity c.header.view.shape]
+    simp only [c.header.shape.outputs,ABI.Tuple.Shape.arity c.header.shape]
     exact fun i hi => (one i hi).2)
-  simpa only [TupleHeader.adapter,c.header.view.shape.outputs,values] using f
+  simpa only [c.header.shape.outputs,values] using f
 
 def publish (a : TupleHeader prod) (dst : Destinations) (caller : Store) (ok : Bool) (slots : Slots) :=
   if ok then TupleAdapter.publish a.byValue dst caller (values a.inputs a.width slots)
@@ -69,9 +69,9 @@ def publish (a : TupleHeader prod) (dst : Destinations) (caller : Store) (ok : B
 theorem finished (h : ReturnedAt c.image ok s work) :
     c.header.adapter.finish dst caller (.returned ok work) = publish c.header dst caller ok (visible c.image.proc.decl s) := by
   cases ok with
-  | false => exact ABI.Tuple.Shape.refused c.header.view.shape
+  | false => exact ABI.Tuple.Shape.refused c.header.shape
   | true =>
     rw [TupleAdapter.finish,(collected c h).2]
-    simp [publish,TupleAdapter.success,TupleHeader.adapter,c.header.view.shape.resultStyle]
+    simp [publish,TupleAdapter.success,c.header.shape.resultStyle]
 
 end ViveProofs.Exports.Floating.Tuple

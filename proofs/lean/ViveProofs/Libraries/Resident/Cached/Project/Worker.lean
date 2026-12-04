@@ -39,6 +39,7 @@ private theorem read (xs : Storage) (m : Memory) (low : xs.size ≤ w.n) (s : Ba
     refine At.call g.method_ (g.body.site 4) (·.set 8 v) ran rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
     cases v with
     | none =>
+      rw [g.returns (refusal ran)]
       refine dropRef (g.body.site 13) x rfl ?_
       refine At.write (g.body.site 14) 4 0 rfl ?_
       exact At.finish (g.body.site 15) (args w xs (some false)) rfl ⟨false,xs,rfl,rfl,.declined inside post⟩

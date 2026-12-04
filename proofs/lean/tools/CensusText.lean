@@ -1,12 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Edits
 import ViveProofs.Expressions.Components
-import ViveProofs.Expressions.Protocol
+import ViveProofs.Expressions.HostContracts
 import ViveProofs.Expressions.Results
 import ViveProofs.Ownership.Results.Deployment
 import ViveProofs.Expressions.Resources
 import ViveProofs.Expressions.Packages.Capture
 import ViveProofs.Expressions.Packages.Execution
+import ViveProofs.Expressions.PublicDomains
 
 /-! Reinterpret local value bodies from the captured text. The program
     obtained from the census query is the deployment, including any
@@ -97,9 +98,10 @@ structure Claims where
   divergence : Result Claim
   domains : Result Claim
 
-private def packet (finite : Claim) (statement : String) (shape : Result α) (withHost := false) : Claims :=
+private def packet (finite : Claim) (statement : String) (shape : Result α) (withHost := false) (declared := false) : Claims :=
   let d := if withHost then "Progress.hosted_iff" else "Progress.compiled_iff"
-  let all := [("protocolTheorem",encode "ViveProofs.Expressions.Protocol.compiled_iff")]
+  let protocol := if declared then "HostContracts.compiled_iff" else "Protocol.compiled_iff"
+  let all := [("protocolTheorem",encode ("ViveProofs.Expressions." ++ protocol))]
   ⟨finite, .ok {finite with result := d, assumptions := carriers :: finite.assumptions, attributes := all},
     shape.map (fun _ => {finite with result := statement, assumptions := payload :: finite.assumptions})⟩
 
@@ -128,6 +130,15 @@ private def nominal (worker : Resources.Certificate t compiled name target) (c :
 
 abbrev Probe (p : Checked) := (key : String) → Selection p key → String → Result Claims
 
+private def observations (c : Resources.Certificate text built name key) : Claim :=
+  let attrs := match c.protocol with
+    | .error e => [("protocolUnsupported",encode e)]
+    | .ok _ =>
+      let exact_ := if c.inert then [("faultMemoryTheorem",encode "ViveProofs.Expressions.Resources.Protocol.incident_iff")] else []
+      [("protocolTheorem",encode "ViveProofs.Expressions.Resources.Protocol.compiled_iff"),
+       ("protocolInputs",encode "ViveProofs.Expressions.Resources.Text.accepts")] ++ exact_
+  {resource with result := "Resources.Certificate.diverges_iff", attributes := attrs}
+
 private def owning (text : Resources.Text) : Probe p :=
   let syntax_ := text.declarations
   let read := text.interpreter syntax_
@@ -138,7 +149,7 @@ private def owning (text : Resources.Text) : Probe p :=
     let proof : Result (Resources.Certificate text (.ok p) name key) := s.resource (read name) name
     let worker ← proof
     let domains := profiles.bind fun r => r.check name
-    return ⟨resource,.ok {resource with result := "Resources.Certificate.diverges_iff"},domains.map (nominal worker)⟩
+    return ⟨resource,.ok (observations worker),domains.map (nominal worker)⟩
 
 def probe (text : Resources.Text) : Probe p :=
   let plain := Thunk.mk fun _ => match text with
@@ -151,8 +162,8 @@ def probe (text : Resources.Text) : Probe p :=
     | .ok _ => return packet components "Results.Certificate.compiled" (shape.get name)
     | .error why =>
       if s.graph.procs.any (·.decl.nativeLeaf.isSome) then
-        if let .ok _ := s.components plain.get name true then
-          return packet hosted "Results.Certificate.hosted" (shape.get name) true
+        if let .ok cert := s.components plain.get name true then
+          return packet hosted "Results.Certificate.hosted" (shape.get name) true (decide (HostContracts.Covers cert.front cert.graph))
       (supplied.get key s name).mapError fun e => why ++ " / " ++ e
 
 def package (src : Result Packages.Text) : Probe p :=
@@ -167,13 +178,40 @@ private def report (result : Result Claim) (name : String) (direction := "equiva
   | .ok claim => claim.json name direction
   | .error why => object [("status",encode "unsupported"),("name",encode name),("firstUnsupported",encode why)]
 
+abbrev HostProbe (p : Checked) := (name target : String) → ViveProofs.Scheduling.Lexical.Host.Target p target → Result Claim
+
+private def publicClaim (route family : String) (view : PublicDomains.Interface) (nominal := false) : Claim :=
+  let packet := view.encoding == .packet
+  {
+    route := route
+    supplier := "Public host runner and its bound arguments"
+    result := "PublicDomains." ++ family ++ (if packet then ".packet" else ".published")
+    assumptions := ["The public host runner returns a successful report"] ++
+      (if nominal then ["Input words satisfy the declared parameter domains"] else [])
+    attributes := [("encoding",encode (if packet then "packet" else "split")),("domainInputs",encode (if nominal then "declared" else "host"))]
+  }
+
+def hosts (src : Resources.Text) : HostProbe p :=
+  let check := PublicDomains.query src p
+  fun n t h => do
+    let c ← check n t h
+    let route := match c.reader with | .components => "components" | .resource => "resource"
+    return publicClaim route "Issued" c.proof.view
+
+def packages (src : Result Packages.Text) : HostProbe p :=
+  let check := PublicDomains.linked (src.bind Packages.Text.read) p
+  fun n t h => do
+    let c ← check n t h
+    return publicClaim "manifest" "PackageProof" c.proof.view c.nominal
+
 abbrev Fields := List (String × Value)
 
-def rows (p : Checked) (owned : CheckedProc → Bool) (cat : Catalog) (source : Probe p) : Fields := Id.run do
+def rows (p : Checked) (owned : CheckedProc → Bool) (cat : Catalog) (source : Probe p) (public_ : HostProbe p) : Fields := Id.run do
   let obtain_ := select p
   let mut results := #[]
   let mut divergence := #[]
   let mut domains := #[]
+  let mut published := #[]
   for q in p.procs do
     unless owned q && Typing.body q && q.decl.params.isEmpty do continue
     let target := q.decl.name
@@ -184,8 +222,11 @@ def rows (p : Checked) (owned : CheckedProc → Bool) (cat : Catalog) (source : 
     results := results.push (target,report (verdict.map Claims.finite) name)
     divergence := divergence.push (target,report (verdict.bind Claims.divergence) name)
     domains := domains.push (target,report (verdict.bind Claims.domains) name "preservation")
+    if let .ok host := ViveProofs.Scheduling.Lexical.Host.prepare p target then
+      published := published.push (target,report (public_ name target host) name "preservation")
   if results.isEmpty then return []
-  return [("sourceText",object results.toList),("sourceDivergence",object divergence.toList),("sourceDomains",object domains.toList)]
+  return [("sourceText",object results.toList),("sourceDivergence",object divergence.toList),("sourceDomains",object domains.toList),
+    ("sourceHostDomains",object published.toList)]
 
 end Census.Text
 namespace Census
@@ -195,15 +236,15 @@ open ViveProofs.Expressions
 def fileText (input : Coverage.FileInput) : Text.Fields :=
   match input.evidence with
   | .standalone (some files) =>
-    let source := Text.probe (.file (.capture files))
-    Text.rows input.program (Coverage.ownedByFile input.root) (fileCatalog files input.program) source
+    let src := Resources.Text.file (.capture files)
+    Text.rows input.program (Coverage.ownedByFile input.root) (fileCatalog files input.program) (Text.probe src) (Text.hosts src)
   | _ => []
 
 def clientText (input : Coverage.FileInput) (snapshot : ViveProofs.Supplied.Snapshot) : Text.Fields :=
   match input.evidence with
   | .client cat =>
-    let source := Text.probe (.client (.capture snapshot))
-    Text.rows input.program (Coverage.ownedByFile input.root) cat source
+    let src := Resources.Text.client (.capture snapshot)
+    Text.rows input.program (Coverage.ownedByFile input.root) cat (Text.probe src) (Text.hosts src)
   | _ => []
 
 def packageText (input : Vive.Editor.Edits.Program) (identity : String) : Text.Fields :=
@@ -211,7 +252,7 @@ def packageText (input : Vive.Editor.Edits.Program) (identity : String) : Text.F
   | .package units sources =>
     let text := input.project?.elim (.error "missing package documents") fun project => Packages.Text.capture project identity
     let owned := fun (q : CheckedProc) => (q.decl.linkageOrigin.getD q.decl.origin).startsWith (identity ++ "/")
-    Text.rows input.checked owned (packageCatalog sources input.checked units) (Text.package text)
+    Text.rows input.checked owned (packageCatalog sources input.checked units) (Text.package text) (Text.packages text)
   | _ => []
 
 end Census

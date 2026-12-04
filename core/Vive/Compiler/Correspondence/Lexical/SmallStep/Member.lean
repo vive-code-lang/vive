@@ -57,7 +57,7 @@ theorem canAsk (ok : b.Closed) (allows : permission b site req args) {x : World 
   case foreign picked size =>
     cases enabled
     · cases picked
-    · obtain ⟨val,z,found⟩ := native rfl rfl picked size
+    · obtain ⟨val,z,found⟩ := native rfl rfl (HostFrame.public_service picked).1 size
       exact ⟨.done val,z,val,⟨rfl,found⟩,rfl⟩
 
 private theorem available (ok : b.Closed) (native : enabled → Responsive b.graph oracle) (choose : Launch.Responsive oracle arbiter)

@@ -15,6 +15,12 @@ inductive Represents : Shape → Payload → Value → Prop where
       Represents .owner (.owner ⟨some id,xs.map some⟩) (.owner id xs)
   | product (xs : List Entry) (all : ∀ e ∈ xs, Represents e.ty e.item e.value) :
       Represents (.product (.ofList (xs.map Entry.ty))) (.pack (xs.map Entry.item)) (.record (xs.map Entry.value))
+  | tagged (before after_ : List Shape) (xs : List Entry)
+      (fit : before.length.toUInt64.toNat = before.length)
+      (all : ∀ e ∈ xs, Represents e.ty e.item e.value) :
+      Represents (.tagged (.ofList (before ++ .product (.ofList (xs.map Entry.ty)) :: after_)))
+        (.tagged before.length (offset before) (.ofList (xs.map Entry.item)))
+        (.record (.word before.length.toUInt64 :: xs.map Entry.value))
   | array (xs : List Entry) (each : ∀ e ∈ xs,e.ty = elem) (all : ∀ e ∈ xs, Represents e.ty e.item e.value) :
       Represents (.array xs.length elem) (.pack (xs.map Entry.item)) (.record (xs.map Entry.value))
   | store (d : Storage) (data : List Payload) (xs : List Entry) (v : Value)

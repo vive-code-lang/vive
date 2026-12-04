@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier.Fresh
-import Vive.Source.Call
+import Vive.Source.Dispatch
 import Vive.Std.Primitives
 import Vive.Core.Methods
 
@@ -14,22 +14,21 @@ structure Block (site : String) where
   line : Line
   located : line.location = site
 
+/-- The invalid-index branch keeps the entered frame in the caller. -/
+def labels (pc : Nat) : Vive.Source.Dispatch.Transfer → String × String × String
+  | .call _ yes no bad => (yes,no,bad.getD no)
+  | .tail bad => (s!"dispatch {pc} ok",s!"dispatch {pc} err",bad)
+
 /-- Read the targets and continuations of a dispatch. Targets are
     resolved in the caller's scope and must share one frame. -/
 def expand (scope : ProcedureScope) (p : Proc) (pc : Nat) (line : Line) :
     Result (Array (Block line.location)) := do
-  let op :: tag :: "in" :: rest := line.words | return #[]
-  if op != "dispatch" && op != "taildispatch" then return #[]
-  let (arms,tail) ← if op == "dispatch" then Vive.Source.splitClause "with" rest else
-    pure (rest.takeWhile (· != "->"),rest.dropWhile (· != "->"))
-  let (args,edges) ← Vive.Source.splitClause "->" tail
-  let (ok,no,bad) ← match op,edges with
-    | "dispatch",[yes,no] => pure (yes,no,no)
-    | "dispatch",[yes,no,bad] => pure (yes,no,bad)
-    | "taildispatch",[bad] => pure (s!"dispatch {pc} ok",s!"dispatch {pc} err",bad)
-    | _,_ => throw "invalid dispatch continuations"
-  let first :: _ := arms | throw "dispatch needs at least one target"
-  let original ← scope.resolve p.origin first
+  let some request ← Vive.Source.Dispatch.parse? line.words | return #[]
+  let original ← scope.resolve p.origin request.first
+  let arms := request.targets
+  let (ok,no,bad) := labels pc request.transfer
+  let binding := request.transfer.binding
+  let cut := Vive.Std.Primitives.grantCut? p.imports binding.grants
   let name := fun (n : Nat) => s!"dispatch {pc} test {n}"
   let mut blocks := #[]
   for (target,i) in arms.zipIdx do
@@ -37,11 +36,10 @@ def expand (scope : ProcedureScope) (p : Proc) (pc : Nat) (line : Line) :
     unless Methods.sameFrame original [] callee do throw "dispatch targets must have the same input and output slot types"
     let arm := s!"dispatch {pc} arm {i}"
     let next := if i+1 == arms.length then bad else name (i+1)
-    let cut ← Vive.Std.Primitives.grantCut? p.imports (Vive.Source.Call.parse args).grants
-    let test := {line with content := ["eq",tag,toString i,"->",arm,next]}
-    let call := {line with content := ["call",target] ++ args ++ ["->",ok,no],grantCut := cut,tailCall := op == "taildispatch"}
+    let test := {line with content := ["eq",request.tag,toString i,"->",arm,next]}
+    let call := {line with content := .invoke ⟨target,binding,.branch ok no⟩, grantCut := ← cut, tailCall := request.transfer.isTail}
     blocks := (blocks.push ⟨name i,test,rfl⟩).push ⟨arm,call,rfl⟩
-  if op == "taildispatch" then
+  if request.transfer.isTail then
     blocks := blocks.push ⟨ok,{line with content := ["return","ok"]},rfl⟩
     blocks := blocks.push ⟨no,{line with content := ["return","err"]},rfl⟩
   return blocks

@@ -12,6 +12,7 @@ def Payload.cleared : Payload → Payload
   | .word n => .word n
   | .owner _ => .owner .empty
   | .aggregate xs => .aggregate xs.cleared
+  | .tagged tag start xs => .tagged tag start xs.cleared
 
 def Payloads.cleared : Payloads → Payloads
   | .nil => .nil
@@ -27,7 +28,7 @@ mutual
 def Payload.trace : Payload → Trace
   | .vacant | .word _ => []
   | .owner b => [.owner b]
-  | .aggregate xs => join xs.traces
+  | .aggregate xs | .tagged _ _ xs => join xs.traces
   | .storage s xs => join (s.select xs.traces) ++ [s.released xs.toList]
 
 def Payloads.traces : Payloads → List Trace

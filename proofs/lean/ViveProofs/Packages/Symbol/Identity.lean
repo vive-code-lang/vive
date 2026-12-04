@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Wire.Component
-import Vive.Compiler.Package.ABI
+import ViveProofs.Packages.Symbol.Label
 
 /-! VC-012/017. Native object symbols encode the selected source
     origin, declaration name, type descriptors and provider identities. -/
@@ -38,9 +37,7 @@ theorem plain : workerSymbol records p ⟨n,[]⟩ = workerSymbol other q j b ↔
     cases types <;> simp [components,typeComponents,and_assoc]
     exact fun _ _ => eq_comm
 
-def Labels (xs ys : List Ty) := ∀ s ∈ xs, ∀ t ∈ ys, s.spelling = t.spelling → s = t
-
-private theorem parse (left right : List Ty) (arity : left.length = right.length) (typed : Labels left right)
+private theorem parse (left right : List Ty) (arity : left.length = right.length)
     (eq : left.flatMap (typeComponents records) ++ a = right.flatMap (typeComponents records) ++ b) :
     left = right ∧ a = b := by
   induction left generalizing right with
@@ -51,22 +48,21 @@ private theorem parse (left right : List Ty) (arity : left.length = right.length
     | cons u us =>
       simp only [List.length_cons,Nat.succ.injEq] at arity
       simp only [List.flatMap_cons,List.append_assoc] at eq
-      have label : t.spelling = u.spelling := (List.cons.inj eq).1
-      have same := typed t List.mem_cons_self u List.mem_cons_self label
+      have same := Encoding.typeLabel_inj (List.cons.inj eq).1
       subst u
       have rest := List.append_cancel_left eq
-      obtain ⟨xs,ys⟩ := ih us arity (fun s m v k => typed s (List.mem_cons_of_mem _ m) v (List.mem_cons_of_mem _ k)) rest
+      obtain ⟨xs,ys⟩ := ih us arity rest
       exact ⟨by rw [xs],ys⟩
 
 /-- The names and payloads are unconditionally delimited. For a
-    fixed record catalog and arity, unambiguous type spellings also
+    fixed record catalog and arity, the encoded labels also
     recover the exact type arguments and provider vector. -/
-theorem typed (arity : i.types.length = j.types.length) (names : Labels i.types j.types) :
+theorem typed (arity : i.types.length = j.types.length) :
     workerSymbol records p i a = workerSymbol records q j b ↔ owner p = owner q ∧ i = j ∧ a = b := by
   rw [exact_iff]
   constructor
   · rintro ⟨org,id,data⟩
-    obtain ⟨tys,prov⟩ := parse _ _ arity names data
+    obtain ⟨tys,prov⟩ := parse _ _ arity data
     exact ⟨org,by cases i; cases j; simp_all,prov⟩
   · rintro ⟨org,rfl,rfl⟩; exact ⟨org,rfl,rfl⟩
 

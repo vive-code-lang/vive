@@ -21,26 +21,35 @@ structure Certificate (program : Program) (graph : Checked) (name target : Strin
   symbol : String → String
   members : List String
   plans : Conventions
-  entry : Member (Family.mk (enabled := enabled) (arbiter := arbiter) program graph symbol members denials plans) name ⟨nominal,encoding⟩
+  reserved : Option String := none
+  entry : Member (Family.mk (enabled := enabled) (arbiter := arbiter) program graph symbol members denials plans reserved) name ⟨nominal,encoding⟩
   selected : graph.findProc? target = some entry.proc
-  closed : Family.Closed (Family.mk (enabled := enabled) (arbiter := arbiter) program graph symbol members denials plans)
+  closed : Family.Closed (Family.mk (enabled := enabled) (arbiter := arbiter) program graph symbol members denials plans reserved)
 
-def verify {program : Program} (reader : Verifier program) (graph : Checked) (symbol : String → String)
+abbrev Certificate.family (c : Certificate program graph name target denials enabled nominal encoding arbiter) :=
+  Family.mk (enabled := enabled) (arbiter := arbiter) program graph c.symbol c.members denials c.plans c.reserved
+
+def verifyWith (reserved : Option String) {program : Program} (reader : Verifier program) (graph : Checked) (symbol : String → String)
     (name target : String) (denials : Denials := []) (enabled := false) (nominal := false) (encoding := Encoding.packet) (arbiter : Option String := none) :
-    Result (Certificate program graph name target denials enabled nominal encoding arbiter) := do
+    Result {c : Certificate program graph name target denials enabled nominal encoding arbiter // c.reserved = reserved} := do
   let tail := reader.tail graph symbol name
   let names := name :: tail
   let root := Convention.mk nominal encoding
   let plans := fun k => if k = name then root else
     let plan := reader.plans k
     {plan with nominal := nominal || plan.nominal}
-  let b := Family.mk (enabled := enabled) (arbiter := arbiter) program graph symbol names denials plans
+  let b := Family.mk (enabled := enabled) (arbiter := arbiter) program graph symbol names denials plans reserved
   let ⟨first,closed⟩ ← Verifier.group (member b reader) name tail
   if mapped : symbol name = target then
     have matched : b.plans name = root := by simp [b,plans]
     let first : Member b name root := matched ▸ first
-    return ⟨symbol,names,plans,first,mapped ▸ Verifier.selected first.selected,closed⟩
+    return ⟨⟨symbol,names,plans,reserved,first,mapped ▸ Verifier.selected first.selected,closed⟩,rfl⟩
   throw s!"expected '{target}' to implement '{name}'"
+
+def verify {program : Program} (reader : Verifier program) (graph : Checked) (symbol : String → String)
+    (name target : String) (denials : Denials := []) (enabled := false) (nominal := false) (encoding := Encoding.packet) (arbiter : Option String := none) :
+    Result (Certificate program graph name target denials enabled nominal encoding arbiter) :=
+  (verifyWith none reader graph symbol name target denials enabled nominal encoding arbiter).map Subtype.val
 
 namespace Certificate
 variable (c : Certificate p g name target denials)

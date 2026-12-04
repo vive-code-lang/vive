@@ -21,7 +21,7 @@ theorem Body.Properties.assignment_at {b : Body src ctx graph q} (checked : b.Pr
   obtain ⟨i,here,past⟩ := b.ordered.project size visit
   refine ⟨i,here,past,?_⟩
   intro w mem
-  obtain ⟨a,good,code⟩ := checked.stores prog plan _ mem
+  obtain ⟨a,good,code,_⟩ := checked.stores prog plan _ mem
   refine ⟨a,good,code,?_⟩
   intro at_
   have pos := Except.ok.inj (at_.symm.trans good.2.2.1)

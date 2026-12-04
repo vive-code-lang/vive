@@ -55,7 +55,7 @@ theorem entering (valid : b.Valid claims) (args : Flow.Arguments b.callee.view (
     (before : Here b.caller b.pc s store) :
     Here b.callee 0 (initialSlots b s) (entered b store) := by
   have start := Flow.enter args
-  refine ⟨start.listed, start.physical, ?_⟩
+  refine ⟨start.listed, start.physical, ?_, start.narrow⟩
   intro j v var
   obtain ⟨phys,same,prefix_⟩ := Flow.position (ids b.callee) var
   by_cases input : j < b.callee.worker.params.length

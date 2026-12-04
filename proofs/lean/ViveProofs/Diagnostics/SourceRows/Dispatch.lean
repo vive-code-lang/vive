@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.SourceRows.Origin
 import ViveProofs.Diagnostics.Dispatch
+import ViveProofs.CoreSyntax.Dispatch.Blocks
 
 /-! Dispatch can introduce tests, calls, jumps and tail returns. -/
 namespace ViveProofs.Diagnostics.SourceRows
@@ -8,34 +9,11 @@ open Vive.Core Check
 
 open Vive.Core.Check.Dispatch
 
-private def Ordinary (lines : Array (Block loc)) := ∀ b ∈ lines, b.line.words ≠ ["fault"]
-
-@[simp] private theorem ordinary_empty : Ordinary (loc := loc) #[] := by simp [Ordinary]
-
-@[simp] private theorem ordinary_push : Ordinary (lines.push x) ↔ Ordinary lines ∧ x.line.words ≠ ["fault"] := by
-  simp [Ordinary,Array.mem_push,or_imp,forall_and]
-
-private theorem ordinary (run : expand scope d pc site = .ok blocks) : Ordinary blocks := by
-  unfold expand at run
-  repeat' first
-    | cases Except.ok.inj run; exact ordinary_empty
-    | (obtain ⟨made,walk,run⟩ := Result.bind_ok run
-       have tests := loop Ordinary walk ordinary_empty (by
-         rintro ⟨target,i⟩ _ b prior
-         unfold Result.Ensures
-         intro out ok
-         repeat' first
-           | cases Except.ok.inj ok; simp [ControlFlow.Yields,prior,Line.words,Vive.Source.Instruction.words]
-           | obtain ⟨_,_,ok⟩ := Result.bind_ok ok
-           | split at ok
-           | contradiction)
-       repeat' first
-         | cases Except.ok.inj run; simp [tests,Line.words,Vive.Source.Instruction.words]
-         | obtain ⟨_,_,run⟩ := Result.bind_ok run
-         | split at run)
-    | obtain ⟨_,_,run⟩ := Result.bind_ok run
-    | split at run
-    | contradiction
+private theorem ordinary (run : expand scope d pc site = .ok blocks) (b) (h : b ∈ blocks) :
+    b.line.words ≠ ["fault"] := by
+  have ok := CoreSyntax.Dispatch.opcode run h
+  intro fault
+  simp [fault] at ok
 
 private theorem original (plan : Diagnostics.Dispatch.Plan) : Follows plan.source plan.entry := by
   unfold Diagnostics.Dispatch.Plan.entry
