@@ -125,9 +125,6 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
   let pairs := resultRows.foldl (fun n row => n + row.2.length) 0 +
     rows.foldl (fun n row => n + results.length + row.2.length) 0
   let slices := views.filter (fun (s,_) => s.ty == .slice .bytes)
-  let forRows := fun (checks : String → List String) => slices.flatMap fun (_,i) =>
-    let extent := s!"p{i}[at].data, p{i}[at].len"
-    [s!"  for (size_t at = 0; at < n{i}; ++at) " ++ "{"] ++ checks extent ++ ["  }"]
   -- Across rows, reuse endpoints for variable-size writes. For fixed-size
   -- writes, leave the width constant so the native compiler can fold it.
   let reuse := if slices.isEmpty then regions.length ≥ 2 && pairs > regions.length + results.length
@@ -152,8 +149,20 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
     if slices.isEmpty then return flat
     let writes := results ++ regions.zipIdx.filterMap fun (r,i) =>
       if r.1 then some (viewName i) else none
-    return flat ++ forRows fun extent =>
-      (openRange "row" extent ++ writes.map (checkPair "row")).map ("  " ++ ·)
+    let checkRow := fun (row indent : String) =>
+      (openRange "row" s!"{row}.data, {row}.len" ++ writes.map (checkPair "row")).map (indent ++ ·)
+    -- Empty rows cannot alias a write. Test two lengths together so sparse
+    -- tables skip both address loads. Only the last odd row needs a tail.
+    return flat ++ slices.flatMap fun (_,i) =>
+      let cursor := s!"at{i}"
+      let row := s!"p{i}[{cursor} + j]"
+      [s!"  size_t {cursor} = 0;",
+       s!"  for (; n{i} - {cursor} >= 2; {cursor} += 2) " ++ "{",
+       s!"    if (!(p{i}[{cursor}].len | p{i}[{cursor} + 1].len)) continue;",
+       "    for (size_t j = 0; j < 2; ++j) {",
+       s!"      if (!{row}.len) continue;"] ++ checkRow row "    " ++
+      ["    }", "  }", s!"  for (; {cursor} < n{i}; ++{cursor}) " ++ "{"] ++
+      checkRow s!"p{i}[{cursor}]" "  " ++ ["  }"]
   let viewGuards := fun (outRanges : List String) => Id.run do
     let checks := spanSizes ++ rows.flatMap fun ((_, r), partners) =>
       let bounds := invalid r :: outRanges.map (overlaps r)
@@ -168,8 +177,10 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
   let separate := guards ++ viewGuards (results.map wordRange)
   unless slices.isEmpty do
     let writes := results.map wordRange ++ (regions.filter Prod.fst).map Prod.snd
-    return separate ++ forRows fun extent =>
-      [reject (String.intercalate " || " (invalid extent :: writes.map (overlaps extent)))]
+    return separate ++ slices.flatMap fun (_,i) =>
+      let extent := s!"p{i}[at].data, p{i}[at].len"
+      [s!"  for (size_t at = 0; at < n{i}; ++at) " ++ "{",
+       reject (String.intercalate " || " (invalid extent :: writes.map (overlaps extent))), "  }"]
   let [_] := regions | return separate
   if !wordResults || results.length < 3 then return separate
   let some bytes := byteExtent? (8 * results.length) | return separate

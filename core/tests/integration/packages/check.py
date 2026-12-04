@@ -1043,7 +1043,7 @@ name = "ratios"
 version = "1"
 sources = ["lib.vive", "lanes.vive"]
 [[exports]]
-procedures = ["ratio", "typed", "mix", "lookup", "segment"]
+procedures = ["ratio", "typed", "mix", "lookup", "segment", "first_byte"]
 inline = true
 [exports.aliases]
 main = "vive_lanes"
@@ -1066,6 +1066,10 @@ fn segment(parts:slice<bytes>, index) -> value
   let row:bytes
   slice.get row parts index ?
   value = row.u32le[0]
+fn first_byte(edit dst:mutbytes, parts:slice<bytes>)
+  let row:bytes
+  slice.get row parts 0 ?
+  dst[0] = row[0]
 fn lookup(keys:slice<Key>, src:view<Key>, dst:mutview<Key>)
   let key:ref<Key>, item:Key, idx:range<0,5>, i:word
   slice.get key keys 0 ?
@@ -1132,6 +1136,15 @@ int main(void) {
     vv_bytes parts[] = {{bytes, 4}, {(const uint8_t *)&width, sizeof width}};
     if (vive_segment(parts, 2, 0, &width) || width != expected) return 16;
     if (!vive_segment(parts, 1, 0, &width) || width != 0x04030201) return 17;
+    uint8_t result = 0;
+    vv_bytes sparse[7] = {{bytes, sizeof bytes}};
+    for (size_t i = 1; i < 7; ++i) {
+        sparse[i].data = &result;
+        sparse[i].len = 1;
+        if (vive_first_byte(&result, 1, sparse, 7) || result) return 28;
+        sparse[i].len = 0;
+    }
+    if (!vive_first_byte(&result, 1, sparse, 7) || result != 1) return 29;
 #ifdef __cplusplus
     vive::bound_call<&vive_segment> read;
     if (!read.bind(parts, 1, &width)) return 24;
