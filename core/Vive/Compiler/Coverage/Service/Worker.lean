@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Service.Worker.Guarantees
+import Vive.Compiler.Service.Worker.Targets.Creation
 import Vive.Compiler.ProofReport
 
 /-! Report the common guarantee of the label and effect executions
@@ -7,7 +8,7 @@ for the C profiles actually covered by the worker certificate. -/
 namespace Vive.Compiler.Coverage.ServiceWorker
 open Core ProofReport
 open JsonOutput (Value encode)
-open Service.Worker (Strength Orders)
+open Service.Worker (Strength Orders Startup)
 open Service.Worker.Targets (Family)
 variable {c : Service.Product p trusted opts}
 
@@ -32,6 +33,29 @@ private def orderClaims (labels : Strength) (effects : Option Strength) : List S
     if labels == other then (lemmas,claims) else
     let (ls,cs) := orderClaim other
     (lemmas++ls,claims.map ("With label steps, " ++ ·) ++ cs.map ("With effect steps, " ++ ·))
+
+private def startupClaim : Startup → List String × List String
+  | .solo =>
+    (["Vive.Compiler.Service.Worker.Targets.Family.solo","Vive.Compiler.Service.Worker.Certificate.starting"],
+     ["The solo C execution has the same public observation at the checked effect budget for every lane order and sequence of pthread creation outcomes"])
+  | .independent =>
+    (["Vive.Compiler.Service.Worker.Targets.Family.independent","Vive.Compiler.Service.Worker.Schedules.Independent.completed",
+      "Vive.Compiler.Service.Worker.Schedules.Independent.exit_iff","Vive.Compiler.Service.Worker.Schedules.Independent.invocation"],
+     ["Every completed C effect schedule agrees with the stock source when pthread creation can succeed or fail independently on each attempt",
+      "In the worker model, exit 70 occurs precisely after refusal at a required create. A recurrent selector reaches the source report when every required create succeeds"])
+  | .admission =>
+    (["Vive.Compiler.Service.Worker.Targets.Family.admission","Vive.Compiler.Service.Worker.Outcomes.ByAdmission.exact_",
+      "Vive.Compiler.Service.Worker.Outcomes.Independent.exit_iff","Vive.Compiler.Service.Worker.Outcomes.Independent.completes"],
+     ["With independent creation outcomes the set of completed C effect reports equals the stock source reports under its two admission policies",
+      "In the worker model, exit 70 occurs precisely after refusal at a required create. When the report set is nonempty, a recurrent selector produces a member if every required create succeeds"])
+  | .assumed => ([],[])
+
+private def creations (observed ordinary : Startup) :=
+  let x := startupClaim observed
+  if observed == ordinary then x
+  else
+    let y := startupClaim ordinary
+    (x.1++y.1,x.2.map ("For observed C, " ++ ·.decapitalize) ++ y.2.map ("For ordinary C, " ++ ·.decapitalize))
 
 private def allocationScope := [
   "Both machines start with the declared capabilities and vacant slots under the same launch flags, including the exact denial key. Each execution issues bank identities in its own order",
@@ -70,20 +94,27 @@ private def defaultOnly (cert : Orders c) (why : String) :=
 private def allProfiles (proof : Family c) :=
   let label := Family.strength proof .label
   let effect := Family.strength proof .effect
+  let observed := Family.startup proof true
+  let ordinary := Family.startup proof false
+  let starts := creations observed ordinary
   let (lemmas,extra) := orderClaims label (some effect)
   let protection := if effect == Strength.joined then
-      (["Vive.Compiler.Service.Worker.Schedules.Certificate.separated","Vive.Compiler.Service.Worker.Schedules.Certificate.protects"],
-       ["At every reached fine-grained turn, live siblings have separate storage and the selected transition preserves its peers' stored contents"])
+      (["Vive.Compiler.Service.Worker.Schedules.Certificate.separated","Vive.Compiler.Service.Worker.Schedules.Certificate.protects",
+        "Vive.Compiler.Service.Worker.Schedules.Certificate.publication","Vive.C.Service.Body.Scheduling.Publishing.Receipt.rendezvous"],
+       ["At every reached fine-grained turn, live siblings have separate storage and the selected transition preserves its peers' stored contents",
+        "At most one acquisition is blocked on the publication condition. The sole unlocked publication read follows the signal and a successful acquire on its own worker"])
     else ([],[])
   let names := lemmaNames ++ ["Vive.Compiler.Service.Worker.Targets.Family.invocation",
-    "Vive.Compiler.Service.Worker.Targets.Family.offers","Vive.Compiler.Service.Worker.Targets.Family.joined"] ++ lemmas ++ protection.1
-  let claims := observations ++ ["In ordinary mode the process returns status 0 on success and 1 on ordinary refusal"] ++ extra ++ protection.2
+    "Vive.Compiler.Service.Worker.Targets.Family.offers","Vive.Compiler.Service.Worker.Targets.Family.joined"] ++ lemmas ++ protection.1 ++ starts.1
+  let claims := observations ++ ["In ordinary mode the process returns status 0 on success and 1 on ordinary refusal"] ++ extra ++ protection.2 ++ starts.2
   let scope := ["Every combination of VIVE_OBSERVE enabled or disabled, optimization off or for speed or size, and word helpers portable, native order only or native with byte swap",
     "The label scheduler steps whole labels and scope transitions. The effect scheduler can select another worker on queued activation, each prefix operation and the final transfer. Schedule fields summarize the common guarantee across all target profiles",
     "Launch, pending and fault profile counts describe the observed portable label execution"] ++ allocationScope
   let report := counts (proved names claims scope) (proof {}).order
   let report := scheduleFields report false label (Family.bound proof .label)
   let report := scheduleFields report true effect (Family.bound proof .effect)
+  let report := withField report "observedPthreadCreation" (encode observed.name)
+  let report := withField report "ordinaryPthreadCreation" (encode ordinary.name)
   withField report "targetProfiles" (encode C.Service.Profile.all.length)
 
 def describe (c : Service.Product p trusted opts) : Value :=
