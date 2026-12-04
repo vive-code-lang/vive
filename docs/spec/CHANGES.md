@@ -6850,3 +6850,5 @@ Interface review at `a37a906baced4eec7b3cb42b84fb185558153ed9`: Reviewed VC-013 
 Interface review at `2b62be390e1e064bda39f1236b70d0432863b2c3`: Reviewed VC-005, VC-012, VC-013 and VC-017 for typed buffer loans, nested resident edits, native method modes, owner bindings and shared results on both ordinary exits and faults.
 
 Interface review at `6bbec682ae7b95e7b30caf89d279b0d7b92e7180`: Reviewed VC-005, VC-013 and VC-017 for shared inline projections, synchronous store edits, nested faults and package disposer identity.
+
+Interface review at `e5643c091a9a5fda0b7d0ce0fcf86195a38e1fc0`: Reviewed VC-013 and VC-017 for header layouts of nested stores, typed element access and distinct worker compilation settings.

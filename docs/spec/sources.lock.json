@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "6bbec682ae7b95e7b30caf89d279b0d7b92e7180",
+  "reviewed_commit": "e5643c091a9a5fda0b7d0ce0fcf86195a38e1fc0",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18682,5 +18682,5 @@
       "path": "core/Vive/Compiler/Correspondence/Framed/EditCall/Relay.lean"
     }
   ],
-  "review_reason": "Reviewed VC-005, VC-013 and VC-017 for shared inline projections, synchronous store edits, nested faults and package disposer identity."
+  "review_reason": "Reviewed VC-013 and VC-017 for header layouts of nested stores, typed element access and distinct worker compilation settings."
 }
