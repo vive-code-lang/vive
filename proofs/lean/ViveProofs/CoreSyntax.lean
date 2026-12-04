@@ -16,9 +16,12 @@ import ViveProofs.CoreSyntax.Layouts.Cuts
 import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Linked.FileWorker
 import ViveProofs.CoreSyntax.Policy.Origin.Original
-import ViveProofs.CoreSyntax.Policy.Transport.Checked
+import ViveProofs.CoreSyntax.Policy.Transport.Payload
+import ViveProofs.CoreSyntax.Policy.Binding.Compiler
+import ViveProofs.CoreSyntax.Policy.Binding.Operands
 import ViveProofs.CoreSyntax.Policy.Children.Lowering
 import ViveProofs.CoreSyntax.Policy.Children.Wrappers
+import ViveProofs.CoreSyntax.Policy.Children.Implicit
 import ViveProofs.CoreSyntax.Layouts.Regions
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
@@ -351,6 +354,36 @@ channel requests, including bounded decimal words and recursive view
 programs. `StorageOp.Inclusion.resolved_on` accepts an operand scope
 whose selected names are complete places, including field projections.
 
+`StorageOp.Prepared.stages` recovers the actual intermediate declaration
+and code from successful ordinary body resolution. `Stages.context`
+transports names through dispatch, variant matching, private captures,
+literal pooling, projections, calls and label relocation. `Stages.worker`
+derives C0 syntax for every direct text row in the resulting prepared
+body whose words are individually source-spellable, before propagation
+is rewritten. Literal tables and prebound calls carry separate witnesses.
+
+`StorageOp.Bound.fromSource` and `Bound.fromFiles` trace ordinary physical
+headers through successful public compilation. For each non-family worker
+without a leading exclusive child, `Bound.Observed` locates its expanded
+header in the binding scope and connects the actual prepared rows to
+`storage-instruction`. The witness includes the inspected worker in the
+raw checked program before method decoration and literal interning.
+
+`StorageOp.Early.primary` gives the exact result of slice lowering for
+every command of the paired `storage-value` production. `Early.lexical`
+characterizes the operands of `buffer.repeat`, `slice.view`, `slice.swap`,
+`slice.exchange` and `slice.reverse`. `Early.required` proves these
+commands need expansion before direct operation resolution. The effect
+relation selects the first named child and records the replacement words,
+source location and explicit element type.
+
+For the source worker profile in `StorageOp.Original.Profile`,
+`Original.initial` establishes equality of the prepared body and the
+initial body, including their PCs. `Original.observed` derives the
+instruction grammar on each source-spellable direct row of that initial
+worker. The profile keeps value copies and per-line rewrites out of the
+selected worker while allowing these in its sibling procedures.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers
@@ -462,6 +495,14 @@ proves each projected permit selects the same actual operand and
 declared formal across the shift. `Children.frames` gives that
 formal correspondence for every lowered worker. `Children.provider`
 proves no native leaf has an exclusive child in an accepted lowering.
+`Children.layouts` supplies the child window count of its physical
+worker. `Children.Implicit.invocation` covers any call prepared
+inside a worker with such a window. An omitted cut can succeed
+only with zero callee formals and zero actuals. `Implicit.checked`
+shows that its final allocated call has no slot operands. Calls
+between child declarations bind before expansion and supply the
+owner and the selected bounds explicitly.
+
 `Children.Wrappers.adapters` identifies the invocation in every
 generated split and range wrapper, including its PC, callee and
 coordinates followed by the authored ordinary formals. `editor`
@@ -469,6 +510,27 @@ gives the resident editor's callback, with the original slot names
 in declaration order and both continuations. `read` retrieves the
 complete selected arguments even when a slot is named `else` or
 `with`.
+
+`Policy.Binding.fromFiles` and `fromSource` start at successful
+ordinary compilation of captured files and standalone physical
+text, respectively. An authored procedure has its own published
+worker when it is a single implementation (any concrete caller,
+or a generic caller outside an open floating family).
+`Published.physical` recovers a `Receipt` for each restricted
+row from the original file through import renaming, group
+expansion, scalar writebacks, declaration binding and actual
+instruction allocation. `Receipt.authority` connects the original
+lexical selectors to the checked safety review for a concrete
+caller. Its entire limit is the ordered source list projected
+through a single shift for zero, one or two children. Every
+reviewed permission identifies its original effect, fields
+and input. `Receipt.checked` gives an `OperandLayout` with the
+same shift for the complete supplied argument list or its
+implicitly selected prefix. `OperandLayout.selected` identifies
+the lexical selector and original input for each issued argument
+at a permitted position, including scalar forwarding.
+`Binding.Link.original` also preserves the ordered grants and
+continuation of an arbitrary direct invocation.
 
 `Policy.Transport.checked` recovers the actual body-checking input
 after declaration binding. Every ordinary worker there has a

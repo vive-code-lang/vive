@@ -31,7 +31,7 @@ include matches_ supplied allowed
 private theorem computes (n : Nat) (i : UInt64) (accum : IEEE.Raw k.data.p) (st : σ)
     (lower : k.data.initial.eval args.values ≤ i) (todo : (args.values k.data.limit).toNat-i.toNat = n) :
     Loop k.data ⟨some p,true⟩ args host i accum st out last ↔
-      fold host k.data.p k.data.expr (words k.data views m) i.toNat accum n st out last := by
+      fold host k.data.p k.data.expr (words k.data args.values views m) i.toNat accum n st out last := by
   induction n generalizing i accum st with
   | zero =>
     have exit_ : ¬ i < args.values k.data.limit := by rw [UInt64.lt_iff_toNat_lt]; omega
@@ -66,7 +66,7 @@ omit matches_ supplied allowed in
 def reduction (d : Data) (values : Nat → UInt64) (views : Nat → ByteView) (m : Memory) (host : IEEE.Ambient.Formula.Host σ) :=
   let start := (d.initial.eval values).toNat
   let seed := bits d.p (d.seed.eval values)
-  fold host d.p d.expr (words d views m) start seed ((values d.limit).toNat - start)
+  fold host d.p d.expr (words d values views m) start seed ((values d.limit).toNat - start)
 
 theorem executes : k.data.Runs ⟨some p,true⟩ args host st out last ↔ reduction k.data args.values views m host st out last := by
   exact computes matches_ supplied allowed _ _ _ _ (by simp) rfl

@@ -9,13 +9,13 @@ open Vive.Core Vive.Core.Check.Inline
 
 variable {rs : List Record}
 
-private def Issued (rows : Array Record) (x : Fin rows.size × List Bool) := Header rows.toList rows[x.1].name x.2
+private def Issued (target : List Record) (rows : Array Record) (x : Fin rows.size × List Bool) := Header target rows[x.1].name x.2
 
-private def Eligible (rows : Array Record) (b : Batch rows.size) := ∀ item ∈ b.ready, Issued rows item
+private def Eligible (target : List Record) (rows : Array Record) (b : Batch rows.size) := ∀ item ∈ b.ready, Issued target rows item
 
-private theorem scanned {rows : Array Record} (unique : (rows.toList.map Record.name).Nodup)
-    (prior : Sound rows.toList known) (xs : List (Fin rows.size)) (b : Batch rows.size) (ok : Eligible rows b) :
-    Eligible rows (xs.foldl (scan rows known level) b) := by
+private theorem scanned {rows : Array Record} (embed : Embeds rows.toList target)
+    (prior : Sound target known) (xs : List (Fin rows.size)) (b : Batch rows.size) (ok : Eligible target rows b) :
+    Eligible target rows (xs.foldl (scan rows known level) b) := by
   induction xs generalizing b with
   | nil => exact ok
   | cons i xs ih =>
@@ -27,21 +27,21 @@ private theorem scanned {rows : Array Record} (unique : (rows.toList.map Record.
     intro item mem
     rcases Array.mem_push.mp mem with prev|rfl
     · exact ok _ prev
-    exact inspected_header (findDecl?_named unique (Array.mem_toList.mpr (Array.getElem_mem i.isLt))) prior h
+    exact (embed _ (Array.mem_toList.mpr (Array.getElem_mem i.isLt))).header prior h
 
-private structure Valid (rows : Array Record) (known : Known) : Prop where
-  sound : Sound rows.toList known
+private structure Valid (target : List Record) (rows : Array Record) (known : Known) : Prop where
+  sound : Sound target known
   origin : ∀ n ∈ known.keys, n ∈ rows.toList.map Record.name
 
 private theorem installed {rows : Array Record} (xs : List (Fin rows.size × List Bool)) (s : State rows.size)
-    (ok : Valid rows s.known) (send : ∀ x ∈ xs, Issued rows x) : Valid rows (xs.foldl (wake rows) s).known := by
+    (ok : Valid target rows s.known) (send : ∀ x ∈ xs, Issued target rows x) : Valid target rows (xs.foldl (wake rows) s).known := by
   induction xs generalizing s with
   | nil => exact ok
   | cons item xs ih =>
     rw [List.foldl_cons]
     refine ih _ ?_ (List.forall_mem_cons.mp send).2
     let k := rows[item.1].name
-    change Valid rows (s.known.insert k item.2)
+    change Valid target rows (s.known.insert k item.2)
     constructor
     · intro n flags h
       rw [Std.HashMap.getElem?_insert] at h
@@ -57,23 +57,23 @@ private theorem installed {rows : Array Record} (xs : List (Fin rows.size × Lis
       exact List.mem_map_of_mem (Array.mem_toList.mpr (Array.getElem_mem item.1.isLt))
     exact ok.origin n (Std.HashMap.mem_keys.mpr old)
 
-private theorem advance {rows : Array Record} (unique : (rows.toList.map Record.name).Nodup) (s : State rows.size)
-    (ok : Valid rows s.known) : Valid rows (next rows s).known := by
+private theorem advance {rows : Array Record} (embed : Embeds rows.toList target) (s : State rows.size)
+    (ok : Valid target rows s.known) : Valid target rows (next rows s).known := by
   rw [next,←Array.foldl_toList]
   apply installed
   · exact ok
-  have available : Eligible rows (batch rows s) := by
+  have available : Eligible target rows (batch rows s) := by
     rw [batch,←Array.foldl_toList]
-    exact scanned unique ok.sound _ _ (by simp [Eligible])
+    exact scanned embed ok.sound _ _ (by simp [Eligible])
   exact fun _ h=>available _ (Array.mem_toList.mp h)
 
-private theorem accepted {rows : Array Record} (unique : (rows.toList.map Record.name).Nodup)
-    {s done : State rows.size} {path : List (State rows.size)} (t : Trace rows s path done) (ok : Valid rows s.known) : Valid rows done.known := by
+private theorem accepted {rows : Array Record} (embed : Embeds rows.toList target)
+    {s done : State rows.size} {path : List (State rows.size)} (t : Trace rows s path done) (ok : Valid target rows s.known) : Valid target rows done.known := by
   induction t with
   | stop _ => exact ok
-  | level _ _ ih => exact ih (advance unique _ ok)
+  | level _ _ ih => exact ih (advance embed _ ok)
 
-private theorem full {rows : Array Record} (ok : Valid rows known) (size : known.size = rows.size)
+private theorem full {rows : Array Record} (ok : Valid target rows known) (size : known.size = rows.size)
     (found : n ∈ rows.toList.map Record.name) : n ∈ known := by
   apply Std.HashMap.mem_keys.mp
   apply Classical.byContradiction
@@ -84,7 +84,7 @@ private theorem full {rows : Array Record} (ok : Valid rows known) (size : known
   simp [Worklist.weight_one,Std.HashMap.length_keys,size] at h
   omega
 
-theorem resolved (unique : (rs.map Record.name).Nodup) (run : levels rs = .ok ranks) : Layouts rs := by
+theorem resolved_in (embed : Embeds rs target) (run : levels rs = .ok ranks) : Supplies rs target := by
   let rows := rs.toArray
   let out := walk rows (initial rows.size)
   have size : out.known.size = rows.size := by
@@ -93,13 +93,13 @@ theorem resolved (unique : (rs.map Record.name).Nodup) (run : levels rs = .ok ra
     split at run <;> try contradiction
     exact beq_iff_eq.mp (by assumption)
   obtain ⟨_,trace_⟩ := terminates rows (initial rows.size)
-  have solved : Valid rows out.known := accepted (by simpa [rows] using unique) trace_ ⟨by simp [Sound,initial],by simp [initial]⟩
-  have h : Layouts rows.toList := layouts (fun n => by
-    cases lookup_ : findDecl? rows.toList Record.name n
-    · exact missing lookup_
-    obtain ⟨m,e⟩ := findDecl?_member lookup_
-    have stored := full solved size (List.mem_map.mpr ⟨_,m,e⟩)
-    exact (solved.sound n _ (Std.HashMap.getElem?_eq_some_getElem (h':=stored))).parametric)
-  simpa [rows] using h
+  have solved : Valid target rows out.known := accepted (by simpa [rows] using embed) trace_ ⟨by simp [Sound,initial],by simp [initial]⟩
+  intro r m
+  have member : r.name ∈ rows.toList.map Record.name := by simpa [rows] using List.mem_map_of_mem (f:=Record.name) m
+  have stored := full solved size member
+  exact (solved.sound _ _ (Std.HashMap.getElem?_eq_some_getElem (h':=stored))).parametric
+
+theorem resolved (unique : (rs.map Record.name).Nodup) (run : levels rs = .ok ranks) : Layouts rs :=
+  (resolved_in (.self unique) run).layouts
 
 end ViveProofs.Cost.Inline

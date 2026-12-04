@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Scheduling.Admission.Dynamic.External.Enumeration
-import ViveProofs.Scheduling.Admission.Dynamic.Deadline.Maximum
+import ViveProofs.Scheduling.Admission.Dynamic.External.Costs
 
 namespace ViveProofs.Scheduling.Admission.Dynamic.External
 open Vive.Core Reference
@@ -42,10 +41,7 @@ theorem inventory : Deadline.Inventory (c.workers.session d cfg pol xs m h) (row
     have done := (c.stored (r := marker) out).mp ((Invocation.response_iff _).mpr ⟨_,rfl,choice⟩)
     obtain ⟨_,k,_,time,_⟩ := (c.workers.exact_iff (cfg := cfg) ok service separated).mp done
     exact ⟨k,time.limit⟩
-  covers := by
-    intro b
-    obtain ⟨pre,rest,eq,out,mem⟩ := Enumeration.compact.mp (Invocation.checked r).cover b
-    exact ⟨pre,List.mem_map.mpr ⟨_,mem,rfl⟩,rest,eq⟩
+  covers := (c.timings (cfg := cfg) ok service r).covers
 
 /-- A stock-order probe per complete grant list measures the
     unique worst-case deadline. Every worker timestamp list
@@ -57,22 +53,8 @@ theorem measure_iff :
 
 omit r in
 theorem budget_iff : (Invocation.mk (src.map meaning) name poll pol xs m h).Complete ↔
-    aligned c.workers.proc xs ∧ ∃ n, Deadline.Budget (c.workers.session d cfg pol xs m h) n := by
-  constructor
-  · rintro ⟨_,_,_,table⟩
-    obtain ⟨_,out,answer⟩ := Invocation.total table marker
-    have fit := shaped c.workers.toSequential ((c.stored _).mp answer)
-    have known := c.inventory (cfg := cfg) ok separated service table
-    obtain ⟨n,max_⟩ := known.exists_
-    exact ⟨fit,n,Deadline.sharp known.covers max_⟩
-  · rintro ⟨fit,n,limit⟩
-    apply Invocation.complete_iff.mpr
-    intro b
-    have all_ := limit.sufficient (List.range n) (by simp)
-    obtain ⟨_,_,_,run,no⟩ := Deadline.required (Deadline.available limit.sufficient) List.nodup_range all_ b
-    obtain ⟨_,done⟩ := finished_at run no
-    obtain ⟨v,_,val,_⟩ := c.workers.terminal (x := (m,b,h)) ok service separated fit done
-    exact ⟨_,(v,_,_),(c.stored _).mpr val⟩
+    aligned c.workers.proc xs ∧ ∃ n, Deadline.Budget (c.workers.session d cfg pol xs m h) n :=
+  c.total_iff ok (c.workers.permutable separated) service
 
 end Translation
 

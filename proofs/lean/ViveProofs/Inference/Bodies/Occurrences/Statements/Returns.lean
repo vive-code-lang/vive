@@ -10,7 +10,7 @@ open Vive.Surface Vive.Surface.Elaboration Unification
 open ViveProofs.Parser (reads_bind)
 open scoped Persistence
 
-theorem returns (form : Term allowed e) : One allowed env (.ret site (some e)) := by
+theorem returns (form : Term plan.allowed e) : One plan env (.ret site (some e)) := by
   intro q lead y z ctx e_ run σ m
   obtain ⟨u,d,_,eq,action⟩ := Blocks.returned e site lead ctx.context.ready ctx.result
   unfold Parser.Reads at run
@@ -19,11 +19,11 @@ theorem returns (form : Term allowed e) : One allowed env (.ret site (some e)) :
   unfold returning at last
   obtain ⟨_,_,save_,final⟩ := (reads_bind ..).mp last
   have model := rewind save_ (rewind final m)
-  obtain ⟨_,_,s,w⟩ := expected form (ctx.context.after d) (ctx.after d).result read model
+  obtain ⟨_,_,s,w⟩ := expected form (ctx.context.after (Conversions.erased d)) (ctx.after (Conversions.erased d)).result read model
   rw [table_eq d.same.signatures,d.same.result] at s
   exact ⟨_,.result s,((compressed eq σ).enter w).then ((stored save_ σ).leave (quiet final σ))⟩
 
-theorem transfer : One allowed env (.transfer t) := by
+theorem transfer : One plan env (.transfer t) := by
   intro q lead y z _ _ ok σ _
   have op : Silent (Blocks.action (.transfer t) lead) := by unfold Blocks.action Elaboration.statement; silence
   exact ⟨_,.transfer,op.success ok σ⟩

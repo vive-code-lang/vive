@@ -5,6 +5,7 @@ import ViveProofs.Codes
 import ViveProofs.Compiler
 import ViveProofs.Compiler.ByteLiterals
 import ViveProofs.Concurrency
+import ViveProofs.Concurrency.Interference.Choices
 import ViveProofs.Concurrency.WorkerProgress
 import ViveProofs.Concurrency.Locking.Cells
 import ViveProofs.Concurrency.Bridge
@@ -17,6 +18,7 @@ import ViveProofs.Cost
 import ViveProofs.Cost.Inline.Budget
 import ViveProofs.Cost.KeyRequests.Images
 import ViveProofs.Cost.KeyRequests.Layouts
+import ViveProofs.Cost.KeyRequests.Lexical
 import ViveProofs.Cost.NativeLayout.Profile
 import ViveProofs.Diagnostics
 import ViveProofs.Diagnostics.Editor.Position.Lines
@@ -38,6 +40,7 @@ import ViveProofs.Concurrency.Communication.Agreement
 import ViveProofs.Concurrency.Communication.Service
 import ViveProofs.HostEntry.Confluence
 import ViveProofs.HostEntry.Lexical
+import ViveProofs.Execution.Domains.Host
 import ViveProofs.HostEntry.ObjectCodec
 import ViveProofs.HostEntry.Schedules
 import ViveProofs.Inference
@@ -48,6 +51,7 @@ import ViveProofs.Optimization.BitDemand
 import ViveProofs.Optimization.BitDemand.Calls.Lowering
 import ViveProofs.Optimization.BitDemand.Operands
 import ViveProofs.Optimization.BitDemand.Worklist.Native
+import ViveProofs.Optimization.Naming.Availability.Projection
 import ViveProofs.Optimization.Naming.Dynamic.Chosen
 import ViveProofs.Optimization.Naming.Predecessors
 import ViveProofs.Optimization.Naming.Producer

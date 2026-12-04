@@ -13,14 +13,24 @@ position returned by the preceding path.
 
 namespace Vive.Core.Reference.Ambient.Region
 
+/-- The scale in an address calculation can occur on either side. -/
+def product : Op → Op
+  | .bin .mul d (.lit k) (.reg i) => .bin .mul d (.reg i) (.lit k)
+  | op => op
+
+def canRetain : Rule → Bool
+  | .drop _ => true
+  | _ => false
+
 inductive Walk (d : Plan) (q : CheckedProc) : Nat → Facts → List Rule → Nat → Facts → Prop where
   | done (known : target ⊆ facts) : Walk d q pc facts [] pc target
+  | keep (read : canRetain r) (tail : Walk d q pc facts rs finish target) : Walk d q pc facts (r::rs) finish target
   | jump (hit : q.code[pc]? = some (.jump next)) (tail : Walk d q next facts rs finish target) :
       Walk d q pc facts rs finish target
   | alias {r : Rule} (always : ∀ pt : Point d, r.ready pt) (hit : q.code[pc]? = some (.step (r.op d) yes no))
       (known : r.needs d ⊆ facts) (place : (r.write d).1 < q.decl.slots.length)
       (tail : Walk d q yes (facts.put (r.write d)) rs finish target) : Walk d q pc facts rs finish target
-  | step {r : Rule} (hit : q.code[pc]? = some (.step (r.op d) yes no))
+  | step {r : Rule} (hit : q.code[pc]? = some (.step raw yes no)) (form : product raw = r.op d)
       (known : r.needs d ⊆ facts) (place : (r.write d).1 < q.decl.slots.length)
       (tail : Walk d q yes (facts.put (r.write d)) rs finish target) : Walk d q pc facts (r::rs) finish target
 
@@ -37,12 +47,19 @@ private def walk [DecidableEq Op] (d : Plan) (q : CheckedProc) (target : Facts) 
       | r::rs =>
         match item with
         | some (.step op yes no) => do
-          if op_ : op = r.op d then
+          if op_ : product op = r.op d then
             if ok : r.needs d ⊆ facts ∧ (r.write d).1 < q.decl.slots.length then
               let ⟨last,tail⟩ ← walk d q target fuel yes (facts.put (r.write d)) rs
-              return ⟨last,.step (op_ ▸ hit) ok.1 ok.2 tail⟩
+              return ⟨last,.step hit op_ ok.1 ok.2 tail⟩
+          if kept : canRetain r then
+            let ⟨last,tail⟩ ← walk d q target fuel pc facts rs
+            return ⟨last,.keep kept tail⟩
           match op with
           | .set dst (.reg src) =>
+            let row := Rule.aliasRow dst src
+            if ok : row.needs d ⊆ facts ∧ dst < q.decl.slots.length then
+              let ⟨last,tail⟩ ← walk d q target fuel yes (facts.put (row.write d)) (r::rs)
+              return ⟨last,.alias (r := row) (fun _ => True.intro) hit ok.1 ok.2 tail⟩
             let alias := Rule.alias dst src (src == d.counter)
             if ok : alias.needs d ⊆ facts ∧ dst < q.decl.slots.length then
               let ⟨last,tail⟩ ← walk d q target fuel yes (facts.put (alias.write d)) (r::rs)
@@ -51,7 +68,8 @@ private def walk [DecidableEq Op] (d : Plan) (q : CheckedProc) (target : Facts) 
           | _ => none
         | _ => none
 
-def route [DecidableEq Op] (d : Plan) (q : CheckedProc) (target : Facts) := walk d q target (q.code.size+1)
+def route [DecidableEq Op] (d : Plan) (q : CheckedProc) (target : Facts) (pc : Nat) (before : Facts) (rs : List Rule) :=
+  walk d q target (q.code.size + rs.length + 1) pc before rs
 
 def Plan.test (d : Plan) : Op := .cmp .lt (.reg d.counter) (.reg d.limit)
 
@@ -63,6 +81,7 @@ def Plan.declared (d : Plan) (op : AmbientOp) : Prop := regional op ∧ Formula.
 
 def Plan.signature (d : Plan) := d.args.map fun
   | .view => (Ty.bytes,true)
+  | .edit => (.mutbytes,true)
   | .word => (.word,true)
   | .scalar => (.fp d.p,true)
   | .empty => (if d.typed then .fp d.p else .word,false)
@@ -72,7 +91,7 @@ def Plan.aligned (d : Plan) (q : CheckedProc) :=
   d.args[d.output]? = some .empty ∧ d.args.length ≤ d.next ∧ d.next < q.decl.slots.length ∧
   q.decl.locals[d.next-d.args.length]?.all (·.byteSource.isNone)
 
-structure Code (d : Plan) (p : Checked) (q : CheckedProc) where
+structure Cycle (d : Plan) (p : Checked) (q : CheckedProc) where
   head : Nat
   yes : Nat
   done : Nat
@@ -82,10 +101,7 @@ structure Code (d : Plan) (p : Checked) (q : CheckedProc) where
   op : AmbientOp
   cont : Nat
   refused : Nat
-  ret : Nat
-  aligned : d.aligned q
-  parameter : (d.limit,Atom.word d.limit) ∈ d.ports
-  begin_ : Walk d q 0 d.intro [.seed,.init] head d.invariant
+  parameter : (d.limit,Atom.word d.limit) ∈ d.context
   condition : q.code[head]? = some (.step d.test yes done)
   reads : Walk d q yes d.invariant d.read call d.request
   invoke : q.code[call]? = some (.step (.call key [] d.ids []) cont refused)
@@ -94,7 +110,14 @@ structure Code (d : Plan) (p : Checked) (q : CheckedProc) where
   meaning : d.declared op
   separate : d.next ∉ d.kept.map Prod.fst
   back : Walk d q cont d.response d.commit head (d.invariant .advance)
+
+structure Code (d : Plan) (p : Checked) (q : CheckedProc) extends Cycle d p q where
+  ret : Nat
+  aligned : d.aligned q
+  begin_ : Walk d q 0 d.intro [.seed,.init] head d.invariant
   write : Walk d q done d.invariant [.publish] ret d.observation
   finish : q.code[ret]? = some (.ret true)
+
+instance : CoeHead (Code d p q) (Cycle d p q) := ⟨Code.toCycle⟩
 
 end Vive.Core.Reference.Ambient.Region

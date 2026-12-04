@@ -526,6 +526,32 @@ the front count and lowers its length by exactly the back count.
 Both recovery and empty release have their stated outcomes at each
 prefix. [Session proof](../../proofs/lean/ViveProofs/Renderer/Compaction/Into/Session.lean)
 
+`renderedExchanges` lists each `buffer.exchange`, `array.exchange`,
+`buffer.swap`, `buffer.reverse_range` and `slots.exchange_field` in
+the selected ordinary workers. Try
+`./dev coverage core/tests/integration/linked_calls/exchange-owner.vive main`.
+For each service profile, the reader finds the emitted C function by
+its complete formal signature, locates the label and parses the whole
+statement. It checks the test, both continuations and each temporary
+and assignment against the Core operands and both type layouts.
+
+At that label, `execution` relates the parsed C transfer to `runOp`
+on the selected Core instruction. Every read of a moved leaf is
+initialized. Success produces the same residents and returned item,
+including owner identities and the fields of nested products. A swap
+of equal indices preserves the resident. Reversal performs exactly
+$\lfloor n/2\rfloor$ exchanges inside the requested interval. A sparse
+exchange preserves the occupancy mask. Only the destination leaves
+can change. Refusal retains the entire frame and heap. Both outcomes
+preserve the Core allocation and release history.
+
+The theorem starts with corresponding values, lengths and occupancies
+in valid typed homes. Backing extents fit `size_t`. Each index denotes
+its initial word until its final use. The sparse case reads
+`vv_slots_has` from the supplied runtime header. The host implements
+the modeled C pointer accesses, arithmetic and typed assignments.
+[Unit reader](../Vive/Compiler/Optimization/Exchange/Unit.lean) · [Entry assumptions](../../proofs/lean/ViveProofs/Renderer/Exchange/Bindings.lean) · [Execution theorem](../../proofs/lean/ViveProofs/Renderer/Exchange/Product.lean)
+
 `renderedVectorDrain` checks reversal, rotation and the seven drain
 methods in the selected C unit. For example, run
 `./dev coverage core/bench/vector-cursor-slice/workload.vive cursor_owner`.
@@ -533,6 +559,16 @@ The report lists each method present in that graph. The certificate ties
 the declared Core signature and its instruction body to the parsed C
 worker and its callees. Each exchange moves every declared leaf once,
 including the complete owner descriptor when receipts are enabled.
+
+For a private `vector_reverse`, C can omit the first comparison if
+every call from the selected root has ordered endpoints. The report
+then lists `sourceEntry` and `selectedEntry`. Each graph gets an
+independent interval proof. `ordered endpoints` gives `first ≤ stop`
+on every arrival, including sibling calls and arbitrary provider
+replies. `unreachable` means that this root has no path into the
+worker in that graph. The specialized result below applies to reached
+invocations. Try `./dev coverage core/bench/order-statistics/workload.vive words_run`.
+[Entry analysis](../Vive/Compiler/Rendered/Compaction/Drain/Ordered.lean) · [Specialized reversal](../../proofs/lean/ViveProofs/Renderer/Compaction/Drain/Ordered.lean)
 
 | Operation | C blocks | Result |
 | --- | --- | --- |

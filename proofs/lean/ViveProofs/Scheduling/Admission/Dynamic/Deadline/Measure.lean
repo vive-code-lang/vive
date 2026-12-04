@@ -32,14 +32,14 @@ def count (e : Session σ) (t : Task) (s : World × σ) (bits : Bits) (ticks : L
 
 abbrev clock (e : Session σ) := count e e.start e.initial
 
-private theorem value (r : count e t s bits ticks = some k) :
-    k ≤ ticks.length ∧ ∃ ys : List Nat, ∃ u z b, ys.length = k ∧ e.follows t s bits ys u z b ∧ phase u ≠ .live := by
+theorem trace (r : count e t s bits ticks = some k) :
+    k ≤ ticks.length ∧ ∃ u z b, e.follows t s bits (ticks.take k) u z b ∧ phase u ≠ .live := by
   induction ticks generalizing t s bits k with
   | nil =>
     simp only [count] at r
     split at r <;> try contradiction
     cases r
-    exact ⟨by simp,[],_,_,_,rfl,.nil,by assumption⟩
+    exact ⟨by simp,_,_,_,.nil,by assumption⟩
   | cons i ts ih =>
     rw [count.eq_def] at r
     split at r
@@ -49,10 +49,10 @@ private theorem value (r : count e t s bits ticks = some k) :
         obtain ⟨u,z⟩ := pair
         simp only [go] at r
         obtain ⟨n,rest,rfl⟩ := Option.map_eq_some.mp r
-        obtain ⟨le,ys,_,_,_,len,path_,last⟩ := ih rest
-        exact ⟨Nat.succ_le_succ le,i::ys,_,_,_,by simp [len],.cons go path_,last⟩
+        obtain ⟨le,_,_,_,path_,last⟩ := ih rest
+        exact ⟨Nat.succ_le_succ le,_,_,_,.cons go path_,last⟩
     · cases r
-      exact ⟨by simp,[],_,_,_,rfl,.nil,by assumption⟩
+      exact ⟨by simp,_,_,_,.nil,by assumption⟩
 
 private theorem early (run : e.follows t s bits xs u z r) (stop_ : phase u ≠ .live) (tail : List Nat) :
     ∃ j ≤ xs.length, count e t s bits (xs ++ tail) = some j := by
@@ -66,11 +66,26 @@ private theorem early (run : e.follows t s bits xs u z r) (stop_ : phase u ≠ .
       simp [count,live,step,read]
     · exact ⟨0,by simp,by rw [count.eq_def,if_neg live]⟩
 
+theorem reads : (clock e bits ticks).isSome ↔ Returns e bits ticks := by
+  constructor
+  · intro hit
+    obtain ⟨n,measure⟩ := Option.isSome_iff_exists.mp hit
+    obtain ⟨_,t,s,b,run,done⟩ := trace measure
+    refine ⟨t,s,b,?_,done⟩
+    cases t <;> try contradiction
+    rw [←List.take_append_drop n ticks]
+    exact run.append idle
+  · rintro ⟨_,_,_,run,done⟩
+    obtain ⟨j,_,go⟩ := early run done []
+    rw [List.append_nil] at go
+    exact Option.isSome_iff_exists.mpr ⟨j,go⟩
+
 variable (time : Limit e bits n rest)
 include time
 
 private theorem minimum (measure : clock e bits ticks = some k) : n ≤ k ∧ k ≤ ticks.length := by
-  obtain ⟨le,ys,_,_,_,size,go,stop_⟩ := value measure
+  obtain ⟨le,_,_,_,go,stop_⟩ := trace measure
+  have size : (ticks.take k).length = k := by simp [Nat.min_eq_left le]
   exact ⟨size ▸ time.lower ⟨_,_,_,go,stop_⟩,le⟩
 
 private theorem enough (le : n ≤ ticks.length) : clock e bits ticks = some n := by

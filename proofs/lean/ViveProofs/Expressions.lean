@@ -10,19 +10,38 @@ import ViveProofs.Expressions.Components
 import ViveProofs.Expressions.Resources
 import ViveProofs.Expressions.Results
 import ViveProofs.Expressions.Execution
-import ViveProofs.Expressions.Convergence
+import ViveProofs.Expressions.Classification
+import ViveProofs.Expressions.History
+import ViveProofs.Expressions.Behavior
 import ViveProofs.Expressions.Requests
 import ViveProofs.Expressions.Progress
 
 /-! VC-001, VC-002, VC-008, VC-015 and S-EXPR-001. Start with an authored
     statement body and the selected Core worker.
 
+    * `Behavior.Values.guarantee` and `Behavior.Owned.guarantee`
+      equate every observable behavior of an admitted source invocation
+      with that of its deployed worker. Finite observations carry their
+      complete native receipt history and world, including on refusal,
+      fault, blockage and a request before its reply. Infinite runs
+      carry their complete ordered receipts. There is always a common
+      maximal behavior, unique when the provider is single-valued.
+      The resource theorem checks that no suspended caller holds
+      resources to release on a fault.
     * `Expressions.Execution.selected_iff` compares individual
       lexical transitions with the results of the selected worker.
       `Lexical.SmallStep.Tick` enters a callee, unfolds a loop or
       continues a suspended expression. `SmallStep.finite` proves
       agreement with the fuelled source evaluator at completion.
       `SmallStep.Diverges` requires one infinite path of transitions.
+    * `History.compiled_iff` equates the entire ordered sequence of
+      native operations on a divergent invocation. Each receipt holds
+      the leaf, prepared slots, memory, reply and surrounding host
+      states. `History.forward` and `backward` match individual infinite
+      runs. Their common history is a finite list followed by silence
+      or an infinite stream. `History.replacement` replays that history
+      on another certified deployment exactly when its provider admits
+      the recorded calls.
     * `Expressions.Results.Certificate.source` proves the declared
       nominal result domain directly from the source program. The
       lexical proof checks assignments, scopes, loop transfers,
@@ -35,11 +54,24 @@ import ViveProofs.Expressions.Progress
       worker and the corresponding deployment assumptions.
     * `Convergence.certify` checks a call order over the lexical
       declarations. Counted loops consume the saved cursor's finite
-      range after each continuing iteration. `Convergence.Ranked.finite`
+      range after each continuing iteration. The rank checks cover
+      interval narrowing, updates to mutable cursors, and labelled
+      loops. When the cursor depends on a call, `Termination.Contracts`
+      checks the supplied lexical definitions against postconditions.
+      The UTF-8 scan uses a packed window that always consumes a
+      positive count within the remaining input on success.
+      `Convergence.Ranked.finite`
       excludes every infinite path under arbitrary grants and partial
       providers. `total` gives a result for admitted inputs with
       responsive providers. `stable` gives an instruction budget after
       which the closed reference worker always returns the same result.
+    * `Classification.predict` computes a proof of the exact result
+      or divergence for a pure lexical invocation. Revisiting a loop
+      state witnesses an infinite path. `classify` checks every input
+      in a proposed finite table against its declared domain.
+      `Complete.compiled` transfers the table to the selected worker.
+      A `Counterexample` includes a well-typed packet on which the
+      source and compiled executions both diverge.
     * `Expressions.Resources.source_iff` and `files_iff` cover
       ownership, grants and host records. `Text.program` interprets
       typed declarations under their original names. For calls to

@@ -27,11 +27,11 @@ def layout (ds : List String) : Layout :=
   let cat := Service.Body.Parser.catalog ds
   {Callback.Workers.layout ds with aggregates := some (cat.types.filterMap aggregate)}
 
-private def mode : Tokens → Option (Mode × Tokens)
+private def mode (layout : Layout) : Tokens → Option (Mode × Tokens)
   | .name ty :: rest => do
     let t : Shape ← match ty with
       | "uint64_t" => some .word
-      | "vv_buffer" => some .buffer
+      | "vv_buffer" => layout.shape "vv_buffer"
       | _ => none
     if let .symbol "*" :: ts := rest then return (⟨t,true⟩,ts)
     return (⟨t,false⟩,rest)
@@ -54,7 +54,7 @@ def adapter (l : Layout) (ds : List String) (text : String) : Option Code := do
   let modes ← Callback.Workers.modes l r.params
   let vars ← Callback.Workers.allocate l 0 (r.params ++ r.locals)
   let args ← r.args.mapM (Callback.Workers.actual vars)
-  let proto ← Scalar.Foreign.declarationWith mode ds r.symbol
+  let proto ← Scalar.Foreign.declarationWith (mode l) ds r.symbol
   guard (args.map (·.mode) == proto && Callback.Workers.separate args)
   guard (args.all fun a => a.mode.pointer == decide (a.start ≥ Callback.Workers.width modes))
   let (a,b) ← Scalar.Foreign.Parser.exits (r.params.map variable_) r.args r.status r.rest

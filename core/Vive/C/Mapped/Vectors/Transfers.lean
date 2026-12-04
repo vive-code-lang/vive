@@ -39,13 +39,13 @@ private def Guard.branch (h : Guard) (t : Test) (i : Nat) : Option (Option Strin
   | none => some none
   | some (tested,no) => if tested = (t,i) then some (some no) else none
 
-def cells (vs : Vars) (ts : Tokens) : Option (Nat × Tokens) := do
-  let ts ← consume "((uint64_t *)" ts
+def cells (vs : Vars) (ts : Tokens) (item : String := "uint64_t") : Option (Nat × Tokens) := do
+  let ts ← consume ("((" ++ item ++ " *)") ts
   let (i,ts) ← part vs "data" ts
   return (i,← consume ")[" ts)
 
-private def put (vs : Vars) (h : Guard) (ts : Tokens) : Option (Operation × Tokens) := do
-  let (i,ts) ← cells vs ts
+private def put (item : String) (vs : Vars) (h : Guard) (ts : Tokens) : Option (Operation × Tokens) := do
+  let (i,ts) ← cells vs ts item
   let (j,ts) ← part vs "len" ts
   let ts ← consume "++] =" ts
   let (p,.symbol ";" :: ts) ← place ts | none
@@ -53,9 +53,9 @@ private def put (vs : Vars) (h : Guard) (ts : Tokens) : Option (Operation × Tok
   let (y,ts) ← jump ts
   return (.put i (← vs.id? p) y (← h.branch .available i),ts)
 
-private def take (vs : Vars) (h : Guard) (ts : Tokens) : Option (Operation × Tokens) := do
+private def take (item : String) (vs : Vars) (h : Guard) (ts : Tokens) : Option (Operation × Tokens) := do
   let (p,.symbol "=" :: ts) ← place ts | none
-  let (i,.symbol "--" :: ts) ← cells vs ts | none
+  let (i,.symbol "--" :: ts) ← cells vs ts item | none
   let (j,ts) ← part vs "len" ts
   guard (i = j)
   let (y,ts) ← jump (← consume "];" ts)
@@ -68,8 +68,8 @@ private def empty (vs : Vars) (h : Guard) (ts : Tokens) : Option (Operation × T
   let (y,ts) ← jump (← consume ");" ts)
   return (.releaseEmpty i y (← h.branch .empty i),ts)
 
-def transfer (vs : Vars) (ts : Tokens) : Option (Operation × Tokens) := do
+def transfer (vs : Vars) (ts : Tokens) (item : String := "uint64_t") : Option (Operation × Tokens) := do
   let (h,ts) ← failure vs ts
-  put vs h ts <|> take vs h ts <|> empty vs h ts
+  put item vs h ts <|> take item vs h ts <|> empty vs h ts
 
 end Vive.C.Mapped.Vectors.Parser

@@ -1,0 +1,124 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Execution.Domains.State
+import Vive.Core.Reference.ObjectCodec.Declarations
+
+/-! The typed object reader accepts only bytes encoding valid values at every scalar leaf of the declared C layout. -/
+namespace ViveProofs.Execution.Domains
+open Vive.Core Reference Typing
+open ViveProofs.Arithmetic (Representable InRange range_of_contains)
+
+open FrameOccupancy.Composition (layout)
+open ObjectCodec (parts unpacked decode_parts paired)
+
+private theorem one (read : readObject (.scalar t) data base = some v) : Valid rs t v := by
+  rw [ObjectCodec.read_scalar] at read
+  obtain ⟨b,scalar,_⟩ := ObjectCodec.canonical read
+  cases scalar with
+  | boolean ok =>
+    apply Valid.boolean
+    have bound := UInt64.le_iff_toNat_le.mp ok
+    change _ ≤ 1 at bound
+    by_cases eq : b.toNat = 0
+    · exact .inl (congrArg Value.word (UInt64.toNat_inj.mp eq))
+    have eq : b.toNat = 1 := by omega
+    exact .inr (congrArg Value.word (UInt64.toNat_inj.mp eq))
+  | fp => exact Valid.plain rfl
+  | int type_ _ _ domain =>
+    cases t <;> first | contradiction | exact Valid.plain rfl | skip
+    cases Option.some.inj type_
+    exact Valid.integer (fun _ => ⟨_,domain,rfl⟩)
+
+theorem decoded (ok : ObjectShape.describes rs obj t) (read : readObject obj data base = some v) : Valid rs t v := by
+  have made := ObjectCodec.generated ok
+  rw [ObjectShape.describes.eq_def] at ok
+  split at ok <;> try contradiction
+  · obtain ⟨eq,_⟩ := Bool.and_eq_true_iff.mp ok
+    cases eq_of_beq eq
+    exact one read
+  · rename_i n element m ty
+    obtain ⟨size,child⟩ := Bool.and_eq_true_iff.mp ok
+    cases eq_of_beq size
+    rw [decode_parts (by rfl)] at read
+    obtain ⟨values,rows,rfl⟩ := Option.map_eq_some.mp read
+    obtain ⟨width,each⟩ := unpacked.mp rows
+    refine Valid.array ?_ (by simpa [parts] using width)
+    intro v hit
+    obtain ⟨i,idx⟩ := List.mem_iff_getElem?.mp hit
+    have bound : i < (parts (.array n element)).length := by rw [←width]; exact (List.getElem?_eq_some_iff.mp idx).1
+    have part := getElem?_pos (parts (.array n element)) i bound
+    simp only [parts,List.getElem_map,List.getElem_range] at part
+    exact decoded child (each _ _ _ (paired.mpr ⟨i,part,idx⟩))
+  · rename_i align fs name args
+    cases found : rs.find? (·.name == name) <;> simp only [found,Option.any_none,Option.any_some] at ok
+    · contradiction
+    rename_i r
+    simp only [Bool.and_eq_true,Bool.not_eq_true',beq_iff_eq] at ok
+    obtain ⟨⟨⟨⟨⟨_,owned⟩,empty⟩,_⟩,size⟩,_⟩ := ok
+    rw [decode_parts (by rfl)] at read
+    obtain ⟨values,rows,rfl⟩ := Option.map_eq_some.mp read
+    obtain ⟨width,each⟩ := unpacked.mp rows
+    refine .mk True.intro ?_
+    simp only [layout,found,owned,empty,Bool.false_eq_true,↓reduceIte]
+    refine .product ?_ ?_
+    · rw [width,←size]; simp [parts,ObjectShape.product_offsets]
+    intro t v hit
+    obtain ⟨i,f,idx⟩ := paired.mp hit
+    rw [List.getElem?_map] at f
+    obtain ⟨field,mem,rfl⟩ := Option.map_eq_some.mp f
+    obtain ⟨generated,part⟩ := ObjectCodec.field found made mem
+    exact decoded (ObjectShape.ofType_describes generated) (each _ _ _ (paired.mpr ⟨i,part,idx⟩))
+termination_by sizeOf obj
+decreasing_by
+  · simp_all; omega
+  · have smaller := ObjectCodec.smaller (List.mem_of_getElem? part)
+    subst obj
+    exact smaller
+
+variable {g : Env}
+
+theorem State.objects (h : State g s) (shape : Typing.Object g op)
+    (run : runOp policy s m (.object op) = .ok out) : Values g.records g.slots out.slots := by
+  cases op
+  case read =>
+    obtain ⟨_,_,next⟩ := Result.bind_ok run
+    obtain ⟨_,_,done⟩ := Result.bind_ok next
+    dsimp only at done
+    split at done <;> try (cases done; exact h.values)
+    split at done <;> cases done <;> try exact h.values
+    exact h.values.put (decoded shape.2.2 (by assumption))
+  case fill d src n =>
+    obtain ⟨v,held,done⟩ := Result.bind_ok run
+    cases done
+    apply h.values.put
+    rw [show g.ty d = .array n (g.ty src) from shape]
+    exact Valid.array (by simp [h.read held]) (by simp)
+  case restore a v n t edit =>
+    obtain ⟨_,_,_,saved⟩ := ArrayLoan.restored run
+    cases edit
+    · rw [show out.slots = s from saved]; exact h.values
+    obtain ⟨_,_,_,read,slots⟩ := saved
+    rw [slots]
+    apply h.values.put
+    rw [Ty.arrayLoan_exclusive shape.1 shape.2.symm]
+    apply decoded _ read
+    have good := (Ty.arrayLoan_spec shape.1).2.2
+    simp [ObjectShape.describes]
+    rw [ObjectShape.bytePlain.eq_def] at good
+    cases t <;> first | rfl | contradiction
+  case write d _ _ _ | lend d _ _ _ | view d _ _ _ _ | project d _ _ _ =>
+    have bare : relevant g.records (g.ty d) = false := by
+      first
+      | rw [shape.1]; rfl
+      | have kind := (Ty.arrayLoan_spec shape).2.1
+        cases ty : g.ty d <;> rw [ty] at kind <;> first | rfl | contradiction
+      | have kind := shape.1
+        cases ty : g.ty d <;> rw [ty] at kind <;> first | rfl | contradiction
+    apply h.values.outside
+    intro i tracked
+    apply Reference.object_frame run
+    change i ≠ d
+    rintro rfl
+    rw [bare] at tracked
+    contradiction
+
+end ViveProofs.Execution.Domains

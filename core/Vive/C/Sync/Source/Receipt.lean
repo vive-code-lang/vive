@@ -24,25 +24,39 @@ theorem Plan.begins (pl : Plan q config seed) (x : Input) (banks : Array System.
   rw [Entry.ungranted _ pl.ungranted]
   exact ⟨_,rfl,Segments.Cursor.begins (args := #[.vacant]) pl.vacant (env x)⟩
 
-def Receipt (lib : Installed text) (e : Choices) (p : Core.Checked) (cfg : Segments.Options) (policy : Core.RunPolicy)
+def Delivered (lib : Installed text) (e : Choices) (p : Core.Checked) (cfg : Segments.Options) (policy : Core.RunPolicy)
+    (t : Scheduler.Task) (w : World) (h : State) (ticks : List Nat) (admit : Permit)
+    (success : Bool) (outputs : Slots → Prop) (log : List Note) (table : Atomic.Heap) :=
+  ∃ slots banks world last, Hosted.run (driver lib e) p cfg policy t (w,h) ticks admit =
+      .ok (.returned (.returned success slots) noGrants banks,world,last) ∧
+    world.memory = w.memory ∧ outputs slots ∧ Events lib e h log last ∧ last.words = table
+
+theorem Delivered.prepend (path : Hosted.run (driver lib e) p cfg policy t (w,h) xs admit = .ok (u,v,k))
+    (mem : v.memory = w.memory) (pre : Events lib e h items k)
+    (answer : Delivered lib e p cfg policy u v k ys admit success outputs log table) :
+    Delivered lib e p cfg policy t w h (xs++ys) admit success outputs (items++log) table := by
+  obtain ⟨s,b,world,last,got,m,val,hist,end_⟩ := answer
+  exact ⟨s,b,world,last,Segments.followed path got,m.trans mem,val,pre.append hist,end_⟩
+
+theorem Delivered.step (path : Hosted.step (driver lib e) p cfg policy i (w,h) t (admit i) = .ok (u,v,h))
+    (mem : v.memory = w.memory) (answer : Delivered lib e p cfg policy u v h ys admit success outputs log table) :
+    Delivered lib e p cfg policy t w h (i::ys) admit success outputs log table := by
+  have pre : Hosted.run (driver lib e) p cfg policy t (w,h) [i] admit = .ok (u,v,h) := by simp [Hosted.run,path,bind,Except.bind]
+  exact answer.prepend pre mem .nil
+
+abbrev Receipt (lib : Installed text) (e : Choices) (p : Core.Checked) (cfg : Segments.Options) (policy : Core.RunPolicy)
     (t : Scheduler.Task) (w : World) (h : State) (ticks : List Nat) (admit : Permit)
     (result : Option UInt64) (log : List Note) (table : Atomic.Heap) :=
-  ∃ slots banks world last, Hosted.run (driver lib e) p cfg policy t (w,h) ticks admit =
-      .ok (.returned (.returned result.isSome slots) noGrants banks,world,last) ∧
-    world.memory = w.memory ∧ slots[0]? = some (result.map Value.word) ∧ Events lib e h log last ∧ last.words = table
+  Delivered lib e p cfg policy t w h ticks admit result.isSome (fun slots => slots[0]? = some (result.map Value.word)) log table
 
 theorem Receipt.prepend (path : Hosted.run (driver lib e) p cfg policy t (w,h) xs admit = .ok (u,v,k))
     (mem : v.memory = w.memory) (pre : Events lib e h items k)
     (answer : Receipt lib e p cfg policy u v k ys admit out log table) :
-    Receipt lib e p cfg policy t w h (xs++ys) admit out (items++log) table := by
-  obtain ⟨s,b,world,last,got,m,val,hist,end_⟩ := answer
-  exact ⟨s,b,world,last,Segments.followed path got,m.trans mem,val,pre.append hist,end_⟩
+    Receipt lib e p cfg policy t w h (xs++ys) admit out (items++log) table := Delivered.prepend path mem pre answer
 
 theorem Receipt.step (path : Hosted.step (driver lib e) p cfg policy i (w,h) t (admit i) = .ok (u,v,h))
     (mem : v.memory = w.memory) (answer : Receipt lib e p cfg policy u v h ys admit out log table) :
-    Receipt lib e p cfg policy t w h (i::ys) admit out log table := by
-  have pre : Hosted.run (driver lib e) p cfg policy t (w,h) [i] admit = .ok (u,v,h) := by simp [Hosted.run,path,bind,Except.bind]
-  exact answer.prepend pre mem .nil
+    Receipt lib e p cfg policy t w h (i::ys) admit out log table := Delivered.step path mem answer
 
 private theorem output {head : Head p} (tag : published val head) (seen : head.at (env x) t) :
     ∃ slots banks, t = Scheduler.Task.returned (.returned val.isSome slots) noGrants banks ∧

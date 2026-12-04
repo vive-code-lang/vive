@@ -21,15 +21,21 @@ private def invocation (area index : String) (ts : Tokens) : Option (Call × Tok
   let ts ← consume ("*)" ++ area ++ ".data)[" ++ index ++ "]));") ts
   return (⟨callee,cast⟩,ts)
 
-private def vector (ts : Tokens) : Option (Call × Tokens) := do
+def bufferLoop (ts : Tokens) : Option (Call × Tokens) := do
   let ts ← consume "while (p->len) {" ts
   let (visit,ts) ← invocation "(*p)" "--p->len" ts
   return (visit,← consume "}" ts)
 
-private def sparse (ts : Tokens) : Option (Call × Tokens) := do
-  let ts ← consume "if (p->len) { for (size_t i = p->cap; i-- > 0;) if (p->used[i]) {" ts
+private def occupied (predicate : String) (ts : Tokens) : Option (Call × Tokens) := do
+  let ts ← consume ("if (p->len) { for (size_t i = p->cap; i-- > 0;) if (" ++ predicate ++ ") {") ts
   let (visit,ts) ← invocation "(*p)" "i" ts
   return (visit,← consume "} }" ts)
+
+def slotsLoop := occupied "p->used[i]"
+
+def runsLoop (ts : Tokens) : Option (Call × Tokens) := do
+  let (visit,tail) ← occupied "vv_slots_has_runs(p, i)" ts
+  return (visit,← consume "vv_slots_free(p);" tail)
 
 private def cursor (ts : Tokens) : Option (Call × Tokens) := do
   let ts ← consume "for (size_t i = p->storage.len; i-- > p->read;) {" ts
@@ -46,9 +52,11 @@ def Kind.finish : Kind → String
 
 def cellFree (ptr : String) := "vv_buffer_free(&(vv_buffer){" ++ ptr ++ ",1,1});"
 
+def cellVisit := invocation "(*p)" "0"
+
 def cell (ts : Tokens) : Option (Option Call × Tokens) := do
   if let some tail := consume (cellFree "p->data") ts then return (none,tail)
-  let (call,ts) ← invocation "(*p)" "0" ts
+  let (call,ts) ← cellVisit ts
   return (some call,← consume (cellFree "p->data") ts)
 
 def storage (ts : Tokens) : Option (Kind × Option Call × Tokens) :=
@@ -56,8 +64,8 @@ def storage (ts : Tokens) : Option (Kind × Option Call × Tokens) :=
     let (visit,rest) ← parse ts
     pure (k,some visit,← consume k.finish rest)
   match ts with
-  | .name "while" :: _ => checked .buffer vector
-  | .name "if" :: _ => checked .slots sparse
+  | .name "while" :: _ => checked .buffer bufferLoop
+  | .name "if" :: _ => checked .slots slotsLoop
   | .name "for" :: _ => checked .compact cursor
   | .name "vv_buffer_free" :: _ =>
     if let some rest := consume Kind.buffer.finish ts then some (.buffer,none,rest)

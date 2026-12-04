@@ -29,13 +29,7 @@ structure Contract where
 
 def contract (calls : Callables) (site : Source.Line) (name : String) : Except String Contract := do
   let find := fun member => calls.find? (name ++ "_" ++ member)
-  -- Resolve candidates through find? so package aliases obey the same
-  -- visibility rules as an ordinary procedure call.
-  let some first := (calls.own.toList ++ calls.shared.toList).findSome? (fun (_,c) => do
-    let id ← c.frame.member
-    let candidate ← find id.name
-    guard (candidate.frame.member.any (·.name == id.name))
-    return candidate) | site.problem s!"unknown interface '{name}'"
+  let some first := calls.firstMember? name | site.problem s!"unknown interface '{name}'"
   let group := first.frame.member.get!
   let members := group.siblings
   let methods ← members.mapM fun member => do
@@ -49,7 +43,7 @@ def contract (calls : Callables) (site : Source.Line) (name : String) : Except S
     local alias used by an implementation or one of its clients. -/
 def index (calls : Callables) (entries : Associations) (shared : Associations) : Except String Associations := do
   let mut shared := shared
-  for (key,types) in entries do
+  for (key,types) in entries.entries do
     if let .group name receiver := key then
       let c ← contract calls default name
       for (_,method) in c.methods do

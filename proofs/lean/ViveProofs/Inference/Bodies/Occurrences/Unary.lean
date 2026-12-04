@@ -30,7 +30,7 @@ private theorem tail (ok : Parser.Reads (unaryAction t e i) q j z) (σ) : j = i 
     obtain ⟨eq,n⟩ := note end_ σ
     exact ⟨eq,(needed op σ).then n⟩
 
-theorem unary (inner : Reader allowed e) : Core allowed (.unary t e) := by
+theorem unary (inner : Reader plan e) : Core plan (.unary t e) := by
   intro q i v z ctx slot ok σ m
   have same : expressionCore (.unary t e) i = expression (.unary t e) := by
     rw [expression_none,expressionCore.eq_def,expressionCore.eq_def]

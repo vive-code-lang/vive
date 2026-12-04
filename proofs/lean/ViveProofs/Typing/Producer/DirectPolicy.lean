@@ -149,7 +149,6 @@ theorem check_policy_direct {n : Notes} (checked : Vive.Core.check raw = .ok p) 
 
 theorem check_certified_policy (checked : Vive.Core.check raw = .ok p) (mono : Reference.Typed.Monomorphic p)
     (methods : p.methods = []) (external : Requirements.External p)
-    (sites : ∀ q ∈ p.procs, body q → Storage p q)
     (entry : p.findProc? root = some q) (impl : body q) :
     (∃ n, WellTyped p root n) ∧ (certify p root).isOk := by
   let plan := CallFrame.infer p
@@ -158,12 +157,12 @@ theorem check_certified_policy (checked : Vive.Core.check raw = .ok p) (mono : R
   obtain ⟨_,src⟩ := check_bodies checked
   have uses_ := produced_primitives src plan
   cases run : Requirements.needsInference p with
-  | true => exact check_certified_active checked mono plain run external (fun d m b => (sites d m b).inspected) entry impl
+  | true => exact check_certified_active checked mono plain run external entry impl
   | false =>
     have had := check_published checked
     have nominal := admitted_nominal checked
     have bodies : Bodies p plan := fun d m b => had.recognized m b
-      ⟨(sites _ m b).inspected,.inr (.inr ⟨header d m,nominal.fields⟩),direct_positions checked run external uses_ m b⟩
+      ⟨FramePolicy.inferred p d,.inr (.inr ⟨header d m,nominal.fields⟩),direct_positions checked run external uses_ m b⟩
     obtain ⟨table,ctx⟩ := bodies.contexts
     let seed : Notes := {plan,frames := table}
     obtain ⟨s,ran⟩ := Faults.terminates p seed

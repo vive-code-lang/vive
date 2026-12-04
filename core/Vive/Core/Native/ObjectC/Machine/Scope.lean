@@ -11,6 +11,13 @@ open C.Scalar (Place)
 
 abbrev wide := Storage.integer IntDomain.word.rep
 
+abbrev half := Storage.integer {signed := false,width := .u32}
+
+/-- A logical word may use a 32-bit unsigned local. Its reads and
+    writes must then satisfy the narrower representation invariant. -/
+def representedAs (k : Storage) (name : String) :=
+  if k = wide ∧ name = "uint32_t" then half else k
+
 inductive Kind where
   | number (kind : Storage)
   | view (width : Nat)
@@ -92,6 +99,7 @@ def Scope.kind (s : Scope) (i : Nat) :=
       else if s.incoming i then Kind.section t else Kind.slice t
     | .reference t =>
       if s.sources[i]?.join.any s.incoming then Kind.element t else Kind.reference t
+    | .number k => Kind.number (representedAs k (((s.vars[i]?).map Variable.ty).getD ""))
     | k => k
   else .other
 
@@ -133,6 +141,16 @@ def Scope.address (s : Scope) (i : Nat) := (s.home i).filter fun _ => decide (s.
 
 def Scope.homes (s : Scope) : Homes := ⟨s.home,fun _ => false⟩
 def Scope.words (s : Scope) : Homes := ⟨s.address,fun _ => false⟩
+
+def Scope.mixedAddress (s : Scope) (i : Nat) :=
+  if s.cell half i then s.home i else s.address i
+
+def Scope.mixedWords (s : Scope) : Homes := ⟨s.mixedAddress,fun i => decide (s.cell half i)⟩
+
+def Scope.destination (s : Scope) (i : Nat) (layout : ByteLayout) :=
+  if s.cell half i then
+    if layout.maxValue.toNat < 2^32 then s.home i else none
+  else s.address i
 
 def Scope.word (s : Scope) : Arg → Prop
   | .lit _ => True

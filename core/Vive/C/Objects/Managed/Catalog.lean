@@ -27,6 +27,7 @@ def declaration (profile : Profile) (text : String) : Option String := do
 def source (u : TranslationUnit) (profile : Profile) : Service.Body.Parser.Selection :=
   ⟨profile.observe,u.declarations.filterMap (declaration profile),u.definitions.filterMap (Service.Body.Parser.original profile)⟩
 
-def parse (u : TranslationUnit) (profile : Profile) : Definitions := Service.Body.Parser.compile u (source u profile)
+def parse (u : TranslationUnit) (profile : Profile) : Definitions :=
+  Service.Body.Parser.compileWith u (source u profile) (typed := true)
 
 end Vive.C.Objects.Managed

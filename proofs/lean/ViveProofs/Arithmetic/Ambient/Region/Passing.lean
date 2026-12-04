@@ -20,7 +20,7 @@ open Vive.Core.Reference.Ambient.Formula (packed frame resultSlots)
 open Vive.IEEE.Ambient (bits wordBits)
 variable {d : Plan} {pt : Point d} {s : Slots}
 
-abbrev sources (d : Plan) := d.accumulator :: d.lanes.map Lane.value
+abbrev sources (d : Plan) := d.accumulator :: (d.lanes.map Lane.value ++ d.captured)
 
 private theorem slots (p : IEEE.Precision) (xs : List UInt64) :
     packed (xs.map fun _ => .fp p) xs = xs.map (fun n => some (.fp p (bits p n))) := by
@@ -37,7 +37,7 @@ theorem get {α : Type} [Inhabited α] {xs : Array α} {i : Nat} {value : α} (h
 
 private theorem pending (h : Holds pt s d.request) (r : Lane) (used : r ∈ d.lanes) :
     s[r.value]! = some (.fp d.p (bits d.p (r.word pt.x pt.i.toNat))) := by
-  have mem : (r.value,Atom.sample r) ∈ d.pending := List.mem_map.mpr ⟨r,used,rfl⟩
+  have mem : (r.value,Atom.sample r) ∈ d.pending := List.mem_append_left _ (List.mem_map.mpr ⟨r,used,rfl⟩)
   exact get (h (r.value,.sample r) (by simp [Plan.request,Plan.kept,mem]))
 
 theorem requests (h : Holds pt s d.request) :
@@ -45,8 +45,13 @@ theorem requests (h : Holds pt s d.request) :
   rw [input_ports pt,slots]
   have sum_ := get (h (d.accumulator,.sum) (.head _))
   simp only [wires,sources,List.map_cons,sum_,Atom.eval,bits_word,List.cons.injEq,true_and]
-  simp only [Plan.samples,List.map_map,Function.comp_def]
-  exact List.map_congr_left (fun r hr => (pending h r hr).symm)
+  have capture i (hi : i ∈ d.captured) : s[i]! = some (.fp d.p (bits d.p (pt.x.words i))) := by
+    have use_ : (i,Atom.scalar i) ∈ d.pending := List.mem_append_right _ (List.mem_map.mpr ⟨i,hi,rfl⟩)
+    exact get (h (i,.scalar i) (by simp [Plan.request,Plan.kept,use_]))
+  simp only [Plan.samples,List.map_append,List.map_map,Function.comp_def,bits_word]
+  have left := List.map_congr_left (fun r hr => (pending h r hr).symm)
+  have right := List.map_congr_left (fun i hi => (capture i hi).symm)
+  rw [left,right]
 
 theorem sent (h : Holds pt s d.request) : SlotTransfer.actuals s d.ids = frame d.operation (wires pt) none := by
   have blank : s[d.next]! = none := get (h (d.next,.vacant) (.tail _ (.head _)))

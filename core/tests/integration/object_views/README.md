@@ -17,8 +17,12 @@ For a byte parent, `first` is a **byte offset** and `count` is an **element coun
 
 Use [`byte_view<T>` or `byte_view_mut<T>`](../../../std/byte_views.vive)
 to borrow an entire region of complete native objects. For example,
-`rows = byte_view_mut<FrameRow>(data)?` in [`snapshot`](access.vive)
-needs no handwritten element size. A partial last row refuses.
+[`snapshot`](access.vive) calls `set_sample(byte_view_mut(data)?, i)?`.
+The first parameter of `set_sample` is a `mutview<FrameRow>`, so the
+inner call can infer `FrameRow`. A partial last row refuses. When
+specializing a generic view changes its `stride` literal, the
+[source reader](../../../Vive/Compiler/Correspondence/Selection.lean)
+checks the original query, the destination and both element layouts.
 
 With a `view<T>` or `mutview<T>` parent, `view.open` takes both `first`
 and `count` in **elements of T**. A fresh Surface local inherits the

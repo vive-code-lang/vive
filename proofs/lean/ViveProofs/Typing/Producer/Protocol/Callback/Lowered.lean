@@ -23,14 +23,14 @@ theorem mapped (ok : claim.Holds d) (args locals : Slot → Slot)
 private theorem worker (ok : claim.Holds d) (leaf : d.nativeLeaf = none) (target : q.nativeLeaf = d.nativeLeaf)
     (cb : q.callback = d.callback) (mode : q.foreignMode = d.foreignMode) (ordinary : q.isMethod = false) :
     claim.Holds q :=
-  move ok (fun prov _ => cb.trans (prov leaf))
+  move ok (fun prov _ => cb.trans (prov (local_ leaf)))
     (fun h => Authored.local_ (target.trans leaf) ordinary (by rw [mode,h.not_transport leaf]))
 
 private theorem modified (ok : claim.Holds d) (leaf : d.nativeLeaf = none) (target : q.nativeLeaf = d.nativeLeaf)
     (cb : q.callback = d.callback) (mode : q.foreignMode = d.foreignMode) (method : q.isMethod = d.isMethod)
     (fresh : Clear d.args → Clear d.locals → Clear q.args ∧ Clear q.locals) :
     claim.Holds q := by
-  refine move ok (fun p _ => cb.trans (p leaf)) (fun h => ⟨by rw [target]; exact h.1,?_,?_⟩)
+  refine move ok (fun p _ => cb.trans (p (local_ leaf))) (fun h => ⟨by rw [target]; exact h.1,?_,?_⟩)
   · intro ext
     rw [target,method] at ext
     obtain ⟨args,locals⟩ := h.2.1 ext

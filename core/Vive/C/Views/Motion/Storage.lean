@@ -20,7 +20,7 @@ def place (scope : String) (i : Nat) := Place.name s!"{scope}_motion_word_{i}"
 def address (vars : Vars) (p : Place) :=
   match ordinal p with
   | some i => vars.length + i
-  | none => (word? vars p).getD vars.length
+  | none => (number? vars p).getD vars.length
 
 /-- The arithmetic in a motion preheader reads declared uint64_t
     objects. The local objects occupy the tail of the activation. -/

@@ -24,6 +24,18 @@ theorem Check.requireState_iff : requireState d s i want = .ok () ↔ s[i]!.pres
   unfold requireState
   split <;> simp_all [pure,Except.pure]
 
+/-- A matched position can name a descriptor projected from another
+    product. Opening the position requires that descriptor in its
+    active slot, even when the enclosing product has been rejoined. -/
+def Check.readOpening (d : Proc) (s : Live) (i : Nat) : Result Unit := do
+  requireState d s i true
+  if let .loan roots := s[i]! then
+    roots.roots.forM fun parent => requireState d s parent true
+
+theorem Check.readOpening_source (ok : readOpening d s i = .ok u) : requireState d s i true = .ok () := by
+  obtain ⟨_,yes,_⟩ := Result.bind_ok ok
+  exact yes
+
 def Check.newValue (d : Proc) (slot : Nat → Slot) (s : Live) (i : Nat) : Result Unit := do
   unless (slot i).canForget do requireState d s i false
 
@@ -212,6 +224,7 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
       unless ChildLoans.allows s i bounds do
         throw (conflict i (ChildLoans.conflicts i bounds))
   let need := fun i => do read i; available i
+  let openValue := fun i => do readOpening d s i; available i
   let word := readWord d slot s
   let fresh := fun i => do available i; newValue d slot s i
   -- A failed primitive leaves every slot untouched; calls use the declared error exit.
@@ -315,7 +328,7 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
     read src; fields.forM fresh
     fields.foldlM (init := s) fun live i => do return live.set! i (← borrowState d s i src)
   | .caseOf src _ fields false => unchanged do
-    need src; fields.forM fresh
+    openValue src; fields.forM fresh
     let mut opened := mark s src false
     for i in fields do
       let f := slot i
@@ -390,9 +403,9 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
   | .unpack src fields => unchanged do
     let inplace := partition (slot) src fields
     if inplace then
-      read src; fields.forM (newValue d slot s)
+      readOpening d s src; fields.forM (newValue d slot s)
     else
-      need src; fields.forM fresh
+      openValue src; fields.forM fresh
     let opened ← openPayload scope s src fields inplace
     openPositions scope s opened src fields
   | .alloc dst n | .init dst n | .sinit dst n => unchanged do fresh dst; word n; pure (mark s dst true)
@@ -426,7 +439,8 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
   | .len dst buf | .capacity dst buf | .slen dst buf | .scap dst buf => unchanged do
     fresh dst; read buf; pure (mark s dst true)
   | .put buf elem | .compactKeep buf elem => unchanged do need buf; need elem; pure (mark s elem false)
-  | .take buf elem | .compactNext buf elem | .compactNextBack buf elem => unchanged do need buf; requireState d s elem false; pure (mark s elem true)
+  | .take buf elem | .compactNext buf elem | .compactNextBack buf elem => unchanged do
+    need buf; available elem; requireState d s elem false; pure (mark s elem true)
   | .cellNew dst src | .cellTake src dst => unchanged do
     need src
     fresh dst
@@ -447,7 +461,7 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
   | .shas cells idx => unchanged do read cells; word idx; pure s
   | .sput cells idx elem => unchanged do need cells; word idx; need elem; pure (mark s elem false)
   | .stake cells idx elem => unchanged do
-    need cells; word idx; requireState d s elem false; pure (mark s elem true)
+    need cells; word idx; available elem; requireState d s elem false; pure (mark s elem true)
   | .smove src fromIdx dst toIdx => unchanged do need src; word fromIdx; need dst; word toIdx; pure s
   | .smoveWithin table a b c | .srotate table a b c => unchanged do need table; word a; word b; word c; pure s
   | .hashRef dst key => unchanged do fresh dst; read key; pure (mark s dst true)

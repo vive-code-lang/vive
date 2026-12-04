@@ -54,6 +54,24 @@ theorem retained (ran : coalesce units = .ok img) :
     obtain ⟨same,mem⟩ := origin hit
     exact ⟨⟨n,(mem_eraseDups _ _).mpr mem,hit⟩,same⟩
 
+theorem source_signature (merged : coalesce us = .ok u) (hit : m ∈ u.members) :
+    ∃ v ∈ us, ∃ n ∈ v.members, m.signature = n.signature := by
+  have selected := (retained merged).mp ⟨hit,rfl⟩
+  have same := signature (members us) m.signature.name
+  rw [selected] at same
+  obtain ⟨n,first,eq⟩ := Option.map_eq_some'.mp same.symm
+  have inside := List.mem_of_mem_head? (Option.mem_def.mpr first)
+  obtain ⟨v,source,member⟩ := List.mem_flatMap.mp (List.mem_filter.mp inside).1
+  exact ⟨v,source,n,member,eq.symm⟩
+
+theorem imported_signatures (out : Vive.Compiler.Package.imported [img] = .ok env) :
+    env.members.map Admission.Member.signature = img.members.map Vive.Compiler.Package.Member.signature := by
+  unfold Vive.Compiler.Package.imported at out
+  obtain ⟨_,_,out⟩ := Result.bind_ok out
+  cases Except.ok.inj out
+  simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil,List.map_map]
+  rfl
+
 theorem lookup (ran : coalesce units = .ok img) :
     img.members.find? (·.signature.name == n) = retainedMember? (members units) n := by
   cases got : img.members.find? (·.signature.name == n) with
@@ -88,13 +106,23 @@ def image (img : Vive.Compiler.Package.Unit) (methods : MethodTable) : Checked :
 
 def literalPool (img : Vive.Compiler.Package.Unit) := finalPool (image img [])
 
+def validate (rs : List Record) := Check.checkDeclarations {records := rs,procs := []}
+
 /-- Pure linker projection over a successfully coalesced unit. -/
 theorem project (merged : coalesce units = .ok img) :
-    link units = (mergeMethods [img]).map (fun methods => ByteLiterals.intern (image img methods)) := by
+    link units = (validate img.records >>= fun _ =>
+      (mergeMethods [img]).map (fun methods => ByteLiterals.intern (image img methods))) := by
   unfold link
-  simp only [merged,bind,Except.bind,imported,List.flatMap_cons,List.flatMap_nil,List.append_nil]
+  simp only [merged,bind,Except.bind,linkedImports,imported,validate,List.flatMap_cons,List.flatMap_nil,List.append_nil]
+  cases Check.checkDeclarations {records := img.records,procs := []} <;> try rfl
   cases mergeMethods [img] <;> simp only [pure,Except.pure,Except.map,List.map_map]
   rfl
+
+theorem validated (linked : link units = .ok g) (merged : coalesce units = .ok img) :
+    ∃ rs, validate img.records = .ok rs := by
+  rw [project merged] at linked
+  obtain ⟨_,ok,_⟩ := Result.bind_ok linked
+  exact ⟨_,ok⟩
 
 structure Bundle (units : Units) (out : Checked) (img : Vive.Compiler.Package.Unit) (pool : Pool) : Prop where
   combined : coalesce units = .ok img
@@ -107,6 +135,7 @@ structure Bundle (units : Units) (out : Checked) (img : Vive.Compiler.Package.Un
 theorem supplied (ran : link units = .ok graph) (merged : coalesce units = .ok img) :
     Bundle units graph img (literalPool img) := by
   rw [project merged] at ran
+  obtain ⟨_,_,ran⟩ := Result.bind_ok ran
   cases selected : mergeMethods [img] with
   | error e => rw [selected] at ran; contradiction
   | ok ms =>

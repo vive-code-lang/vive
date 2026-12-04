@@ -12,7 +12,7 @@ open ViveProofs.Typing.Producer
 open ViveProofs.Typing.Vacancies (PrincipalFacts)
 open Check.Flow.AccessFacts (Present)
 
-private theorem source_visit (alloc : ViveProofs.Typing.Allocation.Allocates a b) (here : ProcFlow.Visited b pc) :
+theorem source_visit (alloc : ViveProofs.Typing.Allocation.Allocates a b) (here : ProcFlow.Visited b pc) :
     ProcFlow.Visited a pc := by
   induction here with
   | entry => exact .entry

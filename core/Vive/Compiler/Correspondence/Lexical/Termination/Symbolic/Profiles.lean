@@ -14,7 +14,7 @@ def fromIndex (start count : Nat) (more : PacketForm) : PacketForm :=
   | 0 => more
   | n+1 => .cons (some (.input start)) (fromIndex (start+1) n more)
 
-private theorem readAll {ws : Packet} (match_ : ∀ i x, ws[i]? = some x → v (start+i) = x)
+theorem readAll {ws : Packet} (match_ : ∀ i x, ws[i]? = some x → v (start+i) = x)
     (rest : PacketForm.Fits v p tail) : PacketForm.Fits v (fromIndex start ws.length p) (ws++tail) := by
   induction ws generalizing start with
   | nil => exact rest

@@ -82,7 +82,7 @@ private def scale (s : Scope) (rank : Nat) : Read (Nat × Nat) := do
   guard (saved ∈ s.saved)
   expect s!"= v{rank};"
   let offset ← place s.locals .word
-  expect s!"= v{rank} * UINT64_C({bytes s.p});"
+  guard ((← multiplier rank) == (bytes s.p).toUInt64)
   return (saved,offset)
 
 private def order_ : Read Bool :=
@@ -102,12 +102,17 @@ def element (s : Scope) (rank : Nat) : Read Load := do
 def castSample (s : Scope) (x : Load) : Read Sample := do
   let value ← float s
   expect s!"= {fromBits s.p}(v{x.raw});"
-  return ⟨x,value⟩
+  return ⟨x,value,none⟩
 
 def samples (s : Scope) (rank : Nat) : Read (List Sample) := do
-  let reads ← many (element s rank)
+  let reads ← many do
+    let shift ← location s.params (s.locals.filterMap (fun (kind,id_) => if kind == .word then some id_ else none)) rank
+    let get ← element s (shift.elim rank (·.dest))
+    pure (get,shift)
   guard (!reads.isEmpty)
-  reads.mapM (castSample s)
+  reads.mapM fun (read,shift) => do
+    let v ← castSample s read
+    return {v with shift}
 
 end Parser
 

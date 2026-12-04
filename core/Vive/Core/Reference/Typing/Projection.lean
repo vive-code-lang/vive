@@ -8,7 +8,7 @@ namespace Vive.Core.Reference.Typed
 open Typing
 open FrameOccupancy.Composition (layout selectFields selected)
 
-private theorem field_layout (hit : Env.projectField g base i = some t) :
+theorem field_layout (hit : Env.projectField g base i = some t) :
     ∃ ts, layout g.records base = .product ts ∧ ts[i]? = some t := by
   unfold Env.projectField at hit
   cases base <;> try contradiction

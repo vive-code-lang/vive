@@ -61,8 +61,8 @@ structure Cleanup (r : Registry) (l : Native.Lowering) (t : Types) (lookup : Loo
   release : Releases r l t.element
   body : C.Compaction.Drain.Closes lookup w (t.native l) release.callee.symbol
 
-def Target (r : Registry) (l : Native.Lowering) (t : Types) (lookup : Lookup) (w : Worker) : Kind → Type
-  | .reverse => Moves r (t.native l) (fun e => PLift (C.Compaction.Rearrange.Reverses w e))
+def Target (r : Registry) (l : Native.Lowering) (t : Types) (lookup : Lookup) (w : Worker) (k : Kind) (ordered := false) : Type := match k with
+  | .reverse => Moves r (t.native l) (fun e => PLift (C.Compaction.Rearrange.Reverses w e ordered))
   | .rotate => Moves r (t.native l) (C.Compaction.Rearrange.Rotation lookup w)
   | .begin_ => Moves r (t.native l) (C.Compaction.Drain.Begins lookup w (t.native l))
   | .pop b => C.Compaction.Drain.Takes lookup w (t.native l) b
@@ -71,11 +71,11 @@ def Target (r : Registry) (l : Native.Lowering) (t : Types) (lookup : Lookup) (w
   | .finish => C.Compaction.Drain.Finishes lookup w (t.native l)
   | .close => Cleanup r l t lookup w
 
-def inspect? (r : Registry) (l : Native.Lowering) (t : Types) (lookup : Lookup) (w : Worker) (k : Kind) :
-    Option (Target r l t lookup w k) :=
+def inspect? (r : Registry) (l : Native.Lowering) (t : Types) (lookup : Lookup) (w : Worker) (k : Kind) (ordered := false) :
+    Option (Target r l t lookup w k ordered) :=
   let u := t.native l
   match k with
-  | .reverse => Moves.read? r u fun e => (C.Compaction.Rearrange.reverse e).certify w
+  | .reverse => Moves.read? r u fun e => (C.Compaction.Rearrange.reverse e ordered).certify w
   | .rotate => Moves.read? r u (C.Compaction.Rearrange.rotation? lookup w)
   | .begin_ => Moves.read? r u (C.Compaction.Drain.begins? lookup w u)
   | .pop b => C.Compaction.Drain.takes? lookup w u b

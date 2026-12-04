@@ -1,19 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Package.Resolve
-import Vive.Surface.Lowering.Emit
-import Vive.Surface.Layout
-import Vive.Surface.Frame.Callable
-import Vive.Surface.Package.Ranges
+import Vive.Surface.Package.ABI.Split
 
 namespace Vive.Surface.Package
-open Vive.Compiler.Package (WordContract CallContract)
-
-private def laneName (name : String) (i : Nat) := if i == 0 then name else s!"{name}_{i}"
-
-private def physical (env : TypeEnv) (ty : Ty) (name : String) (live byValue : Bool)
-    (carrier := Layout.carrier env ty) : Array Source.Formal :=
-  (Array.range (Layout.carrierCount env ty)).map fun i =>
-    ⟨laneName name i,some carrier,live,byValue && carrier == "word",none⟩
+open Vive.Compiler.Package (CallContract)
 
 structure ABI where
   layout : ProcedureLayout
@@ -22,101 +11,32 @@ structure ABI where
 
 private def exitName (names : Array String) := Source.Exit.mk false names.toList
 
+def Plan.results (env : TypeEnv) (ty : FunctionType) (f : Member) (symbol site : String)
+    (args : Arguments) : Result ResultSlots :=
+  match env.residentProducers[symbol]? with
+  | some role => acquire env args ty symbol site role
+  | none => if f.exits.isEmpty then .ok (single env ty.result args.slots)
+            else split env ty.result site f.exits args.slots
+
+def Plan.assemble (f : Member) (symbol site : String) (args : Arguments) (out : ResultSlots) : ABI :=
+  let logical : Source.LogicalCall := ⟨args.edits.toList,args.consumed.toList,out.yes.toList,out.no.toList⟩
+  let frame : Source.Signature := {
+    entry := out.slots.formals.toList.map .slot
+    ok := exitName (args.live ++ out.yes)
+    err := exitName (args.live ++ out.no)
+    logical := some logical}
+  let layout := {name := symbol,frame,inputs := args.groups,outputs := out.outputs,ownerViews := args.ownerViews,
+                 isPrivate := false,checkedInputs := true,exits := if f.exits.isEmpty then none else some out.projections : ProcedureLayout}
+  ⟨layout,⟨symbol,site,(args.contracts ++ out.contracts).toList,!f.exits.isEmpty,f.effects.any (·.text == "spawn")⟩,out.producer⟩
+
 /-- Lay out a member exactly once for both the Core implementation header and Surface
     call emission. Split exits can share a payload home only at the same nominal type. -/
 def memberABI (env : TypeEnv) (m : Interface) (f : Member) : Result ABI := do
   let symbol := memberName m.package m.name f.name.text
   let ty := env.signatures[symbol]!
   let site := s!"{(m.procedureSite f.name.text).1}:{f.name.line}: {m.name}.{f.name.text}"
-  let mut formals := #[]
-  let mut inputGroups := #[]
-  let mut live := #[]
-  let mut edits := #[]
-  let mut consumed := #[]
-  let mut contracts := #[]
-  let loans := env.residentInputs.getD symbol #[]
-  let mut ownerViews := #[]
-  for ((n,t),i) in ty.params.zipIdx, mode in ty.modes do
-    contracts := contracts ++ ranges env t formals.size "entry"
-    let origin := (loans.find? (·.residentInput == i)).map (fun loan => ty.params[loan.parentInput]!.1)
-    let (carrier,borrow) := Layout.inputCarrier env t mode origin
-    if borrow then ownerViews := ownerViews.push i
-    let slots := physical env t n true (mode == .value) carrier
-    formals := formals ++ slots
-    let names := slots.map (·.name)
-    inputGroups := inputGroups.push names
-    if mode == .edit then edits := edits ++ names
-    if mode == .take then consumed := consumed ++ names else live := live ++ names
-  let mut outputs := #[]
-  let mut yes := live
-  let mut no := live
-  let mut projections := #[]
-  let mut producer := none
-  if let some role := env.residentProducers[symbol]? then
-    -- An acquisition lends one fresh position only on success. The refusal
-    -- carries a singleton, so no result word crosses the package boundary.
-    let resident := env.residents[role]!
-    let parent := ty.params[resident.parentInput]!.1
-    let .result _ err := ty.result | throw s!"{site}: missing resident result"
-    let refused := (env.domain err).get!.lower % (2^64)
-    let mut slots ← formals.mapM fun formal => do
-      let t ← Core.parseTy [] formal.type.get!
-      return {name := formal.name, ty := t, entry := true, ok := true, err := true, loanFrom := none : Provider.Formal}
-    let output := "result0"
-    slots := slots.push {name := output, ty := ← Core.parseTy [] resident.carrier, entry := false,
-                         ok := true, err := false, loanFrom := some parent}
-    let loan := Provider.ResidentPlan.mk role resident.parentInput resident.parentInput formals.size
-    producer := some {
-      callee := symbol, formals := slots, inputs := Array.range formals.size,
-      ownerViews, resident := some loan, ok := {outputs := #[loan.output]}, err := {singleton := some refused.toNat}}
-    formals := formals.push {name := output, type := some (resident.carrier ++ "@" ++ parent), live := false}
-    outputs := #[output]
-    yes := yes ++ outputs
-  else if f.exits.isEmpty then
-    contracts := contracts ++ ranges env ty.result formals.size "ok"
-    for (t,i) in (Layout.carriers env ty.result).toList.zipIdx do
-      let n := s!"result{i}"
-      formals := formals.push ⟨n,some t,false,false,none⟩
-      outputs := outputs.push n
-    yes := yes ++ outputs
-  else
-    let alts := Layout.arms env ty.result
-    if alts.size != 2 || f.exits.size != 2 || f.exits[0]!.tag.text == f.exits[1]!.tag.text then
-      throw s!"{site}: split exits must cover each of the two constructors exactly once"
-    let mut assigned : Std.HashMap String (Nat × Ty) := {}
-    for edge in ["ok","err"] do
-      let some e := f.exits.find? (·.edge.text == edge) | throw s!"{site}: missing {edge} exit"
-      let some a := alts.find? (·.tag == e.tag.text) | throw s!"{site}: missing constructor {e.tag.text}"
-      if e.payload.size != a.fields.size then throw s!"{site}: {a.tag} needs {a.fields.size} payloads, got {e.payload.size}"
-      let mut fields : Std.HashMap String Ty := {}
-      for (n,field) in e.payload.zip a.fields do
-        if let some old := fields[n.text]? then
-          unless old == field.type do throw s!"{site}: exit output {n.text} has conflicting payload types"
-        fields := fields.insert n.text field.type
-      let mut edgeSlots := #[]
-      for p in e.live do
-        let some t := fields[p.text]? | throw s!"{site}: undeclared exit output {p.text}"
-        for slot in physical env t p.text false false do
-          if let some (_,old) := assigned[slot.name]? then
-            if old != t then throw s!"{site}: {p.text} has different types on the two exits"
-          else
-            assigned := assigned.insert slot.name (formals.size,t)
-            formals := formals.push slot
-            outputs := outputs.push slot.name
-          edgeSlots := edgeSlots.push slot.name
-      let mut payload := #[]
-      for (p,field) in e.payload.zip a.fields do
-        let some (pos,_) := assigned[p.text]? | throw s!"{site}: missing output {p.text}"
-        contracts := contracts ++ ranges env field.type pos edge
-        payload := payload ++ (physical env field.type p.text false false).map (·.name)
-      if edge == "ok" then yes := live ++ edgeSlots else no := live ++ edgeSlots
-      projections := projections.push (⟨edge == "ok",a.ordinal,payload⟩ : ExitProjection)
-  let logical : Source.LogicalCall := ⟨edits.toList,consumed.toList,
-    (yes.extract live.size yes.size).toList,(no.extract live.size no.size).toList⟩
-  let frame : Source.Signature := {entry := formals.toList.map .slot,ok := exitName yes,err := exitName no,logical := some logical}
-  return ⟨{name := symbol,frame,inputs := inputGroups,outputs,ownerViews,isPrivate := false,
-            checkedInputs := true,exits := if f.exits.isEmpty then none else some projections},
-          ⟨symbol,site,contracts.toList,!f.exits.isEmpty,f.effects.any (·.text == "spawn")⟩,producer⟩
+  let args := Plan.arguments env ty symbol
+  return Plan.assemble f symbol site args (← Plan.results env ty f symbol site args)
 
 /-- Keep the interface's slot order and ownership but let a Core body choose local names. -/
 def implementationHeader (l : ProcedureLayout) (actuals : List String) (site : String) : Result (List String) := do

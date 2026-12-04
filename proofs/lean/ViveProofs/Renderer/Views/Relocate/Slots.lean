@@ -85,7 +85,7 @@ structure Inputs (j : Job) (s : C.Views.Slots) : Prop where
 variable {c} (a : Inputs c j s) (t : Cells)
 include a
 
-theorem Inputs.bound (u : Port) : c.index u < s.size := Nat.lt_of_lt_of_le (word_bound (c.word u)) a.size
+theorem Inputs.bound (u : Port) : c.index u < s.size := Nat.lt_of_lt_of_le (number_bound (c.number u)) a.size
 
 theorem Inputs.descriptor : readView (board c s t) c.view = some j.view := by
   have h := a.view
@@ -99,20 +99,28 @@ theorem Inputs.descriptor : readView (board c s t) c.view = some j.view := by
 
 def access (c : Check w p) (s : C.Views.Slots) (t : Cells) := lookup w.vars (board c s t)
 
-theorem Inputs.get {u : Port} (ok : t.value u = wordValue x) :
-    WordVal (access c s t) (operand (c.route.place p u)) x := by
-  apply cell (c.word u)
+theorem Inputs.readCell {u : Port} (ok : t.value u = wordValue x) :
+    readWord (board c s t) (c.index u) = some x := by
   simp [readWord,found c (a.bound u),atSlot,c.unique,ok,wordValue]
 
-theorem Inputs.writePort (u : Port) (x : UInt64) :
+theorem Inputs.get {u : Port} (ok : t.value u = wordValue x) (full : u ≠ .sample := by decide) :
+    WordVal (access c s t) (operand (c.route.place p u)) x := cell (c.word u full) (a.readCell t ok)
+
+theorem Inputs.put (u : Port) (x : UInt64) (fit : C.Views.Fits w.vars (c.index u) x) :
     putWord w.vars (board c s t) (c.route.place p u) x = some (board c s (t.set u x)) := by
   have room := a.bound u
-  rw [Paint.storeSlot (c.word u) (by simp [room])]
+  have store : putWord w.vars (board c s t) (c.route.place p u) x = some (Paint.slot (board c s t) (c.index u) x) := by
+    simp [putWord,c.number u,room,fit.exact,Paint.slot,guard]
+  rw [store]
   congr 1
   apply Array.ext (by simp [Paint.slot])
   intro i l r
   by_cases hit : i=c.index u
   · simp [Paint.slot,board,hit,room,changed,wordValue]
   · simp [Paint.slot,board,Array.getElem_set,Array.setIfInBounds,room,hit,Ne.symm hit,changed,wordValue]
+
+theorem Inputs.writePort (u : Port) (x : UInt64) (full : u ≠ .sample := by decide) :
+    putWord w.vars (board c s t) (c.route.place p u) x = some (board c s (t.set u x)) :=
+  a.put t u x (fun on => (full (c.full u on).1).elim)
 
 end ViveProofs.Renderer.Views.Relocate

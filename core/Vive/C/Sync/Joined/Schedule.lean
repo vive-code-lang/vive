@@ -54,7 +54,7 @@ private theorem consumption (stage : Phase) (s : Side) :
 
 def Covers (stage : Phase) (ss : List Side) := stage.required.Sublist ss
 
-private theorem sublist {s : Side} : ∀ xs : List Side,
+theorem sublist {s : Side} : ∀ xs : List Side,
     xs.Sublist (s::ss) ↔ (if xs.head? = some s then xs.tail else xs).Sublist ss := by
   intro xs
   cases xs with

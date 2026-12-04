@@ -49,8 +49,9 @@ theorem Expanded.bounds (h : Expanded d q) (fits : ∀ addr ∈ d.labels, addr.2
   | appended _ _ => exact List.forall_mem_cons.mpr ⟨by simp,grow⟩
 
 private theorem not_request (ret : line.words = ["return","err"]) : ¬Request line := by
-  rw [Request,← List.getLast?_eq_some_iff,ret]
-  simp
+  intro req
+  have := req.last
+  simp [ret] at this
 
 structure Target (d q : Proc) (pc : Nat) : Prop where
   address : q.labels.lookup refusalLabel = some pc
@@ -78,9 +79,11 @@ theorem Expanded.target (h : Expanded d q) (uses : Requested d) : ∃ pc, Target
 
 private theorem done (ln : Line) : ¬Request (rewrite ln) := by
   by_cases req : Request ln
-  · obtain ⟨args,eq⟩ := req.2
-    rw [rewrite_words req eq,Request,← List.getLast?_eq_some_iff]
-    simp [Line.words,Vive.Source.Instruction.words,refusalLabel]
+  · obtain ⟨args,eq⟩ := req.suffix
+    rw [rewrite_words req eq]
+    intro ask
+    have := ask.last
+    simp [Line.words,Vive.Source.Instruction.words,refusalLabel] at this
   · rwa [rewrite_same req]
 
 theorem Expanded.closed (h : Expanded d q) : ¬Requested q := by

@@ -63,7 +63,7 @@ theorem invoking (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
       exact C.Views.Normalized.gather cur.normalized b.placed given
     have held : Storage h.worker.params.length m (Transfers.enter s b.plan) args := by rwa [form.params]
     have ok : Current im notes policy scope m h (input b s) 0 (input b s) target h.worker.entry := by
-      refine ⟨belongs,initialScope test_,?_,startLabel h,?_,.entry,Loans.initial _ _ _,C.Views.Normalized.initial norm.inherited held.inherit.size,?_,?_,Renderer.Views.Ordinal.Running.begin_ _ _ _ _,Motion.entry h.motion (by rwa [form.proc]) held⟩
+      refine ⟨belongs,initialScope test_,?_,startLabel h,?_,.entry,Loans.initial _ _ _,C.Views.Normalized.initial norm.inherited held.inherit.size,?_,?_,Renderer.Views.Ordinal.Tracking.begin_ _ _ _ _,Motion.entry h.motion (by rwa [form.proc]) held⟩
       · rw [form.proc]
         exact ⟨_,inputs,rfl⟩
       · rw [form.proc]

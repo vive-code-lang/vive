@@ -10,7 +10,7 @@ open Result
 variable {c : TransferScope} {g : Env} {s : Live} {ids : List Nat} {held : Nat → Bool}
 
 theorem Matched.unpack (h : Matched c g) (schema : Schema g) (reuse : AccessFacts.Reuse c g) (secure : Typing.Protects g)
-    (seen : Typing.Positioned g s)
+    (seen : Typing.ActiveOrigins g s)
     (types : Typing.HasOperands g (.unpack src ids)) (ran : transfer c pc held s (.unpack src ids) = .ok out) :
     Typing.Obligations g s (.unpack src ids) := by
   intro o member

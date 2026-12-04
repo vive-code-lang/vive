@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Edits
 import ViveProofs.Expressions.Components
-import ViveProofs.Expressions.Convergence
+import ViveProofs.Expressions.History
+import ViveProofs.Expressions.Behavior
 import ViveProofs.Expressions.Results
 import ViveProofs.Ownership.Results.Deployment
 import ViveProofs.Ownership.Termination
@@ -56,6 +57,7 @@ def Selection.manifest (s : Selection p k) (src : Result Packages.Meaning) (name
     return ⟨⟨m,rfl,p,rfl,s.graph,s.names,s.selected⟩,cert⟩
 
 structure Claim where
+  status : String := "proved"
   route : String
   supplier : String
   result : String
@@ -64,7 +66,8 @@ structure Claim where
 
 def Claim.json (claim : Claim) (name direction : String) :=
   let statement := if claim.result.startsWith "ViveProofs." then claim.result else "ViveProofs.Expressions." ++ claim.result
-  object ([("status",encode "proved"),("direction",encode direction),("name",encode name),("route",encode claim.route),
+  let direction := if claim.status == "refuted" then "nontermination" else direction
+  object ([("status",encode claim.status),("direction",encode direction),("name",encode name),("route",encode claim.route),
     ("supplier",encode claim.supplier),("theorem",encode statement),("assumptions",encode claim.assumptions)] ++
     claim.attributes)
 
@@ -100,10 +103,17 @@ structure Claims where
   domains : Result Claim
   termination : Result Claim
 
-private def termination {meaning : α → Lexical.Borrowed.Program}
+private def termination (effort : Nat) {meaning : α → Lexical.Borrowed.Program}
     (w : Views.Translation meaning src built name key enabled nominal fmt) (finite : Claim) (declared : Bool) : Result Claim := do
-  let _ ← Convergence.certify (src.map meaning) name w.graph.procs.length
-  let source := [("sourceTheorem",encode "ViveProofs.Expressions.Convergence.Ranked.finite")]
+  let verdict ← Classification.assess (src.map meaning) name w.graph.procs.length effort
+  if let .inr witness := verdict then
+    let premises := if enabled then ["Native replies conform to their declared word frames"] else []
+    return {finite with
+      status := "refuted"
+      result := "Classification.Counterexample.compiled"
+      assumptions := premises
+      attributes := [("witnessInputs",encode (witness.args.map UInt64.toNat)),("sourceTheorem",encode "ViveProofs.Expressions.Classification.Counterexample.source")]}
+  let source := [("sourceTheorem",encode "ViveProofs.Expressions.Convergence.Ranked.finite"),("conclusion",encode "ordinaryReturnOrRefusal")]
   let attrs := if enabled then source else ("budgetTheorem",encode "ViveProofs.Expressions.Convergence.stable")::source
   let provider := if enabled then ["Native frames admit a reply at every request"] else []
   return {finite with
@@ -111,13 +121,19 @@ private def termination {meaning : α → Lexical.Borrowed.Program}
     assumptions := carriers :: finite.assumptions ++ provider
     attributes := attrs}
 
-private def packet {meaning : α → Lexical.Borrowed.Program}
+private def packet (effort : Nat) {meaning : α → Lexical.Borrowed.Program}
     (w : Views.Translation meaning src built name key withHost nominal fmt) (finite : Claim) (statement : String) (shape : Result β) (declared := false) : Claims :=
   let d := if withHost then "Progress.hosted_iff" else "Progress.compiled_iff"
   let protocol := if declared then "HostContracts.compiled_iff" else "Protocol.compiled_iff"
-  let all := [("protocolTheorem",encode ("ViveProofs.Expressions." ++ protocol))]
+  let history := if declared then "History.hosted_iff" else "History.compiled_iff"
+  let behavior := if declared then "Behavior.Values.hosted" else "Behavior.Values.guarantee"
+  let all := [
+    ("behaviorTheorem",encode ("ViveProofs.Expressions." ++ behavior)),
+    ("requestTheorem",encode "ViveProofs.Expressions.Requests.issued_iff"),
+    ("protocolTheorem",encode ("ViveProofs.Expressions." ++ protocol)),
+    ("historyTheorem",encode ("ViveProofs.Expressions." ++ history))]
   ⟨finite, .ok {finite with result := d, assumptions := carriers :: finite.assumptions, attributes := all},
-    shape.map (fun _ => {finite with result := statement, assumptions := payload :: finite.assumptions}),termination w finite declared⟩
+    shape.map (fun _ => {finite with result := statement, assumptions := payload :: finite.assumptions}),termination effort w finite declared⟩
 
 private def nominal (worker : Resources.Certificate t compiled name target) (c : ViveProofs.Ownership.Results.ResultProof t name) : Claim :=
   let (mode,needed) := match c.selected.mode with
@@ -146,17 +162,41 @@ abbrev Probe (p : Checked) := (key : String) → Selection p key → String → 
 
 private def observations (c : Resources.Certificate text built name key) : Claim :=
   let attrs := match c.protocol with
-    | .error e => [("protocolUnsupported",encode e)]
+    | .error e => [("protocolUnsupported",encode e),("historyTheorem",encode "ViveProofs.Expressions.Resources.Interactions.compiled_iff")]
     | .ok _ =>
-      let exact_ := if c.inert then [("faultMemoryTheorem",encode "ViveProofs.Expressions.Resources.Protocol.incident_iff")] else []
+      let exact_ := if c.ordered then [
+        ("behaviorTheorem",encode "ViveProofs.Expressions.Behavior.Owned.ordered"),
+        ("faultMemoryTheorem",encode "ViveProofs.Expressions.Resources.Protocol.ordered_iff")] else if c.inert then [
+        ("behaviorTheorem",encode "ViveProofs.Expressions.Behavior.Owned.guarantee"),
+        ("faultMemoryTheorem",encode "ViveProofs.Expressions.Resources.Protocol.incident_iff")] else []
       [("protocolTheorem",encode "ViveProofs.Expressions.Resources.Protocol.compiled_iff"),
+       ("requestTheorem",encode "ViveProofs.Expressions.Resources.Requests.issued_iff"),
+       ("historyTheorem",encode "ViveProofs.Expressions.Resources.Interactions.history_iff"),
        ("protocolInputs",encode "ViveProofs.Expressions.Resources.Text.accepts")] ++ exact_
   {resource with result := "Resources.Certificate.diverges_iff", attributes := attrs}
 
-private def resourceOrder (src : Resources.Meaning) (name : String) : Result Claim := do
-  let _ ← ViveProofs.Ownership.Termination.check src name
-  let theorem_ := "ViveProofs.Ownership.Termination.Normalized"
-  return {resource with result := theorem_ ++ ".deployed", attributes := [("sourceTheorem",encode (theorem_ ++ ".source"))]}
+private def resourceTermination (theorem_ : String) : Claim :=
+  let stem := "ViveProofs.Ownership.Termination." ++ theorem_
+  {resource with
+    result := stem ++ ".deployed"
+    attributes := [("sourceTheorem",encode (stem ++ ".source")),("conclusion",encode "noInfiniteExecution")]}
+
+private def resourceOrder (worker : Resources.Certificate t built name key) : Result Claim :=
+  let normalized := resourceTermination "Normalized"
+  match ViveProofs.Ownership.Termination.check worker.meaning name with
+  | .ok _ => .ok normalized
+  | .error why =>
+    match ViveProofs.Ownership.Termination.Models.verified worker.verified with
+    | .error _ => .error why
+    | .ok proof =>
+      if proof.inputs.isEmpty then .ok normalized
+      else
+        let c := resourceTermination "Models.Certificate"
+        .ok {c with
+          status := "conditional"
+          assumptions := c.assumptions ++ ["The designated inputs satisfy their listed library representations"]
+          attributes := c.attributes ++ [
+            ("representationInputs",proof.requirements),("inputPredicate",encode "ViveProofs.Ownership.Termination.Models.Satisfies")]}
 
 private def owning (text : Resources.Text) : Probe p :=
   let syntax_ := text.declarations
@@ -168,9 +208,14 @@ private def owning (text : Resources.Text) : Probe p :=
     let proof : Result (Resources.Certificate text (.ok p) name key) := s.resource (read name) name
     let worker ← proof
     let domains := profiles.bind fun r => r.check name
-    return ⟨resource,.ok (observations worker),domains.map (nominal worker),resourceOrder worker.meaning name⟩
+    return ⟨resource,.ok (observations worker),domains.map (nominal worker),resourceOrder worker⟩
+
+private def bytes (xs : List (String × String)) := xs.foldl (fun sum v => sum + v.2.utf8ByteSize) 0
 
 def probe (text : Resources.Text) : Probe p :=
+  let effort := match text with
+    | .file d => bytes d.texts
+    | .client c => bytes c.documents.toList
   let plain := Thunk.mk fun _ => match text with
     | .file d => Clients.standalone d
     | .client c => c.read
@@ -178,19 +223,20 @@ def probe (text : Resources.Text) : Probe p :=
   let supplied := Thunk.mk fun _ => owning (p := p) text
   fun key s name => do
     match s.components plain.get name with
-    | .ok cert => return packet cert components "Results.Certificate.compiled" (shape.get name)
+    | .ok cert => return packet effort cert components "Results.Certificate.compiled" (shape.get name)
     | .error why =>
       if s.graph.procs.any (·.decl.nativeLeaf.isSome) then
         if let .ok cert := s.components plain.get name true then
-          return packet cert hosted "Results.Certificate.hosted" (shape.get name) (decide (HostContracts.Covers cert.front cert.graph))
+          return packet effort cert hosted "Results.Certificate.hosted" (shape.get name) (decide (HostContracts.Covers cert.front cert.graph))
       (supplied.get key s name).mapError fun e => why ++ " / " ++ e
 
 def package (src : Result Packages.Text) : Probe p :=
+  let effort := (src.map fun d => bytes d.files.toList).toOption.getD 0
   let meanings := Thunk.mk fun _ => src.bind Packages.Text.read
   let profiles := Thunk.mk fun _ => ViveProofs.Expressions.Results.imported meanings.get
   fun _ s name => do
     let cert ← s.manifest meanings.get name
-    return packet cert manifest "Results.Manifest.compiled" (profiles.get name)
+    return packet effort cert manifest "Results.Manifest.compiled" (profiles.get name)
 
 private def report (result : Result Claim) (name : String) (direction := "equivalence") :=
   match result with
@@ -277,3 +323,4 @@ def packageText (input : Vive.Editor.Edits.Program) (identity : String) : Text.F
   | _ => []
 
 end Census
+

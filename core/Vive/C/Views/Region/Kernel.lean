@@ -11,10 +11,10 @@ open IEEE Floating.Ambient.Reader
 
 namespace Parser
 
-private def computation (s : Scope) (sum : Nat) (reads : List Sample) : Read (Nat × Expression) := do
+private def computation (s : Scope) (sum : Nat) (reads : List Sample) (captured : List Nat) : Read (Nat × Expression) := do
   let result ← float s
   punct "="
-  let names := (sum :: reads.map Sample.value).map (fun i => s!"v{i}")
+  let names := (sum :: reads.map Sample.value ++ captured).map (fun i => s!"v{i}")
   let scope_ : Floating.Ambient.Formula.Scope := ⟨s.p,List.replicate names.length (.fp s.p),some names⟩
   let expr ← Floating.Ambient.Formula.checked scope_ .number
   expect s!"; v{sum} = v{result};"
@@ -42,24 +42,25 @@ private def loopStart (s : Scope) : Read (Nat × Integer × Nat) := do
   expect ") {"
   return (rank,start,limit)
 
-private def loopBody (s : Scope) (rank accum : Nat) : Read (List Sample × Nat × Expression) := do
+private def loopBody (s : Scope) (rank accum : Nat) (captured : List Nat) : Read (List Sample × Nat × Expression) := do
   let reads ← samples s rank
-  let (result,expr) ← computation s accum reads
+  let (result,expr) ← computation s accum reads captured
   advance rank
   punct "}"
   return (reads,result,expr)
 
 def roles (d : Data) : List Nat :=
-  [d.accumulator,d.nextValue,d.rank,d.output] ++ d.samples.flatMap (fun r => [r.offset,r.raw,r.value])
+  [d.accumulator,d.nextValue,d.rank,d.output] ++ d.samples.flatMap (fun r => [r.offset,r.raw,r.value] ++ (r.shift.map (·.dest)).toList)
 
 def data (p : Precision) (alias : String) : Read Data := do
   let (fn,params) ← declaration
   let s ← scope p alias params
   let (accum,seed) ← initial s
   let (rank,start,limit) ← loopStart s
-  let (reads,result,expr) ← loopBody s rank accum
+  let captured := params.filterMap (fun (k,i) => if k == .scalar p && seed != .port i then some i else none)
+  let (reads,result,expr) ← loopBody s rank accum captured
   let (out,typed) ← exitValue s accum
-  let d := Data.mk fn params p seed rank start limit reads expr accum result out typed
+  let d := Data.mk fn params p seed rank start limit reads captured expr accum result out typed
   guard (unique (roles d))
   return d
 

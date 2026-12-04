@@ -26,8 +26,8 @@ def report (w : Work) (f : Contract) (p : Receipt) : Report :=
   let src := p.write (seeded ps)
   ⟨⟨src.sites,src.bindings,params ps,f.result⟩,src.stored⟩
 
-def Describes (reg : Registry) (w : Work) (uses : List Demand) (r : Report) :=
-  ∃ f xs p, reg w.decl.name.text = some f ∧ w.function.body = .statements xs ∧
+def Describes (reg : Catalog) (w : Work) (uses : List Demand) (r : Report) :=
+  ∃ f xs p, reg.procedures w.decl.name.text = some f ∧ w.function.body = .statements xs ∧
     Script reg f.result xs.toList p ∧ p.operands = operands uses ∧ r = report w f p
 
 private theorem parameter_table (h : Group.Parameters w ns ts v) : v.procedures = w.procedures := by
@@ -35,11 +35,14 @@ private theorem parameter_table (h : Group.Parameters w ns ts v) : v.procedures 
   | nil => rfl
   | cons _ _ ih => exact ih
 
-theorem describes (h : Group.Procedure env binder w world_ ds) : ∃ r, Describes world_.procedures w ds r := by
+theorem describes_with (h : Conversions.Groups.Procedure dest env binder w world_ hs ds) : ∃ r, Describes (withDomains dest world_.procedures) w ds r := by
   obtain ⟨f,xs,hit,read,loc,entry,_,b⟩ := h
-  obtain ⟨_,p,s,eq⟩ := script b
+  obtain ⟨_,p,s,eq⟩ := script_with b
   rw [parameter_table entry] at s
   exact ⟨_,f,xs,p,hit,read,s,eq,rfl⟩
+
+theorem describes (h : Group.Procedure env binder w world_ ds) : ∃ r, Describes world_.procedures w ds r  :=
+  describes_with (Conversions.DiscoveryRules.procedure.mpr h).choose_spec
 
 theorem Describes.unique (a : Describes reg w ds r) (b : Describes reg w ds s) : r = s := by
   obtain ⟨f,xs,p,hit,read,cp,op,rfl⟩ := a
@@ -47,6 +50,14 @@ theorem Describes.unique (a : Describes reg w ds r) (b : Describes reg w ds s) :
   cases Option.some.inj (hit.symm.trans other)
   cases FunctionBody.statements.inj (read.symm.trans code)
   rw [(cp.agreement cq).same True.intro (op.trans oq.symm)]
+
+theorem Describes.width (a : Describes reg w ds r) (b : Describes reg w us s) : ds.length = us.length := by
+  obtain ⟨_,_,_,hit,read,cp,op,_⟩ := a
+  obtain ⟨_,_,_,other,code,cq,oq,_⟩ := b
+  cases Option.some.inj (hit.symm.trans other)
+  cases FunctionBody.statements.inj (read.symm.trans code)
+  have eq := (cp.agreement cq).size
+  simpa [op,oq,operands] using eq
 
 def emitted (q : Problem) (r : Inferred) (σ : Assignment) : Report := ⟨Finalization.chart q r σ,r.stored⟩
 

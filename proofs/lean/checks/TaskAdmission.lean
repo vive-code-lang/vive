@@ -317,19 +317,16 @@ private theorem sleeps (c : Client s "driven" "driven") (cover : WordService.cov
 
 private def diagnostic := "task_probe timed out"
 
-private def timeout : Dynamic.Poller Nat := fun _ _ _ count =>
+private def afterTwo : WordService.Fallible Nat := fun _ _ count =>
   if count < 2 then .ok (none,count+1) else .error diagnostic
 
-private theorem silent : Supplies p names (driver timeout) timeout := by
-  apply Supplies.silent
-  intro _ _ _ _ _ _
-  unfold immediate timeout
-  split <;> simp
+private abbrev timeout := WordService.fallible frames afterTwo
 
 private def TimedOut (s : ViveProofs.Supplied.Snapshot) :=
   Diagnostics (ViveProofs.Expressions.Clients.program s) "driven" timeout policy [.word 0] memory 0 diagnostic
 
-private def confirmTimeout (c : Client s "driven" "driven") (apart : c.workers.Separated [.word 0])
+private def confirmTimeout (c : Client s "driven" "driven") (cover : WordService.covers frames c.graph)
+    (apart : c.workers.Separated [.word 0])
     (fit : Vive.Compiler.Correspondence.Lexical.Borrowed.aligned c.workers.proc [.word 0]) : Result (PLift (TimedOut s)) := do
   let session := c.workers.session (driver timeout) {} policy [.word 0] memory 0
   match seen : session.run (List.range 100) (fun _ _ => true) with
@@ -337,7 +334,7 @@ private def confirmTimeout (c : Client s "driven" "driven") (apart : c.workers.S
     if ok : why = diagnostic then
       have actual : Fails session diagnostic := ⟨_,_,ok ▸ seen⟩
       return ⟨by
-        obtain ⟨b,hit⟩ := (c.workers.diagnostics (by intro h; cases h) silent (c.workers.outer apart) fit).mpr actual
+        obtain ⟨b,hit⟩ := (c.workers.diagnostics (by intro h; cases h) (WordService.compliant cover afterTwo) (c.workers.outer apart) fit).mpr actual
         exact ⟨_,b,c.origin,hit⟩⟩
     throw why
   | .ok _ => throw "the failing poll did not reach the hosted caller"
@@ -351,7 +348,7 @@ run_cmd
     Lean.logInfo m!"Two waits then a reply yield exactly 10 or 11 with supplier state 3. The sharp deadline is {all.val} turns."
     Lean.logInfo "An indefinitely waiting probe yields an infinite hosted execution of the same linked task caller."
     if fit : Vive.Compiler.Correspondence.Lexical.Borrowed.aligned c.workers.proc [.word 0] then
-      let _ ← IO.ofExcept (confirmTimeout c (c.workers.any_input ok.2) fit)
+      let _ ← IO.ofExcept (confirmTimeout c ok.1 (c.workers.any_input ok.2) fit)
       Lean.logInfo "The hosted timeout after two waits matches a supplier diagnostic in the original source."
     else throwError "unexpected argument layout"
   else throwError "the provider signature differs from its staged implementation"
@@ -395,11 +392,11 @@ private proc probe_peer in n:word out?:word ok n out err n out
 end
 "
 
-private def activeLib (peer : String := localPeer) := serviceText "private proc probe_worker" ++ peer ++ "
-proc report in n:word out?:word ok n out err n out
+private def branch (name left right input : String) := s!"
+{name} in n:word out?:word ok n out err n out
   locals x:word a:word b:word
-  set x n
-  parallel probe_worker n a | probe_peer x b -> done done done done absent
+  {input}
+  parallel {left} n a | {right} x b -> done done done done absent
 done:
   add out a b
   return ok
@@ -408,6 +405,66 @@ absent:
   return err
 end
 "
+
+private def activeLib (peer : String := localPeer) := serviceText "private proc probe_worker" ++ peer ++
+  branch "proc report" "probe_worker" "probe_peer" "set x n"
+
+private def nestedLib := localPeer ++ branch "private proc ask" "probe_peer" "probe_peer" "set x n" ++
+  branch "proc report" "ask" "ask" "add x n 1"
+
+private def fixedOffers := Dynamic.History.pack [false,true,false,true] Dynamic.History.marker
+
+private def Payload (e : Dynamic.Session Nat) (n i : Nat) (v : UInt64) :=
+  ∃ slots z, Finished e fixedOffers (List.replicate n i) (.returned true slots) z ∧ slots[2]? = some (some (.word v))
+
+private def readPayload (e : Dynamic.Session Nat) (n i : Nat) : Result {v // Payload e n i v} :=
+  match run : e.playback fixedOffers (List.replicate n i) with
+  | .ok (.returned (.returned true slots) hs bs, (w,h), r) =>
+    match word : (slots[(2 : Nat)]? : Option (Option Vive.Core.Reference.Value)) with
+    | some (some (Vive.Core.Reference.Value.word v)) => .ok ⟨v,slots,(w.memory,r,h),⟨hs,bs,w,(e.played).mp run,rfl⟩,word⟩
+    | _ => .error "missing observed word"
+  | _ => .error "nested schedule failed to return"
+
+private def nestedOutputs : List (Option (List UInt64)) :=
+  [[1,0],[0,0],[0,4],[0,2],[0,6],[1,0],[0,0],[0,6],[0,4],[0,10]].map some
+
+run_cmd
+  let s ← IO.ofExcept (files nestedLib)
+  let c ← IO.ofExcept (client s "driven")
+  if ok : WordService.covers frames c.graph ∧ c.workers.allProtected ∧ outside c.graph ∧ !Dynamic.single c.graph then
+    have valid : c.workers.valid [.word 0] := by intro h; cases h
+    have free : c.workers.Permutable [.word 0] supplier := ⟨.inl ok.2.2.1,c.workers.protected_inputs ok.2.1⟩
+    match table : (probe sender 0 s "driven" [.word 0]).collect 5 100 with
+    | none => throwError "incomplete outcomes for two launching siblings"
+    | some rows =>
+      if eq : rows.map (Prod.fst ∘ Prod.snd) = nestedOutputs then
+        have _ : AllResults sender 0 s "driven" [.word 0] Prod.fst nestedOutputs := by
+          intro v
+          rw [←eq]
+          exact c.observe_all valid free (WordService.realizes ok.1 sender) table Prod.fst
+        let e := SessionAt sender 0 c [.word 0]
+        match time : Dynamic.Deadline.measure e (rows.map Prod.fst) (List.replicate 300 0) with
+        | none => throwError "incomplete nested schedule"
+        | some n =>
+          have _ : Dynamic.Deadline.Budget e n :=
+            ((c.measure_left_iff valid free (WordService.realizes ok.1 sender) table).mp time).1
+          let l ← IO.ofExcept (readPayload e n 0)
+          let r ← IO.ofExcept (readPayload e n 1)
+          if l.val = r.val then throwError "expected competing grants"
+          let goal : Option (List UInt64) := some [0,10]
+          if late : goal ∉ (affordable e rows (n-1)).map Prod.fst then
+            have _ : ∀ (ts : List Nat), ts.Nodup → ts.length = n-1 → ∀ vote m k,
+                ¬c.workers.ResultAt (driver supplier) {} policy [.word 0] memory 0 goal m k ts vote := by
+              intro ts fresh size vote m k got
+              have mem := (c.within valid free (WordService.realizes ok.1 sender) table fresh).mpr ⟨vote,got⟩
+              rw [size] at mem
+              exact late (List.mem_map.mpr ⟨_,mem,rfl⟩)
+            Lean.logInfo m!"The result 10 requires all {n} turns."
+          else throwError "unexpected early result"
+          Lean.logInfo m!"The same four proposals produce {l.val} with left priority and {r.val} with right priority."
+          Lean.logInfo m!"Two siblings calling the same launch helper yield six distinct packets across ten lexical grant prefixes. All orders have a sharp deadline of {n} turns."
+      else throwError "unexpected results with two launching siblings"
+  else throwError "unexpected launch sites"
 
 private def branchResults : List (List Bool × Option (List UInt64) × Nat) :=
   [([false,false],some [1,0],0),([false,true],some [0,11],3),
@@ -460,13 +517,51 @@ private def onset (e : Dynamic.Session Nat) (order : Nat) : Option {n // firstIs
       | .ok _ => none
     | .error _ => none
 
-private theorem earlier (c : Client s "driven" "driven") (fit : aligned c.workers.proc [.word 0])
-    (hit : firstIssue (c.workers.session (driver timeout) {} policy [.word 0] memory 0) 0 n) : TimedOut s := by
-  obtain ⟨t,w,run,err⟩ := hit
-  obtain ⟨b,path⟩ := Dynamic.scripted run (fun _ => true)
-  refine ⟨_,b,c.origin,?_⟩
-  apply (c.workers.first_error (cfg := {}) (by intro h; cases h) silent fit).mpr
-  exact ⟨n,t,w,_,path,err⟩
+private abbrev testProbe := WordService.recovery afterTwo sender
+
+private def handles : List Bool × Dynamic.External.Output (WordService.Marked Nat) → Bool
+  | ([_,false],v,_,k,msg) => v == some [1,0] && k == 0 && msg.isNone
+  | ([_,true],_,_,_,msg) => msg == some diagnostic
+  | _ => false
+
+private def Cases (b : Dynamic.Bits) (out : Dynamic.External.Behavior Nat) :=
+  if b 1 then out = .failed diagnostic else ∃ n, out = .returned (some [1,0]) (n,b.tail.tail,0)
+
+private theorem agrees {v : Option (List UInt64)} (good : handles (pre,v,mem,k,msg)) (rest : Dynamic.Bits) :
+    Cases (Dynamic.History.pack pre rest) (forecast Prod.fst Prod.snd v (mem,rest,k,msg)) := by
+  rcases pre with _|⟨a,_|⟨b,_|⟨c,others⟩⟩⟩ <;> try contradiction
+  cases b
+  · simp only [handles,Bool.and_eq_true,beq_iff_eq,Option.isNone_iff_eq_none] at good
+    obtain ⟨⟨rfl,rfl⟩,rfl⟩ := good
+    exact ⟨mem,rfl⟩
+  · have eq : msg = some diagnostic := beq_iff_eq.mp good
+    rw [eq]
+    rfl
+  all_goals cases b <;> contradiction
+
+private def Bounded (s : ViveProofs.Supplied.Snapshot) (limit : Nat) :=
+  ∀ b, ∃ out, Cases b out ∧
+    Meaning (ViveProofs.Expressions.Clients.program s) policy timeout "driven" [.word 0] (memory,b,0) out ∧
+    Scheduled (ViveProofs.Expressions.Clients.compiled s) "driven" (driver timeout) {} policy [.word 0] (memory,b,0) limit out
+
+private def maximum (c : Client s "driven" "driven") (cover : WordService.covers frames c.graph)
+    (sync : c.workers.Coherent [.word 0] (WordService.build frames testProbe)) : Result {n // Bounded s n} := do
+  match read : (probe testProbe (0,none) s "driven" [.word 0]).collect 3 100 with
+  | none => throw "incomplete recovery probe"
+  | some rows =>
+    if ok : rows.all handles then
+      have fit : c.workers.valid [.word 0] := by intro h; cases h
+      have compatible := c.workers.compatible sync
+      have model := WordService.comparison (names := c.workers.names) cover afterTwo sender
+      match time : Dynamic.Deadline.measure (SessionAt testProbe (0,none) c [.word 0]) (rows.map Prod.fst) (List.range 100) with
+      | none => throw "incomplete schedule of the recovery probe"
+      | some n =>
+        have cap := ((c.measure_iff fit compatible model.offered read).mp time).1
+        return ⟨n,by
+          intro bits
+          obtain ⟨choices,r,v,m,⟨k,msg⟩,hit,rfl,source_,scheduled⟩ := c.forecast_all fit model compatible read cap rfl bits
+          exact ⟨_,agrees (List.all_eq_true.mp ok _ hit) r,source_,scheduled⟩⟩
+    throw "unexpected response while simulating a supplier timeout"
 
 run_cmd
   let s ← IO.ofExcept (files activeLib)
@@ -474,8 +569,9 @@ run_cmd
   let session := c.workers.session (driver timeout) {} policy [.word 0] memory 0
   let some l := onset session 0 | throwError "missing diagnostic from the left-priority worker"
   let some r := onset session 1 | throwError "missing diagnostic from the right-priority worker"
-  if h : aligned c.workers.proc [.word 0] ∧ l.val < r.val then
-    have _ : TimedOut s := earlier c h.1 l.property
+  if h : WordService.covers frames c.graph ∧ c.workers.universal ∧ WordService.alone c.graph ∧ l.val < r.val then
+    let cap ← IO.ofExcept (maximum c h.1 (c.workers.single_service (c.workers.inputs h.2.1) h.2.2.1 testProbe))
+    Lean.logInfo m!"The second grant determines timeout or refusal, within {cap.val} turns on every order."
     Lean.logInfo m!"The same supplier diagnostic follows {l.val} successful turns with left priority and {r.val} with right priority."
   else throwError "unexpected timing for a diagnostic while a sibling runs"
 

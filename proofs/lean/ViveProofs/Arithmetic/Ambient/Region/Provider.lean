@@ -17,7 +17,7 @@ namespace ViveProofs.Arithmetic.Ambient.Region
 
 open Vive.IEEE Vive.IEEE.Ambient
 open Vive.IEEE.Ambient.Formula (Host Program Context row meaning Input Value)
-open Vive.Core.Reference.Ambient.Region (Lane Plan Point Code)
+open Vive.Core.Reference.Ambient.Region (Lane Plan Point Cycle)
 open Vive.Core.Reference.Ambient.Formula (frame packed)
 open ViveProofs.Arithmetic.Ambient.Formula (frame_unique preflight staged row_cons)
 variable {d : Plan} (pt : Point d)
@@ -28,7 +28,8 @@ def operands : List Input :=
   .number d.p pt.value :: (d.samples pt.x pt.i.toNat).map (fun x => .number d.p (bits d.p x))
 
 theorem kinds : d.operation.kinds = (wires pt).map (fun _ => InputKind.fp d.p) := by
-  simp [Plan.operation,wires,Plan.samples,Nat.one_add,Function.comp_def,List.replicate_succ,List.map_const']
+  have eq : (wires pt).length = 1 + (d.lanes.length + d.captured.length) := by simp [wires,Plan.samples,Nat.one_add]
+  simp only [Plan.operation,List.map_const',eq]
 
 theorem input_ports : d.operation.inputs = (wires pt).map (fun _ => Port.fp d.p) := by
   rw [Program.inputs,kinds pt]
@@ -60,8 +61,12 @@ theorem accepted (ok : Bounded pt) : Supplied d.operation.inputs (wires pt) := b
   rcases List.mem_cons.mp used with rfl|rest
   · rw [wordBits_nat]
     exact pt.value.isLt
-  · obtain ⟨s,hs,rfl⟩ := List.mem_map.mp rest
-    exact ok _ hs
+  · rcases List.mem_append.mp rest with read|captured
+    · obtain ⟨s,hs,rfl⟩ := List.mem_map.mp read
+      exact ok _ hs
+    · obtain ⟨i,_,rfl⟩ := List.mem_map.mp captured
+      rw [wordBits_nat]
+      exact (bits d.p (pt.x.words i)).isLt
 
 private theorem single (ctx : Context σ) (p : Precision) (term : Expression) :
     row ctx p [term] [.number] st ws last ↔
@@ -86,7 +91,7 @@ theorem replies (ok : Bounded pt) {host : Host σ} : d.operation.Exec host (wire
     simp only [Option.some.injEq,exists_eq_left']
     exact single _ _ _
 
-variable (code : Code d p q)
+variable (code : Cycle d p q)
 
 theorem serving (ok : Bounded pt) {host : Host σ} :
     Vive.Core.Reference.Ambient.serve host (.ambient code.op) (frame d.operation (wires pt) none) mem st out last ↔

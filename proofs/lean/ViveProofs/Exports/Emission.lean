@@ -27,6 +27,19 @@ structure Emission (r : Request) (source graph : Checked) (root : String)
     ∃ chosen, entry.lowering.definitions chosen tables (tables.mapSuccess LinearByteFold.Analysis.ofWords).find?
       [entry.wrapper.code] = .ok product.unit.definitions
 
+  declarations : ∃ body, entry.lowering.layout.emit entry.lowering.graph = .ok body ∧
+    product.unit.declarations = entry.includes ++ ([body] ++ entry.lowering.wordHelpers) ++
+      (if r.embedded then [] else entry.providers.map fun (n,p) => Native.foreignPrototype n p)
+  providerTypes : Native.Object.providerObjects entry.lowering.graph entry.lowering.layout entry.providers = .ok product.providerObjects
+
+theorem rendered_declarations (l : Native.Lowering)
+    (ran : l.render chosen tables kernels wrappers = .ok workers) :
+    ∃ body, l.layout.emit l.graph = .ok body ∧ workers.declarations = [body] ++ l.wordHelpers := by
+  obtain ⟨body,layout,h⟩ := Result.bind_ok ran
+  obtain ⟨_,_,done⟩ := Result.bind_ok h
+  cases done
+  exact ⟨body,layout,rfl⟩
+
 theorem rendered_defs (l : Native.Lowering)
     (ran : l.render chosen tables kernels wrappers = .ok workers) :
     l.definitions chosen tables kernels wrappers = .ok workers.definitions := by
@@ -49,11 +62,13 @@ theorem emission {r : Request} {p : Checked} (issued : r.emit p root = .ok produ
   all_goals
     obtain ⟨entry,prepared,issued⟩ := Result.bind_ok issued
     obtain ⟨workers,rendered,issued⟩ := Result.bind_ok issued
-    obtain ⟨_,_,made⟩ := Result.bind_ok issued
+    obtain ⟨_,objects,made⟩ := Result.bind_ok issued
     cases made
     have defs := rendered_defs _ rendered
-    refine ⟨graph,named,entry,selected,allowed,?_,rfl,rfl,rfl,rfl,_,defs⟩
-    simpa only [Request.prepare, Request.embedded, placed] using prepared
+    obtain ⟨body,layout,decls⟩ := rendered_declarations _ rendered
+    refine ⟨graph,named,entry,selected,allowed,?_,rfl,rfl,rfl,rfl,⟨_,defs⟩,⟨body,layout,?_⟩,objects⟩
+    · simpa only [Request.prepare, Request.embedded, placed] using prepared
+    · simp only [Request.embedded,placed,decls]
 
 theorem selected {s : Surface.Selected input src catalog root} {r : Request}
     (issued : r.emit input root = .ok product) :

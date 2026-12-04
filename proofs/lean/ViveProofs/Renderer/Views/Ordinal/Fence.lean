@@ -29,7 +29,7 @@ theorem fence_ (r : Region q w) (fetch : w.fetch src = some b) (edge : dst ∈ b
   · exact .inl ⟨rfl,Option.some.inj (fetch.symm.trans r.fetch),e⟩
   · exact .inr ⟨List.contains_iff_mem.mp here,one⟩
 
-def regular (b : Block) := !(b matches .preheader _ | .opening _ | .increment _)
+def regular (b : Block) := !(b matches .mark _ | .preheader _ | .opening _ | .increment _)
 
 theorem primitive (ok : b.eval vars slots heap = some (.running out)) : regular b := by
   cases b <;> first | rfl | cases ok

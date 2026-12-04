@@ -86,7 +86,7 @@ private theorem local_ (ran : link us = .ok g) :
     ∃ u, coalesce us = .ok u ∧ g.records = u.records ∧ mergeMethods [u] = .ok g.methods ∧ g.residentEdits = u.residents := by
   obtain ⟨u,snap,more⟩ := Result.bind_ok ran
   obtain ⟨_,parse,rest⟩ := Result.bind_ok more
-  obtain ⟨_,table,finish⟩ := Result.bind_ok parse
+  obtain ⟨_,table,finish⟩ := Result.bind_ok (Vive.Compiler.Package.linkedImports_ok parse)
   cases finish; cases rest
   rw [Compiler.ByteLiterals.intern_eq]
   exact ⟨u,snap,by simp,table,by simp⟩

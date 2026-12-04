@@ -8,6 +8,13 @@ inductive Point where
   | site (pc : Nat)
   | exit (edge : Edge)
 
+/-- Either the exit lookup selected the record or a straight-line
+    search found it in the instruction's indexed column. -/
+def Selected (cfg : CFG) (pc : Nat) (side : Exit) (i : Nat) (v : Value) :=
+  (i,Definition.value v) ∈ changes cfg.effects[pc]! side ∧
+    (cfg.effects[pc]!.definition side i = some (.value v) ∨
+      ∃ k < cfg.heads.size, cfg.previous k i = some (pc,.value v))
+
 inductive Symbol {cfg : CFG} (path : Routes cfg) : Point → Nat → Value → Prop where
   | fixed (has : cfg.fixedInputs[i]! = true) : Symbol path (.site pc) i (.input i)
   | current : Symbol path (.site pc) i (.param pc i)
@@ -16,7 +23,7 @@ inductive Symbol {cfg : CFG} (path : Routes cfg) : Point → Nat → Value → P
   | column (pick : Edge → Value) (left : ∀ e, path.enters pc e → Symbol path (.exit e) i (pick e))
       (right : ∀ e, path.enters pc e → Symbol path (.exit e) j (pick e)) : Symbol path (.site pc) i (.param pc j)
   | entry : Symbol path (.exit .entry) i (if cfg.entry[i]! then .input i else .vacant)
-  | store (hit : (i,.value v) ∈ changes cfg.effects[k]! side) : Symbol path (.exit (.from k side)) i v
+  | store (hit : Selected cfg k side i v) : Symbol path (.exit (.from k side)) i v
   | copy (hit : (i,.copy j) ∈ changes cfg.effects[k]! side) (src : Symbol path (.site k) j key) :
       Symbol path (.exit (.from k side)) i key
   | keep (none_ : i < cfg.entry.size → Keeps i (changes cfg.effects[k]! side)) (src : Symbol path (.site k) i key) :
@@ -67,7 +74,7 @@ theorem Symbol.rank {path : Routes cfg} (r : Ranked path) (src : Symbol path pos
     Lower r (level r.rank pos) key := by
   induction src with
   | fixed | entry => repeat' first | trivial | split
-  | store h => exact Lower.of_ground (r.ordinary h)
+  | store h => exact Lower.of_ground (r.ordinary h.1)
   | current | column => exact ⟨alive,Nat.le_refl _⟩
   | common pick _ all ih =>
     obtain ⟨_,le,low⟩ := early r alive pick all ih

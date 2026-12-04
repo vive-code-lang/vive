@@ -32,7 +32,7 @@ private theorem published (p : Publication scope u v) (ok : claim.Holds u) : cla
     · intro p leaf
       have same := congrArg Proc.nativeLeaf decl
       change v.nativeLeaf = u.nativeLeaf at same
-      exact absent (p (same.symm.trans leaf))
+      exact absent (p (Claim.same same.symm leaf))
     intro h
     rw [decl]
     exact h
@@ -45,7 +45,7 @@ private theorem lowered (done : Admission.lowerSlices again p [] {} none = .ok (
   cases done
   exact valid
 
-private theorem declarations (done : bindBodies p mode {} none = .ok bound) (valid : claim.Inputs p.procs) :
+theorem declarations (done : bindBodies p mode {} none = .ok bound) (valid : claim.Inputs p.procs) :
     claim.Inputs bound.source.procs := by
   obtain ⟨trace⟩ := scope_trace done
   have start : claim.Inputs trace.expanded := by
@@ -59,11 +59,11 @@ private theorem declarations (done : bindBodies p mode {} none = .ok bound) (val
   obtain ⟨src,decl,worker⟩ := trace.owned mem
   exact published worker (placed src decl)
 
-private theorem resolve_callback (done : resolveBody p scope methods d = .ok b) (ok : Provider d) : Provider b.decl := by
+private theorem resolve_callback (done : resolveBody p scope methods d = .ok b) (ok : claim.closed d) : claim.closed b.decl := by
   intro leaf
   have eq := congrArg Proc.nativeLeaf (resolveBody_contract done)
   unfold declaredContract at eq
-  have original : d.nativeLeaf = none := by split at eq <;> exact eq.symm.trans leaf
+  have original : claim.absent d := by split at eq <;> exact Claim.same eq.symm leaf
   rcases resolveBody_callback done with same | ⟨n,ts,_,call,_⟩
   · exact same.trans (ok original)
   rw [ok original] at call
@@ -86,8 +86,7 @@ private theorem unpool_slot (s : Slot) : (unpool s).derivedForget = s.derivedFor
   split <;> rfl
 
 private theorem before (d : Proc) : claim.Holds (beforePromising d) ↔ claim.Holds d := by
-  cases claim
-  · rfl
+  cases claim <;> try rfl
   change Authored (beforePromising d) ↔ Authored d
   simp [Authored,beforePromising,Clear,unpool_slot]
 

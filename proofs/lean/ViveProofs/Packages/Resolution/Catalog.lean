@@ -249,7 +249,7 @@ theorem linked (ok : link units = .ok graph) : Catalog (submitted units) graph.m
   obtain ⟨_,loaded,done⟩ := Result.bind_ok more
   cases done
   rw [ByteLiterals.intern_methods]
-  exact imported_catalog merged_ loaded
+  exact imported_catalog merged_ (Vive.Compiler.Package.linkedImports_ok loaded)
 
 theorem from_image : Published (submitted units) name item ↔
     ∃ u ∈ units, ∃ row, (name,row) ∈ u.methods ∧ Offered row item := by

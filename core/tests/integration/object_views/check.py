@@ -20,7 +20,7 @@ def byte_probe(dll, name, result_type, *inputs):
     native.restype = c.c_bool
 
     def compare(data, args, result, updated, *, fault=False):
-        backing = (c.c_uint64 * (len(data) // 8)).from_buffer_copy(data)
+        backing = c.create_string_buffer(data, len(data))
         out = result_type(71)
         ok = native(backing, len(data), *args, c.byref(out))
         assert (ok, out.value, bytes(backing)) == (
@@ -76,8 +76,15 @@ fn length(edit data:mutbytes) -> n:word
 fn caller(edit data:mutbytes)
   change(edit data[0,1])?
 '''
+    ambiguous = """record T repr C n:word derive copy forget
+fn borrow<R>(data:bytes) -> rows:view<R>@data
+  view.open rows data 0 1 ?
+fn count<T>(rows:view<T>) -> n:word = rows.len
+fn run(data:bytes) -> n:word = count(borrow(data)?)?
+"""
     probe = root / 'loans.vive'
     for text, accepted in ((fields, True), (escape, True), (window, True),
+                           (ambiguous, False), (ambiguous.replace("count(borrow", "count<T>(borrow"), True),
                            (window.replace('edit data[', 'data['), False),
                            (window.replace('0,1', '0..1'), False),
                            (fields.replace('row.y', 'row.x'), False),

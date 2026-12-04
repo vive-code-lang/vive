@@ -23,21 +23,9 @@ structure Defined (m : Interface) (f : Member) (a : ABI) : Prop where
   split : a.contract.split = !f.exits.isEmpty
 
 theorem member_defined (h : memberABI env m f = .ok a) : Defined m f a := by
-  unfold memberABI at h
-  obtain ⟨⟨_,_,_,_,_,_,_,_⟩,_,h⟩ := bind_ok h
-  dsimp only at h
-  split at h
-  · split at h <;> try contradiction
-    obtain ⟨_,_,h⟩ := bind_ok h
-    obtain ⟨_,_,h⟩ := bind_ok h
-    cases h; exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
-  · split at h
-    · obtain ⟨_,_,h⟩ := bind_ok h
-      cases h; exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
-    · split at h <;> try contradiction
-      simp only [pure_bind] at h
-      obtain ⟨_,_,h⟩ := bind_ok h
-      cases h; exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
+  obtain ⟨_,_,eq⟩ := bind_ok h
+  cases eq
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 def Reserved (k : String) := '$' ∈ k.toList
 

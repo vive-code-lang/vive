@@ -15,6 +15,42 @@ def nameable (slots : Array Slot) (homes : List (Value × Nat)) (i : Nat) (v : V
   | none => false
   | some j => i == j || ReadMap.typeAt slots i == ReadMap.typeAt slots j
 
+/-- Projection overlap and exclusive read permissions are checked on
+    the original operand positions, before storage selection. -/
+def scopedReads (layout : Array Slot) := layout.any fun s => s.placeHome.isSome || s.ty.isExclusiveView
+
+def explicitRead (op : Core.Op) (i : Nat) :=
+  op.foldOperands false (fun seen role j => seen || ((role matches .read) && i == j)) (fun seen _ => seen)
+
+/-- Within a physical or mutable scope, choose a new value home
+    only among the reads the source permission check already covers. -/
+def selectSlot (scope : Bool) (slots : Array Slot) (homes : List (Value × Nat)) (op : Core.Op) (i : Nat) (v : Value) : Bool :=
+  match homes.lookup v with
+  | none => false
+  | some j => i == j || (ReadMap.typeAt slots i == ReadMap.typeAt slots j && (!scope || explicitRead op j))
+
+theorem nameable_of_slot (h : selectSlot lock slots homes op i v) : nameable slots homes i v := by
+  unfold selectSlot at h
+  unfold nameable
+  cases seen : homes.lookup v <;> simp only [seen] at h ⊢
+  · contradiction
+  simp only [Bool.or_eq_true,Bool.and_eq_true] at h ⊢
+  exact h.imp_right And.left
+
+def Approved (layout : Array Slot) (ins : Option Core.Instr) (r : ReadMap) :=
+  match ins with
+  | some (.step op ..) => scopedReads layout → ∀ i, r.slot i = i ∨ explicitRead op (r.slot i)
+  | _ => True
+
+theorem approved_slot {s : Site} (h : selectSlot true slots s.homes op i v) :
+    s.homeOf v = i ∨ explicitRead op (s.homeOf v) := by
+  unfold selectSlot at h
+  unfold Site.homeOf
+  cases seen : s.homes.lookup v <;> simp only [seen] at h ⊢
+  · contradiction
+  simp only [Bool.not_true,Bool.false_or,Bool.or_eq_true,beq_iff_eq,Bool.and_eq_true] at h
+  exact h.imp Eq.symm And.right
+
 def Binding.atHome (perm : Naming) (role : IR.Role) (b : Binding) : Binding :=
   match role,b with
   | .read,.value i (some v) .. => if perm i v then b else .place ⟨i⟩
@@ -49,7 +85,7 @@ theorem at_home {s : Site} (ok : nameable slots s.homes i v) :
   · exact (eq_of_beq match_).symm
 
 theorem binding_type (s : Site) (b : Binding) :
-    ReadMap.typeAt slots (s.lowerBinding .read (b.atHome (nameable slots s.homes) .read)) =
+    ReadMap.typeAt slots (s.lowerBinding .read (b.atHome (selectSlot flag slots s.homes op) .read)) =
       ReadMap.typeAt slots b.home := by
   cases b with
   | place => rfl
@@ -59,7 +95,7 @@ theorem binding_type (s : Site) (b : Binding) :
     | some v =>
       simp only [Binding.atHome]
       split
-      · exact at_home (by assumption)
+      · exact at_home (nameable_of_slot (by assumption))
       · rfl
 
 def selectWords (active : Bool) (slots : Array Slot) (homes : List (Value × Nat)) : Naming :=
@@ -129,6 +165,10 @@ structure Selection (layout : Array Slot) (key : Nat → Value) (homes : List (V
 def Graph.Selects (g : Graph) (slots : Array Slot) (code : Array Core.Instr) :=
   ∀ pc, ∃ r : ReadMap, Selection slots (g.key pc) ((g.sites[pc]?.map (·.homes)).getD []) r ∧
     g.frame[pc]? = code[pc]?.map r.instruction
+
+def Graph.Assignments (g : Graph) (slots : Array Slot) (code : Array Core.Instr) :=
+  ∀ pc, ∃ r : ReadMap, Selection slots (g.key pc) ((g.sites[pc]?.map (·.homes)).getD []) r ∧
+    Approved slots code[pc]? r ∧ g.frame[pc]? = code[pc]?.map r.instruction
 
 theorem Selection.identity (slots key) (h : Representatives key homes) : Selection slots key homes ⟨id,id⟩ :=
   ⟨ReadMap.Typed.identity _,h,fun _ => .inl rfl,fun _ => .inl rfl⟩

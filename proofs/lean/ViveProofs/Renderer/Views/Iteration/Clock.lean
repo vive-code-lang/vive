@@ -27,7 +27,7 @@ theorem goes (at_ : Selected f loc pc region) (same : ViewC.Iteration.test regio
   obtain ⟨x,left,more⟩ := Result.bind_ok run_
   obtain ⟨v,right,done⟩ := Result.bind_ok more
   cases done
-  obtain ⟨entry,i,u,w,k,h⟩ := cur.ordinals region at_.1 cur.live at_.2.1
+  obtain ⟨entry,i,u,w,k,h⟩ := cur.ordinals.counted region at_.1 cur.live at_.2.1
   obtain ⟨j,last⟩ := h.opened.finalTest
   have row := Renderer.Views.Ordinal.ordinal region.audit h.opened last h.size h.path
   have bits := h.cells at_.2.2.1

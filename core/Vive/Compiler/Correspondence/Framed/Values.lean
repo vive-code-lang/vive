@@ -23,6 +23,13 @@ private def application (token : Token) (args : List Input) (expected dst : Opti
   if let some out ← copyBytes? token args dst then return out
   let ctx ← read
   let target := resolveTarget ctx token.text
+  if intrinsicName ctx target then
+    match args with
+    | [arg] => return ← fieldName token.toSite arg.term dst
+    | [family,tag] =>
+      let .name book := family.term | throw "expected a code family"
+      return ← codeName token.toSite book.text (← tag.word) dst
+    | _ => throw "expected a field or a code family and its value"
   if (← fixed target) && !ctx.calls.contains target then
     let [arg] := args | throw "expected one integer conversion input"
     let direct := (← fixedDestination? dst) == some target
@@ -49,7 +56,7 @@ private def application (token : Token) (args : List Input) (expected dst : Opti
   if intrinsic ctx target then
     return ← builtin token.toSite target (← inputWords args) dst
   let some callee ← callee? token | construct token.toSite target args expected dst
-  match ← callee.bind args (dst.map (fun n => [.place n])) with
+  match ← callee.bind args (dst.map (fun n => [.place n])) expected with
   | [out] => return out
   | [] => return ""
   | _ => throw "expected one call result"
@@ -88,7 +95,10 @@ private def unary (e : Expr) (t : Token) (x : Term) : Term :=
   if t.text == "!" then negation e x
   else scalar e fun dst => do
     match t.text with
-    | "&" => borrow t.toSite x.term dst
+    | "&" =>
+      if let some p ← selected? x.term then
+        return ← borrowPath t.toSite x.term.site p x.coordinates dst
+      borrow t.toSite x.term dst
     | "move" => move t.toSite x.term dst
     | "-" =>
       if let .name n := x.term then

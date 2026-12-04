@@ -15,12 +15,19 @@ namespace Vive.Core
 
 open Check
 
+/-- A propagation marker occupies the complete continuation. A call
+    retains its parsed edge separately from its operand names. -/
+def Check.propagationSuffix : Vive.Source.Instruction → Bool
+  | .invoke call => (call.edge matches .propagate)
+  | .supplied call => call.suffix == ["?"]
+  | .text words => words.dropWhile (fun w => !["->","else","?"].contains w) == ["?"]
+
 /-- An operation can use a refusal suffix. Direct control instructions
     carry their complete set of operands, including any named targets. -/
 def Check.refusalRequest (line : Line) :=
   match line.words with
   | "return" :: _ | "fault" :: _ | "jump" :: _ | "branch" :: _ => false
-  | words => words.getLast? == some "?"
+  | _ => propagationSuffix line.content
 
 /-- A standalone final `?` branches to an ordinary refusal. Share one return
     block, including an existing source `return err` when one is present. -/
@@ -96,7 +103,6 @@ structure Config where
   places : Option Places
   returnedWindows : List Nat
   loanStates : Bool
-  mutableWindows : Bool
   predecessors : Array Nat
   materialize : Bool
   possible : Nat → Op → Bool
@@ -111,7 +117,6 @@ def setup (p : Program) (d : Proc) (code : Array Instr) (slots : Array Slot)
     returnedWindows := d.args.zipIdx.filterMap fun (arg,i) =>
       if arg.ty.isWindow && arg.origins.isSome then some i else none
     loanStates := slots.any fun slot => !slot.ty.isScalar
-    mutableWindows := slots.any (fun slot => !slot.live && slot.ty.isExclusiveView)
     predecessors := predecessors code
     possible := VacantSuffix.possible vacancies }
 
@@ -159,7 +164,7 @@ theorem promote_width (c : Config) (ins : Instr) (input : Payload) :
   if let some ps := c.places then d.atInstruction pc (checkPlaceAccess c.scope pc ps s loans op)
   -- Reference reconciles typed storage immediately before ending the
   -- whole loan group. Children in that group still retain the view.
-  if c.mutableWindows && !(op matches .returnOctets .. | .object (.restore ..)) then
+  if !loans.mutableRoots.isEmpty && !(op matches .returnOctets .. | .object (.restore ..)) then
     let inputs := op.foldOperands [] (fun xs role i => match role with
       | .read | .update | .address | .actual => i :: xs
       | _ => xs) (fun xs _ => xs)

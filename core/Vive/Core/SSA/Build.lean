@@ -40,14 +40,14 @@ private def assignedHomes (fixed : Array Bool) (row : Std.TreeMap Nat Value) (in
 private def namedWords (fixed : Array Bool) (row : Std.TreeMap Nat Value) (homes : List (Value × Nat))
     (reachable snapshot : Bool) (op : Op) : Bool :=
   if snapshot then match op with
-    | .openSlice _ 0 (.reg first) (.reg count) =>
+    | .openSlice _ 0 (.reg first) (.reg count) | .reverseRange 0 (.reg first) (.reg count) =>
       let same := fun i => (homes.lookup ((valueIn fixed row i).getD .vacant)).get! == i
       reachable && same first && same count
     | _ => reachable
   else reachable
 
 private def assign (layout : Array Slot) (fixed : Array Bool) (returns : Core.Instr → List Nat) (row : Std.TreeMap Nat Value)
-    (info : SiteEffects) (reachable snapshot : Bool) (ins : Core.Instr) : Site := Id.run do
+    (info : SiteEffects) (reachable snapshot : Bool) (ins : Core.Instr) (guarded : Bool := scopedReads layout) : Site := Id.run do
   let lookup := valueIn fixed row
   let atSlot := fun i => (lookup i).getD .vacant
   let use := fun i => (⟨i,atSlot i⟩ : Use)
@@ -58,7 +58,7 @@ private def assign (layout : Array Slot) (fixed : Array Bool) (returns : Core.In
       | _ => none
     let homes := assignedHomes fixed row info snapshot
     let active := namedWords fixed row homes reachable snapshot op
-    let binding := info.bindHome fixed row reachable (nameable layout homes)
+    let binding := info.bindHome fixed row reachable (selectSlot guarded layout homes op)
     let word := bindWord fixed row (selectWords active layout homes)
     return ⟨.step (op.mapOperands binding word) yes no, homes, [], results⟩
   | .jump dst => return ⟨.jump dst, [], [], []⟩
@@ -69,7 +69,7 @@ private def assign (layout : Array Slot) (fixed : Array Bool) (returns : Core.In
 Read the extent from that same home so its guard refers to the descriptor
 that the access will actually use. -/
 private def preserveHome (children : Bool) (body : Array Line) (slots : Array Slot) (pc : Nat) : Core.Instr → Bool
-  | .step (.openSlice _ 0 (.reg _) (.reg _)) .. => children
+  | .step (.openSlice _ 0 (.reg _) (.reg _)) .. | .step (.reverseRange 0 (.reg _) (.reg _)) .. => children
   | .step (.set ..) .. => body[pc]?.any (·.keySnapshot)
   | .step (.len _ i) .. => slots[i]?.any (fun s => s.ty.hostElement?.isSome)
   | _ => false
@@ -77,8 +77,9 @@ private def preserveHome (children : Bool) (body : Array Line) (slots : Array Sl
 private def assemble (layout : Array Slot) (preserve : Nat → Core.Instr → Bool) (cfg : CFG) (live : Array Bool) (returns : Core.Instr → List Nat)
     (code : Array Core.Instr) (calls : Signatures) : Graph :=
   let named := nameValues cfg code.size
+  let protected_ := scopedReads layout
   let sites := code.mapIdx fun pc ins =>
-    assign layout cfg.fixedInputs returns named.1.val[pc]! cfg.effects[pc]! (live[pc]?.getD false) (preserve pc ins) ins
+    assign layout cfg.fixedInputs returns named.1.val[pc]! cfg.effects[pc]! (live[pc]?.getD false) (preserve pc ins) ins protected_
   Graph.ofSites sites cfg.heads named.2.val named.1.val calls cfg.fixedInputs
 
 /-- Name slot contents independently of their storage. An address operand
@@ -145,7 +146,7 @@ private theorem assemble_encodes : Encodes (assemble layout preserve cfg live re
   let lock := preserve pc (.step op y n)
   let homes := assignedHomes cfg.fixedInputs row cfg.effects[pc]! lock
   let allowed := namedWords cfg.fixedInputs row homes active lock op
-  let binding := cfg.effects[pc]!.bindHome cfg.fixedInputs row active (nameable layout homes)
+  let binding := cfg.effects[pc]!.bindHome cfg.fixedInputs row active (selectSlot (scopedReads layout) layout homes op)
   refine ⟨make pc (.step op y n),binding,selectWords allowed layout homes,?_,?_,rfl⟩
   · change (code.mapIdx make)[pc]? = _
     rw [Array.getElem?_mapIdx,hit]; rfl
@@ -209,7 +210,7 @@ private theorem assign_keys (ins : Core.Instr) :
 
 private theorem Builder.SiteEffects.selects (info : SiteEffects) (site : Site) :
     Selects (keyAt fixed row) site.homes
-      (fun i => site.lowerBinding .read (info.bindHome fixed row live (nameable layout site.homes) .read i)) := by
+      (fun i => site.lowerBinding .read (info.bindHome fixed row live (selectSlot (scopedReads layout) layout site.homes op) .read i)) := by
   intro i
   cases live
   · exact .inl rfl
@@ -217,59 +218,79 @@ private theorem Builder.SiteEffects.selects (info : SiteEffects) (site : Site) :
   split <;> try exact .inl rfl
   simp only [Binding.atHome]
   split
-  · exact .inr (lookup_home (by assumption))
+  · exact .inr (lookup_home (nameable_of_slot (by assumption)))
   exact .inl rfl
+
+private theorem Builder.SiteEffects.approved (info : SiteEffects) (site : Site) (i : Nat) :
+    let j := site.lowerBinding .read (info.bindHome fixed row live (selectSlot true layout site.homes op) .read i)
+    j = i ∨ explicitRead op j := by
+  cases live
+  · exact .inl rfl
+  simp only [SiteEffects.bindHome,SiteEffects.bindSlot,if_true]
+  split <;> try exact .inl rfl
+  simp only [Binding.atHome]
+  split <;> first | exact .inl rfl | exact approved_slot (by assumption)
 
 private theorem assign_reads :
     ∃ r : ReadMap, Selection layout (keyAt fixed row) (assign layout fixed returns row info reachable snapshot ins).homes r ∧
-      (assign layout fixed returns row info reachable snapshot ins).lower = r.instruction ins := by
-  cases ins <;> try exact ⟨⟨id,id⟩,Selection.identity _ _ (assign_keys _),rfl⟩
+      Approved layout (some ins) r ∧ (assign layout fixed returns row info reachable snapshot ins).lower = r.instruction ins := by
+  cases ins <;> try exact ⟨⟨id,id⟩,Selection.identity _ _ (assign_keys _),trivial,rfl⟩
   rename_i op y n
   let site := assign layout fixed returns row info reachable snapshot (.step op y n)
   let active := namedWords fixed row site.homes reachable snapshot op
   let permit := selectWords active layout site.homes
-  let binding := info.bindHome fixed row reachable (nameable layout site.homes)
+  let binding := info.bindHome fixed row reachable (selectSlot (scopedReads layout) layout site.homes op)
   let word := bindWord fixed row permit
   let r : ReadMap := ⟨fun i => site.lowerBinding .read (binding .read i),wordHome site fixed row permit⟩
   have slots : (fun role i => site.lowerBinding role (binding role i)) = r.operand := by
     funext role i
     cases role <;> first | rfl | exact Builder.SiteEffects.originalHome
   have words : site.lowerWord ∘ word = r.argument := word_lower _
-  refine ⟨r,⟨⟨?_,words_type site⟩,assign_keys _,info.selects site,selects_word site⟩,?_⟩
+  refine ⟨r,⟨⟨?_,words_type site⟩,assign_keys _,info.selects site,selects_word site⟩,?_,?_⟩
   · intro i
     exact (binding_type site _).trans (congrArg (ReadMap.typeAt layout) Builder.SiteEffects.original)
+  · intro yes i
+    change _ = _ ∨ explicitRead op _
+    simp only [r,binding,yes]
+    exact info.approved site i
   change IR.Instruction.step ((op.mapOperands binding word).mapOperands site.lowerBinding site.lowerWord) y n = _
   rw [Operation.mapOperands_comp,slots,words]
   rfl
 
-private theorem assemble_selects : (assemble layout preserve cfg live returns code calls).Selects layout code := by
+private theorem assemble_selects : (assemble layout preserve cfg live returns code calls).Assignments layout code := by
   intro pc
   let named := nameValues cfg code.size
   let key := keyAt cfg.fixedInputs named.1.val[pc]!
   let make := fun (pc : Nat) ins => assign layout cfg.fixedInputs returns named.1.val[pc]! cfg.effects[pc]! (live[pc]?.getD false)
     (preserve pc ins) ins
-  change ∃ r : ReadMap, Selection layout key (((code.mapIdx make)[pc]?.map (·.homes)).getD []) r ∧
+  change ∃ r : ReadMap, Selection layout key (((code.mapIdx make)[pc]?.map (·.homes)).getD []) r ∧ Approved layout code[pc]? r ∧
     ((code.mapIdx make).map Site.lower)[pc]? = _
   simp only [Array.getElem?_map,Array.getElem?_mapIdx]
   cases code[pc]? with
-  | none => exact ⟨⟨id,id⟩,Selection.identity _ _ (by simp [Representatives]),rfl⟩
+  | none => exact ⟨⟨id,id⟩,Selection.identity _ _ (by simp [Representatives]),trivial,rfl⟩
   | some ins =>
-    obtain ⟨r,selected,bound⟩ : ∃ r : ReadMap, Selection layout key (make pc ins).homes r ∧
+    obtain ⟨r,selected,ok,bound⟩ : ∃ r : ReadMap, Selection layout key (make pc ins).homes r ∧ Approved layout (some ins) r ∧
       (make pc ins).lower = r.instruction ins := assign_reads
-    exact ⟨r,selected,congrArg some bound⟩
+    exact ⟨r,selected,ok,congrArg some bound⟩
 
 /-- The frame executes each source instruction at homes selected by its own
     SSA table. All selected homes represent the original value's key. -/
-theorem build_selects (d : Proc) (code : Array Core.Instr) (calls : Signatures)
-    (retained : String → List Nat) : (build d code calls retained).Selects d.slots.toArray code := by
+theorem build_assignments (d : Proc) (code : Array Core.Instr) (calls : Signatures)
+    (retained : String → List Nat) : (build d code calls retained).Assignments d.slots.toArray code := by
   unfold build
   split
   · rename_i empty
     have eq : code = #[] := by simpa using empty
     subst code
     intro pc
-    exact ⟨⟨id,id⟩,Selection.identity _ _ (by simp [Representatives,Id.run,Graph.ofSites]),by simp [Id.run,Graph.ofSites]⟩
+    exact ⟨⟨id,id⟩,Selection.identity _ _ (by simp [Representatives,Id.run,Graph.ofSites]),by simp [Approved],by simp [Id.run,Graph.ofSites]⟩
   exact assemble_selects
+
+theorem build_selects (d : Proc) (code : Array Core.Instr) (calls : Signatures)
+    (retained : String → List Nat) : (build d code calls retained).Selects d.slots.toArray code := by
+  intro pc
+  obtain ⟨r,sel,_,eq⟩ := build_assignments d code calls retained pc
+  exact ⟨r,sel,eq⟩
 
 /-- Every selected read has its declared type in the original frame.
     This law also holds for instructions on a suppressed edge. -/
@@ -285,11 +306,17 @@ theorem build_reads (d : Proc) (code : Array Core.Instr) (calls : Signatures)
   obtain ⟨r,_,code⟩ := build_typed_reads d code calls retained pc
   exact ⟨r,code⟩
 
+/-- Instructions that identify a lowered child by its bound slots. -/
+def windowOp (dst : Option Nat) (first count : Nat) : Core.Op :=
+  match dst with
+  | some slot => .openSlice slot 0 (.reg first) (.reg count)
+  | none => .reverseRange 0 (.reg first) (.reg count)
+
 private theorem assign_child (info : SiteEffects) (fixed : Array Bool) (row : Std.TreeMap Nat Value) (seen : Bool)
     (returns : Core.Instr → List Nat) :
-    let op : Core.Op := .openSlice dst 0 (.reg first) (.reg count)
+    let op : Core.Op := windowOp dst first count
     (assign layout fixed returns row info seen true (.step op y n)).lower = .step op y n := by
-  let op : Core.Op := .openSlice dst 0 (.reg first) (.reg count)
+  let op : Core.Op := windowOp dst first count
   let site := assign layout fixed returns row info seen true (.step op y n)
   let named := namedWords fixed row site.homes seen true op
   let available := selectWords named layout site.homes
@@ -302,30 +329,40 @@ private theorem assign_child (info : SiteEffects) (fixed : Array Bool) (row : St
       exact congrArg (fun j => (.reg j : Arg)) (keep (Bool.and_eq_true_iff.mp allowed).1)
     · rfl
   have both : named → home first = first ∧ home count = count := by
-    change (seen && home first == first && home count == count) = true → _
-    simp only [Bool.and_eq_true,beq_iff_eq]
-    exact fun h => ⟨h.1.2,h.2⟩
-  let binding := info.bindHome fixed row seen (nameable layout site.homes)
+    cases dst <;> change (seen && home first == first && home count == count) = true → _
+    all_goals simp only [Bool.and_eq_true,beq_iff_eq]; exact fun h => ⟨h.1.2,h.2⟩
+  let binding := info.bindHome fixed row seen (selectSlot (scopedReads layout) layout site.homes op)
+  cases dst
+  · change IR.Instruction.step (Operation.reverseRange (binding .update 0).home
+      (site.lowerWord (bindWord fixed row available (.reg first))) (site.lowerWord (bindWord fixed row available (.reg count)))) y n = _
+    rw [identity_ first (fun h => (both h).1),identity_ count (fun h => (both h).2)]
+    cases seen <;> rfl
+  rename_i dst
   change IR.Instruction.step (Operation.openSlice (binding .write dst).home (binding .address 0).home
     (site.lowerWord (bindWord fixed row available (.reg first))) (site.lowerWord (bindWord fixed row available (.reg count)))) y n = _
   rw [identity_ first (fun h => (both h).1),identity_ count (fun h => (both h).2)]
   cases seen <;> rfl
 
-private theorem assemble_child {pc : Nat} (hit : code[pc]? = some (.step (.openSlice dst 0 (.reg i) (.reg j)) y n)) :
+private theorem assemble_child {pc : Nat} (hit : code[pc]? = some (.step (windowOp dst i j) y n)) :
     (assemble slots (preserveHome true body slots) cfg live returns code calls).frame[pc]? =
-      some (.step (.openSlice dst 0 (.reg i) (.reg j)) y n) := by
+      some (.step (windowOp dst i j) y n) := by
   let named := nameValues cfg code.size
   let make := fun pc ins => assign slots cfg.fixedInputs returns named.1.val[pc]! cfg.effects[pc]! (live[pc]?.getD false)
     (preserveHome true body slots pc ins) ins
   change ((code.mapIdx make).map Site.lower)[pc]? = _
   rw [Array.getElem?_map,Array.getElem?_mapIdx,hit]
-  exact congrArg some (assign_child _ _ _ _ _)
+  have locked : preserveHome true body slots pc (.step (windowOp dst i j) y n) = true := by cases dst <;> rfl
+  change some (assign slots cfg.fixedInputs returns named.1.val[pc]! cfg.effects[pc]! (live[pc]?.getD false)
+    (preserveHome true body slots pc (.step (windowOp dst i j) y n)) (.step (windowOp dst i j) y n)).lower = _
+  rw [locked]
+  exact congrArg some (assign_child (layout:=slots) (dst:=dst) (first:=i) (count:=j) (y:=y) (n:=n)
+    cfg.effects[pc]! cfg.fixedInputs named.1.val[pc]! (live[pc]?.getD false) returns)
 
 /-- The register pair designating a borrowed child keeps its lexical
     identity through allocation, including aliases of by-value inputs. -/
 def RetainsCoordinates (src dst : Array Core.Instr) :=
-  ∀ (pc : Nat) d i j y n, src[pc]? = some (.step (.openSlice d 0 (.reg i) (.reg j)) y n) →
-    dst[pc]? = some (.step (.openSlice d 0 (.reg i) (.reg j)) y n)
+  ∀ (pc : Nat) d i j y n, src[pc]? = some (.step (windowOp d i j) y n) →
+    dst[pc]? = some (.step (windowOp d i j) y n)
 
 theorem build_children (some_ : d.childWindows ≠ []) : RetainsCoordinates code (build d code calls retained).frame := by
   have on : (!d.childWindows.isEmpty) = true := by simp [some_]
@@ -386,15 +423,18 @@ theorem build_metadata (d : Proc) (body : Array Line)
   rfl
 
 private theorem assign_congr {l r : Array Slot} (types : ReadMap.typeAt l = ReadMap.typeAt r) :
-    assign l = assign r := by
+    @assign l = @assign r := by
   have allowed : nameable l = nameable r := by
     funext homes i key
     simp only [nameable,types]
   have words (active) : selectWords active l = selectWords active r := by
     funext homes i key
     simp only [selectWords,allowed]
-  funext fixed rets row info reachable locked ins
-  simp only [assign,allowed,words]
+  have choose (flag) : selectSlot flag l = selectSlot flag r := by
+    funext homes op i key
+    simp only [selectSlot,types]
+  funext fixed rets row info reachable locked ins flag
+  simp only [assign,choose,words]
 
 private theorem preserve_congr {l r : Array Slot} (types : ReadMap.typeAt l = ReadMap.typeAt r) :
     preserveHome children body l = preserveHome children body r := by
@@ -410,6 +450,7 @@ private theorem preserve_congr {l r : Array Slot} (types : ReadMap.typeAt l = Re
     declaration's return, cleanup and coordinate-preservation policy. -/
 theorem build_layout {d e : Proc}
     (types : ReadMap.typeAt d.slots.toArray = ReadMap.typeAt e.slots.toArray)
+    (scope : scopedReads d.slots.toArray = scopedReads e.slots.toArray)
     (entry : d.slots.toArray.map (·.live) = e.slots.toArray.map (·.live))
     (returns : Builder.returned d = Builder.returned e) (release : Builder.cleanup d = Builder.cleanup e)
     (body : d.body = e.body) (children : d.childWindows = e.childWindows) :
@@ -418,7 +459,7 @@ theorem build_layout {d e : Proc}
     funext code live ret clean calls kept
     simp only [Builder.configure,entry]
   simp only [build,same,body,children,preserve_congr types,returns,release]
-  simp only [assemble,assign_congr types]
+  simp only [assemble,assign_congr types,scope]
 
 theorem build_fixed (d : Proc) (code : Array Core.Instr) (calls : Signatures) (retained)
     (nonempty : 0 < code.size) :

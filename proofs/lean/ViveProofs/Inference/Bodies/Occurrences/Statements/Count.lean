@@ -20,22 +20,23 @@ private theorem move (ready : Ready q) (lt : v < q.store.size) : Blocks.Delta q 
 private theorem setup (q n e v σ) : Wrote q (prepareCount q n e v) σ (demand (σ v) ++ save e) :=
   ⟨by simp [tape,prepareCount,operands,demands,Inference.demand,Constraint.subject,demand,save],rfl⟩
 
-theorem count (shape : Term allowed e) (body : Block allowed env xs) : One allowed env (.count n e xs) := by
+theorem count (shape : Term plan.allowed e) (body : Block plan env xs) : One plan env (.count n e xs) := by
   intro q lead b z ctx same ok σ m
   rw [Blocks.count_method] at ok
   obtain ⟨v,u,head,last⟩ := (reads_bind ..).mp ok
-  have ready := Blocks.read_end ctx.context shape
+  have ready := Conversions.Scripts.read_end ctx.context (Conversions.reads shape)
   unfold Parser.Reads at head
   rw [head] at ready
-  obtain ⟨_,g⟩ := ready
+  obtain ⟨_,_,g⟩ := ready
   let k := prepareCount u n e v
   change Parser.Reads (Blocks.repeatIndex n xs v) k b z at last
-  have d := move (n := n) (e := e) g.state.ready g.result
-  have old := g.state.block.then d
-  have r := index body (ctx.after old) (old.same.env.trans same) g.result last
+  have d := move (n := n) (e := e) g.move.ready g.bound
+  have old := g.block.move.then (Conversions.erased d)
+  have r := index body (ctx.after old) (old.env.trans same) g.bound last
   obtain ⟨_,⟨p,inner,rfl⟩,w⟩ := r.writes σ m
   obtain ⟨t,v_,s⟩ := endpoint shape ctx.context head σ (r.retains m)
-  rw [table_eq old.same.signatures,old.same.result] at inner
+  have ty : k.result = q.result := old.same.result
+  rw [table_eq old.signatures,ty] at inner
   refine ⟨_,.count v_ inner,?_⟩
   simpa only [countTail,assoc] using (s.then (setup u n e v σ)).then w
 

@@ -8,8 +8,8 @@ namespace ViveProofs.Renderer.Views.Group
 open Vive Vive.Core Reference Native ViewC.Group
 open FrameOccupancy.Composition (Shaped)
 variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root}
-    {im : Image p root sym unit cfg extraRule} {f : Member p unit.definitions}
-variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
+    {im : Image p root sym unit cfg extraRule} {f : Member p unit.definitions} {mode : Option (ViewC.Projection.Body cfg f)}
+variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc mode)
 
 include typed cur in
 theorem fromMask (x : occupiedSlot f pc k tag) : ∃ v, s[k]? = some (some v) ∧ Shaped p.records tag v := by
@@ -28,18 +28,28 @@ theorem fromMask (x : occupiedSlot f pc k tag) : ∃ v, s[k]? = some (some v) �
   refine ⟨v,by rw [Array.getElem?_eq_getElem fits,←getElem!_pos s k fits,val],?_⟩
   simpa only [Core.Typing.env,Core.Typing.Env.ty,Core.Typing.Env.slot,List.getElem?_toArray,x.2.2] using kind
 
+theorem visible {mode : Option (ViewC.Projection.Body cfg f)} (slot : C.Views.word? f.worker.vars dst = some k) :
+    (representedBy mode s)[k]? = s[k]? := by
+  cases mode with
+  | none => rfl
+  | some _ => exact Projection.wide (wide slot).2
+
 include typed cur in
 theorem presentWord (x : occupiedSlot f pc k .word) (slot : C.Views.word? f.worker.vars dst = some k) : ∃ b, C.Views.readWord cs k = some b := by
   obtain ⟨_,val,kind⟩ := fromMask typed cur x
   cases kind with
-  | @word x => exact ⟨x,by simp [C.Views.readWord,cur.storage.atWord val (.inr (C.Views.named_word slot))]⟩
+  | @word x => exact ⟨x,by simp [C.Views.readWord,cur.storage.atWord ((visible slot).trans val) (.inr (C.Views.named_word slot))]⟩
 
 include typed cur in
 theorem presentView (x : occupiedSlot f pc k .bytes) :
     ∃ d v, C.Views.readView cs k = some d ∧ s[k]! = some (.byteView v) ∧ Encodes d v ∧ Backed m v := by
   obtain ⟨_,val,kind⟩ := fromMask typed cur x
-  cases kind
-  obtain ⟨_,get,holds⟩ := cur.storage.paired val (by intro _ eq; cases eq)
+  cases kind with | @bytes v => ?_
+  have copied : (representedBy mode s)[k]? = some (some (.byteView v)) := by
+    cases mode with
+    | none => exact val
+    | some _ => simp [representedBy,Projection.represented,WordDemand.project,WordDemand.projectCell,val]
+  obtain ⟨_,get,holds⟩ := cur.storage.paired copied (by intro _ eq; cases eq)
   cases holds with
   | view enc live => exact ⟨_,_,by simp [C.Views.readView,get],by simp [CallInventory.value_eq_join,val],enc,live⟩
 

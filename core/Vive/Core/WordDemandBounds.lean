@@ -206,7 +206,7 @@ private theorem updated (mask : Mask) (s : Slots) (dst : Nat)
       project mask (s.set! dst (some (.word v))) := by
   simp only [project_set,project_twice,projectCell,eq]
 
-private theorem project_view (mask : Mask) (read : readByteView s src = .ok v) :
+theorem project_view (mask : Mask) (read : readByteView s src = .ok v) :
     readByteView (project mask s) src = .ok v := by
   cases hit : s[src]? with
   | none => simp [readByteView,liveAt,hit,bind,Except.bind,throw,MonadExceptOf.throw] at read

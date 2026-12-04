@@ -59,6 +59,7 @@ inductive Block where
   | borrow (dst src : Nat) (target : String)
   | head (dst view : Nat) (yes no : String)
   | branch (p : Predicate) (x y : Term) (yes no : String)
+  | extract (tagSlot : Nat) (tag : UInt64) (dst : Nat) (yes : String) (no : Option String)
   | call (s : Call)
   | fork (f : Fork)
   deriving Repr, DecidableEq
@@ -110,7 +111,7 @@ private def assignments (vars : Frame) (action : Scalar.Action) : Option (List A
   let .assign (.outer p) (.load (.outer q)) := action | none
   let dst ← object vars p
   let src ← object vars q
-  guard (dst.mutable_ && dst.shape == src.shape && (dst.shape matches .buffer | .aggregate ..))
+  guard (dst.mutable_ && dst.shape == src.shape && (dst.shape matches .buffer | .aggregate .. | .whole ..))
   return copies dst.start src.start dst.shape
 
 def fragment (vars : Frame) (f : Scalar.Fragment) : Option Block := do

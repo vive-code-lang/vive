@@ -10,6 +10,9 @@ import ViveProofs.Libraries.Authored.Unicode
 import ViveProofs.Libraries.Authored.UTF16
 import ViveProofs.Libraries.Authored.Compacting.Fill
 import ViveProofs.Libraries.Authored.Cloning
+import ViveProofs.Libraries.Authored.Within
+import ViveProofs.Libraries.Authored.Joining
+import ViveProofs.Libraries.Authored.Decision
 import ViveProofs.Libraries.Authored.FixedRows
 import ViveProofs.Libraries.Authored.Cursors
 import ViveProofs.Libraries.Authored.Chunks
@@ -333,6 +336,36 @@ Lookup recovers the indexed row and flattening yields the
 concatenation of the rows, including when every row is empty.
 `Collection.Fixed.Width.exact` specifies both binary width
 constructors with their exact representability checks.
+
+    `Searching.Family.search` proves that caller-supplied, ordered
+    comparison replies find the last matching index or the exact insertion
+    point. `Family.partition` returns the first false position of an
+    initial segment. Every probe loans its actual original resident, and
+    an invalid order leaves the pending role available for correction.
+    The projected key method uses the selected structural comparator.
+
+    `Catalog.Numbers` binds the numerical IEEE order, binary16 and
+    bfloat16 conversion laws to the complete public slots of each
+    selected worker. `Numbers.kept` checks the input projections through
+    nested calls. `Numbers.Unsigned.build` additionally proves the
+    result slot stays vacant on a refused floating conversion.
+    `Numbers.Rows.Windows.output_map` states the exact bfloat16 conversion
+    of each original little-endian input field and confines all writes to the
+    destination. The selected loops check both lengths before the first
+    write, and the imported wrappers have the same contract.
+
+    `Joining.Family.session` proves that the concat and join roles lend
+    the original sequence in row order. A separator occurs between
+    every adjacent pair, including empty rows. Arbitrary prefixes can
+    be recovered, with full completion after the last resident.
+    `Joining.Direct.result` proves the word join constructs that same
+    sequence using either row copies or the gap-only loops. The sizing
+    worker checks the mathematical length before the sole request.
+
+    `Copying.Within.Family.session` fixes the interval of the original
+    vector before reserving the suffix. Each loan observes the corresponding
+    original resident even after appending caller-supplied clones.
+    `Cloning.Within.Copy.spec` appends the complete interval directly.
 
     `Copying.Family.build` gives the exact loan, result of appending a
     caller-supplied clone, cancellation, and partial recovery at every

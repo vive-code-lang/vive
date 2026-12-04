@@ -30,7 +30,7 @@ theorem expression_marks (form : Term allowed e) (ctx : Context allowed q) (b : 
   rw [ok] at gen
   obtain ⟨rs,g⟩ := gen
   cases List.append_cancel_left (g.state.checks.symm.trans delta)
-  obtain ⟨p,h,w⟩ := (reader form ctx b ok).paints σ m
+  obtain ⟨p,h,w⟩ := (reader (plan := Conversions.DiscoveryRules.ordinary allowed) form (Conversions.DiscoveryRules.legacy ctx) b ok).paints σ m
   exact ⟨p,⟨g.sound σ m,h,w.operands delta⟩,w⟩
 
 theorem realization (form : Term allowed e) (ctx : Context allowed q) (b : Slot q i)
@@ -47,7 +47,7 @@ theorem realization (form : Term allowed e) (ctx : Context allowed q) (b : Slot 
     obtain ⟨cs,g⟩ := gen
     obtain ⟨τ,n,move,value,uses⟩ := g.complete σ t ds m source.1
     change τ v = t at value
-    obtain ⟨out,ann,wrote⟩ := (reader form ctx b eq).paints τ n
+    obtain ⟨out,ann,wrote⟩ := (reader (plan := Conversions.DiscoveryRules.ordinary allowed) form (Conversions.DiscoveryRules.legacy ctx) b eq).paints τ n
     have eq_ : table q τ = table q σ := congrArg World.procedures (ctx.captures σ τ move)
     rw [value,eq_] at ann
     have operands_ : out.operands = p.operands := by rw [wrote.operands g.state.checks,uses,source.2.2]

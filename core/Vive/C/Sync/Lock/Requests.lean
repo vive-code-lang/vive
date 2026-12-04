@@ -47,9 +47,9 @@ def Kind.modes : Kind → List Mode
   | .provider .unlock => [word,input]
   | .provider .close => [word,vectorRef]
 
-inductive Request (W : Type)
+inductive Request (W : Type) (Item : Type := W)
   | init
-  | put (dest : Buffer W) (value : W)
+  | put (dest : Buffer W) (value : Item)
   | take (src : Buffer W)
   | free (src : Buffer W)
   | create (src : Buffer W)
@@ -60,17 +60,17 @@ inductive Request (W : Type)
   | close (key : W)
   deriving DecidableEq, Repr
 
-inductive Reply (W : Type)
+inductive Reply (W : Type) (Item : Type := W)
   | refused
   | ack
   | id (key : W)
   | buffer (desc : Buffer W)
-  | item (desc : Buffer W) (value : W)
+  | item (desc : Buffer W) (value : Item)
   deriving DecidableEq, Repr
 
-structure Event (W : Type) where
-  request : Request W
-  reply : Reply W
+structure Event (W : Type) (Item : Type := W) where
+  request : Request W Item
+  reply : Reply W Item
   deriving DecidableEq, Repr
 
 def read (s : Slots W V) (i : Nat) := s[i]?.bind Cell.word?

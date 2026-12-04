@@ -9,10 +9,10 @@ namespace Vive.C.Callback.Workers
 open Scalar (Place Tokens)
 
 inductive Part where
-  | word | buffer
+  | word | buffer | whole (name : String)
   deriving Repr, DecidableEq
 
-def Part.width : Part → Nat | .word => 1 | .buffer => 3
+def Part.width : Part → Nat | .buffer => 3 | _ => 1
 
 structure Layout where
   products : List (String × Nat)
@@ -21,6 +21,8 @@ structure Layout where
   leadingWord : List String
   boxed : List (String × String)
   aggregates : Option (List (String × List Part)) := none
+  unions : List (String × String) := []
+  opaqueTypes : List String := []
   deriving Repr, DecidableEq
 
 private def product (lines : List String) : Option (String × Nat) := do
@@ -61,7 +63,7 @@ def layout (ds : List String) : Layout :=
     | _ => none
   let products := blocks.flatMap (entries product)
   let wraps := (blocks.flatMap (entries boxed)).filter fun (_,inner) => products.lookup inner == some 1
-  ⟨products,blocks.flatMap (entries emptyDrop),Objects.Machine.references ds,leading,wraps,none⟩
+  ⟨products,blocks.flatMap (entries emptyDrop),Objects.Machine.references ds,leading,wraps,none,[],[]⟩
 
 /-- Supported referent observations. For a record, only its first
     uint64_t member is read. A separate opaque item is passed but
@@ -83,25 +85,29 @@ inductive Shape where
   | record (alias : String) (members : Nat)
   | buffer
   | aggregate (alias : String) (parts : List Part)
+  | whole (alias : String)
+  | tagged (alias payload : String)
   | box (alias inner : String)
   | ref (alias : String) (target : Target)
   | slice
   | unused
   deriving Repr, DecidableEq
 
-def Layout.shape (l : Layout) : String → Option Shape
+def Layout.shape (l : Layout) (base : String) : Option Shape :=
+  if base ∈ l.opaqueTypes then some (.whole base) else match base with
   | "uint64_t" => some .word
   | "vv_bytes" => some .bytes
   | "vv_slice" => some .slice
   | "vv_buffer" => if l.aggregates.isSome then some .buffer else none
   | alias => (l.products.lookup alias).map (.record alias) <|> (l.boxed.lookup alias).map (.box alias) <|>
       ((l.aggregates.getD []).lookup alias).map (.aggregate alias) <|>
+      (l.unions.lookup alias).map (.tagged alias) <|>
       (l.references.lookup alias).map fun t => .ref alias (l.target t)
 
 def Shape.width : Shape → Nat
   | .buffer => 3
   | .aggregate _ fields => (fields.map Part.width).sum
-  | .slice => 2
+  | .slice | .tagged .. => 2
   | .record _ n => max 1 n
   | _ => 1
 
@@ -122,7 +128,7 @@ def Object.member (obj : Object) (id : String) : Option Object := do
     guard (id == Mapped.Body.memberName k)
     let part ← fields[k]?
     let offset := ((fields.take k).map Part.width).sum
-    let shape := if part == .buffer then Shape.buffer else .word
+    let shape := match part with | .buffer => Shape.buffer | .word => .word | .whole name => .whole name
     return ⟨shape,obj.start+offset,obj.mutable_⟩
   let .record _ n := obj.shape | none
   if n == 0 && id == "unused" then return {obj with shape := .unused}

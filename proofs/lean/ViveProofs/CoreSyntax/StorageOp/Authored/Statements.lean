@@ -9,7 +9,7 @@ open Vive.Core
 open Vive.Frontend.Body
 open Result (bind_ok)
 
-private theorem variant (start : Locals p) (h : Syntax.Variants.matchValue records p line name args = .ok q) : Locals q := by
+theorem variant_locals (h : Syntax.Variants.matchValue records p line name args = .ok q) : q.locals = p.locals := by
   unfold Syntax.Variants.matchValue at h
   simp only [pure_bind,bind_pure] at h
   split at h <;> try contradiction
@@ -17,7 +17,7 @@ private theorem variant (start : Locals p) (h : Syntax.Variants.matchValue recor
   split at h <;> try contradiction
   obtain ⟨_,_,h⟩ := bind_ok h
   split at h <;> try contradiction
-  apply Body.forIn_keeps (inv := Locals) start _ h
+  apply Body.forIn_keeps (inv := fun v : Proc => v.locals = p.locals) rfl _ h
   intro x state prev tr ok
   cases ok; exact prev
 
@@ -38,7 +38,7 @@ theorem statement (start : Locals p) (h : appendStatement resolve records p line
   simp only [pure_bind,bind_pure] at h
   split at h
   · obtain ⟨_,_,h⟩ := bind_ok h; cases h; exact start
-  · exact variant start h
+  · unfold Locals; rw [variant_locals h]; exact start
   · cases h; exact start
   · exact instruction start h
   · exact concurrent start h

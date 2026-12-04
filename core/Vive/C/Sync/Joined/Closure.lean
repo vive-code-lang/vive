@@ -5,6 +5,22 @@ import Vive.C.Sync.Joined.Schedule
 namespace Vive.C.Sync.Joined
 
 namespace Network
+
+structure Team (H : Type) where
+  left : H
+  right : H
+  deriving DecidableEq, Repr
+
+def Team.at (t : Team H) : Side → H | .left => t.left | .right => t.right
+
+def Team.put (t : Team H) (s : Side) (h : H) :=
+  match s with | .left => {t with left := h} | .right => {t with right := h}
+
+structure Node (H Stage : Type) where
+  phase : Stage
+  team : Team H
+  deriving DecidableEq, Repr
+
 abbrev Edge (α : Type) := α → Side → Option α
 variable {α : Type} {edge : Edge α}
 

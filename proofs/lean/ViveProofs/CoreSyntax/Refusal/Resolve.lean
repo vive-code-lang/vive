@@ -22,7 +22,7 @@ theorem direct_same (h : Decode.Direct line.words) : rewrite line = line :=
   rewrite_same fun req => no_control req.1 h
 
 theorem rewrite_operation (ask : Request line) : ¬Decode.Direct (rewrite line).words := by
-  obtain ⟨words,eq⟩ := ask.2
+  obtain ⟨words,eq⟩ := ask.suffix
   rw [rewrite_words ask eq]
   apply no_control
   change Operator (words ++ ["else",refusalLabel])
@@ -56,6 +56,17 @@ private theorem otherwise_iff : Connected labels size pc op (.otherwise refusalL
   · rintro ⟨_,_,edge,rfl⟩
     cases edge with
     | propagate fallible yes no => exact ⟨_,_,.otherwise (fun _ => fallible) yes no,rfl⟩
+
+theorem Request.physical (ask : Request line) (src : line.content = .text ws) :
+    ∃ words, line.words = words ++ ["?"] ∧ ∀ w ∈ words, Decode.operand w := by
+  have h := ask.2
+  rw [src] at h
+  obtain ⟨words,cut⟩ := h
+  refine ⟨words,by simpa [Line.words,src,Vive.Source.Instruction.words] using cut.source,?_⟩
+  intro w mem
+  have ok := cut.items w mem
+  simp [before] at ok
+  simp [Decode.operand,ok]
 
 theorem raw_iff (ask : Request line) (raw : line.words = words ++ ["?"])
     (place : ∀ w ∈ words, Decode.operand w) (return_ : Label labels refusalLabel target) :

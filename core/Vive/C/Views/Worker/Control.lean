@@ -29,11 +29,15 @@ def target : Block → Block
   | .byte cond t => .byte cond (byte t)
   | .packed t => .packed (packed t)
   | .gate t => .gate (gate t)
+  | .seeking p => .seeking p
+  | .spanCopy p => .spanCopy p
   | .lanes p => .lanes p
   | .scan p => .scan p
   | .copying p => .copying p
   | .mapping p => .mapping p
+  | .affine p => .affine p
   | .fill p => .fill p
+  | .mark t => .mark t
   | .opening o => .opening o
   | .increment i => .increment i
   | .preheader p => .preheader p

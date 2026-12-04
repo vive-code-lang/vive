@@ -25,19 +25,23 @@ private def usesGeneratedSymbol (frames : Frames) (w : Optimizer.Workers.Frame) 
 def Lowering.usesIeeeRuntime (l : Lowering) : Bool :=
   l.fpEnvironment || l.graph.procs.any (fun q => q.decl.nativeLeaf matches some (.ambient _))
 
+def providerParams (p : Checked) (d : Proc) : Result (List Foreign.Param) := do
+  let param := fun s => Foreign.checkedParam d s p.records
+  match d.callback with
+  | none => d.args.mapM param
+  | some (name,_) => do
+    let cb ← p.procedure name
+    let fields := cb.decl.args.tail!.map fun s => (s.ty,s.live)
+    return Foreign.Param.callback fields :: (← d.args.tail!.mapM param)
+
+def providerOf (p : Checked) (proc : CheckedProc) : Result (Option (String × Provider)) :=
+  match proc.decl.nativeLeaf with
+  | some (.external symbol) => (providerParams p proc.decl).map fun ps => some (symbol,Provider.call ps)
+  | _ => .ok none
+
 /-- C provider signatures of all selected direct foreign leaves. -/
 def providerCalls (p : Checked) : Result (List (String × Provider)) :=
-  p.procs.filterMapM fun proc => do
-    if proc.decl.nativeLeaf matches some (.indirect _) then return none
-    let some symbol := proc.decl.foreignSymbol | return none
-    let param := fun s => Foreign.checkedParam proc.decl s p.records
-    let shape ← match proc.decl.callback with
-      | none => proc.decl.args.mapM param
-      | some (name,_) => do
-        let cb ← p.procedure name
-        let fields := cb.decl.args.tail!.map fun s => (s.ty,s.live)
-        pure (Foreign.Param.callback fields :: (← proc.decl.args.tail!.mapM param))
-    return some (symbol, Provider.call shape)
+  p.procs.filterMapM (providerOf p)
 
 /-- The typedefs shared with the C worker through vive_core.h and the
     standard integer types used in its ABI. -/

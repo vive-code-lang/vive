@@ -8,8 +8,9 @@ import Vive.Compiler.Correspondence.Framed.Decisions
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Site Expr)
 
-private def borrowCell (site : Site) (step : Subscript) (place index : String) : Read String := do
-  let loan ← temporary ("ref<" ++ step.element ++ ">")
+private def borrowCell (site : Site) (step : Subscript) (place index : String)
+    (target : Option String := none) : Read String := do
+  let loan ← result target ("ref<" ++ step.element ++ ">")
   let get_ := if step.kind == "buffer" then "buffer.borrow" else step.kind ++ ".get"
   effect site get_ [loan, place, index] .propagate
   return loan
@@ -80,20 +81,24 @@ private def projectView (site : Site) (write : Bool) (ty root index : String) (f
   effect site "view.project" ([child,root,index] ++ fields) .propagate
   return ⟨child,[child]⟩
 
-private def lendField (site : Site) (ty root : String) (fields : List String) : Read String := do
-  let dst ← temporary ("ref<" ++ ty ++ ">")
+private def lendField (site : Site) (ty root : String) (fields : List String)
+    (target : Option String := none) : Read String := do
+  let dst ← result target ("ref<" ++ ty ++ ">")
   effect site "borrow.place" ([dst,root] ++ fields)
   return dst
 
-private def lend (op : Access) (site : Site) (step : Subscript) (ty root i : String) : Read Lent := do
+private def lendResident (site fieldSite : Site) (step : Subscript) (root i : String)
+    (target : Option String) : Read Lent := do
+  let loan ← borrowCell site step root i (if step.fields.isEmpty then target else none)
+  if step.fields.isEmpty then return ⟨loan,[loan]⟩
+  let memberTy ← liftM ((← read).source.environment.shapes.project step.element step.fields)
+  let member ← lendField fieldSite memberTy loan step.fields target
+  return ⟨member,[member,loan]⟩
+
+private def lend (op : Access) (site : Site) (step : Subscript) (ty root i : String) : Read Lent :=
   match op with
   | .view write _ => projectView site write ty root i step.fields
-  | .resident _ =>
-    let loan ← borrowCell site step root i
-    if step.fields.isEmpty then return ⟨loan,[loan]⟩
-    let memberTy ← liftM ((← read).source.environment.shapes.project step.element step.fields)
-    let member ← lendField site memberTy loan step.fields
-    return ⟨member,[member,loan]⟩
+  | .resident _ => lendResident site site step root i none
 
 private def viewAction (site : Site) (write : Bool) (dst root i : String) : Read String := do
   let key ← checkpoint site
@@ -142,17 +147,33 @@ private def receiver (site : Site) (p : Selected) : Read Lent := do
   let src ← lendField site (← typeOf p.root).get! root fields
   return ⟨src,[src]⟩
 
-def loanPath (site : Site) (p : Selected) (inputs : Array Input) : Read SequencePlace := do
+/-- The caller decides whether the last field is a place operand or
+    the origin of a new reference. Earlier projections lend each successive
+    container before evaluating the next coordinate. -/
+private def residentPath (site : Site) (p : Selected) (inputs : Array Input)
+    (last : Subscript → String → String → Read String) : Read SequencePlace := do
   let mut indices := #[]
-  let mut root := (← receiver site p).place
-  let mut fields := []
-  for (step,input) in p.steps.toList.zip inputs.toList do
-    if !fields.isEmpty then root ← lendField site (← typeOf (".".intercalate (root::fields))).get! root fields
+  let mut place := (← receiver site p).place
+  for (step,i) in p.steps.zipIdx do
+    if step.kind == "view" || (step.kind == "slice" && step.element == "bytes") then
+      throw "expected a resident element"
+    let some input := inputs[i]? | throw "missing indexed subscript"
     let pos ← (PathArg.reading input.term input).position
     indices := indices.push pos.val
-    root ← borrowCell site step root pos.val.saved
-    fields := step.fields
-  return ⟨".".intercalate (root::fields),indices.toList⟩
+    if i+1 == p.steps.size then place ← last step place pos.val.saved
+    else place := (← lendResident site site step place pos.val.saved none).place
+  return ⟨place,indices.toList⟩
+
+def loanPath (site : Site) (p : Selected) (inputs : Array Input) : Read SequencePlace :=
+  residentPath site p inputs fun step place i => do
+    let loan ← borrowCell site step place i
+    return ".".intercalate (loan :: step.fields)
+
+def borrowPath (marker site : Site) (p : Selected) (inputs : Array Input)
+    (target : Option String) : Read String := do
+  let result ← residentPath site p inputs fun step place i => do
+    return (← lendResident site marker step place i target).place
+  return result.name
 
 private def route (site : Site) (p : Selected) (inputs : Array Input) (dst : String) :
     Read {q : Indexed.PathRead // q.path = p.path ∧ q.output = dst} := do
@@ -186,3 +207,4 @@ theorem readPath_recorded (ok : ((readPath site p inputs dst).run ctx).run s = .
   cases p.view <;> simp
 
 end Vive.Compiler.Correspondence.Framed
+

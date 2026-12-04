@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Region.Window
+import Vive.IEEE.Ambient.Reduction.Translation
 import Vive.IEEE.Ambient.Formula.Program
 
 /-!
@@ -40,6 +41,7 @@ structure Stream where
   offset : Nat
   length : Nat
   test : Window
+  shift : Option IEEE.Ambient.Reduction.Translation
   deriving Repr, DecidableEq
 
 structure Shape where
@@ -52,8 +54,12 @@ structure Shape where
   streams : List Stream
   deriving Repr, DecidableEq
 
+def Window.translated (w : Window) (t : Option IEEE.Ambient.Reduction.Translation)
+    (values : Nat → UInt64) (start limit length : UInt64) :=
+  if start < limit then w.allows (limit-start-1) (IEEE.Ambient.Reduction.track t values (limit-1)) length else true
+
 def Shape.ready (s : Shape) (values sizes : Nat → UInt64) : Bool :=
   s.tests.all (fun (input,bound) => input.eval values ≤ bound) &&
-  s.streams.all (fun b => b.test.check (s.start.eval values) (values s.stop) (sizes b.length))
+  s.streams.all (fun b => b.test.translated b.shift values (s.start.eval values) (values s.stop) (sizes b.length))
 
 end Vive.C.Views.Region

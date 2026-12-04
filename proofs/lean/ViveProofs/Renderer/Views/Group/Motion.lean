@@ -40,7 +40,7 @@ theorem cached (site : f.proc.code[pc]? = some (.step op y n))
     (spec : ViewC.Motion.Source f.proc pc (f.motion.plan.need loc) f.worker.vars (.step op y n) x) :
     Ordinary cur stack edits := by
   obtain ⟨eff,raw,act⟩ := activeStep (m:=m) (scalarAtom spec.effect) typed (dispatch im) cur.typed site
-  obtain ⟨out,eval,st,edit⟩ := scalarWith (rows:=blank) (by intro _ _ _ _ bad; contradiction) typed cur.typed site
+  obtain ⟨⟨out,eval,st,edit⟩,exact_⟩ := scalarStores (rows:=blank) (by intro _ _ _ _ bad; contradiction) typed cur.typed site
     cur.storage cur.normalized spec.effect cur.history raw
   obtain ⟨v,computed,more⟩ := Option.bind_eq_some.mp eval
   obtain ⟨target_,put,done⟩ := Option.bind_eq_some.mp more
@@ -49,6 +49,7 @@ theorem cached (site : f.proc.code[pc]? = some (.step op y n))
   obtain ⟨next,equal,heap⟩ := C.Views.Frame.mk.inj (C.Views.Status.running.inj (Option.some.inj done))
   change target_ = out at equal
   subst target_
+  have fit := fun i => exact_ v i got
   have cached_ := (Motion.reload cur.memos spec.reload spec.ordinary).trans got
   have cycle : x.step f.worker.vars c = some (x.target,out) := by
     change C.Views.readWord c (C.Views.Motion.address f.worker.vars x.key) = _ at cached_
@@ -67,7 +68,7 @@ theorem cached (site : f.proc.code[pc]? = some (.step op y n))
   let here : Current im notes policy scope eff.mem f start (if eff.ok then y else n) eff.slots out x.target :=
     ⟨cur.member,carryExtent cur.gates fetch edge rfl,cur.received,present_,act,.op cur.history site raw,pins,
       C.Views.Normalized.put cur.normalized write,st,fun r i h => cur.permits r i (edit.permits r i h),
-      cur.advanceOrdinal fetch edge rfl (.op site raw),cur.memos.step f.motion.accepted fetch edge rfl (Motion.saved cached_ write)⟩
+      cur.advanceOrdinal fetch edge rfl (.op site raw),cur.memos.step f.motion.accepted fetch edge rfl (Motion.saved cached_ write fit)⟩
   refine ⟨_,Library.advance_step site raw,?_⟩
   simp only [C.Views.Program.ordinary,fetch,C.Views.Program.calculate,C.Views.Calculation.step,cycle]
   rw [heap]

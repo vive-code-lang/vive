@@ -33,7 +33,7 @@ core/.lake/build/bin/vive run core/tests/integration/objects/packets.vive roundt
 | Read a copy | `items[index]` works on arrays, slices and buffers. |
 | Replace a resident | Assign through an exclusive array or buffer when the old value can be forgotten. |
 | Edit one element in a handler | `edit.call stamp pair.rows row index sample ?` borrows the element at `row`. An invalid row refuses before the call. Edits survive ordinary refusal, and only success publishes `sample`. The element must support copying and forgetting. |
-| Borrow one element | `array.get ref array index ?` lends the original resident. |
+| Borrow one element | `&items[index]` lends the original element of an array, slice or buffer. The [packet lookup](packets.vive) passes `&packets[row]` directly to `sample`. |
 | Lend a range | `slice.open slice array start count ?` borrows contiguous elements. |
 | Recover the old value | `array.exchange array index item ?` swaps the resident with `item`. Bounds refusal preserves both sides. |
 

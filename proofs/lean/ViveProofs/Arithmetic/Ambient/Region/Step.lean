@@ -40,6 +40,16 @@ private theorem seed (ok : d.seedFits ctx.x) (sources : Holds ctx s d.seed.req) 
     have get := operand sources
     simp only [scalarResult,get,bind,Except.bind,ok,↓reduceIte,pure,Except.pure,Input.seed,representation]
 
+private theorem positioned (s : Lane) (x : Vive.Core.Reference.Ambient.Region.Input) (i : UInt64) :
+    (s.address x i).toNat = s.point x i.toNat := by
+  simp only [Lane.point,Lane.address]
+  cases s.path <;> simp
+
+private theorem location (s : Lane) (ctx : Point d) :
+    s.location.eval ctx = some (.word (s.address ctx.x ctx.i)) := by
+  unfold Lane.location Lane.address
+  cases s.path <;> rfl
+
 theorem instruction (r : Rule) (ok : r.ready ctx) (sources : Holds ctx s (r.needs d)) :
     runOp policy s ctx.x.mem (r.op d) =
       .ok ⟨true,s.set! (r.write d).1 ((r.write d).2.eval ctx),ctx.x.mem⟩ := by
@@ -57,18 +67,48 @@ theorem instruction (r : Rule) (ok : r.ready ctx) (sources : Holds ctx s (r.need
       have hit := one sources <;>
       simp [Atom.eval] at hit <;>
       simp [Rule.op,Rule.write,runOp,word hit,Atom.eval,bind,Except.bind,pure,Except.pure]
-  | offset stream =>
+  | beginRow =>
+    change ctx.x.row = 0 at ok
+    simp [Rule.op,Rule.write,runOp,Atom.eval,ok,readArg,bind,Except.bind,pure,Except.pure]
+  | aliasRow | advanceRow | rowOffset =>
     have hit := one sources
     simp only [Atom.eval] at hit
+    simp [Rule.op,Rule.write,runOp,word hit,Atom.eval,bind,Except.bind,pure,Except.pure] <;> rfl
+  | takeBits =>
+    have hit := one sources
+    simp only [Atom.eval] at hit
+    simp [Rule.op,Rule.write,runOp,scalarResult,typed hit,Atom.eval,carrier,bind,Except.bind,pure,Except.pure]
+  | base g =>
+    have row := sources (g.row,.row) (.head _)
+    have width := sources (g.cols,.word g.cols) (.tail _ (.head _))
+    simp only [Atom.eval] at row width
+    simp only [Rule.op,Rule.write,runOp,word row,word width,Atom.eval,bind,Except.bind,pure,Except.pure]
+    rfl
+  | position g =>
+    have base := sources (g.base,.base g) (.head _)
+    have col := sources (d.counter,.index) (.tail _ (.head _))
+    simp only [Atom.eval] at base col
+    simp only [Rule.op,Rule.write,runOp,word base,word col,Atom.eval,bind,Except.bind,pure,Except.pure]
+    rfl
+  | translate t =>
+    have root := sources (t.origin,.word t.origin) (.head _)
+    have ix := sources (d.counter,.index) (.tail _ (.head _))
+    simp only [Atom.eval] at root ix
+    cases h : t.minus <;>
+      simp [Rule.op,Rule.write,runOp,word root,word ix,Atom.eval,IEEE.Ambient.Reduction.Translation.eval,h,
+        IR.Bin.eval,bind,Except.bind,pure,Except.pure]
+  | offset stream =>
+    have hit := one sources
+    rw [location] at hit
     have read := word hit
     simp only [Rule.op,Rule.write,runOp,read,Atom.eval,bind,Except.bind,pure,Except.pure]
     rfl
   | load stream =>
     have v := sources (stream.view,.view stream.view) (.head _)
-    have off := sources (stream.offset,.offset stream.layout) (.tail _ (.head _))
+    have off := sources (stream.offset,.offset stream) (.tail _ (.head _))
     simp only [Atom.eval] at v off
-    have fact : (ctx.i * stream.layout.bytes.toUInt64).toNat = ctx.i.toNat * stream.layout.bytes := by
-      rw [UInt64.toNat_mul,show stream.layout.bytes.toUInt64.toNat = stream.layout.bytes from Nat.mod_eq_of_lt ok.1,Nat.mod_eq_of_lt ok.2.1]
+    have fact : (stream.address ctx.x ctx.i * stream.layout.bytes.toUInt64).toNat = stream.point ctx.x ctx.i.toNat * stream.layout.bytes := by
+      rw [UInt64.toNat_mul,positioned,show stream.layout.bytes.toUInt64.toNat = stream.layout.bytes from Nat.mod_eq_of_lt ok.1,Nat.mod_eq_of_lt ok.2.1]
     have bound := ok.2.2.1
     simp only [Rule.op,Rule.write,runOp,byteView v,word off,fact,Atom.eval,Lane.word,bind,Except.bind,
       pure,Except.pure,if_neg (Nat.not_lt.mpr bound)]
@@ -81,7 +121,7 @@ theorem instruction (r : Rule) (ok : r.ready ctx) (sources : Holds ctx s (r.need
     have hit := one sources
     simp only [Atom.eval] at hit
     simp [Rule.op,Rule.write,runOp,scalarResult,live hit,Atom.eval,bind,Except.bind,pure,Except.pure]
-  | drop stream | clear =>
+  | drop stream | clear | clearSum =>
     have hit := one sources
     simp only [Atom.eval] at hit
     simp [Rule.op,Rule.write,runOp,release,live hit,Atom.eval,bind,Except.bind,pure,Except.pure]

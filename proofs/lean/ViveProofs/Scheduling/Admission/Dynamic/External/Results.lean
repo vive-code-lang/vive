@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Scheduling.Admission.Dynamic.External.Original
-import ViveProofs.Scheduling.Admission.Dynamic.External.Left
+import ViveProofs.Scheduling.Admission.Dynamic.External.Permutations
 
 namespace ViveProofs.Scheduling.Admission.Dynamic.External
 open Vive.Core Reference
@@ -44,13 +43,8 @@ theorem observed {x z : Store σ} (fit : aligned c.proc xs) (done : c.Done d cfg
     including the state after all issued native requests. -/
 theorem outcomes :
     (∃ b r, (source src pol (settled poll)).produces name xs (m,b,h) v (n,r,k)) ↔
-      ∃ ticks vote, c.ResultAt d cfg pol xs m h v n k ticks vote := by
-  constructor
-  · rintro ⟨_,_,run⟩
-    exact c.realized ok service run
-  · rintro ⟨ts,vote,fit,slots,ls,bs,w,run,mem,answer⟩
-    obtain ⟨b,steps⟩ := scripted run (fun _ => true)
-    exact ⟨b,_,c.observed ok service law fit (x := (m,b,h)) (z := (n,_,k)) ⟨slots,⟨ls,bs,w,steps,mem⟩,answer⟩⟩
+      ∃ ticks vote, c.ResultAt d cfg pol xs m h v n k ticks vote :=
+  c.responses ok service (c.permutable law)
 
 end Workers
 

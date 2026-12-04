@@ -2,8 +2,8 @@
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
 import ViveProofs.Diagnostics.Editor.Navigation.GoTo
-import ViveProofs.Diagnostics.Editor.Projects.Globals.Client
-import ViveProofs.Diagnostics.Editor.Projects.Globals.Identities
+import ViveProofs.Diagnostics.Editor.Navigation.Headers.Procedure
+import ViveProofs.Diagnostics.Editor.Projects.Globals.Receipts
 import ViveProofs.Diagnostics.Editor.Projects.GoTo
 import ViveProofs.Diagnostics.Editor.Projects.Refresh.Client
 import ViveProofs.Diagnostics.Editor.Projects.Message
@@ -178,7 +178,24 @@ version, source text, reported code and UTF-16 region for the longest
 recognized absolute label. Manifest ordering, OS path resolution and
 stream writes cross the external adapter boundary.
 
-`Editor.Projects.Globals.client` covers a global reference after
+`Navigation.Headers.procedure` starts with the actual frame lexer and
+a successful braced procedure read at any cursor. It derives the
+displayed site of the full declared name. `ordered_rows` and `aligned`
+recover the exact suffix after that keyword in the row index, including
+headers sharing a line. `opening` recovers the declaration's lexical
+parts across generic names and placement hints. No registration or
+binding premise is needed for this header result.
+
+`Navigation.Headers.span_iff` and `after_iff` characterize the
+consecutive frame-word parts immediately following a procedure keyword.
+`matched` uses the parser's own normalized spelling across whitespace,
+comments, backticks and line changes. `Printed.different` distinguishes
+the first name token from the declaration keyword even for `proc proc`.
+`Written.range` gives the full UTF-16 range from the original first
+and last tokens. `field` also covers the direct name search on a physical
+header row. The compiler's diagnostic site is the keyword.
+
+`Editor.Projects.Globals.from_source` covers a global reference after
 checked local uses and frame bindings have been considered.
 `Entry.worker` recovers the actual private linker identity from its
 owning file and original name. `Entry.spelled` recovers the selected
@@ -186,8 +203,11 @@ source spelling and full UTF-16 range. `precedence` and `located`
 give the file's private declarations priority over competing globals,
 including when the file is addressed through a manifest symlink. A
 retained private Surface declaration supplies its original name token.
-The definition response carries the selected location for the issued
-package index in the observed client transcript.
+`Owner.origin` recovers its grammar declaration and live source text
+or the published worker and its catalog registration. `installed`
+identifies the original read, including its overlay lookup and file
+capture, for each symbol. The definition response carries the selected
+location for the issued package index in the observed client transcript.
 
 `Editor.Projects.project_definition` identifies the source of a typed
 local definition across a configured project’s actual request history.

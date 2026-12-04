@@ -67,22 +67,21 @@ theorem inferred_positions (r : Requirements.Inference p inst seeds table)
 theorem check_inspectable (checked : Vive.Core.check input = .ok p)
     (plain : Admission.Ordinary p) (uses_ : Requirements.needsInference p)
     (suppliers : Requirements.External p)
-    (member : q ∈ p.procs) (impl : body q) (sites : InspectedBody p q plan) : Inspectable p q plan := by
+    (member : q ∈ p.procs) (impl : body q) (policy : FramePolicy p q plan) : Inspectable p q plan := by
   obtain ⟨o,src⟩ := check_bodies checked
   obtain ⟨_,⟨r⟩⟩ := check_inference checked plain uses_
   have signature_ := check_signatures checked
-  refine ⟨sites,.inr (.inr ⟨signature_ q member plan,(admitted_nominal checked).fields⟩),?_⟩
+  refine ⟨policy,.inr (.inr ⟨signature_ q member plan,(admitted_nominal checked).fields⟩),?_⟩
   exact inferred_positions r (suppliers.headers src) (fun _ m => signature_ _ m plan) (check_nominals checked) member impl
 
 theorem check_certified_active (checked : Vive.Core.check input = .ok p) (mono : Monomorphic p)
     (plain : Admission.Ordinary p) (uses_ : Requirements.needsInference p)
     (suppliers : Requirements.External p)
-    (sites : ∀ q ∈ p.procs, body q → InspectedBody p q (CallFrame.infer p))
     (entry : p.findProc? root = some q) (impl : body q) :
     (∃ n, WellTyped p root n) ∧ (certify p root).isOk := by
   have had := check_published checked
   have bodies : Bodies p (CallFrame.infer p) := fun q m b =>
-    had.recognized m b (check_inspectable checked plain uses_ suppliers m b (sites q m b))
+    had.recognized m b (check_inspectable checked plain uses_ suppliers m b (FramePolicy.inferred p q))
   obtain ⟨member,name⟩ := findDecl?_member entry
   obtain ⟨n,ok⟩ := check_implicit_active checked mono plain uses_ suppliers bodies member impl
   rw [name] at ok

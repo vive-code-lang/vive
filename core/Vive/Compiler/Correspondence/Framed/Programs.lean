@@ -114,6 +114,7 @@ structure Environment where
   helperCount : Nat := 0
   nextChild : Nat := 0
   program : Program := {}
+  columns : Surface.Frame.Tables := {}
 
 abbrev Read := ReaderT Context (StateT Environment (Except String))
 

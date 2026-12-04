@@ -2,6 +2,7 @@
 import ViveProofs.Renderer.Objects.Group.Calls
 import ViveProofs.Renderer.Objects.Group.Unwind
 import ViveProofs.Renderer.Objects.Group.Access
+import ViveProofs.Renderer.Objects.Group.Division
 import Vive.Core.Native.ObjectC.Partition.Transfer
 import Vive.Core.Native.ObjectC.Arrays.Transfer
 import ViveProofs.Renderer.Objects.Locals.Progress
@@ -34,6 +35,29 @@ private theorem primitive (cur : Current im notes policy base m f init pc s c ls
   simp only [read,Option.getD_some,C.Objects.Group.update]
   exact ⟨_,Reference.Library.advance_step pos ran,.active parent (st.after (@valid))⟩
 
+include typed in
+private theorem divided (cur : Current im notes policy base m f init pc s c ls) (st : Stack im notes policy base m f init ks ls)
+    (form : Divides (im.context f) q r a b y n frag) (pos : f.proc.code[pc]? = some (.step (.divmod q r a b) y n))
+    (keep : retains im.all f pc (.step (.divmod q r a b) y n)) (left : freeAt f pc (some q)) (right : freeAt f pc (some r)) :
+    ∃ next, Machine.advance p policy ⟨f.proc,pc,s⟩ ks m = .ok next ∧ Together im notes policy base next
+      (C.Objects.Group.update f.worker ls ((C.Objects.Machine.fragment f.worker.worker.vars c m.regions frag).getD .undefined)) := by
+  have allowed : Locals.Ordinary (.divmod q r a b) := ⟨rfl,fun _ _ => trivial,fun _ _ _ => trivial⟩
+  obtain ⟨out,ran,next⟩ := Locals.active (m:=m) allowed typed cur.typed pos im
+  obtain ⟨vs,mem,run,held,mid,first,second⟩ := division cur.store form ran
+  have pins := (cur.frozen.update first left.1 (fun _ h => h) (ObjectC.Locals.silent rfl)).update second right.1
+    (fun _ h => keep.1.2 out.ok (ObjectC.Locals.retained _ h)) (ObjectC.Locals.silent rfl)
+  have ready := ObjectC.Partition.carryWith (t:=vs) cur.fields keep.2 ran (by
+    intro row whose _
+    rw [ObjectC.Partition.kept second (by simpa [whose] using right.2),
+      ObjectC.Partition.kept first (by simpa [whose] using left.2)])
+  have parent : Current im notes policy base m f init (if out.ok then y else n) out.slots vs ls :=
+    ⟨cur.member,next,.op cur.history pos ran,held,pins,ready⟩
+  have step_ := Reference.Library.advance_step (p := p) (stack := ks) pos ran
+  rw [mem] at step_
+  simp only [Image.context,Member.scope,ObjectC.Machine.scope] at run
+  simp only [run,Option.getD_some,C.Objects.Group.update]
+  exact ⟨_,step_,.active parent st⟩
+
 private theorem indexed {b : C.Objects.Locals.Block}
     (cur : Current im notes policy base m f init pc s c ls) (st : Stack im notes policy base m f init ks ls)
     (pos : f.proc.code[pc]? = some (.step op y n)) (ran : runOp policy s m op = .ok out) (mem : out.mem = m)
@@ -64,6 +88,7 @@ theorem progress (cur : Current im notes policy base m f init pc s c ls) (st : S
   obtain ⟨stmt,found,rule⟩ := located cur st pos
   simp only [step,found,C.Objects.Group.perform,id_eq]
   cases rule with
+  | divides form next first second => exact divided typed cur st form pos next first second
   | packed plan pass free =>
     exact primitive typed cur st free (supported pass) pos (fun _ ran => access cur st plan pass ran)
   | fault signed => exact fault st signed pos

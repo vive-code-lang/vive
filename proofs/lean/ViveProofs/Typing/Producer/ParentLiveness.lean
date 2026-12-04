@@ -14,11 +14,33 @@ open Check.Flow.Product (Schema composite)
 
 def positionPermit (g : Env) (op : Op) := decide (CalleeSignature g op ∧ NoScopedCopies g op)
 
-private theorem follows_position (old : Positioned g pt.frame)
-    (after_ : ∀ outcome, Positioned g (advance g pt op outcome).frame) :
-    Follows g (fun _ => Positioned g) pc pt (.step op y n) := by
+private theorem follows_position {P : Frame → Prop} (old : P pt.frame)
+    (after_ : ∀ outcome, P (advance g pt op outcome).frame) :
+    Follows g (fun _ => P) pc pt (.step op y n) := by
   intro k t edge
   cases edge <;> first | exact old | exact after_ _
+
+theorem FormedBody.activeSites (ok : FormedBody p q plan) (sent : Issued q c table) (links : Links p q c)
+    (best : Vacancies.PrincipalFacts (env p q.decl plan) q.code facts)
+    (sig : Signature (env p q.decl plan)) (nom : Nominals (env p q.decl plan))
+    (permissions : EveryVisited q.code (positionPermit (env p q.decl plan))) (hit : table pc = some row) :
+    ActiveOrigins (env p q.decl plan) row.live := by
+  let g := env p q.decl plan
+  have rule : Maintained g c q.code facts (fun _ => ActiveOrigins g) := by
+    refine ⟨ActiveOrigins.entry g,fun {pc} => sent.stableMerge (ActiveOrigins g) (fun old fit => old.weaken fit) (pc:=pc),?_⟩
+    intro pc pt ins legal fact old fetch inspected
+    cases ins with
+    | step op y n =>
+      obtain ⟨raw,r,source,rfl,_,_,ran⟩ := inspected
+      have types := sent.checked_operand (links.operands plan) source fetch ran
+      have active := Vacancies.PrincipalFacts.visited best (Array.getElem?_eq_some_iff.mp fetch).1 fact
+      have allowed : CalleeSignature g (r.operation raw) ∧ NoScopedCopies g (r.operation raw) :=
+        of_decide_eq_true (permissions _ _ _ _ active fetch)
+      apply follows_position old
+      intro outcome
+      exact old.retire.advanceAt sig nom allowed.1 types.1
+    | _ => intro k t edge; cases edge <;> exact old
+  exact ok.maintains sent links best rule hit
 
 theorem FormedBody.positioned (ok : FormedBody p q plan) (sent : Issued q c table) (links : Links p q c)
     (best : Vacancies.PrincipalFacts (env p q.decl plan) q.code facts)

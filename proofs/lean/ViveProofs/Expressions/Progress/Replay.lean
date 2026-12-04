@@ -37,15 +37,60 @@ private theorem same {log : Tape α} (v : (log i).isSome) (w : (log j).isSome) (
 
 def Allowed (plan : Tape α) (i : Nat) (v : Option α) := v.isSome → plan i = v
 
-private theorem feasible (log : Tape α) : ∃ plan, ∀ i, Allowed plan (count log i) (log i) := by
+structure Records (log plan : Tape α) : Prop where
+  placed : ∀ i, Allowed plan (count log i) (log i)
+  used : ∀ n, (plan n).isSome → ∃ i, n < count log i
+
+theorem select_log (log : Tape α) : ∃ plan, Records log plan := by
   classical
   let possible := fun k => ∃ i, count log i = k ∧ (log i).isSome
   let plan := fun k => if h : possible k then log h.choose else none
-  refine ⟨plan,?_⟩
-  intro i v
-  have h : possible (count log i) := ⟨i,rfl,v⟩
-  simp only [plan,dif_pos h]
-  rw [same h.choose_spec.2 v h.choose_spec.1]
+  refine ⟨plan,?_,?_⟩
+  · intro i v
+    have h : possible (count log i) := ⟨i,rfl,v⟩
+    simp only [plan,dif_pos h]
+    rw [same h.choose_spec.2 v h.choose_spec.1]
+  · intro n hit
+    by_cases found : possible n
+    · obtain ⟨i,rfl,yes⟩ := found
+      exact ⟨i+1,different yes (by omega)⟩
+    simp [plan,found] at hit
+
+private theorem crossing (log : Tape α) (h : k < count log i) : ∃ j, count log j = k ∧ (log j).isSome := by
+  induction i with
+  | zero => cases h
+  | succ i ih =>
+    by_cases done : k < count log i
+    · exact ih done
+    by_cases emitted : (log i).isSome
+    · refine ⟨i,?_,emitted⟩
+      simp [count,bump,emitted] at h; omega
+    simp [count,bump,emitted] at h; contradiction
+
+theorem Records.receipt_iff (h : Records log plan) :
+    plan i = some e ↔ ∃ n, count log n = i ∧ log n = some e := by
+  constructor
+  · intro yes
+    obtain ⟨n,lt⟩ := h.used i (by simp [yes])
+    obtain ⟨j,rfl,has⟩ := crossing log lt
+    exact ⟨j,rfl,(h.placed j has).symm.trans yes⟩
+  · rintro ⟨j,rfl,yes⟩
+    exact (h.placed j (by simp [yes])).trans yes
+
+theorem Records.contiguous (h : Records log plan) (le : i ≤ j) (yes : (plan j).isSome) : (plan i).isSome := by
+  obtain ⟨n,high⟩ := h.used j yes
+  obtain ⟨k,rfl,hit⟩ := crossing log (Nat.lt_of_le_of_lt le high)
+  rw [h.placed k hit]
+  exact hit
+
+theorem Records.unique (a : Records log t) (b : Records log u) : t = u := by
+  funext i
+  cases first : t i with
+  | some e => exact (b.receipt_iff.mpr (a.receipt_iff.mp first)).symm
+  | none =>
+    cases last : u i with
+    | none => rfl
+    | some e => have := a.receipt_iff.mpr (b.receipt_iff.mp last); simp [first] at this
 
 abbrev Relation (α : Type u) := α → α → Prop
 
@@ -57,10 +102,10 @@ theorem record {original : Relation α} {play : Tape δ → Relation β} {encode
     ∃ plan, Infinite (play plan) (encode x 0) := by
   obtain ⟨trace,rfl,next⟩ := h
   let observed : Tape δ := fun i => (each (next i)).choose
-  obtain ⟨plan,good⟩ := feasible observed
+  obtain ⟨plan,good⟩ := select_log observed
   refine ⟨plan,fun i => encode (trace i) (count observed i),rfl,?_⟩
   intro i
-  exact (each (next i)).choose_spec plan (count observed i) (good i)
+  exact (each (next i)).choose_spec plan (count observed i) (good.placed i)
 
 theorem project {original : Relation α} {replay : Relation β} {drop : β → α}
     (each : ∀ {x y}, replay x y → original (drop x) (drop y)) (h : Infinite replay x) :
@@ -69,3 +114,4 @@ theorem project {original : Relation α} {replay : Relation β} {drop : β → �
   exact ⟨drop ∘ trace,rfl,fun i => each (next i)⟩
 
 end ViveProofs.Expressions.Progress
+

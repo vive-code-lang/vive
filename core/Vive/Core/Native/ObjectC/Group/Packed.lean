@@ -11,12 +11,12 @@ open ViewC.Packed (room large either branch)
 def field (bounds size : Bool) (ctx : Scope) (t : C.Views.Packed) (no : Nat) : Core.Op → Prop
   | .byteLoad dst src idx l =>
     t.layout = l ∧ ctx.kind src = .view 1 ∧ ctx.home src = some t.view ∧
-      ctx.words.arg idx = some t.index ∧ (ctx.address dst).map C.Views.Transfer.Action.load = some t.action ∧
+      ctx.words.arg idx = some t.index ∧ (ctx.destination dst l).map C.Views.Transfer.Action.load = some t.action ∧
       t.refusal = branch (room bounds t.view idx l) no
   | .byteStore dst idx val l =>
     t.layout = l ∧ ctx.kind dst = .view 1 ∧ ctx.home dst = some t.view ∧
       C.Objects.Machine.kind ctx.vars t.view = some "vv_mutbytes" ∧ ctx.words.arg idx = some t.index ∧
-      (ctx.words.arg val).map C.Views.Transfer.Action.store = some t.action ∧
+      (ctx.mixedWords.arg val).map C.Views.Transfer.Action.store = some t.action ∧
       t.refusal = branch (either (room bounds t.view idx l) (large size l)) no
   | _ => False
 

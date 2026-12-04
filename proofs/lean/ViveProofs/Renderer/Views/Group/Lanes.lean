@@ -14,7 +14,7 @@ variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p un
 variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
 
 include typed cur in
-private theorem stopWord (ok : ViewC.Lanes.readable f pc term) :
+theorem stopWord (ok : ViewC.Lanes.readable f pc term) :
     ∃ x, Lanes.limit f.worker.vars cs term = some x := by
   cases term with
   | fixed k => exact ⟨k,rfl⟩

@@ -17,24 +17,28 @@ private def operand (frame : Frame) (i : Nat) (ty : Shape) (ptr : Bool) : Option
 def storage (kind : BufferOp) (args : List Actual) (y n : String) : Block :=
   .call ⟨⟨"",args,y,n⟩,none,some kind⟩
 
-private def vector (vars : Frame) (s : Mapped.Vectors.Operation) : Option Block := do
-  let v ← operand vars s.vector .buffer true
+private def vector (buffer item : Shape) (vars : Frame) (s : Mapped.Vectors.Operation) : Option Block := do
+  let v ← operand vars s.vector buffer true
   match s with
   | .init _ (.lit n) y no =>
     guard (n == 1)
     return storage .init [v] y no
-  | .put _ e y (some no) => return storage .put [v,←operand vars e .word false] y no
-  | .take _ e y (some no) => return storage .take [v,←operand vars e .word true] y no
+  | .put _ e y (some no) => return storage .put [v,←operand vars e item false] y no
+  | .take _ e y (some no) => return storage .take [v,←operand vars e item true] y no
   | .releaseEmpty _ y (some no) => return storage .release [v] y no
   | _ => none
 
-def label (layout : Layout) (vars : List Callback.Formal) (ts : Tokens) : Option (Block × Tokens) := do
-  let (v,ts) ← Mapped.Vectors.Parser.operation (Native.vars vars) ts
-  return (←vector (←Callback.Workers.allocate layout 0 vars) v,ts)
+def labelFor (item : String) (layout : Layout) (vars : List Callback.Formal) (ts : Tokens) : Option (Block × Tokens) := do
+  let (v,ts) ← Mapped.Vectors.Parser.operation (Native.vars vars) ts (item := item)
+  return (←vector (←layout.shape "vv_buffer") (←layout.shape item) (←Callback.Workers.allocate layout 0 vars) v,ts)
 
-def parse (l : Layout) (declarations : List String) (text : String) : Option Code :=
-  ((Scalar.Lexer.functionTokens text).bind fun ts => Callback.Workers.Parser.fromTokens l ts (label l)) <|>
+abbrev label := labelFor "uint64_t"
+
+def parseFor (item : String) (l : Layout) (declarations : List String) (text : String) : Option Code :=
+  ((Scalar.Lexer.functionTokens text).bind fun ts => Callback.Workers.Parser.fromTokens l ts (labelFor item l)) <|>
     adapter l declarations text
+
+abbrev parse := parseFor "uint64_t"
 
 def program (u : TranslationUnit) : Program := u.definitions.filterMap (parse (layout u.declarations) u.declarations)
 

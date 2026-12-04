@@ -10,19 +10,8 @@ open Native (Recipe)
 open Joined (Side Phase Config)
 variable {p : Core.Checked}
 
-structure Team (p : Core.Checked) where
-  left : Head p
-  right : Head p
-  deriving DecidableEq
-
-def Team.at (t : Team p) (side : Side) := match side with | .left => t.left | .right => t.right
-def Team.put (t : Team p) (side : Side) (h : Head p) :=
-  match side with | .left => {t with left := h} | .right => {t with right := h}
-
-structure Node (p : Core.Checked) where
-  phase : Phase
-  team : Team p
-  deriving DecidableEq
+abbrev Team (p : Core.Checked) := Joined.Network.Team (Head p)
+abbrev Node (p : Core.Checked) (Stage : Type := Phase) := Joined.Network.Node (Head p) Stage
 
 abbrev advance (h : Head p) (r : Recipe) := Segments.post (reader p) h (demand r)
 def side_step (cfg : Config) (seed : UInt64) (n : Node p) (s : Side) : Option (Node p × Nat) := do

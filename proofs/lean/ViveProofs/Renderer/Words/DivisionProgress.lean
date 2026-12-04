@@ -26,12 +26,12 @@ private theorem writes (h : Supplied held slots) :
   simpa [Present,values,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne first,Array.getElem?_setIfInBounds_ne second]
     using h i old inside
 
-private theorem supplied (h : Supplied held slots) :
+theorem supplied (h : Supplied held slots) :
     Supplied (Typing.result g (Typing.retire g held (.divmod quot rem x y)) (.divmod quot rem x y) true)
       (values slots quot rem a b) := by
   cases x <;> cases y <;> exact writes h
 
-private theorem refusal (read : readArg slots y = .ok 0) :
+theorem refusal (read : readArg slots y = .ok 0) :
     Typing.refuses g pc s (.divmod quot rem x y) := by
   obtain ⟨_,vacancy⟩ := s
   cases y with

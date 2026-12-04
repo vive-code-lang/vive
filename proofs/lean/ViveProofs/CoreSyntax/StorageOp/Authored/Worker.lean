@@ -20,7 +20,7 @@ theorem declaredBody (w : Linked.Worker v m d p) : Locals p ∧ Labels p := by
 
 theorem worker (w : Linked.AuthoredWorker ms v m d p) : Valid p ∧ Labels p := by
   obtain ⟨locals,labels⟩ := declaredBody w.toWorker
-  exact ⟨Valid.make (fun _ mem => hidden (w.argumentName mem)) locals,labels⟩
+  exact ⟨Valid.make (fun _ mem => original (w.argumentName mem)) locals,labels⟩
 
 theorem named (w : Linked.AuthoredWorker ms v m d p) (source : Words ws) : NamesOn (.ofProc p) ws :=
   ((worker w).1.entries source).scope p

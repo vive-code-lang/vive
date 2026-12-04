@@ -8,16 +8,16 @@ import Vive.C.Resources.Growth.Cycle
 namespace Vive.C.Sync.Lock
 
 abbrev Buf := Buffer UInt64
-abbrev Cells := UInt64 → Option (Option UInt64)
+abbrev Cells (α : Type := UInt64) := UInt64 → Option (Option α)
 
-structure Heap where
-  cells : Cells
+structure Heap (α : Type := UInt64) where
+  cells : Cells α
   shared : Shared.Heap Buf
 
-def Heap.write (h : Heap) (p : UInt64) (v : Option (Option UInt64)) :=
+def Heap.write (h : Heap α) (p : UInt64) (v : Option (Option α)) :=
   {h with cells := fun i => if p = i then v else h.cells i}
 
-def Heap.exchange (h : Heap) (p : UInt64) (v : Option (Shared.Cell Buf)) :=
+def Heap.exchange (h : Heap α) (p : UInt64) (v : Option (Shared.Cell Buf)) :=
   {h with shared := Shared.put h.shared p v}
 
 structure Choices where
@@ -36,38 +36,38 @@ def install (header text : String) : Option (Library header text) := do
   if ok : Resources.Growth.checked header ∧ Shared.Checked text then return ⟨ok.1,f,ok.2⟩
   none
 
-inductive Effect
+inductive Effect (α : Type := UInt64)
   | reserve (alloc : Resources.Growth.Request)
   | free (allocation : Resources.Allocation)
-  | write (key value : UInt64)
-  | read (key value : UInt64)
+  | write (key : UInt64) (value : α)
+  | read (key : UInt64) (value : α)
   | shared (operation : Shared.Request Buf) (effects : List (Shared.Event Buf))
 
-structure Response where
-  reply : Reply UInt64
-  heap : Heap
-  effects : List Effect
+structure Response (α : Type := UInt64) where
+  reply : Reply UInt64 α
+  heap : Heap α
+  effects : List (Effect α)
 
-def create (header : String) (h : Heap) (e : Choices) : Option Response := do
-  let a ← Resources.Growth.init header e.alloc 1 8
-  let effects := a.request.toList.map Effect.reserve
+def create (header : String) (h : Heap α) (e : Choices) (bytes : UInt64 := 8) : Option (Response α) := do
+  let a ← Resources.Growth.init header e.alloc 1 bytes
+  let effects : List (Effect α) := a.request.toList.map Effect.reserve
   let some store := a.published | return ⟨.refused,h,effects⟩
   let buf := Buffer.ofStorage store
   guard (buf.data != 0 && (h.cells buf.data).isNone)
   return ⟨.buffer buf,h.write buf.data (some none),effects⟩
 
-def push (h : Heap) (b : Buf) (v : UInt64) : Option Response := do
+def push (h : Heap α) (b : Buf) (v : α) : Option (Response α) := do
   if !(decide (b.len < b.cap)) then return ⟨.refused,h,[]⟩
   guard (b.len == 0 && b.cap == 1 && (h.cells b.data).isSome)
   return ⟨.buffer {b with len := b.len+1},h.write b.data (some (some v)),[.write b.data v]⟩
 
-def take (h : Heap) (b : Buf) : Option Response := do
+def take (h : Heap α) (b : Buf) : Option (Response α) := do
   if b.len == 0 then return ⟨.refused,h,[]⟩
   guard (b.len == 1 && b.cap == 1)
   let n ← (h.cells b.data).join
   return ⟨.item {b with len := b.len-1} n,h,[.read b.data n]⟩
 
-def release (header : String) (h : Heap) (b : Buf) : Option Response := do
+def release (header : String) (h : Heap α) (b : Buf) : Option (Response α) := do
   if b.len != 0 then return ⟨.refused,h,[]⟩
   let rt ← Resources.Header.read header
   let (cleared,receipt) ← rt.link b.storage
@@ -75,20 +75,20 @@ def release (header : String) (h : Heap) (b : Buf) : Option Response := do
   guard (receipt.capacity == 1 && (h.cells key).isSome)
   return ⟨.buffer (Buffer.ofStorage cleared),h.write key none,[.free receipt]⟩
 
-def reply : Shared.Reply Buf → Option (Reply UInt64)
+def reply : Shared.Reply Buf → Option (Reply UInt64 α)
   | .waiting => none
   | .refused => some .refused
   | .ack => some .ack
   | .id k => some (.id k)
   | .value b => some (.buffer b)
 
-def provider (text : String) (h : Heap) (q : Shared.Request Buf) : Option Response := do
+def provider (text : String) (h : Heap α) (q : Shared.Request Buf) : Option (Response α) := do
   guard (Shared.allowed h.shared q)
   let z ← Shared.run text h.shared q
   return ⟨←reply z.reply,{h with shared := z.heap},[.shared q z.events]⟩
 
-def run (header text : String) (h : Heap) (e : Choices) : Request UInt64 → Option Response
-  | .init => create header h e
+def run (header text : String) (h : Heap α) (e : Choices) (r : Request UInt64 α) (bytes : UInt64 := 8) : Option (Response α) := match r with
+  | .init => create header h e bytes
   | .put b v => push h b v
   | .take b => take h b
   | .free b => release header h b
@@ -99,7 +99,7 @@ def run (header text : String) (h : Heap) (e : Choices) : Request UInt64 → Opt
   | .unlock k b => provider text h (.unlock k e.source.actor b)
   | .close k => provider text h (.close k e.source.observed)
 
-def Served (header text : String) (e : Choices) (h : Heap) (r : Event UInt64) (k : Heap) :=
-  ∃ effects, run header text h e r.request = some ⟨r.reply,k,effects⟩
+def Served (header text : String) (e : Choices) (h : Heap α) (r : Event UInt64 α) (k : Heap α) (bytes : UInt64 := 8) :=
+  ∃ effects, run header text h e r.request bytes = some ⟨r.reply,k,effects⟩
 
 end Vive.C.Sync.Lock

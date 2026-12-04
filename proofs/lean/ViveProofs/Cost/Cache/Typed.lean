@@ -43,23 +43,9 @@ def Supplied (r : Request) := ∀ u ∈ r.dependencies, Exported u
 private theorem combined (ok : ∀ u ∈ deps, Exported u) (ran : Vive.Compiler.Package.coalesce deps = .ok img) :
     Exported img := by
   intro m mem
-  have take_ := (Loaded.retained ran).mp ⟨mem,rfl⟩
-  have same := Loaded.signature (Loaded.members deps) m.signature.name
-  rw [take_] at same
-  obtain ⟨source,at_,eq⟩ := Option.map_eq_some'.mp same.symm
-  have chosen := List.mem_of_mem_head? (Option.mem_def.mpr at_)
-  have found := (List.mem_filter.mp chosen).1
-  obtain ⟨u,here,source_⟩ := List.mem_flatMap.mp found
-  rw [←eq]
+  obtain ⟨u,here,source,source_,eq⟩ := Loaded.source_signature ran mem
+  rw [eq]
   exact ok u here source source_
-
-private theorem headers (out : Vive.Compiler.Package.imported [img] = .ok env) :
-    env.members.map Member.signature = img.members.map Vive.Compiler.Package.Member.signature := by
-  unfold Vive.Compiler.Package.imported at out
-  obtain ⟨_,_,out⟩ := Result.bind_ok out
-  cases Except.ok.inj out
-  simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil,List.map_map]
-  rfl
 
 private theorem given (supplied : Supplied r) (ok : Request.prepare r = .ok job) :
     ∀ d ∈ job.env.members.map Member.signature, Public d := by
@@ -68,7 +54,7 @@ private theorem given (supplied : Supplied r) (ok : Request.prepare r = .ok job)
   obtain ⟨env,import_,ok⟩ := Result.bind_ok ok
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   cases Except.ok.inj ok
-  rw [headers import_]
+  rw [Loaded.imported_signatures import_]
   intro d m
   obtain ⟨x,mem,rfl⟩ := List.mem_map.mp m
   exact combined supplied ran x mem

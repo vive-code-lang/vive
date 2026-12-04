@@ -103,12 +103,16 @@ theorem type_issued (hit : (read texts).types.lookup alias = some ty) :
   obtain ⟨⟨p,k⟩,member,got⟩ := List.mem_filterMap.mp mem
   exact ⟨p,included (in_section (located member)),got⟩
 
-theorem body_issued (hit : (read texts).find? name = some (f,k)) :
+theorem function_issued (hit : (f,k) ∈ (read texts).functions) :
     ∃ part, Location.get? texts k = some part ∧ Issued texts part ∧ ∃ rest, part = f.header ++ rest ∧ Destructors.Sequence action rest f.body [.symbol "}"] := by
-  obtain ⟨⟨p,loc⟩,member,got⟩ := List.mem_filterMap.mp (List.mem_of_find?_eq_some hit)
+  obtain ⟨⟨p,loc⟩,member,got⟩ := List.mem_filterMap.mp hit
   change (destructor p).map (·,loc) = some (f,k) at got
   obtain ⟨_,parsed,same⟩ := Option.map_eq_some'.mp got
   cases same
   exact ⟨p,located member,included (in_section (located member)),Destructors.consumed parsed⟩
+
+theorem body_issued (hit : (read texts).find? name = some (f,k)) :
+    ∃ part, Location.get? texts k = some part ∧ Issued texts part ∧ ∃ rest, part = f.header ++ rest ∧ Destructors.Sequence action rest f.body [.symbol "}"] :=
+  function_issued (List.mem_of_find?_eq_some hit)
 
 end Vive.C.Resources

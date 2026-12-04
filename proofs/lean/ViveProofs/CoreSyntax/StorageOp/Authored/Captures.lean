@@ -20,7 +20,7 @@ private theorem parallel (start : Locals p) : Locals (parallelInputs p seen args
   · intro x s prev
     split <;> rename_i eq <;> split at eq <;> cases eq
     · apply SlotNames.push prev
-      exact generated "shared" (by unfold Bare; decide) ⟨_,rfl⟩
+      right; reserved_word "shared"
     · exact prev
 
 theorem concurrent (start : Locals p) (h : appendParallel resolve p ln args = .ok q) : Locals q := by
@@ -51,7 +51,7 @@ private theorem stage (start : Locals p) (h : Syntax.stageResults p line name ar
         · contradiction
         · cases ok
           apply SlotNames.push prev
-          exact generated "result" (by unfold Bare; decide) ⟨_,rfl⟩
+          right; reserved_word "result"
       · cases ok; exact prev
   split at h
   · obtain ⟨_,_,h⟩ := Result.bind_ok h

@@ -14,6 +14,7 @@ import ViveProofs.Renderer.Views.Forever
 import ViveProofs.Renderer.Views.Document
 import ViveProofs.Renderer.Views.Providers.Arithmetic
 import ViveProofs.Renderer.Views.Region.Linked
+import ViveProofs.Renderer.Views.Region.Matrix.Semantics
 import ViveProofs.Renderer.Views.Services.UTF8
 import ViveProofs.Renderer.Views.Services.Edits
 import ViveProofs.Renderer.Views.Services.Comparison
@@ -70,6 +71,14 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     A [memmove branch](Views/Group/Memmove.lean) tests for
     a direction that preserves all future reads. Its saved byte
     equals the last sample of the ordinary traversal.
+    An [affine column loop](Views/Group/Affine.lean) captures its
+    count and tests the available byte extent at entry. The
+    [bound proof](Views/Affine/Bounds.lean) covers every column
+    at its origin plus a displacement and a scaled column index,
+    including groups of columns that share an input. Its
+    [passage](Views/Affine/Walk.lean) accounts for each residual
+    label, nested helper call and early refusal, with exact slots
+    and heap at the exit.
     The [runtime count theorem](Ordered/Trips.lean) covers all six
     comparison operators with signed strides, displacements and
     post-tests. It identifies the first failed comparison and the
@@ -153,13 +162,35 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     A modular affine recurrence identifies the precise byte offset
     at each [reached access](Views/Ordinal/Access.lean), and the
     span check bounds the complete field. An early exit ends the
-    captured path. Each re-entry captures fresh operands. For a
+    captured path. Each re-entry captures fresh operands. A
+    [hoisted flag](Views/Hoisted/Transition.lean) stores the
+    preheader result for individual accesses within the original
+    loop. A true flag proves the full span is accessible at the
+    current ordinal. A false flag selects the ordinary bounds
+    test. Stored values retain their independent width checks. For a
     [loop with private C objects](Views/Iteration/Opening.lean),
     the proof tracks its lap, bound and cached words through
     nested calls and increments. The [clock test](Views/Iteration/Clock.lean)
     has the source comparison’s exact polarity. Each private
     [reload](Views/Iteration/Reload.lean) equals the ordinary word
     or byte offset it replaces, including modular arithmetic.
+
+    A [byte-search prelude](Views/Group/Seeking.lean) may skip
+    a prefix of nonmatching bytes using `memchr` or an explicit
+    predicate. The [distance lemma](Views/Seeking/Library.lean)
+    characterizes the first match and full-width needle. Each
+    skipped byte follows the actual scalar labels to a backedge
+    where the remaining distance shrinks by one. The first
+    stopping byte and lengths beyond the view continue through
+    the ordinary loop.
+
+    A [fitted copy](Views/Group/SpanCopy.lean) clamps the lane
+    count to the loop bound and both available windows. Its
+    [ordered helper](Views/SpanCopy/Link.lean) reads earlier
+    writes when the spans overlap. It leaves one fitted byte
+    for the [scalar path](Views/SpanCopy/Replay.lean), which
+    restores the addressed and sampled scratch values before
+    the next test. A later refusal retains the copied prefix.
 
     [Speculative scans](Views/Lanes/Execution.lean) read a capped
     group of bytes and test predicates over each byte. The capacity
@@ -205,3 +236,4 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     The [replay](../../checks/ViewC.lean) obtains the reader and
     writer certificates for std.be and both profiles of std.le
     in both publication modes. -/
+

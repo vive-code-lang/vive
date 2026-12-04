@@ -135,6 +135,73 @@ end"
 
 #guard nestedWindows.toOption == some true
 
+-- An in-place unpack vacates the aggregate slot while a reader of its
+-- storage can survive. Taking another element into that slot needs
+-- the ordinary write permission as well as a vacant destination.
+private def replaceBorrowed := "private record Box x:word
+proc main in result?:word ok = result err =
+  locals p:Box item:Box z:word f:ref<Box> t:ref<word> buf:buffer<Box>
+  buffer.init buf 1 ?
+  set z 99
+  pack item z
+  buffer.put buf item else unpushed
+  set z 42
+  pack p z
+  ref.local f p
+  unpack p p.x
+  buffer.take buf p else bad
+  ref.field t f x
+  ref.word result t
+  drop p
+  drop buf
+  return ok
+unpushed:
+  drop item
+bad:
+  drop buf
+  return err
+end"
+
+#guard match Vive.Compiler.fromSource replaceBorrowed with
+  | .error reason => (reason.splitOn "'p' has a live read span or reference").length > 1
+  | .ok _ => false
+
+-- Reified field slots can have different names for one address.
+-- A loan through either name protects the same storage.
+private def sharedField (source : String) : Result Checked := do
+  let loaded ← Vive.Frontend.declarations [← Vive.Source.parse source]
+  let p := loaded.program
+  let place (slot : Slot) := if slot.name == "x" || slot.name == "y" then {slot with placeHome := some (0,0)} else slot
+  let procs := p.procs.map fun d => {d with args := d.args.map place, locals := d.locals.map place}
+  Admission.checkBindings {p with procs} true (fun unit _ _ => unit.checked)
+
+private def heldAlias := "private record Box x:word
+proc main in p:Box result?:word ok = result err =
+  locals x:word y:word f:ref<word>
+  set x 52
+  ref.local f x
+  set y 33
+  ref.word result f
+  return ok
+end"
+
+#guard match sharedField heldAlias with
+  | .error e => (e.splitOn "'y' overlaps a live loan of 'x'").length > 1
+  | .ok _ => false
+
+-- The copy into x reads z. SSA must preserve that permission when
+-- y already occupies x’s physical home.
+private def renamedAlias := "private record Box x:f64
+proc main in p:Box y:f64 out?:f64 ok = out err =
+  locals x:f64 z:f64
+  dup z y
+  dup x z
+  dup out x
+  return ok
+end"
+
+#guard (sharedField renamedAlias).toOption.any fun g => (Typing.certify g "main").isOk
+
 private def loop := "proc loop in n:word ok = err =
   locals scratch:word
   set scratch 7

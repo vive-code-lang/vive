@@ -28,6 +28,15 @@ theorem tracks (connected : Linked e.graph e.driver poll) (ready : e.ready e.sta
 def Finished (e : Session σ) (b : Bits) (ticks : List Nat) (tag : Machine.Stop) (z : Store σ) :=
   ∃ hs bs w, e.path b ticks (.returned tag hs bs) (w,z.2.2) z.2.1 ∧ w.memory = z.1
 
+theorem Finished.same {e : Session σ} (one : Finished e b ts result_ x_) (two : Finished e b ts result' y_) :
+    result_ = result' ∧ x_ = y_ := by
+  obtain ⟨_,_,_,x,mem⟩ := one
+  obtain ⟨_,_,_,y,m'⟩ := two
+  obtain ⟨out,same_⟩ := Prod.mk.inj (x.unique y)
+  obtain ⟨st,bits_⟩ := Prod.mk.inj same_
+  obtain ⟨w,host⟩ := Prod.mk.inj st
+  exact ⟨(Task.returned.inj out).1,Prod.ext (mem.symm.trans (w ▸ m')) (Prod.ext bits_ host)⟩
+
 theorem finished (ok : Model e poll) (done : Finished e bits (List.replicate n 0) out x) :
     ∃ k ≤ n, Serial.Steps (act e poll) (snapshot e.start e.initial bits) k (Serial.final out x) := by
   obtain ⟨_,_,w,run,same⟩ := done

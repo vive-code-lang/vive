@@ -9,8 +9,8 @@ namespace ViveProofs.Renderer.Views.Preheader
 open Vive C.Views.Preheader
 open Vive.Core Reference Native ViewC.Group Renderer.Views.Group
 variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root}
-    {im : Image p root sym unit cfg extraRule} {f : Member p unit.definitions}
-variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
+    {im : Image p root sym unit cfg extraRule} {f : Member p unit.definitions} {mode : Option (ViewC.Projection.Body cfg f)}
+variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc mode)
 open ViewC.Group.Preheader (Ready prepared)
 
 private theorem all {check : α → Option Bool} {xs : List α}
@@ -56,9 +56,9 @@ end ViveProofs.Renderer.Views.Preheader
 namespace ViveProofs.Renderer.Views.Group
 open Vive Core Reference Native ViewC.Group
 variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root}
-    {im : Image p root sym unit cfg extraRule} {f : Member p unit.definitions}
+    {im : Image p root sym unit cfg extraRule} {f : Member p unit.definitions} {mode : Option (ViewC.Projection.Body cfg f)}
 
-theorem preheader (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
+theorem preheader (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc mode)
     {d : C.Views.Preheader.Dispatch} (ok : ViewC.Group.Preheader.Ready f pc d.toGuard) :
     ∃ l, d.choose (C.Views.lookup f.worker.vars cs) = some l ∧ (l = d.yes ∨ l = d.no) := by
   obtain ⟨n,h⟩ := Renderer.Views.Preheader.computed typed cur ok

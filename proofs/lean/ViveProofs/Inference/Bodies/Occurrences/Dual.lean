@@ -21,8 +21,8 @@ def SelectedPair (t : Token) (op : Var → Var → Solve Var) :=
   ∀ {q : Problem} {x y r z}, Ready q → x < q.store.size → y < q.store.size → Parser.Reads (op x y) q r z →
     ∀ σ, Model z.store σ → Model q.store σ ∧ σ x = σ y ∧ Wrote q z σ (binaryTail t (σ x) (σ r))
 
-theorem paired (op : SelectedPair t operation) (plain : logic t = false) (l : Reader allowed a) (r : Reader allowed b)
-    (ctx : Context allowed q) (ok : Parser.Reads (operandsOf operation a b) q v z) : Paints q z (.binary t a b) v := by
+theorem paired (op : SelectedPair t operation) (plain : logic t = false) (l : Reader plan a) (r : Reader plan b)
+    (ctx : Conversions.Input plan q) (ok : Parser.Reads (operandsOf operation a b) q v z) : Paints plan q z (.binary t a b) v := by
   obtain ⟨x,_,one,rest⟩ := (reads_bind ..).mp ok
   obtain ⟨y,_,two,last⟩ := (reads_bind ..).mp rest
   have left := l.free ctx one
