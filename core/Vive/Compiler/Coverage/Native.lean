@@ -4,6 +4,7 @@ import Vive.Compiler.ProofReport
 import Vive.Compiler.Optimization.Lowering
 import Vive.Compiler.Optimization.OwnerDefaults.Emission
 import Vive.Compiler.Coverage.Compaction
+import Vive.Compiler.Coverage.Exchange
 import Vive.Compiler.Optimization.WordDecisions
 import Vive.Compiler.Optimization.Banks
 import Vive.Compiler.Optimization.Scheduled
@@ -307,7 +308,8 @@ def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : 
       let pair := beforeLayout graph root checks links why
       [("optimizedGraph",pair.1),("selectedExecution",pair.2),("nativeTransfers",gap),("nativeBounds",gap),("renderedWorker",gap)]
     | .ok l =>
-      let cursor := cursorWorkers graph l root
+      let product := Thunk.mk fun _ => Rendered.Emitted.read l
+      let cursor := cursorWorkers graph l root product
       let report := Native.Bounds.inspect l
       let pair := comparisons graph l.graph (Optimization.choices l) root checks links
       [("optimizedGraph",pair.1),("selectedExecution",pair.2),
@@ -318,6 +320,7 @@ def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : 
         cursor.finish.toList.map ("renderedCompaction", ·) ++
         cursor.consuming.toList.map ("renderedVectorInto", ·) ++
         cursor.drain.toList.map ("renderedVectorDrain", ·) ++
+        (exchangeWorkers l root product).toList.map ("renderedExchanges", ·) ++
         (tagDecisions l root).toList.map ("nativeTagDecisions", ·) ++
         (wordDecisions l root).toList.map ("nativeWordDecisions", ·) ++
         (scheduledBounds l root report).toList.map ("scheduledBounds", ·)
