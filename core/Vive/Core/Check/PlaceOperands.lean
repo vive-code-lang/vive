@@ -82,12 +82,13 @@ private def unboundPath? (d : Proc) (token : String) : Option (String × List St
   guard (!d.slots.any (·.name == token))
   return path
 
-/-- A read-only view or element reference keeps the original array as its lender. -/
-private def readsArray (site : Line) (token : String) : Option Slot → Bool
-  | some f => f.live && (f.ty matches .bytes | .view false _ | .slice _)
-  | none => match site.words with
-    | op :: _ :: source :: _ => source == token && (op == "slice.open" || op == "array.get")
-    | _ => false
+/-- A read-only view or element reference keeps the original sequence as its lender. -/
+private def readsSequence (site : Line) (token : String) (formal : Option Slot) (ty : Ty) : Bool :=
+  (ty matches .array .. | .buf _) && match formal with
+    | some f => f.live && (f.ty matches .bytes | .view false _ | .slice _)
+    | none => match site.words with
+      | op :: _ :: source :: _ => source == token && (op == "slice.open" || op == "array.get")
+      | _ => false
 
 def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     (token : String) (formal : Option Slot) (byValue : Bool) : Result (Builder × String) := do
@@ -108,7 +109,7 @@ def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     return (state,state.slots[i]!.name)
   let (_,t) ← FieldProjection.resolve records d.origin ty fields
   let temp := FieldProjection.actual token (site.words[1]?.getD "") b.slots.size
-  if wantsRef || ((t matches .array ..) && readsArray site token formal) then
+  if wantsRef || readsSequence site token formal t then
     let slot : Slot := {name := temp, ty := .ref t, location := some site.location}
     let op := {site with content := ["borrow.place",temp,name] ++ fields}
     return ({b with slots := b.slots.push slot, before := b.before.push op}, temp)

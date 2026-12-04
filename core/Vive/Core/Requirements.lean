@@ -77,13 +77,24 @@ def workerRestrictions (p : Checked) (instances : List ProcInstance) (seeds : Li
 
 -- Intrinsic destinations require settlement even in a monomorphic program
 -- with no declared resources. Generic nominal arguments can own them too.
-private partial def ownsDestination : Ty → Bool
+mutual
+def ownsDestination : Ty → Bool
   | .destinations _ | .destination _ => true
   | .array _ t | .cell t | .buf t | .slots t | .compact t => ownsDestination t
-  | .named _ ts => ts.any ownsDestination
+  | .named _ ts => argumentsOwnDestination ts
   | _ => false
 
-private def hasDestinations (p : Checked) :=
+private def argumentsOwnDestination : List Ty → Bool
+  | [] => false
+  | t :: ts => ownsDestination t || argumentsOwnDestination ts
+end
+
+theorem ownsDestination_named (n : String) (xs : List Ty) :
+    ownsDestination (.named n xs) = xs.any ownsDestination := by
+  rw [ownsDestination]
+  induction xs <;> simp [argumentsOwnDestination, *]
+
+def hasDestinations (p : Checked) :=
   p.records.any (fun r => r.fields.any (fun f => ownsDestination f.ty)) ||
     p.procs.any (fun q => q.decl.args.any (fun s => ownsDestination s.ty) ||
       q.decl.locals.any (fun s => ownsDestination s.ty))

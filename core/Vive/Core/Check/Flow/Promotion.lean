@@ -28,43 +28,51 @@ private theorem parent_bit (ok : ordinary state) (parent : state.parents.any p) 
   cases state <;> first | contradiction | rfl
 
 private theorem rebase (prior : Rebased s t) (ok : ordinary s[i]!) (parent : s[i]!.parents.any p) :
-    Rebased s (t.set! i (.fromOrigins root more)) := by
+    Rebased s (t.set! i (WindowOrigins.state roots)) := by
   intro j
   rw [set_cell]
   split
   · rename_i h
     cases h.1
-    exact .inr ⟨rfl,fun k => (parent_bit ok parent k).symm⟩
+    cases roots <;> exact .inr ⟨rfl,fun k => (parent_bit ok parent k).symm⟩
   exact prior j
-
-private theorem maintained {xs : List α} {f : α → β → Id (ForInStep β)} {P : β → Prop} (init : P z)
-    (step : ∀ x ∈ xs, ∀ a, P a → ∃ w, f x a = .yield w ∧ P w) : P (forIn xs z f).run := by
-  induction xs generalizing z with
-  | nil => exact init
-  | cons i xs ih =>
-    obtain ⟨w,eq,ok⟩ := step _ List.mem_cons_self _ init
-    rw [List.forIn_cons,eq]
-    exact ih ok (fun x h => step x (List.mem_cons_of_mem _ h))
 
 private def Current (s : Live) (option : Option {v : Live // v.size = s.size}) :=
   Rebased s (option.getD ⟨s,rfl⟩).val
 
+private theorem current_step (member : ordinary s[i]!) (prior : Current s old) :
+    Current s (rebaseWindow s ends old i) := by
+  unfold rebaseWindow
+  split <;> try exact prior
+  rename_i active
+  have parent : s[i]!.parents.any ends.contains := by
+    unfold WindowOrigins.active WindowOrigins.parents at active
+    cases hit : s[i]? <;> simp [getElem!_def,hit] at active ⊢ <;> assumption
+  unfold Current
+  dsimp only [Option.getD]
+  cases h : WindowOrigins.sources s ends i with
+  | cons x xs => exact rebase (roots:=x::xs) prior member parent
+  | nil =>
+    change Rebased s ((old.getD ⟨s,rfl⟩).val.set! i s[i]!)
+    intro j
+    rw [set_cell]
+    split
+    · rename_i hit; cases hit.1; exact .inl rfl
+    exact prior j
+
+private theorem swept {results : List Nat} (plain : ∀ i ∈ results, ordinary s[i]!) (init : Current s old) :
+    Current s (results.foldl (rebaseWindow s ends) old) := by
+  induction results generalizing old with
+  | nil => exact init
+  | cons x xs ih =>
+    simp only [List.forall_mem_cons] at plain
+    exact ih plain.2 (current_step plain.1 init)
+
 private theorem retiring (plain : ∀ i ∈ results, ordinary s[i]!) :
     Current s (retireWindows results s op) := by
-  have nil : Current s none := Rebased.refl
   unfold retireWindows
-  by_cases empty : results.isEmpty
-  · simp only [if_pos empty]; exact nil
-  simp only [if_neg empty,pure_bind,bind_pure]
-  split <;> try exact nil
-  all_goals
-    apply maintained nil
-    intro i member old prior
-    dsimp only
-    split <;> try exact ⟨_,rfl,prior⟩
-    rename_i parent
-    split <;> try exact ⟨_,rfl,prior⟩
-    exact ⟨_,rfl,rebase prior (plain i member) parent⟩
+  split <;> try exact Rebased.refl
+  split <;> first | exact Rebased.refl | exact swept plain Rebased.refl
 
 theorem promote_rebases (layout : Layout c) (ok : Placed c.scope input.live) :
     Rebased input.live (promote c ins input).live := by

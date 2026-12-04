@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport.Fields
 import Vive.Compiler.Correspondence.Framed
-import Vive.Compiler.Correspondence.ResidentEdit.Typed
+import Vive.Compiler.Correspondence.ResidentEdit.Report
 import Vive.Compiler.Correspondence.Whole
 import Vive.Compiler.Correspondence.Iteration.Report
 import Vive.Compiler.Correspondence.Tables.Report
@@ -342,6 +342,8 @@ private def framed {v : Selection.Validation src linked graph named root}
         "Framed.Indexed.Edits.Workers.Editor.runs","Framed.Indexed.Edits.Workers.Input.Runs.unique",
         "Framed.Body.Properties.serial_nested","Framed.Indexed.Edits.Nested.Performed.authored","Framed.Indexed.Edits.Nested.Performed.named_result",
         "Framed.Indexed.Edits.Nested.Outcome.accepted","Framed.Indexed.Edits.Nested.Outcome.others","Framed.Indexed.Edits.Nested.Outcome.refused",
+        "Framed.editor_recorded","Framed.Body.Properties.serial_editor","Framed.EditCall.Called.prepare","Framed.EditCall.Called.returns",
+        "Framed.EditCall.Literals.hoisted_value","ResidentEdit.Header.input","ResidentEdit.Worker.atCall",
         "Framed.repeat_recorded","Framed.Body.Properties.serial_repeat","Framed.Repeat.Selected.reply",
         "Framed.Body.Properties.reassembled","Framed.Residence.Place.Motion.move","Framed.Residence.Track.Touches.source",
         "Framed.InvocationPlan.Timeline.supplied","Framed.InvocationPlan.Timeline.worker",
@@ -372,6 +374,7 @@ private def framed {v : Selection.Validation src linked graph named root}
          "Under the same serial conditions a direct resident assignment exchanges one array or buffer element using the index saved before its replacement was evaluated. When the cell exists, the receiver slot contains the revised collection and the replacement slot receives its old element. Every sibling is preserved. A missing cell takes the refusal edge with the post-evaluation slots and memory",
          "Each retained generated editor implements its original assignment on a shaped row. Its public arguments contain the revised row, original indices and displaced value on success, and retain the original row, indices and replacement on refusal. Its result and final memory are unique for every provider",
          "Under the same serial conditions a nested array or buffer assignment selects the unique path given by its written fields and the index values at their earlier visits. Starting with the storage and item after evaluation, it reaches the corresponding lexical continuation. Success writes the item, displaces the old leaf and preserves disjoint paths. Refusal preserves the inputs. It succeeds precisely for a present path subject to the buffer's machine-word length guard, which is exact for representable lengths",
+         "At a written edit.call under the same serial conditions, the selected adapter receives the named owner, child bounds when present, the relative index and each supplied or forwarded state operand in order, including hoisted literals. Its type arguments select the written handler through the linked method bindings. With representable buffer length, valid child bounds and an accurate sparse count, the caller's execution is equivalent to resident preflight and one handler invocation for a present cell. Either ordinary reply reinstalls the returned element and state before resuming the corresponding continuation. A missing cell refuses with the original public arguments and a handler fault unwinds the caller",
          "At a written buffer.repeat under the same serial conditions the selected call supplies the named destination, count and seed in order. Its single allocation request determines the returned memory and status. Success sets only the destination to a full buffer of that many copies. Refusal preserves the complete caller frame. The worker takes at most 391 Reference instructions",
          "Each nonempty logical return or fail with one operand per declared destination has ordered evaluation and publication prefixes carrying its final named results",
          "The interpretation preserves both exits, faults, final memory and provider state across linked calls"]
@@ -409,7 +412,7 @@ def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) 
     | .error e => return report_ (selected packageInput) (unsupported q.decl e) false none
     | .ok cert =>
       let extra := if scheduled then some (schedule q.decl cert) else none
-      return framed cert q.decl ++ report_ (selected packageInput) (whole cert) true extra ++ Iteration.report cert
+      return framed cert q.decl ++ report_ (selected packageInput) (whole cert) true extra ++ Iteration.report cert ++ ResidentEdit.report cert
 
 def report (files : Option Source.Files) (input : Checked) : Reader :=
   let catalog := match files with

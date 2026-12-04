@@ -11,39 +11,39 @@ open Vive.Surface Vive.Surface.Elaboration Unification
 open PrivateInputs (Snapshot probe)
 open Discovery (initialized next)
 
-theorem transfer : Step allowed (.transfer t) := by
-  intro old q w v c i σ ds flag ctx typed
+theorem transfer : Step plan (.transfer t) := by
+  intro old q w v c i σ ks ds flag ctx typed
   cases typed with
-  | transfer h => exact Trace.refl ctx.toStart (fun _ _ => ⟨_,.transfer h⟩)
+  | transfer h => exact Trace.refl ctx.toStart (fun _ _ => ⟨_,_,.transfer h⟩)
 
-theorem returns (form : Term allowed e) : Step allowed (.ret site (some e)) := by
-  intro old q w v c i σ ds flag ctx typed
+theorem returns (form : Term plan.allowed e) : Step plan (.ret site (some e)) := by
+  intro old q w v c i σ ks ds flag ctx typed
   cases typed with
   | ret value =>
     let pair := probe e (some i) false q
     have p := against_slot ctx.toStart form value ctx.bound ctx.result
     have h := p.trace ctx.toStart
-    change Trace allowed q pair.2 σ _ (StepLaw q pair.2 _ _ c i _ true)
+    change Trace plan q pair.2 σ _ (StepLaw plan q pair.2 _ _ c i _ true)
     refine h.congr ?_
-    rintro τ ⟨⟨_,val⟩,eq⟩
+    rintro τ ⟨⟨_,_,val⟩,eq⟩
     rw [←eq] at val
     unfold StepLaw property
     rw [p.same]
-    exact ⟨_,.ret val⟩
+    exact ⟨_,_,.ret val⟩
 
-theorem binding (form : Term allowed e) : Step allowed (.bind n ann e) := by
-  intro old q w v c i σ ds flag ctx typed
+theorem binding (form : Term plan.allowed e) : Step plan (.bind n ann e) := by
+  intro old q w v c i σ ks ds flag ctx typed
   cases typed with
   | binding value note fresh_ =>
     let pair := initialized e ann q
     have h := annotated ctx.toStart form value (ctx.env ▸ note)
     have p := h.put ctx.toStart n false
-    change Trace allowed q (put n pair) σ _ (StepLaw q (put n pair) _ _ c i _ false)
+    change Trace plan q (put n pair) σ _ (StepLaw plan q (put n pair) _ _ c i _ false)
     refine p.congr ?_
-    rintro τ ⟨⟨_,s⟩,m⟩
+    rintro τ ⟨⟨_,_,s⟩,m⟩
     have n_ := Declarations.accept (ctx.env ▸ note) m
     unfold StepLaw property
     rw [h.put_view]
-    exact ⟨_,.binding s (ctx.env.symm ▸ n_) fresh_⟩
+    exact ⟨_,_,.binding s (ctx.env.symm ▸ n_) fresh_⟩
 
 end ViveProofs.Inference.Bodies.Replacements

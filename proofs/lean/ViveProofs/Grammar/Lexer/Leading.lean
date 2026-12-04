@@ -47,8 +47,9 @@ theorem leading_spec (h : Suffix s pos (c :: cs)) (mode : Bool) (line col : Nat)
   have linePair := h.pair_eq (a := '/') (b := '/') (by decide) (by decide) (by decide)
   have blockPair := h.pair_eq (a := '/') (b := '*') (by decide) (by decide) (by decide)
   rw [leading,h.getByte]
+  unfold lineComment
   dsimp only
-  change (lead c == ascii '/' && byteAt s (Offset.first pos).val == ascii '/') ↔ _ at linePair
+  change (lead c == ascii '/' && byteAt s (pos+1) == ascii '/') ↔ _ at linePair
   change (lead c == ascii '/' && byteAt s (Offset.first pos).val == ascii '*') ↔ _ at blockPair
   simp only [select, Quote, Bool.or_eq_true, linePair, blockPair, Bool.and_eq_true, beq_iff_eq,
     lead_eq (d := '\n') (by decide), lead_eq (d := ' ') (by decide), lead_eq (d := '\t') (by decide),

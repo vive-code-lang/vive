@@ -27,10 +27,13 @@ def Physical (rs : List Record) (s : OperandScope) (ws : List String) (op : Op) 
 theorem Physical.read (h : Physical p.records s ws op) : resolveOp p s ws = .ok op :=
   h.elim Inline.read Key.read
 
-theorem Physical.lexical (names : Names s) (env : NominalNames rs) (h : Physical rs s ws op) : Form ws := by
+theorem Physical.lexical_on (names : NamesOn s ws) (env : NominalNames rs) (h : Physical rs s ws op) : Form ws := by
   rcases h with ⟨c,x⟩|x
-  · exact c.lexical names env x
-  · exact Key.lexical names env.fields x
+  · exact c.lexical_on names env x
+  · exact Key.lexical_on names env.fields x
+
+theorem Physical.lexical (names : Names s) (env : NominalNames rs) (h : Physical rs s ws op) : Form ws :=
+  Physical.lexical_on (names.on _) env h
 
 def Ordinary (rs : List Record) (s : OperandScope) (ws : List String) (op : Op) :=
   Physical rs s ws op ∨ Generated.Meaning s ws op

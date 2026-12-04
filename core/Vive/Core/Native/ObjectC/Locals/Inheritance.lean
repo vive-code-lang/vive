@@ -29,6 +29,10 @@ theorem typed (h : Machine.Holds as base m k v d) : Machine.Holds as base m k v 
   | number a b => exact .number a b
   | view h => exact .view h
   | packed x y => exact .packed x y
+  | @incoming _ d _ _ e =>
+    have h : lift d = d := by cases e <;> rfl
+    rw [h]
+    exact .incoming e
   | empty z => exact .empty z
   | slice h live => exact .slice ⟨h.length,h.bound,h.fits,h.members⟩ live
   | external live o z len fields => exact .external live o z len fields

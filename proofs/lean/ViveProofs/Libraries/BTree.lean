@@ -60,6 +60,26 @@ remaining interval and exactly-once visits through exhaustion.
 `Range.Clone.worker` copies both live paths with the same staged
 grant behavior. Exhausted clones use two empty paths.
 
+The shared set range projects each key from its resident pair.
+`Verified.shared` also covers map and set iterators, borrowed key
+and value projections. `Shared.history` proves that any sequence of
+front and back reads preserves the original tree and both path
+allocations. The count always equals the unread rank interval's
+length. Every form supports cloning with the same two possible
+allocation denials as its inner range. When the range is exhausted,
+cloning uses empty paths and advancing leaves it exhausted.
+
+For subset, superset and disjointness, `Relations.Test.correct`
+relates the returned word to membership under the declared key
+order. Each input assumes a balanced tree with the same structural
+projection. The proof covers size and endpoint shortcuts. When
+these are inconclusive, the smaller tree uses one traversal and
+repeated lookups if its size is at most one sixteenth of the other
+tree’s size. Otherwise two ordered cursors merge the streams.
+`Decide.Plan` records the exact choice and `Bill` the requested
+widths, refusals and reverse-order release of the acquired paths.
+Both input sets are retained on every outcome.
+
 `Into.certify` checks the selected ownership and capacity operations.
 `Vacancy.Init.worker` gives the reserve size, checked node capacity,
 three allocation decisions, precise rollback and the valid empty
@@ -80,4 +100,12 @@ node buffer of at least 40 words. `Into.Drop.worker` disposes of
 each remaining key before its value, in ascending rank order, then
 releases the original storage. `Into.Clear.worker` installs a
 fresh unallocated tree. `Into.ClearReuse.worker` keeps the
-allocations and resets the empty root. -/
+allocations and resets the empty root.
+
+`Into.Verified.projected` includes the consuming set, key and
+value projections. `Into.Projection.history` transfers the
+selected field and disposes the other field in the requested
+visit order. Set iteration transfers its key and leaves the
+scalar unit. `Into.Projection.Pairs.worker` recovers the exact
+unread pair iterator. Set creation, size, clearing and empty
+reuse delegate to their map operations. -/

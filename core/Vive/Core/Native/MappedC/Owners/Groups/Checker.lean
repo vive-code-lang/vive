@@ -13,7 +13,7 @@ private def fall : Block → Option String
   | .owner (.load _ _ _ _ no) | .owner (.store _ _ _ _ no) => no
   | _ => none
 
-def local? (graph : Checked) (w : Context) (pc : Nat) (i : Instr) (b : Block) : Option (PLift (Handles graph w pc i b)) :=
+private def owner? (graph : Checked) (w : Context) (pc : Nat) (i : Instr) (b : Block) : Option (PLift (Handles graph w pc i b)) :=
   match i with
   | .step (.alloc d x) y n =>
     if h : b = .owner (.allocate {flavor := .zeroed} d x (C.label y) (C.label n)) ∧
@@ -39,6 +39,11 @@ def local? (graph : Checked) (w : Context) (pc : Nat) (i : Instr) (b : Block) : 
     if h : b = .owner (.drop d (C.label y)) ∧ frees w pc d y then
       some ⟨h.1.symm ▸ .free h.2⟩ else none
   | _ => none
+
+def local? (graph : Checked) (w : Context) (pc : Nat) (i : Instr) (b : Block) : Option (PLift (Handles graph w pc i b)) :=
+  match b with
+  | .owner (.vector op) => (Vectors.inspect w pc i op).map fun h => ⟨.vector h.down⟩
+  | other => owner? graph w pc i other
 
 abbrev Group (u : Bodies.Inventory) (key : Bodies.Key) := Bodies.Group u key (Handles u.graph)
 def inspect (u : Bodies.Inventory) (key : Bodies.Key) : Result (Group u key) :=

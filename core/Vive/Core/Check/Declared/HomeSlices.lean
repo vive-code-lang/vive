@@ -76,7 +76,7 @@ private theorem every {xs : List Slot} (ok : xs.all (·.placeHome.isNone)) : Fre
   simpa only [Free,List.all_eq_true,Option.isNone_iff_eq_none] using ok
 
 theorem slices (done : lower p [] [] "" = .ok (q,ws,a,rs)) (input : Clear p.procs) : Clear q.procs := by
-  exact generation done input (fun made => ⟨every made.2.2.1,every made.2.2.2⟩)
+  exact generation done input (fun made => ⟨every made.args,every made.locals⟩)
     (fun bind_ inside run => edit run (installed input bind_ _ inside))
     (fun mem run => group_plain run (input _ mem))
 

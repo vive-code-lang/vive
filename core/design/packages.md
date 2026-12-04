@@ -280,6 +280,12 @@ values as their IEEE bit words, and byte values as quoted literals. Use
 `text` where a quoted byte literal is accepted, such as a call argument.
 The same bindings work through an imported package header.
 
+To repeat a value in every row, write it once in the schema. For
+example, `columns event:u8<Event> = Start cost:u16 label:bytes`
+takes rows such as `Begin 40 "begin stream"`. Each row includes
+`Event::Start` in the same position in the indexed table, static loop,
+C macro and package header.
+
 The optional `by label` selects a single `bytes` column for lookup.
 Here `action` matches `"begin stream"` and `"end stream"`. Omit `by label`
 to match `"Begin"` and `"End"`. Selected keys must be nonempty and distinct
@@ -312,6 +318,40 @@ build a constant array of the labels.
 constexpr const char *labels[] = { VIVE_CODES_ACTION(LABEL) };
 #undef LABEL
 ```
+
+### Derive a lookup from several code families
+
+To combine earlier code families in the same file, write `static codes` and
+specify the columns you want to keep. This example sorts names across two
+groups while retaining the original group and wire values.
+
+```text
+codes Kinds
+  Warm=4 Cool=9
+end
+codes HueWarm
+  Red=12
+end
+codes HueCool
+  Blue=64 Green
+end
+static codes Hue c VIVE_CODES_HUE lookup hue
+  columns group:u8<Kinds> wire:u16
+  order by name
+  static for kind in Kinds
+    static for member in Hue{kind}
+      member kind Hue{kind}::{member}
+end
+```
+
+Here `hue("Blue")?` returns 0. `Hue_group[0]` is 9 and `Hue_wire[0]` is 64.
+Without `order by name`, the first row is `Red`. Duplicates are errors in
+either order. The result is an ordinary code family available to later
+projections and importers.
+
+Adding a name can shift the indexes of all names that sort after it.
+Use the original group and wire value when an external identifier must
+stay stable.
 
 ## Build two clients of one library
 
@@ -412,6 +452,24 @@ the caller's header.
 The C compiler decides which calls to inline. Importing bodies can increase
 code size and causes the worker to rebuild when those bodies change.
 Other callers can still use the separate definitions.
+
+To specialize several paths behind one public dispatcher, put the local
+request on each worker. For example, suppose `decode` chooses between
+two private procedures in `read.vive`.
+
+```toml
+[exports]
+decode = "vive_decode"
+
+[native]
+local = ["read.vive#compact", "read.vive#extended"]
+```
+
+Each package-relative path and procedure name selects a concrete worker.
+When reachable, it gets a separate unit with the same import policy as a
+local export. No C entry is added. Leave the dispatcher out of `local` to
+avoid requesting another copy of both paths in its unit. As with other
+workers, the usual small-body optimizations can still apply at call sites.
 
 ### Inline an export in a C or C++ caller
 

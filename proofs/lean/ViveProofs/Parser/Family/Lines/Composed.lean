@@ -1,0 +1,67 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Lines.Templates
+import ViveProofs.Parser.Family.Composed.Reader
+
+/-! A child uses its parent's physical source and its own lexical
+    scope. Both parent-resolved and literal operands remain single
+    lines through arbitrarily nested static tables. -/
+namespace ViveProofs.Parser.Family
+open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
+namespace Lines
+open Composed (Task Piece Child all extend)
+
+private theorem added {v : Array String} (env : Environment parent) (values : Written v.toList) : Environment (extend b parent v) := by
+  apply many env
+  rintro ⟨k,x⟩ mem
+  obtain ⟨i,hit⟩ := List.mem_iff_getElem?.mp mem
+  have value := List.mem_of_getElem? (List.getElem?_zip_eq_some.mp hit).2
+  obtain ⟨key,seen,rfl⟩ := List.mem_map.mp value
+  cases found : parent[key]? with
+  | none => exact values key seen
+  | some x => exact env key x found
+
+private theorem piece (h : Piece path fs mask block_ env i mode rows) (providers : Providers fs)
+    (line : Single block_.rows[i]!) (scope : Environment env) : OutputRows rows := by
+  cases h with
+  | row _ copy =>
+    intro x hit
+    rw [List.mem_singleton.mp hit]
+    exact substituted copy line (by decide : Single "") scope
+  | named _ _ used made => exact named used providers made
+
+def Supplies : Task → Prop
+  | .copies b env vs => Written b.body.rows.toList ∧ Environment env ∧ ∀ v ∈ vs, Written v.toList
+  | .rows b env _ => Written b.rows.toList ∧ Environment env
+
+private theorem child (h : Child path b i sub) (live : i < b.rows.size) (input : Written b.rows.toList)
+    (scope : Environment env) : Supplies (all sub env) := by
+  refine ⟨?_,scope,?_⟩
+  · intro s mem
+    obtain ⟨j,idx,rfl⟩ := Array.mem_iff_getElem.mp (Array.mem_toList_iff.mp mem)
+    obtain ⟨_,eq⟩ := h.member live idx
+    rw [eq]
+    exact kept (input _ (Array.mem_toList_iff.mpr (Array.getElem_mem _)))
+  · obtain ⟨root,src,rfl⟩ := h
+    exact block (b:=root) src
+
+theorem composed (h : Composed.Trace path fs mask task mode rows) (defs : Providers fs) (input : Supplies task) :
+    OutputRows rows := by
+  induction h with
+  | empty | end_ => simp [OutputRows]
+  | copy _ _ _ first ih =>
+    obtain ⟨rows,env,vs⟩ := input
+    obtain ⟨one,tail⟩ := List.forall_mem_cons.mp vs
+    exact (first ⟨rows,added env one⟩).append (ih ⟨rows,env,tail⟩)
+  | emit _ _ emitted _ _ ih => exact (piece emitted defs (input.1.at_ _) input.2).append (ih input)
+  | nest live _ block_ _ _ _ inner ih =>
+    exact ((inner (child block_ live input.1 input.2)).append (marks _ _ _)).append (ih input)
+
+theorem instances (src : Block path lines start b) (input : Written lines.toList) (defs : Providers fs)
+    (plan : Composed.Plan path fs mask b mode rows) : OutputRows rows := by
+  have values := block src
+  obtain ⟨_,_,_,part⟩ := src
+  exact composed plan defs ⟨body input part,by intro k v eq; simp at eq,values⟩
+
+end Lines
+
+end ViveProofs.Parser.Family

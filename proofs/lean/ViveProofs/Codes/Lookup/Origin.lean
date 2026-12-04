@@ -17,7 +17,7 @@ def document (path text : String) (index : Nat) : Source.Declaration :=
   let body := ((lines.drop (index+1)).takeWhile (!ended ·)).zipIdx (index+2)
   {
     header := ⟨index+1, .text (Source.tokens lines[index]!), some path, 1⟩
-    body := (body.filterMap fun (raw,n) => do
+    body := Vive.Surface.Frame.CodeColumns.complete (body.filterMap fun (raw,n) => do
       let xs := Source.tokens raw
       guard (!xs.isEmpty)
       return ⟨n, .text xs, some path, 1⟩).toArray

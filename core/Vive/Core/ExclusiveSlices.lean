@@ -306,6 +306,8 @@ structure Authored where
   /-- The proof reader uses the same naming environment for independently
       observed commands and their labels. Ordinary admission discards it. -/
   replay? : Option (Proc → Result (List Proc)) := none
+  /-- Associate each retained resident request with its emitted adapter. -/
+  edits : EditTargets := {}
 
 def Authored.interfaces (a : Authored) (scope : ProcedureScope) : List SliceInterface :=
   a.scope.procs.filterMap fun d => do
@@ -371,6 +373,6 @@ def lower (p : Program) (headers : List Proc := []) (external : List SliceInterf
   let replay := if retain then some (fun d => (emit d).map Group.members) else none
   let residents := editWorkers.filterMap fun (worker,edit) => edit.map (worker,·)
   return ({p with procs := operations ++ groups.flatMap Group.members}, operations ++ workers,
-    some ⟨scope, targets, aliases, replay⟩, residents)
+    some ⟨scope, targets, aliases, replay, if retain then edits else {}⟩, residents)
 
 end Vive.Core.ExclusiveSlices

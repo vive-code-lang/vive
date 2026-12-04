@@ -36,7 +36,7 @@ def members (path : String) (lines : Array String) (pos : Nat) (rows : Array Sou
 termination_by lines.size-pos
 
 def capture (path : String) (lines : Array String) (pos : Nat) (words : List String) : Source.Declaration :=
-  {header:=⟨pos+1,.text words,some path,1⟩,body:=members path lines (pos+1)}
+  {header:=⟨pos+1,.text words,some path,1⟩,body:=CodeColumns.complete (members path lines (pos+1))}
 
 abbrev Key := Array UInt8 × Nat
 

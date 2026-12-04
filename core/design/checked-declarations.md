@@ -526,6 +526,43 @@ the front count and lowers its length by exactly the back count.
 Both recovery and empty release have their stated outcomes at each
 prefix. [Session proof](../../proofs/lean/ViveProofs/Renderer/Compaction/Into/Session.lean)
 
+`renderedVectorDrain` checks reversal, rotation and the seven drain
+methods in the selected C unit. For example, run
+`./dev coverage core/bench/vector-cursor-slice/workload.vive cursor_owner`.
+The report lists each method present in that graph. The certificate ties
+the declared Core signature and its instruction body to the parsed C
+worker and its callees. Each exchange moves every declared leaf once,
+including the complete owner descriptor when receipts are enabled.
+
+| Operation | C blocks | Result |
+| --- | --- | --- |
+| `vector_reverse` | \(7+6\lfloor w/2\rfloor+2(w\bmod 2)\) on success | Reverse the selected interval of width \(w\) in place. Invalid bounds preserve the vector. |
+| `vector_rotate` | At most \(31+6w\) | Exchange adjacent intervals while preserving order in each. Both empty-side cases succeed immediately. |
+| `vector_drain` | Rotation plus 8 on success | Place the surviving prefix and suffix before the selected sequence, and open the cursor at their boundary. Invalid bounds retain the vector. |
+| `vector_drain_next`, `vector_drain_next_back` | 8 | Transfer the chosen endpoint. Exhaustion preserves the cursor and the result pointee. |
+| `vector_drain_len`, `vector_drain_slice` | 7, 11 | Return the unread count or a contiguous borrow. The empty view has a null pointer. |
+| `vector_drain_finish_empty` | 14 on success, 9 on refusal | Return the surviving vector when empty. Otherwise retain the drain. |
+| `vector_drain_close` | \(25+11n\) | Drop the \(n\) unread elements from the front and recover the surviving vector. |
+
+Each C block count suffices for the corresponding Core invocation. It
+includes the calls to nested Vive workers. The drop at each iteration
+has a separate runtime release plan. Given represented payloads and a
+paired initial ledger, replaying the emitted calls through the checked
+header produces the same allocation and receipt effects as Core. The
+model uses disjoint typed homes, a live backing whose byte extent fits
+`size_t`, and C implementations of the stated assignments and allocator
+hooks. [Issued definitions](../Vive/Compiler/Rendered/Compaction/Drain/Product.lean) · [Exchange proof](../Vive/C/Compaction/Rearrange/Exchange.lean) · [Drain operations](../../proofs/lean/ViveProofs/Renderer/Compaction/Drain/Methods.lean) · [Release ledger](../../proofs/lean/ViveProofs/Renderer/Compaction/Drain/Releases.lean)
+
+For a unit with all six primary methods, `Family.read?` certifies the
+constructor, both endpoints, count, slice and finish for one drain type.
+`Family.roundTrip` proves that after any sequence of endpoint requests
+the front deliveries, remaining view and reversed back deliveries
+reconstruct the original selected interval. The physical read position
+is the survivor count plus the number of front deliveries, and the
+buffer length decreases by the number of back deliveries. `disposable?`
+adds the early-close option for types with a selected release worker.
+[Session and final positions](../../proofs/lean/ViveProofs/Renderer/Compaction/Drain/Session.lean)
+
 `nativeTagDecisions` counts fixed variant tests in the ordinary
 instruction plans. Each selected tag decides whether to copy the payload
 or take the refusal edge. The proof follows the set of possible tags through

@@ -32,7 +32,7 @@ theorem replay (span : Window j src dst m) :
     exact ⟨nonzero c host _,run⟩
   · obtain ⟨heap,out,eff,steps,post⟩ := bulk (ks:=ks) c a start b sel apart allow host (j.size p) (by simp) span fresh
     rw [begin_] at steps
-    have xfer := eff.done b span sel.shape.2.2.1 (separated sel apart)
+    have xfer := eff.done sel.lane b span sel.shape.2.2.1 (separated sel apart)
     simp only [Plan.finish,yes,c.chosen,c.helper,sel.shape.1,Method.direct,xfer,Option.map_some,Plan.endOf]
     exact ⟨Nat.zero_lt_succ _,out,steps,post⟩
 

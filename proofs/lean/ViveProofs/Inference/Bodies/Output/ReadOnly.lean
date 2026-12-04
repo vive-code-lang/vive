@@ -52,14 +52,21 @@ theorem constraint (p c) : ChecksOnly (checkConstraint p c) := by
     | (cases h <;> exact ⟨read,rfl,rfl⟩)
     | split at h
 
+theorem checks_only (q : Problem) : ChecksOnly (checkUses q.constraints) := by
+  apply Relates.array_fold
+  rintro _ ⟨_,_⟩
+  exact constraint ..
+
+theorem closed_requests (ok : solveConstraints q = .ok () z) : z.templateCalls = q.templateCalls := by
+  unfold solveConstraints at ok
+  cases hint : Defaults.solve q.store q.defaults <;> rw [hint] at ok
+  · cases ok
+  · exact ((checks_only q).success ok).requests
+
 theorem closed (ok : solveConstraints q = .ok () z) (hints : q.defaults = #[]) : ReadOnly q z := by
-  have holds : ChecksOnly (checkUses q.constraints) := by
-    apply Relates.array_fold
-    rintro _ ⟨_,_⟩
-    exact constraint ..
   have no : Defaults.solve q.store q.defaults = .ok q.store := by rw [hints]; rfl
   rw [solveConstraints,no] at ok
-  exact holds.success ok
+  exact (checks_only q).success ok
 
 local macro "reads_only" : tactic => `(tactic| repeat' first
   | exact ReadOnly.fixed rfl rfl rfl

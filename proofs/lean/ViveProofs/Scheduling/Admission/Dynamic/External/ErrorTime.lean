@@ -48,20 +48,23 @@ open Lexical.Borrowed (Actuals aligned)
 namespace Workers
 variable {src : Lexical.Borrowed.Program} {p : Checked} {name target : String} {nominal : Bool} {xs : Actuals} {σ : Type}
   {d : Hosted.Driver σ} {poll : Poller σ} (c : Workers src p name target nominal) (ok : c.valid xs)
-  (service : Supplies p c.names d poll) (law : c.Separated xs) (fit : aligned c.proc xs)
+  (service : Supplies p c.names d poll) (law : c.Coherent xs poll) (fit : aligned c.proc xs)
 
 include c ok service law fit
 
 theorem exact_error {x : Store σ} :
     Diagnostic src pol poll name xs x msg ↔ ∃ n, ErrorAt (c.session d cfg pol xs x.1 x.2.2) x.2.1 n msg := by
+  refine c.root_iff law NoErrors.absent (fun no ⟨n,r⟩ => c.no_step service fit no
+    ((r (List.range n) 0 msg).mpr ⟨by simp,rfl⟩)) ?_
+  intro root_
   rw [c.error_time (cfg := cfg) ok service law fit]
   constructor
   · rintro ⟨n,each⟩
     refine ⟨n,fun ticks i label => ⟨?_,fun ⟨len,eq⟩ => eq.symm ▸ each ticks len i⟩⟩
     intro fail
-    have solo : outside p := c.solo law
+    have solo : outside p := c.solo root_
     have pending := (c.fails fit service solo).mp fail
-    have hit := pending.on (ys := List.replicate ticks.length 0) (c.consistent fit service law) (c.all fit service solo) (by simp)
+    have hit := pending.on (ys := List.replicate ticks.length 0) (c.coordinated fit service law) (c.all fit service solo) (by simp)
     obtain ⟨_,_,_,short,err⟩ := (c.fails (i := 0) fit service solo).mpr hit
     obtain ⟨_,_,_,other,bad⟩ := each (List.replicate n 0) (by simp) 0
     exact lone short err other bad

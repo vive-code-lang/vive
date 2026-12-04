@@ -15,7 +15,7 @@ through the request's actual specialization and emission path.
 symbol and label as its program input. `Vive.C.Objects.step` infers
 the context from the C declarations, worker variables and statement.
 For inline object arrays and records the registry reads the typedef
-and its C-branch size, alignment and offsetof assertions. The check
+and its size, alignment and offsetof assertions for C and C++. The check
 links their nested types to the declared shape. `Linked.projected`
 recovers the same route through public C aliases, numeric fields and
 array indices. A private array fill uses its declared element type

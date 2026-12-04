@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.MappedC.Bodies.Group
 import Vive.Core.Difference.Plan
+import Vive.Core.Native.MappedC.Vectors.Rules
 
 /-! An initialized owner is represented by its entire word array at
 a call boundary. These local rules extend the regular mapped worker
@@ -11,8 +12,7 @@ open Bodies (Context Row hasWord emit erase)
 open Vive.C.Mapped.Body (Block)
 
 def ready (w : Context) (pc i : Nat) := (i,.fullOwner) ∈ w.row pc
-def gives (w : Context) (pc dst y : Nat) (ty : Logical) :=
-  w.valid dst ty ∧ w.next y (emit (w.row pc) dst ty)
+abbrev gives := Vectors.gives
 instance : Decidable (ready w pc i) := by unfold ready; infer_instance
 instance : Decidable (gives w pc d y ty) := by unfold gives; infer_instance
 
@@ -38,6 +38,7 @@ def access (graph : Checked) (w : Context) (pc src : Nat) (idx : Arg) (n : Nat) 
 instance : Decidable (access graph w pc i x n b) := by unfold access; infer_instance
 
 inductive Handles (graph : Checked) (w : Context) (pc : Nat) : Instr → Block → Prop where
+  | vector (rule : Vectors.Rule w pc instr op) : Handles graph w pc instr (.owner (.vector op))
   | new (arg : hasWord (w.row pc) x) (dest : creates w pc d y n) :
       Handles graph w pc (.step (.alloc d x) y n) (.owner (.allocate {flavor := .zeroed} d x (C.label y) (C.label n)))
   | supply (args : ∀ x ∈ xs,hasWord (w.row pc) x) (fit : xs.length.toUInt64.toNat = xs.length)

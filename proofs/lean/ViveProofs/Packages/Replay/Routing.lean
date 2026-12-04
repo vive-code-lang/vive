@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Replay.Revision
+import ViveProofs.Cost.KeyRequests.Sources
 
 /-! Reuse decisions, derived-key requests and cloning in a revision
     with the same inputs on the selected instance graph. -/
@@ -23,12 +24,10 @@ theorem source (within : Within all reads) : sourceGraph? p all = sourceGraph? q
   simp only [h.find (within i m)]
 
 theorem requests (within : Within all reads) : KeyLower.requests p all = KeyLower.requests q all := by
-  unfold KeyLower.requests
-  simp only [h.records]
-  congr 1
-  apply forIn_same
+  apply Cost.KeyRequests.requests_congr h.records
   intro i m
-  simp only [h.find (within i m)]
+  unfold Cost.KeyRequests.events
+  rw [h.find (within i m)]
 
 omit h in
 private theorem reify {p q : Checked} {ins : Instr}

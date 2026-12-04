@@ -41,9 +41,14 @@ def demand : Demand → String
 def edit : Mutation.Edit → String
   | .write => "write" | .occupy => "fillSlot" | .vacate => "takeSlot"
   | .push => "push" | .pop => "pop" | .replace => "replace" | .swap => "swap"
+  | .openCursor => "openCursor" | .closeCursor => "closeCursor"
+  | .next => "next" | .nextBack => "nextBack" | .refill => "keep" | .lastKept => "lastKept" | .sliceItem => "read"
 def update (op : Mutation.Edit) (src : String) (i : Scalar) (v : String) :=
   let fields := match op with
-    | .vacate => [src,scalar i] | .push => [src,v] | .pop => [src] | _ => [src,scalar i,v]
+    | .vacate | .openCursor | .sliceItem => [src,scalar i]
+    | .push | .refill => [src,v]
+    | .pop | .closeCursor | .next | .nextBack | .lastKept => [src]
+    | _ => [src,scalar i,v]
   edit op ++ "(" ++ String.intercalate ", " fields ++ ")"
 def region : Region → String
   | .source s => s.name

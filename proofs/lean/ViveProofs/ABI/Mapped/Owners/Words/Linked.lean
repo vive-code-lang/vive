@@ -49,7 +49,7 @@ def run (raw : Result Vive.C.Export) (profile : Profile) (bits : Bits) (observe 
   let api ← Vive.C.Mapped.Owners.Runtime.Parser.library observe text
   let choices ← Vive.C.Scalar.Header.readLibrary profile text
   let scans ← Vive.C.Scalar.Header.Counters.read bits text
-  Vive.C.Mapped.Owners.words product xs dst caller alloc fuel api.link (scans.link (choices.link hints.known) 64)
+  Vive.C.Mapped.Owners.words product xs dst caller alloc fuel {api.link with vector := Vectors.Library.read text} (scans.link (choices.link hints.known) 64)
     (ranges.link hints)
 
 variable (rt : Runtime profile bits observe header) (hints : Helpers)
@@ -61,7 +61,7 @@ theorem linked :
   have seen : output.toOption = some im.product := congrArg Except.toOption im.emitted
   have values := Renderer.Header.runtime_link rt.borrowed.choices rt.borrowed.scans (Nat.le_refl 64) hints.known
   simp only [run,seen,rt.borrowed.choices.parsed,rt.borrowed.scans.parsed,rt.owners.read,rt.borrowed.ranges.parsed,
-    Option.bind_eq_bind,Option.bind,Header.linked rt.owners,values]
+    Option.bind_eq_bind,Option.bind,Vectors.Library.linked rt.vectors,Header.linked rt.owners,values]
   exact call_ranges (Renderer.Views.Runtime.linked rt.borrowed.ranges hints) im
 
 theorem linked_refusal (bad : ¬Tuple.DestinationsOK (wrapper im) dst) :

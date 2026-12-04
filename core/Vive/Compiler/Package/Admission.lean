@@ -169,16 +169,23 @@ def Body.details? (b : Body) : Option Json := do
     toJson excluded, toJson (d.tabulate.map (·.location)),
     toJson ((d.args ++ d.locals).map (·.location)), toJson (d.body.map (·.location))]
 
-private def logical (k : Admission.Inputs) : Json :=
+def InputKey.withoutLocations (d : Proc) : Proc :=
   let fields := fun (ss : List Slot) => ss.map fun s => {s with location := none}
-  let decl := fun (d : Proc) => {d with
+  {d with
     location := "", sourceSlots := [], args := fields d.args, locals := fields d.locals
     body := d.body.map fun (l : Core.Line) => {l with location := ""}
     tabulate := d.tabulate.map fun (t : TableSpec) => {t with location := ""}}
-  let key := toJson {k with
+
+/-- Typed inputs after removing locations and rewriting imported binder names. -/
+def InputKey.normalized (k : Admission.Inputs) : Admission.Inputs :=
+  let decl := InputKey.withoutLocations
+  {k with
     decl := decl k.decl, body := decl k.body
     calls := k.calls.map fun (d,b) => (decl (clientSignature d),b)
     records := k.records.map fun (r : Record) => {r with fields := r.fields.map fun (f : Field) => {f with location := none}}}
+
+def InputKey.logical (k : Admission.Inputs) : Json :=
+  let key := toJson (InputKey.normalized k)
   -- Both normalized procedures are objects. Null denotes an exact copy of decl.
   let same := (key.getObjVal? "body").toOption == (key.getObjVal? "decl").toOption
   if same then key.setObjVal! "body" .null else key
@@ -289,7 +296,7 @@ def packageMemo (identity : String) (saved : Std.HashMap String Previous)
     (refine : CheckedProc → Std.HashSet String → Result CheckedProc) : Admission.Memo :=
   {package := identity, refine, restore := fun key calls => do
     let old ← saved[key.decl.name]?
-    guard (old.key.agrees (logical key))
+    guard (old.key.agrees (InputKey.logical key))
     return {CheckedProc.ofCode key.decl key.code old.unwind old.occupied calls with implicitForgets := old.forgets}}
 
 def publishRow (describe : DescribeMember) (hidden : Std.HashSet String)
@@ -314,6 +321,12 @@ def publishMethods (methods deps : MethodTable) : MethodTable :=
     let r := freshImplementations old row
     if old.isNone || !r.targets.isEmpty || !r.receivers.isEmpty || !r.families.isEmpty then some (name,r) else none
 
+def cacheEntry (saved : Std.HashMap String Previous) (row : Admission.Row) : String × Previous :=
+  let q := row.member.checked
+  let input := row.inputs
+  let key := if row.reused then saved[input.decl.name]!.key else .fresh (Thunk.mk fun _ => InputKey.logical input)
+  (q.decl.name, (⟨⟨q.unwind,q.occupied,q.implicitForgets⟩,key⟩ : Previous))
+
 def admit (identity : String) (modules : List Source.Module) (dependencies : List Unit)
     (previous : List (String × Previous)) (origins : Std.HashMap String String := {})
     (hidden : Std.HashSet String := {})
@@ -334,11 +347,7 @@ def admit (identity : String) (modules : List Source.Module) (dependencies : Lis
   let methods := publishMethods p.methods deps.methods
   let residents := p.residentEdits.filter fun (n,_) => (deps.residents.lookup n).isNone
   let image := {headers, slices := snap.slices, members, methods, residents, records := p.records.filter (own.contains ·.origin)}
-  let cache := rows.map fun row =>
-    let q := row.member.checked
-    let input := row.inputs
-    let key := if row.reused then saved[input.decl.name]!.key else .fresh (Thunk.mk fun _ => logical input)
-    (q.decl.name, (⟨⟨q.unwind,q.occupied,q.implicitForgets⟩,key⟩ : Previous))
+  let cache := rows.map (cacheEntry saved)
   let dependencies := rows.map fun row =>
     (row.member.checked.decl.name, {
       calls := row.inputs.calls.map (·.1.name)

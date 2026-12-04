@@ -56,16 +56,32 @@ private theorem shrink (ok : fits c.route.limit.bound x) (seen : t.sample = atom
     rw [Workers.word_cast]
     exact congrArg some UInt64.ofNat_toNat
 
-theorem oneWrite (ok : fits c.route.limit.bound x) (hit : k < p.target.bytes) (wb : j.output.store? m t.written (lane p.target x k) = some h)
+omit a in
+def Retained (c : Check find w p) (t : Locals) (x : UInt64) :=
+  c.method.first = false → p.source.bytes = 1 → t.element = atom x
+
+theorem oneWrite (reusable : k=0 → Retained c t x) (ok : fits c.route.limit.bound x) (hit : k < p.target.bytes) (wb : j.output.store? m t.written (lane p.target x k) = some h)
     (seen : t.sample = atom x) :
     Steps find w s ks 4 (c.route.label (c.route.writeLane p k)) t m (c.route.label (c.route.writeLane p (k+1)))
       {t with element := atom (lane p.target x k).toUInt64,written := t.written+1} h := by
-  obtain ⟨shift_,low_,store_,bump⟩ := c.steps.2 _ (List.mem_range.mpr hit)
+  obtain ⟨pick,store_,bump⟩ := c.steps.2 _ (List.mem_range.mpr hit)
   let middle := x >>> (p.target.shiftAt k).toUInt64
   let y := {t with element := atom middle}
   let z := {t with element := atom (lane p.target x k).toUInt64}
-  have set_ := ByteCopy.writeElement c.places.element a.room y (lane p.target x k).toUInt64
-  exact (shrink c a t ok seen (ByteIO.valid_shift _ hit) shift_).then_ <| (assign low_ (masked c a y seen rfl) set_).then_ <|
-    (storeLane c a z store_ wb rfl).then_ (advanceWritten c a z bump)
+  let l := c.route.writeLane p k
+  have part : Steps find w s ks 2 (c.route.label l) t m (c.route.label (l+2)) z m := by
+    rcases pick with ⟨shift_,low_⟩|⟨pointer,idx,dist,width,shift_,low_⟩
+    · have set_ := ByteCopy.writeElement c.places.element a.room y (lane p.target x k).toUInt64
+      exact (shrink c a t ok seen (ByteIO.valid_shift _ hit) shift_).then_ (assign low_ (masked c a y seen rfl) set_)
+    · have value := reusable idx pointer width
+      have old := ByteCopy.loaded c.places a.toInputs t value
+      have same : putWord w.vars (board w s t) c.route.temp x = some (board w s t) := by
+        simpa [board,←value] using ByteCopy.writeElement c.places.element a.room t x
+      have set_ := ByteCopy.writeElement c.places.element a.room t (lane p.target x k).toUInt64
+      have changed := octet old
+      have eq : lane p.target x k = x.toUInt8 := by simp [lane,dist]
+      rw [←eq] at changed
+      exact (assign shift_ (integer old) same).then_ (assign low_ changed set_)
+  exact part.then_ <| (storeLane c a z store_ wb rfl).then_ (advanceWritten c a z bump)
 
 end ViveProofs.Renderer.Views.Mapping

@@ -74,14 +74,11 @@ theorem same_active {a : Activation}
   cases query : request? p a.frame with
   | none => rw [select_empty query,select_empty query]
   | some q =>
-    have ask (v : Hosted.Driver σ) (s : σ) := ViveProofs.Concurrency.External.uses (a := a) (w := w) (cfg := cfg) (policy := policy)
-      (tick := 0) (admit := vote) q.site q.prepared q.found q.native v s
-    change Hosted.step d p cfg policy 0 _ (.active a) vote = Hosted.step (deferred d) p cfg policy 0 _ (.active a) vote
-    rw [ask d h,ask (deferred d) h]
+    simp only [Hosted.Invocation.selected q.site q.prepared q.found q.native]
     have good := ok q
     cases go : d q.callee.decl q.values w.memory h
     · rw [go] at good; cases good
-    simp [ViveProofs.Concurrency.External.Request.reply,deferred,go]
+    simp [deferred,go]
 
 theorem same_turn (ok : ∀ a, pick i t = some a → ∀ q : Request p a.frame, (d q.callee.decl q.values s.1.memory s.2).isOk) :
     take d p cfg policy i s t bits = take (deferred d) p cfg policy i s t bits :=

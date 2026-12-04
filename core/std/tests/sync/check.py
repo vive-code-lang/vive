@@ -191,6 +191,24 @@ end
     check(forwarded)
     check(forwarded.replace("[read@fd]", "[read@gate]"), "effect 'read' on fd is outside the permitted resources")
 
+    children = """frame Tail gate:word
+end
+private foreign trusted threadsafe nounwind proc read_fd c reader effect read@fd in fd:word ok = err =
+private proc access in left:mutslice<word> right:mutslice<word> fd:word a:word b:word %Tail ok = err =
+  call read_fd fd ?
+  return ok
+end
+proc forward in left:mutslice<word> right:mutslice<word> fd:word a:word b:word %Tail ok = err =
+  call.permit[read@right,read@fd] access left right fd a b %Tail ?
+  return ok
+end
+"""
+    check(children)
+    check(children.replace("read@right,read@fd", "read@gate"), "effect 'read' on fd is outside the permitted resources")
+    check(children.replace("  call read_fd fd ?", "  slice.len fd left\n  call read_fd fd ?"), "outside the permitted resources")
+    check(children.replace("access left right fd a b", "access with left right fd a b"))
+    check(children.replace("access left right fd a b %Tail ?", "access ?"))
+
     callback = """module callbacks;
 interface Visitor { fn line(edit self:Self, part:bytes) -> size:word; }
 record Resource { fd:word; }
