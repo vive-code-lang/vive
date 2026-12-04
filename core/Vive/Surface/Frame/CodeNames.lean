@@ -11,7 +11,7 @@ def literalName (site : Site) (name : String) (dest : Option String) : Compile S
   emit site ["bytes.window",dst,bytes,"0",toString name.utf8ByteSize,"?"]
   return dst
 
-private def packedWords (values : Array Nat) (width := 8) : String := Id.run do
+def packedWords (values : Array Nat) (width := 8) : String := Id.run do
   let mut out := "\""
   for n in values do
     for i in [:width] do
@@ -55,15 +55,14 @@ private def position (s : Site) (keys : Array Nat) (tag : String) : Compile Stri
   emit s [found ++ ":"]
   return pos
 
-private def borrow (s : Site) (dst pos : String) (layout : Core.ByteLayout)
-    (table payload : String) : Compile String := do
+private def borrow (s : Site) (dst pos : String) (pool : BytePool) : Compile String := do
   let start ← freshWord
   let len ← freshWord
-  emit s ["bytes.read",start,table,pos,layout.spelling,"?"]
-  emit s ["add",pos,pos,toString layout.bytes]
-  emit s ["bytes.read",len,table,pos,layout.spelling,"?"]
+  emit s ["bytes.read",start,pool.offsets,pos,pool.layout.spelling,"?"]
+  emit s ["add",pos,pos,toString pool.layout.bytes]
+  emit s ["bytes.read",len,pool.offsets,pos,pool.layout.spelling,"?"]
   emit s ["sub",len,len,start]
-  emit s ["bytes.window",dst,payload,start,len,"?"]
+  emit s ["bytes.window",dst,pool.payload,start,len,"?"]
   return dst
 
 /-- Pack only a requested column. The header already stores hex bytes in an archive. -/
@@ -87,49 +86,60 @@ private def bytePool (attrs : CodeGroup.Attributes) (col : CodeColumns.Column) (
 
 /-- Only an unresolved indexed name can denote a byte column. Both parts
     may contain underscores, so check every possible family in lexical scope. -/
-def byteColumn? (t : Token) : Compile (Option TableKind) := do
-  let codes := (← get).codes
+def Codes.byteColumn? (codes : Codes) (name : String) : Except String (Option TableKind) := do
   let mut family := ""
   let mut found : Option TableKind := none
-  for c in t.text.toList do
+  for c in name.toList do
     if c == '_' then
       if let some attrs := (codes.group? family).bind (·.attributes) then
         let .ok fields := CodeColumns.columns attrs.declaration id
-          | problem t s!"invalid columns in '{family}'"
+          | throw s!"invalid columns in '{family}'"
         for (col,j) in fields.zipIdx do
-          if col.name == t.text && col.encoding matches .bytes then
-            if found.isSome then problem t s!"ambiguous byte column '{t.text}'"
+          if col.name == name && col.encoding matches .bytes then
+            if found.isSome then throw s!"ambiguous byte column '{name}'"
             found := some (.bytes (Thunk.mk fun _ => bytePool attrs col j))
     family := family.push c
-  if let some kind := found then
-    modify fun s => {s with tables := s.tables.insert t.text kind}
   return found
+
+def byteColumn? (t : Token) : Compile (Option TableKind) := do
+  match (← get).codes.byteColumn? t.text with
+  | .error msg => problem t msg
+  | .ok none => return none
+  | .ok (some kind) =>
+    modify fun s => {s with tables := s.tables.insert t.text kind}
+    return some kind
 
 def byteCell (s : Site) (pool : BytePool) (index : String) (dest : Option String) : Compile String := do
   let dst ← if let some d := dest then pure d else freshSlot "bytes"
   let pos ← freshWord
   emit s ["lt",index,toString pool.size,"?"]
   emit s ["mul",pos,index,toString pool.layout.bytes]
-  borrow s dst pos pool.layout pool.offsets pool.payload
+  borrow s dst pos pool
 
-/-- Borrow the selected spelling from the usual immutable literal pool.
-    The extra final offset gives the length of the last spelling. -/
-def codeSpelling (site book : Token) (tag : String) (dest : Option String) : Compile String := do
-  let some g := (← get).codes.group? book.text | problem book s!"unknown code family '{book.text}'"
-  let s := site.toSite
-  if let some n := tag.toNat? then
-    let direct := g.members[n]?.filter (·.2 == n)
-    if let some (name,_) := direct <|> g.members.find? (·.2 == n) then
-      return ← literalName s name dest
-  let dst ← if let some d := dest then pure d else freshSlot "bytes"
+def CodeGroup.spelling? (g : CodeGroup) (tag : String) : Option String := do
+  let n ← tag.toNat?
+  let direct := g.members[n]?.filter (·.2 == n)
+  return (← direct <|> g.members.find? (·.2 == n)).1
+
+def CodeGroup.spellings (g : CodeGroup) : Array Nat × BytePool := Id.run do
   let sorted := g.members.qsort (·.2 < ·.2)
-  let pos ← position s (sorted.map Prod.snd) tag
   let mut labels := ""
   let mut offsets := #[0]
   for (name,_) in sorted do
     labels := labels ++ name
     offsets := offsets.push labels.utf8ByteSize
   let table := packedWords offsets
-  borrow s dst pos .u64le table ("\"" ++ labels ++ "\"")
+  return (sorted.map Prod.snd,⟨sorted.size,.u64le,table,"\"" ++ labels ++ "\""⟩)
+
+/-- Borrow the selected spelling from the usual immutable literal pool.
+    The extra final offset gives the length of the last spelling. -/
+def codeSpelling (site book : Token) (tag : String) (dest : Option String) : Compile String := do
+  let some g := (← get).codes.group? book.text | problem book s!"unknown code family '{book.text}'"
+  let s := site.toSite
+  if let some name := g.spelling? tag then return ← literalName s name dest
+  let dst ← if let some d := dest then pure d else freshSlot "bytes"
+  let (keys,pool) := g.spellings
+  let pos ← position s keys tag
+  borrow s dst pos pool
 
 end Vive.Surface.Frame

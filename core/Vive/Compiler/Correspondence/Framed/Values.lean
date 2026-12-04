@@ -23,6 +23,13 @@ private def application (token : Token) (args : List Input) (expected dst : Opti
   if let some out ← copyBytes? token args dst then return out
   let ctx ← read
   let target := resolveTarget ctx token.text
+  if intrinsicName ctx target then
+    match args with
+    | [arg] => return ← fieldName token.toSite arg.term dst
+    | [family,tag] =>
+      let .name book := family.term | throw "expected a code family"
+      return ← codeName token.toSite book.text (← tag.word) dst
+    | _ => throw "expected a field or a code family and its value"
   if (← fixed target) && !ctx.calls.contains target then
     let [arg] := args | throw "expected one integer conversion input"
     let direct := (← fixedDestination? dst) == some target

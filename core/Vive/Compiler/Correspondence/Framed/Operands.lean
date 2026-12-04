@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.WordOps
+import Vive.Compiler.Correspondence.Framed.CodeNames
 import Vive.Compiler.Correspondence.Framed.Selections
 
 namespace Vive.Compiler.Correspondence.Framed
@@ -62,8 +62,9 @@ def typeFor : Expr → Read String
     if let some p ← selected? e then return p.ty
     let (root, fields) ← address e
     return (← typeOf (".".intercalate (root :: fields))).getD "word"
-  | e@(.index ..) => do
+  | e@(.index base ..) => do
     if let some ty ← hostStorage? e then return ty
+    if (← byteColumn? base).isSome then return "bytes"
     return ((← selected? e).map Selected.ty).getD "word"
   | .binary op a b => do
     if (Surface.comparison? op.text).isNone then
@@ -76,6 +77,7 @@ def typeFor : Expr → Read String
     return "word"
   | .call t _ => do
     let target := resolveTarget (← read) t.text
+    if intrinsicName (← read) target then return "bytes"
     if (← fixed target) && !(← read).calls.contains target then return target
     return ((← constructorType? t.text none).map Prod.fst).getD "word"
   | _ => pure "word"
@@ -167,6 +169,8 @@ def packed (site : Site) (receiver selector : String)
   mark site end_
 
 def load (site : Site) (base : Expr) (index : Read String) (target : Option String) : Read String := do
+  if let some pool ← byteColumn? base then
+    return ← indexedBytes site (← liftM pool.get) (← index) target
   let (root, fields) ← address base
   let dst ← result target
   let i ← index
