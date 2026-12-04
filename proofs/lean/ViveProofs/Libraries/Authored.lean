@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Client.Certificate
+import ViveProofs.Libraries.Authored.Behavior
 import ViveProofs.Libraries.Authored.Module
 import ViveProofs.Libraries.Authored.Chunks
 import ViveProofs.Libraries.Authored.ConsumingVector
@@ -302,12 +303,25 @@ the same ordinary exit, complete returned slots and post-memory.
 An explicit fault unwinds to the same memory. The provider starts and
 finishes in the same states, which may include a history of requests
 and replies. For a native entry the provider supplies the response
-directly. Termination, instruction budgets and fault text have
-separate proofs where available.
+directly.
+
+`Instances.behavior` gives the set of possible outcomes, including
+a finite result, a blocked prefix and an infinite execution.
+`Instances.observed` proves this set is inhabited for every input.
+A provider can be partial or nondeterministic. A missing reply can
+block a live call, and divergence requires one consistent infinite
+run. At a native entry the supplied relation describes a single
+external action. `Instances.selected` equates the entire set for
+the instantiated source and the selected worker. Any property of
+all possible results, including termination of every run, transfers
+in both directions. `Instances.workers` gives this result for every
+worker of a validated `Surface.Selected` program, including private
+callees and generated key procedures.
 
 The nested `namedExecution` verdict compares the original named
 procedure’s raw Reference instructions to the selected worker.
-`Instances.named_issued` gives the proof of `Named.response_iff`.
+`Instances.named_issued` and `Instances.named` give the same
+behavioral equivalence starting at the original named procedure.
 In `lockstep` mode, `Link.Instances.Certificate.run` also equates
 serial results at each budget, including the text of an explicit
 fault. Errors agree in full when native callees retain their names.
