@@ -2,6 +2,7 @@
 import ViveProofs.Inference.Bodies.Blocks.Binding
 import ViveProofs.Inference.Bodies.Blocks.Returns
 import ViveProofs.Inference.Bodies.Blocks.Traversal
+import ViveProofs.Inference.Bodies.Blocks.Assign
 import ViveProofs.Inference.Bodies.Blocks.Branch
 import ViveProofs.Inference.Bodies.Blocks.Count
 import ViveProofs.Inference.Bodies.Blocks.Transfer
@@ -45,6 +46,7 @@ theorem Form.verifies (shape : Form allowed env s) : Verified allowed env s := b
   induction shape with
   | ret value => exact fun _ _ ctx _ => returns value ctx
   | binding value note => exact fun _ _ ctx eq => binds value ctx.context (eq.symm ▸ note)
+  | assignment no value => exact fun _ _ ctx e => Assign.statement value ctx.context (e.symm ▸ no)
   | branch test _ _ y n => exact fun _ _ ctx e => chooses ctx test (e.symm ▸ arms y) (e.symm ▸ arms n)
   | loop test _ body => exact fun _ _ ctx e => loops ctx test (e.symm ▸ arms body)
   | count test _ body => exact fun _ _ ctx e => counts ctx test (e.symm ▸ arms body)

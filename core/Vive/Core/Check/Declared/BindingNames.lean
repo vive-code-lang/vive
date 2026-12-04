@@ -34,20 +34,23 @@ theorem ValueInputs.workingNames_eq (d : Proc) :
   exact (renamed s _).symm
 
 structure Check.ScopeNames (d : Proc) : Prop where
+  staging : ValueInputs.validStaging d
   distinct : (names (ValueInputs.bodyScope d)).Nodup
   origins : ∀ s ∈ d.slots, ∀ n ∈ s.roots, (names (ValueInputs.bodyScope d)).idxOf n = (names d).idxOf n
 
 theorem Check.scopeNames (ok : checkWorkingNames d = .ok ()) (public_ : (names d).Nodup) : ScopeNames d := by
-  unfold checkWorkingNames at ok
-  split at ok
-  · rename_i none
-    have same : ValueInputs.bodyScope d = d := by simp [ValueInputs.bodyScope,none,Id.run,pure]
-    constructor <;> rw [same]
+  by_cases none : (d.valueInputs.isEmpty && d.stagedResults.isEmpty) = true
+  · have same : ValueInputs.bodyScope d = d := by simp [ValueInputs.bodyScope,none,Id.run,pure]
+    refine ⟨?_,?_,?_⟩
+    · simp only [Bool.and_eq_true] at none
+      simp [ValueInputs.validStaging,none.2]
+    all_goals rw [same]
     · exact public_
     simp
-  simp only [pure_bind,ValueInputs.workingNames_eq] at ok
+  simp only [checkWorkingNames,none,↓reduceIte,pure_bind,ValueInputs.workingNames_eq] at ok
+  by_cases valid : ValueInputs.validStaging d = true <;> simp only [valid,↓reduceIte] at ok <;> try contradiction
   obtain ⟨_,distinct,ok⟩ := Result.bind_ok ok
-  refine ⟨(unique_iff _).mp distinct,fun s mem n root => ?_⟩
+  refine ⟨valid,(unique_iff _).mp distinct,fun s mem n root => ?_⟩
   have m : n ∈ d.slots.flatMap Slot.roots := List.mem_flatMap.mpr ⟨s,mem,root⟩
   split at ok
   · rename_i empty
@@ -65,7 +68,7 @@ private def Valid (d : Proc) :=
 
 private theorem valid_frame (d : Proc) : Valid (Signature.frame d) = Valid d := by
   simp only [Valid,checkWorkingNames,Signature.frame,Signature.descriptor,Admission.contract,
-    ValueInputs.workingNames,names,ExitScope,Proc.slots,List.map_map,List.flatMap_map,Function.comp_def,
+    ValueInputs.workingNames,ValueInputs.validStaging,List.all_map,names,ExitScope,Proc.slots,List.map_map,List.flatMap_map,Function.comp_def,
     List.flatMap_append,List.map_append]
   rfl
 
@@ -88,9 +91,9 @@ private theorem extended (ok : checkIssued p e xs = .ok ()) (initial : Valid d)
   rw [head]
   exact initial.2.2
 
-private theorem valid {o : Admission.Origin} (ok : o.Produces input mode excluded p)
-    (mem : q ∈ p.procs) : Valid q.decl := by
-  obtain ⟨d,member,b,resolve,same⟩ := ok.frame mem
+private theorem valid_at {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+    (member : d ∈ o.source.procs) (resolve : Admission.resolveBody o.source o.scope o.raw.methods d = .ok b)
+    (same : o.Frame q (o.candidate b)) : Valid q.decl := by
   obtain ⟨source,xs,head,tail,issued,ct,ls⟩ := Admission.resolveBody_issued resolve
   have shape := same.signature_frame.trans (Signature.frame_eq ct ls)
   rw [←valid_frame,shape,valid_frame]
@@ -98,6 +101,16 @@ private theorem valid {o : Admission.Origin} (ok : o.Produces input mode exclude
   have declared := declaration_local ok.declarations member
   exact ⟨local_known declared,declaration_slots_distinct ok.declarations member,
     (decl_header (local_decl declared).1).exits⟩
+
+theorem Admission.Origin.Frame.scopeNames {o : Admission.Origin} (same : o.Frame q (o.candidate b))
+    (ok : o.Produces input mode excluded p) (member : d ∈ o.source.procs)
+    (resolve : Admission.resolveBody o.source o.scope o.raw.methods d = .ok b) : ScopeNames q.decl :=
+  Check.scopeNames (valid_at ok member resolve same).1 (valid_at ok member resolve same).2.1
+
+private theorem valid {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+    (mem : q ∈ p.procs) : Valid q.decl := by
+  obtain ⟨d,member,b,resolve,same⟩ := ok.frame mem
+  exact valid_at ok member resolve same
 
 theorem Admission.Origin.Produces.scopeNames {o : Admission.Origin}
     (ok : o.Produces input mode excluded p) (mem : q ∈ p.procs) : ScopeNames q.decl :=
@@ -164,4 +177,3 @@ theorem Admission.Origin.Produces.working_exit {o : Admission.Origin} (ok : o.Pr
   mask_visible (ok.scopeNames mem) (valid ok mem).2.2 b
 
 end Vive.Core
-

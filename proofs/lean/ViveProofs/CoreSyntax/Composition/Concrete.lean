@@ -7,6 +7,36 @@ namespace ViveProofs.CoreSyntax.Composition
 open Ebnf.Assembly (Group Groups)
 open Vive.Core (Line)
 
+theorem Assembly.template (h : Assembly cg (Member cg) hd xs) : SourceAssembly sg cg path hd xs := by
+  obtain ⟨head,body,last,e,end_,parts⟩ := h
+  refine ⟨head,body,last,e,end_,?_⟩
+  cases body with
+  | nil => contradiction
+  | cons x tail =>
+    exact ⟨.inl parts.1,fun v m => (parts.2 v m).elim (fun s => .inr (.inl s)) .inl⟩
+
+theorem SourceAssembly.begin_ (src : SourceAssembly sg cg path hd xs) :
+    ∃ first rest last, active true xs = first :: (rest ++ [last]) ∧ words true last = ["end"] ∧
+      (Target cg first ∨ Grammar.Sentence sg "fragment-call" path first .mixed) ∧
+      ∀ row ∈ rest, Member cg row ∨ Target cg row ∨ Grammar.Sentence sg "fragment-call" path row .mixed := by
+  obtain ⟨_,body,last,e,mark,parts⟩ := src
+  cases body with
+  | nil => contradiction
+  | cons x tail => exact ⟨x,tail,last,e,mark,parts⟩
+
+theorem SourceAssembly.concrete_iff
+    (silent : ∀ v ∈ active true xs, ¬Grammar.Sentence sg "fragment-call" path v .mixed) :
+    SourceAssembly sg cg path hd xs ↔ Assembly cg (Member cg) hd xs := by
+  refine ⟨fun src => ?_,Assembly.template⟩
+  obtain ⟨first,rest,last,e,mark,head,next⟩ := src.begin_
+  rw [e] at silent
+  refine ⟨src.1,first::rest,last,e,mark,head.resolve_right (silent first (.head _)),?_⟩
+  intro x m
+  rcases next x m with member | target | call
+  · exact .inr member
+  · exact .inl target
+  · exact (silent x (.tail _ (List.mem_append_left _ m)) call).elim
+
 def located (path raw : String) := locate path (words true raw)
 
 private theorem target_group (t : Target cg s) : Group cg [located path s] := by

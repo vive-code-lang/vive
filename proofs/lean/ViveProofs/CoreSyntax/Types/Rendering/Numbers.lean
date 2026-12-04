@@ -45,13 +45,13 @@ theorem Token.signed (h : Text.Signed n v) : Token n := by
     · unfold Literal; decide
     · exact numeric (digits.digits c hit)
 
-private theorem nat (n : Nat) : Text.Natural (toString n) n :=
+theorem natural_rendered (n : Nat) : Text.Natural (toString n) n :=
   (Text.toNat_iff _).mp (Wire.Numeral.rendered n).parse
 
-private theorem int (n : Int) : Text.Signed (toString n) n := by
+theorem signed_rendered (n : Int) : Text.Signed (toString n) n := by
   cases n with
-  | ofNat v => exact .plain (nat v)
-  | negSucc v => exact .minus (nat (v+1))
+  | ofNat v => exact .plain (natural_rendered v)
+  | negSucc v => exact .minus (natural_rendered (v+1))
 
 private instance named (s : String) : Decidable (Header.Name s) := by
   unfold Header.Name Grammar.Lexical.Name Grammar.Lexical.Subsequent Grammar.Lexical.Initial
@@ -64,10 +64,10 @@ private theorem repName (r : IntRep) : Header.Name r.spelling := by
   cases s <;> cases w <;> decide
 
 theorem Printed.array (h : Printed scope elem) (positive : n > 0) : Printed scope (.array n elem) := by
-  have number := nat n
+  have number := natural_rendered n
   let args := [elem.spelling,toString n]
   have shape : (Ty.array n elem).spelling = applied "array" args := by
-    rw [Ty.spelling]
+    rw [Ty.spelling,Ty.spell]
     simp [applied,args,String.intercalate,String.intercalate.go,String.append_assoc] <;> rfl
   have parts_ : ∀ a ∈ args, Token a := by simpa [args] using And.intro h.token (Token.natural number)
   constructor <;> rw [shape]
@@ -81,8 +81,8 @@ private theorem full_label (r : IntRep) : (Ty.ofIntDomain (.full r)).spelling = 
   · rename_i h
     have rep := congrArg IntDomain.rep (eq_of_beq h)
     change r = _ at rep
-    rw [rep,Ty.spelling]; rfl
-  · simp [Ty.spelling,IntDomain.spelling,IntDomain.unrestricted,IntDomain.full]
+    rw [rep,Ty.spelling,Ty.spell]; rfl
+  · simp [Ty.spelling,Ty.spell,IntDomain.spelling,IntDomain.unrestricted,IntDomain.full]
 
 private theorem full_lookup (r : IntRep) : TypeExpr.builtinAtom r.spelling = some (Ty.ofIntDomain (.full r)) := by
   rcases r with ⟨s,w⟩
@@ -102,15 +102,17 @@ private theorem full (scope : TypeScope) (ok : Scope scope) (r : IntRep) : Print
 private theorem bounded (d : IntDomain) (h : ¬ d.unrestricted) :
     (Ty.ofIntDomain d).spelling = applied "range" [toString d.lo,toString d.hi,d.rep.spelling] := by
   have byte : d ≠ .octet := by rintro rfl; exact h (by decide)
-  rw [Ty.ofIntDomain,if_neg (mt eq_of_beq byte),Ty.spelling,IntDomain.spelling,if_neg h]
+  rw [Ty.ofIntDomain,if_neg (mt eq_of_beq byte),Ty.spelling,Ty.spell]
+  change d.spelling = _
+  rw [IntDomain.spelling,if_neg h]
   simp [applied,String.intercalate,String.intercalate.go,String.append_assoc] <;> rfl
 
 theorem Printed.integer (ok : Scope scope) (valid : Arithmetic.Representable d) : Printed scope (.ofIntDomain d) := by
   by_cases wide : d.unrestricted
   · rw [show d = .full d.rep from eq_of_beq wide]
     exact full scope ok d.rep
-  have l := int d.lo
-  have r := int d.hi
+  have l := signed_rendered d.lo
+  have r := signed_rendered d.hi
   have name := repName d.rep
   let args := [toString d.lo,toString d.hi,d.rep.spelling]
   have each : ∀ a ∈ args, Token a := by simp [args,Token.signed l,Token.signed r, Token.name name]

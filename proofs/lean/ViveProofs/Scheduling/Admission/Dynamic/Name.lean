@@ -12,7 +12,12 @@ private def calls : Instr → Option String
   | .step (.call name ..) .. => some name
   | _ => none
 
-private def identifiers (p : Checked) := p.procs.flatMap fun q => q.decl.name :: q.code.toList.filterMap calls
+private def nativeName : Option NativeLeaf → List String
+  | some (.external key) => [key]
+  | _ => []
+
+private def identifiers (p : Checked) := p.procs.flatMap fun q =>
+  q.decl.name :: (q.code.toList.filterMap calls ++ nativeName q.decl.nativeLeaf)
 
 private def width : List String → Nat
   | [] => 0
@@ -27,7 +32,7 @@ private theorem bound {x : String} (mem : x ∈ xs) : x.length ≤ width xs := b
     · exact Nat.le_trans (ih h) (Nat.le_max_right _ _)
 
 /-- Keep the synthetic supplier distinct from existing workers
-    and the targets of every call in the selected graph. -/
+    as well as call targets and externally supplied symbols. -/
 def symbol (p : Checked) :=
   let existing := identifiers p
   if existing.contains marker then String.mk (List.replicate (width existing+1) '@') else marker
@@ -56,9 +61,15 @@ theorem reserved {p : Checked} {q : CheckedProc} {pc : Nat} (mem : q ∈ p.procs
   intro eq
   apply absent p
   apply List.mem_flatMap.mpr
-  refine ⟨q,mem,List.mem_cons_of_mem _ (List.mem_filterMap.mpr ?_)⟩
+  refine ⟨q,mem,List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_filterMap.mpr ?_))⟩
   have select_ : q.code.toList[pc]? = some (.step (.call name ts args ws) y n) := by simpa using hit
   exact ⟨_,List.mem_of_getElem? select_,congrArg some eq⟩
+
+theorem private_leaf {p : Checked} {q : CheckedProc} (mem : q ∈ p.procs)
+    (leaf : q.decl.nativeLeaf = some key) : key ≠ .external (symbol p) := by
+  intro eq
+  apply absent p
+  exact List.mem_flatMap.mpr ⟨q,mem,List.mem_cons_of_mem _ (List.mem_append_right _ (by simp [leaf,eq,nativeName]))⟩
 
 end Virtual
 

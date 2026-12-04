@@ -6,7 +6,7 @@ import ViveProofs.CoreSyntax.StorageOp.Family
     can give a verb several source forms. -/
 namespace ViveProofs.CoreSyntax.StorageOp
 
-private def family (name : String) (verbs : List String) (args : List Role) (extra : Option Role := none) : Family :=
+def family (name : String) (verbs : List String) (args : List Role) (extra : Option Role := none) : Family :=
   ⟨name,verbs,args,extra⟩
 
 def wordOps : Section where

@@ -16,11 +16,7 @@ private theorem map_eq (h : Allocates src dst) (f : Instr → α) (same : ∀ (r
   simp only [Array.getElem?_map,hit]
   cases src[i]? <;> simp [same]
 
-private def note (ins : Instr) (s : Std.HashSet Nat) : Std.HashSet Nat :=
-  match ins with
-  | .step (.sinit i (.lit _)) _ _ => s.insert i
-  | .step (.compactKeep i _) _ _ => s.insert i
-  | _ => s
+private def note (ins : Instr) (s : Std.HashSet Nat) := CallFrame.track s ins
 
 private def arguments (wanted : Nat → Bool) (ins : Instr) : List CallFrame.Formal :=
   match ins with
@@ -45,15 +41,12 @@ theorem Allocates.forwards (h : Allocates src dst) : CallFrame.forwards src f = 
   change (src.toList.map (arguments f)).flatten = (dst.toList.map (arguments f)).flatten
   simpa using congrArg (fun xs => xs.toList.flatten) same
 
-private def seeds (c : Array Instr) := c.foldl (init := ({} : Std.HashSet Nat)) fun s x => note x s
+theorem Allocates.tracked (h : Allocates src dst) : CallFrame.tracked src = CallFrame.tracked dst := by
+  have e := map_eq h note noted
+  simpa only [CallFrame.tracked,Array.foldl_map,note] using congrArg (fun xs => xs.foldl (fun s g => g s) {}) e
 
 theorem Allocates.demands (h : Allocates src dst) : CallFrame.demands src = CallFrame.demands dst := by
-  have same : seeds src = seeds dst := by
-    have e := map_eq h note noted
-    simpa only [seeds,Array.foldl_map] using congrArg (fun xs => xs.foldl (fun s g => g s) {}) e
-  change (if (seeds src).isEmpty then [] else CallFrame.forwards src (seeds src).contains) =
-    (if (seeds dst).isEmpty then [] else CallFrame.forwards dst (seeds dst).contains)
-  rw [same,h.forwards]
+  simp only [CallFrame.demands,h.tracked,h.forwards]
 
 end ViveProofs.Typing.Allocation
 

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Route
+import Vive.C.Views.Relocate.Syntax
 import Vive.C.Views.Paint.Syntax
 import Vive.C.Views.Scan.Path
 import Vive.C.Views.Worker.Capacity
@@ -21,6 +22,7 @@ inductive Block where
   | counted (t : Counted.Loop)
   | tiled (s : Tiling.Strip)
   | capacity (c : Capacity)
+  | relocate (p : Relocate.Plan)
   | bounded (b : Bounded)
   | gate (t : Ordered)
   | calculation (d : Calculation)
@@ -68,7 +70,33 @@ def Scan.stages (w : Worker) (p : Scan.Plan) :=
   let steps := (Scan.hint w p).elim [] fun c => (c.entries p).map (fun (l,b) => (l,b.block))
   (p.direct,p.plain.block) :: steps
 
+/-- Reserve unnamed positions between surviving numbered locals. No
+    C expression can resolve an unnamed position. Each gap accounts for
+    at least one destination omitted from a parsed division. -/
+def vacantHome : Variable := {name := "",mode := ⟨.word,false⟩}
+
+def positioned (start skipped : Nat) : Vars → Option Vars
+  | [] => some []
+  | x::xs => do
+    guard (x.name.startsWith "s")
+    let index ← (x.name.drop 1).toNat?
+    let gap := index - start
+    guard (start ≤ index && gap ≤ skipped)
+    let rest ← positioned (index+1) (skipped-gap) xs
+    return List.replicate gap vacantHome ++ x::rest
+
+def omissions (w : Worker) := w.blocks.foldl (fun n (_,b) =>
+  match b with
+  | .calculation (.division t) => n + t.quotient.isNone.toNat + t.remainder.isNone.toNat
+  | _ => n) 0
+
+def arrange (w : Worker) :=
+  let budget := omissions w
+  let locals := if budget = 0 then w.locals else (positioned w.params.length budget w.locals).getD w.locals
+  {w with locals}
+
 def proposals (w : Worker) : Worker :=
+  let w := arrange w
   let base := w.blocks.map fun (l,b) => match b with
     | .scan p => (l,Block.scan {p with head := l})
     | b => (l,b)
@@ -89,6 +117,7 @@ private def block : Tokens → Option (Block × Tokens)
   | ts => do
     if let some (t,tail) := Ordered.parse ts then return (.gate t,tail)
     if let some (c,tail) := Capacity.parse ts then return (.capacity c,tail)
+    if let some (r,tail) := Relocate.parse ts then return (.relocate r,tail)
     if let some (s,tail) := Tiling.Strip.parse ts then return (.tiled s,tail)
     if let some (t,tail) := Counted.Loop.parse ts then return (.counted t,tail)
     if let some (p,tail) := Scan.parse ts then return (.scan p,tail)
@@ -211,7 +240,7 @@ def packed (profile : ByteIO.Host) (vars : Vars) (s : Slots) (m : Heap) (t : Pac
 def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.Host := Packed.portable) : Option Status := do
   match b with
   | .gate t => return .running ⟨← t.choose (lookup vars s),s,m⟩
-  | .scan _ | .fill _ | .capacity _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
+  | .scan _ | .fill _ | .capacity _ | .relocate _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
   | .borrow dst src l => return .running ⟨l,← capture vars s dst src,m⟩

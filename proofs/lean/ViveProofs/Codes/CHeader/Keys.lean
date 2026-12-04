@@ -16,15 +16,7 @@ private theorem colAt {j : Nat} (s : Shape fam fs cs) (found : fs[j]? = some f) 
     | succ j => exact ih found
 
 private theorem byteType {c : Column} (h : Field fam (f ++ ":bytes") c) : c.encoding = .bytes := by
-  obtain ⟨name,split,_,_⟩ := h
-  obtain ⟨spelling,_,_⟩ := (Text.splitOn_two (f ++ ":bytes") ':').mp split
-  have last := congrArg List.getLast? spelling
-  cases tag : c.encoding with
-  | bytes => rfl
-  | unsigned w =>
-    cases w <;> simp [tag,typeName,CodeColumns.suffix] at last
-  | floating p =>
-    cases p <;> simp [tag,typeName] at last
+  exact ((h.bytes_iff (field := f)).mpr rfl).2
 
 private theorem column {j : Nat} (e : Expected cs d) (field : Lookup.ByteField d f j) :
     ∃ (cols : Array Column) (c : Column), e.layout = some cols ∧ cols.toList[j]? = some c ∧ c.encoding = .bytes := by

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Collection.Region.Model
 import Vive.Core.Reference.Library.Collection.Allocation.Model
 import Vive.Core.Reference.Library.Collection.Mutation.Edit
 import Vive.Core.Reference.Library.Adapter.Structure
@@ -17,7 +18,7 @@ inductive Object where
   | item (s : Source) (i : Scalar)
   | part (s : Source) (i n : Scalar)
   | wordPart (s : Source) (i n : Scalar)
-  | bytePart (s : Source) (i n : Scalar)
+  | region (v : Region)
   | acquired (plan : Demand) (stamp : Nat)
   | bits (n : Scalar)
   | octet (n : Scalar)
@@ -39,7 +40,7 @@ def Object.value (r : Input) : Object → Value
   | .item s i => (s.get r (index r i)).getD default
   | .part s i n => Store.part (r.store s) (index r i) (index r n)
   | .wordPart s i n => Store.wordPart (r.store s) (index r i) (index r n)
-  | .bytePart s i n => Store.bytePart (r.store s) (index r i) (index r n)
+  | .region v => .byteView (v.view r)
   | .acquired d stamp => d.build r (r.mem.owners+stamp)
   | .bits n => .word (evaluate r n)
   | .octet n => .octet (evaluate r n).toUInt8
@@ -51,6 +52,7 @@ def Members.values (r : Input) : Members → List Value
   | .nil => [] | .cons v vs => v.value r :: vs.values r
 end
 
+abbrev Object.bytePart (s : Source) (i n : Scalar) := Object.region (.range (.source s) i n)
 abbrev Term := Payload Scalar Object
 def octet (v : Scalar) : Term := .atom (.octet v)
 def bits (v : Scalar) : Term := .word v.asNumber

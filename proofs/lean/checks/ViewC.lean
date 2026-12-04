@@ -61,6 +61,11 @@ run_cmd
 
   for clang in [false,true] do
     unless (Vive.C.Views.Runtime.inspect? clang header).isSome do throwError "unproved range helpers"
+    unless Vive.C.Copying.Ordered.Checked clang header do throwError "unproved ordered copy"
+  let stale := header.replace "dst + to, dst + from, count" "dst + to, src + from, count"
+  if Vive.C.Copying.Ordered.Checked true stale then throwError "read stale bytes in an overlapping copy"
+  let wrongTail := header.replace "from = reverse ? n - count : 0" "from = reverse ? n - done : 0"
+  if Vive.C.Copying.Ordered.Checked false wrongTail then throwError "repeated the wrong suffix on the final copy"
   let altered := header.replace "y + tail - x < width" "y + tail - x <= width"
   if (Vive.C.Views.Runtime.inspect? false altered).isSome then throwError "accepted overlapping adjacent ranges"
 
@@ -142,6 +147,17 @@ run_cmd
     throwError "accepted a range version with a different loop limit"
 
   -- A four-range cached preflight, two of them read-only.
+  -- remap_plane consumes a remainder after the unused quotient local.
+  -- Substituting the quotient must break the source correspondence.
+  let plane ← Vive.Compiler.load "../../core/spec/examples/storage-byte-map-context.vive"
+  let mapped ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) plane "remap_plane")
+  let swapped := mapped.product.unit.definitions.map (·.replace " = n % d;" " = n / d;")
+  let bad := {mapped.product.unit with definitions := swapped}
+  if (Native.ViewC.Group.readGroup mapped.graph "remap_plane" mapped.header.wrapper.target bad).isOk then
+    throwError "accepted a quotient in place of the required remainder"
+  let decimal ← Vive.Compiler.load "../../core/std/ascii.vive"
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request true) decimal "ascii_write_decimal")
+
   let program ← Vive.Compiler.load "../../core/bench/utf8-mutate/replace.vive"
   discard <| IO.ofExcept (certify (request false) program "replace_history")
 
@@ -246,6 +262,16 @@ end")
     let changed := {e.product.unit with definitions := masks}
     if (Native.ViewC.Group.readGroup e.graph "classify" e.header.wrapper.target changed).isOk then
       throwError "accepted the wrong bit in the byte classification"
+
+  -- The helper copies all but the last lane. The caller observes
+  -- the updated cursors and last load even when the scan refuses.
+  let scans ← Vive.Compiler.load "../../core/bench/byte-ranges/scan.vive"
+  for name in ["observe_up","observe_down"] do
+    let checked ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) scans name (profile:=some true))
+    let all := checked.product.unit.definitions.map (·.replace "const uint64_t skip = laps - 1;" "const uint64_t skip = laps;")
+    let wrong := {checked.product.unit with definitions := all}
+    if (Native.ViewC.Group.readGroup checked.graph name checked.header.wrapper.target wrong).isOk then
+      throwError "accepted an extra bulk copy before the residual lane"
 
   -- Versioned fills can use memset after proving the full extent.
   -- An unsuccessful fast-path guard resumes the original stores.
@@ -384,3 +410,15 @@ run_cmd
     | throwError "lost the foreign refusal or its borrowed arguments"
   unless out[0]!.data == expected.data && out[1]!.data == #[17,0,0,0,0,0,0,0] do
     throwError "missed a host edit visible on refusal"
+
+run_cmd
+  -- The accumulator can wrap a full word while the final signed
+  -- shift observes its low 32 bits. A second client observes the
+  -- high bits on one exit and needs a full-width object there.
+  let input ← Vive.Compiler.load "../../core/bench/optimizer/word-narrow/accumulators.vive"
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "accumulate" (profile := some false))
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "observe_high")
+  let unit := a.product.unit
+  let defs := unit.definitions.map (·.replace "uint64_t s4;" "uint32_t s4;")
+  if (Native.ViewC.Group.readGroup a.graph "observe_high" a.header.wrapper.target {unit with definitions := defs}).isOk then
+    throwError "discarded high bits used on the full-word exit"

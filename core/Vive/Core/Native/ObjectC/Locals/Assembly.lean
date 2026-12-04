@@ -9,7 +9,7 @@ variable {s : Slots} {t : ObjectShape} {ctx : Scope}
 
 /-- Every member assignment has a value of exactly the width
     selected by the C declaration and carries its logical leaves. -/
-private theorem bytes (st : Match ctx base m s c) (loc : liveAt s i = .ok v) (shape : ctx.kind i = target t) :
+theorem bytes (st : Match ctx base m s c) (loc : liveAt s i = .ok v) (shape : ctx.kind i = target t) :
     ∃ data, (piece ((t,k),i)).data c = some data ∧ data.size = t.layout.size ∧ Packed data t 0 v := by
   have vis := Machine.Scope.named shape (by unfold target; cases stage t <;> intro e <;> cases e)
   obtain ⟨_,hit,h⟩ := st.live vis loc

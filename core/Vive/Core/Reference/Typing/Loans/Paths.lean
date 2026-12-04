@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Typing.Loans.Stored.Transfers
-import Vive.Core.Reference.Typing.Loans.Stored.Coverage
+import Vive.Core.Reference.Typing.Loans.Stored.Contract
 import Vive.Core.Reference.Typing.Loans.Stored.Invocations
 import Vive.Core.Reference.Typing.Loans.Restore
 import Vive.Core.Reference.Typing.Preservation
@@ -17,7 +17,7 @@ abbrev DirectSites := Stored.Sites []
 abbrev DirectReturns := Stored.Valid []
 
 theorem DirectBody.sites (h : DirectBody p q) : DirectSites p root n q := by
-  intro pc op y z _ ins
+  intro pc op y z _ ins _ _ _ _ _
   have site_ := h _ (List.mem_of_getElem? (i:=pc) (by simpa using ins))
   change Direct (env p q.decl {}) op at site_
   exact Stored.Step.empty site_
@@ -151,7 +151,7 @@ theorem Ancestry.step (h : @Ancestry r p root n policy q start pc s names)
   have rule := Rule.ofSite typed reach fetch
   have retained := h.kept.retains_names held rule.sig
   obtain ⟨links,carriers⟩ := h.paths sites
-  obtain ⟨paths,values⟩ := Stored.step carriers.retire links.retire rule (sites reach fetch) (h.active.physical.retire _) after.physical retained ran
+  obtain ⟨paths,values⟩ := Stored.step carriers.retire links.retire rule (sites reach fetch ran) (h.active.physical.retire _) after.physical retained ran
   have fit := (flows typed reach fetch (primitive_next h.active.position fetch ran)).1
   exact ⟨paths.weaken fit,values.weaken fit⟩
 

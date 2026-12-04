@@ -30,11 +30,14 @@ def certify (request : ProcInstance) (found : graph.findProc? proc.decl.name = s
 
 /-- Start at another installed worker inside one shared interpretation.
 The closed alignment relations apply at that worker in both directions. -/
+def reenter (model : Interpretation src input graph names root)
+    (h : n ∈ model.forward.names ∧ n ∈ model.backward.names) : Interpretation src input graph names n :=
+  { model with
+    forward := ⟨_,h.1,model.forward.lookup⟩,
+    backward := ⟨_,h.2,model.backward.lookup⟩ }
+
 def Meaning.atWorker (model : Meaning input graph names root) (n : String) : Result (Meaning input graph names n) :=
-  if h : n ∈ model.forward.names ∧ n ∈ model.backward.names then
-    .ok { model with
-      forward := ⟨_,h.1,model.forward.lookup⟩,
-      backward := ⟨_,h.2,model.backward.lookup⟩ }
+  if h : n ∈ model.forward.names ∧ n ∈ model.backward.names then .ok (reenter model h)
   else .error s!"{n}: missing interpreted worker"
 
 theorem Certificate.resolves (c : Certificate input graph names request proc) :

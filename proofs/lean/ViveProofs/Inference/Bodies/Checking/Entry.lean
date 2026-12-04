@@ -15,7 +15,7 @@ structure Start (s : Headers.Schema) (work : Array Work) (q : Problem) : Prop wh
   ready : Group.ReadyGroup (Allowed s) q
   shape : Shapes (Allowed s) q work.toList
 
-theorem start (prep : prepare work env ext ts = .ok checker) (src : Plain (specification work env ts) work)
+theorem start (prep : prepare work env ext ts = .ok checker) (src : Plain (specification work env ts) work r)
     (load : privateInputs (declarations work) checker.problem = .ok () q) : Start (specification work env ts) work q := by
   let s := specification work env ts
   have ins := Setup.installation (Headers.prepared prep).catalog load
@@ -27,7 +27,7 @@ theorem start (prep : prepare work env ext ts = .ok checker) (src : Plain (speci
   intro w mem
   have hit := Array.mem_toList.mp mem
   obtain ⟨f,found,layout⟩ := Headers.prepared_row prep src.1.distinct.unique hit
-  obtain ⟨xs,body,shape⟩ := src.1.body w hit
+  obtain ⟨xs,body,shape⟩ := src.1.grammar hit
   exact ⟨⟨f,ins.signatures.symm ▸ found,Setup.labels layout⟩,xs,body,(Setup.environment prep ins).symm ▸ shape⟩
 
 theorem start_profile (src : Plain (specification work env ts) work) (legal : Headers.LegalHeaders work env ext)

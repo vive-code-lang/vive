@@ -55,6 +55,17 @@ def workingName? (values staged : List String) (slot : String) :=
   (values.find? (fun name => copySlot name == slot)).orElse fun _ =>
     staged.find? (fun name => StagedResults.workingSlot name == slot)
 
+/-- A body-visible result destination has no retained input word. Check
+    private metadata supplied on a declaration, including reified bindings. -/
+def validStaging (d : Proc) : Bool :=
+  let values := d.valueInputs
+  let staged := d.stagedResults
+  staged.isEmpty || d.args.all fun s =>
+    if staged.contains s.name && !values.contains s.name then
+      !(s.binding matches some (.value _)) &&
+        (values.isEmpty || !values.contains (StagedResults.destination s.name))
+    else true
+
 /-- Names in the public slot order after private bindings become visible. -/
 def workingNames (d : Proc) :=
   d.args.map (fun s => formalName d.valueInputs d.stagedResults s.name) ++

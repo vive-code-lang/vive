@@ -5,37 +5,37 @@ import ViveProofs.Typing.Producer.Visited
 import ViveProofs.Typing.Producer.Reach
 import ViveProofs.Typing.Producer.WindowPlan
 
-/-! A static condition on entries, destinations and signatures suffices
-    for the formation of every frame of the actual admission walk. -/
+/-! Declaration and instruction issuance establish the merge hypotheses
+    at entry and at each destination. The remaining policy and window
+    premises identify outcomes across the two control-flow analyses. -/
 namespace ViveProofs.Typing.Producer
 
 open Vive.Core Vive.Core.Typing Vive.Analysis
 open Check (MergeableFrame)
 open Vacancies (PrincipalFacts)
 
-def forms (g : Env) (op : Op) := decide (Check.Produces g op)
+abbrev Linked (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan) :=
+  LinkedBody q (supported p q plan) (WindowPlan (env p q.decl plan) q.code)
+
+instance : Decidable (Linked p q plan) := by unfold Linked; infer_instance
 
 def FormedBody (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := {}) :=
-  let g := env p q.decl plan
-  LinkedBody q (supported p q plan) (WindowPlan g q.code) ∧ MergeableFrame g.slots (entry g) ∧ EveryVisited q.code (forms g) ∧ AggregateBody g q.code
+  Linked p q plan ∧ AggregateBody (env p q.decl plan) q.code
 
 theorem FormedBody.any (f : FormedBody p q) : FormedBody p q plan := by
-  obtain ⟨linked,init,ops,fields⟩ := f
+  obtain ⟨linked,fields⟩ := f
+  unfold Linked at linked
   rw [supported_empty] at linked
-  refine ⟨linked.more Supply.Includes.empty,init,ops,?_⟩
+  refine ⟨linked.more Supply.Includes.empty,?_⟩
   have same : localRegistry (env p q.decl {}) = localRegistry (env p q.decl plan) := rfl
   simp only [AggregateBody,same] at fields
   exact fields
 
 instance : Decidable (FormedBody p q plan) := by unfold FormedBody; infer_instance
 
-theorem FormedBody.writes {pc : Nat} (h : FormedBody p q plan) (active : ProcFlow.Visited q.code pc)
-    (op_ : q.code[pc]? = some (.step op y n)) : Check.Produces (env p q.decl plan) op :=
-  of_decide_eq_true (h.2.2.1 _ _ _ _ active op_)
-
 theorem FormedBody.aggregate {pc : Nat} (h : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)
     (op_ : q.code[pc]? = some (.step op y n)) : AggregateSite (env p q.decl plan) op :=
-  h.2.2.2.site op_ (sent.resolved (links.operands plan))
+  h.2.site op_ (sent.resolved (links.operands plan))
 
 private theorem home_mergeable (s : Slot) :
     Check.Mergeable (Admission.home s) n v ↔ Check.Mergeable s n v := by
@@ -63,7 +63,7 @@ theorem Formed.width (h : Formed g code facts pc f) : f.size = g.slots.size := h
 
 theorem FormedBody.ready (ok : FormedBody p q plan) (valid : Formed (env p q.decl plan) q.code facts pc f)
     (fetch : q.code[pc]? = some (.step op y n)) : Check.Flow.Retirement.Ready (env p q.decl plan) f op :=
-  ok.1.2.2.ready valid.sources fetch
+  ok.1.2.ready valid.sources fetch
 
 theorem Issued.discipline (made : Issued q c t) :
     let g := env p q.decl plan
@@ -99,7 +99,7 @@ private theorem FormedBody.here (ok : FormedBody p q plan) (sent : Issued q c t)
     exact links.feasible sent ok.1.1 best valid.view r raw map
   intro k s op r y n row held a b at_ raw map fit ran
   obtain ⟨rfl,rfl⟩ := current at_
-  exact ok.1.action sent links r raw map (links.applicable sent map) (ok.aggregate sent links map) _ row
+  exact links.action sent r raw map (ok.aggregate sent links map) _ row
     ((ok.ready valid map).narrow fit) fit.1 ran
 
 theorem next_fact (best : PrincipalFacts g code facts) (at_ : facts pc = some pt.vacancy)
@@ -109,7 +109,8 @@ theorem next_fact (best : PrincipalFacts g code facts) (at_ : facts pc = some pt
   obtain ⟨bound,holds⟩ := best.1.next _ _ at_ _ _ move
   exact ⟨bound,holds.of_fits fit⟩
 
-theorem FormedBody.follows (ok : FormedBody p q plan) (best : PrincipalFacts (env p q.decl plan) q.code facts)
+theorem FormedBody.follows (ok : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)
+    (best : PrincipalFacts (env p q.decl plan) q.code facts)
     (valid : Formed (env p q.decl plan) q.code facts pc f) (at_ : q.code[pc]? = some ins) :
     Follows (env p q.decl plan) (Formed (env p q.decl plan) q.code facts) pc (view facts pc f) ins := by
   intro k out next
@@ -118,7 +119,7 @@ theorem FormedBody.follows (ok : FormedBody p q plan) (best : PrincipalFacts (en
   cases next with
   | jump | preflight => exact valid.legal
   | success | refusal =>
-    exact (ok.writes (Vacancies.PrincipalFacts.visited best valid.bound valid.view) at_).run ((ok.ready valid at_).formed valid.legal)
+    exact (links.produces sent at_).run ((ok.ready valid at_).formed valid.legal)
 
 theorem FormedBody.sendingWith (ok : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)
     (best : PrincipalFacts (env p q.decl plan) q.code facts)
@@ -135,6 +136,6 @@ theorem FormedBody.sending (ok : FormedBody p q plan) (sent : Issued q c t) (lin
     (valid : Formed (env p q.decl plan) q.code facts pc row.live)
     (at_ : q.code[pc]? = some ins) (issue : Check.Flow.Issues c pc row xs) :
     Sending (env p q.decl plan) (Formed (env p q.decl plan) q.code facts) pc (view facts pc row.live) ins xs :=
-  ok.sendingWith sent links best valid at_ issue _ sent.discipline (ok.follows best valid at_)
+  ok.sendingWith sent links best valid at_ issue _ sent.discipline (ok.follows sent links best valid at_)
 
 end ViveProofs.Typing.Producer

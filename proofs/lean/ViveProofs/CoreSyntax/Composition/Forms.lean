@@ -2,6 +2,7 @@
 import ViveProofs.CoreSyntax.Composition.Immediate
 import ViveProofs.CoreSyntax.Composition.Assembly
 import ViveProofs.CoreSyntax.Composition.Templates
+import ViveProofs.CoreSyntax.Composition.Template.Assembly
 import ViveProofs.CoreSyntax.Composition.Table
 import ViveProofs.CoreSyntax.Composition.Procedure
 import ViveProofs.CoreSyntax.Composition.SurfaceRegion.Block
@@ -20,7 +21,8 @@ structure Context where
   stage : Stage := .original
 
 def Body (sg cg : Rules) (path hd : String) (rest : List String) : Stage → Prop
-  | .original => Assembly cg (Item sg cg path) hd rest ∨ Fragment sg cg path hd rest ∨ Static sg cg path hd rest
+  | .original => SourceAssembly sg cg path hd rest ∨ Fragment sg cg path hd rest ∨
+      Static sg cg path hd rest ∨ NamedAssembly.Source sg cg path hd rest
   | .prepared => Assembly cg (Member cg) hd rest
 
 def body (c : Closed sg) (r : Reference md) (path hd rest) (stage) :
@@ -31,7 +33,8 @@ def body (c : Closed sg) (r : Reference md) (path hd rest) (stage) :
     letI := mixedAssembly c r path hd rest
     letI := fragment c r.rules path hd rest
     letI := static_ c r.rules path hd rest
-    inferInstanceAs (Decidable (_ ∨ _ ∨ _))
+    letI := NamedAssembly.source c r path hd rest
+    inferInstanceAs (Decidable (_ ∨ _ ∨ _ ∨ _))
 
 def Physical (sg cg : Rules) (ctx : Context) (path hd : String) (rest : List String) :=
   hd.trimLeft = hd ∧ ((rest = [] ∧ OneLine cg ctx.types path hd) ∨ FrameBlock cg (hd::rest) ∨

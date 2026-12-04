@@ -49,6 +49,16 @@ run_cmd
   let missing := sourceTemplate.replace "16, 4" "16, missing"
   if @decide _ (CoreSyntax.Composition.Template.verified pair.closed pair.storage.rules "tables" missing) then
     throwError "the second substitution produces a table entry outside the Core grammar"
+  let half := "../../core/std/binary16_rows.vive"
+  let halfSource ← IO.FS.readFile half
+  discard <| IO.ofExcept (pair.read half halfSource)
+  discard <| IO.ofExcept (pair.prepare half halfSource)
+  let lanes := "../../core/tests/integration/native_assembly/lanes.vive"
+  let raw ← IO.FS.readFile lanes
+  discard <| IO.ofExcept (pair.read lanes raw)
+  discard <| IO.ofExcept (pair.prepare lanes raw)
+  if (pair.read lanes (raw.replace "{wide}" "{absent}")).isOk then
+    throwError "accepted an unbound parameter in a marked assembly row"
   let sha := "../../core/std/native/sha256.vive"
   let original ← IO.FS.readFile sha
   discard <| IO.ofExcept (pair.read sha original)
@@ -90,7 +100,12 @@ run_cmd
   let verbs := CoreSyntax.SystemOp.families.flatMap CoreSyntax.SystemOp.Family.verbs
   let mut procedures := 0
   let mut system := 0
-  for m in [split,service] do
+  let mut examples := [split,service]
+  for path in ["examples/dispatch.vive","examples/dispatch-miss.vive","examples/handoff.vive","bench/native/callback.vive"] do
+    examples := (← source ("../../core/" ++ path)) :: examples
+  let tail := "proc pass in a:word ok a:word err -\n  tail finish with a\nend\nproc finish in b:word ok b:word err -\n  branch done bad\ndone: return ok\nbad: fault\nend"
+  discard <| IO.ofExcept (Vive.Compiler.fromSource tail)
+  for m in (← IO.ofExcept (Vive.Source.parse tail)) :: examples do
     for d in m.declarations do
       if d.procedure.isSome then
         discard <| IO.ofExcept (reference.readProcedure d)

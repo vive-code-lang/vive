@@ -14,6 +14,7 @@ inductive Payload where
   | word (x : UInt64)
   | owner (v : Buffer)
   | aggregate (members : Payloads)
+  | tagged (tag start : Nat) (members : Payloads)
   | storage (reservation : Storage) (cells : Payloads)
   deriving Repr,DecidableEq,Inhabited
 

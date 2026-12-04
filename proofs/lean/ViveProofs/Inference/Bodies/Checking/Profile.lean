@@ -35,33 +35,43 @@ theorem reindex {old new_ : Token → Prop} (each : ∀ n, old n → new_ n) (h 
   | predicate op _ _ x y => exact .predicate op x y
   | call head _ ih => exact .call (each _ head) ih
 
-theorem shape_map {old new_ : Token → Prop} (each : ∀ n, old n → new_ n) {prop result : Option Token → Prop} (notes : ∀ a, prop a → result a)
-    (h : Blocks.Shape old prop st) : Blocks.Shape new_ result st := by
+theorem shape_map {old new_ : Token → Prop} {prop result : Option Token → Prop} {a b : Prop}
+    (each : ∀ n, old n → new_ n) (notes : ∀ n, prop n → result n) (permitted : a → b)
+    (h : Blocks.Shape old prop a st) : Blocks.Shape new_ result b st := by
   induction h with
   | ret value => exact .ret (reindex each value)
   | binding value note => exact .binding (reindex each value) (notes _ note)
+  | assignment h x => exact .assignment (permitted h) (reindex each x)
   | loop term _ go => exact .loop (reindex each term) go
   | branch term _ _ y n => exact .branch (reindex each term) y n
   | count term _ go => exact .count (reindex each term) go
   | transfer => exact .transfer
 
 theorem reindex_step {old new_ : Token → Prop} (each : ∀ n, old n → new_ n)
-    (h : Blocks.Form old env st) : Blocks.Form new_ env st := shape_map each (fun _ a => a) h
+    (h : Blocks.Form old env st) : Blocks.Form new_ env st := shape_map each (fun _ a => a) id h
 
-theorem shared (form : Blocks.Form (Allowed s) s.env st) : Declarations.Shared (Declarations.Head s) st :=
-  shape_map (fun _ head => head.source) (fun _ _ => True.intro) form
+def Form (s : Schema) (replacements : Bool) :=
+  Blocks.Shape (Allowed s) (Blocks.OrdinaryNote s.env) (replacements = true ∧ Blocks.NoRecords s.env)
 
-def Syntax (s : Schema) (work : Array Work) := ∀ w ∈ work, ∃ xs, w.function.body = .statements xs ∧
-  Blocks.Forms (Allowed s) s.env xs
+theorem shared (form : Form s false st) : Declarations.Shared (Declarations.Head s) st :=
+  shape_map (fun _ head => head.source) (fun _ _ => True.intro) (fun h => Bool.noConfusion h.1) form
 
-structure Profile (s : Schema) (work : Array Work) : Prop where
+def Syntax (s : Schema) (work : Array Work) (replacements := false) :=
+  ∀ w ∈ work, ∃ xs, w.function.body = .statements xs ∧ ∀ a ∈ xs, Form s replacements a
+
+structure Profile (s : Schema) (work : Array Work) (replacements : Bool := false) : Prop where
   distinct : Setup.Distinct work
   written : Setup.OrdinaryAnswers s.env (Declared s)
-  body : Syntax s work
+  body : Syntax s work replacements
 
-def Plain (s : Schema) (work : Array Work) := Profile s work ∧ Persistence.Shapes work.toList
+theorem Profile.grammar (h : Profile s work r) (mem : w ∈ work) :
+    ∃ xs, w.function.body = .statements xs ∧ Blocks.Forms (Allowed s) s.env xs := by
+  obtain ⟨xs,form,syntax_⟩ := h.body w mem
+  exact ⟨xs,form,fun a hit => shape_map (fun _ x => x) (fun _ x => x) And.right (syntax_ a hit)⟩
 
-theorem Profile.plain (h : Profile s (workList units)) : Plain s (workList units) :=
+def Plain (s : Schema) (work : Array Work) (replacements := false) := Profile s work replacements ∧ Persistence.Shapes work.toList
+
+theorem Profile.plain (h : Profile s (workList units) r) : Plain s (workList units) r :=
   ⟨h,fun w mem => ((Effects.Generation.work_iff units w).mp (Array.mem_toList.mp mem)).function⟩
 
 theorem Plain.program (h : Plain (specification work env ts) work) :
@@ -72,10 +82,10 @@ theorem Plain.program (h : Plain (specification work env ts) work) :
   cases FunctionBody.statements.inj (shape.symm.trans body)
   exact fun a hit => shared (script a (Array.mem_toList.mp hit))
 
-theorem Profile.bodies (h : Profile s work) (includes_ : Output.Includes s ans) :
+theorem Profile.bodies (h : Profile s work r) (includes_ : Output.Includes s ans) :
     ∀ w ∈ work, ∃ xs, w.function.body = .statements xs ∧ Blocks.Forms (Setup.Available s ans) s.env xs := by
   intro w mem
-  obtain ⟨xs,source,shape⟩ := h.body w mem
+  obtain ⟨xs,source,shape⟩ := h.grammar mem
   exact ⟨xs,source,fun t present => reindex_step (fun n h => Allowed.available h includes_) (shape t present)⟩
 
 end ViveProofs.Inference.Bodies.Checking

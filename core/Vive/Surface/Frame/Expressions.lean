@@ -1229,17 +1229,6 @@ def fieldSequence : Compile Unit := do
       expect ","
     if ← accept ";" then break
 
-/-- A sequence of field names can end in an indexed place or a
-    dynamic-endian byte selector. -/
-def indexedStore : Compile Bool := do
-  let mut i := 1
-  while (← peekAt i).text == "." do
-    let field ← peekAt (i+1)
-    i := i+2
-    if (← peekAt i).text == "(" then
-      return ["u16","u24","u32","u48","u64"].contains field.text
-  return (← peekAt i).text == "["
-
 /-- Exchange through nested indexed values, committing inside out. The
     replacement slot receives the old value. -/
 private def exchangePath (site : Site) (root target : String) (steps : Array IndexedStep)

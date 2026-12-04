@@ -15,13 +15,13 @@ open ViveProofs.Optimization.BitDemand (Choice publish adjust_set physical windo
 open Renderer.ByteAccess (payload)
 variable {vars : Vars} {m : Memory} {s : Slots} {c : C.Views.Slots} {t : C.Views.Packed}
 
-def Transfers (t : C.Views.Packed) (vars : Vars) (m : Memory) (c : C.Views.Slots) (yes no : Nat) (effect : Effect) :=
+def Transfers (t : C.Views.Packed) (vars : Vars) (m : Memory) (c : C.Views.Slots) (yes no : Nat) (effect : Effect) (homes : Locations := none) :=
   ∃ out, (∀ host, C.Views.packed host vars c m.regions t =
     some ⟨C.label (if effect.ok then yes else no),out,effect.mem.regions⟩) ∧
-    Storage vars.length effect.mem effect.slots out ∧ Effects vars c out m effect.mem
+    Storage vars.length effect.mem effect.slots out homes ∧ Effects vars c out m effect.mem
 
-theorem Transfers.follows (h : Transfers t vars m c yes no effect) :
-    Follows (.packed t) vars m c yes no effect := by
+theorem Transfers.follows (h : Transfers t vars m c yes no effect homes) :
+    Follows (.packed t) vars m c yes no effect homes := by
   obtain ⟨out,run_,frame⟩ := h
   exact ⟨out,by simp [Block.eval,run_],frame⟩
 
@@ -38,12 +38,12 @@ private theorem bound (v : ByteView) (m : Memory) (i : Nat) (f : Vive.Core.BitDe
   rw [Nat.pow_add]
   exact Nat.mul_lt_mul_of_pos_right term (Nat.two_pow_pos _)
 
-theorem selectedLoad {take : Choice} (h : Storage vars.length m s c)
+theorem selectedLoad {take : Choice} (h : Storage vars.length m s c homes) [Named homes vars]
     (shape : ViewC.selectedField (take l) bounds vars dst src index l yes no t)
     (fits : Vive.Core.BitDemand.Flow.fits l mask (take l))
     (positioned : bounds = false → Positioned s (.byteLoad dst src index l))
     (raw : runOp policy s m (.byteLoad dst src index l) = .ok effect) :
-    Transfers t vars m c yes no (publish take (.byteLoad dst src index l) effect) := by
+    Transfers t vars m c yes no (publish take (.byteLoad dst src index l) effect) homes := by
   obtain ⟨success,delta,move,layout,target,ptr,idx,test_⟩ := shape
   unfold ViewC.destination at target
   split at target <;> try contradiction
@@ -76,9 +76,9 @@ theorem selectedLoad {take : Choice} (h : Storage vars.length m s c)
     simp [C.Views.packed,off,C.Views.Packed.arg,action,chk,fail,C.Views.Packed.apply,found,layout,delta,move,
       got,success,payload,assigned]
 
-theorem transfer (h : Storage vars.length m s c) (source : ViewC.packedWith bounds size vars yes no t op)
+theorem transfer (h : Storage vars.length m s c homes) [Named homes vars] (source : ViewC.packedWith bounds size vars yes no t op)
     (positioned : bounds = false → Positioned s op) (fits : size = false → Narrow s op)
-    (ran : runOp policy s m op = .ok effect) : Transfers t vars m c yes no effect := by
+    (ran : runOp policy s m op = .ok effect) : Transfers t vars m c yes no effect homes := by
   obtain ⟨success,delta,shift,field⟩ := source
   unfold ViewC.field at field
   split at field

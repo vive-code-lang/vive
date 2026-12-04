@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Parse a magnitude with separate limits for each sign. The caller
+# applies its sign and overflow policy to n once the scan finishes.
+fragment AsciiMagnitude(radix, positive, negative)
+  let end10 val10 over10
+  guard start <= src.len, 2 <= radix, radix <= 36
+  pos, digit, neg = start, 0, 0
+  ascii_skip_space(src, start, edit pos)?
+  bytes.load c src pos else empty
+  if c == 45
+    neg = 1
+    goto sign
+  guard c == 43 else limit
+  sign:
+  pos += 1
+  limit:
+  select.eq cap neg 0 positive negative
+  if radix == 10
+    ascii_uint src pos cap end10 val10 over10 else empty
+    pos, n, large = end10, val10, over10
+    goto publish
+  if radix == 16
+    marker = 0x3078
+    goto prefix
+  guard radix == 2 else digits
+  marker = 0x3062
+  prefix:
+  bytes.read c src pos u16be else digits
+  c |= 32
+  guard c == marker else digits
+  after = pos + 2
+  bytes.load c src after else digits
+  ascii_radix_digit c digit else digits
+  guard digit < radix else digits
+  pos = after
+  digits:
+  first, large, n = pos, 0, 0
+  divmod high low cap radix ?
+  scan:
+  bytes.load c src pos else scanned
+  ascii_radix_digit c digit else scanned
+  guard digit < radix else scanned
+  if n >= high
+    guard n == high, digit <= low else saturate
+  n = n * radix + digit
+  goto advance
+  saturate:
+  n, large = cap, 1
+  advance:
+  pos += 1
+  goto scan
+  scanned:
+  if first < pos
+    goto publish
+  empty:
+  return start, 0, 0
+  publish:
+
+fragment AsciiUnsignedPrefix(radix)
+  expand AsciiMagnitude(radix, max, max)
+  if neg != 0 && large == 0
+    n = (0 - n) & max
+  return pos, n, large
