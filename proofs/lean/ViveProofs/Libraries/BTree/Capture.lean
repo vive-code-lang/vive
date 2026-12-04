@@ -2,7 +2,7 @@
 import ViveProofs.Libraries.BTree.Result
 import ViveProofs.Libraries.BTree.Edge.Header
 import ViveProofs.Libraries.BTree.Cursor.Header
-import ViveProofs.Libraries.BTree.Range.Header
+import ViveProofs.Libraries.BTree.Shared.Header
 
 namespace ViveProofs.Libraries.BTree
 
@@ -15,7 +15,7 @@ def Op.reader (op : Op) : Reader :=
 
 def family : Family := ⟨Op.pair.reader,Op.value.reader,[Op.member.reader,Op.bound.reader,Op.setBound.reader,
   Edge.reader false false,Edge.reader false true,Edge.reader true false,Edge.reader true true] ++ Cursor.methods.map Cursor.reader ++
-    Range.methods.map Range.reader⟩
+    (Range.methods.map Range.reader ++ Shared.ops.map Shared.reader)⟩
 
 abbrev applies := family.applies
 abbrev Verified := family.Verified
@@ -42,6 +42,10 @@ theorem Verified.cursor (g : Verified rs p q) (m : Cursor.Method) (name : q.decl
 
 theorem Verified.range_ (g : Verified rs p q) (m : Range.Method) (name : q.decl.sourceName = m.name) :
     Nonempty (Range.Header rs p q m) :=
-  g.extra (Range.reader m) (List.mem_append_right _ (List.mem_map.mpr ⟨m,m.listed,rfl⟩)) name
+  g.extra (Range.reader m) (List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨m,m.listed,rfl⟩))) name
+
+theorem Verified.shared (g : Verified rs p q) (op : Shared.Op) (known : op ∈ Shared.ops) (name : q.decl.sourceName = op.name) :
+    Nonempty (Shared.Header rs p q op) :=
+  g.extra (Shared.reader op) (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨op,known,rfl⟩))) name
 
 end ViveProofs.Libraries.BTree
