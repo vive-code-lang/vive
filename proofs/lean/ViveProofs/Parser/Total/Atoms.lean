@@ -7,6 +7,41 @@ namespace ViveProofs.Parser.Total
 open Vive.Surface
 open scoped Pass.Recursion
 
+private theorem After.literalHead (tok : Token) (flag : Bool)
+    (allowed : tok.text.front.isDigit ∨ tok.text = "true" ∨ tok.text = "false") :
+    After base (Vive.Surface.Parser.primary tok flag tok.text) := by
+  rcases allowed with digit | word | word
+  · rw [Vive.Surface.Parser.primary] <;> try solve | intro h; rw [h] at digit; contradiction
+    simp only [digit,↓reduceIte]
+    resolve After.number
+  all_goals rw [word,Vive.Surface.Parser.primary]; preserves
+
+private theorem After.argument (reads : Readers base) (flag) : After base (Vive.Surface.Parser.argument flag) := by
+  have e := reads.value 1 (by decide)
+  rw [Vive.Surface.Parser.argument]
+  apply After.bind _ _ After.peek
+  intro start
+  split
+  · apply After.bind _ _ After.take
+    intro gap
+    apply After.bind _ _ After.peek
+    intro next
+    split
+    · exact After.pure _
+    · apply After.bind _ _ (After.accept "-")
+      intro neg
+      apply After.bind _ _ After.peek
+      intro tok
+      by_cases valid : (tok.text.front.isDigit || (!neg && (tok.text == "true" || tok.text == "false"))) = true
+      · simp only [valid, ↓reduceIte, pure_bind]
+        simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at valid
+        have h := literalHead tok flag (base:=base) (valid.imp_right And.right)
+        exact After.bind _ _ h (fun _ => After.pure _)
+      · simp only [valid, ↓reduceIte]
+        intro s hs
+        exact (After.syntaxError tok _ s hs).bind (fun _ _ read => by simp at read)
+  · resolve e
+
 theorem After.primary (term : Terminal base.tokens) (reads : Readers (Parser.advance base))
     (tok flag word) : After base (Vive.Surface.Parser.primary tok flag word) := by
   have inside : Terminal (Parser.advance base).tokens := term
@@ -24,7 +59,7 @@ theorem After.primary (term : Terminal base.tokens) (reads : Readers (Parser.adv
     · resolve After.number
     apply namedStart
     intro _
-    resolve After.application, After.recordCall
+    resolve After.application, After.recordCall, After.argument, forward.argument
   all_goals resolve leading, After.arms
 
 theorem After.membership (term : Terminal base.tokens) (reads : Readers base)
