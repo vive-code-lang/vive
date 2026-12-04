@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Editor.Projects.Globals.Origin
+import ViveProofs.Diagnostics.Editor.Navigation.Headers.Letters
 
 /-! Definition targets in client replies originate in the actual package symbols and captured files. -/
 namespace ViveProofs.Diagnostics.Editor
@@ -10,25 +11,30 @@ open Vive.Editor
 
 open Vive.Surface (Token)
 open Lean (toJson)
+open Navigation.Headers (Letters)
 
 theorem Header.document {key : String} (h : Header a types d doc key sym) :
-    ∃ t : Token, sym.name = t.text ∧ sym.location = some (doc.atToken t) := by
+    ∃ site : Token × Token, Letters sym.name site ∧ sym.location = some (doc.atSpan site) := by
   cases h with
-  | procedure _ e => exact ⟨e.token,(congrArg Symbol.name e.result).trans rfl,e.target⟩
-  | nominal => exact ⟨_,rfl,rfl⟩
+  | procedure _ e =>
+    refine ⟨e.site,?_,e.target⟩
+    have id_ := congrArg Symbol.name e.result
+    rw [id_]
+    exact Navigation.Headers.letters e.location
+  | nominal => exact ⟨(_, _),.one rfl,rfl⟩
 
 theorem Registration.document {key : String} (h : Registration r a docs key sym) :
-    ∃ (k : String) (d : Document) (t : Token), docs[k]? = some d ∧ sym.name = t.text ∧ sym.location = some (d.atToken t) := by
+    ∃ (k : String) (d : Document) (site : Token × Token), docs[k]? = some d ∧ Letters sym.name site ∧ sym.location = some (d.atSpan site) := by
   cases h with
   | physical_ _ _ read hdr => obtain ⟨t,origin⟩ := hdr.document;exact ⟨_,_,t,read,origin⟩
-  | logical _ _ doc _ => exact ⟨_,_,_,doc,rfl,rfl⟩
+  | logical _ _ doc _ => exact ⟨_,_,_,doc,Navigation.Headers.declared ..,rfl⟩
 
 /-- The symbol's actual document was read with overlay precedence in
     the installed image, including when the old parsed document was
     reused after an identical read. -/
 theorem installed {k : String} (b : Built producer img a) (found : img.symbols[k]? = some sym) :
-    ∃ (key : String) (doc : Document) (t : Token), img.docs[key]? = some doc ∧ sym.name = t.text ∧
-      sym.location = some (doc.atToken t) ∧ Nonempty (Read (request producer b.deps) a.paths b.files key doc) := by
+    ∃ (key : String) (doc : Document) (site : Token × Token), img.docs[key]? = some doc ∧ Letters sym.name site ∧
+      sym.location = some (doc.atSpan site) ∧ Nonempty (Read (request producer b.deps) a.paths b.files key doc) := by
   have src := catalog _ _ _ _ _ (b.catalog ▸ found)
   obtain ⟨key,d,t,seen,label,site⟩ := src.document
   exact ⟨_,_,_,seen,label,site,b.files_read.2 key d seen⟩

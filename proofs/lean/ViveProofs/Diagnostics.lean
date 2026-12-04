@@ -177,6 +177,15 @@ version, source text, reported code and UTF-16 region for the longest
 recognized absolute label. Manifest ordering, OS path resolution and
 stream writes cross the external adapter boundary.
 
+`Navigation.Headers.span_iff` and `after_iff` characterize the
+consecutive frame-word parts immediately following a procedure keyword.
+`matched` uses the parser's own normalized spelling across whitespace,
+comments, backticks and line changes. `Printed.different` distinguishes
+the first name token from the declaration keyword even for `proc proc`.
+`Written.range` gives the full UTF-16 range from the original first
+and last tokens. `field` also covers the direct name search on a physical
+header row. The compiler's diagnostic site is the keyword.
+
 `Editor.Projects.Globals.from_source` covers a global reference after
 checked local uses and frame bindings have been considered.
 `Entry.worker` recovers the actual private linker identity from its

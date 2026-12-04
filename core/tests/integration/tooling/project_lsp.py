@@ -180,6 +180,42 @@ end
         expected_range = {"start": at(line, column), "end": at(line, column + 1)}
         assert values[id] == {"uri": doc(name)["uri"], "range": expected_range}, values[id]
 
+    # Diagnostic headers start at the keyword. Definition links point
+    # to the name, even after intervening comments or a line break.
+    (project / "vive.toml").write_text("""[package]
+name = "headers"
+version = "1"
+
+[[module]]
+name = "headers"
+surface = ["braces.vive"]
+""")
+    braces = """module headers;
+pub proc
+// explanation
+/*😀*/ ad
+  `just`(x:word, out?:word) ok(=,out) err(=) { x = x +% 1; return ok(out = x); }
+pub proc proc(x:word, out?:word) ok(=,out) err(=) { x = x +% 2; return ok(out = x); }
+pub proc score(val x:word, out?:word) ok(=,out) err(=) { return ok(out = adjust(x) +% proc(x)); }
+"""
+    (project / "braces.vive").write_text(braces)
+    calls = braces.splitlines()[-1]
+    stream = [
+        message("initialize", {"capabilities": {}}, 1), message("initialized", {}),
+        open_file("braces"),
+        ask(2, "definition", "braces", 6, calls.index("adjust(")),
+        ask(3, "definition", "braces", 6, calls.index("proc(")),
+        message("shutdown", id=4), message("exit"),
+    ]
+    for args in [[SERVER], [SERVER, "--project", project]]:
+        proc = subprocess.run(args, input=b"".join(stream), capture_output=True)
+        assert proc.returncode == 0, proc.stderr
+        responses = list(replies(BytesIO(proc.stdout)))
+        assert not any(m.get("params", {}).get("diagnostics") for m in responses), responses
+        values = {m["id"]: m["result"] for m in responses if "id" in m}
+        for id, start, end in [(2, at(3, 7), at(4, 8)), (3, at(5, 9), at(5, 13))]:
+            assert values[id] == {"uri": doc("braces")["uri"], "range": {"start": start, "end": end}}, values[id]
+
     print("Mixed project LSP signatures, cross-file definitions and overlay diagnostics passed")
 
 

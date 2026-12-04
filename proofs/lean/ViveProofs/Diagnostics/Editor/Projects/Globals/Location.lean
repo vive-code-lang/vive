@@ -54,7 +54,7 @@ theorem located : recognize (Project.index doc spec img deps a) k (destination d
   exact inherited _ from_image loc desired
 
 theorem original {d : Decl} (chosen : preferred doc spec img a n = some d) :
-    focus (Project.index doc spec img deps a) n = some (doc.atToken d.name) :=
+    focus (Project.index doc spec img deps a) n = some (doc.atSpan (declarationSite doc d)) :=
   located _ (by simp [destination,chosen,address])
 
 end Projects.Globals
