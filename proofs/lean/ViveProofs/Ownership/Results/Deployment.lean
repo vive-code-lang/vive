@@ -32,34 +32,25 @@ abbrev Endorsement (source : ResultProof txt name) (c : Certificate txt compiled
 def endorse (source : ResultProof txt name) (c : Certificate txt compiled name target) : Result (Endorsement source c) :=
   Lexical.Owned.Results.Physical.assure source.selected c.verified.labels.workers c.verified.worker.decl
 
-private theorem inputs (valid : c.accepts args oracle) :
-    FrameOccupancy.Composition.Inputs c.verified.labels.workers.records c.verified.lexical.decl args := by
-  rw [c.verified.records]
-  exact (c.verified.link.frame c.verified.entry (by rw [c.verified.found]; exact c.verified.selected)).inputs valid.1
-
-private def session (c : Certificate txt compiled name target) (policy : RunPolicy)
-    (valid : c.accepts args oracle) (m : Memory) (h : σ) : Exact.Session c.verified.labels.workers σ :=
-  let v := c.verified
-  ⟨policy,oracle,name,v.notes,v.lexical,v.entry,v.available,v.typed,args,inputs valid,
-    Link.supplies v.linked v.records valid.2,m,h⟩
+theorem ResultProof.deliveredAt (source : ResultProof txt name) (read_ : txt.read name = .ok front)
+    (v : ViveProofs.Expressions.Resources.Verified front g name target) (inputs : FrameOccupancy.Composition.Inputs g.records v.worker.decl args)
+    (supplies : Provider.Supplies g oracle (Typed.Reply g.records))
+    (result : Exact.Emits source.program name g policy oracle v.worker args m h bit out n k) :
+    Exact.Produces source.program (Exact.delivered source.program v.labels.workers) name args m h bit out n k := by
+  rw [←source.original read_] at result ⊢
+  let ctx := v.session policy inputs supplies m h
+  refine v.family.typedReplies ctx (front.program.value v.included) ?_
+  obtain ⟨raw,ran,eq⟩ := result
+  exact ⟨raw,(v.link.returned v.entry v.deployed).mpr ran,eq⟩
 
 theorem ResultProof.delivered (source : ResultProof txt name) (valid : c.accepts args oracle)
     (result : txt.produces policy oracle name args m h bit out n k) :
     Exact.Produces source.program (Exact.delivered source.program c.verified.labels.workers)
       name args m h bit out n k := by
-  let ctx := session c policy valid m h
-  let f := c.verified.family
-  have own : (c.meaning.program.source ctx.root).isSome := by
-    change (c.meaning.program.source name).isSome
-    rw [c.verified.original.selected]
-    rfl
-  have run : Exact.Produces c.meaning.program (c.meaning.program.environment ctx) name args m h bit out n k := by
-    simp [Text.produces,c.read] at result
-    unfold ViveProofs.Expressions.Resources.Meaning.produces ViveProofs.Expressions.Resources.Meaning.supply at result
-    rw [c.verified.providers _ policy oracle] at result
-    exact result
+  simp [Text.produces,c.read] at result
+  apply source.deliveredAt c.read c.verified valid.1 valid.2
   rw [←source.original c.read]
-  exact f.typedReplies ctx (Exact.Program.value _ own) ((f.emits_iff ctx own).mp run)
+  exact (c.verified.emits_iff valid.1 valid.2).mp result
 
 namespace Endorsement
 
