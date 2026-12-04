@@ -930,10 +930,26 @@ agree. It recovers the optional grant by decoding the nested field.
 [Grant identity](../../proofs/lean/ViveProofs/Effects/Api/Edits/Bound.lean) ·
 [Header fields](../../proofs/lean/ViveProofs/Effects/Api/Edits/Header.lean)
 
+`Edits.Outline.graph_request` covers the native authoring query using
+the caller’s entry text and the actual graph loader. `parse_request`
+covers a single parse. Each statement function has a unique outline
+row under its authored name. The row’s body tokens delimit the source
+from the statement block’s opening brace through its closing brace,
+including all intervening Unicode text and comments. `Cut.selected`
+and `Cut.replaced` identify the exact source interval under the
+editor’s line and column formula. `Cut.retained` places the full
+effect annotation before that interval, including the closing brace
+of `!{}` or `!{spawn}`. The interval proof models Python’s half-open
+slicing of the decoded text.
+[Request and response](../../proofs/lean/ViveProofs/Effects/Api/Edits/Outline/Query.lean) ·
+[Source interval](../../proofs/lean/ViveProofs/Effects/Api/Edits/Outline/Cut.lean) ·
+[Parser positions](../../proofs/lean/ViveProofs/Parser/Declarations/BodyRange.lean)
+
 `Edits.fragment_read` identifies the editor’s validation and every syntax
 diagnostic with ordinary lexing followed by the one-block parser.
-`Edits.fragment_iff` proves the returned flag classifies the last maximal
-lexical span of the full replacement. `Boundary.dangling` identifies
+`Edits.fragment_shape` characterizes acceptance by the braced statement
+grammar, an immediately following end token and the exact classification
+of the final lexical span. `Boundary.dangling` identifies
 a trailing `//` comment without a final newline, and `Scan.separate`
 proves a newline resumes scanning at the suffix after that comment.
 The Python and language-server tests exercise the actual splice with

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Authoring.Syntax
 import ViveProofs.Grammar.Lexer.Boundary
+import ViveProofs.Parser.Statement
 
 /-! The edit reader validates one block on the same production token stream
     used by ordinary body parsing. Its extra result classifies the last span
@@ -63,5 +64,39 @@ theorem fragment_iff :
     cases observed : fragmentBoundary path source with
     | error _ => unfold fragment at ok; rw [observed] at ok; cases ok
     | ok _ => rw [(classified observed).unique expected]
+
+open ViveProofs.Parser
+
+def beginEdit (path : String) (tokens : Array Token) : Cursor := {path,tokens,recordHeads := true}
+
+private theorem edit_block (tokens : lex path source 1 = .ok ts) :
+    readBlock path ts = .ok () ↔ ∃ body u, Block (beginEdit path ts) body u ∧ (token u).text = "<eof>" := by
+  let p : Parse Unit := do discard block; expect "<eof>"
+  let s := beginEdit path ts
+  have h : Ordinary s := Ordinary.ofLex tokens rfl
+  have run : readBlock path ts = .ok () ↔ ∃ t, Pass.finish p s = .ok ((),t) := by
+    change (do discard <| Pass.finish p s) = .ok () ↔ _
+    cases Pass.finish p s with
+    | error e =>
+      change Except.error e = .ok () ↔ _
+      simp
+    | ok x =>
+      obtain ⟨⟨⟩,t⟩ := x
+      exact ⟨fun _ => ⟨t,rfl⟩,fun _ => rfl⟩
+  rw [run]
+  change (∃ t, Pass.finish p s = .ok ((),t)) ↔ ∃ body u, Block s body u ∧ (token u).text = "<eof>"
+  simp [finish_iff,p,reads_bind,block_iff h,and_assoc,exists_and_left]
+  constructor
+  · rintro ⟨_,u,⟨body,node⟩,last,_⟩; exact ⟨body,u,node,last⟩
+  · rintro ⟨body,u,node,last⟩; exact ⟨_,u,⟨body,node⟩,last,rfl⟩
+
+/-- Acceptance is precisely a complete braced statement block on the
+    ordinary lexer profile, together with the trailing-span flag. -/
+theorem fragment_shape : fragmentBoundary path source = .ok flag ↔
+    (∃ ts body u, lex path source 1 = .ok ts ∧ Block (beginEdit path ts) body u ∧ (token u).text = "<eof>") ∧
+      Boundary source.toList flag := by
+  rw [fragment_iff]
+  cases read : lex path source 1 <;> simp [bind,Except.bind,read,and_assoc,exists_and_left]
+  exact fun _ => edit_block read
 
 end ViveProofs.Effects.Api.Edits
