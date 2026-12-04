@@ -50,6 +50,7 @@ theorem local_decl (hit : checkLocal p concrete d = .ok ()) :
   case' h_1 => obtain ⟨_,_,hit⟩ := bind_ok hit
   all_goals
     obtain ⟨_,decl,work⟩ := bind_ok hit
+    obtain ⟨_,_,work⟩ := bind_ok work
     refine ⟨atSource_ok decl,fun s h => ?_⟩
     have slot := forM_ok work h
     exact atSource_ok slot
