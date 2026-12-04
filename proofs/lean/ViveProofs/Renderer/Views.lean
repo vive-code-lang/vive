@@ -3,6 +3,7 @@ import ViveProofs.Renderer.Copying.Ordered
 import ViveProofs.Renderer.Ordered.Span
 import ViveProofs.Renderer.Ordered.Trips
 import ViveProofs.Renderer.Views.Positions
+import ViveProofs.Renderer.Views.Copy.Native
 import ViveProofs.Renderer.Views.Search
 import ViveProofs.Renderer.Views.Access
 import ViveProofs.Renderer.Views.ABI.Linked

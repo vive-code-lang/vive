@@ -117,6 +117,13 @@ run_cmd
   if (Native.ViewC.Group.inspect chase.graph "chase_range" chase.header.wrapper.target altered).isOk then
     throwError "accepted a range version with a different loop limit"
 
+  -- The adjacent slices reach the fused copy through a nested call.
+  let copy ← Vive.Compiler.load "../../core/bench/byte-copy/copy.vive"
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) copy "copy_adjacent" (profile := some true))
+  let broken := hot.product.unit.definitions.map (·.replace "vv_copy_disjoint(a1.data, a0.data," "vv_copy_disjoint(a1.data, a1.data,")
+  if (Native.ViewC.Group.readGroup hot.graph "copy_adjacent" hot.header.wrapper.target {hot.product.unit with definitions := broken}).isOk then
+    throwError "accepted a fused copy that reads from its destination"
+
   -- A four-range cached preflight, two of them read-only.
   -- remap_plane consumes a remainder after the unused quotient local.
   -- Substituting the quotient must break the source correspondence.
