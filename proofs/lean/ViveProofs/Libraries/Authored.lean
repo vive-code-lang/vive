@@ -229,6 +229,21 @@ always lie between zero and the window length. On a sorted window,
 and `Slices.Binary.Answer.first` and `.member_iff` identify the
 first match and its presence bit.
 
+For mutable resident slices, `Catalog.ResidentSort` checks stable
+sort, unstable sort and rank selection against the declared key.
+All three preserve complete residents and confine movement to
+the requested interval. The stable sort models both scratch
+allocations and the fallback after denial. `Catalog.RowsByKey`
+checks the three vector workers over key-value pairs, including
+their stable permutation plan. `Catalog.ViewSort` checks mutable
+byte-backed records at the declared layout and stride. Its
+`IndexedSort.Outcome` accounts for unreadable elements and
+identifies when the operation succeeds. For cached keys with
+supplied methods, `Resident.Cached.certify` captures the selected
+projection and settlement workers. `Cached.Header.correct`
+uses their method contracts to establish the scratch ledger,
+projection history and settlement of the acquired keys.
+
 The `specialization` field answers a compiler question. `Closed.infer`
 reads the named procedure from `Inventory.checked` before specialization
 and derives a candidate decision tree over its public inputs. Its leaves
