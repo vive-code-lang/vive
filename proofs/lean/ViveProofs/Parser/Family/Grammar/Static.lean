@@ -63,7 +63,8 @@ theorem table (valid : StaticSchema g) (src : Input s) (h : Literal tuple n s ro
       rw [←entries_.2]
       exact (Syntax.literal left).seq (Syntax.absent.seq (Syntax.literal right))
     · obtain ⟨_,_,a,b,c⟩ := entries valid src.advance entries_ tail positive single
-      exact (Syntax.literal left).seq ((a.seq b).present.seq c)
+      have items := (a.seq b).grant (valid.rules "family-lines" (sequence item) (by simp [staticShapes]))
+      exact (Syntax.literal left).seq (items.present.seq c)
   exact parsed.grant (valid.rules _ _ (by simp [staticShapes]))
 
 theorem static (valid : StaticSchema g) (src : Input s) (h : Header none s f t) (tail : TightEnd t) :

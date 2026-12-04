@@ -8,14 +8,14 @@ open Reference.Typed
 variable {q : CheckedProc} {ctx : Scope} {op : Core.Op}
 
 def extra : Core.Op → Bool
-  | .object .. | .endLoans .. | .scalar .. => true
+  | .object .. | .endLoans .. | .scalar .. | .move .. => true
   | _ => false
 
 def atomic (op : Core.Op) := Views.atom op || extra op
 
 theorem allowed (rule : Rule q pc ctx (.step op y n) b) : atomic op := by
   cases rule with
-  | load | object | integer => rfl
+  | load | object | integer | move => rfl
   | compute w _ _ => rw [←w.same]; cases w.formula <;> rfl
   | plain h =>
     unfold plain at h
@@ -50,7 +50,7 @@ private theorem extra_preserve (h : extra op) : Preserves env op := by
   cases op <;> try contradiction
   case object => exact state.objects types.1 ran pass
   case scalar => simpa only [pass] using state.scalar types reads ran
-  case endLoans => exact state.simple types.1 reads ran pass rfl (by unfold Fresh; intros; trivial)
+  case move | endLoans => exact state.simple types.1 reads ran pass rfl (by unfold Fresh; intros; trivial)
 
 theorem active (ok : atomic op) (typed : Core.Typing.WellTyped p root notes) (call : Dispatch p root notes)
     (here : Active p root notes policy q start pc slots) (fetch : q.code[pc]? = some (.step op y n)) :
@@ -63,6 +63,12 @@ theorem active (ok : atomic op) (typed : Core.Typing.WellTyped p root notes) (ca
     cases op <;> try contradiction
     case object => exact (st.forget.facts (args := #[])).runs (.inr (.inl (object_inputs types reads)))
     case scalar => exact (st.forget.facts (args := #[])).runs (scalar_inputs types reads)
+    case move src dst =>
+      have refs := sources reads
+      operand_facts at refs
+      apply (st.forget.facts (args := #[])).runs (op := .move src dst)
+      right; right; left
+      simp [FrameOccupancy.Composition.ProductOperands,refs,FrameOccupancy.Composition.Fact.present]
     case endLoans => exact ⟨_,rfl⟩
   obtain ⟨effect,run⟩ := possible
   exact ⟨effect,run,here.op typed call fetch run (extra_preserve added st types reads run)⟩

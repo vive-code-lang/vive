@@ -18,7 +18,7 @@ namespace Vive.Core.Native.FloatingC.Wiring
 open C.Scalar (Variable Invocation Address)
 
 structure Layout where
-  vars : List Variable
+  vars : Nat → Option Variable
   addr : Address
   args : List Nat
   site : Invocation
@@ -34,7 +34,7 @@ abbrev Binding (kept : Nat → Prop) (j : Nat) (parent child : Variable) (s : Sl
   w.site.referent w.addr (w.addr parent.place) = if child.pointer then some j else none
 
 def Route (kept : Nat → Prop) (i j : Nat) :=
-  match w.vars[i]?,w.params[j]?,w.decl.args[j]? with
+  match w.vars i,w.params[j]?,w.decl.args[j]? with
   | some src,some dst,some slot => w.Binding kept j src dst slot
   | _,_,_ => False
 
@@ -44,13 +44,13 @@ abbrev Connected (kept : Nat → Prop) :=
   w.site.separate w.addr ∧ w.args.length = w.params.length ∧ w.site.args.length = w.args.length ∧
   ∀ pair ∈ w.args.zipIdx, w.Route kept pair.1 pair.2
 
-abbrev Indexed := ∀ (i : Nat) v, w.vars[i]? = some v → w.addr v.place = i
+abbrev Distinct := ∀ i j v t, w.vars i = some v → w.vars j = some t → i ≠ j → w.addr v.place ≠ w.addr t.place
 
 structure Link (kept : Nat → Prop) (i j : Nat) where
   parent : Variable
   child : Variable
   slot : Slot
-  from_ : w.vars[i]? = some parent
+  from_ : w.vars i = some parent
   into : w.params[j]? = some child
   decl : w.decl.args[j]? = some slot
   valid : w.Binding kept j parent child slot
@@ -71,13 +71,13 @@ theorem route_at (h : w.Connected kept) (inside : j < w.params.length) :
   have pos := getElem?_pos w.args j (h.2.1.symm ▸ inside)
   exact ⟨_,pos,route h pos⟩
 
-theorem Link.referent (path : w.Link kept i j) (idx : w.Indexed) :
-    w.site.referent w.addr i = if path.child.pointer then some j else none := by
-  simpa only [idx _ _ path.from_] using path.valid.2.2.2
+theorem Link.referent (path : w.Link kept i j) :
+    w.site.referent w.addr (w.addr path.parent.place) = if path.child.pointer then some j else none :=
+  path.valid.2.2.2
 
-theorem separate (h : w.Connected kept) (idx : w.Indexed) (apart : i ∉ w.args) :
-    w.site.referent w.addr i = none := by
-  cases hit : w.site.referent w.addr i with
+theorem separate (h : w.Connected kept) (idx : w.Distinct) (loc : w.vars i = some t) (apart : i ∉ w.args) :
+    w.site.referent w.addr (w.addr t.place) = none := by
+  cases hit : w.site.referent w.addr (w.addr t.place) with
   | none => rfl
   | some j =>
     obtain ⟨within,pred,_⟩ := List.findIdx?_eq_some_iff_getElem.mp hit
@@ -85,8 +85,9 @@ theorem separate (h : w.Connected kept) (idx : w.Indexed) (apart : i ∉ w.args)
     rw [h.2.2.1,h.2.1] at within
     obtain ⟨k,pos,⟨path⟩⟩ := route_at h within
     have arg := Option.some.inj (v.symm.trans path.valid.2.1)
-    simp only [arg,idx _ _ path.from_,Bool.and_eq_true,beq_iff_eq] at pred
-    exact (apart (pred.2 ▸ List.mem_of_getElem? pos)).elim
+    simp only [arg,Bool.and_eq_true,beq_iff_eq] at pred
+    have different : k ≠ i := fun same => apart (same ▸ List.mem_of_getElem? pos)
+    exact (idx _ _ _ _ path.from_ loc different pred.2).elim
 
 end Layout
 

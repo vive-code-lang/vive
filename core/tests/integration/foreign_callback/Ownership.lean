@@ -8,7 +8,7 @@ import Vive.Core.Reference.Provider.CallbackAssets
 import Vive.Core.Reference.Library.VisitLines
 import Vive.Editor.Project
 import Vive.Compiler.Load
-import Vive.Compiler.Inspect
+import Vive.Compiler.Rendered.Callbacks.Lines
 
 open Vive Core Reference Provider
 
@@ -253,7 +253,13 @@ private def callbacks : IO Unit := do
   let data := "a\nbb\nccc\n\nz\n".toUTF8
   let m : Memory := {regions := #[data]}
   for (file,name) in [("lines","score"),("lines","cancel"),("typed","weighted")] do
-    let prog ← Compiler.load ("tests/integration/foreign_callback/" ++ file ++ ".vive")
+    let path ← IO.FS.realPath ("tests/integration/foreign_callback/" ++ file ++ ".vive")
+    let prog ← Compiler.load path
+    if file == "lines" then
+      let host ← IO.FS.readFile "tests/integration/foreign_callback/client.c"
+      let kind : Compiler.Rendered.Callbacks.Lines.Kind := if name == "score" then .score else .cancel
+      let request : Compiler.Rendered.Request := {symbol := "vive_" ++ name, options := {trusted := [path.toString]}}
+      discard (IO.ofExcept (Compiler.Rendered.Callbacks.Lines.certify kind host request prog name))
     let (p,_) ← IO.ofExcept (prog.prepareRoots name)
     let root ← IO.ofExcept (Machine.findProc p name)
     let some leaf := p.procs.find? (·.decl.callback.isSome) | throw <| IO.userError "missing driver"

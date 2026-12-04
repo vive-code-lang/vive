@@ -17,7 +17,7 @@ def Endpoint.presence (w : Worker) (roots : Roots) (out : Endpoint) (world : Wor
 def Delivers (w : Worker) (f : Scope → Computation α) (post : α → Endpoint) (cost : Nat) (j : Journal) (x : Node) :=
   ∀ {v slots} (σ : Type) p policy (oracle : Provider.Oracle σ) calls meaning world,
     Agreement w.imports p policy oracle calls meaning (Valuation.roots v) → x.state.Valid v slots w.proc.decl.slots.length →
-    Follows (activation p policy oracle calls) meaning (j.resume f v) world (x.site.pack w.proc slots world)
+    Follows (activation p policy oracle calls) meaning (w.imports.Allows (Valuation.roots v)) (j.resume f v) world (x.site.pack w.proc slots world)
       (fun a => (post a).presence w v.roots) cost
 
 
@@ -27,7 +27,7 @@ def Attains (w : Worker) (f : Scope → Computation α) (post : α → Endpoint)
   ∀ {v frames slots} (σ : Type) p policy (oracle : Provider.Oracle σ) calls meaning world,
     Held w.proc v x.frames x.proc frames →
     Agreement w.imports p policy oracle calls meaning (Valuation.roots v) → x.node.state.Valid v slots x.proc.decl.slots.length →
-    Across (activation p policy oracle calls) meaning frames (j.resume f v) world (x.node.site.pack x.proc slots world)
+    Across (activation p policy oracle calls) meaning (w.imports.Allows (Valuation.roots v)) frames (j.resume f v) world (x.node.site.pack x.proc slots world)
       (fun a => (post a).presence w v.roots) cost
 
 variable {w : Worker} {j : Journal} {f : Scope → Computation α} {post : α → Endpoint} {frames : Frames}
@@ -59,7 +59,7 @@ theorem request (ready : Expected j f post s.facts (.pending n args)) (d : Inter
   intro v ks slots σ p policy oracle calls meaning world stack ok seen
   obtain ⟨k,eq⟩ := ready v seen.facts
   rw [eq]
-  have offer : Follows (activation p policy oracle calls) meaning (.ask n (Terms.eval v args) .done)
+  have offer : Follows (activation p policy oracle calls) meaning (w.imports.Allows (Valuation.roots v)) (.ask n (Terms.eval v args) .done)
       world ((Site.here pc).pack q slots world) (receipt q d.modes d.next v) 1 :=
     d.issue (k := .done) (cost := 1) ok seen (fun h => .done h)
   refine Across.ask (k := k) rfl offer ?_

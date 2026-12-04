@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Catalog.Basic
+import ViveProofs.Libraries.Authored.Catalog.LinkedExtract
+import ViveProofs.Libraries.Authored.Catalog.LinkedSequence
 import ViveProofs.Libraries.Authored.Catalog.LinkedRemoval
 import ViveProofs.Libraries.Authored.Catalog.Linked
 import ViveProofs.Libraries.Authored.Catalog.LinkedOwned
@@ -25,7 +27,9 @@ private def families : List Registry :=
    Catalog.Partitions.registry,
    Catalog.Allocation.registry,
    Catalog.Capacity.registry,
-   Catalog.LinkedRemoval.registry]
+   Catalog.LinkedRemoval.registry,
+   Catalog.LinkedSequence.registry,
+   Catalog.LinkedExtract.registry]
 
 def registry : Registry := fun name types => families.findSome? (fun family => family name types)
 

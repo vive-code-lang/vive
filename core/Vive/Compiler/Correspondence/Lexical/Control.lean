@@ -37,7 +37,7 @@ def count (name : String) (bound : Scalar) (body : M r) (rest : M s) : M (Count.
   h.after (h.compute (Count.setup name bound))
     (h.after (h.loop (h.iteration Count.condition pass)) (h.seq (h.pure Count.exitScope) rest))
 
-private def label (n : Nat) : (e : Option Scalar) → M (Labels.body n e)
+def label (n : Nat) : (e : Option Scalar) → M (Labels.body n e)
   | some e => h.compute (Labels.segment n e)
   | none => h.blocked
 

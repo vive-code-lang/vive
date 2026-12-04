@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Service.Body.State
+import Vive.C.Service.Body.Cells
 
 /-! The scalar interpreter addresses a declared word and a read-only
 owner length separately. A typed write updates the corresponding

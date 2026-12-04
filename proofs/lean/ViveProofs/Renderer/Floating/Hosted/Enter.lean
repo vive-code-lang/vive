@@ -48,7 +48,7 @@ theorem kinds (site : Site f r) : Wiring.Kinds site.wiring := by
     rfl
 
 theorem physical (site : Site f r) (here : Here f pc s store) : Wiring.Physical site.wiring s store :=
-  ⟨Group.ids f,Group.bound here,Group.stored here.objects⟩
+  ⟨Group.distinct f,here.inside,here.cells⟩
 
 abbrev transferred (site : Site f r) := Wiring.copied site.wiring
 
