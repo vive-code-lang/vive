@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Admission.Dynamic.Infinite
-import ViveProofs.Scheduling.Admission.Dynamic.Certificate
+import ViveProofs.Scheduling.Admission.Dynamic.Correctness
 import ViveProofs.Scheduling.Admission.Paths.Infinite
 import ViveProofs.Scheduling.Admission.Declarations
 import ViveProofs.Scheduling.Admission.Divergence
@@ -86,4 +86,11 @@ import ViveProofs.Scheduling.Admission.Memory
     `Dynamic.Certificate.results` equates lexical and hosted
     results over every policy and order. `exact_iff` gives a
     sharp threshold, complete output, memory and residual stream
-    on every worker order for each fixed choice stream. -/
+    on every worker order for each fixed choice stream.
+
+    `Dynamic.Certificate.diverges_iff` and `forever_iff` equate
+    infinite lexical runs with live hosted executions for that
+    stream on all worker orders. `possible_iff` quantifies over
+    the real host voters. `safe_iff` and `total_iff` transfer
+    arbitrary postconditions on the packet and complete memory
+    between the source and the hosted scheduler. -/
