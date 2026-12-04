@@ -49,11 +49,10 @@ theorem replay (xs : Trace) (l : Ledger) : Trace.replay .specified l xs = some (
 theorem behavior (rep : Represents t x v) (l : Ledger) :
     t.plan.execute .specified x l = some (x.cleared,applied l x.trace) := by
   have ran := rep.performs
-  unfold Performs at ran
-  unfold Plan.run at ran
+  change t.plan.follow retire absent x = some (x.cleared,x.trace) at ran
   simp [Plan.execute,ran,replay]
 
-theorem paired (rep : Represents t x v) (prior : Paired l m) :
+theorem paired (rep : RepresentsIn defs depth t x v) (prior : Paired l m) :
     Paired (applied l x.trace) (Vive.Core.Reference.release v m) := by
   rw [rep.releases m]
   obtain ⟨attempts,issued,released,held⟩ := prior

@@ -13,6 +13,10 @@ private def checkCase (p : Checked) (name : String) (orig want : List UInt8)
 
 def main : IO Unit := do
   let p ← Vive.Compiler.load "bench/byte-ranges/ranges.vive"
+  let data : List UInt8 := [0,255,0,255,0,17]
+  for (first, count, width, hit) in
+      [(2,2,2,1), (2,1,2,0), (4,2,2,0), (6,0,0,1), (7,0,0,0), (0,6,7,0), (1,0xffffffffffffffff,1,0)] do
+    checkCase p "matches_prefix" data data [first,count,width] (some hit)
   let mut moves := 0
   let mut fills := 0
   for n in [0,1,2,7,8,9,17,31,33,65] do

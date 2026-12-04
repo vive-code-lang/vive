@@ -21,15 +21,26 @@ theorem scalar_type (types : Typing.Scalar g (g.ty d) expr) :
 
 def hostValue (t : Ty) := t matches .word | .boolean | .host _ | .bytes
 
-theorem host_field (nominals : ∀ r ∈ g.records, Nominal g.records r)
-    (shape : Host g (.field d i name member j)) : hostValue (g.ty d) := by
+theorem host_field_form (nominals : ∀ r ∈ g.records, Nominal g.records r)
+    (shape : Host g (.field d i name member j)) : (g.ty d matches .word | .boolean | .host _) := by
   obtain ⟨_,r,hit,view,field,pos,_,eq⟩ := shape
   have found : g.records.find? (·.name == name) = some r := by simpa [Env.record,findDecl?] using hit
   have ty := (nominals _ (List.mem_of_find?_eq_some found)).2.2.2 field (List.mem_of_getElem? pos)
   simp only [FieldType,view,↓reduceIte] at ty
   rw [← eq]
-  have allowed := ty.1
+  exact ty.1
+
+theorem host_field (nominals : ∀ r ∈ g.records, Nominal g.records r)
+    (shape : Host g (.field d i name member j)) : hostValue (g.ty d) := by
+  have allowed := host_field_form nominals shape
   split at allowed <;> first | contradiction | rename_i eq; rw [eq]; rfl
+
+theorem mutable_lender (h : Shape g (.returnOctets v root true)) : g.ty root = .buf .octet := by
+  have mutView := h.2.mp rfl
+  have src := h.1
+  rw [mutView] at src
+  unfold Ty.lendsOctets at src
+  split at src <;> first | contradiction | assumption
 
 theorem host_get (shape : Host g (.get d i x)) : hostValue (g.ty d) := by
   simp only [Host,Ty.hostElement?] at shape

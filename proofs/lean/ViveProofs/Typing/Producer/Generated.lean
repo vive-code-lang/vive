@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.OperandTypes.Copies
 import Vive.Core.Check.Declared.HomeBodies
 import Vive.Core.Check.Signatures
 import ViveProofs.Diagnostics.Sites.Issued
@@ -9,7 +10,7 @@ import ViveProofs.Diagnostics.Sites.Issued
     when the pass redirects their edges. -/
 namespace ViveProofs.Diagnostics.Sites
 open Vive.Core Check Typing
-variable {o : Admission.Origin} {s : Path o}
+variable {checked : Checked} {o : Admission.Origin} {s : Path o}
 
 /-- All partitions opened while preparing this body have the
     declared field types and distinct in-bounds slots in its
@@ -34,9 +35,10 @@ theorem Path.groups (s : Path o) (ok : o.Produces p concrete excluded checked)
 
 theorem Path.field_operands (ok : o.Produces p concrete excluded checked) (made : o.Frame q s.candidate)
     (site : s.fromField i (pair (.step op y n) row)) :
-    HasOperands (env checked q.decl plan) op ∨ ∃ (pc yes no : Nat), s.code[pc]? = some (.step op yes no) := by
+    (HasOperands (env checked q.decl plan) op ∧ OperandScope.Copies (env checked q.decl plan) op) ∨ ∃ (pc yes no : Nat), s.code[pc]? = some (.step op yes no) := by
   obtain generated | lexical := Fields.Origin.operation site
-  · exact .inl ((s.groups ok made).operands generated)
+  · refine .inl ⟨(s.groups ok made).operands generated,?_⟩
+    obtain ⟨_,_,rfl|rfl⟩ := generated <;> trivial
   exact .inr lexical
 
 end ViveProofs.Diagnostics.Sites
