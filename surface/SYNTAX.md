@@ -141,6 +141,23 @@ For [named integer codes](spec/SPEC.md#share-named-integer-codes), use
 `tag in Event::[Start, Stop]` to select members or `columns event:u8<Event>`
 to name the family once for a column of bare member names.
 
+### Find the size of a native row
+
+A `view<T>` or `mutview<T>` has a `.stride` in bytes. The compiler
+knows it as soon as it specializes `T`. You can read it without
+opening the view, allocating a row or asking C++ for its size.
+
+```vive
+fn row_size<T>() -> size:word
+  let rows:view<T>
+  return rows.stride
+```
+
+For the `Cursor` above, `row_size<Cursor>()?` returns 24. The fields
+occupy 17 bytes. Seven bytes of padding align the next row. The
+[standard library](../core/std/byte_views.vive) uses the stride to
+refuse a byte region that ends partway through a row.
+
 ### Share an update between a record and a borrowed row
 
 Use a [statement fragment](spec/SPEC.md#expand-declarations-at-compile-time)
