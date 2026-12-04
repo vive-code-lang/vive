@@ -29,7 +29,7 @@ theorem matched (all : Catalog hot cold) (before : Ready h.code.worker.vars f.sl
     simp only [plain,ordinary,id_eq]
     exact common p all stack plain
   | finish => exact returned stack
-  | call keep => exact invoked p all stack before keep
+  | call skip keep => exact invoked p all stack before skip keep
   | jump cover => exact go p stack (enough before cover)
   | @branch y n e cover =>
     simp only [perform,Vive.C.Objects.Machine.Block.eval,Active.code,id_eq,←p.vars]

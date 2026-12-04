@@ -21,6 +21,13 @@ def vocabulary (d : Declaration) : Declaration :=
   {d with body := (d.body.extract 1 d.body.size).map fun row =>
     {row with content := .text (row.words.take 1)}}
 
+def declare (codes : Codes) (d : Declaration) : Except String (Codes × CodeGroup) :=
+  codes.declare (vocabulary d) ((schema? d).map fun _ => .source (Thunk.pure d))
+
+def addHeader (codes : Codes) (d : Declaration) : Except String Codes := do
+  if (schema? d).isNone then return ← codes.add d
+  return (← codes.declare (vocabulary d) (some (.compiled d))).1
+
 inductive Encoding where
   | bytes
   | unsigned (width : Core.IR.WordWidth)
@@ -103,6 +110,30 @@ def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except St
     pure n.toNat
   unless value < 2^width.bits do throw (atRow s!"'{raw}' does not fit u{width.bits}")
   return toString value
+
+/-- Header byte columns contain two hex digits per byte. Reconstruct one
+    literal token so zero, quotes and arbitrary bytes survive substitution. -/
+private def byteToken (hex : String) : String :=
+  let (s,_) := hex.foldl (fun (s,first) c =>
+    ((if first then s ++ "\\x" else s).push c,!first)) ("\"",true)
+  s.push '"'
+
+def bindings (codes : Codes) (group : CodeGroup) (arity : Nat) : Except String (Array (Array String)) := do
+  let some attrs := group.attributes | throw "a code family without columns binds one name"
+  let d := attrs.declaration
+  let fields ← columns d id
+  unless arity == fields.size + 1 do
+    throw s!"bind the member name and {fields.size} columns of '{d.header.words[1]!}'"
+  group.members.zipIdx.mapM fun ((name,_),i) => do
+    let row := d.body[i+1]!
+    let cells := row.words.tail.toArray
+    unless cells.size == fields.size do row.problem s!"'{name}' needs {fields.size} column values"
+    let values ← (fields.zip cells).mapM fun (col,raw) =>
+      match attrs,col.encoding with
+      | .compiled _,.bytes => pure (byteToken raw)
+      | .compiled _,_ | .source _,.bytes => pure raw
+      | .source _,_ => cell codes row col raw
+    return #[name] ++ values
 
 abbrev Tables := Array (Array Line)
 

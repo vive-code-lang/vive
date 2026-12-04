@@ -17,7 +17,9 @@ inductive Iterator where
 
 def Plan.iterators (plan : Plan p) : List Iterator :=
   match plan.kind with
-  | .strip => (if plan.stages[0]!.row.isSome then [.full .row] else []) ++ [.tiles .column,.withinTile .column]
+  -- A strip preserves point order. Expose the full column range so the native
+  -- compiler can recognize bulk operations and choose a vector width.
+  | .strip => (if plan.stages[0]!.row.isSome then [.full .row] else []) ++ [.full .column]
   | .interchange => [.full .column,.full .row]
   | .tile => [.tiles .row,.tiles .column,.withinTile .row,.withinTile .column]
   | .fusion => [.full .column]

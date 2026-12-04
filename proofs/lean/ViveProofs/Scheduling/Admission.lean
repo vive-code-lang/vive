@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Admission.Dynamic.Infinite
-import ViveProofs.Scheduling.Admission.Dynamic.Left
+import ViveProofs.Scheduling.Admission.Dynamic.Correctness
+import ViveProofs.Scheduling.Admission.Dynamic.History.Caller
 import ViveProofs.Scheduling.Admission.Paths.Infinite
 import ViveProofs.Scheduling.Admission.Declarations
 import ViveProofs.Scheduling.Admission.Divergence
@@ -77,4 +78,28 @@ import ViveProofs.Scheduling.Admission.Memory
     `Dynamic.Workers.left_iff` relates the same lexical model
     to decisions in the actual left-priority task scheduler.
     `Workers.realized` recovers a time-indexed host admission
-    function issuing all decisions of a completed execution. -/
+    function issuing all decisions of a completed execution.
+
+    `Dynamic.certifyFiles` and `Dynamic.certifyText` additionally
+    check that each fork has an arm whose descendants issue no
+    conditional launches. This allows the other arm to ask for
+    more decisions, including through recursion and iteration.
+    `Dynamic.Certificate.results` equates lexical and hosted
+    results over every policy and order. `exact_iff` gives a
+    sharp threshold, complete output, memory and residual stream
+    on every worker order for each fixed choice stream.
+
+    `Dynamic.Certificate.diverges_iff` and `forever_iff` equate
+    infinite lexical runs with live hosted executions for that
+    stream on all worker orders. `possible_iff` quantifies over
+    the real host voters. `safe_iff` and `total_iff` transfer
+    arbitrary postconditions on the packet and complete memory
+    between the source and the hosted scheduler.
+
+    `Dynamic.History.actual` recovers the chronological list
+    of named lexical requests in an actual run. Each position
+    matches the vote and its effective grant at a concrete
+    activation, with the timestamp and both ends of the visit.
+    `History.reports_iff` equates possible outcomes for one
+    exact list of votes. `History.Capture.unique` proves the
+    names and outcome are determined by that list. -/

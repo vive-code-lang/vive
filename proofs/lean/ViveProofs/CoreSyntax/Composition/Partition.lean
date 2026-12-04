@@ -9,20 +9,21 @@ import ViveProofs.CoreSyntax.Composition.Rows
 namespace ViveProofs.CoreSyntax.Composition
 
 inductive Kind where
-  | logical | immediate | assembly | table | frame | fragment | static_
+  | logical | immediate | assembly | table | procedure | frame | fragment | static_
   deriving Repr, DecidableEq
 
 def classify (s : String) : Kind :=
   if s.trimLeft ≠ s then .logical
   else match words false s with
     | "private"::"asm"::_ => .assembly
+    | "proc"::_ | "private"::"proc"::_ | "policy"::"proc"::_ => .procedure
     | "table"::_ | "private"::"table"::_ => .table
     | "map"::_ | "private"::"map"::_ => .immediate
     | "frame"::_ => .frame
     | "fragment"::_ => .fragment
     | "static"::"for"::_ => .static_
     | "private"::"foreign"::"trusted"::_ | "foreign"::"trusted"::_ | "private"::"method"::_ | "method"::_
-    | "bind"::_ | "bytefields"::_ | "host"::_ => .immediate
+    | "bind"::_ | "bytefields"::_ | "layouts"::_ | "opaque"::_ | "host"::_ => .immediate
     | _ => .logical
 
 def interior (s : String) := s.trimLeft != s || (words false s).isEmpty || words false s == ["]"]
@@ -31,7 +32,7 @@ def width (kind : Kind) (rest : List String) :=
   match kind with
   | .logical => (rest.takeWhile fun s => decide (classify s = Kind.logical)).length
   | .immediate => 0
-  | .assembly | .table | .frame => (rest.takeWhile fun s => words false s != ["end"]).length + 1
+  | .assembly | .table | .procedure | .frame => (rest.takeWhile fun s => words false s != ["end"]).length + 1
   | .fragment | .static_ => (rest.takeWhile interior).length
 
 structure Part where

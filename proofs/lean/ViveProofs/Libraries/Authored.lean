@@ -2,6 +2,7 @@
 import ViveProofs.Libraries.Authored.Report
 import ViveProofs.Libraries.Authored.Module
 import ViveProofs.Libraries.Authored.Chunks
+import ViveProofs.Libraries.Authored.ConsumingVector
 import ViveProofs.Libraries.Authored.Boxed
 import ViveProofs.Libraries.Authored.Linked
 import ViveProofs.Libraries.Authored.LinkedOwned
@@ -210,7 +211,39 @@ reserve capacity before moving items. Their instruction budgets
 are linear in the shorter input or partition. After a successful
 split, `Division.roundTrip` proves that appending the two pieces
 under the same policy succeeds and restores the original sequence
-with a empty donor and the same allocation ledger.
+with an empty donor and the same allocation ledger.
+
+The raw `structural_keys` workers in `Structural.registry` fold
+the key stream from any initial word, compare keys in their
+declared order, and test equality through a bit or the return
+status. An owner contributes its length followed by its words to
+the fold. Its ordering is lexicographic by contents. `Structural.agreement`
+proves that owning and borrowed comparisons return the same
+three-way code from arbitrary initial values of the result slot.
+
+For `slice_match` and `slice_search`, `Catalog.SliceSearch` uses
+the key declared by the selected element type. `Slices.Edge.Matches`
+specifies prefix and suffix agreement in the window. Stripping
+returns the exact remaining subrange on success. The binary bounds
+always lie between zero and the window length. On a sorted window,
+`Slices.Bounds.Answer.partition` identifies the insertion index,
+and `Slices.Binary.Answer.first` and `.member_iff` identify the
+first match and its presence bit.
+
+For mutable resident slices, `Catalog.ResidentSort` checks stable
+sort, unstable sort and rank selection against the declared key.
+All three preserve complete residents and confine movement to
+the requested interval. The stable sort models both scratch
+allocations and the fallback after denial. `Catalog.RowsByKey`
+checks the three vector workers over key-value pairs, including
+their stable permutation plan. `Catalog.ViewSort` checks mutable
+byte-backed records at the declared layout and stride. Its
+`IndexedSort.Outcome` accounts for unreadable elements and
+identifies when the operation succeeds. For cached keys with
+supplied methods, `Resident.Cached.certify` captures the selected
+projection and settlement workers. `Cached.Header.correct`
+uses their method contracts to establish the scratch ledger,
+projection history and settlement of the acquired keys.
 
 The `specialization` field answers a compiler question. `Closed.infer`
 reads the named procedure from `Inventory.checked` before specialization

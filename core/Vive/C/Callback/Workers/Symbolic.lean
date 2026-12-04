@@ -23,29 +23,30 @@ def Env.map (e : Env) : Map Term Nat UInt64 Descriptor := ⟨e.eval,e.views⟩
 def point (v : Descriptor) (xs : List UInt64) : Env := ⟨fun i => xs[i]?.getD 0,fun _ => v⟩
 
 structure Test where
+  predicate : Predicate
   lhs : Term
   rhs : Term
   value : Bool
   deriving DecidableEq, Repr
 
-def test (side : Option Test) (x y : Term) : Option Bool := do
+def test (side : Option Test) (p : Predicate) (x y : Term) : Option Bool := do
   let t ← side
-  if x = t.lhs ∧ y = t.rhs then some t.value else none
+  if p = t.predicate ∧ x = t.lhs ∧ y = t.rhs then some t.value else none
 
 def symbolic (guard_ : Option Test) : Algebra Term Nat :=
   ⟨.word,.length,.plus,.times,test guard_⟩
 
 def Valid (e : Env) (side : Option Test) : Prop :=
-  ∀ t ∈ side, decide (e.eval t.lhs ≤ e.eval t.rhs) = t.value
+  ∀ t ∈ side, t.predicate.holds (e.eval t.lhs) (e.eval t.rhs) = t.value
 
 theorem Valid.preserves (v : Valid e side) : Preserves e.map (symbolic side) concrete := by
   refine ⟨fun _ => rfl,fun _ => rfl,fun _ _ => rfl,fun _ _ => rfl,?_⟩
-  intro x y ok h
+  intro p x y ok h
   cases side with
   | none => cases h
   | some t =>
     simp [symbolic,test] at h
-    obtain ⟨⟨rfl,rfl⟩,rfl⟩ := h
+    obtain ⟨⟨rfl,rfl,rfl⟩,rfl⟩ := h
     exact congrArg some (v t rfl)
 
 structure Offer where

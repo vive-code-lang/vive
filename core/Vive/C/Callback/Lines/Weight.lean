@@ -25,7 +25,7 @@ def weightPath (c : Config) (l : Port u sym s t) (ok : Bool) : Path :=
   let next := Term.plus rows (.word c.step)
   let before_ := args (fields c limit rows) 0
   let after_ := if ok then args (fields c limit next) 0 (some (.times length next)) else before_
-  ⟨t.worker,modes l.alias 2,before_,some ⟨length,limit,ok⟩,none,⟨.ofBool ok,after_⟩⟩
+  ⟨t.worker,modes l.alias 2,before_,some ⟨.le,length,limit,ok⟩,none,⟨.ofBool ok,after_⟩⟩
 
 structure Weigh (c : Config) (l : Port u sym s t) : Prop where
   frame : Frame l 2

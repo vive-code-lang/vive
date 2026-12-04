@@ -13,7 +13,7 @@ word-owner heap share the same member and subscript operations.
 namespace Vive.C.Service.Body.Objects
 open Vive.C.Storage (Ty Types Data Address Location Value Base Result)
 
-private def object (w : World) (ts : Types) (cell life : Nat) (ty : Ty) : Option Data := do
+def object (w : World) (ts : Types) (cell life : Nat) (ty : Ty) : Option Data := do
   guard (life > 0 && w.life[cell]? == some life)
   let val ← w.cells[cell]?
   if let some x := val then return ← x.pack ts ty
@@ -35,7 +35,7 @@ structure Element where
   offset : Nat
   data : Data
 
-private def element (w : World) (ts : Types) (addr : Address) : Option Element := do
+def element (w : World) (ts : Types) (addr : Address) : Option Element := do
   let p := addr.pos
   match addr.base with
   | .automatic i life root => return ⟨root,0,p,← object w ts i life root⟩
@@ -54,7 +54,7 @@ private def element (w : World) (ts : Types) (addr : Address) : Option Element :
   | .literal data | .table _ _ data => return ⟨.u8,p,0,#[.bits (← data[p]?)]⟩
   | .null => none
 
-private def locate (w : World) (ts : Types) (l : Location) : Option (Element × Nat) := do
+def locate (w : World) (ts : Types) (l : Location) : Option (Element × Nat) := do
   let layout ← ts.layout l.ty
   guard (l.addr.access layout)
   let elem ← element w ts l.addr
@@ -68,10 +68,10 @@ def bytes (ts : Types) (w : World) (l : Location) : Option Data := do
 def load (ts : Types) (w : World) (l : Location) : Option Value := do
   Storage.decode ts l.ty (← bytes ts w l)
 
-private def put (w : World) (ts : Types) (base : Base) (idx : Nat) (data : Data) : Option World := do
+def put (w : World) (ts : Types) (base : Base) (idx : Nat) (data : Data) : Option World := do
   match base with
   | .automatic i _ ty =>
-    let val ← Datum.unpack ts ty data
+    let val := (Datum.unpack ts ty data).getD (.stored ty data)
     return {w with cells := w.cells.set! i (some val)}
   | .elements id =>
     let r ← w.regions[id]?.join

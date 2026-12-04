@@ -17,14 +17,14 @@ theorem Written.whole (p : Packed g shape s) : Written g shape [s] := by
   obtain ⟨ws,h,text⟩ := p
   exact ⟨[ws],.cons (.inl text.symm) .nil,by simpa using h⟩
 
-private theorem copies (xs : List String) : Each Spells xs (atoms xs) ∧ (atoms xs).flatten = xs := by
+theorem atoms_spec (xs : List String) : Each Spells xs (atoms xs) ∧ (atoms xs).flatten = xs := by
   induction xs with
   | nil => exact ⟨.nil,rfl⟩
   | cons x xs ih =>
     exact ⟨.cons (.inl (pack_one _)) ih.1,congrArg (x :: ·) ih.2⟩
 
 theorem Written.ofWords (a : Accepts g shape words) : Written g shape words := by
-  obtain ⟨spell,original⟩ := copies words
+  obtain ⟨spell,original⟩ := atoms_spec words
   exact ⟨_,spell,original.symm ▸ a⟩
 
 private theorem lexical (h : vocabulary.token k w) : clauses.token k [w] := by

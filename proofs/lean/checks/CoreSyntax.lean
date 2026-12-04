@@ -21,6 +21,11 @@ run_cmd
   let markdown ← IO.FS.readFile "../../core/spec/SPEC.md"
   let grammar ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
   let pair ← IO.ofExcept (CoreSyntax.Composition.link grammar markdown)
+  let siblings := "../../core/spec/examples/storage-live-sibling-view.vive"
+  let worker ← IO.FS.readFile siblings
+  discard <| IO.ofExcept (pair.read siblings worker)
+  if (pair.read siblings (worker.replace "slice.view view left ?" "slice.view 0 left ?")).isOk then
+    throwError "accepted a numeric destination for slice.view"
   let tableFile := "../../core/tests/integration/source_forms/table_rows/data.vive"
   discard <| IO.ofExcept (pair.read tableFile (← IO.FS.readFile tableFile))
   let tables ← source tableFile
@@ -48,6 +53,11 @@ run_cmd
   let broken := original.replace "target aarch64" "clobber x0\n  target aarch64"
   if (pair.read sha broken).isOk then throwError "clobber before the first target"
   let reference ← IO.ofExcept (CoreSyntax.Ebnf.link markdown)
+  let orders := "../../core/std/byte_layouts.vive"
+  discard <| IO.ofExcept (pair.read orders (← IO.FS.readFile orders))
+  let family ← Vive.Source.load "../../core/spec/examples/storage-layout-family.vive"
+  let workers ← IO.ofExcept (reference.readMaps (← IO.ofExcept family.modules))
+  if (workers.val.filter (·.byteMap.isSome)).length != 4 then throwError "expected four byte orders"
   unless decide (CoreSyntax.Ebnf.StorageCall.Schema reference.rules) do
     throwError "typed window indices must match the maintained grammar"
   for call in ["call nested<db.Item<word>> view[pos,n] 1 => result -> joined",

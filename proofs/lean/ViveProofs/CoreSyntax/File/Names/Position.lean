@@ -2,6 +2,7 @@
 import ViveProofs.CoreSyntax.File.Position
 import ViveProofs.CoreSyntax.File.Names.Original
 import ViveProofs.Diagnostics.Captured.Targets
+import ViveProofs.CoreSyntax.Layouts.Order
 
 /-! Nominal resolution preserves each procedure's row indices, label
     definitions and opcodes. A literal fault retains every token. -/
@@ -24,7 +25,7 @@ structure Row (original revised : Line) : Prop where
   coords : coordinates revised = coordinates original
   words : Captured.Same original.words revised.words
 
-private theorem unchanged (x : Line) : Row x x := ⟨rfl,⟨rfl,rfl,fun _ => rfl⟩⟩
+private theorem unchanged (x : Line) : Row x x := ⟨rfl,.refl _⟩
 
 private def row (slot call : String → String) (x : Line) : Line :=
   {x with content := .text (match x.words with
@@ -46,21 +47,27 @@ private theorem renamed (slot call : String → String) (x : Line) : Row x (row 
         change 's'::_ = ':'::_ at rev
         exact absurd (List.cons.inj rev).1 (by decide)
     constructor <;> simp [Captured.opcode,Captured.command,Line.words,Instruction.words,statement,no]
+    intro k d eq
+    subst k
+    exact (d.different "locals" (by decide) (by decide) rfl).elim
   · exact Captured.application ..
+
+theorem body_rows (env : TypeNames) (d : Declaration) :
+    Layouts.Matches Row d.body.toList (env.coreBody d).body.toList := by
+  unfold TypeNames.coreBody
+  dsimp only
+  split
+  · exact .refl unchanged _
+  split
+  · change Layouts.Matches Row _ (d.body.map (row _ _)).toList
+    rw [Array.toList_map]
+    exact .map (renamed _ _) _
+  · exact .refl unchanged _
 
 theorem body_index {i : Nat} (env : TypeNames) (hit : (env.coreBody d).body[i]? = some ln) :
     ∃ x, d.body[i]? = some x ∧ Row x ln := by
-  unfold TypeNames.coreBody at hit
-  dsimp only at hit
-  split at hit
-  · exact ⟨ln,hit,unchanged ln⟩
-  split at hit
-  · change (d.body.map (row _ _))[i]? = some ln at hit
-    rw [Array.getElem?_map] at hit
-    cases e : d.body[i]? <;> simp [e] at hit
-    subst ln
-    exact ⟨_,rfl,renamed ..⟩
-  · exact ⟨ln,hit,unchanged ln⟩
+  obtain ⟨x,pos,s⟩ := (body_rows env d).index (i := i) (by simpa using hit)
+  exact ⟨x,by simpa using pos,s⟩
 
 end Names
 
@@ -86,4 +93,3 @@ theorem NamedSite.fault {i : Nat} (site : NamedSite types file rows d) (doc : Do
   exact ⟨raw,ln0,source,head,opening,member,(where_ _ line_).1,coords,words.explicit_ cmd⟩
 
 end ViveProofs.CoreSyntax.File
-

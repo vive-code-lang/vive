@@ -22,6 +22,7 @@ private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (pr
      "Every finite prefix has defined operations in the model. At its fuel limit the location, stack, live values and entire allocation table agree with the optimized reference continuation",
      "Each live source slot has its value in a declared C cell or in the corresponding member bytes of a partitioned inline object",
      "At every block the object pointers in the active function resolve to the captured bytes in their own or a suspended activation. Selecting a field yields its declared value",
+     "Window calls preserve the parent allocation and pass the exact subrange. Both implementations of a packed transfer read and write the same bytes, and the reachable invocation justifies any omitted bounds or size check",
      "The original selected source and the emitted worker have identical return statuses, public tuples and final allocation contents in both directions, including earlier writes on a path that refuses",
      "A source fault propagates through signed C handlers to a negative worker result with precisely the final source bytes. The emitted destructor chains on these paths terminate without changing the bytes"])
     ["Initially present values have the declared types, occupancy and physical representations. Each descriptor refers to its full element extent in a live allocation",

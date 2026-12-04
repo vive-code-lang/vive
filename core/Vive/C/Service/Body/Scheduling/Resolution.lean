@@ -15,14 +15,22 @@ namespace Vive.C.Service.Body.Scheduling
 
 open Runtime.Service (RunOptions)
 
-inductive Resolves (defs : Definitions) (cfg : RunOptions) (started : Bool) (goal : State → Bool) :
+/-- Conditions on every reached state and on quiescent outcomes. -/
+structure Goal where
+  finish : State → Bool
+  always : State → Bool := fun _ => true
+
+instance : Coe (State → Bool) Goal where
+  coe finish := {finish}
+
+inductive Resolves (defs : Definitions) (cfg : RunOptions) (started : Bool) (goal : Goal) :
     Nat → State → Prop where
-  | settled (all : Quiet defs cfg started s) (ok : goal s) : Resolves defs cfg started goal n s
-  | work (valid : Valid defs cfg started s) (ready : ∃ t, Advances defs cfg started s t)
+  | settled (safe : goal.always s) (all : Quiet defs cfg started s) (ok : goal.finish s) : Resolves defs cfg started goal n s
+  | work (safe : goal.always s) (valid : Valid defs cfg started s) (ready : ∃ t, Advances defs cfg started s t)
       (next : ∀ t, Advances defs cfg started s t → Resolves defs cfg started goal n t) :
       Resolves defs cfg started goal (s.1.width+n) s
 
-variable {defs : Definitions} {cfg : RunOptions} {started : Bool} {goal : State → Bool}
+variable {defs : Definitions} {cfg : RunOptions} {started : Bool} {goal : Goal}
 
 theorem Quiet.never (quiet : Quiet defs cfg started s) (move : Advances defs cfg started s t) : False := by
   obtain ⟨tick,h⟩ := move
@@ -38,35 +46,38 @@ namespace Resolves
 variable (ok : Resolves defs cfg started goal n s)
 include ok
 
+theorem invariant : goal.always s := by
+  cases ok <;> assumption
+
 theorem valid : Valid defs cfg started s := by
   cases ok with
-  | settled quiet _ => exact fun tick => ⟨_,quiet tick⟩
-  | work good _ _ => exact good
+  | settled _ quiet _ => exact fun tick => ⟨_,quiet tick⟩
+  | work _ good _ _ => exact good
 
 theorem extra (m : Nat) : Resolves defs cfg started goal (n+m) s := by
   induction ok with
-  | settled quiet out => exact .settled quiet out
-  | work good ready _ ih =>
+  | settled safe quiet out => exact .settled safe quiet out
+  | work safe good ready _ ih =>
     rw [Nat.add_assoc]
-    exact .work good ready ih
+    exact .work safe good ready ih
 
 theorem mono (room : n ≤ k) : Resolves defs cfg started goal k s := by
   have more := ok.extra (k-n)
   rwa [Nat.add_sub_of_le room] at more
 
-theorem quiet_result (q : Quiet defs cfg started s) : goal s := by
+theorem quiet_result (q : Quiet defs cfg started s) : goal.finish s := by
   cases ok with
-  | settled _ out => exact out
-  | work _ ready _ =>
+  | settled _ _ out => exact out
+  | work _ _ ready _ =>
     obtain ⟨_,next⟩ := ready
     exact (q.never next).elim
 
-theorem final (last : s.1.stopped) : goal s := ok.quiet_result (stopped last)
+theorem final (last : s.1.stopped) : goal.finish s := ok.quiet_result (stopped last)
 
 theorem after (moved : Advances defs cfg started s t) : Resolves defs cfg started goal n t := by
   cases ok with
-  | settled q _ => exact (q.never moved).elim
-  | work _ _ next => exact (next t moved).mono (by omega)
+  | settled _ q _ => exact (q.never moved).elim
+  | work _ _ _ next => exact (next t moved).mono (by omega)
 
 theorem tick (i : Nat) : ∃ t, (step defs i started s).run cfg = some t ∧ Resolves defs cfg started goal n t := by
   obtain ⟨turn,h⟩ := ok.valid i

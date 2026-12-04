@@ -14,11 +14,13 @@ namespace Vive.C.Service.Body.Scheduling
 
 
 open Runtime.Service (RunOptions)
-variable (defs : Definitions) (cfg : RunOptions) (started : Bool) (goal : State → Bool)
+variable (defs : Definitions) (cfg : RunOptions) (started : Bool) (goal : Goal)
 
-def inspect (s : State) : Option (List State) := do
-  let xs ← expand defs cfg started s
-  if xs.isEmpty && !goal s then none else some xs
+def inspect (s : State) : Option (List State) :=
+  if goal.always s then do
+    let xs ← expand defs cfg started s
+    if xs.isEmpty && !goal.finish s then none else some xs
+  else none
 
 def layer : List State → Option (List State)
   | [] => some []
@@ -52,15 +54,18 @@ variable {defs cfg started goal}
 theorem checked (ok : inspect defs cfg started goal s = some xs)
     (next : ∀ t ∈ xs, Resolves defs cfg started goal k t) :
     Resolves defs cfg started goal (s.1.width+k) s := by
+  unfold inspect at ok
+  split at ok <;> try contradiction
+  rename_i safe
   obtain ⟨children,found,guarded⟩ := Option.bind_eq_some.mp ok
   split at guarded <;> try contradiction
   rename_i ok
   cases Option.some.inj guarded
   cases xs with
-  | nil => exact .settled (quiet found) (by simpa using ok)
+  | nil => exact .settled safe (quiet found) (by simpa using ok)
   | cons t ts =>
     obtain ⟨valid,which⟩ := expansion found
-    exact .work valid ⟨t,(which _).mp (by simp)⟩ (fun y h => next y ((which y).mpr h))
+    exact .work safe valid ⟨t,(which _).mp (by simp)⟩ (fun y h => next y ((which y).mpr h))
 
 theorem layer_ok (ok : layer defs cfg started goal states = some xs)
     (next : ∀ t ∈ xs, Resolves defs cfg started goal k t) :
@@ -93,7 +98,7 @@ theorem search_ok (ok : search defs cfg started goal fuel states = some k) :
       exact layer.mono (Nat.add_le_add_right (width_le h) _)
 
 /-- Return a sufficient stock budget and its all-order resolution proof. -/
-def certify (defs : Definitions) (cfg : RunOptions) (started : Bool) (goal : State → Bool) (fuel : Nat) (s : State) :
+def certify (defs : Definitions) (cfg : RunOptions) (started : Bool) (goal : Goal) (fuel : Nat) (s : State) :
     Option {n : Nat // Resolves defs cfg started goal n s} :=
   match ok : search defs cfg started goal fuel [s] with
   | none => none

@@ -14,15 +14,14 @@ namespace Indexed.Views
 
 theorem Located.syntax (ok : Located x p q r) :
     r.indices.map Index.expr = x.path.coordinates ∧ r.indices.map Index.fields = x.path.selectors :=
-  Index.written x.written ok.indices
+  ok.toOrdered.syntax
 
 theorem Located.prefix {initial slots : Slots} (ok : Located x p q r) (at_ : Frame.Order.Projected p q policy initial pc slots log)
     (here : Frame.Order.Within r.phases.start r.stop pc) :
     ∃ trail, Frame.Order.Segment p q policy initial r.phases.start pc slots log trail ∧
       ∀ phase ∈ r.indices.map Index.phase, ∀ k ∈ [phase.first,phase.ready],
-        (pc :: trail.map Prod.fst).count k = if k ≤ pc then 1 else 0 := by
-  obtain ⟨trail,run,sites⟩ := ok.order.visited at_ here
-  exact ⟨trail,run,fun x h k member => sites k ⟨x,h,by simpa using member⟩⟩
+        (pc :: trail.map Prod.fst).count k = if k ≤ pc then 1 else 0 :=
+  ok.toOrdered.prefix at_ here
 
 def Reading (p : Frame.Order.Program) (r : Request) (policy : RunPolicy) (oracle : Provider.Oracle σ)
     (worker : Entry σ) (ks : List Machine.Continuation) (start : Visit σ) :=
