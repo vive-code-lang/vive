@@ -17,36 +17,44 @@ open C.Service.Body.Parser (translation)
 open Core
 open Runtime.Service (RunOptions)
 open C.Service (Response Report Finished)
-open C.Service.Body.Scheduling (Recurrent Prompt Resolved Quiet matching execution)
-variable {c : Product p trusted opts} {model : Backend}
+open C.Service.Body.Scheduling (Profile Recurrent Prompt Resolved Quiet matching execution)
+variable {c : Product p trusted opts} {model : Backend} {profile : Profile}
 
 namespace Certificate
-variable (cert : Certificate c model) {cfg : RunOptions} {ticks : Nat → Nat}
+variable (cert : Certificate c model profile) {cfg : RunOptions} {ticks : Nat → Nat}
 
 theorem resolves (src : Worker.source c.graph cfg model.observe = .ok answer) :
-    Resolved model.defs cfg cert.body answer cert.budget := by
+    Resolved model.defs cfg cert.body answer cert.budget profile := by
   obtain ⟨_,same,ok⟩ := cert.works cfg
   cases Except.ok.inj (same.symm.trans src)
   exact ok
 
+/-- Every finite native prefix partitions each live pair's storage,
+    including any suspended caller or pending child capture. -/
+theorem separated (room : profile.separate)
+    (seen : execution model.defs cfg cert.body ticks k profile.granularity = some s) :
+    C.Service.Body.Scheduling.Inventory.Separated s.2 s.1 := by
+  obtain ⟨_,_,ready⟩ := cert.works cfg
+  exact ready.separated room seen
+
 /-- A finite worker return agrees with the public source response
     even for a selector that could starve a different computation. -/
-theorem completed (got : (order ticks model.defs).worker cfg cert.body.input n = some worker) :
+theorem completed (got : (orderAt profile.granularity ticks model.defs).worker cfg cert.body.input n = some worker) :
     ∃ done, cert.body.finish worker = .ok done ∧ Worker.Public (run c.graph cfg) (some done.answer) model.observe := by
   obtain ⟨_,src,ready⟩ := cert.works cfg
   obtain ⟨done,issued,rfl⟩ := ready.completed got
   exact ⟨done,issued,public src⟩
 
 def execute (ticks : Nat → Nat) (environment : Bool) (cfg : RunOptions) (n : Nat) :=
-  cert.body.execute true environment (implementation (order ticks model.defs) cfg n)
+  cert.body.execute true environment (implementation (orderAt profile.granularity ticks model.defs) cfg n)
 
 theorem emits (fair : Recurrent ticks) (expected : Worker.source c.graph cfg model.observe = .ok (some answer))
     (env : cert.body.environment = false ∨ environment = true) :
     ∃ d, (Prompt ticks → d ≤ cert.budget) ∧ ∀ n ≥ d, cert.execute ticks environment cfg n = .ok answer := by
   obtain ⟨d,w,done,bound,ret,eq,all⟩ := (cert.resolves expected).completes fair
   refine ⟨d,bound,fun n enough => ?_⟩
-  have worker : (order ticks model.defs).worker cfg cert.body.input n = some w := all n enough
-  have value : implementation (order ticks model.defs) cfg n cert.body.input = .ok w := by
+  have worker : (orderAt profile.granularity ticks model.defs).worker cfg cert.body.input n = some w := all n enough
+  have value : implementation (orderAt profile.granularity ticks model.defs) cfg n cert.body.input = .ok w := by
     rw [implementation,worker]
     rfl
   exact (cert.body.ran env value).trans (by simp [ret,Except.map,eq])
@@ -74,12 +82,12 @@ theorem fault (fair : Recurrent ticks) (terminal : Wrapper.completed c.graph cfg
 
 theorem pending (src : Worker.source c.graph cfg model.observe = .ok none) :
     run c.graph cfg = .error diagnostic ∧
-      ∀ ticks n, (order ticks model.defs).worker cfg cert.body.input n = none := by
+      ∀ ticks n, (orderAt profile.granularity ticks model.defs).worker cfg cert.body.input n = none := by
   exact ⟨public src, (cert.resolves src).pending⟩
 
 theorem stranded (src : Worker.source c.graph cfg model.observe = .ok none) (fair : Recurrent ticks) :
     ∃ d s, (Prompt ticks → d ≤ cert.budget) ∧ Quiet model.defs cfg true s ∧ s.1.stopped = false ∧
-      ∀ k, d ≤ k → execution model.defs cfg cert.body ticks k = some s :=
+      ∀ k, d ≤ k → execution model.defs cfg cert.body ticks k profile.granularity = some s :=
   (cert.resolves src).stranded fair
 
 theorem invocation (fair : Recurrent ticks) (route : flags? p args = some flags)

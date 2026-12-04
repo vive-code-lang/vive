@@ -16,24 +16,24 @@ open C.Service.Body.Parser (translation)
 open Core Launch
 open Runtime.Service (RunOptions)
 open C.Service.Body (Definitions)
-open C.Service.Body.Scheduling (Resolved cost cost_ok)
-variable {c : Product p trusted opts} {model : Backend}
+open C.Service.Body.Scheduling (Profile Resolved cost cost_ok)
+variable {c : Product p trusted opts} {model : Backend} {profile : Profile}
 
 abbrev Tested := Answer × Option Nat
 
-def test (g : Checked) (defs : Definitions) (main : C.Service.Wrapper) (mode : Bool) (cfg : RunOptions) : Tested :=
+def test (g : Checked) (defs : Definitions) (main : C.Service.Wrapper) (mode : Bool) (profile : Profile) (cfg : RunOptions) : Tested :=
   let expected := Worker.source g cfg mode
-  (expected,expected.toOption.bind (fun answer => cost defs cfg main answer Worker.fuel))
+  (expected,expected.toOption.bind (fun answer => cost defs cfg main answer Worker.fuel profile))
 
-def samples (g : Checked) (defs : Definitions) (main : C.Service.Wrapper) (mode := true) :
-    Profiles {} (test g defs main mode) [] :=
+def samples (g : Checked) (defs : Definitions) (main : C.Service.Wrapper) (mode := true) (profile : Profile := {}) :
+    Profiles {} (test g defs main mode profile) [] :=
   Worker.cases g mode {} (fun scope out _ seen =>
     match out with
     | .error msg => Profiles.single scope (.error msg,none) (fun cfg ok => by
       have ref : Worker.source g cfg mode = _ := seen cfg ok
       rw [test,ref]
       rfl)
-    | .ok answer => costs defs main answer Worker.fuel scope fun part value sub done =>
+    | .ok answer => costs defs main answer Worker.fuel profile scope fun part value sub done =>
         Profiles.single part (.ok answer,value) (fun cfg ok => by
           have ref : Worker.source g cfg mode = _ := seen cfg (sub cfg ok)
           rw [test,ref]
@@ -62,17 +62,17 @@ private def each (s : Sample Tested) : Result (PLift (Covered s.2)) := do
     throw s!"could not establish all-order resolution at {flags}"
   | .ok r,some k => return ⟨⟨r,k,rfl⟩⟩
 
-structure Certificate (c : Product p trusted opts) (model : Backend := backend c.unit)
+structure Certificate (c : Product p trusted opts) (model : Backend := backend c.unit) (profile : Profile := {})
     extends Wrapper.Image c.unit c.workers model.observe where
   launches : List (Sample Tested)
   works : ∀ cfg, ∃ answer, Worker.source c.graph cfg model.observe = .ok answer ∧
-    Resolved model.defs cfg body answer (maximum launches)
+    Resolved model.defs cfg body answer (maximum launches) profile
 
-def Certificate.budget (a : Certificate c model) := maximum a.launches
+def Certificate.budget (a : Certificate c model profile) := maximum a.launches
 
-def certify (c : Product p trusted opts) (model : Backend := backend c.unit) : Result (Certificate c model) := do
+def certify (c : Product p trusted opts) (model : Backend := backend c.unit) (profile : Profile := {}) : Result (Certificate c model profile) := do
   let w ← Wrapper.read c.unit c.workers model.observe
-  let profiles := samples c.graph model.defs w.body model.observe
+  let profiles := samples c.graph model.defs w.body model.observe profile
   let ok ← Reference.Ownership.Arena.each (P := fun x => Covered x.2) each profiles.values
   return ⟨w,profiles.values,fun cfg => by
     obtain ⟨x,mem,seen⟩ := profiles.complete cfg
@@ -80,7 +80,7 @@ def certify (c : Product p trusted opts) (model : Backend := backend c.unit) : R
     have holds := seen.trans h
     have val := congrArg Prod.fst holds
     change Worker.source c.graph cfg model.observe = .ok answer at val
-    have success : cost model.defs cfg w.body answer Worker.fuel = some k := by
+    have success : cost model.defs cfg w.body answer Worker.fuel profile = some k := by
       have value := congrArg Prod.snd holds
       rw [test,val] at value
       exact value

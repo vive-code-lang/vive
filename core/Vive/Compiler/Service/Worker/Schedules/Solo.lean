@@ -12,10 +12,12 @@ the profile list transports the certificate without repeating execution.
 namespace Vive.Compiler.Service.Worker
 
 open C.Service.Body (Definitions)
-open C.Service.Body.Scheduling (State solo session solo_walk)
+open C.Service.Body.Scheduling (Granularity State solo session solo_walk)
 variable {c : Product p trusted opts} {model : Backend}
 
-def order (ticks : Nat → Nat) : Engine State := fun defs => session defs ticks
+def orderAt (g : Granularity) (ticks : Nat → Nat) : Engine State := fun defs => session defs ticks g
+
+def order (ticks : Nat → Nat) : Engine State := orderAt .label ticks
 
 theorem solo_target (ok : target (solo defs) main cfg n = .ok out) (ticks : Nat → Nat) :
     target (order ticks defs) main cfg n = .ok out := by

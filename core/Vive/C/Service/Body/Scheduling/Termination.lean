@@ -25,12 +25,12 @@ theorem Stable.at (stable : Stable defs cfg started ticks i d s t) (enough : d �
   exact stable _
 
 theorem Resolves.settles (ok : Resolves defs cfg started goal n s) (fair : Recurrent ticks) (i : Nat) :
-    ∃ delay t, (Prompt ticks → delay ≤ n) ∧ Quiet defs cfg started t ∧ goal t ∧
+    ∃ delay t, (Prompt ticks → delay ≤ n) ∧ Quiet defs cfg started t ∧ goal.finish t ∧
       Stable defs cfg started ticks i delay s t := by
   induction ok generalizing i with
-  | settled idle hits =>
+  | settled _ idle hits =>
     exact ⟨0,_,fun _ => Nat.zero_le _,idle,hits,fun _ => idle.walk⟩
-  | @work s n valid ready _ ih =>
+  | @work s n _ valid ready _ ih =>
     obtain ⟨target,lane,hit⟩ := ready
     obtain ⟨gap,fast,low⟩ := fair.hits s.1.depth i lane
     have enabled : attempt defs cfg started s (ticks (i+gap)) = some (.move target) := by
@@ -50,7 +50,7 @@ theorem Resolves.settles (ok : Resolves defs cfg started goal n s) (fair : Recur
       exact done more
 
 theorem Resolves.by_budget (ok : Resolves defs cfg started goal n s) (fair : Prompt ticks) (i : Nat) :
-    ∃ t, Quiet defs cfg started t ∧ goal t ∧ Stable defs cfg started ticks i n s t := by
+    ∃ t, Quiet defs cfg started t ∧ goal.finish t ∧ Stable defs cfg started ticks i n s t := by
   obtain ⟨d,t,bound,idle,hits,stable⟩ := ok.settles fair.recurrent i
   have := bound fair
   exact ⟨t,idle,hits,fun _ => stable.at (by omega)⟩
