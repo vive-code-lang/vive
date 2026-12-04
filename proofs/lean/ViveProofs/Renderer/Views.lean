@@ -71,6 +71,14 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     A [memmove branch](Views/Group/Memmove.lean) tests for
     a direction that preserves all future reads. Its saved byte
     equals the last sample of the ordinary traversal.
+    An [affine column loop](Views/Group/Affine.lean) captures its
+    count and tests the available byte extent at entry. The
+    [bound proof](Views/Affine/Bounds.lean) covers every column
+    at its origin plus a displacement and a scaled column index,
+    including groups of columns that share an input. Its
+    [passage](Views/Affine/Walk.lean) accounts for each residual
+    label, nested helper call and early refusal, with exact slots
+    and heap at the exit.
     The [runtime count theorem](Ordered/Trips.lean) covers all six
     comparison operators with signed strides, displacements and
     post-tests. It identifies the first failed comparison and the
