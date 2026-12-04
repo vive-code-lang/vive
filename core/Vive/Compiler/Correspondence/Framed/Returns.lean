@@ -21,8 +21,8 @@ private def inspect (dst : String) (e : Expr) (later : Bool) : Read Held := do
       let tag ← checkpoint e.site
       let held ← hold e dst later
       return ⟨dst, dst, held.saved, tag⟩
-  let storage ← if Surface.Frame.isBorrowedPlace (ty.splitOn "@").head!
-    then pure dst else temporary (Surface.Frame.callPlaceType ty id)
+  let slot := (← read).calls.resultPlace ty
+  let storage ← if slot.direct then pure dst else temporary slot.ty
   let from_ ← if ty == "word" then Tuple.simple e else pure none
   let inspected ← from_.mapM fun p => do return (p, ← checkpoint e.site)
   let saved ← value e (some storage)

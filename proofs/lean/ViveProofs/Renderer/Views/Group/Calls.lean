@@ -36,7 +36,7 @@ theorem refusal {target : Endpoint p} (b : Bridge f target site xs ws y n)
     have edge : site.refusal ∈ (C.Views.Block.call site).targets := by simp [C.Views.Block.targets]
     let state : Current im notes policy scope m f start n s c site.refusal :=
       ⟨cur.member,carryExtent cur.gates fetch edge rfl,cur.received,b.refused,cur.typed.preflight typed (dispatch im) ins no,.windowRefused cur.history ins no,
-        Loans.stay fetch edge cur.pins,cur.normalized,cur.storage,cur.permits,cur.advanceOrdinal fetch edge rfl (.windowRefused ins),cur.retain fetch edge rfl⟩
+        Loans.stay fetch edge cur.pins,cur.normalized,cur.storage,cur.permits,cur.ordinals.more cur.live fetch edge rfl (fun _ _ => rfl) (.windowRefused ins),cur.retain fetch edge rfl⟩
     refine ⟨_,_,?_,?_,.next state stack edits⟩
     · simp [Machine.advance,ins,no,pure,Except.pure,bind,Except.bind]
     · simp [C.Views.Program.enter,reject]
@@ -80,13 +80,26 @@ theorem invoking (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
     · have call : C.Views.Program.resolve unit.definitions site.symbol = some g.definition.func := by rw [←b.named,g.definition.selected]
       simp [C.Views.Program.enter,accept,call,b.placed,given,pick,C.Views.initial,target,saved]
 
+structure Returning (p : Checked) (root : String) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses)
+    (m : Memory) (f : Member p texts) (start : Slots) (pc : Nat) (s : Slots) (c : C.Views.Slots) : Prop where
+  typed : Typed.Active p root notes policy f.proc start pc s
+  history : StagedPath p policy f.proc start pc s
+  published : Projection.Published f.worker m s c
+  normalized : C.Views.Normalized f.worker.vars c
+  remote : ∀ i k v, i < f.worker.params.length → c[i]! ≠ some (.loan (some k) v)
+  permits : Within (footprint f.worker.vars c) scope
+
+theorem Current.returning (st : Current im notes policy scope m f start pc s c loc mode) :
+    Returning p root notes policy scope m f start pc s c :=
+  ⟨st.typed,st.history,st.published,st.normalized,fun i _ _ => Loans.noLocal st.pins i,st.permits⟩
+
 include typed in
 private theorem resume (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
     (fetch : f.worker.fetch loc = some (.call site))
     (before : Current im notes policy scope m f start pc s c loc)
     (opened : prepareCall s xs ws = .ok (some (Transfers.enter s b.plan,parents)))
     (earlier : Stack im notes policy scope m f start ks ls)
-    (form : Interface g h) (cur : Current im notes policy scope m h (input b s) ret out dest childLoc mode)
+    (form : Interface g h) (cur : Returning p root notes policy scope m h (input b s) ret out dest)
     (point : h.proc.code[ret]? = some (.ret ok)) (edits : Confined scope initial m) :
     ∃ src, Machine.advance p policy ⟨h.proc,ret,out⟩ (parked b pc s parents :: ks) m = .ok src ∧
       Related im notes policy scope initial src (C.Views.Program.leave ok dest m.regions (saved b c :: ls)) := by
@@ -106,16 +119,16 @@ private theorem resume (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
   have count : b.routes.length = h.worker.params.length := by rw [form.params,←size b,b.binds.1]
   have edge : site.toInvocation.exit ok ∈ (C.Views.Block.call site).targets := by
     cases ok <;> simp [C.Views.Block.targets,C.Scalar.Invocation.exit]
-  have pinned := Loans.restore before.pins cur.pins count b.placed fetch edge
+  have pinned := Loans.restore_of before.pins (fun i k v hi => cur.remote i k v (count ▸ hi)) b.placed fetch edge
   let parent : Current im notes policy scope m f start (if ok then y else n) (restored s xs parents out)
       (C.Views.Call.restore c dest b.routes) (site.toInvocation.exit ok) :=
-    ⟨before.member,carryExtent before.gates fetch edge rfl,before.received,by cases ok <;> first | exact b.no | exact b.yes,act,hist,pinned,C.Views.Normalized.restore before.normalized b.placed child,st,use_,before.advanceOrdinal fetch edge rfl (.call ins _ _),before.resume fetch edge b.placed⟩
+    ⟨before.member,carryExtent before.gates fetch edge rfl,before.received,by cases ok <;> first | exact b.no | exact b.yes,act,hist,pinned,C.Views.Normalized.restore before.normalized b.placed child,st,use_,before.calledOrdinal fetch edge b.placed (.call ins _ _),before.resume fetch edge b.placed⟩
   simp only [C.Views.Program.leave,saved]
   refine ⟨_,?_,.next parent earlier edits⟩
   simp [Machine.advance,point,parked,restored,pure,Except.pure]
 
 include typed in
-theorem returning (cur : Current im notes policy scope m f start pc s c loc mode)
+theorem exiting (cur : Returning p root notes policy scope m f start pc s c)
     (stack : Stack im notes policy scope m f start ks ls) (point : f.proc.code[pc]? = some (.ret ok))
     (edits : Confined scope initial m) :
     ∃ src, Machine.advance p policy ⟨f.proc,pc,s⟩ ks m = .ok src ∧
@@ -130,5 +143,13 @@ theorem returning (cur : Current im notes policy scope m f start pc s c loc mode
     refine ⟨_,?_,.done typed_ ⟨size,fields⟩ edits⟩
     simp [Machine.advance,point,pure,Except.pure]
   | push b at_ fetch before opened older form => exact resume typed b at_ fetch before opened older form cur point edits
+
+include typed in
+theorem returning (cur : Current im notes policy scope m f start pc s c loc mode)
+    (stack : Stack im notes policy scope m f start ks ls) (point : f.proc.code[pc]? = some (.ret ok))
+    (edits : Confined scope initial m) :
+    ∃ src, Machine.advance p policy ⟨f.proc,pc,s⟩ ks m = .ok src ∧
+      Related im notes policy scope initial src (C.Views.Program.leave ok c m.regions ls) :=
+  exiting typed cur.returning stack point edits
 
 end ViveProofs.Renderer.Views.Group

@@ -1,15 +1,16 @@
 import ../../../std/view_sort.vive
+import ../../../std/byte_views.vive
 
 record Sample repr C align 8 on:bool measurement:range<-1000,1000> history:array<i16,2> derive copy forget
 
-proc project<T> in data:mutbytes first:word count:word out?:mutview<T>@data ok = out err =
-  view.open out data first count ?
-  return ok
-end
+type Writable<T> = mutview<T>
+
+fn project<T>(data:mutbytes, first count:word) -> rows:Writable<T>@data
+  view.open rows data first count ?
 
 fn replace(data:mutbytes, offset:word, count:word, x:i16) -> result:i16
-  let rows:mutview<Sample>, old:Sample, next:Sample, reading:range<-1000,1000>, samples:array<i16,2>
-  invoke project<Sample> data offset count rows ?
+  let old:Sample, next:Sample, reading:range<-1000,1000>, samples:array<i16,2>
+  rows = project<Sample>(data, offset, count)?
   old = rows[0]
   int.cast reading x ?
   array.fill samples x
@@ -143,8 +144,7 @@ fn mirror(edit data:mutbytes, i:word) -> count:word
 record FrameRow repr C tag:u8 samples:array<i16,3> derive copy forget
 
 fn snapshot(edit data:mutbytes, i:word) -> sample:i16
-  let rows:mutview<FrameRow>
-  view.open rows data 0 1 ?
+  rows = byte_view_mut<FrameRow>(data)?
   before = rows[i]
   rows[i].samples[1] = 9
   return before.samples[1]

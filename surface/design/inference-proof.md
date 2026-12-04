@@ -1040,6 +1040,27 @@ ordinary procedure language through its specialization at empty
 conversion targets. The statement-body grammar and contract policy
 are identical in the two formulations.
 
+### Declaration order with competing conversion contexts
+
+`Bodies.Conversions.Permutation.reorders` proves that permuting the
+monomorphic worklist preserves successful preparation and shared
+solving, with the same optional type at **every** parameter and
+result position. `decision` gives the two-way success criterion.
+The premises are those of `DiscoveryRules.decision`. `tables`
+identifies the signature tables from successful publications over
+the same declaration set and input schema.
+
+The number of suggestions and requirements in each procedure is
+fixed by its lexical syntax. `individual` splits a joint vector at
+the boundary of a body. The possible operand types at each local
+position come from precisely the worlds that can type every body.
+`selected` rewrites the global default rule as a conjunction of these
+per-body rules. `per_body` then factors the final permission check
+into one uniquely permitted demand list per procedure. The raw
+worlds, local selection rule and selected worlds all depend only
+on membership of the declarations, so moving a conversion to a
+different worklist position keeps its operand's choice.
+
 ### Written public signatures
 
 `Persistence.Written.checkPrepared_row` covers each emitted
@@ -1283,6 +1304,46 @@ through the actual inference and effect passes.
 [Linked input query](../../proofs/lean/ViveProofs/Effects/Api/Edits/Inputs.lean) ·
 [Value declarations](../../proofs/lean/ViveProofs/Effects/Environment/Declarations/Tables.lean) ·
 [Selected signature](../../proofs/lean/ViveProofs/Effects/Api/Edits/Inspected.lean)
+
+`Layout.Contracts.checks_iff` connects the package ABI’s actual
+range-list producer to the consumer’s `WordContract.accepts` on
+the supplied words. On an environment with a certified layout,
+all the generated tests accept exactly the structural check for
+the requested type. `under` includes arbitrary enclosing tag
+guards. `selected_iff` proves a present tag selects one arm of
+a nonempty table with representable ordinals, with recursive
+checks for its payload and zero in every padding slot.
+`number_iff` identifies a present word with a mathematical
+integer in the written interval modulo 2⁶⁴, for ordered endpoints
+between −2⁶⁴ (inclusive) and 2⁶⁴ (exclusive). A full unsigned
+domain emits no comparison. Nominal provider carriers go through
+their separate contracts. `generated` and `unique` identify the
+precise metadata list in field and arm order, and
+`Certified.nesting` proves the producer’s recursive descent
+through fields and built-in results is well-founded.
+[Consumer checks](../../proofs/lean/ViveProofs/Surface/Layout/Contracts/Typed.lean) ·
+[Tag selection](../../proofs/lean/ViveProofs/Surface/Layout/Contracts/Selection.lean) ·
+[Numeric intervals](../../proofs/lean/ViveProofs/Surface/Layout/Contracts/Numbers.lean) ·
+[Range producer](../../proofs/lean/ViveProofs/Surface/Layout/Contracts/Production.lean)
+
+`Layout.Positions.record_at` and `arm_at` locate every field and
+variant at its declaration index. A record starts at offset zero.
+Each variant’s tag occupies word zero, and its fields start at
+offset one. Field offsets add the widths of preceding fields,
+their intervals are disjoint, and every arm fits its carrier.
+`record_value` and `alternative_value` follow the constructor’s
+actual evaluations and build state in source order. Given the
+declared widths for those argument vectors, `record_encoded`
+and `alternative_encoded` prove the returned operands contain
+the entire payload and the variant’s declaration ordinal,
+followed by zero in each unused word. `projection` proves the
+registered record field selects its original operand vector.
+The constructor and projection results describe lowering before
+the emitted Core program executes.
+[Field positions](../../proofs/lean/ViveProofs/Surface/Layout/Positions/Fields.lean) ·
+[Arm ordinals](../../proofs/lean/ViveProofs/Surface/Layout/Positions/Arms.lean) ·
+[Constructors](../../proofs/lean/ViveProofs/Surface/Layout/Positions/Constructors.lean) ·
+[Projection](../../proofs/lean/ViveProofs/Surface/Layout/Positions/Projection.lean)
 
 `Layout.Representation.program` certifies the type table returned by
 the filesystem program loader for the ordinary procedure frontend.

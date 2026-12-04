@@ -23,8 +23,8 @@ private theorem projected_iff (slot : Slot) :
   exact use_ rfl
 
 private theorem mergeable_iff : Mergeable slot n s ↔
-    States.Bounded n s ∧ (slot.canForget → forgettable slot ∧ s.parents = []) ∧ (field s → slot.ty.isLoan) :=
-  ⟨fun h => ⟨h.bound,h.forget,(projected_iff slot).mp h.projected⟩,
+    States.Bounded n s ∧ (slot.canForget → forgettable slot ∧ settled s) ∧ (field s → slot.ty.isLoan) :=
+  ⟨fun h => ⟨h.bound,h.quiet,(projected_iff slot).mp h.projected⟩,
    fun ⟨a,b,c⟩ => ⟨a,b,(projected_iff slot).mpr c⟩⟩
 
 instance : Decidable (Mergeable slot n s) := decidable_of_iff _ mergeable_iff.symm
@@ -89,7 +89,7 @@ private theorem taken (ok : MergeableFrame slots f) (valid : i < slots.size) :
   intro can
   obtain ⟨drop_,nil⟩ := old.forget can
   refine ⟨drop_,?_⟩
-  change (List.range f.size).filter f[i]!.parents.contains = []
+  change ((List.range f.size).filter f[i]!.parents.contains).isEmpty = true
   rw [nil]; simp
 
 private theorem independent (none_ : ∀ a fields, op ≠ .unpack a fields) (ordinary : op ≠ .bank .cleanup) :

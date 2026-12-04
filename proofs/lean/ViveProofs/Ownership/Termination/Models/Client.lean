@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Ownership.Termination.Models.Body
 import ViveProofs.Ownership.Termination.Models.Erase
-import ViveProofs.Ownership.Termination.Models.MapQueries
-import ViveProofs.Ownership.Termination.Models.Deque
+import ViveProofs.Ownership.Termination.Models.MapCursors
+import ViveProofs.Ownership.Termination.Models.RingCursors
 import ViveProofs.Ownership.Termination.Models.Set
 
 /-!
@@ -37,6 +37,10 @@ def model (at_ : Place) : Vive.Core.Ty → Option Requirement
   | .named "Deque" [.word] => some ⟨at_,ringModel⟩
   | .named "HashSet" [.word] => some ⟨at_,setModel⟩
   | .named "HashMap" [.word,.word] => some ⟨at_,mapModel⟩
+  | .named "DequeIntoIter" [.word] => some ⟨at_,ringIterModel⟩
+  | .named "DequeDrain" [.word] => some ⟨at_,ringDrainModel⟩
+  | .named "HashMapIntoIter" [.word,.word] => some ⟨at_,tableIterModel⟩
+  | .named "HashMapDrain" [.word,.word] => some ⟨at_,tableDrainModel⟩
   | .ref t => model (.deref at_) t
   | .word => some ⟨at_,"word"⟩
   | _ => none
@@ -154,13 +158,13 @@ private def receiverModel (src : Meaning) (name : String) : Option String := do
 
 def libraryOffer : LibraryCheck := fun src name =>
   let vectors := fun (_ : Unit) => vectorOffer src name <|> find Erasing.entries src name
-  let maps := fun (_ : Unit) => find Mapping.methods src name
-  let rings := fun (_ : Unit) => find Rings.entries src name
+  let maps := fun (_ : Unit) => find (Mapping.methods ++ Mapping.Iteration.entries) src name
+  let rings := fun (_ : Unit) => find (Rings.entries ++ Rings.Iteration.entries ++ Rings.Draining.entries) src name
   let sets := fun (_ : Unit) => find Keys.entries src name
   match receiverModel src name with
   | some "std.vector.Vector" => vectors ()
-  | some "std.hashmap.Map" => maps ()
-  | some "std.deque.Deque" => rings ()
+  | some "std.hashmap.Map" | some "std.hashmap.Drain" | some "std.hashmap.MapInto" => maps ()
+  | some "std.deque.Deque" | some "std.deque.Drain" | some "std.deque.IntoIter" => rings ()
   | some "std.hashset.Set" => sets ()
   | _ => vectors () <|> maps () <|> rings () <|> sets ()
 

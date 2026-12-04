@@ -4,7 +4,7 @@ import ViveProofs.Optimization.Naming.Arrival
 /-! Recover a shorter path to the actual source of a compressed read. -/
 namespace ViveProofs.Optimization.Naming
 open Vive.Core SSA SSA.Builder
-private theorem unchanged {cfg : CFG} (h : Indexed cfg) (mark : cfg.fixedInputs[i]! = true) :
+theorem unchanged {cfg : CFG} (h : Indexed cfg) (mark : cfg.fixedInputs[i]! = true) :
     cfg.entry[i]! = true ∧ ∀ (pc : Nat) side, Keeps i (changes cfg.effects[pc]! side) := by
   have yes : cfg.fixedInputs[i]? = some true := by
     cases get : cfg.fixedInputs[i]? <;> simp_all [getElem!_def]

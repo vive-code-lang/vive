@@ -2,6 +2,7 @@
 import Vive.Core.Result.Lists
 import Vive.Core.ExclusiveSlices
 import ViveProofs.CoreSyntax.Policy.Children.Projection
+import ViveProofs.CoreSyntax.Types.Expression
 
 /-! The child's declared formal can only be implemented by a
     checked body. The generated worker has exactly the declared
@@ -35,7 +36,13 @@ private theorem branch {test : Prop} [Decidable test] {a b : Result α}
     (ok : (if test then a else b) = .ok v) : test ∧ a = .ok v ∨ ¬test ∧ b = .ok v := by
   split at ok <;> simp_all
 
-theorem frame (done : lowerProc records scope ids edits n pairs bound d = .ok group) : Frame d group.worker := by
+private theorem width (h : Types.Each rel xs ys) : ys.length = xs.length := by
+  induction h <;> simp_all
+
+def Windowed (src dst : Proc) := children src ≠ [] → dst.childWindows.length = (children src).length
+
+theorem layout (done : lowerProc records scope ids edits n pairs bound d = .ok group) :
+    Frame d group.worker ∧ Windowed d group.worker := by
   unfold lowerProc at done
   rcases branch done with ⟨_,done⟩ | ⟨_,done⟩ <;> try contradiction
   obtain ⟨_,_,done⟩ := Result.bind_ok done
@@ -43,7 +50,8 @@ theorem frame (done : lowerProc records scope ids edits n pairs bound d = .ok gr
   rcases branch done with ⟨none_,done⟩ | ⟨_,done⟩
   · obtain ⟨_,_,done⟩ := Result.bind_ok done
     cases Except.ok.inj done
-    exact .inl ⟨by simp [List.isEmpty_iff.mp none_],rfl⟩
+    have no := List.isEmpty_iff.mp none_
+    exact ⟨.inl ⟨by simp [no],rfl⟩,fun bad => (bad no).elim⟩
   rcases branch done with ⟨_,done⟩ | ⟨native,done⟩ <;> try contradiction
   have body : d.nativeLeaf = none := by simpa using native
   obtain ⟨_,_,done⟩ := Result.bind_ok done
@@ -70,11 +78,21 @@ theorem frame (done : lowerProc records scope ids edits n pairs bound d = .ok gr
   have valid : Frame d worker := by
     refine .inr ⟨m.1,body,_,?_,args⟩
     rw [size,m.2]
-  obtain ⟨_,_,done⟩ := Result.bind_ok done
+  obtain ⟨ws,read,done⟩ := Result.bind_ok done
+  have window := (width ((Types.each_iff _).mp read)).trans m.2
   rcases branch done with ⟨_,done⟩ | ⟨_,done⟩
-  · cases Except.ok.inj done; exact valid
+  · cases Except.ok.inj done; exact ⟨valid,fun _ => window⟩
   obtain ⟨_,_,done⟩ := Result.bind_ok done
-  rcases branch done with ⟨_,done⟩ | ⟨_,done⟩ <;> cases Except.ok.inj done <;> exact valid
+  rcases branch done with ⟨_,done⟩ | ⟨_,done⟩ <;> cases Except.ok.inj done <;> exact ⟨valid,fun _ => window⟩
+
+theorem frame (done : lowerProc records scope ids edits n pairs bound d = .ok group) : Frame d group.worker :=
+  (layout done).1
+
+theorem Windowed.present (h : Windowed d dst) (live : children d ≠ []) : dst.childWindows ≠ [] := by
+  intro bad
+  have n := h live
+  rw [bad] at n
+  exact live (List.eq_nil_of_length_eq_zero n.symm)
 
 theorem Frame.excludes (h : Frame d dst) (nonempty : children d ≠ []) : d.nativeLeaf = none := by
   rcases h with ⟨empty,_⟩|⟨_,body,_⟩

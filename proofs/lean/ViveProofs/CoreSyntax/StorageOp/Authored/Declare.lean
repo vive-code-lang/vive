@@ -27,8 +27,8 @@ theorem declared (scope : TypeScope) (ok : SlotNames r.locals.toList)
   cases h
   refine ⟨rfl,?_⟩
   let Inv := fun x : MProd (Array Slot) (Std.HashSet String) => SlotNames x.fst.toList
-  apply Body.forIn_members (inv := Inv) ok _ loop
-  intro x m state previous tr op
+  apply Result.forIn_inv loop Inv ok
+  intro x m state tr previous op
   dsimp only at op
   split at op
   · cases op

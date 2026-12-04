@@ -774,6 +774,8 @@ split.call forward_siblings<T> root mid li ri first second reverse outcome -> re
 
 The callee MUST take exactly two leading live `mutslice<T>` formals with the same element type and retain both in their own parameters on both ordinary exits. The caller supplies the root, the cut, then the ordinary arguments in declaration order. The cut counts initialized elements. A cut greater than the live length MUST take the refusal edge before entering the callee. Otherwise the first child covers `[0, mid)` and the second covers `[mid, len)`. Either can be empty. Each child uses indices relative to its own start. [Direct caller and callback](../bench/typed-slice-loans/lexical/halves.vive) · [Forwarded caller](../bench/typed-slice-loans/lexical/forward_pair.vive)
 
+The implicit prefix of a call uses the authored formals. A leading child may pass to a corresponding child parameter, including through a type alias. Its backing owner and bounds are private to the generated worker. Within a child worker, an ordinary target with a nonempty input list needs explicit operands. A target with zero inputs can use an omitted cut. [Implicit argument proof](../../proofs/lean/ViveProofs/CoreSyntax/Policy/Children/Implicit.lean)
+
 In the [mutable-child example](examples/storage-mutable-child-view.vive), the buffer starts as `[7, 11, 13]`. A cut at 1 gives the callback `[7]` and `[11, 13]`. The callback reads 13 at index 1 of the right child, releases its read loans and swaps the two elements there. The caller regains `[7, 13, 11]`. Taking the last element produces 11, so the example returns `13 + 11 = 24` on success.
 
 The standard library uses these child calls for chunk endpoints and mutable slice visitors. Endpoint widths are checked runtime words. A pair visitor receives its children in source order. An indexed clone can read one checked child while its policy edits the other. The source remains borrowed, the destination retains completed edits on refusal, and a read of the destination still excludes a mutable call on it. [Chunk endpoints](../std/slice_chunks_mut.vive) · [Clone into a mutable child](../std/slice_clone_by.vive)
@@ -929,6 +931,8 @@ With the ordinary C allocator, `VIVE_PAYLOAD_ALIGNMENT` requests a host-supporte
 A generic type parameter in an object field, typed view or scoped callback argument must satisfy `cObject`. Substitution carries the requirement through fields and calls. An unused type parameter and the opaque callback context impose no object requirement. A closed instance cannot use a private product, owner or borrowed descriptor as an object resident.
 
 **Object views.** `view<T>` and `mutview<T>` borrow a region with T's object layout. Opening checks a starting position, an element count and, on a nonempty view, alignment of the resulting address. A mutable view suspends parent access. Reading checks the index and the validity of restricted integers and booleans, including in nested fields. Writing preserves padding. Native accesses copy object bytes through typed temporaries and use native byte order. Reference models aligned bases and little-endian storage. [Object views and native callers](../tests/integration/object_views/README.md)
+
+For a place `rows` of type `view<T>` or `mutview<T>`, `read.place width rows stride` sets the word `width` to the size of one object of type `T` in bytes, including padding. Core resolves the size after type substitution. The size must fit a word. This operation reads no storage and also works on a vacant place.
 
 In `view.open child parent start count ?` the parent determines the unit of `start`. For `bytes` or `mutbytes`, the start is a byte offset. For `view<T>` or `mutview<T>`, the start and count are in elements of `T`, and the child uses that exact element type. A mutable child requires a mutable parent. A read-only child may use either parent. An empty range can start at the end. `slice.open` also accepts a `slice<T>` parent and uses its element positions. [Subrange example](../tests/integration/object_views/README.md)
 
@@ -1090,7 +1094,13 @@ storage-proc = storage-proc-header, storage-body, "end", NL ;
 storage-body = { storage-directive }, { storage-line } | storage-embedded ;
 storage-embedded = "surface", ( [ "->", NAME ], S0-BLOCK | "frame", S0-FRAME-BLOCK ), NL ;
 storage-line = [ NAME, ":" ], [ storage-instruction ], NL ;
-storage-instruction = instruction | storage-call | storage-value, [ edges ] ;
+storage-instruction = instruction | storage-call | ( storage-value | storage-request ), [ edges ] ;
+storage-request = "copy", place, storage-bank-operand, place, storage-bank-operand, storage-bank-operand
+                | "save", place, storage-bank-operand
+                | "restore", place, place
+                | "views", place, view-program
+                | ( "channel.send" | "channel.recv" | "channel.try-send" | "channel.try-recv" ), place ;
+storage-bank-operand = place | DECIMAL-WORD ;
 storage-method = [ "private" ], "method", storage-header ;
 storage-binding = "bind", GENERIC-NAME, GENERIC-NAME, NL ;
 storage-assembly = "private", "asm", "proc", NAME, storage-signature,

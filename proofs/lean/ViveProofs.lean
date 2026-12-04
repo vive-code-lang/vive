@@ -17,6 +17,7 @@ import ViveProofs.Cost
 import ViveProofs.Cost.Inline.Budget
 import ViveProofs.Cost.KeyRequests.Images
 import ViveProofs.Cost.KeyRequests.Layouts
+import ViveProofs.Cost.NativeLayout.Profile
 import ViveProofs.Diagnostics
 import ViveProofs.Diagnostics.Editor.Position.Lines
 import ViveProofs.Diagnostics.Editor.Position.Units
@@ -47,6 +48,7 @@ import ViveProofs.Optimization.BitDemand
 import ViveProofs.Optimization.BitDemand.Calls.Lowering
 import ViveProofs.Optimization.BitDemand.Operands
 import ViveProofs.Optimization.BitDemand.Worklist.Native
+import ViveProofs.Optimization.Naming.Dynamic.Chosen
 import ViveProofs.Optimization.Naming.Predecessors
 import ViveProofs.Optimization.Naming.Producer
 import ViveProofs.Optimization.Naming.Semantics

@@ -58,8 +58,14 @@ def calculate (p : Calculation) (w : Worker) (f : Frame) (stack : List Saved) : 
   | none => .undefined
   | some (label,slots) => .go w ⟨label,slots,f.heap⟩ stack
 
+def increment (w : Worker) (f : Frame) (stack : List Saved) (i : Iteration.Increment) : Next :=
+  match i.run w.vars f.slots with
+  | some (l,s) => .go w ⟨l,s,f.heap⟩ stack
+  | none => .undefined
+
 def ordinary (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
   match w.fetch f.label with
+  | some (.increment i) => increment w f stack i
   | some (.calculation d) => calculate d w f stack
   | some (.product p) => first p w f stack
   | some (.call site) => (enter find site w f.slots f.heap stack).getD .undefined
@@ -180,6 +186,11 @@ def openBatch (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (h
 
 /-- One instruction includes any dispatch at its entry. The
     selected physical label executes with the same frame and heap. -/
+def opening (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (o : Iteration.Opening) : Next :=
+  match o.pick w.vars f.slots with
+  | some (l,s) => ordinary find w ⟨l,s,f.heap⟩ stack host
+  | none => .undefined
+
 def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
   match w.fetch f.label with
   | some (.calculation (.batch p)) => openBatch find w f stack host p
@@ -193,6 +204,7 @@ def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (hos
   | some (.gate t) => decideBranch find w f stack host (t.choose (lookup w.vars f.slots))
   | some (.memmove r) => openMove find w f stack host r
   | some (.relocate r) => openRelocation find w f stack host r
+  | some (.opening o) => opening find w f stack host o
   | some (.preheader g) => decideBranch find w f stack host (g.choose (lookup w.vars f.slots))
   | some (.capacity c) => decideBranch find w f stack host (c.choose (lookup w.vars f.slots))
   | some (.bounded b) => decideBranch find w f stack host (b.choose (lookup w.vars f.slots))

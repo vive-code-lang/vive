@@ -28,13 +28,13 @@ theorem Matches.same (ground : Ground v) (value : site v) (eq : key = v) : Match
 theorem Matches.next (m : Matches path v n key old) (le : n ≤ k) (extend_ : Relay old new_) : Matches path v k key new_ :=
   ⟨m.reached.more le,m.reflects.trans extend_⟩
 
-private theorem found (h : (e : SiteEffects).definition side i = some v) : (i,v) ∈ changes e side := by
+theorem found (h : (e : SiteEffects).definition side i = some v) : (i,v) ∈ changes e side := by
   rw [definition] at h
   obtain ⟨a,b,eq,_⟩ := List.lookup_eq_some_iff.mp h
   rw [eq]
   exact List.mem_append_right a List.mem_cons_self
 
-private theorem skipped (h : (e : SiteEffects).definition side i = none) : Keeps i (changes e side) := by
+theorem skipped (h : (e : SiteEffects).definition side i = none) : Keeps i (changes e side) := by
   rw [definition] at h
   intro v mem
   have := List.lookup_eq_none_iff.mp h _ mem

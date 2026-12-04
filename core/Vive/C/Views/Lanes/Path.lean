@@ -12,9 +12,17 @@ open Scalar (Expr Place)
 inductive Phase where
   | enter
   | read
+  | receiving
   | loaded
   | advanced
   deriving DecidableEq, Repr
+
+def Phase.sampled : Phase → Bool
+  | .enter | .read => false
+  | _ => true
+
+abbrev startPhase (p : Plan) : Phase := if p.target.isSome then .receiving else .loaded
+abbrev update (p : Plan) (dst : Place) := Expr.binary p.method.op (word dst) (word p.last)
 
 abbrev less (p : Plan) := Expr.binary .lt (word p.range.cursor) p.range.limit.expr
 abbrev done (p : Plan) := Expr.binary .eq (word p.range.cursor) p.range.limit.expr
@@ -39,9 +47,10 @@ inductive Action (p : Plan) : Phase → Block → Phase → String → Prop wher
   | jump : Action p k (.jump next) k next
   | below : Action p .enter (.branch (less p) y n) .read y
   | equal : Action p .enter (.branch (done p) y n) .read n
-  | sample (shape : loads p check t) : Action p .read (.byte check t) .loaded t.success
-  | take (pass : takes p e true) : Action p .loaded (.branch e y n) .loaded y
-  | skip (pass : takes p e false) : Action p .loaded (.branch e y n) .loaded n
+  | sample (shape : loads p check t) : Action p .read (.byte check t) (startPhase p) t.success
+  | take (here : k.sampled) (pass : takes p e true) : Action p k (.branch e y n) k y
+  | skip (here : k.sampled) (pass : takes p e false) : Action p k (.branch e y n) k n
+  | reduce (target : p.target = some dst) : Action p .receiving (.assign dst (update p dst) l) .loaded l
   | step : Action p .loaded (.assign p.range.cursor (inc p) l) .advanced l
 
 private def transition (p : Plan) (k : Phase) (b : Block) :
@@ -52,10 +61,14 @@ private def transition (p : Plan) (k : Phase) (b : Block) :
     if ok : c = less p then some ⟨(.read,y),ok.symm ▸ .below⟩
     else if ok : c = done p then some ⟨(.read,n),ok.symm ▸ .equal⟩ else none
   | .read,.byte check t =>
-    if ok : loads p check t then some ⟨(.loaded,t.success),.sample ok⟩ else none
-  | .loaded,.branch e y n =>
-    if ok : takes p e true then some ⟨(.loaded,y),.take ok⟩ else
-    if ok : takes p e false then some ⟨(.loaded,n),.skip ok⟩ else none
+    if ok : loads p check t then some ⟨(startPhase p,t.success),.sample ok⟩ else none
+  | k,.branch e y n =>
+    if valid : k.sampled then
+      if ok : takes p e true then some ⟨(k,y),.take valid ok⟩ else
+      if ok : takes p e false then some ⟨(k,n),.skip valid ok⟩ else none
+    else none
+  | .receiving,.assign dst e l =>
+    if ok : p.target = some dst ∧ e = update p dst then some ⟨(.loaded,l),ok.2.symm ▸ .reduce ok.1⟩ else none
   | .loaded,.assign dst value l =>
     if ok : dst = p.range.cursor ∧ value = inc p then some ⟨(.advanced,l),ok.1.symm ▸ ok.2.symm ▸ .step⟩ else none
   | _,_ => none

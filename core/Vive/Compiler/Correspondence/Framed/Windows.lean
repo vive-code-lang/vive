@@ -9,10 +9,6 @@ namespace Vive.Compiler.Correspondence.Framed.Windows
 open Surface.Frame (CallOperand ScalarRead)
 open Surface (Expr)
 
-structure Bound where
-  value : Expr
-  later : Bool
-
 inductive Operand where
   | place (name : String)
   | window (root : String) (start count : Bound)
@@ -52,31 +48,7 @@ theorem scheduled_window (before after : List CallOperand) (root : String) (star
   | nil => simp [schedule, (schedule_exact after).1]
   | cons x xs ih => cases x <;> simpa [schedule] using ih
 
-private structure Saved where
-  slots : Std.HashMap String (String × String) := {}
-  reads : Array ScalarRead := #[]
-
-private def Bound.eval (b : Bound) (saved : Saved) : Read ({c : Coordinate // c.expr = b.value} × Saved) := do
-  let site := b.value.site
-  let state ← get
-  let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
-  let first ← checkpoint site
-  let src ← word b.value
-  let ready ← checkpoint site
-  let cache := if mayWrite b.value then {} else saved.slots
-  let start := (← get).program.commands.size
-  let copy := b.later && src.toNat?.isNone
-  if copy then
-    if let some (prior,at_) := cache[src]? then
-      return (⟨⟨b.value,scope,src,prior,first,ready,at_⟩,rfl⟩,saved)
-  let dst ← if copy then do
-      let tmp ← temporary
-      effect site "set" [tmp, src]
-      pure tmp
-    else pure src
-  let seen := saved.reads.push {place := src, saved := dst, start}
-  let slots := if copy then cache.insert src (dst,ready) else cache
-  return (⟨⟨b.value,scope,src,dst,first,ready,ready⟩,rfl⟩,⟨slots,seen⟩)
+private def Bound.eval (b : Bound) := b.evaluate (word b.value)
 
 private def readAll (saved : Saved) : (xs : List Operand) → Read ({rows : List Row // rows.map Row.syntax = xs.map Operand.source} × Saved)
   | [] => pure (⟨[],rfl⟩, saved)
@@ -102,3 +74,4 @@ def arguments (args : List CallOperand) (formals : List String) : Read {r : Rows
     return ⟨⟨args,formals,actual,origin⟩,rfl,rfl⟩
 
 end Vive.Compiler.Correspondence.Framed.Windows
+

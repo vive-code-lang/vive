@@ -18,6 +18,8 @@ import ViveProofs.CoreSyntax.Linked.FileWorker
 import ViveProofs.CoreSyntax.Policy.Origin.Original
 import ViveProofs.CoreSyntax.Policy.Transport.Payload
 import ViveProofs.CoreSyntax.Policy.Children.Lowering
+import ViveProofs.CoreSyntax.Policy.Children.Wrappers
+import ViveProofs.CoreSyntax.Policy.Children.Implicit
 import ViveProofs.CoreSyntax.Layouts.Regions
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
@@ -345,6 +347,11 @@ ordinary worker. It includes control, primitive operands, recursive views,
 library operations and continuation labels. It uses the original worker
 scope and a line with no attached literal table or prepared call.
 
+`Ebnf.StorageProc.Request.form_iff` characterizes projected bank and
+channel requests, including bounded decimal words and recursive view
+programs. `StorageOp.Inclusion.resolved_on` accepts an operand scope
+whose selected names are complete places, including field projections.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers
@@ -456,6 +463,21 @@ proves each projected permit selects the same actual operand and
 declared formal across the shift. `Children.frames` gives that
 formal correspondence for every lowered worker. `Children.provider`
 proves no native leaf has an exclusive child in an accepted lowering.
+`Children.layouts` supplies the child window count of its physical
+worker. `Children.Implicit.invocation` covers any call prepared
+inside a worker with such a window. An omitted cut can succeed
+only with zero callee formals and zero actuals. `Implicit.checked`
+shows that its final allocated call has no slot operands. Calls
+between child declarations bind before expansion and supply the
+owner and the selected bounds explicitly.
+
+`Children.Wrappers.adapters` identifies the invocation in every
+generated split and range wrapper, including its PC, callee and
+coordinates followed by the authored ordinary formals. `editor`
+gives the resident editor's callback, with the original slot names
+in declaration order and both continuations. `read` retrieves the
+complete selected arguments even when a slot is named `else` or
+`with`.
 
 `Policy.Transport.checked` recovers the actual body-checking input
 after declaration binding. Every ordinary worker there has a

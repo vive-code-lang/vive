@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Views.Ordinal.Operands
+import ViveProofs.Renderer.Views.Ordinal.Reserve
 import ViveProofs.Renderer.Views.Preheader.Admission
 
 /-! Admission binds the source operands at the exact dispatch
@@ -39,16 +39,28 @@ private theorem window {g : C.Views.Preheader.Guard} (ready : Ready f pc g)
   exact ⟨x,y,start,extent,window_exact (integer e) (integer b) pass⟩
 
 include typed cur in
-theorem admitted {d : C.Views.Preheader.Dispatch} (ready : Ready f pc d.toGuard) (separate : d.yes ≠ d.no)
-    (selected : d.choose (C.Views.lookup f.worker.vars cs) = some d.yes)
-    (known : Schedule.parse? f.worker.vars d.toGuard = some spec) : Admitted spec s := by
-  obtain ⟨k,entered⟩ := Renderer.Views.Preheader.chosen separate selected
+theorem opened {d : C.Views.Preheader.Dispatch} (ready : Ready f pc d.toGuard)
+    (entered : Entered d.toGuard (C.Views.lookup f.worker.vars cs) k)
+    (known : Schedule.parse? f.worker.vars d.toGuard = some spec) : ∃ x y, Opened spec s x y k := by
   obtain ⟨_,first,more⟩ := Option.bind_eq_some.mp known
   obtain ⟨_,last,done⟩ := Option.bind_eq_some.mp more
   cases done
   obtain ⟨a,b,nz⟩ := inputs ready
   obtain ⟨x,u,start⟩ := observe typed cur (counts:=none) a first
   obtain ⟨y,v,stop⟩ := observe typed cur (counts:=none) b last
-  exact ⟨x,y,k,start,stop,count_exact u v nz entered.measured,fun _ h => window typed cur ready entered h⟩
+  have count := count_exact u v nz entered.measured
+  refine ⟨x,y,start,stop,count,?_⟩
+  intro w h
+  rcases List.mem_append.mp h with h | h
+  · exact window typed cur ready entered h
+  · exact reserved typed cur ready entered last start stop count h
+
+include typed cur in
+theorem admitted {d : C.Views.Preheader.Dispatch} (ready : Ready f pc d.toGuard) (separate : d.yes ≠ d.no)
+    (selected : d.choose (C.Views.lookup f.worker.vars cs) = some d.yes)
+    (known : Schedule.parse? f.worker.vars d.toGuard = some spec) : Admitted spec s := by
+  obtain ⟨k,entered⟩ := Renderer.Views.Preheader.chosen separate selected
+  obtain ⟨x,y,proof⟩ := opened typed cur ready entered known
+  exact ⟨x,y,k,proof⟩
 
 end ViveProofs.Renderer.Views.Ordinal

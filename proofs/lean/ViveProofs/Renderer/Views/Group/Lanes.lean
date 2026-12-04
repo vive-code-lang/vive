@@ -33,8 +33,11 @@ theorem lanes (ok : ViewC.Lanes.Ready f pc loop_) :
       (openLanes (resolve unit.definitions) f.worker ⟨loc,cs,m.regions⟩ ls C.Views.Packed.portable loop_) := by
   obtain ⟨a,v,view,_,enc,back⟩ := presentView typed cur ok.inputs.1
   obtain ⟨x,got⟩ := presentWord typed cur ok.inputs.2.1 ok.shape.valid.1
-  obtain ⟨limit,hi⟩ := stopWord typed cur ok.inputs.2.2
-  have state : Lanes.At ok.shape cs a x limit := ⟨cur.storage.physical,got,hi,view⟩
+  obtain ⟨limit,hi⟩ := stopWord typed cur ok.inputs.2.2.1
+  have state : Lanes.At ok.shape cs a x limit := ⟨cur.storage.physical,got,hi,view,by
+    intro dest target
+    have occupied := ok.inputs.2.2.2 (by simp [target])
+    exact Option.isSome_iff_exists.mpr (presentWord typed cur occupied (Lanes.ready ok.shape target).1)⟩
   have ready : Lanes.Readable a m.regions := by
     intro j ix
     have valid : j.toNat < v.length := enc.length ▸ (UInt64.lt_iff_toNat_lt.mp ix)

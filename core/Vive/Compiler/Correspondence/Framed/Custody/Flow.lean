@@ -12,7 +12,7 @@ variable {l : Loan} {q : CheckedProc} {start : Slots} {pc : Nat}
 
 def flow (l : Loan) (q : CheckedProc) : Consumer (Option Nat) :=
   let width := q.decl.slots.length
-  ⟨l.consumer,none,fun op prev => (l.action width op prev).val,Option.isSome⟩
+  ⟨l.consumer,none,fun op _ prev => (l.action width op prev).val,Option.isSome⟩
 
 abbrev Seen (l : Loan) (g : Checked) (q : CheckedProc) := (l.flow q).Seen g q
 

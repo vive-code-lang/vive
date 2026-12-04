@@ -165,12 +165,12 @@ private def stageReturn (destinations : List String) (values : List Expr) :
         let saved ← hold e n (edits > 0)
         staged := staged.push (n,saved)
         continue
-    let ty := (← placeType n).getD "word"
-    if destinations.length == 1 || isBorrowedPlace (ty.splitOn "@").head! then
+    let slot := (← get).calls.resultPlace ((← placeType n).getD "word")
+    if destinations.length == 1 || slot.direct then
       expressionTo n e
       staged := staged.push (n,n)
     else
-      let tmp ← freshSlot (callPlaceType ty id)
+      let tmp ← freshSlot slot.ty
       expressionTo tmp e
       staged := staged.push (n,tmp)
   return staged

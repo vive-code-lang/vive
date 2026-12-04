@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Service.Worker.Guarantees
 import Vive.Compiler.Service.Worker.Targets.Creation
+import Vive.Compiler.Service.Worker.Targets.Transactions
 import Vive.Compiler.ProofReport
 
 /-! Report the common guarantee of the label and effect executions
@@ -94,6 +95,14 @@ private def defaultOnly (cert : Orders c) (why : String) :=
 private def allProfiles (proof : Family c) :=
   let label := Family.strength proof .label
   let effect := Family.strength proof .effect
+  let recorded := Family.transactionHistory proof
+  let txn := if recorded then
+      (["Vive.Compiler.Service.Worker.Targets.Family.transaction","Vive.Compiler.Service.Worker.Transaction.Certificate.records",
+        "Vive.Compiler.Service.Worker.Transaction.Certificate.header","Vive.C.Service.Body.Scheduling.Transactions.Ledger.separated",
+        "Vive.C.Service.Body.Scheduling.Transactions.Ledger.retired"],
+       ["At each native effect prefix there is at most one delivered transaction submission and one finish or abort receipt. The receipt agrees with the application count",
+        "Only one arm of each parallel site accesses the mutable transaction globals. Replaying the marked calls in a certified transaction.h reproduces the application count and stamped receipt"])
+    else ([],[])
   let observed := Family.startup proof true
   let ordinary := Family.startup proof false
   let starts := creations observed ordinary
@@ -105,14 +114,15 @@ private def allProfiles (proof : Family c) :=
         "At most one acquisition is blocked on the publication condition. The sole unlocked publication read follows the signal and a successful acquire on its own worker"])
     else ([],[])
   let names := lemmaNames ++ ["Vive.Compiler.Service.Worker.Targets.Family.invocation",
-    "Vive.Compiler.Service.Worker.Targets.Family.offers","Vive.Compiler.Service.Worker.Targets.Family.joined"] ++ lemmas ++ protection.1 ++ starts.1
-  let claims := observations ++ ["In ordinary mode the process returns status 0 on success and 1 on ordinary refusal"] ++ extra ++ protection.2 ++ starts.2
+    "Vive.Compiler.Service.Worker.Targets.Family.offers","Vive.Compiler.Service.Worker.Targets.Family.joined"] ++ lemmas ++ protection.1 ++ starts.1 ++ txn.1
+  let claims := observations ++ ["In ordinary mode the process returns status 0 on success and 1 on ordinary refusal"] ++ extra ++ protection.2 ++ starts.2 ++ txn.2
   let scope := ["Every combination of VIVE_OBSERVE enabled or disabled, optimization off or for speed or size, and word helpers portable, native order only or native with byte swap",
     "The label scheduler steps whole labels and scope transitions. The effect scheduler can select another worker on queued activation, each prefix operation and the final transfer. Schedule fields summarize the common guarantee across all target profiles",
     "Launch, pending and fault profile counts describe the observed portable label execution"] ++ allocationScope
   let report := counts (proved names claims scope) (proof {}).order
   let report := scheduleFields report false label (Family.bound proof .label)
   let report := scheduleFields report true effect (Family.bound proof .effect)
+  let report := if recorded then withField report "transactionHistory" (encode true) else report
   let report := withField report "observedPthreadCreation" (encode observed.name)
   let report := withField report "ordinaryPthreadCreation" (encode ordinary.name)
   withField report "targetProfiles" (encode C.Service.Profile.all.length)

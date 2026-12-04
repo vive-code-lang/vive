@@ -47,20 +47,8 @@ private theorem Emit.safe (proof_ : Emit rs todo done out) (prior : Safe rs done
     obtain ⟨rest_,all⟩ := tail (List.forall_mem_append.mpr ⟨inside,List.forall_mem_singleton.mpr node⟩)
     exact ⟨List.forall_mem_cons.mpr ⟨node,rest_⟩,all⟩
 
-private theorem unequal {r : α → α → Prop} (acc : Acc r x) (back : r x x) : False := by
-  induction acc with | intro x _ ih => exact ih x back back
-
-theorem Accessible.acyclic (a : Accessible rs x) (back : Path (dependencies rs) x x) : False := by
-  have reachable : Acc (fun y x => Path (dependencies rs) x y) x := by
-    clear back
-    induction a with
-    | intro x _ ih =>
-      refine .intro _ ?_
-      intro y h
-      induction h with
-      | edge e => exact ih _ e
-      | step _ e h => exact h.inv (.edge e)
-  exact unequal reachable back
+theorem Accessible.acyclic (a : Accessible rs x) (back : Path (dependencies rs) x x) : False :=
+  Vive.Analysis.Postorder.acyclic a back
 
 private theorem Emit.visit (e : Emit rs todo done out) (accessible : Safe rs todo)
     (ancestor : ∀ x ∈ path, ∀ y ∈ todo, Path (dependencies rs) x y) :

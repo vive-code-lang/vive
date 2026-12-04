@@ -13,7 +13,7 @@ import ViveProofs.Renderer.Views.Scan.Order
 import ViveProofs.Renderer.Views.Forever
 import ViveProofs.Renderer.Views.Document
 import ViveProofs.Renderer.Views.Providers.Arithmetic
-import ViveProofs.Renderer.Views.Region.Equivalent
+import ViveProofs.Renderer.Views.Region.Linked
 import ViveProofs.Renderer.Views.Services.UTF8
 import ViveProofs.Renderer.Views.Services.Edits
 import ViveProofs.Renderer.Views.Services.Comparison
@@ -153,7 +153,13 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     A modular affine recurrence identifies the precise byte offset
     at each [reached access](Views/Ordinal/Access.lean), and the
     span check bounds the complete field. An early exit ends the
-    captured path. Each re-entry captures fresh operands.
+    captured path. Each re-entry captures fresh operands. For a
+    [loop with private C objects](Views/Iteration/Opening.lean),
+    the proof tracks its lap, bound and cached words through
+    nested calls and increments. The [clock test](Views/Iteration/Clock.lean)
+    has the source comparison’s exact polarity. Each private
+    [reload](Views/Iteration/Reload.lean) equals the ordinary word
+    or byte offset it replaces, including modular arithmetic.
 
     [Speculative scans](Views/Lanes/Execution.lean) read a capped
     group of bytes and test predicates over each byte. The capacity
@@ -161,6 +167,12 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     predicate. A committed group replays exactly the physical scalar
     path, including its private last-byte and cursor assignments.
     A failed group resumes at the scalar head with its entry slots.
+    [Reduction arithmetic](Views/Lanes/Arithmetic.lean) interprets
+    each partial update with the C integer promotions and assignment
+    conversion. XOR stays within one byte. Summing into a 16- or
+    32-bit partial preserves every carry when the maximum group
+    length times 255 fits the destination. A 64-bit accumulator
+    wraps at the source word modulus.
 
     [Loop motion](Views/Group/Motion.lean) follows the private word
     declarations of each physical traversal. A batch establishes

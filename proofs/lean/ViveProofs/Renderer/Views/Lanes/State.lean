@@ -44,6 +44,12 @@ structure At (k : Shape w p) (s : Slots) (data : Descriptor) (pos bound : UInt64
   start : readWord s k.pos.cursor = some pos
   stop : limit w.vars s p.range.limit = some bound
   region : readView s k.pos.source = some data
+  total : ∀ dst, p.target = some dst → (readWord s k.acc).isSome
+
+theorem ready (k : Shape w p) (selected : p.target = some dst) :
+    word? w.vars dst = some k.acc ∧ k.acc ≠ k.pos.cursor ∧ k.acc ≠ k.pos.source ∧ k.acc ≠ k.pos.last ∧
+      p.range.limit.away w.vars k.acc := by
+  simpa [validTarget,selected] using k.ready
 
 variable (h : At k s a i end_)
 include h
@@ -61,21 +67,20 @@ theorem At.descriptor : getView w.vars s p.range.source = some a := by
 
 theorem At.keep (x) : At k (temp k s x) a i end_ := by
   obtain ⟨_,_,_,_,foot,sep,ap⟩ := k.valid
-  refine ⟨by simpa [temp,slot] using h.extent,?_,?_,?_⟩
+  refine ⟨by simpa [temp,slot] using h.extent,?_,?_,?_,?_⟩
   · simpa [temp,slot,readWord,Ne.symm sep] using h.start
   · rw [temp,fixed ap (.inr rfl)]; exact h.stop
   · simpa [temp,slot,readView,Ne.symm foot] using h.region
+  · intro dst sel; simpa [temp,slot,readWord,Ne.symm (ready k sel).2.2.2.1] using h.total dst sel
 
 theorem At.increment (j) : At k (slot s k.pos.cursor j) a j end_ := by
   obtain ⟨_,_,_,foot,_,_,ap⟩ := k.valid
-  refine ⟨by simpa [slot] using h.extent,by simp [slot,readWord,h.idx],?_,?_⟩
+  refine ⟨by simpa [slot] using h.extent,by simp [slot,readWord,h.idx],?_,?_,?_⟩
   · rw [fixed ap (.inl rfl)]; exact h.stop
   · simpa [slot,readView,Ne.symm foot] using h.region
+  · intro dst sel; simpa [slot,readWord,Ne.symm (ready k sel).2.1] using h.total dst sel
 
 theorem At.wrote (x j) : At k (written k s x j) a j end_ := (h.keep x).increment j
-
-theorem At.commit (x j) : p.commit w.vars s j x = some (written k s x j) := by
-  simp [Plan.commit,Paint.storeSlot k.valid.2.1 h.ix,Paint.storeSlot k.valid.1 (h.keep x).idx]
 
 theorem At.replaced (b x j t) : written k (written k s b j) x t = written k s x t := by
   have neq : k.pos.cursor ≠ k.pos.last := k.valid.2.2.2.2.2.1

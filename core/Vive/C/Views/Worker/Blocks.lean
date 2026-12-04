@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Route
-import Vive.C.Views.Preheader.Parser
+import Vive.C.Views.Iteration.Parser
 import Vive.C.Views.Relocate.Projection
 import Vive.C.Views.Copy.Syntax
 import Vive.C.Views.Mapping.Parser
@@ -29,6 +29,8 @@ inductive Block where
   | fill (p : Paint.Plan)
   | counted (t : Counted.Loop)
   | tiled (s : Tiling.Strip)
+  | opening (o : Iteration.Opening)
+  | increment (i : Iteration.Increment)
   | preheader (p : Preheader.Dispatch)
   | capacity (c : Capacity)
   | relocate (p : Relocate.Plan)
@@ -204,6 +206,36 @@ def region (label : String) : Tokens → Option (List (String × Block) × Token
 
 end Motion
 
+namespace Iteration
+
+private def expression (names : List String) : Expr → Expr
+  | x@(.load (.outer (.name k))) => (names.idxOf? k).elim x Views.Iteration.place
+  | x => x
+
+private def bind_ (names : List String) : Block → Block
+  | .assign p x l => .assign p (expression names x) l
+  | .packed t => .packed {t with index := expression names t.index}
+  | .byte check t => .byte check {t with index := expression names t.index}
+  | b => b
+
+private def inside (t : Views.Iteration.Body Block) (label : String) (b : Block) : Option (String × Block) := do
+  if label == t.init.gate.yes then
+    let .jump target := b | none
+    return (label,.branch Views.Iteration.clock target t.exit)
+  if let .jump dst := b then
+    if dst == t.next then return (label,.increment ⟨Views.Iteration.steps t.init.locals,t.init.gate.yes⟩)
+  return (label,bind_ (Views.Iteration.names t.init.locals) b)
+
+def region (label : String) : Tokens → Option (List (String × Block) × Tokens)
+  | ts@(.symbol "{" :: .name "uint64_t" :: _) => do
+    let (body,rest) ← Views.Iteration.parse labeled ts
+    if (Counted.Loop.parse ts).isSome then none
+    else
+      let rows ← body.rows.mapM fun (l,b) => inside body l b
+      return ((label,.opening body.init)::rows,rest)
+  | _ => none
+end Iteration
+
 namespace Forever
 
 def skip (ts : Tokens) := unlabeled ts.length ts
@@ -226,7 +258,7 @@ def rows : Nat → List String → Tokens → Option (List (String × Block))
   | n+1,_::outer,.symbol "}" :: rest => rows n outer (skip rest)
   | n+1,scope,.name l :: .symbol ":" :: ts => do
     guard (Scalar.Lexer.identifier l)
-    match Motion.region l ts with
+    match Motion.region l ts <|> Iteration.region l ts with
     | some (region,tail) => return region ++ (← rows n scope (skip tail))
     | none =>
       match Scalar.Parser.loopHeader? ts with
@@ -310,7 +342,7 @@ def Numeric.form : Block → Option Floating.Fragment
 def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.Host := Packed.portable) : Option Status := do
   match b with
   | .gate t => return .running ⟨← t.choose (lookup vars s),s,m⟩
-  | .lanes _ | .scan _ | .copying _ | .mapping _ | .fill _ | .capacity _ | .preheader _ | .relocate _ | .memmove _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
+  | .lanes _ | .scan _ | .copying _ | .mapping _ | .fill _ | .capacity _ | .preheader _ | .opening _ | .increment _ | .relocate _ | .memmove _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
   | .borrow dst src l => return .running ⟨l,← capture vars s dst src,m⟩

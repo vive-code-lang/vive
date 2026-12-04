@@ -8,15 +8,6 @@ import Vive.Compiler.Correspondence.Framed.Phrases
 namespace Vive.Compiler.Correspondence.Framed.Windows
 open Surface.Frame (CallOperand)
 
-structure Coordinate where
-  expr : Surface.Expr
-  scope : PlaceScope
-  value : String
-  saved : String
-  first : String
-  ready : String
-  copied : String
-
 inductive Row where
   | place (name : String)
   | window (parent : String) (start count : Coordinate)

@@ -200,9 +200,12 @@ codes Event c VIVE_CODES_EVENT
   Stop=0xff
 end
 
+fn event_count() -> count:word = Event.len
 fn known tag:word -> yes:word = tag in Event::*
 fn boundary tag:word -> yes:word = tag in Event::[Start, Stop]
 ```
+
+`Event.len` is the word literal 4. It counts all members even if the tags have gaps or a member is named `count`. It also works on projected and imported code families. A local value named `Event` keeps its usual field or length access.
 
 `known` accepts 32, 33, 34 and 255. `boundary` accepts only 32 and 255. Each C macro row and each successful name lookup returns the assigned value. For sparse codes, a string table in declaration order cannot be indexed by that value.
 
@@ -517,6 +520,23 @@ the entire call. Read-only regions may overlap each other. On entry
 the wrapper checks the array and its regions against every writable
 argument and output. A zero-length region can have a null pointer.
 Byte accesses still check the selected region's length.
+
+For a table of native objects, include the standard module `byte_views`.
+Once the host supplies the regions, one expression borrows the selected
+region without an element count or copy.
+
+```vive
+record Entry repr C key:word active:bool derive copy forget
+
+fn read_key(parts:slice<bytes>, i j:word) -> key:word
+  rows = byte_view<Entry>(parts[i])?
+  row = rows[j]
+  return row.key
+```
+
+The region must start at an aligned address and contain a whole number of
+entries. The read checks the selected entry’s fields. The descriptor table and
+its nonempty regions must remain live and immutable during the call.
 
 A function-like macro routes `vive_scale(x, &result)` to a private
 `static inline` implementation. The host compiler decides whether to inline

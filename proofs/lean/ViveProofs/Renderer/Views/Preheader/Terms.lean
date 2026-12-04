@@ -42,6 +42,10 @@ theorem valueOf (h : Term f pc counts.isSome e) : ∃ x, WordVal (context f cs c
     obtain ⟨d,_,val,_⟩ := presentView typed cur read
     have ptr := viewPos pos val
     exact ⟨d.len,retained (sizeField ptr) (by simp)⟩
+  | shift _ k ih =>
+    obtain ⟨x,a⟩ := ih
+    have e : WordVal (context f cs counts) (.literal .u64 k.toNat) k := eval_literal (word_range k)
+    exact ⟨_,(eval_binary .shl a (Words.eval_masked e)).trans (Words.shl x k)⟩
   | div _ k nz ih =>
     obtain ⟨x,a⟩ := ih
     have e : WordVal (context f cs counts) (.literal .u64 k.toNat) k := eval_literal (word_range k)
