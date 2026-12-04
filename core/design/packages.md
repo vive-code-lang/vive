@@ -223,15 +223,37 @@ immutable byte spelling. In `static for field in [low, high]`, the call
 order. Only the second argument reads the field value. The spelling must
 name a visible field even when the record comes from an archive.
 
-Inside a procedure, a static loop can visit the names of a visible code family in declaration order. The loop below expands into a direct call for each color, even when the codes are sparse.
+### Generate declarations and calls from the same rows
 
-```text
+Write the member list once. A declaration loop can specialize a worker
+for each member. A loop inside a procedure can generate the matching
+calls from that same list.
+
+```vive
+codes Color
+  Red Green Blue
+end
+
 static for name in Color
-  if tag == Color::name
-    return shade_{name}(sample)?
+  private fn shade_{name}(sample:word) -> rgb:word = (sample & 255) << (8 * Color::{name})
+
+fn shade(tag sample:word) -> rgb:word
+  static for name in Color
+    if tag == Color::name
+      return shade_{name}(sample)?
+  fail
 ```
 
-The first row selects `shade_Red` for `Color::Red`. Use braces for part of a name, as in `Color::Dark{name}`. A nested row can also take a qualified code from an outer row. Use a list such as `[Red, Blue]` for a subset. Top-level static loops require a list.
+For `Green`, the worker shifts the low eight bits of the sample left by
+eight. Both loops expand in declaration order. A literal list such as
+`[Red, Blue]` selects a subset. Use braces to insert part of a name,
+as in `Color::Dark{name}`.
+
+The top-level loop reads a family defined earlier in the same file.
+It can use a derived family, bind its columns as a tuple, and generate
+declarations with their own arithmetic mode. After the loop, the
+original mode resumes. A loop inside a procedure also sees imported
+families. See [tuple iteration](#attach-attributes-to-named-codes).
 
 The optional trailing `lookup read_color` defines a public `fn read_color name:bytes -> tag:word` in the current namespace. It compares the complete spelling, including case, and refuses on a miss. Three byte probes select a range of names for binary search. Only declarations requesting lookup generate the private tables and [search procedure](../std/code_lookup.vive). Each generated table must fit Core's 65,536-element limit.
 

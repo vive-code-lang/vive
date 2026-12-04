@@ -22,7 +22,7 @@ structure State where
   books : CodeProjection.Prefix := {}
 
 inductive Kind where
-  | hidden | lookup | project | definition | instance_ | selection | literal
+  | hidden | lookup | project | definition | instance_ | selection | iteration | literal
   deriving BEq, DecidableEq
 
 def classify (masked : Bool) (line : String) : Kind :=
@@ -32,7 +32,7 @@ def classify (masked : Bool) (line : String) : Kind :=
   else if Source.staticCodes row then .project
   else if FamilyDirective.defines row then .definition
   else if FamilyDirective.starts row "instantiate" then .instance_
-  else if FamilyDirective.selection row then .selection
+  else if FamilyDirective.selection row then if StaticBlock.byName line then .iteration else .selection
   else .literal
 
 def original (line : Nat) (text : String) : ExpandedRow := ⟨text,{number:=line}⟩
@@ -54,6 +54,13 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (fam
   | .instance_ =>
     let use ← DeclarationFamily.application path line first families
     return ⟨first,← FamilyOutput.named use first out,true,s.books⟩
+  | .iteration =>
+    let books ← s.books.advance path out.rows
+    let family ← CodeProjection.select books.codes path (original first line) {}
+    let body ← FamilyBody.read path lines first
+    let rows ← FamilyOutput.instances path families hidden.contains ⟨family,body⟩ {} {arithmetic:=out.arithmetic}
+    let restored := rows.selectMode first out.arithmetic
+    return ⟨body.stop,{restored with rows := out.rows ++ restored.rows},true,books⟩
   | .selection =>
     let b ← StaticBlock.read path lines s.pos
     return ⟨b.body.stop,← FamilyOutput.dispatch path families hidden.contains b out,true,s.books⟩

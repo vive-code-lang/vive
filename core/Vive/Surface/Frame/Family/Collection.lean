@@ -7,6 +7,13 @@ import Vive.Analysis.ResultOrder
     through its direct imports. A definition retains its source
     body and the arithmetic mode in effect at its header. -/
 namespace Vive.Surface.Frame
+/-- A named selection ends with `in` and an identifier. A literal table ends in
+    a closing bracket or opens a multiline list. Ignore trailing trivia. -/
+def StaticBlock.byName (line : String) : Bool :=
+  match lexFrame "" line 1 with
+  | .ok ts => ts[ts.size-3]?.any (·.text == "in") && ts[ts.size-2]?.any (Identifier.valid ·.text)
+  | .error _ => false
+
 namespace Collection
 open scoped Vive.Analysis.ResultOrder
 
@@ -32,7 +39,9 @@ def publish (path : String) (lines : Array String) (statements : Bool) (s : Stat
 def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : State) : Except String State := do
   if hidden.contains (s.pos+1) then return {s with pos:=s.pos+1}
   let row := lines[s.pos]!.toSubstring
-  if FamilyDirective.selection row then
+  -- Named selections restore the incoming mode and require only their
+  -- emitted prefix, which is available in the declaration pass.
+  if FamilyDirective.selection row && !StaticBlock.byName lines[s.pos]! then
     let block ← StaticBlock.read path lines s.pos
     return {s with pos := block.body.stop, arithmetic := block.arithmetic?.getD s.arithmetic}
   if FamilyDirective.defines row then

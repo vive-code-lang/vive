@@ -19,6 +19,7 @@ inductive Cause where
   | hidden
   | lookup (generated : List String)
   | project
+  | iteration
   | definition
   | instance_ (use : Use)
   | selection (block : StaticBlock)
@@ -66,6 +67,14 @@ inductive Step (path : String) (lines : Array String) (mask : Nat → Prop) (fs 
       (call : Declared.Document (Declared.UseSpec fs false) path lines[s.pos]! (s.pos+1) u)
       (emit : Output.Named u (s.pos+1) s.output.arithmetic rows) (state : Output.Flow s.output rows b) :
       Step path lines mask fs s ⟨s.pos,s.pos+1,.instance_ u,rows⟩ ⟨s.pos+1,b,true,s.books⟩
+  | iteration (at_ : route mask lines s.pos = .iteration)
+      (indexed : s.books.advance path s.output.rows = .ok books)
+      (family : Projection.Selected books.codes path (copy lines s.pos) {} f)
+      (body : Body lines (s.pos+1) part)
+      (made : Composed.Built path fs (masked mask) ⟨f,part⟩ s.output.arithmetic buf) :
+      Step path lines mask fs s ⟨s.pos,part.stop,.iteration,(buf.selectMode (s.pos+1) s.output.arithmetic).rows.toList⟩
+        ⟨part.stop,(let done := buf.selectMode (s.pos+1) s.output.arithmetic
+          {done with rows := s.output.rows ++ done.rows}),true,books⟩
   | selection (at_ : route mask lines s.pos = .selection)
       (block : Block path lines s.pos b) (plain : ¬ Composed.Needed (masked mask) b)
       (emit : Output.Selection path b rows) (state : Output.Flow s.output rows buf) :
@@ -90,7 +99,7 @@ theorem Step.span (h : Step path lines mask fs s e t) : e.first = s.pos ∧ e.st
 theorem Step.written (h : Step path lines mask fs s e t) :
     t.output.rows.toList = s.output.rows.toList ++ e.rows := by
   cases h with
-  | hidden | lookup | project | definition | instances => simp [append]
+  | hidden | lookup | project | iteration | definition | instances => simp [append]
   | instance_ _ _ _ flow | selection _ _ _ _ flow | literal _ flow => exact flow.1
 
 theorem Step.expanded (h : Step path lines mask fs s e t) : t.expanded = (s.expanded || e.cause.changed) := by
@@ -100,6 +109,7 @@ theorem Step.forward (h : Step path lines mask fs s e t) (live : s.pos < lines.s
     s.pos < t.pos ∧ t.pos ≤ lines.size := by
   cases h with
   | selection _ block | instances _ block => obtain ⟨_,_,_⟩ := block.bounds live; dsimp only; omega
+  | iteration _ _ _ body _ => obtain ⟨_,_,_⟩ := body.bounds; dsimp only; omega
   | @project group _ _ => exact group.progress
   | definition _ extent =>
     have := extent.order
