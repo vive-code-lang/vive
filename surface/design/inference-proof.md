@@ -932,6 +932,34 @@ the signature table and every source report by declaration.
 [Restored frontend](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Rows/Frontend.lean) ·
 [Permutation](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Rows/Order.lean)
 
+### Numeric conversion operands
+
+`Bodies.Conversions.infer_iff` characterizes the result of the complete
+value reader and constraint solver for the ordinary expression grammar with
+numeric conversions. A call head selects either a copyable monomorphic
+procedure or a declared numeric target. Both kinds of call can occur at
+arbitrary depth, including inside logical operands and procedure arguments.
+`infer_ascribed_iff` includes a written result type. The initial context
+has a valid ordinary solver state, allocated procedure slots and a fresh
+body. Each procedure call shares its declaration's input and result types.
+
+The independent lexical judgment `Value` records a pair of types for each
+conversion, in evaluation order. In `N(e)` the expression has type `N`,
+and the operand contributes its own type and a numeric requirement. An
+operand with one type across **all** raw ground typings keeps that type.
+At each remaining position `Selects` requires the operand type to equal
+its conversion target. The reader succeeds precisely when this selected
+family has a single result and demand list, and every demand is permitted.
+`unique` shows that any selected typings agree on every converted operand.
+`rejects` covers two differently targeted conversions whose shared input
+varies across the raw typings.
+
+`Records.interprets` connects the actual partial list of defaults to the
+full source list. `Issued.alternatives` identifies the raw lexical hint
+vectors with the images of the equality solver's models.
+`Issued.extends_` realizes each selected source derivation in a model after
+defaulting, retaining the assignment to the initial cells.
+
 ### Written public signatures
 
 `Persistence.Written.checkPrepared_row` covers each emitted
