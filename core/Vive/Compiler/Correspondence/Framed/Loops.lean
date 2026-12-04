@@ -11,6 +11,7 @@ open Surface (Expr Site Token Parse)
 inductive Item where
   | index
   | view (op base : String)
+  | indexed (item : Token) (source : Expr)
   | table (name offsets row : String)
 
 structure Extent where
@@ -44,14 +45,34 @@ private def table (site : Site) (key : String) (index : Expr) : Read Extent := d
   effect site "call" [offsets, stop] .propagate
   return ⟨first, stop, .table key offsets row⟩
 
-private def Sequence.bounds (site : Site) : Sequence → Read Extent
+private def indexed (site : Site) (cursor item : Token) (source : Expr) : Read Extent := do
+  let s := source.site
+  let len := s.token "len"
+  let mut n := Expr.field source len
+  let mut k := Expr.name cursor
+  if let .field root name := source then
+    if let .ok layout := Core.ByteLayout.parse name.text then
+      let (place,path) ← address source
+      if (← typeOf (".".intercalate (place :: path))).isNone then
+        let bytes := Expr.literal s layout.bytes
+        n := .binary (s.token "/") (.field root len) bytes
+        k := .binary (s.token "*") k bytes
+  let loop ← endpoints (.literal site 0) n
+  return {loop with item := .indexed item (.index source s k)}
+
+private def Sequence.bounds (site : Site) (cursor : Token) : Sequence → Read Extent
   | .range lo hi => endpoints lo hi
   | .view src => Framed.view site src
+  | .indexed item src => Framed.indexed site cursor item src
   | .table name idx => Framed.table site name idx
 
 private def Item.deliver (item : Item) (site : Site) (dst index : String) : Read Unit := do
   match item with
   | .index => effect site "set" [dst, index]
+  | .indexed name read_ =>
+    effect site "set" [dst, index]
+    let target ← introduce name.text (← typeFor read_)
+    discard <| value read_ (some target)
   | .view op base => effect site (op ++ ".load") [dst, base, index] .propagate
   | .table key _ _ =>
     effect site "set" [dst, index]
@@ -68,7 +89,7 @@ private def Extent.describe (e : Extent) (binder : Token) (visible i test delive
    body := match e.item with | .table .. => none | _ => some deliver
    tables := match e.item with | .table key offsets _ => some (offsets, key) | _ => none
    item := some <| match e.item with
-     | .index | .table .. => .index visible
+     | .index | .indexed .. | .table .. => .index visible
      | .view "span" base => .word visible base
      | .view _ base => .byte visible base}
 
@@ -77,7 +98,7 @@ def each (site : Site) (header : Phrase) (body : Read Unit) : Read Unit := do
   match h : rangeHead parser header with
   | .error reason => throw reason
   | .ok (binder, source) =>
-    let extent ← source.bounds site
+    let extent ← source.bounds site binder
     nested do
       let visible ← introduce binder.text "word"
       let i ← if extent.item matches .table .. then pure extent.first else temporary

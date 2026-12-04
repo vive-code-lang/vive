@@ -10,6 +10,7 @@ open Surface (Expr Token Parse)
 inductive Sequence where
   | range (first stop : Expr)
   | view (source : Expr)
+  | indexed (item : Token) (source : Expr)
   | table (name : String) (index : Expr)
 
 def Sequence.parse : Parse Sequence := do
@@ -21,28 +22,52 @@ def Sequence.parse : Parse Sequence := do
 
 def binderToken (p : Part) : Token := {p.val with text := Surface.Frame.symbolText p.val}
 
+private def remaining (ctx : SyntaxContext) (after_ : Phrase) : Core.Result Sequence :=
+  match after_ with
+  | marker :: tail =>
+    if marker.val.text = "in" then Phrase.read ctx tail Sequence.parse else
+    match tail with
+    | item :: key :: rest =>
+      if marker.val.text = "," ∧ key.val.text = "in" then do
+        return .indexed (binderToken item) (← Phrase.read ctx rest Surface.expression)
+      else throw "expected ',' and 'in' around the second range binder"
+    | _ => throw "expected 'in' after the range binder"
+  | [] => throw "expected a traversal source"
+
 def rangeHead (ctx : SyntaxContext) (header : Phrase) : Core.Result (Token × Sequence) := do
-  let key :: marker :: tail := header | throw "expected a traversal header"
-  if marker.val.text = "in" then
-    return (binderToken key, ← Phrase.read ctx tail Sequence.parse)
-  throw "expected 'in' after the range binder"
+  let key :: tail := header | throw "expected a traversal header"
+  return (binderToken key, ← remaining ctx tail)
+
+inductive SourceShape (ctx : SyntaxContext) : Phrase → Sequence → Prop
+  | single (hi : marker.val.text = "in") (read_ : Phrase.read ctx tail Sequence.parse = .ok source) :
+      SourceShape ctx (marker::tail) source
+  | indexed (sep : comma.val.text = ",") (hi : marker.val.text = "in")
+      (read_ : Phrase.read ctx tail Surface.expression = .ok source) :
+      SourceShape ctx (comma::item::marker::tail) (.indexed (binderToken item) source)
+
+private theorem remaining_shape (read_ : remaining ctx terms = .ok source) : SourceShape ctx terms source := by
+  unfold remaining at read_
+  split at read_
+  · split at read_
+    · exact .single (by assumption) read_
+    · split at read_
+      · split at read_
+        · rename_i valid
+          obtain ⟨v,parsed,eq⟩ := Core.Result.bind_ok read_
+          cases eq
+          exact .indexed valid.1 valid.2 parsed
+        · contradiction
+      · contradiction
+  · contradiction
 
 theorem rangeHead_written (run : rangeHead ctx header = .ok (binder, source)) :
-    ∃ key marker tail, header = key :: marker :: tail ∧ marker.val.text = "in" ∧
-      binderToken key = binder ∧ Phrase.read ctx tail Sequence.parse = .ok source := by
+    ∃ key tail, header = key :: tail ∧ binderToken key = binder ∧ SourceShape ctx tail source := by
   cases header with
   | nil => contradiction
   | cons a xs =>
-    cases xs with
-    | nil => contradiction
-    | cons b ys =>
-      simp only [rangeHead] at run
-      split at run
-      · rename_i marker
-        obtain ⟨seq, chosen, eq⟩ := Core.Result.bind_ok run
-        cases eq
-        exact ⟨a, b, ys, rfl, marker, rfl, chosen⟩
-      · contradiction
+    obtain ⟨v,parsed,eq⟩ := Core.Result.bind_ok run
+    cases eq
+    exact ⟨_,_,rfl,rfl,remaining_shape parsed⟩
 
 structure RangeSite where
   header : Phrase
@@ -52,3 +77,4 @@ structure RangeSite where
   parses : rangeHead parser header = .ok (count.binder, source)
 
 end Vive.Compiler.Correspondence.Framed
+

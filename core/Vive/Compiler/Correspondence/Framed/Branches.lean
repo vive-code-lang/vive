@@ -5,12 +5,41 @@ import Vive.Compiler.Correspondence.Framed.Values
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr)
 
+private def issue (callee : Callee) (site : Surface.Site) (given : List Input) (edge : Core.Check.Continuation) : Read Unit := do
+  let args ← callee.evaluate given
+  let first ← checkpoint site
+  let row := args.val.inputs.map fun x => x.bounds?.getD x.actual
+  effect site "call" (callee.target.text :: row) edge
+  let last ← checkpoint site
+  let results := CallOutputs.mk [] last last
+  let plan := InvocationPlan.mk callee.written (callee.symbol (← read)) callee.signature.frame args.val results none first last
+  modify fun s => {s with program := {s.program with calls := s.program.calls.push plan}}
+
+/-- A call that names a typed slice gives the worker a locally opened
+    descriptor. Its supplied coordinates and grant belong to the
+    positional invocation, including when the caller tests its exit. -/
+def sliceCall? (site : Surface.Site) (tokens : Phrase) (op : Operation) (edge : Core.Check.Continuation) : Read Bool := do
+  if op.windows?.isNone || !(op.policy matches .infer) then return false
+  let scope ← syntaxContext
+  unless scope.logical do return false
+  let .ok expr := tokens.read scope Surface.expression | return false
+  let some (token,terms) := invocation expr | return false
+  let some callee ← callee? token | return false
+  let formals := callee.signature.frame.formals
+  let calls := (← read).calls
+  let typed := formals.any (fun f => (calls.storageType? (f.type.getD "")) matches some (.slice _))
+  unless typed && formals.all (·.live) do return false
+  issue callee site (terms.toList.map (fun e => (term e).toInput)) edge
+  return true
+
 def condition (tokens : Phrase) (yes no : String) : Read Unit := do
   let ctx ← syntaxContext
   if let t :: tail := tokens then
     if t.val.text == "try" then
       match ← liftM (Statement.parse ctx tail) with
-      | .operation op (.edge .next) => return ← perform t.val.toSite op (.branch yes no)
+      | .operation op (.edge .next) =>
+        if ← sliceCall? t.val.toSite tail op (.branch yes no) then return
+        return ← perform t.val.toSite op (.branch yes no)
       | .join left right (.group (.edge .next)) =>
         return ← joined t.val.toSite left right (.group (.edge (.branch yes no)))
       | _ => throw "expected a tested operation"
