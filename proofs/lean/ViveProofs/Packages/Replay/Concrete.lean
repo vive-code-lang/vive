@@ -44,12 +44,24 @@ theorem marked {named : Names} (within : Within (named.map Prod.fst) reads) : ma
   have n := within i (List.mem_map.mpr ⟨(i,s),member,rfl⟩)
   simp only [h.excludes n]
 
+theorem concurrent {named : Names} (within : Within (named.map Prod.fst) reads) :
+    KeyLower.concurrent p named = KeyLower.concurrent q named := by
+  unfold KeyLower.concurrent
+  apply Bool.eq_iff_iff.mpr
+  simp only [List.any_eq_true]
+  have eq (x : ProcInstance × String) (mem : x ∈ named) :=
+    h.find (within x.1 (List.mem_map.mpr ⟨x,mem,rfl⟩))
+  constructor <;> rintro ⟨⟨i,s⟩,mem,ok⟩ <;> refine ⟨(i,s),mem,?_⟩
+  · rwa [←eq (i,s) mem]
+  · rwa [eq (i,s) mem]
+
 theorem names {named : Names} (cover : Instances.Covers p roots (named.map Prod.fst)) (within : Within (named.map Prod.fst) reads) (nameAt : Nat → String)
     (key : Keys.Kind → Ty → String) :
     named.mapM (fun (i,s) => KeyLower.clone p named nameAt i s key) =
       named.mapM (fun (i,s) => KeyLower.clone q named nameAt i s key) := by
   apply mapM_same
   rintro ⟨i,s⟩ member
+  rw [←h.concurrent within]
   exact h.clone cover within (List.mem_map.mpr ⟨(i,s),member,rfl⟩)
 
 theorem image (cover : Instances.Covers p roots all) (within : Within all reads) : ConcreteImage.build p entry all req = ConcreteImage.build q entry all req := by
