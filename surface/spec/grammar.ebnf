@@ -43,7 +43,7 @@ code-member = code-name, [ "=", INT ] ;
 code-name = IDENT | reserved-word ;
 code-value = code-name, ":", ":", ( code-name | family-name ) ;
 code-number = INT | code-value ;
-code-set = code-name, ":", ":", "*" ;
+code-set = code-name, ":", ":", ( "*" | "[", [ code-name, { ",", code-name } ], "]" ) ;
 code-attributes = "columns", code-column, { code-column }, NEWLINE, code-entries
                 | INDENT, code-attributes, DEDENT ;
 code-column = code-name, ":", ( "u8" | "u16" | "u32" | "u64" | "f32" | "f64" | "bytes" ) ;

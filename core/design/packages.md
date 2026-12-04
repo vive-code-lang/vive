@@ -159,9 +159,10 @@ codes Event c VIVE_CODES_EVENT
 end
 
 fn known tag:word -> yes:word = tag in Event::*
+fn boundary tag:word -> yes:word = tag in Event::[Start, Stop]
 ```
 
-`known` accepts 32, 33, 34 and 255. Each C macro row and each successful name lookup returns the assigned value. For sparse codes, a string table in declaration order cannot be indexed by that value.
+`known` accepts 32, 33, 34 and 255. `boundary` accepts only 32 and 255. Each C macro row and each successful name lookup returns the assigned value. For sparse codes, a string table in declaration order cannot be indexed by that value.
 
 Inside a procedure, a static loop can visit the names of a visible code family in declaration order. The loop below expands into a direct call for each color, even when the codes are sparse.
 

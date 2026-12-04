@@ -285,7 +285,7 @@ instantiate Select(selected)
     command('pack', tags, cache, '-o', tmp/'tags.vpkg')
     (app/'vive.toml').write_text('[package]\nname="dispatch"\nversion="1"\n'
         '[dependencies]\ntags={artifact="../tags.vpkg"}\n[exports]\nsize="vive_size"\n'
-        'read_kind="vive_read"\nknown="vive_known"\nrank="vive_rank"\nreplay="vive_replay"\nroute="vive_route"\nsample="vive_sample"\n')
+        'read_kind="vive_read"\nknown="vive_known"\nsubset="vive_subset"\nrank="vive_rank"\nreplay="vive_replay"\nroute="vive_route"\nsample="vive_sample"\n')
     (app/'lib.vive').write_text("""family Choose(big)
   fn size tag:word -> value:word
     match tag
@@ -295,6 +295,10 @@ instantiate Select(selected)
 instantiate Choose(Kind::Large)
 fn read_kind name:bytes -> tag:word = kind_decode(name)?
 fn known tag:word -> yes:word = tag in Kind::*
+fn subset tag:word -> yes:word
+  if tag in Kind::[] || tag in Kind::[Large, ITEM, Large]
+    return 1
+  return 0
 fn rank tag:word -> position:word
   i = 0
   static for member in Kind
@@ -336,6 +340,8 @@ int main(void) {
     if (!vive_replay(&n) || n != 3334) return 1;
     if (Large != 34 || MultiwordTestCode != 65536) return 1;
     if (!vive_known(Large, &n) || !n || !vive_known(32, &n) || n) return 1;
+    if (!vive_subset(Large, &n) || !n || !vive_subset(ITEM, &n) || !n) return 1;
+    if (!vive_subset(Small, &n) || n || !vive_subset(UINT64_MAX, &n) || n) return 1;
     const unsigned char *label = (const unsigned char *)channels[1].label;
     if (!vive_route(label, 4, &n) || n != Large || n != channels[1].kind) return 1;
     if (vive_route((const uint8_t *)"Second", 6, &n) || n != Large) return 1;
@@ -357,6 +363,14 @@ int main(void) {
     for cc in ('cc', 'c++'):
         subprocess.run([cc, tmp/'use.c', tmp/'libtags.a', '-o', tmp/'use'], check=True)
         subprocess.run([tmp/'use'], check=True)
+
+    source = app/'lib.vive'
+    valid = source.read_text()
+    for invalid, error in (('Kind::[Missing]', "unknown code 'Kind::Missing'"),
+                           ('Missing::[]', "unknown code family 'Missing'")):
+        source.write_text(valid.replace('Kind::[]', invalid))
+        command('check', app, cache, error=error)
+    source.write_text(valid)
 
     getter = tags/'getter.vive'
     original = getter.read_text()
