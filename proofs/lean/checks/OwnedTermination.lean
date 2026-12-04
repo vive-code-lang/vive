@@ -39,6 +39,15 @@ run_cmd do
   let changed := method.withCode (method.code.map fun ins =>
     match ins with | .step (.stake ..) y _ => .jump y | op => op)
   if (lower changed).isSome then throwError "accepted a deque pop with every cell retained"
+  -- Append relies on the representation of both vector inputs.
+  let file := tests ++ "collections/retained-forwarders/alias/entry.vive"
+  let input ← ViveProofs.Supplied.Snapshot.load file "../../core/std/vector_transfer.vive"
+  let model ← IO.ofExcept ((Text.client (.capture input)).read "bag.append")
+  let auth ← IO.ofExcept (Models.check model "bag.append")
+  unless decide (auth.inputs = Models.Append.roles) do throwError "wrong input requirements for append"
+  let some raw := model.suppliers.findProc? ":provider:vector_append<word>" | throwError "missing vector append"
+  let skipped := raw.withCode (raw.code.set! 2 (.jump 3))
+  if (Models.Append.check model.suppliers skipped).isSome then throwError "allowed transfer without reservation"
   -- Re-entering the same source phase with identical bindings has no descent.
   let cyclic : Marked.Protocol := .enter ⟨[.literal 1],[]⟩ fun _ => .again [⟨0,.input 0⟩]
   let loop := {src.program with source := fun _ => none,operations := fun _ => some cyclic}

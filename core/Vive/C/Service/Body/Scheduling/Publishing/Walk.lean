@@ -13,28 +13,28 @@ namespace Vive.C.Service.Body.Scheduling.Publishing
 
 open Vive.Runtime.Service (RunOptions)
 
-inductive Trace (defs : Definitions) (cfg : RunOptions) (ticks : Nat → Nat) :
+inductive Trace (defs : Definitions) (cfg : RunOptions) (how : Starts) (ticks : Nat → Nat) :
     Nat → Nat → State → List Mark → State → Prop where
-  | empty : Trace defs cfg ticks i 0 s [] s
-  | done (stop_ : s.1.stopped) : Trace defs cfg ticks i (k+1) s [] s
-  | step (live : s.1.stopped = false) (first : (Scheduling.step defs (ticks i) true s).run cfg = some t)
-      (more : Trace defs cfg ticks (i+1) k t es z) :
-      Trace defs cfg ticks i (k+1) s (mark s (ticks i)::es) z
+  | empty : Trace defs cfg how ticks i 0 s [] s
+  | done (stop_ : s.1.stopped) : Trace defs cfg how ticks i (k+1) s [] s
+  | step (live : s.1.stopped = false) (first : (Scheduling.step defs (how.select (ticks i)).1 (how.select (ticks i)).2 s).run cfg = some t)
+      (more : Trace defs cfg how ticks (i+1) k t es z) :
+      Trace defs cfg how ticks i (k+1) s (mark s (how.select (ticks i)).1::es) z
 
-private theorem take_ (live : s.1.stopped = false) (first : (step defs (ticks i) true s).run cfg = some t) :
-    walk defs cfg true ticks i (k+1) s = walk defs cfg true ticks (i+1) k t := by
+private theorem take_ {how : Starts} (live : s.1.stopped = false) (first : (step defs (how.select (ticks i)).1 (how.select (ticks i)).2 s).run cfg = some t) :
+    walk defs cfg how ticks i (k+1) s = walk defs cfg how ticks (i+1) k t := by
   simp only [walk,Driver.walk,driver,live,Bool.false_eq_true,if_false,first]
 
-variable {defs : Definitions} {cfg : RunOptions} {ticks : Nat → Nat}
+variable {defs : Definitions} {cfg : RunOptions} {ticks : Nat → Nat} {how : Starts}
 
-theorem Trace.visited (trace : Trace defs cfg ticks i k s es t) : walk defs cfg true ticks i k s = some t := by
+theorem Trace.visited (trace : Trace defs cfg how ticks i k s es t) : walk defs cfg how ticks i k s = some t := by
   induction trace with
   | empty => rfl
   | done h => exact walk_stopped h
   | step live first _ ih => rw [take_ live first,ih]
 
-theorem points (ok : Resolves defs cfg true goal n s) (i k : Nat) :
-    ∃ es t, Trace defs cfg ticks i k s es t := by
+theorem points (ok : Resolves defs cfg how goal n s) (i k : Nat) :
+    ∃ es t, Trace defs cfg how ticks i k s es t := by
   induction k generalizing i s with
   | zero => exact ⟨_,_,.empty⟩
   | succ k ih =>
@@ -44,7 +44,8 @@ theorem points (ok : Resolves defs cfg true goal n s) (i k : Nat) :
       exact ⟨_,_,.step live first tail⟩
     · exact ⟨_,_,.done live⟩
 
-def Protects (defs : Definitions) (goal : Goal) := ∀ s, goal.always s → Checked defs s
+def Protects (defs : Definitions) (goal : Goal) (how : Starts := true) :=
+  ∀ s, goal.always s → ∀ i, Checked defs s (how.select i).2
 
 inductive Story : Runtime.Publication → List Mark → Runtime.Publication → Prop where
   | nil : Story s [] s
@@ -59,12 +60,12 @@ theorem Receipt.ledger (report : Receipt s es t) : Ledger t es.reverse := by sim
 
 theorem Receipt.waiters (report : Receipt s es t) : waiting t.1 ≤ 1 := report.legal.1.2
 
-theorem Trace.receipt (trace : Trace defs cfg ticks i k s es z) (ok : Resolves defs cfg true goal n s)
-    (intact : Protects defs goal) (log : Ledger s before) : Receipt s es z before := by
+theorem Trace.receipt (trace : Trace defs cfg how ticks i k s es z) (ok : Resolves defs cfg how goal n s)
+    (intact : Protects defs goal how) (log : Ledger s before) : Receipt s es z before := by
   induction trace generalizing before with
-  | empty | done => exact ⟨(intact _ ok.invariant).1,log,.nil⟩
+  | empty | done => exact ⟨(intact _ ok.invariant 0).1,log,.nil⟩
   | step live first _ ih =>
-    have follows := (intact _ ok.invariant).2 _ _ _ first
+    have follows := (intact _ ok.invariant _).2 _ _ _ first
     obtain ⟨u,seen,next⟩ := ok.tick _
     cases Option.some.inj (seen.symm.trans first)
     obtain ⟨legal,record,story⟩ := ih next (log.next follows)
@@ -72,10 +73,10 @@ theorem Trace.receipt (trace : Trace defs cfg ticks i k s es z) (ok : Resolves d
     exact ⟨legal,by simpa using record,.step story⟩
 
 theorem from_entry {a : Active} (ran : defs.start input = some a)
-    (ok : Resolves defs cfg true goal n (bootAt .effect a)) (intact : Protects defs goal)
+    (ok : Resolves defs cfg how goal n (bootAt .effect a)) (intact : Protects defs goal how)
     (ticks : Nat → Nat) (k : Nat) :
-    ∃ es t, Trace defs cfg ticks 0 k (bootAt .effect a) es t ∧ Receipt (bootAt .effect a) es t := by
+    ∃ es t, Trace defs cfg how ticks 0 k (bootAt .effect a) es t ∧ Receipt (bootAt .effect a) es t := by
   obtain ⟨es,t,trace⟩ := points (ticks := ticks) ok 0 k
-  exact ⟨_,_,trace,trace.receipt ok intact (.initial (start ran) (intact _ ok.invariant).1)⟩
+  exact ⟨_,_,trace,trace.receipt ok intact (.initial (start ran) (intact _ ok.invariant 0).1)⟩
 
 end Vive.C.Service.Body.Scheduling.Publishing

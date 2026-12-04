@@ -14,7 +14,9 @@ open Vive.C.Service.Banks (Pair)
 open Vive.C.Service.Banks.Calling (Start)
 
 private def Scope.replace (scope : Scope) (right : Bool) (peer child : Task) : Task :=
-  if right then .joined scope peer child else .joined scope child peer
+  match child with
+  | .exit code => .exit code
+  | _ => if right then .joined scope peer child else .joined scope child peer
 
 def initialChild (defs : Definitions) (started : Bool) (scope : Scope) (w : World) (right : Bool)
     (peer : Task) : Effect (Option Turn) :=
@@ -33,19 +35,16 @@ def visit (defs : Definitions) (tick : Nat) (started : Bool) (w : World) : Task 
   | .queued => .fixed none
   | .done .. | .exit .. => .fixed (some .still)
   | .joined s l r =>
-    match l,r with
-    | .exit code,_ | _,.exit code => .fixed (some (.move (.exit code,w)))
-    | .done x ls,.done y rs => .fixed (some (.move (.active (s.resume x ls y rs) s.granularity,w)))
-    | _,_ =>
+    match s.finish l r with
+    | some t => .fixed (some (.move (t,w)))
+    | none =>
       let place (right peer) := Option.map (Turn.place (s.replace right peer))
       if s.pickLeft l r tick then
-        match l with
-        | .queued => initialChild defs started s w false r
-        | _ => (visit defs (tick/2) started w l).map (place false r)
+        if l.pending then initialChild defs started s w false r
+        else (visit defs (tick/2) started w l).map (place false r)
       else
-        match r with
-        | .queued => initialChild defs started s w true l
-        | _ => (visit defs (tick/2) started w r).map (place true l)
+        if r.pending then initialChild defs started s w true l
+        else (visit defs (tick/2) started w r).map (place true l)
 
 def step (defs : Definitions) (tick : Nat) (started : Bool) (s : State) : Effect (Option State) :=
   (visit defs tick started s.2 s.1).map (Option.map (Turn.apply s))

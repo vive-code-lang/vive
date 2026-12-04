@@ -142,7 +142,15 @@ run_cmd
   discard <| IO.ofExcept witness
   native files
   native recursive
-  native (← Vive.Source.load "../../core/bench/native/publication.vive")
+  -- This blocking fork exits on creation failure. A single refusal
+  -- at its actual gate ends the parsed C process on that turn.
+  let p ← IO.ofExcept (Vive.Compiler.fromFiles (← Vive.Source.load "../../core/bench/native/publication.vive"))
+  let c ← IO.ofExcept (Vive.Compiler.Service.product p)
+  let ok ← IO.ofExcept (Vive.Compiler.Service.Worker.Schedules.certify c (profile := .fine) (how := .either))
+  let defs := (Vive.Compiler.Service.Worker.backend c.unit).defs
+  let run := fun n => Vive.C.Service.Body.Scheduling.Starting.run defs {} ok.body (fun i => (i,false)) n
+  unless (run ok.budget).any Vive.C.Service.Body.Scheduling.Failure.halted do
+    throwError "mandatory pthread failure did not end the process"
   native (← Vive.Source.load "../../core/tests/integration/linked_calls/private-banks.vive")
   discard <| IO.ofExcept NativeBankOrder.witness
 
