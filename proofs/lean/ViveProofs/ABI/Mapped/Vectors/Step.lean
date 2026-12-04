@@ -1,4 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.ABI.Mapped.Vectors.Exchange
+import ViveProofs.ABI.Mapped.Vectors.Within
+import ViveProofs.ABI.Mapped.Vectors.Shrink
+import ViveProofs.ABI.Mapped.Vectors.Reserve
 import ViveProofs.ABI.Mapped.Vectors.Init
 import ViveProofs.ABI.Mapped.Vectors.Capacity
 import ViveProofs.ABI.Mapped.Vectors.Release
@@ -31,6 +35,11 @@ theorem progress (c : Current g space policy w pc slots ks mem cells cs l) (rule
     (site : w.proc.code[pc]? = some instr) (read : At w pc op)
     (sync : Needed policy alloc l cells (w.worker.fetch (Vive.C.label pc))) : Progresses c alloc := by
   cases rule with
+  | exchange idx item dest fail => exact exchange c site read idx item dest fail
+  | swap live idx j dest fail => exact swap c site read live idx j dest fail
+  | within live args dest fail => exact within c site read live args dest fail
+  | shrink live arg dest fail => exact shrink c site read live arg dest fail sync
+  | reserve live arg dest fail => exact reserve c site read live arg dest fail sync
   | init arg dest fail => exact init c site read arg dest fail sync
   | capacity src dest => exact capacity c site read src dest
   | push ok fail => exact push c site read ok fail

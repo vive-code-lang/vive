@@ -46,12 +46,12 @@ def query? (f : Frame) (op : Op) : Option Question := do
   let ⟨t,_⟩ ← target? op
   return .edit (← prepare? t f).req
 def installed (t : Target) (d : Request) (f : Frame) :=
-  t.output f .vacant d.revised.symbol d.removed.symbol
+  t.output f .vacant d.revised.symbol (if t.edit.shared then d.removed.ref.symbol else d.removed.symbol)
 theorem returned (t : Target) (d : Request) (f : Frame) (x : Given b) :
     (world b x).slots (installed t d f) =
-      t.output ((world b x).slots f) none (some (d.result x.val).table) (some (d.result x.val).item) := by
+      t.output ((world b x).slots f) none (some (d.result x.val).table) (some (if t.edit.shared then (d.result x.val).item.reference else (d.result x.val).item)) := by
   unfold installed Target.output
-  cases t.edit <;> simp only [Adapter.Env.put] <;> rfl
+  cases t.edit <;> simp only [Edit.shared,Bool.false_eq_true,↓reduceIte,Adapter.Env.put] <;> rfl
 def effect? (b : Branch c) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world b) op f m) := do
   let ⟨t,e⟩ ← target? op
   let ⟨d,sound⟩ ← prepare? t f

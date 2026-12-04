@@ -1,109 +1,53 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Loans.RebasePaths
 import Vive.Core.Typing.Contexts
 
 /-! Explicit weakening respects all Core transfers, including the closure
     of returned windows through a group of retiring loans. -/
 namespace Vive.Core.Typing
 
-private theorem mem_erase {i : Nat} (xs acc : List Nat) :
-    i ∈ List.eraseDups.loop xs acc ↔ i ∈ xs ∨ i ∈ acc := by
-  induction xs generalizing acc with
-  | nil => simp [List.eraseDups.loop]
-  | cons a xs ih =>
-    simp only [List.eraseDups.loop]
-    cases found : acc.elem a
-    · simp [ih,or_assoc,or_left_comm]
-    have member : a ∈ acc := by simpa using found
-    simp only [ih]
-    by_cases eq : i = a <;> simp [eq,member]
+theorem Fits.widens (h : Fits g a b) : WindowOrigins.Widens a b :=
+  ⟨fun i => States.parents (h.get i)⟩
 
-private theorem survives (outside : i ∉ ending) : remaining f ending depth i = [i] := by
-  cases depth <;> simp [remaining,outside]
+theorem promoted (hit : WindowOrigins.active f ending i) :
+    unprojected (promote f ending i) ∧ (promote f ending i).parents = WindowOrigins.sources f ending i := by
+  simp only [promote,WindowOrigins.update,hit,if_true]
+  cases WindowOrigins.sources f ending i
+  · exact ⟨rfl,rfl⟩
+  rename_i first rest
+  cases rest <;> exact ⟨rfl,rfl⟩
 
-private theorem some_survive (f ending) (depth i : Nat) : ∃ j, j ∈ remaining f ending depth i := by
-  induction depth generalizing i with
-  | zero => exact ⟨i,by simp [remaining]⟩
-  | succ d ih =>
-    simp only [remaining]
-    split
-    · rename_i nonempty
-      cases h : (f[i]?.getD .vacant).parents with
-      | nil => simp [h] at nonempty
-      | cons x _ => obtain ⟨j,hj⟩ := ih x; exact ⟨j,List.mem_flatMap.mpr ⟨x,by simp,hj⟩⟩
-    · exact ⟨i,by simp⟩
+theorem inactive (off : ¬WindowOrigins.active f ending i) : promote f ending i = f[i]?.getD .vacant := by
+  simp [promote,WindowOrigins.update,off]
 
-private theorem remaining_sub (h : Fits g a b) (depth i : Nat) :
-    remaining a ending depth i ⊆ remaining b ending depth i := by
-  induction depth generalizing i with
-  | zero => simp [remaining]
-  | succ d ih =>
-    have cell := h.get i
-    have nil := States.empty cell
-    have ps := States.parents cell
-    simp only [remaining,Bool.and_eq_true,Bool.not_eq_true',List.isEmpty_eq_false_iff]
-    by_cases follow : i ∈ ending ∧ (a[i]?.getD .vacant).parents ≠ []
-    · simp [follow.1,follow.2,mt nil.mpr follow.2]
-      intro x hx
-      obtain ⟨k,hk,hit⟩ := List.mem_flatMap.mp hx
-      exact List.mem_flatMap.mpr ⟨k,ps hk,ih k hit⟩
-    by_cases inside : i ∈ ending
-    · have no : (a[i]?.getD .vacant).parents = [] := by simpa [inside] using follow
-      simp [no,nil.mp no]
-    simp [inside]
-
-private def active (f : Frame) (ending : List Nat) (i : Nat) :=
-  (f[i]?.getD .vacant).parents.any ending.contains
-
-private theorem promoted (hit : active f ending i) :
-    unprojected (promote f ending i) ∧ ∀ p, p ∈ (promote f ending i).parents ↔
-      ∃ j ∈ (f[i]?.getD .vacant).parents, p ∈ remaining f ending ending.length j := by
-  let ps := (f[i]?.getD .vacant).parents.flatMap (remaining f ending ending.length)
-  obtain ⟨j,now,_⟩ := List.any_eq_true.mp hit
-  obtain ⟨k,hk⟩ := some_survive f ending ending.length j
-  have one : k ∈ ps := List.mem_flatMap.mpr ⟨j,now,hk⟩
-  have present : ∀ x, x ∈ ps.eraseDups ↔ x ∈ ps := by simp [List.eraseDups,mem_erase]
-  cases dups : ps.eraseDups with
-  | nil => have := (present k).mpr one; simp [dups] at this
-  | cons first rest =>
-    have result : promote f ending i = .fromOrigins first rest := by
-      simp only [active] at hit
-      unfold ps at dups
-      simp only [promote,hit,if_true,dups]
-    rw [result]
-    refine ⟨by cases rest <;> rfl,fun p => ?_⟩
-    have eq : (SlotState.fromOrigins first rest).parents = first :: rest := by cases rest <;> rfl
-    rw [eq,← dups,present,List.mem_flatMap]
-
-private theorem inactive (off : ¬active f ending i) : promote f ending i = (f[i]?.getD .vacant) := by
-  unfold active at off; simp only [promote,if_neg off]
-
-private theorem promote_weaker (h : Fits g a b) (loan : (g.slot i).ty.isLoan) :
+theorem promote_weaker (h : Fits g a b) (loan : (g.slot i).ty.isLoan) :
     Weakens (g.slot i) (promote a ending i) (promote b ending i) := by
   have cell := h.get i
   have sub := States.parents cell
-  by_cases x : active a ending i
-  · have y : active b ending i := by
+  by_cases x : WindowOrigins.active a ending i
+  · have y : WindowOrigins.active b ending i := by
       obtain ⟨j,hj,stop⟩ := List.any_eq_true.mp x
       exact List.any_eq_true.mpr ⟨j,sub hj,stop⟩
     obtain ⟨r,fromA⟩ := promoted x
     obtain ⟨s,fromB⟩ := promoted y
     refine .inr (.inr ⟨States.unprojected_reader r,loan,s,?_⟩)
-    intro p hit
-    obtain ⟨j,hj,inside⟩ := (fromA p).mp hit
-    exact (fromB p).mpr ⟨j,sub hj,remaining_sub h _ _ inside⟩
+    rw [fromA,fromB]
+    exact h.widens.sources
   rw [inactive x]
-  by_cases y : active b ending i
+  by_cases y : WindowOrigins.active b ending i
   · have r : reader (a[i]?.getD .vacant) := by
       rcases cell with same | ⟨_,bad,_⟩ | ⟨read,_⟩
-      · exact (x (by simpa [active,same] using y)).elim
-      · simp [active,bad,SlotState.parents] at y
+      · exact (x (by simpa [WindowOrigins.active,WindowOrigins.parents,same] using y)).elim
+      · simp [WindowOrigins.active,WindowOrigins.parents,bad,SlotState.parents] at y
       · exact read
     obtain ⟨s,fromB⟩ := promoted y
     refine .inr (.inr ⟨r,loan,s,?_⟩)
     intro p hit
     have no : p ∉ ending := fun mem => x (List.any_eq_true.mpr ⟨p,hit,List.contains_iff_mem.mpr mem⟩)
-    exact (fromB p).mpr ⟨p,sub hit,by rw [survives no]; simp⟩
-  rw [inactive y]; exact cell
+    rw [fromB]
+    exact WindowOrigins.external (sub hit) no
+  rw [inactive y]
+  exact cell
 
 private theorem write (h : Fits g a b) (v : Weakens (g.slot i) x y) :
     Fits g (a.setIfInBounds i x) (b.setIfInBounds i y) := by
@@ -114,7 +58,7 @@ private theorem write (h : Fits g a b) (v : Weakens (g.slot i) x y) :
   · subst j; simpa [List.mem_range.mp mem] using v
   simpa [same] using h.get j
 
-private theorem returned (m : i ∈ returnedWindows g) : (g.slot i).ty.isLoan := by
+theorem returned_loan (m : i ∈ returnedWindows g) : (g.slot i).ty.isLoan := by
   have win := (Bool.and_eq_true_iff.mp (List.mem_filter.mp m).2).1
   change (g.ty i).isLoan = true
   cases h : g.ty i <;> simp_all [Ty.isWindow,Ty.isTypedView,Ty.isByteView,Ty.isLoan]
@@ -125,7 +69,7 @@ private theorem retire_all (h : Fits g a b) (cur : Fits g x y) (mem : ids ⊆ re
   induction ids generalizing x y with
   | nil => exact cur
   | cons i rest ih =>
-    exact ih (write cur (promote_weaker h (returned (mem List.mem_cons_self)))) (fun _ hj => mem (.tail _ hj))
+    exact ih (write cur (promote_weaker h (returned_loan (mem List.mem_cons_self)))) (fun _ hj => mem (.tail _ hj))
 
 theorem Fits.retired (h : Fits g a b) (op : Op) : Fits g (retire g a op) (retire g b op) := by
   simp only [retire]

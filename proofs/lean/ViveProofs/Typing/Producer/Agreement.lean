@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Flow.Retirement.Productive
 import ViveProofs.Typing.Producer.Edges
 
 /-! Separate the producer correspondence into the entry frame,
@@ -17,7 +18,7 @@ structure Agreement (c : Config) (g : Env) (code : Array Instr) (upper : Flow.At
     c.possible pc op = refuses g pc p (r.operation op)
   effect : ∀ {pc p op} {r : ReadMap} {y n} {row : Payload} {held a b}, upper pc = some p →
     c.code[pc]? = some (.step op y n) → code[pc]? = some (.step (r.operation op) y n) →
-    Fits g row.live p.frame →
+    Fits g row.live p.frame → Check.Flow.Retirement.Observed c pc op y n row →
     Check.transfer c.scope pc held (Check.Flow.promote c (.step op y n) row).live op = .ok (a,b) →
       a = (advance g {p with frame := row.live} (r.operation op) true).frame ∧
       b = (advance g {p with frame := row.live} (r.operation op) false).frame
@@ -64,7 +65,7 @@ private theorem matched (rule : Agreement c g code upper) (d : Discipline g c.sl
     rename_i a b transfer
     obtain ⟨_,ran,merge⟩ := Check.Flow.transferred transfer
     have branch := rule.branch (r := r) at_ source target
-    obtain ⟨success,refusal⟩ := rule.effect (r := r) at_ source target h ran
+    obtain ⟨success,refusal⟩ := rule.effect (r := r) at_ source target h ⟨_,transfer⟩ ran
     have failed := mapped_failure r row merge
     rw [refusal] at failed
     exact Sending.branches c op _ d next branch success failed

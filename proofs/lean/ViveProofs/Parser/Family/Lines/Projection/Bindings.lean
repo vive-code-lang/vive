@@ -1,0 +1,96 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Lines.Projection.Prefix
+import ViveProofs.CodeColumns.Values
+
+/-! A named code table binds its member and any declared fields.
+    Byte fields keep their input token, and numeric fields render
+    the resolved bits or ordinal as digits. -/
+namespace ViveProofs.Parser.Family
+open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
+namespace Lines
+open Vive.Source (Line)
+namespace Projection
+open Vive.Core.Result (bind_ok)
+open Vive.Surface.Frame (CodeGroup)
+open Vive.Surface.Frame.CodeColumns (bindings Column cell)
+open CodeColumns (Meaning)
+
+private theorem mapped {xs : Array α} {f : α → Except String β} {i : Nat} (ok : xs.mapM f = .ok ys)
+    (hit : ys[i]? = some y) : ∃ x, xs[i]? = some x ∧ f x = .ok y := by
+  have paired := CoreSyntax.Layouts.Matches.array (rule:=fun x y => f x = .ok y) (fun _ _ h => h) ok
+  simpa using paired.index (i:=i) (b:=y) (by simpa using hit)
+
+private theorem raw (h : Items d) (j : Nat) : Written d.body[j+1]!.words := by
+  by_cases ok : j+1 < d.body.size
+  · rw [getElem!_pos d.body (j+1) ok]
+    have hit : (d.body.toList.drop 1)[j]? = some d.body[j+1] := by simp [Nat.add_comm,ok]
+    exact h _ (List.mem_of_getElem? hit)
+  · rw [getElem!_neg d.body (j+1) ok]
+    change Written []
+    simp [Written]
+
+private theorem operand (ok : Single v) (c : Column)
+    (hit : (match c.encoding with | .bytes => pure v | _ => cell codes at_ c v) = .ok result) : Single result := by
+  cases c with
+  | mk n k =>
+    cases k with
+    | bytes => cases hit; exact ok
+    | unsigned w =>
+      obtain ⟨_,_,_,rfl⟩ := (CodeColumns.cell_iff codes ⟨n,.unsigned w⟩).mp hit
+      exact number _
+    | floating p =>
+      obtain ⟨_,rfl⟩ := (CodeColumns.cell_iff codes ⟨n,.floating p⟩).mp hit
+      exact number _
+
+private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .ok rows) (ok : Book g) : ∀ vs ∈ rows.toList, Written vs.toList := by
+  unfold Vive.Surface.Frame.CodeColumns.bindings at h
+  split at h <;> try contradiction
+  rename_i a hit
+  obtain ⟨src,rfl,clean⟩ := ok.cells a hit
+  obtain ⟨fields,_,h⟩ := bind_ok h
+  dsimp only at h
+  split at h <;> try contradiction
+  simp only [pure_bind] at h
+  intro vs mem
+  obtain ⟨i,idx⟩ := Array.mem_iff_getElem?.mp (Array.mem_toList_iff.mp mem)
+  obtain ⟨⟨⟨name,_⟩,j⟩,k,entry⟩ := mapped h idx
+  rw [Array.getElem?_zipIdx] at k
+  obtain ⟨pair,hit,eq⟩ := Option.map_eq_some.mp k
+  cases eq
+  have first := ok.names _ (Array.mem_toList_iff.mpr (Array.mem_of_getElem? hit))
+  have data := raw clean i
+  dsimp only at entry
+  split at entry <;> try contradiction
+  obtain ⟨rest,vs,entry⟩ := bind_ok entry
+  cases entry
+  rw [Array.toList_append]
+  refine List.forall_mem_cons.mpr ⟨first,?_⟩
+  intro v hit
+  obtain ⟨j,idx⟩ := Array.mem_iff_getElem?.mp (Array.mem_toList_iff.mp hit)
+  obtain ⟨⟨field,x⟩,pair,got⟩ := mapped vs idx
+  rw [←Array.getElem?_toList,Array.toList_zip] at pair
+  have value := (List.getElem?_zip_eq_some.mp pair).2
+  simp only [Nat.zero_add] at value
+  have valid := data x (List.mem_of_mem_tail (List.mem_of_getElem? value))
+  cases field with
+  | mk name_ enc =>
+    cases enc with
+    | bytes => cases got; exact valid
+    | unsigned w => exact operand valid ⟨name_,.unsigned w⟩ got
+    | floating p => exact operand valid ⟨name_,.floating p⟩ got
+
+theorem byName (h : ByName codes pair n s rows t) (books : Books codes) : ∀ vs ∈ rows.toList, Written vs.toList := by
+  obtain ⟨_,_,_,g,found,read⟩ := h
+  have ok := books _ g found
+  split at read
+  · exact tuple read ok
+  rw [read,Array.toList_map]
+  intro v mem
+  obtain ⟨⟨name,_⟩,hit,rfl⟩ := List.mem_map.mp mem
+  simpa [Written] using ok.names _ hit
+
+end Projection
+
+end Lines
+
+end ViveProofs.Parser.Family

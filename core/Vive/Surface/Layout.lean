@@ -21,7 +21,7 @@ structure Arm where
   width : Nat
   deriving Inhabited, Repr
 
-private def fieldsAt (env : TypeEnv) (start : Nat) (fields : Array (String × Ty)) : Array Field := Id.run do
+def fieldsAt (env : TypeEnv) (start : Nat) (fields : Array (String × Ty)) : Array Field := Id.run do
   let mut offset := start
   let mut result := #[]
   for (name, ty) in fields do

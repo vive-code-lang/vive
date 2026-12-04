@@ -4,6 +4,7 @@ import Vive.Core.Native.ViewC.Group.External
 import Vive.Core.Native.ViewC.Projection.Body
 import Vive.Core.Native.ViewC.Group.Fields
 import Vive.Core.Native.ViewC.Group.Order
+import Vive.Core.Native.ViewC.Iteration.Reload
 import Vive.Core.Native.ViewC.Group.Division
 import Vive.Core.Native.ViewC.Numeric
 import Vive.Core.Native.ViewC.Group.Product
@@ -22,6 +23,9 @@ open Analysis.Reachable
 variable {p : Checked} {texts : List String}
 
 inductive Rule (name : String) (members : List (Member p texts)) (f : Member p texts) (pc : Nat) (loc : String) : Instr → Block → Prop where
+  | iteration (active : Iteration.Step f pc loc ins b) : Rule name members f pc loc ins b
+  | cached (alias : Iteration.Alias f pc loc b original) (plan : AccessPlan p name f.proc)
+      (ok : Primitive false f plan pc loc (.step op y n) original) : Rule name members f pc loc (.step op y n) b
   | primitive (plan : AccessPlan p name f.proc) (h : Primitive false f plan pc loc ins b) : Rule name members f pc loc ins b
   | reload (cert : Motion.Source f.proc pc (f.motion.plan.need loc) f.worker.vars (.step op y n) u) :
       Rule name members f pc loc (.step op y n) (.calculation (.saved u))
@@ -55,6 +59,15 @@ private def numerical (all : List (Member p texts)) (f : Member p texts) (pc : N
     if h : Numeric.site f.worker loc d op y n then some ⟨.numeric h⟩ else none
   | _,_ => none
 
+private def cached (members : List (Member p texts)) (f : Member p texts) (plan : AccessPlan p root f.proc)
+    (pc : Nat) (loc : String) (ins : Instr) (b : Block) : Option (PLift (Rule root members f pc loc ins b)) :=
+  match ins with
+  | .step op y n => do
+    let ⟨original,valid⟩ ← Iteration.alias? f pc loc b
+    let step_ ← checkPrimitive false f plan pc loc (.step op y n) original
+    return ⟨.cached valid plan step_.down⟩
+  | _ => none
+
 private def check (all : List (Member p texts)) (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (loc : String) (ins : Instr) (b : Block) :
     Result (PLift (Rule root all f pc loc ins b)) :=
   match ins,b with
@@ -80,6 +93,8 @@ private def check (all : List (Member p texts)) (f : Member p texts) (plan : Acc
     | some p => if h : Produces f.worker x y p t then .ok ⟨.product src h⟩ else .error "different product bindings"
   | ins,b =>
     if let some h := checkPrimitive false f plan pc loc ins b then .ok ⟨.primitive plan h.down⟩
+    else if let some h := Iteration.check? f pc loc ins b then .ok ⟨.iteration h.down⟩
+    else if let some h := cached all f plan pc loc ins b then .ok h
     else if let some h := numerical all f pc loc ins b then .ok h
     else match ins,b with
       | .step ..,.byte .. => .error "unproved byte access"
@@ -129,6 +144,10 @@ inductive Landing (cfg : Fields p root) (all : List (Member p texts)) (f : Membe
       (arity : f.proc.decl.slots.length ≤ f.worker.vars.length) (label : C.Views.Control.Attached f.worker x.target pc)
       (step : At cfg all f pc ins x.target)
   | direct (run : At cfg all f pc ins loc)
+  | opening (fetch : f.worker.fetch loc = some (.opening o))
+      (ready : Iteration.Ready f pc o)
+      (yes : C.Views.Control.Attached f.worker o.gate.yes pc) (no : C.Views.Control.Attached f.worker o.gate.no pc)
+      (y : At cfg all f pc ins o.gate.yes) (n : At cfg all f pc ins o.gate.no)
   | choose (t : C.Views.Edges) (fetch : f.worker.fetch loc = some b)
       (count : Choice root f pc ins b t)
       (yes : C.Views.Control.Attached f.worker t.yes pc) (no : C.Views.Control.Attached f.worker t.no pc)
@@ -152,6 +171,13 @@ private def landing (cfg : Fields p root) (all : List (Member p texts)) (f : Mem
       let step ← ordinaryAt cfg all f plan pc ins x.target
       return ⟨.prepared get ok.1 ok.2 step.down⟩
     throw s!"{f.key.1}:{pc}: different motion frame or label"
+  | some (.opening o) => do
+    let some h := Iteration.ready? f pc o | throw s!"{f.key.1}:{pc}: unproved iteration operands"
+    if ok : C.Views.Control.Attached f.worker o.gate.yes pc ∧ C.Views.Control.Attached f.worker o.gate.no pc then
+      let y ← ordinaryAt cfg all f plan pc ins o.gate.yes
+      let n ← ordinaryAt cfg all f plan pc ins o.gate.no
+      return ⟨.opening get h.down ok.1 ok.2 y.down n.down⟩
+    throw s!"{f.key.1}:{pc}: different iteration targets"
   | some b => do
     if let some ⟨t,valid⟩ := choice? root f pc ins b then
       if ok : C.Views.Control.Attached f.worker t.yes pc ∧ C.Views.Control.Attached f.worker t.no pc then
@@ -277,6 +303,7 @@ theorem Image.callWith {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? 
     cases ordinary with
     | projected c => have bad := c.width site; cases bad
     | prepared _ _ _ h | direct h => exact someRule h
+    | opening _ _ _ _ h _ => exact someRule h
     | choose _ _ _ _ _ h _ => exact someRule h
   · exact .inr ⟨loc,given⟩
 

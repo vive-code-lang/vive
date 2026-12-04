@@ -2,8 +2,8 @@
 
 [[workload]]
 area = "core"
-name = "Bounded byte scan"
-cases = ["opt-byte-range-sum"]
+name = "Bounded byte scans and reductions"
+cases = ["opt-byte-range-sum", "opt-u32-peak"]
 
 [[workload]]
 area = "core"

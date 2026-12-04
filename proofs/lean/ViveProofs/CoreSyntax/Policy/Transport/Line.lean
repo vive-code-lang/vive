@@ -1,0 +1,64 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Policy.Transport.Invocation
+
+/-! Successful line preparation extends the existing stream. A
+    call, whether structured or given in source words, adds its
+    own selected application after that stream. -/
+namespace ViveProofs.CoreSyntax.Policy.Transport
+open Vive.Core Check Elaboration
+open Vive.Source (Invocation)
+
+inductive Direct (ln : Line) : Prop where
+  | text (read : ln.content = .text ("call" :: name :: args))
+  | call (read : ln.content = .invoke inv)
+
+theorem Direct.head (src : Direct ln) : ln.words.head? = some "call" := by
+  cases src <;> simp [Line.words, *,Vive.Source.Instruction.words]
+
+theorem Direct.enabled (src : Direct ln) (hit : ln ∈ d.body) : needsPreparation d names := by
+  unfold needsPreparation
+  rw [Bool.or_eq_true]
+  right
+  apply Array.any_eq_true.mpr
+  obtain ⟨i,h,rfl⟩ := Array.mem_iff_getElem.mp hit
+  exact ⟨i,h,by simp [src.head]⟩
+
+theorem Direct.active (src : Direct ln) : ln.content.call? ≠ .ok none := by
+  intro h
+  cases src with
+  | call eq => rw [eq] at h; cases Except.ok.inj h
+  | text eq =>
+    rw [eq,Vive.Source.Instruction.call?] at h
+    obtain ⟨_,_,bad⟩ := Result.bind_ok h
+    cases Except.ok.inj bad
+
+def Chosen (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) (ln : Line) (op : Op) :=
+  ∃ inv, ln.content.call? = .ok (some inv) ∧ ∃ c : Choice p scope methods d ln inv, op = c.op
+
+theorem line (ok : prepareLine p scope methods d visible names b pc site = .ok out) :
+    Extends (stream b) (stream out) ∧
+      (Direct site → ∃ op, Chosen p scope methods d site op ∧ Issued (stream b) (stream out) site op) := by
+  unfold prepareLine at ok
+  obtain ⟨inv,read,ok⟩ := Result.bind_ok ok
+  cases inv with
+  | some v =>
+    simp only [bind_pure] at ok
+    obtain ⟨c,h⟩ := invocation ok
+    exact ⟨h.1,fun _ => ⟨c.op,⟨v,read,c,rfl⟩,h⟩⟩
+  | none =>
+    refine ⟨?_,fun call_ => (call_.active read).elim⟩
+    simp only [pure_bind] at ok
+    obtain ⟨⟨builder,src⟩,entries,ok⟩ := Result.bind_ok ok
+    have same := Diagnostics.SourceRows.loop (fun v => stream v.1 = stream b) entries rfl (by
+      rintro i _ ⟨prior,l⟩ base
+      unfold Result.Ensures
+      intro next got
+      obtain ⟨⟨filled,t⟩,used,got⟩ := Result.bind_ok got
+      cases Except.ok.inj got
+      exact (literal used).trans base)
+    obtain ⟨⟨places,row⟩,_,ok⟩ := Result.bind_ok ok
+    cases Except.ok.inj ok
+    rw [←same]
+    exact Extends.line {builder with toBuilder := places} row
+
+end ViveProofs.CoreSyntax.Policy.Transport

@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Body.Position
-import ViveProofs.CoreSyntax.Linked.Program
+import ViveProofs.Typing.Producer.Protocol.Callback.Authored
 import Vive.Core.Result.Lists
 import Vive.Core.Requirements.Faults
 
-/-! The lexical frontend attaches callback metadata to native declarations. -/
+/-! The lexical frontend issues fresh external frames and attaches callbacks only to native declarations. -/
 namespace ViveProofs.Typing.Producer.Protocol
 
 open Vive.Core
@@ -26,56 +26,103 @@ theorem Providers.calls (only : Providers p) : Requirements.Callbacks p := by
   rw [only q mem body.1] at cb
   contradiction
 
-theorem map_spec (s : MapSpec) (n o l : String) (v b : Bool) : Provider (s.procedure n o l v b) := by
-  cases h : s.inPlace <;> cases b <;> simp [Provider,MapSpec.procedure,h,Id.run]
+/-- Raw Core callers can supply just the callback discipline. The lexical
+    frontend also establishes the external frame discipline. -/
+inductive Claim where
+  | callback
+  | authored
 
-private theorem table (read : WordTable.procedure name file loc private_ width rows = .ok d) : Provider d := by
+private def chooseClaim (claim : Claim) (cb frame : Prop) :=
+  match claim with
+  | .callback => cb
+  | .authored => frame
+
+def Claim.Holds (claim : Claim) (d : Proc) : Prop := chooseClaim claim (Provider d) (Authored d)
+abbrev Claim.Inputs (claim : Claim) (ds : List Proc) := ∀ d ∈ ds, claim.Holds d
+abbrev Claim.Issued (claim : Claim) (p : Checked) := ∀ q ∈ p.procs, claim.Holds q.decl
+
+namespace Claim
+
+variable {claim : Claim}
+
+theorem known (cb : Provider d) (meta : Authored d) : claim.Holds d := by cases claim <;> assumption
+
+theorem move (ok : claim.Holds d) (cb : Provider d → Provider q) (meta : Authored d → Authored q) :
+    claim.Holds q := by cases claim <;> first | exact cb ok | exact meta ok
+
+theorem ordinary (leaf : d.nativeLeaf = none) (method : d.isMethod = false) (cb : d.callback = none)
+    (mode : (d.foreignMode == .transport) = false) : claim.Holds d :=
+  known (fun _ => cb) (Authored.local_ leaf method mode)
+
+theorem map_spec (s : MapSpec) (n o l : String) (v b : Bool) : claim.Holds (s.procedure n o l v b) := by
+  cases h : s.inPlace <;> cases b <;> simp only [MapSpec.procedure,h,Id.run,↓reduceIte,Bool.false_eq_true]
+  all_goals exact ordinary rfl rfl rfl rfl
+
+private theorem table (read : WordTable.procedure name file loc private_ width rows = .ok d) : claim.Holds d := by
   obtain ⟨_,_,read⟩ := bind_ok read
   split at read <;> try contradiction
   cases read
-  exact fun _=>rfl
+  exact ordinary rfl rfl rfl rfl
 
-private theorem header (read : Header.read resolve imports loc file name private_ signature = .ok d) : Provider d := by
-  unfold Header.read at read
-  repeat' obtain ⟨_,_,read⟩ := bind_ok read
-  cases read
-  exact fun _=>rfl
-
-private theorem issued (read : procedure resolve rs fs file imports raw = .ok d) : Provider d := by
+private theorem issued (read : procedure resolve rs fs file imports raw = .ok d) (plain : Unlinked raw.nativeLeaf) :
+    claim.Holds d := by
   simp only [procedure,pure_bind,bind_pure] at read
   split at read
   · cases read; exact map_spec _ _ _ _ _ _
   split at read
   · exact table (by simpa only [bind_pure] using read)
   obtain ⟨_,_,read⟩ := bind_ok read
-  obtain ⟨_,made,read⟩ := bind_ok read
-  have clean := header (of_mapError made)
+  obtain ⟨p,made,read⟩ := bind_ok read
+  obtain ⟨leaf,method,mode,cb,args,locals⟩ := header (of_mapError made)
+  have slots : Clear p.args ∧ Clear p.locals := ⟨args,by simp [Clear,locals]⟩
   split at read
-  · cases read; exact clean
+  · cases read
+    refine known (fun _ => cb) ⟨?_,fun _ => slots,fun transport=>?_⟩
+    · change Unlinked p.nativeLeaf
+      simp [leaf,Unlinked]
+    change (p.foreignMode == .transport) = true at transport
+    rw [mode] at transport
+    cases transport
   split at read
-  · obtain ⟨_,_,read⟩ := bind_ok read
+  · rename_i native hit
+    obtain ⟨_,_,read⟩ := bind_ok read
     obtain ⟨_,_,read⟩ := bind_ok read
     cases read
-    intro bad; cases bad
-  have preserved := congrArg Provider (CoreSyntax.Body.finished read).header
-  change Provider d = Provider _ at preserved
-  rw [preserved]
-  exact clean
+    rw [hit] at plain
+    exact known (fun bad => by cases bad) ⟨plain,fun _ => slots,fun _ => ⟨rfl,locals⟩⟩
+  have preserve := (CoreSyntax.Body.finished read).header
+  exact ordinary ((congrArg Proc.nativeLeaf preserve).trans leaf)
+    ((congrArg Proc.isMethod preserve).trans method)
+    ((congrArg Proc.callback preserve).trans cb)
+    ((congrArg (fun q : Proc => q.foreignMode == .transport) preserve).trans mode)
 
-theorem linked (read : parseLinked modules = .ok out) : Declared out.program.procs := by
+theorem linked (read : parseLinked modules = .ok out) : claim.Inputs out.program.procs := by
   obtain ⟨_,_,plan⟩ := CoreSyntax.Linked.parseLinked_iff.mp read
   intro d mem
-  obtain ⟨_,_,_,_,_,_,_,_,_,_,built⟩ := plan.members.mp mem
-  exact issued built
+  obtain ⟨_,_,_,_,_,_,_,_,chosen,expanded,built⟩ := plan.members.mp mem
+  exact issued built (unlinked chosen expanded)
 
-theorem modules (read : declarations ms = .ok out) : Declared out.program.procs := by
+theorem modules (read : declarations ms = .ok out) : claim.Inputs out.program.procs := by
   obtain ⟨_,_,done⟩ := bind_ok read
   exact linked done
 
-theorem file (read : Vive.Frontend.fromFiles fs = .ok out) : Declared out.program.procs := by
+theorem file (read : Vive.Frontend.fromFiles fs = .ok out) : claim.Inputs out.program.procs := by
   obtain ⟨_,_,done⟩ := bind_ok read
   exact modules done
 
-end Callback
+end Claim
 
+theorem map_spec (s : MapSpec) (n o l : String) (v b : Bool) : Provider (s.procedure n o l v b) :=
+  Claim.map_spec (claim := .callback) s n o l v b
+
+theorem linked (read : parseLinked modules = .ok out) : Declared out.program.procs :=
+  Claim.linked (claim := .callback) read
+
+theorem modules (read : declarations ms = .ok out) : Declared out.program.procs :=
+  Claim.modules (claim := .callback) read
+
+theorem file (read : Vive.Frontend.fromFiles fs = .ok out) : Declared out.program.procs :=
+  Claim.file (claim := .callback) read
+
+end Callback
 end ViveProofs.Typing.Producer.Protocol

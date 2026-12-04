@@ -126,7 +126,7 @@ private theorem parallel (src : Batch p.procs) (run : parallelProviders p [] = .
     refine ⟨kind,.inr ?_⟩
     intro x where_
     apply Ground.plain
-    have found := List.contains_iff_mem.mp (List.all_eq_true.mp made _ (Array.mem_toList.mpr where_))
+    have found := List.contains_iff_mem.mp (List.all_eq_true.mp made.commands _ (Array.mem_toList.mpr where_))
     have not_ : ∀ s ∈ ["call","return"], s ∉ heads := by decide
     exact not_ _ found
 

@@ -246,6 +246,11 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
     if op == "read.place" then
       if let [field] := fields then
         if let some read := storageProperty ty field then return read (← dst dstName) src
+        if field == "stride" then
+          if let .view _ elem := ty then
+            let size := (← ObjectShape.ofType p.records elem).layout.size
+            unless size < UInt64.size do throw "view stride exceeds a word"
+            return .set (← dst dstName) (.lit size.toUInt64)
     let (path,t) ← FieldProjection.resolve p.records d.decl.origin ty fields
     if op == "borrow.place" then return .borrow (← d.ref dstName t) src path
     Requirements.Property.duplicate.check p.records t

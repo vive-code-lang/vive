@@ -176,14 +176,20 @@ record Item x:word derive copy forget
 fn add_to(edit total, addend, extra)
   total = total +% addend +% extra
 fn increment(val x) -> out = x +% 1
+fn update(edit total, data:bytes) -> used
+  total = total +% data.len
+  return data.len
 fn combined(val n) -> out
   total = 4
   field = Item(7)
   add_to(.., word(n), field.x)?
   add_to(.., increment(n)? +% 1, 0)?
-  return total
+  let input:bytes
+  bytes.window input "xy" 0 2 ?
+  update(.., input[1,1], size)?
+  return total +% size
 """)
-    run_cases(path, 'combined', work, [(1, 15), (2**64 - 1, 11)])
+    run_cases(path, 'combined', work, [(1, 17), (2**64 - 1, 13)])
 
 
 def converted_calls(work):

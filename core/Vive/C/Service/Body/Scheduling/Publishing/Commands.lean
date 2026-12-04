@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Scheduling.Publishing.Inputs
 import Vive.C.Service.Body.Scheduling.Selectors
+import Vive.C.Service.Body.Scheduling.Statements
 
 /-!
 # Publication calls in one selected C effect
@@ -18,21 +19,11 @@ inductive Command where
   | read
   deriving DecidableEq, Repr
 
-private def last : Last → Command
-  | .test (.publish value) .. => .publish value
-  | .test .acquire .. => .acquire
-  | _ => .ordinary
-
-private def head (b : Block) : Command :=
-  match b.before with
-  | .readPublication :: _ => .read
-  | [] => last b.last
-  | _ => .ordinary
-
-def operation : Option Task → Command
-  | some (.active t .effect) => (t.fetch.map head).getD .ordinary
-  | some (.part _ b) => head b
-  | some (.blocked _ op .effect) => last op
+def operation (where_ : Option Task) : Command :=
+  match statement where_ with
+  | some (.inr (.test (.publish value) ..)) => .publish value
+  | some (.inr (.test .acquire ..)) => .acquire
+  | some (.inl .readPublication) => .read
   | _ => .ordinary
 
 structure Mark where

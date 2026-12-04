@@ -61,7 +61,9 @@ fn pair(?low, val x, ?high) -> low high ! low high
 A standalone logical call such as `add_to(.., word(n), field.x)?`
 forwards matching input names, including their declared modes, then
 evaluates the supplied arguments. A conversion, arithmetic expression or
-nested call selects this form. Use `invoke` to forward a physical frame
+nested call selects this form. A window of a place such as
+`data[start,count]` still counts as a place for frame forwarding.
+Use `invoke` to forward a physical frame
 including result places. [Examples](../core/tests/integration/source_forms/frame_places.py)
 
 Use a named input group such as `..Sample` in a procedure header. At

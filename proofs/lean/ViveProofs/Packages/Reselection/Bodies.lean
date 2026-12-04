@@ -10,7 +10,7 @@ open Vive.Core Vive.Compiler.Package
 open NativeWorkers (Basis)
 open Instances (concrete Needed)
 
-private theorem signature (ds : List Proc) (name : String) (entry : Array SSA.Formal)
+theorem signature_of_list (ds : List Proc) (name : String) (entry : Array SSA.Formal)
     (m : ∃ d ∈ ds, d.name = name) (all : ∀ d ∈ ds, d.name = name → SSA.signature d = entry) :
     (SSA.signatures ds)[name]? = some entry := by
   induction ds using fromLast with
@@ -33,7 +33,7 @@ theorem signature_iff {idx : WorkerIndex} (one : Exclusive g idx.change) (m : r 
     (idx.signatures g).get! (idx.change r.decl.name) = SSA.signature r.decl := by
   let named := g.procs.map fun q => {q.decl with name := idx.change q.decl.name}
   have hit : (SSA.signatures named)[idx.change r.decl.name]? = some (SSA.signature r.decl) := by
-    refine signature _ _ _ ⟨_,List.mem_map.mpr ⟨_,m,rfl⟩,rfl⟩ ?_
+    refine signature_of_list _ _ _ ⟨_,List.mem_map.mpr ⟨_,m,rfl⟩,rfl⟩ ?_
     intro d mem use_
     obtain ⟨x,mx,rfl⟩ := List.mem_map.mp mem
     cases one x mx r m use_

@@ -148,7 +148,7 @@ def lookup (vars : Vars) (s : Slots) : Scalar.Lookup
     if let some i := number? vars p then return integerCell (← readWord s i) (word32 vars i)
     let .deref base := p | none
     return integerCell (← deref s (← loan? vars base))
-  | .temp _ => none
+  | .temp i => (readWord s (vars.length+i)).map (fun n => integerCell n)
 
 def toWord (v : Scalar.Number) := (Scalar.CType.u64.convert v.val).toNat.toUInt64
 

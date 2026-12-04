@@ -45,7 +45,10 @@ def Region.compatible (vs : Vars) (r : Region) :=
     r.slow.test.compatible vs && r.fast.test.compatible vs
 
 def ownerTypes (vs : Vars) : Owners.Operation → Bool
-  | .vector (.init d n ..) => vs.type? d == some .vector && vs.word n
+  | .vector (.exchange d idx (.slot i) ..) => vs.type? d == some .vector && vs.word idx && vs.word (.reg i)
+  | .vector (.exchange d idx (.cell j) ..) => vs.type? d == some .vector && vs.word idx && vs.word j
+  | .vector (.within d range ..) => vs.type? d == some .vector && vs.word range.first && vs.word range.stop && range.dest.all vs.word
+  | .vector (.shrink d n ..) | .vector (.reserve d n ..) | .vector (.init d n ..) => vs.type? d == some .vector && vs.word n
   | .vector (.releaseEmpty b ..) => vs.type? b == some .vector
   | .vector (.put b d ..) | .vector (.take b d ..)
   | .vector (.capacity d b ..) => vs.type? b == some .vector && vs.word (.reg d)

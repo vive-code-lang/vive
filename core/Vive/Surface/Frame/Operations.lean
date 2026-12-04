@@ -23,7 +23,7 @@ private partial def needsTypeArgument (params : List String) (ty : String) : Boo
     and computations instead forward the logical inputs of the call. -/
 def evaluatesInput : Expr → Bool
   | .name .. | .literal .. | .boolean .. => false
-  | .field root _ => evaluatesInput root
+  | .field root _ | .window root .. => evaluatesInput root
   | .call t _ => t.text != "group"
   | _ => true
 
@@ -129,10 +129,6 @@ private def needsDeclaration (f : Source.Formal) (n : String) : Compile Bool := 
   if f.live || n == "_" || !Identifier.valid n then return false
   return (← placeType n).isNone
 
-def Callables.storageType? (calls : Callables) (ty : String) : Option Core.Ty :=
-  let scope := (calls.aliasScope.bind fun s => s.get.toOption).getD {}
-  (scope.resolve calls.parameters (ty.splitOn "@").head!).toOption
-
 /-- A fresh range inherits a typed parent's element and permission.
     Its loan originates at the parent, even when the parent is itself borrowed. -/
 def Callables.rangeType? (calls : Callables) (parent : Option String) : Option String := do
@@ -219,7 +215,8 @@ private def callPlaces (start : Token) (target : String) (args : List String)
         let actual ← if ty.contains '@' then
             formals.zip actuals |>.mapM fun (formal,arg) => do return (formal.name,← resolveArgument arg)
           else pure []
-        discard <| bindOutput (start.toSite.token n) (callPlaceType ty fun root => (actual.lookup root).getD root)
+        let place := (← get).calls.resultPlace ty fun root => (actual.lookup root).getD root
+        discard <| bindOutput (start.toSite.token n) place.ty
   return actuals
 
 private def singleOperation (callArgs : Compile (List String)) (worker := false) : Compile (Site × List String) := do

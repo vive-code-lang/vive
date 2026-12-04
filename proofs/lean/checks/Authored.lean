@@ -30,7 +30,7 @@ run_cmd
     let some model := chooseRule lib.rules req | throwError "missing model for {name}"
     discard <| IO.ofExcept (model.certify req)
 
-  for family in ["byte_io","byte_plane","vector_transfer","fixed_rows","utf8_scalar","byte_buffer","slice_chunk_by","slice_split_inclusive","slice_match","slice_search","structural_keys","slice_natural_order","stable_sort"] do
+  for family in ["byte_io","byte_plane","vector_transfer","fixed_rows","slice_clone","compaction","vector_retain","slice_fill","utf16_unit","utf8_scalar","byte_buffer","slice_chunk_by","slice_split_inclusive","slice_match","slice_search","structural_keys","slice_natural_order","stable_sort"] do
     let src ← Vive.Source.load ("../../core/std/"++family++".vive")
     let lib ← IO.ofExcept (discover src)
     let requests := Requests.withTypes lib fun e => e.val.proc.params.map (fun _ => .owner)
@@ -65,6 +65,12 @@ run_cmd
     let some _ := root.link? settle impl.method_ | throwError "unresolved key settlement"
 
   let nested := Vive.Core.Ty.buf .owner
+  let src ← Vive.Source.load "../../core/std/slice_clone.vive"
+  discard <| IO.ofExcept (Copying.certify (← IO.ofExcept (discover src)) nested)
+  let src ← Vive.Source.load "../../core/std/vector_retain.vive"
+  discard <| IO.ofExcept (Editing.Retain.certify (← IO.ofExcept (discover src)) nested)
+  let src ← Vive.Source.load "../../core/std/slice_fill.vive"
+  discard <| IO.ofExcept (Editing.Fill.certify (← IO.ofExcept (discover src)) nested)
   for (file,name,types) in [("slice","slice_split_at",[nested]),("slice_iter","slice_iter_nth_back",[nested]),
       ("btree","btree_release_empty",[.word,nested]),("btree","btree_init",[.word,nested])] do
     let src ← Vive.Source.load ("../../core/std/"++file++".vive")
@@ -104,6 +110,7 @@ run_cmd
     | throwError "missing text construction module"
   discard <| IO.ofExcept (TextViews.owned lib origin)
   discard <| IO.ofExcept (Characters.certify lib)
+  discard <| IO.ofExcept (WideText.certify lib)
   let query ← IO.ofExcept (lib.query "utf8_str_get")
   let c ← IO.ofExcept (Closed.certify (← IO.ofExcept (select query)))
   let bytes := Vive.Core.Reference.Value.buffer 8 #[.octet 32,.octet 0xc3,.octet 0xa9,.octet 10]

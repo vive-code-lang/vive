@@ -20,6 +20,7 @@ inductive Term (f : Member p texts) (pc : Nat) (counted : Bool) : Expr → Prop 
   | add (x : Term f pc counted a) (y : Term f pc counted b) : Term f pc counted (.binary .add a b)
   | sub (x : Term f pc counted a) (y : Term f pc counted b) : Term f pc counted (.binary .sub a b)
   | mul (x : Term f pc counted a) (y : Term f pc counted b) : Term f pc counted (.binary .mul a b)
+  | shift (x : Term f pc counted e) (k : UInt64) : Term f pc counted (.binary .shl e (.binary .band (.literal .u64 k.toNat) (.literal .int 63)))
   | div (x : Term f pc counted a) (n : UInt64) (pos : n ≠ 0) : Term f pc counted (.binary .div a (.literal .u64 n.toNat))
 
 variable (f : Member p texts) (pc : Nat) (counted : Bool)
@@ -41,11 +42,15 @@ private def slot? (key : Place) : Option (PLift (Term f pc counted (.load (.oute
         if ok : occupiedSlot f pc i .word then some ⟨.slot eq same ok⟩ else none
       | none => none
 
-private def term? : (e : Expr) → Option (PLift (Term f pc counted e))
+def term? : (e : Expr) → Option (PLift (Term f pc counted e))
   | .load (.outer key) => slot? f pc counted key
   | .binary .add x y => do return ⟨.add (← term? x).down (← term? y).down⟩
   | .binary .sub x y => do return ⟨.sub (← term? x).down (← term? y).down⟩
   | .binary .mul x y => do return ⟨.mul (← term? x).down (← term? y).down⟩
+  | .binary .shl x (.binary .band (.literal t n) (.literal .int 63)) => do
+    let w := n.toNat.toUInt64
+    if hit : Expr.literal t n = .literal .u64 w.toNat then return ⟨hit.symm ▸ .shift (← term? x).down w⟩
+    none
   | .binary .div x (.literal t n) => do
     let w := n.toNat.toUInt64
     if hit : Expr.literal t n = .literal .u64 w.toNat then

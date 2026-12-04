@@ -1,0 +1,17 @@
+source = "core/bench/optimizer/word-narrow/accumulators.vive"
+procedure = "peak_quotient"
+description = "Reduce complete little-endian cells and combine the peak with a checked word quotient."
+evidence = "core/bench/optimizer/word-narrow/README.md"
+cpp_standard = "c++20"
+
+[files]
+"opt_driver.hpp" = "benchmarks/cases/core/optimizer/opt_support/driver.hpp"
+"view.hpp" = "benchmarks/cases/core/optimizer/opt_support/view.hpp"
+"view.rs" = "benchmarks/cases/core/optimizer/opt_support/view.rs"
+
+[[cases]]
+name = "opt-u32-peak"
+shape = "1024"
+unit = "row"
+units_per_call = 1
+probe_calls = 128

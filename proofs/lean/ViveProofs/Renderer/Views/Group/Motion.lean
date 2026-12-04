@@ -32,8 +32,7 @@ theorem stage (fetch : f.worker.fetch loc = some (.calculation (.batch x)))
   have edge : x.target ∈ (Block.calculation (.batch x)).targets := .head _
   refine ⟨out,ran,⟨cur.member,carryExtent cur.gates fetch edge rfl,cur.received,here,cur.typed,cur.history,
     retain.pinned (Loans.stay fetch edge cur.pins),retain.normalized cur.normalized,retain.storage (width ▸ arity) cur.storage,
-    (fun _ _ h => cur.permits _ _ (retain.footprint h)),cur.ordinals.choose cur.live cur.frameWidth fetch edge ?_,record_⟩⟩
-  intro r bad; cases bad
+    (fun _ _ h => cur.permits _ _ (retain.footprint h)),cur.ordinals.batch cur.live fetch edge,record_⟩⟩
 
 include typed in
 theorem cached (site : f.proc.code[pc]? = some (.step op y n))

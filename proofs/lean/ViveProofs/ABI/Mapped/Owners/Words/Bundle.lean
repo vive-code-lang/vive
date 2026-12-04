@@ -85,6 +85,10 @@ theorem bundle (b : Bundle u k) (shape : WordFrame b.root.proc.decl s.arity s.wi
       (Vive.C.Mapped.Owners.run .specified alloc .specified space u.unit fuel (Body.start u.unit k.2 cells,{})) := by
   cases b with
   | single c => exact one (u := u) (w := Native.MappedC.Owners.extend c.root c.table) rfl (agreement_unit c empty size entry sync)
-  | group g cert => exact joined g cert shape empty (Groups.agreement g empty size entry sync)
+  | group g cert =>
+    have inputs := Tuple.word_inputs (records := u.graph.records) shape (Vive.Compiler.ValueABI.words xs)
+    have enough : Asset.capacity.frame (arguments s xs) ≤ mem.held := by rw [capacity]; omega
+    have funded := Groups.Funded.prefix_ (policy := policy) cert (Inventory.contains g.selected).1 inputs enough .begin
+    exact joined g cert shape empty (Groups.agreement g funded empty size entry sync)
 
 end ViveProofs.ABI.Mapped.Owners.Words

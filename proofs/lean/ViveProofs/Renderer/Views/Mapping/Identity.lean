@@ -7,9 +7,9 @@ import ViveProofs.Renderer.Views.Mapping.Bound
     captured word, which the actual preheader has tested to be zero. -/
 namespace ViveProofs.Renderer.Views.Mapping
 open Vive C.Views C.Views.Mapping
-variable {k : Kernel} {x y : UInt64} {cap : Option UInt64}
+variable {k : Kernel find} {x y : UInt64} {cap : Option UInt64}
 
-def loadedArgs (k : Kernel) (x : UInt64) (cap : Option UInt64) := (C.Views.initial k.worker (arguments x cap) #[]).slots
+def loadedArgs (k : Kernel find) (x : UInt64) (cap : Option UInt64) := (C.Views.initial k.worker (arguments x cap) #[]).slots
 
 theorem readFirst : readWord (loadedArgs k x cap) 0 = some x := by
   cases cap <;> simp [loadedArgs,C.Views.initial,arguments,readWord,inherit,Value.inherit,Array.getElem?_append]
@@ -58,7 +58,7 @@ theorem identical {zero : Bool} (shape : C.Views.Mapping.same k zero) (chosen : 
 
 def unedited (x : UInt64) (cap : Option UInt64) : Reply := ⟨true,x,cap⟩
 
-private theorem carry (k : Kernel) (x cap) :
+private theorem carry (k : Kernel find) (x cap) :
     exchange lhs rhs x cap (true,loadedArgs k x cap) = unedited x cap := by
   cases cap <;> simp [exchange,returned,unedited,readFirst,readSecond]
 

@@ -22,7 +22,7 @@ theorem Source.take (src : Source g) (hi : i < g.slots.size) : Legal g i (takeSt
   unfold takeState
   split
   · exact src.vacant hi
-  exact ⟨(src.vacant hi).bound,(src.vacant hi).forget,by intros; contradiction⟩
+  exact ⟨(src.vacant hi).bound,(src.vacant hi).quiet,by intros; contradiction⟩
 
 theorem Source.produces (src : Source g) (typed : OperandScope.Resolved g op) : Produces g op := by
   rintro side ⟨i,v⟩ mem hi

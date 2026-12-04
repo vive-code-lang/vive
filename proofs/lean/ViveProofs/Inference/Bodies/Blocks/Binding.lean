@@ -27,14 +27,14 @@ private theorem created {n : Token} (ctx : Context allowed q) (lt : v < q.store.
     ((basis allowed).captureType ctx lt) first (fun _ _ _ st => saved (ctx.after st))
   exact h.congr (by simp [sequence,Rule.then,Rule.value,introduces,attached,against,Basis.withType,basis,and_assoc])
 
-private def demand (n : Token) (e : Expr) (v : Var) : Solve Bool := do
+def demand (n : Token) (e : Expr) (v : Var) : Solve Bool := do
   require (.bindable n.toSite v)
   create n e v
 
-private def recorded (c : Config) (n : Token) : Rule (World × Ty) (Bool × World) :=
+def recorded (c : Config) (n : Token) : Rule (World × Ty) (Bool × World) :=
   fun g out ds => g.1.introduced n.text = false ∧ out = (false,install g.1 n.text g.2) ∧ ds = [bindUse c n g.2]
 
-private theorem demanded (ctx : Context allowed q) (lt : v < q.store.size) :
+theorem demanded (ctx : Context allowed q) (lt : v < q.store.size) :
     Tracks q (against q v) (recorded (config q) n) (demand n e v) := by
   have mark := requirement_defines (ctx := against q v) (site := n.toSite) (kind := .bindable)
     ctx.ready lt Prod.snd (fun _ => rfl)
@@ -46,7 +46,7 @@ private theorem demanded (ctx : Context allowed q) (lt : v < q.store.size) :
       exact k.congr (by simp [against,same_world made.state.same,extended,next,Basis.withType,basis]))
   exact all.congr (by simp [Rule.then,Rule.emit,recorded,next,attached,bindUse,config,Basis.withType,basis,against,and_assoc])
 
-private theorem binding (n ann e lead) : action (.bind n ann e) lead = read ann e >>= demand n e := by
+theorem binding (n ann e lead) : action (.bind n ann e) lead = read ann e >>= demand n e := by
   unfold demand create save
   simp [action,Elaboration.statement,read,bind_assoc]
 

@@ -22,7 +22,7 @@ def Operation.destination : Operation → Nat
   | .allocate _ d .. | .fromWords d .. | .store d .. | .load d .. | .drop d .. => d
 
 def Operation.second : Operation → Option Nat
-  | .vector (.take _ d ..) => some d
+  | .vector (.take _ d ..) | .vector (.exchange _ _ (.slot d) ..) => some d
   | _ => none
 
 end Vive.C.Mapped.Owners

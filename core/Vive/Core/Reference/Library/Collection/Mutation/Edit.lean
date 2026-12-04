@@ -8,10 +8,14 @@ namespace Vive.Core.Reference.Library.Collection
 namespace Mutation
 inductive Edit where
   | write | occupy | vacate | push | pop | replace | swap
+  | openCursor | closeCursor | next | nextBack | refill | lastKept | sliceItem
   deriving DecidableEq
 
 def Edit.space : Edit → Form
-  | .write => .owner | .occupy | .vacate => .sparse | .push | .pop | .replace | .swap => .buffer
+  | .write => .owner | .occupy | .vacate => .sparse | .push | .pop | .replace | .swap | .openCursor => .buffer
+  | .closeCursor | .next | .nextBack | .refill | .lastKept => .compact
+  | .sliceItem => .slice
+def Edit.shared : Edit → Bool | .lastKept | .sliceItem => true | _ => false
 def form : Value → Option Form
   | .owner .. => some .owner | .indexed .. => some .sparse | .buffer .. => some .buffer
   | .slice .. => some .slice | .compact .. => some .compact | .span .. => some .span | .byteView .. => some .bytes
@@ -48,6 +52,28 @@ def Edit.perform (kind : Edit) (table : Value) (i : Nat) (item : Value) : Update
   | .swap,.buffer n xs,.word j =>
     match IndexedBuffer.swap xs i j.toNat with
     | some ys => return_ (.buffer n ys)
+    | none => keep table
+  | .openCursor,.buffer cap xs,_ => ⟨!(i>xs.size),table,.compact cap (.startAt xs i)⟩
+  | .closeCursor,.compact cap c,_ => ⟨c.close.isSome,table,.buffer cap c.finish⟩
+  | .next,.compact cap c,_ =>
+    match c.next with
+    | some (x,tail) => return_ (.compact cap tail) x
+    | none => keep table
+  | .nextBack,.compact cap c,_ =>
+    match c.nextBack with
+    | some (x,tail) => return_ (.compact cap tail) x
+    | none => keep table
+  | .refill,.compact cap c,item =>
+    match c.keep item with
+    | some tail => return_ (.compact cap tail)
+    | none => keep table
+  | .lastKept,.compact _ c,_ =>
+    match c.kept.back? with
+    | some x => return_ table x
+    | none => keep table
+  | .sliceItem,.slice vs lo hi,_ =>
+    match (vs.toSubarray lo hi)[i]? with
+    | some x => return_ table x
     | none => keep table
   | _,_,_ => keep table
 
