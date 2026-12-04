@@ -26,6 +26,7 @@ import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
 import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
 import ViveProofs.CoreSyntax.Composition.Prepared
+import ViveProofs.CoreSyntax.Composition.SurfaceRegion.Retained
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Projection
 import ViveProofs.CoreSyntax.Physical
 
@@ -205,6 +206,16 @@ terminals, including punctuation inside a word and multiword
 signature clauses. `Reference.readStorageProcedure` recognizes a
 header and body. `Composition.ProcedureBlock.original` obtains
 those rows and the closing marker directly from a source interval.
+
+`Composition.SurfaceRegion.read_iff` identifies an embedded
+opener, its matching brace, and the following physical end row.
+`Located.step_iff` connects that interval to the production loader’s
+payload and resume cursor. `Block.original` derives the complete
+procedure using the paired clause vocabulary. Its two added
+terminals require S0 `block` or `frame-block` derivations from
+the captured code. `retained_frame` identifies the exact array
+of tokens in a retained source frame and equates the grammar
+query with a derivation over that array at the original line.
 
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete

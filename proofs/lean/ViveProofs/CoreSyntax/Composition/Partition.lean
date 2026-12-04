@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Composition.Rows
+import ViveProofs.CoreSyntax.Composition.SurfaceRegion.Region
 
 /-! A column-zero physical header delimits an interval of original
     rows. Immediate headers occupy one row, explicit blocks continue
@@ -28,11 +28,14 @@ def classify (s : String) : Kind :=
 
 def interior (s : String) := s.trimLeft != s || (words false s).isEmpty || words false s == ["]"]
 
+def throughEnd (rs : List String) := (rs.takeWhile fun s => words false s != ["end"]).length + 1
+
 def width (kind : Kind) (rest : List String) :=
   match kind with
   | .logical => (rest.takeWhile fun s => decide (classify s = Kind.logical)).length
   | .immediate => 0
-  | .assembly | .table | .procedure | .frame => (rest.takeWhile fun s => words false s != ["end"]).length + 1
+  | .assembly | .table | .frame => throughEnd rest
+  | .procedure => (SurfaceRegion.width? rest).getD (throughEnd rest)
   | .fragment | .static_ => (rest.takeWhile interior).length
 
 structure Part where

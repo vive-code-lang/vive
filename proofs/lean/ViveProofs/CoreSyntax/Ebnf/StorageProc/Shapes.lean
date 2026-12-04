@@ -27,12 +27,16 @@ abbrev stage := literal "stage" ⋅ literal "results" ⋅ nl
 abbrev directive := alt locals (alt tabulate stage)
 abbrev directives := many (ref "storage-directive")
 abbrev lines := many (ref "storage-line")
-abbrev body := directives ⋅ lines
+abbrev destination := Rule.optional (literal "->" ⋅ token "NAME")
+abbrev valueBody := destination ⋅ token "S0-BLOCK"
+abbrev frameBody := literal "frame" ⋅ token "S0-FRAME-BLOCK"
+abbrev embedding := literal "surface" ⋅ alt valueBody frameBody ⋅ nl
+abbrev body := alt (directives ⋅ lines) (ref "storage-embedded")
 abbrev close := literal "end" ⋅ nl
 abbrev block := head_ ⋅ ref "storage-body" ⋅ close
 
 def shapes : Rules := [("storage-proc-header",header),("storage-instruction",instruction),
-  ("storage-directive",directive),("storage-line",row),("storage-body",body),("storage-proc",block)]
+  ("storage-directive",directive),("storage-line",row),("storage-embedded",embedding),("storage-body",body),("storage-proc",block)]
 
 abbrev Forms := Grammar.Retains shapes
 

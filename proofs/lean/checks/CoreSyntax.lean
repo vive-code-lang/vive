@@ -21,6 +21,10 @@ run_cmd
   let markdown ← IO.FS.readFile "../../core/spec/SPEC.md"
   let grammar ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
   let pair ← IO.ofExcept (CoreSyntax.Composition.link grammar markdown)
+  let embedded := "../../core/tests/integration/typed_modules/places.vive"
+  discard <| IO.ofExcept (pair.read embedded (← IO.FS.readFile embedded))
+  let comment := "proc run in slot:word ok = err =\n  surface frame {\n    /*\nend\n    */\n    return ok;\n  }\nend\n"
+  discard <| IO.ofExcept (pair.read "comment" comment)
   let siblings := "../../core/spec/examples/storage-live-sibling-view.vive"
   let worker ← IO.FS.readFile siblings
   discard <| IO.ofExcept (pair.read siblings worker)
