@@ -56,4 +56,14 @@ give a decreasing natural number. The supplier check follows feasible
 instruction successors and validates cyclic paths by a rank.
 A buffer drain uses the number of initialized cells, shortened
 at a successful take and preserved through intervening steps.
+Guarded word loops can rank by the value of a decreasing
+counter or its distance from 2^64. For raw suppliers
+with more complex control, `Propagation.prove` starts with
+arbitrary arguments at the invoked arity. It checks the
+possible branches through partial word, slot and field
+facts, including the occupied positions of sparse arrays,
+the tag of a constructed variant, and the precise progress
+of a validated UTF-8 window. It constructs a termination
+proof when every reachable branch closes within the search
+bounds. These bounds control proof discovery.
 -/
