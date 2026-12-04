@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Storage.Access
+import Vive.C.Storage.ExpressionType
 import Vive.C.Storage.Syntax
 
 /-! A stored value is read when its expression undergoes lvalue
@@ -62,10 +62,26 @@ mutual
       if b != and_ then return .rvalue (.bool b)
       let z ← ctx.val (evaluate ctx y)
       return .rvalue (.bool (← liftM z.truth))
+    | .then_ x y => do
+      let _ ← ctx.val (evaluate ctx x)
+      return .rvalue (← ctx.val (evaluate ctx y))
+    | .assign dst value => do
+      let (l,v) ← unsequenced (Code.place (evaluate ctx dst)) (ctx.val (evaluate ctx value))
+      let r ← liftM (v.convert ctx.types l.ty)
+      ctx.write l r true
+      return .rvalue r
+    | .conditional test yes no => do
+      let ty ← liftM (typeOf ctx (← get).1 (.conditional test yes no))
+      let take ← liftM (← ctx.val (evaluate ctx test)).truth
+      let result ← if take then ctx.val (evaluate ctx yes) else ctx.val (evaluate ctx no)
+      return .rvalue (← liftM (result.convert ctx.types ty))
     | .cast ty src => do
       let val ← ctx.val (evaluate ctx src)
       if ty == .void then return .rvalue (.object "void" #[])
       return .rvalue (← liftM (val.convert ctx.types ty true))
+    | .measure x => do
+      let ty ← liftM (typeOf ctx (← get).1 x)
+      return .rvalue (.nat (← liftM (ctx.types.size ty)))
     | .offset t path => do return .rvalue (.nat (← liftM (ctx.types.offset t path)))
     | .size ty => do return .rvalue (.nat (← liftM (ctx.types.size ty)))
     | .bump x inc post => do
