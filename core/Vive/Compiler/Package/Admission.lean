@@ -357,9 +357,21 @@ def admit (identity : String) (modules : List Source.Module) (dependencies : Lis
     image, cache, dependencies, reads, applications, overrides, checked := (rows.filter (!·.reused)).map (·.member.signature.name),
     reused := (rows.filter (·.reused)).map (·.member.signature.name)}
 
+/-- A record can refer to declarations supplied by a different image.
+    Check the final catalog with the actual suppliers before installing
+    any workers. Older editions may have used different declarations. -/
+def linkedImports (units : List Unit) : Result Admission.Imports := do
+  let records := units.flatMap (·.records)
+  let _ ← Check.checkDeclarations {records,procs := []}
+  imported units
+
+theorem linkedImports_ok (ok : linkedImports units = .ok env) : imported units = .ok env := by
+  obtain ⟨_,_,done⟩ := Result.bind_ok ok
+  exact done
+
 def link (units : List Unit) : Result Checked := do
   let units := [← coalesce units]
-  let lib ← imported units
+  let lib ← linkedImports units
   return ByteLiterals.intern {
     records := units.flatMap (·.records), procs := lib.members.map (·.checked),
     methods := lib.methods, residentEdits := lib.residents}

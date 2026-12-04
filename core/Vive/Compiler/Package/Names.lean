@@ -215,7 +215,7 @@ theorem link_exact (linked : link units = .ok graph) :
   have facts := coalesce_names first
   refine ⟨?_,facts.distinct⟩
   rw [intern_names, List.map_map]
-  have opened := imported_workers loaded
+  have opened := imported_workers (linkedImports_ok loaded)
   simp only [List.flatMap_cons,List.flatMap_nil,List.append_nil] at opened
   exact opened.trans ((List.map_congr_left facts.aligned).trans facts.headers)
 
@@ -247,7 +247,7 @@ theorem link_methodNames (linked : link units = .ok graph) : graph.methods.Uniqu
   obtain ⟨_,loaded,rest⟩ := Result.bind_ok rest
   cases Except.ok.inj rest
   rw [ByteLiterals.intern_methods]
-  obtain ⟨_,merged,loaded⟩ := Result.bind_ok loaded
+  obtain ⟨_,merged,loaded⟩ := Result.bind_ok (linkedImports_ok loaded)
   cases Except.ok.inj loaded
   exact mergeMethods_unique merged
 

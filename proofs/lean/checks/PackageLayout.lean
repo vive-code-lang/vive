@@ -28,8 +28,7 @@ run_cmd
     let c ← IO.ofExcept (certify [provider] units)
     discard <| IO.ofExcept (Native.Layout.make c.graph roots)
   let mixed := [ab,ba]
-  let graph ← IO.ofExcept (Vive.Compiler.Package.link mixed)
-  if (certify [left,right] mixed).isOk || (Native.Layout.make graph roots).isOk then
+  if (Vive.Compiler.Package.link mixed).isOk then
     throwError "mutually recursive inline records from incompatible suppliers"
 
 end PackageLayout
