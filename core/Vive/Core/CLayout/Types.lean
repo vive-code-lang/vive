@@ -13,6 +13,11 @@ def concreteFields (p : Checked) (t : Ty) : Result (List Field) := do
   if r.isHostOwned then throw s!"opaque host type '{name}' has no concrete fields"
   return r.fieldsAt args
 
+/-- The table holds a loan pointer. Only a worker accessing residents
+    needs their private layout. -/
+def methodLayout? (slot : Ty × MethodMode) : Option Ty :=
+  if slot.1 matches .slots _ then none else some slot.1
+
 def typeDependencies (p : Checked) (t : Ty) : Result (List Ty) := do
   match t with
   | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes => return []
@@ -26,7 +31,7 @@ def typeDependencies (p : Checked) (t : Ty) : Result (List Ty) := do
     let fields := record.fieldsAt args
     if fields.any (fun f => f.ty.embedsHostOwned p.records) then
       throw s!"{t.spelling}: first host profile rejects inline opaque record fields"
-    return fields.map (·.ty) ++ record.vtable.flatMap (fun (_,slots) => slots.map Prod.fst)
+    return fields.map (·.ty) ++ record.vtable.flatMap (fun (_,slots) => slots.filterMap methodLayout?)
 
 /-- An always-initialized cell leaves null available for the empty arm
     of a private two-case sum. Follow only fields with guaranteed occupancy. -/

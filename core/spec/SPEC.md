@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.375 / contract 388.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `2b62be390e1e064bda39f1236b70d0432863b2c3`.
+> **Paired edition 0.1-draft.376 / contract 389.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `2b62be390e1e064bda39f1236b70d0432863b2c3`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -1836,6 +1836,20 @@ Direct typed access by a host requires a live object of the declared
 type at each address. These promises also apply to calls through
 a table from an inline export.
 
+A host method can borrow an existing store with `edit state:slots<T>`.
+Its residents must be disposable. The callback receives a
+`vv_slot_loan *`. `vv_slot_loan_bind(loan, owner)` returns a handle
+only when `owner` holds the exact store lent by the caller. A local
+store has no matching host handle. Use the returned handle for nested
+calls. The host must keep it in place, avoid other aliases and stop
+using the loan on return. It cannot reset or transfer the owner.
+Edits survive either ordinary exit. If a nested call faults and disables
+a bound handle, the fault propagates before the callback can publish
+results, even if it returns true. The caller
+settles its remaining editable stores. A host must supply this method
+itself because `export-vtable` cannot name the original handle.
+[Store and host example](../tests/integration/open_interface/README.md#reenter-a-package-with-a-store)
+
 `nativeC export-vtable FILE VIEW RECEIVER SYMBOL OUT_DIR` specializes the implementation and emits a C header and constant table. It requires C-representable state and fresh results only on success. Refusal or fault returns false without publishing results. Reachable indirect dispatch requires the declaring module's foreign grant. The host supplies matching state and table, keeps the library and memory live and honors the synchronous, non-escaping, non-unwinding contract. Reference cannot call a host table. [Plugin and host](../tests/integration/open_interface/README.md)
 
 A slot representing an open method table requires a borrowed receiver. This rule also applies to fields made into separate slots during body elaboration. If opening a product materializes an open table by value, the declaration fails at that generated slot. Keep the descriptor behind the borrowed interface and pass the receiver by reference. [Declaration rules](../Vive/Core/Check/SlotDeclarations.lean)
@@ -2747,13 +2761,18 @@ uses its declared policy in the caller's environment.
 
 Under [VC-013](#vc-013) and [VC-017](#vc-017), a header body can
 forward `slots<T>`, `buffer<T>` or a shared reference to either when
-it stays live on entry, success and refusal. It cannot declare a local store or use a store in an
-operation other than a call. Select a compiled worker that takes
+it stays live on entry, success and refusal. Either handle permits
+length and capacity reads and slot membership queries. A shared reference
+also permits checked element borrows and read-only windows. A local reference can describe private
+records and arrays with buffer fields. The header uses the same resident
+declarations as the library. All loan origins and refusal checks still
+apply. A header cannot declare an owning store, mutate the store directly
+or supply its own store disposer. Select a compiled worker that takes
 the store with `local = ["lib.vive#queue_length"]` under `[native]`.
 The worker must be callable without saved banks. Header expansion
 stops at that worker. One immutable table in the matching library
 supplies the worker addresses and the same store disposers used
-by ordinary exports. The resident layout stays private.
+by ordinary exports. Forwarding alone does not expose the resident layout.
 
 The inline entry checks all arguments even on a path that skips the
 worker. It rejects failed or mismatched handles and binds empty editable ones.

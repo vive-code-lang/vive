@@ -39,15 +39,15 @@ private theorem caller (match_ : Matches g s) (sel : Selects g s) (mem : q ∈ g
   obtain ⟨b,find,align⟩ := match_ _ mem
   exact Denied.caller (worker mem) ⟨_,⟨b,find,n,[],align.invokes call,rfl⟩,sel q mem n call⟩ bad
 
-private theorem linked (match_ : Matches g s) (mem : q ∈ g.procs)
-    (target : q.decl.nativeLeaf = some (.linked w)) (cause : w.mayFault) : Restricted g s q.decl.name := by
+private theorem native (match_ : Matches g s) (mem : q ∈ g.procs)
+    (cause : q.decl.nativeFault) : Restricted g s q.decl.name := by
   obtain ⟨b,find,f⟩ := match_ _ mem
   apply Denied.violation (worker mem)
   obtain ⟨seen,n⟩ := findDecl?_member find
   refine ⟨b,seen,n,fun sat=>?_⟩
-  have valid := sat.1.1
-  rw [←f.decl,target] at valid
-  exact Bool.false_ne_true (valid.1.symm.trans cause)
+  have valid := sat.1.1.1
+  rw [←f.decl] at valid
+  exact Bool.false_ne_true (valid.symm.trans cause)
 
 private theorem explicit_ (match_ : Matches g s) (mem : q ∈ g.procs) (local_ : q.LocalBody)
     (seen : Visited q.code pc) (hit : q.code[pc]? = some .fault) (excluded : q.excludesExplicitFault = false) :
@@ -84,11 +84,7 @@ theorem restricted {unit : Admission.Prepared} (src : Vive.Core.check raw = .ok 
   have policy : Typing.Faults.Policy g n (refused g s) := by
     constructor
     · intro q m direct
-      change q.decl.nativeLeaf.any (fun leaf => match leaf with | .linked w => w.mayFault | _ => false) = true at direct
-      cases leaf : q.decl.nativeLeaf <;> rw [leaf] at direct <;> try contradiction
-      rename_i l
-      cases l <;> try contradiction
-      exact refusal.mpr (linked match_ m leaf direct)
+      exact refusal.mpr (native match_ m direct)
     · rintro q m ⟨name,ts⟩ read_ reason
       have inv := Option.mem_toList.mp read_
       cases callback keep m inv

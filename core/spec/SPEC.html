@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Core guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">How Core checks a procedure, tracks its resources and runs the resulting graph.</p><p class="edition">C0 / 0.1-draft.375 / contract 388<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/2b62be390e1e064bda39f1236b70d0432863b2c3">2b62be3</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">How Core checks a procedure, tracks its resources and runs the resulting graph.</p><p class="edition">C0 / 0.1-draft.376 / contract 389<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/2b62be390e1e064bda39f1236b70d0432863b2c3">2b62be3</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. <a href="../../surface/spec/SPEC.html">Surface</a> lowers its procedures to this same graph.</p>
 <p>Start with the <a href="#a-complete-ordinary-program">split-view example</a> to follow one allocation from acquisition to release. If you already have a program, use the <a href="#typed-cpu-programs">rule map</a> to find its contract or the <a href="#running-the-reference-tools">reference tools</a> to inspect it. The <a href="../README.md">Core guide</a> covers setup.</p>
 <section class="chapter"><h2 id="scope-status-and-notation">Scope, status and notation</h2>
@@ -1537,6 +1537,19 @@ for an empty range. Writes completed before refusal persist.
 Direct typed access by a host requires a live object of the declared
 type at each address. These promises also apply to calls through
 a table from an inline export.</p>
+<p>A host method can borrow an existing store with <code>edit state:slots&lt;T&gt;</code>.
+Its residents must be disposable. The callback receives a
+<code>vv_slot_loan *</code>. <code>vv_slot_loan_bind(loan, owner)</code> returns a handle
+only when <code>owner</code> holds the exact store lent by the caller. A local
+store has no matching host handle. Use the returned handle for nested
+calls. The host must keep it in place, avoid other aliases and stop
+using the loan on return. It cannot reset or transfer the owner.
+Edits survive either ordinary exit. If a nested call faults and disables
+a bound handle, the fault propagates before the callback can publish
+results, even if it returns true. The caller
+settles its remaining editable stores. A host must supply this method
+itself because <code>export-vtable</code> cannot name the original handle.
+<a href="../tests/integration/open_interface/README.md#reenter-a-package-with-a-store">Store and host example</a></p>
 <p><code>nativeC export-vtable FILE VIEW RECEIVER SYMBOL OUT_DIR</code> specializes the implementation and emits a C header and constant table. It requires C-representable state and fresh results only on success. Refusal or fault returns false without publishing results. Reachable indirect dispatch requires the declaring module's foreign grant. The host supplies matching state and table, keeps the library and memory live and honors the synchronous, non-escaping, non-unwinding contract. Reference cannot call a host table. <a href="../tests/integration/open_interface/README.md">Plugin and host</a></p>
 <p>A slot representing an open method table requires a borrowed receiver. This rule also applies to fields made into separate slots during body elaboration. If opening a product materializes an open table by value, the declaration fails at that generated slot. Keep the descriptor behind the borrowed interface and pass the receiver by reference. <a href="../Vive/Core/Check/SlotDeclarations.lean">Declaration rules</a></p>
 <h4 id="lexical-functions-and-captures">Lexical functions and captures</h4>
@@ -2414,13 +2427,18 @@ uses its declared policy in the caller's environment.
 <a href="../Vive/Compiler/Package/Native.lean">Package planner</a></p>
 <p>Under <a href="#vc-013">VC-013</a> and <a href="#vc-017">VC-017</a>, a header body can
 forward <code>slots&lt;T&gt;</code>, <code>buffer&lt;T&gt;</code> or a shared reference to either when
-it stays live on entry, success and refusal. It cannot declare a local store or use a store in an
-operation other than a call. Select a compiled worker that takes
+it stays live on entry, success and refusal. Either handle permits
+length and capacity reads and slot membership queries. A shared reference
+also permits checked element borrows and read-only windows. A local reference can describe private
+records and arrays with buffer fields. The header uses the same resident
+declarations as the library. All loan origins and refusal checks still
+apply. A header cannot declare an owning store, mutate the store directly
+or supply its own store disposer. Select a compiled worker that takes
 the store with <code>local = ["lib.vive#queue_length"]</code> under <code>[native]</code>.
 The worker must be callable without saved banks. Header expansion
 stops at that worker. One immutable table in the matching library
 supplies the worker addresses and the same store disposers used
-by ordinary exports. The resident layout stays private.</p>
+by ordinary exports. Forwarding alone does not expose the resident layout.</p>
 <p>The inline entry checks all arguments even on a path that skips the
 worker. It rejects failed or mismatched handles and binds empty editable ones.
 Ordinary refusal keeps earlier edits. A fault disposes the editable

@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.375 / contract 388.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `2b62be390e1e064bda39f1236b70d0432863b2c3`.
+> **Paired edition 0.1-draft.376 / contract 389.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `2b62be390e1e064bda39f1236b70d0432863b2c3`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -2937,6 +2937,20 @@ Direct typed access by a host requires a live object of the declared
 type at each address. These promises also apply to calls through
 a table from an inline export.
 
+A host method can borrow an existing store with `edit state:slots<T>`.
+Its residents must be disposable. The callback receives a
+`vv_slot_loan *`. `vv_slot_loan_bind(loan, owner)` returns a handle
+only when `owner` holds the exact store lent by the caller. A local
+store has no matching host handle. Use the returned handle for nested
+calls. The host must keep it in place, avoid other aliases and stop
+using the loan on return. It cannot reset or transfer the owner.
+Edits survive either ordinary exit. If a nested call faults and disables
+a bound handle, the fault propagates before the callback can publish
+results, even if it returns true. The caller
+settles its remaining editable stores. A host must supply this method
+itself because `export-vtable` cannot name the original handle.
+[Store and host example](../../core/tests/integration/open_interface/README.md#reenter-a-package-with-a-store)
+
 An indented declaration can start with `dynamic Name = Interface<Type>` and optionally `private` before `dynamic`. The header alone declares an open host table. Indented rows of `Tag:Type` alternatives describe a closed variant. A comma or semicolon separates alternatives on one row, and a physical row boundary separates consecutive rows. Only the final row permits a trailing delimiter. An empty braced list also declares an open table. [Indented interface grammar](../../proofs/lean/ViveProofs/Parser/Frames/Indented.lean)
 
 `nativeC export-vtable FILE VIEW RECEIVER SYMBOL OUT_DIR` specializes an implementation and emits a C header and constant table. It requires C-representable state and fresh results published only on success. Refusal or fault returns false without publishing results. Reachable indirect dispatch requires the declaring module's foreign grant. The host supplies matching state and table, keeps the library and memory live, and honors the synchronous, non-escaping, non-unwinding contract. A host table requires native execution. [Plugin and host](../../core/tests/integration/open_interface/README.md)
@@ -4466,7 +4480,13 @@ or a shared reference to either.
 Keep the store live on both ordinary exits. In the
 [queue example](../../core/tests/integration/packages/queue/lib.vive),
 the entry can test `mode` and call `queue_length(edit state)?`.
-Reading the store length directly in the header fails admission.
+Both editable and shared handles permit length, capacity and occupancy
+queries. A shared reference also permits checked element borrows and
+read-only windows. A local reference may project buffer fields of a private record.
+The [image example](../../core/tests/integration/packages/queue/image.vive)
+returns a slice anchored to the shared store. The caller must keep the
+store alive and unchanged while the slice is in use. To change the store,
+forward it to a compiled worker.
 Select the worker with `local = ["lib.vive#queue_length"]` under
 `[native]` and link the matching library. The worker must be callable
 without saved banks. Even when `mode` is zero, the entry performs

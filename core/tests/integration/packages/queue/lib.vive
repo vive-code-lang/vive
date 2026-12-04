@@ -35,6 +35,15 @@ fn length_if(edit state:slots<Queue>, mode:word) -> out:word
   if mode return queue_length(edit state)?
   return 0
 
+interface Visitor
+  fn visit(self:ref<Self>, edit state:slots<Queue>, edit peer:slots<Queue>, mode:word)
+dynamic Visits = Visitor
+
+fn visit_queue(v:ref<Visits>, edit state:slots<Queue>, edit peer:slots<Queue>, mode:word) -> added:word
+  before = state.len
+  v.visit(..)?
+  return state.len - before
+
 record Other items:Deque<owner>
 fn reserve(edit state:slots<Other>, count:word)
   slots.reserve state count ?

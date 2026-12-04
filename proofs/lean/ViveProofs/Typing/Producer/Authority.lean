@@ -122,7 +122,7 @@ private theorem issued_procedure (bodies : Bodies p n.plan) (seen : Contexts p n
   obtain ⟨declared,instruction⟩ := (Contracts.all_roots _).mp uses_ q mem
   obtain ⟨guards,alias_⟩ := (Contracts.all_roots _).mp shares q mem
   obtain ⟨sig,readonly,callback,size⟩ := header_
-  refine ⟨⟨sig,declared,?_,names.linked _ mem,?_⟩,?_⟩
+  refine ⟨⟨sig,declared,?_,names.native _ mem,?_⟩,?_⟩
   · intro i hi
     obtain ⟨slot,found,live⟩ := readonly i hi
     have aliases := Contracts.guarded_iff.mp guards
@@ -156,11 +156,11 @@ theorem IssuedPolicy.implicit (ok : IssuedPolicy p basis) (seen : Contexts p bas
   let n := {basis with shared,permissions := ps,grants := Authority.all p basis.faulty}
   refine ⟨n,growth,rfl,seen,entry,distinct,nominal.distinct,nominal.fields,valid,closed,keeps,?_,?_⟩
   · exact fun on q mem => Authority.supplied on distinct mem (ok.grants on q mem)
-  exact fun q mem => issued_procedure (n := n) bodies seen distinct ⟨ok.faults.linked,ok.faults.callback,ok.faults.event⟩ uses_ shares mem (ok.interfaces q mem)
+  exact fun q mem => issued_procedure (n := n) bodies seen distinct ⟨ok.faults.native,ok.faults.callback,ok.faults.event⟩ uses_ shares mem (ok.interfaces q mem)
 
 private theorem potential (known : n.faulty = Faults.potential p) : Faults.Policy p n n.faulty := by
   rw [known]
-  refine ⟨fun _ mem => (Faults.potential_covers p _ mem).linked,fun _ mem => (Faults.potential_covers p _ mem).callback,?_⟩
+  refine ⟨fun _ mem => (Faults.potential_covers p _ mem).native,fun _ mem => (Faults.potential_covers p _ mem).callback,?_⟩
   intro q mem pc ins _ _ hit
   exact (Faults.potential_covers p _ mem).events ins (Array.mem_toList_iff.mpr (Array.mem_of_getElem? hit))
 

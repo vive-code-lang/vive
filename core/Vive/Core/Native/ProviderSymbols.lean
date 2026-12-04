@@ -49,6 +49,7 @@ private def runtimeTypes : List String :=
   ["bool", "size_t", "uintptr_t", "int8_t", "int16_t", "int32_t", "int64_t",
    "uint8_t", "uint16_t", "uint32_t", "uint64_t",
    "vv_span", "vv_slice", "vv_bytes", "vv_mutbytes", "vv_buffer", "vv_slots", "vv_slot_state",
+   "vv_slot_loan", "vv_slot_loan_bind",
    "vv_product_words", "vv_owner", "vv_addr_range", "vv_compact", "vv_live_run", "vv_buffer_state"]
 
 def Layout.typeNames (l : Layout) : List String := runtimeTypes ++ l.types.map l.ctype

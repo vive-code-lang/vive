@@ -4,6 +4,21 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 376 / contract 389 — read and lend package stores
+
+Under [VC-005](../../core/spec/SPEC.md#vc-005),
+[VC-013](../../core/spec/SPEC.md#vc-013) and
+[VC-017](../../surface/spec/SPEC.md#vc-017),
+[inline entries](../../core/design/packages.md#forward-a-store-from-an-inline-entry)
+can read store metadata and borrow residents through a shared handle.
+An [open host method](../../core/tests/integration/open_interface/README.md#reenter-a-package-with-a-store)
+can reenter the package with the same editable store. A nested fault
+that disables that handle propagates even if the host reports success.
+
+Existing callers need no source changes. Build new entries with the
+matching header, runtime and library. Older compilers reject these
+method arguments and header operations.
+
 ## Draft 375 / contract 388 — lend typed storage to workers and hosts
 
 A [view-taking worker](../../surface/SYNTAX.md#share-an-update-between-a-record-and-a-borrowed-row)

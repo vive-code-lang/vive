@@ -12,6 +12,8 @@ private def forward (p : Program) (view receiver : Ty) (member name : String) : 
   let some leaf := p.procs.find? (fun d => match d.nativeLeaf with
     | some (.indirect n) => n == member && d.args.head?.any (·.ty == .ref view)
     | _ => false) | throw s!"missing interface procedure '{member}'"
+  if leaf.lendsStore then
+    throw s!"'{member}': a store edit needs a host table with access to the original handle"
   let some binding := p.bindings.find? (fun b =>
     b.origin == leaf.origin && b.target == leaf.name && b.types.head? == some view) |
     throw s!"missing interface binding for '{member}'"

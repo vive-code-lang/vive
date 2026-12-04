@@ -8,6 +8,33 @@
 
 bool length_elsewhere(vv_slot_state *queue, uint64_t *value);
 
+static void check_visit(decltype(&vive_visit_queue) visit) {
+    vive::slot_state queue, peer;
+    struct Handles { vv_slot_state *queue, *peer; } handles{queue.get(), peer.get()};
+    const vv_obj_Visits_vtable table{[](const void *context, vv_slot_loan *a, vv_slot_loan *b, uint64_t mode) {
+        const auto &h = *static_cast<const Handles *>(context);
+        assert(!vv_slot_loan_bind(a, h.peer));
+        auto *q = vv_slot_loan_bind(a, h.queue);
+        auto *p = vv_slot_loan_bind(b, h.peer);
+        assert(q == h.queue && p == h.peer);
+        uint64_t value;
+        if (mode == 2) {
+            assert(!vive_length_if(q, 2, &value));
+            return true; // A provider cannot turn a nested fault into success.
+        }
+        assert(vive_queue(q, 1, mode, &value));
+        assert(vive_queue(p, 1, mode, &value));
+        return mode == 0;
+    }};
+    const vv_obj_Visits visitor{&handles, &table};
+    uint64_t out = 99;
+    assert(visit(&visitor, queue.get(), peer.get(), 0, &out) && out == 1);
+    assert(!visit(&visitor, queue.get(), peer.get(), 1, &out) && out == 1);
+    assert(length_elsewhere(queue.get(), &out) && out == 2);
+    assert(!visit(&visitor, queue.get(), peer.get(), 2, &out) && out == 2);
+    for (auto *s : {queue.get(), peer.get()}) assert(s->failed && !s->drop);
+}
+
 template <class Call>
 static void check_pair(Call &pair) {
     vive::slot_state left, right, notes;
@@ -142,6 +169,13 @@ static void check_image() {
 
     v::slice<uint32_t> part;
     auto handle = std::as_const(store).get();
+    uint64_t room = 0;
+    assert(vive_image_capacity(handle, 0, &room) && room == capacity);
+    assert(!vive_image_capacity(handle, UINT64_MAX, &room) && room == capacity);
+    vive::slot_state other;
+    assert(!vive_image_capacity(other.get(), 0, &room) && !other.get()->drop);
+    assert(vive_queue(other.get(), 1, 21, &room));
+    assert(!v::vive_project(other.get(), 0, 0, part));
     assert(v::vive_project(handle, 1, 2, part));
     assert(!v::vive_project(handle, 2, 2, part));
     std::span<const uint32_t> row = part;
@@ -158,6 +192,8 @@ int main(int argc, char **) {
     check_bytes(copy);
     check_bound_calls();
     check_image();
+    check_visit(vive_visit_queue);
+    check_visit(VIVE_INLINE_FN(vive_visit_queue));
 
     {
         namespace v = vive::borrowed;

@@ -144,24 +144,16 @@ def buildWorker (layout : Placement) (options : RecipeOptions) (member : String)
     bodies, records, residents, effects := content.effects, imports := content.imports.eraseDups : Recipe}
   return (recipe,⟨content.reads.toList,content.contacts.toList,prices⟩)
 
-/-- Local products and arrays use the worker's own typedefs. Their entire
-    storage must be plain values, with no loans or resource obligations. -/
-def headerValue (records : List Record) (ty : Ty) : Bool :=
-  (ty.collectParams fun
-    | .array _ elem => some (.element elem)
-    | .named name args => do
-      let r ← records.find? (·.name == name)
-      guard (!r.isResource && !r.isHostOwned && !r.isHostView && !r.isScoped &&
-        r.vtable.isEmpty && r.cases.isEmpty && r.allocator.isNone)
-      return .fields (r.fieldsAt args)
-    | t => if t.isScalar then some (.done []) else none).isSome
-
 def headerType (g : Checked) (parameter : Bool) : Ty → Bool
   | .slots _ | .buf _ | .ref (.slots _) | .ref (.buf _) => true
   | .slice .bytes => true
-  | .ref (t@(.named n [])) => plainValue g t || (g.records.find? (·.name == n)).any (!·.vtable.isEmpty)
-  | .slice t | .view _ t | .ref t => plainValue g t
-  | t => t.isByteView || (if parameter then plainValue g t else headerValue g.records t)
+  | .ref t =>
+    plainValue g t || (!parameter && Native.headerValue g.records t true) ||
+      match t with
+      | .named n [] => (g.records.find? (·.name == n)).any (!·.vtable.isEmpty)
+      | _ => false
+  | .slice t | .view _ t => plainValue g t
+  | t => t.isByteView || (if parameter then plainValue g t else Native.headerValue g.records t)
 
 def checkHeaderSlot (g : Checked) (context : String) (entry : Bool) (arity : Nat)
     (item : Slot × Nat) : Result _root_.Unit := do
@@ -185,16 +177,21 @@ def Placement.headerSource (layout : Placement) (root n : String) : Body :=
   if layout.headerLink root n then (layout.facts.read n).body
   else Body.pack layout.workers.byName[n]!
 
-def Body.forwardsStores (b : Body) : Bool := Id.run do
-  if b.decl.locals.any (fun s => Native.HostABI.isState s.ty) then return false
+def Body.headerStores (b : Body) : Bool := Id.run do
+  if b.decl.locals.any (fun s => s.ty matches .slots _ | .buf _) then return false
   let stores := b.decl.args.zipIdx.filter fun (s,_) => Native.HostABI.isState s.ty
   if stores.isEmpty then return true
   unless stores.all (fun (s,_) => s.live && b.decl.liveOnExit true s && b.decl.liveOnExit false s) do
     return false
-  let indices := Std.HashSet.ofList (stores.map Prod.snd)
+  let indices := Std.HashMap.ofList (stores.map fun (s,i) => (i, s.ty matches .ref _))
   return b.code.all fun
     | .step (.call ..) .. => true
-    | .step op .. => op.foldOperands true (fun ok _ i => ok && !indices.contains i) (fun ok _ => ok)
+    | .step op .. =>
+      let metadata := op matches .len .. | .capacity .. | .slen .. | .scap .. | .shas .. | .smask .. | .sfind ..
+      let loan := op matches .borrowCell .. | .openSlice .. | .lendOctets .. | .returnOctets .. |
+        .object (.lend ..) | .object (.restore ..)
+      op.foldOperands true (fun ok role i => ok && indices[i]?.all fun shared =>
+        (metadata || (shared && loan)) && (role matches .read | .address)) (fun ok _ => ok)
     | _ => true
 
 def headerLinks (bodies : List Body) : List String :=
@@ -215,7 +212,7 @@ def Placement.headerBody (layout : Placement) (symbol root n : String) : Result 
   unless supported do
     let reason := if layout.headerLink root n then "without a bank-free compiled worker" else "without a local implementation"
     throw s!"{context} {reason}. Omit this export from native.inline"
-  unless body.forwardsStores do
+  unless body.headerStores do
     throw s!"{context} with direct slot storage operations. Forward the store to a worker listed in native.local"
   body.decl.slots.zipIdx.forM (checkHeaderSlot workers.graph context (n == root) body.decl.args.length)
   unless !saves layout.closed member && (layout.convention.flags.getD n 0) &&& 12 == 0 do

@@ -6,11 +6,8 @@ namespace Vive.Core.Typing.Faults
 abbrev Set := Std.HashSet String
 private abbrev Cause := String × Option String
 
-private def direct (d : Proc) :=
-  d.nativeLeaf.any (fun leaf => match leaf with | .linked w => w.mayFault | _ => false)
-
 private def start (g : Env) : List Cause :=
-  (if direct g.caller then [(g.caller.name,none)] else []) ++
+  (if g.caller.nativeFault then [(g.caller.name,none)] else []) ++
     g.caller.callback.toList.map (fun cb => (g.caller.name,some cb.1))
 
 private def site (g : Env) (_ : Notes) (_ : CheckedProc) (_ : Nat) (ins : Instr) : List Cause :=
@@ -21,10 +18,10 @@ private def site (g : Env) (_ : Notes) (_ : CheckedProc) (_ : Nat) (ins : Instr)
 private def Implies (s : Set) (edge : Cause) : Prop := edge.2.all s.contains → edge.1 ∈ s
 
 private theorem initial : (∀ e ∈ start g, Implies s e) ↔
-    (direct g.caller → g.caller.name ∈ s) ∧
+    (g.caller.nativeFault → g.caller.name ∈ s) ∧
     ∀ cb ∈ g.caller.callback.toList, cb.1 ∈ s → g.caller.name ∈ s := by
   simp only [start,List.forall_mem_append,List.forall_mem_map,Implies]
-  cases direct g.caller <;> simp [Std.HashSet.mem_iff_contains]
+  cases g.caller.nativeFault <;> simp [Std.HashSet.mem_iff_contains]
 
 private theorem instruction : (∀ e ∈ site g n q pc ins, Implies s e) ↔
     ((ins.faultArgsWith (fun name _ => s.contains name)).isSome → g.caller.name ∈ s) := by
@@ -99,9 +96,9 @@ theorem terminates (p : Checked) (n : Notes) : ∃ s, collect p n = .ok s := by
   exact ⟨s,ok⟩
 
 /-- The annotation propagates faults only through instructions active
-    in the supplied frame table, including the linked and callback boundaries. -/
+    in the supplied frame table, including the native and callback boundaries. -/
 structure Policy (p : Checked) (n : Notes) (s : Set) : Prop where
-  linked : ∀ q ∈ p.procs, direct q.decl → q.decl.name ∈ s
+  native : ∀ q ∈ p.procs, q.decl.nativeFault → q.decl.name ∈ s
   callback : ∀ q ∈ p.procs, ∀ cb ∈ q.decl.callback.toList, cb.1 ∈ s → q.decl.name ∈ s
   event : ∀ q ∈ p.procs, ∀ pc ins, body q → n.active q.decl.name pc → q.code[pc]? = some ins →
     (ins.faultArgsWith (fun name _ => s.contains name)).isSome → q.decl.name ∈ s
@@ -110,7 +107,7 @@ private theorem policy_iff : Closed p n s ↔ Policy p n s := by
   simp only [Closed,Contracts.all_roots,initial,instruction]
   constructor
   · exact fun h => ⟨fun q m => (h q m).1.1,fun q m => (h q m).1.2,fun q m => (h q m).2⟩
-  · exact fun h q m => ⟨⟨h.linked q m,h.callback q m⟩,h.event q m⟩
+  · exact fun h q m => ⟨⟨h.native q m,h.callback q m⟩,h.event q m⟩
 
 theorem collected (ok : collect p n = .ok faults) :
     Policy p n faults ∧ ∀ s, Policy p n s → ∀ k ∈ faults, k ∈ s := by
@@ -130,7 +127,7 @@ private def causes (p : Checked) := p.procs.flatMap fun q =>
 def potential (p : Checked) := (solve (causes p)).toOption.getD {}
 
 structure Covers (s : Set) (q : CheckedProc) : Prop where
-  linked : direct q.decl → q.decl.name ∈ s
+  native : q.decl.nativeFault → q.decl.name ∈ s
   callback : ∀ cb ∈ q.decl.callback.toList, cb.1 ∈ s → q.decl.name ∈ s
   events : ∀ ins ∈ q.code.toList, (ins.faultArgsWith (fun name _ => s.contains name)).isSome → q.decl.name ∈ s
 
@@ -138,11 +135,11 @@ private theorem covers_iff : (∀ e ∈ causes p, Implies s e) ↔ ∀ q ∈ p.p
   simp only [causes,List.forall_mem_flatMap,List.forall_mem_append,initial,instruction]
   constructor
   · intro all q mem
-    obtain ⟨⟨linked,callback⟩,events⟩ := all q mem
-    exact ⟨linked,callback,events⟩
+    obtain ⟨⟨native,callback⟩,events⟩ := all q mem
+    exact ⟨native,callback,events⟩
   intro all q mem
   have ok := all q mem
-  exact ⟨⟨ok.linked,ok.callback⟩,ok.events⟩
+  exact ⟨⟨ok.native,ok.callback⟩,ok.events⟩
 
 theorem potential_covers (p : Checked) : ∀ q ∈ p.procs, Covers (potential p) q := by
   obtain ⟨s,ok,all⟩ := solution (causes p)

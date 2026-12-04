@@ -23,12 +23,7 @@ theorem issued_policy {p : Checked} (read_ : p.callRestrictions [] .noFault = .o
     apply Decidable.byContradiction
     intro outside
     have ok := (closed q h outside).1
-    change q.decl.nativeLeaf.any (fun leaf => match leaf with | .linked w => w.mayFault | _ => false) = true at has
-    cases decl : q.decl.nativeLeaf <;> rw [decl] at has <;> try contradiction
-    rename_i leaf
-    cases leaf <;> try contradiction
-    have no := (CallPolicy.allows_provider ok decl).1
-    simp [no] at has
+    exact (Bool.false_ne_true ((CallPolicy.native_fault_excluded ok).symm.trans has))
   · rintro q h ⟨name,ts⟩ at_ used
     apply Decidable.byContradiction
     intro outside

@@ -21,6 +21,20 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
     if indirect then Foreign.methodParam (s.ty,s.methodMode)
     else if Foreign.editsInput e.proc.decl s then .objectEdit s.ty
     else Foreign.param s (Foreign.recordOutput? records e.proc.decl s)
+  let stores := if indirect then args.filter (fun (s,_) => s.ty matches .slots _) else []
+  let loan := fun i => arg i ++ "_loan"
+  let loans := stores.map fun (_,i) => "  vv_slot_loan " ++ loan i ++ " = {" ++ arg i ++ ", NULL};"
+  let failed := fun i => s!"({loan i}.bound && {loan i}.bound->failed)"
+  -- A nested fault settled its stores. Settle the remaining actuals before
+  -- reporting the fault, even if the provider returned ordinary success.
+  let fault := match stores with
+    | [] => []
+    | [(_,i)] => ["  if " ++ failed i ++ " return -1;"]
+    | _ =>
+      let any := String.intercalate " || " (stores.map fun (_,i) => failed i)
+      let settle := stores.map fun (s,i) =>
+        "    if (!" ++ failed i ++ ") " ++ e.layout.drop s.ty ("*" ++ arg i)
+      ["  if (" ++ any ++ ") {"] ++ settle ++ ["    return -1;", "  }"]
   let temps := outputs.map fun (s, i) => "  " ++ foreignObjectType (shape s) symbol i ++ " " ++ out i ++ ";"
   let actuals := args.flatMap fun (s, i) =>
     if i == 0 && indirect then [receiver ++ "->state"]
@@ -33,6 +47,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       | .readBytes | .writeBytes | .objectSlice _ => [data,len]
       -- Empty byte-backed windows need not have an aligned base.
       | .objectView t => [s!"{len} ? ({objectName t} *){data} : NULL",len]
+      | .objectEdit (.slots _) => ["&" ++ loan i]
       | .objectEdit _ => [arg i]
       | _ => [if !s.live then "&" ++ out i else if e.valueInputs.contains i then arg i else "*" ++ arg i]
   let copies := fun ok => (Foreign.exitWrites e.proc.decl outputs ok).flatMap fun (s, i) =>
@@ -43,9 +58,9 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   return cb.definition ++ prototype ++ " {\n" ++ String.intercalate "\n"
     (["  /* Trusted ABI, exit occupancy and nounwind; no foreign semantics are proved. */"] ++ temps ++
      (if e.fpEnvironment then ["  vv_ieee_control " ++ stem ++ "env = vv_ieee_save();"] else []) ++
-     cb.setup ++ ["  bool " ++ status ++ " = " ++ callee ++ "(" ++ String.intercalate ", " actuals ++ ");"] ++
+     cb.setup ++ loans ++ ["  bool " ++ status ++ " = " ++ callee ++ "(" ++ String.intercalate ", " actuals ++ ");"] ++
      (if e.fpEnvironment then ["  vv_ieee_restore(" ++ stem ++ "env);"] else []) ++
-     cb.fault ++ ["  if (" ++ status ++ ") {"] ++ copies true ++ ["  } else {"] ++
+     cb.fault ++ fault ++ ["  if (" ++ status ++ ") {"] ++ copies true ++ ["  } else {"] ++
      copies false ++ ["  }", "  return " ++ status ++ ";", "}"])
 
 end Vive.Core.Native

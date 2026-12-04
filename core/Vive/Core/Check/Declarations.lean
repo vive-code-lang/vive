@@ -193,10 +193,14 @@ def Check.checkLocal (p : Program) (concreteImage : Bool) (d : Proc) : Result Un
   d.slots.forM fun s => atSource (s.location.getD d.location) (checkSlotType p d.params s.ty)
 
 def Check.methodSlot (p : Program) (records : List Record) (member : String) (ty : Ty) (mode : MethodMode) : Result Unit := do
+  if mode == .edit && (ty matches .slots _) then
+    validTy p [] false ty
+    unless (ty.dropParams records).isSome do throw s!"'{member}': open store edits require disposable residents"
+    return ()
   if ty.isBorrowed && mode == .output then throw s!"'{member}': foreign loans must remain live on both exits"
   let obj := match ty with | .ref e | .slice e | .view true e => e | t => t
   if mode == .edit && !(ty matches .named .. | .view true _) then
-    throw s!"'{member}': open edits require a C product or mutable typed view"
+    throw s!"'{member}': open edits require a C product, mutable typed view or slot store"
   if ty.isTypedView && mode != .edit then throw s!"'{member}': an open mutable view requires edit"
   unless ty.isByteView do
     validTy p [] false obj

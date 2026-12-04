@@ -1,3 +1,4 @@
+import Vive.Core.ScopedRecords
 import Vive.C.Objects.Form
 import Vive.Core.Requirements.Structural
 import Vive.Core.CLayout.Recursive
@@ -103,14 +104,53 @@ private def Layout.allocatorBindings (l : Layout) : List String :=
       "{ " ++ s!"(void){v}n; (void){v}a; {a.release}({v}); " ++ "}",
      s!"static const vv_storage_allocator {pool} = " ++ "{" ++ a.allocate ++ ", " ++ pool ++ "_release};"]
 
+/-- Local products and arrays use the worker's own typedefs. A borrowed
+    product can also describe buffers without owning or disposing of them. -/
+def headerValue (records : List Record) (ty : Ty) (borrowed := false) : Bool :=
+  (ty.collectParams fun
+    | .buf elem => if borrowed then some (.element elem) else none
+    | .array _ elem => some (.element elem)
+    | .named name args => do
+      let r ← records.find? (·.name == name)
+      guard (!r.isResource && !r.isHostOwned && !r.isHostView && !r.isScoped &&
+        r.vtable.isEmpty && r.cases.isEmpty && r.allocator.isNone)
+      return .fields (r.fieldsAt args)
+    | t => if t.isScalar then some (.done []) else none).isSome
+
 /-- The types for which this layout emits named destructor helpers. -/
 def Layout.dropTypes (l : Layout) (p : Checked) :=
   l.types.filter fun t => match t with
-    | .array .. | .named .. | .cell _ | .buf _ | .slots _ | .compact _ => (t.dropParams p.records).isSome && (l.hostBinding t).isNone
+    | .array .. | .named .. | .cell _ | .buf _ | .slots _ | .compact _ =>
+      (l.imports?.isNone || headerValue p.records t) &&
+        (t.dropParams p.records).isSome && (l.hostBinding t).isNone
     | _ => false
 
+/-- A resident accessed through a shared pointer must have the same C++ type
+    in every inline entry. Reuse the compiled worker's declaration and give
+    each entry an alias. Dependencies precede their enclosing product. -/
+private def headerProduct (p : Checked) (l : Layout) (t : Ty) : Result String := do
+  let worker := {l with namePrefix := "vv_"}
+  let name := worker.ctype t
+  let decl ← match t with
+    | .array n elem =>
+      pure ((C.Objects.Declarations.Form.array (worker.ctype elem) n).declaration name true)
+    | .named n args => do
+      let some record := p.records.find? (·.name == n) | throw s!"unknown type '{n}'"
+      let fields := (record.fieldsAt args).map fun f => worker.ctype f.ty
+      let key := recordGuard name (toString (record.alignment.getD 1) :: fields)
+      pure (String.intercalate "\n" ["#ifndef " ++ key, "#define " ++ key, ← emitRecord p worker t, "#endif"])
+    | _ => throw "expected a private product"
+  return decl ++ s!"\ntypedef {name} {l.ctype t};"
+
 def Layout.emit (l : Layout) (p : Checked) : Result String := do
-  let declarations ← l.types.filterMapM fun t => match t with
+  let roots := if l.imports?.isNone then [] else l.types.filterMap fun
+    | .ref t => if !l.isPublicObject t && (t matches .named .. | .array ..) then some t else none
+    | _ => none
+  let shared := Std.HashSet.ofList (← reachableTypes p roots)
+  let declarations ← l.types.filterMapM fun t => do
+    if shared.contains t && !l.isPublicObject t && (t matches .named .. | .array ..) then
+      return some (← headerProduct p l t)
+    match t with
     | .array .. => return some (← objectDeclaration p l t)
     | .named .. => return some (← emitRecord p l t)
     | .ref e => return some ("typedef const " ++ l.ctype e ++ " *" ++ l.ctype t ++ ";")

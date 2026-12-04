@@ -25,6 +25,7 @@ private def rustInterface (t : Ty) (methods : List (String × MethodSlots)) : St
       | .objectRef e => ["*const " ++ rustType e]
       | .objectSlice e => ["*const " ++ rustType e,"usize"]
       | .objectView e => ["*mut " ++ rustType e,"usize"]
+      | .objectEdit (.slots _) => ["*mut core::ffi::c_void"]
       | .objectEdit _ | .objectOut _ | .wordOut => ["*mut " ++ rustType slot.1]
       | _ => [rustType slot.1]
     let params := String.intercalate ", " ("*const core::ffi::c_void" :: args)

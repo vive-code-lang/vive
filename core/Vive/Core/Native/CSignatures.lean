@@ -24,6 +24,7 @@ def foreignField (name : String) (index : Nat) : String :=
 def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position : Nat := 0) : String :=
   match param with
   | .wordIn | .wordOut => "uint64_t"
+  | .objectEdit (.slots _) => "struct vv_slot_loan"
   | .objectView t | .objectEdit t | .objectIn t | .objectOut t | .objectRef t | .objectSlice t => objectName t
   | .bufferIn | .bufferOut => "vv_buffer"
   | .readBytes => "vv_bytes"
@@ -72,7 +73,9 @@ def interfaceDeclaration (name : String) (methods : List (String × MethodSlots)
   -- If two generated headers disagree on slot order or type, C should
   -- diagnose conflicting typedefs instead of silently reusing the first.
   let guard_ := interfaceKey name methods
-  String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_,"typedef struct {"] ++ fields ++
+  let loan := methods.any fun (_, slots) => slots.any (fun slot => slot.1 matches .slots _)
+  String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_] ++
+    (if loan then ["struct vv_slot_loan;"] else []) ++ ["typedef struct {"] ++ fields ++
     ["} " ++ table ++ ";", "typedef struct {", "  const void *state;", "  const " ++ table ++ " *vtable;",
      "} " ++ name ++ ";", "#endif"]
 

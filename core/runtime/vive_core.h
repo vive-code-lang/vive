@@ -51,6 +51,19 @@ typedef struct {
     bool failed;
 } vv_slot_state;
 
+/* An open method may reenter the package through this store's original handle.
+   Binding through the loan preserves the worker's pointer provenance. */
+typedef struct vv_slot_loan {
+    vv_slots *store;
+    vv_slot_state *bound;
+} vv_slot_loan;
+
+static inline vv_slot_state *vv_slot_loan_bind(vv_slot_loan *loan, vv_slot_state *owner) {
+    if (loan->store != &owner->slots) return NULL;
+    loan->bound = (vv_slot_state *)loan->store;
+    return loan->bound;
+}
+
 typedef struct {
     vv_buffer buffer;
     void (*drop)(vv_buffer *);
@@ -1021,9 +1034,6 @@ static inline vv_slots vv_destinations_finish(vv_slots arena) {
     return arena;
 }
 
-static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
-    return i < s->cap && s->used[i];
-}
 static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
     return i < s->cap && !s->used[i];
 }
@@ -1079,6 +1089,12 @@ static inline bool vv_slots_has_runs(const vv_slots *s, uint64_t i) {
     return i < s->cap && vv_occupancy_range(s->used,s->cap,i,i+1,true);
 }
 
+#endif /* !__cplusplus */
+
+static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
+    return i < s->cap && s->used[i];
+}
+
 /* Return the first occupied index in [start, limit), or the caller's limit.
    The occupancy bytes are 0 or 1, separate from the element storage. */
 static inline uint64_t vv_slots_find(const vv_slots *s, uint64_t start, uint64_t limit) {
@@ -1103,6 +1119,7 @@ static inline uint64_t vv_slots_mask(const vv_slots *s, uint64_t start) {
     return vv_pack_flags(s->used + start, n < 64 ? n : 64);
 }
 
+#ifndef __cplusplus
 static inline bool vv_slots_vacant_runs(const vv_slots *s, uint64_t i) {
     return i < s->cap && vv_occupancy_range(s->used,s->cap,i,i+1,false);
 }

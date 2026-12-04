@@ -11,7 +11,7 @@ def granted (policy : CallPolicy) (safe : Bool) : NativeLeaf → Prop
   | _ => (policy == .isolated) = false ∧ (policy == .concurrent → safe)
 
 def Header (d : Proc) (policy : CallPolicy) (external : Ty → Prop) : Prop :=
-  d.nativeLeaf.elim True (granted policy d.threadSafeForeign) ∧
+  (d.nativeFault = false ∧ d.nativeLeaf.elim True (granted policy d.threadSafeForeign)) ∧
     (policy == .isolated → d.capabilities.used = false) ∧
     (policy != .noFault → ∀ slot ∈ d.slots, ¬ external slot.ty)
 
@@ -23,7 +23,7 @@ private theorem when_none (P : Prop) [Decidable P] (a : α) (rest : Option α) :
 
 theorem declarationIssue_none (policy : CallPolicy) (d : Proc) :
     policy.declarationIssue? native d = none ↔ Header d policy (fun t => nativeInput native t) := by
-  unfold declarationIssue? Header
+  unfold declarationIssue? Header Proc.nativeFault Proc.lendsStore
   cases h : d.nativeLeaf with
   | none => simp [Id.run,Id,pure,bind,when_none,not_and,not_exists]
   | some leaf =>
@@ -95,9 +95,12 @@ theorem satisfies_iff {q : CheckedProc} (read : q.violation? policy native = .ok
         have m := (members q sites).mpr ⟨pc,ins,local_,prior,found,fn⟩
         cases rows <;> contradiction
 
+theorem native_fault_excluded (valid : CheckedProc.violation? q policy types = .ok none) :
+    q.decl.nativeFault = false := ((satisfies_iff valid).mpr rfl).1.1.1
+
 theorem allows_provider (valid : CheckedProc.violation? q policy types = .ok none)
     (decl : q.decl.nativeLeaf = some leaf) : granted policy q.decl.threadSafeForeign leaf := by
-  have h := ((satisfies_iff valid).mpr rfl).1.1
+  have h := ((satisfies_iff valid).mpr rfl).1.1.2
   rw [decl] at h
   exact h
 

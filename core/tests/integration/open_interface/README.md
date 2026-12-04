@@ -71,3 +71,23 @@ copies and respect alignment. `[native].inline` can place a call
 through the table in a header under the same grant.
 
 The loader must supply a matching state and table and keep the library, table, state and descriptor alive through the final call. Calls are synchronous, preserve the shared loan and must return without unwinding or retaining a borrowed pointer. A package records the declaring module's grant under `[native].trust`. Dispatch through host function pointers requires native execution. See the [Core specification](../../../spec/SPEC.md#vc-013) for the host ABI.
+
+## Reenter a package with a store
+
+The [queue driver](../packages/queue/lib.vive) lends two stores to a
+host method. For each `edit state:slots<Queue>` argument, the
+[C++ caller](../packages/queue/client.cc) receives a `vv_slot_loan *`.
+Bind it to the original `vv_slot_state *` with `vv_slot_loan_bind`.
+A different handle, even one holding the same type, returns null.
+
+Use the returned pointer to call the package. The queue can grow
+without copying a descriptor or exposing the residents' layout.
+Keep the owner in place. Don't reset it, access it through a second
+pointer or keep the loan after the method returns. If a method can
+replace a buffer, borrow its bytes again after the call.
+
+Returning false preserves completed edits. If a fault disables a
+bound handle, the outer worker settles its other editable stores
+and propagates the fault even if the method returns true.
+A nested call that only reads the store can fail without disabling
+it. The host decides whether to propagate that refusal.

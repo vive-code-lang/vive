@@ -3,12 +3,12 @@ import Vive.Core.CLayout.Requirements
 import Vive.Core.Typing.Growth
 
 /-! The nominal parameter-flow condition bounds the concrete layouts
-    of recursive generic records. Virtual table slots are concrete
-    declaration types and enter the same finite vocabulary as roots. -/
+    of recursive generic records. The layouts visible through a virtual
+    table enter the same finite vocabulary as roots. -/
 namespace Vive.Core.Native.Layout
 open Typing.Nominals (Admitted Shapes parts finite_types)
 
-private def methods (rs : List Record) := rs.flatMap fun r => r.vtable.flatMap fun m => m.2.map Prod.fst
+private def methods (rs : List Record) := rs.flatMap fun r => r.vtable.flatMap fun m => m.2.filterMap methodLayout?
 
 private theorem closed {types : List Ty} (s : Shapes rs (roots++methods rs) types) (h : t ∈ types) (use_ : Child rs t u) : u ∈ types := by
   cases t
@@ -16,9 +16,10 @@ private theorem closed {types : List Ty} (s : Shapes rs (roots++methods rs) type
     obtain ⟨r,row,_,field|method⟩ := use_
     · obtain ⟨_,m,rfl⟩ := field
       exact s.fieldsAt h row m
-    · obtain ⟨_,m,slot,k,rfl⟩ := method
+    · obtain ⟨_,m,slot,k,layout⟩ := method
       have mem := List.mem_of_find?_eq_some row
-      exact s.initial (List.mem_append_right _ (List.mem_flatMap.mpr ⟨_,mem,List.mem_flatMap.mpr ⟨_,m,List.mem_map_of_mem k⟩⟩))
+      exact s.initial (List.mem_append_right _ (List.mem_flatMap.mpr
+        ⟨_,mem,List.mem_flatMap.mpr ⟨_,m,List.mem_filterMap.mpr ⟨slot,k,layout⟩⟩⟩))
   all_goals apply s.components _ h; simpa [parts,Child] using use_
 
 theorem bounded_types (ok : Admitted rs) (roots : List Ty) :

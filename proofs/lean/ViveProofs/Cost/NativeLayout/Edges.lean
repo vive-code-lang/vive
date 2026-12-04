@@ -14,8 +14,8 @@ inductive Link (rs : List Record) : Ty → Ty → Prop
   | ref : Link rs (.ref t) t
   | field (row : rs.find? (·.name == n) = some r) (mem : f ∈ r.fieldsAt args) :
       Link rs (.named n args) f.ty
-  | method (row : rs.find? (·.name == n) = some r) (mem : m ∈ r.vtable) (slot : v ∈ m.2) :
-      Link rs (.named n args) v.1
+  | method (row : rs.find? (·.name == n) = some r) (mem : m ∈ r.vtable) (slot : v ∈ m.2)
+      (layout : methodLayout? v = some u) : Link rs (.named n args) u
 
 theorem actual (link : Edge (declarationDependencies p) t u) : Link p.records t u := by
   obtain ⟨xs,site,mem⟩ := link
@@ -25,8 +25,8 @@ theorem actual (link : Edge (declarationDependencies p) t u) : Link p.records t 
   · rcases (Layout.child site).mp mem with ⟨r,found,_,parts | slot⟩
     · obtain ⟨f,m,rfl⟩ := parts
       exact .field found m
-    obtain ⟨_,m,_,h,rfl⟩ := slot
-    exact .method found m h
+    obtain ⟨_,m,_,h,layout⟩ := slot
+    exact .method found m h layout
   · cases (Layout.child site).mp mem; exact .ref
   cases site; cases mem
 
@@ -81,13 +81,15 @@ theorem object {p : Checked} (input : Separate p.records) (t : Ty) (layout : Inl
     | array => exact ih _ List.mem_cons_self (array h)
     | ref => exact (reference h).elim
     | field row mem => exact ih _ (stored row mem) ((fields h row).2 _ mem)
-    | method row mem _ =>
+    | method row mem _ _ =>
       rw [input _ (List.mem_of_find?_eq_some row) (fields h row).1] at mem
       cases mem
 
-theorem boundary (input : Separate p.records) (layouts : Inline.Layouts p.records) (kind : Boundary p.records t) :
+theorem boundary (input : Separate p.records) (layouts : Inline.Layouts p.records) (kind : Boundary p.records t mode) :
     Ends p t := by
-  rcases kind with byte|o
+  rcases kind with ⟨_,e,rfl⟩|byte|o
+  · -- The store is opaque. Its declaration does not require the resident layout.
+    apply descend; intro _ link; cases link
   · unfold Ty.isByteView at byte
     split at byte <;> try contradiction
     all_goals apply descend; intro _ link; cases link
@@ -111,6 +113,9 @@ theorem accessible (input : Separate p.records) (layouts : Inline.Layouts p.reco
     cases link with
     | array | ref => exact ih _ List.mem_cons_self
     | field row mem => exact ih _ (stored row mem)
-    | method row m slot => exact boundary input layouts (checked_ _ (List.mem_of_find?_eq_some row) _ m _ slot)
+    | method row m slot layout =>
+      unfold methodLayout? at layout
+      split at layout <;> cases layout
+      exact boundary input layouts (checked_ _ (List.mem_of_find?_eq_some row) _ m _ slot)
 
 end ViveProofs.Cost.NativeLayout

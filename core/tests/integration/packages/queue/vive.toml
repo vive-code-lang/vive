@@ -9,6 +9,7 @@ std = { modules = ["owned_deque", "slot_state"] }
 [exports]
 queue = "vive_queue"
 pop = "vive_pop"
+visit_queue = "vive_visit_queue"
 length_if = "vive_length_if"
 reserve = "vive_reserve"
 take_note = "vive_take_note"
@@ -18,10 +19,12 @@ grow = "vive_grow_image"
 read_pixels = "vive_read_pixels"
 save_image = "vive_save_image"
 project = "vive_project"
+image_capacity = "vive_image_capacity"
 
 [native]
 split_headers = true
-inline = ["vive_length_if", "vive_take_note"]
+trust = ["queue@1/lib.vive"]
+inline = ["vive_visit_queue", "vive_project", "vive_image_capacity", "vive_read_pixels", "vive_length_if", "vive_take_note"]
 local = ["lib.vive#queue_length", "notes.vive#consume_note"]
 call_sites = ["vive_append_pair", "vive_copy_byte"]
 bound_calls = ["vive_append_pair", "vive_copy_byte", "vive_read_pixels"]

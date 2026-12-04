@@ -528,7 +528,7 @@ used only as values inside the worker need no `repr C` annotation.
 The public parameters and results still follow the C layout rules. Inline calls
 retain alignment and overlap checks. Restricted fields in slices are
 checked on entry. Raw views check fields when reading an element.
-An inline procedure can [forward a store](#forward-a-store-from-an-inline-entry)
+An inline procedure can [read a shared store or forward it](#forward-a-store-from-an-inline-entry)
 to a worker in the library. It cannot require an external provider, a
 saved bank or concurrent execution. Floating-point procedures retain their checked IEEE
 environment or explicitly trusted ambient policy. The package compiler
@@ -724,14 +724,32 @@ local = ["lib.vive#queue_length"]
 
 In the header, a `slots<T>` or `buffer<T>` can be edited or shared
 through `ref`. It must be live on both ordinary exits.
-You can pass it to other procedures. Put operations on the store,
-including reading its length, in a compiled worker like `queue_length`.
-That worker must be callable without the caller's saved banks.
+You can pass it to other procedures. Both forms support direct length, capacity
+and occupancy queries. To access a resident through an editable store,
+use a compiled worker like `queue_length`. That worker must be callable
+without the caller's saved banks.
+
+A shared reference also permits checked element borrows and read-only
+windows. For example,
+the [image client](../tests/integration/packages/queue/image.vive)
+uses an inline entry to lend pixels without copying them.
+
+```vive
+fn project(store:ref<slots<Image>>, first count:word) -> part:slice<u32>@store
+  let image:ref<Image>
+  slots.borrow image store 0 ?
+  pixels := &image.pixels
+  slice.open part pixels first count ?
+```
+
+The header can describe private records and inline arrays with buffer
+fields. A missing resident or invalid window refuses without publishing
+a result. Keep the store alive and unchanged through the last use of
+the result. The header cannot create a local owner or dispose of a store.
 
 Link the matching package library even if every call is inline. Its
 read-only table supplies the compiled workers and the same disposer
-addresses used by the ordinary exports. The resident layout stays
-private. Even when `ready` is zero, the call checks all arguments,
+addresses used by the ordinary exports. Only a projection needs the resident layout in the header. Even when `ready` is zero, the call checks all arguments,
 rejects failed or mismatched handles and binds empty editable ones.
 Refusal preserves prior edits. A fault disposes the editable stores
 and marks their handles failed. Rebuild callers when the header changes.

@@ -26,3 +26,8 @@ fn project(store:ref<slots<Image>>, first count:word) -> part:slice<u32>@store
   slots.borrow image store 0 ?
   pixels := &image.pixels
   slice.open part pixels first count ?
+
+fn image_capacity(store:ref<slots<Image>>, index:word) -> room:word
+  let image:ref<Image>
+  slots.borrow image store index ?
+  return image.pixels.capacity

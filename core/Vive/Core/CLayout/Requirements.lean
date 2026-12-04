@@ -11,14 +11,14 @@ def Represented (rs : List Record) : Ty → Prop
       if r.isHostOwned then r.hostBinding.isSome = true else ∀ f ∈ r.fieldsAt args, f.ty.embedsHostOwned rs = false
   | _ => True
 
-/-- Fields, virtual method slots and container elements determine the
-    child layouts. A bound host object has its own storage. -/
+/-- Fields, method parameters with visible layouts and container elements
+    determine the child layouts. A bound host object has its own storage. -/
 def Child (rs : List Record) (t u : Ty) : Prop :=
   match t with
   | .view _ e | .array _ e | .destinations e | .destination e | .cell e | .buf e
       | .slots e | .compact e | .ref e | .slice e => u = e
   | .named n args => ∃ r, rs.find? (·.name == n) = some r ∧ r.isHostOwned = false ∧
-      ((∃ f ∈ r.fieldsAt args, f.ty = u) ∨ ∃ method ∈ r.vtable, ∃ slot ∈ method.2, slot.1 = u)
+      ((∃ f ∈ r.fieldsAt args, f.ty = u) ∨ ∃ method ∈ r.vtable, ∃ slot ∈ method.2, methodLayout? slot = some u)
   | _ => False
 
 set_option maxHeartbeats 500000 in
@@ -48,7 +48,7 @@ theorem child (ok : typeDependencies p t = .ok ts) : u ∈ ts ↔ Child p.record
   · cases bad : (r.fieldsAt args).any (fun f => f.ty.embedsHostOwned p.records)
     · simp [typeDependencies,bind,Except.bind,h,own,bad,pure,Except.pure] at ok
       subst ts
-      simp [Child,h,own,List.mem_map,List.mem_flatMap]
+      simp [Child,h,own,List.mem_map,List.mem_flatMap,List.mem_filterMap]
     · simp [typeDependencies,bind,Except.bind,h,own,bad,pure,Except.pure,throw,throwThe] at ok
   · cases bound : r.hostBinding.isSome
     · simp [typeDependencies,bind,Except.bind,h,own,bound,throw,throwThe] at ok

@@ -53,7 +53,7 @@ def Provider (l : Placement) (entry : Export) (n : String) :=
 
 def Values (l : Placement) (entry : Export) (n : String) :=
   let q := included l entry n
-  q.forwardsStores ∧ ∀ item ∈ q.decl.slots.zipIdx,
+  q.headerStores ∧ ∀ item ∈ q.decl.slots.zipIdx,
     headerType l.workers.graph (n == root l entry && item.2 < q.decl.args.length) item.1.ty
 
 def Eligible (l : Placement) (entry : Export) (n : String) :=
@@ -108,12 +108,12 @@ private theorem read_iff (n : String) (b : Body) : read l entry n = .ok b ↔ El
       | none => simp [src,h,Body.headerWorker]
       | some leaf => cases leaf <;> simp [src,h,Body.headerWorker]
     · exact local_iff _
-  have fields : src.forwardsStores ∧ slots = .ok () ↔ Values l entry n := by
+  have fields : src.headerStores ∧ slots = .ok () ↔ Values l entry n := by
     simp only [slots,visits,slot_iff,Values,src]
   have state : stateless ↔ saves l.closed q = false ∧ (l.convention.flags.getD n 0 &&& 12 == 0) := by
     simp only [stateless,Bool.and_eq_true,Bool.not_eq_true']
   change (if allowed then
-      if src.forwardsStores then slots >>= (fun _ => if stateless then Except.ok src else .error _) else .error _
+      if src.headerStores then slots >>= (fun _ => if stateless then Except.ok src else .error _) else .error _
     else .error _) = .ok b ↔ (Provider l entry n ∧ Values l entry n ∧ _) ∧ b = src
   rw [←provider,←fields,←state]
   exact gates ..

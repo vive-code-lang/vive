@@ -55,12 +55,7 @@ private theorem covers {p : Checked} {c : CallRestrictions} (h : c.Closed .noFau
   have allowed {name ts} (used : q.Invokes name ts) := edges _ ((CheckedProc.callSites_iff ran).mpr used)
   constructor
   · intro leaf
-    change q.decl.nativeLeaf.any (fun leaf => match leaf with | .linked w => w.mayFault | _ => false) = true at leaf
-    cases decl : q.decl.nativeLeaf <;> rw [decl] at leaf <;> try contradiction
-    rename_i worker
-    cases worker <;> try contradiction
-    have no := (CallPolicy.allows_provider ok decl).1
-    simp [no] at leaf
+    exact (Bool.false_ne_true ((CallPolicy.native_fault_excluded ok).symm.trans leaf)).elim
   · rintro ⟨n,ts⟩ cb has
     exact (allowed (follows vis (Option.mem_toList.mp cb)) has).elim
   intro ins inside fault

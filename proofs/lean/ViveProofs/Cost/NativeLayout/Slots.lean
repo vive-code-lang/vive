@@ -2,7 +2,8 @@
 import Vive.Core.CLayout.Finite
 import Vive.Core.Check.Growth
 
-/-! Every method in a checked vtable has an admitted object or byte view at each slot. Lexical declarations distinguish vtables from C products. -/
+/-! A checked method accepts objects, byte views and opaque edits of
+    disposable slot stores. Lexical declarations distinguish vtables from C products. -/
 namespace ViveProofs.Cost.NativeLayout
 
 open Vive.Core Vive.Core.Native
@@ -17,21 +18,36 @@ def referent : Ty → Ty
 
 def Object (rs : List Record) (t : Ty) := (ObjectShape.ofType rs t).isOk
 
-def Boundary (rs : List Record) (t : Ty) := t.isByteView ∨ Object rs (referent t)
+def StoreEdit (t : Ty) (mode : MethodMode) := mode = .edit ∧ ∃ e, t = .slots e
 
-def Member (rs : List Record) (m : String × List (Ty × MethodMode)) := ∀ x ∈ m.2, Boundary rs x.1
+def Boundary (rs : List Record) (t : Ty) (mode : MethodMode) :=
+  StoreEdit t mode ∨ t.isByteView ∨ Object rs (referent t)
+
+def Member (rs : List Record) (m : String × MethodSlots) := ∀ x ∈ m.2, Boundary rs x.1 x.2
 
 def Methods (rs : List Record) (r : Record) := ∀ m ∈ r.vtable, Member rs m
 
 def Interfaces (rs : List Record) := ∀ r ∈ rs, Methods rs r
 
-private theorem admitted (ok : Check.methodSlot p rs member ty mode = .ok u) : Boundary rs ty := by
+/-- Disposal is checked in the declaring catalog. Only the layout transfers to other catalogs. -/
+theorem admitted (ok : Check.methodSlot p rs member ty mode = .ok u) :
+    (StoreEdit ty mode ∧ (ty.dropParams rs).isSome) ∨ ty.isByteView ∨ Object rs (referent ty) := by
+  have branch {b : Bool} {x y : Result Unit} (h : (if b then x else y) = .ok u) :
+      (b ∧ x = .ok u) ∨ y = .ok u := by split at h <;> simp_all
+  simp only [Check.methodSlot,pure_bind] at ok
+  rcases branch ok with ⟨store,ok⟩|ok
+  · obtain ⟨edit,slots⟩ := Bool.and_eq_true_iff.mp store
+    have modeEq : mode = .edit := by cases mode <;> first | contradiction | rfl
+    obtain ⟨_,_,ok⟩ := bind_ok ok
+    split at ok <;> try contradiction
+    split at slots <;> try contradiction
+    exact .inl ⟨⟨modeEq,_,rfl⟩,by assumption⟩
+  apply Or.inr
   by_cases bytes : ty.isByteView
   · exact .inl bytes
   apply Or.inr
   have shape {o} (h : ObjectShape.ofType rs (referent ty) = .ok o) : Object rs (referent ty) := by
     unfold Object; rw [h]; rfl
-  unfold Check.methodSlot at ok
   simp only [bytes,Bool.false_eq_true,if_false] at ok
   repeat' first | exact shape (by assumption) | obtain ⟨_,_,ok⟩ := bind_ok ok | contradiction | split at ok
 
@@ -66,12 +82,12 @@ theorem declared (decl : Check.checkDeclarations p locals mode = .ok rs) : Inter
     obtain ⟨_,read,step⟩ := bind_ok step
     cases step
     refine ⟨⟨_,rfl⟩,?_⟩
-    apply each (p:=fun x : Ty × MethodMode => Boundary ordered x.1) read
-    rintro ⟨ty,live⟩ _ _ step
+    apply each (p:=fun x : Ty × MethodMode => Boundary ordered x.1 x.2) read
+    rintro ⟨ty,slotMode⟩ _ _ step
     obtain ⟨_,checked,step⟩ := bind_ok step
     cases step
     refine ⟨⟨_,rfl⟩,?_⟩
-    exact admitted checked
+    exact (admitted checked).imp_left And.left
 
 theorem checked (ok : check raw = .ok p) : Interfaces p.records := by
   obtain ⟨_,run,rfl⟩ := check_prepared ok

@@ -55,9 +55,10 @@ theorem object_in (embed : Inline.Embeds rs target) (layout : Inline.Sized rs t)
 theorem Methods.embedded (layout : Inline.Layouts rs) (embed : Inline.Embeds rs target)
     (h : Methods rs r) : Methods target r := by
   intro m seen s slot
-  rcases h m seen s slot with bytes | obj
-  · exact .inl bytes
-  right
+  rcases h m seen s slot with store | bytes | obj
+  · exact .inl store
+  · exact .inr (.inl bytes)
+  right; right
   cases e : ObjectShape.ofType rs (referent s.1)
   · simp [Object,e,Except.isOk,Except.toBool] at obj
   unfold Object
