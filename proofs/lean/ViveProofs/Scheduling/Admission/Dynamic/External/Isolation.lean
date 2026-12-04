@@ -30,11 +30,24 @@ structure Isolation where
   one : single p
   plan : Interference.Plan p c.names (parallelBytes p)
 
+def protection := Interference.plan? c.scope (parallelBytes p)
+
 def isolation : Result c.Isolation := do
-  if one : single p then return ⟨one,← Interference.plan? c.scope (parallelBytes p)⟩
+  if one : single p then return ⟨one,← c.protection⟩
   throw "both children can consume launch decisions"
 
+def Protected (xs : Actuals) := ∃ plan : Interference.Plan p c.names (parallelBytes p), plan.input c.scope.proc (c.args xs) {}
+
+def allProtected := c.protection.toOption.any (·.unrestricted c.scope.proc)
+
+theorem protected_inputs (h : c.allProtected) : c.Protected xs := by
+  cases case_ : c.protection <;> simp only [allProtected,case_,Except.toOption,Option.any] at h
+  · contradiction
+  exact ⟨_,Interference.Plan.any_memory h⟩
+
 def Admissible (xs : Actuals) := ∃ i : c.Isolation, i.plan.input c.scope.proc (c.args xs) {}
+
+theorem protected_ (h : c.Admissible xs) : c.Protected xs := ⟨h.choose.plan,h.choose_spec⟩
 
 def universal := c.isolation.toOption.any (·.plan.unrestricted c.scope.proc)
 
@@ -64,11 +77,12 @@ theorem single_service (input : c.Admissible xs) (one : WordService.alone p) (g 
 variable (fit : aligned c.proc xs) (service : Supplies p c.names d poll) (law : c.Coherent xs poll)
 include c fit service law
 
-private theorem base (seen_ : (c.session d cfg policy xs m host).Seen t s) :
+omit law in
+theorem protected_memory (profile : Arranged p poll) (protected_ : c.Protected xs) (seen_ : (c.session d cfg policy xs m host).Seen t s) :
     Independent (Interference.advance p cfg policy) s.1.memory (job t) := by
   have known := c.visits fit service.replies seen_
   have act := (Interference.known known).2
-  obtain ⟨profile,⟨_,plan⟩,input⟩ := law
+  obtain ⟨plan,input⟩ := protected_
   cases plan with
   | shared all =>
     apply Interference.pairs
@@ -92,7 +106,7 @@ theorem coordinated : Consistent (c.session d cfg policy xs m h) poll where
   independent := by
     rintro _ ⟨_,_,_,seen_,rfl⟩
     have known := c.visits fit service.replies seen_
-    have basic := c.base fit service law seen_
+    have basic := c.protected_memory fit service law.1 (c.protected_ law.2) seen_
     exact law.1.stable_ known (Dynamic.independent law.2.choose.one known basic)
 
 omit law in

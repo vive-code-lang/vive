@@ -21,15 +21,31 @@ namespace Translation
 variable {α σ : Type} {src : Result α} {compiled : Result Checked} {name target : String}
   {meaning : α → Lexical.Borrowed.Program} {nominal : Bool} {xs : Actuals}
   (c : Translation meaning src compiled name target nominal) {poll : Poller σ} {d : Hosted.Driver σ}
-  (ok : c.workers.valid xs) (separated : c.workers.Compatible xs poll)
+  (ok : c.workers.valid xs) (separated : c.workers.Permutable xs poll)
 include c ok separated
 
 /-- All observed outcomes in the physical selected graph agree
     with the request-aware lexical reader of the original source. -/
-theorem results (service : Supplies c.graph c.workers.names d poll) :
+theorem responses (service : Supplies c.graph c.workers.names d poll) :
     Yields (src.map meaning) name poll pol xs m h v n k ↔ Occurs compiled target d cfg pol xs m h v n k := by
-  rw [c.occurs,←c.workers.outcomes ok service separated]
+  rw [c.occurs,←c.workers.responses ok service separated]
   exact exists_congr (fun _ => exists_congr (fun _ => c.reads))
+
+/-- For each possible result, the threshold is independent
+    of order. Each fresh timestamp can carry its own vote. -/
+theorem threshold (service : Supplies c.graph c.workers.names d poll) :
+    Yields (src.map meaning) name poll pol xs m h v n k ↔
+      ∃ cost, Threshold (fun ts => ∃ vote, c.workers.ResultAt d cfg pol xs m h v n k ts vote) cost := by
+  rw [c.responses (cfg := cfg) ok separated service,c.occurs]
+  apply threshold_iff
+  rintro ts ys ⟨_,reached⟩ fresh le
+  obtain ⟨_,new_⟩ := c.workers.voted_order service separated reached fresh le
+  exact ⟨_,new_⟩
+
+omit separated in
+theorem results (separated : c.workers.Compatible xs poll) (service : Supplies c.graph c.workers.names d poll) :
+    Yields (src.map meaning) name poll pol xs m h v n k ↔ Occurs compiled target d cfg pol xs m h v n k :=
+  c.responses ok (c.workers.permutable separated) service
 
 omit separated in
 theorem word_results (apart : c.workers.Separated xs) (coverage : WordService.covers layouts c.graph) (gen : WordService.Generator σ) :
