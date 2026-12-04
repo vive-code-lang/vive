@@ -100,6 +100,18 @@ when the iterator is empty and returns the iterator on refusal. From
 to see the contracts for the selected library bodies.
 [Session theorem](../../proofs/lean/ViveProofs/Libraries/Authored/ConsumingVector.lean) · [Endpoint order](../Vive/Core/Reference/Library/VectorInto/Journal.lean)
 
+The drain contract covers the seven operations for a selected element type.
+Opening [first, end) rotates its elements behind the surviving prefix and
+suffix. At any point, the front replies, borrowed interval and reversed
+back replies reconstruct the selected elements. The kept residents are
+exactly the original prefix followed by the suffix. Finishing an empty
+drain recovers those residents with their original capacity. Closing a
+drain of disposable elements also runs their releases in order from the
+unread front. The same library command checks the bounds, returned slots
+and memory effects in the selected Core bodies. Pass
+`../../core/std/rearrange.vive` to check reversal and rotation separately.
+[Drain session](../../proofs/lean/ViveProofs/Libraries/Authored/DrainingVector.lean) · [Three reversals](../Vive/Core/Reference/Library/Rearrange/RotateCalls.lean) · [Destruction order](../Vive/Core/Reference/Library/VectorDrain/Close.lean)
+
 ## Storage, costs and evidence
 
 `Vector<T>` is an alias for `buffer<T>`. The [library](owned_vector.vive) chooses growth from zero to four and doubles capacity for successive pushes, subject to checked arithmetic. Records sit inline. Relocating the buffer transfers their owned descriptors and preserves the payload allocations. Push takes amortized O(1) element transfers. Pop, exchange, swap and swap removal take O(1).
