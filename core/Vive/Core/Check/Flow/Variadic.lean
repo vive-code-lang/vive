@@ -52,6 +52,12 @@ def Unpartitioned (c : TransferScope) : Op → Prop
   | .pack dst ids | .unpack dst ids => partition c.slot dst ids = false
   | _ => True
 
+private theorem original {k : Unit → Result Unit} (h : (readOpening d s i >>= k) = .ok u) :
+    (requireState d s i true >>= k) = .ok u := by
+  obtain ⟨_,read,next⟩ := Result.bind_ok h
+  rw [readOpening_source read]
+  exact next
+
 theorem grouped_unpartitioned (one : grouped op) (plain : Unpartitioned c op) (ran : transfer c pc (SlotState.hasLoan s) s op = .ok out) :
     Queries c s op := by
   unfold grouped at one
@@ -71,7 +77,7 @@ theorem grouped_unpartitioned (one : grouped op) (plain : Unpartitioned c op) (r
   all_goals
     apply slots
     · refine ⟨trivial,?_⟩
-      first | exact taken head | exact written head | exact required head
+      first | exact taken head | exact written head | exact required head | exact taken (original head)
     intro i hit
     first | exact taken (fields i hit) | exact written (fields i hit)
 

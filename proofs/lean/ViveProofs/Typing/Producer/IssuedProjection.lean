@@ -166,7 +166,7 @@ theorem selected (library : Templates.Library) (accepted : Vive.Core.check raw =
 theorem Ready.certified (r : Ready g names) (known : Packages.WorkerLookup.Exact g)
     (unique : (g.procs.map (·.decl.name)).Nodup) (reported : g.faultingProcs = .ok names)
     (supplied : Protocol.Granted g (.ofList names)) (cb : Protocol.Callback.Recorded g)
-    (source : ∀ b ∈ g.procs, body b → WorkerSource g b) (state : ∀ b ∈ g.procs, body b → Storage g b)
+    (source : ∀ b ∈ g.procs, body b → WorkerSource g b)
     (entry : g.findProc? root = some q) (impl : body q) :
     (∃ n, WellTyped g root n) ∧ (certify g root).isOk := by
   let plan := CallFrame.infer g
@@ -174,7 +174,7 @@ theorem Ready.certified (r : Ready g names) (known : Packages.WorkerLookup.Exact
   have bodies : Bodies g plan := by
     intro b m code
     exact (source b m code).recognized
-      ⟨(state b m code).inspected,.inr (.inr ⟨types b m plan,r.records.fields⟩),r.rights.positions r.layout types m code⟩
+      ⟨FramePolicy.inferred g b,.inr (.inr ⟨types b m plan,r.records.fields⟩),r.rights.positions r.layout types m code⟩
   obtain ⟨table,ctx⟩ := bodies.contexts
   let seed : Notes := {plan,frames := table}
   obtain ⟨s,run⟩ := Faults.terminates g seed
@@ -190,13 +190,13 @@ theorem Ready.certified (r : Ready g names) (known : Packages.WorkerLookup.Exact
 
 theorem specialized (library : Templates.Library) (accepted : Vive.Core.check raw = .ok p) (cb : Protocol.Callback.Declared raw.procs)
     (run : p.specializeRoots roots = .ok (g,named)) (inputs : Inputs p)
-    (state : ∀ b ∈ g.procs, body b → Storage g b) (entry : g.findProc? root = some q) (impl : body q) :
+    (entry : g.findProc? root = some q) (impl : body q) :
     (∃ n, WellTyped g root n) ∧ (certify g root).isOk := by
   obtain ⟨_,reported,grants⟩ := Protocol.source accepted run
   have meta := (Protocol.Callback.checked accepted cb).selected run
   have src := selected library accepted inputs run meta.providers.calls reported (findDecl?_member entry).1
   exact src.certified (Packages.WorkerLookup.specialized run) (Packages.Preparation.selected_names library run)
-    reported grants meta (fun _ mem b => specialized_source (check_published accepted) run mem b) state entry impl
+    reported grants meta (fun _ mem b => specialized_source (check_published accepted) run mem b) entry impl
 
 theorem inputs (loaded : Vive.Compiler.fromFiles files = .ok p) : Inputs p := by
   have meta := Protocol.Callback.Lexical.files loaded
@@ -205,18 +205,17 @@ theorem inputs (loaded : Vive.Compiler.fromFiles files = .ok p) : Inputs p := by
   have next_ := meta.rechecked mk run
   exact ⟨next_.external,fun _ m => next_.unlinked m⟩
 
-/-- Every concrete root selected after normal source admission has
-    a declarative typing certificate if its workers satisfy the
-    remaining storage predicates. -/
+/-- Every concrete local root successfully prepared from ordinary
+    source files admits a declarative typing certificate. -/
 theorem prepared (library : Templates.Library) (loaded : Vive.Compiler.fromFiles files = .ok p)
     (picked : p.prepareRoots root = .ok (g,named))
-    (state : ∀ b ∈ g.procs, body b → Storage g b) (entry : g.findProc? root = some q) (impl : body q) :
+    (entry : g.findProc? root = some q) (impl : body q) :
     (∃ n, WellTyped g root n) ∧ (certify g root).isOk := by
   obtain ⟨_,_,run⟩ := Result.bind_ok loaded
   obtain ⟨_,decl,run⟩ := Result.bind_ok run
   rw [Surface.RootSelection.cached_eq] at picked
   have sel := (Surface.RootSelection.singleton_iff p root).mpr picked
-  exact specialized library run (Protocol.Callback.modules decl) sel (inputs loaded) state entry impl
+  exact specialized library run (Protocol.Callback.modules decl) sel (inputs loaded) entry impl
 
 end IssuedProjection
 

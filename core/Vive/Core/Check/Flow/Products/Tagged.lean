@@ -83,7 +83,7 @@ private theorem namedIndex (h : Matched c g) (raw : (c.slot i).exactRoot? = some
   rfl
 
 theorem Matched.caseOf (h : Matched c g) (schema : Schema g) (reuse : AccessFacts.Reuse c g)
-    (secure : Typing.Protects g) (seen : Typing.Positioned g s)
+    (secure : Typing.Protects g) (seen : Typing.ActiveOrigins g s)
     (types : Typing.HasOperands g (.caseOf src tag ids borrowed))
     (ran : transfer c pc held s (.caseOf src tag ids borrowed) = .ok out) :
     Typing.Obligations g s (.caseOf src tag ids borrowed) := by

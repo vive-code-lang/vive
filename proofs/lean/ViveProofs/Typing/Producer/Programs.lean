@@ -2,19 +2,19 @@
 import ViveProofs.Typing.Producer.Authority
 
 /-! From ordinary compilation to the declarative program judgment.
-    The fragment inspects declarations, operand placement and the
+    The fragment inspects declarations and the
     structural permissions required at each instruction, including its
     unwind set. The source checker supplies exact frames and masks. -/
 namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
 
 def Fragment (p : Checked) (plan : CallFrame.Plan := CallFrame.infer p) :=
-  Static p plan ∧ ∀ q ∈ p.procs, body q → InspectedBody p q plan
+  Static p plan ∧ ∀ q ∈ p.procs, body q → FramePolicy p q plan
 
 instance : Decidable (Fragment p plan) := by unfold Fragment; infer_instance
 
-theorem fragment_iff : Fragment p ↔ Static p (CallFrame.infer p) ∧ ∀ q ∈ p.procs, body q → Storage p q :=
-  ⟨fun f => ⟨f.1,fun q m impl => (f.2 q m impl).storage⟩,fun f => ⟨f.1,fun q m impl => (f.2 q m impl).inspected⟩⟩
+theorem fragment_iff : Fragment p ↔ Static p (CallFrame.infer p) :=
+  ⟨And.left,fun static_ => ⟨static_,fun q _ _ => FramePolicy.inferred p q⟩⟩
 
 instance (priority := high) : Decidable (Fragment p) := decidable_of_iff _ fragment_iff.symm
 

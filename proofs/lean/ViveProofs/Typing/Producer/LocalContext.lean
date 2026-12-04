@@ -102,24 +102,11 @@ theorem Context.instruction (c : Context g h code) (active : ProcFlow.Visited co
     rw [←focused_reads,c.focus active fetch,focused_reads] at read
     exact .step operands_ read (by simpa only [Retirable,c.windows] using valid)
 
-private theorem Context.descriptors (c : Context g h code) : DescriptorHomes g = DescriptorHomes h := by
-  have slot : g.slot = h.slot := by funext i; simp only [Env.slot,c.slots]
-  have same := congrArg Proc.slots c.caller
-  change g.caller.slots = h.caller.slots at same
-  have origin : g.roots = h.roots := by funext i; simp only [Env.roots,slot,same]
-  simp only [DescriptorHomes,Env.ty,origin,slot]
-
-private theorem Context.inspectedBody {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
-    (carry : FramePolicy p a plan → FramePolicy q b plan) (ok : InspectedBody p a plan) : InspectedBody q b plan := by
-  refine ⟨carry ok.1,?_⟩
-  rw [←c.descriptors]
-  exact ok.2
-
 theorem Context.inspectable {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
     (same : unhide a = unhide b) (carry : FramePolicy p a plan → FramePolicy q b plan) (ok : Inspectable p a plan) : Inspectable q b plan := by
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
-  refine ⟨c.inspectedBody carry ok.1,code ▸ c.aggregates ok.2.1,?_,?_⟩
+  refine ⟨carry ok.1,code ▸ c.aggregates ok.2.1,?_,?_⟩
   · simpa only [Protects,Env.ty,Env.slot,c.slots] using ok.2.2.1
   intro pc op y n active hit
   rw [←code] at active hit
