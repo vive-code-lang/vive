@@ -18,6 +18,7 @@ structure Saved where
 inductive Next where
   | go (worker : Worker) (f : Frame) (stack : List Saved)
   | inside (worker : Worker) (f : Frame) (c : Counted.Cursor) (stack : List Saved)
+  | comparing (worker : Worker) (f : Frame) (scan : Option Scan.Cursor) (stack : List Saved)
   | painting (worker : Worker) (f : Frame) (c : Paint.Cursor) (stack : List Saved)
   | writing (worker : Worker) (f : Frame) (place : Scalar.Place) (lo : UInt64) (finish : String) (stack : List Saved)
   | stop (ok : Bool) (slots : Slots) (heap : Heap)
@@ -81,6 +82,25 @@ def openPaint (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (h
   | some none => ordinary find w {f with label := p.fallback} stack host
   | some (some j) => paint w f j.begin stack
 
+def scan (w : Worker) (f : Frame) (cursor : Option Scan.Cursor) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
+  match cursor with
+  | some c =>
+    match c.next f.heap with
+    | none => .undefined
+    | some (.more next) => .comparing w f (some next) stack
+    | some (.done sign) => .comparing w {f with label := c.job.plan.edges.choose sign} none stack
+  | none =>
+    match step w f host with
+    | .running next => .comparing w next none stack
+    | .returned ok s m => leave ok s m stack
+    | .undefined => .undefined
+
+def openScan (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Scan.Plan) : Next :=
+  match p.open? w.vars f.slots with
+  | none => .undefined
+  | some none => ordinary find w {f with label := p.direct} stack host
+  | some (some j) => scan w f (some j.begin) stack host
+
 def decideBranch (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host)
     (chosen : Option String) : Next :=
   match chosen with
@@ -91,6 +111,7 @@ def decideBranch (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved)
     selected physical label executes with the same frame and heap. -/
 def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
   match w.fetch f.label with
+  | some (.scan p) => openScan find w f stack host p
   | some (.fill p) => openPaint find w f stack host p
   | some (.tiled s) => startLoop find w f stack host s.loop (s.open? (lookup w.vars f.slots))
   | some (.counted t) => startLoop find w f stack host t (t.open? (lookup w.vars f.slots))
@@ -99,14 +120,21 @@ def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (hos
   | some (.bounded b) => decideBranch find w f stack host (b.choose (lookup w.vars f.slots))
   | _ => ordinary find w f stack host
 
-def runFrom (find : Resolver) (host : ByteIO.Host) : Nat → Next → Status
+/-- The optional prelude interprets code inserted at the start of a label.
+    A suspended cursor resumes within its label and skips the prelude. -/
+def runFrom (find : Resolver) (host : ByteIO.Host) (fuel : Nat) (current : Next)
+    (prelude : Worker → Frame → Option Frame := fun _ f => some f) : Status :=
+  match fuel,current with
   | _,.stop ok s m => .returned ok s m
   | _,.undefined => .undefined
-  | 0,.go _ f _ | 0,.inside _ f .. | 0,.painting _ f .. | 0,.writing _ f .. => .running f
-  | n+1,.go w f stack => runFrom find host n (advance find w f stack host)
-  | n+1,.inside w f c stack => runFrom find host n (inside w f c stack host)
-  | n+1,.painting w f c stack => runFrom find host n (paint w f c stack)
-  | n+1,.writing w f place lo finish stack => runFrom find host n (last w f place lo finish stack)
+  | 0,.go _ f _ | 0,.inside _ f .. | 0,.comparing _ f .. | 0,.painting _ f .. | 0,.writing _ f .. => .running f
+  | n+1,.go w f stack => match prelude w f with
+    | none => .undefined
+    | some staged => runFrom find host n (advance find w staged stack host) prelude
+  | n+1,.inside w f c stack => runFrom find host n (inside w f c stack host) prelude
+  | n+1,.comparing w f c stack => runFrom find host n (scan w f c stack host) prelude
+  | n+1,.painting w f c stack => runFrom find host n (paint w f c stack) prelude
+  | n+1,.writing w f place lo finish stack => runFrom find host n (last w f place lo finish stack) prelude
 
 def execute (find : Resolver) (fuel : Nat) (w : Worker) (f : Frame) (stack : List Saved)
     (host : ByteIO.Host := Packed.portable) : Status :=

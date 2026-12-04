@@ -89,7 +89,7 @@ def background (q : Problem) (phase := Phase.expression) : Problem :=
     scope := if phase matches .within .expression then q.scope else {},
     inside := if phase matches .within .expression then q.inside else 0,
     store := {}, constraints := #[], exprs := {}, bindings := {}, origins := {},
-    synthetic := {}, stored := {}, calls := {}, templateCalls := #[]}
+    synthetic := {}, stored := {}, calls := {}}
 
 def Same (q z : Problem) (phase := Phase.expression) := background z phase = background q phase
 
@@ -100,6 +100,7 @@ theorem Same.env (h : Same q z phase) : z.env = q.env := h.project Problem.env
 theorem Same.path (h : Same q z (.within level)) : z.path = q.path := h.project Problem.path
 theorem Same.signatures (h : Same q z phase) : z.signatures = q.signatures := h.project Problem.signatures
 theorem Same.templates (h : Same q z phase) : z.templates = q.templates := h.project Problem.templates
+theorem Same.requests (h : Same q z phase) : z.templateCalls = q.templateCalls := h.project Problem.templateCalls
 theorem Same.defaults (h : Same q z phase) : z.defaults = q.defaults := h.project Problem.defaults
 theorem Same.needs (h : Same q z phase) : z.needs = q.needs := h.project Problem.needs
 theorem Same.binder (h : Same q z phase) : z.binder? = q.binder? := h.project Problem.binder?

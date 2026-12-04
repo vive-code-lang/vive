@@ -19,7 +19,10 @@ private theorem immediate [Executable ch] {i : Activation}
   case procedure =>
     obtain ⟨_,_,_,_,_,_,_,bad⟩ := a
     contradiction
-  case launch => exact ⟨a.1.trans b.1.symm,a.2.trans b.2.symm⟩
+  case launch g n =>
+    have one := (Executable.admitted (ch := ch) (p.grant g n) m v s).mpr a
+    have two := (Executable.admitted (ch := ch) (p.grant g n) m w t).mpr b
+    exact Prod.mk.inj (Option.some.inj (one.symm.trans two))
   case access =>
     obtain ⟨_,_,get,run⟩ := a
     obtain ⟨_,_,same,other⟩ := b

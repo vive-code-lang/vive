@@ -3,6 +3,7 @@ import Vive.C.Service.Banks.Calling
 import Vive.C.Mapped.Owners.Parser
 import Vive.C.Service.Execution
 import Vive.C.Storage.Control
+import Vive.C.Floating.Model
 import Vive.C.Storage.Cleanup
 
 /-!
@@ -121,6 +122,7 @@ inductive ByteOp where
 inductive Last where
   | ret (code : Int)
   | raw (block : Scalar.Fragment)
+  | floating (block : Floating.Fragment)
   | structured (block : Storage.Block)
   | invoke (call : Call)
   | fork (site : Fork)

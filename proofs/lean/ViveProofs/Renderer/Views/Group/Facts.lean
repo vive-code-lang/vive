@@ -75,9 +75,9 @@ theorem fits (readable : Windows s xs ws) (guards : Transfers.Guards s b.plan) (
   rw [←place]
   exact b.layout.allFit guards readable.1 readable.2 w hit
 
-theorem retains (hist : Reference.History p policy g.proc (entrySlots g.proc (Transfers.enter s b.plan)) pc out) :
+theorem retains (hist : StagedPath p policy g.proc (entrySlots g.proc (Transfers.enter s b.plan)) pc out) :
     Transfers.Holds (Transfers.demands xs b.plan) (Transfers.enter s b.plan) out := by
-  apply b.retention.returned g.found _ (Provider.History.lift hist)
+  apply b.retention.returned g.found _ (hist.preserves b.retention)
   intro k hk
   have use_ : (g.key.1,k) ∈ b.retention.claims := b.retention.seed (List.mem_map_of_mem hk)
   obtain ⟨⟨a,j⟩,place,at_⟩ := List.mem_filterMap.mp hk

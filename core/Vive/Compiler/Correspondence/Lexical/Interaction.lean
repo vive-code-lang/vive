@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Lexical.Launch
 import Vive.Compiler.Correspondence.Lexical.Queries
 import Vive.Compiler.Correspondence.Lexical.Measured
 import Vive.Compiler.Correspondence.Lexical.Hosted.Dispatch
@@ -87,50 +88,10 @@ theorem Query.issue (q : Query proc pc s root kind ts) (allow : Imports.access i
     obtain ⟨rfl,rfl⟩ := Local.unique actual loc.zero h
     exact ⟨rfl,out.1,state,(a.access allow known).mpr ⟨rfl,rfl⟩,receive⟩
 
-private def launchMode (allowed : Bool) : Option Row := if allowed then some [] else none
-
-private def launch (g n : String) (w : Worker) (pc : Nat) (s : State) (tasks : w.imports.tasks)
-    (site : w.proc.code[pc]? = some (.step (w.imports.denials.gate g n) yes no)) : Interaction w pc s (.launch g n) [] := by
-  let choices := [none,some ([] : Row)]
-  let next := fun mode : Option Row => Node.here (if mode.isSome then yes else no) (s.reply [] [] mode)
-  refine ⟨choices,next,?_⟩
-  intro σ α oracle k meaning p policy calls v slots world post cost a valid cont
-  let grant := w.imports.denials.allow policy g n
-  let mode := launchMode grant
-  let answer := Task.answer grant
-  let dest := (next mode).site
-  have fit : fitsReply mode answer := by cases h : grant <;> simp [mode,launchMode,answer,Task.answer,h,fitsReply,Row.holds]
-  have mem : mode ∈ choices := by cases h : grant <;> simp [choices,mode,launchMode,h]
-  have h : Machine.advance p policy ⟨w.proc,pc,slots⟩ [] world.1 = .ok (dest.target w.proc slots world.1) := by
-    unfold Denials.gate at site
-    split at site <;> rename_i mask <;> cases h : policy.admitParallel <;>
-      simp [Machine.advance,site,runOp,dest,next,mode,grant,Denials.allow,mask,denyOp,readArg,IR.Cmp.eval,
-        launchMode,h,Node.here,Site.target,bind,Except.bind,pure,Except.pure]
-  have seen : receipt w.proc choices next v answer world (dest.pack w.proc slots world) :=
-    ⟨mode,mem,fit,_,valid.receive fit,rfl⟩
-  refine Follows.ask (P := receipt w.proc choices next v) (k := k) .launch (fun e => e) ?_ ?_ cont
-  · rintro result t reply
-    obtain ⟨rfl,eq⟩ := (a.launch tasks).mp reply
-    subst t
-    exact ⟨_,Local.direct (.ordinary h) dest.zero,seen⟩
-  · rintro tr out step
-    obtain ⟨rfl,rfl⟩ := Local.unique h dest.zero step
-    exact ⟨rfl,answer,world,(a.launch tasks).mpr ⟨rfl,rfl⟩,seen⟩
-
 def Interaction.read (w : Worker) (pc : Nat) (s : State) (key : Request) (ts : Terms) :
     Result (Interaction w pc s key ts) :=
   match key with
-  | .launch g n =>
-    match site : w.proc.code[pc]?,ts with
-    | some (.step .joinStart ..),[] =>
-      if h : w.imports.tasks ∧ (g,n) ∉ w.imports.denials then
-        .ok (launch g n w pc s h.1 (by simpa [Denials.gate,h.2] using site))
-      else .error "unexpected launch decision"
-    | some (.step (.cmp .eq (.lit 0) (.lit 1)) ..),[] =>
-      if h : w.imports.tasks ∧ (g,n) ∈ w.imports.denials then
-        .ok (launch g n w pc s h.1 (by simpa [Denials.gate,h.2,denyOp] using site))
-      else .error "unexpected launch denial"
-    | _,_ => .error "expected a task admission"
+  | .launch g n => Launch.read g n w pc s ts
   | .foreign target => HostFrame.interaction w pc s target ts
   | .procedure name ports => do
     let d ← Dispatch.read w pc s (.procedure name ports) ts

@@ -31,10 +31,10 @@ theorem typed (h : Machine.Holds as base m k v d) : Machine.Holds as base m k v 
   | packed x y => exact .packed x y
   | loan w form => exact .loan w form
 
-theorem stored (ok : Store n ctx b m s c) : Store n ctx b m s (inherit c) := by
-  refine ⟨ok.width,by simp [inherit,ok.size],?_⟩
-  intro i v mem
-  obtain ⟨_,hit,kind⟩ := ok.has mem
+theorem stored {count : Nat} (ok : Store n count ctx b m s c) : Store n count ctx b m s (inherit c) := by
+  refine ⟨ok.width,by simp [inherit,ok.size],ok.fits,?_⟩
+  intro i v hi mem
+  obtain ⟨_,hit,kind⟩ := ok.has hi mem
   exact ⟨_,by simp [inherit,hit],typed kind⟩
 
 theorem raised (hit : (inherit c)[i]?.join = some (.loan result)) :

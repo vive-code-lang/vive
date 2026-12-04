@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.Call.Limit
     writeback contributes its source position. Without an explicit
     argument list, positions follow the caller's formal slots. -/
 namespace ViveProofs.CoreSyntax.Call.Forwarding
-open Vive.Source.Call (resultArguments sourceOperands parse)
+open Vive.Source.Call (resultArguments parseInputs parse)
 open Vive.Core (Proc)
 open Vive.Core.Syntax (callLimit)
 open Vive.Core.Effects (Permit parseLimit)
@@ -30,20 +30,20 @@ theorem applied (p : Proc) (gs : List Input) :
 
 theorem policy_iff : callLimit p op args = .ok ps ↔
     ∃ gs, Groups (before args) gs ∧ Limits ((inputs p gs).map Prod.fst) op ps := by
-  have raw : callLimit p op args = (sourceOperands (before args) >>= fun names => parseLimit op (names.getD (formals p))) := rfl
+  have raw : callLimit p op args = (parseInputs (before args) >>= fun call_ => parseLimit op (call_.operands.getD (formals p))) := rfl
   rw [raw,Header.bind_iff]
   constructor
   · rintro ⟨_,ok,read⟩
-    obtain ⟨gs,group,rfl⟩ := inputs_iff.mp ok
-    rw [originals] at read
+    obtain ⟨gs,group,rfl⟩ := binding_iff.mp ok
+    rw [bundle,originals] at read
     exact ⟨gs,group,Permissions.limit_iff.mp read⟩
   · rintro ⟨gs,group,limits⟩
-    exact ⟨_,inputs_iff.mpr ⟨gs,group,rfl⟩,by rw [originals]; exact Permissions.limit_iff.mpr limits⟩
+    exact ⟨_,binding_iff.mpr ⟨gs,group,rfl⟩,by rw [bundle,originals]; exact Permissions.limit_iff.mpr limits⟩
 
 theorem plain_policy (no : "=>" ∉ before args) :
     callLimit p op args = parseLimit op ((parse (before args)).operands.getD (formals p)) := by
-  change (sourceOperands (before args) >>= fun names => parseLimit op (names.getD (formals p))) = _
-  simp only [plain_operands no,bind,Except.bind]
+  change (parseInputs (before args) >>= fun call_ => parseLimit op (call_.operands.getD (formals p))) = _
+  simp only [plain_inputs no,bind,Except.bind]
 
 def First (slots : List Input) (k : String) (i : Nat) :=
   ∃ h : i < slots.length, slots[i].1 = k ∧ ∀ j (lt : j < i), slots[j].1 ≠ k

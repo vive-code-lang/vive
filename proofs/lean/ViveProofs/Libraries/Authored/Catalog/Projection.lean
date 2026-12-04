@@ -31,11 +31,11 @@ def borrow (n : Nat) : Layout :=
 
 def fromFamily [DecidableEq W] [DecidableEq V] (text : Meaning) (layout : Layout)
     (spec : I → Call) (cfg : (p : Checked) → Family spec K W V p) : Rule :=
-  ⟨text,I,layout.spec spec,fun p proc => (cfg p).project? layout proc⟩
+  ⟨text,I,.counted,layout.spec spec,fun p proc => (cfg p).project? layout proc⟩
 
 def project [DecidableEq W] [DecidableEq V] (text : Meaning) (layout : Layout)
     (spec : I → Call) (cfg : (p : Checked) → Cases spec K W V p) : Rule :=
-  ⟨text,I,layout.spec spec,fun p proc => (cfg p).project? layout proc⟩
+  ⟨text,I,.counted,layout.spec spec,fun p proc => (cfg p).project? layout proc⟩
 end Catalog
 
 end ViveProofs.Libraries.Authored

@@ -1,0 +1,48 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Typing.Allocation.Windows
+
+/-! The declarative opcode equations hold under an allocation that
+    only redirects reads to other slots of the same declared type. -/
+namespace Vive.Core.Typing.Allocation
+
+theorem view {g : Env} (m : ReadMap.Preserves g.slots f) (i) : g.ty (f i) = g.ty i := by
+  have eq := m i
+  simp only [ReadMap.typeAt] at eq
+  cases a : g.slots[f i]? <;> cases b : g.slots[i]? <;> simp [a,b,Env.ty,Env.slot] at *; assumption
+
+private theorem projection {g : Env} (m : ReadMap.Preserves g.slots f) (i p) : g.project (f i) p = g.project i p := by
+  have eq := m i
+  simp only [ReadMap.typeAt] at eq
+  cases a : g.slots[f i]? <;> cases b : g.slots[i]? <;> simp [a,b,Env.project] at *
+  rw [eq]
+
+private theorem literal (r : ReadMap) (x : Arg) : r.argument x = .lit n ↔ x = .lit n := by
+  cases x <;> simp [ReadMap.argument]
+
+variable {r : ReadMap} {g : Env}
+
+private theorem source_domain (m : r.Typed g.slots) (a b : Arg) :
+    intSource g dst fn (r.argument a) (r.argument b) = intSource g dst fn a b := by
+  cases a <;> cases b <;> simp [intSource,ReadMap.argument,view m.words]
+
+private theorem integer (m : r.Typed g.slots) (a : Arg) : g.intArg t src assign (r.argument a) ↔ g.intArg t src assign a := by
+  cases a <;> simp [ReadMap.argument,Env.intArg,view m.words,m.words.width]
+
+private theorem cleared (r : ReadMap) : r.operand .clear = id := rfl
+private theorem written (r : ReadMap) : r.operand .write = id := rfl
+private theorem taken (r : ReadMap) : r.operand .take = id := rfl
+
+set_option maxHeartbeats 500000 in
+theorem shape (m : r.Typed g.slots) (h : Shape g op) : Shape g (r.operation op) := by
+  cases op <;> try exact h
+  case call => exact call r h
+  case' destination op | object op | host op | protocol op | bank op => cases op <;> try exact h
+  case' returnOctets _ _ edit => cases edit
+  case' caseOf _ _ _ borrowed => cases borrowed
+  case' scalar d e => cases e <;> try exact h
+  all_goals
+    simpa only [ReadMap.operation,ReadMap.operand,Operation.mapOperands,Operation.traverse,ScalarOp.traverse,
+      pure_bind,Id.run,Shape,Scalar,Destination,Object,Host,Protocol,Bank,view m.places,projection m.places,
+      source_domain m,integer m,literal,List.mapM_id,List.map_id,Bool.false_eq_true,if_true,if_false,cleared,written,taken] using h
+
+end Vive.Core.Typing.Allocation

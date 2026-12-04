@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Typing.Loans.Execution
+import Vive.Core.Reference.Typing.Loans.Direct
 
 /-! Paths in the logical loan graph imply paths through live descriptors.
     Logical joins may widen the set of possible parents. -/
@@ -7,8 +8,6 @@ namespace Vive.Core.Reference.Typed.Loans
 open Typing
 
 open FrameOccupancy.Composition (Projection)
-
-def readType (t : Ty) := t matches .ref _ | .slice _
 
 theorem read_loan {t : Ty} (ok : readType t) : t.isLoan := by cases t <;> first | contradiction | rfl
 

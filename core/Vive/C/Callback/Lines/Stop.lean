@@ -12,11 +12,11 @@ open VisitLines.Cancel (receiver Trigger)
 
 def emptyCell : State := [.word 0]
 
-def stopPath (l : Linked text u sym s t) : Path :=
+def stopPath (l : Port u sym s t) : Path :=
   let slots := args [.word (.word 0)] 0
   ⟨t.worker,modes l.alias 0,slots,none,none,⟨.fault,slots⟩⟩
 
-structure Stop (l : Linked text u sym s t) : Prop where
+structure Stop (l : Port u sym s t) : Prop where
   frame : Frame l 0
   flag : l.image.signature.exceptional = true
   code : (stopPath l).check (Workers.program u)
@@ -24,7 +24,8 @@ structure Stop (l : Linked text u sym s t) : Prop where
 instance : Decidable (Stop l) := decidable_of_iff' _
   ⟨fun h => And.intro h.frame (And.intro h.flag h.code),fun ⟨a,b,c⟩ => ⟨a,b,c⟩⟩
 
-variable {l : Linked text u sym s t} (h : Stop l) (enough : Ready u n)
+section
+variable {l : Port u sym s t} (h : Stop l) (enough : Ready u n)
 include h enough
 
 theorem Stop.exec (part : Views.Descriptor) :
@@ -42,7 +43,7 @@ theorem Stop.corresponds (t_ : Trigger p q) (parts : List ByteView)
   cases parts with
   | nil =>
     cases ran
-    simp [Linked.corresponds]
+    simp [Port.corresponds]
   | cons part tail =>
     rw [VisitLines.issue,t_.invoke] at ran
     cases ran
@@ -50,6 +51,10 @@ theorem Stop.corresponds (t_ : Trigger p q) (parts : List ByteView)
     cases List.mem_singleton.mp in_
     exact ⟨h.response enough part,fun _ => h.flag⟩
 
+end
+
+variable {l : Linked text u sym s t} (h : Stop l.toPort) (enough : Ready u n)
+include h enough
 theorem Stop.scan (t_ : Trigger p q) (memory_ : Reads heap d v (VisitLines.contents mem v))
     (ran : VisitLines.walk p policy q (fuel+2) receiver v mem = .ok j) :
     invoke text u s.worker (machine u n) heap emptyCell d old = some (observe state old j) :=

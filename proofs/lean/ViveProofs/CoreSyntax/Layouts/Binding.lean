@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Frontend.Layouts
 import ViveProofs.CoreSyntax.Body.Label
+import ViveProofs.CoreSyntax.Call.Mode
 
 /-! Group expansion changes call operands. Source labels, addresses
     and all other commands survive exactly, including faults. -/
@@ -10,11 +11,9 @@ open Vive.Frontend.Layouts (bindWords bindingLines)
 open Vive.Core (Result)
 open Body (Statement)
 
-def DirectCall (op : String) :=
-  op ∈ ["call","tail","call.isolated"] ∨ ∃ suffix, op.toList = "call.permit[".toList ++ suffix
+abbrev DirectCall := Call.Direct
 
-theorem directCall_iff : Vive.Frontend.Layouts.directCall w ↔ DirectCall w := by
-  rw [Vive.Frontend.Layouts.directCall,Bool.or_eq_true,List.contains_iff_mem,Text.startsWith_iff]; rfl
+theorem directCall_iff : Vive.Source.Call.direct w ↔ DirectCall w := Call.direct_iff
 
 def Calling (op : String) := DirectCall op ∨ op ∈ ["fork","dispatch","taildispatch","parallel"]
 
@@ -96,7 +95,7 @@ theorem binding (h : bindingLines frames names a = .ok b) : Authored a b := by
     refine ⟨rfl,rfl,rfl,?_,?_⟩
     all_goals
       simp only [Line.words,form,Vive.Source.Instruction.words,Body.statement_plain (w := "call") (by decide)]
-    exact .inr ⟨"call", by simp [Calling,DirectCall],rfl,rfl⟩
+    exact .inr ⟨"call", by simp [Calling,DirectCall,Call.Direct],rfl,rfl⟩
   | text =>
     simp only [form,pure_bind] at h
     cases src : statement a.words with

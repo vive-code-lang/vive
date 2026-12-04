@@ -32,7 +32,7 @@ def Expr.compatible (vs : Vars) (ty : CType) : Expr → Bool
   | .numeric _ => ty == .word
   | .field src p => vs.object src && p.matchesType ty
   | .item src e i => vs.type? src == some .sequence && vs.word i && ty == e.resultType
-  | .length src => ty == .word && (vs.type? src matches some .text | some .sequence)
+  | .length src => ty == .word && (vs.type? src matches some .text | some .sequence | some .owner)
 
 def Test.compatible (vs : Vars) : Test → Bool
   | .cmp _ a b => vs.word a && vs.word b

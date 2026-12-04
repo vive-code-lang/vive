@@ -162,6 +162,16 @@ end
     rejected = invoke("export", path, "layout_and_local", "vive_test")
     assert rejected.returncode == 1 and "'PacketLayout.extent' is ambiguous" in rejected.stderr, rejected.stderr
 
+    sample = SOURCE.read_text().replace("set total item_extent.extent", "set total seed")
+    for opcode in ("call.isolated", "call.permit[]"):
+        call = sample.replace("call accumulate item_extent.extent", opcode + " accumulate item_extent.extent")
+        path.write_text(call)
+        result = invoke("reference", path, "layout_and_local", "47")
+        assert json.loads(result.stdout) == dict(status="ok", result=102), result.stderr
+        path.write_text(call.replace("item_extent", "PacketLayout"))
+        rejected = invoke("export", path, "layout_and_local", "vive_test")
+        assert rejected.returncode == 1 and "'PacketLayout.extent' is ambiguous" in rejected.stderr, rejected.stderr
+
     for written in ("a", "b"):
         for edge in ("ok", "err"):
             change_exit = "set out b\n  return ok" if edge == "ok" else "return err"

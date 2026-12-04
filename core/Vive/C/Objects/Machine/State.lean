@@ -7,8 +7,8 @@ open Scalar (CType Expr Number Place)
 abbrev Vars := List Variable
 abbrev Bases := Nat → UInt64
 
-/-- A reference into an inline frame object. Only the slot and byte
-    offset determine a dereference. The captured bytes record its
+/-- A reference into an inline frame object. The activation depth, slot
+    and byte offset determine a dereference. The captured bytes record its
     initial referent for the lifetime proof. -/
 structure Loan where
   slot : Nat
@@ -102,6 +102,7 @@ structure Frame where
 inductive Status where
   | running (f : Frame)
   | returned (ok : Bool) (slots : Slots) (heap : Memory)
+  | fault (slots : Slots) (heap : Memory)
   | undefined
 
 def publish (vars : Vars) (s : Slots) (out : Exit Datum) : Option Frame := do

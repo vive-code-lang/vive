@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Expressions.Resources.Translation
+import ViveProofs.Expressions.Resources.Divergence
 import ViveProofs.Expressions.Clients
 
 /-! Use captured source documents and import bindings to interpret an
     authored value function. Its source invocation and its deployed
     Reference worker have identical ordinary outputs, public grants,
-    final memory and host state. The caller supplies the declared
+    final memory and host state, and equivalent divergence. The caller supplies the declared
     inputs and a native oracle satisfying the declared reply types. -/
 namespace ViveProofs.Expressions.Resources
 open Vive.Core Vive.Compiler.Correspondence
@@ -22,6 +22,11 @@ theorem files_iff (cert : Files s name target) (valid : cert.accepts args oracle
       policy oracle args m host ok values final last :=
   Certificate.emits_iff cert valid
 
+theorem files_diverge_iff (cert : Files s name target) (valid : cert.accepts args oracle) :
+    (Text.file (.capture s)).diverges policy oracle name args m host ↔
+      CompiledDiverges (Vive.Compiler.fromFiles s) target policy oracle args m host :=
+  Certificate.diverges_iff cert valid
+
 abbrev Client (s : Supplied.Snapshot) (name : String) (target := name) :=
   Certificate (.client (.capture s)) (Clients.compiled s) name target
 
@@ -33,5 +38,10 @@ theorem source_iff (cert : Client s name target) (valid : cert.accepts args orac
     CompiledEmits (Text.client (.capture s)).program (Clients.compiled s) name target
       policy oracle args m host ok values final last :=
   Certificate.emits_iff cert valid
+
+theorem client_diverge_iff (cert : Client s name target) (valid : cert.accepts args oracle) :
+    (Text.client (.capture s)).diverges policy oracle name args m host ↔
+      CompiledDiverges (Clients.compiled s) target policy oracle args m host :=
+  Certificate.diverges_iff cert valid
 
 end ViveProofs.Expressions.Resources

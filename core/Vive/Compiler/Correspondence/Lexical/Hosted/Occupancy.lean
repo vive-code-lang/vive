@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Hosted.Reply
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Reference.Typing.Arguments
 
 /-! The ordinary provider frame contract entails the lexical host
     premise. Incoming words and vacancies inhabit the declared frame,
@@ -48,7 +48,7 @@ theorem inputs {ws : Packet} (h : identify d = some f) (size : ws.length = f.for
     · simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,inputAt n hit,live]
     · rw [word hit]; exact .word
 
-theorem typed_of_outputs {out : Effect} (h : identify d = some f) (held : Outputs records d args out.ok out.slots) : f.typed out := by
+theorem typed_of_parameters {out : Effect} (h : identify d = some f) (held : Typed.Parameters records d (d.liveOnExit out.ok) out.slots) : f.typed out := by
   obtain ⟨eq,types⟩ := identified h
   rcases f with ⟨symbol,formals⟩
   change formals = _ at eq
@@ -63,15 +63,16 @@ theorem typed_of_outputs {out : Effect} (h : identify d = some f) (held : Output
   rw [live]
   cases edge : d.liveOnExit out.ok slot with
   | true =>
-    obtain ⟨val,hv,form⟩ := held.stored loc edge
+    obtain ⟨val,hv,form⟩ := (held _ _ loc).get edge
     rw [word] at form
     cases form
     simp [hv,agrees]
   | false =>
-    have vacant := held.formal loc
-    rw [Composition.result,edge] at vacant
-    change out.slots[i.val]! = none at vacant
-    simp [vacant,agrees]
+    have vacant := (held _ _ loc).present.trans edge
+    cases h : out.slots[i.val]! <;> simp_all [agrees]
+
+theorem typed_of_outputs {out : Effect} (h : identify d = some f) (held : Outputs records d args out.ok out.slots) : f.typed out :=
+  typed_of_parameters h (Typed.output_parameters held)
 
 theorem conforms_of_supplies (all : Provider.Supplies p oracle (Composition.Supply p.records)) : conforms p oracle := by
   intro n f key ws m state out z size ran

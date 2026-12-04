@@ -87,6 +87,6 @@ theorem renamed_size (ok : rebuild d symbols decls {} hidden intervals = .ok e) 
   cases Except.ok.inj out
   simp [emit,pure,Except.pure] at copied
   cases copied
-  simp [renamed]
+  simp [definition,renamed]
 
 end ViveProofs.Cost.Inlining

@@ -40,14 +40,17 @@ private def qualified (names : List String) : Value → Value
     .object (("requiredGrants",encode names) :: fields)
   | report => report
 
-def grantedExport (input graph : Checked) (q : CheckedProc) (types : TypeProof graph q.decl.name)
-    (units : Products) : Option Value :=
+def grantReport (input graph : Checked) (q : CheckedProc) (inspect : C.Export → Value) : Option Value :=
   match required : Rendered.Authority.required graph with
   | .error _ | .ok [] => none
   | .ok names =>
     match Rendered.Authority.preview publicRequest input graph q.decl.name required with
-    | .ok p => some (qualified names (payload input graph q types units p.product))
+    | .ok p => some (qualified names (inspect p.product))
     | .error e => some (withField (unsupported graph q.decl.name none e) "requiredGrants" (encode names))
+
+def grantedExport (input graph : Checked) (q : CheckedProc) (types : TypeProof graph q.decl.name)
+    (units : Products) : Option Value :=
+  grantReport input graph q (payload input graph q types units)
 
 def publicReports (input graph : Checked) (q : CheckedProc) (types : TypeProof graph q.decl.name)
     (units : Products) : List (String × Value) :=

@@ -14,6 +14,7 @@ open Runtime.Service (RunOptions)
 def transfer (defs : Definitions) (a : Active) : Last → Effect (Option Status)
   | .ret code => .fixed (some (ret a code))
   | .structured b => Objects.run a b
+  | .floating f => .fixed (floating a f)
   | .raw f => .fixed (fragment a f)
   | .invoke c => .fixed (invoke defs a c)
   | .test op y n => react a y n op
