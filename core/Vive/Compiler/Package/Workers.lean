@@ -118,7 +118,9 @@ structure Workers where
   named : List (ProcInstance × String)
 
 def Workers.prepare (p : Checked) (roots trusted : List String) (archive : Std.HashSet String) : Result Workers := do
-  let (g,named) ← p.specializeRoots roots
+  -- Shared symbols must reify with the same layout regardless of which
+  -- other roots the request includes.
+  let (g,named) ← p.specializeRoots roots .shared
   checkForeignOrigins g trusted
   checkNativeOrigins g trusted
   let providers ← selectedProviders p named

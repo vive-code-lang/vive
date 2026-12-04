@@ -24,7 +24,7 @@ private theorem checkRoots (p : Checked) (roots : List String) :
     | ok q =>
       cases h : q.decl.params <;> simp [checkRoot,e,h,bind,Except.bind,pure,Except.pure]
 
-theorem root_parameters {p : Checked} (run : p.specializeRoots roots = .ok pair) (member : n ∈ roots) :
+theorem root_parameters {p : Checked} (run : p.specializeRoots roots imageLayout = .ok pair) (member : n ∈ roots) :
     ∃ q, p.procedure n = .ok q ∧ q.decl.params = [] := by
   cases roots with
   | nil => cases member
@@ -35,7 +35,7 @@ theorem root_parameters {p : Checked} (run : p.specializeRoots roots = .ok pair)
 def Ready (p : Checked) (i : ProcInstance) :=
   i.types = [] ∧ ∃ q, p.procedure i.name = .ok q ∧ reusableBody p q ∧ q.allReachable = .ok true
 
-theorem search {p : Checked} (ran : p.specializeRoots roots = .ok (g,[])) :
+theorem search {p : Checked} (ran : p.specializeRoots roots imageLayout = .ok (g,[])) :
     sourceGraph? p (inventory g []) = .ok (some g) := by
   cases roots with
   | nil => cases ran; rfl
@@ -45,7 +45,7 @@ theorem search {p : Checked} (ran : p.specializeRoots roots = .ok (g,[])) :
     cases Except.ok.inj found
     exact keep
 
-theorem ready {p : Checked} (ran : p.specializeRoots roots = .ok (g,[]))
+theorem ready {p : Checked} (ran : p.specializeRoots roots imageLayout = .ok (g,[]))
     (need : Needed p (roots.map concrete) i) : Ready p i := by
   obtain ⟨_,mapped,plain,live⟩ := sourceGraphWith_results (search ran)
   have m := ((Instances.native ran).needed _).mpr need
@@ -54,7 +54,7 @@ theorem ready {p : Checked} (ran : p.specializeRoots roots = .ok (g,[]))
 
 theorem reuse {p : Checked} (chosen : p.instancesFrom (roots.map concrete) = .ok all)
     (ok : ∀ i ∈ all, Ready p i) :
-    ∃ g, p.specializeRoots roots = .ok (g,[]) := by
+    ∃ g, p.specializeRoots roots imageLayout = .ok (g,[]) := by
   cases roots with
   | nil => exact ⟨_,rfl⟩
   | cons n ns =>
@@ -83,7 +83,7 @@ theorem reuse {p : Checked} (chosen : p.instancesFrom (roots.map concrete) = .ok
     rfl
 
 theorem reuse_iff (p : Checked) (roots : List String) :
-    (∃ g, p.specializeRoots roots = .ok (g,[])) ↔
+    (∃ g, p.specializeRoots roots imageLayout = .ok (g,[])) ↔
       (∃ allowed, Instances.Covers p (roots.map concrete) allowed) ∧
       ∀ i, Needed p (roots.map concrete) i → Ready p i := by
   constructor
@@ -93,7 +93,7 @@ theorem reuse_iff (p : Checked) (roots : List String) :
     obtain ⟨xs,chosen⟩ := Instances.admits.mpr admit
     exact reuse chosen (fun i m => ok i (((Instances.instances_exact chosen).2 _).mp m))
 
-theorem original {p : Checked} (ran : p.specializeRoots roots = .ok (g,[])) :
+theorem original {p : Checked} (ran : p.specializeRoots roots imageLayout = .ok (g,[])) :
     b ∈ g.procs ↔ Needed p (roots.map concrete) (concrete b.decl.name) ∧ p.procedure b.decl.name = .ok b := by
   obtain ⟨_,mapped,empty,_⟩ := sourceGraphWith_results (search ran)
   rw [mapM_iff mapped,←(Instances.native ran).needed]
@@ -107,9 +107,9 @@ theorem original {p : Checked} (ran : p.specializeRoots roots = .ok (g,[])) :
 /-- Source selection on a reused graph accepts every sequence of
     its concrete anchors. Each resulting source worker is identical
     to the worker initially selected under that name. -/
-theorem project {p : Checked} (ran : p.specializeRoots roots = .ok (g,[]))
+theorem project {p : Checked} (ran : p.specializeRoots roots imageLayout = .ok (g,[]))
     (anchored : ∀ n ∈ wanted, Needed p (roots.map concrete) (concrete n)) :
-    ∃ k, p.specializeRoots wanted = .ok (k,[]) ∧ k = {g with procs := k.procs} ∧ k.procs ⊆ g.procs := by
+    ∃ k, p.specializeRoots wanted imageLayout = .ok (k,[]) ∧ k = {g with procs := k.procs} ∧ k.procs ⊆ g.procs := by
   have keys := (Instances.native ran).needed
   have sub : wanted.map concrete ⊆ inventory g [] := by
     intro _ hit
