@@ -61,6 +61,11 @@ private theorem word_ : Ensures (Copies g) (resolveWordOp p d words) := by
   all_goals repeat' first | simp only [storage_] | split
   all_goals sources
 
+private theorem key_or_word : Ensures (Copies g) (resolveKeyOrWordOp p d words) := by
+  opcodeCases resolveKeyOrWordOp
+  case fallback => exact word_
+  all_goals sources
+
 private theorem allowed (lookup : SameLookup rs ts) :
     Ensures (fun _ => Requirements.Valid ts .copy ty) (Requirements.Property.duplicate.check rs ty) := by
   unfold Requirements.Property.check
@@ -80,7 +85,7 @@ set_option maxRecDepth 4096 in
 private theorem ordinary (m : Matched d g) (lookup : SameLookup p.records g.records) :
     Ensures (Copies g) (resolveOrdinaryOp p d words) := by
   opcodeCases resolveOrdinaryOp
-  case fallback => exact word_
+  case fallback => exact key_or_word
   case pack | unpack => unfold resolveProduct; sources
   case inject | «case» => unfold resolveVariant; sources
   case dup | borrow_place | read_place | ref_u8 | ref_word =>
