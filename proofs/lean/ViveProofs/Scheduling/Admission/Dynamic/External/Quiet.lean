@@ -25,17 +25,19 @@ def internalGraph (p : Checked) (name : String) := (bodies p name).toOption.any 
     forks. Neither child can reach a native request. -/
 def outside (p : Checked) := eachGate p fun fork => internalGraph p fork.left.name && internalGraph p fork.right.name
 
+theorem internalGraph.local_ (h : internalGraph p name) (member : Member p name q) : q.decl.nativeLeaf.isNone := by
+  cases reach : bodies p name <;> simp only [internalGraph,reach,Except.toOption,Option.any] at h
+  · contradiction
+  exact List.all_eq_true.mp h _ (member.included reach)
+
 theorem internalGraph.quiet (no : internalGraph p name) (entry_ : Machine.findProc p name = .ok q)
     (tree : Hosted.Visits src p names policy q args t) (mem : a ∈ leaves (job t)) : (engine poll).ask p a.frame = none := by
-  cases reach : bodies p name <;> simp only [internalGraph,reach,Except.toOption,Option.any] at no
-  · contradiction
   cases (engine poll).ask p a.frame
   · rfl
   rename_i pair
   let req := pair.1
   have from_ : Member p name q := ⟨name,.root List.mem_cons_self,entry_⟩
-  have hit := ((Member.leaves tree from_ a mem).invokes req.site req.found).included reach
-  have deny := List.all_eq_true.mp no _ hit
+  have deny := internalGraph.local_ no ((Member.leaves tree from_ a mem).invokes req.site req.found)
   rw [req.native] at deny
   cases deny
 
