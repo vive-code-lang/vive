@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.379 / contract 392.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `759c7b1a47986359f4afee6fa15deb414758fcce`.
+> **Paired edition 0.1-draft.379 / contract 392.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `d2581eed1ec7e9eecc5f09b7ef38cc3b4da25eba`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -594,7 +594,7 @@ A live `buffer<u8>`, `ref<buffer<u8>>` or `slice<u8>` can lend its initialized e
 
 A shared record reference can lend a visible nested buffer field directly. For example, `p.chunk.payload[first,count]` lends a shared `bytes` window of a `buffer<u8>` without copying the buffer. Omit the bounds to lend all initialized bytes. A `slice<T>` input can borrow a `buffer<T>` field with explicit element bounds.
 
-A synchronous call can borrow inline storage or an initialized buffer
+A synchronous call can borrow inline storage or a directly held buffer
 as a typed view. The requested element type determines the extent.
 
 | Actual storage | View element type | Element count |
@@ -613,8 +613,9 @@ borrows its elements. The temporary view cannot anchor a result.
 Both ordinary exits preserve completed edits. Buffers retain their
 length and capacity.
 
-An array can also supply `slice<T>` over all its elements. An octet
-array can supply `bytes` or `mutbytes`, including a checked window.
+An array can also supply `slice<T>` with the same backing and bounds
+as a full `slice.open`. An octet array can supply `bytes` or
+`mutbytes`, including a checked window.
 For other layouts, [`view.project`](../tests/integration/object_views/README.md)
 checks whether the selected object can be exposed as bytes.
 
@@ -3521,10 +3522,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/759c7b1a47986359f4afee6fa15deb414758fcce/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/d2581eed1ec7e9eecc5f09b7ef38cc3b4da25eba/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 759c7b1a47986359f4afee6fa15deb414758fcce:core/Vive/Core/Check.lean
+git show d2581eed1ec7e9eecc5f09b7ef38cc3b4da25eba:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

@@ -197,6 +197,10 @@ rows. The native worker edits them in place. If a
 `count_rows(edit pool[index], size)?`. A vacant slot refuses before
 the loop starts.
 
+If only this module calls the worker, declare it `private fn`.
+The [package compiler](../core/design/packages.md#compile-a-host-export-with-its-callees)
+can then specialize a single call site for a known array length.
+
 For a generic `view<T>` or `mutview<T>` parameter, an array supplies
 its elements by default. To work on the entire four-row array as
 one object, pass `array<Tally,4>` as the type argument. The

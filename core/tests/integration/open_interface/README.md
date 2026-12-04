@@ -52,6 +52,19 @@ bool ok = vive_run(&reader, (const uint8_t *)"abc", 3, &result);
 
 Include `vive_run.abi.h` and `vive_scale.abi.h` at file scope. For a dynamically loaded plugin, the [client](host.c) constructs the view with the table returned by `dlsym`.
 
+## Keep a known host method visible to the optimizer
+
+If a C++ host implements a reader with no changing state, make its
+method table and receiver `static constexpr`. Pass the current input
+as a separate shared argument. With an [inline export](../../../design/packages.md#compile-a-host-export-with-its-callees),
+the native compiler can see the method pointer inside the loop and
+replace the indirect call. Check the optimized caller to see whether it did.
+
+With the C++ span adapter, `std::as_bytes(items)` lends the object
+representations of a span. A getter that casts back to the original
+type must receive the bytes of live, aligned objects of that type and
+check the index. Use a decoder for data read from a file or network.
+
 ## Lifetime and trust
 
 The host constructs and owns the descriptor. Vive borrows it through a shared reference. Each method takes the opaque state pointer (`const void *`) first and returns a boolean status. Table slots follow declaration order. The exporter requires C-representable state and fresh outputs that become visible on success. A refusal or fault returns `false` and leaves those outputs untouched. Arguments passed by value are input-only. An editable byte view lends writable storage for the duration of the call. Methods cannot transfer ownership or return a loan.

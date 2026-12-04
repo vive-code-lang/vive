@@ -6873,3 +6873,5 @@ Interface review at `6bbec682ae7b95e7b30caf89d279b0d7b92e7180`: Reviewed VC-005,
 Interface review at `e5643c091a9a5fda0b7d0ce0fcf86195a38e1fc0`: Reviewed VC-013 and VC-017 for header layouts of nested stores, typed element access and distinct worker compilation settings.
 
 Interface review at `759c7b1a47986359f4afee6fa15deb414758fcce`: Reviewed VC-012 and VC-017 for imported code rows, their declaration scopes and source locations, and generated workers in separate compilation units.
+
+Interface review at `d2581eed1ec7e9eecc5f09b7ef38cc3b4da25eba`: Reviewed VC-005 for call-scoped product and array loans, generic element inference, native extent specialization and both exits.
