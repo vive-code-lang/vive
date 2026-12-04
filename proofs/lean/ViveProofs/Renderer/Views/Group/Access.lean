@@ -22,7 +22,7 @@ theorem arrival (fits : Compatible p grant) : ∃ initial, Provider.Arrival p po
     exact ⟨initial,.called arrived (before.history.transport fits) .current site prep (source _)⟩
 
 include cur in
-private theorem shape : f.proc.decl.slots.length ≤ start.size := by
+private theorem shape : start.size = f.proc.decl.slots.length := by
   rw [← cur.history.frame_size,cur.storage.width]
   have args := congrArg List.length f.layout.2.1
   have locals := congrArg List.length f.layout.2.2.1
@@ -58,7 +58,7 @@ private theorem originalPosition (hit : plan.position pc op) : Positioned s op :
   intro i idx width v x addr seen read
   simp only [AccessPlan.position,addr,Option.any_some,Bool.or_eq_true,Bool.and_eq_true] at hit
   have memory_ := byteStorage seen
-  rcases hit with (incoming_ | ⟨same,local_⟩) | gap
+  rcases hit with ((incoming_ | ⟨same,local_⟩) | gap) | grouped
   · obtain ⟨low,used,cap⟩ := someFact incoming_
     obtain ⟨top,bound_,ok⟩ := someFact cap
     have large := incoming plan.context.get cur.history used seen stack
@@ -67,7 +67,7 @@ private theorem originalPosition (hit : plan.position pc op) : Positioned s op :
   · simp only [Elision.sameAddress,addr,Option.any_some,decide_eq_true_eq] at same
     obtain ⟨proof,fit⟩ := plan.localSites.get.checked _ _ local_ same
     have kept := InputPlan.retained_at plan.context.get.held plan.context.get.preserves.agree
-    exact proof.safe_at (proof.supplied ⟨kept,Elision.Frames.authorized⟩ cur.history (shape cur)) fit read memory_.extent
+    exact proof.safe_at (proof.supplied ⟨kept,Elision.Frames.authorized⟩ cur.history (Nat.le_of_eq (shape cur).symm)) fit read memory_.extent
   · have length := memory_.length
     cases idx with
     | lit k =>
@@ -77,6 +77,12 @@ private theorem originalPosition (hit : plan.position pc op) : Positioned s op :
     | reg j =>
       simpa [GapPlan.values,Range.seen read,GapPlan.extent,length,Except.toOption] using
         plan.gaps.get.gap_on_visit cur.history.toRaw (show plan.gaps.get.proveGap pc (.extent i) (.word j) width = true from gap)
+  · cases idx with
+    | lit k => contradiction
+    | reg j =>
+      obtain ⟨field,_,valid⟩ := List.any_eq_true.mp grouped
+      have bound := field.bound_on_visit (shape cur) cur.history.toRaw valid read
+      simpa [memory_.header rfl] using bound
 
 include cur stack in
 theorem positioned (hit : plan.positionAt pc op (f.under loc)) : Positioned s op := by
