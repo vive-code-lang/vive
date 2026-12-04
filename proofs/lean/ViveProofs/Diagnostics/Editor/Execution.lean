@@ -10,6 +10,8 @@ open Vive.Core
 def Returned (action : IO α) (initial : IO.RealWorld) (result : α) (final_ : IO.RealWorld) :=
   action initial = .ok result final_
 
+def State.Raised (x : IO α) (u : IO.RealWorld) (e : IO.Error) (v : IO.RealWorld) := x u = .error e v
+
 namespace Returned
 
 @[simp] theorem proceed (v : α) (f : α → IO β) : (pure v >>= f) = f v := rfl

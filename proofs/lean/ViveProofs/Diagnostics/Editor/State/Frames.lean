@@ -11,10 +11,11 @@ open Vive.Editor
 
 structure Anchors where
   doc : Document
+  error : Option String
   uses : Std.HashMap Lean.Lsp.Position Symbol
   bodies : Std.HashMap String Lean.Lsp.Range
 
-def anchors (i : Index) : Anchors := ⟨i.doc,i.uses,i.bodies⟩
+def anchors (i : Index) : Anchors := ⟨i.doc,i.error,i.uses,i.bodies⟩
 
 theorem retaining_anchors {f : α → Index → Id (ForInStep Index)} {xs : List α}
     (stay : ∀ a s, anchors (f a s).run.value = anchors s)

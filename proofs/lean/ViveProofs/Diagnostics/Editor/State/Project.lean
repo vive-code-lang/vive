@@ -52,13 +52,24 @@ theorem frame_index (doc : Document) : anchors (Project.frameIndex doc spec img 
 theorem indexed_doc (doc : Document) : (Project.frameIndex doc spec img deps a disk).doc = doc :=
   congrArg Anchors.doc (frame_index doc)
 
-theorem image (doc : Document) : (Project.index doc spec img deps a).doc = doc := by
+private theorem note (i : Index) : review (i.noteBody raw) = review i := by
+  unfold Index.noteBody; repeat' first | rfl | split
+
+private theorem with_global (i : Index) : review (i.add key sym) = review i := rfl
+
+private theorem base (doc : Document) : review (Project.frameIndex doc spec img deps a disk) = (doc,none) :=
+  congrArg (fun h : Anchors => (h.doc,h.error)) (frame_index doc)
+
+theorem image_review (doc : Document) : review (Project.index doc spec img deps a) = (doc,none) := by
   unfold Project.index; index_loops
   repeat' first
-    | simp only [locals,added,noted,Id.run,indexed_doc,step]
+    | simp only [locals_review,with_global,note,Id.run,base,step]
     | split
-    | apply retained <;> intros
+    | refine (fixed review ?_ _ _).trans (base doc); intros
     | rfl
+
+theorem image (doc : Document) : (Project.index doc spec img deps a).doc = doc :=
+  congrArg Prod.fst (image_review doc)
 
 theorem projected {p : Project} (hit : p.index? doc = some i) : i.doc = doc := by
   cases assigned hit with
