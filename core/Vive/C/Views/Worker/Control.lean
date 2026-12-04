@@ -34,6 +34,7 @@ def target : Block → Block
   | .scan p => .scan p
   | .copying p => .copying p
   | .mapping p => .mapping p
+  | .affine p => .affine p
   | .fill p => .fill p
   | .opening o => .opening o
   | .increment i => .increment i

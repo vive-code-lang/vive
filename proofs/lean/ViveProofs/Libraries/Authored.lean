@@ -12,6 +12,7 @@ import ViveProofs.Libraries.Authored.Compacting.Fill
 import ViveProofs.Libraries.Authored.Cloning
 import ViveProofs.Libraries.Authored.Within
 import ViveProofs.Libraries.Authored.Joining
+import ViveProofs.Libraries.Authored.Decision
 import ViveProofs.Libraries.Authored.FixedRows
 import ViveProofs.Libraries.Authored.Cursors
 import ViveProofs.Libraries.Authored.Chunks
@@ -335,6 +336,13 @@ Lookup recovers the indexed row and flattening yields the
 concatenation of the rows, including when every row is empty.
 `Collection.Fixed.Width.exact` specifies both binary width
 constructors with their exact representability checks.
+
+    `Searching.Family.search` proves that caller-supplied, ordered
+    comparison replies find the last matching index or the exact insertion
+    point. `Family.partition` returns the first false position of an
+    initial segment. Every probe loans its actual original resident, and
+    an invalid order leaves the pending role available for correction.
+    The projected key method uses the selected structural comparator.
 
     `Catalog.Numbers` binds the numerical IEEE order, binary16 and
     bfloat16 conversion laws to the complete public slots of each

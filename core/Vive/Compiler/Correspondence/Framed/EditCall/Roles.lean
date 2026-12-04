@@ -45,19 +45,21 @@ structure Roles where
 
 def Roles.arguments (r : Roles) : List Arg := r.receiver.map (.reg ·) ++ r.pos :: r.state
 
-structure Resolved (s : Frame.Source) (w : Plan) (script : Frame.Script) (q : CheckedProc) (r : Roles) : Prop where
+structure Resolved (s : Frame.Source) (w : Plan) (script : Frame.Script) (q : CheckedProc) (r : Roles)
+    (expected := target s w) : Prop where
   key : Capture.lookup script w.key = .ok r.key
   receiver : Owner s w script q r.child r.receiver
   pos : Capture.operand script w.index = .ok r.pos
   state : w.state.mapM (Capture.operand script) = .ok r.state
-  handler : target s w = .ok r.handler
+  handler : expected = .ok r.handler
 
-def roles (s : Frame.Source) (w : Plan) (script : Frame.Script) (q : CheckedProc) :
-    Result {r // Resolved s w script q r} := do
+def roles (s : Frame.Source) (w : Plan) (script : Frame.Script) (q : CheckedProc) (expected := target s w) :
+    Result {r // Resolved s w script q r expected} := do
   let recv ← owner s w script q
   match mark : Capture.lookup script w.key, index : Capture.operand script w.index,
-        extra : w.state.mapM (Capture.operand script), name : target s w with
-  | .ok pc,.ok i,.ok xs,.ok n => return ⟨⟨pc,recv.val.1,recv.val.2,i,xs,n⟩,mark,recv.property,index,extra,name⟩
+        extra : w.state.mapM (Capture.operand script), expected with
+  | .ok pc,.ok i,.ok xs,.ok n => return ⟨⟨pc,recv.val.1,recv.val.2,i,xs,n⟩,mark,recv.property,index,extra,rfl⟩
   | .error e,_,_,_ | _,.error e,_,_ | _,_,.error e,_ | _,_,_,.error e => throw e
 
 end Vive.Compiler.Correspondence.Framed.EditCall
+

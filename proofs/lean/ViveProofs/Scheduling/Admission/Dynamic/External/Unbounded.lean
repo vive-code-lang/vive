@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Admission.Dynamic.External.Outcomes
-import ViveProofs.Scheduling.Admission.Dynamic.External.Infinite
+import ViveProofs.Scheduling.Admission.Dynamic.External.Ongoing
 
 namespace ViveProofs.Scheduling.Admission.Dynamic.External
 open Vive.Core Reference
@@ -27,18 +27,36 @@ variable {α σ : Type} {src : Result α} {compiled : Result Checked} {name targ
 
 include c ok separated fit
 
+omit separated in
+theorem infinite_order (layout : c.workers.Shareable xs poll) (service : Supplies c.graph c.workers.names d poll) (order : Nat → Nat) :
+    Unbounded (src.map meaning) name poll pol xs m h ↔ AtRoot compiled target (fun graph q =>
+      ∃ b, (Session.boot graph cfg pol q (Lexical.Borrowed.callArgs xs (resultWidth q)) m d h).Forever b order) := by
+  rw [c.at_root]
+  simp only [Unbounded,c.origin,Except.ok.injEq]
+  constructor
+  · rintro ⟨_,b,rfl,go⟩
+    exact (c.workers.infinite_choice ok service fit layout order).mp ⟨b,go⟩
+  · intro hit
+    obtain ⟨b,go⟩ := (c.workers.infinite_choice ok service fit layout order).mpr hit
+    exact ⟨_,b,rfl,go⟩
+
+omit separated in
 /-- Some real voter and worker order admits an infinite live
     path exactly when a source stream can run or wait forever. -/
-theorem unbounded (service : Supplies c.graph c.workers.names d poll) :
+theorem diverges (layout : c.workers.Shareable xs poll) (service : Supplies c.graph c.workers.names d poll) :
     Unbounded (src.map meaning) name poll pol xs m h ↔ Running compiled target d cfg pol xs m h := by
   rw [Running,c.at_root]
   simp only [Unbounded,c.origin,Except.ok.injEq]
   constructor
   · rintro ⟨_,b,rfl,go⟩
-    exact (c.workers.possible_iff ok service separated fit).mp ⟨b,go⟩
+    exact (c.workers.may_diverge ok service fit layout).mp ⟨b,go⟩
   · intro inf
-    obtain ⟨b,go⟩ := (c.workers.possible_iff ok service separated fit).mpr inf
+    obtain ⟨b,go⟩ := (c.workers.may_diverge ok service fit layout).mpr inf
     exact ⟨_,b,rfl,go⟩
+
+theorem unbounded (service : Supplies c.graph c.workers.names d poll) :
+    Unbounded (src.map meaning) name poll pol xs m h ↔ Running compiled target d cfg pol xs m h :=
+  c.diverges ok fit (c.workers.shareable separated) service
 
 omit separated in
 theorem word_unbounded (apart : c.workers.Separated xs) (coverage : WordService.covers layouts c.graph) (gen : WordService.Generator σ) :

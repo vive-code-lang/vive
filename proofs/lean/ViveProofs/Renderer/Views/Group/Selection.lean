@@ -3,6 +3,7 @@ import ViveProofs.Renderer.Views.Group.Bounded
 import ViveProofs.Renderer.Views.Group.SpanCopy
 import ViveProofs.Renderer.Views.Group.Lanes
 import ViveProofs.Renderer.Views.Group.Mapping
+import ViveProofs.Renderer.Views.Group.Affine
 import ViveProofs.Renderer.Views.Group.Paint
 import ViveProofs.Renderer.Views.Group.Scan
 import ViveProofs.Renderer.Views.Group.Preheader
@@ -73,6 +74,7 @@ theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current
     obtain ⟨l,h,step⟩ := scan cur stack check a b
     exact ⟨l,h,rfl,.standard step⟩
   | copying check => exact ⟨_,.inl rfl,rfl,copying typed cur stack site fetch check⟩
+  | affine check => exact ⟨_,.inl rfl,rfl,affine typed cur stack check⟩
   | mapping check => exact ⟨_,.inl rfl,rfl,mapping typed cur stack site fetch check⟩
   | paint check =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site

@@ -39,9 +39,11 @@ abbrev Valid (w : Worker) (pcs : List Nat) (q r : Nat) (x y : Arg) (yes no : Nat
   WordArg w x ∧ WordArg w y ∧ IsWord (binding w q) ∧ IsWord (binding w r) ∧
     (check y ≠ .alwaysRefuse → yes ∈ pcs) ∧ (check y ≠ .known → no ∈ pcs)
 
-def expected (w : Worker) (q r : Nat) (x y : Arg) (yes no : Nat) : Option Block := do
-  return .transfer (workerBlock (check y) (← (layout w).arg x) (← (layout w).arg y)
+def expectedWith (h : Homes) (w : Worker) (q r : Nat) (x y : Arg) (yes no : Nat) : Option Block := do
+  return .transfer (workerBlock (check y) (← h.arg x) (← h.arg y)
     (binding w q) (binding w r) (C.label yes) (C.label no))
+
+def expected (w : Worker) := expectedWith (layout w) w
 
 abbrev Certifies (w : Worker) (pcs : List Nat) (q r : Nat) (x y : Arg) (yes no : Nat) (b : Block) :=
   Valid w pcs q r x y yes no ∧ expected w q r x y yes no = some b

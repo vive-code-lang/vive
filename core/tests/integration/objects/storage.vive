@@ -164,7 +164,7 @@ fn replace_twice(seed) -> result
   buffer.exchange rows 0 live ?
   stale.payload = stale.payload +% 1
   buffer.exchange rows 0 stale ?
-  current = rows[0]
+  current = &rows[0]
   answer = live.tag +% stale.tag *% 10 +% current.tag *% 100 +% current.payload *% 1000
   drop rows
   return answer

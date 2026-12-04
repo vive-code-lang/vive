@@ -6,6 +6,7 @@ import Vive.C.Views.Tiling.Run
 import Vive.C.Views.Relocate.WholeMove
 import Vive.C.Views.Copy.Model
 import Vive.C.Views.Mapping.Result
+import Vive.C.Views.Affine.Model
 import Vive.C.Views.Paint.Cursor
 
 /-! Interpret calls in a supplied unit. Each activation owns its
@@ -112,6 +113,14 @@ def openMap (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (hos
     | none => pause f .undefined (ended.steps-1)
     | some (ok,target) => pause target (leave ok target.slots target.heap stack) (ended.steps-1)
 
+def openAffine (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Affine.Loop) : Next :=
+  match p.toGuard.open? w.vars f.slots with
+  | none => .undefined
+  | some none => ordinary find w {f with label := p.fallback} stack host
+  | some (some n) =>
+    let run := p.run find w host f n
+    pause f (run.result.elim .undefined fun end_ => .go w end_ stack) (run.steps-1)
+
 def openCopy (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host) (p : Copy.Plan) : Next :=
   match p.open? w.vars f.slots with
   | none => .undefined
@@ -210,6 +219,7 @@ def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (hos
   | some (.scan p) => openScan find w f stack host p
   | some (.copying p) => openCopy find w f stack host p
   | some (.mapping p) => openMap find w f stack host p
+  | some (.affine p) => openAffine find w f stack host p
   | some (.fill p) => openPaint find w f stack host p
   | some (.tiled s) => startLoop find w f stack host s.loop (s.open? (lookup w.vars f.slots))
   | some (.counted t) => startLoop find w f stack host t (t.open? (lookup w.vars f.slots))

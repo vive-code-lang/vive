@@ -13,6 +13,7 @@ structure Projection where
   source : ExclusiveSlices.Authored
   scope : ProcedureScope
   request? : Option (Request source worker.name) := none
+  imports : List SliceInterface := []
 
 abbrev Index := Std.HashMap String Projection
 
@@ -35,14 +36,14 @@ def index (program : Program) (headers : List Proc := []) (slices : List SliceIn
   let scope := {scope with publics}
   for w in workers do
     let target ← scope.resolve w.origin w.name
-    result := result.insert target.name ⟨none,w,authored,scope,requests.get? w.name⟩
+    result := result.insert target.name ⟨none,w,authored,scope,requests.get? w.name,slices⟩
   for d in sources do
     if (ExclusiveSlices.children d).isEmpty &&
         !d.body.any (fun l => ["split.call","ranges.call","edit.call","buffer.repeat"].contains (l.words.headD "")) then continue
     let raw ← authored.scope.resolve d.origin d.name
     let some (origin,spelling) := authored.targets[raw.name]? | throw s!"missing slice declaration '{raw.name}'"
     let target ← scope.resolve origin spelling
-    result := result.insert target.name ⟨some d,{target with name := spelling},authored,scope,none⟩
+    result := result.insert target.name ⟨some d,{target with name := spelling},authored,scope,none,slices⟩
   return result
 
 def Projection.resolve (p : Projection) (name : String) : Option String := do

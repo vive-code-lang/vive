@@ -2459,6 +2459,14 @@ An `interface` declares callable contracts. An `impl` supplies one coherent impl
 
 Indexing an array, buffer or slice reads a copy. Assignment such as `block.samples[index] = value;` requires exclusive access and permission to forget the displaced element. Use exchange to recover the old value. A live loan prevents relocation of its resident. A successful storage resize preserves retained residents, and refusal leaves the original storage available. Growth, movement, compaction and disposal each follow the selected operation's contract on both exits. [Core storage operations](../../core/spec/SPEC.md#vc-007)
 
+Use `&items[i]` to borrow a live element of an array, buffer or slice as
+`ref<T>`. A nested path such as `&rows[i].samples[j]` checks each index
+once in order. An invalid index refuses before evaluating the next one.
+The reference can be passed directly, bound to a local, or returned with
+its declared origin. With `places: word`, write `row = &rows[i]` for a new
+inferred place or `let row:ref<T> = &rows[i]` for a scoped local. Byte views,
+typed object views and `slice<bytes>` do not supply element references. [Borrowed packet](../../core/tests/integration/objects/packets.vive)
+
 A cell can be neither copied nor forgotten. A live loan prevents taking or dropping it. Disposal and worker transfer require the corresponding permission on `T`. A box wraps a cell, so moving the box descriptor preserves the address of its value. [Box operations](../../core/std/box.vive)
 
 A lending iterator keeps the collection borrowed. Each yielded reference retains its declared backing independently of the cursor. A consuming iterator transfers each extracted entry to the caller and owns the remaining entries. [Borrowed iteration](../../core/std/borrowed-iteration.md) · [Owning collections](../../core/std/owned-collections.md) · [Generic maps](../../core/std/map.md) · [Linked lists](../../core/std/linked-list.md) · [B-trees](../../core/std/btree.md)

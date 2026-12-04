@@ -76,6 +76,7 @@ int main(void) {
     assert(vive_sample(rows, 1, &result) && result == 42);
     assert(vive_lookup(rows, 2, 1, 2, &result) && result == 7);
     assert(!vive_lookup(rows, 2, 1, 3, &result) && result == 7);
+    assert(!vive_lookup(rows, 2, 2, 0, &result) && result == 7);
     assert(!vive_lookup(rows, SIZE_MAX, 0, 0, &result) && result == 7);
     assert(!vive_sample((const vv_obj_Packet *)((const char *)rows+1), 1, &result) && result == 7);
     rows[1].field_tag = 7;

@@ -7,7 +7,7 @@ import Vive.Compiler.Correspondence.Framed.Conditions
 import Vive.Compiler.Correspondence.Framed.Membership.Syntax
 import Vive.Compiler.Correspondence.Framed.RangeSyntax
 import Vive.Compiler.Correspondence.Framed.Repeat.Syntax
-import Vive.Compiler.Correspondence.Framed.EditCall.Syntax
+import Vive.Compiler.Correspondence.Framed.PairCall.Syntax
 import Vive.Compiler.Correspondence.Framed.ReturnSyntax
 
 /-! Interpret a framed body as named actions and symbolic continuations.
@@ -36,6 +36,7 @@ structure Program where
   origin : FrameOrigin := .authored
   scopePath : List Nat := []
   editors : Array EditCall.Plan := #[]
+  pairs : Array PairCall.Plan := #[]
   repeats : Array Repeat.Plan := #[]
   ranges : Array RangeSite := #[]
   exits : Array ReturnSite := #[]

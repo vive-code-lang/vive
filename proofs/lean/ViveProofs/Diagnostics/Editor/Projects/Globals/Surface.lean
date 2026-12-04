@@ -17,7 +17,7 @@ def mine (t : Locals) (k : String) (d : Decl) := t.contains k && d.name.text == 
 
 def authored (t : Locals) (k : String) (ds : List Decl) := ds.reverse.find? (mine t k)
 
-def address (doc : Document) (d : Decl) := doc.atToken d.name
+def address (doc : Document) (d : Decl) := doc.atSpan (declarationSite doc d)
 
 @[simp] theorem declared (doc : Document) (d : Decl) : (declaration doc d).location = some (address doc d) := rfl
 
