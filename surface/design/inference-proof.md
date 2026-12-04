@@ -1021,6 +1021,21 @@ through the actual inference and effect passes.
 [Value declarations](../../proofs/lean/ViveProofs/Effects/Environment/Declarations/Tables.lean) ·
 [Selected signature](../../proofs/lean/ViveProofs/Effects/Api/Edits/Inspected.lean)
 
+`Layout.Order.frontend_cache` proves that the procedure frontend’s
+checked type environment contains exactly the layout table obtained
+by rerunning the production dependency traversal on its retained
+declarations. `pipeline_cache` includes arbitrary provider and
+import tables. `index_model` counts every occurrence of a child in
+the forward and reverse dependency lists, and `layout_iff`
+characterizes success by a finite sequence of queue visits. The
+cache domain is exactly the set of record and sum names, even
+those unused by any procedure. `Constructed.width` consequently
+gives the word count of every type in the checked environment
+from its stored layouts.
+[Frontend cache](../../proofs/lean/ViveProofs/Surface/Layout/Order/Frontend.lean) ·
+[Dependency index](../../proofs/lean/ViveProofs/Surface/Layout/Order/Index.lean) ·
+[Queue traversal](../../proofs/lean/ViveProofs/Surface/Layout/Order/Walk.lean)
+
 The type layout in that contract uses the production word count.
 `Layout.measure_iff` characterizes this recursive read by a finite
 derivation. A cached layout supplies its stored width. Expanding
