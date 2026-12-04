@@ -64,7 +64,7 @@ structure Current (im : Image p root sym unit cfg extraRule) (notes : Core.Typin
   normalized : C.Views.Normalized f.worker.vars c
   storage : FrameStore f.worker m (representedBy mode s) c
   permits : Within (footprint f.worker.vars c) scope
-  ordinals : Renderer.Views.Ordinal.Running f.proc f.worker policy loc pc s
+  ordinals : Renderer.Views.Ordinal.Running f.proc f.worker policy loc pc s c
   memos : Motion.Recorded f.motion.plan f.worker loc c
 
 section
@@ -97,9 +97,24 @@ theorem Current.written (cur : Current im notes policy scope m f start pc s c lo
   cur.memos.primitive f.motion.accepted fetch ran
 
 theorem Current.advanceOrdinal (cur : Current im notes policy scope m f start pc s c loc mode)
-    (fetch : f.worker.fetch loc = some b) (edge : dst ∈ b.targets) (simple : Renderer.Views.Ordinal.regular b)
-    (step : RawStep f.proc policy pc s k t) : Renderer.Views.Ordinal.Running f.proc f.worker policy dst k t :=
-  cur.ordinals.more cur.live fetch edge simple step
+    (fetch : f.worker.fetch loc = some b) (edge : dst ∈ b.targets) (simple : Renderer.Views.Ordinal.isolated b)
+    (step : RawStep f.proc policy pc s k t) : Renderer.Views.Ordinal.Running f.proc f.worker policy dst k t result_ :=
+  cur.ordinals.more cur.live fetch edge (Bool.and_eq_true_iff.mp simple).1 (by
+    intro active
+    simp [Renderer.Views.Ordinal.isolated,active] at simple) step
+
+theorem Current.calledOrdinal (cur : Current im notes policy scope m f start pc s c loc mode)
+    {site : C.Views.Call.Site} (fetch : f.worker.fetch loc = some (.call site))
+    (edge : dst ∈ (C.Views.Block.call site).targets) (placed : site.routes f.worker.vars params = some rs)
+    (step : RawStep f.proc policy pc s k t) :
+    Renderer.Views.Ordinal.Running f.proc f.worker policy dst k t (C.Views.Call.restore c values_ rs) :=
+  cur.ordinals.more cur.live fetch edge rfl (fun _ => Renderer.Views.Iteration.Keeps.restore placed) step
+
+theorem Current.stepOrdinal (cur : Current im notes policy scope m f start pc s c loc mode)
+    (fetch : f.worker.fetch loc = some b) (run_ : b.eval f.worker.vars c heap = some (.running frame))
+    (step : RawStep f.proc policy pc s k t) : Renderer.Views.Ordinal.Running f.proc f.worker policy frame.label k t frame.slots :=
+  cur.ordinals.more cur.live fetch (C.Views.Block.successor run_).1 (Renderer.Views.Ordinal.primitive run_)
+    (fun _ => Renderer.Views.Iteration.kept (C.Views.Block.successor run_).2) step
 
 theorem Current.exitStore (cur : Current im notes policy scope m f start pc s c loc mode) :
     Projection.ExitStore f.worker m s c := by

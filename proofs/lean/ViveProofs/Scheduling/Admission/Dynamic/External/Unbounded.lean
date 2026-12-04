@@ -23,7 +23,7 @@ namespace Translation
 variable {α σ : Type} {src : Result α} {compiled : Result Checked} {name target : String}
   {meaning : α → Lexical.Borrowed.Program} {nominal : Bool} {xs : Actuals}
   (c : Translation meaning src compiled name target nominal) {poll : Poller σ} {d : Hosted.Driver σ}
-  (ok : c.workers.valid xs) (separated : c.workers.Separated xs) (fit : aligned c.workers.proc xs)
+  (ok : c.workers.valid xs) (separated : c.workers.Coherent xs poll) (fit : aligned c.workers.proc xs)
 
 include c ok separated fit
 
@@ -40,10 +40,11 @@ theorem unbounded (service : Supplies c.graph c.workers.names d poll) :
     obtain ⟨b,go⟩ := (c.workers.possible_iff ok service separated fit).mpr inf
     exact ⟨_,b,rfl,go⟩
 
-theorem word_unbounded (coverage : WordService.covers layouts c.graph) (gen : WordService.Generator σ) :
+omit separated in
+theorem word_unbounded (apart : c.workers.Separated xs) (coverage : WordService.covers layouts c.graph) (gen : WordService.Generator σ) :
     Unbounded (src.map meaning) name (WordService.build layouts gen) pol xs m h ↔
       Running compiled target (driver (WordService.build layouts gen)) cfg pol xs m h :=
-  c.unbounded ok separated fit (WordService.realizes coverage gen)
+  c.unbounded ok (c.workers.outer apart) fit (WordService.realizes coverage gen)
 
 end Translation
 

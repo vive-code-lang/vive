@@ -30,7 +30,7 @@ theorem observe_error (h : action q = .error msg z) : observe action q = .error 
   change EStateM.bind action _ q = _
   rw [EStateM.bind,h]
 
-private theorem end_state (h : observe action q = .ok (x,t) z) : t = z := by
+theorem end_state (h : observe action q = .ok (x,t) z) : t = z := by
   cases run : action q with
   | error => rw [observe_error run] at h; cases h
   | ok => rw [observe_ok run] at h; cases h; rfl
@@ -119,7 +119,7 @@ theorem after_value {read : Reading α β} {action : Solve α} {then_ : α → S
   obtain ⟨_,made⟩ := h
   exact k v z _ made
 
-private theorem split_observe {action : Solve α} {next : α → Solve β} :
+theorem split_observe {action : Solve α} {next : α → Solve β} :
     observe (action >>= next) = (observe action >>= fun x => observe (next x.1)) := by
   funext q
   dsimp only [observe,Bind.bind,EStateM.bind]

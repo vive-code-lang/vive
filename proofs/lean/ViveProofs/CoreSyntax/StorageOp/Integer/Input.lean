@@ -36,9 +36,12 @@ theorem input_iff : integerOperand s source src assign text = .ok a ↔ Input s 
     | register name typed =>
       simp [integerOperand,register_iff.mpr name,SystemOp.typed_iff.mpr typed,pure,Except.pure,bind,Except.bind]
 
-theorem Input.valid (names : Names s) (t : Input s source src assign text a) : Role.integer.valid text := by
+theorem Input.valid_on (names : Named s text) (t : Input s source src assign text a) : Role.integer.valid text := by
   cases t with
   | literal number _ => exact number.valid
   | register _ typed => exact .inl (.inl (names.typed typed))
+
+theorem Input.valid (names : Names s) (t : Input s source src assign text a) : Role.integer.valid text :=
+  Input.valid_on (names text) t
 
 end ViveProofs.CoreSyntax.StorageOp.Integer

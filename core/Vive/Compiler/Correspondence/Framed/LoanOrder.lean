@@ -138,7 +138,7 @@ theorem LoanOrder.Valid.separates {p : Frame.Order.Program} {k : Nat}
   refine ⟨first,owner,sub,path,t,at_,early,get,found,route,?_⟩
   intro other nested inner here before after j expr base fields arg write_
   have apart := order.paths mem hit at_ nested here ⟨before,after⟩ (List.mem_of_getElem? arg) write_
-  obtain ⟨_,_,slot,_,_,_,⟨root,stored⟩,_⟩ := ((all _ nested).address here).place arg write_
+  obtain ⟨root,slot,stored⟩ := ((all _ nested).address here).stored arg write_
   obtain ⟨ty,shape⟩ := FieldLoan.Route.typed stored.2
   exact ⟨root,slot,ty,stored,shape,apart.written,apart.typed get stored.1 route shape⟩
 

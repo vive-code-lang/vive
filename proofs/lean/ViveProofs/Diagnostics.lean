@@ -2,7 +2,11 @@
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
 import ViveProofs.Diagnostics.Editor.Navigation.GoTo
+import ViveProofs.Diagnostics.Editor.Projects.Globals.Client
+import ViveProofs.Diagnostics.Editor.Projects.Globals.Identities
 import ViveProofs.Diagnostics.Editor.Projects.GoTo
+import ViveProofs.Diagnostics.Editor.Projects.Refresh.Client
+import ViveProofs.Diagnostics.Editor.Projects.Message
 import ViveProofs.Diagnostics.Editor.Projects.Lexical
 import ViveProofs.Diagnostics.Editor.Projects.Client
 import ViveProofs.Packages.Loader.Checked
@@ -154,6 +158,36 @@ including rows recovered after a lexical failure.
 callable’s own site. Forwarding parameters use generated ordinals.
 `Origins.forward` and `Origins.frame_signature` characterize the sites
 introduced by those transformations.
+
+`Editor.Projects.lexical_path` separates an authored manifest spelling
+from an identical package-qualified Core label. `addressed` follows the
+selected address through canonical path lookup, and `presented` joins
+that result to the original code, range and open document version.
+The path recognition uses the longest valid label in the known files.
+
+`Editor.Projects.Refresh.delivered` traces a configured language server's
+published diagnostic to the validation of its owning document. For an
+owner assigned to the project, a provider-first manifest identifies
+the issuing package check against the current overlay.
+`origin_iff` and `Lineage.split` place that check in the actual
+manifest traversal, between its exact IO prefix and suffix. Every
+consumer propagating the message did so through its first failed
+dependency. `Complaint.address` follows a recognized label to its
+canonical path. `Published.visible` identifies the open target URI,
+version, source text, reported code and UTF-16 region for the longest
+recognized absolute label. Manifest ordering, OS path resolution and
+stream writes cross the external adapter boundary.
+
+`Editor.Projects.Globals.client` covers a global reference after
+checked local uses and frame bindings have been considered.
+`Entry.worker` recovers the actual private linker identity from its
+owning file and original name. `Entry.spelled` recovers the selected
+source spelling and full UTF-16 range. `precedence` and `located`
+give the file's private declarations priority over competing globals,
+including when the file is addressed through a manifest symlink. A
+retained private Surface declaration supplies its original name token.
+The definition response carries the selected location for the issued
+package index in the observed client transcript.
 
 `Editor.Projects.project_definition` identifies the source of a typed
 local definition across a configured project’s actual request history.

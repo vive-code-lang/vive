@@ -14,7 +14,7 @@ theorem IssuedPolicy.of_supplied (permits : Requirements.Supplied p n names)
     (shared : Contracts.Shares p n.active (sharedInputs p n.plan))
     (types : ∀ q ∈ p.procs, Interface p n.plan q) : IssuedPolicy p n := by
   obtain ⟨faults,rights⟩ := permits.least chosen
-  exact ⟨rights,shared,faults,fun _ => grants,types⟩
+  exact ⟨rights,shares_active shared,faults,fun _ => grants,types⟩
 
 theorem check_policy (checked : Vive.Core.check input = .ok p) (mono : Monomorphic p)
     (plain : Admission.Ordinary p) (uses_ : Requirements.needsInference p)

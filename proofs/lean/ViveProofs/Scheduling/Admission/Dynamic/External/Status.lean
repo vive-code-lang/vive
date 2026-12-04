@@ -57,8 +57,6 @@ theorem alternative {x : Store σ} {poll : Poller σ} :
 def waiting (poll : Poller σ) : Watch σ :=
   ⟨fun _ => False,fun leaf args x => Spins (poll leaf args x.1) x.2.2⟩
 
-def NoErrors (poll : Poller σ) := ∀ name args m h, (poll name args m h).isOk
-
 theorem no_error (h : Reports f s msg) : ∃ t, f t = .error msg := by
   induction h with
   | error hit => exact ⟨_,hit⟩

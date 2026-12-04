@@ -17,7 +17,7 @@ theorem stages (work : Array Work) :
   simp [solve,closeResult,reads_bind,and_assoc,exists_and_left,exists_and_right]
   exact ⟨fun ⟨_,u,h,⟨_,k⟩,rfl⟩ => ⟨u,h,k⟩,fun ⟨u,h,k⟩ => ⟨_,u,h,⟨_,k⟩,rfl⟩⟩
 
-private theorem masked {op : Solve α} : Returns (closeResult ((fun _ => ()) <$> op) q) () ↔
+theorem masked {op : Solve α} : Returns (closeResult ((fun _ => ()) <$> op) q) () ↔
     ∃ v, Returns (closeResult op q) v := by
   have lhs : closeResult ((fun _ => ()) <$> op) = (fun _ => ()) <$> closeResult op := by
     simp [closeResult,←bind_pure_comp,bind_assoc]

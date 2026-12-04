@@ -19,7 +19,7 @@ private theorem each {xs : Array Stmt} (s : ∀ a ∈ xs, Scans lang (Discovery.
   rw [Discovery.scan_sequence]
   exact Keeps.sequence fun a h => s a (Array.mem_toList.mp h)
 
-theorem step {lang : Language} (s : Blocks.Form allowed lang.calls.env a) (heads : ∀ n, allowed n → Selected lang n)
+theorem step {lang : Language} (s : Blocks.Form allowed lang.calls.env a) (heads : ∀ n, allowed n → SupportedHead (Ordinary lang.calls.env) lang n)
     (boolean_ : Ordinary lang.calls.env boolTy) (out : Var) : Scans lang (Discovery.next (old := old) out a) := by
   induction s with
   | ret val => exact Keeps.discard (probe_range val heads boolean_ (some out) false)
@@ -53,7 +53,7 @@ theorem step {lang : Language} (s : Blocks.Form allowed lang.calls.env a) (heads
     simp only [Discovery.next,PrivateInputs.scanStatement]
     probe_inside
 
-theorem scan {lang : Language} (s : Blocks.Forms allowed lang.calls.env xs) (heads : ∀ n, allowed n → Selected lang n)
+theorem scan {lang : Language} (s : Blocks.Forms allowed lang.calls.env xs) (heads : ∀ n, allowed n → SupportedHead (Ordinary lang.calls.env) lang n)
     (boolean_ : Ordinary lang.calls.env boolTy) : Scans lang (PrivateInputs.scan (old := old) xs out) :=
   each fun a mem => step (s a mem) heads boolean_ out
 

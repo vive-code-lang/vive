@@ -44,20 +44,6 @@ private theorem internal_ (root suffix_ : String) : ¬ Possible (freshPrefix roo
   change some '_' = some 'v' at bad
   contradiction
 
-private theorem derived {r : KeySources.Request} (d : KeySources.Derived src rs symbol helpers r proc) :
-    proc.name = symbol r.1 r.2 := by
-  cases d with
-  | template => rfl
-  | owned => unfold Keys.owned; dsimp only [Id.run,pure,bind,Id.instMonad]; repeat' first | rfl | split
-  | integer => unfold Keys.integerTraversal; dsimp only [Id.run,pure,bind,Id.instMonad]; repeat' first | rfl | split
-  | record _ _ _ hit =>
-    have sym := List.find?_some hit
-    simp only [beq_iff_eq] at sym
-    unfold Keys.recordTraversal
-    rw [←sym]
-    dsimp only [Id.run,pure,bind,Id.instMonad]
-    repeat' first | rfl | split
-
 private theorem initial (built : ConcreteImage.build p root all requestList .shared = .ok img)
     (m : q ∈ img.program.procs) (has : Possible q.name) : ∃ i, (i,q.name) ∈ img.named := by
   obtain ⟨copies,helpers,procs,ids,run⟩ := Clone.image built
@@ -77,7 +63,7 @@ private theorem initial (built : ConcreteImage.build p root all requestList .sha
   rcases KeySources.generated run with ⟨_,rfl⟩|⟨_,_,gen⟩
   · cases other
   rcases gen.member other with ⟨_,_,item⟩|⟨d,_,rfl⟩
-  · rw [derived item,keys,keySymbol] at has
+  · rw [item.name,keys,keySymbol] at has
     simp only [String.append_assoc] at has
     exact (internal_ root _ has).elim
   change Possible (helperSymbol root d.name) at has

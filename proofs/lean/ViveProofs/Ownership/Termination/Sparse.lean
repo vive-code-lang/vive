@@ -82,4 +82,13 @@ def extract (q : CheckedProc) (slot i : Nat) : Effects g q (usingSlot mass slot)
     else .default_ _ slot q i
   | _ => .default_ _ slot q i
 
+open Vive.Compiler.Correspondence.Lexical.Owned.Exact.Termination (Names)
+
+def drains (names : Names (Quiet g)) (q : CheckedProc) : Proposer g q :=
+  let cells := q.code.toList.filterMap fun ins => match ins with | .step (.stake i ..) .. => some i | _ => none
+  let tables := cells.eraseDups.map fun slot => Effects.domain _ (extract (g := g) q slot)
+  fun seen pc => falling names q seen pc <|> tables.findSome? (head names seen pc)
+
+def checkWorkers (g : Checked) := supplied g (loops drains)
+
 end ViveProofs.Ownership.Termination

@@ -13,8 +13,6 @@ open Lean.JsonRpc (Message)
 open Returned
 local instance : LawfulMonad IO := inferInstanceAs (LawfulMonad (EStateM IO.Error IO.RealWorld))
 
-def Raised (x : IO α) (u : IO.RealWorld) (e : IO.Error) (v : IO.RealWorld) := x u = .error e v
-
 theorem catch_iff {x : IO α} {h : IO.Error → IO α} : Returned (tryCatch x h) u b v ↔
     Returned x u b v ∨ ∃ e w, Raised x u e w ∧ Returned (h e) w b v := by
   change EStateM.tryCatch x h u = .ok b v ↔ _

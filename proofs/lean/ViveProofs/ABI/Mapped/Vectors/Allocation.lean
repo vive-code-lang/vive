@@ -14,11 +14,9 @@ open Vive.C.Mapped.Vectors (Dense provider account)
 open Vive.C.Mapped.Owners (Ledger Allocator limit)
 open Owners (Paired Agrees policyAllocator)
 
-theorem created (got : (plan alloc vacant n w).published = some dst) :
+theorem created (got : (plan alloc vacant n 8).published = some dst) :
     (Dense.mk dst #[]).Valid ∧ dst.capacity = n.toNat := by
-  rcases published got with ⟨rfl,z⟩ | ⟨ptr,_,_,rfl⟩
-  · exact ⟨by unfold Dense.Valid; decide,(Nat.eq_zero_of_le_zero z).symm⟩
-  · simp [Dense.Valid,vacant,Storage.readable]; exact UInt64.toNat_lt n
+  exact ⟨Dense.Valid.vacant.grown got,congrArg Storage.capacity (Vive.C.Resources.Growth.created got)⟩
 
 theorem fits (n : UInt64) : n.toNat*8 < 2^64 ↔ n.toNat ≤ limit := by unfold limit; omega
 

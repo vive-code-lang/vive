@@ -1,3 +1,4 @@
+import Vive.Core.Native.ProviderSymbols
 import Vive.Core.Native.Provenance
 import Vive.C.TranslationUnit
 import Vive.Core.KeyLower
@@ -10,65 +11,6 @@ import Vive.Std.Native
 /-! Prepare checked roots, validate export symbols and assemble C units. -/
 namespace Vive.Core
 namespace Native
-
-private def usesGeneratedSymbol (frames : Frames) (w : Optimizer.Workers.Frame) (base symbol : String) : Bool := Id.run do
-  if symbol == base || (w.proc.decl.callback.isSome && symbol == base ++ "_callback") then return true
-  if symbol == base ++ "_fp_expr" then
-    return match w.proc.decl.nativeLeaf with
-      | some (.ambient (.expressionCall ..)) | some (.ambient (.expressionGroup ..)) => true
-      | _ => false
-  if (Parallel.gates w.proc).any (fun pc =>
-    let name := base ++ "_joined_" ++ toString pc
-    symbol == name || symbol == name ++ "_frame") then return true
-  if symbol == base ++ "_body" then return frames.privateBanks.contains w.proc.decl.name
-  if symbol == base ++ "_reserved" then return frames.reserves w.proc.decl.name
-  if symbol == base ++ "_finite" then return w.finiteRow.isSome
-  if symbol == base ++ "_full" then return w.stores.isSome
-  if symbol == base ++ "_checked" then return w.checkedInputs.isSome
-  return symbol == base ++ "_range" && !w.ranges.guarded.isEmpty
-
-/-- Ambient workers use IEEE runtime names independently of ordinary entry admission. -/
-private def Lowering.usesIeeeRuntime (l : Lowering) : Bool :=
-  l.fpEnvironment || l.graph.procs.any (fun q => q.decl.nativeLeaf matches some (.ambient _))
-
-/-- Check names after reachable specialization has fixed the generated symbols.
-    Reused foreign symbols may vary their ordinary occupancy summary, but their
-    C argument shapes must agree. -/
-def checkForeignSymbols (l : Lowering) (exported : String) : Result (List (String × Provider)) := do
-  let p := l.graph
-  let namePrefix := l.layout.namePrefix
-  let generated := Thunk.mk fun _ => l.workerFrames.zip (p.procs.map (l.symbol ·.decl.name))
-  let calls ← p.procs.filterMapM fun proc => do
-    if proc.decl.nativeLeaf matches some (.indirect _) then return none
-    let some symbol := proc.decl.foreignSymbol | return none
-    let param := fun s => Foreign.checkedParam proc.decl s p.records
-    let shape ← match proc.decl.callback with
-      | none => proc.decl.args.mapM param
-      | some (name,_) => do
-        let cb ← p.procedure name
-        let fields := cb.decl.args.tail!.map fun s => (s.ty,s.live)
-        pure (Foreign.Param.callback fields :: (← proc.decl.args.tail!.mapM param))
-    return some (symbol, Provider.call shape)
-  let mut shapes : List (String × Provider) := []
-  let usesIeeeRuntime := Thunk.mk fun _ => l.usesIeeeRuntime
-  for (symbol,shape) in calls ++ l.layout.storageProviders do
-    if symbol.startsWith "pthread_" && p.procs.any (fun q => Parallel.hasGate q || q.decl.threadSafeForeign) then
-      throw s!"foreign C symbol '{symbol}' conflicts with the concurrent POSIX runtime"
-    if symbol == exported then
-      throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
-    if fpRuntimeSymbol symbol && usesIeeeRuntime.get then
-      throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
-    if ["vv_clz64","vv_ctz64","vv_slots_find","vv_slots_mask","vv_pack_flags"].contains symbol ||
-        l.widths.any (fun width => C.signedShiftName namePrefix width == symbol) ||
-        l.lanes.any (fun (op,width) => C.laneName namePrefix op width == symbol) ||
-        (symbol.startsWith namePrefix && generated.get.any fun (w, base) => usesGeneratedSymbol l.frames w base symbol) then
-      throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
-    if let some prior := shapes.lookup symbol then
-      unless prior == shape do
-        throw s!"foreign C symbol '{symbol}' has incompatible foreign parameter types"
-    else
-      shapes := (symbol, shape) :: shapes
-  return shapes.reverse
 
 /-- Shared checked worker emission for the separately admitted owning profile.
     The wrapper supplies its distinct entry-status protocol. -/

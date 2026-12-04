@@ -39,20 +39,56 @@ def load (args : Array String) : IO Project := do
 
 private def modules (logical : Json) := ((Surface.Package.jsonPairs logical).toOption.getD []).map Prod.snd
 
-private def short (name : String) := (name.splitOn ".").getLast!
+def short (name : String) := (name.splitOn ".").getLast!
 
 private def label (r : SourceRequest) (disk : String) := r.identity ++ "/" ++ disk
 
 def documentKey (r : SourceRequest) (file : String) :=
   label r ((FilePath.mk r.directory / file).toString.drop (r.directory.length+1))
 
-private def onDisk (r : SourceRequest) (file : String) : String :=
+def onDisk (r : SourceRequest) (file : String) : String :=
   let local_ := if file.startsWith (r.identity ++ "/") then file.drop (r.identity.length+1) else file
   (FilePath.mk r.directory / local_).toString
 
+def locations (r : SourceRequest) (active : List String) : List String :=
+  let files := active ++ r.sources ++ r.logicalFiles ++ r.contract.toList ++ r.providers.flatMap fun (a,b) => [a,b]
+  files.flatMap fun file => [file,documentKey r file,(FilePath.mk r.directory / file).toString]
+
+/-- Resolve a package diagnostic to the same canonical name as the
+    client's buffer. Preserve the address, code and reason after it. -/
+def locate (r : SourceRequest) (active : List String) (message : String) : IO String := do
+  let file := (Problem.inFiles (locations r active) message).file
+  if file.isEmpty || !message.startsWith file then return message
+  let path := onDisk r file
+  let target ← try pure (← Surface.ModuleGraph.overlayPath path).toString catch _ => pure path
+  return target ++ message.drop file.length
+
+abbrev PrivateNames := Std.HashMap (String × String) String
+
+/-- Recover each private worker's final linker identity by its source
+    label and its pre-link name. -/
+def privateNames (members : List Compiler.Package.Member) : PrivateNames :=
+  members.foldl (init := {}) fun names member =>
+    let p := member.signature
+    if p.isPrivate then names.insert (p.origin,p.sourceName) p.name else names
+
+def procedureKey (ids : PrivateNames) (d : Source.Declaration) (ident : String) : Option String :=
+  if d.isPrivate then ids[(d.header.file.getD "",d.sourceName?.getD ident)]? else some ident
+
+/-- Resolve a physical header at its source spelling, keyed by its
+    package-linked identity, including the file of a private body. -/
+def procedureSymbol (ids : PrivateNames) (doc : Document) (d : Source.Declaration) (p : Source.Procedure) : Option (String × Symbol) := do
+  let (id,c) ← (Surface.Frame.Callable.ofProcedure d.header p).toOption
+  let key ← procedureKey ids d id
+  let n := short (d.sourceName?.getD id)
+  let t ← doc.findName n d.header.number d.header.column
+  let sig := Surface.Driver.frameSignatureInfo {} n c
+  return (key,(doc.symbol t .function "").signature sig)
+
 /-- Index definitions by the linker's physical identity. A caller's lexical
     qualifier is applied later, so two aliases still navigate to one body. -/
-private def catalog (r : SourceRequest) (a : Admitted) (docs : Std.HashMap String Document) : Symbols := Id.run do
+def catalog (r : SourceRequest) (a : Admitted) (docs : Std.HashMap String Document) : Symbols := Id.run do
+  let ids := privateNames a.product.image.members
   let mut symbols := {}
   let mut types : Surface.Frame.TypeNames := {}
   for (_,m) in a.sources.scope.modules do
@@ -63,12 +99,7 @@ private def catalog (r : SourceRequest) (a : Admitted) (docs : Std.HashMap Strin
       let nominal := Surface.Frame.TypeNames.declared? d
       let d := types.declaration d
       if let some p := d.procedure then
-        let .ok (id,c) := Surface.Frame.Callable.ofProcedure d.header p | continue
-        let n := short (d.sourceName?.getD id)
-        let some t := doc.findName n d.header.number d.header.column | continue
-        let sig := Surface.Driver.frameSignatureInfo {} n c
-        let sym := (doc.symbol t .function "").signature sig
-        symbols := symbols.insert id sym
+        if let some (key,sym) := procedureSymbol ids doc d p then symbols := symbols.insert key sym
       else if let some n := Surface.Frame.TypeNames.declared? d then
         let some t := doc.findName n d.header.number d.header.column | continue
         let sym := doc.symbol t .struct (String.intercalate " " d.header.words)
@@ -148,12 +179,7 @@ def refresh (project : Project) (texts : Std.HashMap String String) (changed : O
       | .error e => pure (.error e)
       | .ok deps => do
         try pure (.ok (← check spec deps old texts))
-        catch e =>
-          let message := e.toString
-          let file := (Problem.read message).file
-          if !file.isEmpty && message.startsWith file then
-            pure (.error (onDisk r file ++ message.drop file.length))
-          else pure (.error message)
+        catch e => pure (.error (← locate r texts.keys e.toString))
     images := images.insert r.identity result
   return {project with images}
 
@@ -197,6 +223,21 @@ def qualified (idx : Index) (ctx : Surface.Package.Names) (symbols : Symbols) : 
       idx := idx.add target sym
   return idx
 
+def ownsProcedure (doc : Document) (img : PackageImage) (p : Core.Proc) :=
+  (img.docs[p.origin]?).any (·.path == doc.path)
+
+def privateHeader? (doc : Document) (img : PackageImage) (p : Core.Proc) : Option (String × Symbol) := do
+  guard (p.isPrivate && ownsProcedure doc img p)
+  let s ← img.symbols[p.name]?
+  return (short p.sourceName,s)
+
+/-- A private body in this file takes precedence over a public name
+    supplied by a different file. -/
+def privateHeaders (idx : Index) (img : PackageImage) : Index :=
+  let globals := img.unit.members.foldl (init := idx.globals) fun tab member =>
+    if let some (n,s) := privateHeader? idx.doc img member.signature then tab.insert n s else tab
+  {idx with globals}
+
 def frameIndex (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : List PackageImage)
     (a : Admitted) (disk : String) : Index := Id.run do
   let mut idx : Index := {doc}
@@ -207,18 +248,18 @@ def frameIndex (doc : Document) (spec : PackageInput) (img : PackageImage) (deps
     idx := {idx with files := idx.files.insertMany (dep.docs.map fun _ d => d.path)}
     for member in dep.unit.members do
       let p := member.signature
-      let own := p.origin == label spec.request disk
-      if !own && (p.isPrivate || p.linkageOrigin.isSome) then continue
+      if p.isPrivate || (p.linkageOrigin.isSome && !ownsProcedure doc dep p) then continue
       let some s := dep.symbols[p.name]? <|> dep.symbols[p.sourceName]? | continue
       idx := idx.add (short p.sourceName) s
   if let some ctx := context spec.request img a doc.path then idx := qualified idx ctx symbols
   for dep in all do
     if let some source := dep.admitted then
       idx := idx.frameTypes dep.docs source.modules dep.unit.records (label spec.request disk)
+  idx := privateHeaders idx img
   let procs := img.unit.members.filterMap fun m => do
     let body ← m.body
     let p := body.decl
-    guard (p.origin == label spec.request disk && p.sourceSlots.isEmpty)
+    guard (ownsProcedure doc img p && p.sourceSlots.isEmpty)
     return {p with sourceName := short p.sourceName}
   return idx.frames procs
 
@@ -229,9 +270,10 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
   let some info := a.sources.index? | return idx
   let some unit := sourceUnit? spec.request img doc info | return idx
   let some parsed := unit.parsed | return idx
+  let privateNames := a.sources.privateNames.getD unit.disk {}
   for decl in parsed.declarations do
     idx := idx.noteBody decl
-    unless idx.globals.contains decl.name.text do
+    if privateNames.contains decl.name.text || !idx.globals.contains decl.name.text then
       idx := idx.add decl.name.text (declaration doc decl)
   return idx.scalarLocals (info.functions.filter (·.path == unit.disk))
 

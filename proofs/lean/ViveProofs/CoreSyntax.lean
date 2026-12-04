@@ -16,6 +16,9 @@ import ViveProofs.CoreSyntax.Layouts.Cuts
 import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Linked.FileWorker
 import ViveProofs.CoreSyntax.Policy.Origin.Original
+import ViveProofs.CoreSyntax.Policy.Transport.Checked
+import ViveProofs.CoreSyntax.Policy.Children.Lowering
+import ViveProofs.CoreSyntax.Policy.Children.Wrappers
 import ViveProofs.CoreSyntax.Layouts.Regions
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
@@ -325,6 +328,29 @@ lifts the specification to `Admission.Resolution.code` at every
 position in a prepared body. `Resolver.Projection.blame_iff` names
 the last prohibited write, update or take of a projected argument.
 
+`StorageOp.Resolver.Value.lexical_on` needs lexical names only for
+registers occurring in the input word list. Compiler-created slots
+can share that scope. The `NamesOn` predicate records this restriction
+and `Names.on` obtains it from global name validity.
+
+`StorageOp.Authored.worker` proves that every slot and label in a linked
+ordinary worker whose name can occur as a physical source token has a
+lexical identifier. This includes locals, expanded frame parameters and
+the private slots and labels introduced by calls and parallel statements.
+`StorageOp.Authored.named` supplies the local operand premise for any
+sentence of the Unicode grammar.
+
+`StorageOp.Inclusion.worker` derives the paired C0 `storage-instruction`
+production for every Unicode sentence that resolves directly in a linked
+ordinary worker. It includes control, primitive operands, recursive views,
+library operations and continuation labels. It uses the original worker
+scope and a line with no attached literal table or prepared call.
+
+`Ebnf.StorageProc.Request.form_iff` characterizes projected bank and
+channel requests, including bounded decimal words and recursive view
+programs. `StorageOp.Inclusion.resolved_on` accepts an operand scope
+whose selected names are complete places, including field projections.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers
@@ -425,6 +451,37 @@ and ordered, typed field projections. The call either has a safe isolation
 verdict or every event in its inferred flow matches a permit with the
 same effect and input, at the named field path or a descendant. The
 claim concerns the checker’s inferred effects.
+
+`Policy.Children.project_iff` specifies the ordered permits given
+to a lowered exclusive-child worker. A selector for a declared
+child stays scoped to that child. The shared owner and bounds
+are distinct inputs excluded from the projected permits by
+`Projection.hidden`. `Children.lowerLine` identifies the rewritten
+invocation and its retained grants and continuation. `Sent.selected`
+proves each projected permit selects the same actual operand and
+declared formal across the shift. `Children.frames` gives that
+formal correspondence for every lowered worker. `Children.provider`
+proves no native leaf has an exclusive child in an accepted lowering.
+`Children.Wrappers.adapters` identifies the invocation in every
+generated split and range wrapper, including its PC, callee and
+coordinates followed by the authored ordinary formals. `editor`
+gives the resident editor's callback, with the original slot names
+in declaration order and both continuations. `read` retrieves the
+complete selected arguments even when a slot is named `else` or
+`with`.
+
+`Policy.Transport.checked` recovers the actual body-checking input
+after declaration binding. Every ordinary worker there has a
+`Published` worker with the same name, origin and type parameters.
+`Published.route` follows each direct invocation through dispatch,
+variant matching, argument preparation, field placement, loan
+release and SSA allocation. It identifies the requested and selected
+target, the bound input list, the selected types and the argument
+indices in the final instruction. `Route.same` preserves every
+annotation on the source row. `Published.restriction` recovers the
+solver’s review of the policy at its final PC. `Restriction.resources`
+discharges that policy when the caller has no type parameters.
+These results follow from successful closed admission.
 
 `Policy.Origin.fromFiles_iff` and `fromSource_iff` describe a
 proof-side reader that retains the frontend declarations during

@@ -14,7 +14,7 @@ namespace Output
 
 def marks (line : Nat) (before_ next_ : WordArithmetic) := if before_ == next_ then [] else [marker line next_]
 
-private theorem selected (s : Buffer) (line : Nat) (mode) : (s.selectMode line mode).arithmetic = mode := by
+theorem switch_mode (s : Buffer) (line : Nat) (mode) : (s.selectMode line mode).arithmetic = mode := by
   unfold Buffer.selectMode
   split
   next eq =>
@@ -22,7 +22,7 @@ private theorem selected (s : Buffer) (line : Nat) (mode) : (s.selectMode line m
     exact valid _ _ eq
   next => rfl
 
-private theorem entered (s : Buffer) (line : Nat) (mode) : Flow s (marks line s.arithmetic mode) (s.selectMode line mode) := by
+theorem switch_flow (s : Buffer) (line : Nat) (mode) : Flow s (marks line s.arithmetic mode) (s.selectMode line mode) := by
   rw [←flow_iff,marks,Buffer.selectMode]
   split
   · rfl
@@ -43,8 +43,8 @@ theorem named_iff : named u line s = .ok t ↔ ∃ rows, Named u line s.arithmet
   let first := u.family.arithmetic
   let prior := s.arithmetic
   let base := s.selectMode line first
-  have open_ := entered s line first
-  have mode : base.arithmetic = u.family.arithmetic := selected ..
+  have open_ := switch_flow s line first
+  have mode : base.arithmetic = u.family.arithmetic := switch_mode ..
   unfold named
   dsimp only
   constructor
@@ -54,14 +54,14 @@ theorem named_iff : named u line s = .ok t ↔ ∃ rows, Named u line s.arithmet
     have effect : current base.arithmetic body mid.arithmetic := flow.2
     rw [mode] at effect
     cases close
-    exact ⟨_,⟨body,_,rows,effect,rfl⟩,(open_.append flow).append (entered mid line prior)⟩
+    exact ⟨_,⟨body,_,rows,effect,rfl⟩,(open_.append flow).append (switch_flow mid line prior)⟩
   · rintro ⟨_,⟨body,m,rows,effect,rfl⟩,done⟩
     let mid := body.foldl Buffer.add base
     have flow : Flow base body mid := flow_iff.mp rfl
     rw [←mode] at effect
     have eq := current_unique flow.2 effect
     subst m
-    have close := (open_.append flow).append (entered mid line prior)
+    have close := (open_.append flow).append (switch_flow mid line prior)
     have read := instance_iff.mpr ⟨body,rows,flow⟩
     change (copy _ _ _ base >>= _) = _
     rw [read,←close.unique done]; rfl
@@ -69,7 +69,7 @@ theorem named_iff : named u line s = .ok t ↔ ∃ rows, Named u line s.arithmet
 theorem restored (h : named u line s = .ok t) : t.arithmetic = s.arithmetic := by
   obtain ⟨mid,_,eq⟩ := Vive.Core.Result.bind_ok h
   cases eq
-  exact selected mid line _
+  exact switch_mode mid line _
 
 theorem Named.restored (h : Named u line prior rows) : current prior rows prior := by
   let s : Buffer := {arithmetic:=prior}

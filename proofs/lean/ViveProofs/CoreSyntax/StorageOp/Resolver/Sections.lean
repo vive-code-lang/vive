@@ -57,14 +57,17 @@ theorem SectionId.tagged (c : SectionId) (h : c.meaning rs s ws op) : Tagged c.r
   | reference => exact ReferenceOp.tagged h
   | data => exact Data.tagged h
 
-theorem SectionId.lexical (c : SectionId) (names : Names s) (env : NominalNames rs) (h : c.meaning rs s ws op) : Form ws := by
+theorem SectionId.lexical_on (c : SectionId) (names : NamesOn s ws) (env : NominalNames rs) (h : c.meaning rs s ws op) : Form ws := by
   cases c with
-  | word => exact WordOp.primitive_form names h
-  | compact => exact Compact.lexical names h
-  | bytes => exact Bytes.lexical names h
-  | arrays => exact Arrays.lexical names env.fields h
-  | reference => exact ReferenceOp.lexical names env.fields h
-  | data => exact Data.lexical names env h
+  | word => exact WordOp.primitive_form_on names h
+  | compact => exact Compact.lexical_on names h
+  | bytes => exact Bytes.lexical_on names h
+  | arrays => exact Arrays.lexical_on names env.fields h
+  | reference => exact ReferenceOp.lexical_on names env.fields h
+  | data => exact Data.lexical_on names env h
+
+theorem SectionId.lexical (c : SectionId) (names : Names s) (env : NominalNames rs) (h : c.meaning rs s ws op) : Form ws :=
+  SectionId.lexical_on c (names.on _) env h
 
 def ActiveCommand (k : String) := ∃ c ∈ catalog, Active c.rule k
 

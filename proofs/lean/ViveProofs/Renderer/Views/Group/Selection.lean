@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Bounded
+import ViveProofs.Renderer.Views.Group.Lanes
 import ViveProofs.Renderer.Views.Group.Mapping
 import ViveProofs.Renderer.Views.Group.Paint
 import ViveProofs.Renderer.Views.Group.Scan
@@ -41,6 +42,7 @@ private theorem operands (typed : Core.Typing.WellTyped p root notes) (cur : Cur
     preheader observes the current frame, while the older capacity
     gates refer to parameters captured on entry to the worker. -/
 def Offered (f : Member p texts) (start s : Slots) (l : String) : C.Views.Block → Prop
+  | .opening _ => False
   | .preheader d => ∀ r : ViewC.Ordinal.Region f.proc f.worker, d = r.gate → l = d.yes → Renderer.Views.Ordinal.Admitted r.spec s
   | b => Allowed (C.Views.offered f.worker.vars l b) start
 
@@ -48,8 +50,8 @@ theorem Offered.extents (ok : Offered f start s l b) : Allowed (C.Views.offered 
   cases b <;> first | exact ok | rfl
 
 theorem Offered.ordinals (ok : Offered f start s l b) (cur : Current im notes policy scope m f start pc s cs loc)
-    (fetch : f.worker.fetch loc = some b) (edge : l ∈ b.targets) : Renderer.Views.Ordinal.Running f.proc f.worker policy l pc s := by
-  refine cur.ordinals.choose cur.live cur.frameWidth fetch edge ?_
+    (fetch : f.worker.fetch loc = some b) (edge : l ∈ b.targets) : Renderer.Views.Ordinal.Running f.proc f.worker policy l pc s cs := by
+  refine cur.ordinals.choose cur.live cur.frameWidth fetch edge (by intro o eq; cases eq; cases ok) ?_
   intro r eq pick
   subst b
   exact ok r rfl pick
@@ -63,6 +65,7 @@ theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current
   let get := C.Views.Program.resolve unit.definitions
   simp only [advance,fetch]
   cases h with
+  | lanes h => exact ⟨_,.inl rfl,rfl,lanes typed cur h⟩
   | scan check =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site
     obtain ⟨l,h,step⟩ := scan cur stack check a b

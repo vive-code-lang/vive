@@ -59,6 +59,14 @@ structure AuthoredWorker (ms : List Module) (v : Vocabulary) (m : Module) (d : D
   mapped : Schemas.Groups.BodyMap ms (m.file.getD "") d declaration.body
   prepared : Schemas.Groups.Prepared ms (m.file.getD "") original.frame source.frame
 
+theorem AuthoredWorker.argumentName (w : AuthoredWorker modules v m d p) (at_ : arg ∈ p.args) : Schemas.Groups.Generated arg.name := by
+  have mem := List.mem_map_of_mem (f := fun a : Vive.Core.Slot => a.name) at_
+  rw [w.typed.signature.2.1.names] at mem
+  obtain ⟨f,m,eq⟩ := List.mem_map.mp mem
+  change f.name = arg.name at eq
+  rw [←eq]
+  exact w.prepared.individuals.names f m
+
 theorem declarations_prepared (run : declarations modules = .ok out) :
     ∃ v, ∀ m ∈ modules, ∀ d ∈ m.declarations.toList, Physical d.header.words → Canonical d →
       ∃ p ∈ out.program.procs, Nonempty (AuthoredWorker modules v m d p) := by

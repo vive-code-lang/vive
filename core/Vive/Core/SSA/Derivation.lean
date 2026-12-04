@@ -21,7 +21,7 @@ mutual
     | orphan (none_ : cfg.predecessors[pc]! = []) : Named cfg pc i .vacant
     | write (hit : cfg.previous pc i = some (atPC,.value v)) : Named cfg pc i v
     | copied (hit : cfg.previous pc i = some (atPC,.copy src)) (source : Named cfg atPC src v) : Named cfg pc i v
-    | head (none_ : cfg.previous pc i = none) (start : Named cfg cfg.heads[pc]! i v) : Named cfg pc i v
+    | rewind (distinct : cfg.heads[pc]! ≠ pc) (none_ : cfg.previous pc i = none) (start : Named cfg cfg.heads[pc]! i v) : Named cfg pc i v
     | sole (only_ : cfg.predecessors[pc]! = [e]) (src : Incoming cfg e i v) : Named cfg pc i v
     | earlier (only_ : cfg.predecessors[pc]! = [e]) (src : Incoming cfg cfg.sharedIncoming[pc]! i v) : Named cfg pc i v
     | common (rows : List (Edge × Value)) (order : rows.map Prod.fst = cfg.predecessors[pc]!.reverse)
@@ -36,6 +36,11 @@ mutual
     | kept (none_ : cfg.effects[pc]!.definition exit i = none) (source : Named cfg pc i v) :
         Incoming cfg (.from pc exit) i v
 end
+
+theorem Named.head {cfg : CFG} (none_ : cfg.previous pc i = none) (start : Named cfg cfg.heads[pc]! i v) : Named cfg pc i v := by
+  by_cases eq : cfg.heads[pc]! = pc
+  · rw [eq] at start; exact start
+  exact .rewind eq none_ start
 
 abbrev Name (cfg : CFG) (pc i : Nat) := {v // Named cfg pc i v}
 abbrev InputName (cfg : CFG) (e : Edge) (i : Nat) := {v // Incoming cfg e i v}

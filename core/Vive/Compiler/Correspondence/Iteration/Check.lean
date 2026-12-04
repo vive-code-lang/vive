@@ -76,7 +76,7 @@ def privateSlot (s : Script) (i : Nat) :=
   s.products.products.all (fun p => i != p.parent && !p.fields.contains i) &&
   !transfer s (.endLoans [i]) &&
   s.forms.all fun stmt => match stmt with
-    | .effect (.lendOctets _ src) _ => src != i
+    | .effect (.lendOctets _ src) _ | .effect (.object (.lend _ src ..)) _ => src != i
     | _ => true
 
 def Range.reserved (r : Range) (s : Script) (size : Nat) : Prop :=

@@ -73,8 +73,8 @@ private theorem reuse (src : Signatures p) (hit : sourceGraph? p all = .ok (some
   rw [same records_]
   exact src _ (members _ h).1 plan
 
-theorem stages {p : Checked} (ran : p.specializeRoots roots imageLayout = .ok (g,named)) :
-    g.procs = [] ∨ (∃ all, sourceGraph? p all = .ok (some g)) ∨
+theorem paths {p : Checked} (ran : p.specializeRoots roots imageLayout = .ok (g,named)) :
+    g.procs = [] ∨ (∃ all, named = [] ∧ sourceGraph? p all = .ok (some g)) ∨
     ∃ root all wanted image checked, ConcreteImage.build p root all wanted imageLayout = .ok image ∧
       image.recheck = .ok checked ∧ Pruned checked g := by
   cases roots with
@@ -84,11 +84,20 @@ theorem stages {p : Checked} (ran : p.specializeRoots roots imageLayout = .ok (g
     obtain ⟨all,_,ran⟩ := bind_ok ran
     obtain ⟨chosen,kept,ran⟩ := bind_ok ran
     cases chosen with
-    | some _ => cases ran; exact .inr (.inl ⟨all,kept⟩)
+    | some _ => cases ran; exact .inr (.inl ⟨all,rfl,kept⟩)
     | none =>
       rcases lowerInstances_build ran with ⟨bad,_⟩|h
       · contradiction
       exact .inr (.inr ⟨root,all,h⟩)
+
+theorem stages {p : Checked} (ran : p.specializeRoots roots imageLayout = .ok (g,named)) :
+    g.procs = [] ∨ (∃ all, sourceGraph? p all = .ok (some g)) ∨
+    ∃ root all wanted image checked, ConcreteImage.build p root all wanted imageLayout = .ok image ∧
+      image.recheck = .ok checked ∧ Pruned checked g := by
+  rcases paths ran with none_|⟨all,_,h⟩|h
+  · exact .inl none_
+  · exact .inr (.inl ⟨all,h⟩)
+  exact .inr (.inr h)
 
 /-- Monomorphism also holds for inputs linked from checked package members. -/
 theorem specialized_monomorphic {p : Checked} (library : Templates.Library)

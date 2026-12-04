@@ -553,6 +553,16 @@ model uses disjoint typed homes, a live backing whose byte extent fits
 `size_t`, and C implementations of the stated assignments and allocator
 hooks. [Issued definitions](../Vive/Compiler/Rendered/Compaction/Drain/Product.lean) · [Exchange proof](../Vive/C/Compaction/Rearrange/Exchange.lean) · [Drain operations](../../proofs/lean/ViveProofs/Renderer/Compaction/Drain/Methods.lean) · [Release ledger](../../proofs/lean/ViveProofs/Renderer/Compaction/Drain/Releases.lean)
 
+For a unit with all six primary methods, `Family.read?` certifies the
+constructor, both endpoints, count, slice and finish for one drain type.
+`Family.roundTrip` proves that after any sequence of endpoint requests
+the front deliveries, remaining view and reversed back deliveries
+reconstruct the original selected interval. The physical read position
+is the survivor count plus the number of front deliveries, and the
+buffer length decreases by the number of back deliveries. `disposable?`
+adds the early-close option for types with a selected release worker.
+[Session and final positions](../../proofs/lean/ViveProofs/Renderer/Compaction/Drain/Session.lean)
+
 `nativeTagDecisions` counts fixed variant tests in the ordinary
 instruction plans. Each selected tag decides whether to copy the payload
 or take the refusal edge. The proof follows the set of possible tags through

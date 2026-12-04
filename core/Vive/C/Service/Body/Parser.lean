@@ -57,7 +57,7 @@ private def worker (helpers : List Trampoline) (tokens : Tokens) : Option Functi
   let plain := Scalar.Parser.readFunction scope (fun vs ts => (labels (read vs) ts.length ts).map ([],·)) "" (lex := fun _ => some tokens)
   let rich := fun rs => forkBlock helpers (h.params++vars) rs <|> block (h.params++vars) rs true
   let (w,tempCount) ← plain.map (·,0) <|> readControl h.name h.params vars ts rich
-  guard (w.name.startsWith "vv_p_" && decide (w.vars.map Variable.slot).Nodup)
+  guard ((w.name.startsWith "vv_p_" || w.name.startsWith "p_") && decide (w.vars.map Variable.slot).Nodup)
   guard (w.vars.all (fun v => Types.supports v.ty))
   return {symbol := w.name,proc := dispatch w pre,signed := h.signed,banked := h.banked,literals,tempCount}
 

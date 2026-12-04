@@ -38,7 +38,7 @@ def read (r : Reader env p) (c : Cursor p W V) : Nat → Segment env c
 
 def size (p : Checked) := (p.procs.map (·.code.size)).sum
 
-def walk (r : Reader env p) (c : Cursor p W V) := read r c (size p)
+@[noinline, nospecialize] def walk (r : Reader env p) (c : Cursor p W V) := read r c (size p)
 
 theorem shorter (r : Reader env p) (c : Cursor p W V) (n : Nat) : (read r c n).length ≤ n := by
   induction n generalizing c with
