@@ -236,6 +236,16 @@ transfers. `syntax_iff` derives the live grammar for each accepted
 instruction when its resolved slot names are physical places.
 `StorageOp.Names.ofProc` supplies this premise from a declaration.
 
+`StorageOp.Sparse.resolve_iff` specifies all 20 indexed storage
+operations. `Sparse.Ticket` requires a shared arena and a claim
+with its exact element type and root. `Sparse.Resident` records
+the selected record and field, their visibility, and a distinct
+replacement of the instantiated field type. `Sparse.checked_iff`
+relates these meanings to the top-level `slots.` resolver.
+`StorageOp.fields` proves that each product field in an admitted
+frontend graph has a lexical name. `Sparse.frontend_iff` uses
+that result to obtain the live grammar under the slot-name premise.
+
 `StorageOp.Form` assigns lexical roles to each typed value instruction.
 `Ebnf.StorageOp.Link.form_iff` equates this catalog with the complete
 `storage-value` production in the linked grammar. `Link.single` covers
