@@ -41,7 +41,11 @@ def accessPlan (ctx : Thunk (Extents p root)) (stored : Thunk (StoredWord.Plan q
     localSites := Thunk.mk fun _ =>
       let frames := Elision.Frames.prepare (CallFrame.bodies p) ctx.get.inputs q
       let sites := q.code.toList.zipIdx.filterMap fun (ins,pc) => (Access.atInstr ins).map fun _ => pc
-      Elision.selectSites q frames {} {} sites.toArray
+      let regions := (Loops.discover q).regions
+      let hints := if regions.isEmpty then {} else
+        let defs := Loops.Definitions.build q
+        Elision.hintsOf (regions.map (defs.facts ·))
+      Elision.selectSites q frames {} hints sites.toArray
     groups := Thunk.mk fun _ => FixedGroups.Preflight.analyze q
     ranges := Thunk.mk fun _ => Range.select q
     gaps := Thunk.mk fun _ => GapPlan.planAccesses q }
