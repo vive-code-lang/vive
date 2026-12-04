@@ -146,6 +146,16 @@ A `?place:Type` parameter reserves a vacant position anywhere in the caller’s 
 
 A lexical `signature name(...)` shares an interface among `fn name: signature` declarations in the same physical module. Ordinary Core callers and package exports use the resulting physical signature directly.
 
+In a parenthesized input list, `..Name` inserts the inputs of an earlier signature in the same file. Each reference occupies a whole comma-separated group. The signature must have at least one input and no type parameters, placement hint, frame states, vacant places or exit clauses. Each place keeps its name, mode and written type. Omitted types use the surrounding `places` declarations as in whole-signature substitution. Duplicate names are rejected. The caller ABI and both exits are those of the expanded declaration.
+
+```vive
+signature Sample(edit total:word, value:word)
+fn add_sample(..Sample, weight:word)
+  total += value * weight
+```
+
+A static loop can declare `signature Pair{i}(edit row{i}:mutbytes, size{i}:word)` for each index. A procedure can then take `..Pair0, ..Pair1` in order. [Input groups and both exits](../../core/tests/integration/source_forms/logical_calls.py) · [Substitution proof](../../proofs/lean/ViveProofs/Parser/Headers/InputGroups.lean)
+
 A logical procedure or named signature can list parameters after its name without outer parentheses. In `fn grow edit cap val shift`, `cap` names the caller's edited place and `shift` names a detached value. In `fn open take tree:Tree index -> entry ! tree`, the type annotation ends the `tree` group. A mode starts a new group after at least one parameter. A comma explicitly ends a group, including when the next parameter resumes ordinary retention. Grouped names before a type annotation share that type. Procedures with empty frames can use `()`. Generic parameters, named signatures, ownership on both exits and the caller ABI use the same elaborator for both spellings.
 
 `places: word` sets the type of subsequent unannotated logical parameters, results and locals in that module. An explicit annotation takes precedence, followed by a named place declaration, then the module default. A named frame such as `fn seq_init(%Deque.empty) -> %Deque` uses the existing ordered fields and private names of the Core frame. Each omitted exit preserves the incoming frame state. A trailing `cold` before the opening parenthesis retains the worker placement hint.

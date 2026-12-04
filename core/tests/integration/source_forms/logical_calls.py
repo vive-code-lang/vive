@@ -34,6 +34,34 @@ def observe(fn, *inputs):
     return tuple(v.value for v in values)
 
 
+def check_input_groups(work):
+    source = """places: word
+static for rank in [0, 1]
+  places lane{rank}:mutbytes
+  signature Bank{rank}(edit lane{rank}, val index{rank},)
+private fn exchange(..Bank0, ..Bank1) -> first last ! first
+  first = 7
+  index0 += 1
+  lane0[index0] = 42
+  last = lane1[index1]
+fn caller(..Bank0, ..Bank1) -> a b c
+  if try invoke exchange(lane0,index0,lane1,index1,a,b)
+    return a, b, index0
+  return a, 99, index0
+"""
+    fn = export(work, source, [BYTE, c.c_size_t, WORD] * 2)
+    left, right = (c.c_uint8 * 2)(), (c.c_uint8 * 1)(9)
+    assert observe(fn, left, 2, 0, right, 1, 0) == (7, 9, 0)
+    left[1] = 0
+    assert observe(fn, left, 2, 0, right, 1, 1) == (7, 99, 0)
+    assert left[1] == 42
+    for signature in ("signature Frame(x, ?hidden)", "signature Frame(x) -> y"):
+        path = work / "bad.vive"
+        path.write_text(f"places: word\n{signature}\nfn f(..Frame) -> y = x\n")
+        result = subprocess.run([CORE / ".lake/build/bin/vive", "check", path], capture_output=True, text=True)
+        assert result.returncode == 1 and "inputs only" in result.stderr
+
+
 def check_private_calls(work):
     (work / "provider.vive").write_text("""places: word
 private fn pair(x) -> a b = x, x
@@ -207,6 +235,7 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         check_extraction(Path(directory))
         check_private_calls(Path(directory))
+        check_input_groups(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word
 fn caller(x, pattern) -> selected visits dynamic
