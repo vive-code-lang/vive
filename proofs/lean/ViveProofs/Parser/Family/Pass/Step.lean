@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Pass.Trigger
 import ViveProofs.Parser.Family.Lookup.Expand
-import ViveProofs.Parser.Family.Output.Source
+import ViveProofs.Parser.Family.Composed.Reader
 
 /-! A declaration pass step records the consumed physical interval
     and the exact rows it emits. The cause retains the selected
@@ -62,12 +62,12 @@ inductive Step (path : String) (lines : Array String) (mask : Nat → Prop) (fs 
       (emit : Output.Named u (s.pos+1) s.output.arithmetic rows) (state : Output.Flow s.output rows b) :
       Step path lines mask fs s ⟨s.pos,s.pos+1,.instance_ u,rows⟩ ⟨s.pos+1,b,true⟩
   | selection (at_ : route mask lines s.pos = .selection)
-      (block : Block path lines s.pos b) (plain : ¬ Vive.Surface.Frame.FamilyOutput.composed (masked mask) b)
+      (block : Block path lines s.pos b) (plain : ¬ Composed.Needed (masked mask) b)
       (emit : Output.Selection path b rows) (state : Output.Flow s.output rows buf) :
       Step path lines mask fs s ⟨s.pos,b.body.stop,.selection b,rows⟩ ⟨b.body.stop,buf,true⟩
   | instances (at_ : route mask lines s.pos = .selection)
-      (block : Block path lines s.pos b) (nested : Vive.Surface.Frame.FamilyOutput.composed (masked mask) b)
-      (made : Vive.Surface.Frame.FamilyOutput.instances path fs (masked mask) b {} {arithmetic := s.output.arithmetic} = .ok buf) :
+      (block : Block path lines s.pos b) (nested : Composed.Needed (masked mask) b)
+      (made : Composed.Built path fs (masked mask) b s.output.arithmetic buf) :
       Step path lines mask fs s ⟨s.pos,b.body.stop,.instances b,buf.rows.toList⟩
         ⟨b.body.stop,{buf with rows := s.output.rows ++ buf.rows},true⟩
   | literal (at_ : route mask lines s.pos = .literal) (state : Output.Flow s.output [copy lines s.pos] b) :
