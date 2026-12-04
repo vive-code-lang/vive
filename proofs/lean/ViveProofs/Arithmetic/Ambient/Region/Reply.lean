@@ -22,7 +22,7 @@ open IEEE.Ambient (wordBits)
 open Vive.Core.Reference.Ambient (serve)
 open Vive.Core.Reference.Ambient.Formula (frame)
 variable {d : Plan} {p : Checked} {q : CheckedProc} {pt : Point d} {s : Slots}
-variable (code : Code d p q)
+variable (code : Cycle d p q)
 
 def update (s : Slots) (v : IEEE.Raw d.p) := s.set! d.next (some (.fp d.p v))
 
@@ -39,7 +39,7 @@ private theorem kept {pair : Nat × Atom} (v : IEEE.Raw d.p) (use_ : pair ∈ d.
   rcases List.mem_append.mp tail with sample | port
   · obtain ⟨_,_,rfl⟩ := List.mem_map.mp sample
     rfl
-  · exact stable rfl port
+  · exact stable_context rfl port
 
 include code in
 theorem answered_state (h : State pt q s d.request) (v : IEEE.Raw d.p) :
@@ -55,12 +55,12 @@ theorem answered_state (h : State pt q s d.request) (v : IEEE.Raw d.p) :
 theorem advanced_state (h : State pt q s (d.invariant .advance)) : State (advanced pt) q s d.invariant := by
   refine ⟨h.size,?_⟩
   intro pair used
-  simp only [Plan.invariant,Plan.intro,List.mem_cons] at used
+  simp only [Plan.invariant,Plan.bound,List.mem_cons] at used
   rcases used with rfl|rfl|rfl|port
   · exact h.known (d.counter,Atom.advance) (.head _)
   · exact h.known (d.accumulator,Atom.sum) (.tail _ (.head _))
   · exact h.known (d.next,Atom.vacant) (.tail _ (.tail _ (.head _)))
-  · rw [stable (a := advanced pt) (b := pt) rfl port]
+  · rw [stable_context (a := advanced pt) (b := pt) rfl port]
     exact h.known pair (.tail _ (.tail _ (.tail _ port)))
 
 private theorem resume (h : Holds pt s d.request) (v : IEEE.Raw d.p) :
@@ -73,7 +73,7 @@ private theorem resume (h : Holds pt s d.request) (v : IEEE.Raw d.p) :
 
 variable {host : IEEE.Ambient.Formula.Host σ} {oracle : Provider.Oracle σ}
 
-abbrev Service (code : Code d p q) (oracle : Provider.Oracle σ) (host : IEEE.Ambient.Formula.Host σ) :=
+abbrev Service (code : Cycle d p q) (oracle : Provider.Oracle σ) (host : IEEE.Ambient.Formula.Host σ) :=
   oracle (.ambient code.op) = serve host (.ambient code.op)
 
 theorem invoked (host_ : Service code oracle host) (safe : Bounded pt) (h : Holds pt s d.request) :

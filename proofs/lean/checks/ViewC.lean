@@ -571,23 +571,6 @@ run_cmd
   if (read {prod with unit := {prod.unit with definitions := wrong}}).isOk then
     throwError "accepted the wrong operand in the numerical provider"
 
-run_cmd
-  -- The innermost traversal reuses two outer induction variables
-  -- and their sum while reading and writing overlapping byte ranges.
-  let input ← Vive.Compiler.load "../../core/tests/integration/loop_affine/rank.vive"
-  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "rank_flow" (profile := some true))
-  let u := a.product.unit
-  let wrong := u.definitions.map (·.replace "L5_motion_word_0 + L5_motion_word_1" "L5_motion_word_0 + L5_motion_word_0")
-  if (Native.ViewC.Group.readGroup a.graph "rank_flow" a.header.wrapper.target {u with definitions := wrong}).isOk then
-    throwError "accepted a cached index with the wrong induction variable"
-
-  -- Either branch increments the same base before the latch.
-  let source ← Vive.Compiler.load "../../core/tests/integration/loop_plans/motion.vive"
-  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) source "chase" (profile := some true))
-  let u := a.product.unit
-  let wrong := u.definitions.map (·.replace "+= UINT64_C(17);" "+= UINT64_C(16);")
-  if (Native.ViewC.Group.readGroup a.graph "chase" a.header.wrapper.target {u with definitions := wrong}).isOk then
-    throwError "accepted the wrong affine increment on a backedge"
 
 open Vive.C.Views in
 run_cmd do
@@ -632,3 +615,46 @@ run_cmd
   let ordinary := active.unit.definitions.map (·.replace "s9 + UINT64_C(1)" "s9 + UINT64_C(2)")
   if (public_ {active.unit with definitions:=ordinary}).isOk then
     throwError "accepted a skipped sample in the fallback after shape refusal"
+
+run_cmd
+  -- The innermost traversal reuses two outer induction variables
+  -- and their sum while reading and writing overlapping byte ranges.
+  let input ← Vive.Compiler.load "../../core/tests/integration/loop_affine/rank.vive"
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "rank_flow" (profile := some true))
+  let u := a.product.unit
+  let wrong := u.definitions.map (·.replace "L5_motion_word_0 + L5_motion_word_1" "L5_motion_word_0 + L5_motion_word_0")
+  if (Native.ViewC.Group.readGroup a.graph "rank_flow" a.header.wrapper.target {u with definitions := wrong}).isOk then
+    throwError "accepted a cached index with the wrong induction variable"
+
+  -- Either branch increments the same base before the latch.
+  let source ← Vive.Compiler.load "../../core/tests/integration/loop_plans/motion.vive"
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) source "chase" (profile := some true))
+  let u := a.product.unit
+  let wrong := u.definitions.map (·.replace "+= UINT64_C(17);" "+= UINT64_C(16);")
+  if (Native.ViewC.Group.readGroup a.graph "chase" a.header.wrapper.target {u with definitions := wrong}).isOk then
+    throwError "accepted the wrong affine increment on a backedge"
+
+run_cmd
+  -- The nested shape check protects both the packed sample loads and
+  -- each write to the mutable result view. Inspect both byte orders.
+  let input ← Vive.Compiler.load "../../core/tests/integration/ambient_region/energy.vive"
+  let r := request false
+  for (name,order) in [("energy",false),("network_energy",true)] do
+    let (p,_) ← IO.ofExcept (input.prepareRoots name)
+    let prod := (← IO.ofExcept (Authority.inspect r input p name)).product
+    let lower := (← IO.ofExcept (r.prepare p name)).lowering
+    let active ← IO.ofExcept (Vive.Compiler.Rendered.Views.Arithmetic.emit true (some false) (.ok prod))
+    let verify := Native.ViewC.Region.Matrix.inspect p name (lower.toModule.symbol name)
+    let e ← IO.ofExcept (verify active.unit)
+    let k := e.entry.kernel
+    unless k.inputBig == order && k.outputBig == order do throwError "different matrix byte order"
+    unless k.shape.ready ⟨2,3,48,16⟩ && k.shape.ready ⟨2,0,0,16⟩ &&
+        !k.shape.ready ⟨2,3,47,16⟩ && !k.shape.ready ⟨2,3,48,15⟩ do
+      throwError "incorrect extent for the matrix energy loops"
+    let wrong := active.unit.definitions.map (·.replace "[e20] =" "[e11] =")
+    if (verify {active.unit with definitions := wrong}).isOk then
+      throwError "accepted the sample index as the output row"
+    for fast in [false,true] do
+      let chosen := Vive.Compiler.Rendered.Views.Arithmetic.emit true (some fast) (.ok prod)
+      let _ ← IO.ofExcept (Vive.Compiler.Rendered.Views.Region.read r p lower.graph name chosen (Vive.Compiler.Optimization.choices lower))
+

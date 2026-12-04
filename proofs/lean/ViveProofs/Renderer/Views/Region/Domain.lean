@@ -19,7 +19,7 @@ open C.Views.Region
 open Native.ViewC.Region (arg recipe initial lane Covered)
 open IEEE.Ambient (bits)
 
-def logical (args : Args) (views : Nat → ByteView) (m : Memory) : Reference.Ambient.Region.Input := ⟨args.values,views,m⟩
+def logical (args : Args) (views : Nat → ByteView) (m : Memory) : Reference.Ambient.Region.Input := ⟨args.values,views,m,0⟩
 
 variable {k : Kernel} (args : Args) (views : Nat → ByteView) (m : Memory)
 
@@ -34,7 +34,7 @@ theorem seed_bits (d : Data) :
 
 theorem values (d : Data) : (recipe d).samples (logical args views m) = words d views m := by
   funext i
-  simp only [recipe,Reference.Ambient.Region.Plan.samples,words,List.map_map,Function.comp_def,Reference.Ambient.Region.Lane.word,
+  simp only [recipe,Reference.Ambient.Region.Plan.samples,words,List.map_map,Function.comp_def,Reference.Ambient.Region.Lane.word,Reference.Ambient.Region.Lane.point,Option.elim,
     logical,lane,field]
 
 theorem meaning (d : Data) (host : IEEE.Ambient.Formula.Host σ) :
@@ -87,7 +87,7 @@ theorem ready (covered : Covered k) (agree : k.Agrees)
   rw [(inputs.same x xIn).length] at limit
   have width := UInt64.toNat_lt (bytes k.data.p).toUInt64
   rw [(size _).1] at width
-  simp only [Reference.Ambient.Region.Lane.fits,Reference.Ambient.Region.Lane.word,lane,field,recipe,logical]
+  simp only [Reference.Ambient.Region.Lane.fits,Reference.Ambient.Region.Lane.word,Reference.Ambient.Region.Lane.point,Option.elim,lane,field,recipe,logical]
   exact ⟨width,by omega,span,representation _ _ _ _ _⟩
 
 end ViveProofs.Renderer.Views.Region

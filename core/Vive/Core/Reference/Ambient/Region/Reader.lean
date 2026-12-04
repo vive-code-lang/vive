@@ -9,7 +9,7 @@ namespace Vive.Core.Reference.Ambient.Region
 
 variable [DecidableEq Op] [DecidableEq IEEE.Ambient.Formula.Program]
 
-private instance {d : Plan} : Decidable (d.aligned q) := by unfold Plan.aligned; infer_instance
+instance {d : Plan} : Decidable (d.aligned q) := by unfold Plan.aligned; infer_instance
 private instance {d : Plan} : Decidable (d.declared op) := by unfold Plan.declared; infer_instance
 
 private structure Site (d : Plan) (p : Checked) (q : CheckedProc) (call : Nat) where
@@ -35,24 +35,28 @@ private def site (d : Plan) (p : Checked) (q : CheckedProc) (pc : Nat) : Option 
     else none
   | _ => none
 
-def certify (d : Plan) (p : Checked) (q : CheckedProc) : Option (Code d p q) := do
-  if shape : d.aligned q ∧ (d.limit,Atom.word d.limit) ∈ d.ports ∧ d.next ∉ d.kept.map Prod.fst then
-    let ⟨head,begin_⟩ ← route d q d.invariant 0 d.intro [.seed,.init]
+def cycle (d : Plan) (p : Checked) (q : CheckedProc) (head : Nat) : Option {c : Cycle d p q // c.head = head} := do
+  if shape : (d.limit,Atom.word d.limit) ∈ d.context ∧ d.next ∉ d.kept.map Prod.fst then
     match test : q.code[head]? with
     | some (.step op yes done) =>
       if h : op = d.test then
         let ⟨call,reads⟩ ← route d q d.request yes d.invariant d.read
         let s ← site d p q call
         let ⟨cont,back⟩ ← route d q (d.invariant .advance) s.ok d.response d.commit
-        let ⟨ret,write⟩ ← route d q d.observation done d.invariant [.publish]
-        match last : q.code[ret]? with
-        | some (.ret true) =>
-          if again : cont = head then
-            return ⟨head,yes,done,call,s.key,s.callee,s.op,s.ok,s.no,ret,shape.1,shape.2.1,begin_,h ▸ test,
-              reads,s.invoke,s.resolved,s.leaf,s.meaning,shape.2.2,again ▸ back,write,last⟩
-          none
-        | _ => none
+        if again : cont = head then
+          return ⟨⟨head,yes,done,call,s.key,s.callee,s.op,s.ok,s.no,shape.1,h ▸ test,
+            reads,s.invoke,s.resolved,s.leaf,s.meaning,shape.2,again ▸ back⟩,rfl⟩
       none
+    | _ => none
+  else none
+
+def certify (d : Plan) (p : Checked) (q : CheckedProc) : Option (Code d p q) := do
+  if shape : d.aligned q then
+    let ⟨head,begin_⟩ ← route d q d.invariant 0 d.intro [.seed,.init]
+    let ⟨c,entered⟩ ← cycle d p q head
+    let ⟨ret,write⟩ ← route d q d.observation c.done d.invariant [.publish]
+    match last : q.code[ret]? with
+    | some (.ret true) => return ⟨c,ret,shape,entered.symm ▸ begin_,write,last⟩
     | _ => none
   else none
 

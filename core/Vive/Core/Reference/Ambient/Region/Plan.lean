@@ -19,6 +19,7 @@ open IEEE.Ambient (bits wordBits)
 
 inductive PortKind where
   | view
+  | edit
   | word
   | scalar
   | empty
@@ -29,12 +30,20 @@ inductive Seed where
   | bits (src : Arg)
   deriving Repr, DecidableEq
 
+structure Grid where
+  row : Nat
+  cols : Nat
+  base : Nat
+  pos : Nat
+  deriving Repr, DecidableEq
+
 structure Lane where
   view : Nat
   layout : ByteLayout
   offset : Nat
   raw : Nat
   value : Nat
+  grid : Option Grid
   deriving Repr, DecidableEq
 
 structure Plan where
@@ -50,11 +59,13 @@ structure Plan where
   next : Nat
   output : Nat
   typed : Bool
+  row : Option Nat
 
 structure Input where
   words : Nat → UInt64
   views : Nat → ByteView
   mem : Memory
+  row : UInt64
 
 def Input.word (x : Input) : Arg → UInt64
   | .lit n => n
@@ -69,8 +80,16 @@ def Plan.seedFits (d : Plan) (x : Input) :=
   | .scalar _ => True
   | .bits a => (x.word a).toNat < 2^d.p.width
 
+def Grid.start (g : Grid) (x : Input) := x.row * x.words g.cols
+
+def Lane.address (lane : Lane) (x : Input) (i : UInt64) :=
+  lane.grid.elim i (fun t => t.start x + i)
+
+def Lane.point (lane : Lane) (x : Input) (i : Nat) :=
+  lane.grid.elim i (fun t => (t.start x + i.toUInt64).toNat)
+
 def Lane.word (s : Lane) (x : Input) (index : Nat) :=
-  (x.views s.view).wordAt x.mem (index*s.layout.bytes) s.layout
+  (x.views s.view).wordAt x.mem (s.point x index * s.layout.bytes) s.layout
 
 def Plan.samples (d : Plan) (x : Input) (i : Nat) := d.lanes.map (·.word x i)
 
@@ -87,8 +106,8 @@ def Plan.outputs (d : Plan) (v : Raw d.p) : Value :=
 def Plan.ids (d : Plan) := (d.accumulator :: d.lanes.map Lane.value) ++ [d.next]
 
 def Lane.fits (s : Lane) (p : Precision) (x : Input) (i : UInt64) :=
-  s.layout.bytes < 2^64 ∧ i.toNat * s.layout.bytes < 2^64 ∧
-  i.toNat * s.layout.bytes + s.layout.bytes ≤ (x.views s.view).length ∧
+  s.layout.bytes < 2^64 ∧ s.point x i.toNat * s.layout.bytes < 2^64 ∧
+  s.point x i.toNat * s.layout.bytes + s.layout.bytes ≤ (x.views s.view).length ∧
   (s.word x i.toNat).toNat < 2^p.width
 
 structure Ready (d : Plan) (x : Input) : Prop where
