@@ -23,7 +23,7 @@ private theorem ret : w.fetch (c.route.label 14) = some (.ret true) := row c 14 
 
 include a in
 theorem result_step : C.Views.step w ⟨p.exit,board w s t,m⟩ = .running (ending c s t m) := by
-  have wr := integer (writing c a t)
+  have wr := integer (writing c.layout a t)
   unfold access at wr
   have slot_ : putWord w.vars (board w s t) c.route.result t.written = some (publish w s t) :=
     Paint.storeSlot c.layout.result (by have := a.room; simp [board]; omega)
