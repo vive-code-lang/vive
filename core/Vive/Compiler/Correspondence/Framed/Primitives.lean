@@ -177,11 +177,15 @@ private def performIn (c : Context) (site : Site) (op : Operation) (edge : Conti
 def perform (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
   performIn (← read) site op edge
 
+private theorem perform_run :
+    (perform site op edge).run ctx = (performIn ctx site op edge).run ctx := by
+  simp only [perform, ReaderT.run_bind, show (read : Read Context).run ctx = pure ctx by rfl, pure_bind]
+
 theorem editor_recorded {op : Operation} {ctx : Context}
     (primitive : invokes ctx op = false) (target : resolveTarget ctx op.target = "edit.call")
     (run : ((perform site op edge).run ctx).run s = .ok ((),done)) :
     ∃ p ∈ done.program.editors.toList, p.site = site ∧ p.op = op ∧ p.target = resolveTarget ctx p.handler := by
-  change ((performIn ctx site op edge).run ctx).run s = .ok ((),done) at run
+  rw [perform_run] at run
   unfold performIn at run
   simp only [primitive,target,Bool.false_eq_true,↓reduceIte,bind_pure] at run
   change ((issueEditor ctx site op edge).run ctx).run s = .ok ((),done) at run
@@ -195,7 +199,7 @@ theorem pair_recorded {op : Operation} {ctx : Context}
     (run : ((perform site op edge).run ctx).run s = .ok ((),done)) :
     ∃ p ∈ done.program.pairs.toList, p.splitAt = splitAt ∧ p.call.site = site ∧
       p.call.op = op ∧ p.call.target = resolveTarget ctx p.call.handler := by
-  change ((performIn ctx site op edge).run ctx).run s = .ok ((),done) at run
+  rw [perform_run] at run
   have use_ : ((issuePair splitAt ctx site op edge).run ctx).run s = .ok ((),done) := by
     unfold performIn at run
     simp only [primitive,target,Bool.false_eq_true,↓reduceIte,bind_pure] at run
@@ -209,7 +213,7 @@ theorem repeat_recorded {op : Operation} {ctx : Context}
     (primitive : invokes ctx op = false) (target : resolveTarget ctx op.target = "buffer.repeat")
     (run : ((perform site op edge).run ctx).run s = .ok ((),done)) :
     ∃ p ∈ done.program.repeats.toList, p.site = site ∧ p.op = op ∧ p.scope = s.scope.names := by
-  change ((performIn ctx site op edge).run ctx).run s = .ok ((),done) at run
+  rw [perform_run] at run
   unfold performIn at run
   simp only [primitive,target,Bool.false_eq_true,↓reduceIte,bind_pure] at run
   simp only [if_neg (by decide : "buffer.repeat" ≠ "edit.call")] at run
@@ -276,7 +280,7 @@ theorem window_recorded {op : Operation} {ctx : Context}
     (visible : invokes ctx op = true)
     (read_ : ((perform site op edge).run ctx).run s = .ok ((),done)) :
     ∃ p ∈ done.program.windows.toList, p.operation = op ∧ p.target = resolveTarget ctx op.target ∧ p.args.written = terms := by
-  change ((performIn ctx site op edge).run ctx).run s = .ok ((),done) at read_
+  rw [perform_run] at read_
   unfold performIn at read_
   simp only [visible,↓reduceIte,bind_pure] at read_
   exact invoke_window logical source read_
