@@ -32,7 +32,7 @@ def Expr.compatible (vs : Vars) (ty : CType) : Expr → Bool
   | .numeric _ => ty == .word
   | .field src p => vs.object src && p.matchesType ty
   | .item src e i => vs.type? src == some .sequence && vs.word i && ty == e.resultType
-  | .length src => ty == .word && (vs.type? src matches some .text | some .sequence)
+  | .length src => ty == .word && (vs.type? src matches some .text | some .sequence | some .owner)
 
 def Test.compatible (vs : Vars) : Test → Bool
   | .cmp _ a b => vs.word a && vs.word b
@@ -46,6 +46,7 @@ def Region.compatible (vs : Vars) (r : Region) :=
 
 def ownerTypes (vs : Vars) : Owners.Operation → Bool
   | .allocate _ dst n .. => vs.type? dst == some .owner && vs.word n
+  | .fromWords d xs .. => vs.type? d == some .owner && xs.all vs.word
   | .store b i x .. => vs.type? b == some .owner && vs.word i && vs.word x
   | .load d b i .. => vs.type? b == some .owner && vs.word i && vs.word (.reg d)
   | .drop b _ => vs.type? b == some .owner

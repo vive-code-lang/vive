@@ -2,6 +2,7 @@
 import ViveProofs.Effects.Link.Signatures
 import ViveProofs.Effects.Link.Bodies
 import ViveProofs.Effects.Api.Frontend
+import ViveProofs.Effects.Api.Edits.Bound
 import ViveProofs.Effects.Package
 import ViveProofs.Parser.Declarations.EffectDiagnostics
 

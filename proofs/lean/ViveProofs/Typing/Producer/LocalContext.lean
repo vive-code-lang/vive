@@ -21,6 +21,14 @@ private theorem focused_operands (g : Env) (op : Op) : HasOperands (focus g op) 
   rw [focused_shape]
   rfl
 
+theorem Context.operands (c : Context g h code) (active : ProcFlow.Visited code pc)
+    (fetch : code[pc]? = some (.step op y n)) : HasOperands g op = HasOperands h op := by
+  rw [←focused_operands,c.focus active fetch,focused_operands]
+
+theorem Context.resolved (c : Context g h code) (active : ProcFlow.Visited code pc)
+    (fetch : code[pc]? = some (.step op y n)) : Check.OperandScope.Resolved g op = Check.OperandScope.Resolved h op := by
+  simp only [Check.OperandScope.Resolved,Check.OperandScope.Deferred,c.operands active fetch,c.slots]
+
 private theorem focused_obligations (g : Env) (op : Op) : Obligations (focus g op) f op = Obligations g f op := by
   unfold Obligations
   split <;> try rfl
@@ -37,12 +45,6 @@ private theorem focused_reads (g : Env) (op : Op) :
 
 private theorem empty_focus (c : Context g h code) : focus g .choice = focus h .choice := by
   simp only [focus,name?,Option.bind,Option.any,c.caller,c.slots,c.plan,c.records]
-
-private theorem focused_test (g : Env) (op : Op) : InspectedOp (focus g op) op = InspectedOp g op := by
-  have same : HasOperands (focus g op) op ∧ Check.Flow.AccessFacts.Guarded (focus g op) op ↔
-      HasOperands g op ∧ Check.Flow.AccessFacts.Guarded g op := by
-    rw [focused_operands]; rfl
-  simp only [InspectedOp,same]
 
 private theorem focused_header (g : Env) (op : Op) : CalleeSignature (focus g op) op = CalleeSignature g op := by
   unfold CalleeSignature
@@ -64,7 +66,7 @@ private theorem focused_permits (g : Env) (op : Op) : positionPermit (focus g op
     unfold NoScopedCopies; rw [focused_uses]; rfl
   simp only [positionPermit,focused_header,copy]
 
-theorem Context.instruction (c : Context g h code) {pc : Nat} (fetch : code[pc]? = some ins) (ok : Local g pt ins) :
+theorem Context.instruction (c : Context g h code) (active : ProcFlow.Visited code pc) (fetch : code[pc]? = some ins) (ok : Local g pt ins) :
     Local h pt ins := by
   cases ok
   case fault => exact .fault
@@ -75,14 +77,9 @@ theorem Context.instruction (c : Context g h code) {pc : Nat} (fetch : code[pc]?
     rw [←empty_focus c]
     exact post
   case step operands_ read =>
-    rw [←focused_operands,c.focus fetch,focused_operands] at operands_
-    rw [←focused_reads,c.focus fetch,focused_reads] at read
+    rw [c.operands active fetch] at operands_
+    rw [←focused_reads,c.focus active fetch,focused_reads] at read
     exact .step operands_ read
-
-private theorem public_exits (q : CheckedProc) : ExitNames (unhide q).decl = ExitNames q.decl := by
-  unfold ExitNames ValueInputs.bodyScope unhide
-  dsimp
-  split <;> rfl
 
 private theorem Context.unlocked (c : Context g h code) :
     Residence.unlocked g code = Residence.unlocked h code := by
@@ -122,49 +119,44 @@ private theorem Context.homes (c : Context g h a.code) (same : unhide a = unhide
 
 private theorem Context.inspectedBody {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
     (same : unhide a = unhide b) (carry : Portable p plan → Portable q plan) (ok : InspectedBody p a plan) : InspectedBody q b plan := by
-  obtain ⟨form,exits,window,orig,ops⟩ := ok
+  obtain ⟨form,window,orig⟩ := ok
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
-  rw [←public_exits,same,public_exits] at exits
   rw [c.homes same] at orig
-  refine ⟨c.formed same carry form,exits,?_,orig,?_⟩
-  · rwa [c.tracking,code] at window
-  intro pc op y n hit
-  rw [←code] at hit
-  rw [←focused_test,←c.focus hit,focused_test]
-  exact ops _ _ _ _ hit
+  refine ⟨c.formed same carry form,?_,orig⟩
+  rwa [c.tracking,code] at window
 
 theorem Context.inspectable {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
     (same : unhide a = unhide b) (carry : Portable p plan → Portable q plan) (ok : Inspectable p a plan) : Inspectable q b plan := by
   refine ⟨c.inspectedBody same carry ok.1,?_,?_⟩
   · simpa only [Protects,Env.ty,Env.slot,c.slots] using ok.2.1
-  intro pc op y n hit
+  intro pc op y n active hit
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
-  rw [←code] at hit
-  rw [←focused_permits,←c.focus hit,focused_permits]
-  exact ok.2.2 _ _ _ _ hit
+  rw [←code] at active hit
+  rw [←focused_permits,←c.focus active hit,focused_permits]
+  exact ok.2.2 _ _ _ _ active hit
 
 private theorem Context.localAt (c : Context g h a.code) (same : unhide a = unhide b)
-    (sites : LocalAt g a labels) : LocalAt h b labels := by
+    (seen : Grounded a.code labels) (sites : LocalAt g a labels) : LocalAt h b labels := by
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
   intro pc pt ins hit fetch
   have raw := code ▸ fetch
-  exact c.instruction raw (sites _ _ _ hit raw)
+  exact c.instruction (seen (Array.getElem?_eq_some_iff.mp raw).1 hit) raw (sites _ _ _ hit raw)
 
 theorem Context.locallyTyped (c : Context g h a.code) (same : unhide a = unhide b)
     (ok : LocallyTyped g a) : LocallyTyped h b := by
   obtain ⟨t,rows,sites⟩ := ok
-  exact ⟨t,c.report same rows,c.localAt same sites⟩
+  exact ⟨t,c.report same rows,c.localAt same (grounded rows.principal) sites⟩
 
 theorem Context.recognized (c : Context g h a.code) (same : unhide a = unhide b)
     (ok : Recognized g a) : Recognized h b := by
   obtain ⟨t,run,rows,sites⟩ := ok
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
-  refine ⟨t,?_,c.report same rows,c.localAt same sites⟩
+  refine ⟨t,?_,c.report same rows,c.localAt same (grounded rows.principal) sites⟩
   rw [←code]
-  exact c.table run
+  exact c.table run rows.principal
 
 end ViveProofs.Typing.Producer

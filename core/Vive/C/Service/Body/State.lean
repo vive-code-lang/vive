@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Syntax
+import Vive.C.Service.Body.Finite
+import Vive.C.Storage.Value
 import Vive.C.Service.Banks
 import Vive.Runtime.Observation
 
@@ -18,19 +20,44 @@ abbrev Tag := UInt64 × UInt64
 
 structure Buffer where
   count : Nat
-  initial : Nat → Option UInt64 := fun _ => none
+  initial : Fin count → Option UInt64 := fun _ => none
   words : Std.HashMap Nat UInt64 := {}
-  stamp : Option Tag := none
+  deriving DecidableEq
 
 def Buffer.get (buf : Buffer) (i : Nat) : Option UInt64 := do
-  guard (i < buf.count)
-  if let some w := buf.words[i]? then return w
-  buf.initial i
+  if h : i < buf.count then
+    if let some w := buf.words[i]? then return w
+    buf.initial ⟨i,h⟩
+  else none
+
+structure Handle where
+  ptr : Option Nat := none
+  count : Nat := 0
+  stamp : Option Tag := none
+  deriving DecidableEq, Repr
+
+structure Region where
+  elem : Storage.Ty
+  count : Nat
+  data : Std.HashMap Nat Storage.Data := {}
+  flags : Bool := false
+  deriving DecidableEq
+
+def storageType : Mapped.Body.CType → Storage.Ty
+  | .word => .u64
+  | .flag => .named "bool"
+  | .text => .named "vv_bytes"
+  | .sequence => .named "vv_slice"
+  | .owner => .named "vv_owner"
+  | .object "void *" => .ptr .void false
+  | .object t | .product t _ => .named t
 
 inductive Datum where
   | word (bits : UInt64)
-  | owner (address : Option Nat)
-  deriving Repr
+  | bytes (data : Array UInt8)
+  | owner (handle : Handle)
+  | stored (ty : Storage.Ty) (bytes : Storage.Data)
+  deriving DecidableEq, Repr
 
 def Datum.scalar : Datum → Option UInt64
   | .word w => some w
@@ -38,9 +65,11 @@ def Datum.scalar : Datum → Option UInt64
 
 def prepare : InitialSlot → Datum
   | .word w => .word w
-  | .owner => .owner none
+  | .owner => .owner {}
 
 def Datum.hasType : Datum → Mapped.Body.CType → Bool
+  | .stored t _,ty => storageType ty == t
+  | .bytes _,.text => true
   | .owner _,.owner | .word _,.word => true
   | _,_ => false
 
@@ -50,6 +79,9 @@ structure Local where
 
 structure World where
   cells : Array (Option Datum) := #[]
+  life : Array Nat := #[]
+  serial : Nat := 2
+  regions : Array (Option Region) := #[]
   rows : Array Row := #[]
   nextBank : UInt64 := Vive.C.Service.Banks.first
   released : Array Tag := #[]
@@ -62,7 +94,7 @@ structure World where
 
 def setup (input : Inputs) : World :=
   let (tx,rx) := input.channel.getD (false,false)
-  {cells := input.slots.toArray.map (some ∘ prepare),rows := input.rows.toArray,tx,libraries := {fifo := {rx}}}
+  {cells := input.slots.toArray.map (some ∘ prepare),life := Array.replicate input.slots.length 1,rows := input.rows.toArray,tx,libraries := {fifo := {rx}}}
 
 def World.output (w : World) (count : Nat) (status : Int) : Worker :=
   ⟨status,(w.cells.toList.take count).map (fun x => x.bind Datum.scalar),w.rows.toList.take count,w.released.toList,w.libraries⟩
@@ -70,23 +102,15 @@ def World.output (w : World) (count : Nat) (status : Int) : Worker :=
 structure Frame where
   fn : Function
   next : String
-  refs : Std.HashMap Nat Nat
+  refs : Std.HashMap Nat Storage.Location
   banks : List Nat
   base : Nat
   endCell : Nat
   rowBase : Nat
+  visible : Storage.Bindings := []
 
 def Frame.at? (f : Frame) (x : Nat) := f.refs[x]?
 def Frame.vars (f : Frame) : Vars := f.fn.proc.vars
-
-def get (w : World) (f : Frame) (x : Nat) : Option Datum := do
-  w.cells[← f.at? x]?.join
-
-def set (w : World) (f : Frame) (x : Nat) (v : Datum) : Option World := do
-  guard (v.hasType (← (f.vars : Vars).type? x))
-  let i ← f.at? x
-  guard (i < w.cells.size)
-  return {w with cells := w.cells.set! i (some v)}
 
 def bankAt (w : World) (f : Frame) (i : Nat) : Option Row := do
   w.rows[← f.banks[i]?]?
@@ -95,17 +119,6 @@ def setBank (w : World) (f : Frame) (i : Nat) (r : Row) : Option World := do
   let address ← f.banks[i]?
   guard (address < w.rows.size)
   return {w with rows := w.rows.set! address r}
-
-def buffer (w : World) (f : Frame) (x : Nat) : Option Buffer := do
-  let .owner a ← get w f x | none
-  match a with
-  | none => return {count := 0}
-  | some i => w.heap[i]?.join
-
-def storeBuffer (w : World) (f : Frame) (x : Nat) (b : Buffer) : Option World := do
-  let .owner (some i) ← get w f x | none
-  guard (w.heap[i]?.join.isSome)
-  return {w with heap := w.heap.set! i (some b)}
 
 structure Caller where
   frame : Frame

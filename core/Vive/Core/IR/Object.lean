@@ -12,6 +12,10 @@ inductive ObjectShape where
   | product (alignment : Nat) (fields : List ObjectShape)
   deriving Repr, Inhabited
 
+/-- A C product uses its declared fields in sequence. Opaque handles
+    and tagged payloads have their own representations. -/
+def Record.isCProduct (r : Record) := r.reprC && !r.isHostOwned && r.cases.isEmpty
+
 namespace ObjectShape
 
 open scoped Vive.Analysis.ResultOrder
@@ -22,7 +26,8 @@ def ofType (records : List Record) (t : Ty) : Result ObjectShape := do
   | .array n elem => return .array n (← ofType records elem)
   | .named name args =>
     let some r := records.find? (·.name == name) | throw s!"unknown record '{name}'"
-    unless r.reprC do throw s!"'{name}' needs repr C at an object boundary"
+    unless r.isCProduct do
+      throw (if r.reprC then s!"'{name}': repr C requires a public ordinary product" else s!"'{name}' needs repr C at an object boundary")
     return .product (r.alignment.getD 1) (← (r.fieldsAt args).mapM fun f => ofType records f.ty)
   | .var _ => return .scalar t -- resolved again after substitution
   | _ => throw s!"'{t.spelling}' has no C object representation"
@@ -75,6 +80,16 @@ theorem product_offsets (minimum : Nat) (fields : List ObjectShape) :
     (ObjectShape.product minimum fields).layout.offsets.length = fields.length := by
   rw [layout]
   simp [offsets]
+
+/-- Opening a view counts the offset in parent elements. A byte parent
+    has stride one. A typed parent has the same element as the child. -/
+structure Opening where
+  layout : Layout
+  byElement : Bool
+  deriving Repr, Inhabited
+
+def Opening.parentStride (opening : Opening) : Nat :=
+  if opening.byElement then opening.layout.size else 1
 
 /-- A typed view over one inline member or the elements of its fixed array. -/
 structure Projection where

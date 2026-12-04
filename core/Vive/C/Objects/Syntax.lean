@@ -85,12 +85,13 @@ structure Publication where
     all comparison constants and the scope of every loop. -/
 inductive Fragment where
   | fill (dst src : Place) (count : Nat) (yes : String)
-  | window (dst : Publication) (src : Place) (off count : Expr) (unit yes no : String)
+  | window (dst : Publication) (src : Place) (off count : Expr) (unit : String) (byElement : Bool) (yes no : String)
   | project (dst : Publication) (test : Guard) (validation : Option (Validation Inspection))
       (address : Location) (count : Nat) (yes : String)
   | read (dst : Place) (test : Guard) (localType : String) (copies : Series Move)
       (validation : Option (Validation Predicate)) (yes : String)
   | write (test : Guard) (temporary : Option (String × Place)) (copies : Series Move) (yes : String)
+  | readLocal (dst : Place) (test : Guard) (type_ : String) (copies : Series Move) (yes : String)
   deriving Repr
 
 end Vive.C.Objects

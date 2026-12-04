@@ -5,6 +5,11 @@ namespace Vive.Core.Native.ObjectC.Locals
 open Machine (Scope)
 open C.Objects.Locals (Block)
 
+def reads : ScalarInstr → Option (Nat × PlacePath)
+  | .copy src => some (src,plain)
+  | .project src path_ => some (src,path_)
+  | _ => none
+
 inductive Rule (ctx : Scope) : Core.Op → String → String → Block → Prop where
   | move {x : Source} (v : Selection ctx x plain) (dst : ctx.kind i = target v.leaf) (bound : i < ctx.vars.length) :
       Rule ctx (.move x.slot i) y n (.copy i x v.leaf.layout.size (stage v.leaf) y)
@@ -13,8 +18,8 @@ inductive Rule (ctx : Scope) : Core.Op → String → String → Block → Prop 
   | pack (form : Construction ctx i xs width pieces) : Rule ctx (.pack i xs) y n (.build i width pieces y)
   | fill (form : Construction ctx i (List.replicate count x) width pieces) :
       Rule ctx (.object (.fill i x count)) y n (.build i width pieces y)
-  | copy {x : Source} (v : Selection ctx x place) (dst : ctx.kind i = target v.leaf) (bound : i < ctx.vars.length) :
-      Rule ctx (.scalar i (.project x.slot place)) y n (.copy i x v.leaf.layout.size (stage v.leaf) y)
+  | copy {x : Source} (from_ : reads expr = some (x.slot,place)) (v : Selection ctx x place) (dst : ctx.kind i = target v.leaf) (bound : i < ctx.vars.length) :
+      Rule ctx (.scalar i expr) y n (.copy i x v.leaf.layout.size (stage v.leaf) y)
   | borrow {x : Source} (v : Selection ctx x place) (dst : ctx.kind i = .reference v.leaf) (bound : i < ctx.vars.length) :
       Rule ctx (.borrow i x.slot place) y n (.borrow i x v.leaf.layout.size y)
   | cell {x : Source} (parent : Parent ctx x (.array count elem)) (start : x.offset = 0)
@@ -43,13 +48,16 @@ def inspect (ctx : Scope) (y n : String) : (op : Core.Op) → (b : Block) → Op
       let made ← construct ctx i (List.replicate count src) width ps
       return ⟨by obtain ⟨rfl,rfl⟩ := h; exact .fill made⟩
     else none
-  | .scalar d (.project src place),.copy i x width storage yes => do
-    let sel ← select ctx x place
-    if h : d = i ∧ src = x.slot ∧ width = sel.leaf.layout.size ∧ storage = stage sel.leaf ∧ yes = y then
-      if dst : ctx.kind i = target sel.leaf ∧ i < ctx.vars.length then
-        return ⟨by obtain ⟨rfl,rfl,rfl,rfl,rfl⟩ := h; exact .copy sel dst.1 dst.2⟩
+  | .scalar d expr,.copy i x width storage yes =>
+    match found : reads expr with
+    | none => none
+    | some (src,place) => do
+      let sel ← select ctx x place
+      if h : d = i ∧ src = x.slot ∧ width = sel.leaf.layout.size ∧ storage = stage sel.leaf ∧ yes = y then
+        if dst : ctx.kind i = target sel.leaf ∧ i < ctx.vars.length then
+          return ⟨by obtain ⟨rfl,rfl,rfl,rfl,rfl⟩ := h; exact .copy found sel dst.1 dst.2⟩
+        else none
       else none
-    else none
   | .borrow d src place,.borrow i x width yes => do
     let sel ← select ctx x place
     if h : d = i ∧ src = x.slot ∧ width = sel.leaf.layout.size ∧ yes = y then

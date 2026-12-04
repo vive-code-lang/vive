@@ -22,6 +22,7 @@ private theorem block_iff (h : Suffix s pos (c::cs)) : opensBlock s pos ↔ sele
 
 def included (info : LineInfo) (pos : Nat) (kind : Category) (piece : List Char) : LineInfo :=
   { count := info.count + piece.count '\n'
+    visible := info.visible || (kind.emitted piece).isSome
     closesTable := info.closesTable || kind.emitted piece == some "]"
     blocks := if kind = .block then info.blocks.push ⟨pos,pos+width piece⟩ else info.blocks }
 

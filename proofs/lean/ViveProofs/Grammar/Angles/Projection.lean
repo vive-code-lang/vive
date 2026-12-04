@@ -164,9 +164,12 @@ private theorem retain (closed : Closed g) (h : Grammar.Derives g v r xs) (pr : 
 
 /-- A derivation on the original tokens is also a derivation in the
 angle-aware grammar, by keeping every token intact. -/
-theorem Derives.original (closed : Closed g) (h : Grammar.Derives g v (.ref name) xs) :
-    Derives g v (.ref name) xs := by
-  refine ⟨_,keep xs,retain closed h .ref,?_⟩
+theorem Derives.ofRaw (closed : Closed g) (fresh : Symbol.lexical "" ∉ r.symbols) (h : Grammar.Derives g v r xs) :
+    Derives g v r xs := by
+  refine ⟨_,keep xs,retain closed h (projects_rule r fresh).1,?_⟩
   simpa [List.map_map,Function.comp_def,Mark.token] using h
+
+theorem Derives.original (closed : Closed g) (h : Grammar.Derives g v (.ref name) xs) :
+    Derives g v (.ref name) xs := Derives.ofRaw closed (by simp [Rule.symbols]) h
 
 end ViveProofs.Grammar.Angles

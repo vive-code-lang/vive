@@ -56,7 +56,7 @@ theorem effects {env : Inputs α} (cmd : Command) (ran : cmd.exec env heap = som
 
 def Status.keeps (m : Memory) : Status → Prop
   | .running f => extents f.heap = extents m
-  | .returned _ _ bytes => extents bytes = extents m
+  | .fault _ bytes | .returned _ _ bytes => extents bytes = extents m
   | .undefined => True
 
 private theorem accessed (h : access vs v heap base tr cond_ = some f) : f.heap = heap := by
@@ -67,6 +67,35 @@ private theorem accessed (h : access vs v heap base tr cond_ = some f) : f.heap 
     · cases h
   · strip h; cases h; rfl
 
+private theorem storedBytes (h : Views.Packed.store host d m i skip l x = some out) :
+    extents out = extents m := by
+  obtain ⟨p,hit,done⟩ := Option.bind_eq_some.mp h
+  cases Option.some.inj done
+  have pos : p.region < m.size := by
+    obtain ⟨_,_,tail⟩ := Option.bind_eq_some.mp hit
+    obtain ⟨_,test,done⟩ := Option.bind_eq_some.mp tail
+    cases Option.some.inj done
+    simp [guard] at test
+    exact test.1
+  apply extent_update (getElem?_pos m _ pos)
+  rw [getElem!_pos m _ pos]
+  apply List.foldlRecOn (motive := fun v : ByteArray => v.size = m[p.region].size)
+  · rfl
+  · intro v eq item _; simpa [ByteArray.set!,ByteArray.size] using eq
+
+theorem packedExtents (h : packed host vs s heap t = some f) : extents f.heap = extents heap := by
+  unfold packed at h
+  strip h; strip h; strip h
+  split at h
+  · cases h; rfl
+  · strip h
+    split at h
+    · strip h; strip h; cases h; rfl
+    · strip h; strip h
+      obtain ⟨_,store,done⟩ := Option.bind_eq_some.mp h
+      cases done
+      exact storedBytes store
+
 theorem keepsBlock (b : Block) (h : b.eval vs v heap base = some out) : Status.keeps heap out := by
   cases b <;> simp only [Block.eval] at h
   case ret | jump => cases h; rfl
@@ -75,6 +104,9 @@ theorem keepsBlock (b : Block) (h : b.eval vs v heap base = some out) : Status.k
   case byte =>
     obtain ⟨f,get,rfl⟩ := Option.map_eq_some'.mp h
     exact congrArg extents (accessed get)
+  case packed =>
+    obtain ⟨f,get,rfl⟩ := Option.map_eq_some'.mp h
+    exact packedExtents get
   case object =>
     obtain ⟨f,get,rfl⟩ := Option.map_eq_some'.mp h
     obtain ⟨_,ran,done⟩ := Option.bind_eq_some.mp get
@@ -96,12 +128,12 @@ theorem keeps (fuel : Nat) : Status.keeps f.heap (execute w base fuel f) := by
     have ok := keepsStep (w := w) (base := base) (f := f)
     rw [execute]
     cases eq : step w base f <;> rw [eq] at ok
-    case returned | undefined => exact ok
+    case returned | fault | undefined => exact ok
     case running next =>
       change Status.keeps f.heap (execute w base fuel next)
       have more := ih (f := next)
       cases end_ : execute w base fuel next <;> rw [end_] at more
-      case running | returned => exact Eq.trans more ok
+      case running | returned | fault => exact Eq.trans more ok
       case undefined => exact trivial
 
 theorem widths (done : run u sym base fuel values m = .returned flag out last) : extents last = extents m := by

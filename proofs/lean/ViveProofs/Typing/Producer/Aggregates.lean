@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.OperandTypes.Aggregates
+import ViveProofs.Typing.Producer.Lifetimes
 import Vive.Core.Check.Flow.Products.Transfer
 import ViveProofs.Typing.Producer.Creation
 import ViveProofs.Typing.Producer.Products
@@ -28,23 +29,23 @@ def header (d : Proc) : Proc := { d with isPrivate := false, nativeLeaf := none 
 def localRegistry (g : Env) : Env :=
   {g with caller := header g.caller, callee := fun _ => none, withoutErr := fun _ => false, plan := {}}
 
-private theorem operands_eq (g : Env) (one : composite op) : HasOperands (localRegistry g) op = HasOperands g op := by
-  unfold composite at one
-  split at one <;> first | contradiction | rfl
-
 def AggregateBody (g : Env) (code : Array Instr) :=
   let g := localRegistry g
-  Unrooted g.caller ∨ Every code (fun op => !composite op) ∨
-    AggregateTypes g ∧ Every code (fun op => !composite op || decide (HasOperands g op))
+  Unrooted g.caller ∨ Every code (fun op => !composite op) ∨ AggregateTypes g
 
 instance : Decidable (AggregateBody g code) := by unfold AggregateBody; infer_instance
 
-theorem AggregateBody.site (ok : AggregateBody g code) {pc : Nat} (hit : code[pc]? = some (.step op y n)) : AggregateSite g op := by
+theorem AggregateBody.site (ok : AggregateBody g code) {pc : Nat} (hit : code[pc]? = some (.step op y n))
+    (known : ResolvedCode g code) : AggregateSite g op := by
   intro rooted grouped
-  rcases ok.resolve_left rooted with no | ⟨types,all_⟩
+  rcases ok.resolve_left rooted with no | types
   · have bad := no _ _ _ _ hit
     simp [grouped] at bad
-  exact ⟨types,by simpa [grouped,operands_eq g grouped] using all_ _ _ _ _ hit⟩
+  refine ⟨types,?_⟩
+  rcases known hit with operands_ | pending
+  · exact operands_
+  unfold composite at grouped
+  split at grouped <;> contradiction
 
 theorem types_of_resolved (typed : Resolved p root plan) (mem : q ∈ p.procs) : AggregateTypes (env p q.decl plan) := by
   refine ⟨signature_of_resolved typed mem,?_⟩

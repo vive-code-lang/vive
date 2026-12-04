@@ -83,7 +83,7 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
     for file in dep.headers do
       for d in file.declarations do
         shapes := shapes.add d.header.words
-        codes ← IO.ofExcept (codes.add (Surface.Frame.CodeColumns.vocabulary d))
+        codes ← IO.ofExcept (Surface.Frame.CodeColumns.addHeader codes d)
         for (column,kind) in ← IO.ofExcept (Surface.Frame.CodeColumns.tables d) do
           tables := tables.insert column kind
   for (_,p) in prepared.frames do

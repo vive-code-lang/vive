@@ -34,6 +34,30 @@ where
     | [] => missing i
     | slot :: rest => if slot.name == name then found i slot else search rest (i + 1) missing
 
+private theorem search_append {f : Nat → Slot → Result α} (xs ys : List Slot) (k : Nat) :
+    withNamedSlot.search name f xs k (fun i => withNamedSlot.search name f ys i miss) =
+      withNamedSlot.search name f (xs ++ ys) k miss := by
+  induction xs generalizing k with
+  | nil => rfl
+  | cons x xs ih => simp [withNamedSlot.search,ih]
+
+private theorem named_found {f : Nat → Slot → Result α} (ok : withNamedSlot d n f = .ok x) :
+    ∃ i s, d.slots[i]? = some s ∧ f i s = .ok x := by
+  let fail := fun _ : Nat => (throw s!"unknown slot '{n}'" : Result α)
+  have found (xs : List Slot) (k : Nat) (h : withNamedSlot.search n f xs k fail = .ok x) :
+      ∃ i s, xs[i]? = some s ∧ f (k+i) s = .ok x := by
+    induction xs generalizing k with
+    | nil => contradiction
+    | cons a xs ih =>
+      simp only [withNamedSlot.search] at h
+      split at h
+      · exact ⟨0,a,rfl,h⟩
+      obtain ⟨i,s,m,e⟩ := ih (k+1) h
+      exact ⟨i+1,s,m,by rw [show k+(i+1) = k+1+i by omega]; exact e⟩
+  unfold withNamedSlot at ok
+  rw [search_append] at ok
+  simpa only [Nat.zero_add] using found d.slots 0 ok
+
 def Check.slotIndex (d : Proc) (name : String) : Result Nat :=
   withNamedSlot d name fun i _ => pure i
 
@@ -41,11 +65,6 @@ theorem Check.slotIndex_iff (d : Proc) (name : String) (i : Nat) :
     slotIndex d name = .ok i ↔ name ∈ d.slots.map (·.name) ∧ i = (d.slots.map (·.name)).idxOf name := by
   let search := withNamedSlot.search name (fun j _ => pure j)
   let miss := fun _ : Nat => (throw s!"unknown slot '{name}'" : Result Nat)
-  have append (xs ys : List Slot) (k : Nat) :
-      search xs k (fun a => search ys a miss) = search (xs ++ ys) k miss := by
-    induction xs generalizing k with
-    | nil => rfl
-    | cons x xs ih => simp [search,withNamedSlot.search] at ih ⊢; rw [ih]
   have index (xs : List Slot) (k : Nat) :
       search xs k miss = .ok i ↔ name ∈ xs.map (·.name) ∧ i = k + (xs.map (·.name)).idxOf name := by
     induction xs generalizing k with
@@ -56,8 +75,7 @@ theorem Check.slotIndex_iff (d : Proc) (name : String) (i : Nat) :
       · simp [eq,pure,Except.pure,eq_comm]
       · simp [beq_eq_false_iff_ne.mpr eq,Ne.symm eq,ih,search,Nat.add_assoc,Nat.add_comm]
   change search d.args 0 (fun a => search d.locals a miss) = .ok i ↔ _
-  rw [append,index,Nat.zero_add]
-  rfl
+  rw [show search d.args 0 (fun a => search d.locals a miss) = search d.slots 0 miss from search_append ..,index,Nat.zero_add]
 
 def Check.slotAt (d : Proc) (i : Nat) : Slot := search d.args i
 where
@@ -103,6 +121,48 @@ def Check.typedSlot (d : Proc) (name : String) (ty : Ty) : Result Nat :=
   withNamedSlot d name fun i slot => do
     expectTy slot ty
     return i
+
+/-- The typed lookup tests the type of the same first slot selected by
+    the ordinary lookup, even if another slot has the same name. -/
+theorem Check.typedSlot_iff (d : Proc) (name : String) (ty : Ty) (i : Nat) :
+    typedSlot d name ty = .ok i ↔ slotIndex d name = .ok i ∧ (slotAt d i).ty = ty := by
+  let missing := fun _ : Nat => (throw s!"unknown slot '{name}'" : Result Nat)
+  let check := fun (k : Nat) (slot : Slot) => do expectTy slot ty; return k
+  let get := fun (k : Nat) (_ : Slot) => (pure k : Result Nat)
+  have found (xs : List Slot) (k : Nat) (eq : d.slots.drop k = xs) :
+      withNamedSlot.search name check xs k missing = .ok i ↔
+        withNamedSlot.search name get xs k missing = .ok i ∧ (slotAt d i).ty = ty := by
+    induction xs generalizing k with
+    | nil => simp [withNamedSlot.search,missing,throw]
+    | cons s xs ih =>
+      by_cases same : s.name == name
+      · have at_ : d.slots[k]? = some s := by
+          have z := congrArg (fun (ys : List Slot) => ys[0]?) eq
+          simpa using z
+        have selected : slotAt d k = s := by simp [slotAt_spec,getElem!_def,at_]
+        simp only [withNamedSlot.search,same,↓reduceIte,check,get]
+        by_cases typed : s.ty = ty
+        · simp [expectTy,typed,pure,Except.pure,bind,Except.bind]
+          rintro rfl
+          rw [selected,typed]
+        · simp [expectTy,typed,pure,Except.pure,bind,Except.bind,throw]
+          rintro rfl
+          rw [selected]
+          exact typed
+      · have tail_ : d.slots.drop (k+1) = xs := by rw [←List.drop_drop,eq]; rfl
+        simpa only [withNamedSlot.search,if_neg same] using ih (k+1) tail_
+  unfold typedSlot slotIndex withNamedSlot
+  rw [search_append,search_append]
+  exact found d.slots 0 (by simp)
+
+theorem Check.typedSlot_found (ok : typedSlot d name ty = .ok i) : ∃ s, d.slots[i]? = some s ∧ s.ty = ty := by
+  obtain ⟨j,s,cell,read⟩ := named_found ok
+  simp only [expectTy] at read
+  split at read
+  · rename_i match_
+    cases read
+    exact ⟨s,cell,eq_of_beq match_⟩
+  · contradiction
 
 def Check.wordArg (d : Proc) (s : String) : Result Arg := do
   if let some value ← wordLiteral? s then return .lit value

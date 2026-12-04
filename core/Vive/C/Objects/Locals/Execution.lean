@@ -28,7 +28,15 @@ def copy (k : Option Storage) (p : Loan) (width : Nat) :=
 def write (s : Slots) (m : Memory) (dst : Nat) (v : Datum) (label : String) : Option Frame :=
   if dst < s.size then some ⟨label,s.set! dst (some v),m⟩ else none
 
+def patch (data : ByteArray) (off : Nat) (v : Bool) := data.set! off (if v then 1 else 0)
+
+def flagBytes (s : Slots) (owner off : Nat) (value : Bool) : Option ByteArray := do
+  let .inline data ← s[owner]?.join | none
+  guard (off < data.size)
+  return patch data off value
+
 def Block.eval (vars : Machine.Vars) (s : Slots) (outer : List Slots) (base : Bases) (m : Memory) : Block → Option Frame
+  | .flagField owner off val y => do write s m owner (.inline (← flagBytes s owner off val)) y
   | .flag dst val y => write s m dst (.number (if val then 1 else 0)) y
   | .build dst width ps y => do write s m dst (.inline (← assemble s ps (blank width))) y
   | .copy dst src width k y => do write s m dst (Locals.copy k (← src.locate s outer 0 width) width) y
@@ -43,7 +51,7 @@ private theorem write_kept (h : write s m i v k = some f) : f.heap = m := by
 theorem Block.heap {b : Block} (h : b.eval vars s outer base m = some f) : f.heap = m := by
   cases b with
   | flag => exact write_kept h
-  | copy | borrow | build =>
+  | copy | borrow | build | flagField =>
     obtain ⟨_,_,put⟩ := Option.bind_eq_some.mp h
     exact write_kept put
   | cell =>

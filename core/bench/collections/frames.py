@@ -182,7 +182,7 @@ def rejected(tool, source, name, reason, subject, action="check", *extra):
 
 def check_direct_calls(root, binaries):
     source = root / "calls.vive"
-    for opcode in ("call.isolated", "call.permit[]"):
+    for opcode in ("call", "call.isolated", "call.permit[]"):
         source.write_text(f"""frame Product x:word
 end
 private proc echo in %Product scratch?:owner ok %Product err %Product
@@ -193,8 +193,19 @@ proc caller in %Product scratch ok %Product err %Product
 done: return ok
 failed: return err
 end
+proc scalar in x:word result?:word scratch ok = result err =
+  {opcode} echo x => result scratch ?
+  return ok
+end
 """)
         run(binaries / "vive", "check", source)
+        valid = source.read_text()
+        for place, original, replacement in (
+            ("echo", "echo with", "%Alias with"),
+            ("done", "-> done failed", "-> %Alias failed"),
+        ):
+            source.write_text(f"frame Alias {place}:word\nend\n" + valid.replace(original, replacement))
+            rejected(binaries / "vive", source, f"{opcode} target {place}", "unknown|invalid", "%Alias")
 
 
 def check_layouts(root, binaries):

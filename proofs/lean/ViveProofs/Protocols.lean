@@ -3,7 +3,9 @@ import Vive.Compiler.Scheduler
 import ViveProofs.Protocols.Transaction
 import ViveProofs.Protocols.Reference
 import ViveProofs.Protocols.Library
+import ViveProofs.Protocols.Sync
 import ViveProofs.Protocols.Scheduled
+import ViveProofs.Protocols.Callbacks
 import ViveProofs.Protocols.Foreign
 import ViveProofs.Protocols.Native
 

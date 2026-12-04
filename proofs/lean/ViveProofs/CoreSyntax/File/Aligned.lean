@@ -24,7 +24,7 @@ theorem Aligned.insert (p : Aligned text prepared) (h : CursorAt text stop) :
   · cases stop; cases pos; cases hit; exact h
   · exact p _ _ _ hit
 
-private theorem selected (h : directive ps r owner = some (.interface stop ds)) :
+private theorem selected (h : directive ps r owner flag = some (.interface stop ds)) :
     ps[r.number]? = some (stop.number,⟨stop.byte⟩,ds) := by
   unfold directive at h
   cases owner <;> simp only [Id.run,pure_bind] at h
@@ -34,13 +34,19 @@ private theorem selected (h : directive ps r owner = some (.interface stop ds)) 
 theorem Event.resume (p : Aligned text ctx.interfaces) (pos : Authored text r) (at_ : CursorAt text r.after)
     (h : Event text ctx r s t skip) : CursorAt text (r.after.advance skip) := by
   unfold Event at h
-  cases route : directive ctx.interfaces r s.blocks.current with
+  cases route : directive ctx.interfaces r s.blocks.current ctx.surfaceNotes with
   | none => rw [route] at h; rwa [h.2,no_advance]
   | some k =>
     rw [route] at h
     cases k with
     | arithmetic | namespace_ | places =>
       obtain ⟨_,_,_,rfl⟩ := h; rwa [no_advance]
+    | note n =>
+      rw [h.2]
+      apply at_.advance_to
+      unfold Vive.Source.Bodies.afterNote
+      rw [pos.source]
+      exact at_.seekBy _ _
     | metadata => rwa [h.2,no_advance]
     | interface stop ds =>
       have target := p _ stop ds (selected route)

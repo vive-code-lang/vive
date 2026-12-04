@@ -132,8 +132,9 @@ fn lookup val items:slice.Row val index -> result
 /-- A specialized view may change its shape, but must use the geometry
     of the instantiated type. Leave all names and types intact. -/
 private def misplace : Instr → Instr
-  | .step (.object (.view v s x n shape)) y z =>
-    .step (.object (.view v s x n {shape with offsets := shape.offsets.reverse})) y z
+  | .step (.object (.view v s x n opening)) y z =>
+    let layout := {opening.layout with offsets := opening.layout.offsets.reverse}
+    .step (.object (.view v s x n {opening with layout})) y z
   | ins => ins
 
 private def specialized : IO Unit := do
@@ -320,6 +321,9 @@ private def framedEdits (catalog : Catalog) (p : Checked)
       throw (IO.userError s!"{name}: accepted stale code after changing {before} to {after}")
 
 private def framedSyntax : IO Unit := do
+  for extra in ["out = 1","/*"] do
+    let source := "fn probe() -> out:word = 0\n  " ++ extra
+    if (Source.parse source).isOk then throw (IO.userError s!"discarded '{extra}' after an inline body")
   let family := "codes Kind
   Red
 end

@@ -37,29 +37,31 @@ private theorem receivedWord {s : Slots} {i : Nat} (live : Typed.Payload rs .wor
     cases found : s[i]? <;> simp [found] at eq
     rw [eq]
 
-private theorem output (body : a.represents true c (some (true,raw)) m)
-    (valid : j < a.header.wrapper.outputs.length) :
-    let i := a.header.wrapper.inputs.length+j
+private theorem output (sig : Signature q.decl w) (body : WorkerReceipt g q width true c (some (true,raw)) m)
+    (valid : j < w.outputs.length) :
+    let i := w.inputs.length+j
     raw[i]? = some (some (.word (field raw i))) ∧ C.Views.readWord c i = some (field raw i) := by
-  let w := a.header.wrapper
   let i := w.inputs.length+j
   change raw[i]? = _ ∧ C.Views.readWord c i = _
   obtain ⟨s,seen,types,h⟩ := body
-  have sig := signature a.layout
   obtain ⟨slot,decl,_,ty,needed⟩ := sig.output j valid
   have has := types i slot decl
   rw [ty,needed] at has
   obtain ⟨x,out,value⟩ := receivedWord has
-  have inside : i < a.image.proc.decl.args.length := (List.getElem?_eq_some_iff.mp decl).1
+  have inside : i < q.decl.args.length := (List.getElem?_eq_some_iff.mp decl).1
   have got : raw[i]? = some (some (.word x)) := by
     rw [←(Prod.mk.inj (Option.some.inj seen)).2]
     simp [inside,out]
   change raw[i]? = some (some (.word (field raw i))) ∧ C.Views.readWord c i = some (field raw i)
   simp [got,field,C.Views.readWord,h.atWord value]
 
+theorem fields_of (sig : Signature q.decl w) (body : WorkerReceipt g q width true c (some (true,raw)) m) :
+    Complete w raw ∧ staged w c = some (fields w raw) :=
+  ⟨fun _ v => (output sig body v).1,mapValues (fun _ v => (output sig body (List.mem_range.mp v)).2)⟩
+
 theorem resultFields (body : a.represents true c (some (true,raw)) m) :
     Complete a.header.wrapper raw ∧ staged a.header.wrapper c = some (fields a.header.wrapper raw) :=
-  ⟨fun _ v => (output body v).1,mapValues (fun _ v => (output body (List.mem_range.mp v)).2)⟩
+  fields_of (signature a.layout) body
 
 theorem status (rep : a.represents good c (some (ok,raw)) m) : good = ok := by
   obtain ⟨_,seen,_⟩ := rep

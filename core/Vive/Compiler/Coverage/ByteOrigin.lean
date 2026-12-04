@@ -9,7 +9,7 @@ private def accepted (physical external_ : Bool) (tree : Option String) : JsonOu
   let dispatch := match tree with
     | some name => ["Plan." ++ name, "Snapshot.reads", "Snapshot.prepared", "Snapshot.restored"]
     | none => ["Replies.boundary", "Plan.callback", "Plan.visited", "Plan.visiting"]
-  let basis := if physical then ["certifyPhysical", "Plan.spans", "Session.transferred", "Spans.objectRead",
+  let basis := if physical then ["certifyPhysical", "Plan.spans", "Session.transferred", "Spans.objectView", "Spans.objectRead",
     "Spans.objectWrite", "Spans.objectProject", "Returned.covered"] ++
       (if tree.isSome then ["Snapshot.spans", "Snapshot.transferred"] else ["Plan.visitSpans"]) else ["certify"]
   let proofs := basis ++ ["Plan.prefix", "Plan.reads", "Plan.provider", "Position.origin", "Session.call",
@@ -19,7 +19,7 @@ private def accepted (physical external_ : Bool) (tree : Option String) : JsonOu
     "A descriptor used by an invocation is enclosed by a literal, an incoming descriptor or a live temporary octet loan. Prepared call windows preserve that backing. Each lane of an accepted byte load or store has a physical byte in its region",
     "On either ordinary return, each descriptor in an argument position has backing in a literal or one of the original inputs. A declared borrowed result starting in a vacant slot resolves to a named input if dependent arguments were supplied within their declared sources"]
   let facts := facts ++ if physical then
-    ["A typed view occupies its element count times the declared layout size in bytes. At an in-range read or write every byte of that element is backed. The read returns the decoded value or refuses an invalid representation. The write preserves bytes outside scalar members, including padding. A projected member range lies within the selected parent element"] else []
+    ["A typed view occupies its element count times the declared layout size in bytes. An opened subrange lies within its parent. At an in-range read or write every byte of that element is backed. The read returns the decoded value or refuses an invalid representation. The write preserves bytes outside scalar members, including padding. A projected member range lies within the selected parent element"] else []
   let inputs := ["Entry occupancy and layouts are as declared. Every input descriptor, including nested values, and each literal interval is backed by the initial byte store. Vacancy indices are in bounds and the last region, when present, is occupied"]
   let inputs := inputs ++ if physical then ["Each incoming typed view fits its region at the element stride of its declared layout"] else []
   let assumptions := inputs ++ (if tree.isNone then

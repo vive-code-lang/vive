@@ -42,21 +42,25 @@ def Arms.branch (arms : Arms) (subject : Scalar) (out : Edges) (enter : Fin arms
           simp [route,optional,ok v hv,Arms.enter]⟩
 
 theorem Implements.indexed {start : ι → Scope → Endpoint} {body : ι → Region Event Scope α}
-    (work : ∀ i, Implements w (start i) (body i) out k) :
-    Implements w (fun (a : ι × Scope) => start a.1 a.2) (fun a => body a.1 a.2) out k := by
-  intro σ p policy oracle calls meaning roots ok
+    {plans : ∀ i, Script (body i)} (work : ∀ i, Implements w (start i) (plans i) out k) :
+    Implements w (fun (a : ι × Scope) => start a.1 a.2) (syntaxPlan.indexed plans) out k := by
+  intro σ p policy oracle calls meaning roots probe ok
   have one := fun i => work i σ p policy oracle calls meaning roots ok
-  constructor
+  refine ⟨⟨?_,?_⟩,?_,?_⟩
   · rintro ⟨⟨i,s⟩,world⟩ _ _ _ h source
-    exact (one i).forward (a := (s,world)) h source
+    exact (one i).tracks.forward (a := (s,world)) h source
   · rintro ⟨⟨i,s⟩,world⟩ _ _ _ _ h run final
-    exact (one i).backward (a := (s,world)) h run final
+    exact (one i).tracks.backward (a := (s,world)) h run final
+  · rintro ctx ⟨i,s⟩ _ _ ready
+    exact (one i).safe ctx ready
+  · rintro ctx ⟨i,s⟩ _ _ ready
+    exact (one i).visible ctx ready
 
-theorem Implements.inspect {arms : Arms} {work : Fin arms.size → Action} {dest : Fin arms.size → Destination} {e : Edges}
-    (first : Implements w pre (Computation.action (arms.subject subject)) (arms.enter dest e))
-    (body : ∀ i, Implements w (dest i).accept (work i) (e.under arms[i].names.length).resolve) :
-    Implements w pre (arms.run subject work) e.resolve := by
-  have handlers (i : Fin arms.size) : Implements w (dest i).accept (arms.handler work i) e.resolve :=
+theorem Implements.inspect {arms : Arms} {work : Fin arms.size → Action} {plan : ∀ i, Script (work i)} {dest : Fin arms.size → Destination} {e : Edges}
+    (first : Implements w pre (.compute (arms.subject subject)) (arms.enter dest e))
+    (body : ∀ i, Implements w (dest i).accept (plan i) (e.under arms[i].names.length).resolve) :
+    Implements w pre (syntaxPlan.inspect arms subject plan) e.resolve := by
+  have handlers (i : Fin arms.size) : Implements w (dest i).accept ((plan i).seq (.pure (Flow.remove arms[i].names.length))) e.resolve :=
     (body i).seq (pure (e.exit _))
   exact first.seq ((indexed handlers).cases (pure (fun _ => rfl)))
 

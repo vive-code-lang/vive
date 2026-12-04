@@ -51,7 +51,7 @@ theorem checkBindings (ready : bindBodies p recheck env memo = .ok b)
 
 theorem package (ready : bindBodies p false env (some memo) = .ok b)
     (first : First b env (some memo) {} i msg) :
-    checkPackage p env memo finish = .error msg := checkBindings ready first
+    checkPackage p env memo = .error msg := checkBindings ready first
 
 theorem admitted (ready : bindBodies p false {} none = .ok b) (first : First b {} none {} i msg) :
     Vive.Core.check p = .error msg := by

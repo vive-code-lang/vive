@@ -16,7 +16,7 @@ structure Reply where
 
 /-- Terminating responses of a synchronous external C function. The
     abstract state includes effects visible outside the caller frame. -/
-abbrev Host (σ : Type) := String → Words → σ → Reply → σ → Prop
+abbrev Host (σ : Type) (A : Type := Words) (R : Type := Reply) := String → A → σ → R → σ → Prop
 
 def read (params : Store) (i : Nat) : Option UInt64 := do
   let cell ← params i

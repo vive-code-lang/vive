@@ -16,6 +16,10 @@ def read : Guard → Tokens → Option Fragment
     let (check,ts) ← validation predicate ts
     let (dst,.symbol "=" :: .name "value" :: .symbol ";" :: .symbol "}" :: ts) ← exterior ts | none
     return .read dst g ty copies check (← close ts)
+  | g,.symbol "{" :: .name ty :: .symbol "*" :: .name "value" :: .symbol "=" ::
+      .symbol "&" :: .name dst :: .symbol ";" :: ts => do
+    let (copies,.symbol "}" :: ts) ← series move ts | none
+    return .readLocal (.name dst) g ty copies (← close ts)
   | _,_ => none
 
 def write : Guard → Tokens → Option Fragment
@@ -54,13 +58,12 @@ private def consume : List String → Tokens → Option Tokens
   | s::ss,.name k :: rest | s::ss,.symbol k :: rest => if s == k then consume ss rest else none
   | _,_ => none
 
-private def capacity (src : Place) (off : Expr) (ts : Tokens) : Option (Expr × String × Tokens) := do
+private def capacity (src : Place) (off : Expr) (ts : Tokens) : Option (Expr × Tokens) := do
   let (count,.symbol ">" :: .symbol "(" :: ts) ← operand ts | none
   let (v,.symbol "-" :: ts) ← field "len" ts | none
   let (o,ts) ← operand ts
   guard (src == v && off == o)
-  let .name ty :: rest ← consume [")","/","sizeof","("] ts | none
-  return (count,ty,← consume [")","||","("] rest)
+  return (count,← consume [")"] ts)
 
 private def alignment (src : Place) (off count : Expr) (ty : String) (ts : Tokens) : Option Tokens := do
   let (n,ts) ← operand ts
@@ -69,26 +72,38 @@ private def alignment (src : Place) (off count : Expr) (ty : String) (ts : Token
   let rest ← address src off ts
   consume [")","%","alignof","(",ty,")",")",")"] rest
 
-private def descriptor (src : Place) (off count : Expr) (ts : Tokens) : Option (Publication × String) := do
+private def descriptor (src : Place) (off count : Expr) (unit : Option String) (ts : Tokens) : Option (Publication × String × String) := do
   let (dst,.symbol "(" :: ts) ← publication ts | none
   let (nonempty,.symbol "?" :: ts) ← operand ts | none
-  let .symbol ":" :: ts ← address src off ts | none
+  let ts ← address src off ts
+  let (ty,ts) ← match unit with
+    | some ty => pure (ty,ts)
+    | none => do
+      let .name ty :: .symbol ")" :: rest ← consume ["*","sizeof","("] ts | none
+      pure (ty,rest)
+  let .symbol ":" :: ts := ts | none
   let (empty,ts) ← field "data" ts
   let (length,.symbol "}" :: .symbol ";" :: ts) ← operand (← consume [")",",","(","size_t",")"] ts) | none
   guard (count == nonempty && src == empty && count == length)
-  return (dst,← close ts)
+  return (dst,ty,← close ts)
 
-/-- All three short-circuit tests and both fields of the published
-    window must refer to the same operands. sizeof and alignof must
-    name the same type. -/
+/-- Byte windows divide capacity by the element width and check alignment.
+    Element windows scale only the nonempty offset. Both must publish the
+    same source, offset and count as the guard. -/
 def window : Tokens → Option Fragment
   | .name "if" :: .symbol "(" :: ts => do
     let (off,.symbol ">" :: ts) ← operand ts | none
     let (src,.symbol "||" :: ts) ← field "len" ts | none
-    let (count,ty,ts) ← capacity src off ts
-    let (no,ts) ← jump (← alignment src off count ty ts)
-    let (dst,yes) ← descriptor src off count ts
-    return .window dst src off count ty yes no
+    let (count,ts) ← capacity src off ts
+    let (unit,ts) ← match ts with
+      | .symbol ")" :: rest => pure (none,rest)
+      | _ => do
+        let .name ty :: rest ← consume ["/","sizeof","("] ts | none
+        let rest ← consume [")","||","("] rest
+        pure (some ty,← alignment src off count ty rest)
+    let (no,ts) ← jump ts
+    let (dst,ty,yes) ← descriptor src off count unit ts
+    return .window dst src off count ty unit.isNone yes no
   | _ => none
 
 def fragment (ts : Tokens) : Option Fragment :=

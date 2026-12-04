@@ -6,6 +6,7 @@ import ViveProofs.ABI.Aggregates.Public
 import ViveProofs.ABI.Mapped.Host.Profile
 import ViveProofs.ABI.Mapped.Owners.Words.Receipts
 import ViveProofs.Renderer.Copying.Words
+import ViveProofs.Renderer.Copying.Range
 
 namespace ViveChecks.Mapped
 open ViveProofs.ABI.Mapped
@@ -100,7 +101,11 @@ run_cmd
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
-  unless Vive.C.Copying.Checked header do throwError "missing disjoint copy helpers"
+  if (Vive.C.Mapped.Owners.Runtime.inspect? true (header.replace "vv_payload_alloc(bytes)" "vv_payload_alloc(count)")).isSome then
+    throwError "accepted an undersized owner allocation"
+  unless Vive.C.Copying.RangeChecked header do throwError "missing disjoint copy helpers"
+  if Vive.C.Copying.RangeChecked (header.replace "(stop - first) * width" "stop * width") then
+    throwError "accepted a copy extending beyond the end of the range"
   if Vive.C.Copying.Checked (header.replace "8 * element);" "7 * element);") then
     throwError "accepted disjoint copies with a gap at count 16"
   for mode in [true,false] do
@@ -223,5 +228,22 @@ run_cmd
       let inv := Native.MappedC.Bodies.unitInventory im.selected.target {original with definitions := shorter}
       if (Native.MappedC.Owners.certify inv (name,im.public_.adapter.target)).isOk then
         throwError "accepted a dynamic load with one indeterminate cell"
+
+run_cmd
+  for (file,name) in [
+      ("bench/resource/fault-stack/frame-occupancy.vive","call_transfer"),
+      ("bench/resource/fault-stack/frame-occupancy.vive","observe_transfer"),
+      ("tests/integration/checked_optimizer/accesses.vive","repainted"),
+      ("design/read-span.vive","query"),
+      ("bench/resource/fault-stack/returns.vive","main")] do
+    let files ← Vive.Source.load ("../../core/" ++ file)
+    let proof ← IO.ofExcept (Owners.Words.verifyFiles files name)
+    if name == "repainted" then
+      let im := proof.image
+      let original := im.product.unit
+      let altered := original.definitions.map (·.replace "UINT64_C(88)" "UINT64_C(89)")
+      let inv := Vive.Core.Native.MappedC.Bodies.unitInventory im.selected.target {original with definitions := altered}
+      if (Vive.Compiler.Rendered.Owners.inspect inv (name,im.public_.adapter.target)).isOk then
+        throwError "accepted changed owner data written through a callee"
 
 end ViveChecks.Mapped

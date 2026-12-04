@@ -24,12 +24,9 @@ def Cells (vs : List Variable) (s : Slots) (store : Store) :=
   ∀ (i : Nat) v, vs[i]? = some v → Carries v.ty s[i]? (store i)
 
 structure Physical (w : Layout) (s : Slots) (store : Store) : Prop where
-  indexed : w.Indexed
-  size : s.size = w.vars.length
-  cells : Cells w.vars s store
-
-theorem Physical.inside (p : Physical w s store) {i : Nat} (v : w.vars[i]? = some x) : i < s.size :=
-  p.size.symm ▸ (List.getElem?_eq_some_iff.mp v).1
+  distinct : w.Distinct
+  inside : ∀ {i v}, w.vars i = some v → i < s.size
+  cells : Flow.Space w.vars w.addr store s
 
 def Kinds (w : Layout) := ∀ (j : Nat) v a, w.params[j]? = some v → w.decl.args[j]? = some a →
   Native.FloatingC.Workers.storage a.ty = some v.ty
@@ -41,19 +38,18 @@ variable {rs : List Record} {s : Slots} {store : Store}
 
 theorem incoming [Resources] (path : w.Link kept i j) (pos : w.args[j]? = some i)
     (types : Kinds w) (args : FrameOccupancy.Composition.Inputs rs w.decl (actuals s w.args))
-    (before : Physical w s store) : copied w store j = store i := by
+    (before : Physical w s store) : copied w store j = store (w.addr path.parent.place) := by
   obtain ⟨bits, cell, meaning⟩ := before.cells i _ path.from_
-  have dest := before.indexed _ _ path.from_
   have same := path.valid.1
-  simp only [copied, Invocation.transferred, path.valid.2.1, path.into, Option.bind_some]
-  cases pointer : path.child.pointer
+  simp only [copied, Vive.C.Floating.WorkerCall.transferred, path.valid.2.1, path.into, guard, Option.bind_some]
+  cases pointer : w.site.borrowed j path.child
   · obtain ⟨v, found, shape⟩ := args.stored _ _ path.decl (path.valid.2.2.1 pointer).1
     obtain ⟨n,payload⟩ := Group.encodable shape (types _ _ _ path.into path.decl)
     rw [CallInventory.value_eq_join, actuals_slot pos (before.inside path.from_)] at found
     obtain ⟨ty,rfl⟩ := meaning v n (Option.join_eq_some.mp found) payload
     have fits := representation_fits payload
-    simp [Actual.pass, pointer, dest, cell, guard, ← same, ty, Renderer.convert_id fits]
-  · simp [Actual.pass, pointer, dest, cell, same, guard]
+    simp [if_pos path.valid.2.2.2.2,Actual.pass, pointer, cell, guard, ← same, ty, Renderer.convert_id fits]
+  · simp [if_pos path.valid.2.2.2.2,Actual.pass, pointer, cell, same, guard]
 
 theorem transferred [Resources] (h : w.Connected kept) (types : Kinds w)
     (args : FrameOccupancy.Composition.Inputs rs w.decl (actuals s w.args)) (before : Physical w s store) :

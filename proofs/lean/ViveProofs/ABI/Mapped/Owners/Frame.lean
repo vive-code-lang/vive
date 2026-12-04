@@ -27,6 +27,7 @@ def Echo (cells : Cells) : Option LastWrite → Prop
 def Needed (policy : RunPolicy) (alloc : Allocator) (l : Ledger) (s : Cells) : Option Block → Prop
   | some (.owner (.allocate mode _ size ..)) => ∀ n, Body.word s size = some n →
       Agrees policy alloc l mode.flavor n
+  | some (.owner (.fromWords _ xs ..)) => Agrees policy alloc l .copy xs.length.toUInt64
   | _ => True
 
 def step (alloc : Allocator) (space : Space) (defs : Body.Unit) :=
@@ -49,6 +50,7 @@ theorem controlled (fits : Realizable policy) : Compatible policy (policyAllocat
     unfold Needed
     split
     · exact fun _ _ => policy_agrees fits
+    · exact policy_agrees fits
     · trivial
 
 structure Current (schema : Schema) (w : Context) (tbl : Table) (space : Space) (base : Memory)
@@ -69,8 +71,8 @@ structure Finished (schema : Schema) (w : Context) (space : Space) (base : Memor
   paired : Paired l mem
   closed : Closed l
 
-def atLabel (w : Context) (pc : Nat) (cells : Cells) (l : Ledger) : Vive.C.Mapped.Owners.State :=
-  (.running w.worker ⟨Vive.C.label pc,cells⟩ [],l)
+def atLabel (w : Context) (pc : Nat) (cells : Cells) (l : Ledger) (parents : List Body.Saved := []) : Vive.C.Mapped.Owners.State :=
+  (.running w.worker ⟨Vive.C.label pc,cells⟩ parents,l)
 
 inductive Related (schema : Schema) (w : Context) (tbl : Table) (space : Space) (base : Memory)
     (policy : RunPolicy) : Next → Vive.C.Mapped.Owners.State → Prop
@@ -87,12 +89,12 @@ def Moves (schema : Schema) (w : Context) (tbl : Table) (space : Space) (base : 
 
 theorem movedOwner (fetch : w.worker.fetch (Vive.C.label pc) = some (.owner op))
     (ran : Vive.C.Mapped.Owners.Operation.execute .specified alloc l cells op = some (⟨Vive.C.label dst,after_⟩,book)) :
-    step alloc space defs w.worker ⟨Vive.C.label pc,cells⟩ [] l = atLabel w dst after_ book := by
+    step alloc space defs w.worker ⟨Vive.C.label pc,cells⟩ parents l = atLabel w dst after_ book parents := by
   simp [step,Vive.C.Mapped.Owners.step,fetch,ran,atLabel]
 
 theorem movedPlain (fetch : w.worker.fetch (Vive.C.label pc) = some block)
     (ran : block.execute space cells w.worker.vars = some ⟨Vive.C.label dst,after_⟩) :
-    step alloc space defs w.worker ⟨Vive.C.label pc,cells⟩ [] l = atLabel w dst after_ l := by
+    step alloc space defs w.worker ⟨Vive.C.label pc,cells⟩ parents l = atLabel w dst after_ l parents := by
   cases block <;> first | contradiction | simp [step,Vive.C.Mapped.Owners.step,fetch,Body.step,ran,atLabel]
 
 theorem returned (fetch : w.worker.fetch (Vive.C.label pc) = some (.ret bit)) :

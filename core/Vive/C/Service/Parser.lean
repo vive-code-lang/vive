@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Plan
-import Vive.C.Preprocessor
+import Vive.C.Service.Profile
 
 /-! Read the entire service main under either setting of VIVE_OBSERVE.
 Each accepted line identifies a concrete declaration, call, status
@@ -9,11 +9,7 @@ namespace Vive.C.Service.Parser
 abbrev Lines := List String
 abbrev Read := StateT Lines (Except String)
 
-def preprocess (text : String) (observe : Bool) : Option Lines := do
-  let defs := [("VIVE_OBSERVE",if observe then "1" else "0")]
-  let src ← Preprocessor.selectFrom {builtin := fun _ => none} defs text
-  guard (src.names == ["VIVE_OBSERVE"] && src.macros == defs && src.includes.isEmpty)
-  return src.lines
+def preprocess (text : String) (observe : Bool) : Option Lines := Profile.preprocess {observe} text
 
 private def inside? (left right text : String) : Option String := do
   guard (text.startsWith left && text.endsWith right && left.length + right.length ≤ text.length)
@@ -140,10 +136,12 @@ private def body : Read Wrapper := do
   return ⟨environment,channel,arguments,extent,initial,call,failure,
     if positive then .positive else .nonzero,disclosure,cleanup,if zero then .zero else .status⟩
 
-def wrapper (text : String) (observe : Bool) : Except String Wrapper := do
-  let some lines := preprocess text observe | throw "cannot preprocess service main"
+def wrapperAt (text : String) (profile : Profile) : Except String Wrapper := do
+  let some lines := profile.preprocess text | throw "cannot preprocess service main"
   let (p,left) ← body.run lines
   unless left.isEmpty do throw "unexpected tokens after service main"
   return p
+
+def wrapper (text : String) (observe : Bool) := wrapperAt text {observe}
 
 end Vive.C.Service.Parser

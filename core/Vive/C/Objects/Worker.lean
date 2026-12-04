@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Execution
 import Vive.C.Scalar.DefinitionIndex
+import Vive.C.Views.Packed.Element
 
 namespace Vive.C.Objects
 open Scalar (Tokens Place)
@@ -69,7 +70,12 @@ def packet (ts : Tokens) (rev : Tokens := []) (open_ : List String := []) (bound
     let sym := match t with | .symbol k => k | _ => ""
     packet rest (t::rev) (← delimiters sym open_) (sym == ";" || sym == "}")
 
-def worker (text : String) : Option Worker := Scalar.Parser.parseWorkerAs declarations (fun ts => packet ts) text
+def typedWorker (text : String) : Option (Bool × Worker) := do
+  let tokens ← Views.Packed.tokens text
+  let w ← Scalar.Parser.parseWorkerAs declarations (fun ts => packet ts) text id (fun _ => some tokens)
+  return (tokens[2]? == some (.name "int"),w)
+
+def worker (text : String) := (typedWorker text).map Prod.snd
 
 end Parser
 

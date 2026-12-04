@@ -37,7 +37,21 @@ core/.lake/build/bin/vive run core/tests/integration/objects/packets.vive roundt
 | Lend a range | `slice.open slice array start count ?` borrows contiguous elements. |
 | Recover the old value | `array.exchange array index item ?` swaps the resident with `item`. Bounds refusal preserves both sides. |
 
+In a Surface [editor call](storage.vive), write the handler, container
+and index first. `..` fills one run of the remaining places by name.
+For example, `edit.call replace_at holder 0 .. previous ?` edits the
+buffer in cell 0. It passes the caller's `index` and `value` and names
+the handler's `old` result `previous`. A logical `fn` can infer a fresh
+result's type from the resident, even when the handler is generic.
+
 ## Native objects
+
+When a constructor moves a record or variant straight into a fresh result,
+the C worker can build it in the result's storage. The two slots keep
+their own saved-word stacks until the move exchanges them. In
+[`saved_result`](../linked_calls/saved-result.vive), division by zero skips
+the move, so the caller recovers its saved 73. Successful construction
+replaces that stack with the empty one and the caller's `restore` refuses.
 
 `repr C` exposes a public product in declaration order. Fields may contain integers, booleans, IEEE bit carriers, inline arrays and other C products. The object profile uses naturally aligned integer widths. `align N` requests a minimum power-of-two alignment and also works on internal records. The C compiler checks size, alignment and each field offset. Internal calls and temporaries may use a different representation.
 

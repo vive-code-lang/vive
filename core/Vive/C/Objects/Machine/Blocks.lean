@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Objects.Machine.References
+import Vive.C.Objects.Machine.Destructors
 import Vive.C.Objects.Machine.Scoped
-import Vive.C.Views.Transfer
+import Vive.C.Objects.Machine.Packed
 
 namespace Vive.C.Objects.Machine
 open Scalar (Expr Place Tokens)
@@ -13,17 +13,20 @@ inductive Block where
   | assign (dst : Place) (rhs : Expr) (target : String)
   | branch (test : Expr) (yes no : String)
   | byte (test : Option Expr) (access : Views.Transfer)
+  | packed (access : Views.Packed)
   | fragment (f : Scalar.Fragment)
   | object (cmd : Command)
   deriving DecidableEq, Repr
 
 private def parsePlain : Tokens → Option Block
+  | [.name "return",.name "true",.symbol ";",.name "return",.name "false",.symbol ";"]
   | [.name "return",.name "true",.symbol ";"] => some (.ret true)
   | [.name "return",.name "false",.symbol ";"] => some (.ret false)
   | tokens => do
     if let some (t,[]) := Views.Transfer.parse tokens then
       let (guard_,_) ← Views.Transfer.preamble tokens
       return .byte (guard_.map Prod.fst) t
+    if let some (t,[]) := Views.Packed.parse tokens then return .packed t
     let (f,[]) ← Scalar.Parser.fragment tokens | none
     match f with
     | ⟨[],[],label⟩ => return .jump label
@@ -36,19 +39,30 @@ def parseBlock (reg : Declarations.Registry) (w : Worker) (tokens : Tokens) : Op
     if let some op := (infer reg w f).bind (compile · f) then return .object op
   parsePlain tokens
 
-structure Code where
+structure Support where
   registry : Declarations.Registry
   references : References
+  helpers : List Cleanup.Definition
+
+def support (ds : List String) : Support :=
+  let reg := Declarations.registry ds
+  ⟨reg,references ds,Cleanup.parse reg ds⟩
+
+structure Code extends Support where
+  signed : Bool
   worker : Worker
   blocks : List (String × Option Block)
 
 def Code.fetch (c : Code) (label : String) := (c.blocks.lookup label).join
 
-def build (reg : Declarations.Registry) (refs : References) (w : Worker) : Code :=
-  ⟨reg,refs,w,w.blocks.map (fun (l,tokens) => (l,parseBlock reg w tokens))⟩
+def build (ctx : Support) (signed : Bool) (w : Worker) : Code :=
+  ⟨ctx,signed,w,w.blocks.map (fun (l,tokens) => (l,parseBlock ctx.registry w tokens))⟩
+
+def parseWith (ctx : Support) (text : String) :=
+  (Parser.typedWorker text).map fun (signed,w) => build ctx signed w
 
 def parse (u : TranslationUnit) (name : String) :=
-  (locate u.definitions name).map (build (Declarations.registry u.declarations) (references u.declarations))
+  u.definitions.findSome? fun text => (parseWith (support u.declarations) text).filter (·.worker.name == name)
 
 def test (vars : Vars) (values : Slots) (e : Expr) :=
   (e.eval (lookup vars values)).map (fun n => n.val != 0)
@@ -82,6 +96,7 @@ def Block.eval (vars : Vars) (values : Slots) (m : Memory) (bases : Bases) : Blo
     let flag ← test vars values t
     return .running ⟨if flag then y else n,values,m⟩
   | .byte cond_ t => (Machine.access vars values m bases t cond_).map .running
+  | .packed t => (Machine.packed Views.Packed.portable vars values m t).map .running
   | .fragment f => Machine.fragment vars values m f
   | .object cmd => (Machine.object vars values bases m cmd).map .running
 

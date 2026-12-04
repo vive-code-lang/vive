@@ -13,15 +13,24 @@ private def checkRoot (p : Checked) (n : String) (_ : Unit) : Result (ForInStep 
   unless proc.decl.params.isEmpty do throw s!"'{n}' requires concrete type arguments"
   return .yield ()
 
-private theorem checkRoots (p : Checked) (roots : List String)
-    (ready : ∀ n ∈ roots, ∃ q, p.procedure n = .ok q ∧ q.decl.params = []) :
-    forIn roots () (checkRoot p) = .ok () := by
+private theorem checkRoots (p : Checked) (roots : List String) :
+    forIn roots () (checkRoot p) = .ok () ↔ ∀ n ∈ roots, ∃ q, p.procedure n = .ok q ∧ q.decl.params = [] := by
   induction roots with
-  | nil => rfl
+  | nil => simp [pure,Except.pure]
   | cons n ns ih =>
-    obtain ⟨⟨q,found,empty⟩,next⟩ := List.forall_mem_cons.mp ready
-    rw [List.forIn_cons]
-    simp [checkRoot,found,empty,bind,Except.bind,pure,Except.pure,ih next]
+    rw [List.forIn_cons,List.forall_mem_cons,←ih]
+    cases e : p.procedure n with
+    | error _ => simp [checkRoot,e,bind,Except.bind]
+    | ok q =>
+      cases h : q.decl.params <;> simp [checkRoot,e,h,bind,Except.bind,pure,Except.pure]
+
+theorem root_parameters {p : Checked} (run : p.specializeRoots roots = .ok pair) (member : n ∈ roots) :
+    ∃ q, p.procedure n = .ok q ∧ q.decl.params = [] := by
+  cases roots with
+  | nil => cases member
+  | cons root rs =>
+    obtain ⟨⟨⟩,ready,_⟩ := Result.bind_ok run
+    exact (checkRoots p _).mp ready n member
 
 def Ready (p : Checked) (i : ProcInstance) :=
   i.types = [] ∧ ∃ q, p.procedure i.name = .ok q ∧ reusableBody p q ∧ q.allReachable = .ok true
@@ -49,7 +58,7 @@ theorem reuse {p : Checked} (chosen : p.instancesFrom (roots.map concrete) = .ok
   cases roots with
   | nil => exact ⟨_,rfl⟩
   | cons n ns =>
-    have first := checkRoots p (n::ns) (by
+    have first := (checkRoots p (n::ns)).mpr (by
       intro e m
       have hit := (Instances.covers chosen).roots _ (List.mem_map.mpr ⟨e,m,rfl⟩)
       obtain ⟨_,q,found,pass,_⟩ := ok _ hit

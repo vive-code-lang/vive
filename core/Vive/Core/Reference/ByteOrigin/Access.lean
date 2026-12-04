@@ -19,6 +19,22 @@ theorem Spans.region (proof : Spans p f m) (site : f.proc.code[f.pc]? = some (.s
     Interleaving.valid m (scale v size) := by
   simpa only [span, width, extent_scale] using proof.valid site i mem v (Present.here (readView read))
 
+/-- A new descriptor stays within its parent, measured in bytes on both sides. -/
+theorem Spans.objectView (proof : Spans p f m)
+    (site : f.proc.code[f.pc]? = some (.step (.object (.view dst src off count opening)) y n))
+    (ran : runOp policy f.slots m (.object (.view dst src off count opening)) = .ok out) :
+    out.slots = f.slots ∨ ∃ parent child, readByteView f.slots src = .ok parent ∧
+      out.slots = f.slots.set! dst (some (.byteView child)) ∧
+      Within (scale parent opening.parentStride) (scale child opening.layout.size) ∧
+      Interleaving.valid out.mem (scale child opening.layout.size) := by
+  rcases Objects.openedRange ran with same | ⟨u,c,read,write,region,lower,upper⟩
+  · exact .inl same
+  obtain ⟨width,_⟩ := Bool.and_eq_true_iff.mp (proof.body.dimensions site rfl)
+  have backing := proof.region site (.head _) read (beq_iff_eq.mp width)
+  have within : Within (scale u opening.parentStride) (scale c opening.layout.size) := ⟨region,lower,upper⟩
+  have effect := Reference.Backing.extents ran (by simp) (by simp)
+  exact .inr ⟨u,c,read,write,within,effect.backed (within.backed backing)⟩
+
 /-- A read at an in-range element returns precisely the decoded
     object, refusing if the bytes violate a field's domain. -/
 theorem Spans.objectRead (proof : Spans p f m) (site : f.proc.code[f.pc]? = some (.step (.object (.read dst src idx shape)) y n))

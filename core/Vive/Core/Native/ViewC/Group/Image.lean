@@ -1,7 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.ViewC.Group.Discovery
+import Vive.Core.Native.ViewC.Group.External
 import Vive.Core.Native.ViewC.Group.Fields
 import Vive.Core.Native.ViewC.Group.Order
+import Vive.Core.Native.ViewC.Group.Division
 import Vive.Core.Native.ViewC.Group.Product
+import Vive.Core.Native.ViewC.Group.Table
 import Vive.Core.Native.ViewC.Group.Scalars
 import Vive.C.Scalar.Header.WordHelper
 import Vive.Core.Native.ScalarC.Workers
@@ -14,30 +18,13 @@ open C.Views (Block)
 open Analysis.Reachable
 variable {p : Checked} {texts : List String}
 
-private def needed (f : Member p texts) (pc : Nat) :=
-  labeled f pc || (f.proc.code[pc]? matches some (.step (.call ..) ..))
-
-def locations (f : Member p texts) :=
-  let extra := C.Views.Control.copies f.worker
-  (List.range f.proc.code.size).flatMap fun pc =>
-    let main := if needed f pc then [(pc,C.label pc)] else []
-    main ++ (C.Views.Control.labels extra pc).map (pc,·)
-
-private def Member.children (f : Member p texts) : List Version :=
-  f.alternate.toList ++ (locations f).filterMap fun (pc,loc) => do
-    let .step (.call name ..) .. ← f.proc.code[pc]? | none
-    let .call site ← f.worker.fetch loc | none
-    return ((name,site.symbol),[])
-
-private def members (p : Checked) (texts : List String) (root : Key) : Result (List (Member p texts)) := do
-  let idx := C.Views.Program.index texts
-  let get := fun k : Version => member p idx k.1 k.2
-  let keys ← reachableFromRoots [(root,[])] (fun k => (get k).map Member.children)
-  keys.mapM get
-
 inductive Rule (name : String) (members : List (Member p texts)) (f : Member p texts) (pc : Nat) (loc : String) : Instr → Block → Prop where
   | plain (h : ViewC.block f.worker.vars ins b) : Rule name members f pc loc ins b
   | scalar (ctx : Incoming p name f.proc) (h : ScalarWith ctx.rows f.proc pc f.worker.vars ins b) : Rule name members f pc loc ins b
+  | division (spec : Divides f.worker q r x y yes no t) :
+      Rule name members f pc loc (.step (.divmod q r x y) yes no) (.calculation (.division t))
+  | table (spec : Indexes f.worker i t yes no g) :
+      Rule name members f pc loc (.step (.lookup i t) yes no) (.calculation (.guarded g))
   | product (source : WordProducts.followedBy? f.proc op dst x y next = some pair)
       (output : Produces f.worker x y pair t) :
       Rule name members f pc loc (.step (.bin op dst x y) next no) (.product t)
@@ -60,6 +47,10 @@ private def check (all : List (Member p texts)) (f : Member p texts) (plan : Acc
       have key : child.version = ((name,site.symbol),[]) := by simpa using List.find?_some found
       have named : child.key.1 = name := congrArg (·.1.1) key
       return ⟨named ▸ Rule.call child (List.mem_of_find?_eq_some found) route⟩
+  | .step (.divmod q r x y) yes no,.calculation (.division t) =>
+    if h : Divides f.worker q r x y yes no t then .ok ⟨.division h⟩ else .error "different division bindings"
+  | .step (.lookup i t) yes no,.calculation (.guarded g) =>
+    if h : Indexes f.worker i t yes no g then .ok ⟨.table h⟩ else .error "different lookup array or edges"
   | .step (.bin op dst x y) next _,.product t =>
     match src : WordProducts.followedBy? f.proc op dst x y next with
     | none => .error "missing product pair"
@@ -110,7 +101,7 @@ private def checkAt (cfg : Fields p root) (all : List (Member p texts)) (f : Mem
       else throw "unproved shortened field access"
     | _,_ => throw "inconsistent selected field"
 
-def plain (b : Block) := !(b matches .capacity _ | .bounded _ | .gate _ | .counted _ | .tiled _)
+def plain (b : Block) := !(b matches .scan _ | .fill _ | .capacity _ | .bounded _ | .gate _ | .counted _ | .tiled _)
 
 def At (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (ins : Instr) (loc : String) :=
   ∃ b, plain b ∧ f.worker.fetch loc = some b ∧ RuleAt cfg all f pc loc ins (C.Views.Control.target b)
@@ -118,7 +109,7 @@ def At (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) 
 inductive Landing (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (ins : Instr) (loc : String) : Prop where
   | direct (run : At cfg all f pc ins loc)
   | choose (t : C.Views.Edges) (fetch : f.worker.fetch loc = some b)
-      (count : Choice f ins b t)
+      (count : Choice root f ins b t)
       (yes : C.Views.Control.Attached f.worker t.yes pc) (no : C.Views.Control.Attached f.worker t.no pc)
       (y : At cfg all f pc ins t.yes) (n : At cfg all f pc ins t.no)
 
@@ -136,7 +127,7 @@ private def landing (cfg : Fields p root) (all : List (Member p texts)) (f : Mem
     (plan : AccessPlan p root f.proc) (pc : Nat) (ins : Instr) (loc : String) : Result (PLift (Landing cfg all f pc ins loc)) :=
   match get : f.worker.fetch loc with
   | some b => do
-    if let some ⟨t,valid⟩ := choice? f ins b then
+    if let some ⟨t,valid⟩ := choice? root f ins b then
       if ok : C.Views.Control.Attached f.worker t.yes pc ∧ C.Views.Control.Attached f.worker t.no pc then
         let y ← ordinaryAt cfg all f plan pc ins t.yes
         let n ← ordinaryAt cfg all f plan pc ins t.no
@@ -149,15 +140,22 @@ private def landing (cfg : Fields p root) (all : List (Member p texts)) (f : Mem
 def Point (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (where_ : Nat × String) :=
   ∃ i, f.proc.code[where_.1]? = some i ∧ Landing cfg all f where_.1 i where_.2
 
-private def point (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts)
-    (plan : AccessPlan p root f.proc) (where_ : Nat × String) : Result (PLift (Point cfg all f where_)) :=
+def PointWith (rule : ExternalRule p texts) (cfg : Fields p root) (all : List (Member p texts))
+    (f : Member p texts) (where_ : Nat × String) :=
+  ∃ i, f.proc.code[where_.1]? = some i ∧
+    (Landing cfg all f where_.1 i where_.2 ∨ Provided rule f where_.2 i)
+
+private def point (read : ProviderReader rule) (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts)
+    (plan : AccessPlan p root f.proc) (where_ : Nat × String) : Result (PLift (PointWith rule cfg all f where_)) :=
   match a : f.proc.code[where_.1]? with
   | some i => do
+    if let some given ← read f where_.2 i then return ⟨i,a,.inr given.down⟩
     let ok ← landing cfg all f plan where_.1 i where_.2
-    return ⟨i,a,ok.down⟩
+    return ⟨i,a,.inl ok.down⟩
   | none => .error "missing source instruction"
 
-structure Image (p : Checked) (name symbol : String) (unit : C.TranslationUnit) (cfg : Fields p name := .entire) where
+structure Image (p : Checked) (name symbol : String) (unit : C.TranslationUnit) (cfg : Fields p name := .entire)
+    (rule : ExternalRule p unit.definitions := disabled) where
   all : List (Member p unit.definitions)
   top : Member p unit.definitions
   first : top ∈ all
@@ -166,10 +164,10 @@ structure Image (p : Checked) (name symbol : String) (unit : C.TranslationUnit) 
   choices : ∀ f ∈ all, Dispatches all f
   aliases : ∀ f ∈ all, C.Views.Loans.declared unit.declarations f.worker
   helpers : ∀ f ∈ all, C.Scalar.WordHelper.Linked unit.declarations f.worker.helpers
-  proofs : ∀ f ∈ all, ∀ loc ∈ locations f, Point cfg all f loc
+  proofs : ∀ f ∈ all, ∀ loc ∈ locations f, PointWith rule cfg all f loc
 
-private def group (cfg : Fields p name) (symbol : String) (unit : C.TranslationUnit)
-    (all : List (Member p unit.definitions)) : Result (Image p name symbol unit cfg) := do
+def group (cfg : Fields p name) (symbol : String) (unit : C.TranslationUnit)
+    {rule : ExternalRule p unit.definitions} (all : List (Member p unit.definitions)) (read : ProviderReader rule) : Result (Image p name symbol unit cfg rule) := do
   match found : all.find? (·.version == ((name,symbol),[])) with
   | none => throw "missing root worker"
   | some top =>
@@ -179,7 +177,7 @@ private def group (cfg : Fields p name) (symbol : String) (unit : C.TranslationU
     let ctx := Thunk.mk fun _ => extents p name
     let rules ← ScalarC.Workers.each (fun f =>
       let plan := accessPlan ctx (ScalarC.Workers.bounds f.proc) (words f.proc)
-      ScalarC.Workers.each (point cfg all f plan) (locations f)) all
+      ScalarC.Workers.each (point read cfg all f plan) (locations f)) all
     if links : (∀ f ∈ all, C.Views.Loans.declared unit.declarations f.worker) ∧
         (∀ f ∈ all, C.Scalar.WordHelper.Linked unit.declarations f.worker.helpers) then
       return ⟨all,top,List.mem_of_find?_eq_some found,congrArg Prod.fst key,congrArg Prod.snd key,choices.down,links.1,links.2,rules.down⟩
@@ -187,7 +185,7 @@ private def group (cfg : Fields p name) (symbol : String) (unit : C.TranslationU
 
 def inspect (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : Result (Image p name symbol unit) := do
   let all ← members p unit.definitions (name,symbol)
-  group .entire symbol unit all
+  group .entire symbol unit all noneProvided
 
 abbrev Package (p : Checked) (name symbol : String) (unit : C.TranslationUnit) :=
   (cfg : Fields p name) × Image p name symbol unit cfg
@@ -195,9 +193,9 @@ abbrev Package (p : Checked) (name symbol : String) (unit : C.TranslationUnit) :
 def readGroup (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : Result (Package p name symbol unit) := do
   let all ← members p unit.definitions (name,symbol)
   let cfg ← fields p name all
-  return ⟨cfg,← group cfg symbol unit all⟩
+  return ⟨cfg,← group cfg symbol unit all noneProvided⟩
 
-variable {cfg : Fields p name} (im : Image p name symbol unit cfg)
+variable {unit : C.TranslationUnit} {cfg : Fields p name} {rule : ExternalRule p unit.definitions} (im : Image p name symbol unit cfg rule)
 
 abbrev Image.proc := im.top.proc
 abbrev Image.definition := im.top.definition
@@ -208,8 +206,8 @@ theorem Image.resolved : C.Views.Program.resolve unit.definitions symbol = some 
   exact (congrArg (C.Views.Program.resolve unit.definitions) key.symm).trans im.top.definition.selected
 
 private theorem Image.body {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? = some ins)
-    (need : (needed f pc ∧ loc = C.label pc) ∨ loc ∈ C.Views.Control.labels (C.Views.Control.copies f.worker) pc) :
-    Landing cfg im.all f pc ins loc := by
+    (need : (needed f pc (C.Views.Control.labels (C.Views.Control.copies f.worker) pc) ∧ loc = C.label pc) ∨ loc ∈ C.Views.Control.labels (C.Views.Control.copies f.worker) pc) :
+    Landing cfg im.all f pc ins loc ∨ Provided rule f loc ins := by
   have hit : (pc,loc) ∈ locations f := by
     refine List.mem_flatMap.mpr ⟨pc,List.mem_range.mpr (Array.getElem?_eq_some_iff.mp site).1,?_⟩
     cases need with
@@ -219,21 +217,40 @@ private theorem Image.body {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[p
   cases Option.some.inj (site.symm.trans eq)
   exact rule
 
-theorem Image.site {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? = some ins) (live : C.Views.Control.Attached f.worker loc pc) :
-    Landing cfg im.all f pc ins loc := by
+theorem Image.siteWith {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? = some ins) (live : C.Views.Control.Attached f.worker loc pc) :
+    Landing cfg im.all f pc ins loc ∨ Provided rule f loc ins := by
   apply im.body mem site
   cases live.labels with
   | inl e => subst loc; exact .inl ⟨by simp [needed,labeled,live.present],rfl⟩
   | inr h => exact .inr h
 
-theorem Image.call {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? = some (.step (.call target ts xs ws) y n)) :
-    ∃ loc b, Rule name im.all f pc loc (.step (.call target ts xs ws) y n) b := by
+theorem Image.callWith {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? = some (.step (.call target ts xs ws) y n)) :
+    (∃ loc b, Rule name im.all f pc loc (.step (.call target ts xs ws) y n) b) ∨
+      (∃ loc, Provided rule f loc (.step (.call target ts xs ws) y n)) := by
   have someRule {l} (h : At cfg im.all f pc (.step (.call target ts xs ws) y n) l) :
       ∃ loc b, Rule name im.all f pc loc (.step (.call target ts xs ws) y n) b := by
     obtain ⟨b,_,_,rule⟩ := h
     cases rule.action with | regular _ h => exact ⟨_,_,h⟩
-  cases im.body mem site (.inl ⟨by simp [needed,site],rfl⟩) with
-  | direct h => exact someRule h
-  | choose _ _ _ _ _ h _ => exact someRule h
+  let op : Instr := .step (.call target ts xs ws) y n
+  obtain ⟨loc,step⟩ : ∃ loc, Landing cfg im.all f pc op loc ∨ Provided rule f loc op := by
+    cases names : C.Views.Control.labels (C.Views.Control.copies f.worker) pc with
+    | nil => exact ⟨_,im.body mem site (.inl ⟨by simp [needed,site,names],rfl⟩)⟩
+    | cons l _ => exact ⟨l,im.body mem site (.inr (by simp [names]))⟩
+  rcases step with ordinary | given
+  · left
+    cases ordinary with
+    | direct h => exact someRule h
+    | choose _ _ _ _ _ h _ => exact someRule h
+  · exact .inr ⟨loc,given⟩
+
+theorem Image.site (im : Image p name symbol unit cfg) {pc : Nat} (mem : f ∈ im.all)
+    (site : f.proc.code[pc]? = some ins) (live : C.Views.Control.Attached f.worker loc pc) :
+    Landing cfg im.all f pc ins loc :=
+  (im.siteWith mem site live).resolve_right Provided.impossible
+
+theorem Image.call (im : Image p name symbol unit cfg) {pc : Nat} (mem : f ∈ im.all)
+    (site : f.proc.code[pc]? = some (.step (.call target ts xs ws) y n)) :
+    ∃ loc b, Rule name im.all f pc loc (.step (.call target ts xs ws) y n) b :=
+  (im.callWith mem site).resolve_right (fun ⟨_,h⟩ => h.impossible)
 
 end Vive.Core.Native.ViewC.Group

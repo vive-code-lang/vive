@@ -159,10 +159,15 @@ theorem term_written (e : Expr) : (term e).term = e := by
 private theorem PlacePath.project_indices (p : PlacePath) : (p.project f).coordinates = p.coordinates := by
   cases p <;> rfl
 
-private theorem index_coordinates (hit : PlacePath.parse e = some path) :
-    (term (.index e at_ i)).coordinates = (term e).coordinates.push (term i).toInput := by
+private theorem index_term (hit : PlacePath.parse e = some path) :
+    term (.index e at_ i) = selection (.index e at_ i) (term e) (some (term i).toInput) := by
   rw [term.eq_def]
   cases e <;> first | rfl | contradiction
+
+private theorem index_coordinates (hit : PlacePath.parse e = some path) :
+    (term (.index e at_ i)).coordinates = (term e).coordinates.push (term i).toInput := by
+  rw [index_term hit]
+  rfl
 
 /-- Nested reads and writes take their coordinates in the original
     lexical order, before deciding which required a saved value. -/
@@ -179,6 +184,118 @@ theorem path_coordinates (hit : PlacePath.parse e = some path) :
     rw [index_coordinates seen]
     simp [PlacePath.coordinates,ih seen,term_written]
   | case4 => simp [PlacePath.parse] at hit
+
+def PlacePath.later (path : PlacePath) (x : Expr) := (path.coordinates ++ [x]).tail.any mayWrite
+
+/-- A direct typed index and a subscript whose inner computation may
+    edit an enclosing element both record the original expression
+    and result. The second form requests a snapshot of its parent. -/
+theorem cell_recorded (parent : Expr) (i : Expr) (path : PlacePath) (parsed : PlacePath.parse parent = some path)
+    (host : ((hostPath? (.index parent site i)).run ctx).run s = .ok (none,next))
+    (typed : ((selected? (.index parent site i)).run ctx).run next = .ok (some p,begin_))
+    (use : path.coordinates.isEmpty || path.later i)
+    (ran : ((value (.index parent site i) target).run ctx).run s = .ok (dst,out)) :
+    CapturedLookup (.index parent site i) (!path.coordinates.isEmpty) dst out := by
+  have hit : PlacePath.parse (.index parent site i) = some (.index path site i []) := by simp [PlacePath.parse,parsed]
+  obtain ⟨len,step,last,fields⟩ := selected_fields hit typed
+  have simple : singleIndex p step = path.coordinates.isEmpty := by
+    simp only [singleIndex,len,fields,List.reverse_nil,List.map_nil,List.isEmpty_nil,Bool.and_true]
+    cases path.coordinates <;> simp
+  have order : snapshotNeeded ((term parent).coordinates.push (term i).toInput) = path.later i := by
+    have keys := path_coordinates hit
+    rw [index_coordinates parsed] at keys
+    change _ = path.coordinates ++ [i] at keys
+    unfold snapshotNeeded PlacePath.later
+    rw [←keys]
+    generalize ((term parent).coordinates.push (term i).toInput).toList = xs
+    cases xs <;> simp [List.any_map,Function.comp_def]
+  rw [←simple,←order] at use
+  unfold value at ran
+  rw [index_term parsed] at ran
+  have taken := selection_recorded _ _ host typed last use ran
+  simpa only [term_written,Expr.site,simple] using taken
+
+theorem inner_snapshot (parent : Expr) (i : Expr) (path : PlacePath) (parsed : PlacePath.parse parent = some path)
+    (indexed : path.coordinates ≠ []) (effectful : mayWrite i)
+    (host : ((hostPath? (.index parent site i)).run ctx).run s = .ok (none,next))
+    (typed : ((selected? (.index parent site i)).run ctx).run next = .ok (some p,begin_))
+    (ran : ((value (.index parent site i) target).run ctx).run s = .ok (dst,out)) :
+    CapturedLookup (.index parent site i) true dst out := by
+  have use : path.later i := by
+    unfold PlacePath.later
+    cases xs : path.coordinates with
+    | nil => contradiction
+    | cons => simp [effectful]
+  have chosen := cell_recorded parent i path parsed host typed (by simp [use]) ran
+  cases h : path.coordinates with
+  | nil => contradiction
+  | cons => simpa [h] using chosen
+
+private theorem term_selection (hit : PlacePath.parse e = some (.index p site i fs)) :
+    ∃ base pos, term e = selection e base pos := by
+  cases e with
+  | field _ _ => rw [term.eq_def]; exact ⟨_,_,rfl⟩
+  | index base _ _ =>
+    obtain ⟨_,parsed,_⟩ := Option.map_eq_some'.mp hit
+    exact ⟨_,_,index_term parsed⟩
+  | _ => simp [PlacePath.parse] at hit
+
+private theorem path_order (hit : PlacePath.parse e = some path) :
+    snapshotNeeded (term e).coordinates = path.coordinates.tail.any mayWrite := by
+  unfold snapshotNeeded
+  rw [←path_coordinates hit]
+  cases (term e).coordinates.toList <;> simp [List.any_map,Function.comp_def]
+
+/-- Pure inner subscripts can follow a path of projected views or loans.
+    Its names and subscripts belong to this exact expression. -/
+theorem path_recorded (parsed : PlacePath.parse e = some (.index path site i fs))
+    (host : ((hostPath? e).run ctx).run s = .ok (none,next))
+    (typed : ((selected? e).run ctx).run next = .ok (some p,begin_))
+    (nested : path.coordinates ≠ [] ∨ fs ≠ [])
+    (quiet : path.later i = false)
+    (ran : ((value e target).run ctx).run s = .ok (dst,out)) : CapturedPath p.view e dst out := by
+  obtain ⟨len,step,last,fields⟩ := selected_fields parsed typed
+  have multiple : singleIndex p step = false := by
+    simp only [singleIndex,len,fields]
+    rcases nested with pars | tags
+    · cases xs : path.coordinates <;> first | contradiction | simp
+    · cases fs <;> first | contradiction | simp
+  obtain ⟨base,pos,expr⟩ := term_selection parsed
+  have staged := (path_order parsed).trans quiet
+  unfold value at ran
+  rw [expr] at ran staged
+  exact selection_path base pos host typed last multiple staged ran
+
+theorem view_recorded (parsed : PlacePath.parse e = some (.index path site i fs))
+    (host : ((hostPath? e).run ctx).run s = .ok (none,next))
+    (typed : ((selected? e).run ctx).run next = .ok (some p,begin_))
+    (nested : path.coordinates ≠ [] ∨ fs ≠ [])
+    (quiet : path.later i = false)
+    (view : p.steps[0]?.any (·.kind == "view"))
+    (ran : ((value e target).run ctx).run s = .ok (dst,out)) : CapturedView e dst out := by
+  simpa [Selected.view,view] using path_recorded parsed host typed nested quiet ran
+
+/-- When an inner subscript can edit the receiver, the final field
+    read is separately recorded on the resulting materialized row. -/
+theorem field_recorded (parsed : PlacePath.parse (.field e tag) = some (.index path site i fs))
+    (host : ((hostPath? (.field e tag)).run ctx).run s = .ok (none,next))
+    (typed : ((selected? (.field e tag)).run ctx).run next = .ok (some p,begin_))
+    (effectful : path.later i)
+    (ran : ((value (.field e tag) target).run ctx).run s = .ok (dst,out)) :
+    CapturedField (.field e tag) dst out := by
+  obtain ⟨_,step,last,fields⟩ := selected_fields parsed typed
+  have some_ : fs ≠ [] := by
+    obtain ⟨_,_,eq⟩ := Option.map_eq_some'.mp parsed
+    rename_i p hit
+    cases p <;> cases eq
+    simp
+  have multiple : singleIndex p step = false := by
+    simp only [singleIndex,fields]
+    cases fs <;> first | contradiction | simp
+  have staged := (path_order parsed).trans effectful
+  unfold value at ran
+  rw [term.eq_def] at ran staged
+  exact selection_field _ host typed last multiple staged ran
 
 def replaceCell? (site : Surface.Site) (origin : WrittenStore) : Read Bool := do
   let target := requested origin.target

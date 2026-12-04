@@ -55,22 +55,26 @@ private def countedCost (variants : Array Ordered.Counted) (trips : Option Nat)
 private def orderedOffer {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (index : Nat) (trips : Option Nat)
     (regionWork : Thunk Work) : Offer p stored := Id.run do
   let r := plan.region
+  let elementsCost (width : Nat) (direct identity : Bool) : Cost :=
+    let group := if direct then max 1 (16 / width) else 1
+    {scalar := regionWork.get
+     grouped := {loads := 1, stores := 1, calls := if direct then 0 else 1}
+     entry := {branches := 4, arithmetic := 2}, lanes := group, trips
+     -- A disjoint copy covers short spans with two endpoint transfers.
+     -- Its size dispatch halves the candidate transfer width at each step.
+     tailWork := if identity && group > 1 then
+       some {loads := 2, stores := 2, branches := group.log2 + 1} else none
+     addedInstructions := r.size}
   let cost : Cost := match plan with
     | .shared _ span =>
       -- Keep one call site by sharing the body and testing the fit flag at each access.
       let checks := span.spans.size
       {scalar := {branches := checks}, entry := preflightWork span, trips, addedInstructions := 1 + (checks : Int)}
-    | .elements _ m =>
-      let direct := m.identity || m.zeroIdentity
-      let group := if direct then max 1 (16 / m.input.bytes) else 1
-      {scalar := regionWork.get
-       grouped := {loads := 1, stores := 1, calls := if direct then 0 else 1}
-       entry := {branches := 4, arithmetic := 2}, lanes := group, trips
-       -- A disjoint copy covers short spans with two endpoint transfers.
-       -- Its size dispatch halves the candidate transfer width at each step.
-       tailWork := if m.identity && m.input == m.output && group > 1 then
-         some {loads := 2, stores := 2, branches := group.log2 + 1} else none
-       addedInstructions := r.size}
+    | .elements _ m => elementsCost m.input.bytes (m.identity || m.zeroIdentity) (m.identity && m.input == m.output)
+    | .objects _ c _ =>
+      let copy := c.input matches .copy _
+      let priced := elementsCost c.shape.layout.size true copy
+      if copy then priced else {priced with grouped := {stores := 1}}
     | .counted _ variants => countedCost (variants.map (·.toCounted)) trips regionWork r.size
     | .motion _ m =>
       let work : Work := {arithmetic := m.items.size}
@@ -173,10 +177,9 @@ def analyze (p : CheckedProc) (info : Info p) (effects : EffectPlan) (gaps : Gap
 
 
   let defs := Definitions.build p decisions info effects
-  let context := Thunk.mk fun _ => EntrySpan.prepare p effects gaps
   let mut facts := #[]
   let mut ordinary := #[]
-  let mut entryBounds : Std.HashSet Nat := {}
+  let mut unchecked := #[]
   let mut words := {}
   for r in info.regions do
     let constants := inputWords r
@@ -185,9 +188,8 @@ def analyze (p : CheckedProc) (info : Info p) (effects : EffectPlan) (gaps : Gap
     facts := facts.push f
     let source := Thunk.mk fun _ => if f.guards.isEmpty then f else defs.facts r
     ordinary := ordinary.push source
-    if f.accesses.any (!proved ·.pc) then
-      for pc in EntrySpan.covered context r source.get (fun pc => proved pc || entryBounds.contains pc) do
-        entryBounds := entryBounds.insert pc
+    if f.accesses.any (!proved ·.pc) then unchecked := unchecked.push (r, source.get)
+  let entryBounds := EntrySpan.covered p effects gaps unchecked proved
   return ⟨info,defs,facts,ordinary,entryBounds,words⟩
 
 def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}

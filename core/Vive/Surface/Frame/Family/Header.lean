@@ -1,10 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Codes
-import Vive.Core.ByteLiterals
+import Vive.Surface.Frame.CodeColumns
 
 /-! A static family binds one symbol or a tuple. Literal rows
     contribute one value per parameter. A named code family
-    contributes a single column of its member names in source order. -/
+    contributes its member names and optionally their attributes in source order. -/
 namespace Vive.Surface.Frame
 open scoped Pass.Recursion
 
@@ -80,9 +79,12 @@ def table (scope : Option Codes) (tuple : Bool) (arity : Nat) : Parse (Array (Ar
   if let some codes := scope then
     unless (← peek).text == "[" do
       let group ← identifier
-      if tuple then syntaxError group "a code family binds one name"
       let some rows := codes.group? group.text
         | syntaxError group s!"unknown code family '{group.text}'"
+      if tuple then
+        match CodeColumns.bindings codes rows arity with
+        | .ok entries => return entries
+        | .error msg => syntaxError group msg
       return rows.members.map fun (name,_) => #[name]
   literal tuple arity
 

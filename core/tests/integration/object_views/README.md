@@ -9,7 +9,28 @@ proc project<T> in data:mutbytes first:word count:word out?:mutview<T>@data ok =
 end
 ```
 
-`first` is a **byte offset** and `count` is an **element count**. The region must fit. If it is nonempty, the address `base + first` must satisfy the alignment of `T`. The mutable view requires exclusive access. While it is live, the parent cannot read or write the borrowed bytes.
+For a byte parent, `first` is a **byte offset** and `count` is an **element count**. The region must fit. If it is nonempty, the address `base + first` must satisfy the alignment of `T`. The mutable view requires exclusive access. While it is live, the parent cannot read or write the borrowed bytes.
+
+With a `view<T>` or `mutview<T>` parent, `view.open` takes both `first`
+and `count` in **elements of T**. A fresh Surface local inherits the
+parent’s type and access. Declare a `view<T>` child explicitly to borrow
+read-only from a mutable parent. An empty child can start at the end.
+Use `slice.open` for a `slice<T>` parent. Its child also inherits the parent’s type.
+
+[`copy_frames`](access.vive) checks both ranges before the first write.
+An invalid range leaves the destination unchanged.
+
+```vive
+slice.open input source first count ?
+view.open output rows dest count ?
+for i in 0..count
+  output[i] = input[i]
+```
+
+Run `vive coverage access.vive copy_pairs` to see which parts of the
+generated C are verified. When the worker has two build configurations,
+`renderedObjects` checks the reached object statements in both. See
+`renderedWorker` and `renderedExport` for control flow and public entry.
 
 A read-only helper can accept the whole view. For example, `touch` passes
 its `mutview<Entry>` to `row_stamp(rows:view<Entry>, index:word)` in
@@ -101,7 +122,20 @@ At offset zero, the view covers one eight-byte row. `replace` reads the previous
 | `view.write region index src ?` | Checks the index, copies the initialized member bytes and preserves padding. The source remains live. |
 | `array.fill dst value` | Initializes each element of an array with a copy of `value`. |
 
-Indexed reads and writes lower to the view operations. C callers pass a typed pointer and an element count. Rust value-root bindings take a slice or mutable slice. The entry checks the full storage extent including padding. The caller supplies live storage and respects mutability. Native accesses copy member bytes through temporaries, using native byte order. Reference models aligned region bases and little-endian storage. For a wire format with a specified byte order or unaligned fields, use packed-byte layout operations.
+C callers pass a typed pointer and element count. Rust value-root bindings
+take a slice or mutable slice. The entry checks the storage extent including
+padding. The caller supplies live storage and respects mutability.
+
+An indexed record read gives the caller a snapshot. Later writes leave that
+copy unchanged. For an unrestricted record, the native compiler can load
+fields directly into a private local, copying each inline array as a block.
+Restricted values must pass validation before the destination is written.
+Stores preserve padding. [The load proof](../../../Vive/Core/Native/ObjectC/Scripts.lean)
+shows that these copies recover the same value.
+
+Native views use native byte order. Reference models aligned regions and
+little-endian storage. Use packed-byte layout operations for unaligned fields
+or a wire format with a specified byte order.
 
 With Clang installed, run the [native comparison](check.py) from the root.
 

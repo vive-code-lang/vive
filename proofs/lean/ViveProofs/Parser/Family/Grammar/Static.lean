@@ -42,17 +42,22 @@ theorem continuation (h : Separator lines s true t) : (token s).text = "," ∧ a
     · exact ⟨comma,rest.2⟩
 
 private theorem entries (valid : StaticSchema g) (src : Input s)
-    (h : Series (Row tuple n) (Separator lines) s rs t) (tail : TightEnd t)
+    (h : Series (Row tuple n) (Separator lines) s rs t)
     (positive : 0 < n) (single : tuple = false → n = 1) :
-    ∃ u v, Syntax g item s u ∧ Syntax g (many (literal "," ⋅ item)) u v ∧ Syntax g (literal "]") v t := by
+    ∃ u v, Syntax g item s u ∧ Syntax g (many (literal "," ⋅ item)) u v ∧ Separator lines v false t := by
   induction h with
   | last row end_ =>
-    obtain ⟨right,rfl⟩ := closed end_ tail
-    exact ⟨_,_,tableRow valid src row positive single,.none,.literal right⟩
+    exact ⟨_,_,tableRow valid src row positive single,.none,end_⟩
   | next row more _ ih =>
     obtain ⟨comma,rfl⟩ := continuation more
-    obtain ⟨_,_,a,b,c⟩ := ih (src.span (row.span positive).1).advance tail
+    obtain ⟨_,_,a,b,c⟩ := ih (src.span (row.span positive).1).advance
     exact ⟨_,_,tableRow valid src row positive single,((Syntax.literal comma).seq a).more b,c⟩
+
+theorem items (valid : StaticSchema g) (src : Input s) (h : Series (Row tuple n) (Separator lines) s rs t)
+    (positive : 0 < n) (single : tuple = false → n = 1) :
+    ∃ v, Syntax g (ref "family-lines") s v ∧ Separator lines v false t := by
+  obtain ⟨_,_,a,b,end_⟩ := entries valid src h positive single
+  exact ⟨_,(a.seq b).grant (valid.rules _ (sequence item) (by simp [staticShapes])),end_⟩
 
 theorem table (valid : StaticSchema g) (src : Input s) (h : Literal tuple n s rows t) (tail : TightEnd t)
     (positive : 0 < n) (single : tuple = false → n = 1) : Syntax g (ref "family-rows") s t := by
@@ -62,8 +67,9 @@ theorem table (valid : StaticSchema g) (src : Input s) (h : Literal tuple n s ro
     · rename_i right
       rw [←entries_.2]
       exact (Syntax.literal left).seq (Syntax.absent.seq (Syntax.literal right))
-    · obtain ⟨_,_,a,b,c⟩ := entries valid src.advance entries_ tail positive single
-      exact (Syntax.literal left).seq ((a.seq b).present.seq c)
+    · obtain ⟨_,payload,sep⟩ := items valid src.advance entries_ positive single
+      obtain ⟨right,rfl⟩ := closed sep tail
+      exact (Syntax.literal left).seq (payload.present.seq (Syntax.literal right))
   exact parsed.grant (valid.rules _ _ (by simp [staticShapes]))
 
 theorem static (valid : StaticSchema g) (src : Input s) (h : Header none s f t) (tail : TightEnd t) :

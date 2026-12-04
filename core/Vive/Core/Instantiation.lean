@@ -26,9 +26,25 @@ def Checked.instancesFrom (p : Checked) (roots : List ProcInstance) : Result (Li
 def Checked.reachableInstances (p : Checked) (entry : String) : Result (List ProcInstance) :=
   p.instancesFrom [⟨entry,[]⟩]
 
+/-- Keep first-match semantics in the traversal and build one table per
+    compiled visit, shared across every requested procedure name. -/
+private def withProcedures (p : Checked) (visit : (String → Option CheckedProc) → α) : α :=
+  visit p.findProc?
+
+@[inline] private def withIndex (p : Checked) (visit : (String → Option CheckedProc) → α) : α :=
+  let index := p.proceduresByName
+  visit fun name => index[name]?
+
+@[csimp] private theorem withProcedures_eq : @withProcedures = @withIndex := by
+  funext α p visit
+  unfold withProcedures withIndex
+  apply congrArg visit
+  funext name
+  exact (p.proceduresByName_eq name).symm
+
 /-- The selected direct callees of one concrete method instance. -/
-def Checked.methodCallees (p : Checked) (inst : ProcInstance) : Result (List ProcInstance) := do
-  let some d := p.findProc? inst.name | throw s!"unknown procedure '{inst.name}'"
+def Checked.methodCallees (p : Checked) (inst : ProcInstance) (find := p.findProc?) : Result (List ProcInstance) := do
+  let some d := find inst.name | throw s!"unknown procedure '{inst.name}'"
   let callees ← d.calleesAt inst.types
   (p.selectCallees callees).mapError fun msg => s!"{d.decl.location}: {msg}"
 
@@ -44,15 +60,16 @@ def Checked.methodInstances (p : Checked) (visitOrdinary := p.needsLogicalInstan
   if p.methods.isEmpty && !visitOrdinary then return []
   let roots := p.procs.filterMap fun q =>
     if q.decl.params.isEmpty then some (ProcInstance.mk q.decl.name []) else none
-  ProcInstance.reachableFromRoots roots p.methodCallees
+  withProcedures p fun find => ProcInstance.reachableFromRoots roots (fun inst => p.methodCallees inst find)
 
 /-- Parameter constraints from direct and late-bound call sites, in diagnostic order. -/
-def Checked.nativeEdges (p : Checked) : Result (List TypeGrowth.Edge) := do
+def Checked.nativeEdges (p : Checked) : Result (List TypeGrowth.Edge) := withProcedures p fun find => do
+  let procedure name := (find name).elim (.error s!"unknown procedure '{name}'") Except.ok
   let receivers := p.methods.filter fun (_, row) => !row.receivers.isEmpty || !row.families.isEmpty
   let mut edges := []
   for caller in p.procs do
     for (name, types) in ← caller.callSites do
-      let callee ← p.procedure name
+      let callee ← procedure name
       edges := TypeGrowth.add edges caller.decl.name name callee.decl.params types
       if let some row := receivers.lookup name then
         if let some source := types.head? then
@@ -62,11 +79,11 @@ def Checked.nativeEdges (p : Checked) : Result (List TypeGrowth.Edge) := do
                 | .named n args => if n == name then args else []
                 | .var _ => List.replicate family.params.length source
                 | _ => []
-              let impl ← p.procedure family.target
+              let impl ← procedure family.target
               edges := TypeGrowth.add edges caller.decl.name family.target impl.decl.params args
             for (policy, target) in row.receivers do
               if let some fixed := source.receiverBindings? policy then
-                let impl ← p.procedure target
+                let impl ← procedure target
                 edges := TypeGrowth.add edges caller.decl.name target impl.decl.params (types.tail.map (·.subst fixed))
   return edges
 

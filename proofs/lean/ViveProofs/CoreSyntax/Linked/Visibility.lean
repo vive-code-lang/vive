@@ -56,6 +56,7 @@ structure AuthoredWorker (ms : List Module) (v : Vocabulary) (m : Module) (d : D
   canonical : Fields original.frame
   references : Schemas.Groups.Supported ms original.frame
   libraries : Libraries.Scope m p.imports
+  mapped : Schemas.Groups.BodyMap ms (m.file.getD "") d declaration.body
   prepared : Schemas.Groups.Prepared ms (m.file.getD "") original.frame source.frame
 
 theorem declarations_prepared (run : declarations modules = .ok out) :
@@ -65,7 +66,7 @@ theorem declarations_prepared (run : declarations modules = .ok out) :
   have same := Schemas.Groups.resolved layout
   refine ⟨v,fun m mem d has physical lexical => ?_⟩
   obtain ⟨unit,in_,path,kept⟩ := same.target mem
-  obtain ⟨prepared,member,h,rights⟩ := kept.target has
+  obtain ⟨prepared,member,h,body,rights⟩ := kept.target has
   rw [←h.header] at physical
   obtain ⟨file,src,p,input,parse,present,typed⟩ := plan.physical in_ member physical
   have fpath := (inventory input).1.trans (congrArg (fun o : Option String => o.getD "") path)
@@ -75,7 +76,7 @@ theorem declarations_prepared (run : declarations modules = .ok out) :
   have libs : Libraries.Scope m p.imports := by
     rw [typed.lexical.2.2.2.2.2.2]
     exact (Libraries.scope input).original (Libraries.same kept fun _ _ r => r.1.header)
-  exact ⟨p,present,⟨⟨⟨file,fpath,prepared,h,src,parse,typed⟩,raw,hit,lexical _ hit,refs,libs,see (lexical _ hit)⟩⟩⟩
+  exact ⟨p,present,⟨⟨⟨file,fpath,prepared,h,src,parse,typed⟩,raw,hit,lexical _ hit,refs,libs,body,see (lexical _ hit)⟩⟩⟩
 
 theorem AuthoredWorker.visibility (w : AuthoredWorker ms v m d p) : ForeignFields ms (m.file.getD "") v p := by
   have names := w.typed.signature.2.1.names ▸ w.typed.signature.2.2.1

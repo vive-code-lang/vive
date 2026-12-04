@@ -37,7 +37,7 @@ private theorem publications (outside : n ∉ publishedNames workers a) :
     dsimp only at diff ⊢
     cases h : imports.members.find? (·.signature.name == target) <;> simp [Std.HashMap.getElem?_insert,diff]
 
-private theorem lookup (scope : ProcedureScope) :
+theorem scope_lookup (scope : ProcedureScope) :
     scope.resolve origin name kind = .ok q ↔ scope.locals[(origin,name)]? = some q ∨
       scope.locals[(origin,name)]? = none ∧ scope.publics[name]? = some q := by
   simp only [ProcedureScope.resolve,pure_bind]
@@ -46,7 +46,7 @@ private theorem lookup (scope : ProcedureScope) :
 
 theorem callScope_resolve (outside : n ∉ publishedNames workers a) :
     (callScope scope imports workers a).resolve origin n kind = .ok q ↔ scope.resolve origin n kind = .ok q := by
-  rw [lookup,lookup,publications outside]
+  rw [scope_lookup,scope_lookup,publications outside]
   rfl
 
 abbrev headers (imports : Imports) := imports.members.map Member.signature
@@ -62,8 +62,11 @@ inductive Publication (s : ProcedureScope) (src dst : Proc) : Prop
 /-- A concrete callable with the given effective name. -/
 def ConcreteName (n : String) (ps : List Proc) := ∃ d ∈ ps, d.name = n ∧ d.params = []
 
-private theorem ConcreteName.cons {d : Proc} (h : ConcreteName n ps ∨ (d.name = n ∧ d.params = [])) :
-    ConcreteName n (d::ps) := by
+/-- Publication maintains the frame while resolving its callback and mapper. -/
+def Preserved (src dst : Proc) := dst = {src with callback := dst.callback, byteMap := dst.byteMap}
+def HasHeader (src : Proc) (ps : List Proc) := ∃ dst ∈ ps, Preserved src dst
+
+private theorem HasHeader.cons (h : HasHeader src ps ∨ Preserved src d) : HasHeader src (d::ps) := by
   rcases h with ⟨q,m,f⟩ | f
   · exact ⟨q,.tail _ m,f⟩
   · exact ⟨d,.head _,f⟩
@@ -93,7 +96,7 @@ structure ScopeTrace (p : Program) (concrete : Bool) (deps : Imports) (memo : Op
   attach : localScope.addImports (headers deps) = .ok bound.scope
   source : bound.sourceScope = (bound.authored.map (·.scope)).getD bound.scope
   calls : bound.calls = callScope bound.scope deps workers bound.authored
-  retained : ∀ n, ConcreteName n localScope.procs → ConcreteName n bound.source.procs
+  published : ∀ d ∈ localScope.procs, (d.floatFamily = false ∨ d.params = []) → HasHeader d bound.source.procs
   declarations : ∀ dst ∈ bound.source.procs,
     (∃ src ∈ localScope.procs, Publication bound.scope src dst) ∨ dst ∈ headers deps
 
@@ -126,26 +129,30 @@ theorem scope_trace (h : bindBodies p concrete deps memo = .ok bound) :
   have sources : ∀ d ∈ locals.reverse ++ headers deps, local_ d ∨ d ∈ headers deps := by
     intro d mem
     exact (List.mem_append.mp mem).imp_left (fun h => origins d (List.mem_reverse.mp h))
-  have kept (n : String) (inside : ConcreteName n initial.procs) : ConcreteName n (locals.reverse ++ headers deps) := by
-    obtain ⟨d,mem,name,params⟩ := inside
-    have after : ConcreteName n locals := by
-      apply forIn_keeps loop (ConcreteName n) (.inr mem)
+  have kept (d : Proc) (mem : d ∈ initial.procs) (eligible : d.floatFamily = false ∨ d.params = []) :
+      HasHeader d (locals.reverse ++ headers deps) := by
+    have after : HasHeader d locals := by
+      apply forIn_keeps loop (HasHeader d) (.inr mem)
       intro src prev out made
       split at made
-      · obtain ⟨_,widths,made⟩ := bind_ok made
+      · rename_i family
+        obtain ⟨_,widths,made⟩ := bind_ok made
         obtain ⟨next,added,made⟩ := bind_ok made
         cases made
         refine ⟨next,rfl,?_⟩
         rintro (earlier | rfl)
-        · apply forIn_inv added (ConcreteName n) earlier
+        · apply forIn_inv added (HasHeader d) earlier
           intro _ _ _ _ hold push
           cases push
-          exact ConcreteName.cons (.inl hold)
-        · exact (float_open widths params).elim
+          exact HasHeader.cons (.inl hold)
+        · rcases eligible with plain | params
+          · rw [plain] at family
+            contradiction
+          · exact (float_open widths params).elim
       · repeat' first | obtain ⟨_,_,made⟩ := bind_ok made | split at made
         all_goals cases made
-        all_goals refine ⟨_,rfl,fun prev => ConcreteName.cons (prev.imp_right ?_)⟩
-        all_goals intro eq; subst src; exact ⟨name,params⟩
+        all_goals refine ⟨_,rfl,fun prev => HasHeader.cons (prev.imp_right ?_)⟩
+        all_goals intro eq; subst src; rfl
     obtain ⟨q,m,facts⟩ := after
     exact ⟨q,List.mem_append_left _ (List.mem_reverse.mpr m),facts⟩
   obtain ⟨_,_,h⟩ := bind_ok h
@@ -155,6 +162,14 @@ theorem scope_trace (h : bindBodies p concrete deps memo = .ok bound) :
   all_goals
     cases Except.ok.inj h
     exact ⟨⟨expanded,parallel,lowered,workers,residents,initial,first,pres,sliced,bind_,attach,rfl,rfl,kept,sources⟩⟩
+
+theorem ScopeTrace.retained (t : ScopeTrace p mode deps memo b) (n) (inside : ConcreteName n t.localScope.procs) :
+    ConcreteName n b.source.procs := by
+  obtain ⟨d,m,name,params⟩ := inside
+  obtain ⟨q,member,eq⟩ := t.published d m (.inr params)
+  have key := congrArg Proc.name eq
+  have size := congrArg Proc.params eq
+  exact ⟨q,member,key.trans name,size.trans params⟩
 
 theorem ScopeTrace.rechecked (t : ScopeTrace p true deps memo bound) :
     t.lowered = t.parallel ∧ bound.authored = none := by

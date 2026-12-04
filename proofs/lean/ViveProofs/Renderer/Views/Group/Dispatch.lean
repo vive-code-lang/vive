@@ -8,12 +8,12 @@ import Vive.Core.RangeReference
 namespace ViveProofs.Renderer.Views.Group
 open Vive Vive.Core Reference Native ViewC.Group
 open FrameOccupancy.Composition (Inputs)
-variable {p : Checked} {unit : C.TranslationUnit} {proc : CheckedProc} {args : Slots}
+variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {proc : CheckedProc} {args : Slots}
 
 def holds (s : Slots) (g : Nat × Nat) := decide (Range.word s g.2 ≤ Range.extent s g.1)
 def Allowed (gs : Gates) (s : Slots) := gs.all (holds s) = true
 
-private theorem wordInput (src : Inputs rs d args) (yes : (d.args[k]?).any (fun a => a.live && a.ty == .word)) :
+theorem wordInput (src : Inputs rs d args) (yes : (d.args[k]?).any (fun a => a.live && a.ty == .word)) :
     ∃ w, readArg args (.reg k) = .ok w := by
   cases h : d.args[k]? with
   | none => simp [h] at yes
@@ -58,7 +58,7 @@ private theorem evaluates (src : Inputs rs proc.decl args) (st : Storage n m arg
     simpa [←enc.length,UInt64.le_iff_toNat_le] using eval
   | both _ _ l r => simpa using eval_and l r
 
-theorem choice (im : Image p root sym unit cfg) (mem : f ∈ im.all) (no : f.gates = [])
+theorem choice (im : Image p root sym unit cfg extraRule) (mem : f ∈ im.all) (no : f.gates = [])
     (src : Inputs rs f.proc.decl args) (st : Storage f.worker.params.length m args c) :
     ∃ g ∈ im.all, C.Views.Program.select (C.Views.Program.resolve unit.definitions) f.definition.func c = some g.worker ∧
       Interface f g ∧ Allowed g.gates (entrySlots f.proc args) := by

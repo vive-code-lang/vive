@@ -68,6 +68,7 @@ theorem generate_source {w : Work} (ok : Reads (w.generate f t) q row z) : row.w
   repeat' first
     | (rw [ViveProofs.Parser.reads_pure] at ok; rw [← ok.1])
     | next_read ok
+  rfl
 
 theorem infer_entry (ok : Reads (infer w) q row z) :
     ∃ u result, Entry w (signature q w) (facts q) result ∧

@@ -112,10 +112,41 @@ private def needsDeclaration (f : Source.Formal) (n : String) : Compile Bool := 
   if f.live || n == "_" || !Identifier.valid n then return false
   return (← placeType n).isNone
 
+private def Callables.storageType? (calls : Callables) (ty : String) : Option Core.Ty :=
+  let scope := (calls.aliasScope.bind fun s => s.get.toOption).getD {}
+  (scope.resolve calls.parameters (ty.splitOn "@").head!).toOption
+
+/-- A fresh range inherits a typed parent's element and permission.
+    Its loan originates at the parent, even when the parent is itself borrowed. -/
+def Callables.rangeType? (calls : Callables) (parent : Option String) : Option String := do
+  let ty ← parent
+  match ← calls.storageType? ty with
+  | .view .. | .slice _ => return (ty.splitOn "@").head!
+  | _ => none
+
+def rangeOperands? (op : String) (args : List String) : Option (String × String) := do
+  guard (op == "view.open" || op == "slice.open")
+  let [dst,src,_,_] := args | none
+  guard (Identifier.valid dst)
+  return (dst,src)
+
+/-- The resident has no named actual. Use the store's element type to
+    infer a generic output just as a regular input type would. -/
+def Callables.residentEvidence (calls : Callables) (callee : Callable)
+    (store : Option String) : Array (Source.Formal × String) := Id.run do
+  let some ty := store | return #[]
+  if callee.typeParams.isEmpty then return #[]
+  let some resident := callee.frame.formals.head? | return #[]
+  let some storage := calls.storageType? ty | return #[]
+  match storage with
+  | .array _ elem | .buf elem | .slots elem | .view true elem | .named "mutslice" [elem] =>
+    return #[(resident,elem.spelling)]
+  | _ => return #[]
+
 /-- Core infers the concrete call once the caller's slots are known. Surface
     only needs a substitution to declare a missing generic destination. -/
 private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
-    (actuals : List String) : Compile Callable := do
+    (actuals : List String) (store : Option String) : Compile Callable := do
   if c.typeParams.isEmpty then return c
   let args := formals.zip actuals
   let needed ← args.anyM fun (f,n) => do
@@ -123,7 +154,7 @@ private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
     let ty := (f.type <|> c.frame.resultType f.name).getD "word"
     return needsTypeArgument c.typeParams (ty.splitOn "@").head!
   unless needed do return c
-  let mut evidence := #[]
+  let mut evidence := (← get).calls.residentEvidence c (← store.mapM placeType).join
   for (f,n) in args do
     if let some ty := (← placeType n) <|> (← get).placeTypes.named[n]? then
       evidence := evidence.push (f,ty)
@@ -144,6 +175,36 @@ def resolveOperands (words : List String) : Compile (List String) :=
   words.zipIdx.mapM fun (w, i) =>
     if i == 0 || targets.contains i || Source.selector op i then pure w else resolveArgument w
 
+/-- An editor's first formal comes from the indexed store. The remaining
+    places use the same forwarding and output inference as an ordinary call. -/
+private def callPlaces (start : Token) (target : String) (args : List String)
+    (store : Option String := none) : Compile (List String) := do
+  let named := args.contains ".."
+  let logical := (← get).logical.isSome
+  unless named || logical do return args
+  let some c ← lookupCall (start.toSite.token target)
+    | if named then problem start s!"unknown signature for {target}" else pure args
+  let skip := if store.isSome then 1 else 0
+  let expanded := c.frame.entry.length == c.frame.formals.length
+  let formals := c.frame.formals.drop skip
+  if named && !expanded then problem start "forward named places from an expanded frame"
+  let actuals ← forwardPlaces start args (formals.map (·.name)) id
+  if expanded && logical then
+    let c ← inferOutputStorage c formals actuals store
+    for (f,n) in (c.frame.formals.drop skip).zip actuals do
+      if ← needsDeclaration f n then
+        let spelling := f.type <|> c.frame.resultType f.name
+        let ty := spelling.getD "word"
+        let ty ← if needsTypeArgument c.typeParams (ty.splitOn "@").head! then
+          ((← get).placeTypes.named[n]?).elim
+            (problem start s!"declare '{n}' or supply the call's type arguments") pure
+          else pure ty
+        let actual ← if ty.contains '@' then
+            formals.zip actuals |>.mapM fun (formal,arg) => do return (formal.name,← resolveArgument arg)
+          else pure []
+        discard <| bindOutput (start.toSite.token n) (callPlaceType ty fun root => (actual.lookup root).getD root)
+  return actuals
+
 private def singleOperation (callArgs : Compile (List String)) (worker := false) : Compile (Site × List String) := do
   let start ← peek
   let isolated ← if !worker && Identifier.valid (← peekAt 1).text then accept "isolated" else pure false
@@ -159,33 +220,19 @@ private def singleOperation (callArgs : Compile (List String)) (worker := false)
   let invoke := worker || isolated || limit.isSome || explicit || ((← get).logical.isSome && (← hasCall (Source.Targets.name op)))
   let args ← if invoke && (← get).logical.isSome then callArgs else arguments
   if !invoke && (← get).logical.isSome then
+    if let some (dst,src) := rangeOperands? op args then
+      if (← placeType dst).isNone then
+        if let some ty := (← get).calls.rangeType? (← placeType src) then
+          discard <| bindOutput (start.toSite.token dst) ((← get).placeTypes.named.getD dst ty)
     for dst in args.take (wordResults op) do
       if Identifier.valid dst && !(← get).cursor.hasPlace dst then
         discard <| bindLocal (start.toSite.token dst) "word"
-  let raw ← if invoke then do
-    let call ← if (← get).logical.isSome || args.contains ".." then lookupCall (start.toSite.token op) else pure none
-    if let some c := call then
-      let formals := c.frame.formals
-      let expanded := c.frame.entry.length == formals.length
-      if args.contains ".." && !expanded then problem start "forward named places from an expanded frame"
-      let actuals ← forwardPlaces start args (formals.map (·.name)) id
-      if expanded && (← get).logical.isSome then
-        let c ← inferOutputStorage c formals actuals
-        for (f,n) in c.frame.formals.zip actuals do
-          if ← needsDeclaration f n then
-            let spelling := f.type <|> c.frame.resultType f.name
-            let ty := spelling.getD "word"
-            let ty ← if needsTypeArgument c.typeParams (ty.splitOn "@").head! then
-              ((← get).placeTypes.named[n]?).elim
-                (problem start s!"declare '{n}' or supply the call's type arguments") pure
-              else pure ty
-            let actual ← if ty.contains '@' then
-                formals.zip actuals |>.mapM fun (formal,arg) => do return (formal.name,← resolveArgument arg)
-              else pure []
-            discard <| bindOutput (start.toSite.token n) (callPlaceType ty fun root => (actual.lookup root).getD root)
-      pure actuals
-    else if args.contains ".." then problem start s!"unknown signature for {op}"
-    else pure args
+  let raw ← if invoke then callPlaces start op args
+    else if op == "edit.call" then do
+      let handler :: store :: index :: rest := args
+        | problem start "edit.call requires a handler, store and index"
+      let places ← callPlaces start handler rest (some store)
+      pure (handler :: store :: index :: places)
     else if ["pack","unpack"].contains op && (args.contains ".." ||
         (op == "unpack" && (← get).logical.isSome)) then do
       let record :: parts := args | problem start "expected a record place"

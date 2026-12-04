@@ -160,6 +160,13 @@ for foreign providers and link options.
 
 Staging collects the generated C, headers, required runtime files,
 `LICENSE`, `NOTICE` and a relocatable `sources.cmake` in one directory.
+
+Package staging keeps its cache in `$XDG_CACHE_HOME/vive/packages`
+(by default `~/.cache/vive/packages`). Reuse that directory while
+editing. Set `XDG_CACHE_HOME` to a workspace-specific directory if you
+want to retire its cache independently. Once all builders and readers
+have stopped, you can remove the entire `vive/packages` directory.
+The next build starts cold. Leave the staged sources in place.
 [Ship that directory to another machine](#ship-the-staged-directory) or
 [regenerate it during development](#rebuild-on-edits-with-ninja).
 
@@ -248,6 +255,11 @@ endforeach()
 The package emission report maps each worker filename to its defining
 package and relative path in `origins`. Inlined helpers share their
 worker’s flags. Forwarding wrappers and runtime files have no worker origin.
+
+For aligned scratch buffers, set
+`target_compile_definitions(client PRIVATE VIVE_PAYLOAD_ALIGNMENT=64)`
+on the target compiling the generated C. See [fresh payload alignment](../core/tests/integration/allocators/README.md#align-a-fresh-payload)
+for the allocation and resize rules.
 
 ### Ship the staged directory
 

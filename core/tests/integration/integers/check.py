@@ -62,6 +62,7 @@ def main():
         exercise(root, 'shift', [i32, i32], i32, [(-1, 31, -2**31), (1, 31, None), (0, -1, None)])
         exercise(root, 'magnitude', [i8], u8, [(127, 127), (-1, None)])
         exercise(root, 'negative', [u32], i8, [(127, 127), (128, None)])
+        exercise(root, 'position', [i16], u64, [(-1, None), (0, None), (255, 255), (256, None)])
         exercise(root, 'ranked', [i32, i32], u64, [(-4, 0, 0), (3, -2, 2), (-7, -7, 1)])
         exercise(root, 'same_on_overflow', [i8, i8], i8, [(125, 3, 125), (125, 2, 127)])
         example = root / 'invalid.vive'

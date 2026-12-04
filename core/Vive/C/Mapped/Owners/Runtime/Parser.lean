@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Owners.Runtime.Model
+import Vive.C.Copying.Parser
 import Vive.C.Scalar.Header.Tokens
 
 /-! Parse the complete allocator, both forwarding functions and the
@@ -94,10 +95,21 @@ def index (header : String) : Option Scalar.Expr := do
   complete ";}" rest
   return e
 
+def supply (header : String) : Option Supply := do
+  let ts ← functionTokens header "vv_owner_from" "vv_owner *out, const uint64_t *words, size_t count"
+  let (nonempty,ts) ← expression (← consume "uint64_t *data = NULL; if (" (expand ts))
+  let (limit,ts) ← check (← consume "){" ts)
+  let (bytes,ts) ← expression (← consume "uint64_t bytes =" ts)
+  let (failed,ts) ← check (← consume "; data = (uint64_t *)vv_allocation_result(vv_payload_alloc(bytes));" ts)
+  let ts ← consume "vv_copy_disjoint_elements(data,words,count,sizeof *words); }" ts
+  let (length,ts) ← expression (← consume "*out = (vv_owner){.data = data, .len =" ts)
+  complete "}; return true; }" ts
+  return ⟨nonempty,limit,bytes,failed,length⟩
+
 def library (observe : Bool) (header : String) : Option Library := do
   layout observe header
   receipt observe header
   let drop ← functionTokens header "vv_owner_drop" "vv_owner *owner" "void"
-  return ⟨← index header,← allocate header,← wrapper header "vv_owner_new",← wrapper header "vv_owner_overwrite",observe,← release drop⟩
+  return ⟨← index header,← supply header,← Copying.read header,← allocate header,← wrapper header "vv_owner_new",← wrapper header "vv_owner_overwrite",observe,← release drop⟩
 
 end Vive.C.Mapped.Owners.Runtime.Parser

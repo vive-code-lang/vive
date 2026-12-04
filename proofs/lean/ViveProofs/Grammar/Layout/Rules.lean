@@ -4,8 +4,8 @@ import Vive.Surface.Frame.Logical.Calls
 /-!
 The offside rule of the logical EBNF is stated on the located tokens of
 `lexMixed`, before expansion of families or statements. A token-bearing
-line ends with NEWLINE. Within an explicit static family table the
-brackets delimit the rows. Elsewhere a deeper first token opens one
+line ends with NEWLINE. Within an explicit static family table only
+the opening and closing brackets delimit lines. A deeper first token opens one
 level, and a return to an earlier column closes all intervening
 levels. Layout starts at column
 one and closes any remaining levels after the last line. Blank lines and
@@ -35,19 +35,28 @@ inductive Shift (t : Token) : List Nat → List Token → List Nat → Prop
   | align (d : Dedents t.column levels k out) :
       Shift t levels (List.replicate k (dedent t)) out
 
-/-- The literal table prefix from the production place-call reader,
-    scoped to the opening physical line. -/
+/-- At the margin the declaration reader continues only when its
+    opening line ends in a bracket. Within a body the reader takes
+    the full token prefix, including across physical lines. -/
 def tableStart (head : Token) (rest : List Token) :=
-  let onLine := fun t : Token => t.line == head.line
   match rest with
   | [] => false
-  | t :: _ => onLine t &&
-    Vive.Surface.Frame.Logical.Calls.literalPrefix head t (rest[1]?.filter onLine) (rest[3]?.filter onLine)
+  | t :: _ =>
+    let source := if rest[1]?.any (fun (u : Token) => u.text == "(") then
+        (rest.dropWhile (fun (u : Token) => u.text != ")"))[2]?
+      else rest[3]?
+    Vive.Surface.Frame.Logical.Calls.literalPrefix head t none source &&
+      (head.column != 1 || (rest.takeWhile (fun (t : Token) => t.line == head.line)).getLast?.any (fun (t : Token) => t.text == "["))
+
+/-- Visible boundaries in a bracketed table determine whether
+    the opening and closing rows are shared with the items. -/
+def boundary (left right : Token) :=
+  if left.text == "[" || right.text == "]" then [newline left] else []
 
 def within (table : Bool) (t : Token) := table && t.text != "]"
 
-/-- A family table retains each physical newline. The first row after
-    its closing bracket resumes at the header's indentation level. -/
+/-- A family table keeps the physical breaks at its brackets. The
+    first row after the table resumes at the header's indentation. -/
 inductive Rows : Token → List Nat → Bool → List Token → List Token → Prop
   | done : Rows prev levels table [] (newline prev :: List.replicate (levels.length-1) (dedent prev))
   | same (ok : marker t = false) (line : prev.line = t.line)
@@ -55,7 +64,7 @@ inductive Rows : Token → List Nat → Bool → List Token → List Token → P
       Rows prev levels table (t :: xs) (t :: ys)
   | continued (ok : marker t = false) (later : prev.line < t.line) (inside : table = true)
       (after : Rows t levels (within table t) xs ys) :
-      Rows prev levels table (t :: xs) (newline prev :: t :: ys)
+      Rows prev levels table (t :: xs) (boundary prev t ++ t :: ys)
   | next (ok : marker t = false) (later : prev.line < t.line) (outside : table = false)
       (shift : Shift t levels marks next) (after : Rows t next (tableStart t xs) xs ys) :
       Rows prev levels table (t :: xs) (newline prev :: (marks ++ t :: ys))

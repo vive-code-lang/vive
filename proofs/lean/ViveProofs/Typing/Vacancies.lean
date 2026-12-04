@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Typing.Principal
 import ViveProofs.Typing.Calls
+import Vive.Core.Typing.Visits
 
 /-! Admission infers sparse vacancies before visiting the slots. The
     declarative checker solves both at once. We relate their solutions
@@ -41,6 +42,24 @@ private theorem from_fact (edge : (k,t) ∈ successors g code pc s.vacancy) :
     have taken := Option.mem_def.mp (Option.mem_toList.mp atFact)
     exact ⟨_, fetch, _, .refusal (can_refuse.mpr ⟨allowed, by rw [taken]; rfl⟩), by simp [advance, taken]⟩
   · contradiction
+
+theorem PrincipalFacts.visited (best : PrincipalFacts g code a) (hi : pc < code.size) (at_ : a pc = some f) :
+    ProcFlow.Visited code pc := by
+  classical
+  let clip := fun n => if ProcFlow.Visited code n then a n else none
+  have only_ : Solution g code clip := by
+    constructor
+    · simpa only [Flat.Accepts,clip,ProcFlow.Visited.entry,if_true] using best.1.entry
+    intro i v hit k t edge
+    unfold clip at hit
+    split at hit <;> try contradiction
+    rename_i visit
+    obtain ⟨ins,fetch,_,next,_⟩ := from_fact (s:=⟨#[],v⟩) edge
+    have seen := visit.edge fetch next.member
+    simpa only [Flat.Accepts,clip,seen,if_true] using best.1.next _ _ hit _ _ edge
+  obtain ⟨_,hit,_⟩ := best.2 _ only_ _ hi _ at_
+  unfold clip at hit
+  split at hit <;> first | assumption | contradiction
 
 def project (a : Flow.AtPC) (pc : Nat) := (a pc).map Point.vacancy
 

@@ -8,10 +8,20 @@ import ViveProofs.Expressions.Packages
 import ViveProofs.Expressions.Components
 import ViveProofs.Expressions.Resources
 import ViveProofs.Expressions.Results
+import ViveProofs.Expressions.Execution
+import ViveProofs.Expressions.Protocol
+import ViveProofs.Expressions.Requests
+import ViveProofs.Expressions.Progress
 
 /-! VC-001, VC-002, VC-008, VC-015 and S-EXPR-001. Start with an authored
     statement body and the selected Core worker.
 
+    * `Expressions.Execution.selected_iff` compares individual
+      lexical transitions with the results of the selected worker.
+      `Lexical.SmallStep.Tick` enters a callee, unfolds a loop or
+      continues a suspended expression. `SmallStep.finite` proves
+      agreement with the fuelled source evaluator at completion.
+      `SmallStep.Diverges` requires one infinite path of transitions.
     * `Expressions.Results.Certificate.source` proves the declared
       nominal result domain directly from the source program. The
       lexical proof checks assignments, scopes, loop transfers,

@@ -3,11 +3,14 @@ import Vive.Compiler.ProofReport.Fields
 import Vive.Compiler.ProofReport
 import Vive.Compiler.Optimization.Lowering
 import Vive.Compiler.Optimization.OwnerDefaults.Emission
+import Vive.Compiler.Coverage.Compaction
 import Vive.Compiler.Optimization.WordDecisions
 import Vive.Compiler.Optimization.Banks
 import Vive.Compiler.Optimization.Scheduled
 import Vive.Compiler.Coverage.Selected
 import Vive.Compiler.Coverage.Rendered
+import Vive.Compiler.Coverage.RenderedCallbacks
+import Vive.Compiler.Coverage.RenderedSync
 import Vive.Compiler.Coverage.RenderedObjects
 import Vive.Compiler.Coverage.Values
 import Vive.Core.Native.Transfers.Check
@@ -244,7 +247,7 @@ private def ownerDefaults (l : Native.Lowering) : Option Value :=
   | .ok 0 => none
   | .ok n =>
     let report := proved
-      ["Vive.Compiler.Optimization.OwnerDefaults.result","Vive.Compiler.Optimization.OwnerDefaults.provider_iff",
+      ["Vive.Compiler.Optimization.OwnerDefaults.Producer.result","Vive.Compiler.Optimization.OwnerDefaults.Producer.provider_iff",
        "ViveProofs.Renderer.Owners.statement","ViveProofs.Renderer.Owners.Parsed.writes",
        "ViveProofs.Renderer.Owners.Parsed.acquired","ViveProofs.Renderer.Owners.Prepared.live"]
       ["Applying every selected zero range to otherwise arbitrary fresh words preserves the exact Reference execution at all budgets and the completed executions with foreign replies in both directions",
@@ -296,6 +299,7 @@ def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : 
     (packet := Correspondence.Lexical.packetCheck catalog graph named root)
     (links : List (String × Value) := []) : List (String × Value) :=
   if !concrete then [] else
+    renderedCallbackReports graph root units ++ renderedSyncReports graph root units ++
     (renderedObjects? graph root units).toList.map ("renderedObjects", ·) ++
     cancellation graph root units ++ valueReports catalog graph root checks.types units named packet ++ match units.lowering.get with
     | .error why =>
@@ -303,12 +307,15 @@ def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : 
       let pair := beforeLayout graph root checks links why
       [("optimizedGraph",pair.1),("selectedExecution",pair.2),("nativeTransfers",gap),("nativeBounds",gap),("renderedWorker",gap)]
     | .ok l =>
+      let (cursor,workers) := cursorWorkers graph l root
       let report := Native.Bounds.inspect l
       let pair := comparisons graph l.graph (Optimization.choices l) root checks links
       [("optimizedGraph",pair.1),("selectedExecution",pair.2),
         ("nativeTransfers",transfers l root),("nativeBounds",bounds l root report),
-        ("renderedWorker",renderedWorker graph l root)] ++
+        ("renderedWorker",cursor.getD (renderedWorker graph l root))] ++
         (ownerDefaults l).toList.map ("nativeOwnerDefaults", ·) ++
+        (cursorInstructions l).toList.map ("nativeCompaction", ·) ++
+        workers.toList.map ("renderedCompaction", ·) ++
         (tagDecisions l root).toList.map ("nativeTagDecisions", ·) ++
         (wordDecisions l root).toList.map ("nativeWordDecisions", ·) ++
         (scheduledBounds l root report).toList.map ("scheduledBounds", ·)
@@ -322,7 +329,7 @@ theorem nativeReports_no_sourceProgram (catalog : Correspondence.Catalog) (graph
   split
   · rfl
   · repeat' apply missing_append
-    all_goals try simp only [valueReports,cancellation,Id.run]
+    all_goals try simp only [valueReports,cancellation,renderedCallbackReports,renderedSyncReports,Id.run]
     all_goals repeat' first | rfl | apply missing_map; decide | split | apply missing_append
 
 end Vive.Compiler.Coverage

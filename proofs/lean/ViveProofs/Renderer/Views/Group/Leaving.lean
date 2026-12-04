@@ -8,7 +8,7 @@ import ViveProofs.Renderer.Views.Group.Projection
 namespace ViveProofs.Renderer.Views.Group
 open Vive Vive.Core Reference Native ViewC.Group
 open C.Views.Call (Site Route)
-variable {p : Checked} {texts : List String} {f g : Member p texts}
+variable {p : Checked} {texts : List String} {f : Member p texts} {g : Endpoint p}
 variable {site : Site} {xs : List Nat} {ws : List CallWindow} {yes no i : Nat}
 variable {s out : Reference.Slots} {m : Memory} {c dest : C.Views.Slots}
 variable (b : Bridge f g site xs ws yes no)
@@ -37,14 +37,14 @@ private theorem localSlot (bound : i < c.size) :
 
 variable (prep : prepareCall s xs ws = .ok (some (Transfers.enter s b.plan,parents)))
 variable (keep : Transfers.Holds (Transfers.demands xs b.plan) (Transfers.enter s b.plan) out)
-variable (parent : Storage f.worker.vars.length m s c) (child : Storage g.worker.vars.length m out dest)
+variable (parent : Storage f.worker.vars.length m s c) (child : Storage g.vars.length m out dest)
 
 include prep keep parent child in
 private theorem resolution (inside : i < f.worker.vars.length) :
     let src := (restored s xs parents out)[i]?
     let tgt := (C.Views.Call.restore c dest b.routes)[i]?
     (src = s[i]? ∧ tgt = c[i]?) ∨ ∃ (j : Nat), src = out[j]? ∧ tgt = dest[j]? ∧
-      (editable f.worker.vars i → editable g.worker.vars j) := by
+      (editable f.worker.vars i → editable g.vars j) := by
   have sl : i < s.size := by rwa [parent.width]
   have cl : i < c.size := by rwa [parent.size]
   dsimp only
@@ -67,8 +67,8 @@ private theorem resolution (inside : i < f.worker.vars.length) :
     change r.writes = a.writes at wr
     have link := List.find?_some found
     have dest_ : a.slot = i ∧ a.writes := by simpa [pointer,eq,wr] using link
-    have arg : j < g.worker.params.length := (size b) ▸ (List.getElem?_eq_some_iff.mp src).1
-    have inside' : j < g.worker.vars.length := by simp [C.Scalar.Worker.vars]; omega
+    have arg : j < g.params.length := (size b) ▸ (List.getElem?_eq_some_iff.mp src).1
+    have inside' : j < g.vars.length := by simp [Endpoint.vars]; omega
     have got : j < out.size := by rwa [child.width]
     have val : j < dest.size := by rwa [child.size]
     refine ⟨j,?_,by simp [val,getElem!_pos dest j val],?_⟩
@@ -79,7 +79,7 @@ private theorem resolution (inside : i < f.worker.vars.length) :
       simpa only [editable,C.Scalar.Worker.vars,List.getElem?_append_left arg] using valid
 
 include prep keep parent child in
-theorem regain (saved : Within (footprint f.worker.vars c) scope) (permitted : Within (footprint g.worker.vars dest) scope) :
+theorem regain (saved : Within (footprint f.worker.vars c) scope) (permitted : Within (footprint g.vars dest) scope) :
     let after := C.Views.Call.restore c dest b.routes
     Storage f.worker.vars.length m (restored s xs parents out) after ∧ Within (footprint f.worker.vars after) scope := by
   have source_size : (restored s xs parents out).size = f.worker.vars.length := by

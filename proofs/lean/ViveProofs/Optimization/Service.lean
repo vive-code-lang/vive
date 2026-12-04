@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Service.Worker.Invocation
+import Vive.Compiler.Service.Worker.Guarantees
 import ViveProofs.Surface.Frontend
 
 /-!
@@ -44,5 +44,28 @@ theorem Interpreted.worker {s : Surface.Selected p src catalog "main"} (cert : I
     ∃ report, Vive.C.Service.Report.decode text = .ok report ∧
       ∀ n ≥ Vive.Compiler.Service.Worker.fuel, native.execute environment cfg n = .ok (Vive.C.Service.Response.ordinary true report) :=
   native.reported ((cert.interpreted cfg).symm.trans ran) env
+
+/-- The emitted service publishes the source report on every schedule
+covered by its native order certificate, at every budget from the
+first observed completion onward. -/
+theorem Interpreted.schedules {s : Surface.Selected p src catalog "main"} (cert : Interpreted s trusted opts)
+    (native : Vive.Compiler.Service.Worker.Orders cert.built) (chosen : native.Offered ticks)
+    (ran : run s.whole.meaning cfg = .ok text) (env : native.image.body.environment = false ∨ environment = true) :
+    ∃ report k, Vive.C.Service.Report.decode text = .ok report ∧
+      ∀ n ≥ k, native.execute ticks environment cfg n = .ok (Vive.C.Service.Response.ordinary true report) :=
+  native.reported chosen ((cert.interpreted cfg).symm.trans ran) env
+
+open Vive.Compiler.Service.Worker.Targets (Family)
+
+/-- For either granularity and every target configuration, any order
+allowed by the reported scheduling scope reproduces the source result. -/
+theorem Interpreted.targets {s : Surface.Selected p src catalog "main"} (cert : Interpreted s trusted opts)
+    (all : Family cert.built) (target : Vive.C.Service.Profile) (kind : Vive.C.Service.Body.Scheduling.Granularity)
+    (permitted : (Family.strength all kind).allowed ticks) (ran : run s.whole.meaning cfg = .ok text)
+    (env : (Family.proof all target kind).image.body.environment = false ∨ environment = true) :
+    let v := Family.proof all target kind
+    ∃ report k, Vive.C.Service.Report.decode text = .ok report ∧
+      ∀ n ≥ k, v.execute ticks environment cfg n = .ok (Vive.C.Service.Response.ordinary target.observe report) :=
+  (Family.proof all target kind).reported (Family.offers all target kind permitted) ((cert.interpreted cfg).symm.trans ran) env
 
 end ViveProofs.Optimization.Service

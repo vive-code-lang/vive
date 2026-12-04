@@ -72,7 +72,7 @@ def Member.merge (old m : Member) : Result Member := do
 
 /-- Prebuilt libraries may carry the same dependency. Merge equal declarations
     once and keep an available body. Distinct definitions never share a name. -/
-private def unionBy [ToJson α] (items : List α) (name : α → String) : Result (List α) := do
+def unionBy [ToJson α] (items : List α) (name : α → String) : Result (List α) := do
   let mut seen : Std.HashMap String α := {}
   let mut out := #[]
   for item in items do
@@ -232,22 +232,23 @@ private def reads (p : Checked) (members : List Member) :
       unless site.types.isEmpty do applications := applications.insert (site.name,site.types)
   return (names.toList, applications.toList, overrides.toList)
 
-def publicationGraph (p : Checked) : Result Checked := do
+def publicationGraph (p : Checked) (prepared : Option Checked := none) : Result Checked := do
   -- Close concrete call paths through generic methods before publishing
   -- grants and worker permissions. An object-only caller cannot recover a
   -- missing provider edge from the optional body or optimization summary.
   -- A generic body may allocate a resident passed only as a type argument.
   let pools := p.records.any (·.allocator.isSome)
-  if p.methods.isEmpty && !pools then pure p else do
-    let instances ← p.methodInstances (visitOrdinary := pools)
-    let (selected, _, _) ← AdmissionInstances.prepare p instances (p.procs.map (·.decl))
-    pure selected
+  if p.methods.isEmpty && !pools then return p
+  if let some graph := prepared then return graph
+  let instances ← p.methodInstances (visitOrdinary := pools)
+  let (selected, _, _) ← AdmissionInstances.prepare p instances (p.procs.map (·.decl))
+  return selected
 
 abbrev DescribeMember := Proc → CheckedProc → Bool → List Requirements.Use → Member
 
-def describeMember (p : Checked) (dependencies : List Unit) (names : List String) :
-    Result DescribeMember := do
-  let graph ← publicationGraph p
+def describeMember (p : Checked) (dependencies : List Unit) (names : List String)
+    (prepared : Option Checked := none) : Result DescribeMember := do
+  let graph ← publicationGraph p prepared
   let byName := graph.proceduresByName
   let ctx := ScalarInputs.Forwarding.indexed graph (Thunk.pure byName)
   let inputs := InputPlan.analyze graph
@@ -324,26 +325,28 @@ def admit (identity : String) (modules : List Source.Module) (dependencies : Lis
   let deps ← imported dependencies
   let saved := Std.HashMap.ofList previous
   let memo := packageMemo identity saved refine
-  (← Core.checkPackage program deps memo fun p requirements rows slices => show Result Product from do
-    let describe ← describeMember p dependencies (rows.map (·.member.signature.name))
-    let members := rows.map (publishRow describe hidden requirements)
-    let own := Std.HashSet.ofList (headers.filterMap (·.file))
-    let methods := publishMethods p.methods deps.methods
-    let residents := p.residentEdits.filter fun (n,_) => (deps.residents.lookup n).isNone
-    let image := {headers, slices, members, methods, residents, records := p.records.filter (own.contains ·.origin)}
-    let cache := rows.map fun row =>
-      let q := row.member.checked
-      let input := row.inputs
-      let key := if row.reused then saved[input.decl.name]!.key else .fresh (Thunk.mk fun _ => logical input)
-      (q.decl.name, (⟨⟨q.unwind,q.occupied,q.implicitForgets⟩,key⟩ : Previous))
-    let dependencies := rows.map fun row =>
-      (row.member.checked.decl.name, {
-        calls := row.inputs.calls.map (·.1.name)
-        records := row.inputs.records.map (·.name) : MemberReads})
-    let (reads, applications, overrides) ← reads p members
-    return {
-      image, cache, dependencies, reads, applications, overrides, checked := (rows.filter (!·.reused)).map (·.member.signature.name),
-      reused := (rows.filter (·.reused)).map (·.member.signature.name)})
+  let snap ← Core.checkPackage program deps memo
+  let p := snap.checked
+  let rows := snap.rows
+  let describe ← describeMember p dependencies (rows.map (·.member.signature.name)) snap.selected
+  let members := rows.map (publishRow describe hidden snap.requirements)
+  let own := Std.HashSet.ofList (headers.filterMap (·.file))
+  let methods := publishMethods p.methods deps.methods
+  let residents := p.residentEdits.filter fun (n,_) => (deps.residents.lookup n).isNone
+  let image := {headers, slices := snap.slices, members, methods, residents, records := p.records.filter (own.contains ·.origin)}
+  let cache := rows.map fun row =>
+    let q := row.member.checked
+    let input := row.inputs
+    let key := if row.reused then saved[input.decl.name]!.key else .fresh (Thunk.mk fun _ => logical input)
+    (q.decl.name, (⟨⟨q.unwind,q.occupied,q.implicitForgets⟩,key⟩ : Previous))
+  let dependencies := rows.map fun row =>
+    (row.member.checked.decl.name, {
+      calls := row.inputs.calls.map (·.1.name)
+      records := row.inputs.records.map (·.name) : MemberReads})
+  let (reads, applications, overrides) ← reads p members
+  return {
+    image, cache, dependencies, reads, applications, overrides, checked := (rows.filter (!·.reused)).map (·.member.signature.name),
+    reused := (rows.filter (·.reused)).map (·.member.signature.name)}
 
 def link (units : List Unit) : Result Checked := do
   let units := [← coalesce units]

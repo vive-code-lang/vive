@@ -30,18 +30,68 @@ def string_kind(word):
     return 'quoted'
 
 
-def scan(pattern, text, skip):
-    result = []
+def pieces(pattern, text):
     at = 0
     while at < len(text):
         match = pattern.match(text, at)
         if not match:
             raise ValueError(f'unrecognized token at offset {at}: {text[at:at+24]!r}')
-        word = match.group()
+        yield at, match.group()
         at = match.end()
-        if not skip(word):
-            result.append(word)
-    return result
+
+
+def scan(pattern, text, skip):
+    return [word for _, word in pieces(pattern, text) if not skip(word)]
+
+
+def table_start(tokens, index):
+    line, indent, (_, word) = tokens[index]
+    if word != 'static':
+        return False
+    head = [t[2][1] for t in tokens[index:index+5]]
+    if len(head) < 3 or head[1] != 'for':
+        return False
+    source = index + 4
+    if head[2] == '(':
+        close = index + 3
+        while close < len(tokens) and tokens[close][2][1] != ')':
+            close += 1
+        source = close + 2
+    if source >= len(tokens) or tokens[source][2][1] != '[':
+        return False
+    if indent:
+        return True
+    while index + 1 < len(tokens) and tokens[index + 1][0] == line:
+        index += 1
+    return tokens[index][2][1] == '['
+
+
+def layout(tokens):
+    words, levels = [], [0]
+    table = False
+    for index, (line, indent, token) in enumerate(tokens):
+        if not index or line != tokens[index-1][0]:
+            # Table items can cross physical lines. The two bracket
+            # boundaries determine whether a final comma is possible.
+            if index and (not table or words[-1][1] == '[' or token[1] == ']'):
+                words.append(('NEWLINE', ''))
+            if not table:
+                if indent > levels[-1]:
+                    levels.append(indent)
+                    words.append(('INDENT', ''))
+                while indent < levels[-1]:
+                    levels.pop()
+                    words.append(('DEDENT', ''))
+                if levels[-1] != indent:
+                    raise ValueError('inconsistent indentation')
+                table = table_start(tokens, index)
+        words.append(token)
+        if token[1] == ']':
+            table = False
+    if tokens:
+        words.append(('NEWLINE', ''))
+    words.extend(('DEDENT', '') for level in levels[1:])
+    return words
 
 
 class Grammar:
@@ -118,13 +168,21 @@ class Grammar:
             raise ValueError(f'invalid EBNF factor: {token}')
         return token
 
-    def lex(self, source):
-        words = scan(SOURCE, source, lambda s: s.isspace() or s.startswith('#') or s.startswith('//') or s.startswith('/*'))
-        output = []
-        for word in words:
+    def located(self, source):
+        first = 0
+        for pos, word in pieces(SOURCE, source):
+            if word.isspace() or word.startswith(('#', '//', '/*')):
+                newline = word.rfind('\n')
+                if newline >= 0:
+                    first = pos + newline + 1
+                continue
+            if word == '/' and source.startswith('/*', pos):
+                raise ValueError(f'unterminated block comment at offset {pos}')
+            column = pos - first
             if word == '>>':
                 # The same spelling closes nested type arguments or shifts.
-                output.extend([('literal', '>'), ('shift-tail', '>')])
+                yield first, column, ('literal', '>')
+                yield first, column, ('shift-tail', '>')
                 continue
             if word.startswith('"'):
                 kind = string_kind(word)
@@ -136,37 +194,17 @@ class Grammar:
                 kind = 'FLOAT'
             else:
                 kind = 'literal'
-            output.append((kind, word))
-        return output
+            yield first, column, (kind, word)
+
+    def lex(self, source):
+        return [token for _, _, token in self.located(source)]
 
     def accepts(self, source):
-        """Earley recognition over EBNF expansion; returns bounded syntax evidence."""
-        if not re.search(r'^\s*(?:frame )?module\s', source, re.M):
-            words, levels = [], [0]
-            table = False
-            for line in source.splitlines():
-                row = self.lex(line)
-                if not row:
-                    continue
-                # The brackets of a literal family table delimit its rows.
-                indent = levels[-1] if table else len(line) - len(line.lstrip())
-                if indent > levels[-1]:
-                    levels.append(indent)
-                    words.append(('INDENT', ''))
-                while indent < levels[-1]:
-                    levels.pop()
-                    words.append(('DEDENT', ''))
-                if levels[-1] != indent:
-                    raise ValueError('inconsistent indentation')
-                if len(row) >= 3 and row[0][1] == 'static' and row[1][1] == 'for':
-                    table = table or row[2][1] == '(' or (len(row) >= 5 and row[4][1] == '[')
-                if table and any(text == ']' for _, text in row):
-                    table = False
-                words.extend(row)
-                words.append(('NEWLINE', ''))
-            words.extend(('DEDENT', '') for level in levels[1:])
-        else:
-            words = self.lex(source)
+        """Earley recognition over the EBNF and located tokens."""
+        tokens = list(self.located(source))
+        head = [t[2][1] for t in tokens[:2]]
+        braced = head[:1] == ['module'] or head == ['frame', 'module']
+        words = [t for _, _, t in tokens] if braced else layout(tokens)
         charts = [set() for _ in range(len(words) + 1)]
         start = ('@start', ('program',), 0, 0)
         charts[0].add(start)

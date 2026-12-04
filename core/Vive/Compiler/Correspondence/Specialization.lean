@@ -1,89 +1,44 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Origins
-import Vive.Compiler.Correspondence.Traversal
+import Vive.Compiler.Correspondence.Interpretation
 import Vive.Core.Typing.Projection
 
 namespace Vive.Compiler.Correspondence.Selection
 open Core Reference Reference.Machine
 
-/-- Rechecking can reorder nominal declarations. The named layouts,
-    field order, grants, and ownership policies must survive. -/
-abbrev Records (source placed : List Record) :=
-  (∀ r ∈ source, placed.find? (·.name == r.name) = some r) ∧
-  (∀ r ∈ placed, source.find? (·.name == r.name) = some r)
-
-theorem Records.same (h : Records source placed) (n : String) :
-    source.find? (·.name == n) = placed.find? (·.name == n) := by
-  cases s : source.find? (·.name == n) with
-  | some r =>
-    have found := h.1 r (List.mem_of_find?_eq_some s)
-    have name : r.name = n := by simpa using List.find?_some s
-    simpa only [name] using found.symm
-  | none =>
-    cases p : placed.find? (·.name == n) with
-    | none => rfl
-    | some r =>
-      have found := h.2 r (List.mem_of_find?_eq_some p)
-      have name : r.name = n := by simpa using List.find?_some p
-      simp [name,s] at found
-
-/-- The source meaning uses instantiated package members and the isolated
-    structural key library. Worker names and byte addresses are proposals. -/
-structure Validation (src : Inputs) (linked graph : Checked) (named : Names) (root : String) where
-  keys : Recipe
-  generated : recipes src.records keys.entry keys.requests = .ok keys.library
-  traversals : ∀ key ∈ keys.requests, Traversal.CheckedKey src.records graph keys key
-  meaning : Checked
-  records : Records src.records linked.records ∧ Records src.records graph.records
+/-- Validate a concrete entry with a local body. -/
+structure Validation (src : Inputs) (linked graph : Checked) (named : Names) (root : String)
+    extends Interpretation src linked graph named root where
   instance_ : instanceOf named root = some ⟨root,[]⟩
   local_ : (graph.findProc? root).any (·.decl.nativeLeaf.isNone)
-  origins : ∀ a ∈ meaning.procs, Origin ⟨src,linked,named,graph.byteData,keys⟩ a
-  forward : Alignment.Certificate meaning graph root
-  backward : Alignment.Certificate graph meaning root
 
 abbrev Validation.context (cert : Validation src linked graph named root) : Context :=
-  ⟨src,linked,named,graph.byteData,cert.keys⟩
+  cert.toInterpretation.context
 
 def validate (src : Inputs) (linked graph : Checked) (named : Names) (root : String) :
     Result (Validation src linked graph named root) := do
   if entry : (instanceOf named root == some ⟨root,[]⟩) = true ∧ (graph.findProc? root).any (·.decl.nativeLeaf.isNone) then
-    if records : Records src.records linked.records ∧ Records src.records graph.records then
-      let requests ← KeyLower.requests linked (named.map Prod.fst)
-      match generated : recipes src.records root requests with
-      | .error e => throw e
-      | .ok library =>
-        let keys := Recipe.mk root requests library
-        let valid ← Traversal.check src.records graph keys requests
-        let context := Context.mk src linked named graph.byteData keys
-        let workers ← graph.procs.mapM fun q => context.worker q.decl.name
-        let meaning : Checked := {records := src.records,procs := workers.map Subtype.val,byteData := graph.byteData}
-        have origins : ∀ a ∈ meaning.procs, Origin context a := by
-          intro a h
-          obtain ⟨b,_,rfl⟩ := List.mem_map.mp h
-          exact b.property
-        return ⟨keys,generated,valid.down,meaning,records,eq_of_beq entry.1,entry.2,origins,
-          ← Alignment.certify meaning graph root, ← Alignment.certify graph meaning root⟩
-    else throw "linked record layouts differ from the admitted declarations"
+    return ⟨← interpret src linked graph named root root,eq_of_beq entry.1,entry.2⟩
   else throw "selection requires the original concrete entry with a body"
+
+theorem validate_names (done : validate src linked graph named root = .ok cert) :
+    cert.forward.names = cert.meaning.procs.map (·.decl.name) ∧
+      cert.backward.names = graph.procs.map (·.decl.name) := by
+  unfold validate at done
+  split at done <;> try contradiction
+  obtain ⟨_,found,done⟩ := Result.bind_ok done
+  cases done
+  simpa using interpret_names found
 
 namespace Validation
 variable (cert : Validation src linked graph named root)
 
 theorem origin (hit : cert.meaning.findProc? n = some a) :
-    a.decl.name = n ∧ Origin cert.context a := by
-  rw [Checked.findProc?_eq] at hit
-  exact ⟨by simpa using List.find?_some hit,cert.origins a (List.mem_of_find?_eq_some hit)⟩
+    a.decl.name = n ∧ Origin cert.context a := cert.toInterpretation.origin hit
 
 theorem definition (inside : n ∈ cert.forward.names) (selected : instanceOf named n = some i) :
     ∃ raw a b, Original cert.context i raw a ∧ cert.meaning.findProc? n = some a ∧
-      graph.findProc? n = some b ∧ Alignment.Body cert.meaning graph cert.forward.names a b := by
-  obtain ⟨a,b,ha,hb,same⟩ := cert.forward.lookup n inside
-  obtain ⟨name,h⟩ := cert.origin ha
-  rcases h with ⟨j,raw,read⟩|⟨none,_⟩
-  · have hi : instanceOf named n = some j := name ▸ read.selected
-    cases Option.some.inj (hi.symm.trans selected)
-    exact ⟨raw,a,b,read,ha,hb,same⟩
-  · exact False.elim (by simp [name,context,selected] at none)
+      graph.findProc? n = some b ∧ Alignment.Body cert.meaning graph cert.forward.names a b :=
+  cert.toInterpretation.definition inside selected
 
 theorem package (cert : Validation (packages units) linked graph named root)
     (inside : n ∈ cert.forward.names) (selected : instanceOf named n = some i) :
@@ -170,7 +125,7 @@ theorem view (o : Original cert.context i raw a)
     (formal : (Check.slotAt raw.decl d).ty = .view edit elem)
     (changed : elem.subst (raw.decl.params.zip i.types) ≠ elem) :
     ∃ shape l r, ObjectShape.ofType src.records (elem.subst (raw.decl.params.zip i.types)) = .ok shape ∧
-      b.code[Alignment.head b j]? = some (.step (.object (.view d s x n shape.layout)) l r) ∧
+      b.code[Alignment.head b j]? = some (.step (.object (.view d s x n {placeholder with layout := shape.layout})) l r) ∧
       Alignment.Site cert.meaning graph cert.forward.names a b y l ∧
       Alignment.Site cert.meaning graph cert.forward.names a b z r := by
   obtain ⟨act,picked,sequence⟩ := o.instruction hit site.live

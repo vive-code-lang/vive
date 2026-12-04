@@ -1,36 +1,131 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Machine.Extents
-import Vive.C.Scalar.Invocation
+import Vive.C.Objects.Group.Exits
 import Vive.C.Objects.Locals.Execution
 
 namespace Vive.C.Objects.Group
 open Machine (Code Slots Vars index)
-open Scalar (Invocation Actual)
+open Views.Call (Operand)
+
+def direct (s : Scalar.Invocation) : Invocation := ⟨⟨s.symbol,s.args.map Operand.actual,s.yes,s.no⟩,none⟩
 
 inductive Statement where
   | atom (block : Machine.Block)
   | local_ (block : Locals.Block)
-  | call (site : Invocation)
-  deriving Repr
+  | call (site : Invocation) (handles : Bool := false)
+  | fault
+  deriving DecidableEq, Repr
 
-def lookup (c : Code) (pc : String) : Option Statement := do
-  let raw ← c.worker.fetch pc
-  if let some op := Locals.Parser.parse c raw then return .local_ op
-  if let some b := c.fetch pc then return .atom b
-  let (site,[]) ← Scalar.Parser.invocation raw | none
-  return .call site
+abbrev Ending (c : Code) (label : String) :=
+  ∃ raw, c.worker.fetch label = some raw ∧ c.signed ∧ (actions c raw).2 = minus ∧ Released c raw
+
+def Exits (c : Code) (pc : String) : Statement → Prop
+  | .fault => ∃ dst, (pc = dst ∨ c.fetch pc = some (.jump dst)) ∧ Ending c dst
+  | .call site true => ∃ raw dst, c.worker.fetch pc = some raw ∧ signedCall c raw = some (site,dst) ∧ Ending c dst
+  | _ => True
+
+private def inspect (c : Code) (pc : String) : Option {s // Exits c pc s} := do
+  match read : c.worker.fetch pc with
+  | none => none
+  | some raw =>
+    if let some op := Locals.Parser.parse c raw then return ⟨.local_ op,trivial⟩
+    match hit : c.fetch pc with
+    | some (.jump next) =>
+      if starts : aborts c next then return ⟨.fault,next,.inr hit,abort_path starts⟩
+      return ⟨.atom (.jump next),trivial⟩
+    | some b => return ⟨.atom b,trivial⟩
+    | none =>
+      if end_ : negative c raw then return ⟨.fault,pc,.inl rfl,raw,read,negative_path end_⟩
+      match parsed : guarded c raw with
+      | some site =>
+        return ⟨.call site true,by
+          obtain ⟨bad,exit_,guarded_,path⟩ := handler parsed
+          exact ⟨raw,bad,read,guarded_,exit_,path⟩⟩
+      | none =>
+        if let some next := dispose c raw then return ⟨.atom (.jump next),trivial⟩
+        let (site,[]) ← Views.Call.Parser.call raw | none
+        return ⟨.call site,trivial⟩
+
+def lookup (c : Code) (pc : String) := (inspect c pc).map Subtype.val
+
+inductive AtomicRow (w : Code) : Option Scalar.Tokens → Option (Option Machine.Block) → Prop where
+  | absent : AtomicRow w none none
+  | parsed (plain : Locals.Parser.parse w ts = none) (normal : negative w ts = false) :
+      AtomicRow w (some ts) (some (some b))
+
+theorem lookup_atom {w : Code} (rows : ∀ l, AtomicRow w (w.worker.fetch l) (w.blocks.lookup l)) (l : String) :
+    lookup w l = (w.fetch l).map .atom := by
+  have normal (l : String) : aborts w l = false := by
+    have row := rows l
+    unfold aborts
+    generalize w.worker.fetch l = x at *
+    generalize w.blocks.lookup l = y at row
+    cases row <;> simp_all
+  have row := rows l
+  unfold lookup inspect
+  split
+  · rename_i h
+    rw [h] at row
+    unfold Machine.Code.fetch
+    generalize w.blocks.lookup l = y at *
+    cases row; rfl
+  · rename_i ts h
+    rw [h] at row
+    generalize b : w.blocks.lookup l = y at row
+    cases row with
+    | parsed plain _ =>
+      simp only [plain]
+      have found : (w.fetch l).isSome := by simp [Machine.Code.fetch,b]
+      split <;> simp_all
+
+/-- The actual negative branch in a signed call and the final
+    return statement are both present in the parsed worker. All
+    cleanup on that path terminates with the same heap. -/
+theorem exits (found : lookup c pc = some stmt) : Exits c pc stmt := by
+  obtain ⟨s,_,rfl⟩ := Option.map_eq_some'.mp found
+  exact s.property
 
 structure Route where
   slot : Nat
   pointer : Bool
+  window : Option Views.Call.Window := none
   deriving DecidableEq, Repr
 
-def bindActual (vs : Vars) (actual : Actual) (formal : Variable) : Option Route := do
-  let i ← index vs actual.place
-  let v ← vs[i]?
-  guard (actual.pointer == formal.pointer && v.ty == formal.ty)
-  guard (!actual.pointer || formal.constant || !v.constant)
-  return ⟨i,actual.pointer⟩
+/-- Location in the original frame. A pointer to a compound
+    literal refers to a distinct temporary for this invocation. -/
+def parent : Operand → Scalar.Actual
+  | .actual a => a
+  | .copy p | .borrow _ p => ⟨p,false⟩
+  | .child _ _ w => ⟨w.parent,false⟩
+
+private def compatible (actual formal : Variable) : Operand → Bool
+  | .actual arg => arg.pointer == formal.pointer && actual.ty == formal.ty &&
+      (!arg.pointer || formal.constant || !actual.constant)
+  | .copy _ => formal.pointer && formal.ty == "uint64_t" && actual.ty == "uint64_t"
+  | .borrow pointer _ => pointer == formal.pointer && formal.ty == "vv_bytes" && actual.ty == "vv_mutbytes"
+  | .child ptr edit _ => ptr == formal.pointer &&
+      (if edit then formal.ty == "vv_mutbytes" && actual.ty == "vv_mutbytes"
+       else formal.ty == "vv_bytes" && (actual.ty == "vv_bytes" || actual.ty == "vv_mutbytes"))
+
+def child : Operand → Option Views.Call.Window
+  | .child _ _ w => some w
+  | _ => none
+
+def bindActual (vs : Vars) (arg : Operand) (formal : Variable) : Option Route := do
+  let i ← index vs (parent arg).place
+  guard (compatible (← vs[i]?) formal arg)
+  return ⟨i,(parent arg).pointer,child arg⟩
+
+theorem boundWindow {vs : Vars} (h : bindActual vs a v = some r) : r.window = child a := by
+  simp [bindActual,guard,Option.bind_eq_some] at h
+  obtain ⟨_,_,_,_,_,rfl⟩ := h
+  rfl
+
+theorem bound {vs : Vars} (h : bindActual vs a v = some r) :
+    (parent a).pointer = r.pointer ∧ index vs (parent a).place = some r.slot := by
+  simp [bindActual,guard,Option.bind_eq_some] at h
+  obtain ⟨i,loc,_,_,_,rfl⟩ := h
+  exact ⟨rfl,loc⟩
 
 /-- The value/result convention is sound for distinct reference
     arguments. Pointees stored in descriptors share the byte heap. -/
@@ -40,8 +135,23 @@ def routes (vs formals : Vars) (site : Invocation) : Option (List Route) := do
   guard (decide (((rs.filter Route.pointer).map Route.slot).Nodup))
   return rs
 
-def Route.pass (s : Slots) (r : Route) := if r.pointer then s[r.slot]? else s[r.slot]?.join.map some
-def gather (s : Slots) (rs : List Route) := (rs.mapM (Route.pass s)).map List.toArray
+/-- Execute both fields of the parsed literal. A zero count leaves
+    the pointer at its parent, even at the upper window bound. -/
+def childView (d : View) (i n : UInt64) : View :=
+  ⟨d.region,if n == 0 then d.start else d.start + i,n⟩
+
+def Route.pass (vs : Vars) (s : Slots) (r : Route) : Option (Option Machine.Datum) :=
+  match r.window with
+  | none => if r.pointer then s[r.slot]? else s[r.slot]?.join.map some
+  | some w => do
+    let d ← Machine.descriptor vs s w.parent
+    let env := Machine.env vs s (fun _ => 0)
+    let i ← env.word w.start
+    let n ← env.word w.count
+    return some (.descriptor (childView d i n))
+
+def gather (vs : Vars) (s : Slots) (rs : List Route) :=
+  (rs.mapM (Route.pass vs s)).map List.toArray
 
 /-- An updated pointed-to parameter is visible again at its
     caller's physical home on either return flag. -/
@@ -50,5 +160,17 @@ def restore (s child : Slots) (rs : List Route) : Slots :=
     match rs.zipIdx.find? (fun (r,_) => r.slot == i.val && r.pointer) with
     | some (_,j) => child[j]!
     | none => s[i]
+
+/-- The C literal with the source pointer and count takes the
+    same descriptor value through a temporary, by value or address.
+    Its parameter has no writeback route to the mutable parent. -/
+theorem reborrow {vs : Vars} (h : bindActual vs (.borrow pointer p) v = some r)
+    (read : Machine.get vs s p = some (.descriptor d)) :
+    r.pass vs s = some (some (.descriptor d)) ∧ r.pointer = false := by
+  obtain ⟨ptr,idx⟩ := bound h
+  change false = r.pointer at ptr
+  change index vs p = some r.slot at idx
+  have slot : s[r.slot]?.join = some (.descriptor d) := by simpa [Machine.get,idx] using read
+  exact ⟨by simp only [Route.pass,boundWindow h,child,←ptr,Bool.false_eq_true,↓reduceIte,slot,Option.map_some'],ptr.symm⟩
 
 end Vive.C.Objects.Group

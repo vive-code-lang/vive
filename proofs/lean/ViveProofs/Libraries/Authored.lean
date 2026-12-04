@@ -1,8 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Authored.Report
+import ViveProofs.Libraries.Authored.Client.Certificate
+import ViveProofs.Libraries.Authored.Module
 import ViveProofs.Libraries.Authored.Chunks
+import ViveProofs.Libraries.Authored.ConsumingVector
 import ViveProofs.Libraries.Authored.Boxed
 import ViveProofs.Libraries.Authored.Linked
+import ViveProofs.Libraries.Authored.LinkedOwned
+import ViveProofs.Libraries.Authored.LinkedRemoval
+import ViveProofs.Libraries.Authored.LinkedSequence
+import ViveProofs.Libraries.Authored.LinkedExtract
+import ViveProofs.Libraries.Authored.LinkedTransfer
 
 /-!
 # Authored Core library contracts
@@ -26,6 +33,47 @@ words for generic parameters, declared floating widths, or explicitly
 listed method bindings. A client can choose other types with
 `Inventory.query`.
 
+For a concrete client and its imported declarations, run
+the following command.
+
+```sh
+lake env lean --run tools/CoreLibrary.lean --client ../../core/bench/slice-bound-sort/owners.vive natural_residents
+```
+
+`Inventory.inModule` focuses the public inventory on one origin
+in the admitted file closure, retaining the entire program and
+its method bindings. `Client.Root.capture` selects the original
+caller with `prepareRoots`. `Client.Root.lookup?` finds a requested
+type tuple in that selection. `Installed.ordinary` identifies the
+original module, source name and type arguments. `Installed.dispatch`
+identifies the method-table result, which may be a client-private
+implementation. `Client.Root.rows` reports imported instances by
+the recorded type tuples. `Installed.exact` shows that a method
+row also has an explicit binding for that tuple or a matching
+request in a selected named caller. `Inventory.authored` identifies
+the spelling through the importing file's name table. `Client.Root.link?` relates an instruction reader’s
+callee to its public declaration and concrete method dispatch.
+`Client.issued` recovers the certificate for the reported worker.
+`Client.Certificate.returns` establishes a finite functional
+return in the original caller’s graph for any modeled input.
+The `instanceExecution` field uses one shared interpretation of the
+client’s graph. `Client.execution_issued` supplies the instance proof
+for the particular installed binding. `Client.Installed.Instance.original`
+traces the instantiated instructions to that binding’s admitted
+implementation in the captured closure. The response equivalence
+below applies at the installed worker with the client’s own provider.
+The inventory describes workers available in that graph. Runtime
+branches determine which of them execute on a particular call.
+
+Use `certifyModule lib` to obtain all registered functional
+certificates for an entire inventory. `Requests.withTypes lib`
+accepts a function choosing one type tuple per declaration.
+`Module.instances` gives the exact requests in their original
+order. `Module.every` associates each public declaration with
+a certified row, and `CheckedRow.issued` identifies its rule in
+`lib.rules` and the ordinary selected worker from the batch.
+An unsupported model or a failed admission retains its diagnostic.
+
 An ordinary root uses the original checked program. For a generic
 instance, `prepare` adds a caller with the instantiated parameter types
 and the declaration’s two exit frames, then checks the augmented
@@ -38,10 +86,16 @@ on the selected instance.
 
 | Status | Meaning |
 | --- | --- |
-| `proved` | The rule gives its input domain, success, refusal and frame effects. `issued` obtains the actual certificate. `Certificate.executed` gives the model’s exact result and memory within `fixed + rate × units` serial Reference instructions. |
+| `proved` | The rule gives its input domain, success, refusal and frame effects. `issued` obtains the actual certificate. `Certificate.returns` proves a finite serial Reference return satisfying the model’s postcondition. A `counted` guarantee gives the exact result and memory within `fixed + rate × units` instructions via `Certificate.executed`. |
 | `open` | Selection succeeded. The inventory retains the signature and worker identity, with the independent model still open. |
 | `selectionError` | The request retains the diagnostic from checking its caller or selecting its graph. A generic method can require an implementation from the consuming package. |
 | `mismatch` | A registered model exists. Its reader could not establish the contract on the selected worker. |
+
+A `postcondition` guarantee specifies the input and a predicate on
+the ordinary exit, output slots and final memory. The proof produces
+a successful finite execution satisfying that predicate. Its report
+omits the fixed and per-unit instruction counts. `Inventory.rules`
+uses the actual declaration table for source-dependent contracts.
 
 `Authored/Catalog` contains the model registrations. Use `Rule.certify`
 with a query from `Inventory.query` to retrieve a typed certificate for a
@@ -111,6 +165,28 @@ actual input and output frames of successful boxing, a shared
 view and a transfer back to a vector, with the same items and
 capacity trimmed to length.
 
+For `list_contains`, `Membership.rule` uses the source record table
+and the selected key type. `Membership.completes` checks the
+list traversal, its link reader and the generated comparator.
+On a represented list with operands ready for the declared key
+plan, the returned bit is one exactly when some logical item
+has the query’s key stream. The caller receives its list, query
+and memory intact.
+
+For endpoint operations, `Linked.lifecycle` checks the constructor
+and the public push, pop, reserve and clear procedures at a chosen
+element type. `Lifecycle.session` follows any finite command
+history after successful construction, including refusals.
+`Command.sequence` describes its logical contents using just
+the operations, their success flags and the input values. Every
+returned arena has a managed directory with valid reciprocal links,
+a distinct free chain and a vacant unused suffix. `Lifecycle.reuse`
+proves that a push immediately after a successful pop reuses the
+same handle without allocating. `cleared` gives the exact sequence
+of disposals in front-to-back order, retaining the allocation for
+refill. Cursor insertion preserves the focused handle and can
+insert on either side or at the exhausted sentinel.
+
 For a linked list, `Linked.certify` checks the procedures in
 `core/std/linked_list.vive` at the requested element type.
 `Arena.Represents` associates a logical sequence with its resident
@@ -127,7 +203,120 @@ checks cursor creation, current-item loans, arbitrary direction
 changes and recovery of the owner. Moving past an end yields a
 persistent exhausted focus.
 
-The `specialization` field answers a compiler question. `Closed.infer`
+`Linked.mutating` selects the mutable iterator family. In each
+successful step, the visitor owns a list with one vacant slot,
+and the caller receives that slot’s former occupant. The next
+call fills the same slot. `Mutating.prefixResult` allows arbitrary
+replacement values and early close, retaining the original
+unvisited segment. `Mutating.map` proves that a complete walk
+returns the pointwise replacement of the original logical list
+in its original order, for any mix of ends. `identity` recovers
+the exact initial arena when each item is returned unchanged.
+
+For consuming iteration, call `Linked.consuming` on the inventory
+of `core/std/list_into_iter.vive`. The model unlinks each yielded
+node and places its handle at the head of the free chain.
+`Consuming.stop` gives the exact sequence of survivors and their
+retained arena. `premature` composes an unsuccessful release
+with successful recovery. `complete` transfers every original
+item exactly once and releases the empty arrays, including the
+word-owner receipt. `Arena.remove` proves that reconnecting the
+two neighboring links preserves the list representation after
+deletion at any position. `Consuming.directory` gives the entire
+free chain for a managed arena. Its head segment contains the
+transferred handles in reverse order, followed by the original
+free chain.
+
+For lazy extraction, `Linked.filter` binds the scanner and both
+ways to settle an active visit. `Filter.stop` returns the ordered
+filter-map of the processed prefix followed by the original
+untouched suffix, while the history records each removed item in
+order. `complete` identifies the final surviving sequence.
+`suspended` allows early recovery with an edited current item
+through `list_visit_close` and `list_cursor_close`.
+
+For transfers between lists, `Linked.division` checks
+`list_append` and `list_split_off`. `Append.concatenates` gives
+both surviving sequences on either exit, and `Split.parts`
+identifies the prefix and suffix on success. The selected helpers
+reserve capacity before moving items. Their instruction budgets
+are linear in the shorter input or partition. After a successful
+split, `Division.roundTrip` proves that appending the two pieces
+under the same policy succeeds and restores the original sequence
+with an empty donor and the same allocation ledger.
+
+The raw `structural_keys` workers in `Structural.registry` fold
+the key stream from any initial word, compare keys in their
+declared order, and test equality through a bit or the return
+status. An owner contributes its length followed by its words to
+the fold. Its ordering is lexicographic by contents. `Structural.agreement`
+proves that owning and borrowed comparisons return the same
+three-way code from arbitrary initial values of the result slot.
+
+For `slice_match` and `slice_search`, `Catalog.SliceSearch` uses
+the key declared by the selected element type. `Slices.Edge.Matches`
+specifies prefix and suffix agreement in the window. Stripping
+returns the exact remaining subrange on success. The binary bounds
+always lie between zero and the window length. On a sorted window,
+`Slices.Bounds.Answer.partition` identifies the insertion index,
+and `Slices.Binary.Answer.first` and `.member_iff` identify the
+first match and its presence bit.
+
+For mutable resident slices, `Catalog.ResidentSort` checks stable
+sort, unstable sort and rank selection against the declared key.
+All three preserve complete residents and confine movement to
+the requested interval. The stable sort models both scratch
+allocations and the fallback after denial. `Catalog.RowsByKey`
+checks the three vector workers over key-value pairs, including
+their stable permutation plan. `Catalog.ViewSort` checks mutable
+byte-backed records at the declared layout and stride. Its
+`IndexedSort.Outcome` accounts for unreadable elements and
+identifies when the operation succeeds. For cached keys with
+supplied methods, `Resident.Cached.certify` captures the selected
+projection and settlement workers. `Cached.Header.correct`
+uses their method contracts to establish the scratch ledger,
+projection history and settlement of the acquired keys.
+
+The `instanceExecution` field relates the requested source method
+to its selected Reference worker. For example, run the following
+command to inspect the natural-order slice sorts, including their
+exclusive workers and generated key comparisons.
+
+```sh
+lake env lean --run tools/CoreLibrary.lean ../../core/std/slice_natural_order.vive
+```
+
+`Instances.issued` retrieves the certificate for a proved row.
+In `Vive.Compiler.Correspondence.Selection.Instance`,
+`Certificate.resolves` identifies the implementation and its type
+arguments using the independently checked library’s binding table.
+`Certificate.implementation` identifies its named declaration,
+instantiated body and actual selected worker. The interpretation
+substitutes the concrete types, resolves calls, and checks the
+structural key library in isolation. Every participating worker
+comes from the admitted input or the generated key definitions.
+
+`Certificate.response_iff` gives both directions of finite invocation
+for every initial frame, memory, policy and provider. Both sides have
+the same ordinary exit, complete returned slots and post-memory.
+An explicit fault unwinds to the same memory. The provider starts and
+finishes in the same states, which may include a history of requests
+and replies. For a native entry the provider supplies the response
+directly. Termination, instruction budgets and fault text have
+separate proofs where available.
+
+The nested `namedExecution` verdict compares the original named
+procedure’s raw Reference instructions to the selected worker.
+`Instances.named_issued` gives the proof of `Named.response_iff`.
+In `lockstep` mode, `Link.Instances.Certificate.run` also equates
+serial results at each budget, including the text of an explicit
+fault. Errors agree in full when native callees retain their names.
+In `aligned` mode the interpretation accounts for control transfers
+that change the instruction count. Raw instructions that require
+type-directed lowering, such as generic key comparisons, can give
+an open nested verdict with a proved instance interpretation.
+
+The `specialization` field describes a closed formula. `Closed.infer`
 reads the named procedure from `Inventory.checked` before specialization
 and derives a candidate decision tree over its public inputs. Its leaves
 give the full output frame and ordered memory effects. Arithmetic in the

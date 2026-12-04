@@ -5,23 +5,23 @@ import ViveProofs.Renderer.Objects.Group.Reach
 
 namespace ViveProofs.Renderer.Objects.Group
 open Vive Core Reference Native ObjectC.Group
-open ObjectC.Machine (Match Store Cells Keeps)
+open ObjectC.Machine (Match InitialCells Cells Keeps)
 open C.Objects.Machine (Bases)
 open C.Objects.Group (Saved)
 variable {p : Checked} {u : C.TranslationUnit}
 section
-variable {notes : Core.Typing.Notes} {f g : Member p u} {site : C.Scalar.Invocation}
-variable {xs req : List Nat} {y n pc : Nat} (e : Edge f g req site xs y n)
+variable {notes : Core.Typing.Notes} {f g : Member p u} {site : C.Objects.Group.Invocation}
+variable {xs req : List Nat} {ws : List CallWindow} {y n pc : Nat} (e : Edge f g req site xs ws y n)
 
-abbrev invocation (_e : Edge f g req site xs y n) (pc : Nat) :=
-  f.proc.code[pc]? = some (.step (.call g.key.1 [] xs []) y n)
+abbrev invocation (_e : Edge f g req site xs ws y n) (pc : Nat) :=
+  f.proc.code[pc]? = some (.step (.call g.key.1 [] xs ws) y n)
 
-def parent (_e : Edge f g req site xs y n) (pc : Nat) (s : Slots) (parents : List (Nat × ByteView)) : Machine.Continuation :=
+def parent (_e : Edge f g req site xs ws y n) (pc : Nat) (s : Slots) (parents : List (Nat × ByteView)) : Machine.Continuation :=
   ⟨⟨f.proc,pc,moveArgs s xs⟩,xs,parents,y,n⟩
 
-def saved (e : Edge f g req site xs y n) (c : Cells) : Saved := ⟨f.worker,c,e.plan.map route,site⟩
+def saved (e : Edge f g req site xs ws y n) (c : Cells) : Saved := ⟨f.worker,c,e.destinations,site,g.worker.signed⟩
 
-def child (e : Edge f g req site xs y n) (s : Slots) := entrySlots g.proc (Transfers.enter s e.plan)
+def child (e : Edge f g req site xs ws y n) (s : Slots) := entrySlots g.proc (Transfers.enter s e.plan)
 
 end
 
@@ -32,6 +32,7 @@ structure Current (im : Image p root sym u) (notes : Core.Typing.Notes) (policy 
   history : Reference.History p policy f.proc start pc s
   store : Match (im.context f) base m s c
   frozen : ObjectC.Locals.Frozen (im.context f) c (outer.map Saved.slots) (guards f.anchors pc)
+  fields : ObjectC.Partition.Ready (im.context f) (ObjectC.Partition.phase f.aliases pc) s c
 
 /-- A suspended invocation retains its live storage with respect to
     the *current* heap. Its values may describe byte ranges edited by
@@ -39,9 +40,9 @@ structure Current (im : Image p root sym u) (notes : Core.Typing.Notes) (policy 
 inductive Stack (im : Image p root sym u) (notes : Core.Typing.Notes) (policy : RunPolicy) (base : Bases) (m : Memory) :
     Member p u → Slots → List Machine.Continuation → List Saved → Prop where
   | root : Stack im notes policy base m im.top start [] []
-  | push (e : Edge f g (alignments im.all) inv xs y n) (at_ : invocation e pc) (permitted : e.permits pc)
+  | push (e : Edge f g (alignments im.all) inv xs ws y n) (at_ : invocation e pc) (permitted : e.permits pc)
       (before : Current im notes policy base m f start pc s c ls)
-      (open_ : prepareCall s xs [] = .ok (some (Transfers.enter s e.plan,parents)))
+      (open_ : prepareCall s xs ws = .ok (some (Transfers.enter s e.plan,parents)))
       (prev : Stack im notes policy base m f start ks ls) :
       Stack im notes policy base m g (child e s) (parent e pc s parents :: ks) (saved e c :: ls)
 
@@ -49,6 +50,7 @@ inductive Together (im : Image p root sym u) (notes : Core.Typing.Notes) (policy
     Machine.Next → C.Objects.Group.Next → Prop where
   | active (cur : Current im notes policy base m f start pc s c ls) (saved : Stack im notes policy base m f start ks ls) :
       Together im notes policy base (.next ⟨f.proc,pc,s⟩ ks m) (.go f.worker ⟨C.label pc,c,m.regions⟩ ls)
+  | fault (status : im.top.worker.signed) : Together im notes policy base (.stop (.fault diagnostic) m) (.fault c m.regions)
   | done (typed : Typed.Parameters p.records im.proc.decl (im.proc.decl.liveOnExit flag) s)
       (st : Match im.scope base m s c) :
       Together im notes policy base (.stop (.returned flag s) m) (.returned flag c m.regions)
@@ -58,12 +60,16 @@ theorem Stack.after (st : Stack im notes policy base m f start ks ls) (valid : K
   induction st with
   | root => exact .root
   | push e site permit cur prep older ih =>
-    exact .push e site permit ⟨cur.member,cur.typed,cur.history,valid cur.store,cur.frozen⟩ prep ih
+    exact .push e site permit ⟨cur.member,cur.typed,cur.history,valid cur.store,cur.frozen,cur.fields⟩ prep ih
 
-theorem frame (g : Member p u) (st : Store g.worker.worker.params.length (g.scope req) base m args c) :
+theorem frame (g : Member p u) (st : InitialCells g.worker.worker.params.length (g.scope req) base m args c) :
     Match (g.scope req) base m (entrySlots g.proc args) (c ++ Array.replicate g.worker.worker.locals.length none) := by
-  have out := st.enter g.layout.2.2.1
-  rw [←List.length_append] at out
-  exact out
+  exact st.frame g.layout rfl (by simp [Member.scope,ObjectC.Machine.scope])
+
+theorem freshFields (g : Member p u) (st : InitialCells g.worker.worker.params.length (g.scope req) base m args c) :
+    ObjectC.Partition.Ready (g.scope req) (ObjectC.Partition.phase g.aliases 0) (entrySlots g.proc args) cells := by
+  apply ObjectC.Partition.initial g.layout.2.2.1
+  rw [st.width]
+  simp [Member.scope,ObjectC.Machine.scope,C.Scalar.Worker.vars]
 
 end ViveProofs.Renderer.Objects.Group

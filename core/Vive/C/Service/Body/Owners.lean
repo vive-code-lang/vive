@@ -14,22 +14,31 @@ descriptor keeps its allocation identity across transfers.
 namespace Vive.C.Service.Body
 open Mapped.Owners (Operation)
 
-def drop (w : World) (f : Frame) (i : Nat) : Option World := do
-  let .owner where_ ← get w f i | none
-  let some addr := where_ | return w
-  let b ← w.heap[addr]?.join
-  let released := b.stamp.elim w.released w.released.push
-  set {w with heap := w.heap.set! addr none,released} f i (.owner none)
+def dispose (w : World) (h : Handle) : Option (World × Handle) := do
+  let released := h.stamp.elim w.released w.released.push
+  let heap ← match h.ptr with
+    | none => some w.heap
+    | some i => do
+      guard (w.heap[i]?.join.isSome)
+      some (w.heap.set! i none)
+  return ({w with heap,released},{h with ptr := none,count := 0})
 
-private def insert (w : World) (f : Frame) (dst : Nat) (b : Buffer) :=
-  set {w with heap := w.heap.push (some b)} f dst (.owner (some w.heap.size))
+def drop (w : World) (f : Frame) (i : Nat) : Option World := do
+  let .owner h ← get w f i | none
+  let (w,h) ← dispose w h
+  set w f i (.owner h)
+
+private def insert (w : World) (f : Frame) (dst : Nat) (b : Buffer) (stamp : Option Tag) :=
+  if b.count == 0 then set w f dst (.owner {stamp}) else
+  set {w with heap := w.heap.push (some b)} f dst (.owner ⟨some w.heap.size,b.count,stamp⟩)
 
 private def grow (w : World) (f : Frame) (dst count : Nat) : Option World := do
   let b ← buffer w f dst
   if count ≤ b.count then return w
-  let .owner ptr ← get w f dst | none
-  let old := ptr.elim w.heap (fun addr => w.heap.set! addr none)
-  insert {w with heap := old} f dst {b with count,initial := fun i => if i < b.count then b.initial i else some 0}
+  let .owner h ← get w f dst | none
+  let old := h.ptr.elim w.heap (fun addr => w.heap.set! addr none)
+  let initial (i : Fin count) := if h : i.val < b.count then b.initial ⟨i.val,h⟩ else some 0
+  insert {w with heap := old} f dst {b with count,initial} h.stamp
 
 private def fresh (kind : Allocation) (f : Frame) (w : World) (count : Nat) : Option Buffer :=
   match kind with
@@ -37,7 +46,7 @@ private def fresh (kind : Allocation) (f : Frame) (w : World) (count : Nat) : Op
   | .fresh flavor segments => do
     guard (segments.all (fun (p,n) => p+n ≤ count))
     let zeroed := fun i => flavor == .zeroed || segments.any (fun (p,n) => p ≤ i && i < p+n)
-    return {count,initial := fun i => if zeroed i then some 0 else none}
+    return {count,initial := fun i => if zeroed i.val then some 0 else none}
   | .values xs => do
     guard (xs.length == count)
     let values ← xs.mapM (eval f w)
@@ -51,7 +60,8 @@ private def perform (a : Active) (i dest : Nat) (size : UInt64) (kind : Allocati
   if kind == .grow then return a.jump (← grow w f dest size.toNat) yes
   if row.next.toNat == 2^64-1 then return a.jump w no
   let b ← fresh kind f w size.toNat
-  let allocated ← insert w f dest {b with stamp := some (row.bank,row.next)}
+  let stamp := if f.fn.catalog.observed then some (row.bank,row.next) else none
+  let allocated ← insert w f dest b stamp
   let issued ← setBank allocated f i {row with next := row.next+1}
   return a.jump issued yes
 
@@ -76,7 +86,7 @@ def access (a : Active) : Operation → Option Status
     let w ← storeBuffer a.world a.frame src {b with words := b.words.insert i.toNat x}
     return a.jump w next
   | .drop dst next => do return a.jump (← drop a.world a.frame dst) next
-  | .allocate .. => none
+  | .allocate .. | .fromWords .. => none
 
 /-- An overlapping memmove reads the complete pre-copy source.
 The disjoint memcpy requires separate byte ranges. -/
@@ -92,8 +102,8 @@ def Copy.run (a : Active) (op : Copy) (yes no : String) : Option Status := do
   if n == 0 then return a.jump w yes
   let .owner d ← get w f op.dst | none
   let .owner s ← get w f op.src | none
-  guard (!op.disjoint || d != s || i+n ≤ j || j+n ≤ i)
+  guard (!op.disjoint || d.ptr != s.ptr || i+n ≤ j || j+n ≤ i)
   let initial := fun p => if i ≤ p && p < i+n then src.get (p-i+j) else dst.get p
-  return a.jump (← storeBuffer w f op.dst {dst with initial,words := {}}) yes
+  return a.jump (← storeBuffer w f op.dst {dst with initial := fun p => initial p.val,words := {}}) yes
 
 end Vive.C.Service.Body

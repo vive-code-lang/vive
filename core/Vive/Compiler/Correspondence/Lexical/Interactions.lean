@@ -16,10 +16,10 @@ structure Interaction (w : Worker) (pc : Nat) (s : State) (key : Request) (ts : 
   modes : List (Option Row)
   next : Option Row → Node
   issue : ∀ {σ α : Type} {oracle : Provider.Oracle σ} {k : Option Packet → Computation α}
-    {meaning p policy calls v slots world post cost},
-    Agreement w.imports p policy oracle calls meaning (Valuation.roots v) → s.Valid v slots w.proc.decl.slots.length →
-    (∀ {out x y}, receipt w.proc modes next v out x y → Follows (activation p policy oracle calls) meaning (k out) x y post (cost-1)) →
-    Follows (activation p policy oracle calls) meaning (.ask key (ts.eval v) k)
+    {meaning p policy calls v slots world post cost} {probe : SmallStep.Probe σ},
+    Agreement w.imports p policy oracle calls meaning (Valuation.roots v) probe → s.Valid v slots w.proc.decl.slots.length →
+    (∀ {out x y}, receipt w.proc modes next v out x y → Follows (activation p policy oracle calls) meaning (w.imports.Allows (Valuation.roots v)) probe.focus (k out) x y post (cost-1)) →
+    Follows (activation p policy oracle calls) meaning (w.imports.Allows (Valuation.roots v)) probe.focus (.ask key (ts.eval v) k)
       world ((Site.here pc).pack w.proc slots world) post cost
 
 end Vive.Compiler.Correspondence.Lexical
