@@ -90,6 +90,16 @@ run_cmd do
   let catalog ← IO.ofExcept (ViveProofs.Expressions.Resources.check (input.read "run") (input.prepare.map Prod.fst) "run" "run")
   let proof ← IO.ofExcept (Models.verified catalog.verified)
   unless proof.inputs.any (·.model == Models.mapModel) do throwError "missing map representation"
+  -- Doubling requires both a positive starting point and a guard against wrapping.
+  let doubling := method.withCode #[.step (.set 0 (.lit 1)) 1 1,
+    .step (.cmp .le (.reg 0) (.lit 0x7fffffffffffffff)) 2 3,
+    .step (.bin .add 0 (.reg 0) (.reg 0)) 1 1,.ret true]
+  let decideLoop := loops ranked (supplied body.suppliers)
+  let _ ← IO.ofExcept (decideLoop doubling)
+  let zeroStart := doubling.withCode (doubling.code.set! 0 (.step (.set 0 (.lit 0)) 1 1))
+  if (decideLoop zeroStart).isOk then throwError "accepted a repeated zero"
+  let wraps := doubling.withCode (doubling.code.set! 1 (.jump 2))
+  if (decideLoop wraps).isOk then throwError "accepted an unguarded wrapping double"
   -- Re-entering the same source phase with identical bindings has no descent.
   let cyclic : Marked.Protocol := .enter ⟨[.literal 1],[]⟩ fun _ => .again [⟨0,.input 0⟩]
   let loop := {src.program with source := fun _ => none,operations := fun _ => some cyclic}
