@@ -473,7 +473,7 @@ An optional trailing `lookup read_color` declares `fn read_color name:bytes -> t
 
 ### Attach columns to a code family
 
-Under `columns`, each data row gives a name and one value per attribute. The row’s tag is its zero-based position. Put a sparse wire identifier in a numeric column. For example, with the `Event` declaration above, `Action::Begin` is 0 and `Action_event[Action::Begin]` is 32.
+Under `columns`, each data row gives a name and one value per varying attribute. The row’s tag is its zero-based position. Put a sparse wire identifier in a numeric column. For example, with the `Event` declaration above, `Action::Begin` is 0 and `Action_event[Action::Begin]` is 32.
 
 ```text
 codes Action c VIVE_CODES_ACTION lookup action
@@ -488,6 +488,8 @@ fn event_for name:bytes -> code:word
 ```
 
 Column names are distinct identifiers. An unsigned column may name a visible code family after its width, as in `event:u8<Event>`. Every cell in that column must be a bare member of `Event`. The usual import rules apply. Without the annotation, a cell accepts a word literal or a qualified member such as `Event::Start`. Both forms check the value against the declared `u8`, `u16`, `u32` or `u64` width and emit the same numeric attribute.
+
+A column can specify its value once for every row, as in `event:u8<Event> = Start` or `cost:u16=40`. Omit that cell from each row. When every column is constant, each row contains just a member name. The compiler restores these values in schema order before checking types, resolving names or selecting a lookup key. In braced declarations, leave a space between `>` and `=`.
 
 Each unsigned column generates a `Family_column` table in source row order. The procedure `event_for` returns 255 on `"End"` and refuses on an unknown name. A `bytes` column takes a [physical byte literal](#s-lex-001), including embedded zero and hexadecimal escapes. The exported header records its exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. [C++ example](../../core/design/packages.md#attach-attributes-to-named-codes)
 

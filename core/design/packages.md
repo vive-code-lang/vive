@@ -280,6 +280,12 @@ values as their IEEE bit words, and byte values as quoted literals. Use
 `text` where a quoted byte literal is accepted, such as a call argument.
 The same bindings work through an imported package header.
 
+To repeat a value in every row, write it once in the schema. For
+example, `columns event:u8<Event> = Start cost:u16 label:bytes`
+takes rows such as `Begin 40 "begin stream"`. Each row includes
+`Event::Start` in the same position in the indexed table, static loop,
+C macro and package header.
+
 The optional `by label` selects a single `bytes` column for lookup.
 Here `action` matches `"begin stream"` and `"end stream"`. Omit `by label`
 to match `"Begin"` and `"End"`. Selected keys must be nonempty and distinct
