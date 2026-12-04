@@ -31,6 +31,16 @@ run_cmd
     throwError "accepted a speculative group that would skip a stopping byte"
 
 run_cmd
+  let source ← Vive.Compiler.load "../../core/bench/optimizer/byte-loops/loops.vive"
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) source "sum_range" (profile := some true))
+  let u := hot.product.unit
+  -- The original batch of maximal bytes exactly fills its uint32_t
+  -- accumulator. The next lane would discard a carry on assignment.
+  let wrong := u.definitions.map (·.replace "UINT64_C(16843009)" "UINT64_C(16843010)")
+  if (Native.ViewC.Group.readGroup hot.graph "sum_range" hot.header.wrapper.target {u with definitions := wrong}).isOk then
+    throwError "accepted a partial byte sum that could lose the high bit"
+
+run_cmd
   -- The post-test permits one last two-byte read across the
   -- nominal stop. Its second span must cover the extra byte.
   let source ← Vive.Compiler.load "../../core/tests/integration/ordered_loops/transfers.vive"
