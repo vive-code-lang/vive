@@ -20,11 +20,14 @@ def nominalIdentities (records : List Record) : Ty → List String
   | _ => []
 termination_by t => sizeOf t
 
+abbrev workerPrefix := "vive_pkg_"
+
 /-- Keep the source spelling as the ABI label for ordinary type names.
     Constructor tags and argument separators have distinct encodings
     when a programmatic declaration uses them as a nominal name. -/
 def literalTag (name : String) : Bool :=
   !reservedTypeName name && name != "slice.str" && !name.isEmpty && !name.startsWith "!" &&
+    !name.startsWith workerPrefix &&
     name.all fun c => !c.isWhitespace && c != ',' && c != '<' && c != '>'
 
 def symbolEscape (tag : Char) (s : String) := "!".push tag ++ Identifier.component s
@@ -45,7 +48,7 @@ def typeComponents (records : List Record) (t : Ty) := typeLabel t :: nominalIde
 
 def workerSymbol (records : List Record) (p : CheckedProc) (i : ProcInstance) (providers : List String := []) :=
   let types := i.types.flatMap (typeComponents records)
-  "vive_pkg_" ++ String.join ((p.decl.linkageOrigin.getD p.decl.origin :: i.name :: (types ++ providers)).map Vive.Identifier.component)
+  workerPrefix ++ String.join ((p.decl.linkageOrigin.getD p.decl.origin :: i.name :: (types ++ providers)).map Vive.Identifier.component)
 
 /-- Direct method bindings and selected callees of a typed worker. -/
 def providerSite (p : Checked) (procedures : Std.HashMap String CheckedProc)

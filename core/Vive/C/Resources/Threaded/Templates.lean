@@ -27,9 +27,9 @@ def Mode.step (m : Mode) (id : Nat) :=
   label id "next" ++ ":" ++ skip ++ "if (!" ++ i ++ ") goto " ++ label id "finish" ++
     "; index = --" ++ i ++ "; phase = 0;"
 
-def Mode.restore (m : Mode) (elem : String) (field : Nat) :=
-  "index = " ++ m.count ++ "; base = ((" ++ elem ++ " *)((unsigned char *)child - offsetof(" ++
-    elem ++ ", f" ++ toString field ++ "))) - index;"
+def Mode.restore (m : Mode) (elem : String) (path : Path) :=
+  let addr := if path.isEmpty then "child" else "((unsigned char *)child - offsetof(" ++ elem ++ ", " ++ path.render ++ "))"
+  "index = " ++ m.count ++ "; base = ((" ++ elem ++ " *)" ++ addr ++ ") - index;"
 
 def Mode.leave (m : Mode) (id : Nat) :=
   let data := m.field "data"

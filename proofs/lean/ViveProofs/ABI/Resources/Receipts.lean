@@ -63,6 +63,8 @@ private theorem reservation (view : View d data xs v)
 theorem RepresentsIn.inventory (h : RepresentsIn family depth t x v) : Destruction.Holds v (inventory x.trace) := by
   induction h with
   | link _ _ ih => exact ih
+  | @atom v _ _ data ok =>
+    cases v <;> first | exact .node _ [] rfl (by simp) | contradiction
   | word => exact .node _ [] rfl (by simp)
   | @owner level id xs _ =>
     have leaf := Destruction.Holds.node (.owner id xs) [] rfl (by simp)

@@ -161,6 +161,7 @@ structure Image (p : Checked) (name symbol : String) (unit : C.TranslationUnit) 
   direct : top.gates = []
   choices : ∀ f ∈ all, Dispatches all f
   aliases : ∀ f ∈ all, C.Views.Loans.declared unit.declarations f.worker
+  separation : Transfers.Separation.Certificate p name (copyPairs all)
   helpers : ∀ f ∈ all, C.Scalar.WordHelper.Linked unit.declarations f.worker.helpers
   proofs : ∀ f ∈ all, ∀ loc ∈ locations f, PointWith rule cfg all f loc
 
@@ -178,7 +179,8 @@ def group (cfg : Fields p name) (symbol : String) (unit : C.TranslationUnit)
       procedure read cfg all f plan) all
     if links : (∀ f ∈ all, C.Views.Loans.declared unit.declarations f.worker) ∧
         (∀ f ∈ all, C.Scalar.WordHelper.Linked unit.declarations f.worker.helpers) then
-      return ⟨all,top,List.mem_of_find?_eq_some found,congrArg Prod.fst key,congrArg Prod.snd key,choices.down,links.1,links.2,rules.down⟩
+      let separation ← Transfers.Separation.inspect p name (copyPairs all)
+      return ⟨all,top,List.mem_of_find?_eq_some found,congrArg Prod.fst key,congrArg Prod.snd key,choices.down,links.1,separation,links.2,rules.down⟩
     throw "missing or unproved C word helper"
 
 def inspect (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : Result (Image p name symbol unit) := do
@@ -196,6 +198,9 @@ def readGroup (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : 
 variable {unit : C.TranslationUnit} {cfg : Fields p name} {rule : ExternalRule p unit.definitions} (im : Image p name symbol unit cfg rule)
 
 abbrev Image.proc := im.top.proc
+
+def Image.ranges (s : Reference.Slots) := Transfers.Separation.Accounts im.separation.claims im.proc (Reference.entrySlots im.proc s)
+
 abbrev Image.definition := im.top.definition
 
 theorem Image.found : p.findProc? name = some im.proc := by simpa [im.key] using im.top.found

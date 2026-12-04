@@ -6,6 +6,7 @@ import Vive.Compiler.Correspondence.Framed.Indexed.CellSyntax
 import Vive.Compiler.Correspondence.Framed.Conditions
 import Vive.Compiler.Correspondence.Framed.Membership.Syntax
 import Vive.Compiler.Correspondence.Framed.RangeSyntax
+import Vive.Compiler.Correspondence.Framed.Repeat.Syntax
 import Vive.Compiler.Correspondence.Framed.ReturnSyntax
 
 /-! Interpret a framed body as named actions and symbolic continuations.
@@ -33,6 +34,7 @@ def Command.instruction : Command → Source.Instruction
 structure Program where
   origin : FrameOrigin := .authored
   scopePath : List Nat := []
+  repeats : Array Repeat.Plan := #[]
   ranges : Array RangeSite := #[]
   exits : Array ReturnSite := #[]
   calls : Array InvocationPlan := #[]

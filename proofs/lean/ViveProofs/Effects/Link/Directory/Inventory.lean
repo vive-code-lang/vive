@@ -16,7 +16,7 @@ def values (g : ModuleGraph) (u : UnitSource) : Group :=
 
 def catalogue (g : ModuleGraph) := g.modules.toList.map (values g)
 
-private theorem filters {f : α → Option γ} {v : β → Option γ} {r : α → β → Prop} {xs : Array α} {ys : Array β}
+theorem filters {f : α → Option γ} {v : β → Option γ} {r : α → β → Prop} {xs : Array α} {ys : Array β}
     (pairs : Paired r xs ys) (eq : ∀ a b, r a b → v b = f a) : ys.toList.filterMap v = xs.toList.filterMap f := by
   have keys := pairs.map_eq (fun a b h => (eq a b h).symm)
   have shape := congrArg (fun x : Array (Option γ) => x.toList.filterMap id) keys

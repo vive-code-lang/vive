@@ -12,6 +12,13 @@ structure Job where
   output : Descriptor
   count : UInt64
 
+/-- The memcpy contract is defined only on separate byte ranges. -/
+def Job.disjoint (j : Job) :=
+  match j.input.data,j.output.data with
+  | some a,some b => a.region ≠ b.region ∨ a.offset+j.count.toNat ≤ b.offset ∨ b.offset+j.count.toNat ≤ a.offset
+  | _,_ => True
+instance : Decidable (Job.disjoint j) := by unfold Job.disjoint; split <;> infer_instance
+
 structure Payload where
   heap : Heap
   last : Option UInt8

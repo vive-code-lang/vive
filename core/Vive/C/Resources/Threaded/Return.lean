@@ -34,7 +34,7 @@ theorem Resident.finished (r : Resident) (s : Storage) :
 
 def visit (g : Geometry) (stage : Loop) (parents : Address → Option Resident)
     (parent base : Address) (index : Nat) (site : Site) (payload : Storage) :=
-  let child := member g base site.elem index site.field
+  let child := member g base site.elem index site.path
   let entered := Resident.enter stage.mode payload (some parent) site.ticket
   let left := (entered.pick 0).leave child
   resume g parents stage.dispatch site left

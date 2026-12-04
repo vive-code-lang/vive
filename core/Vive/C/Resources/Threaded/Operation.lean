@@ -21,17 +21,12 @@ def resumeID (key : String) := do
   guard (key = returnTo n)
   return n
 
-private def location : Tokens → Option (String × String × Tokens)
+private def field : Tokens → Option (String × Path × Tokens)
   | .name name :: ts => do
-    let .name key :: ts ← consume "*)base)[index]." ts | none
-    return (name,key,ts)
+    let ts ← consume "*)base)[index]" ts
+    let (key,rest) := Path.read ts
+    return (name,key,rest)
   | _ => none
-
-private def field (ts : Tokens) := do
-  let (elem,id,ts) ← location ts
-  let i ← (id.drop 1).toNat?
-  guard (id = "f" ++ toString i)
-  return (elem,i,ts)
 
 private def ordinary : Tokens → Option (Act × Tokens)
   | .name name :: ts => do
@@ -51,10 +46,11 @@ private def enter (m : Mode) (ts : Tokens) : Option (Act × Tokens) := do
 def act (m : Mode) (ts : Tokens) := enter m ts <|> ordinary ts
 
 private def arm (m : Mode) (ts : Tokens) : Option (Clause × Tokens) := do
-  let (elem,"tag",ts) ← location (← consume "if (((" ts) | none
+  let (elem,path,ts) ← field (← consume "if (((" ts)
+  let ts ← consume ".tag" ts
   let .symbol "==" :: .number tag :: .symbol ")" :: .symbol "{" :: ts := ts | none
   let (parts,ts) := Destructors.actions (act m) ts.length ts
-  return (.tagged elem tag parts,← consume "}" ts)
+  return (.tagged elem path tag parts,← consume "}" ts)
 
 def clause (m : Mode) (ts : Tokens) :=
   arm m ts <|> (act m ts).map (fun (a,rest) => (Clause.plain a,rest))

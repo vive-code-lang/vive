@@ -10,7 +10,16 @@ namespace Vive.Core.Native.Resources
 open Vive.C.Resources (Shape Shapes Registry)
 
 private def store (kind : C.Resources.Kind) (name : String) (elem : Shape) :=
-  Shape.store kind name (decide (elem ≠ .word)) elem
+  let visited := match elem with | .word | .atom _ => false | _ => true
+  Shape.store kind name visited elem
+
+private def leaf (ctype : Ty → String) (ty : Ty) : Option Shape :=
+  match ty with
+  | .word => some .word
+  | .owner => some .owner
+  | .boolean | .octet | .integer _ | .fp _ | .span | .bytes | .mutbytes | .view .. | .ref _ | .slice _ =>
+    some (.atom (ctype ty))
+  | _ => none
 
 def record (rs : List Record) (name : String) (args : List Ty) (get : Nat → Ty → Option Shape) : Option Shape := do
   let d ← rs.find? (·.name == name)
@@ -22,19 +31,15 @@ def record (rs : List Record) (name : String) (args : List Ty) (get : Nat → Ty
     return .tagged (.ofList arms)
 
 private def component (rs : List Record) (ctype : Ty → String) (next : Ty → Option Shape) : Ty → Option Shape
-  | .word => some .word
-  | .owner => some .owner
   | .array n elem => (next elem).map (.array n)
   | .buf elem => (next elem).map (store .buffer (ctype elem))
   | .slots elem => (next elem).map (store .slots (ctype elem))
   | .compact elem => (next elem).map (store .compact (ctype elem))
   | .named name args => record rs name args (fun _ => next)
-  | _ => none
+  | t => leaf ctype t
 
 def describeWith (rs : List Record) (ctype : Ty → String) (links : Ty → Option Nat) : Nat → Ty → Option Shape
-  | 0,.word => some .word
-  | 0,.owner => some .owner
-  | 0,_ => none
+  | 0,t => leaf ctype t
   | n+1,t =>
     if let some id := links t then some (.link id (ctype t))
     else component rs ctype (describeWith rs ctype links n) t

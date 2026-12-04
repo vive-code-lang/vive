@@ -26,7 +26,7 @@ def Parent.root : Parent :=
 
 def incoming (g : Geometry) (root : Address) (ctx : Parent) : Option Site → Return
   | none => ⟨root,none,0⟩
-  | some at_ => ⟨member g ctx.base at_.elem ctx.index at_.field,some ctx.addr,at_.ticket⟩
+  | some at_ => ⟨member g ctx.base at_.elem ctx.index at_.path,some ctx.addr,at_.ticket⟩
 
 /-- An exit must resume the caller with the same frame, allocation, index and
     location in its element. The check is the definedness of the continuation. -/

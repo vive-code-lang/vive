@@ -32,7 +32,7 @@ def Plan.guardType (elem : Plan) (ty : String) (visit : Bool) :=
 mutual
 def Shape.plan : Shape → Plan
   | .link key _ => .link key
-  | .word => .done
+  | .word | .atom .. => .done
   | .owner => .owner
   | .product fields => fields.plan 0
   | .tagged xs => xs.choose 0 0

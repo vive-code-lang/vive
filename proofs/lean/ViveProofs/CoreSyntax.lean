@@ -4,6 +4,7 @@ import ViveProofs.CoreSyntax.Comments.Spans
 import ViveProofs.CoreSyntax.File.Immediate.Site
 import ViveProofs.CoreSyntax.File.Label
 import ViveProofs.CoreSyntax.File.Names.Position
+import ViveProofs.CoreSyntax.Types.Rendering
 import ViveProofs.CoreSyntax.Preamble.Format
 import ViveProofs.CoreSyntax.Linked.Physical
 import ViveProofs.CoreSyntax.Linked.Vacancy

@@ -46,7 +46,7 @@ theorem relocationLinked (site : f.proc.code[pc]? = some (.step (.cmp .eq (.reg 
 
 include typed cur in
 theorem relocate (site : f.proc.code[pc]? = some (.step (.cmp .eq (.reg i) z) y n)) (ok : Relocation f plan i) :
-    Adjustment (resolve unit.definitions)
+    Adjustment (resolve unit.definitions) im.definition.worker.params.length
       (ordinary (resolve unit.definitions) f.worker ⟨plan.fallback,cs,m.regions⟩ ls)
       (openRelocation (resolve unit.definitions) f.worker ⟨loc,cs,m.regions⟩ ls C.Views.Packed.portable plan) := by
   obtain ⟨j,holds,covered⟩ := capturedCursors typed cur site ok
