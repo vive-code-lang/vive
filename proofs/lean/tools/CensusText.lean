@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Edits
 import ViveProofs.Expressions.Components
-import ViveProofs.Expressions.Convergence
+import ViveProofs.Expressions.Classification
 import ViveProofs.Expressions.Results
 import ViveProofs.Ownership.Results.Deployment
 import ViveProofs.Ownership.Termination
@@ -56,6 +56,7 @@ def Selection.manifest (s : Selection p k) (src : Result Packages.Meaning) (name
     return ⟨⟨m,rfl,p,rfl,s.graph,s.names,s.selected⟩,cert⟩
 
 structure Claim where
+  refuted : Bool := false
   route : String
   supplier : String
   result : String
@@ -64,7 +65,9 @@ structure Claim where
 
 def Claim.json (claim : Claim) (name direction : String) :=
   let statement := if claim.result.startsWith "ViveProofs." then claim.result else "ViveProofs.Expressions." ++ claim.result
-  object ([("status",encode "proved"),("direction",encode direction),("name",encode name),("route",encode claim.route),
+  let status := if claim.refuted then "refuted" else "proved"
+  let direction := if claim.refuted then "nontermination" else direction
+  object ([("status",encode status),("direction",encode direction),("name",encode name),("route",encode claim.route),
     ("supplier",encode claim.supplier),("theorem",encode statement),("assumptions",encode claim.assumptions)] ++
     claim.attributes)
 
@@ -100,9 +103,16 @@ structure Claims where
   domains : Result Claim
   termination : Result Claim
 
-private def termination {meaning : α → Lexical.Borrowed.Program}
+private def termination (effort : Nat) {meaning : α → Lexical.Borrowed.Program}
     (w : Views.Translation meaning src built name key enabled nominal fmt) (finite : Claim) (declared : Bool) : Result Claim := do
-  let _ ← Convergence.certify (src.map meaning) name w.graph.procs.length
+  let verdict ← Classification.assess (src.map meaning) name w.graph.procs.length effort
+  if let .inr witness := verdict then
+    let premises := if enabled then ["Native replies conform to their declared word frames"] else []
+    return {finite with
+      refuted := true
+      result := "Classification.Counterexample.compiled"
+      assumptions := premises
+      attributes := [("witnessInputs",encode (witness.args.map UInt64.toNat)),("sourceTheorem",encode "ViveProofs.Expressions.Classification.Counterexample.source")]}
   let source := [("sourceTheorem",encode "ViveProofs.Expressions.Convergence.Ranked.finite")]
   let attrs := if enabled then source else ("budgetTheorem",encode "ViveProofs.Expressions.Convergence.stable")::source
   let provider := if enabled then ["Native frames admit a reply at every request"] else []
@@ -111,13 +121,13 @@ private def termination {meaning : α → Lexical.Borrowed.Program}
     assumptions := carriers :: finite.assumptions ++ provider
     attributes := attrs}
 
-private def packet {meaning : α → Lexical.Borrowed.Program}
+private def packet (effort : Nat) {meaning : α → Lexical.Borrowed.Program}
     (w : Views.Translation meaning src built name key withHost nominal fmt) (finite : Claim) (statement : String) (shape : Result β) (declared := false) : Claims :=
   let d := if withHost then "Progress.hosted_iff" else "Progress.compiled_iff"
   let protocol := if declared then "HostContracts.compiled_iff" else "Protocol.compiled_iff"
   let all := [("protocolTheorem",encode ("ViveProofs.Expressions." ++ protocol))]
   ⟨finite, .ok {finite with result := d, assumptions := carriers :: finite.assumptions, attributes := all},
-    shape.map (fun _ => {finite with result := statement, assumptions := payload :: finite.assumptions}),termination w finite declared⟩
+    shape.map (fun _ => {finite with result := statement, assumptions := payload :: finite.assumptions}),termination effort w finite declared⟩
 
 private def nominal (worker : Resources.Certificate t compiled name target) (c : ViveProofs.Ownership.Results.ResultProof t name) : Claim :=
   let (mode,needed) := match c.selected.mode with
@@ -170,7 +180,12 @@ private def owning (text : Resources.Text) : Probe p :=
     let domains := profiles.bind fun r => r.check name
     return ⟨resource,.ok (observations worker),domains.map (nominal worker),resourceOrder worker.meaning name⟩
 
+private def bytes (xs : List (String × String)) := xs.foldl (fun sum v => sum + v.2.utf8ByteSize) 0
+
 def probe (text : Resources.Text) : Probe p :=
+  let effort := match text with
+    | .file d => bytes d.texts
+    | .client c => bytes c.documents.toList
   let plain := Thunk.mk fun _ => match text with
     | .file d => Clients.standalone d
     | .client c => c.read
@@ -178,19 +193,20 @@ def probe (text : Resources.Text) : Probe p :=
   let supplied := Thunk.mk fun _ => owning (p := p) text
   fun key s name => do
     match s.components plain.get name with
-    | .ok cert => return packet cert components "Results.Certificate.compiled" (shape.get name)
+    | .ok cert => return packet effort cert components "Results.Certificate.compiled" (shape.get name)
     | .error why =>
       if s.graph.procs.any (·.decl.nativeLeaf.isSome) then
         if let .ok cert := s.components plain.get name true then
-          return packet cert hosted "Results.Certificate.hosted" (shape.get name) (decide (HostContracts.Covers cert.front cert.graph))
+          return packet effort cert hosted "Results.Certificate.hosted" (shape.get name) (decide (HostContracts.Covers cert.front cert.graph))
       (supplied.get key s name).mapError fun e => why ++ " / " ++ e
 
 def package (src : Result Packages.Text) : Probe p :=
+  let effort := (src.map fun d => bytes d.files.toList).toOption.getD 0
   let meanings := Thunk.mk fun _ => src.bind Packages.Text.read
   let profiles := Thunk.mk fun _ => ViveProofs.Expressions.Results.imported meanings.get
   fun _ s name => do
     let cert ← s.manifest meanings.get name
-    return packet cert manifest "Results.Manifest.compiled" (profiles.get name)
+    return packet effort cert manifest "Results.Manifest.compiled" (profiles.get name)
 
 private def report (result : Result Claim) (name : String) (direction := "equivalence") :=
   match result with

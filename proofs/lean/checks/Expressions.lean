@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Expressions.Convergence
+import ViveProofs.Expressions.Classification
 import Lean
 import ViveProofs.Expressions.Document
 import ViveProofs.Expressions.Hosted
@@ -23,6 +23,13 @@ run_cmd
   unless original.execute 2 (some name) [10] == some ([⟨"bump",[10],none⟩],none) do
     throwError "expected refusal from the first operand"
   let changed := text.replace "first(bump(n), stall(n))" "first(stall(n), bump(n))"
+  let table := fun (s : String) => Classification.classify
+    (Components.standalone ⟨[(path,s)],∅,∅,∅⟩) name cert.graph.procs.length s.utf8ByteSize s.utf8ByteSize
+  let some a := table text | throwError "missing classification of the ordered operands"
+  if let .inr _ := a.assess then throwError "ordered operands must terminate on all inputs"
+  let some b := table changed | throwError "missing classification of the exchanged operands"
+  let .inr loop_ := b.assess | throwError "the exchanged operands should encounter a cycle"
+  unless loop_.args == [10] do throwError "incorrect input for the divergent operand"
   let input ← IO.ofExcept (Vive.Compiler.fromSource changed)
   let (graph, names) ← IO.ofExcept (input.prepareRoots name)
   if (certifyFrontend cert.front graph names name name).isOk then

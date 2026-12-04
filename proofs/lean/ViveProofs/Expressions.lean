@@ -10,7 +10,7 @@ import ViveProofs.Expressions.Components
 import ViveProofs.Expressions.Resources
 import ViveProofs.Expressions.Results
 import ViveProofs.Expressions.Execution
-import ViveProofs.Expressions.Convergence
+import ViveProofs.Expressions.Classification
 import ViveProofs.Expressions.Requests
 import ViveProofs.Expressions.Progress
 
@@ -46,6 +46,13 @@ import ViveProofs.Expressions.Progress
       providers. `total` gives a result for admitted inputs with
       responsive providers. `stable` gives an instruction budget after
       which the closed reference worker always returns the same result.
+    * `Classification.predict` computes a proof of the exact result
+      or divergence for a pure lexical invocation. Revisiting a loop
+      state witnesses an infinite path. `classify` checks every input
+      in a proposed finite table against its declared domain.
+      `Complete.compiled` transfers the table to the selected worker.
+      A `Counterexample` includes a well-typed packet on which the
+      source and compiled executions both diverge.
     * `Expressions.Resources.source_iff` and `files_iff` cover
       ownership, grants and host records. `Text.program` interprets
       typed declarations under their original names. For calls to
