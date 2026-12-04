@@ -11,6 +11,7 @@ def address (e : Expr) : Read (String × List String) := do
   return (root, fields)
 
 def borrowType (e : Expr) : Read String := do
+  if let some p ← selected? e then return "ref<" ++ p.ty ++ ">"
   let (root, fields) ← address e
   let some ty ← typeOf (".".intercalate (root :: fields)) | throw "missing referent type"
   return "ref<" ++ (ty.splitOn "@").head! ++ ">"

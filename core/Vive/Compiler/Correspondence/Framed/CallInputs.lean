@@ -103,6 +103,8 @@ private def argument (scope : PlaceScope) (c : Callable) (f : Source.Formal) (ar
     let ready ← checkpoint arg.term.site
     return (NamedInput.mk f.name name read_ begin_ ready none,held)
   if let .unary marker e := arg.term then
+    if marker.text == "&" && PlacePath.parse e matches some (.index ..) then
+      return ← finish (← arg.eval none) none none
     if ["edit", "move", "&"].contains marker.text then
       let (base, fields) ← address e
       if marker.text == "&" then
