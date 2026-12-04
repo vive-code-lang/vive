@@ -516,6 +516,16 @@ stride. The compiler, pointer validity, typed assignment, byte copy
 and allocator hook have the same host assumptions as for finish.
 [Source contract](../Vive/Core/Reference/Library/VectorInto/Model.lean) · [Product reader](../Vive/Compiler/Rendered/Compaction/Into/Product.lean) · [Runtime](../Vive/C/Compaction/Header/Execution.lean) · [Correspondence](../../proofs/lean/ViveProofs/Renderer/Compaction/Into.lean)
 
+For a unit with all seven methods at the same wrapper and element
+types, `Family.read?` returns their joint certificate. `Family.roundTrip`
+allows any sequence of front and back requests, with length and slice
+observations at every prefix. The original sequence equals the front
+deliveries followed by the recovered middle and the back deliveries
+in reverse. The native descriptor advances its read index by exactly
+the front count and lowers its length by exactly the back count.
+Both recovery and empty release have their stated outcomes at each
+prefix. [Session proof](../../proofs/lean/ViveProofs/Renderer/Compaction/Into/Session.lean)
+
 `nativeTagDecisions` counts fixed variant tests in the ordinary
 instruction plans. Each selected tag decides whether to copy the payload
 or take the refusal edge. The proof follows the set of possible tags through
