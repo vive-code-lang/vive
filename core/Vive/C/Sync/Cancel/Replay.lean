@@ -45,13 +45,13 @@ abbrev Plays (op : Operation) (k : UInt64) (text : String) (alloc : Atomic.Alloc
     (h : Atomic.State) (stop : Core.Reference.Machine.Stop) (out : Atomic.Outcome) :=
   Dialogue.Replays (Atomic.driver text alloc) p policy q (op.arguments k) mem h stop mem (h.next out)
 
-theorem correct (lib : Atomic.Checked text) {op : Operation} (ok : op.checked p q)
+theorem receipted (lib : Atomic.Checked text) {op : Operation} (ok : op.checked p q)
     (alloc : Atomic.Allocator) (h : Atomic.State) (live : Atomic.Live h.heap)
     (ready : Atomic.Ready h.heap (request key (alloc h) op)) (policy : Core.RunPolicy) (mem : Core.Reference.Memory) :
     ∃ out event stop, Atomic.run text h.heap (request key (alloc h) op) = some out ∧
       Plays op key text alloc p q policy mem h stop out ∧
       Cancellation.Change h.project event (h.next out).project ∧
-      Cancellation.Response key op event stop ∧ Atomic.Live out.heap := by
+      Receipt key op out.reply event stop ∧ Atomic.Live out.heap := by
   obtain ⟨out,ran⟩ := lib.total ready
   have matched := lib.refines live ready
   rw [ran] at matched
@@ -61,6 +61,16 @@ theorem correct (lib : Atomic.Checked text) {op : Operation} (ok : op.checked p 
   have script := got.ends (p := p) (policy := policy) given
   have done_ := script.replay ok.behavior Atomic.coherent
   rw [op.frame] at done_
-  exact ⟨out,event,stop,ran,done_,change_,got.response,lib.live live ready ran⟩
+  exact ⟨out,event,stop,ran,done_,change_,got,lib.live live ready ran⟩
+
+theorem correct (lib : Atomic.Checked text) {op : Operation} (ok : op.checked p q)
+    (alloc : Atomic.Allocator) (h : Atomic.State) (live : Atomic.Live h.heap)
+    (ready : Atomic.Ready h.heap (request key (alloc h) op)) (policy : Core.RunPolicy) (mem : Core.Reference.Memory) :
+    ∃ out event stop, Atomic.run text h.heap (request key (alloc h) op) = some out ∧
+      Plays op key text alloc p q policy mem h stop out ∧
+      Cancellation.Change h.project event (h.next out).project ∧
+      Cancellation.Response key op event stop ∧ Atomic.Live out.heap := by
+  obtain ⟨out,event,stop,ran,plays,moved,receipt_,valid⟩ := receipted lib ok alloc h live ready policy mem
+  exact ⟨out,event,stop,ran,plays,moved,receipt_.response,valid⟩
 
 end Vive.C.Sync.Cancel
