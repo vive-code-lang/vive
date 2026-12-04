@@ -44,6 +44,19 @@ theorem scalar (correct : Accurate rows p policy q start) (typed : Core.Typing.W
     cases e
     obtain ⟨_,term,_⟩ := Group.present state norm value_ read
     simpa only [display,write] using Group.assignedAs state bind_ (Group.converted term)
+  | @moved yes dst target src val no plan perm bind_ value_ ty =>
+    rw [←same]
+    obtain ⟨x,read⟩ := readWordUse typed here site (role := .take) (by operand_facts at ⊢) rfl ty
+    have chosen := WordDemand.project_read (mask vars) read
+    change readArg (represented vars s) _ = _ at chosen
+    obtain ⟨v,live,eq⟩ := Result.bind_ok chosen
+    cases v <;> cases eq
+    simp only [runOp,live,bind,Except.bind,pure,Except.pure] at pref
+    cases pref
+    obtain ⟨_,term,_⟩ := Group.present state norm value_ chosen
+    simp only [display,represented,WordDemand.project_set,WordDemand.project_twice]
+    simpa [projectCell,represented] using
+      Group.assignedAs (state.clear src) bind_ (Group.converted term)
   | assigned w plan permits expr bind_ =>
     rw [←same]
     obtain ⟨dst,form,rfl⟩ := w

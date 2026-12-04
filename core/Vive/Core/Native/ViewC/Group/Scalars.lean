@@ -63,6 +63,10 @@ inductive ScalarRule (projection : Bool) (rows : Rows) (q : CheckedProc) (pc : N
   | copied (plan : Bounds q) (stores : projection || storableWith rows plan vars yes dst)
       (binding : C.Views.number? vars target = some dst) (input : presented vars arg val) :
       ScalarRule projection rows q pc vars (.step (.set dst arg) yes no) (.assign target val (C.label yes))
+  | moved (plan : Bounds q) (stores : storableWith rows plan vars yes dst)
+      (binding : C.Views.number? vars target = some dst) (input : presented vars (.reg src) val)
+      (word : (q.decl.slots[src]?).map (·.ty) = some .word) :
+      ScalarRule projection rows q pc vars (.step (.move src dst) yes no) (.assign target val (C.label yes))
   | assigned (w : ScalarC.Workers.Write op) (plan : Bounds q) (stores : projection || storableWith rows plan vars yes w.dst)
       (rule : Output q pc vars w.dst w.formula e)
       (binding : C.Views.number? vars target = some w.dst) :
@@ -85,6 +89,11 @@ def inspectScalarRule (projection : Bool) (rows : Rows) (bounds : Bounds q) (pc 
   | .step (.set dst arg) yes _,.assign target val l =>
     if ok : (projection || storableWith rows bounds vars yes dst) ∧ C.Views.number? vars target = some dst ∧ presented vars arg val ∧ C.label yes = l then
       some ⟨ok.2.2.2 ▸ ScalarRule.copied bounds ok.1 ok.2.1 ok.2.2.1⟩
+    else none
+  | .step (.move src dst) yes _,.assign target val l =>
+    if ok : storableWith rows bounds vars yes dst ∧ C.Views.number? vars target = some dst ∧
+        presented vars (.reg src) val ∧ (q.decl.slots[src]?).map (·.ty) = some .word ∧ C.label yes = l then
+      some ⟨ok.2.2.2.2 ▸ ScalarRule.moved bounds ok.1 ok.2.1 ok.2.2.1 ok.2.2.2.1⟩
     else none
   | .step op yes _,.assign target e label => do
     let w ← ScalarC.Workers.writes op

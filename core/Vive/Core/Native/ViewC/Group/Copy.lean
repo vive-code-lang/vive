@@ -3,7 +3,7 @@
 import Vive.C.Views.Copy.Route
 import Vive.Core.Native.Transfers.Separation.Propagation
 import Vive.Core.Native.ViewC.Group.Routing
-import Vive.Core.Reference.FrameOccupancy.Layout
+import Vive.Core.Native.ViewC.Group.Occupancy
 
 /-! The initializer and backedge both supply the two counters
     at a guarded byte map. Read the occupancy metadata maintained
@@ -25,11 +25,6 @@ theorem copyPair_mem {f : Member p texts} (has : f ∈ ms) (fetch : f.worker.fet
     rw [eq]
     simp
   exact List.mem_filterMap.mpr ⟨f,has,by simp only [any,↓reduceIte]⟩
-
-def occupiedSlot (f : Member p texts) (pc i : Nat) (kind : Reference.FrameOccupancy.Composition.Layout) :=
-  i < f.proc.decl.slots.length ∧ f.proc.occupiedAt pc i ∧
-    Reference.FrameOccupancy.Composition.layout p.records (f.proc.decl.slots[i]?.getD default).ty = kind
-instance : Decidable (occupiedSlot f pc i kind) := by unfold occupiedSlot; infer_instance
 
 def copyInputs (f : Member p texts) (pc : Nat) :=
   let start := f.worker.params.length

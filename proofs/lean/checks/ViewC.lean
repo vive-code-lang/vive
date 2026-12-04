@@ -32,6 +32,11 @@ run_cmd
 
   for clang in [false,true] do
     unless (Vive.C.Views.Runtime.inspect? clang header).isSome do throwError "unproved range helpers"
+    unless Vive.C.Copying.Ordered.Checked clang header do throwError "unproved ordered copy"
+  let stale := header.replace "dst + to, dst + from, count" "dst + to, src + from, count"
+  if Vive.C.Copying.Ordered.Checked true stale then throwError "read stale bytes in an overlapping copy"
+  let wrongTail := header.replace "from = reverse ? n - count : 0" "from = reverse ? n - done : 0"
+  if Vive.C.Copying.Ordered.Checked false wrongTail then throwError "repeated the wrong suffix on the final copy"
   let altered := header.replace "y + tail - x < width" "y + tail - x <= width"
   if (Vive.C.Views.Runtime.inspect? false altered).isSome then throwError "accepted overlapping adjacent ranges"
 
@@ -116,13 +121,13 @@ run_cmd
   -- remap_plane consumes a remainder after the unused quotient local.
   -- Substituting the quotient must break the source correspondence.
   let plane ← Vive.Compiler.load "../../core/spec/examples/storage-byte-map-context.vive"
-  let mapped ← IO.ofExcept (certify (request false) plane "remap_plane")
+  let mapped ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) plane "remap_plane")
   let swapped := mapped.product.unit.definitions.map (·.replace " = n % d;" " = n / d;")
   let bad := {mapped.product.unit with definitions := swapped}
   if (Native.ViewC.Group.readGroup mapped.graph "remap_plane" mapped.header.wrapper.target bad).isOk then
     throwError "accepted a quotient in place of the required remainder"
   let decimal ← Vive.Compiler.load "../../core/std/ascii.vive"
-  discard <| IO.ofExcept (certify (request true) decimal "ascii_write_decimal")
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request true) decimal "ascii_write_decimal")
 
   let program ← Vive.Compiler.load "../../core/bench/utf8-mutate/replace.vive"
   discard <| IO.ofExcept (certify (request false) program "replace_history")
@@ -205,6 +210,29 @@ run_cmd
   let exit := {loop.product.unit with definitions := early}
   if (Native.ViewC.Group.readGroup loop.graph "row_pair" loop.header.wrapper.target exit).isOk then
     throwError "accepted a premature return at a loop continuation"
+
+  -- The selected bit goes to the byte allocation and then moves
+  -- into the output slot. Changing that bit affects both results.
+  let classify ← IO.ofExcept (Vive.Compiler.fromSource "proc classify in dst:mutbytes result?:word ok = result err =
+  locals tag:word octet:word
+  bytes.load octet dst 0 ?
+  lt octet 128 -> low high
+low:
+  set tag 7
+  jump finish
+high:
+  set tag 135
+finish:
+  bytes.store dst 0 tag ?
+  move tag result
+  return ok
+end")
+  for mode in [false,true] do
+    let e ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request mode) classify "classify")
+    let masks := e.product.unit.definitions.map (·.replace "& UINT64_C(128)" "& UINT64_C(64)")
+    let changed := {e.product.unit with definitions := masks}
+    if (Native.ViewC.Group.readGroup e.graph "classify" e.header.wrapper.target changed).isOk then
+      throwError "accepted the wrong bit in the byte classification"
 
   -- Versioned fills can use memset after proving the full extent.
   -- An unsuccessful fast-path guard resumes the original stores.
