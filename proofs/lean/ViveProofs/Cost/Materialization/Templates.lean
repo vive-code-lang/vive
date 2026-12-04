@@ -24,7 +24,7 @@ structure Ready (lib : Program) : Prop where
   primary : ∀ n ∈ templates, Has lib n
   closed : Closed lib
 
-def Available := ∃ src, Vive.Frontend.fromFiles Diagnostics.KeySources.files = .ok src ∧ Ready src.program
+def Available := ∃ src, Vive.Frontend.fromFiles Diagnostics.KeySources.files = .ok src ∧ Ready (Keys.recipes src.program)
 
 instance {lib : Program} : Decidable (Ready lib) :=
   decidable_of_iff ((∀ n ∈ templates, n ∈ lib.procs.map Proc.name) ∧
@@ -36,7 +36,7 @@ def certify : Result (PLift Available) :=
   match read : Vive.Frontend.fromFiles Diagnostics.KeySources.files with
   | .error e => .error e
   | .ok src =>
-    if h : Ready src.program then .ok ⟨⟨src,read,h⟩⟩
+    if h : Ready (Keys.recipes src.program) then .ok ⟨⟨src,read,h⟩⟩
     else .error "incomplete structural key templates"
 
 private theorem Ready.base (r : Ready lib) (primitive : KeyRequests.Primitive k) (small : t ∈ scalars) :
@@ -110,7 +110,7 @@ theorem supplied (library_ : Available) (values : ∀ key ∈ req, Concrete rs k
     ∃ out, generate rs req name helpers = .ok out := by
   obtain ⟨src,read,ready⟩ := library_
   apply generates ?_ ready values
-  change ((Vive.Frontend.fromFiles Diagnostics.KeySources.files).map _) = _
+  change ((Vive.Frontend.fromFiles Diagnostics.KeySources.files).map (fun d => Keys.recipes d.program)) = _
   rw [read];rfl
 
 end Library
