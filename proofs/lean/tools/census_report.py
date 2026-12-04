@@ -15,6 +15,7 @@ CAPTURED = {
     'sourceDomains': 'sourceDomainChanges',
     'sourceHostDomains': 'sourceHostDomainChanges',
     'sourceDivergence': 'sourceDivergenceChanges',
+    'sourceTermination': 'sourceTerminationChanges',
 }
 
 
@@ -88,7 +89,7 @@ def summary(rows):
                 totals = group.setdefault(key, Counter())
                 totals[unit] += 1
                 totals[item['status']] += 1
-                if key in ('sourceText', 'sourceDomains', 'sourceHostDomains', 'sourceDivergence'):
+                if key in ('sourceText', 'sourceDomains', 'sourceDivergence', 'sourceTermination'):
                     if 'route' in item:
                         group.setdefault(key + 'Routes', Counter())[item['route']] += 1
                 else:

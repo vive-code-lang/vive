@@ -896,6 +896,48 @@ local lookup that precedes an argument with an open formal type.
 [Determination](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Unique.lean) ·
 [Expression correspondence](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Correspondence.lean)
 
+### Full source decision for ordinary monomorphic procedures
+
+`Occurrences.Rows.principal_iff` characterizes the signature table
+actually returned by `checkPrepared` using the resolved source alone.
+The source judgment first requires legal headers. Among all ground
+tables extending the written annotations, exactly one table and one
+ordered list of operand demands must type every procedure. The
+private-input and result policies apply to that table, the operand
+types must meet their restrictions, and each procedure's lexical
+annotation must satisfy the constant rules. These conditions suffice
+to construct a successful elaboration with the specified table.
+
+The premise `Finalization.Profile` requires monomorphic units, distinct
+procedure names, ordinary written types and the supported body grammar.
+Call heads must select ordinary procedures with copyable formal slots.
+A write requires a record-free input environment. For the converse,
+scalar types must be eligible for private inference. In the grammar
+with writes, private resource view parameters also need annotations.
+`Rows.program_iff` and `Rows.check_iff` reach the multi-unit and
+single-unit entry points after their type environment is constructed.
+
+`Rows.reports` identifies every possible lexical annotation with a
+model of the actual closure. Its derivation starts with the original
+parameter tokens, including their locations. `Rows.checked` proves
+that each emitted function corresponds in order to its declaration
+and has precisely the types and call targets of the unique possible
+source report. It includes the expression and local binding maps,
+even when multiple lexical operations write the same site. The
+forward theorem also covers unused public numeric schemes alongside
+ordinary bodies. `Rows.restored` derives distinctness from restoration
+and linking and carries the reports through effect and loan checks
+to the returned ordinary frontend. `Rows.permutes` proves that
+permuting the worklist preserves successful full elaboration,
+the signature table and every source report by declaration.
+[Statement correspondence](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Statements/Program.lean) ·
+[Source report](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Rows/Source.lean) ·
+[Model equivalence](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Rows/Reports.lean) ·
+[Principal source criterion](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Rows/Principal.lean) ·
+[Entry points](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Rows/Decision.lean) ·
+[Restored frontend](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Rows/Frontend.lean) ·
+[Permutation](../../proofs/lean/ViveProofs/Inference/Bodies/Occurrences/Rows/Order.lean)
+
 ### Written public signatures
 
 `Persistence.Written.checkPrepared_row` covers each emitted

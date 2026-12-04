@@ -46,7 +46,7 @@ private theorem isolated {v : ByteView} (h : Regions r source m) (input : r.text
   · obtain ⟨obj, rfl⟩ := object
     by_cases write : ∃ d i a t, obj = .write d i a t
     · obtain ⟨_, _, _, _, rfl⟩ := write
-      refine ⟨Reference.Backing.persists ran safe valid, ?_⟩
+      refine ⟨Reference.Backing.persists ran (by simp [Operation.restore?]) valid, ?_⟩
       obtain ⟨view, read, next⟩ := Result.bind_ok ran
       have diff := apart (by rw [shape.1]; rfl) read
       obtain ⟨_, _, done⟩ := Result.bind_ok next
@@ -57,9 +57,14 @@ private theorem isolated {v : ByteView} (h : Regions r source m) (input : r.text
       obtain ⟨_, _, finish⟩ := Result.bind_ok done
       cases finish
       simp [Array.set!_eq_setIfInBounds, Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, diff]
-    have same := Interleaving.Objects.observed ran (fun _ _ _ _ eq => write ⟨_, _, _, _, eq⟩)
-    rw [same]
-    exact ⟨valid, rfl⟩
+    cases obj
+    · exact Reference.Backing.lent_kept ran valid
+    · apply Reference.Backing.restored_kept ran _ valid
+      intro _ read
+      exact apart (window_layout (Ty.arrayLoan_spec shape.1).2.1) read
+    all_goals
+      rw [Interleaving.Objects.observed ran rfl rfl (fun _ _ _ _ eq => write ⟨_, _, _, _, eq⟩)]
+      exact ⟨valid, rfl⟩
   exact Reference.Backing.unchanged ran (fun _ eq => object ⟨_, eq⟩)
     (fun _ _ _ _ eq => store ⟨_, _, _, _, eq⟩) safe valid
 

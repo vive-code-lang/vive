@@ -7,7 +7,7 @@ import ViveProofs.Inference.Bodies.Blocks.Syntax
 namespace ViveProofs.Inference.Bodies.Blocks
 open Vive.Surface Vive.Surface.Elaboration Unification
 
-private def give (ret : Ty) (e : Expr) (site : Site) := expectType e ret >>= fun _ => returning e site
+def give (ret : Ty) (e : Expr) (site : Site) := expectType e ret >>= fun _ => returning e site
 
 private def tail (e : Expr) (site : Site) : Solve Bool := do
   discard <| expression e (some (← fresh (some (←get).result)))
@@ -17,8 +17,8 @@ private theorem tail_eq : tail e site q = give q.result e site q := by
   simp [tail,give,expectType,discard_then,bind_assoc]
   rfl
 
-private theorem returned (e : Expr) (site : Site) (lead : Bool) (ready : Ready q) (plain : Ordinary q.env q.result) :
-    ∃ z, Change q z [] ∧ (∀ σ, Model q.store σ → Model z.store σ) ∧
+theorem returned (e : Expr) (site : Site) (lead : Bool) (ready : Ready q) (plain : Ordinary q.env q.result) :
+    ∃ z, Change q z [] ∧ (∀ σ, Model q.store σ → Model z.store σ) ∧ z = {q with store := z.store} ∧
       action (.ret site (some e)) lead q = give z.result e site z := by
   have start := Change.quiet ready (z := q) rfl rfl rfl
   cases e
@@ -26,15 +26,15 @@ private theorem returned (e : Expr) (site : Site) (lead : Bool) (ready : Ready q
     unfold action Elaboration.statement
     simp only [Bind.bind,EStateM.bind,get,getThe,MonadStateOf.get,EStateM.get,plain.2,Bool.not_false,↓reduceIte]
     cases hit : q.signatures[n.text]? with
-    | none => exact ⟨q,start,fun _ h => h,tail_eq⟩
+    | none => exact ⟨q,start,fun _ h => h,rfl,tail_eq⟩
     | some f =>
       obtain ⟨v,z,eq,step,preserve,good⟩ := typeOf_stable ready f.result
       have no : v.any q.env.isOutcome = false := by cases v <;> first | rfl | exact (good _ rfl).2
-      refine ⟨z,step,preserve,?_⟩
+      refine ⟨z,step,preserve,by cases eq; rfl,?_⟩
       simp only [EStateM.bind,eq,no,Bool.false_eq_true,↓reduceIte]
       exact tail_eq
   all_goals
-    refine ⟨q,start,fun _ h => h,?_⟩
+    refine ⟨q,start,fun _ h => h,rfl,?_⟩
     simp [action,Elaboration.statement,give,returning,expectType,bind_assoc,discard_then,Stmt.site]
     rfl
 
@@ -42,7 +42,7 @@ theorem returns (form : Term allowed e) (start : Entry allowed q) :
     Tracks q (world q) (step (config q) (.ret site (some e))) (action (.ret site (some e)) lead) := by
   have run : Defines (unchanged Bool) q (world q) (terminal q.result (typing e q.path))
       (action (.ret site (some e)) lead q) := by
-    obtain ⟨z,next,preserve,eq⟩ := returned e site lead start.context.ready start.result
+    obtain ⟨z,next,preserve,_,eq⟩ := returned e site lead start.context.ready start.result
     rw [eq]
     have ctx := start.after next
     have done := return_context (site := site) form.read.expected ctx.context ctx.result ctx.settled

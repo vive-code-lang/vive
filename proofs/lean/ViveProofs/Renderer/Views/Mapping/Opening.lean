@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Views.Mapping.Trace
+import ViveProofs.Renderer.Views.Mapping.Replay
 
 /-! The actual C guard either selects the scalar fallback or
     establishes the element count, capacity, initial cursors and
@@ -8,9 +8,6 @@ namespace ViveProofs.Renderer.Views.Mapping
 open Vive C.Views C.Views.Mapping
 variable {find : Program.Resolver} {w : Worker} {p : Plan} {s : Slots} {j : Job}
 variable (c : Check find w p) (a : Inputs w s p j)
-
-def bounded (p : Plan) (cap : Option UInt64) :=
-  p.guard_.bound.all (fun (_,bound) => cap.any (· ≤ bound))
 
 include c a in
 theorem upper : p.guard_.admits w.vars s = some (bounded p j.cap) := by

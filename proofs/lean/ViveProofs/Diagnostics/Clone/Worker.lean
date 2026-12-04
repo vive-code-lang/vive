@@ -22,9 +22,10 @@ theorem scope (q : Proc) :
 def bindings (d : Proc) (inst : ProcInstance) := d.params.zip inst.types
 
 def emitter (program : Checked) (named : List (ProcInstance × String))
-    (keyName : Keys.Kind → Ty → String) (source : Proc) (inst : ProcInstance) : Emit :=
+    (keyName : Keys.Kind → Ty → String) (source : Proc) (inst : ProcInstance)
+    (locals : List Slot) (line : Line) (ins : Instr) (following : List (Instr × Nat)) (clock := concurrent program named) :=
   let d := ValueInputs.bodyScope source
-  reifyInstruction program named keyName d (bindings source inst)
+  reifyInstruction program named keyName d (bindings source inst) locals line ins following clock
 
 def copied (d : Proc) := d.nativeLeaf.isSome || d.byteMap.isSome
 
@@ -36,16 +37,16 @@ def initial (d : Proc) (inst : ProcInstance) :=
   d.locals.map fun s => {s with ty := s.ty.subst (bindings d inst)}
 
 def Output (program : Checked) (named : List (ProcInstance × String))
-    (keyName : Keys.Kind → Ty → String) (source : CheckedProc) (inst : ProcInstance) (symbol : String) (out : Proc) :=
+    (keyName : Keys.Kind → Ty → String) (source : CheckedProc) (inst : ProcInstance) (symbol : String) (out : Proc) (clock := concurrent program named) :=
   let d := ValueInputs.bodyScope source.decl
   out.name = symbol ∧ Header source.decl out ∧
     if copied d then out.body = source.decl.body
     else ∃ live, source.reachable = .ok live ∧
-      Blocks source.decl.body (emitter program named keyName source.decl inst) live (initial source.decl inst)
+      Blocks source.decl.body (emitter program named keyName source.decl inst (clock := clock)) live (initial source.decl inst)
         0 out.locals out.labels out.body.toList
 
-theorem selected (done : KeyLower.clone program named nameAt inst symbol keyName = .ok out) :
-    ∃ q, program.findProc? inst.name = some q ∧ Output program named keyName q inst symbol out := by
+theorem selected (done : KeyLower.clone program named nameAt inst symbol keyName clock = .ok out) :
+    ∃ q, program.findProc? inst.name = some q ∧ Output program named keyName q inst symbol out clock := by
   unfold KeyLower.clone at done
   obtain ⟨q,lookup,done⟩ := Result.bind_ok done
   have found : program.findProc? inst.name = some q := by

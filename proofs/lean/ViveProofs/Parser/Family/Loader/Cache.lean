@@ -18,7 +18,7 @@ abbrev Frames := HashMap String FrameSource
 abbrev Types := String → TypeNames
 
 def nominals (f : Files) (base : Types) (key : String) :=
-  ((f.names[key]?.map Vive.Source.FileNames.types).getD {}).insertMany (base key)
+  (((f.names[key]?.map Vive.Source.FileNames.types).getD {}).insertMany (base key)).insertMany ((f.dimensions {}).getD key {})
 
 def Candidate (f : Files) (env : FamilyMap) (types : Types) (key : String) (item : String × String) (p : FrameSource) :=
   item.1 = key ∧ f.declaredModule? key = none ∧ Ready item.2 (some key) (f.importedFamilies env key) false (nominals f types key) p

@@ -8,10 +8,10 @@ import ViveProofs.Inference.Bodies.Blocks.Condition
 namespace ViveProofs.Inference.Bodies.Blocks
 open Vive.Surface Vive.Surface.Elaboration Unification
 
-private def repeatBody (e : Expr) (xs : Array Stmt) : Solve Bool :=
+def repeatBody (e : Expr) (xs : Array Stmt) : Solve Bool :=
   condition e >>= fun _ => nested (statements xs) >>= fun _ => pure false
 
-private theorem repeat_eq (e : Expr) (xs : Array Stmt) (lead : Bool) :
+theorem repeat_eq (e : Expr) (xs : Array Stmt) (lead : Bool) :
     action (.loop e xs) lead = Layer.iteration.region (repeatBody e xs) := by
   simp only [action,Elaboration.statement,repeatBody,condition,expectType,Layer.region,bind_assoc,discard_then,pure_bind]
   rfl

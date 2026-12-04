@@ -58,7 +58,7 @@ def uses (callees : Std.HashMap String Proc) (d : Proc) (slots : Array Slot) : I
       | .take => {(read u i) with yes := u.yes.define i false}
       | .clear => {u with yes := u.yes.define i false}) (fun u _ => u)
     let parents := match op with
-      | .lendOctets dst src | .object (.view dst src ..) | .object (.project dst src ..)
+      | .lendOctets dst src | .object (.lend dst src ..) | .object (.view dst src ..) | .object (.project dst src ..)
       | .borrow dst src _ | .borrowCell dst src _
       | .openSlice dst src .. | .openSpan dst src .. | .openWindow ⟨dst,src,_,_,_⟩
       | .compactLast dst src | .move src dst => [(dst,src)]
@@ -208,7 +208,7 @@ structure Plan where
   slots : Array Slot
   locals : List Nat
   mask : Nat
-  octets : Std.HashMap Nat Nat
+  lenders : Std.HashMap Nat Nat
   canRefuse : Op → Bool
   info : Array Uses
   live : Array Nat
@@ -246,22 +246,36 @@ def Uses.narrow (tracked : Nat) (u : Uses) : Uses :=
   let info := retainPositions can d slots tracked code raw
   (info.map (Uses.narrow tracked),links)
 
+def collectLender (loans : Std.HashMap Nat Nat) (ins : Instr) :=
+  if let .step op .. := ins then
+    match op.lend? with
+    | some (view,root) => loans.insert view root
+    | none => loans
+  else loans
+
+def restore (view root : Nat) (parent child : Ty) : Op :=
+  match parent.referent with
+  | .array count elem => .object (.restore root view count elem child.isExclusiveView)
+  | _ => .returnOctets view root (child == .mutbytes)
+
+def restoreName (parent : Ty) :=
+  if parent.referent matches .array .. then "return array" else "return octets"
+
 def plan (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet String) (d : Proc)
     (code : Array Instr) : Plan :=
   let body := ValueInputs.bodyScope d
   let slots := body.slots.toArray
   let locals := localLoans d slots
   let mask := maskOf locals
-  let octets := code.foldl (init := ({} : Std.HashMap Nat Nat)) fun loans ins =>
-    if let .step (.lendOctets dst src) .. := ins then loans.insert dst src else loans
+  let lenders := code.foldl collectLender {}
   let canRefuse := canRefuse withoutErr
   let raw := code.map (uses callees body slots)
   let (info,parents) := dependencies canRefuse d slots mask code raw
   let (live,first) := holdUntilJoin code info (liveBefore canRefuse code info parents)
-  {slots,locals,mask,octets,canRefuse,info,live,first}
+  {slots,locals,mask,lenders,canRefuse,info,live,first}
 
 /-- Prepend a release at the end of the current graph, pointing to
-    the previous destination. A returned octet descriptor points to
+    the previous destination. A returned descriptor points to
     the lifetime end or a previously inserted return. -/
 def Plan.edge (p : Plan) (d : Proc) (pc dst : Nat) (e : Edge)
     (ops : Array Instr) (lines : Array Line) : Nat × Array Instr × Array Line :=
@@ -270,13 +284,13 @@ def Plan.edge (p : Plan) (d : Proc) (pc dst : Nat) (e : Edge)
     let loans := p.locals.filter (ends.testBit ·)
     let line := {location := d.body[pc]!.location, content := "end loans" :: loans.map (p.slots[·]!.name) : Line}
     let next := (ops.size,ops.push (.step (.endLoans loans) dst dst),lines.push line)
-    if p.octets.isEmpty then next else
+    if p.lenders.isEmpty then next else
       loans.foldl (init := next) fun (pc,ops,lines) i =>
-        match p.octets[i]? with
+        match p.lenders[i]? with
         | none => (pc,ops,lines)
         | some root =>
-          let op : Op := .returnOctets i root (p.slots[i]!.ty == .mutbytes)
-          let release := {line with content := ["return octets", p.slots[i]!.name, p.slots[root]!.name]}
+          let op := restore i root p.slots[root]!.ty p.slots[i]!.ty
+          let release := {line with content := [restoreName p.slots[root]!.ty, p.slots[i]!.name, p.slots[root]!.name]}
           (ops.size,ops.push (.step op pc pc),lines.push release)
 
 @[inline] def Plan.insert (p : Plan) (d : Proc) (pc : Nat) (ins : Instr)

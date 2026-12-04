@@ -13,6 +13,18 @@ private def request (value : Bool) : Request :=
   {symbol := "vive_bytes", options := {valueRoots := if value then ["vive_bytes"] else []}}
 
 run_cmd
+  -- The fast worker stores an address in each eight-byte plane.
+  -- Its private word replaces the source's shifted index.
+  let source ← Vive.Compiler.load "../../benchmarks/studies/avutil/subjects/samplefmt/format.vive"
+  let root := "sample_fill"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots root)
+  for mode in [false,true] do
+    let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request mode) graph root (origin := source) (profile := some true))
+    let wrong := hot.product.unit.definitions.map (·.replace " += UINT64_C(8);" " += UINT64_C(7);")
+    if (Native.ViewC.Group.readGroup hot.graph root hot.header.wrapper.target {hot.product.unit with definitions := wrong}).isOk then
+      throwError "accepted a cached offset that moves one byte short of the next plane"
+
+run_cmd
   -- The post-test permits one last two-byte read across the
   -- nominal stop. Its second span must cover the extra byte.
   let source ← Vive.Compiler.load "../../core/tests/integration/ordered_loops/transfers.vive"
@@ -501,23 +513,6 @@ run_cmd
   if (read {prod with unit := {prod.unit with definitions := wrong}}).isOk then
     throwError "accepted the wrong operand in the numerical provider"
 
-run_cmd
-  -- The innermost traversal reuses two outer induction variables
-  -- and their sum while reading and writing overlapping byte ranges.
-  let input ← Vive.Compiler.load "../../core/tests/integration/loop_affine/rank.vive"
-  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "rank_flow" (profile := some true))
-  let u := a.product.unit
-  let wrong := u.definitions.map (·.replace "L5_motion_word_0 + L5_motion_word_1" "L5_motion_word_0 + L5_motion_word_0")
-  if (Native.ViewC.Group.readGroup a.graph "rank_flow" a.header.wrapper.target {u with definitions := wrong}).isOk then
-    throwError "accepted a cached index with the wrong induction variable"
-
-  -- Either branch increments the same base before the latch.
-  let source ← Vive.Compiler.load "../../core/tests/integration/loop_plans/motion.vive"
-  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) source "chase" (profile := some true))
-  let u := a.product.unit
-  let wrong := u.definitions.map (·.replace "+= UINT64_C(17);" "+= UINT64_C(16);")
-  if (Native.ViewC.Group.readGroup a.graph "chase" a.header.wrapper.target {u with definitions := wrong}).isOk then
-    throwError "accepted the wrong affine increment on a backedge"
 
 open Vive.C.Views in
 run_cmd do
@@ -562,3 +557,21 @@ run_cmd
   let ordinary := active.unit.definitions.map (·.replace "s9 + UINT64_C(1)" "s9 + UINT64_C(2)")
   if (public_ {active.unit with definitions:=ordinary}).isOk then
     throwError "accepted a skipped sample in the fallback after shape refusal"
+
+run_cmd
+  -- The innermost traversal reuses two outer induction variables
+  -- and their sum while reading and writing overlapping byte ranges.
+  let input ← Vive.Compiler.load "../../core/tests/integration/loop_affine/rank.vive"
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) input "rank_flow" (profile := some true))
+  let u := a.product.unit
+  let wrong := u.definitions.map (·.replace "L5_motion_word_0 + L5_motion_word_1" "L5_motion_word_0 + L5_motion_word_0")
+  if (Native.ViewC.Group.readGroup a.graph "rank_flow" a.header.wrapper.target {u with definitions := wrong}).isOk then
+    throwError "accepted a cached index with the wrong induction variable"
+
+  -- Either branch increments the same base before the latch.
+  let source ← Vive.Compiler.load "../../core/tests/integration/loop_plans/motion.vive"
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) source "chase" (profile := some true))
+  let u := a.product.unit
+  let wrong := u.definitions.map (·.replace "+= UINT64_C(17);" "+= UINT64_C(16);")
+  if (Native.ViewC.Group.readGroup a.graph "chase" a.header.wrapper.target {u with definitions := wrong}).isOk then
+    throwError "accepted the wrong affine increment on a backedge"

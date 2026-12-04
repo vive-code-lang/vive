@@ -1,10 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.StorageOp.Buffer.Checked
-import ViveProofs.CoreSyntax.StorageOp.Floating.Checked
-import ViveProofs.CoreSyntax.StorageOp.Integer.Checked
-import ViveProofs.CoreSyntax.StorageOp.Key.Checked
-import ViveProofs.CoreSyntax.StorageOp.Lane
-import ViveProofs.CoreSyntax.StorageOp.Sparse.Checked
+import ViveProofs.CoreSyntax.StorageOp.Resolver.Complete
 
 /-! Relational meanings of typed storage instructions and their
     connection to the linked grammar and production resolver. -/

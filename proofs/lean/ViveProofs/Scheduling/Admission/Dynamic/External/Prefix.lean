@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Scheduling.Admission.Dynamic.External.Locate
+import ViveProofs.Scheduling.Admission.Dynamic.External.Progress
 
 namespace ViveProofs.Scheduling.Admission.Dynamic.External
 open Vive.Core Reference
@@ -28,6 +28,17 @@ def At (e : Session σ) (bits : Bits) (ticks : List Nat) (f : Frame) (stack : Li
 
 variable {e : Session σ} {poll : Poller σ} {f : Frame} {x y : Store σ}
 
+theorem from_snapshot (run : e.path bits ticks task s r) (same : snapshot task s r = current f ks x) :
+    At e bits ticks f ks x := by
+  obtain ⟨w,h⟩ := s
+  obtain ⟨base,val⟩ := Prod.mk.inj same
+  cases task with
+  | active a =>
+    obtain ⟨f1,stack⟩ := Thread.mk.inj (Job.live.inj base)
+    cases val
+    exact ⟨a,w,run,f1,stack,rfl⟩
+  | returned | joining => cases base
+
 theorem at_left (ok : Model e poll) :
     At e bits (List.replicate n 0) f ks x ↔ Steps (act e poll) (snapshot e.start e.initial bits) n (current f ks x) := by
   constructor
@@ -40,17 +51,11 @@ theorem at_left (ok : Model e poll) :
     exact route
   · intro path
     obtain ⟨task,⟨w,h⟩,r,run,same,_⟩ := ok.realize e.initial_seen path
-    obtain ⟨base,val⟩ := Prod.mk.inj same
-    cases task with
-    | active a =>
-      obtain ⟨f1,stack⟩ := Thread.mk.inj (Job.live.inj base)
-      cases val
-      exact ⟨a,w,run,f1,stack,rfl⟩
-    | returned | joining => cases base
+    exact from_snapshot run same
 
 variable (c : Workers src p name target nominal) (fit : aligned c.proc xs) (service : Supplies p c.names d poll)
-  (yes : Runnable.Accepts p c.names d)
-include c fit service yes
+
+include c fit service
 
 /-- Every active state that can issue a supplier call occurs
     on a serial polling prefix iff a real left-priority host
@@ -60,7 +65,7 @@ theorem Workers.at_request (external_ : outside p) (query : Request p f) :
       ∃ n, At (c.session d cfg policy xs x.1 x.2.2) x.2.1 (List.replicate n 0) f stack y := by
   have known : Known p (entry c.proc xs) [] := Known.entry (selected c.toSequential)
   have set_ : Engine.Located p f := located external_ query
-  have ready : Model (c.session d cfg policy xs x.1 x.2.2) poll := c.model fit service yes
+  have ready : Model (c.session d cfg policy xs x.1 x.2.2) poll := c.coupled fit service
   simp only [at_left ready]
   exact Engine.path_iff c.replayable c.local_ known set_
 

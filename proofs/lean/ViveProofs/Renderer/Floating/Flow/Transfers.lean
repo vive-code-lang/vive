@@ -52,7 +52,7 @@ theorem clearing (typed : Typing.WellTyped p root notes) (here : AtPhysicalFrame
   obtain ⟨_, st, types, reads, flow⟩ := AtFrame.instruction typed here hit Realizes.weaken
   have ran : runOp policy slots mem (.clear i) = .ok ⟨true,slots.set! i none,mem⟩ := rfl
   refine ⟨by simp [advance,hit,ran,bind,Except.bind,pure,Except.pure], flow .success ?_⟩
-  exact (st.retire _).simple types.1 reads ran rfl rfl (by simp [Fresh])
+  exact (st.retire _).simple types.1 reads ran rfl rfl (by simp [Fresh,Operation.lend?])
 
 theorem dropping (typed : Typing.WellTyped p root notes) (here : AtPhysicalFrame p root notes ⟨q,pc,slots⟩)
     (sig : Signature q w) (hit : q.code[pc]? = some (.step (.drop i) yes no)) :
@@ -67,7 +67,7 @@ theorem dropping (typed : Typing.WellTyped p root notes) (here : AtPhysicalFrame
   have ran : runOp policy slots mem (.drop i) = .ok ⟨true,slots.set! i none,mem⟩ := by
     simp [runOp,got,bind,Except.bind,pure,Except.pure,free]
   refine ⟨by simp [advance,hit,ran,bind,Except.bind,pure,Except.pure], flow .success ?_⟩
-  exact state.simple types.1 reads ran rfl rfl (by simp [Fresh])
+  exact state.simple types.1 reads ran rfl rfl (by simp [Fresh,Operation.lend?])
 
 abbrev previous (s : Slots) (take : Bool) (i : Nat) := if take then s.set! i none else s
 abbrev passed (s : Slots) (take : Bool) (i j : Nat) (v : Value) := (previous s take i).set! j (some v)
@@ -99,7 +99,7 @@ theorem passing (typed : Typing.WellTyped p root notes) (here : AtPhysicalFrame 
       simp [advance,hit,ran,bind,Except.bind,pure,Except.pure]
   · cases take
     · exact state.scalar types reads ran
-    · exact state.simple types.1 reads ran rfl rfl (by simp [Fresh,transfer])
+    · exact state.simple types.1 reads ran rfl rfl (by simp [Fresh,Operation.lend?,transfer])
 
 theorem copied (take : Bool) {addr : Address} {store : Store} (obj : Space vs addr store slots) (sep : Separate (homes vs) addr j)
     (src : vs i = some x) (dst : vs j = some y) (kind : y.ty = x.ty)

@@ -54,6 +54,12 @@ private theorem original (fn : String → Id String) (after_ : Inert (mapInstruc
     (mapInstruction ins fn).run = ins := by
   obtain ⟨k,kw,head⟩ := after_
   cases ins with
+  | supplied c =>
+    have orig := (instruction (.supplied c) fn).op.symm.trans (first kw head)
+    simp [opcode,command,Instruction.words,Call.Supplied.statement,Call.Supplied.body] at orig
+    rw [←orig] at kw
+    simp [Keyword] at kw
+    rcases kw with h|h|h|h <;> exact ((Call.Supplied.direct c.mode).different _ (by decide) (by decide) h).elim
   | invoke c =>
     have e : "call" = k := Option.some.inj head
     simp [Keyword,←e] at kw
@@ -79,4 +85,3 @@ theorem lines {rs : Array Line} (ok : ∀ ln ∈ (rs.map (rename fn)).toList, In
   exact Array.toList_inj.mp same
 
 end ViveProofs.CoreSyntax.Schemas.Linked
-

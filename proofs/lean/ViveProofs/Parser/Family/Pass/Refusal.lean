@@ -13,7 +13,7 @@ open Vive.Core.Result (bind_ok)
 namespace Pass
 open Vive.Surface.Frame.CodeLookup (expand)
 open Vive.Surface.Frame.DeclarationFamily (application)
-open Vive.Surface.Frame.FamilyOutput (named selected)
+open Vive.Surface.Frame.FamilyOutput (named dispatch)
 
 theorem bind_failed {read : Except ε α} {f : α → Except ε β} :
     (read >>= f) = .error msg ↔ read = .error msg ∨ ∃ x, read = .ok x ∧ f x = .error msg := by
@@ -26,7 +26,7 @@ def Problem (path : String) (lines : Array String) (mask : Nat → Prop) (fs : D
   match route mask lines s.pos with
   | .lookup => expand path lines s.pos = .error msg
   | .selection => StaticBlock.read path lines s.pos = .error msg ∨
-      ∃ b, Block path lines s.pos b ∧ selected path b s.output = .error msg
+      ∃ b, Block path lines s.pos b ∧ dispatch path fs (masked mask) b s.output = .error msg
   | .instance_ => application path row n fs = .error msg ∨
       ∃ u, Declared.Document (Declared.UseSpec fs false) path row n u ∧ named u n s.output = .error msg
   | _ => False
@@ -35,7 +35,7 @@ theorem problem_iff (ok : Collection.Mask hidden mask) (live : s.pos < lines.siz
     visit path lines hidden fs s = .error msg ↔ Problem path lines mask fs s msg := by
   simp only [Problem,visit,route_eq ok]
   cases route mask lines s.pos <;>
-    simp [bind_failed,Declared.application_iff,Block.read_iff live,pure,Except.pure]
+    simp [masked_eq ok,bind_failed,Declared.application_iff,Block.read_iff live,pure,Except.pure]
 
 def Failed (path : String) (lines : Array String) (mask : Nat → Prop) (fs : DeclarationFamilies)
     (s : State) (msg : String) :=

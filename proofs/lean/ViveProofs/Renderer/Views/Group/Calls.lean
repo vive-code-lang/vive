@@ -36,7 +36,7 @@ theorem refusal {target : Endpoint p} (b : Bridge f target site xs ws y n)
     have edge : site.refusal ∈ (C.Views.Block.call site).targets := by simp [C.Views.Block.targets]
     let state : Current im notes policy scope m f start n s c site.refusal :=
       ⟨cur.member,carryExtent cur.gates fetch edge rfl,cur.received,b.refused,cur.typed.preflight typed (dispatch im) ins no,.windowRefused cur.history ins no,
-        Loans.stay fetch edge cur.pins,cur.normalized,cur.storage,cur.permits,cur.advanceOrdinal fetch edge rfl (.windowRefused ins),cur.retain fetch edge rfl⟩
+        Loans.stay fetch edge cur.pins,cur.normalized,cur.storage,cur.permits,cur.ordinals.more cur.live fetch edge rfl (fun _ _ => rfl) (.windowRefused ins),cur.retain fetch edge rfl⟩
     refine ⟨_,_,?_,?_,.next state stack edits⟩
     · simp [Machine.advance,ins,no,pure,Except.pure,bind,Except.bind]
     · simp [C.Views.Program.enter,reject]
@@ -122,7 +122,7 @@ private theorem resume (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
   have pinned := Loans.restore_of before.pins (fun i k v hi => cur.remote i k v (count ▸ hi)) b.placed fetch edge
   let parent : Current im notes policy scope m f start (if ok then y else n) (restored s xs parents out)
       (C.Views.Call.restore c dest b.routes) (site.toInvocation.exit ok) :=
-    ⟨before.member,carryExtent before.gates fetch edge rfl,before.received,by cases ok <;> first | exact b.no | exact b.yes,act,hist,pinned,C.Views.Normalized.restore before.normalized b.placed child,st,use_,before.advanceOrdinal fetch edge rfl (.call ins _ _),before.resume fetch edge b.placed⟩
+    ⟨before.member,carryExtent before.gates fetch edge rfl,before.received,by cases ok <;> first | exact b.no | exact b.yes,act,hist,pinned,C.Views.Normalized.restore before.normalized b.placed child,st,use_,before.calledOrdinal fetch edge b.placed (.call ins _ _),before.resume fetch edge b.placed⟩
   simp only [C.Views.Program.leave,saved]
   refine ⟨_,?_,.next parent earlier edits⟩
   simp [Machine.advance,point,parked,restored,pure,Except.pure]

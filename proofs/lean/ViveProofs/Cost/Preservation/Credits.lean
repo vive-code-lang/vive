@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Cost.Preservation.Index
+import Vive.Core.Preservation
 
 /-! Each removed outcome consumes at most one notification per incoming forwarding edge. -/
 namespace ViveProofs.Cost.Preservation
 
-open Vive.Core CallFrame
+open Vive.Core CallFrame Scheduling
 
 private def unitCharge (plan : Plan) (k : Claim) := if k ∈ plan then 1 else 0
 private def matchesKey (k x : Claim) := if k = x then 1 else 0

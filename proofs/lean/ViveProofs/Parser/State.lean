@@ -37,7 +37,7 @@ structure Forward : Prop where
   expression : ∀ p, Advances (Vive.Surface.expression p)
   operators : ∀ l p e seen, Advances (Vive.Surface.Parser.operators l p e seen)
   membership : ∀ t e, Advances (Vive.Surface.Parser.membership t e)
-  postfixes : ∀ e, Advances (Vive.Surface.Parser.postfix e)
+  postfixes : ∀ l e, Advances (Vive.Surface.Parser.postfix l e)
   primary : ∀ t l spelling, Advances (Vive.Surface.Parser.primary t l spelling)
   block : Advances Vive.Surface.block
   statement : Advances Vive.Surface.statement
@@ -48,13 +48,13 @@ theorem forward : Forward := by
     (fun f => ∀ p, Advances (f p))
     (fun f => ∀ l p e seen, Advances (f l p e seen))
     (fun f => ∀ t e, Advances (f t e))
-    (fun f => ∀ e, Advances (f e))
+    (fun f => ∀ l e, Advances (f l e))
     (fun f => ∀ t l spelling, Advances (f t l spelling))
     Advances Advances (fun f => ∀ t, Advances (f t))
     (all_admissible (advances_admissible _))
     (all_admissible (all_admissible (all_admissible (all_admissible (advances_admissible _)))))
     (all_admissible (all_admissible (advances_admissible _)))
-    (all_admissible (advances_admissible _))
+    (all_admissible (all_admissible (advances_admissible _)))
     (all_admissible (all_admissible (all_admissible (advances_admissible _))))
     (advances_admissible _) (advances_admissible _) (all_admissible (advances_admissible _))
     ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ with

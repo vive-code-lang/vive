@@ -29,9 +29,9 @@ structure PolicySite {ms : List Module} {v : Vocabulary} {m : Module} {d : Decla
     ((w.declaration.body.map (locatedLine w.input.path)).toList.take i) = .ok previous
   scope : Body.header (atLine previous) = Body.header p
   words : List String
-  resolved : Expanded v.fields (atLine previous) target terms words
+  resolved : Expanded v.fields (atLine previous) revised.content target terms words
   slots : List Input
-  copies : Groups (before words) slots
+  copies : Groups words slots
   policy : List Vive.Core.Effects.Permit
   permits : Limits ((inputs (atLine previous) slots).map Prod.fst) op policy
   pc : Nat
@@ -59,11 +59,17 @@ theorem PolicySite.supplied (h : PolicySite w i ln op target args) :
   Call.Forwarding.selected h.permits
 
 theorem PolicySite.operands (h : PolicySite w i ln op target args) :
-    ∃ rest, h.emitted.words = "call" :: target :: rest ∧
-      (Vive.Source.Call.parse (before rest)).operands.getD (Call.Forwarding.formals (atLine h.previous)) =
+    ∃ ws, Call.Forwarding.Delivered h.emitted target ws ∧
+      (Vive.Source.Call.parse ws).operands.getD (Call.Forwarding.formals (atLine h.previous)) =
         (inputs (atLine h.previous) h.slots).map (actual target (atLine h.previous).body.size) := by
-  obtain ⟨_,_,rest,ws,same⟩ := h.attached
-  exact ⟨rest,ws,by rw [same,Call.Forwarding.applied]⟩
+  exact ⟨_,h.attached.2.2,by rw [Call.Forwarding.applied]⟩
+
+theorem PolicySite.bound (h : PolicySite w i ln op target args) (read : h.emitted.content.call? = .ok (some inv)) :
+    inv.target = target ∧ inv.binding.operands.getD (Call.Forwarding.formals (atLine h.previous)) =
+      (inputs (atLine h.previous) h.slots).map (actual target (atLine h.previous).body.size) := by
+  obtain ⟨_,given,supplied⟩ := h.operands
+  obtain ⟨name,binding⟩ := given.read read
+  exact ⟨name,by rw [binding,supplied]⟩
 
 theorem PolicySite.policy_eq (h : PolicySite w i ln op target args) : h.emitted.effectLimit = some h.policy :=
   h.attached.2.1

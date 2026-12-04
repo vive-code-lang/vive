@@ -62,7 +62,7 @@ theorem appendLine_emits (h : appendLine resolve records p seen line = .ok (q,ne
     have typed := resolve_stamp res
     rw [←content] at typed
     exact ⟨.unmarked (Expansion.push ..), .one ((Stamp.command line).trans typed)⟩
-  | text words =>
+  | text _ | supplied _ =>
     simp only [content,pure_bind] at h
     cases label : statement line.words with
     | mk name tail =>
@@ -90,7 +90,12 @@ theorem appendLine_emits (h : appendLine resolve records p seen line = .ok (q,ne
             have change_ := appendStatement_emits stmt
             refine ⟨.marked valid (Bool.eq_false_iff.mpr no) change_.toExpansion,?_⟩
             rw [command,label]
-            exact change_.writes
+            apply change_.writes.source
+            refine ⟨rfl,fun h => ?_⟩
+            rw [←content] at h
+            change (line.content.unmarked tail).words = _ at h
+            rw [Call.Supplied.unmarked label] at h
+            exact h
 
 theorem appendLine_progress (h : appendLine resolve records p seen line = .ok (q,next)) :
     Progress p seen (writtenLabel line) q next := (appendLine_emits h).1

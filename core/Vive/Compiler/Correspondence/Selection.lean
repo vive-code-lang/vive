@@ -114,7 +114,7 @@ def specializedObject (src : Inputs) (d : Proc) (args : List (String × Ty))
     return .project dst parent index geometry
   let place ← match op with
     | .view v .. | .read _ v .. | .write v .. => pure v
-    | .fill .. | .project .. => return op
+    | .lend .. | .restore .. | .fill .. | .project .. => return op
   let .view _ elem := (Check.slotAt d place).ty | none
   let ty := elem.subst args
   if ty == elem then return op
@@ -123,7 +123,7 @@ def specializedObject (src : Inputs) (d : Proc) (args : List (String × Ty))
   | .view v s i n opening => return .view v s i n {opening with layout := shape.layout}
   | .read dst v i _ => return .read dst v i shape
   | .write v i s _ => return .write v i s shape
-  | .fill .. | .project .. => return op
+  | .lend .. | .restore .. | .fill .. | .project .. => return op
 
 def instruction (src : Inputs) (linked : Checked) (named : Names)
     (d : Proc) (args : List (String × Ty)) : Instr → Option Instr

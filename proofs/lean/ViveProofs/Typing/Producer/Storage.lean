@@ -100,7 +100,7 @@ theorem direct_reads (r : ReadMap) (one : direct op) (free : Unclaimed f op) (ho
   rcases one with (ordinary | restore_) | pop
   · exact primitive_reads r ordinary home s w places roots reuse width ty types guards apart ok
   · unfold restoresOctets at restore_
-    split at restore_ <;> first | contradiction | exact returned ok r s apart
+    split at restore_ <;> first | contradiction | exact returned (pc := pc) (held := SlotState.hasLoan f) ok r s apart
   obtain ⟨dst,at_⟩ := Option.isSome_iff_exists.mp pop
   have available := free dst at_
   unfold mutable at at_

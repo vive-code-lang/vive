@@ -14,9 +14,9 @@ open Vive.Runtime.Service (RunOptions)
 namespace Workers
 variable {src : Lexical.Borrowed.Program} {p : Checked} {name target : String} {nominal : Bool} {xs : Actuals} {σ : Type}
   {d : Hosted.Driver σ} {poll : Poller σ} (c : Workers src p name target nominal) (ok : c.valid xs)
-  (service : Supplies p c.names d poll) (yes : Runnable.Accepts p c.names d) (law : independent p)
+  (service : Supplies p c.names d poll) (law : c.Separated xs)
 
-include c ok service yes law
+include c ok service law
 
 /-- The complete source response on one launch stream has
     one sharp turn threshold on every actual worker order. -/
@@ -25,10 +25,10 @@ theorem exact_iff {x z : Store σ} :
       aligned c.proc xs ∧ ∃ n slots,
         Exact (c.session d cfg pol xs x.1 x.2.2) x.2.1 n (.returned v.isSome slots) z ∧
         emitted xs.length (resultWidth c.proc) v slots ∧ returned xs slots := by
-  rw [c.left_iff (cfg := cfg) ok service yes]
+  rw [c.left_iff (cfg := cfg) ok service]
   constructor
   · rintro ⟨fit,_,slots,done,ans⟩
-    obtain ⟨n,_,time⟩ := duration (c.consistent fit service yes law) (c.available fit service.replies yes) done
+    obtain ⟨n,_,time⟩ := duration (c.consistent fit service law) (c.all fit service (c.solo law)) done
     exact ⟨fit,n,slots,time,ans⟩
   · rintro ⟨fit,n,slots,time,ans⟩
     exact ⟨fit,n,slots,time.ready (by simp),ans⟩
@@ -36,8 +36,8 @@ theorem exact_iff {x z : Store σ} :
 theorem observed {x z : Store σ} (fit : aligned c.proc xs) (done : c.Done d cfg pol xs x v z ticks) :
     (source src pol (settled poll)).produces name xs x v z := by
   obtain ⟨slots,run,vals⟩ := done
-  obtain ⟨n,_,time⟩ := duration (c.consistent fit service yes law) (c.available fit service.replies yes) run
-  exact (c.exact_iff ok service yes law).mpr ⟨fit,n,slots,time,vals⟩
+  obtain ⟨n,_,time⟩ := duration (c.consistent fit service law) (c.all fit service (c.solo law)) run
+  exact (c.exact_iff ok service law).mpr ⟨fit,n,slots,time,vals⟩
 
 /-- Vary all scheduler timestamps and policies. Exactly the
     lexical responses over the possible decision streams occur,
@@ -47,10 +47,10 @@ theorem outcomes :
       ∃ ticks vote, c.ResultAt d cfg pol xs m h v n k ticks vote := by
   constructor
   · rintro ⟨_,_,run⟩
-    exact c.realized ok service yes run
+    exact c.realized ok service run
   · rintro ⟨ts,vote,fit,slots,ls,bs,w,run,mem,answer⟩
     obtain ⟨b,steps⟩ := scripted run (fun _ => true)
-    exact ⟨b,_,c.observed ok service yes law fit (x := (m,b,h)) (z := (n,_,k)) ⟨slots,⟨ls,bs,w,steps,mem⟩,answer⟩⟩
+    exact ⟨b,_,c.observed ok service law fit (x := (m,b,h)) (z := (n,_,k)) ⟨slots,⟨ls,bs,w,steps,mem⟩,answer⟩⟩
 
 end Workers
 

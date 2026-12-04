@@ -2,7 +2,7 @@
 import ViveProofs.Cost.Liveness.Release
 
 /-! Decode the exact instruction sequence on an elaborated edge. A
-    nonempty release appends one group end followed by octet descriptor
+    nonempty release appends one group end followed by storage descriptor
     returns. Execution follows the appended sites in reverse order. -/
 namespace ViveProofs.Cost.Liveness.Release
 
@@ -28,20 +28,20 @@ theorem Route.keep {read more : Lookup} (h : Route read base dst pc ops)
 theorem Route.length {read : Lookup} (h : Route read base dst pc ops) : dst + ops.length ≤ pc := by
   induction h <;> simp only [List.length_cons,List.length_nil] <;> omega
 
-def octet? (p : Plan) (i : Nat) : Option Op :=
-  p.octets[i]?.map fun root => .returnOctets i root (p.slots[i]!.ty == .mutbytes)
+def returnOp? (p : Plan) (i : Nat) : Option Op :=
+  p.lenders[i]?.map fun root => restore i root p.slots[root]!.ty p.slots[i]!.ty
 
-def octets (p : Plan) (loans : List Nat) :=
-  if p.octets.isEmpty then [] else (loans.filterMap (octet? p)).reverse
+def returns (p : Plan) (loans : List Nat) :=
+  if p.lenders.isEmpty then [] else (loans.filterMap (returnOp? p)).reverse
 
 def sequence (p : Plan) (pc dst : Nat) (e : Edge) :=
   if ends p pc dst e == 0 then [] else
     let loans := releases p pc dst e
-    octets p loans ++ [.endLoans loans]
+    returns p loans ++ [.endLoans loans]
 
 theorem sequence_bound (p : Plan) (pc dst e) : (sequence p pc dst e).length ≤ (releases p pc dst e).length+1 := by
-  have bound := List.length_filterMap_le (octet? p) (releases p pc dst e)
-  unfold sequence octets
+  have bound := List.length_filterMap_le (returnOp? p) (releases p pc dst e)
+  unfold sequence returns
   split <;> simp
   split <;> simp [bound]
 
@@ -99,7 +99,7 @@ private theorem edge (p : Plan) (fresh : n ≤ src.size) (here : dst < src.size)
     simpa only [sequence,skip,if_true] using initial
   rename_i yes
   change ¬(ends p pc dst e == 0) = true at yes
-  simp only [sequence,if_neg yes,octets]
+  simp only [sequence,if_neg yes,returns]
   split
   · rename_i empty
     simp only [empty,if_true,List.nil_append]
@@ -107,7 +107,7 @@ private theorem edge (p : Plan) (fresh : n ≤ src.size) (here : dst < src.size)
   · apply collect _ (initial.push _ _)
     rintro ⟨k,body,ls⟩ ops i h
     dsimp only
-    cases eq : p.octets[i]? <;> simp only [octet?,eq]
+    cases eq : p.lenders[i]? <;> simp only [returnOp?,eq]
     · exact h
     · exact h.push _ _
 
@@ -230,7 +230,7 @@ theorem routed (p : Plan) (d : Proc) (valid : ControlFlow.Graph code) (pc_ : pc 
 
 def Discharged (a : Input) (dst : Nat) : Op → Prop
   | .endLoans loans => Safe a dst loans ∧ loans ≠ []
-  | .returnOctets i _ _ => i < a.width ∧ eligible a.decl a.slots i ∧ ¬Needed a.problem dst i
+  | .returnOctets i _ _ | .object (.restore _ i ..) => i < a.width ∧ eligible a.decl a.slots i ∧ ¬Needed a.problem dst i
   | _ => False
 
 theorem Guarded.discharged (guard : Guarded a p) (ok : dst < a.code.size) :
@@ -241,11 +241,12 @@ theorem Guarded.discharged (guard : Guarded a p) (ok : dst < a.code.size) :
   simp only [sequence,beq_iff_eq,if_neg zero,List.mem_append,List.mem_singleton] at h
   have safe := guard.safe (pc := pc) (e := e) ok
   rcases h with oct | rfl
-  · unfold octets at oct
+  · unfold returns at oct
     split at oct <;> try contradiction
     obtain ⟨i,mem,eq⟩ := List.mem_filterMap.mp (List.mem_reverse.mp oct)
     obtain ⟨root,_,rfl⟩ := Option.map_eq_some'.mp eq
-    exact ⟨(safe.eligible i mem).1,(safe.eligible i mem).2,safe.discharged i mem⟩
+    unfold restore
+    split <;> exact ⟨(safe.eligible i mem).1,(safe.eligible i mem).2,safe.discharged i mem⟩
   exact ⟨safe,guard.nonempty zero⟩
 
 def Target.safe (a : Input) (t : Target) :=

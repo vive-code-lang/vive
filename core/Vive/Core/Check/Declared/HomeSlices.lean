@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Declared.HomeInputs
-import Vive.Core.ExclusiveSlices.Parameters
+import Vive.Core.ExclusiveSlices.Generation
 
 /-! Exclusive workers are assembled from ordinary source slots and fresh
     bounds, cursors and views before physical field homes are allocated. -/
@@ -76,36 +76,8 @@ private theorem every {xs : List Slot} (ok : xs.all (·.placeHome.isNone)) : Fre
   simpa only [Free,List.all_eq_true,Option.isNone_iff_eq_none] using ok
 
 theorem slices (done : lower p [] [] "" = .ok (q,ws,a,rs)) (input : Clear p.procs) : Clear q.procs := by
-  simp only [lower,pure_bind] at done
-  split at done
-  · obtain ⟨base,bind_,done⟩ := bind_ok done
-    obtain ⟨scope,empty,done⟩ := bind_ok done
-    have := Except.ok.inj (show Except.ok base = .ok scope from empty)
-    subst scope
-    obtain ⟨_,_,done⟩ := bind_ok done
-    obtain ⟨⟨_,edits⟩,added,done⟩ := bind_ok done
-    obtain ⟨_,_,done⟩ := bind_ok done
-    obtain ⟨groups,run,done⟩ := bind_ok done
-    have workers : Clear (groups.flatMap Group.members) := by
-      intro d inside
-      obtain ⟨g,mem,hit⟩ := List.mem_flatMap.mp inside
-      obtain ⟨_,source,made⟩ := mapM_produced run mem
-      exact group_plain made (input _ source) d hit
-    have editors : Clear (edits.map Prod.fst) := by
-      intro d inside
-      obtain ⟨⟨v,r⟩,mem,rfl⟩ := List.mem_map.mp inside
-      obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,selected,made⟩ := editTargets_produced added _ mem
-      exact edit made (installed input bind_ _ ((ProcedureScope.bind_lexical bind_).resolves selected))
-    cases done
-    simp only [show "".isEmpty = true from rfl,↓reduceIte,Clear,List.forall_mem_append,List.forall_mem_cons]
-    refine ⟨optionalHead _ _ _ ⟨every rfl,every rfl⟩ ?_,workers⟩
-    simp only [List.forall_mem_cons,List.forall_mem_append]
-    refine ⟨⟨every rfl,every rfl⟩,?_,editors⟩
-    split
-    · simp only [List.mem_singleton,forall_eq]
-      exact ⟨every rfl,every rfl⟩
-    · simp
-  · cases done
-    exact input
+  exact generation done input (fun made => ⟨every made.2.2.1,every made.2.2.2⟩)
+    (fun bind_ inside run => edit run (installed input bind_ _ inside))
+    (fun mem run => group_plain run (input _ mem))
 
 end Vive.Core.Check.Homes

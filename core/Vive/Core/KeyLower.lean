@@ -60,10 +60,10 @@ def KeyLower.ConcreteImage.prune (image : KeyLower.ConcreteImage) (checked : Che
   return {checked with procs}
 
 def KeyLower.lowerInstances (p : Checked) (entry : String) (all : List ProcInstance)
-    (keepConcrete : Bool) (otherRoots : List String := []) : Result (Checked × List (ProcInstance × String)) := do
+    (keepConcrete : Bool) (otherRoots : List String := []) (layout : KeyLower.ImageLayout := .entry) : Result (Checked × List (ProcInstance × String)) := do
   let requests ← KeyLower.requests p all
   if keepConcrete && p.methods.isEmpty && requests.isEmpty && all.all (·.types.isEmpty) then return (p, [])
-  let image ← KeyLower.ConcreteImage.build p entry all requests
+  let image ← KeyLower.ConcreteImage.build p entry all requests layout
   let named := image.named
   let keyName := image.keyName
   let checked ← image.recheck
@@ -121,14 +121,14 @@ def Checked.rootReader (p : Checked) : RootReader :=
 def Checked.prepareRoots (p : Checked) : String → Result (Checked × List (ProcInstance × String)) := p.rootReader.select
 
 /-- All native roots in a link share one concrete instantiation and method resolution. -/
-def Checked.specializeRoots (p : Checked) (roots : List String) : Result (Checked × List (ProcInstance × String)) := do
+def Checked.specializeRoots (p : Checked) (roots : List String) (layout : KeyLower.ImageLayout := .entry) : Result (Checked × List (ProcInstance × String)) := do
   let entry :: rest := roots | return ({p with procs := []},[])
   for name in roots do
     let d ← p.procedure name
     unless d.decl.params.isEmpty do throw s!"'{name}' requires concrete type arguments"
   let all ← p.instancesFrom (roots.map fun n => ⟨n,[]⟩)
   if let some graph ← sourceGraph? p all then return (graph,[])
-  KeyLower.lowerInstances p entry all false rest
+  KeyLower.lowerInstances p entry all false rest layout
 
 /-- A source graph keeps its own names. Specialization assigns private symbols
     and keeps the source instances available to diagnostic clients. -/

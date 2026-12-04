@@ -22,7 +22,7 @@ def edges (q : CheckedProc) (pc : Nat) := (q.code[pc]?.map Instr.successors).get
 private theorem successors_call (name ts args ws y n) :
     Instr.successors (.step (.call name ts args ws) y n) = [y,n] := rfl
 
-theorem Turn.present (step : Turn q i s j t) : j ∈ edges q i := by
+theorem Turn.present (step : Turn g q i s j t) : j ∈ edges q i := by
   cases step with
   | jump site => simp [edges,site,Instr.successors,Instr.edges]
   | op site ran =>
@@ -31,8 +31,8 @@ theorem Turn.present (step : Turn q i s j t) : j ∈ edges q i := by
     · rename_i out
       cases b : out.ok <;> simp [edges,site,Instr.successors,Instr.edges,both,b]
   | refused site _ => simp [edges,site,successors_call]
-  | reply site _ =>
-    rename_i bit pre
+  | reply site _ _ =>
+    rename_i bit pre got
     cases bit <;> simp [edges,site,successors_call]
 
 def call? (q : CheckedProc) (i : Nat) : Option String :=

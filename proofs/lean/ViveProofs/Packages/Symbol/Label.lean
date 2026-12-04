@@ -4,6 +4,7 @@ import ViveProofs.Packages.Symbol.Shape
 /-! Equality of native labels recovers every type constructor and
     operand, including types supplied directly to the Core API. -/
 namespace ViveProofs.Packages.Symbol.Encoding
+open Vive.Core.Native.Naming
 open Vive.Core Vive.Compiler.Package CoreSyntax.Types.Rendering
 
 private theorem children (t : Ty) (nested : ∀ u ∈ (shape t).children, Token (typeLabel u))

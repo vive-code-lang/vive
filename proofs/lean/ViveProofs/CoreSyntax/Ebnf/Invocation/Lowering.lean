@@ -22,7 +22,7 @@ theorem invoke (r : Ruleset g) (mode : Mode op) (n : Name target) (args : Inputs
   ⟨Form.written r (.invoke mode n args edge),Call.call_iff.mpr ⟨ws,rfl,boundary,Call.parse_iff.mp rfl⟩⟩
 
 def tailSite (source : Line) (target : String) (args : List String) (pc : Nat) : Line :=
-  {source with content := ["call",target] ++ args ++ ["->",s!"tail success {pc}",s!"tail refusal {pc}"], tailCall := true}
+  {source with content := source.content.asCall target args ["->",s!"tail success {pc}",s!"tail refusal {pc}"], tailCall := true}
 
 def returned (source : Line) (pc : Nat) (q : Proc) : Proc :=
   {q with

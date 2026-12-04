@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Lean.Elab.Tactic.Conv.Delta
 import ViveProofs.CoreSyntax.StorageOp.Container
 import ViveProofs.CoreSyntax.SystemOp.Command
 
@@ -20,10 +21,20 @@ theorem Deferred.direct (h : Deferred k) : Direct k := by
   have all : ∀ k ∈ late, Direct k := by decide
   exact h.elim Container.direct (all _)
 
+/-- Expose the outer matcher without depending on its generated name. -/
+scoped elab "unfold_head" : conv => do
+  let lhs ← Lean.Elab.Tactic.Conv.getLhs
+  Lean.Elab.Tactic.Conv.changeLhs (← Lean.Meta.deltaExpand lhs (fun name => lhs.getAppFn.isConstOf name))
+
+macro "expose_ordinary" : tactic =>
+  `(tactic| conv in (Vive.Core.Check.resolveOrdinaryOp _ _ _) =>
+      delta Vive.Core.Check.resolveOrdinaryOp
+      zeta
+      unfold_head)
+
 theorem Deferred.keys (h : Deferred k) :
     resolveOrdinaryOp p s (k::xs) = resolveKeyOrWordOp p s (k::xs) := by
-  delta resolveOrdinaryOp
-  delta resolveOrdinaryOp.match_13
+  expose_ordinary
   dsimp only
   repeat' rw [dif_neg (h.avoids (by decide))]
 
