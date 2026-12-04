@@ -22,21 +22,21 @@ structure Plan where
   fallback : String
   deriving Repr, DecidableEq
 
-private def place (ts : Tokens) : Option (Place × Tokens) := do
+def readPlace (ts : Tokens) : Option (Place × Tokens) := do
   let (.load (.outer x),rest) ← Scalar.Parser.head (2*ts.length+1) {} ts | none
   return (x,rest)
 
 private def limit (ts : Tokens) : Option (Place × UInt64 × Tokens) := do
   let ts ← consume "{ uint64_t laps; if (vv_loop_count(" ts
-  let (p,ts) ← place ts
+  let (p,ts) ← readPlace ts
   let ts ← consume ", UINT64_C(0), true, UINT64_C(1), false, UINT64_C(0), VV_LOOP_NE, false, &laps) && laps >= " ts
   let (min,ts) ← Ordered.constant ts
   return (p,min,ts)
 
 private def span (ts : Tokens) : Option (Place × Place × Bool × Tokens) := do
   let ts ← consume "&& vv_loop_span(laps," ts
-  let (.field v "len",ts) ← place ts | none
-  let (pos,ts) ← place (← consume ", 1," ts)
+  let (.field v "len",ts) ← readPlace ts | none
+  let (pos,ts) ← readPlace (← consume ", 1," ts)
   let ts ← consume ", false, UINT64_C(1)," ts
   if let some rest := consume "false, UINT64_C(0), false, UINT64_C(1))" ts then
     return (v,pos,false,rest)
@@ -51,7 +51,7 @@ def offset (down : Bool) (p : Place) : Expr :=
 
 private def pointer (cast : String) (view pos : Place) (down : Bool) (ts : Tokens) : Option Tokens := do
   let ts ← consume cast ts
-  let (v,ts) ← place ts
+  let (v,ts) ← readPlace ts
   guard (v = .field view "data")
   let ts ← consume "+ (size_t)" ts
   let (e,ts) ← Scalar.Parser.expression {} ts
@@ -66,7 +66,7 @@ private def helper (view read write : Place) (down : Bool) (ts : Tokens) : Optio
   consume (if down then "bytes, 1, true);" else "bytes, 1, false);") ts
 
 private def bump (p : Place) (down : Bool) (ts : Tokens) : Option Tokens := do
-  let (x,ts) ← place ts
+  let (x,ts) ← readPlace ts
   guard (x = p)
   consume (if down then "-= skip * UINT64_C(1);" else "+= skip * UINT64_C(1);") ts
 

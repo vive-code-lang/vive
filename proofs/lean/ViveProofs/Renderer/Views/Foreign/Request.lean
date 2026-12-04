@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Foreign.State
 import ViveProofs.Renderer.Views.Group.Calls
+import ViveProofs.Renderer.Hosted.CallSite
 
 /-! At an accepted preflight, the complete leaf and caller texts
     determine a unique raw argument vector and response continuation.
@@ -10,7 +11,8 @@ open Vive Core Core.Reference Native.ViewC.Foreign
 open Core.Native.ScalarC.Hosted (Writes ports produce)
 open C.Views.Foreign (Input Output canonical)
 open Group (Current Stack Related)
-variable {p : Checked} {root symbol : String} {u : C.TranslationUnit} {reg : Catalog} {im : Image reg p root symbol u}
+variable {p : Checked} {root symbol : String} {u : C.TranslationUnit} {reg : Catalog}
+variable {rule : Native.ViewC.Group.ExternalRule p u.definitions} {im : Native.ViewC.Group.Image p root symbol u .entire rule}
 variable {notes : Core.Typing.Notes} {policy : RunPolicy} {scope : Interleaving.Addresses}
   {m before : Memory} {f : Native.ViewC.Group.Member p u.definitions} {start s : Slots}
   {pc : Nat} {c : C.Views.Slots} {loc : String} {ks : List Machine.Continuation} {ls : List C.Views.Program.Saved}
@@ -35,26 +37,13 @@ theorem step_iff :
     Src p policy reg host ⟨f.proc,pc,s⟩ ks m st next final ↔
       ∃ r, host b.adapter.handler.body.symbol (request (profile q.decl) (passed b s) m) st r final ∧
         next = .next (answered b s parents r) ks (edited m r) := by
-  have find_ : Machine.findProc p q.decl.name = .ok q := by rw [Machine.findProc,b.adapter.selected]
+  rw [Src,Hosted.issued_step site b.adapter.selected b.adapter.external opened]
   constructor
-  · intro src
-    cases src with
-    | ordinary raw =>
-      simp [Machine.advance,site,opened,find_,b.adapter.external,bind,Except.bind,throw] at raw
-    | foreign call =>
-      cases call with
-      | dispatch hit pre source leaf got =>
-        cases Option.some.inj (site.symm.trans hit)
-        cases Except.ok.inj (find_.symm.trans source)
-        cases Option.some.inj (b.adapter.external.symm.trans leaf)
-        rw [opened] at pre
-        cases pre
-        obtain ⟨ps,reply,form,given,rfl⟩ := got
-        cases Option.some.inj (b.adapter.registered.symm.trans form)
-        exact ⟨reply,given,rfl⟩
-  · rintro ⟨r,given,rfl⟩
-    exact .foreign (.dispatch (out := ⟨r.words.ok,answer q (passed b s) r.words,edited m r⟩)
-      site opened find_ b.adapter.external ⟨_,r,b.adapter.registered,given,rfl⟩)
+  · rintro ⟨out,⟨ps,r,form,got,rfl⟩,done⟩
+    cases Option.some.inj (b.adapter.registered.symm.trans form)
+    exact ⟨r,got,done⟩
+  · rintro ⟨r,got,done⟩
+    exact ⟨_,⟨_,r,b.adapter.registered,got,rfl⟩,done⟩
 
 open C.Views.Foreign (effect pending continueWith)
 
@@ -69,7 +58,7 @@ theorem requested (allow : b.site.rejected (C.Views.lookup f.worker.vars c) = so
   have place : b.site.routes f.worker.vars b.adapter.handler.params = some b.plan.routes := b.plan.placed
   simp [effect,pending,b.found,b.unresolved,allow,guard,C.Views.Foreign.enter,b.adapter.resolved,place,gathered,ok]
 
-private theorem missing {w : C.Views.Worker} {x : C.Views.Frame} (asked : pending texts w x = some call_) :
+theorem missing {w : C.Views.Worker} {x : C.Views.Frame} (asked : pending texts w x = some call_) :
     C.Views.Program.advance (C.Views.Program.resolve texts) w x ls = .undefined := by
   unfold pending at asked
   obtain ⟨block,found,read⟩ := Option.bind_eq_some.mp asked

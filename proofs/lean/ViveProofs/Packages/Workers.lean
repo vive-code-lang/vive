@@ -17,7 +17,7 @@ def assignments (p g : Checked) (named : Named) (providers : Bindings) :=
 
 structure Basis (p : Checked) (roots trusted : List String) (archive : Std.HashSet String)
     (w : Workers) (g : Checked) (providers : Bindings) : Prop where
-  selected : p.specializeRoots roots = .ok (g,w.named)
+  selected : p.specializeRoots roots .shared = .ok (g,w.named)
   authorized : Exports.Authorized g trusted
   decisions : selectedProviders p w.named = .ok providers
   indexed : w.index = WorkerIndex.build g (WorkerOrigins.build p w.named providers).resolve archive
@@ -37,7 +37,7 @@ theorem basis (ran : Workers.prepare p roots trusted archive = .ok w) :
     selected graph has the required host grants. -/
 theorem prepare_iff (p : Checked) (roots trusted : List String) (archive : Std.HashSet String) :
     (∃ w, Workers.prepare p roots trusted archive = .ok w) ↔
-      ∃ g named, p.specializeRoots roots = .ok (g,named) ∧ Exports.Authorized g trusted := by
+      ∃ g named, p.specializeRoots roots .shared = .ok (g,named) ∧ Exports.Authorized g trusted := by
   constructor
   · rintro ⟨w,ran⟩
     obtain ⟨g,_,facts⟩ := basis ran

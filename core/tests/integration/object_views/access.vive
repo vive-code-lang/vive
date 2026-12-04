@@ -115,7 +115,10 @@ fn visit_sample(data:mutbytes, index:word, mode:word) -> seen:word
   declined:
   return visits + 2
 
-record Event repr C order page:u32 order line:u32 stamp:range<0,8000000000> derive copy forget
+record Event repr C
+  order page line:u32
+  stamp:range<0,8000000000>
+  derive copy forget
 type Row = Event
 
 fn order_rows(edit data:mutbytes, count:word) -> result:word

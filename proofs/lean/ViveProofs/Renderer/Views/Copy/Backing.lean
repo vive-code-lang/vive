@@ -30,19 +30,19 @@ private theorem put_extent (m : Heap) (p : Location) (b : UInt8) (i : Nat) (lt :
     simp [Location.put,ByteArray.size,ByteArray.set!,lt,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?]
   · simp [Location.put,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,same]
 
+theorem live_iff {dst : Descriptor} (write : dst.store? m j b = some out) (p : Location) : p.live out ↔ p.live m := by
+  obtain ⟨pos,_,store⟩ := Option.bind_eq_some.mp write
+  unfold Location.store? at store
+  split at store
+  · rename_i ok
+    cases Option.some.inj store
+    simp only [Location.live,put_size,put_extent _ _ _ _ ok.1]
+  · contradiction
+
 theorem Lives.store {dst : Descriptor} (h : Lives d m n) (write : dst.store? m j b = some out) : Lives d out n := by
-  cases where_ : dst.at? j with
-  | none => simp [Descriptor.store?,where_] at write
-  | some pos =>
-    simp only [Descriptor.store?,where_,Option.some_bind,Location.store?] at write
-    split at write
-    · rename_i ok
-      cases Option.some.inj write
-      intro i lt
-      obtain ⟨p,ptr,live⟩ := h i lt
-      refine ⟨p,ptr,?_⟩
-      simpa only [Location.live,put_size,put_extent _ _ _ _ ok.1] using live
-    · contradiction
+  intro i lt
+  obtain ⟨p,ptr,live⟩ := h i lt
+  exact ⟨p,ptr,(live_iff write p).mpr live⟩
 
 theorem Holds.next (ready : Holds j m) (small : i.toNat < j.count.toNat) :
     ∃ b out, j.input.load? m i = some b ∧ j.output.store? m i b = some out ∧ Holds j out := by

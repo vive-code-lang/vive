@@ -68,7 +68,7 @@ abbrev wrapper := c.code.header.wrapper
 theorem issuedWith : Compiler.Rendered.Views.Profile.output profile (compiled.bind (req.emit · target)) = .ok c.code.product ∧ c.wrapper.name = req.symbol ∧
     Exports.Occurs c.code.header.text c.code.product.code ∧
     ∀ f ∈ c.code.image.all, Exports.Occurs f.definition.text c.code.product.code := by
-  refine ⟨?_,c.code.header.named,Exports.inUnit _ (List.mem_of_getLast? c.code.header.last),?_⟩
+  refine ⟨?_,c.code.header.named,Exports.inUnit _ (Vive.C.Views.Public.member c.code.header.last),?_⟩
   · simp only [c.doc.built,Except.bind]; exact c.code.generated
   · exact fun f _ => Group.inUnit _ f.definition.member
 

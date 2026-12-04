@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Objects.Bulk.Traverse
+import ViveProofs.Renderer.Objects.Bulk.Path
 
 namespace ViveProofs.Renderer.Objects.Bulk
 open Vive.C.Objects Vive.C.Objects.Bulk Machine
@@ -14,84 +14,94 @@ inductive Next : Status → Status → Prop where
   | same : Next out out
   | entry : Next (.running ⟨p.label,s,m⟩) (.running ⟨p.gate.header,s,m⟩)
 
-private theorem ordinary (site : Site p.label p.gate.header a b) :
-    Next p ((a.bind (Block.eval vars s m base)).getD .undefined)
-      ((b.bind (Block.eval vars s m base)).getD .undefined) := by
+private abbrev perform (w : Code) (base : Bases) (f : Frame) (stmt : Option Group.Statement) :=
+  (Group.perform id (fun _ => none) base w f [] stmt).visible
+
+private theorem ordinary (site : Site p.label p.gate.header a b) (plain : Plain b) :
+    Next p (perform h base f a) (perform c base f b) := by
   cases site with
-  | same => exact .same
+  | same =>
+    cases a with
+    | none => exact .same
+    | some stmt =>
+      cases stmt with
+      | fault | call => contradiction
+      | atom b =>
+        simp only [perform,Group.perform,id_eq,p.vars]
+        cases (b.eval c.worker.vars f.slots f.heap base).getD .undefined <;> exact .same
+      | local_ b =>
+        simp only [perform,Group.perform,id_eq,p.vars,List.map_nil]
+        cases b.eval c.worker.vars f.slots [] base f.heap <;> exact .same
   | jump => exact .entry
   | assign dst expr =>
-    simp only [Option.bind,Block.eval,bind]
-    cases expr.eval (lookup vars s) with
+    simp only [perform,Group.perform,id_eq,p.vars,Block.eval,bind,Option.bind]
+    cases expr.eval (lookup c.worker.vars f.slots) with
     | none => exact .same
     | some n =>
       dsimp only
-      cases put vars s dst n.val with
+      cases put c.worker.vars f.slots dst n.val with
       | none => exact .same
       | some _ => exact .entry
 
-theorem shared (safe : Safe p.cycle base f) : Next p (Bulk.step h base f) (Machine.step c base f) := by
+variable (fold : Bool)
+
+theorem shared (safe : Safe p base temps f) : Next p (Bulk.step h fold base f) (coldStep c base f) := by
   have neq : f.label ≠ p.label := by
     intro eq
-    exact safe.1 1 (by simp [Machine.execute,Machine.step,eq,p.cold])
-  simp only [Bulk.step,p.parsed,if_neg neq,Machine.step,p.vars]
-  exact ordinary p (p.site _ neq)
+    exact safe.2.1 1 (by simp [Bulk.cold,iterate,coldStep,Group.step,Group.perform,Group.Next.visible,eq,p.cold])
+  simp only [Bulk.step,p.parsed,if_neg neq]
+  exact ordinary p (p.site _ neq) (p.plain _)
 
-def Outside (i : Nat) (s t : Slots) := ∀ n, n ≠ i → s[n]? = t[n]?
+theorem visible (private_ : ∀ i ∈ temps, arity ≤ i) (agree : Outside temps s t) : Same arity s t :=
+  fun i hi => agree i (fun member => Nat.not_le.mpr hi (private_ i member))
 
-theorem visible (agree : Outside p.cycle.temp s t) : Same c.worker.params.length s t :=
-  fun i hi => agree i (Nat.ne_of_lt (Nat.lt_of_lt_of_le hi p.cycle.privateTmp))
-
-theorem enter (safe : Safe p.cycle base ⟨p.gate.header,s,m⟩) :
-    Bulk.step h base ⟨p.label,s,m⟩ = .running ⟨p.gate.header,s,m⟩ ∨
-    ∃ a b mem, Bulk.step h base ⟨p.label,s,m⟩ = .running ⟨p.gate.finish,a,mem⟩ ∧
-      Path c base ⟨p.gate.header,s,m⟩ ⟨p.gate.finish,b,mem⟩ ∧ Outside p.cycle.temp a b := by
-  obtain ⟨j,width,pos,geo⟩ := safe.2 0 _ rfl rfl
-  change Position p.cycle j s j.first at pos
-  simp only [Bulk.step,p.parsed,↓reduceIte,p.vars,Gate.enter,pos.job width,bind,Option.bind]
-  by_cases accept : j.accepts base
-  · obtain ⟨b,path,eq⟩ := finish (base := base) (geo accept) width pos
-    exact .inr ⟨_,b,_,by simp [accept,pos.assign],path,eq⟩
-  · exact .inl (by simp [accept])
+theorem enter (safe : Safe p base temps ⟨p.gate.header,s,m⟩) :
+    Bulk.step h fold base ⟨p.label,s,m⟩ = .running ⟨p.gate.header,s,m⟩ ∨
+    ∃ a b mem, Bulk.step h fold base ⟨p.label,s,m⟩ = .running ⟨p.gate.finish,a,mem⟩ ∧
+      Path c base ⟨p.gate.header,s,m⟩ ⟨p.gate.finish,b,mem⟩ ∧ Outside temps a b := by
+  rcases safe.2.2 0 _ rfl rfl fold p.label with skip | ⟨a,b,mem,hit,path,agree⟩
+  · exact .inl (by simp [Bulk.step,p.parsed,p.vars,skip])
+  · exact .inr ⟨a,b,mem,by simp [Bulk.step,p.parsed,p.vars,hit],path,agree⟩
 
 include p in
-private theorem tailStep (hit : h.fetch label = some b) :
-    Bulk.step h base ⟨label,s,m⟩ = (b.eval h.worker.vars s m base).getD .undefined := by
+private theorem tailStep (hit : Group.lookup h label = some (.atom b)) :
+    Bulk.step h fold base ⟨label,s,m⟩ = (b.eval h.worker.vars s m base).getD .undefined := by
   have neq : label ≠ p.label := by intro eq; rw [eq,p.absent] at hit; cases hit
-  simp [Bulk.step,p.parsed,neq,Machine.step,hit]
+  simp only [Bulk.step,p.parsed,if_neg neq]
+  exact atom_step hit
 
 include p in
 /-- Every remaining hot label either jumps or returns. No instruction
     reads a slot that would differ after the skipped loads. -/
-theorem tail (path : Reaches h (.ret true) label) :
-    (∃ n, Bulk.execute h base n ⟨label,s,m⟩ = .returned true s m) ∧
-    ∀ n, Bulk.execute h base n ⟨label,s,m⟩ = .returned true s m ∨
-      ∃ l, Bulk.execute h base n ⟨label,s,m⟩ = .running ⟨l,s,m⟩ := by
+theorem tail (path : Reaches h (.atom (.ret true)) label) :
+    (∃ n, Bulk.execute h fold base n ⟨label,s,m⟩ = .returned true s m) ∧
+    ∀ n, Bulk.execute h fold base n ⟨label,s,m⟩ = .returned true s m ∨
+      ∃ l, Bulk.execute h fold base n ⟨label,s,m⟩ = .running ⟨l,s,m⟩ := by
   induction path with
   | here hit =>
-    refine ⟨⟨1,by simp [Bulk.execute,tailStep p hit,Block.eval]⟩,?_⟩
+    refine ⟨⟨1,by simp [Bulk.execute,iterate,tailStep p fold hit,Block.eval]⟩,?_⟩
     intro n; cases n with
     | zero => exact .inr ⟨_,rfl⟩
-    | succ n => exact .inl (by simp [Bulk.execute,tailStep p hit,Block.eval])
+    | succ n => exact .inl (by simp [Bulk.execute,iterate,tailStep p fold hit,Block.eval])
   | jump hit _ ih =>
     obtain ⟨⟨k,done⟩,prefix_⟩ := ih
-    refine ⟨⟨k+1,by simpa [Bulk.execute,tailStep p hit,Block.eval] using done⟩,?_⟩
+    refine ⟨⟨k+1,by simpa [Bulk.execute,iterate,tailStep p fold hit,Block.eval] using done⟩,?_⟩
     intro n; cases n with
     | zero => exact .inr ⟨_,rfl⟩
-    | succ n => simpa [Bulk.execute,tailStep p hit,Block.eval] using prefix_ n
+    | succ n => simpa [Bulk.execute,iterate,tailStep p fold hit,Block.eval] using prefix_ n
 
-theorem ordinaryStep (safe : Safe p.cycle base f) :
-    (∃ x y, Bulk.step h base f = .running x ∧ Machine.step c base f = .running y ∧
-      Aligned p x y ∧ Safe p.cycle base y) ∨
-    ∃ ok s m, Bulk.step h base f = .returned ok s m ∧ Machine.step c base f = .returned ok s m := by
-  have rel := shared p safe
-  have go : ∀ y, Machine.step c base f = .running y → Safe p.cycle base y := by
+theorem ordinaryStep (safe : Safe p base temps f) :
+    (∃ x y, Bulk.step h fold base f = .running x ∧ coldStep c base f = .running y ∧
+      Aligned p x y ∧ Safe p base temps y) ∨
+    ∃ ok s m, Bulk.step h fold base f = .returned ok s m ∧ coldStep c base f = .returned ok s m := by
+  have rel := shared p fold safe
+  have go : ∀ y, coldStep c base f = .running y → Safe p base temps y := by
     intro y e
-    exact safe.after (k := 1) (by simp [Machine.execute,e])
-  have defined : Machine.step c base f ≠ .undefined := fun eq => safe.1 1 (by simp [Machine.execute,eq])
-  have normal : ∀ s m, Machine.step c base f ≠ .fault s m := fun _ _ => step_noFault
-  generalize Bulk.step h base f = x at *
-  generalize Machine.step c base f = y at *
+    exact safe.after (k := 1) (by simp [Bulk.cold,iterate,e])
+  have defined : coldStep c base f ≠ .undefined := fun eq => safe.2.1 1 (by simp [Bulk.cold,iterate,eq])
+  have normal : ∀ s m, coldStep c base f ≠ .fault s m := fun _ _ => step_noFault p
+  generalize Bulk.step h fold base f = x at *
+  generalize coldStep c base f = y at *
   cases rel with
   | entry => exact .inl ⟨_,_,rfl,rfl,.entry,go _ rfl⟩
   | same =>

@@ -6,8 +6,15 @@ after a resource value leaves its physical storage. -/
 namespace Vive.C.Resources
 
 mutual
+/-- A consumed cell is vacant. Its raw pointer words may contain a parent link. -/
 def Payload.cleared : Payload → Payload
+  | .nullCell => .nullCell
+  | .niche key fields =>
+    if (Payload.aggregate fields).address? key = some none then .niche key fields
+    else .niche key fields.cleared
+  | .raw bytes => .raw bytes
   | .vacant => .vacant
+  | .cell .. => .vacant
   | .storage s _ => .storage s.cleared .nil
   | .word n => .word n
   | .owner _ => .owner .empty
@@ -26,9 +33,11 @@ def join (xs : List Trace) : Trace := xs.foldr (fun x more => more ++ x) []
 
 mutual
 def Payload.trace : Payload → Trace
-  | .vacant | .word _ => []
+  | .niche key fields => if (Payload.aggregate fields).address? key = some none then [] else join fields.traces
+  | .nullCell | .raw .. | .vacant | .word _ => []
   | .owner b => [.owner b]
   | .aggregate xs | .tagged _ _ xs => join xs.traces
+  | .cell ptr x => x.trace ++ [.storage ⟨some ptr,1⟩ [x.cleared]]
   | .storage s xs => join (s.select xs.traces) ++ [s.released xs.toList]
 
 def Payloads.traces : Payloads → List Trace

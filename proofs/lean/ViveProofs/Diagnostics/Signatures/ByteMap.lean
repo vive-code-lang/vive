@@ -7,10 +7,15 @@ open Vive.Core Check
 
 open MapSpec
 
-private theorem load (a : ByteLayout) (v : String) : (loadElement a v).all multiple := by
+def mapOpcodes := ["set","bytes.load","shl","xor","add","le","shr","and","bytes.store","bytes.len","divmod",
+  "call","sub","lt","eq","mul","bytes.read","bytes.write","jump","return"]
+
+private def mapOp (ws : List String) := mapOpcodes.contains (ws.headD "")
+
+private theorem load (a : ByteLayout) (v : String) : (loadElement a v).all mapOp := by
   cases a <;> rfl
 
-private theorem store (a : ByteLayout) (v : String) : (storeElement a v).all multiple := by
+private theorem store (a : ByteLayout) (v : String) : (storeElement a v).all mapOp := by
   cases a <;> rfl
 
 private abbrev Block := String × List (List String)
@@ -19,9 +24,9 @@ private abbrev Acc := MProd (Array Line) (List (String × Nat))
 
 private def emit (loc : String) (words : List String) : Line := {location := loc,content := .text words}
 
-private def valid (items : List Block) := items.all fun blk => blk.2.all multiple
+private def valid (items : List Block) := items.all fun blk => blk.2.all mapOp
 
-private def filled (loc : String) (body : Array Line) := SourceRows.All (fun row => row.location = loc ∧ multiple row.words) body
+private def filled (loc : String) (body : Array Line) := SourceRows.All (fun row => row.location = loc ∧ mapOp row.words) body
 
 
 private theorem walk {xs : List α} {step : α → β → Id (ForInStep β)} (P : β → Prop) (start : P init)
@@ -35,7 +40,7 @@ private theorem walk {xs : List α} {step : α → β → Id (ForInStep β)} (P 
     · contradiction
     · exact ih next (fun a m => each a (List.mem_cons_of_mem _ m))
 
-private theorem write (loc : String) (rows : List (List String)) (safe : rows.all multiple)
+private theorem write (loc : String) (rows : List (List String)) (safe : rows.all mapOp)
     (before : filled loc start) :
     filled loc (forIn (m := Id) rows start fun ws body => pure (.yield (body.push (emit loc ws)))).run := by
   refine walk (filled loc) before ?_
@@ -44,17 +49,12 @@ private theorem write (loc : String) (rows : List (List String)) (safe : rows.al
   exact SourceRows.All.push.mpr ⟨prior,rfl,row⟩
 
 private theorem packed {step : Block → Acc → Id (ForInStep Acc)} {items : List Block}
-    (step_ : ∀ label lines a, lines.all multiple → filled loc a.1 →
+    (step_ : ∀ label lines a, lines.all mapOp → filled loc a.1 →
       ControlFlow.Yields (fun v : Acc => filled loc v.1) (step (label,lines) a).run)
     (safe : valid items) : filled loc (forIn items ⟨#[],[]⟩ step).run.1 := by
   exact walk (fun v : Acc => filled loc v.1) SourceRows.All.empty (by
     rintro ⟨label,lines⟩ mem a
     exact step_ label lines a (List.all_eq_true.mp safe _ mem))
-
-@[simp] private theorem head_tail (a b : String) (xs tail : List String) : multiple (a :: (xs ++ b :: tail)) := by
-  cases xs <;> rfl
-
-@[simp] private theorem two (a b : String) (tail : List String) : multiple (a :: b :: tail) := rfl
 
 @[simp] private theorem is_bytes : (MapCapture.bytes == MapCapture.bytes) = true := rfl
 
@@ -73,12 +73,17 @@ private theorem safe (spec : MapSpec) (name origin loc private_) :
     case' some c => cases c
     all_goals
       cases spec.inPlace <;> cases spec.reverseInput <;> simp [valid,load,store]
+    all_goals repeat' first | rfl | constructor
+
+theorem map_opcodes (spec : MapSpec) (name origin loc private_) (mem : row ∈ (spec.elaborate name origin loc private_).body) :
+    row.words.headD "" ∈ mapOpcodes :=
+  List.contains_iff_mem.mp (safe spec name origin loc private_ row mem).2
 
 theorem mapped (spec : MapSpec) (name origin loc private_) :
     NoFaultSite (spec.elaborate name origin loc private_) := by
   intro row mem fault
-  have len := (safe spec name origin loc private_ row mem).2
-  simp [fault,multiple] at len
+  have present := map_opcodes spec name origin loc private_ mem
+  simp [fault,mapOpcodes] at present
 
 theorem mappedSource (spec : MapSpec) (d : Proc) :
     Retains d {(spec.elaborate d.name d.origin d.location d.isPrivate) with sourceName := d.sourceName} := by

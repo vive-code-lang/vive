@@ -6,6 +6,8 @@ import ViveProofs.Cost.Replay
 import ViveProofs.Cost.Issuance
 import ViveProofs.Cost.Cache.Typed
 import ViveProofs.Cost.Generics.Arguments
+import ViveProofs.Cost.Postorder
+import ViveProofs.Cost.Preservation
 import ViveProofs.Cost.Grants
 import ViveProofs.Cost.Inlining
 import ViveProofs.Cost.Naming

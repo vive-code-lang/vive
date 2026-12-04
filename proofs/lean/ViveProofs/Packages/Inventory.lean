@@ -63,7 +63,7 @@ private theorem assigned (all : List ProcInstance) (entry : String) (symbol : Na
       simp only [named,List.getElem_mapIdx,Prod.mk.injEq] at got
       simpa [got.1] using got.2.symm
 
-private theorem original_instances (h : ConcreteImage.build p entry all rs = .ok image) :
+private theorem original_instances (h : ConcreteImage.build p entry all rs imageLayout = .ok image) :
     image.named.map Prod.fst = all ∧ workerName image.named entry = entry := by
   obtain ⟨_,_,rest⟩ := Result.bind_ok h
   obtain ⟨_,_,done⟩ := Result.bind_ok rest
@@ -115,7 +115,7 @@ private theorem pruned (image : ConcreteImage)
   cases done
   exact visible.workers search
 
-theorem lowered_inventory (h : KeyLower.lowerInstances p entry all false others = .ok (graph,named))
+theorem lowered_inventory (h : KeyLower.lowerInstances p entry all false others imageLayout = .ok (graph,named))
     (unique : all.Nodup) (available : ∀ n ∈ others, concrete n ∈ all) :
     named.map Prod.fst = all ∧ (named.map Prod.snd).Nodup ∧
       workerName named entry = entry ∧ Workers graph (translated named (entry::others)) := by
@@ -128,7 +128,7 @@ theorem lowered_inventory (h : KeyLower.lowerInstances p entry all false others 
 
 /-- With an entry, generation would name at least the root instance.
     An empty symbol table therefore identifies the reused source graph. -/
-theorem reuse_of_unnamed {p : Checked} (h : p.specializeRoots (entry :: rest) = .ok (graph,[])) :
+theorem reuse_of_unnamed {p : Checked} (h : p.specializeRoots (entry :: rest) imageLayout = .ok (graph,[])) :
     ∃ all, p.instancesFrom ((entry :: rest).map concrete) = .ok all ∧ sourceGraph? p all = .ok (some graph) := by
   obtain ⟨_,_,h⟩ := Result.bind_ok h
   obtain ⟨all,hit,h⟩ := Result.bind_ok h
@@ -149,7 +149,7 @@ theorem reused_entry {p : Checked} (h : p.reachableNamed entry = .ok (graph,[]))
     ∃ all, p.reachableInstances entry = .ok all ∧ sourceGraph? p all = .ok (some graph) :=
   reuse_of_unnamed ((Surface.RootSelection.singleton_iff p entry).mpr h)
 
-private theorem traversals {p : Checked} (h : p.specializeRoots roots = .ok (graph,named)) :
+private theorem traversals {p : Checked} (h : p.specializeRoots roots imageLayout = .ok (graph,named)) :
     p.instancesFrom (roots.map concrete) = .ok (inventory graph named) ∧
     (named.map Prod.snd).Nodup ∧ roots.head?.map (workerName named) = roots.head? ∧ Workers graph (translated named roots) := by
   cases roots with
@@ -183,7 +183,7 @@ private theorem traversals {p : Checked} (h : p.specializeRoots roots = .ok (gra
 
 /-- The source instances recovered from a native specialization are
     exactly the original search result in its original discovery order. -/
-theorem specialized {p : Checked} (h : p.specializeRoots roots = .ok (graph,named)) :
+theorem specialized {p : Checked} (h : p.specializeRoots roots imageLayout = .ok (graph,named)) :
     p.instancesFrom (roots.map concrete) = .ok (inventory graph named) :=
   (traversals h).1
 
@@ -203,7 +203,7 @@ structure Inventory (p : Checked) (roots : List String) (graph : Checked)
   entry : roots.head?.map (workerName named) = roots.head?
   workers : Workers graph (translated named roots)
 
-theorem native {p : Checked} (ran : p.specializeRoots roots = .ok (graph,named)) :
+theorem native {p : Checked} (ran : p.specializeRoots roots imageLayout = .ok (graph,named)) :
     Inventory p roots graph named := by
   obtain ⟨found,numbered,first,live⟩ := traversals ran
   obtain ⟨distinct,needed⟩ := instances_exact found

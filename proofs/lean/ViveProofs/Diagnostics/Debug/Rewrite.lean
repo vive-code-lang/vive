@@ -7,61 +7,82 @@ import Vive.Core.Optimize.Pipeline
 namespace ViveProofs.Diagnostics.Debug.Rewrite
 open Vive.Core Optimizer
 
-theorem propagated (q : CheckedProc) (inputs : InputPlan) :
-    (constants q inputs).decl = q.decl := by
+structure Preserves (q w : CheckedProc) : Prop where
+  decl : w.decl = q.decl
+  graph : w.graph.From q.graph
+
+theorem Preserves.self : Preserves q q := ⟨rfl,.self⟩
+theorem Preserves.built (q : CheckedProc) (code : Array Instr) (inputs : String → List Nat) :
+    Preserves q (q.withCode code inputs) := ⟨rfl,.built _ _ _ _⟩
+theorem Preserves.trans (u : Preserves p q) (v : Preserves q w) : Preserves p w := ⟨v.decl.trans u.decl,u.graph.trans v.graph⟩
+
+theorem Preserves.propagated (q : CheckedProc) (inputs : InputPlan) : Preserves q (constants q inputs) := by
   unfold constants
   cases WordPropagation.analyze q inputs with
-  | none => rfl
-  | some p => exact p.materialize_decl inputs
+  | none => exact .self
+  | some p => exact ⟨p.materialize_decl inputs,p.materialize_graph inputs⟩
 
-theorem borrowed (q : CheckedProc) (inputs : InputPlan) :
-    (Borrows.lower q inputs).decl = q.decl := by
+theorem Preserves.borrowed (q : CheckedProc) (inputs : InputPlan) : Preserves q (Borrows.lower q inputs) := by
   unfold Borrows.lower
   dsimp only [Id.run,bind,pure,Id.instMonad]
-  split <;> first | rfl | (split <;> rfl)
+  repeat' first | exact .self | exact .built _ _ _ | split
 
-theorem lowered (q : CheckedProc) (inputs : InputPlan) (eff : EffectPlan) :
-    (lowerAccesses q inputs eff).decl = q.decl := by
+theorem Preserves.lowered (q : CheckedProc) (inputs : InputPlan) (eff : EffectPlan) :
+    Preserves q (lowerAccesses q inputs eff) := by
   unfold lowerAccesses
   dsimp only [Id.run,bind,pure,Id.instMonad]
-  split <;> try rfl
-  split <;> first | rfl | (split <;> rfl)
+  repeat' first | exact .self | exact .built _ _ _ | split
 
-theorem pruned (ran : prune q = .ok out) : out.decl = q.decl := by
+theorem Preserves.pruned (ran : prune q = .ok out) : Preserves q out := by
   unfold prune at ran
   split at ran
-  · cases ran; rfl
+  · cases ran; exact .self
   simp only [pure_bind] at ran
   obtain ⟨_,_,ran⟩ := Result.bind_ok ran
   obtain ⟨_,_,ran⟩ := Result.bind_ok ran
   cases Except.ok.inj ran
-  split <;> rfl
+  split <;> first | exact .self | exact .built _ _ _
 
-theorem accesses (ran : simplifyAccesses q inputs eff = .ok out) : out.decl = q.decl := by
+theorem Preserves.accesses (ran : simplifyAccesses q inputs eff = .ok out) : Preserves q out := by
   unfold simplifyAccesses at ran
   dsimp only at ran
   split at ran <;> simp only [pure_bind,bind_pure] at ran
   · obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-    rw [pruned ran]
-    split <;> rfl
-  · exact pruned ran
+    apply Preserves.trans _ (.pruned ran)
+    split <;> first | exact .self | exact .built _ _ _
+  · exact .pruned ran
 
-theorem declaration (ran : rewriteThrough q inputs eff opts stage = .ok out) : out.decl = q.decl := by
+theorem Preserves.rewrite (ran : rewriteThrough q inputs eff opts stage = .ok out) : Preserves q out := by
   let b := if opts.borrows then Borrows.lower q inputs else q
-  have hb : b.decl = q.decl := by unfold b; split <;> simp only [borrowed]
+  have hb : Preserves q b := by unfold b; split <;> first | exact .borrowed _ _ | exact .self
   let c := if opts.constants then constants b inputs else b
-  have hc : c.decl = q.decl := by unfold c; split <;> simp only [propagated,hb]
+  have hc : Preserves q c := by unfold c; split <;> first | exact hb.trans (.propagated _ _) | exact hb
   change (if stage == .input then pure q else if stage == .borrows then pure b else
     if stage == .constants then pure c else
     if opts.accesses then simplifyAccesses (lowerAccesses c inputs eff) inputs eff else prune c) = _ at ran
   split at ran
-  · cases ran; rfl
+  · cases ran; exact .self
   split at ran
-  · rw [← Except.ok.inj ran,hb]
+  · rw [← Except.ok.inj ran]; exact hb
   split at ran
-  · rw [← Except.ok.inj ran,hc]
+  · rw [← Except.ok.inj ran]; exact hc
   split at ran
-  · rw [accesses ran,lowered,hc]
-  · exact (pruned ran).trans hc
+  · exact (hc.trans (.lowered _ _ _)).trans (.accesses ran)
+  · exact hc.trans (.pruned ran)
+
+theorem propagated (q : CheckedProc) (inputs : InputPlan) :
+    (constants q inputs).decl = q.decl := (Preserves.propagated q inputs).decl
+
+theorem borrowed (q : CheckedProc) (inputs : InputPlan) :
+    (Borrows.lower q inputs).decl = q.decl := (Preserves.borrowed q inputs).decl
+
+theorem lowered (q : CheckedProc) (inputs : InputPlan) (eff : EffectPlan) :
+    (lowerAccesses q inputs eff).decl = q.decl := (Preserves.lowered q inputs eff).decl
+
+theorem pruned (ran : prune q = .ok out) : out.decl = q.decl := (Preserves.pruned ran).decl
+
+theorem accesses (ran : simplifyAccesses q inputs eff = .ok out) : out.decl = q.decl := (Preserves.accesses ran).decl
+
+theorem declaration (ran : rewriteThrough q inputs eff opts stage = .ok out) : out.decl = q.decl := (Preserves.rewrite ran).decl
 
 end ViveProofs.Diagnostics.Debug.Rewrite

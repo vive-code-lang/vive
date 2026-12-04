@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.SourceRows.Invocations
 import ViveProofs.Diagnostics.Preparation
+import ViveProofs.Diagnostics.SourceRows.Introduced
 
 /-! Temporary word initializers belong to the declaration. Byte literals modify only selected operands. -/
 namespace ViveProofs.Diagnostics.SourceRows
@@ -8,27 +9,30 @@ open Vive.Core Check
 
 open Elaboration
 
-def Ready (d : Proc) (b : Builder) :=
-  All (Source d) b.before ∧ All (Source d) b.lines ∧ All (Source d) b.initializers ∧ CallsOnly b.calls
+def Ready (d : Proc) (b : Builder) (holds : Line → Prop := Source d) :=
+  All holds b.before ∧ All holds b.lines ∧ All holds b.initializers ∧ CallsOnly b.calls
 
-theorem Ready.addLine (ready : Ready d b) (origin : Source d line) : Ready d (b.addLine line) := by
+theorem Ready.addLine (ready : Ready d b holds) (origin : holds line) : Ready d (b.addLine line) holds := by
   simp only [Ready,Builder.addLine,All.empty,All.push,All.append,true_and]
   exact ⟨⟨⟨ready.2.1,ready.1⟩,origin⟩,ready.2.2⟩
 
-theorem Ready.places (ready : Ready d b) (prior : All (Source d) fresh.before) :
-    Ready d {b with toBuilder := fresh} := ⟨prior,ready.2⟩
+theorem Ready.places (ready : Ready d b holds) (prior : All holds fresh.before) :
+    Ready d {b with toBuilder := fresh} holds := ⟨prior,ready.2⟩
 
-theorem literal (ready : Ready d b) (ok : b.literal d site token = .ok output) : Ready d output.1 := by
+theorem literalRows (use : Accepts holds d.location) (ready : Ready d b holds) (ok : b.literal d site token = .ok output) : Ready d output.1 holds := by
   unfold Builder.literal at ok
   repeat' first
     | (cases Except.ok.inj ok
        first
          | exact ready
          | exact ⟨ready.1,ready.2.1,All.push.mpr
-             ⟨ready.2.2.1,.header ⟨rfl,by simp [Line.words,Vive.Source.Instruction.words]⟩⟩,ready.2.2.2⟩)
+             ⟨ready.2.2.1,use _ rfl (by simp [introduced,Line.words,Vive.Source.Instruction.words])⟩,ready.2.2.2⟩)
     | obtain ⟨_,_,ok⟩ := Result.bind_ok ok
     | split at ok
     | contradiction
+
+theorem literal (ready : Ready d b) (ok : b.literal d site token = .ok output) : Ready d output.1 :=
+  literalRows (header d) ready ok
 
 private theorem byte_index (member : i ∈ byteLiteralOperands site) : 0 < i := by
   unfold byteLiteralOperands at member
