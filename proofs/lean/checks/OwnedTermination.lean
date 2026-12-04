@@ -12,6 +12,7 @@ run_cmd do
   let bounded := "iteration/readonly-count-helpers/candidate/application.vive"
   for (file,lib,name) in [
       (host ++ "source.vive",tests ++ host ++ "provider.vive","run"),
+      ("records/field-scopes/source.vive","../../core/std/owned_vector.vive","keep"),
       (bounded,"../../core/std/vector_transfer.vive","prefix")] do
     let snap ← ViveProofs.Supplied.Snapshot.load (tests ++ file) lib
     let src ← IO.ofExcept ((Text.client (.capture snap)).read name)

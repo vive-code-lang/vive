@@ -20,6 +20,8 @@ and a typed native supply. Runs can still refuse, fault or block.
 
 The checks derive a finite call hierarchy. Within a recurrent
 lexical phase a checked strict bound and restored unit increment
-give a decreasing natural number. The supplier check follows all
-feasible instruction successors of an acyclic frame.
+give a decreasing natural number. The supplier check follows feasible
+instruction successors and validates cyclic paths by a rank.
+A buffer drain uses the number of initialized cells, shortened
+at a successful take and preserved through intervening steps.
 -/

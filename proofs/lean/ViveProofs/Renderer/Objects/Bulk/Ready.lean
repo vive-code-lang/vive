@@ -1,25 +1,38 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Bulk.Worker
-import Vive.C.Objects.Bulk.Job
+import Vive.C.Objects.Bulk.Execution
 
 namespace ViveProofs.Renderer.Objects.Bulk
 open Vive.C.Objects Bulk Machine
 
-structure Position (p : Cycle c g) (j : Job) (s : Slots) (i : UInt64) : Prop where
+structure Progress (p : Counter c g) (j : Job) (s : Slots) (i : UInt64) : Prop where
   cursor : s[p.cursor]? = some (some (.number i))
   bound : s[p.bound]? = some (some (.number j.stop))
-  src : s[p.src]? = some (some (.descriptor j.src))
   dst : s[p.dst]? = some (some (.descriptor j.dst))
   temp : p.temp < s.size
 
 def Ready (p : Cycle c g) (base : Bases) (f : Frame) :=
-  ∃ j : Job, j.width = g.width ∧ Position p j f.slots j.first ∧ (j.accepts base → j.Fits f.heap)
+  ∃ j : Job, j.width = g.width ∧ Progress p.toCounter j f.slots j.first ∧
+    f.slots[p.src]? = some (some (.descriptor j.src)) ∧ (j.accepts base → j.Fits f.heap)
 
-/-- A defined cold worker supplies live operands and resident byte ranges
-    whenever it reaches the branch immediately after the fast entry. -/
-def Safe (p : Cycle c g) (base : Bases) (f : Frame) :=
-  (∀ n, Machine.execute c base n f ≠ .undefined) ∧
-  ∀ n w, Machine.execute c base n f = .running w → w.label = g.header → Ready p base w
+/-- A finite traversal of the original labels. -/
+def Path (c : Code) (base : Bases) (f w : Frame) :=
+  ∃ n, Bulk.cold c base n f = .running w
+
+def Outside (temps : List Nat) (s t : Slots) := ∀ n, n ∉ temps → s[n]? = t[n]?
+
+/-- Each compiler folding choice either leaves storage unchanged or
+    reaches the same heap and visible slots as a finite scalar traversal. -/
+def Shortcut (c : Code) (g : Gate) (base : Bases) (temps : List Nat) (s : Slots) (m : Memory) :=
+  ∀ fold label, g.enter c.worker.vars fold base ⟨label,s,m⟩ = some ⟨g.header,s,m⟩ ∨
+    ∃ a b mem, g.enter c.worker.vars fold base ⟨label,s,m⟩ = some ⟨g.finish,a,mem⟩ ∧
+      Path c base ⟨g.header,s,m⟩ ⟨g.finish,b,mem⟩ ∧ Outside temps a b
+
+def Safe (p : Pair h c) (base : Bases) (temps : List Nat) (f : Frame) :=
+  (∀ i ∈ temps, c.worker.params.length ≤ i) ∧
+  (∀ n, Bulk.cold c base n f ≠ .undefined) ∧
+  ∀ n w, Bulk.cold c base n f = .running w → w.label = p.gate.header →
+    Shortcut c p.gate base temps w.slots w.heap
 
 def Same (arity : Nat) (s t : Slots) := ∀ i < arity, s[i]? = t[i]?
 

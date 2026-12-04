@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Ownership.Termination.Graph
+import ViveProofs.Ownership.Termination.Size
 import ViveProofs.Expressions.Resources.Divergence
 
 /-!
@@ -39,7 +39,7 @@ def intrinsic (src : Meaning) (name : String) : Result (PLift (Intrinsic src nam
   Exact.Termination.intrinsic src.program (src.declarations.entries.map Prod.fst) name
 
 def check (src : Meaning) (name : String) : Result (PLift (Normalized src name)) := do
-  let ⟨ok⟩ ← Exact.Termination.check src.program (src.declarations.entries.map Prod.fst) (supplied src.suppliers) name
+  let ⟨ok⟩ ← Exact.Termination.check src.program (src.declarations.entries.map Prod.fst) (supplied src.suppliers (loops falling)) name
   return ⟨normalized ok⟩
 
 theorem Normalized.source (t : Text) (h : t.read name = .ok src) (ok : Normalized src name) :
