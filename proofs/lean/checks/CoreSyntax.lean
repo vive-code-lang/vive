@@ -4,6 +4,7 @@ import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
 import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
 import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
 import ViveProofs.CoreSyntax.Composition.Prepared
+import ViveProofs.CoreSyntax.Ebnf.StorageCall.Source
 import ViveProofs.CoreSyntax.File.Source
 
 open ViveProofs
@@ -47,6 +48,13 @@ run_cmd
   let broken := original.replace "target aarch64" "clobber x0\n  target aarch64"
   if (pair.read sha broken).isOk then throwError "clobber before the first target"
   let reference ← IO.ofExcept (CoreSyntax.Ebnf.link markdown)
+  for call in ["call nested<db.Item<word>> view[pos,n] 1 => result -> joined",
+               "ranges.call visit<T,U> xs 0 cut cut n state -> left right"] do
+    unless decide (CoreSyntax.Ebnf.StorageCall.Source reference.rules (Vive.Source.tokens call)) do
+      throwError "missing typed call '{call}'"
+  for call in ["call visit input [ pos , n ] ?", "ranges.call visit xs 0 a b else fail"] do
+    if decide (CoreSyntax.Ebnf.StorageCall.Source reference.rules (Vive.Source.tokens call)) then
+      throwError "accepted malformed typed call '{call}'"
   let destination ← Vive.Source.load "../../core/std/tests/sync/destinations.vive"
   let modules ← IO.ofExcept destination.modules
   let operations := (modules.flatMap body).map fun words => (Vive.Source.statement words).2

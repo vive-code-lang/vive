@@ -1057,8 +1057,7 @@ foreign-target = "c", C-SYMBOL | "vtable", NAME ;
 provider-effect = "effect", provider-spec | "nowait", provider-spec ;
 provider-spec = "pure" | NAME, { ".", NAME }, "@", NAME, [ ":", NAME ] ;
 foreign-mode = [ "threadsafe" ], "nounwind", [ "noescape" ] | "transfer", "nounwind" ;
-storage-parallel = "parallel", GENERIC-NAME, { NAME }, "|", GENERIC-NAME, { NAME },
-                   "->", LABEL, LABEL, LABEL, LABEL, LABEL, NL ;
+storage-parallel = storage-workers, NL ;
 storage-directive = "locals", TYPED-SLOTS, NL
                   | "tabulate", ( "u8" | "u16" | "u32" | "u64" ), NAT, NL ;
 table-width = "u8" | "u16" | "u32" | "u64" ;
@@ -1074,6 +1073,23 @@ storage-map = [ "private" ], "map", NAME,
               ( byte-layout, byte-layout | "inplace", byte-layout ),
               NAME, [ "with", "word" ], NL ;
 storage-edges = "else", NAME | "->", NAME, NAME | "?" ;
+storage-target = GENERIC-NAME | NAME, ".", storage-target
+               | NAME, "<", storage-target, { ",", storage-target }, ">" ;
+storage-index = NAME | WORD-LITERAL ;
+storage-window = NAME, "[", storage-index, ",", storage-index, "]" ;
+storage-operand = storage-index | storage-window | QUOTED-BYTES | frame-ref | CUT-CAPABILITY ;
+storage-argument = storage-operand | storage-index, "=>", NAME ;
+storage-cut = "-" | storage-argument, { storage-argument } ;
+storage-direct = ( "call" | "call.isolated" | "call.permit[", [ permit, { ",", permit } ], "]" ),
+                 storage-target, [ [ "with" ], storage-cut ] ;
+storage-child = ( "split.call" | "edit.call" ), storage-target, NAME, storage-index, { storage-operand }
+              | "ranges.call", storage-target, NAME, storage-index, storage-index, storage-index, storage-index, { storage-operand } ;
+storage-workers = "parallel", storage-target, { NAME }, "|", storage-target, { NAME },
+                  "->", LABEL, LABEL, LABEL, LABEL, LABEL ;
+storage-call = ( storage-direct | storage-child ), [ edges ]
+             | "tail", storage-target, [ [ "with" ], storage-cut ]
+             | "fork", storage-target, storage-target, "with", cut, "->", LABEL, LABEL
+             | storage-workers ;
 ```
 
 `GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. The dotted prefix in `slice.Row` constructs `slice<Row>` and can also occur within a type argument. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource header may start with `resource`, `private resource` or `mobile resource`. In all three forms, the defining module controls packing and unpacking. An opaque host type uses the complete header `opaque NAME`. [Resource declarations](../tests/integration/private_resource_headers/provider.vive) · [Nominal declaration parser](../Vive/Frontend/Nominal.lean)
