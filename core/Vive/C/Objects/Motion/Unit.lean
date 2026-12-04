@@ -23,10 +23,10 @@ private theorem missing (t : Functions u) (outside : name ∉ names t) : t.resol
     exact (outside (List.mem_map.mpr ⟨row,known,(t.selected hit).2.2⟩)).elim
 
 private theorem built (t : Functions u) (hit : t.resolve name = some c) :
-    Machine.build (Declarations.registry u.declarations) (Machine.references u.declarations) c.worker = c := by
+    Machine.build (Machine.support u.declarations) c.signed c.worker = c := by
   rw [t.exact] at hit
-  obtain ⟨w,_,rfl⟩ := Option.map_eq_some'.mp hit
-  rfl
+  obtain ⟨_,_,_,_,eq⟩ := Machine.definition hit
+  exact eq
 
 variable {u v : TranslationUnit} (h : Functions u) (c : Functions v)
 
@@ -34,9 +34,11 @@ private def check (same : u.declarations = v.declarations) (name : String) :
     Except String (PLift (Corresponds ((table h) name) (c.resolve name))) := do
   match a : h.resolve name, b : c.resolve name with
   | some p,some q =>
-    let pair ← inspect p q (fun e => by
-      rw [← built h a,← built c b,same,e])
-    return ⟨by rw [table,a]; exact .some pair⟩
+    if mode : p.signed = q.signed then
+      let pair ← inspect p q (fun e => by
+        rw [← built h a,← built c b,same,e,mode])
+      return ⟨by rw [table,a]; exact .some pair⟩
+    throw s!"{name}: conditional return type differs"
   | none,none => return ⟨by rw [table,a]; exact .absent⟩
   | _,_ => throw s!"{name}: a conditional definition is missing"
 

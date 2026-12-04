@@ -39,6 +39,22 @@ theorem results (sym : String) :
     exact ⟨i,same.result.mpr done⟩
 
 omit links in
+theorem Together.aborted (same : Together x y) :
+    x.visible = .fault cells heap ↔ y.visible = .fault cells heap := by
+  cases same <;> simp [Vive.C.Objects.Group.Next.visible]
+
+theorem faults (sym : String) :
+    (∃ fuel, run hot sym base fuel s m = .fault cells heap) ↔
+      ∃ fuel, Vive.C.Objects.Group.run cold sym base fuel s m = .fault cells heap := by
+  constructor
+  · rintro ⟨k,done⟩
+    obtain ⟨i,_,_,same⟩ := forward links (sym := sym) (base := base) (s := s) (m := m) k
+    exact ⟨i,same.aborted.mp done⟩
+  · rintro ⟨k,done⟩
+    obtain ⟨i,_,_,same⟩ := backward links (sym := sym) (base := base) (s := s) (m := m) k
+    exact ⟨i,same.aborted.mpr done⟩
+
+omit links in
 theorem Together.position (same : Together x y) (here : x = .go ac f ks) :
     ∃ c ck, ∃ p : Pair ac.body c, y = .go c (mapped p f) ck ∧ ks.map (·.slots) = ck.map (·.slots) ∧
       Ready ac.code.worker.vars f.slots ac.cache (p.plan.need f.label) := by

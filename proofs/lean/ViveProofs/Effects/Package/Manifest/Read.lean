@@ -81,6 +81,6 @@ theorem step {o : Observation M} (pass : o.Returns (readUnit r mode prior file) 
     have content : incoming.unit.contents = text := add.contents
     rw [←content] at read parsed
     refine ⟨⟨path,incoming⟩,fresh,⟨read,parsed⟩,?_,o.returned pass⟩
-    exact ⟨add.disk,add.address,rfl,add.incorporates⟩
+    rwa [content]
 
 end ViveProofs.Effects.Package.Manifest

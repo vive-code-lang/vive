@@ -5,7 +5,7 @@ import Vive.Source.Call
     operand. Both source and destination precede the rest of the
     cut, and the destination occupies no parameter position. -/
 namespace ViveProofs.CoreSyntax.Call.Forwarding
-open Vive.Source.Call (resultArguments sourceOperands select)
+open Vive.Source.Call (resultArguments select)
 
 abbrev Input := String × Option String
 
@@ -77,9 +77,12 @@ theorem plain (no : "=>" ∉ words) : Groups words (words.map bare) := by
 def grant (g : Input) := g.2.isNone && g.1.startsWith "@"
 def chosen (xs : List Input) := (select (bare "with") (bare "-") grant xs).1
 
-theorem inputs_iff : sourceOperands words = .ok names ↔
-    ∃ xs, Groups words xs ∧ names = (chosen xs).map (List.map Prod.fst) := by
-  simp only [sourceOperands,←groups_iff]
-  cases resultArguments words <;> simp [chosen,pure,Except.pure,bind,Except.bind,eq_comm,bare,grant] <;> rfl
+def offered (xs : List Input) := (select (bare "with") (bare "-") grant xs).2
+
+def bundle (gs : List Input) : Vive.Source.Call :=
+  ⟨(chosen gs).map (List.map Prod.fst), (offered gs).map Prod.fst⟩
+
+def Binding (words : List String) (call_ : Vive.Source.Call) :=
+  ∃ xs, Groups words xs ∧ call_ = bundle xs
 
 end ViveProofs.CoreSyntax.Call.Forwarding

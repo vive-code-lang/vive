@@ -66,6 +66,7 @@ mutual
       let val ← ctx.val (evaluate ctx src)
       if ty == .void then return .rvalue (.object "void" #[])
       return .rvalue (← liftM (val.convert ctx.types ty true))
+    | .offset t path => do return .rvalue (.nat (← liftM (ctx.types.offset t path)))
     | .size ty => do return .rvalue (.nat (← liftM (ctx.types.size ty)))
     | .bump x inc post => do
       let l ← Code.place (evaluate ctx x)

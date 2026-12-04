@@ -79,7 +79,7 @@ private theorem starts (h : Item parserBodies path role s d t) (pub : d.isPublic
   | private_ => cases pub
   | public_ name => exact ⟨name, (read.span valid).forward⟩
 
-private theorem Item.range (h : Item completeBodies path role s d t) (ctx : Parser.Ordinary s)
+theorem Item.range (h : Item completeBodies path role s d t) (ctx : Parser.Ordinary s)
     (mark : Terminated s.tokens) (pub : d.isPublic) (stmt : Braced d.value) : BracedRange s.tokens d := by
   have span := h.completeSpan ctx mark
   obtain ⟨word,lt⟩ := starts ((item_complete ctx mark).mpr h) pub stmt

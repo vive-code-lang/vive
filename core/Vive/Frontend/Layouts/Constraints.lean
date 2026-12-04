@@ -51,7 +51,12 @@ def Caller.calls (c : Caller) : List String → List (String × Call)
   | "fork" :: left :: right :: "with" :: xs =>
     let first := Call.parse ("with" :: xs)
     [(left,first),(right,⟨some (c.formals.filter (!(first.operands.getD []).contains ·)),[]⟩)]
-  | op :: name :: xs => if directCall op then [(name,Call.parse xs)] else []
+  | op :: name :: xs =>
+    if directCall op then
+      match Call.parseInputs xs with
+      | .ok call => [(name,call)]
+      | .error _ => []
+    else []
   | _ => []
 
 abbrev Pair := SlotId × SlotId

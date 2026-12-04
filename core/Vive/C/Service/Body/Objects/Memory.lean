@@ -51,7 +51,7 @@ private def element (w : World) (ts : Types) (addr : Address) : Option Element :
   | .owned id =>
     let b ← w.heap[id]?.join
     return ⟨.u64,p/8,p%8,← wordData b (p/8)⟩
-  | .literal data => return ⟨.u8,p,0,#[.bits (← data[p]?)]⟩
+  | .literal data | .table _ _ data => return ⟨.u8,p,0,#[.bits (← data[p]?)]⟩
   | .null => none
 
 private def locate (w : World) (ts : Types) (l : Location) : Option (Element × Nat) := do
@@ -110,6 +110,9 @@ def scope (a : Active) (visible : Storage.Bindings) (fresh : Option Nat) : Optio
 
 def binding (f : Frame) (w : World) (name : String) : Option Result := do
   if let some v := f.visible.find? (·.name == name) then
+    if let some data := v.table then
+      let addr := Address.whole (.table f.fn.symbol v.index data) data.size
+      return .rvalue (.pointer ⟨.u8,addr,true⟩)
     let i := temp f v.index
     let loc ← automatic f.fn.types v.ty i (← w.life[i]?)
     return .lvalue {loc with readOnly := v.readOnly}
