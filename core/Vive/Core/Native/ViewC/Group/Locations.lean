@@ -17,7 +17,7 @@ def locations (f : Member p texts) :=
     let main := if needed f pc copies then [(pc,C.label pc)] else []
     main ++ copies.map (pc,·)
 
-def plain (b : Block) := !(b matches .calculation (.batch _) | .spanCopy _ | .lanes _ | .scan _ | .copying _ | .mapping _ | .affine _ | .fill _ | .capacity _ | .preheader _ | .opening _ | .relocate _ | .memmove _ | .bounded _ | .gate _ | .counted _ | .tiled _)
+def plain (b : Block) := !(b matches .calculation (.batch _) | .spanCopy _ | .lanes _ | .scan _ | .copying _ | .mapping _ | .affine _ | .rectangle _ | .fill _ | .capacity _ | .preheader _ | .opening _ | .relocate _ | .memmove _ | .bounded _ | .gate _ | .counted _ | .tiled _)
 
 variable {f : Member p texts}
 

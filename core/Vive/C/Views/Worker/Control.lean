@@ -35,6 +35,7 @@ def target : Block → Block
   | .copying p => .copying p
   | .mapping p => .mapping p
   | .affine p => .affine p
+  | .rectangle p => .rectangle p
   | .fill p => .fill p
   | .opening o => .opening o
   | .increment i => .increment i
