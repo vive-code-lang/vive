@@ -4,6 +4,20 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 403 / contract 416 — document fresh loans for bound workers
+
+Both [Core](../../core/spec/SPEC.md#vc-013) and
+[Surface](../../surface/spec/SPEC.md#vc-013) expose the same optional
+[bound call with fresh loans](../../core/design/packages.md#pass-a-fresh-loan-to-a-bound-worker).
+Use public parameter names when the implementation uses different names.
+A matching method table passes the current pointers straight to the
+worker. C++ bindings for retained ranges reject temporary containers.
+Keep a named owner alive or pass a fresh loan.
+
+The host range search skips unnecessary writer moves and readers beyond
+the last writer. It preserves the same modeled separation. The ordinary
+C entry, grant requirements and source language are unchanged.
+
 ## Draft 402 / contract 415 — scope code labels and share common operations
 
 [Word matches](../../surface/spec/SPEC.md#s-frame-003) can name one
@@ -7222,3 +7236,5 @@ Interface review at `1c3b5ccf20b94bb894cd175c93a4736df660a193`: Reviewed S-FRAME
 Interface review at `22f7537f19809d6c402fcf444d36f4c342c889cc`: Reviewed VC-013 buffer loans, typed C provider includes, VC-017 inline worker placement and the shared BF16 rounding step.
 
 Interface review at `881b55e621f64c0a3c0e627f102ec8c93bfc568c`: Reviewed S-FRAME-003 label scopes and masks, VC-011 library operations, and VC-013 and VC-017 host range checks and provider placement
+
+Interface review at `1a44405ce7c04569b589f0fe8054d14f937f9bd3`: Reviewed VC-013 scoped host inputs, callback dispatch, retained range lifetimes and reader separation

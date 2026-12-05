@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "881b55e621f64c0a3c0e627f102ec8c93bfc568c",
+  "reviewed_commit": "1a44405ce7c04569b589f0fe8054d14f937f9bd3",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed S-FRAME-003 label scopes and masks, VC-011 library operations, and VC-013 and VC-017 host range checks and provider placement"
+  "review_reason": "Reviewed VC-013 scoped host inputs, callback dispatch, retained range lifetimes and reader separation"
 }
