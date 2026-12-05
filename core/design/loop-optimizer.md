@@ -111,6 +111,17 @@ order. If a guard fails, the original loop runs, so a write before a
 refused access still takes effect. Empty windows also use the original
 loop. [Entry guards and proofs](../Vive/Core/CountedAccessBounds.lean)
 
+When copying bytes into a view or appending them to a buffer, a checked
+cast can preserve the original load. For example, `u8(b)` covers every
+value read by `for b in src` over `bytes`. A chain of casts can use the
+same bulk transfer if each type admits the whole encoded range. A
+conversion to `range<1,40,u8>` keeps the check and stops at the first
+invalid value, after any preceding writes. The
+[conversion lemma](../../proofs/lean/ViveProofs/Arithmetic/Widening.lean)
+proves this range test preserves the integer. The
+[append model](../Vive/Core/Optimize/Loops/BulkProof.lean) describes
+the prefix on capacity refusal.
+
 ### Copying and filling typed ranges
 
 The [typed view examples](../tests/integration/object_views/access.vive)

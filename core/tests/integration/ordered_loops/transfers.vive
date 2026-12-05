@@ -15,6 +15,15 @@ done: set last byte
   return ok
 end
 
+type SmallByte = range<1,40,u8>
+fn copy_range(edit data:mutbytes, src dst count:word) -> last:word
+  value := 0
+  for i in 0..count
+    small := SmallByte(data[src +% i])
+    value = word(small)
+    data[dst +% i] = value
+  return value
+
 proc copy_backward in data:mutbytes src:word dst:word count:word last?:word ok = last err =
   locals byte:word
   set byte 0
@@ -181,7 +190,7 @@ proc append_window in src:bytes out:mutbytes start:word stop:word capacity:word 
 loop:
   lt start stop else done
   bytes.load value src start else short_source
-  u8.from_word byte value else failed
+  int.cast byte value else failed
   buffer.put data byte else short_capacity
   drop value
   add start start 1

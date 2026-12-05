@@ -16,7 +16,7 @@ MASK = (1 << 64) - 1
 
 def load(work, bin_dir):
     products = []
-    for name in ("copy_forward", "copy_backward", "copy_words", "fill", "pretested", "posttested",
+    for name in ("copy_forward", "copy_backward", "copy_words", "copy_range", "fill", "pretested", "posttested",
                  "strided_f32", "observe_spans", "append_window", "decimal_window", "scatter"):
         c = work / (name + ".c")
         with c.open("w") as stream:
@@ -29,7 +29,7 @@ def load(work, bin_dir):
     return ct.CDLL(str(lib))
 
 
-def check_copy(image, name, step, width=1):
+def check_copy(image, name, step, width=1, domain=None):
     copy = getattr(image, "vive_test_" + name)
     copy.argtypes = [ct.c_void_p, ct.c_size_t, U64, U64, U64, ct.POINTER(U64)]
     copy.restype = ct.c_bool
@@ -49,6 +49,9 @@ def check_copy(image, name, step, width=1):
                         break
                     element = expected[a:a + width]
                     last = int.from_bytes(element, "little")
+                    if domain is not None and last not in domain:
+                        ok = False
+                        break
                     expected[b:b + width] = element
                 buf = ct.create_string_buffer(b"\xae" + before + b"\xfa")
                 out = U64(MASK)
@@ -250,6 +253,7 @@ if __name__ == "__main__":
         image = load(Path(tmp), args.bin_dir)
         cases = check_copy(image, "copy_forward", 1) + check_copy(image, "copy_backward", -1)
         cases += check_copy(image, "copy_words", 4, width=4)
+        cases += check_copy(image, "copy_range", 1, domain=range(1, 41))
         cases += check_decimal(image) + check_scatter(image)
         cases += check_fill(image) + check_counted(image, False) + check_counted(image, True)
         cases += check_strided_f32(image) + check_shared_spans(image)

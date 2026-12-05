@@ -56,16 +56,26 @@ private def Lap.value (lap : Lap) : Arg → Origin
 private def Lap.write (lap : Lap) (dst : Nat) (value : Origin) : Lap :=
   {lap with written := lap.written.insert dst, values := lap.values.set! dst value}
 
+/-- A load zero-extends the encoded field. Keep its identity through
+    a checked cast only when every possible loaded value survives. -/
+def preservesLoad (layout : ByteLayout) (src : IntRep) (dst : IntDomain) : Bool :=
+  let hi : Int := layout.maxValue.toNat
+  hi ≤ src.upper && dst.lo ≤ 0 && hi ≤ dst.hi
+
+private def Lap.cast (s : Lap) (d : Nat) (a : Arg) (src : IntRep) (dst : IntDomain) : Option Lap := do
+  let some (pc,layout) := s.read | none
+  guard (s.value a == .loaded pc && preservesLoad layout src dst)
+  return (s.uses [a]).write d (.loaded pc)
+
 private def Lap.step (s : Lap) (slots : Array Slot) (pc : Nat) : Op → Option Lap
   | .set d a => some ((s.uses [a]).write d (s.value a))
   | .bin _ d a b => some ((s.uses [a,b]).write d .computed)
   | .byteLoad d _ i layout | .octetLoad d _ i layout => do
     guard (s.read.isNone && s.store.isNone)
     return {(s.uses [i]).write d (.loaded pc) with read := some (pc,layout)}
-  | .scalar d (.octetOfWord a) => do
-    let some (load,.u8) := s.read | none
-    guard (s.value a == .loaded load)
-    return (s.uses [a]).write d (.loaded load)
+  | .scalar d (.integer ⟨.cast,src,dst⟩ a _) => s.cast d a src dst
+  | .scalar d (.octetOfWord a) => s.cast d a IntDomain.word.rep .octet
+  | .scalar d (.wordOfOctet i) => s.cast d (.reg i) IntDomain.octet.rep .word
   | .drop d | .clear d => do
     guard slots[d]!.ty.isScalar
     return (s.uses [.reg d]).write d .vacant
