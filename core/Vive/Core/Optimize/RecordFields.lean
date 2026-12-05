@@ -3,44 +3,59 @@ import Vive.Core.Optimize.RecordFields.Transfer
 
 namespace Vive.Core.RecordFields
 
-private def terminal (p : CheckedProc) (pc : Nat) : Bool :=
-  match p.code[pc]? with
-  | some (.ret _) => true
-  | _ => false
-
-private def bodyAllows (p : CheckedProc) (plan : Plan) : Instr → Bool
-  | .step op yes no =>
-    yes != 0 && no != 0 &&
+/-- Only pack/unpack may touch the root. While it is occupied, no
+    instruction can reuse its proposed subobjects as unrelated locals.
+    Checked occupancy already accounts for joins and backedges. -/
+private def usesAgree (p : CheckedProc) (plan : Plan) (locals : Std.HashSet Nat) : Bool := Id.run do
+  let mut closes := false
+  for h : pc in [:p.code.size] do
+    let .step op .. := p.code[pc] | continue
     match op with
+    | .unpack src fields =>
+      if src == plan.root then
+        unless fields == plan.fields do return false
+        continue
     | .pack dst fields =>
-      if dst == plan.root then fields == plan.fields && terminal p yes
-      else SlotUse.disjoint plan.root op
-    | .borrow _ src _ =>
-      !plan.fields.contains src && SlotUse.disjoint plan.root op
-    | _ => SlotUse.disjoint plan.root op
-  | .jump dst => dst != 0
-  | _ => true
+      if dst == plan.root then
+        unless fields == plan.fields do return false
+        closes := true
+        continue
+    | _ => pure ()
+    unless SlotUse.disjoint plan.root op do return false
+    if p.occupiedAt pc plan.root then
+      let touched := op.foldOperands false (fun hit _ i => hit || locals.contains i)
+        (fun hit a => hit || match a with | .reg i => locals.contains i | .lit _ => false)
+      if touched then return false
+  return closes
 
+/-- An unpacked product is vacant until its fields return. When both
+    exits restore those fields, their local loans can use the caller's
+    subobjects for the whole interval. -/
 def select (program : Checked) (p : CheckedProc) (lowWords : List Nat) : Option Plan := do
-  let .step (.unpack root fields) yes no ← p.code[0]? | none
-  let input ← p.decl.args[root]?
-  let .named name args := input.ty | none
+  guard (p.occupancy.size == p.code.size && p.decl.args.any fun s => s.live && (s.ty matches .named ..))
+  let start := p.decl.args.length
+  let (root,fields) ← p.code.findSome? fun instr => match instr with
+    | .step (.unpack i fields) .. => if i < start then some (i,fields) else none
+    | _ => none
+  let input := p.decl.args[root]!
+  let .named name _ := input.ty | none
   guard (input.live && p.decl.liveOnExit true input && p.decl.liveOnExit false input)
   let record ← program.records.find? (·.name == name)
-  guard (!record.isResource && !record.isHostOwned && record.anchor.isNone && record.pairedFields.isNone)
-  let members := record.fieldsAt args
-  guard (members.any (fun f => OutputCommit.descriptor f.ty) &&
-    members.all (fun f => f.ty == .word || OutputCommit.descriptor f.ty))
-  guard (yes != 0 && no != 0 && fields.length == members.length && fields == fields.eraseDups &&
-    fields.all (fun i => p.decl.args.length ≤ i && !lowWords.contains i))
-  -- A returned view could expose the field's address across the closing pack.
-  guard (!p.decl.args.any (fun s => s.ty.isBorrowed || s.roots.contains input.name))
+  guard (record.cases.isEmpty && !record.isResource && !record.isHostOwned &&
+    record.anchor.isNone && record.pairedFields.isNone && !OutputCommit.carriesLoan input)
+  let mut locals := Std.HashSet.ofList fields
+  guard (!fields.isEmpty && locals.size == fields.length &&
+    fields.all (start ≤ ·) && !lowWords.any locals.contains)
+  -- A loan of another input is independent. A returned loan might
+  -- expose storage beyond the closing pack.
+  guard (!p.decl.args.any fun s => s.roots.contains input.name || (!s.live && OutputCommit.carriesLoan s))
+  for (s,i) in p.decl.locals.zipIdx start do
+    if locals.contains i then
+      guard (s.placeHome.isNone && s.byteSource.isNone && !OutputCommit.carriesLoan s)
+    else if s.placeHome.any (fun home => locals.contains home.1) then
+      locals := locals.insert i
   let plan := { root, fields : Plan }
-  for pc in [1:p.code.size] do
-    guard (bodyAllows p plan p.code[pc]!)
-  guard (p.code.any fun i => match i with
-    | .step (.pack dst _) .. => dst == root
-    | _ => false)
+  guard (usesAgree p plan locals)
   return plan
 
 private def transferable (program : Checked) (ty : Ty) : Bool :=

@@ -126,6 +126,40 @@ private fn step(edit state:word, before:word, value:word) -> next:word
   state = state +% 1
   return value
 
+private record Cursor pair:Pair hits:u32 derive forget
+
+private fn tally(seen:ref<Pair>, edit hits:u32, expected)
+  hits += 1
+  guard seen.tag == expected
+
+private fn visit(edit cursor:Cursor, query:ref<Pair>)
+  with edit cursor as ..
+    pair.payload = step(edit pair.tag, 7, query.payload)?
+    tally(&pair, edit hits, query.tag)?
+
+fn advance(expected) -> result
+  cursor = Cursor(Pair(7, 0), 0)
+  query = Pair(expected, 23)
+  input := &query
+  if try invoke visit(cursor, input)
+    count = cursor.pair.tag
+  else
+    count = cursor.pair.payload
+  return count + word(cursor.hits)
+
+# After packing, tag can hold a value independent of pair.tag.
+private fn recycle(edit pair:Pair, delta:word) -> spare:word
+  unpack pair tag payload
+  tag +%= delta
+  pack pair tag payload
+  tag = delta +% 1
+  return tag
+
+fn reuse_tag(x:word) -> result:word
+  p = Pair(10,4)
+  part = recycle(edit p, x)?
+  return part + p.tag
+
 private fn set_item(edit sheet:Sheet, edit state:word, i:word)
   sheet.grids[0].row[1].payload = 23
   sheet.grids[step(edit state,0,0)?].row[step(edit state,1,i)?].tag = step(edit state,2,17)?

@@ -45,7 +45,7 @@ private def validate (tests : String) (invalid : Statement) : Statement :=
 
 private def privateSnapshot (e : Emitter) (dst : Nat) (index : Arg) : Bool :=
   dst >= e.argumentCount && !e.fieldHomes.contains dst &&
-    (e.sharedInputs.lookup dst).isNone && !e.recordFields.any (fun p => (p.field? dst).isSome) &&
+    (e.sharedInputs.lookup dst).isNone &&
     match index with
     | .lit _ => true
     | .reg i => !(e.fieldHomes[i]?.any (·.1 == dst))
@@ -53,8 +53,7 @@ private def privateSnapshot (e : Emitter) (dst : Nat) (index : Arg) : Bool :=
 /-- Only a private, whole-object destination can use a typed initializer.
     A mapped field may share a home or have caller-owned padding. -/
 def zero? (e : Emitter) (pc dst yes : Nat) : Option Statement := do
-  guard (dst >= e.argumentCount && !e.fieldHomes.contains dst &&
-    e.zeroConstructions.get.contains pc && !e.recordFields.any (fun p => (p.field? dst).isSome))
+  guard (dst >= e.argumentCount && !e.fieldHomes.contains dst && e.zeroConstructions.get.contains pc)
   return s!"{e.place dst} = VV_ZERO({e.layout.ctype e.slots[dst]!.ty}); " ++ go yes
 
 def render (e : Emitter) (pc : Nat) (op : ObjectOp Nat Arg) (yes no : Nat) : Result Statement := do

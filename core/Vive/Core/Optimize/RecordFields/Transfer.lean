@@ -8,9 +8,6 @@ structure Plan where
   root : Nat
   fields : List Nat
 
-def Plan.field? (plan : Plan) (slot : Nat) : Option Nat :=
-  plan.fields.findIdx? (· == slot)
-
 /-- Track whether the field is still held by the local or has been repacked
     in the original input. Other outputs can receive the resident once. -/
 def packedState (root field dst : Nat) (fields : List Nat) (resident restored : Bool) : Option (Bool × Bool) :=

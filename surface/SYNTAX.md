@@ -345,6 +345,22 @@ shows how to project an element or field from that object.
 
 ## Parameter access and writeback
 
+Pass a record once when several of its fields need to change together.
+In [this cursor example](../core/tests/integration/objects/storage.vive),
+`..` brings `pair` and `hits` into scope under their declared names.
+
+```vive
+private fn visit(edit cursor:Cursor, query:ref<Pair>)
+  with edit cursor as ..
+    pair.payload = step(edit pair.tag, 7, query.payload)?
+    tally(&pair, edit hits, query.tag)?
+```
+
+The second call reads the updated pair while editing a separate field.
+Both exits restore the cursor, including edits made before a refusal.
+When the field slots belong only to the open record, the native worker
+can lend their storage directly.
+
 An editable record can keep its arrays inline and lend them to existing
 view-taking procedures. In [this example](../core/tests/integration/object_views/access.vive),
 `mark(edit packet.data, edit packet.tags, i)?` takes a `mutview<u32>` and

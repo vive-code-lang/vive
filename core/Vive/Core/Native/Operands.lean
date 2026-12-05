@@ -30,8 +30,6 @@ def Emitter.place (e : Emitter) (i : Nat) : String :=
     else if j < e.argumentCount then "(*" ++ e.slotName "a" j ++ ")" else e.slotName "s" j
   if let some (root,fields) := e.fieldHomes[i]? then
     fields.foldl (fun s f => s ++ ".f" ++ toString f) (physical root)
-  else if let some (root, field) := e.recordFields.findSome? (fun p => (p.field? i).map (p.root, ·)) then
-    "((*" ++ e.slotName "a" root ++ ").f" ++ toString field ++ ")"
   else physical i
 
 def Emitter.bank (_ : Emitter) (i : Nat) : String := s!"banks[{i}]"

@@ -17,17 +17,28 @@ structure Emitter extends Optimizer.Workers.Frame, Module where
   /-- The saved-slot closure connects both sides of every move and call. -/
   savedBanks : Std.HashSet Nat :=
     if banked then .ofList (frames.saved.getD proc.decl.name []) else {}
-  /-- Leaf slots share the physical storage of their containing product. -/
+  /-- A checked partition can itself be rooted in an opened field. Resolve
+      both kinds of projections once, in parent-before-child slot order. -/
   fieldHomes : Std.HashMap Nat (Nat × List Nat) := Id.run do
-    unless proc.decl.locals.any (·.placeHome.isSome) do return {}
-    let addresses := Slot.addresses slots
-    let mut homes := {}
+    let mut homes : Std.HashMap Nat (Nat × List Nat) := {}
+    for plan in recordFields do
+      for (slot,j) in plan.fields.zipIdx do
+        homes := homes.insert slot (plan.root,[j])
+    unless proc.decl.locals.any (·.placeHome.isSome) do return homes
     for (s,i) in proc.decl.locals.zipIdx argumentCount do
-      if s.placeHome.isSome then homes := homes.insert i addresses[i]!
+      if let some (parent,field) := s.placeHome then
+        let (root,path) := homes.getD parent (parent,[])
+        homes := homes.insert i (root,path ++ [field])
     return homes
-  /-- Fresh results take shape in a private home and publish on their declared exit. -/
-  placeResults : List Nat := proc.decl.args.zipIdx.filterMap fun (s,i) =>
-    if !s.live && fieldHomes.toList.any (·.2.1 == i) then some i else none
+  /-- Fresh partitions publish on their declared exit. A result proven
+      safe to forward already occupies the caller's storage. -/
+  placeResults : List Nat := Id.run do
+    if fieldHomes.isEmpty then return []
+    let mut roots : Std.HashSet Nat := {}
+    for (_,(root,_)) in fieldHomes do roots := roots.insert root
+    for plan in recordFields do roots := roots.erase plan.root
+    return proc.decl.args.zipIdx.filterMap fun (s,i) =>
+      if !s.live && roots.contains i then some i else none
   /-- A capture names the same immutable descriptor as its incoming argument. -/
   sharedInputs : List (Nat × Nat) := proc.decl.locals.zipIdx.filterMap fun (s,j) =>
     match s.byteSource with
@@ -65,7 +76,6 @@ private def Emitter.constructorHomes (e : Emitter) : Std.HashMap Nat (Nat × Lis
   if candidates.isEmpty then return homes
   let mut shared : Std.HashSet Nat := {}
   for (field,(root,_)) in homes do shared := (shared.insert root).insert field
-  for plan in e.recordFields do shared := (shared.insert plan.root).insertMany plan.fields
   let mut uses := Array.replicate e.slots.size 0
   for ins in e.proc.code do
     let .step op .. := ins | continue

@@ -67,13 +67,10 @@ private theorem recordFields {P : String → Prop} (fields : List Nat) (p : P s)
 theorem generated (e : Emitter) (i : Nat) {P : String → Prop}
     (name : ∀ stem ∈ ["place","a","s"], ∀ n, P (e.slotName stem n))
     (indirect : ∀ n, P ("(*" ++ e.slotName "a" n ++ ")"))
-    (field : ∀ {s}, P s → ∀ n : Nat, P (s ++ ".f" ++ toString n))
-    (group : ∀ {s}, P s → P ("(" ++ s ++ ")")) : P (e.place i) := by
-  have grouped (n j : Nat) : P ("((*" ++ e.slotName "a" n ++ ").f" ++ toString j ++ ")") := by
-    simpa [String.append_assoc] using group (field (indirect n) j)
+    (field : ∀ {s}, P s → ∀ n : Nat, P (s ++ ".f" ++ toString n)) : P (e.place i) := by
   unfold Emitter.place
   dsimp only
-  split <;> first | apply recordFields _ _ field | (split <;> first | apply grouped | skip)
+  split <;> first | apply recordFields _ _ field | skip
   all_goals
     split
     · exact name "place" (by simp) _
@@ -89,7 +86,7 @@ theorem place (e : Emitter) (i : Nat) : Place (e.place i) := by
     simp at allowed
     rcases allowed with rfl|rfl|rfl <;> simp [Name,Subsequent,Initial,String.toList] <;> decide
   exact generated e i (fun st h n => .name (roots st h n))
-    (fun n => .deref (roots "a" (by simp) n)) Place.field Place.group
+    (fun n => .deref (roots "a" (by simp) n)) Place.field
 
 def SingleLine (s : String) := '\n' ∉ s.toList
 

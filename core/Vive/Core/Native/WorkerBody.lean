@@ -315,7 +315,7 @@ def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : List (Inst
     let i := e.argumentCount + j
     if let some (.literal b) := s.byteSource then some (e.byteLiteralDecl i b)
     else if s.byteSource.isSome then none
-    else if e.fieldHomes.contains i || e.discardedDivResults.contains i || e.recordFields.any (fun p => (p.field? i).isSome) then none else
+    else if e.fieldHomes.contains i || e.discardedDivResults.contains i then none else
       let ty := if e.lowWords.contains i then "uint32_t" else e.layout.ctype s.ty
       some ("  " ++ ty ++ " " ++ e.place i ++ ";")
   let staged := e.placeResults.map fun i => "  " ++ e.layout.ctype e.proc.decl.args[i]!.ty ++ " " ++ e.place i ++ ";"

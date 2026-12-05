@@ -73,8 +73,6 @@ theorem place_issued (e : Emitter) (i : Nat) : ∃ ts p, ObjectCode (e.place i) 
   · rintro s ⟨ts,p,base,home⟩ n
     rw [show ".f" = "." ++ "f" from rfl,←String.append_assoc s "." "f",String.append_assoc (s++".")]
     exact ⟨_,_,base.field (field n),home⟩
-  · rintro s ⟨ts,p,base,home⟩
-    exact ⟨_,_,.group base,home⟩
 
 theorem place (e : Emitter) (i : Nat) : ∃ ts p, ObjectCode (e.place i) ts p := by
   obtain ⟨ts,p,spelled,_⟩ := place_issued e i
