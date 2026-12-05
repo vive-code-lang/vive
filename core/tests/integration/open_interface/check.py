@@ -91,7 +91,7 @@ def main(work):
     src = VIEW.read_text().split("pub fn measure")[0]
     for text, reason in [
         (src.replace("self:ref<Self>", "edit self:Self"), "shared ref<Self>"),
-        (src.replace("n:word", "edit n:word"), "open edits require a C product"),
+        (src.replace("n:word", "edit n:word"), "'active': open edits require"),
         (src.replace("n:word) -> ready:bool", "take data:buffer<Value>) ! data"), "both exits"),
         (src.replace("input:bytes) -> weight:Value", "input:ref<Value>) -> weight:ref<Value>@input"), "borrow the receiver"),
         (src + "pub fn fake(d:Decoder) {}", "borrowed interface receiver"),
