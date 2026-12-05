@@ -207,9 +207,17 @@ def Check.methodSlot (p : Program) (records : List Record) (member : String) (ty
     let shape ← ObjectShape.ofType records obj
     if mode == .edit && !shape.plain then throw s!"'{member}': open edits require unrestricted elements"
 
+def Check.checkDisposer (r : Record) : Result Unit := do
+  if let some symbol := r.disposer then
+    unless Foreign.isCSymbol symbol do throw s!"'{r.name}': dispose requires a C function name"
+    unless r.isPrivate && !r.isScoped && !r.isResource && r.derives.isEmpty &&
+        !r.fields.isEmpty && r.fields.all (·.ty == .word) do
+      throw s!"'{r.name}': dispose requires a private record of words without derive"
+
 def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := none) (concreteImage := false) : Result (List Record) := do
   let records ← checkRecords p
   for r in records do
+    checkDisposer r
     if let some a := r.allocator then
       unless Foreign.isCSymbol a.allocate && Foreign.isCSymbol a.release && a.allocate != a.release do
         throw s!"'{r.name}': allocator needs distinct allocation and release symbols valid in C"

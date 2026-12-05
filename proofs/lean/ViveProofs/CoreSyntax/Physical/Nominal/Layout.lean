@@ -17,6 +17,8 @@ def writeMark (spell : α → List String) : Option α → List String
 theorem Mark.words (h : Mark spell input x tail) : input = writeMark spell x ++ tail := by
   cases h <;> rfl
 
+def disposal (symbol : String) := ["dispose","c",symbol]
+
 def alignment (n : String) := ["align",n]
 def allocation (pair : String × String) := ["allocator","c",pair.1,pair.2]
 def reprC (flag : Bool) := if flag then ["repr","C"] else []
@@ -38,6 +40,18 @@ theorem repr_iff : RecordMembers.representation words = (v,tail) ↔ Representat
     cases h with
     | present => rfl
     | absent plain => unfold RecordMembers.representation; split <;> simp_all
+
+theorem dispose_iff : RecordMembers.dispose words = (n,tail) ↔ Mark disposal words n tail := by
+  constructor
+  · intro h
+    unfold RecordMembers.dispose at h
+    split at h
+    · cases h; exact .yes _ _
+    · cases h; exact .no (by assumption)
+  · intro h
+    cases h with
+    | yes => rfl
+    | no absent => unfold RecordMembers.dispose; split <;> simp_all [disposal]
 
 theorem align_iff : RecordMembers.align words = (n,tail) ↔ Mark alignment words n tail := by
   constructor

@@ -128,7 +128,7 @@ theorem Definition.span (h : Definition kind name mods s words t) : Span s t := 
     exact (layout.span.trans ds.span).trans fields.span
 
 def Decl (file : Option String) (mods : List String) (s : Cursor) (d : Declaration) (t : Cursor) :=
-  ∃ name u, Operand ["{","=","anchored","paired","align","repr","allocator","derive"] (advance s) name u ∧
+  ∃ name u, Operand ["{","=","anchored","paired","align","repr","allocator","dispose","derive"] (advance s) name u ∧
     ∃ words, Definition (token s).text name mods u words t ∧ {header := Directives.line file s words} = d
 
 theorem decl_iff : Reads (Nominal.parse file mods) s d t ↔ Decl file mods s d t := by

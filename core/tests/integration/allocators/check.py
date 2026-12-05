@@ -62,7 +62,37 @@ def check(work):
     subprocess.run([work / 'probe'], check=True)
 
 
+def check_pins(work):
+    library = work / 'pins'
+    library.mkdir()
+    source = shutil.copy(HERE / 'pins.vive', library)
+    manifest = library / 'vive.toml'
+    spec = """[package]
+name = "pins"
+version = "1"
+sources = ["pins.vive"]
+[dependencies]
+std = { modules = ["slot_state"] }
+[exports]
+finish = "vive_finish"
+"""
+    manifest.write_text(spec)
+    build = [sys.executable, '-S', CORE.parent / 'vive', 'package', 'build', library,
+             '--cache', work/'pin-cache', '--kind', 'static', '-o', work/'pins.a', '--header', work/'pins.h']
+    refused(build, "pins@1/pins.vive")
+    manifest.write_text(spec + 'remember = "vive_remember"\nqueue = "vive_queue"\n'
+                        '[native]\ntrust = ["pins@1/pins.vive"]\n')
+    subprocess.check_output(build)
+    subprocess.run([os.getenv('CC','clang'), '-std=c11', '-O2', '-I', CORE/'runtime', '-I', work,
+                    HERE/'pins.c', work/'pins.a', '-o', work/'pins-test'], check=True)
+    subprocess.run([work/'pins-test'], check=True)
+    pin = Path(source)
+    pin.write_text(pin.read_text().replace('release_page page:word', 'release_page page:word derive copy'))
+    refused(build, 'without derive')
+
+
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as tmp:
         check(Path(tmp).resolve())
+        check_pins(Path(tmp).resolve())
     print('Pooled storage retained its values, grants and matching releases after refusal and separate compilation.')

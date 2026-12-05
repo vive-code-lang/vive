@@ -45,7 +45,11 @@ private theorem param (eq : parameterWord x = parameterWord y) : x = y := by
 
 private theorem source (x y : Provider) (eq : x.words = y.words) : x = y := by
   cases x <;> cases y <;> simp [Provider.words] at eq <;> try rfl
-  rw [mapped param eq]
+  · rw [mapped param eq]
+  · rename_i n m
+    have same := congrArg String.toNat? eq
+    rw [(Wire.Numeral.rendered n).parse, (Wire.Numeral.rendered m).parse] at same
+    rw [Option.some.inj same]
 
 theorem prototype : providerKey a x = providerKey b y ↔ a = b ∧ x = y := by
   constructor

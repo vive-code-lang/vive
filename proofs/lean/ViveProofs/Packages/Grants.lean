@@ -4,7 +4,7 @@ import ViveProofs.Packages.Symbols
 import ViveProofs.Packages.Storage
 
 /-! The grants published on an opaque worker follow direct and transitive
-    uses of host providers and concrete storage allocators. -/
+    uses of host providers and concrete storage providers. -/
 namespace ViveProofs.Packages.Grants
 open Vive.Core Vive.Compiler.Package
 
@@ -27,7 +27,7 @@ def sources (p : Checked) : Symbols CheckedProc where
 
 def Requires (p : Checked) (worker grant : String) := (sources p).Requires p.procs worker grant
 
-theorem describes (h : grantSite (StorageAllocator.required? p.records) q = .ok r) : (sources p).Describes q r := by
+theorem describes (h : grantSite (StorageProvider.required? p.records) q = .ok r) : (sources p).Describes q r := by
   obtain ⟨used,hit,done⟩ := Result.bind_ok h
   change Storage.required p.records (Storage.slots q) = .ok used at hit
   cases done
@@ -49,7 +49,7 @@ theorem describes (h : grantSite (StorageAllocator.required? p.records) q = .ok 
       exact ⟨(r,a),(Storage.required_iff hit).mpr own,eq⟩
 
 /-- Exact host grant inventory, accounting for actual call sites and
-    backing allocations for the instantiated nominal types. -/
+    storage providers of the instantiated nominal types. -/
 theorem originGrants_iff (h : originGrants p = .ok table) :
     grant ∈ table.getD worker [] ↔ Requires p worker grant :=
   Symbols.analyze (fun _ _ _ ok => describes ok) h
@@ -66,15 +66,15 @@ theorem Direct.trusted {p : Checked} (allow : Exports.Authorized p grants) (hq :
         | exact picked label leaf
         | subst label; exact picked
         | subst label; exact allow.foreign q hq _ (by rw [Proc.foreignSymbol,e])
-  · exact Storage.trusted allow.allocators hq owns
+  · exact Storage.trusted allow.storage hq owns
 
 theorem Requires.trusted (allow : Exports.Authorized p grants) (need : Requires p worker grant) : grant ∈ grants := by
   obtain ⟨q,m,own⟩ := Symbols.Requires.origin need
   exact Direct.trusted allow m own
 
 theorem site (allow : Exports.Authorized p grants) (member : q ∈ p.procs) :
-    ∃ row, grantSite (StorageAllocator.required? p.records) q = .ok row := by
-  obtain ⟨_,used,_⟩ := Storage.authorized allow.allocators member
+    ∃ row, grantSite (StorageProvider.required? p.records) q = .ok row := by
+  obtain ⟨_,used,_⟩ := Storage.authorized allow.storage member
   unfold Storage.required Storage.slots at used
   simp only [grantSite,pure,Except.pure,used,bind,Except.bind]
   exact ⟨_,rfl⟩

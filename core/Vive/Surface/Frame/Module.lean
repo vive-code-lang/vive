@@ -21,7 +21,7 @@ termination_by ts.size - i
 
 def recordHead (ts : Array Token) (i : Nat) (resource scalarRecords : Bool) :=
   let marker := ts[i+2]?.map (·.text) |>.getD ""
-  ["<","anchored","paired","derive","align","repr","allocator"].contains marker ||
+  ["<","anchored","paired","derive","align","repr","allocator","dispose"].contains marker ||
     (marker == "{" && (resource || !scalarRecords || hasCoreField ts (i+3)))
 
 def placeHead (ts : Array Token) (start : Nat) (scalarRecords places : Bool) : Bool :=

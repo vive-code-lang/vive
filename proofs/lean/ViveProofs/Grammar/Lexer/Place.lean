@@ -17,7 +17,7 @@ def PhysicalProc (ts : Array Token) (i : Nat) :=
   spelling ts (keywordAt ts i) = "proc" ∧ spelling ts (keywordAt ts i + 1) ≠ "("
 
 def NamedHeads := ["fn","extern","variant","type","private","mobile","policy","interface","impl","dynamic"]
-def RecordMarkers := ["<","anchored","paired","derive","align","repr","allocator"]
+def RecordMarkers := ["<","anchored","paired","derive","align","repr","allocator","dispose"]
 
 def RecordHead (ts : Array Token) (j : Nat) (scalar : Bool) :=
   let t := spelling ts j

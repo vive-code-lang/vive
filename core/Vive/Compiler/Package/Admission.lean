@@ -244,10 +244,10 @@ def publicationGraph (p : Checked) (prepared : Option Checked := none) : Result 
   -- grants and worker permissions. An object-only caller cannot recover a
   -- missing provider edge from the optional body or optimization summary.
   -- A generic body may allocate a resident passed only as a type argument.
-  let pools := p.records.any (·.allocator.isSome)
-  if p.methods.isEmpty && !pools then return p
+  let storage := p.records.any StorageProvider.has
+  if p.methods.isEmpty && !storage then return p
   if let some graph := prepared then return graph
-  let instances ← p.methodInstances (visitOrdinary := pools)
+  let instances ← p.methodInstances (visitOrdinary := storage)
   let (selected, _, _) ← AdmissionInstances.prepare p instances (p.procs.map (·.decl))
   return selected
 

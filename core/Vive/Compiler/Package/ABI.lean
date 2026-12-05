@@ -3,7 +3,7 @@ import Vive.Core.Native.TypeLabel
 import Vive.Core.ScalarInputs
 import Vive.Core.Instantiation
 import Vive.Core.Parallel.Site
-import Vive.Core.StorageAllocator
+import Vive.Core.StorageProvider
 import Vive.Identifier
 import Vive.Compiler.Package.Dependencies
 
@@ -13,7 +13,7 @@ open Core.Native.Naming (workerPrefix typeLabel)
 
 /-- A plain nominal descriptor contributes its declaring origin. Frame
     every other descriptor with its field count so nested declarations
-    retain their own host and allocator identities. -/
+    retain their own host, allocator and disposer identities. -/
 def identityGroup (fields : List String) : List String :=
   let plain := match fields with | [name] => !name.startsWith "!" | _ => false
   if plain then fields else ("!" ++ toString fields.length) :: fields
@@ -24,7 +24,8 @@ def nominalIdentities (records : List Record) : Ty → List String
     let provider := (record.bind (·.hostBinding)).toList.flatMap fun h =>
       [h.typeIdentity,h.dropSymbol,toString h.size,toString h.alignment]
     let pool := (record.bind (·.allocator)).toList.flatMap fun a => [a.allocate, a.release]
-    identityGroup ((record.map (·.origin)).toList ++ provider ++ pool) ++ ts.flatMap (fun ty => nominalIdentities records ty)
+    let dispose := (record.bind (·.disposer)).toList
+    identityGroup ((record.map (·.origin)).toList ++ provider ++ pool ++ dispose) ++ ts.flatMap (fun ty => nominalIdentities records ty)
   | .array _ t | .view _ t | .destinations t | .destination t | .cell t | .buf t | .slots t | .slice t | .compact t | .ref t => nominalIdentities records t
   | _ => []
 termination_by t => sizeOf t
@@ -93,15 +94,15 @@ def localFlags (q : CheckedProc) : Nat :=
 def environment (p : Checked) : Std.HashMap String Nat :=
   Dependencies.flags.analyze p.procs fun q => ⟨q.decl.name,calls q,localFlags q⟩
 
-abbrev AllocatorLookup := Option (List Ty → Result (List (Record × StorageAllocator)))
+abbrev StorageLookup := Option (List Ty → Result (List (Record × StorageProvider)))
 
-def grantSite (allocators : AllocatorLookup) (q : CheckedProc) : Result (Dependencies.Row (List String)) := do
+def grantSite (policies : StorageLookup) (q : CheckedProc) : Result (Dependencies.Row (List String)) := do
   let grants := match q.decl.nativeLeaf with
     | some (.assembly _) => ["asm:" ++ q.decl.origin]
     | some (.external _) | some (.indirect _) | some (.ambient _) => [q.decl.origin]
     | some (.linked w) => w.grants
     | none => []
-  let storage ← allocators.elim (pure []) fun selected => selected (q.decl.slots.map (·.ty))
+  let storage ← policies.elim (pure []) fun selected => selected (q.decl.slots.map (·.ty))
   return ⟨q.decl.name,calls q,(grants ++ storage.map (·.1.origin)).eraseDups⟩
 
 /-- An ABI exposes a set of provider grants. Its serialized order
@@ -112,7 +113,7 @@ def canonicalGrants (w : LinkedWorker) := {w with grants := orderedGrants w.gran
 
 /-- Host trust follows each reachable foreign/assembly provider into opaque packages. -/
 def originGrants (p : Checked) : Result (Std.HashMap String (List String)) :=
-  let allocators := StorageAllocator.required? p.records
-  Dependencies.names.analyzeM p.procs (grantSite allocators)
+  let policies := StorageProvider.required? p.records
+  Dependencies.names.analyzeM p.procs (grantSite policies)
 
 end Vive.Compiler.Package

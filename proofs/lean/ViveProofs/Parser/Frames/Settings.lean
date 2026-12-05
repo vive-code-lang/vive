@@ -50,6 +50,28 @@ theorem Allocator.span (h : Allocator s words t) : Span s t := by
   | omitted => exact .refl
   | names _ _ x y => exact ((Span.advance.trans .advance).trans x.span).trans y.span
 
+inductive Disposer (s : Cursor) : List String → Cursor → Prop
+  | omitted (no : (token s).text ≠ "dispose") : Disposer s [] s
+  | supplied (kw : (token s).text = "dispose") (abi : (token (advance s)).text = "c")
+      (id : Name (advance (advance s)) symbol t) : Disposer s ["dispose","c",symbol.text] t
+
+theorem disposer_iff : Reads Nominal.disposer s words t ↔ Disposer s words t := by
+  rw [Nominal.disposer,accept_bind]
+  simp only [Bool.false_eq_true,↓reduceIte,pure_bind,true_and,reads_bind,reads_expect,name_iff,reads_pure,and_assoc,exists_and_left,exists_eq_left']
+  constructor
+  · rintro (⟨a,b,_,_,_,x,rfl,rfl⟩ | ⟨no,rfl,rfl⟩)
+    · exact .supplied a b x
+    · exact .omitted no
+  · intro h
+    cases h with
+    | supplied a b x => exact .inl ⟨a,b,(),_,_,x,rfl,rfl⟩
+    | omitted no => exact .inr ⟨no,rfl,rfl⟩
+
+theorem Disposer.span (h : Disposer s words t) : Span s t := by
+  cases h with
+  | omitted => exact .refl
+  | supplied _ _ id => exact (Span.advance.trans .advance).trans id.span
+
 def marked (kind : String) (unmarked : Bool) (words : List String) :=
   if unmarked then (if kind == "variant" then "sealed" else "private") :: words else words
 
@@ -87,14 +109,15 @@ theorem Owner.span (h : Owner kind unmarked words s result t) : Span s t := by
 
 def Settings (kind name : String) (modifier : List String) (s : Cursor) (words : List String) (t : Cursor) :=
   ∃ rep u, Setting "repr" s rep u ∧ ∃ alignment v, Setting "align" u alignment v ∧
-    ∃ alloc w, Allocator v alloc w ∧ Owner kind modifier.isEmpty (modifier ++ [kind,name] ++ rep ++ alignment ++ alloc) w words t
+    ∃ alloc w, Allocator v alloc w ∧ ∃ disp x, Disposer w disp x ∧
+      Owner kind modifier.isEmpty (modifier ++ [kind,name] ++ rep ++ alignment ++ alloc ++ disp) x words t
 
 theorem settings_iff : Reads (Nominal.settings kind name modifier) s result t ↔ Settings kind name modifier s result t := by
-  simp [Settings,Nominal.settings,setting_iff,allocator_iff,owner_iff]
+  simp [Settings,Nominal.settings,setting_iff,allocator_iff,disposer_iff,owner_iff]
 
 theorem Settings.span (h : Settings kind name modifier s words t) : Span s t := by
-  obtain ⟨_,_,rep,_,_,alignment,_,_,alloc,owner⟩ := h
-  exact ((rep.span.trans alignment.span).trans alloc.span).trans owner.span
+  obtain ⟨_,_,rep,_,_,alignment,_,_,alloc,_,_,disp,owner⟩ := h
+  exact (((rep.span.trans alignment.span).trans alloc.span).trans disp.span).trans owner.span
 
 def DeriveName (s : Cursor) (word : String) (t : Cursor) :=
   ∃ n u, Name s n u ∧ n.text = word ∧ t = if (token u).text = "," then advance u else u

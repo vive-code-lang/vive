@@ -67,8 +67,8 @@
   "feature_guide": "surface/FEATURES.md",
   "resource_profiles": "surface/RESOURCES.md",
   "specifications": {
-    "edition": "0.1-draft.384",
-    "contract_revision": 397,
+    "edition": "0.1-draft.385",
+    "contract_revision": 398,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",

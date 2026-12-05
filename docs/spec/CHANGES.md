@@ -4,6 +4,15 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 385 / contract 398 — transfer responsibility for a host handle
+
+[VC-001](../../core/spec/SPEC.md#vc-001) and
+[VC-013](../../surface/spec/SPEC.md#vc-013) let a private record
+name the C function that consumes its token on disposal. A new
+[standard library operation](../../core/design/packages.md#retain-a-host-owner)
+installs or replaces an indexed value and returns it on refusal.
+Existing declarations and C entry points need no changes.
+
 ## Draft 384 / contract 397 — group inputs and initialize nested records
 
 [VC-001](../../core/spec/SPEC.md#vc-001) and

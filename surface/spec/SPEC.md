@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.384 / contract 397.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `144d1ad5cf7d9deed5f08e22cea4d3f8d751b29a`.
+> **Paired edition 0.1-draft.385 / contract 398.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `144d1ad5cf7d9deed5f08e22cea4d3f8d751b29a`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1024,7 +1024,8 @@ place-path = CORE-NAME, { ".", CORE-NAME } ;
 place-parameters = "<", place-parameter, { ",", place-parameter }, ">" ;
 place-parameter = CORE-NAME, [ ":", CORE-NAME ] ;
 place-name = CORE-NAME, [ place-parameters ] ;
-record-layout = [ "repr", "C" ], [ "align", INT ], [ "allocator", "c", CORE-NAME, CORE-NAME ] ;
+record-layout = [ "repr", "C" ], [ "align", INT ], [ "allocator", "c", CORE-NAME, CORE-NAME ],
+                [ "dispose", "c", CORE-NAME ] ;
 anchor = "anchored", place-type, [ "via", CORE-NAME ] ;
 permissions = "derive", CORE-NAME, { CORE-NAME } ;
 place-field = CORE-NAME, ":", place-type ;
@@ -2581,6 +2582,18 @@ A generic parameter used in an object field, typed view or scoped callback argum
 `view<T>` and `mutview<T>` borrow a region with the object layout of `T`. Opening a view checks the byte offset and element count. For a nonempty view it also checks the resulting address's alignment. A mutable view suspends access through the parent. Reading checks the index and validates restricted integers and booleans, including in nested fields. Writing preserves padding. Native access copies bytes through typed temporaries in native byte order. Reference models aligned bases and little-endian storage. [Object views and native callers](../../core/tests/integration/object_views/README.md)
 
 A live `mutview<T>` can lend a shared `view<T>` of the same element type to a call. A fresh destination requires the exact result type. `view.project` can also expose the selected field as `bytes` or `mutbytes` in native object order. The selected object, including nested arrays and records, must have zero padding and admit every bit pattern. The source element is checked in full, including restricted siblings. A mutable byte loan requires a mutable source and retains the original parent.
+
+#### Keeping a host allocation alive
+
+A private declaration such as `private record Pin dispose c unpin key:word`
+gives the native disposer one C function. A pin can be a field of an
+ordinary record or a resident of an owning collection. Moving it
+transfers the release obligation. Dropping the containing value, including
+during fault cleanup, releases the live pin. Only the declaring module
+can pack or unpack a pin. Unpacking lets that module return the obligation
+to the host. A borrowed view into the allocation still needs its own
+lender. [Requirements and C signature](../../core/spec/SPEC.md#vc-001)
+· [Worked example](../../core/design/packages.md#retain-a-host-owner)
 
 #### Choosing a C allocator
 

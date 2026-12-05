@@ -90,7 +90,7 @@ instance : Encode Nominal := ⟨fun n => object <|
    ("hostOwned", encode n.hostOwned), ("anchor", encode n.anchor),
    ("constructible", encode n.constructible), ("fields", encode n.fields)] ++
   (if n.reprC then [("repr",encode "C")] else []) ++ optional "alignment" n.alignment ++
-  optional "allocator" n.allocator ++
+  optional "allocator" n.allocator ++ optional "disposer" n.disposer ++
   (if n.openMethods.isEmpty then [] else [("openMethods",encode n.openMethods)]) ++
   (if n.hostView then [("hostView", encode true)] else []) ++
   (if n.alternatives.isEmpty then [] else [("alternatives",.array (n.alternatives.map fun (tag,ts) =>
@@ -160,7 +160,8 @@ private def nominal (records : List Record) (origin : Option String) (r : Record
       else []
     uses := r.derives.map fun use => match use with | .duplicate => "copy" | .forget => "forget" | .share => "share"
     openMethods := r.vtable.map Prod.fst
-    hostView := r.isHostView, reprC := r.reprC, alignment := r.alignment, allocator := r.allocator }
+    hostView := r.isHostView, reprC := r.reprC, alignment := r.alignment, allocator := r.allocator,
+    disposer := r.disposer }
 
 /-- Check the whole program. An external client sees public declarations; a supplied
     origin sees that module's lexical scope. Both use original source spellings. -/

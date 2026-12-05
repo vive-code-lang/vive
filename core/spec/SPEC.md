@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.384 / contract 397.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `144d1ad5cf7d9deed5f08e22cea4d3f8d751b29a`.
+> **Paired edition 0.1-draft.385 / contract 398.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `144d1ad5cf7d9deed5f08e22cea4d3f8d751b29a`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -971,6 +971,24 @@ A live `mutview<T>` can lend a shared `view<T>` of the same element type to a ca
 
 `repr C` on a public product fixes C object layout in declaration order. Optional `align N` requests a power-of-two minimum alignment. Public C products contain fixed scalars, inline arrays and other C products. Generated C checks size, alignment and field offsets. A buffer or sparse store retains resident alignment through growth. A [Box](../std/box.vive) wraps a cell and keeps its value at a stable address across descriptor moves. [Objects and alignment](../tests/integration/objects/README.md)
 
+**Native disposal.** A private, unscoped record with one or more
+`word` fields can name `dispose c symbol` after its layout options.
+It cannot derive copy, forget or share. On disposal the host receives
+every word in field order as a `uint64_t` argument and returns `void`.
+Moving the token or relocating its enclosing store preserves custody.
+Unpacking in the declaring module takes custody of the fields and
+suppresses the call for that token. An explicit `resource` still
+needs its own terminal operation.
+
+The host grants the defining module for each reachable instance, even
+inside another product. A phantom type argument by itself needs no
+disposer. The trusted module and provider must maintain the ownership
+represented by the words. The provider must preserve the floating-point
+environment and complete without refusal, reentry into the same storage
+or unwinding. Worker use requires a safe concurrent provider.
+Reference consumes the logical token without executing the host release.
+[Host owner example](../design/packages.md#retain-a-host-owner)
+
 **Allocation policy.** A product may name `allocator c pool_alloc pool_free` after its representation and alignment. The two distinct symbols must be valid C identifiers. Each instance selects this pair when it is the direct resident of a buffer, sparse store or compactor, including the cell in a box. Inline containment propagates alignment independently of allocation policy. Erased descriptors, compiled workers and a C state retained across calls carry the resident's allocation and release policy.
 
 The provider supplies `void *pool_alloc(size_t bytes, size_t alignment)` and `void pool_free(void *data)`. Allocation returns fresh aligned memory or null. The requested size can include sparse membership bytes and need not be a multiple of the alignment. After relocation or disposal of initialized residents, release receives the original non-null pointer. Failed resize preserves occupancy, values and capacity. The provider must preserve the floating environment, return without unwinding and support concurrent use by workers. The declaring module's grant follows reachable storage across package boundaries. Reference uses its own logical allocator. [Allocation examples](../tests/integration/allocators/README.md)
@@ -1107,7 +1125,8 @@ These operations run in the ordinary typed procedure graph with the existing cus
 ```ebnf
 integer-type = "i8" | "u8" | "i16" | "u16" | "i32" | "u32" | "i64" | "u64" ;
 signed-bound = [ "-" ], NAT ;
-record-layout = [ "repr", "C" ], [ "align", NAT ], [ "allocator", "c", C-SYMBOL, C-SYMBOL ] ;
+record-layout = [ "repr", "C" ], [ "align", NAT ], [ "allocator", "c", C-SYMBOL, C-SYMBOL ],
+                [ "dispose", "c", C-SYMBOL ] ;
 storage-type = integer-type | "bool" | "f32" | "f64"
              | "range<", signed-bound, ",", signed-bound, [ ",", integer-type ], ">"
              | "array<", storage-type, ",", NAT, ">"

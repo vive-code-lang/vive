@@ -55,6 +55,10 @@ core/.lake/build/bin/vive run core/tests/integration/allocators/client.vive insp
 
 Reference models the allocation and refusal. To exercise the real [C provider](arena.c) after the build, run `python3 core/tests/integration/allocators/check.py` with Clang and an archiver installed. The provider varies the number of simultaneously live blocks, so it can refuse a replacement while the original is still held. The [runner](check.py) tests direct exports and a package archive without optimization summaries, including recursive destruction. A separate C state entry retains its destructor across calls.
 
+The same runner tests [an indexed store of pinned pages](pins.vive).
+The [native caller](pins.c) counts references through replacement,
+refusal, explicit completion, reset and fault cleanup.
+
 ## Implement the provider
 
 ```c

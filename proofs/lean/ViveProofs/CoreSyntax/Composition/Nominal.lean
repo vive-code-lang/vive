@@ -19,8 +19,8 @@ instance : Decidable (Allocator a) :=
   | some x => decidable_of_iff (isCSymbol x.allocate ∧ isCSymbol x.release ∧ x.allocate ≠ x.release)
       ⟨fun h _ e => (Option.some.inj e) ▸ h,fun h => h x rfl⟩
 
-instance : Decidable (Approved r) := decidable_of_iff ((r.isHostView → r.params = []) ∧ Allocator r.allocator)
-  ⟨fun ⟨a,b⟩ => ⟨a,b⟩,fun h => ⟨h.concrete,h.symbols⟩⟩
+instance : Decidable (Approved r) := decidable_of_iff ((r.isHostView → r.params = []) ∧ Allocator r.allocator ∧ r.disposer.all isCSymbol = true)
+  ⟨fun ⟨a,b,c⟩ => ⟨a,b,c⟩,fun h => ⟨h.concrete,h.symbols,h.dispose⟩⟩
 
 def Nominal (g : Grammar.Rules) (scope : TypeScope) (path : String) (ln : Line) :=
   ∃ raw out, Source path ln raw ∧ Physical.Nominal.Read scope raw out ∧ Approved out ∧ Written g nominal (ln.words ++ ["\n"])

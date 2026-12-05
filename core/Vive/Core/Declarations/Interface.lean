@@ -71,6 +71,7 @@ structure Nominal where
   reprC : Bool := false
   alignment : Option Nat := none
   allocator : Option StorageAllocator := none
+  disposer : Option String := none
   deriving Repr
 
 structure Interface where

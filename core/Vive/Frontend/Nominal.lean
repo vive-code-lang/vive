@@ -87,7 +87,7 @@ def readDerives (suffix : List String) : Result (List ValueUse) := do
   return ops
 
 def attributes (resolve : Resolve) (r : RecordSource) (members : Vive.Source.RecordMembers) : Result Attributes := do
-  if (r.isHostView || r.isHostOwned || r.isVariant) && (members.reprC || members.alignment.isSome || members.allocator.isSome) then
+  if (r.isHostView || r.isHostOwned || r.isVariant) && (members.reprC || members.alignment.isSome || members.allocator.isSome || members.disposer.isSome) then
     throw "layout declarations apply to ordinary records"
   let alignment ← members.alignment.mapM readAlignment
   let anchor ← members.anchor.mapM (resolve r.params)
@@ -129,6 +129,7 @@ def product (r : RecordSource) (m : Vive.Source.RecordMembers) (a : Attributes)
     (fields : List Field) (readable : List String) : Record :=
   {r.common a fields with
     isResource := r.isResource, isHostOwned := r.isHostOwned, isHostView := r.isHostView,
+    disposer := m.disposer,
     allocator := m.allocator.map (fun (allocate,release) => {allocate,release}),
     alignment := a.alignment, reprC := m.reprC, readableFields := readable, mobile := r.mobile}
 

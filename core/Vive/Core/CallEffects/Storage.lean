@@ -25,7 +25,7 @@ def collect (caller : String) (edges : List (String × String)) : Ty → List (S
 termination_by t => sizeOf t
 
 def provided (r : Record) :=
-  r.isHostOwned || r.isHostView || r.allocator.isSome || !r.vtable.isEmpty ||
+  r.isHostOwned || r.isHostView || r.allocator.isSome || r.disposer.isSome || !r.vtable.isEmpty ||
     r.fields.any (fun f => uses (fun _ => false) f.ty)
 
 def seeds (records : List Record) :=

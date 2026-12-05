@@ -54,24 +54,28 @@ private def emitRecord (p : Checked) (l : Layout) (t : Ty) : Result String := do
   return "typedef struct " ++ align ++ "{\n" ++ String.intercalate "\n"
     (if fields.isEmpty then ["  unsigned char unused;"] else fields) ++ "\n} " ++ l.ctype t ++ ";"
 
-private def dropSignature (l : Layout) (t : Ty) : String :=
-  "static inline void " ++ l.dropName t ++ "(" ++ l.ctype t ++ " *p)"
+private def dropSignature (l : Layout) (t : Ty) (param := "p") : String :=
+  "static inline void " ++ l.dropName t ++ "(" ++ l.ctype t ++ " *" ++ param ++ ")"
 
 private def emitDrop (p : Checked) (l : Layout) (ps : List RecursiveDrop.Plan) (t : Ty) : Result String := do
   if let some plan := ps.find? (·.ty == t) then
     return dropSignature l t ++ " { " ++ RecursiveDrop.walkName l ++ "(" ++ toString plan.id ++ ", p); }"
+  let record? : Option Record := match t with | .named n _ => p.records.find? (·.name == n) | _ => none
+  let param := (record?.bind (·.disposer)).elim "p" foreignLocalPrefix
   let body ← match t with
     | .named n args => do
-      let some r := p.records.find? (·.name == n) | throw s!"unknown type '{n}'"
-      if !r.cases.isEmpty then
+      let some r := record? | throw s!"unknown type '{n}'"
+      if let some symbol := r.disposer then
+        let args := (List.range r.fields.length).map fun i => param ++ "->f" ++ toString i
+        pure [symbol ++ "(" ++ String.intercalate ", " args ++ ");"]
+      else if !r.cases.isEmpty then
         let arms := r.cases.zipIdx.filterMap fun (_,tag) =>
           let ds := (r.caseFields args tag).reverse.map fun (f,i) => l.drop f.ty ("p->f" ++ toString i)
           let body := String.intercalate " " (ds.filter (!·.isEmpty))
           if body.isEmpty then none else some (s!"case {tag}: {body} break;")
         pure (if arms.isEmpty then [] else ["switch (" ++ l.tag t "(*p)" ++ ") { " ++ String.intercalate " " arms ++ " }"])
       else
-        let fields ← concreteFields p t
-        pure <| fields.zipIdx.reverse.filterMap fun (f,i) =>
+        pure <| (r.fieldsAt args).zipIdx.reverse.filterMap fun (f,i) =>
           let d := l.drop f.ty ("p->f" ++ toString i)
           if d.isEmpty then none else some d
     | .array n e =>
@@ -92,7 +96,7 @@ private def emitDrop (p : Checked) (l : Layout) (ps : List RecursiveDrop.Plan) (
       pure <| (if d.isEmpty then [] else ["if (p->len) { for (size_t i = p->cap; i-- > 0;) if (" ++ live ++ ") { " ++ d ++ " } }"]) ++
         [l.storeFree e true "p"]
     | _ => throw "unexpected native drop type"
-  return dropSignature l t ++ " {\n" ++ String.intercalate "\n" (body.map ("  " ++ ·)) ++ "\n}"
+  return dropSignature l t param ++ " {\n" ++ String.intercalate "\n" (body.map ("  " ++ ·)) ++ "\n}"
 
 /-- Recursive destruction borrows the descriptor's counters for its walk.
     It restores the original allocation pointer, which is all release needs. -/

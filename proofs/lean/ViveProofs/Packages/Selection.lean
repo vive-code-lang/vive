@@ -69,7 +69,7 @@ theorem selected_graph (ran : Core.checkPackage p env memo = .ok s) :
   by_cases special : Admission.specializes unit.checked
   · rw [if_pos special]
     unfold publicationGraph
-    by_cases skip : unit.checked.methods.isEmpty && !unit.checked.records.any (·.allocator.isSome)
+    by_cases skip : unit.checked.methods.isEmpty && !unit.checked.records.any StorageProvider.has
     · simp only [if_pos skip]
     obtain ⟨_,got,run⟩ := h
     rw [if_pos special] at run
@@ -89,7 +89,7 @@ theorem selected_graph (ran : Core.checkPackage p env memo = .ok s) :
 theorem publication_cases (ran : publicationGraph p = .ok s) :
     s = p ∨ ∃ inst visits origins,
       AdmissionInstances.prepare p inst (p.procs.map (·.decl)) = .ok (s,visits,origins) := by
-  by_cases plain : p.methods.isEmpty && !p.records.any (·.allocator.isSome)
+  by_cases plain : p.methods.isEmpty && !p.records.any StorageProvider.has
   · simp only [publicationGraph,if_pos plain] at ran
     exact Or.inl (Except.ok.inj ran).symm
   simp only [publicationGraph,if_neg plain,pure_bind] at ran

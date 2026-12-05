@@ -11,8 +11,17 @@ open Vive.Source (RecordMembers)
 
 def Symbols (s : Option (String × String)) := ∀ a b, s = some (a,b) → isCSymbol a ∧ isCSymbol b
 
+def Disposer (s : Option String) := s.all isCSymbol = true
+
+private theorem dispose (ok : Disposer s) :
+    Written g (.optional disposal) (writeMark Physical.Nominal.disposal s) := by
+  cases s with
+  | none => exact Written.absent
+  | some fn => exact ((Written.lit "dispose").seq ((Written.lit "c").seq (Written.symbol ok))).present
+
 def layout (m : RecordMembers) :=
-  reprC m.reprC ++ (writeMark Physical.Nominal.alignment m.alignment ++ writeMark Physical.Nominal.allocation m.allocator)
+  reprC m.reprC ++ (writeMark Physical.Nominal.alignment m.alignment ++
+    (writeMark Physical.Nominal.allocation m.allocator ++ writeMark Physical.Nominal.disposal m.disposer))
 
 private theorem represent (flag : Bool) : Written g (.optional representation) (reprC flag) := by
   cases flag
@@ -34,13 +43,13 @@ private theorem alloc (ok : Symbols s) :
     have pair := (Written.symbol (g := g) a).seq (Written.symbol b)
     exact ((Written.lit "allocator").seq ((Written.lit "c").seq pair)).present
 
-theorem Rules.attributes (r : Rules g) (a : Attributes scope raw m attr) (ok : Symbols m.allocator) :
+theorem Rules.attributes (r : Rules g) (a : Attributes scope raw m attr) (ok : Symbols m.allocator) (drop : Disposer m.disposer) :
     Written g (ref "record-layout") (layout m) :=
-  ((represent _).seq ((align a.aligned).seq (alloc ok))).grant (r.forms _ attrs (by simp [shapes]))
+  ((represent _).seq ((align a.aligned).seq ((alloc ok).seq (dispose drop)))).grant (r.forms _ attrs (by simp [shapes]))
 
 theorem noLayout (a : Attributes scope raw m attr) (flag : raw.isHostView ∨ raw.isHostOwned ∨ raw.isVariant) :
     layout m = [] := by
-  obtain ⟨r,n,c⟩ := a.allowed flag
-  simp [layout,r,n,c,reprC,writeMark]
+  obtain ⟨r,n,c,d⟩ := a.allowed flag
+  simp [layout,r,n,c,d,reprC,writeMark]
 
 end ViveProofs.CoreSyntax.Ebnf.Nominal

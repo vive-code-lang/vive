@@ -248,6 +248,7 @@ structure Record where
   reprC : Bool := false
   alignment : Option Nat := none
   allocator : Option StorageAllocator := none
+  disposer : Option String := none
   deriving Repr, Inhabited
 
 def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=

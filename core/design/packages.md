@@ -727,6 +727,43 @@ The [C++ queue client](../tests/integration/packages/queue/client.cc)
 passes two queues and a note store to one call, then reads each store
 through its own export.
 
+### Retain a host owner
+
+A queued item can outlive the host call that created it. Keep the
+host object at a stable address and represent one retained reference
+with a private token. Only the token moves when the queue grows.
+
+```vive
+private record PagePin dispose c release_page page:word
+record Window<T> pin:PagePin rows:T
+extern c retain page:word = retain_page
+
+fn remember(edit windows:slots<Window<word>>, i page count:word)
+  retain(page)?
+  let item:Window<word> = Window(PagePin(page), count)
+  on fail drop(item)
+  state_store(edit windows, i, move item)?
+```
+
+Select `std = { modules = ["slot_state"] }` and grant this module
+in `[native].trust`. The [host](../tests/integration/allocators/pins.c)
+implements `bool retain_page(uint64_t page)` and
+`void release_page(uint64_t page)`. A successful retain owns one
+reference. An invalid page refuses before the token is constructed.
+
+`state_store` moves the item to index `i`, growing the store if needed.
+It drops any displaced item. On refusal the previous residents stay in
+place and the caller gets the incoming item back. Here the failure
+handler releases it. Resetting the store releases its remaining pins.
+See [how to finish one window](../tests/integration/allocators/pins.vive).
+
+The token can contain several words, for example a store identity and
+an index. The disposer receives them in declaration order. The declaring
+module controls how many pins it issues. Keep C++ objects such as
+`std::shared_ptr` with their host and use a key to identify the retained
+reference. When many operations finish together, one pin can own their
+entire batch. Independent completions need independent lifetimes.
+
 ### Grow a buffer and lend its contents
 
 The [image example](../tests/integration/packages/queue/image.vive)

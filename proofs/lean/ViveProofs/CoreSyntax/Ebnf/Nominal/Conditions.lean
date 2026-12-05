@@ -16,6 +16,7 @@ def Allocator (a : Option StorageAllocator) :=
 structure Approved (r : Record) : Prop where
   concrete : r.isHostView → r.params = []
   symbols : Allocator r.allocator
+  dispose : Disposer r.disposer
 
 private theorem reject (q : Bool) {failure : String} {rest : Result Unit}
     (h : (if q then .error failure else rest) = .ok x) : q = false := by
@@ -39,8 +40,8 @@ private theorem perm (ok : checkRecords p = .ok rs) : rs.Perm p.records := by
   exact Vive.Core.Check.orderRecords_perm sorted
 
 private theorem inspect {step : Record → Unit → Result (ForInStep Unit)}
-    (next : ∀ r u, step r () = .ok u → Allocator r.allocator ∧ u = .yield ())
-    (ok : forIn (rs : List Record) () step = .ok ()) : ∀ r ∈ rs, Allocator r.allocator := by
+    (next : ∀ r u, step r () = .ok u → (Allocator r.allocator ∧ Disposer r.disposer) ∧ u = .yield ())
+    (ok : forIn (rs : List Record) () step = .ok ()) : ∀ r ∈ rs, Allocator r.allocator ∧ Disposer r.disposer := by
   induction rs with
   | nil => simp
   | cons r rs ih =>
@@ -49,7 +50,8 @@ private theorem inspect {step : Record → Unit → Result (ForInStep Unit)}
     obtain ⟨valid,rfl⟩ := next _ _ first
     exact List.forall_mem_cons.mpr ⟨valid,ih rest⟩
 
-theorem allocator (ok : checkDeclarations p locals mode = .ok rs) (member : r ∈ p.records) : Allocator r.allocator := by
+theorem providers (ok : checkDeclarations p locals mode = .ok rs) (member : r ∈ p.records) :
+    Allocator r.allocator ∧ Disposer r.disposer := by
   unfold checkDeclarations at ok
   obtain ⟨sorted,sort,ok⟩ := bind_ok ok
   obtain ⟨⟨⟩,scan,_⟩ := bind_ok ok
@@ -57,11 +59,19 @@ theorem allocator (ok : checkDeclarations p locals mode = .ok rs) (member : r �
   intro s u h
   dsimp only at h
   constructor
-  · intro a e
-    simp only [e] at h
-    split at h <;> try contradiction
-    rename_i valid
-    simpa [and_assoc] using valid
+  · obtain ⟨_,checkedDrop,rest⟩ := bind_ok h
+    constructor
+    · intro a e
+      simp only [e] at rest
+      split at rest <;> try contradiction
+      rename_i valid
+      simpa [and_assoc] using valid
+    · unfold Vive.Core.Check.checkDisposer at checkedDrop
+      cases d : s.disposer
+      · rfl
+      · simp only [d] at checkedDrop
+        split at checkedDrop <;> try contradiction
+        assumption
   · repeat' first
       | solve | cases h; rfl
       | obtain ⟨_,_,h⟩ := bind_ok h
@@ -70,6 +80,7 @@ theorem allocator (ok : checkDeclarations p locals mode = .ok rs) (member : r �
 
 theorem approved (ok : checkDeclarations p locals mode = .ok rs) (mem : r ∈ p.records) : Approved r := by
   obtain ⟨_,checked⟩ := records_checked ok
-  exact ⟨hostName (record_checked checked mem),allocator ok mem⟩
+  obtain ⟨pool,drop⟩ := providers ok mem
+  exact ⟨hostName (record_checked checked mem),pool,drop⟩
 
 end ViveProofs.CoreSyntax.Ebnf.Nominal

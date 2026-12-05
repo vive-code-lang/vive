@@ -9,8 +9,8 @@ namespace ViveProofs.CoreSyntax.Physical.Nominal
 open Vive.Source (RecordMembers recordMembers)
 
 def Members (source : List String) (m : RecordMembers) :=
-  ∃ a b c body, Representation source m.reprC a ∧ Mark alignment a m.alignment b ∧
-    Mark allocation b m.allocator c ∧ Origin c m.anchor m.viaField m.paired body ∧
+  ∃ a b c d body, Representation source m.reprC a ∧ Mark alignment a m.alignment b ∧
+    Mark allocation b m.allocator c ∧ Mark disposal c m.disposer d ∧ Origin d m.anchor m.viaField m.paired body ∧
     Cut (· != "derive") body m.fields m.derives
 
 theorem members (source : List String) : Members source (recordMembers source) := by
@@ -24,37 +24,40 @@ theorem members (source : List String) : Members source (recordMembers source) :
   generalize h₃ : RecordMembers.allocate b = r
   obtain ⟨p,c⟩ := r
   dsimp only
-  generalize h₄ : RecordMembers.origins c = r
+  generalize hd : RecordMembers.dispose c = r
+  obtain ⟨q,d⟩ := r
+  dsimp only
+  generalize h₄ : RecordMembers.origins d = r
   obtain ⟨root,via,pair,body⟩ := r
   dsimp only
   generalize h₅ : body.span (· != "derive") = r
   obtain ⟨fs,suffix⟩ := r
-  exact ⟨a,b,c,body,repr_iff.mp h₁,align_iff.mp h₂,allocate_iff.mp h₃,origins_iff.mp h₄,cut_iff.mp h₅⟩
+  exact ⟨a,b,c,d,body,repr_iff.mp h₁,align_iff.mp h₂,allocate_iff.mp h₃,dispose_iff.mp hd,origins_iff.mp h₄,cut_iff.mp h₅⟩
 
 theorem members_iff : recordMembers source = m ↔ Members source m := by
   constructor
   · rintro rfl; exact members _
-  · rintro ⟨a,b,c,body,r,n,l,o,cut⟩
-    simp only [recordMembers,repr_iff.mpr r,align_iff.mpr n,allocate_iff.mpr l,origins_iff.mpr o,cut.read]
+  · rintro ⟨a,b,c,d,body,r,n,l,drop,o,cut⟩
+    simp only [recordMembers,repr_iff.mpr r,align_iff.mpr n,allocate_iff.mpr l,dispose_iff.mpr drop,origins_iff.mpr o,cut.read]
 
 namespace Members
 
 theorem words (h : Members s m) :
-    s = reprC m.reprC ++ writeMark alignment m.alignment ++ writeMark allocation m.allocator ++
+    s = reprC m.reprC ++ writeMark alignment m.alignment ++ writeMark allocation m.allocator ++ writeMark disposal m.disposer ++
       originWords m.anchor m.viaField m.paired ++ m.fields ++ m.derives := by
-  obtain ⟨a,b,c,body,r,n,l,o,cut⟩ := h
-  rw [r.words,n.words,l.words,o.words,cut.source]
+  obtain ⟨a,b,c,d,body,r,n,l,drop,o,cut⟩ := h
+  rw [r.words,n.words,l.words,drop.words,o.words,cut.source]
   simp [List.append_assoc]
 
 theorem exclusive (h : Members s m) : (m.anchor = none → m.viaField = none) ∧
     (m.anchor ≠ none → m.paired = none) := by
-  rcases m with ⟨root,via,pair,_,_,_,_,_⟩
-  obtain ⟨_,_,_,_,_,_,_,o,_⟩ := h
+  rcases m with ⟨root,via,pair,_,_,_,_,_,_⟩
+  obtain ⟨_,_,_,_,_,_,_,_,_,o,_⟩ := h
   cases o <;> simp
 
 theorem derivations (h : Members s m) :
     "derive" ∉ m.fields ∧ (m.derives = [] ∨ ∃ ops, m.derives = "derive" :: ops) := by
-  obtain ⟨_,_,_,_,_,_,_,_,cut⟩ := h
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,cut⟩ := h
   refine ⟨fun k => by simpa using cut.items "derive" k,?_⟩
   cases eq : m.derives with
   | nil => exact .inl rfl

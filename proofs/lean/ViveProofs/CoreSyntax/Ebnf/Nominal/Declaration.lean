@@ -50,10 +50,10 @@ theorem Rules.declaration (r : Rules g) (src : Source path ln raw) (read : Physi
       cases k with
       | variant => exact (no rfl).elim
       | record =>
-        have payload := r.ordinary label cut a fields_ (symbols guards)
+        have payload := r.ordinary label cut a fields_ (symbols guards) guards.dispose
         exact (r.stored allowed payload).grant (r.forms _ _ (by simp [shapes]))
       | resource =>
-        have payload := r.ordinary label cut a fields_ (symbols guards)
+        have payload := r.ordinary label cut a fields_ (symbols guards) guards.dispose
         exact (r.resident allowed payload).grant (r.forms _ _ (by simp [shapes]))
       | host =>
         cases plain allowed (.inl rfl)

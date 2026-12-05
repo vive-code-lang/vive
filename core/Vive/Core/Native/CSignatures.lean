@@ -114,6 +114,7 @@ inductive Provider where
   | call (params : List Foreign.Param)
   | allocate
   | release
+  | dispose (words : Nat)
   deriving BEq
 
 def Provider.params : Provider → List Foreign.Param
@@ -121,12 +122,15 @@ def Provider.params : Provider → List Foreign.Param
   | _ => []
 
 def Layout.storageProviders (l : Layout) : List (String × Provider) :=
-  (l.allocators.flatMap fun (_, a) => [(a.allocate, Provider.allocate), (a.release, Provider.release)]).eraseDups
+  let pools := l.allocators.flatMap fun (_, a) => [(a.allocate, Provider.allocate), (a.release, Provider.release)]
+  let drops := l.disposers.map fun (name, n) => (name, Provider.dispose n)
+  (pools ++ drops).eraseDups
 
 private def Provider.signature (symbol : String) : Provider → String × String
   | .call ps => ("bool", foreignParams symbol ps)
   | .allocate => ("void *", "size_t bytes, size_t alignment")
   | .release => ("void", "void *data")
+  | .dispose n => ("void", HostABI.cParameters (List.replicate n "uint64_t"))
 
 private def prototype (symbol : String) (provider : Provider) :=
   let (result,args) := provider.signature symbol
@@ -151,6 +155,7 @@ def Provider.words : Provider → List String
   | .call ps => "call" :: ps.map parameterWord
   | .allocate => ["alloc"]
   | .release => ["free"]
+  | .dispose n => ["dispose", toString n]
 
 def providerKey (symbol : String) (provider : Provider) :=
   "VV_PROVIDER_" ++ Identifier.sequence (symbol :: provider.words)

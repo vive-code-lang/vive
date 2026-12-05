@@ -27,6 +27,7 @@ structure RecordMembers where
   reprC : Bool := false
   alignment : Option String := none
   allocator : Option (String × String) := none
+  disposer : Option String := none
   deriving Inhabited
 
 namespace RecordMembers
@@ -42,6 +43,10 @@ def align : List String → Option String × List String
 def allocate : List String → Option (String × String) × List String
   | "allocator" :: "c" :: create :: release :: rest => (some (create, release), rest)
   | rest => (none, rest)
+
+def dispose : List String → Option String × List String
+  | "dispose" :: "c" :: symbol :: rest => (some symbol,rest)
+  | rest => (none,rest)
 
 def origins : List String → Option String × Option String × Option (String × String) × List String
   | "anchored" :: root :: "via" :: field :: rest => (some root, some field, none, rest)
@@ -80,8 +85,9 @@ def recordMembers (source : List String) : RecordMembers :=
   let (reprC, source) := RecordMembers.representation source
   let (alignment, source) := RecordMembers.align source
   let (allocator, source) := RecordMembers.allocate source
+  let (disposer, source) := RecordMembers.dispose source
   let (anchor, viaField, paired, body) := RecordMembers.origins source
   let (fields, derives) := body.span (· != "derive")
-  ⟨anchor, viaField, paired, fields, derives, reprC, alignment, allocator⟩
+  ⟨anchor, viaField, paired, fields, derives, reprC, alignment, allocator, disposer⟩
 
 end Vive.Source

@@ -14,16 +14,16 @@ def LeafGrants (trusted : List String) (q : CheckedProc) : Prop :=
   | some (.ambient _) => q.decl.origin ∈ trusted
   | _ => True
 
-/-- An allocator is authorized by its record's defining module, including
-    allocations needed by nested fields of the concrete slot types. -/
-def AllocatorGrants (trusted : List String) (p : Checked) : Prop :=
-  ∀ select, StorageAllocator.required? p.records = some select →
-    ∃ allocators, select (p.procs.flatMap fun q => q.decl.slots.map (·.ty)) = .ok allocators ∧
-      ∀ pair ∈ allocators, pair.1.origin ∈ trusted
+/-- A storage provider is authorized by its record's defining module, including
+    pool and disposal hooks on nested field types. -/
+def StorageGrants (trusted : List String) (p : Checked) : Prop :=
+  ∀ select, StorageProvider.required? p.records = some select →
+    ∃ storage, select (p.procs.flatMap fun q => q.decl.slots.map (·.ty)) = .ok storage ∧
+      ∀ pair ∈ storage, pair.1.origin ∈ trusted
 
 structure Authorized (p : Checked) (trusted : List String) : Prop where
   foreign : ∀ q ∈ p.procs, ∀ symbol, q.decl.foreignSymbol = some symbol → q.decl.origin ∈ trusted
-  allocators : AllocatorGrants trusted p
+  storage : StorageGrants trusted p
   leaves : ∀ q ∈ p.procs, LeafGrants trusted q
 
 private theorem each (f : α → Unit → Result (ForInStep Unit)) (xs : List α) (P : α → Prop)
@@ -54,10 +54,10 @@ private theorem grants (trusted needs : List String) :
 
 theorem nativeOrigins_iff (trusted : List String) (p : Checked) :
     checkNativeOrigins p trusted = .ok () ↔
-      AllocatorGrants trusted p ∧ ∀ q ∈ p.procs, LeafGrants trusted q := by
+      StorageGrants trusted p ∧ ∀ q ∈ p.procs, LeafGrants trusted q := by
   unfold checkNativeOrigins
-  cases h : StorageAllocator.required? p.records <;>
-    simp only [AllocatorGrants, h, reduceCtorEq, false_implies, implies_true, true_and,
+  cases h : StorageProvider.required? p.records <;>
+    simp only [StorageGrants, h, reduceCtorEq, false_implies, implies_true, true_and,
       Option.some.injEq, forall_eq', pure_bind]
   case' some select =>
     rw [except_bind_ok_iff, ← exists_and_right]
@@ -87,6 +87,6 @@ theorem nativeOrigins_iff (trusted : List String) (p : Checked) :
 theorem authorized_iff (p : Checked) (trusted : List String) :
     Authorized p trusted ↔ checkForeignOrigins p trusted = .ok () ∧ checkNativeOrigins p trusted = .ok () := by
   rw [checkForeignOrigins_iff, nativeOrigins_iff]
-  exact ⟨fun h => ⟨h.foreign, h.allocators, h.leaves⟩,fun ⟨f,a,l⟩ => ⟨f,a,l⟩⟩
+  exact ⟨fun h => ⟨h.foreign, h.storage, h.leaves⟩,fun ⟨f,a,l⟩ => ⟨f,a,l⟩⟩
 
 end ViveProofs.Exports

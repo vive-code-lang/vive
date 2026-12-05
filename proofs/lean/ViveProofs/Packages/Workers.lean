@@ -58,7 +58,7 @@ theorem rename_authorized (index : WorkerIndex) (h : Exports.Authorized g permit
     have slots : (index.rename g).procs.flatMap Storage.slots = g.procs.flatMap Storage.slots := by
       simp only [WorkerIndex.rename,List.flatMap_map]
       rfl
-    obtain ⟨ys,ok,allowed⟩ := h.allocators f get
+    obtain ⟨ys,ok,allowed⟩ := h.storage f get
     refine ⟨ys,?_,allowed⟩
     change f ((index.rename g).procs.flatMap Storage.slots) = .ok ys
     rw [slots]

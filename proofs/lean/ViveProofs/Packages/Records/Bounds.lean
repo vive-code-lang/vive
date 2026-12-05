@@ -74,8 +74,8 @@ theorem stored_types (ok : Valid rs) (seeds : List Ty) :
 
 theorem pools (ok : Valid rs) (seeds : List Ty) : ∃ providers, Storage.required rs seeds = .ok providers := by
   obtain ⟨types,found⟩ := stored_types ok seeds
-  unfold Storage.required StorageAllocator.required?
+  unfold Storage.required StorageProvider.required?
   unfold Storage.fields at found
-  cases e : (rs.filter (·.allocator.isSome)).isEmpty <;> simp [e,guard,bind,Option.bind,pure,Except.pure,Except.bind,found]
+  cases e : (rs.filter StorageProvider.has).isEmpty <;> simp [e,guard,bind,Option.bind,pure,Except.pure,Except.bind,found]
 
 end ViveProofs.Packages.Records

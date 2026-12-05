@@ -1,0 +1,37 @@
+/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+#include "pins.h"
+#include <assert.h>
+
+static size_t refs[2];
+
+bool retain_page(uint64_t page) {
+    if (page >= 2) return false;
+    ++refs[page];
+    return true;
+}
+
+void release_page(uint64_t page) {
+    assert(refs[page]);
+    --refs[page];
+}
+
+int main(void) {
+    vv_slot_state jobs = {0};
+    uint64_t count = 0;
+    assert(vive_remember(&jobs, 0, 0, 19) && vive_remember(&jobs, 7, 0, 31));
+    assert(!vive_remember(&jobs, 7, 2, 0));
+    assert(!vive_remember(&jobs, UINT64_MAX, 1, 0));
+    assert(refs[0] == 2 && refs[1] == 0);
+    assert(vive_remember(&jobs, 0, 1, 27) && refs[0] == 1 && refs[1] == 1);
+    assert(vive_finish(&jobs, 7, 0, &count) && count == 31 && !refs[0]);
+    vv_slot_state_dispose(&jobs);
+    assert(!refs[1]);
+    assert(vive_remember(&jobs, 8, 0, 45) && vive_remember(&jobs, 1, 1, 92));
+    assert(!vive_finish(&jobs, 1, 1, &count) && jobs.failed);
+    vv_slot_state_dispose(&jobs);
+    assert(!refs[0] && !refs[1]);
+    vv_slot_state roots = {0};
+    assert(vive_queue(&roots, 1) && refs[1] == 1);
+    vv_slot_state_dispose(&roots);
+    assert(!refs[1]);
+}

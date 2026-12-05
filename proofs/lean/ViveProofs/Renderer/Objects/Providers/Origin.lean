@@ -3,7 +3,7 @@ import ViveProofs.Renderer.Objects.Providers.Catalog
 import ViveProofs.Packages.Enumeration
 
 /-! The checked C prototype inventory comes directly from the selected graph’s
-    foreign declarations, callback targets, and attached allocators. -/
+    foreign declarations, callback targets, and attached storage providers. -/
 namespace ViveProofs.Renderer.Objects.Providers
 open Vive.Core Native
 
@@ -58,12 +58,13 @@ private theorem filtered {f : α → Result (Option β)} {xs : List α} (used : 
 
 def Origin (g : Checked) (l : Layout) (r : Row) :=
   (∃ q ∈ g.procs, Direct g q.decl r) ∨
-  ∃ name allocator, (name,allocator) ∈ l.allocators ∧
-    (r = (allocator.allocate,.allocate) ∨ r = (allocator.release,.release))
+  (∃ name allocator, (name,allocator) ∈ l.allocators ∧
+    (r = (allocator.allocate,.allocate) ∨ r = (allocator.release,.release))) ∨
+  ∃ symbol arity, (symbol,arity) ∈ l.disposers ∧ (symbol,Provider.dispose arity) = r
 
 theorem origins (ok : checkForeignSymbols l sym = .ok ps) : row ∈ ps ↔ Origin l.graph l.layout row := by
   obtain ⟨calls,read,c⟩ := checked ok
-  rw [c.members,List.mem_append,filtered read,Layout.storageProviders,Packages.mem_eraseDups,List.mem_flatMap]
+  rw [c.members,List.mem_append,filtered read,Layout.storageProviders,Packages.mem_eraseDups,List.mem_append,List.mem_flatMap,List.mem_map]
   simp only [Origin,direct_iff,Prod.exists,List.mem_cons,List.not_mem_nil,or_false]
 
 end ViveProofs.Renderer.Objects.Providers

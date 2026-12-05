@@ -22,13 +22,16 @@ private def store : Ty → Option (Kind × Ty)
   | .compact e => some (.compact, e)
   | _ => none
 
+private def structuralRecord (p : Checked) (name : String) : Option Record :=
+  (p.records.find? (·.name == name)).filter fun r => !r.isHostOwned && r.disposer.isNone
+
 /-- Only ownership edges can introduce a recursive destructor call. -/
 private def children (p : Checked) (t : Ty) : List Ty :=
   if let some (_,e) := store t then [e] else
   match t with
   | .array _ elem => [elem]
   | .named n args =>
-    ((p.records.find? (·.name == n)).toList.filter (!·.isHostOwned)).flatMap fun r =>
+    (structuralRecord p n).toList.flatMap fun r =>
       (r.fieldsAt args).map Field.ty
   | _ => []
 
@@ -47,13 +50,13 @@ private partial def parts (p : Checked) (l : Layout) (stores : Ty → Option Nat
     if (l.drop elem "value").isEmpty then return []
     return ← (List.range n).reverse.flatMapM fun i => parts p l stores elem (path ++ [s!"data[{i}]"])
   if let .named name args := t then
-    if (l.hostBinding t).isNone then
-      if let some r := (p.records.find? (·.name == name)).filter (!·.cases.isEmpty) then
+    if let some r := structuralRecord p name then
+      if !r.cases.isEmpty then
         let arms ← r.cases.zipIdx.mapM fun (_,tag) => do
           let actions ← (r.caseFields args tag).reverse.flatMapM fun (f,i) => parts p l stores f.ty (path ++ [s!"f{i}"])
           return if actions.isEmpty then [] else [.arm t path tag] ++ actions ++ [.endArm]
         return arms.flatten
-      let fields := (← concreteFields p t).zipIdx.reverse
+      let fields := (r.fieldsAt args).zipIdx.reverse
       return (← fields.mapM fun (f,i) => parts p l stores f.ty (path ++ [s!"f{i}"])).flatten
   return if (l.drop t "value").isEmpty then [] else [.ordinary t path]
 

@@ -57,23 +57,27 @@ theorem sequence (ns : List String) (left right : String → List String) :
 
 end Group
 
-abbrev Descriptor := String × Option HostOwnedBinding × Option StorageAllocator
+abbrev Descriptor := String × Option HostOwnedBinding × Option StorageAllocator × Option String
 
-def description (r : Record) : Descriptor := (r.origin,r.hostBinding,r.allocator)
+def description (r : Record) : Descriptor := (r.origin,r.hostBinding,r.allocator,r.disposer)
 
 def catalog (records : List Record) (n : String) := (records.find? (·.name == n)).map description
 
 def fields : Option Descriptor → List String
   | none => []
-  | some (origin,host,pool) => [origin] ++
+  | some (origin,host,pool,drop) => [origin] ++
     (host.toList.flatMap fun h => [h.typeIdentity,h.dropSymbol,toString h.size,toString h.alignment]) ++
-    (pool.toList.flatMap fun a => [a.allocate,a.release])
+    (pool.toList.flatMap fun a => [a.allocate,a.release]) ++ drop.toList
 
 private def ofFields : List String → Option Descriptor
-  | [name] => some (name,none,none)
-  | [name,a,b] => some (name,none,some ⟨a,b⟩)
-  | [name,t,d,s,l] => some (name,some ⟨t,s.toNat?.getD 0,l.toNat?.getD 0,d⟩,none)
-  | [name,t,d,s,l,a,b] => some (name,some ⟨t,s.toNat?.getD 0,l.toNat?.getD 0,d⟩,some ⟨a,b⟩)
+  | [name] => some (name,none,none,none)
+  | [name,k] => some (name,none,none,some k)
+  | [name,a,b] => some (name,none,some ⟨a,b⟩,none)
+  | [name,a,b,k] => some (name,none,some ⟨a,b⟩,some k)
+  | [name,t,d,s,l] => some (name,some ⟨t,s.toNat?.getD 0,l.toNat?.getD 0,d⟩,none,none)
+  | [name,t,d,s,l,k] => some (name,some ⟨t,s.toNat?.getD 0,l.toNat?.getD 0,d⟩,none,some k)
+  | [name,t,d,s,l,a,b] => some (name,some ⟨t,s.toNat?.getD 0,l.toNat?.getD 0,d⟩,some ⟨a,b⟩,none)
+  | [name,t,d,s,l,a,b,k] => some (name,some ⟨t,s.toNat?.getD 0,l.toNat?.getD 0,d⟩,some ⟨a,b⟩,some k)
   | _ => none
 
 private theorem numbers (n : Nat) : (toString n).toNat? = some n := (Wire.Numeral.rendered n).parse
@@ -82,8 +86,8 @@ private theorem describes (d : Option Descriptor) : ofFields (fields d) = d := b
   cases d with
   | none => rfl
   | some d =>
-    obtain ⟨n,h,p⟩ := d
-    cases h <;> cases p <;> simp [fields,ofFields,numbers]
+    obtain ⟨n,h,p,k⟩ := d
+    cases h <;> cases p <;> cases k <;> simp [fields,ofFields,numbers]
 
 theorem fields_eq : fields x = fields y ↔ x = y := by
   constructor

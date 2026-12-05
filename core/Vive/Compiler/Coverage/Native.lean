@@ -43,9 +43,9 @@ def nativeTrust (graph : Checked) : Result Value := do
     | .host _ => some (object [("type",encode ty.spelling)])
     | .named name _ => do
       let r ← records[name]?
-      guard (r.isHostOwned || r.isHostView || r.allocator.isSome || !r.vtable.isEmpty)
+      guard (r.isHostOwned || r.isHostView || r.allocator.isSome || r.disposer.isSome || !r.vtable.isEmpty)
       return object [("type",encode ty.spelling),("allocator",encode r.allocator),
-        ("destructor",encode (r.hostBinding.map (·.dropSymbol))),("methods",encode (r.vtable.map Prod.fst))]
+        ("destructor",encode (r.disposer <|> r.hostBinding.map (·.dropSymbol))),("methods",encode (r.vtable.map Prod.fst))]
     | _ => none
   let dispatch := graph.procs.filterMap fun q =>
     if q.decl.isMethod || (graph.methods.lookup q.decl.name).isSome then some q.decl.name else none

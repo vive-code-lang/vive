@@ -7,7 +7,7 @@ namespace Vive.Surface.Frame.Nominal
 open Parser (manyWhile)
 open Data (declarationLine)
 
-def nameStops := ["{","=","anchored","paired","align","repr","allocator","derive"]
+def nameStops := ["{","=","anchored","paired","align","repr","allocator","dispose","derive"]
 
 def setting (kw : String) : Parse (List String) := do
   if ← Surface.accept kw then return [kw,(← Surface.take).text]
@@ -17,6 +17,11 @@ def allocator : Parse (List String) := do
   unless ← Surface.accept "allocator" do return []
   Surface.expect "c"
   return ["allocator","c",(← Surface.identifier).text,(← Surface.identifier).text]
+
+def disposer : Parse (List String) := do
+  unless ← Surface.accept "dispose" do return []
+  Surface.expect "c"
+  return ["dispose", "c", (← Surface.identifier).text]
 
 def ownership (kind : String) (unmarked : Bool) (words : List String) : Parse (List String) := do
   if ← Surface.accept "anchored" then
@@ -28,7 +33,7 @@ def ownership (kind : String) (unmarked : Bool) (words : List String) : Parse (L
   return words
 
 def settings (kind name : String) (modifier : List String) : Parse (List String) := do
-  let words := modifier ++ [kind,name] ++ (← setting "repr") ++ (← setting "align") ++ (← allocator)
+  let words := modifier ++ [kind,name] ++ (← setting "repr") ++ (← setting "align") ++ (← allocator) ++ (← disposer)
   ownership kind modifier.isEmpty words
 
 def deriveName : Parse String := do

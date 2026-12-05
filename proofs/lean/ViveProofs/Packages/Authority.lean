@@ -20,7 +20,7 @@ private theorem provider_grants (q : CheckedProc) (grants : List String)
   | none => simp
   | some v => cases v <;> simp_all
 
-private theorem allocation {qs : List CheckedProc} (m : Storage.Owns records (qs.flatMap Storage.slots) r a) :
+private theorem stored {qs : List CheckedProc} (m : Storage.Owns records (qs.flatMap Storage.slots) r a) :
     ∃ q ∈ qs, Storage.Owns records (Storage.slots q) r a := by
   have path {t} (h : Storage.Stored records (qs.flatMap Storage.slots) t) :
       ∃ q ∈ qs, Storage.Stored records (Storage.slots q) t := by
@@ -44,8 +44,8 @@ theorem grants_iff {k g : Checked} (allow : Exports.Authorized g trusted)
   have host q m := provider_grants q trust (fun n h => ok q m n (.inl h))
   refine ⟨fun q m => (host q m).1,?_,fun q m => (host q m).2⟩
   intro select pick
-  have picks : StorageAllocator.required? g.records = some select := rs ▸ pick
-  obtain ⟨xs,found,_⟩ := allow.allocators _ picks
+  have picks : StorageProvider.required? g.records = some select := rs ▸ pick
+  obtain ⟨xs,found,_⟩ := allow.storage _ picks
   have known : Storage.required k.records (g.procs.flatMap Storage.slots) = .ok xs := by
     unfold Storage.required
     rw [pick]
@@ -57,7 +57,7 @@ theorem grants_iff {k g : Checked} (allow : Exports.Authorized g trusted)
   obtain ⟨ys,hit,_⟩ := Storage.subset slots known
   refine ⟨ys,by unfold Storage.required at hit; rw [pick] at hit; exact hit,?_⟩
   rintro ⟨r,a⟩ hy
-  obtain ⟨q,m,src⟩ := allocation ((Storage.required_iff hit).mp hy)
+  obtain ⟨q,m,src⟩ := stored ((Storage.required_iff hit).mp hy)
   exact ok q m _ (.inr ⟨r,a,src,rfl⟩)
 
 theorem authorized_iff {g : Checked} (allow : Exports.Authorized g trusted) :
@@ -141,9 +141,9 @@ theorem compiled {req : LinkRequest} (ran : req.compile units = .ok out) :
   exact exact_ trust other
 
 /-- Enumerate the exact authority of the selected graph through the
-    compiler's provider and allocator rows, including linked objects. -/
+    compiler's foreign and storage provider rows, including linked objects. -/
 def inventory (g : Checked) : Result (List String) := do
-  let rows ← g.procs.mapM (grantSite (StorageAllocator.required? g.records))
+  let rows ← g.procs.mapM (grantSite (StorageProvider.required? g.records))
   return (rows.flatMap (·.value)).eraseDups
 
 theorem inventory_iff (allowed : Exports.Authorized g trusted) :

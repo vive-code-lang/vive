@@ -48,8 +48,9 @@ private theorem grants (h : Keeps ts keep) (m : t ∈ ts) :
     rw [find_select (h n [] m)]
   · rfl
 
-private theorem resident (used : Storage.resident t = some n) : ∃ args, Child rs t (.named n args) := by
-  unfold Storage.resident at used
+private theorem resident (used : StorageProvider.site t = some (n,kind)) :
+    ∃ args, t = .named n args ∨ Child rs t (.named n args) := by
+  unfold StorageProvider.site at used
   split at used <;> simp_all [Child]
 
 def Sufficient (rs : List Record) (roots : List Ty) (keep : String → Prop) := ∀ n, Used rs roots n → keep n
@@ -65,14 +66,15 @@ theorem Sufficient.sections (s : Sufficient rs roots keep) (h : ∀ t ∈ sub, R
   · exact .inl ⟨args,nominal.within h⟩
   · exact .inr (view.mono (fun _ req => req.within h))
 
-private theorem pools (s : Sufficient p.records roots keep) (v : Inventory p roots ts) :
-    StorageAllocator.select (select p.records keep) ts = StorageAllocator.select p.records ts := by
+private theorem storageProviders (s : Sufficient p.records roots keep) (v : Inventory p roots ts) :
+    StorageProvider.select (select p.records keep) ts = StorageProvider.select p.records ts := by
   classical
   unfold select
   apply Storage.select_filter (allow := fun n => decide (keep n))
-  intro t m n used
-  obtain ⟨args,source⟩ := resident (rs := p.records) used
-  exact decide_eq_true (s.names n args (.child (v.required.mp m) source))
+  intro t m n kind used
+  obtain ⟨args,source|source⟩ := resident (rs := p.records) used
+  · exact decide_eq_true (s.names n args (source ▸ v.required.mp m))
+  · exact decide_eq_true (s.names n args (.child (v.required.mp m) source))
 
 private theorem views (s : Sufficient p.records roots keep) (v : Inventory p roots ts) :
     Vive.HostView.schema (select p.records keep) ts = Vive.HostView.schema p.records ts :=
@@ -113,7 +115,7 @@ private theorem fromTypes (s : Sufficient p.records roots keep) (v : Inventory p
     unfold Native.Layout.fromTypes at a q ⊢
     dsimp only at a q
     simp only [a,q]
-    simp only [restrict,views s v,hosts,pools s v]
+    simp only [restrict,views s v,hosts,storageProviders s v]
   · intro n args h
     exact (product (s.names n args h)).symm
 

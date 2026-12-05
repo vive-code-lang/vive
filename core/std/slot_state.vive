@@ -6,3 +6,18 @@ fn state_install<T>(edit handle:slots<T>, take item:T)
     if try slots.put(handle, 0, item) return
   drop(item)
   fail
+
+# A vacant index needs no read. Grow geometrically for adjacent keys; a
+# distant key sets the required capacity. Refusal returns the incoming item.
+fn state_store<T>(edit entries:slots<T>, index:word, take item:T) ! item
+  if try slots.put(entries, index, item) return
+  cap := entries.capacity
+  if index >= cap
+    size := index + 1
+    capacity := max(size, cap +% cap)
+    slots.reserve entries capacity ?
+  else
+    let previous:T
+    slots.take entries index previous ?
+    drop previous
+  slots.put entries index item ?

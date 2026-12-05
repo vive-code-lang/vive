@@ -7,7 +7,7 @@ import Vive.Core.CallEffects.Storage.Terms
 namespace Vive.Core.CallPolicy.Storage
 
 def Provider (r : Record) : Prop :=
-  r.isHostOwned ∨ r.isHostView ∨ r.allocator.isSome ∨ r.vtable ≠ [] ∨ ∃ f ∈ r.fields, Host f.ty
+  r.isHostOwned ∨ r.isHostView ∨ r.allocator.isSome ∨ r.disposer.isSome ∨ r.vtable ≠ [] ∨ ∃ f ∈ r.fields, Host f.ty
 
 inductive Supplied (records : List Record) : String → Prop where
   | direct (record : r ∈ records) (origin : Provider r) : Supplied records r.name

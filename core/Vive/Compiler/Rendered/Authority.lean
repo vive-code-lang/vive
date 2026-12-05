@@ -22,15 +22,15 @@ def leaf (p : CheckedProc) :=
 def origins (p : CheckedProc) :=
   if p.decl.foreignSymbol.isSome then p.decl.origin :: leaf p else leaf p
 
-def allocators (p : Checked) : Result (List String) := do
-  let some select := StorageAllocator.required? p.records | return []
+def storage (p : Checked) : Result (List String) := do
+  let some select := StorageProvider.required? p.records | return []
   let used ← select (p.procs.flatMap fun q => q.decl.slots.map (·.ty))
   return used.map (·.1.origin)
 
 /-- A symbolic obligation is attached only to reachable concrete
-    procedures and their selected allocation policies. -/
+    procedures and their selected storage providers. -/
 def required (p : Checked) : Result (List String) :=
-  (allocators p).map fun policy => (p.procs.flatMap origins ++ policy).eraseDups
+  (storage p).map fun policy => (p.procs.flatMap origins ++ policy).eraseDups
 
 structure Preview (r : Request) (input graph : Checked) (root : String) where
   names : List String

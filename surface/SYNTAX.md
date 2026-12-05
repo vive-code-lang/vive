@@ -204,6 +204,10 @@ current bit before entering the indented body. A zero mask skips the
 body. Here `bits` is a copy so the caller retains `mask`. See the
 [complete selection example](../core/tests/integration/packages/record-client.vive).
 
+To hold a host allocation in a collection, put a private token next to
+the data it protects. A [C disposer](../core/design/packages.md#retain-a-host-owner)
+releases the token when Vive drops the item.
+
 ### Find the size of a native row
 
 A `view<T>` or `mutview<T>` has a `.stride` in bytes. The compiler

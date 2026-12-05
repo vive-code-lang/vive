@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+private record PagePin dispose c release_page page:word
+record Window<T> pin:PagePin rows:T
+extern c retain page:word = retain_page
+
+fn remember(edit windows:slots<Window<word>>, i page count:word)
+  retain(page)?
+  let item:Window<word> = Window(PagePin(page), count)
+  on fail drop(item)
+  state_store(edit windows, i, move item)?
+
+fn finish(edit windows:slots<Window<word>>, i interrupt:word) -> count:word
+  let row:Window<word>
+  slots.take windows i row ?
+  if interrupt
+    fault()
+  unpack row pin count
+  drop pin
+
+record Node pin:PagePin children:slots<Node>
+
+private fn node(page:word) -> item:Node
+  let children:slots<Node>
+  slots.init children 0 ?
+  on fail drop(children)
+  retain(page)?
+  return Node(PagePin(page), move children)
+
+fn queue(edit roots:slots<Node>, page:word)
+  state_install(edit roots, node(page)?)?

@@ -3,7 +3,7 @@ import Vive.Analysis.Postorder
 import Vive.Core.Requirements.Structural
 import Vive.HostView.ABI
 import Vive.Core.IR.Program
-import Vive.Core.StorageAllocator
+import Vive.Core.StorageProvider
 
 namespace Vive.Core.Native
 
@@ -76,6 +76,7 @@ structure Layout where
   products : Std.HashSet String := {}
   aligned : Std.HashSet Ty := {}
   allocators : List (String × StorageAllocator) := []
+  disposers : List (String × Nat) := []
   namePrefix : String := "vv_"
   recursiveDrops : Bool := false
   nullable : Std.HashMap Ty (Nat × String) := {}
@@ -124,8 +125,14 @@ def Layout.fromTypes (p : Checked) (types : List Ty) (cyclic : Bool) : Layout :=
   let hostViews := HostView.schema p.records types
   let products := Std.HashSet.ofList ((p.records.filter (fun r => r.reprC || !r.vtable.isEmpty)).map (·.name))
   let aligned := alignedTypes p types
-  let allocators := (StorageAllocator.select p.records types).map fun (r, a) => (r.name, a)
-  { types, hosts, hostViews, products, aligned, allocators, recursiveDrops := cyclic, nullable := niches p.records types }
+  let providers := StorageProvider.select p.records types
+  let allocators := providers.filterMap fun
+    | (r, .pool a) => some (r.name, a)
+    | _ => none
+  let disposers := providers.filterMap fun
+    | (r, .dispose symbol) => some (symbol, r.fields.length)
+    | _ => none
+  { types, hosts, hostViews, products, aligned, allocators, disposers, recursiveDrops := cyclic, nullable := niches p.records types }
 
 def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
   let (types,cyclic) ← Analysis.Postorder.ofRoots roots (typeDependencies p)

@@ -15,7 +15,7 @@ open Vive.SourceSlots (identifier)
 open Header (bind_iff)
 
 def Allowed (r : RecordSource) (m : RecordMembers) :=
-  (r.isHostView ∨ r.isHostOwned ∨ r.isVariant) → m.reprC = false ∧ m.alignment = none ∧ m.allocator = none
+  (r.isHostView ∨ r.isHostOwned ∨ r.isVariant) → m.reprC = false ∧ m.alignment = none ∧ m.allocator = none ∧ m.disposer = none
 
 def LinkName (a b : String) := Header.Name a ∧ b = a
 
@@ -40,7 +40,7 @@ structure Attributes (scope : TypeScope) (r : RecordSource) (m : RecordMembers) 
 theorem attributes_iff (scope : TypeScope) (canonical : Members src m) :
     RecordSource.attributes scope.resolve raw m = .ok a ↔ Attributes scope raw m a := by
   have guard_ : ((raw.isHostView || raw.isHostOwned || raw.isVariant) &&
-        (m.reprC || m.alignment.isSome || m.allocator.isSome)) = false ↔ Allowed raw m := by
+        (m.reprC || m.alignment.isSome || m.allocator.isSome || m.disposer.isSome)) = false ↔ Allowed raw m := by
     simp [Allowed,Bool.and_eq_false_iff,or_assoc,and_assoc]
   have via (x y) := Types.option_iff (x := x) (y := y) identifier LinkName (fun _ _ => Header.identifier_iff)
   have pairs (p) : (m.paired.mapM fun (x,y) => do pure (← identifier x, ← identifier y)) = .ok p ↔
@@ -50,7 +50,7 @@ theorem attributes_iff (scope : TypeScope) (canonical : Members src m) :
     cases a with | mk x y => exact via_pair (x,y) b
   unfold RecordSource.attributes
   by_cases test : (raw.isHostView || raw.isHostOwned || raw.isVariant) &&
-      (m.reprC || m.alignment.isSome || m.allocator.isSome)
+      (m.reprC || m.alignment.isSome || m.allocator.isSome || m.disposer.isSome)
   · rw [if_pos test]
     exact ⟨fun h => by contradiction,fun h => ((Bool.eq_false_iff.mp (guard_.mpr h.allowed)) test).elim⟩
   · have permit := guard_.mp (Bool.eq_false_iff.mpr test)

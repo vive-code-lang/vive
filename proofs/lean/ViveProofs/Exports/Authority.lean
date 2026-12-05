@@ -28,10 +28,10 @@ private theorem origin (p : CheckedProc) : origins p ⊆ trusted ↔
   simp only [←leaves,origins]
   cases p.decl.foreignSymbol <;> simp [List.Subset]
 
-private theorem allocator_iff (p : Checked) : AllocatorGrants trusted p ↔
-    ∃ names, allocators p = .ok names ∧ names ⊆ trusted := by
-  unfold AllocatorGrants allocators
-  cases found : StorageAllocator.required? p.records with
+private theorem storage_iff (p : Checked) : StorageGrants trusted p ↔
+    ∃ names, storage p = .ok names ∧ names ⊆ trusted := by
+  unfold StorageGrants storage
+  cases found : StorageProvider.required? p.records with
   | none => simp [pure,Except.pure]
   | some select =>
     cases taken : select (p.procs.flatMap fun q => q.decl.slots.map (·.ty)) with
@@ -62,17 +62,17 @@ theorem required_iff (p : Checked) (trusted : List String) :
     Authorized p trusted ↔ ∃ names, required p = .ok names ∧ names ⊆ trusted := by
   constructor
   · rintro ⟨f,a,l⟩
-    obtain ⟨xs,got,held⟩ := (allocator_iff p).mp a
+    obtain ⟨xs,got,held⟩ := (storage_iff p).mp a
     have known := (collected p.procs xs).mpr ⟨fun q h => (origin q).mpr ⟨f q h,l q h⟩,held⟩
     exact ⟨_,by rw [required,got]; rfl,known⟩
   · rintro ⟨xs,found,cover⟩
     unfold required at found
-    cases read : allocators p <;> rw [read] at found
+    cases read : storage p <;> rw [read] at found
     case error => cases found
     case ok names =>
       cases Except.ok.inj found
       obtain ⟨needs,supplied⟩ := (collected p.procs names).mp cover
-      exact ⟨fun q h => ((origin q).mp (needs q h)).1, (allocator_iff p).mpr ⟨_,read,supplied⟩,
+      exact ⟨fun q h => ((origin q).mp (needs q h)).1, (storage_iff p).mpr ⟨_,read,supplied⟩,
         fun q h => ((origin q).mp (needs q h)).2⟩
 
 theorem grants_iff (found : required p = .ok names) (trusted : List String) :
