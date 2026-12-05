@@ -140,40 +140,46 @@ theorem candidate_spec {ws : List (Range w)} (hs : Sorted ws) (key lo size : Nat
     exact ⟨Nat.le_refl _, by omega, fun _ _ _ => by omega⟩
 
 def ReaderClear (ws : List (Range w)) (r : Range w) :=
-  let k := candidate ws r.firstByte 0 ws.length (by omega)
-  r.lastByte ≠ 0 → ∀ (_ : k < ws.length), overlap ws[k] r = false
+  ∀ (_ : 0 < ws.length), r.firstByte ≤ ws[ws.length-1].lastByte →
+    let k := candidate ws r.firstByte 0 ws.length (by omega)
+    ∀ (_ : k < ws.length), r.lastByte < ws[k].firstByte
 
-/-- Earlier writers end before the reader. If there are later writers, the
-    candidate is live and its last byte bounds their first bytes from below. -/
+/-- If the final writer reaches the reader, the search finds the first
+    writer that does. Every later writer starts beyond its last byte. -/
 theorem readerClear_iff (hw : 0 < w) {ws : List (Range w)}
     (opened : ∀ a ∈ ws, a.opens = true) (hs : Sorted ws) (adj : Adjacent ws)
     {r : Range w} (hr : r.opens = true) :
     ReaderClear ws r ↔ ∀ a ∈ ws, a.span.disjoint r.span := by
+  by_cases empty : ws = []
+  · subst ws; simp [ReaderClear]
+  have ne : 0 < ws.length := List.length_pos_iff.mpr empty
   let k := candidate ws r.firstByte 0 ws.length (by omega)
+  obtain ⟨_, hk, cut⟩ := candidate_spec hs r.firstByte 0 ws.length (by omega) ne
+  simp only [Nat.zero_add] at hk cut
+  change k < ws.length at hk
+  have reaches (last : r.firstByte ≤ ws[ws.length-1].lastByte) : r.firstByte ≤ ws[k].lastByte := by
+    by_cases more : k+1 < ws.length
+    · exact Nat.le_of_not_gt (fun lt => Nat.lt_irrefl k ((cut k (by omega) more).mpr lt))
+    · simpa only [show k = ws.length-1 by omega] using last
+  have ok := opened _ (List.getElem_mem hk)
   constructor
   · intro clear a ha
-    by_cases zero : r.lastByte = 0
-    · have := (endpoints hw (opened a ha)).1
-      exact (disjoint_iff hw (opened a ha) hr).mpr (.inr (by omega))
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ha
-    obtain ⟨_, hk, cut⟩ := candidate_spec hs r.firstByte 0 ws.length (by omega) (by omega)
-    simp only [Nat.zero_add] at hk cut
-    change k < ws.length at hk
-    have ok := opened _ (List.getElem_mem hk)
-    have sep := (no_overlap_iff hw _ _ ok hr).mp (clear zero hk)
-    rcases Nat.lt_trichotomy i k with earlier | same | later
-    · exact (disjoint_iff hw (opened _ ha) hr).mpr (.inl ((cut i (by omega) (by omega)).mp earlier))
-    · subst i; exact sep
-    · have live : ¬ws[k].lastByte < r.firstByte := fun lt =>
-        Nat.lt_irrefl k ((cut k (by omega) (by omega)).mpr lt)
-      have := (disjoint_iff hw ok hr).mp sep
-      have := adj.before hs later hi
-      have := endpoints hw hr
-      have := endpoints hw ok
-      exact (disjoint_iff hw (opened _ ha) hr).mpr (.inr (by omega))
-  · intro all _ hk
-    have mem := List.getElem_mem hk
-    exact (no_overlap_iff hw _ _ (opened _ mem) hr).mpr (all _ mem)
+    apply (disjoint_iff hw (opened _ ha) hr).mpr
+    by_cases last : r.firstByte ≤ ws[ws.length-1].lastByte
+    · have before : r.lastByte < ws[k].firstByte := clear ne last hk
+      rcases Nat.lt_trichotomy i k with earlier | same | later
+      · exact .inl ((cut i (by omega) (by omega)).mp earlier)
+      · subst i; exact .inr before
+      · have := reaches last
+        have := (endpoints hw hr).1
+        have := (endpoints hw ok).2
+        have := adj.before hs later hi
+        exact .inr (by omega)
+    · exact .inl (Nat.lt_of_le_of_lt (hs.le (by omega) (by omega)) (Nat.lt_of_not_ge last))
+  · intro all _ last _ _
+    have sep := (disjoint_iff hw ok hr).mp (all _ (List.getElem_mem hk))
+    exact sep.resolve_left (Nat.not_lt.mpr (reaches last))
 
 private theorem compatible_symm {a b : Loan} (h : a.compatible b) : b.compatible a := by
   simpa [Loan.compatible, Span.disjoint, or_comm, or_left_comm, or_assoc, and_comm, eq_comm] using h

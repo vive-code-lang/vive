@@ -467,15 +467,16 @@ static inline bool vv_addr_ranges_overlap(vv_addr_range a, vv_addr_range b) {
     return a.first <= b.last && b.first <= a.last;
 }
 
-/* Writers have disjoint extents sorted by last byte. The only possible
-   first overlap is the first writer ending at or beyond this reader.
-   If all end earlier, the final writer also answers the query. */
+/* Writers form a nonempty disjoint sequence sorted by last byte. Find
+   the first writer that reaches the reader, then compare its start. */
 static inline bool vv_reader_apart(const vv_addr_range *writers, size_t count, vv_addr_range reader) {
-    if (!reader.last) return true;
+    if (writers[count - 1].last < reader.first) return true;
     size_t lo = 0;
-    for (size_t n = count; n > 1; n -= n / 2)
-        if (writers[lo + n / 2 - 1].last < reader.first) lo += n / 2;
-    return !vv_addr_ranges_overlap(writers[lo], reader);
+    for (size_t n = count; n > 1; n -= n / 2) {
+        size_t mid = lo + n / 2;
+        lo = vv_select(writers[mid - 1].last < reader.first, mid, lo);
+    }
+    return writers[lo].first > reader.last;
 }
 
 /* Opened ranges, writable first. Sort that nonempty prefix in place with
@@ -486,11 +487,12 @@ static inline bool vv_ranges_apart(vv_addr_range *ranges, size_t count, size_t w
     for (; gap; gap /= 8) {
         for (size_t i = gap; i < writers; ++i) {
             vv_addr_range item = ranges[i];
+            if (ranges[i - gap].last <= item.last) continue;
             size_t j = i;
-            while (j >= gap && ranges[j - gap].last > item.last) {
+            do {
                 ranges[j] = ranges[j - gap];
                 j -= gap;
-            }
+            } while (j >= gap && ranges[j - gap].last > item.last);
             ranges[j] = item;
         }
     }

@@ -58,7 +58,9 @@ flat tests. The weights estimate the cost of the two kinds of
 comparison and of ordering the writers. They affect how the wrapper
 checks separation. They never decide which aliases are legal.
 The index uses a temporary array on the stack and finishes sorting
-with an insertion pass. One binary search suffices per nonempty reader.
+with an insertion pass. A reader beyond the last writer is already
+disjoint. Otherwise the binary search finds the first writer that can
+reach the reader, and tests whether that writer starts after it.
 Include empty views and changing addresses in comparisons. If many
 views are empty, short-circuiting the direct checks can be faster.
 
