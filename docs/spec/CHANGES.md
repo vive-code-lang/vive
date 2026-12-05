@@ -4,6 +4,20 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 398 / contract 411 — borrow typed ranges and visit packed rows
+
+In an indented [Surface procedure](../../surface/spec/SPEC.md#s-frame-001),
+`row := data[first,count]` borrows a shared range. Add `edit` to request
+a writable one. Calls accept the same element bounds for typed views.
+[Core](../../core/spec/SPEC.md#vc-007) checks the source, range, access
+and lifetime. [Segments](../../core/std/borrowed-iteration.md#walk-packed-rows)
+visits consecutive rows without copying or storing an offset table.
+
+The [C++ interface](../../core/design/packages.md#pass-borrowed-ranges-from-c20)
+also exposes ordinary flat entries with no adapted arguments in
+`vive::borrowed`. The external symbol, C layout and calling convention
+are unchanged.
+
 ## Draft 397 / contract 410 — compare integer sequences and record fields
 
 [Surface](../../surface/spec/SPEC.md#s-frame-001) compares integer arrays
@@ -7142,3 +7156,5 @@ Interface review at `d7d995b3c9c41bd296b144050cce44bf840c883e`: Reviewed the dir
 Interface review at `dafdd3b9cd34cc598ac5850618c753afb63bbc7b`: Reviewed collection traversal, independent source replay, callback argument types and the unchanged public C interface.
 
 Interface review at `6a324c80ff35c81dba7fce751b3bebd482971719`: Reviewed integer requirements, array loans, field comparisons, constant receiver bindings and their source and typing rules.
+
+Interface review at `0b80915c127d79ccdb5d82a4e3e0bd2542534bcd`: Reviewed admission and lowering for named and projected loans, release on either exit, the shared row traversal and C++ export names.
