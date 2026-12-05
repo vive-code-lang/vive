@@ -4,6 +4,19 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 402 / contract 415 — scope code labels and share common operations
+
+[Word matches](../../surface/spec/SPEC.md#s-frame-003) can name one
+code family for all their labels. `maskof` uses each selected code as
+a bit position. The [standard library](../../core/std/README.md) adds
+a copying byte-key lookup, geometric reservation for a total capacity
+and field assignments from locals. All forms are optional.
+
+Large [native signatures](../../core/spec/SPEC.md#borrowed-memory)
+can share the same writer index across their range checks. Small loop
+helpers that call a direct C provider can be compiled with their caller.
+The ABI, grants, loan rules and existing source programs are unchanged.
+
 ## Draft 401 / contract 414 — lend buffers and place native helpers
 
 An [open host method](../../core/design/packages.md#reenter-a-store-from-a-host-method)
@@ -7207,3 +7220,5 @@ Interface review at `4953c41e3d52f94369a1325426a8291e4af23048`: Reviewed lexical
 Interface review at `1c3b5ccf20b94bb894cd175c93a4736df660a193`: Reviewed S-FRAME-001 and VC-004 indexed call continuations and VC-013 inline declarations of granted foreign providers
 
 Interface review at `22f7537f19809d6c402fcf444d36f4c342c889cc`: Reviewed VC-013 buffer loans, typed C provider includes, VC-017 inline worker placement and the shared BF16 rounding step.
+
+Interface review at `881b55e621f64c0a3c0e627f102ec8c93bfc568c`: Reviewed S-FRAME-003 label scopes and masks, VC-011 library operations, and VC-013 and VC-017 host range checks and provider placement

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "22f7537f19809d6c402fcf444d36f4c342c889cc",
+  "reviewed_commit": "881b55e621f64c0a3c0e627f102ec8c93bfc568c",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed VC-013 buffer loans, typed C provider includes, VC-017 inline worker placement and the shared BF16 rounding step."
+  "review_reason": "Reviewed S-FRAME-003 label scopes and masks, VC-011 library operations, and VC-013 and VC-017 host range checks and provider placement"
 }
