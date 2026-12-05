@@ -69,6 +69,36 @@ def actuals (op : Operation) (target : String) : Read (Actuals op) := do
     if let some callee := signature then freshResults callee args
   return ⟨signature, args, args.map (← get).scope.names.argument,windows⟩
 
+/-- The receiving signature assigns a mode to each live frame position.
+    Check those inputs with the ordinary indexed editor. Vacant positions
+    already name their final destinations on the caller's success edge. -/
+private def issueResident (site : Site) (op : Operation) (args : List Surface.Frame.CallOperand)
+    (edge : Continuation) : Read Unit := do
+  let some c ← callee? (site.token op.target) | throw "missing indexed signature"
+  unless c.receiver.isNone && (op.policy matches .invoke | .infer) do throw "expected an ordinary call"
+  let fs := c.signature.frame.formals
+  let xs ← liftM (forwarded args (fs.map fun f => .place f.name) Windows.key)
+  unless fs.length == xs.length do throw "indexed call arity"
+  let mut inputs := #[]
+  let mut places := []
+  for (f,arg) in fs.zip xs do
+    if let .place key := arg then places := (f.name,key) :: places
+    if !f.live then continue
+    let expr : Surface.Expr := match arg with
+      | .place n => .name (site.token n)
+      | .window n i count => .window (.name (site.token n)) site i count
+      | .resident n i fields =>
+        fields.foldl (fun e key => .field e (site.token key)) (.index (.name (site.token n)) site i)
+    let marker := (c.signature.mode f).argument
+    let marked := if marker.isEmpty then expr else .unary (site.token marker) expr
+    inputs := inputs.push (term marked).toInput
+  let dest ← c.signature.successResults.mapM fun f => do
+    let some key := places.lookup f.name | throw "expected a result place"
+    let existing ← name key
+    if (← typeOf existing).isSome then return Destination.place existing
+    return Destination.binding key false
+  discard <| c.resident inputs.toList (some dest) none (some edge)
+
 private def invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
   let args ← actuals op target
   let kind ← liftM (policyName op.policy args.supplied)
@@ -162,7 +192,10 @@ private def issueRepeat (site : Site) (names : Names) (op : Operation) (edge : C
 private def performIn (c : Context) (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
   let target := resolveTarget c op.target
   let logical := c.source.body.logical.isSome
-  if invokes c op then return ← invoke site op target edge
+  if invokes c op then
+    if logical && op.windows?.isNone then
+      if let some args := op.selections? then return ← issueResident site op args edge
+    return ← invoke site op target edge
   if target = "edit.call" then return ← issueEditor c site op edge
   if target = "buffer.repeat" then return ← issueRepeat site (← get).scope.names op edge
   if target = "split.call" then return ← issuePair true c site op edge
@@ -284,7 +317,7 @@ theorem window_recorded {op : Operation} {ctx : Context}
     ∃ p ∈ done.program.windows.toList, p.operation = op ∧ p.target = resolveTarget ctx op.target ∧ p.args.written = terms := by
   rw [perform_run] at read_
   unfold performIn at read_
-  simp only [visible,↓reduceIte,bind_pure] at read_
+  simp [visible,logical,source] at read_
   exact invoke_window logical source read_
 
 end Vive.Compiler.Correspondence.Framed

@@ -18,7 +18,7 @@ def Row.syntax : Row → CallOperand
 
 def key : CallOperand → String
   | .place name => name
-  | .window .. => ""
+  | .window .. | .resident .. => ""
 
 def Row.text : Row → String
   | .place name => name
@@ -34,7 +34,7 @@ abbrev Written := String × Surface.Expr × Surface.Expr
 
 def written? : CallOperand → Option Written
   | .window name start count => some (name,start,count)
-  | .place _ => none
+  | .place _ | .resident .. => none
 
 structure View where
   position : Nat
@@ -64,7 +64,7 @@ private theorem forwarded_views (h : Forward key written formal actual) (plain :
   | @range mark before after l middle r marker _ _ _ _ =>
     have skip : written? mark = none := by
       cases mark with
-      | place => rfl
+      | place | resident => rfl
       | window => exact ((by decide : "" ≠ "..") marker).elim
     have empty : middle.filterMap written? = [] := by
       rw [List.filterMap_append,List.filterMap_append] at plain

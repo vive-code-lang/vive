@@ -56,7 +56,7 @@ theorem CallFrame.actual (cs : CallFrame) {i : Nat} (formal : cs.signature.frame
   simp [CallFrame.row, formal, CallFrame.slot, found]
 
 private def prepare (sig : Callable) (inputs : Bindings) (outs : Option (List Destination))
-    (expected : Option String) (declared : List String) (hints : Bindings := []) : Read CallFrame := do
+    (expected : Option String) (declared : List String) (hints : Bindings := []) (physical := false) : Read CallFrame := do
   let callee ← instanceFor sig inputs (outs.getD []) expected hints
   let calls := (← read).calls
   let storage := fun (f : Source.Formal) =>
@@ -71,7 +71,7 @@ private def prepare (sig : Callable) (inputs : Bindings) (outs : Option (List De
   let fresh ← vacants.mapM fun f => do
     let place := storage f
     let env ← get
-    let dst := (destinations.bind (·.lookup f.name)).filter fun n => place.direct ||
+    let dst := (destinations.bind (·.lookup f.name)).filter fun n => physical || place.direct ||
       (callee.successResults.length == 1 && !env.pastLabel &&
        env.scope.loop.isNone && env.scope.retry.isNone &&
        (declared.contains n || env.newlyDeclared.contains n) &&
@@ -225,8 +225,8 @@ def EditCall.Relay.program (r : EditCall.Relay) (scope : List Nat) : Program :=
     (site,.effect "call" (r.target :: r.arguments) (.otherwise refused)),
     (site,.finish true),(site,.label refused),(site,.finish false)]}
 
-private def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List Destination))
-    (expected : Option String) : Read (List String) := do
+def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List Destination))
+    (expected : Option String) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
   let declared := (← get).newlyDeclared
   let args := (← callee.evaluate given true).val
   let paths := EditCall.paths args
@@ -238,7 +238,7 @@ private def Callee.resident (callee : Callee) (given : List Input) (dest : Optio
     let some element := (← typeOf owner).bind ctx.calls.residentType? | throw "missing resident type"
     let hints ← paths.mapM fun (key,p) => do
       return (key,← liftM (args.scope.shapes.project element p.selectors.flatten))
-    let frame ← prepare callee.signature args.row dest expected declared hints
+    let frame ← prepare callee.signature args.row dest expected declared hints edge.isSome
     let c := frame.signature
     unless c.retainsOnRefusal &&
         c.inputs.all (fun f => (paths.lookup f.name).isNone || c.mode f == .edit) &&
@@ -262,8 +262,9 @@ private def Callee.resident (callee : Callee) (given : List Input) (dest : Optio
       let at_ ← checkpoint site
       let plan : EditCall.Plan := ⟨site,op,w.target,w.target,owner,slot,state,rfl,⟨[],state,.explicit h⟩,{},at_,
         some ⟨r,rfl,field,path,first,rfl,rfl⟩⟩
-      effect site "edit.call" plan.request .propagate
+      effect site "edit.call" plan.request (edge.getD .propagate)
       modify fun s => {s with program := {s.program with editors := s.program.editors.push plan}}
+      if edge.isSome then return []
       return (← frame.accepted site).results
     throw "unexpanded resident forwarding"
 

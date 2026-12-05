@@ -405,6 +405,19 @@ A logical buffer element supports the same field paths through a checked callbac
 
 A call can edit one resident per store. For example, `insert(edit store[i].values, edit store[i].edits, item)?` selects two fields of one resident. `pair(edit a[i].left, edit b[j].right)?` selects a field from each of two stores. Arguments evaluate from left to right. The first selection of each store captures its index. A single selection may compute the index. Repeated selections of that store MUST use the same index name or equal integer literals. The ordinary rules for conflicting accesses still apply.
 
+In an ordinary whole-frame call inside a logical procedure, a subscript
+with one coordinate selects a resident for an `edit` input. It can name
+a field of that resident. For example, `if try insert(store[i].values,
+store[i].edits, item, count)` binds the output `count` on success.
+The caller supplies all frame positions, including any names supplied
+by `..`. This form needs a visible logical signature. An invalid
+selection or callee refusal takes the call's refusal edge. Failure
+while computing an index uses the caller's current failure handler.
+A two-coordinate selection still denotes a window. Indexed edits are
+unavailable in parallel, isolated and permission-limited calls.
+[Two stores and both exits](../../core/tests/integration/objects/packets.vive)
+· [Single-store correspondence](../../core/tests/integration/objects/storage.vive)
+
 After evaluating the arguments, private workers open the residents in order of first selection with [`edit.call`](../../core/spec/SPEC.md#editing-and-forwarding-a-mutable-child). A failed selection restores the earlier residents without calling the callee. Once the callee runs, each resident retains its edits on either ordinary exit. Other inputs may be taken on success if refusal returns them. Fresh outputs are available only on success.
 
 A subscript on `slots<T>` selects an occupied index. Borrow its item

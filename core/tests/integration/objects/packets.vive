@@ -128,9 +128,6 @@ private fn pair(edit x y:mutview<word>, accept:word) -> sum:word
   guard accept != 0
   return x[0] + y[0]
 
-private fn visit(edit a b:slots<Image>, index accept:word) -> sum:word
-  return pair(edit a[0].left, edit b[index].right, accept)?
-
 fn images(index accept:word) -> result:word
   let a b:slots<Image>
   slots.init a 1 ?
@@ -140,7 +137,7 @@ fn images(index accept:word) -> result:word
   install(edit a)?
   install(edit b)?
   total := 0
-  if try invoke visit(a,b,index,accept,sum)
+  if try pair(a[0].left, b[index].right, ..)
     total = sum
   x := pair(edit a[0].left, edit a[0].right, 1)?
   y := pair(edit b[0].left, edit b[0].right, 1)?

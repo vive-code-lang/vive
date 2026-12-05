@@ -51,10 +51,13 @@ theorem arguments_iff (ended : Ended (input s)) :
 theorem arguments_progress (h : Reads Frame.parseArguments s xs t) : Span s t ∧ s.pos < t.pos :=
   ((operands_iff id _).mp h).progress (fun _ _ _ h => (progress h).1)
 
-/-- A call passes either the named place or a window whose offset and
-    count are two expressions inside brackets. -/
+/-- One bracketed expression selects a resident. Two specify a window. -/
 inductive Call (name : Relation String) (expr : Relation Expr) : Relation Frame.CallOperand
   | place (root : name s n u) (plain : (token u).text ≠ "[") : Call name expr s (.place n) u
+  | resident (root : name s n u) (left : (token u).text = "[")
+      (index : expr (advance u) i v) (right : (token v).text = "]")
+      (fields : Reads (referenceFields "") (advance v) path t) :
+      Call name expr s (.resident n i (path.splitOn ".").tail) t
   | window (root : name s n u) (left : (token u).text = "[")
       (offset : expr (advance u) i v) (comma : (token v).text = ",")
       (count : expr (advance v) len w) (right : (token w).text = "]") :
@@ -72,13 +75,18 @@ private theorem call :
     simp only [reads_bind, accept_bind, reads_expect, reads_pure]
     simp [and_assoc, exists_and_left]
     constructor
-    · rintro ⟨a,u,name,(⟨plain,rfl,rfl⟩ | ⟨left,i,v,offset,comma,len,w,count,right,rfl,rfl⟩)⟩
+    · rintro ⟨a,u,name,(⟨plain,rfl,rfl⟩ | ⟨left,i,v,e,tail⟩)⟩
       · exact .place name plain
-      · exact .window name left offset comma count right
+      · rcases tail with ⟨_,comma,len,w,count,right,rfl,rfl⟩ | ⟨right,path,h,rfl⟩
+        · exact .window name left e comma count right
+        · exact .resident name left e right h
     · intro h
       cases h with
       | place name plain => exact ⟨_,_,name,.inl ⟨plain,rfl,rfl⟩⟩
-      | window name left offset comma count right => exact ⟨_,_,name,.inr ⟨left,_,_,offset,comma,_,_,count,right,rfl,rfl⟩⟩
+      | resident name left i right fields =>
+        exact ⟨_,_,name,.inr ⟨left,_,_,i,.inr ⟨right,_,fields,rfl⟩⟩⟩
+      | window name left offset comma count right =>
+        exact ⟨_,_,name,.inr ⟨left,_,_,offset,.inl ⟨by simp [comma],comma,_,_,count,right,rfl,rfl⟩⟩⟩
 
 /-- Exact call arguments, with each nested expression read by the
     production expression parser. -/

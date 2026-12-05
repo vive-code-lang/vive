@@ -725,8 +725,8 @@ private def Resident.select (previous : Array Resident) (eval : Expr → Compile
 
 /-- Nest checked editors in selection order. Each restores its resident on
     either exit. Only the innermost call projects fields of the residents. -/
-private def Resident.invoke (rs : Array Resident) (t : Token) (callee : Callable)
-    (actuals : List String) : Compile Unit := do
+private def Resident.operation (rs : Array Resident) (t : Token) (callee : Callable)
+    (actuals : List String) : Compile (List String) := do
   let formals := callee.frame.formals
   if !callee.retainsOnRefusal || (← get).localCalls.contains t.text then
     problem t "indexed edits require a logical procedure that retains all inputs and adds no outputs on refusal"
@@ -756,13 +756,13 @@ private def Resident.invoke (rs : Array Resident) (t : Token) (callee : Callable
       let body := #[{site with content := action},{site with content := .text ["return","ok"]}]
       return Source.Declaration.worker site name.declaration sig body
     if i+1 == rs.size then
-      emit t.toSite (["edit.call",worker.target,r.store,r.index] ++ extra ++ ["?"])
-      return
+      return ["edit.call",worker.target,r.store,r.index] ++ extra
     -- Pass this store and its captured index through the enclosing editor.
     let index := n ++ "_index"
     action := .text (["edit.call",worker.target,n,index] ++ inputs.tail.map (·.name) ++ ["?"])
     inputs := inputs.tail ++ [live n r.ty,live index "word"]
     extra := extra ++ [r.store,r.index]
+  problem t "expected a selected resident"
 
 private def inferResultStorage (residents : Array Resident) (t : Token) (c : Callable) (args : Std.HashMap String String)
     (dests : Option (Array Destination)) (expected : Option String) : Compile Callable := do
@@ -1393,7 +1393,8 @@ mutual
     let failure := Std.HashSet.ofList ((callee.failureResults).map (·.name))
     let results := success.toArray.map fun f => names.get! f.name
     let refused := fresh.filter fun (f,_) => failure.contains f.name
-    if !residents.isEmpty then Resident.invoke residents t callee actuals.toList
+    if !residents.isEmpty then
+      emit t.toSite ((← Resident.operation residents t callee actuals.toList) ++ ["?"])
     else if refused.isEmpty then emitCall t.toSite t.text actuals.toList .propagate
     else
       let ok ← freshLabel
@@ -1474,25 +1475,54 @@ def returnCall? (destinations : List String) (expr : Expr) : Compile Bool := do
 
 def expressionValue (e : Expr) := word e
 
-/-- Evaluate window coordinates in order, without opening any borrow or
-    transferring custody until the call. Keep identical bounds in one place
-    so Core can prove adjacent mutable windows disjoint. -/
-def callOperands : Compile (List String) := Observe.group do
-  let args ← syntaxP parseCallOperands
-  let mut edits := args.foldl (fun n arg => match arg with
-    | .window _ a b => n + (mayEdit a).toNat + (mayEdit b).toNat
-    | .place _ => n) 0
+private def CallOperand.edits : CallOperand → Nat
+  | .place _ => 0
+  | .window _ a b => (mayEdit a).toNat + (mayEdit b).toNat
+  | .resident _ i _ => (mayEdit i).toNat
+
+/-- Only indexed edits need the formals before evaluating coordinates.
+    They lodge each selected field with the same editor as a value call. -/
+def callOperands (target : Token) : Compile CallArguments := Observe.group do
+  let mut args ← syntaxP parseCallOperands
+  let mut callee? := none
+  let mut formals := #[]
+  if args.any (· matches .resident ..) then
+    let some c ← lookupCall target | problem target "indexed edits require a visible signature"
+    formals := c.frame.formals.toArray
+    let names := c.frame.formals.map fun f => CallOperand.place f.name
+    args ← forwardPlaces target args names fun a => match a with | .place n => n | _ => ""
+    unless args.length == formals.size do problem target "supply every frame position for an indexed call"
+    callee? := some c
+  let mut edits := args.foldl (fun n arg => n + arg.edits) 0
   let mut saved : Std.HashMap String String := {}
   let mut actuals := #[]
+  let mut residents := #[]
   for arg in args do
+    edits := edits - arg.edits
     match arg with
     | .place name => actuals := actuals.push name
     | .window root first count =>
-      edits := edits - (mayEdit first).toNat - (mayEdit count).toNat
       let (value,next) ← windowActual wordInput root first count (edits > 0) saved
       saved := next
       actuals := actuals.push value
-  return actuals.toList
+    | .resident root index fields =>
+      let c := callee?.get!
+      let f := formals[actuals.size]!
+      unless c.mode f == .edit do problem target s!"{f.name} must be an edit input to select a resident"
+      let parts := root.splitOn "."
+      let base := parts.tail.foldl (fun e n => Expr.field e (target.toSite.token n))
+        (.name (target.toSite.token parts.head!))
+      discard <| callInputPlace? target c f index.site base "edit"
+      if mayEdit index then saved := {}
+      residents ← Resident.select residents wordInput target f base index fields
+      actuals := actuals.push f.name
+  let some c := callee? | return .places actuals.toList
+  let names := Std.HashMap.ofList ((c.frame.formals.map (·.name)).zip actuals.toList)
+  let outputs := c.successResults.map fun f => Destination.place (names.get! f.name)
+  let c ← inferResultStorage residents target c names (some outputs.toArray) none
+  declareCallOutputs target c c.frame.formals actuals.toList
+  let bound ← actuals.toList.mapM resolveArgument
+  return .editor (← Resident.operation residents target c bound)
 
 def expressionTo (dest : String) (e : Expr) : Compile Unit := do
   discard <| word e (some dest)

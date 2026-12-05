@@ -212,6 +212,23 @@ def resolveOperands (words : List String) : Compile (List String) :=
   words.zipIdx.mapM fun (w, i) =>
     if i == 0 || targets.contains i || Source.selector op i then pure w else resolveArgument w
 
+/-- Use the instantiated layout for a named result on either edge. -/
+def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.Formal)
+    (actuals : List String) : Compile Unit := do
+  for (f,n) in formals.zip actuals do
+    if ← needsDeclaration f n then
+      let spelling := f.type <|> c.frame.resultType f.name
+      let ty := spelling.getD "word"
+      let ty ← if needsTypeArgument c.typeParams (ty.splitOn "@").head! then
+        ((← get).placeTypes.named[n]?).elim
+          (problem start s!"declare '{n}' or supply the call's type arguments") pure
+        else pure ty
+      let actual ← if ty.contains '@' then
+          formals.zip actuals |>.mapM fun (formal,arg) => do return (formal.name,← resolveArgument arg)
+        else pure []
+      let place := (← get).calls.resultPlace ty fun root => (actual.lookup root).getD root
+      discard <| bindOutput (start.toSite.token n) place.ty
+
 /-- An editor's first formal comes from the indexed store. The remaining
     places use the same forwarding and output inference as an ordinary call. -/
 private def callPlaces (start : Token) (target : String) (args : List String)
@@ -228,22 +245,14 @@ private def callPlaces (start : Token) (target : String) (args : List String)
   let actuals ← forwardPlaces start args (formals.map (·.name)) id
   if expanded && logical then
     let c ← inferOutputStorage c formals actuals store
-    for (f,n) in (c.frame.formals.drop skip).zip actuals do
-      if ← needsDeclaration f n then
-        let spelling := f.type <|> c.frame.resultType f.name
-        let ty := spelling.getD "word"
-        let ty ← if needsTypeArgument c.typeParams (ty.splitOn "@").head! then
-          ((← get).placeTypes.named[n]?).elim
-            (problem start s!"declare '{n}' or supply the call's type arguments") pure
-          else pure ty
-        let actual ← if ty.contains '@' then
-            formals.zip actuals |>.mapM fun (formal,arg) => do return (formal.name,← resolveArgument arg)
-          else pure []
-        let place := (← get).calls.resultPlace ty fun root => (actual.lookup root).getD root
-        discard <| bindOutput (start.toSite.token n) place.ty
+    declareCallOutputs start c (c.frame.formals.drop skip) actuals
   return actuals
 
-private def singleOperation (callArgs : Compile (List String)) (worker := false) : Compile (Site × List String) := do
+inductive CallArguments where
+  | places (args : List String)
+  | editor (operation : List String)
+
+private def singleOperation (callArgs : Token → Compile CallArguments) (worker := false) : Compile (Site × List String) := do
   let start ← peek
   let isolated ← if !worker && Identifier.valid (← peekAt 1).text then accept "isolated" else pure false
   let limit ← if !worker && start.text == "permit" && (← peekAt 1).text == "[" then do
@@ -256,8 +265,25 @@ private def singleOperation (callArgs : Compile (List String)) (worker := false)
   let explicit ← accept "invoke"
   let op ← callTarget (← wordsUntil ["("])
   let invoke := worker || isolated || limit.isSome || explicit || ((← get).logical.isSome && (← hasCall (Source.Targets.name op)))
-  let args ← if invoke && (← get).logical.isSome then callArgs else arguments
-  if !invoke && (← get).logical.isSome then
+  if invoke then
+    let binding ← if (← get).logical.isSome then callArgs (start.toSite.token op)
+      else CallArguments.places <$> arguments
+    match binding with
+    | .editor operation =>
+      if worker || isolated || limit.isSome then
+        problem start "an indexed edit requires an ordinary call"
+      return (start.toSite,operation)
+    | .places args =>
+      let raw ← callPlaces start op args
+      let kind ← if let some limit := limit then
+          let permits ← match limit.mapM (permitActual raw) with
+            | .ok ps => pure ps
+            | .error why => problem start why
+          pure (Core.Effects.callSpelling permits)
+        else pure (if isolated then "call.isolated" else "call")
+      return (start.toSite, ← resolveOperands (kind :: op :: raw))
+  let args ← arguments
+  if (← get).logical.isSome then
     if let some (shape,dsts,src) := ResultShape.operands? op args then
       let fresh := fun dst => do return Identifier.valid dst && (← placeType dst).isNone
       if ← dsts.anyM fresh then
@@ -267,8 +293,7 @@ private def singleOperation (callArgs : Compile (List String)) (worker := false)
     for dst in args.take (wordResults op) do
       if Identifier.valid dst && !(← get).cursor.hasPlace dst then
         discard <| bindLocal (start.toSite.token dst) "word"
-  let raw ← if invoke then callPlaces start op args
-    else if op == "edit.call" then do
+  let raw ← if op == "edit.call" then do
       let handler :: store :: index :: rest := args
         | problem start "edit.call requires a handler, store and index"
       let places ← callPlaces start handler rest (some store)
@@ -290,15 +315,7 @@ private def singleOperation (callArgs : Compile (List String)) (worker := false)
         pure (record :: names)
       else pure args
     else pure args
-  let words ← if invoke then do
-      let kind ← if let some limit := limit then
-          let permits ← match limit.mapM (permitActual raw) with
-            | .ok ps => pure ps
-            | .error why => problem start why
-          pure (Core.Effects.callSpelling permits)
-        else pure (if isolated then "call.isolated" else "call")
-      pure (kind :: op :: raw)
-    else if (← get).logical.any (!·.qualifier.isEmpty) then Source.Targets.mapM (op :: raw) callTarget
+  let words ← if (← get).logical.any (!·.qualifier.isEmpty) then Source.Targets.mapM (op :: raw) callTarget
     else pure (op :: raw)
   return (start.toSite, ← resolveOperands words)
 
@@ -314,7 +331,7 @@ private def workerArgument (site : Site) (mode : CallMode) (x : String)
   emit site [if scalar == .word then "set" else "dup",tmp,x]
   return tmp
 
-private def workerCall (callArgs : Compile (List String)) : Compile (List String) := do
+private def workerCall (callArgs : Token → Compile CallArguments) : Compile (List String) := do
   let (site,words) ← singleOperation callArgs true
   let _ :: target :: args := words | return words.drop 1
   let some c ← lookupCall (site.token target) | return target :: args
@@ -325,7 +342,7 @@ private def workerCall (callArgs : Compile (List String)) : Compile (List String
   let hidden ← closure.actuals.mapM fun (x,mode) => workerArgument site mode x
   return closure.target :: actuals ++ hidden
 
-def operationHead (callArgs : Compile (List String) := arguments) : Compile (Site × List String) := do
+def operationHead (callArgs : Token → Compile CallArguments := fun _ => CallArguments.places <$> arguments) : Compile (Site × List String) := do
   if (← peek).text != "parallel" || (← peekAt 1).text == "(" then return ← singleOperation callArgs
   let site := (← take).toSite
   let left ← workerCall callArgs

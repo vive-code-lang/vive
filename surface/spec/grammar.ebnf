@@ -194,7 +194,8 @@ frame-formal = [ "val" ], frame-word ;
 frame-directive = frame-word, frame-arguments, ( ";" | "{", { frame-word, frame-arguments, ";" }, "}" ) ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
 frame-argument = [ "edit" | "move" | "take" | "&" ], frame-word | logical-value | ".." | "group", frame-arguments
-               | frame-word, "[", logical-value, ",", logical-value, "]" ;
+               | frame-word, "[", logical-value, ",", logical-value, "]"
+               | frame-word, "[", logical-value, "]", { ".", CORE-NAME } ;
 (* The three physical operands src, =>, dst form a single actual.
    The success edge writes the staged word to dst. *)
 policy-arguments = "(", [ policy-actual, { ",", policy-actual } ], ")" ;

@@ -130,6 +130,20 @@ arguments select fields, repeat the same index name or integer literal.
 The [storage example](../core/tests/integration/objects/storage.vive)
 shows how the caller recovers both edits even when the function refuses.
 
+To handle refusal immediately, name the whole frame. The receiving
+signature supplies the edit modes, and `..` can supply output names too.
+
+```vive
+total := 0
+if try pair(a[0].left, b[index].right, ..)
+  total = sum
+```
+
+In the [two-store example](../core/tests/integration/objects/packets.vive),
+`..` supplies `accept` and `sum`. A vacant second item skips the call
+and leaves both stores unchanged. If `pair` edits the items and then
+refuses, both stores keep those edits and `total` stays zero.
+
 Use [`Option<T>`](../core/std/option.vive) when one field must leave
 the store for a while. For example, a job can hold an optional buffer.
 
@@ -194,9 +208,9 @@ alternatives and rejects duplicates.
 In `vive coverage`, `sourceResidentEdit` checks the generated resident
 adapter. For a supported indexed call, `sourceFramed` also checks the
 saved index, the ordered field arguments, the selected procedure and
-both exits against the written call. It handles one subscript per
-edited argument and requires the surrounding expressions and all
-reached procedures to have independent readings.
+both exits against the written call. The source correspondence covers one
+store with one subscript per edited argument. Surrounding expressions and all
+reached procedures need independent readings too.
 
 A [named signature](spec/SPEC.md#physical-frame-procedures) can give
 ordinary functions and interface methods the same inputs.
