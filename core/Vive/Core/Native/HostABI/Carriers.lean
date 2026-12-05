@@ -65,9 +65,15 @@ def transferName (ty : Ty) : String :=
   | .buf e | .slots e => stateName ty ++ "_take_" ++ bufferLabel e
   | t => "vv_take_" ++ Snapshot.label t
 
-/-- The C carrier ties a live value and its disposer to one C++ owner type. -/
-def transferDeclaration (records : List Record) (l : Layout) (ty : Ty) : String :=
-  let name := transferName ty
+def ownerResultName : Ty → String
+  | .buf e => "vv_buffer_result_" ++ bufferLabel e
+  | .slots _ => "vv_slot_state"
+  | t => Snapshot.carrier t true
+
+/-- A transfer names the exact C++ owner. For a fresh result, the package
+    provides a vacant state. A buffer result also records the element type. -/
+def transferDeclaration (records : List Record) (l : Layout) (ty : Ty) (result := false) : String :=
+  let name := if result then ownerResultName ty else transferName ty
   let (base,decl,owner) : String × List String × String := match ty with
     | .buf e =>
       let visible := exposedElement records e
@@ -77,9 +83,14 @@ def transferDeclaration (records : List Record) (l : Layout) (ty : Ty) : String 
     | t => (l.ctype t, [Snapshot.state l t true, wrappedDeclarations [Snapshot.aliasDecl t true]],
             Snapshot.cppType t true)
   let guard_ := "VV_DEFINED_" ++ name
+  let typed := ["#ifdef __cplusplus","  using owner_type = " ++ owner ++ ";","#endif"]
+  let fields :=
+    if !result then
+      ["struct " ++ name ++ " {", "  " ++ base ++ " *store;", "  void (*drop)(" ++ base ++ " *);"] ++ typed ++ ["};"]
+    else if ty matches .buf _ then
+      ["typedef struct " ++ name ++ " {","  vv_buffer_state state;"] ++ typed ++ ["} " ++ name ++ ";"]
+    else []
   String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_, "#include \"vive_core.h\""] ++
-    [wrappedDeclarations []] ++ decl ++ ["struct " ++ name ++ " {",
-      "  " ++ base ++ " *store;", "  void (*drop)(" ++ base ++ " *);",
-      "#ifdef __cplusplus","  using owner_type = " ++ owner ++ ";","#endif","};","#endif"]
+    [wrappedDeclarations []] ++ decl ++ fields ++ ["#endif"]
 
 end Vive.Core.Native.HostABI

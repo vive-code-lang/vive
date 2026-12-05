@@ -37,6 +37,7 @@ def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position 
     "const " ++ elem ++ " *"
   | .objectView t | .objectIn t | .objectOut t | .objectRef t | .objectSlice t => objectName t
   | .ownerIn t => "struct " ++ HostABI.transferName t
+  | .ownerOut t => HostABI.ownerResultName t
   | .bufferIn | .bufferOut => "vv_buffer"
   | .readBytes => "vv_bytes"
   | .writeBytes => "vv_mutbytes"
@@ -52,7 +53,7 @@ def foreignArguments (p : Foreign.Param) (symbol := "") (i := 0) (records : List
   | .objectView _ => [ty ++ " *", "size_t"]
   | .objectSlice _ => ["const " ++ ty ++ " *", "size_t"]
   | .objectOut (.slice _) => [ty ++ "*", "size_t *"]
-  | .wordOut | .objectEdit _ | .objectOut _ | .bufferOut | .recordOut _ => [ty ++ " *"]
+  | .wordOut | .objectEdit _ | .objectOut _ | .ownerOut _ | .bufferOut | .recordOut _ => [ty ++ " *"]
   | .readBytes => ["const uint8_t *", "size_t"]
   | .writeBytes => ["uint8_t *", "size_t"]
   | .callback _ => [ty]
@@ -111,6 +112,7 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
   let guard_ := interfaceKey (String.intercalate "." (name :: carriers)) methods
   let forward := (methods.flatMap fun (_, slots) => slots.filterMap fun slot =>
     if Foreign.takesOwner records slot then some (HostABI.transferDeclaration records l slot.1)
+    else if Foreign.givesOwner records slot then some (HostABI.transferDeclaration records l slot.1 true)
     else if Foreign.isStore slot.1 then some ("struct " ++ HostABI.stateLoan slot.1 ++ ";")
     else if slot.1 == .slice .bytes then some "struct vv_bytes;"
     else if Foreign.sharedInterface records slot.1 then
@@ -186,6 +188,7 @@ def parameterWord : Foreign.Param → String
   | .readBytes => "s" | .writeBytes => "S"
   | .recordOut fields => "R" ++ Identifier.sequence fields
   | .ownerIn t => "t" ++ Naming.typeLabel t
+  | .ownerOut t => "T" ++ Naming.typeLabel t
   | .objectEdit t => "e" ++ Naming.typeLabel t
   | .objectIn t => "i" ++ Naming.typeLabel t
   | .objectOut t => "o" ++ Naming.typeLabel t

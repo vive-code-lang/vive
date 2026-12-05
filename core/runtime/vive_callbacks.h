@@ -59,7 +59,7 @@ constexpr auto offsets() noexcept {
 }
 
 template<class T> struct results {
-  template<size_t I> static bool publish(auto& args, T value) noexcept {
+  template<size_t I> static bool publish(auto& args, T&& value) noexcept {
     static_assert(I + parameter<T>::width == std::tuple_size_v<std::remove_reference_t<decltype(args)>>);
     parameter<T>::template write<I>(args, value);
     return true;
@@ -67,7 +67,7 @@ template<class T> struct results {
 };
 
 template<class... Fields> struct outputs {
-  template<size_t I> static bool publish(auto& args, const auto& values) noexcept {
+  template<size_t I> static bool publish(auto& args, auto&& values) noexcept {
     constexpr auto starts = offsets<Fields...>();
     static_assert(I + starts.back() == std::tuple_size_v<std::remove_reference_t<decltype(args)>>);
     [&]<size_t... N>(std::index_sequence<N...>) {
@@ -80,8 +80,8 @@ template<class... Fields> struct outputs {
 template<class... T> struct results<std::tuple<T...>> : outputs<T...> {};
 template<class T, class U> struct results<std::pair<T, U>> : outputs<T, U> {};
 template<class T> struct results<std::optional<T>> {
-  template<size_t I> static bool publish(auto& args, const std::optional<T>& value) noexcept {
-    return value && results<T>::template publish<I>(args, *value);
+  template<size_t I> static bool publish(auto& args, std::optional<T>&& value) noexcept {
+    return value && results<T>::template publish<I>(args, std::move(*value));
   }
 };
 

@@ -1284,6 +1284,52 @@ the package’s `drop` function. Before returning, dispose with
 `vv_owned_Print job = {*arg.store, arg.drop};`. Only the new owner
 may retain the value. The original address expires when the method returns.
 
+### Return an owner from a host method
+
+Return a mobile record, variant, fixed array, buffer or slot store
+from the method. The caller receives a fresh owner on success.
+It can use or move that owner without holding a loan on the receiver.
+
+```vive
+interface PrintDesk
+  fn next(self:ref<Self>, edit image:Image) -> job:Print
+dynamic Desk = PrintDesk
+
+fn collect_print(desk:ref<Desk>, edit image:Image) -> n:word
+  using job := desk.next(edit image)?
+  return job.ticket.id
+```
+
+[The client](../tests/integration/packages/queue/client.cc) returns the
+job it kept from `submit`. A C++20 method can return `vv_val_Print`
+directly, or use `std::optional<vv_val_Print>` to refuse.
+
+```cpp
+auto next = [&](vv_loan_Image*) noexcept { return std::move(saved); };
+auto desk = vive::borrowed::callback<vv_obj_Desk>(next);
+```
+
+Use a pair or tuple for several results. Vive checks that every owner
+is live and has the expected package disposer before it publishes any
+result. A moved-from owner refuses. A nested fault takes precedence
+over the return status.
+
+A C host receives a pointer to a vacant result. Move a live carrier
+from the same package into it and clear the source. Never read the
+payload of a vacant result or keep an alias to the transferred value.
+
+| Result | C output | C++ return |
+| --- | --- | --- |
+| `Print` | `vv_owned_Print *` | `vv_val_Print` |
+| `buffer<u32>` | `vv_buffer_result_u32 *`, fill `state` | `vive::buffer<uint32_t>` |
+| `slots<Print>` | `vv_slot_state *` | `vive::slot_state` |
+
+Vive takes custody of every output the host fills, including on refusal.
+If any result fails admission, the method refuses, or a nested edit
+faults, Vive releases the staged owners in reverse order through their
+own disposers. The host must supply a valid disposer for every live
+value and keep each defining library loaded until disposal.
+
 ### Reenter a store from a host method
 
 An open method can [lend a store, buffer or slice](../tests/integration/open_interface/README.md#borrow-from-the-receiver)

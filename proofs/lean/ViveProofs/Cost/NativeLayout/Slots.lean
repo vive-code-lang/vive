@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CLayout.Finite
+import Vive.Core.Typing.Anchors
+import Vive.Core.Typing.Delta.Inputs
 import Vive.Core.Requirements.Permissions
 import ViveProofs.Cost.Inline.Checked
 
@@ -20,7 +22,7 @@ def referent : Ty → Ty
 def Object (rs : List Record) (t : Ty) := (ObjectShape.ofType rs t).isOk
 
 def StoreHandle (t : Ty) (mode : MethodMode) :=
-  (mode ≠ .output ∧ ∃ e, t = .slots e ∨ t = .buf e) ∨
+  (∃ e, t = .slots e ∨ t = .buf e) ∨
   (mode = .output ∧ ∃ e, t = .ref (.slots e) ∨ t = .ref (.buf e))
 
 private theorem shared_store (loan : (Foreign.receiverStore? (ty,mode)).isSome) : StoreHandle ty mode := by
@@ -65,7 +67,7 @@ theorem OwnerShape.of_header (layout : Inline.Sized rs t) (h : Foreign.headerVal
     | _ => first | exact .leaf rfl | contradiction
 
 def OwnerCarrier (t : Ty) (mode : MethodMode) (shape : Ty → Prop) :=
-  ∃ elem, ((mode = .output ∧ t = .ref elem) ∨ (mode ≠ .output ∧ t = elem)) ∧ shape elem
+  ∃ elem, ((mode = .output ∧ t = .ref elem) ∨ t = elem) ∧ shape elem
 
 private theorem private_carrier (hit : (Foreign.privateCarrier? rs (ty,mode)).isSome) :
     OwnerCarrier ty mode (fun e => Foreign.privateCarrier? rs (ty,mode) = some e ∧ referent ty = e) := by
@@ -74,7 +76,7 @@ private theorem private_carrier (hit : (Foreign.privateCarrier? rs (ty,mode)).is
   cases mode <;> cases ty <;> try contradiction
   all_goals first
     | exact ⟨_,Or.inl ⟨rfl,rfl⟩,present hit,rfl⟩
-    | exact ⟨_,Or.inr ⟨by decide,rfl⟩,present hit,rfl⟩
+    | exact ⟨_,Or.inr rfl,present hit,rfl⟩
 
 def Boundary (rs : List Record) (t : Ty) (mode : MethodMode) :=
   StoreHandle t mode ∨ ByteRange t ∨ Foreign.sharedInterface rs t ∨
@@ -86,6 +88,9 @@ def Methods (rs : List Record) (r : Record) := ∀ m ∈ r.vtable, Member rs m
 
 def Interfaces (rs : List Record) := ∀ r ∈ rs, Methods rs r
 
+private theorem branch {b : Bool} {x y : Result Unit} (h : (if b then x else y) = .ok u) :
+      (b ∧ x = .ok u) ∨ y = .ok u := by split at h <;> simp_all
+
 /-- Disposal is checked in the declaring catalog. Only the layout transfers to other catalogs. -/
 theorem admitted (ok : Check.methodSlot p rs member ty mode = .ok u) :
     (StoreHandle ty mode ∧ (ty.referent.dropParams rs).isSome) ∨
@@ -93,17 +98,13 @@ theorem admitted (ok : Check.methodSlot p rs member ty mode = .ok u) :
       OwnerCarrier ty mode (fun t => Foreign.privateCarrier? rs (ty,mode) = some t ∧
         Foreign.admitsOwner rs t ∧ ¬Foreign.admitsSnapshot rs t) ∨
       Object rs (referent ty) := by
-  have branch {b : Bool} {x y : Result Unit} (h : (if b then x else y) = .ok u) :
-      (b ∧ x = .ok u) ∨ y = .ok u := by split at h <;> simp_all
   simp only [Check.methodSlot,pure_bind] at ok
   rcases branch ok with ⟨store,ok⟩|ok
   · obtain ⟨_,_,ok⟩ := bind_ok ok
     split at ok <;> try contradiction
     refine .inl ⟨?_,by assumption⟩
-    rcases Bool.or_eq_true_iff.mp store with input | loan
-    · obtain ⟨input,slots⟩ := Bool.and_eq_true_iff.mp input
-      have live : mode ≠ .output := by rintro rfl; contradiction
-      cases ty <;> first | contradiction | exact .inl ⟨live,_,.inl rfl⟩ | exact .inl ⟨live,_,.inr rfl⟩
+    rcases Bool.or_eq_true_iff.mp store with bare | loan
+    · cases ty <;> first | contradiction | exact .inl ⟨_,.inl rfl⟩ | exact .inl ⟨_,.inr rfl⟩
     · exact shared_store loan
   apply Or.inr
   rcases branch ok with ⟨rows,_⟩|ok
@@ -129,18 +130,23 @@ theorem admitted (ok : Check.methodSlot p rs member ty mode = .ok u) :
   simp only [bytes,handle,carrier,Bool.false_eq_true,if_false] at ok
   repeat' first | exact shape (by assumption) | obtain ⟨_,_,ok⟩ := bind_ok ok | contradiction | split at ok
 
+private theorem scoped_param (ok : Foreign.checkProfile d rs = .ok ())
+    (table : d.nativeLeaf = some (.indirect member)) (borrows : d.foreignMode.borrowsBytes)
+    (arg : s ∈ d.args.drop 1) : Foreign.checkScopedParam d rs s = .ok () := by
+  have ordinary : (d.foreignMode == .transport) = false := by
+    cases h : d.foreignMode <;> first | rfl | simp [h,ForeignMode.borrowsBytes] at borrows
+  simp only [Foreign.checkProfile,borrows,ordinary,table,Bool.not_true,Bool.and_false,
+    Bool.false_eq_true,↓reduceIte,pure_bind] at ok
+  split at ok <;> try contradiction
+  exact Check.forM_ok ok arg
+
 /-- An open method takes a live owner. Its caller records a vacant
     actual on both success and refusal. -/
 theorem taken_owner (ok : Foreign.checkProfile d rs = .ok ())
     (table : d.nativeLeaf = some (.indirect member)) (borrows : d.foreignMode.borrowsBytes)
     (arg : s ∈ d.args.drop 1) (taken : Foreign.takesOwner rs (s.ty,s.methodMode)) (outcome : Bool) :
     s.live = true ∧ d.liveOnExit outcome s = false ∧ Typing.capture g d args i s outcome = some .vacant := by
-  have ordinary : (d.foreignMode == .transport) = false := by
-    cases h : d.foreignMode <;> first | rfl | simp [h,ForeignMode.borrowsBytes] at borrows
-  simp only [Foreign.checkProfile,borrows,ordinary,table,Bool.not_true,Bool.and_false,
-    Bool.false_eq_true,↓reduceIte,pure_bind] at ok
-  split at ok <;> try contradiction
-  have checked_ := Check.forM_ok ok arg
+  have checked_ := scoped_param ok table borrows arg
   simp only [Foreign.checkScopedParam,table,taken,Bool.true_and,↓reduceIte] at checked_
   split at checked_ <;> try contradiction
   rename_i consumed
@@ -148,6 +154,46 @@ theorem taken_owner (ok : Foreign.checkProfile d rs = .ok ())
   obtain ⟨⟨live,yes⟩,no⟩ := consumed
   have vacant : d.liveOnExit outcome s = false := by cases outcome <;> assumption
   exact ⟨live,vacant,by simp [Typing.capture,vacant]⟩
+
+private theorem unscoped (checked : Check.methodSlot p rs member ty mode = .ok ())
+    (plain : ty.isBorrowed = false) : ty.scopedRoots? p.records = none := by
+  obtain ⟨direct,obj,bytes,rows⟩ : ty.referent = ty ∧ referent ty = ty ∧ ty.isByteView = false ∧ (ty == .slice .bytes) = false := by
+    cases ty <;> first | contradiction | exact ⟨rfl,rfl,rfl,rfl⟩
+  apply Typing.Formed.unscoped (ps:=[])
+  apply (Check.validTy_iff p).mp
+  simp only [Check.methodSlot,direct,bytes,rows,Bool.and_false,Bool.false_eq_true,↓reduceIte,pure_bind] at checked
+  rcases branch checked with ⟨_,checked⟩|checked
+  · obtain ⟨_,ok,_⟩ := bind_ok checked
+    exact ok
+  repeat' replace checked := (branch checked).resolve_left (by rintro ⟨_,bad⟩; cases bad)
+  obtain ⟨_,ok,_⟩ := bind_ok checked
+  change Check.validTy p [] false (referent ty) = .ok () at ok
+  rwa [obj] at ok
+
+/-- A direct owner result has no receiver loan. Its checked place is
+    live on success and vacant on refusal. -/
+theorem given_owner (ok : Foreign.checkProfile d rs = .ok ())
+    (table : d.nativeLeaf = some (.indirect member)) (borrows : d.foreignMode.borrowsBytes)
+    (arg : s ∈ d.args.drop 1) (given : Foreign.givesOwner rs (s.ty,s.methodMode))
+    (checked : Check.methodSlot p rs member s.ty s.methodMode = .ok ())
+    (formal : Typing.InputLaw p.records d s) (outcome : Bool) :
+    s.origins = none ∧ s.live = false ∧ d.liveOnExit outcome s = outcome ∧
+      Typing.capture g d args i s outcome = some (if outcome then .live else .vacant) := by
+  obtain ⟨output,plain⟩ := Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp given).1
+  have noTake : Foreign.takesOwner rs (s.ty,s.methodMode) = false := by
+    cases h : s.methodMode <;> rw [h] at output <;> first | rfl | contradiction
+  have value : s.ty.isBorrowed = false := by simpa using plain
+  have checked_ := scoped_param ok table borrows arg
+  simp only [Foreign.checkScopedParam,table,noTake,given,Bool.true_and,Bool.false_eq_true,↓reduceIte] at checked_
+  split at checked_ <;> try contradiction
+  rename_i fresh
+  simp only [Proc.isFreshSuccessResult,Bool.and_eq_true,Bool.not_eq_true'] at fresh
+  obtain ⟨⟨vacant,yes⟩,no⟩ := fresh
+  have unrooted : s.origins = none := by
+    cases e : s.origins
+    · rfl
+    exact Bool.noConfusion (value.symm.trans (formal.bare (unscoped checked value) (by rw [e]; rfl)))
+  cases outcome <;> simp [Typing.capture,Typing.formalRoots,Typing.origins,unrooted,vacant,yes,no,value]
 
 theorem declared (decl : Check.checkDeclarations p locals mode = .ok rs) : Interfaces rs := by
   have layouts := Inline.declarations decl

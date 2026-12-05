@@ -69,6 +69,14 @@ fn print_page(port:ref<Printer>, page:word)
 
 fn print_number(job:ref<Print>) -> n:word = job.ticket.id
 
+interface PrintDesk
+  fn next(self:ref<Self>, edit image:Image) -> job:Print
+dynamic Desk = PrintDesk
+
+fn collect_print(desk:ref<Desk>, edit image:Image) -> n:word
+  using job := desk.next(edit image)?
+  return job.ticket.id
+
 fn save_image(edit store:slots<Image>, edit pixels:buffer<u32>)
   slots.reserve store 1 ?
   let empty:buffer<u32>

@@ -158,8 +158,8 @@ template<class State> struct parameter<const value_owner<State>&> {
   }
 };
 
-// Inputs consumed on both exits carry the declaring package's disposer.
-template<class Owner, auto Value> struct take_parameter {
+// Move the package disposer with the live value in either direction.
+template<class Owner, auto Value> struct owner_parameter {
   static constexpr size_t width = 1;
   static auto address(Owner& out) noexcept {
     if constexpr (std::is_same_v<Owner, slot_state>) return out.get();
@@ -175,12 +175,24 @@ template<class Owner, auto Value> struct take_parameter {
     state->drop = transfer.drop;
     return out;
   }
+  template<size_t I> static void write(auto& args, Owner& value) noexcept {
+    auto* from = address(value);
+    if constexpr (std::is_same_v<decltype(from), vv_buffer_state*>) {
+      auto* out = std::get<I>(args);
+      using Result = std::remove_pointer_t<decltype(out)>;
+      static_assert(std::is_same_v<Owner, typename Result::owner_type>,
+                    "host method and Vive owner types differ");
+      out->state = std::exchange(*from, {});
+    } else {
+      *operand_at<I, decltype(from)>(args) = std::exchange(*from, {});
+    }
+  }
 };
 
-template<class T> struct parameter<buffer<T>> : take_parameter<buffer<T>, &vv_buffer_state::buffer> {};
-template<class T> struct parameter<opaque_buffer<T>> : take_parameter<opaque_buffer<T>, &vv_buffer_state::buffer> {};
-template<> struct parameter<slot_state> : take_parameter<slot_state, &vv_slot_state::slots> {};
-template<class State> struct parameter<value_owner<State>> : take_parameter<value_owner<State>, &State::value> {};
+template<class T> struct parameter<buffer<T>> : owner_parameter<buffer<T>, &vv_buffer_state::buffer> {};
+template<class T> struct parameter<opaque_buffer<T>> : owner_parameter<opaque_buffer<T>, &vv_buffer_state::buffer> {};
+template<> struct parameter<slot_state> : owner_parameter<slot_state, &vv_slot_state::slots> {};
+template<class State> struct parameter<value_owner<State>> : owner_parameter<value_owner<State>, &State::value> {};
 
 template<class H> concept wrapped =
     std::is_lvalue_reference_v<H> && requires(H h) { handle_access::address(h); };

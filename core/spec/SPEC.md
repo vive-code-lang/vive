@@ -2013,8 +2013,23 @@ a by-value `vv_val_Print`. Keep the library loaded until the last owner
 is disposed. The package's other exports use the same element visibility
 and disposer.
 
+A host method can also return an owner of any of these types. Use the
+type itself as a success-only result. A returned `ref<T>@self` still
+borrows from the receiver. An owner result has no lender.
+
+A method returning an owner can refuse only with all its outputs vacant.
+It receives vacant staging slots in C. On either return the host hands
+over every initialized carrier. Before publishing any result, the
+caller checks that each owner is live, has the package disposer and
+that every handle loan is valid. An invalid result causes refusal.
+A nested fault takes precedence. Refusal and fault release staged
+owners in reverse order using their own disposers. A host must provide
+a valid value and matching disposer for every initialized carrier.
+An ordinary refusal keeps edits to existing inputs.
+
 [Store example](../design/packages.md#transfer-a-store-to-a-host-method)
 · [Mobile owner example](../design/packages.md#transfer-a-mobile-value-to-a-host-method)
+· [Return an owner](../design/packages.md#return-an-owner-from-a-host-method)
 · [Checked custody](../../proofs/lean/ViveProofs/Cost/NativeLayout/Slots.lean)
 
 `nativeC export-vtable FILE VIEW RECEIVER SYMBOL OUT_DIR` specializes the implementation and emits a C header and constant table. It requires C-representable state and fresh results only on success. Refusal or fault returns false without publishing results. Reachable indirect dispatch requires the declaring module's foreign grant. The host supplies matching state and table, keeps the library and memory live and honors the synchronous, non-escaping, non-unwinding contract. Reference cannot call a host table. [Plugin and host](../tests/integration/open_interface/README.md)

@@ -69,19 +69,39 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   let failed := fun (s : Slot) i =>
     if Foreign.isStore s.ty then s!"({loan i}.bound && {loan i}.bound->failed)"
     else s!"(!{loan i}.drop || ({loan i}.bound && !{loan i}.bound->drop))"
+  -- The host transfers each initialized result even if the table refuses.
+  -- On rejection use each carrier's own disposer, including a foreign one.
+  let fresh := outputs.filter fun (s,_) => shape s matches .ownerOut _
+  let carrier := fun (t : Ty) i => if t matches .buf _ then out i ++ ".state" else out i
+  let value := fun (t : Ty) i => carrier t i ++
+    match t with | .buf _ => ".buffer" | .slots _ => ".slots" | _ => ".value"
+  let discardOwners := fresh.reverse.map fun (s,i) =>
+    let x := carrier s.ty i
+    if Foreign.isStore s.ty then s!"    {HostABI.stateCarrier s.ty}_dispose(&{x});"
+    else s!"    if ({x}.drop) {x}.drop(&{x}.value);"
   -- A nested fault settled its stores. Settle the remaining actuals before
   -- reporting the fault, even if the provider returned ordinary success.
   let fault := match stores with
     | [] => []
-    | [(s,i)] => ["  if " ++ failed s i ++ " return -1;"]
+    | [(s,i)] => if fresh.isEmpty then ["  if " ++ failed s i ++ " return -1;"] else
+        ["  if " ++ failed s i ++ " {"] ++ discardOwners ++ ["    return -1;", "  }"]
     | _ =>
       let any := String.intercalate " || " (stores.map fun (s,i) => failed s i)
       let settle := stores.map fun (s,i) =>
         "    if (!" ++ failed s i ++ ") " ++ e.layout.drop s.ty ("*" ++ arg i)
-      ["  if (" ++ any ++ ") {"] ++ settle ++ ["    return -1;", "  }"]
+      ["  if (" ++ any ++ ") {"] ++ discardOwners ++ settle ++ ["    return -1;", "  }"]
   let temps := outputs.map fun (s, i) =>
     let count := if s.ty matches .slice _ then " size_t " ++ out i ++ "_len;" else ""
-    "  " ++ foreignObjectType (shape s) symbol i records ++ " " ++ out i ++ ";" ++ count
+    let parameter := shape s
+    let ty := foreignObjectType parameter symbol i records
+    let name := out i
+    let decl := "  " ++ ty ++ " " ++ name
+    match parameter with
+    | .ownerOut t =>
+      -- A vacant record has no readable fields. Avoid zeroing its whole payload.
+      if Foreign.isStore t then decl ++ " = VV_ZERO(" ++ ty ++ ");"
+      else decl ++ "; " ++ name ++ ".drop = NULL;"
+    | _ => decl ++ ";" ++ count
   let actual := fun ((s, i) : Slot × Nat) =>
     if i == 0 && indirect then [receiver ++ "->state"]
     else if i == 0 && !cb.arguments.isEmpty then cb.arguments
@@ -124,13 +144,22 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   let owned := handles.filterMap fun (t,_) => if Foreign.isStore t then none else some t
   let edited := stores.filterMap fun (s,_) => if Foreign.isStore s.ty then none else some s.ty
   let declarations := String.join ((owned ++ edited).eraseDups.map fun t => HostABI.Snapshot.state e.layout t true)
-  let admit := handles.map fun (t,i) =>
+  let badLoans := handles.map fun (t,i) =>
     let invalid := if Foreign.isStore t then HostABI.refusedState e.layout t (out i)
       else s!"{out i}->drop != {e.layout.dropName t}"
-    s!"    if (!{out i} || {invalid}) return false;"
+    s!"!{out i} || {invalid}"
+  let badOwners := fresh.map fun (s,i) =>
+    let x := carrier s.ty i
+    let retired := if Foreign.isStore s.ty then x ++ ".failed || " else ""
+    retired ++ s!"{x}.drop != {e.layout.dropName s.ty}"
+  let admit := if fresh.isEmpty then badLoans.map fun invalid => s!"    if ({invalid}) return false;" else []
+  let accept := if fresh.isEmpty then [] else
+    let invalid := String.intercalate " || " (badOwners ++ badLoans)
+    [s!"  if ({status} && ({invalid})) {status} = false;"]
   let copies := fun ok => (Foreign.exitWrites e.proc.decl outputs ok).flatMap fun (s, i) =>
     match shape s with
     | .objectOut (.slice _) => [s!"    {arg i}->data = {out i}; {arg i}->len = {out i}_len;"]
+    | .ownerOut t => [s!"    *{arg i} = {value t i};"]
     | .objectOut (.ref t) =>
       let address := if Foreign.isStore t then HostABI.storageAddress t (out i)
         else if owned.contains t then "&" ++ out i ++ "->value" else out i
@@ -143,7 +172,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
      (if e.fpEnvironment then ["  vv_ieee_control " ++ stem ++ "env = vv_ieee_save();"] else []) ++
      cb.setup ++ loans ++ transfers ++ call ++
      (if e.fpEnvironment then ["  vv_ieee_restore(" ++ stem ++ "env);"] else []) ++
-     cb.fault ++ fault ++ ["  if (" ++ status ++ ") {"] ++ admit ++ copies true ++ ["  } else {"] ++
-     copies false ++ ["  }", "  return " ++ status ++ ";", "}"])
+     cb.fault ++ fault ++ accept ++ ["  if (" ++ status ++ ") {"] ++ admit ++ copies true ++ ["  } else {"] ++
+     discardOwners ++ copies false ++ ["  }", "  return " ++ status ++ ";", "}"])
 
 end Vive.Core.Native

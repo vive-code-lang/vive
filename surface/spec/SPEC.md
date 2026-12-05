@@ -3293,8 +3293,23 @@ The C++ adapter passes a move-only owner by value. In C, move the value
 and its disposer out of the transfer or dispose of it before returning.
 Keep the library loaded until the last owner is disposed.
 
+A host method can also return an owner of any of these types. Use the
+type itself as a success-only result. A returned `ref<T>@self` still
+borrows from the receiver. An owner result has no lender.
+
+A method returning an owner can refuse only with all its outputs vacant.
+It receives vacant staging slots in C. On either return the host hands
+over every initialized carrier. Before publishing any result, the
+caller checks that each owner is live, has the package disposer and
+that every handle loan is valid. An invalid result causes refusal.
+A nested fault takes precedence. Refusal and fault release staged
+owners in reverse order using their own disposers. A host must provide
+a valid value and matching disposer for every initialized carrier.
+An ordinary refusal keeps edits to existing inputs.
+
 [Store example](../../core/design/packages.md#transfer-a-store-to-a-host-method)
 · [Mobile owner example](../../core/design/packages.md#transfer-a-mobile-value-to-a-host-method)
+· [Return an owner](../../core/design/packages.md#return-an-owner-from-a-host-method)
 · [Checked custody](../../proofs/lean/ViveProofs/Cost/NativeLayout/Slots.lean)
 
 An indented declaration can start with `dynamic Name = Interface<Type>` and optionally `private` before `dynamic`. The header alone declares an open host table. Indented rows of `Tag:Type` alternatives describe a closed variant. A comma or semicolon separates alternatives on one row, and a physical row boundary separates consecutive rows. Only the final row permits a trailing delimiter. An empty braced list also declares an open table. [Indented interface grammar](../../proofs/lean/ViveProofs/Parser/Frames/Indented.lean)

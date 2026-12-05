@@ -234,6 +234,10 @@ trailing outputs, `void` means success and `bool` is the status.
 Earlier edits remain visible on refusal. Exact ABI types matter.
 Use `uint64_t` for a Vive word and `size_t` for a span length.
 
+A returned [move-only owner](../../../design/packages.md#return-an-owner-from-a-host-method)
+transfers the value and its disposer together. Use a reference result
+to lend the value from the receiver instead.
+
 If the host method can throw, call
 `vive::borrowed::dispatch<&Reader::read>(reader, args...)` from the
 host's existing C callback. Catch exceptions before returning to

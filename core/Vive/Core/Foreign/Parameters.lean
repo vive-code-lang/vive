@@ -23,7 +23,7 @@ inductive Param where
   | objectRef (ty : Ty) | objectSlice (ty : Ty)
   | recordOut (fields : List String)
   | callback (slots : MethodSlots)
-  | objectEdit (ty : Ty) | objectView (ty : Ty) | ownerIn (ty : Ty)
+  | objectEdit (ty : Ty) | objectView (ty : Ty) | ownerIn (ty : Ty) | ownerOut (ty : Ty)
   deriving BEq, Repr
 
 def Param.objectType? : Param → Option Ty
@@ -60,6 +60,10 @@ def receiverLoan? : Ty × MethodMode → Option Ty
 
 def isStore (ty : Ty) := ty matches .slots _ | .buf _
 
+/-- The table sees the element type when custody of the store changes. -/
+def transferStore? (slot : Ty × MethodMode) : Option Ty :=
+  if slot.2 != .edit && isStore slot.1 then some slot.1 else none
+
 def receiverStore? : Ty × MethodMode → Option Ty
   | (.ref t, .output) => if isStore t then some t else none
   | _ => none
@@ -74,13 +78,14 @@ def privateObject (records : List Record) : Ty → Bool
 /-- The concrete table may own an aggregate directly or lend it to a caller. -/
 def privateCarrier? (records : List Record) : Ty × MethodMode → Option Ty
   | (t@(.named ..), .input) | (t@(.array ..), .input)
+  | (t@(.named ..), .output) | (t@(.array ..), .output)
   | (t@(.named ..), .edit) => if privateObject records t then some t else none
   | (.ref t, .output) =>
     if (t matches .named .. | .array ..) && privateObject records t then some t else none
   | _ => none
 
 def receiverHandle? (records : List Record) (slot : Ty × MethodMode) : Option Ty :=
-  if slot.2 == .output then receiverStore? slot <|> privateCarrier? records slot else none
+  if (receiverLoan? slot).isSome then receiverStore? slot <|> privateCarrier? records slot else none
 
 def firstOwnerEdit? (records : List Record) (leaf : NativeLeaf) (args : List Slot) : Option Nat :=
   if leaf matches .indirect _ then
@@ -94,11 +99,13 @@ def editsOwner (records : List Record) (s : Slot) : Bool :=
 /-- An open table needs the same disposer as a host entry for each transferred
     owner or private loan. An edited store already carries its own disposer. -/
 private def hostOwner? (records : List Record) (slot : Ty × MethodMode) : Option Ty :=
-  if slot.2 == .input && isStore slot.1 then some slot.1
-  else receiverStore? slot <|> privateCarrier? records slot
+  transferStore? slot <|> receiverStore? slot <|> privateCarrier? records slot
 
 def takesOwner (records : List Record) (slot : Ty × MethodMode) : Bool :=
   slot.2 == .input && (hostOwner? records slot).isSome
+
+def givesOwner (records : List Record) (slot : Ty × MethodMode) : Bool :=
+  slot.2 == .output && !slot.1.isBorrowed && (hostOwner? records slot).isSome
 
 def hostOwners (records : List Record) (d : Proc) : List Ty :=
   if d.nativeLeaf matches some (.indirect _) then
@@ -111,9 +118,11 @@ def methodParam : Ty × MethodMode → Param
   | (ty, .output) => if ty == .word then .wordOut else .objectOut ty
   | (ty, .input) => param {name := "", ty, live := true}
 
-/-- Only an open table can take custody of an owner. -/
+/-- Only an open table can transfer these owners. -/
 def tableParam (records : List Record) (slot : Ty × MethodMode) : Param :=
-  if takesOwner records slot then .ownerIn slot.1 else methodParam slot
+  if takesOwner records slot then .ownerIn slot.1
+  else if givesOwner records slot then .ownerOut slot.1
+  else methodParam slot
 
 def Param.objectTypes : Param → List Ty
   | .callback slots => slots.filterMap (fun s => (methodParam s).objectType?)

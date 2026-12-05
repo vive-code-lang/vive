@@ -17,8 +17,7 @@ def concreteFields (p : Checked) (t : Ty) : Result (List Field) := do
 /-- An edited or borrowed store is opaque to its table. A transfer
     brings the element type and its disposer into the linked package. -/
 def methodLayout? (slot : Ty × MethodMode) : Option Ty :=
-  if (slot.1.referent matches .slots _ | .buf _) && !(slot.2 == .input && Foreign.isStore slot.1)
-    then none else some slot.1
+  if Foreign.isStore slot.1.referent then Foreign.transferStore? slot else some slot.1
 
 def typeDependencies (p : Checked) (t : Ty) : Result (List Ty) := do
   match t with

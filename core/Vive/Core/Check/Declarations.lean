@@ -194,7 +194,7 @@ def Check.checkLocal (p : Program) (concreteImage : Bool) (d : Proc) : Result Un
   d.slots.forM fun s => atSource (s.location.getD d.location) (checkSlotType p d.params s.ty)
 
 def Check.methodSlot (p : Program) (records : List Record) (member : String) (ty : Ty) (mode : MethodMode) : Result Unit := do
-  if (mode != .output && Foreign.isStore ty) || (Foreign.receiverStore? (ty,mode)).isSome then
+  if Foreign.isStore ty || (Foreign.receiverStore? (ty,mode)).isSome then
     let store := ty.referent
     validTy p [] false store
     unless (store.dropParams records).isSome do throw s!"'{member}': open stores require disposable residents"

@@ -26,6 +26,7 @@ private def rustInterface (records : List Record) (t : Ty) (methods : List (Stri
       | .objectOut (.ref e) => ["*mut *const " ++ if (Foreign.receiverHandle? records slot).isSome then "core::ffi::c_void" else rustType e]
       | .objectView e => ["*mut " ++ rustType e,"usize"]
       | .ownerIn _ => [transfer]
+      | .ownerOut _ => ["*mut core::ffi::c_void"]
       | .objectEdit t => ["*mut " ++ if Foreign.isStore t || Foreign.privateObject records t then "core::ffi::c_void" else rustType t]
       | .objectOut _ | .wordOut => ["*mut " ++ rustType slot.1]
       | _ => [rustType slot.1]

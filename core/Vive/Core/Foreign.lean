@@ -70,6 +70,9 @@ def checkScopedParam (d : Proc) (records : List Record) (s : Slot) : Result Unit
   if (d.nativeLeaf matches some (.indirect _)) && takesOwner records (s.ty,s.methodMode) then
     unless consumed d s do
       throw s!"'{s.name}': use take to transfer storage on both exits or edit to lend it"
+  else if (d.nativeLeaf matches some (.indirect _)) && givesOwner records (s.ty,s.methodMode) then
+    unless d.isFreshSuccessResult s do
+      throw s!"'{s.name}': an open owner result must be fresh on success only"
   else if (d.nativeLeaf matches some (.indirect _)) && (receiverLoan? (s.ty,s.methodMode)).isSome then
     unless d.isFreshSuccessResult s && s.exactRoot? == d.args.head?.map (·.name) do
       throw s!"'{s.name}': an open loan result must borrow the receiver on success only"
@@ -223,9 +226,9 @@ def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) 
         d.firstOwnerEdit? == firstOwnerEdit? records (.indirect member) d.args &&
         r.vtable.lookup member == some (args.map fun s => (s.ty,s.methodMode)) do
       throw s!"provider does not match interface slot '{n}.{member}'"
-    if args.any (fun s => (receiverHandle? records (s.ty, s.methodMode)).isSome) &&
-        args.any (fun s => !s.live && d.liveOnExit false s) then
-      throw "a method lending a store must be able to refuse without publishing results"
+    if args.any (fun s => (receiverHandle? records (s.ty,s.methodMode)).isSome ||
+          givesOwner records (s.ty,s.methodMode)) && args.any (fun s => !s.live && d.liveOnExit false s) then
+      throw "a method returning a handle must be able to refuse without publishing results"
     return
   checkTransfers d
   unless isCSymbol symbol do

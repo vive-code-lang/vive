@@ -432,8 +432,25 @@ static void check_print() {
     assert(vive_print_page(&port, 0) && released[0] == 1);
     assert(!(vive_print_page)(&port, 1) && !released[1]);
     assert(!vive_print_page(&port, 2) && released[2] == 1);
-    saved.reset();
-    assert(released[1] == 1);
+
+    vv_val_Image image;
+    assert(v::vive_new_image(image));
+    bool fault = false;
+    auto next = [&](vv_loan_Image* loan) noexcept {
+        if (fault)
+            assert(!v::with_loan(image, loan, [](auto row) { return v::vive_resize_image(row, 0); }));
+        return std::move(saved);
+    };
+    const auto desk = v::callback<vv_obj_Desk>(next);
+    uint64_t number = 0;
+    assert(v::vive_collect_print(&desk, image, &number) && number == 1 && released[1] == 1);
+    // A moved-from owner cannot satisfy a second request.
+    assert(!v::vive_collect_print(&desk, image, &number) && released[1] == 1);
+    assert(!vive_print_page(&port, 1));
+    fault = true;
+    number = 99;
+    assert(!v::vive_collect_print(&desk, image, &number) && number == 99 && released[1] == 2);
+    assert(!v::vive_resize_image(image, 1));
 }
 
 static void check_spread() {
