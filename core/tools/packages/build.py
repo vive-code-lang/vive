@@ -154,23 +154,41 @@ def local_entry(member):
                 localBodies=True, callSite=False, boundCall=False, headerInline=False, entryRanges=[])
 
 
-def local_workers(root, images, selectors):
-    """Resolve file#procedure in the root package without publishing a host binding."""
-    if not selectors:
-        return []
+def placement(root, images, local):
+    """Resolve file and worker boundaries against this build's physical sources."""
+    shared = {key for key in root.separate if "#" in key}
+    sources = {root.identity + "/" + path: [] for path in root.separate if "#" not in path}
+    selectors = local | shared
+    if not selectors and not sources:
+        return [], {}
     found = {}
     for member in images.header(root)["members"]:
         sig = member["signature"]
+        if sig["origin"] in sources:
+            sources[sig["origin"]].append(sig["name"])
+        if not selectors:
+            continue
         path = sig["origin"].removeprefix(root.identity + "/")
         key = path + "#" + (sig["sourceName"] or sig["name"])
         if key not in selectors:
             continue
         if key in found or sig["params"] or sig["isMethod"] or sig["nativeLeaf"]:
-            raise ValueError(f"{root.path}: native.local needs one concrete procedure for {key}")
+            raise ValueError(f"{root.path}: native placement needs one concrete procedure for {key}")
         found[key] = local_entry(member)
     if missing := selectors - found.keys():
-        raise ValueError(f"{root.path}: unknown native.local worker {min(missing)}")
-    return [found[key] for key in sorted(found)]
+        key = min(missing)
+        option = "separate" if key in shared else "local"
+        raise ValueError(f"{root.path}: unknown native.{option} worker {key}")
+    for origin, names in sources.items():
+        if not names:
+            raise ValueError(f"{root.path}: unknown native.separate source {origin}")
+        names.sort()
+    # The planner sees rebased worker symbols. The cache also needs the
+    # corresponding logical name if a body moves between source files.
+    for key in sorted(shared):
+        worker = found[key]
+        sources[worker["symbol"]] = [worker["name"]]
+    return [found[key] for key in sorted(found)], sources
 
 
 def archive_relocations(packages, images, installed):
@@ -283,20 +301,9 @@ def build(args, packages, store, work, compiler, compiler_id):
                 "requires_default_fp": sorted(n for n, m in public.items() if m["abi"]["fp"]),
                 "optimization": {n: m["effects"] for n, m in public.items()}}, None
     entries = {args.program: "vive_program"} if args.program else root.exports
-    # A logical member can move between physical sources without changing its ABI.
-    separate = {root.identity + "/" + path: [] for path in root.separate}
-    if separate:
-        for member in images.header(root)["members"]:
-            sig = member["signature"]
-            if sig["origin"] in separate:
-                separate[sig["origin"]].append(sig["name"])
-        for origin, names in separate.items():
-            if not names:
-                raise ValueError(f"{root.path}: unknown native.separate source {origin}")
-            names.sort()
     workers = {key for key in root.local if "#" in key}
     local = set(root.local) - workers
-    worker_roots = [] if args.program or args.action == "pack" else local_workers(root, images, workers)
+    worker_roots, separate = placement(root, images, set() if args.program or args.action == "pack" else workers)
     worker_roots.extend(archive_relocations(packages, images, installed))
     inline = set(root.inline)
     call_sites = set(root.call_sites)

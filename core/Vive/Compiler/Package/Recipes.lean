@@ -58,9 +58,11 @@ structure RecipeOptions where
   debugDirs? : Option (List (String × String))
   separate : Std.HashSet String := {}
 
-/-- Keep a source with its own compilation settings out of other source files. -/
+/-- A worker boundary applies within a file too. File boundaries alone
+    still allow imports between members of that file. -/
 def RecipeOptions.external (o : RecipeOptions) (origin : String) (callee : CheckedProc) :=
-  !o.separate.isEmpty && callee.decl.origin != origin && o.separate.contains callee.decl.origin
+  !o.separate.isEmpty && (o.separate.contains callee.decl.name ||
+    (callee.decl.origin != origin && o.separate.contains callee.decl.origin))
 
 def RecipeOptions.inlineCalls (options : RecipeOptions) := options.optimize && options.debugDirs?.isNone
 

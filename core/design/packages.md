@@ -563,6 +563,22 @@ local export. No C entry is added. Leave the dispatcher out of `local` to
 avoid requesting another copy of both paths in its unit. As with other
 workers, the usual small-body optimizations can still apply at call sites.
 
+To share one implementation between two local callers, select the
+worker in `separate`. Both callers keep their other local imports.
+
+```toml
+[native]
+local = ["vive_read", "vive_scan"]
+separate = ["read.vive#decode"]
+```
+
+Like a `local` worker selector, this gives the reachable `decode` worker
+its own unit and lets it import its callees. Calls to it from other
+generated C units stay external, even from the same source file. This
+can save code space and isolate rebuilds at the cost of a call. It does
+not add a C export. Both forms of `separate` leave header inlining to
+the `inline` policy.
+
 ### Inline an export in a C or C++ caller
 
 Select the public C symbols in the package manifest.
