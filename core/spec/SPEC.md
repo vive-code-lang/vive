@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.379 / contract 392.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `d2581eed1ec7e9eecc5f09b7ef38cc3b4da25eba`.
+> **Paired edition 0.1-draft.380 / contract 393.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `d2581eed1ec7e9eecc5f09b7ef38cc3b4da25eba`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -1845,6 +1845,13 @@ for an empty range. Writes completed before refusal persist.
 Direct typed access by a host requires a live object of the declared
 type at each address. These promises also apply to calls through
 a table from an inline export.
+
+The generated C header defines `VV_METHODS_<descriptor>(visitor, context)`
+for each open table. Use the descriptor's C type name in the macro name.
+It expands to comma-separated calls of `visitor(context, method)` in
+table order. The [binding example](../../core/tests/integration/open_interface/README.md#bind-methods-by-name)
+uses the list to select the host methods. The host still supplies
+their implementations and the state pointer.
 
 A host method can borrow an existing store with `edit state:slots<T>`.
 Its residents must be disposable. The callback receives a

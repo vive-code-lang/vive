@@ -9,7 +9,7 @@ namespace Vive.Core.Native
 /-- Share exact declarations between the translation unit and its C header.
     Field indices are the native worker's names. C clients also get stable
     source member names under the field_ prefix. -/
-def objectDeclaration (p : Checked) (l : Layout) (t : Ty) : Result String := do
+def objectDeclaration (p : Checked) (l : Layout) (t : Ty) (header := false) : Result String := do
   let name := l.ctype t
   let public_ := l.isPublicObject t
   let render (f : C.Objects.Declarations.Form) := f.declaration name public_
@@ -17,7 +17,7 @@ def objectDeclaration (p : Checked) (l : Layout) (t : Ty) : Result String := do
     | .array n e => pure (render (.array (l.ctype e) n))
     | .named n args => do
       let some r := p.records.find? (·.name == n) | throw s!"unknown product {n}"
-      if !r.vtable.isEmpty then return interfaceDeclaration name r.vtable
+      if !r.vtable.isEmpty then return interfaceDeclaration name r.vtable header
       let fields : List C.Objects.Declarations.Field := (r.fieldsAt args).map fun f =>
         ⟨l.ctype f.ty, "field_" ++ Naming.exposed f.name⟩
       pure (render (.record (r.alignment.getD 1) fields))

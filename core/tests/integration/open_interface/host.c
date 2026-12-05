@@ -15,7 +15,10 @@ int main(int argc, char **argv) {
 
     const vive_scale_state left = {.field_factor = 14};
     const vive_scale_state right = {.field_factor = 7};
-    const vive_scale_view a = {&left, table}, b = {&right, table};
+#define METHOD_FROM(reader, name) (reader)->call_##name
+    const vive_scale_type other = {VV_METHODS_vv_obj_module_7_decoder_Decoder(METHOD_FROM, table)};
+#undef METHOD_FROM
+    const vive_scale_view a = {&left, table}, b = {&right, &other};
     const uint8_t data[] = {19, 25, 0};
     uint64_t out = 0;
     assert(vive_run(&a, data, sizeof data, &out) && out == 42);

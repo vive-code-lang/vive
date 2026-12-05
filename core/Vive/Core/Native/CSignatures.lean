@@ -1,4 +1,5 @@
 import Vive.Identifier
+import Vive.Identifier.Fresh
 import Vive.Core.Foreign.Parameters
 import Vive.Core.CLayout.Types
 
@@ -66,7 +67,17 @@ def interfaceKey (name : String) (methods : List (String × MethodSlots)) :=
 
 def recordGuard (tag : String) (fields : List String) := "VV_DEFINED_" ++ Identifier.sequence (tag :: fields)
 
-def interfaceDeclaration (name : String) (methods : List (String × MethodSlots)) : String :=
+/-- A host chooses how to bind each name. Keep the two macro parameters
+    distinct from every method token, including names such as VV_HOST. -/
+private def methodList (name : String) (methods : List (String × MethodSlots)) : String :=
+  let names := Std.HashMap.ofList methods
+  let visit := Identifier.fresh names 'X' "VV_VISIT"
+  let host := Identifier.fresh names 'X' "VV_HOST"
+  let entries := methods.map fun (member, _) => s!"{visit}({host}, {member})"
+  s!"#define VV_METHODS_{name}({visit}, {host}) " ++ String.intercalate ", " entries
+
+def interfaceDeclaration (name : String) (methods : List (String × MethodSlots))
+    (header : Bool) : String :=
   let table := name ++ "_vtable"
   let fields := methods.map fun (member,slots) =>
     "  " ++ functionPointer (slots.map Foreign.methodParam) ("call_" ++ member) "const void *" ++ ";"
@@ -77,7 +88,8 @@ def interfaceDeclaration (name : String) (methods : List (String × MethodSlots)
   String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_] ++
     (if loan then ["struct vv_slot_loan;"] else []) ++ ["typedef struct {"] ++ fields ++
     ["} " ++ table ++ ";", "typedef struct {", "  const void *state;", "  const " ++ table ++ " *vtable;",
-     "} " ++ name ++ ";", "#endif"]
+     "} " ++ name ++ ";", "#endif"] ++
+    (if header then [methodList name methods] else [])
 
 private def foreignParams (symbol : String) (params : List Foreign.Param) : String :=
   HostABI.cParameters (params.zipIdx.flatMap fun (p,i) =>

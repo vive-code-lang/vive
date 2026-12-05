@@ -52,6 +52,26 @@ bool ok = vive_run(&reader, (const uint8_t *)"abc", 3, &result);
 
 Include `vive_run.abi.h` and `vive_scale.abi.h` at file scope. For a dynamically loaded plugin, the [client](host.c) constructs the view with the table returned by `dlsym`.
 
+## Bind methods by name
+
+The generated header lists methods in the same order as the table. Use
+`VV_METHODS_` followed by the descriptor's C type name. Pass a macro
+that accepts a context and a method name. For example, a C++ adapter
+that accepts a list of member pointers can use
+
+```cpp
+#define MEMBER(Host, name) &Host::name
+#define PORT(Type, Host) Type, VV_METHODS_##Type(MEMBER, Host)
+auto reader = calls.bind<PORT(vv_obj_module_7_decoder_Decoder, Reader)>();
+```
+
+Here `calls.bind` belongs to the host. It must adapt the member
+pointers to the C signatures, keep the receiver live and handle
+exceptions. The generated list supplies `active`, `weight`, `scale`
+and `accumulate` in order. If a method is overloaded or has a different
+name, the host can supply an explicit mapping. The [C client](host.c)
+uses the same list to select typed callbacks from a loaded plugin.
+
 ## Keep a known host method visible to the optimizer
 
 If a C++ host implements a reader with no changing state, make its

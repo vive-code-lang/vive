@@ -4,6 +4,15 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 380 / contract 393 — bind open host methods by name
+
+[VC-013 in Core](../../core/spec/SPEC.md#vc-013) and
+[Surface](../../surface/spec/SPEC.md#vc-013) now expose the ordered
+method names of an open interface in its C header. A host can
+[derive a table or argument list](../../core/tests/integration/open_interface/README.md#bind-methods-by-name)
+from the checked declaration. Existing ABI layouts, call behavior
+and explicit host bindings stay valid.
+
 ## Draft 379 / contract 392 — lend inline records and arrays to typed workers
 
 [VC-005 in Core](../../core/spec/SPEC.md#vc-005) and
