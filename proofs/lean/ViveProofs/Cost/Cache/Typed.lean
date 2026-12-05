@@ -80,13 +80,6 @@ private theorem hit (got : findDecl? ds Proc.name n = some d) : d ∈ ds ∧ d.n
   rw [findDecl?_eq] at got
   exact ⟨List.mem_of_find?_eq_some got,by simpa using List.find?_some got⟩
 
-private theorem requested_name (ctx : Context a) (ne : n ≠ "") (m : String) (same : (entry a m).1.name = n) : m = n := by
-  change a.callees[m]!.name = n at same
-  rw [ctx.names] at same
-  cases e : findDecl? a.program.procs Proc.name m <;> rw [e] at same
-  · exact (ne same.symm).elim
-  · exact (hit e).2.symm.trans same
-
 private theorem callee (left : Context a) (right : Context b) (ne : n ≠ "") (h : entry a n = entry b n) :
     (Check.findProc a.program n).map Reads.frame = (Check.findProc b.program n).map Reads.frame := by
   have same : header a.callees[n]! = header b.callees[n]! := congrArg Prod.fst h
@@ -116,7 +109,7 @@ theorem Frame.typed (left : Context a) (right : Context b) (named : Named x.code
     rintro rfl
     exact named _ mem eq
   have pair (ins) (mem : ins ∈ x.code) n (eq : Reads.target ins = some n) : entry a n = entry b n :=
-    requested (requested_name left (called _ mem _ eq)) code (congrArg Inputs.calls same) mem eq
+    requested code (congrArg Inputs.calls same) mem eq
   refine ⟨input,code,records,fun ins mem n eq => callee left right (called _ mem _ eq) (pair _ mem _ eq),?_⟩
   have claims := congrArg Inputs.preserved same
   rw [demand_eq _ old,demand_eq _ new,←code] at claims

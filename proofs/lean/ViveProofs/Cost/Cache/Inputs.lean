@@ -13,14 +13,15 @@ open Diagnostics.Cache (key)
 
 def entry (c : Bodies) (n : String) := (header c.callees[n]!,c.withoutErr.contains n)
 
-private abbrev Calls := List (Proc × Bool)
-
-private def includeCall (c : Bodies) (calls : Calls) (ins : Instr) :=
+private def includeCall (names : List String) (ins : Instr) :=
   match Reads.target ins with
-  | some n => if calls.any (·.1.name == n) then calls else entry c n :: calls
-  | none => calls
+  | some n => if n ∈ names then names else n :: names
+  | none => names
 
-private abbrev Acc := MProd Calls (List Ty)
+private abbrev Acc := MProd (Std.HashSet String) (MProd (List (Proc × Bool)) (List Ty))
+
+private def Collected (c : Bodies) (acc : Acc) (names : List String) :=
+  (∀ n, acc.1.contains n ↔ n ∈ names) ∧ acc.2.1 = names.map (entry c)
 
 private def indices (i n : Nat) : Std.Range := ⟨i,n,1,Nat.zero_lt_one⟩
 
@@ -29,92 +30,72 @@ private theorem next_index (lt : i < n) :
   simp [indices,Stream.next?,lt]
 
 private theorem projectLoop {f : Instr → MProd Std.Range Acc → Id (ForInStep (MProd Std.Range Acc))}
-    (step : ∀ ins i, i < n → ∀ acc, ∃ next, f ins ⟨indices i n,acc⟩ = .yield ⟨indices (i+1) n,next⟩ ∧
-      next.1 = includeCall c acc.1 ins)
-    (args : List Instr) (acc : Acc) (enough : i + args.length = n) :
-    (forIn args ⟨indices i n,acc⟩ f).run.2.1 = args.foldl (includeCall c) acc.1 := by
-  induction args generalizing i acc with
-  | nil => rfl
+    (step : ∀ ins i, i < n → ∀ acc names, Collected c acc names →
+      ∃ next, f ins ⟨indices i n,acc⟩ = .yield ⟨indices (i+1) n,next⟩ ∧
+        Collected c next (includeCall names ins))
+    (args : List Instr) (acc : Acc) (inv : Collected c acc names) (enough : i + args.length = n) :
+    (forIn args ⟨indices i n,acc⟩ f).run.2.2.1 = (args.foldl includeCall names).map (entry c) := by
+  induction args generalizing i acc names with
+  | nil => exact inv.2
   | cons ins rest ih =>
     simp only [List.length_cons] at enough
-    obtain ⟨a,e,v⟩ := step ins i (by omega) acc
-    rw [List.forIn_cons,e,List.foldl_cons,←v]
-    exact ih a (by omega)
+    obtain ⟨a,e,v⟩ := step ins i (by omega) acc names inv
+    rw [List.forIn_cons,e,List.foldl_cons]
+    exact ih a v (by omega)
 
 theorem calls_listed (c : Bodies) (b : Body) :
-    (key c b).calls = b.code.toList.foldl (includeCall c) [] := by
+    (key c b).calls = (b.code.toList.foldl includeCall []).map (entry c) := by
   simp [key,inputs,Id.run,-List.map_append,-Array.foldl_toList]
   rw [←Array.forIn_toList]
   apply projectLoop (c := c) (i := 0) (n := b.code.size) (args := b.code.toList)
-    (acc := ⟨[],(b.decl.slots ++ b.scope.slots).map (·.ty)⟩) (enough := by simp)
-  intro ins i lt acc
+    (acc := ⟨{},[],(b.decl.slots ++ b.scope.slots).map (·.ty)⟩)
+    (names := []) (inv := by simp [Collected]) (enough := by simp)
+  intro ins i lt acc names inv
   simp only [next_index lt]
   split
-  · split <;> exact ⟨_,rfl,by simp [includeCall,Reads.target,Reads.name,entry, *]⟩
-  · have skip : includeCall c acc.1 ins = acc.1 := by
+  · split
+    · rename_i h
+      exact ⟨_,rfl,by simpa [includeCall,Reads.target,Reads.name,(inv.1 _).mp h] using inv⟩
+    · rename_i h
+      have absent := mt (inv.1 _).mpr h
+      refine ⟨_,rfl,?_⟩
+      simp only [includeCall,Reads.target,Reads.name,if_neg absent,Collected,List.map_cons]
+      refine ⟨?_, by rw [inv.2]; rfl⟩
+      intro m
+      simp only [Std.HashSet.contains_insert,inv.1,List.mem_cons,Bool.or_eq_true,beq_iff_eq]
+      rw [eq_comm (a := m)]
+  · have skip : includeCall names ins = names := by
       cases ins <;> try rfl
       case step op y n bad => cases op <;> first | rfl | exact False.elim (bad _ _ _ _ _ _ rfl)
     rw [skip]
-    repeat' first | exact ⟨_,rfl,rfl⟩ | split
+    repeat' first | exact ⟨_,rfl,inv⟩ | split
 
 def Aligned (c : Bodies) (code : Array Instr) :=
   ∀ ins ∈ code, ∀ n, Reads.target ins = some n → (c.callees[n]!).name = n
 
-private theorem includes (mem : x ∈ xs) : x ∈ includeCall c xs ins := by
-  unfold includeCall
-  split <;> try exact mem
-  split <;> first | exact mem | exact List.mem_cons_of_mem _ mem
-
-private def RequestedBy (c : Bodies) (items : List Instr) (x : Proc × Bool) :=
-  ∃ ins ∈ items, ∃ n, Reads.target ins = some n ∧ x = entry c n
-
-private theorem gathered (items : List Instr) (xs : Calls) (hit : x ∈ items.foldl (includeCall c) xs) :
-    x ∈ xs ∨ RequestedBy c items x := by
+private theorem collected_names (items : List Instr) (xs : List String) :
+    n ∈ items.foldl includeCall xs ↔ n ∈ xs ∨ ∃ ins ∈ items, Reads.target ins = some n := by
   induction items generalizing xs with
-  | nil => exact .inl hit
+  | nil => simp
   | cons i rest ih =>
-    rcases ih _ hit with first | ⟨src,m,n,req,eq⟩
-    · unfold includeCall at first
-      split at first <;> try exact .inl first
-      rename_i n h
-      split at first <;> try exact .inl first
-      rcases List.mem_cons.mp first with own|old
-      · exact .inr ⟨i,.head _,n,h,own⟩
-      · exact .inl old
-    · exact .inr ⟨src,List.mem_cons_of_mem _ m,n,req,eq⟩
+    rw [List.foldl_cons,ih]
+    simp only [List.mem_cons,exists_eq_or_imp]
+    cases h : Reads.target i with
+    | none => simp [includeCall,h]
+    | some m => by_cases eq : n = m <;> by_cases mem : m ∈ xs <;> simp [includeCall,h,eq,mem,eq_comm]
 
 theorem origin_call (hit : x ∈ (key c b).calls) :
     ∃ ins ∈ b.code, ∃ name, Reads.target ins = some name ∧ x = entry c name := by
   rw [calls_listed] at hit
-  obtain ⟨ins,seen,rest⟩ := (gathered _ _ hit).resolve_left (by simp)
-  exact ⟨ins,Array.mem_toList_iff.mp seen,rest⟩
-
-private def FoundName (n : String) (xs : Calls) := ∃ x ∈ xs, x.1.name = n
-
-private theorem visited (items : List Instr) (name : (entry c n).1.name = n)
-    (pending : FoundName n xs ∨ ∃ ins ∈ items, Reads.target ins = some n) :
-    FoundName n (items.foldl (includeCall c) xs) := by
-  induction items generalizing xs with
-  | nil => simpa using pending
-  | cons i rest ih =>
-    apply ih
-    rcases pending with ⟨x,m,eq⟩ | ⟨v,pos,chosen⟩
-    · exact .inl ⟨x,includes m,eq⟩
-    rcases List.mem_cons.mp pos with h|mem
-    · subst v
-      left
-      simp only [includeCall,chosen]
-      split
-      · rename_i exists_
-        obtain ⟨x,seen,eq⟩ := List.any_eq_true.mp exists_
-        exact ⟨x,seen,eq_of_beq eq⟩
-      · exact ⟨_,.head _,name⟩
-    · exact .inr ⟨v,mem,chosen⟩
+  obtain ⟨n,m,eq⟩ := List.mem_map.mp hit
+  obtain ⟨ins,seen,req⟩ := ((collected_names _ _).mp m).resolve_left (by simp)
+  exact ⟨ins,Array.mem_toList_iff.mp seen,n,req,eq.symm⟩
 
 theorem visited_call (site : ins ∈ b.code) (hit : Reads.target ins = some n)
     (name : (entry c n).1.name = n) : ∃ x ∈ (key c b).calls, x.1.name = n := by
   rw [calls_listed]
-  exact visited _ name (.inr ⟨ins,Array.mem_toList_iff.mpr site,hit⟩)
+  have seen := (collected_names _ []).mpr (.inr ⟨ins,Array.mem_toList_iff.mpr site,hit⟩)
+  exact ⟨entry c n,List.mem_map_of_mem seen,name⟩
 
 private theorem installed (h : Aligned c b.code) (mem : x ∈ (key c b).calls) : x = entry c x.1.name := by
   obtain ⟨i,here,n,req,rfl⟩ := origin_call mem
@@ -140,70 +121,14 @@ theorem same_call (left : Aligned a x.code) (right : Aligned b y.code)
   rw [name] at src
   exact src
 
-private theorem suffix (items : List Instr) (acc : Calls) :
-    ∃ s, items.foldl (includeCall c) acc = s ++ acc := by
-  induction items generalizing acc with
-  | nil => exact ⟨[],rfl⟩
-  | cons i rest ih =>
-    rw [List.foldl_cons]
-    obtain ⟨s,e⟩ := ih (includeCall c acc i)
-    rw [e]
-    unfold includeCall
-    split <;> try exact ⟨s,rfl⟩
-    rename_i n _
-    split
-    · exact ⟨s,rfl⟩
-    · exact ⟨s ++ [entry c n],by simp⟩
-
-private theorem previous (items : List Instr) (h : items.foldl (includeCall a) x = items.foldl (includeCall b) y)
-    (len : x.length = y.length) : x = y := by
-  obtain ⟨s,e⟩ := suffix (c := a) items x
-  obtain ⟨t,r⟩ := suffix (c := b) items y
-  rw [e,r] at h
-  have same := congrArg List.length h
-  simp only [List.length_append,len] at same
-  exact List.append_inj_right h (Nat.add_right_cancel same)
-
-private theorem recover (items : List Instr) (acc : Calls)
-    (before : ∀ e ∈ acc, e.1.name ≠ n) (unique_ : ∀ m, (entry a m).1.name = n → m = n)
-    (h : items.foldl (includeCall a) acc = items.foldl (includeCall b) acc)
-    (mem : i ∈ items) (target : Reads.target i = some n) : entry a n = entry b n := by
-  induction items generalizing acc with
-  | nil => contradiction
-  | cons v vs ih =>
-    rw [List.foldl_cons,List.foldl_cons] at h
-    by_cases current : Reads.target v = some n
-    · have absent : acc.any (·.1.name == n) = false := by simpa [List.any_eq_false] using before
-      simp only [includeCall,current,absent,Bool.false_eq_true,↓reduceIte] at h
-      exact List.cons.inj (previous _ h rfl) |>.1
-    have member : i ∈ vs := (List.mem_cons.mp mem).resolve_left fun same => current (same ▸ target)
-    let next := includeCall a acc v
-    have no : ∀ e ∈ next, e.1.name ≠ n := by
-      unfold next includeCall
-      split <;> try exact before
-      rename_i m hit
-      split <;> try exact before
-      intro e member_
-      rcases List.mem_cons.mp member_ with rfl | rest
-      · intro same
-        exact current ((unique_ m same) ▸ hit)
-      · exact before _ rest
-    have eq : next = includeCall b acc v := by
-      refine previous vs h ?_
-      unfold next includeCall
-      split <;> try rfl
-      split <;> rfl
-    rw [←eq] at h
-    exact ih next no h member
-
-/-- Even an unresolved call can be recognized by its first occurrence.
-    The index returns an empty name on a missing declaration, so it
-    cannot conceal the first request for a distinct, nonempty name. -/
-theorem requested (id_ : ∀ m, (entry a m).1.name = n → m = n)
+/-- Every requested target occupies the same position in both keys,
+    even if a lookup would yield a different or missing header. -/
+theorem requested
     (code : x.code = y.code) (same : (key a x).calls = (key b y).calls)
     (mem : ins ∈ x.code) (hit : Reads.target ins = some n) : entry a n = entry b n := by
   rw [calls_listed,calls_listed,←code] at same
-  exact recover _ [] (by simp) id_ same (Array.mem_toList_iff.mpr mem) hit
+  have seen := (collected_names _ []).mpr (.inr ⟨ins,Array.mem_toList_iff.mpr mem,hit⟩)
+  exact List.map_inj_left.mp same n seen
 
 def Planned (b : Body) := b.needs = [] ∨ b.needs = CallFrame.demands b.code
 
