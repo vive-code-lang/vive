@@ -87,7 +87,16 @@ check the index. Use a decoder for data read from a file or network.
 
 ## Lifetime and trust
 
-The host constructs and owns the descriptor. Vive borrows it through a shared reference. Each method takes the opaque state pointer (`const void *`) first and returns a boolean status. Table slots follow declaration order. The exporter requires C-representable state and fresh outputs that become visible on success. A refusal or fault returns `false` and leaves those outputs untouched. Arguments passed by value are input-only. An editable byte view lends writable storage for the duration of the call. Methods cannot transfer ownership or return a loan.
+The host owns the descriptor. Vive borrows it through a shared
+reference. Each method takes the opaque state pointer (`const void *`)
+first and returns a boolean status. Table slots follow declaration
+order. The exporter requires C-representable state. A refusal or fault
+returns `false` and leaves fresh outputs untouched.
+
+Arguments passed by value are input-only. An editable byte view lends
+writable storage for the call. A method can [lend from its
+receiver](#borrow-from-the-receiver) on success. It cannot transfer
+ownership.
 
 In [`Decode.accumulate`](decoder.vive), `edit total:Counter` lends a
 record and `edit rows:mutview<Counter>` lends an array. The method
