@@ -203,12 +203,15 @@ def checkCallback (d target : Proc) (types : List Ty) (records : List Record) : 
 private def CInput.accepts (hint : CInput) (ty : Ty) : Bool :=
   match hint with
   | .arg => true
+  | .lenptr base => isCBase base && ty.isByteView
   | .ptr base ro =>
     isCBase base && (ty == .word ||
       ((base == "char" || base == "void") && (ty == .mutbytes || (ty == .bytes && ro))))
 
-/-- A header call uses an ordinary foreign frame. Its return is the only
-    source of fresh data, and no pointer cast grants access to a Vive owner. -/
+/-- Results follow the C return with any lengths written through pointers,
+    in the order of the corresponding view arguments. -/
+def CCall.lengths (abi : CCall) := abi.inputs.countP (· matches .lenptr _)
+
 def CCall.check (abi : CCall) (d : Proc) : Result Unit := do
   unless (d.nativeLeaf matches some (.external _)) && d.callback.isNone && d.foreignMode != .transport do
     throw "a native return convention requires a direct C provider"
@@ -219,14 +222,19 @@ def CCall.check (abi : CCall) (d : Proc) : Result Unit := do
   if abi.inputs.length > inputs.length then throw "too many C argument hints"
   for (hint, s) in abi.inputs.zip inputs do
     unless hint.accepts s.ty do throw s!"'{s.name}': incompatible C pointer hint"
+  let lengths := abi.lengths
+  unless outputs.length >= lengths do throw "missing C length result"
+  let returns := outputs.length - lengths
   let arityOK := match abi.result with
-    | .void | .zero => outputs.isEmpty
-    | .nonnegative => outputs.length <= 1
-    | .value | .nonnull | .nullable => outputs.length == 1
+    | .void | .zero => returns == 0
+    | .nonnegative => returns <= 1
+    | .value | .nonnull | .nullable => returns == 1
   unless arityOK do throw s!"wrong number of outputs for C {abi.result.spelling}"
-  for s in outputs do
+  for (s,i) in outputs.zipIdx do
     unless d.isFreshSuccessResult s do throw "a native C return requires a fresh success-only result"
-    if abi.result == .value then
+    if i >= returns then
+      unless s.ty == .word do throw "a C length result requires a word"
+    else if abi.result == .value then
       unless s.ty == .boolean || (ObjectShape.scalar s.ty).bytePlain do
         throw "a native C value requires an unrestricted scalar"
     else unless s.ty == .word do throw s!"C {abi.result.spelling} requires a word result"

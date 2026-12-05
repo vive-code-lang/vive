@@ -13,12 +13,17 @@ structure Provider where
   target : List String
 
 def cInput : Parse String := do
-  let isConst ← Surface.accept "const"
-  let base ← Surface.take
-  if !isConst && base.text == "_" && (← Surface.peek).text != "*" then return "arg"
-  unless Core.Foreign.isCBase base.text do Surface.syntaxError base "expected a C pointer base type"
-  Surface.expect "*"
-  return (if isConst then "cptr<" else "ptr<") ++ base.text ++ ">"
+  let head ← Surface.take
+  if head.text == "_" && (← Surface.peek).text != "*" then return "arg"
+  if head.text == "const" then return ← pointer "cptr<" (← Surface.take)
+  if head.text == "len" then
+    if ← Surface.accept ":" then return ← pointer "lenptr<" (← Surface.take)
+  pointer "ptr<" head
+where
+  pointer (kind : String) (base : Token) : Parse String := do
+    unless Core.Foreign.isCBase base.text do Surface.syntaxError base "expected a C pointer base type"
+    Surface.expect "*"
+    return kind ++ base.text ++ ">"
 
 /-- An optional argument list precedes the C result mode. The physical
     header carries both in one word after the other provider clauses. -/

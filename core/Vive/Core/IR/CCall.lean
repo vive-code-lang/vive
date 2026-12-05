@@ -20,6 +20,7 @@ def isCBase (name : String) : Bool :=
 inductive CInput where
   | arg
   | ptr (base : String) (isConst : Bool)
+  | lenptr (base : String)
   deriving Repr, BEq, Inhabited, DecidableEq
 
 inductive CResult where

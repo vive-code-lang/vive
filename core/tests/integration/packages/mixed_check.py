@@ -249,7 +249,10 @@ def native_returns(tmp):
         subprocess.run([cc, '-O2', '-I', ROOT/'core/runtime', '-I', project, '-I', tmp,
                         project/'client.c', tmp/'keys.a', '-o', tmp/'keys'], check=True)
         subprocess.run([tmp/'keys'], check=True)
-    lib.write_text(lib.read_text().replace('const char*', 'char*', 1))
+    original = lib.read_text()
+    lib.write_text(original.replace('written used:word', 'written used:i32'))
+    command('check', project, cache, error='C length result requires a word')
+    lib.write_text(original.replace('const char*', 'char*', 1))
     command('check', project, cache, error='incompatible C pointer hint')
 
 

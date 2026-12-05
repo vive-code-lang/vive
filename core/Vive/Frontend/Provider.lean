@@ -11,8 +11,10 @@ open Vive.Core.Foreign (CInput CResult CCall isCBase)
 def cInput (arg : String) : Result CInput := do
   if arg == "arg" then return .arg
   if let .ok (kind,[base]) := Vive.Core.typeApplication arg then
-    if (kind == "ptr" || kind == "cptr") && isCBase base then return .ptr base (kind == "cptr")
-  throw s!"expected arg, ptr<T> or cptr<T> in C ABI, got '{arg}'"
+    if isCBase base then
+      if kind == "lenptr" then return .lenptr base
+      if kind == "ptr" || kind == "cptr" then return .ptr base (kind == "cptr")
+  throw s!"expected arg, ptr<T>, cptr<T> or lenptr<T> in C ABI, got '{arg}'"
 
 def cCall (spec : String) : Result CCall := do
   let (name,args) ← Vive.Core.typeApplication spec

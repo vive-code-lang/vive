@@ -142,18 +142,32 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       let mut hints := abi.inputs
       let mut setup := #[]
       let mut operands := #[]
+      let mut lengths := #[]
       for (s,i) in args do
         if !s.live then continue
-        if let .fp p := s.ty then
+        let hint := hints.headD .arg
+        if let .lenptr base := hint then
+          let view := actual (s,i)
+          let count := arg i ++ "_size"
+          -- Use a native object of the declared type. The provider cannot
+          -- resize the borrowed descriptor or alias a differently typed word.
+          let check := s!"(({base})-1 > 0 && ({base})-1 == SIZE_MAX, \"C length must have the range of size_t\");"
+          setup := setup ++ #["#ifdef __cplusplus", "  static_assert" ++ check, "#else",
+            "  _Static_assert" ++ check, "#endif", s!"  {base} {count} = {view[1]!};"]
+          operands := (operands.push view[0]!).push ("&" ++ count)
+          lengths := lengths.push count
+        else if let .fp p := s.ty then
           let value := arg i ++ "_fp"
           let src := if e.valueInputs.contains i then "&" ++ arg i else arg i
           setup := setup.push s!"  {(IEEE.InputKind.fp p).cType} {value}; memcpy(&{value}, {src}, sizeof({value}));"
           operands := operands.push value
         else
-          operands := operands ++ (convertInput (hints.headD .arg) s.ty (actual (s,i))).toArray
+          operands := operands ++ (convertInput hint s.ty (actual (s,i))).toArray
         hints := hints.drop 1
-      let dst := outputs.head?.map fun (s,i) => (s.ty,out i)
-      return setup.toList ++ nativeReturn abi.result (invoke operands.toList) status dst
+      let (returns, counts) := outputs.splitAt (outputs.length - lengths.size)
+      let dst := returns.head?.map fun (s,i) => (s.ty,out i)
+      let writes := (counts.zip lengths.toList).map fun ((_,i),n) => s!"  {out i} = {n};"
+      return setup.toList ++ nativeReturn abi.result (invoke operands.toList) status dst ++ writes
   -- Admit every handle before publishing any result. Its resident layout
   -- belongs to the package, and nested edits may have disabled it.
   let handles := outputs.filterMap fun (s,i) =>

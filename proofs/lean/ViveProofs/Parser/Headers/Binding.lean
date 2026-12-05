@@ -19,12 +19,16 @@ def Pointer (s : Cursor) (kind word : String) (t : Cursor) :=
 def Input (s : Cursor) (word : String) (t : Cursor) :=
   if (token s).text = "_" ∧ (token (advance s)).text ≠ "*" then "arg" = word ∧ advance s = t
   else if (token s).text = "const" then Pointer (advance s) "cptr<" word t
+  else if (token s).text = "len" ∧ (token (advance s)).text = ":" then Pointer (advance (advance s)) "lenptr<" word t
   else Pointer s "ptr<" word t
 
 theorem input_iff : Reads cInput s word t ↔ Input s word t := by
+  by_cases len : (token s).text = "len"
+  · by_cases colon : (token (advance s)).text = ":" <;>
+      simp [cInput,cInput.pointer,accept_bind,reads_ite,Input,Pointer,len,colon,and_assoc,exists_and_left]
   by_cases arg : (token s).text = "_" <;> by_cases ro : (token s).text = "const" <;>
     by_cases star : (token (advance s)).text = "*" <;>
-      simp [cInput,accept_bind,reads_ite,Input,Pointer,arg,ro,star,and_assoc,exists_and_left]
+      simp [cInput,cInput.pointer,reads_ite,Input,Pointer,len,arg,ro,star,and_assoc,exists_and_left]
 
 private theorem parens : Reads (Vive.Surface.Parser.parens cInput) s args t ↔
     Declarations.Parens Input s args.toList t := by

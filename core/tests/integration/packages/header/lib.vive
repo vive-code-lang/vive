@@ -20,3 +20,7 @@ fn reset(edit dst:mutbytes)
 
 extern c relay(x:f64) -> y:f64 = native_echo value
 fn echo(x:f64) -> y:f64 = relay(x)?
+
+extern c noescape read_key_bytes(edit dst:mutbytes, src:bytes) -> status:i32, written used:word = unpack(len:Count*, len:size_t*) value
+fn unpack_key(edit dst:mutbytes, src:bytes) -> status:i32, written used:word
+  return read_key_bytes(..)?

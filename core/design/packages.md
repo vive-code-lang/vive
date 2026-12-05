@@ -729,6 +729,28 @@ for inline and linked entries. With a return convention, the native compiler
 sees the header's declaration and an ordinary call, even for a function-like
 macro. Without one, the provider uses Vive’s boolean return and staged outputs.
 
+When a C function takes the length of a byte view by address, use
+`len:T*`. Here both counts change. The signed status and the two
+counts come back in the same order as in the
+[executable client](../tests/integration/packages/header/client.c).
+
+```vive
+extern c noescape read_key_bytes(edit dst:mutbytes, src:bytes) -> status:i32, written used:word = unpack(len:Count*, len:size_t*) value
+```
+
+The call passes the original byte addresses. For each marked input,
+Vive initializes a local of type `T` to the view's length and passes
+its address. The native compiler checks that `T` has the unsigned
+range of `size_t`. The updated counts follow the native return, if
+any, as fresh words in view order. The views keep their original
+lengths. A provider can report a required capacity greater than the
+available space. It must keep its accesses inside the original bounds.
+
+Use `value` when you need the exact status and counts even on an
+error reported by the provider. With `zero`, a nonzero status refuses
+and the caller receives no fresh counts. Neither convention undoes
+writes to the borrowed bytes.
+
 For a native `double`, declare an `f64` input or a `value` result of type
 `f64`. Use `f32` for `float`. The bridge copies the representation in
 each direction, preserving signed zero and NaN bits on the supported hosts.
