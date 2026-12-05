@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "0b80915c127d79ccdb5d82a4e3e0bd2542534bcd",
+  "reviewed_commit": "8330ad4a680af8b4ea1ede1d48c98ab3f852a09a",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed admission and lowering for named and projected loans, release on either exit, the shared row traversal and C++ export names."
+  "review_reason": "Reviewed native entry checks for overlapping loans. Each fixed-size input or result retains its known width in a mixed call. Lifetime, refusal and ABI rules are unchanged."
 }

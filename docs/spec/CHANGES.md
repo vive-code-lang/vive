@@ -7158,3 +7158,5 @@ Interface review at `dafdd3b9cd34cc598ac5850618c753afb63bbc7b`: Reviewed collect
 Interface review at `6a324c80ff35c81dba7fce751b3bebd482971719`: Reviewed integer requirements, array loans, field comparisons, constant receiver bindings and their source and typing rules.
 
 Interface review at `0b80915c127d79ccdb5d82a4e3e0bd2542534bcd`: Reviewed admission and lowering for named and projected loans, release on either exit, the shared row traversal and C++ export names.
+
+Interface review at `8330ad4a680af8b4ea1ede1d48c98ab3f852a09a`: Reviewed native entry checks for overlapping loans. Each fixed-size input or result retains its known width in a mixed call. Lifetime, refusal and ABI rules are unchanged.
