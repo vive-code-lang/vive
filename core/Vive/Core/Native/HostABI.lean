@@ -121,7 +121,6 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
   let invalid := fun r => "!vv_byte_range_valid(" ++ r ++ ")"
   let overlaps := fun a b => "vv_byte_ranges_overlap(" ++ a ++ ", " ++ b ++ ")"
   let reject := fun test => "  if (" ++ test ++ ") return " ++ failure ++ ";"
-  let resultRows := ByteRanges.guardRows (fun _ => true) results
   let mut sizeGuards := #[]
   let mut footprints : Array Region := #[]
   for (s,i) in views do
@@ -160,9 +159,9 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
     | _ => footprints := footprints.push (.range (s.ty == .mutbytes) s!"{p}, {n}")
   let spanSizes := sizeGuards.toList
   let regions := footprints.toList
-  let rows := ByteRanges.guardRows Region.writable regions
-  let pairs := resultRows.foldl (fun n row => n + row.2.length) 0 +
-    rows.foldl (fun n row => n + results.length + row.2.length) 0
+  let readers := regions.countP (!·.writable)
+  let writers := regions.length - readers + results.length
+  let pairs := writers * readers + writers * (writers - 1) / 2
   let slices := views.filter (fun (s,_) => s.ty == .slice .bytes)
   -- Across rows, reuse endpoints for variable-size writes. For fixed-size
   -- writes, leave the width constant so the native compiler can fold it.
@@ -174,26 +173,20 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
       let r := rangeName name
       ["  vv_addr_range " ++ r ++ ";", reject ("!vv_addr_range_open(&" ++ r ++ ", " ++ extent ++ ")")]
     let checkPair := fun a b => reject ("vv_addr_ranges_overlap(" ++ rangeName a ++ ", " ++ rangeName b ++ ")")
-    let viewName := fun (i : Nat) => "p" ++ toString i
-    -- Validate each pair as soon as both endpoints are available.
-    let words := ByteRanges.guardRows (fun _ => true) results.reverse
-    let inputs := ByteRanges.guardRows (fun (r, _) => r.writable) regions.zipIdx.reverse
-    -- With only fixed widths, each overlap is one unsigned distance
-    -- comparison. Otherwise share the endpoints needed by variable ranges.
-    let fixed := regions.all Region.fixed
-    let pair := fun current extent previous before =>
-      if fixed then reject (overlaps before extent) else checkPair current previous
-    let wordChecks := words.reverse.flatMap fun (name, prior) =>
-      let extent := wordRange name
-      openRange name extent ++ prior.map (fun p => pair name extent p (wordRange p))
-    let inputChecks := inputs.reverse.flatMap fun ((r, i), prior) =>
-      let name := viewName i
-      openRange name r.extent ++ results.map (fun p => pair name r.extent p (wordRange p)) ++
-        prior.map fun (other, j) => pair name r.extent (viewName j) other.extent
-    let flat := spanSizes ++ wordChecks ++ inputChecks
+    let outputs := results.map fun name => (name, Region.object true name)
+    let inputs := regions.zipIdx.map fun (r, i) => (s!"p{i}", r)
+    -- Open each range once. Two objects with fixed widths need only an
+    -- unsigned distance test, even when other arguments are slices.
+    let checks := fun (args earlierWrites : List (String × Region)) =>
+      let rows := ByteRanges.guardRows (·.2.writable) args.reverse
+      rows.reverse.flatMap fun ((name, r), prior) =>
+        openRange name r.extent ++ (earlierWrites ++ prior).map fun (other, s) =>
+          if r.fixed && s.fixed then reject (overlaps s.extent r.extent)
+          else checkPair name other
+    let flat := spanSizes ++ checks outputs [] ++ checks inputs outputs
     if slices.isEmpty then return flat
-    let writes := results ++ regions.zipIdx.filterMap fun (r,i) =>
-      if r.writable then some (viewName i) else none
+    let writes := results ++ inputs.filterMap fun (name, r) =>
+      if r.writable then some name else none
     let checkRow := fun (row indent : String) =>
       (openRange "row" s!"{row}.data, {row}.len" ++ writes.map (checkPair "row")).map (indent ++ ·)
     -- Empty rows cannot alias a write. Test two lengths together so sparse
@@ -208,6 +201,7 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
        s!"      if (!{row}.len) continue;"] ++ checkRow row "    " ++
       ["    }", "  }", s!"  for (; {cursor} < n{i}; ++{cursor}) " ++ "{"] ++
       checkRow s!"p{i}[{cursor}]" "  " ++ ["  }"]
+  let rows := ByteRanges.guardRows Region.writable regions
   let viewGuards := fun (outRanges : List String) => Id.run do
     let checks := spanSizes ++ rows.flatMap fun (r, partners) =>
       let bounds := invalid r.extent :: outRanges.map (overlaps r.extent)
@@ -217,7 +211,7 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
         if arg.ty == .span then
           return ["  if (n" ++ toString i ++ ") {"] ++ checks.map ("  " ++ ·) ++ ["  }"]
     return checks
-  let guards := resultRows.flatMap fun (n, rest) =>
+  let guards := (ByteRanges.guardRows (fun _ => true) results).flatMap fun (n, rest) =>
     reject (invalid (wordRange n)) :: rest.map (fun b => reject (overlaps (wordRange n) (wordRange b)))
   let separate := guards ++ viewGuards (results.map wordRange)
   unless slices.isEmpty do

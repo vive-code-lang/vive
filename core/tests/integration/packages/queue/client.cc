@@ -208,6 +208,7 @@ static void check_bound_calls() {
     assert(read(src, &out) && out == 9);
     assert(!read({src, 1}, &out) && out == 9);
     assert(!read(dst, &out) && !copy());
+    assert(!read(src, reinterpret_cast<uint64_t *>(&key)) && !copy());
     uint64_t other = 0;
     assert(read(src, &other) && other == 9);
     key.field_index = 0;

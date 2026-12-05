@@ -1217,8 +1217,11 @@ the frame and bind again after the change. See the [segment client](../tests/int
 When most addresses are stable, `vive::borrowed::call_bound` can do
 both steps. Pass the original arguments in order. Wrap each pointer or
 range that can change in `watch`. The first call binds every address.
-A changed watched address or count triggers a full bind before the
-worker runs. Failure to bind returns `false` without calling the worker.
+A change in a watched address or count triggers a full bind. If two
+fixed-size objects must be disjoint, the wrapper checks their address
+difference even when another argument is a slice. A failed bind
+invalidates the previous binding and returns `false` without running
+the worker.
 
 ```cpp
 namespace v = vive::borrowed;
