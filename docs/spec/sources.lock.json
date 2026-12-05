@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b3e6a6b7a9204d085dcf838e0048ad62b1e28bdc",
+  "reviewed_commit": "1f544b2354e4acfc4afc48d1a22f39d2443270d8",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18697,5 +18697,5 @@
       "path": "core/std/option.vive"
     }
   ],
-  "review_reason": "Both the checker and native export reject the unchanged discard fixture because the resident must remain live. Its assertion now names the resident and distinguishes the refusal contract of other inputs."
+  "review_reason": "Reviewed grouped arms, independent named-case coverage and recursive forwarding through occupied slots, buffers and arrays. The nested write tests exercise both bounds and preservation of noncopyable residents."
 }
