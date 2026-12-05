@@ -4,6 +4,22 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 395 / contract 408 — call borrowed workers
+
+A host can lend a [list of open interface descriptors](../../core/tests/integration/open_interface/README.md#call-a-list-of-workers)
+as `slice<I>`. A method can lend another descriptor by reference or
+slice on success, including one of its own interface type. The lender
+and edit rules from [VC-005](../../core/spec/SPEC.md#vc-005) still
+apply. [VC-012](../../core/spec/SPEC.md#vc-012) and
+[VC-013](../../core/spec/SPEC.md#vc-013) cover the native table and
+its lifetime. Existing callers need no source changes. Regenerate
+both sides of a table when changing its methods.
+
+In a [package](../../core/design/packages.md#compile-a-host-export-with-its-callees),
+`native.separate` accepts a `file.vive#worker` selector. It can keep
+one implementation in a separate unit even when both local callers
+are in the same file. This leaves the public ABI unchanged.
+
 ## Draft 394 / contract 407 — initialize a whole typed place
 
 An indented [Surface assignment](../../surface/spec/SPEC.md#s-frame-001)
@@ -7094,3 +7110,5 @@ Interface review at `ab5af521774419c2d82679d25d58c88330b47f05`: Reviewed read-on
 Interface review at `6252b9edf74dcb4892c20ee18dead62d7eb40c89`: Reviewed final-link selection of archived providers, shared state placement, grant and retention proofs, and native layout for returned loans.
 
 Interface review at `385a2c9d2cb6f342344c3f3da6d0ee116ca3d688`: Reviewed typed zero initializers, their independent lowering, call-scoped view descriptors and native transfer certificates
+
+Interface review at `4d420454665fb39a9753a281b16f06aaa1e386bf`: Reviewed VC-005, VC-012 and VC-013 for shared loans of interface descriptors, native table declarations, scoped calls and package placement.

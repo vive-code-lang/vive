@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "385a2c9d2cb6f342344c3f3da6d0ee116ca3d688",
+  "reviewed_commit": "4d420454665fb39a9753a281b16f06aaa1e386bf",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed typed zero initializers, their independent lowering, call-scoped view descriptors and native transfer certificates"
+  "review_reason": "Reviewed VC-005, VC-012 and VC-013 for shared loans of interface descriptors, native table declarations, scoped calls and package placement."
 }
