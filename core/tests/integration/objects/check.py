@@ -26,6 +26,7 @@ def main():
                  ('loan_items', [1, 1, 1], 110), ('loan_items', [1, 1, 0], 10),
                  ('loan_items', [1, 3, 1], 3), ('loan_items', [3, 0, 1], 103),
                  ('repeat_sample', [9, 0x80000000], 0x80000000),
+                 ('last_sample', [0], 0), ('last_sample', [0x80000000], 0x80000000),
                  ('edit_entry', [], 31), ('edit_buffer', [], 0), ('chain', [7], 6), ('fan', [], 9),
                  ('replace_twice', [7], 21787),
                  ('detached', [0], 33), ('detached', [1], 17), ('detached', [2], 17),

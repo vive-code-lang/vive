@@ -118,6 +118,7 @@ constexpr auto entry = entry_address<Function>();
 #ifdef __cplusplus
 #define VV_RESTRICT __restrict
 #define VV_LITERAL(T) T
+#define VV_ZERO(T) T{}
 extern "C++" {
 namespace vive {
 namespace detail {
@@ -182,6 +183,7 @@ template <typename T> static inline T *vv_arg_address(T &&value) { return &value
 #else
 #define VV_RESTRICT restrict
 #define VV_LITERAL(T) (T)
+#define VV_ZERO(T) (T){0}
 #define vv_arg_address(...) (&(__VA_ARGS__))
 #endif
 

@@ -337,6 +337,20 @@ fn detached(i) -> n
   return size
 
 private record Sample index:word value:f32 derive copy forget
+private record Samples items:array<Sample,7> derive copy forget
+
+fn last_sample(bits) -> result
+  samples := Samples(..0)
+  let seed:Sample, x:f32, items:array<Sample,7>
+  if bits
+    fp.from_bits x bits ?
+    seed = Sample(1, x)
+  else
+    seed = Sample(..0)
+  array.fill items seed
+  guard samples.items[6].index == 0
+  x = items[6].value
+  fp.bits result x
 
 private fn snapshot<T>(edit item:T) -> saved:T
   dup saved item

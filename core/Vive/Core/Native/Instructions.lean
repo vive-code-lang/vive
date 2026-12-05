@@ -287,9 +287,17 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   let (address,fittedCursor) := GuardedAccess.resolve e.toProcedure pc op body gate
   let position := fun i => fittedCursor.getD (a i)
   let elementAccess := fun test stmt => (address.test? test).elim (success stmt) (guarded · stmt)
+  -- Only initialize private storage wholesale. Public field writes may
+  -- share a physical home or have padding that belongs to the caller.
+  let zero := fun dst => success s!"{r dst} = VV_ZERO({e.layout.ctype e.slots[dst]!.ty});"
+  let repeated := fun dst => dst >= e.argumentCount && !e.fieldHomes.contains dst &&
+    e.zeroConstructions.get.contains pc && !e.recordFields.any (fun p => (p.field? dst).isSome)
   match op with
   | .boolEq x y => return cond (s!"{r x} == {r y}") yes no
-  | .object access => Object.render e access yes no
+  | .object access =>
+    if let .fill dst .. := access then
+      if repeated dst then return zero dst
+    Object.render e access yes no
   | .host h =>
     match h with
     | .field dst src record member _ =>
@@ -414,7 +422,9 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       guarded (i ++ " < UINT64_C(" ++ toString t.words.size ++ ")") (i ++ " = table[" ++ i ++ "];") ++ "\n}"
   | .move src dst =>
     let ty ← e.typeAt src
-    return success ((e.placeMove ty src dst).render e.layout)
+    let move := e.placeMove ty src dst
+    if (ty matches .named .. | .array ..) && move.banks.isNone && repeated dst then return zero dst
+    return success (move.render e.layout)
   | .drop i =>
     let type ← e.typeAt i
     return success (e.layout.drop type (r i))
@@ -442,6 +452,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return if fittedWindow then success assign else guarded ("!(" ++ outside ++ ")") assign
   | .pack dst fields =>
     if e.recordFields.any (·.root == dst) then return go yes
+    if repeated dst then return zero dst
     let array := (← e.typeAt dst) matches .array ..
     let assigns ← fields.zipIdx.mapM fun (i,f) => do
       let member := if array then s!".data[{f}]" else s!".f{f}"

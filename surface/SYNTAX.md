@@ -97,6 +97,11 @@ nested numeric records and fixed arrays. For example, if
 then `let batch:Batch<Sample<word>> = Batch(2, ..0, 4)` initializes
 all four rows. Owners need explicit values.
 
+For a private product containing a fixed array, the native backend
+can fold a run of zero constructors into a typed initializer. This
+works for both `..0` and explicit zeros. A nonzero field stays
+explicit, including a floating-point negative zero.
+
 A variant gives each case a zero-based ordinal. In the
 [queue example](../core/tests/integration/packages/queue/jobs.vive),
 `Payload::Mark` is zero and `Payload.len` is two.
