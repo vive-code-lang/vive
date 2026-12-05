@@ -4,6 +4,7 @@ Choose the clock that covers the part of the build you changed. A completed shar
 
 | Question | Driver and observation |
 | --- | --- |
+| How do address checks scale with the number of borrowed inputs? | [Host binding costs](#host-binding-costs) measure emitted C, native text, compiler CPU and CPU per bind. |
 | Does admission repeat work across imports? | [Package graphs](package_graphs.py) count checked units and compiler requests after manifest resolution. |
 | How far does a private edit propagate? | [Native package graphs](#independent-packages) count replanned exports and rebuilt objects from a cold build through successive helper edits. |
 | Does moving a helper between Surface and Core change its callers? | [Mixed packages](#place-a-procedure-across-a-package-boundary) measure build time, linked text and calls under several dependency arrangements. |
@@ -30,6 +31,40 @@ stops before C generation, native compilation or execution.
 ```sh
 python3 benchmarks/studies/core/compiler_exports/package_graphs.py native fanout 256 --admit-only --edits 2
 ```
+
+## Host binding costs
+
+Does a smaller C export also reduce the time to [bind host storage](../../../../core/design/packages.md#bind-stable-storage-once)? Compare a repeated binding with calls whose addresses change. A reproducible 5% slowdown in either layout warrants a closer look even if compilation is faster.
+
+From the repository root, build each checkout with `./dev build`. The [driver](host_bindings.py) uses a C11 compiler, a C++20 compiler and `size`. It builds in temporary storage and writes JSON to stdout. Start with the two counters, then add objects and byte views. Each count pair gives writers first and readers second.
+
+```sh
+./benchmarks/bench study core-host-bindings -- --extra-objects 0 0 --views 0 0
+./benchmarks/bench study core-host-bindings -- --extra-objects 20 8 --views 8 8
+./benchmarks/bench study core-host-bindings -- --before-core /path/to/previous/core --seed 41 > /tmp/bindings.json
+```
+
+The [package test](../../../../core/tests/integration/packages/check.py) supplies the operation. It adds one counter to another. The synthetic arguments widen the signature without adding work to the body. The default adds 20 writable and 8 read-only counters, and 8 of each kind of byte view. Counting the two original counters and the writable binding frame gives 47 regions and 30 writers. Set `--views 0 0` for a fixed-width control.
+
+[The planner](../../../../core/Vive/Core/Native/HostABI/Ranges.lean)
+counts the pairs involving at least one writer. For `N` regions and
+`W` writers, there are `P = W(N − W) + W(W − 1)/2` such pairs.
+Let `F` count pairs with two fixed widths. Those comparisons usually
+simplify more than tests involving a runtime extent.
+
+The wrapper uses a sorted index when `P > 16N` and
+`F + 6(P − F) > 32(N + W)`. Otherwise it emits at most `64N`
+flat tests. The weights estimate the cost of the two kinds of
+comparison and of ordering the writers. They affect how the wrapper
+checks separation. They never decide which aliases are legal.
+The index uses a temporary array on the stack and finishes sorting
+with an insertion pass. One binary search suffices per nonempty reader.
+Include empty views and changing addresses in comparisons. If many
+views are empty, short-circuiting the direct checks can be faster.
+
+The [caller](host_bindings.cpp) checks the updated counter and all untouched cells, then confirms that aliasing the two counters refuses the binding and invalidates the previous one. After warm-up, the thread CPU clock covers argument preparation and `bind` only. `ordered` uses ascending input addresses, `repeat` reuses one permutation, and `change` cycles through 256 prepared permutations. `sparse` uses the same cycle with empty views at odd storage positions. Nonempty views span one to eight bytes. `empty` changes the object addresses while all views have length zero.
+
+Read `binding` for median nanoseconds per call. With `--before-core`, both builds use the same seeded inputs in balanced order. `after_over` reports median paired ratios and 95% intervals. Repeat with a fresh seed and increase `--blocks` or `--calls` if parity is unresolved. `builds` reports one cold package emission and one C compilation per checkout in CPU milliseconds. Source and text bytes cover the entire exported unit, including its ordinary entry and worker. Linking and the C++ caller are excluded. Repeat the command to sample build costs. Use `--cc`, `--cxx` and `--flag` to select a toolchain and common target flags.
 
 ## Independent packages
 

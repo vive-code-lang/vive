@@ -467,6 +467,40 @@ static inline bool vv_addr_ranges_overlap(vv_addr_range a, vv_addr_range b) {
     return a.first <= b.last && b.first <= a.last;
 }
 
+/* Writers have disjoint extents sorted by last byte. The only possible
+   first overlap is the first writer ending at or beyond this reader.
+   If all end earlier, the final writer also answers the query. */
+static inline bool vv_reader_apart(const vv_addr_range *writers, size_t count, vv_addr_range reader) {
+    if (!reader.last) return true;
+    size_t lo = 0;
+    for (size_t n = count; n > 1; n -= n / 2)
+        if (writers[lo + n / 2 - 1].last < reader.first) lo += n / 2;
+    return !vv_addr_ranges_overlap(writers[lo], reader);
+}
+
+/* Opened ranges, writable first. Sort that nonempty prefix in place with
+   gapped insertion. Empty intervals have last == 0 and sort before live ones. */
+static inline bool vv_ranges_apart(vv_addr_range *ranges, size_t count, size_t writers) {
+    size_t gap = 1;
+    while (gap < writers / 8) gap = 8 * gap + 1;
+    for (; gap; gap /= 8) {
+        for (size_t i = gap; i < writers; ++i) {
+            vv_addr_range item = ranges[i];
+            size_t j = i;
+            while (j >= gap && ranges[j - gap].last > item.last) {
+                ranges[j] = ranges[j - gap];
+                j -= gap;
+            }
+            ranges[j] = item;
+        }
+    }
+    for (size_t i = 1; i < writers; ++i)
+        if (ranges[i].first <= ranges[i - 1].last) return false;
+    for (size_t i = writers; i < count; ++i)
+        if (!vv_reader_apart(ranges, writers, ranges[i])) return false;
+    return true;
+}
+
 #ifndef __cplusplus
 /* Word spans use element counts internally and byte extents for host alias checks. */
 static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {

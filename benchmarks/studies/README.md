@@ -13,6 +13,7 @@ From the repository root, list the studies in this checkout. Pass driver options
 
 | Question | Guide |
 | --- | --- |
+| What does it cost to compile and bind a large set of host addresses? | [Host binding costs](core/compiler_exports/README.md#host-binding-costs) |
 | How much of a compiler export is spent planning ranges? How much does a checked shift cost to compile and call? | [Range planning](core/range_planning/README.md), [checked word shifts](core/word_guards/README.md) |
 | How much work does a provider-backed source edit perform? How fast are checksum and ordering calls through Surface? | [Surface studies](surface/README.md) |
 | Does reserving a collection change its memory use? | [Allocation observers and their supported traces](runtime/README.md) |

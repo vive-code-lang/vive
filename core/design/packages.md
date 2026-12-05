@@ -1207,6 +1207,14 @@ larger count triggers full range validation, including separation from
 the call site. A previously checked range can shrink to zero. A span
 with a minimum length must still satisfy that minimum.
 
+A wide signature can require hundreds of pairwise checks. The wrapper can
+sort the writable address ranges once, check neighboring writers, then
+search for a conflict with each read-only range. Only the temporary index
+moves. This first check includes the binding frame, results and every
+borrowed row. Small signatures compare ranges directly. See the
+[separation proof](../Vive/Core/ByteRanges/Sorted.lean) and
+[binding cost study](../../benchmarks/studies/core/compiler_exports/README.md#host-binding-costs).
+
 Input values, handle types and faults are checked on every call.
 The caller supplies live storage for each invocation and can release
 it between calls. Use a separate call site for concurrent invocations.
@@ -1269,7 +1277,10 @@ To let Vive select and invoke a set of these frames, expose a
 and borrow each bound call with `vive::borrowed::callback<Interface>`.
 The method takes the remaining by-value arguments. A bound address
 must stay disjoint from any live Vive loan that would conflict with its
-use. Pass such an edit explicitly to a host method instead.
+use. Pass the current edit into the host method and forward it with
+`vive::borrowed::call(site, ...)`. The site remembers numeric ranges and
+uses the current pointer on every call. If the callback calls the worker
+many times, it can also bind a frame for the duration of that callback.
 
 For `slice<bytes>`, binding checks the entire descriptor table,
 including rows the worker might skip. Keep the table, every descriptor
@@ -1282,9 +1293,9 @@ the frame and bind again after the change. See the [segment client](../tests/int
 When most addresses are stable, `vive::borrowed::call_bound` can do
 both steps. Pass the original arguments in order. Wrap each pointer or
 range that can change in `watch`. The first call binds every address.
-A change in a watched address or count triggers a full bind. If two
-fixed-size objects must be disjoint, the wrapper checks their address
-difference even when another argument is a slice. A failed bind
+A change in a watched address or count triggers a full bind. When
+both match, the frame still uses the saved pointer. Reset the frame when
+a loan ends, even if the next loan starts at the same address. A failed bind
 invalidates the previous binding and returns `false` without running
 the worker.
 

@@ -2228,7 +2228,11 @@ extent and alignment for nonempty storage. The single-result interface
 without views relies on the caller to provide valid result storage. Entry
 checks cover the full borrowed extent even when the body later selects a
 smaller window. `ByteRanges.export_results_iff` relates the interval checks
-to compatible loans in the model. Allocation provenance, lifetime and
+to compatible loans in the model. On wide signatures the wrapper can
+sort opened writers by their inclusive last byte and search this index
+for each reader. [The interval theorem](../Vive/Core/ByteRanges/Sorted.lean)
+equates that test to the pairwise checks. The C sort, search and address
+arithmetic remain trusted. Allocation provenance, lifetime and
 suitable storage remain the caller's responsibility.
 [Word-span host fixture](../bench/read-span/README.md#public-word-span-entries)
 

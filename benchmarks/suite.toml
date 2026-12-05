@@ -142,6 +142,13 @@ cases = ["defradb-regolith-overlap"]
 
 [[study]]
 area = "core"
+id = "core-host-bindings"
+purpose = "Measure C export, compilation and binding as the number of host objects and views grows."
+cwd = "."
+argv = ["python3", "-B", "benchmarks/studies/core/compiler_exports/host_bindings.py"]
+
+[[study]]
+area = "core"
 id = "core-indexed-range-planning"
 purpose = "Compare a real compiler export with isolated range analysis on a checked scan graph."
 cwd = "."
