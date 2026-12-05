@@ -19,6 +19,15 @@ int main(void) {
     /* Only the first page allows two simultaneous pins. */
     assert(vive_claim_pair(0) && !refs[0]);
     assert(!vive_claim_pair(1) && !refs[1]);
+    const uint64_t indices[] = {0, 1, UINT64_MAX};
+    for (size_t i = 0; i < 3; ++i) {
+        uint64_t next = indices[i];
+        vv_slot_state pins = {0};
+        assert(vive_keep_pins(&pins, next) == (next == 1));
+        assert(refs[0] == 1 && refs[1] == (next == 1));
+        vv_slot_state_dispose(&pins);
+        assert(!refs[0] && !refs[1]);
+    }
     vv_slot_state jobs = {0};
     uint64_t count = 0;
     assert(vive_update_inline(1, 7, &count) && count == 17);

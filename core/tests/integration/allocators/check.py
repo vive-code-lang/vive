@@ -79,6 +79,7 @@ update = "vive_update"
 update_inline = "vive_update_inline"
 batch = "vive_batch"
 claim_pair = "vive_claim_pair"
+keep_pins = "vive_keep_pins"
 """
     manifest.write_text(spec)
     build = [sys.executable, '-S', CORE.parent / 'vive', 'package', 'build', library,

@@ -708,6 +708,30 @@ be retried. The editor retains the resident on both ordinary exits.
 Refusal keeps edits already made and leaves the caller’s scalar result
 pointers untouched.
 
+For several residents, choose when to reserve space and what to do
+with a refused item.
+
+| Operation | If the index is occupied | If the index is out of range | Who owns the new item on refusal? |
+| --- | --- | --- | --- |
+| `slots.put` | Refuse | Refuse | The caller |
+| `state_insert` | Refuse | Refuse | The worker drops it |
+| `state_store` | Drop and replace the old item | Try to grow | The caller |
+
+Use `state_insert` after reserving a range when the caller can
+discard a failed insertion. In the [pin example](../tests/integration/allocators/pins.vive),
+each call takes responsibility for the newly constructed pin.
+
+```vive
+fn keep_pins(edit pins:slots<PagePin>, next:word)
+  slots.reserve pins 2 ?
+  state_insert(edit pins, 0, claim(0)?)?
+  state_insert(edit pins, next, claim(1)?)?
+```
+
+If `next` is zero, the second call refuses and releases the second
+pin. The first pin stays in the store. A later refusal never tries to
+drop an item already transferred by an earlier call.
+
 In C, zero-initialize each `vv_slot_state` and pass its address.
 Exports in one package share a disposer for each resident type.
 The wrapper rejects conflicting handle addresses and incompatible types before

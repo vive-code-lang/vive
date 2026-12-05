@@ -16,6 +16,11 @@ fn claim_pair(page:word)
   expand AcquireAll(claim, Pair, page)
   drop left, right
 
+fn keep_pins(edit pins:slots<PagePin>, next:word)
+  slots.reserve pins 2 ?
+  state_insert(edit pins, 0, claim(0)?)?
+  state_insert(edit pins, next, claim(1)?)?
+
 fn remember(edit windows:slots<Window<word>>, i page count:word)
   retain(page)?
   let item:Window<word> = Window(PagePin(page), count)

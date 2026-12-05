@@ -1,5 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+# Keep a new item in an already reserved, vacant slot. Refusal drops
+# the incoming item and leaves the store unchanged.
+fn state_insert<T>(edit entries:slots<T>, index:word, take item:T)
+  on fail drop(item)
+  slots.put entries index item ?
+
 # Install once at slot zero. Refusal consumes the new item and keeps any resident.
 fn state_install<T>(edit handle:slots<T>, take item:T)
   if try slots.reserve(handle, 1)
