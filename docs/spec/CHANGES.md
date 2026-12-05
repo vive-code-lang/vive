@@ -14,7 +14,7 @@ a result is invalid or a nested edit faults, Vive releases each
 initialized owner and publishes no results. A loan from the receiver
 still uses `ref<T>@self`. Existing callers need no changes.
 
-For [VC-018](../../core/design/packages.md#bind-stable-storage),
+For [VC-018](../../core/design/packages.md#bind-stable-storage-once),
 a local worker with one host export and fresh loans can share its
 execution body across ordinary, call-site and bound entries. The
 complete caller index determines whether to keep the separate source
