@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "53aa69c599f0fe74830702810f77f41b6920ccb2",
+  "reviewed_commit": "e31b4e2a76236a66d14721b7433b93afc3810a0f",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed independent record coalescing for each edited input under VC-005 and VC-006. Each accepted input closes with its original, disjoint ordered fields. Caller-visible behavior, the ABI and the edition are unchanged."
+  "review_reason": "Reviewed direct indexed edits on forgettable array elements under VC-006. Preflight preserves inputs, either ordinary exit restores the item and an abrupt fault unwinds the callback. A byte-backed mutable view retains its snapshot semantics."
 }

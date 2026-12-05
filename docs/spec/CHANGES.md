@@ -7048,3 +7048,5 @@ Interface review at `88e5d95c5f3de046850300b8fbecb5db7294339c`: Reviewed private
 Interface review at `b2f54fdc6dfac27c0b2ccdc293cfb32714cd486e`: Reviewed enclosing-scope expansion, owner cleanup and checked occupancy during a record edit. A local reused after packing retains separate storage.
 
 Interface review at `53aa69c599f0fe74830702810f77f41b6920ccb2`: Reviewed independent record coalescing for each edited input under VC-005 and VC-006. Each accepted input closes with its original, disjoint ordered fields. Caller-visible behavior, the ABI and the edition are unchanged.
+
+Interface review at `e31b4e2a76236a66d14721b7433b93afc3810a0f`: Reviewed direct indexed edits on forgettable array elements under VC-006. Preflight preserves inputs, either ordinary exit restores the item and an abrupt fault unwinds the callback. A byte-backed mutable view retains its snapshot semantics.
