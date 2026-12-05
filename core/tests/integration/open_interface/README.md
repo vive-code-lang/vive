@@ -176,7 +176,9 @@ fn run_actions(jobs:slice<Action>)
 In C++20 with `VIVE_CPP_SPANS`, borrow a named callable for an
 interface with one method. A [bound Vive call](../../../design/packages.md#bind-stable-storage-once)
 works just like a lambda. Its remaining arguments supply the method
-inputs. The call operator must be `const noexcept`. For this interface
+inputs. To reborrow one object from a range, pass a
+[one-element window](../../../design/packages.md#pass-a-fresh-loan-to-a-bound-worker).
+The call operator must be `const noexcept`. For this interface
 it returns a `bool` status.
 
 ```cpp

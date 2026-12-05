@@ -29,6 +29,8 @@ append_pair = "vive_append_pair"
 copy_byte = "vive_copy_byte"
 forward = "vive_forward"
 put = "vive_put"
+copy_row = "vive_copy_row"
+forward_rows = "vive_forward_rows"
 grow = "vive_grow_image"
 read_pixels = "vive_read_pixels"
 publish_image = "vive_publish_image"
@@ -47,3 +49,4 @@ bound_calls = ["vive_get_range", "vive_pop_job", "vive_append_pair", "vive_copy_
 
 [native.reborrow]
 vive_put = ["src", "dst"]
+vive_copy_row = ["dst", "src"]

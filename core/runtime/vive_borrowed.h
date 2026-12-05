@@ -4,9 +4,11 @@
 
 #include "vive_core.h"
 #include "vive_callbacks.h"
+#include <array>
 #include <memory>
 #include <span>
 #include <stdint.h>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 
@@ -227,8 +229,57 @@ inline constexpr auto callback_table = [] {
   return Table{callback_target<Host, Methods>...};
 }();
 
+// A generated logical range T(&)[] occupies two C arguments. Only a
+// reborrow of the same element, including constness, can omit its count.
+template<class M, class W> inline constexpr bool singleton = false;
+template<class T> inline constexpr bool singleton<T(&)[], T*> = true;
+
+template<class Method, class Worker> struct binding;
+template<class... M, class... W>
+  requires (sizeof...(M) == sizeof...(W)) && ((std::is_same_v<M, W> || singleton<M, W>) && ...)
+struct binding<void(M...), void(W...)> {
+  static constexpr size_t projections = (size_t(0) + ... + singleton<M, W>);
+
+  template<class Site, class... Raw>
+  static bool run(const void* frame, Raw... raw) noexcept {
+    constexpr auto indices = [] {
+      struct {
+        std::array<size_t, sizeof...(Raw) - projections> pass;
+        std::array<size_t, projections> check;
+      } indices{};
+      size_t next = 0, pass = 0, check = 0;
+      auto input = [&](bool range, bool project) {
+        indices.pass[pass++] = next++;
+        if (range) indices.pass[pass++] = next++;
+        if (project) indices.check[check++] = next++;
+      };
+      (input(std::is_unbounded_array_v<std::remove_reference_t<W>>, singleton<M, W>), ...);
+      return indices;
+    }();
+    auto args = std::tie(raw...);
+    return [&]<size_t... I, size_t... J>(std::index_sequence<I...>, std::index_sequence<J...>) {
+      return ((std::get<indices.check[J]>(args) == 1) && ...) &&
+             ::vive::detail::bound_access::run<Site>(frame, std::get<indices.pass[I]>(args)...);
+    }(std::make_index_sequence<indices.pass.size()>{}, std::make_index_sequence<projections>{});
+  }
+};
+
 template<class Interface, class Site>
-inline constexpr table<Interface> bound_table{::vive::detail::bound_access::run<Site>};
+using bound_inputs = binding<typename Interface::vv_inputs, typename Site::vv_inputs>;
+
+template<class Interface, class Host> inline constexpr bool can_receive = true;
+template<class Interface, auto Entry>
+inline constexpr bool can_receive<Interface, ::vive::bound_call<Entry>> =
+    requires { bound_inputs<Interface, ::vive::bound_call<Entry>>::projections; };
+
+template<class Interface, class Site>
+inline constexpr auto bound_table = [] {
+  using Inputs = bound_inputs<Interface, Site>;
+  if constexpr (Inputs::projections)
+    return table<Interface>{Inputs::template run<Site>};
+  else
+    return table<Interface>{::vive::detail::bound_access::run<Site>};
+}();
 
 template<class Interface, class Host>
 constexpr Interface receiver(const Host& host) noexcept {
@@ -236,8 +287,6 @@ constexpr Interface receiver(const Host& host) noexcept {
 }
 
 template<class Interface, auto Entry>
-  requires requires { table<Interface>{::vive::detail::bound_access::run<::vive::bound_call<Entry>>}; }
-        && (!requires { table<Interface>{nullptr, nullptr}; })
 constexpr Interface receiver(const ::vive::bound_call<Entry>& site) noexcept {
   return {std::addressof(::vive::detail::bound_access::frame(site)),
           &bound_table<Interface, ::vive::bound_call<Entry>>};
@@ -252,7 +301,9 @@ template<class T, class F>
 }
 
 // Borrow a named receiver. Instances share one table in declaration order.
-template<class Interface, auto... Methods, class Host> requires std::is_lvalue_reference_v<Host>
+template<class Interface, auto... Methods, class Host>
+  requires std::is_lvalue_reference_v<Host> &&
+           (sizeof...(Methods) != 0 || detail::can_receive<Interface, std::remove_cvref_t<Host>>)
 [[nodiscard]] constexpr Interface callback(Host&& host) noexcept {
   using T = std::remove_cvref_t<Host>;
   if constexpr (!sizeof...(Methods)) {

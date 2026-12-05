@@ -188,12 +188,18 @@ static void check_actions() {
     assert(!vive_run_group(&end, 0));
 }
 
+template<class Interface, auto Entry>
+concept Receives = requires(vive::bound_call<Entry>& site) {
+    vive::borrowed::callback<Interface>(site);
+};
+
 static void check_reborrow() {
     namespace v = vive::borrowed;
     vv_obj_Key key{1};
     vv_obj_Request dst{}, other{}, src[] = {{10}, {20}};
     vive::bound_call<&vive_put> put;
     const auto sink = v::callback<vv_obj_Sink>(put);
+    assert(sink.vtable->call_put == &vive::detail::vv_run_vive_put);
     assert(v::bind(put, &dst, src, &key));
     assert(v::vive_forward(&sink, &dst, 1, src) && dst.field_mode == 21);
     assert(!v::vive_forward(&sink, &other, 0, src) && other.field_mode == 0);
@@ -204,6 +210,19 @@ static void check_reborrow() {
     assert(v::call_bound(put, &other, 0, src, &key) && other.field_mode == 12);
     assert(!v::call_bound(put, &src[0], 0, src, &key));
     assert(!v::vive_forward(&sink, &other, 1, src) && other.field_mode == 12);
+
+    // put's word offset occupies the same ABI position as a range length.
+    static_assert(!Receives<vv_obj_CopyRows, &vive_put>);
+    static_assert(!Receives<vv_obj_Sink, &vive_copy_row>);
+    vive::bound_call<&vive_copy_row> copy;
+    const auto rows = v::callback<vv_obj_CopyRows>(copy);
+    vv_obj_Request targets[3]{};
+    assert(v::bind(copy, &targets[1], &src[1]));
+    assert(!v::vive_forward_rows(&rows, targets, src, 0));
+    assert(!rows.vtable->call_copy_row(rows.state, &targets[1], 2, &src[1], 1));
+    assert(!rows.vtable->call_copy_row(rows.state, &targets[1], 1, &src[1], 0));
+    assert(targets[0].field_mode == 0 && targets[1].field_mode == 0);
+    assert(v::vive_forward_rows(&rows, targets, src, 1) && targets[1].field_mode == 20);
 }
 
 static void check_dispatch() {

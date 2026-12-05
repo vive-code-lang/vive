@@ -1413,9 +1413,31 @@ and supply all the arguments, including `&key`.
 Use flat borrowed inputs. A `slice<bytes>` contains further addresses,
 and an [editable store callback](#reenter-a-store-from-a-host-method)
 receives a loan token that a host method must first bind to its owner.
-An edit of a `mutview` element lends a temporary. Pass the view and
-index when the worker needs a stable address. Keep the frame still
-and alive while a method table borrows it.
+An edit of a `mutview` element lends a temporary. To lend the original
+object, pass a one-element range to the method.
+
+```vive
+interface Copier
+  fn copy_row(self:ref<Self>, edit dst:mutview<Request>, src:slice<Request>)
+dynamic CopyRows = Copier
+
+fn copy_row(edit dst:Request, src:ref<Request>)
+  dst.mode = src.mode
+
+fn forward_rows(rows:ref<CopyRows>, edit dst:mutview<Request>, src:slice<Request>, index:word)
+  invoke Copier.copy_row rows dst[index,1] src[index,1] ?
+```
+
+List both `dst` and `src` under `vive_copy_row` in `native.reborrow`.
+Bind the addresses of the two selected objects, then expose the frame with
+`v::callback<vv_obj_CopyRows>(copy)`. Each method input can lend
+one object this way. The element type and read or edit access must
+match. The adapter refuses a count other than one before passing
+the current pointers to the bound entry for its address checks. Other
+ranges and values pass through in order. The selected storage must
+hold live objects of the declared C type for the duration of the call.
+The worker edits that storage in place, with no row snapshot or writeback.
+Keep the frame still and alive while the method table borrows it.
 
 ### Watch the arguments that can change
 

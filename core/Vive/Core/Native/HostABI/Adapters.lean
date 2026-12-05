@@ -178,6 +178,9 @@ def header (b : BoundFrame) :=
   let method := fun (name symbol : String) (params : List Parameter) (qualifier : String) =>
     "    bool " ++ name ++ "(" ++ String.intercalate ", " (params.flatMap Parameter.c) ++ ")" ++ qualifier ++ " noexcept {\n" ++
     "        return detail::" ++ symbol ++ "(" ++ String.intercalate ", " ("&frame_" :: params.flatMap Parameter.raw) ++ ");\n    }"
+  let inputs := b.arguments.map fun p => match p with
+    | .range t .. => t ++ " (&)[]"
+    | .single ty _ | .pointer ty _ | .wrapped ty _ _ => ty.trim
   let ranges := borrowed b.symbol "bool" b.addresses false (.bound .whole) b.calls b.loans
   String.intercalate "\n" [
     s!"#if defined(__cplusplus) && !defined(VV_BOUND_CALL_{b.symbol})",
@@ -185,12 +188,13 @@ def header (b : BoundFrame) :=
     "extern \"C++\" { namespace vive {",
     "template<auto Entry> class bound_call;",
     "namespace detail { struct bound_access;", b.storage, "extern \"C\" " ++ b.bindSignature ++ ";",
-    "extern \"C\" " ++ b.runSignature ++ ";", "}",
+    "extern \"C\" " ++ b.runSignature ++ " noexcept;", "}",
     "template<> class bound_call<&" ++ b.symbol ++ "> {",
     "    friend struct detail::bound_access;",
     "    static constexpr auto run = &detail::" ++ b.runEntry ++ ";",
     "    detail::" ++ b.tag ++ " frame_{};",
-    "public:", "    void reset() noexcept { frame_.owner = 0; }",
+    "public:", "    using vv_inputs = void(" ++ cParameters inputs ++ ");",
+    "    void reset() noexcept { frame_.owner = 0; }",
     method "bind" ("vv_bind_" ++ b.symbol) b.addresses "",
     method "operator()" b.runEntry b.arguments " const",
     "};", "} }", "#endif", ranges]

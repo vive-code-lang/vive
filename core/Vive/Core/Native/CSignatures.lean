@@ -81,8 +81,25 @@ private def methodList (name : String) (methods : List (String × MethodSlots)) 
   let entries := methods.map fun (member, _) => s!"{visit}({host}, {member})"
   s!"#define VV_METHODS_{name}({visit}, {host}) " ++ String.intercalate ", " entries
 
+/-- The C++ callback sees one logical input for each pointer/count pair.
+    An array reference keeps the element type and its const qualification. -/
+private def callbackInput (input : Foreign.Param) : String :=
+  match input with
+  | .readBytes => "const uint8_t (&)[]"
+  | .writeBytes => "uint8_t (&)[]"
+  | .objectSlice _ => "const " ++ foreignObjectType input ++ " (&)[]"
+  | .objectView _ => foreignObjectType input ++ " (&)[]"
+  | _ => String.intercalate ", " (foreignArguments input)
+
 def interfaceDeclaration (records : List Record) (name : String) (methods : List (String × MethodSlots))
     (header : Bool) : String :=
+  let inputs := match methods with
+    | [(_, slots)] =>
+      if slots.any fun slot => slot.2 == .output then []
+      else
+        let args := slots.map fun slot => callbackInput (Foreign.methodParam slot)
+        ["#ifdef __cplusplus", "  using vv_inputs = void(" ++ HostABI.cParameters args ++ ");", "#endif"]
+    | _ => []
   let table := name ++ "_vtable"
   let fields := methods.map fun (member,slots) =>
     "  " ++ functionPointer (slots.map Foreign.methodParam) ("call_" ++ member) "const void *" ++ ";"
@@ -99,7 +116,8 @@ def interfaceDeclaration (records : List Record) (name : String) (methods : List
     else (Foreign.receiverStore? slot).map fun t => "struct " ++ HostABI.stateCarrier t ++ ";").eraseDups
   String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_] ++
     forward ++ ["typedef struct {"] ++ fields ++
-    ["} " ++ table ++ ";", "typedef struct " ++ name ++ " {", "  const void *state;", "  const " ++ table ++ " *vtable;",
+    ["} " ++ table ++ ";", "typedef struct " ++ name ++ " {"] ++ inputs ++
+    ["  const void *state;", "  const " ++ table ++ " *vtable;",
      "} " ++ name ++ ";", "#endif"] ++
     (if header then [methodList name methods] else [])
 
