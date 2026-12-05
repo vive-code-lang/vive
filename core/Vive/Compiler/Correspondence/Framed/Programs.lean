@@ -112,7 +112,7 @@ structure Environment where
   propagated : Bool := false
   lastClose : Nat := 0
   routes : Std.HashMap (Nat × Option String) String := {}
-  pending : Array (String × Close × Option String) := #[]
+  pending : Array (Array (String × Close) × Option String) := #[]
   uses : Requests := {}
   workers : Array (String × Program) := #[]
   generated : Std.HashMap (String × String) Surface.Frame.WorkerName := {}
@@ -248,15 +248,22 @@ def Environment.refusal? (s : Environment) : Option String :=
   | [] => rescue.target <|> if s.propagated then some "(ordinary refusal)" else none
   | step :: _ => s.routes[(step.id,rescue.target)]?
 
-private def edges (target : Option String) : List Close → Read (Option String)
-  | [] => pure target
-  | step :: rest => do
+/-- Keep a new refusal prefix contiguous. Any of its labels can
+    become the shared tail of a later refusal. -/
+private def edges (target : Option String) (steps : List Close) : Read (Option String) := do
+  let mut group := #[]
+  let mut tail := target
+  for step in steps do
     let key := (step.id, target)
-    if let some dest := (← get).routes[key]? then return some dest
-    let next ← edges target rest
+    if let some dest := (← get).routes[key]? then
+      tail := some dest
+      break
     let dest ← label
-    modify fun s => {s with routes := s.routes.insert key dest, pending := s.pending.push (dest,step,next)}
-    return some dest
+    modify fun s => {s with routes := s.routes.insert key dest}
+    group := group.push (dest,step)
+  let some (first,_) := group[0]? | return tail
+  modify fun s => {s with pending := s.pending.push (group,tail)}
+  return some first
 
 def Rescue.route (r : Rescue) : Read String := do
   if let some dest ← edges r.target r.closing then return dest
@@ -335,10 +342,11 @@ def decline (site : Site) : Read Unit := do (← get).scope.rescue.restore site
 
 def endBody (site : Site) : Read Unit := do
   if (← read).source.body.logical.isSome && (← fallsThrough) then finish site true
-  for (target,step,next) in (← get).pending do
-    mark step.site target
-    close step.site step
-    resume site next
+  for (group,tail) in (← get).pending do
+    for (target,step) in group do
+      mark step.site target
+      close step.site step
+    resume site tail
   if (← get).propagated then
     mark site "(ordinary refusal)"
     exit site false

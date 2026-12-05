@@ -115,7 +115,7 @@ structure State where
   recoveryLabel : Option Recovery := none
   retryLabel : Option Recovery := none
   cleanups : Std.HashMap (Nat × Recovery) String := {}
-  cleanupBodies : Array (String × Close × String) := #[]
+  cleanupBodies : Array (Array (String × Close) × String) := #[]
   serial : Nat := 0
   codes : Codes := {}
 
@@ -173,27 +173,27 @@ def closeOnExit (site : Site) (words : List String) (onSuccess := true) : Compil
     let id := s.lastClose + 1
     {s with lastClose := id, closing := ⟨id,words,onSuccess,site⟩ :: s.closing}
 
-/-- Allocate one refusal edge per active action and destination. Later
-    failures share the tail even if more owners have since been acquired. -/
-private def returnVia (to_ : Recovery) : List Close → Compile String
-  | [] => pure to_.label
-  | step :: rest => do
-    if step.id == to_.keep then return to_.label
-    let key := (step.id, to_)
-    if let some label := (← get).cleanups[key]? then return label
-    let next ← returnVia to_ rest
-    let label ← freshLabel
-    modify fun s => {s with
-      cleanups := s.cleanups.insert key label
-      cleanupBodies := s.cleanupBodies.push (label,step,next)}
-    return label
-
+/-- Fall through new actions in unwind order, stopping at the first
+    previously emitted tail or the handler's lexical boundary. -/
 def recoveryTarget (target : Recovery) : Compile String := do
-  return ← returnVia target (← get).closing
+  let mut chain := #[]
+  let mut resume := target.label
+  for step in (← get).closing do
+    if step.id == target.keep then break
+    let key := (step.id, target)
+    if let some label := (← get).cleanups[key]? then
+      resume := label
+      break
+    let label ← freshLabel
+    modify fun s => {s with cleanups := s.cleanups.insert key label}
+    chain := chain.push (label,step)
+  let some (entry,_) := chain[0]? | return resume
+  modify fun s => {s with cleanupBodies := s.cleanupBodies.push (chain,resume)}
+  return entry
 
 private def failureTarget : Compile (Option String) := do
   let st ← get
-  let target ← returnVia (st.recoveryLabel.getD ⟨st.failureLabel,0⟩) st.closing
+  let target ← recoveryTarget (st.recoveryLabel.getD ⟨st.failureLabel,0⟩)
   return if target.isEmpty then none else some target
 
 def State.refusal? (s : State) : Option String :=

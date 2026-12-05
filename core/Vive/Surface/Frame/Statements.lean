@@ -437,9 +437,10 @@ private def compileBody (contents : Compile Unit) : Compile Unit := do
       closeTo 0
       for n in l.clearSuccess do emit start ["clear",n]
       emit start ["return","ok"]
-    for (label,step,target) in (← get).cleanupBodies do
-      emit step.site [label ++ ":"]
-      emit step.site step.words
+    for (chain,target) in (← get).cleanupBodies do
+      for (label,step) in chain do
+        emit step.site [label ++ ":"]
+        emit step.site step.words
       emit start (if target.isEmpty then ["return","err"] else ["jump",target])
     let st ← get
     if !l.clearFailure.isEmpty && st.lines.any (fun line => line.words.getLast? == some st.failureLabel) then
