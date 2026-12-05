@@ -1,5 +1,5 @@
 """One transactional artifact store per package checkout and compiler."""
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 import fcntl
 from hashlib import sha256
 import json
@@ -25,26 +25,77 @@ def exclusive(path):
         yield
 
 
+def namespace(directory, manifest, compiler):
+    # Paths identify a store. File stamps still detect edits and compiler rebuilds.
+    identity = encode([str(manifest), str(compiler)])
+    return directory / sha256(identity.encode()).hexdigest()
+
+
+SCHEMA = ("CREATE TABLE IF NOT EXISTS artifacts "
+          "(kind TEXT, key TEXT, generation INTEGER, value BLOB, PRIMARY KEY(kind,key))")
+
+
+def initialized(db):
+    return db.execute("SELECT 1 FROM sqlite_master WHERE name='artifacts'").fetchone() is not None
+
+
+def populated(db):
+    return db.execute("SELECT 1 FROM artifacts LIMIT 1").fetchone() is not None
+
+
+def snapshot(project):
+    """Pin one committed seed without creating a store on a miss."""
+    path = project / "artifacts.sqlite"
+    if not path.is_file():
+        return None
+    db = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, check_same_thread=False)
+    db.execute("BEGIN")
+    if initialized(db) and populated(db):
+        return db
+    db.close()
+    return None
+
+
+def open_store(project, writer, seed, trial):
+    if trial:
+        db = snapshot(seed)
+        if db is not None:
+            return db, "read"
+        db = sqlite3.connect(":memory:", check_same_thread=False)
+        db.execute(SCHEMA)
+        return db, "missing"
+
+    project.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(project / "artifacts.sqlite", check_same_thread=False)
+    status = "local"
+    if not initialized(db) or (seed and not populated(db)):
+        with exclusive(writer):
+            if not initialized(db):
+                db.execute("PRAGMA journal_mode=WAL")
+                db.execute(SCHEMA)
+            # Copy all generations together. Never replace local work.
+            if seed and not populated(db):
+                previous = snapshot(seed)
+                status = "missing" if previous is None else "copied"
+                if previous is not None:
+                    with closing(previous):
+                        previous.backup(db)
+    db.execute("BEGIN")
+    return db, status
+
+
 class Store:
     """Read one WAL snapshot. Reconcile concurrent builders only at publication."""
-    def __init__(self, directory, manifest, compiler):
-        # Only the two paths name a store. File stamps still detect edits
-        # and a compiler rebuilt in place. A reader pins just this WAL.
-        identity = encode([str(manifest), str(compiler)])
-        project = directory / sha256(identity.encode()).hexdigest()
-        project.mkdir(parents=True, exist_ok=True)
+    def __init__(self, directory, manifest, compiler, *, seed=None, trial=False):
+        project = namespace(directory, manifest, compiler)
+        source = namespace(directory, seed, compiler) if seed and seed != manifest else None
+        self.cache_entry = project.name
         self.writer = project / "writer.lock"
         self.publisher = directory / "products.lock"
         self.producer_path = project / "emit.lock"
         self.producer = None
         self.waited = None
-        self.db = sqlite3.connect(project / "artifacts.sqlite", check_same_thread=False)
-        if not self.db.execute("SELECT 1 FROM sqlite_master WHERE name='artifacts'").fetchone():
-            with exclusive(self.writer):
-                self.db.execute("PRAGMA journal_mode=WAL")
-                self.db.execute("CREATE TABLE IF NOT EXISTS artifacts "
-                                "(kind TEXT, key TEXT, generation INTEGER, value BLOB, PRIMARY KEY(kind,key))")
-        self.db.execute("BEGIN")
+        self.db, self.seed_status = open_store(project, self.writer, source, trial)
         self.pending = sqlite3.connect("", check_same_thread=False)
         self.pending.execute("CREATE TABLE writes (kind TEXT,key TEXT,value BLOB,PRIMARY KEY(kind,key))")
         self.reads = {}

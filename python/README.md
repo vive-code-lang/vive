@@ -163,23 +163,31 @@ Staging collects the generated C, headers, required runtime files,
 
 Package staging keeps a separate SQLite database for each manifest
 and compiler path under `$XDG_CACHE_HOME/vive/packages` (by default
-`~/.cache/vive/packages`). Checkouts can build concurrently. Reuse
-the same cache while editing. Once all builders and readers have
-stopped, you can remove the entire `vive/packages` directory.
-The next build starts cold. Leave the staged sources in place.
-
-For parallel experiments in separate checkouts, stage the baseline once.
-Then use the same wheel installation and cache for each variant.
+`~/.cache/vive/packages`). Use the same wheel installation and cache
+for checkouts that share work.
 
 ```sh
-python -m vive.stage packet generated
-python -m vive.stage trial/packet trial/generated --reuse-from packet --timings trial.json
+python -m vive.stage packet generated --timings base.json
+python -m vive.stage next/packet next/generated --seed-from packet --timings next.json
+python -m vive.stage trial/packet trial/generated --reuse-from next/packet --timings trial.json
 ```
 
-In Python, pass `reuse_from="packet"` to `vive.export_package`. Each
-variant reads its own sources and can reuse matching work from the
-[baseline snapshot](../core/design/packages.md#what-the-compiler-reuses).
-Its cache updates are temporary. To compile unchanged sources with two
+Use `seed_from="packet"` in `vive.export_package` to initialize an empty
+cache from a complete [baseline snapshot](../core/design/packages.md#what-the-compiler-reuses).
+The checkout saves its own changes and can seed further work. A populated
+checkout uses its local cache. For a disposable trial, pass
+`reuse_from="next/packet"`. The trial reads its own sources and keeps
+no new cache. A missing seed still allows a cold build.
+
+With either option, `seed_status` reports `copied`, `local`, `read` or
+`missing`. The time to open the store and copy any snapshot is
+`seed_seconds`.
+The timing report for a saved checkout gives its `cache_entry` subdirectory
+under `vive/packages`. Once all builders and readers have stopped, delete
+that subdirectory to free the copy or remove `vive/packages` to clear all
+package caches. Leave the staged sources in place.
+
+To compile unchanged sources with two
 C compilers, stage once and build the same generated C with both.
 [Ship that directory to another machine](#ship-the-staged-directory) or
 [regenerate it during development](#rebuild-on-edits-with-ninja).

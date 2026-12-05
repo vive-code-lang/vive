@@ -31,7 +31,7 @@ def _literal(value: str) -> str:
 
 
 def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | None = None,
-          *, timings: Path | None = None, reuse_from: Path | None = None) -> list[Path]:
+          *, timings: Path | None = None, reuse_from: Path | None = None, seed_from: Path | None = None) -> list[Path]:
     if timings is not None:
         start, cpu = time.perf_counter(), sum(os.times()[:4])
     wheel = distribution("vive-compiler")
@@ -47,7 +47,7 @@ def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | N
             for path in generated.iterdir():
                 publish_if_changed(output / path.name, path.read_bytes())
     else:
-        report = vive.export_package(source, output, reuse_from=reuse_from)
+        report = vive.export_package(source, output, reuse_from=reuse_from, seed_from=seed_from)
         units, runtime = report["units"], report["runtime"]
         inputs.extend((tools / "packages").glob("*.py"))
     inputs.extend(map(Path, report["sources"]))
@@ -78,6 +78,9 @@ def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | N
         elapsed = dict(wall_seconds=time.perf_counter() - start, cpu_seconds=sum(os.times()[:4]) - cpu,
                        units=len(units))
         if not symbols:
+            for key in ("seed_status", "seed_seconds", "cache_entry"):
+                if key in report:
+                    elapsed[key] = report[key]
             elapsed.update(checked=len(report["checked"]), planned=len(report["planned"]),
                            plan_workers=report["plan_workers"],
                            rendered=len(report["optimized"]), check_seconds=report["check_seconds"],
@@ -94,7 +97,9 @@ def main() -> None:
     parser.add_argument("exports", nargs="*", metavar="PROC=SYMBOL")
     parser.add_argument("--depfile", type=Path, help="Ninja dependencies for sources.cmake")
     parser.add_argument("--timings", type=Path, help="write staging times and work counts as JSON")
-    parser.add_argument("--reuse-from", type=Path, help="read cached work from another package checkout")
+    prior = parser.add_mutually_exclusive_group()
+    prior.add_argument("--reuse-from", type=Path, help="read cached work from another package checkout")
+    prior.add_argument("--seed-from", type=Path, help="initialize an empty cache from another package checkout")
     parser.add_argument("--print-inputs", action="store_true", help="print one build input per line")
     args = parser.parse_args()
     symbols = {}
@@ -105,10 +110,11 @@ def main() -> None:
         symbols[proc] = symbol
     if args.source.suffix == ".vive" and not symbols:
         parser.error("a source file requires at least one PROC=SYMBOL")
-    if symbols and args.reuse_from:
-        parser.error("--reuse-from requires a package")
+    if symbols and (args.reuse_from or args.seed_from):
+        parser.error("--reuse-from and --seed-from require a package")
     try:
-        inputs = stage(args.source, args.output, symbols, args.depfile, timings=args.timings, reuse_from=args.reuse_from)
+        inputs = stage(args.source, args.output, symbols, args.depfile, timings=args.timings,
+                       reuse_from=args.reuse_from, seed_from=args.seed_from)
     except subprocess.CalledProcessError as err:
         parser.exit(err.returncode, err.stderr)
     if args.print_inputs:

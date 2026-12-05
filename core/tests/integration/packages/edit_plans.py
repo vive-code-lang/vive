@@ -287,6 +287,12 @@ def checkouts(work):
         return json.loads(subprocess.check_output([driver, "package", "emit", project,
                           "--cache", cache, "-o", project/dest, *opts]))
 
+    fork = work / "fork"
+    fork.mkdir()
+    for name in ("vive.toml", "lib.vive"):
+        (fork/name).write_bytes((other/name).read_bytes())
+    cold = emit(work, "cold", "--reuse-from", fork)
+    assert cold["seed_status"] == "missing" and not list(cache.rglob("*.sqlite"))
     emit(work)
     # Keep a write open while another checkout builds and reads the seed.
     # The trial must see the committed snapshot, including the old helper.
@@ -295,13 +301,19 @@ def checkouts(work):
         writer.execute("DELETE FROM artifacts")
         first, second = pool.map(emit, (other, other), ("generated", "copy"))
         variant = emit(other, "trial", "--reuse-from", work)
+        saved = emit(fork, "generated", "--seed-from", work)
         writer.rollback()
+    assert saved["seed_status"] == "copied" and saved["checked"] == ["delta"]
+    leaf = emit(other, "leaf", "--reuse-from", fork)
+    assert not leaf["checked"] and not leaf["optimized"]
+    assert not emit(fork, "repeat", "--seed-from", work)["checked"]
     assert first["units"] == second["units"]
     assert variant["checked"] == ["delta"] and variant["reused"]
     assert str(other / "lib.vive") in variant["sources"] and str(work / "lib.vive") not in variant["sources"]
     for path in [*first["units"], "package.h"]:
         expected = (other/"generated"/path).read_bytes()
         assert expected == (other/"copy"/path).read_bytes() == (other/"trial"/path).read_bytes()
+        assert expected == (fork/"generated"/path).read_bytes() == (other/"leaf"/path).read_bytes()
     for project in (work, other):
         assert not emit(project)["optimized"]
 

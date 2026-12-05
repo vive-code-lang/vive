@@ -1898,25 +1898,37 @@ manifest and compiler paths has its own database and writer lock. A
 long build in one checkout does not delay a commit in another or keep
 that checkout's write-ahead log open.
 
-For a temporary checkout, pass the path of a package you've already
-emitted with the same compiler and cache.
+To share work across checkouts, use the same compiler installation and cache.
+Stage the base once. Choose `--seed-from` for a checkout that will serve as
+a baseline and `--reuse-from` for a temporary experiment.
 
 ```sh
 ./vive package emit base -o generated/base
-./vive package emit experiment -o generated/trial --reuse-from base
+./vive package emit branch -o generated/branch --seed-from base
+./vive package emit experiment -o generated/trial --reuse-from branch
 ```
 
-The second command reads one snapshot of the base cache. It reads
-the sources in each moved package again and reuses matching checked
-procedures, plans and generated C. Several experiments can run in
-parallel. Each writes its generated files and discards its private
-cache updates. Omit `--reuse-from` when you want a checkout to keep
-its own incremental cache. See the [wheel commands](../../python/README.md#generate-c-for-an-existing-build).
+Both options read one committed snapshot and compare each moved package's
+resolved inputs before reusing checked procedures, plans or C. If the
+requested cache is missing, the compiler still emits the project.
+`--seed-from` initializes an empty destination with a full copy of the
+database and then saves the new work there. A populated destination keeps
+its own history. `--reuse-from` discards its cache updates, so the trial
+alone cannot supply a baseline for a later checkout. Neither option
+writes to the other checkout's cache. See the [wheel commands](../../python/README.md#generate-c-for-an-existing-build).
 
-Repeat a build with the same cache and inspect its JSON report. The default cache is `$XDG_CACHE_HOME/vive/packages` or `~/.cache/vive/packages`. Use `--cache DIR` to choose another. For a no-op build the driver can validate the output with a file stat and report `cache_hit`.
+An emit that keeps its work reports `cache_entry`, the subdirectory of
+`$XDG_CACHE_HOME/vive/packages` (default `~/.cache/vive/packages`) or
+`--cache DIR` for that manifest and compiler. Once all builders and readers
+have stopped, remove that subdirectory to free one obsolete copy. Other
+checkouts keep their own copies, and staged files remain usable.
+
+Repeat a build with the same cache and inspect its JSON report. For a no-op
+build the driver can validate the output with a file stat and report `cache_hit`.
 
 | Report fields | What caused work |
 | --- | --- |
+| `seed_status` and `seed_seconds` | With either option, `copied` means the target started from a snapshot, `read` means the trial opened a snapshot, `local` means the target used its own cache, and `missing` means no committed seed was available. The time covers opening the cache and any copy. |
 | `checked` and `reused` | Admission compares the resolved procedure, nominal origins and callee frame facts. New declarations or changed lookups can affect callers. Unaffected occupancy and unwind results survive an edit. [Scoped import tests](../tests/integration/packages/scoped_imports.py) |
 | `planned` and `imported_bodies` | Planning groups workers into native units. A private helper with one caller can share its caller’s object. In host-only builds, a sole C caller can own the worker and its private helpers in one object. Shared state handles, saved banks and archive references retain separate workers. Header-inline exports keep their own placement rules. A second caller or export can require a separate symbol. Release builds can import a checked loop helper using the original caller's instruction count as a budget. The estimate discounts local word copies, folded constants, lengths of byte-view arguments, returns and loan cleanup. Moving whole values or transporting one scalar through copies, wraps or projections costs zero in a straight-line worker. It can be imported even outside a loop. Other imported bodies cost at least one unit. An imported loop brings its hot callees with it or stays in its own object. The planner tracks body edits that can change either decision. |
 | `optimized` and `objects` | The former lists recipes rendered to C. The latter lists generated units compiled to objects. A changed recipe can render identical C and reuse its object. |
