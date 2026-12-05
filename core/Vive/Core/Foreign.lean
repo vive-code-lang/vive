@@ -215,6 +215,7 @@ def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) 
     let some r := records.find? (·.name == n) | throw s!"unknown interface receiver '{n}'"
     unless d.foreignMode.borrowsBytes && d.callback.isNone && self.live &&
         d.liveOnExit true self && d.liveOnExit false self &&
+        d.firstOwnerEdit? == firstOwnerEdit? records (.indirect member) d.args &&
         r.vtable.lookup member == some (args.map fun s => (s.ty,s.methodMode)) do
       throw s!"provider does not match interface slot '{n}.{member}'"
     if args.any (fun s => (receiverHandle? records (s.ty, s.methodMode)).isSome) &&

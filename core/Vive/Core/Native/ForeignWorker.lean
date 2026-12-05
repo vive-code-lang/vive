@@ -51,27 +51,33 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
     if indirect then Foreign.methodParam (s.ty,s.methodMode)
     else if Foreign.editsInput e.proc.decl s then .objectEdit s.ty
     else Foreign.param s (Foreign.recordOutput? records e.proc.decl s)
-  let stores := if indirect then args.filter (fun (s,_) => Foreign.isStore s.ty && s.methodMode == .edit) else []
+  let lends := if indirect then e.proc.decl.args.toArray.map (Foreign.editsStore records) else #[]
+  let stores := if indirect then args.filter (fun (_,i) => lends[i]!) else []
   let loan := fun i => arg i ++ "_loan"
-  let loans := stores.map fun (s,i) => "  " ++ HostABI.stateLoan s.ty ++ " " ++ loan i ++ " = {" ++ arg i ++ ", NULL};"
+  let loans := stores.map fun (s,i) =>
+    let ty := if Foreign.isStore s.ty then HostABI.stateLoan s.ty else HostABI.Snapshot.loan s.ty
+    let drop := if Foreign.isStore s.ty then "" else ", " ++ e.layout.dropName s.ty
+    "  " ++ ty ++ " " ++ loan i ++ " = {" ++ arg i ++ ", NULL" ++ drop ++ "};"
   -- The method owns every input transfer even on refusal or a nested
-  -- fault. Only edited stores participate in reentry and fault cleanup.
+  -- fault. Reentry and fault cleanup follow the loans for edited arguments.
   let taken := fun i => arg i ++ "_take"
   let transfers := if !indirect then [] else args.filterMap fun (s,i) =>
     if !Foreign.takesStore s then none else
     let address := if e.valueInputs.contains i then "&" ++ arg i else arg i
     some ("  struct " ++ HostABI.transferName s.ty ++ " " ++ taken i ++
       " = {" ++ address ++ ", " ++ e.layout.dropName s.ty ++ "};")
-  let failed := fun i => s!"({loan i}.bound && {loan i}.bound->failed)"
+  let failed := fun (s : Slot) i =>
+    if Foreign.isStore s.ty then s!"({loan i}.bound && {loan i}.bound->failed)"
+    else s!"(!{loan i}.drop || ({loan i}.bound && !{loan i}.bound->drop))"
   -- A nested fault settled its stores. Settle the remaining actuals before
   -- reporting the fault, even if the provider returned ordinary success.
   let fault := match stores with
     | [] => []
-    | [(_,i)] => ["  if " ++ failed i ++ " return -1;"]
+    | [(s,i)] => ["  if " ++ failed s i ++ " return -1;"]
     | _ =>
-      let any := String.intercalate " || " (stores.map fun (_,i) => failed i)
+      let any := String.intercalate " || " (stores.map fun (s,i) => failed s i)
       let settle := stores.map fun (s,i) =>
-        "    if (!" ++ failed i ++ ") " ++ e.layout.drop s.ty ("*" ++ arg i)
+        "    if (!" ++ failed s i ++ ") " ++ e.layout.drop s.ty ("*" ++ arg i)
       ["  if (" ++ any ++ ") {"] ++ settle ++ ["    return -1;", "  }"]
   let temps := outputs.map fun (s, i) =>
     let count := if s.ty matches .slice _ then " size_t " ++ out i ++ "_len;" else ""
@@ -90,7 +96,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       -- Empty byte-backed windows need not have an aligned base.
       | .objectView t => [s!"{len} ? ({objectName t} *){data} : NULL",len]
       | .storeIn _ => [taken i]
-      | .objectEdit t => [if Foreign.isStore t then "&" ++ loan i else arg i]
+      | .objectEdit _ => [if lends[i]?.getD false then "&" ++ loan i else arg i]
       | _ => [if !s.live then "&" ++ out i else if e.valueInputs.contains i then arg i else "*" ++ arg i]
   let invoke := fun operands => callee ++ "(" ++ String.intercalate ", " operands ++ ")"
   let call := match e.proc.decl.cCall? with
@@ -116,7 +122,8 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   let handles := outputs.filterMap fun (s,i) =>
     (Foreign.receiverHandle? records (s.ty,s.methodMode)).map (·,i)
   let owned := handles.filterMap fun (t,_) => if Foreign.isStore t then none else some t
-  let declarations := String.join (owned.eraseDups.map fun t => HostABI.Snapshot.state e.layout t true)
+  let edited := stores.filterMap fun (s,_) => if Foreign.isStore s.ty then none else some s.ty
+  let declarations := String.join ((owned ++ edited).eraseDups.map fun t => HostABI.Snapshot.state e.layout t true)
   let admit := handles.map fun (t,i) =>
     let invalid := if Foreign.isStore t then HostABI.refusedState e.layout t (out i)
       else s!"{out i}->drop != {e.layout.dropName t}"

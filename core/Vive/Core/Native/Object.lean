@@ -26,7 +26,7 @@ private def rustInterface (records : List Record) (t : Ty) (methods : List (Stri
       | .objectOut (.ref e) => ["*mut *const " ++ if (Foreign.receiverHandle? records slot).isSome then "core::ffi::c_void" else rustType e]
       | .objectView e => ["*mut " ++ rustType e,"usize"]
       | .storeIn _ => [transfer]
-      | .objectEdit t => ["*mut " ++ if Foreign.isStore t then "core::ffi::c_void" else rustType t]
+      | .objectEdit t => ["*mut " ++ if Foreign.isStore t || Foreign.privateObject records t then "core::ffi::c_void" else rustType t]
       | .objectOut _ | .wordOut => ["*mut " ++ rustType slot.1]
       | _ => [rustType slot.1]
     let params := String.intercalate ", " ("*const core::ffi::c_void" :: args)
@@ -105,6 +105,11 @@ private def aggregates (p : Checked) (roots : List Ty) : Result (List Ty) := do
     | .buf e => .ok (if HostABI.exposedElement p.records e then [e] else [])
     | .slots _ => .ok []
     | .ref e => if Foreign.privateObject p.records e then .ok [] else typeDependencies p t
+    | .named .. => do
+      let deps ← typeDependencies p t
+      return if Foreign.isInterface p.records t then
+        deps.filter fun u => !((u matches .named ..) && Foreign.privateObject p.records u)
+      else deps
     | _ => typeDependencies p t
   return (← Analysis.Postorder.ofRoots roots visible).1.filter fun t => t matches .array .. | .named ..
 

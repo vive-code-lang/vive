@@ -25,7 +25,10 @@ def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position 
     (records : List Record := []) : String :=
   match param with
   | .wordIn | .wordOut => "uint64_t"
-  | .objectEdit t => if Foreign.isStore t then "struct " ++ HostABI.stateLoan t else objectName t
+  | .objectEdit t =>
+      if Foreign.isStore t then "struct " ++ HostABI.stateLoan t
+      else if Foreign.privateObject records t then "struct " ++ HostABI.Snapshot.loan t
+      else objectName t
   | .objectOut (.slice .bytes) => "const struct vv_bytes *"
   | .objectOut (.ref t) | .objectOut (.slice t) =>
     let elem := if HostABI.isState t then "struct " ++ HostABI.stateCarrier t
@@ -86,13 +89,13 @@ private def methodList (name : String) (methods : List (String × MethodSlots)) 
 
 /-- The C++ callback sees one logical input for each pointer/count pair.
     An array reference keeps the element type and its const qualification. -/
-private def callbackInput (input : Foreign.Param) : String :=
+private def callbackInput (records : List Record) (input : Foreign.Param) : String :=
   match input with
   | .readBytes => "const uint8_t (&)[]"
   | .writeBytes => "uint8_t (&)[]"
   | .objectSlice _ => "const " ++ foreignObjectType input ++ " (&)[]"
   | .objectView _ => foreignObjectType input ++ " (&)[]"
-  | _ => String.intercalate ", " (foreignArguments input)
+  | _ => String.intercalate ", " (foreignArguments input (records := records))
 
 def interfaceDeclaration (records : List Record) (name : String) (methods : List (String × MethodSlots))
     (header : Bool) : String :=
@@ -100,7 +103,7 @@ def interfaceDeclaration (records : List Record) (name : String) (methods : List
     | [(_, slots)] =>
       if slots.any fun slot => slot.2 == .output then []
       else
-        let args := slots.map fun slot => callbackInput (Foreign.methodParam slot)
+        let args := slots.map fun slot => callbackInput records (Foreign.methodParam slot)
         ["#ifdef __cplusplus", "  using vv_inputs = void(" ++ HostABI.cParameters args ++ ");", "#endif"]
     | _ => []
   let table := name ++ "_vtable"
@@ -117,7 +120,8 @@ def interfaceDeclaration (records : List Record) (name : String) (methods : List
       let elem := match slot.1 with | .ref t | .slice t => t | t => t
       some s!"typedef struct {objectName elem} {objectName elem};"
     else if let some t := Foreign.privateLoan? records slot then
-      some ("struct " ++ HostABI.Snapshot.carrier t true ++ ";")
+      if slot.2 == .edit then some ("struct " ++ HostABI.Snapshot.loan t ++ ";")
+      else some ("struct " ++ HostABI.Snapshot.carrier t true ++ ";")
     else (Foreign.receiverStore? slot).map fun t => "struct " ++ HostABI.stateCarrier t ++ ";").eraseDups
   String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_] ++
     forward ++ ["typedef struct {"] ++ fields ++

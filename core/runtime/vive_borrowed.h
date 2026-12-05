@@ -196,6 +196,22 @@ public:
   lender(lender<U> loan) noexcept : state_(loan.address()) {}
   pointer address() const noexcept { return state_; }
 
+  template<class Loan, class F> requires std::is_same_v<decltype(Loan::bound), pointer>
+  bool visit(Loan *loan, F&& f) const {
+    auto *bound = loan_ops<Loan>::bind(loan, state_);
+    return bound && f(lender(bound));
+  }
+  template<class Loan, class F>
+  static bool forward(Loan *loan, F&& f) {
+    struct scope {
+      Loan *loan;
+      std::remove_pointer_t<pointer> temp;
+      ~scope() { loan_ops<Loan>::close(loan, &temp); }
+    } current;
+    current.loan = loan;
+    auto *bound = loan_ops<Loan>::open(loan, &current.temp);
+    return bound && f(lender(bound));
+  }
   template<class F> bool visit(vv_buffer_loan *loan, F&& f) const {
     auto *bound = vv_buffer_loan_bind(loan, state_);
     return bound && f(lender(bound));
@@ -322,6 +338,22 @@ template<class T, class F>
   requires std::is_same_v<decltype(detail::handle_access::address(std::declval<T&>())), vv_buffer_state*>
 [[nodiscard]] bool with_loan(T& buffer, vv_buffer_loan *loan, F&& visit) {
   return detail::lender<T>(buffer).visit(loan, std::forward<F>(visit));
+}
+
+namespace detail {
+template<class Loan> concept record_loan = requires { loan_ops<Loan>::open; };
+template<record_loan Loan>
+using record_lender = lender<value_owner<std::remove_pointer_t<decltype(Loan::bound)>>>;
+}
+
+template<detail::record_loan Loan, class F>
+[[nodiscard]] bool with_loan(detail::record_lender<Loan> owner, Loan *loan, F&& visit) {
+  return owner.visit(loan, std::forward<F>(visit));
+}
+
+template<detail::record_loan Loan, class F>
+[[nodiscard]] bool with_loan(Loan *loan, F&& visit) {
+  return detail::record_lender<Loan>::forward(loan, std::forward<F>(visit));
 }
 
 // Borrow a named receiver. Instances share one table in declaration order.

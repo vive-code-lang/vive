@@ -1130,11 +1130,55 @@ return v::vive_first_pixel(&album, &pixel);
 ```
 
 The worker checks the package disposer before lending the record.
-The host must keep it still and live throughout the loan. A callback
-must not access an object already lent for editing. If it needs
-recursive edits, use a separate
-[reentrant store](#reenter-a-store-from-a-host-method) and end each
-interior loan before calling back.
+The host must keep it still and live throughout the loan. End the
+shared loan before [editing the record](#edit-a-mobile-record-from-a-host-method)
+or [reentering a store](#reenter-a-store-from-a-host-method).
+
+### Edit a mobile record from a host method
+
+A host method can borrow a mobile record that requires disposal.
+Each `edit image:Image` parameter gives the callback a `vv_loan_Image *`.
+Use the loan for nested calls into the same package.
+
+If the caller lent an entire `vv_val_Image image`, bind that exact
+owner in C++20 with `VIVE_CPP_SPANS` enabled. An image borrowed by an
+enclosing visit also works. This edits the original in place.
+A different owner fails to bind.
+
+```cpp
+return v::with_loan(image, loan, [&](auto current) {
+    return v::vive_resize_image(current, count);
+});
+```
+
+If the caller lent a field such as `edit pages.left`, pass just the
+loan. The host scope holds a temporary for the selected record, with
+the package’s disposer. Buffer and slot allocations stay in place
+unless a nested call changes them. Sibling fields can have their own
+loans at the same time.
+
+```cpp
+return v::with_loan(loan, [&](auto current) {
+    return v::vive_resize_image(current, count);
+});
+```
+
+Here `v` is `vive::borrowed`. Use `current` only inside the visit and
+let any loans into it end before the visit returns. The temporary
+publishes edits on success, ordinary refusal and exception unwinding.
+Catch exceptions inside the host method. A nested fault retires the
+edited owners and unwinds the caller even if the host reports success.
+
+In C, use `vv_loan_Image_bind(loan, &image)` for the original owner.
+For a field, declare a local `vv_owned_Image temp` and pass
+`vv_loan_Image_open(loan, &temp)` to the nested call. Check for a
+null handle. Pair each successful open with
+`vv_loan_Image_close(loan, &temp)` on every exit. Never retain or
+dispose the temporary, or access the original during the visit.
+
+The [image example](../tests/integration/packages/queue/image.vive)
+edits both images in a spread. Its [C++ client](../tests/integration/packages/queue/client.cc)
+reenters the method using both forms.
 
 ### Transfer a store to a host method
 
@@ -1533,6 +1577,8 @@ and supply all the arguments, including `&key`.
 Use flat borrowed inputs. A `slice<bytes>` contains further addresses,
 and an [editable store callback](#reenter-a-store-from-a-host-method)
 receives a loan token that a host method must first bind to its owner.
+A [mobile record edit](#edit-a-mobile-record-from-a-host-method)
+uses a scoped visit.
 An edit of a `mutview` element lends a temporary. To lend the original
 object, pass a one-element range to the method.
 

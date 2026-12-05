@@ -72,12 +72,22 @@ def privateObject (records : List Record) : Ty → Bool
   | t => !t.isScalar
 
 def privateLoan? (records : List Record) : Ty × MethodMode → Option Ty
+  | (t@(.named ..), .edit) => if privateObject records t then some t else none
   | (.ref t, .output) =>
     if (t matches .named .. | .array ..) && privateObject records t then some t else none
   | _ => none
 
 def receiverHandle? (records : List Record) (slot : Ty × MethodMode) : Option Ty :=
-  receiverStore? slot <|> privateLoan? records slot
+  if slot.2 == .output then receiverStore? slot <|> privateLoan? records slot else none
+
+def firstOwnerEdit? (records : List Record) (leaf : NativeLeaf) (args : List Slot) : Option Nat :=
+  if leaf matches .indirect _ then
+    args.findIdx? fun s => s.methodMode == .edit && (privateLoan? records (s.ty,.edit)).isSome
+  else none
+
+/-- Edits which let a host re-enter a checked worker with custody of the value. -/
+def editsStore (records : List Record) (s : Slot) : Bool :=
+  s.methodMode == .edit && (isStore s.ty || (privateLoan? records (s.ty,.edit)).isSome)
 
 def takesStore (s : Slot) := isStore s.ty && s.methodMode == .input
 
@@ -86,7 +96,8 @@ def takesStore (s : Slot) := isStore s.ty && s.methodMode == .input
 def hostStores (records : List Record) (d : Proc) : List Ty :=
   if d.nativeLeaf matches some (.indirect _) then
     (d.args.filterMap fun s =>
-      if takesStore s then some s.ty else receiverHandle? records (s.ty, s.methodMode)).eraseDups
+      if takesStore s then some s.ty else
+        receiverStore? (s.ty,s.methodMode) <|> privateLoan? records (s.ty,s.methodMode)).eraseDups
   else []
 
 def methodParam : Ty × MethodMode → Param

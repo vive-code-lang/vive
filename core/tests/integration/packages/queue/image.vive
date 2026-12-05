@@ -71,3 +71,18 @@ fn project(store:ref<slots<Image>>, first count:word) -> part:slice<u32>@store
 fn image_capacity(store:ref<slots<Image>>, index:word) -> room:word
   pixels := plane(store, index)?
   return pixels.capacity
+
+record Spread left:Image right:Image
+
+interface Editor
+  fn paint(self:ref<Self>, edit left right:Image, count:word)
+dynamic Studio = Editor
+
+fn new_spread() -> pages:Spread = Spread(Image(..0), Image(..0))
+
+fn paint_images(studio:ref<Studio>, edit left right:Image, count:word)
+  studio.paint(..)?
+
+fn paint_spread(studio:ref<Studio>, edit pages:Spread, count:word) -> pixels:word
+  paint_images(studio, edit pages.left, edit pages.right, count)?
+  return pages.left.pixels.len + pages.right.pixels.len

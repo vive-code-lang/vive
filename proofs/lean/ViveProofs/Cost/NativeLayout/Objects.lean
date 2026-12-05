@@ -80,13 +80,13 @@ theorem OwnerShape.embedded (shape : OwnerShape rs t) (embed : Inline.Embeds rs 
 theorem Methods.embedded (layout : Inline.Layouts rs) (embed : Inline.Embeds rs target)
     (h : Methods rs r) : Methods target r := by
   intro m seen s slot
-  rcases h m seen s slot with store | bytes | shared | ⟨e,mode,ref,shape⟩ | obj
+  rcases h m seen s slot with store | bytes | shared | ⟨e,how,shape⟩ | obj
   · exact .inl store
   · exact .inr (.inl bytes)
   · right; right; left
     cases e : s.1 <;> simp only [e,Foreign.sharedInterface,Bool.false_eq_true] at shared
     all_goals exact interface_in embed shared
-  · exact .inr (.inr (.inr (.inl ⟨e,mode,ref,shape.embedded embed⟩)))
+  · exact .inr (.inr (.inr (.inl ⟨e,how,shape.embedded embed⟩)))
   right; right; right; right
   cases e : ObjectShape.ofType rs (referent s.1)
   · simp [Object,e,Except.isOk,Except.toBool] at obj

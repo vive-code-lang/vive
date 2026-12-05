@@ -97,7 +97,44 @@ VV_STATE_INLINE void vv_buffer_state_dispose(vv_buffer_state *state) {
     const vv_buffer_state empty = {{NULL, 0, 0}, NULL, false};
     *state = empty;
 }
-#undef VV_STATE_INLINE
+
+/* The declaring worker supplies the resident and its disposer. A temporary
+   carrier lives only inside the host scope. Its null disposer records a fault
+   even after the temporary and all pointers into it have gone away. */
+#if defined(__cplusplus) && __cplusplus >= 202002L
+extern "C++" { namespace vive::borrowed::detail { template<class> struct loan_ops; } }
+#define VV_RECORD_METHODS(Name) \
+    extern "C++" { template<> struct vive::borrowed::detail::loan_ops<Name> { \
+        static constexpr auto bind = Name##_bind, open = Name##_open; \
+        static constexpr auto close = Name##_close; \
+    }; }
+#else
+#define VV_RECORD_METHODS(Name)
+#endif
+#define VV_OWNER_LOAN(Name, State, Value) \
+    typedef struct Name { Value *value; State *bound; void (*drop)(Value *); } Name; \
+    VV_STATE_INLINE State *Name##_bind(Name *loan, State *owner) { \
+        if (!loan->drop || loan->value != &owner->value || !owner->drop) return NULL; \
+        if (loan->bound && loan->bound != owner) return NULL; \
+        loan->bound = (State *)loan->value; \
+        return loan->bound; \
+    } \
+    VV_STATE_INLINE State *Name##_open(Name *loan, State *temp) { \
+        if (!loan->drop || (loan->bound && !loan->bound->drop)) return NULL; \
+        if (!loan->bound) { \
+            temp->value = *loan->value; \
+            temp->drop = loan->drop; \
+            loan->bound = temp; \
+        } \
+        return loan->bound; \
+    } \
+    VV_STATE_INLINE void Name##_close(Name *loan, State *temp) { \
+        if (loan->bound != temp) return; \
+        if (temp->drop) *loan->value = temp->value; \
+        else loan->drop = NULL; \
+        loan->bound = NULL; \
+    } \
+    VV_RECORD_METHODS(Name)
 
 /* Typed, translation-unit-local entry for a selected package export. */
 #define VIVE_INLINE_FN(symbol) vv_inline_##symbol

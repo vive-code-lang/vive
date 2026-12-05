@@ -566,6 +566,8 @@ structure Proc where
   /-- Fresh scalar formals built in private locals and committed on success. -/
   stagedResults : List String := []
   nativeLeaf : Option NativeLeaf := none
+  /-- First private owner lent for editing by an indirect method, counting the receiver. -/
+  firstOwnerEdit? : Option Nat := none
   foreignMode : ForeignMode := .localCall
   cCall? : Option Foreign.CCall := none
   providerEffect : Option Effects.Provider := none

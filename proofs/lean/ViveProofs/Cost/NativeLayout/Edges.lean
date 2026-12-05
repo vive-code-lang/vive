@@ -105,7 +105,7 @@ theorem OwnerShape.ends (shape : OwnerShape p.records t) : Ends p t := by
 
 theorem boundary (input : Separate p.records) (layouts : Inline.Layouts p.records) (kind : Boundary p.records t mode) :
     Ends p t := by
-  rcases kind with (⟨_,e,store⟩|⟨_,e,store⟩)|(byte|rfl)|table|⟨e,_,rfl,owner⟩|o
+  rcases kind with (⟨_,e,store⟩|⟨_,e,store⟩)|(byte|rfl)|table|⟨e,how,owner⟩|o
   · -- The store is opaque. Its declaration does not require the resident layout.
     rcases store with rfl | rfl <;> apply descend <;> intro _ link <;> cases link
   · rcases store with rfl | rfl <;> apply descend <;> intro _ ref <;> cases ref
@@ -118,8 +118,10 @@ theorem boundary (input : Separate p.records) (layouts : Inline.Layouts p.record
     obtain ⟨xs,site,mem⟩ := link
     simp only [declarationDependencies,table,↓reduceIte] at site
     cases site; cases mem
-  · apply descend; intro _ link; cases link
-    exact owner.ends
+  · rcases how with ⟨_,rfl⟩ | ⟨_,rfl⟩
+    · apply descend; intro _ link; cases link
+      exact owner.ends
+    · exact owner.ends
   unfold referent at o
   split at o
   · apply descend

@@ -8,6 +8,7 @@ import Vive.Frontend.Provider
 import Vive.Core.Aliases
 import Vive.Core.ByteFields
 import Vive.Core.ByteMap
+import Vive.Core.Foreign.Parameters
 import Vive.Core.LayoutFamilies
 import Vive.Core.LiteralTable
 import Vive.Core.SourceScope
@@ -49,7 +50,8 @@ def procedure (resolve : Resolve) (records : List Record) (fields : List ByteFie
     let callback ← raw.callback.mapM fun spec => problemAt loc (Provider.callback resolve p.params spec)
     let effect ← raw.effect.mapM fun (instant,spec) => problemAt loc (Provider.read p instant spec)
     let cCall? ← raw.abi.mapM fun spec => problemAt loc (Provider.cCall spec)
-    return {p with nativeLeaf := some leaf, foreignMode := raw.foreignMode, callback, providerEffect := effect, cCall?}
+    let firstOwnerEdit? := Foreign.firstOwnerEdit? records leaf p.args
+    return {p with nativeLeaf := some leaf, firstOwnerEdit?, foreignMode := raw.foreignMode, callback, providerEffect := effect, cCall?}
   Body.read resolve records fields loc p raw.body
 
 /-- Byte layouts describe source spelling. Checked operations and host signatures remain in the program. -/

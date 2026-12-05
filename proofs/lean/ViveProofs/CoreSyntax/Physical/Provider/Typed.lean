@@ -26,9 +26,10 @@ theorem classify_iff (h : Head d.header.words) : classify path d = .ok item ↔
     cases run : d.foreignBinding <;> simp [classify,worker,Declaration.words,same,h,run,
       Vive.Frontend.Inputs.nominalHead,bind,Except.bind,pure,Except.pure,eq_comm,pending]
 
-def finish (b : ForeignBinding) (p : Proc) (cb : Option (String × List Vive.Core.Ty))
+def finish (v : Vocabulary) (b : ForeignBinding) (p : Proc) (cb : Option (String × List Vive.Core.Ty))
     (effect : Option Vive.Core.Effects.Provider) (abi : Option Vive.Core.Foreign.CCall) :=
-  {p with nativeLeaf := some b.target,foreignMode := b.mode,callback := cb,providerEffect := effect,cCall? := abi}
+  let firstOwnerEdit? := Vive.Core.Foreign.firstOwnerEdit? v.records b.target p.args
+  {p with nativeLeaf := some b.target,firstOwnerEdit?,foreignMode := b.mode,callback := cb,providerEffect := effect,cCall? := abi}
 
 /-- The typed frontend interprets the ABI after the physical reader
     has identified its source word. -/
@@ -44,7 +45,7 @@ def Typed (v : Vocabulary) (f : Inputs) (d : Declaration) (b : ForeignBinding) (
     b.procedure.name d.isPrivate b.procedure.frame n base ∧
     let h := decorate (pending f.path d b) base
     ∃ callback effect abi, Option.Rel (Callback v.types h.params) b.callback callback ∧
-      Option.Rel (Annotation h) b.effect effect ∧ Option.Rel DirectABI b.abi abi ∧ p = finish b h callback effect abi
+      Option.Rel (Annotation h) b.effect effect ∧ Option.Rel DirectABI b.abi abi ∧ p = finish v b h callback effect abi
 
 theorem typed_iff (v : Vocabulary) : Linked.read v f (pending f.path d b) = .ok p ↔ Typed v f d b p := by
   simp only [Linked.read,procedure,pending,rawSignature,Bool.false_eq_true,if_false,pure_bind]

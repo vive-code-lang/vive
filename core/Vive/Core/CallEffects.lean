@@ -159,7 +159,8 @@ def Instr.nonblockingEffect? : Instr → Option (String × Nat)
 abbrev CallPolicy.nativeInput (native : Std.HashSet String) (t : Ty) := CallPolicy.Storage.uses native.contains t
 
 def Proc.lendsStore (d : Proc) : Bool :=
-  (d.nativeLeaf matches some (.indirect _)) && d.args.any (fun s => Foreign.isStore s.ty && s.methodMode == .edit)
+  (d.nativeLeaf matches some (.indirect _)) &&
+    (d.firstOwnerEdit?.isSome || d.args.any (fun s => Foreign.isStore s.ty && s.methodMode == .edit))
 
 /-- Import and reentry boundaries share the same fault policy in typing and lowering. -/
 def Proc.nativeFault (d : Proc) : Bool :=
@@ -168,7 +169,10 @@ def Proc.nativeFault (d : Proc) : Bool :=
 def CallPolicy.declarationIssue? (policy : CallPolicy) (native : Std.HashSet String)
     (d : Proc) : Option PolicyViolation := Id.run do
   if d.nativeFault then
-    let reason := if d.lendsStore then "open store edit can propagate a worker fault" else "imported worker can fault"
+    let reason := if !d.lendsStore then "imported worker can fault" else
+      match d.firstOwnerEdit?.bind (d.args[·]?) with
+      | some slot => s!"open edit of '{slot.name}' ({slot.ty.spelling}) can propagate a worker fault"
+      | none => "open store edit can propagate a worker fault"
     return some {reason}
   if let some (.linked w) := d.nativeLeaf then
     if policy != .noFault && !w.workerSafe then return some {reason := "imported worker lacks concurrent-call permission"}

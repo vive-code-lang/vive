@@ -205,7 +205,7 @@ def Check.methodSlot (p : Program) (records : List Record) (member : String) (ty
     throw s!"'{member}': return a shared ref<T> or slice<T> borrowed from the receiver"
   let obj := match ty with | .ref e | .slice e | .view true e => e | t => t
   if mode == .edit && !(ty matches .named .. | .view true _) then
-    throw s!"'{member}': open edits require a C product, mutable typed view, slot store or buffer"
+    throw s!"'{member}': open edits require a mobile owner, C product, mutable typed view, slot store or buffer"
   if ty.isTypedView && mode != .edit then throw s!"'{member}': an open mutable view requires edit"
   unless ty.isByteView do
     validTy p [] false obj

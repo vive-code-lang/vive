@@ -65,14 +65,15 @@ theorem OwnerShape.of_header (layout : Inline.Sized rs t) (h : Foreign.headerVal
     | _ => first | exact .leaf rfl | contradiction
 
 def OwnerLoan (t : Ty) (mode : MethodMode) (shape : Ty → Prop) :=
-  ∃ elem, mode = .output ∧ t = .ref elem ∧ shape elem
+  ∃ elem, ((mode = .output ∧ t = .ref elem) ∨ (mode = .edit ∧ t = elem)) ∧ shape elem
 
 private theorem private_loan (loan : (Foreign.privateLoan? rs (ty,mode)).isSome) :
     OwnerLoan ty mode (fun e => Foreign.privateLoan? rs (ty,mode) = some e) := by
   have present {b : Bool} {e : Ty} (yes : (if b then some e else none).isSome) :
       (if b then some e else none) = some e := by cases b <;> simp_all
   cases mode <;> cases ty <;> try contradiction
-  exact ⟨_,rfl,rfl,present loan⟩
+  · exact ⟨_,Or.inl ⟨rfl,rfl⟩,present loan⟩
+  · exact ⟨_,Or.inr ⟨rfl,rfl⟩,present loan⟩
 
 def Boundary (rs : List Record) (t : Ty) (mode : MethodMode) :=
   StoreHandle t mode ∨ ByteRange t ∨ Foreign.sharedInterface rs t ∨
@@ -113,11 +114,16 @@ theorem admitted (ok : Check.methodSlot p rs member ty mode = .ok u) :
   · exact .inl handle
   apply Or.inr
   by_cases loan : (Foreign.privateLoan? rs (ty,mode)).isSome
-  · obtain ⟨e,rfl,rfl,exact_⟩ := private_loan loan
+  · obtain ⟨e,how,exact_⟩ := private_loan loan
+    refine .inl ⟨e,how,exact_,?_⟩
     have approved : Foreign.admitsOwner rs e && !Foreign.admitsSnapshot rs e := by
       simp only [bytes,loan,Bool.false_eq_true,↓reduceIte] at ok
-      repeat' first | assumption | contradiction | obtain ⟨_,_,ok⟩ := bind_ok ok | split at ok
-    exact .inl ⟨e,rfl,rfl,exact_,by simpa using approved⟩
+      rcases how with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
+      · simp only [] at ok
+        repeat' first | assumption | contradiction | obtain ⟨_,_,ok⟩ := bind_ok ok | split at ok
+      · cases ty <;> try contradiction
+        repeat' first | assumption | contradiction | obtain ⟨_,_,ok⟩ := bind_ok ok | split at ok
+    simpa using approved
   apply Or.inr
   have shape {o} (h : ObjectShape.ofType rs (referent ty) = .ok o) : Object rs (referent ty) := by
     unfold Object; rw [h]; rfl
@@ -182,12 +188,12 @@ theorem declared (decl : Check.checkDeclarations p locals mode = .ok rs) : Inter
     obtain ⟨_,checked,step⟩ := bind_ok step
     cases step
     refine ⟨⟨_,rfl⟩,?_⟩
-    rcases admitted checked with store | bytes | shared | ⟨e,mode_,ref,_,owner,_⟩ | object
+    rcases admitted checked with store | bytes | shared | ⟨e,how,_,owner,_⟩ | object
     · exact .inl store.1
     · exact .inr (.inl bytes)
     · exact .inr (.inr (.inl shared))
     · have header := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp owner).1).1
-      exact .inr (.inr (.inr (.inl ⟨e,mode_,ref,OwnerShape.of_header (layouts e) header⟩)))
+      exact .inr (.inr (.inr (.inl ⟨e,how,OwnerShape.of_header (layouts e) header⟩)))
     · exact .inr (.inr (.inr (.inr object)))
 
 theorem checked (ok : check raw = .ok p) : Interfaces p.records := by

@@ -401,6 +401,41 @@ static void check_value_owner() {
     assert(vive::entry<v::vive_publish_new>(&host, 19));
 }
 
+static void check_spread() {
+    namespace v = vive::borrowed;
+    auto repaint = [](auto left, auto right, uint64_t count) {
+        auto edit = [&](vv_loan_Image *a, vv_loan_Image *b, uint64_t n) noexcept {
+            auto grow = [=](auto image) { return v::vive_resize_image(image, n); };
+            assert(!v::with_loan(left, b, grow));
+            if (!n) {
+                assert(!v::with_loan(right, b, grow));
+                assert(!v::with_loan(right, b, [](auto) { return true; }));
+                return true; // A nested fault still retires both images.
+            }
+            return v::with_loan(left, a, grow) && v::with_loan(right, b, grow) && n != 3;
+        };
+        const auto nested = v::callback<vv_obj_Studio>(edit);
+        assert(!v::vive_paint_images(&nested, left, left, count));
+        return v::vive_paint_images(&nested, left, right, count);
+    };
+    auto paint = [&](vv_loan_Image *a, vv_loan_Image *b, uint64_t n) noexcept {
+        bool ok = v::with_loan(a, [&](auto left) {
+            return v::with_loan(b, [&](auto right) { return repaint(left, right, n); });
+        });
+        if (!n) assert(!v::with_loan(a, [](auto) { return true; }));
+        return ok;
+    };
+    const auto studio = v::callback<vv_obj_Studio>(paint);
+    vv_val_Spread pages;
+    uint64_t size = 0;
+    assert(v::vive_new_spread(pages));
+    assert(!v::vive_paint_spread(&studio, pages, 3, &size));
+    assert(v::vive_paint_spread(&studio, pages, 1, &size) && size == 6);
+    assert(!v::vive_paint_spread(&studio, pages, 0, &size));
+    assert(!v::vive_paint_spread(&studio, pages, 1, &size));
+    assert(v::vive_new_spread(pages));
+}
+
 static void check_jobs() {
     namespace v = vive::borrowed;
     vv_buf_Job jobs;
@@ -449,6 +484,7 @@ static void check_jobs() {
 int main(int argc, char **) {
     check_jobs();
     check_value_owner();
+    check_spread();
     vive::call_site<&vive_append_pair> pair;
     vive::call_site<&vive_copy_byte> copy;
     check_pair(vive_append_pair);

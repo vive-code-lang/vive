@@ -3238,6 +3238,16 @@ settles its remaining editable stores. A host must supply this method
 itself because `export-vtable` cannot name the original handle.
 [Store and host example](../../core/tests/integration/open_interface/README.md#reenter-a-package-with-a-store)
 
+An open method can also edit a mobile record held by a move-only host
+owner. Its fields must admit inline storage and disposal. Each edited record
+has its own typed loan. A host may bind the exact live carrier or open a
+scoped temporary for a projected field. End dependent borrows before the
+visit ends. Closing the temporary restores the edited record even on
+ordinary refusal. A nested fault retires the edited owners, prevents further
+use of the failed loan and propagates before any output is published.
+The method cannot enter a context that excludes such faults. See the
+[C and C++ borrowing example](../../core/design/packages.md#edit-a-mobile-record-from-a-host-method).
+
 A host method can take a disposable store with `take data:buffer<T>`
 or `take items:slots<T>`. Pass a named owner with `move`, or supply
 a fresh result. Until the method starts, the caller owns the value.
