@@ -1074,8 +1074,10 @@ the cost of both paths with realistic inputs before combining them.
 ### Pass borrowed ranges from C++20
 
 Define `VIVE_CPP_SPANS` before including the generated header and put
-Vive’s runtime headers on the include path. Each ordinary export with
-a borrowed range has a function of the same name in `vive::borrowed`.
+Vive’s runtime headers on the include path. Use `vive::borrowed` for
+ordinary flat exports, including those without a range. When the C++
+signature matches C, the name refers to the C function itself. Removing
+a range parameter leaves the namespace and function name unchanged.
 For example, the [queue client](../tests/integration/packages/queue/client.cc)
 calls an export with mutable bytes, read-only bytes, a key and a result.
 

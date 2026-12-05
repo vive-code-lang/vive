@@ -2316,6 +2316,12 @@ The `slot_state` library supplies `state_install(edit state, item)` for one resi
 
 The generated C++ header provides a move-only `vive::slot_state` owner. Pass `get()` to the package exports. Destruction or `reset()` disposes of the handle. Moving transfers the handle and leaves the source reusable, and move assignment disposes of the previous destination. Keep the library loaded through the last disposal. [C++ lifecycle](../design/packages.md#keep-private-state-between-c-or-c-calls)
 
+With `VIVE_CPP_SPANS` in C++20, an ordinary flat export is available
+under its public name in `vive::borrowed`. When no parameter needs an
+adapter, that name denotes the C function itself. Choosing a local inline
+entry with `vive::entry` works with either spelling.
+[Calling an export](../design/packages.md#pass-borrowed-ranges-from-c20)
+
 Under `[native]`, `call_sites = ["vive_append_pair"]` requests a C++17 `vive::call_site<&vive_append_pair>` alongside the ordinary C entry. The object caches numeric addresses and extents. Each invocation validates the current inputs, handle types, minimum lengths and faults. New addresses or growing extents require fresh range checks. The caller supplies live storage on each invocation and a separate call site for each concurrent invocation. [C++ calls](../design/packages.md)
 
 A [bound call](../design/packages.md#bind-stable-storage-once) retains the input and result addresses and range descriptors of a status export. Binding validates the ranges once. The caller must keep those addresses and extents valid and bind again after a storage change. Invocation takes only the by-value inputs and checks current values, handle state and faults. A failed bind or reset invalidates the frame. Invocation at a different frame address requires a new bind. The worker, cancellation scope and publication rules are shared with the ordinary entry.

@@ -372,9 +372,11 @@ int main(int argc, char **) {
     vive::slot_state queue;
     uint64_t value = 99;
     assert(!vive_take_note(queue.get(), &value));
-    assert(!vive_length_if(queue.get(), 0, &value) && value == 99);
+    static_assert(&vive::borrowed::vive_queue == &vive_queue);
+    constexpr auto length = vive::entry<vive::borrowed::vive_length_if>;
+    assert(!length(queue.get(), 0, &value) && value == 99);
     queue.reset();
-    assert(vive_length_if(queue.get(), 0, &value) && value == 0);
+    assert(vive::borrowed::vive_length_if(queue.get(), 0, &value) && value == 0);
     assert(!vive_take_note(queue.get(), &value));
     assert(!vive_length_if(queue.get(), 1, &value) && value == 0);
     assert(vive_queue(queue.get(), 1, 21, &value));

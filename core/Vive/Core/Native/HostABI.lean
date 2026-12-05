@@ -540,10 +540,13 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     let header := resultIncludes ++ String.join (objects.map (· ++ "\n")) ++ typeDecl ++ hostIncludes ++ cLinkage (signature ++ ";")
     some (if needsHostTypes && !byValue then hostHeaderStart symbol ++ header ++ "#endif\n" else header)
     else none
-  let adapter := if abi.any (· matches .range .. | .wrapped ..) then borrowed symbol ret abi embedded form else ""
+  let adapts := abi.any (· matches .range .. | .wrapped ..)
+  let emitHeader := !embedded && (typedHeader.isSome || adapts)
+  let adapter := if adapts then borrowed symbol ret abi embedded form
+    else if form == .ordinary then borrowedName symbol embedded else ""
   let typedHeader := if embedded || adapter.isEmpty then typedHeader
     else some (typedHeader.getD (resultIncludes ++ cLinkage (signature ++ ";")) ++ adapter)
-  return { code, signature, typedHeader, snapshots := snaps, emitHeader := !embedded, inlineBorrowed := if embedded then adapter else "",
+  return { code, signature, typedHeader, snapshots := snaps, emitHeader, inlineBorrowed := if embedded then adapter else "",
            valueSignature := if byValue && !embedded then
              some ⟨inputs, publication.fields.map (fun l => (l.name, Object.rustType l.carrier)), rustObjects⟩ else none }
 

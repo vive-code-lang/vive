@@ -3,9 +3,17 @@ import Vive.Core.Native.CSignatures
 
 namespace Vive.Core.Native.HostABI
 
+private def cppSpans := "#if defined(VIVE_CPP_SPANS) && defined(__cplusplus) && __cplusplus >= 202002L"
+
 def wrappedDeclarations (aliases : List String) : String :=
-  "#if defined(VIVE_CPP_SPANS) && defined(__cplusplus) && __cplusplus >= 202002L\n" ++
+  cppSpans ++ "\n" ++
    "extern \"C++\" {\n#include \"vive_borrowed.h\"\n" ++ String.intercalate "\n" aliases ++ "\n}\n#endif"
+
+/-- If no parameter changes representation, import the entry itself.
+    Direct calls redirected by the inline header need the local name too. -/
+def borrowedName (symbol : String) (embedded : Bool) :=
+  let name := if embedded then s!"VIVE_INLINE_FN({symbol})" else symbol
+  cppSpans ++ "\nnamespace vive::borrowed { using ::" ++ name ++ "; }\n#endif\n"
 
 /-- The C prototype and its optional C++ adapter share the same ordered
     parameters. A range is a pointer and a count in units of its element. -/
@@ -56,7 +64,7 @@ def borrowed (symbol ret : String) (params : List Parameter) (embedded : Bool) (
     [s!"#ifdef VV_SPANS_{symbol}", s!"VV_HEADER_ENTRY(::vive::borrowed::, {symbol})", "#endif"]
     else []
   String.intercalate "\n" ([
-    s!"#if defined(VIVE_CPP_SPANS) && defined(__cplusplus) && __cplusplus >= 202002L && !defined({guardName})",
+    s!"{cppSpans} && !defined({guardName})",
     "#define " ++ guardName, "extern \"C++\" {", "#include \"vive_borrowed.h\"",
     "namespace vive::borrowed {",
     "VV_BORROWED_INLINE " ++ ret ++ " " ++ name ++ "(" ++ cParameters formals ++ ") {",
