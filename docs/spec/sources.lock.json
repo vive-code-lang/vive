@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "119ca6d65fa3880ff0c4982550a2f445f830f09c",
+  "reviewed_commit": "049774acf00c7c92af5a817647bb9d7e1bdfeb39",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed VC-013 and VC-017 for C++ buffer loans, shared call indexes and derived worker identity"
+  "review_reason": "Reviewed VC-004, VC-012 and VC-013 for taking host methods, both exit masks, disposer sharing and C and C++ declarations"
 }

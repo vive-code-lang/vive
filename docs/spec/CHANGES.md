@@ -4,6 +4,21 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 407 / contract 420 — specify ownership transfer to a host method
+
+[Open methods](../../surface/spec/SPEC.md#vc-012) can take a
+`buffer<T>` or `slots<T>` with disposable elements. After the call
+begins the host owns the storage on either outcome. Use `edit` when
+the caller needs to keep the owner.
+[Worked example](../../core/design/packages.md#transfer-a-store-to-a-host-method)
+
+The C table carries the descriptor address and package disposer. The
+C++ receiver accepts the corresponding owner by value. Ordinary
+[loan and fault rules](../../core/spec/SPEC.md#vc-012) still apply to
+other arguments. The checker knows the transferred place is vacant
+on either exit. Host code must honor the descriptor lifetime and
+disposal requirements. Existing method declarations keep their ABI.
+
 ## Draft 406 / contract 419 — describe buffer indexing and stable key workers
 
 Under [VC-013](../../core/spec/SPEC.md#vc-013), a C++ host can write
@@ -7291,3 +7306,5 @@ Interface review at `1c34dd0bfc865ea32231b70845b9e96199ae212a`: Reviewed S-FRAME
 Interface review at `e325a2053912c664c92d0ca3eaafaa8b71e36af6`: Reviewed S-FRAME-001 and VC-004 body lifetimes and refusal at named, indexed and nested taking calls
 
 Interface review at `119ca6d65fa3880ff0c4982550a2f445f830f09c`: Reviewed VC-013 and VC-017 for C++ buffer loans, shared call indexes and derived worker identity
+
+Interface review at `049774acf00c7c92af5a817647bb9d7e1bdfeb39`: Reviewed VC-004, VC-012 and VC-013 for taking host methods, both exit masks, disposer sharing and C and C++ declarations

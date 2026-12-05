@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.406 / contract 419.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `119ca6d65fa3880ff0c4982550a2f445f830f09c`.
+> **Paired edition 0.1-draft.407 / contract 420.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `049774acf00c7c92af5a817647bb9d7e1bdfeb39`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -3150,8 +3150,7 @@ Use parentheses for a receiver call in statement position. If two interfaces mat
 
 **Closed alternatives.** `dynamic Op = Accumulate<word> { Sum:Total, Max:Largest }` declares a nominal variant. Each alternative satisfies the same associated-type tuple. Dispatch uses an exhaustive checked match. A shared receiver lends the selected payload. A consuming receiver restores its case on exits that retain it. Aliases and compiled packages preserve the defining identities, static bindings and required generic bodies.
 
-**Open host table.** `pub dynamic Decoder = Decode<word>;` fixes the associated types and leaves the implementation to the host. Each method takes `ref<Self>`. A `ref<Decoder>` borrows a host-created descriptor containing an opaque state pointer and a pointer to a table of typed function pointers. The host owns the descriptor. The declaration query lists its table slots in declaration order under `openMethods`. Other inputs follow the scoped C ABI. Methods cannot transfer
-ownership. Besides `edit b:mutbytes`, a method may
+**Open host table.** `pub dynamic Decoder = Decode<word>;` fixes the associated types and leaves the implementation to the host. Each method takes `ref<Self>`. A `ref<Decoder>` borrows a host-created descriptor containing an opaque state pointer and a pointer to a table of typed function pointers. The host owns the descriptor. The declaration query lists its table slots in declaration order under `openMethods`. Borrowed inputs follow the scoped C ABI. Besides `edit b:mutbytes`, a method may
 declare `edit value:T` for a `repr C` product or `edit rows:mutview<T>`
 for a contiguous range. Every scalar leaf of an editable object
 must admit all bit patterns. A record is passed by mutable pointer.
@@ -3210,6 +3209,25 @@ results, even if it returns true. The caller
 settles its remaining editable stores. A host must supply this method
 itself because `export-vtable` cannot name the original handle.
 [Store and host example](../../core/tests/integration/open_interface/README.md#reenter-a-package-with-a-store)
+
+A host method can take a disposable store with `take data:buffer<T>`
+or `take items:slots<T>`. Pass a named owner with `move`, or supply
+a fresh result. Until the method starts, the caller owns the value.
+Delivery transfers ownership on **both** success and refusal. The method
+cannot return this input on refusal. A nested fault retires any edited
+stores under the loan rule above, leaving the transferred store with
+the host.
+
+The C table passes a carrier by value. For example, `vv_buffer_take_u32`
+has a `store` pointer to the live descriptor and a `drop` function.
+A raw host must move the descriptor or call the disposer before returning.
+Keep the disposer with the descriptor. The `store` pointer itself expires
+on return. The C++ adapter moves the descriptor into a by-value owner.
+Keep the library loaded until that owner is disposed. Element visibility
+and the disposer match those of other exports from the same package.
+Only a host-supplied table can take a store.
+[Example](../../core/design/packages.md#transfer-a-store-to-a-host-method)
+· [Checked custody](../../proofs/lean/ViveProofs/Cost/NativeLayout/Slots.lean)
 
 An indented declaration can start with `dynamic Name = Interface<Type>` and optionally `private` before `dynamic`. The header alone declares an open host table. Indented rows of `Tag:Type` alternatives describe a closed variant. A comma or semicolon separates alternatives on one row, and a physical row boundary separates consecutive rows. Only the final row permits a trailing delimiter. An empty braced list also declares an open table. [Indented interface grammar](../../proofs/lean/ViveProofs/Parser/Frames/Indented.lean)
 

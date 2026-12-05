@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.406 / contract 419.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `119ca6d65fa3880ff0c4982550a2f445f830f09c`.
+> **Paired edition 0.1-draft.407 / contract 420.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `049774acf00c7c92af5a817647bb9d7e1bdfeb39`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -1896,8 +1896,7 @@ A generic implementation such as `impl<T> Read for Cell<T>` applies its receiver
 
 A dynamic declaration that lists implementations is a nominal variant with a closed set of alternatives. Each satisfies the same associated-type tuple. Dispatch is an exhaustive checked match. A shared receiver lends the selected payload. A consuming receiver restores its case on the exits that retain it. Module aliases and compiled packages preserve defining identities, static bindings and required generic bodies. [Interface and dispatch examples](../std/accumulate.md)
 
-An open declaration such as `pub dynamic Decoder = Decode<word>;` fixes the associated types and omits the alternatives. Each method has a shared `ref<Self>` receiver. A `ref<Decoder>` borrows a descriptor that pairs an opaque state pointer with a pointer to a table of typed function pointers. The declaration order fixes the table slots, exposed as `openMethods` by the declaration query. Vive cannot own or construct this descriptor. Other inputs follow the scoped C ABI. Methods cannot transfer
-ownership. Besides `edit b:mutbytes`, a method may
+An open declaration such as `pub dynamic Decoder = Decode<word>;` fixes the associated types and omits the alternatives. Each method has a shared `ref<Self>` receiver. A `ref<Decoder>` borrows a descriptor that pairs an opaque state pointer with a pointer to a table of typed function pointers. The declaration order fixes the table slots, exposed as `openMethods` by the declaration query. Vive cannot own or construct this descriptor. Borrowed inputs follow the scoped C ABI. Besides `edit b:mutbytes`, a method may
 declare `edit value:T` for a `repr C` product or `edit rows:mutview<T>`
 for a contiguous range. Every scalar leaf of an editable object
 must admit all bit patterns. A record is passed by mutable pointer.
@@ -1956,6 +1955,25 @@ results, even if it returns true. The caller
 settles its remaining editable stores. A host must supply this method
 itself because `export-vtable` cannot name the original handle.
 [Store and host example](../tests/integration/open_interface/README.md#reenter-a-package-with-a-store)
+
+A host method can take a disposable store with `take data:buffer<T>`
+or `take items:slots<T>`. Pass a named owner with `move`, or supply
+a fresh result. Until the method starts, the caller owns the value.
+Delivery transfers ownership on **both** success and refusal. The method
+cannot return this input on refusal. A nested fault retires any edited
+stores under the loan rule above, leaving the transferred store with
+the host.
+
+The C table passes a carrier by value. For example, `vv_buffer_take_u32`
+has a `store` pointer to the live descriptor and a `drop` function.
+A raw host must move the descriptor or call the disposer before returning.
+Keep the disposer with the descriptor. The `store` pointer itself expires
+on return. The C++ adapter moves the descriptor into a by-value owner.
+Keep the library loaded until that owner is disposed. Element visibility
+and the disposer match those of other exports from the same package.
+Only a host-supplied table can take a store.
+[Example](../design/packages.md#transfer-a-store-to-a-host-method)
+· [Checked custody](../../proofs/lean/ViveProofs/Cost/NativeLayout/Slots.lean)
 
 `nativeC export-vtable FILE VIEW RECEIVER SYMBOL OUT_DIR` specializes the implementation and emits a C header and constant table. It requires C-representable state and fresh results only on success. Refusal or fault returns false without publishing results. Reachable indirect dispatch requires the declaring module's foreign grant. The host supplies matching state and table, keeps the library and memory live and honors the synchronous, non-escaping, non-unwinding contract. Reference cannot call a host table. [Plugin and host](../tests/integration/open_interface/README.md)
 
@@ -3688,10 +3706,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/119ca6d65fa3880ff0c4982550a2f445f830f09c/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/049774acf00c7c92af5a817647bb9d7e1bdfeb39/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 119ca6d65fa3880ff0c4982550a2f445f830f09c:core/Vive/Core/Check.lean
+git show 049774acf00c7c92af5a817647bb9d7e1bdfeb39:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 
