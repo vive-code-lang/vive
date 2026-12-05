@@ -4,6 +4,14 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 408 / contract 421 — describe inline ownership and loans
+
+A [host](../../core/design/packages.md#own-a-private-record-in-the-caller) can construct a mobile private aggregate in caller storage, edit it and lend it through a method. C++ owns it in `vv_val_T`. A fresh result requires a vacant destination. A read or retained edit requires the matching package disposer. Ordinary refusal preserves the owner, and an unwound edit leaves it vacant. `Deque<T>` is mobile whenever its elements are.
+
+A [bound callback](../../core/design/packages.md#pass-a-fresh-loan-to-a-bound-worker) can project one element of a range to a reborrow of the same type and access mode. Bindings must agree on logical inputs. A range cannot substitute for an unrelated address and integer. Inline bodies can transfer local stores through compiled workers. Rebuild consumers of the generated headers.
+
+[Constructor ranges](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields) fill buffer and slot fields with independent, empty stores. If a later operand refuses, the constructor drops its unnamed owned temporaries. Named moves take effect at the final pack. The expanded program uses the usual Core initialization, disposal and exit rules.
+
 ## Draft 407 / contract 420 — specify ownership transfer to a host method
 
 [Open methods](../../surface/spec/SPEC.md#vc-012) can take a
@@ -7308,3 +7316,5 @@ Interface review at `e325a2053912c664c92d0ca3eaafaa8b71e36af6`: Reviewed S-FRAME
 Interface review at `119ca6d65fa3880ff0c4982550a2f445f830f09c`: Reviewed VC-013 and VC-017 for C++ buffer loans, shared call indexes and derived worker identity
 
 Interface review at `049774acf00c7c92af5a817647bb9d7e1bdfeb39`: Reviewed VC-004, VC-012 and VC-013 for taking host methods, both exit masks, disposer sharing and C and C++ declarations
+
+Interface review at `3d7ef6bec90c549d43bf391ee3881256de346654`: Reviewed VC-013 host lifetimes and receiver loans, constructor cleanup, method input projection, and conditional deque mobility against the paired guides and native clients

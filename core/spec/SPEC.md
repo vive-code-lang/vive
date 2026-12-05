@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.407 / contract 420.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `049774acf00c7c92af5a817647bb9d7e1bdfeb39`.
+> **Paired edition 0.1-draft.408 / contract 421.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `3d7ef6bec90c549d43bf391ee3881256de346654`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -933,7 +933,11 @@ Use an explicit failure label when a refusal needs cleanup, recovery or another 
 
 Surface groups of edited or moved places expand to separate ordered inputs.
 Surface can initialize a typed place or a range of constructor fields
-with `..0`. Both expand to scalar constants, `pack` and `array.fill`.
+with `..0`. Plain values expand to scalar constants, `pack` and
+`array.fill`. An empty buffer or slot store uses its checked `init`
+operation with zero capacity. A constructor stages unnamed owned
+fields and drops them in reverse order on a later propagated refusal.
+Named moves stay in their source slots until `pack` or `inject`.
 The same domain, ownership and borrow rules apply to the expanded operations.
 
 A record or resource header with no fields or permissions may introduce an indented block. Keep layout and origin modifiers on the header. Each field line must contain one or more complete typed groups. Any `derive` clause occupies the last line of the block. The next unindented declaration ends the block. A declaration keyword at the start of a field line must carry its own type, as in `record:word`. Field order, permissions and layout are the same as if the lines appeared in order on one header.
@@ -2337,12 +2341,27 @@ Refusal leaves earlier results in the caller's output slots untouched.
 
 A fresh result may be a private product, variant or fixed array of
 copyable, forgettable values. The status ABI stores the snapshot in
-caller storage and accepts it back as a shared reference. It cannot
+caller storage and accepts it back by shared reference or retained edit. It cannot
 contain a resource, loan or open interface. The entry validates readiness,
 the active case and its scalar domains before invoking the worker.
-Only a declared result replaces a snapshot. Its lifetime is independent
+A fault during an edit invalidates the snapshot. Its lifetime is independent
 of the store from which it was taken.
 [Snapshot example](../design/packages.md#keep-a-value-after-its-store-changes)
+
+A private product, variant or fixed array that requires disposal can
+also live inline in host storage. Its layout must be closed, mobile,
+disposable and free of call-scoped loans. The defining package owns
+the disposer. Only a fresh success result can fill a vacant carrier.
+A retained edit or shared input requires a live carrier of the same
+type and package. Ordinary refusal retains earlier edits. On a fault
+the worker settles editable owners and the wrapper marks them vacant.
+
+An open host method can return `ref<T>@self` to such an owner. Before
+publishing any result, the worker checks the carrier and its disposer,
+then borrows the inline object. The receiver must keep it live and
+unchanged for the loan. A host must not reenter an ongoing edit on
+the same storage.
+[Owner and loan examples](../design/packages.md#own-a-private-record-in-the-caller)
 
 The `slot_state` library supplies `state_install(edit state, item)` for one resident. It reserves space for slot zero and transfers the item into that slot if vacant. Allocation failure or an occupied slot disposes of the incoming item and preserves the prior resident. A caller may retry initialization after refusal. [Library source](../std/slot_state.vive) · [Queue client](../tests/integration/packages/queue/)
 
@@ -2365,6 +2384,16 @@ Under `[native]`, `call_sites = ["vive_append_pair"]` requests a C++17 `vive::ca
 A [bound call](../design/packages.md#bind-stable-storage-once) checks a status export's ranges once. By default the frame retains the input addresses, range descriptors and output locations. Keep that storage live and fixed until reset. Each invocation supplies the current by-value inputs and checks refinements, handle state and faults. A failed bind, a reset or relocation invalidates the frame. The worker, cancellation scope and publication rules are shared with the ordinary entry.
 
 An entry in [`native.reborrow`](../design/packages.md#pass-a-fresh-loan-to-a-bound-worker) enables a bound call and names its flat borrowed inputs by their public names. For these the frame stores only numeric addresses and element counts. Invocation supplies these loans together with by-value inputs in declaration order. A different address or count refuses without running the worker or changing the binding. A match permits reusing the range checks. All accesses use the current loan. This also applies when a single-method callback invokes the bound entry directly.
+
+A method range can supply one reborrowed object of the same element
+type and access mode. The C++ adapter requires exactly one element
+and forwards its address. All other logical inputs must still match.
+A pointer and an independent integer do not form a range.
+
+An inline entry may pass a fresh store from a compiled worker to a
+taking method. The library supplies the store's disposer for a fault
+between those operations. Operations that manage the storage itself
+remain in the library.
 
 With `VIVE_CPP_SPANS`, the C++20 [`vive::borrowed::call_bound` adapter](../design/packages.md#watch-the-arguments-that-can-change) accepts all inputs and outputs in their original order. Mark retained storage that can change with `vive::borrowed::watch`. An unbound frame or a change to any watched or reborrowed address or count causes full validation and binding. A failed bind skips the worker. A watched argument with the same address still uses the saved pointer. Reset before its loan expires. The typed adapters reject temporary owning containers for retained ranges.
 
@@ -3706,10 +3735,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/049774acf00c7c92af5a817647bb9d7e1bdfeb39/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/3d7ef6bec90c549d43bf391ee3881256de346654/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 049774acf00c7c92af5a817647bb9d7e1bdfeb39:core/Vive/Core/Check.lean
+git show 3d7ef6bec90c549d43bf391ee3881256de346654:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

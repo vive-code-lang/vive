@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "049774acf00c7c92af5a817647bb9d7e1bdfeb39",
+  "reviewed_commit": "3d7ef6bec90c549d43bf391ee3881256de346654",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed VC-004, VC-012 and VC-013 for taking host methods, both exit masks, disposer sharing and C and C++ declarations"
+  "review_reason": "Reviewed VC-013 host lifetimes and receiver loans, constructor cleanup, method input projection, and conditional deque mobility against the paired guides and native clients"
 }

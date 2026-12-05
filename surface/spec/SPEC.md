@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.407 / contract 420.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `049774acf00c7c92af5a817647bb9d7e1bdfeb39`.
+> **Paired edition 0.1-draft.408 / contract 421.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `3d7ef6bec90c549d43bf391ee3881256de346654`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -444,8 +444,12 @@ element values as initializing a `Sample` and using `array.fill`.
 In either form, `..0` descends into fixed arrays and visible
 records with `derive forget`. Each integer domain must contain zero.
 Booleans receive `false` and floats receive positive zero. An array
-copies one initialized element. Owners, borrowed fields and alternatives
-still require explicit values. [Worked example](../SYNTAX.md#read-both-exits-of-a-procedure)
+copies one initialized element. For a `buffer<T>` or `slots<T>`, the
+initializer creates a fresh empty store with the ordinary checked
+zero-capacity operation. It needs no value of `T`. Other owners,
+borrowed fields and alternatives still require explicit constructors.
+If any subsequent operand refuses, the constructor drops its unnamed
+owners in reverse order. Named moves take effect at the final pack. [Worked example](../SYNTAX.md#read-both-exits-of-a-procedure)
 
 `with edit record` opens typed record fields as places. A direct import supplies the fields of public records and variants. Private records and resources can be opened in their defining module. A previously declared local type alias supplies the underlying fields with its type arguments substituted. Normal completion and refusal reassemble the record from its current fields.
 
@@ -4646,9 +4650,17 @@ slice or handle can back the loan. The caller must finish using the
 result before editing, moving or releasing the backing storage.
 [Typed C++ caller](../../core/design/packages.md#grow-a-buffer-and-lend-its-contents)
 
+A fresh result such as `image:Image` can place a private mobile
+record with owned stores in a vacant C++ `vv_val_Image`. Read it
+through `image:ref<Image>` or retain it through `edit image:Image`.
+An open method can lend it as `image:ref<Image>@self`. The caller
+must end the loan before changing the owner. An overlapping edit
+through a callback is invalid.
+[Inline ownership](../../core/design/packages.md#own-a-private-record-in-the-caller)
+
 For repeated calls from C++, `call_sites` reuses range checks while you supply storage each time. With `bound_calls`, bind all pointers and counts once. Keep the retained storage and output locations valid. With `slice<bytes>`, keep the table and each descriptor fixed until reset. You can update the payload bytes between calls.
 
-To supply a fresh loan to a bound worker, list the public name of the flat borrowed input under [`native.reborrow`](../../core/design/packages.md#pass-a-fresh-loan-to-a-bound-worker). Pass it and any by-value inputs in declaration order. The worker checks for the same address and count and uses the pointer from the current call. A matching single-method interface can pass the loan directly. All adapters run the same checked procedure. [Lifetime requirements](../../core/design/packages.md#bind-stable-storage-once)
+To supply a fresh loan to a bound worker, list the public name of the flat borrowed input under [`native.reborrow`](../../core/design/packages.md#pass-a-fresh-loan-to-a-bound-worker). Pass it and any by-value inputs in declaration order. The worker checks for the same address and count and uses the pointer from the current call. A matching single-method interface can pass the loan directly. A one-element `slice<T>` or `mutview<T>` can supply one shared or edited object of the same type. The adapter checks the count and the bound address. All adapters run the same checked procedure. [Lifetime requirements](../../core/design/packages.md#bind-stable-storage-once)
 
 Core rejects C11 keywords as foreign symbols and granted destructor symbols. Sparse storage reserves the exact helper names `vv_slots_find` and `vv_slots_mask`. Banked and copied-owner wrappers also reserve `vive_allocation_policy`. Choose another `vive_` wrapper symbol when migrating a conflicting export. Target admission and declaring-module grants apply independently of the generated Core name. [Core symbol rules](../../core/spec/SPEC.md#vc-013)
 
