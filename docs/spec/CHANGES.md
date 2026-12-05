@@ -6990,3 +6990,5 @@ Interface review at `088777e9497f47419a03c7652cc48b1f484233e6`: Reviewed dense b
 Interface review at `6b570e4b44cc172336ff75135104792d57c9fd2f`: Reviewed case ordinals, source visibility, constant dimensions, ownership, native layout and the corresponding reference semantics.
 
 Interface review at `f5b4ff23518a53cabcfa28d699de209bf258ccca`: Reviewed the scalar lane semantics and tag projection and included the shared dimension and case readers.
+
+Interface review at `3686fb2b58473ffc7bbc483bdb92ed0ac51d71f0`: Reviewed derived input groups, inferred places, indexed ownership transfers, saved stacks and host snapshots with the conditional move and reentrant queue clients.
