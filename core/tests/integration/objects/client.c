@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <string.h>
+#include "vive_core.h"
 #include "vive_make.h"
 #include "vive_sample.h"
 #include "vive_lookup.h"
