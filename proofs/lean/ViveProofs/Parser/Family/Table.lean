@@ -20,7 +20,18 @@ theorem bindings_shape (h : Frame.CodeColumns.bindings codes group n = .ok rows)
     rows.size = group.members.size ∧ ∀ (i : Nat) row, rows[i]? = some row →
       row.size = n ∧ row[0]? = group.members[i]?.map Prod.fst := by
   unfold Frame.CodeColumns.bindings at h
-  split at h <;> try contradiction
+  split at h
+  rotate_left
+  · split at h <;> try contradiction
+    rename_i width
+    simp only [beq_iff_eq] at width
+    simp only [bind,pure,Except.bind,Except.pure,Except.ok.injEq] at h
+    subst rows
+    refine ⟨by simp,?_⟩
+    intro i row hit
+    rw [Array.getElem?_map] at hit
+    obtain ⟨⟨name,k⟩,at_,rfl⟩ := Option.map_eq_some.mp hit
+    simp [at_,width]
   obtain ⟨_,_,h⟩ := Vive.Core.Result.bind_ok h
   obtain ⟨fields,_,h⟩ := Vive.Core.Result.bind_ok h
   dsimp only at h

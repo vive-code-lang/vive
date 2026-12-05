@@ -72,7 +72,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
       scalarExpression id id (.ofWord p (nativeWordOperand (if signed then .i32 else .u32) x)),
     truncWord := fun p x =>
       s!"(uint64_t)(int64_t)vv_ieee_{p.spelling}({x} < {PackedLanes.truncLimit p} ? {x} : 0)",
-    scalar := scalarExpression id id,
+    scalar := fun op => scalarExpression id id op,
     extent, term := SignedLanes.word narrow }
   let period? := plan.samplePeriod?
   -- Keep one lap's fields adjacent. The commit loop visits them in

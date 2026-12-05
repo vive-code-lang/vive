@@ -13,3 +13,14 @@ static for (kind, tag, T) in [(mark, Mark, Stamp), (range, Sweep, Range)]
     vector_push(edit jobs, move job)?
 
   instantiate BorrowCase(get_{kind}, Jobs, payload, tag, T)
+
+codes Bin
+  Even Odd
+end
+
+record Counts repr C totals:array<word,Bin.len*Payload.len> derive copy forget
+
+fn tally(jobs:ref<Jobs>, i:word, edit counts:Counts)
+  bin := jobs[i].key % Bin.len
+  kind := jobs[i].payload.tag
+  counts.totals[bin * Payload.len + kind] += 1

@@ -109,7 +109,7 @@ private theorem scalar_values (same : ∀ i, liveAt s (f i) = liveAt s i) :
   have place i path := readPlace_same (path := path) (same i)
   cases x <;> try rfl
   all_goals simp only [scalar,ScalarOp.traverse,Id.run,id_eq,
-    scalarResult,readArg,passed,fp,same,place]
+    scalarResult,readArg,variantAt,passed,fp,same,place]
 
 theorem run_mapScalars (same : ∀ i, liveAt s (f i) = liveAt s i) :
     (runOp policy s m (mapScalars f op)).toOption = (runOp policy s m op).toOption := by

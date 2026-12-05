@@ -290,6 +290,7 @@ def scalarResult (slots : Slots) : ScalarInstr → Result (Option Value)
     return n.map (integerValue op.dst)
   | .copy src => do return some (← liveAt slots src)
   | .project src path => return some (← readPlace slots src path)
+  | .tag src borrowed => return some (.word (← variantAt slots src borrowed).1.toUInt64)
   | .boolSet b => return some (.word (if b then 1 else 0))
   | .boolXor a b => do
     let x ← readArg slots (.reg a)

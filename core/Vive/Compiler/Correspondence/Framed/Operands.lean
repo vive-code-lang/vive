@@ -58,9 +58,10 @@ def typeFor : Expr → Read String
   | .name n => do
     if n.isDecimal then return "f64"
     return (← typeOf n.text).getD "word"
-  | e@(.field ..) => do
+  | e@(.field base f) => do
     if let some ty ← hostStorage? e then return ty
     if let some p ← selected? e then return p.ty
+    if Surface.Frame.descriptorField f.text && (← selected? base).isSome then return "word"
     let (root, fields) ← address e
     return (← typeOf (".".intercalate (root :: fields))).getD "word"
   | e@(.index base ..) => do
@@ -136,7 +137,7 @@ def projection (e : Expr) (target : Option String) : Read String := do
   let (root, fields) ← address e
   if fields.isEmpty then return ← put site target root
   let dst ← result target (← typeFor e)
-  if fields.length > 1 && ["len", "capacity"].contains f.text && (← typeOf (".".intercalate (root :: fields))).isNone then
+  if fields.length > 1 && Surface.Frame.descriptorField f.text && (← typeOf (".".intercalate (root :: fields))).isNone then
     let view ← borrow site base none
     effect site "read.place" [dst, view, f.text]
     effect site "drop" [view]

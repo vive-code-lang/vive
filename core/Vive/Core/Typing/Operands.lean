@@ -110,6 +110,7 @@ def Scalar (g : Env) (dst : Ty) : ScalarInstr → Prop
       ((i.fn.unary ∧ b = .lit 0) ∨ (!i.fn.unary ∧ g.intArg ty src false b))
   | .copy a => dst = g.ty a
   | .project a path => g.project a path = some dst
+  | .tag a b => dst = .word ∧ (g.ty a).tagAccess? g.record g.caller.origin = some b
   | .boolSet _ => dst = .boolean
   | .boolXor a b => dst = .boolean ∧ g.ty a = .boolean ∧ g.ty b = .boolean
   | .wordOfBool a => dst = .word ∧ g.ty a = .boolean

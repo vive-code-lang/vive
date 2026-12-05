@@ -153,7 +153,7 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
       else
         let raw := files.preparedFrames.getD path {}
         if !raw.headers.isEmpty || Source.hasEmbedded src then
-          lexical := lexical.insert (origin path) (imports.includeProvider raw.scope)
+          lexical := lexical.insert (origin path) (imports.includeProvider raw.localScope)
           direct := direct.insert (origin path)
             (.ofFile src raw (files.names.getD path {}) imports.tables ((logical[path]?).map Prod.snd))
   for info in prepared.infos do

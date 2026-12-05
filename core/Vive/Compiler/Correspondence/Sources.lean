@@ -371,7 +371,7 @@ def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
       let some src := files.texts.lookup origin | return none
       let prepared := files.preparedFrames.getD origin {}
       if prepared.headers.isEmpty && !Source.hasEmbedded src then return none
-      let env := imports.includeProvider prepared.scope
+      let env := imports.includeProvider prepared.localScope
       directSource layouts env origin target (.ofFile src prepared scope imports.tables) resolve
 
 /-- Keep the client's admitted lexical types and provider call plans.

@@ -44,7 +44,15 @@ private theorem operand (ok : Single v) (c : Column)
 
 private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .ok rows) (ok : Book g) : ∀ vs ∈ rows.toList, Written vs.toList := by
   unfold Vive.Surface.Frame.CodeColumns.bindings at h
-  split at h <;> try contradiction
+  split at h
+  rotate_left
+  · split at h <;> try contradiction
+    simp only [bind,pure,Except.bind,Except.pure,Except.ok.injEq] at h
+    subst rows
+    rw [Array.toList_map]
+    intro vs mem
+    obtain ⟨⟨key,i⟩,at_,rfl⟩ := List.mem_map.mp mem
+    exact List.forall_mem_cons.mpr ⟨ok.names _ at_,by simpa using number i⟩
   rename_i a hit
   obtain ⟨src,rfl,clean⟩ := ok.cells a hit
   obtain ⟨_,qual,h⟩ := bind_ok h

@@ -13,13 +13,19 @@ private theorem borrow (names : NamesOn s ("borrow.place"::a::b::keys)) (fields 
 
 private theorem read (names : NamesOn s ("read.place"::a::b::keys)) (fields : FieldsNamed rs) (h : Read rs s a b keys op) :
     Operands "read.place" (a::b::keys) := by
-  obtain ⟨i,src,q|stride|copy⟩ := h
+  obtain ⟨i,src,q|stride|tag|copy⟩ := h
   · obtain ⟨key,_,rfl,measure,_,dst,_⟩ := q
     have name : ∀ n ∈ [key], Header.Name n := by simpa using measure.keyName
     exact ⟨(names.get _).typed dst,(names.get _).place src,name⟩
   · obtain ⟨rfl,_,_,_,_,_,_,_,dst,_⟩ := stride
     refine ⟨(names.get _).typed dst,(names.get _).place src,?_⟩
     change ∀ n ∈ ["stride"], Header.Name n
+    simp only [List.mem_singleton,forall_eq]
+    unfold Header.Name Grammar.Lexical.Name Grammar.Lexical.Subsequent Grammar.Lexical.Initial
+    dsimp; decide
+  · obtain ⟨rfl,_,_,_,dst,_⟩ := tag
+    refine ⟨(names.get _).typed dst,(names.get _).place src,?_⟩
+    change ∀ n ∈ ["tag"], Header.Name n
     simp only [List.mem_singleton,forall_eq]
     unfold Header.Name Grammar.Lexical.Name Grammar.Lexical.Subsequent Grammar.Lexical.Initial
     dsimp; decide

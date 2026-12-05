@@ -231,6 +231,17 @@ def RecordShapes.project (shapes : RecordShapes) (ty : String) (path : List Stri
     if bindings.isEmpty then return child
     specializeType bindings child
 
+def descriptorField (name : String) : Bool :=
+  name == "len" || name == "capacity" || name == "tag"
+
+/-- A descriptor property reads the enclosing place. A product field
+    with the same spelling is an ordinary projection. -/
+def RecordShapes.residentField? (shapes : RecordShapes) (ty : String) (path : List String) :
+    Except String (Option String) :=
+  match shapes.project ty path with
+  | .ok field => .ok (some field)
+  | .error msg => if path.getLast?.any descriptorField then .ok none else .error msg
+
 def RecordShapes.variant? (shapes : RecordShapes) (ty : String) : Option (String × Bool) := do
   let (kind,args) ← (Core.typeApplication ((ty.splitOn "@").head!)).toOption
   let shared := kind == "ref"

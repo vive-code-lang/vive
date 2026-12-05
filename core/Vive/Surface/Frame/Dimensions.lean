@@ -1,0 +1,54 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Codes
+import Vive.Surface.Frame.TypeNames
+import Vive.Surface.IntegerConstant
+
+/-! Array dimensions use the ordinary expression parser and exact integer
+    arithmetic. Resolve only the families an array expression mentions. -/
+namespace Vive.Surface.Frame.Dimension
+
+def key (ts : Array Token) : String :=
+  TypeNames.dimensionKey (String.join (ts.toList.map (·.text)))
+
+/-- The caller has seen the comma between the element type and the count.
+    A count contains no further type arguments. -/
+def stop? (ts : Array Token) (start : Nat) : Option Nat := Id.run do
+  for i in [start:ts.size] do
+    let token := ts[i]!.text
+    if token == ">" || token == ">>" then
+      if i == start || (i == start+1 && ts[start]!.text.front.isDigit) then return none
+      return some i
+    if token == "," || token == "<" then return none
+  return none
+
+def families (ts : Array Token) (names : Std.HashSet String) : Std.HashSet String := Id.run do
+  let mut names := names
+  for h : i in [:ts.size] do
+    let name := ts[i].text
+    if let some (family,_,_) := Codes.codeAt? name ts i then
+      names := names.insert family
+    else if ts[i+1]?.any (·.text == ".") then names := names.insert name
+  return names
+
+private def fold (codes : Codes) : Expr → Option Int
+  | .literal _ n => some n
+  | .field (.name n) f => do
+    guard (f.text == "len")
+    return (← codes.group? n.text).members.size
+  | .binary op lhs rhs => do
+    guard (["+", "-", "*", "/", "%"].contains op.text)
+    (IntegerConstant.evaluate "" op (← fold codes lhs) (← fold codes rhs) false).toOption
+  | _ => none
+
+/-- Keep the source spelling and its qualified-member expansion. Headers
+    use the former. Expression bodies can arrive with ordinals resolved. -/
+def bind (codes : Codes) (types : TypeNames) (ts : Array Token) : TypeNames := Id.run do
+  let name := key ts
+  if types.contains name then return types
+  let .ok expanded := codes.resolve "" ts | return types
+  let run : Parse Expr := do let e ← expression; expect "<eof>"; return e
+  let .ok (e,_) := Pass.finish run {path := "",tokens := expanded.push {ts.back! with text := "<eof>"}} | return types
+  let some n := fold codes e | return types
+  let literal := toString n
+  return (types.insert name literal).insert (key expanded) literal
+end Vive.Surface.Frame.Dimension

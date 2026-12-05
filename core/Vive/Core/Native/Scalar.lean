@@ -36,12 +36,14 @@ def squareRoot (p : IEEE.Precision) (raw : String) (inDomain := false) : String 
   fpBits p s!"{root}{p.width}({fpLoad p raw})"
 
 /-- Scalar C operators preserve raw IEEE transport at every typed boundary. -/
-def scalarExpression (place : α → String) (word : β → String) (op : ScalarOp α β) : String := Id.run do
+def scalarExpression (place : α → String) (word : β → String) (op : ScalarOp α β)
+    (tag : α → String → String := fun _ p => p ++ ".tag") : String := Id.run do
   let load := fun (p : IEEE.Precision) i => fpLoad p (place i)
   match op with
   | .integer fn a b => return Integer.expression fn (word a) (word b)
   | .copy i => return place i
   | .project i path => return placeExpression (place i) path
+  | .tag i b => return tag i (placeExpression (place i) ⟨b,[]⟩)
   | .boolSet b => return toString b
   | .boolXor a b => return s!"({place a} != {place b})"
   | .wordOfBool i => return "(uint64_t)" ++ place i

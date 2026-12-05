@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Projection
-import Vive.Core.Reference.FrameOccupancy.Ready.Operands
+import Vive.Core.Reference.FrameOccupancy.Ready.StorageInputs
 
 /-! Scalar operations can refuse on value checks. Reading their operands succeeds once each slot has the expected representation. -/
 namespace Vive.Core.Reference.FrameOccupancy.Composition
@@ -32,6 +32,7 @@ theorem Matches.float (seen : Matches rs args row s) (valid : row[i]!.fits (.fp 
 def ScalarInputs (rs : List Record) (a : Facts) : ScalarInstr → Prop
   | .integer _ x y => IntegerOperand a x ∧ IntegerOperand a y
   | .copy i => a[i]!.present = some true
+  | .tag i b => StorageOperand rs a i (.variant b)
   | .project i path => (selected rs a[i]! path).isSome
   | .boolSet _ => True
   | .boolXor i j => WordOperand a (.reg i) ∧ WordOperand a (.reg j)
@@ -52,6 +53,9 @@ theorem Matches.scalarResult (seen : Matches rs args a s) (ok : ScalarInputs rs 
   case copy =>
     obtain ⟨_, x⟩ := seen.live ok
     simp [Reference.scalarResult, x, bind, Except.bind, pure, Except.pure]
+  case tag =>
+    obtain ⟨_,_,read⟩ := seen.variant ok
+    simp [Reference.scalarResult, read, bind, Except.bind, pure, Except.pure]
   case project =>
     obtain ⟨_, k⟩ := Option.isSome_iff_exists.mp ok
     obtain ⟨_, x, _⟩ := seen.projects k

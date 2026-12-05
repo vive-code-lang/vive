@@ -824,6 +824,12 @@ type Jobs = buffer<Job>
 instantiate BorrowCase(get_mark, Jobs, payload, Mark, Stamp)
 ```
 
+Inside the declaring file, `jobs[i].payload.tag` identifies the active
+case. It is `Payload::Mark` or `Payload::Sweep`. The [queue’s tally](../tests/integration/packages/queue/jobs.vive)
+uses `array<word,Bin.len*Payload.len>` so adding a case automatically
+resizes the table. These ordinals follow source order. Keep explicit
+wire numbers in a separate `codes` declaration.
+
 Select `record_fields` in the standard modules. The family declares
 the following checked procedure. It borrows the field and tests the
 alternative without copying the row.

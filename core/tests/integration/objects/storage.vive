@@ -14,11 +14,13 @@ fn chain(n) -> head
   for i in 0..n
     invoke box_new<Chain> rest tail ?
     rest = Link(i, move tail)
-  view = &rest
-  match view
-    Link(x,next) =>
-      dup head x
-    End => head = 42
+  if rest.tag == Chain::End
+    head = 42
+  else
+    view = &rest
+    let x:ref<word>, next:ref<Box<Chain>>
+    case(view, Link, x, next)?
+    dup head x
   drop rest
 
 # A recursive component with more distinct return sites than fit in

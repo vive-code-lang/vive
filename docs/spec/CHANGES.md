@@ -4,6 +4,15 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 387 / contract 400 — inspect cases and size tables from declarations
+
+[VC-001](../../core/spec/SPEC.md#vc-001) and
+[S-FRAME-003](../../surface/spec/SPEC.md#s-frame-003) give visible
+variant cases zero-based ordinals. Read the active case through a
+shared reference or a value, and use the case count in a fixed array
+dimension. Reordering cases changes their ordinals. Existing record
+fields, explicit codes and C layouts keep their meanings.
+
 ## Draft 386 / contract 399 — lend typed payloads from private buffers
 
 [VC-013](../../core/spec/SPEC.md#vc-013) admits disposable, loan-free

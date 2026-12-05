@@ -28,7 +28,7 @@ private def PlacePath.bind : (p : PlacePath) → Read (Option {s // Selected.Fol
     let shapes := (← read).source.environment.shapes
     let some (kind, elem) := shapes.indexed? base.ty | return none
     let names := fields.reverse.map Token.text
-    let ty ← liftM (shapes.project elem names)
+    let some ty ← liftM (shapes.residentField? elem names) | return none
     return some ⟨{base with path := .index p site idx fields,steps := base.steps.push ⟨kind,elem,names⟩,ty},by
       unfold Selected.Follows at *
       simp [selectors,names,known.1]⟩

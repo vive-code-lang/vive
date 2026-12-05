@@ -2,6 +2,8 @@
 import Vive.Source.PrivateTypes
 import Vive.Source.Ambient
 import Vive.Source.Bodies
+import Vive.Surface.Frame.Dimensions
+import Vive.Surface.Frame.VariantCodes
 
 /-! Bind a module's declarations in source order before elaborating
     bodies. The lexical scope changes at each header. The body pass
@@ -32,6 +34,7 @@ def Context.line (ctx : Context) (r : Row) : Line := ⟨r.number,lineTokens r.sl
 structure Scope where
   privateTypes : Overlays := {}
   privateTables : Frame.Tables := {}
+  privateCases : Frame.Codes := {}
   codes : Frame.Codes := {}
   shapes : Frame.RecordShapes := {}
   tables : Frame.Tables := {}
@@ -145,9 +148,8 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     if !d.isPrivate then shapes := shapes.add d.words
   return ({s with calls,shapes},ds)
 
-/-- The second argument can be a member value or the whole family's length.
-    Keep the source token locations when replacing that argument. -/
-def dimensionUses (ts : Array Token) : Array (Nat × Nat × String × Option String) := Id.run do
+/-- Each pair brackets one symbolic count, excluding the closing bracket. -/
+def dimensionUses (ts : Array Token) : Array (Nat × Nat) := Id.run do
   let mut arrays := []
   let mut uses := #[]
   for i in [:ts.size] do
@@ -157,19 +159,15 @@ def dimensionUses (ts : Array Token) : Array (Nat × Nat × String × Option Str
     | ">>" => arrays := arrays.drop 2
     | "," =>
       if arrays.head? != some true then continue
-      let some t := ts[i+1]? | continue
-      if let some (family,member,k) := Frame.Codes.codeAt? t.text ts (i+1) then
-        if ts[(i+2+k : Nat)]?.any (·.text.startsWith ">") then
-          uses := uses.push (i+1,i+2+k,family,some member)
-      else if ts[i+2]?.any (·.text == ".") && ts[i+3]?.any (·.text == "len") &&
-          ts[i+4]?.any (·.text.startsWith ">") then
-        uses := uses.push (i+1,i+4,t.text,none)
+      if let some stop := Frame.Dimension.stop? ts (i+1) then
+        uses := uses.push (i+1,stop)
     | _ => pure ()
   return uses
 
 structure Dimensions where
   instances : Bool := false
-  names : List (String × Option String) := []
+  counts : Array (Array Token) := #[]
+  localCases : Array Row := #[]
   groups : Array Row := #[]
 
 def dimensions (src : String) : Dimensions := Id.run do
@@ -180,24 +178,26 @@ def dimensions (src : String) : Dimensions := Id.run do
     cursor := r.after
     if RowHead.begins r.slice ["codes"] || staticCodes r.slice then
       info := {info with groups := info.groups.push r}
+    if Frame.variantHead r.slice then
+      if RowHead.begins r.slice ["private"] then info := {info with localCases := info.localCases.push r}
+      else info := {info with groups := info.groups.push r}
     if !info.instances && (Frame.FamilyDirective.starts r.slice "instantiate" ||
         Frame.FamilyDirective.selection r.slice || Frame.FamilyDirective.invokes r.slice) then
       info := {info with instances := true}
     -- Skip rows without the delimiters in order before asking the lexer.
     let slot := (r.slice.dropWhile (· != '<')).dropWhile (· != ',')
-    let mark := slot.dropWhile (fun c => c != ':' && c != '.')
-    let value := if mark.front == ':' then (mark.drop 1).dropWhile (fun c => c != ':' && c != '.') else mark
-    unless value.contains '>' do continue
+    let mark := slot.dropWhile (fun c => !":.+-*/%(".contains c)
+    unless mark.contains '>' do continue
     let .ok ts := lexFrame "" r.slice.toString r.number | continue
-    for (_,_,family,member) in dimensionUses ts do
-      info := {info with names := (family,member) :: info.names}
+    for (i,stop) in dimensionUses ts do
+      info := {info with counts := info.counts.push (ts.extract i stop)}
   return info
 
 def dimensionTokens (env : Frame.TypeNames) (ts : Array Token) : Array Token := Id.run do
   let mut out := #[]
   let mut start := 0
-  for (i,stop,family,member) in dimensionUses ts do
-    let some value := env[Frame.TypeNames.dimensionKey family member]? | continue
+  for (i,stop) in dimensionUses ts do
+    let some value := env[Frame.Dimension.key (ts.extract i stop)]? | continue
     out := (out ++ ts.extract start i).push {ts[i]! with text := value}
     start := stop
   return if start == 0 then ts else out ++ ts.extract start ts.size
@@ -244,7 +244,14 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     return {s with calls.bindings := s.calls.bindings.insert name}
   if isNamespace slice then
     return {s with qualifier := ← namespacePrefix ctx.path r.number slice}
-  if [["record"],["mobile","record"],["variant"],["mobile","variant"],["type"],["host"]].any starts then
+  if Frame.variantHead slice then
+    let row := ctx.line r
+    if starts ["private"] then
+      if ctx.exportedOnly then return s
+      return {s with privateCases := s.privateCases.includeVariant row}
+    let d := ctx.types.declaration {header := row}
+    return {s with codes := s.codes.includeVariant row, shapes := s.shapes.add d.words}
+  if [["record"],["mobile","record"],["type"],["host"]].any starts then
     let d := ctx.types.declaration {header := ctx.line r}
     return {s with calls := s.calls.withAlias d,shapes := s.shapes.add d.words}
   if starts ["table"] then return {s with tables := addTable s.tables (lineTokens slice)}

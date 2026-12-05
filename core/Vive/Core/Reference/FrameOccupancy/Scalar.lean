@@ -15,7 +15,7 @@ def scalarPlace (rs : List Record) (a : Facts) : ScalarInstr → Fact
   | .integer op .. => .data (.integer op.dst)
   | .octetOfWord _ => .data .octet
   | .convert _ p _ | .fromBits p _ | .ofWord p _ | .neg p _ | .sqrt p _ | .binary p .. | .fma p .. => .data (.fp p)
-  | .boolSet .. | .boolXor .. | .wordOfBool .. | .wordOfOctet .. | .bits .. => .data .word
+  | .tag .. | .boolSet .. | .boolXor .. | .wordOfBool .. | .wordOfOctet .. | .bits .. => .data .word
 
 theorem Matches.scalar (seen : Matches rs args a slots)
     (ran : scalarResult slots op = .ok (some x)) : (scalarPlace rs a op).Holds rs args (some x) := by

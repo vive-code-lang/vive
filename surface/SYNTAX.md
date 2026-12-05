@@ -97,6 +97,14 @@ nested numeric records and fixed arrays. For example, if
 then `let batch:Batch<Sample<word>> = Batch(2, ..0, 4)` initializes
 all four rows. Owners need explicit values.
 
+A variant gives each case a zero-based ordinal. In the
+[queue example](../core/tests/integration/packages/queue/jobs.vive),
+`Payload::Mark` is zero and `Payload.len` is two.
+`jobs[i].payload.tag` reads the active case without copying the job.
+`array<word,Bin.len*Payload.len>` reserves one counter per bin and case.
+Reordering cases changes their ordinals. Use a `codes` family with
+explicit values when numbers must stay fixed across revisions.
+
 Use a named input group such as `..Sample` in a procedure header. At
 the call, write `..` on its own. The callee’s expanded signature supplies
 the names between any explicit arguments. In

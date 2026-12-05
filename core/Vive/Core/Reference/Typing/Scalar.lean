@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Typing.Operands
+import Vive.Core.Reference.Typing.Readiness.Storage
 import Vive.Core.Reference.Typing.Projection
 import Vive.Core.Reference.FrameOccupancy.Ready.Scalar
 import Vive.Core.Reference.FrameOccupancy.Scalar
@@ -22,6 +22,22 @@ private theorem int_arg (domain : t.intDomain? = some src) (type_ : Env.intArg g
     simp only [IntegerOperand, present, type_.2, layout_integer domain, Layout.integer]
     split <;> first | exact .inl (.inr rfl) | exact .inr (.inr rfl)
 
+private theorem tag_input (read : t.tagAccess? (findDecl? rs Record.name) origin = some b) :
+    accepts rs t (.variant b) := by
+  unfold Ty.tagAccess? at read
+  split at read <;> try contradiction
+  rename_i n args named
+  obtain ⟨r, found, visible⟩ := Option.bind_eq_some.mp read
+  obtain ⟨_, legal, result⟩ := Option.bind_eq_some.mp visible
+  have allowed : !r.isHostOwned && !r.cases.isEmpty && (r.canOpenFrom (some origin) || r.openCases) := by
+    unfold guard at legal
+    split at legal <;> first | assumption | contradiction
+  obtain ⟨⟨plain,cases_⟩,_⟩ := (show (r.isHostOwned = false ∧ r.cases.isEmpty = false) ∧ _ from
+    by simpa only [Bool.and_eq_true,Bool.not_eq_true'] using allowed)
+  have lookup : rs.find? (·.name == n) = some r := by simpa [findDecl?] using found
+  cases Option.some.inj result
+  cases t <;> cases named <;> simp [accepts,layout,lookup,plain,cases_,FrameOccupancy.Composition.StorageRead.accepts]
+
 theorem scalar_inputs (types : HasOperands g (.scalar d expr)) (reads : Reads g f (.scalar d expr)) :
     ScalarInputs g.records (row g f) expr := by
   have refs := sources reads
@@ -41,6 +57,9 @@ theorem scalar_inputs (types : HasOperands g (.scalar d expr)) (reads : Reads g 
     specialize ws rfl
     operand_facts at ws
     exact ws
+  case tag i b =>
+    operand_facts at refs
+    exact storage_input refs (tag_input shape.2)
   case project i path =>
     operand_facts at refs
     simp only [ScalarInputs, refs, project_layout shape]

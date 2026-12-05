@@ -303,7 +303,10 @@ frame-successors = "?" | "else", CORE-NAME | "->", CORE-NAME, { ",", CORE-NAME }
    module styles. A declaration may also name a Core operation directly. *)
 integer-type = "i8" | "u8" | "i16" | "u16" | "i32" | "u32" | "i64" | "u64" ;
 range-type = "range", "<", signed-integer, ",", signed-integer, [ ",", integer-type ], ">" ;
-array-type = "array", "<", place-type, ",", ( INT | code-value | code-name, ".", "len" ), ">" ;
+array-type = "array", "<", place-type, ",", dimension, ">" ;
+dimension = dimension-term, { ( "+" | "-" ), dimension-term } ;
+dimension-term = dimension-atom, { ( "*" | "/" | "%" ), dimension-atom } ;
+dimension-atom = INT | code-value | code-name, ".", "len" | "(", dimension, ")" ;
 object-view = ( "view" | "mutview" ), "<", place-type, ">" ;
 place-type = integer-type | range-type | array-type | object-view
            | place-path, [ "<", place-type, { ",", place-type }, ">" ] ;

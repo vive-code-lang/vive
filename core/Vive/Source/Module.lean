@@ -102,6 +102,7 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
       shapes ← FrameInterface.importShape shapes d
       if d.isPrivate then continue
     else shapes := shapes.add d.words
+    codes := codes.includeVariant d.header
     for (name,kind) in ← Surface.Frame.CodeColumns.tables d do tables := tables.insert name kind
     if let ["table",n,_] := d.words then
       unless tables.contains n do tables := tables.insert n .word
@@ -137,7 +138,14 @@ structure FrameSource where
   interfaces : Bodies.Interfaces := {}
   scope : FrameInterface := {}
   privateTables : Surface.Frame.Tables := {}
+  privateCases : Surface.Frame.Codes := {}
   deriving Inhabited
+
+/-- Only the defining file can name its private cases. Imported interfaces
+    and archived module headers expose the public families. -/
+def FrameSource.localScope (s : FrameSource) : FrameInterface :=
+  if s.privateCases.direct.isEmpty then s.scope
+  else {s.scope with codes := s.privateCases.includeDirect s.scope.codes}
 
 def frameHeaders (source : String) (file : Option String) (exportedOnly := false)
     (types : Surface.Frame.TypeNames := {}) (locate : Line → Line := id) : Except String FrameSource := do
@@ -145,7 +153,8 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
   let out ← Rows.foldM source ctx.step {} {}
   let s := out.scope
   let scope : FrameInterface := {calls := s.calls,shapes := s.shapes,tables := s.tables,codes := s.codes}
-  return {headers := out.headers,interfaces := out.interfaces,scope,privateTables := s.privateTables}
+  return {headers := out.headers,interfaces := out.interfaces,scope,privateTables := s.privateTables,
+          privateCases := s.privateCases}
 
 /-- Map locations in expanded source back to the originating file or template. -/
 def locateDeclaration (expanded : Surface.Frame.Expansion) (d : Declaration) : Declaration :=
@@ -171,7 +180,7 @@ def hasEmbedded (src : String) :=
   Rows.any src Braced.starts
 
 def bodyContext (file : Option String) (imports : FrameInterface) (prepared : FrameSource) (retain : Bool) : Bodies.Context :=
-  let interface := imports.includeProvider prepared.scope
+  let interface := imports.includeProvider prepared.localScope
   let tables := prepared.privateTables.fold (fun m n t => m.insert n t) interface.tables
   {file,headers := prepared.headers,interfaces := prepared.interfaces,calls := interface.calls,
    tables,codes := interface.codes,retain,
@@ -412,8 +421,12 @@ def Files.bindFileNames (files : Files) : Except String Files := do
 def codeHeaders (file : String) (rows : Array Rows.Row) (needed : String → Bool) : Surface.Frame.Codes :=
   let hidden := Thunk.mk fun _ => Comments.hidden rows[0]!.slice.str
   rows.foldl (init := {}) fun codes r => Id.run do
-    let "codes" :: name :: _ := lineTokens r.slice | return codes
+    let words := lineTokens r.slice
+    let (_,_,kind :: raw :: _) := recordModifiers words | return codes
+    let name := (raw.splitOn "<").head!
     unless needed name && !hidden.get.contains r.number do return codes
+    if kind == "variant" then return codes.includeVariant ⟨r.number,words,file,1⟩
+    unless kind == "codes" do return codes
     let .ok (_,raw) := Headers.codeBody r.slice.str r.after {header := ⟨r.number,["codes",name],file,1⟩} | return codes
     let .ok (updated,_) := Surface.Frame.CodeColumns.declare codes raw | return codes
     return updated
@@ -472,9 +485,9 @@ def Files.dimensions (files : Files) (sources : ExpandedTexts)
     if dims.instances then
       if let .ok (some e) := expanded.get then dims := Headers.dimensions e.source
     if !dims.groups.isEmpty || (files.declaredModule? file).isSome then providers := providers.push (file,dims.groups,expanded)
-    if dims.names.isEmpty then continue
-    for (family,_) in dims.names do families := families.insert family
-    requests := requests.push (file,dims.names)
+    if dims.counts.isEmpty then continue
+    for ts in dims.counts do families := Surface.Frame.Dimension.families ts families
+    requests := requests.push (file,dims)
   if requests.isEmpty then return {}
   let mut index : DeclarationIndex := {}
   for (file,rows,expanded) in providers do
@@ -486,12 +499,11 @@ def Files.dimensions (files : Files) (sources : ExpandedTexts)
   for (file,dims) in requests do
     let paths := Thunk.mk fun _ => reachableFiles files.dependencies file
     let env := FrameInterface.importProviders {} (files.dependencies.getD file []) index.headers index.origins paths
-    let codes := env.codes.includeDirect (index.headers.getD file {}).codes
-    let mut names : Surface.Frame.TypeNames := {}
-    for (family,member) in dims do
-      let some group := codes.group? family <|> external.group? family | continue
-      if let some v := member.elim (some group.members.size) (group.byName[·]?) then
-        names := names.insert (Surface.Frame.TypeNames.dimensionKey family member) (toString v)
+    let imported := env.codes.includeDirect (index.headers.getD file {}).codes
+    let own := codeHeaders file dims.localCases families.contains
+    let lookup := fun n => imported.group? n <|> external.group? n
+    let codes := {own with indirect := some lookup}
+    let names := dims.counts.foldl (Surface.Frame.Dimension.bind codes) {}
     result := result.insert file names
   return result
 

@@ -148,6 +148,7 @@ theorem Matched.ordinary (m : Matched d g) (tickets : RootNames d g) (origin : d
     operandsOf m lookup origin
     all_goals first
       | (apply property <;> assumption)
+      | (apply operands; exact ⟨by assumption, by rw [Typing.Env.record, ← lookup, ← origin]; assumption⟩)
       | apply checkRead
       | (apply operands; apply access)
       | (apply operands; assumption)

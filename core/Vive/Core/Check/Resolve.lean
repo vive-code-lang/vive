@@ -246,6 +246,9 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
     if op == "read.place" then
       if let [field] := fields then
         if let some read := storageProperty ty field then return read (← dst dstName) src
+        if field == "tag" then
+          if let some borrowed := ty.tagAccess? (findDecl? p.records Record.name) d.decl.origin then
+            return .scalar (← dst dstName) (.tag src borrowed)
         if field == "stride" then
           if let .view _ elem := ty then
             let size := (← ObjectShape.ofType p.records elem).layout.size

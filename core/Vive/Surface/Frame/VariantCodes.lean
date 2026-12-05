@@ -1,0 +1,25 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Syntax.Variants
+import Vive.Source.HeaderKinds
+import Vive.Surface.Frame.Codes
+
+namespace Vive.Surface.Frame
+
+def variantHead (slice : Substring) : Bool :=
+  [["variant"],["private","variant"],["sealed","variant"],
+    ["mobile","variant"],["private","mobile","variant"]].any (Source.RowHead.begins slice)
+
+/-- Case ordinals are a dense code family. All three header readers use the
+    same arm order as Core's match. An explicit family retains its values. -/
+def Codes.includeVariant (codes : Codes) (line : Source.Line) : Codes := Id.run do
+  let (_,_, "variant" :: raw :: fields) := Source.recordModifiers line.words | return codes
+  let name := (raw.splitOn "<").head!
+  if codes.direct.contains name then return codes
+  let fields := (Source.recordMembers fields).fields
+  let arms := Core.Syntax.Variants.alternatives (if fields.head? == some "=" then fields.drop 1 else fields)
+  let names := arms.filterMap List.head?
+  let .ok group := CodeGroup.read {line with content := .text ["codes",name]}
+    #[{line with content := .text names}] | return codes
+  return {codes with direct := codes.direct.insert name group}
+
+end Vive.Surface.Frame

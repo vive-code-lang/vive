@@ -88,6 +88,9 @@ theorem codeHeaders_books : Books (codeHeaders file rows needed) := by
   dsimp only [Id.run]
   split <;> try exact inv
   split <;> try exact inv
+  split
+  · exact inv.variant _
+  split <;> try exact inv
   split <;> try exact inv
   split <;> try exact inv
   rename_i read _ _ _ dec
@@ -120,7 +123,7 @@ private theorem module_books {m : Vive.Source.Module}
       · cases run; assumption
       obtain ⟨_,_,run⟩ := bind_ok run
       obtain ⟨_,_,run⟩ := bind_ok run
-      split at run <;> (try split at run) <;> cases run <;> assumption
+      split at run <;> (try split at run) <;> cases run <;> apply Books.variant <;> assumption
 
 theorem earlyProvider_books {files : Files}
     (raw : ∀ m, files.declaredModule? file = some m →

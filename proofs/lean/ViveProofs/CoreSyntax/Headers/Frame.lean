@@ -17,6 +17,7 @@ def start (text : String) (file : Option String) (exports : Bool) (types : TypeN
 def frame (out : State) : FrameSource :=
   let s := out.scope
   {headers := out.headers,interfaces := out.interfaces,privateTables := s.privateTables,
+   privateCases := s.privateCases,
    scope := {calls := s.calls,shapes := s.shapes,tables := s.tables,codes := s.codes}}
 
 def Bound (text : String) (file : Option String) (exports : Bool) (types : TypeNames) (locate : Line → Line) (p : FrameSource) :=

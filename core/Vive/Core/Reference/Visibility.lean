@@ -48,7 +48,7 @@ private theorem scalar (h : exposed m (.scalar dst i) = true) :
     m dst = true ∧ scalarResult (project m edit s) i = scalarResult s i := by
   cases i <;>
     simp [exposed,Operation.foldOperands,Operation.traverse,ScalarOp.traverse] at h <;>
-    simp_all [scalarResult,readPlace,readRoot,readFloat,live,word,reg,integer]
+    simp_all [scalarResult,readPlace,readRoot,variantAt,readFloat,live,word,reg,integer]
 
 private theorem map_throw (e : String) (f : α → β) : (throw e : Result α).map f = throw e := rfl
 

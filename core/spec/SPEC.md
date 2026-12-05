@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.386 / contract 399.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `088777e9497f47419a03c7652cc48b1f484233e6`.
+> **Paired edition 0.1-draft.387 / contract 400.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `088777e9497f47419a03c7652cc48b1f484233e6`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -172,7 +172,7 @@ A [code family](../../surface/spec/SPEC.md#s-frame-003) assigns word values to n
 
 A logical `nameof(Color, tag)` uses an immutable byte literal and a checked window. Dynamic lookups index spelling offsets by value, using a sorted key table when values have gaps. Only used spellings require storage. The existing byte-view lifetime and refusal rules apply.
 
-A fixed array dimension written as a visible code member resolves to its assigned integer before type checking. The length must be positive. The resulting type and ABI are identical to those of the corresponding literal length.
+A fixed array dimension uses [constant arithmetic over member values and family sizes](../../surface/spec/SPEC.md#s-frame-003). It resolves to an integer before type checking. The length must be positive. The resulting type and ABI are identical to those of the corresponding literal length.
 
 With a column schema, each tag identifies a dense row. A family annotation such as `event:u8<Event>` resolves each bare member to its word value before emission. An unsigned attribute generates a table of its declared width. A floating attribute generates a word table of directly rounded bits in `u32` for binary32 or `u64` for binary64. Both use source row order. Logical indexing returns the float at its declared precision. The header retains named codes, column metadata and literal byte attributes for C callers. [Attribute schema and example](../../surface/spec/SPEC.md#attach-columns-to-a-code-family) · [Emitted tables](../../proofs/lean/ViveProofs/CodeColumns/Projection.lean)
 
@@ -381,6 +381,12 @@ type `T`. A miss binds nothing. Both exits retain the variant. Each returned
 payload reference derives from the scrutinee, and its last use releases that
 loan. For example, matching `Text bytes` on a borrowed DefraDB field gives the
 reader a `ref<PackedBytes>` into the original field. [Shared field readers](examples/shared-field-readers.vive)
+
+`read.place dst value tag` reads the active variant’s zero-based ordinal into
+a word slot. It accepts a live variant or shared reference wherever its
+cases are visible. It leaves the payload in place, even when the native
+representation uses a null pointer to distinguish cases. A product field
+named `tag` keeps its ordinary type and permissions.
 
 A stored value holds one discriminant and the active payload. Moving the value transfers that payload. An implicit disposal requires a disposer for every possible arm. Matching recovers each arm's own permissions, including a key or ticket that requires explicit settlement. An anchored variant can carry a shared borrow of its declared root. A stored position that uses offsets relative to a descriptor requires that exact descriptor at construction and extraction.
 

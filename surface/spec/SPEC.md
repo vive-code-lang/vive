@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.386 / contract 399.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `088777e9497f47419a03c7652cc48b1f484233e6`.
+> **Paired edition 0.1-draft.387 / contract 400.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `088777e9497f47419a03c7652cc48b1f484233e6`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -475,7 +475,27 @@ In an indented logical procedure, `Family.len` gives the number of members of a 
 
 In an indented logical procedure, `nameof(Family, tag)` evaluates the word expression `tag` once. It borrows the exact member spelling as immutable `bytes` from the visible family. A value with no member takes the ordinary refusal path. The spelling is independent of any `bytes` column used for lookup. A declared callable or constructor named `nameof` takes precedence.
 
-In an array type, the length can be a visible code family’s member count or a particular member’s positive value. With the declaration above, `array<u32,Color.len>` is `array<u32,3>` and `array<u32,Color::Blue>` is `array<u32,2>`. In this type position, `Color.len` always refers to the code family. `Color::count` requires a declared member named `count`.
+A visible variant also supplies a code family. For `variant Answer = Empty | Data value:word`,
+`Answer::Empty` is 0, `Answer::Data` is 1 and `Answer.len` is 2. Read
+`answer.tag` for the active ordinal. This preserves the value and any
+payload, even through a shared reference or an indexed field. The
+read has the visibility rules of matching. A product field called
+`tag` remains an ordinary field. Ordinals follow declaration order,
+so changing that order can change stored codes. An explicit `codes`
+family of the same name takes precedence for named constants.
+
+Use `static for member in Answer` or `static for (member, value) in Answer`
+to generate code for each alternative. For a code family without columns,
+the pair binds the assigned value, including any gaps.
+
+A fixed array count can combine integer literals, visible member values and
+family lengths with `+`, `-`, `*`, `/`, `%` and parentheses. The calculation
+uses exact integers with ordinary precedence. Division truncates toward
+zero. Divisors must be nonzero and the final length must be positive.
+For example, `array<u32,Color.len*Answer.len>` has six elements and
+`array<u32,Color::Blue>` has two. Keep the expression together in a
+single-line record declaration. In a type, `Color.len` always denotes the
+family size. `Color::count` requires a member named `count`.
 
 Write `Name=value` with no spaces around the equals sign to specify a wire value. Use a decimal or hexadecimal unsigned word. An explicit value can be smaller than the preceding one. Each bare name takes the next value. All values in a family must be distinct and fit in 64 bits, including the successor of an explicit value. `tag in Family::*` tests membership in the full set. `tag in Family::[First, Last]` means `tag in [Family::First, Family::Last]`. Every listed name must belong to the visible family. Names may repeat. `tag in Family::[]` requires a visible family and always returns false after evaluating the subject. A compact half-open range requires a representable upper endpoint. Sparse values and the largest word can be tested by listing the individual values.
 
@@ -1016,7 +1036,10 @@ frame-successors = "?" | "else", CORE-NAME | "->", CORE-NAME, { ",", CORE-NAME }
    module styles. A declaration may also name a Core operation directly. *)
 integer-type = "i8" | "u8" | "i16" | "u16" | "i32" | "u32" | "i64" | "u64" ;
 range-type = "range", "<", signed-integer, ",", signed-integer, [ ",", integer-type ], ">" ;
-array-type = "array", "<", place-type, ",", ( INT | code-value | code-name, ".", "len" ), ">" ;
+array-type = "array", "<", place-type, ",", dimension, ">" ;
+dimension = dimension-term, { ( "+" | "-" ), dimension-term } ;
+dimension-term = dimension-atom, { ( "*" | "/" | "%" ), dimension-atom } ;
+dimension-atom = INT | code-value | code-name, ".", "len" | "(", dimension, ")" ;
 object-view = ( "view" | "mutview" ), "<", place-type, ">" ;
 place-type = integer-type | range-type | array-type | object-view
            | place-path, [ "<", place-type, { ",", place-type }, ">" ] ;

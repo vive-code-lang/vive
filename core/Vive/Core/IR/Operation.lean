@@ -53,11 +53,20 @@ structure PlacePath where
 def PlacePath.extend (base : PlacePath) (fieldsRev : List Nat) : PlacePath :=
   {base with fieldsRev := fieldsRev ++ base.fieldsRev}
 
+/-- A visible variant can be inspected without taking its active payload.
+    The flag records whether the slot is a shared reference. -/
+def Ty.tagAccess? (t : Ty) (lookup : String → Option Record) (origin : String) : Option Bool := do
+  let .named name _ := t.referent | none
+  let r ← lookup name
+  guard (!r.isHostOwned && !r.cases.isEmpty && (r.canOpenFrom (some origin) || r.openCases))
+  return t matches .ref _
+
 /-- A typed register expression fixes its operand kinds and arity. -/
 inductive ScalarOp (Slot Word : Type) where
   | integer (op : IntOp) (a b : Word)
   | copy (src : Slot)
   | project (src : Slot) (path : PlacePath)
+  | tag (src : Slot) (borrowed : Bool)
   | boolSet (value : Bool)
   | boolXor (a b : Slot)
   | wordOfBool (src : Slot)
@@ -81,7 +90,7 @@ end ScalarInstr
 
 def ScalarOp.inputs : ScalarInstr → List Nat
   | .integer _ a b => [a,b].filterMap fun | .reg i => some i | _ => none
-  | .copy i | .project i _ | .wordOfBool i => [i]
+  | .copy i | .project i _ | .tag i _ | .wordOfBool i => [i]
   | .boolSet _ => []
   | .boolXor a b => [a,b]
   | .octetOfWord (.reg i) | .fromBits _ (.reg i) | .ofWord _ (.reg i) => [i]
@@ -96,7 +105,7 @@ def ScalarOp.floating : ScalarOp S W → Bool
   | _ => false
 
 def ScalarOp.arithmetic : ScalarOp S W → Bool
-  | .integer .. | .copy .. | .project .. | .boolSet .. | .boolXor .. | .wordOfBool .. => false
+  | .integer .. | .copy .. | .project .. | .tag .. | .boolSet .. | .boolXor .. | .wordOfBool .. => false
   | .octetOfWord .. | .wordOfOctet .. | .fromBits .. | .bits .. | .neg .. => false
   | .ofWord .. | .convert .. | .sqrt .. | .binary .. | .fma .. => true
 

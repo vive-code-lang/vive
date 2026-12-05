@@ -17,6 +17,7 @@ namespace Vive.Core
     ScalarOp S A → m (ScalarOp T B)
   | .integer op a b => return .integer op (← w a) (← w b)
   | .copy a => return .copy (← s a)
+  | .tag a b => return .tag (← s a) b
   | .project a path => return .project (← s a) path
   | .boolSet b => pure (.boolSet b)
   | .boolXor a b => return .boolXor (← s a) (← s b)

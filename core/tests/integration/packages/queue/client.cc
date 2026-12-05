@@ -196,6 +196,12 @@ static void check_jobs() {
         assert(v::vive_put_range(jobs, i, vv_obj_Range{{i}, {i + 17u}}));
     }
     const auto queue = std::move(jobs);
+    vv_obj_Counts counts{};
+    for (size_t i = 0; i != queue.size(); ++i)
+        assert(v::vive_tally(queue, i, &counts));
+    assert(!v::vive_tally(queue, queue.size(), &counts));
+    const auto &totals = counts.field_totals.data;
+    assert(totals[0] == 10 && totals[1] == 10 && totals[2] == 9 && totals[3] == 9);
     auto *stamp = v::get_if<v::vive_get_mark>(queue, 34);
     assert(stamp && stamp->field_tick == 51);
     const vv_obj_Stamp *external;

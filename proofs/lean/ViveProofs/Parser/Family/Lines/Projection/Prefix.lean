@@ -59,6 +59,14 @@ theorem declared (old : Books env) (input : Raw d.body) (h : declare env d = .ok
     cases eq
     exact ⟨_,rfl,input⟩
 
+theorem Books.variant (old : Books env) (row : Line) : Books (env.includeVariant row) := by
+  unfold Library.includeVariant
+  dsimp only [Id.run]
+  split <;> try exact old
+  split <;> try exact old
+  split <;> try exact old
+  apply overlay old (group (by assumption))
+
 private theorem located (img : Image) (input : Raw rows) : Raw (rows.map img.locate) := by
   intro x mem
   rw [Array.toList_map] at mem
@@ -83,6 +91,10 @@ theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p
   dsimp only at step
   split at step
   · cases step; exact inv
+  simp only [pure_bind] at step
+  split at step
+  · cases step; exact inv.variant _
+  split at step <;> try {cases step; exact inv}
   simp only [pure_bind,Lookup.capture_eq] at step
   obtain ⟨_,qual,step⟩ := bind_ok step
   obtain ⟨⟨_,_⟩,dec,step⟩ := bind_ok step

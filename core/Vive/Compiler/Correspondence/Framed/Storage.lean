@@ -111,6 +111,14 @@ private def readPlace (e : Expr) (base : Term) (index : Option Input) (coordinat
     (dst : Option String) : Read String := do
   if let some path ← hostPath? e then return ← hostStep path base.toInput index dst
   if let some p ← selected? e then return ← selectedRead e.site p base index coordinates dst
+  if let .field _ key := e then
+    if Surface.Frame.descriptorField key.text then
+      if let some parent ← selected? base.term then
+        let view ← borrowPath e.site base.term.site parent coordinates none
+        let out ← result dst
+        effect e.site "read.place" [out,view,key.text]
+        effect e.site "drop" [view]
+        return out
   let some pos := index | projection e dst
   load e.site base.term pos.wordInput dst
 

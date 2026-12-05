@@ -474,8 +474,8 @@ private partial def indexedPath? (e : Expr) : Compile (Option IndexedPath) := do
   let shapes := (← get).shapes
   let some (kind,elem) := shapes.indexed? path.ty | return none
   unless path.steps.isEmpty || kind == "array" do return none
-  return some {path with steps := path.steps.push ⟨index,kind,elem,fields⟩,
-                         ty := ← liftM <| shapes.project elem fields}
+  let some ty ← liftM (shapes.residentField? elem fields) | return none
+  return some {path with steps := path.steps.push ⟨index,kind,elem,fields⟩,ty}
 
 /-- Borrow each fixed array along the path, or a singleton for a final
     field. Core checks the enclosing representation before the projection. -/
@@ -1041,6 +1041,12 @@ mutual
       arithmetic op x y dest
     | .field base field => do
       if let some path ← indexedPath? e then return ← readPath e path dest
+      if descriptorField field.text && (← indexedPath? base).isSome then
+        let src ← value (.unary {field with text := "&"} base)
+        let out ← resultPlace dest
+        emit field.toSite ["read.place",out,src,field.text]
+        emit field.toSite ["drop",src]
+        return out
       if field.text == "len" then
         if let .name n := base then
           if (← placeType n.text).isNone then
@@ -1055,7 +1061,7 @@ mutual
         if let some opened := (← get).projections[name.text ++ "." ++ field.text]? then
           return ← assignSlot field.toSite dest opened
       let r ← match dest with | some name => pure name | none => freshSlot (← bindingType e)
-      if !place.fields.isEmpty && ["len","capacity"].contains field.text then
+      if !place.fields.isEmpty && descriptorField field.text then
         -- A declared field remains readable after a sibling has moved.
         if (← fieldType? e).isNone then
           let view ← freshSlot (← place.borrowType field)

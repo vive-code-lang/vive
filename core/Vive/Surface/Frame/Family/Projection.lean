@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Lookup
+import Vive.Surface.Frame.VariantCodes
 
 namespace Vive.Surface.Frame.CodeProjection
 open scoped Vive.Analysis.ResultOrder
@@ -18,7 +19,11 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
   let mut codes := p.codes
   for i in [:lines.size] do
     let row := lines[i]!
-    if hidden.contains (i+1) || !Source.RowHead.begins row.toSubstring ["codes"] then continue
+    if hidden.contains (i+1) then continue
+    if variantHead row.toSubstring then
+      codes := codes.includeVariant ⟨i+1,Source.tokens row,some path,1⟩
+      continue
+    unless Source.RowHead.begins row.toSubstring ["codes"] do continue
     let d := CodeLookup.capture path lines i (Source.tokens row)
     let book ← CodeColumns.qualify {d with header := expanded.locate d.header, body := d.body.map expanded.locate} id
     let (updated,_) ← CodeColumns.declare codes book
