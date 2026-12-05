@@ -28,6 +28,14 @@ private def recovery (site : Site) (instruction : Phrase) : Flow :=
     else .handler site [.atom instruction]
   | _ => .handler site [.atom instruction]
 
+/-- Splice scoped groups of match arms, preserving the lexical body of
+    each alternative. Only the match's immediate groups are transparent. -/
+private def flattenArms : List Flow → List Flow → List Flow
+  | [], rest => rest
+  | .scope body :: tail, rest => flattenArms body (flattenArms tail rest)
+  | arm :: tail, rest => arm :: flattenArms tail rest
+termination_by rows _ => sizeOf rows
+
 private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result Tail := do
   match head with
   | [] => after.insert (.scope body)
@@ -42,7 +50,7 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
       return ⟨some [choice test], after.rest⟩
     | "while", test => after.insert (.loop site test body)
     | "let", _ => after.insert (.letFn head body)
-    | "match", subject => after.insert (.dispatch site subject body)
+    | "match", subject => after.insert (.dispatch site subject (flattenArms body []))
     | "case", pattern =>
       unless pattern.getLast?.any (·.val.text == "=>") do throw "expected case arrow"
       after.insert (.arm pattern.dropLast body)

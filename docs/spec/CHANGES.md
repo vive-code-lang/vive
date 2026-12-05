@@ -4,6 +4,15 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 389 / contract 402 — check generated cases and edit nested owners
+
+An indented [Surface match](../../surface/spec/SPEC.md#s-frame-001)
+can mix written and generated arms. [VC-003](../../core/spec/SPEC.md#vc-003)
+checks the complete set of variant cases and names missing alternatives.
+Nested [resident edits](../../core/spec/SPEC.md#vc-006) can follow a
+chain of buffers and sparse tables without copying their rows. Existing
+callers and native layouts are unchanged.
+
 ## Draft 388 / contract 401 — move an item without moving its store
 
 [VC-006](../../core/spec/SPEC.md#vc-006) allows a resident handler to

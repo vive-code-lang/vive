@@ -323,6 +323,17 @@ private def matchGuard (site : Site) (entry : Nat) (ctx : MatchContext) : Compil
     line ["eq",bit,"0","->",fallback,ctx.nextLabel]]
   modify fun s => {s with matchGuards := s.matchGuards.insert entry guardLines}
 
+/-- A compile-time iteration encloses each expansion in a lexical block.
+    Inside a match, every arm already binds its own names. Keep the arms
+    in order and check exhaustiveness across the enclosing group. -/
+private def armDepth (current : Nat) : Compile Nat := do
+  let mut depth := current
+  while depth > 0 do
+    if ← accept "{" then depth := depth + 1
+    else if ← accept "}" then depth := depth - 1
+    else break
+  return depth
+
 /-- Byte literals of different lengths cannot match the same view. Dispatch
     on its extent once, then test same-length arms in their authored order. -/
 private def byteMatch (site : Site) (subject : String) (body : Compile Unit) : Compile Unit := do
@@ -333,7 +344,10 @@ private def byteMatch (site : Site) (subject : String) (body : Compile Unit) : C
   let mut widths := #[]
   let mut arms : Std.HashMap Nat (Array (Token × String)) := {}
   let mut defaultArm := none
-  while !(← accept "}") do
+  let mut depth := 1
+  repeat
+    depth ← armDepth depth
+    if depth == 0 then break
     expect "case"
     let members ← patterns
     if defaultArm.isSome then problem members[0]! "unreachable case after default"
@@ -434,7 +448,10 @@ private def variantMatch (site : Site) (subject ty : String) (shared : Bool)
   emit site ["match",subject]
   expect "{"
   let mut arms := #[]
-  while !(← accept "}") do
+  let mut depth := 1
+  repeat
+    depth ← armDepth depth
+    if depth == 0 then break
     discard <| accept "case"
     let tag ← name
     let fields ← liftM <| shapes.fields ty (some tag.text)

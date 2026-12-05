@@ -153,6 +153,19 @@ uses two slot stores and a buffer. Its worker safety is checked.
 The source correspondence proof for indexed assignments does not
 yet cover sparse stores.
 
+When cases follow the same rule, generate the arms of a single
+`match`. This [queue reader](../core/tests/integration/packages/queue/jobs.vive)
+borrows a differently typed payload in each arm.
+
+```vive
+match body
+  static for (choice, field) in [(Mark, tick), (Sweep, last)]
+    choice(item) => return item.field
+```
+
+Write exceptional cases alongside the loop. The checker names missing
+alternatives and rejects duplicates.
+
 In `vive coverage`, `sourceResidentEdit` checks the generated resident
 adapter. For a supported indexed call, `sourceFramed` also checks the
 saved index, the ordered field arguments, the selected procedure and

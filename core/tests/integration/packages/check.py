@@ -630,6 +630,9 @@ def resident_queue(work):
     subprocess.run(["c++", "-std=c++17", "-O0", "-I", ROOT/"core/runtime",
                     "-include", work/"queue.h", "-x", "c++", "-", "-o", work/"unused"],
                    input=b"int main() {}", check=True)
+    jobs = src/"jobs.vive"
+    jobs.write_text(jobs.read_text().replace(", (Sweep, last)", ""))
+    assert "missing Sweep" in invoke(src, work/"queue-cache", "check", success=False)
 
 
 def saved_move(work):

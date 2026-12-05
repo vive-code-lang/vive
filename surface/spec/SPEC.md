@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.388 / contract 401.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `b3e6a6b7a9204d085dcf838e0048ad62b1e28bdc`.
+> **Paired edition 0.1-draft.389 / contract 402.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `b3e6a6b7a9204d085dcf838e0048ad62b1e28bdc`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -2576,6 +2576,12 @@ match event {
 ```
 
 A match must cover every case exactly once. Matching through a shared reference lends the selected fields. An anchored field inherits the variant's view. Only the defining module can construct an anchored alternative or open an anchored record's private representation. Callers can inspect a public variant's cases. The store's `search` procedure returns `Search<T>@map`, so the `Found` payload depends on the same map view as the search result. [Anchored search and lookup](../../core/tests/integration/typed_modules/store.vive)
+
+In an indented logical procedure, `static for` can produce match
+arms. Written and generated arms form one ordered list. Each arm
+binds its own payload names. A variant match must cover the entire
+declaration after expansion. A byte match still requires a final
+default. [Generated arms](../../core/tests/integration/packages/queue/jobs.vive)
 
 A record or variant can request `derive copy forget`. The checker derives each permission from the fields or case payloads. `mobile` requests permission to transfer the value to a worker. A type alias preserves its target's identity and permissions. Only the defining module can construct a private representation, and an opaque owner retains that module's authority inside aggregates generated elsewhere. Public results and owning products must expose public types throughout their fields and cases, including in a standalone file. Native transport of an owner requires a separate export contract. [Core value duties](../../core/spec/SPEC.md#vc-007) · [Host admission](#vc-013)
 

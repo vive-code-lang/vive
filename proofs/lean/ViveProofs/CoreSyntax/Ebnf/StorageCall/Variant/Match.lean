@@ -46,16 +46,16 @@ private theorem installed (variant_ : VariantOf records p value r) :
   intro as_
   simp only [pure_bind]
   by_cases valid : Coverage r as_
-  · have test : (!r.cases.isEmpty && (as_.map Prod.fst).length == r.cases.length &&
-        r.cases.all (fun c => (as_.map Prod.fst).contains c.1)) := by simpa [Coverage,and_assoc] using valid
+  · have test : (!r.cases.isEmpty && as_.length == r.cases.length &&
+        r.cases.all (fun c => (Std.HashSet.ofList (as_.map Prod.fst)).contains c.1)) := by simpa [Coverage,Std.HashSet.contains_ofList,and_assoc] using valid
     simp only [test,↓reduceIte,valid,true_and]
     change (Arms ws as_ ∧ (do
       let q ← forIn as_.zipIdx p fun pair state => pure (ForInStep.yield (visit line value p.body.size as_.length state pair))
       return q) = Except.ok out) ↔ _
     rw [List.forIn_pure_yield_eq_foldl,pure_bind]
     simp [compile,pure,Except.pure,eq_comm (a:=out)]
-  · have no : ¬(!r.cases.isEmpty && (as_.map Prod.fst).length == r.cases.length &&
-        r.cases.all (fun c => (as_.map Prod.fst).contains c.1)) := by simpa [Coverage,and_assoc] using valid
+  · have no : ¬(!r.cases.isEmpty && as_.length == r.cases.length &&
+        r.cases.all (fun c => (Std.HashSet.ofList (as_.map Prod.fst)).contains c.1)) := by simpa [Coverage,Std.HashSet.contains_ofList,and_assoc] using valid
     simp only [if_neg no,valid,false_and,and_false]
     simp [throw,bind,Except.bind]
 

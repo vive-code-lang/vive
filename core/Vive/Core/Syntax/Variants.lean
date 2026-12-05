@@ -22,14 +22,17 @@ def matchValue (records : List Record) (p : Proc) (line : Line) (name : String)
     let tag :: payload := pattern | throw "expected a case name"
     let [label] := targets | throw "each variant case requires one continuation"
     return (tag,payload,label)
-  let tags := arms.map Prod.fst
-  unless !r.cases.isEmpty && tags.length == r.cases.length && r.cases.all (fun c => tags.contains c.1) do
-    throw s!"match '{n}' must name every case exactly once"
+  let count := arms.length
+  let seen := Std.HashSet.ofList (arms.map Prod.fst)
+  unless !r.cases.isEmpty && count == r.cases.length && r.cases.all (fun c => seen.contains c.1) do
+    let missing := (r.cases.map Prod.fst).filter (!seen.contains ·)
+    let why := if missing.isEmpty then "" else " (missing " ++ ", ".intercalate missing ++ ")"
+    throw s!"match '{n}' must name every case exactly once{why}"
   let base := p.body.size
   let label := fun i => s!"case of {name} ({base},{i})"
   let mut proc := p
   for ((tag,payload,hit),i) in arms.zipIdx do
-    let miss := label (min (i+1) (arms.length-1))
+    let miss := label (min (i+1) (count-1))
     proc := {proc with
       labels := (label i,proc.body.size) :: proc.labels
       body := proc.body.push {line with content := ["case",name,tag] ++ payload ++ ["->",hit,miss]} }
