@@ -19,6 +19,12 @@ def label (t : Ty) := Naming.exposed (Naming.typeLabel t)
 def carrier (t : Ty) (owned : Bool) :=
   (if owned then "vv_owned_" else "vv_snapshot_") ++ label t
 
+def cppType (t : Ty) (owned : Bool) :=
+  let kind := if owned then "value_owner" else "snapshot"
+  s!"::vive::{kind}<{carrier t owned}>"
+
+def aliasDecl (t : Ty) (owned : Bool) := s!"using vv_val_{label t} = {cppType t owned};"
+
 def loan (t : Ty) := "vv_loan_" ++ label t
 
 def state (l : Layout) (t : Ty) (owned : Bool) : String :=
@@ -55,19 +61,21 @@ def opaqueAlias (elem : Ty) : String :=
   s!"using vv_buf_{tag} = ::vive::opaque_buffer<struct vv_resident_{tag}>;"
 
 def transferName (ty : Ty) : String :=
-  let elem := match ty with | .buf e | .slots e => e | t => t
-  stateName ty ++ "_take_" ++ bufferLabel elem
+  match ty with
+  | .buf e | .slots e => stateName ty ++ "_take_" ++ bufferLabel e
+  | t => "vv_take_" ++ Snapshot.label t
 
-/-- The C carrier has a distinct type per store. The C++ adapter can
-    therefore admit only the owner with the matching element access. -/
-def transferDeclaration (records : List Record) (ty : Ty) : String :=
+/-- The C carrier ties a live value and its disposer to one C++ owner type. -/
+def transferDeclaration (records : List Record) (l : Layout) (ty : Ty) : String :=
   let name := transferName ty
   let (base,decl,owner) : String × List String × String := match ty with
     | .buf e =>
       let visible := exposedElement records e
       let aliases := if visible then [] else ["#ifdef __cplusplus",opaqueAlias e,"#endif"]
       ("vv_buffer",aliases,bufferOwner e visible)
-    | _ => ("vv_slots",[],"::vive::slot_state")
+    | .slots _ => ("vv_slots",[],"::vive::slot_state")
+    | t => (l.ctype t, [Snapshot.state l t true, wrappedDeclarations [Snapshot.aliasDecl t true]],
+            Snapshot.cppType t true)
   let guard_ := "VV_DEFINED_" ++ name
   String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_, "#include \"vive_core.h\""] ++
     [wrappedDeclarations []] ++ decl ++ ["struct " ++ name ++ " {",

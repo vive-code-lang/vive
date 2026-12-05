@@ -16,7 +16,7 @@ private def rustInterface (records : List Record) (t : Ty) (methods : List (Stri
   let table := name ++ "_vtable"
   let transfer := "vv_transfer_" ++ name
   let fields := methods.map fun (member,slots) =>
-    let args := slots.flatMap fun slot => match Foreign.methodParam slot with
+    let args := slots.flatMap fun slot => match Foreign.tableParam records slot with
       | .readBytes => ["*const u8","usize"]
       | .writeBytes => ["*mut u8","usize"]
       | .objectRef e => ["*const " ++ rustType e]
@@ -25,13 +25,13 @@ private def rustInterface (records : List Record) (t : Ty) (methods : List (Stri
       | .objectOut (.slice e) => ["*mut *const " ++ rustType e,"*mut usize"]
       | .objectOut (.ref e) => ["*mut *const " ++ if (Foreign.receiverHandle? records slot).isSome then "core::ffi::c_void" else rustType e]
       | .objectView e => ["*mut " ++ rustType e,"usize"]
-      | .storeIn _ => [transfer]
+      | .ownerIn _ => [transfer]
       | .objectEdit t => ["*mut " ++ if Foreign.isStore t || Foreign.privateObject records t then "core::ffi::c_void" else rustType t]
       | .objectOut _ | .wordOut => ["*mut " ++ rustType slot.1]
       | _ => [rustType slot.1]
     let params := String.intercalate ", " ("*const core::ffi::c_void" :: args)
     "pub call_" ++ member ++ ": unsafe extern \"C\" fn(" ++ params ++ ") -> bool,"
-  let carrier := if methods.any (fun (_,slots) => slots.any (fun s => s.2 == .input && Foreign.isStore s.1)) then
+  let carrier := if methods.any (fun (_,slots) => slots.any (Foreign.takesOwner records)) then
       "#[repr(C)] pub struct " ++ transfer ++
         " { pub store: *mut core::ffi::c_void, pub drop: unsafe extern \"C\" fn(*mut core::ffi::c_void) }\n"
     else ""
@@ -105,13 +105,20 @@ private def aggregates (p : Checked) (roots : List Ty) : Result (List Ty) := do
     | .buf e => .ok (if HostABI.exposedElement p.records e then [e] else [])
     | .slots _ => .ok []
     | .ref e => if Foreign.privateObject p.records e then .ok [] else typeDependencies p t
-    | .named .. => do
-      let deps ← typeDependencies p t
-      return if Foreign.isInterface p.records t then
-        deps.filter fun u => !((u matches .named ..) && Foreign.privateObject p.records u)
-      else deps
+    | .named n _ => do
+      let some r := p.records.find? (·.name == n) | typeDependencies p t
+      if r.vtable.isEmpty then return ← typeDependencies p t
+      -- A loan needs only a tag. A transfer names the owner's inline fields.
+      return r.vtable.flatMap fun (_,slots) => slots.filterMap fun slot =>
+        if slot.2 == .edit && (Foreign.privateCarrier? p.records slot).isSome then none
+        else methodLayout? slot
     | _ => typeDependencies p t
   return (← Analysis.Postorder.ofRoots roots visible).1.filter fun t => t matches .array .. | .named ..
+
+private def hostDeclaration (p : Checked) (l : Layout) (t : Ty) : Result String := do
+  let l := {l with namePrefix := "vv_", separate := true}
+  if l.isPublicObject t then return ← objectDeclaration p l t true
+  return "#include \"vive_core.h\"\n" ++ (← headerProduct p l t)
 
 def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat)) :
     Result (List String × List String) := do
@@ -124,10 +131,10 @@ def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat)) :
   for t in roots do
     unless Foreign.isInterface p.records t do discard <| ObjectShape.ofType p.records t
   let aggregates ← aggregates p roots
-  return (← aggregates.mapM (objectDeclaration p l · true), ← aggregates.mapM (rustDeclaration p))
+  return (← aggregates.mapM (hostDeclaration p l), ← (aggregates.filter l.isPublicObject).mapM (rustDeclaration p))
 
 def providerObjects (p : Checked) (l : Layout) (providers : List (String × Provider)) : Result (List String) := do
   let roots := providers.flatMap fun (_,provider) => provider.params.flatMap Foreign.Param.objectTypes
-  (← aggregates p roots).mapM (objectDeclaration p l · true)
+  (← aggregates p roots).mapM (hostDeclaration p l)
 
 end Vive.Core.Native.Object

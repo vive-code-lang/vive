@@ -156,7 +156,7 @@ def describe (workers : Workers) (editors : Std.HashMap String ResidentCall) (fl
   let n := q.decl.name
   let inst := workers.index.instances[n]?
   let deps := dependencies editors
-  let handles := Foreign.hostStores workers.graph.records q.decl
+  let handles := Foreign.hostOwners workers.graph.records q.decl
   { source := inst.map (·.name), concrete := inst.any (·.types.isEmpty)
     generatedTypes := if inst.isSome then [] else q.decl.args.map (·.ty)
     providers := workers.index.bindings.getD n []

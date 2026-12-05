@@ -3266,23 +3266,24 @@ use of the failed loan and propagates before any output is published.
 The method cannot enter a context that excludes such faults. See the
 [C and C++ borrowing example](../../core/design/packages.md#edit-a-mobile-record-from-a-host-method).
 
-A host method can take a disposable store with `take data:buffer<T>`
-or `take items:slots<T>`. Pass a named owner with `move`, or supply
-a fresh result. Until the method starts, the caller owns the value.
-Delivery transfers ownership on **both** success and refusal. The method
-cannot return this input on refusal. A nested fault retires any edited
-stores under the loan rule above, leaving the transferred store with
-the host.
+A host method can take a disposable buffer, slot store or mobile owner.
+Write `take data:buffer<T>`, `take items:slots<T>` or `take job:Print`.
+A mobile owner can hold a private record, variant or fixed array.
+Pass a named owner with `move`, or supply a fresh result.
 
-The C table passes a carrier by value. For example, `vv_buffer_take_u32`
-has a `store` pointer to the live descriptor and a `drop` function.
-A raw host must move the descriptor or call the disposer before returning.
-Keep the disposer with the descriptor. The `store` pointer itself expires
-on return. The C++ adapter moves the descriptor into a by-value owner.
-Keep the library loaded until that owner is disposed. Element visibility
-and the disposer match those of other exports from the same package.
-Only a host-supplied table can take a store.
-[Example](../../core/design/packages.md#transfer-a-store-to-a-host-method)
+Until the method starts, the caller owns the value. Delivery transfers
+ownership on **both** success and refusal. A nested fault retires any
+edited owners under the loan rule above. The host keeps custody of
+the transferred value. Only a host-supplied table can take an owner.
+A scalar or other ordinary C value retains its by-value ABI when taken.
+A borrowed view must remain live on both exits.
+
+The C++ adapter passes a move-only owner by value. In C, move the value
+and its disposer out of the transfer or dispose of it before returning.
+Keep the library loaded until the last owner is disposed.
+
+[Store example](../../core/design/packages.md#transfer-a-store-to-a-host-method)
+· [Mobile owner example](../../core/design/packages.md#transfer-a-mobile-value-to-a-host-method)
 · [Checked custody](../../proofs/lean/ViveProofs/Cost/NativeLayout/Slots.lean)
 
 An indented declaration can start with `dynamic Name = Interface<Type>` and optionally `private` before `dynamic`. The header alone declares an open host table. Indented rows of `Tag:Type` alternatives describe a closed variant. A comma or semicolon separates alternatives on one row, and a physical row boundary separates consecutive rows. Only the final row permits a trailing delimiter. An empty braced list also declares an open table. [Indented interface grammar](../../proofs/lean/ViveProofs/Parser/Frames/Indented.lean)

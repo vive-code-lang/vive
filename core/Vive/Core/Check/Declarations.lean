@@ -209,7 +209,7 @@ def Check.methodSlot (p : Program) (records : List Record) (member : String) (ty
   if ty.isTypedView && mode != .edit then throw s!"'{member}': an open mutable view requires edit"
   unless ty.isByteView do
     validTy p [] false obj
-    if (Foreign.privateLoan? records (ty,mode)).isSome then
+    if (Foreign.privateCarrier? records (ty,mode)).isSome then
       unless Foreign.admitsOwner records obj && !Foreign.admitsSnapshot records obj do
         throw s!"'{member}': {Foreign.ownerRefusal records obj}"
       return ()

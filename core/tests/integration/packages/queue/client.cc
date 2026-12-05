@@ -411,6 +411,31 @@ static void check_value_owner() {
     assert(vive::entry<v::vive_publish_new>(&host, 19));
 }
 
+static unsigned released[3];
+extern "C" void release_ticket(uint64_t id) { ++released[id]; }
+
+static void check_print() {
+    namespace v = vive::borrowed;
+    vv_val_Print saved;
+    auto submit = [&](uint64_t page, vv_val_Print job) {
+        uint64_t number;
+        assert(v::vive_print_number(job, &number) && number == page);
+        if (page == 2) throw page;
+        if (page == 1) saved = std::move(job);
+        return page == 0;
+    };
+    auto receive = [&](uint64_t page, vv_val_Print job) noexcept {
+        try { return submit(page, std::move(job)); }
+        catch (uint64_t) { return false; }
+    };
+    const auto port = v::callback<vv_obj_Printer>(receive);
+    assert(vive_print_page(&port, 0) && released[0] == 1);
+    assert(!(vive_print_page)(&port, 1) && !released[1]);
+    assert(!vive_print_page(&port, 2) && released[2] == 1);
+    saved.reset();
+    assert(released[1] == 1);
+}
+
 static void check_spread() {
     namespace v = vive::borrowed;
     auto repaint = [](auto left, auto right, uint64_t count) {
@@ -494,6 +519,7 @@ static void check_jobs() {
 int main(int argc, char **) {
     check_jobs();
     check_value_owner();
+    check_print();
     check_spread();
     vive::call_site<&vive_append_pair> pair;
     vive::call_site<&vive_copy_byte> copy;

@@ -159,7 +159,7 @@ def buildWorker (layout : Placement) (options : RecipeOptions) (member : String)
   let direct := if options.optimize then layout.sourceLinks options.separate member contacts else (none,[])
   let recipe := {
     symbol := member, roots := [(member,member)], host := false, freshBanks := layout.convention.fresh member
-    stateTypes := Foreign.hostStores layout.workers.graph.records layout.workers.byName[member]!.decl
+    stateTypes := Foreign.hostOwners layout.workers.graph.records layout.workers.byName[member]!.decl
     boundEntries := layout.framesFor member
     directEntry? := direct.1
     directCalls := direct.2
@@ -244,7 +244,7 @@ def headerStores (records : List Record) (root : Proc) (bodies : List Body) : Li
   else
     -- A fault between production and consumption can unwind a local owner.
     let transfers := bodies.flatMap fun b =>
-      Foreign.hostStores records b.decl ++ (b.decl.locals.map (·.ty)).filter Foreign.isStore
+      Foreign.hostOwners records b.decl ++ (b.decl.locals.map (·.ty)).filter Foreign.isStore
     let products := bodies.flatMap fun b => b.decl.slots.filterMap fun s =>
       if s.ty matches .named .. | .array .. then some s.ty else none
     let owners := Native.HostABI.Snapshot.privateOwners records products

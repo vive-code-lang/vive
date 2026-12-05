@@ -225,6 +225,7 @@ public:
 
 template<class T> class buffer;
 template<class T> class opaque_buffer;
+template<class State> class value_owner;
 class slot_state : public detail::owned_state<vv_slot_state, vv_slot_state_dispose> {};
 class reentrant_slot_state : public detail::reentrant_state<
     vv_slot_state, vv_slot_state_dispose, vv_slot_loan, vv_slot_loan_bind> {};

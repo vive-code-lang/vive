@@ -257,6 +257,11 @@ once above the interfaces. With `places: word`, the method
 Use a comma before a group with an explicit type, as in
 `fn visit self, value:u32`.
 
+An open method can take a mobile record. Write
+`fn submit(self:ref<Self>, take job:Print)` and
+`printer.submit(move job)?`. Once called, the method owns the job on
+both outcomes. See [retaining a job in C++](../core/design/packages.md#transfer-a-mobile-value-to-a-host-method).
+
 To see the available call forms and live places in a file you're editing, [ask for its signature](BUILDING.md#inspect-a-call). Consult the [procedure reference](spec/SPEC.md#physical-frame-procedures) when writing a logical header, a physical `proc` or a call across those forms.
 
 Consecutive fields in a [place record](spec/SPEC.md#open-records-and-borrow-their-fields)

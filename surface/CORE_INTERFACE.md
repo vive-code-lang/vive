@@ -4,6 +4,10 @@ Surface decides what an expression means, which declarations it can see and whic
 
 ## Boundary and entry paths
 
+A host table exposes the same input modes as a Vive call. An editable
+owner goes back to the caller on success or refusal. A taken owner
+leaves a vacant input on either exit. See the [C and C++ equivalents](../core/design/packages.md#transfer-a-mobile-value-to-a-host-method).
+
 Start with the caller. The source of its signature determines where to look when an argument, result or refusal goes to the wrong place.
 
 | What you’re compiling | Where the frame comes from | Where to trace it |

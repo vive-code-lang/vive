@@ -67,7 +67,7 @@ def consumed (d : Proc) (s : Slot) :=
   s.live && !d.liveOnExit true s && !d.liveOnExit false s
 
 def checkScopedParam (d : Proc) (records : List Record) (s : Slot) : Result Unit := do
-  if (d.nativeLeaf matches some (.indirect _)) && takesStore s then
+  if (d.nativeLeaf matches some (.indirect _)) && takesOwner records (s.ty,s.methodMode) then
     unless consumed d s do
       throw s!"'{s.name}': use take to transfer storage on both exits or edit to lend it"
   else if (d.nativeLeaf matches some (.indirect _)) && (receiverLoan? (s.ty,s.methodMode)).isSome then

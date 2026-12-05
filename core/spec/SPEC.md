@@ -1992,23 +1992,29 @@ use of the failed loan and propagates before any output is published.
 The method cannot enter a context that excludes such faults. See the
 [C and C++ borrowing example](../design/packages.md#edit-a-mobile-record-from-a-host-method).
 
-A host method can take a disposable store with `take data:buffer<T>`
-or `take items:slots<T>`. Pass a named owner with `move`, or supply
-a fresh result. Until the method starts, the caller owns the value.
-Delivery transfers ownership on **both** success and refusal. The method
-cannot return this input on refusal. A nested fault retires any edited
-stores under the loan rule above, leaving the transferred store with
-the host.
+A host method can take a disposable buffer, slot store or mobile owner.
+Write `take data:buffer<T>`, `take items:slots<T>` or `take job:Print`.
+A mobile owner can hold a private record, variant or fixed array.
+Pass a named owner with `move`, or supply a fresh result.
 
-The C table passes a carrier by value. For example, `vv_buffer_take_u32`
-has a `store` pointer to the live descriptor and a `drop` function.
-A raw host must move the descriptor or call the disposer before returning.
-Keep the disposer with the descriptor. The `store` pointer itself expires
-on return. The C++ adapter moves the descriptor into a by-value owner.
-Keep the library loaded until that owner is disposed. Element visibility
-and the disposer match those of other exports from the same package.
-Only a host-supplied table can take a store.
-[Example](../design/packages.md#transfer-a-store-to-a-host-method)
+Until the method starts, the caller owns the value. Delivery transfers
+ownership on **both** success and refusal. A nested fault retires any
+edited owners under the loan rule above. The host keeps custody of
+the transferred value. Only a host-supplied table can take an owner.
+A scalar or other ordinary C value retains its by-value ABI when taken.
+A borrowed view must remain live on both exits.
+
+C passes a transfer by value. For example, `vv_buffer_take_u32` and
+`vv_take_Print` each carry a `store` pointer and the package's `drop`
+function. Before returning, dispose of the value or move it and its
+disposer into a fresh owner. The address expires on return. For `Print`,
+the C owner is `vv_owned_Print`. The C++ adapter moves the value into
+a by-value `vv_val_Print`. Keep the library loaded until the last owner
+is disposed. The package's other exports use the same element visibility
+and disposer.
+
+[Store example](../design/packages.md#transfer-a-store-to-a-host-method)
+· [Mobile owner example](../design/packages.md#transfer-a-mobile-value-to-a-host-method)
 · [Checked custody](../../proofs/lean/ViveProofs/Cost/NativeLayout/Slots.lean)
 
 `nativeC export-vtable FILE VIEW RECEIVER SYMBOL OUT_DIR` specializes the implementation and emits a C header and constant table. It requires C-representable state and fresh results only on success. Refusal or fault returns false without publishing results. Reachable indirect dispatch requires the declaring module's foreign grant. The host supplies matching state and table, keeps the library and memory live and honors the synchronous, non-escaping, non-unwinding contract. Reference cannot call a host table. [Plugin and host](../tests/integration/open_interface/README.md)

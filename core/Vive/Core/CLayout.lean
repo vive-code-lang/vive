@@ -17,7 +17,7 @@ def objectDeclaration (p : Checked) (l : Layout) (t : Ty) (header := false) : Re
     | .array n e => pure (render (.array (l.ctype e) n))
     | .named n args => do
       let some r := p.records.find? (·.name == n) | throw s!"unknown product {n}"
-      if !r.vtable.isEmpty then return interfaceDeclaration p.records name r.vtable header
+      if !r.vtable.isEmpty then return interfaceDeclaration p.records l name r.vtable header
       let fields : List C.Objects.Declarations.Field := (r.fieldsAt args).map fun f =>
         ⟨l.ctype f.ty, "field_" ++ Naming.exposed f.name⟩
       pure (render (.record (r.alignment.getD 1) fields))

@@ -36,7 +36,7 @@ def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position 
       else objectName t
     "const " ++ elem ++ " *"
   | .objectView t | .objectIn t | .objectOut t | .objectRef t | .objectSlice t => objectName t
-  | .storeIn t => "struct " ++ HostABI.transferName t
+  | .ownerIn t => "struct " ++ HostABI.transferName t
   | .bufferIn | .bufferOut => "vv_buffer"
   | .readBytes => "vv_bytes"
   | .writeBytes => "vv_mutbytes"
@@ -47,7 +47,7 @@ def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position 
 def foreignArguments (p : Foreign.Param) (symbol := "") (i := 0) (records : List Record := []) : List String :=
   let ty := foreignObjectType p symbol i records
   match p with
-  | .wordIn | .objectIn _ | .bufferIn | .storeIn _ => [ty]
+  | .wordIn | .objectIn _ | .bufferIn | .ownerIn _ => [ty]
   | .objectRef _ => ["const " ++ ty ++ " *"]
   | .objectView _ => [ty ++ " *", "size_t"]
   | .objectSlice _ => ["const " ++ ty ++ " *", "size_t"]
@@ -90,29 +90,33 @@ private def callbackInput (records : List Record) (input : Foreign.Param) : Stri
   | .objectView _ => foreignObjectType input ++ " (&)[]"
   | _ => String.intercalate ", " (foreignArguments input (records := records))
 
-def interfaceDeclaration (records : List Record) (name : String) (methods : List (String × MethodSlots))
+def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (methods : List (String × MethodSlots))
     (header : Bool) : String :=
   let inputs := match methods with
     | [(_, slots)] =>
       if slots.any fun slot => slot.2 == .output then []
       else
-        let args := slots.map fun slot => callbackInput records (Foreign.methodParam slot)
+        let args := slots.map fun slot => callbackInput records (Foreign.tableParam records slot)
         ["#ifdef __cplusplus", "  using vv_inputs = void(" ++ HostABI.cParameters args ++ ");", "#endif"]
     | _ => []
   let table := name ++ "_vtable"
   let fields := methods.map fun (member,slots) =>
-    "  " ++ functionPointer (slots.map Foreign.methodParam) ("call_" ++ member) "const void *" records ++ ";"
+    "  " ++ functionPointer (slots.map (Foreign.tableParam records)) ("call_" ++ member) "const void *" records ++ ";"
   -- If two generated headers disagree on slot order or type, C should
   -- diagnose conflicting typedefs instead of silently reusing the first.
-  let guard_ := interfaceKey name methods
+  -- A nominal slot can name a C product in one table and a private
+  -- carrier in another. Record those positions alongside the signature.
+  let carriers := (methods.flatMap Prod.snd).zipIdx.filterMap fun (slot,i) =>
+    if (Foreign.privateCarrier? records slot).isSome then some (toString i) else none
+  let guard_ := interfaceKey (String.intercalate "." (name :: carriers)) methods
   let forward := (methods.flatMap fun (_, slots) => slots.filterMap fun slot =>
-    if slot.2 == .input && Foreign.isStore slot.1 then some (HostABI.transferDeclaration records slot.1)
+    if Foreign.takesOwner records slot then some (HostABI.transferDeclaration records l slot.1)
     else if Foreign.isStore slot.1 then some ("struct " ++ HostABI.stateLoan slot.1 ++ ";")
     else if slot.1 == .slice .bytes then some "struct vv_bytes;"
     else if Foreign.sharedInterface records slot.1 then
       let elem := match slot.1 with | .ref t | .slice t => t | t => t
       some s!"typedef struct {objectName elem} {objectName elem};"
-    else if let some t := Foreign.privateLoan? records slot then
+    else if let some t := Foreign.privateCarrier? records slot then
       if slot.2 == .edit then some ("struct " ++ HostABI.Snapshot.loan t ++ ";")
       else some ("struct " ++ HostABI.Snapshot.carrier t true ++ ";")
     else (Foreign.receiverStore? slot).map fun t => "struct " ++ HostABI.stateCarrier t ++ ";").eraseDups
@@ -181,7 +185,7 @@ def parameterWord : Foreign.Param → String
   | .wordIn => "w" | .wordOut => "W" | .bufferIn => "b" | .bufferOut => "B"
   | .readBytes => "s" | .writeBytes => "S"
   | .recordOut fields => "R" ++ Identifier.sequence fields
-  | .storeIn t => "t" ++ Naming.typeLabel t
+  | .ownerIn t => "t" ++ Naming.typeLabel t
   | .objectEdit t => "e" ++ Naming.typeLabel t
   | .objectIn t => "i" ++ Naming.typeLabel t
   | .objectOut t => "o" ++ Naming.typeLabel t

@@ -55,6 +55,20 @@ dynamic Catalog = Collection
 fn image_count(catalog:ref<Catalog>) -> n:word
   return catalog.count()?
 
+private mobile record Ticket dispose c release_ticket id:word
+record Print image:Image ticket:Ticket
+
+interface PrintShop
+  fn submit(self:ref<Self>, page:word, take job:Print)
+dynamic Printer = PrintShop
+
+fn print_page(port:ref<Printer>, page:word)
+  data := pixels(1)?
+  job := Print(Image(move data), Ticket(page))
+  port.submit(page, move job)?
+
+fn print_number(job:ref<Print>) -> n:word = job.ticket.id
+
 fn save_image(edit store:slots<Image>, edit pixels:buffer<u32>)
   slots.reserve store 1 ?
   let empty:buffer<u32>

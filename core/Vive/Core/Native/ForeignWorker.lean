@@ -48,10 +48,10 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   let receiver := if e.valueInputs.contains 0 then arg 0 else "(*" ++ arg 0 ++ ")"
   let callee := if indirect then receiver ++ "->vtable->call_" ++ symbol else symbol
   let shape := fun (s : Slot) =>
-    if indirect then Foreign.methodParam (s.ty,s.methodMode)
+    if indirect then Foreign.tableParam records (s.ty,s.methodMode)
     else if Foreign.editsInput e.proc.decl s then .objectEdit s.ty
     else Foreign.param s (Foreign.recordOutput? records e.proc.decl s)
-  let lends := if indirect then e.proc.decl.args.toArray.map (Foreign.editsStore records) else #[]
+  let lends := if indirect then e.proc.decl.args.toArray.map (Foreign.editsOwner records) else #[]
   let stores := if indirect then args.filter (fun (_,i) => lends[i]!) else []
   let loan := fun i => arg i ++ "_loan"
   let loans := stores.map fun (s,i) =>
@@ -62,7 +62,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   -- fault. Reentry and fault cleanup follow the loans for edited arguments.
   let taken := fun i => arg i ++ "_take"
   let transfers := if !indirect then [] else args.filterMap fun (s,i) =>
-    if !Foreign.takesStore s then none else
+    if !Foreign.takesOwner records (s.ty,s.methodMode) then none else
     let address := if e.valueInputs.contains i then "&" ++ arg i else arg i
     some ("  struct " ++ HostABI.transferName s.ty ++ " " ++ taken i ++
       " = {" ++ address ++ ", " ++ e.layout.dropName s.ty ++ "};")
@@ -95,7 +95,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       | .objectOut (.slice _) => ["&" ++ out i,"&" ++ out i ++ "_len"]
       -- Empty byte-backed windows need not have an aligned base.
       | .objectView t => [s!"{len} ? ({objectName t} *){data} : NULL",len]
-      | .storeIn _ => [taken i]
+      | .ownerIn _ => [taken i]
       | .objectEdit _ => [if lends[i]?.getD false then "&" ++ loan i else arg i]
       | _ => [if !s.live then "&" ++ out i else if e.valueInputs.contains i then arg i else "*" ++ arg i]
   let invoke := fun operands => callee ++ "(" ++ String.intercalate ", " operands ++ ")"

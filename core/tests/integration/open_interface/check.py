@@ -87,6 +87,20 @@ def main(work):
     reject([*cc, "-include", work / "vive_changed.abi.h", "-c", HERE / "host.c",
             "-o", work / "bad.o"], "Decoder")
 
+    # Identical slot names and types can hide incompatible carrier layouts.
+    record = work / "cargo.vive"
+    for entry, fields in [("raw", "repr C id:word derive copy forget"), ("owned", "id:word")]:
+        record.write_text(f"""record Cargo {fields}
+interface Sink
+  fn send(self:ref<Self>, take cargo:Cargo)
+dynamic Port = Sink
+fn run(port:ref<Port>)
+  port.send(Cargo(0))?
+""")
+        subprocess.run([*emit, record, work, "run", "vive_" + entry, "--trust-foreign-module", record], check=True)
+    reject([*cc, "-include", work / "vive_raw.abi.h", "-x", "c", "-c", work / "vive_owned.abi.h",
+            "-o", work / "bad.o"], "vv_obj_Port_vtable")
+
     bad = work / "bad.vive"
     src = VIEW.read_text().split("pub fn measure")[0]
     for text, reason in [

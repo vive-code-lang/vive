@@ -3,8 +3,8 @@ import Vive.Core.CLayout.Finite
 import Vive.Core.Requirements.Permissions
 import ViveProofs.Cost.Inline.Checked
 
-/-! A checked method accepts objects, byte ranges and opaque handles of
-    disposable stores. Lexical declarations distinguish vtables from C products. -/
+/-! A checked method accepts objects, byte ranges and opaque handles for
+    disposable stores and private owners. Lexical declarations distinguish vtables from C products. -/
 namespace ViveProofs.Cost.NativeLayout
 
 open Vive.Core Vive.Core.Native
@@ -64,20 +64,21 @@ theorem OwnerShape.of_header (layout : Inline.Sized rs t) (h : Foreign.headerVal
         exact ih u (by simpa only [Inline.stored,findDecl?_eq,row] using m) (all u m)
     | _ => first | exact .leaf rfl | contradiction
 
-def OwnerLoan (t : Ty) (mode : MethodMode) (shape : Ty → Prop) :=
-  ∃ elem, ((mode = .output ∧ t = .ref elem) ∨ (mode = .edit ∧ t = elem)) ∧ shape elem
+def OwnerCarrier (t : Ty) (mode : MethodMode) (shape : Ty → Prop) :=
+  ∃ elem, ((mode = .output ∧ t = .ref elem) ∨ (mode ≠ .output ∧ t = elem)) ∧ shape elem
 
-private theorem private_loan (loan : (Foreign.privateLoan? rs (ty,mode)).isSome) :
-    OwnerLoan ty mode (fun e => Foreign.privateLoan? rs (ty,mode) = some e) := by
+private theorem private_carrier (hit : (Foreign.privateCarrier? rs (ty,mode)).isSome) :
+    OwnerCarrier ty mode (fun e => Foreign.privateCarrier? rs (ty,mode) = some e ∧ referent ty = e) := by
   have present {b : Bool} {e : Ty} (yes : (if b then some e else none).isSome) :
       (if b then some e else none) = some e := by cases b <;> simp_all
   cases mode <;> cases ty <;> try contradiction
-  · exact ⟨_,Or.inl ⟨rfl,rfl⟩,present loan⟩
-  · exact ⟨_,Or.inr ⟨rfl,rfl⟩,present loan⟩
+  all_goals first
+    | exact ⟨_,Or.inl ⟨rfl,rfl⟩,present hit,rfl⟩
+    | exact ⟨_,Or.inr ⟨by decide,rfl⟩,present hit,rfl⟩
 
 def Boundary (rs : List Record) (t : Ty) (mode : MethodMode) :=
   StoreHandle t mode ∨ ByteRange t ∨ Foreign.sharedInterface rs t ∨
-    OwnerLoan t mode (OwnerShape rs) ∨ Object rs (referent t)
+    OwnerCarrier t mode (OwnerShape rs) ∨ Object rs (referent t)
 
 def Member (rs : List Record) (m : String × MethodSlots) := ∀ x ∈ m.2, Boundary rs x.1 x.2
 
@@ -89,7 +90,7 @@ def Interfaces (rs : List Record) := ∀ r ∈ rs, Methods rs r
 theorem admitted (ok : Check.methodSlot p rs member ty mode = .ok u) :
     (StoreHandle ty mode ∧ (ty.referent.dropParams rs).isSome) ∨
       ByteRange ty ∨ Foreign.sharedInterface rs ty ∨
-      OwnerLoan ty mode (fun t => Foreign.privateLoan? rs (ty,mode) = some t ∧
+      OwnerCarrier ty mode (fun t => Foreign.privateCarrier? rs (ty,mode) = some t ∧
         Foreign.admitsOwner rs t ∧ ¬Foreign.admitsSnapshot rs t) ∨
       Object rs (referent ty) := by
   have branch {b : Bool} {x y : Result Unit} (h : (if b then x else y) = .ok u) :
@@ -113,28 +114,26 @@ theorem admitted (ok : Check.methodSlot p rs member ty mode = .ok u) :
   by_cases handle : Foreign.sharedInterface rs ty
   · exact .inl handle
   apply Or.inr
-  by_cases loan : (Foreign.privateLoan? rs (ty,mode)).isSome
-  · obtain ⟨e,how,exact_⟩ := private_loan loan
-    refine .inl ⟨e,how,exact_,?_⟩
-    have approved : Foreign.admitsOwner rs e && !Foreign.admitsSnapshot rs e := by
-      simp only [bytes,loan,Bool.false_eq_true,↓reduceIte] at ok
-      rcases how with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
-      · simp only [] at ok
-        repeat' first | assumption | contradiction | obtain ⟨_,_,ok⟩ := bind_ok ok | split at ok
-      · cases ty <;> try contradiction
-        repeat' first | assumption | contradiction | obtain ⟨_,_,ok⟩ := bind_ok ok | split at ok
+  by_cases carrier : (Foreign.privateCarrier? rs (ty,mode)).isSome
+  · obtain ⟨e,how,exact_,rfl⟩ := private_carrier carrier
+    refine .inl ⟨_,how,exact_,?_⟩
+    have approved : Foreign.admitsOwner rs (referent ty) && !Foreign.admitsSnapshot rs (referent ty) := by
+      simp only [bytes,carrier,Bool.false_eq_true,↓reduceIte] at ok
+      repeat' replace ok := (branch ok).resolve_left (by rintro ⟨_,bad⟩; cases bad)
+      obtain ⟨_,_,ok⟩ := bind_ok ok
+      exact ((branch ok).resolve_right (by intro bad; cases bad)).1
     simpa using approved
   apply Or.inr
   have shape {o} (h : ObjectShape.ofType rs (referent ty) = .ok o) : Object rs (referent ty) := by
     unfold Object; rw [h]; rfl
-  simp only [bytes,handle,loan,Bool.false_eq_true,if_false] at ok
+  simp only [bytes,handle,carrier,Bool.false_eq_true,if_false] at ok
   repeat' first | exact shape (by assumption) | obtain ⟨_,_,ok⟩ := bind_ok ok | contradiction | split at ok
 
-/-- An open method takes a live store. Its caller records a vacant
+/-- An open method takes a live owner. Its caller records a vacant
     actual on both success and refusal. -/
-theorem taken_store (ok : Foreign.checkProfile d rs = .ok ())
+theorem taken_owner (ok : Foreign.checkProfile d rs = .ok ())
     (table : d.nativeLeaf = some (.indirect member)) (borrows : d.foreignMode.borrowsBytes)
-    (arg : s ∈ d.args.drop 1) (taken : Foreign.takesStore s) (outcome : Bool) :
+    (arg : s ∈ d.args.drop 1) (taken : Foreign.takesOwner rs (s.ty,s.methodMode)) (outcome : Bool) :
     s.live = true ∧ d.liveOnExit outcome s = false ∧ Typing.capture g d args i s outcome = some .vacant := by
   have ordinary : (d.foreignMode == .transport) = false := by
     cases h : d.foreignMode <;> first | rfl | simp [h,ForeignMode.borrowsBytes] at borrows

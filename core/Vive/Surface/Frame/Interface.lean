@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Foreign.Parameters
 import Vive.Surface.Frame.Interface.Declaration
 
 /-! An interface introduces ordinary logical methods. Their first parameter
@@ -114,7 +113,7 @@ private def dispatch (d : Source.Declaration) (name receiver member : String)
 /-- A host-selected receiver lends opaque state and a shared table. Its
     slots re-use the typed noescape provider contract, with no external
     function symbol to link. -/
-private def openDispatch (calls : Callables) (d : Source.Declaration) (name receiver : String)
+private def openDispatch (d : Source.Declaration) (name receiver : String)
     (args : List String) (c : Contract) : Except String (Array Source.Declaration) := do
   let mut rows := #[]
   let mut methods := #[]
@@ -124,9 +123,6 @@ private def openDispatch (calls : Callables) (d : Source.Declaration) (name rece
     let types := receiver :: args
     let specialized ← call.specialize types
     let signature := specialized.frame
-    for f in specialized.inputs.tail! do
-      if specialized.mode f == .take && !((f.type.bind calls.storageType?).any Core.Foreign.isStore) then
-        d.header.problem s!"open method '{member}' can take only buffers or slot stores"
     let fields := signature.formals.tail!.flatMap fun f =>
       let field := f.name ++ (if f.live then ":" else "?:") ++ f.type.get!
       if f.live && specialized.mode f == .edit && f.type != some "mutbytes" then ["edit",field] else [field]
@@ -155,7 +151,7 @@ def elaborate (calls : Callables) (d : Source.Declaration) : Except String (Arra
     let c ← contract calls d.header name
     unless c.associated.length == args.length do
       d.header.problem s!"expected associated types {String.intercalate ", " c.associated} for '{name}'"
-    if d.body.isEmpty then return ← openDispatch calls d name receiver args c
+    if d.body.isEmpty then return ← openDispatch d name receiver args c
     let mut result := #[]
     for (member,call) in c.methods do
       result := result ++ (← dispatch d name receiver member args call)

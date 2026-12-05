@@ -4,6 +4,10 @@ Use `./surface/vive build` to turn a call with known inputs into a standalone ex
 
 Run the [Surface quick start](README.md#start-here) first. All commands here start at the repository root after `./dev build`. Native builds need a C compiler and linker. For a prebuilt compiler, see the [Python wheel](../python/README.md). For deployment, see the [CPU target matrix](../docs/spec/CPU.md#supported-targets).
 
+If a host method consumes a resource, use the
+[generated owner](../core/design/packages.md#transfer-a-mobile-value-to-a-host-method).
+The C++ adapter requires C++20 and `VIVE_CPP_SPANS` before the package header.
+
 For a package with many C entry points, [group explicit exports](../core/design/packages.md#declare-dependencies-and-exports)
 under `[[exports]]` to specify the symbol prefix and placement once.
 

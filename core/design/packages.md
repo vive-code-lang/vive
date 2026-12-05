@@ -1237,6 +1237,41 @@ loaded through its last disposal. The [queue client](../tests/integration/packag
 calls an export from inside `publish` and checks that the returned
 slice still points at the original allocation.
 
+### Transfer a mobile value to a host method
+
+A host method can take a private record, variant or fixed array that
+qualifies as a move-only owner. The [print example](../tests/integration/packages/queue/image.vive)
+uses an image buffer and a ticket with a C disposer.
+
+```vive
+interface PrintShop
+  fn submit(self:ref<Self>, page:word, take job:Print)
+dynamic Printer = PrintShop
+```
+
+With `VIVE_CPP_SPANS`, accept the typed owner by value.
+
+```cpp
+vv_val_Print saved;
+auto submit = [&](uint64_t page, vv_val_Print job) noexcept {
+    if (!page) return false;
+    saved = std::move(job);
+    return true;
+};
+auto port = vive::borrowed::callback<vv_obj_Printer>(submit);
+```
+
+The same transfer rules apply as for buffers. The parameter releases
+the job on either return unless you move it elsewhere. Catch exceptions
+inside the callback. You can pass the owner to other entries of the
+same package. Keep the library loaded until the last owner is released.
+
+In C, `struct vv_take_Print` contains a borrowed address `store` and
+the package’s `drop` function. Before returning, dispose with
+`arg.drop(arg.store)` or move the value into a vacant owner with
+`vv_owned_Print job = {*arg.store, arg.drop};`. Only the new owner
+may retain the value. The original address expires when the method returns.
+
 ### Reenter a store from a host method
 
 An open method can [lend a store, buffer or slice](../tests/integration/open_interface/README.md#borrow-from-the-receiver)

@@ -44,10 +44,7 @@ def declarations (p : Checked) (l : Layout) (owned : Std.HashSet Ty) (roots : Li
     let d ← if l.isPublicObject t then objectDeclaration p l t true else headerProduct p l t
     out := out.push d
   for t in roots do out := out.push (state l t (owned.contains t))
-  let types := roots.map fun t =>
-    let owns := owned.contains t
-    let kind := if owns then "value_owner" else "snapshot"
-    s!"using vv_val_{label t} = ::vive::{kind}<{carrier t owns}>;"
+  let types := roots.map fun t => aliasDecl t (owned.contains t)
   return out.toList ++ [wrappedDeclarations types]
 
 def objects (p : Checked) (l : Layout) (d : Proc) (owned : Std.HashSet Ty) (byValue : Bool) (roots : List Ty) (args : List (Slot × Nat)) :
