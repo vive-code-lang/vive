@@ -205,12 +205,14 @@ fn caller(edit lane:mutbytes, val n) -> x y end
 
 def check_traversal(work):
     fn = export(work, """places: word
-fn caller(edit data:mutbytes, rows:view<bool>) -> sum last before
+arithmetic wrapping
+fn caller(edit data:mutbytes, rows:view<bool>, first limit) -> sum last before
   v = 0
   for cell in data.u24be
     v += cell
   total = 0
-  for i, v in data.u24be
+  for i, v in data.u24be over first..limit
+    if !v break
     if i == 0 && data.len >= 6
       data.u24be[3] = 4
     total += v
@@ -220,16 +222,41 @@ fn caller(edit data:mutbytes, rows:view<bool>) -> sum last before
       data[i] = 7
       n += 1
   return total, n, v
-""", [BYTE, c.c_size_t, BYTE, c.c_size_t])
+""", [BYTE, c.c_size_t, BYTE, c.c_size_t, WORD, WORD])
     data = (c.c_uint8 * 7)(0, 0, 3, 0, 0, 2, 88)
     flags = (c.c_uint8 * 2)(0, 1)
-    assert observe(fn, data, 2, flags, 0) == (0, 0, 0)
-    assert observe(fn, data, 7, flags, 2) == (7, 1, 5)
+    assert observe(fn, data, 2, flags, 0, 5, 4) == (0, 0, 0)
+    assert observe(fn, data, 7, flags, 0, 1, 2) == (2, 0, 5)
+    assert observe(fn, data, 7, flags, 2, 0, 2) == (7, 1, 5)
     assert list(data) == [0, 7, 3, 0, 0, 4, 88]
     flags[:] = (1, 2)
     result = [WORD(99) for _ in range(3)]
-    assert not fn(data, 7, flags, 2, *(c.byref(x) for x in result))
+    outputs = [c.byref(x) for x in result]
+    assert not fn(data, 7, flags, 2, 0, 2, *outputs)
     assert data[0] == 7
+    data[:] = (0, 0, 0, 0, 0, 6, 88)
+    assert observe(fn, data, 7, flags, 0, 0, 3) == (0, 0, 6)
+    data[2] = 1
+    assert not fn(data, 7, flags, 0, 0, 3, *outputs)
+    assert data[5] == 4  # The first edit survives the incomplete third cell.
+    wrapped = (1 << 64) // 3 + 1
+    assert not fn(data, 7, flags, 0, wrapped, wrapped + 1, *outputs)
+
+    recovery = work / "recovery"
+    recovery.mkdir()
+    fn = export(recovery, """places: word
+arithmetic wrapping
+fn caller(src:bytes) -> hits misses total
+  hits, misses, total = 0, 0, 0
+  on fail goto short
+  for x in src.u32le over 0x3fffffffffffffff..0x4000000000000001
+    total += x
+    hits += 1
+    continue
+    short:
+    misses += 1
+""", [BYTE, c.c_size_t])
+    assert observe(fn, data, 7) == (0, 2, 0)
 
     records = work / "records"
     records.mkdir()
@@ -238,7 +265,7 @@ record Sample repr C value:word derive copy forget
 fn caller(rows:slice<Sample>) -> sum visited saved
   row = 99
   total, count = 0, 0
-  for i, row in &rows
+  for i, row in &rows over ..rows.len
     if i == 1 continue
     total += row.value
   for row in rows

@@ -284,11 +284,13 @@ logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
 logical-control = ( fragment-call | lexical-head | logical-using | "on", "fail" | "with", "ambient" | "with", ( "edit" | "move" ), CORE-NAME, [ "as", logical-field-bindings ]
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
-                    | "for", CORE-NAME, [ ",", CORE-NAME ], "in", logical-value
+                    | logical-iteration
                     | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name )
                     | "static", "if", [ "!" ], ( "true" | "false" | CORE-NAME ) ),
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | "match", logical-value, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
+logical-iteration = "for", CORE-NAME, [ ",", CORE-NAME ], "in", logical-value,
+                    [ "over", [ logical-value ], "..", logical-value ] ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-NAME } ;
 (* A bare name in a family template denotes a parameter whose actual supplies the label. *)
 logical-label = code-number | CORE-NAME ;
@@ -368,7 +370,7 @@ logical-statement = logical-cleanup, ";" | "with", "ambient", frame-block
                   | ( "break" | "continue" ), ";"
                   | "on", "fail", ( frame-block | frame-statement )
                   | "with", ( "move" | "edit" ), place-path, [ "as", logical-field-bindings ], frame-block
-                  | "retry", frame-block | "for", CORE-NAME, [ ",", CORE-NAME ], "in", logical-value, frame-block
+                  | "retry", frame-block | logical-iteration, frame-block
                   | frame-assignment, ";" ;
 
 place-arm = CORE-NAME, [ place-bindings ], "=>", frame-block ;

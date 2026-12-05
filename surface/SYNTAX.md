@@ -213,10 +213,19 @@ To visit a named collection, choose what the loop body needs.
 | `for i, job in &jobs` | Its index and a shared reference |
 | `for value in data.u24be` | One word per complete three-byte big-endian cell |
 | `for i, value in data.u24be` | The cell index and that word |
+| `for i, job in &jobs over first..limit` | The original index and a shared reference |
+| `for value in data.u24be over ..count` | The first `count` packed words |
 
 Use the borrowed form for a large record, an owner or a
 [list of callable objects](../core/tests/integration/open_interface/README.md#call-a-list-of-workers).
-The loop reads the length once and checks each index as it reaches it.
+By default, the loop reads the length once. Use `over` to set the
+start and exclusive limit yourself. The start defaults to zero.
+Both bounds are evaluated once, in order. The index is absolute and
+counts elements, including when those elements are packed words.
+
+Each read checks only the element it reaches. An early exit skips the
+unchecked tail. If a later read refuses, earlier edits remain visible.
+To require a whole byte window up front, open it before the loop.
 In sparse storage a vacant index refuses. For records decoded from a
 byte view, use the copy form because there is no typed object to borrow.
 

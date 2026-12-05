@@ -2027,10 +2027,16 @@ private def loopBody (stop next : String) (block : Compile Unit) : Compile Unit 
   block
   modify fun s => {s with loopTargets := outer}
 
-/-- The length belongs to the collection. Borrowing selects an element
-    address on each iteration, with the same refusal and lifetime as indexing. -/
+private structure Traversal where
+  start : Expr
+  limit : Expr
+  bindItem : String → Compile Unit
+
+/-- An explicit range selects absolute indices. Bind only the item
+    reached by the count loop, so an early exit need not admit the tail. -/
 private def traversal? (first : Token) (second : Option Token) (input : Expr) :
-    Compile (Option (Expr × Token × (String → Expr))) := do
+    Compile (Option Traversal) := do
+  let bounded ← accept "over"
   let (loan,source) := match input with
     | .unary op src => if op.text == "&" then (some op,src) else (none,input)
     | _ => (none,input)
@@ -2038,21 +2044,41 @@ private def traversal? (first : Token) (second : Option Token) (input : Expr) :
   let packed := match source,ty with
     | .field base fmt, none => (Core.ByteLayout.parse fmt.text).toOption.map (fun l => (base,l.bytes))
     | _,_ => none
-  if second.isNone && loan.isNone && packed.isNone &&
+  if !bounded && second.isNone && loan.isNone && packed.isNone &&
       (ty.bind (← get).shapes.indexed?).isNone then return none
   let item := second.getD first
   let some (root,_) := placePath source | problem item "expected a named collection"
   if first.text == root.text || second.any (fun n => n.text == root.text || n.text == first.text) then
     problem item "traversal needs distinct index, item and collection names"
   let s := source.site
-  let count := match packed with
-    | none => Expr.field source (s.token "len")
-    | some (base,width) => .binary (s.token "/") (.field base (s.token "len")) (.literal s width)
-  return some (count,item,fun visible =>
+  let zero := Expr.literal s 0
+  let (start,limit) ← if bounded then do
+    let start ← if (← peek).text == ".." then pure zero else syntaxP Surface.expression
+    expect ".."
+    pure (start,← syntaxP Surface.expression)
+  else
+    pure (zero, match packed with
+      | none => Expr.field source (s.token "len")
+      | some (base,width) => .binary (s.token "/") (.field base (s.token "len")) (.literal s width))
+  let bindItem := fun visible => do
     let i := Expr.name (if second.isSome then first else {first with text := visible})
     let at_ := packed.elim i fun (_,width) => .binary (s.token "*") i (.literal s width)
     let cell := Expr.index source s at_
-    loan.elim cell fun op => .unary op cell)
+    let read := loan.elim cell fun op => .unary op cell
+    let dst ← declare item (← bindingType read)
+    -- An explicit limit need not fit the byte extent. Even in wrapping
+    -- arithmetic an implicit cell offset must address the selected cell.
+    if let some (_,width) := packed then
+      if bounded && width > 1 && (← get).logical.any (·.arithmetic == .wrapping) then
+        -- A complete read fits through (i+1)*width. That proves the next
+        -- offset fits unless a handler can continue after a refused read.
+        let last := wordMax / width
+        let firstFits : Bool := match start with | .literal _ n => n ≤ last | _ => false
+        unless firstFits && (← get).recoveryLabel.isNone do
+          emit s ["le",visible,toString last,"?"]
+    expressionTo dst read
+  return some ⟨start,limit,bindItem⟩
+
 /-- Parse a structured control statement. The supplied block reader owns lexical
     scope and can mix place operations and nested word control. -/
 partial def structured? (block : Compile Unit) : Compile Bool := do
@@ -2113,9 +2139,8 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
     let walk ← if item.isNone && (← peek).text == ".." then pure none
       else traversal? index item source
     let hidden := item.isNone && walk.isSome
-    let source := if walk.isSome then Expr.literal s 0 else source
     if let some (table,rowIndex) := (match source with
-        | .index (.field (.name t) field) _ row => if field.text == "rows" then some (t,row) else none
+        | .index (.field (.name t) field) _ row => if walk.isNone && field.text == "rows" then some (t,row) else none
         | _ => none) then
       if (← nameType table.text).isSome then problem table "expected an immutable table"
       let some (.rows offsets) := (← get).tables[table.text]? | problem table "row iteration requires a table with offsets"
@@ -2138,12 +2163,13 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
         loopBody stop advance block
         mark s advance; emit s ["add",i,i,"1"]; jump s head; mark s stop
       return true
+    let source := walk.elim source (·.start)
     let lower ← expressionValue source
     let indexed ← if walk.isSome then pure true else accept ".."
     let upper ← freshWord
     let (lower,span) ← if indexed then Observe.group do
       let bound ← match walk with
-        | some (count,_,_) => pure count
+        | some w => pure w.limit
         | none => syntaxP Surface.expression
       let first ← holdBefore source lower bound
       expressionTo upper bound
@@ -2172,10 +2198,7 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
       mark s body
       if indexed then emit s ["set",visible,i]
       else emit s [if span then "span.load" else "bytes.load",visible,lower,i,"?"]
-      if let some (_,n,selectItem) := walk then
-        let read := selectItem visible
-        let dst ← declare n (← bindingType read)
-        expressionTo dst read
+      if let some w := walk then w.bindItem visible
       loopBody stop advance block
       mark s advance; emit s ["add",i,i,"1"]; jump s test
       mark s stop
