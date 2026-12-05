@@ -148,6 +148,7 @@ transfer_pair = "vive_transfer_pair"
 child = "vive_child"
 keep_pins = "vive_keep_pins"
 paint_page = "vive_paint_page"
+inspect_table = "vive_inspect_table"
 """
     manifest.write_text(spec)
     build = [sys.executable, '-S', CORE.parent / 'vive', 'package', 'build', library,
@@ -166,6 +167,8 @@ paint_page = "vive_paint_page"
     for conflict in ('guard page.extent == data.len', 'drop page', 'second := page_bytes(edit page)?'):
         pin.write_text(valid.replace('  if write', f'  {conflict}\n  if write'))
         refused(build, "Finish using 'data'")
+    pin.write_text(valid.replace('  return row[0]', '  drop table\n  return row[0]'))
+    refused(build, "'table' has a live read span or reference")
     pin.write_text(valid.replace('release_page page:word', 'release_page page:word derive copy'))
     refused(build, 'without derive')
 

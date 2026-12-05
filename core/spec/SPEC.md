@@ -2659,16 +2659,29 @@ The checker and native wrapper share the declared-exit occupancy predicate. `For
 
 A `region ADDRESS EXTENT` target names two distinct `word` fields of
 a private noncopyable record defined in the same module. It cannot
-use a variant, anchored or paired record. Its frame retains one
-edited owner on both exits and publishes one fresh `mutbytes` loan
-rooted in that owner on success. A physical region signature implies
-the edit. In a logical signature the author must specify it.
+use a variant, anchored or paired record. The frame retains the
+owner on both exits and lends a fresh range on success only.
+
+| Owner | Result | Extent |
+| --- | --- | --- |
+| Edited record | `mutbytes` | Bytes |
+| Shared `ref<T>` | `slice<E>` | Elements |
+
+Both results have the owner as their exact root. A physical signature
+infers the access mode from the resolved owner type. A logical
+signature must specify the edit for the writable form. A shared
+element is a plain C object accepting all bit patterns, or a
+`vv_bytes` descriptor exposed as `bytes`.
 
 No host call or allocation occurs. Empty ranges are valid. A nonempty
 range refuses if its address is null or the last byte would wrap.
 The host grants the declaring module with `--trust-region-module FILE`
-or a package `region:` grant. It is responsible for a live, initialized,
-writable allocation and exclusive access throughout the loan. The
+or a package `region:` grant. A slice refuses a count that overflows
+its byte extent or a nonempty misaligned range. The host guarantees
+live initialized storage throughout the loan. It must grant exclusive
+write access for `mutbytes` or keep shared storage immutable for
+`slice<E>`. A descriptor table also requires valid immutable backing
+for each row. Opening the table checks only the outer range. The
 [checked declaration and grant](../../proofs/lean/ViveProofs/Packages/Grants/Region.lean)
 do not establish pointer validity. Allocators and disposers retain
 their own grants.

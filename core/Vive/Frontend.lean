@@ -29,6 +29,18 @@ def rawSignature (raw : RawProc) : Result Vive.Source.Signature :=
   | some signature => .ok signature
   | none => problemAt raw.header.location (Vive.Source.Signature.parse raw.sig)
 
+/-- Physical region frames omit logical modes. Only a nominal owner needs
+    an edit, so interpret its spelling in the module's type vocabulary. -/
+def providerFrame (resolve : Resolve) (leaf : Option NativeLeaf) (frame : Vive.Source.Signature) : Vive.Source.Signature :=
+  let logical := match leaf, frame.logical with
+    | some (.region ..), none => do
+      let owner ← frame.formals.head?
+      let spelling ← owner.type <|> frame.resultType owner.name
+      guard (resolve [] spelling matches .ok (.named ..))
+      return {edits := [owner.name]}
+    | _, mode => mode
+  {frame with logical}
+
 def decorate (raw : RawProc) (p : Proc) : Proc :=
   let kind := if raw.isMethod then "method" else "proc"
   let modifiers := raw.header.words.drop (raw.header.words.idxOf kind + 2)
@@ -43,7 +55,7 @@ def procedure (resolve : Resolve) (records : List Record) (fields : List ByteFie
   let loc := raw.header.location
   if let some spec := raw.byteMap then return spec.declaration raw.name file loc raw.isPrivate
   if let some width := raw.tableWidth then return ← WordTable.procedure raw.name file loc raw.isPrivate width raw.body
-  let signature ← rawSignature raw
+  let signature := providerFrame resolve raw.nativeLeaf (← rawSignature raw)
   let p := decorate raw (← problemAt loc (Header.read resolve imports loc file raw.name raw.isPrivate signature))
   if raw.isMethod then return {p with isMethod := true, interfaceMember := signature.member}
   if let some leaf := raw.nativeLeaf then

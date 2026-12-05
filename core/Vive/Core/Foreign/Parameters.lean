@@ -127,12 +127,12 @@ def tableParam (records : List Record) (slot : Ty × MethodMode) : Param :=
 /-- Name the two fields of a sealed native allocation in its owning module.
     A wrapper may own the storage through a nested resource. -/
 def regionFields (d : Proc) (records : List Record) (address extent : String) : Result (Nat × Nat) := do
-  let .named name [] := d.args.head!.ty | throw "a native region needs a concrete allocation owner"
+  let .named name [] := d.args.head!.ty.referent | throw "a native region needs a concrete allocation owner"
   let some r := records.find? (·.name == name) | throw s!"unknown allocation owner '{name}'"
   unless r.isPrivate && r.origin == d.origin && !r.derives.contains .duplicate &&
       r.anchor.isNone && r.pairedFields.isNone && r.cases.isEmpty do
     throw "a native region needs a private noncopyable record from its declaring module"
-  if address == extent then throw "a region's address and byte count must be distinct fields"
+  if address == extent then throw "a region's address and count must be distinct fields"
   let wordField := fun (field : String) => do
     let some i := r.fields.findIdx? (fun f => f.name == field && f.ty == .word)
       | throw s!"region field '{name}.{field}' must be a word"

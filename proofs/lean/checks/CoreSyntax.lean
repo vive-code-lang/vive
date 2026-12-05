@@ -177,13 +177,14 @@ end"
   let some d := asm.declarations.find? (·.words.head? == some "asm") | throwError "missing assembly leaf"
   let locate := Vive.Frontend.locatedLine file
   discard <| IO.ofExcept (reference.readAssembly (locate d.header) (d.body.map locate))
-  let owner := "private record Page address via:word\n"
+  let owner := "private record Page address via:word\ntype Handle = ref<Page>\n"
   let logical := "pub extern region window(edit p:Page) -> data:mutbytes@p = address via"
-  let projection := (← IO.ofExcept (Vive.Surface.Frame.Logical.header "sample" none 1 logical)).declaration
-  discard <| IO.ofExcept (reference.readProvider projection.header)
-  let physical := String.intercalate " " projection.header.words
-  for source in [logical,physical] do
-    discard <| IO.ofExcept (Vive.Compiler.fromSource (owner ++ source))
+  let shared := "extern region rows(p:Handle) -> data:slice<bytes>@p = address via"
+  for decl in [logical,shared] do
+    let row := (← IO.ofExcept (Vive.Surface.Frame.Logical.header "sample" none 1 decl)).declaration
+    discard <| IO.ofExcept (reference.readProvider row.header)
+    for source in [decl,String.intercalate " " row.header.words] do
+      discard <| IO.ofExcept (Vive.Compiler.fromSource (owner ++ source))
   if (Vive.Compiler.fromSource (owner ++ logical.replace "edit " "")).isOk then
     throwError "inferred an edit for a logical declaration"
   let mut providers := 0

@@ -429,7 +429,9 @@ refuse a byte region that ends partway through a row.
 If a private owner holds native storage, declare an
 [`extern region`](../core/design/packages.md#borrow-a-native-allocation)
 in its module. Callers borrow `mutbytes` from the owner and can use
-`byte_view_mut<T>` to edit the rows in place.
+`byte_view_mut<T>` to edit the rows in place. For read-only storage,
+borrow `slice<T>` through a reference to the owner. Its extent counts
+rows, so `slice<u8>` reads bytes and `slice<bytes>` reads byte descriptors.
 
 ### Share an update between a record and a borrowed row
 

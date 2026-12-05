@@ -127,13 +127,21 @@ def checkOperands (args : List Slot) (names : List String) (v : Assembly.Variant
   if let some missing := args.find? (fun s => !s.live && !refs.contains s.name) then
     throw s!"assembly output '{missing.name}' needs an operand"
 
+/-- A shared region exposes initialized byte descriptors or plain C objects. -/
+def regionLoan (records : List Record) (owner view : Slot) : Bool :=
+  match owner.ty, owner.methodMode, view.ty with
+  | .named .., .edit, .mutbytes => true
+  | .ref _, .input, .slice elem =>
+    elem == .bytes || (ObjectShape.ofType records elem).toOption.any (·.plain)
+  | _, _, _ => false
+
 /-- The caller retains the owner. Only the successful exit lends its storage. -/
 def checkRegion (d : Proc) (records : List Record) (address extent : String) : Result Unit := do
-  let [owner,view] := d.args | throw "a region takes one owner and lends one byte range"
+  let [owner,view] := d.args | throw "a region takes one owner and lends one range"
   unless d.callback.isNone && d.cCall?.isNone && d.foreignMode == .noescape &&
-      owner.methodMode == .edit && d.liveOnExit true owner && d.liveOnExit false owner &&
-      view.ty == .mutbytes && d.isFreshSuccessResult view && view.exactRoot? == some owner.name do
-    throw "a region must lend mutbytes from its edited owner on success only"
+      regionLoan records owner view && d.liveOnExit true owner && d.liveOnExit false owner &&
+      d.isFreshSuccessResult view && view.exactRoot? == some owner.name do
+    throw "a region must lend mutbytes from its edited owner or a slice of bytes or plain C objects from its shared owner on success only"
   discard <| regionFields d records address extent
 
 /-- Native instructions have no C symbol. Their operands and both

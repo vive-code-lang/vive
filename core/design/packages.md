@@ -756,6 +756,25 @@ the range is live, initialized, writable and exclusively available
 until the last derived loan ends. Use zero extent for storage that
 has no initialized bytes yet.
 
+#### Lend immutable rows
+
+Use a reference to the owner and return a `slice<T>` for shared reads.
+The extent field counts **elements**. For flat bytes use `slice<u8>`.
+For noncontiguous storage use `slice<bytes>`.
+
+```vive
+private record PageTable pin:PagePin address count:word
+extern region page_table(table:ref<PageTable>) -> rows:slice<bytes>@table = address count
+```
+
+Here `address` points to the first `vv_bytes` descriptor. A caller
+opens `rows := page_table(&table)?` and reads `rows[i]` to borrow
+the selected bytes. Opening checks the outer array's address,
+alignment and extent in constant time. The grant covers each
+descriptor and its bytes. Keep them valid and immutable through
+the last read, even during a callback. Owners may also lend
+plain C elements that accept every bit pattern.
+
 ### Borrow several byte regions
 
 A `slice<bytes>` input borrows a C array of `vv_bytes` descriptors

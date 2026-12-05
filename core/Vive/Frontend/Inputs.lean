@@ -56,15 +56,6 @@ def importItem (loc dep : String) : Result Item := do
     throw s!"{loc}: expected a standard library or a relative .vive import, got '{dep}'"
   return .skip
 
-/-- A physical region edits its first slot. Logical headers carry their
-    own modes, which admission checks without inferring an edit. -/
-def providerFrame (b : Vive.Source.ForeignBinding) : Vive.Source.Signature :=
-  let frame := b.procedure.frame
-  let logical := match b.target, frame.logical with
-    | .region .., none => some {edits := (frame.formals.take 1).map (·.name)}
-    | _, mode => mode
-  {frame with logical}
-
 /-- Maps, tables, providers and methods contribute procedure roots. -/
 def worker (path : String) (d : Vive.Source.Declaration) : Result RawProc := do
   let ln := locatedLine path d.header
@@ -83,7 +74,7 @@ def worker (path : String) (d : Vive.Source.Declaration) : Result RawProc := do
   | "foreign" :: _ | "private" :: "foreign" :: _ =>
     let binding ← d.foreignBinding
     return {
-      header := ln,name := binding.procedure.name,sig := [],frame := some (providerFrame binding),
+      header := ln,name := binding.procedure.name,sig := [],frame := some binding.procedure.frame,
       isPrivate := d.isPrivate,nativeLeaf := some binding.target,foreignMode := binding.mode,
       callback := binding.callback,effect := binding.effect,abi := binding.abi}
   | "method" :: name :: sig | "private" :: "method" :: name :: sig =>

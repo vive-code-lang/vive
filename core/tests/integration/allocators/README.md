@@ -71,6 +71,11 @@ windows as aligned `u32` views. It ends the loan with `drop data`
 before reading the owner. The runner grants `region:pins@1/pins.vive`
 for the byte loan and `pins@1/pins.vive` for the C providers.
 
+In `inspect_table`, the same grant lets `page_table(&table)?` lend
+an immutable table of `vv_bytes` descriptors. The outer count is in
+rows. Each row has its own byte count. Both the table and those bytes
+stay pinned through the last read.
+
 The runner also imports a checked body that disposes a value and an
 opaque worker that reserves storage. Its C++ client calls the linked
 and inline entries with external definitions and with a

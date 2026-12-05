@@ -49,6 +49,10 @@ private def indexedChecks (regions : List Region) (results : List String) (slice
        "  " ++ reject s!"!vv_addr_range_open(&row, p{i}[j].data, p{i}[j].len)",
        "  " ++ reject s!"!vv_reader_apart(regions, {writers.length}, row)", "  }"]
 
+/-- Check the element count before converting it to a byte extent. -/
+def invalidSliceShape (layout : Layout) (elem : Ty) (p n : String) : String :=
+  s!"{n} > SIZE_MAX / sizeof *{p} || ({n} && (uintptr_t){p} % alignof({layout.ctype elem}))"
+
 /-- The caller owns the supplied storage. Each result occupies a writable place,
     so it must be disjoint from every other result and every nonempty view. -/
 def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (results : List String)
@@ -74,7 +78,7 @@ def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (results : Li
       continue
     match s.ty with
     | .view _ elem | .slice elem =>
-      sizeGuards := sizeGuards.push (reject s!"{n} > SIZE_MAX / sizeof *{p} || ({n} && (uintptr_t){p} % alignof({layout.ctype elem}))")
+      sizeGuards := sizeGuards.push (reject (invalidSliceShape layout elem p n))
       footprints := footprints.push (.range s.ty.isExclusiveView s!"{p}, {n} * sizeof *{p}")
     | .host (.record name) =>
       let root := Region.object false x

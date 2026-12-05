@@ -14,7 +14,7 @@ open Header (bind_iff)
 def Head (ws : List String) := ∃ args, ws = "foreign" :: args ∨ ws = "private" :: "foreign" :: args
 
 def pending (path : String) (d : Declaration) (b : ForeignBinding) : RawProc :=
-  {header := locatedLine path d.header,name := b.procedure.name,sig := [],frame := some (Inputs.providerFrame b),
+  {header := locatedLine path d.header,name := b.procedure.name,sig := [],frame := some b.procedure.frame,
    isPrivate := d.isPrivate,nativeLeaf := some b.target,foreignMode := b.mode,callback := b.callback,
    effect := b.effect,abi := b.abi}
 
@@ -42,7 +42,7 @@ private theorem abi_option (spec : Option String) :
 
 def Typed (v : Vocabulary) (f : Inputs) (d : Declaration) (b : ForeignBinding) (p : Proc) :=
   ∃ n base, Resolved.Contract v.types.resolve f.imports (locatedLine f.path d.header).location f.path
-    b.procedure.name d.isPrivate (Inputs.providerFrame b) n base ∧
+    b.procedure.name d.isPrivate (Vive.Frontend.providerFrame v.types.resolve (some b.target) b.procedure.frame) n base ∧
     let h := decorate (pending f.path d b) base
     ∃ callback effect abi, Option.Rel (Callback v.types h.params) b.callback callback ∧
       Option.Rel (Annotation h) b.effect effect ∧ Option.Rel DirectABI b.abi abi ∧ p = finish v b h callback effect abi

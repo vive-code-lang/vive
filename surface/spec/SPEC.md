@@ -4647,11 +4647,18 @@ In the module defining a private noncopyable record, declare
 The final names select distinct `word` fields of the record. Add
 `pub` to make the loan available to callers in other modules.
 The owner stays live on both exits. Only success produces a view.
-Access to the owner resumes when the last derived loan ends.
+Exclusive access to the owner resumes when the last derived loan ends.
+
+For shared reads, use `owner:ref<PageOwner>` and return
+`rows:slice<E>@owner`. The count is in elements. Choose `u8`
+for bytes, `bytes` for a table of byte descriptors, or a plain
+C element type. This form allows overlapping reads.
 
 The [native region contract](../../core/spec/SPEC.md#borrowing-a-native-allocation)
 requires a separate grant from the host. The owning module guarantees
-that the bytes are initialized and exclusively available for the loan.
+that the bytes are initialized and stable for every derived loan.
+For edits it must guarantee exclusivity, and for shared reads it
+must prevent mutation of the storage and any borrowed rows.
 See the [allocator example](../../core/tests/integration/allocators/pins.vive).
 
 ### C providers and synchronous callbacks

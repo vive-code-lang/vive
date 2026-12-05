@@ -49,6 +49,24 @@ int main(void) {
     assert(paint(base_addr, 8, true));
     assert(cells[0] == 17 && cells[1] == 31 && cells[2] == 42);
 
+    const uint8_t byte = 51;
+    const vv_bytes rows[] = {{NULL, 0}, {&byte, 1}};
+    uint64_t value = 99;
+    base = (uintptr_t)rows;
+    length = 2;
+    assert(vive_inspect_table(1, &value) && value == byte && !refs[1]);
+    assert(!vive_inspect_table(0, &value) && value == byte && !refs[1]);
+    /* Even a length query requires a valid outer array. */
+    length = SIZE_MAX / sizeof(vv_bytes) + 1;
+    assert(!vive_inspect_table(length, &value));
+    length = 1;
+    ++base;
+    assert(!vive_inspect_table(length, &value));
+    base = 0;
+    assert(!vive_inspect_table(length, &value) && value == byte && !refs[1]);
+    length = 0;
+    assert(vive_inspect_table(0, &value) && value == 0 && !refs[1]);
+
     /* Only the first page allows two simultaneous pins. */
     assert(vive_claim_pair(0) && !refs[0]);
     assert(!vive_claim_pair(1) && !refs[1]);

@@ -138,3 +138,14 @@ fn paint_page(write:word) -> size:word
     stamp_words(edit data[0,4], edit data[4,4])?
   drop data
   return page.extent
+
+private record PageTable pin:PagePin address count:word
+extern region page_table(table:ref<PageTable>) -> rows:slice<bytes>@table = address count
+
+fn inspect_table(index:word) -> value:word
+  using table := PageTable(claim(1)?, ..0)
+  map_page(edit table.address, edit table.count)?
+  rows := page_table(&table)?
+  if index == rows.len return rows.len
+  row = rows[index]
+  return row[0]

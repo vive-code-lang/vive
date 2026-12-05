@@ -13,7 +13,7 @@ def WordField (r : Record) (i : Nat) (name : String) : Prop :=
   ∃ h : i < r.fields.length, r.fields[i].name = name ∧ r.fields[i].ty = .word
 
 structure Allocation (d : Proc) (r : Record) (address extent : String) (i j : Nat) : Prop where
-  owner : d.args.head!.ty = .named r.name []
+  owner : d.args.head!.ty.referent = .named r.name []
   origin : r.origin = d.origin
   hidden : r.isPrivate
   noCopy : r.derives.contains .duplicate = false
@@ -51,40 +51,64 @@ theorem Allocation.open_origin (a : Allocation d r address extent i j) (open_ : 
   simp [Record.canOpenFrom,a.hidden,a.origin] at open_
   exact open_.2
 
-structure Frame (d : Proc) (owner view : Slot) : Prop where
+inductive Loan (records : List Record) : Ty → MethodMode → Ty → Prop where
+  | edit : Loan records (.named n ts) .edit .mutbytes
+  | shared (layout : elem = .bytes ∨ ∃ shape, ObjectShape.ofType records elem = .ok shape ∧ shape.plain) :
+      Loan records (.ref t) .input (.slice elem)
+
+private theorem profile (ok : Foreign.regionLoan records owner view) :
+    Loan records owner.ty owner.methodMode view.ty := by
+  unfold Foreign.regionLoan at ok
+  split at ok
+  · rename_i ty mode result
+    rw [ty,mode,result]
+    exact .edit
+  · rename_i elem ty mode result
+    rw [ty,mode,result]
+    apply Loan.shared
+    rcases Bool.or_eq_true_iff.mp ok with bytes | layout
+    · exact .inl (eq_of_beq bytes)
+    right
+    cases h : ObjectShape.ofType records elem <;> simp [h,Except.toOption] at layout ⊢
+    exact layout
+  · contradiction
+
+structure Frame (records : List Record) (d : Proc) (owner view : Slot) : Prop where
   args : d.args = [owner,view]
   mode : d.foreignMode = .noescape
   direct : d.cCall? = none
-  edit : owner.methodMode = .edit
+  profile : Loan records owner.ty owner.methodMode view.ty
   retained : owner.live ∧ d.liveOnExit true owner ∧ d.liveOnExit false owner
-  bytes : view.ty = .mutbytes
   fresh : view.live = false ∧ d.liveOnExit true view ∧ d.liveOnExit false view = false
   root : view.exactRoot? = some owner.name
 
-def Contract (d : Proc) (r : Record) (address extent : String) : Prop :=
-  ∃ owner view i j, Frame (Admission.contract d) owner view ∧ Allocation (Admission.contract d) r address extent i j
+def Contract (records : List Record) (d : Proc) (r : Record) (address extent : String) : Prop :=
+  ∃ owner view i j, Frame records (Admission.contract d) owner view ∧ Allocation (Admission.contract d) r address extent i j
 
 theorem admitted (ok : Foreign.checkRegion d records address extent = .ok ()) :
-    d.callback = none ∧ ∃ r ∈ records, Contract d r address extent := by
+    d.callback = none ∧ ∃ r ∈ records, Contract records d r address extent := by
   unfold Foreign.checkRegion at ok
   split at ok <;> try contradiction
   rename_i owner view args
   split at ok <;> try contradiction
   rename_i h
   simp only [Bool.and_eq_true,beq_iff_eq,and_assoc,Option.isNone_iff_eq_none] at h
-  obtain ⟨cb,abi,mode,edit,yes,no,bytes,fresh,root⟩ := h
+  obtain ⟨cb,abi,mode,loan,yes,no,fresh,root⟩ := h
   have noEscape : d.foreignMode = .noescape := by
     cases t : d.foreignMode <;> rw [t] at mode <;> first | rfl | contradiction
-  have editing : owner.methodMode = .edit := by
-    cases t : owner.methodMode <;> rw [t] at edit <;> first | rfl | contradiction
+  have permitted := profile loan
   have live : owner.live := by
-    cases l : owner.live <;> simp [Slot.methodMode,l] at editing ⊢
+    cases l : owner.live
+    · simp [Slot.methodMode,l] at permitted
+      generalize owner.ty = a, view.ty = b at permitted
+      cases permitted
+    · rfl
   simp only [Proc.isFreshSuccessResult,Bool.and_eq_true,Bool.not_eq_true',and_assoc] at fresh
   simp only [pure_bind] at ok
   obtain ⟨⟨i,j⟩,fields,_⟩ := Result.bind_ok ok
   change Foreign.regionFields (Admission.contract d) records address extent = .ok (i,j) at fields
   obtain ⟨r,mem,layout⟩ := allocation fields
-  exact ⟨cb,r,mem,owner,view,i,j,⟨args,noEscape,abi,editing,⟨live,yes,no⟩,bytes,fresh,root⟩,layout⟩
+  exact ⟨cb,r,mem,owner,view,i,j,⟨args,noEscape,abi,permitted,⟨live,yes,no⟩,fresh,root⟩,layout⟩
 
 private theorem declaration (ok : Check.checkDecl p d mode = .ok ())
     (leaf : d.nativeLeaf = some (.region address extent)) :
@@ -96,7 +120,7 @@ private theorem declaration (ok : Check.checkDecl p d mode = .ok ())
 
 theorem checked (ok : check p = .ok image) (entry : q ∈ image.procs)
     (leaf : q.decl.nativeLeaf = some (.region address extent)) :
-    ∃ r ∈ image.records, Contract q.decl r address extent := by
+    ∃ r ∈ image.records, Contract p.records q.decl r address extent := by
   obtain ⟨o,source⟩ := check_bodies ok
   obtain ⟨d,mem,eq⟩ := source.contract entry
   have provider : q.decl.nativeLeaf = d.nativeLeaf := by
@@ -110,7 +134,7 @@ theorem checked (ok : check p = .ok image) (entry : q ∈ image.procs)
     exact record
   · simp only [Admission.declaredContract,selected,Option.isSome_some,Bool.true_or,if_true] at eq
     unfold Contract
-    rw [eq]
+    rw [eq,←source.records]
     exact frame
 
 theorem authorized (allow : Exports.Authorized p trusted) (entry : q ∈ p.procs)
@@ -120,16 +144,25 @@ theorem authorized (allow : Exports.Authorized p trusted) (entry : q ∈ p.procs
   ⟨by simpa only [Exports.LeafGrants,leaf] using allow.leaves q entry, fun _ _ => Storage.trusted allow.storage entry⟩
 
 theorem disposer (allow : Exports.Authorized p trusted) (entry : q ∈ p.procs)
-    (record : r ∈ p.records) (frame : Contract q.decl r address extent) (hook : r.disposer = some sym) :
+    (record : r ∈ p.records) (frame : Contract records q.decl r address extent) (hook : r.disposer = some sym) :
     q.decl.origin ∈ trusted := by
   obtain ⟨owner,view,_,_,args,layout⟩ := frame
-  have ty : owner.ty = .named r.name [] := by simpa [args.args] using layout.owner
+  have ty : owner.ty.referent = .named r.name [] := by simpa [args.args] using layout.owner
   have slot : owner ∈ q.decl.slots := by
     have eq : q.decl.args = [owner,view] := args.args
     simp [Proc.slots,eq]
+  have stored : Storage.Stored p.records (Storage.slots q) owner.ty :=
+    .root (List.mem_map.mpr ⟨owner,slot,rfl⟩)
+  have referent : Storage.Stored p.records (Storage.slots q) owner.ty.referent := by
+    unfold Ty.referent
+    split
+    · rename_i arg eq
+      rw [eq] at stored
+      exact .step stored rfl List.mem_cons_self
+    · exact stored
   have own : Storage.Owns p.records (Storage.slots q) r (.dispose sym) :=
     ⟨record,by simp [StorageProvider.ofRecord,hook],.named r.name [],
-      .root (List.mem_map.mpr ⟨owner,slot,ty⟩),rfl⟩
+      ty ▸ referent,rfl⟩
   have same : r.origin = q.decl.origin := layout.origin
   rw [←same]
   exact Storage.trusted allow.storage entry own
