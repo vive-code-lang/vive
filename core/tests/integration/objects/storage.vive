@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../../../std/box.vive
 import ../../../std/option.vive
+import ../../../std/slot_state.vive
 import ../../../std/owned_hash_map.vive
 places: word
 
@@ -151,6 +152,20 @@ fn nested(i:word) -> result:word
   guard sheet.grids[0].row[1].payload == 23
   result = sheet.grids[0].row[1].tag
   drop sheet
+
+private fn new_page() -> rows:slots<Sheet>
+  slots.init rows 0 ?
+  on fail drop(rows)
+  state_install(edit rows, new_sheet()?)?
+
+fn mark_sheet(i) -> tag
+  let shelves:slots<slots<Sheet>>
+  slots.init shelves 0 ?
+  on fail drop(shelves)
+  state_install(edit shelves, new_page()?)?
+  shelves[0][0].grids[0].row[i].tag += 3
+  tag = shelves[0][0].grids[0].row[i].tag
+  drop shelves
 
 # A stale snapshot must write its original tag back. The displaced
 # value is still observable after both exchanges.

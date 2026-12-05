@@ -145,6 +145,13 @@ type. Likewise, `buffer.take jobs job ?` infers the element type,
 For a single access, you can often skip the intermediate binding.
 The [image example](../core/tests/integration/packages/queue/image.vive)
 reads and updates `store[0].pixels[i]` in place.
+For deeper edits, such as `pages[i].items[j].count += 1`, each
+owning collection lends its selected item. Other fields can keep
+move-only resources. A missing inner item refuses the assignment.
+The [nested sheet](../core/tests/integration/objects/storage.vive)
+uses two slot stores and a buffer. Its worker safety is checked.
+The source correspondence proof for indexed assignments does not
+yet cover sparse stores.
 
 In `vive coverage`, `sourceResidentEdit` checks the generated resident
 adapter. For a supported indexed call, `sourceFramed` also checks the

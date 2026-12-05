@@ -473,7 +473,7 @@ private partial def indexedPath? (e : Expr) : Compile (Option IndexedPath) := do
       pure path
   let shapes := (← get).shapes
   let some (kind,elem) := shapes.indexed? path.ty | return none
-  unless path.steps.isEmpty || kind == "array" || kind == "buffer" do return none
+  unless path.steps.isEmpty || kind == "array" || kind == "buffer" || kind == "slots" do return none
   let some ty ← liftM (shapes.residentField? elem fields) | return none
   return some {path with steps := path.steps.push ⟨index,kind,elem,fields⟩,ty}
 
@@ -1536,27 +1536,38 @@ private def exchangePath (site : Site) (root target : String) (steps : Array Ind
     emit site [op,dst,idx,tmp,"?"]
     unless tmp == value do emit site ["clear",tmp]
 
-/-- Generate one checked resident edit per path. The outer product stays
-    in its buffer even when a nested exchange refuses. -/
-private def storeResident (t : Token) (root : String) (path : IndexedPath)
-    (indices : Array String) (value : String) : Compile Bool := do
-  let some first := path.steps[0]? | return false
-  unless residentExchange first.kind (!first.fields.isEmpty || path.steps.size > 1) do return false
-  let parts := path.steps.toList.map fun step => String.intercalate "." step.fields
+/-- Each owning collection lends its resident to the next editor. The
+    same leaf is shared by paths with a common suffix. -/
+private def residentEditor (t : Token) (ty : String) (first : IndexedStep)
+    (tail : List IndexedStep) : Compile WorkerName := do
+  let child ← match tail with
+    | next :: rest =>
+      if residentExchange next.kind (!next.fields.isEmpty || !rest.isEmpty) then
+        some <$> residentEditor t ty next rest
+      else pure none
+    | [] => pure none
+  let parts := (first :: tail).map fun step => String.intercalate "." step.fields
   let suffix := String.intercalate "_" ((first.elem :: parts).map Identifier.component)
-  let worker ← internWorker "exchange" suffix fun name parent => do
+  internWorker "exchange" suffix fun name parent => do
     let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
     let slot := fun name ty => Source.Field.slot {name, type := some ty, live := true}
-    let tail := path.steps.extract 1 path.steps.size
-    let names := (List.range tail.size).map fun i => "index" ++ toString i
-    let fields := [slot "row" first.elem] ++ names.map (fun n => slot n "word") ++ [slot "value" path.ty]
+    let names := (List.range tail.length).map fun i => "index" ++ toString i
+    let fields := [slot "row" first.elem] ++ names.map (fun n => slot n "word") ++ [slot "value" ty]
     let sig : Source.Signature := {entry := fields, ok := ⟨true,[]⟩, err := ⟨true,[]⟩}
     let member := String.intercalate "." ("row" :: first.fields)
     let body := do
-      exchangePath t.toSite member path.ty tail names.toArray "value"
+      if let some next := child then
+        emit t.toSite (["edit.call",next.target,member] ++ names ++ ["value","?"])
+      else exchangePath t.toSite member ty tail.toArray names.toArray "value"
       emit t.toSite ["return","ok"]
     let (_,compiled) ← Pass.finish body {cursor := parent.cursor, signature := sig, file := parent.file}
     return compiled.procedureBody (Source.Declaration.worker site name.declaration sig #[])
+
+private def storeResident (t : Token) (root : String) (path : IndexedPath)
+    (indices : Array String) (value : String) : Compile Bool := do
+  let first :: tail := path.steps.toList | return false
+  unless residentExchange first.kind (!first.fields.isEmpty || !tail.isEmpty) do return false
+  let worker ← residentEditor t path.ty first tail
   -- Materialize literals and distinct actuals even if both indices coincide.
   let args ← indices.toList.mapM fun i => do
     let tmp ← freshWord

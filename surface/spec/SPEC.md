@@ -406,9 +406,10 @@ After evaluating the arguments, private workers open the residents in order of f
 
 A subscript on `slots<T>` selects an occupied index. Borrow its item
 or a field with `&jobs[i].body`, or update a field with
-`jobs[i].count += 1`. An inner subscript can select a fixed array
-or a buffer, as in `images[i].pixels[j]`. A vacant or out-of-range
-index refuses.
+`jobs[i].count += 1`. An inner subscript can select a fixed array,
+buffer or sparse store. A chain of owning collections such as
+`pages[i].items[j].count` lends each resident in turn, even when
+its other fields cannot be copied. A vacant or out-of-range index refuses.
 In a logical body, `dup`, `case` and the storage `take` and `borrow`
 operations can introduce fresh local destinations. Their types come
 from the source value, the visible case fields or the element type.
