@@ -38,7 +38,7 @@ theorem packaged {r : Recipe} (host : r.host)
   exact ⟨q,h.selected,(host_issued built).context (definition_in_unit _ h.included)⟩
 
 /-- Reusing range checks preserves the cancellation scope of the ordinary entry. -/
-theorem packaged_companion {r : Recipe} (host : r.host) (requested : form ∈ r.companions)
+theorem packaged_companion {r : Recipe} (host : r.host) (requested : (form,reborrow) ∈ r.companions)
     (prepared : r.prepare = .ok (graph,l)) (needs : Mask.required graph)
     (emitted : Vive.Compiler.Package.render r headers = .ok product) :
     ∃ q code, graph.procedure r.roots.head!.1 = .ok q ∧
