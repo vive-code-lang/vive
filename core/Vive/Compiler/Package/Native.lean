@@ -144,13 +144,19 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
     let embedded ← recipe.inlineHost?
     pure (wrapper.code :: extra.map Prod.fst, some {wrapper with typedHeader}, embedded)
   else do
-    let workers ← recipe.roots.mapM fun (n,s) => publicWorker l n s
+    let mut workers ← recipe.roots.mapM fun (n,s) => publicWorker l n s
+    if let some w := recipe.directEntry? then
+      let q ← graph.procedure root
+      let link := Native.directWorker w l.layout q.decl.args (l.inputs.getD root []) false
+      let call := l.toModule.symbol root ++ "(" ++ String.intercalate ", " link.operands ++ ")"
+      workers := workers ++ [Native.HostABI.specialize link.prototype ++ " {\n  return " ++ call ++ ";\n}"]
     let frames ← recipe.boundEntries.mapM fun sym => do
       let q ← graph.procedure root
       let w ← Native.HostABI.exportWrapper l.toModule q sym concurrent false false (form := .bound .execute)
       return w.code
     pure (workers ++ frames, none, none)
-  let defs ← l.definitions (some ⟨root, true⟩) (wrappers := wrappers)
+  let direct := Std.HashSet.ofList recipe.directCalls
+  let defs ← l.definitions (some ⟨root, true⟩) (wrappers := wrappers) (direct := direct.contains)
   let mut remarks := #[]
   for worker in l.workerFrames do
     for h : pc in [:worker.proc.code.size] do

@@ -9,6 +9,37 @@ namespace Vive.Core.Native
 open HostABI (cParameters)
 open Optimizer.Workers (WorkerVariant)
 
+/-- Workers in one source build agree on which inputs they retain.
+    Pass those scalars and references directly. Addresses of records
+    and writable places keep each unit's private type names local. -/
+structure DirectWorker where
+  symbol : String
+  prototype : String
+  operands : List String
+
+def directWorker (w : LinkedWorker) (l : Layout) (slots : List Slot)
+    (localInputs : List Nat) (caller : Bool) : DirectWorker := Id.run do
+  let retained := Std.HashSet.ofList w.retained
+  let localValues := Std.HashSet.ofList localInputs
+  let mut params := if w.banks then #["struct vive_row *const *banks"] else #[]
+  let mut args := if w.banks then #["banks"] else #[]
+  for (s,i) in slots.zipIdx do
+    let a := s!"a{i}"
+    let t := l.ctype s.ty
+    let value := localValues.contains i
+    if retained.contains i && (s.ty.isScalar || (s.ty matches .ref _)) then
+      params := params.push ((if s.ty.isScalar then t ++ " " else "const void *") ++ a)
+      let cast := "(" ++ t ++ ")" ++ a
+      let arg := if caller then (if value then a else "*" ++ a)
+        else if value then cast else "&(" ++ t ++ "){" ++ cast ++ "}"
+      args := args.push arg
+    else
+      params := params.push ("void *" ++ a)
+      args := args.push (if caller then (if value then "(void *)&" else "(void *)") ++ a
+        else (if value then "*" else "") ++ "((" ++ t ++ " *)" ++ a ++ ")")
+  let symbol := "vv_direct_" ++ w.symbol
+  return ⟨symbol, (if w.mayFault then "int " else "bool ") ++ symbol ++ "(" ++ cParameters params.toList ++ ")", args.toList⟩
+
 def Emitter.signature (e : Emitter) (suffix := "") (reserved := false) : String :=
   let binder := e.proc.decl.foreignSymbol.elim "a" foreignLocalPrefix
   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>

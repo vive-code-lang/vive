@@ -41,9 +41,20 @@ theorem Optimization.explicit (left : Layout.Derived l p es trusted sums obj pub
     (sources : ∀ n, n ∈ u.bodies ∨ n ∈ u.boundaries →
       o.external l.workers.byName[root]!.decl.origin l.workers.byName[n]! =
         o.external r.workers.byName[root]!.decl.origin r.workers.byName[n]!)
+    (entry : o.separate.contains root →
+      (l.facts.read root).body.decl.nativeLeaf = (r.facts.read root).body.decl.nativeLeaf)
     (calls : o.inlineCalls → ∀ n ∈ u.bodies, substituted l o root n = substituted r o root n) : Optimization l r o root u := by
   by_cases on : o.optimize
-  · refine ⟨fun _ => old.trans new.symm,fun n hit => ?_,?_,calls⟩
+  · refine ⟨?_,fun _ => old.trans new.symm,fun n hit => ?_,?_,calls⟩
+    · have hosts {x : Placement} (h : x.localImports root) : x.convention.hostOnly :=
+        (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp h).2).1
+      intro _
+      funext contacts
+      unfold Placement.sourceLinks
+      rw [hosts old,hosts new]
+      by_cases named : o.separate.contains root
+      · rw [entry named]
+      · simp [named]
     · simp only [WorkerRecipe.copies,Placement.copies,old,new,on,Bool.true_and,↓reduceIte]
       have same := Bool.eq_iff_iff.mpr ((copyable left).trans ((cost n hit).trans (copyable right).symm))
       rw [same,sources n hit]

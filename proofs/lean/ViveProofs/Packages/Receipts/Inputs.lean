@@ -31,6 +31,7 @@ structure Inputs (l r : Placement) (u : UnitReads) : Prop where
   contacts : ∀ n ∈ u.boundaries, contact l n = contact r n
 
 structure Optimization (l r : Placement) (o : RecipeOptions) (root : String) (u : UnitReads) : Prop where
+  links : o.optimize → l.sourceLinks o.separate root = r.sourceLinks o.separate root
   localMode : o.optimize → l.localImports root = r.localImports root
   copies : ∀ n, n ∈ u.bodies ∨ n ∈ u.boundaries →
     (!(WorkerRecipe.copies l o root).contains n || o.external l.workers.byName[root]!.decl.origin l.workers.byName[n]!) =
@@ -47,6 +48,7 @@ theorem Context.layouts (h : Layout.Derived l p es trust sums objects archive cl
 
 theorem Optimization.plain (off : o.optimize = false) : Optimization l r o root u := by
   constructor
+  · simp [off]
   · simp [off]
   · simp [WorkerRecipe.copies,Placement.copies,off]
   · simp [WorkerRecipe.examined,Placement.copies,off]

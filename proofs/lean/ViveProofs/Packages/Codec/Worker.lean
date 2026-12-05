@@ -73,6 +73,7 @@ variant_codec ForeignMode
 record_codec ChildWindow
 variant_codec Vive.Std.Library
 record_codec LinkedWorker
+payload_codec LinkedWorker
 record_codec LinkedCall
 
 variant_codec Assembly.Arch

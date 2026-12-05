@@ -575,9 +575,12 @@ separate = ["read.vive#decode"]
 Like a `local` worker selector, this gives the reachable `decode` worker
 its own unit and lets it import its callees. Calls to it from other
 generated C units stay external, even from the same source file. This
-can save code space and isolate rebuilds at the cost of a call. It does
-not add a C export. Both forms of `separate` leave header inlining to
-the `inline` policy.
+can save code space and isolate rebuilds at the cost of a call.
+In a release build, source workers in the same host link pass
+read-only scalars and references directly. An edit or output still
+receives the original place. Packed callers keep the archive ABI.
+No public C export is added. Both forms of `separate` leave header
+inlining to the `inline` policy.
 
 ### Inline an export in a C or C++ caller
 

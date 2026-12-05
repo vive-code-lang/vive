@@ -66,7 +66,10 @@ theorem worker : buildWorker r o = buildWorker l o := by
   funext n
   unfold buildWorker Placement.gather
   dsimp only
-  rw [h.part,(h.importSet _ n).2,h.frames,h.workers,h.convention]
+  have links : r.sourceLinks = l.sourceLinks := by
+    unfold Placement.sourceLinks
+    rw [h.convention,h.facts]
+  rw [h.part,(h.importSet _ n).2,h.frames,h.workers,h.convention,links]
 
 theorem wrapper : buildWrapper r o = buildWrapper l o := by
   have inline : r.inlineBodies = l.inlineBodies := by

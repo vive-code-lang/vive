@@ -26,6 +26,8 @@ structure Recipe where
   callSite : Bool := false
   boundCall : Bool := false
   boundEntries : List String := []
+  directEntry? : Option LinkedWorker := none
+  directCalls : List String := []
   inlineBodies : List Body := []
   stateTypes : List Ty := []
   deriving ToJson, FromJson
@@ -133,6 +135,18 @@ def Placement.gather (layout : Placement) (options : RecipeOptions) (copies : St
   Analysis.Reachable.foldFromRoots [member] (layout.part options copies member)
     (fun part => .ok part.targets) UnitContent.add {reads := reads.bodies}
 
+/-- Use the same checked ABI at both ends of a selected source call.
+    Packed objects can outlive this link and keep the archive convention. -/
+def Placement.sourceLinks (layout : Placement) (separate : Std.HashSet String)
+    (member : String) (contacts : List String) : Option LinkedWorker × List String :=
+  if separate.isEmpty || !layout.convention.hostOnly then (none,[]) else
+  let entry := if separate.contains member then
+    match (layout.facts.read member).body.decl.nativeLeaf with
+    | some (.linked w) => some w.toLinkedWorker
+    | _ => none
+    else none
+  (entry,contacts.filter separate.contains)
+
 def buildWorker (layout : Placement) (options : RecipeOptions) (member : String) : Result (Recipe × UnitReads) := do
   let (copies,examined) := layout.copies options.optimize member
   let collected ← layout.gather options copies examined member
@@ -141,13 +155,17 @@ def buildWorker (layout : Placement) (options : RecipeOptions) (member : String)
   let records ← recordsFor layout.workers.graph (bodies.flatMap fun q => q.decl.slots.map (·.ty))
   let residents := layout.workers.graph.residentEdits.filter (collected.members.contains ·.1)
   let prices := examined.prices.toList.filter (!content.reads.contains ·)
+  let contacts := content.contacts.toList
+  let direct := if options.optimize then layout.sourceLinks options.separate member contacts else (none,[])
   let recipe := {
     symbol := member, roots := [(member,member)], host := false, freshBanks := layout.convention.fresh member
     stateTypes := Foreign.lentStores layout.workers.byName[member]!.decl
     boundEntries := layout.framesFor member
+    directEntry? := direct.1
+    directCalls := direct.2
     optimize := options.optimize, debugDirs? := options.debugDirs?, runtime := layout.convention.runtime member
     bodies, records, residents, effects := content.effects, imports := content.imports.eraseDups : Recipe}
-  return (recipe,⟨content.reads.toList,content.contacts.toList,prices⟩)
+  return (recipe,⟨content.reads.toList,contacts,prices⟩)
 
 def headerType (g : Checked) (parameter : Bool) : Ty → Bool
   | .slots _ | .buf _ | .ref (.slots _) | .ref (.buf _) => true

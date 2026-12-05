@@ -46,10 +46,16 @@ theorem worker (original : buildWorker l o root = .ok (v,u)) (context : Context 
   have prices : (l.copies o.optimize root).2.prices = (r.copies o.optimize root).2.prices := congrArg ImportReads.prices op.inspected
   have decl : l.workers.byName[root]!.decl = r.workers.byName[root]!.decl :=
     congrArg Body.decl (inputs.bodies root (root_read original))
+  have links (calls : List String) :
+      (if o.optimize then l.sourceLinks o.separate root calls else (none,[])) =
+      (if o.optimize then r.sourceLinks o.separate root calls else (none,[])) := by
+    split
+    · rw [op.links (by assumption)]
+    · rfl
   rw [←original]
   unfold buildWorker
   dsimp only
-  simp only [hit,next,prices,context.includes,rowsEq,bind,Except.bind,policy.frames,policy.fresh,policy.runtime,decl]
+  simp only [hit,next,prices,links,context.includes,rowsEq,bind,Except.bind,policy.frames,policy.fresh,policy.runtime,decl]
 
 /-- In an unoptimized link, the returned unit receipt supplies the
     only worker names at which a declaration or boundary must agree. -/

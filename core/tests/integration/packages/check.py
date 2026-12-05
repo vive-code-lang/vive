@@ -854,6 +854,9 @@ def helper_objects(work):
     observe(src, "shared-boundary", (15, 11))
     source.write_text(body.replace("add out n 4", "add out n 9"))
     assert observe(src, "boundary-edit", (25, 16)) == {symbol["bump"]}
+    # A writable first input changes the cross-unit calling convention.
+    source.write_text(body.replace("add out n 4", "add n n 3\n  add out n 5"))
+    observe(src, "writable-boundary", (23, 15))
     source.write_text(body)
     manifest.write_text(host)
 

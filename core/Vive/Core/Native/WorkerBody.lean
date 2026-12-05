@@ -454,10 +454,14 @@ private def Emitter.activation (e : Emitter) (prototype body : String) (count : 
   body ++ "\n\n" ++ String.intercalate "\n\n" (activation :: ordinary)
 
 def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
-    (prototype : String) (sites : List Parallel.Site) :
+    (prototype : String) (sites : List Parallel.Site) (direct : Bool := false) :
     Result String := do
   let e := w.toEmitter
   if let some (.linked worker) := e.proc.decl.nativeLeaf then
+    if direct then
+      let link := directWorker worker.toLinkedWorker e.layout e.proc.decl.args e.valueInputs true
+      return "extern " ++ link.prototype ++ ";\n" ++ C.function prototype
+        [.text ("  return " ++ link.symbol ++ "(" ++ String.intercalate ", " link.operands ++ ");")]
     let slots := List.range e.proc.decl.args.length
     let args := slots.map fun i => (if e.valueInputs.contains i then "(void *)&a" else "(void *)a") ++ toString i
     let args := (if worker.banks then "banks" else "NULL") :: args
@@ -483,7 +487,8 @@ def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
   return privateBanks.elim body (e.activation prototype body)
 
 def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
-    (scanDefinitions : List Scan.Kernel → Result (List String)) (wrappers : List String := []) : Result (List String) := do
+    (scanDefinitions : List Scan.Kernel → Result (List String)) (wrappers : List String := [])
+    (direct : String → Bool := fun _ => false) : Result (List String) := do
   let ⟨read,workers⟩ := plan
   let signatures := workerPrototypes workers inlineRoot
   let strict := workers.any fun w => w.fpEnvironment || match w.proc.decl.nativeLeaf with
@@ -497,7 +502,7 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
       (if e.finiteRow.isSome then ["#if " ++ finiteFmaTarget ++ "\n" ++ e.prototype .finite "_finite" ++ ";\n#endif"] else [])
   let definitions ← signatures.mapM fun (e, prototype) => do
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
-    let body ← e.emit read prototype sites
+    let body ← e.emit read prototype sites (direct e.proc.decl.name)
     let body := if e.proc.decl.nativeLeaf.isSome then e.toEmitter.sourceHelper body else body
     if strict then
       if let some (.ambient op) := e.proc.decl.nativeLeaf then
