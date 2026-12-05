@@ -143,8 +143,9 @@ theorem accessible (input : Separate p.records) (layouts : Inline.Layouts p.reco
     | array | ref => exact ih _ List.mem_cons_self
     | field row mem => exact ih _ (stored row mem)
     | method row m slot layout =>
-      have selected {skip : Bool} {t u : Ty} (h : (if skip then none else some t) = some u) : t = u := by
-        cases skip <;> simp_all
+      have selected {v : Ty × MethodMode} (h : methodLayout? v = some x) : v.1 = x := by
+        unfold methodLayout? Foreign.transferStore? at h
+        repeat' first | exact Option.some.inj h | contradiction | split at h
       cases selected layout
       exact boundary input layouts (checked_ _ (List.mem_of_find?_eq_some row) _ m _ slot)
 
