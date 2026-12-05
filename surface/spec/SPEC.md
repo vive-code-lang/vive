@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.418 / contract 431.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `f853b29f46a7201051755ff735eabaf586499a78`.
+> **Paired edition 0.1-draft.419 / contract 432.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `0c661c461c2bead810d3e075bbe71b8344f1d4a0`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -4830,6 +4830,12 @@ An open method can lend it as `image:ref<Image>@self`. The caller
 must end the loan before changing the owner. An overlapping edit
 through a callback is invalid.
 [Inline ownership](../../core/design/packages.md#own-a-private-record-in-the-caller)
+
+A C++20 host can [pin an owner](../../core/design/packages.md#keep-a-version-alive-across-a-callback)
+with `vive::local_shared<T>` when a callback might replace it.
+Keep every handle on one thread. Copy a handle to retain read access
+through the last use of a loan. An edit requires sole ownership.
+Surface still sees the same `ref` or `edit` parameter.
 
 For repeated calls from C++, `call_sites` reuses range checks while you supply storage each time. With `bound_calls`, bind all pointers and counts once. Keep the retained storage and output locations valid. With `slice<bytes>`, keep the table and each descriptor fixed until reset. You can update the payload bytes between calls.
 

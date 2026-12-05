@@ -4,6 +4,17 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 419 / contract 432 — retain a version during a host call
+
+Under [VC-013](../../core/spec/SPEC.md#vc-013), a C++20 host can
+[retain a mobile owner](../../core/design/packages.md#keep-a-version-alive-across-a-callback)
+at one address across callbacks on the same thread. A copy lends
+read access. The only holder can open an edit that restores the owner
+on scope exit unless a callback left a replacement in the slot.
+The [image client](../../core/tests/integration/packages/queue/client.cc)
+exercises a borrowed result, refused edit, replacement and exception.
+Existing C, C++ and Vive callers need no changes.
+
 ## Draft 418 / contract 431 — name live fields and borrow whole rows
 
 In a logical procedure, [`place`](../../surface/spec/SPEC.md#forward-named-places-and-select-continuations)
@@ -7538,3 +7549,5 @@ Interface review at `c878e501b5b5f850b411efb195854210b6013df7`: Reviewed lexical
 Interface review at `b36ec44dec150c5b59b8ea470c1c4999640d0d8d`: Reviewed native callback table storage, lexical field origins, generic byte loans and the supporting library and compiler modules.
 
 Interface review at `f853b29f46a7201051755ff735eabaf586499a78`: Reviewed native build reuse and the include search directory of borrowed C providers.
+
+Interface review at `0c661c461c2bead810d3e075bbe71b8344f1d4a0`: Reviewed VC-013 local ownership across host callbacks, borrowed return, replacement and the exclusive edit guard.

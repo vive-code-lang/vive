@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "f853b29f46a7201051755ff735eabaf586499a78",
+  "reviewed_commit": "0c661c461c2bead810d3e075bbe71b8344f1d4a0",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18739,6 +18739,9 @@
       "path": "core/runtime/vive_callbacks.h"
     },
     {
+      "path": "core/runtime/vive_shared.h"
+    },
+    {
       "path": "core/std/strided_copy.vive"
     },
     {
@@ -18751,5 +18754,5 @@
       "path": "core/std/vector_search.vive"
     }
   ],
-  "review_reason": "Reviewed native build reuse and the include search directory of borrowed C providers."
+  "review_reason": "Reviewed VC-013 local ownership across host callbacks, borrowed return, replacement and the exclusive edit guard."
 }

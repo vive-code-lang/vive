@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.418 / contract 431.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `f853b29f46a7201051755ff735eabaf586499a78`.
+> **Paired edition 0.1-draft.419 / contract 432.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `0c661c461c2bead810d3e075bbe71b8344f1d4a0`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -2462,6 +2462,14 @@ unchanged for the loan. A host must not reenter an ongoing edit on
 the same storage.
 [Owner and loan examples](../design/packages.md#own-a-private-record-in-the-caller)
 
+In a C++20 host, [`vive::local_shared<T>`](../design/packages.md#keep-a-version-alive-across-a-callback)
+holds a mobile owner at a fixed address on one thread. Handle copies
+lend read access. Only the sole handle can open an edit. That edit
+vacates the handle and restores it on scope exit if it is still vacant.
+A nonempty replacement survives. The host must keep the slot alive
+through the edit and retain a handle through the last use of each
+borrow. This adapter does not change Core ownership or the C ABI.
+
 The `slot_state` library supplies `state_install(edit state, item)` for one resident. It reserves space for slot zero and transfers the item into that slot if vacant. Allocation failure or an occupied slot disposes of the incoming item and preserves the prior resident. A caller may retry initialization after refusal. [Library source](../std/slot_state.vive) · [Queue client](../tests/integration/packages/queue/)
 
 The generated C++ header provides a move-only `vive::slot_state` owner. Pass `get()` to the package exports. Destruction or `reset()` disposes of the handle. Moving transfers the handle and leaves the source reusable, and move assignment disposes of the previous destination. Keep the library loaded through the last disposal. [C++ lifecycle](../design/packages.md#keep-private-state-between-c-or-c-calls)
@@ -3920,10 +3928,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/f853b29f46a7201051755ff735eabaf586499a78/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/0c661c461c2bead810d3e075bbe71b8344f1d4a0/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show f853b29f46a7201051755ff735eabaf586499a78:core/Vive/Core/Check.lean
+git show 0c661c461c2bead810d3e075bbe71b8344f1d4a0:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 
