@@ -7005,3 +7005,5 @@ Interface review at `3686fb2b58473ffc7bbc483bdb92ed0ac51d71f0`: Reviewed derived
 Interface review at `b3e6a6b7a9204d085dcf838e0048ad62b1e28bdc`: Both the checker and native export reject the unchanged discard fixture because the resident must remain live. Its assertion now names the resident and distinguishes the refusal contract of other inputs.
 
 Interface review at `1f544b2354e4acfc4afc48d1a22f39d2443270d8`: Reviewed grouped arms, independent named-case coverage and recursive forwarding through occupied slots, buffers and arrays. The nested write tests exercise both bounds and preservation of noncopyable residents.
+
+Interface review at `089fd012a849cd6474bcdac0bbf5b7b209bbbefb`: Reviewed the independent reading of nested resident paths, remaining worker arguments and exhaustive match arms. Sparse stores retain worker safety without an assignment correspondence claim.
