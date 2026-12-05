@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.421 / contract 434.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `298a56670b8cc4c72929cb6ca04d5fe53764588a`.
+> **Paired edition 0.1-draft.422 / contract 435.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `ed0877007c5465f05fab2d061b2e888e6b336582`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -1245,7 +1245,7 @@ storage-binding = "bind", GENERIC-NAME, GENERIC-NAME, NL ;
 storage-assembly = "private", "asm", "proc", NAME, storage-signature,
                    assembly-section, { assembly-section }, "end", NL ;
 assembly-section = "target", assembly-target, NL, { assembly-member, NL } ;
-assembly-target = "x86_64", { X86-FEATURE } | ( "aarch64" | TARGET-MACRO ), { ASM-NAME } ;
+assembly-target = "x86_64", { X86-FEATURE } | "aarch64", { ARM-FEATURE } | TARGET-MACRO, { ASM-NAME } ;
 assembly-member = "clobber", { ASM-NAME } | "|", ASM-TEXT ;
 storage-foreign = [ "private" ], "foreign", "trusted", foreign-mode, "proc", GENERIC-NAME,
                   foreign-target, [ "via", GENERIC-NAME ], [ provider-effect ], [ "abi", ABI-SCHEMA ], storage-signature
@@ -3034,7 +3034,7 @@ policy-specific cases use binary64 and cover selected exception flags.
 
 A private assembly procedure with no parameters or results can serve as a capability probe. Give it target alternatives containing only architecture and feature requirements. Every alternative omits instructions and clobbers. A granted probe succeeds when an alternative qualifies on the caller’s target. Reference execution and a caller defining `VIVE_DISABLE_ASM` take the refusal edge. [Probe example](../tests/integration/native_assembly/lanes.vive)
 
-In the storage grammar, `ASM-NAME` starts with an ASCII letter or underscore and continues with ASCII letters, digits or underscores. A `TARGET-MACRO` is an `ASM-NAME` beginning with `__`. An `X86-FEATURE` is a feature macro, a CPUID test or a compiler CPU query, as defined below. Each `ASM-TEXT` token holds the verbatim remainder of a physical instruction row after its `|` marker and leading whitespace. The row ends at the following line boundary.
+In the storage grammar, `ASM-NAME` starts with an ASCII letter or underscore and continues with ASCII letters, digits or underscores. A `TARGET-MACRO` is an `ASM-NAME` beginning with `__`. An `X86-FEATURE` is a feature macro, a CPUID test or a compiler CPU query, as defined below. An `ARM-FEATURE` is an `ASM-NAME` or three dot-separated names `MACRO.FLAG.EXTENSION`. `FLAG` starts with `HWCAP_` or `HWCAP2_` followed by a nonempty suffix. Each `ASM-TEXT` token holds the verbatim remainder of a physical instruction row after its `|` marker and leading whitespace. The row ends at the following line boundary.
 
 A Core source module may declare a private instruction leaf with `private asm proc`, the ordinary `in ... ok ... err ...` frame, and an `end`. The frame accepts live words, call-scoped `bytes` and `mutbytes`, and fresh word results. Both exits retain the byte loans. Success publishes each fresh result. Refusal preserves every input and publishes nothing. A caller can supply a fitted window and route refusal to its checked implementation.
 
@@ -3058,7 +3058,15 @@ frame. A Rust binding follows its native worker's selection.
 | --- | --- |
 | `MACRO` | The C compiler defines the macro. |
 | `MACRO.LEAF.REGISTER.BIT` (x86-64) | If all such macros on the alternative are defined, they satisfy these requirements at compile time. Otherwise the worker checks all listed CPUID bits at subleaf 0 and caches the result. The leaf and bit are decimal. |
+| `MACRO.FLAG.EXTENSION` (AArch64) | The compiler defines `MACRO`, or Linux reports `FLAG` in the corresponding ELF hardware capability word. The private instruction worker enables `+EXTENSION` when a runtime test is needed. |
 | `cpu.NAME` (x86-64) | The C compiler's `__builtin_cpu_supports("NAME")` reports support at runtime. The test also applies in a target clone. |
+
+For [IEEE CRC-32](../std/native/crc32.vive), `__ARM_FEATURE_CRC32.HWCAP_CRC32.crc`
+selects the CRC extension. `__AARCH64EL__` separately requires little-endian data.
+The worker tests only the missing macros and caches the decision. An unavailable
+capability takes the next alternative. The author is responsible for matching
+the feature macro, Linux capability and compiler extension to the instructions.
+[Target selection](../tools/native.md#native-instructions-and-module-selection)
 
 For example, the [lane selector](../tests/integration/native_assembly/lanes.vive)
 tries `target x86_64 cpu.avx512f cpu.avx512cd` first. It returns
@@ -3937,10 +3945,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/298a56670b8cc4c72929cb6ca04d5fe53764588a/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/ed0877007c5465f05fab2d061b2e888e6b336582/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 298a56670b8cc4c72929cb6ca04d5fe53764588a:core/Vive/Core/Check.lean
+git show ed0877007c5465f05fab2d061b2e888e6b336582:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

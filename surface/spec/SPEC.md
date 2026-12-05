@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.421 / contract 434.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `298a56670b8cc4c72929cb6ca04d5fe53764588a`.
+> **Paired edition 0.1-draft.422 / contract 435.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `ed0877007c5465f05fab2d061b2e888e6b336582`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -4808,7 +4808,10 @@ A status-only Core C export in the default pointer ABI returns `bool` without re
 of one checked frame. For example, `target x86_64 cpu.avx512f cpu.avx512cd`
 requires both features at runtime. The first matching alternative in source
 order runs. If none qualifies, the leaf refuses and the caller can take a
-portable path. Grant the declaring module's `asm:` origin in `[native].trust`
+portable path. On Linux AArch64, a requirement such as
+`__ARM_FEATURE_CRC32.HWCAP_CRC32.crc` admits a baseline build when
+the OS advertises the instruction. A build targeting CRC needs no
+runtime query. Grant the declaring module's `asm:` origin in `[native].trust`
 when building the package. [Core assembly rules](../../core/spec/SPEC.md#native-assembly)
 
 Use `entries:slice<bytes>` for a sequence of read-only byte regions. `block = entries[i]` borrows one region. Its length can be zero. An index outside the sequence refuses. Each byte access checks the selected region’s extent, and its loan retains the input origin. [Segment example](../../core/tests/integration/native_assembly/segments.vive) · [C descriptor requirements](../../core/spec/SPEC.md#vc-013)

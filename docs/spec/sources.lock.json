@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "298a56670b8cc4c72929cb6ca04d5fe53764588a",
+  "reviewed_commit": "ed0877007c5465f05fab2d061b2e888e6b336582",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18754,5 +18754,5 @@
       "path": "core/std/vector_search.vive"
     }
   ],
-  "review_reason": "Reviewed subdirectory selection for standard modules and the consumer with a module-specific assembly grant."
+  "review_reason": "Reviewed AArch64 feature selection, archive round trips, native module use and the assembly grammar."
 }

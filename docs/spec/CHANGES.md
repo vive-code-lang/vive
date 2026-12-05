@@ -4,6 +4,14 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 422 / contract 435 — select optional AArch64 instructions at runtime
+
+Under [VC-013](../../core/spec/SPEC.md#vc-013), a [private assembly leaf](../../core/spec/SPEC.md#native-assembly)
+can name the Linux capability and compiler extension that correspond
+to a target macro. CRC-32, SHA-1 and SHA-256 use their respective
+capabilities. Existing source and package encodings retain their
+meaning. Use this edition or later to read an archive with a new selector.
+
 ## Draft 421 / contract 434 — access packed fields of octet storage
 
 Under [VC-007](../../core/spec/SPEC.md#vc-007), [packed fields](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place)
@@ -7585,3 +7593,5 @@ Interface review at `65dc3de4f8de3b9b4848d51efd78ba96ca8e4ba6`: Reviewed VC-007 
 Interface review at `7c2baacf595ceb4a0a91c53a311a8bb122e2fb1a`: Reviewed packed fields on resident octets, loan selection, evaluation order and the corresponding parser proofs.
 
 Interface review at `298a56670b8cc4c72929cb6ca04d5fe53764588a`: Reviewed subdirectory selection for standard modules and the consumer with a module-specific assembly grant.
+
+Interface review at `ed0877007c5465f05fab2d061b2e888e6b336582`: Reviewed AArch64 feature selection, archive round trips, native module use and the assembly grammar.
