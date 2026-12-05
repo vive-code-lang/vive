@@ -3105,7 +3105,9 @@ forward a `slots<T>` or `buffer<T>` owner that stays live on entry,
 success and refusal. Helpers may also return shared references to
 nested stores with checked loan origins. Both editable and shared
 stores permit length and capacity reads, slot membership queries,
-checked element borrows and read-only windows. A local
+checked element borrows and read-only windows. An editable buffer
+can lend a mutable window. Its elements can change through that loan.
+Opening and closing the loan preserve the buffer descriptor. A local
 reference can describe a private record or array with nested buffers
 and slot stores. Reading a descriptor needs no declaration of its
 element type. If the code reads a typed element, the header uses the

@@ -1551,6 +1551,12 @@ fn project(store:ref<slots<Image>>, first count:word) -> part:slice<u32>@store
   slice.open part pixels first count ?
 ```
 
+An inline entry can also lend an editable window into a buffer field.
+In the same example, `paint_pixel` calls
+`fill_pixel(edit image.pixels[index,1], color)?`. A valid index lets
+the helper write to the original allocation. An invalid index refuses
+before the write. The window ends on both exits.
+
 Private records and inline arrays can contain buffers and other slot
 stores. [`queue_capacity`](../tests/integration/packages/queue/lib.vive)
 reads the capacity of a nested deque without exposing the layout of its
@@ -1744,7 +1750,9 @@ fn put(..Update, key:ref<Key>)
 vive_put = ["dst", "src"]
 ```
 
-Name the public inputs. This declaration also enables the bound call.
+List the public names of the borrowed inputs to supply on each call.
+Scalars such as `offset` already pass by value on every call.
+This declaration also enables the bound call.
 Bind all storage to check separation. The frame saves only the numeric
 address and any element count for each listed input.
 

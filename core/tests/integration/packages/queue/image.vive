@@ -33,6 +33,12 @@ fn resize_image(edit image:Image, count:word)
     fault()
   grow(edit image.pixels, count)?
 
+private fn fill_pixel(edit dst:mutview<u32>, color:u32)
+  dst[0] = color
+
+fn paint_pixel(edit image:Image, index:word, color:u32)
+  fill_pixel(edit image.pixels[index,1], color)?
+
 fn row(image:ref<Image>, first count:word) -> part:slice<u32>@image
   return read_pixels(&image.pixels, first, count)?
 

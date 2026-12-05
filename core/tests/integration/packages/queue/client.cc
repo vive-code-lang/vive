@@ -392,6 +392,9 @@ static void check_value_owner() {
     const auto album = v::callback<vv_obj_Album>(current);
     uint32_t pixel = 99;
     assert(v::vive_first_pixel(&album, &pixel) && !pixel);
+    assert(v::vive_paint_pixel(image, 0, 29));
+    assert(!v::vive_paint_pixel(image, 1, 37));
+    assert(v::vive_row(image, 0, 1, row) && row.data() == saved && row[0] == 29);
     auto moved = std::move(image);
     assert(!vive::entry<v::vive_first_pixel>(&album, &pixel));
     assert(!resize(1) && vive::entry<v::vive_row>(moved, 0, 1, row) && row.data() == saved);

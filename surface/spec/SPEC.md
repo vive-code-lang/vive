@@ -4936,8 +4936,9 @@ slot stores. The header only needs a resident's type when the code
 uses the resident itself.
 The [image example](../../core/tests/integration/packages/queue/image.vive)
 returns a slice anchored to the shared store. The caller must keep the
-store alive and unchanged while the slice is in use. To change the store,
-forward it to a compiled worker.
+store alive and unchanged while the slice is in use. In `paint_pixel`,
+an editable owner lends a mutable window into its buffer field for the
+duration of a call. To resize the buffer, forward it to a compiled worker.
 Select the worker with `local = ["lib.vive#queue_length"]` under
 `[native]` and link the matching library. The worker must be callable
 without saved banks. Even when `mode` is zero, the entry performs

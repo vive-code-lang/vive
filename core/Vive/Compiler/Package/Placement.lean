@@ -142,8 +142,9 @@ def Body.headerStores (b : Body) : Bool := Id.run do
   return b.code.all fun
     | .step op .. =>
       if op matches .call .. | .move .. | .pack .. | .unpack .. | .inject .. | .caseOf .. then true else
-      -- A loan from an editable store ends before the next conflicting
-      -- write. Allocation, storage edits and disposal stay in a worker.
+      -- Returning a mutable loan records an element write. Neither opening
+      -- nor returning the loan changes the store descriptor.
+      if op.lend?.isSome || op.restore?.isSome then true else
       let loan := op matches .borrow .. | .borrowCell .. | .openSlice ..
       op.foldOperands true (fun ok role i =>
         ok && (!indices.contains i || role == .read || (loan && role == .address))) (fun ok _ => ok)
