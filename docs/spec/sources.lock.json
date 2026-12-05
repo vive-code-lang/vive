@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "7c2baacf595ceb4a0a91c53a311a8bb122e2fb1a",
+  "reviewed_commit": "298a56670b8cc4c72929cb6ca04d5fe53764588a",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18754,5 +18754,5 @@
       "path": "core/std/vector_search.vive"
     }
   ],
-  "review_reason": "Reviewed packed fields on resident octets, loan selection, evaluation order and the corresponding parser proofs."
+  "review_reason": "Reviewed subdirectory selection for standard modules and the consumer with a module-specific assembly grant."
 }

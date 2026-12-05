@@ -13,6 +13,11 @@ must fit before its field offset is evaluated. The [native caller](../../core/te
 distinguishes a missing window from a short field and exercises an in-place
 update. No ABI or caller migration is required.
 
+Under [VC-013](../../core/spec/SPEC.md#vc-013), a package can select a
+[standard module in a subdirectory](../../core/design/packages.md#select-a-native-standard-module).
+Each path component must be an identifier. A native provider still
+needs the host's grant at its exact origin.
+
 ## Draft 420 / contract 433 — read octet slices and bind editable stores
 
 Under [VC-007](../../core/spec/SPEC.md#vc-007), indexed packed reads,
@@ -7578,3 +7583,5 @@ Interface review at `0c661c461c2bead810d3e075bbe71b8344f1d4a0`: Reviewed VC-013 
 Interface review at `65dc3de4f8de3b9b4848d51efd78ba96ca8e4ba6`: Reviewed VC-007 packed octet access and VC-013 typed receiver loans, including short reads, a second store, reentry and refusal.
 
 Interface review at `7c2baacf595ceb4a0a91c53a311a8bb122e2fb1a`: Reviewed packed fields on resident octets, loan selection, evaluation order and the corresponding parser proofs.
+
+Interface review at `298a56670b8cc4c72929cb6ca04d5fe53764588a`: Reviewed subdirectory selection for standard modules and the consumer with a module-specific assembly grant.
