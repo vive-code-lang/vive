@@ -3,6 +3,7 @@
 #define VIVE_BORROWED_H
 
 #include "vive_core.h"
+#include "vive_callbacks.h"
 #include <memory>
 #include <span>
 #include <stdint.h>
@@ -160,27 +161,26 @@ template<class T, class Saved> bool changed(watched<T> arg, const Saved& saved) 
 template<class... Params>
 auto last_parameter(bool (*)(Params...)) -> decltype((std::type_identity<Params>{}, ...));
 
-template<class F, class... Args>
-constexpr auto callback_target(bool (F::*)(Args...) const noexcept) {
-  return +[](const void* state, Args... args) noexcept {
-    return (*static_cast<const F*>(state))(args...);
-  };
+template<class Host, auto Method, class... Args>
+bool callback_target(const void* state, Args... args) noexcept {
+  static_assert(method_type<Method>::no_throw, "a Vive callback must not unwind");
+  return dispatch<Method>(*static_cast<const Host*>(state), args...);
 }
 }
 
-// Lend a callable as a one-method Vive interface. The callable stays
-// at its original address. The typed table is shared by all instances.
-template<class Interface, class F> requires std::is_lvalue_reference_v<F>
-[[nodiscard]] Interface callback(F&& callable) noexcept {
-  using Target = std::remove_cvref_t<F>;
-  using Table = std::remove_cvref_t<decltype(*std::declval<Interface>().vtable)>;
-  static constexpr Table table = [] {
-    Table result{};
-    auto& [method] = result;
-    method = detail::callback_target<Target>(&Target::operator());
-    return result;
-  }();
-  return {std::addressof(callable), &table};
+// Borrow a named receiver. Instances share one table in declaration order.
+template<class Interface, auto... Methods, class Host> requires std::is_lvalue_reference_v<Host>
+[[nodiscard]] Interface callback(Host&& host) noexcept {
+  using T = std::remove_cvref_t<Host>;
+  if constexpr (!sizeof...(Methods)) {
+    return callback<Interface, &T::operator()>(host);
+  } else {
+    using Table = std::remove_cvref_t<decltype(*std::declval<Interface>().vtable)>;
+    static constexpr Table table{detail::callback_target<T, Methods>...};
+    static_assert(!requires { Table{detail::callback_target<T, Methods>..., nullptr}; },
+                  "a Vive callback needs one method per table slot");
+    return {std::addressof(host), &table};
+  }
 }
 
 // A successful ref<T> output is non-null and borrows its original lender.

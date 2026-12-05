@@ -11,17 +11,12 @@ bool length_elsewhere(vv_slot_state *queue, uint64_t *value);
 static void check_label(decltype(&vive_queue_label) read) {
     vive::slot_state queue, notes;
     static const uint8_t bytes[] = {'A', 0, 'B'};
-    const vv_obj_Source_vtable table{
-        [](const void *state, const vv_slot_state **out) {
-            *out = static_cast<const vv_slot_state *>(state);
-            return true;
-        },
-        [](const void *, const uint8_t **data, size_t *len) {
-            *data = bytes;
-            *len = sizeof bytes;
-            return true;
-        }};
-    vv_obj_Source source{queue.get(), &table};
+    struct Source {
+        const vv_slot_state *store;
+        const vv_slot_state& lookup() const noexcept { return *store; }
+        std::span<const uint8_t> label() const noexcept { return bytes; }
+    } state{queue.get()};
+    auto source = vive::borrowed::callback<vv_obj_Source, &Source::lookup, &Source::label>(state);
     vv_slice label{};
     uint64_t value;
     assert(vive_queue(queue.get(), 1, 42, &value));
@@ -29,7 +24,7 @@ static void check_label(decltype(&vive_queue_label) read) {
     // Both stores are occupied. Only the original resident type can be lent.
     vive::slot_state peer;
     assert(vive_append_pair(0, queue.get(), 7, notes.get(), peer.get(), &value));
-    source.state = notes.get();
+    state.store = notes.get();
     assert(!read(&source, &label) && label.data == bytes);
 }
 
@@ -37,28 +32,25 @@ static void check_visit(decltype(&vive_visit_queue) visit) {
     vive::reentrant_slot_state queue;
     vive::slot_state peer;
     static const vv_obj_Request requests[] = {{0}, {1}, {2}};
-    struct Handles { vive::reentrant_slot_state &queue; vv_slot_state *peer; } handles{queue, peer.get()};
-    const vv_obj_Visits_vtable table{[](const void *context, vv_slot_loan *a, vv_slot_loan *b,
-                                        const vv_obj_Request *rows, size_t count) {
-        assert(count == 1);
-        auto mode = rows->field_mode;
-        assert(rows == &requests[mode]);
-        const auto &h = *static_cast<const Handles *>(context);
-        assert(!vv_slot_loan_bind(a, h.peer));
-        auto *p = vv_slot_loan_bind(b, h.peer);
-        assert(p == h.peer);
-        return h.queue.with_loan(a, [&] {
+    auto accept = [&](vv_slot_loan *a, vv_slot_loan *b, std::span<const vv_obj_Request> rows) noexcept {
+        assert(rows.size() == 1);
+        auto mode = rows[0].field_mode;
+        assert(rows.data() == &requests[mode]);
+        assert(!vv_slot_loan_bind(a, peer.get()));
+        auto *p = vv_slot_loan_bind(b, peer.get());
+        assert(p == peer.get());
+        return queue.with_loan(a, [&] {
             uint64_t value;
             if (mode == 2) {
-                assert(!vive_length_if(h.queue.get(), 2, &value));
+                assert(!vive_length_if(queue.get(), 2, &value));
                 return true; // A provider cannot turn a nested fault into success.
             }
-            assert(vive_queue(h.queue.get(), 1, mode, &value));
+            assert(vive_queue(queue.get(), 1, mode, &value));
             assert(vive_queue(p, 1, mode, &value));
             return mode == 0;
         });
-    }};
-    const vv_obj_Visits visitor{&handles, &table};
+    };
+    const auto visitor = vive::borrowed::callback<vv_obj_Visits>(accept);
     uint64_t out = 99;
     assert(visit(&visitor, queue.get(), peer.get(), &requests[0], 1, &out) && out == 1);
     assert(!visit(&visitor, queue.get(), peer.get(), &requests[1], 1, &out) && out == 1);
@@ -131,26 +123,44 @@ static void check_actions() {
     const vv_obj_Action jobs[] = {v::callback<vv_obj_Action>(copy), v::callback<vv_obj_Action>(increment)};
     assert(!v::vive_run_actions(jobs) && dst[0] == 0);
     assert(v::bind(copy, dst, src, &key, &out));
-    struct Group { std::span<const vv_obj_Action> jobs; const vv_obj_Group *child; };
-    const vv_obj_Group_vtable tree{
-        [](const void *state, uint64_t id, const vv_obj_Group **next) {
-            auto child = static_cast<const Group*>(state)->child;
-            if (id != 0 || !child) return false;
-            *next = child;
-            return true;
-        },
-        [](const void *state, const vv_obj_Action **list, size_t *count) {
-            auto items = static_cast<const Group*>(state)->jobs;
-            *list = items.data();
-            *count = items.size();
-            return true;
-        }};
+    struct Group {
+        std::span<const vv_obj_Action> jobs;
+        const vv_obj_Group *next;
+        auto actions() const noexcept { return jobs; }
+        std::optional<const vv_obj_Group*> child(uint64_t id) const noexcept {
+            if (id || !next) return {};
+            return next;
+        }
+        auto borrow() const & {
+            return v::callback<vv_obj_Group, &Group::child, &Group::actions>(*this);
+        }
+    };
     const Group below{jobs, nullptr};
-    const vv_obj_Group leaf{&below, &tree};
+    const auto leaf = below.borrow();
     const Group above{{}, &leaf};
-    const vv_obj_Group root{&above, &tree};
+    const auto root = above.borrow();
     assert(!vive_run_group(&root, 1) && dst[0] == 0);
     assert(vive_run_group(&root, 0) && dst[0] == 18 && out == 17);
+}
+
+static void check_dispatch() {
+    struct Reader {
+        std::string_view stored{"x\0y", 3};
+        std::optional<std::pair<std::string_view, uint32_t>> find(std::string_view key) {
+            if (key != stored) return {};
+            return std::pair{stored.substr(2), 1u};
+        }
+    } reader;
+    const uint8_t input[] = {'x', 0, 'y'};
+    const uint8_t *suffix = nullptr;
+    size_t count = 0;
+    uint32_t index = 77;
+    auto read = [&](size_t n) {
+        return vive::borrowed::dispatch<&Reader::find>(reader, input, n, &suffix, &count, &index);
+    };
+    assert(!read(1) && !suffix && !count && index == 77);
+    assert(read(3) && suffix == reinterpret_cast<const uint8_t*>(reader.stored.data()+2));
+    assert(count == 1 && index == 1);
 }
 
 static void check_bound_calls() {
@@ -314,6 +324,7 @@ int main(int argc, char **) {
     check_bytes(copy);
     check_bound_calls();
     check_actions();
+    check_dispatch();
     check_image();
     check_visit(vive_visit_queue);
     check_visit(vive::entry<vive_visit_queue>);

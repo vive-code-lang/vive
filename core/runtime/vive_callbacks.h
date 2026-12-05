@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#ifndef VIVE_CALLBACKS_H
+#define VIVE_CALLBACKS_H
+
+#include <array>
+#include <stddef.h>
+#include <stdint.h>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string_view>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+
+namespace vive::borrowed::detail {
+
+// Keep the declared width, signedness and pointer qualification at the ABI.
+template<size_t I, class T, class Pack>
+decltype(auto) operand_at(Pack& args) noexcept {
+  static_assert(std::is_same_v<T, std::remove_cvref_t<decltype(std::get<I>(args))>>,
+                "host method and Vive argument types differ");
+  return std::get<I>(args);
+}
+
+template<class T> struct parameter {
+  static constexpr size_t width = 1;
+  template<size_t I> static decltype(auto) read(auto& args) noexcept {
+    if constexpr (std::is_lvalue_reference_v<T>) return *operand_at<I, std::add_pointer_t<T>>(args);
+    else return operand_at<I, T>(args);
+  }
+  template<size_t I> static void write(auto& args, T value) noexcept {
+    if constexpr (std::is_lvalue_reference_v<T>)
+      *operand_at<I, std::add_pointer_t<T>*>(args) = std::addressof(value);
+    else *operand_at<I, T*>(args) = value;
+  }
+};
+
+// Inputs have a pointer and a length. Results have an output place for each.
+template<class View, class Element> struct range_parameter {
+  static constexpr size_t width = 2;
+  template<size_t I> static View read(auto& args) noexcept {
+    using Ptr = decltype(std::declval<View>().data());
+    return {reinterpret_cast<Ptr>(operand_at<I, Element*>(args)), operand_at<I+1, size_t>(args)};
+  }
+  template<size_t I> static void write(auto& args, View v) noexcept {
+    *operand_at<I, Element**>(args) = reinterpret_cast<Element*>(v.data());
+    *operand_at<I+1, size_t*>(args) = v.size();
+  }
+};
+
+template<class T> struct parameter<std::span<T>> : range_parameter<std::span<T>, T> {};
+template<> struct parameter<std::string_view> : range_parameter<std::string_view, const uint8_t> {};
+
+template<class... Fields>
+constexpr auto offsets() noexcept {
+  size_t end = 0;
+  return std::array<size_t, sizeof...(Fields)+1>{end, (end += parameter<Fields>::width)...};
+}
+
+template<class T> struct results {
+  template<size_t I> static bool publish(auto& args, T value) noexcept {
+    static_assert(I + parameter<T>::width == std::tuple_size_v<std::remove_reference_t<decltype(args)>>);
+    parameter<T>::template write<I>(args, value);
+    return true;
+  }
+};
+
+template<class... Fields> struct outputs {
+  template<size_t I> static bool publish(auto& args, const auto& values) noexcept {
+    constexpr auto starts = offsets<Fields...>();
+    static_assert(I + starts.back() == std::tuple_size_v<std::remove_reference_t<decltype(args)>>);
+    [&]<size_t... N>(std::index_sequence<N...>) {
+      (parameter<Fields>::template write<I+starts[N]>(args, std::get<N>(values)), ...);
+    }(std::index_sequence_for<Fields...>());
+    return true;
+  }
+};
+
+template<class... T> struct results<std::tuple<T...>> : outputs<T...> {};
+template<class T, class U> struct results<std::pair<T, U>> : outputs<T, U> {};
+template<class T> struct results<std::optional<T>> {
+  template<size_t I> static bool publish(auto& args, const std::optional<T>& value) noexcept {
+    return value && results<T>::template publish<I>(args, *value);
+  }
+};
+
+template<class R, bool Nothrow, class... Params> struct method {
+  static constexpr bool no_throw = Nothrow;
+  template<auto Method, class H, class... Raw>
+  static bool call(H& host, Raw&... raw) noexcept(Nothrow) {
+    constexpr auto starts = offsets<Params...>();
+    auto run = [&]<size_t... I>(std::index_sequence<I...>) -> R {
+      if constexpr (std::is_same_v<void(Params...), void(Raw...)>) {
+        return (host.*Method)(raw...);
+      } else {
+        auto args = std::tie(raw...);
+        return (host.*Method)(parameter<Params>::template read<starts[I]>(args)...);
+      }
+    };
+    using Indices = std::index_sequence_for<Params...>;
+    if constexpr (std::is_void_v<R>) {
+      static_assert(starts.back() == sizeof...(Raw));
+      run(Indices{});
+      return true;
+    } else if constexpr (std::is_same_v<R, bool> && starts.back() == sizeof...(Raw)) {
+      return run(Indices{});
+    } else {
+      auto args = std::tie(raw...);
+      return results<R>::template publish<starts.back()>(args, run(Indices{}));
+    }
+  }
+};
+
+template<class R, class H, class... P, bool N>
+auto signature(R (H::*)(P...) noexcept(N)) -> method<R, N, P...>;
+template<class R, class H, class... P, bool N>
+auto signature(R (H::*)(P...) const noexcept(N)) -> method<R, N, P...>;
+
+template<auto Method> using method_type = decltype(signature(Method));
+
+}
+
+namespace vive::borrowed {
+
+// The host supplies the exception boundary when Method can throw.
+template<auto Method, class Host, class... Raw>
+bool dispatch(Host& host, Raw... args) noexcept(detail::method_type<Method>::no_throw) {
+  return detail::method_type<Method>::template call<Method>(host, args...);
+}
+
+}
+
+#endif

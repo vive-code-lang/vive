@@ -65,9 +65,9 @@ that accepts a list of member pointers can use
 auto reader = calls.bind<PORT(vv_obj_module_7_decoder_Decoder, Reader)>();
 ```
 
-Here `calls.bind` belongs to the host. It must adapt the member
-pointers to the C signatures, keep the receiver live and handle
-exceptions. The generated list supplies `active`, `weight`, `scale`,
+Here `calls.bind` belongs to the host. It can use the
+[typed dispatcher](#use-typed-c-methods) inside its exception handler.
+The generated list supplies `active`, `weight`, `scale`,
 `accumulate` and `fields` in order. If a method is overloaded or has a different
 name, the host can supply an explicit mapping. The [C client](host.c)
 uses the same list to select typed callbacks from a loaded plugin.
@@ -174,9 +174,9 @@ fn run_actions(jobs:slice<Action>)
 
 In C++20 with `VIVE_CPP_SPANS`, borrow a named callable for an
 interface with one method. A [bound Vive call](../../../design/packages.md#bind-stable-storage-once)
-works just like a lambda. Its remaining arguments must match the C
-method signature exactly. The call operator must be `const noexcept`
-and return `bool`.
+works just like a lambda. Its remaining arguments supply the method
+inputs. The call operator must be `const noexcept`. For this interface
+it returns a `bool` status.
 
 ```cpp
 namespace v = vive::borrowed;
@@ -200,6 +200,36 @@ Each loan ends by the time its parent loan ends. Descriptors, tables
 and contexts must remain valid during reentry. Declare any edits to
 Vive's live places as method arguments. A capture must never bypass a
 loan, even if it happens to contain the same address.
+
+## Use typed C++ methods
+
+For several methods, pass member pointers in declaration order. The
+[queue client](../packages/queue/client.cc) binds a group this way.
+
+```cpp
+const auto port = vive::borrowed::callback<vv_obj_Group, &Group::child, &Group::actions>(group);
+```
+
+The adapter passes a `T&` through a `T*`. An input `std::span<T>`
+uses the original pointer and element count. For byte strings use
+`std::string_view`, which preserves embedded zeroes. A returned
+`std::span<const T>`, `std::string_view` or `const T&` lends storage
+that must remain valid for the declared lifetime. Never return a view
+of a local string or vector.
+
+Return a scalar or record for a single output. For several outputs
+return a `std::pair` or `std::tuple` in declaration order. An empty
+`std::optional` refuses without publishing any result. With no
+trailing outputs, `void` means success and `bool` is the status.
+Earlier edits remain visible on refusal. Exact ABI types matter.
+Use `uint64_t` for a Vive word and `size_t` for a span length.
+
+If the host method can throw, call
+`vive::borrowed::dispatch<&Reader::read>(reader, args...)` from the
+host's existing C callback. Catch exceptions before returning to
+Vive. The dispatcher takes the raw C arguments and uses the same
+typed conversions. It lets the host choose when to report the
+exception, for example after outstanding loans end.
 
 ## Reenter a package with a store
 
