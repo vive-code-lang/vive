@@ -6939,3 +6939,5 @@ Interface review at `adc12111b5eee9268b965853cc9e2e1d9ed0aece`: Reviewed source 
 Interface review at `ecf73eec7d8e12ce5875f0aef3ddfa5ea9b16f6b`: Reviewed field bindings, ordinary vacancy and refusal cleanup, the independent reader, and source and archive clients of shared templates.
 
 Interface review at `1dc4d34be84bc60d2c6091e9437a5c499ced853a`: Reviewed bound frame dispatch, handle checks and fault retirement, and the proof that sparse replanning preserves worker bindings. Public declarations and the archive ABI are unchanged.
+
+Interface review at `bace27e36173f15f4c0692815bb5e413d94712c1`: Reviewed grouped Surface inputs, recursive numeric initialization, their independent reading and concrete C++ handle adapters against VC-001, VC-013 and VC-017.

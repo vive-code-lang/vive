@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "1dc4d34be84bc60d2c6091e9437a5c499ced853a",
+  "reviewed_commit": "bace27e36173f15f4c0692815bb5e413d94712c1",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18682,5 +18682,5 @@
       "path": "core/Vive/Compiler/Correspondence/Framed/EditCall/Relay.lean"
     }
   ],
-  "review_reason": "Reviewed bound frame dispatch, handle checks and fault retirement, and the proof that sparse replanning preserves worker bindings. Public declarations and the archive ABI are unchanged."
+  "review_reason": "Reviewed grouped Surface inputs, recursive numeric initialization, their independent reading and concrete C++ handle adapters against VC-001, VC-013 and VC-017."
 }
