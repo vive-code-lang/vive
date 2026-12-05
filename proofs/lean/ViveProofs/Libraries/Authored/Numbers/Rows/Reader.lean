@@ -70,26 +70,30 @@ def read? (f : Format) (p : Checked) (q : CheckedProc) : Option (Adapter.Impleme
   return build ⟨worker,b.down⟩
 namespace Alias
 def code (name : String) : List Instr := [.step (.call name [] [0,1] []) 1 2,.ret true,.ret false]
-abbrev Worker (f p) := Reference.Library.Worker p (Adapter.Implementation (spec f) p)
-def make (w : Worker f p) (s : Body q (code w.name) 0) : Adapter.Implementation (spec f) p q where
+variable {status : Windows → Bool} {out : Windows → Memory}
+def make (w : Reference.Library.Worker p (Adapter.Implementation (model f status out) p))
+    (s : Body q (code w.name) 0) : Adapter.Implementation (model f status out) p q where
   cost := ⟨w.cert.cost.fixed+2,w.cert.cost.rate⟩
   executes r := by
-    let after := r.final f
-    let ok := decide (r.ready f)
+    let after := out r
+    let ok := status r
     have end_ : Returns p r.policy 1 ⟨q,if ok then 1 else 2,r.args⟩ after ok r.args after := by
       cases ok
       · exact ⟨_,ret (s.site 2),rfl⟩
       · exact ⟨_,ret (s.site 1),rfl⟩
-    have pass : ([0,1].map fun i=>r.args[i]!).toArray=(spec f r).args := rfl
-    have restore : restoreArgs (moveArgs r.args [0,1]) [0,1] (spec f r).out=r.args := rfl
+    have pass : ([0,1].map fun i=>r.args[i]!).toArray=(model f status out r).args := rfl
+    have restore : restoreArgs (moveArgs r.args [0,1]) [0,1] (model f status out r).out=r.args := rfl
     have call_ := w.call (s.site 0) pass (w.cert.executes r) (Nat.le_refl 2) restore end_
     change Returns _ _ (w.cert.cost.fixed+2+w.cert.cost.rate*r.count f) (Machine.frame q r.args) _ _ _ _
     rw [Machine.frame,entry_vacant_locals s.vacant]
     exact call_.extend (by change w.cert.cost.fixed+w.cert.cost.rate*r.count f+1+1≤_;omega)
-def read? (f : Format) (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation (spec f) p q) := do
-  let worker ← Reference.Library.Worker.find? p q 0 (Rows.read? f p)
+def forward? (reader : (p : Checked) → (q : CheckedProc) → Option (Adapter.Implementation (model f status out) p q))
+    (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation (model f status out) p q) := do
+  let worker ← Reference.Library.Worker.find? p q 0 (reader p)
   let b ← body? q (code worker.name) 0
   return make worker b.down
+def read? (f : Format) (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation (spec f) p q) :=
+  forward? (Rows.read? f) p q
 end Alias
 end Numbers.Rows
 

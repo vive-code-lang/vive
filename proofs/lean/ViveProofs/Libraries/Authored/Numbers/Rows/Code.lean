@@ -14,10 +14,11 @@ open Format
 def val (n : Nat) := word n.toUInt64
 def mask (n : Nat) := n.toUInt64 &&& 3
 def scale (i : Nat) (big : Bool) : Op := .bin .shl i (.reg 10) (.lit (shift big))
-def code (f : Format) (name : String) : List Instr := [
+def checks (f : Format) (err : Nat) : List Instr := [
   .step (.len 3 f.big) 1 1,.step (.bin .shr 2 (.reg 3) (.lit 2)) 2 2,.step (.len 4 f.big) 3 3,
-  .step (.bin .band 5 (.reg 4) (.lit 3)) 4 4,.step (.cmp .eq (.reg 5) (.lit 0)) 5 22,
-  .step (.len 6 f.little) 6 6,.step (.bin .shl 7 (.reg 2) (.lit 1)) 7 7,.step (.cmp .eq (.reg 6) (.reg 7)) 8 22,
+  .step (.bin .band 5 (.reg 4) (.lit 3)) 4 4,.step (.cmp .eq (.reg 5) (.lit 0)) 5 err,
+  .step (.len 6 f.little) 6 6,.step (.bin .shl 7 (.reg 2) (.lit 1)) 7 7,.step (.cmp .eq (.reg 6) (.reg 7)) 8 err]
+def code (f : Format) (name : String) : List Instr := checks f 22 ++ [
   .step (.set 8 (.reg 2)) 9 9,.step (.set 10 (.lit 0)) 10 10,.step (.cmp .lt (.reg 10) (.reg 2)) 11 21,
   .step (.set 9 (.reg 10)) 12 12,.step (scale 12 (!f.small)) 13 13,.step (.byteLoad 11 1 (.reg 12) f.read) 14 22,
   .step (.call name [] [11,14] []) 15 22,.step (.set 13 (.reg 14)) 16 16,.step (.clear 14) 17 17,
@@ -58,6 +59,11 @@ def copied (i : Nat) (t : Scratch) (temp : Option Value) :=
 def stored (i : Nat) := r.form f i (r.done f i)
 def call (i : Nat) := Request.mk (r.number f i) r.policy (r.image f i)
 end Windows
+theorem binary {fn : IR.Bin} (eq : fn.eval x y = z)
+    (a : readArg s lhs = .ok x) (b : readArg s rhs = .ok y) :
+    runOp pol s mem (.bin fn dst lhs rhs) = .ok ⟨true,s.set! dst (word z),mem⟩ := by
+  simp only [runOp,a,b,eq,bind,Except.bind,pure,Except.pure]
+
 theorem scaled (big : Bool) (h : i<2^64) :
     IR.Bin.shl.eval i.toUInt64 (shift big)=(i*bytes big).toUInt64 := by
   apply UInt64.toNat_inj.mp

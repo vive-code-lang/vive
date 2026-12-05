@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Authored.Numbers.Rows.Reader
+import ViveProofs.Libraries.Authored.Numbers.Rows.Finite.Reader
 import ViveProofs.Libraries.Authored.Numbers.Unsigned
 import ViveProofs.Arithmetic.BFloat16.Result
 import ViveProofs.Arithmetic.Binary16.WidenResult
@@ -43,12 +43,18 @@ def unsigned (up) := rule "Arithmetic.Conversion.unsignedResult" "an arbitrary b
   (if up then "ceiling rounded to an unsigned integer" else "truncation rounded to an unsigned integer")
   "nonfinite values and values ≤ -1 or ≥ 2^64 leave the output vacant" frame timed
   (Unsigned.spec up) (Unsigned.read? up)
-def row (alias_ : Bool) (f : Rows.Format) := rule "Numbers.Rows.Windows.output_map"
-  "two disjoint, representable byte windows with backed destination"
+private def windows := "two disjoint, representable byte windows with backed destination"
+private def preserves := "preserves both descriptors and all bytes outside the destination"
+def row (alias_ : Bool) (f : Rows.Format) := rule "Numbers.Rows.Windows.output_map" windows
   "maps the numerical conversion over every original little-endian field"
   "partial fields or unequal element counts preserve the complete initial memory"
-  "preserves both descriptors and all bytes outside the destination" "number of fields"
+  preserves "number of fields"
   (Rows.spec f) (if alias_ then Rows.Alias.read? f else Rows.read? f)
+def finiteRow (alias_ : Bool) := rule "Numbers.Rows.Finite.output_map" windows
+  "stores nearest-even bfloat16 values when every binary32 input and its rounded result are finite"
+  "partial fields or unequal counts preserve memory. Numerical refusal writes every raw rounded field"
+  preserves "number of binary32 fields" Rows.Finite.spec
+  (if alias_ then Rows.Alias.forward? Rows.Finite.read? else Rows.Finite.read?)
 private def order (p : Precision) : String → Option Rule
   | "eq" => some (compare_ p .eq) | "lt" => some (compare_ p .lt) | "le" => some (compare_ p .le)
   | "min_number" => some (compare_ p .min) | "max_number" => some (compare_ p .max)
@@ -58,9 +64,11 @@ def method : String → Option Rule
   | "widen_bits_row" => some (row true (.widen false))
   | "widen_canonical_row" => some (row true (.widen true))
   | "narrow_row" => some (row true .narrow)
+  | "narrow_finite_row" => some (finiteRow true)
   | "bf16_to_f32_row" => some (row false (.widen false))
   | "bf16_to_canonical_f32_row" => some (row false (.widen true))
   | "f32_to_bf16_row" => some (row false .narrow)
+  | "f32_to_finite_bf16_row" => some (finiteRow false)
   | "i64_to_f64" => some signed
   | "f64_ceil_u64" => some (unsigned true)
   | "f64_trunc_u64" => some (unsigned false)

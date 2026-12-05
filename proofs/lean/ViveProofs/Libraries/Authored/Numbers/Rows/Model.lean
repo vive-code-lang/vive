@@ -77,14 +77,16 @@ theorem output (ok : r.ready f) (h : i<r.count f) : i*f.output+f.write.bytes≤r
   exact Nat.mul_le_mul_right _ h
 def number (i : Nat) := r.src.wordAt r.mem (i*f.input) f.read
 def convert (i) := (f.fn (r.number f i)).toUInt64
-def image : Nat → Memory
+def writes (value : Nat → UInt64) : Nat → Memory
   | 0=>r.mem
-  | i+1=>RepeatedStores.writeField r.dst (image i) (i*f.output) (r.convert f i) f.write
+  | i+1=>RepeatedStores.writeField r.dst (writes value i) (i*f.output) (value i) f.write
+def image := r.writes f (r.convert f)
 def final := if r.ready f then r.image f (r.count f) else r.mem
 def args := #[Bytes.view r.dst,Bytes.view r.src]
 end Windows
-def spec (f : Format) (r : Windows) : Adapter.Call :=
-  ⟨r.args,r.mem,r.policy,r.count f,decide (r.ready f),r.args,r.final f⟩
+def model (f : Format) (status : Windows → Bool) (out : Windows → Memory) (r : Windows) : Adapter.Call :=
+  ⟨r.args,r.mem,r.policy,r.count f,status r,r.args,out r⟩
+def spec (f : Format) := model f (fun r => decide (r.ready f)) (fun r => r.final f)
 end Numbers.Rows
 
 end ViveProofs.Libraries.Authored
