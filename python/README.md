@@ -167,6 +167,20 @@ editing. Set `XDG_CACHE_HOME` to a workspace-specific directory if you
 want to retire its cache independently. Once all builders and readers
 have stopped, you can remove the entire `vive/packages` directory.
 The next build starts cold. Leave the staged sources in place.
+
+For parallel experiments in separate checkouts, stage the baseline once.
+Then use the same wheel installation and cache for each variant.
+
+```sh
+python -m vive.stage packet generated
+python -m vive.stage trial/packet trial/generated --reuse-from packet --timings trial.json
+```
+
+In Python, pass `reuse_from="packet"` to `vive.export_package`. Each
+variant reads its own sources and can reuse matching work from the
+[baseline snapshot](../core/design/packages.md#what-the-compiler-reuses).
+Its cache updates are temporary. To compile unchanged sources with two
+C compilers, stage once and build the same generated C with both.
 [Ship that directory to another machine](#ship-the-staged-directory) or
 [regenerate it during development](#rebuild-on-edits-with-ninja).
 

@@ -1048,6 +1048,21 @@ generating C, another that needs the same project waits and reopens the
 cache. Clients with current inputs can read concurrently. Separate
 checkouts have independent cache entries.
 
+For a temporary checkout, pass the path of a package you've already
+emitted with the same compiler and cache.
+
+```sh
+./vive package emit base -o generated/base
+./vive package emit experiment -o generated/trial --reuse-from base
+```
+
+The second command reads one snapshot of the base cache. It reads
+the sources in each moved package again and reuses matching checked
+procedures, plans and generated C. Several experiments can run in
+parallel. Each writes its generated files and discards its private
+cache updates. Omit `--reuse-from` when you want a checkout to keep
+its own incremental cache. See the [wheel commands](../../python/README.md#generate-c-for-an-existing-build).
+
 Repeat a build with the same cache and inspect its JSON report. The default cache is `$XDG_CACHE_HOME/vive/packages` or `~/.cache/vive/packages`. Use `--cache DIR` to choose another. For a no-op build the driver can validate the output with a file stat and report `cache_hit`.
 
 | Report fields | What caused work |

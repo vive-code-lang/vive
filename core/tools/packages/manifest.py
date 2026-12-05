@@ -88,7 +88,9 @@ class Package:
 
     @cached_property
     def key(self):
-        return encode([str(self.path), self.identity, self.features, self.providers])
+        # Resolution admits one path per identity. Physical inputs belong to
+        # admission so a moved package can still compare frames and recipes.
+        return encode([self.identity, self.features, self.providers, self.binary])
 
 
 def resolve(root, requested):

@@ -182,7 +182,7 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
             structure[p.key] = old["revision"]
             return checked, reused, admitted, refreshed, old
         old = store.json("admission", p.key, {})
-        inputs = [compiler_id, index_stamp, p.sources, p.providers, [d.key for d in p.dependencies]]
+        inputs = [compiler_id, index_stamp, str(p.path), p.sources, p.providers, [d.key for d in p.dependencies]]
         if p.templates:
             inputs.append(p.templates)
         if p.modules:
@@ -190,9 +190,9 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
         if p.contract:
             inputs.append(file_stamps([p.path.parent / p.contract]))
         try:
-            same_files = bool(old) and file_stamps(old["files"]) == old["files"]
+            same_inputs = inputs == old.get("inputs") and file_stamps(old["files"]) == old["files"]
         except FileNotFoundError:
-            same_files = False
+            same_inputs = False
         scope = visibility.scopes[p.key]
 
         def lookup(key):
@@ -200,8 +200,7 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
 
         uses = old.get("uses", {})
         observed = old.get("native_uses", {})
-        same_admission = (same_files and inputs == old["inputs"] and
-                          all(lookup(k) == v for k, v in uses.items()))
+        same_admission = same_inputs and all(lookup(k) == v for k, v in uses.items())
         same_native = same_admission and all(lookup("native/" + n) == v for n, v in observed.items())
         edges = old.get("edges", ())
         opened = old.get("opened", {})

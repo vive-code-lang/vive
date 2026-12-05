@@ -23,7 +23,7 @@ from admission import admit, public_contracts
 from cache import CacheRace, Store, file_stamps, publish, stamp
 from native_build_inputs import publish_if_changed
 from compiler import execute, package_compiler, write
-from manifest import encode, lock, resolve
+from manifest import encode, lock, manifest_path, resolve
 
 CORE = Path(__file__).resolve().parents[2]
 GENERATED_INPUT = ("-x", "c", "-")
@@ -654,14 +654,19 @@ def targets(args, root):
 
 def compile_project(args, packages, binary, compiler, outputs):
     waited = 0
+    root = packages[-1].path
+    seed = manifest_path(args.reuse_from) if args.reuse_from else root
     while True:
-        store = Store(args.cache, packages[-1].path, binary)
+        store = Store(args.cache, seed, binary)
         try:
-            invoke = store.emitter(compiler) if args.action == "emit" else compiler
+            # A different checkout reads one WAL snapshot and keeps all writes
+            # in the private pending store. It never needs the producer lock.
+            invoke = store.emitter(compiler) if args.action == "emit" and seed == root else compiler
             with tempfile.TemporaryDirectory(prefix="vive-package-") as tmp:
                 result, product = build(args, packages, store, Path(tmp), invoke, [str(binary), stamp(binary)])
             expected = {kind: store.expected(kind, product) for kind in outputs}
-            store.commit()
+            if seed == root:
+                store.commit()
             if outputs:
                 sizes = store.publish_products(product, expected, outputs)
                 primary = "executable" if args.program else "library"
@@ -701,6 +706,7 @@ def main(args=None):
     p.add_argument("action", choices=("build", "emit", "check", "interface", "contract", "signature", "lock", "pack", "run", "test", "deps", "inspect", "loops"))
     p.add_argument("manifest", type=Path, nargs="?", default=Path("."))
     p.add_argument("--cache", type=Path, default=Path(os.getenv("XDG_CACHE_HOME", Path.home()/".cache"))/"vive"/"packages")
+    p.add_argument("--reuse-from", type=Path, help="emit from a read-only cache snapshot of another package checkout")
     p.add_argument("--feature", action="append", default=[])
     target = p.add_mutually_exclusive_group()
     target.add_argument("--entry", help="select a member for Reference execution or inspection")
@@ -728,6 +734,8 @@ def main(args=None):
     argv = list(sys.argv[1:] if args is None else args)
     separator = argv.index("--") if "--" in argv else len(argv)
     ns = p.parse_args(argv[:separator])
+    if ns.reuse_from and ns.action != "emit":
+        p.error("--reuse-from requires package emit")
     program_args = argv[separator+1:]
     if program_args and (ns.action not in ("run", "test") or ns.entry):
         p.error("arguments after -- require a native run or test")

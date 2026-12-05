@@ -195,15 +195,19 @@ def checkouts(work):
     (other / "vive.toml").write_text((work / "vive.toml").read_text())
     (other / "lib.vive").write_text((work / "lib.vive").read_text().replace("add out out 1", "add out out 2"))
 
-    def emit(project, dest="generated"):
+    def emit(project, dest="generated", *opts):
         return json.loads(subprocess.check_output([driver, "package", "emit", project,
-                          "--cache", work/"cache", "-o", project/dest]))
+                          "--cache", work/"cache", "-o", project/dest, *opts]))
 
     with ThreadPoolExecutor() as pool:
         _, first, second = pool.map(emit, (work, other, other), ("generated", "generated", "copy"))
     assert first["units"] == second["units"]
+    variant = emit(other, "trial", "--reuse-from", work)
+    assert variant["checked"] == ["delta"] and variant["reused"]
+    assert str(other / "lib.vive") in variant["sources"] and str(work / "lib.vive") not in variant["sources"]
     for path in [*first["units"], "package.h"]:
-        assert (other/"generated"/path).read_bytes() == (other/"copy"/path).read_bytes()
+        expected = (other/"generated"/path).read_bytes()
+        assert expected == (other/"copy"/path).read_bytes() == (other/"trial"/path).read_bytes()
     for project in (work, other):
         assert not emit(project)["optimized"]
 
