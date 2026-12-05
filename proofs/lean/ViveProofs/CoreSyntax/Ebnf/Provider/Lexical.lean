@@ -77,7 +77,9 @@ theorem schema (h : ValidABI spec) : Written g abi (Header.abiWords spec) := by
   cases spec with
   | none => exact Written.absent
   | some s =>
-    have word : Written g (.token "ABI-SCHEMA") [s] := Written.one (.token ((application s).mpr (h _ rfl)))
-    exact ((Written.lit "abi").seq word).present
+    have word : vocabulary.token "ABI-SCHEMA" s := by
+      simp only [vocabulary,application]
+      exact h s rfl
+    exact ((Written.lit "abi").seq (Written.one (.token word))).present
 
 end ViveProofs.CoreSyntax.Ebnf.Provider

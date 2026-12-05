@@ -75,6 +75,12 @@ theorem class_form {t : Token} (h : Lexical.vocabulary.token kind t) : BareWord 
   · rcases (Lexical.core_name_iff t).mp h with name | ⟨_,eq,body⟩
     · exact .inl (name_bare name)
     · exact .inr ⟨_,_,eq,by decide,body⟩
+  · apply Or.inl
+    rcases Bool.or_eq_true_iff.mp h with name | base
+    · exact name_bare ((Lexical.name_iff _).mp (Bool.and_eq_true_iff.mp name).1)
+    have bare {ks : List String} (hit : ks.contains t.text) (all : ∀ s ∈ ks, BareWord s) :=
+      all _ (List.contains_iff_mem.mp hit)
+    exact bare base (by unfold BareWord Run; decide)
   · exact .inl (name_bare ((Lexical.group_name_iff t).mp h).1)
   · exact .inl (name_bare ((Lexical.group_tail_iff t).mp h).1)
   · contradiction

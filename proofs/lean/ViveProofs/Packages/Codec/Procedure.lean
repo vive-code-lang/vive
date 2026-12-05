@@ -12,16 +12,19 @@ variant_codec ExpressionPolicy
 variant_codec AmbientOp
 variant_codec NativeLeaf
 payload_codec NativeLeaf
+variant_codec Foreign.CInput
+variant_codec Foreign.CResult
+record_codec Foreign.CCall
+payload_codec Foreign.CCall
 
 def procedure (p : Proc) : Proc := { p with body := p.body.map text }
 
 private theorem rows (xs : Array Line) : fromJson? (toJson xs) = .ok (xs.map text) := read_text.array xs
-attribute [local simp] rows
+attribute [local simp] rows lookup_optional optional_default List.lookup_append
 theorem read_procedure : Reconstruct procedure := by
   intro x
-  conv => lhs; unpack_reader
-  simp only [project,Roundtrip.restored,rows]
-  rfl
+  unfold procedure
+  restore_fields
 
 theorem procedure_stable (p : Proc) : procedure (procedure p) = procedure p := by
   simp [procedure,Array.map_map,Function.comp_def,text_stable]
