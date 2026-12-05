@@ -54,7 +54,7 @@ theorem call_request (done : (resolution p scope prepared).code = .ok code)
 theorem raw_request (done : (resolution p scope prepared).code = .ok code)
     (src : prepared.decl.body[pc]? = some line) (ask : Request line) (words_ : line.words = words ++ ["?"])
     (args : ∀ w ∈ words, Decode.operand w) (ordinary : prepared.callAt pc = none) :
-    ∃ op, Decode.Primitive p (resolution p scope prepared).operands words op line.literalTable ∧
+    ∃ op, Decode.Primitive p (resolution p scope prepared).operands words op line.resolvedCall line.literalTable ∧
       Observed prepared code pc op := by
   have rows := Decode.decoded _ done
   obtain ⟨dest,target⟩ := available src ask

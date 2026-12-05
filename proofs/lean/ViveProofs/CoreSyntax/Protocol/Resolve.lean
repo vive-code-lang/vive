@@ -90,7 +90,12 @@ theorem instruction_iff (cut : CoreSyntax.Cut Decode.operand line.words (qualifi
         Decode.Connected labels size pc (.protocol op) edge ins := by
   have plain := not_direct (ws := line.words) cut.source
   rw [Decode.operand_iff plain cut]
-  simp only [source,Decode.Primitive,resolve_iff]
+  have off : ¬Decode.Layout (qualified lib verb::args) := by
+    rintro ⟨q,_,_,eq⟩
+    have ns := namespace_ lib verb
+    rw [(List.cons.inj eq).1,show (q.op.splitOn ".").head! = _ from Text.splitOn_head _ '.'] at ns
+    cases lib <;> cases q <;> exact absurd ns (by decide)
+  simp only [source,Decode.Primitive,Decode.ordinary off,resolve_iff]
   constructor
   · rintro ⟨_,⟨_,input,scope,rfl⟩,link⟩
     exact ⟨_,input,scope,link⟩

@@ -28,7 +28,7 @@ private theorem invalid (p : Program) (s : Check.OperandScope) : (Check.resolveO
   simp [Check.resolveOp,no]
   rfl
 
-private theorem primitive (legal : Decode.Primitive p s words op table) : words ≠ ["fault"] := by
+private theorem primitive (legal : Decode.Primitive p s words op types table) : words ≠ ["fault"] := by
   intro key
   subst words
   cases table with

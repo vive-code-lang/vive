@@ -70,9 +70,12 @@ def Projection.expand (p : Projection) (types : List Ty) (name : String) (body :
       pure d
     | _,_ => throw "missing exclusive worker source"
   let lines ← d.body.mapM fun line => do
+    let instantiate := fun ts : List Ty => ts.map (·.subst (d.params.zip types))
+    if (Vive.Source.LayoutQuery.fromOp? (line.words.headD "")).isSome then
+      return {line with resolvedCall := line.resolvedCall.map instantiate}
     let "call" :: target :: args := line.words | return line
     let callee ← p.callee d.origin target
-    let ts := (line.resolvedCall.getD []).map (·.subst (d.params.zip types))
+    let ts := instantiate (line.resolvedCall.getD [])
     return {line with content := .ofWords ("call" :: callee.name :: args),resolvedCall := some ts}
   return Selection.decl {d with body := lines} ⟨d.name,types⟩ name
 

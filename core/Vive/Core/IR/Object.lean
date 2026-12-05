@@ -45,6 +45,14 @@ private def place (l field : Layout) : Layout :=
   let offset := roundUp l.size field.alignment
   { size := offset + field.size, alignment := max l.alignment field.alignment, offsets := offset :: l.offsets }
 
+abbrev Layout.array (count : Nat) (item : Layout) : Layout :=
+  {size := count * item.size, alignment := item.alignment}
+
+def Layout.product (minimum : Nat) (fields : List α) (ofField : α → Layout) : Layout :=
+  let initial := { size := 0, alignment := minimum : Layout }
+  let l := fields.foldl (fun p field => place p (ofField field)) initial
+  {l with size := roundUp (max 1 l.size) l.alignment, offsets := l.offsets.reverse}
+
 /-- The native object profile uses natural integer alignment. The C compiler
     checks this geometry against its actual declarations. -/
 def layout : ObjectShape → Layout
@@ -54,13 +62,8 @@ def layout : ObjectShape → Layout
       | .boolean => 1
       | _ => (t.intDomain?.getD .word).rep.bits / 8
     {size, alignment := size}
-  | .array count elem =>
-    let item := elem.layout
-    {size := count * item.size, alignment := item.alignment}
-  | .product minimum fields =>
-    let initial := { size := 0, alignment := minimum : Layout }
-    let l := fields.attach.foldl (fun p field => place p field.val.layout) initial
-    {l with size := roundUp (max 1 l.size) l.alignment, offsets := l.offsets.reverse}
+  | .array count elem => Layout.array count elem.layout
+  | .product minimum fields => Layout.product minimum fields.attach fun field => field.val.layout
 termination_by shape => sizeOf shape
 decreasing_by
   · simp; omega
@@ -79,7 +82,7 @@ private theorem offsets (fields : List α) (getLayout : α → Layout) (initial 
 theorem product_offsets (minimum : Nat) (fields : List ObjectShape) :
     (ObjectShape.product minimum fields).layout.offsets.length = fields.length := by
   rw [layout]
-  simp [offsets]
+  simp [Layout.product, offsets]
 
 /-- Opening a view counts the offset in parent elements. A byte parent
     has stride one. A typed parent has the same element as the child. -/

@@ -467,6 +467,11 @@ one object, pass `array<Tally,4>` as the type argument. The
 [typed-view guide](../core/tests/integration/object_views/README.md)
 shows how to project an element or field from that object.
 
+`sizeof<T>()` and `alignof<T>()` return the inline size and alignment
+in bytes without constructing a value. A store contributes its descriptor.
+For example, `sizeof<slots<Row>>()` measures the descriptor, and
+`sizeof<Row>()` measures a resident. See the [aligned page](../core/tests/integration/objects/README.md#measure-storage-without-creating-it).
+
 ## Parameter access and writeback
 
 Pass a record once when several of its fields need to change together.

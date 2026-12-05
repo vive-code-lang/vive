@@ -464,11 +464,13 @@ private def fieldType? (e : Expr) : Compile (Option String) := do
   let some (base,fields) := placePath e | return none
   placeType (String.intercalate "." (base.text :: fields))
 
-private def intrinsicReflection (t : Token) : Compile Bool := do
-  if t.text != "nameof" && t.text != "maskof" then return false
+private def reflectionAvailable (name : String) : Compile Bool := do
   let s ← get
-  return s.logical.isSome && !(← hasCall t.text) &&
-    (s.shapes.lookup? (s.calls.nominals.resolve t.text)).isNone
+  return s.logical.isSome && !(← hasCall name) &&
+    (s.shapes.lookup? (s.calls.nominals.resolve name)).isNone
+
+private def intrinsicReflection (t : Token) : Compile Bool :=
+  if t.text == "nameof" || t.text == "maskof" then reflectionAvailable t.text else pure false
 
 /-- Resolve names against the lexical types without loading or capturing the place. -/
 private def fieldSpelling (site : Token) (arg : Expr) : Compile String := do
@@ -1247,6 +1249,15 @@ mutual
               let (pos,src) ← pair offset source
               return ← writeBytes t root pos src dest
       let t := {t with text := ← callTarget t.text}
+      if args.isEmpty then
+        let name := Source.Targets.name t.text
+        if let some query := Source.LayoutQuery.fromCall? name then
+          if ← reflectionAvailable name then
+            let (_, [ty]) ← liftM (Core.nameArg t.text)
+              | problem t s!"{name} expects one type argument"
+            let out ← resultPlace dest
+            emit t.toSite [query.op,out,ty]
+            return out
       if ← intrinsicReflection t then
         if t.text == "maskof" then return ← assignSlot t.toSite dest (toString (← codeMask t args))
         if args.size == 1 then return ← literalName t.toSite (← fieldSpelling t args[0]!) dest

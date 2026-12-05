@@ -7,12 +7,15 @@ import Vive.Compiler.Correspondence.Origins
 namespace Vive.Compiler.Correspondence.Frame
 open Core
 
+private def Source.typeArguments (s : Source) (ts : List String) : Result (List Ty) := do
+  let scope ← s.environment.calls.aliasScope.elim (pure {}) (·.get)
+  let types ← ts.mapM (scope.resolve s.params)
+  return types.map (·.subst (s.params.zip s.inst))
+
 def Source.invocation (s : Source) (target : String) : Result (String × List Ty) := do
   let (n,ts) ← Surface.Frame.qualifiedApplication (s.types.call target)
   let some callee := s.resolve n | throw s!"unknown lexical callee '{n}'"
-  let scope ← s.environment.calls.aliasScope.elim (pure {}) (·.get)
-  let types ← ts.mapM (scope.resolve s.params)
-  return (callee,types.map (·.subst (s.params.zip s.inst)))
+  return (callee,← s.typeArguments ts)
 
 /-- The lexical target remains the provider. A scheduler must first
     activate ordinary code that forwards its complete frame and status. -/
@@ -109,6 +112,10 @@ private def appendLine (s : Source) (input : Checked) (d : Proc) (line : Vive.So
   | "call" :: args => appendCall s d raw args
   | "call.isolated" :: args => appendCall s d {raw with isolatedCall := true} args
   | op :: args =>
+    if (Vive.Source.LayoutQuery.fromOp? op).isSome then
+      let _ :: spelling :: _ := args | throw "missing layout type"
+      let types ← s.typeArguments [s.types.resolve spelling]
+      return {d with body := d.body.push {raw with resolvedCall := some types}}
     if op.startsWith "call.permit[" then
       let limit ← Syntax.callLimit d op (args.drop 1)
       appendCall s d {raw with effectLimit := some limit} args

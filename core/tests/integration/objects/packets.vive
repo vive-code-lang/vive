@@ -104,6 +104,14 @@ end
 
 record PacketPair repr C rows:array<Packet,2> derive copy forget
 
+private record Page<T> left:u8 values:T live:slots<Packet>
+
+private fn page_geometry<T>() -> size alignment:word
+  return sizeof<Page<T>>(), alignof<Page<T>>()
+
+fn packet_page() -> size alignment:word
+  size, alignment = page_geometry<array<Packet,2>>()?
+
 private fn stamp(edit p:Packet, index:word) -> sample:i16
   p.serial = 91
   return p.values[index]

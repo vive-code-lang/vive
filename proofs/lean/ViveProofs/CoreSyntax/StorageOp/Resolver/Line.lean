@@ -11,16 +11,27 @@ open Check (OperandScope Continuation resolveLine)
 open Decode (Labels Label Control Connected operand)
 open CoreSyntax.Physical.Tables (Ready)
 
-def Action (rs : List Record) (s : OperandScope) (words : List String) (op : Op) : Option WordTable → Prop
-  | none => Meaning rs s words op
+def Action (rs : List Record) (s : OperandScope) (words : List String) (op : Op) (types : Option (List Ty)) : Option WordTable → Prop
+  | none => (¬Decode.Layout words ∧ Meaning rs s words op) ∨
+    ∃ q : Vive.Source.LayoutQuery, ∃ dst arg, words = [q.op,dst,arg] ∧ Decode.Measurement rs s types q dst arg op
   | some t => ∃ name i, words = ["table.lookup",name] ∧ Ready t ∧ SystemOp.Typed s name .word i ∧ op = .lookup i t
 
-theorem action_iff : Decode.Primitive p s ws op table ↔ Action p.records s ws op table := by
-  cases table <;> simp only [Decode.Primitive,Action,resolve_iff,CoreSyntax.Physical.Tables.check_iff,SystemOp.typed_iff]
+theorem action_iff : Decode.Primitive p s ws op types table ↔ Action p.records s ws op types table := by
+  cases table <;> simp only [Decode.Primitive,Action,CoreSyntax.Physical.Tables.check_iff,SystemOp.typed_iff]
+  constructor
+  · intro read
+    by_cases query : Decode.Layout ws
+    · obtain ⟨q,dst,arg,rfl⟩ := query
+      exact .inr ⟨q,dst,arg,rfl,(Decode.layout_iff q).mp read⟩
+    rw [Decode.ordinary query,resolve_iff] at read
+    exact .inl ⟨query,read⟩
+  · rintro (⟨plain,m⟩ | ⟨q,_,_,rfl,m⟩)
+    · rwa [Decode.ordinary plain,resolve_iff]
+    · exact (Decode.layout_iff q).mpr m
 
 def Step (rs : List Record) (s : OperandScope) (labels : Labels) (size pc : Nat) (line : Line) (ins : Instr) :=
   ∃ words op edge, Cut operand line.words words edge.words ∧
-    Action rs s words op line.literalTable ∧ Connected labels size pc op edge ins
+    Action rs s words op line.resolvedCall line.literalTable ∧ Connected labels size pc op edge ins
 
 def Instruction (rs : List Record) (s : OperandScope) (labels : Labels) (size pc : Nat) (line : Line)
     (prepared : Option (Op × Continuation)) (ins : Instr) :=

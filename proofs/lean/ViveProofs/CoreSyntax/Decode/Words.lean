@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Decode.Direct
+import ViveProofs.CoreSyntax.Decode.Layout
 import ViveProofs.CoreSyntax.Call.Invocation
 
 /-! Decode a physical operation and its continuation. A supplied
@@ -7,21 +8,21 @@ import ViveProofs.CoreSyntax.Call.Invocation
     delegate operand resolution to the ordinary checked decoder. -/
 namespace ViveProofs.CoreSyntax.Decode
 open Vive.Core
-open Check (resolveLine resolveOp OperandScope Continuation)
+open Check (resolveLine resolveTypedOp OperandScope Continuation)
 
 def operand (w : String) := w != "->" && w != "else"
 
-def Primitive (p : Program) (scope : OperandScope) (words : List String) (op : Op) : Option WordTable → Prop
-  | none => resolveOp p scope words = .ok op
+def Primitive (p : Program) (scope : OperandScope) (words : List String) (op : Op) (types : Option (List Ty)) : Option WordTable → Prop
+  | none => resolveTypedOp p scope words types = .ok op
   | some table => ∃ index slot, words = ["table.lookup",index] ∧ table.check = .ok () ∧
       scope.typed index .word = .ok slot ∧ op = .lookup slot table
 
 def TextStep (p : Program) (scope : OperandScope) (labels : Labels) (size pc : Nat) (line : Line) (ins : Instr) :=
-  ∃ words op edge, Cut operand line.words words edge.words ∧ Primitive p scope words op line.literalTable ∧
+  ∃ words op edge, Cut operand line.words words edge.words ∧ Primitive p scope words op line.resolvedCall line.literalTable ∧
     Connected labels size pc op edge ins
 
 private theorem parsed (plain : ¬Direct line.words) (src : line.words.span operand = (words,suffix)) :
-    resolveLine p scope labels size pc line none = .ok ins ↔ ∃ op edge, Primitive p scope words op line.literalTable ∧
+    resolveLine p scope labels size pc line none = .ok ins ↔ ∃ op edge, Primitive p scope words op line.resolvedCall line.literalTable ∧
       Continuation.parse suffix = .ok edge ∧ resolveLine p scope labels size pc line (some (op,edge)) = .ok ins := by
   simp only [resolveLine,bind_pure,pure_bind]
   unfold operand at src
@@ -70,7 +71,7 @@ theorem text_iff (plain : ¬Direct line.words) :
 
 theorem operand_iff (plain : ¬Direct line.words) (split : Cut operand line.words words edge.words) :
     resolveLine p scope labels size pc line none = .ok ins ↔
-      ∃ op, Primitive p scope words op line.literalTable ∧ Connected labels size pc op edge ins := by
+      ∃ op, Primitive p scope words op line.resolvedCall line.literalTable ∧ Connected labels size pc op edge ins := by
   rw [parsed plain split.read]
   have suffix : Continuation.parse edge.words = .ok edge := Call.continuation_iff.mpr rfl
   simp [suffix,prepared_iff]

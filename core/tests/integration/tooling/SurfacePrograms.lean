@@ -138,12 +138,20 @@ private def misplace : Instr → Instr
   | ins => ins
 
 private def specialized : IO Unit := do
-  for (path,entry) in [("place_values/values","projected_discard"),("objects/generic","probe"),("object_views/access","replace")] do
-    let files ← Source.load (System.FilePath.mk ("tests/integration/" ++ path ++ ".vive"))
+  for (path,entry) in [("place_values/values","projected_discard"),("objects/generic","probe"),
+      ("objects/packets","packet_page"),("object_views/access","replace")] do
+    let file := System.FilePath.mk ("tests/integration/" ++ path ++ ".vive")
+    let files ← Source.load file
     let p ← IO.ofExcept (Compiler.fromFiles files)
     let (g,named) ← IO.ofExcept (p.prepareRoots entry)
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g named entry)
-    discard <| IO.ofExcept (Whole.certify (fileCatalog files p) v)
+    let whole ← IO.ofExcept (Whole.certify (fileCatalog files p) v)
+    if entry == "packet_page" then
+      discard <| IO.ofExcept (Framed.certify whole)
+      let changed := files.texts.map fun (name,src) => (name,src.replace "sizeof<Page<T>>" "alignof<Page<T>>")
+      let edited ← Source.load file changed
+      if (Whole.certify (fileCatalog edited p) v).isOk then
+        throw (IO.userError "accepted alignment instead of size")
     if entry == "replace" then
       let procs := g.procs.map fun q =>
         Selection.physical q.decl (q.code.map misplace) q.cleanup q.occupancy

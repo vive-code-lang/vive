@@ -52,6 +52,22 @@ fn other(p:ref<Part>) -> x = p.index
     assert emit(work, "warm", "--debug-info")[1] == emit(work, "cold", "--debug-info")[1]
 
 
+def layout_only(work):
+    (work / "vive.toml").write_text('[package]\nname="inline"\nversion="1"\n'
+                                    '[exports]\ncharge="vive_charge"\n')
+    (work / "lib.vive").write_text("""import entries.vive
+private fn stride<T>() -> size:word = sizeof<Entry<T>>()
+fn charge(n:word) -> total:word = n * stride<slots<u16>>()?
+""")
+    # Neither the signatures nor the symbolic width of Entry<T> changes.
+    # Only the concrete layout gains padding before and after the descriptor.
+    for i, (fields, width) in enumerate([("payload:T left right:u8", 40),
+                                         ("left:u8 payload:T right:u8", 48)]):
+        (work / "entries.vive").write_text(f"record Entry<T> {fields}\n")
+        build(work, i)
+        assert value(ctypes.CDLL(str(work / f"{i}.so")), "charge", 5) == (True, 5 * width)
+
+
 def transparent_transfers(work):
     (work / "vive.toml").write_text('[package]\nname="fields"\nversion="1"\nsources=["box.vive","lib.vive"]\n'
                                     '[dependencies]\nstd={modules=["swap"]}\n'
@@ -331,6 +347,8 @@ def shared_targets(work):
 
 
 if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="vive-layout-") as tmp:
+        layout_only(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-fields-") as tmp:
         field_locations(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-transfer-") as tmp:

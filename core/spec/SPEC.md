@@ -1026,6 +1026,22 @@ A generic type parameter in an object field, typed view or scoped callback argum
 
 **Object views.** `view<T>` and `mutview<T>` borrow a region with T's object layout. Opening checks a starting position, an element count and, on a nonempty view, alignment of the resulting address. A mutable view suspends parent access. Reading checks the index and the validity of restricted integers and booleans, including in nested fields. Writing preserves padding. Native accesses copy object bytes through typed temporaries and use native byte order. Reference models aligned bases and little-endian storage. [Object views and native callers](../tests/integration/object_views/README.md)
 
+For a known type `T`, `type.size dst T` assigns the inline size in
+bytes to a word. `type.align dst T` assigns its alignment in bytes.
+The checker resolves aliases in the declaration's module and computes
+the constant again for each concrete type argument. Only the result
+occupies a frame slot. A layout query grants no access to fields or bytes.
+
+The 64-bit native profile supports scalars, fixed arrays, ordinary records
+(including private and mobile records), buffers and sparse slots. Products
+use their declared field order and alignment. Padding at the end of each
+element counts toward an array's size. An empty record occupies at least
+one byte. A `buffer<T>` descriptor contains a data pointer, length and
+capacity. A `slots<T>` descriptor also has an occupancy pointer. The
+element layout is separate. Opaque handles, variants, resources and
+borrowed descriptors have no layout query. A result too large for a word
+is a compile-time error. [Checked example](../tests/integration/objects/README.md#measure-storage-without-creating-it)
+
 For a place `rows` of type `view<T>` or `mutview<T>`, `read.place width rows stride` sets the word `width` to the size of one object of type `T` in bytes, including padding. Core resolves the size after type substitution. The size must fit a word. This operation reads no storage and also works on a vacant place.
 
 In `view.open child parent start count ?` the parent determines the unit of `start`. For `bytes` or `mutbytes`, the start is a byte offset. For `view<T>` or `mutview<T>`, the start and count are in elements of `T`, and the child uses that exact element type. A buffer, inline array or scalar slice may also supply the same element loan it would supply to a typed call. A mutable child requires an exclusive parent. A read-only child may use either parent. An empty range can start at the end. `slice.open` also accepts a `slice<T>` parent and uses its element positions. [Subrange example](../tests/integration/object_views/README.md)
@@ -1196,7 +1212,8 @@ storage-request = "copy", place, storage-bank-operand, place, storage-bank-opera
                 | "save", place, storage-bank-operand
                 | "restore", place, place
                 | "views", place, view-program
-                | ( "channel.send" | "channel.recv" | "channel.try-send" | "channel.try-recv" ), place ;
+                | ( "channel.send" | "channel.recv" | "channel.try-send" | "channel.try-recv" ), place
+                | ( "type.size" | "type.align" ), place, TYPE-ARG ;
 storage-bank-operand = place | DECIMAL-WORD ;
 storage-method = [ "private" ], "method", storage-header ;
 storage-binding = "bind", GENERIC-NAME, GENERIC-NAME, NL ;
@@ -3789,7 +3806,7 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 
 ## Interface source appendix
 
-Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
+Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
 Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/dbe6412792c9b1d3d3af0b2af74551ad65b56ed2/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.

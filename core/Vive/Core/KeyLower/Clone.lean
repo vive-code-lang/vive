@@ -1,3 +1,4 @@
+import Vive.Source.LayoutQuery
 import Vive.Identifier.Fresh
 import Vive.Core.Check.Operands
 import Vive.Core.Parallel.Site
@@ -127,6 +128,10 @@ def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt : Nat �
     for content in instructions do
       let resolvedCall := match content with
         | .invoke _ | .text ("call" :: _) => some []
+        | .text (op :: _) =>
+          if (Vive.Source.LayoutQuery.fromOp? op).isSome then
+            line.resolvedCall.map fun ts => ts.map (·.subst bindings)
+          else none
         | _ => none
       body := body.push {line with content, resolvedCall}
     visit rest locals labels body

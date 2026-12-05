@@ -356,8 +356,8 @@ structure WordTable where
 structure Line where
   location : String
   content : Vive.Source.Instruction
-  /-- Call arguments resolved in their lexical source scope, before a nominal
-      record and a procedure parameter can collapse to the same spelling. -/
+  /-- Type arguments of calls and layout queries, resolved in lexical scope
+      before a nominal record and a parameter can share a spelling. -/
   resolvedCall : Option (List Ty) := none
   literalTable : Option WordTable := none
   grantCut : Option IR.GrantCut := none

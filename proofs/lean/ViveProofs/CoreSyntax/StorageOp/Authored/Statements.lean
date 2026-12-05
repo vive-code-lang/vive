@@ -29,6 +29,7 @@ private theorem instruction (start : Locals p) (h : appendInstruction resolve p 
     split at h
     · exact supplied start h
     · exact staging start h
+  case' h_5 => simp only [pure_bind] at h; repeat' split at h
   all_goals try {cases h; exact start}
   all_goals obtain ⟨_,_,h⟩ := bind_ok h
   all_goals cases h; exact start

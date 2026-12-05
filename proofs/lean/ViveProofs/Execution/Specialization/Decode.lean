@@ -29,10 +29,14 @@ private theorem control (h : Decode.Control label ws ins) : Plain ins ∧ Ground
 private theorem operand (cut : CoreSyntax.Cut Decode.operand line.words ws tail) : raw line = ws :=
   congrArg Prod.fst ((span_eq _ _).symm.trans cut.read)
 
-private theorem primitive (legal : Decode.Primitive p (OperandScope.ofProc d) ws op table) (here : LocalOp op) :
+private theorem primitive (legal : Decode.Primitive p (OperandScope.ofProc d) ws op types table) (here : LocalOp op) :
     Ground (WordSlot d.slots) ws := by
   cases table
-  · exact (ground legal here).mono (fun _ ⟨_,i,t⟩ => from_index i t)
+  · by_cases layout : Decode.Layout ws
+    · obtain ⟨q,_,_,rfl⟩ := layout
+      exact Ground.plain (by cases q <;> simp [heads,Vive.Source.LayoutQuery.op])
+    have src := Decode.ordinary (p := p) (s := OperandScope.ofProc d) (types := types) layout
+    exact (ground (src.symm.trans legal) here).mono (fun _ ⟨_,i,t⟩ => from_index i t)
   obtain ⟨_,_,rfl,_⟩ := legal
   exact Ground.plain (by simp [heads])
 
@@ -60,12 +64,17 @@ theorem grounded {s : Path o} (ins : s.code[i]? = some item) (row : s.resolver.d
   change Decode.Resolution _ _ _ _ _ _ (s.prepared.callAt i) _ at source
   cases call : s.prepared.callAt i
   · rw [call] at source
-    rcases source with direct|⟨_,_,_,_,cut,load,_,_,_,rfl⟩
+    rcases source with direct|⟨_,words,_,_,cut,load,_,_,_,rfl⟩
     · exact (control (w:=WordAt s.resolver.operands) direct).1
     rw [cut.source] at ready
     apply plain_iff.mpr
     cases table : line.literalTable <;> rw [table] at load
-    · have frag := ready.resolve (p:=s.resolver.program)
+    · by_cases layout : Decode.Layout words
+      · obtain ⟨q,_,_,rfl⟩ := layout
+        obtain ⟨_,_,_,_,_,_,_,_,_,rfl⟩ := (Decode.layout_iff q).mp load
+        rfl
+      simp only [Decode.Primitive,Decode.ordinary layout] at load
+      have frag := ready.resolve (p:=s.resolver.program)
       unfold Ensures at frag
       exact frag _ load
     obtain ⟨_,_,_,_,_,rfl⟩ := load

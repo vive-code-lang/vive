@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Frontend.Header
 import Vive.Source.Call
+import Vive.Source.LayoutQuery
 import Vive.Source.Syntax
 import Vive.Core.ByteFields
 import Vive.Core.LiteralTable
@@ -49,7 +50,12 @@ def appendInstruction (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc :
     else Syntax.appendCall p line target args
   | "split.call" :: target :: _ | "ranges.call" :: target :: _ | "edit.call" :: target :: _ =>
     return { p with body := p.body.push (← resolveCall resolve p.params ln target) }
-  | _ => return { p with body := p.body.push ln }
+  | words =>
+    if let op :: _ :: spelling :: _ := words then
+      if (Vive.Source.LayoutQuery.fromOp? op).isSome then
+        let t ← resolve p.params spelling
+        return {p with body := p.body.push {ln with resolvedCall := some [t]}}
+    return {p with body := p.body.push ln}
 
 /-- A fork partitions the frame explicitly, including empty partitions.
     An omitted parallel cut retains the implicit positional binding. -/

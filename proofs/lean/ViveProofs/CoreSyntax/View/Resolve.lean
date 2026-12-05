@@ -76,7 +76,8 @@ theorem view_instruction_iff (cut : Cut Decode.operand line.words ("views" :: ow
     generalize line.words = raw at head h
     cases h <;> simp at head
   rw [Decode.operand_iff plain cut]
-  simp only [source,Decode.Primitive,resolve_views_iff]
+  have off : Vive.Source.LayoutQuery.fromOp? (("views" :: owner :: args).headD "") = none := rfl
+  simp only [source,Decode.Primitive,Decode.unmeasured off,resolve_views_iff]
   constructor
   · rintro ⟨_,⟨_,_,index,h,rfl⟩,edge_⟩
     exact ⟨_,_,index,h,edge_⟩

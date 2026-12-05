@@ -19,6 +19,7 @@ inductive Form : List String → Prop where
   | restore (d : Place dst) (s : Place src) : Form ["restore",dst,src]
   | view (d : Place dst) (tree : View.Form ws prog) : Form ("views"::dst::ws)
   | channel (known : key ∈ Protocol.slotCommands) (src : Place w) : Form [key,w]
+  | layout (known : key ∈ queries) (out : Place dst) (typed : Types.Form ty tree) : Form [key,dst,ty]
 
 private theorem place (s : StorageProc.Link g) : Single g reg Place := s.values.single .place
 
@@ -41,9 +42,13 @@ theorem form_iff (s : StorageProc.Link g) (v : Views g) : Accepts g (.ref "stora
   have reg_ := place s
   have arg_ := bank s
   have verbs := Ebnf.StorageOp.verbs (g := g) (vs := Protocol.slotCommands) (ne := by decide)
-  simp only [syntax_,choice,copy,save,restore,view,channel,keyword,first reg_,first arg_,first verbs,reg_ _,arg_ _]
+  have keys := Ebnf.StorageOp.verbs (g := g) (vs := queries) (ne := by decide)
+  have ty : Single g (.token "TYPE-ARG") (fun w => ∃ tree, Types.Form w tree) := by
+    intro words
+    simp only [token_iff,vocabulary,isOk_iff,Types.read_iff]
+  simp only [syntax_,choice,copy,save,restore,view,channel,layout,keyword,first reg_,first arg_,first verbs,first keys,reg_ _,arg_ _,ty _]
   constructor
-  · rintro (a|b|c|d|e)
+  · rintro (a|b|c|d|e|f)
     · obtain ⟨_,rfl,_,_,rfl,x,_,_,rfl,y,_,_,rfl,z,_,_,rfl,w,_,rfl,n⟩ := a
       exact .copy x y z w n
     · obtain ⟨_,rfl,_,_,rfl,x,_,rfl,y⟩ := b
@@ -55,9 +60,12 @@ theorem form_iff (s : StorageProc.Link g) (v : Views g) : Accepts g (.ref "stora
       exact .view x t
     · obtain ⟨_,_,rfl,k,_,rfl,x⟩ := e
       exact .channel k x
+    · obtain ⟨_,_,rfl,k,_,_,rfl,x,_,rfl,_,term⟩ := f
+      exact .layout k x term
   · intro h
     cases h with
     | view x t => exact .inr (.inr (.inr (.inl ⟨_,rfl,_,_,rfl,x,v.derive t⟩)))
+    | layout k x term => exact .inr (.inr (.inr (.inr (.inr ⟨_,_,rfl,k,_,_,rfl,x,_,rfl,_,term⟩))))
     | copy | save | restore | channel => simp_all [and_assoc]
 
 end ViveProofs.CoreSyntax.Ebnf.StorageProc.Request

@@ -96,11 +96,18 @@ private theorem tickets (made : o.Frame q s.candidate) (impl : body q) (names : 
   simp [getElem!_def,cell,name_]
 
 private theorem primitive (ok : o.Produces input mode excluded p) (made : o.Frame q s.candidate) (impl : body q)
-    (names : Names q.decl) (hit : CoreSyntax.Decode.Primitive s.resolver.program s.resolver.operands words op table) :
+    (names : Names q.decl) (hit : CoreSyntax.Decode.Primitive s.resolver.program s.resolver.operands words op types table) :
     Qualified (env p q.decl plan) op := by
   have m := matchedScope (p:=p) (plan:=plan) made impl
   cases table
-  · have lookup : SameLookup o.source.records p.records := by rw [ok.records]; exact ok.lookup
+  · change resolveTypedOp _ _ words types = .ok op at hit
+    by_cases query : CoreSyntax.Decode.Layout words
+    · obtain ⟨tag,dst,arg,rfl⟩ := query
+      obtain ⟨_,_,_,_,_,_,_,_,picked,rfl⟩ := (CoreSyntax.Decode.layout_iff tag).mp hit
+      obtain ⟨bound,ty⟩ := m.typed picked
+      exact ⟨.inl (OperandScope.operands ty ⟨⟨True.intro,bound⟩,True.intro⟩),True.intro⟩
+    rw [CoreSyntax.Decode.ordinary query] at hit
+    have lookup : SameLookup o.source.records p.records := by rw [ok.records]; exact ok.lookup
     have source := m.resolve (p := o.source) (words := words) (tickets made impl names) (width made) (caller made impl) lookup
     have direct := m.immediate (p:=o.source) (words:=words) lookup
     unfold Result.Ensures at source direct

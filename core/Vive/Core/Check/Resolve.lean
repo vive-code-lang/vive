@@ -3,6 +3,7 @@ import Vive.Source.Call
 import Vive.Std.Primitives
 import Vive.HostView.Resolve
 import Vive.Core.ByteLayout
+import Vive.Core.TypeLayout
 import Vive.Core.Aliases
 import Vive.Core.Check.Continuation
 import Vive.Core.Check.Arguments
@@ -426,6 +427,19 @@ def Check.resolveOp (p : Program) (d : OperandScope) (words : List String) : Res
     return .bank (← Frontend.bankOperation (d.decl.slots.map (·.name)) words)
   resolveOrdinaryOp p d words
 
+/-- A layout query keeps its lexical type argument through specialization.
+    Its only physical operand is a word destination. -/
+def Check.resolveTypedOp (p : Program) (d : OperandScope) (words : List String)
+    (types : Option (List Ty)) : Result Op := do
+  if let [op,target,spelling] := words then
+    if let some query := Vive.Source.LayoutQuery.fromOp? op then
+      let _ ← TypeExpr.read spelling
+      let some [t] := types | throw "missing layout query type"
+      validTy p d.decl.params false t
+      let size ← TypeLayout.measure p.records t query
+      return .set (← d.typed target .word) (.lit size)
+  resolveOp p d words
+
 def Check.resolveLine (p : Program) (d : OperandScope) (labels : Std.HashMap String Nat) (sourceSize pc : Nat) (line : Line)
     (call : Option (Op × Continuation)) : Result Instr := do
   let label := fun s => match labels[s]? with
@@ -446,7 +460,7 @@ def Check.resolveLine (p : Program) (d : OperandScope) (labels : Std.HashMap Str
         let ["table.lookup", index] := words | throw "expected an indexed literal lookup"
         table.check
         pure (.lookup (← d.typed index .word) table)
-      | none => resolveOp p d words
+      | none => resolveTypedOp p d words line.resolvedCall
     (← Continuation.parse suffix).resolve op label next
 
 end Vive.Core

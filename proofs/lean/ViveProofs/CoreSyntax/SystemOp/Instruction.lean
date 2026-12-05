@@ -26,6 +26,9 @@ theorem instruction_iff (c : Command) (cut : CoreSyntax.Cut Decode.operand line.
       ∃ op, Meaning s c op ∧ Decode.Connected labels size pc op edge ins := by
   have plain : ¬Decode.Direct line.words := by rw [cut.source]; exact not_direct c _
   rw [Decode.operand_iff plain cut]
-  simp only [source,Decode.Primitive,resolve_iff]
+  have off : Vive.Source.LayoutQuery.fromOp? (c.words.headD "") = none := by
+    have table : ∀ k ∈ families.flatMap Family.verbs, Vive.Source.LayoutQuery.fromOp? k = none := by decide
+    exact table c.opcode (List.mem_flatMap.mpr ⟨_,c.member,c.verb⟩)
+  simp only [source,Decode.Primitive,Decode.unmeasured off,resolve_iff]
 
 end ViveProofs.CoreSyntax.SystemOp

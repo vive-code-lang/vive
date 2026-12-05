@@ -23,7 +23,7 @@ theorem direct (r : Reference md) (env : NominalNames p.records) (decl : Context
     rw [plain] at m
     rw [written] at source ⊢
     have operands : Authored.Words args := fun k mem => source k (List.mem_append_left _ mem)
-    exact Inclusion.meaning_on (e := .propagate) r env (names.names operands) operands m (.inr trivial)
+    exact Inclusion.action_on (e := .propagate) r env (names.names operands) operands m (.inr trivial)
   · have idx := (Refusal.expanded _).original at_
     rw [Refusal.rewrite_same request] at idx
     obtain ⟨ins,_,rule,_⟩ := (Decode.decoded _ run).at_index idx

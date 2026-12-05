@@ -7,7 +7,7 @@ namespace ViveProofs.CoreSyntax.StorageOp.Original
 open Vive.Core
 open Vive.Frontend.Body (appendInstruction appendStatement)
 
-def expansions := ["dispatch","taildispatch","match","call","call.isolated","split.call","ranges.call","edit.call","parallel","fork","tail","tabulate","locals"]
+def expansions := ["dispatch","taildispatch","match","call","call.isolated","split.call","ranges.call","edit.call","parallel","fork","tail","tabulate","locals","type.size","type.align"]
 
 def Literal (ws : List String) :=
   ws ≠ [] ∧ ws.headD "" ∉ expansions ∧ (ws.headD "").startsWith "call.permit[" = false ∧
@@ -17,7 +17,18 @@ private theorem instruction (no : Literal ln.words) :
     appendInstruction resolve p ln = .ok {p with body := p.body.push ln} := by
   unfold appendInstruction
   generalize ln.words = ws at *
-  split <;> first | rfl | simp [Literal,expansions] at no
+  split
+  case h_5 =>
+    simp only [pure_bind]
+    split
+    · split
+      · rename_i active
+        obtain ⟨q,known⟩ := Option.isSome_iff_exists.mp active
+        rw [Vive.Source.LayoutQuery.fromOp?_iff.mp known] at no
+        cases q <;> simp [Literal,expansions,Vive.Source.LayoutQuery.op] at no
+      · rfl
+    · rfl
+  all_goals simp [Literal,expansions] at no
 
 theorem pushed (no : Literal ln.words) (ok : appendStatement resolve rs p ln = .ok q) :
     q.body = p.body.push ln := by

@@ -43,6 +43,7 @@ def vocabulary : Grammar.Vocabulary String where
     | "NL" => text == "\n"
     | "NAME" | "LABEL" => Vive.Identifier.valid text true
     | "TYPE" => ((Vive.Frontend.Header.annotation "" text).bind (fun ann => Vive.Core.TypeExpr.read ann.1)).isOk
+    | "TYPE-ARG" => (Vive.Core.TypeExpr.read text).isOk
     | "PUBSTATE" => (Vive.Std.GrantSyntax.publication text).isOk
     | "TXNSTATE" => (Vive.Std.GrantSyntax.transaction text).isOk
     | "CUT-CAPABILITY" => text.startsWith "@" && (Vive.Std.Primitives.grantCut? Vive.Std.Library.all [text]).isOk

@@ -347,6 +347,16 @@ In a logical procedure, `for i, item in rows` captures the length of a named col
 
 Use `for item in &rows` or `for i, item in &rows` to bind `item := &rows[i]` instead. The element must be addressable. The ordinary rules for conflicting edits and loan lifetimes apply. Visiting an unoccupied slot refuses. Each written binder can shadow an outer name and must differ from the other binder and the root collection name. [Native example](../../core/tests/integration/packages/queue/lib.vive)
 
+Use `sizeof<T>()` and `alignof<T>()` for the inline size and alignment
+of a type in bytes. Both expressions produce a `word` at specialization.
+They accept one type argument and no values. A procedure or constructor
+of the same name takes precedence. [Core's layout rules](../../core/spec/SPEC.md#object-layout-and-allocation)
+apply even when `T` has no `repr C`. For example, `sizeof<buffer<Row>>()`
+measures the descriptor. Use `sizeof<Row>()` for the spacing of inline
+rows, and include each allocation separately when accounting for owned
+storage. A foreign owner can carry a disposer or other fields outside
+the Vive value.
+
 On a named `view<T>` or `mutview<T>` place, `rows.stride` is the native object size of `T` in bytes, including padding. It is constant after type specialization and available before opening the view. A record field named `stride` retains its ordinary meaning. [Borrowing a whole byte region](../../core/std/primitives.md#work-with-strided-rows)
 
 For a fixed byte layout such as `for i, value in data.u24be`, the count is `data.len / 3` and the read is `data.u24be[i * 3]`. The index counts complete cells from zero. Any trailing partial cell stays unread. A declared field with the same name takes precedence over a layout. [Worked example](../../core/tests/integration/source_forms/logical_calls.py)

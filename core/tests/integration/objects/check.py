@@ -21,7 +21,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         export(SOURCE, root, ['make', 'sample', 'stamp_row', 'lookup', 'mark', 'roundtrip',
-                              'reserve', 'copied_array', 'images', 'exchange_image'])
+                              'reserve', 'copied_array', 'images', 'exchange_image', 'packet_page'])
         storage = HERE / 'storage.vive'
         cases = [('repeat_sample', [0, 0], 0), ('repeat_sample', [7, 0], 0),
                  ('loan_items', [1, 1, 1], 110), ('loan_items', [1, 1, 0], 10),

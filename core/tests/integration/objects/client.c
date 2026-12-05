@@ -12,6 +12,7 @@ extern bool vive_repeat_sample(uint64_t, uint64_t, uint64_t *);
 extern bool vive_last_sample(uint64_t, uint64_t *);
 extern bool vive_resident_fields(uint64_t, uint64_t, uint64_t *);
 extern bool vive_mark_sheet(uint64_t, uint64_t *);
+extern bool vive_packet_page(uint64_t *, uint64_t *);
 extern bool vive_exchange_image(uint64_t, uint64_t *);
 extern bool vive_images(uint64_t, uint64_t, uint64_t *);
 extern bool vive_edit_buffer(uint64_t *);
@@ -31,6 +32,12 @@ typedef struct {
     uint32_t serial;
 } Packet;
 
+typedef struct {
+    uint8_t left;
+    Packet values[2];
+    vv_slots live;
+} Page;
+
 _Static_assert(sizeof(Packet) == sizeof(vv_obj_Packet), "packet size");
 _Static_assert(_Alignof(Packet) == _Alignof(vv_obj_Packet), "packet alignment");
 _Static_assert(offsetof(Packet, tag) == offsetof(vv_obj_Packet, field_tag), "tag offset");
@@ -45,6 +52,9 @@ extern bool vive_reserve(int16_t, uint64_t, int16_t *);
 
 int main(void) {
     uint64_t value;
+    uint64_t size, alignment;
+    assert(vive_packet_page(&size, &alignment));
+    assert(size == sizeof(Page) && alignment == _Alignof(Page));
     assert(vive_detached(0, &value) && value == 33);
     assert(vive_detached(1, &value) && value == 17);
     assert(vive_detached(2, &value) && value == 17);

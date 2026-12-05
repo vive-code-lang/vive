@@ -133,6 +133,7 @@ private def parts (op : String) (args : List String) : Read (List String) := do
 /-- A name in a procedure-operand position denotes a target. Declared
     field, tag and layout selectors retain their written spelling. -/
 def arguments (ctx : Context) (env : Names) (op : String) (args : List String) :=
+  let args := if (Source.LayoutQuery.fromOp? op).isSome then ctx.calls.nominals.layoutOperands args else args
   let callees := Source.Targets.indices (op :: args)
   args.zipIdx.map fun (n, i) =>
     if callees.contains (i+1) then resolveTarget ctx n

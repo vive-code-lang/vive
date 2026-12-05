@@ -71,12 +71,11 @@ theorem Request.physical (ask : Request line) (src : line.content = .text ws) :
 theorem raw_iff (ask : Request line) (raw : line.words = words ++ ["?"])
     (place : ∀ w ∈ words, Decode.operand w) (return_ : Label labels refusalLabel target) :
     resolveLine p scope labels size pc (rewrite line) none = .ok ins ↔
-      ∃ op, Decode.Primitive p scope words op line.literalTable ∧ Transfer op size pc target ins := by
+      ∃ op, Decode.Primitive p scope words op line.resolvedCall line.literalTable ∧ Transfer op size pc target ins := by
   have split : Cut Decode.operand (rewrite line).words words (Continuation.otherwise refusalLabel).words := by
     rw [rewrite_words ask raw]
     exact ⟨rfl,place,by simp [Continuation.words,Decode.operand]⟩
   rw [Decode.operand_iff (rewrite_operation ask) split]
-  have table : (rewrite line).literalTable = line.literalTable := by rw [rewrite_words ask raw]
-  simp only [otherwise_iff,propagate_iff return_,table]
+  simp only [otherwise_iff,propagate_iff return_,rewrite_words ask raw]
 
 end ViveProofs.CoreSyntax.Refusal

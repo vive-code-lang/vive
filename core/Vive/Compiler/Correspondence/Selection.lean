@@ -3,6 +3,7 @@ import Vive.Compiler.Correspondence.Link
 import Vive.Compiler.Package.Admission
 import Vive.Core.KeyLower
 import Vive.Core.SSA.Physical
+import Vive.Core.TypeLayout
 
 /-! Interpret calls from the admitted definitions and policy rows. The
     comparison never takes a body or an implementation choice from the
@@ -125,47 +126,85 @@ def specializedObject (src : Inputs) (d : Proc) (args : List (String × Ty))
   | .write v i s _ => return .write v i s shape
   | .lend .. | .restore .. | .fill .. | .project .. => return op
 
-/-- A stride query has already become a word assignment. Only its original
-    source operands and the layout before and after substitution can change it. -/
+/-- View strides and explicit layout queries have become word assignments.
+    Match their source operands and the original literal before substituting. -/
 def specializedLiteral (src : Inputs) (d : Proc) (args : List (String × Ty))
     (pc dst : Nat) (old : UInt64) : Option UInt64 := do
   if args.isEmpty then return old
   let some line := d.body[pc]? | return old
-  let "read.place" :: out :: view :: "stride" :: edge := line.words | return old
-  guard (Check.Continuation.parse edge).isOk
-  let scope := Check.OperandScope.ofProc d
-  guard ((← (scope.typed out .word).toOption) == dst)
-  let .view _ elem := (scope.slot (← (scope.index view).toOption)).ty | none
-  let formal ← (ObjectShape.ofType src.records elem).toOption
-  guard (formal.layout.size == old.toNat)
-  let actual ← (ObjectShape.ofType src.records (elem.subst args)).toOption
-  let size := actual.layout.size
-  guard (size < UInt64.size)
-  return size.toUInt64
-
-theorem specializedLiteral_changed (made : specializedLiteral src d args pc dst old = some size)
-    (changed : old ≠ size) :
+  match line.words with
+  | "read.place" :: out :: view :: "stride" :: edge =>
+    guard (Check.Continuation.parse edge).isOk
     let scope := Check.OperandScope.ofProc d
-    ∃ row name view edge index w t before after,
-      d.body[pc]? = some row ∧ row.words = "read.place" :: name :: view :: "stride" :: edge ∧
-      (Check.Continuation.parse edge).isOk ∧ scope.typed name .word = .ok dst ∧
-      scope.index view = .ok index ∧ (scope.slot index).ty = .view w t ∧
-      ObjectShape.ofType src.records t = .ok before ∧ before.layout.size = old.toNat ∧
-      ObjectShape.ofType src.records (t.subst args) = .ok after ∧ after.layout.size = size.toNat := by
-  unfold specializedLiteral at made
-  repeat' first | exact (changed (Option.some.inj made)).elim | split at made
-  simp [guard, Option.bind_eq_some] at made
-  obtain ⟨suffix, _, dest, same, index, input, made⟩ := made
-  subst dst
-  split at made <;> try contradiction
-  rename_i w t ty
-  simp [Option.bind_eq_some] at made
-  obtain ⟨before, hb, was, after, ha, fits, result⟩ := made
+    guard ((← (scope.typed out .word).toOption) == dst)
+    let .view _ elem := (scope.slot (← (scope.index view).toOption)).ty | none
+    let formal ← (ObjectShape.ofType src.records elem).toOption
+    guard (formal.layout.size == old.toNat)
+    let actual ← (ObjectShape.ofType src.records (elem.subst args)).toOption
+    let size := actual.layout.size
+    guard (size < UInt64.size)
+    return size.toUInt64
+  | op :: out :: spelling :: edge =>
+    let some query := Source.LayoutQuery.fromOp? op | return old
+    let some [t] := line.resolvedCall | none
+    guard (TypeExpr.read spelling).isOk
+    guard (Check.Continuation.parse edge).isOk
+    let scope := Check.OperandScope.ofProc d
+    guard ((← (scope.typed out .word).toOption) == dst)
+    guard ((← (TypeLayout.measure src.records t query).toOption) == old)
+    (TypeLayout.measure src.records (t.subst args) query).toOption
+  | _ => return old
+
+theorem specializedLiteral_changed (made : specializedLiteral src d args pc dst old = some value)
+    (changed : old ≠ value) :
+    let scope := Check.OperandScope.ofProc d
+    ∃ row name edge, d.body[pc]? = some row ∧ (Check.Continuation.parse edge).isOk ∧
+      scope.typed name .word = .ok dst ∧
+      ((∃ view index w t before after, row.words = "read.place" :: name :: view :: "stride" :: edge ∧
+        scope.index view = .ok index ∧ (scope.slot index).ty = .view w t ∧
+        ObjectShape.ofType src.records t = .ok before ∧ before.layout.size = old.toNat ∧
+        ObjectShape.ofType src.records (t.subst args) = .ok after ∧ after.layout.size = value.toNat) ∨
+       (∃ query : Source.LayoutQuery, ∃ spelling t, row.words = query.op :: name :: spelling :: edge ∧
+        (TypeExpr.read spelling).isOk ∧ row.resolvedCall = some [t] ∧
+        TypeLayout.measure src.records t query = .ok old ∧
+        TypeLayout.measure src.records (t.subst args) query = .ok value)) := by
   have ok {α} {r : Result α} {v} : r.toOption = some v → r = .ok v := by
     cases r <;> simp [Except.toOption]
-  refine ⟨_,_,_,_,index,w,t,before,after,by assumption,by assumption,suffix,ok dest,ok input,ty,ok hb,was,ok ha,?_⟩
-  subst size
-  exact (UInt64.toNat_ofNat_of_lt fits).symm
+  unfold specializedLiteral at made
+  simp only [pure_bind] at made
+  split at made
+  · exact (changed (Option.some.inj made)).elim
+  split at made
+  case h_2 => exact (changed (Option.some.inj made)).elim
+  rename_i line row
+  split at made
+  case h_3 => exact (changed (Option.some.inj made)).elim
+  · rename_i out view edge words
+    simp [guard,Option.bind_eq_some] at made
+    obtain ⟨suffix,_,dest,same,index,input,made⟩ := made
+    subst dst
+    split at made
+    case h_2 => contradiction
+    rename_i w t ty
+    simp [Option.bind_eq_some] at made
+    obtain ⟨before,hb,was,after,ha,fits,result⟩ := made
+    refine ⟨line,out,edge,row,suffix,ok dest,
+      .inl ⟨view,index,w,t,before,after,words,ok input,ty,ok hb,was,ok ha,?_⟩⟩
+    subst value
+    exact (UInt64.toNat_ofNat_of_lt fits).symm
+  · rename_i op out spell edge _ words
+    split at made
+    case h_2 => exact (changed (Option.some.inj made)).elim
+    rename_i q query
+    split at made
+    case h_2 => contradiction
+    rename_i t typed
+    simp [guard,Option.bind_eq_some] at made
+    obtain ⟨spelled,suffix,_,dest,same,_,before,was,after⟩ := made
+    subst dst
+    subst old
+    rw [Source.LayoutQuery.fromOp?_iff.mp query] at words
+    exact ⟨line,out,edge,row,suffix,ok dest,.inr ⟨q,spell,t,words,spelled,typed,ok before,ok after⟩⟩
 
 def instruction (src : Inputs) (linked : Checked) (named : Names)
     (d : Proc) (args : List (String × Ty)) (pc : Nat) : Instr → Option Instr

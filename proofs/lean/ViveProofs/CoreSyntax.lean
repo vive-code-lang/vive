@@ -328,6 +328,10 @@ the complementary failure result. `Resolver.Value.lexical` derives
 the physical value grammar from every checked value under valid slot
 and declaration names.
 
+`Body.append_layout_iff` connects a layout query to the type denoted in
+the declaring scope. `Decode.layout_iff` gives the checked type, measured
+word and destination for `type.size` and `type.align`.
+
 `StorageOp.Resolver.line_iff` covers every source line, prepared
 call, control instruction, literal lookup and continuation. `code_iff`
 lifts the specification to `Admission.Resolution.code` at every

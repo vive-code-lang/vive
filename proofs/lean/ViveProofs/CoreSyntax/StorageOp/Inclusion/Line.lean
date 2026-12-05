@@ -30,6 +30,15 @@ theorem meaning (r : Reference md) (env : NominalNames rs) (good : Valid d) (w :
     (src : Meaning rs (.ofProc d) ws operation) (ends : Targets e) : Accepts r.rules op (ws ++ e.words) := by
   exact meaning_on r env ((good.entries w).scope d) w src ends
 
+theorem action_on (r : Reference md) (env : NominalNames rs) (names : NamesOn (.ofProc d) ws) (w : Words ws)
+    (act : Resolver.Action rs (.ofProc d) ws operation types none) (ends : Targets e) :
+    Accepts r.rules op (ws ++ e.words) := by
+  rcases act with ⟨_,ordinary⟩ | ⟨q,out,arg,rfl,_,_,_,_,typed,_,_,_,place,_⟩
+  · exact meaning_on r env names w ordinary ends
+  · apply emitted r
+    apply request r (.layout (by cases q <;> decide) ?_ typed) ends
+    exact (names.get out).typed (SystemOp.typed_iff.mp place)
+
 theorem resolved_on (r : Reference md) (env : NominalNames p.records) (names : NamesOn (.ofProc d) ln.words) (l : NamedLabels labels)
     (w : Words ln.words) (plain : ln.literalTable = none)
     (ok : Check.resolveLine p (.ofProc d) labels size pc ln none = .ok ins) : Accepts r.rules op ln.words := by
@@ -40,7 +49,7 @@ theorem resolved_on (r : Reference md) (env : NominalNames p.records) (names : N
     have args : Words ws := fun _ mem => w _ (List.mem_append_left _ mem)
     have dst : Words e.words := fun _ mem => w _ (List.mem_append_right _ mem)
     have slots : NamesOn (.ofProc d) ws := fun _ mem => names _ (List.mem_append_left _ mem)
-    exact meaning_on r env slots args act (targets l dst connected)
+    exact action_on r env slots args act (targets l dst connected)
 
 theorem resolved (r : Reference md) (env : NominalNames p.records) (good : Valid d) (l : NamedLabels labels)
     (w : Words ln.words) (plain : ln.literalTable = none)

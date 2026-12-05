@@ -81,7 +81,7 @@ def wordResults : String → Nat
   | "bytes.load" | "bytes.read" | "span.load"
   | "view.len" | "array.len" | "bytes.len" | "span.len" | "slots.len" | "buffer.len" | "slice.len" | "owner.len"
   | "slots.capacity" | "buffer.capacity" | "slice.equal" => 1
-  | op => if op.startsWith "select." || (Core.IR.LaneOp.parse? op).isSome then 1 else 0
+  | op => if (Source.LayoutQuery.fromOp? op).isSome || op.startsWith "select." || (Core.IR.LaneOp.parse? op).isSome then 1 else 0
 
 /-- A nested physical call can initialize a place assigned later on a
     different edge. Index assignment targets once on the first such call.
@@ -293,7 +293,9 @@ private def singleOperation (callArgs : Token → Compile CallArguments) (worker
     for dst in args.take (wordResults op) do
       if Identifier.valid dst && !(← get).cursor.hasPlace dst then
         discard <| bindLocal (start.toSite.token dst) "word"
-  let raw ← if op == "edit.call" then do
+  let raw ← if (Source.LayoutQuery.fromOp? op).isSome then do
+      pure ((← get).calls.nominals.layoutOperands args)
+    else if op == "edit.call" then do
       let handler :: store :: index :: rest := args
         | problem start "edit.call requires a handler, store and index"
       let places ← callPlaces start handler rest (some store)

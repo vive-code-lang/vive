@@ -9,9 +9,12 @@ namespace Vive.Compiler.Correspondence.Framed
 open Surface (Site Expr)
 open Surface.Frame (BytePool)
 
-def intrinsicName (ctx : Context) (target : String) : Bool :=
-  target == "nameof" && ctx.source.body.logical.isSome && !ctx.calls.contains target &&
+def reflectionAvailable (ctx : Context) (target : String) : Bool :=
+  ctx.source.body.logical.isSome && !ctx.calls.contains target &&
     (ctx.source.environment.shapes.lookup? (ctx.calls.nominals.resolve target)).isNone
+
+def intrinsicName (ctx : Context) (target : String) : Bool :=
+  target == "nameof" && reflectionAvailable ctx target
 
 def tableKind? (base : Expr) : Read (Option Surface.Frame.TableKind) := do
   let .name n := base | return none

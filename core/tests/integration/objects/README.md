@@ -24,6 +24,24 @@ core/.lake/build/bin/vive run core/tests/integration/objects/packets.vive roundt
 
 `roundtrip` constructs a packet whose first sample is −13. It boxes the packet, moves the box descriptor, borrows the packet through the new descriptor and copies the first sample before dropping the box. Run `python3 core/tests/integration/objects/check.py` from the root after the build. The [runner](check.py) compiles an independent [C caller](client.c) that declares the packet with an ordinary C array and checks size, alignment and offsets against the generated header.
 
+## Measure storage without creating it
+
+[`packet_page`](packets.vive) returns the size and alignment of a
+private page containing an aligned packet array and a sparse store.
+The [C caller](client.c) compares both results with its own struct.
+
+```vive
+private record Page<T> left:u8 values:T live:slots<Packet>
+
+private fn page_geometry<T>() -> size alignment:word
+  return sizeof<Page<T>>(), alignof<Page<T>>()
+```
+
+For `T = array<Packet,2>`, the page occupies 128 bytes and needs
+32-byte alignment. The size includes the padding before the array and
+the descriptor for `live`. Allocated packet storage and occupancy bytes
+belong to the store's backing allocation.
+
 ## Access an array element
 
 `array<T,N>` holds exactly `N` initialized elements, where `N` is a positive decimal constant. `pack` consumes the elements in index order and `unpack` returns them. Copying, forgetting, disposal and transfer between workers follow the element type.

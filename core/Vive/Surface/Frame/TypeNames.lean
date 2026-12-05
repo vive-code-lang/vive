@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Aliases
 import Vive.Source.Targets
+import Vive.Source.LayoutQuery
 
 namespace Vive.Surface.Frame
 
@@ -69,8 +70,12 @@ def slot (env : TypeNames) := mapSlot env.resolve
     occupancy. Nested types and record fields use the nominal scope. -/
 def procedureSlot (env : TypeNames) := mapSlot (fun ty => if ty == "vacant" then ty else env.resolve ty)
 
-/-- Line-oriented procedures carry type arguments in their calls and place
-    types in the locals preamble. Other operands are never type names. -/
+/-- Type operands are resolved before any local value names. -/
+def layoutOperands (env : TypeNames) : List String → List String
+  | out :: ty :: edge => out :: env.resolve ty :: edge
+  | args => args
+
+/-- Local declarations, layout queries and call targets can name types. -/
 def coreBody (env : TypeNames) (d : Source.Declaration) : Source.Declaration := Id.run do
   if env.isEmpty then return d
   let some p := d.procedure | return d
@@ -78,7 +83,12 @@ def coreBody (env : TypeNames) (d : Source.Declaration) : Source.Declaration := 
   let body := d.body.map fun l =>
     let words := match l.words with
       | "locals" :: xs => "locals" :: xs.map types.slot
-      | words => Id.run (Source.Targets.mapApplications words (pure ∘ types.call))
+      | words => Id.run do
+        let (label,line) := Source.statement words
+        if let op :: args := line then
+          if (Source.LayoutQuery.fromOp? op).isSome then
+            return (label.map (· ++ ":")).toList ++ op :: types.layoutOperands args
+        Source.Targets.mapApplications words (pure ∘ types.call)
     {l with content := .text words}
   return {d with body}
 

@@ -48,13 +48,16 @@ def inputs (p : Program) (callees : Std.HashMap String Proc) (without : Std.Hash
     (d body : Proc) (code : Array Instr) (preserved : List CallFrame.Claim := []) : Inputs := Id.run do
   let mut calls := []
   let mut types := (d.slots ++ body.slots).map (·.ty)
-  for ins in code do
+  for ins in code, pc in [:code.size] do
     if let .step (.call n ts ..) .. := ins then
       unless calls.any (fun (c : Proc × Bool) => c.1.name == n) do
         let target := header callees[n]!
         calls := (target, without.contains n) :: calls
         types := target.args.map (·.ty) ++ types
       types := ts ++ types
+    else if ins matches .step (.set _ (.lit _)) .. then
+      -- A layout query can depend on a record that occupies no frame slot.
+      if let some args := (d.body[pc]?).bind (·.resolvedCall) then types := args ++ types
   let names := types.foldl (nominal p.records) []
   return ⟨d, code, body, calls, p.records.filter (names.contains ·.name), preserved⟩
 

@@ -26,7 +26,9 @@ abbrev save := literal "save" ⋅ reg ⋅ arg
 abbrev restore := literal "restore" ⋅ reg ⋅ reg
 abbrev view := literal "views" ⋅ reg ⋅ ref "view-program"
 abbrev channel := alternatives Protocol.slotCommands (by decide) ⋅ reg
-abbrev syntax_ := alt copy (alt save (alt restore (alt view channel)))
+def queries := ["type.size","type.align"]
+abbrev layout := alternatives queries (by decide) ⋅ reg ⋅ token "TYPE-ARG"
+abbrev syntax_ := alt copy (alt save (alt restore (alt view (alt channel layout))))
 
 end Request
 

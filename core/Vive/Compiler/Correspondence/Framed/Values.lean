@@ -23,6 +23,14 @@ private def application (token : Token) (args : List Input) (expected dst : Opti
   if let some out ← copyBytes? token args dst then return out
   let ctx ← read
   let target := resolveTarget ctx token.text
+  if args.isEmpty then
+    let name := Source.Targets.name target
+    if let some query := Source.LayoutQuery.fromCall? name then
+      if reflectionAvailable ctx name then
+        let (_, [ty]) ← liftM (Core.nameArg target) | throw "expected a type argument"
+        let out ← result dst
+        effect token.toSite query.op [out,ty]
+        return out
   if intrinsicName ctx target then
     match args with
     | [arg] => return ← fieldName token.toSite arg.term dst

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Body.Emission
+import ViveProofs.CoreSyntax.Types.Resolve
 
 /-! A scalar call result can insert copies before and after the call.
     The lowering preserves the preceding code and its source addresses. -/
@@ -74,6 +75,23 @@ theorem appendSupplied_emits (h : Syntax.appendSupplied p ln c = .ok q) : Emissi
 theorem appendCall_expands (h : Syntax.appendCall p line name args = .ok q) : Expansion p q :=
   (appendCall_emits h).toExpansion
 
+/-- The layout operand resolves in the declaring procedure's type scope.
+    The original spelling, destination and edges remain on the same row. -/
+theorem append_layout_iff (scope : TypeScope) (query : Vive.Source.LayoutQuery)
+    (source : line.words = query.op :: dst :: spelling :: edge) :
+    appendInstruction scope.resolve p line = .ok q ↔
+      ∃ t, Types.Denotes scope p.params spelling t ∧
+        q = {p with body := p.body.push {line with resolvedCall := some [t]}} := by
+  have action : appendInstruction scope.resolve p line = (do
+      let t ← scope.resolve p.params spelling
+      return {p with body := p.body.push {line with resolvedCall := some [t]}}) := by
+    unfold appendInstruction
+    rw [source]
+    cases query <;> rfl
+  rw [action,Header.bind_iff]
+  simp only [Types.resolve_iff,pure,Except.pure,Except.ok.injEq]
+  constructor <;> rintro ⟨t,parsed,eq⟩ <;> exact ⟨t,parsed,eq.symm⟩
+
 theorem appendInstruction_emits (h : appendInstruction resolve p line = .ok q) : Emission line p q := by
   unfold appendInstruction at h
   split at h
@@ -83,10 +101,11 @@ theorem appendInstruction_emits (h : appendInstruction resolve p line = .ok q) :
     split at h
     · exact (appendSupplied_emits h).source stamp
     · exact (appendCall_emits h).source stamp
+  case' h_5 => simp only [pure_bind] at h; repeat' split at h
   all_goals first
     | obtain ⟨_,resolve_,h⟩ := Result.bind_ok h
       cases h
-      exact .push _ (resolve_stamp resolve_)
+      first | exact .push _ (resolve_stamp resolve_) | exact .push _ ⟨rfl,id⟩
     | cases h
       exact .push _ (.same _)
 

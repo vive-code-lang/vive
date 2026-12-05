@@ -10,7 +10,7 @@ namespace ViveProofs.CoreSyntax.Ebnf
 
 def dialect : Grammar.Dialect := {
   root := "document"
-  classes := ["NAME","NL","NAT","TYPE","PATH","MODULE","PUBSTATE","TXNSTATE",
+  classes := ["NAME","NL","NAT","TYPE","TYPE-ARG","PATH","MODULE","PUBSTATE","TXNSTATE",
     "DECIMAL-WORD","PERMIT-SEGMENT","CUT-CAPABILITY","GENERIC-NAME","C-SYMBOL","ABI-SCHEMA",
     "TYPED-SLOTS","LIVE-NAMES","LABEL","WORD-LITERAL",
     "S0-BLOCK","S0-FRAME-BLOCK","FIELD-PATH","FIELD-REF","BYTE-EXTENT","NEGATIVE-DECIMAL",
