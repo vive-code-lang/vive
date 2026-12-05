@@ -24,12 +24,13 @@ def exercise(work):
         manifest.write('\n[native]\nsplit_headers = true\ninline = ["vive_packet_accept"]\n')
     product = work / "packet.so"
 
-    def build():
-        return vive.build(package, product, cc=CC, cache=work / "cache",
+    def build(*flags):
+        return vive.build(package, product, cc=CC, cflags=flags, cache=work / "cache",
                           header=work / "packet.h")
 
     assert build()["objects"]
-    assert not build()["objects"]
+    assert build("-ffp-contract=off")["objects"]
+    assert not build("-ffp-contract=off")["objects"]
     accept = C.CDLL(str(product)).vive_packet_accept
     accept.restype = C.c_bool
     accept.argtypes = [C.POINTER(C.c_uint8), C.c_size_t, Word, C.POINTER(Word)]

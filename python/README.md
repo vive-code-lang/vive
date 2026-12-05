@@ -88,6 +88,10 @@ the original `bytearray` for the duration of each call. Offset 0 yields
 Consume the output word only on success.
 
 Use `kind="static"` and an archive filename for a static library. Pass
+`cflags=("-ffp-contract=off",)` to disable implicit FP contraction with
+Clang or GCC. Each entry is one compiler argument, in order, just like
+repeating `--cflag=...` on the CLI. The native object cache includes
+these flags, even when seeded from another checkout. Pass
 `cache=...` to choose where the package driver stores reusable work.
 `report["objects"]` lists the objects compiled during this build. Repeating
 the build with the same inputs and cache yields an empty list. For a larger

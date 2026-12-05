@@ -1,5 +1,5 @@
 """Compile Vive programs with the installed toolchain."""
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 import json
 import os
@@ -21,10 +21,11 @@ def _package(*args):
 
 
 def build(project: str | Path, output: str | Path, *, kind: str = "shared",
-          cache: str | Path | None = None, cc: str | None = None,
+          cache: str | Path | None = None, cc: str | None = None, cflags: Sequence[str] = (),
           header: str | Path | None = None, seed_from: str | Path | None = None) -> dict:
     """Build an exported library. Reuse the package cache and return the build report."""
     args = ["build", project, "--kind", kind, "-o", output]
+    args.extend("--cflag=" + flag for flag in cflags)
     for option, value in (("--cc", cc), ("--cache", cache), ("--header", header),
                           ("--seed-from", seed_from)):
         if value is not None:
