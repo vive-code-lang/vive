@@ -44,14 +44,14 @@ private theorem selected (h : Only ts) (settings : Settings) (d : Defines) :
   | symbol _ ih | number _ ih => simp only [conditions,ih]
   | defined key _ ih => simp only [conditions,used d _ key,ih]
 
-private theorem relevant (lex : Scalar.Lexer.tokenize expr = some ts) (h : Only ts) (settings : Settings) (d : Defines) :
+private theorem relevant (lex : Preprocessor.tokenize expr = some ts) (h : Only ts) (settings : Settings) (d : Defines) :
     evaluate (d.lookup optimized).isSome (d.lookup size).isSome expr = test settings d expr := by
   simp only [evaluate,test,lex,Option.bind_eq_bind,Option.some_bind,selected h settings d]
 
 structure Table (expr : String) where
   cold : Bool
   hot : Bool
-  inputs : ∃ ts, Scalar.Lexer.tokenize expr = some ts ∧ Only ts
+  inputs : ∃ ts, Preprocessor.tokenize expr = some ts ∧ Only ts
   plain : evaluate false false expr = some cold
   compact : evaluate true true expr = some cold
   compactOnly : evaluate false true expr = some cold
@@ -60,7 +60,7 @@ structure Table (expr : String) where
 def Table.pick (t : Table expr) (fast : Bool) := if fast then t.hot else t.cold
 
 def inspect (expr : String) : Option (Table expr) :=
-  match lex : Scalar.Lexer.tokenize expr with
+  match lex : Preprocessor.tokenize expr with
   | none => none
   | some ts => do
     let h ← only ts

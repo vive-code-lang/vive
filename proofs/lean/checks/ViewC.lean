@@ -206,6 +206,11 @@ run_cmd
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  for (version,localEntry) in [("201402L",false),("201703L",true)] do
+    let env : Vive.C.Views.Runtime.Environment := ⟨[("__cplusplus",version)],fun _ => false⟩
+    let some src := env.select header | throwError "unrecognized C++ header"
+    let some entry := src.macros.lookup "VV_HEADER_ENTRY" | throwError "missing header entry"
+    unless ((entry.splitOn "VIVE_INLINE_FN").length != 1) == localEntry do throwError "wrong entry for C++ {version}"
   unless decide (Vive.C.Copying.FillChecked header) do throwError "unresolved uniform fill helper"
   let ignoresTail := header.replace "(diff | (tail ^ pattern)) == 0" "diff == 0"
   if decide (Vive.C.Copying.FillChecked ignoresTail) then throwError "accepted an unchecked fill tail"

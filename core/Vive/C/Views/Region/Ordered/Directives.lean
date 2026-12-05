@@ -26,8 +26,8 @@ def recent : Scalar.Tokens := [.name "__GNUC__",.symbol ">=",.number 14]
 deriving instance DecidableEq for Projection.Control
 
 structure Encoding : Prop where
-  before14 : Scalar.Lexer.tokenize oldGcc = some older
-  since14 : Scalar.Lexer.tokenize newGcc = some recent
+  before14 : Preprocessor.tokenize oldGcc = some older
+  since14 : Preprocessor.tokenize newGcc = some recent
   startFn : Projection.control ("#if " ++ oldGcc) = some (.expression oldGcc)
   startLoop : Projection.control ("#if " ++ clang) = some (.expression clang)
   otherLoop : Projection.control ("#if " ++ newGcc) = some (.expression newGcc)
@@ -39,8 +39,8 @@ private def confirm (p : Prop) [Decidable p] : Option (PLift p) :=
   if h : p then some ⟨h⟩ else none
 
 def encoding : Option (PLift Encoding) := do
-  let ⟨before14⟩ ← confirm (Scalar.Lexer.tokenize oldGcc = some older)
-  let ⟨since14⟩ ← confirm (Scalar.Lexer.tokenize newGcc = some recent)
+  let ⟨before14⟩ ← confirm (Preprocessor.tokenize oldGcc = some older)
+  let ⟨since14⟩ ← confirm (Preprocessor.tokenize newGcc = some recent)
   let ⟨startFn⟩ ← confirm (Projection.control ("#if " ++ oldGcc) = some (.expression oldGcc))
   let ⟨startLoop⟩ ← confirm (Projection.control ("#if " ++ clang) = some (.expression clang))
   let ⟨otherLoop⟩ ← confirm (Projection.control ("#if " ++ newGcc) = some (.expression newGcc))

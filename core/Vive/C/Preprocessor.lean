@@ -33,6 +33,22 @@ private def strip : List Char → Mode → List Char → Option (List Char)
   | '\n' :: _, .quote _, _ => none
   | c :: rest, .quote q, acc => strip rest (if c == q then .code else .quote q) (c :: acc)
 
+/-- Signed decimal constants have the same value with or without a long
+    suffix in a preprocessing condition. Scalar expressions keep their
+    own, type-sensitive suffix grammar. -/
+def tokenize (expr : String) : Option Tokens :=
+  Scalar.Lexer.scan expr.length expr.toList [] fun n chars => do
+    let rest := match chars with
+      | 'L' :: tail | 'l' :: tail => tail
+      | _ => chars
+    guard (!rest.head?.any (fun c => Scalar.Lexer.continuesName c || c == '.'))
+    return (.number n, rest)
+
+def Defines.decimal (defs : Defines) (key : String) : Option Nat := do
+  let some expansion := defs.lookup key | return 0
+  let [.number n] ← tokenize expansion | none
+  return n
+
 private def bit (v : Bool) : Token := .number (if v then 1 else 0)
 
 def conditions (p : Settings) (defs : Defines) : Tokens → Option Tokens
@@ -47,20 +63,20 @@ def conditions (p : Settings) (defs : Defines) : Tokens → Option Tokens
       | _ => none
     return bit enabled :: (← conditions p defs ts)
   | .name a :: .symbol "==" :: .name b :: ts => do
-    let x ← ((defs.lookup a).getD "0").trim.toNat?
-    let y ← ((defs.lookup b).getD "0").trim.toNat?
+    let x ← defs.decimal a
+    let y ← defs.decimal b
     return bit (x == y) :: (← conditions p defs ts)
   | .name key :: .symbol "==" :: .number value :: ts => do
-    let n ← ((defs.lookup key).getD "0").trim.toNat?
+    let n ← defs.decimal key
     return bit (n == value) :: (← conditions p defs ts)
   | .name key :: .symbol "<" :: .number limit :: ts => do
-    let n ← ((defs.lookup key).getD "0").trim.toNat?
+    let n ← defs.decimal key
     return bit (decide (n < limit)) :: (← conditions p defs ts)
   | .name key :: .symbol ">=" :: .number limit :: ts => do
-    let n ← ((defs.lookup key).getD "0").trim.toNat?
+    let n ← defs.decimal key
     return bit (decide (limit ≤ n)) :: (← conditions p defs ts)
   | .name key :: ts => do
-    let n ← ((defs.lookup key).getD "0").trim.toNat?
+    let n ← defs.decimal key
     return bit (n != 0) :: (← conditions p defs ts)
   | .number n :: ts => do return bit (n != 0) :: (← conditions p defs ts)
   | .symbol s :: ts => do
@@ -69,7 +85,7 @@ def conditions (p : Settings) (defs : Defines) : Tokens → Option Tokens
   | _ => none
 
 def test (p : Settings) (defs : Defines) (expr : String) : Option Bool := do
-  let ts ← conditions p defs (← Scalar.Lexer.tokenize expr)
+  let ts ← conditions p defs (← tokenize expr)
   let (e, []) ← Scalar.Parser.expression {} ts | none
   return (← e.eval (fun _ => none)).val != 0
 

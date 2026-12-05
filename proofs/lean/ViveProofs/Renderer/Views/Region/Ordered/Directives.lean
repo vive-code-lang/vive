@@ -13,11 +13,11 @@ open Vive.C.Preprocessor.Projection (Tree Directive active)
 open Scalar (Tokens)
 
 private def cl : Tokens := [.name "defined",.symbol "(",.name "__clang__",.symbol ")"]
-private theorem lexCl : Scalar.Lexer.tokenize clang = some cl := by decide
+private theorem lexCl : Preprocessor.tokenize clang = some cl := by decide
 
 
 def usesClang (defs : Defines) := (defs.lookup "__clang__").isSome
-def version (defs : Defines) := ((defs.lookup "__GNUC__").getD "0").trim.toNat?
+def version (defs : Defines) := defs.decimal "__GNUC__"
 variable (cfg : Settings) (defs : Defines) (gcc : version defs = some major)
 
 private theorem clang_test : test cfg defs clang = some (usesClang defs) := by

@@ -21,7 +21,7 @@ private def tokens : Tokens :=
    .name "defined",.symbol "(",.name "VV_BIG_WORD",.symbol ")",.symbol "&&",
    .name "defined",.symbol "(",.name "VV_LITTLE_WORD",.symbol ")"]
 
-private theorem lex : Scalar.Lexer.tokenize condition = some tokens := by decide
+private theorem lex : Preprocessor.tokenize condition = some tokens := by decide
 
 theorem evaluated (cfg : Settings) (defs : Defines) : test cfg defs condition = some (enabled defs) := by
   simp only [test,lex,tokens,conditions,Option.bind_eq_bind,Option.some_bind,enabled]

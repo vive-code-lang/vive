@@ -94,21 +94,23 @@ def symbol (x : Char) (tail : List Char) : Option (Token × List Char) := do
   return (.symbol (String.singleton x),tail)
 
 /-- Internal scan with source-length fuel and a reverse token accumulator. -/
-def scan : Nat → List Char → Tokens → Option Tokens
-  | _, [], acc => some acc.reverse
-  | 0, _, _ => none
-  | k+1, x::xs, acc => do
-    if spaces x then scan k xs acc
+def scan (fuel : Nat) (chars : List Char) (acc : Tokens)
+    (numberEnd : Nat → List Char → Option (Token × List Char) := finish) : Option Tokens :=
+  match fuel, chars with
+  | _, [] => some acc.reverse
+  | 0, _ => none
+  | k+1, x::xs => do
+    if spaces x then scan k xs acc numberEnd
     else if startsName x then
       let name := String.mk (x :: xs.takeWhile continuesName)
-      scan k (xs.dropWhile continuesName) (.name name :: acc)
+      scan k (xs.dropWhile continuesName) (.name name :: acc) numberEnd
     else if x.isDigit then
       let n ← decimal (x :: xs.takeWhile Char.isDigit)
-      let (t,rest) ← finish n (xs.dropWhile Char.isDigit)
-      scan k rest (t :: acc)
+      let (t,rest) ← numberEnd n (xs.dropWhile Char.isDigit)
+      scan k rest (t :: acc) numberEnd
     else
       let (t,rest) ← symbol x xs
-      scan k rest (t :: acc)
+      scan k rest (t :: acc) numberEnd
 
 def tokenize (source : String) : Option Tokens :=
   scan source.length source.toList []
