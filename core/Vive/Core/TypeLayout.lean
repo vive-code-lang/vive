@@ -9,12 +9,10 @@ namespace Vive.Core.TypeLayout
 open ObjectShape (Layout)
 open scoped Vive.Analysis.ResultOrder
 
-/-- On the 64-bit target the data pointer, optional occupancy pointer, length
-    and capacity each occupy one word. Residents live outside the descriptor. -/
-private def descriptor (sparse : Bool) : Layout :=
-  let word := (ObjectShape.scalar .word).layout
-  let pointers := if sparse then [word,word] else [word]
-  Layout.product 1 (pointers ++ [word,word]) id
+/-- Pointers and size fields each occupy one word on the 64-bit target.
+    Referenced storage contributes no bytes to the descriptor. -/
+private def descriptor (words : Nat) : Layout :=
+  Layout.array words (ObjectShape.scalar .word).layout
 
 private abbrev Memo := Std.HashMap Ty Layout
 
@@ -24,8 +22,10 @@ private def geometry (records : List Record) (t : Ty) (done : Memo) : Result (La
   if t.isScalar then return ((ObjectShape.scalar t).layout, done)
   match t with
   | .var _ => return ((ObjectShape.scalar .octet).layout, done)
-  | .buf _ => return (descriptor false, done)
-  | .slots _ => return (descriptor true, done)
+  | .ref _ => return (descriptor 1, done)
+  | .span | .bytes | .mutbytes | .slice _ | .view .. => return (descriptor 2, done)
+  | .buf _ => return (descriptor 3, done)
+  | .slots _ => return (descriptor 4, done)
   | .array count elem =>
     let (item,done) ← geometry records elem done
     return (Layout.array count item, done)

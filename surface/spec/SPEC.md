@@ -357,6 +357,10 @@ rows, and include each allocation separately when accounting for owned
 storage. A foreign owner can carry a disposer or other fields outside
 the Vive value.
 
+For `rows:slice<bytes>`, `sizeof<bytes>()` gives the inline size of one
+row descriptor and `sizeof<slice<bytes>>()` gives the size of `rows`
+itself. Neither query counts payload bytes or grants a loan.
+
 On a named `view<T>` or `mutview<T>` place, `rows.stride` is the native object size of `T` in bytes, including padding. It is constant after type specialization and available before opening the view. A record field named `stride` retains its ordinary meaning. [Borrowing a whole byte region](../../core/std/primitives.md#work-with-strided-rows)
 
 For a fixed byte layout such as `for i, value in data.u24be`, the count is `data.len / 3` and the read is `data.u24be[i * 3]`. The index counts complete cells from zero. Any trailing partial cell stays unread. A declared field with the same name takes precedence over a layout. [Worked example](../../core/tests/integration/source_forms/logical_calls.py)

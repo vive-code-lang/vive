@@ -489,7 +489,7 @@ one object, pass `array<Tally,4>` as the type argument. The
 shows how to project an element or field from that object.
 
 `sizeof<T>()` and `alignof<T>()` return the inline size and alignment
-in bytes without constructing a value. A store contributes its descriptor.
+in bytes without constructing a value. Stores and borrowed views contribute only their descriptors.
 For example, `sizeof<slots<Row>>()` measures the descriptor, and
 `sizeof<Row>()` measures a resident. See the [aligned page](../core/tests/integration/objects/README.md#measure-storage-without-creating-it).
 

@@ -435,7 +435,7 @@ def Check.resolveTypedOp (p : Program) (d : OperandScope) (words : List String)
     if let some query := Vive.Source.LayoutQuery.fromOp? op then
       let _ ← TypeExpr.read spelling
       let some [t] := types | throw "missing layout query type"
-      validTy p d.decl.params false t
+      checkSlotType p d.decl.params t
       let size ← TypeLayout.measure p.records t query
       return .set (← d.typed target .word) (.lit size)
   resolveOp p d words

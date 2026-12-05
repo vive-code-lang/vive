@@ -14,6 +14,7 @@ extern bool vive_last_sample(uint64_t, uint64_t *);
 extern bool vive_resident_fields(uint64_t, uint64_t, uint64_t *);
 extern bool vive_mark_sheet(uint64_t, uint64_t *);
 extern bool vive_packet_page(uint64_t *, uint64_t *);
+extern bool vive_descriptor_geometry(uint64_t *, uint64_t *, uint64_t *, uint64_t *);
 extern bool vive_exchange_image(uint64_t, uint64_t *);
 extern bool vive_images(uint64_t, uint64_t, uint64_t *);
 extern bool vive_edit_buffer(uint64_t *);
@@ -56,6 +57,10 @@ int main(void) {
     uint64_t size, alignment;
     assert(vive_packet_page(&size, &alignment));
     assert(size == sizeof(Page) && alignment == _Alignof(Page));
+    uint64_t row_size, slice_size, view_align, ref_size;
+    assert(vive_descriptor_geometry(&row_size, &slice_size, &view_align, &ref_size));
+    assert(row_size == sizeof(vv_bytes) && slice_size == sizeof(vv_slice));
+    assert(view_align == _Alignof(vv_mutbytes) && ref_size == sizeof(const Packet *));
     assert(vive_detached(0, &value) && value == 33);
     assert(vive_detached(1, &value) && value == 17);
     assert(vive_detached(2, &value) && value == 17);

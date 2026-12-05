@@ -42,6 +42,13 @@ For `T = array<Packet,2>`, the page occupies 128 bytes and needs
 the descriptor for `live`. Allocated packet storage and occupancy bytes
 belong to the store's backing allocation.
 
+For a table of byte ranges, `sizeof<bytes>()` gives the spacing of
+the descriptors and `sizeof<slice<bytes>>()` measures the single
+descriptor for the table. Both occupy 16 bytes on the 64-bit target.
+[`descriptor_geometry`](packets.vive) also checks the alignment of a
+`mutview<Packet>` descriptor and the size of a `ref<Packet>` pointer.
+Both use 8-byte alignment even when the packet requires 32-byte alignment.
+
 ## Access an array element
 
 `array<T,N>` holds exactly `N` initialized elements, where `N` is a positive decimal constant. `pack` consumes the elements in index order and `unpack` returns them. Copying, forgetting, disposal and transfer between workers follow the element type.
