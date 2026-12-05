@@ -78,7 +78,7 @@ theorem selected {s : Surface.Selected input src catalog root} {r : Request}
   exact ⟨entry, linked⟩
 
 theorem wrapper_included (l : Native.Lowering)
-    (ok : l.definitions chosen tables kernels wrappers = .ok definitions) :
+    (ok : l.definitions chosen tables kernels wrappers direct = .ok definitions) :
     ∀ x ∈ wrappers, x ∈ definitions := by
   unfold Native.Lowering.definitions Native.WorkerBody.render at ok
   generalize l.planWorkers _ _ = plan at ok
