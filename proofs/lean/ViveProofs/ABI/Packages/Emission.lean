@@ -19,9 +19,9 @@ structure HostEmission (r : Recipe) (headers : ProviderHeaders) (product : Nativ
   code : product.host?.map (·.code) = some w.code
   included : w.code ∈ product.unit.definitions
   embedded : r.inlineHost? headers = .ok product.inline?
-  companion : ∀ {form}, form ∈ r.companions → ∃ code header,
+  companion : ∀ {form reborrow}, (form,reborrow) ∈ r.companions → ∃ code header,
     Native.HostABI.companion form l.toModule q r.roots.head!.2 (Native.Mask.required g)
-        (r.entryRanges.map WordContract.invalidInput) = .ok (code,header) ∧
+        (r.entryRanges.map WordContract.invalidInput) (reborrow := reborrow) = .ok (code,header) ∧
       code ∈ product.unit.definitions
 
 theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.render r headers = .ok product) :
@@ -43,7 +43,7 @@ theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.
     cases last
     have present := Exports.wrapper_included l rendered _ (List.mem_cons_self ..)
     refine ⟨g,l,q,w,prepared,selected,built,rfl,List.mem_append_right _ present,embedded,?_⟩
-    intro form requested
+    intro form reborrow requested
     obtain ⟨⟨code,header⟩,member,companion⟩ := Requirements.mapM_member made requested
     have included : code ∈ w.code :: extra.map Prod.fst :=
       List.mem_cons_of_mem _ (List.mem_map.mpr ⟨_,member,rfl⟩)

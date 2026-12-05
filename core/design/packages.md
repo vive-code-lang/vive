@@ -1252,7 +1252,7 @@ group. With `VIVE_CPP_SPANS`, you can pass ranges directly, as in
 `vive::borrowed::bind(copy, dst, input, &key, &value)` followed by
 `copy()`. See the [queue client](../tests/integration/packages/queue/client.cc).
 
-**Keep every bound address and extent valid.** Binding checks ranges,
+**Keep every retained address and extent valid.** Binding checks ranges,
 including alignment, minimum lengths and separation from the frame.
 It stores the pointers and range descriptors without allocating or
 copying the data. Each call reads current data, checks input values and
@@ -1275,12 +1275,9 @@ access to its writable storage. If the ranges change often, use
 To let Vive select and invoke a set of these frames, expose a
 [single-method interface](../tests/integration/open_interface/README.md#call-a-list-of-workers)
 and borrow each bound call with `vive::borrowed::callback<Interface>`.
-The method takes the remaining by-value arguments. A bound address
+The method takes the remaining by-value arguments. A retained address
 must stay disjoint from any live Vive loan that would conflict with its
-use. Pass the current edit into the host method and forward it with
-`vive::borrowed::call(site, ...)`. The site remembers numeric ranges and
-uses the current pointer on every call. If the callback calls the worker
-many times, it can also bind a frame for the duration of that callback.
+use. To edit a place lent by the caller, pass the loan through the method.
 
 For `slice<bytes>`, binding checks the entire descriptor table,
 including rows the worker might skip. Keep the table, every descriptor
@@ -1288,14 +1285,65 @@ and the storage it describes valid until reset. You can edit the bytes
 between calls. Before replacing a row or resizing its storage, reset
 the frame and bind again after the change. See the [segment client](../tests/integration/packages/check.py).
 
+### Pass a fresh loan to a bound worker
+
+Use `native.reborrow` when a method lends an object or range to a
+worker at each call. The [queue example](../tests/integration/packages/queue/lib.vive)
+shares the signature between the method and its worker.
+
+```vive
+signature Update(edit dst:Request, offset:word, src:slice<Request>)
+interface Writer
+  fn put(self:ref<Self>, ..Update)
+dynamic Sink = Writer
+
+fn put(..Update, key:ref<Key>)
+  dst.mode = src[offset].mode + word(key.index)
+```
+
+```toml
+[native.reborrow]
+vive_put = ["dst", "src"]
+```
+
+Name the public inputs. This declaration also enables the bound call.
+Bind all storage to check separation. The frame saves only the numeric
+address and any element count for each listed input.
+
+```cpp
+namespace v = vive::borrowed;
+vive::bound_call<&vive_put> put;
+if (!v::bind(put, &dst, src, &key)) return false;
+const auto sink = v::callback<vv_obj_Sink>(put);
+return v::vive_forward(&sink, &dst, 1, src);
+```
+
+Here the frame retains `key`. When Vive calls `sink.put`, the worker
+receives the current `dst`, `offset` and `src` in declaration order.
+The method table calls the bound entry directly when the signatures
+match. From C++, invoke the same worker with `v::call(put, &dst, 1, src)`.
+A different address or count returns `false` before the worker runs.
+To rebind automatically when a listed input changes, use `v::call_bound`
+and supply all the arguments, including `&key`.
+
+Use flat borrowed inputs. A `slice<bytes>` contains further addresses,
+and an [editable store callback](#reenter-a-store-from-a-host-method)
+receives a loan token that a host method must first bind to its owner.
+An edit of a `mutview` element lends a temporary. Pass the view and
+index when the worker needs a stable address. Keep the frame still
+and alive while a method table borrows it.
+
 ### Watch the arguments that can change
 
 When most addresses are stable, `vive::borrowed::call_bound` can do
 both steps. Pass the original arguments in order. Wrap each pointer or
-range that can change in `watch`. The first call binds every address.
+range that can change in `watch` unless it already uses `reborrow`.
+The first call binds every address.
 A change in a watched address or count triggers a full bind. When
-both match, the frame still uses the saved pointer. Reset the frame when
-a loan ends, even if the next loan starts at the same address. A failed bind
+both match, `watch` still uses the saved pointer. Reset the frame when
+a retained loan ends, even if the next loan starts at the same address.
+For retained ranges, `bind` and `call_bound` accept named containers
+and borrowed views. Keep their backing storage alive. A failed bind
 invalidates the previous binding and returns `false` without running
 the worker.
 

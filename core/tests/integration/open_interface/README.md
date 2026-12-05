@@ -199,7 +199,10 @@ same example, `root.child(id)?` returns a `ref<Self>@self`. Calling
 Each loan ends by the time its parent loan ends. Descriptors, tables
 and contexts must remain valid during reentry. Declare any edits to
 Vive's live places as method arguments. A capture must never bypass a
-loan, even if it happens to contain the same address.
+loan, even if it happens to contain the same address. Use
+[`native.reborrow`](../../../design/packages.md#pass-a-fresh-loan-to-a-bound-worker)
+to pass such a method argument directly to a bound worker. The queue
+example's `Sink` lends the current destination and source at each call.
 
 ## Use typed C++ methods
 

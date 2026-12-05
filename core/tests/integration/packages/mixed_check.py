@@ -828,7 +828,12 @@ def main():
         manifest=p/'vive.toml'
         writable=p/'policy-core.vive'
         untouched=(p/'client.vive').read_bytes()
-        original=manifest.read_text()
+        # A reborrow names the public input even when the Core worker renames it.
+        original=manifest.read_text()+'''\n"packet.valid" = "vive_valid"
+[native.reborrow]
+vive_valid = ["input"]
+'''
+        writable.write_text(writable.read_text().replace('input','row'))
         core=original.replace('"reader.vive",','"policy-core.vive", "reader.vive",').replace('["policy.vive"]','[]')
         consumer=tmp/'consumer'
         consumer.mkdir()

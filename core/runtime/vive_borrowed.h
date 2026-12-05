@@ -47,8 +47,14 @@ public:
 
 }
 
+namespace vive {
+template<auto Entry> class bound_call;
+}
+
 namespace vive::detail {
 struct bound_access {
+  template<class Site>
+  static constexpr auto run = Site::run;
   template<class Site>
   static auto const& frame(const Site& site) noexcept { return site.frame_; }
 };
@@ -156,6 +162,15 @@ template<class U, class T> concept bindable =
     (std::is_pointer_v<T> || std::ranges::borrowed_range<operand<U>> ||
      (std::is_lvalue_reference_v<T> && handle<operand<U>, std::remove_reference_t<T>>));
 
+// Converting a temporary container to span<const T> would hide its lifetime.
+template<class View> struct retained : View {
+  retained() = default;
+  template<bindable<View> T>
+  retained(T&& range) : View(detail::argument(std::forward<T>(range))) {}
+  template<class T> requires std::is_constructible_v<View, T*, size_t>
+  retained(T* ptr, size_t count) : View(ptr, count) {}
+};
+
 template<class T, class Saved> bool changed(const T&, const Saved&) noexcept { return false; }
 
 template<class T, class Saved> bool changed(watched<T> arg, const Saved& saved) noexcept {
@@ -176,13 +191,32 @@ bool callback_target(const void* state, Args... args) noexcept {
   return dispatch<Method>(*static_cast<const Host*>(state), args...);
 }
 
+template<class Interface>
+using table = std::remove_cvref_t<decltype(*std::declval<Interface>().vtable)>;
+
 template<class Interface, class Host, auto... Methods>
 inline constexpr auto callback_table = [] {
-  using Table = std::remove_cvref_t<decltype(*std::declval<Interface>().vtable)>;
+  using Table = table<Interface>;
   static_assert(!requires { Table{callback_target<Host, Methods>..., nullptr}; },
                 "a Vive callback needs one method per table slot");
   return Table{callback_target<Host, Methods>...};
 }();
+
+template<class Interface, class Site>
+inline constexpr table<Interface> bound_table{::vive::detail::bound_access::run<Site>};
+
+template<class Interface, class Host>
+constexpr Interface receiver(const Host& host) noexcept {
+  return {std::addressof(host), &callback_table<Interface, Host, &Host::operator()>};
+}
+
+template<class Interface, auto Entry>
+  requires requires { table<Interface>{::vive::detail::bound_access::run<::vive::bound_call<Entry>>}; }
+        && (!requires { table<Interface>{nullptr, nullptr}; })
+constexpr Interface receiver(const ::vive::bound_call<Entry>& site) noexcept {
+  return {std::addressof(::vive::detail::bound_access::frame(site)),
+          &bound_table<Interface, ::vive::bound_call<Entry>>};
+}
 }
 
 // Reenter with the original element type and the pointer from the current loan.
@@ -197,7 +231,7 @@ template<class Interface, auto... Methods, class Host> requires std::is_lvalue_r
 [[nodiscard]] constexpr Interface callback(Host&& host) noexcept {
   using T = std::remove_cvref_t<Host>;
   if constexpr (!sizeof...(Methods)) {
-    return callback<Interface, &T::operator()>(host);
+    return detail::receiver<Interface>(host);
   } else {
     return {std::addressof(host), &detail::callback_table<Interface, T, Methods...>};
   }

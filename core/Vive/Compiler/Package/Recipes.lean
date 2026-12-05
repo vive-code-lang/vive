@@ -24,8 +24,8 @@ structure Recipe where
   imports : List String
   entryRanges : List WordContract := []
   callSite : Bool := false
-  boundCall : Bool := false
-  boundEntries : List String := []
+  boundCall : Option (List Nat) := none
+  boundEntries : List BoundEntry := []
   directEntry? : Option LinkedWorker := none
   directCalls : List String := []
   inlineBodies : List Body := []
@@ -255,7 +255,7 @@ def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export)
   let recipe := {
     symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, freshBanks := true
     callSite := entry.callSite, boundCall := entry.boundCall
-    boundEntries := if entry.boundCall && !direct && !(layout.framesFor root).isEmpty then [entry.symbol] else []
+    boundEntries := if direct || (layout.framesFor root).isEmpty then [] else entry.boundEntry?.toList
     optimize := options.optimize, debugDirs? := options.debugDirs?, entryRanges := entry.entryRanges
     runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)
     stateTypes := headerStores wrapper.decl inlineBodies

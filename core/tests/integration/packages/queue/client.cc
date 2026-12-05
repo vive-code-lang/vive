@@ -1,5 +1,6 @@
 #define VIVE_CPP_SPANS
 #include "queue.h"
+#include <array>
 #include <cassert>
 #include <initializer_list>
 #include <utility>
@@ -187,6 +188,24 @@ static void check_actions() {
     assert(!vive_run_group(&end, 0));
 }
 
+static void check_reborrow() {
+    namespace v = vive::borrowed;
+    vv_obj_Key key{1};
+    vv_obj_Request dst{}, other{}, src[] = {{10}, {20}};
+    vive::bound_call<&vive_put> put;
+    const auto sink = v::callback<vv_obj_Sink>(put);
+    assert(v::bind(put, &dst, src, &key));
+    assert(v::vive_forward(&sink, &dst, 1, src) && dst.field_mode == 21);
+    assert(!v::vive_forward(&sink, &other, 0, src) && other.field_mode == 0);
+    assert(!put(&dst, 0, src, 1) && dst.field_mode == 21);
+    key.field_index = 6;
+    assert(!v::call(put, &dst, 0, src) && dst.field_mode == 21);
+    key.field_index = 2;
+    assert(v::call_bound(put, &other, 0, src, &key) && other.field_mode == 12);
+    assert(!v::call_bound(put, &src[0], 0, src, &key));
+    assert(!v::vive_forward(&sink, &other, 1, src) && other.field_mode == 12);
+}
+
 static void check_dispatch() {
     struct Reader {
         std::string_view stored{"x\0y", 3};
@@ -206,6 +225,12 @@ static void check_dispatch() {
     assert(read(3) && suffix == reinterpret_cast<const uint8_t*>(reader.stored.data()+2));
     assert(count == 1 && index == 1);
 }
+
+template<class T>
+concept binds_bytes = requires(vive::bound_call<&vive_copy_byte>& copy, std::span<uint8_t> dst, T&& src) {
+    vive::borrowed::bind(copy, dst, std::forward<T>(src), nullptr, nullptr);
+};
+static_assert(binds_bytes<std::array<uint8_t, 4>&> && !binds_bytes<std::array<uint8_t, 4>>);
 
 static void check_bound_calls() {
     vive::slot_state left, right, notes;
@@ -369,6 +394,7 @@ int main(int argc, char **) {
     check_bytes(copy);
     check_bound_calls();
     check_actions();
+    check_reborrow();
     check_dispatch();
     check_image();
     check_typed_paint();

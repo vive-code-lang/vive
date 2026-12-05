@@ -77,6 +77,10 @@ def Admitted.metadata (result : Admitted) : Json := Id.run do
   let ⟨result,modules,paths,prepared,_⟩ := result
   let clients := clientSignatures result.image
   let ranges := entryRanges clients prepared.rules
+  -- A typed implementation can rename its slots. Retain the public
+  -- labels after expanding parameters, before positional normalization.
+  let names := clients.filterMap fun (symbol,_) =>
+    (prepared.signatures[symbol]?).map fun call => (symbol,toJson (call.frame.formals.map (·.name)))
   let mut missingCalls : Std.HashSet String := {}
   let mut moduleNames : Std.HashSet String := {}
   for info in prepared.infos do
@@ -88,7 +92,8 @@ def Admitted.metadata (result : Admitted) : Json := Id.run do
         missingCalls := missingCalls.insert name
   return Json.mkObj [("files",toJson paths),("logical",prepared.logical),("templates",toJson prepared.templates),
     ("moduleNames",toJson moduleNames.toList),("interfaceTypes",toJson (interfaceTypes result.image)),
-    ("logicalUses",toJson prepared.uses),("missingCalls",toJson missingCalls.toList),("entryRanges",ranges),("clientSignatures",Json.mkObj clients)]
+    ("logicalUses",toJson prepared.uses),("missingCalls",toJson missingCalls.toList),("entryRanges",ranges),
+    ("entryNames",Json.mkObj names),("clientSignatures",Json.mkObj clients)]
 
 def admitRequest (input output : String) : IO Json := do
   let request : AdmissionRequest ← read input

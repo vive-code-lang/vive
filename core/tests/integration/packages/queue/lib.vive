@@ -107,6 +107,17 @@ fn append_pair(mode:word, edit left:slots<Queue>, value:word, edit notes:slots<w
 
 record Key repr C align 8 index:range<0,5> derive copy forget
 
+signature Update(edit dst:Request, offset:word, src:slice<Request>)
+interface Writer
+  fn put(self:ref<Self>, ..Update)
+dynamic Sink = Writer
+
+fn forward(sink:ref<Sink>, ..Update)
+  sink.put(..)?
+
+fn put(..Update, key:ref<Key>)
+  dst.mode = src[offset].mode + word(key.index)
+
 fn copy_byte(edit dst:mutbytes, src:bytes, key:ref<Key>) -> out:word
   let i:word
   index = key.index

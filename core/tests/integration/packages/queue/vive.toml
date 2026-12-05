@@ -27,6 +27,8 @@ reserve = "vive_reserve"
 take_note = "vive_take_note"
 append_pair = "vive_append_pair"
 copy_byte = "vive_copy_byte"
+forward = "vive_forward"
+put = "vive_put"
 grow = "vive_grow_image"
 read_pixels = "vive_read_pixels"
 save_image = "vive_save_image"
@@ -41,3 +43,6 @@ inline = ["vive_run_actions", "vive_deadline", "vive_get_mark", "vive_copy_byte"
 local = ["lib.vive#queue_length"]
 call_sites = ["vive_append_pair", "vive_copy_byte"]
 bound_calls = ["vive_get_range", "vive_pop_job", "vive_append_pair", "vive_copy_byte", "vive_read_pixels"]
+
+[native.reborrow]
+vive_put = ["src", "dst"]

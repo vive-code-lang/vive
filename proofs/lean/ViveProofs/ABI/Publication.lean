@@ -113,6 +113,7 @@ theorem issued
     obtain ⟨_, _, built⟩ := Result.bind_ok built
     obtain ⟨⟨_, _⟩, _, built⟩ := Result.bind_ok built
     obtain ⟨_, _, built⟩ := Result.bind_ok built
+    obtain ⟨_, _, built⟩ := Result.bind_ok built
     cases built
     constructor
     simp only [List.length_zipIdx]

@@ -4576,7 +4576,9 @@ slice or handle can back the loan. The caller must finish using the
 result before editing, moving or releasing the backing storage.
 [Typed C++ caller](../../core/design/packages.md#grow-a-buffer-and-lend-its-contents)
 
-For repeated calls from C++, `call_sites` reuses range checks while you supply storage each time. With `bound_calls`, bind the pointers and counts once and pass only by-value inputs on each invocation. Keep the bound ranges and output locations valid. With `slice<bytes>`, keep the table and each descriptor fixed until reset. You can update the payload bytes between calls. Both adapters run the same checked procedure. [Examples and lifetime requirements](../../core/design/packages.md#bind-stable-storage-once)
+For repeated calls from C++, `call_sites` reuses range checks while you supply storage each time. With `bound_calls`, bind all pointers and counts once. Keep the retained storage and output locations valid. With `slice<bytes>`, keep the table and each descriptor fixed until reset. You can update the payload bytes between calls.
+
+To supply a fresh loan to a bound worker, list the public name of the flat borrowed input under [`native.reborrow`](../../core/design/packages.md#pass-a-fresh-loan-to-a-bound-worker). Pass it and any by-value inputs in declaration order. The worker checks for the same address and count and uses the pointer from the current call. A matching single-method interface can pass the loan directly. All adapters run the same checked procedure. [Lifetime requirements](../../core/design/packages.md#bind-stable-storage-once)
 
 Core rejects C11 keywords as foreign symbols and granted destructor symbols. Sparse storage reserves the exact helper names `vv_slots_find` and `vv_slots_mask`. Banked and copied-owner wrappers also reserve `vive_allocation_policy`. Choose another `vive_` wrapper symbol when migrating a conflicting export. Target admission and declaring-module grants apply independently of the generated Core name. [Core symbol rules](../../core/spec/SPEC.md#vc-013)
 

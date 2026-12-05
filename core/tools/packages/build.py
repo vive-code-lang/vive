@@ -149,9 +149,34 @@ def exported_member(pkg, image, name):
     raise ValueError(f'{pkg.path}: unknown or private export {name}')
 
 
+def resolve_reborrows(exports, headers):
+    """Use public carrier positions on both sides of a separately compiled call."""
+    pending = {e["name"] for e in exports if e["boundCall"]}
+    if not pending:
+        return
+    positions = {}
+    for image in headers:
+        for member in image["members"]:
+            sig = member["signature"]
+            name = sig["name"]
+            if name not in pending:
+                continue
+            labels = image.get("entryNames", {}).get(name)
+            if labels is None:
+                source = dict(sig["sourceSlots"])
+                labels = [source.get(s["name"], s["name"]) for s in sig["args"]]
+            positions[name] = {label: i for i, label in enumerate(labels) if sig["args"][i]["live"]}
+    for e in exports:
+        if names := e["boundCall"]:
+            inputs = positions[e["name"]]
+            if unknown := set(names) - inputs.keys():
+                raise ValueError(f"{e['symbol']}: unknown reborrow input {min(unknown)!r}")
+            e["boundCall"] = sorted({inputs[name] for name in names})
+
+
 def local_entry(member):
     return dict(name=member["signature"]["name"], symbol=member["abi"]["symbol"], host=False,
-                localBodies=True, callSite=False, boundCall=False, headerInline=False, entryRanges=[])
+                localBodies=True, callSite=False, boundCall=None, headerInline=False, entryRanges=[])
 
 
 def placement(root, images, local):
@@ -322,13 +347,15 @@ def build(args, packages, store, work, compiler, compiler_id):
     worker_roots.extend(archive_relocations(packages, images, installed))
     inline = set(root.inline)
     call_sites = set(root.call_sites)
-    bound_calls = set(root.bound_calls)
-    for option, symbols in (("inline", inline), ("local", local), ("call_sites", call_sites), ("bound_calls", bound_calls)):
+    bound_calls = {symbol: [] for symbol in root.bound_calls}
+    for option, symbols in (("inline", inline), ("local", local), ("call_sites", call_sites),
+                            ("bound_calls", set(bound_calls)), ("reborrow", set(root.reborrow))):
         if unknown := symbols.difference(root.exports.values()):
             raise ValueError(f"{root.path}: unknown native.{option} export {min(unknown)}")
+    bound_calls.update(root.reborrow)
     exports = [{"name": name, "symbol": symbol, "host": True, "entryRanges": [],
                 "callSite": not args.program and symbol in call_sites,
-                "boundCall": not args.program and symbol in bound_calls,
+                "boundCall": None if args.program else bound_calls.get(symbol),
                 "headerInline": not args.program and symbol in inline,
                 "localBodies": not args.program and symbol in local}
                for name, symbol in sorted(entries.items())]
@@ -338,9 +365,10 @@ def build(args, packages, store, work, compiler, compiler_id):
             export["entryRanges"] = images.header(root).get("entryRanges",{}).get(export["name"],[])
     if args.action == "pack":
         exports = [{"name": m["signature"]["name"], "symbol": m["abi"]["symbol"], "host": False,
-                    "entryRanges": [], "callSite": False, "boundCall": False, "headerInline": False, "localBodies": False}
+                    "entryRanges": [], "callSite": False, "boundCall": None, "headerInline": False, "localBodies": False}
                    for m in images.header(root)["members"]
                    if not m["signature"]["isPrivate"] and not m["signature"]["params"] and not m["signature"]["isMethod"]]
+    resolve_reborrows(exports, (images.header(p) for p in packages))
     if not exports and args.action != "pack":
         raise ValueError(f"{root.path} needs [exports] mapping Core procedures to public C symbols")
     if len({e["symbol"] for e in exports}) != len(exports):
@@ -627,7 +655,7 @@ def build(args, packages, store, work, compiler, compiler_id):
                 public.extend("vv_link_" + e["symbol"] for e in exports
                               if e["headerInline"] and link["units"][e["symbol"]]["states"])
                 public.extend("vv_site_" + e["symbol"] for e in exports if e["callSite"])
-                public.extend(prefix + e["symbol"] for e in exports if e["boundCall"]
+                public.extend(prefix + e["symbol"] for e in exports if e["boundCall"] is not None
                               for prefix in ("vv_bind_", "vv_run_"))
                 symbols = work / "exports"
                 if apple_target(args.target):

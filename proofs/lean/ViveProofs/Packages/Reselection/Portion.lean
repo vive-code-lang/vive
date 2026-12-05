@@ -111,23 +111,23 @@ theorem binding_key (h : Layout.Derived l p es trust sums obj pub mode sel)
       show l.workers.index.concrete[key]? = some l.workers.index.concrete[key] from Std.HashMap.getElem?_eq_some_getElem]
     rfl
 
-private theorem add_frame (w : Workers) (xs : Std.HashMap String (List String)) (e : Export) (n : String) :
+private theorem add_frame (w : Workers) (xs : Std.HashMap String (List BoundEntry)) (e : Export) (n : String) :
     (w.addBoundEntry xs e).getD n [] =
-      if (e.host && e.boundCall) ∧ w.index.concrete[e.name]? = some n then
-        e.symbol :: xs.getD n [] else xs.getD n [] := by
+      if w.index.concrete[e.name]? = some n then e.boundEntry?.toList ++ xs.getD n [] else xs.getD n [] := by
   unfold Workers.addBoundEntry
-  by_cases use : (e.host && e.boundCall) = true
-  · cases h : w.index.concrete[e.name]? with
-    | none => simp [use]
+  cases e.boundEntry? with
+  | none => simp
+  | some frame =>
+    cases w.index.concrete[e.name]? with
+    | none => simp
     | some k =>
       by_cases same : k = n
-      · simp [use,same]
-      · simp [use,Std.HashMap.getD_insert,same,Ne.symm same]
-  · simp [use]
+      · simp [same]
+      · simp [Std.HashMap.getD_insert,same,Ne.symm same]
 
 private theorem frames (l r : Workers) (es : List Export) (n : String)
     (same : ∀ k : String, l.index.concrete[k]? = some n ↔ r.index.concrete[k]? = some n)
-    (a b : Std.HashMap String (List String)) (initial : a.getD n [] = b.getD n []) :
+    (a b : Std.HashMap String (List BoundEntry)) (initial : a.getD n [] = b.getD n []) :
     (es.foldl l.addBoundEntry a).getD n [] = (es.foldl r.addBoundEntry b).getD n [] := by
   induction es generalizing a b with
   | nil => exact initial

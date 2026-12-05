@@ -32,6 +32,16 @@ def provider_headers(native):
     return headers
 
 
+def reborrow_inputs(native):
+    inputs = native.get("reborrow", {})
+    if not isinstance(inputs, dict):
+        raise ValueError("native.reborrow maps export symbols to lists of input names")
+    for symbol, names in inputs.items():
+        if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
+            raise ValueError(f"native.reborrow.{symbol} must be a list of input names")
+    return inputs
+
+
 def export_groups(path, entries, native):
     """Expand named procedures and aliases into the ordinary public symbol plan."""
     placement = {k: list(native.get(k, [])) for k in ("inline", "local", "call_sites", "bound_calls")}
@@ -88,6 +98,7 @@ class Package:
     contract: str | None = None
     call_sites: list = field(default_factory=list)
     bound_calls: list = field(default_factory=list)
+    reborrow: dict = field(default_factory=dict)
     inline: list = field(default_factory=list)
     local: list = field(default_factory=list)
     separate: list = field(default_factory=list)
@@ -147,7 +158,7 @@ def resolve(root, requested):
         pkg = Package(path, decl["name"], decl["version"], choices, sources, providers, [],
                       exports, native.get("trust", []), binary, modules,
                       data.get("bin", {}), data.get("test", {}), decl.get("contract"),
-                      **placement,
+                      **placement, reborrow=reborrow_inputs(native),
                       separate=native.get("separate", []),
                       headers=provider_headers(native),
                       split_headers=native.get("split_headers", False),

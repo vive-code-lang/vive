@@ -223,6 +223,7 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
                     image["logical"] = logical
                     image["clientSignatures"] = images.header(p).get("clientSignatures", {})
                     image["entryRanges"] = images.header(p).get("entryRanges", {})
+                    image["entryNames"] = images.header(p)["entryNames"]
                 files, uses = old["files"], old["uses"]
                 observed = {n: lookup("native/" + n) for n in observed}
                 refreshed = [p.identity]
@@ -289,6 +290,7 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
                     image["logical"] = result["logical"]
                     image["clientSignatures"] = result["clientSignatures"]
                     image["entryRanges"] = result["entryRanges"]
+                    image["entryNames"] = result["entryNames"]
                 memo = dest.with_name(dest.name + ".memo").read_bytes()
                 if memo != previous:
                     store.save("memo", p.key, memo)

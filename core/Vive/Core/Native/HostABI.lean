@@ -265,14 +265,32 @@ def checkSymbol (symbol : String) (runtimeLinked : Bool) : Result Unit := do
 private def hasDescriptor (ty : Ty) : Bool :=
   ty.isMemoryView || ty matches .view .. | .slice _ | .host .text | .host (.slice _)
 
+/-- The linker supplies positions common to the declaration and its worker.
+    A table of byte rows also depends on the addresses inside it. -/
+private def scopedInputs (entry : Proc) (layout : Layout) (hidden : Std.HashSet Ty)
+    (indices : List Nat) : Result (Std.HashSet String) := do
+  if indices.isEmpty then return {}
+  let slots := entry.args.toArray
+  let mut loans := {}
+  for i in indices do
+    let some slot := slots[i]? | throw s!"unknown reborrow position {i}"
+    let some input := hostInput? slot i | throw s!"cannot reborrow output '{slot.name}'"
+    let arg := input.parameter layout hidden
+    if (arg matches .single ..) || slot.ty == .slice .bytes then
+      throw s!"reborrow position {i} requires a flat borrowed input"
+    loans := loans.insert arg.field
+  return loans
+
 def workerCall (m : Module) (name : String) (formals : List (Slot × Nat))
-    (banks : String) (prepared := false) : String :=
+    (banks : String) (prepared := false) (loans : Std.HashSet String := {}) : String :=
   let values := m.inputs.getD name []
   let slots := formals.map fun (s, i) =>
     if isState s.ty then stateArgument s.ty i (values.contains i)
     else if (Snapshot.type? m.layout s).isSome then Snapshot.argument i s.live (values.contains i)
     else
-      let place := if prepared && s.live && hasDescriptor s.ty then s!"frame->x{i}" else s!"x{i}"
+      let arg := s!"x{i}"
+      let bound := prepared && s.live && hasDescriptor s.ty && !loans.contains arg
+      let place := if bound then "frame->" ++ arg else arg
       if Object.edited s || values.contains i then place else "&" ++ place
   let args := (if m.frames.banked name then [banks] else []) ++ slots
   m.symbol name ++ "(" ++ String.intercalate ", " args ++ ")"
@@ -280,7 +298,7 @@ def workerCall (m : Module) (name : String) (formals : List (Slot × Nat))
 /-- Emit the host checks and publish the results after a successful call. -/
 def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     (protectCancellation embedded byValue : Bool) (workspace := false)
-    (invalidInputs : List String := []) (form : Form := .ordinary) : Result Wrapper := do
+    (invalidInputs : List String := []) (form : Form := .ordinary) (reborrow : List Nat := []) : Result Wrapper := do
   let layout := module.layout
   let target := module.symbol proc.decl.name
   let mayFault := module.faulty.contains proc.decl.name
@@ -312,18 +330,20 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let inputs := args.filterMap fun (s,i) => hostInput? s i
   let views := args.filter fun (s,_) =>
     s.live && (s.ty.isMemoryView || s.ty.isHostBorrow || Object.isView s.ty || Object.edited s || isState s.ty)
-  let descriptors := views.filterMap fun (s,i) => Id.run do
+  let loans ← scopedInputs entry layout hidden reborrow
+  let describe := fun (s : Slot) (i : Nat) => Id.run do
     if let .view w _ := s.ty then
       let ty := if w then "uint8_t" else "const uint8_t"
       return some ("  " ++ layout.ctype s.ty ++ s!" x{i} = " ++ "{ " ++ s!"({ty} *)p{i}, n{i}" ++ " };")
     unless hasDescriptor s.ty do return none
     let n := toString i
     return some ("  " ++ layout.ctype s.ty ++ " x" ++ n ++ " = { p" ++ n ++ ", n" ++ n ++ " };")
+  let descriptors := views.filterMap fun (s,i) => if loans.contains s!"x{i}" then none else describe s i
   let (bankInit,banks) := bankFrame args.length
   let dispatch := !protectCancellation && form == .bound .dispatch
   let execute := form == .bound .execute
   let part := if dispatch then BoundPart.dispatch else if execute then .execute else .whole
-  let invocation := workerCall module entry.name args banks form.prepared
+  let invocation := workerCall module entry.name args banks form.prepared loans
   let state := stateBinding layout states (module.inputs.getD entry.name []) mayFault part
   let status := Publication.Status.of mayFault (!state.retire.isEmpty)
   let values := module.inputs.getD entry.name []
@@ -347,7 +367,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     if s.live then
       if let some t := Snapshot.type? layout s then return Snapshot.inputChecks module.graph t i failure
     let checks ← Object.inputChecks module.graph s i failure
-    if form.prepared && !checks.isEmpty then
+    if form.prepared && !checks.isEmpty && !loans.contains s!"x{i}" then
       if let .slice elem := s.ty then
         let ty := layout.ctype elem
         return [s!"  const {ty} *p{i} = (const {ty} *)frame->x{i}.data;",
@@ -359,23 +379,23 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let binding := state.prepare ++ (if banked then bankInit else [])
   if form.prepared then
     let slots := entry.args.toArray
-    let b := BoundFrame.ofParams symbol abi fun i => layout.ctype slots[i]!.ty
+    let b := BoundFrame.ofParams symbol abi (fun i => layout.ctype slots[i]!.ty) loans
     let ranges := guardHostRanges layout views ("frame" :: results) false module.fixedReads minimum failure
     let prepare := ["  frame->owner = 0;"] ++ ranges ++ descriptors ++ b.save ++
       ["  frame->owner = (uintptr_t)frame;", "  return true;"]
     let bind := b.bindSignature ++ " {\n" ++ String.intercalate "\n" prepare ++ "\n}\n"
-    let live := ["  if (frame->owner != (uintptr_t)frame) return false;"]
+    let current := views.filterMap fun (s,i) => if loans.contains s!"x{i}" then describe s i else none
     let admit := values ++ refinements
     let code := if dispatch then
         let used := Std.HashSet.ofList <| (args.zip checksBySlot).filterMap fun ((s,i),checks) =>
           if isState s.ty || !checks.isEmpty then some s!"x{i}" else none
-        let run := live ++ b.load used.contains ++ admit ++ state.prepare
+        let run := b.live ++ b.load used.contains ++ admit ++ state.prepare
         snapshotStates ++ b.storage ++ "\nextern " ++ b.executeSignature ++ ";\n" ++ bind ++ b.runSignature ++
           " {\n" ++ String.intercalate "\n" run ++ "\n" ++ b.forward
       else
         let head := if execute then definition entry false b.executeSignature
                     else bind ++ definition entry false b.runSignature
-        let run := (if execute then b.load else live ++ b.load ++ admit) ++ binding ++ locals
+        let run := (if execute then b.load else b.live ++ b.load ++ admit) ++ current ++ binding ++ locals
         snapshotStates ++ b.storage ++ "\n" ++ head ++ " {\n" ++ String.intercalate "\n" run ++ "\n" ++ finish
     return {code, snapshots := snaps, signature := if execute then b.executeSignature else b.runSignature,
             typedHeader := if execute then none else some b.header, emitHeader := !execute}
@@ -411,14 +431,14 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
 /-- A companion shares the standard admission, invocation and publication
     rules. Only flat address ranges can be reused across calls. -/
 def companion (form : Form) (m : Module) (proc : CheckedProc) (symbol : String)
-    (protectCancellation : Bool) (invalidInputs : List String) : Result (String × String) := do
+    (protectCancellation : Bool) (invalidInputs : List String) (reborrow : List Nat := []) : Result (String × String) := do
   if proc.decl.args.any (fun s => (s.ty matches .owner | .host _) ||
       (form == .site && s.ty == .slice .bytes)) then
     let reason := if form == .site then "a call site requires flat borrowed inputs"
       else "a bound call cannot retain a copied owner or host view"
     throw s!"{symbol}: {reason}"
   let w ← exportWrapper m proc symbol protectCancellation false false
-    (invalidInputs := invalidInputs) (form := form)
+    (invalidInputs := invalidInputs) (form := form) (reborrow := reborrow)
   return (w.code, w.publicHeader)
 
 end HostABI

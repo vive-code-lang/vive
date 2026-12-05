@@ -18,10 +18,16 @@ structure Export where
   host : Bool := true
   entryRanges : List WordContract := []
   callSite : Bool := false
-  boundCall : Bool := false
+  /-- Positions of inputs supplied again at each bound call. -/
+  boundCall : Option (List Nat) := none
   headerInline : Bool := false
   localBodies : Bool := false
   deriving ToJson, FromJson
+
+abbrev BoundEntry := String × List Nat
+
+def Export.boundEntry? (e : Export) : Option BoundEntry :=
+  if e.host then e.boundCall.map (e.symbol, ·) else none
 
 /-- Placement depends on the concrete graph, including shared helpers and
     symbols referenced by prebuilt objects. A slice keeps those boundaries. -/
@@ -268,7 +274,7 @@ structure Placement where
   localRoots : Std.HashSet String
   headerWorkers : Std.HashSet String
   localCopies : Thunk (Std.HashSet String)
-  boundEntries : Std.HashMap String (List String)
+  boundEntries : Std.HashMap String (List BoundEntry)
   workers : Workers
   convention : Convention
   editors : Std.HashMap String ResidentCall
@@ -285,19 +291,20 @@ def Placement.dependencies (l : Placement) := Package.dependencies l.editors
 def Placement.storeWorker (l : Placement) (n : String) : Bool :=
   (Body.pack l.workers.byName[n]!).linksStore (l.localRoots.contains n) l.editors
 
-def Workers.addBoundEntry (w : Workers) (entries : Std.HashMap String (List String)) (e : Export) :=
-  if e.host && e.boundCall then
+def Workers.addBoundEntry (w : Workers) (entries : Std.HashMap String (List BoundEntry)) (e : Export) :=
+  match e.boundEntry? with
+  | none => entries
+  | some frame =>
     match w.index.concrete[e.name]? with
     | none => entries
-    | some n => entries.insert n (e.symbol :: entries.getD n [])
-  else entries
+    | some n => entries.insert n (frame :: entries.getD n [])
 
 /-- An archive supplies only its declared ABI. Concurrent calls stay
     inside the host's cancellation scope. -/
-def Placement.framesFor (l : Placement) (n : String) : List String :=
-  let names := l.boundEntries.getD n []
-  if names.isEmpty || l.workers.byName[n]!.decl.nativeLeaf.isSome || (l.convention.flags.getD n 0).testBit 2 then []
-  else names
+def Placement.framesFor (l : Placement) (n : String) : List BoundEntry :=
+  let frames := l.boundEntries.getD n []
+  if frames.isEmpty || l.workers.byName[n]!.decl.nativeLeaf.isSome || (l.convention.flags.getD n 0).testBit 2 then []
+  else frames
 
 def Placement.prepare (program : Checked) (exports : List Export) (trusted : List String)
     (summaries : Std.HashMap String CallSummary) (objects : Std.HashMap String (List String))

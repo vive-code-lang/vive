@@ -139,9 +139,9 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders := {}) : Res
   let declarations := header ++ unit.declarations ++ includes headers recipe.inlineBodies ++ foreigns
   return some ⟨symbol,l.fpEnvironment,wrapper,{unit with declarations},layout.imports?⟩
 
-def Recipe.companions (recipe : Recipe) : List Native.HostABI.Form :=
+def Recipe.companions (recipe : Recipe) : List (Native.HostABI.Form × List Nat) :=
   let side := if recipe.boundEntries.isEmpty then Native.HostABI.BoundPart.whole else .dispatch
-  (if recipe.callSite then [.site] else []) ++ (if recipe.boundCall then [.bound side] else [])
+  (if recipe.callSite then [(.site, [])] else []) ++ recipe.boundCall.toList.map (.bound side, ·)
 
 def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
     (types : String) (headers : ProviderHeaders) : Result NativeProduct := do
@@ -157,8 +157,8 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
     let invalid := recipe.entryRanges.map WordContract.invalidInput
     let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol concurrent false false
       (invalidInputs := invalid)
-    let extra ← recipe.companions.mapM fun form =>
-      Native.HostABI.companion form l.toModule q symbol concurrent invalid
+    let extra ← recipe.companions.mapM fun (form, reborrow) =>
+      Native.HostABI.companion form l.toModule q symbol concurrent invalid (reborrow := reborrow)
     let typedHeader := if extra.isEmpty then wrapper.typedHeader
       else some (String.intercalate "\n" (wrapper.publicHeader :: extra.map Prod.snd))
     let embedded ← recipe.inlineHost? headers
@@ -170,9 +170,9 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
       let link := Native.directWorker w l.layout q.decl.args (l.inputs.getD root []) false
       let call := l.toModule.symbol root ++ "(" ++ String.intercalate ", " link.operands ++ ")"
       workers := workers ++ [Native.HostABI.specialize link.prototype ++ " {\n  return " ++ call ++ ";\n}"]
-    let frames ← recipe.boundEntries.mapM fun sym => do
+    let frames ← recipe.boundEntries.mapM fun (sym, reborrow) => do
       let q ← graph.procedure root
-      let w ← Native.HostABI.exportWrapper l.toModule q sym concurrent false false (form := .bound .execute)
+      let w ← Native.HostABI.exportWrapper l.toModule q sym concurrent false false (form := .bound .execute) (reborrow := reborrow)
       return w.code
     pure (workers ++ frames, none, none)
   let direct := Std.HashSet.ofList recipe.directCalls
