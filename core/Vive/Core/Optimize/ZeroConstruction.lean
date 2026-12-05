@@ -36,7 +36,7 @@ def sites (p : CheckedProc) : Std.HashSet Nat := Id.run do
     | none => known := {}
     | some (dst,shape) =>
       known := known.insert dst shape
-      if shape == .repeated then result := result.insert pc
+      if shape == .repeated && !(op matches .move ..) then result := result.insert pc
   return result
 
 end Vive.Core.ZeroConstruction

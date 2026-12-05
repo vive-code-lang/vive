@@ -50,7 +50,14 @@ private def privateSnapshot (e : Emitter) (dst : Nat) (index : Arg) : Bool :=
     | .lit _ => true
     | .reg i => !(e.fieldHomes[i]?.any (·.1 == dst))
 
-def render (e : Emitter) (op : ObjectOp Nat Arg) (yes no : Nat) : Result Statement := do
+/-- Only a private, whole-object destination can use a typed initializer.
+    A mapped field may share a home or have caller-owned padding. -/
+def zero? (e : Emitter) (pc dst yes : Nat) : Option Statement := do
+  guard (dst >= e.argumentCount && !e.fieldHomes.contains dst &&
+    e.zeroConstructions.get.contains pc && !e.recordFields.any (fun p => (p.field? dst).isSome))
+  return s!"{e.place dst} = VV_ZERO({e.layout.ctype e.slots[dst]!.ty}); " ++ go yes
+
+def render (e : Emitter) (pc : Nat) (op : ObjectOp Nat Arg) (yes no : Nat) : Result Statement := do
   let r := e.place
   let a := e.arg
   let reject := fun (test : String) => "if (" ++ test ++ ") " ++ go no ++ " "
@@ -66,6 +73,7 @@ def render (e : Emitter) (op : ObjectOp Nat Arg) (yes no : Nat) : Result Stateme
     return r dst ++ " = VV_LITERAL(" ++ e.layout.ctype ty ++ "){(" ++ ptr ++ " *)" ++ data ++ ", " ++ count ++ "}; " ++ go yes
   | .restore .. => return go yes
   | .fill dst src n =>
+    if let some init := zero? e pc dst yes then return init
     return s!"for (size_t i = 0; i < {n}; ++i) {r dst}.data[i] = {r src}; " ++ go yes
   | .view dst src off count opening =>
     let ty ← e.typeAt dst

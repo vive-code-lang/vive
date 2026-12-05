@@ -75,7 +75,7 @@ theorem Paired.native {policy : RunPolicy} (agree : Paired policy h yes no slots
 
 /-- An object instruction uses the same renderer under ordinary,
     guarded, and specialized worker selections. -/
-theorem instruction : Instructions.emitOp e plans pc (.object op) y n body gate fp fit = Object.render e op y n := rfl
+theorem instruction : Instructions.emitOp e plans pc (.object op) y n body gate fp fit = Object.render e pc op y n := rfl
 
 theorem Emission.statement (em : Emission e pc op y n) :
     ∃ stmt, Instructions.emitOp e plans pc (.object op) y n body gate fp fit = .ok stmt ∧
