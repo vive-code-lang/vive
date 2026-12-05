@@ -7238,3 +7238,5 @@ Interface review at `22f7537f19809d6c402fcf444d36f4c342c889cc`: Reviewed VC-013 
 Interface review at `881b55e621f64c0a3c0e627f102ec8c93bfc568c`: Reviewed S-FRAME-003 label scopes and masks, VC-011 library operations, and VC-013 and VC-017 host range checks and provider placement
 
 Interface review at `1a44405ce7c04569b589f0fe8054d14f937f9bd3`: Reviewed VC-013 scoped host inputs, callback dispatch, retained range lifetimes and reader separation
+
+Interface review at `a8101d6550a4bbccf63f30c4babb2c28b24a69ac`: Reviewed VC-013 scoped host inputs, ranges, and the cancellation theorem for all loan positions

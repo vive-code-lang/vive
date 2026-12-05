@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "1a44405ce7c04569b589f0fe8054d14f937f9bd3",
+  "reviewed_commit": "a8101d6550a4bbccf63f30c4babb2c28b24a69ac",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed VC-013 scoped host inputs, callback dispatch, retained range lifetimes and reader separation"
+  "review_reason": "Reviewed VC-013 scoped host inputs, ranges, and the cancellation theorem for all loan positions"
 }
