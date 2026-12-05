@@ -39,6 +39,25 @@ private fn resize(edit row:Window<word>, count:word)
 fn update(edit windows:slots<Window<word>>, i count:word)
   resize(edit windows[i], count)?
 
+private record Counter count:word derive copy forget
+
+private fn stamp(edit row:Counter, pin:PagePin, n:word)
+  row.count = n
+  if n == 0
+    fault()
+  if n == 1 fail
+
+fn update_inline(i n:word) -> observed:word
+  let rows:array<Counter,2>
+  zero := Counter(0)
+  array.fill rows zero
+  pin := claim(0)?
+  success = 0
+  if try edit.call(stamp, rows, i, pin, n)
+    success = 10
+  drop pin
+  return rows[1].count +% success
+
 fn batch(count:word)
   let windows:buffer<Window<word>>
   buffer.init windows 3 ?

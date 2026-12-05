@@ -418,7 +418,10 @@ def Emitter.residentBody? (e : Emitter) (prototype : String) :
   let arguments := actual 0 cell :: edit.stateArgs.zipIdx.map (fun (i,j) => actual (j+1) (e.place i))
   let call := e.toModule.symbol edit.target ++ "(" ++ String.intercalate ", " arguments ++ ")"
   let intro := prototype ++ " {\n  if (" ++ invalid ++ ") return false;\n  "
-  if !e.faulty.contains e.proc.decl.name then return some (intro ++ "return " ++ call ++ ";\n}")
+  -- The callee unwinds its arguments on a fault. A forgettable owner,
+  -- such as an inline array of copyable values, has no cleanup left.
+  if !e.faulty.contains e.proc.decl.name || e.slots[edit.root]!.canForget then
+    return some (intro ++ "return " ++ call ++ ";\n}")
   let some unwind := e.layout.residentUnwind store root offset | return none
   return some (intro ++ "int status = " ++ call ++ ";\n  if (status < 0) { " ++ unwind ++ " }\n  return status;\n}")
 

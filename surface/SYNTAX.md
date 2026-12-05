@@ -398,6 +398,13 @@ If the second resident is absent, the first is put back and the worker
 doesn't run. Edits the worker makes before refusing stay visible.
 [Pass the same buffers from C++](../core/design/packages.md#grow-a-buffer-and-lend-its-contents)
 
+An inline array can lend a copyable, forgettable item even to a
+worker that can fault. In the [pin example](../core/tests/integration/allocators/pins.vive),
+an invalid index leaves the pin with the caller. A refusal keeps
+the edit and returns the pin. A fault unwinds the pin in the worker.
+A mutable view uses a checked snapshot and writes it back only on
+ordinary return.
+
 Assigning to a scalar value parameter changes the helper's copy. The scalar bridge also snapshots each word passed to a Core provider, including repeated uses of one local. The provider can write these copies on either exit. The caller sees the declared payload through the result. The [writeback cases](tests/libraries/writeback/README.md) exercise both exits.
 
 For a logical procedure, `edit pair:WordPair` lets the callee change the caller's record. A result `value:ref<word>@pair` names the input that backs the returned reference. In the same [source file](../core/tests/integration/source_forms/logical_calls.vive), `bump` edits the first field. `first_field` then lends that field to `recover_owned`, which copies the word before dropping the references and the record.

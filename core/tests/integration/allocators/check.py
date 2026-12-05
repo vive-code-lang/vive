@@ -76,6 +76,7 @@ std = { modules = ["slot_state", "acquire"] }
 [exports]
 finish = "vive_finish"
 update = "vive_update"
+update_inline = "vive_update_inline"
 batch = "vive_batch"
 claim_pair = "vive_claim_pair"
 """

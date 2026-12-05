@@ -21,6 +21,10 @@ int main(void) {
     assert(!vive_claim_pair(1) && !refs[1]);
     vv_slot_state jobs = {0};
     uint64_t count = 0;
+    assert(vive_update_inline(1, 7, &count) && count == 17);
+    assert(vive_update_inline(1, 1, &count) && count == 1);
+    assert(vive_update_inline(2, 0, &count) && count == 0);
+    assert(!vive_update_inline(1, 0, &count) && !refs[0]);
     assert(vive_remember(&jobs, 0, 0, 19) && vive_remember(&jobs, 7, 0, 31));
     assert(!vive_remember(&jobs, 7, 2, 0));
     assert(!vive_remember(&jobs, UINT64_MAX, 1, 0));
