@@ -5,6 +5,23 @@ import Vive.Compiler.Package.Recipes
 namespace Vive.Compiler.Package
 open Core Lean
 
+/-- Name the providers actually compiled in this unit. A linked call
+    stops here, even if its worker has further foreign dependencies. -/
+def providerOrigins (bodies : List Body) : List String := Id.run do
+  let mut found : Std.HashSet String := {}
+  for b in bodies do
+    if b.decl.nativeLeaf matches some (.external _) then
+      found := found.insert b.decl.origin
+  return found.toList.mergeSort
+
+/-- The final build names headers by the granted declaration's origin. -/
+abbrev ProviderHeaders := Std.HashMap String String
+
+private def includes (headers : ProviderHeaders) (bodies : List Body) : List String := Id.run do
+  if headers.isEmpty then return []
+  let names := Std.HashSet.ofList ((providerOrigins bodies).filterMap fun origin => headers[origin]?)
+  return names.toList.mergeSort.map fun path => "#include \"" ++ path ++ "\""
+
 private def publicWorker (l : Native.Lowering) (n symbol : String) : Result String := do
   let q ← l.graph.procedure n
   let args := q.decl.args.zipIdx
@@ -91,7 +108,7 @@ def Recipe.prepare (recipe : Recipe) (names := "vv_") : Result (Checked × Nativ
     (imported := fun n k => (effects[n]?).getD (CallSummary.unknown k))
   return (graph, l)
 
-def Recipe.inlineHost? (recipe : Recipe) : Result (Option InlineHost) := do
+def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders := {}) : Result (Option InlineHost) := do
   if recipe.inlineBodies.isEmpty then return none
   let (root,symbol) := recipe.roots.head!
   let localRecipe := {recipe with bodies := recipe.inlineBodies, inlineBodies := [], effects := []}
@@ -119,7 +136,7 @@ def Recipe.inlineHost? (recipe : Recipe) : Result (Option InlineHost) := do
     (importType b ++ s!"extern const struct {b.symbol} {b.symbol};")
   let providers ← Native.checkForeignSymbols l symbol
   let foreigns := if providers.isEmpty then [] else [Native.providerDeclarations providers]
-  let declarations := header ++ unit.declarations ++ foreigns
+  let declarations := header ++ unit.declarations ++ includes headers recipe.inlineBodies ++ foreigns
   return some ⟨symbol,l.fpEnvironment,wrapper,{unit with declarations},layout.imports?⟩
 
 def Recipe.companions (recipe : Recipe) : List Native.HostABI.Form :=
@@ -127,7 +144,7 @@ def Recipe.companions (recipe : Recipe) : List Native.HostABI.Form :=
   (if recipe.callSite then [.site] else []) ++ (if recipe.boundCall then [.bound side] else [])
 
 def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
-    (types : String) : Result NativeProduct := do
+    (types : String) (headers : ProviderHeaders) : Result NativeProduct := do
   let (root, symbol) := recipe.roots.head!
   let mut decls := [Native.exportHeader l.fpEnvironment]
   if l.frames.runtime || recipe.runtime then decls := "#include \"vive_frame.h\"" :: decls
@@ -144,7 +161,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
       Native.HostABI.companion form l.toModule q symbol concurrent invalid
     let typedHeader := if extra.isEmpty then wrapper.typedHeader
       else some (String.intercalate "\n" (wrapper.publicHeader :: extra.map Prod.snd))
-    let embedded ← recipe.inlineHost?
+    let embedded ← recipe.inlineHost? headers
     pure (wrapper.code :: extra.map Prod.fst, some {wrapper with typedHeader}, embedded)
   else do
     let mut workers ← recipe.roots.mapM fun (n,s) => publicWorker l n s
@@ -166,17 +183,17 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
       if let some a := Optimizer.Access.atInstr worker.proc.code[pc] then
         remarks := remarks.push ⟨worker.proc.decl.name,pc,worker.proc.decl.body[pc]!.location,a.width,worker.toProcedure.inBounds pc⟩
   let bindings := (embedded.bind (·.imports?)).toList.map (importTable l.layout)
-  let code : C.TranslationUnit := ⟨decls ++ [types] ++ l.wordHelpers ++ prototypes, bindings ++ defs⟩
+  let code : C.TranslationUnit := ⟨decls ++ [types] ++ l.wordHelpers ++ includes headers recipe.bodies ++ prototypes, bindings ++ defs⟩
   return ⟨code, host, embedded, remarks⟩
 
-def render (recipe : Recipe) : Result NativeProduct := do
+def render (recipe : Recipe) (headers : ProviderHeaders := {}) : Result NativeProduct := do
   let (graph, l) ← recipe.prepare
-  renderUnit recipe graph l (← l.layout.emit l.graph)
+  renderUnit recipe graph l (← l.layout.emit l.graph) headers
 
 /-- Within one checked link, the local drop function identifies a retained
     store. Share its layout and definition, keeping each entry's admission,
     calling convention and effects independent. -/
-def stateProducts (entries : List Recipe) : Result (List NativeProduct) := do
+def stateProducts (entries : List Recipe) (headers : ProviderHeaders) : Result (List NativeProduct) := do
   let mut records : Std.HashMap String Record := {}
   let mut types := []
   for entry in entries do
@@ -193,12 +210,12 @@ def stateProducts (entries : List Recipe) : Result (List NativeProduct) := do
     let (g,l) ← entry.prepare
     -- Each linked proxy is procedure zero in its own single-entry graph.
     let name := l.toModule.symbol entry.roots.head!.1 ++ "_" ++ toString i
-    renderUnit entry g {l with layout, debugSymbols := #[name]} (if i == 0 then decls else "")
+    renderUnit entry g {l with layout, debugSymbols := #[name]} (if i == 0 then decls else "") headers
 
 /-- Keep all declarations together even when the driver publishes each
     inline definition in a different source's header. -/
-def renderStateWithSplits (entries : List Recipe) : Result (NativeFiles × List (String × Nat)) := do
-  let products ← stateProducts entries
+def renderStateWithSplits (entries : List Recipe) (headers : ProviderHeaders := {}) : Result (NativeFiles × List (String × Nat)) := do
+  let products ← stateProducts entries headers
   let declarations := products.filterMap fun p => p.host?.map (·.publicHeader)
   let mut header := String.intercalate "\n" declarations
   let mut splits := []

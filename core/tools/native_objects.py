@@ -2,7 +2,6 @@
 from contextlib import nullcontext
 import os
 from pathlib import Path
-import re
 import shlex
 import shutil
 import subprocess
@@ -10,14 +9,7 @@ import sys
 import tempfile
 import time
 
-from native_build_inputs import current, remember, stamp
-
-
-def read_dependencies(path):
-    """Read the inputs of the first compiler depfile rule, relative to the build cwd."""
-    rule = path.read_text().replace("\\\n", " ").split("\n", 1)[0]
-    words = re.findall(r"(?:\\.|[^\s\\])+", rule.split(":", 1)[1])
-    return [Path(re.sub(r"\\([\s#])", r"\1", word).replace("$$", "$")) for word in words]
+from native_build_inputs import current, read_dependencies, remember, stamp
 
 
 def response_inputs(argv, cwd):

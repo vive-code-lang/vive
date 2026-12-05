@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from functools import cached_property
 import json
 import os
+import re
 
 import distribution
 from pathlib import Path
@@ -18,6 +19,17 @@ def encode(value):
 
 def manifest_path(path):
     return (path / "vive.toml" if path.is_dir() else path).resolve(strict=True)
+
+
+def provider_headers(native):
+    headers = native.get("headers", {})
+    if not isinstance(headers, dict):
+        raise ValueError("native.headers maps provider origins to relative include names")
+    for origin, name in headers.items():
+        if (not isinstance(name, str) or not re.fullmatch(r"[a-zA-Z0-9._+/-]+", name)
+                or name.startswith("/") or ".." in name.split("/")):
+            raise ValueError(f"{origin}: expected a relative native header name")
+    return headers
 
 
 def export_groups(path, entries, native):
@@ -79,6 +91,7 @@ class Package:
     inline: list = field(default_factory=list)
     local: list = field(default_factory=list)
     separate: list = field(default_factory=list)
+    headers: dict = field(default_factory=dict)
     split_headers: bool = False
     templates: list = field(default_factory=list)
 
@@ -136,6 +149,7 @@ def resolve(root, requested):
                       data.get("bin", {}), data.get("test", {}), decl.get("contract"),
                       **placement,
                       separate=native.get("separate", []),
+                      headers=provider_headers(native),
                       split_headers=native.get("split_headers", False),
                       templates=templates)
         active.add(path)

@@ -252,6 +252,7 @@ apply = "vive_apply"
 open_rows = "vive_rows"
 [native]
 inline = ["vive_apply", "vive_rows"]
+headers = { "visitor@1/lib.vive" = "tally.h" }
 """
     source = """places: word
 record Item repr C tag:u8 count:word derive copy forget
@@ -273,15 +274,22 @@ fn open_rows(src:ref<Observer>, edit item:Item, edit data:mutbytes, n:word) -> s
     cache = tmp/'visitor-cache'
     command('emit', project, cache, '-o', tmp/'denied', error='requires host trust')
     toml.write_text(manifest + 'trust = ["visitor@1/lib.vive"]\n')
-    command('build', project, cache, '--kind', 'static', '--header', tmp/'visitor.h', '-o', tmp/'visitor.a')
+    (project/'tally.h').write_text("""#pragma once
+#include "limit.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
+static inline bool host_tally(const vv_obj_Item *item, uint64_t count, uint64_t *seen) {
+    *seen = item->field_count + count;
+    return item->field_count < LIMIT;
+}
+#ifdef __cplusplus
+}
+#endif
+""")
     client = tmp/'visitor.c'
     client.write_text("""#include "visitor.h"
 #include <assert.h>
-
-bool host_tally(const vv_obj_Item *item, uint64_t count, uint64_t *seen) {
-    *seen = item->field_count + count;
-    return item->field_count < 4;
-}
 
 static bool advance(const void *state, vv_obj_Item *current, vv_obj_Item *others,
                     size_t length, uint64_t *seen) {
@@ -310,14 +318,18 @@ int main(void) {
     assert(items[0].field_count == 2);
     assert(vive_rows(&observer, items, unaligned, sizeof *items, 0, &seen));
     assert(items[0].field_count == 3 && seen == 3);
-    assert(!vive_apply(&observer, items, items + 1, 1, &seen));
-    assert(items[0].field_count == 4 && seen == 3);
-    assert(!(vive_apply)(&observer, items, items + 1, 1, &seen));
-    assert(items[0].field_count == 5 && seen == 3);
+    assert(vive_apply(&observer, items, items + 1, 1, &seen) == (4 < LIMIT));
+    assert(items[0].field_count == 4 && seen == (4 < LIMIT ? 5 : 3));
+    assert((vive_apply)(&observer, items, items + 1, 1, &seen) == (5 < LIMIT));
+    assert(items[0].field_count == 5 && seen == (5 < LIMIT ? 6 : 3));
 }
 """)
-    for cc in ('cc', 'c++'):
-        subprocess.run([cc, '-O2', '-I', ROOT/'core/runtime', client, tmp/'visitor.a', '-o', tmp/'visit'], check=True)
+    # Changing a transitive include updates the library and both inline callers.
+    for cc, limit in [('cc', 4), ('c++', 6)]:
+        (project/'limit.h').write_text(f'#define LIMIT {limit}\n')
+        command('build', project, cache, '--kind', 'static', '--header', tmp/'visitor.h', '-o', tmp/'visitor.a')
+        subprocess.run([cc, '-O2', '-I', ROOT/'core/runtime', '-I', project,
+                        client, tmp/'visitor.a', '-o', tmp/'visit'], check=True)
         subprocess.run([tmp/'visit'], check=True)
     lib.write_text(source.replace('tag:u8', 'tag:bool'))
     command('check', project, cache, error='open edits require unrestricted elements')

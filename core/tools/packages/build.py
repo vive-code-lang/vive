@@ -21,7 +21,7 @@ import distribution
 import planning
 from admission import admit, public_contracts
 from cache import CacheRace, Store, file_stamps, publish, stamp
-from native_build_inputs import publish_if_changed
+from native_build_inputs import publish_if_changed, read_dependencies
 from compiler import execute, package_compiler, write
 from manifest import encode, lock, manifest_path, resolve
 
@@ -262,6 +262,21 @@ def native_toolchain(args):
     return cc, flags, native_config
 
 
+def header_bindings(headers, unit, members):
+    if not headers:
+        return {}
+    names = (members[n] for n in unit.get("members", [unit["symbol"]]))
+    return {origin: headers[origin] for row in names
+            for origin in row["foreign"] + row["inlineForeign"] if origin in headers}
+
+
+def headers_changed(inputs):
+    try:
+        return any(stamp(path) != saved for path, saved in inputs.items())
+    except FileNotFoundError:
+        return True
+
+
 def build(args, packages, store, work, compiler, compiler_id):
     root = packages[-1]
     stats = dict(checked=[], reused=[], admitted_packages=[], refreshed_packages=[], planned=[], optimized=[], objects=[], imported_bodies={},
@@ -370,11 +385,12 @@ def build(args, packages, store, work, compiler, compiler_id):
     current = reads(observed, args.debug_info or report_sites) if shared else {}
     valid_plan = shared and observed == current
     selection = [plan_base, prior.get("versions"), provider_stamps, file_stamps(
-        runtime / (name + ".c") for name in [*sources, "runtime"])]
+        runtime / (name + ".c") for name in [*sources, "runtime"]), root.headers]
     last = store.json("selection", output_key)
     if args.action not in ("pack", "loops") and not args.emit_dir and valid_plan and last == selection:
-        stats["cache_hit"] = True
-        return stats, output_key
+        if not root.headers or not headers_changed(store.json("header-inputs", output_key, {})):
+            stats["cache_hit"] = True
+            return stats, output_key
     if valid_plan:
         link = store.json("link-plan", plan_key)
     else:
@@ -415,17 +431,24 @@ def build(args, packages, store, work, compiler, compiler_id):
         return loop_report(link, plan_key, entries.get(args.entry), packages, images, installed, store, work, compiler), None
     plan = list(planning.objects(link))
     objects, tasks, object_keys = [], [], []
+    dependencies = {}
+    dirty = set()
     for i, unit in enumerate(plan):
         name = unit["symbol"]
-        key = encode([name, native_config, GENERATED_INPUT])
+        bindings = header_bindings(root.headers, unit, link["units"])
+        key = encode([name, native_config, GENERATED_INPUT, bindings])
         previous = store.json("recipe", key, {})
+        if bindings and not emit_only:
+            dependencies[i] = previous.get("headers", {})
+            if headers_changed(dependencies[i]):
+                dirty.add(i)
         obj = work / f"unit{i}.o"
         objects.append(obj)
         stats["imported_bodies"][name] = unit["imports"]
         generation = previous.get("generation", 0)
         object_keys.append([key, generation])
         same_compiler = previous.get("compiler") == compiler_id
-        if same_compiler and planning.rendered(store, plan_key, unit, previous["input"]):
+        if i not in dirty and same_compiler and planning.rendered(store, plan_key, unit, previous["input"]):
             continue
         if "members" in unit:
             recipe = "[" + ",".join(store.get("plan-unit", planning.unit_key(plan_key, n))
@@ -440,12 +463,16 @@ def build(args, packages, store, work, compiler, compiler_id):
         obj = objects[i]
         c = obj.with_suffix(".c")
         code = c.read_text()
-        changed = code != store.get("c", key)
+        changed = i in dirty or code != store.get("c", key)
         if changed and not emit_only:
             # The same worker can occur at different positions in two archives.
             # Its object must not record the temporary unit number as its source.
+            depfile = obj.with_suffix(".d")
+            includes = ["-iquote", root.path.parent, "-MD", "-MF", depfile, "-MT", "unit"] if i in dependencies else []
             with c.open("rb") as source:
-                execute([cc, *flags, "-c", *GENERATED_INPUT, "-o", obj], stdin=source)
+                execute([cc, *flags, *includes, "-c", *GENERATED_INPUT, "-o", obj], stdin=source)
+            if includes:
+                dependencies[i] = file_stamps(p.absolute() for p in read_dependencies(depfile))
         if plan[i]["host"]:
             store.save("entry-header", key, Path(str(c) + ".h").read_bytes())
         return i, code, Path(str(c) + ".remarks").read_text(), changed
@@ -456,7 +483,7 @@ def build(args, packages, store, work, compiler, compiler_id):
                  for i in tasks]
         boundaries = work / "inline-boundaries"
         started = time.perf_counter()
-        compiler("emit-many", write(work / "emit-request", paths), boundaries)
+        compiler("emit-many", write(work / "emit-request", (paths, list(root.headers.items()))), boundaries)
         stats["render_seconds"] = time.perf_counter() - started
         offsets = dict(json.loads(boundaries.read_bytes()))
     with ThreadPoolExecutor() as pool:
@@ -467,6 +494,8 @@ def build(args, packages, store, work, compiler, compiler_id):
             object_keys[i][1] += int(changed)
             saved = dict(input=reference, compiler=compiler_id, generation=object_keys[i][1])
             splits = [(n, offsets[n]) for n in plan[i].get("members", [name]) if n in offsets]
+            if i in dependencies:
+                saved["headers"] = dependencies[i]
             if splits:
                 saved["inline_offsets"] = splits
             store.save("recipe", key, encode(saved))
@@ -620,6 +649,8 @@ def build(args, packages, store, work, compiler, compiler_id):
         stats["linked"] = True
     if header != store.get("public-header", output_key):
         store.save("public-header", output_key, header)
+    if root.headers:
+        store.save("header-inputs", output_key, encode({p: s for row in dependencies.values() for p, s in row.items()}))
     store.save("selection", output_key, encode(selection))
     return stats, output_key
 

@@ -6,11 +6,11 @@ import ViveProofs.Exports.Emission
 /-! Recover the complete public definition from a rendered host recipe. -/
 namespace ViveProofs.ABI.Packages
 open Vive.Core
-open Vive.Compiler.Package (Recipe NativeProduct WordContract)
+open Vive.Compiler.Package (Recipe NativeProduct WordContract ProviderHeaders)
 
 /-- The optional C++ companion changes the public header. The external
     definition still comes from the selected worker and its cancellation policy. -/
-structure HostEmission (r : Recipe) (product : NativeProduct)
+structure HostEmission (r : Recipe) (headers : ProviderHeaders) (product : NativeProduct)
     (g : Checked) (l : Native.Lowering) (q : CheckedProc) (w : Native.HostABI.Wrapper) : Prop where
   prepared : r.prepare = .ok (g,l)
   selected : g.procedure r.roots.head!.1 = .ok q
@@ -18,14 +18,14 @@ structure HostEmission (r : Recipe) (product : NativeProduct)
     false false (invalidInputs := r.entryRanges.map WordContract.invalidInput) = .ok w
   code : product.host?.map (·.code) = some w.code
   included : w.code ∈ product.unit.definitions
-  embedded : r.inlineHost? = .ok product.inline?
+  embedded : r.inlineHost? headers = .ok product.inline?
   companion : ∀ {form}, form ∈ r.companions → ∃ code header,
     Native.HostABI.companion form l.toModule q r.roots.head!.2 (Native.Mask.required g)
         (r.entryRanges.map WordContract.invalidInput) = .ok (code,header) ∧
       code ∈ product.unit.definitions
 
-theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.render r = .ok product) :
-    ∃ g l q w, HostEmission r product g l q w := by
+theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.render r headers = .ok product) :
+    ∃ g l q w, HostEmission r headers product g l q w := by
   unfold Vive.Compiler.Package.render at emitted
   obtain ⟨⟨g,l⟩,prepared,emitted⟩ := Result.bind_ok emitted
   obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
@@ -51,7 +51,7 @@ theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.
 
 /-- A successful host emission includes the external wrapper as one
 definition of the exact unit used to render the returned text. -/
-theorem wrapper_included (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.render r = .ok product)
+theorem wrapper_included (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.render r headers = .ok product)
     (adapter : product.host? = some w) : w.code ∈ product.unit.definitions := by
   obtain ⟨_,_,_,entry,h⟩ := assembled r host emitted
   have same : w.code = entry.code := by simpa [adapter] using h.code
@@ -59,7 +59,7 @@ theorem wrapper_included (r : Recipe) (host : r.host) (emitted : Vive.Compiler.P
 
 /-- When the public header contains an inline unit, that unit includes
 the complete wrapper constructed for the selected symbol. -/
-theorem embedded_included (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.render r = .ok product)
+theorem embedded_included (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.render r headers = .ok product)
     (header : product.inline? = some embedded) :
     embedded.symbol = r.roots.head!.2 ∧ embedded.wrapper.code ∈ embedded.unit.definitions := by
   obtain ⟨_,_,_,_,h⟩ := assembled r host emitted
@@ -88,7 +88,7 @@ def location (p : Vive.Compiler.Package.NativeProduct) (header : Bool) :=
   if header then p.inline?.map (fun h => (h.unit,h.wrapper))
   else p.host?.map (fun w => (p.unit,w))
 
-theorem at_location (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.render r = .ok product)
+theorem at_location (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.render r headers = .ok product)
     (found : location product header = some (unit,adapter)) : adapter.code ∈ unit.definitions := by
   unfold location at found
   split at found

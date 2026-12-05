@@ -51,10 +51,10 @@ private def interfaceTypes (u : Unit) : List String := Id.run do
   for r in u.records do names := names.erase r.name
   return names.toList
 
-def renderRequest (request : Json) : Result (NativeFiles × List (String × Nat)) :=
+def renderRequest (request : Json) (headers : ProviderHeaders := {}) : Result (NativeFiles × List (String × Nat)) :=
   match request with
-  | .arr _ => fromJson? request >>= renderStateWithSplits
-  | _ => (fromJson? request >>= render).map fun p =>
+  | .arr _ => fromJson? request >>= (renderStateWithSplits · headers)
+  | _ => (fromJson? request >>= (render · headers)).map fun p =>
     let split := p.inline?.bind fun h => p.host?.map fun w => (h.symbol,w.publicHeader.utf8ByteSize)
     (p.files,split.toList)
 
@@ -63,9 +63,9 @@ def writeNative (output : String) (product : NativeFiles) : IO PUnit := do
   IO.FS.writeFile (output ++ ".remarks") (toJson product.remarks).compress
   if let some header := product.header then IO.FS.writeFile (output ++ ".h") header
 
-def emit (input output : String) : IO (List (String × Nat)) := do
+def emit (input output : String) (headers : ProviderHeaders := {}) : IO (List (String × Nat)) := do
   let request ← JsonInput.readFile input
-  let (product, offsets) ← IO.ofExcept (renderRequest request)
+  let (product, offsets) ← IO.ofExcept (renderRequest request headers)
   writeNative output product
   return offsets
 
@@ -106,6 +106,7 @@ def Recipe.summary (r : Recipe) : Json := Id.run do
   return Json.mkObj [
     ("symbol",toJson r.symbol), ("root",toJson r.roots.head!.1), ("host",toJson r.host),
     ("runtime",toJson r.runtime), ("imports",toJson r.imports), ("states",toJson r.stateTypes),
+    ("foreign",toJson (providerOrigins r.bodies)), ("inlineForeign",toJson (providerOrigins r.inlineBodies)),
     ("calls",toJson calls.toList.mergeSort)]
 
 /-- Only linkage and cache decisions cross into the build driver. Keep
@@ -171,8 +172,9 @@ private def run (mode input output : String) : IO PUnit := do
       return ← IO.FS.writeFile output (JsonOutput.object profiles).compress
     | "emit" => return ← discard (emit input output)
     | "emit-many" => do
-      let paths : List (String × String) ← read input
-      let jobs ← paths.mapM fun (src,dst) => IO.asTask (emit src dst)
+      let (paths,bindings) ← read (α := List (String × String) × List (String × String)) input
+      let headers := Std.HashMap.ofList bindings
+      let jobs ← paths.mapM fun (src,dst) => IO.asTask (emit src dst headers)
       let offsets ← (jobs.map Task.get).mapM IO.ofExcept
       return ← IO.FS.writeFile output (toJson offsets.flatten).compress
     | _ => throw (IO.userError s!"unknown package compiler operation '{mode}'")
