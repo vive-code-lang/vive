@@ -118,6 +118,26 @@ A vector holds an initialized prefix of length `len` in a buffer of at least tha
 
 Use `vector_release_empty` after taking all elements that require explicit settlement. A record's implicit destructor drops its fields in reverse declaration order. [Disposal and suffix checks](../bench/vector-truncate/README.md)
 
+## Exchange two live values
+
+Import [swap.vive](swap.vive) or add `"swap"` to the standard modules
+in a package. `swap(edit left right)?` exchanges two distinct places
+of the same type. Each must allow a move. No value is copied, allocated
+or disposed of by the swap. The [linked list](linked_list.vive) uses
+it to exchange entire lists, including their owned storage.
+
+The [vector](stable_sort.vive) and [slice](slice_stable_by.vive) merge
+sorts use `expand Swap(p, q, tmp)` with a vacant scratch place of
+the same type. The fragment and `swap` share one implementation.
+Expanding it keeps the three moves visible to the independent sort proofs.
+
+Use `swap(edit rows[i].child next)?` to install a new owner. On
+success, `next` holds the previous child. An invalid index leaves
+`next` and the collection unchanged. If disposing of that child can
+reenter the same collection, return it and end the edit before
+disposal. Read the slot again afterward because the destructor may
+have replaced it. Use `vector_swap` for two indices of the same vector.
+
 ## Borrowed elements
 
 `vector_get` takes a `ref<Vector<T>>` and an index. It returns a `ref<T>` tied to that view, or refuses with the item slot vacant. Several item references can coexist. End all loans and the vector view before editing or moving the vector. `vector_len`, `vector_is_empty` and `vector_capacity` inspect the same shared view. `vector_read_word` copies a word. The same lifetime rule lets `heap_peek` lend the maximum from its private vector. [Borrowed results and lifetime checks](../bench/borrow-results/README.md)

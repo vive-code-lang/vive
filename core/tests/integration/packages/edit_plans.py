@@ -52,15 +52,18 @@ fn other(p:ref<Part>) -> x = p.index
     assert emit(work, "warm", "--debug-info")[1] == emit(work, "cold", "--debug-info")[1]
 
 
-def scalar_transfers(work):
+def transparent_transfers(work):
     (work / "vive.toml").write_text('[package]\nname="fields"\nversion="1"\nsources=["box.vive","lib.vive"]\n'
+                                    '[dependencies]\nstd={modules=["swap"]}\n'
                                     '[exports]\nfirst="vive_first"\nsecond="vive_second"\nidle="vive_idle"\n')
     (work / "lib.vive").write_text("""import box.vive
 fn first(x:word) -> y:word
   b := wrap(x)?
   return read_box(&b)?
 fn second(x:word) -> y:word
-  b := wrap(x +% 1)?
+  b := wrap(x)?
+  next := wrap(x +% 1)?
+  swap(edit b next)?
   return read_box(&b)?
 fn idle(x:word) -> y:word = x +% 2
 """)
@@ -74,7 +77,7 @@ fn idle(x:word) -> y:word = x +% 2
         lib = ctypes.CDLL(plan["output"])
         for name, result in (("first", 10), ("second", 11)):
             assert value(lib, name, 10) == (True, result + extra)
-            assert len(plan["imported_bodies"]["vive_" + name]) == (1 if extra else 2)
+            assert len(plan["imported_bodies"]["vive_" + name]) == (1 if extra else 2) + (name == "second")
         if i:
             assert "vive_idle" not in plan["planned"]
 
@@ -331,7 +334,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-fields-") as tmp:
         field_locations(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-transfer-") as tmp:
-        scalar_transfers(Path(tmp))
+        transparent_transfers(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-header-") as tmp:
         store_workers(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-indexed-") as tmp:

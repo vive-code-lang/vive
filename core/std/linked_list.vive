@@ -1,3 +1,5 @@
+import swap.vive
+
 # Handles are one plus the element slot. Zero denotes either end. Each
 # allocated slot has two link words, previous then next. A vacant slot uses
 # its next word to chain the free list; live handles never leave the module.
@@ -291,18 +293,8 @@ fn extract_close<T> take scan -> list ! scan
   unpack scan cur
   unpack cur ..
 
-namespace
-
-private fn list_swap<T>(edit a b:LinkedList<T>)
-  let tmp:LinkedList<T>
-  move a tmp
-  move b a
-  move tmp b
-
 # The destination has already reserved all required slots. If insertion
 # refuses, the just-vacated source slot can always accept its item back.
-namespace list
-
 private fn transfer_one<T>(edit src dst:LinkedList<T>, reverse)
   let item
   if !reverse
@@ -341,7 +333,7 @@ fn append<T>(edit list donor:LinkedList<T>)
         return
       invoke reserve donor cap ?
       invoke transfer list donor n 1 ?
-    invoke list_swap list donor ?
+    invoke swap list donor ?
 
 fn split_off<T> edit list, at -> suffix:LinkedList<T>
   len list n else refused
@@ -352,14 +344,14 @@ fn split_off<T> edit list, at -> suffix:LinkedList<T>
   on fail goto restore_prefix
   if at < tail
     transfer list suffix .. 0 ?
-    invoke list_swap list suffix ?
+    invoke swap list suffix ?
     return
   reverse = 1
   transfer list suffix .. else restore_suffix
   return
   restore_prefix:
   invoke append suffix list ?
-  invoke list_swap list suffix ?
+  invoke swap list suffix ?
   goto release
   restore_suffix:
   append list suffix else restore_suffix

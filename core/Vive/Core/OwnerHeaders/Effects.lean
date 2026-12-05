@@ -16,6 +16,11 @@ private def keeps (i : Nat) : Instr → Bool
   | .step op .. => unaffected i op
   | _ => true
 
+/-- Every header in a frame with vacant locals and only moves came from an input. -/
+def onlyMoves (q : CheckedProc) :=
+  q.decl.nativeLeaf.isNone && !q.code.isEmpty && q.decl.locals.all (·.byteSource.isNone) &&
+    q.code.all fun | .step op .. => (op matches .move ..) | _ => true
+
 def fixed (proc : CheckedProc) (i : Nat) := proc.code.all (keeps i)
 
 /-- A fixed header is absent from the slots changed on either edge of an instruction. -/

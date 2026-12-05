@@ -3054,11 +3054,11 @@ Under `[native]`, `local = ["vive_scale"]` lets the selected C export import eli
 
 A `local` entry such as `"read.vive#compact"` selects a concrete worker by its package-relative file and procedure name. When reachable from a C export, it has a separate worker unit with the same local import policy. Selecting a worker adds no C entry and leaves the procedure’s visibility unchanged. Callers may still import eligible definitions.
 
-Optimized callers can import a straight-line worker that only passes
-one scalar through copies, field projections or single-field products.
-This permits a private constructor and reader to keep their source
-interface without a separate native call. Explicit placement, cold and
-opaque boundaries still apply.
+Optimized callers can import a straight-line worker whose only steps
+move whole values. They can also import a worker that passes one
+scalar through copies, field projections or single-field products.
+This gives the C compiler the bodies of generic swaps, constructors
+and readers. Explicit placement, cold and opaque boundaries still apply.
 
 For [VC-013](#vc-013), the final package can map a declaring
 module’s exact origin to a relative C include name under
@@ -3462,7 +3462,7 @@ The typed-storage Range pass can separately prove word loads and owner stores wi
 
 The outlined checked fallback may receive a live word input by value when every instruction preserves that slot. Range analysis and `WordInputs.select` share a per-exit write footprint; passed call arguments and operations with unknown effects exclude a word from selection. `WordInputs.reference_slot` preserves the selected slot's exact value and occupancy across reachable reference-machine visits, including either normal call return. Only the private checked helper uses these copies; the public entry and specialized range body retain their existing calling conventions. This does not prove native rendering or change caller-visible writes, refusal or cleanup obligations.
 
-A caller may select a private merge/weave worker without repeated access checks when the compiler proves both ordered, clamped run endpoints, the required owner extents and every selected output store. The proof follows actual interpreter prefixes, including prefixes before a later fault; its frame-size facts require the declared root and call arities. Byte-window calls clear the tracked owner-capacity facts and retain normal window preflight/restoration. Unproved sites keep the ordinary checked worker. The public ABI and source-order refusal/fault effects remain unchanged. These model results do not establish general C-renderer refinement; the [call-bounds fixture](../bench/optimizer/call-bounds/README.md) separately compares native and reference outcomes.
+A caller may select a private merge/weave worker without repeated access checks when the compiler proves both ordered, clamped run endpoints, the required owner extents and every selected output store. The proof follows actual interpreter prefixes, including prefixes before a later fault; its frame-size facts require the declared root and call arities. When all actuals satisfy a common extent bound and the bound itself stays in the caller, a local procedure with vacant locals that only moves values preserves that bound on both exits. Byte-window calls clear the tracked owner-capacity facts and retain normal window preflight/restoration. Unproved sites keep the ordinary checked worker. The public ABI and source-order refusal/fault effects remain unchanged. These model results do not establish general C-renderer refinement; the [call-bounds fixture](../bench/optimizer/call-bounds/README.md) separately compares native and reference outcomes.
 
 #### Loop schedules and visible writes
 

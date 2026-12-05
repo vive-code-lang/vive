@@ -142,7 +142,7 @@ def refresh(old, changed, compile_plan, previous_fact, inline):
                 return None
             nodes[n] = row
             pending.update(prices[n] - done)
-            # Straight-line callers also import a zero-cost scalar transfer.
+            # Changing whether a transfer is transparent affects callers outside loops too.
             if (before["price"] == 0) != (row["price"] == 0):
                 pending.update(clients[n] - done)
         for n, fact in result["facts"]:

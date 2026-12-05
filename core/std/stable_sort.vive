@@ -1,3 +1,4 @@
+import swap.vive
 import owned_vector.vive
 import key_value.vive
 
@@ -119,9 +120,7 @@ fn vector_key_permutation<K,V> edit vec -> p:owner
       end = middle + end
       sort_merge vec p q .. else release_both
       first = end
-    move p tmp
-    move q p
-    move tmp q
+    expand Swap(p, q, tmp)
     # This pass is final when two runs of this width cover the array.
     if n - width > width
       width += width

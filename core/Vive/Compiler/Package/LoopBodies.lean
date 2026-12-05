@@ -5,19 +5,21 @@ import Vive.Core.Optimize.Loops.Lanes.Helpers
 namespace Vive.Compiler.Package
 open Core
 
-/-- A straight-line wrapper transports one scalar through copies, field
-    projections or single-field products without computing a new value. -/
-private def scalarTransfer (p : CheckedProc) : Bool := Id.run do
-  let [a, b] := p.decl.args | return false
-  if a.live == b.live || !(a.ty.isScalar || b.ty.isScalar) then return false
+/-- A caller can see through a permutation of live places or the transport
+    of one scalar through fields. Neither needs to compute a new value. -/
+private def transparentTransfer (p : CheckedProc) : Bool := Id.run do
+  let scalar := match p.decl.args with
+    | [a, b] => a.live != b.live && (a.ty.isScalar || b.ty.isScalar)
+    | _ => false
   for h : pc in [:p.code.size] do
     match p.code[pc] with
-    | .ret true => return pc+1 == p.code.size
+    | .ret true => return pc+1 == p.code.size && (scalar || pc != 0)
     | .step op yes no =>
       if yes != pc+1 || no != yes then return false
       match op with
-      | .set _ (.reg _) | .move .. | .pack _ [_] | .unpack _ [_]
-      | .scalar _ (.project ..) | .scalar _ (.copy _) => pure ()
+      | .move .. => pure ()
+      | .set _ (.reg _) | .pack _ [_] | .unpack _ [_]
+      | .scalar _ (.project ..) | .scalar _ (.copy _) => if !scalar then return false
       | _ => return false
     | _ => return false
   return false
@@ -32,7 +34,7 @@ def importPrice (p : CheckedProc) : Option Nat := Id.run do
     -- body and the C compiler sees any implementation from a header.
     if leaf matches .external _ then return some 1
     return (Loops.Lanes.Helpers.ambientOperation? leaf).map fun _ => 1
-  if scalarTransfer p then return some 0
+  if transparentTransfer p then return some 0
   let args := p.decl.args.toArray
   let mut folded : Std.HashSet Nat := {}
   let mut price := p.code.size

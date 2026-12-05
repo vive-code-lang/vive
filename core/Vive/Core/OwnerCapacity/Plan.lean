@@ -24,13 +24,15 @@ def move (cap a b : Nat) (fs : Facts) : Facts :=
     let rest := fs.filter fun i => i != a && i != b
     if fs.contains a then b :: rest else rest
 
-def unaffected (p : Checked) (name : String) (args : List Nat) (i : Nat) :=
-  !args.contains i || (p.procs.find? (·.decl.name == name)).any fun callee =>
+def unaffected (target : Option CheckedProc) (args : List Nat) (i : Nat) :=
+  !args.contains i || target.any fun callee =>
     callee.decl.nativeLeaf.isNone && !callee.code.isEmpty &&
       args.zipIdx.all fun (a,j) => a != i || OwnerHeaders.fixed callee j
 
 def returning (p : Checked) (cap : Nat) (name : String) (args fs : List Nat) : Facts :=
-  if args.contains cap then [] else fs.filter (unaffected p name args)
+  if fs.isEmpty || args.contains cap then [] else
+    let target := p.findProc? name
+    if args.all fs.contains && target.any OwnerHeaders.onlyMoves then fs else fs.filter (unaffected target args)
 
 def ordinary (cap : Nat) (ok : Bool) (op : Op) (fs : Facts) : Facts :=
   match Range.writtenSlots ok op, OwnerHeaders.written ok op with

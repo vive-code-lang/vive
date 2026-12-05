@@ -137,20 +137,31 @@ private theorem op_sound (valid : Valid cap fs s) (raw : runOp policy s m op = .
     next => exact ordinary_sound valid raw
   case call => contradiction
 
-
 private theorem returning_sound (valid : Valid cap fs s)
     (found : p.procs.find? (·.decl.name == name) = some callee)
     (body : (∃ pc, Analysis.Visit (RawStep callee policy)
       (entrySlots callee (args.map (fun i => s[i]!)).toArray) pc returned) ∨ callee.decl.nativeLeaf.isSome) :
     Valid cap (returning p cap name args fs) (restoreArgs (moveArgs s args) args returned) := by
   intro i member
-  unfold returning at member
+  simp only [returning,Checked.findProc?_eq,found,Option.any_some] at member
   split at member <;> try contradiction
   rename_i outside
-  have capOther : cap ∉ args := by simpa [List.contains_iff_mem] using outside
+  have capOther : cap ∉ args := by simp at outside; exact outside.2
+  have sameCap := readArg_reg_congr (Range.call_other s returned args cap capOther)
+  split at member
+  · rename_i eligible
+    obtain ⟨all,only⟩ := Bool.and_eq_true_iff.mp eligible
+    by_cases passed : i ∈ args
+    · rcases body with ⟨_,path⟩ | native
+      · intro n h read seen
+        obtain ⟨src,old,held⟩ := OwnerHeaders.moved_origin only passed path seen
+        exact valid src (List.contains_iff_mem.mp (List.all_eq_true.mp all src old)) n h (sameCap ▸ read) held
+      · simp_all [OwnerHeaders.onlyMoves]
+    have hdr := OwnerHeaders.header_congr (Range.call_other s returned args i passed)
+    exact transported (valid i member) sameCap (fun _ => hdr ▸ id)
   obtain ⟨old,safe⟩ := List.mem_filter.mp member
   have hdr : OwnerHeaders.header (restoreArgs (moveArgs s args) args returned) i = OwnerHeaders.header s i := by
-    simp only [unaffected,found,Option.any_some,Bool.or_eq_true_iff] at safe
+    simp only [unaffected,Option.any_some,Bool.or_eq_true_iff] at safe
     rcases safe with notPassed | each
     · have other : i ∉ args := by simpa [List.contains_iff_mem] using notPassed
       exact OwnerHeaders.header_congr (Range.call_other s returned args i other)
@@ -161,7 +172,7 @@ private theorem returning_sound (valid : Valid cap fs s)
         simpa using List.all_eq_true.mp all (i,j) atArg
       · have nothing := (Bool.and_eq_true_iff.mp local_).1
         simp_all
-  exact transported (valid i old) (readArg_reg_congr (Range.call_other _ _ _ _ capOther)) (fun _ => hdr ▸ id)
+  exact transported (valid i old) sameCap (fun _ => hdr ▸ id)
 
 private def Step (p : Checked) (proc : CheckedProc) (cap pc : Nat) (s : Slots) (dst : Nat) (t : Slots) :=
   ∀ fs, Valid cap fs s → ∃ out, (dst,out) ∈ edges p proc cap pc fs ∧ Valid cap out t

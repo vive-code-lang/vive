@@ -53,6 +53,7 @@ This example requests maps, formatting, OS operations, and synchronization. The 
 | --- | --- |
 | Look up a key and borrow a field | [Generic maps](map.md) |
 | Move or edit values in a collection | [Vectors](owned-vector.md), [deques and hash collections](owned-collections.md), [linked lists](linked-list.md), [ordered maps and sets](btree.md) |
+| Swap a field with another live value | [Generic swap](owned-vector.md#exchange-two-live-values) |
 | Walk a collection without copying it | [Borrowed iteration](borrowed-iteration.md), [slice operations](coverage/SLICE.md) |
 | Work with text, numbers, or bytes | [UTF-8 and UTF-16](coverage/TEXT.md), [byte buffers](owned-vector.md#copy-bytes-into-a-fresh-buffer), [numeric and byte primitives](primitives.md), [packed words](packed-words.md), [word collections](word-collections.md) |
 | Read or write a data format | [Decimal, JSON strings, and binary frames](serialization.md) |

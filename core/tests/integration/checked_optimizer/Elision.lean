@@ -268,13 +268,20 @@ end")
   let other := {lower with procedureIds := lower.procedureIds.insert "observe" 9}
   check (!(Native.Bounds.inspect other).providerTables) "an unresolved native identity is not coverage"
 
-/-- The locally checked helper preserves the destination owner. A linked
-    worker with the same signature can replace it on either return. -/
+/-- Moving buffers preserves only their common bounds. A linked
+    worker with the same signature can replace them on either return. -/
 private def specializedCall : IO Unit := do
   let weave ← IO.FS.readFile "bench/optimizer/call-bounds/weave.vive"
-  let helper := "private proc keep in dst:owner ok = err =\n  return ok\nend\n"
-  let g ← IO.ofExcept <| Vive.Compiler.fromSource <| helper ++
-    weave.replace "  set poison 0" "  set poison 0\n  call keep dst -> resume resume\nresume:"
+  let helper := "private proc keep in src:owner dst:owner ok = err =
+  locals tmp:owner
+  move dst tmp
+  move src dst
+  move tmp src
+  return ok
+end\n"
+  let body := helper ++
+    weave.replace "  set poison 0" "  set poison 0\n  call keep src dst -> resume resume\nresume:"
+  let g ← IO.ofExcept (Vive.Compiler.fromSource body)
   let lower ← IO.ofExcept (Native.Lowering.prepare g "run" "" false)
   let some w := lower.workerFrames.find? (·.proc.decl.name == "run") | throw (IO.userError "missing caller")
   let [pc] := w.direct | throw (IO.userError "missing clamped entry")
@@ -283,6 +290,8 @@ private def specializedCall : IO Unit := do
   let linked := bodylessKeep g
   let direct := fun p => (CallBounds.directCalls (CallBounds.plan p)).getD "run" []
   check (!(direct g).isEmpty && (direct linked).isEmpty) "trusted an absent body to preserve capacity"
+  let short ← IO.ofExcept <| Vive.Compiler.fromSource (body.replace "owner.new dst n" "owner.new dst capacity")
+  check (direct short).isEmpty "transported a bound from just one input"
 
 private def independentEdits : IO Unit := do
   let g ← Vive.Compiler.load "tests/integration/objects/storage.vive"
