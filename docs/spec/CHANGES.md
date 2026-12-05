@@ -6912,3 +6912,5 @@ Interface review at `dad52bff3f966b8017f7710993f313d57eb6e663`: Reviewed VC-013 
 Interface review at `080e5a6de9ee9a3e1b981e391dcf32bbee6b32fb`: Reviewed record field enumeration and ordered template arguments, source and archive visibility, integer widening and the corresponding source readers and proof clients.
 
 Interface review at `9c7f2664ac7b754223eeedcee3fc815d3fad3775`: Reviewed indexed field projection, the C++ local entry selector, split headers, concrete span adapters and the unchanged external pointer ABI.
+
+Interface review at `f91f2f558bf7bf7ee070b8c8f013980797324bc5`: Reviewed signed long constants in preprocessing conditions, C++14 and C++17 header selection, and the unchanged scalar literal grammar.

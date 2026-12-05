@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9c7f2664ac7b754223eeedcee3fc815d3fad3775",
+  "reviewed_commit": "f91f2f558bf7bf7ee070b8c8f013980797324bc5",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18682,5 +18682,5 @@
       "path": "core/Vive/Compiler/Correspondence/Framed/EditCall/Relay.lean"
     }
   ],
-  "review_reason": "Reviewed indexed field projection, the C++ local entry selector, split headers, concrete span adapters and the unchanged external pointer ABI."
+  "review_reason": "Reviewed signed long constants in preprocessing conditions, C++14 and C++17 header selection, and the unchanged scalar literal grammar."
 }
