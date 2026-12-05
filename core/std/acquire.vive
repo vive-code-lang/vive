@@ -14,3 +14,9 @@ fragment AcquireAll(init, targets, arg)
 fragment EmptySlice(name, T)
   let name:slice<T>, {name}_base:array<T,1> = ..0
   slice.open name {name}_base 0 0 ?
+
+# Reserve an absolute element count. A wrapped double is below the request.
+fragment ReserveTo(vec, count)
+  if count > vec.capacity
+    vv_room := max(count, 2 *% vec.capacity)
+    buffer.reserve vec vv_room ?

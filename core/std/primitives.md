@@ -10,6 +10,23 @@
 | Convert stored numbers with a defined rounding rule | [BF16 and integer conversions](#convert-numeric-encodings) |
 | Match a native caller's rounding mode and exception behavior | [Ambient arithmetic](#use-the-host-floating-point-environment) and [formulas](#choose-a-native-formula) |
 
+## Generate operations on little-endian integers
+
+[byte_layouts.vive](byte_layouts.vive) exports `LECells`. Its rows name
+the one-, two-, four- and eight-byte integer layouts, their byte widths
+and their low-bit masks. Use the rows to generate a family of checked
+operations without a runtime width test.
+
+```vive
+import byte_layouts.vive
+static for (cell, width, mask) in LECells
+  fn write_{width}(edit dst:mutbytes, offset value:word)
+    dst.cell[offset] = value & mask
+```
+
+For example, `write_2` stores the low 16 bits at a byte offset after
+checking that both bytes fit.
+
 ## Parse a packet
 
 For a field at a known byte offset, use `read_le16` or `read_le32` and the corresponding writes. The `*_order` procedures take an order flag. Zero selects little endian and a nonzero flag selects big endian. For sequential fields, open a cursor over the unread interval `[first, stop)` of a borrowed byte view. The cursor belongs to that exact view. [Byte I/O](byte_io.vive) · [Cursor source](cursor.vive)
@@ -147,7 +164,7 @@ It uses the same ties-to-even rounding, including subnormals. The row
 refuses if an input is a NaN, an infinity or a finite value that rounds
 to infinity. It checks the largest input magnitude while writing the
 converted row, so discard the destination on value refusal.
-[Proof of the magnitude limit](../../proofs/lean/ViveProofs/Arithmetic/BFloat16/Round.lean)
+[Magnitude limit](../../proofs/lean/ViveProofs/Arithmetic/BFloat16/Round.lean) · [Reference model for both exits](../../proofs/lean/ViveProofs/Libraries/Authored/Numbers/Rows/Finite/Model.lean)
 
 Ordinary narrowing preserves signed zero, supports gradual underflow and rounds overflow to signed infinity. Row calls take an exclusive destination and disjoint source. Incomplete elements or unequal element counts refuse before writing. With `nativeC` built and Clang available, run `python3 tests/integration/bfloat16/check.py` from `core/`. Add `--exhaustive` to cover every binary32 encoding. [Native check](../tests/integration/bfloat16/check.py)
 

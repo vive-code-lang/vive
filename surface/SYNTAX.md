@@ -292,6 +292,10 @@ expand VisitLabels(emit, cursor, [("offset", start), ("size", count)])
 expand CopyFields(next, cursor, [start, count])
 ```
 
+If `start` and `count` are already local values,
+`expand SaveFields(next, [start, count])` writes them into the
+same-named fields and leaves `next.tag` untouched.
+
 The first call visits `start`, `count` and `tag` in that order. The
 `u8` tag widens to the visitor’s `word` parameter because every possible
 tag fits. If the visitor refuses, earlier calls have already happened.

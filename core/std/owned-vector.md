@@ -25,6 +25,13 @@ to fill the uninitialized suffix up to length `stop` with copies of
 `stop` exceeds capacity, the call refuses before writing. It never
 reallocates or truncates the buffer.
 
+When the input gives a total length, import [acquire.vive](acquire.vive)
+and use `expand ReserveTo(rows, stop)` before `vector_extend_to`.
+This keeps the live prefix intact. It reuses capacity when possible.
+The first allocation fits `stop` exactly. Later requests use the larger
+of `stop` and twice the old capacity, or `stop` if doubling overflows.
+Allocation refusal follows the caller’s failure path.
+
 ## Copy a typed slice
 
 Use [owned_vector.vive](owned_vector.vive) when the elements permit
