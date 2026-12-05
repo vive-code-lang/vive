@@ -4,6 +4,22 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 401 / contract 414 — lend buffers and place native helpers
+
+An [open host method](../../core/design/packages.md#reenter-a-store-from-a-host-method)
+can edit a growable buffer through its original owner. On either
+ordinary exit the owner keeps the edits. A nested fault retires it.
+[VC-013](../../core/spec/SPEC.md#vc-013) also lets the host name an
+implementation header for a granted C provider.
+
+Under [VC-017](../../core/spec/SPEC.md#vc-017) an inline entry can call
+a private store worker without naming it in the manifest. The same
+library handles storage and cleanup. Existing grants, explicit
+placement choices and public call signatures still work.
+
+[Finite BF16 narrowing](../../core/std/primitives.md) is a new library
+operation. Existing conversions keep their rounding and NaN rules.
+
 ## Draft 400 / contract 413 — handle indexed calls and inline host calls
 
 A [Surface frame call](../../surface/spec/SPEC.md#s-frame-001) can
@@ -7189,3 +7205,5 @@ Interface review at `8330ad4a680af8b4ea1ede1d48c98ab3f852a09a`: Reviewed native 
 Interface review at `4953c41e3d52f94369a1325426a8291e4af23048`: Reviewed lexical input expansion in composed signatures and both call outcomes. The Core interface still receives individual checked places.
 
 Interface review at `1c3b5ccf20b94bb894cd175c93a4736df660a193`: Reviewed S-FRAME-001 and VC-004 indexed call continuations and VC-013 inline declarations of granted foreign providers
+
+Interface review at `22f7537f19809d6c402fcf444d36f4c342c889cc`: Reviewed VC-013 buffer loans, typed C provider includes, VC-017 inline worker placement and the shared BF16 rounding step.

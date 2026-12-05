@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "1c3b5ccf20b94bb894cd175c93a4736df660a193",
+  "reviewed_commit": "22f7537f19809d6c402fcf444d36f4c342c889cc",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed S-FRAME-001 and VC-004 indexed call continuations and VC-013 inline declarations of granted foreign providers"
+  "review_reason": "Reviewed VC-013 buffer loans, typed C provider includes, VC-017 inline worker placement and the shared BF16 rounding step."
 }
