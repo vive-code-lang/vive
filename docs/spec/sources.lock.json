@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "64995d2f4faf5262533c7b9b54857e00918e39d7",
+  "reviewed_commit": "80072505f6d4c800d699bdb27504688c612ccc34",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18754,5 +18754,5 @@
       "path": "core/std/vector_search.vive"
     }
   ],
-  "review_reason": "Reviewed the local owner update, reserved vector push and both outcome fixtures."
+  "review_reason": "Reviewed lazy traversal, checked insertion imports, native count results and AArch64 compiler feature names."
 }

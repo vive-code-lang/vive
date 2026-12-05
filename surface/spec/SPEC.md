@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.423 / contract 436.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `64995d2f4faf5262533c7b9b54857e00918e39d7`.
+> **Paired edition 0.1-draft.424 / contract 437.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `80072505f6d4c800d699bdb27504688c612ccc34`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -255,7 +255,11 @@ after the symbol and before any effect clause. For example,
 `extern c noescape locate(data:bytes) -> key:word = key_at(const char*) nonnull`
 passes a pointer and a byte count. A null result refuses. Each hint applies
 to one logical input. Write `_` to keep its native representation, or omit
-trailing hints. For `value`, declare the scalar result type. A native
+trailing hints. For `bytes` or `mutbytes`, `len:T*` passes the address
+of a count initialized to the byte length. Each count is a fresh
+success-only word after any result of the C return, in view order.
+The provider may write a different count without resizing the view.
+With `value`, choose the scalar type of the C return. A native
 `float` or `double` uses `f32` or `f64`. A returned address is a word
 whose lifetime the host must honor. See the [Core rules](../../core/spec/SPEC.md#native-return-conventions)
 for the allowed input, result and refusal shapes.
@@ -357,6 +361,14 @@ In a logical procedure, the offset and count in a frame call such as `invoke put
 A logical count loop evaluates its bounds once from left to right. In `for j in n..tick(edit n)? +% 1`, suppose `n` is 5 and `tick` increments the slot and returns its old value. The loop captures 5, evaluates the upper bound as 6, and visits index 5 once. The slot `n` holds 6 inside the loop. [Source and native result](../../core/tests/integration/source_forms/logical_calls.py)
 
 In a logical procedure, `for i, item in rows` captures the length of a named collection or field and visits each index from zero in order. With a typed collection, `for item in rows` leaves the index private. Both forms bind `item := rows[i]` at the start of the iteration. Changing the copy leaves the collection untouched. A later read sees earlier writes to the collection, and a refused read preserves them.
+
+Append `over first..limit` to a named collection traversal to visit
+absolute indices in that half-open interval. Write `over ..limit` for
+a prefix. The bounds are evaluated once, start before limit. An empty
+interval accesses no elements. There is no advance check of the whole
+interval. A short collection refuses only on reaching a missing item.
+For a packed field the index counts cells. The implicit byte offset
+cannot wrap, even in a module with wrapping arithmetic.
 
 Use `for item in &rows` or `for i, item in &rows` to bind `item := &rows[i]` instead. The element must be addressable. The ordinary rules for conflicting edits and loan lifetimes apply. Visiting an unoccupied slot refuses. Each written binder can shadow an outer name and must differ from the other binder and the root collection name. [Native example](../../core/tests/integration/packages/queue/lib.vive)
 
@@ -1208,11 +1220,13 @@ logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
 logical-control = ( fragment-call | lexical-head | logical-using | "on", "fail" | "with", "ambient" | "with", ( "edit" | "move" ), CORE-NAME, [ "as", logical-field-bindings ]
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
-                    | "for", CORE-NAME, [ ",", CORE-NAME ], "in", logical-value
+                    | logical-iteration
                     | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name )
                     | "static", "if", [ "!" ], ( "true" | "false" | CORE-NAME ) ),
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | "match", logical-value, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
+logical-iteration = "for", CORE-NAME, [ ",", CORE-NAME ], "in", logical-value,
+                    [ "over", [ logical-value ], "..", logical-value ] ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-NAME } ;
 (* A bare name in a family template denotes a parameter whose actual supplies the label. *)
 logical-label = code-number | CORE-NAME ;
@@ -1280,7 +1294,7 @@ provider-effect = "effect", "pure" | ( "effect" | "nowait" ), effect-path, [ ":"
 provider-mode = "noescape" | "threadsafe", [ "noescape" ] | "transfer" ;
 provider-abi = [ "(", [ c-input, { ",", c-input } ], ")" ],
                ( "value" | "zero" | "nonnull" | "nullable" | "nonnegative" | "void" ) ;
-c-input = "_" | [ "const" ], C-BASE, "*" ;
+c-input = "_" | [ "const" | "len", ":" ], C-BASE, "*" ;
 braced-provider = "extern", "c", [ provider-mode ], place-name, logical-signature, "=", CORE-NAME,
                   [ provider-abi ], [ "via", frame-word ], [ provider-effect ], ";" ;
 parallel-call = "parallel", frame-word, frame-arguments, "|", frame-word, frame-arguments ;
@@ -1292,7 +1306,7 @@ logical-statement = logical-cleanup, ";" | "with", "ambient", frame-block
                   | ( "break" | "continue" ), ";"
                   | "on", "fail", ( frame-block | frame-statement )
                   | "with", ( "move" | "edit" ), place-path, [ "as", logical-field-bindings ], frame-block
-                  | "retry", frame-block | "for", CORE-NAME, [ ",", CORE-NAME ], "in", logical-value, frame-block
+                  | "retry", frame-block | logical-iteration, frame-block
                   | frame-assignment, ";" ;
 
 place-arm = CORE-NAME, [ place-bindings ], "=>", frame-block ;

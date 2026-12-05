@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.423 / contract 436<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/64995d2f4faf5262533c7b9b54857e00918e39d7">64995d2</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.424 / contract 437<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/80072505f6d4c800d699bdb27504688c612ccc34">8007250</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Use a value function to compute a result from its inputs. Use a logical procedure (<code>fn</code>) to specify which of the caller’s places it reads, edits, consumes or initializes. A <em>place</em> is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -218,7 +218,11 @@ after the symbol and before any effect clause. For example,
 <code>extern c noescape locate(data:bytes) -&gt; key:word = key_at(const char*) nonnull</code>
 passes a pointer and a byte count. A null result refuses. Each hint applies
 to one logical input. Write <code>_</code> to keep its native representation, or omit
-trailing hints. For <code>value</code>, declare the scalar result type. A native
+trailing hints. For <code>bytes</code> or <code>mutbytes</code>, <code>len:T*</code> passes the address
+of a count initialized to the byte length. Each count is a fresh
+success-only word after any result of the C return, in view order.
+The provider may write a different count without resizing the view.
+With <code>value</code>, choose the scalar type of the C return. A native
 <code>float</code> or <code>double</code> uses <code>f32</code> or <code>f64</code>. A returned address is a word
 whose lifetime the host must honor. See the <a href="../../core/spec/SPEC.html#native-return-conventions">Core rules</a>
 for the allowed input, result and refusal shapes.</p>
@@ -296,6 +300,13 @@ order, permissions and loan checks. Use commas between computed arguments.</p>
 <p>In a logical procedure, the offset and count in a frame call such as <code>invoke put(packet[16,keys],packet[at,values -% prefix],revision)?</code> are word expressions. The caller evaluates the coordinates once in source order under its own arithmetic mode. If a later coordinate edits an earlier input, the earlier value is preserved. A checked expression failure uses the caller's current failure continuation. Core checks the resulting windows before entering the callee. A bounds failure takes the call's refusal edge without transferring its arguments. The same rules apply when a visible callee lets the statement omit <code>invoke</code>. <a href="../../core/tests/integration/source_forms/logical_calls.py">Arithmetic and evaluation order</a></p>
 <p>A logical count loop evaluates its bounds once from left to right. In <code>for j in n..tick(edit n)? +% 1</code>, suppose <code>n</code> is 5 and <code>tick</code> increments the slot and returns its old value. The loop captures 5, evaluates the upper bound as 6, and visits index 5 once. The slot <code>n</code> holds 6 inside the loop. <a href="../../core/tests/integration/source_forms/logical_calls.py">Source and native result</a></p>
 <p>In a logical procedure, <code>for i, item in rows</code> captures the length of a named collection or field and visits each index from zero in order. With a typed collection, <code>for item in rows</code> leaves the index private. Both forms bind <code>item := rows[i]</code> at the start of the iteration. Changing the copy leaves the collection untouched. A later read sees earlier writes to the collection, and a refused read preserves them.</p>
+<p>Append <code>over first..limit</code> to a named collection traversal to visit
+absolute indices in that half-open interval. Write <code>over ..limit</code> for
+a prefix. The bounds are evaluated once, start before limit. An empty
+interval accesses no elements. There is no advance check of the whole
+interval. A short collection refuses only on reaching a missing item.
+For a packed field the index counts cells. The implicit byte offset
+cannot wrap, even in a module with wrapping arithmetic.</p>
 <p>Use <code>for item in &amp;rows</code> or <code>for i, item in &amp;rows</code> to bind <code>item := &amp;rows[i]</code> instead. The element must be addressable. The ordinary rules for conflicting edits and loan lifetimes apply. Visiting an unoccupied slot refuses. Each written binder can shadow an outer name and must differ from the other binder and the root collection name. <a href="../../core/tests/integration/packages/queue/lib.vive">Native example</a></p>
 <p>Use <code>sizeof&lt;T&gt;()</code> and <code>alignof&lt;T&gt;()</code> for the inline size and alignment
 of a type in bytes. Both expressions produce a <code>word</code> at specialization.
@@ -1037,11 +1048,13 @@ logical-line = ( &quot;let&quot;, ( &quot;..&quot;, CORE-NAME | logical-local, {
                  | &quot;until&quot;, logical-condition | &quot;goto&quot;, CORE-NAME | CORE-NAME, &quot;:&quot; | logical-value ), NEWLINE ;
 logical-control = ( fragment-call | lexical-head | logical-using | &quot;on&quot;, &quot;fail&quot; | &quot;with&quot;, &quot;ambient&quot; | &quot;with&quot;, ( &quot;edit&quot; | &quot;move&quot; ), CORE-NAME, [ &quot;as&quot;, logical-field-bindings ]
                     | &quot;retry&quot; | &quot;repeat&quot;, [ logical-value ] | &quot;if&quot;, logical-condition | &quot;else&quot;, [ &quot;if&quot;, logical-condition ] | &quot;while&quot;, logical-condition
-                    | &quot;for&quot;, CORE-NAME, [ &quot;,&quot;, CORE-NAME ], &quot;in&quot;, logical-value
+                    | logical-iteration
                     | &quot;static&quot;, ( &quot;for&quot; | &quot;expand&quot; ), family-parameters, &quot;in&quot;, ( family-body-rows | code-name )
                     | &quot;static&quot;, &quot;if&quot;, [ &quot;!&quot; ], ( &quot;true&quot; | &quot;false&quot; | CORE-NAME ) ),
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | &quot;match&quot;, logical-value, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
+logical-iteration = &quot;for&quot;, CORE-NAME, [ &quot;,&quot;, CORE-NAME ], &quot;in&quot;, logical-value,
+                    [ &quot;over&quot;, [ logical-value ], &quot;..&quot;, logical-value ] ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, &quot;..&quot;, { CORE-NAME } ;
 (* A bare name in a family template denotes a parameter whose actual supplies the label. *)
 logical-label = code-number | CORE-NAME ;
@@ -1109,7 +1122,7 @@ provider-effect = &quot;effect&quot;, &quot;pure&quot; | ( &quot;effect&quot; | 
 provider-mode = &quot;noescape&quot; | &quot;threadsafe&quot;, [ &quot;noescape&quot; ] | &quot;transfer&quot; ;
 provider-abi = [ &quot;(&quot;, [ c-input, { &quot;,&quot;, c-input } ], &quot;)&quot; ],
                ( &quot;value&quot; | &quot;zero&quot; | &quot;nonnull&quot; | &quot;nullable&quot; | &quot;nonnegative&quot; | &quot;void&quot; ) ;
-c-input = &quot;_&quot; | [ &quot;const&quot; ], C-BASE, &quot;*&quot; ;
+c-input = &quot;_&quot; | [ &quot;const&quot; | &quot;len&quot;, &quot;:&quot; ], C-BASE, &quot;*&quot; ;
 braced-provider = &quot;extern&quot;, &quot;c&quot;, [ provider-mode ], place-name, logical-signature, &quot;=&quot;, CORE-NAME,
                   [ provider-abi ], [ &quot;via&quot;, frame-word ], [ provider-effect ], &quot;;&quot; ;
 parallel-call = &quot;parallel&quot;, frame-word, frame-arguments, &quot;|&quot;, frame-word, frame-arguments ;
@@ -1121,7 +1134,7 @@ logical-statement = logical-cleanup, &quot;;&quot; | &quot;with&quot;, &quot;amb
                   | ( &quot;break&quot; | &quot;continue&quot; ), &quot;;&quot;
                   | &quot;on&quot;, &quot;fail&quot;, ( frame-block | frame-statement )
                   | &quot;with&quot;, ( &quot;move&quot; | &quot;edit&quot; ), place-path, [ &quot;as&quot;, logical-field-bindings ], frame-block
-                  | &quot;retry&quot;, frame-block | &quot;for&quot;, CORE-NAME, [ &quot;,&quot;, CORE-NAME ], &quot;in&quot;, logical-value, frame-block
+                  | &quot;retry&quot;, frame-block | logical-iteration, frame-block
                   | frame-assignment, &quot;;&quot; ;
 
 place-arm = CORE-NAME, [ place-bindings ], &quot;=&gt;&quot;, frame-block ;
@@ -6133,5 +6146,5 @@ mode mismatch identifies the formal and the required argument form.
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 64995d2f4faf5262533c7b9b54857e00918e39d7 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 80072505f6d4c800d699bdb27504688c612ccc34 -->
 </body></html>

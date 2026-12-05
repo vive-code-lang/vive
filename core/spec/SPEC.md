@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.423 / contract 436.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `64995d2f4faf5262533c7b9b54857e00918e39d7`.
+> **Paired edition 0.1-draft.424 / contract 437.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `80072505f6d4c800d699bdb27504688c612ccc34`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -2492,6 +2492,10 @@ A false result or exception leaves any nested replacement in place.
 An in-place edit does not roll back. The C ABI and checked loan rules
 are unchanged.
 
+For a reserved sparse slot, `state_put(edit entries, index, move item)`
+refuses an occupied or out-of-range index and returns the item to
+the caller. `state_insert` disposes of a refused item.
+
 The `slot_state` library supplies `state_install(edit state, item)` for one resident. It reserves space for slot zero and transfers the item into that slot if vacant. Allocation failure or an occupied slot disposes of the incoming item and preserves the prior resident. A caller may retry initialization after refusal. [Library source](../std/slot_state.vive) · [Queue client](../tests/integration/packages/queue/)
 
 The generated C++ header provides a move-only `vive::slot_state` owner. Pass `get()` to the package exports. Destruction or `reset()` disposes of the handle. Moving transfers the handle and leaves the source reusable, and move assignment disposes of the previous destination. Keep the library loaded through the last disposal. [C++ lifecycle](../design/packages.md#keep-private-state-between-c-or-c-calls)
@@ -2691,14 +2695,21 @@ changes only the data pointer, `T` must be `char` or `void`, and `bytes`
 requires `cptr`. Callbacks, descriptor transfers and vtable calls use their
 own ABI.
 
+For either byte view, `lenptr<T>` passes a pointer to a separate
+native count initialized to the view's length. The C compiler checks
+that `T` has the unsigned range of `size_t`. The updated lengths
+are fresh success-only words after any C return value, in input order.
+The provider may report a larger required capacity. The original
+descriptor and its access bounds are unchanged.
+
 The [return convention](../design/packages.md#call-a-function-or-macro-from-an-existing-c-header)
-selects the exit and up to one fresh success-only result. `value` publishes
+selects the exit and up to one fresh scalar from the C return. `value` publishes
 a boolean, an unrestricted integer or a floating-point scalar. A native
 `float` or `double` crosses as the bits of `f32` or `f64` in either direction.
 The remaining modes use words for results. `nonnull` refuses on a null
-pointer, while `nullable` publishes it as zero. `zero` succeeds on integer zero without a result. `nonnegative`
+pointer, while `nullable` publishes it as zero. `zero` succeeds on integer zero without a return value. `nonnegative`
 refuses on a negative signed integer and optionally publishes the other
-values. `void` succeeds without a result. The compiler emits a single
+values. `void` succeeds without a return value. The compiler emits a single
 invocation using the host's declaration or macro. The grant covers the C
 types, conversions and any lifetime represented by a raw address. Reference
 provider contracts describe the resulting logical exit and payload.
@@ -3071,7 +3082,7 @@ frame. A Rust binding follows its native worker's selection.
 | --- | --- |
 | `MACRO` | The C compiler defines the macro. |
 | `MACRO.LEAF.REGISTER.BIT` (x86-64) | If all such macros on the alternative are defined, they satisfy these requirements at compile time. Otherwise the worker checks all listed CPUID bits at subleaf 0 and caches the result. The leaf and bit are decimal. |
-| `MACRO.FLAG.EXTENSION` (AArch64) | The compiler defines `MACRO`, or Linux reports `FLAG` in the corresponding ELF hardware capability word. The private instruction worker enables `+EXTENSION` when a runtime test is needed. |
+| `MACRO.FLAG.EXTENSION` (AArch64) | The compiler defines `MACRO`, or Linux reports `FLAG` in the corresponding ELF hardware capability word. The private instruction worker enables the extension with the native compiler's feature spelling when a runtime test is needed. |
 | `cpu.NAME` (x86-64) | The C compiler's `__builtin_cpu_supports("NAME")` reports support at runtime. The test also applies in a target clone. |
 
 For [IEEE CRC-32](../std/native/crc32.vive), `__ARM_FEATURE_CRC32.HWCAP_CRC32.crc`
@@ -3232,7 +3243,11 @@ Optimized callers can import a straight-line worker whose only steps
 move whole values. They can also import a worker that passes one
 scalar through copies, field projections or single-field products.
 This gives the C compiler the bodies of generic swaps, constructors
-and readers. Explicit placement, cold and opaque boundaries still apply.
+and readers. A helper consisting of one buffer or sparse insertion
+can instead transfer the item directly at the call site. Success must
+consume only that item and refusal must keep every input. The combined
+frame is checked before substitution. Explicit placement, cold and
+opaque boundaries still apply.
 
 For [VC-013](#vc-013), the final package can map a declaring
 module’s exact origin to a relative C include name under
@@ -3958,10 +3973,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/64995d2f4faf5262533c7b9b54857e00918e39d7/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/80072505f6d4c800d699bdb27504688c612ccc34/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 64995d2f4faf5262533c7b9b54857e00918e39d7:core/Vive/Core/Check.lean
+git show 80072505f6d4c800d699bdb27504688c612ccc34:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

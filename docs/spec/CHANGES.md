@@ -4,6 +4,23 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 424 / contract 437 — visit selected items and receive updated byte counts
+
+A [collection traversal](../../surface/SYNTAX.md) can specify
+`over first..limit` or `over ..limit`. The bounds are absolute,
+evaluated once, and only reached elements need to exist.
+
+Under [VC-013](../../core/spec/SPEC.md#vc-013), a C header can
+[receive a byte count by address](../../core/design/packages.md#call-a-function-or-macro-from-an-existing-c-header).
+The new counts are ordinary word results. The [native client](../../core/tests/integration/packages/header/client.c)
+covers signed status and an incomplete write. AArch64 instruction
+workers now use each compiler's target attribute syntax.
+
+[Reserved insertions](../../core/design/packages.md#keep-private-state-between-c-or-c-calls)
+can return a refused item to the caller. A release build can substitute
+a single checked insertion at its call site, preserving both exits.
+Existing callers and their native ABI need no changes.
+
 ## Draft 423 / contract 436 — update a shared version and append without growth
 
 Under [VC-013](../../core/spec/SPEC.md#vc-013), a thread-confined
@@ -7611,3 +7628,5 @@ Interface review at `298a56670b8cc4c72929cb6ca04d5fe53764588a`: Reviewed subdire
 Interface review at `ed0877007c5465f05fab2d061b2e888e6b336582`: Reviewed AArch64 feature selection, archive round trips, native module use and the assembly grammar.
 
 Interface review at `64995d2f4faf5262533c7b9b54857e00918e39d7`: Reviewed the local owner update, reserved vector push and both outcome fixtures.
+
+Interface review at `80072505f6d4c800d699bdb27504688c612ccc34`: Reviewed lazy traversal, checked insertion imports, native count results and AArch64 compiler feature names.
