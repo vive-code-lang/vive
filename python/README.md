@@ -161,11 +161,11 @@ for foreign providers and link options.
 Staging collects the generated C, headers, required runtime files,
 `LICENSE`, `NOTICE` and a relocatable `sources.cmake` in one directory.
 
-Package staging keeps its cache in `$XDG_CACHE_HOME/vive/packages`
-(by default `~/.cache/vive/packages`). Reuse that directory while
-editing. Set `XDG_CACHE_HOME` to a workspace-specific directory if you
-want to retire its cache independently. Once all builders and readers
-have stopped, you can remove the entire `vive/packages` directory.
+Package staging keeps a separate SQLite database for each manifest
+and compiler path under `$XDG_CACHE_HOME/vive/packages` (by default
+`~/.cache/vive/packages`). Checkouts can build concurrently. Reuse
+the same cache while editing. Once all builders and readers have
+stopped, you can remove the entire `vive/packages` directory.
 The next build starts cold. Leave the staged sources in place.
 
 For parallel experiments in separate checkouts, stage the baseline once.

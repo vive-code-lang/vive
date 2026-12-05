@@ -1209,8 +1209,10 @@ To build the same sources with several native toolchains, use one manifest
 path, Vive installation and cache for `package emit` or `vive.stage`.
 Each client can have its own output directory. If one client is already
 generating C, another that needs the same project waits and reopens the
-cache. Clients with current inputs can read concurrently. Separate
-checkouts have independent cache entries.
+cache. Clients with current inputs can read concurrently. Each pair of
+manifest and compiler paths has its own database and writer lock. A
+long build in one checkout does not delay a commit in another or keep
+that checkout's write-ahead log open.
 
 For a temporary checkout, pass the path of a package you've already
 emitted with the same compiler and cache.

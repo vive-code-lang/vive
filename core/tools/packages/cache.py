@@ -1,5 +1,7 @@
-"""Transactional package artifacts shared by independent projects and compiler processes."""
+"""One transactional artifact store per package checkout and compiler."""
+from contextlib import contextmanager
 import fcntl
+from hashlib import sha256
 import json
 from pathlib import Path
 import sqlite3
@@ -16,33 +18,32 @@ class CacheRace(Exception):
     pass
 
 
+@contextmanager
+def exclusive(path):
+    with path.open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
 class Store:
     """Read one WAL snapshot. Reconcile concurrent builders only at publication."""
     def __init__(self, directory, manifest, compiler):
-        directory.mkdir(parents=True, exist_ok=True)
-        self.writer = (directory / "writer.lock").open("a")
-        fcntl.flock(self.writer, fcntl.LOCK_EX)
-        try:
-            self.db = sqlite3.connect(directory / "packages.sqlite", check_same_thread=False)
-            self.db.execute("PRAGMA journal_mode=WAL")
-            self.db.execute("CREATE TABLE IF NOT EXISTS artifacts "
-                            "(kind TEXT, key TEXT, generation INTEGER, value BLOB, PRIMARY KEY(kind,key))")
-            # Two checkouts can emit the same symbols with different bodies.
-            # Rebuilding a compiler in place invalidates its existing entries by stamp.
-            identity = encode([str(manifest), str(compiler)])
-            self.db.execute("CREATE TABLE IF NOT EXISTS projects (id INTEGER PRIMARY KEY, identity TEXT UNIQUE)")
-            row = self.db.execute("SELECT id FROM projects WHERE identity=?", (identity,)).fetchone()
-            if row is None:
-                project = self.db.execute("INSERT INTO projects(identity) VALUES (?)", (identity,)).lastrowid
-                self.db.commit()
-            else:
-                project, = row
-            self.prefix = f"{project}/"
-            self.producer_path = directory / f"emit-{project}.lock"
-            self.producer = None
-            self.waited = None
-        finally:
-            fcntl.flock(self.writer, fcntl.LOCK_UN)
+        # Only the two paths name a store. File stamps still detect edits
+        # and a compiler rebuilt in place. A reader pins just this WAL.
+        identity = encode([str(manifest), str(compiler)])
+        project = directory / sha256(identity.encode()).hexdigest()
+        project.mkdir(parents=True, exist_ok=True)
+        self.writer = project / "writer.lock"
+        self.publisher = directory / "products.lock"
+        self.producer_path = project / "emit.lock"
+        self.producer = None
+        self.waited = None
+        self.db = sqlite3.connect(project / "artifacts.sqlite", check_same_thread=False)
+        if not self.db.execute("SELECT 1 FROM sqlite_master WHERE name='artifacts'").fetchone():
+            with exclusive(self.writer):
+                self.db.execute("PRAGMA journal_mode=WAL")
+                self.db.execute("CREATE TABLE IF NOT EXISTS artifacts "
+                                "(kind TEXT, key TEXT, generation INTEGER, value BLOB, PRIMARY KEY(kind,key))")
         self.db.execute("BEGIN")
         self.pending = sqlite3.connect("", check_same_thread=False)
         self.pending.execute("CREATE TABLE writes (kind TEXT,key TEXT,value BLOB,PRIMARY KEY(kind,key))")
@@ -69,7 +70,6 @@ class Store:
         return invoke
 
     def get(self, kind, key, default=None):
-        key = self.prefix + key
         with self.lock:
             pending = self.pending.execute("SELECT value FROM writes WHERE kind=? AND key=?", (kind,key)).fetchone()
             if pending is not None:
@@ -83,7 +83,6 @@ class Store:
         return default if raw is None else json.loads(raw)
 
     def save(self, kind, key, value):
-        key = self.prefix + key
         with self.lock:
             if (kind,key) not in self.reads:
                 self.reads[kind,key] = self.generation(kind,key)
@@ -97,8 +96,7 @@ class Store:
         self.db.commit()
         if not self.pending.total_changes:
             return
-        fcntl.flock(self.writer, fcntl.LOCK_EX)
-        try:
+        with exclusive(self.writer):
             self.db.execute("BEGIN IMMEDIATE")
             if any(self.generation(*key) != gen for key, gen in self.reads.items()):
                 self.db.rollback()
@@ -107,11 +105,8 @@ class Store:
                 self.db.execute("INSERT OR REPLACE INTO artifacts VALUES (?,?,?,?)",
                                 (kind,key,self.reads[kind,key]+1,value))
             self.db.commit()
-        finally:
-            fcntl.flock(self.writer, fcntl.LOCK_UN)
 
     def expected(self, kind, key):
-        key = self.prefix + key
         written = self.pending.execute("SELECT 1 FROM writes WHERE kind=? AND key=?", (kind,key)).fetchone()
         return self.generation(kind,key) + int(written is not None)
 
@@ -130,9 +125,8 @@ class Store:
         return len(payload)
 
     def publish_products(self, key, expected, outputs):
-        key = self.prefix + key
-        fcntl.flock(self.writer, fcntl.LOCK_EX)
-        try:
+        # Distinct projects may publish a library and header to the same paths.
+        with exclusive(self.writer), exclusive(self.publisher):
             self.db.execute("BEGIN IMMEDIATE")
             if any(self.generation(kind, key) != gen for kind, gen in expected.items()):
                 self.db.rollback()
@@ -140,14 +134,11 @@ class Store:
             sizes = {kind: self._publish_product(kind, key, expected[kind], path) for kind, path in outputs.items()}
             self.db.commit()
             return sizes
-        finally:
-            fcntl.flock(self.writer, fcntl.LOCK_UN)
 
     def close(self):
         self.db.close()
         self.pending.close()
         if self.producer is not None:
             self.producer.close()
-        self.writer.close()
 
 

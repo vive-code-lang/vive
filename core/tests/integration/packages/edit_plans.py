@@ -1,8 +1,10 @@
 """Observe native edits with shared callees and a dormant loop import."""
 import ctypes
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 import json
 from pathlib import Path
+import sqlite3
 import subprocess
 import tempfile
 
@@ -194,15 +196,22 @@ def checkouts(work):
     other.mkdir()
     (other / "vive.toml").write_text((work / "vive.toml").read_text())
     (other / "lib.vive").write_text((work / "lib.vive").read_text().replace("add out out 1", "add out out 2"))
+    cache = work / "checkout-cache"
 
     def emit(project, dest="generated", *opts):
         return json.loads(subprocess.check_output([driver, "package", "emit", project,
-                          "--cache", work/"cache", "-o", project/dest, *opts]))
+                          "--cache", cache, "-o", project/dest, *opts]))
 
-    with ThreadPoolExecutor() as pool:
-        _, first, second = pool.map(emit, (work, other, other), ("generated", "generated", "copy"))
+    emit(work)
+    # Keep a write open while another checkout builds and reads the seed.
+    # The trial must see the committed snapshot, including the old helper.
+    with closing(sqlite3.connect(next(cache.rglob("*.sqlite")))) as writer, ThreadPoolExecutor() as pool:
+        writer.execute("BEGIN IMMEDIATE")
+        writer.execute("DELETE FROM artifacts")
+        first, second = pool.map(emit, (other, other), ("generated", "copy"))
+        variant = emit(other, "trial", "--reuse-from", work)
+        writer.rollback()
     assert first["units"] == second["units"]
-    variant = emit(other, "trial", "--reuse-from", work)
     assert variant["checked"] == ["delta"] and variant["reused"]
     assert str(other / "lib.vive") in variant["sources"] and str(work / "lib.vive") not in variant["sources"]
     for path in [*first["units"], "package.h"]:
