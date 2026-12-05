@@ -134,7 +134,7 @@ private def headers (path : String) (spans : Comments.Spans) (collectTyped := fa
     if words.head? == some "places" || words.head? == some "places:" then
       defaults ← Frame.Logical.placeTypes path line text defaults
     else if words.head? == some "signature" then
-      let (name,sig) ← Frame.Logical.signature path line text defaults
+      let (name,sig) ← Frame.Logical.signature path line text defaults signatures
       signatures := signatures.insert name sig
     else if words.take 2 == ["private","fn"] then
       if let some h ← selected path text line signatures defaults collectTyped then out := out.push h

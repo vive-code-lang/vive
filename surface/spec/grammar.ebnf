@@ -64,7 +64,7 @@ code-attribute = code-number | code-name | [ "-" ], FLOAT | BYTE-STRING ;
 family-declaration = family-member | logical-type-decl | ambient-declaration ;
 family-member = logical-procedure | logical-provider | "arithmetic", ( "checked" | "wrapping" ), NEWLINE
                     | "places", ( ":", frame-word | typed-names, { ",", typed-names } ), NEWLINE
-                    | "signature", CORE-NAME, logical-signature, NEWLINE ;
+                    | "signature", CORE-NAME, ( logical-signature | grouped-signature ), NEWLINE ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
 family-header = "family", template-head ;
 static-header = "static", "for", family-parameters, "in", ( family-rows | code-name ) ;

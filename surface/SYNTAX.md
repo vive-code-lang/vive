@@ -113,9 +113,10 @@ A variant gives each case a zero-based ordinal. In the
 Reordering cases changes their ordinals. Use a `codes` family with
 explicit values when numbers must stay fixed across revisions.
 
-Use a named input group such as `..Sample` in a procedure header. At
-the call, write `..` on its own. The callee’s expanded signature supplies
-the names between any explicit arguments. In
+Use a named input group such as `..Sample` in a procedure header or
+compose it into another signature. At the call, write `..` on its own.
+The callee’s expanded signature supplies the names between any explicit
+arguments. In
 [`edit.call(replace_value, items, index, ..) ?`](../core/tests/integration/objects/storage.vive),
 the store supplies the first place. The caller supplies `value` and
 receives `old` by name.
@@ -199,8 +200,17 @@ reached procedures to have independent readings.
 
 A [named signature](spec/SPEC.md#physical-frame-procedures) can give
 ordinary functions and interface methods the same inputs.
-For example, declare `signature Queues(edit left right:slots<Job>)`
-and use `fn visit(self:ref<Self>, ..Queues)` in an interface.
+For example, a worker needs two queues and a counter. Define the common
+inputs once, then add the counter where needed.
+
+```vive
+signature Queues(edit left right:slots<Job>)
+signature Work(..Queues, edit completed:word)
+```
+
+A worker can take `..Work`. An interface method can take
+`fn visit(self:ref<Self>, ..Queues)` to borrow just the queues.
+Composition keeps each input's declared name, order and access mode.
 
 To see the available call forms and live places in a file you're editing, [ask for its signature](BUILDING.md#inspect-a-call). Consult the [procedure reference](spec/SPEC.md#physical-frame-procedures) when writing a logical header, a physical `proc` or a call across those forms.
 

@@ -6,7 +6,7 @@ namespace Vive.Surface.Frame.Logical
 
 abbrev Signatures := Std.HashMap String (Array Token)
 
-def signatureTokens (path : String) (ts : Array Token) (defaults : PlaceTypes) : Except String (String × Array Token) := do
+def checkSignature (path : String) (ts : Array Token) (defaults : PlaceTypes) : Except String (String × Array Token) := do
   let name := ts[1]?.getD ts.back!
   unless Surface.validName name.text do
     failAt path name.toSite "S_SIGNATURE" "expected a named procedure signature"
@@ -15,9 +15,6 @@ def signatureTokens (path : String) (ts : Array Token) (defaults : PlaceTypes) :
   let tokens := signaturePlaces (#[name.toSite.token "fn",name] ++ signature ++ #[ts.back!])
   discard <| Pass.finish (parseHeader none defaults) {path,tokens}
   return (name.text,tokens.extract 2 (tokens.size-1))
-
-def signature (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) : Except String (String × Array Token) := do
-  signatureTokens path (← lexFrame path text line) defaults
 
 def expandNamed (path : String) (table : Signatures) (tokens : Array Token) (i : Nat) : Except String (Array Token) := do
   unless tokens[i]?.any (·.text == ":") do return tokens
@@ -65,6 +62,15 @@ def expand (path : String) (table : Signatures) (ts : Array Token) : Except Stri
   return ts.extract 0 (i+1) ++ tail.toArray
 
 end InputGroup
+
+/-- Expand earlier groups once, when the signature enters the lexical table. -/
+def signatureTokens (path : String) (ts : Array Token) (defaults : PlaceTypes) (table : Signatures) :
+    Except String (String × Array Token) := do
+  checkSignature path (← InputGroup.expand path table ts) defaults
+
+def signature (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) (table : Signatures) :
+    Except String (String × Array Token) := do
+  signatureTokens path (← lexFrame path text line) defaults table
 
 def qualify (tokens : Array Token) (index : Nat) (qualifier : String) : Array Token :=
   if !qualifier.isEmpty && index+1 < tokens.size then

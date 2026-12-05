@@ -151,11 +151,12 @@ in the same scope as a function. Its first expanded input must still
 be `Self` or `ref<Self>`. This lets several methods share the
 receiver and the stores they edit.
 
-In a parenthesized input list, `..Name` inserts the inputs of an earlier signature in the same file. Each reference occupies a whole comma-separated group. The signature must have at least one input and no type parameters, placement hint, frame states, vacant places or exit clauses. Each place keeps its name, mode and written type. Omitted types use the surrounding `places` declarations as in whole-signature substitution. Duplicate names are rejected. The caller ABI and both exits are those of the expanded declaration.
+In a parenthesized input list, `..Name` inserts the inputs of an earlier signature in the same file. A signature can include groups and add its own inputs and exits. Expansion happens once, at the declaration, so a group cannot refer to itself or to a later group. Each reference occupies a whole comma-separated group. The signature must have at least one input and no type parameters, placement hint, frame states, vacant places or exit clauses. Each place keeps its name, mode and written type. Omitted types use the surrounding `places` declarations as in whole-signature substitution. Duplicate names are rejected. The caller ABI and both exits are those of the expanded declaration.
 
 ```vive
 signature Sample(edit total:word, value:word)
-fn add_sample(..Sample, weight:word)
+signature Weighted(..Sample, weight:word)
+fn add_sample(..Weighted)
   total += value * weight
 ```
 

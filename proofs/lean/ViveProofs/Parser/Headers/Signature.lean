@@ -7,7 +7,7 @@ import ViveProofs.Parser.Headers.Defaults
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor validName lexFrame)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (signature signaturePlaces)
+open Vive.Surface.Frame.Logical (Signatures checkSignature signature signatureTokens signaturePlaces)
 open Declarations (except_bind_ok)
 
 def label (ts : Array Token) := ts[1]?.getD ts.back!
@@ -22,8 +22,9 @@ def Template (path : String) (defaults : PlaceTypes) (ts : Array Token) (out : S
   validName (label ts).text ∧ ¬ containsBody ts ∧ ∃ norm : Array Token, Direct.Normal (template ts) norm.toList ∧
     ∃ h t, Procedure none defaults {path,tokens := norm} h t ∧ ((label ts).text,parametersOf norm) = out
 
-def Reusable (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) (out : String × Array Token) :=
-  ∃ ts, Scanned path line text ts ∧ Template path defaults ts out
+def Reusable (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) (table : Signatures)
+    (out : String × Array Token) :=
+  ∃ ts, Scanned path line text ts ∧ ∃ expanded, Grouped table ts expanded ∧ Template path defaults expanded out
 
 private theorem checked (m : Except String α) (answer : β) :
     (do discard m; return answer) = .ok out ↔ ∃ a, m = .ok a ∧ answer = out := by
@@ -37,10 +38,9 @@ private theorem checked (m : Except String α) (answer : β) :
     · intro h; cases h
     · rintro ⟨_,no,_⟩; cases no
 
-theorem reusable_iff : signature path line text defaults = .ok out ↔ Reusable path line text defaults out := by
-  simp only [signature,except_bind_ok,lexFrame,Grammar.Lexer.lexMixed_ok_iff,Reusable,Scanned]
-  refine exists_congr fun ts => and_congr_right fun _ => ?_
-  unfold Vive.Surface.Frame.Logical.signatureTokens Template
+private theorem template_iff :
+    checkSignature path ts defaults = .ok out ↔ Template path defaults ts out := by
+  unfold checkSignature Template
   simp only [←Direct.normalize_iff,exists_eq_left']
   unfold containsBody template label parametersOf
   by_cases valid : validName (ts[1]?.getD ts.back!).text
@@ -52,11 +52,16 @@ theorem reusable_iff : signature path line text defaults = .ok out ↔ Reusable 
       simp only [Prod.exists,finish_iff,parseHeader_iff]
   · simp [valid,Vive.Surface.failAt,bind,Except.bind]
 
+theorem reusable_iff :
+    signature path line text defaults table = .ok out ↔ Reusable path line text defaults table out := by
+  simp only [signature, signatureTokens, except_bind_ok, lexFrame, Grammar.Lexer.lexMixed_ok_iff,
+    Reusable, Scanned, grouped_iff, template_iff]
+
 theorem Template.valid (h : Template path defaults ts pair) : validName pair.1 := by
   obtain ⟨v,_,_,_,_,_,_,rfl⟩ := h
   exact v
 
-theorem Reusable.unique (a : Reusable path line text defaults x) (b : Reusable path line text defaults y) : x = y :=
+theorem Reusable.unique (a : Reusable path line text defaults table x) (b : Reusable path line text defaults table y) : x = y :=
   Except.ok.inj ((reusable_iff.mpr a).symm.trans (reusable_iff.mpr b))
 
 end ViveProofs.Parser.Headers

@@ -261,7 +261,7 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     let (defaults,_) ← Pass.finish (Frame.Logical.placeDefaults s.defaults) {path := ctx.path,tokens := ← ctx.tokens r}
     return {s with defaults}
   if starts ["signature"] then
-    let (n,sig) ← Frame.Logical.signatureTokens ctx.path (← ctx.tokens r) s.defaults
+    let (n,sig) ← Frame.Logical.signatureTokens ctx.path (← ctx.tokens r) s.defaults s.signatures
     if s.signatures.contains n then
       Surface.failAt ctx.path (Surface.Site.atPosition r.number 1) "S_SIGNATURE" s!"duplicate signature '{n}'"
     return {s with signatures := s.signatures.insert n sig}

@@ -86,12 +86,14 @@ def check_input_groups(work):
 static for rank in [0, 1]
   places lane{rank}:mutbytes
   signature Bank{rank}(edit lane{rank}, val index{rank},)
-private fn exchange(..Bank0, ..Bank1) -> first last ! first
+signature Banks(..Bank0, ..Bank1)
+signature Transfer(..Banks) -> first last ! first
+private fn exchange: Transfer
   first = 7
   index0 += 1
   lane0[index0] = 42
   last = lane1[index1]
-fn caller(..Bank0, ..Bank1) -> a b c
+fn caller(..Banks) -> a b c
   if try invoke exchange(lane0,index0,lane1,index1,a,b)
     return a, b, index0
   return a, 99, index0
