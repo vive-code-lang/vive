@@ -282,6 +282,21 @@ def BoundaryCache.build (g : Checked) (read : String → Boundary) : BoundaryCac
     facts.insert q.decl.name (Thunk.mk fun _ => read q.decl.name)
   ⟨fun n => (facts.getD n (Thunk.mk fun _ => read n)).get⟩
 
+abbrev TypeEdges (p : Checked) (t : Ty) := {e : Result (List Ty) // e = Native.typeDependencies p t}
+abbrev TypeIndex (p : Checked) := Std.DHashMap Ty (fun t => Thunk (TypeEdges p t))
+
+/-- Share immediate dependencies of each non-generic declaration across units.
+    The original postorder walk still chooses which values or errors to read. -/
+def TypeIndex.build (p : Checked) : TypeIndex p :=
+  p.records.foldl (init := {}) fun m r =>
+    let t := Ty.named r.name []
+    m.insert t (Thunk.mk fun _ => ⟨Native.typeDependencies p t,rfl⟩)
+
+def TypeIndex.read {p : Checked} (index : TypeIndex p) (t : Ty) : TypeEdges p t :=
+  match (if t matches .named _ [] then index.get? t else none) with
+  | some edges => edges.get
+  | none => ⟨Native.typeDependencies p t,rfl⟩
+
 structure Placement where
   localRoots : Std.HashSet String
   headerWorkers : Std.HashSet String
@@ -297,6 +312,7 @@ structure Placement where
   nodes : List (String × Node)
   prices : Std.HashMap String (Option Nat)
   facts : BoundaryCache
+  types : TypeIndex workers.graph := TypeIndex.build workers.graph
 
 def Placement.dependencies (l : Placement) := Package.dependencies l.editors
 

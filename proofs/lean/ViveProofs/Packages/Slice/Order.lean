@@ -66,7 +66,7 @@ theorem part (n : String) : r.part o (r.copies o.optimize n).1 n = l.part o (l.c
 
 theorem worker : buildWorker r o = buildWorker l o := by
   funext n
-  unfold buildWorker Placement.gather
+  unfold buildWorker Placement.gather Placement.unitRecords
   dsimp only
   have links : r.sourceLinks = l.sourceLinks := by
     unfold Placement.sourceLinks
@@ -81,7 +81,7 @@ theorem wrapper : buildWrapper r o = buildWrapper l o := by
       h.workers,h.dependencies,h.closed,h.convention,
       show ∀ n, r.boundaries.contains n = l.boundaries.contains n from h.boundaries]
   funext e
-  unfold buildWrapper
+  unfold buildWrapper Placement.unitRecords
   simp only [inline,h.frames,h.workers,h.convention,h.facts,show ∀ n, r.boundaries.contains n = l.boundaries.contains n from h.boundaries]
 
 theorem host : buildHost r o = buildHost l o := by

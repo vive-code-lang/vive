@@ -65,8 +65,13 @@ theorem emitted (same : ∀ t, t ∈ ts ↔ start t) : schema rs ts = select rs 
   obtain ⟨_,actual,trace⟩ := foldFromRoots_of_order (inspect := id) (getCalls := next (catalog rs))
     (add := fun _ _ => ()) (start := ()) run
   have exact_ := (reachableFromRoots_exact run).2.1
+  by_cases empty : (ts.filterMap recordName?).isEmpty
+  · have absent (n) : ¬ Reach [] (next (catalog rs)) n := by
+      intro h
+      induction h <;> simp_all
+    simp [schema, select, ← uses_iff same, List.isEmpty_iff.mp empty, absent]
   unfold schema select
-  simp only [actual]
+  simp only [empty, Bool.false_eq_true, ↓reduceIte,actual]
   apply List.filter_congr
   intro r _
   apply Bool.eq_iff_iff.mpr

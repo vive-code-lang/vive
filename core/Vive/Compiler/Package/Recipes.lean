@@ -50,11 +50,26 @@ structure LinkPlan where
   bankRoots : List String
   deriving ToJson
 
-def recordsFor (program : Checked) (roots : List Ty) : Result (List Record) := do
-  let types ← Native.reachableTypes program roots
+private def requiredRecords (records : List Record) (types : List Ty) :=
   let required := Std.HashSet.ofList ((types.filterMap fun | .named n _ => some n | _ => none) ++
-    (HostView.schema program.records types).map (·.name))
-  return program.records.filter (required.contains ·.name)
+    (HostView.schema records types).map (·.name))
+  records.filter (required.contains ·.name)
+
+def recordsFor (program : Checked) (roots : List Ty) : Result (List Record) := do
+  return requiredRecords program.records (← Native.reachableTypes program roots)
+
+abbrev Placement.unitRecords (layout : Placement) := recordsFor layout.workers.graph
+
+private def recordsIndexed (layout : Placement) (roots : List Ty) : Result (List Record) := do
+  let types := (← Analysis.Postorder.ofRoots roots (fun t => (layout.types.read t).1)).1
+  return requiredRecords layout.workers.graph.records types
+
+@[csimp] private theorem recordsAt_eq : Placement.unitRecords = recordsIndexed := by
+  funext l roots
+  have same := funext (fun t => (l.types.read t).property)
+  unfold Placement.unitRecords recordsFor Native.reachableTypes recordsIndexed
+  rw [same]
+  simp only [bind_assoc, pure_bind]
 
 structure RecipeOptions where
   summaries : Std.HashMap String CallSummary
@@ -154,7 +169,7 @@ def buildWorker (layout : Placement) (options : RecipeOptions) (member : String)
   let collected ← layout.gather options copies examined member
   let content := collected.value
   let bodies := content.bodies.toList
-  let records ← recordsFor layout.workers.graph (bodies.flatMap fun q => q.decl.slots.map (·.ty))
+  let records ← layout.unitRecords (bodies.flatMap fun q => q.decl.slots.map (·.ty))
   let residents := layout.workers.graph.residentEdits.filter (collected.members.contains ·.1)
   let prices := examined.prices.toList.filter (!content.reads.contains ·)
   let contacts := content.contacts.toList
@@ -263,7 +278,7 @@ def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export)
   let inlineBodies ← layout.inlineBodies entry
   let names := inlineBodies.map (·.decl.name)
   let types := (wrapper :: inlineBodies).flatMap fun b => b.decl.slots.map (·.ty)
-  let records ← recordsFor layout.workers.graph types
+  let records ← layout.unitRecords types
   let recipe := {
     symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, freshBanks := true
     flags := layout.convention.flags.getD root 0

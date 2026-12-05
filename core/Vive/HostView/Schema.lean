@@ -28,8 +28,9 @@ open Schema
 /-- Only records reachable from a checked signature or local appear in its
     host ABI. Nested and recursive schemas retain their declaration order. -/
 def schema (records : List Record) (types : List Ty) : List Record :=
-  let rows := catalog records
   let roots := types.filterMap recordName?
+  if roots.isEmpty then [] else
+  let rows := catalog records
   match Analysis.Reachable.foldFromRoots roots id (fun n => .ok (children rows n)) (fun _ _ => ()) () with
   | .ok found => records.filter (found.members.contains ·.name)
   | .error _ => []
