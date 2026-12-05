@@ -55,6 +55,13 @@ private def operation : Compile Unit := do
 
 private def localPlaces : Compile Unit := do
   expect "let"
+  if (← get).logical.isSome && (← accept "..") then
+    let target ← name
+    expect ";"
+    let some ty ← placeType target.text | problem target "expected a typed record place"
+    for (field,ft) in ← liftM ((← get).shapes.fields ty) do
+      discard <| declare (target.toSite.token field) ft
+    return
   repeat
     let mut names := #[← name]
     discard <| accept "?"

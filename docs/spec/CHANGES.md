@@ -4,6 +4,15 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 383 / contract 396 — declare the fields of a typed place
+
+Under [VC-001](../../core/spec/SPEC.md#vc-001) and
+[VC-017](../../surface/spec/SPEC.md#vc-017), `let ..result` introduces
+vacant locals from a visible record. It uses each field's declared
+type and takes no ownership. The [collection example](../../surface/SYNTAX.md#build-a-record-that-owns-several-collections)
+shows acquisition, refusal cleanup and transfer with `pack`.
+Existing callers need no changes.
+
 ## Draft 382 / contract 395 — preserve header selection in C++ templates
 
 Under [VC-013](../../core/spec/SPEC.md#vc-013) and

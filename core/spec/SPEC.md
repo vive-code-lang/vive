@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.382 / contract 395.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `adc12111b5eee9268b965853cc9e2e1d9ed0aece`.
+> **Paired edition 0.1-draft.383 / contract 396.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `adc12111b5eee9268b965853cc9e2e1d9ed0aece`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -925,6 +925,10 @@ The by-value type graph must be acyclic. A record or named sum can contain scala
 A value record with any owning field owns the entire product. Records and alternatives can nest and can mix copyable and owning fields. Every public result and owning product must expose only public types throughout its fields and alternatives, including in a standalone file. Destructuring transfers the active fields, and cleanup settles owning fields in reverse declaration order. Its public visibility does not imply native owner transport.
 
 For an owning value record, pack consumes the supplied fields and unpack transfers each live field. A return transfers the complete product. Scalar metadata is copied without acquiring a second owner. [Nested products](../../surface/spec/SPEC.md#s-record-012)
+
+Surface [field locals](../../surface/SYNTAX.md#build-a-record-that-owns-several-collections)
+produce one ordinary vacant Core place per declared field.
+The subsequent `pack` consumes those places under the usual ownership rules.
 
 A record or variant can declare `derive copy forget`, or either use separately. The checker derives the requested permission from its fields or all case payloads. A generic declaration inherits conditions only on the parameters its representation uses. `dup dest src` requires copying. If `dest:T` and `src:ref<T>`, it copies the referenced value. Dotted operands follow the same type and visibility rules. Overwriting an occupied place, `clear`, and leaving a local in scope on an ordinary exit require permission to forget its contents. Explicit disposal, mandatory settlement and permission to cross a worker boundary have their own rules. A nominal wrapper around a word can grant the same uses as a word. A resource with the same bits still requires settlement.
 

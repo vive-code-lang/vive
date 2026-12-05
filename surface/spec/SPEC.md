@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.382 / contract 395.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `adc12111b5eee9268b965853cc9e2e1d9ed0aece`.
+> **Paired edition 0.1-draft.383 / contract 396.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `adc12111b5eee9268b965853cc9e2e1d9ed0aece`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -296,6 +296,13 @@ same length procedure.
 
 ### Forward named places and select continuations
 
+In a logical procedure, `let ..result` introduces a vacant local per
+field of the visible record type of `result`, in declaration order.
+Each name obeys the same scope rules as an explicit `let`. The
+compiler substitutes the actual type arguments. This declaration
+reads no value and can precede construction of the record. Use
+`pack result ..` once the fields are live.
+
 An explicit frame call can forward a contiguous run of same-named places. In `invoke send(header, .., written) ?`, the first and last operands are explicit. The caller supplies each intervening place under the corresponding formal name. Locals and scoped field bindings obey ordinary lexical lookup. `invoke send(..) ?` forwards the entire named frame.
 
 A logical call in an expression can forward any one contiguous run of matching input names. In `next = read(.., width)?`, lookup binds the prefix to the caller's places in the callee's input order. The receiving logical signature supplies each forwarded place's edit or move mode. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression. A standalone logical call with a forwarded range uses this input convention when an explicit operand has an edit, move or borrow marker, or computes a value such as a conversion or nested call. With only places and literals, the range supplies the whole frame. Standalone `invoke`, `try` and explicit branch continuations forward the whole physical frame, including result places.
@@ -533,6 +540,10 @@ arguments. Substituted accesses use the types and permissions of their
 actual places. Enumeration does not reveal private layouts, select a
 variant case, or inspect a type parameter. A code family of the same
 name takes precedence.
+
+A block following an indented `expand` continues the last block opened
+by the fragment. The [set-bit traversal](../SYNTAX.md#build-a-record-that-owns-several-collections)
+uses this to keep the loop body at the call site.
 
 A family or fragment argument can be an ordered list on one line,
 including `[]` or a list of tuples. The consuming static loop checks
@@ -953,7 +964,7 @@ logical-condition = logical-value | "try", ( frame-call | parallel-call ) ;
 logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } ;
 (* Each initialized local binds one destination. *)
 logical-local = logical-group | ( CORE-NAME | family-name ), [ "?" ], [ ":", frame-word ], "=", logical-value ;
-logical-line = ( "let", logical-local, { ",", logical-local } | parallel-call, [ frame-successors | "either" ] | [ call-policy ], logical-operation, logical-operand, { logical-operand }, [ frame-successors ]
+logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local } ) | parallel-call, [ frame-successors | "either" ] | [ call-policy ], logical-operation, logical-operand, { logical-operand }, [ frame-successors ]
                  | fragment-call
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | frame-assignment, [ "or", "return", [ logical-values ] ]
@@ -967,7 +978,7 @@ logical-line = ( "let", logical-local, { ",", logical-local } | parallel-call, [
                  | "on", "fail", ( "return", [ logical-values ] | "goto", CORE-NAME | frame-word, frame-arguments, [ "either" ] )
                  | logical-cleanup
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
-logical-control = ( lexical-head | "on", "fail" | "with", "ambient" | "with", ( "edit" | "move" ), CORE-NAME, [ "as", logical-field-bindings ]
+logical-control = ( fragment-call | lexical-head | "on", "fail" | "with", "ambient" | "with", ( "edit" | "move" ), CORE-NAME, [ "as", logical-field-bindings ]
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | "for", CORE-NAME, [ ",", CORE-NAME ], "in", logical-value
                     | "static", "for", family-parameters, "in", family-body-rows

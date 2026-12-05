@@ -115,6 +115,10 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
     (h : Statement.parse parser words = .ok stmt) : Read Unit := do
   match stmt with
   | .locals xs => xs.forM localPlace
+  | .fieldLocals target =>
+    let some ty ← typeOf (← name target.text) | throw "expected a record place"
+    for (field,ft) in ← liftM ((← read).source.environment.shapes.fields ty) do
+      discard <| introduce field ft
   | .tuple names es => Framed.tuple names es
   | .chain names e => Framed.chain names e
   | .write target e op => Framed.write site ⟨words,parser,target,e,op,h⟩

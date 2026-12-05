@@ -5,6 +5,10 @@ Use the Core libraries to store values, borrow parts of a collection, process by
 Use [ordered field operations](../../surface/SYNTAX.md#visit-and-copy-record-fields)
 to copy selected fields or pass their names and values to a visitor.
 
+The [collection example](../../surface/SYNTAX.md#build-a-record-that-owns-several-collections)
+uses `Acquire` to install refusal cleanup and `DrainBits` to visit the
+set bits of a word in order.
+
 See [in-flight work and pool reservations](in_flight.md) to keep an owner alive across retries and return unused items after completion.
 
 ## Follow an owned value

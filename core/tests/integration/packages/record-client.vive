@@ -14,3 +14,23 @@ fn observation(sample) -> count
   size := 0
   expand CountColumns(size, Columns)
   return size
+
+record Selection<T> indices:buffer<word> rows:slots<T>
+
+private fn select_rows<T>(mask limit) -> result:Selection<T>
+  let ..result
+  expand Acquire(buffer.init, indices, limit)
+  expand Acquire(slots.init, rows, limit)
+  bits := mask
+  expand DrainBits(i, bits)
+    buffer.put indices i ?
+  pack result ..
+
+fn selected(mask limit) -> order
+  selection := select_rows<u8>(mask, limit)?
+  on fail drop(selection)
+  acc := 0
+  for i in 0..selection.indices.len
+    acc = acc *% 64 +% selection.indices[i]
+  drop selection
+  return acc

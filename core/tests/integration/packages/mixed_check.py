@@ -588,10 +588,11 @@ fragment CountColumns(total, order)
 name = "counter"
 version = "1"
 [dependencies]
-std = { modules = ["record_fields"] }
+std = { modules = ["record_fields", "acquire", "bit_indices"] }
 schema = { path = "../schema" }
 [exports]
 observation = "vive_observe"
+selected = "vive_selected"
 ''')
     shutil.copyfile(Path(__file__).with_name('record-client.vive'), app / 'lib.vive')
 
@@ -613,6 +614,13 @@ observation = "vive_observe"
     result = ctypes.c_uint64(77)
     assert not observe(99, ctypes.byref(result)) and result.value == 77
     assert observe(104, ctypes.byref(result)) and result.value == 9
+    selected = ctypes.CDLL(str(library)).vive_selected
+    selected.argtypes = [ctypes.c_uint64, ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64)]
+    selected.restype = ctypes.c_bool
+    mask = (1 << 63) | 2
+    assert selected(mask, 2, ctypes.byref(result)) and result.value == 127
+    assert not selected(mask, 1, ctypes.byref(result)) and result.value == 127
+    assert selected(0, 0, ctypes.byref(result)) and result.value == 0
 
 
 def framed_windows(tmp):

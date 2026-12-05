@@ -180,7 +180,7 @@ def RecordShapes.fields (shapes : RecordShapes) (ty : String) (tag : Option Stri
   let (name,shape,bindings) ← shapes.applied ty
   let fields ← match tag with
     | some n => shape.alternatives[n]?.elim (throw s!"unknown {name} alternative '{n}'") pure
-    | none => pure (shape.product.elim [] (·.ordered))
+    | none => shape.product.elim (throw s!"'{name}' has no visible product fields") (pure ∘ ProductFields.ordered)
   if bindings.isEmpty then return fields
   fields.mapM fun (field,t) => do return (field,← specializeType bindings t)
 

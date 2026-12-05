@@ -52,6 +52,7 @@ inductive Field where
 inductive Statement where
   | fields (base : Token) (start : Expr) (items : List (Token × Field))
   | locals (items : List Local)
+  | fieldLocals (target : Token)
   | tuple (names : List Token) (exprs : List Expr)
   | chain (names : List Token) (rhs : Expr)
   | write (to_ : Expr) (value : Expr) (update : Option Token)
@@ -106,6 +107,7 @@ private def commaList (p : Parse α) : Parse (List α) := do
   return xs.toList
 
 private def locals (logical : Bool) : Parse Statement := do
+  if logical && (← accept "..") then return .fieldLocals (← named)
   let group := do
     let mut places := #[← named]
     discard <| accept "?"

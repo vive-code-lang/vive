@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Install cleanup only after construction succeeds. The caller still
+# decides how to consume the owner on success.
+fragment Acquire(init, target, arg)
+  init target arg ?
+  on fail drop(target)

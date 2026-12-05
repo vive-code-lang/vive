@@ -166,6 +166,39 @@ Choose an explicit list when adding a field must leave a wire format
 unchanged. The [package client](../core/tests/integration/packages/record-client.vive)
 exercises both choices.
 
+### Build a record that owns several collections
+
+`let ..result` declares a vacant local for each field of the typed
+result. Fill the fields in the order you want, then use `pack result ..`
+to transfer them in declaration order. Changing a field type updates
+the corresponding local, including when the type depends on `T`.
+
+```vive
+record Selection<T> indices:buffer<word> rows:slots<T>
+
+fn select_rows<T>(mask limit:word) -> result:Selection<T>
+  let ..result
+  expand Acquire(buffer.init, indices, limit)
+  expand Acquire(slots.init, rows, limit)
+  bits := mask
+  expand DrainBits(i, bits)
+    buffer.put indices i ?
+  pack result ..
+```
+
+Select `std = { modules = ["acquire", "bit_indices"] }` or import
+[acquire.vive](../core/std/acquire.vive) and
+[bit_indices.vive](../core/std/bit_indices.vive). `Acquire` calls the
+named initializer, then installs `on fail drop` for its destination.
+If a later operation refuses, the handlers release the owners in
+reverse order. Transfer them at the end of the scope so they remain
+available to those handlers.
+
+`DrainBits` visits set bits from lowest to highest. It clears the
+current bit before entering the indented body. A zero mask skips the
+body. Here `bits` is a copy so the caller retains `mask`. See the
+[complete selection example](../core/tests/integration/packages/record-client.vive).
+
 ### Find the size of a native row
 
 A `view<T>` or `mutview<T>` has a `.stride` in bytes. The compiler
