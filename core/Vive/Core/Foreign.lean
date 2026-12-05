@@ -71,7 +71,7 @@ private def transportShape (d : Proc) : Bool := Id.run do
   | [name] => return first == .var name
   | _ => return false
 
-private def checkScopedParam (d : Proc) (records : List Record) (s : Slot) : Result Unit := do
+def checkScopedParam (d : Proc) (records : List Record) (s : Slot) : Result Unit := do
   if s.ty matches .buf _ then throw "noescape leaves cannot transfer owned buffers"
   if (d.nativeLeaf matches some (.indirect _)) && (receiverLoan? (s.ty,s.methodMode)).isSome then
     unless d.isFreshSuccessResult s && s.exactRoot? == d.args.head?.map (·.name) do

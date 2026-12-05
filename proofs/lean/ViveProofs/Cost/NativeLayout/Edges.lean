@@ -87,12 +87,15 @@ theorem object {p : Checked} (input : Separate p.records) (t : Ty) (layout : Inl
 
 theorem boundary (input : Separate p.records) (layouts : Inline.Layouts p.records) (kind : Boundary p.records t mode) :
     Ends p t := by
-  rcases kind with ⟨_,e,rfl⟩|byte|o
+  rcases kind with (⟨_,e,rfl⟩|⟨_,e,store⟩)|(byte|rfl)|o
   · -- The store is opaque. Its declaration does not require the resident layout.
     apply descend; intro _ link; cases link
+  · rcases store with rfl | rfl <;> apply descend <;> intro _ ref <;> cases ref
+    all_goals apply descend; intro _ link; cases link
   · unfold Ty.isByteView at byte
     split at byte <;> try contradiction
     all_goals apply descend; intro _ link; cases link
+  · apply descend; intro _ link; cases link
   unfold referent at o
   split at o
   · apply descend

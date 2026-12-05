@@ -24,6 +24,12 @@ private theorem contents (ok : gather l o root = .ok rows) (cert : WorkerRecipe.
   rw [←reads]
   exact foldFromRoots_replay ok fun n hit => (inspected cert ((paths _).mp hit) context inputs op).symm
 
+theorem root_read (original : buildWorker l o root = .ok (v,u)) : root ∈ u.bodies := by
+  obtain ⟨_,cert⟩ := WorkerRecipe.built original
+  rcases needed cert (.root : WorkerRecipe.Needed l o root root) with ⟨cut,_⟩|⟨_,seen⟩
+  · exact (cut.1 rfl).elim
+  · exact seen
+
 theorem worker (original : buildWorker l o root = .ok (v,u)) (context : Context l r) (inputs : Inputs l r u)
     (policy : Policy l r root) (op : Optimization l r o root u) : buildWorker r o root = .ok (v,u) := by
   obtain ⟨_,cert⟩ := WorkerRecipe.built original
@@ -38,21 +44,17 @@ theorem worker (original : buildWorker l o root = .ok (v,u)) (context : Context 
     · exact keys_read (.inl got))
   unfold gather WorkerRecipe.copies WorkerRecipe.examined at hit next
   have prices : (l.copies o.optimize root).2.prices = (r.copies o.optimize root).2.prices := congrArg ImportReads.prices op.inspected
+  have decl : l.workers.byName[root]!.decl = r.workers.byName[root]!.decl :=
+    congrArg Body.decl (inputs.bodies root (root_read original))
   rw [←original]
   unfold buildWorker
   dsimp only
-  simp only [hit,next,prices,context.includes,rowsEq,bind,Except.bind,policy.frames,policy.fresh,policy.runtime]
+  simp only [hit,next,prices,context.includes,rowsEq,bind,Except.bind,policy.frames,policy.fresh,policy.runtime,decl]
 
 /-- In an unoptimized link, the returned unit receipt supplies the
     only worker names at which a declaration or boundary must agree. -/
 theorem plain (original : buildWorker l o root = .ok (v,u)) (off : o.optimize = false)
     (context : Context l r) (inputs : Inputs l r u) (policy : Policy l r root) : buildWorker r o root = .ok (v,u) :=
   worker original context inputs policy (Optimization.plain off)
-
-theorem root_read (original : buildWorker l o root = .ok (v,u)) : root ∈ u.bodies := by
-  obtain ⟨_,cert⟩ := WorkerRecipe.built original
-  rcases needed cert (.root : WorkerRecipe.Needed l o root root) with ⟨cut,_⟩|⟨_,seen⟩
-  · exact (cut.1 rfl).elim
-  · exact seen
 
 end ViveProofs.Packages.Receipts

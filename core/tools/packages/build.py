@@ -149,6 +149,11 @@ def exported_member(pkg, image, name):
     raise ValueError(f'{pkg.path}: unknown or private export {name}')
 
 
+def local_entry(member):
+    return dict(name=member["signature"]["name"], symbol=member["abi"]["symbol"], host=False,
+                localBodies=True, callSite=False, boundCall=False, headerInline=False, entryRanges=[])
+
+
 def local_workers(root, images, selectors):
     """Resolve file#procedure in the root package without publishing a host binding."""
     if not selectors:
@@ -162,11 +167,19 @@ def local_workers(root, images, selectors):
             continue
         if key in found or sig["params"] or sig["isMethod"] or sig["nativeLeaf"]:
             raise ValueError(f"{root.path}: native.local needs one concrete procedure for {key}")
-        found[key] = dict(name=sig["name"], symbol=member["abi"]["symbol"], host=False,
-                          entryRanges=[], callSite=False, boundCall=False, headerInline=False, localBodies=True)
+        found[key] = local_entry(member)
     if missing := selectors - found.keys():
         raise ValueError(f"{root.path}: unknown native.local worker {min(missing)}")
     return [found[key] for key in sorted(found)]
+
+
+def archive_relocations(packages, images, installed):
+    """Select checked adapters referenced but deliberately left out of native archives."""
+    missing = {n for _, _, obj in installed.values() for n in obj["calls"]} - installed.keys()
+    if not missing:
+        return []
+    return [local_entry(m) for pkg in packages for m in images.header(pkg)["members"]
+            if m["abi"]["symbol"] in missing]
 
 
 def unit_filename(symbol):
@@ -284,6 +297,7 @@ def build(args, packages, store, work, compiler, compiler_id):
     workers = {key for key in root.local if "#" in key}
     local = set(root.local) - workers
     worker_roots = [] if args.program or args.action == "pack" else local_workers(root, images, workers)
+    worker_roots.extend(archive_relocations(packages, images, installed))
     inline = set(root.inline)
     call_sites = set(root.call_sites)
     bound_calls = set(root.bound_calls)

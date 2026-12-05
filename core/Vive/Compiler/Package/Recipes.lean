@@ -238,6 +238,11 @@ def headerResidents (edits : List (String × ResidentCall)) (names : List String
     let members := Std.HashSet.ofList names
     edits.filter (members.contains ·.1)
 
+def headerStores (root : Proc) (bodies : List Body) : List Ty :=
+  let states := storeTypes root
+  if bodies.isEmpty then states
+  else (states ++ bodies.flatMap (fun b => Foreign.lentStores b.decl)).eraseDups
+
 def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export) : Result (Recipe × UnitReads) := do
   let root := layout.workers.exportRoot entry
   let q := layout.workers.byName[root]!
@@ -255,7 +260,7 @@ def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export)
     boundEntries := if entry.boundCall && !direct && !(layout.framesFor root).isEmpty then [entry.symbol] else []
     optimize := options.optimize, debugDirs? := options.debugDirs?, entryRanges := entry.entryRanges
     runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)
-    stateTypes := (storeTypes wrapper.decl ++ inlineBodies.flatMap (fun b => Foreign.lentStores b.decl)).eraseDups
+    stateTypes := headerStores wrapper.decl inlineBodies
     bodies := [wrapper], records, inlineBodies
     effects := if wrapper.decl.nativeLeaf.isSome then [(root,(layout.facts.read root).effects)] else []
     residents := headerResidents layout.workers.graph.residentEdits names, imports := [] : Recipe}

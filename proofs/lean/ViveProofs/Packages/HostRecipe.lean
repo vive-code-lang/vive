@@ -19,7 +19,7 @@ theorem included_name (h : Layout.Derived l p es trusted summaries objects archi
   unfold included Placement.headerSource
   split
   · obtain ⟨_,_,fact⟩ := h.facts
-    cases leaf : l.workers.byName[n]!.decl.nativeLeaf with
+    cases leaf : suppliedLeaf l.workers.byName[n]!.decl with
     | some _ => rw [(fact n).installed (by simp [leaf])]; rfl
     | none =>
       obtain ⟨abi,_,shape⟩ := (fact n).defined leaf
@@ -193,7 +193,7 @@ structure Certificate (l : Placement) (o : RecipeOptions) (e : Export) (r : Reci
   runtime : r.runtime ↔ l.convention.runtime (root l e) ∨ owner l e
   optimize : r.optimize = o.optimize
   debug : r.debugDirs? = o.debugDirs?
-  state : r.stateTypes = storeTypes (wrapper l e).decl
+  state : r.stateTypes = headerStores (wrapper l e).decl r.inlineBodies
   header : Header l e r.inlineBodies
   records : recordsFor l.workers.graph (WorkerRecipe.types (r.bodies ++ r.inlineBodies)) = .ok r.records
   contents : if l.hostDefinition e then
@@ -223,7 +223,7 @@ theorem built (ran : buildHost l o entry = .ok (r,uses)) : Certificate l o entry
     simp only [Placement.hostDefinition,Bool.and_eq_true,Bool.not_eq_true'] at conditions
     obtain ⟨⟨external,direct⟩,_⟩ := conditions
     refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,Bool.or_eq_true_iff,worker.optimize,worker.debug,?_,?_,?_,?_⟩
-    · simp only [wrapper,root,body,procedure,direct,Bool.false_eq_true,↓reduceIte]; rfl
+    · simp only [wrapper,root,body,procedure,direct,Bool.false_eq_true,↓reduceIte,worker.header]; rfl
     · simpa [Header,external] using worker.header
     · simpa only [worker.header,List.append_nil] using worker.records
     · simp only [h,↓reduceIte]

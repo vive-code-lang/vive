@@ -2,7 +2,7 @@
 import Vive.Core.CLayout.Finite
 import Vive.Core.Check.Growth
 
-/-! A checked method accepts objects, byte views and opaque edits of
+/-! A checked method accepts objects, byte ranges and opaque handles of
     disposable slot stores. Lexical declarations distinguish vtables from C products. -/
 namespace ViveProofs.Cost.NativeLayout
 
@@ -18,10 +18,20 @@ def referent : Ty → Ty
 
 def Object (rs : List Record) (t : Ty) := (ObjectShape.ofType rs t).isOk
 
-def StoreEdit (t : Ty) (mode : MethodMode) := mode = .edit ∧ ∃ e, t = .slots e
+def StoreHandle (t : Ty) (mode : MethodMode) :=
+  (mode = .edit ∧ ∃ e, t = .slots e) ∨
+  (mode = .output ∧ ∃ e, t = .ref (.slots e) ∨ t = .ref (.buf e))
+
+private theorem shared_store (loan : (Foreign.receiverStore? (ty,mode)).isSome) : StoreHandle ty mode := by
+  unfold Foreign.receiverStore? at loan
+  cases mode <;> cases ty <;> try contradiction
+  rename_i elem
+  cases elem <;> first | contradiction | exact .inr ⟨rfl,_,.inl rfl⟩ | exact .inr ⟨rfl,_,.inr rfl⟩
+
+def ByteRange (t : Ty) := t.isByteView ∨ t = .slice .bytes
 
 def Boundary (rs : List Record) (t : Ty) (mode : MethodMode) :=
-  StoreEdit t mode ∨ t.isByteView ∨ Object rs (referent t)
+  StoreHandle t mode ∨ ByteRange t ∨ Object rs (referent t)
 
 def Member (rs : List Record) (m : String × MethodSlots) := ∀ x ∈ m.2, Boundary rs x.1 x.2
 
@@ -31,20 +41,25 @@ def Interfaces (rs : List Record) := ∀ r ∈ rs, Methods rs r
 
 /-- Disposal is checked in the declaring catalog. Only the layout transfers to other catalogs. -/
 theorem admitted (ok : Check.methodSlot p rs member ty mode = .ok u) :
-    (StoreEdit ty mode ∧ (ty.dropParams rs).isSome) ∨ ty.isByteView ∨ Object rs (referent ty) := by
+    (StoreHandle ty mode ∧ (ty.referent.dropParams rs).isSome) ∨ ByteRange ty ∨ Object rs (referent ty) := by
   have branch {b : Bool} {x y : Result Unit} (h : (if b then x else y) = .ok u) :
       (b ∧ x = .ok u) ∨ y = .ok u := by split at h <;> simp_all
   simp only [Check.methodSlot,pure_bind] at ok
   rcases branch ok with ⟨store,ok⟩|ok
-  · obtain ⟨edit,slots⟩ := Bool.and_eq_true_iff.mp store
-    have modeEq : mode = .edit := by cases mode <;> first | contradiction | rfl
-    obtain ⟨_,_,ok⟩ := bind_ok ok
+  · obtain ⟨_,_,ok⟩ := bind_ok ok
     split at ok <;> try contradiction
-    split at slots <;> try contradiction
-    exact .inl ⟨⟨modeEq,_,rfl⟩,by assumption⟩
+    refine .inl ⟨?_,by assumption⟩
+    rcases Bool.or_eq_true_iff.mp store with edit | loan
+    · obtain ⟨edit,slots⟩ := Bool.and_eq_true_iff.mp edit
+      have modeEq : mode = .edit := by cases mode <;> first | contradiction | rfl
+      split at slots <;> try contradiction
+      exact .inl ⟨modeEq,_,rfl⟩
+    · exact shared_store loan
   apply Or.inr
+  rcases branch ok with ⟨rows,_⟩|ok
+  · exact .inl (.inr (eq_of_beq (Bool.and_eq_true_iff.mp rows).2))
   by_cases bytes : ty.isByteView
-  · exact .inl bytes
+  · exact .inl (.inl bytes)
   apply Or.inr
   have shape {o} (h : ObjectShape.ofType rs (referent ty) = .ok o) : Object rs (referent ty) := by
     unfold Object; rw [h]; rfl

@@ -29,13 +29,16 @@ private theorem claimed {g : Checked} (read : g.findProc? n = some q) (p : i ∈
     Assured g (n,i) := by
   apply Inputs.Scalar.obligations _ read
   unfold promisedRead Inputs.Scalar.provider? at p
-  cases e : q.decl.nativeLeaf
-  · simp only [e,Option.isSome_none,Bool.false_eq_true,if_false,Option.getD_some,checked_iff] at p
-    exact p.2
-  rename_i leaf
-  rw [Inputs.Scalar.examined,Inputs.Scalar.Decision,e]
-  cases leaf <;> simp [e] at p
-  exact p
+  by_cases given : (suppliedLeaf q.decl).isSome
+  · rw [if_pos given] at p
+    cases e : q.decl.nativeLeaf
+    · simp [e] at p
+    rename_i leaf
+    rw [Inputs.Scalar.examined,Inputs.Scalar.Decision,e]
+    cases leaf <;> simp [e] at p
+    exact p
+  simp only [if_neg given,Option.getD_some,checked_iff] at p
+  exact p.2
 
 def Protected (l : Placement) (plan_ : LinkPlan) :=
   ∀ n b, (n,b) ∈ plan_.facts → ∃ q, l.workers.graph.findProc? n = some q ∧

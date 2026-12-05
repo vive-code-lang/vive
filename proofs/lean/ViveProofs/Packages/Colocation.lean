@@ -12,7 +12,7 @@ variable {w : Workers} {c : Convention} {es : List Export} {e : Export}
 
 def state (w : Workers) (n : String) := storeTypes w.byName[n]!.decl
 
-def states (w : Workers) (es : List Export) := (es.filter (·.host)).flatMap fun e => state w (w.exportRoot e)
+def states (w : Workers) (es : List Export) := w.index.lent ++ (es.filter (·.host)).flatMap fun e => state w (w.exportRoot e)
 
 def Independent (w : Workers) (es : List Export) (n : String) :=
   ∀ ty ∈ state w n, (states w es).count ty = 1

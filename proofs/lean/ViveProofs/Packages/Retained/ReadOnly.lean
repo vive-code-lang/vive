@@ -68,7 +68,7 @@ theorem updated_reads (ran : refresh image deps = .ok result) :
 def readPositions (b : Boundary) := (Inputs.Scalar.provider? b.body.decl).map (·.readOnly)
 
 def promisedRead (g : Checked) (q : CheckedProc) :=
-  if q.decl.nativeLeaf.isSome then (Inputs.Scalar.provider? q.decl).map (·.readOnly) else some (checkedPositions g q)
+  if (suppliedLeaf q.decl).isSome then (Inputs.Scalar.provider? q.decl).map (·.readOnly) else some (checkedPositions g q)
 
 theorem boundary_read (h : Layout.Derived l p es trust sums obj pub mode sel) (d : Distinct l.workers.graph)
     (read : l.workers.graph.findProc? k = some q) :
@@ -77,7 +77,7 @@ theorem boundary_read (h : Layout.Derived l p es trust sums obj pub mode sel) (d
   have pos : l.workers.byName[k]! = q := by
     rw [Std.HashMap.getElem!_eq_get!_getElem?,b.lookup,Typing.Contracts.indexed,read]; rfl
   obtain ⟨_,_,get⟩ := h.facts
-  cases e : q.decl.nativeLeaf
+  cases e : suppliedLeaf q.decl
   · obtain ⟨abi,t,eq⟩ := (get k).defined (by rw [pos,e])
     rw [promisedRead,e,readPositions,eq]
     change some abi.readOnly = some (checkedPositions _ _)

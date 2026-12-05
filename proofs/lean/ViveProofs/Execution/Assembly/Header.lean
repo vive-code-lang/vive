@@ -36,12 +36,13 @@ private theorem shaped (ok : Admitted d rs vs) (asm : d.nativeLeaf = some (.asse
   have empty : d.locals = [] := List.isEmpty_iff.mp valid.1.1.1.1.1.2
   refine ⟨empty,fun s hit => (ok.2.2.2.2.1 s hit).1,?_⟩
   obtain ⟨_,loop,_⟩ := bind_ok run
-  refine Result.each (p:=fun s : Slot => ¬s.ty.owns) loop ?_
-  intro s _ _ done
+  intro s hit
+  have done := Check.forM_ok loop hit
+  simp only [Foreign.checkScopedParam,asm,Bool.false_and,Bool.false_eq_true,↓reduceIte] at done
   split at done <;> try contradiction
-  obtain ⟨_,good,done⟩ := bind_ok done
+  obtain ⟨_,_,good⟩ := bind_ok done
   obtain ⟨_,param,_⟩ := bind_ok good
-  exact ⟨⟨_,(Except.ok.inj done).symm⟩,parameter ok.2.1 asm param⟩
+  exact parameter ok.2.1 asm param
 
 private theorem raw_leaf (run : resolveBody p scope methods d = .ok b) : b.decl.nativeLeaf = d.nativeLeaf := by
   have eq := congrArg Proc.nativeLeaf (resolveBody_contract run)

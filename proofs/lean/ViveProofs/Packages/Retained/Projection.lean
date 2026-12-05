@@ -76,22 +76,22 @@ def positions (b : Boundary) := match b.body.decl.nativeLeaf with
   | some (.linked w) => some w.retained
   | _ => none
 
-def installed (q : CheckedProc) (mask : List Nat) := match q.decl.nativeLeaf with
-  | none => some mask
+def installed (q : CheckedProc) (mask : List Nat) :=
+  if (suppliedLeaf q.decl).isNone then some mask else match q.decl.nativeLeaf with
   | some (.linked w) => some w.retained
   | _ => none
 
 theorem reads (h : Layout.Derived l p es trust sums obj pub mode sel) :
     positions (l.facts.read k) = installed l.workers.byName[k]! ((InputPlan.analyze l.workers.graph).getD k []) := by
   obtain ⟨_,_,get⟩ := h.facts
-  cases e : l.workers.byName[k]!.decl.nativeLeaf
+  cases e : suppliedLeaf l.workers.byName[k]!.decl
   · obtain ⟨abi,typed,body⟩ := (get k).defined e
     simp only [positions,body,installed,e]
     exact congrArg some typed.retained
   · rename_i v
     have fact := (get k).installed (by rw [e]; rfl)
     simp only [positions,fact,Body.pack,installed,e]
-    cases v <;> rfl
+    rfl
 
 theorem unchanged (a : Layout.Derived l p es t old obj pub mode sel) (left : l.workers.named = [])
     (b : Layout.Derived r p ns trust sums objs image standalone clip) (right : r.workers.named = [])

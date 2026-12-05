@@ -29,8 +29,8 @@ structure Import (p : Checked) (out : LinkPlan) (standalone : Bool) (symbol name
 structure Facts (p : Checked) (out : LinkPlan) (standalone : Bool) (symbol name : String) (src : CheckedProc) (b : Boundary) : Prop where
   source : Binding p out symbol name src
   flags : ∀ bit, b.flags.testBit bit ↔ Feature p name bit
-  provided : src.decl.nativeLeaf.isSome → b.body.decl.nativeLeaf = src.decl.nativeLeaf
-  imported : src.decl.nativeLeaf = none →
+  provided : (suppliedLeaf src.decl).isSome → b.body.decl.nativeLeaf = src.decl.nativeLeaf
+  imported : suppliedLeaf src.decl = none →
     ∃ abi, b.body.decl.nativeLeaf = some (.linked abi) ∧ Import p out standalone symbol name abi
 
 variable (h : Plans.Certificate p es trusted opts objects archive closed selection out l ws hs)
@@ -41,19 +41,20 @@ private theorem reused : l.workers.named = [] := by simpa [h.units.specialized] 
 
 private theorem resolve (m : sym ∈ l.entries) :
     ∃ n src, Binding p out sym n src ∧ l.workers.root n = sym ∧
-      l.workers.byName[sym]!.decl.nativeLeaf = src.decl.nativeLeaf := by
+      l.workers.byName[sym]!.decl.nativeLeaf = src.decl.nativeLeaf ∧
+      suppliedLeaf l.workers.byName[sym]!.decl = suppliedLeaf src.decl := by
   obtain ⟨q,read⟩ := h.layout.installed m
   obtain ⟨_,_,b⟩ := h.layout.sources
   have empty := reused h plain
   obtain ⟨a,ma,live,id_,rfl⟩ := origin b empty read
   refine ⟨a.decl.name,a,⟨h.units.sources ▸ live,((original (selected b empty)).mp ma).2,id_.symm.trans (assignment b empty ma).1⟩,id_,?_⟩
   rw [Std.HashMap.getElem!_eq_get!_getElem?,b.lookup,Typing.Contracts.indexed,read]
-  rfl
+  exact ⟨rfl,rfl⟩
 
 include mono in
 theorem fact (m : (sym,v) ∈ out.facts) :
     ∃ n src, Facts p out (hostOnly closed es archive) sym n src v := by
-  obtain ⟨n,q,src,eq,leaf⟩ := resolve h plain (h.worker_request.mp (h.fact.mp m).1)
+  obtain ⟨n,q,src,eq,raw,leaf⟩ := resolve h plain (h.worker_request.mp (h.fact.mp m).1)
   obtain ⟨_,_,b⟩ := h.layout.sources
   have empty := reused h plain
   have live : n ∈ l.workers.reads := h.units.sources ▸ src.1
@@ -64,7 +65,7 @@ theorem fact (m : (sym,v) ∈ out.facts) :
   · intro available
     obtain ⟨_,_,lookup⟩ := h.layout.facts
     rw [←emitted,(lookup sym).installed (leaf.symm ▸ available)]
-    exact leaf
+    exact raw
   intro unit
   obtain ⟨abi,body,key,required,_,fp,par,banks⟩ := h.grants m (leaf.trans unit)
   have all k : k ∈ abi.grants ↔ Requires p [n] k := by

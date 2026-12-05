@@ -97,7 +97,7 @@ theorem assignment_iff {named : Named} (unique : (named.map Prod.snd).Nodup) :
     method identities and the emitted symbol's defining declaration. -/
 structure Origin (p : Checked) (roots : List String) (g : Checked) (named : Named)
     (prov : Bindings) (a : Assignment) : Prop where
-  selected : ∃ q ∈ g.procs, q.decl.name = a.name ∧ a.materialized = q.decl.nativeLeaf.isNone
+  selected : ∃ q ∈ g.procs, q.decl.name = a.name ∧ a.materialized = (suppliedLeaf q.decl).isNone ∧ a.lent = Foreign.lentStores q.decl
   index : Identifies named a.name a.instance_
   instance_ : Instances.Needed p (roots.map concrete) a.instance_
   providers : a.providers = (prov.getD a.name []).mergeSort
@@ -151,7 +151,7 @@ theorem table : WorkerTable.Table archive (assignments p g w.named prov) w.index
 theorem origin (hit : a ∈ assignments p g w.named prov) : Origin p roots g w.named prov a := by
   obtain ⟨q,m,r⟩ := List.mem_filterMap.mp hit
   obtain ⟨i,owner,link,get,rfl⟩ := (assignment_iff h.inventory.symbols).mp r
-  refine ⟨⟨q,m,rfl,rfl⟩,link,(h.inventory.needed _).mp (member m link),rfl,?_,owner,get,rfl⟩
+  refine ⟨⟨q,m,rfl,rfl,rfl⟩,link,(h.inventory.needed _).mp (member m link),rfl,?_,owner,get,rfl⟩
   intro k
   simpa [Assignment.ofDecl] using h.inherited (label := k) (name := q.decl.name)
 

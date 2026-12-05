@@ -106,7 +106,7 @@ theorem fact : (n,b) ∈ out.facts ↔ Worker out n ∧ l.facts.read n = b := by
 theorem features (member : (n,b) ∈ out.facts) : b.flags.testBit bit ↔ Environment.Requires l.workers.graph n bit := by
   rw [←(h.fact.mp member).2,h.layout.flags_exact]
 
-theorem grants (member : (n,b) ∈ out.facts) (defined : l.workers.byName[n]!.decl.nativeLeaf = none) :
+theorem grants (member : (n,b) ∈ out.facts) (defined : suppliedLeaf l.workers.byName[n]!.decl = none) :
     ∃ abi, b.body = Body.pack (opaqueBody l.workers.byName[n]! abi) ∧ abi.symbol = n ∧
       (∀ k, k ∈ abi.grants ↔ Grants.Requires l.workers.graph n k) ∧ abi.grants ⊆ trusted ∧
       (abi.fp ↔ Environment.Requires l.workers.graph n 1) ∧
@@ -116,7 +116,7 @@ theorem grants (member : (n,b) ∈ out.facts) (defined : l.workers.byName[n]!.de
 
 /-- An emitted boundary grants exclusive access exactly at the
     banked byte-view positions that can forward to a conflict. -/
-theorem bank_writes (member : (n,b) ∈ out.facts) (defined : l.workers.byName[n]!.decl.nativeLeaf = none) :
+theorem bank_writes (member : (n,b) ∈ out.facts) (defined : suppliedLeaf l.workers.byName[n]!.decl = none) :
     ∃ abi, b.body = Body.pack (opaqueBody l.workers.byName[n]! abi) ∧
       ∀ i, i ∈ abi.byteBankWrites ↔ BankWrites.Required l.workers.graph l.workers.byName l.convention.banked n i := by
   obtain ⟨_,_,get⟩ := h.layout.facts

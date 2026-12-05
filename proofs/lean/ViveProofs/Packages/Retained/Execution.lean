@@ -54,7 +54,7 @@ theorem issued (h : Plans.Certificate p es trust opts obj pub mode sel out l ws 
   have emits_ := emits h d n b m
   rw [eq] at emits_
   intro local_
-  obtain ⟨abi,body,positions⟩ := emits_ local_
+  obtain ⟨abi,body,positions⟩ := emits_ (by simp [suppliedLeaf,local_])
   refine ⟨abi,body,fun i m => ?_⟩
   obtain ⟨r,found,claim⟩ := ((positions i).mp m).guarantee d
   cases Option.some.inj (found.symm.trans read)
