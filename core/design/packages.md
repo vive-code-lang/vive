@@ -884,13 +884,16 @@ uses `edit pixels:buffer<u32>` to grow a buffer, then moves it into
 a private record. With `VIVE_CPP_SPANS`, pass the move-only buffer by
 reference. Its `span()` covers exactly `size()` initialized elements.
 Use the buffer directly where a function takes a contiguous range.
-A const buffer gives a read-only span.
+Use `pixels.empty()` to test for zero initialized elements. On a
+named buffer, `pixels[i]` borrows the same element as `pixels.span()[i]`.
+Keep `i < pixels.size()` and release references before the storage
+changes. A const buffer gives read-only access.
 
 ```cpp
 namespace v = vive::borrowed;
 vive::buffer<uint32_t> pixels;
 if (!v::vive_grow_image(pixels, 3)) return false;
-pixels.span()[1] = 27;
+pixels[1] = 27;
 
 vive::slot_state store;
 if (!v::vive_save_image(store.get(), pixels)) return false;

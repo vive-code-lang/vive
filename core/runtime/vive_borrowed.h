@@ -75,6 +75,7 @@ template<class T> class opaque_buffer {
 public:
   void reset() noexcept { owner_.reset(); }
   std::size_t size() const noexcept { return owner_.get()->buffer.len; }
+  bool empty() const noexcept { return size() == 0; }
   std::size_t capacity() const noexcept { return owner_.get()->buffer.cap; }
 };
 
@@ -95,6 +96,9 @@ public:
   std::span<T> span() & noexcept { return {data(), size()}; }
   std::span<const T> span() const & noexcept { return {data(), size()}; }
   std::span<const T> span() const && = delete;
+  T& operator[](std::size_t i) & noexcept { return span()[i]; }
+  const T& operator[](std::size_t i) const & noexcept { return span()[i]; }
+  const T& operator[](std::size_t) const && = delete;
 };
 }
 

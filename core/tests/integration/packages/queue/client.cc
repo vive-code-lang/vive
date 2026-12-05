@@ -284,19 +284,23 @@ static void check_bound_calls() {
     assert(out == 7 && vive_take_note(notes.get(), &note) && note == 3);
 }
 
+template<class T> concept indexes_temporary = requires(T buf) { std::move(buf)[0]; };
+
 static void check_image() {
     namespace v = vive::borrowed;
     vive::buffer<uint32_t> pixels;
+    static_assert(!indexes_temporary<decltype(pixels)>);
     constexpr auto grow = vive::entry<v::vive_grow_image>;
     static_assert(!std::is_invocable_v<decltype(grow), decltype(pixels)&&, uint64_t>);
     assert(grow(pixels, 3));
-    pixels.span()[1] = 27;
+    pixels[1] = 27;
     auto image = std::move(pixels);
+    assert(pixels.empty() && !image.empty());
     auto capacity = image.capacity();
     assert(!v::vive_grow_image(image, UINT64_MAX));
     assert(image.size() == 3 && image.capacity() == capacity);
     assert(v::vive_grow_image(pixels, 1));
-    pixels.span()[0] = 19;
+    pixels[0] = 19;
     auto first = image.data();
     {
         vive::bound_call<&vive_read_pixels> read;
@@ -317,7 +321,7 @@ static void check_image() {
     assert(!vive_recolor(store.get(), 3, 5, &previous) && previous == 0);
     assert(vive_recolor(store.get(), 0, 7, &previous) && previous == 61);
     assert(!v::vive_save_image(store.get(), pixels));
-    assert(std::as_const(pixels).span()[0] == 19);
+    assert(std::as_const(pixels)[0] == 19);
     pixels.reset();
 
     v::slice<uint32_t> part;
