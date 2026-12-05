@@ -68,6 +68,12 @@ Use `byte_buffer_zeroed(size, data)?` when you need zeros. It uses
 `buffer.repeat`. If you already have the bytes, copying them directly
 avoids initializing the buffer twice.
 
+For a large, sparsely used buffer, check the native build flags.
+The default allocator can leave zero pages untouched until you write
+to them. With [extra payload alignment](../tests/integration/allocators/README.md#align-a-fresh-payload),
+an allocation that uses `aligned_alloc` must clear every byte immediately.
+Measure first use and page faults before enabling this option across a package.
+
 ## Follow one record through both exits
 
 After [building Core](../README.md#try-it), run the [sensor example](../examples/owned-records.vive) from `core/`.
