@@ -7,6 +7,7 @@
 
 bool vive_widen(uint8_t *, size_t, const uint8_t *, size_t);
 bool vive_narrow(uint8_t *, size_t, const uint8_t *, size_t);
+bool vive_finite(uint8_t *, size_t, const uint8_t *, size_t);
 bool vive_canon(uint8_t *, size_t, const uint8_t *, size_t);
 bool vive_narrow_word(uint64_t, uint64_t *);
 
@@ -56,6 +57,18 @@ int main(int argc, char **argv) {
         assert(vive_narrow(small, 2*split, wide, 4*split));
         assert(vive_narrow(small+2*split, 2*(n-split), wide+4*split, 4*(n-split)));
         assert(memcmp(small, expected, sizeof small) == 0);
+        // The rounded reference values are ordered by magnitude within each sign.
+        for (unsigned sign = 0; sign < n; sign += n/2) {
+            unsigned end = sign + n/2;
+            while ((expected[2*end-1] & 127) == 127 && (expected[2*end-2] & 128)) {
+                --end;
+                assert(!vive_finite(small, 2, wide + 4*end, 4));
+            }
+            unsigned count = end - sign;
+            assert(vive_finite(small, 2*count, wide + 4*sign, 4*count));
+            assert(memcmp(small, expected + 2*sign, 2*count) == 0);
+            assert(!vive_finite(small, 2*(count+1), wide + 4*sign, 4*(count+1)));
+        }
     }
     printf("65536 raw and 65536 canonical BF16 widenings and %llu binary32 roundings passed\n",
            (unsigned long long)rows * n);

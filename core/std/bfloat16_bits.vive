@@ -12,11 +12,14 @@ fn bf16_bits_to_canonical_f32_bits bits -> wide
   magnitude = bits & 0x7fff
   select.lt wide 0x7f80 magnitude 0x7fc00000 exact
 
+fragment RoundBfloat(bits, rounded)
+  odd = (bits & 0x10000) >> 16
+  rounded = (bits +% 0x7fff +% odd) & 0xffffffff
+
 # Round the low 32 bits to nearest, ties to even. All NaNs become +qNaN.
 fn f32_bits_to_bf16_bits bits -> narrow
   magnitude = bits & 0x7fffffff
-  odd = (bits & 0x10000) >> 16
-  rounded = (bits +% 0x7fff +% odd) & 0xffffffff
+  expand RoundBfloat(bits, rounded)
   let canonical
   select.lt canonical 0x7f800000 magnitude 0x7fc00000 rounded
   narrow = canonical >> 16
@@ -41,3 +44,17 @@ fn f32_to_bf16_row(edit dst:mutbytes, src:bytes)
     bits = src.u32le[i <<% 2]
     narrow = f32_bits_to_bf16_bits(bits)?
     dst.u16le[i <<% 1] = narrow
+
+# At the midpoint above the largest finite BF16, ties round to infinity.
+# The same magnitude test excludes either infinity and every NaN.
+fn f32_to_finite_bf16_row(edit dst:mutbytes, src:bytes)
+  count = src.len >> 2
+  guard src.len & 3 == 0, dst.len == count <<% 1
+  let largest:i32 = 0
+  for i, bits in src.u32le
+    magnitude := i32(bits & 0x7fffffff)
+    if magnitude > largest
+      largest = magnitude
+    expand RoundBfloat(bits, rounded)
+    dst.u16le[i <<% 1] = rounded >> 16
+  guard largest < 0x7f7f8000

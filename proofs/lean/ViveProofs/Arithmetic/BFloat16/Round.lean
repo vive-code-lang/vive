@@ -166,6 +166,19 @@ theorem overflow (x : Single) (finite : (source x).exponent < 255) :
   change v.exponent-1 + nearest ((if v.exponent = 0 then 0 else 8388608) + v.fraction)/128 = 255 ↔ _
   split <;> unfold nearest <;> omega
 
+/-- A single magnitude limit checks both finiteness and representable
+    nearest-even rounding. A row can reduce magnitudes before testing it. -/
+theorem finite_limit (x : Single) :
+    x.toNat % 2^31 < 0x7f7f8000 ↔
+      (source x).exponent < 255 ∧ (fields (narrow x)).exponent < 255 := by
+  have exponent : (source x).exponent = x.toNat / 2^23 % 256 := rfl
+  have fraction : (source x).fraction = x.toNat % 2^23 := rfl
+  by_cases finite : (source x).exponent < 255
+  · have bound : (fields (narrow x)).exponent ≤ 255 := (Half.unpack_valid ..).1
+    have cutoff := overflow x finite
+    omega
+  · omega
+
 theorem nan_canonical (x : Single) (invalid : nan32 x) : (narrow x).toNat = 0x7fc0 := by
   rw [narrow, if_pos invalid]
   rfl
