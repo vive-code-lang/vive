@@ -7025,3 +7025,5 @@ Interface review at `1f544b2354e4acfc4afc48d1a22f39d2443270d8`: Reviewed grouped
 Interface review at `089fd012a849cd6474bcdac0bbf5b7b209bbbefb`: Reviewed the independent reading of nested resident paths, remaining worker arguments and exhaustive match arms. Sparse stores retain worker safety without an assignment correspondence claim.
 
 Interface review at `524c2d4798c3d834e0e20550e0909cdc3be1a6dc`: Reviewed checked integer conversions, zero constructors, ordered copy tails and fault cleanup of lent residents. Reviewed the vector additions, package cache scope and corresponding native and proof checks. Source rules and native layouts are unchanged.
+
+Interface review at `d1d55829022eedd14c2338bde79ab5364eff7ec1`: Reviewed typed zero construction in the object renderer. Moves still transfer the original slot, including its banks. The object and transfer proofs use the same renderer as the worker.
