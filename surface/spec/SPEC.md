@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.404 / contract 417.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `1c34dd0bfc865ea32231b70845b9e96199ae212a`.
+> **Paired edition 0.1-draft.405 / contract 418.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `e325a2053912c664c92d0ca3eaafaa8b71e36af6`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1102,8 +1102,8 @@ frame-primary = family-name | atom | code-value | BYTE-STRING | CORE-NAME | ".."
 logical-field-offset = "edit", CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, "(", logical-values, ")" ;
 logical-condition = logical-value | "try", ( frame-call | parallel-call ) ;
-logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME }
-                | "using", CORE-NAME, [ ":=", logical-value ] ;
+logical-using = "using", CORE-NAME, [ ":=", logical-value ] ;
+logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } | logical-using ;
 (* Each initialized local binds one destination. *)
 logical-local = logical-group | ( CORE-NAME | family-name ), [ "?" ], [ ":", frame-word ], "=", logical-value ;
 logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local } ) | parallel-call, [ frame-successors | "either" ] | [ call-policy ], logical-operation, logical-operand, { logical-operand }, [ frame-successors ]
@@ -1120,7 +1120,7 @@ logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
                  | "on", "fail", ( "return", [ logical-values ] | "goto", CORE-NAME | frame-word, frame-arguments, [ "either" ] )
                  | logical-cleanup
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
-logical-control = ( fragment-call | lexical-head | "on", "fail" | "with", "ambient" | "with", ( "edit" | "move" ), CORE-NAME, [ "as", logical-field-bindings ]
+logical-control = ( fragment-call | lexical-head | logical-using | "on", "fail" | "with", "ambient" | "with", ( "edit" | "move" ), CORE-NAME, [ "as", logical-field-bindings ]
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | "for", CORE-NAME, [ ",", CORE-NAME ], "in", logical-value
                     | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name )

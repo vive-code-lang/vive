@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "1c34dd0bfc865ea32231b70845b9e96199ae212a",
+  "reviewed_commit": "e325a2053912c664c92d0ca3eaafaa8b71e36af6",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed S-FRAME-001, VC-004 and VC-013 scoped disposal, provider declarations, failure continuations and scalar import planning"
+  "review_reason": "Reviewed S-FRAME-001 and VC-004 body lifetimes and refusal at named, indexed and nested taking calls"
 }

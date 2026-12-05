@@ -4,6 +4,18 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 405 / contract 418 — scope temporary owners
+
+In [framed calls](../../surface/spec/SPEC.md#transfer-a-fresh-owner),
+pass a fresh owner directly to a taking parameter. If a later operand
+fails or the callee returns that temporary on refusal, Core checks its
+disposal. Use a named place to keep the value for a retry.
+
+An indented body after [`using`](../../surface/spec/SPEC.md#scoped-disposal)
+ends the lifetime at the next dedent. This gives a finalizer an exact
+place in a sequence of calls without adding a helper. Existing calls
+and flat bindings keep their signatures and behavior.
+
 ## Draft 404 / contract 417 — describe lexical disposal
 
 In logical procedures, [`using`](../../surface/spec/SPEC.md#scoped-disposal)
@@ -7259,3 +7271,5 @@ Interface review at `a8101d6550a4bbccf63f30c4babb2c28b24a69ac`: Reviewed VC-013 
 Interface review at `e1744406a96fed2080506eebfb2a9adc1782e362`: Reviewed S-FRAME-001, VC-004 and VC-013 scoped disposal, host release order, provider headers and standard library clients
 
 Interface review at `1c34dd0bfc865ea32231b70845b9e96199ae212a`: Reviewed S-FRAME-001, VC-004 and VC-013 scoped disposal, provider declarations, failure continuations and scalar import planning
+
+Interface review at `e325a2053912c664c92d0ca3eaafaa8b71e36af6`: Reviewed S-FRAME-001 and VC-004 body lifetimes and refusal at named, indexed and nested taking calls
