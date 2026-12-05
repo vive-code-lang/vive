@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.424 / contract 437.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `80072505f6d4c800d699bdb27504688c612ccc34`.
+> **Paired edition 0.1-draft.425 / contract 438.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `a0b673e30b30ca0c987155ab60079077989f4642`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1208,6 +1208,7 @@ logical-field-group = CORE-NAME, "(", logical-values, ")" ;
 logical-condition = logical-value | "try", ( frame-call | parallel-call ) ;
 logical-using = "using", CORE-NAME, [ ":=", logical-value ] ;
 logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } | logical-using ;
+static-bytes = "static", "bytes", CORE-NAME, [ "as", CORE-NAME ] ;
 (* Each initialized local binds one destination. *)
 logical-local = logical-group | ( CORE-NAME | family-name ), [ "?" ], [ ":", frame-word ], "=", logical-value ;
 logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local } ) | parallel-call, [ frame-successors | "either" ] | [ call-policy ], logical-operation, logical-operand, { logical-operand }, [ frame-successors ]
@@ -1223,6 +1224,7 @@ logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
                  | "return", [ logical-values ] | "fail", [ logical-values ]
                  | "on", "fail", ( "return", [ logical-values ] | "goto", CORE-NAME | frame-word, frame-arguments, [ "either" ] )
                  | logical-cleanup
+                 | static-bytes
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
 logical-control = ( fragment-call | lexical-head | logical-using | "on", "fail" | "with", "ambient" | "with", ( "edit" | "move" ), CORE-NAME, [ "as", logical-field-bindings ]
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
@@ -1306,7 +1308,7 @@ braced-provider = "extern", "c", [ provider-mode ], place-name, logical-signatur
 parallel-call = "parallel", frame-word, frame-arguments, "|", frame-word, frame-arguments ;
 lexical-function = lexical-head, frame-block, ";" ;
 lexical-head = "let", CORE-NAME, [ ":", place-type ], "=", [ "move" ], "fn", [ logical-signature ] ;
-logical-statement = logical-cleanup, ";" | "with", "ambient", frame-block
+logical-statement = logical-cleanup, ";" | static-bytes, ";" | "with", "ambient", frame-block
                   | "match", logical-value, "{", place-arm, { place-arm }, "}" | lexical-function | parallel-call, [ frame-successors | "either" ], ";"
                   | ( "return" | "fail" ), [ logical-values ], ";"
                   | ( "break" | "continue" ), ";"

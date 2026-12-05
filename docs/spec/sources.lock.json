@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "80072505f6d4c800d699bdb27504688c612ccc34",
+  "reviewed_commit": "a0b673e30b30ca0c987155ab60079077989f4642",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18752,7 +18752,10 @@
     },
     {
       "path": "core/std/vector_search.vive"
+    },
+    {
+      "path": "core/tools/packages/regions.py"
     }
   ],
-  "review_reason": "Reviewed lazy traversal, checked insertion imports, native count results and AArch64 compiler feature names."
+  "review_reason": "Reviewed immutable package data, byte-view binding, initializer evaluation, native declarations and archive reuse."
 }
