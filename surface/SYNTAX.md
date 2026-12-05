@@ -459,6 +459,13 @@ in its module. Callers borrow `mutbytes` from the owner and can use
 borrow `slice<T>` through a reference to the owner. Its extent counts
 rows, so `slice<u8>` reads bytes and `slice<bytes>` reads byte descriptors.
 
+An octet slice already contains bytes. Use `data.u32le[at]` with a
+byte offset, `read data[at] u16be(a, b)` for consecutive fields, or
+`for value in data.u32le` for complete four-byte values. An indexed
+read refuses if the field is incomplete. A loop skips a final partial
+field. All three forms work directly with the slice and leave it
+read-only.
+
 ### Share an update between a record and a borrowed row
 
 Use a [statement fragment](spec/SPEC.md#expand-declarations-at-compile-time)

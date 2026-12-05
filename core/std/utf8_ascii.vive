@@ -22,12 +22,12 @@ private fn equal_ascii_bytes(edit left right:slice<u8>) -> equal
   rest = n -% i
   if rest != 0
     if rest >= 8
-      slice.read a left i u64le ?
-      slice.read b right i u64le ?
+      a = left.u64le[i]
+      b = right.u64le[i]
       width = 8
       goto compare
-    slice.read a left i u8 ?
-    slice.read b right i u8 ?
+    a = left.u8[i]
+    b = right.u8[i]
     width = 1
     compare:
     if a != b

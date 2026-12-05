@@ -942,6 +942,20 @@ end
             for shift in (0, 63, 64, 65):
                 assert observe(fn, x, shift) == ((x + 1) & mask, ((x * 3 - 1) << (shift % 64)) & mask, x != mask)
     with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """type Octets = slice<u8>
+fn caller(src:Octets, endian:word) -> offset field total:word
+  read src[0] u8(start)
+  value = src.u16(endian)[start]
+  sum := 0
+  for item in src.u16be
+    sum = sum +% item
+  return start, value, sum
+""", [BYTE, c.c_size_t, WORD])
+        data = (c.c_uint8 * 5)(1, 2, 3, 4, 255)
+        assert observe(fn, data, 5, 0) == (1, 0x0302, 0x0406)
+        assert observe(fn, data, 5, 1) == (1, 0x0203, 0x0406)
+        assert not fn(data, 2, 0, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
+    with tempfile.TemporaryDirectory() as directory:
         for writing in (False, True):
             work = Path(directory).resolve() / ("write" if writing else "read")
             work.mkdir()

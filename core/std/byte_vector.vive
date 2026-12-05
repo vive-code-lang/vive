@@ -58,8 +58,7 @@ fn slice edit vec:ref<ByteVector> val first count -> part:slice<u8>@vec
 
 namespace
 
-private fn octet_at edit part val index -> value
-  slice.read value part index u8 ?
+private fn octet_at edit part val index -> value = part.u8[index]
 
 namespace byte_vector
 
@@ -112,9 +111,9 @@ private fn position edit part edit needle:u8 val reverse -> at
 # Two overlapping reads describe the same eight candidate starts.
 private fn pair_mask edit part val pos left right -> mask
   let x y a b
-  slice.read x part pos u64be ?
+  x = part.u64be[pos]
   next = pos + 1
-  slice.read y part next u64be ?
+  y = part.u64be[next]
   invoke word_byte_equal_lanes x left a ?
   invoke word_byte_equal_lanes y right b ?
   mask = a & b
@@ -127,7 +126,7 @@ private fn pair_position edit part val first second reverse -> at
   pos = starts - 1
   select.eq pos reverse 0 0 pos
   expected = first << 8 | second
-  slice.read value part pos u16be ?
+  value = part.u16be[pos]
   guard value != expected else found
   drop(value)
   select.eq lead reverse 0 first second
@@ -140,7 +139,7 @@ private fn pair_position edit part val first second reverse -> at
   guard rank < starts
   pos = anchor - 1
   select.eq pos reverse 0 anchor pos
-  slice.read value part pos u16be ?
+  value = part.u16be[pos]
   guard value != expected else found
   drop(value)
   used = rank + 1
@@ -171,7 +170,7 @@ private fn pair_position edit part val first second reverse -> at
   guard remaining != 0
   pos = remaining - 1
   select.eq pos reverse 0 used pos
-  slice.read value part pos u16be ?
+  value = part.u16be[pos]
   guard value != expected else found
   drop(value)
   used += 1
@@ -192,13 +191,13 @@ fn vector_find_octets edit vec:ref<ByteVector> val first count wanted second wid
   if width == 1
     pos = count - 1
     select.eq pos reverse 0 0 pos
-    slice.read value part pos u8 ?
+    value = part.u8[pos]
     if value != wanted
       guard count != 1
       drop(value)
       pos = count - 2
       select.eq pos reverse 0 1 pos
-      slice.read value part pos u8 ?
+      value = part.u8[pos]
       guard value == wanted else distant
     at = pos
     goto found
@@ -226,10 +225,7 @@ fn slice_ascii_prefix edit part -> prefix
   scan:
   remaining = count -% i
   if remaining >= 32
-    static for (source, target, offset) in [(a, i, 8), (b, j, 16), (c, j, 24)]
-      slice.read source part target u64le ?
-      j = i +% offset
-    slice.read d part j u64le ?
+    read part[i] u64le(a, b, c, d)
     high = (a | b | c | d) & 0x8080808080808080
     drop a, b, c, d
     guard high == 0 else full
@@ -237,7 +233,7 @@ fn slice_ascii_prefix edit part -> prefix
     goto scan
   guard remaining >= 8 else tail
   full:
-  slice.read value part i u64be ?
+  value = part.u64be[i]
   high = value & 0x8080808080808080
   drop(value)
   if !high
@@ -249,7 +245,7 @@ fn slice_ascii_prefix edit part -> prefix
   goto found
   tail:
   guard remaining != 0 else found
-  slice.read value part i u8 ?
+  value = part.u8[i]
   guard value < 128 else found
   drop(value)
   i +%= 1
@@ -281,14 +277,14 @@ fn vector_write edit vec:ref<ByteVector> edit out:mutbytes offset
   i, pos = 0, offset
   on fail goto held
   while i < whole
-    slice.read byte part i u64be ?
+    byte = part.u64be[i]
     bytes.write out pos u64be byte ?
     drop(byte)
     i += 8
     pos += 8
   tail:
   guard i < size else ready
-  slice.read byte part i u8 ?
+  byte = part.u8[i]
   bytes.store out pos byte ?
   drop(byte)
   i += 1
@@ -519,15 +515,15 @@ fn equal_range edit left:ref<ByteVector> val start edit right:ref<ByteVector> va
   remaining = count - i
   on fail goto held
   if remaining >= 8
-    slice.read x a i u64be ?
-    slice.read y b i u64be ?
+    x = a.u64be[i]
+    y = b.u64be[i]
     guard x == y else different
     drop x, y
     i += 8
     goto next
   if remaining != 0
-    slice.read x a i u8 ?
-    slice.read y b i u8 ?
+    x = a.u8[i]
+    y = b.u8[i]
     guard x == y else different
     drop x, y
     i += 1

@@ -307,14 +307,26 @@ private def emitArithmetic (t : Token) (x y : String) (dest : Option String := n
 private def arithmetic (t : Token) (x y : String) (dest : Option String := none) : Compile String :=
   Observe.calculate t x y (emitArithmetic t x y dest)
 
-private def viewRoot (t : Token) : Compile (String × String) := do
+private inductive ViewAccess where
+  | load | store | read | write
+
+private def viewAccess (t : Token) (access : ViewAccess) : Compile (String × String) := do
   let root ← resolve t.text
-  match ← placeType root with
-    | some "span" => return (root,"span")
-    | some "owner" => return (root,"owner")
-    | some "ref<owner>" => return (root,"ref")
-    | some "bytes" | some "mutbytes" => return (root,"bytes")
-    | _ => problem t "expected a byte or word view"
+  let ty := (← placeType root).bind (← get).calls.storageType?
+  let op ← match access, ty with
+    | .load, some .span => pure "span.load"
+    | .load, some .owner => pure "owner.load"
+    | .load, some (.ref .owner) => pure "ref.load"
+    | .store, some .owner => pure "owner.store"
+    | .read, some (.slice .octet) => pure "slice.read"
+    | kind, some .bytes | kind, some .mutbytes => pure <| match kind with
+      | .load => "bytes.load" | .store => "bytes.store"
+      | .read => "bytes.read" | .write => "bytes.write"
+    | .read, _ => problem t "packed reads require bytes or a slice<u8>"
+    | .write, _ => problem t "packed writes require mutable bytes"
+    | .store, _ => problem t "indexed writes require a mutable owner or byte view"
+    | .load, _ => problem t "expected a byte or word view"
+  return (root,op)
 
 /-- A dynamic endian selector lowers both cases to ordinary Core layouts.
     Index, value, and selector terms are each evaluated once. -/
@@ -1249,21 +1261,19 @@ mutual
       let r ← resultPlace dest
       match base with
       | .name t =>
-        let (root,carrier) ← viewRoot t
-        emit s [carrier ++ ".load",r,root,← wordInput idx,"?"]
+        let (root,op) ← viewAccess t .load
+        emit s [op,r,root,← wordInput idx,"?"]
       | .field (.name t) format =>
-        let (root,carrier) ← viewRoot t
-        unless carrier == "bytes" do problem format "packed layouts require a byte view"
+        let (root,op) ← viewAccess t .read
         let .ok _ := Core.ByteLayout.parse format.text | problem format "unknown byte layout"
-        emit s ["bytes.read",r,root,← wordInput idx,format.text,"?"]
+        emit s [op,r,root,← wordInput idx,format.text,"?"]
       | .call t #[order] =>
         let [name,width] := t.text.splitOn "." | problem t "expected view.layout(endian)"
-        let (root,carrier) ← viewRoot {t with text := name}
-        unless carrier == "bytes" do problem t "packed layouts require a byte view"
+        let (root,op) ← viewAccess {t with text := name} .read
         let (endian,index) ← Observe.group do
           let endian ← holdBefore order (← wordInput order) idx
           return (endian,← wordInput idx)
-        endianAccess s width endian fun fmt => emit s ["bytes.read",r,root,index,fmt,"?"]
+        endianAccess s width endian fun fmt => emit s [op,r,root,index,fmt,"?"]
       | _ => problem (s.token "[") "expected a named view"
       return r
     | .call t args =>
@@ -1668,8 +1678,7 @@ def fieldSequence : Compile Unit := do
   let action ← take
   let reading := action.text == "read"
   let base ← name
-  let (root,carrier) ← viewRoot base
-  unless carrier == "bytes" do problem base "expected a byte view"
+  let (root,op) ← viewAccess base (if reading then .read else .write)
   expect "["
   let e ← syntaxP Surface.expression
   expect "]"
@@ -1704,14 +1713,14 @@ def fieldSequence : Compile Unit := do
         let field ← name
         let n ← bindLocal field "word"
         if cursor == some n then problem field "the cursor and field destination must be distinct"
-        emit field.toSite ["bytes.read",n,root,index,layout.text,"?"]
+        emit field.toSite [op,n,root,index,layout.text,"?"]
         pure index
       else do
         let rhs ← syntaxP Surface.expression
         let (atField, v) ← Observe.group do
           let atField ← if cursor.isSome then holdBefore (.name (e.site.token start)) index rhs else pure index
           return (atField, ← wordInput rhs)
-        emit layout.toSite ["bytes.write",root,atField,layout.text,v,"?"]
+        emit layout.toSite [op,root,atField,layout.text,v,"?"]
         pure atField
       if cursor.isSome then emit layout.toSite ["add",start,used,toString format.bytes]
       else offset := offset + format.bytes
@@ -1859,8 +1868,8 @@ def store (field : Bool) : Compile Unit := do
     return
   let ty := (← nameType t.text).getD "word"
   if ((← get).shapes.indexed? ty).isSome then return ← storeIndexed t base
-  let (root,carrier) ← viewRoot t
   let layout ← if ← accept "." then some <$> name else pure none
+  let (root,writeOp) ← viewAccess t (if layout.isSome then .write else .store)
   let endian ← if layout.isSome && (← accept "(") then do
     let order ← syntaxP Surface.expression
     expect ")"
@@ -1882,15 +1891,13 @@ def store (field : Bool) : Compile Unit := do
   expect ";"
   match layout with
   | some fmt =>
-    unless carrier == "bytes" do problem fmt "packed layouts require a byte view"
-    let access := fun (layout : String) => emit t.toSite ["bytes.write",root,idx,layout,v,"?"]
+    let access := fun (layout : String) => emit t.toSite [writeOp,root,idx,layout,v,"?"]
     if let some order := endian then endianAccess fmt.toSite fmt.text order access
     else
       let .ok _ := Core.ByteLayout.parse fmt.text | problem fmt "unknown byte layout"
       access fmt.text
   | none =>
-    unless carrier == "owner" || carrier == "bytes" do problem t "indexed writes require a mutable owner or byte view"
-    emit t.toSite [carrier ++ ".store",root,idx,v,"?"]
+    emit t.toSite [writeOp,root,idx,v,"?"]
 
 def condition (yes no : String) : Compile Unit := do
   if (← get).logical.isSome && (← peek).text == "try" && Identifier.valid (← peekAt 1).text then
