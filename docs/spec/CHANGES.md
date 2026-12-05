@@ -4,6 +4,29 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 411 / contract 424 — define nested edits and mutable callback inputs
+
+Under [VC-013](../../core/tests/integration/foreign_callback/edits.c),
+a synchronous callback receives an editable scalar, array or C product
+by address. A mutable typed view takes a pointer and an element count.
+**Update native providers that pass an editable value by copy.**
+Regenerate their headers and pass the address of exclusive, live storage.
+Edits persist on refusal. Ordinary value parameters keep their ABI.
+
+An inline [method table](../../core/design/packages.md) names the types
+of every method. A method that is never called adds no disposer to the
+entry's import table.
+
+[VC-004 and VC-005](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields)
+allow an edited field to sit inside several indexed containers. Each
+coordinate is saved on first use. Both exits restore every resident.
+Use [swap](../../core/std/owned-vector.md#exchange-two-live-values)
+to install an owner and recover the old one before disposal.
+
+A local worker that only moves values preserves any extent bound
+shared by all its inputs. This lets collection code use a generic
+swap without repeating [bounds checks at a merge](../../core/bench/optimizer/call-bounds/README.md).
+
 ## Draft 410 / contract 423 — describe scoped host loans
 
 [VC-012](../../core/design/packages.md#edit-a-mobile-record-from-a-host-method)
@@ -7364,3 +7387,5 @@ Interface review at `671eacdc37c522c3809df0dd6e594c4f91725dea`: Reviewed VC-010 
 Interface review at `0b70be43977930c50b19fb311a944312803c653b`: Reviewed VC-010 and VC-013 direct provider frames, scalar representations, pointer hints and native return conventions
 
 Interface review at `b00f7d4bf53b3b2894b6292cbed64949752d7239`: Reviewed VC-012 owner edits, VC-013 synchronous callback views, package fault effects and signed strided layouts
+
+Interface review at `dbe6412792c9b1d3d3af0b2af74551ad65b56ed2`: Reviewed VC-004 and VC-005 nested resident edits, VC-013 mutable C callback inputs, inline method layouts and common extent bounds across local calls

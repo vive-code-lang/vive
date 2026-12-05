@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b00f7d4bf53b3b2894b6292cbed64949752d7239",
+  "reviewed_commit": "dbe6412792c9b1d3d3af0b2af74551ad65b56ed2",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed VC-012 owner edits, VC-013 synchronous callback views, package fault effects and signed strided layouts"
+  "review_reason": "Reviewed VC-004 and VC-005 nested resident edits, VC-013 mutable C callback inputs, inline method layouts and common extent bounds across local calls"
 }
