@@ -5,9 +5,19 @@ import Vive.Source.Syntax
 
 namespace Vive.Surface.Frame
 
+/-- Share declaration order and an on-demand name index across all instances.
+    Looking up one field never specializes its siblings. -/
+structure ProductFields where
+  private mk ::
+  ordered : List (String × String)
+  byName : Thunk (Std.HashMap String String)
+
+def ProductFields.ofList (rows : List (String × String)) : ProductFields :=
+  ⟨rows, Thunk.mk fun _ => Std.HashMap.ofList rows⟩
+
 structure RecordShape where
   parameters : List String
-  fields : List (String × String)
+  product : Option ProductFields := none
   alternatives : Std.HashMap String (List (String × String)) := {}
   hostName : Option String := none
   scalarAlias : Option Core.Ty := none
@@ -29,9 +39,7 @@ def RecordShapes.lookup? (scope : RecordShapes) (name : String) : Option RecordS
 /-- Field names and their order are independent of type arguments. -/
 def RecordShapes.product? (scope : RecordShapes) (name : String) : Option (List (String × String)) := do
   let shape ← scope.lookup? name
-  guard (shape.scalarAlias.isNone && shape.indexed.isNone && shape.alternatives.isEmpty)
-  guard (!(shape.anchored && shape.fields.isEmpty))
-  return shape.fields
+  return (← shape.product).ordered
 
 def RecordShapes.insert (scope : RecordShapes) (name : String) (value : RecordShape) : RecordShapes :=
   {scope with direct := scope.direct.insert name value}
@@ -59,12 +67,14 @@ partial def specializeType (bindings : List (String × String)) (ty : String) : 
 private def RecordShape.bind (shape : RecordShape) (args : List String) :
     Except String RecordShape := do
   unless shape.parameters.length == args.length do throw "wrong number of record type arguments"
+  if args.isEmpty then return shape
   let bindings := shape.parameters.zip args
   let fields := fun (xs : List (String × String)) => xs.mapM fun (n,ty) => do
     return (n, ← specializeType bindings ty)
   let mut alternatives := {}
   for (tag,fs) in shape.alternatives do alternatives := alternatives.insert tag (← fields fs)
-  return {shape with fields := ← fields shape.fields, parameters := [], alternatives}
+  let product ← shape.product.mapM fun members => ProductFields.ofList <$> fields members.ordered
+  return {shape with product, parameters := [], alternatives}
 
 def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty := do
   let t ← (Core.parseTy [] ty).toOption
@@ -126,9 +136,9 @@ def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShape
     let .ok (alias,params) := Core.declaredName lhs | return shapes
     let .ok (target,args) := Core.typeApplication rhs | return shapes
     if let some item := shapes.indexed? rhs then
-      return shapes.insert alias {parameters := params, fields := [], indexed := some item}
+      return shapes.insert alias {parameters := params, indexed := some item}
     if let some scalar := (Core.parseTy params rhs).toOption.filter (·.isScalar) then
-      return shapes.insert alias {parameters := params, fields := [], scalarAlias := some scalar}
+      return shapes.insert alias {parameters := params, scalarAlias := some scalar}
     let some shape := shapes.lookup? target | return shapes
     let .ok resolved := shape.bind args | return shapes
     return shapes.insert alias {resolved with parameters := params}
@@ -145,10 +155,10 @@ def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShape
       let tag :: payload := row | return shapes
       let some fs := fieldList payload | return shapes
       cases := cases.insert tag fs
-    return shapes.insert name {parameters := params, fields := [], alternatives := cases, anchored, forget}
+    return shapes.insert name {parameters := params, alternatives := cases, anchored, forget}
   let some fs := fieldList members.productFields | return shapes
   let hostName := if kind == "host" then some name else none
-  return shapes.insert name {parameters := params, fields := fs, hostName, anchored, forget}
+  return shapes.insert name {parameters := params, product := some (.ofList fs), hostName, anchored, forget}
 
 /-- A host projection uses the nominal declaration even through a local type alias. -/
 def RecordShapes.hostName? (shapes : RecordShapes) (ty : String) : Option String :=
@@ -157,16 +167,21 @@ def RecordShapes.hostName? (shapes : RecordShapes) (ty : String) : Option String
 def RecordShapes.hostField? (shapes : RecordShapes) (ty field : String) : Option String := do
   let shape ← shapes.lookup? ty
   guard shape.hostName.isSome
-  shape.fields.lookup field
+  (← shape.product).byName.get[field]?
 
-def RecordShapes.fields (shapes : RecordShapes) (ty : String) (tag : Option String := none) : Except String (List (String × String)) := do
+private def RecordShapes.applied (shapes : RecordShapes) (ty : String) :
+    Except String (String × RecordShape × List (String × String)) := do
   let (name,args) ← Core.typeApplication ((ty.splitOn "@").head!)
   let some shape := shapes.lookup? name | throw s!"unknown record '{name}'"
   unless shape.parameters.length == args.length do throw s!"wrong number of type arguments for '{name}'"
-  let bindings := shape.parameters.zip args
+  return (name,shape,shape.parameters.zip args)
+
+def RecordShapes.fields (shapes : RecordShapes) (ty : String) (tag : Option String := none) : Except String (List (String × String)) := do
+  let (name,shape,bindings) ← shapes.applied ty
   let fields ← match tag with
     | some n => shape.alternatives[n]?.elim (throw s!"unknown {name} alternative '{n}'") pure
-    | none => pure shape.fields
+    | none => pure (shape.product.elim [] (·.ordered))
+  if bindings.isEmpty then return fields
   fields.mapM fun (field,t) => do return (field,← specializeType bindings t)
 
 /-- A projected place keeps its specialized field type through nested
@@ -177,9 +192,10 @@ def RecordShapes.project (shapes : RecordShapes) (ty : String) (path : List Stri
   let (kind,args) ← Core.typeApplication ((ty.splitOn "@").head!)
   let record := if kind == "ref" then args.head! else ty
   path.foldlM (init := record) fun parent field => do
-    let fs ← shapes.fields parent
-    let some child := fs.lookup field | throw s!"unknown field '{field}'"
-    pure child
+    let (_,shape,bindings) ← shapes.applied parent
+    let some child := shape.product.bind (fun fs => fs.byName.get[field]?) | throw s!"unknown field '{field}'"
+    if bindings.isEmpty then return child
+    specializeType bindings child
 
 def RecordShapes.variant? (shapes : RecordShapes) (ty : String) : Option (String × Bool) := do
   let (kind,args) ← (Core.typeApplication ((ty.splitOn "@").head!)).toOption

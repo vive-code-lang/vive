@@ -2,6 +2,23 @@
 
 The lift study asks whether rewriting a procedure body in Surface changes its public result, the state it leaves in its caller, or the cost of compiling and executing the caller. It compares two bodies with the same physical frame under **one** compiler. To compare **two compiler revisions** on the same source, use the [frontend cutover study](../surface_frontend_cutover/README.md).
 
+## Measure the cost of field access
+
+A full traversal reads each field once. Run the same generated input at
+both revisions to compare field lookup. The plain and generic records
+specialize to the same sequence of `u32` fields.
+
+```sh
+(cd core && lake build vive nativeC surfaceFrontendClock)
+work=$(mktemp -d)
+python3 benchmarks/studies/core/surface_lift/scaling.py --records --sizes 4 16 64 256 \
+  --work "$work/rows" --output "$work/times.json"
+```
+
+All samples are in milliseconds. `frontend` times parsing and lowering
+with the files already loaded. `check` and `native_export` each start
+a fresh compiler process. None of these clocks times the compiled program.
+
 ## Pick a source pair
 
 The original [Core baseline](https://github.com/vive-code-lang/vive/tree/2d03dfdce94e42611aa15a46066918e850d6ec19) and [authored Surface checkout](https://github.com/vive-code-lang/vive/tree/a7b4ca09c06273d3737f395df4454a6d0c299414) contain the matched files. The [candidate selector](qualify.py) searches for framed `surface {` or `surface ->` bodies and looks up the original procedure by file and name. It requires identical frame declarations. Run the original screen from its authored checkout with the baseline available in Git. For a whole-corpus screen using the current checkout, first run `./benchmarks/bench inputs ffmpeg defradb` at the repository root. The selector reads Core files from the language Git index and application files from their [pinned source indexes](../../../README.md#fetch-application-inputs). An explicit historical `--authored` uses the files present in that Git revision. For another matched pair, use `--base REV` and limit `--paths` to the affected files. Check the selected procedures in the report before interpreting the timings.

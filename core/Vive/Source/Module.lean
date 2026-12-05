@@ -76,7 +76,7 @@ def FrameInterface.importShape (shapes : Surface.Frame.RecordShapes) (d : Declar
     if let "record" :: raw :: fields := d.words then
       if (recordMembers fields).anchor.isSome then
         let (name,parameters) ← Core.declaredName raw
-        return shapes.insert name {parameters,fields := [],anchored := true}
+        return shapes.insert name {parameters,anchored := true}
     return shapes
   return shapes.add d.words
 
