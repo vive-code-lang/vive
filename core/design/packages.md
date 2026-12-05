@@ -862,6 +862,67 @@ resident layout in the library. Choosing `native.inline` for a getter
 also places the private worker layout in the header. Rebuild callers
 when that layout changes.
 
+### Keep a value after its store changes
+
+If work can grow or empty its own queue, finish the storage edit before
+dispatch. A Vive caller can keep the detached item in a local. When
+C++ needs to carry the item between calls, return it as a fresh result
+and accept it back by shared reference.
+
+```vive
+fn pop_job(edit jobs:Jobs) -> key:word, body:Payload
+  buffer.take jobs job ?
+  unpack job key body
+
+fn deadline(body:ref<Payload>) -> tick:word
+  dup job body
+  match job
+    Mark(stamp) => return stamp.tick
+    Sweep(span) => return span.last
+```
+
+In the [C++ client](../tests/integration/packages/queue/client.cc),
+the snapshot lives on the stack. It needs no allocator or destructor.
+
+```cpp
+vv_val_Payload body;
+uint64_t key, tick;
+if (!v::vive_pop_job(jobs, &key, body)) return false;
+jobs.reset();
+return v::vive_deadline(body, &tick);
+```
+
+Use the status ABI and `VIVE_CPP_SPANS` for the C++20 adapter.
+C callers zero-initialize a `vv_snapshot_Payload` and pass its
+address. A fresh snapshot cannot be read until a producer writes it.
+Refusal preserves the previous result unless the signature declares a
+failure output. Products, variants and arrays must support copying and
+forgetting all their contents. For a move-only field, use
+[`Option<T>`](../std/option.vive) inside Vive. A snapshot's private
+layout is compiled into the caller. Rebuild the caller if it changes.
+
+### Reenter a store from a host method
+
+An open method that edits `slots<T>` receives a `vv_slot_loan *`.
+Bind it to the original owner with `vv_slot_loan_bind` and pass the
+returned handle to nested calls. It has the same address as the owner
+and comes from the active borrow. A different owner fails to bind.
+
+When several host methods share one store, give the host a
+`vive::reentrant_slot_state` member. It stays at one address for its
+lifetime. In the callback, use the following pattern.
+
+```cpp
+return host.queue.with_loan(loan, [&] { return host.deliver(message); });
+```
+
+Methods reached through `deliver` can keep calling `host.queue.get()`.
+Nested callbacks restore the enclosing loan when they return. Close all
+resident loans before forwarding the store, and keep it alive without
+resetting it until the callback returns. Catch exceptions inside the
+host callback. [Method signature](../tests/integration/packages/queue/lib.vive)
+· [Host implementation](../tests/integration/packages/queue/client.cc)
+
 ### Link independent clients of a static archive
 
 Exports that share a handle type also share a disposer and an object
@@ -900,23 +961,23 @@ local = ["lib.vive#queue_length"]
 
 In the header, a `slots<T>` or `buffer<T>` can be edited or shared
 through `ref`. It must be live on both ordinary exits.
-You can pass it to other procedures. Both forms support direct length, capacity
-and occupancy queries. To access a resident through an editable store,
-use a compiled worker like `queue_length`. That worker must be callable
+You can pass it to other procedures. Both forms support length, capacity,
+occupancy and shared reads. To modify a resident, close any conflicting
+loan and call a compiled worker. That worker must be callable
 without a saved stack. A private allocation starts empty. In a host-only
 build, explicit saves, incoming owners and precompiled workers that
 carry saved words determine which other workers need to pass the stack.
 
-A shared reference also permits checked element borrows and read-only
-windows. For example,
+Helpers may return a shared reference to a nested store. For example,
 the [image client](../tests/integration/packages/queue/image.vive)
 uses an inline entry to lend pixels without copying them.
 
 ```vive
+private fn plane(store:ref<slots<Image>>, index:word) -> pixels:ref<buffer<u32>>@store
+  pixels = &store[index].pixels
+
 fn project(store:ref<slots<Image>>, first count:word) -> part:slice<u32>@store
-  let image:ref<Image>
-  slots.borrow image store 0 ?
-  pixels := &image.pixels
+  pixels := plane(store, 0)?
   slice.open part pixels first count ?
 ```
 

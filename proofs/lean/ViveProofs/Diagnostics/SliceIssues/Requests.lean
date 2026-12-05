@@ -44,8 +44,8 @@ inductive Signature : Proc → String → Prop where
       (invalid : ¬(d.nativeLeaf = none ∧ d.isMethod = false ∧ children d = [])) :
       Signature d "edit.call requires an ordinary checked resident procedure"
   | exits (args : d.args = a :: rest) (valid : d.nativeLeaf = none ∧ d.isMethod = false ∧ children d = [])
-      (mask : ¬(a.live ∧ ∀ s ∈ d.args, s.name ∈ d.yes ∧ d.no.contains s.name = s.live)) :
-      Signature d "edit.call requires its inputs to stay live on both exits and its outputs only on success"
+      (mask : ¬((a.live ∧ a.name ∈ d.yes) ∧ ∀ s ∈ d.args, d.no.contains s.name = s.live)) :
+      Signature d "edit.call must retain the resident on both exits and preserve the input mask on refusal"
 
 theorem worker_cause (h : editWorker n name symbol d kind = .error msg) : Signature d msg := by
   simp only [editWorker,pure_bind] at h

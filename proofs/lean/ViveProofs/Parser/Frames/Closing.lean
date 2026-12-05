@@ -48,7 +48,7 @@ theorem Interfaces.Group.close (h : Interfaces.Group commas r s xs t) : Closing 
   obtain ⟨_,_,_,right,rfl⟩ := h
   exact .brace right
 
-theorem Interfaces.Form.close (h : Interfaces.Form file priv s ds t) : Closing t := by
+theorem Interfaces.Form.close (h : Interfaces.Form scope file priv s ds t) : Closing t := by
   unfold Interfaces.Form at h
   split at h
   · obtain ⟨_,_,_,_,g,_⟩ := h

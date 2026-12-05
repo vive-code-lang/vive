@@ -54,10 +54,10 @@ private theorem gather {ts : Array Token} {f : Token → Array Token → Except 
 def cursor (path : String) (first : Nat) (ts : Array Token) : Cursor :=
   {path,tokens := (spelling first ts.back! none ts.toList.dropLast).toArray}
 
-theorem indented_eq (file text first) : indented file text first = (do
+theorem indented_eq (file text first scope) : indented file text first scope = (do
     let path := file.getD "<source>"
     let ts ← lexFrame path text first
-    let run := do Frame.Interface.parse file (← Vive.Surface.accept "private") <* Vive.Surface.expect "<eof>"
+    let run := do Frame.Interface.parse file (← Vive.Surface.accept "private") scope <* Vive.Surface.expect "<eof>"
     return (← Pass.finish run (cursor path first ts)).1) := by
   unfold indented
   dsimp only

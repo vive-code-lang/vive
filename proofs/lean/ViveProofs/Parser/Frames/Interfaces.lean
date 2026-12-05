@@ -111,20 +111,20 @@ theorem Dynamic.emitted (h : Dynamic file vis s ds t) : ds.size = 1 ∨ ds.size 
 
 def marks (private_ : Bool) := if private_ then ["private"] else []
 
-def Form (file : Option String) (private_ : Bool) (s : Cursor) (ds : Array Declaration) (t : Cursor) :=
+def Form (scope : Interface.HeaderScope) (file : Option String) (private_ : Bool) (s : Cursor) (ds : Array Declaration) (t : Cursor) :=
   match (token s).text with
-  | "interface" => Protocol file (marks private_) (advance s) ds t
+  | "interface" => Protocol scope file (marks private_) (advance s) ds t
   | "impl" => ∃ d, Implementation file (advance s) d t ∧ #[d] = ds
   | "dynamic" => Dynamic file (marks private_) (advance s) ds t
   | _ => False
 
-theorem parse_iff : Reads (Interface.parse file private_) s ds t ↔ Form file private_ s ds t := by
+theorem parse_iff : Reads (Interface.parse file private_ scope) s ds t ↔ Form scope file private_ s ds t := by
   simp [Interface.parse,and_assoc,exists_and_left]
   unfold Form
   cases private_ <;> simp only [marks,Bool.false_eq_true,↓reduceIte] <;>
     split <;> simp_all [protocol_iff,implementation_iff,dynamic_iff]
 
-theorem Form.span (h : Form file private_ s ds t) : Span s t := by
+theorem Form.span (h : Form scope file private_ s ds t) : Span s t := by
   unfold Form at h
   split at h
   · exact Span.advance.trans h.span
@@ -133,7 +133,7 @@ theorem Form.span (h : Form file private_ s ds t) : Span s t := by
   · exact Span.advance.trans h.span
   · contradiction
 
-theorem Form.nonempty (h : Form file private_ s ds t) : ds ≠ #[] := by
+theorem Form.nonempty (h : Form scope file private_ s ds t) : ds ≠ #[] := by
   unfold Form at h
   split at h
   · exact h.nonempty

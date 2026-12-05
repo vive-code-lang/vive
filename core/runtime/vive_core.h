@@ -150,6 +150,30 @@ public:
 }
 
 class slot_state : public detail::owned_state<vv_slot_state, vv_slot_state_dispose> {};
+
+/* Nested host methods must use the pointer derived from the current loan. */
+class reentrant_slot_state {
+    slot_state owner_;
+    vv_slot_state *current_ = owner_.get();
+public:
+    reentrant_slot_state() noexcept = default;
+    reentrant_slot_state(const reentrant_slot_state&) = delete;
+    reentrant_slot_state& operator=(const reentrant_slot_state&) = delete;
+    vv_slot_state *get() noexcept { return current_; }
+    const vv_slot_state *get() const noexcept { return current_; }
+    void reset() noexcept { owner_.reset(); }
+
+    template<class F> bool with_loan(vv_slot_loan *loan, F&& visit) {
+        auto *bound = vv_slot_loan_bind(loan, current_);
+        if (!bound) return false;
+        struct scope {
+            vv_slot_state *&current, *previous;
+            ~scope() { current = previous; }
+        } restore{current_, current_};
+        current_ = bound;
+        return visit();
+    }
+};
 }
 
 /* A temporary call operand stays live through the full call expression. */

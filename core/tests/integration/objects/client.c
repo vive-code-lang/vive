@@ -6,6 +6,7 @@
 #include "vive_mark.h"
 #include "vive_stamp_row.h"
 extern bool vive_chain(uint64_t, uint64_t *);
+extern bool vive_detached(uint64_t, uint64_t *);
 extern bool vive_loan_items(uint64_t, uint64_t, uint64_t, uint64_t *);
 extern bool vive_repeat_sample(uint64_t, uint64_t, uint64_t *);
 extern bool vive_resident_fields(uint64_t, uint64_t, uint64_t *);
@@ -39,6 +40,9 @@ extern bool vive_reserve(int16_t, uint64_t, int16_t *);
 
 int main(void) {
     uint64_t value;
+    assert(vive_detached(0, &value) && value == 33);
+    assert(vive_detached(1, &value) && value == 17);
+    assert(vive_detached(2, &value) && value == 17);
     assert(vive_chain(0, &value) && value == 42);
     assert(vive_chain(200000, &value) && value == 199999);
     assert(vive_loan_items(1, 1, 1, &value) && value == 110);

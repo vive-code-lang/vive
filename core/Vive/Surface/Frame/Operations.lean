@@ -129,19 +129,38 @@ private def needsDeclaration (f : Source.Formal) (n : String) : Compile Bool := 
   if f.live || n == "_" || !Identifier.valid n then return false
   return (← placeType n).isNone
 
-/-- A fresh range inherits a typed parent's element and permission.
-    Its loan originates at the parent, even when the parent is itself borrowed. -/
-def Callables.rangeType? (calls : Callables) (parent : Option String) : Option String := do
-  let ty ← parent
-  match ← calls.storageType? ty with
-  | .view .. | .slice _ => return (ty.splitOn "@").head!
-  | _ => none
+/-- A fresh destination receives the shape selected by the operation.
+    The checked operation still establishes permission and loan origin. -/
+inductive ResultShape where
+  | range | copy | item | loan | payload (tag : String)
 
-def rangeOperands? (op : String) (args : List String) : Option (String × String) := do
-  guard (op == "view.open" || op == "slice.open")
-  let [dst,src,_,_] := args | none
-  guard (Identifier.valid dst)
-  return (dst,src)
+def ResultShape.operands? (op : String) (args : List String) : Option (ResultShape × List String × String) :=
+  match op, args with
+  | "view.open", [dst,src,_,_] | "slice.open", [dst,src,_,_] => some (.range,[dst],src)
+  | "dup", [dst,src] => some (.copy,[dst],src)
+  | "slots.take", [src,_,dst] | "buffer.take", [src,dst] | "cell.take", [src,dst] => some (.item,[dst],src)
+  | "slots.borrow", [dst,src,_] | "buffer.borrow", [dst,src,_] | "cell.borrow", [dst,src] => some (.loan,[dst],src)
+  | "case", src :: tag :: dst :: rest => some (.payload tag,dst :: rest,src)
+  | _, _ => none
+
+def ResultShape.types? (shape : ResultShape) (calls : Callables) (records : RecordShapes)
+    (parent : Option String) : Option (List String) := do
+  let spelling ← parent
+  let ty ← calls.storageType? spelling
+  match shape with
+  | .range =>
+    guard (ty matches .view .. | .slice _)
+    return [(spelling.splitOn "@").head!]
+  | .copy => return [ty.referent.spelling]
+  | .item | .loan =>
+    let elem ← match ty.referent with
+      | .buf e | .slots e | .cell e => some e
+      | _ => none
+    return [(if shape matches .loan then .ref elem else elem : Core.Ty).spelling]
+  | .payload tag =>
+    let (value, shared) ← records.variant? spelling
+    let fields ← (records.fields value (some tag)).toOption
+    return fields.map fun (_,t) => records.caseType value shared t
 
 def Callables.residentType? (calls : Callables) (ty : String) : Option String := do
   match ← calls.storageType? ty with
@@ -237,10 +256,12 @@ private def singleOperation (callArgs : Compile (List String)) (worker := false)
   let invoke := worker || isolated || limit.isSome || explicit || ((← get).logical.isSome && (← hasCall (Source.Targets.name op)))
   let args ← if invoke && (← get).logical.isSome then callArgs else arguments
   if !invoke && (← get).logical.isSome then
-    if let some (dst,src) := rangeOperands? op args then
-      if (← placeType dst).isNone then
-        if let some ty := (← get).calls.rangeType? (← placeType src) then
-          discard <| bindOutput (start.toSite.token dst) ((← get).placeTypes.named.getD dst ty)
+    if let some (shape,dsts,src) := ResultShape.operands? op args then
+      let fresh := fun dst => do return Identifier.valid dst && (← placeType dst).isNone
+      if ← dsts.anyM fresh then
+        if let some types := shape.types? (← get).calls (← get).shapes (← placeType src) then
+          for (dst,ty) in dsts.zip types do
+            if ← fresh dst then discard <| bindOutput (start.toSite.token dst) ((← get).placeTypes.named.getD dst ty)
     for dst in args.take (wordResults op) do
       if Identifier.valid dst && !(← get).cursor.hasPlace dst then
         discard <| bindLocal (start.toSite.token dst) "word"

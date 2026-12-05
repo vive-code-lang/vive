@@ -140,8 +140,8 @@ def headerTypes (p : Checked) (roots : List Ty) : Result (List Ty) := do
 /-- A resident accessed through a shared pointer must have the same C++ type
     in every inline entry. Reuse the compiled worker's declaration and give
     each entry an alias. Dependencies precede their enclosing product. -/
-private def headerProduct (p : Checked) (l : Layout) (t : Ty) : Result String := do
-  let worker := {l with namePrefix := "vv_"}
+def headerProduct (p : Checked) (l : Layout) (t : Ty) : Result String := do
+  let worker := {l with namePrefix := "vv_", separate := true}
   let name := worker.ctype t
   let decl ← match t with
     | .array n elem =>
@@ -156,15 +156,15 @@ private def headerProduct (p : Checked) (l : Layout) (t : Ty) : Result String :=
       let qualifier := if record.cases.isEmpty then "" else "__extension__ "
       pure (String.intercalate "\n" ["#ifndef " ++ key, "#define " ++ key, qualifier ++ (← emitRecord p worker t), "#endif"])
     | _ => throw "expected a private product"
-  return decl ++ s!"\ntypedef {name} {l.ctype t};"
+  return if name == l.ctype t then decl else decl ++ s!"\ntypedef {name} {l.ctype t};"
 
-def Layout.emit (l : Layout) (p : Checked) : Result String := do
+def Layout.emit (l : Layout) (p : Checked) (boundary : List Ty := []) : Result String := do
   let roots := if l.imports?.isNone then [] else
     let addressed := Std.HashSet.ofList (l.types.filterMap fun
       | .ref t | .slots t | .buf t => some t
       | _ => none)
     l.types.filter fun t => (t matches .named .. | .array ..) && !l.isPublicObject t && addressed.contains t
-  let shared := Std.HashSet.ofList (← headerTypes p roots)
+  let shared := Std.HashSet.ofList (← headerTypes p (boundary ++ roots))
   let declarations ← l.types.filterMapM fun t => do
     if shared.contains t && !l.isPublicObject t && (t matches .named .. | .array ..) then
       return some (← headerProduct p l t)

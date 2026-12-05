@@ -332,7 +332,7 @@ private def replacement (eval : Expr → Option String → Read String) (site : 
   let ready ← checkpoint rhs.term.site
   consumes coords
   let first :: tail := p.steps.toList | throw "missing indexed path"
-  if first.kind == "buffer" && (!tail.isEmpty || !first.fields.isEmpty) then
+  if Surface.Frame.residentExchange first.kind (!tail.isEmpty || !first.fields.isEmpty) then
     edit site first tail p coords item target.toResidentSource
   else if first.kind == "view" then
     writeView site p item (saved.val.map Prod.snd)

@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Copy and forget are available only when the payload permits them.
+variant Option<T> = None | Some value:T derive copy forget
+
+fn option_ref<T>(option:ref<Option<T>>) -> value:ref<T>@option
+  case(option, Some, value)?
+
+fn option_take<T>(edit option:Option<T>) -> value:T
+  case(option, Some, value)?
+  option = None()
+
+fn option_put<T>(edit option:Option<T>, take value:T) ! value
+  case(option, None)?
+  option = Some(move value)

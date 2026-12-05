@@ -27,8 +27,7 @@ def opaqueDeclarations (elements : List Ty) : List String :=
   let aliases := elements.map fun e =>
     let tag := bufferLabel e
     s!"using vv_buf_{tag} = ::vive::opaque_buffer<struct vv_resident_{tag}>;"
-  ["#if defined(VIVE_CPP_SPANS) && defined(__cplusplus) && __cplusplus >= 202002L\n" ++
-   "extern \"C++\" {\n#include \"vive_borrowed.h\"\n" ++ String.intercalate "\n" aliases ++ "\n}\n#endif"]
+  [wrappedDeclarations aliases]
 
 def stateParameter (l : Layout) (hidden : Std.HashSet Ty) (ty : Ty) (i : Nat) : Parameter :=
   let cv := if ty matches .ref _ then "const " else ""

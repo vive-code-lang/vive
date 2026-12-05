@@ -162,7 +162,6 @@ fn vector_drop<T>(take vec)
 
 # Compare live elements without opening a hole or releasing either owner.
 fn vector_order_at<T> edit vec, a b edit order
-  let left right:ref<T>
   if try buffer.borrow(left, vec, a)
     if try buffer.borrow(right, vec, b)
       ref.cmp order left right
@@ -177,7 +176,6 @@ fn vector_get<T> edit vec:ref<Vector<T>> index -> item:ref<T>@vec
 
 # Copy one word while keeping every element and the vector in place.
 fn vector_read_word(vec:ref<Vector<word>>, index:word) -> value:word
-  let cell:ref<word>
   buffer.borrow cell vec index ?
   ref.word value cell
   drop(cell)

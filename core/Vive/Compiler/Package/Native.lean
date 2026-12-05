@@ -114,7 +114,7 @@ def Recipe.inlineHost? (recipe : Recipe) : Result (Option InlineHost) := do
   let l := {l with layout}
   let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol false true false
     (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
-  let unit ← l.render (wrappers := [wrapper.code])
+  let unit ← l.render (wrappers := [wrapper.code]) (boundary := wrapper.snapshots)
   let header := layout.imports?.toList.map fun b => Native.HostABI.cLinkage
     (importType b ++ s!"extern const struct {b.symbol} {b.symbol};")
   return some ⟨symbol,l.fpEnvironment,wrapper,{unit with declarations := header ++ unit.declarations},layout.imports?⟩

@@ -60,15 +60,17 @@ def editWorker (n : Names) (sourceName name : String) (d : Proc) (kind : EditOwn
     throw "edit.call requires an ordinary checked resident procedure"
   -- Preflight can refuse without running the callback. Its error mask must
   -- therefore preserve exactly the inputs, leaving the outputs vacant.
-  unless item.live && d.args.all (fun a => d.yes.contains a.name && d.no.contains a.name == a.live) do
-    throw "edit.call requires its inputs to stay live on both exits and its outputs only on success"
+  unless item.live && d.yes.contains item.name && d.args.all (fun a => d.no.contains a.name == a.live) do
+    throw "edit.call must retain the resident on both exits and preserve the input mask on refusal"
   let owner := match kind with
     | .array count => [slot n.root (.array count item.ty)]
     | .buffer => [slot n.root (.buf item.ty)]
     | .view => [slot n.root (.view true item.ty)]
     | .slots => [slot n.root (.slots item.ty)]
     | .child => [slot n.root (.buf item.ty), slot n.first .word, slot n.count .word]
-  let args := owner ++ slot n.cut .word :: extra
+  let fixed := owner ++ [slot n.cut .word]
+  let args := fixed ++ extra
+  let success := Std.HashSet.ofList d.yes
   let cur := n.root ++ "_cursor"
   let pos := n.root ++ "_position"
   let invoke := wrapperCall d sourceName (item.name :: extra.map (·.name)) (.branch "keep_yes" "keep_no")
@@ -79,7 +81,8 @@ def editWorker (n : Names) (sourceName name : String) (d : Proc) (kind : EditOwn
   let requiredReadOnly := wrapperInputs.requiredReadOnlyFor args
   let worker : Proc := {d with
     name, args, requiredReadOnly, locals := [{item with live := false}],
-    yes := args.map (·.name), no := (args.filter (·.live)).map (·.name), isPrivate := true,
+    yes := fixed.map (·.name) ++ (extra.filter fun s => success.contains s.name).map (·.name),
+    no := (args.filter (·.live)).map (·.name), isPrivate := true,
     tabulate := none, byteMap := none, valueInputs := [], stagedResults := []}
   let resident : ResidentCall := {
     target := sourceName, root := 0, window := if kind == .child then some (1,2) else none, index := owner.length

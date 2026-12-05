@@ -5,6 +5,7 @@ import Vive.Core.ByteLayout
 import Vive.Core.ByteRanges.Guards
 import Vive.Core.CLayout.Types
 import Vive.Core.Native.HostABI.State
+import Vive.Core.Native.HostABI.Snapshot
 import Vive.Core.Native.HostABI.Publication
 import Vive.Core.Native.Module
 import Vive.Core.Native.Object
@@ -77,7 +78,9 @@ private def Input.parameter (layout : Layout) (hidden : Std.HashSet Ty) : Input 
   | .host i .text => .range "const uint8_t" i true
   | .host i (.slice elem) =>
     .range ("const " ++ HostView.C.elementType layout.namePrefix elem layout.viewABI.cBinding?) i
-  | .address i e w => .pointer ((if w then "" else "const ") ++ layout.ctype e ++ " *") s!"x{i}"
+  | .address i e w =>
+    if !w && !layout.isPublicObject e then Snapshot.parameter e true s!"x{i}"
+    else .pointer ((if w then "" else "const ") ++ layout.ctype e ++ " *") s!"x{i}"
   | .object i (.view w e) => .range ((if w then "" else "const ") ++ layout.ctype e) i
   | .object i (.slice e) => .range ("const " ++ layout.ctype e) i
   | .object i ty =>
@@ -89,7 +92,9 @@ private def Lane.parameter (layout : Layout) (lane : Lane) : Parameter :=
   match lane.carrier with
   | .slice elem => .wrapped "vv_slice *" s!"::vive::borrowed::slice<{layout.ctype elem}>" lane.name
   | .ref elem => .pointer s!"const {layout.ctype elem} **" lane.name
-  | ty => .pointer (layout.ctype ty ++ " *") lane.name
+  | ty =>
+    if layout.isPublicObject ty then .pointer (layout.ctype ty ++ " *") lane.name
+    else Snapshot.parameter ty false lane.name
 
 structure ValueSignature where
   inputs : List Input
@@ -317,6 +322,7 @@ def Interface.header (i : Interface) : Option String :=
 structure Wrapper extends Interface where
   code : String
   inlineBorrowed : String := ""
+  snapshots : List Ty := []
 
 private def resultTypeStart (symbol : String) : String :=
   let guard := "VV_RESULT_TYPE_" ++ symbol
@@ -406,6 +412,7 @@ def workerCall (m : Module) (name : String) (formals : List (Slot × Nat))
   let values := m.inputs.getD name []
   let slots := formals.map fun (s, i) =>
     if isState s.ty then stateArgument s.ty i (values.contains i)
+    else if (Snapshot.type? m.layout s).isSome then Snapshot.argument i s.live (values.contains i)
     else
       let place := if prepared && s.live && hasDescriptor s.ty then s!"frame->x{i}" else s!"x{i}"
       if Object.edited s || values.contains i then place else "&" ++ place
@@ -440,7 +447,9 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let opaqueElems := residents.eraseDups.filter (!exposedElement module.graph.records ·)
   let hidden := Std.HashSet.ofList (opaqueElems.map Ty.buf)
   let exposed := if hidden.isEmpty then args else args.filter fun (s,_) => !hidden.contains s.ty.referent
-  let (objects,rustObjects) ← Object.declarations module.graph layout exposed
+  let snaps := (exposed.filterMap fun (s,_) => Snapshot.type? layout s).eraseDups
+  let snapshotStates := String.join (snaps.map (Snapshot.state layout))
+  let (objects,rustObjects) ← Snapshot.objects module.graph layout byValue snaps exposed
   let objects := objects ++ opaqueDeclarations opaqueElems
   let inputs := args.filterMap fun (s,i) => hostInput? s i
   let views := args.filter fun (s,_) =>
@@ -459,7 +468,8 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let invocation := workerCall module entry.name args banks form.prepared
   let state := stateBinding layout states (module.inputs.getD entry.name []) mayFault part
   let status := Publication.Status.of mayFault (!state.retire.isEmpty)
-  let locals := (vacantParams args).map fun (s,i) => "  " ++ layout.ctype s.ty ++ " x" ++ toString i ++ ";"
+  let values := module.inputs.getD entry.name []
+  let locals := args.flatMap fun (s,i) => Snapshot.localArg layout s i (values.contains i)
   let ret := publication.resultType.getD "bool"
   let results := publication.pointers.map (·.name)
   let minimum := if module.fixedReads then LoadRuns.entryMinimum? proc else none
@@ -476,6 +486,8 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let finish := publication.finish status invocation protectCancellation banked (state.retire ++ dispose)
   let checksBySlot ← args.mapM fun (s,i) => do
     if isState s.ty then return []
+    if s.live then
+      if let some t := Snapshot.type? layout s then return Snapshot.inputChecks module.graph t i failure
     let checks ← Object.inputChecks module.graph s i failure
     if form.prepared && !checks.isEmpty then
       if let .slice elem := s.ty then
@@ -500,14 +512,14 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
         let used := Std.HashSet.ofList <| (args.zip checksBySlot).filterMap fun ((s,i),checks) =>
           if isState s.ty || !checks.isEmpty then some s!"x{i}" else none
         let run := live ++ b.load used.contains ++ admit ++ state.prepare
-        b.storage ++ "\nextern " ++ b.executeSignature ++ ";\n" ++ bind ++ b.runSignature ++
+        snapshotStates ++ b.storage ++ "\nextern " ++ b.executeSignature ++ ";\n" ++ bind ++ b.runSignature ++
           " {\n" ++ String.intercalate "\n" run ++ "\n" ++ b.forward
       else
         let head := if execute then definition entry false b.executeSignature
                     else bind ++ definition entry false b.runSignature
         let run := (if execute then b.load else live ++ b.load ++ admit) ++ binding ++ locals
-        b.storage ++ "\n" ++ head ++ " {\n" ++ String.intercalate "\n" run ++ "\n" ++ finish
-    return {code, signature := if execute then b.executeSignature else b.runSignature,
+        snapshotStates ++ b.storage ++ "\n" ++ head ++ " {\n" ++ String.intercalate "\n" run ++ "\n" ++ finish
+    return {code, snapshots := snaps, signature := if execute then b.executeSignature else b.runSignature,
             typedHeader := if execute then none else some b.header, emitHeader := !execute}
   let ranges := match site with
     | none => guardHostRanges layout views results (publication.lanes.all (·.carrier == .word))
@@ -516,7 +528,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
         module.fixedReads minimum failure)
   let guards := values ++ ranges ++ refinements
   let data := site.elim "" fun p => p.storage symbol false ++ "\n"
-  let code := data ++ typeDecl ++ definition entry embedded signature ++ " {\n" ++
+  let code := snapshotStates ++ data ++ typeDecl ++ definition entry embedded signature ++ " {\n" ++
     String.intercalate "\n" (guards ++ binding ++ descriptors ++ locals) ++ "\n" ++ finish
   let needsHostTypes := !states.isEmpty || outputs.any (·.1.ty.isLoan) || inputs.any fun i => i matches .host .. | .object _ (.slice .bytes)
   let typedHeader := if let some p := site then some (p.header symbol signature)
@@ -531,7 +543,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let adapter := if abi.any (· matches .range .. | .wrapped ..) then borrowed symbol ret abi embedded form else ""
   let typedHeader := if embedded || adapter.isEmpty then typedHeader
     else some (typedHeader.getD (resultIncludes ++ cLinkage (signature ++ ";")) ++ adapter)
-  return { code, signature, typedHeader, emitHeader := !embedded, inlineBorrowed := if embedded then adapter else "",
+  return { code, signature, typedHeader, snapshots := snaps, emitHeader := !embedded, inlineBorrowed := if embedded then adapter else "",
            valueSignature := if byValue && !embedded then
              some ⟨inputs, publication.fields.map (fun l => (l.name, Object.rustType l.carrier)), rustObjects⟩ else none }
 

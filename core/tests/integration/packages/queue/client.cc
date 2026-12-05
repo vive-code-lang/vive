@@ -9,22 +9,24 @@
 bool length_elsewhere(vv_slot_state *queue, uint64_t *value);
 
 static void check_visit(decltype(&vive_visit_queue) visit) {
-    vive::slot_state queue, peer;
-    struct Handles { vv_slot_state *queue, *peer; } handles{queue.get(), peer.get()};
+    vive::reentrant_slot_state queue;
+    vive::slot_state peer;
+    struct Handles { vive::reentrant_slot_state &queue; vv_slot_state *peer; } handles{queue, peer.get()};
     const vv_obj_Visits_vtable table{[](const void *context, vv_slot_loan *a, vv_slot_loan *b, uint64_t mode) {
         const auto &h = *static_cast<const Handles *>(context);
         assert(!vv_slot_loan_bind(a, h.peer));
-        auto *q = vv_slot_loan_bind(a, h.queue);
         auto *p = vv_slot_loan_bind(b, h.peer);
-        assert(q == h.queue && p == h.peer);
-        uint64_t value;
-        if (mode == 2) {
-            assert(!vive_length_if(q, 2, &value));
-            return true; // A provider cannot turn a nested fault into success.
-        }
-        assert(vive_queue(q, 1, mode, &value));
-        assert(vive_queue(p, 1, mode, &value));
-        return mode == 0;
+        assert(p == h.peer);
+        return h.queue.with_loan(a, [&] {
+            uint64_t value;
+            if (mode == 2) {
+                assert(!vive_length_if(h.queue.get(), 2, &value));
+                return true; // A provider cannot turn a nested fault into success.
+            }
+            assert(vive_queue(h.queue.get(), 1, mode, &value));
+            assert(vive_queue(p, 1, mode, &value));
+            return mode == 0;
+        });
     }};
     const vv_obj_Visits visitor{&handles, &table};
     uint64_t out = 99;
@@ -168,6 +170,10 @@ static void check_image() {
 
     vive::slot_state store;
     assert(v::vive_save_image(store.get(), image) && image.size() == 0);
+    uint32_t previous;
+    assert(vive_recolor(store.get(), 0, 61, &previous) && previous == 0);
+    assert(!vive_recolor(store.get(), 3, 5, &previous) && previous == 0);
+    assert(vive_recolor(store.get(), 0, 7, &previous) && previous == 61);
     assert(!v::vive_save_image(store.get(), pixels));
     assert(std::as_const(pixels).span()[0] == 19);
     pixels.reset();
@@ -212,6 +218,25 @@ static void check_jobs() {
     const vv_obj_Range *range;
     assert(v::call_bound(read, v::watch(queue), 35, &range) && range->field_last == 34);
     assert(!v::call_bound(read, v::watch(jobs), 35, &range));
+
+    vv_val_Payload body;
+    uint64_t key, tick = 91;
+    assert(!v::vive_deadline(body, &tick) && tick == 91);
+    assert(v::vive_put_mark(jobs, 6, vv_obj_Stamp{{0}, {24}}));
+    assert(v::vive_pop_job(jobs, &key, body) && key == 6);
+    auto saved = body;
+    vive::bound_call<&vive_pop_job> pop;
+    assert(!v::call_bound(pop, v::watch(jobs), &key, v::watch(body)));
+    assert(v::vive_deadline(body, &tick) && tick == 24);
+    assert(v::vive_put_range(jobs, 7, vv_obj_Range{{30}, {45}}));
+    assert(v::call_bound(pop, v::watch(jobs), &key, v::watch(body)) && key == 7);
+    jobs.reset();
+    assert(v::vive_deadline(body, &tick) && tick == 45);
+    assert(v::vive_deadline(saved, &tick) && tick == 24);
+    vv_snapshot_Payload invalid{};
+    invalid.ready = 1;
+    invalid.value.tag = 2;
+    assert(!vive_deadline(&invalid, &tick) && tick == 24);
 }
 
 int main(int argc, char **) {

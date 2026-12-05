@@ -86,7 +86,7 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
   let inlineRoot : Option Native.InlineRoot :=
     if entry.fuseResultAdapter || inlineRequested then some ⟨proc, false⟩
     else if !embedded && binding.isNone then some ⟨proc, true⟩ else none
-  let workers ← entry.lowering.render inlineRoot tables prepared [entry.wrapper.code]
+  let workers ← entry.lowering.render inlineRoot tables prepared [entry.wrapper.code] entry.wrapper.snapshots
   let foreigns := if embedded then [] else entry.providers.map fun (name, shape) => Native.foreignPrototype name shape
   let unit := {workers with declarations := entry.includes ++ workers.declarations ++ foreigns}
   let providerObjects ← Native.Object.providerObjects entry.lowering.graph entry.lowering.layout entry.providers

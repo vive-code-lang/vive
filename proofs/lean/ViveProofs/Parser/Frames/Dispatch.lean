@@ -62,7 +62,7 @@ theorem Selected.span (h : Selected file vis b s x t) : Span s t := by
 def isInterface (s : Cursor) := (token s).text ∈ ["interface","impl","dynamic"]
 
 inductive Group (file : Option String) (vis : String) (mobile : Bool) (s : Cursor) : List Entry → Cursor → Prop
-  | interface_ (kw : isInterface s) (read : Interfaces.Form file (vis == "private") s ds t) :
+  | interface_ (kw : isInterface s) (read : Interfaces.Form {} file (vis == "private") s ds t) :
       Group file vis mobile s (ds.toList.map fun d => {declaration := d}) t
   | single (other : ¬isInterface s) (read : Selected file vis mobile s x t) :
       Group file vis mobile s [x] t

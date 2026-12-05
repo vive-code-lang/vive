@@ -135,7 +135,7 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) :
 def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     Except String (Scope × Array Declaration) := do
   let ds ← if Frame.Interface.starts (({} : Cursor).row text).slice then
-      Frame.Interface.indented ctx.file text first
+      Frame.Interface.indented ctx.file text first ⟨s.signatures, s.defaults⟩
     else pure #[← indentedProduct ctx.file text first]
   let ds := ds.map ctx.types.declaration
   let mut calls := s.calls

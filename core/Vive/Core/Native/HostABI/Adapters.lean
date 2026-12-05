@@ -3,6 +3,10 @@ import Vive.Core.Native.CSignatures
 
 namespace Vive.Core.Native.HostABI
 
+def wrappedDeclarations (aliases : List String) : String :=
+  "#if defined(VIVE_CPP_SPANS) && defined(__cplusplus) && __cplusplus >= 202002L\n" ++
+   "extern \"C++\" {\n#include \"vive_borrowed.h\"\n" ++ String.intercalate "\n" aliases ++ "\n}\n#endif"
+
 /-- The C prototype and its optional C++ adapter share the same ordered
     parameters. A range is a pointer and a count in units of its element. -/
 inductive Parameter where

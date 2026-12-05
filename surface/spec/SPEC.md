@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.387 / contract 400.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `f5b4ff23518a53cabcfa28d699de209bf258ccca`.
+> **Paired edition 0.1-draft.388 / contract 401.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `f5b4ff23518a53cabcfa28d699de209bf258ccca`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -145,6 +145,11 @@ A physical module can define an indented logical procedure using `fn`. A paramet
 A `?place:Type` parameter reserves a vacant position anywhere in the caller’s frame. Its inclusion in each exit determines whether that exit publishes a value. A reserved place omitted from both exits provides scratch storage. The list after `!` names outputs or consumed inputs that must be live on refusal. A typed place after `!` introduces a fresh failure-only output. For example, B-tree entry returns an occupied handle and its value on success, and a vacant handle on refusal.
 
 A lexical `signature name(...)` shares an interface among `fn name: signature` declarations in the same physical module. Ordinary Core callers and package exports use the resulting physical signature directly.
+
+An indented interface method resolves signatures and place defaults
+in the same scope as a function. Its first expanded input must still
+be `Self` or `ref<Self>`. This lets several methods share the
+receiver and the stores they edit.
 
 In a parenthesized input list, `..Name` inserts the inputs of an earlier signature in the same file. Each reference occupies a whole comma-separated group. The signature must have at least one input and no type parameters, placement hint, frame states, vacant places or exit clauses. Each place keeps its name, mode and written type. Omitted types use the surrounding `places` declarations as in whole-signature substitution. Duplicate names are rejected. The caller ABI and both exits are those of the expanded declaration.
 
@@ -397,7 +402,18 @@ A logical buffer element supports the same field paths through a checked callbac
 
 A call can edit one resident per store. For example, `insert(edit store[i].values, edit store[i].edits, item)?` selects two fields of one resident. `pair(edit a[i].left, edit b[j].right)?` selects a field from each of two stores. Arguments evaluate from left to right. The first selection of each store captures its index. A single selection may compute the index. Repeated selections of that store MUST use the same index name or equal integer literals. The ordinary rules for conflicting accesses still apply.
 
-After evaluating the arguments, private workers open the residents in order of first selection with [`edit.call`](../../core/spec/SPEC.md#editing-and-forwarding-a-mutable-child). A failed selection restores the earlier residents without calling the callee. Once the callee runs, each resident retains its edits on either ordinary exit. Each live input must remain live on both ordinary exits. Fresh outputs are available only on success.
+After evaluating the arguments, private workers open the residents in order of first selection with [`edit.call`](../../core/spec/SPEC.md#editing-and-forwarding-a-mutable-child). A failed selection restores the earlier residents without calling the callee. Once the callee runs, each resident retains its edits on either ordinary exit. Other inputs may be taken on success if refusal returns them. Fresh outputs are available only on success.
+
+A subscript on `slots<T>` selects an occupied index. Borrow its item
+or a field with `&jobs[i].body`, or update a field with
+`jobs[i].count += 1`. An inner subscript can select a fixed array
+or a buffer, as in `images[i].pixels[j]`. A vacant or out-of-range
+index refuses.
+In a logical body, `dup`, `case` and the storage `take` and `borrow`
+operations can introduce fresh local destinations. Their types come
+from the source value, the visible case fields or the element type.
+Existing destinations keep their types. The usual permission, loan
+and occupancy rules apply on each exit.
 
 A storage place exposes its element count as `.len`. Growable buffers and sparse slots also expose `.capacity` in elements. The receiver's checked type chooses the operation. A type alias such as `type Backing<T> = slots<T>` therefore has both properties. A record with fields named `len` or `capacity` reads its declared fields. After moving `b.left.spare`, the disjoint fields `b.left.len` and `b.left.capacity` remain available. A mutable slice child reports its own window length. The same property expression applies to a borrowed buffer or sparse store and to a store opened from a record. A nested selection such as `drain.entries.cells.len` measures the resident store. An expression such as `&entry.state.key` borrows the original key. Inside `with edit`, a nested path starts at the opened field. Core checks visibility and loan origin for the entire path.
 

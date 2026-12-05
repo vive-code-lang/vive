@@ -8,7 +8,7 @@ namespace Vive.Surface.Frame.Interface
 
 /-- Line modules share the braced declaration grammar. Indentation supplies
     the opening delimiter and line ends separate members. -/
-def indented (file : Option String) (source : String) (first : Nat) :
+def indented (file : Option String) (source : String) (first : Nat) (scope : HeaderScope) :
     Except String (Array Source.Declaration) := do
   let path := file.getD "<source>"
   let ts ← lexFrame path source first
@@ -20,7 +20,7 @@ def indented (file : Option String) (source : String) (first : Nat) :
     tokens := tokens.push t
   if tokens.back?.any (·.line == first) then tokens := tokens.push (ts.back!.toSite.token "{")
   tokens := (tokens.push (ts.back!.toSite.token "}")).push ts.back!
-  let run := do parse file (← Surface.accept "private") <* Surface.expect "<eof>"
+  let run := do parse file (← Surface.accept "private") scope <* Surface.expect "<eof>"
   return (← Pass.finish run {path,tokens}).1
 
 structure Contract where

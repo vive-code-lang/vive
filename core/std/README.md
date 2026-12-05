@@ -56,6 +56,7 @@ This example requests maps, formatting, OS operations, and synchronization. The 
 | Choose a storage layout | [Fixed integers and ranges](../tests/integration/integers/README.md), [arrays and boxes](../tests/integration/objects/README.md), [object views](../tests/integration/object_views/README.md), [allocators](../tests/integration/allocators/README.md) |
 | Use files, TCP, clocks, arguments, or processes | [Host operations](os.md) |
 | Store or replace a move-only item by index | [Persistent state and host owners](../design/packages.md#retain-a-host-owner), [slot_state](slot_state.vive) |
+| Borrow or temporarily take one field while its row stays in the table | [Option](option.vive), [example with refusal and restoration](../tests/integration/objects/storage.vive) |
 | Join tasks or share data across threads | [Tasks, cancellation, shared owners, and atomics](sync.md) |
 | Exchange messages, publish a value, or settle a transaction | [Resource protocols](resource.md), [runnable clients](../examples/README.md#resource-libraries) |
 

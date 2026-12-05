@@ -53,6 +53,12 @@ struct bound_access {
 }
 
 namespace vive {
+// A fresh output is independent of its source and usable after success.
+template<class State> class snapshot {
+  State state_{};
+  friend struct borrowed::detail::handle_access;
+};
+
 template<class T> class opaque_buffer {
   detail::owned_state<vv_buffer_state, vv_buffer_state_dispose> owner_;
   friend struct borrowed::detail::handle_access;
@@ -107,6 +113,8 @@ namespace detail {
 
 // Keep the real descriptor address for overlap checks and bound calls.
 struct handle_access {
+  template<class T> static auto address(snapshot<T>& x) noexcept { return &x.state_; }
+  template<class T> static auto address(const snapshot<T>& x) noexcept { return &x.state_; }
   template<class T> static auto address(slice<T>& x) noexcept { return &x.value_; }
   template<class T> static auto address(opaque_buffer<T>& x) noexcept { return x.owner_.get(); }
   template<class T> static auto address(const opaque_buffer<T>& x) noexcept { return x.owner_.get(); }

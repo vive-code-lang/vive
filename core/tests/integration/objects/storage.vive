@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../../../std/box.vive
+import ../../../std/option.vive
 import ../../../std/owned_hash_map.vive
 places: word
 
@@ -18,7 +19,6 @@ fn chain(n) -> head
     head = 42
   else
     view = &rest
-    let x:ref<word>, next:ref<Box<Chain>>
     case(view, Link, x, next)?
     dup head x
   drop rest
@@ -288,6 +288,38 @@ fn resident_fields(index value:word) -> result:word
   refused:
   drop row
   fail
+
+# Other jobs can advance while a reader holds one job's detached owner.
+private record Job count:word body:Option<buffer<u8>>
+
+private fn resume(edit jobs:slots<Job>, i, take text:buffer<u8>) ! text
+  option_put(edit jobs[i].body, move text)?
+
+private fn visit_job(edit jobs:slots<Job>, i) -> room
+  text := option_take(edit jobs[0].body)?
+  on fail drop(text)
+  view := &text
+  slots.reserve jobs 32 ?
+  jobs[0].count += 1
+  size := view.capacity
+  if try invoke resume(jobs, i, text) return size
+  resume(edit jobs, 0, move text)?
+  return 0
+
+fn detached(i) -> n
+  let jobs:slots<Job>, text:buffer<u8>
+  slots.init jobs 2 ?
+  on fail drop(jobs)
+  for id in 0..2
+    buffer.init text 16 ?
+    let job:Job = Job(id, Some(move text))
+    on fail drop(job)
+    slots.put jobs id job ?
+  room := visit_job(edit jobs, i)?
+  old := option_ref(&jobs[0].body)?
+  size := old.capacity + room + jobs[0].count
+  drop jobs
+  return size
 
 private record Sample index:word value:f32 derive copy forget
 

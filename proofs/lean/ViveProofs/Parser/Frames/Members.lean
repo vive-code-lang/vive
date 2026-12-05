@@ -66,13 +66,13 @@ theorem Group.span (h : Group commas r s xs t) (move : ∀ {u x v}, r u x v → 
 
 def inHeader (t _ : Token) := ![";","}","<eof>"].contains t.text
 
-def Method (file : Option String) (s : Cursor) (d : Declaration) (t : Cursor) :=
+def Method (scope : Interface.HeaderScope) (file : Option String) (s : Cursor) (d : Declaration) (t : Cursor) :=
   (token s).text = "fn" ∧ ∃ tail : Array Token, TokenPrefix inHeader (advance s) tail.toList t ∧
-    ∃ h, Headers.Tokens t.path file (#[token s] ++ tail.push ((token t).toSite.token "<eof>")) {} {} "" h ∧
+    ∃ h, Headers.Tokens t.path file (#[token s] ++ tail.push ((token t).toSite.token "<eof>")) scope.signatures scope.defaults "" h ∧
       Vive.Identifier.valid h.declaration.procedure.get!.name ∧ h.expression.isEmpty ∧
       h.inputs.head?.any (fun x => ["Self","ref<Self>"].contains x.ty) ∧ h.declaration = d
 
-theorem method_iff : Reads (Interface.memberHeader file) s d t ↔ Method file s d t := by
+theorem method_iff : Reads (Interface.memberHeader scope file) s d t ↔ Method scope file s d t := by
   unfold Method inHeader
   simp [Interface.memberHeader,Headers.parseTokens_iff,takePrefix_iff,lift_iff,reads_ite,and_assoc,exists_and_left]
   intro _
@@ -82,22 +82,22 @@ theorem method_iff : Reads (Interface.memberHeader file) s d t ↔ Method file s
   · rintro ⟨_,src,_,h,n,no,ty,rfl⟩
     exact ⟨_,_,src,_,h,n,no,ty,rfl,rfl⟩
 
-theorem Method.span (h : Method file s d t) : Span s t := by
+theorem Method.span (h : Method scope file s d t) : Span s t := by
   obtain ⟨_,_,pre,_⟩ := h
   exact Span.advance.trans pre.span
 
-theorem Method.checked (read : Method file s d t) :
+theorem Method.checked (read : Method scope file s d t) :
     ∃ q, d.procedure = some q ∧ Vive.Identifier.valid q.name ∧ d.header.file = file := by
   obtain ⟨_,_,_,_,parsed,valid,_,_,rfl⟩ := read
   obtain ⟨_,present,location⟩ := parsed.procedure
   exact ⟨_,present,by simpa [present] using valid,location⟩
 
-inductive Member (file : Option String) (s : Cursor) : Interface.Member → Cursor → Prop
+inductive Member (scope : Interface.HeaderScope) (file : Option String) (s : Cursor) : Interface.Member → Cursor → Prop
   | associated (kw : (token s).text = "type") (id : Declarations.Name (advance s) n t) :
-      Member file s (.inl n.text) t
-  | method (head : Method file s d t) : Member file s (.inr d) t
+      Member scope file s (.inl n.text) t
+  | method (head : Method scope file s d t) : Member scope file s (.inr d) t
 
-theorem member_iff : Reads (Interface.member file) s x t ↔ Member file s x t := by
+theorem member_iff : Reads (Interface.member scope file) s x t ↔ Member scope file s x t := by
   rw [Interface.member,accept_bind]
   simp only [Bool.false_eq_true,↓reduceIte,pure_bind,reads_bind,name_iff,method_iff,reads_pure,and_assoc]
   constructor
@@ -109,19 +109,19 @@ theorem member_iff : Reads (Interface.member file) s x t ↔ Member file s x t :
     | associated kw id => exact .inl ⟨kw,_,_,id,rfl,rfl⟩
     | method m => exact .inr ⟨by simp [m.1],_,_,m,rfl,rfl⟩
 
-theorem Member.span (h : Member file s x t) : Span s t := by
+theorem Member.span (h : Member scope file s x t) : Span s t := by
   cases h with
   | associated _ id => exact Span.advance.trans id.span
   | method m => exact m.span
 
 def siblings (rows : List Interface.Member) := (Interface.methods rows).map (·.procedure.get!.name)
 
-def Protocol (file : Option String) (vis : List String) (s : Cursor) (ds : Array Declaration) (t : Cursor) :=
-  ∃ n u, Declarations.Name s n u ∧ ∃ rows, Group false (Member file) u rows t ∧
+def Protocol (scope : Interface.HeaderScope) (file : Option String) (vis : List String) (s : Cursor) (ds : Array Declaration) (t : Cursor) :=
+  ∃ n u, Declarations.Name s n u ∧ ∃ rows, Group false (Member scope file) u rows t ∧
     siblings rows.toList ≠ [] ∧ (Interface.associated rows.toList ++ siblings rows.toList).Nodup ∧
     ds.toList = (Interface.methods rows.toList).map (Interface.method vis n.text (Interface.associated rows.toList) (siblings rows.toList))
 
-theorem protocol_iff : Reads (Interface.protocol file vis) s ds t ↔ Protocol file vis s ds t := by
+theorem protocol_iff : Reads (Interface.protocol scope file vis) s ds t ↔ Protocol scope file vis s ds t := by
   simp only [Interface.protocol,reads_bind,name_iff,braced_iff member_iff]
   simp [Protocol,siblings,reads_ite,CoreSyntax.allDistinct_iff,and_assoc,exists_and_left]
   constructor
@@ -130,11 +130,11 @@ theorem protocol_iff : Reads (Interface.protocol file vis) s ds t ↔ Protocol f
   · rintro ⟨_,_,n,_,rows,has,unique,values⟩
     exact ⟨_,_,n,_,_,rows,has,unique,Array.toList_inj.mp values.symm,rfl⟩
 
-theorem Protocol.span (h : Protocol file vis s ds t) : Span s t := by
+theorem Protocol.span (h : Protocol scope file vis s ds t) : Span s t := by
   obtain ⟨_,_,id,_,rows,_⟩ := h
   exact id.span.trans (rows.span (fun x => x.span))
 
-theorem Protocol.nonempty (h : Protocol file vis s ds t) : ds ≠ #[] := by
+theorem Protocol.nonempty (h : Protocol scope file vis s ds t) : ds ≠ #[] := by
   obtain ⟨_,_,_,rows,_,inh,_,eq⟩ := h
   rintro rfl
   have none : Interface.methods rows.toList = [] := by simpa using eq.symm

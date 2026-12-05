@@ -240,8 +240,8 @@ private def Callee.resident (callee : Callee) (given : List Input) (dest : Optio
       return (key,← liftM (args.scope.shapes.project element p.selectors.flatten))
     let frame ← prepare callee.signature args.row dest expected declared hints
     let c := frame.signature
-    unless c.logical && c.failureResults.isEmpty && c.successResults.all (!·.live) &&
-        c.inputs.all (fun f => c.mode f != .take && ((paths.lookup f.name).isNone || c.mode f == .edit)) &&
+    unless c.retainsOnRefusal &&
+        c.inputs.all (fun f => (paths.lookup f.name).isNone || c.mode f == .edit) &&
         !ctx.localCalls.contains callee.target.text do throw "unsupported resident call frame"
     let mut key := "resident"
     for _ in c.frame.formals do

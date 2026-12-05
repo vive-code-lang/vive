@@ -120,12 +120,43 @@ Vive evaluates the index once, at the first indexed edit. If several
 arguments select fields, repeat the same index name or integer literal.
 The [storage example](../core/tests/integration/objects/storage.vive)
 shows how the caller recovers both edits even when the function refuses.
+
+Use [`Option<T>`](../core/std/option.vive) when one field must leave
+the store for a while. For example, a job can hold an optional buffer.
+
+```vive
+text := option_take(edit jobs[i].body)?
+on fail drop(text)
+slots.reserve jobs more ?
+jobs[i].count += 1
+option_put(edit jobs[i].body, move text)?
+```
+
+The buffer keeps its allocation while the table grows. The other
+fields stay in the table. A missing row or an occupied destination
+refuses the put and leaves `text` with the caller. Here the failure
+handler drops it. Use `option_ref(&jobs[i].body)?` for a short read
+while the store stays put.
+
+For a fresh local, `slots.borrow row jobs i ?` infers the reference
+type. Likewise, `buffer.take jobs job ?` infers the element type,
+`dup item source` copies a copyable referent, and
+`if try case(item, Some, value)` infers the selected payload.
+For a single access, you can often skip the intermediate binding.
+The [image example](../core/tests/integration/packages/queue/image.vive)
+reads and updates `store[0].pixels[i]` in place.
+
 In `vive coverage`, `sourceResidentEdit` checks the generated resident
 adapter. For a supported indexed call, `sourceFramed` also checks the
 saved index, the ordered field arguments, the selected procedure and
 both exits against the written call. It handles one subscript per
 edited argument and requires the surrounding expressions and all
 reached procedures to have independent readings.
+
+A [named signature](spec/SPEC.md#physical-frame-procedures) can give
+ordinary functions and interface methods the same inputs.
+For example, declare `signature Queues(edit left right:slots<Job>)`
+and use `fn visit(self:ref<Self>, ..Queues)` in an interface.
 
 To see the available call forms and live places in a file you're editing, [ask for its signature](BUILDING.md#inspect-a-call). Consult the [procedure reference](spec/SPEC.md#physical-frame-procedures) when writing a logical header, a physical `proc` or a call across those forms.
 

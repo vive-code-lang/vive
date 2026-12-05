@@ -122,6 +122,21 @@ def successResults (c : Callable) := c.results true
 
 def failureResults (c : Callable) := c.results false
 
+/-- Index selection can refuse before the call. Its refusal frame
+    must therefore match the callee's, including any returned owners. -/
+def retainsOnRefusal (c : Callable) : Bool :=
+  c.frame.logical.any fun m =>
+    if m.consumed.isEmpty then m.failure.isEmpty else
+      let restored := Std.HashSet.ofList m.failure
+      m.consumed.length == restored.size && m.consumed.all restored.contains
+
+def editorExit (c : Callable) (inputs : List Source.Formal) : Source.Exit :=
+  let logical := c.frame.logical.get!
+  if logical.consumed.isEmpty then ⟨true,logical.success⟩ else
+    let moved := Std.HashSet.ofList logical.consumed
+    let kept := inputs.filterMap fun f => if f.live && !moved.contains f.name then some f.name else none
+    ⟨false,kept ++ logical.success⟩
+
 def specialize (c : Callable) (args : List String) : Except String Callable := do
   unless args.length == c.typeParams.length do throw "wrong number of call type arguments"
   let bindings := c.typeParams.zip args

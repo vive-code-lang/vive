@@ -473,7 +473,7 @@ private partial def indexedPath? (e : Expr) : Compile (Option IndexedPath) := do
       pure path
   let shapes := (← get).shapes
   let some (kind,elem) := shapes.indexed? path.ty | return none
-  unless path.steps.isEmpty || kind == "array" do return none
+  unless path.steps.isEmpty || kind == "array" || kind == "buffer" do return none
   let some ty ← liftM (shapes.residentField? elem fields) | return none
   return some {path with steps := path.steps.push ⟨index,kind,elem,fields⟩,ty}
 
@@ -508,7 +508,7 @@ private def elementRead? (kind elem : String) : Option String :=
 private def borrowIndexed (site : Site) (kind elem root idx : String)
     (dest : Option String := none) : Compile String := do
   let cell ← match dest with | some dst => pure dst | none => freshSlot ("ref<" ++ elem ++ ">")
-  emit site [if kind == "buffer" then "buffer.borrow" else kind ++ ".get",cell,root,idx,"?"]
+  emit site [residentBorrow kind,cell,root,idx,"?"]
   return cell
 
 /-- Follow addressed elements once. A snapshot releases the loans in reverse
@@ -556,7 +556,7 @@ private def tableKind? (t : Token) : Compile (Option TableKind) := do
 private def borrowedPath? (t : Token) (e : Expr) : Compile (Option IndexedPath) := do
   let some path ← indexedPath? e | return none
   if path.steps[0]?.any (fun s => (elementRead? s.kind s.elem).isSome) then
-    problem t "expected an addressable element of an array, buffer or slice"
+    problem t "expected an addressable resident"
   return some path
 
 partial def bindingType (e : Expr) : Compile String := do
@@ -705,9 +705,8 @@ private def Resident.select (previous : Array Resident) (eval : Expr → Compile
 private def Resident.invoke (rs : Array Resident) (t : Token) (callee : Callable)
     (actuals : List String) : Compile Unit := do
   let formals := callee.frame.formals
-  if !callee.logical || formals.any (fun f => callee.mode f == .take) ||
-      !callee.failureResults.isEmpty || (← get).localCalls.contains t.text then
-    problem t "indexed edits require a logical procedure with retained inputs and success-only results"
+  if !callee.retainsOnRefusal || (← get).localCalls.contains t.text then
+    problem t "indexed edits require a logical procedure that retains all inputs and adds no outputs on refusal"
   let mut rows := []
   let mut row := "resident"
   for r in rs do
@@ -726,7 +725,7 @@ private def Resident.invoke (rs : Array Resident) (t : Token) (callee : Callable
   for (n,r) in rows, i in [:rs.size] do
     let sig : Source.Signature :=
       {entry := inputs.map Source.Field.slot,
-       ok := ⟨true,callee.successResults.map (·.name)⟩,err := ⟨true,[]⟩}
+       ok := callee.editorExit inputs,err := ⟨true,[]⟩}
     let identity := String.intercalate "\n" (action.words ++ inputs.map (fun f => f.type.getD "word"))
     let suffix := "call_" ++ toString (← get).helpers.size
     let worker ← internWorker "exchange" suffix (identity := identity) fun name parent => do
@@ -1542,7 +1541,7 @@ private def exchangePath (site : Site) (root target : String) (steps : Array Ind
 private def storeResident (t : Token) (root : String) (path : IndexedPath)
     (indices : Array String) (value : String) : Compile Bool := do
   let some first := path.steps[0]? | return false
-  unless first.kind == "buffer" && (!first.fields.isEmpty || path.steps.size > 1) do return false
+  unless residentExchange first.kind (!first.fields.isEmpty || path.steps.size > 1) do return false
   let parts := path.steps.toList.map fun step => String.intercalate "." step.fields
   let suffix := String.intercalate "_" ((first.elem :: parts).map Identifier.component)
   let worker ← internWorker "exchange" suffix fun name parent => do

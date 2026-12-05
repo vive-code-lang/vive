@@ -82,11 +82,13 @@ private def invoke (site : Site) (op : Operation) (target : String) (edge : Cont
   modify fun s => {s with program := {s.program with windows := s.program.windows.push plan}}
 
 private def parts (op : String) (args : List String) : Read (List String) := do
-  if let some (dst,src) := Vive.Surface.Frame.rangeOperands? op args then
+  if let some (shape,dsts,src) := Vive.Surface.Frame.ResultShape.operands? op args then
     let c ← read
-    if c.source.body.logical.isSome && (← typeOf dst).isNone then
-      if let some ty := c.calls.rangeType? (← typeOf src) then
-        discard <| inferOutput dst (c.source.defaults.named.getD dst ty)
+    if c.source.body.logical.isSome then
+      if let some types := shape.types? c.calls c.source.environment.shapes (← typeOf src) then
+        for (dst,ty) in dsts.zip types do
+          if Identifier.valid dst && (← typeOf dst).isNone then
+            discard <| inferOutput dst (c.source.defaults.named.getD dst ty)
     return args
   if op != "pack" && op != "unpack" then return args
   let root :: actual := args | return args

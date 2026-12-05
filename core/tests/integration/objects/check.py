@@ -28,6 +28,7 @@ def main():
                  ('repeat_sample', [9, 0x80000000], 0x80000000),
                  ('edit_entry', [], 31), ('edit_buffer', [], 0), ('chain', [7], 6), ('fan', [], 9),
                  ('replace_twice', [7], 21787),
+                 ('detached', [0], 33), ('detached', [1], 17), ('detached', [2], 17),
                  ('resident_fields', [0, 9], 3), ('resident_fields', [0, 0], 2), ('resident_fields', [1, 7], 0),
                  ('selected', [1], 28), ('selected', [2], None),
                  ('nested', [1], 17), ('nested', [2], 7),

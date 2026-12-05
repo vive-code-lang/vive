@@ -4,6 +4,20 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 388 / contract 401 — move an item without moving its store
+
+[VC-006](../../core/spec/SPEC.md#vc-006) allows a resident handler to
+take another input on success if refusal returns it. The resident
+stays live on both exits. [S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001)
+adds sparse indexed field access and infers fresh destinations of
+copies, payloads, borrows and takes. Indented interface methods
+share the file's signatures and place defaults.
+
+Under [VC-013](../../core/spec/SPEC.md#vc-013), a host can receive
+a copyable private value and pass it back by shared reference.
+[VC-017](../../core/spec/SPEC.md#vc-017) allows inline helpers to
+return shared store references. Existing exported layouts are unchanged.
+
 ## Draft 387 / contract 400 — inspect cases and size tables from declarations
 
 [VC-001](../../core/spec/SPEC.md#vc-001) and

@@ -11,7 +11,7 @@ open Surface (Site Expr)
 private def borrowCell (site : Site) (step : Subscript) (place index : String)
     (target : Option String := none) : Read String := do
   let loan ← result target ("ref<" ++ step.element ++ ">")
-  let get_ := if step.kind == "buffer" then "buffer.borrow" else step.kind ++ ".get"
+  let get_ := Surface.Frame.residentBorrow step.kind
   effect site get_ [loan, place, index] .propagate
   return loan
 

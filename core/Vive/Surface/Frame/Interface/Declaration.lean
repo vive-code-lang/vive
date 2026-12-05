@@ -12,12 +12,16 @@ open Parser (takePrefix commaList manyWhile)
 def applied (name : String) (args : List String) :=
   if args.isEmpty then name else name ++ "<" ++ String.intercalate "," args ++ ">"
 
-def memberHeader (file : Option String) : Parse Source.Declaration := do
+structure HeaderScope where
+  signatures : Logical.Signatures := {}
+  defaults : PlaceTypes := {}
+
+def memberHeader (scope : HeaderScope) (file : Option String) : Parse Source.Declaration := do
   let first ← Surface.peek
   Surface.expect "fn"
   let tail ← takePrefix (fun t _ => ![";","}","<eof>"].contains t.text)
   let tokens := #[first] ++ tail.push ((← Surface.peek).toSite.token "<eof>")
-  let h ← liftM <| Logical.parseTokens (← get).path file tokens
+  let h ← liftM <| Logical.parseTokens (← get).path file tokens scope.signatures scope.defaults
   let name := h.declaration.procedure.get!.name
   unless Identifier.valid name && h.expression.isEmpty do
     Surface.syntaxError first "expected an interface method signature"
@@ -40,9 +44,9 @@ def delimiter (commas : Bool) : Parse Unit := do
 
 abbrev Member := Sum String Source.Declaration
 
-def member (file : Option String) : Parse Member := do
+def member (scope : HeaderScope) (file : Option String) : Parse Member := do
   if ← Surface.accept "type" then return .inl (← Surface.identifier).text
-  return .inr (← memberHeader file)
+  return .inr (← memberHeader scope file)
 
 def associated (rows : List Member) := "Self" :: rows.filterMap (fun | .inl x => some x | .inr _ => none)
 def methods (rows : List Member) := rows.filterMap (fun | .inr x => some x | .inl _ => none)
@@ -54,9 +58,9 @@ def method (vis : List String) (name : String) (types members : List String) (d 
   let words := vis ++ ["method",procName] ++ d.header.words.drop 2
   {header := {d.header with content := .text words}, procedure := some {p with name := procName,frame}}
 
-def protocol (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
+def protocol (scope : HeaderScope) (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
   let name ← Surface.identifier
-  let rows := (← braced (member file)).toList
+  let rows := (← braced (member scope file)).toList
   let types := associated rows
   let declarations := methods rows
   let members := declarations.map (·.procedure.get!.name)
@@ -109,11 +113,11 @@ def dynamic (file : Option String) (vis : List String) : Parse (Array Source.Dec
   let contract ← parseWord ["{",";"]
   return dynamicDeclarations file vis name contract (← alternatives file)
 
-def parse (file : Option String) (isPrivate : Bool) : Parse (Array Source.Declaration) := do
+def parse (file : Option String) (isPrivate : Bool) (scope : HeaderScope := {}) : Parse (Array Source.Declaration) := do
   let t ← Surface.take
   let vis := if isPrivate then ["private"] else []
   match t.text with
-  | "interface" => protocol file vis
+  | "interface" => protocol scope file vis
   | "impl" => return #[← implementation file]
   | "dynamic" => dynamic file vis
   | _ => Surface.syntaxError t "expected an interface declaration"

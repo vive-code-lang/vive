@@ -32,11 +32,13 @@ def editor (s : ResidentSource) (p : Checked) (q : CheckedProc) : Result (PLift 
     return ⟨_,_,_,args,path.property,ran.down⟩
   else throw "different resident editor arguments"
 
-/-- All input columns, including the selected row, survive either
-    return. Only success fills the vacant result columns. -/
+/-- The selected row survives either exit. Success consumes exactly
+    the inputs taken without a result. Refusal restores the entry mask. -/
 abbrev Retains (r : EditCall.Relay) (q : CheckedProc) :=
   q.decl.args.map (fun x => (x.name,x.live)) = r.signature.formals.map (fun x => (x.name,x.live)) ∧
-  ∀ x ∈ q.decl.args, q.decl.liveOnExit true x = true ∧ q.decl.liveOnExit false x = x.live
+  ∀ x ∈ q.decl.args,
+    q.decl.liveOnExit true x = ((x.live && !r.callee.frame.logical.get!.consumed.contains x.name) ||
+      r.callee.frame.logical.get!.success.contains x.name) ∧ q.decl.liveOnExit false x = x.live
 
 def Recognized (p : Checked) (q : CheckedProc) : FrameOrigin → Prop
   | .resident s .. => Valid s p q

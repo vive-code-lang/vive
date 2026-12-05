@@ -21,13 +21,18 @@ fn save_image(edit store:slots<Image>, edit pixels:buffer<u32>)
   drop(empty)
   fail
 
+private fn plane(store:ref<slots<Image>>, index:word) -> pixels:ref<buffer<u32>>@store
+  pixels = &store[index].pixels
+
+fn recolor(edit store:slots<Image>, i:word, color:u32) -> previous:u32
+  prior := store[0].pixels[i]
+  store[0].pixels[i] = color
+  return prior
+
 fn project(store:ref<slots<Image>>, first count:word) -> part:slice<u32>@store
-  let image:ref<Image>
-  slots.borrow image store 0 ?
-  pixels := &image.pixels
+  pixels := plane(store, 0)?
   slice.open part pixels first count ?
 
 fn image_capacity(store:ref<slots<Image>>, index:word) -> room:word
-  let image:ref<Image>
-  slots.borrow image store index ?
-  return image.pixels.capacity
+  pixels := plane(store, index)?
+  return pixels.capacity

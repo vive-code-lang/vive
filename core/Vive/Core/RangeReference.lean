@@ -214,7 +214,7 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
     rcases Reference.from_words_frame raw with same | ⟨_,same⟩
     · rw [same]; exact fun _ _ => rfl
     · rw [same]; exact set_other d _
-  case put | take | sput | stake | smove =>
+  case put | take | sput | stake | smove | exchangeField =>
     cases known
     intro i outside
     apply success_writes raw outside

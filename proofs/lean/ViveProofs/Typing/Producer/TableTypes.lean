@@ -78,15 +78,7 @@ theorem primitive_keeps (here : carrier (g.ty i)) (ty : r.Typed g.slots) (known 
     apply elsewhere here ty.places
     rw [←h.2]
     exact noncarrier h.1
-  · rename_i a j f e
-    cases j
-    · rfl
-    rename_i k
-    have w := (t.2.2 (r.word k) (by exact List.mem_cons_self ..)).2
-    have word : g.ty (r.word k) = .word := w.resolve_left (by intro h; contradiction)
-    obtain ⟨x,y⟩ := elsewhere here ty.words (j := k) (by rw [word]; rfl)
-    change (((true && a != i) && !(i == k)) && e != i) = (((true && a != i) && !(i == r.word k)) && e != i)
-    rw [beq_eq_false_iff_ne.mpr (Ne.symm x),beq_eq_false_iff_ne.mpr (Ne.symm y)]
+  · rfl
   · rename_i d a
     have h : g.ty (r.slot a) matches .ref _ := t.1.2
     change ((true && d != i) && a != i) = ((true && d != i) && r.slot a != i)

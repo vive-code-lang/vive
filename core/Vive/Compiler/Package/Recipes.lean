@@ -150,12 +150,12 @@ def headerType (g : Checked) (parameter : Bool) : Ty → Bool
   | .slots _ | .buf _ | .ref (.slots _) | .ref (.buf _) => true
   | .slice .bytes => true
   | .ref t =>
-    plainValue g t || (!parameter && Native.headerValue g.records t true) ||
+    plainValue g t || (!parameter && Native.headerValue g.records t true) || Native.HostABI.Snapshot.admits g.records t ||
       match t with
       | .named n [] => (g.records.find? (·.name == n)).any (!·.vtable.isEmpty)
       | _ => false
   | .slice t | .view _ t => plainValue g t
-  | t => t.isByteView || (if parameter then plainValue g t else Native.headerValue g.records t)
+  | t => t.isByteView || (if parameter then plainValue g t else Native.headerValue g.records t) || Native.HostABI.Snapshot.admits g.records t
 
 def checkHeaderSlot (g : Checked) (context : String) (entry : Bool) (arity : Nat)
     (item : Slot × Nat) : Result _root_.Unit := do
@@ -180,20 +180,23 @@ def Placement.headerSource (layout : Placement) (root n : String) : Body :=
   else Body.pack layout.workers.byName[n]!
 
 def Body.headerStores (b : Body) : Bool := Id.run do
-  if b.decl.locals.any (fun s => s.ty matches .slots _ | .buf _) then return false
-  let stores := b.decl.args.zipIdx.filter fun (s,_) => Native.HostABI.isState s.ty
+  -- Shared loans, including freshly returned ones, cannot change a
+  -- descriptor or its disposer. Only owners need the retention check.
+  let owns := fun (s : Slot) => s.ty matches .slots _ | .buf _
+  if b.decl.locals.any owns then return false
+  let stores := b.decl.args.zipIdx.filter fun (s,_) => owns s
   if stores.isEmpty then return true
   unless stores.all (fun (s,_) => s.live && b.decl.liveOnExit true s && b.decl.liveOnExit false s) do
     return false
-  let indices := Std.HashMap.ofList (stores.map fun (s,i) => (i, s.ty matches .ref _))
+  let indices := Std.HashSet.ofList (stores.map Prod.snd)
   return b.code.all fun
     | .step (.call ..) .. => true
     | .step op .. =>
-      let metadata := op matches .len .. | .capacity .. | .slen .. | .scap .. | .shas .. | .smask .. | .sfind ..
-      let loan := op matches .borrowCell .. | .openSlice .. | .lendOctets .. | .returnOctets .. |
-        .object (.lend ..) | .object (.restore ..)
-      op.foldOperands true (fun ok role i => ok && indices[i]?.all fun shared =>
-        (metadata || (shared && loan)) && (role matches .read | .address)) (fun ok _ => ok)
+      -- A loan from an editable store ends before the next conflicting
+      -- write. Only a compiled worker may change the descriptor.
+      let loan := op matches .borrow .. | .borrowCell .. | .openSlice ..
+      op.foldOperands true (fun ok role i =>
+        ok && (!indices.contains i || role == .read || (loan && role == .address))) (fun ok _ => ok)
     | _ => true
 
 def headerLinks (bodies : List Body) : List String :=

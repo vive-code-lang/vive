@@ -24,3 +24,13 @@ fn tally(jobs:ref<Jobs>, i:word, edit counts:Counts)
   bin := jobs[i].key % Bin.len
   kind := jobs[i].payload.tag
   counts.totals[bin * Payload.len + kind] += 1
+
+fn pop_job(edit jobs:Jobs) -> key:word, body:Payload
+  buffer.take jobs job ?
+  unpack job key body
+
+fn deadline(body:ref<Payload>) -> tick:word
+  dup job body
+  match job
+    Mark(stamp) => return stamp.tick
+    Sweep(span) => return span.last

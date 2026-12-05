@@ -62,8 +62,8 @@ def Relay.arguments (r : Relay) :=
     | some path => ".".intercalate (r.row :: path.selectors.flatten)
 
 def Relay.signature (r : Relay) : Source.Signature :=
-  let keep := r.kept.map fun f => Source.Field.slot {f with type := f.type <|> r.callee.frame.resultType f.name}
-  {entry := .slot (ResidentSource.formal (r.row,r.element)) :: keep,
-   ok := ⟨true,r.callee.successResults.map (·.name)⟩,err := ⟨true,[]⟩}
+  let keep := r.kept.map fun f => {f with type := f.type <|> r.callee.frame.resultType f.name}
+  let inputs := ResidentSource.formal (r.row,r.element) :: keep
+  {entry := inputs.map Source.Field.slot, ok := r.callee.editorExit inputs, err := ⟨true,[]⟩}
 
 end Vive.Compiler.Correspondence.Framed.EditCall

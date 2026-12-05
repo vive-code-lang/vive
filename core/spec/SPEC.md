@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.387 / contract 400.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `f5b4ff23518a53cabcfa28d699de209bf258ccca`.
+> **Paired edition 0.1-draft.388 / contract 401.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `f5b4ff23518a53cabcfa28d699de209bf258ccca`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -835,9 +835,9 @@ A callback may pass one child or two distinct children to a statically bound met
 
 The callback can read a child's length with `slice.len` and exchange a live replacement for one initialized element with `slice.exchange`. Success transfers the displaced value back to the replacement slot. An out-of-range exchange refuses and retains the incoming replacement. Prior exchanges, including exchanges in the other child, stay committed. The caller regains its single root on either ordinary exit. Ordinary slots follow their declared exit dispositions and carry their resulting values. A `val name:word` formal uses a private word copy, so mutating that copy leaves the caller's word intact on either exit. [Element exchange](../bench/typed-slice-loans/lexical/replace_child.vive) · [Copied word](../bench/typed-slice-loans/exclusive/value-input.vive) · [Partial refusal](examples/storage-lexical-split.vive)
 
-A checked callback can edit an initialized resident through `edit.call handler child index state ...`. The index counts from the child's start. An index outside the child takes the refusal edge before calling the handler. The handler is an ordinary checked procedure. Its first live parameter has the child's element type. That parameter and each supplied state parameter MUST stay live on both ordinary exits.
+A checked callback can edit an initialized resident through `edit.call handler child index state ...`. The index counts from the child's start. An index outside the child takes the refusal edge before calling the handler. The handler is an ordinary checked procedure. Its first parameter is the resident and MUST remain live on both ordinary exits. Refusal MUST preserve the entry occupancy of every argument. Success follows the handler's declared exit, so it can consume another input or publish a fresh result.
 
-With a `buffer<T>` root, `edit.call handler root index ...` uses an absolute index into the live prefix. The handler may have fresh results. Each input stays live on both ordinary exits, and each initially vacant result becomes live only on success. Failed preflight preserves the inputs and leaves the results vacant. The selected item returns to the buffer on either ordinary exit. An enclosing record can supply the buffer through a field. [Indexed fields and callback results](../tests/integration/objects/storage.vive)
+With a `buffer<T>` root, `edit.call handler root index ...` uses an absolute index into the live prefix. Failed preflight preserves the inputs and leaves the results vacant. The selected item returns to the buffer on either ordinary exit. An enclosing record can supply the buffer through a field. [Indexed fields and callback results](../tests/integration/objects/storage.vive)
 
 On either exit, the child again owns the value the handler left in the selected slot. A refusal can therefore preserve changes made by that handler as well as earlier completed edits. The bounds check also applies to an empty child. A caller may retain a shared view of one checked child while editing the other. A read of the destination child or the whole backing excludes the edit. [Both exits and a child-relative bound](examples/storage-resident-edit.vive) · [Scoped slice operations](../std/slice_edit.vive) · [Resident restoration proof](../Vive/Core/ExclusiveSliceBounds.lean)
 
@@ -847,7 +847,7 @@ The same handler can edit an occupied cell of `slots<T>`. In `edit.call handler 
 
 For a `mutview<T>` element, `edit.call` checks and reads a complete snapshot before invoking the handler. An invalid index or malformed representation refuses before the callback. Either ordinary exit writes the resulting fields back to the selected element, preserving its padding. An abrupt fault skips that writeback. [Example](../tests/integration/object_views/README.md)
 
-`edit.call` can edit a resident of a fixed `array<T,N>` or an exclusive array field when `T` supports `copy` and `forget`. An index at least `N` refuses before invoking the handler. The handler retains the resident and its live inputs on either ordinary exit. Only success publishes fresh results. The checked worker exchanges the updated value back into the same cell. An eligible native worker lends the cell directly.
+`edit.call` can edit a resident of a fixed `array<T,N>` or an exclusive array field when `T` supports `copy` and `forget`. An index at least `N` refuses before invoking the handler. The checked worker exchanges the updated value back into the same cell. An eligible native worker lends the cell directly.
 
 With `edit.call` the handler, container and index precede the handler’s remaining places. `..` fills one contiguous sequence of those places by parameter name. An explicit output can rename a result. In `edit.call replace_at holder 0 .. previous ?`, the handler edits cell zero, receives the caller’s `index` and `value`, and binds its `old` result to `previous`. A logical procedure can infer the fresh result type from a generic handler and the resident. [Editor example](../tests/integration/objects/storage.vive)
 
@@ -2268,6 +2268,15 @@ storage alive and unchanged through the last use of every result.
 Refusal leaves earlier results in the caller's output slots untouched.
 [Typed projection](../design/packages.md#grow-a-buffer-and-lend-its-contents)
 
+A fresh result may be a private product, variant or fixed array of
+copyable, forgettable values. The status ABI stores the snapshot in
+caller storage and accepts it back as a shared reference. It cannot
+contain a resource, loan or open interface. The entry validates readiness,
+the active case and its scalar domains before invoking the worker.
+Only a declared result replaces a snapshot. Its lifetime is independent
+of the store from which it was taken.
+[Snapshot example](../design/packages.md#keep-a-value-after-its-store-changes)
+
 The `slot_state` library supplies `state_install(edit state, item)` for one resident. It reserves space for slot zero and transfers the item into that slot if vacant. Allocation failure or an occupied slot disposes of the incoming item and preserves the prior resident. A caller may retry initialization after refusal. [Library source](../std/slot_state.vive) · [Queue client](../tests/integration/packages/queue/)
 
 The generated C++ header provides a move-only `vive::slot_state` owner. Pass `get()` to the package exports. Destruction or `reset()` disposes of the handle. Moving transfers the handle and leaves the source reusable, and move assignment disposes of the previous destination. Keep the library loaded through the last disposal. [C++ lifecycle](../design/packages.md#keep-private-state-between-c-or-c-calls)
@@ -2824,10 +2833,11 @@ uses its declared policy in the caller's environment.
 [Package planner](../Vive/Compiler/Package/Native.lean)
 
 Under [VC-013](#vc-013) and [VC-017](#vc-017), a header body can
-forward `slots<T>`, `buffer<T>` or a shared reference to either when
-it stays live on entry, success and refusal. Either handle permits
-length and capacity reads and slot membership queries. A shared reference
-also permits checked element borrows and read-only windows. A local
+forward a `slots<T>` or `buffer<T>` owner that stays live on entry,
+success and refusal. Helpers may also return shared references to
+nested stores with checked loan origins. Both editable and shared
+stores permit length and capacity reads, slot membership queries,
+checked element borrows and read-only windows. A local
 reference can describe a private record or array with nested buffers
 and slot stores. Reading a descriptor needs no declaration of its
 element type. If the code reads a typed element, the header uses the

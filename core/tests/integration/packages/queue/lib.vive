@@ -40,11 +40,13 @@ fn length_if(edit state:slots<Queue>, mode:word) -> out:word
   if mode return queue_length(edit state)?
   return 0
 
+signature Queues(edit state peer:slots<Queue>, mode:word)
+
 interface Visitor
-  fn visit(self:ref<Self>, edit state:slots<Queue>, edit peer:slots<Queue>, mode:word)
+  fn visit(self:ref<Self>, ..Queues)
 dynamic Visits = Visitor
 
-fn visit_queue(v:ref<Visits>, edit state:slots<Queue>, edit peer:slots<Queue>, mode:word) -> added:word
+fn visit_queue(v:ref<Visits>, ..Queues) -> added:word
   before = state.len
   v.visit(..)?
   return state.len - before

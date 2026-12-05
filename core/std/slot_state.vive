@@ -17,7 +17,6 @@ fn state_store<T>(edit entries:slots<T>, index:word, take item:T) ! item
     capacity := max(size, cap +% cap)
     slots.reserve entries capacity ?
   else
-    let previous:T
     slots.take entries index previous ?
     drop previous
   slots.put entries index item ?

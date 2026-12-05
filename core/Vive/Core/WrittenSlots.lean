@@ -16,7 +16,8 @@ def writtenSlots (ok : Bool) : Op → Option (List Nat)
   | .alloc d _ | .fromWords d _ | .reserve d _ | .shrinkTo d _ | .swap d ..
   | .openSpan d .. | .octetFind d .. => some [d]
   | .move src dst | .exchange src _ dst | .compactOpen dst src _ => some [src,dst]
-  | .put src dst | .take src dst | .sput src _ dst | .stake src _ dst | .smove src _ dst _ => some (if ok then [src,dst] else [])
+  | .put src dst | .take src dst | .sput src _ dst | .stake src _ dst | .smove src _ dst _
+  | .exchangeField src _ _ dst => some (if ok then [src,dst] else [])
   | .lendOctets d _ | .returnOctets _ d _ => some [d]
   | .endLoans fields => some fields
   | .openWindow ⟨d,_,_,_,_⟩ => some (if ok then [d] else [])
