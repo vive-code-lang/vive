@@ -20,6 +20,7 @@ def WorkerPlan.uses (w : WorkerPlan) (kind : Loops.Kind) (head : Option Nat := n
 structure SelectedWorkers where
   read : LinearByteFold.ReadTable
   workers : List WorkerPlan
+  fpEnvironment : Bool
 
 /-- Materialize the optimizer's selected frames in this translation unit. -/
 def Lowering.planWorkers (l : Lowering) (tableWords : LinearByteFold.ReadTable)
@@ -27,12 +28,13 @@ def Lowering.planWorkers (l : Lowering) (tableWords : LinearByteFold.ReadTable)
   let read := LinearByteFold.reader l.graph tableWords
   let plans := Optimizer.Workers.select l.graph l.effects l.workerFrames read prepared
   let context := Optimizer.ArithmeticRegion.Context.ofProcs? l.graph.procs
-  ⟨read,plans.map fun plan =>
+  let workers := plans.map fun plan =>
     let frame := l.emitter plan.toFrame
     let arithmetic := Optimizer.ArithmeticRegion.assess frame.proc context l.effects frame.loopLowering
       (!frame.banked && frame.placeResults.isEmpty && !frame.faulty.contains frame.proc.decl.name) l.admittedByteLoans
       (fun _ => frame.loops.facts.filterMap fun f => if f.guards.isEmpty then f.trip else none)
-    ⟨frame,plan.bodies,arithmetic⟩⟩
+    WorkerPlan.mk frame plan.bodies arithmetic
+  ⟨read,workers,l.fpEnvironment⟩
 
 def WorkerPlan.loopSelections (w : WorkerPlan) (goal : Loops.Goal) :=
   (⟨w.toFrame,w.bodies⟩ : Optimizer.Workers.WorkerPlan).loopSelections goal

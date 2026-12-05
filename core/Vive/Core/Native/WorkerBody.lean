@@ -489,9 +489,10 @@ def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
 def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
     (scanDefinitions : List Scan.Kernel → Result (List String)) (wrappers : List String := [])
     (direct : String → Bool := fun _ => false) : Result (List String) := do
-  let ⟨read,workers⟩ := plan
+  let ⟨read,workers,fpEnvironment⟩ := plan
   let signatures := workerPrototypes workers inlineRoot
-  let strict := workers.any fun w => w.fpEnvironment || match w.proc.decl.nativeLeaf with
+  -- The host still admits the FP environment when all workers live in other units.
+  let strict := fpEnvironment || workers.any fun w => match w.proc.decl.nativeLeaf with
     | some (.ambient op) => !op.driverInline
     | _ => false
   let driverInline := workers.any fun w => match w.proc.decl.nativeLeaf with
