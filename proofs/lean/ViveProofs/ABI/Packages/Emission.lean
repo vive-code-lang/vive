@@ -77,6 +77,7 @@ theorem embedded_included (r : Recipe) (host : r.host) (emitted : Vive.Compiler.
   all_goals
     obtain ⟨_,_,found⟩ := Result.bind_ok found
     obtain ⟨_,rendered,last⟩ := Result.bind_ok found
+    obtain ⟨_,_,last⟩ := Result.bind_ok last
     have present := Exports.rendered_wrapper _ rendered (List.mem_cons_self ..)
     cases last
     exact ⟨rfl,present⟩
