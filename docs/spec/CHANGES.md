@@ -4,6 +4,16 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 394 / contract 407 — initialize a whole typed place
+
+An indented [Surface assignment](../../surface/spec/SPEC.md#s-frame-001)
+can use `..0` when the destination supplies the type. The same
+[VC-007 operations](../../core/spec/SPEC.md#vc-007) check each
+field and repeated element. [`EmptySlice`](../../core/std/coverage/SLICE.md#start-with-an-empty-slice)
+uses a local array to lend a zero-length slice. Its lifetime follows
+[VC-005](../../core/spec/SPEC.md#vc-005). Existing sources and
+native interfaces need no changes.
+
 ## Draft 393 / contract 406 — borrow shared results from a host method
 
 [Open interfaces](../../core/tests/integration/open_interface/README.md#borrow-from-the-receiver)
@@ -7082,3 +7092,5 @@ Interface review at `36f8683b8b9edb1fbdc4b1c57a91ecaf1ca279fb`: Reviewed the res
 Interface review at `ab5af521774419c2d82679d25d58c88330b47f05`: Reviewed read-only receiver results, handle binding at the final package link, native and archived clients, and independent row ownership.
 
 Interface review at `6252b9edf74dcb4892c20ee18dead62d7eb40c89`: Reviewed final-link selection of archived providers, shared state placement, grant and retention proofs, and native layout for returned loans.
+
+Interface review at `385a2c9d2cb6f342344c3f3da6d0ee116ca3d688`: Reviewed typed zero initializers, their independent lowering, call-scoped view descriptors and native transfer certificates

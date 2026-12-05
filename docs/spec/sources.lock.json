@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "6252b9edf74dcb4892c20ee18dead62d7eb40c89",
+  "reviewed_commit": "385a2c9d2cb6f342344c3f3da6d0ee116ca3d688",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed final-link selection of archived providers, shared state placement, grant and retention proofs, and native layout for returned loans."
+  "review_reason": "Reviewed typed zero initializers, their independent lowering, call-scoped view descriptors and native transfer certificates"
 }
