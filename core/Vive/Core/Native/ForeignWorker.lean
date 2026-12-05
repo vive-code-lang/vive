@@ -16,17 +16,22 @@ private def convertInput (hint : Foreign.CInput) (ty : Ty) (args : List String) 
   | _, _ => args
 
 /-- Evaluate the provider once and normalize its result before ordinary exit publication. -/
-private def nativeReturn (mode : Foreign.CResult) (call status : String) (out : Option String) : List String :=
+private def nativeReturn (mode : Foreign.CResult) (call status : String) (out : Option (Ty × String)) : List String :=
   let verdict := fun expr => s!"  bool {status} = {expr};"
-  let assign := fun expr => out.toList.map fun dst => s!"  {dst} = {expr};"
+  let assign := fun expr => out.toList.map fun (_,dst) => s!"  {dst} = {expr};"
   let result := status ++ "_result"
   match mode with
   | .void => [s!"  {call};", verdict "true"]
   | .zero => [verdict s!"({call}) == 0"]
-  | .value => assign call ++ [verdict "true"]
-  | .nullable | .nonnull =>
-    [s!"  const void *{result} = {call};"] ++ assign ("(uintptr_t)" ++ result) ++
-      [verdict (if mode == .nonnull then result ++ " != NULL" else "true")]
+  | .value =>
+    let data := match out with
+      | some (.fp p,dst) =>
+        [s!"  {(IEEE.InputKind.fp p).cType} {result} = {call};", s!"  memcpy(&{dst}, &{result}, sizeof({dst}));"]
+      | _ => assign call
+    data ++ [verdict "true"]
+  | .nullable => assign s!"(uintptr_t)({call})" ++ [verdict "true"]
+  | .nonnull =>
+    [s!"  const void *{result} = {call};"] ++ assign ("(uintptr_t)" ++ result) ++ [verdict (result ++ " != NULL")]
   | .nonnegative =>
     [s!"  int64_t {result} = {call};"] ++ assign result ++ [verdict (result ++ " >= 0")]
 
@@ -90,12 +95,22 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   let invoke := fun operands => callee ++ "(" ++ String.intercalate ", " operands ++ ")"
   let call := match e.proc.decl.cCall? with
     | none => ["  bool " ++ status ++ " = " ++ invoke (args.flatMap actual) ++ ";"]
-    | some abi =>
-      let hints := abi.inputs.toArray
-      let inputs := args.filter (·.1.live)
-      let operands := inputs.zipIdx.flatMap fun (slot, i) =>
-        convertInput (hints[i]?.getD .arg) slot.1.ty (actual slot)
-      nativeReturn abi.result (invoke operands) status (outputs.head?.map fun (_,i) => out i)
+    | some abi => Id.run do
+      let mut hints := abi.inputs
+      let mut setup := #[]
+      let mut operands := #[]
+      for (s,i) in args do
+        if !s.live then continue
+        if let .fp p := s.ty then
+          let value := arg i ++ "_fp"
+          let src := if e.valueInputs.contains i then "&" ++ arg i else arg i
+          setup := setup.push s!"  {(IEEE.InputKind.fp p).cType} {value}; memcpy(&{value}, {src}, sizeof({value}));"
+          operands := operands.push value
+        else
+          operands := operands ++ (convertInput (hints.headD .arg) s.ty (actual (s,i))).toArray
+        hints := hints.drop 1
+      let dst := outputs.head?.map fun (s,i) => (s.ty,out i)
+      return setup.toList ++ nativeReturn abi.result (invoke operands.toList) status dst
   -- Admit every handle before publishing any result. Its resident layout
   -- belongs to the package, and nested edits may have disabled it.
   let handles := outputs.filterMap fun (s,i) =>

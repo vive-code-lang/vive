@@ -187,8 +187,8 @@ def CCall.check (abi : CCall) (d : Proc) : Result Unit := do
     throw "a native return convention requires a direct C provider"
   let (inputs, outputs) := d.args.partition (·.live)
   for s in inputs do
-    unless (s.ty matches .word | .boolean | .octet | .integer _ | .bytes | .mutbytes) && !editsInput d s do
-      throw s!"'{s.name}': expected an integer or borrowed byte input"
+    unless (s.ty.isScalar || s.ty.isByteView) && !editsInput d s do
+      throw s!"'{s.name}': expected a scalar or borrowed byte input"
   if abi.inputs.length > inputs.length then throw "too many C argument hints"
   for (hint, s) in abi.inputs.zip inputs do
     unless hint.accepts s.ty do throw s!"'{s.name}': incompatible C pointer hint"
@@ -198,8 +198,11 @@ def CCall.check (abi : CCall) (d : Proc) : Result Unit := do
     | .value | .nonnull | .nullable => outputs.length == 1
   unless arityOK do throw s!"wrong number of outputs for C {abi.result.spelling}"
   for s in outputs do
-    unless s.ty == .word && d.isFreshSuccessResult s do
-      throw "a native C return requires a fresh success-only word"
+    unless d.isFreshSuccessResult s do throw "a native C return requires a fresh success-only result"
+    if abi.result == .value then
+      unless s.ty == .boolean || (ObjectShape.scalar s.ty).bytePlain do
+        throw "a native C value requires an unrestricted scalar"
+    else unless s.ty == .word do throw s!"C {abi.result.spelling} requires a word result"
 
 def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) : Result Unit := do
   checkProfile d records

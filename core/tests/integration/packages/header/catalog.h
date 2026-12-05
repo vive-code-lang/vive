@@ -13,3 +13,4 @@ static inline const Key *key_at(const char *data, size_t n) {
 #define KEY_CLEAR(dst, n) do { if (n) (dst)[0] = 0; } while (0)
 static inline int key_match(uint64_t n, const Key *k) { return n == (unsigned)k->code ? 0 : -1; }
 static inline long key_offset(int code) { return code == 2 ? -1 : code; }
+static inline double native_echo(double x) { return x; }

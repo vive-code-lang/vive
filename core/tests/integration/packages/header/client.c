@@ -11,4 +11,7 @@ int main(void) {
     assert(!(vive_lookup)(&key, 1, 2, &out) && out == 1);
     assert(vive_reset(&key, 1) && key == 0);
     assert(vive_lookup(&key, 1, 0, &out) && out == 0);
+    const uint64_t payload = UINT64_C(0xfff8000000000035);
+    assert(vive_echo(payload, &out) && out == payload);
+    assert((vive_echo)(UINT64_C(1) << 63, &out) && out == (UINT64_C(1) << 63));
 }

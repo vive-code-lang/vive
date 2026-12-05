@@ -2560,7 +2560,7 @@ view as a const character pointer and length. Inputs stay in order. Each
 hint covers one live input, skipping output slots. `arg` and omitted trailing
 hints preserve the usual C argument types.
 
-Live inputs are integers, booleans or call-scoped byte views. `ptr<T>` and
+Live inputs are scalars or call-scoped byte views. `ptr<T>` and
 `cptr<T>` cast a word through `uintptr_t` to a mutable or const pointer.
 `T` is one identifier or a single C base type. For byte views the cast
 changes only the data pointer, `T` must be `char` or `void`, and `bytes`
@@ -2568,9 +2568,11 @@ requires `cptr`. Callbacks, descriptor transfers and vtable calls use their
 own ABI.
 
 The [return convention](../design/packages.md#call-a-function-or-macro-from-an-existing-c-header)
-selects the exit and up to one fresh success-only word. `value` always returns
-integer data. `nonnull` refuses on a null pointer, while `nullable` publishes
-it as zero. `zero` succeeds on integer zero without a result. `nonnegative`
+selects the exit and up to one fresh success-only result. `value` publishes
+a boolean, an unrestricted integer or a floating-point scalar. A native
+`float` or `double` crosses as the bits of `f32` or `f64` in either direction.
+The remaining modes use words for results. `nonnull` refuses on a null
+pointer, while `nullable` publishes it as zero. `zero` succeeds on integer zero without a result. `nonnegative`
 refuses on a negative signed integer and optionally publishes the other
 values. `void` succeeds without a result. The compiler emits a single
 invocation using the host's declaration or macro. The grant covers the C

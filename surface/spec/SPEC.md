@@ -255,8 +255,9 @@ after the symbol and before any effect clause. For example,
 `extern c noescape locate(data:bytes) -> key:word = key_at(const char*) nonnull`
 passes a pointer and a byte count. A null result refuses. Each hint applies
 to one logical input. Write `_` to keep its native representation, or omit
-trailing hints. A returned address is a word whose lifetime the host must
-honor. See the [Core rules](../../core/spec/SPEC.md#native-return-conventions)
+trailing hints. For `value`, declare the scalar result type. A native
+`float` or `double` uses `f32` or `f64`. A returned address is a word
+whose lifetime the host must honor. See the [Core rules](../../core/spec/SPEC.md#native-return-conventions)
 for the allowed input, result and refusal shapes.
 
 ### Pass arguments and receive results

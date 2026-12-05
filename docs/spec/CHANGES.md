@@ -9,8 +9,9 @@ When a contract changes, prepend an entry naming the edition, contract revision,
 A direct C leaf can name a function or macro from a host header and state how
 its result selects the Vive exit. Use `value`, `nonnull`, `nullable`, `zero`,
 `nonnegative` or `void` after the C symbol in Surface. Core carries this
-choice in an `abi` clause. Integer inputs and scoped byte views retain their
-order. Optional pointer hints apply only to raw words and byte addresses.
+choice in an `abi` clause. Scalar inputs and scoped byte views retain their
+order. Floating inputs and `value` results preserve their raw IEEE bits.
+Optional pointer hints apply only to raw words and byte addresses.
 
 Existing declarations keep their boolean status and output pointers. Callers
 and grants are unchanged. To remove an adapter, check the header types,

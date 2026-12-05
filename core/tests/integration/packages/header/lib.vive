@@ -17,3 +17,6 @@ fn missing(data:bytes) -> absent:word
 
 fn reset(edit dst:mutbytes)
   clear(edit dst)?
+
+extern c relay(x:f64) -> y:f64 = native_echo value
+fn echo(x:f64) -> y:f64 = relay(x)?

@@ -678,7 +678,7 @@ inputs can be omitted from the hint list.
 
 | Convention | When the Vive call succeeds | Fresh result |
 | --- | --- | --- |
-| `value` | Always | Integer as a word, including zero |
+| `value` | Always | Scalar data, including zero |
 | `nonnull` | Returned pointer is non-null | Address as a word |
 | `nullable` | Always | Address as a word, including zero for null |
 | `zero` | Integer is zero | None |
@@ -689,6 +689,10 @@ Use the same [trust and header settings](../tests/integration/packages/header/vi
 for inline and linked entries. With a return convention, the native compiler
 sees the header's declaration and an ordinary call, even for a function-like
 macro. Without one, the provider uses Vive’s boolean return and staged outputs.
+
+For a native `double`, declare an `f64` input or a `value` result of type
+`f64`. Use `f32` for `float`. The bridge copies the representation in
+each direction, preserving signed zero and NaN bits on the supported hosts.
 
 An address in a word carries no ownership or lifetime proof. Keep raw bindings
 private, check any conversion to a narrower C parameter and wrap owned handles
