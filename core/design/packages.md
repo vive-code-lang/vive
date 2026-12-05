@@ -1249,6 +1249,18 @@ interface PrintShop
 dynamic Printer = PrintShop
 ```
 
+If the caller has an `on fail drop(job)` handler, finish preparing
+all fallible arguments while it is active. Once the handoff is ready,
+the refusal handler must settle only the owners still held by the
+caller. When `job` is the last one, use the following sequence.
+
+```vive
+on fail fail
+printer.submit(page, move job)?
+```
+
+Publish success-only outputs after this call returns successfully.
+
 With `VIVE_CPP_SPANS`, accept the typed owner by value.
 
 ```cpp
