@@ -10,7 +10,7 @@ open Vive.Core Vive.Compiler Vive.Compiler.Correspondence
 
 /-- Restrictions attached to the original declaration survive selection. -/
 abbrev SameRestrictions (linked source : Proc) :=
-  linked.foreignMode = source.foreignMode ∧ linked.providerEffect = source.providerEffect ∧
+  Link.cABI linked = Link.cABI source ∧ linked.providerEffect = source.providerEffect ∧
     linked.deadlockFree = source.deadlockFree
 
 /-- The worker derives from a specific member of a contributing unit.
@@ -49,7 +49,7 @@ theorem declared_provider (cert : Selection.Validation (Selection.packages units
     obtain ⟨_,_,layout,_⟩ := original.assembled
     rw [layout] at declared mode effects progress
     change raw.decl.nativeLeaf = some provider at declared
-    change q.decl.foreignMode = raw.decl.foreignMode at mode
+    change Link.cABI q.decl = Link.cABI raw.decl at mode
     change q.decl.providerEffect = raw.decl.providerEffect at effects
     change q.decl.deadlockFree = raw.decl.deadlockFree at progress
     have read : (Selection.packages units).read i.name = some raw := original.read

@@ -102,7 +102,7 @@ private theorem issued (read : procedure resolve rs fs file imports raw = .ok d)
   split at read
   · rename_i native hit
     obtain ⟨cb_,pick,read⟩ := bind_ok read
-    obtain ⟨_,_,read⟩ := bind_ok read
+    repeat' obtain ⟨_,_,read⟩ := bind_ok read
     cases read
     obtain ⟨plain,src⟩ := info
     rw [hit] at plain src

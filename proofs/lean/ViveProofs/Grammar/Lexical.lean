@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Syntax
+import Vive.Core.IR.CCall
 import Vive.Source.RecordSyntax
 import ViveProofs.Grammar.Derivation
 import ViveProofs.Grammar.Identifier
@@ -41,6 +42,7 @@ def vocabulary : Vocabulary Token where
     | "STRING" => stringLiteral t.text
     | "BYTE-STRING" => ByteLiterals.byteString t.text
     | "CORE-NAME" => physicalName t.text
+    | "C-BASE" => Vive.Core.Foreign.isCBase t.text
     | "GROUP-NAME" => Vive.Source.RecordMembers.bare t.text true
     | "GROUP-TAIL" => Vive.Source.RecordMembers.bare t.text false
     | _ => false

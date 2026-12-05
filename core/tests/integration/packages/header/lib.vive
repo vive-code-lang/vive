@@ -1,0 +1,19 @@
+extern c noescape locate(data:bytes) -> key:word = key_at(const char*) nonnull
+extern c noescape probe(data:bytes) -> key:word = key_at(const char*) nullable
+extern c read_key(key:word) -> code:word = KEY_CODE(const Key*) value
+extern c match_key(code key:word) = key_match(_, const Key*) zero
+extern c offset(code:word) -> index:word = key_offset nonnegative
+extern c noescape clear(edit dst:mutbytes) = KEY_CLEAR(char*) void
+
+fn lookup(data:bytes, expected:word) -> index:word
+  key := locate(data)?
+  match_key(expected, key)?
+  code := read_key(key)?
+  return offset(code)?
+
+fn missing(data:bytes) -> absent:word
+  key := probe(data)?
+  return if key == 0 then 1 else 0
+
+fn reset(edit dst:mutbytes)
+  clear(edit dst)?

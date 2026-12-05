@@ -15,12 +15,13 @@ abbrev name := token "NAME"
 abbrev direct := literal "c" ⋅ token "C-SYMBOL"
 abbrev indirect := literal "vtable" ⋅ name
 abbrev callback := Rule.optional (literal "via" ⋅ generic)
+abbrev abi := Rule.optional (literal "abi" ⋅ token "ABI-SCHEMA")
 abbrev label := name ⋅ many (literal "." ⋅ name)
 abbrev subject := name ⋅ Rule.optional (literal ":" ⋅ name)
 abbrev operands := label ⋅ literal "@" ⋅ subject
 abbrev withEffect (mark : String) := literal mark ⋅ ref "provider-spec"
 
-abbrev options := ref "foreign-target" ⋅ callback ⋅ Rule.optional (ref "provider-effect")
+abbrev options := ref "foreign-target" ⋅ callback ⋅ Rule.optional (ref "provider-effect") ⋅ abi
 abbrev head := Rule.optional (literal "private") ⋅ literal "foreign" ⋅ literal "trusted" ⋅
   ref "foreign-mode" ⋅ literal "proc" ⋅ generic ⋅ options
 abbrev foreign := head ⋅ ref "storage-signature"

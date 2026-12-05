@@ -35,8 +35,7 @@ theorem procedure_shape (run : Linked.read v f raw = .ok p) : Bare p := by
   cases leaf : raw.nativeLeaf <;> simp only [leaf,pure_bind] at run
   · have h := (Body.finished run).header
     exact .inl ((congrArg Proc.nativeLeaf h).trans plain)
-  · obtain ⟨_,_,run⟩ := Result.bind_ok run
-    obtain ⟨_,_,run⟩ := Result.bind_ok run
+  · repeat' obtain ⟨_,_,run⟩ := Result.bind_ok run
     cases run; exact .inr ⟨empty,ordinary⟩
 
 theorem linked (ok : Vive.Frontend.parseLinked modules = .ok source) : Parsed source.program := by

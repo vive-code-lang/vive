@@ -218,7 +218,8 @@ logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ], [ pr
                     ( "=", logical-value, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 logical-provider = provider-binding, [ provider-effect ], NEWLINE ;
 provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
-                   ( logical-signature | grouped-signature | ":", CORE-NAME ), "=", ( CORE-NAME | family-name ), [ "via", frame-word ] ;
+                   ( logical-signature | grouped-signature | ":", CORE-NAME ), "=", ( CORE-NAME | family-name ),
+                   [ provider-abi ], [ "via", frame-word ] ;
 logical-signature = ( "(", [ logical-group, { ",", logical-group } ], ")"
                     | logical-group, { [ "," ], logical-group } ),
                     [ "->", logical-group, { ",", logical-group } ],
@@ -351,7 +352,11 @@ effect-target = "@", ( CORE-NAME | INT ), { ".", CORE-NAME } ;
 call-policy = "invoke" | "isolated" | "permit", "[", [ effect-path, { ",", effect-path } ], "]" ;
 provider-effect = "effect", "pure" | ( "effect" | "nowait" ), effect-path, [ ":", CORE-NAME ] ;
 provider-mode = "noescape" | "threadsafe", [ "noescape" ] | "transfer" ;
-braced-provider = "extern", "c", [ provider-mode ], place-name, logical-signature, "=", CORE-NAME, [ "via", frame-word ], [ provider-effect ], ";" ;
+provider-abi = [ "(", [ c-input, { ",", c-input } ], ")" ],
+               ( "value" | "zero" | "nonnull" | "nullable" | "nonnegative" | "void" ) ;
+c-input = "_" | [ "const" ], C-BASE, "*" ;
+braced-provider = "extern", "c", [ provider-mode ], place-name, logical-signature, "=", CORE-NAME,
+                  [ provider-abi ], [ "via", frame-word ], [ provider-effect ], ";" ;
 parallel-call = "parallel", frame-word, frame-arguments, "|", frame-word, frame-arguments ;
 lexical-function = lexical-head, frame-block, ";" ;
 lexical-head = "let", CORE-NAME, [ ":", place-type ], "=", [ "move" ], "fn", [ logical-signature ] ;

@@ -3,17 +3,17 @@ import ViveProofs.CoreSyntax.Ebnf.Provider.Lexical
 import ViveProofs.CoreSyntax.Ebnf.ProcedureLine
 import ViveProofs.CoreSyntax.Physical.Provider.Typed
 
-/-! The optional visibility, trust mode, name, target, callback
-    and effect precede the three physical frame clauses. -/
+/-! Visibility, trust mode, name, target and provider annotations
+    precede the three physical frame clauses. -/
 namespace ViveProofs.CoreSyntax.Ebnf.Provider
 open Vive.Source (ForeignBinding)
 open Grammar.Rule (ref)
-open Header (providerMode effectWords callbackWords)
+open Header (providerMode annotations)
 open ProcedureLine (visibility)
 
 def before (hidden : Bool) (b : ForeignBinding) :=
   visibility hidden ++ (["foreign","trusted"] ++ (providerMode b.mode ++ (["proc",b.procedure.name] ++
-    (targetWords b.target ++ (callbackWords b.callback ++ effectWords b.effect)))))
+    (targetWords b.target ++ annotations b.callback b.effect b.abi))))
 
 theorem source (parse : Header.Foreign ws b) (hidden : Bool) :
     ∃ args, visibility hidden ++ ws = before hidden b ++ args ∧ Header.Frame args b.procedure.frame := by
@@ -28,7 +28,7 @@ private theorem visible (hidden : Bool) : Written g (.optional (.literal "privat
   · exact (Written.lit "private").present
 
 theorem Rules.introduction (r : Rules g) (l : Lexical b) : Written g head (before hidden b) := by
-  have options_ := (r.target l.target).seq ((via l.callback).seq (r.effects l.effect))
+  have options_ := (r.target l.target).seq ((via l.callback).seq ((r.effects l.effect).seq (schema l.abi)))
   have proc := (Written.lit "proc").seq ((Written.generic (.inr l.declaration)).seq options_)
   have mode : Accepts g (ref "foreign-mode") (providerMode b.mode) := (provider_mode_iff r.modes).mpr ⟨_,rfl⟩
   exact (visible hidden).seq ((Written.lit "foreign").seq ((Written.lit "trusted").seq ((Written.ofWords mode).seq proc)))

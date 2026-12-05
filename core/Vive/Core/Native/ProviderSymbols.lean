@@ -36,7 +36,7 @@ def providerParams (p : Checked) (d : Proc) : Result (List Foreign.Param) := do
 
 def providerOf (p : Checked) (proc : CheckedProc) : Result (Option (String × Provider)) :=
   match proc.decl.nativeLeaf with
-  | some (.external symbol) => (providerParams p proc.decl).map fun ps => some (symbol,Provider.call ps)
+  | some (.external symbol) => (providerParams p proc.decl).map fun ps => some (symbol,Provider.ofCall proc.decl ps)
   | _ => .ok none
 
 /-- C provider signatures of all selected direct foreign leaves. -/

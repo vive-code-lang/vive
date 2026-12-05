@@ -55,8 +55,7 @@ theorem procedure (h : Templates s) (read : Vive.Frontend.procedure s.resolve rs
   split at read
   · cases read; exact args
   split at read
-  · obtain ⟨_,_,read⟩ := bind_ok read
-    obtain ⟨_,_,read⟩ := bind_ok read
+  · repeat' obtain ⟨_,_,read⟩ := bind_ok read
     cases read; exact args
   have same := congrArg Proc.args (CoreSyntax.Body.finished read).header
   change d.args = _ at same

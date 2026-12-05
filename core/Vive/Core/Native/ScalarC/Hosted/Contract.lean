@@ -29,7 +29,7 @@ abbrev Ports := List Port
 def ports (d : Proc) : Ports := d.args.map (Port.of d)
 abbrev Catalog := String → Option Ports
 
-abbrev Direct (d : Proc) := d.args.all (·.ty == .word) ∧ Provider.direct d ∧ d.callback.isNone
+abbrev Direct (d : Proc) := d.args.all (·.ty == .word) ∧ Provider.direct d ∧ d.callback.isNone ∧ d.cCall?.isNone
 
 def catalog (source : Checked) : Catalog := fun name => source.procs.findSome? fun q =>
   match q.decl.nativeLeaf with

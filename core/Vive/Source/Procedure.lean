@@ -10,6 +10,7 @@ structure ForeignBinding where
   mode : Core.ForeignMode
   callback : Option String
   effect : Option (Bool × String)
+  abi : Option String := none
 
 namespace ForeignBinding
 
@@ -37,22 +38,27 @@ def readEffect : List String → Option (Bool × String) × List String
   | "nowait" :: spec :: rest => (some (true,spec),rest)
   | rest => (none,rest)
 
+def readABI : List String → Option String × List String
+  | "abi" :: spec :: rest => (some spec,rest)
+  | rest => (none,rest)
+
 end ForeignBinding
 
 /-- Bind the C symbol to the procedure frame used by ordinary callers. -/
 def Declaration.foreignBinding (d : Declaration) : Except String ForeignBinding := do
   let (mode, words) ← ForeignBinding.readMode d
-  let "proc" :: name :: abi :: symbol :: sig := words |
+  let "proc" :: name :: kind :: symbol :: sig := words |
     d.header.problem "expected proc NAME c SYMBOL followed by a frame signature"
-  let target ← ForeignBinding.readTarget d.header abi symbol
+  let target ← ForeignBinding.readTarget d.header kind symbol
   let (callback,sig) := ForeignBinding.readCallback sig
   let (effect,sig) := ForeignBinding.readEffect sig
+  let (abi,sig) := ForeignBinding.readABI sig
   let procedure ← match d.procedure with
     | some p => pure p
     | none => do
       let frame ← (Signature.parse sig).mapError fun msg => s!"{d.header.location}: {name}: {msg}"
       pure ⟨name,frame,false⟩
-  return ⟨procedure,target,mode,callback,effect⟩
+  return ⟨procedure,target,mode,callback,effect,abi⟩
 
 /-- A provider's callback target belongs to its defining lexical scope. -/
 def Declaration.mapCallback (d : Declaration) (resolve : String → Except String String) : Except String Declaration := do
@@ -99,13 +105,12 @@ def Declaration.renameProcedure (d : Declaration) (name : String) : Declaration 
   {d with header := {d.header with content := .text words}, procedure := d.procedure.map fun p => {p with name}}
 
 def Declaration.frameWords (d : Declaration) : List String :=
-  let frame := match d.header.words.drop (d.header.words.idxOf "proc" + 2) with
-  | "c" :: _ :: "via" :: _ :: frame => frame
-  | "c" :: _ :: frame | "vtable" :: _ :: frame => frame
+  match d.header.words.drop (d.header.words.idxOf "proc" + 2) with
+  | "c" :: _ :: frame | "vtable" :: _ :: frame =>
+    let (_,frame) := ForeignBinding.readCallback frame
+    let (_,frame) := ForeignBinding.readEffect frame
+    (ForeignBinding.readABI frame).2
   | frame => frame
-  match frame with
-  | "effect" :: _ :: rest | "nowait" :: _ :: rest => rest
-  | _ => frame
 
 /-- Reconstruct the physical contract for a generated logical worker. The
     structured signature keeps logical modes and ordered results as well. -/

@@ -1206,7 +1206,7 @@ assembly-section = "target", assembly-target, NL, { assembly-member, NL } ;
 assembly-target = "x86_64", { X86-FEATURE } | ( "aarch64" | TARGET-MACRO ), { ASM-NAME } ;
 assembly-member = "clobber", { ASM-NAME } | "|", ASM-TEXT ;
 storage-foreign = [ "private" ], "foreign", "trusted", foreign-mode, "proc", GENERIC-NAME,
-                  foreign-target, [ "via", GENERIC-NAME ], [ provider-effect ], storage-signature ;
+                  foreign-target, [ "via", GENERIC-NAME ], [ provider-effect ], [ "abi", ABI-SCHEMA ], storage-signature ;
 foreign-target = "c", C-SYMBOL | "vtable", NAME ;
 provider-effect = "effect", provider-spec | "nowait", provider-spec ;
 provider-spec = "pure" | NAME, { ".", NAME }, "@", NAME, [ ":", NAME ] ;
@@ -2550,6 +2550,32 @@ The signature and C identifier are checked; the provider's ABI, exit occupancy a
 Foreign C symbols and granted host destructor symbols MUST be ASCII C identifiers and MUST NOT be C11 keywords. Native emission additionally reserves the exact foreign provider names `vv_slots_find` and `vv_slots_mask` for its sparse-search and occupancy-mask helpers and rejects a collision before emitting C. This does not reserve every `vv_` name or authorize a neighboring provider spelling; the normal declaration, module-grant and ABI checks still apply.
 
 `checkForeignOrigins_iff` characterizes the actual grant selector over a checked program. `emitExport_foreign_origin` connects that selector to native export: given the successful `lowerKeys` result and successful export, every foreign leaf in that specialization has its declared origin in the supplied host list. This theorem neither authenticates those origin labels nor proves the generated C or provider behavior.
+
+##### Native return conventions
+
+A direct C leaf may append `abi SCHEMA` after its effect clause and before
+`in`. `ABI-SCHEMA` is a result name with an optional angle-bracketed list of
+argument hints. For example, `abi nonnull<cptr<char>>` passes a borrowed byte
+view as a const character pointer and length. Inputs stay in order. Each
+hint covers one live input, skipping output slots. `arg` and omitted trailing
+hints preserve the usual C argument types.
+
+Live inputs are integers, booleans or call-scoped byte views. `ptr<T>` and
+`cptr<T>` cast a word through `uintptr_t` to a mutable or const pointer.
+`T` is one identifier or a single C base type. For byte views the cast
+changes only the data pointer, `T` must be `char` or `void`, and `bytes`
+requires `cptr`. Callbacks, descriptor transfers and vtable calls use their
+own ABI.
+
+The [return convention](../design/packages.md#call-a-function-or-macro-from-an-existing-c-header)
+selects the exit and up to one fresh success-only word. `value` always returns
+integer data. `nonnull` refuses on a null pointer, while `nullable` publishes
+it as zero. `zero` succeeds on integer zero without a result. `nonnegative`
+refuses on a negative signed integer and optionally publishes the other
+values. `void` succeeds without a result. The compiler emits a single
+invocation using the host's declaration or macro. The grant covers the C
+types, conversions and any lifetime represented by a raw address. Reference
+provider contracts describe the resulting logical exit and payload.
 
 ##### Publishing provider outputs
 

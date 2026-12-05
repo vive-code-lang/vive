@@ -33,7 +33,7 @@ theorem signature_iff : providerParams g d = .ok ps ↔ Signature g d ps := by
 
 def Direct (g : Checked) (d : Proc) (r : Row) :=
   d.nativeLeaf = some (.external r.1) ∧
-  ∃ ps, Signature g d ps ∧ r.2 = .call ps
+  ∃ ps, Signature g d ps ∧ r.2 = Provider.ofCall d ps
 
 theorem direct_iff : providerOf g q = .ok (some row) ↔ Direct g q.decl row := by
   obtain ⟨n,k⟩ := row

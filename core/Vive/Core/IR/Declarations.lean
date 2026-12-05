@@ -2,6 +2,7 @@ import Vive.Source.Instruction
 import Vive.Core.Result
 import Vive.Core.IR.LoanOrigin
 import Vive.Core.IR.Assembly
+import Vive.Core.IR.CCall
 import Vive.HostView.IR
 import Vive.Core.IR.Integer
 import Vive.Core.IR.ResourceEffect
@@ -566,6 +567,7 @@ structure Proc where
   stagedResults : List String := []
   nativeLeaf : Option NativeLeaf := none
   foreignMode : ForeignMode := .localCall
+  cCall? : Option Foreign.CCall := none
   providerEffect : Option Effects.Provider := none
   deadlockFree : Bool := false
   /-- Noescape providers may synchronously invoke this checked target. Slot zero is its context. -/

@@ -249,6 +249,16 @@ definition. Package implementations use their package binding environment.
 
 A logical module binds a C provider with an ordinary logical signature. The binding is private by default. Prefix it with `pub extern c` to let direct importers call the bound procedure. For example, `extern c parse(job) -> width size ! failure = ff_parse` takes one live word and publishes width and size on success or failure on refusal when the module declares `places: word`. An explicitly positioned vacant argument keeps its ABI position among live inputs. A failure-only result can use a named place type or the module default. The C provider must return normally. The optional `noescape`, `threadsafe`, `threadsafe noescape` and `transfer` contracts select the corresponding Core foreign calling convention. A host grants the declaring module authority to use these symbols. Direct calls and provider aliases use the same argument order and success and refusal places as the Core declaration.
 
+To call a function or macro in a granted header, put its
+[return convention](../../core/design/packages.md#call-a-function-or-macro-from-an-existing-c-header)
+after the symbol and before any effect clause. For example,
+`extern c noescape locate(data:bytes) -> key:word = key_at(const char*) nonnull`
+passes a pointer and a byte count. A null result refuses. Each hint applies
+to one logical input. Write `_` to keep its native representation, or omit
+trailing hints. A returned address is a word whose lifetime the host must
+honor. See the [Core rules](../../core/spec/SPEC.md#native-return-conventions)
+for the allowed input, result and refusal shapes.
+
 ### Pass arguments and receive results
 
 <a id="resolved-frame-calls"></a>
@@ -839,6 +849,8 @@ In the value grammar, `IDENT` excludes exactly the spellings in the `reserved-wo
 
 Physical and logical procedures use `CORE-NAME` for places. A frame expression can read a reserved spelling when it names a place in scope. In the parameter `edit edit` of [`resize_clone_seed`](../../core/std/sequence_resize.vive), the first `edit` sets the access mode and the second names the place read by `edit.remaining`. The [Lean specification](../../proofs/lean/README.md) checks the reserved words against the parser and characterizes this scope rule.
 
+`C-BASE` is an unquoted ASCII C identifier excluding C11 keywords, or one of `char`, `void`, `short`, `int`, `long`, `unsigned`, `signed`, `float` and `double`. It names the type pointed to by a C argument.
+
 In a braced module, semicolons terminate simple statements and the indicated declarations. There is no automatic insertion, implicit line continuation rule or silent spelling correction. Braces delimit blocks.
 
 ### Read the grammar
@@ -1069,7 +1081,8 @@ logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ], [ pr
                     ( "=", logical-value, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 logical-provider = provider-binding, [ provider-effect ], NEWLINE ;
 provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
-                   ( logical-signature | grouped-signature | ":", CORE-NAME ), "=", ( CORE-NAME | family-name ), [ "via", frame-word ] ;
+                   ( logical-signature | grouped-signature | ":", CORE-NAME ), "=", ( CORE-NAME | family-name ),
+                   [ provider-abi ], [ "via", frame-word ] ;
 logical-signature = ( "(", [ logical-group, { ",", logical-group } ], ")"
                     | logical-group, { [ "," ], logical-group } ),
                     [ "->", logical-group, { ",", logical-group } ],
@@ -1202,7 +1215,11 @@ effect-target = "@", ( CORE-NAME | INT ), { ".", CORE-NAME } ;
 call-policy = "invoke" | "isolated" | "permit", "[", [ effect-path, { ",", effect-path } ], "]" ;
 provider-effect = "effect", "pure" | ( "effect" | "nowait" ), effect-path, [ ":", CORE-NAME ] ;
 provider-mode = "noescape" | "threadsafe", [ "noescape" ] | "transfer" ;
-braced-provider = "extern", "c", [ provider-mode ], place-name, logical-signature, "=", CORE-NAME, [ "via", frame-word ], [ provider-effect ], ";" ;
+provider-abi = [ "(", [ c-input, { ",", c-input } ], ")" ],
+               ( "value" | "zero" | "nonnull" | "nullable" | "nonnegative" | "void" ) ;
+c-input = "_" | [ "const" ], C-BASE, "*" ;
+braced-provider = "extern", "c", [ provider-mode ], place-name, logical-signature, "=", CORE-NAME,
+                  [ provider-abi ], [ "via", frame-word ], [ provider-effect ], ";" ;
 parallel-call = "parallel", frame-word, frame-arguments, "|", frame-word, frame-arguments ;
 lexical-function = lexical-head, frame-block, ";" ;
 lexical-head = "let", CORE-NAME, [ ":", place-type ], "=", [ "move" ], "fn", [ logical-signature ] ;

@@ -6,10 +6,34 @@ import Vive.Core.Native.HostABI.State
 /-! Render trusted foreign providers with the selected native worker calling convention. -/
 namespace Vive.Core.Native
 
+/-- The first operand is either a raw address or the data in a pointer/count pair. -/
+private def convertInput (hint : Foreign.CInput) (ty : Ty) (args : List String) : List String :=
+  match hint, args with
+  | .ptr base ro, x :: xs =>
+    let cast := "(" ++ (if ro then "const " else "") ++ base ++ " *)"
+    let address := if ty == .word then "(uintptr_t)" ++ x else x
+    ("(" ++ cast ++ address ++ ")") :: xs
+  | _, _ => args
+
+/-- Evaluate the provider once and normalize its result before ordinary exit publication. -/
+private def nativeReturn (mode : Foreign.CResult) (call status : String) (out : Option String) : List String :=
+  let verdict := fun expr => s!"  bool {status} = {expr};"
+  let assign := fun expr => out.toList.map fun dst => s!"  {dst} = {expr};"
+  let result := status ++ "_result"
+  match mode with
+  | .void => [s!"  {call};", verdict "true"]
+  | .zero => [verdict s!"({call}) == 0"]
+  | .value => assign call ++ [verdict "true"]
+  | .nullable | .nonnull =>
+    [s!"  const void *{result} = {call};"] ++ assign ("(uintptr_t)" ++ result) ++
+      [verdict (if mode == .nonnull then result ++ " != NULL" else "true")]
+  | .nonnegative =>
+    [s!"  int64_t {result} = {call};"] ++ assign result ++ [verdict (result ++ " >= 0")]
+
 def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : List Record) : String := Id.run do
   let args := e.proc.decl.args.zipIdx
   let outputs := vacantParams args
-  let stem := foreignLocalPrefix symbol
+  let stem := providerBinder e.proc.decl symbol
   let arg := fun (i : Nat) => stem ++ toString i
   let out := fun (i : Nat) => stem ++ "out" ++ toString i
   let status := stem ++ "status"
@@ -47,7 +71,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   let temps := outputs.map fun (s, i) =>
     let count := if s.ty matches .slice _ then " size_t " ++ out i ++ "_len;" else ""
     "  " ++ foreignObjectType (shape s) symbol i records ++ " " ++ out i ++ ";" ++ count
-  let actuals := args.flatMap fun (s, i) =>
+  let actual := fun ((s, i) : Slot × Nat) =>
     if i == 0 && indirect then [receiver ++ "->state"]
     else if i == 0 && !cb.arguments.isEmpty then cb.arguments
     else
@@ -63,6 +87,15 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       | .storeIn _ => [taken i]
       | .objectEdit t => [if Foreign.isStore t then "&" ++ loan i else arg i]
       | _ => [if !s.live then "&" ++ out i else if e.valueInputs.contains i then arg i else "*" ++ arg i]
+  let invoke := fun operands => callee ++ "(" ++ String.intercalate ", " operands ++ ")"
+  let call := match e.proc.decl.cCall? with
+    | none => ["  bool " ++ status ++ " = " ++ invoke (args.flatMap actual) ++ ";"]
+    | some abi =>
+      let hints := abi.inputs.toArray
+      let inputs := args.filter (·.1.live)
+      let operands := inputs.zipIdx.flatMap fun (slot, i) =>
+        convertInput (hints[i]?.getD .arg) slot.1.ty (actual slot)
+      nativeReturn abi.result (invoke operands) status (outputs.head?.map fun (_,i) => out i)
   -- Admit every handle before publishing any result. Its resident layout
   -- belongs to the package, and nested edits may have disabled it.
   let handles := outputs.filterMap fun (s,i) =>
@@ -86,7 +119,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   return declarations ++ cb.definition ++ prototype ++ " {\n" ++ String.intercalate "\n"
     (["  /* Trusted ABI, exit occupancy and nounwind; no foreign semantics are proved. */"] ++ temps ++
      (if e.fpEnvironment then ["  vv_ieee_control " ++ stem ++ "env = vv_ieee_save();"] else []) ++
-     cb.setup ++ loans ++ transfers ++ ["  bool " ++ status ++ " = " ++ callee ++ "(" ++ String.intercalate ", " actuals ++ ");"] ++
+     cb.setup ++ loans ++ transfers ++ call ++
      (if e.fpEnvironment then ["  vv_ieee_restore(" ++ stem ++ "env);"] else []) ++
      cb.fault ++ fault ++ ["  if (" ++ status ++ ") {"] ++ admit ++ copies true ++ ["  } else {"] ++
      copies false ++ ["  }", "  return " ++ status ++ ";", "}"])

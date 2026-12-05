@@ -658,6 +658,43 @@ its targets. It succeeds if one of them is available. For example, the
 on this result without executing an instruction in the probe. It uses
 the same grant and feature checks as an assembly implementation.
 
+### Call a function or macro from an existing C header
+
+If the function returns data or a status directly, name its return convention
+after the symbol. This [catalog](../tests/integration/packages/header/lib.vive)
+uses an existing [header](../tests/integration/packages/header/catalog.h).
+
+```vive
+extern c noescape locate(data:bytes) -> key:word = key_at(const char*) nonnull
+extern c read_key(key:word) -> code:word = KEY_CODE(const Key*) value
+extern c match_key(code key:word) = key_match(_, const Key*) zero
+```
+
+The first call passes the byte address and length to `key_at`. A null
+pointer takes the refusal exit. Otherwise the address becomes a word,
+which the next two calls convert to a pointer to a read-only `Key`.
+The underscore keeps the integer argument unchanged. Trailing unchanged
+inputs can be omitted from the hint list.
+
+| Convention | When the Vive call succeeds | Fresh result |
+| --- | --- | --- |
+| `value` | Always | Integer as a word, including zero |
+| `nonnull` | Returned pointer is non-null | Address as a word |
+| `nullable` | Always | Address as a word, including zero for null |
+| `zero` | Integer is zero | None |
+| `nonnegative` | Signed integer is at least zero | Optional word |
+| `void` | After the function or statement macro returns | None |
+
+Use the same [trust and header settings](../tests/integration/packages/header/vive.toml)
+for inline and linked entries. With a return convention, the native compiler
+sees the header's declaration and an ordinary call, even for a function-like
+macro. Without one, the provider uses Vive’s boolean return and staged outputs.
+
+An address in a word carries no ownership or lifetime proof. Keep raw bindings
+private, check any conversion to a narrower C parameter and wrap owned handles
+in a resource with the correct disposer. Use `noescape` for byte views. The
+provider may not retain their storage after the call or unwind through Vive.
+
 ### Borrow several byte regions
 
 A `slice<bytes>` input borrows a C array of `vv_bytes` descriptors

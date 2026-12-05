@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Normalize
+import Vive.Surface.Syntax.Lists
+import Vive.Core.IR.CCall
 
 /-! Normalize an external C declaration to the same logical signature
     reader used by a local procedure, retaining its provider contract. -/
@@ -10,6 +12,26 @@ structure Provider where
   contract : List String
   symbol : String
   callback : List String
+
+def cInput : Parse String := do
+  let isConst ← Surface.accept "const"
+  let base ← Surface.take
+  if !isConst && base.text == "_" && (← Surface.peek).text != "*" then return "arg"
+  unless Core.Foreign.isCBase base.text do Surface.syntaxError base "expected a C pointer base type"
+  Surface.expect "*"
+  return (if isConst then "cptr<" else "ptr<") ++ base.text ++ ">"
+
+/-- An optional argument list precedes the C result mode. The physical
+    header carries both in one word after the other provider clauses. -/
+def cABI : Parse (List String) := do
+  let start ← Surface.peek
+  if ["via","effect","nowait","<eof>"].contains start.text then return []
+  let args ← if start.text == "(" then Parser.parens cInput else pure #[]
+  let mode ← Surface.take
+  unless (Core.Foreign.CResult.ofName? mode.text).isSome do
+    Surface.syntaxError mode "expected value, zero, nonnull, nullable, nonnegative or void"
+  let hints := if args.isEmpty then "" else "<" ++ String.intercalate "," args.toList ++ ">"
+  return ["abi",mode.text ++ hints]
 
 def callback : Parse (List String) := do
   if ← Surface.accept "via" then return ["via",← parseWord ["effect","nowait","<eof>"]]
@@ -24,7 +46,8 @@ def effect : Parse (List String) := do
   return []
 
 def providerSuffix : Parse (List String) := do
-  return (← callback) ++ (← effect)
+  let abi ← cABI
+  return (← callback) ++ (← effect) ++ abi
 
 def providerMode (tokens : Array Token) : Nat × List String :=
   let mode := if tokens[3]?.any (fun t => Identifier.valid t.text) then tokens[2]!.text else ""

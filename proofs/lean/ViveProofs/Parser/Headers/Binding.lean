@@ -2,14 +2,49 @@
 import Vive.Surface.Frame.Logical.Provider
 import ViveProofs.Parser.Headers.Arithmetic
 import ViveProofs.Parser.Operands.Reader
+import ViveProofs.Parser.Declarations.Lists
 
-/-! The first equals sign introduces the C symbol. Optional callback
-    and effect clauses follow it, each retaining a compound operand. -/
+/-! The first equals sign introduces the C symbol. An optional C
+    signature precedes the callback and effect clauses. -/
 namespace ViveProofs.Parser.Headers.External
 open Vive.Surface (Token Cursor)
-open Vive.Surface.Frame.Logical (callback effect providerSuffix cBinding?)
+open Vive.Surface.Frame.Logical (cInput cABI callback effect providerSuffix cBinding?)
 open Operands (Operand)
 open Grammar.Lexical (Name)
+
+def Pointer (s : Cursor) (kind word : String) (t : Cursor) :=
+  Vive.Core.Foreign.isCBase (token s).text ∧ (token (advance s)).text = "*" ∧
+    advance (advance s) = t ∧ kind ++ (token s).text ++ ">" = word
+
+def Input (s : Cursor) (word : String) (t : Cursor) :=
+  if (token s).text = "_" ∧ (token (advance s)).text ≠ "*" then "arg" = word ∧ advance s = t
+  else if (token s).text = "const" then Pointer (advance s) "cptr<" word t
+  else Pointer s "ptr<" word t
+
+theorem input_iff : Reads cInput s word t ↔ Input s word t := by
+  by_cases arg : (token s).text = "_" <;> by_cases ro : (token s).text = "const" <;>
+    by_cases star : (token (advance s)).text = "*" <;>
+      simp [cInput,accept_bind,reads_ite,Input,Pointer,arg,ro,star,and_assoc,exists_and_left]
+
+private theorem parens : Reads (Vive.Surface.Parser.parens cInput) s args t ↔
+    Declarations.Parens Input s args.toList t := by
+  rw [Declarations.parens_iff]
+  exact ⟨fun h => h.map (fun _ _ _ => input_iff.mp),fun h => h.map (fun _ _ _ => input_iff.mpr)⟩
+
+def Hints (s : Cursor) (args : Array String) (t : Cursor) :=
+  if (token s).text = "(" then Declarations.Parens Input s args.toList t else #[] = args ∧ s = t
+
+def ABI (s : Cursor) (words : List String) (t : Cursor) :=
+  if (token s).text ∈ ["via","effect","nowait","<eof>"] then [] = words ∧ s = t
+  else ∃ args u, Hints s args u ∧ (Vive.Core.Foreign.CResult.ofName? (token u).text).isSome ∧
+    ["abi",(token u).text ++ (if args.isEmpty then "" else "<" ++ String.intercalate "," args.toList ++ ">")] = words ∧
+    advance u = t
+
+theorem abi_iff : Reads cABI s words t ↔ ABI s words t := by
+  simp only [cABI,ABI,reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left',List.contains_iff_mem]
+  split
+  · simp
+  by_cases hints : (token s).text = "(" <;> simp [Hints,hints,parens,reads_ite,and_assoc,exists_and_left]
 
 inductive Callback (s : Cursor) : List String → Cursor → Prop
   | none_ (no : (token s).text ≠ "via") : Callback s [] s
@@ -44,10 +79,10 @@ theorem effect_iff : Reads effect s words t ↔ Effect s words t := by
     | given kind area => exact .inl ⟨kind,_,area,rfl⟩
 
 def Suffix (s : Cursor) (words : List String) (t : Cursor) :=
-  ∃ cb u, Callback s cb u ∧ ∃ mark, Effect u mark t ∧ cb ++ mark = words
+  ∃ abi v, ABI s abi v ∧ ∃ cb u, Callback v cb u ∧ ∃ mark, Effect u mark t ∧ cb ++ mark ++ abi = words
 
 theorem suffix_iff : Reads providerSuffix s words t ↔ Suffix s words t := by
-  simp [providerSuffix,callback_iff,effect_iff,Suffix]
+  simp [providerSuffix,abi_iff,callback_iff,effect_iff,Suffix]
 
 def Assignment (ts : Array Token) (i : Nat) :=
   ∃ here : i < ts.size, ts[i].text = "=" ∧ ∀ j (prior : j < i), (ts[j]'(Nat.lt_trans prior here)).text ≠ "="

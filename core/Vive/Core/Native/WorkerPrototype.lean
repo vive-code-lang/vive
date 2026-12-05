@@ -41,7 +41,7 @@ def directWorker (w : LinkedWorker) (l : Layout) (slots : List Slot)
   return ⟨symbol, (if w.mayFault then "int " else "bool ") ++ symbol ++ "(" ++ cParameters params.toList ++ ")", args.toList⟩
 
 def Emitter.signature (e : Emitter) (suffix := "") (reserved := false) : String :=
-  let binder := e.proc.decl.foreignSymbol.elim "a" foreignLocalPrefix
+  let binder := e.proc.decl.foreignSymbol.elim "a" (providerBinder e.proc.decl)
   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
     let ty := e.layout.ctype s.ty
     let readOnly := s.live && s.ty.isBorrowed && (!s.ty.isHostBorrow || e.valueInputs.contains i)

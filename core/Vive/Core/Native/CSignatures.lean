@@ -147,10 +147,14 @@ private def recordDefinitions (symbol : String) (params : List Foreign.Param) : 
 /-- Host-supplied functions share one C namespace across exported roots. -/
 inductive Provider where
   | call (params : List Foreign.Param)
+  | header
   | allocate
   | release
   | dispose (words : Nat)
   deriving BEq
+
+def Provider.ofCall (d : Proc) (ps : List Foreign.Param) : Provider :=
+  if d.cCall?.isSome then .header else .call ps
 
 def Provider.params : Provider → List Foreign.Param
   | .call ps => ps
@@ -161,15 +165,17 @@ def Layout.storageProviders (l : Layout) : List (String × Provider) :=
   let drops := l.disposers.map fun (name, n) => (name, Provider.dispose n)
   (pools ++ drops).eraseDups
 
-private def Provider.signature (symbol : String) : Provider → String × String
-  | .call ps => ("bool", foreignParams symbol ps)
-  | .allocate => ("void *", "size_t bytes, size_t alignment")
-  | .release => ("void", "void *data")
-  | .dispose n => ("void", HostABI.cParameters (List.replicate n "uint64_t"))
+private def Provider.signature (symbol : String) : Provider → Option (String × String)
+  | .call ps => some ("bool", foreignParams symbol ps)
+  | .header => none
+  | .allocate => some ("void *", "size_t bytes, size_t alignment")
+  | .release => some ("void", "void *data")
+  | .dispose n => some ("void", HostABI.cParameters (List.replicate n "uint64_t"))
 
 private def prototype (symbol : String) (provider : Provider) :=
-  let (result,args) := provider.signature symbol
-  s!"extern {result} {symbol}({args});"
+  match provider.signature symbol with
+  | some (result,args) => s!"extern {result} {symbol}({args});"
+  | none => s!"/* {symbol} is supplied by the native header. */"
 
 def foreignDeclaration (symbol : String) (provider : Provider) : String :=
   recordDefinitions symbol provider.params ++ prototype symbol provider
@@ -189,6 +195,7 @@ def parameterWord : Foreign.Param → String
 
 def Provider.words : Provider → List String
   | .call ps => "call" :: ps.map parameterWord
+  | .header => ["header"]
   | .allocate => ["alloc"]
   | .release => ["free"]
   | .dispose n => ["dispose", toString n]
@@ -199,13 +206,15 @@ def providerKey (symbol : String) (provider : Provider) :=
 /-- Shared providers appear in multiple root headers. As with record tags,
     guard equivalent declarations and let C diagnose incompatible shapes. -/
 def foreignPrototype (symbol : String) (provider : Provider) : String :=
+  if provider == .header then prototype symbol provider else
   let key := providerKey symbol provider
   recordDefinitions symbol provider.params ++ s!"#ifndef {key}\n#define {key}\n{prototype symbol provider}\n#endif"
 
 def foreignTypeCheck (symbol : String) (provider : Provider) : String :=
-  let (result,args) := provider.signature symbol
-  recordDefinitions symbol provider.params ++
-    s!"_Static_assert(_Generic(&{symbol}, {result} (*)({args}): 1, default: 0), \"incompatible Vive provider {symbol}\");"
+  match provider.signature symbol with
+  | none => prototype symbol provider
+  | some (result,args) => recordDefinitions symbol provider.params ++
+      s!"_Static_assert(_Generic(&{symbol}, {result} (*)({args}): 1, default: 0), \"incompatible Vive provider {symbol}\");"
 
 /-- Keep user headers outside the linkage block so they may contain C++ templates. -/
 def HostABI.cLinkage (decls : String) : String :=
@@ -228,6 +237,7 @@ def providerHeader? (symbol : String) (providers : List (String × Provider))
     (objects : List String := []) : Option String := do
   let records := providers.filter fun
     | (_, .call ps) => ps.any fun p => (p matches .recordOut _ | .callback _) || p.objectType?.isSome
+    | (_, .header) => false
     | _ => true
   guard (!records.isEmpty)
   return providerHeaderStart symbol ++ HostABI.resultIncludes ++ String.join (objects.map (· ++ "\n")) ++ providerDeclarations records
@@ -235,5 +245,16 @@ def providerHeader? (symbol : String) (providers : List (String × Provider))
 /-- Local worker names leave the external provider visible. -/
 def foreignLocalPrefix (symbol : String) : String :=
   if symbol.startsWith "a" then "b" else "a"
+
+/-- A function parameter must also leave every typedef used by a cast visible. -/
+def providerBinder (d : Proc) (symbol : String) : String := Id.run do
+  let stem := foreignLocalPrefix symbol
+  let some abi := d.cCall? | return stem
+  let mut width := 0
+  for hint in abi.inputs do
+    if let .ptr base _ := hint then
+      if base.startsWith stem then
+        width := max width ((base.toList.drop 1).takeWhile (· == '_')).length.succ
+  return stem ++ String.mk (List.replicate width '_')
 
 end Vive.Core.Native

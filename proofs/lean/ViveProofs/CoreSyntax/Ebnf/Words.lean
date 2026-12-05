@@ -24,6 +24,7 @@ def vocabulary : Grammar.Vocabulary String where
     | "NAT" => text.toNat?.isSome
     | "DECIMAL-WORD" => text.toNat?.any (fun n => n < 2^64)
     | "C-SYMBOL" => Vive.Core.Foreign.isCSymbol text
+    | "ABI-SCHEMA" => (Vive.Core.typeApplication text).isOk
     | "X86-FEATURE" => (Vive.Core.Assembly.Feature.parse .x86_64 text).isSome
     | "ASM-NAME" | "PERMIT-SEGMENT" => Vive.Identifier.valid text
     | "ASM-TEXT" => true

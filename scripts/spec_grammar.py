@@ -4,8 +4,14 @@ from collections import defaultdict, deque
 import ast
 import re
 
-EXTERNAL = {'IDENT', 'INT', 'FLOAT', 'STRING', 'BYTE-STRING', 'CORE-NAME', 'GROUP-NAME', 'GROUP-TAIL', 'NEWLINE', 'INDENT', 'DEDENT'}
+EXTERNAL = {'IDENT', 'INT', 'FLOAT', 'STRING', 'BYTE-STRING', 'CORE-NAME', 'C-BASE', 'GROUP-NAME', 'GROUP-TAIL', 'NEWLINE', 'INDENT', 'DEDENT'}
 GROUP_PREFIXES = {'read', 'order', 'repr', 'align', 'allocator', 'anchored', 'paired', 'vtable'}
+C_BASE_EXCLUDED = {
+    'auto', 'break', 'case', 'const', 'continue', 'default', 'do', 'else', 'enum', 'extern',
+    'for', 'goto', 'if', 'inline', 'register', 'restrict', 'return', 'sizeof', 'static',
+    'struct', 'switch', 'typedef', 'union', 'volatile', 'while', '_Alignas', '_Alignof',
+    '_Atomic', '_Bool', '_Complex', '_Generic', '_Imaginary', '_Noreturn', '_Static_assert', '_Thread_local',
+}
 META = re.compile(r'\s+|\(\*[\s\S]*?\*\)|"(?:[^"\\]|\\.)*"|[A-Za-z_][A-Za-z_0-9-]*|[=;,|{}\[\]()]')
 SOURCE = re.compile(r'\s+|#[^\n]*|`(?:[^`\\\n]|\\[^\n])*`|@|//[^\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\n]|\\(?:["\\nrt0]|x[0-9A-Fa-f]{2}|u\{[0-9A-Fa-f]+\}))*"|(?:[0-9](?:_?[0-9])*\.[0-9](?:_?[0-9])*(?:[eE][+-]?[0-9](?:_?[0-9])*)?|[0-9](?:_?[0-9])*[eE][+-]?[0-9](?:_?[0-9])*)|0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|\+%|-%|\*%|:=|->|=>|<<%|>>%|<<|>>|<=|>=|==|!=|&&|\|\||\.\.|[{}()\[\];:,.+*/%!=<>?&^|\-]')
 
@@ -245,6 +251,8 @@ class Grammar:
                                    and (symbol == 'GROUP-TAIL' or value not in GROUP_PREFIXES))
                     elif symbol == 'CORE-NAME':
                         matches = value.startswith('`') or re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', value)
+                    elif symbol == 'C-BASE':
+                        matches = re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', value) and value not in C_BASE_EXCLUDED
                     else:
                         matches = kind == symbol if isinstance(symbol, str) else value == symbol[1]
                     if matches:

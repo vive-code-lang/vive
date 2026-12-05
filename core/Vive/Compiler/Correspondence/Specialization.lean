@@ -265,7 +265,7 @@ theorem opaqueBinding (cert : Validation (packages units) linked graph named roo
     ∃ u ∈ units, ∃ m ∈ u.members, ∃ b,
       m.signature.name = i.name ∧ m.body = none ∧ graph.findProc? n = some b ∧
       b.decl.nativeLeaf = some (.linked ⟨m.abi,m.withoutRefusal⟩) ∧
-      b.decl.foreignMode = m.signature.foreignMode ∧ b.decl.providerEffect = m.signature.providerEffect := by
+      Link.cABI b.decl = Link.cABI m.signature ∧ b.decl.providerEffect = m.signature.providerEffect := by
   obtain ⟨raw,a,b,o,_,hit,pair⟩ := cert.definition inside selected
   have h := o.read
   simp [context,Inputs.read,absent] at h

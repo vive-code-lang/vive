@@ -30,6 +30,7 @@ structure RawProc where
   callback : Option String := none
   effect : Option (Bool × String) := none
   isMethod : Bool := false
+  abi : Option String := none
   deriving Inhabited
 
 /-- The source and destination still contain lexical layout operands here.

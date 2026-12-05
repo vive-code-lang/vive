@@ -2,11 +2,22 @@
 import Vive.Frontend.Header
 import Vive.Identifier
 
-/-! Resolve a provider's named effect and its optional wait flag
-    against the physical arguments of its declaration. -/
+/-! Resolve a provider's callback, C signature and named effect. -/
 namespace Vive.Frontend.Provider
 open Vive.Core (Result Proc Slot)
 open Vive.Core.Effects (Wait Provider)
+open Vive.Core.Foreign (CInput CResult CCall isCBase)
+
+def cInput (arg : String) : Result CInput := do
+  if arg == "arg" then return .arg
+  if let .ok (kind,[base]) := Vive.Core.typeApplication arg then
+    if (kind == "ptr" || kind == "cptr") && isCBase base then return .ptr base (kind == "cptr")
+  throw s!"expected arg, ptr<T> or cptr<T> in C ABI, got '{arg}'"
+
+def cCall (spec : String) : Result CCall := do
+  let (name,args) ← Vive.Core.typeApplication spec
+  let some result := CResult.ofName? name | throw s!"unknown C result mode '{name}'"
+  return {inputs := ← args.mapM cInput, result}
 
 def callback (resolve : Header.Resolve) (params : List String) (spec : String) : Result (String × List Vive.Core.Ty) := do
   let (name,args) ← Vive.Core.nameArg spec

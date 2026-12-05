@@ -48,7 +48,8 @@ def procedure (resolve : Resolve) (records : List Record) (fields : List ByteFie
   if let some leaf := raw.nativeLeaf then
     let callback ← raw.callback.mapM fun spec => problemAt loc (Provider.callback resolve p.params spec)
     let effect ← raw.effect.mapM fun (instant,spec) => problemAt loc (Provider.read p instant spec)
-    return {p with nativeLeaf := some leaf, foreignMode := raw.foreignMode, callback, providerEffect := effect}
+    let cCall? ← raw.abi.mapM fun spec => problemAt loc (Provider.cCall spec)
+    return {p with nativeLeaf := some leaf, foreignMode := raw.foreignMode, callback, providerEffect := effect, cCall?}
   Body.read resolve records fields loc p raw.body
 
 /-- Byte layouts describe source spelling. Checked operations and host signatures remain in the program. -/

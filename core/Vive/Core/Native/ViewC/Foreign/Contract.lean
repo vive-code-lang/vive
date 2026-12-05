@@ -23,7 +23,7 @@ open ScalarC.Hosted (Ports ports positions produce Writes)
 def supported (d : Proc) (a : Slot) :=
   a.ty == .word || (a.ty.isByteView && d.foreignMode.borrowsBytes && a.live && d.liveOnExit true a && d.liveOnExit false a)
 
-abbrev Direct (d : Proc) := d.args.all (supported d) ∧ Provider.direct d ∧ d.callback.isNone
+abbrev Direct (d : Proc) := d.args.all (supported d) ∧ Provider.direct d ∧ d.callback.isNone ∧ d.cCall?.isNone
 
 structure Profile where
   modes : Ports

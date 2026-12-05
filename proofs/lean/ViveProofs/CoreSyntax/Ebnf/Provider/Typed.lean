@@ -9,7 +9,7 @@ open Physical.Provider (Typed)
 
 theorem lexical_of_typed (typed : Typed v f d b p) (shape : Header.Foreign words b)
     (target : Target b.target) : Lexical b := by
-  refine ⟨⟨_,typed.name⟩,target,?_,?_⟩
+  refine ⟨⟨_,typed.name⟩,target,?_,?_,?_⟩
   · intro s source
     have c := typed.callback
     rw [source] at c
@@ -21,6 +21,14 @@ theorem lexical_of_typed (typed : Typed v f d b p) (shape : Header.Foreign words
   · rintro ⟨instant,spec⟩ source
     obtain ⟨_,_,_,ok⟩ := typed.effectSyntax shape source
     exact ok
+  · intro spec source
+    have h := typed.abi
+    rw [source] at h
+    generalize p.cCall? = call at h
+    cases h with
+    | some read =>
+      obtain ⟨⟨n,args⟩,app,_⟩ := Vive.Core.Result.bind_ok read
+      exact ⟨n,args,Types.typeApplication_iff.mp app⟩
 
 theorem Rules.typed (r : Rules g) (form : Header.Foreign words b)
     (emitted : Typed v f d b p) (target : Target b.target) :

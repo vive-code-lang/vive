@@ -240,6 +240,19 @@ fn score(x) -> out
         'status': 'ok', 'result': 34}
 
 
+def native_returns(tmp):
+    """Call header functions and macros through both linked and inline entries."""
+    project = shutil.copytree(FIXTURE.with_name('header'), tmp/'header')
+    cache, lib = tmp/'headers-cache', project/'lib.vive'
+    command('build', project, cache, '--kind', 'static', '--header', tmp/'exports.h', '-o', tmp/'keys.a')
+    for cc in ['cc', 'c++']:
+        subprocess.run([cc, '-O2', '-I', ROOT/'core/runtime', '-I', project, '-I', tmp,
+                        project/'client.c', tmp/'keys.a', '-o', tmp/'keys'], check=True)
+        subprocess.run([tmp/'keys'], check=True)
+    lib.write_text(lib.read_text().replace('const char*', 'char*', 1))
+    command('check', project, cache, error='incompatible C pointer hint')
+
+
 def open_edits(tmp):
     """Inline and linked visitors receive the same exclusive object and range."""
     project = tmp/'visitor'
@@ -816,6 +829,7 @@ def main():
         signed_view(tmp)
         package_framed_peer(tmp)
         package_generated_peer(tmp)
+        native_returns(tmp)
         open_edits(tmp)
         archived_lender(tmp)
         package_codes(tmp)

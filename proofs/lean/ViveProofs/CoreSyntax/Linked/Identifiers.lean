@@ -145,8 +145,7 @@ private theorem checked (tag : WorkerTag d) (src : Pending (locatedLine f.path d
     · exact (congrArg Proc.origin before).trans file
     · exact (congrArg Proc.location before).trans line
     · exact (congrArg Proc.isPrivate before).trans privacy
-  · obtain ⟨_,_,run⟩ := Result.bind_ok run
-    obtain ⟨_,_,run⟩ := Result.bind_ok run
+  · repeat' obtain ⟨_,_,run⟩ := Result.bind_ok run
     cases run; exact ⟨tag,valid,file,line,privacy⟩
 
 theorem Emits.workerHeader (h : Emits v f d p) : WorkerHeader f.path d p := by

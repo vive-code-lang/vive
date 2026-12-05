@@ -47,10 +47,12 @@ theorem entrySlots_eq (h : SameFrame a.decl b.decl) (args : Slots) :
   simp only [Array.map_map] at same
   exact same
 
+def cABI (d : Proc) := (d.foreignMode,d.cCall?)
+
 /-- Native identities include the linked worker's positional restrictions,
     effects and outcome contract. A callback keeps its concrete arguments. -/
 abbrev SameBoundary (rename : Renaming) (a b : Proc) : Prop :=
-  a.foreignMode = b.foreignMode ∧ (a.providerEffect = b.providerEffect ∧ a.deadlockFree = b.deadlockFree) ∧
+  cABI a = cABI b ∧ (a.providerEffect = b.providerEffect ∧ a.deadlockFree = b.deadlockFree) ∧
   b.callback = a.callback.map (fun (n,ts) => (rename n,ts))
 
 /-- The ordinary runner identifies a missing native leaf by its

@@ -42,8 +42,7 @@ private theorem issued (read : procedure resolve rs fs file imports raw = .ok d)
   split at read
   · cases read; exact plain no
   split at read
-  · obtain ⟨_,_,read⟩ := bind_ok read
-    obtain ⟨_,_,read⟩ := bind_ok read
+  · repeat' obtain ⟨_,_,read⟩ := bind_ok read
     cases read; exact plain no
   have preserved := congrArg Proc.byteMap (CoreSyntax.Body.finished read).header
   exact plain (preserved.trans no)

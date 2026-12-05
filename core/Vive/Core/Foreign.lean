@@ -8,16 +8,6 @@ namespace Vive.Core
 
 namespace Foreign
 
-/-- Foreign procedures and host destructors are named directly in generated C11. -/
-def isCSymbol (name : String) : Bool :=
-  let keywords := ["auto", "break", "case", "char", "const", "continue", "default", "do",
-    "double", "else", "enum", "extern", "float", "for", "goto", "if", "inline", "int",
-    "long", "register", "restrict", "return", "short", "signed", "sizeof", "static",
-    "struct", "switch", "typedef", "union", "unsigned", "void", "volatile", "while",
-    "_Alignas", "_Alignof", "_Atomic", "_Bool", "_Complex", "_Generic", "_Imaginary",
-    "_Noreturn", "_Static_assert", "_Thread_local"]
-  Identifier.valid name && !keywords.contains name
-
 /-- A foreign byte view borrows the caller's storage for the duration of the call. -/
 def checkedParam (d : Proc) (s : Slot) (records : List Record := []) : Result Param := do
   if s.ty.isByteView then
@@ -183,8 +173,37 @@ def checkCallback (d target : Proc) (types : List Ty) (records : List Record) : 
     if s.ty matches .buf _ then throw "a scoped callback cannot transfer owned buffers"
     discard <| checkedParam receiverFrame s records
 
+private def CInput.accepts (hint : CInput) (ty : Ty) : Bool :=
+  match hint with
+  | .arg => true
+  | .ptr base ro =>
+    isCBase base && (ty == .word ||
+      ((base == "char" || base == "void") && (ty == .mutbytes || (ty == .bytes && ro))))
+
+/-- A header call uses an ordinary foreign frame. Its return is the only
+    source of fresh data, and no pointer cast grants access to a Vive owner. -/
+def CCall.check (abi : CCall) (d : Proc) : Result Unit := do
+  unless (d.nativeLeaf matches some (.external _)) && d.callback.isNone && d.foreignMode != .transport do
+    throw "a native return convention requires a direct C provider"
+  let (inputs, outputs) := d.args.partition (·.live)
+  for s in inputs do
+    unless (s.ty matches .word | .boolean | .octet | .integer _ | .bytes | .mutbytes) && !editsInput d s do
+      throw s!"'{s.name}': expected an integer or borrowed byte input"
+  if abi.inputs.length > inputs.length then throw "too many C argument hints"
+  for (hint, s) in abi.inputs.zip inputs do
+    unless hint.accepts s.ty do throw s!"'{s.name}': incompatible C pointer hint"
+  let arityOK := match abi.result with
+    | .void | .zero => outputs.isEmpty
+    | .nonnegative => outputs.length <= 1
+    | .value | .nonnull | .nullable => outputs.length == 1
+  unless arityOK do throw s!"wrong number of outputs for C {abi.result.spelling}"
+  for s in outputs do
+    unless s.ty == .word && d.isFreshSuccessResult s do
+      throw "a native C return requires a fresh success-only word"
+
 def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) : Result Unit := do
   checkProfile d records
+  if let some abi := d.cCall? then abi.check d
   if !d.foreignMode.borrowsBytes && d.args.any (editsInput d) then
     throw "foreign edit inputs require noescape"
   if let some (.indirect member) := d.nativeLeaf then

@@ -54,8 +54,7 @@ theorem fault_direct (run : read v f raw = .ok p) (fault : ContainsFault p) : Di
   cases leaf : raw.nativeLeaf
   · exact ⟨m,t,meth,leaf⟩
   · simp only [leaf] at run
-    obtain ⟨_,_,run⟩ := Result.bind_ok run
-    obtain ⟨_,_,run⟩ := Result.bind_ok run
+    repeat' obtain ⟨_,_,run⟩ := Result.bind_ok run
     cases run
     exact (has empty).elim
 

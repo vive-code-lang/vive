@@ -22,11 +22,11 @@ variable (typed : Typed v f d b p)
 include typed
 
 theorem name : Types.Declaration b.procedure.name ⟨p.name,p.params,p.keyParams,p.orderParams,p.floatFamily⟩ := by
-  obtain ⟨_,_,c,_,_,_,_,rfl⟩ := typed
+  obtain ⟨_,_,c,_,_,_,_,_,_,rfl⟩ := typed
   exact c.parameters
 
 theorem parameters : p.args.map (·.name) = b.procedure.frame.formals.map Formal.name := by
-  obtain ⟨_,_,c,_,_,_,_,rfl⟩ := typed
+  obtain ⟨_,_,c,_,_,_,_,_,_,rfl⟩ := typed
   exact c.formals.1
 
 theorem named (args : ∀ f ∈ b.procedure.frame.formals, Header.Name f.name) : Named p.args := by
@@ -39,19 +39,23 @@ theorem named (args : ∀ f ∈ b.procedure.frame.formals, Header.Name f.name) :
   exact args f m
 
 theorem target : p.nativeLeaf = some b.target ∧ p.foreignMode = b.mode := by
-  obtain ⟨_,_,_,_,_,_,_,rfl⟩ := typed
+  obtain ⟨_,_,_,_,_,_,_,_,_,rfl⟩ := typed
   exact ⟨rfl,rfl⟩
 
 theorem callback : Option.Rel (Callback v.types p.params) b.callback p.callback := by
-  obtain ⟨_,_,_,_,_,cb,_,rfl⟩ := typed
+  obtain ⟨_,_,_,_,_,_,cb,_,_,rfl⟩ := typed
   exact cb
 
 theorem effect : Option.Rel (Annotation p) b.effect p.providerEffect := by
-  obtain ⟨_,_,_,_,_,_,spec,rfl⟩ := typed
+  obtain ⟨_,_,_,_,_,_,_,spec,_,rfl⟩ := typed
   generalize b.effect = e at spec ⊢
   cases spec with
   | none => exact .none
   | some h => exact .some (carry h rfl rfl rfl)
+
+theorem abi : Option.Rel DirectABI b.abi p.cCall? := by
+  obtain ⟨_,_,_,_,_,_,_,_,spec,rfl⟩ := typed
+  exact spec
 
 theorem effectSyntax (header : Header.Foreign words b) (source : b.effect = some (wait,spec)) :
     ∃ value, p.providerEffect = some value ∧ Contract p wait spec value ∧ Syntax spec := by
