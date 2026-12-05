@@ -20,7 +20,7 @@ fragment RoundConstants()
   | .long 0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
 
 private asm proc sha256_rounds_isa in context:mutbytes data:bytes ok = err =
-  target aarch64 __ARM_FEATURE_SHA2 __AARCH64EL__
+  target aarch64 __ARM_FEATURE_SHA2.HWCAP_SHA2.sha2 __AARCH64EL__
   clobber x9 x10 x11 v0 v1 v2 v3 v4 v5 v6 v7 v16 v17
   | mov x9, %[data]
   | mov x10, %[data_len]

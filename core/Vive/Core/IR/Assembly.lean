@@ -27,13 +27,18 @@ structure CpuBit where
 inductive Feature where
   | compiler (macroName : String) (probe : Option CpuBit)
   | cpu (name : String)
+  | hwcap (macroName flag extension : String)
   deriving Repr, Inhabited
 
 def Feature.parse (arch : Arch) (text : String) : Option Feature := do
-  match text.splitOn "." with
-  | [name] => guard (Vive.Identifier.valid name); return .compiler name none
-  | [name,leaf,reg,bit] =>
-    let .x86_64 := arch | none
+  match arch,text.splitOn "." with
+  | _,[name] => guard (Vive.Identifier.valid name); return .compiler name none
+  | .aarch64,[name,flag,extension] =>
+    guard (Vive.Identifier.valid name && Vive.Identifier.valid flag && Vive.Identifier.valid extension)
+    guard ((flag.startsWith "HWCAP_" && flag != "HWCAP_") ||
+           (flag.startsWith "HWCAP2_" && flag != "HWCAP2_"))
+    return .hwcap name flag extension
+  | .x86_64,[name,leaf,reg,bit] =>
     guard (Vive.Identifier.valid name)
     let some register := [Register.eax,.ebx,.ecx,.edx].find? (·.name == reg) | none
     let leaf ← leaf.toNat?
@@ -41,12 +46,11 @@ def Feature.parse (arch : Arch) (text : String) : Option Feature := do
     let bit ← bit.toNat?
     if h : bit < 32 then return .compiler name (some ⟨leaf.toUInt32,register,⟨bit,h⟩⟩)
     else none
-  | "cpu" :: name :: suffix =>
-    let .x86_64 := arch | none
+  | .x86_64,"cpu" :: name :: suffix =>
     guard (Vive.Identifier.valid name true)
     guard (suffix.all fun part => !part.isEmpty && part.toSubstring.all Char.isAlphanum)
     return .cpu (text.drop 4)
-  | _ => none
+  | _,_ => none
 
 structure Variant where
   arch : Arch

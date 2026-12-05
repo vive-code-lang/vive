@@ -44,16 +44,20 @@ deriving instance ToJson, FromJson for Core.Assembly.Arch
 deriving instance ToJson, FromJson for Core.Assembly.Register
 deriving instance ToJson, FromJson for Core.Assembly.CpuBit
 
--- CPU requirements have no macroName, so a reader that only understands
--- compiler guards cannot silently omit a required runtime test.
+-- Runtime selectors have their own keys so older readers cannot
+-- mistake them for compiler guards.
 instance : ToJson Core.Assembly.Feature where
   toJson
     | .compiler name probe => Json.mkObj [("macroName",toJson name),("probe",toJson probe)]
     | .cpu name => Json.mkObj [("cpu",toJson name)]
+    | .hwcap name flag ext => Json.mkObj [("hwcap",Json.mkObj
+        [("macroName",toJson name),("flag",toJson flag),("extension",toJson ext)])]
 
 instance : FromJson Core.Assembly.Feature where
   fromJson? j := do
     if let .ok cpu := j.getObjVal? "cpu" then return .cpu (← cpu.getStr?)
+    if let .ok cap := j.getObjVal? "hwcap" then
+      return .hwcap (← cap.getObjValAs? _ "macroName") (← cap.getObjValAs? _ "flag") (← cap.getObjValAs? _ "extension")
     return .compiler (← j.getObjValAs? _ "macroName") (← j.getObjValAs? _ "probe")
 
 deriving instance ToJson, FromJson for Core.Assembly.Variant

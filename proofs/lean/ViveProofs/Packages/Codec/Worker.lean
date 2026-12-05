@@ -83,7 +83,7 @@ payload_codec Assembly.CpuBit
 instance : Roundtrip Assembly.Feature where
   restored f := by
     cases f with
-    | cpu => rfl
+    | cpu | hwcap => rfl
     | compiler name probe =>
       change (do let p ← fromJson? (toJson probe); return Assembly.Feature.compiler name p) = _
       rw [Roundtrip.restored]; rfl

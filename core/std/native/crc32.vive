@@ -4,7 +4,7 @@ import ../crc32_portable.vive
 # AArch64 consumes the whole view. The x86 implementation folds stripes
 # modulo the reflected IEEE polynomial and publishes the complete-block prefix.
 private asm proc checksum in data:bytes seed:word used?:word value?:word ok = used value err =
-  target aarch64 __ARM_FEATURE_CRC32 __AARCH64EL__
+  target aarch64 __ARM_FEATURE_CRC32.HWCAP_CRC32.crc __AARCH64EL__
   clobber x9 x10 x11
   | mov %w[value], %w[seed]
   | mov %[used], %[data_len]

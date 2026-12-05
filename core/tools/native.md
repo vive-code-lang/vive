@@ -148,6 +148,26 @@ Pass deployment CPU and optimization flags to Clang. The [optimizer report](opti
 
 A `private asm proc` binds word operands and borrowed byte views. Core checks both exits, the assembler checks target instructions and clobbers, and the author is responsible for memory accesses and register effects. The reference interpreter and targets without an applicable variant take the refusal exit, which can call a portable implementation. See [instruction syntax](../spec/SPEC.md#native-assembly) and a [one-word example](../tests/integration/native_assembly/main.vive).
 
+On AArch64, a compiler macro can name a Linux hardware capability and
+the compiler extension needed for the instructions.
+
+```text
+target aarch64 __ARM_FEATURE_CRC32.HWCAP_CRC32.crc __AARCH64EL__
+```
+
+If the compiler already targets CRC, there is no runtime query.
+Otherwise, on little-endian Linux, the generated worker checks
+[`HWCAP_CRC32`](https://docs.kernel.org/arch/arm64/elf_hwcaps.html)
+through `getauxval` and caches the result. Only the instruction
+function enables `+crc`. The process can still run on a CPU without
+CRC. On other operating systems the compiler macro decides. Use GCC
+or Clang's integrated assembler for the runtime-selected function.
+
+[Select the standard implementations](../design/packages.md#select-a-native-standard-module)
+to use CRC or SHA without raising the minimum CPU requirement for
+the application. SHA-1 and SHA-256 test their own capabilities
+independently. `VIVE_DISABLE_ASM` still selects the portable code.
+
 On x86-64, `target x86_64 cpu.avx512f cpu.avx512cd` requires both
 features at runtime. Each `cpu.NAME` uses the C compiler's
 `__builtin_cpu_supports("NAME")`, including in target clones. For an

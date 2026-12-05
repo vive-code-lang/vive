@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zlib
 
 import vive
 
@@ -48,6 +49,13 @@ def exercise(work):
                     "-I", vive.runtime, *sorted(queue.glob("*.cc")), work / "queue.a",
                     "-o", work / "queue"], check=True)
     subprocess.run([work / "queue"], check=True)
+
+    codec = work / "codec.so"
+    vive.build(FIXTURES / "packages/codecs", codec, cc=CC, cache=work / "cache")
+    digest = C.CDLL(str(codec)).vive_digest
+    digest.restype, digest.argtypes = C.c_bool, [C.c_char_p, C.c_size_t, Word, C.POINTER(Word)]
+    data = bytes(range(251))
+    assert digest(data, len(data), 0, C.byref(result)) and result.value == zlib.crc32(data)
 
     src = work / "index.vive"
     shutil.copyfile(FIXTURES / "typed_modules/std_map.vive", src)

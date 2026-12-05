@@ -10,20 +10,22 @@ open Vive.Core.Assembly (Variant)
 
 theorem Rules.target_iff (r : Rules g) : Accepts g (ref "assembly-target") ws ↔
     ∃ name features v, ws = name::features ∧ Target name features v := by
-  rw [reference (r.forms "assembly-target" target (by simp [shapes])),choice,keyword,sequence]
+  rw [reference (r.forms "assembly-target" target (by simp [shapes])),choice,choice,keyword,keyword,sequence]
   constructor
-  · rintro (⟨_,rfl,read⟩ | ⟨_,_,rfl,read,features⟩)
+  · rintro (⟨_,rfl,read⟩ | ⟨_,rfl,read⟩ | ⟨_,_,rfl,read,features⟩)
     · obtain ⟨_,fs⟩ := x86_features.mp read
       exact ⟨_,_,_,rfl,_,_,.x86,fs,rfl⟩
-    · obtain ⟨n,arch,rfl,a,other⟩ := native_iff.mp read
-      obtain ⟨_,fs⟩ := (native_features other).mp features
+    · obtain ⟨_,fs⟩ := arm_features.mp read
+      exact ⟨_,_,_,rfl,_,_,.arm,fs,rfl⟩
+    · obtain ⟨n,rfl,a⟩ := macro_iff.mp read
+      obtain ⟨_,fs⟩ := (macro_features (n:=n)).mp features
       exact ⟨_,_,_,rfl,_,_,a,fs,rfl⟩
   · rintro ⟨n,ws,_,rfl,arch,fs,a,h,rfl⟩
     cases a with
     | x86 => exact .inl ⟨_,rfl,x86_features.mpr ⟨fs,h⟩⟩
-    | arm => exact .inr ⟨[_],_,rfl,native_iff.mpr ⟨_,_,rfl,.arm,by simp⟩,(native_features (by simp)).mpr ⟨fs,h⟩⟩
+    | arm => exact .inr (.inl ⟨_,rfl,arm_features.mpr ⟨fs,h⟩⟩)
     | toolchain pre valid =>
-      exact .inr ⟨[_],_,rfl,native_iff.mpr ⟨_,_,rfl,.toolchain pre valid,by simp⟩,(native_features (by simp)).mpr ⟨fs,h⟩⟩
+      exact .inr (.inr ⟨[_],_,rfl,macro_iff.mpr ⟨_,rfl,.toolchain pre valid⟩,macro_features.mpr ⟨fs,h⟩⟩)
 
 theorem Rules.member_iff (r : Rules g) : Accepts g (ref "assembly-member") ws ↔
     (∃ regs, ws = "clobber"::regs ∧ Registers regs) ∨ ∃ s, ws = ["|",s] := by

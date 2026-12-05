@@ -6,22 +6,37 @@ namespace Vive.Core.Native
 private def quoted (s : String) : String :=
   "\"" ++ (s.replace "\\" "\\\\").replace "\"" "\\\"" ++ "\""
 
-/-- A feature macro can carry a fallback CPUID leaf, register and bit for
-    baseline x86 binaries. Statically targeted binaries omit the probe. -/
+private def auxKey (flag : String) : String :=
+  if flag.startsWith "HWCAP2_" then "AT_HWCAP2" else "AT_HWCAP"
+
+private def missing (macros : List String) : String :=
+  String.intercalate " || " (macros.map fun name => "!defined(" ++ name ++ ")")
+
+/-- Both probes answer for the process. Cache the conjunction once per
+    alternative. A compiler target can establish every requirement statically. -/
 private def dispatch (features : List Assembly.Feature) : List String := Id.run do
-  let probes := features.filterMap fun
-    | .compiler name (some bit) => some (name,bit)
+  let macros := features.filterMap fun
+    | .compiler name (some _) | .hwcap name .. => some name
     | _ => none
-  if probes.isEmpty then return []
-  let leaves := (probes.map (·.2.leaf)).eraseDups
+  if macros.isEmpty then return []
+  let probes := features.filterMap fun
+    | .compiler _ (some bit) => some bit
+    | _ => none
+  let leaves := (probes.map (·.leaf)).eraseDups
   let query := leaves.flatMap fun leaf =>
-    let bits := probes.filterMap fun (_,p) =>
+    let bits := probes.filterMap fun p =>
       if p.leaf == leaf then some s!"({p.register.name} & (1u << {p.bit.val}))" else none
     ["      supported = supported && __get_cpuid_count(" ++ toString leaf ++ ", 0, &eax, &ebx, &ecx, &edx) && " ++
        String.intercalate " && " bits ++ ";"]
-  return ["#if " ++ String.intercalate " || " (probes.map fun p => "!defined(" ++ p.1 ++ ")"),
+  let aux := features.flatMap fun
+    | .hwcap name flag _ =>
+      ["#ifndef " ++ name, s!"      supported = supported && (getauxval({auxKey flag}) & {flag});", "#endif"]
+    | _ => []
+  return ["#if " ++ missing macros,
     "  static unsigned char cached;", "  unsigned char capability = __atomic_load_n(&cached, __ATOMIC_RELAXED);",
-    "  if (!capability) {", "      unsigned eax, ebx, ecx, edx;", "      bool supported = true;"] ++ query ++
+    "  if (!capability) {"] ++
+    (if probes.isEmpty then [] else ["      unsigned eax, ebx, ecx, edx;"]) ++
+    ["      bool supported = true;"] ++ query ++ aux ++
     ["      capability = supported ? 2 : 1;", "      __atomic_store_n(&cached, capability, __ATOMIC_RELAXED);",
      "  }", "  if (capability != 2) break;", "#endif"]
 
@@ -55,13 +70,14 @@ private def Emitter.instructions (e : Emitter) (v : Assembly.Variant) : List Str
      "    : " ++ String.intercalate ", " (clobbers.map quoted) ++ ");"] ++
     (if e.fpEnvironment then ["  vv_ieee_restore(saved_env);"] else []) ++ publish.reverse ++ ["  return true;"]
 
-/-- Clobbers such as x86 mask registers need their ISA enabled in the
-    function containing the asm. Keep dispatch outside that function. -/
+/-- Keep runtime tests outside the function compiled for an optional ISA. -/
 private def Emitter.assemblyVariant (e : Emitter) (v : Assembly.Variant) (i : Nat) :
     List String × List String := Id.run do
   let guards := "!defined(VIVE_DISABLE_ASM)" :: ("defined(" ++ v.arch.macroName ++ ")") ::
     (v.features.filterMap fun
       | .compiler name none => some ("defined(" ++ name ++ ")")
+      | .hwcap name flag _ =>
+        some s!"(defined({name}) || (defined(__linux__) && defined({auxKey flag}) && defined({flag})))"
       | _ => none)
   let cpu := v.features.filterMap fun
     | .cpu name => some name
@@ -71,11 +87,16 @@ private def Emitter.assemblyVariant (e : Emitter) (v : Assembly.Variant) (i : Na
   let branch := fun body => [enabled, "  do {"] ++ checks ++ dispatch v.features ++ body ++ ["  } while (0);", "#endif"]
   if v.instructions.isEmpty then return ([], branch ["  return true;"])
   let body := e.instructions v
-  if cpu.isEmpty || v.clobbers.isEmpty then return ([], branch body)
+  let caps := v.features.filterMap fun
+    | .hwcap name _ ext => some (name,"+" ++ ext)
+    | _ => none
+  if caps.isEmpty && (cpu.isEmpty || v.clobbers.isEmpty) then return ([], branch body)
   let suffix := s!"_asm{i}"
-  let target := quoted (String.intercalate "," cpu)
-  let leaf := [enabled, "static inline __attribute__((target(" ++ target ++ "))) " ++ e.signature suffix ++ " {"] ++
-    body ++ ["}", "#endif"]
+  let targets := if caps.isEmpty then cpu else (caps.map Prod.snd).eraseDups
+  let attr := "__attribute__((target(" ++ quoted (String.intercalate "," targets) ++ ")))"
+  let header := if caps.isEmpty then ["static inline " ++ attr ++ " " ++ e.signature suffix ++ " {"]
+    else ["#if " ++ missing (caps.map Prod.fst), attr, "#endif", "static inline " ++ e.signature suffix ++ " {"]
+  let leaf := [enabled] ++ header ++ body ++ ["}", "#endif"]
   let args := (if e.banked then ["banks"] else []) ++ (List.range e.argumentCount).map fun j => s!"a{j}"
   let call := e.toModule.symbol e.proc.decl.name ++ suffix ++ "(" ++ String.intercalate ", " args ++ ")"
   return (leaf, branch ["  return " ++ call ++ ";"])
@@ -83,8 +104,14 @@ private def Emitter.assemblyVariant (e : Emitter) (v : Assembly.Variant) (i : Na
 def Emitter.assemblyBody (e : Emitter) (prototype : String) (variants : List Assembly.Variant) : String :=
   let includes := if variants.any (fun v => v.features.any (· matches .compiler _ (some _))) then
     "#if defined(__x86_64__)\n#include <cpuid.h>\n#endif\n" else ""
+  let caps := variants.flatMap fun v => v.features.filterMap fun
+    | .hwcap name .. => some name
+    | _ => none
+  let headers := if caps.isEmpty then "" else
+    "#if !defined(VIVE_DISABLE_ASM) && defined(__aarch64__) && defined(__linux__) && (" ++ missing caps ++
+    ")\n#include <sys/auxv.h>\n#include <asm/hwcap.h>\n#endif\n"
   let parts := variants.zipIdx.map fun (v,i) => e.assemblyVariant v i
-  includes ++ String.intercalate "\n" (parts.flatMap Prod.fst ++ [prototype ++ " {"] ++
+  includes ++ headers ++ String.intercalate "\n" (parts.flatMap Prod.fst ++ [prototype ++ " {"] ++
     parts.flatMap Prod.snd ++ ["  return false;", "}"])
 
 end Vive.Core.Native

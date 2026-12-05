@@ -91,7 +91,9 @@ trust = ["asm:std@1/native/crc32.vive"]
 
 Choose one provider of `crc32_ieee_update` for the package graph.
 `crc32` uses portable operations. `native/crc32` uses supported
-instructions and falls back to those operations. Selecting the module
+instructions and falls back to those operations. On Linux AArch64 and
+x86-64, [runtime selection](../tools/native.md#native-instructions-and-module-selection)
+works with baseline compiler flags. Selecting the module
 alone leaves assembly untrusted. Grant only the file you have reviewed.
 
 ### Group public procedures

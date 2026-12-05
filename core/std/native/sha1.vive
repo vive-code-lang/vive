@@ -2,7 +2,7 @@
 
 # Five chaining words and the last sixteen schedule words are observable.
 private asm proc sha1_resident in block:mutbytes ok = err =
-  target aarch64 __ARM_FEATURE_SHA2 __AARCH64EL__
+  target aarch64 __ARM_FEATURE_SHA2.HWCAP_SHA1.sha2 __AARCH64EL__
   clobber x9 x10 v0 v1 v2 v3 v4 v5 v6 v7 v16 v17 v18
   | ldr q0, [%[block]]
   | rev32 v0.16b, v0.16b

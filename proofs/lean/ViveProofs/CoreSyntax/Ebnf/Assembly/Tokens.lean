@@ -10,7 +10,7 @@ open Grammar.Rule (token many)
 open Physical.Assembly (Architecture Requirement Registers)
 open Grammar.Lexical (Name)
 open Types (Each)
-open Vive.Core.Assembly (Arch)
+open Vive.Core.Assembly (Feature)
 
 private theorem atom_list (h : Accepts g (many (token k)) ws) : ∀ w ∈ ws, vocabulary.token k w := by
   generalize eq : many (token k) = shape at h
@@ -44,39 +44,36 @@ theorem registers : Accepts g regs ws ↔ Registers ws := by
   exact ⟨fun h w m => (Grammar.Lexical.name_iff w false).mp (atom_list h w m),
     fun h => list_atoms (fun w m => (Grammar.Lexical.name_iff w false).mpr (h w m))⟩
 
-theorem native_features (other : arch ≠ .x86_64) : Accepts g regs ws ↔ ∃ fs, Each (Requirement arch) ws fs := by
+theorem macro_features : Accepts g regs ws ↔ ∃ fs, Each (Requirement (.targetMacro n)) ws fs := by
   rw [registers,each_exists]
-  exact ⟨fun h w m => ⟨_,bare (h w m)⟩,fun h w m => let ⟨_,f⟩ := h w m; plain other f⟩
+  exact ⟨fun h w m => ⟨_,bare (h w m)⟩,fun h w m => let ⟨_,f⟩ := h w m; plain f⟩
 
-theorem x86_features : Accepts g (many (token "X86-FEATURE")) ws ↔ ∃ fs, Each (Requirement .x86_64) ws fs := by
+private theorem features (read : ∀ w, vocabulary.token k w = (Feature.parse arch w).isSome) :
+    Accepts g (many (token k)) ws ↔ ∃ fs, Each (Requirement arch) ws fs := by
   rw [each_exists]
-  constructor
-  · intro h w m
-    obtain ⟨f,ok⟩ := Option.isSome_iff_exists.mp (atom_list h w m)
-    exact ⟨f,Physical.Assembly.requirement ok⟩
-  · intro h
-    apply list_atoms
-    intro w m
-    obtain ⟨f,ok⟩ := h w m
-    exact Option.isSome_iff_exists.mpr ⟨f,ok.read⟩
+  have hit w : vocabulary.token k w ↔ ∃ f, Requirement arch w f := by
+    simp only [read,Option.isSome_iff_exists,Physical.Assembly.requirement_iff]
+  exact ⟨fun h w m => (hit w).mp (atom_list h w m),fun h => list_atoms (fun w m => (hit w).mpr (h w m))⟩
 
-theorem native_iff : Accepts g native ws ↔ ∃ n a, ws = [n] ∧ Architecture n a ∧ a ≠ .x86_64 := by
-  rw [choice]
+theorem x86_features : Accepts g (many (token "X86-FEATURE")) ws ↔ ∃ fs, Each (Requirement .x86_64) ws fs :=
+  features fun _ => rfl
+
+theorem arm_features : Accepts g (many (token "ARM-FEATURE")) ws ↔ ∃ fs, Each (Requirement .aarch64) ws fs :=
+  features fun _ => rfl
+
+theorem macro_iff : Accepts g (token "TARGET-MACRO") ws ↔ ∃ n, ws = [n] ∧ Architecture n (.targetMacro n) := by
   constructor
-  · rintro (arm | sym)
-    · exact ⟨_,_,literal_iff.mp arm,.arm,by simp⟩
-    · cases sym with
-      | token ok =>
-        obtain ⟨pre,id⟩ := Bool.and_eq_true_iff.mp ok
-        obtain ⟨cs,start⟩ := (Text.startsWith_iff ..).mp pre
-        exact ⟨_,_,rfl,.toolchain start ((Grammar.Lexical.name_iff ..).mp id),by simp⟩
-  · rintro ⟨word,a,rfl,h,other⟩
+  · intro sym
+    cases sym with
+    | token ok =>
+      obtain ⟨pre,id⟩ := Bool.and_eq_true_iff.mp ok
+      obtain ⟨cs,start⟩ := (Text.startsWith_iff ..).mp pre
+      exact ⟨_,rfl,.toolchain start ((Grammar.Lexical.name_iff ..).mp id)⟩
+  · rintro ⟨word,rfl,h⟩
     cases h with
-    | x86 => contradiction
-    | arm => exact .inl (literal_iff.mpr rfl)
     | toolchain pref valid =>
-      exact .inr (.token (Bool.and_eq_true_iff.mpr
-        ⟨(Text.startsWith_iff ..).mpr ⟨_,pref⟩,(Grammar.Lexical.name_iff ..).mpr valid⟩))
+      exact .token (Bool.and_eq_true_iff.mpr
+        ⟨(Text.startsWith_iff ..).mpr ⟨_,pref⟩,(Grammar.Lexical.name_iff ..).mpr valid⟩)
 
 theorem text_iff : Accepts g (token "ASM-TEXT") ws ↔ ∃ text, ws = [text] := by
   constructor

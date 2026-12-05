@@ -26,6 +26,7 @@ def vocabulary : Grammar.Vocabulary String where
     | "C-SYMBOL" => Vive.Core.Foreign.isCSymbol text
     | "ABI-SCHEMA" => (Vive.Core.typeApplication text).isOk
     | "X86-FEATURE" => (Vive.Core.Assembly.Feature.parse .x86_64 text).isSome
+    | "ARM-FEATURE" => (Vive.Core.Assembly.Feature.parse .aarch64 text).isSome
     | "ASM-NAME" | "PERMIT-SEGMENT" => Vive.Identifier.valid text
     | "ASM-TEXT" => true
     | "QUOTED-BYTES" => (Vive.Core.ByteLiterals.decode text).isOk

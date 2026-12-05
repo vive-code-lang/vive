@@ -11,8 +11,8 @@ local infixr:60 " ⋅ " => Rule.seq
 
 abbrev nl := token "NL"
 abbrev regs := many (token "ASM-NAME")
-abbrev native := alt (literal "aarch64") (token "TARGET-MACRO")
-abbrev target := alt (literal "x86_64" ⋅ many (token "X86-FEATURE")) (native ⋅ regs)
+abbrev target := alt (literal "x86_64" ⋅ many (token "X86-FEATURE"))
+  (alt (literal "aarch64" ⋅ many (token "ARM-FEATURE")) (token "TARGET-MACRO" ⋅ regs))
 abbrev member := alt (literal "clobber" ⋅ regs) (literal "|" ⋅ token "ASM-TEXT")
 abbrev rows := many (ref "assembly-member" ⋅ nl)
 abbrev section_ := literal "target" ⋅ ref "assembly-target" ⋅ nl ⋅ rows
