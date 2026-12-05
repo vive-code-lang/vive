@@ -4,6 +4,19 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 409 / contract 422 — support native C return conventions
+
+A direct C leaf can name a function or macro from a host header and state how
+its result selects the Vive exit. Use `value`, `nonnull`, `nullable`, `zero`,
+`nonnegative` or `void` after the C symbol in Surface. Core carries this
+choice in an `abi` clause. Integer inputs and scoped byte views retain their
+order. Optional pointer hints apply only to raw words and byte addresses.
+
+Existing declarations keep their boolean status and output pointers. Callers
+and grants are unchanged. To remove an adapter, check the header types,
+address lifetimes, return convention and the caller’s state on refusal.
+See the [package example](../../core/design/packages.md#call-a-function-or-macro-from-an-existing-c-header).
+
 ## Draft 408 / contract 421 — describe inline ownership and loans
 
 This edition updates VC-004 (custody), VC-005 (loans), VC-007 (value duties) and VC-013 (host interoperability).
@@ -7328,3 +7341,5 @@ Interface review at `3d7ef6bec90c549d43bf391ee3881256de346654`: Reviewed VC-013 
 Interface review at `8393388808075b669aa8a55e2a2e522944759832`: Reviewed VC-005 with the task library and shared references on both branches of a native query
 
 Interface review at `0a15d2890480335ddac36fe304cf39ef6457e13d`: Reviewed conditional BinaryHeap mobility under VC-007 and VC-013 with a host-created priority queue
+
+Interface review at `671eacdc37c522c3809df0dd6e594c4f91725dea`: Reviewed VC-010 and VC-013 provider suffixes, physical bindings, package identities, exit publication and host grants
