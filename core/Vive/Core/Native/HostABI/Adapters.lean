@@ -42,13 +42,18 @@ def borrowed (symbol ret : String) (params : List Parameter) (embedded : Bool) (
       ("VV_SITE_SPANS_" ++ symbol, "call", "site", s!"::vive::call_site<&::{symbol}> &site" :: formals)
     | .ordinary =>
       ((if embedded then "VV_INLINE_SPANS_" else "VV_SPANS_") ++ symbol, symbol, "::" ++ symbol, formals)
+  -- A constrained handle parameter makes the adapter a function template.
+  -- Only a concrete adapter has one address to specialize.
+  let entry := if embedded && form == Form.ordinary && !params.any (· matches .wrapped ..) then
+    [s!"#ifdef VV_SPANS_{symbol}", s!"VV_HEADER_ENTRY(::vive::borrowed::, {symbol})", "#endif"]
+    else []
   String.intercalate "\n" ([
     s!"#if defined(VIVE_CPP_SPANS) && defined(__cplusplus) && __cplusplus >= 202002L && !defined({guardName})",
     "#define " ++ guardName, "extern \"C++\" {", "#include \"vive_borrowed.h\"",
     "namespace vive::borrowed {",
     "VV_BORROWED_INLINE " ++ ret ++ " " ++ name ++ "(" ++ cParameters formals ++ ") {",
     "  return " ++ target ++ "(" ++ String.intercalate ", " (params.flatMap Parameter.args) ++ ");",
-    "}"] ++ extra ++ ["} }","#endif",""])
+    "}"] ++ extra ++ ["} }"] ++ entry ++ ["#endif",""])
 
 private def Parameter.raw : Parameter → List String
   | .single _ n | .pointer _ n | .wrapped _ _ n => [n]

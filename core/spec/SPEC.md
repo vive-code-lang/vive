@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.381 / contract 394.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `080e5a6de9ee9a3e1b981e391dcf32bbee6b32fb`.
+> **Paired edition 0.1-draft.382 / contract 395.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `080e5a6de9ee9a3e1b981e391dcf32bbee6b32fb`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -2825,6 +2825,13 @@ translation unit. Both wrappers have the same C signature, check the
 caller's inputs and publish results on the declared exits. Recompile
 the caller when an embedded callee changes.
 [Package example](../design/packages.md#inline-an-export-in-a-c-or-c-caller) · [C and C++ clients](../tests/integration/packages/check.py)
+
+For a C++17 host, `vive::entry<Function>` is a typed pointer to
+the locally visible header entry or, if there is none, the external
+function. Include the desired bodies before instantiating the selector.
+The same rule applies to concrete C++20 span adapters. An owning-handle
+adapter needs its template argument deduced by a direct call.
+[Passing exports to C++ templates](../../core/design/packages.md#pass-an-export-to-a-c-template)
 
 Under `[native]`, `local = ["vive_scale"]` lets the selected C export import eligible reachable worker bodies across package boundaries in an optimized build. These imports are exempt from the normal body-size budget. Cold and opaque calls keep external definitions, and provider grants and saved state still determine eligibility. Editing an imported body rebuilds that caller. The C compiler makes its own inlining decisions. [Host-local imports](../design/packages.md#compile-a-host-export-with-its-callees)
 

@@ -193,7 +193,7 @@ int main(int argc, char **) {
     check_bound_calls();
     check_image();
     check_visit(vive_visit_queue);
-    check_visit(VIVE_INLINE_FN(vive_visit_queue));
+    check_visit(vive::entry<vive_visit_queue>);
 
     {
         namespace v = vive::borrowed;
@@ -204,7 +204,9 @@ int main(int argc, char **) {
         uint64_t value = 99;
         std::string_view input("a\0b", 3);
         index.field_index = 1;
-        assert(v::vive_copy_byte(bytes, input, &index, &value) && bytes[0] == 0 && value == 0);
+        constexpr auto copy_slice = vive::entry<v::vive_copy_byte>;
+        static_assert(copy_slice == &v::VIVE_INLINE_FN(vive_copy_byte));
+        assert(copy_slice(std::span(bytes), input, &index, &value) && bytes[0] == 0 && value == 0);
         index.field_index = 2;
         assert(v::vive_copy_byte(bytes, std::span(input), &index, &value) && bytes[0] == 'b');
         assert(!v::vive_copy_byte(bytes, bytes, &index, &value) && bytes[0] == 'b');

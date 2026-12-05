@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.381 / contract 394.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `080e5a6de9ee9a3e1b981e391dcf32bbee6b32fb`.
+> **Paired edition 0.1-draft.382 / contract 395.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `080e5a6de9ee9a3e1b981e391dcf32bbee6b32fb`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -4510,6 +4510,13 @@ views and typed references, slices or views of C values. A direct
 uses the library symbol. To pass the local header function to a callback,
 use `VIVE_INLINE_FN(vive_scale)`.
 [Eligible workers and caller requirements](../../core/spec/SPEC.md#native-export-metadata)
+
+For a C++17 host, `vive::entry<Function>` is a typed pointer to
+the locally visible header entry or, if there is none, the external
+function. Include the desired bodies before instantiating the selector.
+The same rule applies to concrete C++20 span adapters. An owning-handle
+adapter needs its template argument deduced by a direct call.
+[Passing exports to C++ templates](../../core/design/packages.md#pass-an-export-to-a-c-template)
 
 An inline entry can forward a `slots<T>` or `buffer<T>` argument
 or a shared reference to either.

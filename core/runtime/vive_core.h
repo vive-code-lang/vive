@@ -91,6 +91,30 @@ VV_STATE_DISPOSE void vv_buffer_state_dispose(vv_buffer_state *state) {
 /* Typed, translation-unit-local entry for a selected package export. */
 #define VIVE_INLINE_FN(symbol) vv_inline_##symbol
 
+#if defined(__cplusplus) && __cplusplus >= 201703L
+extern "C++" {
+namespace vive {
+namespace {
+/* Resolve on instantiation. Eagerly storing every address makes debug
+   builds emit unused workers, including their external dependencies. */
+template<auto Function>
+constexpr auto entry_address() { return Function; }
+
+template<auto Function>
+constexpr auto entry = entry_address<Function>();
+}
+}
+}
+#define VV_HEADER_ENTRY(scope, symbol)                                  \
+  extern "C++" { namespace vive { namespace {                           \
+    template<> constexpr auto entry_address<&scope symbol>() {          \
+      return &scope VIVE_INLINE_FN(symbol);                             \
+    }                                                                   \
+  } } }
+#else
+#define VV_HEADER_ENTRY(scope, symbol)
+#endif
+
 #ifdef __cplusplus
 #define VV_RESTRICT __restrict
 #define VV_LITERAL(T) T

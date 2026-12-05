@@ -642,6 +642,36 @@ same parameter types and success result as the external function. Its
 address is local to one translation unit. Recompile callers when the
 generated header changes.
 
+#### Pass an export to a C++ template
+
+A helper can take the name of any concrete export and call
+`vive::entry<Request>`. The pointer has the original signature. It selects
+the header body when one is visible here and the public symbol otherwise.
+The choice is made at compile time. Include the desired headers before
+the first use.
+
+```cpp
+#include "vive_core.h"
+#include "package.h"
+
+template<auto Request>
+bool run(uint64_t x, uint64_t *out) {
+    return vive::entry<Request>(x, out);
+}
+```
+
+For example, `run<vive_scale>(x, &out)` follows the same selection as
+`vive_scale(x, &out)` even if a later build changes which workers are
+inline. Use `&vive_scale` when you need the stable external address.
+Selection is local to a translation unit and requires C++17.
+
+With C++20 and `VIVE_CPP_SPANS`, you can also select a concrete
+`vive::borrowed` adapter. Pass a `std::span` when forwarding a raw
+array through a pointer. Adapters taking an owning handle are function
+templates. Call them directly so C++ can deduce the handle type.
+[Split-header example](../tests/integration/packages/queue/length.cc) ·
+[Borrowed byte example](../tests/integration/packages/queue/client.cc)
+
 If a hot floating-point call stays out of line, check the caller's rounding
 and contraction settings. For a function that should follow Vive's strict
 settings, enclose its definition between `VV_IEEE_STRICT_BEGIN` and

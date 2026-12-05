@@ -626,6 +626,11 @@ def resident_queue(work):
                         "-o", work/"queue"], check=True)
         subprocess.run([work/"queue", *(["shared"] if shared else [])], check=True)
 
+    # Unused inline bodies must not pull imports into a debug executable.
+    subprocess.run(["c++", "-std=c++17", "-O0", "-I", ROOT/"core/runtime",
+                    "-include", work/"queue.h", "-x", "c++", "-", "-o", work/"unused"],
+                   input=b"int main() {}", check=True)
+
 
 def saved_move(work):
     src = work/"saved-move"
