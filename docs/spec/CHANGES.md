@@ -4,6 +4,22 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 406 / contract 419 — describe buffer indexing and stable key workers
+
+Under [VC-013](../../core/spec/SPEC.md#vc-013), a C++ host can write
+`pixels[i]` on a typed buffer lvalue and test a typed or opaque buffer
+with `empty()`. The same ownership, range and invalidation rules apply
+as for a span. [Worked example](../../core/design/packages.md#grow-a-buffer-and-lend-its-contents)
+
+Under [VC-017](../../core/spec/SPEC.md#vc-017), independent selections
+in the same namespace preserve each derived key worker’s identity.
+The package driver can replan a caller without visiting other exports
+just to recover the names of equality, ordering and hashing workers.
+[Staging times and work counts](../../python/README.md)
+include `plan_workers` for diagnosing repeated visits. Checking repeated
+call arguments also shares the procedure index across positions.
+Existing sources and exported signatures need no changes.
+
 ## Draft 405 / contract 418 — scope temporary owners
 
 In [framed calls](../../surface/spec/SPEC.md#transfer-a-fresh-owner),
@@ -7273,3 +7289,5 @@ Interface review at `e1744406a96fed2080506eebfb2a9adc1782e362`: Reviewed S-FRAME
 Interface review at `1c34dd0bfc865ea32231b70845b9e96199ae212a`: Reviewed S-FRAME-001, VC-004 and VC-013 scoped disposal, provider declarations, failure continuations and scalar import planning
 
 Interface review at `e325a2053912c664c92d0ca3eaafaa8b71e36af6`: Reviewed S-FRAME-001 and VC-004 body lifetimes and refusal at named, indexed and nested taking calls
+
+Interface review at `119ca6d65fa3880ff0c4982550a2f445f830f09c`: Reviewed VC-013 and VC-017 for C++ buffer loans, shared call indexes and derived worker identity

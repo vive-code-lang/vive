@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.405 / contract 418.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `e325a2053912c664c92d0ca3eaafaa8b71e36af6`.
+> **Paired edition 0.1-draft.406 / contract 419.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `119ca6d65fa3880ff0c4982550a2f445f830f09c`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -2336,6 +2336,12 @@ adapter, that name denotes the C function itself. Choosing a local inline
 entry with `vive::entry` works with either spelling.
 [Calling an export](../design/packages.md#pass-borrowed-ranges-from-c20)
 
+Both typed and opaque buffer owners report `empty()` when their initialized
+length is zero. On a typed lvalue, `buffer[i]` borrows the element with
+the same bounds and lifetime requirements as `buffer.span()[i]`. A const
+lender gives a const reference. Temporary owners cannot lend an element.
+[Buffer example](../design/packages.md#grow-a-buffer-and-lend-its-contents)
+
 Under `[native]`, `call_sites = ["vive_append_pair"]` requests a C++17 `vive::call_site<&vive_append_pair>` alongside the ordinary C entry. The object caches numeric addresses and extents. Each invocation validates the current inputs, handle types, minimum lengths and faults. New addresses or growing extents require fresh range checks. The caller supplies live storage on each invocation and a separate call site for each concurrent invocation. [C++ calls](../design/packages.md)
 
 A [bound call](../design/packages.md#bind-stable-storage-once) checks a status export's ranges once. By default the frame retains the input addresses, range descriptors and output locations. Keep that storage live and fixed until reset. Each invocation supplies the current by-value inputs and checks refinements, handle state and faults. A failed bind, a reset or relocation invalidates the frame. The worker, cancellation scope and publication rules are shared with the ordinary entry.
@@ -3466,6 +3472,12 @@ The [OS library](../std/os.md) uses mobile resources for files, TCP streams and 
 
 The ordinary native C path uses the declared runtime and target capabilities, with `-pthread` for its supported concurrency runtime. Observation output is opt-in through `VIVE_OBSERVE`; it does not define the language's value semantics. Exact host behavior and linked components must be included in deployment accounting.
 
+Within one generated namespace, an equality, ordering or hashing worker is
+identified by its operation and concrete type. Selecting fewer roots preserves
+that identity. These private names have no fixed spelling in the host ABI.
+[Distinct keys](../../proofs/lean/ViveProofs/Packages/Symbol/Identity.lean)
+· [Independent selections](../../proofs/lean/ViveProofs/Cost/KeyRequests/Images.lean)
+
 #### Reference execution options
 
 From `core/`, run `lake exe vive run FILE` to execute `main`. The
@@ -3676,10 +3688,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/e325a2053912c664c92d0ca3eaafaa8b71e36af6/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/119ca6d65fa3880ff0c4982550a2f445f830f09c/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show e325a2053912c664c92d0ca3eaafaa8b71e36af6:core/Vive/Core/Check.lean
+git show 119ca6d65fa3880ff0c4982550a2f445f830f09c:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

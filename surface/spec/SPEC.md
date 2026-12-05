@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.405 / contract 418.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `e325a2053912c664c92d0ca3eaafaa8b71e36af6`.
+> **Paired edition 0.1-draft.406 / contract 419.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `119ca6d65fa3880ff0c4982550a2f445f830f09c`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -4753,6 +4753,10 @@ C++20 span and handle adapters also have a single address. A handle
 parameter accepts an lvalue of the required type and permissions.
 It forwards the original descriptor without moving or copying it.
 [Passing exports to C++ templates](../../core/design/packages.md#pass-an-export-to-a-c-template)
+
+C++ buffer owners expose `empty()`. A typed buffer lvalue also lends
+a reference through `buffer[i]` under the same rules as `buffer.span()[i]`.
+[Buffer example](../../core/design/packages.md#grow-a-buffer-and-lend-its-contents)
 
 An inline entry can forward a `slots<T>` or `buffer<T>` argument
 or a shared reference to either.
