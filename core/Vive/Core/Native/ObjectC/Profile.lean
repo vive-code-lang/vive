@@ -15,7 +15,7 @@ private def viewElem : Ty → Option Ty
   | _ => none
 
 def neededType (e : Emitter) : Op → Option Ty
-  | .view d .. => viewElem ((types e).ty d)
+  | .view d a _ _ l => viewElem ((types e).ty (if l.mode = .toBytes then a else d))
   | .project _ a .. => viewElem ((types e).ty a)
   | .lend .. | .restore .. => none
   | .fill d .. | .read d .. | .write _ _ d _ => some ((types e).ty d)

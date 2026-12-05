@@ -101,6 +101,22 @@ occupies element zero. A mutable projection requires a mutable parent.
 Opening the projection checks the index and any restricted values in the
 parent. It requires no copy permission on the parent.
 
+To lend the bytes of a range of rows, give `view.open` a byte destination.
+Both coordinates count **elements**. The resulting length counts **bytes**.
+For example, with `rows:mutview<u32>`, this lends bytes 8 through 19.
+
+```vive
+let part:bytes
+view.open part rows 2 3 ?
+```
+
+Use `view_bytes(rows)?` or `view_bytes_mut(rows)?` from
+[`byte_views.vive`](../../../std/byte_views.vive) for the full range.
+The mutable form needs a mutable parent. The entire element must admit
+every bit pattern and have no padding. Opening checks the range and the
+size in bytes without visiting each row. Zero elements can start at the
+end. [`byte_windows`](access.vive) shows all three forms.
+
 With a `bytes` or `mutbytes` destination, `view.project` exposes the
 selected field's complete object representation in native byte order.
 Omit the field path to select a whole element. Both forms require an

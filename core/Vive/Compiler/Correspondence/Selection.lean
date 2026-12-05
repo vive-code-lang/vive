@@ -106,6 +106,11 @@ theorem target_selected (h : target src linked named request = some symbol) :
     and nominal record definitions. Only substitution can change it. -/
 def specializedObject (src : Inputs) (d : Proc) (args : List (String × Ty))
     (op : ObjectOp Nat Arg) : Option (ObjectOp Nat Arg) := do
+  if let .view dst parent pos count _ := op then
+    if args.isEmpty then return op
+    let opening ← (ObjectShape.opening src.records
+      ((Check.slotAt d parent).ty.subst args) ((Check.slotAt d dst).ty.subst args)).toOption
+    return .view dst parent pos count opening
   if let .project dst parent index pr := op then
     let .view _ outer := (Check.slotAt d parent).ty | none
     let geometry ← match (Check.slotAt d dst).ty with
@@ -114,17 +119,16 @@ def specializedObject (src : Inputs) (d : Proc) (args : List (String × Ty))
       | _ => none
     return .project dst parent index geometry
   let place ← match op with
-    | .view v .. | .read _ v .. | .write v .. => pure v
-    | .lend .. | .restore .. | .fill .. | .project .. => return op
+    | .read _ v .. | .write v .. => pure v
+    | _ => return op
   let .view _ elem := (Check.slotAt d place).ty | none
   let ty := elem.subst args
   if ty == elem then return op
   let shape ← (ObjectShape.ofType src.records ty).toOption
   match op with
-  | .view v s i n opening => return .view v s i n {opening with layout := shape.layout}
   | .read dst v i _ => return .read dst v i shape
   | .write v i s _ => return .write v i s shape
-  | .lend .. | .restore .. | .fill .. | .project .. => return op
+  | _ => return op
 
 /-- View strides and explicit layout queries have become word assignments.
     Match their source operands and the original literal before substituting. -/

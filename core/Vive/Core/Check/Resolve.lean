@@ -304,17 +304,15 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
   | ["slice.read", a, b, index, layout] =>
     return .octetLoad (← dst a) (← d.typed b (.slice .octet)) (← w index) (← ByteLayout.parse layout)
   | ["view.open", a, b, offset, count] =>
-    let view ← i a
-    let .view writable elem := (d.slot view).ty | throw "expected a typed view destination"
+    let target := (d.slot (← i a)).ty
     let src ← i b
     let parent := (d.slot src).ty
+    unless target.isWindow do throw "expected a typed view or byte window destination"
     unless parent.isWindow do throw "view.open requires a byte or typed view source"
-    if writable && !parent.isExclusiveView then throw "view.open requires a mutable parent for a mutable child"
-    if let .view _ item := parent then
-      unless elem == item do throw s!"view.open requires a child of '{item.spelling}'"
-    let target ← d.loan a (.view writable elem)
-    let shape ← ObjectShape.ofType p.records elem
-    return .object (.view target src (← w offset) (← w count) ⟨shape.layout,parent.isTypedView⟩)
+    if target.isExclusiveView && !parent.isExclusiveView then throw "view.open requires a mutable parent for a mutable child"
+    let dst ← d.loan a target
+    let opening ← ObjectShape.opening p.records parent target
+    return .object (.view dst src (← w offset) (← w count) opening)
   | "view.project" :: a :: b :: index :: path =>
     let src ← i b
     let .view mutableParent outer := (d.slot src).ty | throw "expected a typed view source"

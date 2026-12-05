@@ -10,7 +10,7 @@ abbrev input (g : Gate) (r : Nat) : Option Value := some (.byteView ⟨r,0,g.dat
 private abbrev begin_ (g : Gate) (r : Nat) : Slots := #[input g r,none]
 private def viewed (g : Gate) (r : Nat) : Slots :=
   #[input g r,some (.byteView ⟨r,if g.count.toNat == 0 then 0 else g.first.toNat,g.count.toNat⟩)]
-private abbrev opening (g : Gate) : Core.Op := .object (.view 1 0 (.lit g.first) (.lit g.count) ⟨⟨1,1,[]⟩,false⟩)
+private abbrev opening (g : Gate) : Core.Op := .object (.view 1 0 (.lit g.first) (.lit g.count) ⟨⟨1,1,[]⟩,.fromBytes⟩)
 
 private theorem view (g : Gate) (r : Nat) :
     runOp policy (begin_ g r) m (opening g) =

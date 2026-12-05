@@ -82,7 +82,7 @@ def Action.eval (vars : Machine.Vars) (s : Slots) (outer : List Slots) (base : M
       | some p => some (issued p i len e.width)
       | none => do
         let v ← e.descriptor s
-        pure ((v.opening (base v.region) i len e.width 1 true).map windowValue)
+        pure ((v.opening (base v.region) i len e.width 1 .same).map windowValue)
     match ← request with
     | none => return ⟨n,s,m⟩
     | some q => Locals.write s m dst q y
@@ -124,10 +124,10 @@ theorem Action.heap {b : Action} (h : b.eval vars s outer base m = some f) : f.h
 theorem window_incoming (kind : e.count = none) (source : s[e.source.slot]? = some (some (.descriptor v)))
     (idx : (Machine.env vars s base).word x = some i) (len : (Machine.env vars s base).word a = some count) :
     (Action.window dst e x a y n).eval vars s outer base m =
-      match v.opening (base v.region) i count e.width 1 true with
+      match v.opening (base v.region) i count e.width 1 .same with
       | none => some ⟨n,s,m⟩
       | some q => Locals.write s m dst (windowValue q) y := by
-  cases h : v.opening (base v.region) i count e.width 1 true <;>
+  cases h : v.opening (base v.region) i count e.width 1 .same <;>
     simp [Action.eval,Elements.fetch,Elements.descriptor,kind,source,idx,len,guard,h]
 
 theorem item_incoming (kind : e.count = none) (source : s[e.source.slot]? = some (some (.descriptor v)))

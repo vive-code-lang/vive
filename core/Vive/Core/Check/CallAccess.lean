@@ -32,6 +32,11 @@ theorem Ty.sharedView_cases (h : Ty.sharedView? actual = some formal) :
 def Ty.acceptsCallArg (formal actual : Ty) : Bool :=
   actual == formal || actual.reborrowsAs formal
 
+/-- A byte result may originate at a typed window. The projecting
+    instruction establishes the byte layout and the actual bounds. -/
+def Ty.acceptsByteOrigin (target parent : Ty) : Bool :=
+  parent.isWindow && (!target.isExclusiveView || parent.isExclusiveView)
+
 theorem Ty.acceptsCallArg_iff (formal actual : Ty) :
     formal.acceptsCallArg actual = true ↔ actual = formal ∨ actual.sharedView? = some formal := by
   unfold Ty.acceptsCallArg Ty.reborrowsAs

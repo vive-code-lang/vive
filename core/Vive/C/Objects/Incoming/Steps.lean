@@ -14,12 +14,12 @@ private theorem located (read : view s i = some v) :
     | exact .inr ⟨Option.join_eq_some.mp got,rfl⟩
 
 theorem representation (v : View) (b i len : UInt64) (width : Nat) :
-    (v.opening b i len width 1 true).map Arrays.windowValue = window v i len width := by
+    (v.opening b i len width 1 .same).map Arrays.windowValue = window v i len width := by
   by_cases refused : (i > v.length || len > v.length - i) = true
   · simp [View.opening,window,refused]
   by_cases zero : len = 0
   · have z : len.toNat = 0 := by simp [zero]
-    simp only [View.opening,Bool.not_true,Bool.false_eq_true,if_false,window,refused,Option.map_some',Arrays.windowValue,z]
+    simp only [View.opening,reduceCtorEq,false_and,if_false,window,refused,Option.map_some',Arrays.windowValue,z]
     simp [zero]
   have nz : len.toNat ≠ 0 := fun h => zero (UInt64.toNat_inj.mp h)
   simp [View.opening,window,refused,Arrays.windowValue,nz,zero]
@@ -46,7 +46,7 @@ theorem window_step (kind : e.count = none) (src : view s e.source.slot = some v
   change (Action.window dst e x a y n).eval vars s [] base m = _
   rcases located src with loc|⟨loc,rfl⟩
   · rw [Arrays.window_incoming kind loc idx len,←representation v (base v.region)]
-    cases v.opening (base v.region) i count e.width 1 true <;> rfl
+    cases v.opening (base v.region) i count e.width 1 .same <;> rfl
   simp only [Action.eval,idx,len,Elements.fetch,kind,loc,bind,Option.bind,Option.join,id_eq,emptyWindow,pure]
   cases window ⟨0,0,0⟩ i count e.width <;> rfl
 

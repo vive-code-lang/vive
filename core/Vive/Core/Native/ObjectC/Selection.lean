@@ -41,8 +41,8 @@ def context (e : Emitter) (op : Op) : Option Context := do
   match op with
   | .lend .. | .restore .. => none
   | .fill .. => return .fill
-  | .view dst .. =>
-    let .view _ elem := ty dst | none
+  | .view dst src _ _ opening =>
+    let .view _ elem := ty (if opening.mode = .toBytes then src else dst) | none
     return .window (← declared e elem) (e.layout.ctype (ty dst))
   | .project dst src _ _ =>
     let .view _ elem := ty src | none
@@ -70,7 +70,7 @@ def expected (h : ScalarC.Homes) (op : Op) (yes no : String) (mode : LoadMode) :
   | .lend .. | .restore .. => none
   | .fill dst src n => return .fill (← h.place dst) (← h.place src) n yes
   | .view dst src off count l =>
-    return .window (← h.place dst) (← h.place src) (← h.arg off) (← h.arg count) l.layout.size l.layout.alignment l.byElement yes no
+    return .window (← h.place dst) (← h.place src) (← h.arg off) (← h.arg count) l.layout.size l.layout.alignment l.mode yes no
   | .project dst src idx pr =>
     let g := Guard.mk ⟨← h.place src,← h.arg idx⟩ no
     return .project (← h.place dst) g pr.parent.layout.size (block pr.parent).checks pr.offset pr.count yes

@@ -69,6 +69,13 @@ gives zero rows. The compiler supplies the padded size of `Row` as
 `rows.stride`. Reads validate restricted fields as usual.
 [Mutable example](../tests/integration/object_views/README.md)
 
+To lend the bytes of a typed view, use `view_bytes(rows)?` for a read
+or `view_bytes_mut(rows)?` for an edit. These helpers borrow the original
+storage in native byte order. The element must have no padding and accept
+every bit pattern. For example, a view of `u32` can lend its bytes, while
+a view of `bool` cannot. Use [`view.open`](../tests/integration/object_views/README.md)
+to select a range of elements instead.
+
 `byte_plane(data, origin, pitch, width, rows)` borrows a descriptor. Row `y` starts at byte `origin + y * pitch` and spans `width` bytes. The pitch is signed. Construction checks both extreme rows, so reversed, repeated and overlapping rows are valid when their extents fit. Use `byte_plane_row` to borrow one row. For writes, use `byte_plane_mut` and `byte_plane_row_mut`. An exclusive row suspends access through its parent until the row's last use. [Plane source](byte_plane.vive) · [ProRes pixel writer](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/prores/dsp/pixels.vive)
 
 For example, three five-byte rows at origin 16 with pitch −8 occupy `[16, 21)`, `[8, 13)` and `[0, 5)`. The minimum backing span is 21 bytes. A 20-byte allocation falls short on row zero. [Signed 128-bit reference](tests/storage/layouts.c)

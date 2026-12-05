@@ -8,3 +8,9 @@ static for (entry, Bytes, Items) in [(byte_view, bytes, view), (byte_view_mut, m
     divmod count extra size width ?
     guard extra == 0
     view.open rows data 0 count ?
+
+# Expose the native bytes of complete, unrestricted elements without padding.
+static for (entry, Items, Bytes) in [(view_bytes, view, bytes), (view_bytes_mut, mutview, mutbytes)]
+  fn entry<T>(rows:Items<T>) -> data:Bytes@rows
+    count = rows.len
+    view.open data rows 0 count ?

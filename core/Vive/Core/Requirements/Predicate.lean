@@ -96,6 +96,8 @@ inductive Predicate where
   | restricted (call : Application) (policy : Effects.Policy)
   | sharedBank (call : Application) (position : Nat)
   | disposeOnFault (call : Application) (type : Ty)
+  /-- Padding depends on the full substituted layout, including sibling fields. -/
+  | bytePlain (type : Ty)
   deriving DecidableEq, Inhabited, Repr, Hashable
 
 /-- A mandatory resident keeps the fault condition itself. A structurally
@@ -105,6 +107,7 @@ def guardedResidents (records : List Record) (t : Ty) : List Ty :=
 
 def Predicate.subst (bindings : List (String × Ty)) : Predicate → Predicate
   | .property kind type => .property kind (type.subst bindings)
+  | .bytePlain ty => .bytePlain (ty.subst bindings)
   | .binding name types => .binding name (types.map (·.subst bindings))
   | .workerSafe call => .workerSafe (call.subst bindings)
   | .isolated call => .isolated (call.subst bindings)

@@ -23,9 +23,9 @@ def fill (env : Inputs α) (mem : Memory) (dst src : Place) (n : Nat) (yes : Str
   return assign mem yes dst (.array xs)
 
 def window (mem : Memory) (dst : Place) (v : View) (base off count : UInt64)
-    (width alignment : Nat) (byElement : Bool) (yes no : String) : Option (Exit α) := do
+    (width alignment : Nat) (mode : Core.ObjectShape.OpenMode) (yes no : String) : Option (Exit α) := do
   guard (0 < width && width < 2^64 && 0 < alignment && alignment < 2^64)
-  return match v.opening base off count width alignment byElement with
+  return match v.opening base off count width alignment mode with
     | some child => assign mem yes dst (.descriptor child)
     | none => refuse mem no
 
@@ -54,9 +54,9 @@ def write (mem : Memory) (v : View) (index : UInt64) (width : Nat) (moves : Copi
 
 def Command.exec (env : Inputs α) (mem : Memory) : Command → Option (Exit α)
   | .fill dst src n yes => Objects.fill env mem dst src n yes
-  | .window dst src off count width alignment byElement yes no => do
+  | .window dst src off count width alignment mode yes no => do
     let v ← env.descriptor src
-    Objects.window mem dst v (env.address v.region) (← env.word off) (← env.word count) width alignment byElement yes no
+    Objects.window mem dst v (env.address v.region) (← env.word off) (← env.word count) width alignment mode yes no
   | .project dst g width checks offset count yes => do
     Objects.project mem dst (← env.descriptor g.view) (← env.word g.index) width checks offset count yes g.failure
   | .read dst g width moves checks yes => do

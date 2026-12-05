@@ -445,6 +445,13 @@ occupy 17 bytes. Seven bytes of padding align the next row. The
 [standard library](../core/std/byte_views.vive) uses the stride to
 refuse a byte region that ends partway through a row.
 
+To lend typed rows to a byte reader, pass `view_bytes(rows)?`. For
+example, a `mutview<u32>` can lend its bytes in native order, then
+resume word edits when the byte loan ends. Use `view_bytes_mut(rows)?`
+for a byte writer. Both require an element type with no padding that
+admits every bit pattern, so the padded `Cursor` does not qualify.
+[Borrow a whole range or a few rows](../core/tests/integration/object_views/README.md)
+
 If a private owner holds native storage, declare an
 [`extern region`](../core/design/packages.md#borrow-a-native-allocation)
 in its module. Callers borrow `mutbytes` from the owner and can use

@@ -47,7 +47,7 @@ theorem Ready.store (st : Ready ctx f base m s c) (valid : WriteShape ctx p q ds
   exact ⟨Ready.after (st.redirect valid.1 kept) edit,edit⟩
 
 abbrev WindowShape (ctx : Scope) (dst src : Nat) (l : ObjectShape.Opening) :=
-  ctx.kind dst = .view l.layout.size ∧ ctx.kind src = .view l.parentStride
+  ctx.kind dst = .view l.childStride ∧ ctx.kind src = .view l.parentStride
 
 theorem Ready.window (st : Ready ctx f base m s c) (shape : WindowShape ctx dst src l)
     (ran : runOp policy s m (.object (.view dst src i n l)) = .ok out)

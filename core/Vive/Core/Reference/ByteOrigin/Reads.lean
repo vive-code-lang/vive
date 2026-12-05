@@ -47,14 +47,15 @@ theorem Reads.textEq (proof : Reads f m) (site : f.proc.code[f.pc]? = some (.ste
 /-- At creation an object descriptor's element count is scaled by
     its layout size. The entire byte range lies in the source region. -/
 theorem Reads.objectView {layout : ObjectShape.Layout} (proof : Reads f m)
-    (site : f.proc.code[f.pc]? = some (.step (.object (.view dst src off count ⟨layout,false⟩)) y n))
-    (ran : runOp policy f.slots m (.object (.view dst src off count ⟨layout,false⟩)) = .ok out) :
+    (site : f.proc.code[f.pc]? = some (.step (.object (.view dst src off count ⟨layout,.fromBytes⟩)) y n))
+    (ran : runOp policy f.slots m (.object (.view dst src off count ⟨layout,.fromBytes⟩)) = .ok out) :
     out.slots = f.slots ∨ ∃ parent child, readByteView f.slots src = .ok parent ∧
       out.slots = f.slots.set! dst (some (.byteView child)) ∧ Within parent (Objects.scale child layout.size) ∧
       valid out.mem (Objects.scale child layout.size) := by
   rcases Objects.openedRange ran with same | ⟨p,c,read,write,region,lower,upper⟩
   · exact .inl same
-  simp [ObjectShape.Opening.parentStride] at upper
+  change c.start + c.length * layout.size ≤ p.start + p.length * 1 at upper
+  rw [Nat.mul_one] at upper
   have valid := proof.sources site (List.mem_singleton.mpr rfl) read
   have within : Within p (Objects.scale c layout.size) := ⟨region,lower,upper⟩
   have effect := Reference.Backing.extents ran rfl rfl

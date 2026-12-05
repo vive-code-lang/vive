@@ -505,9 +505,10 @@ def objectOp (slots : Slots) (mem : Memory) (op : ObjectOp Nat Arg) : Result Eff
     let start := (← readArg slots off).toNat
     let n := (← readArg slots count).toNat
     if opening.byElement then
-      if start + n > parent.length then return refused
+      if start + n > parent.length ∨ (opening.mode = .toBytes ∧ n * opening.layout.size ≥ 2^64) then return refused
       let pos := if n == 0 then parent.start else parent.start + start * opening.layout.size
-      return publish dst (.byteView {parent with start := pos, length := n})
+      let length := if opening.mode == .toBytes then n * opening.layout.size else n
+      return publish dst (.byteView {parent with start := pos, length})
     else
       let some child := parent.window start (n * opening.layout.size) | return refused
       if n != 0 && child.start % opening.layout.alignment != 0 then return refused

@@ -26,7 +26,7 @@ def Form.body (mode : Form) (shape : ObjectShape) (name : String) : List Instr :
   match mode with
   | .borrowed => [.step (.call name [] [0] []) 1 2, .ret true, .ret false]
   | .opened =>
-    [.step (.object (.view 3 0 (.lit 0) (.reg 1) ⟨shape.layout,false⟩)) 1 5,
+    [.step (.object (.view 3 0 (.lit 0) (.reg 1) ⟨shape.layout,.fromBytes⟩)) 1 5,
      .step (.call name [] [3] []) 2 6,
      .step (.len 2 3) 3 3,
      .jump 8,
@@ -157,9 +157,10 @@ private def bank (data : ByteView) (n : Nat) := (Bank.empty.set 0 (some (.byteVi
 private def opened (data : ByteView) (n : Nat) := (bank data n).set 3 (some (.byteView (view data n)))
 
 private theorem enter (size : n < UInt64.size) :
-    runOp pol (packed 4 (bank data n)) m (.object (.view 3 0 (.lit 0) (.reg 1) ⟨sh.layout,false⟩)) =
+    runOp pol (packed 4 (bank data n)) m (.object (.view 3 0 (.lit 0) (.reg 1) ⟨sh.layout,.fromBytes⟩)) =
       if permits sh data n then .ok ⟨true,packed 4 (opened data n),m⟩ else .ok ⟨false,packed 4 (bank data n),m⟩ := by
-  simp only [runOp,objectOp,show readByteView (packed 4 (bank data n)) 0 = .ok data from rfl,
+  simp only [runOp,objectOp,show (ObjectShape.Opening.mk sh.layout .fromBytes).byElement = false from rfl,
+    show readByteView (packed 4 (bank data n)) 0 = .ok data from rfl,
     show readArg (packed 4 (bank data n)) (.lit 0) = .ok 0 from rfl,
     show readArg (packed 4 (bank data n)) (.reg 1) = .ok n.toUInt64 from rfl,
     bind,Except.bind,pure,Except.pure,UInt64.toNat_ofNat_of_lt' size,UInt64.toNat_zero]

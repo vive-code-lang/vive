@@ -92,7 +92,7 @@ def compatible [Measure] (p : Checked) (q : CheckedProc) (i : Nat) (ids : List N
     first interprets the parent count at its declared stride. -/
 def routed [Measure] (p : Checked) (q : CheckedProc) (tag : Bool) (i : Nat) : Op → Option (List Nat)
   | .object (.view dst src _ _ repr) =>
-    if repr.parentStride ≤ stride p q src ∧ stride p q dst ≤ repr.layout.size then some (sources dst src i) else none
+    if repr.parentStride ≤ stride p q src ∧ stride p q dst ≤ repr.childStride then some (sources dst src i) else none
   | .object (.project dst src _ pr) =>
     if pr.parent.layout.size ≤ stride p q src ∧ stride p q dst ≤ pr.layout.size ∧
         pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size then some (sources dst src i) else none

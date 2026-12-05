@@ -68,7 +68,7 @@ def forwards (p : Checked) (q : CheckedProc) (t : Table) (pc : Nat) : Op → Boo
 /-- Check the strides embedded in the instruction against those of
     the selected slots, including the entire projected member range. -/
 def dimensions (p : Checked) (q : CheckedProc) : Op → Bool
-  | .object (.view dst src _ _ repr) => stride p q src == repr.parentStride && stride p q dst == repr.layout.size
+  | .object (.view dst src _ _ repr) => stride p q src == repr.parentStride && stride p q dst == repr.childStride
   | .object (.project dst src _ pr) => stride p q src == pr.parent.layout.size &&
       stride p q dst == pr.layout.size && pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size
   | .object (.read _ src _ shape) => stride p q src == shape.layout.size

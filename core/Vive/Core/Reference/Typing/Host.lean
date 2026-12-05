@@ -110,13 +110,13 @@ theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
     split at done
     · split at done <;> cases done <;> try contradiction
       apply st.write (writeState_occupied _ _ _)
-      rw [typed_view_layout shape.1]
+      rw [window_layout shape.1]
       exact .bytes valid
     split at done <;> try (cases done; contradiction)
     rename_i child formed
     split at done <;> cases done <;> try contradiction
     apply st.write (writeState_occupied _ _ _)
-    rw [typed_view_layout shape.1]
+    rw [window_layout shape.1]
     constructor
     dsimp only
     rw [(ByteView.window_within formed).1]

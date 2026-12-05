@@ -42,7 +42,7 @@ private partial def RequirementView.expand (v : RequirementView) (root : Applica
     if let some params := kind.parameters v.records ty then
       return params.map fun n => {u with goal := .property kind (.var n)}
     return [u]
-  | .workerSafe _ | .isolated _ | .restricted .. | .sharedBank .. => return [u]
+  | .bytePlain _ | .workerSafe _ | .isolated _ | .restricted .. | .sharedBank .. => return [u]
   | .disposeOnFault app ty =>
     return (Requirements.guardedResidents v.records ty).map fun t => {u with goal := .disposeOnFault app t}
   | .binding name types =>
@@ -66,7 +66,7 @@ private def RequirementView.publish (v : RequirementView) (root : Application) (
   let accessible := match u.selectedBody with
     | some app => v.visible app
     | none => match u.goal with
-      | .property _ ty => v.visibleType ty
+      | .property _ ty | .bytePlain ty => v.visibleType ty
       | .binding name ts => v.visible ⟨name, ts⟩
       | .workerSafe app | .isolated app | .restricted app _ | .sharedBank app _ => v.visible app
       | .disposeOnFault app ty => v.visible app && v.visibleType ty

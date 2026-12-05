@@ -40,6 +40,12 @@ def byte_probe(dll, name, result_type, *inputs):
 def inline_arrays(dll, root):
     edit = byte_probe(dll, 'packet_edit', c.c_uint64, c.c_uint64, c.c_uint64)
     before = bytes(range(16))
+    window = byte_probe(dll, 'byte_windows', c.c_uint64, c.c_uint64, c.c_uint64)
+    window(b'', (0, 0), 0, b'')
+    data = bytes(range(32))
+    window(data, (1, 1), 32, bytes([5]) + data[1:-1] + bytes([19]))
+    window(data, (2, 0), 32, bytes([5]) + data[1:])
+    window(data, (1, 2**64 - 1), None, data)
     # Expanded field writes need a multiword effect mask.
     class Columns(c.Structure):
         _fields_ = [('data', c.c_uint32 * 3)]
@@ -121,7 +127,7 @@ def main():
         names = ('replace', 'increment', 'latest', 'read_pair', 'length', 'field_edit', 'update_batch',
                  'visit_sample', 'nested_edit', 'accumulate', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames',
                  'edit_pairs', 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span',
-                 'broadcast', 'packet_edit', 'adjacent')
+                 'broadcast', 'packet_edit', 'adjacent', 'byte_windows')
         pairs = [s for name in names for s in (name, 'vive_' + name)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
         library = root / 'views.so'
@@ -312,6 +318,20 @@ fn raw(edit rows:mutview<Row>)
 """)
             check = subprocess.run([VIVE, 'check', invalid], text=True, capture_output=True)
             assert check.returncode == 1 and 'unrestricted fields and no padding' in check.stderr, check.stderr
+        # Both integers admit every bit pattern. Their combination can still have padding.
+        pair = f"""import {os.path.relpath(CORE / 'std/byte_views.vive', root)}
+record Pair<T> repr C first:T second:u32 derive copy forget
+fn raw<T>(rows:view<Pair<T>>) -> data:bytes@rows
+  return view_bytes(rows)?
+fn size(rows:view<Pair<u32>>) -> n:word
+  data := raw(rows)?
+  return data.len
+"""
+        invalid.write_text(pair)
+        subprocess.run([VIVE, 'check', invalid], check=True, capture_output=True)
+        invalid.write_text(pair.replace('Pair<u32>', 'Pair<u8>'))
+        check = subprocess.run([VIVE, 'check', invalid], text=True, capture_output=True)
+        assert check.returncode == 1 and 'unrestricted fields and no padding' in check.stderr, check.stderr
         invalid.write_text('''proc region in data:mutbytes out?:view<u32>@data ok = out err =
   view.open out data 0 1 ?
   return ok

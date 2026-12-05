@@ -174,11 +174,9 @@ def Object (g : Env) : ObjectOp Nat Arg → Prop
   | .lend v a n t => (g.ty a).elementLoan? (g.ty v) g.records = some (n,t)
   | .restore a v n t edit => (g.ty a).elementLoan? (g.ty v) g.records = some (n,t) ∧ edit = (g.ty v).isExclusiveView
   | .fill d a n => g.ty d = .array n (g.ty a)
-  | .view d a _ _ opening => (g.ty d).isTypedView ∧ (g.ty a).isWindow ∧
+  | .view d a _ _ opening => (g.ty d).isWindow ∧ (g.ty a).isWindow ∧
       ((g.ty d).isExclusiveView → (g.ty a).isExclusiveView) ∧
-      opening.byElement = (g.ty a).isTypedView ∧
-      (opening.byElement → element (g.ty a) = element (g.ty d)) ∧
-      (ObjectShape.ofType g.records ((element (g.ty d)).getD .word)).toOption.map (·.layout) = some opening.layout
+      (ObjectShape.opening g.records (g.ty a) (g.ty d)).toOption = some opening
   | .project d a _ pr => (g.ty d).isWindow ∧ (g.ty a).isTypedView ∧
       ((g.ty d).isExclusiveView → (g.ty a).isExclusiveView) ∧
       (ObjectShape.selectWindow g.records ((element (g.ty a)).getD .word)

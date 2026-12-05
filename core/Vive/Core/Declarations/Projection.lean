@@ -50,6 +50,7 @@ def requirement (explain : Bool) (use : Requirements.Use) : Value :=
     | some app => [("kind", encode "selectedCall"), ("procedure", encode app.name), ("types", encode app.types)]
     | none => match use.goal with
       | .property kind t => [("kind", encode kind.name), ("type", encode t)]
+      | .bytePlain t => [("kind", encode "bytePlain"), ("type", encode t)]
       | .binding name ts => [("kind", encode "binding"), ("method", encode name), ("types", encode ts)]
       | .restricted app policy =>
         let bound := match policy with

@@ -15,7 +15,7 @@ def reserveCode : List Instr :=
   [.step (.init 2 (.reg 0)) 1 4,.step (.capacity 1 2) 2 2,.step (.drop 2) 3 3,.ret true,.ret false]
 
 def openCode (g : Gate) : List Instr :=
-  [.step (.object (.view 1 0 (.lit g.first) (.lit g.count) ⟨⟨1,1,[]⟩,false⟩)) 3 2,
+  [.step (.object (.view 1 0 (.lit g.first) (.lit g.count) ⟨⟨1,1,[]⟩,.fromBytes⟩)) 3 2,
    .ret true,.ret false,.step (.endLoans [1]) 4 4,.jump 1]
 
 def passCode (next : String) : List Instr := [.step (.call next [] [0,1] []) 1 2,.ret true,.ret false]

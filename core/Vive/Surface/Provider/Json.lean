@@ -127,6 +127,7 @@ private def requirementApplication (j : Json) : Except String Core.Requirements.
 
 private def requirementProperty : String -> Option Core.Requirements.Property
   | "dispose" => some .dispose | "mobile" => some .mobile
+  | "cObject" => some .cObject
   | "sharedElement" => some .sharedElement | "key" => some .key
   | "ord" => some .order | "copy" => some .duplicate | "forget" => some .forget
   | _ => none
@@ -165,6 +166,10 @@ private def requirement (j : Json) : Except String Core.Requirements.Use := do
     unless validName name do throw "invalid checked Core requirement method"
     let types <- requirementTypes j
     return .mk (.binding name types) location origin none
+  if kind == "bytePlain" then
+    requirementFields j ["kind","type"]
+    let ty ← requirementType (← j.getObjVal? "type")
+    return .mk (.bytePlain ty) location origin none
   let some property := requirementProperty kind
     | throw s!"unsupported checked Core requirement kind '{kind}'"
   requirementFields j (if kind == "dispose" then ["kind","type","ifFault"] else ["kind","type"])

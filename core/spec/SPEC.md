@@ -1049,7 +1049,25 @@ too large for a word is a compile-time error. [Checked example](../tests/integra
 
 For a place `rows` of type `view<T>` or `mutview<T>`, `read.place width rows stride` sets the word `width` to the size of one object of type `T` in bytes, including padding. Core resolves the size after type substitution. The size must fit a word. This operation reads no storage and also works on a vacant place.
 
-In `view.open child parent start count ?` the parent determines the unit of `start`. For `bytes` or `mutbytes`, the start is a byte offset. For `view<T>` or `mutview<T>`, the start and count are in elements of `T`, and the child uses that exact element type. A buffer, inline array or scalar slice may also supply the same element loan it would supply to a typed call. A mutable child requires an exclusive parent. A read-only child may use either parent. An empty range can start at the end. `slice.open` also accepts a `slice<T>` parent and uses its element positions. [Subrange example](../tests/integration/object_views/README.md)
+In `view.open child parent start count ?`, `start` is measured in units
+of the parent. `count` is measured in elements of the typed side.
+
+| Parent | Child | Range and result |
+| --- | --- | --- |
+| Bytes | Typed view of `T` | `count` elements at byte offset `start` |
+| Typed view of `T` | Typed view of `T` | `count` elements starting at index `start` |
+| Typed view of `T` | Bytes | `count * sizeof<T>()` native bytes starting at element `start` |
+
+A byte child requires every bit pattern of `T` to be valid and no padding
+anywhere in `T`. For generic `T`, the checker propagates
+[`bytePlain(T)`](../design/checked-declarations.md#resolve-generic-requirements-and-returned-loans)
+through calls and checks the whole substituted type.
+The range and the resulting byte count must fit. A
+buffer, inline array or scalar slice may supply the same typed element
+loan it would supply to a call. A mutable child requires an exclusive
+parent. A shared child may use either parent. An empty range can start
+at the end. `slice.open` also accepts a `slice<T>` parent and uses its
+element positions. [Subrange example](../tests/integration/object_views/README.md)
 
 A checked storage procedure can export live words and shared byte views to Rust. It can return named word results and use internal floating locals without exposing floating formals. The host keeps ownership of the bytes for the call. [Borrowed field example](examples/borrowed-fields.vive)
 

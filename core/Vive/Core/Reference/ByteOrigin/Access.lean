@@ -25,13 +25,13 @@ theorem Spans.objectView (proof : Spans p f m)
     (ran : runOp policy f.slots m (.object (.view dst src off count opening)) = .ok out) :
     out.slots = f.slots ∨ ∃ parent child, readByteView f.slots src = .ok parent ∧
       out.slots = f.slots.set! dst (some (.byteView child)) ∧
-      Within (scale parent opening.parentStride) (scale child opening.layout.size) ∧
-      Interleaving.valid out.mem (scale child opening.layout.size) := by
+      Within (scale parent opening.parentStride) (scale child opening.childStride) ∧
+      Interleaving.valid out.mem (scale child opening.childStride) := by
   rcases Objects.openedRange ran with same | ⟨u,c,read,write,region,lower,upper⟩
   · exact .inl same
   obtain ⟨width,_⟩ := Bool.and_eq_true_iff.mp (proof.body.dimensions site rfl)
   have backing := proof.region site (.head _) read (beq_iff_eq.mp width)
-  have within : Within (scale u opening.parentStride) (scale c opening.layout.size) := ⟨region,lower,upper⟩
+  have within : Within (scale u opening.parentStride) (scale c opening.childStride) := ⟨region,lower,upper⟩
   have effect := Reference.Backing.extents ran rfl rfl
   exact .inr ⟨u,c,read,write,within,effect.backed (within.backed backing)⟩
 

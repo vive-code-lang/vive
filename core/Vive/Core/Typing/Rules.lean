@@ -38,7 +38,7 @@ private def anchor (g : Env) (root : String) (ty : Ty) :=
 
 def lends (target parent : Ty) :=
   if target.isTypedView then parent == target || parent == .mutbytes || (!target.isExclusiveView && parent == .bytes)
-  else if target.isByteView then target.acceptsCallArg parent
+  else if target.isByteView then target.acceptsByteOrigin parent
   else parent matches .ref _ | .slice _
 
 def RootsMatch (g : Env) (s : Slot) : Prop :=

@@ -77,19 +77,18 @@ private theorem opensSlice (src : (g.ty j).sliceElement? = some elem) (dst : g.t
   unfold Ty.sliceElement? at src
   split at src <;> cases src <;> simp_all <;> exact ⟨rfl,rfl⟩
 
-private theorem opens (lookup : SameLookup rs g.records) (dst : g.ty i = .view edit elem)
-    (window : (g.ty j).isWindow) (permit : ¬(edit && !(g.ty j).isExclusiveView))
-    (element : ∀ m t, g.ty j = .view m t → elem = t) (build : ObjectShape.ofType rs elem = .ok obj) :
-    Typing.Shape g (.object (.view i j a b ⟨obj.layout,(g.ty j).isTypedView⟩)) := by
+private theorem opens (lookup : SameLookup rs g.records) (dst : g.ty i = t)
+    (target : t.isWindow) (window : (g.ty j).isWindow)
+    (permit : ¬(t.isExclusiveView && !(g.ty j).isExclusiveView))
+    (build : ObjectShape.opening rs (g.ty j) t = .ok opening) :
+    Typing.Shape g (.object (.view i j a b opening)) := by
   simp only [Typing.Shape,Typing.Object,dst]
-  refine ⟨rfl,window,?_,True.intro,?_,?_⟩
-  · cases edit
-    · intro bad; contradiction
-    intro _; simpa using permit
-  · cases hit : g.ty j <;> try (intro bad; contradiction)
-    rw [element _ _ hit]; exact fun _ => rfl
-  change (ObjectShape.ofType g.records elem).toOption.map (·.layout) = some obj.layout
-  rw [←ObjectShape.ofType_lookup lookup,build]
+  refine ⟨target,window,?_,?_⟩
+  · intro exclusive
+    simpa [exclusive] using permit
+  have same : ObjectShape.opening rs (g.ty j) t = ObjectShape.opening g.records (g.ty j) t := by
+    simp only [ObjectShape.opening,ObjectShape.ofType_lookup lookup]
+  rw [←same,build]
   rfl
 
 macro "operandsOf" m:ident lookup:ident origin:ident : tactic => `(tactic| (

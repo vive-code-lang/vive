@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.ResultOrder
-import Vive.Core.IR.Declarations
+import Vive.Core.TypeGrowth
 
 namespace Vive.Core
 
@@ -84,15 +84,24 @@ theorem product_offsets (minimum : Nat) (fields : List ObjectShape) :
   rw [layout]
   simp [Layout.product, offsets]
 
-/-- Opening a view counts the offset in parent elements. A byte parent
-    has stride one. A typed parent has the same element as the child. -/
+/-- At least one side of an opening is typed. Its layout supplies the
+    element width while the mode fixes the units on each side. -/
+inductive OpenMode where
+  | fromBytes | same | toBytes
+  deriving BEq, DecidableEq, Repr, Inhabited
+
 structure Opening where
   layout : Layout
-  byElement : Bool
+  mode : OpenMode
   deriving Repr, Inhabited
+
+def Opening.byElement (opening : Opening) : Bool := opening.mode != .fromBytes
 
 def Opening.parentStride (opening : Opening) : Nat :=
   if opening.byElement then opening.layout.size else 1
+
+def Opening.childStride (opening : Opening) : Nat :=
+  if opening.mode == .toBytes then 1 else opening.layout.size
 
 /-- A typed view over one inline member or the elements of its fixed array. -/
 structure Projection where
@@ -127,6 +136,17 @@ decreasing_by
   · simp; omega
   · have := List.sizeOf_lt_of_mem f.property
     simp; omega
+
+/-- Generic element layouts are resolved again at each specialization. -/
+def opening (records : List Record) (parent target : Ty) : Result Opening := do
+  if let .view _ elem := target then
+    if let .view _ item := parent then
+      unless elem == item do throw s!"view.open requires a child of '{item.spelling}'"
+    return ⟨(← ofType records elem).layout,if parent.isTypedView then .same else .fromBytes⟩
+  let .view _ elem := parent | throw "opening a byte window requires a typed view source"
+  let shape ← ofType records elem
+  unless !TypeGrowth.isGround elem || shape.bytePlain do throw "byte projection requires unrestricted fields and no padding"
+  return ⟨shape.layout,.toBytes⟩
 
 def selectWindow (records : List Record) (outer : Ty) (target : Option Ty) (path : List String) : Result Projection := do
   let parent ← ofType records outer

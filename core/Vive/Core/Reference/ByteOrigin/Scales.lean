@@ -35,7 +35,7 @@ private theorem narrowed (ha : a ≤ stride p q src) (hb : stride p q dst ≤ b)
   · exact original prior dst src
 
 theorem ScaledRoute.opened (raw : runOp policy s m (.object (.view dst src first count repr_)) = .ok out)
-    (fit : repr_.parentStride ≤ stride p q src ∧ stride p q dst ≤ repr_.layout.size) : ScaledRoute p q s out.slots i (sources dst src i) := by
+    (fit : repr_.parentStride ≤ stride p q src ∧ stride p q dst ≤ repr_.childStride) : ScaledRoute p q s out.slots i (sources dst src i) := by
   rcases Interleaving.Objects.openedRange raw with eq | ⟨parent, child, read, put, region, lower, upper⟩
   · rw [eq]; exact fun _ h => original h dst src
   · rw [put]

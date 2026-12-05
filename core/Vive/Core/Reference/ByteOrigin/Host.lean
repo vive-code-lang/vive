@@ -54,11 +54,11 @@ theorem Routed.hostGet (raw : runOp policy s m (.host (.get dst src index)) = .o
     exact .same ⟨_,source_slot at_,.slice (member inside) (by omega) (by omega) inside⟩
 
 theorem Routed.object {repr : ObjectShape.Layout} (width : 0 < repr.size)
-    (raw : runOp policy s m (.object (.view dst src first count ⟨repr,false⟩)) = .ok out) :
+    (raw : runOp policy s m (.object (.view dst src first count ⟨repr,.fromBytes⟩)) = .ok out) :
     Routed s out.slots i (sources dst src i) := by
   rcases Interleaving.Objects.openedRange raw with eq|⟨parent,child,read,put,region,lower,upper⟩
   · rw [eq]; exact same
-  simp [ObjectShape.Opening.parentStride] at upper
+  change child.start + child.length * repr.size ≤ parent.start + parent.length * 1 at upper
   rw [put]
   apply derived
   intro v seen

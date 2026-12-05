@@ -96,7 +96,7 @@ private theorem positions (hit : checkSlotDeclarations p d = .ok ()) : ∀ s ∈
 
 private theorem compatible (t v : Ty) (ok : (if t.isTypedView then
     v == t || (if t.isExclusiveView then v == .mutbytes else v.isByteView)
-    else if t.isByteView then t.acceptsCallArg v else (v matches .ref _ | .slice _)) = true) : lends t v := by
+    else if t.isByteView then t.acceptsByteOrigin v else (v matches .ref _ | .slice _)) = true) : lends t v := by
   unfold lends
   split <;> rename_i typed
   · rw [if_pos typed] at ok

@@ -72,38 +72,43 @@ private def alignment (src : Place) (off count : Expr) (ty : String) (ts : Token
   let rest ← address src off ts
   consume [")","%","alignof","(",ty,")",")",")"] rest
 
-private def descriptor (src : Place) (off count : Expr) (unit : Option String) (ts : Tokens) : Option (Publication × String × String) := do
+private def descriptor (src : Place) (off count : Expr) (mode : Core.ObjectShape.OpenMode)
+    (unit : Option String) (ts : Tokens) : Option (Publication × String × String) := do
   let (dst,.symbol "(" :: ts) ← publication ts | none
   let (nonempty,.symbol "?" :: ts) ← operand ts | none
   let ts ← address src off ts
-  let (ty,ts) ← match unit with
-    | some ty => pure (ty,ts)
-    | none => do
-      let .name ty :: .symbol ")" :: rest ← consume ["*","sizeof","("] ts | none
-      pure (ty,rest)
+  let (ty,ts) ← if mode = .fromBytes then pure (← unit,ts) else do
+    let .name ty :: .symbol ")" :: rest ← consume ["*","sizeof","("] ts | none
+    guard (unit.all (· == ty))
+    pure (ty,rest)
   let .symbol ":" :: ts := ts | none
   let (empty,ts) ← field "data" ts
-  let (length,.symbol "}" :: .symbol ";" :: ts) ← operand (← consume [")",",","(","size_t",")"] ts) | none
+  let (length,ts) ← operand (← consume [")",",","(","size_t",")"] ts)
   guard (count == nonempty && src == empty && count == length)
-  return (dst,ty,← close ts)
+  let ts ← if mode = .toBytes then consume ["*","sizeof","(",ty,")"] ts else pure ts
+  return (dst,ty,← close (← consume ["}",";"] ts))
 
-/-- Byte windows divide capacity by the element width and check alignment.
-    Element windows scale only the nonempty offset. Both must publish the
-    same source, offset and count as the guard. -/
+/-- A byte result scales both offset and length using the element type
+    named in the overflow check. Every mode preserves the tested operands. -/
 def window : Tokens → Option Fragment
   | .name "if" :: .symbol "(" :: ts => do
     let (off,.symbol ">" :: ts) ← operand ts | none
     let (src,.symbol "||" :: ts) ← field "len" ts | none
     let (count,ts) ← capacity src off ts
-    let (unit,ts) ← match ts with
-      | .symbol ")" :: rest => pure (none,rest)
+    let (mode,unit,ts) ← match ts with
+      | .symbol ")" :: rest => pure (Core.ObjectShape.OpenMode.same,none,rest)
+      | .symbol "||" :: rest => do
+        let (n,rest) ← operand rest
+        guard (n == count)
+        let .name ty :: rest ← consume [">","SIZE_MAX","/","sizeof","("] rest | none
+        pure (.toBytes,some ty,← consume [")",")"] rest)
       | _ => do
         let .name ty :: rest ← consume ["/","sizeof","("] ts | none
         let rest ← consume [")","||","("] rest
-        pure (some ty,← alignment src off count ty rest)
+        pure (.fromBytes,some ty,← alignment src off count ty rest)
     let (no,ts) ← jump ts
-    let (dst,ty,yes) ← descriptor src off count unit ts
-    return .window dst src off count ty unit.isNone yes no
+    let (dst,ty,yes) ← descriptor src off count mode unit ts
+    return .window dst src off count ty mode yes no
   | _ => none
 
 def fragment (ts : Tokens) : Option Fragment :=

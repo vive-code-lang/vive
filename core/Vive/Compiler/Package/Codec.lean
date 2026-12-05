@@ -192,13 +192,19 @@ deriving instance ToJson, FromJson for Core.ObjectShape.Layout
 instance : ToJson Core.ObjectShape.Opening where
   toJson o :=
     let l := toJson o.layout
-    if o.byElement then Json.mkObj [("elements",l)] else l
+    match o.mode with
+    | .fromBytes => l
+    | .same => Json.mkObj [("elements",l)]
+    | .toBytes => Json.mkObj [("toBytes",l)]
 
 instance : FromJson Core.ObjectShape.Opening where
   fromJson? j := do
     match j.getObjVal? "elements" with
-    | .ok l => return ⟨← fromJson? l, true⟩
-    | .error _ => return ⟨← fromJson? j, false⟩
+    | .ok l => return ⟨← fromJson? l, .same⟩
+    | .error _ =>
+      match j.getObjVal? "toBytes" with
+      | .ok l => return ⟨← fromJson? l, .toBytes⟩
+      | .error _ => return ⟨← fromJson? j, .fromBytes⟩
 
 deriving instance ToJson, FromJson for Core.ObjectShape.Projection
 

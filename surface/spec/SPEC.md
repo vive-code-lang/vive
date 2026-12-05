@@ -2827,6 +2827,16 @@ A generic parameter used in an object field, typed view or scoped callback argum
 
 A live `mutview<T>` can lend a shared `view<T>` of the same element type to a call. A fresh destination requires the exact result type. `view.project` can also expose the selected field as `bytes` or `mutbytes` in native object order. The selected object, including nested arrays and records, must have zero padding and admit every bit pattern. The source element is checked in full, including restricted siblings. A mutable byte loan requires a mutable source and retains the original parent.
 
+`view.open` can expose the bytes of several elements when the entire
+element type satisfies those representation rules. Start and count are
+in elements of the parent. The result length is in bytes. Use
+[`view_bytes` and `view_bytes_mut`](../../core/std/primitives.md#work-with-strided-rows)
+to borrow the whole region. A returned byte view retains its typed origin.
+The inferred `bytePlain` requirement follows the complete element type
+through generic calls. For example, a C record containing `T` and `u32`
+has no padding if `T` is `u32`. If `T` is `u8`, a caller that exposes
+that record as bytes is rejected.
+
 #### Keeping a host allocation alive
 
 A private declaration such as `private record Pin dispose c unpin key:word`

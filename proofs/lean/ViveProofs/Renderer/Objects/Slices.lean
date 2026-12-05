@@ -71,7 +71,7 @@ theorem linked (active : Helper.checked text) :
 
 /-- The same parsed helper selects an interval of a borrowed allocation. -/
 theorem linkedDescriptor (active : Helper.checked text) (v : C.Objects.View) (b i n : UInt64) (w : Nat) :
-    Helper.invokeDescriptor text v i n w = some ((v.opening b i n w 1 true).map windowValue) := by
+    Helper.invokeDescriptor text v i n w = some ((v.opening b i n w 1 .same).map windowValue) := by
   have header : Helper.parse text = some expected := eq_of_beq (Bool.and_eq_true_iff.mp active).2
   simp only [Helper.invokeDescriptor,header,Option.bind,C.Objects.View.opening]
   rw [applyExpected]

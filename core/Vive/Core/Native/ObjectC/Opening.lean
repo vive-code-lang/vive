@@ -25,9 +25,9 @@ private def published (slots : Slots) (m : Memory) (dst : Nat) : Option ByteView
 
 private theorem ref_window {l : ObjectShape.Layout} (size : 0 < l.size) (src : readByteView slots a = .ok parent)
     (start : readArg slots off = .ok o) (len : readArg slots n = .ok count) :
-    runOp policy slots m (.object (.view dst a off n ⟨l,false⟩)) =
+    runOp policy slots m (.object (.view dst a off n ⟨l,.fromBytes⟩)) =
       .ok (published slots m dst (opened 0 parent o.toNat count.toNat l)) := by
-  simp only [runOp,objectOp,src,start,len,bind,Except.bind,pure,Except.pure,opened,ByteView.window,Bool.false_eq_true,↓reduceIte]
+  simp +decide only [runOp,objectOp,src,start,len,bind,Except.bind,pure,Except.pure,opened,ByteView.window,ObjectShape.Opening.byElement,Bool.false_eq_true,↓reduceIte]
   by_cases bound : o.toNat + count.toNat*l.size > parent.length
   · simp [bound,published]
   by_cases empty : count.toNat = 0
@@ -42,17 +42,25 @@ theorem window {v : View} {l : ObjectShape.Opening} (place : h.place dst = some 
     (span : b.toNat+v.start.toNat+v.length.toNat*l.parentStride ≤ 2^64)
     (base : l.byElement = false → b.toNat % l.layout.alignment = 0) :
     Paired policy h yes no slots m (.view dst a off n l)
-      (C.Objects.window m.regions target v b o count l.layout.size l.layout.alignment l.byElement yes no) := by
+      (C.Objects.window m.regions target v b o count l.layout.size l.layout.alignment l.mode yes no) := by
   have ref : runOp policy slots m (.object (.view dst a off n l)) =
-      .ok (published slots m dst ((v.opening b o count l.layout.size l.layout.alignment l.byElement).map logical)) := by
-    rcases l with ⟨layout,_ | _⟩
-    · simp only [ObjectShape.Opening.parentStride, Bool.false_eq_true, ↓reduceIte, Nat.mul_one] at span
+      .ok (published slots m dst ((v.opening b o count l.layout.size l.layout.alignment l.mode).map logical)) := by
+    rcases l with ⟨layout,_ | _ | _⟩
+    · simp +decide only [ObjectShape.Opening.parentStride, ObjectShape.Opening.byElement, Bool.false_eq_true, ↓reduceIte, Nat.mul_one] at span
       rw [ref_window geo.1 src start len, ← equivalent geo span (base rfl)]
       rfl
     · rw [elements geo.1 span]
-      simp only [runOp,objectOp,src,start,len,bind,Except.bind,pure,Except.pure,↓reduceIte,narrowed]
+      simp +decide only [runOp,objectOp,src,start,len,bind,Except.bind,pure,Except.pure,
+        ObjectShape.Opening.byElement,reduceCtorEq,false_and,or_false,↓reduceIte,narrowed]
       split <;> rfl
-  cases opened : v.opening b o count l.layout.size l.layout.alignment l.byElement <;> rw [opened] at ref
+    · rw [octets geo.1 geo.2.1 span]
+      simp +decide only [runOp,objectOp,src,start,len,bind,Except.bind,pure,Except.pure,
+        ObjectShape.Opening.byElement,true_and,↓reduceIte,narrowed]
+      by_cases large : count.toNat*layout.size ≥ 2^64
+      · simp [large,published]
+      simp only [large,if_false,or_false]
+      split <;> rfl
+  cases opened : v.opening b o count l.layout.size l.layout.alignment l.mode <;> rw [opened] at ref
   · refine ⟨_,_,ref,?_,.refused⟩
     simp [C.Objects.window,guard,geo.1,geo.2.1,geo.2.2.1,geo.2.2.2,opened]
   · refine ⟨_,_,ref,?_,.publish place .window⟩

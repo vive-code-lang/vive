@@ -31,7 +31,7 @@ def gate (u : TranslationUnit) (w : Worker) : Option (Gate × String) := do
   let [x] := c.worker.params | none
   let [dst] := c.worker.locals | none
   guard (x.ty == "vv_bytes" && !x.pointer && dst.ty == "vv_bytes" && !dst.pointer && !dst.constant)
-  let .object (.window left right i n 1 1 false y z) ← c.fetch c.worker.entry | none
+  let .object (.window left right i n 1 1 .fromBytes y z) ← c.fetch c.worker.entry | none
   guard (decide (left = dst.place ∧ right = x.place) && ends c y z)
   return (⟨data,← unsigned i,← unsigned n⟩,target)
 

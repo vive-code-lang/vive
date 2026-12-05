@@ -27,6 +27,7 @@ def select (procs : Std.HashMap String CheckedProc) (faults : CallRestrictions) 
     | _ =>
       let transferred := ins.faultArgs []
       let relevant := match ins with
+        | .step (.object (.view _ _ _ _ ⟨_, .toBytes⟩)) .. => true
         | .step op .. => (op matches .equalViews .. | .object (.fill ..) | .drop _ | .clear _ | .scalar _ (.copy _) | .scalar _ (.project ..)) ||
                            keyInstruction op || (bulkUses op).isSome
         | _ => false
@@ -57,6 +58,10 @@ private def Site.operation? (q : CheckedProc) (p : Checked) (s : Site) : Option 
   match op with
   | .scalar i (.project ..) | .scalar i (.copy _) => return property .duplicate (ty i) "dup"
   | .object (.fill _ i _) => return property .duplicate (ty i) "array.fill"
+  | .object (.view _ src _ _ ⟨_, .toBytes⟩) =>
+    let .view _ elem := ty src | none
+    guard (!TypeGrowth.isGround elem)
+    return ⟨.bytePlain elem, loc, .direct "view.open", none⟩
   | .clear i => return property .forget (ty i) "clear"
   | .hash _ i => return property .key (ty i) "value.hash"
   | .equal i _ => return property .key (ty i) "value.eq"

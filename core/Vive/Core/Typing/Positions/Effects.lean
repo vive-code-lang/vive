@@ -131,13 +131,9 @@ theorem named_write (slots : SlotTypes g) (nom : Nominals g) (typed : Shape g op
   case object.lend d _ _ _ =>
     have win := (Ty.elementLoan_spec typed).2.1
     cases t : g.ty d <;> rw [t] at pos win <;> contradiction
-  case object.project d _ _ _ =>
+  case object.project d _ _ _ | object.view d _ _ _ _ =>
     have win := typed.1
     cases t : g.ty d <;> rw [t] at pos win <;> contradiction
-  case object.view =>
-    have view := typed.1
-    unfold Ty.isTypedView at view
-    split at view <;> first | contradiction | rename_i eq; rw [eq] at pos; contradiction
   case object.read =>
     have view := typed.1
     unfold Ty.isTypedView at view

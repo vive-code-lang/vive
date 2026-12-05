@@ -57,11 +57,11 @@ instance : Roundtrip LoanExtent where
 
 instance : Roundtrip ObjectShape.Opening where
   restored o := by
-    obtain ⟨layout,byElement⟩ := o
-    have same : (do return ObjectShape.Opening.mk (← fromJson? (toJson layout)) byElement) =
-        (.ok ⟨layout,byElement⟩ : Result ObjectShape.Opening) := by
+    obtain ⟨layout,mode⟩ := o
+    have same : (do return ObjectShape.Opening.mk (← fromJson? (toJson layout)) mode) =
+        (.ok ⟨layout,mode⟩ : Result ObjectShape.Opening) := by
       rw [Roundtrip.restored]; rfl
-    cases byElement <;> exact same
+    cases mode <;> exact same
 
 variable {α β : Type} [Lean.ToJson α] [Lean.ToJson β] [Lean.FromJson α] [Lean.FromJson β] [Roundtrip α] [Roundtrip β]
 variant_codec (Vive.Std.ProtocolOp α)

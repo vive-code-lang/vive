@@ -661,6 +661,12 @@ the remaining type properties and method duties. For example, comparing
 two `slice<T>` values infers `integer(T)`. Each caller must retain that
 requirement or supply a concrete integer type.
 
+Lending the bytes of a typed view infers `bytePlain` on its **whole
+element type**. The requirement has a `type` field. For example, a
+generic caller may list `Pair<T>`. Individual scalar fields can accept
+every bit pattern while the complete record contains padding. Vive
+checks the layout after substituting the caller's type arguments.
+
 - A `binding` names a method and its type tuple. A known nominal receiver
   propagates the implementation's duties through private forwarding calls.
   For example, a vector comparator can require `same_vector_dedup_items<P,T>`.

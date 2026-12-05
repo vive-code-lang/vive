@@ -80,10 +80,10 @@ def narrowed (v : ByteView) (off count width : Nat) : Option ByteView :=
   else some {v with start := if count == 0 then v.start else v.start + off * width, length := count}
 
 theorem elements (width : 0 < w) (span : b.toNat+v.start.toNat+v.length.toNat*w ≤ 2^64) :
-    (v.opening b o n w a true).map logical = narrowed (logical v) o.toNat n.toNat w := by
+    (v.opening b o n w a .same).map logical = narrowed (logical v) o.toNat n.toNat w := by
   have bound : (o > v.length || n > v.length - o) = decide (o.toNat + n.toNat > v.length.toNat) := by
     simpa using limits v.length o n (w := 1) (by decide) (by decide)
-  simp only [View.opening,Bool.not_true,Bool.false_eq_true,↓reduceIte,bound,narrowed,logical]
+  simp only [View.opening,reduceCtorEq,false_and,↓reduceIte,bound,narrowed,logical]
   by_cases out : o.toNat+n.toNat > v.length.toNat
   · simp [out]
   by_cases empty : n = 0
@@ -94,4 +94,24 @@ theorem elements (width : 0 < w) (span : b.toNat+v.start.toNat+v.length.toNat*w 
   have less := Nat.mul_lt_mul_of_pos_right (show o.toNat < v.length.toNat by omega) width
   have offset := position (v := v) (i := o) (w := w) (by omega)
   simp [out,empty,nz,logical,offset]
+
+/-- The extra guard is the exact representability test for a byte length. -/
+theorem octets (width : 0 < w) (small : w < 2^64) (span : b.toNat+v.start.toNat+v.length.toNat*w ≤ 2^64) :
+    (v.opening b o n w a .toBytes).map logical =
+      if n.toNat*w ≥ 2^64 then none
+      else (narrowed (logical v) o.toNat n.toNat w).map fun child => {child with length := n.toNat*w} := by
+  rw [← elements (b:=b) (a:=a) width span]
+  have limit : n > (2^64-1 : Nat).toUInt64 / w.toUInt64 ↔ n.toNat*w ≥ 2^64 := by
+    rw [GT.gt,UInt64.lt_iff_toNat_lt,UInt64.toNat_div,narrow small,Nat.div_lt_iff_lt_mul width]
+    change 2^64-1 < n.toNat*w ↔ _
+    omega
+  simp only [View.opening,limit,reduceCtorEq,false_and,true_and,↓reduceIte]
+  by_cases large : n.toNat*w ≥ 2^64
+  · simp only [large,if_true,ite_self]; rfl
+  have bound : n.toNat*w < 2^64 := by omega
+  have length : (n * w.toUInt64).toNat = n.toNat*w := by
+    rw [UInt64.toNat_mul,narrow small,Nat.mod_eq_of_lt bound]
+  simp only [large,if_false]
+  split <;> simp [logical,length]
+
 end Vive.Core.Native.ObjectC

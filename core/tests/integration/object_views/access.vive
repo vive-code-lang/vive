@@ -235,6 +235,21 @@ fn fill_pairs(dst:mutview<Pair>, first stop:word)
 
 record Packet repr C data:array<u32,3> tags:array<u8,2> id:u16 derive copy forget
 
+private fn byte_size(data:bytes) -> n:word = data.len
+
+fn byte_windows(edit data:mutbytes, first count:word) -> size:word
+  rows := byte_view_mut<Packet>(data)?
+  n := byte_size(view_bytes(rows)?)?
+  let part:mutbytes
+  view.open part rows first count ?
+  if part.len > 0
+    part[part.len -% 1] = 19
+  drop part
+  whole := view_bytes_mut(rows)?
+  if whole.len > 0
+    whole[0] = 5
+  return n
+
 fn broadcast(columns:array<u32,3>, edit rows:mutview<Packet>)
   static for i in [0,1,2,3,4,5,6,7]
     static for j in [0,1,2]
