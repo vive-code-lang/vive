@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "65dc3de4f8de3b9b4848d51efd78ba96ca8e4ba6",
+  "reviewed_commit": "7c2baacf595ceb4a0a91c53a311a8bb122e2fb1a",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18754,5 +18754,5 @@
       "path": "core/std/vector_search.vive"
     }
   ],
-  "review_reason": "Reviewed VC-007 packed octet access and VC-013 typed receiver loans, including short reads, a second store, reentry and refusal."
+  "review_reason": "Reviewed packed fields on resident octets, loan selection, evaluation order and the corresponding parser proofs."
 }

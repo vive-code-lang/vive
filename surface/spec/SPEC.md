@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.420 / contract 433.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `65dc3de4f8de3b9b4848d51efd78ba96ca8e4ba6`.
+> **Paired edition 0.1-draft.421 / contract 434.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `7c2baacf595ceb4a0a91c53a311a8bb122e2fb1a`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -827,11 +827,19 @@ A literal table can derive row boundaries for a logical caller. For example, `pr
 
 A visible immutable table admits `table[index]` as a word expression. The index is evaluated once. An out-of-range read takes the refusal continuation before publishing the destination. `for value in table.rows[index]` reads consecutive elements between the two declared row offsets in order. An empty row runs no iterations. An invalid row refuses before entering the body. Ordinary loop transfers and effects in the body apply as usual.
 
-Packed reads, including field sequences and iteration, accept `bytes`,
-`mutbytes` or `slice<u8>`. The offset is measured in bytes from the
-beginning of the selected range. A shared octet slice stays read-only.
-An indexed read such as `data.u16be[i]` returns a word, while
-`data[i]` on a slice returns its declared element type.
+[Packed reads](../SYNTAX.md#read-or-edit-packed-fields-in-place) accept byte
+views, octet slices, initialized octet buffers and arrays, shared references
+to them, and typed octet views. An indexed packed read returns a word. Normal
+indexing still returns the declared element type. A packed write requires an
+editable array, buffer or view. With no explicit window, an assignment
+evaluates its index and right side before borrowing the destination for writing.
+
+In `data[first,count].u16be[i]`, the caller first checks the entire
+`count`-byte window. Only if it fits does the caller evaluate `i` and
+check the field. The offset is measured in bytes from the start of the
+window. A compound assignment evaluates its coordinates once. The window
+stays borrowed through the access. The same rules apply to a field of an
+addressable record.
 
 A packed byte access can select its byte order at runtime with `src.u32(order)[offset]`. Zero selects little endian. Indexing an owner addresses words. A call can borrow a projected field with `&record.field`. A borrowed return follows the caller’s declared origin through the projected argument. [Logical output and native caller fixture](../../core/tests/integration/source_forms/logical_calls.py)
 

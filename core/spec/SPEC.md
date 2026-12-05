@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.420 / contract 433.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `65dc3de4f8de3b9b4848d51efd78ba96ca8e4ba6`.
+> **Paired edition 0.1-draft.421 / contract 434.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `7c2baacf595ceb4a0a91c53a311a8bb122e2fb1a`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -587,7 +587,7 @@ A shared binary heap iterator retains its heap across either traversal direction
 
 The checked `u8` scalar stores an octet. `u8.from_word` accepts 0 through 255 and takes its refusal edge for larger words. `u8.to_word` preserves the value. `buffer<u8>` stores one byte per live element; a shared `slice<u8>` retains the same owner, including when empty. Structural keys compare octets in unsigned order and widen them into the existing word hash. Joined workers can share octet references and slices under the [structural sharing rule](#vc-008). [Octet cell](examples/owned-octet-cell.vive) · [Owning views and collection evidence](../bench/owned-octets/README.md)
 
-A shared octet slice supports `slice.read` with the eleven byte layouts (including [Surface packed reads](../../surface/SYNTAX.md#find-the-size-of-a-native-row)), plus `slice.find_byte` and `slice.rfind_byte` with an octet needle. Results are relative to the selected slice. Reads beyond its end and searches with no match take the refusal edge without changing the destination. [Checked field and search example](examples/utf8-octet-search.vive)
+A shared octet slice supports `slice.read` with the eleven byte layouts (including [Surface packed reads](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place)), plus `slice.find_byte` and `slice.rfind_byte` with an octet needle. Results are relative to the selected slice. Reads beyond its end and searches with no match take the refusal edge without changing the destination. [Checked field and search example](examples/utf8-octet-search.vive)
 
 An owning UTF-8 string stores a contiguous sequence of initialized octets. Its byte view is a shared slice into that same allocation. A valid string subrange returns the corresponding byte subrange, and an empty slice still retains the string. Growth and mutation require the exclusive owner. [Checked string slice](examples/utf8-owned-octets.vive)
 
@@ -989,6 +989,8 @@ Native disposal visits live elements of recursive stores in their ordinary rever
 The array operations include `array.get`, `array.exchange` and `array.fill dst value`. An exchange leaves the index unchanged unless it is itself the exchanged scalar place. Write `view.open dst data offset count ?`, `view.read result view index ?` and `view.write view index value ?`. `view.len` gives the element count. C view inputs take typed pointers and element counts. Rust value bindings borrow shared or mutable slices.
 
 A loan from a copied inline array uses that copy’s backing address. After `dup copy cell` and `slice.open view copy 0 1 ?`, an exchange into `cell` can update its value while a read through `view` observes the earlier array. The same rule applies to an element reference. [Loan-source preservation](../../proofs/lean/ViveProofs/Typing/Allocation.lean) · [Reference and native regression](../tests/integration/objects/packets.vive)
+
+For a resident array or buffer of `u8`, `view.open` can open a byte window directly. An implicit element loan has the access mode of the destination. Normal element admission and lifetime checks apply. The offset and count address the original octets. A shared loan cannot back a mutable window.
 
 `view.project dst src index fields... ?` borrows a checked projection of one typed view element. The field path may be empty, or identify a nested field. An inline array field supplies a view of its elements. A single field supplies a one-element view. For example, `view.project entries rows i entries ?` opens the array and `view.project stamp entries j stamp ?` opens one field at its own index zero. Opening checks the index and the complete source element, including restricted siblings. The loan is anchored to the original backing. A mutable child requires a mutable source. The projection borrows its region in place and needs no copy permission. [Source examples](../tests/integration/object_views/access.vive) · [Typing, containment and access](../Vive/Core/Typing/Projection.lean)
 
@@ -3935,10 +3937,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/65dc3de4f8de3b9b4848d51efd78ba96ca8e4ba6/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/7c2baacf595ceb4a0a91c53a311a8bb122e2fb1a/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 65dc3de4f8de3b9b4848d51efd78ba96ca8e4ba6:core/Vive/Core/Check.lean
+git show 7c2baacf595ceb4a0a91c53a311a8bb122e2fb1a:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

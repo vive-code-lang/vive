@@ -4,6 +4,15 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 421 / contract 434 — access packed fields of octet storage
+
+Under [VC-007](../../core/spec/SPEC.md#vc-007), [packed fields](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place)
+can use an octet array, buffer or typed view. Passing a shared reference
+allows reads. An editable place can also supply writes. A selected window
+must fit before its field offset is evaluated. The [native caller](../../core/tests/integration/source_forms/logical_calls.py)
+distinguishes a missing window from a short field and exercises an in-place
+update. No ABI or caller migration is required.
+
 ## Draft 420 / contract 433 — read octet slices and bind editable stores
 
 Under [VC-007](../../core/spec/SPEC.md#vc-007), indexed packed reads,
@@ -7567,3 +7576,5 @@ Interface review at `f853b29f46a7201051755ff735eabaf586499a78`: Reviewed native 
 Interface review at `0c661c461c2bead810d3e075bbe71b8344f1d4a0`: Reviewed VC-013 local ownership across host callbacks, borrowed return, replacement and the exclusive edit guard.
 
 Interface review at `65dc3de4f8de3b9b4848d51efd78ba96ca8e4ba6`: Reviewed VC-007 packed octet access and VC-013 typed receiver loans, including short reads, a second store, reentry and refusal.
+
+Interface review at `7c2baacf595ceb4a0a91c53a311a8bb122e2fb1a`: Reviewed packed fields on resident octets, loan selection, evaluation order and the corresponding parser proofs.
