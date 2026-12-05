@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.399 / contract 412.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `4953c41e3d52f94369a1325426a8291e4af23048`.
+> **Paired edition 0.1-draft.400 / contract 413.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `1c3b5ccf20b94bb894cd175c93a4736df660a193`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -972,7 +972,8 @@ frame-formal = [ "val" ], frame-word ;
 frame-directive = frame-word, frame-arguments, ( ";" | "{", { frame-word, frame-arguments, ";" }, "}" ) ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
 frame-argument = [ "edit" | "move" | "take" | "&" ], frame-word | logical-value | ".." | "group", frame-arguments
-               | frame-word, "[", logical-value, ",", logical-value, "]" ;
+               | frame-word, "[", logical-value, ",", logical-value, "]"
+               | frame-word, "[", logical-value, "]", { ".", CORE-NAME } ;
 (* The three physical operands src, =>, dst form a single actual.
    The success edge writes the staged word to dst. *)
 policy-arguments = "(", [ policy-actual, { ",", policy-actual } ], ")" ;

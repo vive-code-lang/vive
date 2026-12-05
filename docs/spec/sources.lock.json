@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "4953c41e3d52f94369a1325426a8291e4af23048",
+  "reviewed_commit": "1c3b5ccf20b94bb894cd175c93a4736df660a193",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed lexical input expansion in composed signatures and both call outcomes. The Core interface still receives individual checked places."
+  "review_reason": "Reviewed S-FRAME-001 and VC-004 indexed call continuations and VC-013 inline declarations of granted foreign providers"
 }

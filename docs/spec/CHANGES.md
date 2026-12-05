@@ -4,6 +4,19 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 400 / contract 413 — handle indexed calls and inline host calls
+
+A [Surface frame call](../../surface/spec/SPEC.md#s-frame-001) can
+lend fields of indexed items and branch directly on either exit.
+The same [VC-004 editor](../../core/spec/SPEC.md#vc-004) restores
+each item. When selection fails, the callee never runs. Once it
+runs, edits survive refusal.
+
+An [inline package entry](../../core/design/packages.md#inline-an-export-in-a-c-or-c-caller)
+can call a C symbol granted by the final host. [VC-013](../../core/spec/SPEC.md#vc-013)
+applies the same types and grants to both entries. Existing programs,
+host bindings and stored data need no changes.
+
 ## Draft 399 / contract 412 — compose named inputs
 
 A [Surface signature](../../surface/spec/SPEC.md#s-frame-001) can
@@ -7174,3 +7187,5 @@ Interface review at `0b80915c127d79ccdb5d82a4e3e0bd2542534bcd`: Reviewed admissi
 Interface review at `8330ad4a680af8b4ea1ede1d48c98ab3f852a09a`: Reviewed native entry checks for overlapping loans. Each fixed-size input or result retains its known width in a mixed call. Lifetime, refusal and ABI rules are unchanged.
 
 Interface review at `4953c41e3d52f94369a1325426a8291e4af23048`: Reviewed lexical input expansion in composed signatures and both call outcomes. The Core interface still receives individual checked places.
+
+Interface review at `1c3b5ccf20b94bb894cd175c93a4736df660a193`: Reviewed S-FRAME-001 and VC-004 indexed call continuations and VC-013 inline declarations of granted foreign providers
