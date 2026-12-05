@@ -4,6 +4,7 @@
 
 #include "vive_core.h"
 #include "vive_callbacks.h"
+#include "vive_shared.h"
 #include <array>
 #include <memory>
 #include <span>

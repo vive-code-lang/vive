@@ -380,6 +380,41 @@ static void check_image() {
     assert(row.size() == 2 && row[0] == 27 && row[1] == 0);
 }
 
+static void check_pinned_image() {
+    namespace v = vive::borrowed;
+    auto image = [](uint32_t color) {
+        vv_val_Image value;
+        assert(v::vive_new_image(value) && v::vive_resize_image(value, 1));
+        assert(v::vive_paint_pixel(value, 0, color));
+        return vive::local_shared{std::move(value)};
+    };
+    auto current = image(5), replacement = image(7);
+    auto pin = current;
+    assert(!current.edit());
+    auto read = [&]() noexcept -> const vv_val_Image& {
+        current = std::move(replacement);
+        return *pin;
+    };
+    const auto album = v::callback<vv_obj_Album>(read);
+    uint32_t color;
+    assert(v::vive_first_pixel(&album, &color) && color == 5);
+    auto* before = &*pin;
+    try {
+        auto edit = pin.edit();
+        assert(edit && !pin && &*edit == before);
+        assert(v::vive_paint_pixel(*edit, 0, 9));
+        throw 1;
+    } catch (int) {}
+    v::slice<uint32_t> row;
+    assert(v::vive_row(*pin, 0, 1, row) && row[0] == 9);
+    {
+        auto edit = current.edit();
+        current = pin;
+        assert(v::vive_row(*edit, 0, 1, row) && row[0] == 7);
+    }
+    assert(current == pin && !pin.edit());
+}
+
 static void check_value_owner() {
     namespace v = vive::borrowed;
     vv_val_Queue queue;
@@ -554,6 +589,7 @@ static void check_jobs() {
 int main(int argc, char **) {
     check_jobs();
     check_value_owner();
+    check_pinned_image();
     check_print();
     check_spread();
     vive::call_site<&vive_append_pair> pair;

@@ -1216,6 +1216,42 @@ calls `count` on a catalog whose `cover` method lends an image and a
 pin. Reading the count requires neither a live cover nor the pin's
 release function.
 
+### Keep a version alive across a callback
+
+When a callback can replace the current image, keep the selected image
+through the last use of its pixels. In a C++20 host confined to one
+thread, `vive::local_shared` holds a mobile owner at a stable address.
+Moving the owner in requires one allocation. Copying the handle
+retains the same storage and gives read access only.
+
+```cpp
+vive::local_shared current{std::move(image)};
+{
+    auto pin = current;
+    v::slice<uint32_t> row;
+    if (!v::vive_row(*pin, 0, 1, row)) return false;
+    notify();                    // May publish a different image in current.
+    consume(row[0]);             // The selected image is still alive.
+}
+if (auto edit = current.edit())
+    return v::vive_paint_pixel(*edit, 0, 29);
+return false;
+```
+
+`edit()` succeeds only for the sole handle. It leaves the slot empty
+and lets a named guard edit the same object in place. At scope exit,
+including on an exception, the guard puts the owner back if the slot
+is empty. If a callback published a new owner there, that owner stays
+current and the guard releases the old one. A refused edit leaves the
+slot unchanged. An edit does not undo changes made before a refusal.
+
+Keep the slot alive until the guard leaves scope. Finish every read
+through a handle before editing or releasing it, and every write
+before the guard leaves scope. A raw reference or slice doesn't retain
+the allocation. If a payload has its own lifetime, retain its owner
+separately. Counts are local to the thread. See the
+[image client](../tests/integration/packages/queue/client.cc).
+
 ### Edit a mobile record from a host method
 
 A host method can borrow a mobile record that requires disposal.
