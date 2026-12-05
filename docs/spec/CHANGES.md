@@ -4,6 +4,15 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 414 / contract 427 — name a host method's result in C++
+
+[VC-013](../../core/tests/integration/open_interface/README.md#name-the-result-of-a-host-method)
+adds `vive::returns<Descriptor>::call_name` to the C++20 adapter.
+It names the method's success payload, including spans and move-only
+owners. Use it when binding a method before C++ can deduce its return
+type. The C table, calling convention and checking rules stay the same.
+Existing hosts and Surface callers need no edits.
+
 ## Draft 413 / contract 426 — describe fresh host results and shared execution
 
 [VC-013](../../core/design/packages.md#return-an-owner-from-a-host-method)
@@ -7432,3 +7441,5 @@ Interface review at `dbe6412792c9b1d3d3af0b2af74551ad65b56ed2`: Reviewed VC-004 
 Interface review at `b96f4cfce190976255982b1ae14b2b83c16c8d5a`: Reviewed substituted inline layouts, custody on both host exits, shared decimal lexing and contextual constant rounding
 
 Interface review at `ffbb06f3fadf456f4fcb7709a8406adf0080e859`: Reviewed host result custody, staged cleanup, C++ transfers and shared execution for a sole local bound worker
+
+Interface review at `4aad7275544001c95379178d45ee8fb55936cb0a`: Reviewed C++ method result types derived from checked slots, host FP policy and bound entry reconstruction.
