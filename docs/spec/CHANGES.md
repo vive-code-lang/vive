@@ -6974,3 +6974,5 @@ Interface review at `75968e14760374afebdf91eb9d3c1b9e8c59cc22`: Reviewed private
 Interface review at `088777e9497f47419a03c7652cc48b1f484233e6`: Reviewed dense buffer custody, typed C++ handles, private variant layout in inline getters, BorrowCase projections and return of the original shared address.
 
 Interface review at `6b570e4b44cc172336ff75135104792d57c9fd2f`: Reviewed case ordinals, source visibility, constant dimensions, ownership, native layout and the corresponding reference semantics.
+
+Interface review at `f5b4ff23518a53cabcfa28d699de209bf258ccca`: Reviewed the scalar lane semantics and tag projection and included the shared dimension and case readers.

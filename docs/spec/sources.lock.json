@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "6b570e4b44cc172336ff75135104792d57c9fd2f",
+  "reviewed_commit": "f5b4ff23518a53cabcfa28d699de209bf258ccca",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18680,7 +18680,16 @@
     },
     {
       "path": "core/Vive/Compiler/Correspondence/Framed/EditCall/Relay.lean"
+    },
+    {
+      "path": "core/Vive/Surface/IntegerConstant.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Dimensions.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/VariantCodes.lean"
     }
   ],
-  "review_reason": "Reviewed case ordinals, source visibility, constant dimensions, ownership, native layout and the corresponding reference semantics."
+  "review_reason": "Reviewed the scalar lane semantics and tag projection and included the shared dimension and case readers."
 }
