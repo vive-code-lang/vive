@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.408 / contract 421.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `3d7ef6bec90c549d43bf391ee3881256de346654`.
+> **Paired edition 0.1-draft.408 / contract 421.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `8393388808075b669aa8a55e2a2e522944759832`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -507,6 +507,11 @@ The same study's later `JoinPlan` prototype at `08ad40e` checks heap-only worker
 Each reference retains its immediate parent. A live descendant therefore prevents moving, dropping, overwriting, reallocating or passing an ancestor for mutation. This includes scalar writes and callee outputs. Drop descendants before their parents; dropping a local reference releases the loan, not its referent. Multiple local readers are supported, but a `ref<T>` actual cannot be repeated in one call. Unannotated borrowed parameters remain live on both returns and cannot be rebound or dropped. A [single-anchor record or variant](#positions-tied-to-one-or-two-views) may store a `ref<T>` or `slice<T>` field derived from its named view. The checker rejects either loan type in an unanchored field, as a container element or as a generic type argument. A borrowed reference must end within the lifetime of its backing.
 
 A local loan ends after its last reachable use on each control-flow edge. A surviving child or returned loan keeps every required parent live. An explicit `drop` still specifies a use. These rules apply across branches, loops and ordinary refusal.
+
+With a reference as its source and no field names,
+`borrow.place selected parent` lends the same referent through the
+parent. Surface spells this `selected = &parent`. The usual parent
+lifetime and origin checks apply.
 
 Core spells projected reads and borrows as `read.place` and `borrow.place`. Both accept a writable record field as their destination. For example, `read.place p.serial other serial` reads the field `serial` through `other:ref<Packet>` and assigns it to `p.serial`. The checker verifies the destination type and, for a borrowed field, its declared origin. [Field resolution](../Vive/Core/Check/PlaceOperands.lean) · [Packet example](../tests/integration/objects/packets.vive)
 
@@ -3735,10 +3740,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/3d7ef6bec90c549d43bf391ee3881256de346654/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/8393388808075b669aa8a55e2a2e522944759832/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 3d7ef6bec90c549d43bf391ee3881256de346654:core/Vive/Core/Check.lean
+git show 8393388808075b669aa8a55e2a2e522944759832:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

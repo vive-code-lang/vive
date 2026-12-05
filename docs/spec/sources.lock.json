@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "3d7ef6bec90c549d43bf391ee3881256de346654",
+  "reviewed_commit": "8393388808075b669aa8a55e2a2e522944759832",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed VC-013 host lifetimes and receiver loans, constructor cleanup, method input projection, and conditional deque mobility against the paired guides and native clients"
+  "review_reason": "Reviewed VC-005 with the task library and shared references on both branches of a native query"
 }

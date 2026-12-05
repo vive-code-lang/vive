@@ -6,11 +6,17 @@ When a contract changes, prepend an entry naming the edition, contract revision,
 
 ## Draft 408 / contract 421 — describe inline ownership and loans
 
+This edition updates VC-004 (custody), VC-005 (loans), VC-007 (value duties) and VC-013 (host interoperability).
+
 A [host](../../core/design/packages.md#own-a-private-record-in-the-caller) can construct a mobile private aggregate in caller storage, edit it and lend it through a method. C++ owns it in `vv_val_T`. A fresh result requires a vacant destination. A read or retained edit requires the matching package disposer. Ordinary refusal preserves the owner, and an unwound edit leaves it vacant. `Deque<T>` is mobile whenever its elements are.
 
 A [bound callback](../../core/design/packages.md#pass-a-fresh-loan-to-a-bound-worker) can project one element of a range to a reborrow of the same type and access mode. Bindings must agree on logical inputs. A range cannot substitute for an unrelated address and integer. Inline bodies can transfer local stores through compiled workers. Rebuild consumers of the generated headers.
 
 [Constructor ranges](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields) fill buffer and slot fields with independent, empty stores. If a later operand refuses, the constructor drops its unnamed owned temporaries. Named moves take effect at the final pack. The expanded program uses the usual Core initialization, disposal and exit rules.
+
+If `parent` has type `ref<T>`, `&parent` lends the same object. The
+child reference keeps the parent live. The [task library](../../core/std/tasks.vive)
+uses this form when handing a destination arena to two workers.
 
 ## Draft 407 / contract 420 — specify ownership transfer to a host method
 
@@ -7318,3 +7324,5 @@ Interface review at `119ca6d65fa3880ff0c4982550a2f445f830f09c`: Reviewed VC-013 
 Interface review at `049774acf00c7c92af5a817647bb9d7e1bdfeb39`: Reviewed VC-004, VC-012 and VC-013 for taking host methods, both exit masks, disposer sharing and C and C++ declarations
 
 Interface review at `3d7ef6bec90c549d43bf391ee3881256de346654`: Reviewed VC-013 host lifetimes and receiver loans, constructor cleanup, method input projection, and conditional deque mobility against the paired guides and native clients
+
+Interface review at `8393388808075b669aa8a55e2a2e522944759832`: Reviewed VC-005 with the task library and shared references on both branches of a native query
