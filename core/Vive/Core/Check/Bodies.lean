@@ -110,6 +110,7 @@ structure Bodies where
   signatures : SSA.Signatures
   resolved : List (Result Body)
   framePlan : Thunk CallFrame.Plan
+  recordIndex : Thunk (Std.HashMap String Record)
 
 def prepareBodies (p : Program) (locals : List Proc) (scope : ProcedureScope)
     (methods : MethodTable) (imports : Imports) : Bodies :=
@@ -117,7 +118,8 @@ def prepareBodies (p : Program) (locals : List Proc) (scope : ProcedureScope)
   let resolved := locals.map (resolveBody p scope methods)
   let withoutErr := quietNames methods imports resolved
   let resolved := resolved.map fun result => result.map (Body.elaborate callees withoutErr)
-  ⟨p,callees,withoutErr,SSA.signatures p.procs,resolved,Thunk.mk fun _ => callPlan methods resolved⟩
+  let records := Thunk.mk fun _ => Std.HashMap.ofList (p.records.map fun r => (r.name,r))
+  ⟨p,callees,withoutErr,SSA.signatures p.procs,resolved,Thunk.mk fun _ => callPlan methods resolved,records⟩
 
 def Bodies.plan (c : Bodies) (b : Body) := if b.needs.isEmpty then {} else c.framePlan.get
 
@@ -139,7 +141,7 @@ def Bodies.cached (c : Bodies) (cache : Memo) (signature : Proc) (result : Resul
   let b ← result
   let plan := c.plan b
   let used := CallFrame.projected plan b.needs
-  let key := inputs c.program c.callees c.withoutErr b.decl b.scope b.code used
+  let key := inputs c.recordIndex.get c.callees c.withoutErr b.decl b.scope b.code used
   let old := cache.restore key c.signatures
   let proc ← cache.refine (← old.elim (c.admit b plan) pure) c.withoutErr
   return ⟨⟨signature,proc,c.withoutErr.contains signature.name⟩,key,old.isSome⟩

@@ -624,6 +624,23 @@ end
                 assert "shares its auxiliary bank" in reason and "split.b" in reason, reason
 
 
+def reordered_records(work):
+    app, cache = work/"sizes", work/"size-cache"
+    app.mkdir()
+    (app/"vive.toml").write_text('[package]\nname="sizes"\nversion="1"\n')
+    src = app/"lib.vive"
+    item = "record Item id:word derive copy forget\n"
+    wrapper = "record Box<T> value:word derive copy forget\n"
+    body = "proc size in n?:word ok = n err =\n  type.size n Box<Item>\n  return ok\nend\n"
+    src.write_text(item + wrapper + body)
+    invoke(app, cache, "check")
+    src.write_text(wrapper + item + body)
+    assert invoke(app, cache, "check")["reused"] == ["size"]
+    # The layout is unchanged, but Item is still a dependency through the phantom argument.
+    src.write_text(wrapper + item.replace("word", "u8") + body)
+    assert invoke(app, cache, "check")["checked"] == ["size"]
+
+
 def propagated_effect(work):
     leaf, client = work/"leaf", work/"forwarder"
     leaf.mkdir()
@@ -1294,6 +1311,7 @@ if __name__ == "__main__":
         policies(Path(directory))
         shared_banks(Path(directory))
         propagated_effect(Path(directory))
+        reordered_records(Path(directory))
         saved_move(Path(directory))
         resident_queue(Path(directory))
         loop_helpers(Path(directory))

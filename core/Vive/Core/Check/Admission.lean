@@ -33,24 +33,33 @@ def header (d : Proc) : Proc :=
     body := #[], labels := [], locals := [], location := d.origin
     args := d.args.map fun s => {s with location := none}}
 
-/-- Whole records reached from a frame may affect derived uses, typed places and cleanup. -/
-private partial def nominal (records : List Record) (seen : List String) : Ty → List String
+private structure Reached where
+  names : Std.HashSet String := {}
+  records : List Record := []
+
+/-- Collect whole declarations in traversal order, independent of catalog order.
+    Distinct applications can reach different types even through phantom arguments. -/
+private partial def nominal (records : Std.HashMap String Record) (seen : Reached) : Ty → Reached
   | .named n ts => Id.run do
     let seen := ts.foldl (nominal records) seen
-    if seen.contains n then return seen
-    let some r := records.find? (·.name == n) | return seen
-    return (r.fields.map (·.ty) ++ r.anchor.toList).foldl (nominal records) (n :: seen)
+    if seen.names.contains n then return seen
+    let some r := records[n]? | return seen
+    let seen := { names := seen.names.insert n, records := r :: seen.records : Reached }
+    let seen := r.fields.foldl (fun acc f => nominal records acc f.ty) seen
+    return r.anchor.elim seen (nominal records seen)
   | .host (.record n) | .host (.slice (.record n)) => nominal records seen (.named n [])
   | .view _ t | .array _ t | .destinations t | .destination t | .cell t | .buf t | .compact t | .ref t | .slice t | .slots t => nominal records seen t
   | _ => seen
 
-def inputs (p : Program) (callees : Std.HashMap String Proc) (without : Std.HashSet String)
+def inputs (records : Std.HashMap String Record) (callees : Std.HashMap String Proc) (without : Std.HashSet String)
     (d body : Proc) (code : Array Instr) (preserved : List CallFrame.Claim := []) : Inputs := Id.run do
   let mut calls := []
+  let mut called : Std.HashSet String := {}
   let mut types := (d.slots ++ body.slots).map (·.ty)
   for ins in code, pc in [:code.size] do
     if let .step (.call n ts ..) .. := ins then
-      unless calls.any (fun (c : Proc × Bool) => c.1.name == n) do
+      unless called.contains n do
+        called := called.insert n
         let target := header callees[n]!
         calls := (target, without.contains n) :: calls
         types := target.args.map (·.ty) ++ types
@@ -58,8 +67,8 @@ def inputs (p : Program) (callees : Std.HashMap String Proc) (without : Std.Hash
     else if ins matches .step (.set _ (.lit _)) .. then
       -- A layout query can depend on a record that occupies no frame slot.
       if let some args := (d.body[pc]?).bind (·.resolvedCall) then types := args ++ types
-  let names := types.foldl (nominal p.records) []
-  return ⟨d, code, body, calls, p.records.filter (names.contains ·.name), preserved⟩
+  let reached := types.foldl (nominal records) {}
+  return ⟨d, code, body, calls, reached.records, preserved⟩
 
 /-- A cache receives compiler inputs and returns a previous result for equal inputs. -/
 structure Memo where
