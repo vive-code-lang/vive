@@ -68,13 +68,18 @@ def candidateArguments (slots : Array Slot) (firstLiteral : Nat) (args : List Na
       (actual.ty.isScalar && slot ≥ firstLiteral && isLiteralSlot actual.name) ||
       ((actual.ty.isScalar || actual.ty.isByteView) && args.count slot > 1)
 
+-- Keep the thunk shared across positions. Inlining its constructor into
+-- each lookup makes the native compiler rebuild the entire index there.
+@[noinline] private def deferredIndex (build : Unit → α) : Thunk α :=
+  Thunk.mk build
+
 /-- Repeated positions and literals have no separate caller places available
     for writeback. Once a resolved parameter is verified, every call in this
     checked program can use that result. -/
 def checkCalls (program : Checked) (sources : List Proc) : Result Unit := do
-  let byName := Thunk.mk fun _ => program.proceduresByName
+  let byName := deferredIndex fun _ => program.proceduresByName
   let ctx := Forwarding.indexed program byName
-  let tables := Thunk.mk fun _ => BankEffects.index byName.get
+  let tables := deferredIndex fun _ => BankEffects.index byName.get
   let mut shared : Std.HashSet BankEffects.Formal := {}
   let mut verified : Std.HashSet Formal := {}
   let slotCount := fun (decl : Proc) => decl.args.length + decl.locals.length
