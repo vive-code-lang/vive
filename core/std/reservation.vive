@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# The pool stays available while a caller holds the batch.
+resource Reservation<T> items:buffer<T>
+
+private fn pop_into<T>(edit source:buffer<T>, edit target:buffer<T>, count:word)
+  guard count <= source.len, count <= target.capacity -% target.len
+  # Keep the changing lengths local. Only the descriptors move.
+  src := move source
+  dst := move target
+  let item:T
+  stop := src.len -% count
+  while src.len > stop
+    retry
+      buffer.take src item or retry
+    retry
+      buffer.put dst item or retry
+  source = move src
+  target = move dst
+
+fn pool_reserve<T>(edit pool:buffer<T>, take spare:buffer<T>, count:word) -> batch:Reservation<T> ! spare
+  guard spare.len == 0
+  pop_into(edit pool, edit spare, count)?
+  pack batch spare
+
+fn pool_items<T>(batch:ref<Reservation<T>>) -> items:slice<T>@batch
+  size := batch.items.len
+  slice.open items batch.items 0 size ?
+
+fn pool_settle<T>(edit pool:buffer<T>, take batch:Reservation<T>, keep:word) -> items:buffer<T> ! batch
+  unpack batch items
+  on fail pack(batch, items)
+  guard keep <= items.len
+  count := items.len -% keep
+  pop_into(edit items, edit pool, count)?

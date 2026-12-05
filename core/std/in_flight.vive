@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# A terminal outcome may describe failure. Only an unretired operation
+# refuses and returns the live fence.
+interface Fence
+  type Outcome
+  type Reason
+  fn retire(take job:Self, budget:word) -> outcome:Outcome ! job, reason:Reason
+
+resource InFlight<J,T> job:J held:T
+
+fn flight_hold<J,T>(take job:J, take held:T) -> pending:InFlight<J,T>
+  pack pending job held
+
+fn flight_retire<J,T,O,R>(take pending:InFlight<J,T>, budget:word) -> held:T, outcome:O ! pending, reason:R
+  unpack pending job held
+  if try invoke Fence.retire(job, budget, outcome, reason) return
+  pack pending job held
+  fail

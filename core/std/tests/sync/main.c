@@ -37,12 +37,19 @@ int refuse_launch(pthread_t *thread, const pthread_attr_t *attr,
 }
 #endif
 
+bool vive_flight(uint64_t keep, uint64_t *result);
+
 int main(int argc, char **argv) {
     uint64_t n, right;
     if (argc > 1) {
         assert(vive_fork(1, &n, &right) && n == 43 && right == 7);
         return 0;
     }
+    /* Poll reason 9, completion 7, free stack, separator, kept stack. */
+    assert(vive_flight(0, &n) && n == 97543210);
+    assert(vive_flight(2, &n) && n == 97321045);
+    assert(vive_flight(3, &n) && n == 97210345);
+    assert(vive_flight(4, &n) && n == 97543210);
     assert(vive_fork(0, &n, &right) && n == 43 && right == 5);
     assert(!vive_reserve(UINT64_MAX, &n));
     assert(vive_reserve(0, &n) && n == 0);

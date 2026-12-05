@@ -2,6 +2,8 @@
 
 Use the Core libraries to store values, borrow parts of a collection, process bytes, or call the host. The compiler checks a library call in the same procedure graph as its caller. Start with an example that moves a record through two containers. For value functions on built-in `Bytes` and `Words`, see the [Surface standard modules](../../surface/std/README.md).
 
+See [in-flight work and pool reservations](in_flight.md) to keep an owner alive across retries and return unused items after completion.
+
 ## Follow an owned value
 
 Build the compiler with the [Core setup](../README.md#try-it). From the repository root, run the [deque and map example](../examples/owned-collections.vive).

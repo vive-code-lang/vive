@@ -300,6 +300,7 @@ def check(work):
 
     units = [HERE / "main.c", CORE / "runtime/sync.c"]
     for file, entry, export in [
+        ("flight", "run", "vive_flight"),
         ("results", "outcomes", "vive_outcomes"),
         ("results", "sum_byte", "vive_sum_byte"),
         ("results", "sum_point", "vive_sum_point"),

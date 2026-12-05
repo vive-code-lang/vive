@@ -1,0 +1,71 @@
+import ../../in_flight.vive
+import ../../reservation.vive
+
+resource Ticket id:word
+resource Page id:word
+places: word
+
+private fn poll(take job:Ticket, budget:word) -> outcome:word ! job, reason:word
+  if budget == 0
+    reason = 9
+    fail
+  unpack job outcome
+
+impl Fence for Ticket
+  type Outcome = word
+  type Reason = word
+  retire = poll
+
+private fn digits(take data:buffer<Page>, start) -> total
+  let page:Page
+  total = start
+  while data.len
+    retry
+      buffer.take data page or retry
+    unpack page digit
+    total = total *% 10 +% digit
+    drop(digit)
+  retry
+    buffer.release_empty data or retry
+
+fn run(keep) -> result
+  let job:Ticket, batch:Reservation<Page>, pending:InFlight<Ticket,Reservation<Page>>
+  let pool spare:buffer<Page>
+  let outcome reason:word
+  buffer.init pool 5 ?
+  on fail
+    retry
+      buffer.release_empty pool or retry
+  buffer.init spare 3 ?
+  for i in 1..6
+    item := Page(i)
+    retry
+      buffer.put pool item or retry
+  retry
+    invoke pool_reserve(pool, spare, 3, batch) or retry
+  let see:slice<Page>
+  owner = &batch
+  retry
+    invoke pool_items(owner, see) or retry
+  token = see.len +% 4
+  drop(see)
+  drop(owner)
+  pack job token
+  flight_hold job batch pending either
+  if try invoke flight_retire(pending, 0, batch, outcome, reason)
+    marker = 0
+  else
+    marker = reason
+    retry
+      drop(reason)
+      invoke flight_retire(pending, 1, batch, outcome, reason) or retry
+  invoke pool_settle pool batch keep spare else refused
+  goto read
+  refused:
+  retry
+    invoke pool_settle(pool, batch, 0, spare) or retry
+  read:
+  start = marker *% 10 +% outcome
+  digits pool start left either
+  sep = left *% 10
+  digits spare sep result either
