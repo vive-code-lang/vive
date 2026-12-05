@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.419 / contract 432.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `0c661c461c2bead810d3e075bbe71b8344f1d4a0`.
+> **Paired edition 0.1-draft.420 / contract 433.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `65dc3de4f8de3b9b4848d51efd78ba96ca8e4ba6`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -587,7 +587,7 @@ A shared binary heap iterator retains its heap across either traversal direction
 
 The checked `u8` scalar stores an octet. `u8.from_word` accepts 0 through 255 and takes its refusal edge for larger words. `u8.to_word` preserves the value. `buffer<u8>` stores one byte per live element; a shared `slice<u8>` retains the same owner, including when empty. Structural keys compare octets in unsigned order and widen them into the existing word hash. Joined workers can share octet references and slices under the [structural sharing rule](#vc-008). [Octet cell](examples/owned-octet-cell.vive) · [Owning views and collection evidence](../bench/owned-octets/README.md)
 
-A shared octet slice supports `slice.read` with the eleven byte layouts, plus `slice.find_byte` and `slice.rfind_byte` with an octet needle. Results are relative to the selected slice. Reads beyond its end and searches with no match take the refusal edge without changing the destination. [Checked field and search example](examples/utf8-octet-search.vive)
+A shared octet slice supports `slice.read` with the eleven byte layouts (including [Surface packed reads](../../surface/SYNTAX.md#find-the-size-of-a-native-row)), plus `slice.find_byte` and `slice.rfind_byte` with an octet needle. Results are relative to the selected slice. Reads beyond its end and searches with no match take the refusal edge without changing the destination. [Checked field and search example](examples/utf8-octet-search.vive)
 
 An owning UTF-8 string stores a contiguous sequence of initialized octets. Its byte view is a shared slice into that same allocation. A valid string subrange returns the corresponding byte subrange, and an empty slice still retains the string. Growth and mutation require the exclusive owner. [Checked string slice](examples/utf8-owned-octets.vive)
 
@@ -2009,6 +2009,13 @@ exception from that invocation. A successful recovery returns true.
 An explicit `host_calls` scope can bind several interfaces and preserve
 the first exception until `rethrow()` consumes it. The scope and host
 must outlive all calls through those bindings.
+
+An interface binding can use [`vive::borrowed::on_loan`](../design/packages.md#reenter-a-store-from-a-host-method)
+to select a stationary slot or buffer store from the receiver. The
+adapter binds one leading edit loan, optionally preceded by the exact
+context types the host elects to omit. A store mismatch refuses before
+dispatch. Later operands keep their order and any other loans remain
+explicit. Leaving the callback restores the previous loan.
 
 A host method may edit existing storage with disposable elements.
 
@@ -3928,10 +3935,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/0c661c461c2bead810d3e075bbe71b8344f1d4a0/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/65dc3de4f8de3b9b4848d51efd78ba96ca8e4ba6/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 0c661c461c2bead810d3e075bbe71b8344f1d4a0:core/Vive/Core/Check.lean
+git show 65dc3de4f8de3b9b4848d51efd78ba96ca8e4ba6:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

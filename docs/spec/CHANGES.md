@@ -4,6 +4,20 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 420 / contract 433 — read octet slices and bind editable stores
+
+Under [VC-007](../../core/spec/SPEC.md#vc-007), indexed packed reads,
+field sequences and packed iteration accept a shared `slice<u8>` and
+its aliases. They lower to the existing checked `slice.read`.
+The [native caller](../../core/tests/integration/source_forms/logical_calls.py)
+exercises unaligned offsets, both byte orders and a short final field.
+
+Under [VC-013](../../core/spec/SPEC.md#vc-013), a C++20 receiver can
+[bind a leading store loan](../../core/design/packages.md#reenter-a-store-from-a-host-method)
+once for an open interface. Other loans in the same method remain
+explicit. The slot and buffer clients cover refusal, nested faults and
+exceptions. The C ABI is unchanged. Existing callers need no changes.
+
 ## Draft 419 / contract 432 — retain a version during a host call
 
 Under [VC-013](../../core/spec/SPEC.md#vc-013), a C++20 host can
@@ -7551,3 +7565,5 @@ Interface review at `b36ec44dec150c5b59b8ea470c1c4999640d0d8d`: Reviewed native 
 Interface review at `f853b29f46a7201051755ff735eabaf586499a78`: Reviewed native build reuse and the include search directory of borrowed C providers.
 
 Interface review at `0c661c461c2bead810d3e075bbe71b8344f1d4a0`: Reviewed VC-013 local ownership across host callbacks, borrowed return, replacement and the exclusive edit guard.
+
+Interface review at `65dc3de4f8de3b9b4848d51efd78ba96ca8e4ba6`: Reviewed VC-007 packed octet access and VC-013 typed receiver loans, including short reads, a second store, reentry and refusal.

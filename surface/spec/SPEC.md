@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.419 / contract 432.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `0c661c461c2bead810d3e075bbe71b8344f1d4a0`.
+> **Paired edition 0.1-draft.420 / contract 433.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `65dc3de4f8de3b9b4848d51efd78ba96ca8e4ba6`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -826,6 +826,12 @@ Inside a procedure, `static if flag` or `static if !flag` selects a block at ela
 A literal table can derive row boundaries for a logical caller. For example, `private table octets u8 offsets ends u16` defines ordinary private lookup procedures for the payload and its endpoints. Consecutive endpoint lookups delimit one encoded fragment. [Core literal tables](../../core/spec/SPEC.md#vc-016)
 
 A visible immutable table admits `table[index]` as a word expression. The index is evaluated once. An out-of-range read takes the refusal continuation before publishing the destination. `for value in table.rows[index]` reads consecutive elements between the two declared row offsets in order. An empty row runs no iterations. An invalid row refuses before entering the body. Ordinary loop transfers and effects in the body apply as usual.
+
+Packed reads, including field sequences and iteration, accept `bytes`,
+`mutbytes` or `slice<u8>`. The offset is measured in bytes from the
+beginning of the selected range. A shared octet slice stays read-only.
+An indexed read such as `data.u16be[i]` returns a word, while
+`data[i]` on a slice returns its declared element type.
 
 A packed byte access can select its byte order at runtime with `src.u32(order)[offset]`. Zero selects little endian. Indexing an owner addresses words. A call can borrow a projected field with `&record.field`. A borrowed return follows the caller’s declared origin through the projected argument. [Logical output and native caller fixture](../../core/tests/integration/source_forms/logical_calls.py)
 
@@ -3307,6 +3313,13 @@ exception from that invocation. A successful recovery returns true.
 An explicit `host_calls` scope can bind several interfaces and preserve
 the first exception until `rethrow()` consumes it. The scope and host
 must outlive all calls through those bindings.
+
+An interface binding can use [`vive::borrowed::on_loan`](../../core/design/packages.md#reenter-a-store-from-a-host-method)
+to select a stationary slot or buffer store from the receiver. The
+adapter binds one leading edit loan, optionally preceded by the exact
+context types the host elects to omit. A store mismatch refuses before
+dispatch. Later operands keep their order and any other loans remain
+explicit. Leaving the callback restores the previous loan.
 
 A host method may edit existing storage with disposable elements.
 
