@@ -4,6 +4,21 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 417 / contract 430 — share host bindings and package work
+
+Under [VC-013](../../core/spec/SPEC.md#vc-013), a C++20 host can
+[bind methods by name](../../core/tests/integration/open_interface/README.md#bind-methods-by-name).
+A synchronous [call scope](../../core/tests/integration/open_interface/README.md#preserve-host-exceptions)
+captures host exceptions and lets Vive finish cleanup. If the operation
+refuses, `invoke` rethrows the original exception. Existing explicit
+bindings and the C ABI are unchanged.
+
+[Package staging](../../core/design/packages.md#what-the-compiler-reuses)
+can save a new cache with `--seed-from`. Reordered declarations can
+reuse their checked frames. The native planner shares type dependencies
+and repeated encodings while preserving the original recipe order.
+Draft 416 package archives remain usable.
+
 ## Draft 416 / contract 429 — carry access and arithmetic rules across calls
 
 [VC-013](../../core/design/packages.md#lend-immutable-rows) lets a
@@ -7492,3 +7507,5 @@ Interface review at `74c17c5ed4a10fd342cba9e2b9d8a53605952040`: Reviewed native 
 Interface review at `451d46c0ad0c398bc0ba864197867740fcfad92c`: Reviewed native allocation declarations, grants, physical reload and exclusive loans through in-place partitions.
 
 Interface review at `29848c626ca68dcf9ba0ed06c206746a235bb432`: Reviewed shared allocation loans, descriptor layout queries, predicate destinations, inline buffer loans, short byte copies and strict floating-point controls across worker boundaries.
+
+Interface review at `7ee1b7b6dddfd8d59de19b17d0ae750ad03f91a5`: Reviewed C++ method selection and synchronous refusal, cache snapshots, nominal dependencies and the ordered native plan transport.

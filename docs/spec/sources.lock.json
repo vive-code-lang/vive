@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "29848c626ca68dcf9ba0ed06c206746a235bb432",
+  "reviewed_commit": "7ee1b7b6dddfd8d59de19b17d0ae750ad03f91a5",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed shared allocation loans, descriptor layout queries, predicate destinations, inline buffer loans, short byte copies and strict floating-point controls across worker boundaries."
+  "review_reason": "Reviewed C++ method selection and synchronous refusal, cache snapshots, nominal dependencies and the ordered native plan transport."
 }
