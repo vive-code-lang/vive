@@ -50,7 +50,7 @@ private theorem part_of {t : Token} (ok : Lexeme true t.text.toList) (alphabet :
     rw [←eq] at numeric
     cases numeric with
     | integer i => exact .inl ⟨"INT",by decide,(Grammar.Lexical.int_iff t).mpr i⟩
-    | float _ f => exact .inl ⟨"FLOAT",by decide,(Grammar.Lexical.float_iff t).mpr f⟩
+    | float f => exact .inl ⟨"FLOAT",by decide,(Grammar.Lexical.float_iff t).mpr f⟩
   | punctuation h =>
     have allowed := mark_of h alphabet
     rw [←eq] at allowed

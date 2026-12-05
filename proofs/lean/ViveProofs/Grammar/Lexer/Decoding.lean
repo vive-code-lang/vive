@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Grammar.Integer
-import ViveProofs.Grammar.Lexer.Numerals
+import ViveProofs.Grammar.Lexer.Numbers
 import ViveProofs.Text.Prefix
 
 /-! Bridge the scalar spelling of an integer token to the byte-based
@@ -126,13 +126,14 @@ theorem numeral_reader (t : Vive.Surface.Token) (cursor : Vive.Surface.Cursor) :
   simp only [Lexical.number_iff, and_true, numeral_iff]
 
 /-- No longer prefix of this input can be decoded as an integer. -/
-theorem longest_decodable (h : Suffix s pos (c :: cs)) (first : Digit false c) :
+theorem longest_decodable (h : Suffix s pos (c :: cs)) (first : Digit false c)
+    (int : ¬Lexical.Floating (word s mode pos (s.getUtf8Byte pos h.inside)).2) :
     Recognized (fun xs => ∃ n, Lexical.Integer (String.mk xs) n)
-      (c :: cs) (word s false pos (s.getUtf8Byte pos h.inside)) := by
+      (c :: cs) (word s mode pos (s.getUtf8Byte pos h.inside)) := by
   have eq : (fun xs => ∃ n, Lexical.Integer (String.mk xs) n) = Numeral := by
     funext xs
     exact propext (numeral_iff (String.mk xs)).symm
   rw [eq]
-  exact integer_longest h first
+  exact integer_longest h first int
 
 end ViveProofs.Grammar.Lexer

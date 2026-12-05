@@ -43,7 +43,7 @@ theorem Numbers.located (stream : Grammar.Lexer.LocatedStream mode site src ts) 
       · have digit : c.isDigit := start
         cases lexeme.as_number (.inl (by simpa [Char.isDigit] using digit)) with
         | integer h => exact .inl h
-        | float _ h => exact .inr h
+        | float h => exact .inr h
 
 theorem Numbers.slice (h : Numbers ts.toList) : Numbers (slice ts p stop) :=
   fun t m => h t (List.mem_of_mem_drop (List.mem_of_mem_take m))

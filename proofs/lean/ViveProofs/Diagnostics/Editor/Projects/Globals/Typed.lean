@@ -10,15 +10,15 @@ namespace Projects.Globals
 open Vive.Editor
 
 open Vive.Surface (Decl)
-open Navigation.Headers (SiteOf WhenStrict Written)
+open Navigation.Headers (SiteOf Written)
 open Position (Spelling)
 open Lean (toJson)
 
-theorem Original.site {f : OpenFile} {o : Owner p f} (src : Original o k d) (profile : WhenStrict f.index.doc.map.source d) :
+theorem Original.site {f : OpenFile} {o : Owner p f} (src : Original o k d) :
     SiteOf f.index.doc.path f.index.doc.map.source d := by
   obtain ⟨_,load_⟩ := o.captured src.source src.member src.syntax_
   rw [src.text] at load_
-  exact Navigation.Headers.manifest load_ src.syntax_ src.authored_ profile
+  exact Navigation.Headers.manifest load_ src.syntax_ src.authored_
 
 structure Extent (doc : Document) (decl : Decl) where
   spelled : Written doc.path doc.map.source decl.name.line decl.name.column decl.name.text (declarationSite doc decl)
@@ -37,16 +37,14 @@ theorem extent (src : SiteOf doc.path doc.map.source d) (live : doc = Document.p
 def Extent.result {doc : Document} (e : Extent doc d) : Lean.Lsp.Location := ⟨doc.uri,⟨e.first_.area.start,e.last_.area.end⟩⟩
 
 /-- The selected source declaration supplies its own lexical tokens
-    and the exact range delivered to an observed definition request.
-    Compatibility is automatic for ordinary declarations and every
-    module classified as a frame by the manifest reader. -/
+    and the exact range delivered to an observed definition request. -/
 theorem typed_definition (started : Started initial_)
     (history : State.Transcript input out (State.fresh provider initial_) false u xs res v)
     (member : x ∈ xs) (msg : x.message = .request rid Navigation.method params)
     (who : Navigation.Requested x.server (toJson params) f pos) (ref : Reference f.index pos k) :
     ∃ run : Navigation.Issued f.index.doc.path f, ∀ (project : Project) (idx : Index), run.reviewer.project = some project →
       project.index? f.index.doc = some idx → idx.error = none → ∃ o : Owner project f,
-        ∀ d, preferred f.index.doc o.spec o.image o.source k = some d → WhenStrict f.index.doc.map.source d →
+        ∀ d, preferred f.index.doc o.spec o.image o.source k = some d →
         Nonempty (Original o k d) ∧ ∃ site : Extent f.index.doc d, Returned (State.answer out rid (toJson site.result)) x.received () x.sent := by
   have session := (history.observed .start _ member).session
   have text := session.opened (session.selected who.live).2.1
@@ -55,9 +53,9 @@ theorem typed_definition (started : Started initial_)
   intro project idx active assigned ok
   obtain ⟨o,answer_⟩ := valid project idx active assigned ok
   refine ⟨o,?_⟩
-  intro d hit agree
+  intro d hit
   obtain ⟨src⟩ := o.preferred hit
-  obtain ⟨where_⟩ := extent (src.site agree) text
+  obtain ⟨where_⟩ := extent src.site text
   refine ⟨⟨src⟩,where_,answer_ where_.result ?_⟩
   rw [Owner.target,destination,hit]
   change some (address f.index.doc d) = some where_.result

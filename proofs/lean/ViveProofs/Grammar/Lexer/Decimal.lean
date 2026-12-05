@@ -2,40 +2,40 @@
 import ViveProofs.Grammar.Literals.Floating
 import ViveProofs.Grammar.Lexer.Spans
 
-/-! Physical decimal tokens extend an integer digit run with an optional
+/-! Decimal tokens extend an integer digit run with an optional
     fraction and an optional signed exponent. Each component requires
     at least one digit. A partial suffix remains for the next token. -/
 namespace ViveProofs.Grammar.Lexer
 open ViveProofs.Text Vive.Surface.Lexer
 open Lexical (SignedDigits Exponent)
 
-inductive Numeric (mixed : Bool) : Spelling
-  | integer (h : Numeral xs) : Numeric mixed xs
-  | float (enabled : mixed = true) (h : Lexical.Floating (String.mk xs)) : Numeric mixed xs
+inductive Numeric : Spelling
+  | integer (h : Numeral xs) : Numeric xs
+  | float (h : Lexical.Floating (String.mk xs)) : Numeric xs
 
 theorem Numeral.first (h : Numeral (c :: cs)) : Digit false c := by
   cases h with
   | decimal d => exact d.1
   | hex _ => decide
 
-theorem Numeric.first (h : Numeric mode (c :: cs)) : Digit false c := by
+theorem Numeric.first (h : Numeric (c :: cs)) : Digit false c := by
   cases h with
   | integer n => exact n.first
-  | float _ f =>
+  | float f =>
     obtain ⟨_,_,eq,d⟩ := f.initial
     cases (List.cons.inj eq).1
     exact d
 
-theorem Numeric.not_nil : ¬Numeric mode [] := by
+theorem Numeric.not_nil : ¬Numeric [] := by
   intro h
   cases h with
   | integer n => cases n; contradiction
-  | float _ f => obtain ⟨_,_,eq,_⟩ := f.initial; cases eq
+  | float f => obtain ⟨_,_,eq,_⟩ := f.initial; cases eq
 
-theorem Numeric.plain (h : Numeric mode xs) : Run Plain xs := by
+theorem Numeric.plain (h : Numeric xs) : Run Plain xs := by
   cases h with
   | integer n => exact n.plain
-  | float _ f =>
+  | float f =>
     intro c m
     rcases f.alphabet c m with d | mark
     · exact d.plain

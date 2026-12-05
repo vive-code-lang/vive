@@ -158,40 +158,4 @@ theorem digit_not_letter (d : Digit false c) : ¬letter (lead c) := by
     omega
   · exact (by decide : ¬('_'.toNat ≤ 57)) upper
 
-/-- The actual numeric scan takes the longest valid numeral. Its text is
-    exactly that prefix and its stop lies at the next scalar boundary. -/
-theorem integer_longest (h : Suffix s pos (c :: cs)) (first : Digit false c) :
-    Recognized Numeral (c :: cs) (word s false pos (s.getUtf8Byte pos h.inside)) := by
-  rw [h.getByte, word]
-  dsimp only
-  rw [if_neg (digit_not_letter first), if_pos ((lead_digit _).mpr first)]
-  cases flag : (lead c == ascii '0' && byteAt s (Offset.first pos).val == ascii 'x' &&
-    hexDigit (byteAt s ((Offset.first pos).val+1))) with
-  | false =>
-    have notHex : ¬HexHead (c :: cs) := fun d => by
-      have yes := (hex_head h).mpr d
-      change (lead c == ascii '0' && byteAt s (pos+1) == ascii 'x' && hexDigit (byteAt s (pos+2))) = false at flag
-      rw [flag] at yes
-      contradiction
-    obtain ⟨w, tail, best, bound⟩ := numberEnd_longest (hex := false) (Offset.first pos) (h.forward first.ascii)
-    have longest : Longest Numeral (c :: cs) (c :: w) tail := by
-      apply best.prepend (.decimal ⟨first, best.valid⟩)
-      intro a r eq v
-      rw [eq] at notHex
-      exact (v.without_hex (tail := r) notHex).2
-    apply longest.recognized h
-    simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte, bound, width_cons, first.ascii.size, ←Nat.add_assoc]
-    rfl
-  | true =>
-    obtain ⟨d, ds, split, digit⟩ := (hex_head h).mp flag
-    obtain ⟨rfl, rfl⟩ := List.cons.inj split
-    have hx := h.forward (by decide)
-    obtain ⟨w, tail, best, bound⟩ := digits_longest ((Offset.first pos).add 1) (hx.forward (by decide)) digit
-    have longest : Longest Numeral ('0' :: 'x' :: d :: ds) ('0' :: 'x' :: w) tail :=
-      best.prependTwo (.hex best.valid) (fun _ v => v.with_hex)
-    apply longest.recognized h
-    simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte, bound, width_cons]
-    change pos + 2 + width w = pos + (1 + (1 + width w))
-    omega
-
 end ViveProofs.Grammar.Lexer

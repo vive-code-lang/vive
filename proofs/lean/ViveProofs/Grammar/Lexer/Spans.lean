@@ -111,7 +111,7 @@ theorem word_span {s : String} (inside : pos < s.utf8ByteSize)
         change pos+2 ≤ _
         omega
       · exact inside
-    let end_ := if mode && !hex then decimalEnd s n else n
+    let end_ := if hex then n else decimalEnd s n
     have valid : end_.val ≤ s.utf8ByteSize := by unfold end_; split <;> first | exact decimalEnd_bound _ bounded | exact bounded
     exact ⟨end_.property,valid,rfl⟩
   · rcases alnum with h | h <;> contradiction

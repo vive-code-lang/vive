@@ -7,13 +7,6 @@ import ViveProofs.Grammar.Lexer.Locations
     containing a hyphen. Quoted forms require the mixed lexer. -/
 namespace ViveProofs.Grammar.Lexer
 
-theorem Lexeme.float_mode {text : String} (h : Lexeme mode text.toList) (fl : Lexical.Floating text) : mode = true := by
-  obtain ⟨_,_,eq,d⟩ := fl.initial
-  rw [eq] at h
-  cases h.as_number d with
-  | integer n => exact (fl.not_numeral (eq.symm ▸ n)).elim
-  | float enabled _ => exact enabled
-
 theorem Lexeme.quoted_mode {text : String} (h : Lexeme mode text.toList)
     (q : Lexical.stringLiteral text ∨ ByteLiterals.byteString text) : mode = true := by
   have open_ : ∃ cs, text.toList = '"' :: cs := by
@@ -57,12 +50,12 @@ theorem Lexeme.physical {text : String} (h : Lexeme mode text.toList) :
 /-- Complete tokens emitted by either scanner obey these profile
     restrictions before physical operand assembly. -/
 theorem LocatedStream.classes (s : LocatedStream mode site src ts) (m : t ∈ ts.dropLast) :
-    (Lexical.vocabulary.token "FLOAT" t → mode = true) ∧
+    (Lexical.vocabulary.token "FLOAT" t → ∀ profile, Lexeme profile t.text.toList) ∧
     ((Lexical.vocabulary.token "STRING" t ∨ Lexical.vocabulary.token "BYTE-STRING" t) → mode = true) ∧
     (Lexical.vocabulary.token "CORE-NAME" t ↔ SingleName mode t.text) := by
   have h := (s.tokens.2 _ m).2.form
   rw [Lexical.float_iff,Lexical.core_name_iff]
-  exact ⟨h.float_mode,h.quoted_mode,h.physical⟩
+  exact ⟨fun fl _ => .number (.float fl),h.quoted_mode,h.physical⟩
 
 theorem Lexeme.unquoted {text : String} (h : Lexeme mode text.toList) :
     Lexical.Name text true ↔ Lexical.Name text := by

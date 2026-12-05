@@ -72,7 +72,7 @@ private theorem from_lexeme (h : Lexeme mode cs) (mark : marked (String.mk cs)) 
     change c.isDigit = true at first
     have d : Digit false c := by simpa [Char.isDigit,Digit] using first
     cases h.as_number d with
-    | float _ spelling => exact spelling
+    | float spelling => exact spelling
     | integer n =>
       rw [not_marked n] at mark
       contradiction

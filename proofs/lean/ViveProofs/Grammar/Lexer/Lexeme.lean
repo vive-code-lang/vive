@@ -14,7 +14,7 @@ open Vive.Surface.Lexer
 
 inductive Lexeme (mixed : Bool) : Spelling
   | name (h : Name xs) : Lexeme mixed xs
-  | number (h : Numeric mixed xs) : Lexeme mixed xs
+  | number (h : Numeric xs) : Lexeme mixed xs
   | punctuation (h : Punctuation mixed xs) : Lexeme mixed xs
   | quoted (enabled : mixed = true) (q : Quote c) (body : ThroughQuote c cs) : Lexeme mixed (c :: cs)
 
@@ -36,7 +36,7 @@ private theorem name_not_digit (h : Lexical.Initial c) : ¬Digit false c := by
   have h := (lead_letter _).mpr h
   exact digit_not_letter digit h
 
-theorem Lexeme.as_number (h : Lexeme mode (c :: cs)) (digit : Digit false c) : Numeric mode (c :: cs) := by
+theorem Lexeme.as_number (h : Lexeme mode (c :: cs)) (digit : Digit false c) : Numeric (c :: cs) := by
   cases h with
   | name n => exact (name_not_digit n.1 digit).elim
   | number n => exact n

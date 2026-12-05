@@ -329,6 +329,8 @@ private def framedEdits (catalog : Catalog) (p : Checked)
       throw (IO.userError s!"{name}: accepted stale code after changing {before} to {after}")
 
 private def framedSyntax : IO Unit := do
+  let (file,program) ← unit "module scale; pub fn once() -> value:f32 = static((16777216.0 + 1e0) - 16777216.0);"
+  framedEdits (fileCatalog file program) program [("once","1e0","2e0")]
   for extra in ["out = 1","/*"] do
     let source := "fn probe() -> out:word = 0\n  " ++ extra
     if (Source.parse source).isOk then throw (IO.userError s!"discarded '{extra}' after an inline body")

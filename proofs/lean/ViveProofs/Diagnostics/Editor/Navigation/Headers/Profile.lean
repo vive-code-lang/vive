@@ -10,7 +10,7 @@ namespace Navigation.Headers
 open Vive.Editor
 
 open Vive.Surface (Token Decl lex lexFrame)
-open Grammar.Lexer (Scan SameNumbers lex_ok_iff lexMixed_ok_iff lexMixed_of_lex)
+open Grammar.Lexer (Scan lex_ok_iff lexMixed_ok_iff lexMixed_of_lex)
 open Inference.Origins.Package (ElementAt)
 
 private theorem relocated (h : Scan mode a start_ text (.ok ts)) : Scan mode b start_ text (.ok ts) := by
@@ -23,45 +23,26 @@ private theorem relocated (h : Scan mode a start_ text (.ok ts)) : Scan mode b s
     | error _ => cases ok
     | ok tokens => exact .consume best live (ih rfl)
 
-/-- A braced declaration admitted by the strict value lexer can use
-    the braced reader's stream when both successful tokenizations
-    agree. This condition is automatic for ordinary declarations. -/
-def Compatible (text : String) (d : Decl) :=
-  framed d → ∀ path ts, lex path text 1 = .ok ts → lexFrame path text 1 = .ok ts
-
-theorem compatible (h : SameNumbers text.toList) : Compatible text d := fun _ _ _ lex_ => lexMixed_of_lex lex_ h
-
-theorem plain (h : ¬framed d) : Compatible text d := fun yes => (h yes).elim
-
-theorem acquired (src : ElementAt role file text d) (profile_ : Compatible text d) : SiteOf path text d := by
+theorem acquired (src : ElementAt role file text d) : SiteOf path text d := by
   obtain ⟨mode,ts,_,_,lex_,ctx,item⟩ := src
   refine site (identified item ctx) lex_.locations ?_
-  intro special
+  intro _
   cases mode
-  · exact profile_ special _ _ (lex_ok_iff.mpr (relocated lex_))
+  · exact lexMixed_of_lex (lex_ok_iff.mpr (relocated lex_))
   · exact lexMixed_ok_iff.mpr (relocated lex_)
 
-theorem parsed_value (parse_ : Vive.Surface.parseModule file text role = .ok m) (member : d ∈ m.declarations)
-    (profile_ : Compatible text d) : SiteOf path text d := acquired (Inference.Origins.Package.parsed_item_at parse_ member) profile_
+theorem parsed_value (parse_ : Vive.Surface.parseModule file text role = .ok m) (member : d ∈ m.declarations) :
+    SiteOf path text d := acquired (Inference.Origins.Package.parsed_item_at parse_ member)
 
-theorem paired (src : Inference.Origins.Package.AtMode true role file text d) : SiteOf path text d := by
-  obtain ⟨ts,_,_,lex_,ctx,item⟩ := src
-  exact site (identified item ctx) lex_.locations (fun _ => lexMixed_ok_iff.mpr (relocated lex_))
-
-/-- Only the strict implementation reader needs the profile condition.
-    The manifest selects the paired reader directly for frame modules. -/
-def WhenStrict (text : String) (d : Decl) := ¬Vive.Surface.Frame.isModule text → Compatible text d
-
-theorem frame_module (h : Vive.Surface.Frame.isModule text) : WhenStrict text d := fun no => (no h).elim
-
-theorem ordinary (direct : ¬framed d) : WhenStrict text d := fun _ => plain direct
+theorem paired (src : Inference.Origins.Package.AtMode true role file text d) : SiteOf path text d :=
+  acquired ⟨true,src⟩
 
 theorem manifest {parsed : Vive.Surface.ParsedModule} (raw : Effects.Package.Manifest.Parsed file target text unit frame)
-    (found : unit = some parsed) (mem : d ∈ parsed.declarations) (profile : WhenStrict text d) : SiteOf path text d := by
+    (found : unit = some parsed) (mem : d ∈ parsed.declarations) : SiteOf path text d := by
   cases raw with
-  | ordinary mode ok =>
+  | ordinary _ ok =>
     cases found
-    exact parsed_value ok mem (profile mode)
+    exact parsed_value ok mem
   | mixed _ run =>
     split at found <;> try contradiction
     cases found

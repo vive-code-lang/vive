@@ -148,7 +148,7 @@ decreasing_by have := i.next_gt s; omega
   else if digit b then
     let hex := b == ascii '0' && byteAt s next.val == ascii 'x' && hexDigit (byteAt s (next.val+1))
     let stop := numberEnd s hex (if hex then next.add 1 else next)
-    let stop := if physical && !hex then decimalEnd s stop else stop
+    let stop := if hex then stop else decimalEnd s stop
     (stop,s.extract ⟨pos⟩ ⟨stop.val⟩)
   else if physical && (b == ascii '$' || b == ascii '~') then
     (next,s.extract ⟨pos⟩ ⟨next.val⟩)
