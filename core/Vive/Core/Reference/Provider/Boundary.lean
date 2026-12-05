@@ -13,6 +13,7 @@ inductive Handler (source : Program) (p : Checked) (d : Proc) where
     results. Both cross the logical boundary with a declared frame. -/
 inductive Binding (records : List Record) (d : Proc) : Prop where
   | external (symbol : d.foreignSymbol = some s) (ok : Foreign.checkDeclaration d s records = .ok ())
+      (buffers : Foreign.checkTransfers d = .ok ())
   | instruction (ok : Foreign.checkInstruction d records = .ok ())
       (shape : Foreign.checkShape d records = .ok ())
 
@@ -23,9 +24,9 @@ structure Boundary (source : Program) (p : Checked) (d : Proc) where
 
 theorem Boundary.shape (b : Boundary source p d) : Foreign.checkShape d p.records = .ok () := by
   cases b.binding with
-  | external _ checked =>
+  | external _ checked buffers =>
     obtain ⟨⟨⟩,valid,_⟩ := Result.bind_ok checked
-    exact valid
+    simp [Foreign.checkShape,valid,buffers,bind,Except.bind]
   | instruction _ checked => exact checked
 
 private def bindingFor (d : Proc) (records : List Record) : Result (PLift (Binding records d)) :=
@@ -33,7 +34,12 @@ private def bindingFor (d : Proc) (records : List Record) : Result (PLift (Bindi
   | some symbol =>
     match checked : Foreign.checkDeclaration d symbol records with
     | .error why => .error why
-    | .ok () => .ok ⟨.external native checked⟩
+    | .ok () =>
+      -- The provider model accounts for transferred buffer descriptors.
+      -- A host growing a live buffer through a loan needs native execution.
+      match buffers : Foreign.checkTransfers d with
+      | .error _ => .error "buffer reentry requires a native host"
+      | .ok () => .ok ⟨.external native checked buffers⟩
   | none =>
     match checked : Foreign.checkInstruction d records with
     | .error why => .error why

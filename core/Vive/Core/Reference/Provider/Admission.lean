@@ -35,14 +35,11 @@ theorem scoped_view (admitted : checkedParam d s records = .ok shape)
 
 theorem transfers (checked : checkShape d records = .ok ()) (formal : s ∈ d.args) :
     transfersOnSuccess d s = true := by
-  by_cases all : d.args.all (transfersOnSuccess d) = true
-  · exact List.all_eq_true.mp all s formal
-  unfold checkShape at checked
-  simp only [all, Bool.false_eq_true, if_false] at checked
-  repeat' first
-    | contradiction
-    | obtain ⟨_,_,checked⟩ := Result.bind_ok checked
-    | split at checked
+  obtain ⟨_,_,transfer⟩ := Result.bind_ok checked
+  unfold checkTransfers at transfer
+  split at transfer
+  · exact List.all_eq_true.mp (by assumption) s formal
+  · contradiction
 
 /-- A successful callback check ties the receiver to the driver's first
     argument and forbids transferring its context on either edge. -/

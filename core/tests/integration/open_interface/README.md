@@ -249,6 +249,13 @@ Keep the owner in place. Don't reset it, access it through a second
 pointer or keep the loan after the method returns. If a method can
 replace a buffer, borrow its bytes again after the call.
 
+The same client also passes a growable buffer. Its
+`edit pixels:buffer<u32>` argument becomes a `vv_buffer_loan *`.
+Use `vv_buffer_loan_bind` for a C handle. With `vive::buffer<T>`,
+[use `vive::borrowed::with_loan`](../../../design/packages.md#reenter-a-store-from-a-host-method)
+to pass a typed handle to nested calls. Get a fresh span from the
+owner when the outer call returns.
+
 Returning false preserves completed edits. If a fault disables a
 bound handle, the outer worker settles its other editable stores
 and propagates the fault even if the method returns true.

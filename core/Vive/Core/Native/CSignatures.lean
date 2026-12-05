@@ -22,20 +22,23 @@ private def recordTag (symbol : String) (position : Nat) : String :=
 def foreignField (name : String) (index : Nat) : String :=
   if Identifier.valid name then "out_" ++ name else "out" ++ toString index
 
-def HostABI.isState (ty : Ty) := ty.referent matches .slots _ | .buf _
+def HostABI.isState (ty : Ty) := Foreign.isStore ty.referent
 
-def HostABI.stateCarrier (ty : Ty) :=
-  if ty.referent matches .buf _ then "vv_buffer_state" else "vv_slot_state"
+private def stateName (ty : Ty) :=
+  if ty.referent matches .buf _ then "vv_buffer" else "vv_slot"
+
+def HostABI.stateCarrier (ty : Ty) := stateName ty ++ "_state"
+def HostABI.stateLoan (ty : Ty) := stateName ty ++ "_loan"
 
 def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position : Nat := 0) : String :=
   match param with
   | .wordIn | .wordOut => "uint64_t"
-  | .objectEdit (.slots _) => "struct vv_slot_loan"
+  | .objectEdit t => if Foreign.isStore t then "struct " ++ HostABI.stateLoan t else objectName t
   | .objectOut (.slice .bytes) => "const struct vv_bytes *"
   | .objectOut (.ref t) | .objectOut (.slice t) =>
     let elem := if HostABI.isState t then "struct " ++ HostABI.stateCarrier t else objectName t
     "const " ++ elem ++ " *"
-  | .objectView t | .objectEdit t | .objectIn t | .objectOut t | .objectRef t | .objectSlice t => objectName t
+  | .objectView t | .objectIn t | .objectOut t | .objectRef t | .objectSlice t => objectName t
   | .bufferIn | .bufferOut => "vv_buffer"
   | .readBytes => "vv_bytes"
   | .writeBytes => "vv_mutbytes"
@@ -95,7 +98,7 @@ def interfaceDeclaration (records : List Record) (name : String) (methods : List
   -- diagnose conflicting typedefs instead of silently reusing the first.
   let guard_ := interfaceKey name methods
   let forward := (methods.flatMap fun (_, slots) => slots.filterMap fun slot =>
-    if slot.1 matches .slots _ then some "struct vv_slot_loan;"
+    if Foreign.isStore slot.1 then some ("struct " ++ HostABI.stateLoan slot.1 ++ ";")
     else if slot.1 == .slice .bytes then some "struct vv_bytes;"
     else if Foreign.sharedInterface records slot.1 then
       let elem := match slot.1 with | .ref t | .slice t => t | t => t

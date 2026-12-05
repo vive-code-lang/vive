@@ -58,8 +58,10 @@ def receiverLoan? : Ty × MethodMode → Option Ty
   | (.ref t, .output) | (.slice t, .output) => some t
   | _ => none
 
+def isStore (ty : Ty) := ty matches .slots _ | .buf _
+
 def receiverStore? : Ty × MethodMode → Option Ty
-  | (.ref t, .output) => if t matches .slots _ | .buf _ then some t else none
+  | (.ref t, .output) => if isStore t then some t else none
   | _ => none
 
 /-- Store lenders share the disposer identity of their package's host entries. -/

@@ -52,6 +52,17 @@ fn visit_queue(v:ref<Visits>, ..Queues) -> added:word
   v.visit(..)?
   return state.len - before
 
+interface Painter
+  fn paint(self:ref<Self>, edit pixels:buffer<u32>, count:word)
+dynamic Brush = Painter
+
+fn paint_rows(brush:ref<Brush>, edit pixels:buffer<u32>, count:word) -> added:word
+  if !count
+    fault()
+  before = pixels.len
+  brush.paint(..)?
+  return pixels.len - before
+
 interface Work
   fn run(self:ref<Self>)
 dynamic Action = Work

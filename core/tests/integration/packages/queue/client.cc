@@ -59,6 +59,47 @@ static void check_visit(decltype(&vive_visit_queue) visit) {
     for (auto *s : {queue.get(), peer.get()}) assert(s->failed && !s->drop);
 }
 
+static void check_paint(decltype(&vive_paint_rows) paint) {
+    vive::reentrant_buffer_state rows, other;
+    vv_obj_Brush brush;
+    auto visit = [&](vv_buffer_loan *loan, uint64_t count) noexcept {
+        assert(!vv_buffer_loan_bind(loan, other.get()));
+        return rows.with_loan(loan, [&] {
+            uint64_t added;
+            if (count == 2) {
+                assert(paint(&brush, rows.get(), 1, &added) && added == 1);
+            } else if (count == 4) {
+                assert(!paint(&brush, rows.get(), 0, &added));
+                return true; // Reentry fault overrides the host's success.
+            }
+            return vive_grow_image(rows.get(), count) && count != 3;
+        });
+    };
+    brush = vive::borrowed::callback<vv_obj_Brush>(visit);
+    uint64_t added = 0;
+    assert(paint(&brush, rows.get(), 2, &added) && added == 2);
+    assert(!paint(&brush, rows.get(), 3, &added) && rows.get()->buffer.len == 3);
+    assert(!paint(&brush, rows.get(), 4, &added) && rows.get()->failed);
+    rows.reset();
+    assert(paint(&brush, rows.get(), 1, &added) && added == 1);
+}
+
+static void check_typed_paint() {
+    namespace v = vive::borrowed;
+    vive::buffer<uint32_t> rows;
+    auto visit = [&](vv_buffer_loan *loan, uint64_t count) noexcept {
+        return v::with_loan(rows, loan, [&](auto dest) {
+            v::slice<uint32_t> tail;
+            return v::vive_grow_image(dest, count) &&
+                   v::vive_read_pixels(dest, count - 1, 1, tail) && tail[0] == 0;
+        });
+    };
+    const auto brush = v::callback<vv_obj_Brush>(visit);
+    uint64_t added;
+    assert(v::vive_paint_rows(&brush, rows, 19, &added) && added == 19);
+    assert(rows.span().size() == 19 && rows.span().back() == 0);
+}
+
 template <class Call>
 static void check_pair(Call &pair) {
     vive::slot_state left, right, notes;
@@ -330,6 +371,9 @@ int main(int argc, char **) {
     check_actions();
     check_dispatch();
     check_image();
+    check_typed_paint();
+    check_paint(vive_paint_rows);
+    check_paint(vive::entry<vive_paint_rows>);
     check_visit(vive_visit_queue);
     check_visit(vive::entry<vive_visit_queue>);
     check_label(vive_queue_label);

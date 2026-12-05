@@ -73,14 +73,15 @@ private def transportShape (d : Proc) : Bool := Id.run do
   | _ => return false
 
 def checkScopedParam (d : Proc) (records : List Record) (s : Slot) : Result Unit := do
-  if s.ty matches .buf _ then throw "noescape leaves cannot transfer owned buffers"
   if (d.nativeLeaf matches some (.indirect _)) && (receiverLoan? (s.ty,s.methodMode)).isSome then
     unless d.isFreshSuccessResult s && s.exactRoot? == d.args.head?.map (·.name) do
       throw s!"'{s.name}': an open loan result must borrow the receiver on success only"
-  else discard <| checkedParam d s records
+  else
+    let shape ← checkedParam d s records
+    if shape matches .bufferIn | .bufferOut then throw "noescape leaves cannot transfer owned buffers"
 
-/-- Check the declaration and transfer rules for a foreign leaf. -/
-def checkShape (d : Proc) (records : List Record := []) : Result Unit := do
+/-- Admit the declaration and its scoped arguments, including borrowed stores. -/
+def checkProfile (d : Proc) (records : List Record) : Result Unit := do
   let declaration := d.keyParams.isEmpty && d.orderParams.isEmpty &&
     d.locals.isEmpty && d.labels.isEmpty && d.body.isEmpty && d.tabulate.isNone && d.byteMap.isNone
   if d.callback.isSome && !d.foreignMode.borrowsBytes then
@@ -106,9 +107,17 @@ def checkShape (d : Proc) (records : List Record := []) : Result Unit := do
       throw "foreign record outputs must be fresh, success-only records of words constructible in the declaring module"
     if d.args.any (·.ty.isByteView) then throw "foreign byte views require noescape"
     throw "foreign leaves must be non-generic declarations of words or owned word buffers without a body"
+
+/-- A direct descriptor crosses the ABI by transfer. An open method
+    instead edits the original store through a retained loan. -/
+def checkTransfers (d : Proc) : Result Unit := do
   unless d.args.all (transfersOnSuccess d) do
     let kind := if d.foreignMode == .transport then "transported buffer" else "foreign word buffer"
     throw s!"a {kind} must transfer on success and keep its entry occupancy on refusal"
+
+def checkShape (d : Proc) (records : List Record := []) : Result Unit := do
+  checkProfile d records
+  checkTransfers d
 
 def assemblyNames (args : List Slot) :=
   args.flatMap fun s => if assemblyView s.ty then [s.name, s.name ++ "_len"] else [s.name]
@@ -169,7 +178,7 @@ def checkCallback (d target : Proc) (types : List Ty) (records : List Record) : 
     discard <| checkedParam receiverFrame s records
 
 def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) : Result Unit := do
-  checkShape d records
+  checkProfile d records
   if !d.foreignMode.borrowsBytes && d.args.any (editsInput d) then
     throw "foreign edit inputs require noescape"
   if let some (.indirect member) := d.nativeLeaf then
@@ -183,6 +192,7 @@ def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) 
     if !(lentStores d).isEmpty && args.any (fun s => !s.live && d.liveOnExit false s) then
       throw "a method lending a store must be able to refuse without publishing results"
     return
+  checkTransfers d
   unless isCSymbol symbol do
     throw "foreign symbol must be an ASCII C identifier, not a C keyword"
 

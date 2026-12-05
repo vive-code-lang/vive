@@ -1,5 +1,6 @@
 import Vive.Core.CallEffects.Methods
 import Vive.Core.CallEffects.Storage
+import Vive.Core.Foreign.Parameters
 import Vive.Core.Instantiation.Callees
 import Vive.Core.TypeBindings
 
@@ -158,7 +159,7 @@ def Instr.nonblockingEffect? : Instr → Option (String × Nat)
 abbrev CallPolicy.nativeInput (native : Std.HashSet String) (t : Ty) := CallPolicy.Storage.uses native.contains t
 
 def Proc.lendsStore (d : Proc) : Bool :=
-  (d.nativeLeaf matches some (.indirect _)) && d.args.any (fun s => s.ty matches .slots _)
+  (d.nativeLeaf matches some (.indirect _)) && d.args.any (fun s => Foreign.isStore s.ty)
 
 /-- Import and reentry boundaries share the same fault policy in typing and lowering. -/
 def Proc.nativeFault (d : Proc) : Bool :=

@@ -24,8 +24,8 @@ private def rustInterface (t : Ty) (methods : List (String × MethodSlots)) : St
       | .objectOut (.slice e) => ["*mut *const " ++ rustType e,"*mut usize"]
       | .objectOut (.ref e) => ["*mut *const " ++ if HostABI.isState e then "core::ffi::c_void" else rustType e]
       | .objectView e => ["*mut " ++ rustType e,"usize"]
-      | .objectEdit (.slots _) => ["*mut core::ffi::c_void"]
-      | .objectEdit _ | .objectOut _ | .wordOut => ["*mut " ++ rustType slot.1]
+      | .objectEdit t => ["*mut " ++ if Foreign.isStore t then "core::ffi::c_void" else rustType t]
+      | .objectOut _ | .wordOut => ["*mut " ++ rustType slot.1]
       | _ => [rustType slot.1]
     let params := String.intercalate ", " ("*const core::ffi::c_void" :: args)
     "pub call_" ++ member ++ ": unsafe extern \"C\" fn(" ++ params ++ ") -> bool,"

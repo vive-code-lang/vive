@@ -130,10 +130,19 @@ template<class U, class T> concept handle =
 
 // Constrain the conversion, leaving each exported function one address.
 template<class T> class lender {
-  T& value_;
+  using pointer = decltype(handle_access::address(std::declval<T&>()));
+  pointer state_;
+  explicit lender(pointer state) noexcept : state_(state) {}
 public:
-  template<handle<T> U> lender(U&& value) noexcept : value_(value) {}
-  auto address() const noexcept { return handle_access::address(value_); }
+  template<handle<T> U> lender(U&& v) noexcept : state_(handle_access::address(v)) {}
+  template<class U> requires std::is_convertible_v<U*, T*>
+  lender(lender<U> loan) noexcept : state_(loan.address()) {}
+  pointer address() const noexcept { return state_; }
+
+  template<class F> bool visit(vv_buffer_loan *loan, F&& f) const {
+    auto *bound = vv_buffer_loan_bind(loan, state_);
+    return bound && f(lender(bound));
+  }
 };
 
 template<class T> struct watched { T value; };
@@ -174,6 +183,13 @@ inline constexpr auto callback_table = [] {
                 "a Vive callback needs one method per table slot");
   return Table{callback_target<Host, Methods>...};
 }();
+}
+
+// Reenter with the original element type and the pointer from the current loan.
+template<class T, class F>
+  requires std::is_same_v<decltype(detail::handle_access::address(std::declval<T&>())), vv_buffer_state*>
+[[nodiscard]] bool with_loan(T& buffer, vv_buffer_loan *loan, F&& visit) {
+  return detail::lender<T>(buffer).visit(loan, std::forward<F>(visit));
 }
 
 // Borrow a named receiver. Instances share one table in declaration order.

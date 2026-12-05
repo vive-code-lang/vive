@@ -1933,10 +1933,14 @@ table order. The [binding example](../../core/tests/integration/open_interface/R
 uses the list to select the host methods. The host still supplies
 their implementations and the state pointer.
 
-A host method can borrow an existing store with `edit state:slots<T>`.
-Its residents must be disposable. The callback receives a
-`vv_slot_loan *`. `vv_slot_loan_bind(loan, owner)` returns a handle
-only when `owner` holds the exact store lent by the caller. A local
+A host method may edit existing storage with disposable elements.
+
+| Parameter | Callback argument | Bind to the original owner |
+| --- | --- | --- |
+| `edit state:slots<T>` | `vv_slot_loan *` | `vv_slot_loan_bind(loan, owner)` |
+| `edit data:buffer<T>` | `vv_buffer_loan *` | `vv_buffer_loan_bind(loan, owner)` |
+
+Binding returns a handle only for the exact store lent by the caller. A local
 store has no matching host handle. Use the returned handle for nested
 calls. The host must keep it in place, avoid other aliases and stop
 using the loan on return. It cannot reset or transfer the owner.

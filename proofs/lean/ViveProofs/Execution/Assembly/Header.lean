@@ -26,8 +26,8 @@ private theorem parameter (mode : d.foreignMode = .noescape) (asm : d.nativeLeaf
 
 private theorem shaped (ok : Admitted d rs vs) (asm : d.nativeLeaf = some (.assembly vs)) :
     Header d := by
-  have run := ok.2.2.1
-  simp only [Foreign.checkShape,ok.2.1,asm,
+  obtain ⟨_,run,_⟩ := bind_ok ok.2.2.1
+  simp only [Foreign.checkProfile,ok.2.1,asm,
     show (ForeignMode.noescape == .transport) = false from rfl, show ForeignMode.noescape.borrowsBytes = true from rfl,
     Bool.not_true,Bool.and_false,Bool.false_or,Bool.false_and,Bool.false_eq_true,↓reduceIte,pure_bind] at run
   split at run <;> try contradiction
@@ -35,13 +35,10 @@ private theorem shaped (ok : Admitted d rs vs) (asm : d.nativeLeaf = some (.asse
   simp only [Bool.and_eq_true] at valid
   have empty : d.locals = [] := List.isEmpty_iff.mp valid.1.1.1.1.1.2
   refine ⟨empty,fun s hit => (ok.2.2.2.2.1 s hit).1,?_⟩
-  obtain ⟨_,loop,_⟩ := bind_ok run
   intro s hit
-  have done := Check.forM_ok loop hit
+  have done := Check.forM_ok run hit
   simp only [Foreign.checkScopedParam,asm,Bool.false_and,Bool.false_eq_true,↓reduceIte] at done
-  split at done <;> try contradiction
-  obtain ⟨_,_,good⟩ := bind_ok done
-  obtain ⟨_,param,_⟩ := bind_ok good
+  obtain ⟨_,param,_⟩ := bind_ok done
   exact parameter ok.2.1 asm param
 
 private theorem raw_leaf (run : resolveBody p scope methods d = .ok b) : b.decl.nativeLeaf = d.nativeLeaf := by

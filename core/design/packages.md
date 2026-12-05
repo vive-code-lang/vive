@@ -969,13 +969,32 @@ entries that own the same resident type so they agree on the handle's
 disposer. Packed callers keep their native code. The eventual consumer
 links the table adapter with its own entries.
 
-An open method that edits `slots<T>` receives a `vv_slot_loan *`.
-Bind it to the original owner with `vv_slot_loan_bind` and pass the
-returned handle to nested calls. It has the same address as the owner
-and comes from the active borrow. A different owner fails to bind.
+An open method can edit a buffer or slot store. In C, bind its
+loan to the original owner with `vv_buffer_loan_bind` or
+`vv_slot_loan_bind`. Pass the returned handle to nested calls.
+It has the same address as the owner and comes from the active
+borrow. A different owner fails to bind.
 
-When several host methods share one store, give the host a
-`vive::reentrant_slot_state` member. It stays at one address for its
+For a typed C++ buffer, give the callback the loan and the owner.
+The following callback can grow the buffer. After the outer call
+returns, `rows.span()` refers to its current elements.
+
+```cpp
+namespace v = vive::borrowed;
+vive::buffer<uint32_t> rows;
+auto paint = [&](vv_buffer_loan *loan, uint64_t count) noexcept {
+    return v::with_loan(rows, loan, [&](auto dest) {
+        return v::vive_grow_image(dest, count);
+    });
+};
+```
+
+Pass `dest` to nested calls in this scope. It retains the buffer’s
+element type. Read-only calls accept it too. Obtain any spans again
+after a call that can grow the buffer.
+
+For calls through C pointers, give the host a
+`vive::reentrant_slot_state` or `vive::reentrant_buffer_state` member. It stays at one address for its
 lifetime. In the callback, use the following pattern.
 
 ```cpp

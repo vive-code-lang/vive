@@ -51,19 +51,6 @@ typedef struct vv_slot_state {
     bool failed;
 } vv_slot_state;
 
-/* An open method may reenter the package through this store's original handle.
-   Binding through the loan preserves the worker's pointer provenance. */
-typedef struct vv_slot_loan {
-    vv_slots *store;
-    vv_slot_state *bound;
-} vv_slot_loan;
-
-static inline vv_slot_state *vv_slot_loan_bind(vv_slot_loan *loan, vv_slot_state *owner) {
-    if (loan->store != &owner->slots) return NULL;
-    loan->bound = (vv_slot_state *)loan->store;
-    return loan->bound;
-}
-
 typedef struct vv_buffer_state {
     vv_buffer buffer;
     void (*drop)(vv_buffer *);
@@ -71,22 +58,46 @@ typedef struct vv_buffer_state {
 } vv_buffer_state;
 
 #ifdef __cplusplus
-#define VV_STATE_DISPOSE extern "C++" inline
+#define VV_STATE_INLINE extern "C++" inline
 #else
-#define VV_STATE_DISPOSE static inline
+#define VV_STATE_INLINE static inline
 #endif
-VV_STATE_DISPOSE void vv_slot_state_dispose(vv_slot_state *state) {
+/* An open method may reenter the package through this store's original handle.
+   Binding through the loan preserves the worker's pointer provenance. */
+typedef struct vv_slot_loan {
+    vv_slots *store;
+    vv_slot_state *bound;
+} vv_slot_loan;
+
+VV_STATE_INLINE vv_slot_state *vv_slot_loan_bind(vv_slot_loan *loan, vv_slot_state *owner) {
+    if (loan->store != &owner->slots) return NULL;
+    loan->bound = (vv_slot_state *)loan->store;
+    return loan->bound;
+}
+
+typedef struct vv_buffer_loan {
+    vv_buffer *store;
+    vv_buffer_state *bound;
+} vv_buffer_loan;
+
+VV_STATE_INLINE vv_buffer_state *vv_buffer_loan_bind(vv_buffer_loan *loan, vv_buffer_state *owner) {
+    if (loan->store != &owner->buffer) return NULL;
+    loan->bound = (vv_buffer_state *)loan->store;
+    return loan->bound;
+}
+
+VV_STATE_INLINE void vv_slot_state_dispose(vv_slot_state *state) {
     if (state->drop) state->drop(&state->slots);
     const vv_slot_state empty = {{NULL, NULL, 0, 0}, NULL, false};
     *state = empty;
 }
 
-VV_STATE_DISPOSE void vv_buffer_state_dispose(vv_buffer_state *state) {
+VV_STATE_INLINE void vv_buffer_state_dispose(vv_buffer_state *state) {
     if (state->drop) state->drop(&state->buffer);
     const vv_buffer_state empty = {{NULL, 0, 0}, NULL, false};
     *state = empty;
 }
-#undef VV_STATE_DISPOSE
+#undef VV_STATE_INLINE
 
 /* Typed, translation-unit-local entry for a selected package export. */
 #define VIVE_INLINE_FN(symbol) vv_inline_##symbol
@@ -148,33 +159,38 @@ public:
     const State* get() const noexcept { return &state_; }
     void reset() noexcept { Dispose(&state_); }
 };
-}
-
-class slot_state : public detail::owned_state<vv_slot_state, vv_slot_state_dispose> {};
 
 /* Nested host methods must use the pointer derived from the current loan. */
-class reentrant_slot_state {
-    slot_state owner_;
-    vv_slot_state *current_ = owner_.get();
+template<class State, void (*Dispose)(State*), class Loan, State* (*Bind)(Loan*, State*)>
+class reentrant_state {
+    owned_state<State, Dispose> owner_;
+    State *current_ = owner_.get();
 public:
-    reentrant_slot_state() noexcept = default;
-    reentrant_slot_state(const reentrant_slot_state&) = delete;
-    reentrant_slot_state& operator=(const reentrant_slot_state&) = delete;
-    vv_slot_state *get() noexcept { return current_; }
-    const vv_slot_state *get() const noexcept { return current_; }
+    reentrant_state() noexcept = default;
+    reentrant_state(const reentrant_state&) = delete;
+    reentrant_state& operator=(const reentrant_state&) = delete;
+    State *get() noexcept { return current_; }
+    const State *get() const noexcept { return current_; }
     void reset() noexcept { owner_.reset(); }
 
-    template<class F> bool with_loan(vv_slot_loan *loan, F&& visit) {
-        auto *bound = vv_slot_loan_bind(loan, current_);
+    template<class F> bool with_loan(Loan *loan, F&& visit) {
+        auto *bound = Bind(loan, current_);
         if (!bound) return false;
         struct scope {
-            vv_slot_state *&current, *previous;
+            State *&current, *previous;
             ~scope() { current = previous; }
         } restore{current_, current_};
         current_ = bound;
         return visit();
     }
 };
+}
+
+class slot_state : public detail::owned_state<vv_slot_state, vv_slot_state_dispose> {};
+class reentrant_slot_state : public detail::reentrant_state<
+    vv_slot_state, vv_slot_state_dispose, vv_slot_loan, vv_slot_loan_bind> {};
+class reentrant_buffer_state : public detail::reentrant_state<
+    vv_buffer_state, vv_buffer_state_dispose, vv_buffer_loan, vv_buffer_loan_bind> {};
 }
 
 /* A temporary call operand stays live through the full call expression. */

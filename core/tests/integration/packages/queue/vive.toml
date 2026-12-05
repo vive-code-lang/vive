@@ -18,6 +18,7 @@ queue = "vive_queue"
 queue_capacity = "vive_queue_capacity"
 pop = "vive_pop"
 visit_queue = "vive_visit_queue"
+paint_rows = "vive_paint_rows"
 run_actions = "vive_run_actions"
 run_group = "vive_run_group"
 queue_label = "vive_queue_label"
@@ -36,7 +37,7 @@ image_capacity = "vive_image_capacity"
 [native]
 split_headers = true
 trust = ["queue@1/lib.vive"]
-inline = ["vive_run_actions", "vive_deadline", "vive_get_mark", "vive_copy_byte", "vive_queue_capacity", "vive_queue_label", "vive_visit_queue", "vive_project", "vive_image_capacity", "vive_read_pixels", "vive_length_if", "vive_take_note"]
+inline = ["vive_run_actions", "vive_deadline", "vive_get_mark", "vive_copy_byte", "vive_queue_capacity", "vive_queue_label", "vive_visit_queue", "vive_paint_rows", "vive_project", "vive_image_capacity", "vive_read_pixels", "vive_length_if", "vive_take_note"]
 local = ["lib.vive#queue_length", "notes.vive#consume_note"]
 call_sites = ["vive_append_pair", "vive_copy_byte"]
 bound_calls = ["vive_get_range", "vive_pop_job", "vive_append_pair", "vive_copy_byte", "vive_read_pixels"]

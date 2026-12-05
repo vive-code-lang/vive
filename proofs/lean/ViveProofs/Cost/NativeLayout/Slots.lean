@@ -3,7 +3,7 @@ import Vive.Core.CLayout.Finite
 import Vive.Core.Check.Growth
 
 /-! A checked method accepts objects, byte ranges and opaque handles of
-    disposable slot stores. Lexical declarations distinguish vtables from C products. -/
+    disposable stores. Lexical declarations distinguish vtables from C products. -/
 namespace ViveProofs.Cost.NativeLayout
 
 open Vive.Core Vive.Core.Native
@@ -19,7 +19,7 @@ def referent : Ty → Ty
 def Object (rs : List Record) (t : Ty) := (ObjectShape.ofType rs t).isOk
 
 def StoreHandle (t : Ty) (mode : MethodMode) :=
-  (mode = .edit ∧ ∃ e, t = .slots e) ∨
+  (mode = .edit ∧ ∃ e, t = .slots e ∨ t = .buf e) ∨
   (mode = .output ∧ ∃ e, t = .ref (.slots e) ∨ t = .ref (.buf e))
 
 private theorem shared_store (loan : (Foreign.receiverStore? (ty,mode)).isSome) : StoreHandle ty mode := by
@@ -53,8 +53,7 @@ theorem admitted (ok : Check.methodSlot p rs member ty mode = .ok u) :
     rcases Bool.or_eq_true_iff.mp store with edit | loan
     · obtain ⟨edit,slots⟩ := Bool.and_eq_true_iff.mp edit
       have modeEq : mode = .edit := by cases mode <;> first | contradiction | rfl
-      split at slots <;> try contradiction
-      exact .inl ⟨modeEq,_,rfl⟩
+      cases ty <;> first | contradiction | exact .inl ⟨modeEq,_,.inl rfl⟩ | exact .inl ⟨modeEq,_,.inr rfl⟩
     · exact shared_store loan
   apply Or.inr
   rcases branch ok with ⟨rows,_⟩|ok
