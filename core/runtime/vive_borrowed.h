@@ -330,7 +330,7 @@ inline constexpr auto bound_table = [] {
 template<class Interface, auto... Methods, class Host>
 constexpr Interface receiver(const Host& host) noexcept {
   using Pack = decltype(select<Interface, Host, Methods...>());
-  return {std::addressof(host), &Pack::template vtable<Interface, direct<Host>>};
+  return Pack::template bind<Interface, direct<Host>>(std::addressof(host));
 }
 
 template<class Interface, auto Entry>

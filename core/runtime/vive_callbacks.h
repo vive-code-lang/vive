@@ -149,14 +149,17 @@ template<class Host> struct direct {
 template<class Interface>
 using table = std::remove_cvref_t<decltype(*std::declval<Interface>().vtable)>;
 
+template<class Interface, class Target, auto... Methods>
+inline constexpr table<Interface> callback_table{Target::template call<Methods>...};
+
 template<auto... Methods> struct members {
   template<class Interface, class Target>
-  static constexpr auto vtable = [] {
+  static constexpr Interface bind(const void* state) noexcept {
     using Table = table<Interface>;
     static_assert(!requires { Table{Target::template call<Methods>..., nullptr}; },
                   "a Vive callback needs one method per table slot");
-    return Table{Target::template call<Methods>...};
-  }();
+    return {state, &callback_table<Interface, Target, Methods...>};
+  }
 };
 
 template<class Interface, class Host, auto... Methods>
@@ -197,7 +200,7 @@ public:
   template<class Interface, auto... Methods>
   [[nodiscard]] Interface bind() & noexcept {
     using Pack = decltype(detail::select<Interface, std::remove_cv_t<Host>, Methods...>());
-    return {this, &Pack::template vtable<Interface, host_calls>};
+    return Pack::template bind<Interface, host_calls>(this);
   }
 
   void rethrow() const {
