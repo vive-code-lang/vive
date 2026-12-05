@@ -13,7 +13,7 @@ variable {p : Checked} {named : List (ProcInstance × String)} {keyName : Keys.K
 theorem Output.locate {i : Nat} (spec : Output p named keyName q inst symbol out)
     (reifies : copied (ValueInputs.bodyScope q.decl) = false) (found : out.body[i]? = some line) :
     ∃ live op pc, q.reachable = .ok live ∧ ProcFlow.Visited q.code pc ∧ q.code[pc]? = some op ∧
-      Origin q.decl.body (emitter p named keyName q.decl inst) live out.labels i line op pc ∧
+      Origin q.decl.body (bindings q.decl inst) (emitter p named keyName q.decl inst) live out.labels i line op pc ∧
       line.location = q.decl.body[pc]!.location := by
   simp only [Output,reifies,Bool.false_eq_true,ite_false] at spec
   obtain ⟨live,run,rows⟩ := spec.2.2
@@ -29,7 +29,7 @@ theorem Output.site {i : Nat} (spec : Output p named keyName q inst symbol out)
     (known : line.location ≠ "") :
     ∃ live op pc old, q.reachable = .ok live ∧ ProcFlow.Visited q.code pc ∧ q.code[pc]? = some op ∧
       q.decl.body[pc]? = some old ∧ line.location = old.location ∧
-      Origin q.decl.body (emitter p named keyName q.decl inst) live out.labels i line op pc := by
+      Origin q.decl.body (bindings q.decl inst) (emitter p named keyName q.decl inst) live out.labels i line op pc := by
   obtain ⟨live,op,pc,run,visited,ins,source,loc⟩ := spec.locate reifies found
   by_cases inside : pc < q.decl.body.size
   · exact ⟨live,op,pc,_,run,visited,ins,getElem?_pos q.decl.body pc inside,by rwa [getElem!_pos q.decl.body pc inside] at loc,source⟩
@@ -44,7 +44,7 @@ theorem Output.slice (spec : Output p named keyName q inst symbol out)
     (run : q.reachable = .ok live) (member : (op,pc) ∈ live) (row : q.decl.body[pc]? = some line) :
     ∃ before after pre rest acc items extra, live = pre ++ (op,pc)::rest ∧
       emitter p named keyName q.decl inst acc line op rest = .ok (items,extra) ∧
-      let part := segment line items extra
+      let part := segment (bindings q.decl inst) line items extra
       0 < part.length ∧ part.length ≤ 3 ∧ (blockName pc,before.length) ∈ out.labels ∧
         out.body.toList = before ++ part ++ after := by
   simp only [Output,reifies,Bool.false_eq_true,ite_false] at spec
@@ -62,12 +62,12 @@ theorem Output.fault (spec : Output p named keyName q inst symbol out)
     (reifies : copied (ValueInputs.bodyScope q.decl) = false) (run : q.reachable = .ok live)
     (member : (.fault,pc) ∈ live) (row : q.decl.body[pc]? = some line) :
     ∃ index, (blockName pc,index) ∈ out.labels ∧
-      out.body[index]? = some (written line (.text ["fault"])) := by
+      out.body[index]? = some (written (bindings q.decl inst) line (.text ["fault"])) := by
   obtain ⟨before,after,_,_,_,_,_,_,emit,_,_,label,contents⟩ := spec.slice reifies run member row
   simp only [emitter,Clone.fault] at emit
   cases Except.ok.inj emit
   refine ⟨before.length,label,?_⟩
-  have row : out.body.toList[before.length]? = some (written line (.text ["fault"])) := by
+  have row : out.body.toList[before.length]? = some (written (bindings q.decl inst) line (.text ["fault"])) := by
     rw [contents]
     simp [segment]
   simpa using row

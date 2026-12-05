@@ -28,7 +28,7 @@ private theorem extra (p named key d bs locals line ins rest clock) :
     | split
     | intro _
 
-private theorem blocks (h : Blocks sourceRows (reifyInstruction p named key d bs (clock := clock)) pcs xs start ys labels rows) : Fresh xs ys := by
+private theorem blocks (h : Blocks sourceRows bs (reifyInstruction p named key d bs (clock := clock)) pcs xs start ys labels rows) : Fresh xs ys := by
   induction h with
   | nil => exact ⟨[],by simp,free_nil⟩
   | @cons locals pc ins rest code new start final labels rows made _ ih =>

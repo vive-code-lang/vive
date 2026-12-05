@@ -47,7 +47,7 @@ private abbrev Emit := List Slot → Line → Instr → List (Instr × Nat) →
 omit h in
 private theorem visit {f g : Emit}
     (same : ∀ ins pc, (ins,pc) ∈ rows → ∀ locals line rest, f locals line ins rest = g locals line ins rest) :
-    clone.visit d f rows = clone.visit d g rows := by
+    clone.visit d bindings f rows = clone.visit d bindings g rows := by
   induction rows with
   | nil => rfl
   | cons row rows ih =>
@@ -69,8 +69,8 @@ theorem clone (cover : Instances.Covers p roots all) (within : Within all reads)
     exact ⟨body,find,n,ts,call,rfl⟩
   let d := ValueInputs.bodyScope body.decl
   have emitted (rows : List (Instr × Nat)) (ok : body.reachable = .ok rows) :
-      KeyLower.clone.visit body.decl (reifyInstruction p named key d bindings (clock := clock)) rows =
-        KeyLower.clone.visit body.decl (reifyInstruction q named key d bindings (clock := clock)) rows := by
+      KeyLower.clone.visit body.decl bindings (reifyInstruction p named key d bindings (clock := clock)) rows =
+        KeyLower.clone.visit body.decl bindings (reifyInstruction q named key d bindings (clock := clock)) rows := by
     apply visit
     intro ins pc hit locals line rest
     obtain ⟨local_,reached,read⟩ := (CheckedProc.reachable_iff ok).mp hit

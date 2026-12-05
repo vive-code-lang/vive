@@ -11,7 +11,7 @@ open Packages.Instances
 open Diagnostics.Clone (Emit written)
 
 private theorem writes (ops : List Vive.Source.Instruction) (a : Array Line) (line : Line) :
-    ∃ b, (forIn ops a fun x out => (pure (ForInStep.yield (out.push (written line x))) : Result _)) = .ok b := by
+    ∃ b, (forIn ops a fun x out => (pure (ForInStep.yield (out.push (written bs line x))) : Result _)) = .ok b := by
   induction ops generalizing a with
   | nil => exact ⟨_,rfl⟩
   | cons x xs ih => rw [List.forIn_cons,pure_bind];exact ih _
@@ -23,7 +23,7 @@ private theorem bind_total {f : α → Result β} (src : ∃ x, u = .ok x) (all 
 
 theorem body {emit : Emit}
     (each : ∀ ins pc, (ins,pc) ∈ rows → ∀ locals rest, ∃ z, emit locals d.body[pc]! ins rest = .ok z) :
-    ∃ r, clone.visit d emit rows locals labels initial = .ok r := by
+    ∃ r, clone.visit d bs emit rows locals labels initial = .ok r := by
   induction rows generalizing locals labels initial with
   | nil => exact ⟨_,rfl⟩
   | cons x xs ih =>
@@ -67,7 +67,7 @@ theorem copy (ok : check raw = .ok p) (run : p.instancesFrom seeds = .ok all) (n
   let bs := q.decl.params.zip i.types
   let emit := reifyInstruction p named key (ValueInputs.bodyScope q.decl) bs (clock:=clock)
   let locals := q.decl.locals.map (fun s=>{s with ty := s.ty.subst bs})
-  obtain ⟨⟨_,_,_⟩,made⟩ : ∃ out, clone.visit q.decl emit selected locals [] #[] = .ok out :=
+  obtain ⟨⟨_,_,_⟩,made⟩ : ∃ out, clone.visit q.decl bs emit selected locals [] #[] = .ok out :=
     body (fun _ _ use _ _ => reifies (inputs ok run names m read found use))
   simp only [emit,locals,bs] at made
   simp only [made]

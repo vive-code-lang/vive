@@ -10,7 +10,7 @@ open Vive.Core
 open KeyLower
 
 private theorem payload (source : Line) (eq : source.words = ["fault"]) :
-    Signatures.lexical source = Signatures.lexical (Clone.written source (.text ["fault"])) := by
+    Signatures.lexical source = Signatures.lexical (Clone.written bs source (.text ["fault"])) := by
   have content := SourceRows.exact_fault eq
   unfold Clone.written
   rw [←content]
@@ -24,7 +24,7 @@ theorem reachable {o : Admission.Origin} {i : Nat} (check_ : o.Produces p concre
     (hit : out.body[i]? = some line) (words : line.words = ["fault"]) :
     ∃ (pc : Nat) (source : Line), ProcFlow.Visited q.code pc ∧ q.code[pc]? = some .fault ∧
       q.decl.body[pc]? = some source ∧ source.words = ["fault"] ∧
-      (blockName pc,i) ∈ out.labels ∧ line = Clone.written source (.text ["fault"]) := by
+      (blockName pc,i) ∈ out.labels ∧ line = Clone.written (Clone.bindings q.decl inst) source (.text ["fault"]) := by
   obtain ⟨_,op,pc,_,visit,ins,origin,_⟩ := made.locate reifies hit
   obtain ⟨_,_,_,src,_,read,_⟩ := Sites.issued check_ mem ins
   have eq : q.decl.body[pc]! = src := by

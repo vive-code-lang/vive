@@ -78,7 +78,7 @@ private theorem command (ok : RetainsText ins → Ground w (raw line)) (cmp : Or
 
 theorem reified (ok : RetainsText ins → Ground w (raw line)) (cmp : Ordered w d bindings_ ins)
     (run : reifyInstruction p called label d bindings_ locals line ins rest = .ok (commands,extra))
-    (mem : item ∈ Diagnostics.Clone.segment line commands extra) : Ground w item.words := by
+    (mem : item ∈ Diagnostics.Clone.segment bindings_ line commands extra) : Ground w item.words := by
   obtain left|right := List.mem_append.mp mem
   · obtain ⟨_,_,rfl⟩ := List.mem_map.mp left
     apply Ground.plain

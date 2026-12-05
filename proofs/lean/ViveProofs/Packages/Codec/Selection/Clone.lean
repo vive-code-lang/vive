@@ -36,7 +36,7 @@ private theorem row (d : Proc) (pc : Nat) : (procedure d).body[pc]! = text d.bod
 variable {d : Proc} {f g : Diagnostics.Clone.Emit}
 theorem visit (same : ∀ xs line i rest, g xs (text line) i rest = f xs line i rest)
     (pending : List (Instr×Nat)) (locals : List Slot) (labels : List (String×Nat)) (rows : Array Line) :
-    clone.visit (procedure d) g pending locals labels rows = clone.visit d f pending locals labels rows := by
+    clone.visit (procedure d) bs g pending locals labels rows = clone.visit d bs f pending locals labels rows := by
   induction pending generalizing locals labels rows with
   | nil => rfl
   | cons at_ more ih =>
@@ -89,7 +89,7 @@ theorem cloned (tokens : Headers p) (inst : ProcInstance) :
         · simp [ident,(tokens _ _ hit (.inr ⟨has,family⟩)).exact,template,family,ext,pure_map,at_] <;> rfl
         · simp [ident,template,ext,family,procedure,pure_map,at_] <;> rfl
       | none =>
-        have loop (bindings) := visit (d:=q.decl)
+        have loop (bindings) := visit (d:=q.decl) (bs:=bindings)
           (f:=reifyInstruction p named key (ValueInputs.bodyScope q.decl) bindings (clock := timed))
           (g:=reifyInstruction (graph p) named key (procedure (ValueInputs.bodyScope q.decl)) bindings (clock := timed))
           (fun xs ln i more => reify p _ ln)

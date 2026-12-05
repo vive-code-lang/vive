@@ -24,7 +24,7 @@ private theorem arity (proc named keyName d bindings locals line ins next) :
     | split
 
 theorem width (ran : reifyInstruction proc named keyName d bindings locals line ins next = .ok (rows,extra)) :
-    0 < (segment line rows extra).length ∧ (segment line rows extra).length ≤ 3 := by
+    0 < (segment bindings line rows extra).length ∧ (segment bindings line rows extra).length ≤ 3 := by
   have b := arity proc named keyName d bindings locals line ins next
   unfold Result.Ensures at b
   have n := b _ ran

@@ -35,13 +35,13 @@ def CommandsOf (w : String → Prop) (d : Proc) := ∀ line ∈ d.body, Ground w
 def Grounded (d : Proc) := CommandsOf (Visible d) d
 def Draft (d : Proc) := d.nativeLeaf.isSome ∨ d.byteMap.isSome ∨ Grounded d
 
-private theorem appends (chain : Blocks src emit pending locals start final labels rows) : locals <+: final := by
+private theorem appends (chain : Blocks src bs emit pending locals start final labels rows) : locals <+: final := by
   induction chain with
   | nil => exact ⟨[],by simp⟩
   | cons _ _ ih => exact List.IsPrefix.trans ⟨_,rfl⟩ ih
 
 private theorem commands {q : CheckedProc} (source : Reifiable q) (reach : q.reachable = .ok live)
-    (chain : Blocks q.decl.body (reifyInstruction p named key (bodyScope q.decl) bs) live xs start ys labels rows)
+    (chain : Blocks q.decl.body bs (reifyInstruction p named key (bodyScope q.decl) bs) live xs start ys labels rows)
     (mem : line ∈ rows) : Ground (SpecializedWord q.decl bs) line.words := by
   obtain ⟨i,hit⟩ := List.getElem?_of_mem mem
   obtain ⟨ins,pc,site⟩ := chain.locate hit
@@ -53,7 +53,7 @@ private theorem commands {q : CheckedProc} (source : Reifiable q) (reach : q.rea
 private theorem complete {d : Proc} {q : CheckedProc} (source : Reifiable q) (reach : q.reachable = .ok live)
     (args : d.args = q.decl.args.map (concrete bs)) (values : d.valueInputs = q.decl.valueInputs)
     (staged : d.stagedResults = q.decl.stagedResults)
-    (chain : Blocks q.decl.body (reifyInstruction p named key (bodyScope q.decl) bs) live
+    (chain : Blocks q.decl.body bs (reifyInstruction p named key (bodyScope q.decl) bs) live
       (q.decl.locals.map (concrete bs)) 0 d.locals labels d.body.toList) : Draft d := by
   obtain ⟨rest,locals⟩ := appends chain
   have holds := mapped_layout args locals.symm values staged
@@ -88,7 +88,7 @@ theorem clone_ground (run : clone p named fallback inst symbol key = .ok v) (sou
   refine ⟨?_,registered (bs:=q.decl.params.zip inst.types) names_ rfl rfl rfl⟩
   apply complete (bs:=q.decl.params.zip inst.types) (p:=p) (named:=named) (key:=key) prep issued
   all_goals try rfl
-  change Blocks _ _ _ _ _ _ _ body.toList
+  change Blocks _ _ _ _ _ _ _ _ body.toList
   rw [rows]
   exact chain
 

@@ -42,7 +42,7 @@ def Output (program : Checked) (named : List (ProcInstance × String))
   out.name = symbol ∧ Header source.decl out ∧
     if copied d then out.body = source.decl.body
     else ∃ live, source.reachable = .ok live ∧
-      Blocks source.decl.body (emitter program named keyName source.decl inst (clock := clock)) live (initial source.decl inst)
+      Blocks source.decl.body (bindings source.decl inst) (emitter program named keyName source.decl inst (clock := clock)) live (initial source.decl inst)
         0 out.locals out.labels out.body.toList
 
 theorem selected (done : KeyLower.clone program named nameAt inst symbol keyName clock = .ok out) :
@@ -68,7 +68,7 @@ theorem selected (done : KeyLower.clone program named nameAt inst symbol keyName
     cases Except.ok.inj done
     obtain ⟨_,_,rfl,lines,chain⟩ := expand visit_
     refine ⟨rfl,⟨rfl,rfl,rfl⟩,live,reached,?_⟩
-    change Blocks _ _ _ _ _ _ _ rows.toList
+    change Blocks _ _ _ _ _ _ _ _ rows.toList
     rw [lines]
     exact chain
   · simp only [map,Option.isSome_some,ite_true] at done ⊢

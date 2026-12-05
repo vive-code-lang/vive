@@ -22,27 +22,40 @@ private def includeCall (c : Bodies) (calls : Calls) (ins : Instr) :=
 
 private abbrev Acc := MProd Calls (List Ty)
 
-private theorem projectLoop {f : Instr → Acc → Id (ForInStep Acc)}
-    (step : ∀ i acc, ∃ next, f i acc = .yield next ∧ next.1 = includeCall c acc.1 i)
-    (args : List Instr) (acc : Acc) : (forIn args acc f).run.1 = args.foldl (includeCall c) acc.1 := by
-  induction args generalizing acc with
+private def indices (i n : Nat) : Std.Range := ⟨i,n,1,Nat.zero_lt_one⟩
+
+private theorem next_index (lt : i < n) :
+    Stream.next? (indices i n) = some (i,indices (i+1) n) := by
+  simp [indices,Stream.next?,lt]
+
+private theorem projectLoop {f : Instr → MProd Std.Range Acc → Id (ForInStep (MProd Std.Range Acc))}
+    (step : ∀ ins i, i < n → ∀ acc, ∃ next, f ins ⟨indices i n,acc⟩ = .yield ⟨indices (i+1) n,next⟩ ∧
+      next.1 = includeCall c acc.1 ins)
+    (args : List Instr) (acc : Acc) (enough : i + args.length = n) :
+    (forIn args ⟨indices i n,acc⟩ f).run.2.1 = args.foldl (includeCall c) acc.1 := by
+  induction args generalizing i acc with
   | nil => rfl
-  | cons i rest ih =>
-    obtain ⟨n,e,v⟩ := step i acc
+  | cons ins rest ih =>
+    simp only [List.length_cons] at enough
+    obtain ⟨a,e,v⟩ := step ins i (by omega) acc
     rw [List.forIn_cons,e,List.foldl_cons,←v]
-    exact ih n
+    exact ih a (by omega)
 
 theorem calls_listed (c : Bodies) (b : Body) :
     (key c b).calls = b.code.toList.foldl (includeCall c) [] := by
   simp [key,inputs,Id.run,-List.map_append,-Array.foldl_toList]
   rw [←Array.forIn_toList]
-  apply projectLoop (c := c) (args := b.code.toList) (acc := ⟨[],(b.decl.slots ++ b.scope.slots).map (·.ty)⟩)
-  intro i acc
+  apply projectLoop (c := c) (i := 0) (n := b.code.size) (args := b.code.toList)
+    (acc := ⟨[],(b.decl.slots ++ b.scope.slots).map (·.ty)⟩) (enough := by simp)
+  intro ins i lt acc
+  simp only [next_index lt]
   split
   · split <;> exact ⟨_,rfl,by simp [includeCall,Reads.target,Reads.name,entry, *]⟩
-  · refine ⟨_,rfl,?_⟩
-    cases i <;> try rfl
-    case step op y n bad => cases op <;> first | rfl | exact False.elim (bad _ _ _ _ _ _ rfl)
+  · have skip : includeCall c acc.1 ins = acc.1 := by
+      cases ins <;> try rfl
+      case step op y n bad => cases op <;> first | rfl | exact False.elim (bad _ _ _ _ _ _ rfl)
+    rw [skip]
+    repeat' first | exact ⟨_,rfl,rfl⟩ | split
 
 def Aligned (c : Bodies) (code : Array Instr) :=
   ∀ ins ∈ code, ∀ n, Reads.target ins = some n → (c.callees[n]!).name = n

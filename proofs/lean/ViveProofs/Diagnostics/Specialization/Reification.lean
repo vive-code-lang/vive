@@ -69,7 +69,7 @@ private theorem no_call (call : SourceRows.IsCall op)
   cases Except.ok.inj run
   simp [Present,Instruction.words]
 
-private theorem present {written : Line} (mem : written ∈ Clone.segment line code extra)
+private theorem present {written : Line} (mem : written ∈ Clone.segment bindings line code extra)
     (eq : written.words = ["fault"]) : Present code := by
   rcases List.mem_append.mp mem with left|right
   · obtain ⟨_,_,rfl⟩ := List.mem_map.mp left
@@ -82,8 +82,8 @@ private theorem present {written : Line} (mem : written ∈ Clone.segment line c
     introduce one on a body whose fault spellings were decoded. -/
 theorem reified (typed : raw line = ["fault"] → FaultOrCall ins)
     (run : reifyInstruction p named keyName d bindings locals line ins next = .ok (code,extra))
-    (mem : written ∈ Clone.segment line code extra) (words : written.words = ["fault"]) :
-    ins = .fault ∧ written = Clone.written line (.text ["fault"]) := by
+    (mem : written ∈ Clone.segment bindings line code extra) (words : written.words = ["fault"]) :
+    ins = .fault ∧ written = Clone.written bindings line (.text ["fault"]) := by
   have h := bound p named keyName d bindings locals line ins next
   unfold Result.Ensures at h
   have has := present mem words

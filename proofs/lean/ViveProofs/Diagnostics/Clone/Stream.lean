@@ -13,19 +13,23 @@ abbrev Emit := List Slot → Line → Instr → List (Instr × Nat) → Result (
 def snapshot (line : Line) (temp : Slot × String) : Line :=
   {line with content := .text ["set",temp.1.name,temp.2], keySnapshot := true, resolvedCall := none}
 
-def written (line : Line) (content : Instruction) : Line :=
+def written (bs : List (String × Ty)) (line : Line) (content : Instruction) : Line :=
   let resolvedCall := match content with
     | .invoke _ | .text ("call" :: _) => some []
+    | .text (op :: _) =>
+      if (Vive.Source.LayoutQuery.fromOp? op).isSome then
+        line.resolvedCall.map fun ts => ts.map (·.subst bs)
+      else none
     | _ => none
   {line with content,resolvedCall}
 
-def segment (line : Line) (instructions : List Instruction) (extra : Option (Slot × String)) :=
-  extra.toList.map (snapshot line) ++ instructions.map (written line)
+def segment (bs : List (String × Ty)) (line : Line) (instructions : List Instruction) (extra : Option (Slot × String)) :=
+  extra.toList.map (snapshot line) ++ instructions.map (written bs line)
 
 def extend (locals : List Slot) (extra : Option (Slot × String)) :=
   locals ++ extra.toList.map Prod.fst
 
-theorem inherits {line : Line} (row : l ∈ segment line instructions extra) : l.location = line.location := by
+theorem inherits {line : Line} (row : l ∈ segment bs line instructions extra) : l.location = line.location := by
   rcases List.mem_append.mp row with left|right
   · obtain ⟨_,_,rfl⟩ := List.mem_map.mp left
     rfl
@@ -34,18 +38,18 @@ theorem inherits {line : Line} (row : l ∈ segment line instructions extra) : l
 
 /-- The original PC stream, local-slot supply and next output index
     determine the complete labeled stream of reified source rows. -/
-inductive Blocks (src : Array Line) (emit : Emit) : List (Instr × Nat) → List Slot → Nat →
+inductive Blocks (src : Array Line) (bs : List (String × Ty)) (emit : Emit) : List (Instr × Nat) → List Slot → Nat →
     List Slot → List (String × Nat) → List Line → Prop where
-  | nil : Blocks src emit [] locals start locals [] []
+  | nil : Blocks src bs emit [] locals start locals [] []
   | cons (made : emit locals src[pc]! ins rest = .ok (code,extra))
-      (later : Blocks src emit rest (extend locals extra) (start + (segment src[pc]! code extra).length)
+      (later : Blocks src bs emit rest (extend locals extra) (start + (segment bs src[pc]! code extra).length)
         final labels rows) :
-      Blocks src emit ((ins,pc)::rest) locals start final ((blockName pc,start)::labels)
-        (segment src[pc]! code extra ++ rows)
+      Blocks src bs emit ((ins,pc)::rest) locals start final ((blockName pc,start)::labels)
+        (segment bs src[pc]! code extra ++ rows)
 
 private theorem pushed {xs : List Instruction} {rows : Array Line}
-    (ran : forIn xs rows (fun x out => (pure (ForInStep.yield (out.push (written line x))) : Result _)) = .ok final) :
-    final.toList = rows.toList ++ xs.map (written line) := by
+    (ran : forIn xs rows (fun x out => (pure (ForInStep.yield (out.push (written bs line x))) : Result _)) = .ok final) :
+    final.toList = rows.toList ++ xs.map (written bs line) := by
   induction xs generalizing rows with
   | nil => cases ran; simp
   | cons x xs ih =>
@@ -54,10 +58,10 @@ private theorem pushed {xs : List Instruction} {rows : Array Line}
     simp
 
 private theorem advance {d : Proc} {emit : Emit}
-    (out : clone.visit d emit ((ins,pc)::rest) locals labels prior = .ok result) :
+    (out : clone.visit d bs emit ((ins,pc)::rest) locals labels prior = .ok result) :
     ∃ code extra body, emit locals d.body[pc]! ins rest = .ok (code,extra) ∧
-      body.toList = prior.toList ++ segment d.body[pc]! code extra ∧
-      clone.visit d emit rest (extend locals extra) ((blockName pc,prior.size)::labels) body = .ok result := by
+      body.toList = prior.toList ++ segment bs d.body[pc]! code extra ∧
+      clone.visit d bs emit rest (extend locals extra) ((blockName pc,prior.size)::labels) body = .ok result := by
   rw [clone.visit] at out
   obtain ⟨⟨code,extra⟩,got,out⟩ := Result.bind_ok out
   refine ⟨code,extra,?_⟩
@@ -66,18 +70,18 @@ private theorem advance {d : Proc} {emit : Emit}
     simp only [pure_bind] at out
     obtain ⟨body,emit_,out⟩ := Result.bind_ok out
     refine ⟨body,got,?_,by simpa [extend] using out⟩
-    simpa [segment] using (pushed (line := d.body[pc]!) emit_)
+    simpa [segment] using (pushed (bs := bs) (line := d.body[pc]!) emit_)
   | some temp =>
     obtain ⟨name,source⟩ := temp
     simp only [pure_bind] at out
     obtain ⟨body,emit_,out⟩ := Result.bind_ok out
     refine ⟨body,got,?_,by simpa [extend] using out⟩
-    simpa [segment,snapshot] using (pushed (line := d.body[pc]!) emit_)
+    simpa [segment,snapshot] using (pushed (bs := bs) (line := d.body[pc]!) emit_)
 
 theorem expand {d : Proc} {emit : Emit}
-    (out : clone.visit d emit pending locals labels body = .ok (final,names,stream)) :
+    (out : clone.visit d bs emit pending locals labels body = .ok (final,names,stream)) :
     ∃ starts rows, names = labels.reverse ++ starts ∧ stream.toList = body.toList ++ rows ∧
-      Blocks d.body emit pending locals body.size final starts rows := by
+      Blocks d.body bs emit pending locals body.size final starts rows := by
   induction pending generalizing locals labels body with
   | nil =>
     change Except.ok (locals,labels.reverse,body) = Except.ok (final,names,stream) at out
@@ -87,7 +91,7 @@ theorem expand {d : Proc} {emit : Emit}
     obtain ⟨ins,pc⟩ := pair
     obtain ⟨code,extra,after,entered,added,out⟩ := advance out
     obtain ⟨labels',rows',names_,stream_,cert⟩ := ih out
-    let pieces := segment d.body[pc]! code extra
+    let pieces := segment bs d.body[pc]! code extra
     have size_ : after.size = body.size + pieces.length := by
       have := congrArg List.length added
       simpa [pieces] using this
