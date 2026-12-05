@@ -258,8 +258,10 @@ record Item repr C tag:u8 count:word derive copy forget
 interface Visitor
   fn advance(self:ref<Self>, edit current:Item, edit others:mutview<Item>) -> seen:word
 dynamic Observer = Visitor
+extern c noescape tally(item:ref<Item>, count:word) -> seen:word = host_tally
 fn apply(src:ref<Observer>, edit item:Item, edit items:mutview<Item>) -> seen:word
-  return src.advance(edit item, edit items)?
+  count := src.advance(edit item, edit items)?
+  return tally(&item, count)?
 fn open_rows(src:ref<Observer>, edit item:Item, edit data:mutbytes, n:word) -> seen:word
   let rows:mutview<Item>
   view.open rows data 0 n ?
@@ -275,6 +277,11 @@ fn open_rows(src:ref<Observer>, edit item:Item, edit data:mutbytes, n:word) -> s
     client = tmp/'visitor.c'
     client.write_text("""#include "visitor.h"
 #include <assert.h>
+
+bool host_tally(const vv_obj_Item *item, uint64_t count, uint64_t *seen) {
+    *seen = item->field_count + count;
+    return item->field_count < 4;
+}
 
 static bool advance(const void *state, vv_obj_Item *current, vv_obj_Item *others,
                     size_t length, uint64_t *seen) {
@@ -292,17 +299,21 @@ int main(void) {
     vv_obj_Item items[3] = {0};
     uint64_t seen = 99;
     assert(vive_apply(&observer, items, items + 1, 2, &seen));
-    assert(items[0].field_count == 1 && items[2].field_tag == 7 && seen == 2);
+    assert(items[0].field_count == 1 && items[2].field_tag == 7 && seen == 3);
     accept = false;
     assert(!(vive_apply)(&observer, items, items + 1, 1, &seen));
-    assert(items[0].field_count == 2 && items[1].field_tag == 7 && seen == 2);
+    assert(items[0].field_count == 2 && items[1].field_tag == 7 && seen == 3);
     assert(!vive_apply(&observer, items, items, 1, &seen));
     accept = true;
     uint8_t *unaligned = (uint8_t *)(items + 1) + 1;
     assert(!vive_rows(&observer, items, unaligned, sizeof *items, 1, &seen));
     assert(items[0].field_count == 2);
     assert(vive_rows(&observer, items, unaligned, sizeof *items, 0, &seen));
-    assert(items[0].field_count == 3 && seen == 0);
+    assert(items[0].field_count == 3 && seen == 3);
+    assert(!vive_apply(&observer, items, items + 1, 1, &seen));
+    assert(items[0].field_count == 4 && seen == 3);
+    assert(!(vive_apply)(&observer, items, items + 1, 1, &seen));
+    assert(items[0].field_count == 5 && seen == 3);
 }
 """)
     for cc in ('cc', 'c++'):

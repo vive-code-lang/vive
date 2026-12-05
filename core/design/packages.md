@@ -602,11 +602,19 @@ The public parameters and results still follow the C layout rules. Inline calls
 retain alignment and overlap checks. Restricted fields in slices are
 checked on entry. Raw views check fields when reading an element.
 An inline procedure can [read a shared store or forward it](#forward-a-store-from-an-inline-entry)
-to a worker in the library. It cannot require an external provider, a
-saved bank or concurrent execution. Floating-point procedures retain their checked IEEE
+to a worker in the library. Saved banks and concurrent execution
+require a separately compiled entry. Floating-point procedures retain their checked IEEE
 environment or explicitly trusted ambient policy. The package compiler
 rejects unsupported selections. Add the runtime header directory to the
 caller's include path, or use `VIVE_INCLUDE_DIRS` from the staged package.
+
+If the procedure calls a C function, grant its declaring Vive module
+in `native.trust`. The header declares the function with the same C
+linkage and parameter types as the compiled worker. Define it once
+in the host. A C++ compiler can inline its body when the definition
+is visible in the calling translation unit. Taking the address of the
+Vive export still selects the linked entry.
+[Calling a host through both entries](../tests/integration/packages/mixed_check.py)
 
 Each reachable assembly leaf requires the declaring module's `asm:` grant.
 The header uses the caller's target and compiler flags. CPU checks still

@@ -117,7 +117,10 @@ def Recipe.inlineHost? (recipe : Recipe) : Result (Option InlineHost) := do
   let unit ← l.render (wrappers := [wrapper.code]) (boundary := wrapper.snapshots)
   let header := layout.imports?.toList.map fun b => Native.HostABI.cLinkage
     (importType b ++ s!"extern const struct {b.symbol} {b.symbol};")
-  return some ⟨symbol,l.fpEnvironment,wrapper,{unit with declarations := header ++ unit.declarations},layout.imports?⟩
+  let providers ← Native.checkForeignSymbols l symbol
+  let foreigns := if providers.isEmpty then [] else [Native.providerDeclarations providers]
+  let declarations := header ++ unit.declarations ++ foreigns
+  return some ⟨symbol,l.fpEnvironment,wrapper,{unit with declarations},layout.imports?⟩
 
 def Recipe.companions (recipe : Recipe) : List Native.HostABI.Form :=
   let side := if recipe.boundEntries.isEmpty then Native.HostABI.BoundPart.whole else .dispatch

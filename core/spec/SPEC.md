@@ -2860,15 +2860,19 @@ or a `ref<T>`, `slice<T>`, `view<T>` or `mutview<T>` of a C value type.
 The wrapper checks alignment and separation for each borrow. It checks
 the refinements of every initialized slice element on entry. For a raw
 view, the worker checks an element's refinements when it reads the
-element. Each worker embedded in the header needs a checked body or an
-explicitly granted ambient or assembly leaf. A reachable assembly leaf needs
+element. A header can call a foreign C symbol when the host grants
+the declaring module. The compiler checks the provider ABI against
+the header's generated names and emits a C-linkage declaration after
+the required object types. This does not change the provider's
+effects, loan lifetimes or exit obligations. A reachable assembly leaf needs
 the exact `asm:origin` of its declaring module in `[native].trust`.
 The header compiles for the caller’s architecture and feature flags.
 Dispatch checks the declared features and selects the first eligible
 variant. With `VIVE_DISABLE_ASM` or no eligible variant, the leaf
 refuses before publishing a result. The author declares all clobbers
-and uses labels that tolerate duplication. An unknown symbol or a worker requiring an external provider, saved state,
-the frame runtime or concurrency fails header admission. Typed arithmetic
+and uses labels that tolerate duplication. Unknown symbols, ungranted
+providers and workers that require saved state, the frame runtime or
+concurrency fail header admission. Typed arithmetic
 keeps its floating-point environment checks. A granted ambient operation
 uses its declared policy in the caller's environment.
 [Package planner](../Vive/Compiler/Package/Native.lean)
