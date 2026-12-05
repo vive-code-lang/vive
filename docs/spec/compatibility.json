@@ -5789,7 +5789,7 @@
         "VC-005",
         "VC-007"
       ],
-      "diagnostic": "stay live on both exits"
+      "diagnostic": "retain the resident on both exits"
     },
     {
       "id": "resident-edit-outside",

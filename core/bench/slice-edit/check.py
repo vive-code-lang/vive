@@ -125,7 +125,7 @@ def check(issuer,out):
     stats["native_fault_and_both_ordinary_exits"]=fault_rows[0]
     check_private_callback(bins, issuer / "runtime", out)
     errors={}
-    expected_errors={"discard":"stay live on both exits","foreign":"ordinary checked resident procedure",
+    expected_errors={"discard":"retain the resident on both exits","foreign":"ordinary checked resident procedure",
                      "outside":"expected an exclusive slice parameter","shared":"has a live read span or reference"}
     for stem,diagnostic in expected_errors.items():
         file=HERE/"rejected"/(stem+".vive")
