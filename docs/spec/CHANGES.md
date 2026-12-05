@@ -4,6 +4,22 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 390 / contract 403 — copy borrowed ranges and edit residents in place
+
+The [vector library](../../core/std/owned-vector.md#copy-a-typed-slice)
+can create, extend or replace a vector from an independent slice
+under [VC-005](../../core/spec/SPEC.md#vc-005). It can also append
+borrowed bytes. [VC-006](../../core/spec/SPEC.md#vc-006) still requires
+both ordinary exits of a resident edit to return the selected item.
+The native worker can lend a buffered item in place and dispose of
+the other items if the call faults.
+
+Checked conversions and zero initializers keep their
+[VC-001](../../core/spec/SPEC.md#vc-001) meanings. The
+[copy planner](../../core/design/loop-optimizer.md) can retain the
+last loaded value across a bulk transfer. Existing callers, native
+layouts and package manifests need no changes.
+
 ## Draft 389 / contract 402 — check generated cases and edit nested owners
 
 An indented [Surface match](../../surface/spec/SPEC.md#s-frame-001)
@@ -7007,3 +7023,5 @@ Interface review at `b3e6a6b7a9204d085dcf838e0048ad62b1e28bdc`: Both the checker
 Interface review at `1f544b2354e4acfc4afc48d1a22f39d2443270d8`: Reviewed grouped arms, independent named-case coverage and recursive forwarding through occupied slots, buffers and arrays. The nested write tests exercise both bounds and preservation of noncopyable residents.
 
 Interface review at `089fd012a849cd6474bcdac0bbf5b7b209bbbefb`: Reviewed the independent reading of nested resident paths, remaining worker arguments and exhaustive match arms. Sparse stores retain worker safety without an assignment correspondence claim.
+
+Interface review at `524c2d4798c3d834e0e20550e0909cdc3be1a6dc`: Reviewed checked integer conversions, zero constructors, ordered copy tails and fault cleanup of lent residents. Reviewed the vector additions, package cache scope and corresponding native and proof checks. Source rules and native layouts are unchanged.
