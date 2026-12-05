@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Instantiation.Callees
 import Vive.Core.SSA.Build
 import Vive.Core.Difference.Plan
 import Vive.Core.Check.Flow
@@ -9,14 +10,13 @@ namespace Vive.Core.Optimizer.ImportBody
 /-- A package already has a procedure index. Share its recheck context across
     units, constructing it only when a call actually changes. -/
 structure Sources where
+  records : List Record
   procs : Std.HashMap String CheckedProc
-  check : Thunk (Program × Std.HashSet String)
+  never : Thunk (Std.HashSet String)
 
 def Sources.build (p : Checked) (byName : Std.HashMap String CheckedProc) : Sources :=
-  ⟨byName, Thunk.mk fun _ =>
-    let never := p.procs.filterMap fun q =>
-      if !q.code.isEmpty && !q.code.any (· matches .ret false) then some q.decl.name else none
-    ({records := p.records, procs := p.procs.map (·.decl)}, Std.HashSet.ofList never)⟩
+  ⟨p.records, byName, Thunk.mk fun _ => Std.HashSet.ofList <| p.procs.filterMap fun q =>
+    if !q.code.isEmpty && !q.code.any (· matches .ret false) then some q.decl.name else none⟩
 
 /-- Substitute a checked insertion when it consumes its item on success
     and returns all inputs on refusal. There is no fresh output, local
@@ -118,8 +118,11 @@ def atCalls (p : Sources) (caller : CheckedProc) (external : CheckedProc → Boo
     imported := site.callee.decl.name :: imported
   if imported.isEmpty then return (caller,[])
   let decl := {caller.decl with body := lines, locals := locals.toList}
-  let (program, never) := p.check.get
-  let .ok (unwind,occupied,forgets) := Check.flow program (ValueInputs.bodyScope decl) code never | return (caller,[])
+  -- Imported leaves introduce no calls. A frame needs only its direct
+  -- signatures for occupancy and loans, even in a large package.
+  let .ok calls := caller.callSites | return (caller,[])
+  let program : Program := {records := p.records, procs := calls.filterMap fun (n,_) => p.procs[n]?.map (·.decl)}
+  let .ok (unwind,occupied,forgets) := Check.flow program (ValueInputs.bodyScope decl) code p.never.get | return (caller,[])
   return ({CheckedProc.ofFrame decl code unwind occupied caller.graph.calls with implicitForgets := forgets}, imported.eraseDups)
 
 end Vive.Core.Optimizer.ImportBody
