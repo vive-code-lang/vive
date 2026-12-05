@@ -22,10 +22,19 @@ private def recordTag (symbol : String) (position : Nat) : String :=
 def foreignField (name : String) (index : Nat) : String :=
   if Identifier.valid name then "out_" ++ name else "out" ++ toString index
 
+def HostABI.isState (ty : Ty) := ty.referent matches .slots _ | .buf _
+
+def HostABI.stateCarrier (ty : Ty) :=
+  if ty.referent matches .buf _ then "vv_buffer_state" else "vv_slot_state"
+
 def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position : Nat := 0) : String :=
   match param with
   | .wordIn | .wordOut => "uint64_t"
   | .objectEdit (.slots _) => "struct vv_slot_loan"
+  | .objectOut (.slice .bytes) => "const struct vv_bytes *"
+  | .objectOut (.ref t) | .objectOut (.slice t) =>
+    let elem := if HostABI.isState t then "struct " ++ HostABI.stateCarrier t else objectName t
+    "const " ++ elem ++ " *"
   | .objectView t | .objectEdit t | .objectIn t | .objectOut t | .objectRef t | .objectSlice t => objectName t
   | .bufferIn | .bufferOut => "vv_buffer"
   | .readBytes => "vv_bytes"
@@ -41,6 +50,7 @@ def foreignArguments (p : Foreign.Param) (symbol := "") (i := 0) : List String :
   | .objectRef _ => ["const " ++ ty ++ " *"]
   | .objectView _ => [ty ++ " *", "size_t"]
   | .objectSlice _ => ["const " ++ ty ++ " *", "size_t"]
+  | .objectOut (.slice _) => [ty ++ "*", "size_t *"]
   | .wordOut | .objectEdit _ | .objectOut _ | .bufferOut | .recordOut _ => [ty ++ " *"]
   | .readBytes => ["const uint8_t *", "size_t"]
   | .writeBytes => ["uint8_t *", "size_t"]
@@ -84,9 +94,12 @@ def interfaceDeclaration (name : String) (methods : List (String × MethodSlots)
   -- If two generated headers disagree on slot order or type, C should
   -- diagnose conflicting typedefs instead of silently reusing the first.
   let guard_ := interfaceKey name methods
-  let loan := methods.any fun (_, slots) => slots.any (fun slot => slot.1 matches .slots _)
+  let forward := (methods.flatMap fun (_, slots) => slots.filterMap fun slot =>
+    if slot.1 matches .slots _ then some "struct vv_slot_loan;"
+    else if slot.1 == .slice .bytes then some "struct vv_bytes;"
+    else (Foreign.receiverStore? slot).map fun t => "struct " ++ HostABI.stateCarrier t ++ ";").eraseDups
   String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_] ++
-    (if loan then ["struct vv_slot_loan;"] else []) ++ ["typedef struct {"] ++ fields ++
+    forward ++ ["typedef struct {"] ++ fields ++
     ["} " ++ table ++ ";", "typedef struct {", "  const void *state;", "  const " ++ table ++ " *vtable;",
      "} " ++ name ++ ";", "#endif"] ++
     (if header then [methodList name methods] else [])

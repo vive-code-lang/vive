@@ -56,7 +56,9 @@ def objects(link):
     for name in link["order"]:
         groups.setdefault(root(name), []).append(link["units"][name])
     for group in groups.values():
-        first = group[0]
+        # A handle lender and its host entries share a disposer. Keep
+        # their public header even if the lender came first in the plan.
+        first = next((unit for unit in group if unit["host"]), group[0])
         if len(group) == 1:
             yield first
         else:

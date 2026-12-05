@@ -92,7 +92,7 @@ def main(work):
     for text, reason in [
         (src.replace("self:ref<Self>", "edit self:Self"), "shared ref<Self>"),
         (src.replace("n:word", "edit n:word"), "open edits require a C product"),
-        (src.replace("weight:Value", "weight:ref<Value>@self"), "remain live"),
+        (src.replace("input:bytes) -> weight:Value", "input:ref<Value>) -> weight:ref<Value>@input"), "borrow the receiver"),
         (src + "pub fn fake(d:Decoder) {}", "borrowed interface receiver"),
         ("record Decoder vtable weight\n"
          "record Pair count:word decoder:Decoder\n"

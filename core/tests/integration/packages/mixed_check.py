@@ -312,6 +312,61 @@ int main(void) {
     command('check', project, cache, error='open edits require unrestricted elements')
 
 
+def archived_lender(tmp):
+    """The packed reader and the local writer must agree on the buffer's disposer."""
+    lib, app, cache = tmp/'catalog', tmp/'catalog-client', tmp/'catalog-cache'
+    lib.mkdir()
+    app.mkdir()
+    trust = '[native]\ntrust = ["catalog@1/lib.vive"]\n'
+    (lib/'vive.toml').write_text('[package]\nname="catalog"\nversion="1"\n' + trust)
+    (lib/'lib.vive').write_text("""interface Catalog
+  fn get(self:ref<Self>) -> offsets:ref<buffer<u8>>@self, labels:slice<bytes>@self
+dynamic Reader = Catalog
+fn read_label(r:ref<Reader>) -> first:word
+  offsets, labels = r.get()?
+  label := labels[word(offsets[0])]
+  return word(label[0])
+""")
+    command('pack', lib, cache, '-o', tmp/'catalog.vpkg')
+    (app/'vive.toml').write_text("""[package]
+name = "client"
+version = "1"
+[dependencies]
+catalog = { artifact = "../catalog.vpkg" }
+[exports]
+select_label = "vive_select"
+read_label = "vive_read"
+""" + trust)
+    (app/'lib.vive').write_text("""fn select_label(edit offsets:buffer<u8>)
+  buffer.reserve offsets 1 ?
+  chosen := u8(1)
+  buffer.put offsets chosen ?
+""")
+    command('build', app, cache, '--kind', 'static', '--header', tmp/'labels.h', '-o', tmp/'labels.a')
+    client = tmp/'labels.c'
+    client.write_text("""#include "labels.h"
+#include <assert.h>
+static bool get(const void *p, const vv_buffer_state **offsets, const vv_bytes **labels, size_t *n) {
+    static const uint8_t bytes[] = {42};
+    static const vv_bytes rows[] = {{NULL, 0}, {bytes, sizeof bytes}};
+    *offsets = p;
+    *labels = rows;
+    *n = 2;
+    return true;
+}
+int main(void) {
+    vv_buffer_state offsets = {0};
+    const vv_obj_Reader_vtable table = {get};
+    const vv_obj_Reader reader = {&offsets, &table};
+    uint64_t value = 0;
+    assert(vive_select(&offsets) && vive_read(&reader, &value) && value == 42);
+    vv_buffer_state_dispose(&offsets);
+}
+""")
+    subprocess.run(['cc', '-I', ROOT/'core/runtime', client, tmp/'labels.a', '-o', tmp/'read'], check=True)
+    subprocess.run([tmp/'read'], check=True)
+
+
 def package_codes(tmp):
     """A C enum and Vive dispatch share ordinals even without provider bodies."""
     tags, app, cache = tmp/'tags', tmp/'dispatch', tmp/'dispatch-cache'
@@ -704,6 +759,7 @@ def main():
         package_framed_peer(tmp)
         package_generated_peer(tmp)
         open_edits(tmp)
+        archived_lender(tmp)
         package_codes(tmp)
         record_templates(tmp)
         framed_windows(tmp)

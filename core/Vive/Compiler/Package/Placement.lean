@@ -114,11 +114,12 @@ def describe (workers : Workers) (deps : CheckedProc → List String) (flags : S
     (closed hostOnly : Bool) (q : CheckedProc) : Node :=
   let n := q.decl.name
   let inst := workers.index.instances[n]?
+  let lent := Foreign.lentStores q.decl
   { source := inst.map (·.name), concrete := inst.any (·.types.isEmpty)
     generatedTypes := if inst.isSome then [] else q.decl.args.map (·.ty)
     providers := workers.index.bindings.getD n []
-    privateWorker := q.decl.isPrivate, materialized := q.decl.nativeLeaf.isNone
-    stateTypes := storeTypes q.decl
+    privateWorker := q.decl.isPrivate, materialized := q.decl.nativeLeaf.isNone || !lent.isEmpty
+    stateTypes := storeTypes q.decl ++ lent
     scalarLeaf := scalarLeaf workers.graph deps q, price := importPrice q
     carriesBanks := (flags.getD n 0).testBit 0, saves := hostOnly && saves closed q, calls := deps q }
 
@@ -168,10 +169,10 @@ def Convention.prepare (w : Workers) (flags : Std.HashMap String Nat) (hostOnly 
 /-- A sole fresh host may own its worker. Keep shared stores in one host
     group for destructor identity and leave header closures independent. -/
 def divideHosts (workers : Workers) (deps : CheckedProc → List String) (c : Convention)
-    (exports : List Export) :=
+    (exports : List Export) (lent : List Ty) :=
   let state := fun (n : String) => storeTypes workers.byName[n]!.decl
   let states := (exports.filter (·.host)).flatMap fun e => state (workers.exportRoot e)
-  let counts := hostCounts states
+  let counts := hostCounts (lent ++ states)
   exports.partition fun e =>
     let n := workers.exportRoot e
     e.host && (scalarLeaf workers.graph deps workers.byName[n]! ||
@@ -184,8 +185,13 @@ def candidates (workers : Workers) (c : Convention) (deps : CheckedProc → List
   match selection with
   | some s => s.boundaries.filter table.contains
   | none =>
-    let (hosts, others) := divideHosts workers deps c exports
-    objectRoots table workers.index.definitions (workers.index.published ++ others.map root)
+    -- A method lending opaque storage uses the same disposer address
+    -- as every host that opens that type. Keep its adapter in their unit.
+    let lenders := workers.graph.procs.filterMap fun q =>
+      let states := Foreign.lentStores q.decl
+      if states.isEmpty then none else some (q.decl.name,states)
+    let (hosts, others) := divideHosts workers deps c exports (lenders.flatMap Prod.snd)
+    lenders.map Prod.fst ++ objectRoots table workers.index.definitions (workers.index.published ++ others.map root)
       (hosts.map root) deps objects closed
 
 def opaqueBody (q : CheckedProc) (w : LinkedWorker) : CheckedProc :=
@@ -194,7 +200,8 @@ def opaqueBody (q : CheckedProc) (w : LinkedWorker) : CheckedProc :=
   CheckedProc.ofCode decl #[] #[] #[] q.graph.calls
 
 def boundary (q : CheckedProc) (worker : _root_.Unit → LinkedWorker) (flags : Nat) (effects : CallSummary) : Boundary :=
-  let wrapper := if q.decl.nativeLeaf.isSome then q else opaqueBody q (worker ())
+  let wrapper := if q.decl.nativeLeaf.isSome && (Foreign.lentStores q.decl).isEmpty then q
+    else opaqueBody q (worker ())
   {body := Body.pack wrapper, effects, flags, neverRefuses := q.decl.withoutRefusal q.code}
 
 structure BoundaryCache where
@@ -235,10 +242,28 @@ def Placement.framesFor (l : Placement) (n : String) : List String :=
   if names.isEmpty || l.workers.byName[n]!.decl.nativeLeaf.isSome || (l.convention.flags.getD n 0).testBit 2 then []
   else names
 
+/-- An opaque caller keeps its machine code. Rebind the concrete table
+    adapters reached through its relocations to this link's storage. -/
+private def archiveLenders (program : Checked) (roots : List String)
+    (objects : Std.HashMap String (List String)) : Result (List String) := do
+  if objects.isEmpty then return []
+  let lenders := program.procs.filter fun q => !(Foreign.lentStores q.decl).isEmpty
+  if lenders.isEmpty then return []
+  let table := program.proceduresByName
+  let selected ← program.instancesFrom (roots.map fun n => ⟨n,[]⟩)
+  let linked := selected.filterMap fun i => installedSymbol? table[i.name]!
+  let required ← Analysis.Reachable.reachableFromRoots linked (fun n => .ok (objects.getD n []))
+  let names := Std.HashSet.ofList required
+  return lenders.filterMap fun q =>
+    let n := q.decl.name
+    if names.contains (workerSymbol program.records q ⟨n,[]⟩) then some n else none
+
 def Placement.prepare (program : Checked) (exports : List Export) (trusted : List String)
     (summaries : Std.HashMap String CallSummary) (objects : Std.HashMap String (List String))
     (archive : Std.HashSet String) (closed : Bool) (selection : Option Selection) : Result Placement := do
-  let workers ← Workers.prepare program (rootsFor selection exports) trusted archive
+  let roots := rootsFor selection exports
+  let roots := roots ++ (← archiveLenders program roots objects)
+  let workers ← Workers.prepare program roots trusted archive
   let mask := Selection.mask selection
   workers.checkHosts exports mask
   let g := workers.graph

@@ -12,8 +12,8 @@ private def forward (p : Program) (view receiver : Ty) (member name : String) : 
   let some leaf := p.procs.find? (fun d => match d.nativeLeaf with
     | some (.indirect n) => n == member && d.args.head?.any (·.ty == .ref view)
     | _ => false) | throw s!"missing interface procedure '{member}'"
-  if leaf.lendsStore then
-    throw s!"'{member}': a store edit needs a host table with access to the original handle"
+  if leaf.lendsStore || !(Foreign.lentStores leaf).isEmpty then
+    throw s!"'{member}': a store loan needs a host table with access to the original handle"
   let some binding := p.bindings.find? (fun b =>
     b.origin == leaf.origin && b.target == leaf.name && b.types.head? == some view) |
     throw s!"missing interface binding for '{member}'"
@@ -40,6 +40,10 @@ private def bridge (symbol : String) (slots : MethodSlots) : String := Id.run do
     let names := [arg,arg ++ "_len"].take types.length
     params := params ++ (types.zipWith (fun t n => t ++ " " ++ n) names).toArray
     if mode != .output then inputs := inputs ++ names.toArray
+    else if let .slice elem := ty then
+      setup := setup.push s!"  vv_slice {arg}_slice;"
+      outputs := outputs.push s!"&{arg}_slice"
+      publish := publish.push s!"  *{arg} = (const {Native.objectName elem} *){arg}_slice.data; *{arg}_len = {arg}_slice.len;"
     else if ty == .boolean then
       setup := setup.push ("  uint64_t " ++ arg ++ "_word;")
       outputs := outputs.push ("&" ++ arg ++ "_word")

@@ -1,6 +1,6 @@
 import decoder.vive
 
-record Scale repr C factor:word derive copy forget
+record Scale repr C factor:word keys:array<u8,3> derive copy forget
 
 private fn active(s:ref<Scale>, n:word) -> ready:bool = n <= s.factor
 
@@ -15,11 +15,17 @@ private fn accumulate(s:ref<Scale>, edit total:Counter, edit rows:mutview<Counte
   rows[0].value = total.value
   return total.value
 
+private fn fields(s:ref<Scale>) -> factor:ref<word>@s, keys:slice<u8>@s
+  part := &s.keys
+  slice.open keys part 0 3 ?
+  factor = &s.factor
+
 impl Decode for Scale
   type Value = word
   active = active
   weight = byte_count
   scale = multiply
   accumulate = accumulate
+  fields = fields
 
 fn direct(s:ref<Scale>, input:bytes) -> result:word = measure(s,input)?

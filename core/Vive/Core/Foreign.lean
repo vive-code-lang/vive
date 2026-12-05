@@ -71,6 +71,13 @@ private def transportShape (d : Proc) : Bool := Id.run do
   | [name] => return first == .var name
   | _ => return false
 
+private def checkScopedParam (d : Proc) (records : List Record) (s : Slot) : Result Unit := do
+  if s.ty matches .buf _ then throw "noescape leaves cannot transfer owned buffers"
+  if (d.nativeLeaf matches some (.indirect _)) && (receiverLoan? (s.ty,s.methodMode)).isSome then
+    unless d.isFreshSuccessResult s && s.exactRoot? == d.args.head?.map (·.name) do
+      throw s!"'{s.name}': an open loan result must borrow the receiver on success only"
+  else discard <| checkedParam d s records
+
 /-- Check the declaration and transfer rules for a foreign leaf. -/
 def checkShape (d : Proc) (records : List Record := []) : Result Unit := do
   let declaration := d.keyParams.isEmpty && d.orderParams.isEmpty &&
@@ -89,9 +96,7 @@ def checkShape (d : Proc) (records : List Record := []) : Result Unit := do
       | some (.assembly _) => d.args
       | some (.indirect _) => d.args.drop 1
       | _ => if d.callback.isSome then d.args.drop 1 else d.args
-    for s in args do
-      if s.ty matches .buf _ then throw "noescape leaves cannot transfer owned buffers"
-      discard <| checkedParam d s records
+    args.forM (checkScopedParam d records)
   else unless declaration && d.params.isEmpty && d.args.all (fun s =>
       s.ty.isScalar || s.ty == .buf .word || (recordOutput? records d s).isSome ||
       (ObjectShape.ofType records s.ty).isOk) do
@@ -174,6 +179,8 @@ def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) 
         d.liveOnExit true self && d.liveOnExit false self &&
         r.vtable.lookup member == some (args.map fun s => (s.ty,s.methodMode)) do
       throw s!"provider does not match interface slot '{n}.{member}'"
+    if !(lentStores d).isEmpty && args.any (fun s => !s.live && d.liveOnExit false s) then
+      throw "a method lending a store must be able to refuse without publishing results"
     return
   unless isCSymbol symbol do
     throw "foreign symbol must be an ASCII C identifier, not a C keyword"

@@ -97,7 +97,7 @@ def Recipe.inlineHost? (recipe : Recipe) : Result (Option InlineHost) := do
   let localRecipe := {recipe with bodies := recipe.inlineBodies, inlineBodies := [], effects := []}
   let (graph,l) ← localRecipe.prepare (embeddedPrefix symbol)
   let q ← graph.procedure root
-  let stores := storeTypes q.decl
+  let stores := recipe.stateTypes
   -- The header needs all the ordinary types, but only descriptors for stores.
   let layout ← if stores.isEmpty then pure l.layout else do
     let workers := graph.procs.filterMap fun p => match p.decl.nativeLeaf with
@@ -172,9 +172,9 @@ def stateProducts (entries : List Recipe) : Result (List NativeProduct) := do
   let mut types := []
   for entry in entries do
     let [body] := entry.bodies | throw "expected a linked state entry"
-    unless entry.host && (body.decl.nativeLeaf matches some (.linked _)) &&
-        !(Native.HostABI.stateSlots body.decl).isEmpty do throw "expected a linked state entry"
-    types := body.decl.slots.map (·.ty) ++ types
+    unless !entry.stateTypes.isEmpty && (if entry.host then body.decl.nativeLeaf matches some (.linked _)
+        else body.decl.nativeLeaf matches some (.indirect _)) do throw "expected a state entry or lender"
+    types := body.decl.slots.map (·.ty) ++ entry.stateTypes ++ types
     for r in entry.records do records := records.insert r.name r
   let graph : Checked := {records := records.toList.map Prod.snd, procs := []}
   let layout ← Native.Layout.make graph types

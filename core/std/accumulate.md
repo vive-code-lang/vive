@@ -57,7 +57,7 @@ Both payloads implement `Accumulate` with `Item = word`. Construct `Sum(Total(0)
 
 ## Borrowing an open interface
 
-For shared receivers with scoped C-compatible methods, a declaration such as `pub dynamic Decoder = Decode<word>;` leaves provider selection to the host. Each `ref<Decoder>` borrows state and a shared table of typed functions. The host can load that table from a separately compiled plugin and must keep both table and state alive for the borrow. See the [plugin and its C client](../tests/integration/open_interface/README.md) for the export command, lifetimes and trust obligations. Methods that return a borrowed value or consume the receiver need static dispatch or a closed variant.
+For shared receivers with scoped C-compatible methods, a declaration such as `pub dynamic Decoder = Decode<word>;` leaves provider selection to the host. Each `ref<Decoder>` borrows state and a shared table of typed functions. The host can load that table from a separately compiled plugin and must keep both table and state alive for the borrow. See the [plugin and its C client](../tests/integration/open_interface/README.md) for the export command, lifetimes and trust obligations. A method can [lend a reference or slice](../tests/integration/open_interface/README.md#borrow-from-the-receiver) from its shared receiver. A consuming receiver needs static dispatch or a closed variant.
 
 ## Lexical closures
 

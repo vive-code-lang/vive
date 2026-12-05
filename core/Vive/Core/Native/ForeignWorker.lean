@@ -1,6 +1,7 @@
 import Vive.Core.Foreign.SlotEffects
 import Vive.Core.Native.CSignatures
 import Vive.Core.Native.Callback
+import Vive.Core.Native.HostABI.State
 
 /-! Render trusted foreign providers with the selected native worker calling convention. -/
 namespace Vive.Core.Native
@@ -35,7 +36,9 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       let settle := stores.map fun (s,i) =>
         "    if (!" ++ failed i ++ ") " ++ e.layout.drop s.ty ("*" ++ arg i)
       ["  if (" ++ any ++ ") {"] ++ settle ++ ["    return -1;", "  }"]
-  let temps := outputs.map fun (s, i) => "  " ++ foreignObjectType (shape s) symbol i ++ " " ++ out i ++ ";"
+  let temps := outputs.map fun (s, i) =>
+    let count := if s.ty matches .slice _ then " size_t " ++ out i ++ "_len;" else ""
+    "  " ++ foreignObjectType (shape s) symbol i ++ " " ++ out i ++ ";" ++ count
   let actuals := args.flatMap fun (s, i) =>
     if i == 0 && indirect then [receiver ++ "->state"]
     else if i == 0 && !cb.arguments.isEmpty then cb.arguments
@@ -46,13 +49,22 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       match shape s with
       | .readBytes | .writeBytes => [data,len]
       | .objectSlice t => [s!"(const {objectName t} *){data}",len]
+      | .objectOut (.slice _) => ["&" ++ out i,"&" ++ out i ++ "_len"]
       -- Empty byte-backed windows need not have an aligned base.
       | .objectView t => [s!"{len} ? ({objectName t} *){data} : NULL",len]
       | .objectEdit (.slots _) => ["&" ++ loan i]
       | .objectEdit _ => [arg i]
       | _ => [if !s.live then "&" ++ out i else if e.valueInputs.contains i then arg i else "*" ++ arg i]
+  -- Admit every handle before publishing any result. Its resident layout
+  -- belongs to the package, and nested edits may have disabled it.
+  let admit := outputs.filterMap fun (s,i) =>
+    (Foreign.receiverStore? (s.ty,s.methodMode)).map fun store =>
+      s!"    if (!{out i} || {HostABI.refusedState e.layout store (out i)}) return false;"
   let copies := fun ok => (Foreign.exitWrites e.proc.decl outputs ok).flatMap fun (s, i) =>
     match shape s with
+    | .objectOut (.slice _) => [s!"    {arg i}->data = {out i}; {arg i}->len = {out i}_len;"]
+    | .objectOut (.ref (.slots _)) | .objectOut (.ref (.buf _)) =>
+      [s!"    *{arg i} = {HostABI.storageAddress s.ty (out i)};"]
     | .recordOut fields => fields.zipIdx.map fun (name,n) =>
       s!"    {arg i}->f{n} = {out i}.{foreignField name n};"
     | _ => ["    *" ++ arg i ++ " = " ++ out i ++ ";"]
@@ -61,7 +73,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
      (if e.fpEnvironment then ["  vv_ieee_control " ++ stem ++ "env = vv_ieee_save();"] else []) ++
      cb.setup ++ loans ++ ["  bool " ++ status ++ " = " ++ callee ++ "(" ++ String.intercalate ", " actuals ++ ");"] ++
      (if e.fpEnvironment then ["  vv_ieee_restore(" ++ stem ++ "env);"] else []) ++
-     cb.fault ++ fault ++ ["  if (" ++ status ++ ") {"] ++ copies true ++ ["  } else {"] ++
+     cb.fault ++ fault ++ ["  if (" ++ status ++ ") {"] ++ admit ++ copies true ++ ["  } else {"] ++
      copies false ++ ["  }", "  return " ++ status ++ ";", "}"])
 
 end Vive.Core.Native

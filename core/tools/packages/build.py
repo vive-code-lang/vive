@@ -466,7 +466,7 @@ def build(args, packages, store, work, compiler, compiler_id):
     # specializations and installed specializations share the same symbol.
     target = dict(triple=args.target or f"{platform.machine()}-{platform.system().lower()}",
                   flags=args.cflag, deployment=os.environ.get("MACOSX_DEPLOYMENT_TARGET"))
-    compiled = {r["symbol"] for r in plan if not r["host"]}
+    compiled = {name for name, unit in link["units"].items() if not unit["host"]}
     pending = [n for r in plan for n in r["calls"]]
     native_deps = {}
     while pending:
@@ -483,7 +483,9 @@ def build(args, packages, store, work, compiler, compiler_id):
     if args.action == "pack":
         artifacts = dict(native_deps)
         for r, (key, _) in zip(plan, object_keys):
-            if not r["host"]:
+            # Store lenders must acquire the final link's disposer address.
+            # Leave their declarations in the archive and re-emit the adapters.
+            if not r["host"] and not r["states"]:
                 artifacts[r["symbol"]] = (store.get("object", key), r["calls"], r["runtime"])
         images_to_pack = [images.unit(p) for p in packages]
         payload = distribution.assemble(root, images_to_pack, artifacts, args.body, not args.no_summaries, target, lock(packages))

@@ -141,6 +141,7 @@ def buildWorker (layout : Placement) (options : RecipeOptions) (member : String)
   let prices := examined.prices.toList.filter (!content.reads.contains ·)
   let recipe := {
     symbol := member, roots := [(member,member)], host := false, freshBanks := layout.convention.fresh member
+    stateTypes := Foreign.lentStores layout.workers.byName[member]!.decl
     boundEntries := layout.framesFor member
     optimize := options.optimize, debugDirs? := options.debugDirs?, runtime := layout.convention.runtime member
     bodies, records, residents, effects := content.effects, imports := content.imports.eraseDups : Recipe}
@@ -254,7 +255,7 @@ def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export)
     boundEntries := if entry.boundCall && !direct && !(layout.framesFor root).isEmpty then [entry.symbol] else []
     optimize := options.optimize, debugDirs? := options.debugDirs?, entryRanges := entry.entryRanges
     runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)
-    stateTypes := storeTypes wrapper.decl
+    stateTypes := (storeTypes wrapper.decl ++ inlineBodies.flatMap (fun b => Foreign.lentStores b.decl)).eraseDups
     bodies := [wrapper], records, inlineBodies
     effects := if wrapper.decl.nativeLeaf.isSome then [(root,(layout.facts.read root).effects)] else []
     residents := headerResidents layout.workers.graph.residentEdits names, imports := [] : Recipe}

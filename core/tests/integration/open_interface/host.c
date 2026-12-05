@@ -19,6 +19,11 @@ int main(int argc, char **argv) {
     const vive_scale_type other = {VV_METHODS_vv_obj_module_7_decoder_Decoder(METHOD_FROM, table)};
 #undef METHOD_FROM
     const vive_scale_view a = {&left, table}, b = {&right, &other};
+    const uint64_t *factor;
+    const uint8_t *keys;
+    size_t count;
+    assert(table->call_fields(&left, &factor, &keys, &count));
+    assert(factor == &left.field_factor && keys == left.field_keys.data && count == 3);
     const uint8_t data[] = {19, 25, 0};
     uint64_t out = 0;
     assert(vive_run(&a, data, sizeof data, &out) && out == 42);

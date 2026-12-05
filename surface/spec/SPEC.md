@@ -3046,7 +3046,7 @@ Use parentheses for a receiver call in statement position. If two interfaces mat
 **Closed alternatives.** `dynamic Op = Accumulate<word> { Sum:Total, Max:Largest }` declares a nominal variant. Each alternative satisfies the same associated-type tuple. Dispatch uses an exhaustive checked match. A shared receiver lends the selected payload. A consuming receiver restores its case on exits that retain it. Aliases and compiled packages preserve the defining identities, static bindings and required generic bodies.
 
 **Open host table.** `pub dynamic Decoder = Decode<word>;` fixes the associated types and leaves the implementation to the host. Each method takes `ref<Self>`. A `ref<Decoder>` borrows a host-created descriptor containing an opaque state pointer and a pointer to a table of typed function pointers. The host owns the descriptor. The declaration query lists its table slots in declaration order under `openMethods`. Other inputs follow the scoped C ABI. Methods cannot transfer
-ownership or return loans. Besides `edit b:mutbytes`, a method may
+ownership. Besides `edit b:mutbytes`, a method may
 declare `edit value:T` for a `repr C` product or `edit rows:mutview<T>`
 for a contiguous range. Every scalar leaf of an editable object
 must admit all bit patterns. A record is passed by mutable pointer.
@@ -3055,6 +3055,22 @@ for an empty range. Writes completed before refusal persist.
 Direct typed access by a host requires a live object of the declared
 type at each address. These promises also apply to calls through
 a table from an inline export.
+
+An open method can return a shared reference or slice on success.
+The exact lender must be the receiver, for example
+`fn samples(self:ref<Self>) -> data:slice<u32>@self`.
+The host writes a pointer through `const T **` and, for a slice, an
+element count through `size_t *`. It must supply valid storage and
+keep the data immutable for the full borrow, including during other
+calls through the table. The element must be an unrestricted C
+object. A `slice<bytes>` can instead lend a table of `vv_bytes`
+descriptors. The same lifetime applies to the bytes each one names.
+
+A `ref<slots<T>>` or `ref<buffer<T>>` result uses a pointer to the
+original read-only host handle. Its residents must be disposable.
+Refusal must leave all outputs vacant. A null, faulted or differently
+bound handle refuses before any result is published. Only a host
+table can return a handle. See the [provider obligations](../../core/tests/integration/open_interface/README.md#borrow-from-the-receiver).
 
 The generated C header defines `VV_METHODS_<descriptor>(visitor, context)`
 for each open table. Use the descriptor's C type name in the macro name.

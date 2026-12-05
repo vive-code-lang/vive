@@ -193,11 +193,15 @@ def Check.checkLocal (p : Program) (concreteImage : Bool) (d : Proc) : Result Un
   d.slots.forM fun s => atSource (s.location.getD d.location) (checkSlotType p d.params s.ty)
 
 def Check.methodSlot (p : Program) (records : List Record) (member : String) (ty : Ty) (mode : MethodMode) : Result Unit := do
-  if mode == .edit && (ty matches .slots _) then
-    validTy p [] false ty
-    unless (ty.dropParams records).isSome do throw s!"'{member}': open store edits require disposable residents"
+  if (mode == .edit && (ty matches .slots _)) || (Foreign.receiverStore? (ty,mode)).isSome then
+    let store := ty.referent
+    validTy p [] false store
+    unless (store.dropParams records).isSome do throw s!"'{member}': open stores require disposable residents"
     return ()
-  if ty.isBorrowed && mode == .output then throw s!"'{member}': foreign loans must remain live on both exits"
+  let loan := (Foreign.receiverLoan? (ty,mode)).isSome
+  if loan && ty == .slice .bytes then return ()
+  if ty.isBorrowed && mode == .output && !loan then
+    throw s!"'{member}': return a shared ref<T> or slice<T> borrowed from the receiver"
   let obj := match ty with | .ref e | .slice e | .view true e => e | t => t
   if mode == .edit && !(ty matches .named .. | .view true _) then
     throw s!"'{member}': open edits require a C product, mutable typed view or slot store"
@@ -205,6 +209,7 @@ def Check.methodSlot (p : Program) (records : List Record) (member : String) (ty
   unless ty.isByteView do
     validTy p [] false obj
     let shape ← ObjectShape.ofType records obj
+    if loan && !shape.plain then throw s!"'{member}': an open loan result requires unrestricted elements"
     if mode == .edit && !shape.plain then throw s!"'{member}': open edits require unrestricted elements"
 
 def Check.checkDisposer (r : Record) : Result Unit := do

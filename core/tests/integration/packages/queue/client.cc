@@ -8,6 +8,31 @@
 
 bool length_elsewhere(vv_slot_state *queue, uint64_t *value);
 
+static void check_label(decltype(&vive_queue_label) read) {
+    vive::slot_state queue, notes;
+    static const uint8_t bytes[] = {'A', 0, 'B'};
+    const vv_obj_Source_vtable table{
+        [](const void *state, const vv_slot_state **out) {
+            *out = static_cast<const vv_slot_state *>(state);
+            return true;
+        },
+        [](const void *, const uint8_t **data, size_t *len) {
+            *data = bytes;
+            *len = sizeof bytes;
+            return true;
+        }};
+    vv_obj_Source source{queue.get(), &table};
+    vv_slice label{};
+    uint64_t value;
+    assert(vive_queue(queue.get(), 1, 42, &value));
+    assert(read(&source, &label) && label.data == bytes && label.len == sizeof bytes);
+    // Both stores are occupied. Only the original resident type can be lent.
+    vive::slot_state peer;
+    assert(vive_append_pair(0, queue.get(), 7, notes.get(), peer.get(), &value));
+    source.state = notes.get();
+    assert(!read(&source, &label) && label.data == bytes);
+}
+
 static void check_visit(decltype(&vive_visit_queue) visit) {
     vive::reentrant_slot_state queue;
     vive::slot_state peer;
@@ -259,6 +284,8 @@ int main(int argc, char **) {
     check_image();
     check_visit(vive_visit_queue);
     check_visit(vive::entry<vive_visit_queue>);
+    check_label(vive_queue_label);
+    check_label(vive::entry<vive_queue_label>);
 
     {
         namespace v = vive::borrowed;

@@ -16,7 +16,7 @@ def concreteFields (p : Checked) (t : Ty) : Result (List Field) := do
 /-- The table holds a loan pointer. Only a worker accessing residents
     needs their private layout. -/
 def methodLayout? (slot : Ty × MethodMode) : Option Ty :=
-  if slot.1 matches .slots _ then none else some slot.1
+  if slot.1.referent matches .slots _ | .buf _ then none else some slot.1
 
 def typeDependencies (p : Checked) (t : Ty) : Result (List Ty) := do
   match t with

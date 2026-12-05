@@ -7,13 +7,8 @@ import Vive.Core.Native.HostABI.Adapters
     handle observes that identity without binding or retiring the owner. -/
 namespace Vive.Core.Native.HostABI
 
-def isState (ty : Ty) := ty.referent matches .slots _ | .buf _
-
 def stateSlots (d : Proc) :=
   d.args.zipIdx.filter fun (s,_) => s.live && isState s.ty
-
-def stateCarrier (ty : Ty) :=
-  if ty.referent matches .buf _ then "vv_buffer_state" else "vv_slot_state"
 
 /-- Only unrestricted C objects may be edited through a host span.
     All other buffer residents stay behind the typed storage handle. -/
@@ -47,11 +42,14 @@ def checkState (graph : Checked) (entry : Proc) (s : Slot) (byValue : Bool) : Re
   if (← reachableTypes graph [storage]).any Ty.isBorrowed then
     throw "persistent state cannot contain a call-scoped borrow"
 
-private def storageAddress (ty : Ty) (i : Nat) : String :=
-  s!"&x{i}->" ++ if ty.referent matches .buf _ then "buffer" else "slots"
+def storageAddress (ty : Ty) (name : String) : String :=
+  "&" ++ name ++ "->" ++ if ty.referent matches .buf _ then "buffer" else "slots"
+
+def refusedState (l : Layout) (ty : Ty) (name : String) :=
+  s!"{name}->failed || ({name}->drop && {name}->drop != {l.dropName ty.referent})"
 
 def stateArgument (ty : Ty) (i : Nat) (byValue : Bool) : String :=
-  if (ty matches .ref _) && !byValue then s!"&r{i}" else storageAddress ty i
+  if (ty matches .ref _) && !byValue then s!"&r{i}" else storageAddress ty s!"x{i}"
 
 /-- Reject the whole call before changing a binding. On a worker fault
     unwinding has already released each live owner. -/
@@ -70,14 +68,15 @@ def stateBinding (l : Layout) (states : List (Slot × Nat)) (values : List Nat)
     if part != .execute then
       let drop := l.dropName s.ty.referent
       let wrong := s!"x{i}->drop != {drop}"
-      let refused := s!"x{i}->failed || (x{i}->drop && {wrong})"
+      let refused := refusedState l s.ty s!"x{i}"
       checks := checks.push s!"  if ({refused}) return false;"
       if part == .dispatch then
         changed := changed.push (if shared then refused else s!"x{i}->failed || {wrong}")
       unless shared do bind := bind.push s!"  x{i}->drop = {drop};"
     if part != .dispatch then
       if shared && !values.contains i then
-        bind := bind.push s!"  {l.ctype s.ty} r{i} = {storageAddress s.ty i};"
+        let address := storageAddress s.ty s!"x{i}"
+        bind := bind.push s!"  {l.ctype s.ty} r{i} = {address};"
       if !shared && mayFault then
         let empty := if s.ty matches .slots _ then "{NULL, NULL, 0, 0}" else "{NULL, 0, 0}"
         invalid := invalid.push (s!"    *x{i} = VV_LITERAL({stateCarrier s.ty})" ++ "{" ++ empty ++ ", NULL, true};")

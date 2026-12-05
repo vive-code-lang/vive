@@ -42,10 +42,27 @@ def param (s : Slot) (recordResult : Option (List String) := none) : Param :=
   | .slice e, _ => .objectSlice e
   | ty, _ => if s.live then .objectIn ty else .objectOut ty
 
+/-- A table can publish a shared pointer into its receiver or a range of
+    such objects. The checked method supplies the lender and the exit. -/
+def receiverLoan? : Ty × MethodMode → Option Ty
+  | (.ref t, .output) | (.slice t, .output) => some t
+  | _ => none
+
+def receiverStore? : Ty × MethodMode → Option Ty
+  | (.ref t, .output) => if t matches .slots _ | .buf _ then some t else none
+  | _ => none
+
+/-- Store lenders share the disposer identity of their package's host entries. -/
+def lentStores (d : Proc) : List Ty :=
+  if d.nativeLeaf matches some (.indirect _) then
+    (d.args.filterMap fun s => receiverStore? (s.ty, s.methodMode)).eraseDups
+  else []
+
 def methodParam : Ty × MethodMode → Param
   | (.view true t, .edit) => .objectView t
   | (ty, .edit) => .objectEdit ty
-  | (ty, mode) => param {name := "", ty, live := mode == .input}
+  | (ty, .output) => if ty == .word then .wordOut else .objectOut ty
+  | (ty, .input) => param {name := "", ty, live := true}
 
 def callbackParams (slots : List (Ty × Bool)) : List Param :=
   slots.map fun (ty,live) => param {name := "",ty,live}

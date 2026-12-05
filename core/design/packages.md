@@ -936,6 +936,12 @@ layout is compiled into the caller. Rebuild the caller if it changes.
 
 ### Reenter a store from a host method
 
+An open method can [lend a store, buffer or slice](../tests/integration/open_interface/README.md#borrow-from-the-receiver)
+from its receiver. The package compiles a store lender with the
+entries that own the same resident type so they agree on the handle's
+disposer. Packed callers keep their native code. The eventual consumer
+links the table adapter with its own entries.
+
 An open method that edits `slots<T>` receives a `vv_slot_loan *`.
 Bind it to the original owner with `vv_slot_loan_bind` and pass the
 returned handle to nested calls. It has the same address as the owner

@@ -1,6 +1,6 @@
 # Borrowing an implementation from a plugin
 
-The [host](host.vive) runs `measure` on a `ref<Decoder>`. The descriptor pairs a pointer to plugin state with a table of three methods. The [interface declaration](decoder.vive) fixes the associated `Value` type to `word` and leaves the choice of implementation to the host.
+The [host](host.vive) runs `measure` on a `ref<Decoder>`. The descriptor pairs a pointer to plugin state with a typed method table. The [interface declaration](decoder.vive) fixes the associated `Value` type to `word` and leaves the choice of implementation to the host.
 
 ```vive
 pub dynamic Decoder = Decode<word>;
@@ -67,8 +67,8 @@ auto reader = calls.bind<PORT(vv_obj_module_7_decoder_Decoder, Reader)>();
 
 Here `calls.bind` belongs to the host. It must adapt the member
 pointers to the C signatures, keep the receiver live and handle
-exceptions. The generated list supplies `active`, `weight`, `scale`
-and `accumulate` in order. If a method is overloaded or has a different
+exceptions. The generated list supplies `active`, `weight`, `scale`,
+`accumulate` and `fields` in order. If a method is overloaded or has a different
 name, the host can supply an explicit mapping. The [C client](host.c)
 uses the same list to select typed callbacks from a loaded plugin.
 
@@ -103,7 +103,50 @@ needs live objects of that type. For other backing storage, use byte
 copies and respect alignment. `[native].inline` can place a call
 through the table in a header under the same grant.
 
-The loader must supply a matching state and table and keep the library, table, state and descriptor alive through the final call. Calls are synchronous, preserve the shared loan and must return without unwinding or retaining a borrowed pointer. A package records the declaring module's grant under `[native].trust`. Dispatch through host function pointers requires native execution. See the [Core specification](../../../spec/SPEC.md#vc-013) for the host ABI.
+The loader must supply a matching state and table and keep the library, table, state and descriptor alive through the final call and any outstanding result loans. Calls are synchronous, preserve the shared loan and must return without unwinding or retaining a borrowed pointer. A package records the declaring module's grant under `[native].trust`. Dispatch through host function pointers requires native execution. See the [Core specification](../../../spec/SPEC.md#vc-013) for the host ABI.
+
+## Borrow from the receiver
+
+A method can lend immutable storage to its caller. In the example
+below, `@self` names the receiver as the lender. The reference
+returned by `factor` stays tied to that receiver even if it passes
+through another procedure.
+
+```vive
+interface Values
+  fn factor(self:ref<Self>) -> n:ref<word>@self
+  fn samples(self:ref<Self>, id:word) -> row:slice<u8>@self
+dynamic Reader = Values
+```
+
+| Result on success | Output arguments to the C callback |
+| --- | --- |
+| `ref<T>@self` | `const T **value` |
+| `slice<T>@self` | `const T **data, size_t *count` |
+| `slice<bytes>@self` | `const vv_bytes **data, size_t *count` |
+| `ref<slots<T>>@self` | `const vv_slot_state **handle` |
+| `ref<buffer<T>>@self` | `const vv_buffer_state **handle` |
+
+For the first two rows, use the generated C name of an unrestricted
+object type. Use `slice<u8>` for UTF-8 bytes. The sample [plugin](plugin.vive)
+lends a scalar and an array together. The [C client](host.c) checks their
+addresses against the original fields. Read [the queue example](../packages/queue/lib.vive)
+for a handle loan that spans a second callback.
+
+**The provider owns the lifetime.** Return true only after writing
+every result. Keep the referenced storage valid, aligned and unchanged
+until the caller finishes with the last derived loan. This includes
+every referenced row of a byte table. Reentrant calls must not release
+or mutate any of that storage. The checker tracks the receiver inside
+Vive. It cannot verify what native code does behind the state pointer.
+To retain a slice past the borrow, [copy it into a vector](../../../std/owned-vector.md#copy-a-typed-slice).
+
+A store or buffer loan returns the address of the original handle in
+the same linked package. A faulted, null or wrongly bound handle
+refuses the call without publishing results. Keep mutable arguments
+disjoint from this storage. `export-vtable` can adapt Vive methods
+returning ordinary references and slices. Use a host table for opaque
+handles and byte tables.
 
 ## Reenter a package with a store
 

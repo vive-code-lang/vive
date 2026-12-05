@@ -45,7 +45,7 @@ typedef struct vv_slots {
 
 /* A zero-initialized handle carries one checked slot store between calls.
    The binding owns its resident layout and finalizer. */
-typedef struct {
+typedef struct vv_slot_state {
     vv_slots slots;
     void (*drop)(vv_slots *);
     bool failed;
@@ -64,7 +64,7 @@ static inline vv_slot_state *vv_slot_loan_bind(vv_slot_loan *loan, vv_slot_state
     return loan->bound;
 }
 
-typedef struct {
+typedef struct vv_buffer_state {
     vv_buffer buffer;
     void (*drop)(vv_buffer *);
     bool failed;

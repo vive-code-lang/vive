@@ -52,6 +52,17 @@ fn visit_queue(v:ref<Visits>, ..Queues) -> added:word
   v.visit(..)?
   return state.len - before
 
+interface Directory
+  fn lookup(self:ref<Self>) -> store:ref<slots<Queue>>@self
+  fn label(self:ref<Self>) -> name:slice<u8>@self
+dynamic Source = Directory
+
+fn queue_label(source:ref<Source>) -> name:slice<u8>@source
+  store := source.lookup()?
+  name = source.label()?
+  on fail drop(name)
+  guard store.len > 0
+
 record Other items:Deque<owner>
 fn reserve(edit state:slots<Other>, count:word)
   slots.reserve state count ?
