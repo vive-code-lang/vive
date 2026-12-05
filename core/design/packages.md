@@ -967,6 +967,13 @@ resetting it until the callback returns. Catch exceptions inside the
 host callback. [Method signature](../tests/integration/packages/queue/lib.vive)
 · [Host implementation](../tests/integration/packages/queue/client.cc)
 
+If calls can finish out of order, keep the store in a `vive::slot_state`
+and lock it for each complete operation. Before unlocking to call
+external code, finish the operation and copy or pin the selected data
+in the caller. A callback may replace an entry as soon as the lock
+is released. Recheck the entry under the lock before publishing.
+An editable loan must end before you unlock.
+
 ### Link independent clients of a static archive
 
 Exports that share a handle type also share a disposer and an object
