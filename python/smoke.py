@@ -188,4 +188,9 @@ target_link_libraries(consumer PRIVATE Threads::Threads m)
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
-        exercise(Path(directory))
+        try:
+            exercise(Path(directory))
+        except subprocess.CalledProcessError as error:
+            if error.stderr:
+                print(error.stderr, file=sys.stderr)
+            raise

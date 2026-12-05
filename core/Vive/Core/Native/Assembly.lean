@@ -88,14 +88,16 @@ private def Emitter.assemblyVariant (e : Emitter) (v : Assembly.Variant) (i : Na
   if v.instructions.isEmpty then return ([], branch ["  return true;"])
   let body := e.instructions v
   let caps := v.features.filterMap fun
-    | .hwcap name _ ext => some (name,"+" ++ ext)
+    | .hwcap name _ ext => some (name,ext)
     | _ => none
   if caps.isEmpty && (cpu.isEmpty || v.clobbers.isEmpty) then return ([], branch body)
   let suffix := s!"_asm{i}"
-  let targets := if caps.isEmpty then cpu else (caps.map Prod.snd).eraseDups
-  let attr := "__attribute__((target(" ++ quoted (String.intercalate "," targets) ++ ")))"
-  let header := if caps.isEmpty then ["static inline " ++ attr ++ " " ++ e.signature suffix ++ " {"]
-    else ["#if " ++ missing (caps.map Prod.fst), attr, "#endif", "static inline " ++ e.signature suffix ++ " {"]
+  let attr := fun targets => "__attribute__((target(" ++ quoted (String.intercalate "," targets) ++ ")))"
+  let header := if caps.isEmpty then ["static inline " ++ attr cpu ++ " " ++ e.signature suffix ++ " {"]
+    else
+      let targets := (caps.map Prod.snd).eraseDups
+      ["#if " ++ missing (caps.map Prod.fst), "#ifdef __clang__", attr targets, "#else",
+       attr (targets.map ("+" ++ ·)), "#endif", "#endif", "static inline " ++ e.signature suffix ++ " {"]
   let leaf := [enabled] ++ header ++ body ++ ["}", "#endif"]
   let args := (if e.banked then ["banks"] else []) ++ (List.range e.argumentCount).map fun j => s!"a{j}"
   let call := e.toModule.symbol e.proc.decl.name ++ suffix ++ "(" ++ String.intercalate ", " args ++ ")"

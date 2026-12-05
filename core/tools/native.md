@@ -159,7 +159,8 @@ If the compiler already targets CRC, there is no runtime query.
 Otherwise, on little-endian Linux, the generated worker checks
 [`HWCAP_CRC32`](https://docs.kernel.org/arch/arm64/elf_hwcaps.html)
 through `getauxval` and caches the result. Only the instruction
-function enables `+crc`. The process can still run on a CPU without
+function enables CRC through `target("crc")` in Clang or
+`target("+crc")` in GCC. The process can still run on a CPU without
 CRC. On other operating systems the compiler macro decides. Use GCC
 or Clang's integrated assembler for the runtime-selected function.
 
