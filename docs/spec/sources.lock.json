@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "4aad7275544001c95379178d45ee8fb55936cb0a",
+  "reviewed_commit": "451d46c0ad0c398bc0ba864197867740fcfad92c",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed C++ method result types derived from checked slots, host FP policy and bound entry reconstruction."
+  "review_reason": "Reviewed native allocation declarations, grants, physical reload and exclusive loans through in-place partitions."
 }

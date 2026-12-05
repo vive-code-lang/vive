@@ -4,6 +4,18 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 415 / contract 428 — borrow a native allocation from its owner
+
+[VC-013](../../core/design/packages.md#borrow-a-native-allocation)
+adds an exclusive byte loan from a private allocation owner. The
+declaring module needs a separate region grant. It must keep the bytes
+initialized, live and exclusively available. Core checks both exit
+shapes, the field selection and the loan origin.
+
+[VC-005](../../core/spec/SPEC.md#vc-005) applies the exclusive loan
+to overlapping places, including reads through in-place partitions.
+If a read overlaps, end the loan first. Disjoint fields remain usable.
+
 ## Draft 414 / contract 427 — name a host method's result in C++
 
 [VC-013](../../core/tests/integration/open_interface/README.md#name-the-result-of-a-host-method)
@@ -7443,3 +7455,11 @@ Interface review at `b96f4cfce190976255982b1ae14b2b83c16c8d5a`: Reviewed substit
 Interface review at `ffbb06f3fadf456f4fcb7709a8406adf0080e859`: Reviewed host result custody, staged cleanup, C++ transfers and shared execution for a sole local bound worker
 
 Interface review at `4aad7275544001c95379178d45ee8fb55936cb0a`: Reviewed C++ method result types derived from checked slots, host FP policy and bound entry reconstruction.
+
+Interface review at `1ba984f16196a4c5b3ed408060abfd4d5b6a71bc`: Reviewed native allocation declarations, grants, physical reload and exclusive loans through in-place partitions.
+
+Interface review at `0ea808562988d99ee93a23cf9cb0347900b6b7f4`: Reviewed native allocation declarations, grants, physical reload and exclusive loans through in-place partitions.
+
+Interface review at `74c17c5ed4a10fd342cba9e2b9d8a53605952040`: Reviewed native allocation declarations, grants, physical reload and exclusive loans through in-place partitions.
+
+Interface review at `451d46c0ad0c398bc0ba864197867740fcfad92c`: Reviewed native allocation declarations, grants, physical reload and exclusive loans through in-place partitions.
