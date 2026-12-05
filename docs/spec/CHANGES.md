@@ -4,6 +4,21 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 391 / contract 404 — keep generated acquisitions in scope
+
+[`static expand`](../../surface/SYNTAX.md#build-a-record-that-owns-several-collections)
+inserts each row in the enclosing procedure scope under
+[S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001).
+`static for` keeps one scope per row. `AcquireAll` uses the enclosing
+scope so a later refusal releases earlier acquisitions in reverse order.
+Each expansion has the ordinary [VC-005](../../core/spec/SPEC.md#vc-005)
+ownership and [VC-006](../../core/spec/SPEC.md#vc-006) exit rules.
+
+A worker can [edit an open record](../../surface/SYNTAX.md#parameter-access-and-writeback)
+in place when the checked frame reserves its field slots during the edit.
+Both exits preserve the same field values as explicit unpack and pack.
+Existing sources and caller signatures need no changes.
+
 ## Draft 390 / contract 403 — copy borrowed ranges and edit residents in place
 
 The [vector library](../../core/std/owned-vector.md#copy-a-typed-slice)
@@ -7029,3 +7044,5 @@ Interface review at `524c2d4798c3d834e0e20550e0909cdc3be1a6dc`: Reviewed checked
 Interface review at `d1d55829022eedd14c2338bde79ab5364eff7ec1`: Reviewed typed zero construction in the object renderer. Moves still transfer the original slot, including its banks. The object and transfer proofs use the same renderer as the worker.
 
 Interface review at `88e5d95c5f3de046850300b8fbecb5db7294339c`: Reviewed private scalar reconstruction and the ordered final writes visible to a caller. The checked view renderer retains its original source and destination expressions.
+
+Interface review at `b2f54fdc6dfac27c0b2ccdc293cfb32714cd486e`: Reviewed enclosing-scope expansion, owner cleanup and checked occupancy during a record edit. A local reused after packing retains separate storage.
