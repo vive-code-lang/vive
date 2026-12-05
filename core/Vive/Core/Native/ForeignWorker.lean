@@ -22,9 +22,17 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
     if indirect then Foreign.methodParam (s.ty,s.methodMode)
     else if Foreign.editsInput e.proc.decl s then .objectEdit s.ty
     else Foreign.param s (Foreign.recordOutput? records e.proc.decl s)
-  let stores := if indirect then args.filter (fun (s,_) => Foreign.isStore s.ty) else []
+  let stores := if indirect then args.filter (fun (s,_) => Foreign.isStore s.ty && s.methodMode == .edit) else []
   let loan := fun i => arg i ++ "_loan"
   let loans := stores.map fun (s,i) => "  " ++ HostABI.stateLoan s.ty ++ " " ++ loan i ++ " = {" ++ arg i ++ ", NULL};"
+  -- The method owns every input transfer even on refusal or a nested
+  -- fault. Only edited stores participate in reentry and fault cleanup.
+  let taken := fun i => arg i ++ "_take"
+  let transfers := if !indirect then [] else args.filterMap fun (s,i) =>
+    if !Foreign.takesStore s then none else
+    let address := if e.valueInputs.contains i then "&" ++ arg i else arg i
+    some ("  struct " ++ HostABI.transferName s.ty ++ " " ++ taken i ++
+      " = {" ++ address ++ ", " ++ e.layout.dropName s.ty ++ "};")
   let failed := fun i => s!"({loan i}.bound && {loan i}.bound->failed)"
   -- A nested fault settled its stores. Settle the remaining actuals before
   -- reporting the fault, even if the provider returned ordinary success.
@@ -52,6 +60,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       | .objectOut (.slice _) => ["&" ++ out i,"&" ++ out i ++ "_len"]
       -- Empty byte-backed windows need not have an aligned base.
       | .objectView t => [s!"{len} ? ({objectName t} *){data} : NULL",len]
+      | .storeIn _ => [taken i]
       | .objectEdit t => [if Foreign.isStore t then "&" ++ loan i else arg i]
       | _ => [if !s.live then "&" ++ out i else if e.valueInputs.contains i then arg i else "*" ++ arg i]
   -- Admit every handle before publishing any result. Its resident layout
@@ -70,7 +79,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   return cb.definition ++ prototype ++ " {\n" ++ String.intercalate "\n"
     (["  /* Trusted ABI, exit occupancy and nounwind; no foreign semantics are proved. */"] ++ temps ++
      (if e.fpEnvironment then ["  vv_ieee_control " ++ stem ++ "env = vv_ieee_save();"] else []) ++
-     cb.setup ++ loans ++ ["  bool " ++ status ++ " = " ++ callee ++ "(" ++ String.intercalate ", " actuals ++ ");"] ++
+     cb.setup ++ loans ++ transfers ++ ["  bool " ++ status ++ " = " ++ callee ++ "(" ++ String.intercalate ", " actuals ++ ");"] ++
      (if e.fpEnvironment then ["  vv_ieee_restore(" ++ stem ++ "env);"] else []) ++
      cb.fault ++ fault ++ ["  if (" ++ status ++ ") {"] ++ admit ++ copies true ++ ["  } else {"] ++
      copies false ++ ["  }", "  return " ++ status ++ ";", "}"])

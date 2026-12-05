@@ -12,10 +12,10 @@ import Vive.Compiler.Package.ABI
 namespace Vive.Compiler.Package
 open Core
 
-/-- An indirect call that lends an opaque handle has a package-local
+/-- An indirect call exchanging a handle has a package-local
     adapter. Other providers can remain in the caller's translation unit. -/
 def suppliedLeaf (d : Proc) : Option NativeLeaf :=
-  if (Foreign.lentStores d).isEmpty then d.nativeLeaf else none
+  if (Foreign.hostStores d).isEmpty then d.nativeLeaf else none
 
 structure Assignment where
   name : String
@@ -23,14 +23,14 @@ structure Assignment where
   symbol : String
   providers : List String
   materialized : Bool
-  lent : List Ty
+  handles : List Ty
 
 def Assignment.ofDecl (records : List Record) (providers : Std.HashMap String (List String))
     (inst : ProcInstance) (original q : CheckedProc) : Assignment :=
   let name := q.decl.name
   let selected := (providers.getD name []).mergeSort
   let symbol := workerSymbol records original inst (if inst.types.isEmpty then [] else selected)
-  ⟨name,inst,symbol,selected,(suppliedLeaf q.decl).isNone,Foreign.lentStores q.decl⟩
+  ⟨name,inst,symbol,selected,(suppliedLeaf q.decl).isNone,Foreign.hostStores q.decl⟩
 
 structure WorkerOrigins where
   records : List Record
@@ -60,7 +60,7 @@ structure WorkerIndex where
   concrete : Std.HashMap String String := {}
   definitions : List String := []
   published : List String := []
-  lent : List Ty := []
+  handles : List Ty := []
 
 def WorkerIndex.add (archive : Std.HashSet String) (index : WorkerIndex) (a : Assignment) : WorkerIndex :=
   { names := index.names.insert a.name a.symbol
@@ -68,8 +68,8 @@ def WorkerIndex.add (archive : Std.HashSet String) (index : WorkerIndex) (a : As
     bindings := if a.providers.isEmpty then index.bindings else index.bindings.insert a.symbol a.providers
     concrete := if a.instance_.types.isEmpty then index.concrete.insert a.instance_.name a.symbol else index.concrete
     definitions := if a.materialized then a.symbol :: index.definitions else index.definitions
-    lent := a.lent ++ index.lent
-    published := if a.materialized && (archive.contains a.instance_.name || !a.lent.isEmpty) then
+    handles := a.handles ++ index.handles
+    published := if a.materialized && (archive.contains a.instance_.name || !a.handles.isEmpty) then
       a.symbol :: index.published else index.published }
 
 def WorkerIndex.build (g : Checked) (resolve : CheckedProc → Option Assignment) (archive : Std.HashSet String) :=

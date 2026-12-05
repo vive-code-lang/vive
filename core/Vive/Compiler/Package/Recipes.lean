@@ -159,7 +159,7 @@ def buildWorker (layout : Placement) (options : RecipeOptions) (member : String)
   let direct := if options.optimize then layout.sourceLinks options.separate member contacts else (none,[])
   let recipe := {
     symbol := member, roots := [(member,member)], host := false, freshBanks := layout.convention.fresh member
-    stateTypes := Foreign.lentStores layout.workers.byName[member]!.decl
+    stateTypes := Foreign.hostStores layout.workers.byName[member]!.decl
     boundEntries := layout.framesFor member
     directEntry? := direct.1
     directCalls := direct.2
@@ -239,7 +239,7 @@ def headerResidents (edits : List (String × ResidentCall)) (names : List String
 def headerStores (root : Proc) (bodies : List Body) : List Ty :=
   let states := storeTypes root
   if bodies.isEmpty then states
-  else (states ++ bodies.flatMap (fun b => Foreign.lentStores b.decl)).eraseDups
+  else (states ++ bodies.flatMap (fun b => Foreign.hostStores b.decl)).eraseDups
 
 def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export) : Result (Recipe × UnitReads) := do
   let root := layout.workers.exportRoot entry

@@ -1,0 +1,56 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CLayout.Types
+import Vive.Core.IR.Object
+
+/-! Host entries and method tables use the same C handles and C++ owners. -/
+namespace Vive.Core.Native.HostABI
+
+def cppSpans := "#if defined(VIVE_CPP_SPANS) && defined(__cplusplus) && __cplusplus >= 202002L"
+
+def wrappedDeclarations (aliases : List String) : String :=
+  cppSpans ++ "\n" ++
+   "extern \"C++\" {\n#include \"vive_borrowed.h\"\n" ++ String.intercalate "\n" aliases ++ "\n}\n#endif"
+
+def isState (ty : Ty) := Foreign.isStore ty.referent
+
+private def stateName (ty : Ty) :=
+  if ty.referent matches .buf _ then "vv_buffer" else "vv_slot"
+
+def stateCarrier (ty : Ty) := stateName ty ++ "_state"
+def stateLoan (ty : Ty) := stateName ty ++ "_loan"
+
+/-- Only unrestricted C objects may be edited through a host span.
+    All other buffer residents stay behind the typed storage handle. -/
+def exposedElement (records : List Record) (elem : Ty) : Bool :=
+  (ObjectShape.ofType records elem).toOption.any ObjectShape.plain
+
+def bufferLabel (elem : Ty) := Naming.exposed (Naming.typeLabel elem)
+
+def bufferOwner (elem : Ty) (visible : Bool) :=
+  if visible then s!"::vive::buffer<{objectName elem}>" else "vv_buf_" ++ bufferLabel elem
+
+def opaqueAlias (elem : Ty) : String :=
+  let tag := bufferLabel elem
+  s!"using vv_buf_{tag} = ::vive::opaque_buffer<struct vv_resident_{tag}>;"
+
+def transferName (ty : Ty) : String :=
+  let elem := match ty with | .buf e | .slots e => e | t => t
+  stateName ty ++ "_take_" ++ bufferLabel elem
+
+/-- The C carrier has a distinct type per store. The C++ adapter can
+    therefore admit only the owner with the matching element access. -/
+def transferDeclaration (records : List Record) (ty : Ty) : String :=
+  let name := transferName ty
+  let (base,decl,owner) : String × List String × String := match ty with
+    | .buf e =>
+      let visible := exposedElement records e
+      let aliases := if visible then [] else ["#ifdef __cplusplus",opaqueAlias e,"#endif"]
+      ("vv_buffer",aliases,bufferOwner e visible)
+    | _ => ("vv_slots",[],"::vive::slot_state")
+  let guard_ := "VV_DEFINED_" ++ name
+  String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_, "#include \"vive_core.h\""] ++
+    [wrappedDeclarations []] ++ decl ++ ["struct " ++ name ++ " {",
+      "  " ++ base ++ " *store;", "  void (*drop)(" ++ base ++ " *);",
+      "#ifdef __cplusplus","  using owner_type = " ++ owner ++ ";","#endif","};","#endif"]
+
+end Vive.Core.Native.HostABI

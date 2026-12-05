@@ -14,6 +14,7 @@ def rustType : Ty → String
 private def rustInterface (t : Ty) (methods : List (String × MethodSlots)) : String :=
   let name := objectName t
   let table := name ++ "_vtable"
+  let transfer := "vv_transfer_" ++ name
   let fields := methods.map fun (member,slots) =>
     let args := slots.flatMap fun slot => match Foreign.methodParam slot with
       | .readBytes => ["*const u8","usize"]
@@ -24,12 +25,17 @@ private def rustInterface (t : Ty) (methods : List (String × MethodSlots)) : St
       | .objectOut (.slice e) => ["*mut *const " ++ rustType e,"*mut usize"]
       | .objectOut (.ref e) => ["*mut *const " ++ if HostABI.isState e then "core::ffi::c_void" else rustType e]
       | .objectView e => ["*mut " ++ rustType e,"usize"]
+      | .storeIn _ => [transfer]
       | .objectEdit t => ["*mut " ++ if Foreign.isStore t then "core::ffi::c_void" else rustType t]
       | .objectOut _ | .wordOut => ["*mut " ++ rustType slot.1]
       | _ => [rustType slot.1]
     let params := String.intercalate ", " ("*const core::ffi::c_void" :: args)
     "pub call_" ++ member ++ ": unsafe extern \"C\" fn(" ++ params ++ ") -> bool,"
-  "#[repr(C)] pub struct " ++ table ++ " { " ++ String.intercalate " " fields ++ " }\n" ++
+  let carrier := if methods.any (fun (_,slots) => slots.any (fun s => s.2 == .input && Foreign.isStore s.1)) then
+      "#[repr(C)] pub struct " ++ transfer ++
+        " { pub store: *mut core::ffi::c_void, pub drop: unsafe extern \"C\" fn(*mut core::ffi::c_void) }\n"
+    else ""
+  carrier ++ "#[repr(C)] pub struct " ++ table ++ " { " ++ String.intercalate " " fields ++ " }\n" ++
   "#[repr(C)] pub struct " ++ name ++ " { pub state: *const core::ffi::c_void, pub vtable: *const " ++ table ++ " }"
 
 private def rustDeclaration (p : Checked) (t : Ty) : Result String := do
@@ -93,7 +99,13 @@ def inputChecks (p : Checked) (s : Slot) (i : Nat) (failure : String) : Result (
 
 private def aggregates (p : Checked) (roots : List Ty) : Result (List Ty) := do
   if roots.isEmpty then return []
-  return (← reachableTypes p roots).filter fun t => t matches .array .. | .named ..
+  -- Disposer generation needs every resident layout. A public header
+  -- describes only the elements a recipient may access through a span.
+  let visible : Ty → Result (List Ty) := fun t => match t with
+    | .buf e => .ok (if HostABI.exposedElement p.records e then [e] else [])
+    | .slots _ => .ok []
+    | _ => typeDependencies p t
+  return (← Analysis.Postorder.ofRoots roots visible).1.filter fun t => t matches .array .. | .named ..
 
 def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat)) :
     Result (List String × List String) := do

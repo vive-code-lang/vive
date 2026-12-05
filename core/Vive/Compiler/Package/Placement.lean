@@ -151,12 +151,12 @@ def describe (workers : Workers) (editors : Std.HashMap String ResidentCall) (fl
   let n := q.decl.name
   let inst := workers.index.instances[n]?
   let deps := dependencies editors
-  let lent := Foreign.lentStores q.decl
+  let handles := Foreign.hostStores q.decl
   { source := inst.map (·.name), concrete := inst.any (·.types.isEmpty)
     generatedTypes := if inst.isSome then [] else q.decl.args.map (·.ty)
     providers := workers.index.bindings.getD n []
     privateWorker := q.decl.isPrivate, materialized := (suppliedLeaf q.decl).isNone
-    stateTypes := storeTypes q.decl ++ lent
+    stateTypes := storeTypes q.decl ++ handles
     changesStore := (Body.pack q).linksStore false editors
     scalarLeaf := scalarLeaf workers.graph deps q, price := importPrice q
     carriesBanks := (flags.getD n 0).testBit 0, saves := hostOnly && saves closed q, calls := deps q }
@@ -210,7 +210,7 @@ def divideHosts (workers : Workers) (deps : CheckedProc → List String) (c : Co
     (exports : List Export) :=
   let state := fun (n : String) => storeTypes workers.byName[n]!.decl
   let states := (exports.filter (·.host)).flatMap fun e => state (workers.exportRoot e)
-  let counts := hostCounts (workers.index.lent ++ states)
+  let counts := hostCounts (workers.index.handles ++ states)
   exports.partition fun e =>
     let n := workers.exportRoot e
     e.host && (scalarLeaf workers.graph deps workers.byName[n]! ||

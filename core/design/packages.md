@@ -1019,6 +1019,57 @@ forgetting all their contents. For a move-only field, use
 [`Option<T>`](../std/option.vive) inside Vive. A snapshot's private
 layout is compiled into the caller. Rebuild the caller if it changes.
 
+### Transfer a store to a host method
+
+Use `take` when a buffer made in Vive must outlive the call. End
+any loans of the buffer first. The host can keep the allocation
+without copying its elements or supplying an owner up front.
+
+```vive
+interface ImagePublisher
+  type Pixel
+  fn publish(self:ref<Self>, take data:buffer<Pixel>)
+dynamic ImagePort = ImagePublisher<u32>
+
+private fn make_frame(count:word) -> pixels:buffer<u32>
+  black := u32(0)
+  buffer.repeat pixels count black ?
+
+fn send(port:ref<ImagePort>, count:word)
+  port.publish(make_frame(count)?)?
+```
+
+The inner call must succeed before `publish` runs. If you already
+hold the buffer in a local, pass `port.publish(move pixels)?`.
+With `VIVE_CPP_SPANS`, let the C++ receiver accept the owner by value.
+
+```cpp
+struct Album {
+    vive::buffer<uint32_t>& image;
+
+    bool publish(vive::buffer<uint32_t> data) const noexcept {
+        if (data.empty()) return false;
+        image = std::move(data);
+        return true;
+    }
+};
+vive::buffer<uint32_t> image;
+Album album{image};
+auto port = vive::borrowed::callback<vv_obj_ImagePort, &Album::publish>(album);
+```
+
+Here a refusal destroys `data` and leaves `image` alone. Once the
+method is entered, Vive gives up the input on both exits. Moving it
+into the host and then returning `false` keeps it in the host. A
+failure before the call leaves a named argument with the caller.
+
+Use the generated opaque owner for a private or restricted buffer
+element. A slot store transfers as `vive::slot_state`. The transferred
+owner can enter another export of the same package. Keep the library
+loaded through its last disposal. The [queue client](../tests/integration/packages/queue/client.cc)
+calls an export from inside `publish` and checks that the returned
+slice still points at the original allocation.
+
 ### Reenter a store from a host method
 
 An open method can [lend a store, buffer or slice](../tests/integration/open_interface/README.md#borrow-from-the-receiver)

@@ -31,6 +31,7 @@ forward = "vive_forward"
 put = "vive_put"
 grow = "vive_grow_image"
 read_pixels = "vive_read_pixels"
+publish_image = "vive_publish_image"
 save_image = "vive_save_image"
 recolor = "vive_recolor"
 project = "vive_project"
@@ -38,7 +39,7 @@ image_capacity = "vive_image_capacity"
 
 [native]
 split_headers = true
-trust = ["queue@1/lib.vive"]
+trust = ["queue@1/lib.vive", "queue@1/image.vive"]
 inline = ["vive_run_actions", "vive_deadline", "vive_get_mark", "vive_copy_byte", "vive_queue_capacity", "vive_queue_label", "vive_visit_queue", "vive_paint_rows", "vive_project", "vive_image_capacity", "vive_recolor", "vive_read_pixels", "vive_length_if", "vive_take_note"]
 local = ["lib.vive#queue_length"]
 call_sites = ["vive_append_pair", "vive_copy_byte"]

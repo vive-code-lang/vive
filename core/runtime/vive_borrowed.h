@@ -132,6 +132,27 @@ struct handle_access {
   template<class T> static auto address(const opaque_buffer<T>& x) noexcept { return x.owner_.get(); }
 };
 
+// Inputs consumed on both exits carry the declaring package's disposer.
+template<class Owner> struct take_parameter {
+  static constexpr size_t width = 1;
+  static auto address(Owner& out) noexcept {
+    if constexpr (std::is_same_v<Owner, slot_state>) return out.get();
+    else return handle_access::address(out);
+  }
+  template<size_t I> static Owner read(auto& args) noexcept {
+    auto transfer = std::get<I>(args);
+    static_assert(std::is_same_v<Owner, typename decltype(transfer)::owner_type>,
+                  "host method and Vive owner types differ");
+    Owner out;
+    *address(out) = {std::exchange(*transfer.store, {}), transfer.drop, false};
+    return out;
+  }
+};
+
+template<class T> struct parameter<buffer<T>> : take_parameter<buffer<T>> {};
+template<class T> struct parameter<opaque_buffer<T>> : take_parameter<opaque_buffer<T>> {};
+template<> struct parameter<slot_state> : take_parameter<slot_state> {};
+
 template<class H> concept wrapped =
     std::is_lvalue_reference_v<H> && requires(H h) { handle_access::address(h); };
 

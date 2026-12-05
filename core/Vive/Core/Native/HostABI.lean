@@ -83,7 +83,7 @@ private def Input.parameter (layout : Layout) (hidden : Std.HashSet Ty) : Input 
   | .object i (.view w e) => .range ((if w then "" else "const ") ++ layout.ctype e) i
   | .object i (.slice e) => .range ("const " ++ layout.ctype e) i
   | .object i ty =>
-    if isState ty then stateParameter layout hidden ty i else .single (layout.ctype ty ++ " ") s!"x{i}"
+    if isState ty then stateParameter hidden ty i else .single (layout.ctype ty ++ " ") s!"x{i}"
   | .span i => .range "const uint64_t" i
   | .bytes i w => .range (if w then "uint8_t" else "const uint8_t") i true
 

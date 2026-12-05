@@ -95,8 +95,9 @@ returns `false` and leaves fresh outputs untouched.
 
 Arguments passed by value are input-only. An editable byte view lends
 writable storage for the call. A method can [lend from its
-receiver](#borrow-from-the-receiver) on success. It cannot transfer
-ownership.
+receiver](#borrow-from-the-receiver) on success. To keep storage made
+inside Vive, use a [taking parameter](../../../design/packages.md#transfer-a-store-to-a-host-method)
+on a host-supplied table. The host owns the storage on both exits.
 
 In [`Decode.accumulate`](decoder.vive), `edit total:Counter` lends a
 record and `edit rows:mutview<Counter>` lends an array. The method

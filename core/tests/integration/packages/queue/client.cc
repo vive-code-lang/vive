@@ -315,14 +315,22 @@ static void check_image() {
     }
 
     vive::slot_state store;
-    assert(v::vive_save_image(store.get(), image) && image.size() == 0);
+    struct Album {
+        vv_slot_state *store;
+        bool publish(vive::buffer<uint32_t> data) const noexcept {
+            return v::vive_save_image(store, data);
+        }
+    } album{store.get()};
+    const auto port = v::callback<vv_obj_ImagePort, &Album::publish>(album);
+    assert(v::vive_publish_image(&port, image) && image.empty());
     uint32_t previous;
     assert(vive_recolor(store.get(), 0, 61, &previous) && previous == 0);
     assert(!vive_recolor(store.get(), 3, 5, &previous) && previous == 0);
     assert(vive_recolor(store.get(), 0, 7, &previous) && previous == 61);
     assert(!v::vive_save_image(store.get(), pixels));
     assert(std::as_const(pixels)[0] == 19);
-    pixels.reset();
+    // The occupied album refuses the second image. Its owner dies in publish.
+    assert(!v::vive_publish_image(&port, pixels) && pixels.empty());
 
     v::slice<uint32_t> part;
     auto handle = std::as_const(store).get();

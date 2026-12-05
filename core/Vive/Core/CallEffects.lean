@@ -159,7 +159,7 @@ def Instr.nonblockingEffect? : Instr → Option (String × Nat)
 abbrev CallPolicy.nativeInput (native : Std.HashSet String) (t : Ty) := CallPolicy.Storage.uses native.contains t
 
 def Proc.lendsStore (d : Proc) : Bool :=
-  (d.nativeLeaf matches some (.indirect _)) && d.args.any (fun s => Foreign.isStore s.ty)
+  (d.nativeLeaf matches some (.indirect _)) && d.args.any (fun s => Foreign.isStore s.ty && s.methodMode == .edit)
 
 /-- Import and reentry boundaries share the same fault policy in typing and lowering. -/
 def Proc.nativeFault (d : Proc) : Bool :=

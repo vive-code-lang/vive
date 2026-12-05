@@ -1,6 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.CLayout.Types
-import Vive.Core.IR.Object
 import Vive.Core.Native.HostABI.Adapters
 
 /-! A checked package owns one disposer per storage type. A shared
@@ -10,27 +8,15 @@ namespace Vive.Core.Native.HostABI
 def stateSlots (d : Proc) :=
   d.args.zipIdx.filter fun (s,_) => s.live && isState s.ty
 
-/-- Only unrestricted C objects may be edited through a host span.
-    All other buffer residents stay behind the typed storage handle. -/
-def exposedElement (records : List Record) (elem : Ty) : Bool :=
-  (ObjectShape.ofType records elem).toOption.any ObjectShape.plain
-
-private def bufferLabel (elem : Ty) := Naming.exposed (Naming.typeLabel elem)
-
 def opaqueDeclarations (elements : List Ty) : List String :=
-  if elements.isEmpty then [] else
-  let aliases := elements.map fun e =>
-    let tag := bufferLabel e
-    s!"using vv_buf_{tag} = ::vive::opaque_buffer<struct vv_resident_{tag}>;"
-  [wrappedDeclarations aliases]
+  if elements.isEmpty then [] else [wrappedDeclarations (elements.map opaqueAlias)]
 
-def stateParameter (l : Layout) (hidden : Std.HashSet Ty) (ty : Ty) (i : Nat) : Parameter :=
+def stateParameter (hidden : Std.HashSet Ty) (ty : Ty) (i : Nat) : Parameter :=
   let cv := if ty matches .ref _ then "const " else ""
   let c := cv ++ stateCarrier ty ++ " *"
   match ty.referent with
   | .buf elem =>
-    let owner := if hidden.contains (.buf elem) then "vv_buf_" ++ bufferLabel elem
-      else s!"::vive::buffer<{l.ctype elem}>"
+    let owner := bufferOwner elem (!hidden.contains (.buf elem))
     .wrapped c (cv ++ owner) s!"x{i}"
   | _ => .pointer c s!"x{i}"
 

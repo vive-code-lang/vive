@@ -123,8 +123,9 @@ theorem accessible (input : Separate p.records) (layouts : Inline.Layouts p.reco
     | array | ref => exact ih _ List.mem_cons_self
     | field row mem => exact ih _ (stored row mem)
     | method row m slot layout =>
-      unfold methodLayout? at layout
-      split at layout <;> cases layout
+      have selected {skip : Bool} {t u : Ty} (h : (if skip then none else some t) = some u) : t = u := by
+        cases skip <;> simp_all
+      cases selected layout
       exact boundary input layouts (checked_ _ (List.mem_of_find?_eq_some row) _ m _ slot)
 
 end ViveProofs.Cost.NativeLayout

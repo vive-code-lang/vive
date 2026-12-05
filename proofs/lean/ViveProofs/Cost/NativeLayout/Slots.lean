@@ -19,7 +19,7 @@ def referent : Ty → Ty
 def Object (rs : List Record) (t : Ty) := (ObjectShape.ofType rs t).isOk
 
 def StoreHandle (t : Ty) (mode : MethodMode) :=
-  (mode = .edit ∧ ∃ e, t = .slots e ∨ t = .buf e) ∨
+  (mode ≠ .output ∧ ∃ e, t = .slots e ∨ t = .buf e) ∨
   (mode = .output ∧ ∃ e, t = .ref (.slots e) ∨ t = .ref (.buf e))
 
 private theorem shared_store (loan : (Foreign.receiverStore? (ty,mode)).isSome) : StoreHandle ty mode := by
@@ -50,10 +50,10 @@ theorem admitted (ok : Check.methodSlot p rs member ty mode = .ok u) :
   · obtain ⟨_,_,ok⟩ := bind_ok ok
     split at ok <;> try contradiction
     refine .inl ⟨?_,by assumption⟩
-    rcases Bool.or_eq_true_iff.mp store with edit | loan
-    · obtain ⟨edit,slots⟩ := Bool.and_eq_true_iff.mp edit
-      have modeEq : mode = .edit := by cases mode <;> first | contradiction | rfl
-      cases ty <;> first | contradiction | exact .inl ⟨modeEq,_,.inl rfl⟩ | exact .inl ⟨modeEq,_,.inr rfl⟩
+    rcases Bool.or_eq_true_iff.mp store with input | loan
+    · obtain ⟨input,slots⟩ := Bool.and_eq_true_iff.mp input
+      have live : mode ≠ .output := by rintro rfl; contradiction
+      cases ty <;> first | contradiction | exact .inl ⟨live,_,.inl rfl⟩ | exact .inl ⟨live,_,.inr rfl⟩
     · exact shared_store loan
   apply Or.inr
   rcases branch ok with ⟨rows,_⟩|ok
@@ -68,6 +68,26 @@ theorem admitted (ok : Check.methodSlot p rs member ty mode = .ok u) :
     unfold Object; rw [h]; rfl
   simp only [bytes,handle,Bool.false_eq_true,if_false] at ok
   repeat' first | exact shape (by assumption) | obtain ⟨_,_,ok⟩ := bind_ok ok | contradiction | split at ok
+
+/-- An open method takes a live store. Its caller records a vacant
+    actual on both success and refusal. -/
+theorem taken_store (ok : Foreign.checkProfile d rs = .ok ())
+    (table : d.nativeLeaf = some (.indirect member)) (borrows : d.foreignMode.borrowsBytes)
+    (arg : s ∈ d.args.drop 1) (taken : Foreign.takesStore s) (outcome : Bool) :
+    s.live = true ∧ d.liveOnExit outcome s = false ∧ Typing.capture g d args i s outcome = some .vacant := by
+  have ordinary : (d.foreignMode == .transport) = false := by
+    cases h : d.foreignMode <;> first | rfl | simp [h,ForeignMode.borrowsBytes] at borrows
+  simp only [Foreign.checkProfile,borrows,ordinary,table,Bool.not_true,Bool.and_false,
+    Bool.false_eq_true,↓reduceIte,pure_bind] at ok
+  split at ok <;> try contradiction
+  have checked_ := Check.forM_ok ok arg
+  simp only [Foreign.checkScopedParam,table,taken,Bool.true_and,↓reduceIte] at checked_
+  split at checked_ <;> try contradiction
+  rename_i consumed
+  simp only [Foreign.consumed,Bool.and_eq_true,Bool.not_eq_true'] at consumed
+  obtain ⟨⟨live,yes⟩,no⟩ := consumed
+  have vacant : d.liveOnExit outcome s = false := by cases outcome <;> assumption
+  exact ⟨live,vacant,by simp [Typing.capture,vacant]⟩
 
 theorem declared (decl : Check.checkDeclarations p locals mode = .ok rs) : Interfaces rs := by
   obtain ⟨ordered,_,rest⟩ := bind_ok decl

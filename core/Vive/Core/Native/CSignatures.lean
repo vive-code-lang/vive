@@ -1,7 +1,6 @@
 import Vive.Identifier
 import Vive.Identifier.Fresh
-import Vive.Core.Foreign.Parameters
-import Vive.Core.CLayout.Types
+import Vive.Core.Native.HostABI.Carriers
 
 /-! C parameter lists and declarations shared by native workers and host wrappers. -/
 namespace Vive.Core.Native
@@ -22,14 +21,6 @@ private def recordTag (symbol : String) (position : Nat) : String :=
 def foreignField (name : String) (index : Nat) : String :=
   if Identifier.valid name then "out_" ++ name else "out" ++ toString index
 
-def HostABI.isState (ty : Ty) := Foreign.isStore ty.referent
-
-private def stateName (ty : Ty) :=
-  if ty.referent matches .buf _ then "vv_buffer" else "vv_slot"
-
-def HostABI.stateCarrier (ty : Ty) := stateName ty ++ "_state"
-def HostABI.stateLoan (ty : Ty) := stateName ty ++ "_loan"
-
 def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position : Nat := 0) : String :=
   match param with
   | .wordIn | .wordOut => "uint64_t"
@@ -39,6 +30,7 @@ def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position 
     let elem := if HostABI.isState t then "struct " ++ HostABI.stateCarrier t else objectName t
     "const " ++ elem ++ " *"
   | .objectView t | .objectIn t | .objectOut t | .objectRef t | .objectSlice t => objectName t
+  | .storeIn t => "struct " ++ HostABI.transferName t
   | .bufferIn | .bufferOut => "vv_buffer"
   | .readBytes => "vv_bytes"
   | .writeBytes => "vv_mutbytes"
@@ -49,7 +41,7 @@ def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position 
 def foreignArguments (p : Foreign.Param) (symbol := "") (i := 0) : List String :=
   let ty := foreignObjectType p symbol i
   match p with
-  | .wordIn | .objectIn _ | .bufferIn => [ty]
+  | .wordIn | .objectIn _ | .bufferIn | .storeIn _ => [ty]
   | .objectRef _ => ["const " ++ ty ++ " *"]
   | .objectView _ => [ty ++ " *", "size_t"]
   | .objectSlice _ => ["const " ++ ty ++ " *", "size_t"]
@@ -98,7 +90,8 @@ def interfaceDeclaration (records : List Record) (name : String) (methods : List
   -- diagnose conflicting typedefs instead of silently reusing the first.
   let guard_ := interfaceKey name methods
   let forward := (methods.flatMap fun (_, slots) => slots.filterMap fun slot =>
-    if Foreign.isStore slot.1 then some ("struct " ++ HostABI.stateLoan slot.1 ++ ";")
+    if slot.2 == .input && Foreign.isStore slot.1 then some (HostABI.transferDeclaration records slot.1)
+    else if Foreign.isStore slot.1 then some ("struct " ++ HostABI.stateLoan slot.1 ++ ";")
     else if slot.1 == .slice .bytes then some "struct vv_bytes;"
     else if Foreign.sharedInterface records slot.1 then
       let elem := match slot.1 with | .ref t | .slice t => t | t => t
@@ -162,6 +155,7 @@ def parameterWord : Foreign.Param → String
   | .wordIn => "w" | .wordOut => "W" | .bufferIn => "b" | .bufferOut => "B"
   | .readBytes => "s" | .writeBytes => "S"
   | .recordOut fields => "R" ++ Identifier.sequence fields
+  | .storeIn t => "t" ++ Naming.typeLabel t
   | .objectEdit t => "e" ++ Naming.typeLabel t
   | .objectIn t => "i" ++ Naming.typeLabel t
   | .objectOut t => "o" ++ Naming.typeLabel t

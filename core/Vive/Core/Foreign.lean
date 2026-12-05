@@ -72,8 +72,15 @@ private def transportShape (d : Proc) : Bool := Id.run do
   | [name] => return first == .var name
   | _ => return false
 
+/-- A host that takes storage assumes custody independently of its result. -/
+def consumed (d : Proc) (s : Slot) :=
+  s.live && !d.liveOnExit true s && !d.liveOnExit false s
+
 def checkScopedParam (d : Proc) (records : List Record) (s : Slot) : Result Unit := do
-  if (d.nativeLeaf matches some (.indirect _)) && (receiverLoan? (s.ty,s.methodMode)).isSome then
+  if (d.nativeLeaf matches some (.indirect _)) && takesStore s then
+    unless consumed d s do
+      throw s!"'{s.name}': use take to transfer storage on both exits or edit to lend it"
+  else if (d.nativeLeaf matches some (.indirect _)) && (receiverLoan? (s.ty,s.methodMode)).isSome then
     unless d.isFreshSuccessResult s && s.exactRoot? == d.args.head?.map (·.name) do
       throw s!"'{s.name}': an open loan result must borrow the receiver on success only"
   else
@@ -108,8 +115,7 @@ def checkProfile (d : Proc) (records : List Record) : Result Unit := do
     if d.args.any (·.ty.isByteView) then throw "foreign byte views require noescape"
     throw "foreign leaves must be non-generic declarations of words or owned word buffers without a body"
 
-/-- A direct descriptor crosses the ABI by transfer. An open method
-    instead edits the original store through a retained loan. -/
+/-- A direct provider transfers a whole descriptor only on success. -/
 def checkTransfers (d : Proc) : Result Unit := do
   unless d.args.all (transfersOnSuccess d) do
     let kind := if d.foreignMode == .transport then "transported buffer" else "foreign word buffer"
@@ -189,7 +195,8 @@ def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) 
         d.liveOnExit true self && d.liveOnExit false self &&
         r.vtable.lookup member == some (args.map fun s => (s.ty,s.methodMode)) do
       throw s!"provider does not match interface slot '{n}.{member}'"
-    if !(lentStores d).isEmpty && args.any (fun s => !s.live && d.liveOnExit false s) then
+    if args.any (fun s => (receiverStore? (s.ty, s.methodMode)).isSome) &&
+        args.any (fun s => !s.live && d.liveOnExit false s) then
       throw "a method lending a store must be able to refuse without publishing results"
     return
   checkTransfers d

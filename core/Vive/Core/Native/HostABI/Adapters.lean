@@ -3,12 +3,6 @@ import Vive.Core.Native.CSignatures
 
 namespace Vive.Core.Native.HostABI
 
-private def cppSpans := "#if defined(VIVE_CPP_SPANS) && defined(__cplusplus) && __cplusplus >= 202002L"
-
-def wrappedDeclarations (aliases : List String) : String :=
-  cppSpans ++ "\n" ++
-   "extern \"C++\" {\n#include \"vive_borrowed.h\"\n" ++ String.intercalate "\n" aliases ++ "\n}\n#endif"
-
 /-- If no parameter changes representation, import the entry itself.
     Direct calls redirected by the inline header need the local name too. -/
 def borrowedName (symbol : String) (embedded : Bool) :=

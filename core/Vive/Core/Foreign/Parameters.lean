@@ -23,7 +23,7 @@ inductive Param where
   | objectRef (ty : Ty) | objectSlice (ty : Ty)
   | recordOut (fields : List String)
   | callback (slots : List (Ty × Bool))
-  | objectEdit (ty : Ty) | objectView (ty : Ty)
+  | objectEdit (ty : Ty) | objectView (ty : Ty) | storeIn (ty : Ty)
   deriving BEq, Repr
 
 def Param.objectType? : Param → Option Ty
@@ -64,17 +64,21 @@ def receiverStore? : Ty × MethodMode → Option Ty
   | (.ref t, .output) => if isStore t then some t else none
   | _ => none
 
-/-- Store lenders share the disposer identity of their package's host entries. -/
-def lentStores (d : Proc) : List Ty :=
+def takesStore (s : Slot) := isStore s.ty && s.methodMode == .input
+
+/-- An open method that gives or receives a handle needs the same
+    disposer as each host entry for that storage type. -/
+def hostStores (d : Proc) : List Ty :=
   if d.nativeLeaf matches some (.indirect _) then
-    (d.args.filterMap fun s => receiverStore? (s.ty, s.methodMode)).eraseDups
+    (d.args.filterMap fun s =>
+      if takesStore s then some s.ty else receiverStore? (s.ty, s.methodMode)).eraseDups
   else []
 
 def methodParam : Ty × MethodMode → Param
   | (.view true t, .edit) => .objectView t
   | (ty, .edit) => .objectEdit ty
   | (ty, .output) => if ty == .word then .wordOut else .objectOut ty
-  | (ty, .input) => param {name := "", ty, live := true}
+  | (ty, .input) => if isStore ty then .storeIn ty else param {name := "", ty, live := true}
 
 def callbackParams (slots : List (Ty × Bool)) : List Param :=
   slots.map fun (ty,live) => param {name := "",ty,live}
