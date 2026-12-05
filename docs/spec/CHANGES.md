@@ -6914,3 +6914,5 @@ Interface review at `080e5a6de9ee9a3e1b981e391dcf32bbee6b32fb`: Reviewed record 
 Interface review at `9c7f2664ac7b754223eeedcee3fc815d3fad3775`: Reviewed indexed field projection, the C++ local entry selector, split headers, concrete span adapters and the unchanged external pointer ABI.
 
 Interface review at `f91f2f558bf7bf7ee070b8c8f013980797324bc5`: Reviewed signed long constants in preprocessing conditions, C++14 and C++17 header selection, and the unchanged scalar literal grammar.
+
+Interface review at `adc12111b5eee9268b965853cc9e2e1d9ed0aece`: Reviewed source admission and per-checkout snapshots of package plans. Neither the language rules nor the generated ABI changes.
