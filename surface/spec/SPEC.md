@@ -459,8 +459,10 @@ A block can direct propagated failures to a shared local handler with `on fail g
 
 In a logical `fn`, `using name := expression` binds a local and
 registers its disposal after initialization succeeds. Write `using name`
-to register an existing place. On leaving the block, Vive runs the
-registered drops in reverse order. A return evaluates its results first.
+to register an existing place. An indented body gives either form its
+own scope. Without a body, the enclosing block sets the lifetime.
+On leaving the scope, Vive runs the registered drops in reverse order.
+A return evaluates its results first.
 An explicit `fail` also closes active scopes. `break`, `continue` and
 `or retry` close only the scopes the transfer leaves.
 
@@ -484,6 +486,25 @@ at that point, and end any conflicting loans. Use a refusal handler
 instead when success moves the owner elsewhere. An explicit jump to
 a named label uses its written edge and must satisfy the destination's
 ownership obligations.
+
+### Transfer a fresh owner
+
+Pass a constructor or single-result call directly to a `take` parameter
+when the caller has no use for a returned owner.
+
+```vive
+fn vector_push_slice<T>(edit rows:Vector<Vector<T>>, src:slice<T>)
+  vector_push(edit rows, vector_from_slice(src)?)?
+```
+
+In this [library function](../../core/std/owned_vector.vive), the new row
+belongs to the caller until the push starts. If evaluating a later
+operand or selecting an indexed resident fails, the caller disposes of
+the fresh owners it already holds, in reverse order. Once the call
+starts, its refusal signature determines which of those owners come
+back. The caller drops those before invoking its failure handler. Core
+checks the required disposals. To recover an item on refusal, bind it
+to a local and pass `move item`.
 
 ### Release owners on refusal
 

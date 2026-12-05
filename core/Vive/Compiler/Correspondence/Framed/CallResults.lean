@@ -182,7 +182,7 @@ def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Dest
   let declared := (← get).newlyDeclared
   let supplied ← callee.evaluate given
   let frame ← prepare callee.signature supplied.val.row dest expected declared
-  let span ← frame.invoke callee.target supplied.val.inputs
+  let span ← supplied.val.invoke (frame.invoke callee.target supplied.val.inputs)
   let results ← frame.accepted callee.target.toSite
   unless results.names = callee.signature.successResults.map (·.name) ∧
       CallOutputs.roles span.failure? = failureRoles callee.signature results dest.isSome do
@@ -262,7 +262,7 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
       let at_ ← checkpoint site
       let plan : EditCall.Plan := ⟨site,op,w.target,w.target,owner,slot,state,rfl,⟨[],state,.explicit h⟩,{},at_,
         some ⟨r,rfl,field,path,first,rfl,rfl⟩⟩
-      effect site "edit.call" plan.request (edge.getD .propagate)
+      args.invoke (effect site "edit.call" plan.request (edge.getD .propagate))
       modify fun s => {s with program := {s.program with editors := s.program.editors.push plan}}
       if edge.isSome then return []
       return (← frame.accepted site).results

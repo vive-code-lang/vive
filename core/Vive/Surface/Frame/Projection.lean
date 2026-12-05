@@ -126,15 +126,15 @@ def RecordShapes.indexed? (shapes : RecordShapes) (ty : String) : Option (String
     let (kind,elem) ← shape.indexed
     return (kind,← (specializeType (shape.parameters.zip args) elem).toOption)
 
+def RecordShapes.forgettable (shapes : RecordShapes) : Core.Ty → Bool
+  | .named name _ => (shapes.lookup? name).any (·.forget)
+  | .array _ elem => shapes.forgettable elem
+  | t => t.isScalar || (t matches .host _)
+
 /-- Only inline products, variants and arrays have transfers that can grow
     with the result type. A store descriptor has fixed size. -/
 def RecordShapes.inlineMove (shapes : RecordShapes) (ty : Core.Ty) : Bool :=
-  (ty matches .named .. | .array ..) && !forgettable ty
-where
-  forgettable : Core.Ty → Bool
-    | .named name _ => (shapes.lookup? name).any (·.forget)
-    | .array _ elem => forgettable elem
-    | t => t.isScalar || (t matches .host _)
+  (ty matches .named .. | .array ..) && !shapes.forgettable ty
 
 def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShapes := Id.run do
   let (_,_,words) := Source.recordModifiers words

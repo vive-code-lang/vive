@@ -53,12 +53,12 @@ theorem Emitted.sites (h : Emitted ts deep e) (src : Sites p ts.toList) (ne : 0 
 def Anchored (ts : Array Token) : Ending → Prop
   | .complete => True
   | .semi at_ => at_ = ts[0]!.toSite
-  | .block t => t = ts[0]!
+  | .block t | .binding t => t = ts[0]!
 
 private theorem uses_head (ts : Array Token) (form : Form) : Anchored ts (endOf ts form) := by
   cases form with
   | arm _ b => cases b <;> simp [endOf,Anchored]
-  | plain b => by_cases colon : ts.back!.text = ":" <;> cases b <;> simp [endOf,Anchored,colon]
+  | plain b => cases b <;> simp only [endOf] <;> split <;> simp [Anchored]
   | _ => trivial
 
 theorem Emitted.anchored (h : Emitted ts deep e) : Anchored ts e.ending := by

@@ -1296,7 +1296,9 @@ mutual
     -- A result may borrow a later input, so evaluate all supplied actuals
     -- before allocating vacant result storage and substituting loan origins.
     let declared := (← get).newlyDeclared
-    let (names,windows,residents) ← Observe.group do
+    let enclosing := (← get).closing
+    let (names,windows,residents,owners) ← Observe.group do
+      let mut owners := #[]
       let mut residents := #[]
       let mut names : Std.HashMap String String := {}
       let mut windows : Std.HashMap String String := {}
@@ -1355,8 +1357,15 @@ mutual
           pure tmp
           else if mode.isEmpty then hold arg v (edits > 0) else pure v
         names := names.insert f.name value
+        if temporary.isSome then
+          let s ← get
+          let ty := (← placeType value).bind s.calls.storageType?
+          unless ty.any s.shapes.forgettable do
+            -- A later operand can refuse before the callee takes anything.
+            closeOnExit a.site ["drop",value] false
+            owners := owners.push (f.name,a.site,value)
         i := i+1
-      return (names,windows,residents)
+      return (names,windows,residents,owners)
     let mut names := names
     let callee ← inferResultStorage residents t callee names dests expected
     let formals := callee.frame.formals
@@ -1392,6 +1401,11 @@ mutual
         fresh := fresh.push (f,tmp)
         actuals := actuals.push tmp
     let failure := Std.HashSet.ofList ((callee.failureResults).map (·.name))
+    -- At the call, keep only the temporaries the refusal exit returns.
+    if owners.any (fun (key,_,_) => !failure.contains key) then
+      modify fun s => {s with closing := enclosing}
+      for (key,site,place) in owners do
+        if failure.contains key then closeOnExit site ["drop",place] false
     let results := success.toArray.map fun f => names.get! f.name
     let refused := fresh.filter fun (f,_) => failure.contains f.name
     if !residents.isEmpty then
@@ -1407,6 +1421,7 @@ mutual
         else emit t.toSite ["drop",tmp]
       emitFailure t.toSite
       mark t.toSite ok
+    unless owners.isEmpty do modify fun s => {s with closing := enclosing}
     -- A taken input returned on success still occupies the caller's original
     -- place. Stage it before tuple assignments can overwrite another result.
     let mut published := results

@@ -58,6 +58,10 @@ def finish (eof : Token) (parents : List Nat) (out : Array Token) :=
   let out := parents.foldl (fun xs _ => xs.push close) out
   (out.push close).push eof
 
+def Ending.opens : Ending → Bool
+  | .block _ | .binding _ => true
+  | _ => false
+
 /-- Resolve any family labels, and require a deeper child for a block
     header. The pending delimiter still carries the header's location. -/
 def render (path : String) (tokens : Array Token) (codes : Codes) (start stop : Nat)
@@ -67,22 +71,18 @@ def render (path : String) (tokens : Array Token) (codes : Codes) (start stop : 
   let line ← input
   let indented := stop+1 < tokens.size && tokens[stop]!.column > line[0]!.column
   let emission ← emit path line indented
-  if let .block first := emission.ending then
-    unless indented do
-      return ← failAt path first.toSite "S_SYNTAX"
-        s!"expected an indented block after '{first.text}', start its body beyond column {first.column}"
+  if emission.ending.opens && !indented then
+    let first := line[0]!
+    return ← failAt path first.toSite "S_SYNTAX"
+      s!"expected an indented block after '{first.text}', start its body beyond column {first.column}"
   return emission
 
 def Emission.write (e : Emission) (out : Array Token) :=
-  let out := out ++ e.tokens
   match e.ending with
-  | .complete => out
-  | .semi site => out.push (site.token ";")
-  | .block first => out.push (first.toSite.token "{")
-
-def Ending.opens : Ending → Bool
-  | .block _ => true
-  | _ => false
+  | .complete => out ++ e.tokens
+  | .semi site => (out ++ e.tokens).push (site.token ";")
+  | .block first => (out ++ e.tokens).push (first.toSite.token "{")
+  | .binding first => ((out.push (first.toSite.token "{")) ++ e.tokens).push (first.toSite.token ";")
 
 def boundary (head : Token) (out : Array Token) :=
   if head.text == "\n" then out else out.push head

@@ -510,9 +510,19 @@ fn settle(take first:owner, edit cell:Cell, take second:owner)
   using first
   with edit cell as value
     using second
-    value = 8"
+      value = 8
+fn make(val n) -> cell:Cell
+  guard n != 0
+  return Cell(n)
+fn offer(take a b:Cell) ! b
+  drop a
+  guard b.value == 1
+  drop b
+fn pair(val n)
+  offer(make(1)?, make(n)?)?"
   framedEdits (fileCatalog owners r) r
-    [("change", "edit", "move"), ("change", "8", "9"), ("settle", "using", "drop")]
+    [("change", "edit", "move"), ("change", "8", "9"), ("settle", "using", "drop"),
+     ("pair", "1", "2")]
   let settle ← IO.ofExcept (r.procedure "settle")
   let actions := settle.code.toList.filterMap fun
     | .step (.drop i) .. => some ("drop", settle.decl.slots[i]!.name)

@@ -857,6 +857,12 @@ unpack or edit the private token. Only return a borrowed address or
 handle to code that keeps its owner alive. Here `id` is a page number
 that remains meaningful after release.
 
+Releasing a host token can call back into the program. If a pair of
+reads must finish before release, put both inside the same `using`
+body. A helper that releases the token after the first read can change
+what the second read sees. Likewise, finish any callbacks that can
+replace a buffer before borrowing its address.
+
 Use `resize(edit windows[i], count)?` to update a resident. A missing
 index refuses before the call. A refusal inside `resize` preserves its
 edits. The native worker can lend the row in place even if `resize`

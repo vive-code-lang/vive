@@ -41,15 +41,17 @@ theorem render_iff (raw : Line ts i j) (live : i+1 < ts.size) :
   | error _ => simp [bind,Except.bind]
   | ok value =>
     rcases value with ⟨tokens,ending⟩
+    rw [← Bool.decide_and]
     cases ending <;> by_cases h : j+1 < ts.size ∧ ts[i]!.column < ts[j]!.column <;>
-      simp [bind,Except.bind,pure,Except.pure,failAt,h] <;> rintro rfl <;> simp [Ending.opens]
+      simp [Ending.opens,bind,Except.bind,pure,Except.pure,failAt,h] <;> rintro rfl <;> simp [Ending.opens]
 
 /-- The output of the local expansion including the delimiter. -/
 def spelling (e : Emission) :=
-  e.tokens.toList ++ match e.ending with
-    | .complete => []
-    | .semi site => [semi site]
-    | .block head => [opened head]
+  match e.ending with
+  | .complete => e.tokens.toList
+  | .semi site => e.tokens.toList ++ [semi site]
+  | .block head => e.tokens.toList ++ [opened head]
+  | .binding head => opened head :: e.tokens.toList ++ [semi head.toSite]
 
 theorem writes (e : Emission) (out : Array Token) :
     (e.write out).toList = out.toList ++ spelling e := by

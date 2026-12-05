@@ -167,6 +167,23 @@ def Callee.Written (c : Callee) (given : List Input) (a : Arguments) :=
   a.supplied = (c.supplied given).map Input.term ∧ a.inferred = c.formals.map Input.term ∧
     a.formals = c.signature.inputs
 
+private def closing (steps : List Surface.Frame.Close) : Read Unit :=
+  modify fun s => {s with scope.rescue.closing := steps}
+
+private def keepUntilTaken (site : Surface.Site) (place : String) : Read Unit :=
+  modify fun s =>
+    let id := s.lastClose + 1
+    {s with lastClose := id, scope.rescue := s.scope.rescue.enter ⟨id,["drop",place],false,site⟩}
+
+/-- Restore the caller's refusal route before publishing success values. -/
+def Arguments.invoke (args : Arguments) (op : Read α) : Read α := do
+  let some returned := args.onRefusal | return ← op
+  let outer := (← get).scope.rescue.closing
+  closing returned
+  let result ← op
+  closing outer
+  return result
+
 /-- Each actual is read before the next operand. Snapshot obligations
     end at the call, after all expression effects and before publication. -/
 private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceScope) (indexed := false) : Read {a // c.Written given a ∧ a.scope = scope} := do
@@ -178,6 +195,8 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let mut held : Windows.Saved := {}
     let mut actual := #[]
     let mut resident := none
+    let outer := (← get).scope.rescue.closing
+    let mut owners := #[]
     for (f, arg) in fields.zip args do
       if mayWrite arg.term then pending := pending - 1
       if indexed then
@@ -206,9 +225,23 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           actual := actual.push ⟨f.name,saved,none,first,← checkpoint pos.site,none⟩
           continue
       let (v, next) ← parameter scope c.signature f arg (pending > 0) held
+      if arg.produce?.isSome && c.signature.mode f == .take then
+        let ty := (← typeOf v.actual).bind (← read).calls.storageType?
+        unless ty.any scope.shapes.forgettable do
+          keepUntilTaken arg.term.site v.actual
+          owners := owners.push (f.name,arg.term.site,v.actual)
       actual := actual.push v
       held := next
     consumes held.reads.toList
+    let mut onRefusal := none
+    if !owners.isEmpty then
+      let restored := Std.HashSet.ofList (c.signature.failureResults.map (·.name))
+      unless owners.all (fun o => restored.contains o.1) do
+        closing outer
+        for (f,site,place) in owners do
+          if restored.contains f then keepUntilTaken site place
+      onRefusal := some (← get).scope.rescue.closing
+      closing outer
     let inputs := actual.toList
     let original := args.map Input.term
     if h : inputs.map NamedInput.formal = fields.map Source.Formal.name ∧ original.length = inputs.length ∧
@@ -216,7 +249,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       let written := (c.supplied given).map Input.term
       let inferred := c.formals.map Input.term
       have forwarded : Forward argumentName written inferred original := ((c.arguments_iff).mp expand).map
-      return ⟨⟨written,inferred,original,forwarded,fields,inputs,h.1,h.2.1,scope,h.2.2⟩,⟨rfl,rfl,rfl⟩,rfl⟩
+      return ⟨⟨written,inferred,original,forwarded,fields,inputs,h.1,h.2.1,scope,h.2.2,onRefusal⟩,⟨rfl,rfl,rfl⟩,rfl⟩
     else throw s!"input arity of '{c.target.text}'"
 
 def Callee.evaluate (c : Callee) (given : List Input) (indexed := false) : Read {a // c.Written given a} := do

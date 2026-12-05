@@ -10,6 +10,7 @@ inductive Ending where
   | complete
   | semi (site : Site)
   | block (header : Token)
+  | binding (header : Token)
 
 structure Emission where
   tokens : Array Token
@@ -34,6 +35,7 @@ def pending (line : Array Token) (indented : Bool) (arm : Option Nat) :=
   (!assigned && controls.contains first && !(first == "match" && word line 1 "(") && line.back!.text != ":") ||
     arm == some (line.size-1) ||
     (indented && first == "let" && line.any (·.text == "fn")) ||
+    (indented && first == "using" && (line.size == 2 && !word line 1 ":" || word line 2 ":=")) ||
     (first == "on" && line.size == 2 && line.back!.text == "fail")
 
 def recovery (line : Array Token) (opens : Bool) :=
@@ -120,7 +122,10 @@ def update (line : Array Token) :=
   else line
 
 def ending (line : Array Token) (opens : Bool) : Ending :=
-  if opens then .block line[0]! else if line.back!.text == ":" then .complete else .semi line[0]!.toSite
+  let first := line[0]!
+  if opens then
+    if first.text == "using" then .binding first else .block first
+  else if line.back!.text == ":" then .complete else .semi first.toSite
 
 def spell (path : String) (line : Array Token) : Form → Except String Emission
   | .handler i => .ok ⟨handler line i,.complete⟩

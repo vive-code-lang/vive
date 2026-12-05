@@ -18,6 +18,8 @@ fn claim_pair(page:word)
 
 fn scoped(mode:word) -> page:word
   using outer := claim(0)?
+  using first := claim(1)?
+    guard first.page == 1
   on fail
     using fresh := claim(1)?
     return outer.page
@@ -31,6 +33,14 @@ fn scoped(mode:word) -> page:word
     if mode == 3 fail
     guard mode != 4
   return 7
+
+private fn submit(take a b:PagePin) ! b
+  drop a
+  guard b.page == 0
+  drop b
+
+fn transfer_pair(next:word)
+  submit(claim(0)?, claim(next)?)?
 
 fn keep_pins(edit pins:slots<PagePin>, next:word)
   slots.reserve pins 2 ?
@@ -100,3 +110,6 @@ private fn node(page:word) -> item:Node
 
 fn queue(edit roots:slots<Node>, page:word)
   state_install(edit roots, node(page)?)?
+
+fn child(edit roots:slots<Node>)
+  state_store(edit roots[0].children, 0, node(0)?)?

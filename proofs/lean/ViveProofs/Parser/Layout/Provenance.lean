@@ -12,7 +12,7 @@ open Vive.Surface.Frame.Logical.Layout (Ending)
 def Anchored (site : Site) : Ending → Prop
   | .complete => True
   | .semi at_ => at_ = site
-  | .block t => t.toSite = site
+  | .block t | .binding t => t.toSite = site
 
 theorem Printed.anchored (h : Printed path ts codes flag i j e) (live : i+1 < ts.size) :
     Anchored ts[i]!.toSite e.ending := by
@@ -22,7 +22,9 @@ theorem Printed.anchored (h : Printed path ts codes flag i j e) (live : i+1 < ts
   cases ending : e.ending with
   | complete => trivial
   | semi site => simp only [ending,Emission.Anchored] at own; exact own.trans placed
-  | block t => simp only [ending,Emission.Anchored] at own; exact (congrArg Token.toSite own).trans placed
+  | block t | binding t =>
+    simp only [ending,Emission.Anchored] at own
+    exact (congrArg Token.toSite own).trans placed
 
 theorem Printed.sites (h : Printed path ts codes flag i j e) (live : i+1 < ts.size) (src : Sites p ts.toList) :
     Sites p (spelling e) := by
@@ -31,12 +33,12 @@ theorem Printed.sites (h : Printed path ts codes flag i j e) (live : i+1 < ts.si
   have term := h.anchored live
   have first := src.item (i:=i) (by omega)
   unfold spelling
-  rw [Sites.append]
-  refine ⟨contents,?_⟩
   cases end_ : e.ending with
-  | complete => simp
-  | semi site => simp only [end_,Anchored] at term; simp [semi,term,first]
-  | block t => simp only [end_,Anchored] at term; simp [opened,term,first]
+  | complete => exact contents
+  | semi site => simp only [end_,Anchored] at term; simp [semi,term,first,contents]
+  | block t | binding t =>
+    simp only [end_,Anchored] at term
+    simp [opened,semi,term,first,contents]
 
 private theorem closes_sites (at_ : p t.toSite) : Sites p (closes t k) := by
   intro s mem

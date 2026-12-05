@@ -324,6 +324,9 @@ in reverse order, interleaving disposal with record reassembly. The
 handler's fallthrough and its propagated refusals target
 the enclosing continuation. Core checks ownership and loans at these
 joins, including the state of outputs written before refusal.
+For a [fresh owner passed to a taking parameter](../../surface/spec/SPEC.md#transfer-a-fresh-owner),
+operand evaluation and the call can have different refusal edges. Each
+edge drops only the anonymous owners that are still live there.
 [Scoped handler](../../surface/spec/SPEC.md#framed-refusal-cleanup)
 
 Surface storage-property reads resolve after Core type admission. The receiver selects the existing length or capacity operation, including the sparse store's live count and the extent of an exclusive child. A nominal record reads its declared field with the ordinary visibility and copy requirements.

@@ -51,6 +51,7 @@ def Control (ts : Array Token) :=
 def Open (ts : Array Token) (deep : Bool) :=
   Control ts ∨ Arrow ts (ts.size-1) ∨
   (deep = true ∧ ts[0]!.text = "let" ∧ "fn" ∈ ts.toList.map Token.text) ∨
+  (deep = true ∧ ts[0]!.text = "using" ∧ (ts.size = 2 ∧ ¬Has ts 1 ":" ∨ Has ts 2 ":=")) ∨
   (ts[0]!.text = "on" ∧ ts.size = 2 ∧ ts.back!.text = "fail")
 
 theorem pending_iff : pending ts deep (arrow ts) ↔ Open ts deep := by

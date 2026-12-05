@@ -359,9 +359,16 @@ releases the token when Vive drops the item.
 
 For a local that stays in the block, write `using pin := claim(page)?`.
 If an operation has already initialized the place, write `using pin`.
+Indent a body beneath either form to release the pin at the end of
+that body. Keep every operation that needs the pin inside the scope.
 Vive releases it on the way out, including on early return and loop
 exit. On refusal, an earlier handler sees the owners it held when
 installed. See [the scope rules](spec/SPEC.md#scoped-disposal).
+
+For a fresh owner that goes straight into storage, write
+`vector_push(edit items, claim(page)?)?`. If the push returns the pin
+on refusal, Vive drops it. Pass a named `move pin` to keep that pin
+for a retry.
 
 ### Find the size of a native row
 

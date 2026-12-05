@@ -21,6 +21,11 @@ int main(void) {
     /* Only the first page allows two simultaneous pins. */
     assert(vive_claim_pair(0) && !refs[0]);
     assert(!vive_claim_pair(1) && !refs[1]);
+    /* Both consumed, only b returned, or b never acquired. */
+    for (unsigned next = 0; next < 3; ++next) {
+        assert(vive_transfer_pair(next) == (next == 0));
+        assert(!refs[0] && !refs[1] && last == (next == 1));
+    }
     const uint64_t expected[] = {7, 7, 1, 99, 0, 7};
     for (unsigned mode = 0; mode < sizeof expected / sizeof *expected; ++mode) {
         uint64_t page = 99;
@@ -65,7 +70,9 @@ int main(void) {
     assert(vive_batch(7) && !vive_batch(0));
     assert(!refs[0] && !refs[1]);
     vv_slot_state roots = {0};
+    assert(!vive_child(&roots) && !refs[0]);
     assert(vive_queue(&roots, 1) && refs[1] == 1);
+    assert(vive_child(&roots) && refs[0] == 1);
     vv_slot_state_dispose(&roots);
-    assert(!refs[1]);
+    assert(!refs[0] && !refs[1]);
 }

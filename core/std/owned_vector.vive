@@ -152,9 +152,7 @@ fn vector_from_slice<T>(src:slice<T>) -> vec
 # Retain a borrowed row beyond the source's lifetime. A failed push
 # returns the fresh row for cleanup and leaves earlier rows intact.
 fn vector_push_slice<T>(edit rows:Vector<Vector<T>>, src:slice<T>)
-  item := vector_from_slice(src)?
-  on fail drop(item)
-  vector_push(edit rows, move item)?
+  vector_push(edit rows, vector_from_slice(src)?)?
 
 # Establish capacity before replacing any live items.
 fn vector_assign<T>(edit vec, src:slice<T>)

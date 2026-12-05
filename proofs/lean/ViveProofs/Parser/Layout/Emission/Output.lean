@@ -45,7 +45,8 @@ def Tokens (ts : Array Token) (form : Form) (out : Array Token) :=
   | .plain _ => out.toList = ordinary ts
 
 def endOf (ts : Array Token) : Form → Ending
-  | .arm _ true | .plain true => .block ts[0]!
+  | .arm _ true => .block ts[0]!
+  | .plain true => if ts[0]!.text = "using" then .binding ts[0]! else .block ts[0]!
   | .plain false => if ts.back!.text = ":" then .complete else .semi ts[0]!.toSite
   | _ => .complete
 
