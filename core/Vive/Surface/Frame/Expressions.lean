@@ -412,12 +412,19 @@ private def resolvePlace (t : Token) (arg : Expr) : Compile Place := do
   | [] => pure ()
   return ⟨← resolve base.text,fields⟩
 
+/-- A bare reference names its referent. The new loan retains the
+    original reference just like a projection with a nonempty path. -/
+def Callables.reborrows (calls : Callables) (ty : String) : Bool :=
+  calls.storageType? ty matches some (.ref _)
+
 private def Place.borrowType (place : Place) (t : Token) : Compile String := do
   let some ty ← placeType place.root | problem t "expected a typed place"
   let element ← liftM <| (← get).shapes.project ty place.fields
   -- An origin annotates a slot. Embedding it in the referent would turn
   -- an invalid borrow into a malformed parent name before type checking.
-  return "ref<" ++ (element.splitOn "@").head! ++ ">"
+  let base := (element.splitOn "@").head!
+  if place.fields.isEmpty && (← get).calls.reborrows base then return base
+  return "ref<" ++ base ++ ">"
 
 /-- A variant tag gets its family from the expected type. A named record
     constructor can supply its own type when binding a fresh local. -/
@@ -629,7 +636,8 @@ private def Place.borrow (p : Place) (t : Token) (dest : Option String) : Compil
   let out ← match dest with
     | some dst => pure dst
     | none => freshSlot (← p.borrowType t)
-  if p.fields.isEmpty then emit t.toSite ["ref.local",out,p.root]
+  let through := (← placeType p.root).any (← get).calls.reborrows
+  if p.fields.isEmpty && !through then emit t.toSite ["ref.local",out,p.root]
   else emit t.toSite (["borrow.place",out,p.root] ++ p.fields)
   return out
 

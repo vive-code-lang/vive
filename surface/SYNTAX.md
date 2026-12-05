@@ -119,6 +119,11 @@ works for both `..0` and explicit zeros. A nonzero field stays
 explicit, including a floating-point negative zero. A wrapper with a
 single field forwards its initialized value.
 
+To share an existing reference, borrow it again. In the
+[task library](../core/std/tasks.vive), `peer := &view` gives a
+second worker a reference to the same destination arena. The first
+worker keeps `view`. Their caller waits for both workers to finish.
+
 A variant gives each case a zero-based ordinal. In the
 [queue example](../core/tests/integration/packages/queue/jobs.vive),
 `Payload::Mark` is zero and `Payload.len` is two.

@@ -63,8 +63,7 @@ private fn task_workers<J,A,E>(edit share:Shared<buffer<J>>, view:ref<destinatio
   if count > 1
     shared_clone share other either
     cancel_clone token child either
-    let peer:ref<destinations<TaskResult<A,E>>>
-    borrow.place peer view
+    peer := &view
     left = count >> 1
     right = count -% left
     if try parallel task_workers<J,A,E>(share,view,token,left) | task_workers<J,A,E>(other,peer,child,right)

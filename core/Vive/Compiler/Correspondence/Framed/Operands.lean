@@ -14,7 +14,9 @@ def borrowType (e : Expr) : Read String := do
   if let some p ← selected? e then return "ref<" ++ p.ty ++ ">"
   let (root, fields) ← address e
   let some ty ← typeOf (".".intercalate (root :: fields)) | throw "missing referent type"
-  return "ref<" ++ (ty.splitOn "@").head! ++ ">"
+  let base := (ty.splitOn "@").head!
+  if fields.isEmpty && (← read).calls.reborrows base then return base
+  return "ref<" ++ base ++ ">"
 
 def fixed (ty : String) : Read Bool :=
   return (← read).source.environment.shapes.fixedInteger ty
@@ -110,7 +112,8 @@ def boolWord (site : Site) (src : String) : Read String := do
 def borrow (site : Site) (e : Expr) (target : Option String) : Read String := do
   let (root, fields) ← address e
   let dst ← match target with | some n => pure n | none => temporary (← borrowType e)
-  effect site (if fields.isEmpty then "ref.local" else "borrow.place") ([dst, root] ++ fields)
+  let through := (← typeOf root).any (← read).calls.reborrows
+  effect site (if fields.isEmpty && !through then "ref.local" else "borrow.place") ([dst, root] ++ fields)
   return dst
 
 def move (site : Site) (e : Expr) (target : Option String) : Read String := do
