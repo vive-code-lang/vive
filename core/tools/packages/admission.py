@@ -1,6 +1,8 @@
 """Admit independent packages and index the interfaces their consumers actually used."""
 from concurrent.futures import ThreadPoolExecutor
 import json
+import os
+from pathlib import Path
 import time
 
 import dependencies
@@ -150,6 +152,35 @@ def declaration_versions(index, old, revision):
     return native, located
 
 
+def moved_files(base, target, original):
+    """Match the closed set of sibling files captured by the source loader."""
+    moved = {}
+
+    def direct(path, mode):
+        return os.open(path, mode | os.O_NOFOLLOW | os.O_NONBLOCK)
+
+    try:
+        for path, saved in original.items():
+            src = Path(path)
+            dst = target / src.name
+            if src.parent != base or not dst.is_file():
+                return None
+            with open(src, "rb", opener=direct) as a, open(dst, "rb", opener=direct) as b:
+                current = stamp(b.fileno())
+                if stamp(a.fileno()) != saved or current[2] != saved[2]:
+                    return None
+                while block := a.read(65536):
+                    if block != b.read(len(block)):
+                        return None
+                moved[str(dst)] = current
+        for files in (original, moved):
+            if any(Path(p).resolve(strict=True) != Path(p) or stamp(p) != s for p, s in files.items()):
+                return None
+    except OSError:
+        return None
+    return moved
+
+
 def admit(packages, compiler, compiler_id, store, work, stats, *, located):
     images = Images(store, work)
     index_stamp = [stamp(__file__), stamp(dependencies.__file__)]
@@ -184,17 +215,24 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
             structure[p.key] = old["revision"]
             return checked, reused, admitted, refreshed, old
         old = store.json("admission", p.key, {})
-        inputs = [compiler_id, index_stamp, str(p.path), p.sources, p.providers, [d.key for d in p.dependencies]]
-        if p.templates:
-            inputs.append(p.templates)
-        if p.modules:
-            inputs.append(p.modules)
-        if p.contract:
-            inputs.append(file_stamps([p.path.parent / p.contract]))
-        try:
-            same_inputs = inputs == old.get("inputs") and file_stamps(old["files"]) == old["files"]
-        except FileNotFoundError:
-            same_inputs = False
+        manifest = str(p.path)
+        inputs = dict(driver=index_stamp, sources=p.sources, providers=p.providers,
+                      dependencies=[d.key for d in p.dependencies], templates=p.templates,
+                      modules=p.modules, contract=file_stamps([p.path.parent / p.contract]) if p.contract else None)
+        same_inputs = False
+        moved = None
+        local_files = old.get("local_files", False)
+        if compiler_id == old.get("compiler") and inputs == old["inputs"]:
+            if manifest == old["manifest"]:
+                try:
+                    same_inputs = file_stamps(old["files"]) == old["files"]
+                except FileNotFoundError:
+                    pass
+            elif local_files and not located and store.seed_status in ("copied", "read"):
+                moved = moved_files(Path(old["manifest"]).parent, p.path.parent, old["files"])
+                if moved is not None:
+                    old.update(manifest=manifest, files=moved)
+                    same_inputs = True
         scope = visibility.scopes[p.key]
 
         def lookup(key):
@@ -210,6 +248,8 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
             updated = old
             index = old["index"]
             versions = old["versions"]
+            if moved is not None and store.seed_status == "copied":
+                store.save("admission", p.key, encode(updated))
         else:
             queries = uses.keys() | {"native/" + n for n in observed}
             deps = visibility.imports(scope, queries)
@@ -230,7 +270,7 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
                 observed = {n: lookup("native/" + n) for n in observed}
                 refreshed = [p.identity]
             else:
-                previous = store.get("memo", p.key) if old and old["inputs"][0] == compiler_id else None
+                previous = store.get("memo", p.key) if old.get("compiler") == compiler_id else None
                 prev = work / f"{idx}.previous"
                 if previous:
                     prev.write_bytes(previous)
@@ -283,6 +323,7 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
                     files = file_stamps(result["files"])
                     if all(st[4] <= start for st in files.values()):
                         break
+                local_files = result.get("localFiles", False)
                 checked, reused, admitted = result["checked"], result["reused"], [p.identity]
                 image = result["image"]
                 if templates := result["templates"]:
@@ -313,7 +354,9 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
             if layout_version == revision and dict(static_inputs(index)) != dict(static_inputs(old.get("index", {}))):
                 static_version = revision
             opened = {n: revision if n in changed_procs else opened.get(n, revision) for n in admission_bodies(image)}
-            updated = dict(opened=opened, inputs=inputs, files=files, index=index, static_version=static_version,
+            updated = dict(compiler=compiler_id, manifest=manifest, inputs=inputs, files=files,
+                           local_files=local_files, opened=opened, index=index,
+                         static_version=static_version,
                          structure_version=structure_version, layout_version=layout_version,
                          versions=versions, summaries=summaries,
                          uses=uses, native_uses=observed, edges=edges, revision=revision)

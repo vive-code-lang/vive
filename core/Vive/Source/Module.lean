@@ -216,6 +216,8 @@ structure Files where
   dependencies : Std.HashMap String (List String) := {}
   /-- Requested paths that resolved to a different physical source or implementation. -/
   aliases : Array String := #[]
+  /-- All physical imports name sibling files directly. -/
+  localImports : Bool := true
   /-- A logical Surface import closure elaborates into its owning physical Core module. -/
   surfaceModules : Std.HashMap String Surface.Frontend.LinkedModule := {}
   frames : Std.HashMap String Surface.Frame.Pending := {}
@@ -319,6 +321,9 @@ def Snapshot.fetch (path : System.FilePath) (supplied : Std.HashMap String Strin
     let some text := String.fromUTF8? data | throw (IO.userError "source must be UTF-8")
     pure text
 
+def siblingFile (name : String) : Bool :=
+  name.endsWith ".vive" && (System.FilePath.mk name).fileName == some name
+
 /-- A captured brace module has already visited its import graph. A
     physical or framed unit supplies its ordinary import declarations. -/
 def Snapshot.parseImports (path : System.FilePath) (base : Snapshot) (source : String)
@@ -336,7 +341,9 @@ def Snapshot.parseImports (path : System.FilePath) (base : Snapshot) (source : S
     input := {input with frames := input.frames.insert path.toString m}
     if graph.modules.size > 1 then
       input := {input with lexicalTexts := docs, surfaceCaptures := input.surfaceCaptures.insert path.toString graph.capture}
-  return (input,fileImports source (input.frames[path.toString]?.map (·.unit)))
+  let imports := fileImports source (input.frames[path.toString]?.map (·.unit))
+  let localImports := input.localImports && imports.all (fun dep => siblingFile dep.name)
+  return ({input with localImports},imports)
 
 open scoped Vive.Analysis.IOOrder in
 def Snapshot.visit (path : System.FilePath) (prior : Snapshot) (supplied : Std.HashMap String String) (choices : Implementations)
@@ -636,7 +643,7 @@ def Files.restore (files : Files) (captures : Array (String × Surface.ModuleCap
   result.bindFrameImports
 
 /-- Preserve logical package origins when relabeling an already admitted module. -/
-def Files.moduleAt (files : Files) (path text : String) (origin : Option String := none) : Except String Module := do
+def Files.moduleAt (files : Files) (path text : String) (origin : Option (String → String) := none) : Except String Module := do
   let m ← match files.frames[path]? with
     | some frame => lowerFrame frame path (files.frameImports.getD path {})
     | none =>
@@ -654,9 +661,11 @@ def Files.moduleAt (files : Files) (path text : String) (origin : Option String 
             if let some reason := calls.missingImport? target then ln.problem reason
   let m := (files.names[path]?).elim m (·.link m)
   let m := {m with dependencies := files.dependencies[path]?.getD []}
-  let some label := origin | return m
-  let locate := fun (l : Line) => if l.file == some path then {l with file := some label} else l
-  return {m with file := some label, declarations := m.declarations.map fun d =>
+  let some name := origin | return m
+  let label := some (name path)
+  -- An expanded instruction can belong to a template in another source file.
+  let locate := fun (l : Line) => {l with file := if l.file == some path then label else l.file.map name}
+  return {m with file := label, declarations := m.declarations.map fun d =>
     {d with header := locate d.header, body := d.body.map locate}}
 
 def Files.modules (files : Files) : Except String (List Module) :=

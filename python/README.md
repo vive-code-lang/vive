@@ -181,7 +181,7 @@ no new cache. A missing seed still allows a cold build.
 
 With either option, `seed_status` reports `copied`, `local`, `read` or
 `missing`. The time to open the store and copy any snapshot is
-`seed_seconds`.
+`seed_seconds`, included in `check_seconds`.
 The timing report for a saved checkout gives its `cache_entry` subdirectory
 under `vive/packages`. Once all builders and readers have stopped, delete
 that subdirectory to free the copy or remove `vive/packages` to clear all

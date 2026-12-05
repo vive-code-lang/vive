@@ -47,8 +47,6 @@ theorem Extends.add (s : Snapshot) (name text : String) : Extends s (Capture.add
 
 abbrev Update (x y : Snapshot) := Same x y ∧ Extends x y
 
-private theorem start (x : Snapshot) : Update x x := ⟨⟨rfl,rfl⟩,.refl x⟩
-
 theorem resolved (run : Returned (Snapshot.resolve base choices req site) u (next,selected) v) : Update base next := by
   obtain ⟨physical,_,_,run⟩ := then_.mp run
   simp only [proceed] at run
@@ -84,7 +82,7 @@ theorem parsed (run : Returned (Snapshot.parseImports path base text tab) s (out
       | simp only [proceed] at run
       | split at run
   · cases (Prod.mk.inj (given.mp run).1).1
-    exact start _
+    exact ⟨⟨rfl,rfl⟩,.unchanged rfl rfl (fun _ => rfl)⟩
 
 end Capture
 

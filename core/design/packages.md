@@ -1908,9 +1908,12 @@ a baseline and `--reuse-from` for a temporary experiment.
 ./vive package emit experiment -o generated/trial --reuse-from branch
 ```
 
-Both options read one committed snapshot and compare each moved package's
-resolved inputs before reusing checked procedures, plans or C. If the
-requested cache is missing, the compiler still emits the project.
+Both options can read a committed snapshot. If the previous source files
+retain their saved stamps and the loader used only unaliased sibling files,
+the driver can compare both copies byte for byte and use the new paths.
+Dependencies must still match. Other moves and debug builds read the
+package again and compare resolved inputs. A missing cache allows a cold emit.
+
 `--seed-from` initializes an empty destination with a full copy of the
 database and then saves the new work there. A populated destination keeps
 its own history. `--reuse-from` discards its cache updates, so the trial
@@ -1928,7 +1931,7 @@ build the driver can validate the output with a file stat and report `cache_hit`
 
 | Report fields | What caused work |
 | --- | --- |
-| `seed_status` and `seed_seconds` | With either option, `copied` means the target started from a snapshot, `read` means the trial opened a snapshot, `local` means the target used its own cache, and `missing` means no committed seed was available. The time covers opening the cache and any copy. |
+| `seed_status` and `seed_seconds` | With either option, `copied` means the target started from a snapshot, `read` means the trial opened a snapshot, `local` means the target used its own cache, and `missing` means no committed seed was available. The time covers opening the cache and any copy and is included in `check_seconds`. |
 | `checked` and `reused` | Admission compares the resolved procedure, nominal origins and callee frame facts. New declarations or changed lookups can affect callers. Unaffected occupancy and unwind results survive an edit. [Scoped import tests](../tests/integration/packages/scoped_imports.py) |
 | `planned` and `imported_bodies` | Planning groups workers into native units. A private helper with one caller can share its caller’s object. In host-only builds, a sole C caller can own the worker and its private helpers in one object. Shared state handles, saved banks and archive references retain separate workers. Header-inline exports keep their own placement rules. A second caller or export can require a separate symbol. Release builds can import a checked loop helper using the original caller's instruction count as a budget. The estimate discounts local word copies, folded constants, lengths of byte-view arguments, returns and loan cleanup. Moving whole values or transporting one scalar through copies, wraps or projections costs zero in a straight-line worker. It can be imported even outside a loop. Other imported bodies cost at least one unit. An imported loop brings its hot callees with it or stays in its own object. The planner tracks body edits that can change either decision. |
 | `optimized` and `objects` | The former lists recipes rendered to C. The latter lists generated units compiled to objects. A changed recipe can render identical C and reuse its object. |

@@ -305,7 +305,7 @@ def checkouts(work):
         writer.rollback()
     assert saved["seed_status"] == "copied" and saved["checked"] == ["delta"]
     leaf = emit(other, "leaf", "--reuse-from", fork)
-    assert not leaf["checked"] and not leaf["optimized"]
+    assert not leaf["admitted_packages"] and not leaf["checked"] and not leaf["optimized"]
     assert not emit(fork, "repeat", "--seed-from", work)["checked"]
     assert first["units"] == second["units"]
     assert variant["checked"] == ["delta"] and variant["reused"]
@@ -316,6 +316,24 @@ def checkouts(work):
         assert expected == (fork/"generated"/path).read_bytes() == (other/"leaf"/path).read_bytes()
     for project in (work, other):
         assert not emit(project)["optimized"]
+
+    # Matching files on disk cannot revive a stale admission.
+    (fork / "lib.vive").write_bytes((work / "lib.vive").read_bytes())
+    assert emit(work, "stale", "--reuse-from", fork)["checked"] == ["delta"]
+
+    # A family keeps the location of its definition across successive copies.
+    base, branch, child = (work / n for n in ("base", "branch", "child"))
+    for d in (base, branch, child):
+        d.mkdir()
+        (d/"vive.toml").write_text('[package]\nname="score"\nversion="1"\n[exports]\nscore="vive_score"\n')
+        (d/"lib.vive").write_text("import family.vive\ninstantiate Pick(score)\n")
+        (d/"family.vive").write_text("family Pick(name)\n  fn {name}(x:word) -> out:word\n    guard x != 0\n    return x +% 1\n")
+    emit(base)
+    for src, dst in ((base, branch), (branch, child)):
+        copied = emit(dst, "generated", "--seed-from", src)
+        assert not copied["admitted_packages"] and str(dst/"family.vive") in copied["sources"]
+    debug = emit(child, "debug", "--debug-info")
+    assert any(f'#line 3 "{child / "family.vive"}"' in (child/"debug"/unit).read_text() for unit in debug["units"])
 
 
 def report_sites(work):

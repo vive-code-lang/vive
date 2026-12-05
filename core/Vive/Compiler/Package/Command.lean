@@ -85,7 +85,7 @@ structure AdmissionRequest extends SourceRequest where
   deriving FromJson
 
 def Admitted.metadata (result : Admitted) : Json := Id.run do
-  let ⟨result,modules,paths,prepared,_⟩ := result
+  let ⟨result,modules,paths,prepared,_,localFiles⟩ := result
   let clients := clientSignatures result.image
   let ranges := entryRanges clients prepared.rules
   -- A typed implementation can rename its slots. Retain the public
@@ -101,7 +101,7 @@ def Admitted.metadata (result : Admitted) : Json := Id.run do
       if let "import" :: name :: _ := d.words then moduleNames := moduleNames.insert name
       for name in d.missingCalls?.getD [] do
         missingCalls := missingCalls.insert name
-  return Json.mkObj [("files",toJson paths),("logical",prepared.logical),("templates",toJson prepared.templates),
+  return Json.mkObj [("files",toJson paths),("localFiles",toJson localFiles),("logical",prepared.logical),("templates",toJson prepared.templates),
     ("moduleNames",toJson moduleNames.toList),("interfaceTypes",toJson (interfaceTypes result.image)),
     ("logicalUses",toJson prepared.uses),("missingCalls",toJson missingCalls.toList),("entryRanges",ranges),
     ("entryNames",Json.mkObj names),("clientSignatures",Json.mkObj clients)]

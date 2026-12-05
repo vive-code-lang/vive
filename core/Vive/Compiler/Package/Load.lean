@@ -59,6 +59,7 @@ def dependencyCalls (deps : List Unit) : Result Surface.Frame.Callables := do
 private structure PhysicalSources where
   modules : List Source.Module
   paths : List String
+  localFiles : Bool
   direct : Std.HashMap String Surface.Package.FramedText
   lexical : Std.HashMap String Source.FrameInterface
   templates : Templates
@@ -74,7 +75,8 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
     let ctx ← IO.ofExcept (info.names prepared.scope)
     let ctx := {ctx with privateNames := prepared.privateNames.getD info.disk {}}
     logical := logical.insert (← Surface.ModuleGraph.overlayPath (root / info.disk)).toString (info,ctx)
-  let origin := fun (path : String) => r.identity ++ "/" ++ path.drop dir.length
+  let origin := fun (path : String) =>
+    if path.startsWith dir then r.identity ++ "/" ++ path.drop dir.length else path
   let mut supplied := (overlay.getD {}).toList
   for (disk,text) in prepared.coreText do
     supplied := ((← Surface.ModuleGraph.overlayPath (root / disk)).toString,text) :: supplied
@@ -134,7 +136,7 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
       let definitions ← IO.ofExcept (Surface.Frame.declarationFamilies (origin path) src)
       published := definitions.toList ++ published
       wanted := wanted.erase (path.drop dir.length)
-    let m ← IO.ofExcept (files.moduleAt path src (some (origin path)))
+    let m ← IO.ofExcept (files.moduleAt path src (some origin))
     let m := {m with dependencies := (files.dependencies.getD path []).map origin}
     if let some (_,ctx) := logical[path]? then
       let m ← IO.ofExcept (Surface.Package.linkCore ctx m)
@@ -169,7 +171,10 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
       distinct := distinct.push p
   unless wanted.isEmpty do
     throw (IO.userError s!"template file '{wanted.toList.head!}' is not a source of '{r.identity}'")
-  return ⟨modules.toList,distinct.toList,direct,lexical,← IO.ofExcept (unionBy published Prod.fst)⟩
+  let localFiles := overlay.isNone && r.contract.isNone && r.providers.isEmpty &&
+    (r.logicalModules.getD []).isEmpty && r.sources.all Source.siblingFile &&
+    files.localImports && files.aliases.isEmpty && files.surfaceModules.isEmpty && files.frames.isEmpty
+  return ⟨modules.toList,distinct.toList,localFiles,direct,lexical,← IO.ofExcept (unionBy published Prod.fst)⟩
 
 def SourceRequest.logicalFiles (r : SourceRequest) :=
   (r.logicalModules.getD []).flatMap fun spec => spec.interface.toList ++ spec.core.getD [] ++ spec.surface.getD []
@@ -187,7 +192,7 @@ def SourceRequest.logicalIssue (r : SourceRequest) (root : System.FilePath) (ove
   | _ => e
 
 private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.HashMap String String)) :
-    IO (List Source.Module × List String × Surface.Package.Prepared) := do
+    IO (List Source.Module × (List String × Bool) × Surface.Package.Prepared) := do
   let root ← IO.FS.realPath r.directory
   let dir := root.toString ++ "/"
   let mut choices := {}
@@ -203,7 +208,7 @@ private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option
       else pure none
       IO.ofExcept (Surface.Package.prepare inputs provider overlay.isSome dependencies)
   let files ← loadPhysical r deps overlay root choices dependencies prepared
-  return (files.modules,files.paths,{prepared with direct := files.direct,lexical := files.lexical, templates := files.templates})
+  return (files.modules,(files.paths,files.localFiles),{prepared with direct := files.direct,lexical := files.lexical, templates := files.templates})
 
 structure Admitted where
   product : Product
@@ -212,6 +217,7 @@ structure Admitted where
   sources : Surface.Package.Prepared
   /-- Only a retained source unit needs its exact slice import environment. -/
   sliceImports? : Option (String × List Unit) := none
+  localFiles : Bool := false
 
 /-- A Core implementation may rename the slots of a typed interface.
     Resolve edit positions after expanding logical parameters into carriers. -/
@@ -247,6 +253,6 @@ def admitSources (r : SourceRequest) (deps : List Unit) (old : List (String × P
     let expected ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
     IO.ofExcept ((Promises.check result.image prepared.logical expected).mapError fun err => s!"{path}: {err}")
   let children := overlay.isSome && result.image.members.any (fun m => !m.signature.childWindows.isEmpty)
-  return ⟨result,modules,paths,prepared,if children then some (r.identity,deps) else none⟩
+  return ⟨result,modules,paths.1,prepared,if children then some (r.identity,deps) else none,paths.2⟩
 
 end Vive.Compiler.Package
