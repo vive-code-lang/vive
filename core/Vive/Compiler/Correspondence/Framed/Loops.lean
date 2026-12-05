@@ -11,7 +11,7 @@ open Surface (Expr Site Token Parse)
 inductive Item where
   | index
   | view (op base : String)
-  | indexed (item : Token) (source : Expr)
+  | indexed (item : Token) (selectItem : String → Expr)
   | table (name offsets row : String)
 
 structure Extent where
@@ -45,32 +45,47 @@ private def table (site : Site) (key : String) (index : Expr) : Read Extent := d
   effect site "call" [offsets, stop] .propagate
   return ⟨first, stop, .table key offsets row⟩
 
-private def indexed (site : Site) (cursor item : Token) (source : Expr) : Read Extent := do
+private def indexed (site : Site) (cursor : Option Token) (item : Token) (source : Expr) : Read Extent := do
+  let position := fun (visible : String) => Expr.name (cursor.getD {item with text := visible})
+  if let .unary op container := source then
+    unless op.text == "&" do throw "expected a collection loan"
+    let s := container.site
+    let loop ← endpoints (.literal site 0) (.field container (s.token "len"))
+    return {loop with item := .indexed item (fun i => .unary op (.index container s (position i)))}
   let s := source.site
   let len := s.token "len"
   let mut n := Expr.field source len
-  let mut k := Expr.name cursor
+  let mut k := position
   if let .field root name := source then
     if let .ok layout := Core.ByteLayout.parse name.text then
       let (place,path) ← address source
       if (← typeOf (".".intercalate (place :: path))).isNone then
         let bytes := Expr.literal s layout.bytes
         n := .binary (s.token "/") (.field root len) bytes
-        k := .binary (s.token "*") k bytes
+        k := fun i => .binary (s.token "*") (position i) bytes
   let loop ← endpoints (.literal site 0) n
-  return {loop with item := .indexed item (.index source s k)}
+  return {loop with item := .indexed item (fun i => .index source s (k i))}
 
 private def Sequence.bounds (site : Site) (cursor : Token) : Sequence → Read Extent
   | .range lo hi => endpoints lo hi
   | .view src => Framed.view site src
-  | .indexed item src => Framed.indexed site cursor item src
+  | .indexed item src => Framed.indexed site (some cursor) item src
   | .table name idx => Framed.table site name idx
+
+private def Sequence.elements? : Sequence → Read (Option Expr)
+  | .view src => do
+    if let .unary op _ := src then return if op.text == "&" then some src else none
+    let some path := components src | return none
+    let some ty ← typeOf (".".intercalate path) | return none
+    return ((← read).source.environment.shapes.indexed? ty).map fun _ => src
+  | _ => pure none
 
 private def Item.deliver (item : Item) (site : Site) (dst index : String) : Read Unit := do
   match item with
   | .index => effect site "set" [dst, index]
-  | .indexed name read_ =>
+  | .indexed name selectItem =>
     effect site "set" [dst, index]
+    let read_ := selectItem dst
     let target ← introduce name.text (← typeFor read_)
     discard <| valueInto read_ target
   | .view op base => effect site (op ++ ".load") [dst, base, index] .propagate
@@ -98,9 +113,11 @@ def each (site : Site) (header : Phrase) (body : Read Unit) : Read Unit := do
   match h : rangeHead parser header with
   | .error reason => throw reason
   | .ok (binder, source) =>
-    let extent ← source.bounds site binder
+    let elements ← source.elements?
+    let extent ← if let some src := elements then indexed site none binder src
+      else source.bounds site binder
     nested do
-      let visible ← introduce binder.text "word"
+      let visible ← if elements.isSome then temporary else introduce binder.text "word"
       let i ← if extent.item matches .table .. then pure extent.first else temporary
       let test ← label
       let deliver ← label

@@ -1779,22 +1779,33 @@ def fallsThrough : Compile Bool := do
     | some "return" | some "jump" | some "fault" | some "tail" => false
     | _ => true
 
-/-- The two-place traversal uses the ordinary length and checked index
-    expressions. A packed byte layout counts only complete cells. -/
-private def traversal (index item : Token) (source : Expr) : Compile (Expr × Expr) := do
-  let some (root,_) := placePath source | problem index "expected a named collection"
-  if index.text == root.text || item.text == root.text || item.text == index.text then
+/-- The length belongs to the collection. Borrowing selects an element
+    address on each iteration, with the same refusal and lifetime as indexing. -/
+private def traversal (index : Option Token) (item : Token) (input : Expr) :
+    Compile (Expr × (String → Expr)) := do
+  let (loan,source) := match input with
+    | .unary op src => if op.text == "&" then (some op,src) else (none,input)
+    | _ => (none,input)
+  let some (root,_) := placePath source | problem item "expected a named collection"
+  if item.text == root.text || index.any (fun i => i.text == root.text || i.text == item.text) then
     problem item "traversal needs distinct index, item and collection names"
   let s := source.site
   let mut count := Expr.field source (s.token "len")
-  let mut at_ := Expr.name index
+  let position := fun (visible : String) => Expr.name (index.getD {item with text := visible})
+  let mut at_ := position
   if let .field base fmt := source then
     if (← fieldType? source).isNone then
       if let .ok layout := Core.ByteLayout.parse fmt.text then
         let width := Expr.literal s layout.bytes
         count := .binary (s.token "/") (.field base (s.token "len")) width
-        at_ := .binary (s.token "*") at_ width
-  return (count,.index source s at_)
+        at_ := fun i => .binary (s.token "*") (position i) width
+  return (count,fun i =>
+    let cell := Expr.index source s (at_ i)
+    loan.elim cell fun op => .unary op cell)
+
+private def collectionItem (source : Expr) : Compile Bool := do
+  if let .unary op _ := source then return op.text == "&"
+  return ((← fieldType? source).bind (← get).shapes.indexed?).isSome
 
 /-- Parse a structured control statement. The supplied block reader owns lexical
     scope and can mix place operations and nested word control. -/
@@ -1859,8 +1870,10 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
     let item ← if (← accept ",") then some <$> name else pure none
     expect "in"
     let source ← syntaxP Surface.expression
+    let hidden := item.isNone && (← peek).text != ".." && (← collectionItem source)
+    let item := if hidden then some index else item
     let walk ← item.mapM fun n => do
-      let (count,read) ← traversal index n source
+      let (count,read) ← traversal (if hidden then none else some index) n source
       return (count,n,read)
     let source := if walk.isSome then Expr.literal s 0 else source
     if let some (table,rowIndex) := (match source with
@@ -1907,7 +1920,7 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
       emit s [if ty == some "span" then "span.len" else "bytes.len",upper,lower]
       pure (lower,ty == some "span")
     withScope do
-      let visible ← declare index "word"
+      let visible ← if hidden then freshWord else declare index "word"
       let i ← freshWord
       let test ← freshLabel
       let body ← freshLabel
@@ -1924,7 +1937,8 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
       mark s body
       if indexed then emit s ["set",visible,i]
       else emit s [if span then "span.load" else "bytes.load",visible,lower,i,"?"]
-      if let some (_,n,read) := walk then
+      if let some (_,n,selectItem) := walk then
+        let read := selectItem visible
         let dst ← declare n (← bindingType read)
         expressionTo dst read
       let outer := (← get).loopTargets

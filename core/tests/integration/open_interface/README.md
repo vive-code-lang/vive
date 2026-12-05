@@ -168,8 +168,7 @@ interface Work
 dynamic Action = Work
 
 fn run_actions(jobs:slice<Action>)
-  for i in 0..jobs.len
-    job = &jobs[i]
+  for job in &jobs
     job.run()?
 ```
 

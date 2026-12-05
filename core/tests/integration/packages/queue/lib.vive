@@ -62,8 +62,7 @@ interface Groups
 dynamic Group = Groups
 
 fn run_actions(jobs:slice<Action>)
-  for i in 0..jobs.len
-    job = &jobs[i]
+  for job in &jobs
     job.run()?
 
 fn run_group(root:ref<Group>, id:word)

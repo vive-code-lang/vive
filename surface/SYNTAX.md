@@ -146,6 +146,21 @@ refuses the put and leaves `text` with the caller. Here the failure
 handler drops it. Use `option_ref(&jobs[i].body)?` for a short read
 while the store stays put.
 
+To visit a named collection, choose what the loop body needs.
+
+| Loop header | What the body receives |
+| --- | --- |
+| `for job in jobs` | A copy of each item |
+| `for i, job in jobs` | Its index and a copy |
+| `for job in &jobs` | A shared reference to each item |
+| `for i, job in &jobs` | Its index and a shared reference |
+
+Use the borrowed form for a large record, an owner or a
+[list of callable objects](../core/tests/integration/open_interface/README.md#call-a-list-of-workers).
+The loop reads the length once and checks each index as it reaches it.
+In sparse storage a vacant index refuses. For records decoded from a
+byte view, use the copy form because there is no typed object to borrow.
+
 For a fresh local, `slots.borrow row jobs i ?` infers the reference
 type. Likewise, `buffer.take jobs job ?` infers the element type,
 `dup item source` copies a copyable referent, and

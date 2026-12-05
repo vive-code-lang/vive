@@ -34,7 +34,7 @@ fn selected(mask limit) -> order
   selection := select_rows<u8>(mask, limit)?
   on fail drop(selection)
   acc := 0
-  for i in 0..selection.indices.len
-    acc = acc *% 64 +% selection.indices[i]
+  for index in selection.indices
+    acc = acc *% 64 +% index
   drop selection
   return acc

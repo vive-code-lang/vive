@@ -227,6 +227,24 @@ fn caller(edit data:mutbytes, rows:view<bool>) -> sum last before
     assert not fn(data, 7, flags, 2, *(c.byref(x) for x in result))
     assert data[0] == 7
 
+    records = work / "records"
+    records.mkdir()
+    fn = export(records, """places: word
+record Sample repr C value:word derive copy forget
+fn caller(rows:slice<Sample>) -> sum visited saved
+  row = 99
+  total, count = 0, 0
+  for i, row in &rows
+    if i == 1 continue
+    total += row.value
+  for row in rows
+    if !row.value break
+    count += 1
+  return total, count, row
+""", [OUT, c.c_size_t])
+    samples = (WORD * 4)(3, 10, 0, 7)
+    assert observe(fn, samples, 4) == (10, 2, 99)
+
 
 def check_return_order(work):
     fn = export(work, """places: word
