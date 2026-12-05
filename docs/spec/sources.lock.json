@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "d7d995b3c9c41bd296b144050cce44bf840c883e",
+  "reviewed_commit": "dafdd3b9cd34cc598ac5850618c753afb63bbc7b",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed the direct calling convention for shared source workers. Archived calls, mutable places and the two ordinary exits retain their existing contract."
+  "review_reason": "Reviewed collection traversal, independent source replay, callback argument types and the unchanged public C interface."
 }

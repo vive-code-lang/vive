@@ -4,6 +4,18 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 396 / contract 409 — iterate over typed items and bind host methods
+
+[Surface](../../surface/spec/SPEC.md#s-frame-001) can bind a copied
+item with `for item in rows` or borrow it with `for item in &rows`.
+A leading index is optional. The indexed read and loan rules from
+[VC-005](../../core/spec/SPEC.md#vc-005) still apply.
+
+The [C++ callback adapter](../../core/tests/integration/open_interface/README.md#use-typed-c-methods)
+maps spans, references and multiple results to the existing
+[VC-013 ABI](../../core/spec/SPEC.md#vc-013). A method that can throw
+needs a host exception handler. Existing programs need no changes.
+
 ## Draft 395 / contract 408 — call borrowed workers
 
 A host can lend a [list of open interface descriptors](../../core/tests/integration/open_interface/README.md#call-a-list-of-workers)
@@ -7114,3 +7126,5 @@ Interface review at `385a2c9d2cb6f342344c3f3da6d0ee116ca3d688`: Reviewed typed z
 Interface review at `4d420454665fb39a9753a281b16f06aaa1e386bf`: Reviewed VC-005, VC-012 and VC-013 for shared loans of interface descriptors, native table declarations, scoped calls and package placement.
 
 Interface review at `d7d995b3c9c41bd296b144050cce44bf840c883e`: Reviewed the direct calling convention for shared source workers. Archived calls, mutable places and the two ordinary exits retain their existing contract.
+
+Interface review at `dafdd3b9cd34cc598ac5850618c753afb63bbc7b`: Reviewed collection traversal, independent source replay, callback argument types and the unchanged public C interface.
