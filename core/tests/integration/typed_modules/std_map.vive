@@ -32,3 +32,19 @@ unexpected:
   drop(map);
   fail;
 }
+
+pub fn copy(val x:word) -> result:word {
+  let map:table.Map<PackedBytes,word>;
+  invoke table.init(0,map)?;
+  offered = x;
+  invoke table.put_bytes(map,"bytes\x00",offered) else empty;
+  view = &map;
+  invoke table.get_bytes(view,"bytes",prefix) -> empty, exact;
+exact:
+  invoke table.get_bytes(view,"bytes\x00",saved) else empty;
+  drop(map);
+  return saved;
+empty:
+  drop(map);
+  fail;
+}

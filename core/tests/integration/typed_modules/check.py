@@ -17,6 +17,7 @@ def lexical_imports(work):
     observed = subprocess.check_output([BIN / 'vive', 'run', app, 'exercise', '3'])
     assert json.loads(observed) == {'status':'ok','result':126}
     table = HERE / 'std_map.vive'
+    run_native_and_reference(work, table, 'copy', [(83, 83)])
     output = work / "relocated.vive"
     subprocess.run([CORE.parent / "surface/vive", "emit-core-export", table,
                     "--entry", "run", "--output", output], check=True)

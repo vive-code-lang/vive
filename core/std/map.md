@@ -89,7 +89,7 @@ as `! key,value` names the additional owned inputs returned on that exit.
 | `insert(map,key,value)` | For a new key, store the pair and return `1`. For an equal key, drop the offered pair, keep the resident pair and return `0`. | Keep both offered inputs. |
 | `put(map,key,value)` | Store the pair. On replacement, retain the resident key and drop the offered key and old value. | Keep both offered inputs. |
 | `put_bytes(map,key,value)`, `put_text(map,key,value)` | Copy the key bytes and move the value into the map. `put_text` validates UTF-8 first. | Keep the value, including when validation fails. |
-| `get(view,query)` | Copy the resident value. Its type must allow duplication. | Key absent. |
+| `get(view,query)`, `get_bytes(view,query)` | Copy the resident value. Its type must allow duplication. | Key absent. |
 | `borrow_get(view,query)` | Lend the resident value for a shared query of type `ref<K>`. | Key absent. |
 | `borrow_bytes(view,query)`, `borrow_text(view,query)` | Lend the resident value for a byte descriptor or a shared `Utf8String`, respectively. | Key absent. |
 | `take_key(map,query)`, `take_bytes(map,query)` | Remove the entry, dispose of its stored key, and transfer the value to the caller. | Key absent. |
@@ -97,8 +97,10 @@ as `! key,value` names the additional owned inputs returned on that exit.
 Byte and text operations address the same `Map<PackedBytes,V>`. Equality
 compares the exact length and bytes. Use `put_bytes` for arbitrary binary
 keys or `put_text` when a write must validate the proposed text. A
-`slice<u8>` or `ref<buffer<u8>>` can supply the byte query. Both borrowed
-lookups read the query without allocating a temporary key.
+`slice<u8>` or `ref<buffer<u8>>` can supply the byte query. These lookups read
+the query without allocating a temporary key. Use `get_bytes` when you need
+a copy that outlives the map. The [binary key example](../tests/integration/typed_modules/std_map.vive)
+uses it to distinguish a key ending in a zero byte from its shorter prefix.
 
 ## Carrying a loan
 

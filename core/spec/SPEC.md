@@ -1632,6 +1632,8 @@ The [shape and rank model](../bench/btree-into/Shape.lean) bounds both stacks un
 
 #### Packed byte keys
 
+`map_put_bytes` packs a borrowed byte key and transfers the value according to `map_put`. Refusal preserves the offered value and releases any packed key. `map_copy_bytes` duplicates the resident value from a borrowed byte query, with no loan on the map in its result. A miss leaves the result vacant. The `std.map` module exposes these operations as `put_bytes` and `get_bytes`.
+
 `map_get_key_value_bytes`, `map_get_bytes` and `set_get_bytes` query stored `PackedBytes` keys using a borrowed byte view or a checked interior call window. The returned references depend on the collection, not the temporary query, so the query can be reused after the call. These ordinary library procedures allocate no query key; exact byte equality resolves matching full hashes. An invalid window takes the normal refusal edge before the callee runs. This is a concrete library API, not a general heterogeneous-key trait or a new Surface connector.
 
 A mutable map or set can also remove an entry using an independently borrowed key or byte window. On a hit, `map_remove_entry` and `map_remove_entry_bytes` transfer the original key and value. The value-only forms dispose of the resident key. Set take transfers the resident, and set erase disposes of it. A miss preserves the collection. A query still borrowed from that collection cannot supply the exclusive removal call.

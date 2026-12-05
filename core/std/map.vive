@@ -52,18 +52,16 @@ pub fn restore<K,V>(take held:MapDisjoint<K,V>, take values:slots<V>)
 
 // Copy the key only on write. Failure keeps the caller's value.
 pub fn put_bytes<V>(edit map:Map<PackedBytes,V>, key:bytes, take value:V) ! value {
-  size = key.len;
-  invoke packed_from(key,0,size,owned)?;
-  invoke map_put(map,owned,value) else refused;
-  return;
-refused:
-  drop(owned);
-  fail;
+  invoke map_put_bytes(map,key,value)?;
 }
 
 pub fn put_text<V>(edit map:Map<PackedBytes,V>, key:bytes, take value:V) ! value {
   invoke utf8_validate(key,valid,error)?;
   invoke put_bytes(map,key,value)?;
+}
+
+pub fn get_bytes<V>(map:ref<Map<PackedBytes,V>>, query:bytes) -> value:V {
+  invoke map_copy_bytes(map,query,value)?;
 }
 
 // The query can be released as soon as the call returns.

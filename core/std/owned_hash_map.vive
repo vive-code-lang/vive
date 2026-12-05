@@ -241,6 +241,12 @@ bind map_merge_values<ReplaceValue,_> replace_value
 fn map_put<K,V> edit map take key take value ! key value
   invoke map_merge<ReplaceValue,K,V> map key value ?
 
+# Pack a borrowed key once. On refusal return the value to the caller.
+fn map_put_bytes<V>(edit map:HashMap<PackedBytes,V>, key:bytes, take value:V) ! value
+  owned := packed_from(edit key, 0, key.len)?
+  on fail drop(owned)
+  map_put(edit map, move owned value)?
+
 fn map_insert<K,V> edit map take key take value -> inserted ! key value
   let hash pos
   with edit map as ..
@@ -421,6 +427,10 @@ fn get_key_value_bytes<V> edit map:ref<HashMap<PackedBytes,V>> edit query:bytes 
 fn get_bytes<V> edit map:ref<HashMap<PackedBytes,V>> edit query:bytes -> value:ref<V>@map
   let key:ref<PackedBytes>
   get_key_value_bytes .. ?
+
+fn copy_bytes<V>(map:ref<HashMap<PackedBytes,V>>, query:bytes) -> value:V
+  invoke map_get_bytes map query found ?
+  dup value found
 
 namespace map_remove
 

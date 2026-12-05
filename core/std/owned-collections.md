@@ -68,6 +68,12 @@ Choose the close operation according to what you need to recover.
 | `map_merge<P,K,V>` | Call the bound `map_merge_values<P,V>` with a shared resident and an editable proposal. Success installs the proposal as in `map_put`. Refusal keeps the resident and returns the key and current proposal. | Insert the proposal directly. [Counting client](../../examples/benchmarks-game/k-nucleotide.vive) |
 | `map_entry` | `Occupied` holds a ticket and the original value. The ticket owns the resident key. The equal candidate is disposed of. | `Vacant` holds a ticket with the candidate key and the probe position. |
 
+For `HashMap<PackedBytes,V>`, `map_put_bytes(edit map, key, move value)?` packs
+the borrowed byte string and calls `map_put`. Refusal returns the value and
+disposes of any temporary key. Use `map_copy_bytes` with a shared map view to
+copy a duplicable value without allocating a key. Use `map_get_bytes` to
+borrow the value.
+
 ### Edit one binding or several
 
 Use `invoke map_edit table key state args found ?` when a handler can finish the edit in one call. In the module that defines the argument type `A`, bind `map_edit_value<A,S,V>` to a procedure that edits the stored value (`V`), caller state (`S`) and arguments (`A`), in that order. For example, `bind map_edit_value<Change,word,Entry> update_cell` selects the handler for a `Change` request. A missing key succeeds with `found = 0` and skips the handler. On a hit, success sets `found = 1`. If the handler refuses, the call takes the refusal exit with no `found` result. Edits to the stored value, state and arguments are visible on either handler exit.
