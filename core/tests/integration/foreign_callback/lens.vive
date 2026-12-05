@@ -1,0 +1,18 @@
+interface Window
+  fn data(self:ref<Self>) -> xs:slice<word>@self
+dynamic Lens = Window
+
+record Offset index:word derive copy forget
+
+private fn read_lens(q:ref<Offset>, view:ref<Lens>) -> result:word
+  xs := view.data()?
+  if q.index == 9
+    fault()
+  return xs[q.index]
+
+extern c noescape acquire(q:ref<Offset>, n:word) -> result:word = visit_window via read_lens
+
+fn at(n index:word) -> result:word
+  q := Offset(index)
+  on fail return 0
+  return acquire(&q, n)?

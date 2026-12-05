@@ -30,23 +30,32 @@ def main(work):
 
     # Use the same C client after the package linker has renamed the callbacks.
     (work / "lines.vive").write_text(lines.read_text())
+    lens = (HERE / "lens.vive").read_text()
+    (work / "lens.vive").write_text(lens)
     (work / "vive.toml").write_text("""[package]
 name = "lines"
 version = "1"
+sources = ["lens.vive"]
 [[module]]
 name = "lines"
 surface = ["lines.vive"]
 [exports]
+at = "vive_at"
 "lines.score" = "vive_score"
 "lines.cancel" = "vive_cancel"
 [native]
-trust = ["lines@1/lines.vive"]
+trust = ["lines@1/lines.vive", "lines@1/lens.vive"]
+inline = ["vive_at"]
 """)
     archive = work / "lines.a"
     subprocess.run([sys.executable, "-S", CORE.parent / "vive", "package", "build", work,
-                    "--cache", work / "cache", "--kind", "static", "-o", archive],
+                    "--cache", work / "cache", "--kind", "static", "--header", work / "lines.h", "-o", archive],
                    stdout=subprocess.DEVNULL, check=True)
     exercise(archive)
+    client = work / "window"
+    subprocess.run([os.getenv("CXX", "c++"), "-O2", "-std=c++20", "-I", CORE / "runtime",
+                    "-I", work, HERE / "lens.cc", archive, "-o", client], check=True)
+    subprocess.run([client], check=True)
 
     path = work / "bad.vive"
     for old, new, reason in [
@@ -58,6 +67,12 @@ trust = ["lines@1/lines.vive"]
         path.write_text(lines.read_text().replace(old,new))
         bad = subprocess.run([BIN / "vive", "check", path], capture_output=True, text=True)
         assert bad.returncode == 1 and reason in bad.stderr, bad.stderr
+    path.write_text(lens.replace("via read_lens", "via escape") + """
+private fn escape(q:ref<Offset>, view:ref<Lens>) -> xs:slice<word>@view
+  return view.data()?
+""")
+    bad = subprocess.run([BIN / "vive", "check", path], capture_output=True, text=True)
+    assert bad.returncode == 1 and "remain live on both exits" in bad.stderr, bad.stderr
     print("Scoped callback, repeated edits, refusal, fault and borrowed typed C payloads passed")
 
 

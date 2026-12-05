@@ -4,7 +4,7 @@
 
 ## Run the native client
 
-From the repository root, use the [Core toolchain](../../../README.md#try-it), Python 3.11+, a C11 compiler (`CC`) and `ar`.
+From the repository root, use the [Core toolchain](../../../README.md#try-it), Python 3.11+, C11 and C++20 compilers (`CC` and `CXX`) and `ar`.
 
 ```sh
 ./dev build vive nativeC packageCore
@@ -45,6 +45,20 @@ bool visit_lines(bool (*line)(void *, const uint8_t *, size_t, uint64_t *),
 Core checks the target's signature, its access to the receiver and whether the receiver stays live on success and refusal. The receiver can be a nominal value or a shared reference. Callbacks cannot return a loan to C. The wrapper stages fresh outputs and publishes only the values promised on the selected exit. An ordinary refusal returns `false` to C, which may stop or continue. A fault stops later calls on that context and propagates to Vive even if C reports success.
 
 C must pass the original `ctx`, invoke the callback synchronously on the calling thread and keep each borrowed argument valid until the callback returns. It must respect layouts, lengths and exclusive access, release all borrowed pointers by the end of the call and return without unwinding. The [native runner](check.py) uses `nativeC export-many --interface` with `--trust-foreign-module` for the declaring file. The client includes its `.providers.h` and `.abi.h`. A package records the grant under `[native].trust`.
+
+## Lend a native object without moving it
+
+The [C++ provider](lens.cc) constructs a noncopyable window on its stack. It
+binds a method with `vive::borrowed::callback` and lends a `ref<Lens>` to the
+[checked callback](lens.vive). The method returns a shared slice of the
+window's storage tied to its receiver with `@self`. A `via` callback cannot
+return that slice to its provider. The same module grant and `noescape`
+contract apply to both linked and inline callers.
+
+Acquisition can refuse before the window is live. Once acquired, the window
+stays at its original address until the callback returns. The C++ destructor
+runs on success, refusal and a nested Vive fault. The enclosing Vive procedure
+can handle an ordinary refusal. A fault propagates past that handler.
 
 ## Proofs for the compiled line clients
 

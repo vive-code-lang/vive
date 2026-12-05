@@ -4586,6 +4586,12 @@ The provider must honor layout, valid representations, writable extents, aliasin
 
 Use `via` on a scoped foreign declaration to bind a checked callback. For example, `extern c noescape walk<C>(edit state:C, data:bytes) -> sum:word = visit_lines via Visitor.line<C>` supplies `state` as the receiver. The receiver is a nominal value or shared reference retained on both exits. The driver must grant the editing authority the callback needs. At the C boundary a typed boolean callback pointer and opaque context pointer replace the receiver. On each invocation the callback receives that same context first. The other arguments follow the scoped ABI. The callback cannot return borrowed slots or transfer owned buffers.
 
+A synchronous callback can borrow an open interface as `ref<I>`. Its
+methods can lend views tied to that receiver for the duration of the
+callback. The host can keep an address-sensitive native object in place
+while Vive operates on its views. The callback cannot return a view to
+the provider. [Stack-local example](../../core/tests/integration/foreign_callback/README.md#lend-a-native-object-without-moving-it)
+
 An explicitly edited live C object or scalar passed to a direct provider requires `noescape` and a writable pointer in the C signature. Both ordinary exits retain the input and its edits. The provider must return valid values and release its references by the end of the call. `mutbytes` uses the pointer and byte count.
 
 The C provider may call back zero or more times on the calling thread. It must respect exclusive access and end its use of the callback and context before returning. A fault disables further calls on that context and propagates through the driver. The callback contributes method choices, provider grants and worker effects to admission. Execution of the provider is native and trusted. Its callback lifetime is synchronous. [Callback clients](../../core/tests/integration/foreign_callback/README.md)

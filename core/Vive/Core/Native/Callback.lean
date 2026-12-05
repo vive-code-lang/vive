@@ -27,7 +27,7 @@ def Emitter.callbackAdapter (e : Emitter) (target stem context : String) : Callb
     else if inputs.contains 0 then "*" ++ context else "&" ++ context
   let mut fields := [stateType ++ " state;"]
   let mut init := [".state = " ++ actual]
-  let mut setup := #["  " ++ tag ++ " *ctx = raw;"]
+  let mut setup := #["  " ++ tag ++ " *ctx = (" ++ tag ++ " *)raw;"]
   let mut after := #[]
   let mut params := #["void *raw"]
   let mut args := #["ctx->state"]

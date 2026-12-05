@@ -66,7 +66,7 @@ private def contextDecl : Read (String × FormalType × Bool) := do
 private def entry (tag : String) (cb : Signature) : Read (String × Bool) := do
   expect ("struct " ++ tag ++ " *")
   let ctx ← name
-  expect ("= " ++ cb.receiver.name ++ ";")
+  expect ("= (struct " ++ tag ++ " *)" ++ cb.receiver.name ++ ";")
   let guardFault ← accept ("if (" ++ ctx ++ "->fault) return false;")
   return (ctx,guardFault)
 

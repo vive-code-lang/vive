@@ -31,13 +31,15 @@ def initialUses (ctx : Context) (q : CheckedProc) : List Use :=
   | none => uses
 
 /-- Only the first slot of each callback frame is an opaque context.
-    The other object arguments cross the C boundary after substitution. -/
+    Shared interfaces retain their scoped table ABI. Other object arguments
+    cross the C boundary after substitution. -/
 private def callbackObjects (ctx : Context) (d : Proc) : List Ty := Id.run do
   let some (name,types) := d.callback | return []
   let target := ctx.procs[name]!.decl
   let subst := target.params.zip types
   let formal := (target.args.drop 1).map fun s => {s with ty := s.ty.subst subst}
-  return (d.args.drop 1 ++ formal).filterMap fun s => (Foreign.param s).objectType?
+  return (d.args.drop 1 ++ formal).filterMap fun s =>
+    if Foreign.sharedInterface ctx.program.records s.ty then none else (Foreign.param s).objectType?
 
 /-- Typed views and C products constrain only the parameters that become
     actual fields. Explicit call tuples can introduce a product even if the
