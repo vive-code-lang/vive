@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "671eacdc37c522c3809df0dd6e594c4f91725dea",
+  "reviewed_commit": "0b70be43977930c50b19fb311a944312803c653b",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed VC-010 and VC-013 provider suffixes, physical bindings, package identities, exit publication and host grants"
+  "review_reason": "Reviewed VC-010 and VC-013 direct provider frames, scalar representations, pointer hints and native return conventions"
 }

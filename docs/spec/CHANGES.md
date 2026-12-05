@@ -7344,3 +7344,5 @@ Interface review at `8393388808075b669aa8a55e2a2e522944759832`: Reviewed VC-005 
 Interface review at `0a15d2890480335ddac36fe304cf39ef6457e13d`: Reviewed conditional BinaryHeap mobility under VC-007 and VC-013 with a host-created priority queue
 
 Interface review at `671eacdc37c522c3809df0dd6e594c4f91725dea`: Reviewed VC-010 and VC-013 provider suffixes, physical bindings, package identities, exit publication and host grants
+
+Interface review at `0b70be43977930c50b19fb311a944312803c653b`: Reviewed VC-010 and VC-013 direct provider frames, scalar representations, pointer hints and native return conventions
