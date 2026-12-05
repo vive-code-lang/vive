@@ -70,8 +70,15 @@ fn run val size -> answer
   guard copy.len == 4, copy[0] == 99, copy[3] == 42
   vector_assign(edit copy, data[6,2])?
   guard copy.len == 2, copy[1] == 122
+  let rows:buffer<buffer<u8>>
+  buffer.init rows 0 ?
+  on fail drop(rows)
+  vector_push_slice(edit rows, copy[0,2])?
   vector_assign(edit copy, data[0,2])?
   guard copy.len == 2, copy[0] == 42
+  row := vector_get(&rows, 0)?
+  guard row[0] == 121
+  drop(rows)
   drop(copy)
   drop(data)
   answer = one +% (two <<% 8)

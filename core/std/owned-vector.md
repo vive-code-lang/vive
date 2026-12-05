@@ -36,6 +36,12 @@ copying. These operations infer the element type from the source.
 | A longer vector with the old prefix intact | `vector_extend(edit data, more)?` |
 | Replace the live contents, reusing existing capacity | `vector_assign(edit data, saved[0,saved.len])?` |
 
+To collect rows of different lengths in a `Vector<Vector<T>>`, use
+`vector_push_slice(edit rows, src)?`. It appends an owned copy of
+the slice and grows the outer vector as needed. Later changes to
+the source leave the saved row alone. On refusal the previous rows
+survive and the new allocation is released.
+
 If allocation fails, the destination keeps its previous contents.
 Assigning an empty slice clears the vector. Assignment also requires
 permission to forget the old elements. The source must borrow a
