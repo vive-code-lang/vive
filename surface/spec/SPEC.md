@@ -3271,7 +3271,8 @@ in declaration order. These [C++ aliases](../../core/tests/integration/open_inte
 preserve the existing status, borrowing and transfer rules.
 
 For a typed host, `vive::borrowed::callback<Descriptor>(host)` can
-select public methods by name. Explicit member pointers take precedence.
+select methods by name. A host can grant `vive::methods<Descriptor>`
+access to private members. Explicit member pointers take precedence.
 For a single method, an unambiguous `operator()` takes precedence over
 lookup by name. This adapter requires a non-throwing receiver.
 

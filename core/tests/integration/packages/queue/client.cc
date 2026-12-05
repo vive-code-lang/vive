@@ -413,7 +413,8 @@ static void check_value_owner() {
     assert(!resize(1));
 
     // Neither entry needs a definition of release_image_pin to read the count.
-    struct Empty {
+    class Empty {
+        friend struct vive::methods<vv_obj_Catalog>;
         uint64_t count() const noexcept { return 0; }
         bool cover(const vv_owned_Cover**) const noexcept { return false; }
     } empty;

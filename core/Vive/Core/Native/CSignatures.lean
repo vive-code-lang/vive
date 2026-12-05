@@ -118,8 +118,9 @@ private def memberBindings (name : String) (methods : List (String × MethodSlot
     let pointers := members.map ("&H::" ++ ·)
     ["#if " ++ String.intercalate " && " available,
      "template<> struct vive::methods<" ++ name ++ "> {",
-     "  template<class H> using named = ::vive::borrowed::detail::members<" ++
-       String.intercalate ", " pointers ++ ">;",
+     -- The nested class retains access when the host befriends this interface.
+     "  template<class H> struct named : ::vive::borrowed::detail::members<" ++
+       String.intercalate ", " pointers ++ "> {};",
      "};", "#endif"]
 
 private def hostMethods (records : List Record) (name : String) (methods : List (String × MethodSlots)) : String :=

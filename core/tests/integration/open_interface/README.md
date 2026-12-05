@@ -70,6 +70,11 @@ private members, or overloads, pass member pointers from a scope where
 each is visible. Supply them in table order. Use this explicit form if
 a method name is a keyword or a macro when the header is read.
 
+To keep the names private and let one interface bind them, declare
+`friend struct vive::methods<vv_obj_Catalog>;` in the host class.
+The [queue client's catalog](../packages/queue/client.cc) does this
+for its `count` and `cover` methods.
+
 The [C plugin client](host.c) uses `VV_METHODS_<descriptor>(visitor, context)`
 to expand the same list. Each visit receives the context and a method
 name. For a custom C++ table, the visitor can return `&Host::name`.
