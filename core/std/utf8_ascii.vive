@@ -3,14 +3,8 @@ import utf8_view.vive
 places: word
 
 fn utf8_str_is_ascii edit text:ref<Utf8String> edit view:Utf8Str@text -> ascii
-  let data:slice<u8>, prefix
-  utf8_str_as_bytes .. data ?
-  size = data.len
-  if try invoke byte_slice_ascii_prefix(data, prefix)
-    drop(data)
-    return size == prefix
-  drop(data)
-  fail
+  using data := utf8_str_as_bytes(..)?
+  return data.len == byte_slice_ascii_prefix(edit data)?
 
 # Setting bit 5 folds only ASCII capitals. Each addition stays within its own
 # octet. The high bit changes between the two sums exactly for A through Z.
@@ -51,14 +45,6 @@ private fn equal_ascii_bytes(edit left right:slice<u8>) -> equal
 namespace utf8_str
 
 fn eq_ignore_ascii_case edit left:ref<Utf8String> edit a:Utf8Str@left edit right:ref<Utf8String> edit b:Utf8Str@right -> equal
-  let x y:slice<u8>
-  as_bytes left a x?
-  as_bytes right b y else held_left
-  equal_ascii_bytes x y equal else held_both
-  drop y, x
-  return
-  held_both:
-  drop(y)
-  held_left:
-  drop(x)
-  fail
+  using x := as_bytes(edit left a)?
+  using y := as_bytes(edit right b)?
+  equal_ascii_bytes x y equal?

@@ -60,7 +60,6 @@ private fn unit src at -> value
   return acc
 
 private fn unicode src at -> next wire width
-  let scalar:Utf8Scalar
   code = unit(src, at)?
   pos = at +% 4
   if code >= 0xd800
@@ -71,10 +70,8 @@ private fn unicode src at -> next wire width
       guard low >= 0xdc00, low <= 0xdfff
       code = 0x10000 +% ((code -% 0xd800) <<% 10) +% (low -% 0xdc00)
       pos +%= 4
-  invoke utf8_scalar_from_word code scalar ?
-  on fail drop(scalar)
-  invoke utf8_scalar_encode scalar wire width ?
-  drop scalar
+  using scalar := utf8_scalar_from_word(code)?
+  utf8_scalar_encode .. ?
   next = pos
 
 private fn escape byte -> value

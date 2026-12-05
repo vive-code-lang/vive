@@ -5,23 +5,11 @@ places: word
 
 static for kind in [lower, upper]
   fn vector_{kind}_bound<T> edit data:ref<Vector<T>> first end edit key:ref<T> -> pos
-    let view:slice<T>
-    invoke vector_slice data first end view else invalid
-    invoke slice_{kind}_bound<T>(view, key, pos) else release
-    drop(view)
+    using view := vector_slice(..)?
+    slice_{kind}_bound view .. ?
     pos +%= first
-    return
-    release:
-    drop(view)
-    invalid:
-    fail
 
 fn vector_binary_search<T> edit data:ref<Vector<T>> first end edit key:ref<T> -> pos found
-  let view:slice<T>
-  if try invoke vector_slice(data, first, end, view)
-    if try slice_binary_search(view, ..)
-      drop(view)
-      pos +%= first
-      return
-    drop(view)
-  fail
+  using view := vector_slice(..)?
+  slice_binary_search view .. ?
+  pos +%= first
