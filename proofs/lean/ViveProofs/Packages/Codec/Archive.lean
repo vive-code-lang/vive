@@ -47,8 +47,9 @@ theorem read_body : Reconstruct body := by intro x; unfold body; restore_fields
 payload_codec Body
 theorem body_stable (b : Body) : body (body b) = body b := by simp [body,procedure_stable]
 
-open Vive.Compiler.Package (Body Member Recipe WordContract)
+open Vive.Compiler.Package (Body Member Recipe WordContract BoundEntry)
 record_codec WordContract
+record_codec BoundEntry
 
 def member (u : Member) : Member := { u with signature := procedure u.signature, body := u.body.map body }
 def image (u : Image) : Image := { u with headers := u.headers.map header, members := u.members.map member, slices := u.slices.map slice }
