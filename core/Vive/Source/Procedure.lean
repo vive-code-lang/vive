@@ -27,7 +27,7 @@ def readTarget (site : Line) (abi symbol : String) : Except String Core.NativeLe
   match abi with
   | "c" => pure (Core.NativeLeaf.external symbol)
   | "vtable" => pure (.indirect symbol)
-  | _ => site.problem "expected c SYMBOL or vtable MEMBER"
+  | _ => site.problem "expected c SYMBOL, vtable MEMBER or region ADDRESS EXTENT"
 
 def readCallback : List String → Option String × List String
   | "via" :: target :: rest => (some target,rest)
@@ -44,36 +44,38 @@ def readABI : List String → Option String × List String
 
 end ForeignBinding
 
-/-- Bind the C symbol to the procedure frame used by ordinary callers. -/
+/-- The header index and body loader parse the same physical declaration. -/
+def Declaration.readSignature (d : Declaration) (name : String) (cold : Bool) (words : List String) :
+    Except String Procedure := do
+  let frame ← (Signature.parse words).mapError fun e => s!"{d.header.location}: {name}: {e}"
+  return ⟨name, frame, cold⟩
+
+/-- Resolve the native target and the procedure frame used by ordinary callers. -/
 def Declaration.foreignBinding (d : Declaration) : Except String ForeignBinding := do
   let (mode, words) ← ForeignBinding.readMode d
-  let "proc" :: name :: kind :: symbol :: sig := words |
-    d.header.problem "expected proc NAME c SYMBOL followed by a frame signature"
-  let target ← ForeignBinding.readTarget d.header kind symbol
+  let "proc" :: name :: kind :: first :: sig := words |
+    d.header.problem "expected proc NAME and a native target followed by a frame signature"
+  let read := fun sig => match d.procedure with
+    | some p => pure p
+    | none => d.readSignature name false sig
+  if kind == "region" then
+    unless mode == .noescape do d.header.problem "region requires nounwind noescape"
+    let extent :: body := sig | d.header.problem "expected region ADDRESS EXTENT"
+    return ⟨← read body,.region first extent,mode,none,none,none⟩
+  let target ← ForeignBinding.readTarget d.header kind first
   let (callback,sig) := ForeignBinding.readCallback sig
   let (effect,sig) := ForeignBinding.readEffect sig
   let (abi,sig) := ForeignBinding.readABI sig
-  let procedure ← match d.procedure with
-    | some p => pure p
-    | none => do
-      let frame ← (Signature.parse sig).mapError fun msg => s!"{d.header.location}: {name}: {msg}"
-      pure ⟨name,frame,false⟩
-  return ⟨procedure,target,mode,callback,effect,abi⟩
+  return ⟨← read sig,target,mode,callback,effect,abi⟩
 
 /-- A provider's callback target belongs to its defining lexical scope. -/
 def Declaration.mapCallback (d : Declaration) (resolve : String → Except String String) : Except String Declaration := do
   if d.words.head? != some "foreign" then return d
   let words := d.header.words
   let i := words.idxOf "proc" + 4
-  unless words[i]? == some "via" do return d
+  unless words[i]? == some "via" && words[i-2]? != some "region" do return d
   let target ← resolve words[i+1]!
   return {d with header := {d.header with content := .text (words.set (i+1) target)}}
-
-/-- The header index and body loader parse the same physical declaration. -/
-def Declaration.readSignature (d : Declaration) (name : String) (cold : Bool) (words : List String) :
-    Except String Procedure := do
-  let frame ← (Signature.parse words).mapError fun e => s!"{d.header.location}: {name}: {e}"
-  return ⟨name, frame, cold⟩
 
 /-- Assembly signatures begin at the entry clause. Indexing the frame
     lets physical schema references expand before the native leaf is typed. -/
@@ -98,7 +100,7 @@ def Declaration.procedure? (d : Declaration) : Except String (Option Procedure) 
   return none
 
 /-- Procedure modifiers precede the proc keyword. Renaming a foreign
-    procedure changes its Vive name and preserves its provider symbol. -/
+    procedure changes its Vive name and preserves its native target. -/
 def Declaration.renameProcedure (d : Declaration) (name : String) : Declaration :=
   let kind := if d.words.head? == some "method" then "method" else "proc"
   let words := d.header.words.set (d.header.words.idxOf kind + 1) name
@@ -106,6 +108,7 @@ def Declaration.renameProcedure (d : Declaration) (name : String) : Declaration 
 
 def Declaration.frameWords (d : Declaration) : List String :=
   match d.header.words.drop (d.header.words.idxOf "proc" + 2) with
+  | "region" :: _ :: _ :: frame => frame
   | "c" :: _ :: frame | "vtable" :: _ :: frame =>
     let (_,frame) := ForeignBinding.readCallback frame
     let (_,frame) := ForeignBinding.readEffect frame

@@ -2,7 +2,7 @@
 import ViveProofs.CoreSyntax.Ebnf.Provider.Effects
 
 /-! Name roles in a physical provider distinguish the declaration,
-    its C symbol or vtable member and an optional callback application. -/
+    its native target and an optional callback application. -/
 namespace ViveProofs.CoreSyntax.Ebnf.Provider
 open Vive.Source (ForeignBinding)
 open Vive.Core (NativeLeaf nameArg declaredProc typeApplication)
@@ -12,6 +12,7 @@ open Grammar.Rule (ref)
 def Target : NativeLeaf → Prop
   | .external s => isCSymbol s
   | .indirect member => Header.Name member
+  | .region a b => Header.Name a ∧ Header.Name b
   | _ => False
 
 def Applies (s : String) := ∃ n args, Types.NameArgs s n args
@@ -32,6 +33,7 @@ structure Lexical (b : ForeignBinding) : Prop where
 def targetValid : NativeLeaf → Bool
   | .external s => isCSymbol s
   | .indirect member => Vive.Identifier.valid member true
+  | .region a b => Vive.Identifier.valid a true && Vive.Identifier.valid b true
   | _ => false
 
 theorem targetValid_iff : targetValid leaf ↔ Target leaf := by
@@ -60,13 +62,14 @@ theorem valid_iff (b : ForeignBinding) : valid b ↔ Lexical b := by
 def targetWords : NativeLeaf → List String
   | .external s => ["c",s]
   | .indirect member => ["vtable",member]
+  | .region a b => ["region",a,b]
   | _ => []
 
-theorem Rules.target (r : Rules g) (h : Target leaf) : Written g (ref "foreign-target") (targetWords leaf) := by
-  cases leaf with
-  | external s => exact ((Written.lit "c").seq (Written.symbol h)).grant (r.forms _ direct (by simp [shapes]))
-  | indirect s => exact ((Written.lit "vtable").seq (Written.name h)).grant (r.forms _ indirect (by simp [shapes]))
-  | _ => contradiction
+theorem Rules.target (r : Rules g) (symbol : Header.ForeignHead mode proc tail ws leaf) (h : Target leaf) :
+    Written g (ref "foreign-target") (targetWords leaf) := by
+  cases symbol with
+  | external => exact ((Written.lit "c").seq (Written.symbol h)).grant (r.forms _ direct (by simp [shapes]))
+  | indirect => exact ((Written.lit "vtable").seq (Written.name h)).grant (r.forms _ indirect (by simp [shapes]))
 
 theorem via (h : ValidCallback cb) : Written g callback (Header.callbackWords cb) := by
   cases cb with

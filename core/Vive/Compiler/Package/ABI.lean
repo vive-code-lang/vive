@@ -99,6 +99,7 @@ abbrev StorageLookup := Option (List Ty → Result (List (Record × StorageProvi
 def grantSite (policies : StorageLookup) (q : CheckedProc) : Result (Dependencies.Row (List String)) := do
   let grants := match q.decl.nativeLeaf with
     | some (.assembly _) => ["asm:" ++ q.decl.origin]
+    | some (.region ..) => ["region:" ++ q.decl.origin]
     | some (.external _) | some (.indirect _) | some (.ambient _) => [q.decl.origin]
     | some (.linked w) => w.grants
     | none => []

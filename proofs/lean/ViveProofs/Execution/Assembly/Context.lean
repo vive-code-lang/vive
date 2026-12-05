@@ -41,7 +41,9 @@ private theorem fixedExit (h : Opaque p) (hit : q ∈ p.procs) :
 
 private theorem same (q : CheckedProc) : header q.declineAssembly.decl = header q.decl := by
   by_cases assembly : q.decl.isAssembly
-  · rw [(q.assembly_declined assembly).1]; rfl
+  · obtain ⟨_,leaf⟩ := native assembly
+    rw [(q.assembly_declined assembly).1]
+    simp [header,Proc.isRegion,leaf]
   rw [q.assembly_kept assembly]
 
 theorem context (h : Opaque p) (q : CheckedProc) :

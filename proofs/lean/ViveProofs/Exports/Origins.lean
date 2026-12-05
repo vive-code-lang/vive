@@ -11,6 +11,7 @@ def LeafGrants (trusted : List String) (q : CheckedProc) : Prop :=
   match q.decl.nativeLeaf with
   | some (.linked w) => ∀ grant ∈ w.grants, grant ∈ trusted
   | some (.assembly _) => ("asm:" ++ q.decl.origin) ∈ trusted
+  | some (.region ..) => ("region:" ++ q.decl.origin) ∈ trusted
   | some (.ambient _) => q.decl.origin ∈ trusted
   | _ => True
 
@@ -74,10 +75,10 @@ theorem nativeOrigins_iff (trusted : List String) (p : Checked) :
     apply each
     intro q z
     simp only [LeafGrants]
-    cases q.decl.nativeLeaf with
-    | none => simp [pure, Except.pure, bind, Except.bind, eq_comm]
+    cases k : q.decl.nativeLeaf with
+    | none => simp [Proc.isRegion, k, pure, Except.pure, bind, Except.bind, eq_comm]
     | some leaf =>
-      cases leaf <;> simp [pure, Except.pure, bind, Except.bind, eq_comm]
+      cases leaf <;> simp [Proc.isRegion, k, pure, Except.pure, bind, Except.bind, eq_comm]
 
       case linked worker =>
         rw [← grants]

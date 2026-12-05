@@ -1223,7 +1223,9 @@ assembly-section = "target", assembly-target, NL, { assembly-member, NL } ;
 assembly-target = "x86_64", { X86-FEATURE } | ( "aarch64" | TARGET-MACRO ), { ASM-NAME } ;
 assembly-member = "clobber", { ASM-NAME } | "|", ASM-TEXT ;
 storage-foreign = [ "private" ], "foreign", "trusted", foreign-mode, "proc", GENERIC-NAME,
-                  foreign-target, [ "via", GENERIC-NAME ], [ provider-effect ], [ "abi", ABI-SCHEMA ], storage-signature ;
+                  foreign-target, [ "via", GENERIC-NAME ], [ provider-effect ], [ "abi", ABI-SCHEMA ], storage-signature
+                | [ "private" ], "foreign", "trusted", "nounwind", "noescape", "proc", GENERIC-NAME,
+                  "region", NAME, NAME, storage-signature ;
 foreign-target = "c", C-SYMBOL | "vtable", NAME ;
 provider-effect = "effect", provider-spec | "nowait", provider-spec ;
 provider-spec = "pure" | NAME, { ".", NAME }, "@", NAME, [ ":", NAME ] ;
@@ -2652,6 +2654,28 @@ before writing the units. The normal declaring-module grant still authorizes
 each foreign call. [Provider and batch examples](../bench/foreign)
 
 The checker and native wrapper share the declared-exit occupancy predicate. `Foreign.mem_exitWrites` proves that each selected write names an originally vacant formal made live on that exit; `writeIndices_sublist` and `writeIndices_nodup` establish declaration order and at most one occurrence per formal index. The emitter uses that selected list. These facts do not prove provider initialization, foreign behavior or the absence of physical pointer aliasing. The [mixed-output fixture](../bench/foreign/writebacks.vive) exercises both provider outcomes while retaining their different outputs.
+
+##### Borrowing a native allocation
+
+A `region ADDRESS EXTENT` target names two distinct `word` fields of
+a private noncopyable record defined in the same module. It cannot
+use a variant, anchored or paired record. Its frame retains one
+edited owner on both exits and publishes one fresh `mutbytes` loan
+rooted in that owner on success. A physical region signature implies
+the edit. In a logical signature the author must specify it.
+
+No host call or allocation occurs. Empty ranges are valid. A nonempty
+range refuses if its address is null or the last byte would wrap.
+The host grants the declaring module with `--trust-region-module FILE`
+or a package `region:` grant. It is responsible for a live, initialized,
+writable allocation and exclusive access throughout the loan. The
+[checked declaration and grant](../../proofs/lean/ViveProofs/Packages/Grants/Region.lean)
+do not establish pointer validity. Allocators and disposers retain
+their own grants.
+
+An exclusive window excludes access to the owner, including through
+overlapping fields exposed by an in-place partition. Disjoint fields
+remain accessible. See the [package example](../design/packages.md#borrow-a-native-allocation).
 
 ##### Lending bytes to a provider
 

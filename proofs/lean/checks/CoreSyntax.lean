@@ -177,6 +177,15 @@ end"
   let some d := asm.declarations.find? (·.words.head? == some "asm") | throwError "missing assembly leaf"
   let locate := Vive.Frontend.locatedLine file
   discard <| IO.ofExcept (reference.readAssembly (locate d.header) (d.body.map locate))
+  let owner := "private record Page address via:word\n"
+  let logical := "pub extern region window(edit p:Page) -> data:mutbytes@p = address via"
+  let projection := (← IO.ofExcept (Vive.Surface.Frame.Logical.header "sample" none 1 logical)).declaration
+  discard <| IO.ofExcept (reference.readProvider projection.header)
+  let physical := String.intercalate " " projection.header.words
+  for source in [logical,physical] do
+    discard <| IO.ofExcept (Vive.Compiler.fromSource (owner ++ source))
+  if (Vive.Compiler.fromSource (owner ++ logical.replace "edit " "")).isOk then
+    throwError "inferred an edit for a logical declaration"
   let mut providers := 0
   for path in ["../../core/std/sync.vive","../../core/tests/integration/open_interface/decoder.vive"] do
     let snapshot ← Vive.Source.load path

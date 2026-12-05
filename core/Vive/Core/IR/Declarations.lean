@@ -535,6 +535,7 @@ inductive NativeLeaf where
   | indirect (member : String)
   | assembly (variants : List Assembly.Variant)
   | ambient (op : AmbientOp)
+  | region (address extent : String)
   deriving Repr, Inhabited
 
 structure Proc where
@@ -592,7 +593,9 @@ def Proc.foreignSymbol (p : Proc) : Option String :=
   | some (.external name) | some (.indirect name) => some name
   | _ => none
 
-def Proc.needsHost (p : Proc) : Bool := p.nativeLeaf matches some (.external _) | some (.indirect _) | some (.ambient _)
+def Proc.isRegion (p : Proc) : Bool := p.nativeLeaf matches some (.region ..)
+
+def Proc.needsHost (p : Proc) : Bool := p.nativeLeaf matches some (.external _) | some (.indirect _) | some (.ambient _) | some (.region ..)
 
 def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSafe | .threadSafeNoescape | .transport
 

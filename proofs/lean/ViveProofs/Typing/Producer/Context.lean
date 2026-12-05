@@ -126,7 +126,10 @@ theorem Context.principal (c : Context g h code) (best : PrincipalAssignment g c
 
 theorem Context.aggregates (c : Context g h code) (ok : AggregateBody g code) : AggregateBody h code := by
   have same : localRegistry g = localRegistry h := by simp only [localRegistry,c.records,c.caller,c.slots]
-  simpa only [AggregateBody,same] using ok
+  have reduced (g : Env) : AggregateBody (localRegistry g) code = AggregateBody g code := by
+    simp only [AggregateBody,AggregateTypes,localSignature]
+    rfl
+  rw [←reduced h,←same,reduced g]; exact ok
 
 theorem support_transfer (same : unhide a = unhide b) (carry : Portable p plan → Portable q plan) :
     Supply.Includes (supported p a plan) (supported q b plan) := by

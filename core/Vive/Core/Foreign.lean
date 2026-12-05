@@ -127,6 +127,15 @@ def checkOperands (args : List Slot) (names : List String) (v : Assembly.Variant
   if let some missing := args.find? (fun s => !s.live && !refs.contains s.name) then
     throw s!"assembly output '{missing.name}' needs an operand"
 
+/-- The caller retains the owner. Only the successful exit lends its storage. -/
+def checkRegion (d : Proc) (records : List Record) (address extent : String) : Result Unit := do
+  let [owner,view] := d.args | throw "a region takes one owner and lends one byte range"
+  unless d.callback.isNone && d.cCall?.isNone && d.foreignMode == .noescape &&
+      owner.methodMode == .edit && d.liveOnExit true owner && d.liveOnExit false owner &&
+      view.ty == .mutbytes && d.isFreshSuccessResult view && view.exactRoot? == some owner.name do
+    throw "a region must lend mutbytes from its edited owner on success only"
+  discard <| regionFields d records address extent
+
 /-- Native instructions have no C symbol. Their operands and both
     exit shapes still form an interface with the calling procedure. -/
 def checkInstruction (d : Proc) (records : List Record) : Result Unit := do
@@ -147,7 +156,9 @@ def checkInstruction (d : Proc) (records : List Record) : Result Unit := do
     let outputs := (← op.outputs).map fun ty => (ty,false,true,false)
     unless slots == ((← op.inputs).map fun t => (t,true,true,true)) ++ outputs do
       throw "invalid ambient floating instruction signature"
-  else throw "expected an assembly or floating instruction"
+  else if let some (.region address extent) := d.nativeLeaf then
+    checkRegion d records address extent
+  else throw "expected a native instruction"
 
 def checkCallbackArity (target : Proc) (types : List Ty) : Result Unit := do
   unless target.params.length == types.length do
@@ -301,6 +312,9 @@ def checkNativeOrigins (p : Checked) (trusted : List String) : Result Unit := do
     if leaf.decl.nativeLeaf matches some (.assembly _) then
       unless trusted.contains ("asm:" ++ leaf.decl.origin) do
         throw s!"assembly leaf '{leaf.decl.name}' requires --trust-asm-module for '{leaf.decl.origin}'"
+    if leaf.decl.isRegion then
+      unless trusted.contains ("region:" ++ leaf.decl.origin) do
+        throw s!"native region '{leaf.decl.sourceName}' requires --trust-region-module for '{leaf.decl.origin}'"
     if leaf.decl.nativeLeaf matches some (.ambient _) then
       unless trusted.contains leaf.decl.origin do
         throw s!"ambient floating instruction '{leaf.decl.name}' requires --trust-foreign-module for '{leaf.decl.origin}'"

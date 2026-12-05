@@ -8,12 +8,13 @@ import ViveProofs.Packages.Storage
 namespace ViveProofs.Packages.Grants
 open Vive.Core Vive.Compiler.Package
 
-/-- A provider introduces its own origin, a lexical assembly grant,
+/-- A provider introduces its own origin, an assembly or region grant,
     or the inherited grants of a previously linked object. -/
 def Provider (q : CheckedProc) (name : String) :=
   match q.decl.nativeLeaf with
   | some (.linked w) => name ∈ w.grants
   | some (.assembly _) => name = "asm:" ++ q.decl.origin
+  | some (.region ..) => name = "region:" ++ q.decl.origin
   | some (.external _) | some (.indirect _) | some (.ambient _) => name = q.decl.origin
   | none => False
 

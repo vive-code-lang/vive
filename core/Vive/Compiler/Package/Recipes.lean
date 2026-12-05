@@ -214,7 +214,7 @@ def Placement.headerBody (layout : Placement) (symbol root n : String) : Result 
   let proc := (workers.index.instances[n]?).map (·.name) |>.getD n
   let context := s!"{symbol} cannot inline '{proc}'"
   let supported := if layout.headerLink root n then body.headerWorker
-    else member.decl.nativeLeaf.all (· matches .ambient _ | .assembly _ | .indirect _ | .external _)
+    else member.decl.nativeLeaf.all (· matches .ambient _ | .assembly _ | .region .. | .indirect _ | .external _)
   unless supported do
     let reason := if layout.headerLink root n then "without a bank-free compiled worker" else "without a local implementation"
     throw s!"{context} {reason}. Omit this export from native.inline"

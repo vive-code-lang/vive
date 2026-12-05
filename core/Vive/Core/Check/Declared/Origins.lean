@@ -109,7 +109,7 @@ private theorem compatible (t v : Ty) (ok : (if t.isTypedView then
     exact ok
 
 private def NamedRoot (d : Proc) (s : Slot) (n : String) :=
-  Root d n ∧ Found (d.args.find? (·.name == n)) (fun parent => lends s.ty parent.ty)
+  Root d n ∧ Found (d.args.find? (·.name == n)) (fun parent => lends s.ty parent.ty ∨ d.regionLender s parent)
 
 private def BareInput (p : Program) (d : Proc) (s : Slot) :=
   (s.ty.isBorrowed → s.origins = none → s.live ∧ s.name ∈ d.yes ∧ s.name ∈ d.no) ∧ AllRoots d s ∧ (s.origins.isSome → s.ty.isBorrowed) ∧
@@ -153,7 +153,7 @@ private theorem arguments (hit : checkSlotDeclarations p d = .ok ()) :
     have eq := List.find?_some found
     exact ⟨⟨_,(Except.ok.inj ran).symm⟩,
       ⟨parent,List.mem_of_find?_eq_some found,eq_of_beq eq,live,yes,no⟩,
-      parent,found,compatible _ _ lends⟩
+      parent,found,(Bool.or_eq_true_iff.mp lends).imp (compatible _ _) id⟩
   refine ⟨by simp [named],fun n h => (all n h).1,fun _ => loan.2,?_⟩
   intro product
   unfold RootsMatch

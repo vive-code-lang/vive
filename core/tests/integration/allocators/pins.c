@@ -17,7 +17,38 @@ void release_page(uint64_t page) {
     last = (unsigned)page;
 }
 
+static uint64_t base, length;
+
+bool map_page(uint64_t *address, uint64_t *extent) {
+    assert(refs[1] == 1);
+    *address = base;
+    *extent = length;
+    return true;
+}
+
+static bool paint(uint64_t address, uint64_t extent, bool write) {
+    base = address;
+    length = extent;
+    last = 0;
+    uint64_t result = 99;
+    bool ok = vive_paint_page(write, &result);
+    assert(last == 1 && !refs[1] && result == (ok ? extent : 99));
+    return ok;
+}
+
 int main(void) {
+    uint32_t cells[3] = {0, 0, 42};
+    uintptr_t base_addr = (uintptr_t)cells;
+    assert(paint(0, 0, false));
+    assert(!paint(0, 8, false));
+    assert(!paint(UINT64_MAX - 3, 8, false));
+    assert(paint(base_addr + 1, 8, false));
+    assert(!paint(base_addr + 1, 8, true));
+    assert(!paint(base_addr, 7, true));
+    assert(cells[0] == 0 && cells[1] == 0 && cells[2] == 42);
+    assert(paint(base_addr, 8, true));
+    assert(cells[0] == 17 && cells[1] == 31 && cells[2] == 42);
+
     /* Only the first page allows two simultaneous pins. */
     assert(vive_claim_pair(0) && !refs[0]);
     assert(!vive_claim_pair(1) && !refs[1]);

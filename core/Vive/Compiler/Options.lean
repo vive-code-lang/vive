@@ -29,10 +29,11 @@ def readExportOptions : List String → IO ExportOptions
   | "--without" :: pass :: rest => do
     let options ← readExportOptions rest
     return {options with optimizer := ← IO.ofExcept (options.optimizer.disable pass)}
-  | "--trust-asm-module" :: path :: rest => do
+  | flag@"--trust-region-module" :: path :: rest | flag@"--trust-asm-module" :: path :: rest => do
     let canonical ← IO.FS.realPath path
     let options ← readExportOptions rest
-    return {options with trusted := ("asm:" ++ canonical.toString) :: options.trusted,
+    let kind := if flag == "--trust-region-module" then "region:" else "asm:"
+    return {options with trusted := (kind ++ canonical.toString) :: options.trusted,
                          inputs := options.inputs.push (← absoluteInputPath path)}
   | "--trust-foreign-module" :: path :: rest => do
     let canonical ← IO.FS.realPath path
@@ -58,7 +59,7 @@ def readExportOptions : List String → IO ExportOptions
     if options.cBinding.isSome then throw <| IO.userError "expected one C host mapping per source group"
     let mapping ← IO.ofExcept ((HostView.C.Binding.parse (← IO.FS.readFile path)).mapError fun e => s!"{path}: {e}")
     return {options with cBinding := some mapping, inputs := options.inputs.push (← absoluteInputPath path)}
-  | _ => throw <| IO.userError "expected --debug, --debug-info, --without PASS, --use-module FROM TO, --trust-asm-module FILE, --trust-foreign-module FILE, --c-host FILE, --value-root C_SYMBOL or --workspace-root C_SYMBOL"
+  | _ => throw <| IO.userError "expected --debug, --debug-info, --without PASS, --use-module FROM TO, --trust-region-module FILE, --trust-asm-module FILE, --trust-foreign-module FILE, --c-host FILE, --value-root C_SYMBOL or --workspace-root C_SYMBOL"
 
 def ExportOptions.validate (options : ExportOptions) (symbols : List String) : IO Unit := do
   if options.workspaceRoots.isEmpty && options.valueRoots.isEmpty then return

@@ -112,3 +112,22 @@ fn queue(edit roots:slots<Node>, page:word)
 
 fn child(edit roots:slots<Node>)
   state_store(edit roots[0].children, 0, node(0)?)?
+
+private record PageOwner pin:PagePin address extent:word
+extern c noescape map_page(edit address extent:word) = map_page
+extern region page_bytes(edit page:PageOwner) -> data:mutbytes@page = address extent
+
+private fn stamp_words(edit left right:mutbytes)
+  a := byte_view_mut<u32>(left)?
+  b := byte_view_mut<u32>(right)?
+  a[0] = 17
+  b[0] = 31
+
+fn paint_page(write:word) -> size:word
+  using page := PageOwner(claim(1)?, ..0)
+  map_page(edit page.address, edit page.extent)?
+  data := page_bytes(edit page)?
+  if write
+    stamp_words(edit data[0,4], edit data[4,4])?
+  drop data
+  return page.extent

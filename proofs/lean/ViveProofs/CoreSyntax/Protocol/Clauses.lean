@@ -75,7 +75,9 @@ theorem clauses_iff (shape : Segments.Forms c s) : Authority libs s g ↔ Clause
 def Lead (ws : List String) (p : Vive.Source.Procedure) :=
   (∃ free, Header.Head ws p.name (Header.modifiers p.cold free)) ∨
   (∃ mode callback effect abi target, p.cold = false ∧
-    Header.ForeignHead mode p.name (Header.annotations callback effect abi) ws target)
+    Header.ForeignHead mode p.name (Header.annotations callback effect abi) ws target) ∨
+  (∃ address extent, p.cold = false ∧
+    ws = ["foreign","trusted","nounwind","noescape","proc",p.name,"region",address,extent])
 
 def Preamble (ws : List String) (p : Vive.Source.Procedure) :=
   ∃ bare, Header.Visible ws bare ∧ Lead bare p
@@ -89,15 +91,17 @@ private theorem heading (h : Header.ProcedureGrammar ws p) :
     · exact ⟨["method",p.name] ++ ms,body,rfl,.inl ⟨flag,.inr (.inl rfl)⟩,frame⟩
     · exact ⟨["asm","proc",p.name] ++ ms,body,rfl,.inl ⟨flag,.inr (.inr rfl)⟩,frame⟩
   · cases orig with
+    | @region name address extent body sig head frame =>
+      exact ⟨_,body,head,.inr (.inr ⟨address,extent,rfl,rfl⟩),frame⟩
     | @provider mode name callback effect abi body target sig head frame =>
       let extra := Header.annotations callback effect abi
       cases head with
       | @external sym =>
         exact ⟨["foreign","trusted"] ++ Header.providerMode mode ++ ["proc",name,"c",sym] ++ extra,body,
-          by simp [extra],.inr ⟨mode,callback,effect,abi,_,rfl,.external⟩,frame⟩
+          by simp [extra],.inr (.inl ⟨mode,callback,effect,abi,_,rfl,.external⟩),frame⟩
       | @indirect member =>
         exact ⟨["foreign","trusted"] ++ Header.providerMode mode ++ ["proc",name,"vtable",member] ++ extra,body,
-          by simp [extra],.inr ⟨mode,callback,effect,abi,_,rfl,.indirect⟩,frame⟩
+          by simp [extra],.inr (.inl ⟨mode,callback,effect,abi,_,rfl,.indirect⟩),frame⟩
 
 theorem source_clauses (h : Header.Declared words p) :
     ∃ pre c, words = pre ++ (c : Segments).words ∧ Preamble pre p ∧ c.canonical ∧ c.Forms p.frame := by

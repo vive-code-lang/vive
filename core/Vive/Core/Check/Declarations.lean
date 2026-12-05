@@ -129,7 +129,7 @@ def Check.checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result Uni
     unless pc < d.body.size do throw s!"label '{name}' has no instruction"
   if d.nativeLeaf matches some (.linked _) then
     unless concreteImage do throw "linked workers are issued after source admission"
-  else if d.nativeLeaf matches some (.assembly _) | some (.ambient _) then
+  else if d.nativeLeaf matches some (.assembly _) | some (.ambient _) | some (.region ..) then
     Foreign.checkInstruction d p.records
   else if let some symbol := d.foreignSymbol then
     Foreign.checkDeclaration d symbol p.records

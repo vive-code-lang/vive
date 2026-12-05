@@ -749,8 +749,8 @@ header, callback types and resolved effects to the emitted worker.
 set through layout inference.
 `Ebnf.Provider.Rules.declaration_iff` links the physical header
 reader with lexical name checks and the maintained `storage-foreign`
-production. Its prefix contains the mode, name, direct C or indirect
-vtable target, optional callback and packed effect specification.
+production. A C or vtable target can carry callback, effect and ABI
+annotations. A region names two owner fields under `nounwind noescape`.
 `Ebnf.Framed` joins these terminal groups to the ordered signature
 clauses. `Rules.typed` obtains the name, callback and effect syntax
 from the typed provider under the native target’s name condition.

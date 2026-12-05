@@ -2,7 +2,7 @@
 import ViveProofs.CoreSyntax.Linked.Program
 import Vive.Core.Result.Lists
 
-/-! Authored native targets are external symbols, indirect methods, assembly or ambient leaves. External frames enter admission with fresh permission metadata. -/
+/-! Authored native targets are external symbols, indirect methods, regions, assembly or ambient leaves. External frames enter admission with fresh permission metadata. -/
 namespace ViveProofs.Typing.Producer.Protocol.Callback
 
 open Vive.Core Result
@@ -46,16 +46,20 @@ def ProviderTarget (leaf : Option NativeLeaf) :=
 def RawHeader (raw : RawProc) := Unlinked raw.nativeLeaf ∧ (raw.callback ≠ none → ProviderTarget raw.nativeLeaf)
 
 private theorem foreign (read : Vive.Source.Declaration.foreignBinding d = .ok out) :
-    Unlinked (some out.target) ∧ ProviderTarget (some out.target) := by
+    Unlinked (some out.target) ∧ (out.callback ≠ none → ProviderTarget (some out.target)) := by
   obtain ⟨⟨_,_⟩,_,read⟩ := bind_ok read
   dsimp only at read
   split at read <;> try cases read
+  split at read
+  · repeat' first | split at read | contradiction | obtain ⟨_,_,read⟩ := bind_ok read
+    all_goals cases read; simp [Unlinked]
+  simp only [pure_bind] at read
   obtain ⟨target,decode,read⟩ := bind_ok read
   have allowed : Unlinked (some target) ∧ ProviderTarget (some target) := by
     unfold Vive.Source.ForeignBinding.readTarget at decode
     split at decode <;> cases decode <;> simp [Unlinked,ProviderTarget]
   repeat' first | split at read | obtain ⟨_,_,read⟩ := bind_ok read
-  all_goals cases read; exact allowed
+  all_goals cases read; exact ⟨allowed.1,fun _ => allowed.2⟩
 
 private theorem table (read : RawProc.table h v ws = .ok out) : RawHeader out := by
   unfold RawProc.table at read
@@ -82,7 +86,7 @@ private theorem worker (read : Inputs.worker path d = .ok out) : RawHeader out :
   all_goals try {cases read; simp [RawHeader,Unlinked,RawProc.pendingMap]}
   all_goals try exact ambient (of_mapError read)
   all_goals obtain ⟨_,made,read⟩ := bind_ok read; cases read
-  all_goals first | exact ⟨(foreign made).1,fun _=>(foreign made).2⟩ | (have h := table (of_mapError made); exact h) | (have h := assembly (of_mapError made); exact h)
+  all_goals first | exact foreign made | (have h := table (of_mapError made); exact h) | (have h := assembly (of_mapError made); exact h)
 
 private theorem classify (read : Inputs.classify path d = .ok (.proc raw)) : RawHeader raw := by
   simp only [Inputs.classify,pure_bind] at read

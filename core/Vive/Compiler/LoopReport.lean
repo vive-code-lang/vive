@@ -266,7 +266,7 @@ def packageProfiles (plan : Native.SelectedWorkers) : List JsonOutput.Value :=
 def runChecked (program : Checked) (r : Request) (options : Optimizer.Options := {})
     (write : String → IO Unit := IO.println) : IO UInt32 := do
   let trusted ← try r.trusted.mapM fun (file : String) => do
-      if file.startsWith "asm:" then return file
+      if file.startsWith "asm:" || file.startsWith "region:" then return file
       System.FilePath.toString <$> IO.FS.realPath file
     catch e => return ← failure r "input-error" (toString e)
   let policy ← try loopPolicy catch e => return ← failure r "input-error" (toString e)

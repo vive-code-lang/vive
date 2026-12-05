@@ -60,7 +60,8 @@ theorem abi : Option.Rel DirectABI b.abi p.cCall? := by
 theorem effectSyntax (header : Header.Foreign words b) (source : b.effect = some (wait,spec)) :
     ∃ value, p.providerEffect = some value ∧ Contract p wait spec value ∧ Syntax spec := by
   have args : ∀ f ∈ b.procedure.frame.formals, Header.Name f.name := by
-    cases header with | provider _ frame => exact fun _ m => frame.names m
+    cases header with
+    | provider _ frame | region _ frame => exact fun _ m => frame.names m
   have ann := typed.effect
   rw [source] at ann
   generalize p.providerEffect = v at ann ⊢

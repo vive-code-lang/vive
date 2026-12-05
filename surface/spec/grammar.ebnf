@@ -216,7 +216,9 @@ logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ], [ pr
                     [ "[", ( "checked" | "wrapping" ), "]" ],
                     ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
                     ( "=", logical-value, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
-logical-provider = provider-binding, [ provider-effect ], NEWLINE ;
+logical-provider = provider-binding, [ provider-effect ], NEWLINE | region-binding, NEWLINE ;
+region-binding = [ "pub" ], "extern", "region", frame-word, logical-signature,
+                 "=", CORE-NAME, CORE-NAME ;
 provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
                    ( logical-signature | grouped-signature | ":", CORE-NAME ), "=", ( CORE-NAME | family-name ),
                    [ provider-abi ], [ "via", frame-word ] ;
@@ -333,7 +335,7 @@ logical-type-decl = indented-interface | indented-impl | indented-dynamic | inde
                       [ permissions, NEWLINE ], DEDENT )
                   | "type", place-name, "=", place-type, NEWLINE ;
 braced-declaration = [ "pub" ], ( braced-function | braced-type | braced-provider | braced-interface )
-                   | braced-impl ;
+                   | region-binding, ";" | braced-impl ;
 braced-function = "fn", place-name, [ progress ], logical-signature, ( frame-block | "=", logical-value, ";" ) ;
 braced-type = [ "mobile" ], record-header,
               [ permissions ], "{", { record-field, ";" }, "}"

@@ -418,6 +418,11 @@ occupy 17 bytes. Seven bytes of padding align the next row. The
 [standard library](../core/std/byte_views.vive) uses the stride to
 refuse a byte region that ends partway through a row.
 
+If a private owner holds native storage, declare an
+[`extern region`](../core/design/packages.md#borrow-a-native-allocation)
+in its module. Callers borrow `mutbytes` from the owner and can use
+`byte_view_mut<T>` to edit the rows in place.
+
 ### Share an update between a record and a borrowed row
 
 Use a [statement fragment](spec/SPEC.md#expand-declarations-at-compile-time)

@@ -53,7 +53,10 @@ theorem named_lender (sig : Signature (g.withProc d)) (kind : readType s.ty) (na
     have match_ := named_index unique (List.mem_of_find?_eq_some found)
     rw [eq_of_beq name,hit] at match_
     exact Option.some.inj match_
-  exact ⟨src,hit,live,eq.symm ▸ lender_type kind loans,root,rfl⟩
+  rcases loans with loans | region
+  · exact ⟨src,hit,live,eq.symm ▸ lender_type kind loans,root,rfl⟩
+  rw [(Proc.regionLender_iff.mp region).2.1] at kind
+  contradiction
 
 theorem lender (sig : Signature (g.withProc d)) (read : readType ((g.withProc d).ty i))
     (declared : (g.withProc d).roots i = some src) (parent : j ∈ src.roots) :

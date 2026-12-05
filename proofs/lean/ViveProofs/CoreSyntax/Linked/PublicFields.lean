@@ -14,7 +14,7 @@ open Schemas.Groups (Fields WellFormed valid_header)
 theorem lexical_fields (parsed : Header.Declared ws p) : Fields p.frame := by
   obtain ⟨_,_,⟨_,_,_,frame⟩ | ⟨b,provider,rfl⟩⟩ := parsed
   · exact valid_header frame
-  · cases provider with | provider _ frame => exact valid_header frame
+  · cases provider <;> rename_i frame <;> exact valid_header frame
 
 theorem bindings {xs : List Field} (valid : ∀ f ∈ xs, WellFormed f) (env : TypeNames) :
     ∀ f ∈ xs.map env.field, WellFormed f := by

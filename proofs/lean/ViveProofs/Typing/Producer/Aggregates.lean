@@ -22,15 +22,26 @@ theorem Links.schema (h : Links p q c) (types : AggregateTypes (env p q.decl pla
 
 def AggregateSite (g : Env) (op : Op) := ¬Unrooted g.caller → composite op → AggregateTypes g ∧ HasOperands g op
 
-def header (d : Proc) : Proc := { d with isPrivate := false, nativeLeaf := none }
+/-- A region leaf supplies a loan rule. Other native implementations can
+    be erased without changing their signatures. -/
+def header (d : Proc) : Proc :=
+  { d with isPrivate := false, nativeLeaf := if d.isRegion then d.nativeLeaf else none }
 
 /-- Product and sum operands resolve from this declaration and
     its nominal scope. No callee or call plan participates. -/
 def localRegistry (g : Env) : Env :=
   {g with caller := header g.caller, callee := fun _ => none, withoutErr := fun _ => false, plan := {}}
 
+theorem localSignature (g : Env) : Signature (localRegistry g) = Signature g := by
+  have same : (header g.caller).isRegion = g.caller.isRegion := by
+    unfold header
+    split
+    · rfl
+    · exact (Bool.eq_false_iff.mpr (by assumption)).symm
+  simp only [Signature,RootsMatch,Proc.regionLender,localRegistry,same]
+  rfl
+
 def AggregateBody (g : Env) (code : Array Instr) :=
-  let g := localRegistry g
   Unrooted g.caller ∨ Every code (fun op => !composite op) ∨ AggregateTypes g
 
 instance : Decidable (AggregateBody g code) := by unfold AggregateBody; infer_instance

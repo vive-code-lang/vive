@@ -12,11 +12,7 @@ open Typing (operands restoresOctets)
 
 def inspectedRole (r : IR.Role) := r matches .read | .update | .address | .actual
 
-private def inputs (op : Op) := op.foldOperands [] (fun xs role i => match role with
-  | .read | .update | .address | .actual => i :: xs
-  | _ => xs) (fun xs _ => xs)
-
-private theorem input (op : Op) : ∀ pair ∈ (operands op).1, inspectedRole pair.1 → pair.2 ∈ inputs op := by
+private theorem input (op : Op) : ∀ pair ∈ (operands op).1, inspectedRole pair.1 → pair.2 ∈ inspectionInputs op := by
   apply Operation.foldOperands_rel op
     (fun (ps : List (IR.Role × Nat) × List Nat) (xs : List Nat) => ∀ pair ∈ ps.1, inspectedRole pair.1 → pair.2 ∈ xs)
   · simp
@@ -26,14 +22,13 @@ private theorem input (op : Op) : ∀ pair ∈ (operands op).1, inspectedRole pa
     have old := all pair mem yes
     cases r <;> first | exact old | exact List.mem_cons_of_mem _ old
   · intro word ps xs all
-    cases word <;> exact all
+    cases word
+    · exact all
+    · exact fun pair mem yes => List.mem_cons_of_mem _ (all pair mem yes)
 
 private theorem checked_inputs (ok : access c pc s loans op = .ok ())
-    (ordinary : restoresOctets op = false) :
-    ∀ i ∈ inputs op, loans.mutableRoots.contains i = false := by
-  by_cases empty : loans.mutableRoots.isEmpty
-  · exact fun _ _ => Std.HashMap.contains_of_isEmpty empty
-  have enabled := Bool.eq_false_iff.mpr empty
+    (ordinary : restoresOctets op = false) (enabled : loans.mutableRoots.isEmpty = false) :
+    ∀ i ∈ inspectionInputs op, loans.exclusiveRoot? c.places op i = none := by
   unfold access at ok
   cases place : c.places <;> simp only [place] at ok
   all_goals
@@ -49,7 +44,27 @@ private theorem checked_inputs (ok : access c pc s loans op = .ok ())
       contradiction
     rename_i no
     cases ran
-    exact ⟨⟨_,rfl⟩,Bool.eq_false_iff.mpr no⟩
+    exact ⟨⟨_,rfl⟩,by cases h : loans.exclusiveRoot? c.places op i <;> simp_all⟩
+
+/-- An operation cannot inspect the root of a live exclusive view,
+    including through a partition or an overlapping field projection. -/
+theorem exclusiveInput (ok : access c pc s loans op = .ok ()) (ordinary : restoresOctets op = false)
+    (index : loans.Indexed c.places c.slots s) (src : i ∈ inspectionInputs op)
+    (bound : k < s.size) (view : c.slots[k]!.ty.isExclusiveView) (parent : j ∈ s[k]!.parents) :
+    i ≠ j ∧ ∀ ps, c.places = some ps → ps.inspects op i j = false := by
+  have has := index.exclusive.mpr ⟨k,bound,view,parent⟩
+  have nonempty : loans.mutableRoots.isEmpty = false := Bool.eq_false_iff.mpr fun empty => by
+    rw [Std.HashMap.contains_of_isEmpty empty] at has
+    contradiction
+  have checked := checked_inputs ok ordinary nonempty i src
+  unfold PlaceLoans.exclusiveRoot? at checked
+  split at checked <;> try contradiction
+  have apart : i ≠ j := by rintro rfl; contradiction
+  refine ⟨apart,fun ps place => Bool.eq_false_iff.mpr fun hit => ?_⟩
+  rw [place] at index checked
+  have test := index.overlap parent bound (Bool.and_eq_true_iff.mp hit).1
+  simp only [Option.bind,test,if_true] at checked
+  exact List.find?_eq_none.mp checked j (Std.HashMap.mem_keys.mpr (Std.HashMap.mem_iff_contains.mpr has)) hit
 
 def Protected (c : Config) (s : Live) (op : Op) :=
   ∀ i < s.size, c.slots[i]!.ty.isExclusiveView → ∀ pair ∈ (operands op).1, inspectedRole pair.1 → pair.2 ∉ s[i]!.parents
@@ -72,10 +87,7 @@ theorem inspects (inv : Carries c v) (out : outcomes c pc v.live v.loans op = .o
   rw [same] at ok
   obtain ⟨_,read,_⟩ := Result.bind_ok out
   refine ⟨⟨_,ok⟩,fun enabled ordinary i hi unique pair mem examined parent => ?_,disjoint read inv.indexed⟩
-  have contains := (inv.indexed enabled).exclusive.mpr ⟨i,hi,unique,parent⟩
-  have no := checked_inputs read ordinary _ (input op pair mem examined)
-  rw [no] at contains
-  contradiction
+  exact (exclusiveInput read ordinary (inv.indexed enabled) (input op pair mem examined) hi unique parent).1 rfl
 
 theorem Confirmed.inspection (h : Confirmed c pc v) (cfg : Configured c)
     (read : c.code[pc]? = some (.step op y n)) :

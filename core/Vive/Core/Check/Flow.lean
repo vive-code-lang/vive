@@ -159,17 +159,20 @@ theorem promote_width (c : Config) (ins : Instr) (input : Payload) :
     · rfl
   · rfl
 
+/-- In-place partitions keep the same storage. Check reads of their fields,
+    including words used as register operands. -/
+def inspectionInputs (op : Op) := op.foldOperands [] (fun xs role i => match role with
+  | .read | .update | .address | .actual => i :: xs
+  | _ => xs) (fun xs w => match w with | .reg i => i :: xs | .lit _ => xs)
+
 @[inline] def access (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) : Result Unit := do
   let d := c.scope.decl
   if let some ps := c.places then d.atInstruction pc (checkPlaceAccess c.scope pc ps s loans op)
   -- Reference reconciles typed storage immediately before ending the
   -- whole loan group. Children in that group still retain the view.
   if !loans.mutableRoots.isEmpty && !(op matches .returnOctets .. | .object (.restore ..)) then
-    let inputs := op.foldOperands [] (fun xs role i => match role with
-      | .read | .update | .address | .actual => i :: xs
-      | _ => xs) (fun xs _ => xs)
-    for i in inputs do
-      if loans.mutableRoots.contains i then
+    for src in inspectionInputs op do
+      if let some i := loans.exclusiveRoot? c.places op src then
         let note := c.scope.loanNote pc s (fun j st => c.slots[j]!.ty.isExclusiveView && st.retains i)
         d.atInstruction pc (throw s!"'{c.slots[i]!.name}' has a live mutable window{note}")
 

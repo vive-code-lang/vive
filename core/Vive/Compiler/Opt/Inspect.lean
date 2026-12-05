@@ -48,10 +48,9 @@ def parse (r : Request) : List String → Result Request
     parse {r with expected := ← fromJson? (← Json.parse s)} rest
   | "--use-module" :: src :: impl :: rest =>
     parse {r with nativeFlags := r.nativeFlags ++ ["--use-module",src,impl]} rest
-  | "--trust-asm-module" :: path :: rest =>
-    parse {r with nativeFlags := r.nativeFlags ++ ["--trust-asm-module",path]} rest
-  | "--trust-foreign-module" :: path :: rest =>
-    parse {r with nativeFlags := r.nativeFlags ++ ["--trust-foreign-module",path]} rest
+  | flag@"--trust-asm-module" :: path :: rest | flag@"--trust-region-module" :: path :: rest
+  | flag@"--trust-foreign-module" :: path :: rest =>
+    parse {r with nativeFlags := r.nativeFlags ++ [flag,path]} rest
   | "--runtime" :: path :: rest => parse {r with runtime := some path} rest
   | "--replace" :: op :: rest => parse {r with replacement := some op} rest
   | "--oracle" :: exe :: rest => parse {r with oracle := some exe} rest

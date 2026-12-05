@@ -1109,7 +1109,9 @@ logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ], [ pr
                     [ "[", ( "checked" | "wrapping" ), "]" ],
                     ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
                     ( "=", logical-value, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
-logical-provider = provider-binding, [ provider-effect ], NEWLINE ;
+logical-provider = provider-binding, [ provider-effect ], NEWLINE | region-binding, NEWLINE ;
+region-binding = [ "pub" ], "extern", "region", frame-word, logical-signature,
+                 "=", CORE-NAME, CORE-NAME ;
 provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
                    ( logical-signature | grouped-signature | ":", CORE-NAME ), "=", ( CORE-NAME | family-name ),
                    [ provider-abi ], [ "via", frame-word ] ;
@@ -1226,7 +1228,7 @@ logical-type-decl = indented-interface | indented-impl | indented-dynamic | inde
                       [ permissions, NEWLINE ], DEDENT )
                   | "type", place-name, "=", place-type, NEWLINE ;
 braced-declaration = [ "pub" ], ( braced-function | braced-type | braced-provider | braced-interface )
-                   | braced-impl ;
+                   | region-binding, ";" | braced-impl ;
 braced-function = "fn", place-name, [ progress ], logical-signature, ( frame-block | "=", logical-value, ";" ) ;
 braced-type = [ "mobile" ], record-header,
               [ permissions ], "{", { record-field, ";" }, "}"
@@ -4628,6 +4630,20 @@ fn checked_amount(val detail:Detail) -> amount:word ! amount
 In the caller, `row = group.rows[index]` yields a borrowed `Row`. An index outside `group.rows.len` takes the current refusal continuation. `row.label == needle` compares complete byte strings, including embedded zeros. `amount = checked_amount(row.detail)?` passes the borrowed detail to the helper. Both exits publish `amount` because the assignment precedes the guard and the signature includes `amount` on both sides of `!`. The `ready` field selects the exit. [Declarations](../../core/tests/integration/checked_optimizer/member_fields.vive) · [Caller](../../core/tests/integration/checked_optimizer/members.vive)
 
 The application supplies C member paths at export time. Each selection uses its receiver's public schema. A provider that might replace the underlying rows invalidates a projected `row` on both exits. Repeating `group.rows[index]` uses the current backing and checks the new length. A binding may promise that a particular provider preserves its mapped storage. In nested selections, evaluate the receiver before its index. If selection fails, release intermediate handles in reverse order and unwind the duties still live after evaluating the index. Captures stay inside the call. [C mappings and lifetimes](../../core/spec/SPEC.md#mapped-c-records) · [Native interface report](../../core/spec/SPEC.md#native-export-metadata) · [Nested selection](../tests/host-fields/slices/two-index.vive)
+
+### Borrow a native allocation
+
+In the module defining a private noncopyable record, declare
+`extern region page_bytes(edit page:PageOwner) -> data:mutbytes@page = address extent`.
+The final names select distinct `word` fields of the record. Add
+`pub` to make the loan available to callers in other modules.
+The owner stays live on both exits. Only success produces a view.
+Access to the owner resumes when the last derived loan ends.
+
+The [native region contract](../../core/spec/SPEC.md#borrowing-a-native-allocation)
+requires a separate grant from the host. The owning module guarantees
+that the bytes are initialized and exclusively available for the loan.
+See the [allocator example](../../core/tests/integration/allocators/pins.vive).
 
 ### C providers and synchronous callbacks
 

@@ -73,7 +73,7 @@ private def Summary.onReturn (s : Summary) (ok : Bool) (state : State) : Summary
 private def nativeInvalidates (preserves : List String) : NativeLeaf → Bool
   | .external symbol => !preserves.contains symbol
   | .linked _ | .assembly _ | .indirect _ => true
-  | .ambient _ => false
+  | .ambient _ | .region .. => false
 
 /-- Track only host slots. A primitive projection starts a new loan. Moving or
     copying a handle retains its origin. Refusal keeps the incoming state. -/

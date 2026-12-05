@@ -135,7 +135,7 @@ name = "pins"
 version = "1"
 sources = ["pins.vive"]
 [dependencies]
-std = { modules = ["slot_state", "acquire"] }
+std = { modules = ["slot_state", "acquire", "byte_views"] }
 [exports]
 finish = "vive_finish"
 update = "vive_update"
@@ -147,19 +147,26 @@ scoped = "vive_scoped"
 transfer_pair = "vive_transfer_pair"
 child = "vive_child"
 keep_pins = "vive_keep_pins"
+paint_page = "vive_paint_page"
 """
     manifest.write_text(spec)
     build = [sys.executable, '-S', CORE.parent / 'vive', 'package', 'build', library,
              '--cache', work/'pin-cache', '--kind', 'static', '-o', work/'pins.a', '--header', work/'pins.h']
     refused(build, "pins@1/pins.vive")
+    manifest.write_text(spec + '[native]\ntrust = ["pins@1/pins.vive"]\n')
+    refused(build, "--trust-region-module")
     manifest.write_text(spec + 'remember = "vive_remember"\nqueue = "vive_queue"\n'
-                        '[native]\ntrust = ["pins@1/pins.vive"]\n')
+                        '[native]\ntrust = ["pins@1/pins.vive", "region:pins@1/pins.vive"]\n')
     subprocess.check_output(build)
     subprocess.run([os.getenv('CC','clang'), '-std=c11', '-O2', '-I', CORE/'runtime', '-I', work,
                     HERE/'pins.c', work/'pins.a', '-o', work/'pins-test'], check=True)
     subprocess.run([work/'pins-test'], check=True)
     pin = Path(source)
-    pin.write_text(pin.read_text().replace('release_page page:word', 'release_page page:word derive copy'))
+    valid = pin.read_text()
+    for conflict in ('guard page.extent == data.len', 'drop page', 'second := page_bytes(edit page)?'):
+        pin.write_text(valid.replace('  if write', f'  {conflict}\n  if write'))
+        refused(build, "Finish using 'data'")
+    pin.write_text(valid.replace('release_page page:word', 'release_page page:word derive copy'))
     refused(build, 'without derive')
 
 

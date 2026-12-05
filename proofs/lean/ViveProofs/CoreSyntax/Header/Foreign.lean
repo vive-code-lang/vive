@@ -2,8 +2,8 @@
 import ViveProofs.CoreSyntax.Header.Physical
 
 /-! VC-010. The trusted physical provider header names the ordinary
-    call frame and its C symbol or vtable member. The proof identifies
-    each mode, callback, effect and ABI clause at parsing time. Target
+    call frame and its C symbol, vtable member or region fields. It
+    identifies each mode, callback, effect and ABI clause. Target
     admission, ABI layout and provider behavior are subsequent obligations. -/
 
 namespace ViveProofs.CoreSyntax.Header
@@ -44,6 +44,8 @@ def annotations (cb : Option String) (eff : Option (Bool × String)) (abi : Opti
 inductive Foreign (words : List String) : ForeignBinding → Prop where
   | provider (head : ForeignHead mode name (annotations callback effect abi ++ body) words target)
       (frame : Frame body sig) : Foreign words ⟨⟨name,sig,false⟩, target, mode, callback, effect, abi⟩
+  | region (head : words = ["foreign","trusted","nounwind","noescape","proc",name,"region",address,extent] ++ body)
+      (frame : Frame body sig) : Foreign words ⟨⟨name,sig,false⟩,.region address extent,.noescape,none,none,none⟩
 
 open ForeignBinding (readMode readTarget readCallback readEffect readABI)
 
@@ -101,12 +103,28 @@ private theorem from_binding (raw : d.procedure = none) (read : Declaration.fore
   dsimp only at rest
   split at rest
   · rename_i name kind symbol sig
+    split at rest
+    · rename_i tag
+      split at rest <;> try contradiction
+      simp only [pure_bind] at rest
+      split at rest <;> try contradiction
+      rename_i extent body
+      have contract : mode = .noescape := by cases mode <;> first | rfl | contradiction
+      subst mode
+      have kind_ : kind = "region" := beq_iff_eq.mp tag
+      subst kind
+      simp only [raw,Declaration.readSignature,bind_iff,pure,Except.pure,Except.ok.injEq] at rest
+      obtain ⟨_,⟨frame,parsed,rfl⟩,rfl⟩ := rest
+      apply Foreign.region (prefix_mode mode_)
+      apply signature_iff.mp
+      cases h : Signature.parse body <;> simp_all [Except.mapError]
+    simp only [pure_bind] at rest
     rw [bind_iff] at rest
     obtain ⟨target,decoded,parsed⟩ := rest
     have head := ForeignHead.of_parse mode_ decoded
     rw [raw] at parsed
-    simp only [bind_iff,pure,Except.pure,Except.ok.injEq] at parsed
-    obtain ⟨frame,read,_,rfl,rfl⟩ := parsed
+    simp only [Declaration.readSignature,bind_iff,pure,Except.pure,Except.ok.injEq] at parsed
+    obtain ⟨_,⟨frame,read,rfl⟩,rfl⟩ := parsed
     have result : Signature.parse (readABI (readEffect (readCallback sig).2).2).2 = .ok frame := by
       cases e : Signature.parse (readABI (readEffect (readCallback sig).2).2).2 <;> simp_all [Except.mapError]
     apply Foreign.provider _ (signature_iff.mp result)
@@ -140,7 +158,12 @@ theorem foreignBinding_iff (raw : d.procedure = none) : Declaration.foreignBindi
   cases parsed with
   | provider head frame =>
     obtain ⟨kind,sym,mode,target⟩ := head.read
-    simp only [Declaration.foreignBinding,mode,bind,Except.bind,target,raw,
-      callback_read _ _ _ frame,effect_read _ _ frame,abi_read _ frame,frame.read,Except.mapError,pure,Except.pure]
+    have ordinary : kind ≠ "region" := by intro e; subst kind; contradiction
+    simp only [Declaration.foreignBinding,mode,beq_iff_eq,ordinary,↓reduceIte,bind,Except.bind,target,raw,
+      Declaration.readSignature,callback_read _ _ _ frame,effect_read _ _ frame,abi_read _ frame,frame.read,Except.mapError,pure,Except.pure]
+  | region head frame =>
+    have mode : (ForeignMode.noescape == ForeignMode.noescape) = true := rfl
+    simp [Declaration.foreignBinding,readMode,mode,head,raw,Declaration.readSignature,frame.read,Except.mapError,
+      bind,Except.bind,pure,Except.pure]
 
 end ViveProofs.CoreSyntax.Header

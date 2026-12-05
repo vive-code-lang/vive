@@ -44,6 +44,21 @@ theorem Ty.byteView_actual (parent : Ty.isByteView dst) (ok : Ty.acceptsCallArg 
   · rfl
   · contradiction
 
+/-- A native region lends its bytes through the one named edit.
+    Other declarations must derive returned windows from incoming windows. -/
+def Proc.regionLender (d : Proc) (view owner : Slot) : Bool :=
+  d.isRegion && view.ty == .mutbytes && view.exactRoot? == some owner.name &&
+    decide (owner.methodMode = .edit) && (owner.ty matches .named ..)
+
+theorem Proc.regionLender_iff {d : Proc} {view owner : Slot} : d.regionLender view owner ↔
+    (∃ addr size, d.nativeLeaf = some (.region addr size)) ∧ view.ty = .mutbytes ∧
+      view.exactRoot? = some owner.name ∧ owner.methodMode = .edit ∧ (∃ n ts, owner.ty = .named n ts) := by
+  simp only [regionLender,Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq,and_assoc]
+  have provider : d.isRegion ↔ ∃ addr size, d.nativeLeaf = some (.region addr size) := by
+    unfold isRegion; split <;> simp_all
+  rw [provider]
+  split <;> simp_all
+
 /-- Repeated scalar positions also require a read-only body in ScalarInputs.checkCalls. -/
 def Ty.requiresUniqueActual : Ty → Bool
   | .bytes | .boolean | .word | .octet | .integer _ | .fp _ => false

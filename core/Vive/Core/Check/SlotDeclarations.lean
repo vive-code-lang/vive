@@ -82,7 +82,7 @@ def Check.checkFormalLoans (p : Program) (d : Proc) : Result Unit := do
         let sourceOK := if a.ty.isTypedView then
             parent.ty == a.ty || (if a.ty.isExclusiveView then parent.ty == .mutbytes else parent.ty.isByteView)
           else if a.ty.isByteView then a.ty.acceptsCallArg parent.ty else (parent.ty matches .ref _ | .slice _)
-        unless parent.live && sourceOK && d.yes.contains origin && d.no.contains origin do
+        unless parent.live && (sourceOK || d.regionLender a parent) && d.yes.contains origin && d.no.contains origin do
           throw (if a.ty.isWindow then s!"borrow source '{origin}' must be a compatible incoming byte view on both exits"
               else s!"borrow source '{origin}' must be an incoming reference or slice on both exits")
     else if a.ty.isBorrowed && !(a.live && d.yes.contains a.name && d.no.contains a.name) then

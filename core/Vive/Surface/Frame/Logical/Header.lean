@@ -94,13 +94,13 @@ def decorate (prepared : Prepared) (h : Header) : Header :=
 def asForeign (provider : Provider) (h : Header) : Header :=
   let vis := if provider.exported then [] else ["private"]
   let words := vis ++ ["foreign","trusted"] ++ provider.contract ++
-    ["proc",h.declaration.procedure.get!.name,"c",provider.symbol] ++ provider.callback ++ h.declaration.header.words.drop 2
+    ["proc",h.declaration.procedure.get!.name] ++ provider.target ++ h.declaration.header.words.drop 2
   {h with declaration := {h.declaration with header := {h.declaration.header with content := .text words}}}
 
 def completeHeader (path : String) (tokens : Array Token) (p : Prepared) (h : Header) : Except String Header := do
   let some provider := p.provider | return decorate p h
   if h.declaration.procedure.get!.cold || !h.expression.isEmpty then
-    failAt path tokens[0]!.toSite "S_SIGNATURE" "foreign procedures take a signature and a C symbol"
+    failAt path tokens[0]!.toSite "S_SIGNATURE" "foreign procedures take a signature and binding without a body or cold marker"
   return asForeign provider h
 
 def parseTokens (path : String) (file : Option String) (input : Array Token)

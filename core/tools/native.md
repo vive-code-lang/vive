@@ -188,3 +188,7 @@ clang -O3 -Iruntime -c "$out/reverse.c" -o "$out/reverse.o"
 ```
 
 These flags work with `export-many` and apply per source group in `export-local`. A native library declared with `private foreign` uses its own `--trust-foreign-module FILE` grant.
+
+For a [native allocation loan](../design/packages.md#borrow-a-native-allocation),
+pass `--trust-region-module FILE` for the file that declares it. Grant any
+reachable C allocator or disposer separately with `--trust-foreign-module`.

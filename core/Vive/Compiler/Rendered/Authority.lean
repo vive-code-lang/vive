@@ -16,6 +16,7 @@ def leaf (p : CheckedProc) :=
   match p.decl.nativeLeaf with
   | some (.linked w) => w.grants
   | some (.assembly _) => ["asm:" ++ p.decl.origin]
+  | some (.region ..) => ["region:" ++ p.decl.origin]
   | some (.ambient _) => [p.decl.origin]
   | _ => []
 

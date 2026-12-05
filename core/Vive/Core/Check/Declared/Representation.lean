@@ -40,11 +40,11 @@ private theorem anchor (d : Proc) (n : String) (t : Ty) :
   rw [slots,named]
   cases d.slots.find? (·.name == n) <;> rfl
 
-private theorem lender (d : Proc) (n : String) (t : Ty) :
-    Found ((frame d).args.find? (·.name == n)) (fun p => lends t p.ty) ↔
-      Found (d.args.find? (·.name == n)) (fun p => lends t p.ty) := by
+private theorem lender (d : Proc) (n : String) (s : Slot) :
+    Found ((frame d).args.find? (·.name == n)) (fun p => lends s.ty p.ty ∨ d.regionLender s p) ↔
+      Found (d.args.find? (·.name == n)) (fun p => lends s.ty p.ty ∨ d.regionLender s p) := by
   rw [show (frame d).args = d.args.map descriptor from rfl,named]
-  cases d.args.find? (·.name == n) <;> simp [Found,descriptor]
+  cases d.args.find? (·.name == n) <;> simp [Found,descriptor,Proc.regionLender,Slot.methodMode]
 
 private theorem matches_ (p : Checked) (d : Proc) (s : Slot) (plan) :
     RootsMatch (env p (frame d) plan) (descriptor s) = RootsMatch (env p d plan) s := by
@@ -55,7 +55,8 @@ private theorem matches_ (p : Checked) (d : Proc) (s : Slot) (plan) :
   cases s.ty.scopedRoots? p.records with
   | none =>
     change (s.origins.isSome → s.ty.isLoan ∧ !s.live ∧ s.productRoots?.isNone ∧
-      (s.name ∈ d.yes ∨ s.name ∈ d.no) ∧ ∀ n ∈ s.roots, Found ((frame d).args.find? (·.name == n)) fun parent => lends s.ty parent.ty) = _
+      (s.name ∈ d.yes ∨ s.name ∈ d.no) ∧ ∀ n ∈ s.roots, Found ((frame d).args.find? (·.name == n)) fun parent =>
+        lends s.ty parent.ty ∨ d.regionLender s parent) = _
     simp only [lender]
     rfl
   | some roots =>

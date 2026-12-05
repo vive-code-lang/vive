@@ -74,7 +74,8 @@ private theorem focused_header (g : Env) (op : Op) : CalleeSignature (focus g op
   rename_i n ts args ws
   simp only [focus,name?,Option.bind]
   cases g.callee n <;> simp
-  rfl
+  rename_i d
+  exact eq_iff_iff.mp (localSignature (g.withProc d))
 
 private theorem focused_uses (g : Env) (op : Op) : usedBy (focus g op) op = usedBy g op := by
   unfold usedBy

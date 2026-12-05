@@ -8,7 +8,7 @@ open Vive.Core
 open Check.Flow
 
 /-- The ordered checks which can reject a worklist visit. The
-    mutable-window witness identifies the first conflicting actual. -/
+    window witness names the lender of the first conflicting input. -/
 inductive Cause where
   | join (reason : String)
   | place (reason : String)

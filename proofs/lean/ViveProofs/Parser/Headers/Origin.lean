@@ -9,10 +9,16 @@ namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor Site)
 open Declarations (Terminated)
 
-theorem Foreign.first (h : Foreign path ts exported_ (raw,p)) (start : ts[0]? = some x) :
+theorem Binding.first (h : Binding path ts exported_ (raw,p)) (start : ts[0]? = some x) :
     raw[0]? = some (x.toSite.token "fn") := by
-  obtain ⟨_,_,_,_,_,_,_,_,_,eq⟩ := h
-  cases eq
+  have form : ∃ i j, raw = externalTokens ts i j := by
+    unfold Binding at h
+    split at h
+    · obtain ⟨_,_,_,_,_,_,_,eq⟩ := h
+      exact ⟨_,_,(Prod.mk.inj eq).1.symm⟩
+    · obtain ⟨_,_,_,_,_,_,_,_,_,eq⟩ := h
+      exact ⟨_,_,(Prod.mk.inj eq).1.symm⟩
+  obtain ⟨_,_,rfl⟩ := form
   obtain ⟨ok,rfl⟩ := Array.getElem?_eq_some_iff.mp start
   simp [externalTokens,Array.getElem?_append,getElem!_pos ts 0 ok]
 

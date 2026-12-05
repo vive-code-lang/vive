@@ -699,6 +699,46 @@ private, check any conversion to a narrower C parameter and wrap owned handles
 in a resource with the correct disposer. Use `noescape` for byte views. The
 provider may not retain their storage after the call or unwind through Vive.
 
+### Borrow a native allocation
+
+When an owner already keeps a native allocation alive, declare the two
+fields that describe its initialized bytes. For example, `PagePin` in
+the [allocator example](../tests/integration/allocators/pins.vive)
+releases the page when the owner goes out of scope.
+
+```vive
+private record PageOwner pin:PagePin address extent:word
+extern region page_bytes(edit page:PageOwner) -> data:mutbytes@page = address extent
+```
+
+Calling `data := page_bytes(edit page)?` borrows the storage in place.
+No C function is needed to return the view. Add `pub` before `extern`
+to let another module call it. Keep the owner private and noncopyable.
+While `data` or a view derived from it is live, the caller cannot
+inspect, move, lend again or drop the page. Other fields of a larger
+object containing the page remain usable.
+
+To edit adjacent parts of a larger allocation, take a window first.
+For example, after `pair := edit data[base, length]`, pass
+`pair[0,cut]` and `pair[cut,count]` to the same call. The shared
+boundary proves the windows disjoint. Both must fit. Use
+`byte_view_mut<T>` from `byte_views` for aligned, whole elements.
+
+Grant the module that defines the owner and loan. The example also
+grants its C allocator and disposer.
+
+```toml
+[native]
+trust = ["region:pins@1/pins.vive", "pins@1/pins.vive"]
+```
+
+The [checker](../../proofs/lean/ViveProofs/Packages/Grants/Region.lean)
+establishes which fields and owner the loan uses. A nonempty range
+refuses on null or address overflow. The trusted module must ensure
+the range is live, initialized, writable and exclusively available
+until the last derived loan ends. Use zero extent for storage that
+has no initialized bytes yet.
+
 ### Borrow several byte regions
 
 A `slice<bytes>` input borrows a C array of `vv_bytes` descriptors

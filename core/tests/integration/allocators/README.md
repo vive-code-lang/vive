@@ -63,6 +63,14 @@ can acquire it only after the previous scope releases it. `transfer_pair`
 and `child` exercise refusal during operand evaluation, inside the
 callee and at a vacant indexed slot.
 
+In `paint_page`, `page_bytes` borrows the address and extent from
+`PageOwner`, a private record declared in the same file. Its `PagePin`
+keeps the memory live until `release_page`. The provider gives Vive
+exclusive access during the loan. The caller edits two disjoint byte
+windows as aligned `u32` views. It ends the loan with `drop data`
+before reading the owner. The runner grants `region:pins@1/pins.vive`
+for the byte loan and `pins@1/pins.vive` for the C providers.
+
 The runner also imports a checked body that disposes a value and an
 opaque worker that reserves storage. Its C++ client calls the linked
 and inline entries with external definitions and with a

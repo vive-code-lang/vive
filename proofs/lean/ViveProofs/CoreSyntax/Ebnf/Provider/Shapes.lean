@@ -25,10 +25,14 @@ abbrev options := ref "foreign-target" ⋅ callback ⋅ Rule.optional (ref "prov
 abbrev head := Rule.optional (literal "private") ⋅ literal "foreign" ⋅ literal "trusted" ⋅
   ref "foreign-mode" ⋅ literal "proc" ⋅ generic ⋅ options
 abbrev foreign := head ⋅ ref "storage-signature"
+abbrev regionHead := Rule.optional (literal "private") ⋅ literal "foreign" ⋅ literal "trusted" ⋅
+  literal "nounwind" ⋅ literal "noescape" ⋅ literal "proc" ⋅ generic ⋅ literal "region" ⋅ name ⋅ name
+abbrev region := regionHead ⋅ ref "storage-signature"
 
 def shapes : Grammar.Rules := [
   ("foreign-target",direct), ("foreign-target",indirect), ("provider-spec",literal "pure"), ("provider-spec",operands),
-  ("provider-effect",withEffect "effect"), ("provider-effect",withEffect "nowait"), ("storage-foreign",foreign)]
+  ("provider-effect",withEffect "effect"), ("provider-effect",withEffect "nowait"), ("storage-foreign",foreign),
+  ("storage-foreign",region)]
 
 structure Rules (g : Grammar.Rules) : Prop where
   forms : Supplies g shapes

@@ -1,3 +1,4 @@
+import Vive.Core.Native.Operands
 import Vive.Core.Foreign.SlotEffects
 import Vive.Core.Native.CSignatures
 import Vive.Core.Native.Callback
@@ -34,6 +35,17 @@ private def nativeReturn (mode : Foreign.CResult) (call status : String) (out : 
     [s!"  const void *{result} = {call};"] ++ assign ("(uintptr_t)" ++ result) ++ [verdict (result ++ " != NULL")]
   | .nonnegative =>
     [s!"  int64_t {result} = {call};"] ++ assign result ++ [verdict (result ++ " >= 0")]
+
+/-- No provider call or new allocation. A grant supplies the backing and
+    lifetime, and the same range rule as at host entry checks the descriptor. -/
+def Emitter.regionBody (e : Emitter) (prototype address extent : String) : Result String := do
+  let (base,size) ← Foreign.regionFields e.proc.decl e.graph.records address extent
+  let owner := e.place 0
+  return C.function prototype [
+    .text s!"  uint8_t *base = (uint8_t *)(uintptr_t){owner}.f{base};",
+    .text s!"  size_t size = {owner}.f{size};",
+    .text "  if (!vv_byte_range_valid(base, size)) return false;",
+    .text s!"  {e.place 1}.data = base; {e.place 1}.len = size; return true;"]
 
 def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : List Record) : String := Id.run do
   let args := e.proc.decl.args.zipIdx

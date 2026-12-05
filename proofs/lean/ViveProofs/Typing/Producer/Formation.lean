@@ -42,8 +42,6 @@ theorem FormedBody.any (f : FormedBody p q) (mem : q ∈ p.procs) (valid : CallF
       simp at claim
     intro yes
     exact Std.HashSet.mem_iff_contains.mp ((CallFrame.infer_iff mem requested).mpr ⟨plan,valid,Std.HashSet.mem_iff_contains.mpr yes⟩)
-  have same : localRegistry (env p q.decl {}) = localRegistry (env p q.decl plan) := rfl
-  simp only [AggregateBody,same] at fields
   exact fields
 
 instance : Decidable (FormedBody p q plan) := by unfold FormedBody; infer_instance

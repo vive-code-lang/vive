@@ -3,15 +3,14 @@ import Vive.Surface.Frame.Logical.Normalize
 import Vive.Surface.Syntax.Lists
 import Vive.Core.IR.CCall
 
-/-! Normalize an external C declaration to the same logical signature
+/-! Normalize a native declaration to the same logical signature
     reader used by a local procedure, retaining its provider contract. -/
 namespace Vive.Surface.Frame.Logical
 
 structure Provider where
   exported : Bool
   contract : List String
-  symbol : String
-  callback : List String
+  target : List String
 
 def cInput : Parse String := do
   let isConst ← Surface.accept "const"
@@ -68,13 +67,24 @@ def cBinding? (tokens : Array Token) : Option (Nat × Token) := do
 
 def readProvider (path : String) (tokens : Array Token) (exported : Bool) : Except String (Array Token × Provider) := do
   let site := tokens[0]!
-  unless tokens[1]?.any (·.text == "c") do failAt path site.toSite "S_SIGNATURE" "expected extern c"
+  unless tokens[1]?.any (·.text == "c") do failAt path site.toSite "S_SIGNATURE" "expected extern c or extern region"
   let some (binding,name) := cBinding? tokens |
     failAt path site.toSite "S_SIGNATURE" "expected = followed by a C symbol"
-  let (callback,_) ← Pass.finish providerSuffix {path,tokens,pos := binding+2}
+  let (suffix,_) ← Pass.finish providerSuffix {path,tokens,pos := binding+2}
   let (start,contract) := providerMode tokens
   return (#[site.toSite.token "fn"] ++ tokens.extract start binding ++ #[tokens.back!],
-          {exported,contract,symbol := name.text,callback})
+          {exported,contract,target := "c" :: name.text :: suffix})
+
+/-- The two field names stay in the physical header when it is printed. -/
+def readRegion (path : String) (tokens : Array Token) (exported : Bool) : Except String (Array Token × Provider) := do
+  let site := tokens[0]!
+  let expected := "expected = followed by the address and extent field names"
+  let some (binding,address) := cBinding? tokens | failAt path site.toSite "S_SIGNATURE" expected
+  let some extent := tokens[binding+2]? | failAt path site.toSite "S_SIGNATURE" expected
+  unless Identifier.valid extent.text && binding+4 == tokens.size do
+    failAt path extent.toSite "S_SIGNATURE" expected
+  return (#[site.toSite.token "fn"] ++ tokens.extract 2 binding ++ #[tokens.back!],
+          {exported, contract := ["nounwind","noescape"], target := ["region",address.text,extent.text]})
 
 structure Prepared where
   tokens : Array Token
@@ -87,7 +97,8 @@ def prepareHeader (path : String) (input : Array Token) : Except String Prepared
   let exported := input[0]?.any (·.text == "pub")
   let tokens := if exported then input.extract 1 input.size else input
   if tokens[0]?.any (·.text == "extern") then
-    let (ts,provider) ← readProvider path tokens exported
+    let read := if tokens[1]?.any (·.text == "region") then readRegion else readProvider
+    let (ts,provider) ← read path tokens exported
     return {tokens := ts,provider := some provider}
   let progress := progressAt tokens (argumentStart tokens)
   let (ts,mode,column) ← arithmeticHeader path tokens

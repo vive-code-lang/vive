@@ -79,6 +79,22 @@ def PlaceLoans.overlaps (loans : PlaceLoans) (ps : Places) (i : Nat) : Bool :=
   let path := ps.path i
   loans.subtrees.getD path.head! 0 > loans.roots.getD i 0 || path.tail.any loans.homes.contains
 
+/-- A read or borrow through a containing object may select a disjoint field. -/
+def Places.inspects (ps : Places) (op : Op) (i lender : Nat) : Bool :=
+  ps.overlaps i lender && match op with
+    | .scalar _ (.project _ path) | .borrow _ _ path =>
+      let a := ps.get i
+      let b := ps.get lender
+      let selected := {a with fields := path.fieldsRev ++ a.fields, depth := path.fieldsRev.length + a.depth}
+      b.covers selected || selected.covers b
+    | _ => true
+
+@[inline] def PlaceLoans.exclusiveRoot? (loans : PlaceLoans) (places : Option Places)
+    (op : Op) (i : Nat) : Option Nat :=
+  if loans.mutableRoots.contains i then some i else
+    places.bind fun ps =>
+      if loans.overlaps ps i then loans.mutableRoots.keys.find? (ps.inspects op i) else none
+
 /-- Fixed inputs shared across an entire procedure's ownership transfers. -/
 structure TransferScope where
   program : Program

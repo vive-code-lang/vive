@@ -7,10 +7,6 @@ open Vive.Core
 
 open Check Check.Flow
 
-def reads (op : Op) := op.foldOperands [] (fun xs role i => match role with
-  | .read | .update | .address | .actual => i :: xs
-  | _ => xs) (fun xs _ => xs)
-
 def guarded (op : Op) := !(op matches .returnOctets .. | .object (.restore ..))
 
 def window (c : Config) (pc : Nat) (s : Live) (root : Nat) :=
@@ -22,41 +18,60 @@ def places (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) : R
   | some ps => checkPlaceAccess c.scope pc ps s loans op
   | none => .ok ()
 
-def barrier (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (xs : List Nat) : CheckedStep Unit :=
-  match xs.find? (loans.mutableRoots.contains ·) with
+def barrier (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) (xs : List Nat) : CheckedStep Unit :=
+  match xs.findSome? (loans.exclusiveRoot? c.places op) with
   | none => .ok ()
   | some i => .error (window c pc s i)
 
 def access (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) : CheckedStep Unit := do
   (places c pc s loans op).mapError Cause.place
-  if guarded op then barrier c pc s loans (reads op) else .ok ()
+  if guarded op then barrier c pc s loans op (inspectionInputs op) else .ok ()
 
-private def checkOne (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (i : Nat) (_ : Unit) :
+private def checkOne (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) (src : Nat) (_ : Unit) :
     Result (ForInStep Unit) := do
-  if loans.mutableRoots.contains i then c.scope.decl.atInstruction pc (throw ((window c pc s i).text c.scope.decl))
+  if let some i := loans.exclusiveRoot? c.places op src then
+    c.scope.decl.atInstruction pc (throw ((window c pc s i).text c.scope.decl))
   return .yield ()
 
-private theorem scan (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (xs : List Nat) :
-    forIn xs () (checkOne c pc s loans) = publish c.scope.decl pc (barrier c pc s loans xs) := by
+private theorem scan (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) (xs : List Nat) :
+    forIn xs () (checkOne c pc s loans op) = publish c.scope.decl pc (barrier c pc s loans op xs) := by
   induction xs with
   | nil => rfl
   | cons i xs ih =>
     rw [List.forIn_cons]
-    simp only [barrier,List.find?_cons,checkOne]
-    cases loans.mutableRoots.contains i
+    simp only [barrier,List.findSome?_cons,checkOne]
+    cases loans.exclusiveRoot? c.places op i
     · exact ih
     · rfl
 
+theorem reported {loans : PlaceLoans} (hit : loans.exclusiveRoot? sites op src = some root) :
+    loans.mutableRoots.contains root ∧ (src = root ∨ ∃ ps, sites = some ps ∧ ps.inspects op src root) := by
+  unfold PlaceLoans.exclusiveRoot? at hit
+  split at hit
+  · cases hit; exact ⟨by assumption,.inl rfl⟩
+  cases sites with
+  | none => contradiction
+  | some ps =>
+    simp only [Option.bind] at hit
+    split at hit <;> try contradiction
+    exact ⟨Std.HashMap.mem_iff_contains.mp (Std.HashMap.mem_keys.mp (List.mem_of_find?_eq_some hit)),
+      .inr ⟨ps,rfl,List.find?_some hit⟩⟩
+
 private theorem guard_ (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) :
-    (if !loans.mutableRoots.isEmpty && guarded op then forIn (reads op) () (checkOne c pc s loans) else .ok ()) =
-    publish c.scope.decl pc (if guarded op then barrier c pc s loans (reads op) else .ok ()) := by
+    (if !loans.mutableRoots.isEmpty && guarded op then forIn (inspectionInputs op) () (checkOne c pc s loans op) else .ok ()) =
+    publish c.scope.decl pc (if guarded op then barrier c pc s loans op (inspectionInputs op) else .ok ()) := by
   cases empty : loans.mutableRoots.isEmpty
   · simp only [Bool.not_false, Bool.true_and]
     split
     · exact scan ..
     · rfl
-  have absent : (reads op).find? (loans.mutableRoots.contains ·) = none :=
-    List.find?_eq_none.mpr (fun _ _ => Bool.eq_false_iff.mp (Std.HashMap.contains_of_isEmpty empty))
+  have absent : (inspectionInputs op).findSome? (loans.exclusiveRoot? c.places op) = none := by
+    refine List.findSome?_eq_none_iff.mpr fun src _ => ?_
+    cases h : loans.exclusiveRoot? c.places op src
+    · rfl
+    have has := (reported h).1
+    rw [Std.HashMap.contains_of_isEmpty empty] at has
+    contradiction
   simp only [Bool.not_true, Bool.false_and, Bool.false_eq_true, ↓reduceIte, barrier, absent, ite_self]
   rfl
 
@@ -65,8 +80,8 @@ private theorem unit (r : Result Unit) : (r >>= fun _ => pure ()) = r := by case
 private theorem runtime (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) :
     Check.Flow.access c pc s loans op =
       (c.scope.decl.atInstruction pc (places c pc s loans op) >>= fun _ =>
-        if !loans.mutableRoots.isEmpty && guarded op then forIn (reads op) () (checkOne c pc s loans) else .ok ()) := by
-  unfold Check.Flow.access places
+        if !loans.mutableRoots.isEmpty && guarded op then forIn (inspectionInputs op) () (checkOne c pc s loans op) else .ok ()) := by
+  unfold Check.Flow.access places checkOne
   cases c.places <;> simp only [pure_bind,bind_pure,unit] <;> rfl
 
 theorem access_eq (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) :

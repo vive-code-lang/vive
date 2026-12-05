@@ -11,6 +11,7 @@ open Vive.Source
 
 theorem Foreign.prefix_ (h : Foreign words b) : ∃ tail, words = "foreign" :: tail := by
   cases h with
+  | region head _ => exact ⟨_,head⟩
   | provider head _ =>
     cases head <;> exact ⟨_,rfl⟩
 

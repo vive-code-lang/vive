@@ -474,6 +474,8 @@ def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
       (fun i => if e.valueInputs.contains i then s!"a{i}" else s!"(*a{i})")
   if let some (.assembly variants) := e.proc.decl.nativeLeaf then
     return e.assemblyBody prototype variants
+  if let some (.region address extent) := e.proc.decl.nativeLeaf then
+    return ← e.regionBody prototype address extent
   if let some symbol := e.proc.decl.foreignSymbol then
     return e.foreignBody prototype symbol e.graph.records
   if !e.debugInfo.any (·.stepping) then
