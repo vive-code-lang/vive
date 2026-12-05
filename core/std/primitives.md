@@ -71,7 +71,7 @@ gives zero rows. The compiler supplies the padded size of `Row` as
 
 `byte_plane(data, origin, pitch, width, rows)` borrows a descriptor. Row `y` starts at byte `origin + y * pitch` and spans `width` bytes. The pitch is signed. Construction checks both extreme rows, so reversed, repeated and overlapping rows are valid when their extents fit. Use `byte_plane_row` to borrow one row. For writes, use `byte_plane_mut` and `byte_plane_row_mut`. An exclusive row suspends access through its parent until the row's last use. [Plane source](byte_plane.vive) · [ProRes pixel writer](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/prores/dsp/pixels.vive)
 
-For example, three five-byte rows at origin 16 with pitch −8 occupy `[16, 21)`, `[8, 13)` and `[0, 5)`. The minimum backing span is 21 bytes. A 20-byte allocation falls short on row zero. [Signed 128-bit reference](../bench/strided-range/check.c)
+For example, three five-byte rows at origin 16 with pitch −8 occupy `[16, 21)`, `[8, 13)` and `[0, 5)`. The minimum backing span is 21 bytes. A 20-byte allocation falls short on row zero. [Signed 128-bit reference](tests/storage/layouts.c)
 
 To include trailing padding, use `byte_plane_padded` or `byte_plane_mut_padded` with a `readable` width after `width`. Construction requires `width ≤ readable` and checks the full readable footprint of every row, including the last. `byte_plane_readable` and `byte_plane_mut_readable` lend the padded bytes read-only. The exclusive row exposes only the logical width. Zero height yields zero rows. Zero readable width yields an empty view at each valid row index. [Reference and native cases](tests/storage/check.py)
 
@@ -81,6 +81,18 @@ To include trailing padding, use `byte_plane_padded` or `byte_plane_mut_padded` 
 | Does my allocation fit? | `byte_rows_within(offset, capacity, width, count, stride)` returns a validity flag. Zero rows or zero width touch no bytes. [Source](strided_range.vive) |
 | Do two increasing grids intersect? | `byte_rows_relation` returns 0 for separate envelopes, 1 for overlapping envelopes with disjoint active bytes and 2 for intersecting active bytes. Invalid pitches or endpoints can refuse. [Source](strided_disjoint.vive) · [Independent check](../bench/strided-range/disjoint.c) |
 | Can I copy rows across a gap in the backing? | `byte_rows_readable` checks rows against a prefix and optional suffix. `byte_copy_rows` checks all source rows and destination capacity before copying fragments with `byte_copy_bulk` into contiguous output. Empty copies return zero. Refusal preserves the destination. [Row copy](strided_copy.vive) · [Bulk copy](byte_copy.vive) · [Independent check](../bench/strided-range/copy.c) |
+
+For multiple axes, use [`byte_layout_envelope(width, shape, strides)`](strided_range.vive).
+It borrows two `slice<i64>` views. Each dimension counts elements and each
+signed stride is a step in bytes. The result `first, span` gives the byte
+offset of element zero within the smallest enclosing span. With two-byte
+elements, shape `[2, 3]` and strides `[16, -4]`, the result is `8, 26`.
+The six elements occupy 12 bytes. The span includes gaps and counts
+overlapping bytes once. It does not establish that the backing is readable.
+
+Unequal ranks, negative dimensions and spans above the word range refuse.
+Zero width or a zero dimension gives `0, 0` for a valid shape. Rank zero
+describes one scalar and gives `0, width`.
 
 ## Search and decode bytes
 

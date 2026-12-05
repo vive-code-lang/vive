@@ -1,4 +1,4 @@
-"""Compare rooted row windows and cursor transactions in reference and native execution."""
+"""Exercise signed layouts, rooted row windows and cursor transactions."""
 import ctypes as C
 from itertools import product
 import os
@@ -35,6 +35,17 @@ def fields(values):
     return ','.join(map(str, values)) or '-'
 
 
+def check_envelopes(work):
+    work.mkdir()
+    subprocess.run([CORE / '.lake/build/bin/nativeC', 'export-many', CORE / 'std/strided_range.vive',
+                    work, 'byte_rows_within', 'vive_byte_rows_within',
+                    'byte_layout_envelope', 'vive_byte_layout_envelope'], check=True)
+    test = work / 'layouts'
+    subprocess.run([os.environ.get('CC', 'cc'), '-O2', '-std=c11', '-I', CORE / 'runtime',
+                    '-I', work, HERE / 'layouts.c', *work.glob('*.c'), '-o', test], check=True)
+    subprocess.run([test], check=True)
+
+
 def check(work):
     subprocess.run([CORE / '.lake/build/bin/nativeC', 'export-many', SOURCE, work,
                     'paint', 'vive_paint', 'cursors', 'vive_cursors'], check=True)
@@ -69,4 +80,5 @@ def check(work):
 
 if __name__ == '__main__':
     with TemporaryDirectory() as scratch:
+        check_envelopes(Path(scratch) / 'envelopes')
         check(Path(scratch))
