@@ -1,5 +1,6 @@
 """Incremental Core package admission, native compilation and linking."""
 import argparse
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import json
@@ -216,6 +217,24 @@ def placement(root, images, local):
     return [found[key] for key in sorted(found)], sources
 
 
+def exclusive_frames(exports, workers, separate, images, packages):
+    """Use the complete source index, even when the next plan selects a slice."""
+    local = {e["name"] for e in workers if e["localBodies"]}
+    hosts = Counter(e["name"] for e in exports)
+    roots = {e["name"] for e in exports if e["boundCall"] and not e["headerInline"] and
+             (e["localBodies"] or e["name"] in local) and hosts[e["name"]] == 1}
+    if not roots:
+        return None
+    index = images.call_index(packages)
+    for targets in (index.calls, index.methods, separate):
+        for names in targets.values():
+            roots.difference_update(names)
+    for e in exports:
+        if e["name"] in roots:
+            e["frameOnly"] = True
+    return index
+
+
 def archive_relocations(packages, images, installed):
     """Select checked adapters referenced but deliberately left out of native archives."""
     missing = {n for _, _, obj in installed.values() for n in obj["calls"]} - installed.keys()
@@ -390,6 +409,8 @@ def build(args, packages, store, work, compiler, compiler_id):
     cc, flags, native_config = (None, [], None) if emit_only or args.action == "loops" else native_toolchain(args)
     index = images.call_index(packages) if args.action == "pack" else None
     archive_workers = index.archive_workers() if index else []
+    if root.reborrow and not installed and args.action != "pack" and args.profile == "release":
+        index = exclusive_frames(exports, worker_roots, separate, images, packages)
     source_dirs = [[p.identity, str(p.path.parent)] for p in packages if not p.binary] if args.debug_info else []
     plan_base = [compiler_id, args.debug_info, source_dirs, [[k,structure[k]] for k in sorted(structure)], exports + worker_roots, root.trusted, args.profile, archive_workers, separate]
     output_key = encode([root.key, native_config, args.kind, args.program, args.ldflag, [str(p) for p in args.provider_object]])

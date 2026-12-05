@@ -33,14 +33,16 @@ def emit(work, cache, *flags):
 
 def field_locations(work):
     (work / "vive.toml").write_text('[package]\nname="edits"\nversion="1"\n'
-                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n')
+                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n'
+                                     '[native]\nlocal=["lib.vive#other"]\n'
+                                     '[native.reborrow]\nvive_other=["p"]\n')
     source = work / "lib.vive"
     body = """places: word
 private fn helper(n) -> y
   return n
 record Part repr C index:word derive copy forget
 fn first(n) -> y = helper(n)?
-fn other(p:ref<Part>) -> x = p.index
+fn other(p:ref<Part>) -> x = p.index +% 1
 """
     source.write_text(body)
     emit(work, "warm")
@@ -50,6 +52,13 @@ fn other(p:ref<Part>) -> x = p.index
     planned, files = emit(work, "warm")
     assert planned == ["vive_first"] and files == emit(work, "cold")[1]
     assert emit(work, "warm", "--debug-info")[1] == emit(work, "cold", "--debug-info")[1]
+
+    # The helper now needs the bound worker's ordinary source entry.
+    source.write_text(source.read_text().replace("  return v", "  return relay(v)?") +
+                      "private fn relay(n) -> y\n  row := Part(n)\n  return other(&row)?\n")
+    lib = work / "linked.so"
+    subprocess.check_output([driver, "build", work, "--cache", work / "warm", "-o", lib])
+    assert value(ctypes.CDLL(str(lib)), "first", 7) == (True, 13)
 
 
 def layout_only(work):

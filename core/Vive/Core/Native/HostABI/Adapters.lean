@@ -145,6 +145,15 @@ def live (b : BoundFrame) : List String :=
 private def execution (b : BoundFrame) := "vv_exec_" ++ b.symbol
 def executeSignature (b : BoundFrame) := b.signature b.execution ("const struct " ++ b.tag ++ " *frame")
 
+def declaration (b : BoundFrame) :=
+  b.storage ++ "\nextern " ++ b.executeSignature ++ ";\n"
+
+/-- Use the same typed descriptors and fresh-loan keys as a persistent bind.
+    The frame and all its addresses live through this one synchronous call. -/
+def temporary (b : BoundFrame) : List String :=
+  [s!"  struct {b.tag} current, *frame = &current;"] ++ b.save ++
+    ["  frame->owner = (uintptr_t)frame;"]
+
 def forward (b : BoundFrame) :=
   "  return " ++ b.execution ++ "(" ++
     String.intercalate ", " ("frame" :: b.arguments.flatMap Parameter.raw) ++ ");\n}"

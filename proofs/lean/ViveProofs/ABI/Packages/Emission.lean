@@ -15,13 +15,14 @@ structure HostEmission (r : Recipe) (headers : ProviderHeaders) (product : Nativ
   prepared : r.prepareUnit = .ok (g,l)
   selected : g.procedure r.roots.head!.1 = .ok q
   wrapper : Native.HostABI.exportWrapper l.toModule q r.roots.head!.2 (Native.Mask.required g)
-    false false (invalidInputs := r.entryRanges.map WordContract.invalidInput) = .ok w
+    false false (invalidInputs := r.entryRanges.map WordContract.invalidInput)
+    (reborrow := r.reborrow) (sharedFrame := r.sharedFrame) = .ok w
   code : product.host?.map (·.code) = some w.code
   included : w.code ∈ product.unit.definitions
   embedded : r.inlineHost? headers = .ok product.inline?
   companion : ∀ {form reborrow}, (form,reborrow) ∈ r.companions → ∃ code header,
     Native.HostABI.companion form l.toModule q r.roots.head!.2 (Native.Mask.required g)
-        (r.entryRanges.map WordContract.invalidInput) (reborrow := reborrow) = .ok (code,header) ∧
+        (r.entryRanges.map WordContract.invalidInput) reborrow r.sharedFrame = .ok (code,header) ∧
       code ∈ product.unit.definitions
 
 theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.render r headers = .ok product) :
@@ -41,13 +42,44 @@ theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.
     obtain ⟨_,rendered,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,_,last⟩ := Result.bind_ok emitted
     cases last
-    have present := Exports.wrapper_included l rendered _ (List.mem_cons_self ..)
+    have present := Exports.wrapper_included _ rendered _ (List.mem_cons_self ..)
     refine ⟨g,l,q,w,prepared,selected,built,rfl,List.mem_append_right _ present,embedded,?_⟩
     intro form reborrow requested
     obtain ⟨⟨code,header⟩,member,companion⟩ := Requirements.mapM_member made requested
     have included : code ∈ w.code :: extra.map Prod.fst :=
       List.mem_cons_of_mem _ (List.mem_map.mpr ⟨_,member,rfl⟩)
-    exact ⟨code,header,companion,List.mem_append_right _ (Exports.wrapper_included l rendered code included)⟩
+    exact ⟨code,header,companion,List.mem_append_right _ (Exports.wrapper_included _ rendered code included)⟩
+
+/-- Each bound entry assigned to a worker unit contributes the execute
+    wrapper of the selected procedure with the requested loan indices. -/
+theorem execute_included (r : Recipe) (worker : r.host = false)
+    (request : frame ∈ r.splitFrames) (emitted : Vive.Compiler.Package.render r headers = .ok product) :
+    ∃ g l q w, r.prepareUnit = .ok (g,l) ∧ g.procedure r.roots.head!.1 = .ok q ∧
+      Native.HostABI.exportWrapper l.toModule q frame.symbol (Native.Mask.required g) false false
+        (form := .bound .execute) (reborrow := frame.reborrow) = .ok w ∧
+      w.code ∈ product.unit.definitions := by
+  unfold Vive.Compiler.Package.render at emitted
+  obtain ⟨⟨g,l⟩,prepared,emitted⟩ := Result.bind_ok emitted
+  obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
+  unfold Vive.Compiler.Package.renderUnit at emitted
+  simp only [worker,Bool.false_eq_true,if_false,pure_bind] at emitted
+  split at emitted <;> split at emitted
+  all_goals
+    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
+    obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
+    split at emitted
+    case' h_1 => obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
+  all_goals
+    obtain ⟨_,made,emitted⟩ := Result.bind_ok emitted
+    obtain ⟨code,mem,selected⟩ := Requirements.mapM_member made request
+    obtain ⟨q,read,selected⟩ := Result.bind_ok selected
+    obtain ⟨w,emit,present⟩ := Result.bind_ok selected
+    cases present
+    obtain ⟨_,defs,emitted⟩ := Result.bind_ok emitted
+    obtain ⟨_,_,last⟩ := Result.bind_ok emitted
+    cases last
+    have included := Exports.wrapper_included _ defs _ (List.mem_append_right _ mem)
+    exact ⟨g,l,q,w,prepared,read,emit,List.mem_append_right _ included⟩
 
 /-- A successful host emission includes the external wrapper as one
 definition of the exact unit used to render the returned text. -/

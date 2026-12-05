@@ -310,7 +310,8 @@ def frameBinding (m : Module) (entry : Proc) (part := BoundPart.whole) : StateBi
 /-- Emit the host checks and publish the results after a successful call. -/
 def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     (protectCancellation embedded byValue : Bool) (workspace := false)
-    (invalidInputs : List String := []) (form : Form := .ordinary) (reborrow : List Nat := []) : Result Wrapper := do
+    (invalidInputs : List String := []) (form : Form := .ordinary) (reborrow : List Nat := [])
+    (sharedFrame := false) : Result Wrapper := do
   let layout := module.layout
   let target := module.symbol proc.decl.name
   let mayFault := module.faulty.contains proc.decl.name
@@ -355,7 +356,8 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let (bankInit,banks) := bankFrame args.length
   let dispatch := !protectCancellation && form == .bound .dispatch
   let execute := form == .bound .execute
-  let part := if dispatch then BoundPart.dispatch else if execute then .execute else .whole
+  let shared := sharedFrame && !protectCancellation
+  let part := if dispatch || shared then BoundPart.dispatch else if execute then .execute else .whole
   let invocation := workerCall module entry.name args banks form.prepared loans
   let state := frameBinding module entry part
   let status := Publication.Status.of mayFault (!state.retire.isEmpty)
@@ -394,9 +396,11 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let values := (invalidInputs.map fun test => "  if (" ++ test ++ ") return " ++ failure ++ ";") ++
     (if module.fpEnvironment then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else [])
   let binding := state.prepare ++ (if banked then bankInit else [])
-  if form.prepared then
+  let frame := fun (_ : Unit) =>
     let slots := entry.args.toArray
-    let b := BoundFrame.ofParams symbol abi (fun i => layout.ctype slots[i]!.ty) loans
+    BoundFrame.ofParams symbol abi (fun i => layout.ctype slots[i]!.ty) loans
+  if form.prepared then
+    let b := frame ()
     let ranges := guardHostRanges layout views ("frame" :: results) false module.fixedReads minimum failure
     let prepare := ["  frame->owner = 0;"] ++ ranges ++ descriptors ++ b.save ++
       ["  frame->owner = (uintptr_t)frame;", "  return true;"]
@@ -407,7 +411,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
         let used := Std.HashSet.ofList <| (args.zip checksBySlot).filterMap fun ((s,i),checks) =>
           if isState s.ty || !checks.isEmpty then some s!"x{i}" else none
         let run := b.live ++ b.load used.contains ++ admit ++ state.prepare
-        snapshotStates ++ b.storage ++ "\nextern " ++ b.executeSignature ++ ";\n" ++ bind ++ b.runSignature ++
+        snapshotStates ++ (if shared then "" else b.declaration) ++ bind ++ b.runSignature ++
           " {\n" ++ String.intercalate "\n" run ++ "\n" ++ b.forward
       else
         let head := if execute then definition entry false b.executeSignature
@@ -423,8 +427,14 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
         module.fixedReads minimum failure)
   let guards := values ++ ranges ++ refinements
   let data := site.elim "" fun p => p.storage symbol false ++ "\n"
-  let code := snapshotStates ++ data ++ typeDecl ++ definition entry embedded signature ++ " {\n" ++
-    String.intercalate "\n" (guards ++ binding ++ descriptors ++ locals) ++ "\n" ++ finish
+  let head := data ++ typeDecl ++ definition entry embedded signature ++ " {\n"
+  let code := if shared then
+      let b := frame ()
+      let decl := if form == .ordinary then b.declaration else ""
+      snapshotStates ++ decl ++ head ++
+        String.intercalate "\n" (guards ++ state.prepare ++ descriptors ++ b.temporary) ++ "\n" ++ b.forward
+    else snapshotStates ++ head ++
+      String.intercalate "\n" (guards ++ binding ++ descriptors ++ locals) ++ "\n" ++ finish
   let needsHostTypes := !states.isEmpty || outputs.any (·.1.ty.isLoan) || inputs.any fun i => i matches .host .. | .object _ (.slice .bytes)
   let typedHeader := if let some p := site then some (p.header symbol signature)
     else if byValue || needsHostTypes || !objects.isEmpty then
@@ -448,14 +458,15 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
 /-- A companion shares the standard admission, invocation and publication
     rules. Only flat address ranges can be reused across calls. -/
 def companion (form : Form) (m : Module) (proc : CheckedProc) (symbol : String)
-    (protectCancellation : Bool) (invalidInputs : List String) (reborrow : List Nat := []) : Result (String × String) := do
+    (protectCancellation : Bool) (invalidInputs : List String) (reborrow : List Nat := [])
+    (sharedFrame := false) : Result (String × String) := do
   if proc.decl.args.any (fun s => (s.ty matches .owner | .host _) ||
       (form == .site && s.ty == .slice .bytes)) then
     let reason := if form == .site then "a call site requires flat borrowed inputs"
       else "a bound call cannot retain a copied owner or host view"
     throw s!"{symbol}: {reason}"
   let w ← exportWrapper m proc symbol protectCancellation false false
-    (invalidInputs := invalidInputs) (form := form) (reborrow := reborrow)
+    (invalidInputs := invalidInputs) (form := form) (reborrow := reborrow) (sharedFrame := sharedFrame)
   return (w.code, w.publicHeader)
 
 end HostABI

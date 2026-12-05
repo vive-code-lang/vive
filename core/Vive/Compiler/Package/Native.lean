@@ -145,9 +145,19 @@ def Recipe.splitFrames (r : Recipe) : List BoundEntry := Id.run do
   if entry.args.any (fun s => !s.live && owners.contains s.ty) then return []
   return r.boundEntries
 
+/-- A sole local host with fresh loans can share its split execution body.
+    Constructors and concurrent entries keep their existing host scope. -/
+def Recipe.sharedFrame (r : Recipe) : Bool :=
+  match r.splitFrames with
+  | [frame] => frame.exclusive
+  | _ => false
+
+def Recipe.reborrow (r : Recipe) :=
+  if r.sharedFrame then r.boundCall.getD [] else []
+
 def Recipe.companions (recipe : Recipe) : List (Native.HostABI.Form × List Nat) :=
   let side := if recipe.splitFrames.isEmpty then Native.HostABI.BoundPart.whole else .dispatch
-  (if recipe.callSite then [(.site, [])] else []) ++ recipe.boundCall.toList.map (.bound side, ·)
+  (if recipe.callSite then [(.site, recipe.reborrow)] else []) ++ recipe.boundCall.toList.map (.bound side, ·)
 
 def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
     (types : String) (headers : ProviderHeaders) : Result NativeProduct := do
@@ -162,27 +172,31 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
     let q ← graph.procedure root
     let invalid := recipe.entryRanges.map WordContract.invalidInput
     let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol concurrent false false
-      (invalidInputs := invalid)
+      (invalidInputs := invalid) (reborrow := recipe.reborrow) (sharedFrame := recipe.sharedFrame)
     let extra ← recipe.companions.mapM fun (form, reborrow) =>
-      Native.HostABI.companion form l.toModule q symbol concurrent invalid (reborrow := reborrow)
+      Native.HostABI.companion form l.toModule q symbol concurrent invalid reborrow recipe.sharedFrame
     let typedHeader := if extra.isEmpty then wrapper.typedHeader
       else some (String.intercalate "\n" (wrapper.publicHeader :: extra.map Prod.snd))
     let embedded ← recipe.inlineHost? headers
     pure (wrapper.code :: extra.map Prod.fst, some {wrapper with typedHeader}, embedded)
   else do
-    let mut workers ← recipe.roots.mapM fun (n,s) => publicWorker l n s
+    let raw := if recipe.sharedFrame then [] else recipe.roots
+    let mut workers ← raw.mapM fun (n,s) => publicWorker l n s
     if let some w := recipe.directEntry? then
       let q ← graph.procedure root
       let link := Native.directWorker w l.layout q.decl.args (l.inputs.getD root []) false
       let call := l.toModule.symbol root ++ "(" ++ String.intercalate ", " link.operands ++ ")"
       workers := workers ++ [Native.HostABI.specialize link.prototype ++ " {\n  return " ++ call ++ ";\n}"]
-    let frames ← recipe.splitFrames.mapM fun (sym, reborrow) => do
+    let frames ← recipe.splitFrames.mapM fun frame => do
       let q ← graph.procedure root
-      let w ← Native.HostABI.exportWrapper l.toModule q sym concurrent false false (form := .bound .execute) (reborrow := reborrow)
+      let w ← Native.HostABI.exportWrapper l.toModule q frame.symbol concurrent false false
+        (form := .bound .execute) (reborrow := frame.reborrow)
       return w.code
     pure (workers ++ frames, none, none)
   let direct := Std.HashSet.ofList recipe.directCalls
-  let defs ← l.definitions (some ⟨root, true⟩) (wrappers := wrappers) (direct := direct.contains)
+  -- A linked host needs no raw worker bridge when every path calls vv_exec.
+  let bodies := if recipe.host && recipe.sharedFrame then {l with workerFrames := []} else l
+  let defs ← bodies.definitions (some ⟨root, true⟩) (wrappers := wrappers) (direct := direct.contains)
   let mut remarks := #[]
   for worker in l.workerFrames do
     for h : pc in [:worker.proc.code.size] do

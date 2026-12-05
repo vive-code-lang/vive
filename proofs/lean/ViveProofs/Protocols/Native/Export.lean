@@ -31,7 +31,7 @@ theorem copied_issued
   · simp [throw,bind,Except.bind] at built
 
 theorem host_issued
-    (built : HostABI.exportWrapper m q symbol true embedded value workspace checks form reborrow = .ok w) :
+    (built : HostABI.exportWrapper m q symbol true embedded value workspace checks form reborrow sharedFrame = .ok w) :
     Enclosed (m.symbol q.decl.name) w.code := by
   unfold HostABI.exportWrapper at built
   repeat' obtain ⟨_,_,built⟩ := Result.bind_ok built
@@ -46,6 +46,7 @@ theorem host_issued
     cases workspace
     · simp only [Bool.false_eq_true,if_false,pure_bind] at built
       repeat' obtain ⟨_,_,built⟩ := Result.bind_ok built
+      simp only [Bool.not_true,Bool.and_false] at built
       split at built <;> cases built <;> exact ordinary_tail _ _
     · change Except.error _ = .ok w at built
       cases built

@@ -197,6 +197,10 @@ static void check_reborrow() {
     namespace v = vive::borrowed;
     vv_obj_Key key{1};
     vv_obj_Request dst{}, other{}, src[] = {{10}, {20}};
+    assert(v::vive_put(&dst, 0, src, &key) && dst.field_mode == 11);
+    vive::call_site<&vive_put> site;
+    assert(v::call(site, &dst, 1, src, &key) && dst.field_mode == 21);
+    assert(!v::call(site, &src[0], 1, src, &key) && src[0].field_mode == 10);
     vive::bound_call<&vive_put> put;
     const auto sink = v::callback<vv_obj_Sink>(put);
     assert(sink.vtable->call_put == &vive::detail::vv_run_vive_put);

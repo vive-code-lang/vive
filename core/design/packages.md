@@ -1673,6 +1673,14 @@ A different address or count returns `false` before the worker runs.
 To rebind automatically when a listed input changes, use `v::call_bound`
 and supply all the arguments, including `&key`.
 
+In a release build, a local worker with fresh loans can share one execution
+body across ordinary, call-site and bound calls. If the worker has its own
+object and only one host export, the first two paths run their usual checks
+and construct a temporary frame. The bound path uses the saved frame.
+Another source caller, a second export or an explicit `native.separate`
+entry keeps the worker's independent entry point. Inline headers, archives
+and cancellation scopes are unchanged.
+
 Use flat borrowed inputs. A `slice<bytes>` contains further addresses,
 and an [editable store callback](#reenter-a-store-from-a-host-method)
 receives a loan token that a host method must first bind to its owner.

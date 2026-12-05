@@ -22,12 +22,18 @@ structure Export where
   boundCall : Option (List Nat) := none
   headerInline : Bool := false
   localBodies : Bool := false
+  /-- The complete package index found no other user of this local worker. -/
+  frameOnly : Option Bool := none
   deriving ToJson, FromJson
 
-abbrev BoundEntry := String × List Nat
+structure BoundEntry where
+  symbol : String
+  reborrow : List Nat
+  exclusive : Bool
+  deriving ToJson, FromJson
 
 def Export.boundEntry? (e : Export) : Option BoundEntry :=
-  if e.host then e.boundCall.map (e.symbol, ·) else none
+  if e.host then e.boundCall.map (fun indices => ⟨e.symbol, indices, e.frameOnly == some true⟩) else none
 
 /-- Placement depends on the concrete graph, including shared helpers and
     symbols referenced by prebuilt objects. A slice keeps those boundaries. -/
