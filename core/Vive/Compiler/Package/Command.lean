@@ -21,10 +21,24 @@ structure RunRequest where
   root : String
   inputs : List String
   entryRanges : List WordContract := []
+  byteFiles : Option (List (String × String)) := none
+  deriving FromJson
+
+structure DataRequest where
+  packages : List String
+  root : String
+  size : Nat
+  byteFiles : Option (List (String × String)) := none
   deriving FromJson
 
 private def read [FromJson α] (file : String) : IO α := do
   IO.ofExcept (fromJson? (← JsonInput.readFile file))
+
+def readByteFiles (files : Option (List (String × String))) : IO BytePayloads := do
+  let mut bytes : BytePayloads := {}
+  for (name,path) in files.getD [] do
+    bytes := bytes.insert name (← IO.FS.readBinFile path).data
+  return bytes
 
 /-- An importer of an opaque worker needs the nominals in its frame. It does
     not need the local places or callees of the already checked body. -/
@@ -84,7 +98,13 @@ structure AdmissionRequest extends SourceRequest where
   reuseBodies : Option Bool
   deriving FromJson
 
-def Admitted.metadata (result : Admitted) : Json := Id.run do
+private def dataReads (image : Unit) : Json :=
+  Json.mkObj <| image.members.filterMap fun m => do
+    let b ← m.body
+    let names := linkedByteNames b.decl
+    if names.isEmpty then none else some (m.signature.name,toJson (Std.HashSet.ofList names).toList)
+
+def Admitted.metadata (result : Admitted) (request : AdmissionRequest) : Json := Id.run do
   let ⟨result,modules,paths,prepared,_,localFiles⟩ := result
   let clients := clientSignatures result.image
   let ranges := entryRanges clients prepared.rules
@@ -101,7 +121,8 @@ def Admitted.metadata (result : Admitted) : Json := Id.run do
       if let "import" :: name :: _ := d.words then moduleNames := moduleNames.insert name
       for name in d.missingCalls?.getD [] do
         missingCalls := missingCalls.insert name
-  return Json.mkObj [("files",toJson paths),("localFiles",toJson localFiles),("logical",prepared.logical),("templates",toJson prepared.templates),
+  let extra := if (request.dataSymbols.getD []).isEmpty then [] else [("dataReads",dataReads result.image)]
+  return Json.mkObj <| extra ++ [("files",toJson paths),("localFiles",toJson localFiles),("logical",prepared.logical),("templates",toJson prepared.templates),
     ("moduleNames",toJson moduleNames.toList),("interfaceTypes",toJson (interfaceTypes result.image)),
     ("logicalUses",toJson prepared.uses),("missingCalls",toJson missingCalls.toList),("entryRanges",ranges),
     ("entryNames",Json.mkObj names),("clientSignatures",Json.mkObj clients),("memoRecords",toJson result.recordTerms)]
@@ -113,7 +134,7 @@ def admitRequest (input output : String) : IO Json := do
   let old ← MemoFile.load r.previous
   let admitted ← admitSources r deps old.previous.toList
   let data ← MemoFile.publish output admitted.product old.encoded (request.reuseBodies.getD false)
-  return data.mergeObj admitted.metadata
+  return data.mergeObj (admitted.metadata request)
 
 private def run (mode input output : String) : IO PUnit := do
   let data ← match mode with
@@ -146,7 +167,18 @@ private def run (mode input output : String) : IO PUnit := do
     | "run" => do
       let r : RunRequest ← read input
       let units ← r.packages.mapM (fun f => read (α := Unit) f)
-      IO.ofExcept (invokeReference units r.root r.inputs r.entryRanges)
+      let bytes ← readByteFiles r.byteFiles
+      IO.ofExcept (invokeReference units r.root r.inputs r.entryRanges (bytes := bytes))
+    | "data-reads" => do
+      let r : DataRequest ← read input
+      let units ← r.packages.mapM (fun f => read (α := Unit) f)
+      pure <| toJson (← IO.ofExcept (byteInitializerReads units r.root))
+    | "data" => do
+      let r : DataRequest ← read input
+      let units ← r.packages.mapM (fun f => read (α := Unit) f)
+      let bytes ← readByteFiles r.byteFiles
+      let data ← IO.ofExcept (evaluateBytes units r.root r.size (100000 * max 1 r.size) bytes)
+      return ← IO.FS.writeBinFile output data
     | "inspect" => do
       let r : RunRequest ← read input
       let units ← r.packages.mapM (fun f => read (α := Unit) f)
@@ -199,7 +231,7 @@ def command (args : List String) : IO UInt32 := do
     | ["serve"] => serve
     | [mode,input,output] => run mode input output
     | _ =>
-      IO.eprintln "packageCore serve | admit|signature|contract|refresh|declarations|run|inspect|plan|loops|emit|emit-many REQUEST OUTPUT"
+      IO.eprintln "packageCore serve | admit|signature|contract|refresh|declarations|run|data-reads|data|inspect|plan|loops|emit|emit-many REQUEST OUTPUT"
       return (2 : UInt32)
     return (0 : UInt32)
   catch e => IO.eprintln (toString e); return (1 : UInt32)

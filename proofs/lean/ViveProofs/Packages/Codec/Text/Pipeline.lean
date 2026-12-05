@@ -81,7 +81,7 @@ theorem Planned.archives (p : Planned r inputs outputs) (files : (certifyAll arc
   rw [batch] at ok
   exact ok
 
-open Vive.Compiler.Package (RunRequest invokeReference admitSources)
+open Vive.Compiler.Package (RunRequest invokeReference readByteFiles admitSources)
 
 /-- An ordinary producer with decoded dependencies followed by a
     Reference command on its certified image and dependency texts. -/
@@ -90,8 +90,9 @@ theorem run_admitted {originals : List String} (deps : originals.mapM read = .ok
     (reads : Captured RunRequest.packages input u req docs mid)
     (checked : (certifyAll archive (obtained.product.image :: us) docs).isOk) :
     Returned (command ["run",input,output]) u 0 v ↔
-      ∃ reply, invokeReference (obtained.product.image :: us) req.root req.inputs req.entryRanges = .ok reply ∧
-        Returned (IO.FS.writeFile output reply.compress) mid () v :=
+      ∃ bytes last reply, Returned (readByteFiles req.byteFiles) mid bytes last ∧
+        invokeReference (obtained.product.image :: us) req.root req.inputs req.entryRanges (bytes := bytes) = .ok reply ∧
+        Returned (IO.FS.writeFile output reply.compress) last () v :=
   run_issued (List.forall_mem_cons.mpr ⟨Issued.offered producer, Select.inputs (serialized deps)⟩) reads checked
 
 end Files

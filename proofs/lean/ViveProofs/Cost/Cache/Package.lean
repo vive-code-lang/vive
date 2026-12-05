@@ -7,7 +7,7 @@ import ViveProofs.Cost.Cache.Check
 namespace ViveProofs.Cost.Cache
 
 open Vive.Core Admission
-open Vive.Compiler.Package (Product MemberReads AdmissionReport DescribeMember packageMemo admissionProgram publishRow admit)
+open Vive.Compiler.Package (Product MemberReads AdmissionReport DescribeMember packageMemo admissionProgram bindData publishRow admit)
 
 def result (p : Product) : AdmissionReport := {p.toAdmissionReport with checked := [],reused := []}
 
@@ -41,14 +41,15 @@ theorem replay (h : Eligible r prev) (f : Refine) :
   rintro ⟨source_,headers⟩ decls
   apply common
   intro env dep
-  let c : SourceContext := ⟨r.identity,admissionProgram source_.program r.origins r.edits,env,r.memoRecords⟩
+  let c : SourceContext := ⟨r.identity,admissionProgram (bindData source_.program r.dataSymbols) r.origins r.edits,env,r.memoRecords⟩
   have context_ : r.context = .ok c := by
     unfold Request.context
     rw [input]; simp only [bind,Except.bind]
     rw [decls,dep]
     rfl
   dsimp only
-  have recs : c.program.records = source_.program.records := by unfold c admissionProgram; split <;> rfl
+  have recs : c.program.records = source_.program.records :=
+    (Packages.Publication.declarations source_.program r.dataSymbols r.origins r.edits).1
   rw [map_bind,map_bind,←recs]
   apply follow (snapshot (h.valid context_) f)
   rintro ⟨checked_,selected,req,rs,slices⟩ ⟨_,_,_,ts,_⟩ eq
@@ -90,11 +91,11 @@ theorem diagnostic (history : History r prev) :
 /-- Feed any subset or permutation of an accepted package's previous
     entries back through the same production entry point. The semantic
     result is the same, including the complete typed image. -/
-theorem rebuild {prev : Archive} (cold : admit identity modules deps {} origins hidden (edits := edits) = .ok product)
+theorem rebuild {prev : Archive} (cold : admit identity modules deps {} origins hidden (edits := edits) (dataSymbols := symbols) = .ok product)
     (retained_ : ∀ pair ∈ prev, pair ∈ product.cache) :
-    ∃ replay, admit identity modules deps {rows := prev} origins hidden (edits := edits) = .ok replay ∧
+    ∃ replay, admit identity modules deps {rows := prev} origins hidden (edits := edits) (dataSymbols := symbols) = .ok replay ∧
       replay.image = product.image ∧ result replay = result product := by
-  let r : Request := ⟨identity,modules,deps,origins,hidden,edits,none⟩
+  let r : Request := ⟨identity,modules,deps,origins,hidden,edits,none,symbols⟩
   have start : r.produce [] plain = .ok product := cold
   have history : History r prev := (History.publish .empty plain_keeps start).retain retained_
   obtain ⟨q,success,eq⟩ := regenerate history start

@@ -34,7 +34,7 @@ theorem selected_record (h : Publication.ImageRows s lib image) :
   rw [h.records]
   simp
 
-theorem admitted (ok : admit identity modules deps previous origins hidden refine_ edits = .ok result) :
+theorem admitted (ok : admit identity modules deps previous origins hidden refine_ edits symbols = .ok result) :
     Valid result.image.records := by
   obtain ⟨_,_,_,_,_,_,_,_,_,_,ran,_,h⟩ := Publication.admitted_image ok
   rw [h.records]

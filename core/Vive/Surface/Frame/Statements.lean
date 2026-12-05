@@ -576,6 +576,14 @@ mutual
     else if t.text == "goto" && next != "(" then
       discard take; let n ← name; expect ";"; emit t.toSite ["jump",n.text]
     else if t.text == "guard" then guardEdges
+    else if logical.isSome && t.text == "static" && next == "bytes" then
+      discard take; discard take
+      let symbol ← name
+      let binding ← if ← accept "as" then name else pure symbol
+      unless Identifier.valid symbol.text && Identifier.valid binding.text do
+        problem t "a static byte binding requires a local name and a data symbol"
+      expect ";"
+      discard <| declare binding "bytes" (some symbol.text)
     else if t.text == "let" && next != "(" then
       if logical.isSome && (← Closure.starts) then Closure.read (compileBody contents)
       else localPlaces

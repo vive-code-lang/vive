@@ -36,8 +36,13 @@ private def byteString (data : Array UInt8) : String :=
     ['\\', (n / 64).digitChar, (n / 8 % 8).digitChar, (n % 8).digitChar]) ++ "\""
 
 def Emitter.byteLiteralDecl (e : Emitter) (i : Nat) (literal : ByteLiteral) : String :=
-  "  vv_bytes " ++ e.place i ++ " = { (const uint8_t *)" ++ byteString literal.data ++
-    ", " ++ toString literal.data.size ++ " };"
+  match literal.linked with
+  | some (symbol,extent) =>
+    s!"  extern const uint8_t {symbol}[{extent}];\n" ++
+      "  vv_bytes " ++ e.place i ++ " = { " ++ symbol ++ ", sizeof " ++ symbol ++ " };"
+  | none =>
+    "  vv_bytes " ++ e.place i ++ " = { (const uint8_t *)" ++ byteString literal.data ++
+      ", " ++ toString literal.data.size ++ " };"
 
 def Emitter.contents (e : Emitter) (i : Nat) : Result String := do
   if let .ref _ ← e.typeAt i then return "(*" ++ e.place i ++ ")"

@@ -13,7 +13,7 @@ open Vive.Core
 open Result
 open CoreSyntax.Header (Name)
 open Vive.Frontend (packageDeclarations)
-open Vive.Compiler.Package (coalesce admit admissionProgram)
+open Vive.Compiler.Package (coalesce admit admissionProgram bindData)
 open Admission (bindBodies)
 
 def Exposed (src : List Proc) (hidden : Std.HashSet String) (d : Proc) :=
@@ -44,14 +44,16 @@ private theorem spelled (spell : ∀ d ∈ xs, Name d.name) (own : Public xs d) 
   exact spell src mem
 
 theorem prepared (source : packageDeclarations modules hs = .ok (src,headers))
-    (bound_ : bindBodies (admissionProgram src.program origins edits) false env (some memo) = .ok b)
+    (bound_ : bindBodies (admissionProgram (bindData src.program symbols) origins edits) false env (some memo) = .ok b)
     (hit : d ∈ b.locals) :
     Assigned src.program.procs d ∧ Valid d := by
   have checked := (Admission.bound_records bound_).2.2
   have form := Check.decl_header (Check.local_decl (Check.declaration_local checked hit)).1
   rcases local_names bound_ hit with private_ | ⟨public_,named⟩
   · exact ⟨.inl private_,.inl private_,form⟩
-  have own := before origins edits src.program named
+  obtain ⟨_,mem,priv,pos⟩ := before origins edits (bindData src.program symbols) named
+  obtain ⟨decl,here,_,rfl⟩ := Publication.data_source mem
+  have own : Public src.program.procs d := ⟨decl,here,priv,pos⟩
   exact ⟨.inr ⟨public_,own⟩,.inr (spelled (fun _ m => parsed source m) own),form⟩
 
 private theorem retained (run : Cost.Cache.rows c locals memo = .ok rows) (mem : r ∈ rows) :
@@ -87,7 +89,7 @@ private theorem advertised (h : Typing.Signature.Header d) : Typing.Signature.He
 
 /-- The effective name and visibility of every advertised member.
     The signature is checked for all refinement hooks and memo inputs. -/
-theorem published (ran : admit id_ modules deps old origins hidden refine_ edits = .ok product) :
+theorem published (ran : admit id_ modules deps old origins hidden refine_ edits symbols = .ok product) :
     ∃ dep src hs, coalesce deps = .ok dep ∧ packageDeclarations modules dep.headers = .ok (src,hs) ∧
       ∀ m ∈ product.image.members, Exposed src.program.procs hidden m.signature ∧ Valid m.signature := by
   obtain ⟨dep,src,hs,env,s,graph,merged,read,_,_,ok,names⟩ := Publication.admitted ran

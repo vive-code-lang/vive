@@ -33,7 +33,7 @@ theorem Reads.sized (seen : Reads g m) (frame : Captured g m) (eligible : Attach
   ⟨seen.fits frame,fun _ h => (frame.2 _ h).attached eligible⟩
 
 theorem captured_reads (refines : Memo.Refines refine_)
-    (ran : admit identity modules deps previous origins hidden refine_ edits = .ok product) :
+    (ran : admit identity modules deps previous origins hidden refine_ edits symbols = .ok product) :
     ∃ snap graph combined, coalesce deps = .ok combined ∧ Distinct graph ∧
       Publication.Published snap graph [combined] hidden product.image.members ∧
       ∀ m ∈ product.image.members, Reads graph m ∧ Captured graph m := by
@@ -48,7 +48,7 @@ theorem captured_reads (refines : Memo.Refines refine_)
 /-- The producer always advertises valid positions on its native
     ABI, including when the provider later omits its checked body. -/
 theorem offers (refines : Memo.Refines refine_)
-    (ran : admit identity modules deps previous origins hidden refine_ edits = .ok product) :
+    (ran : admit identity modules deps previous origins hidden refine_ edits symbols = .ok product) :
     ∀ m ∈ product.image.members, Fits m.signature m.abi ∧ (Attached m.signature → Sized m) := by
   obtain ⟨_,_,_,_,_,_,read⟩ := captured_reads refines ran
   intro m hit

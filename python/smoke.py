@@ -92,6 +92,7 @@ pub fn convert(edit dst:mutbytes, src:bytes) {
     assert any(offer["disposition"] == "selected"
                for profile in report["profiles"] for offer in profile["plan"]["offers"])
     stage("packet", package)
+    stage("data", FIXTURES / "packages/data")
     assert "policy.vive" in (work / "packet.d").read_text()
 
     def timestamps():
@@ -106,6 +107,7 @@ bool linked(uint8_t *input, uint64_t *result) {
     (bundle / "main.cc").write_text("""#include "vive_index.abi.h"
 #include "inline/client.h"
 #include "package.h"
+#include "data/package.h"
 bool linked(uint8_t *, uint64_t *);
 #include "vive_convert.abi.h"
 #include "vive_edit.abi.h"
@@ -113,6 +115,7 @@ extern "C" void binary_rows(void);
 int main(int argc, char**) {
     binary_rows();
     uint64_t result;
+    if (!vive_lookup(7, &result) || result != 15 || result != levels[7]) return 4;
     uint8_t input[4] = {};
     if (!linked(input, &result) || result != unsigned(argc - 1)) return 1;
     if (!vive_packet_accept(input, 4, 0, &result) || result != unsigned(argc - 1)) return 1;
@@ -135,7 +138,7 @@ if(VIVE_MODULE)
   vive_generate("../packet" "${CMAKE_CURRENT_SOURCE_DIR}/packet")
   vive_generate("../rows.vive" "${CMAKE_CURRENT_SOURCE_DIR}/rows" convert=vive_convert)
 endif()
-foreach(group packet map rows ieee objects)
+foreach(group packet map rows ieee objects data)
   include(${group}/sources.cmake)
   if(NOT VIVE_MODULE AND group STREQUAL "packet"
      AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")

@@ -22,7 +22,7 @@ private theorem marked (good : Concrete d) (private_ : Bool) : Concrete (Publica
   cases private_ <;> exact good
 
 theorem issued (preserved : Codec.Issued.Preserves f)
-    (run : admit identity modules deps old origins hidden f edits = .ok p) : Offered p.image := by
+    (run : admit identity modules deps old origins hidden f edits symbols = .ok p) : Offered p.image := by
   obtain ⟨_,_,_,_,_,_,_,read,_,_,ok,rows⟩ := Publication.admitted run
   intro m mem
   obtain ⟨r,declared,desc⟩ := rows.fromSource m mem

@@ -39,7 +39,7 @@ where
 
 /-- Each procedure shares a single local descriptor for identical bytes. -/
 def bind (slots : Array Slot) (data : Array UInt8) (location : String) : String × Array Slot :=
-  match slots.find? (fun s => s.byteLiteral.any (·.data == data)) with
+  match slots.find? (fun s => s.byteLiteral.any (fun b => b.linked.isNone && b.data == data)) with
   | some slot => (slot.name, slots)
   | none =>
     let name := s!"(byte literal {slots.size})"

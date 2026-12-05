@@ -16,7 +16,7 @@ theorem Reads.assured (h : Reads g m) (ok : i ∈ m.abi.readOnly) : Assured g (m
 def Preserves (g : Checked) (m : Member) := ∀ i ∈ m.abi.readOnly, Assured g (m.signature.name,i)
 
 theorem values (refines : Memo.Refines refine_)
-    (ran : admit identity modules deps previous origins hidden refine_ edits = .ok product) :
+    (ran : admit identity modules deps previous origins hidden refine_ edits symbols = .ok product) :
     ∃ snap graph combined, coalesce deps = .ok combined ∧ Inputs.Distinct graph ∧
       Publication.Published snap graph [combined] hidden product.image.members ∧
       ∀ m ∈ product.image.members, Reads graph m ∧ Captured graph m ∧ Preserves graph m := by

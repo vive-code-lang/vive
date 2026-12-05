@@ -278,6 +278,9 @@ def Record.orderFieldsAt (r : Record) (args : List Ty) : List Field :=
 structure ByteLiteral where
   data : Array UInt8
   region : Nat := 0
+  /-- Native relocation. Reference resolves the symbol to its checked bytes
+      before interning. An extent of zero is unresolved. -/
+  linked : Option (String × Nat) := none
   deriving Repr, Inhabited
 
 /-- Immutable descriptors available in a local slot at procedure entry. -/
@@ -342,7 +345,7 @@ def Slot.sharedReferenceInput (s : Slot) : Bool :=
   s.live && s.origins.isNone && (s.ty matches .ref _)
 
 def ByteSource.admitted (args : List Slot) : ByteSource → Bool
-  | .literal _ => true
+  | .literal lit => lit.linked.all (fun (_,size) => size > 0)
   | .input i => (args[i]?).any fun s => s.ty == .bytes && s.live
 
 export IR (WordWidth)

@@ -7,7 +7,7 @@ import ViveProofs.Cost.Cache.Capture
 namespace ViveProofs.Cost.Cache
 
 open Vive.Core Admission
-open Vive.Compiler.Package (Product packageMemo admit admissionProgram imported coalesce)
+open Vive.Compiler.Package (Product packageMemo admit admissionProgram bindData imported coalesce)
 
 structure Request where
   identity : String
@@ -17,9 +17,10 @@ structure Request where
   hidden : Std.HashSet String := {}
   edits : Std.HashMap String (List Nat) := {}
   memoRecords : Option Vive.Compiler.Package.RecordTerms := none
+  dataSymbols : List (String × Nat) := []
 
 def Request.produce (r : Request) (previous : Archive) (f : Refine := plain) :=
-  admit r.identity r.modules r.dependencies ⟨previous,r.memoRecords⟩ r.origins r.hidden f r.edits
+  admit r.identity r.modules r.dependencies ⟨previous,r.memoRecords⟩ r.origins r.hidden f r.edits r.dataSymbols
 
 structure Job where
   identity : String
@@ -31,7 +32,7 @@ structure Job where
 def Request.prepare (r : Request) : Result Job := do
   let combined ← coalesce r.dependencies
   let (source,_) ← Vive.Frontend.packageDeclarations r.modules ([combined].flatMap (·.headers))
-  let program := admissionProgram source.program r.origins r.edits
+  let program := admissionProgram (bindData source.program r.dataSymbols) r.origins r.edits
   let env ← imported [combined]
   let bound ← bindBodies program false env (some (packageMemo r.identity {} plain))
   return ⟨r.identity,program,env,bound,r.memoRecords⟩
@@ -77,8 +78,9 @@ theorem written (done : Request.produce r prev f = .ok product) :
   obtain ⟨env,imports,more⟩ := Result.bind_ok more
   obtain ⟨s,safe,done⟩ := Result.bind_ok more
   obtain ⟨b,bound,values⟩ := prepared_rows safe
-  let prog := admissionProgram source_.program r.origins r.edits
-  have recs : prog.records = source_.program.records := by unfold prog admissionProgram; split <;> rfl
+  let prog := admissionProgram (bindData source_.program r.dataSymbols) r.origins r.edits
+  have recs : prog.records = source_.program.records :=
+    (Packages.Publication.declarations source_.program r.dataSymbols r.origins r.edits).1
   rw [←recs] at values
   let j : Job := ⟨r.identity,prog,env,b,r.memoRecords⟩
   have ready : r.prepare = .ok j := by

@@ -6,7 +6,7 @@ namespace ViveProofs.Packages.Codec.Recovery
 open Lean (Json ToJson FromJson fromJson? toJson)
 open Vive.Core
 
-open Vive.Compiler.Package (Product Body cacheEntry publishRow InputKey packageMemo admissionProgram describeMember selected_graph)
+open Vive.Compiler.Package (Product Body cacheEntry publishRow InputKey packageMemo admissionProgram bindData describeMember selected_graph)
 open Vive.Compiler.Package.MemoFile (Contents)
 open Memo (OutputRow publication)
 open Cost.Cache (Request Job Saved)
@@ -55,7 +55,7 @@ theorem producer {r : Request} {c : Contents} (fixed_ : Memo.Frozen c)
   obtain ⟨env,imports,more⟩ := Result.bind_ok more
   obtain ⟨s,safe,done⟩ := Result.bind_ok more
   obtain ⟨b,bound,values⟩ := Cost.Cache.prepared_rows safe
-  let prog := admissionProgram source_.program r.origins r.edits
+  let prog := admissionProgram (bindData source_.program r.dataSymbols) r.origins r.edits
   let saved := Cost.Cache.savedRows c.previous.toList r.memoRecords source_.program.records
   let j : Job := ⟨r.identity,prog,env,b,r.memoRecords⟩
   have ready : r.prepare = .ok j := by

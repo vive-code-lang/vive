@@ -1,0 +1,135 @@
+"""Materialize immutable package data independently of native workers."""
+from graphlib import TopologicalSorter, CycleError
+import json
+
+from compiler import execute, write
+from manifest import closure, encode, exported_member
+import distribution
+
+
+class Regions:
+    def __init__(self, packages, images, bodies, structure, store, work, compiler, compiler_id, stats):
+        self.store, self.work = store, work
+        self.declarations, self.versions = {}, {}
+        # Resolution orders dependencies before importers. Each producer sees
+        # only its own declarations and dependencies, including method choices.
+        for pkg in packages:
+            if not pkg.data:
+                continue
+            if overlap := pkg.data.keys() & self.declarations.keys():
+                raise ValueError(f"duplicate data symbol {min(overlap)!r}")
+            self.declarations.update(pkg.data)
+            if pkg.binary:
+                self.archive(pkg)
+            else:
+                scope = [*closure(pkg), pkg]
+                base = [compiler_id, {p.key: structure[p.key] for p in scope}]
+                self.generate(scope, images, bodies, base, compiler, stats)
+            for name in pkg.data:
+                self.versions[name] = store.expected("data", name)
+
+    def publish(self, name, key, payload):
+        size = self.declarations[name]["size"]
+        if len(payload) != size:
+            raise ValueError(f"data.{name}: expected {size} bytes, got {len(payload)}")
+        if payload != self.store.get("data", name):
+            self.store.save("data", name, payload)
+            self.store.save("data-c", name, definition(name, payload))
+        self.store.save("data-inputs", name, encode(key))
+
+    def archive(self, pkg):
+        key = {"archive": [pkg.key, self.store.expected("header", pkg.key)]}
+        for name in pkg.data:
+            if self.store.json("data-inputs", name) != key:
+                self.publish(name, key, distribution.data_bytes(pkg.path, name))
+
+    def generate(self, scope, images, bodies, base, compiler, stats):
+        pkg = scope[-1]
+        calls = None
+        jobs, graph = {}, {}
+
+        def query(mode, name, init, needed, files=()):
+            req = dict(packages=images.link_inputs(scope, needed), root=init,
+                       size=pkg.data[name]["size"], byteFiles=files)
+            result = self.work / "initialized"
+            try:
+                compiler(mode, write(self.work / "initializer", req), result)
+            except ValueError as error:
+                raise ValueError(f"data.{name} ({init}): {error}") from error
+            return result.read_bytes()
+
+        for name, row in pkg.data.items():
+            init = row["init"]
+            if pkg.modules:
+                init = exported_member(pkg, images.header(pkg), init)
+            source = [base, row["size"], init]
+            prior = self.store.json("data-inputs", name, {})
+            # An unchanged dependency closure needs no worker index or body reads.
+            if prior.get("source") == source and all(bodies.get(n) == v for n, v in prior["calls"].items()):
+                dependencies = prior["calls"]
+                refs = prior["reads"]
+            else:
+                if calls is None:
+                    calls = images.call_index(scope)
+                    reads = {n: refs for p in scope for n, refs in images.header(p).get("dataReads", {}).items()}
+                needed = calls.reachable([init])
+                dependencies = {n: bodies.get(n) for n in needed}
+                refs = {ref for n in needed for ref in reads.get(n, ())}
+                # An unselected generic implementation can read its caller's
+                # output. Only concrete selections create ordering edges.
+                if refs and not needed.isdisjoint(calls.methods):
+                    refs = json.loads(query("data-reads", name, init, needed))
+            graph[name] = sorted(refs)
+            jobs[name] = init, dependencies, source, prior
+
+        try:
+            order = tuple(TopologicalSorter(graph).static_order())
+        except CycleError as error:
+            raise ValueError("cyclic data initializer: " + " -> ".join(error.args[1])) from error
+        for name in order:
+            if name in self.versions:  # imported
+                continue
+            init, dependencies, source, prior = jobs[name]
+            refs = graph[name]
+            key = dict(source=source, calls=dependencies, reads={n: self.store.expected("data", n) for n in refs})
+            if prior != key:
+                self.publish(name, key, query("data", name, init, dependencies, self.files(refs)))
+                stats["evaluated"].append(name)
+
+    def files(self, names):
+        result = []
+        for name in names:
+            path = self.work / f"data-{name}.bin"
+            if not path.exists():
+                path.write_bytes(self.store.get("data", name))
+            result.append((name, str(path)))
+        return result
+
+    def header(self):
+        if not self.versions:
+            return b""
+        lines = ['#include <stdint.h>', '#ifdef __cplusplus', 'extern "C" {', '#endif']
+        for name, row in self.declarations.items():
+            lines.append(f'extern const uint8_t {name}[{row["size"]}];')
+        return "\n".join([*lines, '#ifdef __cplusplus', '}', '#endif', '']).encode()
+
+    def objects(self, cc, flags, config, stats):
+        for i, (name, revision) in enumerate(self.versions.items()):
+            key = encode([name, config])
+            obj = self.work / f"data{i}.o"
+            if self.store.json("data-version", key) == revision:
+                obj.write_bytes(self.store.get("data-object", key))
+            else:
+                source = obj.with_suffix(".c")
+                source.write_text(self.store.get("data-c", name))
+                with source.open("rb") as stream:
+                    execute([cc, *flags, "-c", "-x", "c", "-", "-o", obj], stdin=stream)
+                self.store.save("data-object", key, obj.read_bytes())
+                self.store.save("data-version", key, encode(revision))
+                stats["objects"].append(name)
+            yield obj, [key, revision]
+
+
+def definition(name, payload):
+    rows = (",".join(map(str, payload[i:i+32])) for i in range(0, len(payload), 32))
+    return f"#include <stdint.h>\nconst uint8_t {name}[{len(payload)}] = {{\n" + ",\n".join(rows) + "\n};\n"

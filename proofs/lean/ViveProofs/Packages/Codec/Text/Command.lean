@@ -9,7 +9,7 @@ open Lean (Json ToJson FromJson fromJson? toJson)
 open Vive.Core
 
 open Diagnostics.Editor (Returned)
-open Vive.Compiler.Package (command RunRequest invokeReference)
+open Vive.Compiler.Package (command RunRequest invokeReference readByteFiles BytePayloads)
 namespace Files
 local instance : LawfulMonad IO := inferInstanceAs (LawfulMonad (EStateM IO.Error IO.RealWorld))
 
@@ -20,7 +20,8 @@ def attempt (action : IO PUnit) : IO UInt32 := do
 private def perform (input : String) : IO Json := do
   let r : RunRequest ← fetch input
   let units ← r.packages.mapM fetch
-  IO.ofExcept (invokeReference units r.root r.inputs r.entryRanges)
+  let bytes ← readByteFiles r.byteFiles
+  IO.ofExcept (invokeReference units r.root r.inputs r.entryRanges (bytes := bytes))
 
 private def run (input output : String) : IO PUnit := do
   let data ← perform input
@@ -52,47 +53,62 @@ theorem attempted {action : IO PUnit} : Returned (attempt action) u 0 v ↔ Retu
     unfold EStateM.tryCatch EStateM.bind
     rw [ran]; rfl
 
-def response (r : RunRequest) (us : List Image) := invokeReference us r.root r.inputs r.entryRanges
+def response (bytes : BytePayloads) (r : RunRequest) (us : List Image) :=
+  invokeReference us r.root r.inputs r.entryRanges (bytes := bytes)
 
 theorem run_iff (input output : String) :
     Returned (command ["run",input,output]) u 0 v ↔
-    ∃ req docs reply mid, Captured RunRequest.packages input u req docs mid ∧
-      applyTo response req docs = .ok reply ∧ Returned (IO.FS.writeFile output reply.compress) mid () v := by
+    ∃ req docs bytes reply mid last, Captured RunRequest.packages input u req docs mid ∧
+      Returned (readByteFiles req.byteFiles) mid bytes last ∧
+      applyTo (response bytes) req docs = .ok reply ∧ Returned (IO.FS.writeFile output reply.compress) last () v := by
   rw [command_eq,attempted]
   constructor
   · intro done
-    obtain ⟨reply,mid,sent,writes⟩ := Returned.then_.mp done
+    obtain ⟨reply,last,sent,writes⟩ := Returned.then_.mp done
     obtain ⟨_,_,out,finish⟩ := Returned.then_.mp writes
     obtain ⟨_,rfl⟩ := Returned.given.mp finish
-    obtain ⟨req,ds,h,result⟩ := (processing RunRequest.packages response input).mp sent
-    exact ⟨req,ds,reply,mid,h,result,out⟩
-  · rintro ⟨req,ds,reply,mid,h,result,out⟩
-    have first := (processing RunRequest.packages response input).mpr ⟨req,ds,h,result⟩
-    exact Returned.then_.mpr ⟨reply,mid,first,Returned.then_.mpr ⟨_,v,out,rfl⟩⟩
+    obtain ⟨req,_,got,more⟩ := Returned.then_.mp sent
+    obtain ⟨units,mid,files,more⟩ := Returned.then_.mp more
+    obtain ⟨bytes,_,loaded,more⟩ := Returned.then_.mp more
+    obtain ⟨ok,rfl⟩ := Returned.lifted.mp more
+    obtain ⟨text,one,left⟩ := (file _).mp got
+    obtain ⟨docs,many,right⟩ := (all _ _).mp files
+    refine ⟨req,docs,bytes,reply,mid,_,⟨text,_,one,left,many⟩,loaded,?_,out⟩
+    unfold applyTo
+    rw [right]
+    exact ok
+  · rintro ⟨req,docs,bytes,reply,mid,last,⟨text,t,one,left,many⟩,loaded,yes,out⟩
+    obtain ⟨units,us,ran⟩ := Result.bind_ok yes
+    have sent : Returned (perform input) u reply last := Returned.then_.mpr
+      ⟨req,t,(file _).mpr ⟨text,one,left⟩,Returned.then_.mpr
+        ⟨units,mid,(all _ _).mpr ⟨docs,many,us⟩,Returned.then_.mpr
+          ⟨bytes,last,loaded,Returned.lifted.mpr ⟨ran,rfl⟩⟩⟩⟩
+    exact Returned.then_.mpr ⟨reply,last,sent,Returned.then_.mpr ⟨_,v,out,rfl⟩⟩
 
 theorem result (r : RunRequest) (inputs : Select.Supplies us) (checked : Batch archive us docs) :
-    applyTo response r docs = response r us := by
+    applyTo (response bytes) r docs = response bytes r us := by
   have decoded : docs.mapM read = reopen us := checked.trans (reopen_image us).symm
-  unfold applyTo; rw [decoded]
+  unfold applyTo
+  rw [decoded]
   exact Select.reference_call inputs _
 
-/-- When the captured texts certify the issued images, successful
-    execution is equivalent to the direct Reference result and its
-    completed write. This includes execution from the public command. -/
+/-- After reading the certified images, the command reads any named bytes
+    and writes the direct Reference result for those exact payloads. -/
 theorem run_issued (inputs : Select.Supplies us) (files : Captured RunRequest.packages input u r docs mid)
     (checked : (certifyAll archive us docs).isOk) :
     Returned (command ["run",input,output]) u 0 v ↔
-    ∃ reply, invokeReference us r.root r.inputs r.entryRanges = .ok reply ∧
-      Returned (IO.FS.writeFile output reply.compress) mid () v := by
-  have eq := result r inputs ((certifyAll_iff ..).mp checked)
+    ∃ bytes last reply, Returned (readByteFiles r.byteFiles) mid bytes last ∧
+      invokeReference us r.root r.inputs r.entryRanges (bytes := bytes) = .ok reply ∧
+      Returned (IO.FS.writeFile output reply.compress) last () v := by
+  have eq (bytes : BytePayloads) := result (bytes := bytes) r inputs ((certifyAll_iff ..).mp checked)
   rw [run_iff]
   constructor
-  · rintro ⟨req,ds,reply,t,got,loaded,written⟩
+  · rintro ⟨req,ds,bytes,reply,t,last,got,read_,loaded,written⟩
     obtain ⟨rfl,rfl,rfl⟩ := files.unique got
     rw [eq] at loaded
-    exact ⟨reply,loaded,written⟩
-  · rintro ⟨reply,ran,send⟩
-    exact ⟨r,docs,reply,mid,files,eq.trans ran,send⟩
+    exact ⟨bytes,last,reply,read_,loaded,written⟩
+  · rintro ⟨bytes,last,reply,read_,ran,send⟩
+    exact ⟨r,docs,bytes,reply,mid,last,files,read_,(eq bytes).trans ran,send⟩
 
 end Files
 

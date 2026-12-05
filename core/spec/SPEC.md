@@ -742,6 +742,30 @@ In typed storage, an ordinary synchronous `call` can pass a double-quoted argume
 
 For example, `call ascii_prefix text 0 "<window" 1 matched ?` supplies the seven bytes of the pattern without adding a parameter to the enclosing procedure. The callee may pass the view to further synchronous reads. A `mutbytes` formal rejects the literal. The existing backing rules also apply when a callee validates its input locally. A literal cannot stand in for the incoming descriptor of a position rooted in another view. [Checked byte-input example](../bench/byte-inputs/aliases.vive)
 
+### Immutable package data
+
+`locals table:bytes=palette` binds a live immutable view to the
+[package data symbol](../design/packages.md#compute-a-shared-byte-array-at-build-time)
+`palette`. The package or a direct dependency must declare its positive
+byte size. Reference resolves the symbol to one interned payload.
+Native workers refer to the same constant array by name and size.
+No view of this storage may be used for a mutable access or escape
+as a loan from an unrelated formal.
+
+The initializer is a concrete public procedure with one live
+`mutbytes` formal retained on both exits. Reference starts it on zero
+bytes and publishes the contents only on success without a fault or
+allocation attempt. The instruction budget is 100,000 per destination
+byte. The concrete call graph must be isolated and have checked bodies.
+Parallel dispatch, scheduled operations and conversions between raw
+bytes and aligned native objects are excluded.
+
+[Reference proofs](../../proofs/lean/ViveProofs/Compiler/ByteLiterals/Reference.lean)
+connect published bytes to the successful checked run and a matching
+slot. The [native declaration proof](../../proofs/lean/ViveProofs/Compiler/ByteLiterals/Native/Declaration.lean)
+covers the emitted symbol and extent. The C toolchain and linker
+remain responsible for the definition and its address.
+
 ### Positions in immutable bytes
 
 A private record can anchor its fields directly to an incoming immutable byte descriptor. For example, `private record Utf8Bytes anchored bytes size:word` permits a local or formal `pos:Utf8Bytes@data` when `data:bytes` is live. The record holds its declared fields. The named dependency adds no pointer or runtime identity test. A library can validate `data` before it constructs `pos`; its validation determines what callers may infer from that value. [Checked UTF-8 client](../bench/utf8/raw-view.vive)

@@ -24,7 +24,8 @@ from admission import admit, public_contracts
 from cache import CacheRace, Store, file_stamps, publish, stamp
 from native_build_inputs import publish_if_changed, read_dependencies
 from compiler import execute, package_compiler, write
-from manifest import encode, lock, manifest_path, resolve
+from manifest import encode, exported_member, lock, manifest_path, resolve
+from regions import Regions
 
 CORE = Path(__file__).resolve().parents[2]
 GENERATED_INPUT = ("-x", "c", "-")
@@ -103,7 +104,7 @@ def inline_path(origin, root):
     return "inline/" + prefix + path.as_posix()
 
 
-def split_headers(entries, codes, store, origin_of, root):
+def split_headers(entries, codes, store, origin_of, root, data):
     declarations, bodies = [], {}
     for _, key in sorted(entries):
         fragment = store.get("entry-header", key)
@@ -113,7 +114,7 @@ def split_headers(entries, codes, store, origin_of, root):
             stop = splits[i+1][1] if i+1 < len(splits) else len(fragment)
             path = inline_path(origin_of(name), root)
             bodies.setdefault(path, []).append(fragment[start:stop])
-    headers = {"package-decls.h": SPLIT_HEADER + b"\n".join([*declarations, *codes])}
+    headers = {"package-decls.h": SPLIT_HEADER + data + b"\n".join([*declarations, *codes])}
     umbrella = ['#pragma once', '#include "package-decls.h"']
     for path, fragments in sorted(bodies.items()):
         # Load declarations before any function-like macros, in any include order.
@@ -135,19 +136,6 @@ def dylib_flags(path, flags):
     if any(overrides.intersection(flag.split(",")) for flag in flags):
         return flags
     return ["-Xlinker", "-install_name", "-Xlinker", "@rpath/" + path.name, *flags]
-
-
-def exported_member(pkg, image, name):
-    if '.' not in name:
-        return name
-    module, local = name.rsplit('.', 1)
-    api = image.get('logical', {}).get(pkg.identity+'/'+module, {})
-    for member in api.get("functions", ()):
-        if member["name"] == local:
-            return member["symbol"]
-    if local in api.get('core', {}):
-        return api['core'][local]
-    raise ValueError(f'{pkg.path}: unknown or private export {name}')
 
 
 def resolve_reborrows(exports, headers):
@@ -335,30 +323,39 @@ def build(args, packages, store, work, compiler, compiler_id):
         compiler("contract", write(work / "contract-request", query), dest)
         return json.loads(dest.read_bytes()), None
     stats["check_seconds"] = time.perf_counter() - args.started
-    if args.action == "check":
-        return stats, None
     if args.action == "signature":
         query = dict(identity=root.identity, logical=images.header(root).get("logical", {}), entry=args.entry)
         dest = work / "signatures.json"
         compiler("signature", write(work / "signature-request", query), dest)
-        return json.loads(dest.read_bytes()), None
-    if args.action in ("run","inspect"):
-        if not args.entry:
-            raise ValueError(f"package {args.action} requires --entry MODULE.MEMBER")
-        name = exported_member(root, images.header(root), args.entry) if root.modules else args.entry
-        needed = images.call_index(packages).reachable([name])
-        query = dict(packages=images.link_inputs(packages, needed),root=name,inputs=args.inputs)
-        query["entryRanges"] = images.header(root).get("entryRanges",{}).get(name,[])
-        dest = work / "observation.json"
-        compiler(args.action, write(work / "inspection-request", query), dest)
         return json.loads(dest.read_bytes()), None
     if args.action == "interface":
         header = images.header(root)
         public = {m["signature"]["name"]: m for m in header["members"] if not m["signature"]["isPrivate"]}
         return {"package": root.identity, "contracts": public_contracts(indices[root.key], indices.values()),
                 **({"modules":header["logical"]} if header.get("logical") else {}),
+                **({"data": dict(symbols)} if (symbols := root.data_symbols) else {}),
                 "requires_default_fp": sorted(n for n, m in public.items() if m["abi"]["fp"]),
                 "optimization": {n: m["effects"] for n, m in public.items()}}, None
+    stats["evaluated"] = []
+    data = Regions(packages, images, body_versions, structure, store, work, compiler, compiler_id, stats)
+    if data.versions:
+        stats["data_seconds"] = time.perf_counter() - args.started - stats["check_seconds"]
+    if args.action == "check":
+        return stats, None
+    if args.action in ("run","inspect"):
+        if not args.entry:
+            raise ValueError(f"package {args.action} requires --entry MODULE.MEMBER")
+        name = exported_member(root, images.header(root), args.entry) if root.modules else args.entry
+        needed = images.call_index(packages).reachable([name])
+        query = dict(packages=images.link_inputs(packages, needed),root=name,inputs=args.inputs)
+        if args.action == "run" and data.versions:
+            refs = {r for p in packages for n, names in images.header(p).get("dataReads", {}).items()
+                    if n in needed for r in names}
+            query["byteFiles"] = data.files(sorted(refs))
+        query["entryRanges"] = images.header(root).get("entryRanges",{}).get(name,[])
+        dest = work / "observation.json"
+        compiler(args.action, write(work / "inspection-request", query), dest)
+        return json.loads(dest.read_bytes()), None
     entries = {args.program: "vive_program"} if args.program else root.exports
     workers = {key for key in root.local if "#" in key}
     local = set(root.local) - workers
@@ -388,10 +385,12 @@ def build(args, packages, store, work, compiler, compiler_id):
                    for m in images.header(root)["members"]
                    if not m["signature"]["isPrivate"] and not m["signature"]["params"] and not m["signature"]["isMethod"]]
     resolve_reborrows(exports, (images.header(p) for p in packages))
-    if not exports and args.action != "pack":
+    if not exports and not data.versions and args.action != "pack":
         raise ValueError(f"{root.path} needs [exports] mapping Core procedures to public C symbols")
     if len({e["symbol"] for e in exports}) != len(exports):
         raise ValueError("duplicate host export symbol")
+    if overlap := data.versions.keys() & {e["symbol"] for e in exports}:
+        raise ValueError(f"data and procedure share the symbol {min(overlap)!r}")
     sources = {name: [] for name in ("os", "sync", "owned_channel")
                if f"std@1/{name}.vive" in root.trusted}
     if args.program:
@@ -437,6 +436,8 @@ def build(args, packages, store, work, compiler, compiler_id):
     quote_dir = str(root.path.parent) if root.headers else None
     selection = [plan_base, prior.get("versions"), provider_stamps, file_stamps(
         runtime / (name + ".c") for name in [*sources, "runtime"]), root.headers, quote_dir]
+    if data.versions:
+        selection.append(data.versions)
     last = store.json("selection", output_key)
     if args.action not in ("pack", "loops") and not args.emit_dir and valid_plan and last == selection:
         if not root.headers or not headers_changed(store.json("header-inputs", output_key, {})):
@@ -588,7 +589,7 @@ def build(args, packages, store, work, compiler, compiler_id):
             if not r["host"] and not r["states"]:
                 artifacts[r["symbol"]] = (store.get("object", key), r["calls"], r["runtime"])
         images_to_pack = [images.unit(p) for p in packages]
-        payload = distribution.assemble(root, images_to_pack, artifacts, args.body, not args.no_summaries, target, lock(packages))
+        payload = distribution.assemble(root, images_to_pack, artifacts, args.body, not args.no_summaries, target, lock(packages), data)
         return stats, payload
     for i, (name, (payload, _, _)) in enumerate(sorted(native_deps.items())):
         member = work / f"installed{i}.o"
@@ -600,7 +601,7 @@ def build(args, packages, store, work, compiler, compiler_id):
 
     def public_header():
         fragments = (store.get("entry-header", key) for _, key in entries)
-        return b"#pragma once\n" + b"\n".join([*fragments, *codes])
+        return b"#pragma once\n" + data.header() + b"\n".join([*fragments, *codes])
 
     if any(r["runtime"] for r in plan) or any(row[2] for row in native_deps.values()):
         sources["runtime"] = []
@@ -623,6 +624,10 @@ def build(args, packages, store, work, compiler, compiler_id):
             return {"package": package, "path": origin.removeprefix(package + "/")}
 
         units, origins, order = {}, {}, {}
+        for name in data.versions:
+            filename = unit_filename(name)
+            units[filename] = store.get("data-c", name).encode()
+            order[filename] = (("", ""), name)
         for r, (key, _) in zip(plan, object_keys):
             filename = unit_filename(r["symbol"])
             units[filename] = store.get("c", key).encode()
@@ -635,10 +640,13 @@ def build(args, packages, store, work, compiler, compiler_id):
         stats.update(sources=sorted(inputs), units=sorted(units, key=order.__getitem__), origins=origins,
                      runtime=[name + ".c" for name in sources])
         if root.split_headers:
-            return stats, {**units, **split_headers(entries, codes, store, origin_of, root.identity)}
+            return stats, {**units, **split_headers(entries, codes, store, origin_of, root.identity, data.header())}
         return stats, {**units, "package.h": public_header()}
 
     header = public_header()
+    for obj, key in data.objects(cc, flags, native_config, stats):
+        objects.append(obj)
+        object_keys.append(key)
     if args.program:
         (work / "program-entry.h").write_bytes(header)
 
@@ -673,7 +681,7 @@ def build(args, packages, store, work, compiler, compiler_id):
             if linux and args.thinlto and shutil.which("ld.lld") and not any("-fuse-ld=" in f for f in args.ldflag):
                 linker_flags.append("-fuse-ld=lld")
             if args.kind == "shared" and (not args.target or linux or apple_target(args.target)):
-                public = [e["symbol"] for e in exports]
+                public = [*data.versions, *(e["symbol"] for e in exports)]
                 public.extend("vv_link_" + e["symbol"] for e in exports
                               if e["headerInline"] and link["units"][e["symbol"]]["states"])
                 public.extend("vv_site_" + e["symbol"] for e in exports if e["callSite"])
@@ -747,7 +755,7 @@ def targets(args, root):
     if args.action == "test" and not programs:
         raise ValueError(f"{root.path}: no [test] targets")
     jobs = []
-    if args.action == "build" and not selection and (root.exports or args.kind or args.header or not programs):
+    if args.action == "build" and not selection and (root.exports or root.data or args.kind or args.header or not programs):
         jobs.append(build_target(args, root, None, None))
     if args.kind is None and args.header is None:
         jobs.extend(build_target(args, root, name, entry) for name, entry in programs.items())

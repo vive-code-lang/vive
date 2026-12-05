@@ -2,6 +2,7 @@
 import ViveProofs.Compiler.ByteLiterals.Intern
 import Vive.Core.Reference.Operations
 import Vive.Core.ByteMoveMemory
+import Vive.Compiler.Package.Reference
 
 /-! Reference byte loads at procedure entry observe the original bytes
     in the compiler slot, including zero and bytes outside UTF-8. -/
@@ -99,5 +100,43 @@ theorem intern_load (p : Checked) (member : q ∈ p.procs) (at_ : q.decl.locals[
   have content : (reindex pool slot).byteLiteral = some {b with region := pool.idxOf b.data} := by
     simp [literal]
   exact ⟨included, (linked p).load mem included seen content args i⟩
+
+open Vive.Compiler.Package (BytePayloads bindByteData byteInitializer evaluateBytes)
+
+/-- A linked slot receives the bytes selected by its name and extent.
+    Only the byte source changes. -/
+theorem linked_slot_iff {s : Slot} (bytes : BytePayloads) (linked : s.byteLiteral.bind (·.linked) = some (name,size)) :
+    bindByteData.bindSlot bytes s = .ok t ↔
+      ∃ data, bytes[name]? = some data ∧ data.size = size ∧ t = {s with byteSource := some (.literal {data})} := by
+  simp only [bindByteData.bindSlot,linked]
+  cases bytes[name]? with
+  | none => simp
+  | some data =>
+    by_cases valid : data.size = size <;> simp [valid,bind,Except.bind,pure,Except.pure]
+    exact eq_comm
+
+/-- Successful generation observes the initializer's single zero-filled
+    argument after a normal Reference return with no allocation attempts. -/
+theorem evaluated (ok : evaluateBytes units root size fuel bytes = .ok data) :
+    ∃ src p report, byteInitializer units root = .ok src ∧ bindByteData src bytes = .ok p ∧
+      runHostObserved p root [.mutbytes ⟨Array.replicate size 0⟩] fuel = .ok (report,#[data]) ∧
+      report.ok ∧ report.fault = none ∧ report.allocationsAttempted = 0 := by
+  unfold evaluateBytes at ok
+  obtain ⟨src,read,ok⟩ := Result.bind_ok ok
+  obtain ⟨p,bound,ok⟩ := Result.bind_ok ok
+  obtain ⟨⟨report,regions⟩,ran,ok⟩ := Result.bind_ok ok
+  dsimp only at ok
+  cases fault : report.fault <;> rw [fault] at ok <;> dsimp only at ok
+  case some => contradiction
+  split at ok <;> try contradiction
+  rename_i success
+  split at ok <;> try contradiction
+  rename_i noAlloc
+  rcases regions with ⟨_ | ⟨actual,_ | rest⟩⟩
+  · contradiction
+  · have same : actual = data := Except.ok.inj ok
+    cases same
+    exact ⟨src,p,report,read,bound,ran,success,fault,eq_of_beq noAlloc⟩
+  · contradiction
 
 end ViveProofs.Compiler.ByteLiterals

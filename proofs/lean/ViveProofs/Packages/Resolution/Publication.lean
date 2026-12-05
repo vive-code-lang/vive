@@ -36,11 +36,6 @@ theorem publish_iff : Published (publishMethods methods deps) n i ↔
     dsimp only
     rw [if_pos (retained use_ _)]
 
-private theorem unchanged (p : Program) (origins edits) :
-    (admissionProgram p origins edits).records = p.records ∧ (admissionProgram p origins edits).bindings = p.bindings := by
-  unfold admissionProgram
-  split <;> exact ⟨rfl,rfl⟩
-
 structure Contribution (modules : List Vive.Source.Module) (deps : Images) (img : Vive.Compiler.Package.Unit) where
   combined : Vive.Compiler.Package.Unit
   source : Vive.Frontend.SourceDeclarations
@@ -52,7 +47,7 @@ structure Contribution (modules : List Vive.Source.Module) (deps : Images) (img 
   checked : Provenance source.program lib.methods bodies
   emitted : img.methods = publishMethods bodies.methods lib.methods
 
-theorem admitted (ran : admit identity modules deps previous origins hidden refine_ edits = .ok product) :
+theorem admitted (ran : admit identity modules deps previous origins hidden refine_ edits symbols = .ok product) :
     Nonempty (Contribution modules deps product.image) := by
   obtain ⟨combined,merged_,run⟩ := Result.bind_ok ran
   obtain ⟨⟨source,headers⟩,parsed,run⟩ := Result.bind_ok run
@@ -64,7 +59,7 @@ theorem admitted (ran : admit identity modules deps previous origins hidden refi
   obtain ⟨unit,_,_,ok,end_⟩ := Admission.prepared_output snapshot
   obtain ⟨b,_,facts,_,_,same⟩ := prepared ok
   have m : s.checked.methods = b.methods := by rw [←end_]; exact same
-  have bs := unchanged source.program origins edits
+  have bs := Publication.declarations source.program symbols origins edits
   exact ⟨⟨combined,source,lib,b,merged_,loaded,by simpa using parsed,
     ⟨facts.records.trans bs.1,facts.bindings.trans bs.2,facts.scope,facts.authored,facts.rebased⟩,
     congrArg (publishMethods · lib.methods) m⟩⟩

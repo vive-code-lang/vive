@@ -25,13 +25,15 @@ def read(path):
         return info, image
 
 
-def assemble(pkg, images, objects, body_names, summaries, target, sources):
+def assemble(pkg, images, objects, body_names, summaries, target, sources, data):
     unit = {field: [] for field in ("headers", "slices", "records", "members", "methods", "residents")}
     for image in images:
         for field in unit:
             unit[field].extend(image[field])
     if templates := [t for image in images for t in (image.get("templates") or ())]:
         unit["templates"] = templates
+    if data.versions:
+        unit["dataReads"] = {n: refs for image in images for n, refs in image.get("dataReads", {}).items()}
     logical = {n:api for image in images for n,api in image.get("logical",{}).items()}
     if logical:
         unit["logical"] = logical
@@ -68,6 +70,10 @@ def assemble(pkg, images, objects, body_names, summaries, target, sources):
             path = f"objects/{i}.o"
             info["objects"][symbol] = dict(path=path, calls=deps, runtime=runtime)
             archive.writestr(path, payload)
+        if data.versions:
+            info["data"] = data.declarations
+            for name in data.versions:
+                archive.writestr("data/" + name, data.store.get("data", name))
         put("package.json", info)
     return buf.getvalue()
 
@@ -75,3 +81,8 @@ def assemble(pkg, images, objects, body_names, summaries, target, sources):
 def object_bytes(path, record):
     with ZipFile(path) as archive:
         return archive.read(record["path"])
+
+
+def data_bytes(path, name):
+    with ZipFile(path) as archive:
+        return archive.read("data/" + name)

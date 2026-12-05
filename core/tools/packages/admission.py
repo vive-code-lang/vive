@@ -219,6 +219,8 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
         inputs = dict(driver=index_stamp, sources=p.sources, providers=p.providers,
                       dependencies=[d.key for d in p.dependencies], templates=p.templates,
                       modules=p.modules, contract=file_stamps([p.path.parent / p.contract]) if p.contract else None)
+        if symbols := p.data_symbols:
+            inputs["dataSymbols"] = symbols
         same_inputs = False
         moved = None
         local_files = old.get("local_files", False)
@@ -259,6 +261,8 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
                 dest = work / f"{idx}.refreshed"
                 compiler("refresh", write(work / f"{idx}.refresh-request", paths), dest)
                 image = json.loads(dest.read_bytes())
+                if data_reads := images.header(p).get("dataReads"):
+                    image["dataReads"] = data_reads
                 if templates := images.header(p).get("templates"):
                     image["templates"] = templates
                 if logical := images.header(p).get("logical"):
@@ -278,6 +282,8 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
                 req = dict(identity=p.identity, directory=str(p.path.parent), sources=p.sources, templates=p.templates, contract=p.contract,
                            logicalModules=p.modules, providers=sorted(p.providers.items()),
                            previous=str(prev) if previous else None, memoRecords=records or [], reuseBodies=True)
+                if symbols:
+                    req["dataSymbols"] = symbols
                 dest = work / f"{idx}.admitted"
 
                 def check(full):
@@ -327,6 +333,8 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
                 local_files = result.get("localFiles", False)
                 checked, reused, admitted = result["checked"], result["reused"], [p.identity]
                 image = result["image"]
+                if data_reads := result.get("dataReads"):
+                    image["dataReads"] = data_reads
                 if templates := result["templates"]:
                     image["templates"] = templates
                 cached_bodies = set(result.get("cachedBodies", ()))

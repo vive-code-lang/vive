@@ -12,10 +12,10 @@ def descriptor (size : Nat) (data : Array UInt8) (location : String) : Slot :=
     location := some location, byteSource := some (.literal {data}) }
 
 def Carries (slot : Slot) (data : Array UInt8) :=
-  ∃ b, slot.byteLiteral = some b ∧ b.data = data
+  ∃ b, slot.byteLiteral = some b ∧ b.linked = none ∧ b.data = data
 
 private theorem carries_iff (slot : Slot) (data : Array UInt8) :
-    slot.byteLiteral.any (·.data == data) ↔ Carries slot data := by
+    slot.byteLiteral.any (fun b => b.linked.isNone && b.data == data) ↔ Carries slot data := by
   cases h : slot.byteLiteral <;> simp [Carries, h]
 
 /-- Bind to the first existing slot with these bytes, or append a
@@ -29,14 +29,14 @@ inductive Binding (slots : Array Slot) (data : Array UInt8) (location : String) 
         (slots.push (descriptor slots.size data location))
 
 private theorem reuse_iff (slots : Array Slot) (data : Array UInt8) :
-    slots.find? (fun s => s.byteLiteral.any (·.data == data)) = some slot ↔
+    slots.find? (fun s => s.byteLiteral.any (fun b => b.linked.isNone && b.data == data)) = some slot ↔
       Carries slot data ∧ ∃ before after : Array Slot, slots = before.push slot ++ after ∧
         ∀ s ∈ before, ¬ Carries s data := by
   rw [Array.find?_eq_some_iff_append]
   simp only [Bool.not_eq_true', ←Bool.not_eq_true, carries_iff]
 
 private theorem fresh_iff (slots : Array Slot) (data : Array UInt8) :
-    slots.find? (fun s => s.byteLiteral.any (·.data == data)) = none ↔ ∀ s ∈ slots, ¬ Carries s data := by
+    slots.find? (fun s => s.byteLiteral.any (fun b => b.linked.isNone && b.data == data)) = none ↔ ∀ s ∈ slots, ¬ Carries s data := by
   rw [Array.find?_eq_none]
   simp only [carries_iff]
 
@@ -64,13 +64,13 @@ theorem Binding.rebound (h : Binding slots data loc name result) (later : String
   cases h with
   | reuse split first present => exact .reuse split first present
   | fresh missing =>
-    exact .reuse Array.append_empty.symm missing ⟨{data},rfl,rfl⟩
+    exact .reuse Array.append_empty.symm missing ⟨{data},rfl,rfl,rfl⟩
 
 theorem Binding.contains (h : Binding slots data loc name result) :
     ∃ slot ∈ result, slot.name = name ∧ Carries slot data := by
   cases h with
   | reuse split _ present => exact ⟨_,by rw [split]; simp, rfl, present⟩
-  | fresh _ => exact ⟨_,by simp, rfl, {data},rfl,rfl⟩
+  | fresh _ => exact ⟨_,by simp, rfl, {data},rfl,rfl,rfl⟩
 
 /-- The literal elaborator decodes before binding. Selection of a slot
     therefore depends on the payload of the source spelling. -/
@@ -85,10 +85,10 @@ theorem bound_slot
     (bound : (ByteLiterals.decode text).map (fun data => ByteLiterals.bind before data loc) = .ok (name, after))
     (retained : ∀ s ∈ after, s ∈ (q : CheckedProc).decl.locals) :
     ∃ (j : Nat) (s : Slot) (b : ByteLiteral), q.decl.locals[j]? = some s ∧ s.name = name ∧
-      s.byteLiteral = some b ∧ Grammar.ByteLiterals.Literal text b.data.toList := by
+      s.byteLiteral = some b ∧ b.linked = none ∧ Grammar.ByteLiterals.Literal text b.data.toList := by
   obtain ⟨_,literal,step⟩ := source_binding.mp bound
-  obtain ⟨slot,found,named,b,lit,eq⟩ := step.contains
+  obtain ⟨slot,found,named,b,lit,plain,eq⟩ := step.contains
   obtain ⟨j,here⟩ := List.mem_iff_getElem?.mp (retained slot found)
-  exact ⟨j,slot,b,here,named,lit,by rw [eq]; exact literal⟩
+  exact ⟨j,slot,b,here,named,lit,plain,by rw [eq]; exact literal⟩
 
 end ViveProofs.Compiler.ByteLiterals

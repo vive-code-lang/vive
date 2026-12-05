@@ -94,7 +94,10 @@ def Check.checkInitialLocals (p : Program) (d : Proc) (slots : List Slot) : Resu
       throw "only borrowed results or scoped records can declare a borrow source"
     if s.byteSource.isSome then
       unless s.ty == .bytes && s.live do throw "a byte initializer requires a live immutable view"
-      unless s.byteSource.all (·.admitted d.args) do throw "a shared capture requires a live immutable byte parameter"
+      unless s.byteSource.all (·.admitted d.args) do
+        throw (match s.byteLiteral.bind (·.linked) with
+          | some (name,_) => s!"no package data declaration for '{name}'"
+          | none => "a shared capture requires a live immutable byte parameter")
       continue
     if s.live then throw s!"local '{s.name}' must start vacant"
 

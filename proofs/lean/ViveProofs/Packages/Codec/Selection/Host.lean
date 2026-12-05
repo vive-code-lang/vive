@@ -9,7 +9,7 @@ open Vive.Core
 open KeyLower
 
 open Reference
-open Vive.Compiler.Package (runReference invokeReference referenceProgram)
+open Vive.Compiler.Package (runReference invokeReference referenceProgram bindByteData BytePayloads)
 open Vive.Compiler.Opt (ProbeABI)
 
 theorem entry (p : Checked) (n : String) : (graph p).entry n = (p.entry n).map worker := by
@@ -43,14 +43,100 @@ private theorem first_missing (us : List Image) :
     (((us.map image).flatMap (·.members)).find? (·.body.isNone)) = ((us.flatMap (·.members)).find? (·.body.isNone)).map member := by
   simp [List.flatMap_map,image,←List.map_flatMap,List.find?_map,Function.comp_def,member]
 
-theorem reference (us : List Image) : referenceProgram (us.map image) = (referenceProgram us).map graph := by
-  simp only [referenceProgram,first_missing,link_image]
-  cases (us.flatMap (·.members)).find? (·.body.isNone) <;> rfl
+/-- Archive transport changes instruction token spellings. Byte payloads
+    resolve in the same local slots on either side of that transport. -/
+private theorem bind_worker (bytes : BytePayloads) (q : CheckedProc) :
+    bindByteData.bindProc bytes (worker q) = (bindByteData.bindProc bytes q).map worker := by
+  have uses : bindByteData.usesBytes (worker q) = bindByteData.usesBytes q := rfl
+  have same : (worker q).decl.locals = q.decl.locals := rfl
+  simp only [bindByteData.bindProc,uses,same,pure_bind]
+  split
+  · cases q.decl.locals.mapM (bindByteData.bindSlot bytes) <;> rfl
+  · rfl
 
-theorem invoke (ready : ∀ p, referenceProgram us = .ok p → Headers p) (root : String) :
-    (reopen us >>= fun units => invokeReference units root inputs ranges fuel) = invokeReference us root inputs ranges fuel := by
+private theorem bind_workers (bytes : BytePayloads) (qs : List CheckedProc) :
+    (qs.map worker).mapM (bindByteData.bindProc bytes) =
+      (qs.mapM (bindByteData.bindProc bytes)).map (List.map worker) := by
+  induction qs with
+  | nil => rfl
+  | cons q qs ih =>
+    rw [List.map_cons,List.mapM_cons,List.mapM_cons,ih,bind_worker]
+    cases bindByteData.bindProc bytes q <;> cases qs.mapM (bindByteData.bindProc bytes) <;> rfl
+
+private theorem bound (p : Checked) (bytes : BytePayloads) :
+    bindByteData (graph p) bytes = (bindByteData p bytes).map graph := by
+  have same : (graph p).procs.any bindByteData.usesBytes = p.procs.any bindByteData.usesBytes := by
+    simp only [graph,List.any_map]; rfl
+  simp only [bindByteData,same,pure_bind]
+  split
+  · rw [show (graph p).procs = p.procs.map worker from rfl,bind_workers]
+    cases p.procs.mapM (bindByteData.bindProc bytes) with
+    | error => rfl
+    | ok qs =>
+      exact congrArg Except.ok (relocated {p with procs := qs})
+  · rfl
+
+/-- Header obligations for a selected worker are independent of its locals. -/
+private def withoutLocals (q : CheckedProc) : Proc := {q.decl with locals := []}
+
+private theorem bound_rows (qs : List CheckedProc)
+    (ok : qs.mapM (bindByteData.bindProc bytes) = .ok rs) :
+    rs.map withoutLocals = qs.map withoutLocals := by
+  induction qs generalizing rs with
+  | nil => cases ok; rfl
+  | cons q qs ih =>
+    rw [List.mapM_cons] at ok
+    obtain ⟨r,row,rest⟩ := Result.bind_ok ok
+    obtain ⟨rest,more,h⟩ := Result.bind_ok rest
+    cases h
+    have same : withoutLocals r = withoutLocals q := by
+      simp only [bindByteData.bindProc,pure_bind] at row
+      split at row
+      · obtain ⟨_,_,e⟩ := Result.bind_ok row
+        cases e; rfl
+      · cases row; rfl
+    simp only [List.map_cons,same,ih more]
+
+theorem bound_headers (ready : Headers p) (ok : bindByteData p bytes = .ok u) :
+    Headers u := by
+  simp only [bindByteData,pure_bind] at ok
+  split at ok
+  · obtain ⟨qs,rows,h⟩ := Result.bind_ok ok
+    cases h
+    let u := ByteLiterals.intern {p with procs := qs}
+    have same : u.procs.map withoutLocals = p.procs.map withoutLocals := by
+      simp only [u,Compiler.ByteLiterals.intern_eq,List.map_map]
+      exact bound_rows p.procs rows
+    intro n q hit
+    have eq := congrArg (List.find? (fun d : Proc => d.name == n)) same
+    rw [List.find?_map,List.find?_map] at eq
+    change (u.procs.find? (fun q => q.decl.name == n)).map withoutLocals =
+      (p.procs.find? (fun q => q.decl.name == n)).map withoutLocals at eq
+    rw [← Checked.findProc?_eq,← Checked.findProc?_eq,Instances.procedure_iff.mp hit] at eq
+    cases found : p.findProc? n with
+    | none => rw [found] at eq; contradiction
+    | some orig =>
+      rw [found] at eq
+      change HeaderForm (withoutLocals q)
+      rw [Option.some.inj eq]
+      exact ready n orig (Instances.procedure_iff.mpr found)
+  · cases ok; exact ready
+
+theorem reference (us : List Image) :
+    referenceProgram (us.map image) bytes = (referenceProgram us bytes).map graph := by
+  simp only [referenceProgram,first_missing,link_image]
+  cases (us.flatMap (·.members)).find? (·.body.isNone) with
+  | some => rfl
+  | none =>
+    cases Vive.Compiler.Package.link us with
+    | error => rfl
+    | ok p => exact bound p bytes
+
+theorem invoke (ready : ∀ p, referenceProgram us bytes = .ok p → Headers p) (root : String) :
+    (reopen us >>= fun units => invokeReference units root inputs ranges fuel bytes) =
+      invokeReference us root inputs ranges fuel bytes := by
   rw [reopen_image]
-  change invokeReference (us.map image) root inputs ranges fuel = invokeReference us root inputs ranges fuel
+  change invokeReference (us.map image) root inputs ranges fuel bytes = invokeReference us root inputs ranges fuel bytes
   unfold invokeReference
   rw [reference,then_map]
   apply Replay.bind_same

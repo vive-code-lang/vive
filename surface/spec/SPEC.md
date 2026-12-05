@@ -741,6 +741,12 @@ For a signed decimal in a floating column, the [rounding proof](../../proofs/lea
 
 A top-level `fragment Name(parameters)` defines a reusable sequence of source lines. An indented `expand Name(arguments)` inserts them at the call site before locals and control flow are elaborated. Parameters and arguments follow the declaration-family substitution rules. A fragment can use the caller's places, labels, arithmetic mode and refusal continuation. Each direct importer can expand it, and a fragment can expand another visible fragment. Recursive expansion is rejected at the recursive use. Within an assembly leaf, an ordinary `|` line retains its assembler text exactly. In a family, static expansion or fragment, start a line with `|>` to substitute a braced integer or identifier. With `width` bound to 16, `|> movq ${width}, %[result]` uses the immediate `$16`. Bare assembler words are literal. [Assembly templates](../../core/tools/native.md) Execution and native-library exports use the owning procedure's existing frame.
 
+In a logical procedure, `static bytes SYMBOL` or `static bytes SYMBOL as LOCAL`
+introduces a read-only `bytes` view in the current lexical scope.
+The [package](../../core/design/packages.md#compute-a-shared-byte-array-at-build-time)
+supplies the symbol and extent. Ordinary byte access, subview and loan
+rules apply. A capture creates no new return lifetime.
+
 In a logical body, `static for field in Limits` visits the fields of
 a visible product in declaration order. `static for (field, index) in
 Limits` also binds the zero-based position. Write the declaration name

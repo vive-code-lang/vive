@@ -9,7 +9,9 @@ The production decoder and local binder implement the source payload
 and its first matching descriptor. The interner deduplicates by payload
 in declaration order. A linked package's initial literal descriptors
 reference that exact data in the host's region array. The native
-initializer encodes the same bytes using fixed-width octal escapes. -/
+initializer of an inline literal encodes the same bytes using
+fixed-width octal escapes. A linked declaration names the array and
+its extent. The declaration alone gives no evidence of its contents. -/
 namespace ViveProofs.Compiler.ByteLiterals
 open Vive.Core
 
@@ -40,7 +42,7 @@ theorem source_load
         ∀ m, Loaded (ByteLiterals.intern p) m → ∀ policy (args : Slots) (i : UInt64) dst,
           runOp policy (entrySlots proc args) m (.byteLoad dst (args.size+j) (.lit i) .u8) =
             .ok (loadResult data i.toNat dst (entrySlots proc args) m) := by
-  obtain ⟨j,slot,b,at_,named,lit,valid⟩ := bound_slot bound retained
+  obtain ⟨j,slot,b,at_,named,lit,_,valid⟩ := bound_slot bound retained
   let pool := finalPool p
   refine ⟨b.data,valid,j,reindex pool slot,?_,?_,?_,?_⟩
   · simp [relocate, pool, at_]

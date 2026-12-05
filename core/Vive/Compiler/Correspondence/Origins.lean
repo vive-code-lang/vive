@@ -50,9 +50,10 @@ def relocate (pool : Pool) (s : Slot) : Slot :=
     {s with byteSource := some (.literal {l with region})}
   | _ => s
 
+/-- The literal pool cannot witness the contents of a linked data symbol. -/
 def Stored (pool : Pool) (s : Slot) : Prop :=
   match s.byteSource with
-  | some (.literal l) => pool[l.region]? = some l.data
+  | some (.literal l) => l.linked = none ∧ pool[l.region]? = some l.data
   | _ => True
 
 instance : Decidable (Stored pool s) := by unfold Stored; split <;> infer_instance
@@ -60,7 +61,7 @@ instance : Decidable (Stored pool s) := by unfold Stored; split <;> infer_instan
 theorem relocate_bytes (ok : Stored pool (relocate pool s)) (bytes : s.byteSource = some (.literal lit)) :
     ∃ region, (relocate pool s).byteSource = some (.literal {lit with region}) ∧ pool[region]? = some lit.data := by
   simp only [relocate,bytes,Stored] at *
-  exact ⟨_,rfl,ok⟩
+  exact ⟨_,rfl,ok.2⟩
 
 structure Context where
   source : Inputs

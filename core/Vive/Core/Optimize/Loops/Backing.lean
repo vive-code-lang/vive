@@ -9,6 +9,7 @@ namespace Vive.Core.Loops
 inductive BackingRoot where
   | formal (i : Nat)
   | literal (region : Nat)
+  | linked (symbol : String)
   | allocation (pc : Nat)
   | local (i : Nat)
   deriving BEq, Inhabited, Repr
@@ -69,7 +70,10 @@ private def entry (p : CheckedProc) (slots : Array Slot) (i : Nat) : Option Back
   if i < p.decl.args.length && s.live && !s.ty.isScalar then return {root := .formal i}
   match ← s.byteSource with
   | .input j => return {root := .formal j}
-  | .literal b => return {root := .literal b.region, size := some b.data.size}
+  | .literal b =>
+    if let some (symbol,extent) := b.linked then
+      return {root := .linked symbol, size := some extent}
+    return {root := .literal b.region, size := some b.data.size}
 
 private def generated? (p : CheckedProc) (slots : Array Slot) (pc : Nat)
     (get : Nat → Option Backing) (op : Op) : Option (Nat × Backing) := do

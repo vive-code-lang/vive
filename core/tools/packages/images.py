@@ -119,7 +119,7 @@ class Images:
         rows = list(self.members(pkg, names, required))
         del header["members"]
         if admission or names is not None:
-            for key in ("logical", "clientSignatures", "entryRanges", "entryNames"):
+            for key in ("logical", "clientSignatures", "entryRanges", "entryNames", "dataReads"):
                 header.pop(key, None)
         if shared_files is not None:
             header["headers"] = [h for h in header["headers"] if (h.get("file") or "") in shared_files]

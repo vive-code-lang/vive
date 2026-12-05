@@ -256,8 +256,9 @@ def closeTo (mark : Nat) (failing := false) : Compile Unit := do
     if step.id == mark then break
     if failing || step.onSuccess then emit step.site step.words
 
-private def localSlot (name ty : String) : Compile Unit := do
+private def localSlot (name ty : String) (source : Option String := none) : Compile Unit := do
   let word := if ty.isEmpty then name else name ++ ":" ++ ty
+  let word := source.elim word (fun symbol => word ++ "=" ++ symbol)
   modify fun st => {st with locals := st.locals.push word, types := st.types.insert name ty}
 
 def freshSlot (ty : String) : Compile String := do
@@ -267,14 +268,14 @@ def freshSlot (ty : String) : Compile String := do
 
 def freshWord := freshSlot "word"
 
-def declare (name : Token) (ty : String) : Compile String := do
+def declare (name : Token) (ty : String) (source : Option String := none) : Compile String := do
   let st ← get
   if st.scope.contains name.text then
     problem name s!"duplicate local '{name.text}'"
   let n ← if st.nested || st.types.contains name.text then fresh else pure name.text
-  localSlot n ty
+  localSlot n ty source
   modify fun s => {s with
-    newlyDeclared := n :: s.newlyDeclared
+    newlyDeclared := if source.isNone then n :: s.newlyDeclared else s.newlyDeclared
     bindings := s.bindings.insert name.text n
     scope := s.scope.insert name.text
     cursor := {s.cursor with placeNames := s.cursor.placeNames.insert name.text, fieldNames := s.cursor.fieldNames.erase name.text}}

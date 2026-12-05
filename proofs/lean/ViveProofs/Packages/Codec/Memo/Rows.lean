@@ -73,7 +73,7 @@ def Carries (old : List Entry) (proc : Product) :=
 /-- A reused name in the public producer identifies the saved frame
     supplying that row. This holds even for a preloaded memo. -/
 theorem carries (decls : Refines f) (preserved : Keeps f)
-    (done : admit identity modules deps old origins hidden f edits = .ok product) : Carries old.rows product := by
+    (done : admit identity modules deps old origins hidden f edits symbols = .ok product) : Carries old.rows product := by
   obtain ⟨_,_,_,_,s,_,_,_,_,_,ok,ordered,report,_⟩ := Packages.Memo.admitted decls done
   have unique : (s.rows.map identityOf).Nodup := report.published ▸ (Packages.Memo.coherent decls done).1
   intro n p pair reused

@@ -64,12 +64,12 @@ theorem corresponds (good : Ordered rs imported_ snap.rows snap.checked) (a : Al
 /-- Local declarations from a successful package producer have
     the declared callable header in the checked program and in
     each corresponding published row, for any saved cache contents. -/
-theorem admitted (ok : Refines refine_) (ran : admit identity modules deps previous origins hidden refine_ edits = .ok product) :
+theorem admitted (ok : Refines refine_) (ran : admit identity modules deps previous origins hidden refine_ edits symbols = .ok product) :
     ∃ combined source headers imported_ s graph,
       coalesce deps = .ok combined ∧
       Vive.Frontend.packageDeclarations modules ([combined].flatMap (·.headers)) = .ok (source,headers) ∧
       product.image.headers = headers ∧ imported [combined] = .ok imported_ ∧
-      checkPackage (admissionProgram source.program origins edits) imported_
+      checkPackage (admissionProgram (bindData source.program symbols) origins edits) imported_
         (packageMemo identity (previous.openRows source.program.records) refine_) = .ok s ∧
       Ordered source.program.records imported_ s.rows s.checked ∧ Report s.rows product ∧
       Inputs.Distinct s.checked ∧ Inputs.Distinct graph ∧
@@ -78,10 +78,7 @@ theorem admitted (ok : Refines refine_) (ran : admit identity modules deps previ
         Publication.FromRow s graph [combined] hidden row m ∧ Corresponds s graph source.program.records m row := by
   obtain ⟨u,src,hs,lib,s,g,merged,read,stored,imports,checked,published⟩ := Publication.admitted ran
   have ordered := (issued ok _ _).checked checked
-  have recs : (admissionProgram src.program origins edits).records = src.program.records := by
-    unfold admissionProgram
-    split <;> rfl
-  rw [recs] at ordered
+  rw [(Publication.declarations src.program symbols origins edits).1] at ordered
   have aligned := inbound merged imports
   have unique := ordered.distinct aligned
   refine ⟨u,src,hs,lib,s,g,merged,read,stored,imports,checked,ordered,
@@ -94,7 +91,7 @@ theorem admitted (ok : Refines refine_) (ran : admit identity modules deps previ
     memo restores every row. Its names are distinct and each stored
     body installs under the name in its signature. -/
 theorem coherent (ok : Refines refine_)
-    (ran : admit identity modules deps previous origins hidden refine_ edits = .ok product) :
+    (ran : admit identity modules deps previous origins hidden refine_ edits symbols = .ok product) :
     (product.image.members.map (·.signature.name)).Nodup ∧
       ∀ m ∈ product.image.members, m.workerName = m.signature.name := by
   obtain ⟨_,_,_,_,_,_,_,_,_,_,_,order,_,_,_,pub,good⟩ := admitted ok ran
@@ -108,7 +105,7 @@ theorem coherent (ok : Refines refine_)
     exact seen.body
 
 theorem ordered (ok : Refines refine_)
-    (ran : admit identity modules deps previous origins hidden refine_ edits = .ok product) :
+    (ran : admit identity modules deps previous origins hidden refine_ edits symbols = .ok product) :
     product.cache.map Prod.fst = emitted product ∧ product.dependencies.map Prod.fst = emitted product ∧
       Partition product := by
   obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,report,_⟩ := admitted ok ran

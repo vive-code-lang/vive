@@ -21,6 +21,19 @@ def manifest_path(path):
     return (path / "vive.toml" if path.is_dir() else path).resolve(strict=True)
 
 
+def exported_member(pkg, image, name):
+    if '.' not in name:
+        return name
+    module, local = name.rsplit('.', 1)
+    api = image.get('logical', {}).get(pkg.identity+'/'+module, {})
+    for member in api.get("functions", ()):
+        if member["name"] == local:
+            return member["symbol"]
+    if local in api.get('core', {}):
+        return api['core'][local]
+    raise ValueError(f'{pkg.path}: unknown or private export {name}')
+
+
 def provider_headers(native):
     headers = native.get("headers", {})
     if not isinstance(headers, dict):
@@ -80,6 +93,19 @@ def export_groups(path, entries, native):
     return exports, placement
 
 
+def data_exports(declarations):
+    if not isinstance(declarations, dict):
+        raise ValueError("[data] maps native symbols to byte initializers")
+    for symbol, row in declarations.items():
+        if not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]*", symbol) or symbol.startswith("vv_"):
+            raise ValueError(f"{symbol!r} is not a public data symbol")
+        if not isinstance(row, dict) or set(row) != {"size", "init"} or not isinstance(row["init"], str):
+            raise ValueError(f"data.{symbol} needs a byte size and an init procedure")
+        if type(row["size"]) is not int or row["size"] <= 0:
+            raise ValueError(f"data.{symbol} needs a positive byte size")
+    return declarations
+
+
 @dataclass
 class Package:
     path: Path
@@ -105,6 +131,11 @@ class Package:
     headers: dict = field(default_factory=dict)
     split_headers: bool = False
     templates: list = field(default_factory=list)
+    data: dict = field(default_factory=dict)
+
+    @property
+    def data_symbols(self):
+        return sorted([n, row["size"]] for p in (self, *self.dependencies) for n, row in p.data.items())
 
     @property
     def identity(self):
@@ -162,7 +193,7 @@ def resolve(root, requested):
                       separate=native.get("separate", []),
                       headers=provider_headers(native),
                       split_headers=native.get("split_headers", False),
-                      templates=templates)
+                      templates=templates, data=data_exports((info if binary else data).get("data", {})))
         active.add(path)
         return pkg, iter(sorted(data.get("dependencies", {}).items()))
 

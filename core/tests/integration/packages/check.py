@@ -1126,6 +1126,38 @@ def codecs(work):
         assert not native.vive_uleb_read(malformed, len(malformed), 0, end, size)
 
 
+def static_bytes(work):
+    app, cache = work / "ramp", work / "ramp-cache"
+    shutil.copytree(HERE / "data", app)
+    source = app / "lib.vive"
+    body = source.read_text().removesuffix("  return x + 1\n")
+    client = app / "client.c"
+    client.write_text("""#include "ramp.h"
+int main(void) {
+    uint64_t value;
+    return sizeof(levels) != 17 || levels[0] != BIAS
+        || !vive_last(&value) || value != BIAS + 32
+        || !VIVE_INLINE_FN(vive_lookup)(7, &value) || value != BIAS + 14
+        || VIVE_INLINE_FN(vive_lookup)(17, &value);
+}
+""")
+    for bias, cc, standard in ((1, "cc", "c11"), (7, "c++", "c++20")):
+        source.write_text(body + f"  return x + {bias}\n")
+        report = invoke(app, cache, "build", "--kind", "static", "--header", app / "ramp.h")
+        assert report["evaluated"] == (["stride", "levels"] if bias == 1 else ["levels"]), report
+        if bias == 7:
+            assert report["objects"] == ["levels"], report
+        subprocess.run([cc, f"-std={standard}", "-O2", "-I", ROOT / "core/runtime", f"-DBIAS={bias}",
+                        client, report["output"], "-o", app / "client"], check=True)
+        subprocess.run([app / "client"], check=True)
+        assert invoke(app, cache, "run", "--entry", "lookup", "--inputs", "7")["result"] == bias + 14
+    source.write_text(body + "  guard x < 32\n  return x\n")
+    error = invoke(app, cache, "build", success=False)
+    assert "data.levels" in error and "refused" in error, error
+    source.write_text(body + "  static bytes levels\n  return levels[x]\n")
+    assert "cyclic" in invoke(app, cache, "check", success=False)
+
+
 def inline_exports(work):
     app = work / "inline"
     app.mkdir()
@@ -1303,6 +1335,7 @@ if __name__ == "__main__":
         codecs(Path(directory))
         worker_recovery(Path(directory))
         published_scalar_expression(Path(directory))
+        static_bytes(Path(directory))
         inline_exports(Path(directory))
         ambient_calls(Path(directory))
         linked_fp_controls(Path(directory))

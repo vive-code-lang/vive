@@ -1,0 +1,11 @@
+[package]
+name = "ramp"
+version = "1"
+[data]
+levels = {size=17, init="fill"}
+stride = {size=1, init="seed"}
+[exports]
+lookup = "vive_lookup"
+last = "vive_last"
+[native]
+inline = ["vive_lookup"]

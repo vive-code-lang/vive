@@ -55,7 +55,7 @@ theorem Issued.internal {hidden : Std.HashSet String} (h : Issued ms scope hidde
   rw [flag]
   exact ⟨Or.inr,fun h => h.resolve_left unmarked⟩
 
-theorem local_image (ran : admit identity modules deps prev origins hidden refine_ edits = .ok product) :
+theorem local_image (ran : admit identity modules deps prev origins hidden refine_ edits symbols = .ok product) :
     ∃ scope, ∀ m ∈ product.image.members, Issued modules scope hidden m.signature := by
   obtain ⟨_,_,_,_,read,roles⟩ := published ran
   obtain ⟨plan⟩ := Linked.package read

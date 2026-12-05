@@ -36,8 +36,8 @@ theorem Producer.reference (cert : Producer req.toSourceRequest deps c p (Memo.i
     (seen : Memo.Inputs input req deps c u t)
     (run : Returned (admitSources req.toSourceRequest deps c.previous.toList) t p v)
     (earlier : Installed c (image previous)) (fuel : Nat) :
-    (Memo.restore (image previous) (Memo.reply req c p) >>= fun next => invokeReference (next :: deps) root ins ranges fuel) =
-      invokeReference (p.product.image :: deps) root ins ranges fuel :=
+    (Memo.restore (image previous) (Memo.reply req c p) >>= fun next => invokeReference (next :: deps) root ins ranges fuel bytes) =
+      invokeReference (p.product.image :: deps) root ins ranges fuel bytes :=
   Memo.reference previous seen.serialized run
     ((Memo.reusable_iff ..).mpr (cert.reuses (frozen seen) run earlier)) fuel
 

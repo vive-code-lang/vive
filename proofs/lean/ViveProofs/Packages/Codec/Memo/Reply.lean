@@ -16,12 +16,12 @@ private theorem fields (r : AdmissionReport) :
   all_goals conv => lhs; arg 1; unpack_reader
   all_goals rw [get]; rfl
 
-private theorem extra (p : Admitted) :
-    Object p.metadata ∧ field? p.metadata "image" = none ∧ field? p.metadata "cachedBodies" = none := by
+private theorem extra (p : Admitted) (r : AdmissionRequest) :
+    Object (p.metadata r) ∧ field? (p.metadata r) "image" = none ∧ field? (p.metadata r) "cachedBodies" = none := by
   refine ⟨object _,?_,?_⟩
   all_goals unfold Admitted.metadata
   all_goals simp only [Id.run,bind,pure,Id.instMonad]
-  all_goals split <;> rw [ViveProofs.Json.get] <;> rfl
+  all_goals split <;> split <;> rw [ViveProofs.Json.get] <;> rfl
 
 def partialImage (p : Product) (c : Contents) (inc : Bool) :=
   {p.image with members := members (publication p c inc)}
@@ -45,7 +45,7 @@ variable (r : AdmissionRequest) (c : Contents) (p : Admitted)
 
 theorem reply_image : (reply r c p).getObjValAs? Image "image" = .ok (image (partialImage p.product c (incremental r))) := by
   obtain ⟨left,ok,_⟩ := bodyFields p.product c (incremental r)
-  obtain ⟨right,missing,_⟩ := extra p
+  obtain ⟨right,missing,_⟩ := extra p r
   change fromJson? ((field? ((sent ..).mergeObj _) "image").getD Json.null) = _
   rw [get_merge left right,missing,ok]
   exact read_image _
@@ -68,7 +68,7 @@ def names (j : Json) := ((j.getObjValAs? (List String) "cachedBodies").toOption)
 theorem reply_names (valid : Aligned p.product) :
     names (reply r c p) = omissions (publication p.product c (incremental r)) := by
   obtain ⟨left,_,ok⟩ := bodyFields p.product c (incremental r)
-  obtain ⟨right,_,missing⟩ := extra p
+  obtain ⟨right,_,missing⟩ := extra p r
   change ((fromJson? (α := List String) ((field? ((sent ..).mergeObj _) "cachedBodies").getD Json.null)).toOption).getD [] = _
   rw [get_merge left right,missing,ok]
   cases inc : incremental r

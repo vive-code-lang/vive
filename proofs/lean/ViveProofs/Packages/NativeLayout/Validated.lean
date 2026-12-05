@@ -44,7 +44,7 @@ theorem compilation {request : LinkRequest} (lib : Preparation.Law) (us : Images
 
 def SourceForms (us : Images) := ∀ u ∈ us, Separate u.records
 
-theorem issued (ok : admit identity modules deps prev origins hidden refine_ edits = .ok product) :
+theorem issued (ok : admit identity modules deps prev origins hidden refine_ edits symbols = .ok product) :
     Separate product.image.records := by
   obtain ⟨_,source,sub⟩ := publisher ok
   exact fun _ m => source.profile.products _ (sub m)

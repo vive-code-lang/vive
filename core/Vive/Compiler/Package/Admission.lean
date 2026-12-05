@@ -366,14 +366,32 @@ def cacheEntry (saved : Saved) (row : Admission.Row) : String × Previous :=
     .fresh (Thunk.mk fun _ => InputKey.logical input) input.records
   (q.decl.name, (⟨⟨q.unwind,q.occupied,q.implicitForgets⟩,key⟩ : Previous))
 
+/-- Resolve a static capture before computing the procedure's memo key. Only
+    the name and extent affect consumers. The bytes are an independent unit. -/
+def bindData (program : Program) : List (String × Nat) → Program
+  | [] => program
+  | symbols =>
+    let sizes := Std.HashMap.ofList symbols
+    let bind := fun (s : Slot) => match s.byteLiteral with
+      | some lit =>
+        match lit.linked with
+        | some (name,_) =>
+          {s with byteSource := some (.literal {lit with linked := some (name, sizes.getD name 0)})}
+        | none => s
+      | none => s
+    {program with procs := program.procs.map fun p =>
+      if p.locals.any (fun s => s.byteLiteral.any (·.linked.isSome)) then
+        {p with locals := p.locals.map bind}
+      else p}
+
 def admit (identity : String) (modules : List Source.Module) (dependencies : List Unit)
     (previous : MemoSnapshot) (origins : Std.HashMap String String := {})
     (hidden : Std.HashSet String := {})
     (refine : CheckedProc → Std.HashSet String → Result CheckedProc := fun p _ => pure p)
-    (edits : Std.HashMap String (List Nat) := {}) : Result Product := do
+    (edits : Std.HashMap String (List Nat) := {}) (dataSymbols : List (String × Nat) := []) : Result Product := do
   let dependencies := [← coalesce dependencies]
   let (source,headers) ← Frontend.packageDeclarations modules (dependencies.flatMap (·.headers))
-  let program := admissionProgram source.program origins edits
+  let program := admissionProgram (bindData source.program dataSymbols) origins edits
   let deps ← imported dependencies
   let saved := previous.openRows source.program.records
   let memo := packageMemo identity saved refine

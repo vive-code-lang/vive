@@ -17,7 +17,7 @@ local instance : LawfulMonad IO := inferInstanceAs (LawfulMonad (EStateM IO.Erro
 def incremental (req : AdmissionRequest) := req.reuseBodies.getD false
 
 def reply (req : AdmissionRequest) (c : Contents) (p : Admitted) :=
-  (sent p.product c (incremental req)).mergeObj p.metadata
+  (sent p.product c (incremental req)).mergeObj (p.metadata req)
 
 private def admit (input output : String) : IO PUnit := do
   let data ← admitRequest input output

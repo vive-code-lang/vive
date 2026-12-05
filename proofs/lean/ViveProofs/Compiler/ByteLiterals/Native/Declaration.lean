@@ -49,29 +49,54 @@ theorem readDeclaration_iff :
 
 private theorem chars_append (a b : String) : (a ++ b).toList = a.toList ++ b.toList := rfl
 
-private theorem source (e : Emitter) (i : Nat) (b : ByteLiteral) :
+private theorem source (e : Emitter) (i : Nat) (b : ByteLiteral) (plain : b.linked = none) :
     (e.byteLiteralDecl i b).toList =
       header (e.place i) ++ b.data.toList.flatMap escape ++ '"' :: trailer (toString b.data.size).toList := by
+  rw [Emitter.byteLiteralDecl,plain]
   change ("  vv_bytes " ++ e.place i ++ " = { (const uint8_t *)" ++
     ("\"" ++ String.mk (b.data.toList.flatMap escape) ++ "\"") ++ ", " ++ toString b.data.size ++ " };").toList = _
   simp only [header, trailer, chars_append, List.append_assoc]
   rfl
 
-theorem emitted (e : Emitter) (i : Nat) (b : ByteLiteral) :
+theorem emitted (e : Emitter) (i : Nat) (b : ByteLiteral) (plain : b.linked = none) :
     Declaration (e.place i) ((e.byteLiteralDecl i b).toList ++ rest) b.data.toList rest := by
-  rw [source]
+  rw [source e i b plain]
   refine ⟨b.data.toList.flatMap escape ++ '"' :: (trailer (toString b.data.size).toList ++ rest),_,
     by simp [List.append_assoc],(digits_iff _).mpr rfl,written _⟩
 
-theorem read_emitted (e : Emitter) (i : Nat) (b : ByteLiteral) :
+theorem read_emitted (e : Emitter) (i : Nat) (b : ByteLiteral) (plain : b.linked = none) :
     readDeclaration (e.place i) ((e.byteLiteralDecl i b).toList ++ rest) = some (b.data.toList,rest) :=
-  readDeclaration_iff.mpr (emitted e i b)
+  readDeclaration_iff.mpr (emitted e i b plain)
 
-/-- The generated declaration has only the intended byte contents
-    and boundary, for every following source suffix. -/
+/-- The address and size refer to the same array of exactly the declared extent.
+    The link supplies its contents. -/
+def linkedDeclaration (place symbol : String) (extent : Nat) :=
+  "  extern const uint8_t " ++ symbol ++ "[" ++ toString extent ++ "];\n" ++
+    "  vv_bytes " ++ place ++ " = { " ++ symbol ++ ", sizeof " ++ symbol ++ " };"
+
+theorem emitted_linked (e : Emitter) (i : Nat) (b : ByteLiteral)
+    (link : b.linked = some (symbol,extent)) :
+    e.byteLiteralDecl i b = linkedDeclaration (e.place i) symbol extent := by
+  simp only [Emitter.byteLiteralDecl,link,linkedDeclaration,String.append_assoc]
+  rfl
+
+/-- Only inline data can be read as a string declaration, even when the
+    symbol's placeholder contains the same bytes. -/
 theorem emitted_iff (e : Emitter) (i : Nat) (b : ByteLiteral) :
     Declaration (e.place i) ((e.byteLiteralDecl i b).toList ++ after) bytes rest ↔
-      b.data.toList = bytes ∧ after = rest := by
-  rw [←readDeclaration_iff,read_emitted,Option.some.injEq,Prod.mk.injEq]
+      b.linked = none ∧ b.data.toList = bytes ∧ after = rest := by
+  cases h : b.linked with
+  | none =>
+    rw [←readDeclaration_iff,read_emitted e i b h]
+    simp
+  | some pair =>
+    obtain ⟨symbol,extent⟩ := pair
+    rw [emitted_linked e i b h]
+    constructor
+    · rintro ⟨body,_,eq,_⟩
+      simp only [linkedDeclaration, header, chars_append, List.append_assoc] at eq
+      cases eq
+    · rintro ⟨eq,_⟩
+      cases eq
 
 end ViveProofs.Compiler.ByteLiterals.Native

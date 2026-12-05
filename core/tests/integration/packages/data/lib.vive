@@ -1,0 +1,23 @@
+places: word
+
+fn fill(edit dst:mutbytes)
+  for i in 0..dst.len
+    dst[i] = sample(i)?
+
+fn seed(edit dst:mutbytes)
+  dst[0] = 2
+
+private fn sample(i) -> y
+  static bytes stride
+  return adjust(stride[0] * i)?
+
+fn lookup(i) -> y
+  static bytes levels as ramp
+  return ramp[i]
+
+fn last() -> y
+  static bytes levels
+  return levels[levels.len - 1]
+
+private fn adjust(x) -> y
+  return x + 1

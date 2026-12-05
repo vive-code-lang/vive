@@ -23,6 +23,7 @@ structure SourceRequest where
   previous : Option String := none
   memoRecords : Option RecordTerms := none
   contract : Option String := none
+  dataSymbols : Option (List (String × Nat)) := none
   deriving FromJson
 
 def declarations (units : List Unit) : Result Declarations.Interface := do
@@ -241,7 +242,8 @@ def admitSources (r : SourceRequest) (deps : List Unit) (old : List (String × P
   let contracts := Std.HashMap.ofList (rules.map fun c => (c.name,c))
   let surface := Std.HashSet.ofList (infos.flatMap fun o => if o.authoredSurface then o.functions else [])
   let refine := refineMember surface contracts
-  let result ← IO.ofExcept (admit r.identity modules deps ⟨old,r.memoRecords⟩ origins hidden refine (editPositions prepared))
+  let result ← IO.ofExcept (admit r.identity modules deps ⟨old,r.memoRecords⟩ origins hidden refine
+    (editPositions prepared) (r.dataSymbols.getD []))
   unless rules.isEmpty do
     let members := result.image.members ++ deps.flatMap (·.members)
     let sigs := SSA.signatures (members.map (·.signature))

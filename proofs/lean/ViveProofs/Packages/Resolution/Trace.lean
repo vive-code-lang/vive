@@ -56,7 +56,7 @@ theorem Grounded.subset (base : Grounded inputs units) (sub : deps ⊆ units) : 
   fun _ used => base _ (sub used)
 
 theorem Grounded.admit (base : Grounded inputs units) (used : deps ⊆ units) (src : modules ∈ inputs)
-    (ok : Vive.Compiler.Package.admit identity modules deps prev origins hidden refine_ edits = .ok product) :
+    (ok : Vive.Compiler.Package.admit identity modules deps prev origins hidden refine_ edits symbols = .ok product) :
     Grounded inputs (product.image :: units) := by
   intro u present n i pub
   rcases List.mem_cons.mp present with rfl | m
@@ -107,7 +107,7 @@ theorem Trace.widen (h : Trace inputs img n i) (sub : inputs ⊆ more) : Trace m
   | transfer _ same ih => exact .transfer ih same
 
 theorem Grounded.extend (prior : Grounded inputs units) (used : deps ⊆ units)
-    (ran : Vive.Compiler.Package.admit identity modules deps prev origins hidden refine_ edits = .ok product) :
+    (ran : Vive.Compiler.Package.admit identity modules deps prev origins hidden refine_ edits symbols = .ok product) :
     Grounded (modules :: inputs) (product.image :: units) := by
   apply Grounded.admit _ used List.mem_cons_self ran
   exact fun _ m _ _ pub => (prior _ m _ _ pub).widen fun {_} h => List.mem_cons_of_mem _ h

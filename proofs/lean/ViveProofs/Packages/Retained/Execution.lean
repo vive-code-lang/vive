@@ -19,12 +19,12 @@ theorem members (run : Publication.Published snap g lib hidden ms) (names : Dist
   exact ((described row names).mp selected).guarantee names
 
 theorem admitted (refines : Memo.Refines refine_)
-    (ran : admit identity modules deps previous origins hidden refine_ edits = .ok product) :
+    (ran : admit identity modules deps previous origins hidden refine_ edits symbols = .ok product) :
     ∃ combined source headers imported_ s graph,
       coalesce deps = .ok combined ∧
       Vive.Frontend.packageDeclarations modules ([combined].flatMap (·.headers)) = .ok (source,headers) ∧
       imported [combined] = .ok imported_ ∧
-      checkPackage (admissionProgram source.program origins edits) imported_
+      checkPackage (admissionProgram (bindData source.program symbols) origins edits) imported_
         (packageMemo identity (previous.openRows source.program.records) refine_) = .ok s ∧
       Publication.Published s graph [combined] hidden product.image.members ∧
       Distinct graph ∧ Published graph product.image.members := by

@@ -15,12 +15,14 @@ open Vive.Core.Native
 open Diagnostics.Debug.Definition
 open Renderer.Places (SingleLine place digits_single)
 
-theorem single (e : Emitter) (i : Nat) (b : ByteLiteral) : (e.byteLiteralDecl i b).contains '\n' = false := by
+theorem single (e : Emitter) (i : Nat) (b : ByteLiteral) (plain : b.linked = none) :
+    (e.byteLiteralDecl i b).contains '\n' = false := by
   apply (Text.contains_false_iff ..).mpr
   have encoded : SingleLine (String.mk (b.data.toList.flatMap escape)) := by
     intro h
     obtain ⟨byte,_,hit⟩ := List.mem_flatMap.mp h
     exact no_newline byte hit
+  rw [Emitter.byteLiteralDecl,plain]
   change SingleLine ("  vv_bytes " ++ e.place i ++ " = { (const uint8_t *)" ++
     ("\"" ++ String.mk (b.data.toList.flatMap escape) ++ "\"") ++ ", " ++ toString b.data.size ++ " };")
   repeat' first | exact encoded | exact (place e i).single | exact digits_single _ | apply SingleLine.append
@@ -28,15 +30,21 @@ theorem single (e : Emitter) (i : Nat) (b : ByteLiteral) : (e.byteLiteralDecl i 
 
 /-- Actual occurrence of the initializer in the text read by the C compiler. -/
 def Present (e : Emitter) (i : Nat) (literal : ByteLiteral) (text : String) :=
-  Includes (e.byteLiteralDecl i literal) text
+  Includes (Renderer.Lines.preludeText e (e.byteLiteralDecl i literal)) text
 
-theorem Present.read (h : Present e i b text) :
+theorem Present.linked (h : Present e i b text) (link : b.linked = some (symbol,extent)) :
+    Includes (Renderer.Lines.preludeText e (linkedDeclaration (e.place i) symbol extent)) text := by
+  simpa only [Present,emitted_linked e i b link] using h
+
+theorem Present.read (h : Present e i b text) (plain : b.linked = none) :
     ∃ pos tail, readDeclaration (e.place i) (text.toList.drop pos) = some (b.data.toList,tail) := by
+  simp only [Present,Renderer.Lines.preludeText,Vive.C.Statement.continueAt,
+    single e i b plain,Bool.not_false,Bool.or_true,↓reduceIte,ite_self] at h
   obtain ⟨pre,post,rfl⟩ := h
   refine ⟨pre.toList.length,post.toList,?_⟩
   change readDeclaration _ ((pre.toList ++ _ ++ _).drop _) = _
   rw [List.append_assoc,List.drop_left]
-  exact read_emitted ..
+  exact read_emitted e i b plain
 
 /-- The local slot's initializer is present even when entries or
     cleanups are inserted and source directives are enabled. -/
@@ -50,7 +58,7 @@ theorem body (e : Emitter) {frame : Optimizer.Workers.SelectedFrame e.proc e.sto
   obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   cases Except.ok.inj emitted
-  apply Renderer.Lines.prelude e _ (single e _ b)
+  apply Renderer.Lines.prelude_text e
   simp only [List.mem_append,List.mem_map]
   refine .inl (.inl (.inl ⟨_,.inl (.inr ?_),rfl⟩))
   exact List.mem_filterMap.mpr ⟨(slot,j),numbered,by simp [literal_source literal]⟩
@@ -141,7 +149,7 @@ open Reference
 theorem Initializers.load {w : WorkerPlan} {frame : Optimizer.Workers.SelectedFrame w.proc w.storedWords}
     (init : Initializers orig w text) (chosen : frame ∈ w.bodies)
     (member : orig ∈ g.procs) (link : Linked g) (mem : Loaded g m)
-    (at_ : orig.decl.locals[j]? = some slot) (literal : slot.byteLiteral = some b)
+    (at_ : orig.decl.locals[j]? = some slot) (literal : slot.byteLiteral = some b) (plain : b.linked = none)
     (arity : (args : Slots).size = orig.decl.args.length) (index : readArg (entrySlots orig args) arg = .ok i) :
     let emitter := variantFrame frame.variant (adjusted w).toEmitter
     let src := orig.decl.args.length+j
@@ -149,7 +157,7 @@ theorem Initializers.load {w : WorkerPlan} {frame : Optimizer.Workers.SelectedFr
       (m.regions[b.region]?).map (fun region => region.data.toList) = some bytes ∧
       runOp policy (entrySlots orig args) m (.byteLoad dst src arg .u8) =
         .ok (loadResult bytes.toArray i.toNat dst (entrySlots orig args) m) := by
-  obtain ⟨pos,tail,read⟩ := (init frame chosen at_ literal).read
+  obtain ⟨pos,tail,read⟩ := (init frame chosen at_ literal).read plain
   refine ⟨pos,_,tail,read,?_,?_⟩
   · rw [link.region ⟨_,member,slot,List.mem_of_getElem? at_,literal⟩ mem]
     rfl

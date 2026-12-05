@@ -163,15 +163,24 @@ structure Reader where
 def start (p : Proc) : Reader :=
   ⟨p, Std.HashSet.ofList (p.slots.map (·.name)), p.locals.toArray, {}⟩
 
+def localSlot (resolve : Resolve) (params : List String) (loc token : String) : Result Slot := do
+  if token.contains '=' then
+    let [name,symbol] := token.splitOn ":bytes=" | throw s!"expected NAME:bytes=SYMBOL, got '{token}'"
+    unless Identifier.valid name && Identifier.valid symbol do
+      throw "a static byte binding requires a local name and a data symbol"
+    return { name, ty := .bytes, live := true, location := some loc,
+             byteSource := some (.literal { data := #[], linked := some (symbol,0) }) }
+  return {(← slot resolve params loc token) with live := false}
+
 def declare (resolve : Resolve) (r : Reader) (loc : String) (words : List String) : Result Reader := do
   let extra ← problemAt loc do
-    (← listOrDash words).mapM (slot resolve r.proc.params loc)
+    (← listOrDash words).mapM (localSlot resolve r.proc.params loc)
   let mut names := r.names
   let mut locals := r.locals
   for s in extra do
     if names.contains s.name then throw s!"{loc}: duplicate slot name"
     names := names.insert s.name
-    locals := locals.push {s with live := false}
+    locals := locals.push s
   return {r with names, locals}
 
 def step (resolve : Resolve) (records : List Record) (fields : List ByteFields)

@@ -215,6 +215,61 @@ static for group in [left, right]
     instantiate Offset(offset_{group}_{amount}, amount)
 ```
 
+### Compute a shared byte array at build time
+
+Use `[data]` for fixed lookup tables that a Vive procedure can generate.
+The package owns the bytes. A Vive worker reads them directly and the
+public header gives C and C++ the same array.
+
+```toml
+[package]
+name = "levels"
+version = "1"
+
+[data]
+vive_levels = { size = 17, init = "fill" }
+
+[exports]
+lookup = "vive_lookup"
+```
+
+In `lib.vive`, write the initializer as an ordinary function.
+
+```text
+places: word
+
+fn fill(edit dst:mutbytes)
+  for i in 0..dst.len
+    dst[i] = 2 * i
+
+fn lookup(i) -> level
+  static bytes vive_levels as levels
+  return levels[i]
+```
+
+Run `./vive build DIR --kind static --header levels.h`. The header
+declares `extern const uint8_t vive_levels[17]`. The last byte is 32.
+The symbol has one definition even when readers are inlined into hosts.
+Use an ordinary C identifier with a library prefix to avoid collisions
+with native code. A data-only library can omit `[exports]`.
+
+The public initializer takes one `mutbytes` view and retains it on both
+exits. It runs in Reference on a zero-filled destination. A refusal,
+fault or allocation attempt fails the build. Use explicit byte order
+for multibyte values. Native providers, parallel dispatch and
+alignment-dependent object views cannot supply the bytes. The evaluator
+runs no target code.
+
+An initializer may read other data symbols if the dependencies are
+acyclic. The build reuses the result while the checked initializer,
+its dependencies and the size are unchanged. Changing only the
+contents rebuilds the data object and relinks. A `.vpkg` carries the
+finished bytes, even if the initializer body is omitted.
+The [chained example](../tests/integration/packages/data/lib.vive)
+and [its manifest](../tests/integration/packages/data/vive.toml) also
+work with `python -m vive.stage`. Its timing report gives the number
+of initializers evaluated and the time spent on package data.
+
 ### Share integer codes with a C or C++ caller
 
 Declare the names in order. Values start at zero and continue across lines. Append names to preserve existing values.

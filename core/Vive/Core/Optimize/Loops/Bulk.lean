@@ -162,7 +162,7 @@ def Bulk.withBackings (b : Bulk) (origins : Backings p) (header : Nat) : Bulk :=
   let some dest := origins.at? header dst | return b
   let .allocation birth := dest.root | return b
   let disjoint := match source.root with
-    | .formal _ | .literal _ => true
+    | .formal _ | .literal _ | .linked _ => true
     | .allocation other => birth != other
     | .local _ => false
   return {b with disjoint}

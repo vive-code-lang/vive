@@ -41,7 +41,7 @@ structure Guarded (p : Checked) (next : CheckedProc → Type) (g : Gate) (q : Ch
   probe : Worker p fun r => PLift (Body r (openCode g) 1)
   worker : Worker p next
   region : Nat
-  literal : q.decl.locals.map (·.byteSource) = [some (.literal ⟨g.data,region⟩)]
+  literal : q.decl.locals.map (·.byteSource) = [some (.literal {data := g.data, region})]
   extent : g.data.size < 2^64
   same : q.code.toList = gatedCode probe.name worker.name
 

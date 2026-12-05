@@ -104,7 +104,7 @@ theorem Files.layered (h : Files us rs) (order : OrderedFields us level) : Layer
     exact order _ _ (findDecl?_member (h.local_row hr)).1 _ hf _ (Check.NominalGrowth.named site)
 
 theorem Owned.admit (earlier : Owned us)
-    (ok : Vive.Compiler.Package.admit identity modules deps previous origins hidden refine_ edits = .ok result) :
+    (ok : Vive.Compiler.Package.admit identity modules deps previous origins hidden refine_ edits symbols = .ok result) :
     Owned (result.image :: us) := by
   intro item hit
   rcases List.mem_cons.mp hit with rfl|h

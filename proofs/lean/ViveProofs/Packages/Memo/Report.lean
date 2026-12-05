@@ -23,11 +23,11 @@ structure Report (rows : List Admission.Row) (prod : Product) : Prop where
   reused : prod.reused = (rows.filter (·.reused)).map identityOf
 
 theorem reports
-    (run : admit identity modules deps previous origins hidden refine_ edits = .ok product)
+    (run : admit identity modules deps previous origins hidden refine_ edits symbols = .ok product)
     (merged : coalesce deps = .ok combined)
     (parsed : Vive.Frontend.packageDeclarations modules ([combined].flatMap (·.headers)) = .ok (source,hs))
     (imports : imported [combined] = .ok lib)
-    (checked : checkPackage (admissionProgram source.program origins edits) lib
+    (checked : checkPackage (admissionProgram (bindData source.program symbols) origins edits) lib
       (packageMemo identity (previous.openRows source.program.records) refine_) = .ok snap)
     (ordered : Ordered rs lib snap.rows snap.checked) : Report snap.rows product := by
   obtain ⟨_,m,more⟩ := Result.bind_ok run

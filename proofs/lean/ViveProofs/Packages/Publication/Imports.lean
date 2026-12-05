@@ -17,7 +17,7 @@ def Headers (u : Image) := ∀ m ∈ u.members, Valid m.signature ∧ m.signatur
 
 def Dependencies (us : List Image) := ∀ u ∈ us, Headers u
 
-theorem produced (run : admit identity modules deps prev origins hidden refine_ edits = .ok product) :
+theorem produced (run : admit identity modules deps prev origins hidden refine_ edits symbols = .ok product) :
     Headers product.image := by
   obtain ⟨_,_,_,_,_,rows⟩ := published run
   obtain ⟨_,_,_,_,_,_,_,_,_,_,_,issued⟩ := Publication.admitted run

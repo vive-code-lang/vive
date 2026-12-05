@@ -12,7 +12,7 @@ open Vive.Core
 open Cost.NativeLayout (Profile Separate)
 open Cost.Cache (Request)
 open Cost.Inline (SameSchema Includes)
-open Vive.Compiler.Package (admissionProgram admit)
+open Vive.Compiler.Package (admissionProgram bindData admit)
 
 def Declared (rs : List Record) :=
   ∃ p locals mode, Check.checkDeclarations p locals mode = .ok rs ∧ Separate p.records
@@ -57,9 +57,9 @@ theorem Covered.profile (sources : Covered rs) (unique : (rs.map Record.name).No
   exact ok.profile.products d hit
 
 private theorem lexical (src : Vive.Frontend.packageDeclarations modules hs = .ok (d,headers)) :
-    Separate (admissionProgram d.program origins edits).records := by
-  unfold admissionProgram
-  split <;> exact Separate.package src
+    Separate (admissionProgram (bindData d.program symbols) origins edits).records := by
+  rw [(Publication.declarations d.program symbols origins edits).1]
+  exact Separate.package src
 
 theorem prepared (done : Request.prepare input = .ok job) : Declared job.bound.records := by
   obtain ⟨_,_,done⟩ := Result.bind_ok done
@@ -74,7 +74,7 @@ theorem prepared (done : Request.prepare input = .ok job) : Declared job.bound.r
     the source-visible record types of its dependencies. -/
 def Publisher (u : Vive.Compiler.Package.Unit) (rs : List Record) := Declared rs ∧ u.records ⊆ rs
 
-theorem publisher (ran : admit identity modules deps prev origins hidden refine_ edits = .ok product) :
+theorem publisher (ran : admit identity modules deps prev origins hidden refine_ edits symbols = .ok product) :
     ∃ rs, Publisher product.image rs := by
   obtain ⟨_,_,_,_,s,_,_,parsed,_,_,done,_,h⟩ := Publication.admitted_image ran
   obtain ⟨unit,_,_,made,eq⟩ := Admission.prepared_output done

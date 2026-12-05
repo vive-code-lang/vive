@@ -78,9 +78,11 @@ def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | N
         elapsed = dict(wall_seconds=time.perf_counter() - start, cpu_seconds=sum(os.times()[:4]) - cpu,
                        units=len(units))
         if not symbols:
-            for key in ("seed_status", "seed_seconds", "cache_entry"):
+            for key in ("seed_status", "seed_seconds", "cache_entry", "data_seconds"):
                 if key in report:
                     elapsed[key] = report[key]
+            if "data_seconds" in report:
+                elapsed["evaluated"] = len(report["evaluated"])
             elapsed.update(checked=len(report["checked"]), planned=len(report["planned"]),
                            plan_workers=report["plan_workers"],
                            rendered=len(report["optimized"]), check_seconds=report["check_seconds"],

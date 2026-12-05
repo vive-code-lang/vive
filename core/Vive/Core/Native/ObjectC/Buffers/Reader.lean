@@ -41,7 +41,7 @@ def recognize (p : Checked) (reg : Registry) : (s : Script) → (q : CheckedProc
     let probe ← Worker.find? p q 0 (body? · (openCode g) 1)
     let next ← Worker.find? p q 1 (recognize p reg child)
     let r ← region q
-    if h : q.decl.locals.map (·.byteSource) = [some (.literal ⟨g.data,r⟩)] ∧ g.data.size < 2^64 ∧
+    if h : q.decl.locals.map (·.byteSource) = [some (.literal {data := g.data, region := r})] ∧ g.data.size < 2^64 ∧
         q.code.toList = gatedCode probe.name next.name then
       return ⟨probe,next,r,h.1,h.2.1,h.2.2⟩
     none

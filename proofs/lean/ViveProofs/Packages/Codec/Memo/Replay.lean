@@ -13,7 +13,8 @@ open Diagnostics.Editor (Returned)
 open Cost.Cache (Refine Request History)
 
 def job (source : SourceRequest) (deps : List Image) (p : Admitted) : Request :=
-  ⟨source.identity,p.modules,deps,Loader.origins source.identity p.sources,Loader.hidden p.sources,editPositions p.sources,source.memoRecords⟩
+  ⟨source.identity,p.modules,deps,Loader.origins source.identity p.sources,Loader.hidden p.sources,
+    editPositions p.sources,source.memoRecords,source.dataSymbols.getD []⟩
 
 def refinement (p : Admitted) : Refine := refineMember (Loader.surface p.sources) (Loader.contracts p.sources)
 
