@@ -4,6 +4,22 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 410 / contract 423 — describe scoped host loans
+
+[VC-012](../../core/design/packages.md#edit-a-mobile-record-from-a-host-method)
+lets a host method reenter a worker with an editable mobile record.
+Use the exact original owner or open a scoped loan of a field. End
+dependent borrows before closing it. Ordinary refusal preserves edits.
+A nested fault invalidates the loans and propagates to the caller.
+
+Under [VC-013](../../core/tests/integration/foreign_callback/README.md#lend-a-native-object-without-moving-it),
+a synchronous callback can borrow an open interface. The host can keep
+an address-sensitive object in place while Vive uses its methods and views.
+
+Existing callers need no source changes. Regenerate package headers to
+use the new loans. The [standard library](../../core/std/primitives.md)
+also checks the enclosing byte range of a multidimensional signed layout.
+
 ## Draft 409 / contract 422 — support native C return conventions
 
 A direct C leaf can name a function or macro from a host header and state how
@@ -7346,3 +7362,5 @@ Interface review at `0a15d2890480335ddac36fe304cf39ef6457e13d`: Reviewed conditi
 Interface review at `671eacdc37c522c3809df0dd6e594c4f91725dea`: Reviewed VC-010 and VC-013 provider suffixes, physical bindings, package identities, exit publication and host grants
 
 Interface review at `0b70be43977930c50b19fb311a944312803c653b`: Reviewed VC-010 and VC-013 direct provider frames, scalar representations, pointer hints and native return conventions
+
+Interface review at `b00f7d4bf53b3b2894b6292cbed64949752d7239`: Reviewed VC-012 owner edits, VC-013 synchronous callback views, package fault effects and signed strided layouts
