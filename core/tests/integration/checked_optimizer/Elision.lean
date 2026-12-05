@@ -135,7 +135,7 @@ private def guarded (g : Checked) : IO Unit := do
     check (!forged.validates defs r && (forged.approve? p r).isNone) "guarded access no longer matches the checked loop"
   let short := {candidate with fit := {windows := #[⟨s.view,0,1⟩]}}
   check (!short.validates defs r) "a one-byte window covered a four-byte field"
-  let packed := {candidate with bulk := some ⟨.copy s,.view s,[],true,false⟩}
+  let packed := {candidate with bulk := some ⟨.copy s,.view s,[],.done,false⟩}
   check (packed.approve? p r).isNone "overlapping fields were treated as contiguous bytes"
   let some plan := (Loops.Affine.select g p info #[f] effects)[0]? | throw (IO.userError "no affine strip")
   let stage := plan.stages[0]!
