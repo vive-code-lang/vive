@@ -6941,3 +6941,5 @@ Interface review at `ecf73eec7d8e12ce5875f0aef3ddfa5ea9b16f6b`: Reviewed field b
 Interface review at `1dc4d34be84bc60d2c6091e9437a5c499ced853a`: Reviewed bound frame dispatch, handle checks and fault retirement, and the proof that sparse replanning preserves worker bindings. Public declarations and the archive ABI are unchanged.
 
 Interface review at `bace27e36173f15f4c0692815bb5e413d94712c1`: Reviewed grouped Surface inputs, recursive numeric initialization, their independent reading and concrete C++ handle adapters against VC-001, VC-013 and VC-017.
+
+Interface review at `144d1ad5cf7d9deed5f08e22cea4d3f8d751b29a`: Checked the location and ending of each expanded mode group and retained the ordinary argument grammar.
