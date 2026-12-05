@@ -204,9 +204,10 @@ def resolve(root, requested):
             if name in logical:
                 std.modules.append(logical[name])
                 continue
-            if not name.isidentifier() or not (STDLIB.parent / (name + ".vive")).is_file():
+            source = name + ".vive"
+            if not all(part.isidentifier() for part in name.split("/")) or not (STDLIB.parent / source).is_file():
                 raise ValueError(f"unknown standard module {name!r}")
-            std.sources.append(name + ".vive")
+            std.sources.append(source)
         std.features = tuple(sorted(standard_modules))
         std.templates = [f for f in std.templates if f in std.sources]
     for pkg in ordered:

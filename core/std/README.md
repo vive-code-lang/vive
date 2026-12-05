@@ -15,6 +15,9 @@ a flat sequence as rows of different lengths without copying them.
 
 See [in-flight work and pool reservations](in_flight.md) to keep an owner alive across retries and return unused items after completion.
 
+See [how to select a native checksum or digest](../design/packages.md#select-a-native-standard-module)
+when a package needs the instruction-based implementation.
+
 ## Follow an owned value
 
 Build the compiler with the [Core setup](../README.md#try-it). From the repository root, run the [deque and map example](../examples/owned-collections.vive).

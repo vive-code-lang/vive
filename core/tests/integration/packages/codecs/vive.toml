@@ -3,9 +3,13 @@ name = "codecs"
 version = "1"
 
 [dependencies]
-std = { modules = ["format", "json", "serialization"] }
+std = { modules = ["format", "json", "serialization", "native/crc32"] }
+
+[native]
+trust = ["asm:std@1/native/crc32.vive"]
 
 [exports]
+digest = "vive_digest"
 number = "vive_number"
 json_quote = "vive_quote"
 json_unquote = "vive_unquote"

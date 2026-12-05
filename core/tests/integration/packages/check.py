@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 from zipfile import ZipFile
+import zlib
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
@@ -1085,6 +1086,7 @@ def codecs(work):
     out = ctypes.POINTER(word)
     for call, signature in (
         (native.vive_quote, view + view + [word, out]),
+        (native.vive_digest, view + [word, out]),
         (native.vive_unquote, view + [word] + view + [out, out]),
         (native.vive_number, [word, word] + view + [out]),
         (native.vive_write, view + view + [word, out]),
@@ -1094,6 +1096,9 @@ def codecs(work):
     ):
         call.restype, call.argtypes = ctypes.c_bool, signature
     first, size, end = word(), word(), word()
+    payload = bytes(range(255))
+    assert native.vive_digest(payload, len(payload), 0x1234, first)
+    assert first.value == zlib.crc32(payload, 0x1234)
     buf = ctypes.create_string_buffer(256)
     for value in (0, -42, -2**63, 2**63-1, 2**64-1):
         assert native.vive_number(value < 0, value, buf, len(buf), size)

@@ -8,3 +8,8 @@ fn number signed value:word edit dst:mutbytes -> size:word
   on fail drop(data)
   invoke byte_copy data dst size ?
   drop data
+
+fn digest(src:bytes, seed:word) -> result:word
+  crc = seed ^ 0xffffffff
+  crc32_ieee_update(src, edit crc)?
+  return crc ^ 0xffffffff

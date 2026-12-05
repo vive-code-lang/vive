@@ -74,6 +74,26 @@ guarded_read = "vive_guarded_read"
 - **Features and revisions.** A dependency can specify a Git `revision` and `features`. A `[features.NAME]` table adds sources and can override the default `[providers]` files. `--locked` checks identities, paths, features, provider choices and revisions. Editable sources come from the working tree.
 - **Native authority.** The final host grants foreign, assembly and [ambient arithmetic](#use-the-callers-floating-point-rounding-mode) access in `[native].trust` with origins such as `wire@1/provider.vive`, `asm:wire@1/instructions.vive` and `std@1/ambient_f32.vive`. An archived worker carries the grants required by its reachable providers. Supply external provider objects with `--provider-object FILE`.
 
+### Select a native standard module
+
+Use the module path within the standard library, without the `.vive` suffix.
+The [codec example](../tests/integration/packages/codecs/vive.toml) selects
+the native IEEE CRC-32 implementation. Its caller supplies the initial and
+final XORs to match the zlib convention.
+
+```toml
+[dependencies]
+std = { modules = ["native/crc32"] }
+
+[native]
+trust = ["asm:std@1/native/crc32.vive"]
+```
+
+Choose one provider of `crc32_ieee_update` for the package graph.
+`crc32` uses portable operations. `native/crc32` uses supported
+instructions and falls back to those operations. Selecting the module
+alone leaves assembly untrusted. Grant only the file you have reviewed.
+
 ### Group public procedures
 
 Use one or more `[[exports]]` tables to name a set
