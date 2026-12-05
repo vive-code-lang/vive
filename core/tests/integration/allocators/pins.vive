@@ -18,6 +18,28 @@ fn finish(edit windows:slots<Window<word>>, i interrupt:word) -> count:word
   unpack row pin count
   drop pin
 
+private fn resize(edit row:Window<word>, count:word)
+  row.rows = count
+  if count == 0
+    fault()
+  if count == 1 fail
+
+fn update(edit windows:slots<Window<word>>, i count:word)
+  resize(edit windows[i], count)?
+
+fn batch(count:word)
+  let windows:buffer<Window<word>>
+  buffer.init windows 3 ?
+  on fail drop(windows)
+  for i in 0..3
+    page := i % 2
+    retain(page)?
+    let row:Window<word> = Window(PagePin(page), 7)
+    on fail drop(row)
+    buffer.put windows row ?
+  resize(edit windows[1], count)?
+  drop windows
+
 record Node pin:PagePin children:slots<Node>
 
 private fn node(page:word) -> item:Node

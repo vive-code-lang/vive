@@ -757,6 +757,13 @@ place and the caller gets the incoming item back. Here the failure
 handler releases it. Resetting the store releases its remaining pins.
 See [how to finish one window](../tests/integration/allocators/pins.vive).
 
+Use `resize(edit windows[i], count)?` to update a resident. A missing
+index refuses before the call. A refusal inside `resize` preserves its
+edits. The native worker can lend the row in place even if `resize`
+can fault. On a fault, `resize` settles the selected row. The store
+then releases the remaining rows, skipping that index. The same rule
+applies to a dense buffer.
+
 The token can contain several words, for example a store identity and
 an index. The disposer receives them in declaration order. The declaring
 module controls how many pins it issues. Keep C++ objects such as

@@ -30,6 +30,16 @@ int main(void) {
     assert(!vive_finish(&jobs, 1, 1, &count) && jobs.failed);
     vv_slot_state_dispose(&jobs);
     assert(!refs[0] && !refs[1]);
+    assert(vive_remember(&jobs, 9, 0, 3) && vive_remember(&jobs, 1, 1, 4));
+    assert(!vive_update(&jobs, 2, 0) && !jobs.failed);
+    assert(!vive_update(&jobs, 1, 1) && !jobs.failed);
+    assert(vive_finish(&jobs, 1, 0, &count) && count == 1);
+    assert(vive_remember(&jobs, 1, 1, 4));
+    assert(!vive_update(&jobs, 1, 0) && jobs.failed);
+    vv_slot_state_dispose(&jobs);
+    assert(!refs[0] && !refs[1]);
+    assert(vive_batch(7) && !vive_batch(0));
+    assert(!refs[0] && !refs[1]);
     vv_slot_state roots = {0};
     assert(vive_queue(&roots, 1) && refs[1] == 1);
     vv_slot_state_dispose(&roots);

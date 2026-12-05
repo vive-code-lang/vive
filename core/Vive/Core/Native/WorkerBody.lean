@@ -378,37 +378,49 @@ def WorkerPlan.emitWorker (w : WorkerPlan) (read : LinearByteFold.ReadTable)
       definitions := definitions.push (e.sourceHelper (String.intercalate "\n" wrapper))
   return String.intercalate "\n\n" definitions.toList
 
--- A checked resident procedure returns the selected item on both ordinary
--- exits. Lend its initialized C slot directly. A fault may instead discharge
--- the other parked owners, so faulting workers retain the cursor/unwind body.
+/-- The callback settles its row and all extra arguments on a fault.
+    Reconstruct just the owner's hole, then use its normal disposer. -/
+private def Layout.residentUnwind (l : Layout) (store : Ty) (root index : String) : Option String :=
+  match store with
+  | .slots elem =>
+    some (l.slotFunction elem "vacate" ++ s!"(&{root}, {index}); " ++ l.drop store root)
+  | .buf elem =>
+    some ("vv_compact rest = {" ++ root ++ ", " ++ index ++ ", (" ++ index ++ ") + 1}; " ++
+      l.drop (.compact elem) "rest")
+  | _ => none
+
+/-- The owner is parked while its selected row is lent out. Both ordinary
+    exits retain the row. Only a fault requires settling the rest of the owner. -/
 def Emitter.residentBody? (e : Emitter) (prototype : String) :
     Result (Option String) := do
   if e.banked then return none
   let some edit := e.graph.residentEdits.lookup e.proc.decl.name | return none
-  if e.faulty.contains e.proc.decl.name then return none
+  let store ← e.typeAt edit.root
   let root := e.place edit.root
   let index := e.place edit.index
-  let (invalid,cell) ← match ← e.typeAt edit.root, edit.window with
+  let (invalid,offset,elem) ← match store, edit.window with
     | .array count elem, none =>
-      pure (index ++ " >= " ++ toString count, e.layout.typedCell elem root index)
+      pure (index ++ " >= " ++ toString count, index, elem)
     | .slots elem, none =>
-      pure ("!" ++ e.layout.slotFunction elem "has" ++ "(&" ++ root ++ ", " ++ index ++ ")",
-        e.layout.typedCell elem root index)
+      pure ("!" ++ e.layout.slotFunction elem "has" ++ "(&" ++ root ++ ", " ++ index ++ ")", index, elem)
     | .buf elem, none =>
-      pure (index ++ " >= " ++ root ++ ".len", e.layout.typedCell elem root index)
+      pure (index ++ " >= " ++ root ++ ".len", index, elem)
     | .buf elem, some (start,size) =>
       let first := e.place start
       let count := e.place size
       pure (first ++ " > " ++ root ++ ".len || " ++ count ++
         " > " ++ root ++ ".len - " ++ first ++ " || " ++ index ++ " >= " ++ count,
-        e.layout.typedCell elem root (first ++ " + " ++ index))
+        first ++ " + " ++ index, elem)
     | _, _ => throw "invalid resident edit owner"
   let values := e.inputs[edit.target]?.getD []
   let actual := fun pos value => (if values.contains pos then "" else "&") ++ value
+  let cell := e.layout.typedCell elem root offset
   let arguments := actual 0 cell :: edit.stateArgs.zipIdx.map (fun (i,j) => actual (j+1) (e.place i))
-  let symbol := e.toModule.symbol edit.target
-  return some (prototype ++ " {\n  if (" ++ invalid ++
-    ") return false;\n  return " ++ symbol ++ "(" ++ String.intercalate ", " arguments ++ ");\n}")
+  let call := e.toModule.symbol edit.target ++ "(" ++ String.intercalate ", " arguments ++ ")"
+  let intro := prototype ++ " {\n  if (" ++ invalid ++ ") return false;\n  "
+  if !e.faulty.contains e.proc.decl.name then return some (intro ++ "return " ++ call ++ ";\n}")
+  let some unwind := e.layout.residentUnwind store root offset | return none
+  return some (intro ++ "int status = " ++ call ++ ";\n  if (status < 0) { " ++ unwind ++ " }\n  return status;\n}")
 
 private def Emitter.reserved? (e : Emitter) : Option String :=
   let name := e.proc.decl.name

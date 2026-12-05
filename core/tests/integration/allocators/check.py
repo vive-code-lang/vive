@@ -75,6 +75,8 @@ sources = ["pins.vive"]
 std = { modules = ["slot_state"] }
 [exports]
 finish = "vive_finish"
+update = "vive_update"
+batch = "vive_batch"
 """
     manifest.write_text(spec)
     build = [sys.executable, '-S', CORE.parent / 'vive', 'package', 'build', library,
