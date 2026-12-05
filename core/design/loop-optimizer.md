@@ -122,11 +122,11 @@ proves this range test preserves the integer. The
 [append model](../Vive/Core/Optimize/Loops/BulkProof.lean) describes
 the prefix on capacity refusal.
 
-If a loop keeps the last value it read, the bulk copy recovers it from
+If a local keeps the last value read, the bulk copy recovers it from
 the final destination element. That element contains the right value
 even when the ranges overlap and earlier writes feed later reads.
-When another final value cannot be recovered, the loop performs its
-last iteration in source order.
+The loop performs its last iteration in source order if it writes the
+value through an argument or if another final value cannot be recovered.
 
 For an append, the compiler first checks capacity and separation from
 the source. It can skip the separation test for a fresh allocation.

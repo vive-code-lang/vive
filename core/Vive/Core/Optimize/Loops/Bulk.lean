@@ -139,9 +139,12 @@ def bulk? (p : CheckedProc) (r : Region) (f : Facts p) (trip : Trip) (spans : Ar
       advances := (home,induction.step) :: advances
   let rest := lap.written.toList.filter fun home =>
     lap.values[home]! != .vacant && !lap.live.contains home
+  -- Only private scalar homes can be reconstructed after the last store.
+  -- A write through an argument belongs in the final ordered iteration.
+  let firstLocal := p.decl.args.length
   let remainder :=
     if rest.isEmpty then Remainder.done
-    else if rest.all (fun i => lap.values[i]! == value) && (transfer matches .copy _) then
+    else if (transfer matches .copy _) && rest.all (fun i => i ≥ firstLocal && lap.values[i]! == value) then
       .copied layout rest
     else .lastLap
   return ⟨transfer,destination,advances,remainder,false⟩
