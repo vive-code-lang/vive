@@ -87,8 +87,11 @@ theorem retains (prep : Placement.prepare p es trust o.summaries obj pub mode (s
       exact Kept.headerName old.layout e n (small.packed.subset ((follows old plain next small mono raw).header here live))
     · intro k h
       have kept := covered chosen rec k (.inl h)
-      exact Bool.eq_iff_iff.mpr ((local_root old.layout plain (small.packed.subset kept)).trans
+      have locals := Bool.eq_iff_iff.mpr ((local_root old.layout plain (small.packed.subset kept)).trans
         (local_root next small.reused kept).symm)
+      have body : Body.pack l.workers.byName[k]! = Body.pack r.workers.byName[k]! := small.body kept
+      obtain ⟨a,b⟩ := residents old.layout plain next small raw
+      simp only [Placement.storeWorker,body,locals,old.layout.editors,next.editors,Layout.editors,a,b]
     · intro k h
       rw [flags old.layout plain next small mono (covered chosen rec k (.inl h))]
 

@@ -14,12 +14,14 @@ def Same (a b : Std.HashSet String) := ∀ n, a.contains n = b.contains n
 structure Reordered (l r : Placement) : Prop where
   workers : r.workers = l.workers
   convention : r.convention = l.convention
+  editors : r.editors = l.editors
   dependencies : r.dependencies = l.dependencies
   closed : r.closed = l.closed
   mask : r.mask = l.mask
   boundaries : Same r.boundaries l.boundaries
   frames : r.framesFor = l.framesFor
   locals : r.localRoots = l.localRoots
+  headers : r.headerWorkers = l.headerWorkers
   copies : Same r.localCopies.get l.localCopies.get
   entries : Equivalent r.entries l.entries
   prices : r.prices = l.prices
@@ -35,7 +37,7 @@ theorem reorder (h : Layout.Derived l p es trust summaries objects archive close
     simp only [remask,valid,Std.HashSet.contains_ofList,List.contains_iff_mem,order n,←Std.HashSet.mem_iff_contains]
     rw [h.selected,h.boundary]
     simp [Layout.Requested]
-  refine ⟨rfl,rfl,rfl,rfl,rfl,keys,rfl,rfl,fun n => ?_,fun n => ?_,rfl,rfl,rfl⟩
+  refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,keys,rfl,rfl,rfl,fun n => ?_,fun n => ?_,rfl,rfl,rfl⟩
   · change ((copySet l (remask l s).boundaries).get).contains n = l.localCopies.get.contains n
     rw [h.localCopies]
     exact ((Std.HashSet.Equiv.of_forall_contains_eq keys).filter _).contains_eq
@@ -47,7 +49,7 @@ include h
 
 theorem localImports (n : String) : r.localImports n = l.localImports n := by
   unfold Placement.localImports
-  rw [h.locals,h.convention]
+  rw [h.locals,h.headers,h.convention]
 
 theorem importSet (opt : Bool) (n : String) : Same (r.copies opt n).1 (l.copies opt n).1 ∧
     (r.copies opt n).2 = (l.copies opt n).2 := by
@@ -75,7 +77,7 @@ theorem wrapper : buildWrapper r o = buildWrapper l o := by
   have inline : r.inlineBodies = l.inlineBodies := by
     funext e
     unfold Placement.inlineBodies Placement.headerBody
-    simp only [Placement.headerTargets,Placement.headerSource,Placement.headerLink,h.locals,h.facts,
+    simp only [Placement.headerTargets,Placement.headerSource,Placement.headerLink,Placement.storeWorker,h.editors,h.locals,h.facts,
       h.workers,h.dependencies,h.closed,h.convention,
       show ∀ n, r.boundaries.contains n = l.boundaries.contains n from h.boundaries]
   funext e

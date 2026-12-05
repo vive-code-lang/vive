@@ -27,12 +27,14 @@ theorem cached (g : Checked) (read : String → Boundary) (n : String) :
   change ((g.procs.foldl add {}).getD n (value n)).get = read n
   rw [eq]; rfl
 
+def editors (w : Workers) := Std.HashMap.ofList w.graph.residentEdits
+
 def deps (w : Workers) := dependencies (Std.HashMap.ofList w.graph.residentEdits)
 
 def flags (w : Workers) := environment w.graph
 
 def describeNodes (w : Workers) (closed standalone : Bool) :=
-  w.graph.procs.map fun q => (q.decl.name,describe w (deps w) (flags w) closed standalone q)
+  w.graph.procs.map fun q => (q.decl.name,describe w (editors w) (flags w) closed standalone q)
 
 def effects (g : Checked) (summaries : Summaries) :=
   EffectPlan.build g (InputPlan.analyze g) {
@@ -68,13 +70,16 @@ private theorem made (abi : _root_.Unit → LinkedWorker) (h : Linked w c grants
   ⟨rfl,rfl,rfl,fun present => by simp [boundary,present],
     fun absent => ⟨abi (),h,by simp [boundary,absent]⟩⟩
 
+def headers (w : Workers) (es : List Export) := w.headerWorkers (editors w) es
+
 def initial (w : Workers) (c : Convention) (exports : List Export) (objects : Links) (closed : Bool) (selection : Option Selection) :=
-  candidates w c (deps w) exports objects closed selection
+  candidates w c (deps w) exports objects closed selection (headers w exports)
 
 structure Derived (l : Placement) (p : Checked) (exports : List Export) (trusted : List String)
     (summaries : Summaries) (objects : Links) (archive : Names) (closed : Bool) (selection : Option Selection) : Prop where
   prepared : Workers.prepare p (rootsFor selection exports) trusted archive = .ok l.workers
   hosts : l.workers.checkHosts exports (Selection.mask selection) = .ok ()
+  editors : l.editors = Layout.editors l.workers
   deps : l.dependencies = Layout.deps l.workers
   policy : l.closed = closed
   nodes : l.nodes = describeNodes l.workers closed (hostOnly closed exports archive)
@@ -103,7 +108,7 @@ theorem derived (ran : Placement.prepare p exports trusted summaries objects arc
   obtain ⟨c,banks,more⟩ := Result.bind_ok more
   obtain ⟨writes,saved,done⟩ := Result.bind_ok more
   cases done
-  refine ⟨prepared,hosts,rfl,rfl,rfl,BankRoots.prepared banks,rfl,rfl,rfl,rfl,rfl,rfl,rfl,permits,grants,fun n => ?_⟩
+  refine ⟨prepared,hosts,rfl,rfl,rfl,rfl,BankRoots.prepared banks,rfl,rfl,rfl,rfl,rfl,rfl,rfl,permits,grants,fun n => ?_⟩
   dsimp only
   rw [cached]
   apply made
@@ -156,7 +161,7 @@ def divide (w : Workers) (c : Convention) (exports : List Export) :=
 
 def Separate (w : Workers) (c : Convention) (exports : List Export) (objects : Links) (closed : Bool) (n : String) (q : CheckedProc) :=
   let (values,others) := divide w c exports
-  Objects.Separate w.byName w.index.definitions (w.index.published ++ others.map w.exportRoot)
+  Objects.Separate w.byName w.index.definitions (w.index.published ++ w.unlisted exports (headers w exports) ++ others.map w.exportRoot)
     (values.map w.exportRoot) objects closed (deps w) n q
 
 /-- A slice retains previous object boundaries that still resolve. Full
@@ -172,7 +177,7 @@ theorem initial_iff (covered : ∀ n ∈ w.index.definitions, ∃ q, w.byName[n]
   | some s =>
     simp [initial,candidates,Candidate,Std.HashMap.contains_eq_isSome_getElem?,Option.isSome_iff_exists,and_comm]
   | none =>
-    let exported := w.index.published ++ (divide w c exports).2.map w.exportRoot
+    let exported := w.index.published ++ w.unlisted exports (headers w exports) ++ (divide w c exports).2.map w.exportRoot
     let values := (divide w c exports).1.map w.exportRoot
     change n ∈ objectRoots w.byName w.index.definitions exported values (deps w) objects closed ↔ _
     constructor
@@ -220,7 +225,7 @@ theorem installed (m : n ∈ l.entries) : ∃ q, l.workers.graph.findProc? n = s
   exact ⟨q,by simpa [w.lookup,Typing.Contracts.indexed] using found⟩
 
 theorem node {info : Node} : (n,info) ∈ l.nodes ↔ ∃ q ∈ l.workers.graph.procs, q.decl.name = n ∧
-    describe l.workers (Layout.deps l.workers) (flags l.workers) closed (hostOnly closed exports archive) q = info := by
+    describe l.workers (Layout.editors l.workers) (flags l.workers) closed (hostOnly closed exports archive) q = info := by
   simp [h.nodes,describeNodes]
 
 theorem required : n ∈ l.convention.bankRoots ↔ BankRoots.Required l.nodes

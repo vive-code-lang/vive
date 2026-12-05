@@ -13,7 +13,7 @@ variable {l r : Placement} {u : UnitReads} {e : Export} {v : Recipe} {n : String
 structure Header (l r : Placement) (e : Export) (u : UnitReads) : Prop where
   resolved : ∀ n, HostRecipe.Needed l e n → (HostRecipe.included l e n).decl.name = n
   closed : l.closed = r.closed
-  localRoots : ∀ n ∈ u.bodies, l.localRoots.contains n = r.localRoots.contains n
+  stores : ∀ n ∈ u.bodies, l.storeWorker n = r.storeWorker n
   compatible : ∀ n ∈ u.bodies, l.convention.flags.getD n 0 &&& 12 = r.convention.flags.getD n 0 &&& 12
 
 private theorem types {a b : Checked} (rec : a.records = b.records) : headerType a yes = headerType b yes := by
@@ -24,8 +24,7 @@ private theorem types {a b : Checked} (rec : a.records = b.records) : headerType
 private theorem linked (pre : Header l r e u) (hit : n ∈ u.bodies)
     (same : Inputs l r u) (binding : root l e = root r e) :
     l.headerLink (root l e) n = r.headerLink (root r e) n := by
-  have decl : l.workers.byName[n]!.decl = r.workers.byName[n]!.decl := declaration (same.bodies n hit)
-  simp only [Placement.headerLink,binding,pre.localRoots n hit,same.shared n (.inl hit),decl]
+  simp only [Placement.headerLink,binding,pre.stores n hit,same.shared n (.inl hit)]
 
 private theorem checked (context : Context l r) (pre : Header l r e u) (hit : n ∈ u.bodies)
     (same : Inputs l r u) (binding : root l e = root r e)

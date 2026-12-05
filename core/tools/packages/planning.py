@@ -81,7 +81,7 @@ def anchors(nodes):
     return roots
 
 
-def refresh(old, changed, compile_plan, previous_fact):
+def refresh(old, changed, compile_plan, previous_fact, inline):
     nodes = old["nodes"]
     if not changed <= {row["source"] for row in nodes.values()}:
         return None
@@ -101,6 +101,10 @@ def refresh(old, changed, compile_plan, previous_fact):
             unread.difference_update(uses["bodies"])
         for callee in uses["boundaries"]:
             clients[callee].add(name)
+            # A header supplies the local import policy of its outlined
+            # store workers. Replan one through that header's source.
+            if name in inline and callee != unit["root"] and nodes[callee]["changesStore"]:
+                roots[callee] = nodes[unit["root"]]["source"]
         for callee in uses["prices"]:
             prices[callee].add(name)
     # Archive roots can include foreign declarations without a recipe. Their
@@ -150,14 +154,14 @@ def refresh(old, changed, compile_plan, previous_fact):
     return results
 
 
-def update(store, project, compile_plan, changed, stats):
+def update(store, project, compile_plan, changed, stats, inline):
     def fact(name):
         return store.json("plan-facts", unit_key(project, name))
 
     results = None
     if changed is not None:
         plan = store.json("link-plan", project)
-        results = refresh(plan, changed, compile_plan, fact)
+        results = refresh(plan, changed, compile_plan, fact, inline)
     if results is None:
         result = compile_plan(None)
         plan = dict(nodes=dict(result["nodes"]), specialized=result["specialized"],

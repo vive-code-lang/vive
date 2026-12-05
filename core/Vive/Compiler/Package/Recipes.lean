@@ -82,7 +82,7 @@ structure Part where
   access : Access
 
 def Placement.localImports (layout : Placement) (member : String) :=
-  layout.localRoots.contains member && layout.convention.fresh member
+  (layout.localRoots.contains member || layout.headerWorkers.contains member) && layout.convention.fresh member
 
 def Placement.part (layout : Placement) (options : RecipeOptions) (copies : Std.HashSet String)
     (member n : String) : Part :=
@@ -189,8 +189,7 @@ def checkHeaderSlot (g : Checked) (context : String) (entry : Bool) (arity : Nat
 /-- A header can hand an opaque store to a separately compiled worker.
     Its caller never needs the layout or disposer of an individual resident. -/
 def Placement.headerLink (layout : Placement) (root n : String) : Bool :=
-  n != root && layout.localRoots.contains n && layout.boundaries.contains n &&
-    layout.workers.byName[n]!.decl.args.any (fun s => Native.HostABI.isState s.ty)
+  n != root && layout.boundaries.contains n && layout.storeWorker n
 
 def Placement.headerTargets (layout : Placement) (root n : String) : List String :=
   if layout.headerLink root n then [] else layout.dependencies layout.workers.byName[n]!
@@ -198,26 +197,6 @@ def Placement.headerTargets (layout : Placement) (root n : String) : List String
 def Placement.headerSource (layout : Placement) (root n : String) : Body :=
   if layout.headerLink root n then (layout.facts.read n).body
   else Body.pack layout.workers.byName[n]!
-
-def Body.headerStores (b : Body) : Bool := Id.run do
-  -- Shared loans, including freshly returned ones, cannot change a
-  -- descriptor or its disposer. Only owners need the retention check.
-  let owns := fun (s : Slot) => s.ty matches .slots _ | .buf _
-  if b.decl.locals.any owns then return false
-  let stores := b.decl.args.zipIdx.filter fun (s,_) => owns s
-  if stores.isEmpty then return true
-  unless stores.all (fun (s,_) => s.live && b.decl.liveOnExit true s && b.decl.liveOnExit false s) do
-    return false
-  let indices := Std.HashSet.ofList (stores.map Prod.snd)
-  return b.code.all fun
-    | .step (.call ..) .. => true
-    | .step op .. =>
-      -- A loan from an editable store ends before the next conflicting
-      -- write. Only a compiled worker may change the descriptor.
-      let loan := op matches .borrow .. | .borrowCell .. | .openSlice ..
-      op.foldOperands true (fun ok role i =>
-        ok && (!indices.contains i || role == .read || (loan && role == .address))) (fun ok _ => ok)
-    | _ => true
 
 def headerLinks (bodies : List Body) : List String :=
   bodies.filterMap fun b => if b.decl.nativeLeaf matches some (.linked _) then some b.decl.name else none
@@ -238,7 +217,7 @@ def Placement.headerBody (layout : Placement) (symbol root n : String) : Result 
     let reason := if layout.headerLink root n then "without a bank-free compiled worker" else "without a local implementation"
     throw s!"{context} {reason}. Omit this export from native.inline"
   unless body.headerStores do
-    throw s!"{context} with direct slot storage operations. Forward the store to a worker listed in native.local"
+    throw s!"{context} with direct slot storage operations. Forward the live store to a helper or omit this export from native.inline"
   body.decl.slots.zipIdx.forM (checkHeaderSlot workers.graph context (n == root) body.decl.args.length)
   unless !saves layout.closed member && (layout.convention.flags.getD n 0) &&& 12 == 0 do
     throw s!"{context} with stateful operations. Omit this export from native.inline"

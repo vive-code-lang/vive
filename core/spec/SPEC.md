@@ -2892,10 +2892,14 @@ and slot stores. Reading a descriptor needs no declaration of its
 element type. If the code reads a typed element, the header uses the
 same layout as the library. All loan origins and refusal checks still
 apply. A header cannot declare an owning store, mutate the store directly
-or supply its own store disposer. Select a compiled worker that takes
-the store with `local = ["lib.vive#queue_length"]` under `[native]`.
-The worker must be callable without saved banks. Header expansion
-stops at that worker. One immutable table in the matching library
+or supply its own store disposer. When a callee accepts a store and
+its body requires a storage operation the header cannot perform, the
+planner keeps the worker in the library. When another store worker
+calls an indexed editor, both belong in the library. The selected
+worker uses local imports. An explicit `local = ["lib.vive#queue_length"]`
+under `[native]` can end header expansion earlier. In both cases the
+worker must be callable without saved banks and its signature must
+satisfy the header rules. One immutable table in the matching library
 supplies the worker addresses and the same store disposers used
 by ordinary exports. Forwarding alone does not expose the resident layout.
 

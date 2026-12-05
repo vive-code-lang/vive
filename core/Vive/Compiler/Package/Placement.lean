@@ -41,6 +41,8 @@ structure Node where
   materialized : Bool
   /-- A store change can join or split a host group during incremental planning. -/
   stateTypes : List Ty
+  /-- Crossing the header boundary requires replanning even with unchanged callees. -/
+  changesStore : Bool
   scalarLeaf : Bool
   carriesBanks : Bool
   saves : Bool
@@ -110,16 +112,46 @@ def scalarLeaf (g : Checked) (deps : CheckedProc → List String) (q : CheckedPr
 def storeTypes (d : Proc) : List Ty :=
   ((Native.HostABI.stateSlots d).map (·.1.ty.referent)).eraseDups
 
-def describe (workers : Workers) (deps : CheckedProc → List String) (flags : Std.HashMap String Nat)
+def Body.headerStores (b : Body) : Bool := Id.run do
+  -- Shared loans, including freshly returned ones, cannot change a
+  -- descriptor or its disposer. Only owners need the retention check.
+  let owns := fun (s : Slot) => Foreign.isStore s.ty
+  if b.decl.locals.any owns then return false
+  let stores := b.decl.args.zipIdx.filter fun (s,_) => owns s
+  if stores.isEmpty then return true
+  unless stores.all (fun (s,_) => s.live && b.decl.liveOnExit true s && b.decl.liveOnExit false s) do
+    return false
+  let indices := Std.HashSet.ofList (stores.map Prod.snd)
+  return b.code.all fun
+    | .step (.call ..) .. => true
+    | .step op .. =>
+      -- A loan from an editable store ends before the next conflicting
+      -- write. Only a compiled worker may change the descriptor.
+      let loan := op matches .borrow .. | .borrowCell .. | .openSlice ..
+      op.foldOperands true (fun ok role i =>
+        ok && (!indices.contains i || role == .read || (loan && role == .address))) (fun ok _ => ok)
+    | _ => true
+
+/-- Keep a generated indexed edit with its caller when the caller can
+    take the store. Its temporary loans and resident layout stay private. -/
+def Body.linksStore (b : Body) (selected : Bool) (editors : Std.HashMap String ResidentCall) :=
+  b.decl.args.any (fun s => Native.HostABI.isState s.ty) &&
+    (selected || !b.headerStores || (!editors.isEmpty && b.code.any fun
+      | .step (.call n ..) .. => editors.contains n
+      | _ => false))
+
+def describe (workers : Workers) (editors : Std.HashMap String ResidentCall) (flags : Std.HashMap String Nat)
     (closed hostOnly : Bool) (q : CheckedProc) : Node :=
   let n := q.decl.name
   let inst := workers.index.instances[n]?
+  let deps := dependencies editors
   let lent := Foreign.lentStores q.decl
   { source := inst.map (·.name), concrete := inst.any (·.types.isEmpty)
     generatedTypes := if inst.isSome then [] else q.decl.args.map (·.ty)
     providers := workers.index.bindings.getD n []
     privateWorker := q.decl.isPrivate, materialized := (suppliedLeaf q.decl).isNone
     stateTypes := storeTypes q.decl ++ lent
+    changesStore := (Body.pack q).linksStore false editors
     scalarLeaf := scalarLeaf workers.graph deps q, price := importPrice q
     carriesBanks := (flags.getD n 0).testBit 0, saves := hostOnly && saves closed q, calls := deps q }
 
@@ -178,15 +210,40 @@ def divideHosts (workers : Workers) (deps : CheckedProc → List String) (c : Co
     e.host && (scalarLeaf workers.graph deps workers.byName[n]! ||
       (!e.headerInline && c.fresh n && (state n).all (counts.getD · 0 == 1)))
 
+/-- A slice can omit unrelated hosts. Follow all available inline entries
+    in one walk, stopping at an explicit or inferred store worker. -/
+def Workers.headerWorkers (w : Workers) (editors : Std.HashMap String ResidentCall) (es : List Export) : List String :=
+  let names := fun (pick : Export → Bool) =>
+    es.filterMap fun e => if pick e then w.index.concrete[e.name]? else none
+  let roots := names (·.headerInline)
+  if roots.isEmpty then [] else
+  let deps := dependencies editors
+  let selected := Std.HashSet.ofList (names (·.localBodies))
+  let inspect := fun n =>
+    let q := w.byName[n]!
+    if (Body.pack q).linksStore (selected.contains n) editors then (some n,[]) else (none,deps q)
+  let start := roots.flatMap fun n => deps w.byName[n]!
+  let found := Analysis.Reachable.foldFromRoots start inspect (fun row => .ok row.2)
+    (fun out row => row.1.elim out (· :: out)) []
+  found.toOption.map (·.value) |>.getD []
+
+/-- A worker with an export and a caller already has an object. -/
+def Workers.unlisted (w : Workers) (es : List Export) (names : List String) :=
+  if names.isEmpty then [] else
+  let exported := Std.HashSet.ofList (es.map w.exportRoot)
+  names.filter (!exported.contains ·)
+
 def candidates (workers : Workers) (c : Convention) (deps : CheckedProc → List String) (exports : List Export)
-    (objects : Std.HashMap String (List String)) (closed : Bool) (selection : Option Selection) : List String :=
+    (objects : Std.HashMap String (List String)) (closed : Bool) (selection : Option Selection)
+    (headers : List String) : List String :=
   let table := workers.byName
   let root := workers.exportRoot
   match selection with
   | some s => s.boundaries.filter table.contains
   | none =>
     let (hosts, others) := divideHosts workers deps c exports
-    objectRoots table workers.index.definitions (workers.index.published ++ others.map root)
+    objectRoots table workers.index.definitions
+      (workers.index.published ++ workers.unlisted exports headers ++ others.map root)
       (hosts.map root) deps objects closed
 
 def opaqueBody (q : CheckedProc) (w : LinkedWorker) : CheckedProc :=
@@ -209,11 +266,12 @@ def BoundaryCache.build (g : Checked) (read : String → Boundary) : BoundaryCac
 
 structure Placement where
   localRoots : Std.HashSet String
+  headerWorkers : Std.HashSet String
   localCopies : Thunk (Std.HashSet String)
   boundEntries : Std.HashMap String (List String)
   workers : Workers
   convention : Convention
-  dependencies : CheckedProc → List String
+  editors : Std.HashMap String ResidentCall
   closed : Bool
   mask : Option (Std.HashSet String)
   boundaries : Std.HashSet String
@@ -221,6 +279,11 @@ structure Placement where
   nodes : List (String × Node)
   prices : Std.HashMap String (Option Nat)
   facts : BoundaryCache
+
+def Placement.dependencies (l : Placement) := Package.dependencies l.editors
+
+def Placement.storeWorker (l : Placement) (n : String) : Bool :=
+  (Body.pack l.workers.byName[n]!).linksStore (l.localRoots.contains n) l.editors
 
 def Workers.addBoundEntry (w : Workers) (entries : Std.HashMap String (List String)) (e : Export) :=
   if e.host && e.boundCall then
@@ -256,8 +319,7 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
   let isolation ← g.callRestrictions [] .isolated
   let standalone := hostOnly closed exports archive
   let residents := Std.HashMap.ofList g.residentEdits
-  let deps := Package.dependencies residents
-  let nodes := g.procs.map fun q => (q.decl.name,describe workers deps env closed standalone q)
+  let nodes := g.procs.map fun q => (q.decl.name,describe workers residents env closed standalone q)
   let convention ← Convention.prepare workers env standalone nodes objects selection
   let bankWrites ← BankEffects.byteBankWrites g byName convention.banked
   let abi := fun n =>
@@ -268,7 +330,8 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
       !unsafeWorkers.contains n, !isolation.blocked.contains n, none, orderedGrants (grants.getD n [])⟩ : LinkedWorker)
   let facts := BoundaryCache.build g fun n =>
     boundary byName[n]! (fun _ => abi n) (env.getD n 0) (effects.published n n)
-  let entries := candidates workers convention deps exports objects closed selection
+  let headers := workers.headerWorkers residents exports
+  let entries := candidates workers convention (Package.dependencies residents) exports objects closed selection headers
   -- An incremental request can name hosts outside the selected graph.
   let localRoots := exports.filterMap fun e =>
     if e.localBodies then workers.index.concrete[e.name]? else none
@@ -279,8 +342,8 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
   -- requested roots without scanning the boundaries on the default path.
   let localCopies := Thunk.mk fun _ => boundaries.filter fun n =>
     (prices.getD n none).isSome && !convention.banked n
-  return { workers, convention, closed, dependencies := deps, mask, facts, boundaries, prices
-           localRoots := Std.HashSet.ofList localRoots, localCopies, boundEntries
+  return { workers, convention, closed, editors := residents, mask, facts, boundaries, prices
+           localRoots := .ofList localRoots, headerWorkers := .ofList headers, localCopies, boundEntries
            entries := entries.filter (wanted mask), nodes }
 
 end Vive.Compiler.Package

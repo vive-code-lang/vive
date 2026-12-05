@@ -1037,24 +1037,37 @@ and hides the archive's symbols from other libraries.
 
 ### Forward a store from an inline entry
 
-Put a short decision in the header and keep the code that uses a
-resident in the library. This version of the [queue client](../tests/integration/packages/queue/lib.vive)
-only needs to read the queue if `ready` is set.
+When an inline entry calls a helper that changes a store, Vive
+compiles that helper into the library. You can keep it private.
+The [queue client](../tests/integration/packages/queue/notes.vive)
+reads a value and then removes it.
 
 ```vive
-fn length_if(edit state:slots<Queue>, ready:word) -> out:word
-  if ready return queue_length(edit state)?
-  return 0
+private fn consume_note(edit notes:slots<word>)
+  slots.take notes 0 item ?
+
+fn take_note(edit notes:slots<word>) -> out:word
+  note := notes[0]
+  consume_note(edit notes)?
+  return note
 ```
 
 ```toml
 [exports]
-length_if = "vive_length_if"
+take_note = "vive_take_note"
 
 [native]
-inline = ["vive_length_if"]
-local = ["lib.vive#queue_length"]
+inline = ["vive_take_note"]
 ```
+
+Vive follows calls from the inline entry to the first helper that
+needs to own or update storage. When a helper edits a resident,
+Vive keeps the indexed edit and its private loans inside that helper.
+The worker uses the same local imports as an explicitly selected one,
+including on an incremental rebuild. An explicit `local = ["lib.vive#queue_length"]`
+can keep a larger operation, including a read-only one, in the
+library. The [queue](../tests/integration/packages/queue/lib.vive)
+uses this to keep its private layout out of the caller.
 
 In the header, a `slots<T>` or `buffer<T>` can be edited or shared
 through `ref`. It must be live on both ordinary exits.

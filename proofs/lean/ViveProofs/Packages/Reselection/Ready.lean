@@ -57,7 +57,7 @@ theorem place (prep : Workers.prepare p (rootsFor selection exports) trusted arc
   obtain ⟨c,conv,_⟩ := BankRoots.prepare w (Layout.flags w) single (Layout.describeNodes w closed single) objects selection
   have named : BankWrites.Concrete w.byName := b.lookup.symm ▸ usable.procedures
   obtain ⟨_,writes⟩ := named.finishes w.graph c.banked
-  unfold Layout.describeNodes Layout.flags Layout.deps single at conv
+  unfold Layout.describeNodes Layout.flags Layout.editors single at conv
   simp only [Placement.prepare,prep,hosts,fault,safe,iso,grants,conv,writes,bind,Except.bind]
   exact ⟨_,rfl,rfl⟩
 

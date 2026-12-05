@@ -24,6 +24,13 @@ def value(lib, name, n):
     return call(n, out), out.value
 
 
+def emit(work, cache, *flags):
+    out = work / "out"
+    info = json.loads(subprocess.check_output(
+        [driver, "package", "emit", work, "--cache", work / cache, "-o", out, *flags]))
+    return info["planned"], {p.name: p.read_bytes() for p in out.iterdir() if p.is_file()}
+
+
 def field_locations(work):
     (work / "vive.toml").write_text('[package]\nname="edits"\nversion="1"\n'
                                      '[exports]\nfirst="vive_first"\nother="vive_other"\n')
@@ -35,20 +42,34 @@ record Part repr C index:word derive copy forget
 fn first(n) -> y = helper(n)?
 fn other(p:ref<Part>) -> x = p.index
 """
-    def emit(cache, *flags):
-        out = work / "out"
-        info = json.loads(subprocess.check_output(
-            [driver, "package", "emit", work, "--cache", work / cache, "-o", out, *flags]))
-        return info["planned"], {p.name: p.read_bytes() for p in out.iterdir() if p.is_file()}
-
     source.write_text(body)
-    emit("warm")
-    emit("warm", "--debug-info")
+    emit(work, "warm")
+    emit(work, "warm", "--debug-info")
     source.write_text(body.replace("helper(n) -> y\n  return n", "helper(n base) -> y\n  v = n +% base\n  return v")
                       .replace("helper(n)?", "helper(n, 5)?"))
-    planned, files = emit("warm")
-    assert planned == ["vive_first"] and files == emit("cold")[1]
-    assert emit("warm", "--debug-info")[1] == emit("cold", "--debug-info")[1]
+    planned, files = emit(work, "warm")
+    assert planned == ["vive_first"] and files == emit(work, "cold")[1]
+    assert emit(work, "warm", "--debug-info")[1] == emit(work, "cold", "--debug-info")[1]
+
+
+def store_workers(work):
+    (work / "vive.toml").write_text('[package]\nname="store"\nversion="1"\n'
+                                     '[exports]\nuse="vive_use"\n[native]\ninline=["vive_use"]\n')
+    src = work / "lib.vive"
+    body = """fn amount(n:word) -> out:word = n + 1
+private fn adjust(edit rows:slots<word>, n:word) -> out:word
+  slots.reserve rows n ?
+  return amount(n)?
+fn use(edit rows:slots<word>, n:word) -> out:word = adjust(edit rows, n)?
+"""
+    src.write_text(body)
+    emit(work, "warm")
+    # Keep the header's import policy after editing a shared callee.
+    # Removing the last mutation can move the helper back into the header.
+    edited = body.replace("+ 1", "+ 2")
+    for i, change in enumerate((edited, edited.replace("slots.reserve rows n ?", "guard n <= rows.len"))):
+        src.write_text(change)
+        assert emit(work, "warm")[1] == emit(work, f"fresh{i}")[1]
 
 
 def indexed_edits(work):
@@ -273,6 +294,8 @@ def shared_targets(work):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-fields-") as tmp:
         field_locations(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-header-") as tmp:
+        store_workers(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-indexed-") as tmp:
         indexed_edits(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-edit-") as tmp:

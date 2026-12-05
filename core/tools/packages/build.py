@@ -400,7 +400,7 @@ def build(args, packages, store, work, compiler, compiler_id):
             names = {n for n, v in observed.items() if v != current[n]}
             if names <= body_versions.keys():
                 changed = names
-        link = planning.update(store, plan_key, compile_plan, changed, stats)
+        link = planning.update(store, plan_key, compile_plan, changed, stats, inline)
         versions = reads(link["reads"])
         selection[1] = versions
         receipt = dict(base=plan_base, versions=versions)

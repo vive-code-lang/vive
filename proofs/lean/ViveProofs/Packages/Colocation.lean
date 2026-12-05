@@ -58,6 +58,15 @@ theorem separate_iff (m : e ∈ es) :
   let n := w.exportRoot e
   let hosts := (Layout.divide w c es).1.map w.exportRoot
   let others := (Layout.divide w c es).2.map w.exportRoot
+  have unlisted : n ∉ w.unlisted es (Layout.headers w es) := by
+    have mem : n ∈ es.map w.exportRoot := List.mem_map.mpr ⟨e,m,rfl⟩
+    unfold Workers.unlisted
+    dsimp only
+    split
+    · simp
+    · intro hit
+      have excluded := (List.mem_filter.mp hit).2
+      simp [Std.HashSet.contains_ofList,mem] at excluded
   let called := ∃ caller, Owners.Caller w.index.definitions (fun k => Layout.deps w w.byName[k]!) caller n
   have count : hosts.count n + others.count n = (es.map w.exportRoot).count n := counts w c es n
   by_cases use : Fits w c es e
@@ -66,7 +75,7 @@ theorem separate_iff (m : e ∈ es) :
     have absent : n ∉ others ↔ others.count n = 0 := List.count_eq_zero.symm
     have eq : Layout.Separate w c es objects closed n q ↔ n ∈ w.index.published ∨ n ∈ others ∨
         Runtime.External w objects n ∨ hosts.count n > 1 ∨ (hosts.count n = 1 ∧ called) := by
-      simp only [Layout.Separate,Objects.Separate,Runtime.External,List.mem_append,or_assoc,hosts,others,called,
+      simp only [Layout.Separate,Objects.Separate,Runtime.External,List.mem_append,unlisted,or_false,or_assoc,hosts,others,called,
         show hosts.count n ≠ 0 from by omega,false_and,or_false]
     change ¬Layout.Separate w c es objects closed n q ↔ Fits w c es e ∧ Sole w es objects n
     rw [eq]
