@@ -1,16 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Codec.Text.Command
+import ViveProofs.Packages.Codec.Text.Intern
 
 namespace ViveProofs.Packages.Codec.Text
 open Lean (Json ToJson FromJson fromJson? toJson)
 open Vive.Core
 
-open Vive.Compiler.Package (command publishPlan LinkPlan Recipe LinkRequest)
+open Vive.Compiler.Package
 open Diagnostics.Editor (Returned)
 namespace Files
 local instance : LawfulMonad IO := inferInstanceAs (LawfulMonad (EStateM IO.Error IO.RealWorld))
-
-def lines (rs : List Recipe) := rs.map (fun r => (toJson r).compress)
 
 def reported (plan : LinkPlan) : Json :=
   (toJson {plan with units := []}).setObjVal! "units" (.arr (plan.units.map Recipe.summary).toArray)
@@ -20,48 +19,71 @@ def Writes (h : IO.FS.Handle) : List String → IO.RealWorld → IO.RealWorld �
   | [],u,v => u=v
   | d::ds,u,v => ∃ t, Returned (h.putStrLn d) u () t ∧ Writes h ds t v
 
-private def append (h : IO.FS.Handle) (r : Recipe) (acc : Array Json) : IO (ForInStep (Array Json)) := do
-  h.putStrLn (toJson r).compress
-  return .yield (acc.push r.summary)
+private theorem parts (h : IO.FS.Handle) (xs : Array String) :
+    Returned (xs.forM h.putStrLn) u () v ↔ Writes h xs.toList u v := by
+  unfold Array.forM
+  rw [←Array.foldlM_toList]
+  generalize xs.toList = ds
+  induction ds generalizing u with
+  | nil => simp [Writes]
+  | cons d ds ih =>
+    rw [List.foldlM_cons,Returned.then_]
+    constructor
+    · rintro ⟨_,t,w,rest⟩
+      exact ⟨t,w,ih.mp rest⟩
+    · rintro ⟨t,w,rest⟩
+      exact ⟨(),t,w,ih.mpr rest⟩
 
-private theorem appended (h : IO.FS.Handle) (rs : List Recipe) (prev : Array Json) :
-    Returned (forIn rs prev (append h)) u out v ↔
-      Writes h (lines rs) u v ∧ out.toList = prev.toList ++ rs.map Recipe.summary := by
-  induction rs generalizing u prev with
+/-- Each header follows the new parts it refers to. Both files keep
+    planner order and use a single index state across all recipes. -/
+def Stream (headers pieces : IO.FS.Handle) (state : PlanFile.State) :
+    List Recipe → IO.RealWorld → IO.RealWorld → Prop
+  | [],u,v => u=v
+  | r::rs,u,v =>
+    let (next,row) := PlanFile.encode state r
+    ∃ a b, Writes pieces row.parts.toList u a ∧ Returned (headers.putStrLn row.line) a () b ∧
+      Stream headers pieces next rs b v
+
+private theorem published (hs ps : IO.FS.Handle) (rs : List Recipe) (state : PlanFile.State) (prev : Array Json) :
+    Returned (PlanFile.writeRows hs ps rs state prev) u out v ↔
+      Stream hs ps state rs u v ∧ out.toList = prev.toList ++ rs.map Recipe.summary := by
+  induction rs generalizing u state prev with
   | nil =>
-    simp only [List.forIn_nil,Returned.given,lines,List.map_nil,Writes,List.append_nil]
+    simp only [PlanFile.writeRows,Returned.given,List.map_nil,Stream,List.append_nil]
     constructor
     · rintro ⟨rfl,rfl⟩; exact ⟨rfl,rfl⟩
     · rintro ⟨rfl,eq⟩; exact ⟨Array.toList_inj.mp eq.symm,rfl⟩
-  | cons a rs ih =>
-    rw [List.forIn_cons,Returned.then_]
+  | cons r rs ih =>
+    simp only [PlanFile.writeRows,Stream]
     constructor
-    · rintro ⟨next,s,first,rest⟩
-      obtain ⟨_,_,put,done⟩ := Returned.then_.mp first
-      obtain ⟨rfl,rfl⟩ := Returned.given.mp done
-      obtain ⟨tail,eq⟩ := (ih _).mp rest
-      exact ⟨⟨_,put,tail⟩,by simpa using eq⟩
-    · rintro ⟨⟨t,put,ds⟩,eq⟩
-      exact ⟨.yield _,t,Returned.then_.mpr ⟨_,t,put,rfl⟩,(ih _).mpr ⟨ds,by simpa using eq⟩⟩
+    · intro ran
+      obtain ⟨_,a,add,ran⟩ := Returned.then_.mp ran
+      obtain ⟨_,b,head,more⟩ := Returned.then_.mp ran
+      obtain ⟨sent,eq⟩ := (ih _ _).mp more
+      exact ⟨⟨a,b,(parts ..).mp add,head,sent⟩,by simpa using eq⟩
+    · rintro ⟨⟨a,b,add,head,sent⟩,eq⟩
+      exact Returned.then_.mpr ⟨(),a,(parts ..).mpr add,Returned.then_.mpr
+        ⟨(),b,head,(ih _ _).mpr ⟨sent,by simpa using eq⟩⟩⟩
 
 def Written (output : String) (rs : List Recipe) (u v : IO.RealWorld) :=
-  ∃ h t, Returned (IO.FS.Handle.mk (output ++ ".recipes") .write) u h t ∧ Writes h (lines rs) t v
+  ∃ h a p b, Returned (IO.FS.Handle.mk (output ++ ".recipes") .write) u h a ∧
+    Returned (IO.FS.Handle.mk (output ++ ".parts") .write) a p b ∧ Stream h p {} rs b v
 
 theorem publish_plan (output : String) (plan : LinkPlan) :
     Returned (publishPlan output plan) u data v ↔ Written output plan.units u v ∧ data = reported plan := by
   unfold publishPlan IO.FS.withFile
-  simp only [bind_pure]
   constructor
   · intro done
     obtain ⟨units,_,writes,tail⟩ := Returned.then_.mp done
     obtain ⟨rfl,rfl⟩ := Returned.given.mp tail
-    obtain ⟨h,t,get,rows⟩ := Returned.then_.mp writes
-    obtain ⟨put,eq⟩ := (appended h plan.units #[]).mp rows
+    obtain ⟨h,a,openH,writes⟩ := Returned.then_.mp writes
+    obtain ⟨p,b,openP,rows⟩ := Returned.then_.mp writes
+    obtain ⟨put,eq⟩ := (published h p plan.units {} #[]).mp rows
     have out : units = (plan.units.map Recipe.summary).toArray := Array.toList_inj.mp eq
-    exact ⟨⟨h,t,get,put⟩,by rw [out];rfl⟩
-  · rintro ⟨⟨h,t,get,put⟩,rfl⟩
-    have rows := (appended (out := (plan.units.map Recipe.summary).toArray) h plan.units #[]).mpr ⟨put,rfl⟩
-    exact Returned.then_.mpr ⟨_,v,Returned.then_.mpr ⟨h,t,get,rows⟩,rfl⟩
+    exact ⟨⟨h,a,p,b,openH,openP,put⟩,by rw [out];rfl⟩
+  · rintro ⟨⟨h,a,p,b,openH,openP,put⟩,rfl⟩
+    have rows := (published (out := (plan.units.map Recipe.summary).toArray) h p plan.units {} #[]).mpr ⟨put,rfl⟩
+    exact Returned.then_.mpr ⟨_,v,Returned.then_.mpr ⟨h,a,openH,Returned.then_.mpr ⟨p,b,openP,rows⟩⟩,rfl⟩
 
 private def plan (input output : String) : IO PUnit := do
   let result ← process LinkRequest.packages LinkRequest.compile input

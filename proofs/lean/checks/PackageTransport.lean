@@ -6,8 +6,27 @@ import ViveProofs.Packages.Codec.Recovery.Edits
 open Vive.Compiler.Package
 open ViveProofs.Packages.Codec.Text
 
+-- Read the two files written by the planner. Substitute the original
+-- part text at each index, as the package driver does before rendering.
+private def documents (plan : LinkPlan) : IO (List String) := IO.FS.withTempDir fun dir => do
+  let path := (dir / "plan").toString
+  discard <| publishPlan path plan
+  let parts ← IO.FS.lines (path ++ ".parts")
+  let headers ← IO.FS.lines (path ++ ".recipes")
+  let array := fun (refs : Lean.Json) => do
+    let ids : List Nat ← IO.ofExcept (Lean.fromJson? refs)
+    let values ← ids.mapM fun i => do
+      let some part := parts[i]? | throw (IO.userError "missing recipe part")
+      return part
+    return "[" ++ String.intercalate "," values ++ "]"
+  headers.toList.mapM fun text => do
+    let row ← IO.ofExcept (Lean.Json.parse text)
+    let [.str header,records,bodies] := (← IO.ofExcept row.getArr?).toList
+      | throw (IO.userError "invalid recipe header")
+    return header.dropRight 1 ++ ",\"records\":" ++ (← array records) ++ ",\"bodies\":" ++ (← array bodies) ++ "}"
+
 -- Pass the library through its archive writer before admitting the client.
--- Re-plan from the captured package texts and inspect the recipe file lines.
+-- Re-plan from the captured package texts and inspect the expanded documents.
 run_cmd
   let dir := "../../core/tests/integration/packages"
   let wire ← admitSources {identity := "wire", directory := dir ++ "/wire", sources := ["lib.vive"]} [] []
@@ -16,16 +35,18 @@ run_cmd
     [loaded.value] []
   let inputs := [loaded.value,client.product.image].map fun x => (Lean.toJson x).compress
   let request : LinkRequest := {
-    packages := ["wire","direct"], exports := [{name := "direct_read", symbol := "direct_read"}]}
+    packages := ["wire","direct"],
+    exports := [{name := "direct_read", symbol := "direct_read"}, {name := "direct_read", symbol := "alias_read"}]}
   let plan ← IO.ofExcept (Files.applyTo LinkRequest.compile request inputs)
-  let rows := Files.lines plan.units
+  let rows ← documents plan
   discard <| IO.ofExcept (Files.inspectPlan request inputs rows)
 
-  -- Replacing a physical instruction leaves the public header intact.
-  let r :: rs := plan.units | throwError "expected a direct_read recipe"
+  -- The second alias changes one instruction under the same worker name.
+  let first :: r :: rs := plan.units | throwError "expected two direct_read aliases"
   let b :: bs := r.bodies | throwError "expected a direct_read worker"
   let changed := {r with bodies := {b with code := #[.fault]} :: bs}
-  if (Files.inspectPlan request inputs (Files.lines (changed::rs))).isOk then
+  let altered ← documents {plan with units := first::changed::rs}
+  if (Files.inspectPlan request inputs altered).isOk then
     throwError "accepted a different worker with the same package header"
 
 -- A two-byte read splits both a code point and the first CR/LF pair.

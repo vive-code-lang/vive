@@ -26,11 +26,23 @@ def rendered(store, project, unit, previous):
     return True
 
 
+def _expand(recipe, terms):
+    """Append the two ordered arrays to the encoded JSON object without decoding the bodies."""
+    header, records, bodies = json.loads(recipe)
+
+    def array(ids):
+        return "[" + ",".join(terms[n] for n in ids) + "]"
+
+    return f'{header[:-1]},"records":{array(records)},"bodies":{array(bodies)}}}\n'
+
+
 def read(path):
-    """Keep the opaque recipe lines with this selection until refresh completes."""
+    """Retain the compact plan across refresh rounds. Expand each recipe once."""
     result = json.loads(path.read_bytes())
+    with path.with_name(path.name + ".parts").open(encoding="utf-8") as rows:
+        terms = [row.removesuffix("\n") for row in rows]
     with path.with_name(path.name + ".recipes").open(encoding="utf-8") as rows:
-        result["recipes"] = list(rows)
+        result["recipes"] = (_expand(row, terms) for row in list(rows))
     return result
 
 

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.Native
+import Vive.Compiler.Package.PlanFile
 import Vive.Compiler.Package.Load
 import Vive.Compiler.Package.MemoFile
 import Vive.Compiler.Package.Reference
@@ -114,34 +114,6 @@ def admitRequest (input output : String) : IO Json := do
   let admitted ← admitSources r deps old.previous.toList
   let data ← MemoFile.publish output admitted.product old.encoded (request.reuseBodies.getD false)
   return data.mergeObj admitted.metadata
-
-def Recipe.summary (r : Recipe) : Json := Id.run do
-  let mut calls : Std.HashSet String := {}
-  let mut fpCalls : Std.HashSet String := {}
-  for bodies in [r.bodies,r.inlineBodies] do
-    for body in bodies do
-      if let some (.linked w) := body.decl.nativeLeaf then
-        calls := calls.insert w.symbol
-        if Native.inheritedControls w.toLinkedWorker then fpCalls := fpCalls.insert w.symbol
-  -- Both the compiled and inline layouts can select providers from this inventory.
-  let storage := (r.records.filter StorageProvider.has).map Record.origin
-  return Json.mkObj [
-    ("symbol",toJson r.symbol), ("root",toJson r.roots.head!.1), ("host",toJson r.host),
-    ("runtime",toJson r.runtime), ("imports",toJson r.imports), ("states",toJson r.stateTypes),
-    ("foreign",toJson (providerOrigins r.bodies storage)), ("inlineForeign",toJson (providerOrigins r.inlineBodies)),
-    ("strict",toJson (r.flags.testBit 1)), ("fpWorker",toJson (!r.host && !r.flags.testBit 1 && r.flags.testBit 4)),
-    ("fpCalls",toJson fpCalls.toList.mergeSort), ("calls",toJson calls.toList.mergeSort)]
-
-/-- Only linkage and cache decisions cross into the build driver. Keep
-    each recipe encoded until Core consumes it, even on a partial replan. -/
-def publishPlan (output : String) (plan : LinkPlan) : IO Json := do
-  let units ← IO.FS.withFile (output ++ ".recipes") .write fun h => do
-    let mut units := #[]
-    for r in plan.units do
-      h.putStrLn (toJson r).compress
-      units := units.push r.summary
-    return units
-  return (toJson {plan with units := []}).setObjVal! "units" (.arr units)
 
 private def run (mode input output : String) : IO PUnit := do
   let data ← match mode with

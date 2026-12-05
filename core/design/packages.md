@@ -1971,8 +1971,13 @@ cache. Derived equality, ordering and hashing workers have names based
 on their operation and concrete type. Editing a map user can therefore
 reuse its key workers without loading unrelated exports to recover
 their names. The staging report counts the workers visited across plans
-in `plan_workers`. Lean returns a linkage index and an ordered file of native
-recipes. The driver stores each recipe once per plan. A rendered object
+in `plan_workers`. Lean sends the driver an ordered list of native recipes
+and a shared table of record and worker definitions. Two workers with the
+same symbol can have different bodies. They share a table entry only if
+their encodings agree. The [index proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Intern.lean)
+covers lookup and order. The [publication proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Plan.lean)
+covers both output files. The driver expands the indices and stores each
+complete recipe once per plan. A rendered object
 records which revisions of those recipes it used. Two targets can share
 a render when the saved revisions are still available and the ordered
 recipes match. If a revision has changed, the driver renders again.

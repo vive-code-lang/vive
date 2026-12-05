@@ -11,7 +11,7 @@ open Vive.Compiler.Package (command writeNative LinkPlan LinkRequest Recipe rend
 open Diagnostics.Editor (Returned)
 namespace Files
 
-/-- After reading the actual package inputs, check the ordered
+/-- After reading the package inputs, check the expanded
     recipe documents against the output of the public planner. -/
 structure Planned (r : LinkRequest) (inputs outputs : List String) where
   plan : LinkPlan
@@ -37,6 +37,7 @@ theorem inspectPlan_iff (r : LinkRequest) (inputs outputs : List String) :
     conv => rhs; rw [← certifyAll_iff]
     cases certifyAll native p.units outputs <;> rfl
 
+/-- Publication writes the compact stream. Emission consumes the expanded documents. -/
 theorem Planned.issued (p : Planned r inputs outputs) (reads : Captured LinkRequest.packages input u r inputs mid) :
     Returned (command ["plan",input,output]) u 0 v ↔
       ∃ t, Written output p.plan.units mid t ∧ Returned (IO.FS.writeFile output (reported p.plan).compress) t () v := by

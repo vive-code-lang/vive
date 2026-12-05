@@ -1,0 +1,120 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Package.Native
+
+/-! Transport complete, ordered native recipes with shared record and worker definitions. -/
+namespace Vive.Compiler.Package
+open Lean Core
+
+def Recipe.summary (r : Recipe) : Json := Id.run do
+  let mut calls : Std.HashSet String := {}
+  let mut fpCalls : Std.HashSet String := {}
+  for bodies in [r.bodies,r.inlineBodies] do
+    for body in bodies do
+      if let some (.linked w) := body.decl.nativeLeaf then
+        calls := calls.insert w.symbol
+        if Native.inheritedControls w.toLinkedWorker then fpCalls := fpCalls.insert w.symbol
+  -- Both the compiled and inline layouts can select providers from this inventory.
+  let storage := (r.records.filter StorageProvider.has).map Record.origin
+  return Json.mkObj [
+    ("symbol",toJson r.symbol), ("root",toJson r.roots.head!.1), ("host",toJson r.host),
+    ("runtime",toJson r.runtime), ("imports",toJson r.imports), ("states",toJson r.stateTypes),
+    ("foreign",toJson (providerOrigins r.bodies storage)), ("inlineForeign",toJson (providerOrigins r.inlineBodies)),
+    ("strict",toJson (r.flags.testBit 1)), ("fpWorker",toJson (!r.host && !r.flags.testBit 1 && r.flags.testBit 4)),
+    ("fpCalls",toJson fpCalls.toList.mergeSort), ("calls",toJson calls.toList.mergeSort)]
+
+namespace PlanFile
+
+/-- Only records and worker bodies are repeated across many recipes. -/
+inductive Term where
+  | record (r : Record)
+  | worker (b : Body)
+
+def Term.text : Term → String
+  | .record r => (toJson r).compress
+  | .worker b => (toJson b).compress
+
+/-- A symbol may denote a local definition or a separately linked worker.
+    It selects a candidate. Only identical encodings may share an index. -/
+def Term.key : Term → String × Option Bool
+  | .record r => (r.name, none)
+  | .worker b => (b.decl.name, some b.decl.nativeLeaf.isSome)
+
+def sameText (render : α → String) (a b : α) : Bool :=
+  withPtrEq a b (fun _ => render a == render b) (by intro h; simp [h])
+
+/-- Packing a worker often creates a fresh shell around the same declaration
+    and code. Compare the other fields, then substitute each shared component
+    in turn. Distinct allocations fall back to exact text equality. -/
+def Term.same : Term → Term → Bool
+  | .record r, .record s => sameText (fun x => Term.text (.record x)) r s
+  | .worker a, .worker b =>
+    decide (a.excludesExplicitFault = b.excludesExplicitFault ∧ a.forgets = b.forgets ∧
+      a.unwind = b.unwind ∧ (show Array Nat from a.occupied) = (show Array Nat from b.occupied)) &&
+    sameText (fun d => Term.text (.worker {a with decl := d})) a.decl b.decl &&
+    sameText (fun c => Term.text (.worker {b with code := c})) a.code b.code
+  | _, _ => false
+
+structure State where
+  terms : Array Term := #[]
+  index : Std.HashMap (String × Option Bool) Nat := {}
+
+def State.find? (s : State) (x : Term) : Option Nat := do
+  let i ← s.index[x.key]?
+  let old ← s.terms[i]?
+  guard (x.same old)
+  return i
+
+def State.intern (s : State) (x : Term) : State × Nat :=
+  match s.find? x with
+  | some i => (s, i)
+  | none =>
+    let i := s.terms.size
+    (⟨s.terms.push x, s.index.insert x.key i⟩, i)
+
+def State.collect (s : State) (results : Array Nat) : List Term → State × Array Nat
+  | [] => (s, results)
+  | x :: xs =>
+    let (next, i) := s.intern x
+    next.collect (results.push i) xs
+
+structure Row where
+  parts : Array String
+  header : String
+  records : Array Nat
+  bodies : Array Nat
+
+def Row.line (r : Row) : String :=
+  (Json.arr #[.str r.header, toJson r.records, toJson r.bodies]).compress
+
+def header (r : Recipe) : String :=
+  match toJson {r with records := [], bodies := []} with
+  | .obj fields => (Json.obj ((fields.erase compare "records").erase compare "bodies")).compress
+  | j => j.compress
+
+/-- Retain references to the original objects, encoding only the new suffix. -/
+def encode (t : State) (r : Recipe) : State × Row :=
+  let first := t.terms.size
+  let (t, records) := t.collect #[] (r.records.map Term.record)
+  let (t, bodies) := t.collect #[] (r.bodies.map Term.worker)
+  (t, ⟨(t.terms.extract first t.terms.size).map Term.text, header r, records, bodies⟩)
+
+end PlanFile
+
+/-- Stream each recipe's new parts before the header that refers to them. -/
+def PlanFile.writeRows (headers parts : IO.FS.Handle) (rows : List Recipe)
+    (state : PlanFile.State) (units : Array Json) : IO (Array Json) := do
+  match rows with
+  | [] => return units
+  | r :: rs =>
+    let (next,row) := PlanFile.encode state r
+    row.parts.forM parts.putStrLn
+    headers.putStrLn row.line
+    PlanFile.writeRows headers parts rs next (units.push r.summary)
+
+def publishPlan (output : String) (plan : LinkPlan) : IO Json := do
+  let units ← IO.FS.withFile (output ++ ".recipes") .write fun headers =>
+    IO.FS.withFile (output ++ ".parts") .write fun parts =>
+      PlanFile.writeRows headers parts plan.units {} #[]
+  return (toJson {plan with units := []}).setObjVal! "units" (.arr units)
+
+end Vive.Compiler.Package
