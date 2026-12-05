@@ -61,7 +61,6 @@ private theorem selector_stop (h : Steps (Selector false child) a s e t) (lit : 
   | done stop =>
     cases stop with
     | stop end_ => exact ⟨rfl,rfl,end_⟩
-    | window => cases lit
   | more first _ ih =>
     obtain ⟨rfl,_⟩ := ih lit
     cases first <;> cases lit

@@ -459,12 +459,29 @@ in its module. Callers borrow `mutbytes` from the owner and can use
 borrow `slice<T>` through a reference to the owner. Its extent counts
 rows, so `slice<u8>` reads bytes and `slice<bytes>` reads byte descriptors.
 
-An octet slice already contains bytes. Use `data.u32le[at]` with a
-byte offset, `read data[at] u16be(a, b)` for consecutive fields, or
-`for value in data.u32le` for complete four-byte values. An indexed
-read refuses if the field is incomplete. A loop skips a final partial
-field. All three forms work directly with the slice and leave it
-read-only.
+### Read or edit packed fields in place
+
+For a sequence of `u8`, write `data.u32le[at]` to read four bytes at
+byte offset `at` as one little-endian word. Use it on an array, a
+buffer, a borrowed slice or a view. An editable array, buffer or view
+also accepts `data.u32le[at] = value`. No copy of the sequence is needed.
+
+Select a range first when the **whole record** must fit.
+
+```vive
+fn increment(edit data:buffer<u8>, start:word)
+  data[start,12].u16be[2] += 1
+```
+
+This checks all 12 bytes before reading the two-byte field at offset 2.
+It leaves the record unchanged on a short input or a value above 65,535.
+A direct store such as `data.u32le[0] = data.u32le[4]` reads its value
+before taking an exclusive loan for the write.
+
+For consecutive fields, use `read data[at] u16be(a, b)` or
+`write data[at] u16be(a, b)`. If the second field is short, the first
+is already committed. To visit only complete fields, use
+`for value in data.u32le`. Shared storage always stays read-only.
 
 ### Share an update between a record and a borrowed row
 

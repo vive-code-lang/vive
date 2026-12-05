@@ -308,7 +308,7 @@ private def arithmetic (t : Token) (x y : String) (dest : Option String := none)
   Observe.calculate t x y (emitArithmetic t x y dest)
 
 private inductive ViewAccess where
-  | load | store | read | write
+  | load | store
 
 private def viewAccess (t : Token) (access : ViewAccess) : Compile (String × String) := do
   let root ← resolve t.text
@@ -318,12 +318,8 @@ private def viewAccess (t : Token) (access : ViewAccess) : Compile (String × St
     | .load, some .owner => pure "owner.load"
     | .load, some (.ref .owner) => pure "ref.load"
     | .store, some .owner => pure "owner.store"
-    | .read, some (.slice .octet) => pure "slice.read"
     | kind, some .bytes | kind, some .mutbytes => pure <| match kind with
       | .load => "bytes.load" | .store => "bytes.store"
-      | .read => "bytes.read" | .write => "bytes.write"
-    | .read, _ => problem t "packed reads require bytes or a slice<u8>"
-    | .write, _ => problem t "packed writes require mutable bytes"
     | .store, _ => problem t "indexed writes require a mutable owner or byte view"
     | .load, _ => problem t "expected a byte or word view"
   return (root,op)
@@ -1022,6 +1018,35 @@ private def sharedSequence? (e : Expr) (formal : String) (index : Expr → Compi
   return some (String.intercalate "." (place.root :: place.fields))
 
 mutual
+  /-- Borrow an octet sequence once for a packed access. A selected
+      window must fit before the relative offset is evaluated. -/
+  private partial def withPackedView (base : Expr) (editing : Bool)
+      (access : String → String → Compile Unit) : Compile Unit := do
+    let src := match base with | .window parent .. => parent | _ => base
+    let site := base.site
+    let some (name,fields) := placePath src | problem (site.token "[") "expected an octet sequence"
+    let place := if fields.isEmpty then name else {name with text := ".".intercalate (name.text :: fields)}
+    let root ← if editing then writablePlace place else resolve place.text
+    let some ty := (← placeType root).bind (← get).calls.storageType?
+      | problem name "unknown packed field source"
+    let bytes := ty.isByteView || (ty matches .view _ .octet)
+    unless bytes || ty.sliceElement? == some .octet do
+      problem name "packed fields require a contiguous sequence of u8"
+    if editing && ty.isLoan && !ty.isExclusiveView then
+      problem place s!"'{place.text}' is shared. A packed write needs editable storage."
+    let op := if editing then "bytes.write" else if bytes then "bytes.read" else "slice.read"
+    if !(base matches .window ..) && (ty.isByteView || ty == .slice .octet) then
+      return ← access root op
+    let range := if base matches .window .. then base else
+      let count := match ty.referent with
+        | .array count _ => .literal site count
+        | _ => .field src (site.token "len")
+      Expr.window src site (.literal site 0) count
+    let window ← freshSlot (if editing then "mutbytes" else if bytes then "bytes" else "slice<u8>")
+    discard <| value (if editing then .unary (site.token "edit") range else range) (some window)
+    access window op
+    emit site ["drop",window]
+
   /-- Keep typed carriers when projecting or forwarding an argument. Convert a
       bool at the use that needs its zero-or-one word representation. -/
   private partial def word (e : Expr) (dest : Option String := none) (expected : Option String := none) : Compile String := do
@@ -1263,17 +1288,17 @@ mutual
       | .name t =>
         let (root,op) ← viewAccess t .load
         emit s [op,r,root,← wordInput idx,"?"]
-      | .field (.name t) format =>
-        let (root,op) ← viewAccess t .read
+      | .field input format =>
         let .ok _ := Core.ByteLayout.parse format.text | problem format "unknown byte layout"
-        emit s [op,r,root,← wordInput idx,format.text,"?"]
+        withPackedView input false fun root op => do
+          emit s [op,r,root,← wordInput idx,format.text,"?"]
       | .call t #[order] =>
         let [name,width] := t.text.splitOn "." | problem t "expected view.layout(endian)"
-        let (root,op) ← viewAccess {t with text := name} .read
-        let (endian,index) ← Observe.group do
-          let endian ← holdBefore order (← wordInput order) idx
-          return (endian,← wordInput idx)
-        endianAccess s width endian fun fmt => emit s [op,r,root,index,fmt,"?"]
+        withPackedView (.name {t with text := name}) false fun root op => do
+          let (endian,index) ← Observe.group do
+            let endian ← holdBefore order (← wordInput order) idx
+            return (endian,← wordInput idx)
+          endianAccess s width endian fun fmt => emit s [op,r,root,index,fmt,"?"]
       | _ => problem (s.token "[") "expected a named view"
       return r
     | .call t args =>
@@ -1674,11 +1699,7 @@ def expressionInto (dest : String) : Compile Unit := do
     once. Each individual access can refuse after the preceding fields became
     visible. An edited cursor advances after each successful field, whose
     complete extent is already known to fit the view. -/
-def fieldSequence : Compile Unit := do
-  let action ← take
-  let reading := action.text == "read"
-  let base ← name
-  let (root,op) ← viewAccess base (if reading then .read else .write)
+private def sequenceFields (reading : Bool) (root op : String) : Compile Unit := do
   expect "["
   let e ← syntaxP Surface.expression
   expect "]"
@@ -1727,6 +1748,12 @@ def fieldSequence : Compile Unit := do
       if ← accept ")" then break
       expect ","
     if ← accept ";" then break
+
+def fieldSequence : Compile Unit := do
+  let action ← take
+  let base ← name
+  let reading := action.text == "read"
+  withPackedView (.name base) (!reading) (sequenceFields reading)
 
 /-- Exchange through nested indexed values, committing inside out. The
     replacement slot receives the old value. -/
@@ -1810,15 +1837,8 @@ private def selectedAt (indices : Array String) : Expr → Nat → Expr
 /-- Evaluate indices before the right side. Project mutable views or copy enclosing elements
     from their current places and publish inside out, so refusal during
     descent or a nested exchange never publishes a partial element. -/
-private def storeIndexed (t : Token) (base : Expr) : Compile Unit := do
+private def storeIndexed (t : Token) (lhs : Expr) (path : IndexedPath) : Compile Unit := do
   let root ← writablePlace t
-  -- An explicit ? on an index uses the same refusal edge as an implicit one.
-  let mut lhs := base
-  repeat
-    lhs ← syntaxP (Surface.Parser.postfix (← get).cursor.logicalFrame lhs)
-    let .propagate _ inner := lhs | break
-    lhs := inner
-  let some path ← indexedPath? lhs | problem t "expected an indexed place"
   let steps := path.steps
   let target := path.ty
   let (op,rhs) ← assignment
@@ -1866,38 +1886,53 @@ def store (field : Bool) : Compile Unit := do
     expressionTo dst (op.map (Expr.binary · base rhs) |>.getD rhs)
     expect ";"
     return
-  let ty := (← nameType t.text).getD "word"
-  if ((← get).shapes.indexed? ty).isSome then return ← storeIndexed t base
   let layout ← if ← accept "." then some <$> name else pure none
-  let (root,writeOp) ← viewAccess t (if layout.isSome then .write else .store)
   let endian ← if layout.isSome && (← accept "(") then do
     let order ← syntaxP Surface.expression
     expect ")"
     pure (some order)
     else pure none
-  let at_ ← peek
-  expect "["
-  let index ← syntaxP Surface.expression
-  expect "]"; discard <| accept "?"
+  let mut lhs := layout.map (Expr.field base) |>.getD base
+  repeat
+    lhs ← syntaxP (Surface.Parser.postfix (← get).cursor.logicalFrame lhs)
+    let .propagate _ inner := lhs | break
+    lhs := inner
+  -- A real indexed record field takes precedence over a layout name.
+  if layout.isNone then
+    if let some path ← indexedPath? lhs then return ← storeIndexed t lhs path
+  let .index parent site index := lhs | problem t "expected an indexed place"
   let (op,rhs) ← assignment endian.isNone
-  let (endian,idx,v) ← Observe.group do
-    let endian ← endian.mapM fun order => do hold order (← wordInput order) (mayEdit index || mayEdit rhs)
-    let idx ← holdBefore index (← wordInput index) rhs
-    let mut expr := rhs
-    if let some o := op then
-      let base := layout.map (Expr.field (.name t)) |>.getD (.name t)
-      expr := .binary o (selectedAt #[idx] (.index base at_.toSite index) 1) rhs
-    return (endian,idx,← word expr)
   expect ";"
-  match layout with
-  | some fmt =>
-    let access := fun (layout : String) => emit t.toSite [writeOp,root,idx,layout,v,"?"]
-    if let some order := endian then endianAccess fmt.toSite fmt.text order access
-    else
-      let .ok _ := Core.ByteLayout.parse fmt.text | problem fmt "unknown byte layout"
-      access fmt.text
-  | none =>
-    emit t.toSite [writeOp,root,idx,v,"?"]
+  let prepare := fun (src : Expr) (fmt : Option Token) => do
+    let (endian,idx,v) ← Observe.group do
+      let endian ← endian.mapM fun order => do hold order (← wordInput order) (mayEdit index || mayEdit rhs)
+      let idx ← holdBefore index (← wordInput index) rhs
+      let mut expr := rhs
+      if let some o := op then
+        let prior := fmt.map (Expr.field src) |>.getD src
+        expr := .binary o (selectedAt #[idx] (.index prior site index) 1) rhs
+      return (endian,idx,← word expr)
+    return fun (root writeOp : String) => do
+      match fmt with
+      | some field =>
+        let access := fun (code : String) => emit site [writeOp,root,idx,code,v,"?"]
+        if let some order := endian then endianAccess field.toSite field.text order access
+        else
+          let .ok _ := Core.ByteLayout.parse field.text | problem field "unknown byte layout"
+          access field.text
+      | none => emit site [writeOp,root,idx,v,"?"]
+  if let .field source field := parent then
+    if source matches .window .. then
+      return ← withPackedView source true fun root writeOp => do
+        let put ← prepare (.name (site.token root)) (some field)
+        put root writeOp
+    if layout.isSome then
+      -- Delay the implicit exclusive loan so the value can read the same storage.
+      return ← withPackedView source true (← prepare source (some field))
+  unless (placePath parent).isSome do problem t "expected a named view"
+  let (root,op) ← viewAccess t .store
+  let put ← prepare (.name t) none
+  put root op
 
 def condition (yes no : String) : Compile Unit := do
   if (← get).logical.isSome && (← peek).text == "try" && Identifier.valid (← peekAt 1).text then

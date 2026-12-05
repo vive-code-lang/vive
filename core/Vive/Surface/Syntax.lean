@@ -374,9 +374,7 @@ mutual
         let first ← expression
         if ← accept (if logical then "," else "..") then
           lhs := .window lhs next.toSite first (← expression)
-          expect "]"
-          break
-        lhs := .index lhs next.toSite first
+        else lhs := .index lhs next.toSite first
         expect "]"
       else break
     while (← peek).text == "?" do lhs := .propagate (← take) lhs

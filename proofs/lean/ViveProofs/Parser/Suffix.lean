@@ -2,8 +2,8 @@
 import ViveProofs.Parser.Infix
 import ViveProofs.Parser.Region
 
-/-! Postfix operators in the value parser. Field selectors and indices
-    compose from left to right. A window ends that sequence. A stream
+/-! Postfix operators in the value parser. Field selectors, indices
+    and windows compose from left to right. A stream
     of question marks then propagates the accumulated expression. -/
 namespace ViveProofs.Parser
 
@@ -28,7 +28,7 @@ inductive Selector (logical : Bool) (child : ExprRule) (base : Expr) (s : Cursor
   | window (bracket : (token s).text = "[")
       (first : child 1 (advance s) lo u) (sep : (token u).text = if logical then "," else "..")
       (last : child 1 (advance u) hi v) (close : (token v).text = "]") :
-      Selector logical child base s (.done (.window base (token s).toSite lo hi)) (advance v)
+      Selector logical child base s (.yield (.window base (token s).toSite lo hi)) (advance v)
 
 inductive Question (base : Expr) (s : Cursor) : ForInStep Expr → Cursor → Prop
   | stop (boundary : (token s).text ≠ "?") : Question base s (.done base) s

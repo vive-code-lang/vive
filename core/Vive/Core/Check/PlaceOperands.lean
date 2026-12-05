@@ -174,12 +174,17 @@ def Builder.lend (b : Builder) (line : Line) (src : String) (ty : Ty) (elements 
   let loan : Line := {location := line.location, content := [op,name,src]}
   {b with viewInputs := true, slots := b.slots.push slot, before := b.before.push loan}
 
+/-- Before opening a byte window on resident octets, borrow the
+    elements with the same access mode as the destination. -/
+def windowParent (dst : Ty) : Ty :=
+  if dst.isByteView then .view dst.isExclusiveView .octet else dst
+
 def operation (records : List Record) (d : Proc) (site : Line) (initial : Builder) : Result (Builder × Line) := do
   let (b,line) ← resolvePlaces records d site initial
   let "view.open" :: dst :: root :: args := line.words | return (b,line)
   let src ← b.index root
   if b.slots[src]!.ty.isWindow then return (b,line)
-  let ty := b.slots[← b.index dst]!.ty
+  let ty := windowParent b.slots[← b.index dst]!.ty
   unless lendsRange b.slots[src]!.ty ty do return (b,line)
   let b := b.lend line root ty true
   return (b,{line with content := ["view.open",dst,b.slots.back!.name] ++ args})

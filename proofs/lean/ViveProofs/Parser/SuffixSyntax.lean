@@ -79,17 +79,16 @@ private theorem indexing (start : (token s).text = "[") (e : Syntax g (ref "expr
 theorem selectors_syntax (read : Children g child) (forms : Supplies g expressionShapes)
     (plain : PlainNames s) (h : Steps (Selector false child) x s y t) : Span s t ∧ Series g suffix s t := by
   induction h with
-  | done stop =>
-    cases stop with
-    | stop _ => exact ⟨.refl,Series.empty⟩
+  | done stop => cases stop; exact ⟨.refl,Series.empty⟩
+  | more step tail ih =>
+    cases step with
     | window start from_ dots to_ close =>
       obtain ⟨a,left,_⟩ := read.flat 1 plain.advance from_
       obtain ⟨b,right,_⟩ := read.flat 1 (plain.advance.span a).advance to_
       have op : Syntax g (ref "binary-op") _ _ := (Syntax.literal dots).grant (forms _ _ (by simp [expressionShapes]))
-      exact ⟨(((Span.advance.trans a).trans .advance).trans b).trans .advance,
-        indexing start ((left.compose op right forms).syntax forms) close⟩
-  | more step tail ih =>
-    cases step with
+      have span := (((Span.advance.trans a).trans .advance).trans b).trans .advance
+      obtain ⟨rest,ops⟩ := ih (plain.span span)
+      exact ⟨span.trans rest,(indexing start ((left.compose op right forms).syntax forms) close).append ops⟩
     | field dot name =>
       obtain ⟨span,ops⟩ := ih plain.advance.advance
       have head : Syntax g suffix _ _ := ((Syntax.literal dot).seq (Syntax.ident (plain.advance _ name))).left.right

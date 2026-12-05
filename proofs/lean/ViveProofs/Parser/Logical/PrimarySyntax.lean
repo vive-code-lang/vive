@@ -89,19 +89,18 @@ private theorem indexing (start : (token s).text = "[") (expr : AngleSyntax g va
 private theorem selectors (read : Children g body child) (forms : Supplies g shapes)
     (scope : Scope g body s) (h : Steps (Selector true child) x s y t) : Span s t ∧ Series g suffix s t := by
   induction h with
-  | done stop =>
-    cases stop with
-    | stop _ => exact ⟨.refl,Series.empty⟩
+  | done stop => cases stop; exact ⟨.refl,Series.empty⟩
+  | more step tail ih =>
+    cases step with
     | window start lo comma hi close =>
       obtain ⟨a,left⟩ := read.chain 1 (by decide) scope.advance lo
       obtain ⟨b,right⟩ := read.chain 1 (by decide) (scope.advance.next a).advance hi
       have count := ((AngleSyntax.literal comma).seq (right.syntax forms)).present
       have index : AngleSyntax g Shapes.index _ _ :=
         (AngleSyntax.literal start).seq ((left.syntax forms).seq (count.seq (AngleSyntax.literal close)))
-      exact ⟨(((Span.advance.trans a).trans .advance).trans b).trans .advance,
-        Series.single index.left.right.right⟩
-  | more step tail ih =>
-    cases step with
+      have span := (((Span.advance.trans a).trans .advance).trans b).trans .advance
+      obtain ⟨rest,ops⟩ := ih (scope.next span)
+      exact ⟨span.trans rest,(Series.single index.left.right.right).append ops⟩
     | field dot name =>
       have label : AngleSyntax g core _ _ := .lexical (scope.names .advance name)
       have field : AngleSyntax g suffix _ _ := ((AngleSyntax.literal dot).seq label).left.right
