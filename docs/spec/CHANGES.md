@@ -4,6 +4,29 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 412 / contract 425 — define type measures, owner transfers and static arithmetic
+
+[VC-007](../../core/spec/SPEC.md#object-layout-and-allocation) adds
+`sizeof<T>()` and `alignof<T>()` to logical Surface procedures.
+Physical procedures write `type.size dst T` and `type.align dst T`.
+Both resolve to word constants after type substitution. A private
+record can expose its [inline footprint](../../core/tests/integration/objects/README.md#measure-storage-without-creating-it)
+without granting byte access. A store contributes its descriptor.
+Count external allocations and native owner wrappers separately.
+
+[VC-013](../../core/design/packages.md#transfer-a-mobile-value-to-a-host-method)
+lets an open host method take a mobile record, variant or fixed array.
+The caller releases custody on success and refusal. Existing C entry
+points keep their signatures. A pair of headers with incompatible
+carriers for the same method now produces a native compiler error.
+
+[VC-001 and S-LEX-001](../../surface/spec/SPEC.md#select-word-arithmetic-and-floating-precision)
+use the same decimal tokens in standalone and mixed modules.
+`static(1.0 / 3.0)` rounds each step of a closed floating expression
+when the compiler knows the precision. It emits literal bits without
+changing the host rounding mode or flags. Unmarked arithmetic retains
+its existing rules.
+
 ## Draft 411 / contract 424 — define nested edits and mutable callback inputs
 
 Under [VC-013](../../core/tests/integration/foreign_callback/edits.c),
@@ -7389,3 +7412,5 @@ Interface review at `0b70be43977930c50b19fb311a944312803c653b`: Reviewed VC-010 
 Interface review at `b00f7d4bf53b3b2894b6292cbed64949752d7239`: Reviewed VC-012 owner edits, VC-013 synchronous callback views, package fault effects and signed strided layouts
 
 Interface review at `dbe6412792c9b1d3d3af0b2af74551ad65b56ed2`: Reviewed VC-004 and VC-005 nested resident edits, VC-013 mutable C callback inputs, inline method layouts and common extent bounds across local calls
+
+Interface review at `b96f4cfce190976255982b1ae14b2b83c16c8d5a`: Reviewed substituted inline layouts, custody on both host exits, shared decimal lexing and contextual constant rounding
