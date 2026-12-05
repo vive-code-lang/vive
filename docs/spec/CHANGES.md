@@ -4,6 +4,21 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 418 / contract 431 — name live fields and borrow whole rows
+
+In a logical procedure, [`place`](../../surface/spec/SPEC.md#forward-named-places-and-select-continuations)
+binds a field or the direct fields of a record. Each use resolves to
+its original storage, including a forwarded argument. A
+[packed-cell loop](../../surface/SYNTAX.md) can omit the index.
+
+Under [VC-007](../../core/spec/SPEC.md#vc-007), a typed view can lend
+the native bytes of an element range. The
+[`view_bytes` helpers](../../core/std/primitives.md#work-with-strided-rows)
+select the entire view. For generic elements the inferred requirement
+[`bytePlain`](../../core/design/checked-declarations.md#resolve-generic-requirements-and-returned-loans)
+applies to the whole type, so padding and restricted fields are
+checked after substitution. Existing window encodings are unchanged.
+
 ## Draft 417 / contract 430 — share host bindings and package work
 
 Under [VC-013](../../core/spec/SPEC.md#vc-013), a C++20 host can
@@ -7509,3 +7524,5 @@ Interface review at `451d46c0ad0c398bc0ba864197867740fcfad92c`: Reviewed native 
 Interface review at `29848c626ca68dcf9ba0ed06c206746a235bb432`: Reviewed shared allocation loans, descriptor layout queries, predicate destinations, inline buffer loans, short byte copies and strict floating-point controls across worker boundaries.
 
 Interface review at `7ee1b7b6dddfd8d59de19b17d0ae750ad03f91a5`: Reviewed C++ method selection and synchronous refusal, cache snapshots, nominal dependencies and the ordered native plan transport.
+
+Interface review at `c878e501b5b5f850b411efb195854210b6013df7`: Reviewed lexical field bindings and traversal, checked byte views, whole-type requirements and native layout propagation.

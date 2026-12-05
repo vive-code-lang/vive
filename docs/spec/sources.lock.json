@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "7ee1b7b6dddfd8d59de19b17d0ae750ad03f91a5",
+  "reviewed_commit": "c878e501b5b5f850b411efb195854210b6013df7",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed C++ method selection and synchronous refusal, cache snapshots, nominal dependencies and the ordered native plan transport."
+  "review_reason": "Reviewed lexical field bindings and traversal, checked byte views, whole-type requirements and native layout propagation."
 }
