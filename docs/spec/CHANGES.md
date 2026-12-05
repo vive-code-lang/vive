@@ -4,6 +4,22 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 413 / contract 426 — describe fresh host results and shared execution
+
+[VC-013](../../core/design/packages.md#return-an-owner-from-a-host-method)
+lets an open host method publish a fresh owner on success. A C++
+method can return the owner, a tuple of results or an optional result.
+All owners must belong to the receiving package. If the method refuses,
+a result is invalid or a nested edit faults, Vive releases each
+initialized owner and publishes no results. A loan from the receiver
+still uses `ref<T>@self`. Existing callers need no changes.
+
+For [VC-018](../../core/design/packages.md#bind-stable-storage),
+a local worker with one host export and fresh loans can share its
+execution body across ordinary, call-site and bound entries. The
+complete caller index determines whether to keep the separate source
+entry. The public ABI and checks on each call are unchanged.
+
 ## Draft 412 / contract 425 — define type measures, owner transfers and static arithmetic
 
 [VC-007](../../core/spec/SPEC.md#object-layout-and-allocation) adds
@@ -7414,3 +7430,5 @@ Interface review at `b00f7d4bf53b3b2894b6292cbed64949752d7239`: Reviewed VC-012 
 Interface review at `dbe6412792c9b1d3d3af0b2af74551ad65b56ed2`: Reviewed VC-004 and VC-005 nested resident edits, VC-013 mutable C callback inputs, inline method layouts and common extent bounds across local calls
 
 Interface review at `b96f4cfce190976255982b1ae14b2b83c16c8d5a`: Reviewed substituted inline layouts, custody on both host exits, shared decimal lexing and contextual constant rounding
+
+Interface review at `ffbb06f3fadf456f4fcb7709a8406adf0080e859`: Reviewed host result custody, staged cleanup, C++ transfers and shared execution for a sole local bound worker
