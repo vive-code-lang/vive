@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "e31b4e2a76236a66d14721b7433b93afc3810a0f",
+  "reviewed_commit": "75d17fa79e7e99076db9383fc16cc339d6fc216a",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed direct indexed edits on forgettable array elements under VC-006. Preflight preserves inputs, either ordinary exit restores the item and an abrupt fault unwinds the callback. A byte-backed mutable view retains its snapshot semantics."
+  "review_reason": "Reviewed typed slice arguments in foreign workers. Header and linked callbacks receive the same borrowed pointer and extent in C and C++. No ABI or contract change."
 }
