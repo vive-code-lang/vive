@@ -797,6 +797,7 @@ private partial def zeroField (s : Site) (layout : ZeroShape) (dest : Option Str
       | .word => ["set",out,"0"]
       | _ => ["int.set",out,"0"]
     emit s init
+  | .store _ kind => emit s [kind ++ ".init",out,"0","?"]
   | .array _ child => emit s ["array.fill",out,← zeroField s child]
   | .record _ members => emit s (["pack",out] ++ (← members.mapM fun child => zeroField s child))
   return out
@@ -816,6 +817,8 @@ private def construct? (evalField : Expr → Option String → Compile String)
         | _ => .name (gap.site.token field.1)
     else pure args.toList
   unless args.length == fields.length do problem t "wrong number of record fields"
+  let enclosing := (← get).closing
+  let count := args.length
   let mut operands := #[]
   for ((_,fieldType),arg) in fields.zip args do
     if let .unary op (.name src) := arg then
@@ -824,7 +827,12 @@ private def construct? (evalField : Expr → Option String → Compile String)
         continue
     let field ← freshSlot fieldType
     discard <| evalField arg (some field)
+    -- An unnamed owner is ours until all fields are ready for packing.
+    if operands.size + 1 < count then
+      unless ((← get).calls.storageType? fieldType).any shapes.forgettable do
+        closeOnExit arg.site ["drop",field] false
     operands := operands.push field
+  modify fun s => {s with closing := enclosing}
   let tmp ← freshSlot ty
   let head := match tag with
     | none => ["pack",tmp]

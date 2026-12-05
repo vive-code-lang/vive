@@ -97,7 +97,21 @@ nested numeric records and fixed arrays. For example, if
 then `let batch:Batch<Sample<word>> = Batch(2, ..0, 4)` initializes
 all four rows. When the destination already has a type, write
 `let rows:array<Sample<word>,4> = ..0` or assign `rows = ..0`.
-Owners need explicit values.
+For a buffer or slot store, the same fill creates a fresh empty store.
+You can mix it with an explicit constructor for a field that needs a
+particular initial value.
+
+```vive
+record Stream cursor:word pending:buffer<u8> rows:slots<word>
+fn new_stream(start:word) -> stream:Stream = Stream(start, ..0)
+```
+
+This constructs two independent stores. It allocates no payload and
+does not construct any of their elements. If a later expression refuses,
+the constructor drops fresh owned fields in reverse order. A named
+`move` still transfers its input only when the whole record is ready.
+Use a type's constructor for private invariants, such as a collection
+with a nonzero empty sentinel.
 
 For a private product containing a fixed array, the native backend
 can fold a run of zero constructors into a typed initializer. This

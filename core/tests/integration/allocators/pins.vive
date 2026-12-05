@@ -16,6 +16,10 @@ fn claim_pair(page:word)
   expand AcquireAll(claim, Pair, page)
   drop left, right
 
+fn pair_of(first last:word)
+  pair := Pair(claim(first)?, claim(last)?)
+  drop pair
+
 fn scoped(mode:word) -> page:word
   using outer := claim(0)?
   using first := claim(1)?
@@ -101,12 +105,7 @@ fn batch(count:word)
 
 record Node pin:PagePin children:slots<Node>
 
-private fn node(page:word) -> item:Node
-  let children:slots<Node>
-  slots.init children 0 ?
-  on fail drop(children)
-  retain(page)?
-  return Node(PagePin(page), move children)
+private fn node(page:word) -> item:Node = Node(claim(page)?, ..0)
 
 fn queue(edit roots:slots<Node>, page:word)
   state_install(edit roots, node(page)?)?

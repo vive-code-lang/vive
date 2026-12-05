@@ -193,12 +193,13 @@ def RecordShapes.fields (shapes : RecordShapes) (ty : String) (tag : Option Stri
 /-- A fixed array needs one initial value regardless of its length. -/
 inductive ZeroShape where
   | scalar (ty : String) (kind : Core.Ty)
+  | store (ty kind : String)
   | array (ty : String) (element : ZeroShape)
   | record (ty : String) (fields : List ZeroShape)
   deriving Inhabited
 
 def ZeroShape.ty : ZeroShape → String
-  | .scalar t _ | .array t _ | .record t _ => t
+  | .scalar t _ | .store t _ | .array t _ | .record t _ => t
 
 /-- Type arguments keep their calling scope. Box<Box<word>> is finite,
     but Box declaring another Box inline would recurse. -/
@@ -214,12 +215,15 @@ where
     if let some k := shapes.scalar? ty then return .scalar ty k
     let (name,args) ← Core.typeApplication t
     if let ("array", [elem,_]) := (name,args) then return .array ty (← visit elem env parents)
+    if name == "buffer" || name == "slots" then return .store ty name
     if parents.contains name then throw s!"recursive layout in ..0 for '{ty}'"
     let (_,shape,bindings) ← shapes.applied t
     let next ← bindings.mapM fun (p,a) => do
       return (p, (← concrete a, Thunk.mk fun _ => visit a env parents))
     let inside := fun member => visit member next (name::parents)
-    if let some ("array",elem) := shape.indexed then return .array ty (← inside elem)
+    if let some (kind,elem) := shape.indexed then
+      if kind == "array" then return .array ty (← inside elem)
+      if kind == "buffer" || kind == "slots" then return .store ty kind
     unless shape.forget && shape.hostName.isNone do throw s!"..0 cannot create an owning field of type '{ty}'"
     let some fields := shape.product | throw s!"..0 needs visible product fields for '{ty}'"
     return .record ty (← fields.ordered.mapM fun f => inside f.2)
