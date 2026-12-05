@@ -4,6 +4,20 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 381 / contract 394 — read integer fields and share ordered operations
+
+[VC-001 in Core](../../core/spec/SPEC.md#vc-001) and
+[Surface](../../surface/spec/SPEC.md#vc-001) allow a typed read to widen
+when every source value fits. Existing explicit conversions remain valid.
+Keep the cast when it determines the type of a new local or an operation.
+
+Under [VC-012](../../core/spec/SPEC.md#vc-012) and
+[VC-017](../../surface/spec/SPEC.md#vc-017), a package can publish
+named templates. A [field visitor](../../surface/SYNTAX.md#visit-and-copy-record-fields)
+can select the declared order or an explicit list. Bodies still lower
+to ordinary checked operations. Existing call signatures and native
+layouts are unchanged.
+
 ## Draft 380 / contract 393 — bind open host methods by name
 
 [VC-013 in Core](../../core/spec/SPEC.md#vc-013) and

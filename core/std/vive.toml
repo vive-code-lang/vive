@@ -2,6 +2,7 @@
 name = "std"
 version = "1"
 sources = []
+templates = ["record_fields.vive"]
 
 [[module]]
 name = "std.map"

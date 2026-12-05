@@ -89,12 +89,24 @@ theorem Callee.arguments_iff (c : Callee) :
     c.arguments given = .ok args ↔ Forward Input.spelling (c.supplied given) c.formals args :=
   forwarded_iff
 
+/-- Recover a contextual cast from the authored read and its receiving type. -/
+def Input.readAs (x : Input) (dst : Option String) (expected : Option String := none) : Read String := do
+  if x.term matches .name .. | .field .. | .index .. then
+    if let some ty := (← dst.mapM typeOf).join <|> expected then
+      let shapes := (← read).source.environment.shapes
+      if shapes.isInteger ty then
+        if shapes.widens (← typeFor x.term) ty then
+          let out ← result dst ty
+          effect x.term.site "int.cast" [out,← x.eval none] .propagate
+          return out
+  x.eval dst
+
 private def pass (term : Input) (ty : String) (expected : Option String) : Read String := do
-  let produce := term.produce?.elim (term.eval none) (fun app => app.produce expected)
+  let produce := term.produce?.elim (term.readAs none expected) (fun app => app.produce expected)
   if ty == "word" then return ← boolWord term.term.site (← produce)
-  if decimals term.term && (← floating ty) then return ← term.eval (some (← temporary ty))
+  if decimals term.term && (← floating ty) then return ← term.readAs (some (← temporary ty))
   if !(term.term matches .name _) && (ty == "bool" || (← fixed ty)) then
-    return ← term.eval (some (← temporary ty))
+    return ← term.readAs (some (← temporary ty))
   produce
 
 private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : Source.Formal) (arg : Input) (later : Bool) :

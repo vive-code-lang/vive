@@ -86,7 +86,7 @@ def Admitted.metadata (result : Admitted) : Json := Id.run do
       if let "import" :: name :: _ := d.words then moduleNames := moduleNames.insert name
       for name in d.missingCalls?.getD [] do
         missingCalls := missingCalls.insert name
-  return Json.mkObj [("files",toJson paths),("logical",prepared.logical),
+  return Json.mkObj [("files",toJson paths),("logical",prepared.logical),("templates",toJson prepared.templates),
     ("moduleNames",toJson moduleNames.toList),("interfaceTypes",toJson (interfaceTypes result.image)),
     ("logicalUses",toJson prepared.uses),("missingCalls",toJson missingCalls.toList),("entryRanges",ranges),("clientSignatures",Json.mkObj clients)]
 

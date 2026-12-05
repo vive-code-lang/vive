@@ -13,7 +13,7 @@ inductive Directive
   | condition (enabled : Bool)
   | family (selection : Family)
 
-def read (codes : Codes) (path : String) (tokens : Array Token) (i : Nat) : Except String (Directive × Nat) := do
+def read (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat) : Except String (Directive × Nat) := do
   if tokens[i+1]!.text == "if" then
     let negated := tokens[i+2]!.text == "!"
     let pos := i + (if negated then 3 else 2)
@@ -22,7 +22,7 @@ def read (codes : Codes) (path : String) (tokens : Array Token) (i : Nat) : Exce
       | "true" => pure true | "false" => pure false
       | _ => failAt path t.toSite "S_SYNTAX" "static if expects true or false"
     return (.condition (value != negated),pos+1)
-  let (f,c) ← Pass.finish (familyHeader (some codes)) {path,tokens,pos := i}
+  let (f,c) ← Pass.finish (familyHeader (some tables)) {path,tokens,pos := i}
   return (.family f,c.pos)
 
 def limit (tokens : Array Token) (column pos : Nat) : Nat :=
@@ -57,11 +57,11 @@ open scoped Vive.Analysis.ResultOrder
 
 mutual
 
-def expand (codes : Codes) (path : String) (tokens : Array Token) : Except String (Array Token) :=
-  if tokens.any (·.text == "static") then walk codes path tokens 0 [] #[] else .ok tokens
+def expand (tables : Family.Scope) (path : String) (tokens : Array Token) : Except String (Array Token) :=
+  if tokens.any (·.text == "static") then walk tables path tokens 0 [] #[] else .ok tokens
 partial_fixpoint
 
-def walk (codes : Codes) (path : String) (tokens : Array Token) (i : Nat)
+def walk (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat)
     (active : List Level) (out : Array Token) : Except String (Array Token) := do
   if i+1 ≥ tokens.size then return out.push tokens.back!
   let head := tokens[i]!
@@ -69,28 +69,28 @@ def walk (codes : Codes) (path : String) (tokens : Array Token) (i : Nat)
   let removed := (active.head?.map Level.removed).getD 0
   let anchor := {head with column := head.column-removed}
   if head.text != "static" || !["for","if"].contains tokens[i+1]!.text then
-    walk codes path tokens (i+1) active (out.push anchor)
+    walk tables path tokens (i+1) active (out.push anchor)
   else
-    let (kind,first) ← read codes path tokens i
+    let (kind,first) ← read tables path tokens i
     let body ← region path tokens head first
     match kind with
     | .condition true =>
-      walk codes path tokens first (⟨head.column,removed+body.shift⟩ :: active) out
+      walk tables path tokens first (⟨head.column,removed+body.shift⟩ :: active) out
     | .condition false =>
-      walk codes path tokens body.stop active out
+      walk tables path tokens body.stop active out
     | .family selection =>
       let template := rowTemplate (tokens.extract first body.stop)
       let out ← selection.rows.foldlM (fun acc row => do
         let bound := bindRow selection.names row (body.shift+removed) template
-        let nested ← expand codes path (bound.push tokens.back!)
+        let nested ← expand tables path (bound.push tokens.back!)
         return enclose acc anchor nested) out
-      walk codes path tokens body.stop active out
+      walk tables path tokens body.stop active out
 partial_fixpoint
 
 end
 end Static
 
-def expandStatic (codes : Codes) (path : String) (tokens : Array Token) :=
-  Static.expand codes path tokens
+def expandStatic (tables : Family.Scope) (path : String) (tokens : Array Token) :=
+  Static.expand tables path tokens
 
 end Vive.Surface.Frame.Logical

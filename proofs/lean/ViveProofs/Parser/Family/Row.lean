@@ -7,20 +7,23 @@ import ViveProofs.Parser.Family.Value
 namespace ViveProofs.Parser.Family
 open Vive.Surface
 
-inductive Cells : Bool → Reading (List String)
-  | nil : Cells flag s [] s
-  | cons (mark : Required flag "," s u) (cell : Value u x v) (rest : Cells true v xs t) :
-      Cells flag s (x :: xs) t
+inductive Entries (item : Reading String) : Bool → Reading (List String)
+  | nil : Entries item flag s [] s
+  | cons (mark : Required flag "," s u) (cell : item u x v) (rest : Entries item true v xs t) :
+      Entries item flag s (x :: xs) t
 
-private theorem cell_step {acc : Array String} :
-    Reads (Frame.Family.cells (n+1) acc) s out t ↔
-      ∃ u x v, Required (!acc.isEmpty) "," s u ∧ Value u x v ∧ Reads (Frame.Family.cells n (acc.push x)) v out t := by
+section
+variable {reader : Parse String} {item : Reading String}
+
+private theorem cell_step (reading : ∀ {s w t}, Reads reader s w t ↔ item s w t) {acc : Array String} :
+    Reads (Frame.Family.cells reader (n+1) acc) s out t ↔
+      ∃ u x v, Required (!acc.isEmpty) "," s u ∧ item u x v ∧ Reads (Frame.Family.cells reader n (acc.push x)) v out t := by
   rw [Frame.Family.cells]
-  cases e : acc.isEmpty <;> simp [e,Required,value_iff,and_assoc,exists_and_left]
+  cases e : acc.isEmpty <;> simp [e,Required,reading,and_assoc,exists_and_left]
 
-private theorem accumulated {acc : Array String} :
-    Reads (Frame.Family.cells n acc) s out t ↔
-      ∃ xs, Cells (!acc.isEmpty) s xs t ∧ xs.length = n ∧ out.toList = acc.toList ++ xs := by
+private theorem accumulated (reading : ∀ {s w t}, Reads reader s w t ↔ item s w t) {acc : Array String} :
+    Reads (Frame.Family.cells reader n acc) s out t ↔
+      ∃ xs, Entries item (!acc.isEmpty) s xs t ∧ xs.length = n ∧ out.toList = acc.toList ++ xs := by
   induction n generalizing acc s with
   | zero =>
     rw [Frame.Family.cells,reads_pure]
@@ -31,7 +34,7 @@ private theorem accumulated {acc : Array String} :
       cases h
       exact ⟨Array.toList_inj.mp (by simpa using eq.symm),rfl⟩
   | succ n ih =>
-    rw [cell_step]
+    rw [cell_step reading]
     constructor
     · rintro ⟨u,x,v,mark,cell,tail⟩
       obtain ⟨xs,rest,len,eq⟩ := ih.mp tail
@@ -43,10 +46,18 @@ private theorem accumulated {acc : Array String} :
         refine ⟨_,_,_,mark,cell,ih.mpr ⟨_,?_,by simpa using len,by simpa using eq⟩⟩
         simpa [Array.isEmpty] using rest
 
-theorem cells_iff :
-    Reads (Frame.Family.cells n #[]) s xs t ↔ Cells false s xs.toList t ∧ xs.size = n := by
-  rw [accumulated]
+theorem entries_iff (reading : ∀ {s w t}, Reads reader s w t ↔ item s w t) :
+    Reads (Frame.Family.cells reader n #[]) s xs t ↔ Entries item false s xs.toList t ∧ xs.size = n := by
+  rw [accumulated reading]
   simp
+
+end
+
+abbrev Cells := Entries Value
+
+theorem cells_iff :
+    Reads (Frame.Family.cells Frame.Family.value n #[]) s xs t ↔ Cells false s xs.toList t ∧ xs.size = n :=
+  entries_iff value_iff
 
 theorem Cells.span (h : Cells flag s xs t) : Span s t := by
   induction h with
@@ -57,7 +68,7 @@ theorem Cells.moves (h : Cells flag s xs t) (nonempty : xs ≠ []) : s.pos < t.p
   cases h with
   | nil => exact False.elim (nonempty rfl)
   | cons mark cell rest =>
-    exact Nat.lt_of_le_of_lt mark.span.2 (Nat.lt_of_lt_of_le cell.span.2 rest.span.2)
+    exact Nat.lt_of_le_of_lt mark.span.2 (Nat.lt_of_lt_of_le cell.span.2 (Cells.span rest).2)
 
 def Row (tuple : Bool) (arity : Nat) (s : Cursor) (xs : Array String) (t : Cursor) :=
   xs.size = arity ∧ ∃ u v, Required tuple "(" s u ∧ Cells false u xs.toList v ∧ Required tuple ")" v t

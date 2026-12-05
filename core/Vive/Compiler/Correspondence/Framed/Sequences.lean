@@ -21,7 +21,7 @@ private def position (x : Expr) : Read Position := do
       request place .edit
       return .cursor k place
   let s ← temporary
-  discard <| value x (some s)
+  discard <| valueInto x s
   return .relative s 0
 
 private def Position.offset (site : Site) : Position → Read String
@@ -51,7 +51,7 @@ private def Field.access (receiver : String) (tag : Token) (pos : Position) (fie
     | .write e => do
       let (i, v) ← match pos with
         | .cursor t _ => pair (.name t) e
-        | _ => do pure (index, ← word e)
+        | _ => do pure (index, ← wordInput e)
       effect site "bytes.write" [receiver, i, tag.text, v] .propagate
       pure i
   pos.advance site selected layout.bytes

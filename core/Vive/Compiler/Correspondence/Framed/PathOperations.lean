@@ -47,7 +47,7 @@ private def PathArg.reading (e : Expr) (i : Input) : PathArg := ⟨e,do
   let state ← get
   let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
   let first ← checkpoint e.site
-  let index ← i.word
+  let index ← i.wordInput
   let ready ← checkpoint e.site
   return ⟨⟨e,scope,index,index,first,ready,ready⟩,rfl⟩⟩
 

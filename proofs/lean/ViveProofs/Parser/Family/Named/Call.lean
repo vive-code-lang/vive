@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Named.Signature
+import ViveProofs.Parser.Family.Named.Arguments
 
 /-! An application resolves its callee in the current environment,
     checks the template context and reads one constant per formal.
@@ -14,7 +15,7 @@ namespace Declared
 def invocation (statements : Bool) := if statements then "expand" else "instantiate"
 
 def Arguments (parameters : Array String) (s : Cursor) (bindings : Std.HashMap String String) (t : Cursor) :=
-  ∃ values end_, Cells false s values end_ ∧ values.length = parameters.size ∧ (token end_).text = ")" ∧
+  ∃ values end_, Actuals false s values end_ ∧ values.length = parameters.size ∧ (token end_).text = ")" ∧
     advance end_ = t ∧ bindings = Std.HashMap.ofList (parameters.toList.zip values)
 
 def UseSpec (fs : DeclarationFamilies) (statements : Bool) (s : Cursor) (out : Use) (t : Cursor) :=
@@ -32,7 +33,7 @@ theorem call_iff : Reads (call fs stmts) s out t ↔ UseSpec fs stmts s out t :=
       | none => simp
       | some f =>
         by_cases ctx : f.statements = stmts
-        · simp [ctx,cells_iff,and_assoc,exists_and_left]
+        · simp [ctx,actuals_iff,and_assoc,exists_and_left]
           intro _ _ _
           constructor
           · rintro ⟨values,v,cells,len,close,stop,rfl,eq⟩

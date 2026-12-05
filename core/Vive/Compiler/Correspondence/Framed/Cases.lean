@@ -75,7 +75,7 @@ private def prefilter (site : Site) (subject first otherwise_ : String) (arms : 
 
 private def wordCases (site : Site) (subject : Expr) (arms : List Arm) : Read Unit := do
   let x ← temporary
-  discard <| value subject (some x)
+  discard <| valueInto subject x
   let first ← label
   let fallback ← label
   let done_ ← label

@@ -18,6 +18,9 @@ def successors : Route → String × String
 def Input.word (x : Input) : Read String :=
   x.eval none >>= boolWord x.term.site
 
+def Input.wordInput (x : Input) : Read String :=
+  x.readAs none (some "word") >>= boolWord x.term.site
+
 def Input.number (x : Input) (other : Expr) (dst : Option String) : Read String := do
   if decimals x.term then
     if let some ty := (← dst.mapM floatPlace?).join then return ← x.eval (some (← temporary ty))
@@ -37,7 +40,7 @@ def inputWords (xs : List Input) : Read (List String) := do
   let mut reads := #[]
   for x in xs do
     if mayWrite x.term then remaining := remaining - 1
-    reads := reads.push (← hold x.term (← x.word) (remaining != 0))
+    reads := reads.push (← hold x.term (← x.wordInput) (remaining != 0))
   consumes reads.toList
   return reads.toList.map (·.saved)
 
@@ -87,7 +90,7 @@ structure Test where
   rhs : String
 
 def Test.nonzero (input : Input) : Read Test :=
-  return ⟨input.term.site, "!=", ⟨.eq, false, true⟩, ← input.word, "0"⟩
+  return ⟨input.term.site, "!=", ⟨.eq, false, true⟩, ← input.wordInput, "0"⟩
 
 abbrev Probe := (String × Bool) × Option Condition.Words
 
@@ -180,7 +183,7 @@ def negation (e : Expr) (arg : Term) : Term :=
   let inspect := fun ctx => arg.inspect (.negate ctx)
   let eval := fun dst => do
     if (← dst.mapM typeOf).join == some "bool" then return ← materialize e.site (inspectCondition e inspect) dst
-    let zero := Test.mk e.site "==" ⟨.eq, false, false⟩ (← arg.toInput.word) "0"
+    let zero := Test.mk e.site "==" ⟨.eq, false, false⟩ (← arg.toInput.wordInput) "0"
     zero.select dst 1 0
   {scalar e eval with inspect}
 
@@ -195,7 +198,7 @@ def conditional (site : Site) (test : Term) (yes no : Input) (dst : Option Strin
   let out ← result dst
   if let (.literal _ a, .literal _ b) := (yes.term, no.term) then
     return ← (← test.test).select (some out) a b
-  alternatives site test.branch (yes.eval (some out)) (no.eval (some out))
+  alternatives site test.branch (yes.readAs (some out)) (no.readAs (some out))
   return out
 
 end Vive.Compiler.Correspondence.Framed

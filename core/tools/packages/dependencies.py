@@ -111,6 +111,8 @@ class Visibility:
             versions = state["versions"]
         scope = self.scopes[pkg.key]
         self.edges[i] = state.get("edges", ())
+        if version := state.get("static_version", state["revision"]):
+            self.owners["static/" + pkg.identity][i] = [pkg.key, version]
         for key, value in state["index"].items():
             if key == "bindings":
                 for name, row in value:
@@ -206,6 +208,7 @@ def import_hints(p):
                 yield "proc/" + word
                 yield "type/" + word
                 yield "lookup/" + word
+                yield "template/" + word
 
 
 def binding_keys(name, types):

@@ -11,7 +11,7 @@ private def payload (arg : Input) (ty : String) : Read String := do
   if let .unary marker (.name src) := arg.term then
     if marker.text == "move" then return ← name src.text
   let out ← temporary ty
-  discard <| arg.eval (some out)
+  discard <| arg.readAs (some out)
   return out
 
 def construct (site : Site) (key : String) (args : List Input)

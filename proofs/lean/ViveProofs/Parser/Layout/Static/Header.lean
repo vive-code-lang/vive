@@ -12,7 +12,7 @@ open Vive.Surface.Frame.Logical.Static (Directive read)
 def Negated (ts : Array Token) (i : Nat) := ts[i+2]!.text == "!"
 def FlagIndex (ts : Array Token) (i : Nat) := i + if Negated ts i then 3 else 2
 
-def Header (codes : Frame.Codes) (path : String) (ts : Array Token) (i : Nat) (kind : Directive) (first : Nat) :=
+def Header (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : Nat) (kind : Directive) (first : Nat) :=
   if ts[i+1]!.text = "if" then
     let p := FlagIndex ts i
     first = p+1 ∧

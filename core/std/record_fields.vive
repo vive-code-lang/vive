@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Visit fields in order. Each call keeps its own refusal edge.
+fragment VisitFields(visit, source, fields)
+  static for vv_field in fields
+    visit(nameof(source.vv_field), source.vv_field)?
+
+# Use this form when external labels differ from the stored names.
+fragment VisitLabels(visit, source, pairs)
+  static for (vv_label, vv_field) in pairs
+    visit(vv_label, source.vv_field)?
+
+fragment CopyFields(target, source, fields)
+  static for vv_field in fields
+    target.vv_field = source.vv_field

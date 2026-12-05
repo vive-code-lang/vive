@@ -23,7 +23,7 @@ private def endpoints (lo hi : Expr) : Read Extent := do
   let first ← word lo
   let stop ← temporary
   let held ← holdBefore lo first hi
-  discard <| value hi (some stop)
+  discard <| valueInto hi stop
   consumes [held]
   return ⟨held.saved, stop, .index⟩
 
@@ -72,7 +72,7 @@ private def Item.deliver (item : Item) (site : Site) (dst index : String) : Read
   | .indexed name read_ =>
     effect site "set" [dst, index]
     let target ← introduce name.text (← typeFor read_)
-    discard <| value read_ (some target)
+    discard <| valueInto read_ target
   | .view op base => effect site (op ++ ".load") [dst, base, index] .propagate
   | .table key _ _ =>
     effect site "set" [dst, index]
@@ -129,7 +129,7 @@ def repeatBody (site : Site) (ending : Repetition) (body : Read Unit) : Read Uni
     | .times words => do
       let count ← liftM (words.read (← syntaxContext) Surface.expression)
       let remaining ← temporary
-      discard <| value count (some remaining)
+      discard <| valueInto count remaining
       effect site "lt" ["0", remaining] (.otherwise done_)
       pure (do
         effect site "sub" [remaining, remaining, "1"]

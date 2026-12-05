@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.380 / contract 393.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `dad52bff3f966b8017f7710993f313d57eb6e663`.
+> **Paired edition 0.1-draft.381 / contract 394.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `dad52bff3f966b8017f7710993f313d57eb6e663`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -194,6 +194,11 @@ A signed decimal operand consists of an optional minus sign followed by one or m
 
 Use `int.set` for assignments, `int.cast` for checked conversion and `int.bits` for conversion modulo the destination width.
 
+A Surface read with a known integer destination can supply an
+`int.cast` if the destination interval contains the source interval.
+This conversion [preserves every legal input](../../proofs/lean/ViveProofs/Arithmetic/Widening.lean).
+Explicit Core operands still match the checked instruction’s types.
+
 #### Packed fields
 
 `lane.OP dst a [b] k` supplies the static field width `k` last. Each unsigned field occupies 8, 16 or 32 bits, from the low end upward. Arithmetic wraps per field unless the operation saturates. Means use exact addition and round down for `avg` and up for `avg_up`. Logical shifts reduce a scalar count modulo the field width. Widening and packing name the narrower width. Reductions include all product bits and wrap at 64 bits. These total word operations have no memory effects. [Operation table](../std/packed-words.md)
@@ -276,6 +281,13 @@ Recursive components undergo ordinary admission after linking. An inference hole
 #### File-authored procedures
 
 An imported [declaration family](../../surface/spec/SPEC.md#expand-declarations-at-compile-time) carries the logical word arithmetic mode at its definition. A directive within the family changes the mode for subsequent declarations in that instance. The importing module then resumes its own mode. A statement fragment inherits the mode of its expanding procedure. These choices determine the checked or wrapping operations in the generated Core body.
+
+A [package template](../design/packages.md#publish-source-templates)
+can accept a literal list of rows. A logical procedure can also name
+a visible product in a static field loop, with an optional zero-based
+field index. Expansion produces ordinary operations in field order
+and keeps the owning procedure’s refusal edges. No runtime type
+description or dispatch table is required. [Field operations](../../surface/SYNTAX.md#visit-and-copy-record-fields)
 
 The file loader supports ordinary Core declarations, complete Surface modules and Surface bodies within a Core declaration. File imports resolve relative to the declaring file. Packages resolve logical module imports through their shared interfaces. Value-oriented Surface bodies use the Lean expression parser and elaborator. Physical frame modules and bodies name places and exits explicitly. Both routes feed located declarations to ordinary Core admission. [Source and Core entry points](../../surface/CORE_INTERFACE.md#boundary-and-entry-paths)
 

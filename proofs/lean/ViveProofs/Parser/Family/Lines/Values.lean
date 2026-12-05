@@ -62,18 +62,46 @@ theorem value (v : Value s w t) (h : Stream s) : Single w := by
     exact qualified q (dotted fields h.advance h.here) (h.advance.span fields.span)
   · rw [←v.2.1]; exact h.here
 
-theorem cells (values : Cells flag s xs t) (h : Stream s) : Written xs := by
+private theorem grouped {P : Reading String}
+    (clean : ∀ {s x t}, P s x t → Stream s → Single x)
+    (step : ∀ {s x t}, P s x t → Span s t ∧ s.pos < t.pos)
+    (left : Single l) (right : Single r) (h : Grouped l r P s v t) (input : Stream s) : Single v := by
+  unfold Grouped at h
+  split at h
+  · split at h
+    · rw [←h.1]; exact left.append right
+    · obtain ⟨xs,_,data,_,rfl,_⟩ := h
+      have items : ∀ {s t ys}, Series P (Probe true ",") s ys t → Stream s → Written ys := by
+        intro s t ys entries input
+        induction entries with
+        | last one _ => simpa [Written] using clean one input
+        | next one more _ ih =>
+          exact List.forall_mem_cons.mpr ⟨clean one input,ih (input.span ((step one).1.trans more.span))⟩
+      exact (left.append ((items data input.advance).join (by decide))).append right
+  · exact value h input
+
+private theorem actual (v : Argument s w t) (h : Stream s) : Single w :=
+  grouped (grouped value Value.span (by decide) (by decide))
+    (fun r => r.span Value.span) (by decide) (by decide) v h
+
+private theorem entries {P : Reading String}
+    (clean : ∀ {s x t}, P s x t → Stream s → Single x)
+    (step : ∀ {s x t}, P s x t → Span s t ∧ s.pos < t.pos)
+    (values : Entries P flag s xs t) (h : Stream s) : Written xs := by
   induction values with
   | nil => simp [Written]
   | cons req v _ ih =>
     have here := h.span req.span
-    exact List.forall_mem_cons.mpr ⟨value v here,ih (here.span v.span.1)⟩
+    exact List.forall_mem_cons.mpr ⟨clean v here,ih (here.span (step v).1)⟩
+
+theorem cells (values : Cells flag s xs t) (h : Stream s) : Written xs :=
+  entries value Value.span values h
 
 theorem arguments (doc : Declared.Document (Declared.UseSpec fs mode) path row n u) : Environment u.bindings := by
   obtain ⟨ts,scan,t,spec,_⟩ := doc
   obtain ⟨xs,_,hs,_,_,_,eq⟩ := spec.2.2.2.2
   rw [eq]
-  exact environment _ (cells hs ((stream scan).span Declared.start_span))
+  exact environment _ (entries actual Argument.progress hs ((stream scan).span Declared.start_span))
 
 end Lines
 

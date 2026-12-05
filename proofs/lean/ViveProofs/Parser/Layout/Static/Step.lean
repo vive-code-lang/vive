@@ -7,7 +7,7 @@ namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Static (walk scope Directive Region Level region)
 
-def resume (codes : Frame.Codes) (path : String) (ts : Array Token) (i : Nat) (levels : List Level)
+def resume (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : Nat) (levels : List Level)
     (acc : Array Token) (first : Nat) (body : Region) : Directive → Except String (Array Token)
   | .condition true => walk codes path ts first (child ts i levels body) acc
   | .condition false => walk codes path ts body.stop (scope ts i levels) acc

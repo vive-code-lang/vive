@@ -13,7 +13,7 @@ open Returned
 open Packages.Loader (Overlay)
 
 def request (spec : PackageInput) (deps : List PackageImage) : SourceRequest :=
-  {spec.request with logicalImports := some (deps.flatMap (·.api))}
+  {spec.request with logicalImports := some (deps.flatMap (·.api)), templateImports := some (deps.flatMap (·.templates))}
 
 def prior (old : Option PackageImage) := ((old.bind (·.admitted)).map (·.product.cache)).getD []
 
@@ -64,6 +64,7 @@ theorem published (known : Saved old) (ok : Returned (Project.check spec deps ol
     cases (given.mp ok).1
     exact .source ⟨deps,old,texts,u,mid,stop,ar,known,run,read,rfl,rfl,rfl⟩
   · obtain ⟨unit,read,ok⟩ := before.mp ok
+    obtain ⟨_,_,ok⟩ := before.mp ok
     cases (given.mp ok).1
     exact .archive ar read rfl rfl
 

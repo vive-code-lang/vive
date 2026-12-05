@@ -571,6 +571,50 @@ int main(void) {
         command('check', tags, cache, error=error)
 
 
+def record_templates(tmp):
+    # The field list is a dependency even when no Columns value survives lowering.
+    api, app, cache = (tmp / name for name in ('schema', 'counter', 'record-cache'))
+    api.mkdir()
+    app.mkdir()
+    rows = api / 'rows.vive'
+    (api / 'vive.toml').write_text('[package]\nname="schema"\nversion="1"\ntemplates=["rows.vive"]\n')
+    rows.write_text('''record Columns<T> first last:T derive copy forget
+fragment CountColumns(total, order)
+  static for (col, position) in order
+    total += position + 1
+''')
+    manifest = app / 'vive.toml'
+    manifest.write_text('''[package]
+name = "counter"
+version = "1"
+[dependencies]
+std = { modules = ["record_fields"] }
+schema = { path = "../schema" }
+[exports]
+observation = "vive_observe"
+''')
+    shutil.copyfile(Path(__file__).with_name('record-client.vive'), app / 'lib.vive')
+
+    def read():
+        return command('run', app, cache, '--entry', 'observation', '--inputs', '104')['result']
+
+    assert read() == 3
+    rows.write_text(rows.read_text().replace('first last', 'first middle last'))
+    assert read() == 6
+    rows.write_text(rows.read_text().replace('position + 1', 'position + 2'))
+    assert read() == 9
+    command('pack', api, cache, '-o', tmp / 'schema.vpkg')
+    manifest.write_text(manifest.read_text().replace('path = "../schema"', 'artifact = "../schema.vpkg"'))
+    library = tmp / 'record-client.so'
+    command('build', app, cache, '-o', library)
+    observe = ctypes.CDLL(str(library)).vive_observe
+    observe.argtypes = [ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64)]
+    observe.restype = ctypes.c_bool
+    result = ctypes.c_uint64(77)
+    assert not observe(99, ctypes.byref(result)) and result.value == 77
+    assert observe(104, ctypes.byref(result)) and result.value == 9
+
+
 def framed_windows(tmp):
     """A window has its own extent. Its lifetime ends on either call exit."""
     source = tmp/'windows.vive'
@@ -653,6 +697,7 @@ def main():
         package_generated_peer(tmp)
         open_edits(tmp)
         package_codes(tmp)
+        record_templates(tmp)
         framed_windows(tmp)
         checked_offsets(tmp)
         p=tmp/'lib'

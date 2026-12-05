@@ -26,6 +26,13 @@ structure RecordShapes where
 def RecordShapes.lookup? (scope : RecordShapes) (name : String) : Option RecordShape :=
   scope.direct[name]? <|> scope.indirect.bind (· name)
 
+/-- Field names and their order are independent of type arguments. -/
+def RecordShapes.product? (scope : RecordShapes) (name : String) : Option (List (String × String)) := do
+  let shape ← scope.lookup? name
+  guard (shape.scalarAlias.isNone && shape.indexed.isNone && shape.alternatives.isEmpty)
+  guard (!(shape.anchored && shape.fields.isEmpty))
+  return shape.fields
+
 def RecordShapes.insert (scope : RecordShapes) (name : String) (value : RecordShape) : RecordShapes :=
   {scope with direct := scope.direct.insert name value}
 
@@ -65,9 +72,26 @@ def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty 
   let .named name _ := t | none
   (shapes.lookup? name).bind (·.scalarAlias)
 
+def RecordShapes.isInteger (shapes : RecordShapes) (ty : String) (wordAllowed := true) :=
+  if ty == "word" then wordAllowed
+  else (Core.IntRep.ofName? ty).isSome || ty.startsWith "range<" ||
+    match (shapes.lookup? ty).bind (·.scalarAlias) with
+    | some .word => wordAllowed
+    | some (.integer _) | some .octet => true
+    | _ => false
+
 def RecordShapes.fixedInteger (shapes : RecordShapes) (ty : String) :=
-  ty != "word" && ((Core.IntRep.ofName? ty).isSome || ty.startsWith "range<" ||
-    (shapes.lookup? ty).any (fun s => s.scalarAlias.any (fun t => t matches .integer _ | .octet)))
+  shapes.isInteger ty false
+
+/-- A destination can accept every value of a different integer type. -/
+def RecordShapes.widens (shapes : RecordShapes) (source target : String) : Bool := Id.run do
+  if source == target then return false
+  let some a := shapes.scalar? source | return false
+  let some b := shapes.scalar? target | return false
+  if a == b then return false
+  let some fromDomain := a.intDomain? | return false
+  let some toDomain := b.intDomain? | return false
+  return toDomain.lo ≤ fromDomain.lo && fromDomain.hi ≤ toDomain.hi
 
 /-- A typed index yields a copied resident. A shared reference inherits
     the indexed representation of its target. -/

@@ -38,7 +38,7 @@ private def physical (site : Site) (ok : Bool) (items : List Output) : Read Unit
       return Publication.mk dst temp true
     | .scalar e =>
       let temp ← temporary
-      let src ← value e (some temp)
+      let src ← valueInto e temp
       return Publication.mk dst src false
   publish site saved
   finish site ok
@@ -54,7 +54,7 @@ private def localPlace (x : Local) : Read Unit := do
     | none, some e => typeFor e
     | _, _ => pure "word"
   let dst ← introduce x.token.text ty
-  if let some e := x.initial then discard <| value e (some dst)
+  if let some e := x.initial then discard <| valueInto e dst
 
 private def write (site : Site) (origin : WrittenStore) : Read Unit := do
   let target := requested origin.target
@@ -63,7 +63,7 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
   match target with
   | .index (.call t #[order]) _ offset =>
     if origin.update.isSome then throw "packed order is not an update place"
-    let endian ← hold order (← word order) (mayWrite offset || mayWrite e)
+    let endian ← hold order (← wordInput order) (mayWrite offset || mayWrite e)
     let (i, v) ← pair offset e
     consumes [endian]
     packed site t.text endian.saved fun base fmt =>
@@ -71,7 +71,7 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
   | .index base at_ offset =>
     let (root, fields) ← address base
     let (i, v) ← if let some op := origin.update then do
-      let i ← holdBefore offset (← word offset) e
+      let i ← holdBefore offset (← wordInput offset) e
       let old := Expr.index base at_ (← savedIndex offset i.saved)
       let v ← word (.binary op old e)
       consumes [i]
@@ -84,7 +84,7 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
   | .field .. =>
     let (root, fields) ← address target
     let rhs := origin.update.map (Expr.binary · target e) |>.getD e
-    discard <| value rhs (some (".".intercalate (root :: fields)))
+    discard <| valueInto rhs (".".intercalate (root :: fields))
   | _ => throw "unsupported assignment target"
 
 private def tuple (names : List Surface.Token) (es : List Expr) : Read Unit := do
@@ -96,7 +96,7 @@ private def tuple (names : List Surface.Token) (es : List Expr) : Read Unit := d
     | some sources => pure sources.val
     | none => (places.zip es).mapM fun (n, e) => do
       let ty := (← typeOf n).getD "word"
-      value e (some (← temporary ty))
+      valueInto e (← temporary ty)
   for (n, src) in names.zip staged do
     let dst ← ensure n.text "word"
     let ty := (← typeOf dst).getD "word"
@@ -108,7 +108,7 @@ private def tuple (names : List Surface.Token) (es : List Expr) : Read Unit := d
 private def chain (names : List Surface.Token) (v : Expr) : Read Unit := do
   let slots ← names.reverse.mapM (fun n => ensure n.text "word")
   let simple := v matches .name _ | .literal .. | .boolean ..
-  let rhs ← if simple then word v else do value v (some (← temporary))
+  let rhs ← if simple then word v else do valueInto v (← temporary)
   for (n, dst) in names.reverse.zip slots do effect n.toSite "set" [dst, rhs]
 
 def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (words : Phrase)
@@ -124,7 +124,7 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
     let declared ← if fresh then pure none else typeOf token.text
     let ty ← match declared with | some t => pure t | none => typeFor e
     let dst ← if fresh then introduce token.text ty else ensure token.text ty
-    discard <| value e (some dst)
+    discard <| valueInto e dst
   | .exit ok xs => physical site ok xs
   | .returnValues ok es => logicalExit site ok es
   | .fields base start items => Framed.fields base start items

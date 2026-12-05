@@ -30,6 +30,8 @@ def assemble(pkg, images, objects, body_names, summaries, target, sources):
     for image in images:
         for field in unit:
             unit[field].extend(image[field])
+    if templates := [t for image in images for t in (image.get("templates") or ())]:
+        unit["templates"] = templates
     logical = {n:api for image in images for n,api in image.get("logical",{}).items()}
     if logical:
         unit["logical"] = logical

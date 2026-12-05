@@ -12,7 +12,7 @@ def Text.capture (project : Vive.Editor.Project) (identity : String) : Result Te
   let image := fun k => project.images.getD k (.error s!"missing image for '{k}'")
   let own ← image identity
   let deps ← spec.dependencies.mapM image
-  let request := {spec.request with logicalImports := some (deps.flatMap (·.api))}
+  let request := {spec.request with logicalImports := some (deps.flatMap (·.api)), templateImports := some (deps.flatMap (·.templates))}
   let mut files := {}
   for path in paths request do
     let some doc := own.docs[identity ++ "/" ++ path]? | throw s!"missing package document '{path}'"

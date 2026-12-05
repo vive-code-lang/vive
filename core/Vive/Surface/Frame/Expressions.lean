@@ -885,6 +885,11 @@ mutual
     emit e.site ["bool-word",dst,result]
     return dst
 
+  /-- Indexing, word intrinsics and truth tests already require a word.
+      A call or arithmetic expression keeps its own result type. -/
+  private partial def wordInput (e : Expr) : Compile String :=
+    word e none (if e matches .name .. | .field .. | .index .. then some "word" else none)
+
   private partial def readPath (e : Expr) (path : IndexedPath) (dest : Option String) : Compile String := do
     let out ← match dest with | some d => pure d | none => freshSlot path.ty
     -- An effectful inner index sees the already-read outer element. Do
@@ -893,9 +898,9 @@ mutual
       if path.steps[0]?.any (·.kind == "view") then
         let place ← resolvePlace (e.site.token "[") path.base
         let root := String.intercalate "." (place.root :: place.fields)
-        accessView e.site root path.ty path.steps (fun _ idx => word idx) false out
+        accessView e.site root path.ty path.steps (fun _ idx => wordInput idx) false out
       else
-        let (place,loans) ← residentPlace e path (word ·)
+        let (place,loans) ← residentPlace e path wordInput
         if place.fields.isEmpty then emit e.site ["dup",out,place.root]
         else emit e.site (["read.place",out,place.root] ++ place.fields)
         for loan in loans do emit e.site ["drop",loan]
@@ -904,7 +909,7 @@ mutual
       if fields.isEmpty then
         let .index base s idx := item | problem (e.site.token "[") "expected indexed place"
         let row ← word base
-        readIndexed s "array" path.ty row (← word idx) out
+        readIndexed s "array" path.ty row (← wordInput idx) out
         emit s ["clear",row]
       else
         let row ← word item
@@ -932,7 +937,7 @@ mutual
     let mut values := #[]
     for arg in args do
       if mayEdit arg then edits := edits - 1
-      values := values.push (← hold arg (← word arg) (edits > 0))
+      values := values.push (← hold arg (← wordInput arg) (edits > 0))
     return values
 
   private partial def materialize (e : Expr) (dest : Option String) : Compile String := do
@@ -941,9 +946,23 @@ mutual
     return dst
 
   private partial def value (e : Expr) (dest : Option String := none) (expected : Option String := none) : Compile String := do
+    -- Only a read into a known integer type can widen. Arithmetic keeps
+    -- its operand domain, and loans and edits retain their original place.
+    if (dest.isSome || expected.isSome) && (e matches .name .. | .field .. | .index ..) then
+      let target := (← dest.mapM placeType).join <|> expected
+      if let some ty := target then
+        let shapes := (← get).shapes
+        if shapes.isInteger ty then
+          let from_ ← match e with
+            | .name n => pure ((← placeType n.text).getD "")
+            | _ => bindingType e
+          if shapes.widens from_ ty then
+            let out ← match dest with | some out => pure out | none => freshSlot ty
+            emit e.site ["int.cast",out,← word e,"?"]
+            return out
     if e matches .field .. | .index .. then
       if let some path ← hostPath? e then
-        let out ← readHost (word ·) path dest
+        let out ← readHost wordInput path dest
         if dest == some out then return out
         return ← assignSlot e.site dest out
     match e with
@@ -964,7 +983,7 @@ mutual
         return dst
       if op.text == "&" then
         if let some path ← borrowedPath? op arg then
-          let (p,_) ← residentPlace arg path (word ·) dest
+          let (p,_) ← residentPlace arg path wordInput dest
           if p.fields.isEmpty then return p.root
           return ← p.borrow op dest
         return ← (← resolvePlace op arg).borrow op dest
@@ -974,7 +993,8 @@ mutual
           if t.isDecimal then return ← decimal t dest true
         if let .literal _ n := arg then
           if (← dest.mapM integerType?).join.isSome then return ← assignSlot op.toSite dest ("-" ++ toString n)
-      let x ← if op.text == "-" && decimalOnly arg then intOperand arg arg dest else word arg
+      let x ← if op.text == "!" then wordInput arg
+        else if op.text == "-" && decimalOnly arg then intOperand arg arg dest else word arg
       match op.text with
       | "!" =>
         let r ← resultPlace dest
@@ -1029,7 +1049,7 @@ mutual
           let place ← resolvePlace (s.token "[") base
           let root ← if place.fields.isEmpty then pure place.root else place.borrow (s.token "[") none
           let out ← match dest with | some d => pure d | none => freshSlot elem
-          readIndexed s kind elem root (← word idx) out (root != place.root)
+          readIndexed s kind elem root (← wordInput idx) out (root != place.root)
           return out
       if let some path ← indexedPath? e then return ← readPath e path dest
       if let .name t := base then
@@ -1037,9 +1057,9 @@ mutual
           if let .bytes pool := kind then
             match pool.get with
             | .error msg => problem t msg
-            | .ok data => return ← byteCell s data (← word idx) dest
+            | .ok data => return ← byteCell s data (← wordInput idx) dest
           let r ← if kind matches .floating _ then freshWord else resultPlace dest
-          let index ← word idx
+          let index ← wordInput idx
           -- An out-of-range lookup preserves the index. Other destinations publish on success.
           if index == r then emit s ["call",t.text,r,"?"]
           else emit s ["call",t.text,index,"=>",r,"?"]
@@ -1052,17 +1072,19 @@ mutual
       match base with
       | .name t =>
         let (root,carrier) ← viewRoot t
-        emit s [carrier ++ ".load",r,root,← word idx,"?"]
+        emit s [carrier ++ ".load",r,root,← wordInput idx,"?"]
       | .field (.name t) format =>
         let (root,carrier) ← viewRoot t
         unless carrier == "bytes" do problem format "packed layouts require a byte view"
         let .ok _ := Core.ByteLayout.parse format.text | problem format "unknown byte layout"
-        emit s ["bytes.read",r,root,← word idx,format.text,"?"]
+        emit s ["bytes.read",r,root,← wordInput idx,format.text,"?"]
       | .call t #[order] =>
         let [name,width] := t.text.splitOn "." | problem t "expected view.layout(endian)"
         let (root,carrier) ← viewRoot {t with text := name}
         unless carrier == "bytes" do problem t "packed layouts require a byte view"
-        let (endian,index) ← pair order idx
+        let (endian,index) ← Observe.group do
+          let endian ← holdBefore order (← wordInput order) idx
+          return (endian,← wordInput idx)
         endianAccess s width endian fun fmt => emit s ["bytes.read",r,root,index,fmt,"?"]
       | _ => problem (s.token "[") "expected a named view"
       return r
@@ -1073,7 +1095,7 @@ mutual
         if let .literal _ first := yes then
           if let .literal _ second := no then
             let truth := fun _ => do
-              let x ← word test
+              let x ← wordInput test
               Observe.choice "!=" x "0" result first second
               pure ("eq",x,"0",true)
             let (op,left,right,reversed) ← match test with
@@ -1106,7 +1128,7 @@ mutual
         if args.size == 1 then return ← literalName t.toSite (← fieldSpelling t args[0]!) dest
         if args.size == 2 then
           let .name book := args[0]! | problem t "nameof expects a code family and its numeric value"
-          return ← codeSpelling t book (← word args[1]!) dest
+          return ← codeSpelling t book (← wordInput args[1]!) dest
         problem t "nameof expects a field or a code family and its numeric value"
       let builtin := ["min","max","clz","ctz","sext","sar","mulhi"].contains t.text ||
         (Core.IR.LaneOp.parse? t.text).isSome
@@ -1173,7 +1195,7 @@ mutual
   private partial def input (e : Expr) (ty : Option String) (expected : Option String := none) : Compile String := do
     if ty == some "word" then return ← word e none expected
     if let some t := ty then
-      if let some path ← sharedSequence? e t (word ·) then return path
+      if let some path ← sharedSequence? e t wordInput then return path
       if (← isFloatType t) && decimalOnly e then
         return ← value e (some (← freshSlot t))
       if (← isFixedInteger t) && !(e matches .name _) then return ← value e (some (← freshSlot t))
@@ -1216,12 +1238,12 @@ mutual
           unless (← get).cursor.logicalFrame && (mode.isEmpty || mode == "edit") do
             problem (site.token "[") "expected a window argument with offset and count"
           discard <| callInputPlace? t callee f a.site arg mode
-          let name ← if let some path ← sharedSequence? root (f.type.getD "") (word ·) then pure path else do
+          let name ← if let some path ← sharedSequence? root (f.type.getD "") wordInput then pure path else do
             let place ← resolvePlace (site.token "[") root
             captureUse place.root (callee.mode f)
             pure (String.intercalate "." (place.root :: place.fields))
           if mayEdit root then saved := {}
-          let (value,next) ← windowActual (word ·) name first count (edits > 0) saved
+          let (value,next) ← windowActual wordInput name first count (edits > 0) saved
           saved := next
           names := names.insert f.name name
           windows := windows.insert f.name value
@@ -1231,7 +1253,7 @@ mutual
         if mode == "edit" then
           if let (.index root _ index,fields) := fieldPath arg then
             discard <| callInputPlace? t callee f a.site root mode
-            residents ← Resident.select residents (word ·) t f root index fields
+            residents ← Resident.select residents wordInput t f root index fields
             names := names.insert f.name f.name
             i := i+1
             continue
@@ -1331,7 +1353,7 @@ mutual
     | .call t args =>
       if t.text == "in bytes" then
         let #[subject,.name literal] := args | problem t "expected a byte literal"
-        return ← byteSet t.toSite (← word subject) literal (some yes) ["else",no]
+        return ← byteSet t.toSite (← wordInput subject) literal (some yes) ["else",no]
       if t.text == "in []" then
         let values ← operands args
         compareMembers t.toSite values[0]! (values.extract 1 values.size) yes
@@ -1341,7 +1363,7 @@ mutual
         discard <| word args[0]! (some x)
         let low ← freshWord
         discard <| word args[1]! (some low)
-        let high ← word args[2]!
+        let high ← wordInput args[2]!
         emit t.toSite ["le",low,x,"else",no]
         return ← emit t.toSite ["lt",x,high,"->",yes,no]
     | .unary t arg =>
@@ -1361,7 +1383,7 @@ mutual
         emit t.toSite [op,x,y,"->",if cmp.reversed then no else yes,if cmp.reversed then yes else no]
         return
     | _ => pure ()
-    let x ← word e
+    let x ← wordInput e
     Observe.condition "!=" x "0" route
     emit e.site ["eq",x,"0","->",no,yes]
 end
@@ -1393,7 +1415,7 @@ def callOperands : Compile (List String) := Observe.group do
     | .place name => actuals := actuals.push name
     | .window root first count =>
       edits := edits - (mayEdit first).toNat - (mayEdit count).toNat
-      let (value,next) ← windowActual (word ·) root first count (edits > 0) saved
+      let (value,next) ← windowActual wordInput root first count (edits > 0) saved
       saved := next
       actuals := actuals.push value
   return actuals.toList
@@ -1456,7 +1478,7 @@ def fieldSequence : Compile Unit := do
         let rhs ← syntaxP Surface.expression
         let (atField, v) ← Observe.group do
           let atField ← if cursor.isSome then holdBefore (.name (e.site.token start)) index rhs else pure index
-          return (atField, ← word rhs)
+          return (atField, ← wordInput rhs)
         emit layout.toSite ["bytes.write",root,atField,layout.text,v,"?"]
         pure atField
       if cursor.isSome then emit layout.toSite ["add",start,used,toString format.bytes]
@@ -1554,7 +1576,7 @@ private def storeIndexed (t : Token) (base : Expr) : Compile Unit := do
       if mayEdit steps[i].index then lastEdit := i
     let mut indices := #[]
     for step in steps do
-      let src ← word step.index
+      let src ← wordInput step.index
       let idx ← if indices.size < lastEdit then hold step.index src true
         else holdBefore step.index src rhs
       indices := indices.push idx
@@ -1607,8 +1629,8 @@ def store (field : Bool) : Compile Unit := do
   expect "]"; discard <| accept "?"
   let (op,rhs) ← assignment endian.isNone
   let (endian,idx,v) ← Observe.group do
-    let endian ← endian.mapM fun order => do hold order (← word order) (mayEdit index || mayEdit rhs)
-    let idx ← holdBefore index (← word index) rhs
+    let endian ← endian.mapM fun order => do hold order (← wordInput order) (mayEdit index || mayEdit rhs)
+    let idx ← holdBefore index (← wordInput index) rhs
     let mut expr := rhs
     if let some o := op then
       let base := layout.map (Expr.field (.name t)) |>.getD (.name t)
@@ -1641,13 +1663,13 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
   if let .call t args := predicate then
     if !negated && t.text == "in bytes" then
       let #[subject,.name literal] := args | problem t "expected a byte literal"
-      return ← byteSet t.toSite (← word subject) literal none refusal
+      return ← byteSet t.toSite (← wordInput subject) literal none refusal
     if !negated && t.text == "in .." then
       -- Bounds can themselves call a procedure that edits a previous operand.
       -- With literal endpoints the subject needs only one evaluation.
       if let .literal low lo := args[1]! then
         if let .literal high hi := args[2]! then
-          let x ← word args[0]!
+          let x ← wordInput args[0]!
           if lo > wordMax then problem (low.token "") "integer does not fit in a word"
           if hi > wordMax then problem (high.token "") "integer does not fit in a word"
           if hi ≤ lo then return ← emit t.toSite (["lt","0","0"] ++ refusal)
@@ -1660,10 +1682,10 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
           compareMembers t.toSite values[0]! (values.extract 1 values.size) target
           return
       else
-        let subject ← snapshot args[0]! (← word args[0]!) ((args.extract 1 args.size).any mayEdit)
+        let subject ← snapshot args[0]! (← wordInput args[0]!) ((args.extract 1 args.size).any mayEdit)
         let matched ← freshLabel
         compareMembers t.toSite subject (← operands (args.extract 1 (args.size-1))) matched
-        emit t.toSite (["eq",subject,← word args.back!] ++ refusal)
+        emit t.toSite (["eq",subject,← wordInput args.back!] ++ refusal)
         return ← mark t.toSite matched
   if let .binary t lhs rhs := predicate then
     if let some cmp := comparison? t.text then
@@ -1689,7 +1711,7 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
         mark t.toSite label; emitFailure t.toSite
       mark t.toSite next
       return
-  let x ← word e
+  let x ← wordInput e
   Observe.test ">" false x "0" none refusal[1]?
   emit e.site (["lt","0",x] ++ refusal)
 

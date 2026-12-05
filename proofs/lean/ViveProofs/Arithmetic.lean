@@ -10,6 +10,7 @@ import ViveProofs.Arithmetic.Floating
 import ViveProofs.Arithmetic.Conversion.Signed
 import ViveProofs.Arithmetic.Conversion.Unsigned
 import ViveProofs.Arithmetic.Word.Execution
+import ViveProofs.Arithmetic.Widening
 
 /-!
 # VC-001 and VC-007 · Numeric operations
@@ -17,6 +18,7 @@ import ViveProofs.Arithmetic.Word.Execution
 `parseRange_iff` characterizes physical representation selection. `meaning`
 specifies the resolved `int.*` instructions on mathematical values.
 `eval_decoded` relates that specification to the executable evaluator.
+`widening_exact` proves that a contextual integer cast preserves each input.
 `reachable_integer` derives operands from typing and carries the slot
 invariant to the selected continuation. `execution_integer_iff` relates
 that step to completed executions of the surrounding program.

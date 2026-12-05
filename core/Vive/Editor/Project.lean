@@ -21,6 +21,7 @@ structure PackageInput where
 structure PackageImage where
   unit : Compiler.Package.Unit
   api : List Json
+  templates : Surface.Package.Templates := []
   admitted : Option Admitted := none
   docs : Std.HashMap String Document := {}
   symbols : Symbols := {}
@@ -146,8 +147,10 @@ def check (spec : PackageInput) (deps : List PackageImage) (old : Option Package
     let unit ← IO.ofExcept (fromJson? archive)
     return {
       unit, api := modules ((archive.getObjVal? "logical").toOption.getD .null)
+      templates := ← IO.ofExcept (fromJson? ((archive.getObjVal? "templates").toOption.getD (.arr #[])))
       symbols := archiveSymbols unit }
-  let r := {spec.request with logicalImports := some (deps.flatMap (·.api))}
+  let r := {spec.request with logicalImports := some (deps.flatMap (·.api)),
+                              templateImports := some (deps.flatMap (·.templates))}
   let previous := ((old.bind (·.admitted)).map (·.product.cache)).getD []
   let a ← Compiler.Package.admitSources r (deps.map (·.unit)) previous (some texts)
   let mut docs := {}
@@ -159,7 +162,7 @@ def check (spec : PackageInput) (deps : List PackageImage) (old : Option Package
     let doc := existing.getD (Document.parse canonical text)
     docs := docs.insert key doc
   return {
-    unit := a.product.image, api := modules a.sources.logical, admitted := some a, docs
+    unit := a.product.image, api := modules a.sources.logical, templates := a.sources.templates, admitted := some a, docs
     symbols := catalog r a docs }
 
 /-- A provider edit rechecks downstream packages. The compiler can reuse

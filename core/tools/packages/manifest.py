@@ -80,6 +80,7 @@ class Package:
     local: list = field(default_factory=list)
     separate: list = field(default_factory=list)
     split_headers: bool = False
+    templates: list = field(default_factory=list)
 
     @property
     def identity(self):
@@ -117,7 +118,8 @@ def resolve(root, requested):
             data = tomllib.loads(path.read_text())
         decl = data["package"]
         modules = data.get("module", [])
-        sources = list(decl.get("sources", [] if modules else ["lib.vive"]))
+        templates = [os.path.normpath(name) for name in decl.get("templates", ())]
+        sources = list(decl.get("sources", [] if modules or templates else ["lib.vive"]))
         providers = dict(data.get("providers", {}))
         for feature in (() if binary else choices):
             if feature not in data.get("features", {}):
@@ -132,7 +134,8 @@ def resolve(root, requested):
                       data.get("bin", {}), data.get("test", {}), decl.get("contract"),
                       **placement,
                       separate=native.get("separate", []),
-                      split_headers=native.get("split_headers", False))
+                      split_headers=native.get("split_headers", False),
+                      templates=templates)
         active.add(path)
         return pkg, iter(sorted(data.get("dependencies", {}).items()))
 
@@ -178,6 +181,10 @@ def resolve(root, requested):
                 raise ValueError(f"unknown standard module {name!r}")
             std.sources.append(name + ".vive")
         std.features = tuple(sorted(standard_modules))
+        std.templates = [f for f in std.templates if f in std.sources]
+    for pkg in ordered:
+        if pkg.templates:
+            pkg.sources = list(dict.fromkeys(pkg.sources + pkg.templates))
     return ordered
 
 

@@ -13,7 +13,7 @@ open Vive.Surface.Frame.Logical.Static (expand walk Level)
 open Lean.Order
 open scoped Vive.Analysis.ResultOrder
 
-private def Prior (codes : Frame.Codes) (path : String) (n : Nat) :=
+private def Prior (codes : Frame.Family.Scope) (path : String) (n : Nat) :=
   ∀ {ts : Array Token}, ts.size < n → EndMarker ts → Result path (expand codes path ts)
 
 private theorem copied (s : Selected codes path ts i (.family f) first body) (term : EndMarker ts)

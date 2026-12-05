@@ -65,7 +65,7 @@ private def test (e : Expr) (fail : String) (direct : Bool) : Read Unit := do
       | _, _ => effect t.toSite op [x, y] (.branch yes fail)
       mark t.toSite yes
       return
-  let x ← word e
+  let x ← wordInput e
   predicate ">" x "0" (.branch none (some fail))
   effect e.site "lt" ["0", x] (.otherwise fail)
 

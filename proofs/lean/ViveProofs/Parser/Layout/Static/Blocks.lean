@@ -38,10 +38,10 @@ theorem Expansion.terminal (h : Expansion codes path ts out) : out.back? = ts.ba
     have marker : out.toList.getLast? = some ts.back! := by rw [eq]; simp
     simpa [Array.back?,Array.back!,getElem!_pos ts (ts.size-1) last,last] using marker
 
-def Instance (codes : Frame.Codes) (path : String) (p : Pattern) (row : Array String) (body : Array Token) :=
+def Instance (codes : Frame.Family.Scope) (path : String) (p : Pattern) (row : Array String) (body : Array Token) :=
   ∃ bound, p.Binds row bound ∧ Expansion codes path (bound.push p.marker) body
 
-def Ordered (codes : Frame.Codes) (path : String) (p : Pattern) (rows : List (Array String)) (xs : List Token) :=
+def Ordered (codes : Frame.Family.Scope) (path : String) (p : Pattern) (rows : List (Array String)) (xs : List Token) :=
   ∃ blocks : List (Array String × Array Token), blocks.map Prod.fst = rows ∧
     xs = blocks.flatMap (fun b => p.block b.2) ∧ ∀ b ∈ blocks, Instance codes path p b.1 b.2
 

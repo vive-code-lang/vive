@@ -19,7 +19,7 @@ private def hostStep (path : Surface.Host.Path) (base : Input) (coordinate : Opt
   | .field site owner field _ => effect site "field" [dst, from_, owner ++ "." ++ field]
   | .index site _ _ =>
     let some pos := coordinate | throw "missing host index"
-    effect site "get" [dst, from_, ← pos.word] .propagate
+    effect site "get" [dst, from_, ← pos.wordInput] .propagate
   | .length site => effect site "len" [dst, from_]
   if directly then return dst
   put base.term.site target dst
@@ -35,7 +35,7 @@ private def cellQuery (step : Subscript) (site : Site) (base : Expr) (pos : Inpu
   let before ← checkpoint pos.term.site
   let state ← get
   let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
-  let index ← pos.word
+  let index ← pos.wordInput
   let ready ← checkpoint pos.term.site
   let published ← publishCell site step row index out borrowed
   if snapshot then effect site "clear" [row]
@@ -112,7 +112,7 @@ private def readPlace (e : Expr) (base : Term) (index : Option Input) (coordinat
   if let some path ← hostPath? e then return ← hostStep path base.toInput index dst
   if let some p ← selected? e then return ← selectedRead e.site p base index coordinates dst
   let some pos := index | projection e dst
-  load e.site base.term pos.word dst
+  load e.site base.term pos.wordInput dst
 
 def sequencePlace (e : Expr) (positions : Array Input) : Read (Option SequencePlace) := do
   let sequence := (← read).calls.viewStorage
@@ -243,7 +243,7 @@ private def positions (rhs : Expr) (remaining : Nat) : (xs : List Input) →
     let state ← get
     let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
     let first ← checkpoint x.term.site
-    let index ← x.word
+    let index ← x.wordInput
     let ready ← checkpoint x.term.site
     let r ← if count > 0 then hold x.term index true else holdBefore x.term index rhs
     let c := Windows.Coordinate.mk x.term scope index r.saved first ready ready
@@ -320,7 +320,7 @@ private def replacement (eval : Expr → Option String → Read String) (site : 
     let indices ← saved.val.reverse.mapM fun (_,c) => savedIndex c.expr c.saved
     let some old := target.path.atIndices indices | throw "missing update coordinates"
     discard <| eval (.binary op old.val.rebuild rhs.term) (some item)
-  else discard <| rhs.eval (some item)
+  else discard <| rhs.readAs (some item)
   let ready ← checkpoint rhs.term.site
   consumes coords
   let first :: tail := p.steps.toList | throw "missing indexed path"

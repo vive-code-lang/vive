@@ -18,7 +18,7 @@ def headerAt (ctx : Context) (r : Row) := ctx.headers[r.number]!
 
 def Body (ctx : Context) (s : State) (r : Row) (source : String) (group : Array Declaration) :=
   let h := headerAt ctx r
-  ∃ exits ts, h.exits s.arithmetic s.qualifier = .ok exits ∧ Layout.Body h ctx.path source (r.number+1) ctx.codes ts ∧
+  ∃ exits ts, h.exits s.arithmetic s.qualifier = .ok exits ∧ Layout.Body h ctx.path source (r.number+1) { codes := ctx.codes, fields? := s.blocks.shapes.product? } ts ∧
     Frame.lower ctx.path ctx.file h.declaration ts (some exits) s.blocks.shapes ctx.calls
       (Layout.groups h s.blocks.framePlaces) s.defaults ctx.tables ctx.codes = .ok group
 
@@ -61,7 +61,7 @@ theorem step_iff (ctx : Context) (loc : File.Authored text row)
 theorem Body.tokens (b : Body ctx s row source group) (indented_ : (headerAt ctx row).expression.isEmpty) :
     ∃ raw ts : Array Vive.Surface.Token,
       Grammar.Lexer.Scan true ctx.path (.atPosition (row.number+1) 1) source.toList (.ok raw.toList) ∧
-      Layout.Prepared ctx.path ctx.codes raw ts ∧ ∃ exits, (headerAt ctx row).exits s.arithmetic s.qualifier = .ok exits ∧
+      Layout.Prepared ctx.path { codes := ctx.codes, fields? := s.blocks.shapes.product? } raw ts ∧ ∃ exits, (headerAt ctx row).exits s.arithmetic s.qualifier = .ok exits ∧
         Frame.lower ctx.path ctx.file (headerAt ctx row).declaration ts (some exits) s.blocks.shapes ctx.calls
           (Layout.groups (headerAt ctx row) s.blocks.framePlaces) s.defaults ctx.tables ctx.codes = .ok group := by
   obtain ⟨exits,ts,decl,⟨raw,input,pre⟩,lower⟩ := b

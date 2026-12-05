@@ -74,7 +74,8 @@ family-names = IDENT, { ",", IDENT } ;
 family-parameters = IDENT | "(", family-names, ")" ;
 family-instance = "instantiate", IDENT, template-arguments ;
 fragment-call = "expand", ( IDENT | family-name ), template-arguments ;
-template-arguments = "(", [ family-constant, { ",", family-constant } ], ")" ;
+template-arguments = "(", [ template-argument, { ",", template-argument } ], ")" ;
+template-argument = family-constant | "[", [ family-row, { ",", family-row } ], "]" ;
 (* Within a literal table, breaks after "[" and before "]" contribute
    NEWLINE. Other breaks between items and their tokens are whitespace.
    A declaration continues when "[" ends its opening physical line. *)

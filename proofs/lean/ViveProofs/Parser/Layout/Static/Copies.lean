@@ -9,17 +9,17 @@ open Vive.Surface
 open Vive.Surface.Frame (rowTemplate bindRow)
 open Vive.Surface.Frame.Logical.Static (expand enclose)
 
-def Earlier (codes : Frame.Codes) (path : String) (n : Nat) :=
+def Earlier (codes : Frame.Family.Scope) (path : String) (n : Nat) :=
   ∀ {ts out : Array Token}, ts.size < n → (expand codes path ts = .ok out ↔ Expansion codes path ts out)
 
-def Pattern.Ready (p : Pattern) (codes : Frame.Codes) (path : String) :=
+def Pattern.Ready (p : Pattern) (codes : Frame.Family.Scope) (path : String) :=
   ∀ {row bound out}, p.Binds row bound →
     (expand codes path (bound.push p.marker) = .ok out ↔ Expansion codes path (bound.push p.marker) out)
 
 theorem Selected.ready (h : Selected codes path ts i (.family f) first body) (prior : Earlier codes path ts.size) :
     (pattern ts i levels f first body).Ready codes path := fun bound => prior (h.smaller bound)
 
-def copy (codes : Frame.Codes) (path : String) (p : Pattern) (out : Array Token) (row : Array String) := do
+def copy (codes : Frame.Family.Scope) (path : String) (p : Pattern) (out : Array Token) (row : Array String) := do
   let bound := bindRow p.names row p.shift (rowTemplate p.source)
   let nested ← expand codes path (bound.push p.marker)
   return enclose out p.anchor nested

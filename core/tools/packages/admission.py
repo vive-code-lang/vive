@@ -74,6 +74,8 @@ def contracts(image, *, published=None):
                                      m["abi"]["resourceFlow"], m["abi"]["grants"]]
     for r in image["records"]:
         index["type/" + r["name"]] = r
+    for name, template in image.get("templates") or ():
+        index["template/" + name] = template
     index["vocabulary"] = vocabulary + image["slices"]
     index["bindings"] = image["methods"]
     for name, module in image.get("logical", {}).items():
@@ -114,6 +116,15 @@ def public_contracts(index, providers):
 
 def native_facts(image):
     return {m["signature"]["name"]: [m["abi"],m["effects"]] for m in image["members"]}
+
+
+def static_inputs(index):
+    """Names and templates that can disappear completely during expansion."""
+    for key, v in index.items():
+        if key.startswith("template/"):
+            yield key, v
+        elif key.startswith("type/") and not (v["isPrivate"] or v["isResource"] or v["cases"]):
+            yield key, [f["name"] for f in v["fields"]]
 
 
 def declaration_versions(index, old, revision):
@@ -172,6 +183,8 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
             return checked, reused, admitted, refreshed, old
         old = store.json("admission", p.key, {})
         inputs = [compiler_id, index_stamp, p.sources, p.providers, [d.key for d in p.dependencies]]
+        if p.templates:
+            inputs.append(p.templates)
         if p.modules:
             inputs.append(p.modules)
         if p.contract:
@@ -205,6 +218,8 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
                 dest = work / f"{idx}.refreshed"
                 compiler("refresh", write(work / f"{idx}.refresh-request", paths), dest)
                 image = json.loads(dest.read_bytes())
+                if templates := images.header(p).get("templates"):
+                    image["templates"] = templates
                 if logical := images.header(p).get("logical"):
                     image["logical"] = logical
                     image["clientSignatures"] = images.header(p).get("clientSignatures", {})
@@ -217,7 +232,7 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
                 prev = work / f"{idx}.previous"
                 if previous:
                     prev.write_bytes(previous)
-                req = dict(identity=p.identity, directory=str(p.path.parent), sources=p.sources, contract=p.contract,
+                req = dict(identity=p.identity, directory=str(p.path.parent), sources=p.sources, templates=p.templates, contract=p.contract,
                            logicalModules=p.modules, providers=sorted(p.providers.items()),
                            previous=str(prev) if previous else None, reuseBodies=True)
                 dest = work / f"{idx}.admitted"
@@ -225,6 +240,7 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
                 def check(full):
                     modules = {k: v for d in deps for k, v in indices[d.key].items() if k.startswith("module/")}
                     req["logicalImports"] = list(modules.values())
+                    req["templateImports"] = [t for d in deps for t in images.header(d).get("templates", ())]
                     req["imports"] = [images.admission_path(d, full=full) for d in deps]
                     compiler("admit", write(work / f"{idx}.request", req), dest)
                     return json.loads(dest.read_bytes())
@@ -249,6 +265,10 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
                         continue
                     edges = dependencies.import_edges(result)
                     uses, observed = dependencies.observations(result, lookup, edges, full)
+                    for dep in deps:
+                        key = "static/" + dep.identity
+                        if version := lookup(key):
+                            uses[key] = version
                     # Builtins and short module names can resolve differently
                     # when another scoped provider supplies a queried spelling.
                     missing = uses.keys() - queries
@@ -263,6 +283,8 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
                         break
                 checked, reused, admitted = result["checked"], result["reused"], [p.identity]
                 image = result["image"]
+                if templates := result["templates"]:
+                    image["templates"] = templates
                 cached_bodies = set(result.get("cachedBodies", ()))
                 if result["logical"]:
                     image["logical"] = result["logical"]
@@ -284,8 +306,11 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
             versions = {n: revision if n in changed_procs or old_summaries.get(n) != v else old_versions[n]
                         for n, v in summaries.items()}
             layout_version, structure_version = declaration_versions(index, old, revision)
+            static_version = old.get("static_version", 0)
+            if layout_version == revision and dict(static_inputs(index)) != dict(static_inputs(old.get("index", {}))):
+                static_version = revision
             opened = {n: revision if n in changed_procs else opened.get(n, revision) for n in admission_bodies(image)}
-            updated = dict(opened=opened, inputs=inputs, files=files, index=index,
+            updated = dict(opened=opened, inputs=inputs, files=files, index=index, static_version=static_version,
                          structure_version=structure_version, layout_version=layout_version,
                          versions=versions, summaries=summaries,
                          uses=uses, native_uses=observed, edges=edges, revision=revision)

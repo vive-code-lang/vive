@@ -30,7 +30,10 @@ def FramedText.ofFile (src : String) (prepared : Source.FrameSource)
   ⟨(prepared.expansion.map (·.source)).getD src, prepared.headers, {scope with types},
     tables.insertMany prepared.privateTables.toList,owner?,prepared.expansion⟩
 
+abbrev Templates := List (String × Frame.DeclarationFamily)
+
 structure Prepared where
+  templates : Templates := []
   direct : Std.HashMap String FramedText := {}
   lexical : Std.HashMap String Source.FrameInterface := {}
   index? : Option SourceIndex := none

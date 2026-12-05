@@ -7,7 +7,7 @@ import ViveProofs.Parser.Family.Table
 namespace ViveProofs.Parser.Family
 open Vive.Surface
 
-def Header (scope : Option Frame.Codes) (s : Cursor) (f : Frame.Family) (t : Cursor) :=
+def Header (scope : Option Frame.Family.Scope) (s : Cursor) (f : Frame.Family) (t : Cursor) :=
   (token s).text = "static" ∧ (token (advance s)).text = "for" ∧
     ∃ tuple u v, Probe true "(" (advance (advance s)) tuple u ∧
       Parameters tuple u f.names.toList v ∧ (token v).text = "in" ∧

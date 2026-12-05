@@ -116,26 +116,26 @@ def Members.decision (token : Expr) (site : Site) (subject : Input) (members : M
   let (yes, no) := successors ctx
   match members with
   | .words ws =>
-    let x ← subject.word
+    let x ← subject.wordInput
     query token x (.words true) yes no
     equalAny site x ws yes
     goto site no
   | .bounds low high =>
     let x ← temporary
-    discard <| subject.eval (some x)
+    discard <| subject.readAs (some x)
     let lo ← temporary
-    discard <| low.eval (some lo)
-    let hi ← high.word
+    discard <| low.readAs (some lo)
+    let hi ← high.wordInput
     query token x (.bounds lo hi) yes no
     effect site "le" [lo, x] (.otherwise no)
     effect site "lt" [x, hi] (.branch yes no)
-  | .bytes data => Framed.bytes token site (← subject.word) data (some yes) no
+  | .bytes data => Framed.bytes token site (← subject.wordInput) data (some yes) no
 
 def Members.guard? (token : Expr) (site : Site) (subject : Input) (members : Members) (fail : String) (negated : Bool) :
     Read Bool := do
   if let .words ws := members then
     let some last := ws.getLast? | return false
-    let x ← subject.word
+    let x ← subject.wordInput
     let next ← label
     if negated then
       query token x (.words false) fail next
@@ -149,11 +149,11 @@ def Members.guard? (token : Expr) (site : Site) (subject : Input) (members : Mem
   if negated then return false
   match members with
   | .bytes data =>
-    Framed.bytes token site (← subject.word) data none fail
+    Framed.bytes token site (← subject.wordInput) data none fail
     return true
   | .bounds low high =>
     let (.literal _ lo, .literal _ hi) := (low.term, high.term) | return false
-    let x ← subject.word
+    let x ← subject.wordInput
     let next ← label
     query token x .constants next fail
     match interval lo hi with

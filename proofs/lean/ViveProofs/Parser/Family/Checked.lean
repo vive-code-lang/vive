@@ -58,7 +58,7 @@ private theorem head_end (kind) : Ends (Frame.DeclarationFamily.header kind) := 
 
 private theorem use_end (fs kind) : Ends (Frame.DeclarationFamily.call fs kind) := by
   intro base term
-  have values (n) := cells_end n #[] term
+  have values (n) := cells_end argument_end n #[] term
   unfold Frame.DeclarationFamily.call
   apply Total.After.bind _ _ (Total.After.expect _)
   intro _

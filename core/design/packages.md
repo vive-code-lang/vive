@@ -142,6 +142,27 @@ read(view input:Bytes, index:Word) -> Read
 
 An immediate Surface `match` follows the two Core successors. Storing the result keeps its tag and payload. A Surface implementation must establish that only the declared constructors can escape. A Core implementation promising a Boolean or numeric domain must establish its range. Reference and host exports check raw inputs at the boundary. Rejected inputs leave writable views and output pointers untouched. A checked subview borrows the original backing storage across a call and releases the borrow on either exit. See the [Surface rules](../../surface/spec/SPEC.md), [Core rules](../spec/SPEC.md) and [independent boundary cases](../tests/integration/packages/mixed_oracle.py).
 
+### Publish source templates
+
+List files under `templates` in the package manifest to make their named
+families and fragments available in dependent packages. This also adds
+the files to the source roots. A template-only library can omit `sources`.
+
+```toml
+[package]
+name = "schema"
+version = "1"
+templates = ["rows.vive"]
+```
+
+Consumers use the declared name in `instantiate` or `expand`. A compiled
+archive carries the selected definitions, including their source locations.
+A statement fragment uses the caller’s names, arithmetic and refusal path.
+The consumer checks the resulting operations and grants. Template edits
+and changes to the order or names of public fields invalidate admission
+even when expansion leaves no runtime reference to the provider.
+[Standard field templates](../../surface/SYNTAX.md#visit-and-copy-record-fields)
+
 ### Share a private helper across modules
 
 Put a declaration family in `arithmetic.vive`.
@@ -159,7 +180,7 @@ instantiate Sum(add)
 fn run x y:f32 -> z:f32 = add(x, y)?
 ```
 
-List each consumer in its module's `core` sources. The file import brings in the family without a separate manifest entry. A named module import exposes public declarations and cannot supply a family to `instantiate`. Each private instance belongs to its consumer, so the C compiler can inline the helper within that compilation unit.
+List each consumer in its module's `core` sources. The file import brings in the family without a separate manifest entry. A named module import alone exposes public declarations. Use `templates` to publish a family across packages. Each private instance belongs to its consumer, so the C compiler can inline the helper within that compilation unit.
 
 A declaration loop can instantiate a family for each row. This example declares `offset_left_1`, `offset_left_2`, `offset_right_1` and `offset_right_2`.
 

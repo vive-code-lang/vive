@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Named
 import ViveProofs.Parser.Family.Header
 import ViveProofs.Parser.Total.Loops
 
@@ -67,16 +68,30 @@ private theorem value : Ends Frame.Family.value := by
   intro t
   cases Vive.Core.ByteLiterals.decode t.text <;> resolve Total.After.referenceFields, label
 
-theorem cells_end (n : Nat) (out : Array String) : Ends (Frame.Family.cells n out) := by
+private theorem grouped (left right) (entry : Ends item) :
+    Ends (Frame.DeclarationFamily.grouped left right item) := by
   intro base term
-  have one := value term
+  have scalar := value term
+  have comma : Continues (accept ",") := by
+    intro s t h
+    simpa using h
+  have seq := series entry (fun _ => Total.After.accept ",") comma term
+  unfold Frame.DeclarationFamily.grouped
+  resolve seq, scalar, Total.After.expect
+
+theorem argument_end : Ends Frame.DeclarationFamily.argument :=
+  grouped "[" "]" (grouped "(" ")" value)
+
+theorem cells_end (entry : Ends parser) (n : Nat) (out : Array String) : Ends (Frame.Family.cells parser n out) := by
+  intro base term
+  have one := entry term
   induction n generalizing out with
   | zero => rw [Frame.Family.cells]; exact Total.After.pure _
   | succ _ ih => rw [Frame.Family.cells]; resolve Total.After.expect
 
 private theorem row (tuple) (arity) : Ends (Frame.Family.row tuple arity) := by
   intro base term
-  have items := cells_end arity #[] term
+  have items := cells_end value arity #[] term
   unfold Frame.Family.row
   resolve Total.After.expect
 
@@ -114,10 +129,7 @@ private theorem table (scope) (tuple) (arity) : Ends (Frame.Family.table scope t
     · resolve Total.After.expect
     · apply Total.After.bind _ _ Total.After.identifier
       intro n
-      cases codes.group? n.text with
-      | none => resolve Total.After.expect
-      | some rows =>
-        cases hit : Frame.CodeColumns.bindings codes rows arity <;> simp only [hit] <;> resolve Total.After.expect
+      cases codes.rows n.text tuple arity <;> resolve Total.After.expect
 
 theorem ends (scope) : Ends (Frame.familyHeader scope) := by
   intro base term

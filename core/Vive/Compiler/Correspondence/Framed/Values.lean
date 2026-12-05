@@ -28,7 +28,7 @@ private def application (token : Token) (args : List Input) (expected dst : Opti
     | [arg] => return ← fieldName token.toSite arg.term dst
     | [family,tag] =>
       let .name book := family.term | throw "expected a code family"
-      return ← codeName token.toSite book.text (← tag.word) dst
+      return ← codeName token.toSite book.text (← tag.wordInput) dst
     | _ => throw "expected a field or a code family and its value"
   if (← fixed target) && !ctx.calls.contains target then
     let [arg] := args | throw "expected one integer conversion input"
@@ -113,7 +113,10 @@ private def readPacked (site : Site) (path : String) (args : List Input) (index 
     (dst : Option String) : Read String := do
   let [order] := args | throw "expected one packed order"
   let out ← result dst
-  let (endian, i) ← order.pair index
+  let held ← holdBefore order.term (← order.wordInput) index.term
+  let i ← index.wordInput
+  consumes [held]
+  let endian := held.saved
   packed site path endian fun base fmt =>
     effect site "bytes.read" [out, base, i, fmt] .propagate
   return out
@@ -142,14 +145,14 @@ def term (e : Expr) : Term :=
       if let some src ← sequencePlace base root.coordinates then return src
       let (place,keys) ← address base
       return ⟨".".intercalate (place::keys),[]⟩
-    let window : WindowRead := ⟨base,parent,i,(term i).toInput.word,n,(term n).toInput.word⟩
+    let window : WindowRead := ⟨base,parent,i,(term i).toInput.wordInput,n,(term n).toInput.wordInput⟩
     {scalar e (fun _ => throw "expected a window argument") with window? := some window}
   | .unary t arg =>
     let input := term arg
     let v := unary e t input
     if t.text == "edit" then
       {v with window? := input.window?, sequence? := some (sequencePlace arg input.coordinates),
-              coordinate? := input.coordinates[0]?.map Input.word}
+              coordinate? := input.coordinates[0]?.map Input.wordInput}
     else v
   | .binary t lhs rhs => binary e t (term lhs) (term rhs)
   | .call t args => invokeTerm e t (args.map term).toList
@@ -157,6 +160,10 @@ def term (e : Expr) : Term :=
 termination_by sizeOf e
 
 def value (e : Expr) (dst : Option String := none) := (term e).eval dst
+
+def valueInto (e : Expr) (dst : String) := (term e).toInput.readAs (some dst)
+
+def wordInput (e : Expr) := (term e).toInput.wordInput
 
 def word (e : Expr) := (term e).toInput.word
 

@@ -1,9 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CodeColumns
 
-/-! A static family binds one symbol or a tuple. Literal rows
-    contribute one value per parameter. A named code family
-    contributes its member names and optionally their attributes in source order. -/
+/-! A static loop binds names or tuples from literals and visible declarations. -/
 namespace Vive.Surface.Frame
 open scoped Pass.Recursion
 
@@ -12,6 +10,27 @@ structure Family where
   rows : Array (Array String)
 
 namespace Family
+
+/-- Declaration templates can see codes. A procedure can also enumerate
+    fields once its record declarations have been resolved. -/
+structure Scope where
+  codes : Codes := {}
+  fields? : String → Option (List (String × String)) := fun _ => none
+
+def fieldRows (fields : List (String × String)) (indexed : Bool) : Array (Array String) :=
+  fields.toArray.mapIdx fun i (field, _) => if indexed then #[field, toString i] else #[field]
+
+def Scope.rows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
+    Except String (Array (Array String)) :=
+  match s.codes.group? name with
+  | some group =>
+    if tuple then CodeColumns.bindings s.codes group arity
+    else .ok (group.members.map fun (member, _) => #[member])
+  | none => match s.fields? name with
+    | none => .error s!"unknown code family or record '{name}'"
+    | some fields =>
+      if tuple && arity != 2 then .error "expected a field name or (field, index)"
+      else .ok (fieldRows fields tuple)
 
 /-- An indexed place is substituted as written. Each use resolves the
     index in its own expression context. -/
@@ -59,15 +78,15 @@ def parameters (tuple : Bool) : Parse (Array String) := do
   unless Vive.allDistinct names.toList do syntaxError (← peek) "duplicate family parameter"
   return names
 
-def cells : Nat → Array String → Parse (Array String)
+def cells (read : Parse String) : Nat → Array String → Parse (Array String)
   | 0, out => pure out
   | n+1, out => do
     unless out.isEmpty do expect ","
-    cells n (out.push (← value))
+    cells read n (out.push (← read))
 
 def row (tuple : Bool) (arity : Nat) : Parse (Array String) := do
   if tuple then expect "("
-  let out ← cells arity #[]
+  let out ← cells value arity #[]
   if tuple then expect ")"
   return out
 
@@ -86,22 +105,18 @@ def literal (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
   let first ← peek
   series (row tuple arity) (separator (first.line > opening.line))
 
-def table (scope : Option Codes) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
-  if let some codes := scope then
+def table (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
+  if let some s := scope then
     unless (← peek).text == "[" do
       let group ← identifier
-      let some rows := codes.group? group.text
-        | syntaxError group s!"unknown code family '{group.text}'"
-      if tuple then
-        match CodeColumns.bindings codes rows arity with
-        | .ok entries => return entries
-        | .error msg => syntaxError group msg
-      return rows.members.map fun (name,_) => #[name]
+      match s.rows group.text tuple arity with
+      | .ok rows => return rows
+      | .error msg => syntaxError group msg
   literal tuple arity
 
 end Family
 
-def familyHeader (scope : Option Codes) : Parse Family := do
+def familyHeader (scope : Option Family.Scope) : Parse Family := do
   expect "static"
   expect "for"
   let tuple ← accept "("

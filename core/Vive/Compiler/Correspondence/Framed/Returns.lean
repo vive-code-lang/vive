@@ -25,7 +25,7 @@ private def inspect (dst : String) (e : Expr) (later : Bool) : Read Held := do
   let storage ← if slot.direct then pure dst else temporary slot.ty
   let from_ ← if ty == "word" then Tuple.simple e else pure none
   let inspected ← from_.mapM fun p => do return (p, ← checkpoint e.site)
-  let saved ← value e (some storage)
+  let saved ← valueInto e storage
   if let some (p, at_) := inspected then return ⟨dst, p, saved, at_⟩
   return ⟨dst, saved, saved, ← checkpoint e.site⟩
 
@@ -50,7 +50,7 @@ private def Held.publish (site : Site) (x : Held) : Read ReturnedPlace := do
 private def destination (dst : String) (e : Expr) : Read String := do
   if let .name token := e then
     if (← name token.text) == dst then return dst
-  value e (some dst)
+  valueInto e dst
 
 private def single (scope : ExitScope) (dst : String) (e : Expr) : Read ReturnedPlace := do
   let source := scope.origin e dst

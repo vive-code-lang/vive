@@ -30,7 +30,7 @@ def select (codes : Codes) (path : String) (row : ExpandedRow) (env : Substituti
   let template := rowTemplate (← lexFrame path row.text row.origin.number)
   let tokens := template.map fun t =>
     if t.text.contains '{' then {t with text := Substitution.text t.text env} else t
-  return (← Pass.finish (familyHeader (some codes) <* expect "<eof>") {path,tokens}).1
+  return (← Pass.finish (familyHeader (some { codes }) <* expect "<eof>") {path,tokens}).1
 
 def indent (row : ExpandedRow) := FamilyBody.padding row.text
 

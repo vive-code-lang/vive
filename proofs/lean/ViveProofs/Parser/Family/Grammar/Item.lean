@@ -10,7 +10,6 @@ open Grammar.Rule (ref literal optional many)
 local infixr:60 " ⋅ " => Rule.seq
 namespace Form
 
-abbrev item := ref "family-row"
 def bracket := literal "[" ⋅ optional (ref "family-lines") ⋅ literal "]"
 def staticHead := literal "static" ⋅ literal "for" ⋅ ref "family-parameters" ⋅ literal "in" ⋅ ref "family-rows"
 
@@ -20,7 +19,7 @@ def interior := ref "family-lines" ⋅ optional (literal ",") ⋅ gap
 def multiline := literal "[" ⋅ gap ⋅ optional interior ⋅ literal "]"
 
 def staticShapes : Rules := [
-  ("family-row",cell), ("family-row",paren (sequence cell)), ("family-lines",sequence item),
+  ("family-lines",sequence item),
   ("family-rows",bracket), ("family-rows",multiline), ("static-header",staticHead)]
 
 structure StaticSchema (g : Rules) : Prop extends Schema g where
@@ -46,14 +45,14 @@ theorem tableRow (valid : StaticSchema g) (raw : Input s) (h : Row tuple n s xs 
   | false =>
     cases a; cases b
     obtain ⟨_,v⟩ := singleton cells (size.trans (single rfl))
-    exact (value valid.toSchema raw v).grant (valid.rules _ _ (by simp [staticShapes]))
+    exact (value valid.toSchema raw v).grant (valid.forms _ _ (by simp [named]))
   | true =>
     obtain ⟨left,rfl⟩ := a
     obtain ⟨right,rfl⟩ := b
     have length : 0 < xs.toList.length := by simpa [size]
     have core := filled valid.toSchema raw.advance cells (List.length_pos_iff.mp length)
     exact ((Syntax.literal left).seq (core.seq (Syntax.literal right))).grant
-      (valid.rules _ (paren (sequence cell)) (by simp [staticShapes]))
+      (valid.forms _ (paren (sequence cell)) (by simp [named]))
 
 end Form
 

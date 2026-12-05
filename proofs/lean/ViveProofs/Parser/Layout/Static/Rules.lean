@@ -16,7 +16,7 @@ def HasStatic (ts : Array Token) := ∃ t ∈ ts.toList, t.text = "static"
 def At (ts : Array Token) (i : Nat) :=
   ts[i]!.text = "static" ∧ (ts[i+1]!.text = "for" ∨ ts[i+1]!.text = "if")
 
-structure Selected (codes : Frame.Codes) (path : String) (ts : Array Token) (i : Nat)
+structure Selected (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : Nat)
     (kind : Directive) (first : Nat) (body : Region) : Prop where
   live : i+1 < ts.size
   directive : At ts i
@@ -63,11 +63,11 @@ theorem Selected.smaller (s : Selected codes path ts i (.family f) first body)
 
 mutual
 
-inductive Expansion (codes : Frame.Codes) (path : String) : Array Token → Array Token → Prop
+inductive Expansion (codes : Frame.Family.Scope) (path : String) : Array Token → Array Token → Prop
   | raw (quiet : ¬HasStatic ts) : Expansion codes path ts ts
   | run (present : HasStatic ts) (walk : Walk codes path ts 0 [] out.toList) : Expansion codes path ts out
 
-inductive Walk (codes : Frame.Codes) (path : String) : Array Token → Nat → List Level → List Token → Prop
+inductive Walk (codes : Frame.Family.Scope) (path : String) : Array Token → Nat → List Level → List Token → Prop
   | done (last : ts.size ≤ i+1) : Walk codes path ts i levels [ts.back!]
   | plain (live : i+1 < ts.size) (ordinary : ¬At ts i)
       (tail : Walk codes path ts (i+1) (scope ts i levels) xs) :
@@ -83,7 +83,7 @@ inductive Walk (codes : Frame.Codes) (path : String) : Array Token → Nat → L
       (tail : Walk codes path ts body.stop (scope ts i levels) xs) :
       Walk codes path ts i levels (chunks ++ xs)
 
-inductive Copies (codes : Frame.Codes) (path : String) : Pattern → List (Array String) → List Token → Prop
+inductive Copies (codes : Frame.Family.Scope) (path : String) : Pattern → List (Array String) → List Token → Prop
   | nil : Copies codes path p [] []
   | cons (bind : p.Binds row bound) (nested : Expansion codes path (bound.push p.marker) body)
       (more : Copies codes path p rest tail) :

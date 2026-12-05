@@ -6,11 +6,16 @@ import Vive.Surface.Package.Sources
 
 namespace Vive.Compiler.Package
 open Lean Core
+open Surface.Package (Templates)
+
+deriving instance ToJson, FromJson for Surface.Frame.DeclarationFamily
 
 structure SourceRequest where
   identity : String
   directory : String
   sources : List String
+  templates : Option (List String) := none
+  templateImports : Option Templates := none
   logicalModules : Option (List Surface.Package.ModuleSpec) := none
   logicalImports : Option (List Json) := none
   providers : List (String × String) := []
@@ -56,6 +61,7 @@ private structure PhysicalSources where
   paths : List String
   direct : Std.HashMap String Surface.Package.FramedText
   lexical : Std.HashMap String Source.FrameInterface
+  templates : Templates
 
 private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.HashMap String String))
     (root : System.FilePath) (choices : Source.Implementations) (dependencies : Surface.Frame.Callables)
@@ -86,8 +92,9 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
           tables := tables.insert column kind
   let imported := shapes.direct
   let captured ← Source.captureRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices prepared.frames
+  let templates := Std.HashMap.ofList (← IO.ofExcept (unionBy (r.templateImports.getD []) Prod.fst))
   let files ← IO.ofExcept (captured.bindFrameImports none dependencies symbol
-    (fun path => (logical[path]?).elim {} (·.2.typeNames)) codes)
+    (fun path => (logical[path]?).elim {} (·.2.typeNames)) codes templates)
   for (_,p) in prepared.frames do
     for d in p.unit.declarations do shapes ← IO.ofExcept (Source.FrameInterface.importShape shapes d)
   let mut associated := files.publicCalls.associated
@@ -115,12 +122,18 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
   let mut direct := prepared.direct
   let mut lexical := prepared.lexical
   let mut compiled := prepared.compiled
+  let mut published : Templates := []
+  let mut wanted := Std.HashSet.ofList (r.templates.getD [])
   let locate := fun path (d : Source.Declaration) =>
     let site := fun (l : Source.Line) => {l with file := path}
     {d with header := site d.header,body := d.body.map site}
   for (path,src) in files.texts do
     unless path.startsWith dir do
       throw (IO.userError s!"{path}: source lies outside package '{r.identity}'; declare the dependency in vive.toml")
+    if !wanted.isEmpty && wanted.contains (path.drop dir.length) then
+      let definitions ← IO.ofExcept (Surface.Frame.declarationFamilies (origin path) src)
+      published := definitions.toList ++ published
+      wanted := wanted.erase (path.drop dir.length)
     let m ← IO.ofExcept (files.moduleAt path src (some (origin path)))
     let m := {m with dependencies := (files.dependencies.getD path []).map origin}
     if let some (_,ctx) := logical[path]? then
@@ -154,7 +167,9 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
     unless seen.contains p do
       seen := seen.insert p
       distinct := distinct.push p
-  return ⟨modules.toList,distinct.toList,direct,lexical⟩
+  unless wanted.isEmpty do
+    throw (IO.userError s!"template file '{wanted.toList.head!}' is not a source of '{r.identity}'")
+  return ⟨modules.toList,distinct.toList,direct,lexical,← IO.ofExcept (unionBy published Prod.fst)⟩
 
 def SourceRequest.logicalFiles (r : SourceRequest) :=
   (r.logicalModules.getD []).flatMap fun spec => spec.interface.toList ++ spec.core.getD [] ++ spec.surface.getD []
@@ -188,7 +203,7 @@ private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option
       else pure none
       IO.ofExcept (Surface.Package.prepare inputs provider overlay.isSome dependencies)
   let files ← loadPhysical r deps overlay root choices dependencies prepared
-  return (files.modules,files.paths,{prepared with direct := files.direct,lexical := files.lexical})
+  return (files.modules,files.paths,{prepared with direct := files.direct,lexical := files.lexical, templates := files.templates})
 
 structure Admitted where
   product : Product

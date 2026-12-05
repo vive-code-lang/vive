@@ -356,9 +356,10 @@ def Files.availableFamilies (files : Files) : Except String FamilyMap :=
       return available.insert file (← Surface.Frame.declarationFamilies file src)
     else return available
 
-def Files.importedFamilies (files : Files) (available : FamilyMap) (file : String) :
+def Files.importedFamilies (files : Files) (available : FamilyMap) (file : String)
+    (external : Surface.Frame.DeclarationFamilies := {}) :
     Surface.Frame.DeclarationFamilies :=
-  (files.dependencies.getD file []).foldl (init := {}) fun families dep =>
+  (files.dependencies.getD file []).foldl (init := external) fun families dep =>
     match available[dep]? with
     | none => families
     | some defs => families.union defs
@@ -452,10 +453,11 @@ def Files.declarationCodes (files : Files) (external : Surface.Frame.Codes) (fil
 abbrev ExpandedTexts := List ((String × String) × Thunk (Except String (Option Surface.Frame.Expansion)))
 
 /-- Share each physical input's expansion between the dimension and header passes. -/
-def Files.expansions (files : Files) (available : FamilyMap) (external : Surface.Frame.Codes := {}) : ExpandedTexts :=
+def Files.expansions (files : Files) (available : FamilyMap) (external : Surface.Frame.Codes := {})
+    (templates : Surface.Frame.DeclarationFamilies := {}) : ExpandedTexts :=
   let index := Thunk.mk fun _ => files.declarationIndex
   files.texts.map fun (file,src) =>
-    ((file,src), Thunk.mk fun _ => expandFrame (some file) src (files.importedFamilies available file)
+    ((file,src), Thunk.mk fun _ => expandFrame (some file) src (files.importedFamilies available file templates)
       (files.declarationCodes external file index))
 
 /-- Index only the code families named as dimensions. Ordinary signatures
@@ -497,7 +499,8 @@ def Files.dimensions (files : Files) (sources : ExpandedTexts)
     A package can additionally supply explicit implementation bindings. -/
 def Files.bindFrameImports (files : Files) (focus : Option String := none)
     (seed : Surface.Frame.Callables := {}) (symbol : String → String → String := fun _ n => n)
-    (types : String → Surface.Frame.TypeNames := fun _ => {}) (codes : Surface.Frame.Codes := {}) :
+    (types : String → Surface.Frame.TypeNames := fun _ => {}) (codes : Surface.Frame.Codes := {})
+    (templates : Surface.Frame.DeclarationFamilies := {}) :
     Except String Files := do
   let files ← files.bindFileNames
   let includeValues := files.texts.length > 1 || !seed.own.isEmpty
@@ -505,7 +508,7 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     if includeValues || focus == some file || files.frames.contains file || needsFrameImports src includeValues then some file else none
   if callers.isEmpty then return files
   let available ← files.availableFamilies
-  let sources := files.expansions available codes
+  let sources := files.expansions available codes templates
   let dimensions := files.dimensions sources codes
   let mut publicCalls := ({} : Surface.Frame.Callables).publish seed
   let mut preparedFrames := {}

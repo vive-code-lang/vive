@@ -36,13 +36,28 @@ structure Use where
   family : DeclarationFamily
   bindings : Substitution.Bindings
 
+/-- Read a literal table as one template argument. The static loop
+    consuming it checks the shape of the rows against its binders. -/
+def grouped (left right : String) (item : Parse String) : Parse String := do
+  if ← accept left then
+    if left == "[" && (← peek).text == right then
+      expect right
+      return left ++ right
+    let xs ← Family.series item (accept ",")
+    expect right
+    return left ++ String.intercalate "," xs.toList ++ right
+  Family.value
+
+def argument : Parse String :=
+  grouped "[" "]" (grouped "(" ")" Family.value)
+
 def call (families : DeclarationFamilies) (statements : Bool) : Parse Use := do
   expect (if statements then "expand" else "instantiate")
   let name ← identifier
   let some family := families[name.text]? | syntaxError name s!"unknown declaration family '{name.text}'"
   if family.statements != statements then syntaxError name "template used in the wrong context"
   expect "("
-  let values ← Family.cells family.parameters.size #[]
+  let values ← Family.cells argument family.parameters.size #[]
   expect ")"
   return ⟨name.text,family,Substitution.environment family.parameters values⟩
 

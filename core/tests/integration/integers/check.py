@@ -36,6 +36,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         exercise(root, 'truncate', [u64], u64, [(2**64 - 1, 2**32 - 1)])
+        exercise(root, 'lookup', [u8, u16], u64, [(2, 256, 90), (3, 1, None), (0, 0, None)])
         exercise(root, 'difference', [i16, i16], i16, [(8, 11, -3), (8, 6, -1), (-32768, 1, None)])
         update = exercise(root, 'update', [i8, i8], i32, [(34, -40, -6), (100, 1, None)])
         result = i32(73)
@@ -72,6 +73,7 @@ def main():
         for text in ['proc bad in x?:range<-,1> ok x err -\n  int.set x 0\n  return ok\nend',
                      'proc bad in x?:i16 ok x err -\n  int.set x -\n  return ok\nend',
                      'type Bad = range<0,256,u8>', 'fn bad(x:i16) -> y:i8 = x',
+                     'fn bad(x:i16) -> y:word = x', 'fn bad(x:u8) -> y:i8 = x',
                      'fn bad() -> y:i8 = 128', 'fn bad(x:range<0,9>) -> y:range<0,9> = x +% 1']:
             example.write_text(text + '\n')
             check = subprocess.run([VIVE, 'check', example], capture_output=True)

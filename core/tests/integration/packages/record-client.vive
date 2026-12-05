@@ -1,0 +1,16 @@
+places: word
+type Metric = word
+record Bounds low:u8 high:u16 derive copy forget
+
+fn emit(label:bytes, value:Metric)
+  guard value == label[0]
+
+fn observation(sample) -> count
+  input := Bounds(108, u16(sample))
+  row := Bounds(0, 0)
+  expand CopyFields(row, input, Bounds)
+  expand VisitFields(emit, row, [high, low])
+  expand VisitLabels(emit, row, [("header", high)])
+  size := 0
+  expand CountColumns(size, Columns)
+  return size

@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.380 / contract 393.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `dad52bff3f966b8017f7710993f313d57eb6e663`.
+> **Paired edition 0.1-draft.381 / contract 394.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `dad52bff3f966b8017f7710993f313d57eb6e663`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -525,6 +525,21 @@ For a signed decimal in a floating column, the [rounding proof](../../proofs/lea
 
 A top-level `fragment Name(parameters)` defines a reusable sequence of source lines. An indented `expand Name(arguments)` inserts them at the call site before locals and control flow are elaborated. Parameters and arguments follow the declaration-family substitution rules. A fragment can use the caller's places, labels, arithmetic mode and refusal continuation. Each direct importer can expand it, and a fragment can expand another visible fragment. Recursive expansion is rejected at the recursive use. Within an assembly leaf, an ordinary `|` line retains its assembler text exactly. In a family, static expansion or fragment, start a line with `|>` to substitute a braced integer or identifier. With `width` bound to 16, `|> movq ${width}, %[result]` uses the immediate `$16`. Bare assembler words are literal. [Assembly templates](../../core/tools/native.md) Execution and native-library exports use the owning procedure's existing frame.
 
+In a logical body, `static for field in Limits` visits the fields of
+a visible product in declaration order. `static for (field, index) in
+Limits` also binds the zero-based position. Write the declaration name
+even for a generic record. Its field names are independent of type
+arguments. Substituted accesses use the types and permissions of their
+actual places. Enumeration does not reveal private layouts, select a
+variant case, or inspect a type parameter. A code family of the same
+name takes precedence.
+
+A family or fragment argument can be an ordered list on one line,
+including `[]` or a list of tuples. The consuming static loop checks
+the row shape. A [package](../../core/design/packages.md#publish-source-templates)
+can expose named templates from selected files to consumers, including
+through a compiled archive. [Field operations](../SYNTAX.md#visit-and-copy-record-fields)
+
 In an indented logical procedure, `nameof(row.field)` supplies the exact
 field spelling as an immutable byte literal. The argument must be a named
 record place followed by one or more visible fields. For example,
@@ -750,7 +765,8 @@ family-names = IDENT, { ",", IDENT } ;
 family-parameters = IDENT | "(", family-names, ")" ;
 family-instance = "instantiate", IDENT, template-arguments ;
 fragment-call = "expand", ( IDENT | family-name ), template-arguments ;
-template-arguments = "(", [ family-constant, { ",", family-constant } ], ")" ;
+template-arguments = "(", [ template-argument, { ",", template-argument } ], ")" ;
+template-argument = family-constant | "[", [ family-row, { ",", family-row } ], "]" ;
 (* Within a literal table, breaks after "[" and before "]" contribute
    NEWLINE. Other breaks between items and their tokens are whitespace.
    A declaration continues when "[" ends its opening physical line. *)
@@ -1388,7 +1404,7 @@ type WideScore = range<-40,100,i32>
 
 fn update(x:Score, delta:Score) -> result:WideScore
   next = x + delta
-  return WideScore(next)
+  return next
 ```
 
 `Score` fits in an `i8`. With inputs `90` and `10`, the intermediate
@@ -1398,6 +1414,15 @@ upper bound. The generated C entry checks its restricted arguments and
 publishes the result only on success.
 [Source](../../core/tests/integration/integers/kernels.vive) ·
 [Integer operations and examples](../../core/tests/integration/integers/README.md)
+
+A read of an integer variable, field or indexed element can fill a
+known integer destination when its entire declared interval fits.
+This includes value arguments, constructor fields, results, word
+indices and truth tests. A wider destination does not change the
+domain of an arithmetic expression. A fresh inferred variable keeps
+the type of its initializer. An edit, transfer or loan retains its
+original type. Use an explicit cast for a conversion that can refuse.
+[Integer example](../../core/tests/integration/integers/README.md)
 
 In `word(read_id(..)?)`, a fixed-width result is evaluated in its own
 type. After success, the checked cast publishes the unsigned word if the

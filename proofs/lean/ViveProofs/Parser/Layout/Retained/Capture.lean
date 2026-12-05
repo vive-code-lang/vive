@@ -44,7 +44,7 @@ structure AtHeader (snapshot : FramedText) (file : String) (codes : Vive.Surface
   families : owner.environment.codes = codes
   expansion : owner.expansion = snapshot.expansion
   types : owner.types = snapshot.names.types
-  source : Body h file (contents snapshot.text line) (line+1) codes owner.body.tokens
+  source : Body h file (contents snapshot.text line) (line+1) ⟨codes,owner.environment.shapes.product?⟩ owner.body.tokens
   ambientExits : ∃ exits, h.exits (ambient snapshot.text line) (prefixAt file snapshot.text line) = .ok exits ∧
     owner.body.logical = some exits
   signature : ∃ d sig, h.declaration.procedure = some d ∧ declaredProc d.name = .ok sig ∧
@@ -75,8 +75,8 @@ theorem candidate_read (ok : candidate schemas environment file proc captured re
       split at ok
       · cases ok
       obtain ⟨_,_,ok⟩ := bind_ok ok
-      obtain ⟨tokens,b,ok⟩ := bind_ok ok
       obtain ⟨scope,readScope,ok⟩ := bind_ok ok
+      obtain ⟨tokens,b,ok⟩ := bind_ok ok
       obtain ⟨exits,e,ok⟩ := bind_ok ok
       obtain ⟨owner,made,ok⟩ := bind_ok ok
       obtain ⟨arithmetic,prefix_⟩ := preceding_source readScope
@@ -86,7 +86,7 @@ theorem candidate_read (ok : candidate schemas environment file proc captured re
       have text : contents captured.text line = (indented row).1 := by simp [contents,indexed]
       have at_ : AtHeader captured file environment.codes resolve line h owner :=
         ⟨by simpa using ordinary,⟨row,_,indexed,number,span⟩,k.decl,k.enclosing,k.slice,k.resolve,k.codes,k.expansion,k.types,
-          by rw [k.body,text,←number]; exact (body_iff h).mp b,
+          by rw [k.body,k.shapes,text,←number]; exact (body_iff h).mp b,
           ⟨exits,e,congrArg Vive.Surface.Frame.Body.logical k.body⟩,
           ⟨decl,sig,found,read,k.params,k.signature⟩⟩
       cases direct
@@ -124,6 +124,11 @@ theorem Route.body (h : Route file proc owner worker) : worker.body = owner.body
   | direct => rfl
   | helper helper => exact helper.body.1
 
+theorem Route.shapes (h : Route file proc owner worker) : worker.environment.shapes = owner.environment.shapes := by
+  cases h with
+  | direct => rfl
+  | helper helper => cases helper; rfl
+
 theorem Route.replay (h : Route file proc owner worker) (first : owner.enclosing = none) :
     worker.elaborate file = owner.elaborate file := by
   cases h with
@@ -142,14 +147,15 @@ theorem Captured.project (h : Captured snapshot file proc codes resolve s) :
 
 theorem Captured.tokens (h : Captured snapshot file proc codes resolve s) :
     ∃ line header exits, snapshot.headers[line]? = some header ∧
-      Body header file (contents snapshot.text line) (line+1) codes s.body.tokens ∧
+      Body header file (contents snapshot.text line) (line+1) ⟨codes,s.environment.shapes.product?⟩ s.body.tokens ∧
       s.body.logical = some exits ∧ exits.declaration = header.declaration.header ∧
       exits.success = header.outputs.map (·.name) ∧ exits.failure = header.failure := by
   obtain ⟨line,header,owner,found,h,route⟩ := h
   have body : s.body = owner.body := route.body
   obtain ⟨mode,scopeName,exits,e,stored⟩ := h.exits
   have names := exit_names header e
-  rw [body]
+  have shapes : s.environment.shapes = owner.environment.shapes := route.shapes
+  rw [body,shapes]
   exact ⟨line,header,exits,found,h.source,stored,names.1,names.2.1,names.2.2.1⟩
 
 theorem lookup (ok : LogicalSource.find schemas environment file proc snapshot resolve = .ok (some authored)) :

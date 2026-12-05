@@ -130,21 +130,21 @@ def Header.exits (h : Header) (arithmetic : WordArithmetic := .checked)
     readOnly := (h.inputs.filter fun p => p.mode.isEmpty).map (·.name)
   }
 
-def prepareBody (path : String) (tokens : Array Token) (codes : Codes) := do
-  let expanded ← expandStatic codes path (placeCalls tokens)
-  Layout.read path expanded codes
+def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) := do
+  let expanded ← expandStatic tables path (placeCalls tokens)
+  Layout.read path expanded tables.codes
 
-def Header.expressionBody (h : Header) (path : String) (codes : Codes := {}) : Except String (Array Token) := do
+def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope := {}) : Except String (Array Token) := do
   let s := h.expression[0]!.toSite
   let body := if h.expression[0]!.text == "if" || h.outputs.isEmpty then h.expression
     else #[s.token "return"] ++ h.expression
-  prepareBody path (body.push (s.token "<eof>")) codes
+  prepareBody path (body.push (s.token "<eof>")) tables
 
-def Header.body (h : Header) (path source : String) (firstLine : Nat) (codes : Codes := {}) : Except String (Array Token) := do
+def Header.body (h : Header) (path source : String) (firstLine : Nat) (tables : Family.Scope := {}) : Except String (Array Token) := do
   let tokens ← lexFrame path source firstLine
-  if h.expression.isEmpty then prepareBody path tokens codes
+  if h.expression.isEmpty then prepareBody path tokens tables
   else if _extra : tokens.size > 1 then
     failAt path tokens[0].toSite "S_SYNTAX" "unexpected indented text after an inline body"
-  else h.expressionBody path codes
+  else h.expressionBody path tables
 
 end Vive.Surface.Frame.Logical

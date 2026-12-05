@@ -21,7 +21,10 @@ def selection := literal "[" ⋅ Rule.alt word (.token "INT") ⋅ literal "]" �
 def sequence (item : Rule) := item ⋅ many (literal "," ⋅ item)
 def paren (items : Rule) := literal "(" ⋅ items ⋅ literal ")"
 def head := ident ⋅ paren (optional (ref "family-names"))
-def arguments := paren (optional (sequence cell))
+abbrev item := ref "family-row"
+abbrev actual := ref "template-argument"
+def pack := literal "[" ⋅ optional (sequence item) ⋅ literal "]"
+def arguments := paren (optional (sequence actual))
 def names := sequence ident
 def definition (kind : Bool) := literal (Declared.tag kind) ⋅ ref "template-head"
 def use (kind : Bool) := literal (Declared.invocation kind) ⋅ ident ⋅ ref "template-arguments"
@@ -36,6 +39,8 @@ def values : Rules := [
 
 def named : Rules := [
   ("family-names", names), ("family-parameters", ident), ("family-parameters", paren (ref "family-names")),
+  ("family-row", cell), ("family-row", paren (sequence cell)),
+  ("template-argument", cell), ("template-argument", pack),
   ("template-head", head), ("template-arguments", arguments),
   (definitionName true, definition true), (definitionName false, definition false),
   (useName true, use true), (useName false, use false)]

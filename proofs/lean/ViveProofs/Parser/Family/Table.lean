@@ -46,32 +46,49 @@ theorem bindings_shape (h : Frame.CodeColumns.bindings codes group n = .ok rows)
     simp [idx]
     rw [Array.getElem?_append_left (by simp)]; simp
 
-def ByName (codes : Frame.Codes) (tuple : Bool) (arity : Nat) (s : Cursor) (rows : Array (Array String)) (t : Cursor) :=
-  let name := (token s).text
-  name ≠ "[" ∧ Named s name ∧ advance s = t ∧
-    ∃ group, codes.group? name = some group ∧
-      if tuple then Frame.CodeColumns.bindings codes group arity = .ok rows
-      else rows = group.members.map (fun (word,_) => #[word])
+def Contents (scope : Frame.Family.Scope) (name : String) (tuple : Bool) (n : Nat)
+    (rows : Array (Array String)) :=
+  (∃ group, scope.codes.group? name = some group ∧
+    if tuple then Frame.CodeColumns.bindings scope.codes group n = .ok rows
+    else rows = group.members.map (fun (word,_) => #[word])) ∨
+  (scope.codes.group? name = none ∧ ∃ fs, scope.fields? name = some fs ∧
+    (tuple = true → n = 2) ∧ rows = Frame.Family.fieldRows fs tuple)
 
-def Table (scope : Option Frame.Codes) (tuple : Bool) (arity : Nat) (s : Cursor)
+theorem contents_iff : Frame.Family.Scope.rows scope name tuple n = .ok rows ↔
+    Contents scope name tuple n rows := by
+  unfold Frame.Family.Scope.rows Contents
+  cases scope.codes.group? name with
+  | some group => cases tuple <;> simp [eq_comm]
+  | none =>
+    cases scope.fields? name with
+    | none => simp
+    | some fs => cases tuple <;> by_cases arity : n = 2 <;> simp [arity] <;> exact eq_comm
+
+/-- Row i names field i. An indexed selection also supplies its ordinal. -/
+theorem fieldRow_at (fs : List (String × String)) (indexed : Bool) (i : Nat) :
+    (Frame.Family.fieldRows fs indexed)[i]? =
+    fs[i]?.map (fun (name,_) => if indexed then #[name,toString i] else #[name]) := by
+  simp [Frame.Family.fieldRows,Array.getElem?_mapIdx]
+
+def ByName (scope : Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor)
     (rows : Array (Array String)) (t : Cursor) :=
-  Literal tuple arity s rows t ∨ ∃ codes, scope = some codes ∧ ByName codes tuple arity s rows t
+  let name := (token s).text
+  name ≠ "[" ∧ Named s name ∧ advance s = t ∧ Contents scope name tuple arity rows
+
+def Table (scope : Option Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor)
+    (rows : Array (Array String)) (t : Cursor) :=
+  Literal tuple arity s rows t ∨ ∃ env, scope = some env ∧ ByName env tuple arity s rows t
 
 theorem table_iff : Reads (Frame.Family.table scope tuple n) s rows t ↔ Table scope tuple n s rows t := by
   unfold Frame.Family.table Table
   cases scope with
   | none => simp [literal_iff]
-  | some codes =>
+  | some env =>
     by_cases bracket : (token s).text = "["
     · simp [ByName,bracket,literal_iff,and_assoc,exists_and_left]
     · simp only [reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
-      simp [bracket,ByName,Literal,and_assoc,exists_and_left]
-      cases codes.group? (token s).text with
-      | none => simp
-      | some group =>
-        cases tuple
-        · simp [eq_comm,and_comm]
-        · cases eq : Frame.CodeColumns.bindings codes group n <;> simp [eq,eq_comm,and_comm]
+      simp [bracket,ByName,Literal,and_assoc,exists_and_left,←contents_iff]
+      cases env.rows (token s).text tuple n <;> simp [eq_comm,and_comm]
 
 theorem Table.span (h : Table scope tuple n s rows t) (positive : 0 < n) : Span s t ∧ s.pos < t.pos := by
   rcases h with lit | ⟨_,_,_,_,rfl,_⟩
@@ -80,7 +97,7 @@ theorem Table.span (h : Table scope tuple n s rows t) (positive : 0 < n) : Span 
 
 theorem Table.width (h : Table scope tuple n s rows t) (single : tuple = false → n = 1)
     (present : xs ∈ rows.toList) : xs.size = n := by
-  rcases h with lit | ⟨_,_,_,_,_,_,_,shape⟩
+  rcases h with lit | ⟨_,_,_,_,_,⟨_,_,shape⟩ | ⟨_,fs,_,arity,rfl⟩⟩
   · obtain ⟨_,_,row⟩ := lit.row present
     exact row.1
   · cases tuple
@@ -91,5 +108,11 @@ theorem Table.width (h : Table scope tuple n s rows t) (single : tuple = false �
       exact (single rfl).symm
     · obtain ⟨i,hit⟩ := List.mem_iff_getElem?.mp present
       exact ((bindings_shape shape).2 i xs (by simpa using hit)).1
+  · obtain ⟨i,hit⟩ := Array.mem_iff_getElem?.mp (Array.mem_toList_iff.mp present)
+    rw [fieldRow_at] at hit
+    obtain ⟨⟨_,_⟩,_,rfl⟩ := Option.map_eq_some.mp hit
+    cases tuple
+    · exact (single rfl).symm
+    · exact (arity rfl).symm
 
 end ViveProofs.Parser.Family

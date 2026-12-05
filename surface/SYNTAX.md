@@ -141,6 +141,31 @@ For [named integer codes](spec/SPEC.md#share-named-integer-codes), use
 `tag in Event::[Start, Stop]` to select members or `columns event:u8<Event>`
 to name the family once for a column of bare member names.
 
+### Visit and copy record fields
+
+Inside a procedure, `static for field in Cursor` expands its body once
+for each declared field. Use `(field, index)` for the zero-based position.
+Each copy is checked against the actual field type.
+
+For the common cases, select `std = { modules = ["record_fields"] }` in
+your package dependencies or import [record_fields.vive](../core/std/record_fields.vive)
+by file. Given `emit(name:bytes, value:word)` and the `Cursor` above,
+these statements report all fields, choose two external labels and
+update just two fields of another cursor.
+
+```vive
+expand VisitFields(emit, cursor, Cursor)
+expand VisitLabels(emit, cursor, [("offset", start), ("size", count)])
+expand CopyFields(next, cursor, [start, count])
+```
+
+The first call visits `start`, `count` and `tag` in that order. The
+`u8` tag widens to the visitor’s `word` parameter because every possible
+tag fits. If the visitor refuses, earlier calls have already happened.
+Choose an explicit list when adding a field must leave a wire format
+unchanged. The [package client](../core/tests/integration/packages/record-client.vive)
+exercises both choices.
+
 ### Find the size of a native row
 
 A `view<T>` or `mutview<T>` has a `.stride` in bytes. The compiler

@@ -19,7 +19,12 @@ fn difference(a:i16, b:i16) -> result:i16
 
 fn update(x:Score, delta:Score) -> result:WideScore
   next = x + delta
-  return WideScore(next)
+  return next
+
+private fn read_at(data:bytes, i:u8) -> value:word = data[i]
+fn lookup(i:u8, enabled:u16) -> result:word
+  guard enabled
+  return read_at("XYZ", i)?
 
 fn signed_less(x:i16, y:i16) -> result:bool = x < y
 fn flags_differ(x:bool, y:bool) -> result:bool = x ^ y

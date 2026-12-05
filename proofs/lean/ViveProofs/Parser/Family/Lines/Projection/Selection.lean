@@ -48,7 +48,7 @@ private theorem rejoined (scan : Vive.Surface.lexFrame p src n = .ok ts) : ∀ x
   · rw [done] at bad; exact (by decide : Single "<eof>") bad
   · exact real.line _ bad rfl
 
-private theorem named_header (h : Header (some codes) s f t) (books : Books codes) (input : Stream s) :
+private theorem named_header (h : Header (some { codes }) s f t) (books : Books codes) (input : Stream s) :
     ∀ vs ∈ f.rows.toList, Written vs.toList := by
   have arity := h.names.2
   obtain ⟨_,_,_,_,_,mark,params,_,tab⟩ := h

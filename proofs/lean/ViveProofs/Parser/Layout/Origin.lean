@@ -46,9 +46,9 @@ theorem Input.outcomes (h : Input header path source firstLine raw) :
   rw [Calls.terminal]
   exact h.marker
 
-def Prepared (path : String) (codes : Frame.Codes) (raw result : Array Token) :=
+def Prepared (path : String) (codes : Frame.Family.Scope) (raw result : Array Token) :=
   ∃ (placed expanded : Array Token), Calls.Expansion raw 0 placed.toList ∧
-    Static.Expansion codes path placed expanded ∧ Braced path expanded codes result
+    Static.Expansion codes path placed expanded ∧ Braced path expanded codes.codes result
 
 theorem prepare_iff : prepareBody path raw codes = .ok result ↔ Prepared path codes raw result := by
   simp only [prepareBody,bind_result,read_iff,Prepared,←Calls.place_iff,←Static.expand_iff]
@@ -67,7 +67,7 @@ private theorem locations (ts : Array Token) : Static.Traced ts.toList (placeCal
     physical or inline input, including copies and inserted delimiters. -/
 theorem Prepared.sites (h : Prepared path codes raw result) :
     ∃ expanded, Static.Traced raw.toList expanded.toList ∧ expanded.back? = raw.back? ∧
-      Braced path expanded codes result := by
+      Braced path expanded codes.codes result := by
   obtain ⟨placed,ts,calls,sel,braced⟩ := h
   rw [←Calls.place_iff.mpr calls] at sel
   exact ⟨ts,(locations raw).trans sel.all,sel.terminal.trans (Calls.terminal raw),braced⟩
@@ -85,7 +85,7 @@ theorem expression_iff (h : Header) : h.expressionBody path codes = .ok result �
 
 /-- The selected authored tokens yield exactly this located,
     braced sequence after preprocessing and offside expansion. -/
-def Body (h : Header) (path source : String) (firstLine : Nat) (codes : Frame.Codes) (tokens : Array Token) :=
+def Body (h : Header) (path source : String) (firstLine : Nat) (codes : Frame.Family.Scope) (tokens : Array Token) :=
   ∃ raw, Input h path source firstLine raw ∧ Prepared path codes raw tokens
 
 theorem inline_iff (h : Header) (ne : h.expression.isEmpty ≠ true) :
@@ -161,7 +161,7 @@ def groups (h : Header) (places : Std.HashMap String (List Vive.Source.Formal)) 
 
 theorem lower_iff :
     Frame.Logical.lower path file h source firstLine shapes calls places defaults arithmetic tables scopeName codes = .ok ds ↔
-      ∃ exits tokens, h.exits arithmetic scopeName = .ok exits ∧ Body h path source firstLine codes tokens ∧
+      ∃ exits tokens, h.exits arithmetic scopeName = .ok exits ∧ Body h path source firstLine { codes, fields? := shapes.product? } tokens ∧
         Frame.lower path file h.declaration tokens (some exits) shapes calls (groups h places) defaults tables codes = .ok ds := by
   simp only [Frame.Logical.lower,bind_result,body_iff,groups]
   constructor

@@ -680,7 +680,7 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
   let procedure := h.declaration.procedure.get!
   let sig := procedure.frame
   let logical ← h.exits arithmetic qualifier
-  let tokens ← h.body path source firstLine codes
+  let tokens ← h.body path source firstLine { codes, fields? := shapes.product? }
   let groupFormals := sig.entry.flatMap fun field => match field with
     | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
     | _ => []
