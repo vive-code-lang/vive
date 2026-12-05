@@ -43,13 +43,26 @@ private theorem halves (fit : count*elem ≤ maxSize) (lo : k ≤ count) (hi : c
 
 theorem plan (fit : count*elem ≤ maxSize) : Complete (count*elem) (expected.parts maxSize count elem) := by
   by_cases a : count > 16
-  · simpa [Library.parts,expected,Branch.takes,a,Nat.mod_eq_of_lt (Nat.lt_succ_of_le fit)] using full (n := count*elem)
+  · have size := Nat.mod_eq_of_lt (Nat.lt_succ_of_le fit)
+    by_cases large : count*elem > 64
+    · simpa [Library.parts,expected,Branch.takes,a,size,large] using full (n := count*elem)
+    by_cases many : count > 32
+    · by_cases zero : elem = 0
+      · simpa [Library.parts,expected,Branch.takes,Anchor.segment,a,zero,many] using
+          pair (n := 0) (width := 0) (by omega) (by omega)
+      have lower := Nat.mul_le_mul_left count (show 1 ≤ elem by omega)
+      simp only [Nat.mul_one] at lower
+      simpa [Library.parts,expected,Branch.takes,a,size,large,many] using
+        halves (k := 32) fit (by omega) (by omega)
+    simpa [Library.parts,expected,Branch.takes,a,size,large,many] using
+      halves (k := 16) fit (by omega) (by omega)
+  have small : ¬ count > 32 := by omega
   by_cases b : count ≥ 8
-  · simpa [Library.parts,expected,Branch.takes,a,b] using halves fit b (by omega)
+  · simpa [Library.parts,expected,Branch.takes,a,small,b] using halves fit b (by omega)
   by_cases c : count ≥ 4
-  · simpa [Library.parts,expected,Branch.takes,a,b,c] using halves fit c (by omega)
+  · simpa [Library.parts,expected,Branch.takes,a,small,b,c] using halves fit c (by omega)
   by_cases d : count ≥ 2
-  · simpa [Library.parts,expected,Branch.takes,a,b,c,d] using halves fit d (by omega)
+  · simpa [Library.parts,expected,Branch.takes,a,small,b,c,d] using halves fit d (by omega)
   have finish : count = 1 ∨ count = 0 := by omega
   rcases finish with rfl | rfl
   · simpa [Library.parts,expected,Branch.takes] using full (n := elem)

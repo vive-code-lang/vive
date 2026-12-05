@@ -15,7 +15,7 @@ inductive Action where
   deriving Repr, DecidableEq
 
 inductive Compare where
-  | gt | ge | eq
+  | gt | ge | eq | bothGt (bytes : Nat)
   deriving Repr, DecidableEq
 
 structure Branch where
@@ -24,11 +24,12 @@ structure Branch where
   action : Action
   deriving Repr, DecidableEq
 
-def Branch.takes (r : Branch) (count : Nat) : Bool :=
+def Branch.takes (r : Branch) (count bytes : Nat) : Bool :=
   match r.test with
   | .gt => count > r.boundary
   | .ge => count ≥ r.boundary
   | .eq => count == r.boundary
+  | .bothGt k => count > r.boundary && bytes > k
 
 structure Library where
   ends : List Anchor
@@ -50,7 +51,7 @@ def Anchor.segment (n w : Nat) : Anchor → Segment
 
 def Library.parts (l : Library) (maxSize count elem : Nat) : List Segment :=
   let size := fun k => (k * elem) % (maxSize+1)
-  match (l.branches.find? (·.takes count)).map Branch.action with
+  match (l.branches.find? (·.takes count (size count))).map Branch.action with
   | some .all => [⟨0,size count⟩]
   | some .element => [⟨0,elem⟩]
   | some (.ends k) => l.ends.map (Anchor.segment (size count) (size k))

@@ -121,23 +121,34 @@ private def bulkTransfer (e : Emitter) (t : Trip) (b : Bulk) : Statement := Id.r
     let first := firstIndex e s
     let low := if s.step < 0 then s!"({first} - ({count} - 1) * {s.width})" else first
     s!"(({element} *){e.place s.view}.data + (size_t){low})"
-  let dst := match b.destination with
+  let destination := match b.destination with
     | .view span => address span "uint8_t"
     | .append buf => s!"((uint8_t *){e.place buf}.data + {e.place buf}.len)"
   let mut finish : List Statement := []
-  if let .append buf := b.destination then finish := [s!"{e.place buf}.len += bytes;"]
+  if let .copied layout homes := b.remainder then
+    let reverse := match b.destination with | .view s => decide (s.step < 0) | .append _ => false
+    let last := if reverse then "dst" else s!"dst + (bytes - {layout.bytes})"
+    finish := Statement.text s!"const uint64_t tail = {readValue layout last};" ::
+      homes.map (fun home => Statement.text s!"{e.place home} = tail;")
   for (i,step) in b.advances do
     finish := finish ++ [Statement.text (e.place i ++ (if step < 0 then " -= " else " += ") ++
       count ++ " * " ++ word step.natAbs ++ ";")]
   finish := finish ++ [go (if b.complete then t.exit else t.body)]
+  let commit : List Statement := match b.destination with
+    | .append buf => [Statement.text s!"{e.place buf}.len += bytes;"]
+    | .view _ => []
   let action : List Statement := match b.transfer with
     | .copy source =>
       let src := address source "const uint8_t"
-      if b.disjoint then Statement.text s!"vv_copy_disjoint({dst}, {src}, bytes);" :: finish
-      else Statement.text s!"vv_copy_ordered({dst}, {src}, bytes, {b.destination.width}, {decide (source.step < 0)});" :: finish
+      let copy := commit ++ [Statement.text "vv_copy_disjoint(dst, src, bytes);"] ++ finish
+      let body := if b.disjoint then copy else match b.destination with
+        | .append _ => guarded "!vv_byte_ranges_overlap(dst, bytes, src, bytes)" copy
+        | .view _ => Statement.text s!"vv_copy_ordered(dst, src, bytes, {b.destination.width}, {decide (source.step < 0)});" :: finish
+      Statement.text s!"const uint8_t *src = {src};" :: body
     | .fill a => guarded (e.arg a ++ " <= UINT8_MAX")
-        (Statement.text s!"memset({dst}, (int){e.arg a}, bytes);" :: finish)
-  let copy := Statement.text s!"const size_t bytes = (size_t)({count} * {b.destination.width});" :: action
+        (commit ++ [Statement.text s!"memset(dst, (int){e.arg a}, bytes);"] ++ finish)
+  let copy := Statement.text s!"const size_t bytes = (size_t)({count} * {b.destination.width});" ::
+    Statement.text s!"uint8_t *dst = {destination};" :: action
   let fitted := match b.destination with
     | .append buf => guarded s!"{count} <= {e.place buf}.cap - {e.place buf}.len" copy
     | .view _ => copy

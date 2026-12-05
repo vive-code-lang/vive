@@ -18,11 +18,12 @@ private def ends : Nat → Tokens → Option (List Anchor)
     return .last :: (← ends k rest)
   | _,_ => none
 
-private def test : String → Option Compare
-  | ">" => some .gt
-  | ">=" => some .ge
-  | "==" => some .eq
-  | _ => none
+private def test : String → Tokens → Option (Compare × Tokens)
+  | ">", .symbol "&&" :: .name "n" :: .symbol ">" :: .number k :: ts => some (.bothGt k,ts)
+  | ">", ts => some (.gt,ts)
+  | ">=", ts => some (.ge,ts)
+  | "==", ts => some (.eq,ts)
+  | _, _ => none
 
 private def action (ts : Tokens) : Option (Action × Tokens) := do
   if let some rest := consume "(memcpy)(dst,src,n);" ts then return (.all,rest)
@@ -31,9 +32,10 @@ private def action (ts : Tokens) : Option (Action × Tokens) := do
   return (.ends k,← consume "* element);" rest)
 
 private def branches : Nat → Tokens → Option (List Branch)
-  | n+1, .name "if" :: .symbol "(" :: .name "count" :: .symbol cmp :: .number k :: .symbol ")" :: ts => do
-    let (a,rest) ← action ts
-    let r := Branch.mk (← test cmp) k a
+  | n+1, .name "if" :: .symbol "(" :: .name "count" :: .symbol cmp :: .number k :: ts => do
+    let (test,ts) ← test cmp ts
+    let (a,rest) ← action (← consume ")" ts)
+    let r := Branch.mk test k a
     match rest with
     | [.symbol "}"] => return [r]
     | .name "else" :: tail => return r :: (← branches n tail)
@@ -56,7 +58,8 @@ def read (header : String) : Option Library := do
   return ⟨moves,rules,k⟩
 
 def expected : Library :=
-  ⟨[.first,.last],[⟨.gt,16,.all⟩,⟨.ge,8,.ends 8⟩,⟨.ge,4,.ends 4⟩,⟨.ge,2,.ends 2⟩,⟨.eq,1,.element⟩],1⟩
+  ⟨[.first,.last],[⟨.bothGt 64,16,.all⟩,⟨.gt,32,.ends 32⟩,⟨.gt,16,.ends 16⟩,
+    ⟨.ge,8,.ends 8⟩,⟨.ge,4,.ends 4⟩,⟨.ge,2,.ends 2⟩,⟨.eq,1,.element⟩],1⟩
 
 def Checked (header : String) := read header = some expected
 instance : Decidable (Checked header) := by unfold Checked; infer_instance

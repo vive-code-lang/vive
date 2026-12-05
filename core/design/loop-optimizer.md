@@ -122,6 +122,19 @@ proves this range test preserves the integer. The
 [append model](../Vive/Core/Optimize/Loops/BulkProof.lean) describes
 the prefix on capacity refusal.
 
+If a loop keeps the last value it read, the bulk copy recovers it from
+the final destination element. That element contains the right value
+even when the ranges overlap and earlier writes feed later reads.
+When another final value cannot be recovered, the loop performs its
+last iteration in source order.
+
+For an append, the compiler first checks capacity and separation from
+the source. It can skip the separation test for a fresh allocation.
+If either test fails, the original loop runs. A disjoint copy of up
+to 64 bytes or 16 elements uses at most two fixed-width transfers.
+The [copy proof](../../proofs/lean/ViveProofs/Renderer/Copying/Plan.lean)
+checks that they cover the range exactly. Larger copies use `memcpy`.
+
 ### Copying and filling typed ranges
 
 The [typed view examples](../tests/integration/object_views/access.vive)

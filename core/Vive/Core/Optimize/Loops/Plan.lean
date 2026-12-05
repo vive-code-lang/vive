@@ -37,6 +37,10 @@ private def preflightWork (c : Ordered.Counted) : Work :=
 private def guardSavings (v : Ordered.Counted) := v.spans.size + v.arithmetic.tests.size
 private def guardPrice (v : Ordered.Counted) := v.fit.size + v.arithmetic.bounded.toNat + v.fields.inputs.length
 
+/-- Short copies use two endpoint transfers after a size dispatch. -/
+private def shortCopy (group : Nat) : Work :=
+  {loads := 2, stores := 2, branches := group.log2 + 1}
+
 private def countedCost (variants : Array Ordered.Counted) (trips : Option Nat)
     (regionWork : Thunk Work) (size : Nat) : Cost := Id.run do
   let mut best : Cost := {scalar := {}, trips}
@@ -45,9 +49,12 @@ private def countedCost (variants : Array Ordered.Counted) (trips : Option Nat)
     let bulk := v.bulk.isSome
     let scalar : Work := {branches := guardSavings v, arithmetic := v.motion.items.size +
       (if v.trip.step.natAbs == 1 then 0 else 1)}
+    let lanes := if bulk then 8 else 1
+    let remainder := v.bulk.any fun b => b.complete && (b.transfer matches .copy _)
     let c : Cost := {scalar := if bulk then regionWork.get else scalar
                      grouped := if bulk then {loads := 1, stores := 1} else {arithmetic := v.fields.cost}
-                     lanes := if bulk then 8 else 1, trips}
+                     tailWork := if remainder then some (shortCopy lanes) else none
+                     lanes, trips}
     if c.quote.score > best.quote.score then best := c
     setup := setup + {arithmetic := v.fit.size * 2, branches := guardPrice v}
   return {best with entry := setup, dispatch := {branches := variants.size}, addedInstructions := size * variants.size}
@@ -60,10 +67,7 @@ private def orderedOffer {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (i
     {scalar := regionWork.get
      grouped := {loads := 1, stores := 1, calls := if direct then 0 else 1}
      entry := {branches := 4, arithmetic := 2}, lanes := group, trips
-     -- A disjoint copy covers short spans with two endpoint transfers.
-     -- Its size dispatch halves the candidate transfer width at each step.
-     tailWork := if identity && group > 1 then
-       some {loads := 2, stores := 2, branches := group.log2 + 1} else none
+     tailWork := if identity && group > 1 then some (shortCopy group) else none
      addedInstructions := r.size}
   let cost : Cost := match plan with
     | .shared _ span =>

@@ -18,15 +18,23 @@ def Destination.width : Destination → Nat
   | .view s => s.width
   | .append _ => 1
 
-/-- A contiguous transfer can skip its final scalar lap when every changed
-    scalar is consumed, preserved, or reconstructed from its recurrence. -/
+inductive Remainder where
+  | lastLap
+  | done
+  | copied (layout : ByteLayout) (slots : List Nat)
+  deriving BEq, Inhabited
+
+/-- A contiguous copy leaves its final loaded value at the last destination,
+    even when overlapping ranges propagate earlier writes. -/
 structure Bulk where
   transfer : Transfer
   destination : Destination
   advances : List (Nat × Int)
-  complete : Bool
+  remainder : Remainder
   disjoint : Bool := false
   deriving Inhabited
+
+def Bulk.complete (b : Bulk) : Bool := !(b.remainder matches .lastLap)
 
 private inductive Origin where
   | entry (arg : Arg) | loaded (pc : Nat) | computed | vacant
@@ -129,10 +137,14 @@ def bulk? (p : CheckedProc) (r : Region) (f : Facts p) (trip : Trip) (spans : Ar
     if lap.written.contains home && lap.values[home]! != .entry (.reg home) then
       let induction ← f.recurrences.find? (·.home == home)
       advances := (home,induction.step) :: advances
-  let complete := lap.written.toList.all fun home =>
-    lap.values[home]! == .vacant || lap.values[home]! == .entry (.reg home) ||
-      advances.any (·.1 == home)
-  return ⟨transfer,destination,advances,complete,false⟩
+  let rest := lap.written.toList.filter fun home =>
+    lap.values[home]! != .vacant && !lap.live.contains home
+  let remainder :=
+    if rest.isEmpty then Remainder.done
+    else if rest.all (fun i => lap.values[i]! == value) && (transfer matches .copy _) then
+      .copied layout rest
+    else .lastLap
+  return ⟨transfer,destination,advances,remainder,false⟩
 
 /-- Appending uses unused capacity beyond the live extent. Only independent
     allocation origins can discharge its overlap guard statically. -/
