@@ -469,6 +469,23 @@ strict operation in that procedure or the compiled dependency that requires
 it. Here the path reaches `fp.add` in `twice`. An empty path means the
 selected graph has no such requirement.
 
+Two entries can share an integer helper that makes several host calls.
+When the entry requires default controls, Vive restores those controls
+after each synchronous host call, including one that refuses. This applies
+when the helper is local, compiled separately or loaded from a package
+archive. An integer-only entry can still use the same helper under another
+rounding mode and observe changes made by the host. See the
+[two-call example](../tests/integration/packages/linked-controls.c).
+
+A linked worker reports two independent facts. It can require default
+controls, and a call it reaches can change those controls. When a
+worker only has the second property, a strict caller selects a
+protected version at link time. The versions share the same frame and
+calculations that cannot reach a host call or assembly. Changing a
+caller can add or remove a protected worker without rechecking the
+helper. A package archive supplies both versions for future clients.
+Repack older archives from source before linking them.
+
 Build the library and run its [C caller](../tests/integration/packages/ambient/client.c).
 
 <!-- vive:run -->

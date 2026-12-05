@@ -13,6 +13,8 @@ structure Recipe where
   roots : List (String × String)
   host : Bool
   freshBanks : Bool
+  /-- Transitive ABI flags of the concrete root, before selecting local bodies. -/
+  flags : Nat
   optimize : Bool
   debugDirs? : Option (List (String × String)) := none
   runtime : Bool
@@ -159,6 +161,7 @@ def buildWorker (layout : Placement) (options : RecipeOptions) (member : String)
   let direct := if options.optimize then layout.sourceLinks options.separate member contacts else (none,[])
   let recipe := {
     symbol := member, roots := [(member,member)], host := false, freshBanks := layout.convention.fresh member
+    flags := layout.convention.flags.getD member 0
     stateTypes := Foreign.hostOwners layout.workers.graph.records layout.workers.byName[member]!.decl
     boundEntries := layout.framesFor member
     directEntry? := direct.1
@@ -263,6 +266,7 @@ def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export)
   let records ← recordsFor layout.workers.graph types
   let recipe := {
     symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, freshBanks := true
+    flags := layout.convention.flags.getD root 0
     callSite := entry.callSite, boundCall := entry.boundCall
     boundEntries := if direct || (layout.framesFor root).isEmpty then [] else entry.boundEntry?.toList
     optimize := options.optimize, debugDirs? := options.debugDirs?, entryRanges := entry.entryRanges

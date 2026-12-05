@@ -55,6 +55,8 @@ def contracts(image, *, published=None):
             raise ValueError("package lacks worker isolation and bank permissions; rebuild it with the current compiler")
         if "resourceFlow" not in m["abi"]:
             raise ValueError("package lacks resource effects and wait information. Rebuild with the current compiler")
+        if "clobbersFP" not in m["abi"]:
+            raise ValueError("package lacks floating-point control effects. Rebuild it with the current compiler")
         s = dict(image.get("clientSignatures", {}).get(m["signature"]["name"], m["signature"]))
         if any("requiredReadOnly" not in sig for sig in (m["signature"], s)):
             raise ValueError("package lacks logical readonly admission metadata. Rebuild it with the current compiler")

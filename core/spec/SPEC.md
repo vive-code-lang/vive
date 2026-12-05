@@ -2729,6 +2729,13 @@ the provider. [Stack-local example](../tests/integration/foreign_callback/README
 
 An export whose reachable graph performs ordinary Core floating arithmetic or numeric conversion checks the thread's floating controls before any body effect. On supported x86-64/AArch64 targets it requires nearest-even rounding, gradual subnormals and masked exceptions. An unsupported target or incompatible controls cause refusal before writes. The generated code rejects fast-math compilation and disables implicit contraction. `fp.fma` remains explicitly fused. The admitted synchronous call owns those controls. Around a trusted foreign callback it saves and restores controls on both normal returns before continuing. On x86-64, admission must refuse incompatible controls even with a pending unmasked exception, without executing a waiting instruction first. On return from a foreign call, the worker masks a pending x87 exception before restoring the saved control word. The sticky exception flag stays set. Bit-only graphs need no floating-environment admission. Floating status flags and exact arithmetic NaN payloads have no cross-backend equality guarantee. C rendering, compiler flags, platform control access and the foreign provider remain trusted boundaries. See the [ordinary numeric boundary fixture](../bench/ieee/boundary.vive).
 
+The control policy follows an invocation through separately compiled
+workers, including imported native objects. Two callbacks within one
+helper each return to the controls of the strict invocation. A shared
+helper reached from an integer-only entry can still observe changes to
+the ambient controls. The [package guide](../design/packages.md#use-the-callers-floating-point-rounding-mode)
+explains how compiled calls select this policy.
+
 On x86-64, callback reentry can find an unmasked exception pending in the x87 register. Switching to the saved export controls and restoring the caller’s controls preserves the pending exception and sticky flags. When the controls match, the runtime keeps them in place. [Control sequence](../runtime/ieee_control.h) · [Regression](../bench/ieee/pending-x87.c)
 
 On RISC-V builds with `__riscv_flen >= 64`, the runtime reads the rounding

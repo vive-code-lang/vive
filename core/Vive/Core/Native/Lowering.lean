@@ -13,8 +13,9 @@ def Lowering.protocolOps (l : Lowering) : List Vive.Std.Operation :=
 
 def Lowering.definitions (l : Lowering) (inlineRoot : Option InlineRoot := none)
     (tables : PreparedTables := .empty) (prepared : LinearByteFold.PreparedKernels := fun _ => none)
-    (wrappers : List String := []) (direct : String → Bool := fun _ => false) : Result (List String) :=
-  WorkerBody.render (l.planWorkers (tables.words l.graph) prepared) inlineRoot (Scan.kernelDefinitions l.toModule) wrappers direct
+    (wrappers : List String := []) (direct : String → Bool := fun _ => false)
+    (inheritFrom : Option Module := none) : Result (List String) :=
+  WorkerBody.render (l.planWorkers (tables.words l.graph) prepared) inlineRoot (Scan.kernelDefinitions l.toModule) wrappers direct inheritFrom
 
 def Lowering.wordHelpers (l : Lowering) : List String :=
   l.widths.map (C.signedHelper l.layout.namePrefix) ++

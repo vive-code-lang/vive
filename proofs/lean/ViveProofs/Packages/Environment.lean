@@ -25,9 +25,10 @@ theorem calls_iff (q : CheckedProc) (n : String) :
     · rintro ⟨⟨s,ts⟩,hit,rfl⟩; exact ⟨ts,(CheckedProc.callSites_iff e).mp hit⟩
     · rintro ⟨ts,req⟩; exact ⟨(n,ts),(CheckedProc.callSites_iff e).mpr req,rfl⟩
 
-/-- A stored provider's declared calling convention. -/
+/-- A native leaf's requirements and potential changes to floating-point controls. -/
 def Provider : Option NativeLeaf → Nat → Prop
-  | some (.linked w), i => (w.banks ∧ i = 0) ∨ (w.fp ∧ i = 1) ∨ (w.parallel ∧ i = 2)
+  | some (.linked w), i => (w.banks ∧ i = 0) ∨ (w.fp ∧ i = 1) ∨ (w.parallel ∧ i = 2) ∨ (w.clobbersFP ∧ i = 4)
+  | some (.external _), i | some (.indirect _), i | some (.assembly _), i => i = 4
   | _, _ => False
 
 /-- Instructions contributing bank, floating-environment or frame requirements. -/
@@ -48,13 +49,14 @@ private theorem power (n i : Nat) : (2^n).testBit i ↔ i = n := by simp [Nat.te
 @[simp] private theorem two (i : Nat) : (2 : Nat).testBit i ↔ i = 1 := power 1 i
 @[simp] private theorem four (i : Nat) : (4 : Nat).testBit i ↔ i = 2 := power 2 i
 @[simp] private theorem eight (i : Nat) : (8 : Nat).testBit i ↔ i = 3 := power 3 i
+@[simp] private theorem sixteen (i : Nat) : (16 : Nat).testBit i ↔ i = 4 := power 4 i
 @[simp] private theorem flagIf (b : Bool) (v i : Nat) : (if b then v else 0).testBit i ↔ b ∧ v.testBit i := by
   cases b <;> simp
 
 theorem provider (leaf : Option NativeLeaf) (i : Nat) : (providerFlags leaf).testBit i ↔ Provider leaf i := by
   cases leaf with
   | none => simp [Provider,providerFlags]
-  | some w => cases w <;> simp [Provider,providerFlags,or_assoc]
+  | some w => cases w <;> simp [Provider,providerFlags,NativeLeaf.clobbersFP,or_assoc]
 
 theorem instruction (a : Nat) (ins : Instr) (i : Nat) :
     (instructionFlag a ins).testBit i ↔ Instruction a ins i := by

@@ -17,6 +17,14 @@ structure DirectWorker where
   prototype : String
   operands : List String
 
+def inheritedControls (w : LinkedWorker) := w.clobbersFP && !w.fp
+
+def protectedSymbol (name : String) := "vv_protected_" ++ name
+
+/-- The caller selects a worker statically. Its frame is identical in either context. -/
+def workerLink (w : LinkedWorker) (strict : Bool) : LinkedWorker :=
+  if strict && inheritedControls w then {w with symbol := protectedSymbol w.symbol} else w
+
 def directWorker (w : LinkedWorker) (l : Layout) (slots : List Slot)
     (localInputs : List Nat) (caller : Bool) : DirectWorker := Id.run do
   let retained := Std.HashSet.ofList w.retained

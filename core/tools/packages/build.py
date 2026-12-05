@@ -480,6 +480,8 @@ def build(args, packages, store, work, compiler, compiler_id):
         if args.entry and args.entry not in entries:
             raise ValueError(f"{root.path}: unknown export {args.entry!r}")
         return loop_report(link, plan_key, entries.get(args.entry), packages, images, installed, store, work, compiler), None
+    linked = planning.linked_objects(link["units"], installed)
+    protected = planning.fp_companions(link["units"], linked, args.action == "pack")
     plan = list(planning.objects(link))
     objects, tasks, object_keys = [], [], []
     dependencies = {}
@@ -487,7 +489,8 @@ def build(args, packages, store, work, compiler, compiler_id):
     for i, unit in enumerate(plan):
         name = unit["symbol"]
         bindings = header_bindings(root.headers, unit, link["units"])
-        key = encode([name, native_config, GENERATED_INPUT, bindings])
+        protect = [n for n in unit.get("members", [name]) if n in protected]
+        key = encode([name, native_config, GENERATED_INPUT, bindings, *protect])
         previous = store.json("recipe", key, {})
         if bindings and not emit_only:
             dependencies[i] = previous.get("headers", {})
@@ -506,6 +509,8 @@ def build(args, packages, store, work, compiler, compiler_id):
                                     for n in unit["members"]) + "]"
         else:
             recipe = store.get("plan-unit", planning.unit_key(plan_key, name))
+        if protect:
+            recipe = '{"protect":' + encode(protect) + ',"recipe":' + recipe + '}'
         obj.with_suffix(".input").write_text(recipe)
         tasks.append(i)
 
@@ -563,24 +568,15 @@ def build(args, packages, store, work, compiler, compiler_id):
             (args.emit_dir / f"{i}.c").write_text(store.get("c", key))
         write(args.emit_dir / "units.json", [r["symbol"] for r in plan])
         write(args.emit_dir / "bounds.json", [row for key, _ in object_keys for row in store.json("remarks", key)])
-    # A native object is loaded only for a reachable opaque call. Source
-    # specializations and installed specializations share the same symbol.
     target = dict(triple=args.target or f"{platform.machine()}-{platform.system().lower()}",
                   flags=args.cflag, deployment=os.environ.get("MACOSX_DEPLOYMENT_TARGET"))
-    compiled = {name for name, unit in link["units"].items() if not unit["host"]}
-    pending = [n for r in plan for n in r["calls"]]
     native_deps = {}
-    while pending:
-        name = pending.pop()
-        if name in compiled or name in native_deps:
-            continue
-        path, built, record = installed[name]
+    for name, (path, built, record) in linked.items():
         if emit_only:
             raise ValueError(f"{path}: cannot emit C for prebuilt worker {name}")
         if built != target:
             raise ValueError(f"{path} provides {built} objects, requested {target}")
         native_deps[name] = (distribution.object_bytes(path, record), record["calls"], record["runtime"])
-        pending.extend(record["calls"])
     if args.action == "pack":
         artifacts = dict(native_deps)
         for r, (key, _) in zip(plan, object_keys):

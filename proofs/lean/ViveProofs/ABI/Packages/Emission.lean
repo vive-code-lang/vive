@@ -31,7 +31,7 @@ theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.
   obtain ⟨⟨g,l⟩,prepared,emitted⟩ := Result.bind_ok emitted
   obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   unfold Vive.Compiler.Package.renderUnit at emitted
-  simp only [host,if_true,pure_bind] at emitted
+  simp only [host,Bool.false_eq_true,↓reduceIte,pure_bind] at emitted
   split at emitted <;> split at emitted
   all_goals
     obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
@@ -67,9 +67,6 @@ theorem execute_included (r : Recipe) (worker : r.host = false)
   all_goals
     obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
-    split at emitted
-    case' h_1 => obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
-  all_goals
     obtain ⟨_,made,emitted⟩ := Result.bind_ok emitted
     obtain ⟨code,mem,selected⟩ := Requirements.mapM_member made request
     obtain ⟨q,read,selected⟩ := Result.bind_ok selected

@@ -185,7 +185,7 @@ theorem policy (shared : Slice.Equivalent l.convention.bankRoots r.convention.ba
   have matched := fun k => (binding_key old plain (small.packed.subset m) k).trans
     (binding_key next small.reused m k).symm
   have frame := frames l.workers r.workers es n matched {} {} rfl
-  refine ⟨?_,f,?_⟩
+  refine ⟨?_,f,env,?_⟩
   · simp only [Placement.framesFor,old.boundEntries,next.boundEntries,decl,env,frame]
   · simp only [Convention.runtime,Convention.banked,f,env]
 

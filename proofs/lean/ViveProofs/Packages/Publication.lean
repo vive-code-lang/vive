@@ -32,6 +32,7 @@ structure ABI (producer selected : Checked) (n : String) (q : CheckedProc) (a : 
   writes : ∀ i, i ∈ a.byteBankWrites ↔ BankWrites.Required selected selected.proceduresByName
     (fun k => ((environment selected).getD k 0).testBit 0) n i
   fp : a.fp ↔ Environment.Requires selected n 1
+  clobbersFP : a.clobbersFP ↔ Environment.Requires selected n 4
   parallel : a.parallel ↔ Environment.Requires selected n 2
   retained : a.retained = (InputPlan.analyze selected).getD n []
   readOnly : a.readOnly = scalarPermissions selected selected.proceduresByName[n]! a.retained
@@ -65,7 +66,7 @@ theorem described {get : DescribeMember} (ran : describeMember p deps names = .o
   refine ⟨g,selected,fun source q without needs => ⟨rfl,rfl,?_,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩⟩
   exact ⟨rfl,Grants.ordered _,fun k => (Grants.ordered_mem _).trans (Grants.originGrants_iff computed),Environment.environment_iff _ _ _,
     fun _ => BankWrites.required_iff writes,Environment.environment_iff _ _ _,Environment.environment_iff _ _ _,
-    rfl,rfl,⟨faulty,faults,rfl⟩,
+    Environment.environment_iff _ _ _,rfl,rfl,⟨faulty,faults,rfl⟩,
     ⟨unsafe_,safety,rfl⟩,⟨isolated,isolation,rfl⟩⟩
 
 def FromRow (s : Snapshot) (g : Checked) (deps : Units) (hidden : Std.HashSet String) (row : Admission.Row) (m : Member) :=

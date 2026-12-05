@@ -17,7 +17,7 @@ structure Module where
   inputs : InputPlan
   procedureIds : Std.HashMap String Nat
   debugInfo : Option DebugInfo := none
-  debugSymbols : Array String := #[]
+  localSymbols : Array String := #[]
   faulty : List String
   widths : List WordWidth
   lanes : List (IR.LaneOp × IR.LaneWidth)
@@ -41,12 +41,12 @@ def readableSuffix (name : String) : String :=
 
 def Module.symbol (m : Module) (name : String) : String :=
   let id := m.procedureId name
-  if m.debugSymbols.isEmpty then symbolAt m.layout.namePrefix id else m.debugSymbols[id]!
+  if m.localSymbols.isEmpty then symbolAt m.layout.namePrefix id else m.localSymbols[id]!
 
 def Module.withDebug (m : Module) (info : DebugInfo) : Module :=
   let names := m.graph.procs.toArray.mapIdx fun i q =>
     symbolAt m.layout.namePrefix i ++ "_" ++ readableSuffix q.decl.sourceName
-  {m with debugInfo := some info, debugSymbols := names}
+  {m with debugInfo := some info, localSymbols := names}
 
 /-- Allocate internal C names outside the module's foreign symbols. -/
 def Module.helperSymbols (m : Module) : String → String :=

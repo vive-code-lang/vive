@@ -457,9 +457,10 @@ def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
     (prototype : String) (sites : List Parallel.Site) (direct : Bool := false) :
     Result String := do
   let e := w.toEmitter
-  if let some (.linked worker) := e.proc.decl.nativeLeaf then
+  if let some (.linked w) := e.proc.decl.nativeLeaf then
+    let worker := workerLink w.toLinkedWorker e.fpEnvironment
     if direct then
-      let link := directWorker worker.toLinkedWorker e.layout e.proc.decl.args e.valueInputs true
+      let link := directWorker worker e.layout e.proc.decl.args e.valueInputs true
       return "extern " ++ link.prototype ++ ";\n" ++ C.function prototype
         [.text ("  return " ++ link.symbol ++ "(" ++ String.intercalate ", " link.operands ++ ");")]
     let slots := List.range e.proc.decl.args.length
@@ -490,9 +491,14 @@ def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
 
 def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
     (scanDefinitions : List Scan.Kernel → Result (List String)) (wrappers : List String := [])
-    (direct : String → Bool := fun _ => false) : Result (List String) := do
+    (direct : String → Bool := fun _ => false) (inheritFrom : Option Module := none) : Result (List String) := do
   let ⟨read,workers,fpEnvironment⟩ := plan
-  let signatures := workerPrototypes workers inlineRoot
+  let extra := inheritFrom.map fun m =>
+    workers.filterMap fun w =>
+      if m.symbol w.proc.decl.name == w.toModule.symbol w.proc.decl.name then none
+      else some {w with localSymbols := m.localSymbols, fpEnvironment := true}
+  let base := workerPrototypes workers inlineRoot
+  let signatures := extra.elim base (fun group => base ++ workerPrototypes group inlineRoot)
   -- The host still admits the FP environment when all workers live in other units.
   let strict := fpEnvironment || workers.any fun w => match w.proc.decl.nativeLeaf with
     | some (.ambient op) => !op.driverInline

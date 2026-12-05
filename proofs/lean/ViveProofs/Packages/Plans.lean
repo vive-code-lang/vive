@@ -106,10 +106,23 @@ theorem fact : (n,b) ∈ out.facts ↔ Worker out n ∧ l.facts.read n = b := by
 theorem features (member : (n,b) ∈ out.facts) : b.flags.testBit bit ↔ Environment.Requires l.workers.graph n bit := by
   rw [←(h.fact.mp member).2,h.layout.flags_exact]
 
+/-- Each translation unit inherits the features of its complete root,
+    including callees represented only by an object boundary. -/
+theorem recipe_features (mem : r ∈ out.units) :
+    r.flags.testBit bit ↔ Environment.Requires l.workers.graph r.roots.head!.1 bit := by
+  cases host : r.host
+  · obtain ⟨_,_,_,_,cert⟩ := h.units.internal mem host
+    rw [cert.roots,cert.flags,h.layout.convention.flags,Layout.flags,Environment.environment_iff]
+    rfl
+  · obtain ⟨_,_,_,_,cert⟩ := h.units.publicEntry mem host
+    rw [cert.roots,cert.flags,h.layout.convention.flags,Layout.flags,Environment.environment_iff]
+    rfl
+
 theorem grants (member : (n,b) ∈ out.facts) (defined : suppliedLeaf l.workers.graph.records l.workers.byName[n]!.decl = none) :
     ∃ abi, b.body = Body.pack (opaqueBody l.workers.byName[n]! abi) ∧ abi.symbol = n ∧
       (∀ k, k ∈ abi.grants ↔ Grants.Requires l.workers.graph n k) ∧ abi.grants ⊆ trusted ∧
       (abi.fp ↔ Environment.Requires l.workers.graph n 1) ∧
+      (abi.clobbersFP ↔ Environment.Requires l.workers.graph n 4) ∧
       (abi.parallel ↔ Environment.Requires l.workers.graph n 2) ∧ abi.banks = l.convention.banked n := by
   rw [←(h.fact.mp member).2]
   exact h.layout.linked defined

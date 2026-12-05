@@ -67,6 +67,53 @@ def ambient_calls(work):
     subprocess.run([exe], check=True)
 
 
+def linked_fp_controls(work):
+    """Two entries share an integer helper with successive foreign calls."""
+    provider, app = work/"notes", work/"control-test"
+    provider.mkdir()
+    app.mkdir()
+    helper = """interface Notes
+  fn note(self:ref<Self>, step:word)
+dynamic Observer = Notes
+fn deliver(io:ref<Observer>, step:word)
+  io.note(0)?
+  io.note(step)?
+"""
+    caller = """fn strict_sum(io:ref<Observer>, step:word, a b:f64) -> sum:f64
+  deliver(io, step)?
+  return a + b
+
+fn report(io:ref<Observer>, step:word)
+  deliver(io, step)?
+"""
+    (provider/"lib.vive").write_text(helper)
+    (provider/"vive.toml").write_text('[package]\nname="notes"\nversion="1"\n'
+                                      '[native]\ntrust=["notes@1/lib.vive"]\n')
+    cache = work/"controls-cache"
+    invoke(provider, cache, "pack", "--profile", "release", "-o", work/"notes.vpkg")
+    exports = '[package]\nname="client"\nversion="1"\n[exports]\nstrict_sum="vive_strict_sum"\nreport="vive_report"\n'
+    for mode in ("local", "separate", "archive"):
+        if mode == "archive":
+            config = '[dependencies]\nnotes={artifact="../notes.vpkg"}\n[native]\ntrust=["notes@1/lib.vive"]\n'
+            (app/"lib.vive").write_text(caller)
+        else:
+            config = '[native]\ntrust=["client@1/lib.vive"]\nlocal=["vive_strict_sum","vive_report"]\n'
+            if mode == "separate":
+                config += 'separate=["lib.vive#deliver"]\n'
+            (app/"lib.vive").write_text(helper + caller)
+        (app/"vive.toml").write_text(exports + config)
+        lib, exe = work/f"{mode}.a", work/f"controls-{mode}"
+        if mode == "separate":
+            # The integer worker is cached before any caller needs its protected entry.
+            (app/"lib.vive").write_text(helper + caller.replace("return a + b", "return a"))
+            invoke(app, cache, "build", "--kind", "static", "-o", lib)
+            (app/"lib.vive").write_text(helper + caller)
+        invoke(app, cache, "build", "--profile", "release", "--kind", "static",
+               "--header", work/"controls.h", "-o", lib)
+        subprocess.run(["cc", "-I", work, HERE/"linked-controls.c", lib, "-lm", "-o", exe], check=True)
+        subprocess.run([exe], check=True)
+
+
 def readers(path, order, width):
     lib = ctypes.CDLL(str(path))
     for name in ("direct", "guarded"):
@@ -1236,6 +1283,7 @@ if __name__ == "__main__":
         published_scalar_expression(Path(directory))
         inline_exports(Path(directory))
         ambient_calls(Path(directory))
+        linked_fp_controls(Path(directory))
         suite(Path(directory))
         ownership(Path(directory))
         partial_write(Path(directory))

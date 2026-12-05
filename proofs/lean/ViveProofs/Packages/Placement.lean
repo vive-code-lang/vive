@@ -51,6 +51,7 @@ structure Linked (w : Workers) (c : Convention) (grants : Links) (name : String)
   writes : ∃ table, BankEffects.byteBankWrites w.graph w.byName c.banked = .ok table ∧
     abi.byteBankWrites = table.getD name []
   fp : abi.fp = ((flags w).getD name 0).testBit 1
+  clobbersFP : abi.clobbersFP = ((flags w).getD name 0).testBit 4
   parallel : abi.parallel = ((flags w).getD name 0).testBit 2
   workers : ∃ r, w.graph.callRestrictions [] .concurrent = .ok r ∧ abi.workerSafe = !r.blocked.contains name
   isolated : ∃ r, w.graph.callRestrictions [] .isolated = .ok r ∧ abi.isolated = !r.blocked.contains name
@@ -112,7 +113,7 @@ theorem derived (ran : Placement.prepare p exports trusted summaries objects arc
   dsimp only
   rw [cached]
   apply made
-  exact ⟨rfl,rfl,rfl,⟨faulty,failures,rfl⟩,rfl,⟨writes,saved,rfl⟩,rfl,rfl,⟨unsafe_,workers,rfl⟩,
+  exact ⟨rfl,rfl,rfl,⟨faulty,failures,rfl⟩,rfl,⟨writes,saved,rfl⟩,rfl,rfl,rfl,⟨unsafe_,workers,rfl⟩,
     ⟨isolated,isolation,rfl⟩,rfl⟩
 
 def Requested : Option Selection → String → Prop
@@ -263,16 +264,18 @@ theorem linked (defined : suppliedLeaf l.workers.graph.records l.workers.byName[
     ∃ abi, (l.facts.read n).body = Body.pack (opaqueBody l.workers.byName[n]! abi) ∧ abi.symbol = n ∧
       (∀ k, k ∈ abi.grants ↔ Grants.Requires l.workers.graph n k) ∧ abi.grants ⊆ trusted ∧
       (abi.fp ↔ Environment.Requires l.workers.graph n 1) ∧
+      (abi.clobbersFP ↔ Environment.Requires l.workers.graph n 4) ∧
       (abi.parallel ↔ Environment.Requires l.workers.graph n 2) ∧ abi.banks = l.convention.banked n := by
   obtain ⟨table,read,get⟩ := h.facts
   obtain ⟨abi,auth,shape⟩ := (get n).defined defined
-  refine ⟨abi,shape,auth.symbol,fun k => ?_,?_,?_,?_,auth.banks⟩
+  refine ⟨abi,shape,auth.symbol,fun k => ?_,?_,?_,?_,?_,auth.banks⟩
   · rw [auth.grants,Grants.ordered_mem,Grants.originGrants_iff read]
   · obtain ⟨_,same,ok⟩ := Grants.authorized h.grants
     cases Except.ok.inj (same.symm.trans read)
     rw [auth.grants]
     exact fun {_} hit => ok n ((Grants.ordered_mem _).mp hit)
   · rw [auth.fp,flags,Environment.environment_iff]
+  · rw [auth.clobbersFP,flags,Environment.environment_iff]
   · rw [auth.parallel,flags,Environment.environment_iff]
 
 end Derived

@@ -20,6 +20,7 @@ def Binding (p : Checked) (out : LinkPlan) (symbol name : String) (src : Checked
 structure Import (p : Checked) (out : LinkPlan) (standalone : Bool) (symbol name : String) (abi : LinkedCall) : Prop where
   identity : abi.symbol = symbol
   fp : abi.fp ↔ Feature p name 1
+  clobbersFP : abi.clobbersFP ↔ Feature p name 4
   workers : abi.parallel ↔ Feature p name 2
   banked : abi.banks ↔ Banked p out standalone name symbol
   ordered : Grants.Ordered abi.grants
@@ -67,7 +68,7 @@ theorem fact (m : (sym,v) ∈ out.facts) :
     rw [←emitted,(lookup sym).installed (leaf.symm ▸ available)]
     exact raw
   intro unit
-  obtain ⟨abi,body,key,required,_,fp,par,banks⟩ := h.grants m (leaf.trans unit)
+  obtain ⟨abi,body,key,required,_,fp,clobbersFP,par,banks⟩ := h.grants m (leaf.trans unit)
   have all k : k ∈ abi.grants ↔ Requires p [n] k := by
     rw [required,←eq,grant b empty mono live]
   have min trust saved : (∃ w, Workers.prepare p [n] trust saved = .ok w) ↔ abi.grants ⊆ trust := by
@@ -82,7 +83,7 @@ theorem fact (m : (sym,v) ∈ out.facts) :
     have selected_ : (l.facts.read sym).body.decl.nativeLeaf = some (.linked ⟨abi,_⟩) := congrArg (fun q : Body => q.decl.nativeLeaf) made
     exact h.layout.ordered (leaf.trans unit) selected_
   rw [body]
-  exact ⟨_,rfl,key,fp.trans (flag _),par.trans (flag _),banked,ordered,all,min⟩
+  exact ⟨_,rfl,key,fp.trans (flag _),clobbersFP.trans (flag _),par.trans (flag _),banked,ordered,all,min⟩
 
 include mono in
 theorem internal {r : Recipe} (mem : r ∈ out.units) (worker : r.host = false) :

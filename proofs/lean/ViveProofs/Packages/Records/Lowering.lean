@@ -82,7 +82,8 @@ theorem prepared {r : Recipe} (ok : r.prepare naming = .ok (g,l)) :
   constructor
   · obtain ⟨_,ran,eq⟩ := Result.bind_ok ok
     cases eq
-    exact lowered ran
+    obtain ⟨records,inputs,layout⟩ := lowered ran
+    exact ⟨records,inputs,layout⟩
   rw [BodyGrants.input ok,Compiler.ByteLiterals.intern_eq]
   constructor
   · rfl

@@ -51,12 +51,23 @@ private def interfaceTypes (u : Unit) : List String := Id.run do
   for r in u.records do names := names.erase r.name
   return names.toList
 
-def renderRequest (request : Json) (headers : ProviderHeaders := {}) : Result (NativeFiles × List (String × Nat)) :=
-  match request with
-  | .arr _ => fromJson? request >>= (renderStateWithSplits · headers)
-  | _ => (fromJson? request >>= (render · headers)).map fun p =>
+def renderRecipes (input : Json) (headers : ProviderHeaders) (protect : Std.HashSet String := {}) :
+    Result (NativeFiles × List (String × Nat)) := do
+  match input with
+  | .arr _ => renderStateWithSplits (← fromJson? input) headers protect
+  | _ =>
+    let recipe : Recipe ← fromJson? input
+    let p ← render recipe headers (protect.contains recipe.symbol)
     let split := p.inline?.bind fun h => p.host?.map fun w => (h.symbol,w.publicHeader.utf8ByteSize)
-    (p.files,split.toList)
+    return (p.files,split.toList)
+
+/-- A recipe with its own symbol takes precedence over request metadata. -/
+def renderRequest (request : Json) (headers : ProviderHeaders := {}) : Result (NativeFiles × List (String × Nat)) :=
+  match request.getObjVal? "symbol", request.getObjVal? "recipe" with
+  | .error _, .ok input => do
+    let symbols ← request.getObjValAs? (List String) "protect"
+    renderRecipes input headers (.ofList symbols)
+  | _, _ => renderRecipes request headers
 
 def writeNative (output : String) (product : NativeFiles) : IO PUnit := do
   IO.FS.writeFile output product.code
@@ -106,15 +117,20 @@ def admitRequest (input output : String) : IO Json := do
 
 def Recipe.summary (r : Recipe) : Json := Id.run do
   let mut calls : Std.HashSet String := {}
-  for body in r.bodies do
-    if let some (.linked w) := body.decl.nativeLeaf then calls := calls.insert w.symbol
+  let mut fpCalls : Std.HashSet String := {}
+  for bodies in [r.bodies,r.inlineBodies] do
+    for body in bodies do
+      if let some (.linked w) := body.decl.nativeLeaf then
+        calls := calls.insert w.symbol
+        if Native.inheritedControls w.toLinkedWorker then fpCalls := fpCalls.insert w.symbol
   -- Both the compiled and inline layouts can select providers from this inventory.
   let storage := (r.records.filter StorageProvider.has).map Record.origin
   return Json.mkObj [
     ("symbol",toJson r.symbol), ("root",toJson r.roots.head!.1), ("host",toJson r.host),
     ("runtime",toJson r.runtime), ("imports",toJson r.imports), ("states",toJson r.stateTypes),
     ("foreign",toJson (providerOrigins r.bodies storage)), ("inlineForeign",toJson (providerOrigins r.inlineBodies)),
-    ("calls",toJson calls.toList.mergeSort)]
+    ("strict",toJson (r.flags.testBit 1)), ("fpWorker",toJson (!r.host && !r.flags.testBit 1 && r.flags.testBit 4)),
+    ("fpCalls",toJson fpCalls.toList.mergeSort), ("calls",toJson calls.toList.mergeSort)]
 
 /-- Only linkage and cache decisions cross into the build driver. Keep
     each recipe encoded until Core consumes it, even on a partial replan. -/

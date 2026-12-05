@@ -34,6 +34,36 @@ def read(path):
     return result
 
 
+def linked_objects(units, installed):
+    """Source and installed specializations share symbols. Prefer the selected source."""
+    linked = {}
+    pending = [n for unit in units.values() for n in unit["calls"]]
+    while pending:
+        name = pending.pop()
+        if name in linked or (name in units and not units[name]["host"]):
+            continue
+        linked[name] = installed[name]
+        pending.extend(installed[name][2]["calls"])
+    return linked
+
+
+def fp_companions(units, linked, pack):
+    """Close strict calls over the final plan, including unchanged worker recipes."""
+    if pack:
+        return {name for name, unit in units.items() if unit["fpWorker"]}
+    pending = [n for unit in units.values() if unit["strict"] for n in unit["fpCalls"]]
+    # An installed object can call either entry of a local worker.
+    pending.extend(n for _, _, obj in linked.values() for n in obj["calls"])
+    protected = set()
+    while pending:
+        name = pending.pop()
+        if name in protected or name not in units or not units[name]["fpWorker"]:
+            continue
+        protected.add(name)
+        pending.extend(units[name]["fpCalls"])
+    return protected
+
+
 def objects(link):
     """Keep planning and dependencies per entry, even for a shared disposer."""
     owners, parents = {}, {}

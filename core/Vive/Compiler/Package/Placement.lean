@@ -344,7 +344,7 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
     let flags := env.getD n 0
     let retained := input.getD n []
     (⟨n, retained, scalarPermissions g byName[n]! retained ctx, faulty.contains n,
-      convention.banked n, bankWrites.getD n [], flags.testBit 1, flags.testBit 2,
+      convention.banked n, bankWrites.getD n [], flags.testBit 1, flags.testBit 4, flags.testBit 2,
       !unsafeWorkers.contains n, !isolation.blocked.contains n, none, orderedGrants (grants.getD n [])⟩ : LinkedWorker)
   let facts := BoundaryCache.build g fun n =>
     boundary g.records byName[n]! (fun _ => abi n) (env.getD n 0) (effects.published n n)

@@ -516,6 +516,8 @@ structure LinkedWorker where
   /-- Byte formals whose auxiliary bank can change, independently of writes to the bytes. -/
   byteBankWrites : List Nat
   fp : Bool
+  /-- A reachable native call may change the caller's floating-point controls. -/
+  clobbersFP : Bool
   parallel : Bool
   workerSafe : Bool
   isolated : Bool
@@ -537,6 +539,11 @@ inductive NativeLeaf where
   | ambient (op : AmbientOp)
   | region (address extent : String)
   deriving Repr, Inhabited
+
+def NativeLeaf.clobbersFP : NativeLeaf → Bool
+  | .linked w => w.clobbersFP
+  | .external _ | .indirect _ | .assembly _ => true
+  | .ambient _ | .region .. => false
 
 structure Proc where
   name : String

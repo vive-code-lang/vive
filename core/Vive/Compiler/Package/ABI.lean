@@ -80,8 +80,12 @@ def calls (q : CheckedProc) := (q.callSites.toOption.getD []).map Prod.fst
   | _ => 0
 
 @[inline] def providerFlags : Option NativeLeaf → Nat
-  | some (.linked w) => (if w.banks then 1 else 0) ||| (if w.fp then 2 else 0) ||| (if w.parallel then 4 else 0)
-  | _ => 0
+  | none => 0
+  | some leaf =>
+    let clobbersFP := if leaf.clobbersFP then 16 else 0
+    match leaf with
+    | .linked w => (if w.banks then 1 else 0) ||| (if w.fp then 2 else 0) ||| (if w.parallel then 4 else 0) ||| clobbersFP
+    | _ => clobbersFP
 
 def localFlags (q : CheckedProc) : Nat :=
   let parallel := if Parallel.hasGate q || q.decl.threadSafeForeign then 4 else 0

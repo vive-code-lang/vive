@@ -22,6 +22,7 @@ structure Certificate (l : Placement) (o : RecipeOptions) (member : String) (r :
   roots : r.roots = [(member,member)]
   internal : r.host = false
   fresh : r.freshBanks = l.convention.fresh member
+  flags : r.flags = l.convention.flags.getD member 0
   runtime : r.runtime = l.convention.runtime member
   optimize : r.optimize = o.optimize
   debug : r.debugDirs? = o.debugDirs?
@@ -46,7 +47,7 @@ theorem built (ran : buildWorker l o m = .ok (r,uses)) : ∃ order, Certificate 
   change l.gather o (copies l o m) (examined l o m) m = .ok collected at run
   obtain ⟨order,paths,needed,rows⟩ := Contents.gathered run
   cases done
-  refine ⟨order,paths,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rows.bodies,have_,?_,?_,rows.effects,?_,?_,?_⟩
+  refine ⟨order,paths,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rows.bodies,have_,?_,?_,rows.effects,?_,?_,?_⟩
   · intro row
     simp only [List.mem_filter,←Std.HashSet.mem_iff_contains,needed]
   · exact congrArg List.eraseDups rows.included

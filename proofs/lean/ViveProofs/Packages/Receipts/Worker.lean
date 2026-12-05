@@ -9,6 +9,7 @@ open Vive.Core Vive.Compiler.Package Vive.Analysis.Reachable
 structure Policy (l r : Placement) (root : String) : Prop where
   frames : l.framesFor root = r.framesFor root
   fresh : l.convention.fresh root = r.convention.fresh root
+  flags : l.convention.flags.getD root 0 = r.convention.flags.getD root 0
   runtime : l.convention.runtime root = r.convention.runtime root
 
 variable {l r : Placement} {o : RecipeOptions} {u : UnitReads} {root : String} {v : Recipe}
@@ -55,7 +56,7 @@ theorem worker (original : buildWorker l o root = .ok (v,u)) (context : Context 
   rw [←original]
   unfold buildWorker
   dsimp only
-  simp only [hit,next,prices,links,context.includes,context.records,rowsEq,bind,Except.bind,policy.frames,policy.fresh,policy.runtime,decl]
+  simp only [hit,next,prices,links,context.includes,context.records,rowsEq,bind,Except.bind,policy.frames,policy.fresh,policy.flags,policy.runtime,decl]
 
 /-- In an unoptimized link, the returned unit receipt supplies the
     only worker names at which a declaration or boundary must agree. -/
