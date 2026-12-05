@@ -45,6 +45,7 @@ structure Member (p : Checked) (texts : List String) where
   key : Key
   gates : Gates
   proc : CheckedProc
+  callViews : Thunk (Std.HashSet Nat)
   found : p.findProc? key.1 = some proc
   definition : C.Views.Program.Definition texts key.2
   layout : Group.layout proc definition.worker
@@ -74,7 +75,7 @@ def member (p : Checked) (t : Index texts) (key : Key) (gates : Gates := []) : R
     if good : Group.layout q d.worker ∧ Typing.body q ∧ q.decl.callback.isNone ∧ C.Views.linked d.worker ∧
         Widths q d.worker ∧ (∀ row ∈ d.worker.blocks, C.Views.Loans.anchored d.worker row.2) then do
       let cert ← Motion.frame q d.worker
-      return ⟨key,gates,q,h,d,good.1,cert,Thunk.mk (fun _ => Hoisted.regions q d.worker),Thunk.mk (fun _ => Ordinal.regions q d.worker),C.Views.Regions.inspect d.worker,good.2.1,good.2.2.1,good.2.2.2.1,good.2.2.2.2.1,good.2.2.2.2.2⟩
+      return ⟨key,gates,q,Native.callViews q,h,d,good.1,cert,Thunk.mk (fun _ => Hoisted.regions q d.worker),Thunk.mk (fun _ => Ordinal.regions q d.worker),C.Views.Regions.inspect d.worker,good.2.1,good.2.2.1,good.2.2.2.1,good.2.2.2.2.1,good.2.2.2.2.2⟩
     else .error s!"{key.1}: unsupported byte worker layout"
   | none,_ => .error s!"{key.1}: missing worker"
   | _,none => .error s!"{key.1}: cannot read C worker {key.2}"
@@ -135,11 +136,6 @@ abbrev Connects (plan : List Argument) (routes : List Route) :=
   plan.length = routes.length ∧ ∀ row ∈ (plan.zip routes).zipIdx,
     Binding caller callee row.2 row.1.1 row.1.2
 
-private def sourceTypes (f : Member p texts) (i : Nat) : Result Ty :=
-  match f.proc.decl.slots[i]? with
-  | some s => .ok s.ty
-  | none => .error "missing source slot"
-
 private def values (f : Endpoint p) :=
   f.params.zipIdx.filterMap fun (v,i) => if v.mode.pointer then none else some i
 
@@ -169,7 +165,7 @@ def bridge (site : Site) (xs : List Nat) (ws : List CallWindow) (y n : Nat) :
   let ⟨direct⟩ ← require (callee.gates = []) "unproved callee entry conditions"
   let ⟨named⟩ ← require (callee.key.2 = site.symbol) "different C call target"
   let ⟨arity⟩ ← require (xs.length = callee.proc.decl.args.length) "different formal count"
-  match made : arguments (sourceTypes caller) (values callee) callee.proc.decl.args xs ws with
+  match made : arguments (Transfers.sourceType caller.proc) caller.callViews (values callee) callee.proc.decl.args xs ws with
   | .error why => .error why
   | .ok plan =>
     match placed : site.routes caller.worker.vars callee.params with

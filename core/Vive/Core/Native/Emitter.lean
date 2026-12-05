@@ -7,11 +7,25 @@ import Vive.Core.Optimize.Workers
 /-! Inputs used to render a specialized C worker. -/
 namespace Vive.Core.Native
 
+/-- A descriptor issued for a call needs an address only for that call.
+    User-opened windows may be reused. A fork needs stable storage through
+    the join, beyond the expression that initializes the child frame. -/
+def callViews (q : CheckedProc) : Thunk (Std.HashSet Nat) := Thunk.mk fun _ => Id.run do
+  let mut views := {}
+  for ins in q.code do
+    match ins with
+    | .step (.lendOctets i _) .. | .step (.object (.lend i ..)) .. =>
+      views := views.insert i
+    | .step .joinStart .. => return {}
+    | _ => pure ()
+  return views
+
 structure Emitter extends Optimizer.Workers.Frame, Module where
   unchangedFields : Thunk (Std.HashMap Nat (Std.HashSet Nat)) := Thunk.mk fun _ =>
     RecordFields.exchanges proc
   domainRoots : Thunk (Std.HashSet Nat) := Thunk.mk fun _ => SSA.FloatFacts.roots proc.graph
   zeroConstructions : Thunk (Std.HashSet Nat) := Thunk.mk fun _ => ZeroConstruction.sites proc
+  callViews : Thunk (Std.HashSet Nat) := Native.callViews proc
   slots : Array Slot := proc.decl.slots.toArray
   argumentCount : Nat := proc.decl.args.length
   /-- The saved-slot closure connects both sides of every move and call. -/

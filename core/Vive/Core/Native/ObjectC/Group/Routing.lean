@@ -17,6 +17,7 @@ abbrev Key := String × String
 structure Member (p : Checked) (u : C.TranslationUnit) where
   key : Key
   proc : CheckedProc
+  callViews : Thunk (Std.HashSet Nat)
   found : p.findProc? key.1 = some proc
   worker : Code
   parsed : C.Objects.Machine.parse u key.2 = some worker
@@ -32,7 +33,7 @@ def member (p : Checked) (u : C.TranslationUnit) (table : C.Objects.Machine.Inde
   | some q,some w =>
     if ok : Machine.layout q w ∧ Typing.body q ∧ q.decl.callback.isNone then
       let decl ← (Machine.types p.records q w).mapError (·.reason)
-      return ⟨key,q,found,w,by rw [← table.exact]; exact parsed,ok.1,decl.down,← protect q,Partition.discover q (Machine.scope q p.records w),ok.2.1,ok.2.2⟩
+      return ⟨key,q,Native.callViews q,found,w,by rw [← table.exact]; exact parsed,ok.1,decl.down,← protect q,Partition.discover q (Machine.scope q p.records w),ok.2.1,ok.2.2⟩
     else throw s!"{key.1}: C worker entry or local declarations differ"
   | _,_ => throw s!"missing worker {key.1} ({key.2})"
 
@@ -101,9 +102,8 @@ structure Edge (site : Invocation) (xs : List Nat) (ws : List CallWindow) (yes n
 def edge (site : Invocation) (xs : List Nat) (ws : List CallWindow) (y n : Nat) : Result (Edge caller callee required site xs ws y n) := do
   if h : site.symbol = callee.key.2 ∧ site.yes = C.label y ∧ site.no = C.label n ∧ xs.length = callee.proc.decl.args.length ∧
       (callee.worker.signed → caller.worker.signed) then
-    let source (i : Nat) := match caller.proc.decl.slots[i]? with | some s => .ok s.ty | _ => .error "missing slot"
     let values := callee.worker.worker.params.zipIdx.filterMap fun (v,i) => if v.pointer && C.Objects.Group.restores v then none else some i
-    match made : arguments source values callee.proc.decl.args xs ws with
+    match made : arguments (Transfers.sourceType caller.proc) caller.callViews values callee.proc.decl.args xs ws with
     | .error why => throw why
     | .ok plan =>
       let arity := h.2.2.2.1

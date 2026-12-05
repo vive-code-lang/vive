@@ -34,7 +34,7 @@ abbrev Readable (q : CheckedProc) (plan : List Argument) :=
 private def inspectSite (e : Emitter) : Instr → Result (List Formal)
   | .step (.call n _ xs ws) .. => do
     let callee ← lookupProc e.graph n
-    let plan ← arguments e.typeAt (e.inputs[n]?.getD []) callee.decl.args xs ws
+    let plan ← arguments e.typeAt e.callViews (e.inputs[n]?.getD []) callee.decl.args xs ws
     if Positions e callee xs ws ∧ Readable callee plan then
       return (demands xs plan).map (n,·)
     else throw s!"{e.proc.decl.name}: invalid argument positions for '{n}'"
@@ -76,7 +76,7 @@ structure Call (c : Certificate l) (e : Emitter) (name : String)
   resolved : l.graph.findProc? name = some callee
   places : Positions e callee xs ws
   readable : Readable callee plan
-  lowering : arguments e.typeAt (e.inputs[name]?.getD []) callee.decl.args xs ws = .ok plan
+  lowering : arguments e.typeAt e.callViews (e.inputs[name]?.getD []) callee.decl.args xs ws = .ok plan
   demands : ∀ j ∈ Transfers.demands xs plan, (name,j) ∈ c.retention.claims
 
 private theorem resolved (got : lookupProc p n = .ok q) : p.findProc? n = some q := by
@@ -220,19 +220,20 @@ theorem external (ready : ∀ w ∈ ws, WindowInputs f.slots xs w)
 
 end Call
 private theorem original {l : Lowering} (selected : w ∈ (l.planWorkers readTable prepared).workers) :
-    ∃ f ∈ l.workerFrames, w.proc = f.proc ∧ w.slots = (l.emitter f).slots ∧ w.inputs = l.inputs ∧
+    ∃ f ∈ l.workerFrames, w.proc = f.proc ∧ w.slots = (l.emitter f).slots ∧
+      w.callViews = (l.emitter f).callViews ∧ w.inputs = l.inputs ∧
       w.graph = l.graph := by
   obtain ⟨chosen,present,rfl⟩ := List.mem_map.mp selected
   obtain ⟨frame,here,eq⟩ := Optimizer.Workers.select_member present
   have proc : chosen.proc = frame.proc := congrArg (fun q : Optimizer.Procedure => q.proc) eq
-  exact ⟨frame,here,proc,congrArg (fun q : CheckedProc => q.decl.slots.toArray) proc,rfl,rfl⟩
+  exact ⟨frame,here,proc,congrArg (fun q : CheckedProc => q.decl.slots.toArray) proc,congrArg callViews proc,rfl,rfl⟩
 
 private theorem Call.reuse {c : Certificate l} (site : Call c e n xs ws q plan)
-    (slots : other.slots = e.slots) (inputs : other.inputs = e.inputs) (graph : other.graph = l.graph) :
+    (slots : other.slots = e.slots) (views : other.callViews = e.callViews) (inputs : other.inputs = e.inputs) (graph : other.graph = l.graph) :
     Call c other n xs ws q plan := by
   have types : other.typeAt = e.typeAt := by funext i; simp only [Emitter.typeAt,slots]
   exact ⟨graph,inputs.trans site.inputs,site.resolved,by simpa only [Positions,slots] using site.places,site.readable,
-    by simpa only [types,inputs] using site.lowering,site.demands⟩
+    by simpa only [types,views,inputs] using site.lowering,site.demands⟩
 
 /-- Variant selection changes how the worker reads its own formals.
     Outgoing calls still use the certified target's ABI. -/
@@ -240,9 +241,9 @@ theorem Certificate.selected (c : Certificate l) (selected : w ∈ (l.planWorker
     {pc : Nat} (site : w.proc.code[pc]? = some (.step (.call n ts xs ws) y z))
     (variant : Optimizer.Workers.WorkerVariant) :
     ∃ q plan, Call c (variantFrame variant w.toEmitter) n xs ws q plan := by
-  obtain ⟨f,used,proc,slots,inputs,graph⟩ := original selected
+  obtain ⟨f,used,proc,slots,views,inputs,graph⟩ := original selected
   obtain ⟨q,plan,checked⟩ := c.call used (proc ▸ site)
-  exact ⟨q,plan,checked.reuse slots inputs graph⟩
+  exact ⟨q,plan,checked.reuse slots views inputs graph⟩
 
 /-- Both workers of a checked fork consume the plans of the ordinary
     calls identified by the dispatch instruction. -/

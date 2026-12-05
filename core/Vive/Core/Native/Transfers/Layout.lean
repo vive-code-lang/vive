@@ -16,6 +16,11 @@ theorem writes_plain (a : Argument) (direct : a.writes = true) : a.window = none
 end Argument
 namespace Transfers
 
+def sourceType (caller : CheckedProc) (i : Nat) : Result Ty :=
+  match caller.decl.slots[i]? with
+  | some slot => .ok slot.ty
+  | none => .error "missing source slot"
+
 private theorem mapArguments {f : α → Result β} {xs : List α} {ys : List β} (ok : xs.mapM f = .ok ys) :
     ys.length = xs.length ∧ ∀ j : Nat, ∀ b, ys[j]? = some b → ∃ a, xs[j]? = some a ∧ f a = .ok b := by
   induction xs generalizing ys with
@@ -38,7 +43,7 @@ structure Layout (xs : List Nat) (ws : List CallWindow) (plan : List Argument) :
 
 /-- Successful emission with the checked arity preserves every actual
     place, formal type, ABI mode, window and guard decision in order. -/
-theorem layout (prepared : arguments types values formals xs ws = .ok plan)
+theorem layout (prepared : arguments types views values formals xs ws = .ok plan)
     (arity : xs.length = formals.length) :
     Layout xs ws plan ∧ ∀ j : Nat, ∀ a, plan[j]? = some a →
       (formals[j]?).map (fun s => s.ty) = some a.ty ∧ a.byValue = values.contains j := by

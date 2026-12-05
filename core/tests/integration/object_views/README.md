@@ -57,6 +57,11 @@ its `mutview<Entry>` to `row_stamp(rows:view<Entry>, index:word)` in
 count without copying records. After either ordinary exit, the caller keeps
 the mutable descriptor. A returned loan still restricts access until it ends.
 
+When a call borrows storage as a read-only view, the native worker
+can pass its address and length in a temporary descriptor. This lets
+the native compiler reuse stack space between calls. A named window
+keeps its existing descriptor. Neither form copies the elements.
+
 An inline array can also supply a view for the duration of a call. In
 [`mark_packet`](access.vive), two fields of the same record supply a
 `mutview<u32>` and `mutbytes`. With index 2, the word write succeeds,

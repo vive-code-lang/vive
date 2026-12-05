@@ -21,13 +21,16 @@ structure Argument where
 
 def Argument.writes (a : Argument) : Bool := a.passing matches .address
 
-def arguments (typeAt : Nat → Result Ty) (values : List Nat) (formals : List Slot)
-    (args : List Nat) (windows : List CallWindow) : Result (List Argument) :=
+def arguments (typeAt : Nat → Result Ty) (views : Thunk (Std.HashSet Nat)) (values : List Nat)
+    (formals : List Slot) (args : List Nat) (windows : List CallWindow) : Result (List Argument) :=
   (args.zip formals).zipIdx.mapM fun ((i,formal),pos) => do
     let value := values.contains pos
     if let some w := windows.find? (·.position == pos) then
       return ⟨i,formal.ty,.window w value (w.needsBounds args windows)⟩
-    if (← typeAt i).reborrowsAs formal.ty then return ⟨i,formal.ty,.readOnly value⟩
+    let actual ← typeAt i
+    let localView := !value && formal.live && formal.ty.isWindow && !formal.ty.isExclusiveView &&
+      views.get.contains i
+    if actual.reborrowsAs formal.ty || localView then return ⟨i,formal.ty,.readOnly value⟩
     -- Repeated read-only scalars need distinct objects at a restrict boundary.
     let mode := if value then .value
       else if formal.ty.isScalar && args.count i > 1 then .scalarCopy
@@ -54,11 +57,11 @@ def renderArguments (e : Emitter) (plan : List Argument) : Array String × Array
 
 def Emitter.joinActuals (e : Emitter) (arm : Parallel.Arm) : Result (List String) := do
   let callee ← lookupProc e.graph arm.name
-  let plan ← arguments e.typeAt (e.inputs[arm.name]?.getD []) callee.decl.args arm.slots []
+  let plan ← arguments e.typeAt e.callViews (e.inputs[arm.name]?.getD []) callee.decl.args arm.slots []
   return plan.map (·.render e true |>.1)
 
 def Emitter.callActuals (e : Emitter) (name : String) (formals : List Slot) (args : List Nat)
     (windows : List CallWindow) : Result (Array String × Array String) :=
-  (arguments e.typeAt (e.inputs[name]?.getD []) formals args windows).map (renderArguments e)
+  (arguments e.typeAt e.callViews (e.inputs[name]?.getD []) formals args windows).map (renderArguments e)
 
 end Vive.Core.Native
