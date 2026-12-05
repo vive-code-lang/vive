@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.422 / contract 435.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `ed0877007c5465f05fab2d061b2e888e6b336582`.
+> **Paired edition 0.1-draft.423 / contract 436.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `64995d2f4faf5262533c7b9b54857e00918e39d7`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -1647,6 +1647,10 @@ The separate [borrowed iterator libraries](../std/borrowed-iteration.md) retain 
 
 [`LinkedList<T>`](../std/linked-list.md) supplies an anchored `ListIter<T>` whose front and back follow logical node links and share one exact remaining count, including after arena-slot reuse. Its resident references retain the list view independently of the iterator. The ordinary [`ListIntoIter<T>`](../std/list_into_iter.vive) instead owns the list: each successful front/back step transfers one element, and an exhausted step retains the iterator. `list_into_remaining` returns the original arena and remaining nodes; `list_into_release_empty` consumes only an empty iterator and preserves a nonempty one on refusal. Disposable elements may be dropped; unsettled resources still require explicit settlement or transfer. These are checked source libraries, not new iterator instructions or a Surface collection connector. The map reader separately uses `slots.find`; the hash-set reader retains its existing scan.
 
+[`vector_push_reserved`](../std/owned-vector.md#choose-an-edit)
+appends one item without allocating. On refusal the prefix is
+unchanged and the caller receives its item back.
+
 Ordered vector insertion and removal are library algorithms over checked element transfers. `vector_insert` checks its index before growth; `vector_insert_reserved` refuses a full buffer without allocating. `vector_remove` preserves the remaining order and returns the original resident. Refusal preserves the vector and the incoming/vacant item slot. The former `buffer.insert` and `buffer.remove` primitive spellings are not accepted; import `std/owned_vector.vive` and call these procedures instead. The library has no C insertion/removal helper. The transferred item requires its own slot even when it holds the same word as the index.
 
 The library also provides word-span search, checked vector reversal/rotation, a full-key maximum heap and `vector_stable_sort_by_key<K:key,V>` over `KeyValue<K,V>`. Stable sorting compares only `K`, preserves the input order of equal keys and moves complete entries without requiring a key or disposer for `V`. Empty, singleton and already sorted vectors allocate no scratch. Otherwise both scratch allocations precede payload rearrangement; refusal of either preserves original order and ownership. A private index permutation is applied with checked resident swaps. This is not recovery from arbitrary corrupted internal state.
@@ -2477,7 +2481,16 @@ lend read access. Only the sole handle can open an edit. That edit
 vacates the handle and restores it on scope exit if it is still vacant.
 A nonempty replacement survives. The host must keep the slot alive
 through the edit and retain a handle through the last use of each
-borrow. This adapter does not change Core ownership or the C ABI.
+borrow.
+
+`update(make, apply)` uses that in-place edit for a sole handle.
+Otherwise it retains the previous version, if any, before calling
+`make()`. It passes `apply` the editable target, the handle count at
+entry and a read-only handle to the previous version when shared.
+A true result publishes the fresh target over any nested replacement.
+A false result or exception leaves any nested replacement in place.
+An in-place edit does not roll back. The C ABI and checked loan rules
+are unchanged.
 
 The `slot_state` library supplies `state_install(edit state, item)` for one resident. It reserves space for slot zero and transfers the item into that slot if vacant. Allocation failure or an occupied slot disposes of the incoming item and preserves the prior resident. A caller may retry initialization after refusal. [Library source](../std/slot_state.vive) · [Queue client](../tests/integration/packages/queue/)
 
@@ -3945,10 +3958,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/ed0877007c5465f05fab2d061b2e888e6b336582/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/64995d2f4faf5262533c7b9b54857e00918e39d7/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show ed0877007c5465f05fab2d061b2e888e6b336582:core/Vive/Core/Check.lean
+git show 64995d2f4faf5262533c7b9b54857e00918e39d7:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

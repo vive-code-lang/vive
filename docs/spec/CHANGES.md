@@ -4,6 +4,20 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 423 / contract 436 — update a shared version and append without growth
+
+Under [VC-013](../../core/spec/SPEC.md#vc-013), a thread-confined
+C++20 host can [edit a sole owner or publish a replacement](../../core/design/packages.md#keep-a-version-alive-across-a-callback).
+An existing shared version stays pinned through construction and
+publication. The [image client](../../core/tests/integration/packages/queue/client.cc)
+covers reentry and refusal.
+
+[`vector_push_reserved`](../../core/std/owned-vector.md#choose-an-edit)
+appends without growing the buffer. A full buffer returns the item.
+[Scoped arguments](../../surface/spec/SPEC.md#scoped-disposal) dispose
+of a temporary returned on refusal. Existing callers, ownership rules
+and the native ABI are unchanged.
+
 ## Draft 422 / contract 435 — select optional AArch64 instructions at runtime
 
 Under [VC-013](../../core/spec/SPEC.md#vc-013), a [private assembly leaf](../../core/spec/SPEC.md#native-assembly)
@@ -7595,3 +7609,5 @@ Interface review at `7c2baacf595ceb4a0a91c53a311a8bb122e2fb1a`: Reviewed packed 
 Interface review at `298a56670b8cc4c72929cb6ca04d5fe53764588a`: Reviewed subdirectory selection for standard modules and the consumer with a module-specific assembly grant.
 
 Interface review at `ed0877007c5465f05fab2d061b2e888e6b336582`: Reviewed AArch64 feature selection, archive round trips, native module use and the assembly grammar.
+
+Interface review at `64995d2f4faf5262533c7b9b54857e00918e39d7`: Reviewed the local owner update, reserved vector push and both outcome fixtures.
