@@ -29,8 +29,8 @@ structure Import (p : Checked) (out : LinkPlan) (standalone : Bool) (symbol name
 structure Facts (p : Checked) (out : LinkPlan) (standalone : Bool) (symbol name : String) (src : CheckedProc) (b : Boundary) : Prop where
   source : Binding p out symbol name src
   flags : ∀ bit, b.flags.testBit bit ↔ Feature p name bit
-  provided : (suppliedLeaf src.decl).isSome → b.body.decl.nativeLeaf = src.decl.nativeLeaf
-  imported : suppliedLeaf src.decl = none →
+  provided : (suppliedLeaf p.records src.decl).isSome → b.body.decl.nativeLeaf = src.decl.nativeLeaf
+  imported : suppliedLeaf p.records src.decl = none →
     ∃ abi, b.body.decl.nativeLeaf = some (.linked abi) ∧ Import p out standalone symbol name abi
 
 variable (h : Plans.Certificate p es trusted opts objects archive closed selection out l ws hs)
@@ -42,13 +42,13 @@ private theorem reused : l.workers.named = [] := by simpa [h.units.specialized] 
 private theorem resolve (m : sym ∈ l.entries) :
     ∃ n src, Binding p out sym n src ∧ l.workers.root n = sym ∧
       l.workers.byName[sym]!.decl.nativeLeaf = src.decl.nativeLeaf ∧
-      suppliedLeaf l.workers.byName[sym]!.decl = suppliedLeaf src.decl := by
+      suppliedLeaf l.workers.graph.records l.workers.byName[sym]!.decl = suppliedLeaf p.records src.decl := by
   obtain ⟨q,read⟩ := h.layout.installed m
   obtain ⟨_,_,b⟩ := h.layout.sources
   have empty := reused h plain
   obtain ⟨a,ma,live,id_,rfl⟩ := origin b empty read
   refine ⟨a.decl.name,a,⟨h.units.sources ▸ live,((original (selected b empty)).mp ma).2,id_.symm.trans (assignment b empty ma).1⟩,id_,?_⟩
-  rw [Std.HashMap.getElem!_eq_get!_getElem?,b.lookup,Typing.Contracts.indexed,read]
+  rw [Std.HashMap.getElem!_eq_get!_getElem?,b.lookup,Typing.Contracts.indexed,read,(schema b empty).1]
   exact ⟨rfl,rfl⟩
 
 include mono in

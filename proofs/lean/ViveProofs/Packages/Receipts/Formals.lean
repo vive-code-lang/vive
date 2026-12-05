@@ -28,7 +28,7 @@ def Quoted (l : Placement) := ∀ n, formals (l.facts.read n).body.decl = formal
 theorem quoted (h : Layout.Derived l p es trust summaries objects archive closed selection) : Quoted l := by
   intro n
   obtain ⟨_,_,fact⟩ := h.facts
-  cases eq : suppliedLeaf l.workers.byName[n]!.decl with
+  cases eq : suppliedLeaf l.workers.graph.records l.workers.byName[n]!.decl with
   | some v => rw [(fact n).installed (by simp [eq])]; rfl
   | none =>
     obtain ⟨abi,_,made⟩ := (fact n).defined eq

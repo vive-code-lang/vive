@@ -76,15 +76,15 @@ def positions (b : Boundary) := match b.body.decl.nativeLeaf with
   | some (.linked w) => some w.retained
   | _ => none
 
-def installed (q : CheckedProc) (mask : List Nat) :=
-  if (suppliedLeaf q.decl).isNone then some mask else match q.decl.nativeLeaf with
+def installed (records : List Record) (q : CheckedProc) (mask : List Nat) :=
+  if (suppliedLeaf records q.decl).isNone then some mask else match q.decl.nativeLeaf with
   | some (.linked w) => some w.retained
   | _ => none
 
 theorem reads (h : Layout.Derived l p es trust sums obj pub mode sel) :
-    positions (l.facts.read k) = installed l.workers.byName[k]! ((InputPlan.analyze l.workers.graph).getD k []) := by
+    positions (l.facts.read k) = installed l.workers.graph.records l.workers.byName[k]! ((InputPlan.analyze l.workers.graph).getD k []) := by
   obtain ⟨_,_,get⟩ := h.facts
-  cases e : suppliedLeaf l.workers.byName[k]!.decl
+  cases e : suppliedLeaf l.workers.graph.records l.workers.byName[k]!.decl
   · obtain ⟨abi,typed,body⟩ := (get k).defined e
     simp only [positions,body,installed,e]
     exact congrArg some typed.retained
@@ -106,7 +106,7 @@ theorem unchanged (a : Layout.Derived l p es t old obj pub mode sel) (left : l.w
   rw [reads a,reads b,masks]
   have exact_ := ok.body _ _ _ m k
   simp only [Std.HashMap.getElem!_eq_get!_getElem?,x.lookup,y.lookup,Typing.Contracts.indexed,m,k,Option.get!_some]
-  simp only [installed,exact_.1]
+  simp only [installed,exact_.1,(Reselection.schema x left).1,(Reselection.schema y right).1]
 
 /-- Two compilations of the same source-built images with any two root,
     export and trust lists have the same ordered argument ABI wherever

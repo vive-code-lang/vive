@@ -26,7 +26,7 @@ theorem refreshes (ok : refresh image deps = .ok result) :
   exact described abi names
 
 def BoundaryABI (l : Placement) (out : LinkPlan) :=
-  ∀ n b, (n,b) ∈ out.facts → suppliedLeaf l.workers.byName[n]!.decl = none →
+  ∀ n b, (n,b) ∈ out.facts → suppliedLeaf l.workers.graph.records l.workers.byName[n]!.decl = none →
     ∃ abi, b.body = Body.pack (opaqueBody l.workers.byName[n]! abi) ∧
       ∀ i, i ∈ abi.retained ↔ Inputs.Retained l.workers.graph n i
 

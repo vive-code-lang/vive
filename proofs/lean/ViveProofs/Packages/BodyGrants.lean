@@ -56,7 +56,7 @@ theorem approved (n : String) : Approved trusted l.workers.byName[n]! := by
     exact fun _ m => Grants.Direct.trusted h.grants (List.mem_of_find?_eq_some hit) (.inl m)
 
 theorem boundary (n : String) : Admitted trusted (l.facts.read n).body := by
-  cases leaf : suppliedLeaf l.workers.byName[n]!.decl with
+  cases leaf : suppliedLeaf l.workers.graph.records l.workers.byName[n]!.decl with
   | none =>
     obtain ⟨abi,shape,_,_,ok,_⟩ := h.linked leaf
     rw [shape]

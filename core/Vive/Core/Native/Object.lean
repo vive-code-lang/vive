@@ -11,7 +11,7 @@ def rustType : Ty → String
   | .fp .binary32 => "u32" | .boolean => "bool"
   | t => objectName t
 
-private def rustInterface (t : Ty) (methods : List (String × MethodSlots)) : String :=
+private def rustInterface (records : List Record) (t : Ty) (methods : List (String × MethodSlots)) : String :=
   let name := objectName t
   let table := name ++ "_vtable"
   let transfer := "vv_transfer_" ++ name
@@ -23,7 +23,7 @@ private def rustInterface (t : Ty) (methods : List (String × MethodSlots)) : St
       | .objectSlice e => ["*const " ++ rustType e,"usize"]
       | .objectOut (.slice .bytes) => ["*mut *const core::ffi::c_void","*mut usize"]
       | .objectOut (.slice e) => ["*mut *const " ++ rustType e,"*mut usize"]
-      | .objectOut (.ref e) => ["*mut *const " ++ if HostABI.isState e then "core::ffi::c_void" else rustType e]
+      | .objectOut (.ref e) => ["*mut *const " ++ if (Foreign.receiverHandle? records slot).isSome then "core::ffi::c_void" else rustType e]
       | .objectView e => ["*mut " ++ rustType e,"usize"]
       | .storeIn _ => [transfer]
       | .objectEdit t => ["*mut " ++ if Foreign.isStore t then "core::ffi::c_void" else rustType t]
@@ -41,7 +41,7 @@ private def rustInterface (t : Ty) (methods : List (String × MethodSlots)) : St
 private def rustDeclaration (p : Checked) (t : Ty) : Result String := do
   if let .named n _ := t then
     if let some r := p.records.find? (·.name == n) then
-      if !r.vtable.isEmpty then return rustInterface t r.vtable
+      if !r.vtable.isEmpty then return rustInterface p.records t r.vtable
   let (repr,fields) ← match t with
     | .array n elem => pure ("C", [s!"pub data: [{rustType elem}; {n}],"])
     | .named name args => do
@@ -104,6 +104,7 @@ private def aggregates (p : Checked) (roots : List Ty) : Result (List Ty) := do
   let visible : Ty → Result (List Ty) := fun t => match t with
     | .buf e => .ok (if HostABI.exposedElement p.records e then [e] else [])
     | .slots _ => .ok []
+    | .ref e => if Foreign.privateObject p.records e then .ok [] else typeDependencies p t
     | _ => typeDependencies p t
   return (← Analysis.Postorder.ofRoots roots visible).1.filter fun t => t matches .array .. | .named ..
 

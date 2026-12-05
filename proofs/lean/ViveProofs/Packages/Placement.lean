@@ -61,12 +61,12 @@ structure Fact (w : Workers) (c : Convention) (summaries : Summaries) (grants : 
   summary : fact.effects = (effects w.graph summaries).published name name
   flags : fact.flags = (Layout.flags w).getD name 0
   outcome : fact.neverRefuses = w.byName[name]!.decl.withoutRefusal w.byName[name]!.code
-  installed : (suppliedLeaf w.byName[name]!.decl).isSome → fact.body = Body.pack w.byName[name]!
-  defined : suppliedLeaf w.byName[name]!.decl = none →
+  installed : (suppliedLeaf w.graph.records w.byName[name]!.decl).isSome → fact.body = Body.pack w.byName[name]!
+  defined : suppliedLeaf w.graph.records w.byName[name]!.decl = none →
     ∃ abi, Linked w c grants name abi ∧ fact.body = Body.pack (opaqueBody w.byName[name]! abi)
 
 private theorem made (abi : _root_.Unit → LinkedWorker) (h : Linked w c grants n (abi ())) :
-    Fact w c summaries grants n (boundary w.byName[n]! abi ((flags w).getD n 0) ((effects w.graph summaries).published n n)) :=
+    Fact w c summaries grants n (boundary w.graph.records w.byName[n]! abi ((flags w).getD n 0) ((effects w.graph summaries).published n n)) :=
   ⟨rfl,rfl,rfl,fun present => by simp [boundary,present],
     fun absent => ⟨abi (),h,by simp [boundary,absent]⟩⟩
 
@@ -249,7 +249,7 @@ theorem flags_exact : (l.facts.read n).flags.testBit bit ↔ Environment.Require
 
 /-- A separately compiled worker exposes precisely the transitive
     permissions and environment requirements of its selected body. -/
-theorem ordered {w : LinkedCall} (defined : suppliedLeaf l.workers.byName[n]!.decl = none)
+theorem ordered {w : LinkedCall} (defined : suppliedLeaf l.workers.graph.records l.workers.byName[n]!.decl = none)
     (emit : (l.facts.read n).body.decl.nativeLeaf = some (.linked w)) : Grants.Ordered w.grants := by
   obtain ⟨_,_,get⟩ := h.facts
   obtain ⟨abi,auth,shape⟩ := (get n).defined defined
@@ -259,7 +259,7 @@ theorem ordered {w : LinkedCall} (defined : suppliedLeaf l.workers.byName[n]!.de
   rw [auth.grants]
   exact Grants.ordered _
 
-theorem linked (defined : suppliedLeaf l.workers.byName[n]!.decl = none) :
+theorem linked (defined : suppliedLeaf l.workers.graph.records l.workers.byName[n]!.decl = none) :
     ∃ abi, (l.facts.read n).body = Body.pack (opaqueBody l.workers.byName[n]! abi) ∧ abi.symbol = n ∧
       (∀ k, k ∈ abi.grants ↔ Grants.Requires l.workers.graph n k) ∧ abi.grants ⊆ trusted ∧
       (abi.fp ↔ Environment.Requires l.workers.graph n 1) ∧

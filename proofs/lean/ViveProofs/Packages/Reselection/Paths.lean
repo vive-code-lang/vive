@@ -17,6 +17,17 @@ def Exclusive (g : Checked) (f : String → String) :=
 theorem selected (b : Basis p roots trust archive w g prov) (plain : w.named = []) :
     p.specializeRoots roots .shared = .ok (g,[]) := by rw [←plain]; exact b.selected
 
+theorem schema (b : Basis p ns trusted saved w g prov) (v : w.named = []) :
+    w.graph.records = p.records ∧ (p.residentEdits = [] → w.graph.residentEdits = []) := by
+  rw [b.renamed]
+  have h := (KeyLower.sourceGraphWith_results (search (selected b v))).1
+  constructor
+  · have eq := congrArg Checked.records h
+    exact eq
+  · intro none
+    rw [WorkerIndex.rename,h]
+    simp [none]
+
 theorem assignment (b : Basis p roots trust archive w g prov) (plain : w.named = []) (m : q ∈ g.procs) :
     let n := q.decl.name
     w.root n = workerSymbol p.records q (concrete n) ∧ w.index.change n = w.root n := by

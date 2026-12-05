@@ -46,7 +46,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       ["  if (" ++ any ++ ") {"] ++ settle ++ ["    return -1;", "  }"]
   let temps := outputs.map fun (s, i) =>
     let count := if s.ty matches .slice _ then " size_t " ++ out i ++ "_len;" else ""
-    "  " ++ foreignObjectType (shape s) symbol i ++ " " ++ out i ++ ";" ++ count
+    "  " ++ foreignObjectType (shape s) symbol i records ++ " " ++ out i ++ ";" ++ count
   let actuals := args.flatMap fun (s, i) =>
     if i == 0 && indirect then [receiver ++ "->state"]
     else if i == 0 && !cb.arguments.isEmpty then cb.arguments
@@ -65,18 +65,25 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       | _ => [if !s.live then "&" ++ out i else if e.valueInputs.contains i then arg i else "*" ++ arg i]
   -- Admit every handle before publishing any result. Its resident layout
   -- belongs to the package, and nested edits may have disabled it.
-  let admit := outputs.filterMap fun (s,i) =>
-    (Foreign.receiverStore? (s.ty,s.methodMode)).map fun store =>
-      s!"    if (!{out i} || {HostABI.refusedState e.layout store (out i)}) return false;"
+  let handles := outputs.filterMap fun (s,i) =>
+    (Foreign.receiverHandle? records (s.ty,s.methodMode)).map (·,i)
+  let owned := handles.filterMap fun (t,_) => if Foreign.isStore t then none else some t
+  let declarations := String.join (owned.eraseDups.map fun t => HostABI.Snapshot.state e.layout t true)
+  let admit := handles.map fun (t,i) =>
+    let invalid := if Foreign.isStore t then HostABI.refusedState e.layout t (out i)
+      else s!"{out i}->drop != {e.layout.dropName t}"
+    s!"    if (!{out i} || {invalid}) return false;"
   let copies := fun ok => (Foreign.exitWrites e.proc.decl outputs ok).flatMap fun (s, i) =>
     match shape s with
     | .objectOut (.slice _) => [s!"    {arg i}->data = {out i}; {arg i}->len = {out i}_len;"]
-    | .objectOut (.ref (.slots _)) | .objectOut (.ref (.buf _)) =>
-      [s!"    *{arg i} = {HostABI.storageAddress s.ty (out i)};"]
+    | .objectOut (.ref t) =>
+      let address := if Foreign.isStore t then HostABI.storageAddress t (out i)
+        else if owned.contains t then "&" ++ out i ++ "->value" else out i
+      [s!"    *{arg i} = {address};"]
     | .recordOut fields => fields.zipIdx.map fun (name,n) =>
       s!"    {arg i}->f{n} = {out i}.{foreignField name n};"
     | _ => ["    *" ++ arg i ++ " = " ++ out i ++ ";"]
-  return cb.definition ++ prototype ++ " {\n" ++ String.intercalate "\n"
+  return declarations ++ cb.definition ++ prototype ++ " {\n" ++ String.intercalate "\n"
     (["  /* Trusted ABI, exit occupancy and nounwind; no foreign semantics are proved. */"] ++ temps ++
      (if e.fpEnvironment then ["  vv_ieee_control " ++ stem ++ "env = vv_ieee_save();"] else []) ++
      cb.setup ++ loans ++ transfers ++ ["  bool " ++ status ++ " = " ++ callee ++ "(" ++ String.intercalate ", " actuals ++ ");"] ++

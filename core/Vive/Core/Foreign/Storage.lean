@@ -1,0 +1,40 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ScopedRecords
+import Vive.Core.Requirements.Structural
+
+/-! A host may carry a closed product while its stores keep their payload
+    layouts private. Duplicable values and owners have different lifetimes. -/
+namespace Vive.Core.Foreign
+
+def headerStep (records : List Record) (borrowed : Bool) : Ty → Option ParamStep
+  | .buf _ | .slots _ => if borrowed then some (.done []) else none
+  | .array _ elem => some (.element elem)
+  | .named name args => do
+    let r ← records.find? (·.name == name)
+    guard (!r.isResource && !r.isHostOwned && !r.isHostView && !r.isScoped &&
+      r.vtable.isEmpty && (borrowed || r.cases.isEmpty) && r.allocator.isNone)
+    return .fields (r.fieldsAt args)
+  | t => if t.isScalar then some (.done []) else none
+
+def headerValue (records : List Record) (t : Ty) (borrowed := false) : Bool :=
+  (t.collectParams (headerStep records borrowed)).isSome
+
+def admitsSnapshot (records : List Record) (t : Ty) : Bool :=
+  (t.useParams records .duplicate).isSome && (t.useParams records .forget).isSome &&
+  headerValue records t true
+
+def admitsOwner (records : List Record) (t : Ty) : Bool :=
+  headerValue records t true && t.collectParams (ThreadAccess.transfer.step records) == some [] &&
+    t.dropParams records == some []
+
+/-- On refusal, name the component whose declaration needs attention.
+    Successful admission does not build diagnostic paths. -/
+def ownerRefusal (records : List Record) (t : Ty) : String := Id.run do
+  for (reason, step) in [("has no inline host layout", headerStep records true),
+      ("is not mobile", ThreadAccess.transfer.step records), ("has no disposer", Ty.dropStep records)] do
+    let children := fun ty => (ParamStep.children step ty).mapError fun _ =>
+      s!"cannot expose '{t.spelling}' because '{ty.spelling}' {reason}"
+    if let .error why := Analysis.Reachable.reachableFromRoots [t] children then return why
+  return s!"'{t.spelling}' needs a closed, move-only owner"
+
+end Vive.Core.Foreign

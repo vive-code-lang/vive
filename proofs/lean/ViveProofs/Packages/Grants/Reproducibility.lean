@@ -56,7 +56,7 @@ theorem Facts.equal_grants (left : Facts p x c key n q old) (right : Facts p y d
     (read : old.body.decl.nativeLeaf = some (.linked a)) (got : new.body.decl.nativeLeaf = some (.linked b)) :
     a.grants = b.grants := by
   obtain ⟨rfl,rfl⟩ := identity left.source right.source
-  cases value : suppliedLeaf q.decl with
+  cases value : suppliedLeaf p.records q.decl with
   | none =>
     obtain ⟨_,old,first⟩ := left.imported value
     obtain ⟨_,new,second⟩ := right.imported value

@@ -2,57 +2,66 @@
 import Vive.Core.Native.Object
 import Vive.Core.Native.HostABI.Adapters
 
-/-! A snapshot transports a closed value between native calls. Its carrier
-    is vacant until a successful publication. Only shared inputs see it. -/
+/-! A private aggregate lives inline in a typed host carrier. A
+    copyable snapshot records readiness. A move-only owner records the
+    package destructor, which also identifies the live concrete type. -/
 namespace Vive.Core.Native.HostABI.Snapshot
 
-def admits (records : List Record) (t : Ty) : Bool :=
-  (t.useParams records .duplicate).isSome && (t.useParams records .forget).isSome &&
-  headerValue records t true
-
-def type? (l : Layout) (s : Slot) : Option Ty := do
-  let t ← if s.live then do
+private def aggregate? (s : Slot) : Option Ty := do
+  let t ← if s.live && !Object.edited s then do
     let .ref t := s.ty | none
     pure t
   else pure s.ty
-  guard ((t matches .named .. | .array ..) && !l.isPublicObject t)
+  guard (t matches .named .. | .array ..)
   return t
 
-private def label (t : Ty) := Naming.exposed (Naming.typeLabel t)
-def carrier (t : Ty) := "vv_snapshot_" ++ label t
+def type? (l : Layout) (s : Slot) := (aggregate? s).filter (!l.isPublicObject ·)
 
-def parameter (t : Ty) (shared : Bool) (name : String) : Parameter :=
+/-- Give each linked constructor and its readers the same drop function.
+    Public objects and copyable snapshots have no such dependency. -/
+def privateOwners (records : List Record) (types : List Ty) : List Ty :=
+  types.eraseDups.filter fun t => Foreign.privateObject records t && !Foreign.admitsSnapshot records t
+
+def ownerTypes (records : List Record) (d : Proc) : List Ty :=
+  privateOwners records (d.args.filterMap aggregate?)
+
+def parameter (t : Ty) (owned shared : Bool) (name : String) : Parameter :=
   let cv := if shared then "const " else ""
-  .wrapped (cv ++ carrier t ++ " *") (cv ++ "vv_val_" ++ label t) name
+  .wrapped (cv ++ carrier t owned ++ " *") (cv ++ "vv_val_" ++ label t) name
 
-def state (l : Layout) (t : Ty) : String :=
-  let name := carrier t
-  let key := "VV_DECL_" ++ name
-  String.intercalate "\n" [
-    "#ifndef " ++ key, "#define " ++ key,
-    "typedef struct { " ++ l.ctype t ++ " value; uint8_t ready; } " ++ name ++ ";",
-    "#endif",""]
-
-def declarations (p : Checked) (l : Layout) (roots : List Ty) : Result (List String) := do
+def declarations (p : Checked) (l : Layout) (owned : Std.HashSet Ty) (roots : List Ty) : Result (List String) := do
   if roots.isEmpty then return []
   let l := {l with namePrefix := "vv_", separate := true}
-  for t in roots do
-    unless admits p.records t do
-      throw s!"'{t.spelling}' needs repr C or a copyable, forgettable value without loans at an object boundary"
-  let mut out := #[]
+  unless owned.isEmpty do
+    let owners := roots.filter owned.contains
+    for t in owners do
+      unless Foreign.admitsOwner p.records t do throw (Foreign.ownerRefusal p.records t)
+    if (← reachableTypes p owners).any Ty.isBorrowed then
+      throw "persistent state cannot contain a call-scoped borrow"
+  let mut out := if owned.isEmpty then #[] else #["#include \"vive_core.h\""]
   for t in ← headerTypes p roots do
     if !(t matches .named .. | .array ..) then continue
     let d ← if l.isPublicObject t then objectDeclaration p l t true else headerProduct p l t
     out := out.push d
-  for t in roots do out := out.push (state l t)
-  let types := roots.map fun t => s!"using vv_val_{label t} = ::vive::snapshot<{carrier t}>;"
+  for t in roots do out := out.push (state l t (owned.contains t))
+  let types := roots.map fun t =>
+    let owns := owned.contains t
+    let kind := if owns then "value_owner" else "snapshot"
+    s!"using vv_val_{label t} = ::vive::{kind}<{carrier t owns}>;"
   return out.toList ++ [wrappedDeclarations types]
 
-def objects (p : Checked) (l : Layout) (byValue : Bool) (roots : List Ty) (args : List (Slot × Nat)) :
+def objects (p : Checked) (l : Layout) (d : Proc) (owned : Std.HashSet Ty) (byValue : Bool) (roots : List Ty) (args : List (Slot × Nat)) :
     Result (List String × List String) := do
   if roots.isEmpty then return ← Object.declarations p l args
   if byValue then throw "an opaque value uses the status ABI"
-  let snapshots ← declarations p l roots
+  for (s,_) in args do
+    if let some t := type? l s then
+      if s.live then
+        unless d.liveOnExit true s && d.liveOnExit false s do
+          throw s!"'{s.name}' must stay live on both exits"
+      else if owned.contains t && !d.isFreshSuccessResult s then
+        throw s!"'{s.name}' must produce its owner only on success"
+  let snapshots ← declarations p l owned roots
   let (cs,rs) ← Object.declarations p l (args.filter fun (s,_) => (type? l s).isNone)
   return (cs ++ snapshots,rs)
 
@@ -82,14 +91,18 @@ def inputChecks (p : Checked) (t : Ty) (i : Nat) (failure : String) : List Strin
   let refuse := "return " ++ failure ++ ";"
   s!"  if (!x{i}->ready) {refuse}" :: validate p t s!"x{i}->value" refuse 0
 
-def localArg (l : Layout) (s : Slot) (i : Nat) (byValue : Bool) : List String :=
+def localArg (l : Layout) (owned : Std.HashSet Ty) (s : Slot) (i : Nat) (byValue : Bool) : List String :=
   match type? l s with
   | none => if s.live then [] else [s!"  {l.ctype s.ty} x{i};"]
   | some t =>
-    if !s.live then [s!"  {carrier t} x{i}; x{i}.ready = 1;"]
-    else if byValue then [] else [s!"  {l.ctype s.ty} r{i} = &x{i}->value;"]
+    if !s.live then
+      let owns := owned.contains t
+      let live := if owns then "drop = " ++ l.dropName t else "ready = 1"
+      [s!"  {carrier t owns} x{i}; x{i}.{live};"]
+    else if byValue || Object.edited s then [] else [s!"  {l.ctype s.ty} r{i} = &x{i}->value;"]
 
-def argument (i : Nat) (live byValue : Bool) : String :=
-  if !live then s!"&x{i}.value" else if byValue then s!"&x{i}->value" else s!"&r{i}"
+def argument (i : Nat) (s : Slot) (byValue : Bool) : String :=
+  if !s.live then s!"&x{i}.value"
+  else if byValue || Object.edited s then s!"&x{i}->value" else s!"&r{i}"
 
 end Vive.Core.Native.HostABI.Snapshot

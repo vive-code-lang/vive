@@ -69,6 +69,19 @@ template<class State> class snapshot {
   friend struct borrowed::detail::handle_access;
 };
 
+// The checked worker edits value in place. Only a successful constructor
+// publishes a disposer, and a fault clears it after unwinding the value.
+template<class State> class value_owner {
+  static void release(State* s) noexcept {
+    if (auto drop = std::exchange(s->drop, nullptr)) drop(&s->value);
+  }
+  detail::owned_state<State, release> owner_;
+  friend struct borrowed::detail::handle_access;
+
+public:
+  void reset() noexcept { owner_.reset(); }
+};
+
 template<class T> class opaque_buffer {
   detail::owned_state<vv_buffer_state, vv_buffer_state_dispose> owner_;
   friend struct borrowed::detail::handle_access;
@@ -127,11 +140,22 @@ namespace detail {
 
 // Keep the real descriptor address for overlap checks and bound calls.
 struct handle_access {
+  template<class T> static auto address(value_owner<T>& x) noexcept { return x.owner_.get(); }
+  template<class T> static auto address(const value_owner<T>& x) noexcept { return x.owner_.get(); }
   template<class T> static auto address(snapshot<T>& x) noexcept { return &x.state_; }
   template<class T> static auto address(const snapshot<T>& x) noexcept { return &x.state_; }
   template<class T> static auto address(slice<T>& x) noexcept { return &x.value_; }
   template<class T> static auto address(opaque_buffer<T>& x) noexcept { return x.owner_.get(); }
   template<class T> static auto address(const opaque_buffer<T>& x) noexcept { return x.owner_.get(); }
+};
+
+// A returned loan names a live carrier. Vive validates it before publishing
+// the address of the record stored inside.
+template<class State> struct parameter<const value_owner<State>&> {
+  static constexpr size_t width = 1;
+  template<size_t I> static void write(auto& args, const value_owner<State>& owner) noexcept {
+    *operand_at<I, const State**>(args) = handle_access::address(owner);
+  }
 };
 
 // Inputs consumed on both exits carry the declaring package's disposer.

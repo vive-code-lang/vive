@@ -48,19 +48,12 @@ structure InlineHost where
   unit : C.TranslationUnit
   imports? : Option Native.HeaderImports := none
 
-private def importType (b : Native.HeaderImports) :=
-  let drops := b.stores.zipIdx.map fun (ty,i) =>
-    let storage := if ty matches .buf _ then "vv_buffer" else "vv_slots"
-    s!"  void (*drop{i})({storage} *);"
-  let workers := b.workers.map fun (name,n) => s!"  int (*call_{name})({Native.workerParams n});"
-  "struct vive_row;\nstruct " ++ b.symbol ++ " {\n" ++ String.intercalate "\n" (drops ++ workers) ++ "\n};\n"
-
 /-- The package owns the worker symbols and each resident type's disposer.
     All translation units use these same addresses, including on faults. -/
 private def importTable (layout : Native.Layout) (b : Native.HeaderImports) :=
   let declarations := b.workers.map fun (name,n) => s!"extern int {name}({Native.workerParams n});"
   let drops := b.stores.map layout.dropName
-  importType b ++ String.intercalate "\n" declarations ++ "\nconst struct " ++ b.symbol ++ " " ++
+  b.declaration layout ++ String.intercalate "\n" declarations ++ "\nconst struct " ++ b.symbol ++ " " ++
     b.symbol ++ " = { " ++ String.intercalate ", " (drops ++ b.workers.map Prod.fst) ++ " };"
 
 /-- Redirect direct calls only. Taking the address still names the external ABI. -/
@@ -116,10 +109,10 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders := {}) : Res
   let q ← graph.procedure root
   let stores := recipe.stateTypes
   -- The header needs all the ordinary types, but only descriptors for stores.
-  let layout ← if stores.isEmpty then pure l.layout else do
-    let workers := graph.procs.filterMap fun p => match p.decl.nativeLeaf with
-      | some (.linked w) => some (w.symbol,p.decl.args.length)
-      | _ => none
+  let workers := graph.procs.filterMap fun p => match p.decl.nativeLeaf with
+    | some (.linked w) => some (w.symbol,p.decl.args.length)
+    | _ => none
+  let layout ← if stores.isEmpty && workers.isEmpty then pure l.layout else do
     let params := graph.procs.flatMap fun p => p.decl.slots.map (·.ty)
     let elements := stores.filterMap fun
       | .buf elem => if Native.HostABI.exposedElement graph.records elem then some elem else none
@@ -131,17 +124,25 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders := {}) : Res
   let l := {l with layout}
   let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol false true false
     (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
-  let unit ← l.render (wrappers := [wrapper.code]) (boundary := wrapper.snapshots)
+  let unit ← l.render (wrappers := [wrapper.code]) (boundary := wrapper.snapshots ++ stores)
     (providerIncludes := includes headers layout recipe.inlineBodies)
-  let header := layout.imports?.toList.map fun b => Native.HostABI.cLinkage
-    (importType b ++ s!"extern const struct {b.symbol} {b.symbol};")
   let providers ← Native.checkForeignSymbols l symbol
   let foreigns := if providers.isEmpty then [] else [Native.providerDeclarations providers]
-  let declarations := header ++ unit.declarations ++ foreigns
+  let declarations := unit.declarations ++ foreigns
   return some ⟨symbol,l.fpEnvironment,wrapper,{unit with declarations},layout.imports?⟩
 
+/-- A constructor publishes a package disposer. Its bound wrapper must
+    run in the group that owns that address, even when the body is separate. -/
+def Recipe.splitFrames (r : Recipe) : List BoundEntry := Id.run do
+  if r.boundEntries.isEmpty then return []
+  let some body := r.bodies.find? (·.decl.name == r.roots.head!.1) | return []
+  let entry := body.decl
+  let owners := Native.HostABI.Snapshot.ownerTypes r.records entry
+  if entry.args.any (fun s => !s.live && owners.contains s.ty) then return []
+  return r.boundEntries
+
 def Recipe.companions (recipe : Recipe) : List (Native.HostABI.Form × List Nat) :=
-  let side := if recipe.boundEntries.isEmpty then Native.HostABI.BoundPart.whole else .dispatch
+  let side := if recipe.splitFrames.isEmpty then Native.HostABI.BoundPart.whole else .dispatch
   (if recipe.callSite then [(.site, [])] else []) ++ recipe.boundCall.toList.map (.bound side, ·)
 
 def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
@@ -171,7 +172,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
       let link := Native.directWorker w l.layout q.decl.args (l.inputs.getD root []) false
       let call := l.toModule.symbol root ++ "(" ++ String.intercalate ", " link.operands ++ ")"
       workers := workers ++ [Native.HostABI.specialize link.prototype ++ " {\n  return " ++ call ++ ";\n}"]
-    let frames ← recipe.boundEntries.mapM fun (sym, reborrow) => do
+    let frames ← recipe.splitFrames.mapM fun (sym, reborrow) => do
       let q ← graph.procedure root
       let w ← Native.HostABI.exportWrapper l.toModule q sym concurrent false false (form := .bound .execute) (reborrow := reborrow)
       return w.code
@@ -187,8 +188,16 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let code : C.TranslationUnit := ⟨decls ++ [types] ++ l.wordHelpers ++ prototypes, bindings ++ defs⟩
   return ⟨code, host, embedded, remarks⟩
 
+/-- A header can own a temporary that the external entry never sees.
+    Give the package unit that temporary's disposer as well. -/
+def Recipe.prepareUnit (recipe : Recipe) : Result (Checked × Native.Lowering) := do
+  let (g,l) ← recipe.prepare
+  if recipe.inlineBodies.isEmpty || recipe.stateTypes.all l.layout.types.contains then return (g,l)
+  let layout ← Native.Layout.make l.graph (l.layout.types ++ recipe.stateTypes)
+  return (g, {l with layout := {layout with separate := true, runStores := l.layout.runStores}})
+
 def render (recipe : Recipe) (headers : ProviderHeaders := {}) : Result NativeProduct := do
-  let (graph, l) ← recipe.prepare
+  let (graph, l) ← recipe.prepareUnit
   let types ← l.layout.emit l.graph (providerIncludes := includes headers l.layout recipe.bodies)
   renderUnit recipe graph l types headers
 

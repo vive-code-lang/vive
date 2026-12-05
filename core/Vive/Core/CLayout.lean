@@ -1,4 +1,4 @@
-import Vive.Core.ScopedRecords
+import Vive.Core.Foreign.Storage
 import Vive.C.Objects.Form
 import Vive.Core.Requirements.Structural
 import Vive.Core.CLayout.Recursive
@@ -108,24 +108,11 @@ private def Layout.allocatorBindings (l : Layout) : List String :=
       "{ " ++ s!"(void){v}n; (void){v}a; {a.release}({v}); " ++ "}",
      s!"static const vv_storage_allocator {pool} = " ++ "{" ++ a.allocate ++ ", " ++ pool ++ "_release};"]
 
-/-- Shared reads can inspect tags and nested descriptors without
-    constructing a variant or owning a store's payload. -/
-def headerValue (records : List Record) (ty : Ty) (borrowed := false) : Bool :=
-  (ty.collectParams fun
-    | .buf _ | .slots _ => if borrowed then some (.done []) else none
-    | .array _ elem => some (.element elem)
-    | .named name args => do
-      let r ← records.find? (·.name == name)
-      guard (!r.isResource && !r.isHostOwned && !r.isHostView && !r.isScoped &&
-        r.vtable.isEmpty && (borrowed || r.cases.isEmpty) && r.allocator.isNone)
-      return .fields (r.fieldsAt args)
-    | t => if t.isScalar then some (.done []) else none).isSome
-
 /-- The types for which this layout emits named destructor helpers. -/
 def Layout.dropTypes (l : Layout) (p : Checked) :=
   l.types.filter fun t => match t with
     | .array .. | .named .. | .cell _ | .buf _ | .slots _ | .compact _ =>
-      (l.imports?.isNone || headerValue p.records t) &&
+      l.imports?.all (fun i => !i.stores.contains t && Foreign.headerValue p.records t) &&
         (t.dropParams p.records).isSome && (l.hostBinding t).isNone
     | _ => false
 
@@ -158,6 +145,13 @@ def headerProduct (p : Checked) (l : Layout) (t : Ty) : Result String := do
     | _ => throw "expected a private product"
   return if name == l.ctype t then decl else decl ++ s!"\ntypedef {name} {l.ctype t};"
 
+def HeaderImports.declaration (b : HeaderImports) (l : Layout) :=
+  let drops := b.stores.zipIdx.map fun (ty,i) =>
+    let storage := l.ctype ty
+    s!"  void (*drop{i})({storage} *);"
+  let workers := b.workers.map fun (name,n) => s!"  int (*call_{name})({workerParams n});"
+  "struct vive_row;\nstruct " ++ b.symbol ++ " {\n" ++ String.intercalate "\n" (drops ++ workers) ++ "\n};\n"
+
 def Layout.emit (l : Layout) (p : Checked) (boundary : List Ty := [])
     (providerIncludes : List String := []) : Result String := do
   let roots := if l.imports?.isNone then [] else
@@ -176,6 +170,8 @@ def Layout.emit (l : Layout) (p : Checked) (boundary : List Ty := [])
       let tag := if l.recursiveDrops && Foreign.isInterface p.records e then "struct " else ""
       return some ("typedef const " ++ tag ++ l.ctype e ++ " *" ++ l.ctype t ++ ";")
     | _ => return none
+  let imports := l.imports?.toList.map fun b => HostABI.cLinkage
+    (b.declaration l ++ s!"extern const struct {b.symbol} {b.symbol};")
   let dropTypes := l.dropTypes p
   let prototypes := if l.recursiveDrops then dropTypes.map (fun t => dropSignature l t ++ ";") else []
   let plans ← RecursiveDrop.plans p l dropTypes
@@ -189,6 +185,6 @@ def Layout.emit (l : Layout) (p : Checked) (boundary : List Ty := [])
   let foreigns := if providers.isEmpty then [] else [providerDeclarations providers]
   return String.intercalate "\n" ((if storage then ["#include \"host_owned_storage.h\""] else []) ++
     l.viewABI.declarations l.namePrefix l.hostViews ++ hostDeclarations ++ RecursiveDrop.cells l plans ++ declarations ++
-    providerIncludes ++ foreigns ++ l.allocatorBindings ++ prototypes ++ walk ++ drops)
+    imports ++ providerIncludes ++ foreigns ++ l.allocatorBindings ++ prototypes ++ walk ++ drops)
 
 end Vive.Core.Native

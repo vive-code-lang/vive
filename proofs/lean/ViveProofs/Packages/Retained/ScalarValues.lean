@@ -29,7 +29,7 @@ private theorem claimed {g : Checked} (read : g.findProc? n = some q) (p : i ∈
     Assured g (n,i) := by
   apply Inputs.Scalar.obligations _ read
   unfold promisedRead Inputs.Scalar.provider? at p
-  by_cases given : (suppliedLeaf q.decl).isSome
+  by_cases given : (suppliedLeaf g.records q.decl).isSome
   · rw [if_pos given] at p
     cases e : q.decl.nativeLeaf
     · simp [e] at p

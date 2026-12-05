@@ -1,10 +1,10 @@
 record Queue items:Deque<owner>
 
-private fn new_queue() -> q:Queue
+fn new_queue() -> q:Queue
   items = deque_init<owner>(0)?
   pack q items
 
-private fn operate(edit q:Queue, push value:word) -> out:word
+fn operate(edit q:Queue, push value:word) -> out:word
   let item:owner
   if push == 0
     item = deque_pop_front(edit q.items)?

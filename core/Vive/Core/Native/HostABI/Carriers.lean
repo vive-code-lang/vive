@@ -13,6 +13,24 @@ def wrappedDeclarations (aliases : List String) : String :=
 
 def isState (ty : Ty) := Foreign.isStore ty.referent
 
+namespace Snapshot
+
+def label (t : Ty) := Naming.exposed (Naming.typeLabel t)
+def carrier (t : Ty) (owned : Bool) :=
+  (if owned then "vv_owned_" else "vv_snapshot_") ++ label t
+
+def state (l : Layout) (t : Ty) (owned : Bool) : String :=
+  let name := carrier t owned
+  let live := if owned then s!"void (*drop)({l.ctype t} *);" else "uint8_t ready;"
+  let tag := if owned then name ++ " " else ""
+  let key := "VV_DECL_" ++ name
+  String.intercalate "\n" [
+    "#ifndef " ++ key, "#define " ++ key,
+    "typedef struct " ++ tag ++ "{ " ++ l.ctype t ++ " value; " ++ live ++ " } " ++ name ++ ";",
+    "#endif",""]
+
+end Snapshot
+
 private def stateName (ty : Ty) :=
   if ty.referent matches .buf _ then "vv_buffer" else "vv_slot"
 

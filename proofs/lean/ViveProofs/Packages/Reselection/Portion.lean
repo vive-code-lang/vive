@@ -141,18 +141,6 @@ variable (old : Layout.Derived l p es trust sums obj pub mode prior) (plain : l.
     (mono : Resolution.Concrete p)
 include old plain next small
 
-omit old plain next small in
-private theorem schema (b : Basis p ns trusted saved w g prov) (v : w.named = []) :
-    w.graph.records = p.records ∧ (p.residentEdits = [] → w.graph.residentEdits = []) := by
-  rw [b.renamed]
-  have h := (KeyLower.sourceGraphWith_results (search (selected b v))).1
-  constructor
-  · have eq := congrArg Checked.records h
-    exact eq
-  · intro none
-    rw [WorkerIndex.rename,h]
-    simp [none]
-
 theorem records : l.workers.graph.records = r.workers.graph.records := by
   obtain ⟨_,_,a⟩ := old.sources
   obtain ⟨_,_,b⟩ := next.sources

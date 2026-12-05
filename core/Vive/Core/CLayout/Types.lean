@@ -273,10 +273,10 @@ partial def Layout.exchange (l : Layout) (p : Checked) (t : Ty) (left right : St
   | _ =>
     return scalar (l.ctype t) left right
 
-def Layout.dropName (l : Layout) (t : Ty) :=
-  match l.imports?, t with
-  | some impl, .slots _ | some impl, .buf _ => s!"{impl.symbol}.drop{impl.stores.idxOf t}"
-  | _, _ => l.namePrefix ++ "drop_" ++ toString (l.types.idxOf t)
+def Layout.dropName (l : Layout) (t : Ty) : String := Id.run do
+  if let some impl := l.imports? then
+    if let some i := impl.stores.idxOf? t then return s!"{impl.symbol}.drop{i}"
+  return l.namePrefix ++ "drop_" ++ toString (l.types.idxOf t)
 
 /-- A vacant source is never subsequently read, so moving only transfers the
     descriptor. Only a checked explicit drop calls one of these functions. -/

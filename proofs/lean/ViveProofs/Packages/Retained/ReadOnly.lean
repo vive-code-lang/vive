@@ -68,7 +68,7 @@ theorem updated_reads (ran : refresh image deps = .ok result) :
 def readPositions (b : Boundary) := (Inputs.Scalar.provider? b.body.decl).map (·.readOnly)
 
 def promisedRead (g : Checked) (q : CheckedProc) :=
-  if (suppliedLeaf q.decl).isSome then (Inputs.Scalar.provider? q.decl).map (·.readOnly) else some (checkedPositions g q)
+  if (suppliedLeaf g.records q.decl).isSome then (Inputs.Scalar.provider? q.decl).map (·.readOnly) else some (checkedPositions g q)
 
 theorem boundary_read (h : Layout.Derived l p es trust sums obj pub mode sel) (d : Distinct l.workers.graph)
     (read : l.workers.graph.findProc? k = some q) :
@@ -77,7 +77,7 @@ theorem boundary_read (h : Layout.Derived l p es trust sums obj pub mode sel) (d
   have pos : l.workers.byName[k]! = q := by
     rw [Std.HashMap.getElem!_eq_get!_getElem?,b.lookup,Typing.Contracts.indexed,read]; rfl
   obtain ⟨_,_,get⟩ := h.facts
-  cases e : suppliedLeaf q.decl
+  cases e : suppliedLeaf l.workers.graph.records q.decl
   · obtain ⟨abi,t,eq⟩ := (get k).defined (by rw [pos,e])
     rw [promisedRead,e,readPositions,eq]
     change some abi.readOnly = some (checkedPositions _ _)
@@ -87,9 +87,10 @@ theorem boundary_read (h : Layout.Derived l p es trust sums obj pub mode sel) (d
     rfl
 
 theorem checked_of_shared (s : Inputs.Agreement g v) (a : Inputs.Uniform g) (b : Inputs.Uniform v)
-    (x : g.findProc? n = some q) (y : v.findProc? n = some r) : promisedRead g q = promisedRead v r := by
+    (records : g.records = v.records) (x : g.findProc? n = some q) (y : v.findProc? n = some r) :
+    promisedRead g q = promisedRead v r := by
   have same := s.body n q r x y
-  simp only [promisedRead,checkedPositions,same.1,s.decision a b x y]
+  simp only [promisedRead,records,checkedPositions,same.1,s.decision a b x y]
 
 /-- Both independently planned objects implement the same retained
     and read-only ABI for every shared symbol. Imported read masks
@@ -114,6 +115,7 @@ theorem emitted_reads {old new : LinkRequest} (history : Resolution.Grounded inp
   have good := providers.bounded link_
   have same := agreement first l_ next r_ (history.concrete link_)
   rw [boundary_read a.layout same.source x,boundary_read b.layout same.target y]
-  exact checked_of_shared same (uniform first l_ good) (uniform next r_ good) x y
+  have records := (Reselection.schema first l_).1.trans (Reselection.schema next r_).1.symm
+  exact checked_of_shared same (uniform first l_ good) (uniform next r_ good) records x y
 
 end ViveProofs.Packages.Retained

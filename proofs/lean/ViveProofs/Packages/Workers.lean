@@ -97,7 +97,8 @@ theorem assignment_iff {named : Named} (unique : (named.map Prod.snd).Nodup) :
     method identities and the emitted symbol's defining declaration. -/
 structure Origin (p : Checked) (roots : List String) (g : Checked) (named : Named)
     (prov : Bindings) (a : Assignment) : Prop where
-  selected : ∃ q ∈ g.procs, q.decl.name = a.name ∧ a.materialized = (suppliedLeaf q.decl).isNone ∧ a.handles = Foreign.hostStores q.decl
+  selected : ∃ q ∈ g.procs, q.decl.name = a.name ∧
+    a.materialized = (suppliedLeaf p.records q.decl).isNone ∧ a.handles = Foreign.hostStores p.records q.decl
   index : Identifies named a.name a.instance_
   instance_ : Instances.Needed p (roots.map concrete) a.instance_
   providers : a.providers = (prov.getD a.name []).mergeSort

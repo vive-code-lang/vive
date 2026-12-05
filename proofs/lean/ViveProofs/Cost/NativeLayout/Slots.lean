@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CLayout.Finite
-import Vive.Core.Check.Growth
+import Vive.Core.Requirements.Permissions
+import ViveProofs.Cost.Inline.Checked
 
 /-! A checked method accepts objects, byte ranges and opaque handles of
     disposable stores. Lexical declarations distinguish vtables from C products. -/
@@ -30,8 +31,52 @@ private theorem shared_store (loan : (Foreign.receiverStore? (ty,mode)).isSome) 
 
 def ByteRange (t : Ty) := t.isByteView ∨ t = .slice .bytes
 
+/-- A private carrier needs the inline fields, but a store descriptor
+    has the same layout for every resident type. -/
+inductive OwnerShape (rs : List Record) : Ty → Prop where
+  | leaf (ok : t.isScalar || Foreign.isStore t) : OwnerShape rs t
+  | array (elem : OwnerShape rs t) : OwnerShape rs (.array n t)
+  | record (row : rs.find? (·.name == n) = some r) (plain : r.vtable = [])
+      (fields : ∀ u ∈ (r.fieldsAt args).map Field.ty, OwnerShape rs u) : OwnerShape rs (.named n args)
+
+theorem OwnerShape.of_header (layout : Inline.Sized rs t) (h : Foreign.headerValue rs t true) :
+    OwnerShape rs t := by
+  induction layout with
+  | intro t _ ih =>
+    obtain ⟨parts,read,all⟩ := Ty.collectParams_step (step:=Foreign.headerStep rs true) h
+    cases t with
+    | array n elem =>
+      change Except.ok [elem] = Except.ok parts at read
+      cases Except.ok.inj read
+      exact .array (ih _ (.head _) (all elem (.head _)))
+    | named n args =>
+      cases row : rs.find? (·.name == n) with
+      | none => simp [ParamStep.children,Foreign.headerStep,row] at read
+      | some r =>
+        have selected {b : Bool} (got : ParamStep.children
+            (fun _ => do guard b; return .fields (r.fieldsAt args)) (.named n args) = .ok parts) :
+            b ∧ (r.fieldsAt args).map Field.ty = parts := by
+          cases b <;> simp_all [ParamStep.children,guard,failure]
+        simp only [ParamStep.children,Foreign.headerStep,row,bind,Option.some_bind] at read
+        obtain ⟨accepted,rfl⟩ := selected read
+        simp only [Bool.and_eq_true,List.isEmpty_iff] at accepted
+        refine .record row accepted.1.1.2 fun u m => ?_
+        exact ih u (by simpa only [Inline.stored,findDecl?_eq,row] using m) (all u m)
+    | _ => first | exact .leaf rfl | contradiction
+
+def OwnerLoan (t : Ty) (mode : MethodMode) (shape : Ty → Prop) :=
+  ∃ elem, mode = .output ∧ t = .ref elem ∧ shape elem
+
+private theorem private_loan (loan : (Foreign.privateLoan? rs (ty,mode)).isSome) :
+    OwnerLoan ty mode (fun e => Foreign.privateLoan? rs (ty,mode) = some e) := by
+  have present {b : Bool} {e : Ty} (yes : (if b then some e else none).isSome) :
+      (if b then some e else none) = some e := by cases b <;> simp_all
+  cases mode <;> cases ty <;> try contradiction
+  exact ⟨_,rfl,rfl,present loan⟩
+
 def Boundary (rs : List Record) (t : Ty) (mode : MethodMode) :=
-  StoreHandle t mode ∨ ByteRange t ∨ Foreign.sharedInterface rs t ∨ Object rs (referent t)
+  StoreHandle t mode ∨ ByteRange t ∨ Foreign.sharedInterface rs t ∨
+    OwnerLoan t mode (OwnerShape rs) ∨ Object rs (referent t)
 
 def Member (rs : List Record) (m : String × MethodSlots) := ∀ x ∈ m.2, Boundary rs x.1 x.2
 
@@ -42,7 +87,10 @@ def Interfaces (rs : List Record) := ∀ r ∈ rs, Methods rs r
 /-- Disposal is checked in the declaring catalog. Only the layout transfers to other catalogs. -/
 theorem admitted (ok : Check.methodSlot p rs member ty mode = .ok u) :
     (StoreHandle ty mode ∧ (ty.referent.dropParams rs).isSome) ∨
-      ByteRange ty ∨ Foreign.sharedInterface rs ty ∨ Object rs (referent ty) := by
+      ByteRange ty ∨ Foreign.sharedInterface rs ty ∨
+      OwnerLoan ty mode (fun t => Foreign.privateLoan? rs (ty,mode) = some t ∧
+        Foreign.admitsOwner rs t ∧ ¬Foreign.admitsSnapshot rs t) ∨
+      Object rs (referent ty) := by
   have branch {b : Bool} {x y : Result Unit} (h : (if b then x else y) = .ok u) :
       (b ∧ x = .ok u) ∨ y = .ok u := by split at h <;> simp_all
   simp only [Check.methodSlot,pure_bind] at ok
@@ -64,9 +112,16 @@ theorem admitted (ok : Check.methodSlot p rs member ty mode = .ok u) :
   by_cases handle : Foreign.sharedInterface rs ty
   · exact .inl handle
   apply Or.inr
+  by_cases loan : (Foreign.privateLoan? rs (ty,mode)).isSome
+  · obtain ⟨e,rfl,rfl,exact_⟩ := private_loan loan
+    have approved : Foreign.admitsOwner rs e && !Foreign.admitsSnapshot rs e := by
+      simp only [bytes,loan,Bool.false_eq_true,↓reduceIte] at ok
+      repeat' first | assumption | contradiction | obtain ⟨_,_,ok⟩ := bind_ok ok | split at ok
+    exact .inl ⟨e,rfl,rfl,exact_,by simpa using approved⟩
+  apply Or.inr
   have shape {o} (h : ObjectShape.ofType rs (referent ty) = .ok o) : Object rs (referent ty) := by
     unfold Object; rw [h]; rfl
-  simp only [bytes,handle,Bool.false_eq_true,if_false] at ok
+  simp only [bytes,handle,loan,Bool.false_eq_true,if_false] at ok
   repeat' first | exact shape (by assumption) | obtain ⟨_,_,ok⟩ := bind_ok ok | contradiction | split at ok
 
 /-- An open method takes a live store. Its caller records a vacant
@@ -90,12 +145,13 @@ theorem taken_store (ok : Foreign.checkProfile d rs = .ok ())
   exact ⟨live,vacant,by simp [Typing.capture,vacant]⟩
 
 theorem declared (decl : Check.checkDeclarations p locals mode = .ok rs) : Interfaces rs := by
+  have layouts := Inline.declarations decl
   obtain ⟨ordered,_,rest⟩ := bind_ok decl
   obtain ⟨_,validated,rest⟩ := bind_ok rest
   have eq_ : ordered = rs := by
     repeat' first | split at rest | obtain ⟨_,_,rest⟩ := bind_ok rest
     all_goals cases rest; rfl
-  rw [←eq_]
+  rw [←eq_] at layouts ⊢
   apply each (p:=Methods ordered) validated
   intro r _ _ step
   simp only [pure_bind] at step
@@ -126,7 +182,13 @@ theorem declared (decl : Check.checkDeclarations p locals mode = .ok rs) : Inter
     obtain ⟨_,checked,step⟩ := bind_ok step
     cases step
     refine ⟨⟨_,rfl⟩,?_⟩
-    exact (admitted checked).imp_left And.left
+    rcases admitted checked with store | bytes | shared | ⟨e,mode_,ref,_,owner,_⟩ | object
+    · exact .inl store.1
+    · exact .inr (.inl bytes)
+    · exact .inr (.inr (.inl shared))
+    · have header := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp owner).1).1
+      exact .inr (.inr (.inr (.inl ⟨e,mode_,ref,OwnerShape.of_header (layouts e) header⟩)))
+    · exact .inr (.inr (.inr (.inr object)))
 
 theorem checked (ok : check raw = .ok p) : Interfaces p.records := by
   obtain ⟨_,run,rfl⟩ := check_prepared ok

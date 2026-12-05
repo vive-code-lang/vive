@@ -18,6 +18,25 @@ open Vive.Core Native.HostABI
 
 variable {d : Proc}
 
+/-- Structural transfer and disposal leave no open parameter obligations.
+    Each permission also holds at every resident it inspects. -/
+theorem owner_duties (h : Foreign.admitsOwner rs t) :
+    Foreign.headerValue rs t true ∧ ∀ k : Typing.Duty, k = .mobile ∨ k = .dispose →
+      k.property.parameters rs t = some [] ∧ ∀ u, Typing.Component rs k t u → Requirements.Valid rs k u := by
+  simp only [Foreign.admitsOwner,Bool.and_eq_true,beq_iff_eq] at h
+  refine ⟨h.1.1,fun k role => ?_⟩
+  have closed : k.property.parameters rs t = some [] := by
+    rcases role with rfl | rfl
+    · exact h.1.2
+    · exact h.2
+  refine ⟨closed,fun u path => ?_⟩
+  induction path with
+  | here => simp [Requirements.Valid,closed]
+  | child _ actual item ih =>
+    obtain ⟨_,expected,all⟩ := ih.children
+    cases Option.some.inj (expected.symm.trans actual)
+    exact all _ item
+
 private theorem vacant (ok : d.hostEntryResults borrow objects = .ok xs) :
     xs = vacantParams d.args.zipIdx := by
   unfold Proc.hostEntryResults at ok
@@ -83,19 +102,22 @@ private theorem fromSlots (order : xs = vacantParams d.args.zipIdx)
     have hit := List.mem_map_of_mem (f := source) read
     rwa [ofSlots_order] at hit)⟩
 
-/-- The rendered result path of an ordinary host wrapper. The persistent
-slot store and the copied-owner workspace have their own entry conventions. -/
+def frameStatus (m : Native.Module) (d : Proc) :=
+  Publication.Status.of (m.faulty.contains d.name) (!(frameBinding m d).retire.isEmpty)
+
+/-- The wrapper retires the persistent handles and auxiliary banks
+    before publishing results. -/
 structure Issued (w : Wrapper) (p : Publication) (m : Native.Module) (d : Proc)
     (protect : Bool) : Prop where
   suffix : ∃ init,
-    let test := Publication.Status.of (m.faulty.contains d.name) false
     let banked := m.frames.banked d.name
     let invoke := workerCall m d.name d.args.zipIdx (bankFrame d.args.length).2
     let dispose := if banked then m.frames.dispose d.name "rows" 0 d.args.length else []
-    w.code = init ++ p.finish test invoke protect banked dispose
+    w.code = init ++ p.finish (frameStatus m d) invoke protect banked ((frameBinding m d).retire ++ dispose)
 
+/-- The copied word-buffer entry uses a separate workspace convention. -/
 def Ordinary (d : Proc) :=
-  d.args.head?.any (fun s => s.live && s.ty == .owner) = false ∧ stateSlots d = []
+  d.args.head?.any (fun s => s.live && s.ty == .owner) = false
 
 theorem issued
     (built : exportWrapper m q symbol protect embedded value workspace checks = .ok w)
@@ -105,7 +127,8 @@ theorem issued
       Issued w (Publication.ofSlots symbol value xs) m q.decl protect := by
   unfold exportWrapper at built
   repeat' obtain ⟨_, _, built⟩ := Result.bind_ok built
-  simp only [ordinary.1, ordinary.2, Bool.false_eq_true, if_false, List.isEmpty_nil, if_true] at built
+  unfold Ordinary at ordinary
+  simp only [ordinary, Bool.false_eq_true, if_false] at built
   cases workspace <;> simp only [Bool.false_eq_true, if_false, if_true, pure_bind] at built
   · obtain ⟨xs, pick, built⟩ := Result.bind_ok built
     obtain ⟨order, held⟩ := eligible pick
@@ -116,7 +139,7 @@ theorem issued
     obtain ⟨_, _, built⟩ := Result.bind_ok built
     cases built
     constructor
-    simp only [List.length_zipIdx]
+    simp only [List.length_zipIdx,show (Form.ordinary == .bound .dispatch) = false from rfl, Bool.and_false]
     exact ⟨_, rfl⟩
   · simp [throw, bind, Except.bind] at built
 
@@ -206,22 +229,20 @@ def Reports (faulty : Bool) (code : Int) : Outcome → Prop
   | none => faulty = true ∧ code < 0
   | some (ok, _) => code = if ok then 1 else 0
 
-/-- The direct C tests are truth for a bool and equality with 1 for the
-fault-capable integer status. The persistent state helper has a separate ABI. -/
-def allows : Publication.Status → Int → Option Bool
-  | .flag, code => some (code != 0)
-  | .code, code => some (code == 1)
-  | .store, _ => none
+/-- Saving a worker status for fault cleanup preserves the success test. -/
+def allows : Publication.Status → Int → Bool
+  | .flag, code => code != 0
+  | .code, code | .store, code => code == 1
 
 theorem Reports.allows (h : Reports faulty code result) :
-    allows (.of faulty false) code = some (result.any Prod.fst) := by
+    allows (.of faulty persistent) code = result.any Prod.fst := by
   cases result with
   | none =>
     obtain ⟨rfl, neg⟩ := h
-    simp [allows, Publication.Status.of, show code ≠ 1 by omega]
+    cases persistent <;> simp [allows, Publication.Status.of, show code ≠ 1 by omega]
   | some r =>
     rcases r with ⟨ok,s⟩
-    cases ok <;> cases faulty <;> cases h <;> rfl
+    cases ok <;> cases faulty <;> cases persistent <;> cases h <;> rfl
 
 def Published (p : Publication) (rs : List Record) (ok : Bool) : Outcome → Prop
   | some (true,slots) => ∃ values, observe (p.reply ok) slots = some (delivered p values) ∧
@@ -236,11 +257,11 @@ theorem issued_exit
     (ordinary : Ordinary q.decl)
     (done : Execution.Exit rs q.decl args before result after)
     (reported : Reports (m.faulty.contains q.decl.name) code result) :
-    ∃ plan ok, let test := Publication.Status.of (m.faulty.contains q.decl.name) false
-      Issued w plan m q.decl protect ∧ Declared q.decl plan ∧
-        allows test code = some ok ∧ Published plan rs ok result := by
+    ∃ plan, Issued w plan m q.decl protect ∧ Declared q.decl plan ∧
+      Published plan rs (allows (frameStatus m q.decl) code) result := by
   obtain ⟨xs, _, decl, tail⟩ := issued built ordinary
-  refine ⟨_, _, tail, decl, reported.allows, ?_⟩
+  refine ⟨_, tail, decl, ?_⟩
+  rw [frameStatus,reported.allows]
   cases result with
   | none => exact refusal _
   | some r =>
@@ -258,7 +279,8 @@ private theorem preparation
   cases Except.ok.inj (hit.symm.trans found)
   obtain ⟨_, _, prepared⟩ := Result.bind_ok prepared
   obtain ⟨_, _, prepared⟩ := Result.bind_ok prepared
-  simp only [Option.isNone_none, ordinary.1, Bool.true_and, Bool.false_eq_true, if_false, pure_bind] at prepared
+  unfold Ordinary at ordinary
+  simp only [Option.isNone_none, ordinary, Bool.true_and, Bool.false_eq_true, if_false, pure_bind] at prepared
   obtain ⟨_, _, prepared⟩ := Result.bind_ok prepared
   obtain ⟨_, _, prepared⟩ := Result.bind_ok prepared
   obtain ⟨_, wrapped, prepared⟩ := Result.bind_ok prepared
@@ -273,9 +295,9 @@ theorem callable_exit
     (found : Native.lookupProc graph name = .ok proc) (ordinary : Ordinary proc.decl)
     (done : Execution.Exit graph.records proc.decl args before result after)
     (reported : Reports (run.lowering.toModule.faulty.contains proc.decl.name) code result) :
-    ∃ protect plan ok, let m := run.lowering.toModule
+    ∃ protect plan, let m := run.lowering.toModule
       Issued run.wrapper plan m proc.decl protect ∧ Declared proc.decl plan ∧
-        allows (.of (m.faulty.contains proc.decl.name) false) code = some ok ∧ Published plan graph.records ok result := by
+        Published plan graph.records (allows (frameStatus m proc.decl) code) result := by
   obtain ⟨protect, built⟩ := preparation prepared found ordinary
   exact ⟨protect, issued_exit built ordinary done reported⟩
 

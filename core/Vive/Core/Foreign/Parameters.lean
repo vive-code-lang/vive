@@ -64,14 +64,29 @@ def receiverStore? : Ty × MethodMode → Option Ty
   | (.ref t, .output) => if isStore t then some t else none
   | _ => none
 
+/-- The caller needs a carrier for private products, including arrays
+    whose elements have a private layout. -/
+def privateObject (records : List Record) : Ty → Bool
+  | .named n _ => (records.find? (·.name == n)).any (fun r => !r.reprC && r.vtable.isEmpty)
+  | .array _ e => privateObject records e
+  | t => !t.isScalar
+
+def privateLoan? (records : List Record) : Ty × MethodMode → Option Ty
+  | (.ref t, .output) =>
+    if (t matches .named .. | .array ..) && privateObject records t then some t else none
+  | _ => none
+
+def receiverHandle? (records : List Record) (slot : Ty × MethodMode) : Option Ty :=
+  receiverStore? slot <|> privateLoan? records slot
+
 def takesStore (s : Slot) := isStore s.ty && s.methodMode == .input
 
 /-- An open method that gives or receives a handle needs the same
     disposer as each host entry for that storage type. -/
-def hostStores (d : Proc) : List Ty :=
+def hostStores (records : List Record) (d : Proc) : List Ty :=
   if d.nativeLeaf matches some (.indirect _) then
     (d.args.filterMap fun s =>
-      if takesStore s then some s.ty else receiverStore? (s.ty, s.methodMode)).eraseDups
+      if takesStore s then some s.ty else receiverHandle? records (s.ty, s.methodMode)).eraseDups
   else []
 
 def methodParam : Ty × MethodMode → Param

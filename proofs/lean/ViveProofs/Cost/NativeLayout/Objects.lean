@@ -65,16 +65,29 @@ private theorem interface_in (embed : Inline.Embeds rs target)
     rw [findDecl?_eq,label] at present
     simpa [found,present,←same.vtable] using has
 
+theorem OwnerShape.embedded (shape : OwnerShape rs t) (embed : Inline.Embeds rs target) :
+    OwnerShape target t := by
+  induction shape with
+  | leaf ok => exact .leaf ok
+  | array _ ih => exact .array ih
+  | record row plain _ ih =>
+    obtain ⟨mem,name⟩ := findDecl?_member ((findDecl?_eq rs Record.name _).trans row)
+    obtain ⟨dst,found,same⟩ := embed _ mem
+    rw [findDecl?_eq,name] at found
+    refine .record found (same.vtable.symm.trans plain) ?_
+    rwa [←same.at_types]
+
 theorem Methods.embedded (layout : Inline.Layouts rs) (embed : Inline.Embeds rs target)
     (h : Methods rs r) : Methods target r := by
   intro m seen s slot
-  rcases h m seen s slot with store | bytes | shared | obj
+  rcases h m seen s slot with store | bytes | shared | ⟨e,mode,ref,shape⟩ | obj
   · exact .inl store
   · exact .inr (.inl bytes)
   · right; right; left
     cases e : s.1 <;> simp only [e,Foreign.sharedInterface,Bool.false_eq_true] at shared
     all_goals exact interface_in embed shared
-  right; right; right
+  · exact .inr (.inr (.inr (.inl ⟨e,mode,ref,shape.embedded embed⟩)))
+  right; right; right; right
   cases e : ObjectShape.ofType rs (referent s.1)
   · simp [Object,e,Except.isOk,Except.toBool] at obj
   unfold Object

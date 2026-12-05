@@ -20,6 +20,30 @@ fn publish_image(port:ref<ImagePort>, edit pixels:buffer<u32>)
   pixels = move empty
   port.publish(move data)?
 
+private fn pixels(capacity:word) -> data:buffer<u32>
+  buffer.init data capacity ?
+
+fn publish_new(port:ref<ImagePort>, capacity:word)
+  port.publish(pixels(capacity)?)?
+
+fn new_image() -> image:Image = Image(..0)
+
+fn resize_image(edit image:Image, count:word)
+  if !count
+    fault()
+  grow(edit image.pixels, count)?
+
+fn row(image:ref<Image>, first count:word) -> part:slice<u32>@image
+  return read_pixels(&image.pixels, first, count)?
+
+interface Gallery
+  fn current(self:ref<Self>) -> image:ref<Image>@self
+dynamic Album = Gallery
+
+fn first_pixel(album:ref<Album>) -> pixel:u32
+  image := album.current()?
+  return image.pixels[0]
+
 fn save_image(edit store:slots<Image>, edit pixels:buffer<u32>)
   slots.reserve store 1 ?
   let empty:buffer<u32>

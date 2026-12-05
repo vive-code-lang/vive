@@ -195,7 +195,7 @@ def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) 
         d.liveOnExit true self && d.liveOnExit false self &&
         r.vtable.lookup member == some (args.map fun s => (s.ty,s.methodMode)) do
       throw s!"provider does not match interface slot '{n}.{member}'"
-    if args.any (fun s => (receiverStore? (s.ty, s.methodMode)).isSome) &&
+    if args.any (fun s => (receiverHandle? records (s.ty, s.methodMode)).isSome) &&
         args.any (fun s => !s.live && d.liveOnExit false s) then
       throw "a method lending a store must be able to refuse without publishing results"
     return

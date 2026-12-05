@@ -118,21 +118,26 @@ def scalarLeaf (g : Checked) (deps : CheckedProc → List String) (q : CheckedPr
 def storeTypes (d : Proc) : List Ty :=
   ((Native.HostABI.stateSlots d).map (·.1.ty.referent)).eraseDups
 
+/-- At the host boundary an inline record can also carry a disposer. -/
+def hostStateTypes (records : List Record) (d : Proc) :=
+  storeTypes d ++ Native.HostABI.Snapshot.ownerTypes records d
+
 def Body.headerStores (b : Body) : Bool := Id.run do
-  -- Shared loans, including freshly returned ones, cannot change a
-  -- descriptor or its disposer. Only owners need the retention check.
+  -- Linked workers and open methods transfer descriptors under their
+  -- checked exit masks. The package supplies any required disposers.
+  if b.decl.nativeLeaf matches some (.linked _) | some (.indirect _) then return true
   let owns := fun (s : Slot) => Foreign.isStore s.ty
-  if b.decl.locals.any owns then return false
-  let stores := b.decl.args.zipIdx.filter fun (s,_) => owns s
-  if stores.isEmpty then return true
-  unless stores.all (fun (s,_) => s.live && b.decl.liveOnExit true s && b.decl.liveOnExit false s) do
+  if !b.decl.args.any owns && !b.decl.locals.any owns then return true
+  unless b.decl.args.all (fun s => !owns s ||
+      (s.live && b.decl.liveOnExit true s && b.decl.liveOnExit false s)) do
     return false
+  let stores := b.decl.slots.zipIdx.filter fun (s,_) => owns s
   let indices := Std.HashSet.ofList (stores.map Prod.snd)
   return b.code.all fun
-    | .step (.call ..) .. => true
     | .step op .. =>
+      if op matches .call .. | .move .. | .pack .. | .unpack .. | .inject .. | .caseOf .. then true else
       -- A loan from an editable store ends before the next conflicting
-      -- write. Only a compiled worker may change the descriptor.
+      -- write. Allocation, storage edits and disposal stay in a worker.
       let loan := op matches .borrow .. | .borrowCell .. | .openSlice ..
       op.foldOperands true (fun ok role i =>
         ok && (!indices.contains i || role == .read || (loan && role == .address))) (fun ok _ => ok)
@@ -141,8 +146,8 @@ def Body.headerStores (b : Body) : Bool := Id.run do
 /-- Keep a generated indexed edit with its caller when the caller can
     take the store. Its temporary loans and resident layout stay private. -/
 def Body.linksStore (b : Body) (selected : Bool) (editors : Std.HashMap String ResidentCall) :=
-  b.decl.args.any (fun s => Native.HostABI.isState s.ty) &&
-    (selected || !b.headerStores || (!editors.isEmpty && b.code.any fun
+  !b.headerStores || b.decl.args.any (fun s => Native.HostABI.isState s.ty) &&
+    (selected || (!editors.isEmpty && b.code.any fun
       | .step (.call n ..) .. => editors.contains n
       | _ => false))
 
@@ -151,11 +156,11 @@ def describe (workers : Workers) (editors : Std.HashMap String ResidentCall) (fl
   let n := q.decl.name
   let inst := workers.index.instances[n]?
   let deps := dependencies editors
-  let handles := Foreign.hostStores q.decl
+  let handles := Foreign.hostStores workers.graph.records q.decl
   { source := inst.map (·.name), concrete := inst.any (·.types.isEmpty)
     generatedTypes := if inst.isSome then [] else q.decl.args.map (·.ty)
     providers := workers.index.bindings.getD n []
-    privateWorker := q.decl.isPrivate, materialized := (suppliedLeaf q.decl).isNone
+    privateWorker := q.decl.isPrivate, materialized := (suppliedLeaf workers.graph.records q.decl).isNone
     stateTypes := storeTypes q.decl ++ handles
     changesStore := (Body.pack q).linksStore false editors
     scalarLeaf := scalarLeaf workers.graph deps q, price := importPrice q
@@ -208,7 +213,7 @@ def Convention.prepare (w : Workers) (flags : Std.HashMap String Nat) (hostOnly 
     group for destructor identity and leave header closures independent. -/
 def divideHosts (workers : Workers) (deps : CheckedProc → List String) (c : Convention)
     (exports : List Export) :=
-  let state := fun (n : String) => storeTypes workers.byName[n]!.decl
+  let state := fun (n : String) => hostStateTypes workers.graph.records workers.byName[n]!.decl
   let states := (exports.filter (·.host)).flatMap fun e => state (workers.exportRoot e)
   let counts := hostCounts (workers.index.handles ++ states)
   exports.partition fun e =>
@@ -257,8 +262,8 @@ def opaqueBody (q : CheckedProc) (w : LinkedWorker) : CheckedProc :=
   let decl := {clientSignature (Admission.header q.decl) with nativeLeaf := some call}
   CheckedProc.ofCode decl #[] #[] #[] q.graph.calls
 
-def boundary (q : CheckedProc) (worker : _root_.Unit → LinkedWorker) (flags : Nat) (effects : CallSummary) : Boundary :=
-  let wrapper := if (suppliedLeaf q.decl).isSome then q else opaqueBody q (worker ())
+def boundary (records : List Record) (q : CheckedProc) (worker : _root_.Unit → LinkedWorker) (flags : Nat) (effects : CallSummary) : Boundary :=
+  let wrapper := if (suppliedLeaf records q.decl).isSome then q else opaqueBody q (worker ())
   {body := Body.pack wrapper, effects, flags, neverRefuses := q.decl.withoutRefusal q.code}
 
 structure BoundaryCache where
@@ -336,7 +341,7 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
       convention.banked n, bankWrites.getD n [], flags.testBit 1, flags.testBit 2,
       !unsafeWorkers.contains n, !isolation.blocked.contains n, none, orderedGrants (grants.getD n [])⟩ : LinkedWorker)
   let facts := BoundaryCache.build g fun n =>
-    boundary byName[n]! (fun _ => abi n) (env.getD n 0) (effects.published n n)
+    boundary g.records byName[n]! (fun _ => abi n) (env.getD n 0) (effects.published n n)
   let headers := workers.headerWorkers residents exports
   let entries := candidates workers convention (Package.dependencies residents) exports objects closed selection headers
   -- An incremental request can name hosts outside the selected graph.

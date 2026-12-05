@@ -44,10 +44,10 @@ structure StateBinding where
   retire : List String := []
 
 def stateBinding (l : Layout) (states : List (Slot × Nat)) (values : List Nat)
-    (mayFault : Bool) (part := BoundPart.whole) : StateBinding := Id.run do
+    (mayFault : Bool) (part := BoundPart.whole) (retired : Array String := #[]) : StateBinding := Id.run do
   let mut checks := #[]
   let mut bind := #[]
-  let mut invalid := #[]
+  let mut invalid := retired
   let mut changed := #[]
   for (s,i) in states do
     let shared := s.ty matches .ref _

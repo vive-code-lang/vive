@@ -71,14 +71,14 @@ private def hostInput? (s : Slot) (i : Nat) : Option Input :=
   else if let some (ty, writable) := Object.address? s then some (.address i ty writable)
   else some (.object i s.ty)
 
-private def Input.parameter (layout : Layout) (hidden : Std.HashSet Ty) : Input → Parameter
+private def Input.parameter (layout : Layout) (hidden owned : Std.HashSet Ty) : Input → Parameter
   | .boolean i => .single "bool " s!"x{i}"
   | .host i (.record name) => .single (layout.ctype (.host (.record name))) s!"x{i}"
   | .host i .text => .range "const uint8_t" i true
   | .host i (.slice elem) =>
     .range ("const " ++ HostView.C.elementType layout.namePrefix elem layout.viewABI.cBinding?) i
   | .address i e w =>
-    if !w && !layout.isPublicObject e then Snapshot.parameter e true s!"x{i}"
+    if !layout.isPublicObject e then Snapshot.parameter e (owned.contains e) (!w) s!"x{i}"
     else .pointer ((if w then "" else "const ") ++ layout.ctype e ++ " *") s!"x{i}"
   | .object i (.view w e) => .range ((if w then "" else "const ") ++ layout.ctype e) i
   | .object i (.slice e) => .range ("const " ++ layout.ctype e) i
@@ -87,13 +87,13 @@ private def Input.parameter (layout : Layout) (hidden : Std.HashSet Ty) : Input 
   | .span i => .range "const uint64_t" i
   | .bytes i w => .range (if w then "uint8_t" else "const uint8_t") i true
 
-private def Lane.parameter (layout : Layout) (lane : Lane) : Parameter :=
+private def Lane.parameter (layout : Layout) (owned : Std.HashSet Ty) (lane : Lane) : Parameter :=
   match lane.carrier with
   | .slice elem => .wrapped "vv_slice *" s!"::vive::borrowed::slice<{layout.ctype elem}>" lane.name
   | .ref elem => .pointer s!"const {layout.ctype elem} **" lane.name
   | ty =>
     if layout.isPublicObject ty then .pointer (layout.ctype ty ++ " *") lane.name
-    else Snapshot.parameter ty false lane.name
+    else Snapshot.parameter ty (owned.contains ty) false lane.name
 
 structure ValueSignature where
   inputs : List Input
@@ -267,7 +267,7 @@ private def hasDescriptor (ty : Ty) : Bool :=
 
 /-- The linker supplies positions common to the declaration and its worker.
     A table of byte rows also depends on the addresses inside it. -/
-private def scopedInputs (entry : Proc) (layout : Layout) (hidden : Std.HashSet Ty)
+private def scopedInputs (entry : Proc) (layout : Layout) (hidden owned : Std.HashSet Ty)
     (indices : List Nat) : Result (Std.HashSet String) := do
   if indices.isEmpty then return {}
   let slots := entry.args.toArray
@@ -275,7 +275,7 @@ private def scopedInputs (entry : Proc) (layout : Layout) (hidden : Std.HashSet 
   for i in indices do
     let some slot := slots[i]? | throw s!"unknown reborrow position {i}"
     let some input := hostInput? slot i | throw s!"cannot reborrow output '{slot.name}'"
-    let arg := input.parameter layout hidden
+    let arg := input.parameter layout hidden owned
     if (arg matches .single ..) || slot.ty == .slice .bytes then
       throw s!"reborrow position {i} requires a flat borrowed input"
     loans := loans.insert arg.field
@@ -286,7 +286,7 @@ def workerCall (m : Module) (name : String) (formals : List (Slot × Nat))
   let values := m.inputs.getD name []
   let slots := formals.map fun (s, i) =>
     if isState s.ty then stateArgument s.ty i (values.contains i)
-    else if (Snapshot.type? m.layout s).isSome then Snapshot.argument i s.live (values.contains i)
+    else if (Snapshot.type? m.layout s).isSome then Snapshot.argument i s (values.contains i)
     else
       let arg := s!"x{i}"
       let bound := prepared && s.live && hasDescriptor s.ty && !loans.contains arg
@@ -294,6 +294,18 @@ def workerCall (m : Module) (name : String) (formals : List (Slot × Nat))
       if Object.edited s || values.contains i then place else "&" ++ place
   let args := (if m.frames.banked name then [banks] else []) ++ slots
   m.symbol name ++ "(" ++ String.intercalate ", " args ++ ")"
+
+/-- Fault unwinding retires live editable inputs. A shared record still
+    belongs to its lender, and a fresh output has not been published. -/
+def frameBinding (m : Module) (entry : Proc) (part := BoundPart.whole) : StateBinding :=
+  let fault := m.faulty.contains entry.name
+  let retired := if fault && part != .dispatch then entry.args.zipIdx.filterMap fun (s,i) => do
+    guard (Object.edited s)
+    let t ← Snapshot.type? m.layout s
+    let field := if Foreign.admitsSnapshot m.graph.records t then "ready = 0" else "drop = NULL"
+    return s!"    x{i}->{field};"
+  else []
+  stateBinding m.layout (stateSlots entry) (m.inputs.getD entry.name []) fault part retired.toArray
 
 /-- Emit the host checks and publish the results after a successful call. -/
 def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
@@ -324,13 +336,14 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let hidden := Std.HashSet.ofList (opaqueElems.map Ty.buf)
   let exposed := if hidden.isEmpty then args else args.filter fun (s,_) => !hidden.contains s.ty.referent
   let snaps := (exposed.filterMap fun (s,_) => Snapshot.type? layout s).eraseDups
-  let snapshotStates := String.join (snaps.map (Snapshot.state layout))
-  let (objects,rustObjects) ← Snapshot.objects module.graph layout byValue snaps exposed
+  let owned := Std.HashSet.ofList (snaps.filter (!Foreign.admitsSnapshot module.graph.records ·))
+  let snapshotStates := String.join (snaps.map fun t => Snapshot.state layout t (owned.contains t))
+  let (objects,rustObjects) ← Snapshot.objects module.graph layout entry owned byValue snaps exposed
   let objects := objects ++ opaqueDeclarations opaqueElems
   let inputs := args.filterMap fun (s,i) => hostInput? s i
   let views := args.filter fun (s,_) =>
     s.live && (s.ty.isMemoryView || s.ty.isHostBorrow || Object.isView s.ty || Object.edited s || isState s.ty)
-  let loans ← scopedInputs entry layout hidden reborrow
+  let loans ← scopedInputs entry layout hidden owned reborrow
   let describe := fun (s : Slot) (i : Nat) => Id.run do
     if let .view w _ := s.ty then
       let ty := if w then "uint8_t" else "const uint8_t"
@@ -344,16 +357,16 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let execute := form == .bound .execute
   let part := if dispatch then BoundPart.dispatch else if execute then .execute else .whole
   let invocation := workerCall module entry.name args banks form.prepared loans
-  let state := stateBinding layout states (module.inputs.getD entry.name []) mayFault part
+  let state := frameBinding module entry part
   let status := Publication.Status.of mayFault (!state.retire.isEmpty)
   let values := module.inputs.getD entry.name []
-  let locals := args.flatMap fun (s,i) => Snapshot.localArg layout s i (values.contains i)
+  let locals := args.flatMap fun (s,i) => Snapshot.localArg layout owned s i (values.contains i)
   let ret := publication.resultType.getD "bool"
   let results := publication.pointers.map (·.name)
   let minimum := if module.fixedReads then LoadRuns.entryMinimum? proc else none
   let site := if form == .site then some (CallSite.plan views results (minimum.map (·.source))) else none
   let symbolName := if form == .site then "vv_site_" ++ symbol else symbol
-  let abi := inputs.map (Input.parameter layout hidden) ++ publication.pointers.map (Lane.parameter layout)
+  let abi := inputs.map (Input.parameter layout hidden owned) ++ publication.pointers.map (Lane.parameter layout owned)
   let params := (site.toList.map fun _ => "struct " ++ CallSite.name symbol ++ " *site") ++ abi.flatMap Parameter.c
   let signature := (if embedded then "static inline " else "") ++ ret ++ " " ++ symbolName ++ "(" ++ cParameters params ++ ")"
   let typeDecl := if byValue then
@@ -365,7 +378,9 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let checksBySlot ← args.mapM fun (s,i) => do
     if isState s.ty then return []
     if s.live then
-      if let some t := Snapshot.type? layout s then return Snapshot.inputChecks module.graph t i failure
+      if let some t := Snapshot.type? layout s then
+        if owned.contains t then return [s!"  if (x{i}->drop != {layout.dropName t}) return {failure};"]
+        return Snapshot.inputChecks module.graph t i failure
     let checks ← Object.inputChecks module.graph s i failure
     if form.prepared && !checks.isEmpty && !loans.contains s!"x{i}" then
       if let .slice elem := s.ty then
@@ -373,7 +388,9 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
         return [s!"  const {ty} *p{i} = (const {ty} *)frame->x{i}.data;",
                 s!"  size_t n{i} = frame->x{i}.len;"] ++ checks
     return checks
-  let refinements := checksBySlot.flatten
+  let vacancies := publication.pointers.filterMap fun lane =>
+    if owned.contains lane.carrier then some s!"  if ({lane.name}->drop) return {failure};" else none
+  let refinements := checksBySlot.flatten ++ vacancies
   let values := (invalidInputs.map fun test => "  if (" ++ test ++ ") return " ++ failure ++ ";") ++
     (if module.fpEnvironment then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else [])
   let binding := state.prepare ++ (if banked then bankInit else [])

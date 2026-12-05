@@ -1015,9 +1015,85 @@ C callers zero-initialize a `vv_snapshot_Payload` and pass its
 address. A fresh snapshot cannot be read until a producer writes it.
 Refusal preserves the previous result unless the signature declares a
 failure output. Products, variants and arrays must support copying and
-forgetting all their contents. For a move-only field, use
-[`Option<T>`](../std/option.vive) inside Vive. A snapshot's private
-layout is compiled into the caller. Rebuild the caller if it changes.
+forgetting all their contents. An edited snapshot stays usable on
+ordinary refusal. A fault during the edit invalidates it.
+
+### Own a private record in the caller
+
+When one host object owns one Vive record, return that record directly.
+The C++ owner stores it inline. A nested buffer or slot store still
+owns its own allocation. This avoids reserving a one-element store
+just to hold the record.
+
+```vive
+record Image pixels:buffer<u32>
+
+fn new_image() -> image:Image = Image(..0)
+
+fn row(image:ref<Image>, first count:word) -> part:slice<u32>@image
+  return read_pixels(&image.pixels, first, count)?
+```
+
+The [image package](../tests/integration/packages/queue/image.vive)
+also defines `resize_image(edit image:Image, count:word)`. With
+`VIVE_CPP_SPANS` enabled, use the same move-only owner with regular,
+inline and bound calls.
+
+```cpp
+namespace v = vive::borrowed;
+vv_val_Image image;
+if (!v::vive_new_image(image)) return false;
+if (!v::vive_resize_image(image, 16)) return false;
+v::slice<uint32_t> row;
+if (!v::vive_row(image, 0, 16, row)) return false;
+return row.data()[0] == 0;
+```
+
+A default owner is vacant. Construct into it once, or call `reset()`
+before replacing it. The constructor publishes on success. A reader
+or editor requires a live owner from the same package. An ordinary
+refusal preserves ownership and any edits already made. A native
+fault releases the edited value and leaves this carrier vacant.
+Destruction releases a live value. A move transfers ownership and
+leaves the source vacant. Finish all loans before moving, editing
+or resetting the owner.
+
+In C, zero-initialize `vv_owned_Image` and pass its address. To
+release a live value, call `image.drop(&image.value)` and clear
+`image.drop`. Keep the library loaded through the last disposal.
+Rebuild callers whenever a snapshot or owner changes layout.
+
+The inline fields can be numbers, booleans, products, variants,
+fixed arrays, buffers or slot stores. A store can own private elements
+whose layout stays inside the library. Every reachable type must
+support movement and disposal. A record cannot keep a call-scoped loan. A sealed product can
+declare `private mobile record` when its fields support transfer.
+
+An open host method can lend the owner during a call.
+
+```vive
+interface Gallery
+  fn current(self:ref<Self>) -> image:ref<Image>@self
+dynamic Album = Gallery
+
+fn first_pixel(album:ref<Album>) -> pixel:u32
+  image := album.current()?
+  return image.pixels[0]
+```
+
+```cpp
+auto current = [&]() noexcept -> const vv_val_Image& { return image; };
+const auto album = v::callback<vv_obj_Album>(current);
+uint32_t pixel;
+return v::vive_first_pixel(&album, &pixel);
+```
+
+The worker checks the package disposer before lending the record.
+The host must keep it still and live throughout the loan. A callback
+must not access an object already lent for editing. If it needs
+recursive edits, use a separate
+[reentrant store](#reenter-a-store-from-a-host-method) and end each
+interior loan before calling back.
 
 ### Transfer a store to a host method
 
@@ -1205,7 +1281,10 @@ stores. [`queue_capacity`](../tests/integration/packages/queue/lib.vive)
 reads the capacity of a nested deque without exposing the layout of its
 elements. A missing resident or invalid window refuses without publishing
 a result. Keep the store alive and unchanged through the last use of
-the result. The header cannot create a local owner or dispose of a store.
+the result. An inline body can receive a new store from a worker
+and pass it to another worker or a taking method. Keep allocation,
+direct storage edits and explicit store disposal in compiled helpers.
+The library supplies any disposer needed during fault cleanup.
 
 Link the matching package library even if every call is inline. Its
 read-only table supplies the compiled workers and the same disposer

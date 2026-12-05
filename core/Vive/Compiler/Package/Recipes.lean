@@ -159,7 +159,7 @@ def buildWorker (layout : Placement) (options : RecipeOptions) (member : String)
   let direct := if options.optimize then layout.sourceLinks options.separate member contacts else (none,[])
   let recipe := {
     symbol := member, roots := [(member,member)], host := false, freshBanks := layout.convention.fresh member
-    stateTypes := Foreign.hostStores layout.workers.byName[member]!.decl
+    stateTypes := Foreign.hostStores layout.workers.graph.records layout.workers.byName[member]!.decl
     boundEntries := layout.framesFor member
     directEntry? := direct.1
     directCalls := direct.2
@@ -172,10 +172,12 @@ def headerType (g : Checked) (parameter : Bool) : Ty → Bool
   | .slice .bytes => true
   | .ref t =>
     plainValue g t || Foreign.isInterface g.records t ||
-      (!parameter && Native.headerValue g.records t true) || Native.HostABI.Snapshot.admits g.records t
+      (!parameter && Foreign.headerValue g.records t true) ||
+      Foreign.admitsSnapshot g.records t || Foreign.admitsOwner g.records t
   | .slice t => plainValue g t || Foreign.isInterface g.records t
   | .view _ t => plainValue g t
-  | t => t.isByteView || (if parameter then plainValue g t else Native.headerValue g.records t) || Native.HostABI.Snapshot.admits g.records t
+  | t => t.isByteView || (if parameter then plainValue g t else Foreign.headerValue g.records t) ||
+      Foreign.admitsSnapshot g.records t || Foreign.admitsOwner g.records t
 
 def checkHeaderSlot (g : Checked) (context : String) (entry : Bool) (arity : Nat)
     (item : Slot × Nat) : Result _root_.Unit := do
@@ -236,10 +238,20 @@ def headerResidents (edits : List (String × ResidentCall)) (names : List String
     let members := Std.HashSet.ofList names
     edits.filter (members.contains ·.1)
 
-def headerStores (root : Proc) (bodies : List Body) : List Ty :=
-  let states := storeTypes root
+def headerStores (records : List Record) (root : Proc) (bodies : List Body) : List Ty :=
+  let states := hostStateTypes records root
   if bodies.isEmpty then states
-  else (states ++ bodies.flatMap (fun b => Foreign.hostStores b.decl)).eraseDups
+  else
+    -- A fault between production and consumption can unwind a local owner.
+    let transfers := bodies.flatMap fun b =>
+      Foreign.hostStores records b.decl ++ (b.decl.locals.map (·.ty)).filter Foreign.isStore
+    -- Each table declaration carries its typed inputs, including unused methods.
+    let declared := records.flatMap fun r => r.vtable.flatMap fun (_, slots) =>
+      slots.filterMap fun (t, mode) => if mode == .input && Foreign.isStore t then some t else none
+    let products := bodies.flatMap fun b => b.decl.slots.filterMap fun s =>
+      if s.ty matches .named .. | .array .. then some s.ty else none
+    let owners := Native.HostABI.Snapshot.privateOwners records products
+    (states ++ transfers ++ declared ++ owners).eraseDups
 
 def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export) : Result (Recipe × UnitReads) := do
   let root := layout.workers.exportRoot entry
@@ -258,7 +270,7 @@ def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export)
     boundEntries := if direct || (layout.framesFor root).isEmpty then [] else entry.boundEntry?.toList
     optimize := options.optimize, debugDirs? := options.debugDirs?, entryRanges := entry.entryRanges
     runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)
-    stateTypes := headerStores wrapper.decl inlineBodies
+    stateTypes := headerStores records wrapper.decl inlineBodies
     bodies := [wrapper], records, inlineBodies
     effects := if wrapper.decl.nativeLeaf.isSome then [(root,(layout.facts.read root).effects)] else []
     residents := headerResidents layout.workers.graph.residentEdits names, imports := [] : Recipe}
@@ -278,7 +290,7 @@ def buildHost (layout : Placement) (options : RecipeOptions) (entry : Export) : 
   return ({worker with
     symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, freshBanks := true
     callSite := entry.callSite, boundCall := entry.boundCall, boundEntries := []
-    entryRanges := entry.entryRanges, stateTypes := storeTypes q.decl
+    entryRanges := entry.entryRanges, stateTypes := hostStateTypes worker.records q.decl
     runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)},uses)
 
 structure Units where

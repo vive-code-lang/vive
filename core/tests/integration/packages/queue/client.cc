@@ -367,6 +367,40 @@ static void check_image() {
     assert(row.size() == 2 && row[0] == 27 && row[1] == 0);
 }
 
+static void check_value_owner() {
+    namespace v = vive::borrowed;
+    vv_val_Queue queue;
+    uint64_t item;
+    assert(v::vive_new_queue(queue) && v::vive_operate(queue, 1, 41, &item));
+    assert(v::vive_operate(queue, 0, 0, &item) && item == 41);
+
+    vv_val_Image image;
+    static_assert(!std::is_copy_constructible_v<vv_val_Image>);
+    vive::bound_call<&vive_new_image> create;
+    vive::bound_call<&vive_resize_image> resize;
+    v::slice<uint32_t> row;
+    assert(v::bind(create, image) && v::bind(resize, image));
+    assert(!resize(1) && create() && resize(1));
+    assert(!create() && v::vive_row(image, 0, 1, row));
+    const auto *saved = row.data();
+    auto current = [&]() noexcept -> const vv_val_Image& { return image; };
+    const auto album = v::callback<vv_obj_Album>(current);
+    uint32_t pixel = 99;
+    assert(v::vive_first_pixel(&album, &pixel) && !pixel);
+    auto moved = std::move(image);
+    assert(!vive::entry<v::vive_first_pixel>(&album, &pixel));
+    assert(!resize(1) && vive::entry<v::vive_row>(moved, 0, 1, row) && row.data() == saved);
+    assert(create() && resize(2) && !resize(0) && !resize(1));
+    assert(create() && vive::entry<v::vive_resize_image>(image, 2));
+    assert(vive::entry<v::vive_first_pixel>(&album, &pixel));
+    image.reset();
+    assert(!resize(1));
+
+    auto receive = [](vive::buffer<uint32_t> pixels) noexcept { return pixels.empty(); };
+    const auto host = v::callback<vv_obj_ImagePort>(receive);
+    assert(vive::entry<v::vive_publish_new>(&host, 19));
+}
+
 static void check_jobs() {
     namespace v = vive::borrowed;
     vv_buf_Job jobs;
@@ -414,6 +448,7 @@ static void check_jobs() {
 
 int main(int argc, char **) {
     check_jobs();
+    check_value_owner();
     vive::call_site<&vive_append_pair> pair;
     vive::call_site<&vive_copy_byte> copy;
     check_pair(vive_append_pair);

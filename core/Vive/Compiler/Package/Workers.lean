@@ -14,8 +14,8 @@ open Core
 
 /-- An indirect call exchanging a handle has a package-local
     adapter. Other providers can remain in the caller's translation unit. -/
-def suppliedLeaf (d : Proc) : Option NativeLeaf :=
-  if (Foreign.hostStores d).isEmpty then d.nativeLeaf else none
+def suppliedLeaf (records : List Record) (d : Proc) : Option NativeLeaf :=
+  if (Foreign.hostStores records d).isEmpty then d.nativeLeaf else none
 
 structure Assignment where
   name : String
@@ -30,7 +30,7 @@ def Assignment.ofDecl (records : List Record) (providers : Std.HashMap String (L
   let name := q.decl.name
   let selected := (providers.getD name []).mergeSort
   let symbol := workerSymbol records original inst (if inst.types.isEmpty then [] else selected)
-  ⟨name,inst,symbol,selected,(suppliedLeaf q.decl).isNone,Foreign.hostStores q.decl⟩
+  ⟨name,inst,symbol,selected,(suppliedLeaf records q.decl).isNone,Foreign.hostStores records q.decl⟩
 
 structure WorkerOrigins where
   records : List Record

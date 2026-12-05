@@ -12,7 +12,7 @@ open Vive.Compiler.Package (Recipe NativeProduct WordContract ProviderHeaders)
     definition still comes from the selected worker and its cancellation policy. -/
 structure HostEmission (r : Recipe) (headers : ProviderHeaders) (product : NativeProduct)
     (g : Checked) (l : Native.Lowering) (q : CheckedProc) (w : Native.HostABI.Wrapper) : Prop where
-  prepared : r.prepare = .ok (g,l)
+  prepared : r.prepareUnit = .ok (g,l)
   selected : g.procedure r.roots.head!.1 = .ok q
   wrapper : Native.HostABI.exportWrapper l.toModule q r.roots.head!.2 (Native.Mask.required g)
     false false (invalidInputs := r.entryRanges.map WordContract.invalidInput) = .ok w
@@ -71,7 +71,7 @@ theorem embedded_included (r : Recipe) (host : r.host) (emitted : Vive.Compiler.
   obtain ⟨_,_,found⟩ := Result.bind_ok found
   obtain ⟨_,_,found⟩ := Result.bind_ok found
   split at found
-  -- Only the nonempty store list requires another checked layout.
+  -- A header with imports needs a checked descriptor layout.
   rotate_left
   obtain ⟨_,_,found⟩ := Result.bind_ok found
   all_goals

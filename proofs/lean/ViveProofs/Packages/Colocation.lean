@@ -10,7 +10,7 @@ open Vive.Core Vive.Compiler.Package
 variable {w : Workers} {c : Convention} {es : List Export} {e : Export}
   {n : String} {objects : Layout.Links} {closed : Bool} {q : CheckedProc}
 
-def state (w : Workers) (n : String) := storeTypes w.byName[n]!.decl
+def state (w : Workers) (n : String) := hostStateTypes w.graph.records w.byName[n]!.decl
 
 def states (w : Workers) (es : List Export) := w.index.handles ++ (es.filter (·.host)).flatMap fun e => state w (w.exportRoot e)
 

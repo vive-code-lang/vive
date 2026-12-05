@@ -19,7 +19,7 @@ theorem included_name (h : Layout.Derived l p es trusted summaries objects archi
   unfold included Placement.headerSource
   split
   · obtain ⟨_,_,fact⟩ := h.facts
-    cases leaf : suppliedLeaf l.workers.byName[n]!.decl with
+    cases leaf : suppliedLeaf l.workers.graph.records l.workers.byName[n]!.decl with
     | some _ => rw [(fact n).installed (by simp [leaf])]; rfl
     | none =>
       obtain ⟨abi,_,shape⟩ := (fact n).defined leaf
@@ -193,7 +193,7 @@ structure Certificate (l : Placement) (o : RecipeOptions) (e : Export) (r : Reci
   runtime : r.runtime ↔ l.convention.runtime (root l e) ∨ owner l e
   optimize : r.optimize = o.optimize
   debug : r.debugDirs? = o.debugDirs?
-  state : r.stateTypes = headerStores (wrapper l e).decl r.inlineBodies
+  state : r.stateTypes = headerStores r.records (wrapper l e).decl r.inlineBodies
   header : Header l e r.inlineBodies
   records : recordsFor l.workers.graph (WorkerRecipe.types (r.bodies ++ r.inlineBodies)) = .ok r.records
   contents : if l.hostDefinition e then

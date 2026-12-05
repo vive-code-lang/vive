@@ -21,13 +21,16 @@ private def recordTag (symbol : String) (position : Nat) : String :=
 def foreignField (name : String) (index : Nat) : String :=
   if Identifier.valid name then "out_" ++ name else "out" ++ toString index
 
-def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position : Nat := 0) : String :=
+def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position : Nat := 0)
+    (records : List Record := []) : String :=
   match param with
   | .wordIn | .wordOut => "uint64_t"
   | .objectEdit t => if Foreign.isStore t then "struct " ++ HostABI.stateLoan t else objectName t
   | .objectOut (.slice .bytes) => "const struct vv_bytes *"
   | .objectOut (.ref t) | .objectOut (.slice t) =>
-    let elem := if HostABI.isState t then "struct " ++ HostABI.stateCarrier t else objectName t
+    let elem := if HostABI.isState t then "struct " ++ HostABI.stateCarrier t
+      else if Foreign.privateObject records t then "struct " ++ HostABI.Snapshot.carrier t true
+      else objectName t
     "const " ++ elem ++ " *"
   | .objectView t | .objectIn t | .objectOut t | .objectRef t | .objectSlice t => objectName t
   | .storeIn t => "struct " ++ HostABI.transferName t
@@ -38,8 +41,8 @@ def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position 
   | .callback _ => "void *"
 
 /-- The same C types are used in provider prototypes and callback definitions. -/
-def foreignArguments (p : Foreign.Param) (symbol := "") (i := 0) : List String :=
-  let ty := foreignObjectType p symbol i
+def foreignArguments (p : Foreign.Param) (symbol := "") (i := 0) (records : List Record := []) : List String :=
+  let ty := foreignObjectType p symbol i records
   match p with
   | .wordIn | .objectIn _ | .bufferIn | .storeIn _ => [ty]
   | .objectRef _ => ["const " ++ ty ++ " *"]
@@ -51,8 +54,8 @@ def foreignArguments (p : Foreign.Param) (symbol := "") (i := 0) : List String :
   | .writeBytes => ["uint8_t *", "size_t"]
   | .callback _ => [ty]
 
-private def functionPointer (params : List Foreign.Param) (binder ctx : String) : String :=
-  let args := params.flatMap fun p => foreignArguments p
+private def functionPointer (params : List Foreign.Param) (binder ctx : String) (records : List Record := []) : String :=
+  let args := params.flatMap fun p => foreignArguments p (records := records)
   "bool (*" ++ binder ++ ")(" ++ HostABI.cParameters (ctx :: args) ++ ")"
 
 def callbackType (slots : List (Ty × Bool)) (binder := "") (ctx := "void *") : String :=
@@ -102,7 +105,7 @@ def interfaceDeclaration (records : List Record) (name : String) (methods : List
     | _ => []
   let table := name ++ "_vtable"
   let fields := methods.map fun (member,slots) =>
-    "  " ++ functionPointer (slots.map Foreign.methodParam) ("call_" ++ member) "const void *" ++ ";"
+    "  " ++ functionPointer (slots.map Foreign.methodParam) ("call_" ++ member) "const void *" records ++ ";"
   -- If two generated headers disagree on slot order or type, C should
   -- diagnose conflicting typedefs instead of silently reusing the first.
   let guard_ := interfaceKey name methods
@@ -113,6 +116,8 @@ def interfaceDeclaration (records : List Record) (name : String) (methods : List
     else if Foreign.sharedInterface records slot.1 then
       let elem := match slot.1 with | .ref t | .slice t => t | t => t
       some s!"typedef struct {objectName elem} {objectName elem};"
+    else if let some t := Foreign.privateLoan? records slot then
+      some ("struct " ++ HostABI.Snapshot.carrier t true ++ ";")
     else (Foreign.receiverStore? slot).map fun t => "struct " ++ HostABI.stateCarrier t ++ ";").eraseDups
   String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_] ++
     forward ++ ["typedef struct {"] ++ fields ++
