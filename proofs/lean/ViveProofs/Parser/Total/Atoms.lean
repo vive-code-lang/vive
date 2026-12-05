@@ -50,17 +50,16 @@ theorem After.primary (term : Terminal base.tokens) (reads : Readers (Parser.adv
   have b := reads.body
   rw [Vive.Surface.Parser.primary.eq_def]
   split
-  case h_10 =>
-    split
-    · resolve After.number
-    split
-    · resolve After.number
-    split
-    · resolve After.number
-    apply namedStart
-    intro _
-    resolve After.application, After.recordCall, After.argument, forward.argument
-  all_goals resolve leading, After.arms
+  all_goals try solve | resolve leading, After.arms
+  split
+  · resolve After.number
+  split
+  · resolve After.number
+  split
+  · resolve After.number
+  apply namedStart
+  intro _
+  resolve After.application, After.recordCall, After.argument, forward.argument
 
 theorem After.membership (term : Terminal base.tokens) (reads : Readers base)
     (tok lhs) : After base (Vive.Surface.Parser.membership tok lhs) := by

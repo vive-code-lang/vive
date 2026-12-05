@@ -39,6 +39,10 @@ theorem head_syntax (read : Children g body child) (forms : Supplies g shapes) (
   unfold Head at h
   split at h
   · rename_i kw
+    obtain ⟨z,_,rfl⟩ := h
+    have form : AngleSyntax g zero s _ := (lit kw (by decide)).seq (AngleSyntax.literal z)
+    exact ⟨Span.advance.trans .advance,.start (form.grant (forms.get _ zero (by simp [shapes])))⟩
+  · rename_i kw
     exact choose_syntax read forms scope kw h
   · contradiction
   all_goals rename_i kw

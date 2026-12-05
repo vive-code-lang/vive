@@ -23,7 +23,7 @@ theorem keyword_text (h : keyword s = name) (nonempty : name ≠ "") : (token s)
 
 def Initial (child : ExprRule) (body : BlockRule) (word : String) (s : Cursor) (e : Expr) (t : Cursor) : Prop :=
   match word with
-  | "if" => False
+  | ".." | "if" => False
   | "!" | "-" => ∃ a, child 12 (advance s) a t ∧ e = .unary (token s) a
   | "match" => MatchValue child s e t
   | "await" => ∃ a, child 12 (advance s) a t ∧ e = .awaitTask (token s) a
@@ -80,7 +80,7 @@ theorem Substitution.initial (f : Substitution child other body body' lo hi) (wo
   intro s x t h
   unfold Initial at h ⊢
   split at h
-  · contradiction
+  all_goals try contradiction
   all_goals try solve
     | obtain ⟨a, child, eq⟩ := h
       exact (f.operand child).lead.map fun v => ⟨a, v, eq⟩

@@ -17,6 +17,8 @@ def Choose (child : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
 
 def Head (child : ExprRule) (body : BlockRule) (word : String) (s : Cursor) (e : Expr) (t : Cursor) : Prop :=
   match word with
+  | ".." => (token (advance s)).text = "0" ∧
+      e = .unary (token s) (.literal (token (advance s)).toSite 0) ∧ t = advance (advance s)
   | "if" => Choose child s e t
   | "match" => False
   | "!" | "-" | "await" | "spawn" | "true" | "false" | "(" => Initial child body word s e t
@@ -40,6 +42,8 @@ theorem head_lifts (f : Substitution child other body body' lo hi) (word) :
   intro s e t h
   unfold Head at h ⊢
   split at h
+  · obtain ⟨zero,eq,rfl⟩ := h
+    exact .known (Span.advance.trans .advance) ⟨zero,eq,rfl⟩
   · exact choose_lifts f.full h
   · contradiction
   all_goals try solve | exact f.initial _ h

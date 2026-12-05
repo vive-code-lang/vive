@@ -29,7 +29,7 @@ theorem initial_syntax (read : Children g child) (blocks : Produces g (ref "bloc
     (h : Initial child body (keyword s) s e t) : Span s t ∧ Prefixed g s t := by
   unfold Initial at h
   split at h
-  · contradiction
+  all_goals try contradiction
   all_goals try solve
     | rename_i kw
       obtain ⟨x,val,_⟩ := h
