@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "144d1ad5cf7d9deed5f08e22cea4d3f8d751b29a",
+  "reviewed_commit": "75968e14760374afebdf91eb9d3c1b9e8c59cc22",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18682,5 +18682,5 @@
       "path": "core/Vive/Compiler/Correspondence/Framed/EditCall/Relay.lean"
     }
   ],
-  "review_reason": "Checked the location and ending of each expanded mode group and retained the ordinary argument grammar."
+  "review_reason": "Reviewed private record disposal, defining-module grants, provider signatures and drop through ordinary and recursive storage. Added the generic state_store operation with a retained item on refusal."
 }
