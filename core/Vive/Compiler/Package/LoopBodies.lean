@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.ImportBody
 import Vive.Core.Optimize.Loops.Info
 import Vive.Core.Optimize.Loops.Lanes.Helpers
 
@@ -34,7 +35,7 @@ def importPrice (p : CheckedProc) : Option Nat := Id.run do
     -- body and the C compiler sees any implementation from a header.
     if leaf matches .external _ then return some 1
     return (Loops.Lanes.Helpers.ambientOperation? leaf).map fun _ => 1
-  if transparentTransfer p then return some 0
+  if transparentTransfer p || (Optimizer.ImportBody.insertion? p).isSome then return some 0
   let args := p.decl.args.toArray
   let mut folded : Std.HashSet Nat := {}
   let mut price := p.code.size

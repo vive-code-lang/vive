@@ -114,7 +114,7 @@ def Placement.part (layout : Placement) (options : RecipeOptions) (copies : Std.
     ⟨n,fact.body,[],some fact.effects,.signature watch⟩
   else
     -- Keep a distinct definition for Clang to record the inline call chain.
-    let (body,imports) := if options.inlineCalls then Optimizer.ImportBody.atCalls layout.workers.graph q external else (q,[])
+    let (body,imports) := if options.inlineCalls then Optimizer.ImportBody.atCalls layout.importSources q external else (q,[])
     let effects := match body.decl.nativeLeaf with
       | some (.linked w) => some ((options.summaries[w.symbol]?).getD (CallSummary.unknown q.decl.args.length))
       | _ => none

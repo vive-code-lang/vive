@@ -64,7 +64,7 @@ def Cut (l : Placement) (o : RecipeOptions) (copies : Names) (root n : String) :
   n ≠ root ∧ n ∈ l.boundaries ∧ (n ∉ copies ∨ o.external l.workers.byName[root]!.decl.origin l.workers.byName[n]!)
 
 def included (l : Placement) (o : RecipeOptions) (root : String) (q : CheckedProc) :=
-  if o.optimize && o.debugDirs?.isNone then Optimizer.ImportBody.atCalls l.workers.graph q (o.external l.workers.byName[root]!.decl.origin) else (q,[])
+  if o.optimize && o.debugDirs?.isNone then Optimizer.ImportBody.atCalls l.importSources q (o.external l.workers.byName[root]!.decl.origin) else (q,[])
 
 def localBody (l : Placement) (o : RecipeOptions) (root n : String) := (included l o root l.workers.byName[n]!).1
 

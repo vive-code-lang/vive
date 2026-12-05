@@ -6,6 +6,37 @@ import Vive.Core.ValueInputs
 
 namespace Vive.Core.Optimizer.ImportBody
 
+/-- A package already has a procedure index. Share its recheck context across
+    units, constructing it only when a call actually changes. -/
+structure Sources where
+  procs : Std.HashMap String CheckedProc
+  check : Thunk (Program × Std.HashSet String)
+
+def Sources.build (p : Checked) (byName : Std.HashMap String CheckedProc) : Sources :=
+  ⟨byName, Thunk.mk fun _ =>
+    let never := p.procs.filterMap fun q =>
+      if !q.code.isEmpty && !q.code.any (· matches .ret false) then some q.decl.name else none
+    ({records := p.records, procs := p.procs.map (·.decl)}, Std.HashSet.ofList never)⟩
+
+/-- Substitute a checked insertion when it consumes its item on success
+    and returns all inputs on refusal. There is no fresh output, local
+    cleanup or independent computation to move into the caller. -/
+def insertion? (q : CheckedProc) : Option Op := do
+  guard (q.code.size == 3 && !q.decl.cold && q.decl.nativeLeaf.isNone &&
+    q.decl.locals.isEmpty && q.implicitForgets.isEmpty)
+  let .step op yes no ← q.code[0]? | none
+  guard ((q.code[yes]? matches some (.ret true)) && (q.code[no]? matches some (.ret false)))
+  let item ← match op with
+    | .put _ i | .sput _ _ i => some i
+    | _ => none
+  guard (q.decl.args.zipIdx.all fun (s,i) =>
+    s.live && q.decl.liveOnExit false s && q.decl.liveOnExit true s == (i != item))
+  return op
+
+private def remap (op : Op) (homes : Array Nat) : Op :=
+  op.mapOperands (fun _ i => homes[i]!) fun
+    | .lit n => .lit n | .reg i => .reg homes[i]!
+
 /-- A qualifying leaf uses scalar temporaries and caller-owned views. A new
     frame introduces no cleanup, address identity or grant transfer. -/
 private def portable (q : CheckedProc) : Bool :=
@@ -44,21 +75,27 @@ private structure Site where
 
 /-- Keep failure and success continuations separate. Rechecking the composed
     frame also accounts for partial writes and independently live caller owners. -/
-def atCalls (p : Checked) (caller : CheckedProc) (external : CheckedProc → Bool := fun _ => false) : CheckedProc × List String := Id.run do
+def atCalls (p : Sources) (caller : CheckedProc) (external : CheckedProc → Bool := fun _ => false) : CheckedProc × List String := Id.run do
   let mut sites := #[]
+  let mut code := caller.code
+  let mut imported := []
   for h : pc in [:caller.code.size] do
     let .step (.call n [] args []) yes no := caller.code[pc] | continue
-    let some q := p.findProc? n | continue
+    let some q := p.procs[n]? | continue
     if external q then continue
-    unless portable q && args.Nodup && (args.zip q.decl.args).all (fun (i,s) => (Check.slotAt caller.decl i).ty == s.ty) do continue
+    let insert := insertion? q
+    unless insert.isSome || portable q do continue
+    unless args.Nodup && (args.zip q.decl.args).all (fun (i,s) => (Check.slotAt caller.decl i).ty == s.ty) do continue
+    if let some op := insert then
+      code := code.set! pc (.step (remap op args.toArray) yes no)
+      imported := n :: imported
+      continue
     let queries := demands q pc args.toArray
     unless queries.isEmpty do sites := sites.push (⟨pc,q,args.toArray,yes,no,queries⟩ : Site)
-  if sites.isEmpty then return (caller,[])
+  if sites.isEmpty && imported.isEmpty then return (caller,[])
   let proof := GapPlan.analyze caller (sites.flatMap (·.queries))
-  let mut code := caller.code
   let mut lines := caller.decl.body
   let mut locals := caller.decl.locals.toArray
-  let mut imported := []
   for site in sites do
     let saved := site.queries.countP proof.proves
     -- Price one shared call and each removed guard against the leaf's work.
@@ -72,10 +109,7 @@ def atCalls (p : Checked) (caller : CheckedProc) (external : CheckedProc → Boo
     code := code.set! site.pc (.jump start)
     for ins in site.callee.code do
       let next := match ins with
-        | .step op yes no =>
-          let op := op.mapOperands (fun _ i => homes[i]!) fun
-            | .lit n => .lit n | .reg i => .reg homes[i]!
-          .step op (yes+start) (no+start)
+        | .step op yes no => .step (remap op homes) (yes+start) (no+start)
         | .ret yes => .jump (if yes then site.yes else site.no)
         | .jump j => .jump (start+j)
         | .fault => .fault
@@ -84,9 +118,7 @@ def atCalls (p : Checked) (caller : CheckedProc) (external : CheckedProc → Boo
     imported := site.callee.decl.name :: imported
   if imported.isEmpty then return (caller,[])
   let decl := {caller.decl with body := lines, locals := locals.toList}
-  let program : Program := {records := p.records, procs := p.procs.map (·.decl)}
-  let never := Std.HashSet.ofList <| p.procs.filterMap fun q =>
-    if !q.code.isEmpty && !q.code.any (· matches .ret false) then some q.decl.name else none
+  let (program, never) := p.check.get
   let .ok (unwind,occupied,forgets) := Check.flow program (ValueInputs.bodyScope decl) code never | return (caller,[])
   return ({CheckedProc.ofFrame decl code unwind occupied caller.graph.calls with implicitForgets := forgets}, imported.eraseDups)
 

@@ -14,7 +14,7 @@ def packed (l : Placement) (n : String) := Body.pack (source l n)
 def contact (l : Placement) (n : String) := ((l.facts.read n).body,(l.facts.read n).effects)
 
 def substituted (l : Placement) (o : RecipeOptions) (root n : String) :=
-  let (q,imports) := Optimizer.ImportBody.atCalls l.workers.graph (source l n) (o.external (source l root).decl.origin)
+  let (q,imports) := Optimizer.ImportBody.atCalls l.importSources (source l n) (o.external (source l root).decl.origin)
   (Body.pack q,imports)
 
 structure Context (l r : Placement) : Prop where

@@ -108,6 +108,36 @@ fn idle(x:word) -> y:word = x +% 2
             assert "vive_idle" not in plan["planned"]
 
 
+def resident_transfers(work):
+    (work / "vive.toml").write_text('[package]\nname="edits"\nversion="1"\nsources=["lib.vive","put.vive"]\n'
+                                    '[exports]\nfirst="vive_first"\nfull="vive_full"\n')
+    (work / "lib.vive").write_text("""import put.vive
+family Append(name, size)
+  fn name(x:word) -> result:word
+    let rows:buffer<buffer<word>>, row:buffer<word>
+    buffer.init rows size ?
+    using rows
+    buffer.init row x ?
+    if try invoke push(rows, row)
+      return rows.len
+    count = row.capacity
+    drop row
+    return count
+instantiate Append(first, 1)
+instantiate Append(full, 0)
+""")
+    # The signature, ownership effects and refusal remain the same. Adding
+    # a guard must invalidate the primitive used by both previous callers.
+    for i, guard in enumerate(("  guard rows.len > 0\n", "", "  guard rows.capacity > 1\n")):
+        (work / "put.vive").write_text("fn push<T>(edit rows:buffer<T>, take row:T) ! row\n"
+                                       + guard + "  buffer.put rows row ?\n")
+        plan = build(work, f"push{i}")
+        lib = ctypes.CDLL(plan["output"])
+        assert value(lib, "first", 7) == (True, 7 if guard else 1)
+        assert value(lib, "full", 2) == (True, 2)
+        assert bool(plan["imported_bodies"]["vive_first"]) == (not guard)
+
+
 def store_workers(work):
     (work / "vive.toml").write_text('[package]\nname="store"\nversion="1"\n'
                                      '[exports]\nuse="vive_use"\n[native]\ninline=["vive_use"]\n')
@@ -404,6 +434,8 @@ if __name__ == "__main__":
         field_locations(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-transfer-") as tmp:
         transparent_transfers(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-resident-") as tmp:
+        resident_transfers(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-header-") as tmp:
         store_workers(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-indexed-") as tmp:

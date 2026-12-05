@@ -15,7 +15,7 @@ structure Identity (a b : Proc) : Prop where
 
 private theorem identity (q : Proc) : Identity q q := ⟨rfl,rfl,rfl⟩
 
-theorem atCalls (p : Checked) (q : CheckedProc) (external : CheckedProc → Bool) :
+theorem atCalls (p : Optimizer.ImportBody.Sources) (q : CheckedProc) (external : CheckedProc → Bool) :
     Identity q.decl (Optimizer.ImportBody.atCalls p q external).1.decl := by
   unfold Optimizer.ImportBody.atCalls
   dsimp only [Id.run,bind,pure]

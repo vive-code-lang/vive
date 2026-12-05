@@ -311,6 +311,7 @@ structure Placement where
   entries : List String
   nodes : List (String × Node)
   prices : Std.HashMap String (Option Nat)
+  importSources : Optimizer.ImportBody.Sources := .build workers.graph workers.byName
   facts : BoundaryCache
   types : TypeIndex workers.graph := TypeIndex.build workers.graph
 

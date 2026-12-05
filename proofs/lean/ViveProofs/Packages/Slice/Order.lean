@@ -26,6 +26,7 @@ structure Reordered (l r : Placement) : Prop where
   entries : Equivalent r.entries l.entries
   prices : r.prices = l.prices
   nodes : r.nodes = l.nodes
+  importSources : r.importSources = l.importSources
   facts : r.facts = l.facts
 
 theorem reorder (h : Layout.Derived l p es trust summaries objects archive closed none) (order : Equivalent s.boundaries l.entries) :
@@ -37,7 +38,7 @@ theorem reorder (h : Layout.Derived l p es trust summaries objects archive close
     simp only [remask,valid,Std.HashSet.contains_ofList,List.contains_iff_mem,order n,←Std.HashSet.mem_iff_contains]
     rw [h.selected,h.boundary]
     simp [Layout.Requested]
-  refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,keys,rfl,rfl,rfl,fun n => ?_,fun n => ?_,rfl,rfl,rfl⟩
+  refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,keys,rfl,rfl,rfl,fun n => ?_,fun n => ?_,rfl,rfl,rfl,rfl⟩
   · change ((copySet l (remask l s).boundaries).get).contains n = l.localCopies.get.contains n
     rw [h.localCopies]
     exact ((Std.HashSet.Equiv.of_forall_contains_eq keys).filter _).contains_eq
@@ -62,7 +63,7 @@ theorem importSet (opt : Bool) (n : String) : Same (r.copies opt n).1 (l.copies 
 theorem part (n : String) : r.part o (r.copies o.optimize n).1 n = l.part o (l.copies o.optimize n).1 n := by
   funext k
   unfold Placement.part
-  rw [h.workers,h.dependencies,h.facts,h.boundaries k,h.localImports,(h.importSet _ n).1 k]
+  rw [h.workers,h.dependencies,h.importSources,h.facts,h.boundaries k,h.localImports,(h.importSet _ n).1 k]
 
 theorem worker : buildWorker r o = buildWorker l o := by
   funext n
