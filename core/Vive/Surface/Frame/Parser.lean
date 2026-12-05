@@ -16,6 +16,7 @@ structure MatchContext where
   fallback : Option String := none
   literals : Option (Array Nat) := some #[]
   arms : Nat := 0
+  family : Option (String × CodeGroup) := none
   deriving Inhabited
 
 export Source (WordArithmetic)

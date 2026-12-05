@@ -457,8 +457,8 @@ private def fieldType? (e : Expr) : Compile (Option String) := do
   let some (base,fields) := placePath e | return none
   placeType (String.intercalate "." (base.text :: fields))
 
-private def intrinsicName (t : Token) : Compile Bool := do
-  if t.text != "nameof" then return false
+private def intrinsicReflection (t : Token) : Compile Bool := do
+  if t.text != "nameof" && t.text != "maskof" then return false
   let s ← get
   return s.logical.isSome && !(← hasCall t.text) &&
     (s.shapes.lookup? (s.calls.nominals.resolve t.text)).isNone
@@ -611,7 +611,7 @@ partial def bindingType (e : Expr) : Compile String := do
       if ty == "f64" || other == "f64" then return "f64"
   | .call t _ =>
     let target ← callTarget t.text
-    if ← intrinsicName {t with text := target} then return "bytes"
+    if ← intrinsicReflection {t with text := target} then return if target == "nameof" then "bytes" else "word"
     if ← integerConstructor target then return target
     if let some (ty,_) := constructorType? (← get).shapes (← get).calls.nominals t.text none then return ty
   | .unary op arg =>
@@ -1198,7 +1198,8 @@ mutual
               let (pos,src) ← pair offset source
               return ← writeBytes t root pos src dest
       let t := {t with text := ← callTarget t.text}
-      if ← intrinsicName t then
+      if ← intrinsicReflection t then
+        if t.text == "maskof" then return ← assignSlot t.toSite dest (toString (← codeMask t args))
         if args.size == 1 then return ← literalName t.toSite (← fieldSpelling t args[0]!) dest
         if args.size == 2 then
           let .name book := args[0]! | problem t "nameof expects a code family and its numeric value"

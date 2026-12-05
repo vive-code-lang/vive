@@ -507,6 +507,18 @@ The header starts at the left margin. Give one or more names on each member line
 
 Use `Color::Blue` in an indented procedure, a grouped match arm or a family argument. The two colons select the integer value. A single dot in `row.Blue` selects a field. The stored value uses the enclosing field’s declared representation. Appending members preserves the earlier values. Reordering can change implicit values seen by callers and stored records.
 
+In a word match, `match tag as Color` resolves bare arm labels such
+as `Red | Blue` in that family. An unknown member is an error. Numeric
+literals, qualified codes and the final `_` retain their meaning. The
+subject and arm bodies use their enclosing scopes. Each nested match
+chooses its own scope. The subject can still hold any word.
+
+`maskof(Color, Red, Blue)` is a word literal with the bits at those
+assigned code values set. With just the family name, `maskof(Color)`
+includes every member. A repeated member sets one bit. Each selected
+code must be below 64, even under wrapping arithmetic. A declared
+callable or constructor named `maskof` takes precedence.
+
 In an indented logical procedure, `Family.len` gives the number of members of a visible code family as a word literal. It counts every member, including those of a projected family, regardless of assigned values. A value named `Family` takes precedence.
 
 In an indented logical procedure, `nameof(Family, tag)` evaluates the word expression `tag` once. It borrows the exact member spelling as immutable `bytes` from the visible family. A value with no member takes the ordinary refusal path. The spelling is independent of any `bytes` column used for lookup. A declared callable or constructor named `nameof` takes precedence.
@@ -1062,9 +1074,9 @@ logical-control = ( fragment-call | lexical-head | "on", "fail" | "with", "ambie
                     | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name )
                     | "static", "if", [ "!" ], ( "true" | "false" | CORE-NAME ) ),
                   NEWLINE, INDENT, logical-statements, DEDENT
-                | "match", logical-value, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
+                | "match", logical-value, [ "as", code-name ], NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-NAME } ;
-(* A bare name in a family template denotes a parameter whose actual supplies the label. *)
+(* A bare label can name a scoped code member or a template parameter. *)
 logical-label = code-number | CORE-NAME ;
 place-bindings = "(", CORE-NAME, { ",", CORE-NAME }, ")" ;
 logical-arm = ( CORE-NAME, place-bindings | logical-label, { "|", logical-label } | BYTE-STRING, { "|", BYTE-STRING } | "_" ), "=>",

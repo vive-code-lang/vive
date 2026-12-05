@@ -290,6 +290,24 @@ fn caller [wrapping] (src:bytes, val x) -> a b checked
         assert observe(fn, packet, len(packet), x) == expected
 
 
+def check_code_masks(work):
+    source = """places: word
+codes Signal
+  Idle Retry=6 Fatal=63
+end
+fn caller(active) -> errors enabled all
+  errors = maskof(Signal, Retry, Fatal)
+  enabled = active & maskof(Signal, Idle, Retry)
+  all = maskof(Signal)
+"""
+    fn = export(work, source, [WORD])
+    assert observe(fn, 255) == (2**63 + 64, 65, 2**63 + 65)
+    file = work / "caller.vive"
+    file.write_text(source.replace("Fatal=63", "Fatal=64"))
+    bad = subprocess.run([CORE / ".lake/build/bin/vive", "check", file], capture_output=True, text=True)
+    assert bad.returncode and "Signal::Fatal" in bad.stderr
+
+
 def main():
     with tempfile.TemporaryDirectory() as directory:
         check_result_lifetimes(Path(directory))
@@ -308,13 +326,18 @@ def main():
         check_private_calls(Path(directory))
         check_input_groups(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
+        check_code_masks(Path(directory))
+    with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word
+codes Event
+  Read=1000 Write=1003 Last=1063 pattern=1042
+end
 fn caller(x, pattern) -> selected visits dynamic
   visits = 0
-  match x
-    1000 | 1003 => selected = 1
-    1003 | 1011 | 1063 => selected = 2
-    1042 => selected = 3
+  match x as Event
+    Read | Write => selected = 1
+    Write | 1011 | Last => selected = 2
+    pattern => selected = 3
     1008 => selected = 4
     1024 => selected = 5
     1032 => selected = 6

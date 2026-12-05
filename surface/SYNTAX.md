@@ -226,6 +226,12 @@ A worker can take `..Work`. An interface method can take
 `fn visit(self:ref<Self>, ..Queues)` to borrow just the queues.
 Composition keeps each input's declared name, order and access mode.
 
+If many methods borrow the same receiver, write `places self:ref<Self>`
+once above the interfaces. With `places: word`, the method
+`fn visit self slot value` then takes a shared receiver and two words.
+Use a comma before a group with an explicit type, as in
+`fn visit self, value:u32`.
+
 To see the available call forms and live places in a file you're editing, [ask for its signature](BUILDING.md#inspect-a-call). Consult the [procedure reference](spec/SPEC.md#physical-frame-procedures) when writing a logical header, a physical `proc` or a call across those forms.
 
 Consecutive fields in a [place record](spec/SPEC.md#open-records-and-borrow-their-fields)
@@ -252,6 +258,21 @@ uses an `order` group followed by a separate field.
 For [named integer codes](spec/SPEC.md#share-named-integer-codes), use
 `tag in Event::[Start, Stop]` to select members or `columns event:u8<Event>`
 to name the family once for a column of bare member names.
+In a match, name the family once for all labels. A bit mask uses
+the assigned codes as bit positions.
+
+```vive
+codes Event
+  Start=1 Resume=2 Stop=7
+end
+fn allowed tag:word -> mask:word
+  match tag as Event
+    Start | Resume => maskof(Event, Resume, Stop)
+    _ => 0
+```
+
+This returns 132 for either starting event. Only labels use the new
+scope, so a bare name inside an arm still refers to a local.
 
 ### Visit and copy record fields
 

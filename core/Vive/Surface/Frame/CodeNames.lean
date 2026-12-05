@@ -134,10 +134,34 @@ def CodeGroup.spellings (g : CodeGroup) : Array Nat × BytePool := Id.run do
   let table := packedWords offsets
   return (sorted.map Prod.snd,⟨sorted.size,.u64le,table,"\"" ++ labels ++ "\""⟩)
 
+def findFamily (book : Token) : Compile CodeGroup := do
+  let some g := (← get).codes.group? book.text | problem book s!"unknown code family '{book.text}'"
+  return g
+
+def memberValue (family : String) (group : CodeGroup) (key : Token) : Compile Nat := do
+  let some n := group.byName[key.text]? | problem key s!"unknown code '{family}::{key.text}'"
+  return n
+
+/-- A member's assigned code is its bit position, even for sparse families. -/
+def codeMask (site : Token) (args : Array Expr) : Compile Nat := do
+  let some (Expr.name book) := args[0]? | problem site "maskof expects a code family"
+  let group ← findFamily book
+  let includeBit := fun (mask : Nat) (key : Token) (n : Nat) => do
+    if n ≥ 64 then problem key s!"code '{book.text}::{key.text}' does not fit a word mask"
+    pure (mask ||| (1 <<< n))
+  let mut mask := 0
+  if args.size == 1 then
+    for (name,n) in group.members do mask ← includeBit mask (book.toSite.token name) n
+  else
+    for arg in args[1:] do
+      let Expr.name key := arg | problem site "expected a member name in maskof"
+      mask ← includeBit mask key (← memberValue book.text group key)
+  return mask
+
 /-- Borrow the selected spelling from the usual immutable literal pool.
     The extra final offset gives the length of the last spelling. -/
 def codeSpelling (site book : Token) (tag : String) (dest : Option String) : Compile String := do
-  let some g := (← get).codes.group? book.text | problem book s!"unknown code family '{book.text}'"
+  let g ← findFamily book
   let s := site.toSite
   if let some name := g.spelling? tag then return ← literalName s name dest
   let dst ← if let some d := dest then pure d else freshSlot "bytes"

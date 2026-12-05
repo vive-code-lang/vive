@@ -296,6 +296,15 @@ private def patterns : Compile (Array Token) := do
   expect "=>"
   return members
 
+/-- Resolve names only in the arm labels of this match. The subject and
+    arm bodies retain the enclosing scope. -/
+private def MatchContext.literal (ctx : MatchContext) (key : Token) : Compile Nat := do
+  if let some (family,group) := ctx.family then
+    if Identifier.valid key.text then return ← memberValue family group key
+  let value ← syntaxP (Surface.number key)
+  if value > wordMax then problem key "integer does not fit in a word"
+  return value
+
 /-- A literal match can reject holes in one word before testing individual
     arms. The unsigned span check prevents a wrapped shift from matching
     another group. Dynamic patterns keep their original evaluation order. -/
@@ -552,13 +561,17 @@ mutual
           if ty == "bytes" || ty == "mutbytes" then return ← byteMatch t.toSite view block
           if let some (ty,shared) := (← get).shapes.variant? ty then
             return ← variantMatch t.toSite view ty shared block
+      let family ← if ← accept "as" then do
+          let label ← name
+          pure (some (label.text, ← findFamily label))
+        else pure none
       let subject ← freshWord
       expressionTo subject source
       let done_ ← freshLabel
       let next_ ← freshLabel
       let entry := (← get).lines.size
       let outer := (← get).matchStack
-      modify fun s => {s with matchStack := {subject,doneLabel := done_,nextLabel := next_} :: outer}
+      modify fun s => {s with matchStack := {subject, family, doneLabel := done_, nextLabel := next_} :: outer}
       block
       let ctx := (← get).matchStack.head!
       unless ctx.fallback.isSome do problem t "word match requires a default case"
@@ -577,8 +590,7 @@ mutual
         let members ← patterns
         let enter ← freshLabel
         for (key,i) in members.toList.zipIdx do
-          let value ← syntaxP (Surface.number key)
-          if value > wordMax then problem key "integer does not fit in a word"
+          let value ← ctx.literal key
           literals := literals.map (·.push value)
           if i+1 == members.size then emit key.toSite ["eq",ctx.subject,toString value,"else",skip]
           else
@@ -588,7 +600,7 @@ mutual
         emit t.toSite [enter ++ ":"]
       else
         unless wild do
-          let key ← operand
+          let key ← if ctx.family.isNone then operand else do pure (toString (← ctx.literal (← take)))
           literals := do return (← literals).push (← key.toNat?)
           emit t.toSite ["eq",ctx.subject,key,"else",skip]
         expect "=>"
