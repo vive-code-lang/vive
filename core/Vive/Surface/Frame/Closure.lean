@@ -41,7 +41,7 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
   let mut outer : Std.HashSet String := {}
   let visible := s.cursor.placeNames.union s.cursor.procedureNames
   for n in visible.toList.mergeSort do
-    if scope.contains n then continue
+    if scope.contains n || s.cursor.fieldNames.contains n then continue
     let actual := s.bindings.getD n n
     let some ty := s.types[actual]? | continue
     let ty := if ty.isEmpty then "word" else ty
@@ -49,19 +49,21 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
     outer := outer.insert n
     names := names.insert actual n
     captures := captures.push ⟨n,actual,ty,.read⟩
+  let paths := (s.cursor.fieldNames.toList.filter (!scope.contains ·.1)).map fun (n,_) =>
+    (n,(s.path n).splitOn ".")
+  let hidden := s.localCalls.toList.flatMap (fun (_,call) => call.actuals.map Prod.fst)
+  for actual in hidden ++ paths.map (·.2.head!) do
+    unless names.contains actual do
+      let n ← freshLabel
+      let ty := s.types.get! actual
+      names := names.insert actual n
+      types := types.insert n ty
+      outer := outer.insert n
+      captures := captures.push ⟨n,actual,ty,.read⟩
   let mut localCalls := {}
   for (f,call) in s.localCalls do
-    let mut args := #[]
-    for (actual,mode) in call.actuals do
-      unless names.contains actual do
-        let n ← freshLabel
-        let ty := s.types.get! actual
-        names := names.insert actual n
-        types := types.insert n ty
-        outer := outer.insert n
-        captures := captures.push ⟨n,actual,ty,.read⟩
-      args := args.push (names.get! actual,mode)
-    localCalls := localCalls.insert f {call with actuals := args.toList}
+    let actuals := call.actuals.map fun (name,mode) => (names.get! name,mode)
+    localCalls := localCalls.insert f {call with actuals}
   let child : State := {
     observed := s.observed.map fun _ => {}
     procedure := h.declaration.procedure.get!.name
@@ -70,6 +72,8 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
     tables := s.tables, codes := s.codes, shapes := s.shapes, placeTypes := s.placeTypes
     cursor := {path := s.cursor.path,tokens,placeNames := scope.union outer,logicalFrame := true}
   }
+  let child := paths.foldl (fun st (alias,path) =>
+    st.bindField alias (names.get! path.head!) path.tail!) child
   let (_,compiled) ← liftM <| Pass.finish run child
   let used := captures.toList.filterMap fun x => compiled.captures[x.name]?.map fun m => {x with mode := m}
   return (compiled,used)

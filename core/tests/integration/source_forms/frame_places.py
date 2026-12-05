@@ -251,7 +251,7 @@ def edit_origins(work):
               'fn entry(edit p:Pair) -> out:word\n')
     client.write_text(source + '  return inspect(&p.left, bump(edit p.right)?)?\n')
     subprocess.run([BIN/'vive', 'check', client], check=True, capture_output=True)
-    message = refusal('  return inspect(&p.left, bump(edit p.left)?)?\n')
+    message = refusal('  place cursor = p.left\n  return inspect(&p.left, bump(..)?)?\n')
     assert "'p.left' has a live read span or reference" in message, message
 
 
@@ -384,6 +384,7 @@ def main():
         run_cases(frame, 'tagged', work)
         run_cases(frame, 'observed', work, [(0, 0), (4, 6), (2**64 - 1, 2**64 - 1)])
         run_cases(caller, 'client', work)
+        run_cases(SOURCE.with_name('live_fields.vive'), 'measure', work, [(3, 16), (12, 12)])
         edit_origins(work)
         forwarded_values(work)
         converted_calls(work)

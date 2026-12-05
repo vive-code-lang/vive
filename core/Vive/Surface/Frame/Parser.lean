@@ -277,20 +277,36 @@ def declare (name : Token) (ty : String) : Compile String := do
     newlyDeclared := n :: s.newlyDeclared
     bindings := s.bindings.insert name.text n
     scope := s.scope.insert name.text
-    cursor := {s.cursor with placeNames := s.cursor.placeNames.insert name.text}}
+    cursor := {s.cursor with placeNames := s.cursor.placeNames.insert name.text, fieldNames := s.cursor.fieldNames.erase name.text}}
   return n
+
+/-- The non-source name fixes the physical root across lexical shadows.
+    Both paths vanish before Core, including the short name used by frame calls. -/
+def State.bindField (s : State) (name root : String) (fields : List String) : State :=
+  let fixed := "#" ++ root
+  {s with
+    bindings := (s.bindings.insert fixed root).insert name (".".intercalate (root :: fields))
+    cursor := {s.cursor with
+      placeNames := s.cursor.placeNames.insert name
+      fieldNames := s.cursor.fieldNames.insert name (fixed,fields)}}
+
+/-- Resolve the root once, then follow any fields opened in this scope. -/
+def State.path (s : State) (name : String) : String := Id.run do
+  let bound := Id.run do
+    if let some n := s.bindings[name]? then return n
+    if name.contains '.' then
+      if let root :: rest := name.splitOn "." then
+        if let some n := s.bindings[root]? then return ".".intercalate (n :: rest)
+    return name
+  if s.projections.isEmpty || !bound.contains '.' then return bound
+  let root :: rest := bound.splitOn "." | return bound
+  return rest.foldl (fun place field =>
+    let path := place ++ "." ++ field
+    s.projections.getD path path) root
 
 def resolve (name : String) : Compile String := do
   let s ← get
-  let n := Id.run do
-    if let some n := s.bindings[name]? then return n
-    if name.contains '.' then
-      if let root :: first :: rest := name.splitOn "." then
-        if let some n := s.projections[root ++ "." ++ first]? then
-          return String.intercalate "." (n :: rest)
-        if let some n := s.bindings[root]? then
-          return String.intercalate "." (n :: first :: rest)
-    return name
+  let n := s.path name
   unless s.outer.isEmpty do captureUse ((n.splitOn ".").head!) .read
   return n
 
@@ -323,14 +339,18 @@ def bindLocal (n : Token) (ty : String) : Compile String := do
       cursor := {s.cursor with procedureNames := s.cursor.procedureNames.insert n.text}}
   return dst
 
+/-- Once a place is resolved, its physical root may be shadowed in the
+    current scope. Only source names go through lexical lookup. -/
 def placeType (name : String) : Compile (Option String) := do
-  let name ← resolve name
   let st ← get
   if let some ty := st.types[name]? then return some ty
   if name.contains '.' then
     let path := name.splitOn "."
     if let some ty := st.types[path.head!]? then return (st.shapes.project ty path.tail!).toOption
   return none
+
+def nameType (name : String) : Compile (Option String) := do
+  placeType (← resolve name)
 
 /-- A finite floating family is checked at both native precisions by Core. -/
 def isFloatType (ty : String) : Compile Bool := do
@@ -382,12 +402,12 @@ def fallsThrough : Compile Bool := do
     | _ => true
 
 def withScope (action : Compile α) : Compile α := do
-  let {bindings,scope,nested,closing,recoveryLabel,calls,localCalls,cursor := {placeNames,..},..} ← get
+  let {bindings,scope,nested,closing,recoveryLabel,calls,localCalls,cursor := {placeNames, fieldNames,..},..} ← get
   modify fun s => {s with scope := {},nested := true}
   let result ← action
   modify fun s => {s with
     bindings, scope, nested, closing, recoveryLabel, calls, localCalls
-    cursor := {s.cursor with placeNames}}
+    cursor := {s.cursor with placeNames, fieldNames}}
   return result
 
 def scopedBody (body : Compile Unit) : Compile Unit := withScope do
@@ -398,7 +418,6 @@ def scopedBody (body : Compile Unit) : Compile Unit := withScope do
 /-- Only the base and index/count slots of a window are local references.
     Field paths and type arguments otherwise preserve their source spelling. -/
 def resolveArgument (s : String) : Compile String := do
-  if let some projected := (← get).projections[s]? then return projected
   if let [base,rest] := s.splitOn "[" then
     if rest.endsWith "]" then
       let indexes ← (rest.dropRight 1 |>.splitOn ",").mapM resolve

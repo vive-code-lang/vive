@@ -127,7 +127,7 @@ private def bindOutput (name : Token) (ty : String) : Compile String := do
 
 private def needsDeclaration (f : Source.Formal) (n : String) : Compile Bool := do
   if f.live || n == "_" || !Identifier.valid n then return false
-  return (← placeType n).isNone
+  return (← nameType n).isNone
 
 /-- A fresh destination receives the shape selected by the operation.
     The checked operation still establishes permission and loan origin. -/
@@ -191,9 +191,9 @@ private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
     let ty := (f.type <|> c.frame.resultType f.name).getD "word"
     return needsTypeArgument c.typeParams (ty.splitOn "@").head!
   unless needed do return c
-  let mut evidence := (← get).calls.residentEvidence c (← store.mapM placeType).join
+  let mut evidence := (← get).calls.residentEvidence c (← store.mapM nameType).join
   for (f,n) in args do
-    if let some ty := (← placeType n) <|> (← get).placeTypes.named[n]? then
+    if let some ty := (← nameType n) <|> (← get).placeTypes.named[n]? then
       evidence := evidence.push (f,ty)
   liftM ((← get).calls.inferStorage c evidence)
 
@@ -285,9 +285,9 @@ private def singleOperation (callArgs : Token → Compile CallArguments) (worker
   let args ← arguments
   if (← get).logical.isSome then
     if let some (shape,dsts,src) := ResultShape.operands? op args then
-      let fresh := fun dst => do return Identifier.valid dst && (← placeType dst).isNone
+      let fresh := fun dst => do return Identifier.valid dst && (← nameType dst).isNone
       if ← dsts.anyM fresh then
-        if let some types := shape.types? (← get).calls (← get).shapes (← placeType src) then
+        if let some types := shape.types? (← get).calls (← get).shapes (← nameType src) then
           for (dst,ty) in dsts.zip types do
             if ← fresh dst then discard <| bindOutput (start.toSite.token dst) ((← get).placeTypes.named.getD dst ty)
     for dst in args.take (wordResults op) do
@@ -304,7 +304,7 @@ private def singleOperation (callArgs : Token → Compile CallArguments) (worker
         (op == "unpack" && (← get).logical.isSome)) then do
       let record :: parts := args | problem start "expected a record place"
       let shapes := (← get).shapes
-      let ty ← placeType record
+      let ty ← nameType record
       let fields ← if parts.contains ".." then do
         let some ty := ty | problem start "forwarding requires a typed record place"
         some <$> liftM (shapes.fields ty)
@@ -313,7 +313,7 @@ private def singleOperation (callArgs : Token → Compile CallArguments) (worker
         let names ← forwardPlaces start parts (fields.map (·.1)) id
         if op == "unpack" && (← get).logical.isSome then
           for (n,(_,ty)) in names.zip fields do
-            if Identifier.valid n && (← placeType n).isNone then discard <| bindOutput (start.toSite.token n) ty
+            if Identifier.valid n && (← nameType n).isNone then discard <| bindOutput (start.toSite.token n) ty
         pure (record :: names)
       else pure args
     else pure args

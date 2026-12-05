@@ -413,12 +413,16 @@ private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
   if mode == marker && reason.isNone && place.isSome then return place
   let declared := if contract.parameter.isEmpty then "" else contract.parameter ++ " "
   let formal := declared ++ f.name ++ f.type.elim "" (":" ++ ·)
+  let names := (← get).cursor.fieldNames
   let hint := if marker.isEmpty then s!" Remove '{mode}' from the argument."
     else match place with
       | some (n,fields) => if mode == marker then "" else if arg matches .window .. then
           s!" Prefix the window with '{marker}'."
         else
-          let path := String.intercalate "." (n.text :: fields)
+          let named := names.toList.findSome? fun (alias,(root,parts)) => do
+            guard (root == n.text)
+            return alias :: (← parts.isPrefixOf? fields)
+          let path := ".".intercalate (named.getD (n.text :: fields))
           s!" Pass '{marker} {path}'."
       | none => s!" Bind the argument to a local place and pass it with '{marker}'."
   let issue := reason.elim "" (" " ++ ·)
@@ -431,12 +435,9 @@ private structure Place where
 
 private def resolvePlace (t : Token) (arg : Expr) : Compile Place := do
   let some (base,fields) := placePath arg | problem t "expected an addressable place"
-  match fields with
-  | first :: rest =>
-    if let some opened := (← get).projections[base.text ++ "." ++ first]? then
-      return ⟨opened,rest⟩
-  | [] => pure ()
-  return ⟨← resolve base.text,fields⟩
+  let path ← resolve (".".intercalate (base.text :: fields))
+  let parts := path.splitOn "."
+  return ⟨parts.head!,parts.tail!⟩
 
 /-- A bare reference names its referent. The new loan retains the
     original reference just like a projection with a nonempty path. -/
@@ -488,7 +489,7 @@ private def transfer (op : Token) (arg : Expr) : Compile (String × String × St
     to appear in the nominal shape. -/
 private def fieldType? (e : Expr) : Compile (Option String) := do
   let some (base,fields) := placePath e | return none
-  placeType (String.intercalate "." (base.text :: fields))
+  nameType (String.intercalate "." (base.text :: fields))
 
 private def intrinsicAvailable (name : String) : Compile Bool := do
   let s ← get
@@ -615,7 +616,7 @@ private def integerConstructor (name : String) : Compile Bool := do
   return !(← hasCall name)
 
 private def tableKind? (t : Token) : Compile (Option TableKind) := do
-  if (← placeType t.text).isSome then return none
+  if (← nameType t.text).isSome then return none
   if let some kind := (← get).tables[t.text]? then return some kind
   column? t
 
@@ -635,7 +636,7 @@ partial def bindingType (e : Expr) : Compile String := do
     return ty
   | .name n =>
     if n.isDecimal then return "f64"
-    return (← placeType n.text).getD "word"
+    return (← nameType n.text).getD "word"
   | .field .. =>
     if let some path ← indexedPath? e then return path.ty
     if let some ty ← fieldType? e then return ty
@@ -692,11 +693,11 @@ structure ResolvedCall where
 def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall) := do
   unless (← get).logical.isSome do return none
   let [receiver,method] := t.text.splitOn "." | return none
-  let some ty ← placeType receiver | return none
+  let some ty ← nameType receiver | return none
   if ty == "mutbytes" && method == "write" then return none
   let bindReceiver := fun target => do
     let token := {t with text := target}
-    let recv := Expr.name {t with text := receiver}
+    let recv := (← get).cursor.placeExpr {t with text := receiver}
     return (← lookupCall token).map fun c => ResolvedCall.mk token (#[recv] ++ args) c
   let app ← liftM <| Core.typeApplication ((ty.splitOn "@").head!)
   let mut receivers := [app]
@@ -735,7 +736,7 @@ private def Destination.locate (d : Destination) (ty : String) : Compile String 
 private def Destination.expectedType : Destination → Compile (Option String)
   | .place name | .word name => placeType name
   | .bind t lexical => do
-    let declared ← if lexical then pure none else placeType t.text
+    let declared ← if lexical then pure none else nameType t.text
     return declared <|> (← get).placeTypes.named[t.text]?
 
 /-- Each store selects one resident. Capture its index on first use,
@@ -892,11 +893,12 @@ private def construct? (evalField : Expr → Option String → Compile String)
   let shapes := (← get).shapes
   let some (ty,tag) := constructorType? shapes (← get).calls.nominals t.text expected | return none
   let fields ← liftM <| shapes.fields ty tag
-  let args ← if args.any argumentRange then
+  let args ← if args.any argumentRange then do
+      let c := (← get).cursor
       expandRange t args.toList fields argumentRange fun gap field => match gap with
         | .unary _ (.literal _ 0) => gap
         | .unary _ literal => literal
-        | _ => .name (gap.site.token field.1)
+        | _ => c.placeExpr (gap.site.token field.1)
     else pure args.toList
   unless args.length == fields.length do problem t "wrong number of record fields"
   let enclosing := (← get).closing
@@ -1107,7 +1109,7 @@ mutual
         let shapes := (← get).shapes
         if shapes.isInteger ty then
           let from_ ← match e with
-            | .name n => pure ((← placeType n.text).getD "")
+            | .name n => pure ((← nameType n.text).getD "")
             | _ => bindingType e
           if shapes.widens from_ ty then
             let out ← match dest with | some out => pure out | none => freshSlot ty
@@ -1196,7 +1198,7 @@ mutual
         return out
       if field.text == "len" then
         if let .name n := base then
-          if (← placeType n.text).isNone then
+          if (← nameType n.text).isNone then
             if let some group := (← get).codes.group? n.text then
               return ← assignSlot field.toSite dest (toString group.members.size)
       let place ← resolvePlace field base
@@ -1204,8 +1206,9 @@ mutual
         let r ← resultPlace dest
         emit field.toSite ["fp.bits",r,place.root]
         return r
-      if let .name name := base then
-        if let some opened := (← get).projections[name.text ++ "." ++ field.text]? then
+      if !(← get).projections.isEmpty then
+        let path := ".".intercalate (place.root :: place.fields ++ [field.text])
+        if let some opened := (← get).projections[path]? then
           return ← assignSlot field.toSite dest opened
       let r ← match dest with | some name => pure name | none => freshSlot (← bindingType e)
       if !place.fields.isEmpty && descriptorField field.text then
@@ -1398,8 +1401,9 @@ mutual
     let args ← if let some gap := args.find? argumentRange then do
       if gap matches .unary .. then problem t "a literal range requires a constructor"
       unless callee.logical do problem t "forwarded expression inputs require a logical signature"
+      let c := (← get).cursor
       let expanded ← expandRange t args.toList inputs argumentRange fun atGap f =>
-        let n := Expr.name (atGap.site.token f.name)
+        let n := c.placeExpr (atGap.site.token f.name)
         let marker := (callee.mode f).argument
         if marker.isEmpty then n else Expr.unary (atGap.site.token marker) n
       pure expanded.toArray
@@ -1450,15 +1454,13 @@ mutual
         let temporary ← if mode.isEmpty && callee.mode f == .take then application? arg (callee.inputHint f) none else pure none
         let v ← if let some n := temporary then pure n
         else if let some (n,fields) ← callInputPlace? t callee f a.site arg mode then do
-          let c ← get
           -- Acquire the projected loan before any later argument runs.
           if mode == "&" then
             let refType := f.type.filter (·.startsWith "ref<")
             let expected ← if callee.typeParams.isEmpty then refType.mapM freshSlot else pure none
             (← resolvePlace n arg).borrow n expected
           else
-            let path := String.intercalate "." (n.text :: fields)
-            pure (c.projections[path]?.getD (String.intercalate "." ((← resolve n.text) :: fields)))
+            resolve (".".intercalate (n.text :: fields))
         else input a (f.type <|> some "word") (callee.inputHint f)
         let needed ← if callee.logical || f.byValue || !mode.isEmpty then pure false
           else match f.type with
@@ -1642,7 +1644,8 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
       residents ← Resident.select residents wordInput target c f e
       actuals := actuals.push f.name
   let some c := callee? | return .places actuals.toList
-  let names := Std.HashMap.ofList ((c.frame.formals.map (·.name)).zip actuals.toList)
+  let paths := actuals.toList.map (← get).path
+  let names := Std.HashMap.ofList ((c.frame.formals.map (·.name)).zip paths)
   let outputs := c.successResults.map fun f => Destination.place (names.get! f.name)
   let c ← inferResultStorage residents target c names (some outputs.toArray) none
   declareCallOutputs target c c.frame.formals actuals.toList
@@ -1840,10 +1843,10 @@ private def storeIndexed (t : Token) (base : Expr) : Compile Unit := do
 def store (field : Bool) : Compile Unit := do
   let first ← if field then take else name
   let mut t := first
-  let mut base := Expr.name t
+  let mut base := (← get).cursor.placeExpr t
   while (← peek).text == "." do
     let target := t.text ++ "." ++ (← peekAt 1).text
-    if !field && (← placeType target).isNone then break
+    if !field && (← nameType target).isNone then break
     discard take
     let part ← name
     base := .field base part
@@ -1854,7 +1857,7 @@ def store (field : Bool) : Compile Unit := do
     expressionTo dst (op.map (Expr.binary · base rhs) |>.getD rhs)
     expect ";"
     return
-  let ty := (← placeType t.text).getD "word"
+  let ty := (← nameType t.text).getD "word"
   if ((← get).shapes.indexed? ty).isSome then return ← storeIndexed t base
   let (root,carrier) ← viewRoot t
   let layout ← if ← accept "." then some <$> name else pure none
@@ -2072,7 +2075,7 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
     if let some (table,rowIndex) := (match source with
         | .index (.field (.name t) field) _ row => if field.text == "rows" then some (t,row) else none
         | _ => none) then
-      if (← placeType table.text).isSome then problem table "expected an immutable table"
+      if (← nameType table.text).isSome then problem table "expected an immutable table"
       let some (.rows offsets) := (← get).tables[table.text]? | problem table "row iteration requires a table with offsets"
       let row ← expressionValue rowIndex
       let i ← freshWord

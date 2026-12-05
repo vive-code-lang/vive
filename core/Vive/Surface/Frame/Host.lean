@@ -32,7 +32,7 @@ partial def hostType? (e : Expr) : Compile (Option String) := do
   match e with
   | .propagate _ arg => hostType? arg
   | .name t => do
-    let ty ← placeType t.text
+    let ty ← nameType t.text
     let shapes := (← get).shapes
     return ty.filter fun n => (shapes.hostType? n).isSome
   | .field .. | .index .. =>

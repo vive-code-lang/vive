@@ -53,12 +53,40 @@ private def operation : Compile Unit := do
     | some "parallel", ["->",yes,no] => emitBranch site words yes no
     | _, _ => emit site (words ++ suffix)
 
+private def nameFields : Compile Unit := do
+  expect "place"
+  repeat
+    let all ← accept ".."
+    let first ← name
+    let explicit := !all && (← accept "=")
+    let target ← if explicit then name else pure first
+    let mut last := target
+    let mut path := target.text
+    while ← accept "." do
+      last ← name
+      path := path ++ "." ++ last.text
+    unless all || path.contains '.' do problem target "expected a record field"
+    let s ← get
+    let root :: fields := (s.path path).splitOn "." | problem target "expected a typed place"
+    let some ty := s.types[root]? | problem target s!"unknown place '{target.text}'"
+    let .ok ty := s.shapes.project ty fields | problem target s!"unknown field '{path}'"
+    let names ← if all then do
+      let record := ((s.calls.storageType? ty).map (·.referent.spelling)).getD ty
+      let entries ← liftM (s.shapes.fields record)
+      pure (entries.map fun (field,_) => (target.toSite.token field, fields ++ [field]))
+    else pure [(if explicit then first else last,fields)]
+    for (alias, parts) in names do
+      if (← get).scope.contains alias.text then problem alias s!"duplicate local '{alias.text}'"
+      modify fun st => {(st.bindField alias.text root parts) with scope := st.scope.insert alias.text}
+    if !(← accept ",") then break
+  expect ";"
+
 private def localPlaces : Compile Unit := do
   expect "let"
   if (← get).logical.isSome && (← accept "..") then
     let target ← name
     expect ";"
-    let some ty ← placeType target.text | problem target "expected a typed record place"
+    let some ty ← nameType target.text | problem target "expected a typed record place"
     for (field,ft) in ← liftM ((← get).shapes.fields ty) do
       discard <| declare (target.toSite.token field) ft
     return
@@ -518,7 +546,7 @@ mutual
     if next == ":" then
       let n ← name; expect ":"
       let s ← get
-      let aliases := s.projections.toList ++ s.bindings.toList.filter (fun (source,place) => source != place)
+      let aliases := s.projections.toList ++ s.bindings.toList.filter (fun (source,place) => source != place && !source.startsWith "#")
       let labels := if aliases.isEmpty then s.labelPlaces else (n.text,aliases) :: s.labelPlaces
       set {s with pastLabel := true, labelPlaces := labels}
       emit n.toSite [n.text ++ ":"]
@@ -532,6 +560,9 @@ mutual
     else if logical.isSome && ["read","write"].contains t.text &&
         Identifier.valid next && (← peekAt 2).text == "[" then fieldSequence
     else if logical.isSome && next == "," then tupleAssign
+    else if logical.isSome && t.text == "place" && (next == ".." || Identifier.valid next) then nameFields
+    else if logical.isSome && (← get).cursor.fieldNames.contains t.text &&
+        (next == "=" || Logical.Layout.Line.updates.contains next && (← peekAt 2).text == "=") then store true
     else if next == ":=" || next == "=" then
       assignLocals
     else if logical.isSome && form == .field then store true
@@ -662,7 +693,7 @@ mutual
               if (← get).types.contains dst then pure dst else declare label fieldTy
             | none => freshSlot fieldTy
           parts := parts.push n
-          modify fun s => {s with projections := s.projections.insert (t.text ++ "." ++ field) n}
+          modify fun s => {s with projections := s.projections.insert (root ++ "." ++ field) n}
         emit t.toSite (["unpack",root] ++ parts.toList)
         closeOnExit t.toSite (["pack",root] ++ parts.toList) (!consume)
         contents

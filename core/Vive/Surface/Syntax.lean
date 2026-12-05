@@ -76,7 +76,14 @@ structure Cursor where
   procedureNames : Std.HashSet String := {}
   collectedCalls : Option (List String) := none
   logicalFrame : Bool := false
+  fieldNames : Std.HashMap String (String × List String) := {}
   deriving Inhabited
+
+def Cursor.placeExpr (c : Cursor) (t : Token) : Expr :=
+  match c.fieldNames[t.text]? with
+  | none => .name t
+  | some (root, fields) =>
+    fields.foldl (fun e field => .field e (t.toSite.token field)) (.name (t.toSite.token root))
 
 def Cursor.hasPlace (c : Cursor) (name : String) :=
   c.placeNames.contains name || c.procedureNames.contains name
@@ -341,7 +348,7 @@ mutual
               unless ← accept "," do break
             expect ")"
           pure (.call name args)
-        else pure (fields.foldl .field (.name root))
+        else pure (fields.foldl .field ((← get).placeExpr root))
   partial_fixpoint
 
   def Parser.argument (logical : Bool) : Parse Expr := do

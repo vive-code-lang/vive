@@ -66,6 +66,23 @@ nested call selects this form. A window of a place such as
 Use `invoke` to forward a physical frame
 including result places. [Examples](../core/tests/integration/source_forms/frame_places.py)
 
+To pass fields by name, use `place`. For example, suppose `meter.counter`
+has fields `total` and `step`, and `advance` takes `edit total, step`.
+
+```vive
+place ..meter.counter, values = meter.samples, meter.count
+step = input
+if try invoke advance(..)
+  values[count] = total
+  count += 1
+```
+
+`place ..meter.counter` gives each direct field its own name.
+`meter.count` introduces `count`. `values = meter.samples` chooses
+a different name. Each access uses the original record, so a call can
+see and update the live fields even if it refuses. The declaration
+itself makes no copy and takes no loan. [Run both outcomes](../core/tests/integration/source_forms/live_fields.vive).
+
 For a generic constructor, give the result type once. With the
 [owned map](../core/std/owned_hash_map.vive), for example, write
 `let table:HashMap<word,word> = map_init(0)?`. If the arguments

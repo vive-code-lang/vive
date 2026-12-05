@@ -12,23 +12,40 @@ structure Names where
 
 def names (s : State) : Names := ⟨s.bindings, s.projections⟩
 
-/-- A binding of the full spelling wins. Otherwise a projection
-    consumes the root and the first field, a bound root consumes only
-    the root, and the unconsumed path retains its original order. -/
-def Names.field? (n : Names) (root first : String) (rest : List String) : Option String :=
-  (n.projections[root ++ "." ++ first]?).map (fun x => ".".intercalate (x :: rest)) <|>
-    (n.bindings[root]?).map (fun x => ".".intercalate (x :: first :: rest))
+/-- A whole-name binding wins. For a qualified place whose full name
+    is unbound, rename just its root. -/
+def Names.rename (n : Names) (word : String) : String :=
+  let path := if word.contains '.' then match word.splitOn "." with
+    | root :: fields => n.bindings[root]?.map (fun r => ".".intercalate (r :: fields))
+    | [] => none
+  else none
+  (n.bindings[word]? <|> path).getD word
 
-def Names.place (n : Names) (word : String) : String :=
-  let field := match word.contains '.', word.splitOn "." with
-    | true, root :: first :: rest => n.field? root first rest
-    | _, _ => none
-  (n.bindings[word]? <|> field).getD word
+/-- Each opened field supplies the physical root for the next field. -/
+def Names.fields (n : Names) (root : String) (fields : List String) : String :=
+  fields.foldl (fun place field =>
+    let path := place ++ "." ++ field
+    n.projections.getD path path) root
 
-/-- Resolve the base and each coordinate by its lexical
-    binding. A projection of the whole operand takes priority. -/
+def Names.project (n : Names) (path : String) : String := Id.run do
+  if n.projections.isEmpty || !path.contains '.' then return path
+  let root :: fields := path.splitOn "." | return path
+  return n.fields root fields
+
+def Names.place (n : Names) (word : String) := n.project (n.rename word)
+
+/-- Opening the physical record still applies after resolving a short name. -/
+theorem Names.bound_place (n : Names) {name : String} (h : n.bindings[name]? = some path) :
+    n.place name = n.project path := by
+  simp [Names.place, Names.rename, h]
+
+theorem Names.opened_field (n : Names) (h : n.projections[root ++ "." ++ field]? = some slot) :
+    n.fields root (field :: rest) = n.fields slot rest := by
+  simp [Names.fields, Std.HashMap.getD_eq_getD_getElem?, h]
+
+/-- Resolve a window's base and coordinates with the same lexical rules. -/
 def Names.argument (n : Names) (word : String) : String :=
-  (n.projections[word]?).getD <| match word.splitOn "[" with
+  match word.splitOn "[" with
     | [base, rest] =>
       if rest.endsWith "]" then
         let coords := ((rest.dropRight 1).splitOn ",").map n.place
@@ -132,27 +149,36 @@ private def captureRead (s : State) (word : String) : EStateM.Result String Stat
     unless s.outer.isEmpty do captureUse (word.splitOn ".").head! .read
     pure word : Compile String) s
 
-private theorem readName (s : State) (word : String) :
-    resolve word s = captureRead s ((names s).place word) := by
-  unfold resolve
-  simp only [bind, EStateM.bind, get, getThe, EStateM.get]
-  change captureRead s _ = _
+theorem path_names (s : State) (word : String) :
+    s.path word = (names s).place word := by
+  unfold State.path Names.place
+  change (names s).project _ = _
   congr 1
-  simp only [names, Names.place, Names.field?]
+  simp only [names, Names.rename]
   cases h : s.bindings[word]? with
   | some x => rfl
   | none =>
-    cases c : word.contains '.' with
+    cases word.contains '.' with
     | false => rfl
     | true =>
       cases word.splitOn "." with
       | nil => rfl
-      | cons root rest =>
-        cases rest with
-        | nil => rfl
-        | cons first rest =>
-          cases p : s.projections[root ++ "." ++ first]? <;>
-            cases r : s.bindings[root]? <;> simp [p, r, Id.run]
+      | cons root rest => cases hb : s.bindings[root]? <;> simp [hb, Id.run]
+
+/-- A scoped field refers to its physical root, even if a lexical
+    binding of the same spelling would rename that root. -/
+theorem bindField_path (s : State) (alias root : String) (fields : List String) :
+    (s.bindField alias root fields).path alias =
+      (names s).project (".".intercalate (root :: fields)) := by
+  have bound : (names (s.bindField alias root fields)).bindings[alias]? =
+      some (".".intercalate (root :: fields)) := by simp [names, State.bindField]
+  rw [path_names, Names.bound_place _ bound]
+  rfl
+
+private theorem readName (s : State) (word : String) :
+    resolve word s = captureRead s ((names s).place word) := by
+  change captureRead s (s.path word) = _
+  rw [path_names]
 
 theorem resolve_reads (word : String) : Reads (resolve word) (·.place word) := by
   intro s
@@ -174,16 +200,12 @@ theorem argument_reads (word : String) : Reads (resolveArgument word) (·.argume
   intro s
   have plain : ∃ t, (do return ← resolve word : Compile String) s = .ok ((names s).place word) t ∧
       names t = names s := (resolve_reads word).bind (fun x => Reads.pure x) s
-  simp only [resolveArgument, bind, EStateM.bind, get, getThe, MonadStateOf.get, EStateM.get, Names.argument]
-  cases h : s.projections[word]? with
-  | some x => exact ⟨s, by simp [names, h]; rfl, rfl⟩
-  | none =>
-    simp only [show (names s).projections[word]? = none from h, Option.getD_none]
-    generalize word.splitOn "[" = xs
-    rcases xs with _|⟨base, _|⟨rest, _|_⟩⟩ <;> try exact plain
-    by_cases closed : rest.endsWith "]" = true <;> simp only [closed, Bool.false_eq_true, ↓reduceIte]
-    · exact window_reads base _ s
-    · exact plain
+  unfold resolveArgument Names.argument
+  generalize word.splitOn "[" = xs
+  rcases xs with _|⟨base, _|⟨rest, _|_⟩⟩ <;> try exact plain
+  by_cases closed : rest.endsWith "]" = true <;> simp only [closed, Bool.false_eq_true, ↓reduceIte]
+  · exact window_reads base _ s
+  · exact plain
 
 /-- Reading a list of call operands never changes the environment used
     for later positions, including a window's index and count. -/
@@ -196,7 +218,7 @@ private def enter (s : State) : State := {s with scope := {}, nested := true}
 private def leave (parent child : State) : State :=
   {child with bindings := parent.bindings, scope := parent.scope, nested := parent.nested
               closing := parent.closing, recoveryLabel := parent.recoveryLabel, calls := parent.calls, localCalls := parent.localCalls
-              cursor := {child.cursor with placeNames := parent.cursor.placeNames}}
+              cursor := {child.cursor with placeNames := parent.cursor.placeNames, fieldNames := parent.cursor.fieldNames}}
 
 private theorem scoped_eq (body : Compile α) (s : State) :
     withScope body s = match body (enter s) with
@@ -213,6 +235,7 @@ private theorem scoped_eq (body : Compile α) (s : State) :
 theorem scope_restored (body : Compile α) (ran : withScope body s = .ok value t) :
     ∃ inner, body {s with scope := {}, nested := true} = .ok value inner ∧
       t.bindings = s.bindings ∧ t.scope = s.scope ∧ t.cursor.placeNames = s.cursor.placeNames ∧
+      t.cursor.fieldNames = s.cursor.fieldNames ∧ t.nested = s.nested ∧
       t.recoveryLabel = s.recoveryLabel ∧ t.calls = s.calls ∧ t.localCalls = s.localCalls ∧
       t.lines = inner.lines ∧ t.locals = inner.locals ∧ t.captures = inner.captures ∧
       t.closing = s.closing ∧ t.lastClose = inner.lastClose := by
@@ -220,7 +243,7 @@ theorem scope_restored (body : Compile α) (ran : withScope body s = .ok value t
   split at ran
   · rename_i x child got
     cases ran
-    exact ⟨child, got, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    exact ⟨child, got, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   · contradiction
 
 def Names.operands (env : Names) (words : List String) :=

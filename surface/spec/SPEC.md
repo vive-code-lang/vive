@@ -320,6 +320,19 @@ compiler substitutes the actual type arguments. This declaration
 reads no value and can precede construction of the record. Use
 `pack result ..` once the fields are live.
 
+`place` gives a lexical name to an existing field. `place cursor.pos`
+binds `pos`, `place offset = cursor.pos` binds `offset`, and
+`place ..cursor` binds every direct field by its declared name.
+Items separated by commas are introduced in order. A path consists of a
+typed root and fixed field names. The root is resolved at the declaration.
+Shadowing the root later leaves the binding attached to the original
+place. A duplicate name in the current scope is an error.
+
+Each use, including forwarding by `..`, reads, edits, transfers or
+borrows the corresponding field under the ordinary rules for that
+operation. The declaration allocates no storage, changes no ownership
+and starts no loan. [Example with both exits](../../core/tests/integration/source_forms/live_fields.vive)
+
 An explicit frame call can forward a contiguous run of same-named places. In `invoke send(header, .., written) ?`, the first and last operands are explicit. The caller supplies each intervening place under the corresponding formal name. Locals and scoped field bindings obey ordinary lexical lookup. `invoke send(..) ?` forwards the entire named frame.
 
 In a logical call or constructor, a single `edit` or `move` marks

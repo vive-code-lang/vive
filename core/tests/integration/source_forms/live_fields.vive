@@ -1,0 +1,22 @@
+places: word
+
+record Counter<T> total step:T derive copy forget
+record Meter counter:Counter<word> samples:array<word,4> count:word derive copy forget
+
+private fn advance(edit total, step)
+  total += step
+  guard total < 10
+
+private fn sample(offset total step) -> next
+  return offset + total + step
+
+fn measure(input) -> result
+  let meter:Meter = ..0
+  place ..meter.counter, values = meter.samples, meter.count
+  step = input
+  if try invoke advance(..)
+    let meter = 10
+    values[count] = sample(meter, ..)?
+    count += 1
+  if meter.count return meter.samples[0]
+  return meter.counter.total
