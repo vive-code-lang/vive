@@ -426,7 +426,8 @@ installed. See [the scope rules](spec/SPEC.md#scoped-disposal).
 For a fresh owner that goes straight into storage, write
 `vector_push(edit items, claim(page)?)?`. If the push returns the pin
 on refusal, Vive drops it. Pass a named `move pin` to keep that pin
-for a retry.
+for a retry. To append without growing the buffer, use
+[`vector_push_reserved`](../core/std/owned-vector.md#choose-an-edit).
 
 ### Find the size of a native row
 

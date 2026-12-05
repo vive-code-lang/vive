@@ -110,6 +110,7 @@ A vector holds an initialized prefix of length `len` in a buffer of at least tha
 | --- | --- | --- |
 | `vector_init` | Create an empty vector with the requested capacity. | The vector slot stays vacant. |
 | `vector_push` / `vector_pop` | Move an item into the last position or take the last resident out. | Growth refusal preserves both the vector and incoming item. Popping an empty vector leaves the output vacant. |
+| `vector_push_reserved` | Append one item without growing the buffer. | A full buffer keeps its contents and returns the item. |
 | `vector_insert` / `vector_insert_reserved` | Shift the suffix right and move the item into its position. The reserved form uses existing capacity. | An invalid boundary, refused growth or full reserved buffer preserves both inputs. |
 | `vector_remove` / `vector_swap_remove` | Return the indexed resident. Ordered removal shifts the suffix left. Swap removal fills the vacancy with the last resident. | An invalid index preserves the vector and leaves the output vacant. |
 | `vector_exchange` / `vector_swap` | Exchange a resident with a live caller item, or exchange two residents. Swapping a position with itself succeeds. | Invalid indices preserve the inputs. |
@@ -117,6 +118,18 @@ A vector holds an initialized prefix of length `len` in a buffer of at least tha
 | `vector_drop` / `vector_release_empty` | Drop disposable residents from back to front and free storage, or release an already empty vector. | Empty-only release returns a populated vector to the caller. |
 
 Use `vector_release_empty` after taking all elements that require explicit settlement. A record's implicit destructor drops its fields in reverse declaration order. [Disposal and suffix checks](../bench/vector-truncate/README.md)
+
+In a [batch of pinned windows](../tests/integration/allocators/pins.vive),
+each iteration can append a new record directly.
+
+```vive
+vector_push_reserved(edit windows, Window<word>(claim(i % 2)?, 7))?
+```
+
+If `claim` refuses, the push never runs. If the buffer fills, the
+caller disposes of the temporary window before propagating the
+refusal. To keep the window for a retry, name it first and pass
+`move window` to a call with a refusal handler.
 
 ## Exchange two live values
 

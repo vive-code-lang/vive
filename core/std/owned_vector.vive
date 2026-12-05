@@ -73,6 +73,9 @@ fn push<T> edit vec take item ! item
   invoke room vec ?
   buffer.put vec item ?
 
+fn push_reserved<T> edit vec take item ! item
+  buffer.put vec item ?
+
 # Insert without growing. Each exchange carries the next resident in item;
 # the final put moves the last resident into the already reserved end slot.
 fn insert_reserved<T> edit vec, index take item ! item

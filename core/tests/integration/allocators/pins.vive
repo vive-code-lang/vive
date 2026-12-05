@@ -98,16 +98,12 @@ fn update_inline(i n:word) -> observed:word
   drop pin
   return rows[1].count +% success
 
-fn batch(count:word)
+fn batch(count capacity:word)
   let windows:buffer<Window<word>>
-  buffer.init windows 3 ?
+  buffer.init windows capacity ?
   using windows
   for i in 0..3
-    page := i % 2
-    retain(page)?
-    let row:Window<word> = Window(PagePin(page), 7)
-    on fail drop(row)
-    buffer.put windows row ?
+    vector_push_reserved(edit windows, Window<word>(claim(i % 2)?, 7))?
   resize(edit windows[1], count)?
 
 record Node pin:PagePin children:slots<Node>

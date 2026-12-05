@@ -135,7 +135,7 @@ name = "pins"
 version = "1"
 sources = ["pins.vive"]
 [dependencies]
-std = { modules = ["slot_state", "acquire", "byte_views"] }
+std = { modules = ["slot_state", "acquire", "byte_views", "owned_vector"] }
 [exports]
 finish = "vive_finish"
 update = "vive_update"
