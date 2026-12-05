@@ -1134,6 +1134,12 @@ The host must keep it still and live throughout the loan. End the
 shared loan before [editing the record](#edit-a-mobile-record-from-a-host-method)
 or [reentering a store](#reenter-a-store-from-a-host-method).
 
+An inline entry's header declares every method of the interface. For
+example, [`image_count`](../tests/integration/packages/queue/image.vive)
+calls `count` on a catalog whose `cover` method lends an image and a
+pin. Reading the count requires neither a live cover nor the pin's
+release function.
+
 ### Edit a mobile record from a host method
 
 A host method can borrow a mobile record that requires disposal.

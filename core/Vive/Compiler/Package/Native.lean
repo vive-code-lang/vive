@@ -112,9 +112,13 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders := {}) : Res
   let workers := graph.procs.filterMap fun p => match p.decl.nativeLeaf with
     | some (.linked w) => some (w.symbol,p.decl.args.length)
     | _ => none
-  let layout ← if stores.isEmpty && workers.isEmpty then pure l.layout else do
+  -- An uncalled method can expose a store layout without using its disposer.
+  let layout ← if stores.isEmpty && workers.isEmpty && !l.layout.types.any Foreign.isStore then pure l.layout else do
     let params := graph.procs.flatMap fun p => p.decl.slots.map (·.ty)
-    let elements := stores.filterMap fun
+    -- A taking method's C++ declaration still names the visible buffer element.
+    let declared := graph.records.flatMap fun r => r.vtable.flatMap fun (_, slots) =>
+      slots.filterMap fun (t, mode) => if mode == .input && Foreign.isStore t then some t else none
+    let elements := (stores ++ declared).eraseDups.filterMap fun
       | .buf elem => if Native.HostABI.exposedElement graph.records elem then some elem else none
       | _ => none
     let types ← Native.headerTypes graph (params ++ elements)
@@ -129,7 +133,7 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders := {}) : Res
   let providers ← Native.checkForeignSymbols l symbol
   let foreigns := if providers.isEmpty then [] else [Native.providerDeclarations providers]
   let declarations := unit.declarations ++ foreigns
-  return some ⟨symbol,l.fpEnvironment,wrapper,{unit with declarations},layout.imports?⟩
+  return some ⟨symbol,l.fpEnvironment,wrapper,{unit with declarations},layout.linkedImports?⟩
 
 /-- A constructor publishes a package disposer. Its bound wrapper must
     run in the group that owns that address, even when the body is separate. -/

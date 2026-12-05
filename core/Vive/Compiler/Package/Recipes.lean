@@ -245,13 +245,10 @@ def headerStores (records : List Record) (root : Proc) (bodies : List Body) : Li
     -- A fault between production and consumption can unwind a local owner.
     let transfers := bodies.flatMap fun b =>
       Foreign.hostStores records b.decl ++ (b.decl.locals.map (·.ty)).filter Foreign.isStore
-    -- Each table declaration carries its typed inputs, including unused methods.
-    let declared := records.flatMap fun r => r.vtable.flatMap fun (_, slots) =>
-      slots.filterMap fun (t, mode) => if mode == .input && Foreign.isStore t then some t else none
     let products := bodies.flatMap fun b => b.decl.slots.filterMap fun s =>
       if s.ty matches .named .. | .array .. then some s.ty else none
     let owners := Native.HostABI.Snapshot.privateOwners records products
-    (states ++ transfers ++ declared ++ owners).eraseDups
+    (states ++ transfers ++ owners).eraseDups
 
 def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export) : Result (Recipe × UnitReads) := do
   let root := layout.workers.exportRoot entry

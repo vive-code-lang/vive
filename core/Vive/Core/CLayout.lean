@@ -108,6 +108,11 @@ private def Layout.allocatorBindings (l : Layout) : List String :=
       "{ " ++ s!"(void){v}n; (void){v}a; {a.release}({v}); " ++ "}",
      s!"static const vv_storage_allocator {pool} = " ++ "{" ++ a.allocate ++ ", " ++ pool ++ "_release};"]
 
+/-- A header can use the descriptor layout without calling a linked worker
+    or disposer. Only a table with entries needs a declaration and definition. -/
+def Layout.linkedImports? (l : Layout) :=
+  l.imports?.filter fun b => !b.stores.isEmpty || !b.workers.isEmpty
+
 /-- The types for which this layout emits named destructor helpers. -/
 def Layout.dropTypes (l : Layout) (p : Checked) :=
   l.types.filter fun t => match t with
@@ -170,7 +175,7 @@ def Layout.emit (l : Layout) (p : Checked) (boundary : List Ty := [])
       let tag := if l.recursiveDrops && Foreign.isInterface p.records e then "struct " else ""
       return some ("typedef const " ++ tag ++ l.ctype e ++ " *" ++ l.ctype t ++ ";")
     | _ => return none
-  let imports := l.imports?.toList.map fun b => HostABI.cLinkage
+  let imports := l.linkedImports?.toList.map fun b => HostABI.cLinkage
     (b.declaration l ++ s!"extern const struct {b.symbol} {b.symbol};")
   let dropTypes := l.dropTypes p
   let prototypes := if l.recursiveDrops then dropTypes.map (fun t => dropSignature l t ++ ";") else []
@@ -178,13 +183,15 @@ def Layout.emit (l : Layout) (p : Checked) (boundary : List Ty := [])
   let walk := RecursiveDrop.emit l plans
   let drops ← dropTypes.mapM (emitDrop p l plans)
   let hostDeclarations := l.hosts.map fun (_, b) => "extern void " ++ b.dropSymbol ++ "(void *);"
-  let storage := !l.allocators.isEmpty || l.types.any fun
+  -- Headers can name aligned residents, but their allocation stays in C.
+  let storage := l.imports?.isNone && (!l.allocators.isEmpty || l.types.any fun
     | .cell t | .buf t | .slots t | .compact t => l.layoutAllocator t
-    | _ => false
+    | _ => false)
+  let allocators := if storage then l.allocatorBindings else []
   let providers := l.storageProviders
   let foreigns := if providers.isEmpty then [] else [providerDeclarations providers]
   return String.intercalate "\n" ((if storage then ["#include \"host_owned_storage.h\""] else []) ++
     l.viewABI.declarations l.namePrefix l.hostViews ++ hostDeclarations ++ RecursiveDrop.cells l plans ++ declarations ++
-    imports ++ providerIncludes ++ foreigns ++ l.allocatorBindings ++ prototypes ++ walk ++ drops)
+    imports ++ providerIncludes ++ foreigns ++ allocators ++ prototypes ++ walk ++ drops)
 
 end Vive.Core.Native

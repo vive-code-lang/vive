@@ -42,6 +42,7 @@ new_spread = "vive_new_spread"
 paint_images = "vive_paint_images"
 paint_spread = "vive_paint_spread"
 row = "vive_row"
+image_count = "vive_image_count"
 first_pixel = "vive_first_pixel"
 publish_image = "vive_publish_image"
 save_image = "vive_save_image"
@@ -52,7 +53,7 @@ image_capacity = "vive_image_capacity"
 [native]
 split_headers = true
 trust = ["queue@1/lib.vive", "queue@1/image.vive"]
-inline = ["vive_first_pixel", "vive_publish_new", "vive_resize_image", "vive_row", "vive_run_actions", "vive_deadline", "vive_get_mark", "vive_copy_byte", "vive_queue_capacity", "vive_queue_label", "vive_visit_queue", "vive_paint_rows", "vive_project", "vive_image_capacity", "vive_recolor", "vive_read_pixels", "vive_length_if", "vive_take_note"]
+inline = ["vive_image_count", "vive_first_pixel", "vive_publish_new", "vive_resize_image", "vive_row", "vive_run_actions", "vive_deadline", "vive_get_mark", "vive_copy_byte", "vive_queue_capacity", "vive_queue_label", "vive_visit_queue", "vive_paint_rows", "vive_project", "vive_image_capacity", "vive_recolor", "vive_read_pixels", "vive_length_if", "vive_take_note"]
 local = ["lib.vive#queue_length"]
 call_sites = ["vive_append_pair", "vive_copy_byte"]
 bound_calls = ["vive_new_image", "vive_resize_image", "vive_get_range", "vive_pop_job", "vive_append_pair", "vive_copy_byte", "vive_read_pixels"]

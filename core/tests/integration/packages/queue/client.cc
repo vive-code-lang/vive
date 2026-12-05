@@ -396,6 +396,16 @@ static void check_value_owner() {
     image.reset();
     assert(!resize(1));
 
+    // Neither entry needs a definition of release_image_pin to read the count.
+    struct Empty {
+        uint64_t count() const noexcept { return 0; }
+        bool cover(const vv_owned_Cover**) const noexcept { return false; }
+    } empty;
+    const auto catalog = v::callback<vv_obj_Catalog, &Empty::count, &Empty::cover>(empty);
+    uint64_t count = 1;
+    assert(v::vive_image_count(&catalog, &count) && !count);
+    assert((vive_image_count)(&catalog, &count) && !count);
+
     auto receive = [](vive::buffer<uint32_t> pixels) noexcept { return pixels.empty(); };
     const auto host = v::callback<vv_obj_ImagePort>(receive);
     assert(vive::entry<v::vive_publish_new>(&host, 19));

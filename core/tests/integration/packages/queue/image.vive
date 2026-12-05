@@ -44,6 +44,17 @@ fn first_pixel(album:ref<Album>) -> pixel:u32
   image := album.current()?
   return image.pixels[0]
 
+private mobile record ImagePin dispose c release_image_pin id:word
+record Cover image:Image pin:ImagePin
+
+interface Collection
+  fn count(self:ref<Self>) -> n:word
+  fn cover(self:ref<Self>) -> image:ref<Cover>@self
+dynamic Catalog = Collection
+
+fn image_count(catalog:ref<Catalog>) -> n:word
+  return catalog.count()?
+
 fn save_image(edit store:slots<Image>, edit pixels:buffer<u32>)
   slots.reserve store 1 ?
   let empty:buffer<u32>
