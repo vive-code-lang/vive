@@ -625,20 +625,23 @@ trust = ["visitor@1/lib.vive"]
 headers = { "visitor@1/lib.vive" = "tally.h" }
 ```
 
-Name the module declaring the C functions. As Vive moves calls between
-workers, the include follows each generated body that uses those
-functions. An inline body gets it too. The include comes after the
-unit’s C types and before the provider prototypes, so `tally.h`
-can refer to a declared `vv_obj_Item`. Use a header guard and C linkage
-in C++ builds. Every type used by the header must be visible in each
-unit that includes it.
+Name the module declaring the C function or the record with an
+`allocator c` or `dispose c` provider. Each compiled or inline body
+includes the headers for its calls and selected storage providers.
+A store shared by several entries uses the resident record’s provider
+in the unit that defines its disposer. Includes follow the unit’s C
+types and precede the provider declarations, allocator bindings and
+drop helpers. This lets `tally.h` refer to `vv_obj_Item`. Use a header
+guard and C linkage in C++ builds. Each unit must declare every type
+the provider header uses.
 
 Put the header beside `vive.toml` or add its directory to the C
 compiler’s include path. A staged build or caller of an inline entry
 needs the same path. The direct package build tracks included files
 so an edit rebuilds affected objects. Only the final package supplies
-these names and grants. An existing native object keeps the provider
-it was compiled with.
+these names and grants. For checked bodies from a package archive, use
+the original declaration’s module. An existing native object keeps the
+provider it was compiled with.
 [Inline and linked client](../tests/integration/packages/mixed_check.py)
 
 Each reachable assembly leaf requires the declaring module's `asm:` grant.

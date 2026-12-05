@@ -78,6 +78,7 @@ structure Layout where
   aligned : Std.HashSet Ty := {}
   allocators : List (String × StorageAllocator) := []
   disposers : List (String × Nat) := []
+  storageOrigins : List String := []
   namePrefix : String := "vv_"
   recursiveDrops : Bool := false
   nullable : Std.HashMap Ty (Nat × String) := {}
@@ -134,7 +135,8 @@ def Layout.fromTypes (p : Checked) (types : List Ty) (cyclic : Bool) : Layout :=
   let disposers := providers.filterMap fun
     | (r, .dispose symbol) => some (symbol, r.fields.length)
     | _ => none
-  { types, hosts, hostViews, products, aligned, allocators, disposers, recursiveDrops := cyclic, nullable := niches p.records types }
+  { types, hosts, hostViews, products, aligned, allocators, disposers,
+    storageOrigins := providers.map (·.1.origin), recursiveDrops := cyclic, nullable := niches p.records types }
 
 def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
   let (types,cyclic) ← Analysis.Postorder.ofRoots roots (typeDependencies p)

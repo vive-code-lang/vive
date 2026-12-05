@@ -62,6 +62,69 @@ def check(work):
     subprocess.run([work / 'probe'], check=True)
 
 
+def check_headers(work):
+    """Keep the original provider origin when a packed body is inlined."""
+    lib, app = work/'tickets', work/'reader'
+    lib.mkdir()
+    app.mkdir()
+    (lib/'lib.vive').write_text("""private record Ticket dispose c release_ticket id:word
+record Cell allocator c get_storage put_storage value:word
+fn consume(id:word)
+  ticket := Ticket(id)
+  drop ticket
+fn reserve(edit rows:buffer<Cell>)
+  buffer.reserve rows 1 ?
+""")
+    grant = '[native]\ntrust=["tickets@1/lib.vive"]\n'
+    header = 'headers={"tickets@1/lib.vive"="providers.h"}\n'
+    provider = """#include <stdlib.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern uint64_t released;
+static inline void release_ticket(uint64_t id) { released += id; }
+static inline void *get_storage(size_t n, size_t a) { (void)a; return malloc(n); }
+static inline void put_storage(void *p) { free(p); }
+#ifdef __cplusplus
+}
+#endif
+"""
+    cli = [sys.executable, '-S', CORE.parent/'vive', 'package']
+    cache = work/'tickets-cache'
+    (lib/'vive.toml').write_text('[package]\nname="tickets"\nversion="1"\n' + grant + header)
+    (lib/'providers.h').write_text('#pragma once\n' + provider)
+    subprocess.check_output([*cli, 'pack', lib, '--cache', cache, '--body', 'consume', '-o', work/'tickets.vpkg'])
+    project = """[package]
+name="reader"
+version="1"
+sources=[]
+[dependencies]
+tickets={artifact="../tickets.vpkg"}
+[exports]
+consume="vive_consume"
+reserve="vive_reserve"
+""" + grant + 'inline=["vive_consume"]\n'
+    (app/'providers.h').write_text('#pragma once\n' + provider)
+    client = work/'reader.cc'
+    for bindings in ("", header):
+        (app/'vive.toml').write_text(project + bindings)
+        subprocess.check_output([*cli, 'build', app, '--cache', cache, '--kind', 'static',
+                                 '--header', work/'reader.h', '-o', work/'reader.a'])
+        external = "" if bindings else provider.replace("static inline ", "")
+        client.write_text('#include "reader.h"\n' + external + """
+uint64_t released;
+int main() {
+    vv_buffer_state rows{};
+    if (!vive_reserve(&rows)) return 1;
+    vv_buffer_state_dispose(&rows);
+    return !vive_consume(2) || !(vive_consume)(3) || released != 5;
+}
+""")
+        subprocess.run(['c++', '-std=c++17', '-I', CORE/'runtime', '-I', app,
+                        client, work/'reader.a', '-o', work/'probe'], check=True)
+        subprocess.run([work/'probe'], check=True)
+
+
 def check_pins(work):
     library = work / 'pins'
     library.mkdir()
@@ -100,4 +163,5 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as tmp:
         check(Path(tmp).resolve())
         check_pins(Path(tmp).resolve())
+        check_headers(Path(tmp).resolve())
     print('Pooled storage retained its values, grants and matching releases after refusal and separate compilation.')

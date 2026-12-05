@@ -2852,6 +2852,10 @@ emitted as source.
 Generated export and provider headers declare functions with C linkage in
 C++ callers. Compile the generated units as C. C++ providers must respect
 the same layout, lifetime and non-unwinding rules as C providers.
+The [provider header](../design/packages.md#inline-an-export-in-a-c-or-c-caller)
+for a record's allocator or disposer follows its declaring module into
+compiled and inline bodies. It comes after type definitions and before
+provider declarations and storage helpers.
 
 To include a checked export and its callees in the package header, select
 its public C symbol in the root manifest.

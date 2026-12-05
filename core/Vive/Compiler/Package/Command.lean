@@ -108,10 +108,12 @@ def Recipe.summary (r : Recipe) : Json := Id.run do
   let mut calls : Std.HashSet String := {}
   for body in r.bodies do
     if let some (.linked w) := body.decl.nativeLeaf then calls := calls.insert w.symbol
+  -- Both the compiled and inline layouts can select providers from this inventory.
+  let storage := (r.records.filter StorageProvider.has).map Record.origin
   return Json.mkObj [
     ("symbol",toJson r.symbol), ("root",toJson r.roots.head!.1), ("host",toJson r.host),
     ("runtime",toJson r.runtime), ("imports",toJson r.imports), ("states",toJson r.stateTypes),
-    ("foreign",toJson (providerOrigins r.bodies)), ("inlineForeign",toJson (providerOrigins r.inlineBodies)),
+    ("foreign",toJson (providerOrigins r.bodies storage)), ("inlineForeign",toJson (providerOrigins r.inlineBodies)),
     ("calls",toJson calls.toList.mergeSort)]
 
 /-- Only linkage and cache decisions cross into the build driver. Keep

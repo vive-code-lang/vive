@@ -7,8 +7,8 @@ open Core Lean
 
 /-- Name the providers actually compiled in this unit. A linked call
     stops here, even if its worker has further foreign dependencies. -/
-def providerOrigins (bodies : List Body) : List String := Id.run do
-  let mut found : Std.HashSet String := {}
+def providerOrigins (bodies : List Body) (storage : List String := []) : List String := Id.run do
+  let mut found := Std.HashSet.ofList storage
   for b in bodies do
     if b.decl.nativeLeaf matches some (.external _) then
       found := found.insert b.decl.origin
@@ -17,9 +17,9 @@ def providerOrigins (bodies : List Body) : List String := Id.run do
 /-- The final build names headers by the granted declaration's origin. -/
 abbrev ProviderHeaders := Std.HashMap String String
 
-private def includes (headers : ProviderHeaders) (bodies : List Body) : List String := Id.run do
+private def includes (headers : ProviderHeaders) (layout : Native.Layout) (bodies : List Body) : List String := Id.run do
   if headers.isEmpty then return []
-  let names := Std.HashSet.ofList ((providerOrigins bodies).filterMap fun origin => headers[origin]?)
+  let names := Std.HashSet.ofList ((providerOrigins bodies layout.storageOrigins).filterMap fun origin => headers[origin]?)
   return names.toList.mergeSort.map fun path => "#include \"" ++ path ++ "\""
 
 private def publicWorker (l : Native.Lowering) (n symbol : String) : Result String := do
@@ -132,11 +132,12 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders := {}) : Res
   let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol false true false
     (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
   let unit ← l.render (wrappers := [wrapper.code]) (boundary := wrapper.snapshots)
+    (providerIncludes := includes headers layout recipe.inlineBodies)
   let header := layout.imports?.toList.map fun b => Native.HostABI.cLinkage
     (importType b ++ s!"extern const struct {b.symbol} {b.symbol};")
   let providers ← Native.checkForeignSymbols l symbol
   let foreigns := if providers.isEmpty then [] else [Native.providerDeclarations providers]
-  let declarations := header ++ unit.declarations ++ includes headers recipe.inlineBodies ++ foreigns
+  let declarations := header ++ unit.declarations ++ foreigns
   return some ⟨symbol,l.fpEnvironment,wrapper,{unit with declarations},layout.imports?⟩
 
 def Recipe.companions (recipe : Recipe) : List (Native.HostABI.Form × List Nat) :=
@@ -183,12 +184,13 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
       if let some a := Optimizer.Access.atInstr worker.proc.code[pc] then
         remarks := remarks.push ⟨worker.proc.decl.name,pc,worker.proc.decl.body[pc]!.location,a.width,worker.toProcedure.inBounds pc⟩
   let bindings := (embedded.bind (·.imports?)).toList.map (importTable l.layout)
-  let code : C.TranslationUnit := ⟨decls ++ [types] ++ l.wordHelpers ++ includes headers recipe.bodies ++ prototypes, bindings ++ defs⟩
+  let code : C.TranslationUnit := ⟨decls ++ [types] ++ l.wordHelpers ++ prototypes, bindings ++ defs⟩
   return ⟨code, host, embedded, remarks⟩
 
 def render (recipe : Recipe) (headers : ProviderHeaders := {}) : Result NativeProduct := do
   let (graph, l) ← recipe.prepare
-  renderUnit recipe graph l (← l.layout.emit l.graph) headers
+  let types ← l.layout.emit l.graph (providerIncludes := includes headers l.layout recipe.bodies)
+  renderUnit recipe graph l types headers
 
 /-- Within one checked link, the local drop function identifies a retained
     store. Share its layout and definition, keeping each entry's admission,
@@ -205,7 +207,7 @@ def stateProducts (entries : List Recipe) (headers : ProviderHeaders) : Result (
   let graph : Checked := {records := records.toList.map Prod.snd, procs := []}
   let layout ← Native.Layout.make graph types
   let layout := {layout with separate := true}
-  let decls ← layout.emit graph
+  let decls ← layout.emit graph (providerIncludes := includes headers layout [])
   entries.zipIdx.mapM fun (entry,i) => do
     let (g,l) ← entry.prepare
     -- Each linked proxy is procedure zero in its own single-entry graph.

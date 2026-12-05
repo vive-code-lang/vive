@@ -22,8 +22,9 @@ def Lowering.wordHelpers (l : Lowering) : List String :=
 
 def Lowering.render (l : Lowering) (inlineRoot : Option InlineRoot := none)
     (tables : PreparedTables := .empty) (prepared : LinearByteFold.PreparedKernels := fun _ => none)
-    (wrappers : List String := []) (boundary : List Ty := []) : Result C.TranslationUnit := do
-  return ⟨[← l.layout.emit l.graph boundary] ++ l.wordHelpers,
+    (wrappers : List String := []) (boundary : List Ty := [])
+    (providerIncludes : List String := []) : Result C.TranslationUnit := do
+  return ⟨[← l.layout.emit l.graph boundary providerIncludes] ++ l.wordHelpers,
           ← l.definitions inlineRoot tables prepared wrappers⟩
 
 end Vive.Core.Native

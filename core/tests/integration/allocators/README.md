@@ -59,6 +59,11 @@ The same runner tests [an indexed store of pinned pages](pins.vive).
 The [native caller](pins.c) counts references through replacement,
 refusal, explicit completion, reset and fault cleanup.
 
+The runner also imports a checked body that disposes a value and an
+opaque worker that reserves storage. Its C++ client calls the linked
+and inline entries with external definitions and with a
+[provider header](../../../design/packages.md#inline-an-export-in-a-c-or-c-caller).
+
 ## Implement the provider
 
 ```c

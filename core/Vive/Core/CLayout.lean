@@ -158,7 +158,8 @@ def headerProduct (p : Checked) (l : Layout) (t : Ty) : Result String := do
     | _ => throw "expected a private product"
   return if name == l.ctype t then decl else decl ++ s!"\ntypedef {name} {l.ctype t};"
 
-def Layout.emit (l : Layout) (p : Checked) (boundary : List Ty := []) : Result String := do
+def Layout.emit (l : Layout) (p : Checked) (boundary : List Ty := [])
+    (providerIncludes : List String := []) : Result String := do
   let roots := if l.imports?.isNone then [] else
     let addressed := Std.HashSet.ofList (l.types.filterMap fun
       | .ref t | .slots t | .buf t => some t
@@ -184,8 +185,10 @@ def Layout.emit (l : Layout) (p : Checked) (boundary : List Ty := []) : Result S
   let storage := !l.allocators.isEmpty || l.types.any fun
     | .cell t | .buf t | .slots t | .compact t => l.layoutAllocator t
     | _ => false
+  let providers := l.storageProviders
+  let foreigns := if providers.isEmpty then [] else [providerDeclarations providers]
   return String.intercalate "\n" ((if storage then ["#include \"host_owned_storage.h\""] else []) ++
-    (l.storageProviders.map fun (name,provider) => foreignPrototype name provider) ++ l.allocatorBindings ++
-    l.viewABI.declarations l.namePrefix l.hostViews ++ hostDeclarations ++ RecursiveDrop.cells l plans ++ declarations ++ prototypes ++ walk ++ drops)
+    l.viewABI.declarations l.namePrefix l.hostViews ++ hostDeclarations ++ RecursiveDrop.cells l plans ++ declarations ++
+    providerIncludes ++ foreigns ++ l.allocatorBindings ++ prototypes ++ walk ++ drops)
 
 end Vive.Core.Native
