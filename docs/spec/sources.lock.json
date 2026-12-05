@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "75968e14760374afebdf91eb9d3c1b9e8c59cc22",
+  "reviewed_commit": "088777e9497f47419a03c7652cc48b1f484233e6",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18682,5 +18682,5 @@
       "path": "core/Vive/Compiler/Correspondence/Framed/EditCall/Relay.lean"
     }
   ],
-  "review_reason": "Reviewed private record disposal, defining-module grants, provider signatures and drop through ordinary and recursive storage. Added the generic state_store operation with a retained item on refusal."
+  "review_reason": "Reviewed dense buffer custody, typed C++ handles, private variant layout in inline getters, BorrowCase projections and return of the original shared address."
 }

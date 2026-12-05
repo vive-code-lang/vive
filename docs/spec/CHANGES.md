@@ -6961,3 +6961,5 @@ Interface review at `bace27e36173f15f4c0692815bb5e413d94712c1`: Reviewed grouped
 Interface review at `144d1ad5cf7d9deed5f08e22cea4d3f8d751b29a`: Checked the location and ending of each expanded mode group and retained the ordinary argument grammar.
 
 Interface review at `75968e14760374afebdf91eb9d3c1b9e8c59cc22`: Reviewed private record disposal, defining-module grants, provider signatures and drop through ordinary and recursive storage. Added the generic state_store operation with a retained item on refusal.
+
+Interface review at `088777e9497f47419a03c7652cc48b1f484233e6`: Reviewed dense buffer custody, typed C++ handles, private variant layout in inline getters, BorrowCase projections and return of the original shared address.
