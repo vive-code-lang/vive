@@ -60,6 +60,16 @@ stays at its original address until the callback returns. The C++ destructor
 runs on success, refusal and a nested Vive fault. The enclosing Vive procedure
 can handle an ordinary refusal. A fault propagates past that handler.
 
+## Lend mutable objects to a callback
+
+The [C provider](edits.c) lends a running sum with `edit sum:Cell` and an
+array with `edit cells:mutview<Cell>` to [the callback](lens.vive). It passes
+the address of the sum, the first array element and the number of elements.
+The third argument, `delta:Cell`, passes by value. Keep the lent storage live,
+initialized and disjoint from all other inputs and outputs until the callback
+returns. Edits are visible even when the callback refuses. A fresh result
+promised only on success stays untouched on refusal.
+
 ## Proofs for the compiled line clients
 
 The Lean fixture certifies both line clients using the source, the complete public C export and the supplied `visit_lines` definition. The proof checks the enclosing client, the trampoline, the closure worker and the actual branches and assignments in the scan. [Certificate reader](../../../Vive/Compiler/Rendered/Callbacks/Lines.lean)

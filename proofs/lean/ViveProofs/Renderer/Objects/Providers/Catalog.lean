@@ -7,6 +7,10 @@ import Vive.Core.Native.ProviderSymbols
 namespace ViveProofs.Renderer.Objects.Providers
 open Vive.Core Native
 
+private instance : LawfulBEq MethodMode where
+  rfl := by intro x; cases x <;> rfl
+  eq_of_beq := by intro x y h; cases x <;> cases y <;> first | rfl | contradiction
+
 private instance : LawfulBEq Foreign.Param where
   rfl := by
     intro x

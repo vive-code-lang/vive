@@ -171,7 +171,12 @@ def checkCallback (d target : Proc) (types : List Ty) (records : List Record) : 
   let receiverFrame := {target with foreignMode := d.foreignMode}
   for s in args do
     if s.ty matches .buf _ then throw "a scoped callback cannot transfer owned buffers"
-    discard <| checkedParam receiverFrame s records
+    if s.methodMode == .edit then
+      unless retained target s do throw "callback edits must remain live on both exits"
+      let elem := match s.ty with | .view true t => t | t => t
+      discard <| ObjectShape.ofType records elem
+    else
+      discard <| checkedParam receiverFrame s records
 
 private def CInput.accepts (hint : CInput) (ty : Ty) : Bool :=
   match hint with

@@ -16,3 +16,17 @@ fn at(n index:word) -> result:word
   q := Offset(index)
   on fail return 0
   return acquire(&q, n)?
+
+record Cell repr C value:word derive copy forget
+
+private fn add(q:ref<Offset>, edit sum:Cell, edit cells:mutview<Cell>, delta:Cell) -> out:word
+  sum.value += delta.value
+  cells[q.index].value = sum.value
+  guard q.index
+  return sum.value
+
+extern c noescape collect(q:ref<Offset>) -> out:word = visit_cells via add
+
+fn accumulate(index:word) -> sum:word
+  q := Offset(index)
+  return collect(&q)?

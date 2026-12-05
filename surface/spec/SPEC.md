@@ -4594,6 +4594,14 @@ The provider must honor layout, valid representations, writable extents, aliasin
 
 Use `via` on a scoped foreign declaration to bind a checked callback. For example, `extern c noescape walk<C>(edit state:C, data:bytes) -> sum:word = visit_lines via Visitor.line<C>` supplies `state` as the receiver. The receiver is a nominal value or shared reference retained on both exits. The driver must grant the editing authority the callback needs. At the C boundary a typed boolean callback pointer and opaque context pointer replace the receiver. On each invocation the callback receives that same context first. The other arguments follow the scoped ABI. The callback cannot return borrowed slots or transfer owned buffers.
 
+After the callback context, `edit x:T` receives a writable pointer to a
+live scalar, fixed array or ordinary `repr C` product. `edit xs:mutview<T>`
+receives a writable pointer to the first element and a `size_t` element
+count. The caller must lend initialized, aligned storage exclusively for
+each invocation. Both ordinary exits retain the inputs and their edits.
+Fresh outputs are published only on their declared exits.
+[Mutable callback example](../../core/tests/integration/foreign_callback/edits.c)
+
 A synchronous callback can borrow an open interface as `ref<I>`. Its
 methods can lend views tied to that receiver for the duration of the
 callback. The host can keep an address-sensitive native object in place

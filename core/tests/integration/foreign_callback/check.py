@@ -41,21 +41,24 @@ name = "lines"
 surface = ["lines.vive"]
 [exports]
 at = "vive_at"
+accumulate = "vive_accumulate"
 "lines.score" = "vive_score"
 "lines.cancel" = "vive_cancel"
 [native]
 trust = ["lines@1/lines.vive", "lines@1/lens.vive"]
-inline = ["vive_at"]
+inline = ["vive_at", "vive_accumulate"]
 """)
     archive = work / "lines.a"
     subprocess.run([sys.executable, "-S", CORE.parent / "vive", "package", "build", work,
                     "--cache", work / "cache", "--kind", "static", "--header", work / "lines.h", "-o", archive],
                    stdout=subprocess.DEVNULL, check=True)
     exercise(archive)
-    client = work / "window"
-    subprocess.run([os.getenv("CXX", "c++"), "-O2", "-std=c++20", "-I", CORE / "runtime",
-                    "-I", work, HERE / "lens.cc", archive, "-o", client], check=True)
-    subprocess.run([client], check=True)
+    for compiler, standard, client in [(os.getenv("CXX", "c++"), "c++20", "lens.cc"),
+                                       (os.getenv("CC", "cc"), "c11", "edits.c")]:
+        binary = work / "client"
+        subprocess.run([compiler, "-O2", "-std=" + standard, "-I", CORE / "runtime",
+                        "-I", work, HERE / client, archive, "-o", binary], check=True)
+        subprocess.run([binary], check=True)
 
     path = work / "bad.vive"
     for old, new, reason in [

@@ -23,15 +23,15 @@ private theorem mapped {xs ys : List α} {f : α → String} (id_ : ∀ {a b}, f
       obtain ⟨item,more⟩ := List.cons.inj eq
       rw [id_ item,ih more]
 
-private theorem slot {x y} (h : slotWord x = slotWord y) : x = y := by
+private theorem methodSlot {x y} (h : methodWord x = methodWord y) : x = y := by
   obtain ⟨t,a⟩ := x
   obtain ⟨u,b⟩ := y
   have first := congrArg (fun s : String => s.toList.head?) h
   have rest := congrArg (fun s : String => String.mk s.toList.tail) h
   cases a <;> cases b <;> cases first <;> exact Prod.ext (typeLabel_inj rest) rfl
 
-theorem callback (h : callbackKey xs = callbackKey ys) : xs = ys :=
-  mapped slot (Wire.Component.sequence.mp h)
+theorem callback (h : methodKey xs = methodKey ys) : xs = ys :=
+  mapped methodSlot (Wire.Component.sequence.mp h)
 
 private theorem param (eq : parameterWord x = parameterWord y) : x = y := by
   have first := congrArg (fun s : String => s.toList.head?) eq
@@ -58,13 +58,6 @@ theorem prototype : providerKey a x = providerKey b y ↔ a = b ∧ x = y := by
     exact ⟨sym,source _ _ body⟩
   · rintro ⟨rfl,rfl⟩; rfl
 
-private theorem methodSlot {x y} (h : methodWord x = methodWord y) : x = y := by
-  obtain ⟨t,a⟩ := x
-  obtain ⟨u,b⟩ := y
-  have first := congrArg (fun s : String => s.toList.head?) h
-  have rest := congrArg (fun s : String => String.mk s.toList.tail) h
-  cases a <;> cases b <;> cases first <;> exact Prod.ext (typeLabel_inj rest) rfl
-
 private theorem methods {xs ys : List (String × MethodSlots)}
     (eq : xs.flatMap (fun (name,slots) => [name,methodKey slots]) =
       ys.flatMap (fun (name,slots) => [name,methodKey slots])) : xs = ys := by
@@ -78,7 +71,7 @@ private theorem methods {xs ys : List (String × MethodSlots)}
       obtain ⟨c,d⟩ := y
       obtain ⟨name,tail⟩ := List.cons.inj eq
       obtain ⟨key,tail⟩ := List.cons.inj tail
-      rw [name,mapped methodSlot (Wire.Component.sequence.mp key),ih tail]
+      rw [name,callback key,ih tail]
 
 theorem interface : interfaceKey a xs = interfaceKey b ys ↔ a = b ∧ xs = ys := by
   constructor

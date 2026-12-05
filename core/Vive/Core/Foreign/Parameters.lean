@@ -22,7 +22,7 @@ inductive Param where
   | objectIn (ty : Ty) | objectOut (ty : Ty)
   | objectRef (ty : Ty) | objectSlice (ty : Ty)
   | recordOut (fields : List String)
-  | callback (slots : List (Ty × Bool))
+  | callback (slots : MethodSlots)
   | objectEdit (ty : Ty) | objectView (ty : Ty) | storeIn (ty : Ty)
   deriving BEq, Repr
 
@@ -106,11 +106,8 @@ def methodParam : Ty × MethodMode → Param
   | (ty, .output) => if ty == .word then .wordOut else .objectOut ty
   | (ty, .input) => if isStore ty then .storeIn ty else param {name := "", ty, live := true}
 
-def callbackParams (slots : List (Ty × Bool)) : List Param :=
-  slots.map fun (ty,live) => param {name := "",ty,live}
-
 def Param.objectTypes : Param → List Ty
-  | .callback slots => (callbackParams slots).filterMap Param.objectType?
+  | .callback slots => slots.filterMap (fun s => (methodParam s).objectType?)
   | p => p.objectType?.toList
 
 end Vive.Core.Foreign

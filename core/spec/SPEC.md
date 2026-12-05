@@ -2643,6 +2643,14 @@ The provider can invoke a callback zero or more times synchronously on the calli
 
 The callback target follows `c SYMBOL via TARGET` before `in`. `threadsafe nounwind noescape` combines concurrent use with call-scoped borrows. These promises do not extend assembly or host authority.
 
+After the callback context, `edit x:T` receives a writable pointer to a
+live scalar, fixed array or ordinary `repr C` product. `edit xs:mutview<T>`
+receives a writable pointer to the first element and a `size_t` element
+count. The caller must lend initialized, aligned storage exclusively for
+each invocation. Both ordinary exits retain the inputs and their edits.
+Fresh outputs are published only on their declared exits.
+[Mutable callback example](../tests/integration/foreign_callback/edits.c)
+
 A synchronous callback can borrow an open interface as `ref<I>`. Its
 methods can lend views tied to that receiver for the duration of the
 callback. The host can keep an address-sensitive native object in place

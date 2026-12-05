@@ -39,7 +39,8 @@ private def callbackObjects (ctx : Context) (d : Proc) : List Ty := Id.run do
   let subst := target.params.zip types
   let formal := (target.args.drop 1).map fun s => {s with ty := s.ty.subst subst}
   return (d.args.drop 1 ++ formal).filterMap fun s =>
-    if Foreign.sharedInterface ctx.program.records s.ty then none else (Foreign.param s).objectType?
+    if Foreign.sharedInterface ctx.program.records s.ty then none
+    else (Foreign.methodParam (s.ty,s.methodMode)).objectType?
 
 /-- Typed views and C products constrain only the parameters that become
     actual fields. Explicit call tuples can introduce a product even if the

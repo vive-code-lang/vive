@@ -31,7 +31,7 @@ def providerParams (p : Checked) (d : Proc) : Result (List Foreign.Param) := do
   | none => d.args.mapM param
   | some (name,_) => do
     let cb ← p.procedure name
-    let fields := cb.decl.args.tail!.map fun s => (s.ty,s.live)
+    let fields := cb.decl.args.tail!.map fun s => (s.ty,s.methodMode)
     return Foreign.Param.callback fields :: (← d.args.tail!.mapM param)
 
 def providerOf (p : Checked) (proc : CheckedProc) : Result (Option (String × Provider)) :=

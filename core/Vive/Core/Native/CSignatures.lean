@@ -61,13 +61,6 @@ private def functionPointer (params : List Foreign.Param) (binder ctx : String) 
   let args := params.flatMap fun p => foreignArguments p (records := records)
   "bool (*" ++ binder ++ ")(" ++ HostABI.cParameters (ctx :: args) ++ ")"
 
-def callbackType (slots : List (Ty × Bool)) (binder := "") (ctx := "void *") : String :=
-  functionPointer (Foreign.callbackParams slots) binder ctx
-
-def slotWord (s : Ty × Bool) := (if s.2 then "i" else "o") ++ Naming.typeLabel s.1
-
-def callbackKey (slots : List (Ty × Bool)) := Identifier.sequence (slots.map slotWord)
-
 def methodWord (s : Ty × MethodMode) :=
   (match s.2 with | .input => "i" | .output => "o" | .edit => "e") ++ Naming.typeLabel s.1
 
@@ -133,7 +126,7 @@ def interfaceDeclaration (records : List Record) (name : String) (methods : List
 private def foreignParams (symbol : String) (params : List Foreign.Param) : String :=
   HostABI.cParameters (params.zipIdx.flatMap fun (p,i) =>
     if let .callback slots := p then
-      [callbackType slots, "void *"]
+      [functionPointer (slots.map Foreign.methodParam) "" "void *", "void *"]
     else foreignArguments p symbol i)
 
 private def recordDefinitions (symbol : String) (params : List Foreign.Param) : String :=
@@ -195,7 +188,7 @@ def parameterWord : Foreign.Param → String
   | .objectRef t => "r" ++ Naming.typeLabel t
   | .objectView t => "V" ++ Naming.typeLabel t
   | .objectSlice t => "v" ++ Naming.typeLabel t
-  | .callback slots => "c" ++ callbackKey slots
+  | .callback slots => "c" ++ methodKey slots
 
 def Provider.words : Provider → List String
   | .call ps => "call" :: ps.map parameterWord

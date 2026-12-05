@@ -55,7 +55,8 @@ def Emitter.callbackAdapter (e : Emitter) (target stem context : String) : Callb
     let name := "v" ++ toString i
     let arg := "a" ++ toString i
     let ty := e.layout.ctype s.ty
-    let types := foreignArguments (Foreign.param s)
+    let shape := Foreign.methodParam (s.ty,s.methodMode)
+    let types := foreignArguments shape
     params := params ++ (types.zipWith (fun t n => t ++ " " ++ n) [arg,arg ++ "_len"]).toArray
     if !s.live then
       setup := setup.push ("  " ++ ty ++ " " ++ name ++ ";")
@@ -65,10 +66,13 @@ def Emitter.callbackAdapter (e : Emitter) (target stem context : String) : Callb
       if yes || no then
         let guard_ := if yes && no then "" else if yes then "if (status) " else "if (!status) "
         after := after.push ("  " ++ guard_ ++ "*" ++ arg ++ " = " ++ name ++ ";")
+    else if shape matches .objectEdit _ then
+      args := args.push (if inputs.contains i then "*" ++ arg else arg)
     else
-      let view := s.ty.isByteView || (s.ty matches .slice _)
+      let view := s.ty.isByteView || (shape matches .objectSlice _ | .objectView _)
       if view then
-        setup := setup.push ("  " ++ ty ++ " " ++ name ++ " = {" ++ arg ++ ", " ++ arg ++ "_len};")
+        let data := if shape matches .objectView _ then "(uint8_t *)" ++ arg else arg
+        setup := setup.push ("  " ++ ty ++ " " ++ name ++ " = {" ++ data ++ ", " ++ arg ++ "_len};")
       args := args.push ((if inputs.contains i then "" else "&") ++ if view then name else arg)
   let call := e.toModule.symbol target ++ "(" ++ String.intercalate ", " args.toList ++ ")"
   let code := [tag ++ " { " ++ String.intercalate " " fields ++ " };",

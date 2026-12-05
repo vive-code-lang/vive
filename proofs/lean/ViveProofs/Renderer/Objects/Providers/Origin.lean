@@ -12,7 +12,7 @@ inductive Signature (g : Checked) (d : Proc) : List Foreign.Param → Prop
     (args : d.args.mapM (fun s => Foreign.checkedParam d s g.records) = .ok ps) : Signature g d ps
   | binding (refers : d.callback = some (n,ts)) (found : g.procedure n = .ok cb)
     (tail : d.args.tail!.mapM (fun s => Foreign.checkedParam d s g.records) = .ok ps) :
-    Signature g d (.callback (cb.decl.args.tail!.map fun s => (s.ty,s.live)) :: ps)
+    Signature g d (.callback (cb.decl.args.tail!.map fun s => (s.ty,s.methodMode)) :: ps)
 
 theorem signature_iff : providerParams g d = .ok ps ↔ Signature g d ps := by
   constructor
