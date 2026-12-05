@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "adc12111b5eee9268b965853cc9e2e1d9ed0aece",
+  "reviewed_commit": "ecf73eec7d8e12ce5875f0aef3ddfa5ea9b16f6b",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18682,5 +18682,5 @@
       "path": "core/Vive/Compiler/Correspondence/Framed/EditCall/Relay.lean"
     }
   ],
-  "review_reason": "Reviewed source admission and per-checkout snapshots of package plans. Neither the language rules nor the generated ABI changes."
+  "review_reason": "Reviewed field bindings, ordinary vacancy and refusal cleanup, the independent reader, and source and archive clients of shared templates."
 }
