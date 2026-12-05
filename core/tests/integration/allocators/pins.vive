@@ -56,7 +56,7 @@ fn transfer_pair(next:word)
 fn keep_pins(edit pins:slots<PagePin>, next:word)
   slots.reserve pins 2 ?
   state_insert(edit pins, 0, claim(0)?)?
-  state_insert(edit pins, next, claim(1)?)?
+  state_put(edit pins, next, claim(1)?)?
 
 fn remember(edit windows:slots<Window<word>>, i page count:word)
   retain(page)?

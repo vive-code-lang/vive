@@ -907,24 +907,24 @@ with a refused item.
 
 | Operation | If the index is occupied | If the index is out of range | Who owns the new item on refusal? |
 | --- | --- | --- | --- |
-| `slots.put` | Refuse | Refuse | The caller |
+| `slots.put` or `state_put` | Refuse | Refuse | The caller |
 | `state_insert` | Refuse | Refuse | The worker drops it |
 | `state_store` | Drop and replace the old item | Try to grow | The caller |
 
-Use `state_insert` after reserving a range when the caller can
-discard a failed insertion. In the [pin example](../tests/integration/allocators/pins.vive),
-each call takes responsibility for the newly constructed pin.
+Like `vector_push_reserved`, `state_put` takes an item and returns it
+on refusal. Keep a named item for a retry, or pass a fresh expression
+and let Surface release the refused item. Compare both forms of
+cleanup in the [pin example](../tests/integration/allocators/pins.vive).
 
 ```vive
 fn keep_pins(edit pins:slots<PagePin>, next:word)
   slots.reserve pins 2 ?
   state_insert(edit pins, 0, claim(0)?)?
-  state_insert(edit pins, next, claim(1)?)?
+  state_put(edit pins, next, claim(1)?)?
 ```
 
-If `next` is zero, the second call refuses and releases the second
-pin. The first pin stays in the store. A later refusal never tries to
-drop an item already transferred by an earlier call.
+If `next` is zero, the occupied slot refuses the second pin. The
+caller disposes of that temporary. The first pin stays in the store.
 
 In C, zero-initialize each `vv_slot_state` and pass its address.
 Exports in one package share a disposer for each resident type.
