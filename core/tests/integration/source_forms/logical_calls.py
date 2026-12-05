@@ -206,7 +206,9 @@ fn caller(edit lane:mutbytes, val n) -> x y end
 def check_traversal(work):
     fn = export(work, """places: word
 fn caller(edit data:mutbytes, rows:view<bool>) -> sum last before
-  v = 99
+  v = 0
+  for cell in data.u24be
+    v += cell
   total = 0
   for i, v in data.u24be
     if i == 0 && data.len >= 6
@@ -221,8 +223,8 @@ fn caller(edit data:mutbytes, rows:view<bool>) -> sum last before
 """, [BYTE, c.c_size_t, BYTE, c.c_size_t])
     data = (c.c_uint8 * 7)(0, 0, 3, 0, 0, 2, 88)
     flags = (c.c_uint8 * 2)(0, 1)
-    assert observe(fn, data, 2, flags, 0) == (0, 0, 99)
-    assert observe(fn, data, 7, flags, 2) == (7, 1, 99)
+    assert observe(fn, data, 2, flags, 0) == (0, 0, 0)
+    assert observe(fn, data, 7, flags, 2) == (7, 1, 5)
     assert list(data) == [0, 7, 3, 0, 0, 4, 88]
     flags[:] = (1, 2)
     result = [WORD(99) for _ in range(3)]

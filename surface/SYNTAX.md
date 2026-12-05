@@ -194,6 +194,8 @@ To visit a named collection, choose what the loop body needs.
 | `for i, job in jobs` | Its index and a copy |
 | `for job in &jobs` | A shared reference to each item |
 | `for i, job in &jobs` | Its index and a shared reference |
+| `for value in data.u24be` | One word per complete three-byte big-endian cell |
+| `for i, value in data.u24be` | The cell index and that word |
 
 Use the borrowed form for a large record, an owner or a
 [list of callable objects](../core/tests/integration/open_interface/README.md#call-a-list-of-workers).
