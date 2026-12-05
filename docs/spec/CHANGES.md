@@ -4,6 +4,17 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 392 / contract 405 — insert a new owner at a reserved index
+
+[`state_insert`](../../core/design/packages.md#keep-private-state-between-c-or-c-calls)
+takes an item on both ordinary exits under
+[VC-005](../../core/spec/SPEC.md#vc-005) and
+[VC-006](../../core/spec/SPEC.md#vc-006). If a reserved slot is vacant,
+it becomes the new owner. An occupied or out-of-range slot refuses
+and the worker drops the incoming item. Earlier insertions remain
+live. Callers that need the item back can continue to use `slots.put`.
+No existing declaration or ABI changes.
+
 ## Draft 391 / contract 404 — keep generated acquisitions in scope
 
 [`static expand`](../../surface/SYNTAX.md#build-a-record-that-owns-several-collections)
@@ -7052,3 +7063,5 @@ Interface review at `53aa69c599f0fe74830702810f77f41b6920ccb2`: Reviewed indepen
 Interface review at `e31b4e2a76236a66d14721b7433b93afc3810a0f`: Reviewed direct indexed edits on forgettable array elements under VC-006. Preflight preserves inputs, either ordinary exit restores the item and an abrupt fault unwinds the callback. A byte-backed mutable view retains its snapshot semantics.
 
 Interface review at `75d17fa79e7e99076db9383fc16cc339d6fc216a`: Reviewed typed slice arguments in foreign workers. Header and linked callbacks receive the same borrowed pointer and extent in C and C++. No ABI or contract change.
+
+Interface review at `36f8683b8b9edb1fbdc4b1c57a91ecaf1ca279fb`: Reviewed the reserved-slot insertion helper on successful, occupied and out-of-range outcomes with a host-owned pin.

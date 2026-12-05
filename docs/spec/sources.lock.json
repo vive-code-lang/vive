@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "75d17fa79e7e99076db9383fc16cc339d6fc216a",
+  "reviewed_commit": "36f8683b8b9edb1fbdc4b1c57a91ecaf1ca279fb",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed typed slice arguments in foreign workers. Header and linked callbacks receive the same borrowed pointer and extent in C and C++. No ABI or contract change."
+  "review_reason": "Reviewed the reserved-slot insertion helper on successful, occupied and out-of-range outcomes with a host-owned pin."
 }
