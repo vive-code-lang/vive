@@ -19,6 +19,10 @@ select the entire view. For generic elements the inferred requirement
 applies to the whole type, so padding and restricted fields are
 checked after substitution. Existing window encodings are unchanged.
 
+The [C++ adapter](../../core/tests/integration/open_interface/README.md#bind-methods-by-name)
+uses one inline constant table per interface and method list. A client
+can bind a local class in a constant initializer.
+
 ## Draft 417 / contract 430 — share host bindings and package work
 
 Under [VC-013](../../core/spec/SPEC.md#vc-013), a C++20 host can
@@ -7526,3 +7530,5 @@ Interface review at `29848c626ca68dcf9ba0ed06c206746a235bb432`: Reviewed shared 
 Interface review at `7ee1b7b6dddfd8d59de19b17d0ae750ad03f91a5`: Reviewed C++ method selection and synchronous refusal, cache snapshots, nominal dependencies and the ordered native plan transport.
 
 Interface review at `c878e501b5b5f850b411efb195854210b6013df7`: Reviewed lexical field bindings and traversal, checked byte views, whole-type requirements and native layout propagation.
+
+Interface review at `b36ec44dec150c5b59b8ea470c1c4999640d0d8d`: Reviewed native callback table storage, lexical field origins, generic byte loans and the supporting library and compiler modules.

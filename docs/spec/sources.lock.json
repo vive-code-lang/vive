@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "c878e501b5b5f850b411efb195854210b6013df7",
+  "reviewed_commit": "b36ec44dec150c5b59b8ea470c1c4999640d0d8d",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18701,7 +18701,55 @@
     },
     {
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Package/PlanFile.lean"
+    },
+    {
+      "path": "core/Vive/Core/ByteRanges/Sorted.lean"
+    },
+    {
+      "path": "core/Vive/Core/Foreign/Storage.lean"
+    },
+    {
+      "path": "core/Vive/Core/IR/CCall.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/HostABI/Carriers.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/HostABI/Ranges.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/WorkerSelection.lean"
+    },
+    {
+      "path": "core/Vive/Core/OwnerHeaders/Effects.lean"
+    },
+    {
+      "path": "core/Vive/Core/TypeLabel.lean"
+    },
+    {
+      "path": "core/Vive/Core/TypeLayout.lean"
+    },
+    {
+      "path": "core/Vive/Source/LayoutQuery.lean"
+    },
+    {
+      "path": "core/runtime/vive_callbacks.h"
+    },
+    {
+      "path": "core/std/strided_copy.vive"
+    },
+    {
+      "path": "core/std/strided_range.vive"
+    },
+    {
+      "path": "core/std/swap.vive"
+    },
+    {
+      "path": "core/std/vector_search.vive"
     }
   ],
-  "review_reason": "Reviewed lexical field bindings and traversal, checked byte views, whole-type requirements and native layout propagation."
+  "review_reason": "Reviewed native callback table storage, lexical field origins, generic byte loans and the supporting library and compiler modules."
 }
