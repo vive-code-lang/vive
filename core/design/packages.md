@@ -1324,6 +1324,18 @@ payload of a vacant result or keep an alias to the transferred value.
 | `buffer<u32>` | `vv_buffer_result_u32 *`, fill `state` | `vive::buffer<uint32_t>` |
 | `slots<Print>` | `vv_slot_state *` | `vive::slot_state` |
 
+If the method forwards to a package constructor, it can also write
+directly into the C output. This avoids an intermediate move of the
+record's inline fields. For a method returning an `Image` use
+
+```cpp
+auto make = [](vv_owned_Image *out) noexcept { return vive_new_image(out); };
+```
+
+Moving a buffer copies the descriptor and keeps the allocation in place.
+A large fixed array inside a record moves with the record. Use an edit
+when the same owner should stay in place throughout the method.
+
 Vive takes custody of every output the host fills, including on refusal.
 If any result fails admission, the method refuses, or a nested edit
 faults, Vive releases the staged owners in reverse order through their

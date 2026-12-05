@@ -170,6 +170,12 @@ constexpr auto entry = entry_address<Function>();
 extern "C++" {
 namespace vive {
 namespace detail {
+// Only the disposer distinguishes a live private payload from a vacant one.
+// A moved-from store also exposes its size and failure state.
+template<class State> void vacate(State& state) noexcept { state.drop = nullptr; }
+inline void vacate(vv_slot_state& state) noexcept { state = {}; }
+inline void vacate(vv_buffer_state& state) noexcept { state = {}; }
+
 template<class State, void (*Dispose)(State*)>
 class owned_state {
     State state_{};
@@ -180,13 +186,13 @@ public:
     owned_state& operator=(const owned_state&) = delete;
 
     owned_state(owned_state&& other) noexcept : state_(other.state_) {
-        other.state_ = {};
+        vacate(other.state_);
     }
     owned_state& operator=(owned_state&& other) noexcept {
         if (this != &other) {
             reset();
             state_ = other.state_;
-            other.state_ = {};
+            vacate(other.state_);
         }
         return *this;
     }

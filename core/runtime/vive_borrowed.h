@@ -171,7 +171,11 @@ template<class Owner, auto Value> struct owner_parameter {
                   "host method and Vive owner types differ");
     Owner out;
     auto* state = address(out);
-    state->*Value = std::exchange(*transfer.store, {});
+    using State = std::remove_pointer_t<decltype(state)>;
+    if constexpr (std::is_same_v<Owner, value_owner<State>>)
+      state->*Value = *transfer.store;
+    else
+      state->*Value = std::exchange(*transfer.store, {});
     state->drop = transfer.drop;
     return out;
   }
@@ -184,7 +188,8 @@ template<class Owner, auto Value> struct owner_parameter {
                     "host method and Vive owner types differ");
       out->state = std::exchange(*from, {});
     } else {
-      *operand_at<I, decltype(from)>(args) = std::exchange(*from, {});
+      *operand_at<I, decltype(from)>(args) = *from;
+      vive::detail::vacate(*from);
     }
   }
 };
