@@ -30,6 +30,7 @@ def Meaning (rs : List Record) (s : OperandScope) (ws : List String) (op : Op) :
   | ["slice.len",a,b] => SliceLength s a b op
   | ["slice.eq_words",dst,a,b] =>
     Args.three Operation.equalViews (Typed s dst .word) (Typed s a (.slice .word)) (Typed s b (.slice .word)) op
+  | ["slice.equal",dst,a,b] => SliceEqual s dst a b op
   | ["slice.get",a,b,i] => SliceGet s a b i op
   | _ => False
 

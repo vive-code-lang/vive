@@ -75,26 +75,21 @@ theorem Matches.closeLoan (seen : Matches rs args row slots) (ok : returnsLoan r
       exact ⟨_,rfl⟩
     · exact ⟨_,rfl⟩
 
-def wordSlice (row : Facts) (i : Nat) : Bool :=
-  match row[i]!.kind with | some (.slice t) => layout [] t == .word | _ => false
+def integerSlice (row : Facts) (i : Nat) : Bool :=
+  match row[i]!.kind with | some (.slice t) => (Ty.slice t).isIntegerSlice | _ => false
 
 def compares (row : Facts) (i j : Nat) : Prop :=
-  (row[i]!.fits .bytes ∧ row[j]!.fits .bytes) ∨ (wordSlice row i ∧ wordSlice row j)
+  (row[i]!.fits .bytes ∧ row[j]!.fits .bytes) ∨ (integerSlice row i ∧ integerSlice row j)
 
 instance (row i j) : Decidable (compares row i j) := by unfold compares; infer_instance
 
-private theorem readsWords (seen : Matches rs args row slots) (ok : wordSlice row i) :
-    ∃ values xs lo hi, liveAt slots i = .ok (.slice xs lo hi) ∧ wordSliceValues slots i = .ok values := by
-  unfold wordSlice at ok
+private theorem readsIntegers (seen : Matches rs args row slots) (ok : integerSlice row i) :
+    ∃ xs lo hi, liveAt slots i = .ok (.slice xs lo hi) := by
+  unfold integerSlice at ok
   split at ok <;> try contradiction
-  have tag := scalarLayout (rs := rs) (eq_of_beq ok) (.inl rfl)
   obtain ⟨_,read,shape⟩ := seen.operand (.inr (by assumption))
-  cases shape with
-  | @slice xs t lo hi items bounds =>
-    have sub : readSlice slots i = .ok (xs.toSubarray lo hi) := by simp [readSlice,read,bind,Except.bind,pure,Except.pure]
-    rw [tag] at items
-    obtain ⟨_,run,_⟩ := wordSliceValues_exact (rs := rs) sub (by rw [backing]; exact items)
-    exact ⟨_,_,_,_,read,run⟩
+  cases shape
+  exact ⟨_,_,_,read⟩
 
 theorem Matches.compareViews (seen : Matches rs args row slots) (ok : compares row i j) :
     ∃ result, equalViewValues slots m i j = .ok result := by
@@ -112,8 +107,8 @@ theorem Matches.compareViews (seen : Matches rs args row slots) (ok : compares r
         intro _ _
         split <;> exact ⟨_,rfl⟩
       obtain ⟨⟨_ | _,_⟩,rfl⟩ := success <;> exact ⟨_,rfl⟩
-  · obtain ⟨_,_,_,_,read,x⟩ := readsWords seen left
-    obtain ⟨_,_,_,_,_,y⟩ := readsWords seen right
-    simp [equalViewValues,read,x,y,bind,Except.bind,pure,Except.pure]
+  · obtain ⟨_,_,_,x⟩ := readsIntegers seen left
+    obtain ⟨_,_,_,y⟩ := readsIntegers seen right
+    simp [equalViewValues,readSlice,x,y,bind,Except.bind,pure,Except.pure]
 
 end Vive.Core.Reference.FrameOccupancy.Composition

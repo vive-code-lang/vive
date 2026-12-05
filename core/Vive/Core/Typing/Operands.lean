@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Objects
+import Vive.Core.TypeBindings
 import Vive.Core.Check.Operands
 import Vive.Core.Check.Refusals
 import Vive.Core.CallFrame
@@ -258,7 +259,7 @@ def Shape (g : Env) : Op → Prop
   | .openSlice d a .. => ((g.ty a).referent matches .array .. | .buf _ | .compact _ | .slice _) ∧
       (element (g.ty a).referent).map Ty.slice = some (g.ty d)
   | .equalViews d a b => g.ty d = .word ∧
-      ((g.ty a).isByteView ∧ (g.ty b).isByteView ∨ g.ty a = .slice .word ∧ g.ty b = .slice .word)
+      ((g.ty a).isByteView ∧ (g.ty b).isByteView ∨ (g.ty a).isIntegerSlice ∧ g.ty b = g.ty a)
   | .borrow d a path => (g.project a path).map Ty.ref = some (g.ty d)
   | .borrowCell d a _ => ((g.ty a).referent matches .array .. | .cell _ | .buf _ | .slots _ | .slice _) ∧
       (element (g.ty a).referent).map Ty.ref = some (g.ty d)

@@ -648,6 +648,7 @@ schema = { path = "../schema" }
 [exports]
 observation = "vive_observe"
 selected = "vive_selected"
+compare_samples = "vive_compare_samples"
 ''')
     shutil.copyfile(Path(__file__).with_name('record-client.vive'), app / 'lib.vive')
 
@@ -676,6 +677,15 @@ selected = "vive_selected"
     assert selected(mask, 2, ctypes.byref(result)) and result.value == 127
     assert not selected(mask, 1, ctypes.byref(result)) and result.value == 127
     assert selected(0, 0, ctypes.byref(result)) and result.value == 0
+    compare = ctypes.CDLL(str(library)).vive_compare_samples
+    compare.argtypes = observe.argtypes
+    compare.restype = ctypes.c_bool
+    for i, same in enumerate((0, 1, 0)):
+        assert compare(i, ctypes.byref(result)) and result.value == same
+        assert command('run', app, cache, '--entry', 'compare_samples', '--inputs', str(i))['result'] == same
+    with (app / 'lib.vive').open('a') as source:
+        source.write('\nfn float_difference(a b:slice<f32>) -> v:word = different(a,b)?\n')
+    command('check', app, cache, error="'f32' is not an integer type")
 
 
 def framed_windows(tmp):

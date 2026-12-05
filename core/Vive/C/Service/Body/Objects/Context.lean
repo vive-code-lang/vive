@@ -31,7 +31,7 @@ def library (cat : Storage.Catalog) (w : World) (allow : Bool) (name : String)
   | "memcpy",[.pointer dst,.pointer src,n] | "memmove",[.pointer dst,.pointer src,n] =>
     copyBytes ts w dst src (← n.asNat) (name == "memcpy")
   | "VV_LITTLE_WORD",[bits,x] | "VV_BIG_WORD",[bits,x] => return (← wordOrder (name == "VV_BIG_WORD") (← bits.asNat) x,w)
-  | "vv_word_slices_equal",[.pointer l,.pointer r] => wordEqual ts w l r
+  | "vv_slices_equal",[.pointer l,.pointer r,width] => sliceEqual ts w l r (← width.asNat)
   | "vv_copy_disjoint",[.pointer x,.pointer y,n] =>
     guard (x.ty == .u8 && y.ty == .u8)
     return (.object "void" #[],← bulk ts w w x 0 y 0 (← n.asNat) true)

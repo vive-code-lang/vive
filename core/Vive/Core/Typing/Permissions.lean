@@ -9,7 +9,7 @@ import Vive.Core.Parallel.Site
 namespace Vive.Core.Typing
 
 inductive Duty where
-  | copy | forget | dispose | key | order | object | mobile | share
+  | copy | forget | dispose | key | order | object | mobile | share | integer
   deriving DecidableEq, Hashable, Inhabited
 
 abbrev Permit := Duty × Ty
@@ -22,6 +22,7 @@ def Duty.children (rs : List Record) (k : Duty) : Ty → Option (List Ty)
   | .named name args => do
     let r ← findDecl? rs Record.name name
     match k with
+    | .integer => none
     | .dispose =>
       guard (!r.isResource)
       if r.isHostOwned then guard r.hostBinding.isSome; return []
@@ -39,12 +40,13 @@ def Duty.children (rs : List Record) (k : Duty) : Ty → Option (List Ty)
       let access := if k == .mobile then ThreadAccess.transfer else .share
       guard ((access.step rs (.named name args)).isSome)
     return (r.fieldsAt args).map (·.ty)
-  | .array _ t => if k == .order || k == .key then none else some [t]
+  | .array _ t => if k == .order || k == .key || k == .integer then none else some [t]
   | .cell t | .buf t | .slots t => if k == .dispose || k == .mobile || k == .share then some [t] else none
   | .compact t => if k == .dispose then some [t] else none
   | .destination t | .destinations t => if k == .mobile then some [t] else none
   | ty =>
     let allowed : Bool := match k with
+      | .integer => ty.intDomain?.isSome
       | .key | .order => ty.intDomain?.isSome || ty == .owner
       | .object | .share => ty.isScalar
       | .mobile => ty.isScalar || ty == .owner
@@ -111,6 +113,7 @@ def usedBy (g : Env) : Op → List Permit
   | .hash _ a | .equal a _ | .compareKeys _ a _ => [(.key,g.ty a)]
   | .hashRef _ a | .relateRefs .equal _ a _ => [(.key,(g.ty a).referent)]
   | .relateRefs .compare _ a _ => [(.order,(g.ty a).referent)]
+  | .equalViews _ a _ => match g.ty a with | .slice t => [(.integer,t)] | _ => []
   | .copyWithin a .. | .copyFromSlice a .. =>
     match g.ty a with | .buf t => [(.copy,t),(.forget,t)] | _ => []
   | .extendWithin a .. | .appendSlice a .. =>

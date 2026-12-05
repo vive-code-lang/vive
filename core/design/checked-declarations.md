@@ -657,7 +657,9 @@ A helper using `ref.hash` on `ref<T>` requires `key(T)`. Passing `ref<A>`
 propagates `key(A)` to the caller. `keyParams` and `orderParams` include
 unconditional inferred and declared bounds in parameter order. A key
 already supplies ordering. The optional `requirements` array contains
-the remaining type properties and method duties.
+the remaining type properties and method duties. For example, comparing
+two `slice<T>` values infers `integer(T)`. Each caller must retain that
+requirement or supply a concrete integer type.
 
 - A `binding` names a method and its type tuple. A known nominal receiver
   propagates the implementation's duties through private forwarding calls.

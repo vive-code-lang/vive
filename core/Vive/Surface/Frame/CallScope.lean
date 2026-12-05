@@ -99,6 +99,15 @@ def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
   let scope := (s.aliasScope.bind fun f => f.get.toOption).getD {}
   (scope.resolve s.parameters (ty.splitOn "@").head!).toOption
 
+/-- Sequences that can be compared through a shared slice. Core checks that
+    the concrete element types agree and admit content equality. -/
+def comparableSequence? (s : Callables) (ty : String) : Option Core.Ty := do
+  if ty == "word" then none else
+    let t ← s.storageType? ty
+    match t with
+    | .slice _ | .array .. | .ref (.array ..) => return t.referent
+    | _ => none
+
 /-- Keep these arguments as places. Core checks the layout and access mode. -/
 def viewStorage (s : Callables) (ty : String) : Bool :=
   (s.storageType? ty).any fun t => t.referent matches .named .. | .array .. | .buf _

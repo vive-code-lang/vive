@@ -80,7 +80,7 @@ def wordResults : String → Nat
   | "set" | "shl" | "shr" | "clz" | "ctz" | "sext" | "sar" | "mulhi"
   | "bytes.load" | "bytes.read" | "span.load"
   | "view.len" | "array.len" | "bytes.len" | "span.len" | "slots.len" | "buffer.len" | "slice.len" | "owner.len"
-  | "slots.capacity" | "buffer.capacity" => 1
+  | "slots.capacity" | "buffer.capacity" | "slice.equal" => 1
   | op => if op.startsWith "select." || (Core.IR.LaneOp.parse? op).isSome then 1 else 0
 
 /-- A nested physical call can initialize a place assigned later on a
@@ -132,11 +132,12 @@ private def needsDeclaration (f : Source.Formal) (n : String) : Compile Bool := 
 /-- A fresh destination receives the shape selected by the operation.
     The checked operation still establishes permission and loan origin. -/
 inductive ResultShape where
-  | range | copy | item | loan | payload (tag : String)
+  | range | slice | copy | item | loan | payload (tag : String)
 
 def ResultShape.operands? (op : String) (args : List String) : Option (ResultShape × List String × String) :=
   match op, args with
-  | "view.open", [dst,src,_,_] | "slice.open", [dst,src,_,_] => some (.range,[dst],src)
+  | "view.open", [dst,src,_,_] => some (.range,[dst],src)
+  | "slice.open", [dst,src,_,_] => some (.slice,[dst],src)
   | "dup", [dst,src] => some (.copy,[dst],src)
   | "slots.take", [src,_,dst] | "buffer.take", [src,dst] | "cell.take", [src,dst] => some (.item,[dst],src)
   | "slots.borrow", [dst,src,_] | "buffer.borrow", [dst,src,_] | "cell.borrow", [dst,src] => some (.loan,[dst],src)
@@ -149,8 +150,9 @@ def ResultShape.types? (shape : ResultShape) (calls : Callables) (records : Reco
   let ty ← calls.storageType? spelling
   match shape with
   | .range =>
-    guard (ty matches .view .. | .slice _)
+    guard (ty matches .view ..)
     return [(spelling.splitOn "@").head!]
+  | .slice => return [(Core.Ty.slice (← ty.sliceElement?)).spelling]
   | .copy => return [ty.referent.spelling]
   | .item | .loan =>
     let elem ← match ty.referent with

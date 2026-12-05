@@ -27,6 +27,11 @@ private theorem buf (sig : Signature g) (read : g.ty i = .buf t) : Representatio
   cases h
   exact .inr ⟨_,by assumption⟩
 
+private theorem slice (sig : Signature g) (read : g.ty i = .slice t) : Representation g.records g.caller.params t := by
+  have h := slot sig i
+  rw [read] at h
+  cases t <;> first | exact .inl rfl | exact .inr ⟨false,h⟩
+
 private theorem formed (sig : Signature g) (op_ : Noncall op) (claim : d ∈ usedBy g op) :
     d.1 ≠ Duty.object ∧ Representation g.records g.caller.params d.2 := by
   unfold usedBy at claim
@@ -37,7 +42,7 @@ private theorem formed (sig : Signature g) (op_ : Noncall op) (claim : d ∈ use
   all_goals first | subst d | rcases claim with rfl|rfl
   all_goals constructor
   all_goals try {intro bad;cases bad}
-  all_goals first | exact (slot sig _).representation | exact referent (slot sig _) | apply buf sig; assumption
+  all_goals first | exact (slot sig _).representation | exact referent (slot sig _) | (apply slice sig; assumption) | apply buf sig; assumption
 
 private theorem reborrow (src : SlotType rs ps t) (chosen : BindsTypes (findDecl? rs Record.name) ps [] bs) :
     (t.subst bs).referent = (t.referent).subst bs := by

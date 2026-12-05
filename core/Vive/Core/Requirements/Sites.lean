@@ -27,7 +27,7 @@ def select (procs : Std.HashMap String CheckedProc) (faults : CallRestrictions) 
     | _ =>
       let transferred := ins.faultArgs []
       let relevant := match ins with
-        | .step op .. => (op matches .object (.fill ..) | .drop _ | .clear _ | .scalar _ (.copy _) | .scalar _ (.project ..)) ||
+        | .step op .. => (op matches .equalViews .. | .object (.fill ..) | .drop _ | .clear _ | .scalar _ (.copy _) | .scalar _ (.project ..)) ||
                            keyInstruction op || (bulkUses op).isSome
         | _ => false
       if relevant || transferred.isSome then some ⟨pc, ins, transferred, none, none⟩ else none
@@ -62,6 +62,9 @@ private def Site.operation? (q : CheckedProc) (p : Checked) (s : Site) : Option 
   | .equal i _ => return property .key (ty i) "value.eq"
   | .compareKeys _ i _ => return property .key (ty i) "value.cmp"
   | .hashRef _ i => return property .key (referent i) "ref.hash"
+  | .equalViews _ i _ =>
+    let .slice t := ty i | none
+    return property .integer t "slice.equal"
   | .relateRefs .equal _ i _ => return property .key (referent i) "ref.eq"
   | .relateRefs .compare _ i _ => return property .order (referent i) "ref.cmp"
   | .call name args .. =>
@@ -95,5 +98,10 @@ def Site.uses (q : CheckedProc) (p : Checked) (s : Site) : List Use :=
   let guarded := s.conditional.toList.flatMap fun (app, passed) =>
     (s.held q passed).map (s.guarded q app)
   (s.operation? q p).toList ++ s.sharedBanks q p ++ bulk.getD [] ++ guarded ++ (s.disposals q).map (s.dispose q)
+
+theorem Site.equalUse {pc : Nat} (src : q.decl.slots[i]!.ty = .slice t) :
+    ⟨.property .integer t,q.decl.body[pc]!.location,.direct "slice.equal",none⟩ ∈
+    (Site.mk pc (.step (.equalViews dst i j) yes no) none none none).uses q p := by
+  simp [Site.uses,Site.operation?,src,-List.getElem!_eq_getElem?_getD]
 
 end Vive.Core.Requirements

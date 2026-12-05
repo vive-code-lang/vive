@@ -36,6 +36,10 @@ def SliceOpen (s : OperandScope) (a b first count : String) (op : Op) :=
 def SliceLength (s : OperandScope) (a b : String) (op : Op) :=
   Args.two (fun j i => Operation.len i j) (Owned s Ty.slice b) (Typed s a .word) op
 
+def SliceEqual (s : OperandScope) (dst a b : String) (op : Op) :=
+  ∃ src, SystemOp.Place s a src ∧ (s.slot src).ty.isIntegerSlice ∧
+    Args.two (fun i j => Operation.equalViews i src j) (Typed s dst .word) (Typed s b (s.slot src).ty) op
+
 def Item (s : OperandScope) (dst : String) (t : Ty) (i j : Nat) (x : Arg) (op : Op) :=
   if t = .bytes then Typed s dst .bytes i ∧ s.arguments ≤ i ∧ Operation.host (.get i j x) = op
   else Ref s dst t i ∧ Operation.borrowCell i j x = op

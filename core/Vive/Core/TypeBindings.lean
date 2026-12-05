@@ -7,6 +7,11 @@ def Ty.sliceElement? : Ty → Option Ty
   | .array _ t | .ref (.array _ t) | .buf t | .ref (.buf t) | .compact t | .ref (.compact t) | .slice t => some t
   | _ => none
 
+/-- A parameter carries an inferred integer duty to all its applications. -/
+def Ty.isIntegerSlice : Ty → Bool
+  | .slice t => t.intDomain?.isSome || (t matches .var _)
+  | _ => false
+
 namespace TypeBindings
 
 abbrev Env := List (String × Ty)

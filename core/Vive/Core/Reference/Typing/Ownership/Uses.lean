@@ -26,6 +26,7 @@ theorem copy_form (sig : Signature g) (mono : g.caller.params = []) (types : Has
     exact (sig.declared hi).1
   cases op <;> try contradiction
   case relateRefs r _ _ _ => cases r <;> simp [usedBy] at copy
+  case equalViews => simp only [usedBy] at copy; split at copy <;> simp at copy
   case call => simp [usedBy] at copy
   case scalar i expr =>
     cases expr <;> simp [usedBy] at copy

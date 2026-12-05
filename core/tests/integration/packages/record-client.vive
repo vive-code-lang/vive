@@ -4,6 +4,25 @@ record Bounds low:u8 high:u16 derive copy forget
 
 record Batch<T> start:word rows:array<T,4> count:word derive copy forget
 
+record Samples kind:u8 values:array<i64,5> flags:array<u8,3> derive copy forget
+instantiate EqualFields(same_samples, Samples, Samples)
+
+private fn different<T>(a b:slice<T>) -> unequal = a != b
+
+fn compare_samples(i) -> same
+  let a:Samples = Samples(3, ..0)
+  let b:Samples = Samples(3, ..0)
+  a.values[4] = -1
+  if i != 0
+    b.values[4] = -1
+  if i == 2
+    b.flags[2] = 128
+  guard different(a.values[0,0], a.values[1,2])?
+  slice.open middle a.values 1 3 ?
+  guard !different(middle, a.values[0,3])?
+  drop(middle)
+  return same_samples(&a, &b)?
+
 fn emit(label:bytes, value:Metric)
   guard value == label[0]
 

@@ -79,11 +79,10 @@ def readSlice (slots : Slots) (i : Nat) : Result (Subarray Value) := do
   let .slice values lo hi ← liveAt slots i | throw "reference: expected a slice"
   return values.toSubarray lo hi
 
-def wordSliceValues (slots : Slots) (i : Nat) : Result (Array UInt64) := do
-  let view ← readSlice slots i
-  view.foldlM (init := Array.emptyWithCapacity view.size) fun words item => do
-    let .word value := item | throw "reference: expected a word in the slice"
-    return words.push value
+def equalInteger : Value → Value → Bool
+  | .word x, .word y => x == y
+  | .octet x, .octet y => x == y
+  | _, _ => false
 
 def readCompact (slots : Slots) (i : Nat) : Result (Nat × Compaction Value) := do
   let .compact cap state ← liveAt slots i | throw "reference: expected compaction cursor"
@@ -237,7 +236,10 @@ def equalViewValues (slots : Slots) (mem : Memory) (a b : Nat) : Result Bool := 
     for i in [:x.length] do
       if xs[x.start+i]! != ys[y.start+i]! then return false
     return true
-  | _ => return (← wordSliceValues slots a) == (← wordSliceValues slots b)
+  | _ =>
+    let x := IndexedBuffer.materialize (← readSlice slots a)
+    let y := IndexedBuffer.materialize (← readSlice slots b)
+    return x.isEqv y equalInteger
 
 def readFloat (slots : Slots) (p : IEEE.Precision) (i : Nat) : Result (IEEE.Raw p) := do
   let .fp q bits ← liveAt slots i | throw s!"reference: expected {p.spelling} at slot {i}"

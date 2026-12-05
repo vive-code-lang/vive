@@ -16,6 +16,19 @@ theorem range_iff (t : Ty) : t.sliceElement? = some elem ↔ Range t elem := by
   rename_i inner
   cases inner <;> simp
 
+theorem slice_equal_iff : resolveOrdinaryOp p s ["slice.equal",dst,a,b] = .ok op ↔ SliceEqual s dst a b op := by
+  constructor
+  · intro h
+    obtain ⟨j,src,more⟩ := bind_iff.mp h
+    simp only [pure_bind,refused_bind,require] at more
+    obtain ⟨i,out,tail⟩ := bind_iff.mp more.2
+    obtain ⟨k,other,eq⟩ := bind_iff.mp tail
+    exact ⟨j,src,more.1,i,k,typed_iff.mp out,typed_iff.mp other,Except.ok.inj eq⟩
+  · rintro ⟨j,src,permit,i,k,out,other,rfl⟩
+    refine bind_iff.mpr ⟨j,src,?_⟩
+    simp only [permit,if_true,pure_bind]
+    exact bind_iff.mpr ⟨i,typed_iff.mpr out,bind_iff.mpr ⟨k,typed_iff.mpr other,rfl⟩⟩
+
 theorem slice_open_iff : resolveOrdinaryOp p s ["slice.open",a,b,start,n] = .ok op ↔ SliceOpen s a b start n op := by
   constructor
   · intro h

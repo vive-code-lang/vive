@@ -77,11 +77,28 @@ def minus (t : Token) (a : String) (dst : Option String) : Read String := do
   if let some ty ← floatPlace? a then return ← typed t.toSite dst ty "fp.neg" [a]
   calculate t "0" a dst
 
+private def compareSlice (site : Site) (place : String) (ty : Core.Ty) : Read String := do
+  let .array n elem := ty | return place
+  let view ← temporary (Core.Ty.slice elem).spelling
+  effect site "slice.open" [view,place,"0",toString n] .propagate
+  return view
+
 def operands (site : Site) (cmp : Comparison) (a b : String) : Read (String × String × String) := do
   let (operator, l, r) := cmp.operands a b
   if (← get).scope.ambient then
     if let some ty ← floatPlace? a then return ("eq",← ambient site ty operator l r "word" none,"1")
-  if operator == "eq" && (← typeOf a) == some "str" then return ("str-eq", a, b)
+  if operator == "eq" then
+    if let some ty ← typeOf a then
+      if ty == "str" then return ("str-eq", a, b)
+      let shape := (← read).calls.comparableSequence?
+      if let some left := shape ty then
+        let some right := (← typeOf b).bind shape | throw "expected a second sequence"
+        let x ← compareSlice site a left
+        let y ← compareSlice site b right
+        let same ← typed site none "word" "slice.equal" [x,y]
+        if x != a then effect site "drop" [x]
+        if y != b then effect site "drop" [y]
+        return ("eq",same,"1")
   if ((← fixedPlace? a) <|> (← fixedPlace? b)).isSome then
     let test ← typed site none "bool" ("int." ++ operator) [l, r]
     return ("eq", ← boolWord site test, "1")

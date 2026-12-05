@@ -41,9 +41,12 @@ theorem equal_views (types : HasOperands g (.equalViews d i j)) (reads : Reads g
     simp only [refs, byte_layout left, byte_layout right]
     exact ⟨data_fits, data_fits⟩
   · right
-    unfold FrameOccupancy.Composition.wordSlice
-    rw [refs.1, refs.2, left, right]
-    exact ⟨rfl,rfl⟩
+    unfold FrameOccupancy.Composition.integerSlice
+    rw [refs.1, refs.2, right]
+    unfold Ty.isIntegerSlice at left
+    split at left <;> try contradiction
+    rw [‹g.ty i = .slice _›]
+    exact ⟨left,left⟩
 
 theorem series_inputs (types : HasOperands g (.openWindow w)) (reads : Reads g f (.openWindow w)) :
     ByteOperands (row g f) (.openWindow w) := by

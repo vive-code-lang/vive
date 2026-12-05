@@ -377,6 +377,11 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
   | ["bytes.equal", out, a, b] => return .equalViews (← dst out) (← byteView a) (← byteView b)
   | ["slice.eq_words", out, a, b] =>
     return .equalViews (← dst out) (← d.typed a (.slice .word)) (← d.typed b (.slice .word))
+  | ["slice.equal", out, a, b] =>
+    let left ← i a
+    let ty := (d.slot left).ty
+    unless ty.isIntegerSlice do throw "slice.equal requires slices of the same integer type"
+    return .equalViews (← dst out) left (← d.typed b ty)
   | ["slice.get", a, b, index] =>
     let src ← i b
     let .slice elem := (d.slot src).ty | throw "slice.get requires a slice"

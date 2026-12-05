@@ -512,7 +512,8 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       let x := r left
       let y := r right
       return success (s!"{r dst} = {x}.len == {y}.len && (!{x}.len || memcmp({x}.data, {y}.data, {x}.len) == 0);")
-    return success (s!"{r dst} = vv_word_slices_equal(&{r left}, &{r right});")
+    let elem := e.layout.ctype (← elemType e left)
+    return success (s!"{r dst} = vv_slices_equal(&{r left}, &{r right}, sizeof({elem}));")
   | .borrow dst src path => return success (r dst ++ " = &" ++ placeExpression (r src) path ++ ";")
   | .borrowCell dst i idx =>
     let store ← e.contents i

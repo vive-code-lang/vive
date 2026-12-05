@@ -156,10 +156,29 @@ private def ambientBinary (site : Site) (ty op x y output : String)
   emit site ["call",worker.stem,x,y,result,"?"]
   expressionResult site result dest
 
+private def compareSlice (site : Site) (src : String) (ty : Core.Ty) : Compile String := do
+  let .array n elem := ty | return src
+  let view ← freshSlot (Core.Ty.slice elem).spelling
+  emit site ["slice.open",view,src,"0",toString n,"?"]
+  return view
+
 /-- All comparison contexts share the same typed predicate, including guards
     with a single refusal edge and comparisons used as values. -/
 private def predicateOperands (site : Site) (cmp : Comparison) (x y : String) : Compile (String × String × String) := do
-  if (cmp.op matches .eq) && (← placeType x) == some "str" then return ("str-eq",x,y)
+  if cmp.op matches .eq then
+    if let some ty ← placeType x then
+      if ty == "str" then return ("str-eq",x,y)
+      let shape := (← get).calls.comparableSequence?
+      if let some left := shape ty then
+        let some right := (← placeType y).bind shape
+          | problem (site.token y) "sequence equality expects two integer arrays or slices"
+        let a ← compareSlice site x left
+        let b ← compareSlice site y right
+        let same ← freshWord
+        emit site ["slice.equal",same,a,b]
+        if a != x then emit site ["drop",a]
+        if b != y then emit site ["drop",b]
+        return ("eq",same,"1")
   let (op,l,r) := cmp.operands x y
   if (← get).ambientArithmetic then
     if let some ty ← floatType? x then
@@ -932,6 +951,13 @@ mutual
     return out
 
   private partial def intOperand (e other : Expr) (dest : Option String := none) : Compile String := do
+    -- Keep a direct array field in place when both operands are reads.
+    -- An effectful operand still observes the ordinary evaluation order.
+    if (e matches .field ..) && !mayEdit other then
+      if let some (base, fields) := placePath e then
+        let place ← resolve (".".intercalate (base.text :: fields))
+        if let some (.array ..) := (← placeType place).bind (← get).calls.comparableSequence? then
+          return place
     if decimalOnly e then
       if let some ty := (← dest.mapM floatType?).join then
         return ← value e (some (← freshSlot ty))

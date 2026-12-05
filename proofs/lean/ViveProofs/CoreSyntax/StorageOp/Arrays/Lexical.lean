@@ -22,7 +22,7 @@ private theorem projection (names : NamesOn s ("view.project"::a::b::idx::path))
 theorem lexical_on (names : NamesOn s ws) (fields : FieldsNamed rs) : Meaning rs s ws op → Form ws := by
   form_cases Meaning via Meaning.match_1 on ws as h
   all_goals try exact projection names fields h
-  all_goals simp only [Opening,Length,Read,Write,Fill,Get,Exchange,ArrayLength,SliceGet,SliceLength,SliceOpen,Find,
+  all_goals simp only [Opening,Length,Read,Write,Fill,Get,Exchange,ArrayLength,SliceGet,SliceEqual,SliceLength,SliceOpen,Find,
     Args.one,Args.two,Args.three] at h
   all_goals repeat' rcases h with ⟨_,h⟩
   all_goals expose_names names

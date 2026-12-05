@@ -7,7 +7,7 @@ import Vive.Core.IR.StoredTypes
 namespace Vive.Core.Requirements
 
 inductive Property where
-  | dispose | mobile | sharedElement | key | order | duplicate | forget | cObject
+  | dispose | mobile | sharedElement | key | order | duplicate | forget | cObject | integer
   deriving BEq, DecidableEq, Inhabited, Repr, Hashable
 
 /-- Appending fills vacancies. Overwriting an initialized range also forgets
@@ -26,6 +26,7 @@ def Property.name : Property → String
   | .key => "key"
   | .order => "ord"
   | .cObject => "cObject"
+  | .integer => "integer"
 
 private def keyParams (records : List Record) (ordered : Bool) (ty : Ty) : Option (List String) :=
   ty.collectParams fun
@@ -50,6 +51,9 @@ def Property.parameters (records : List Record) : Property → Ty → Option (Li
   | .key => keyParams records false
   | .order => keyParams records true
   | .cObject => fun t => (ObjectShape.ofType records t).toOption.map (·.parameters)
+  | .integer => Ty.collectParams fun
+    | .var n => some (.done [n])
+    | t => if t.intDomain?.isSome then some (.done []) else none
 
 def Property.refusal (k : Property) (t : Ty) : String :=
   let name := t.spelling
@@ -62,6 +66,7 @@ def Property.refusal (k : Property) (t : Ty) : String :=
   | .sharedElement => s!"'{name}' cannot be shared across workers"
   | .key => s!"'{name}' does not satisfy the key bound"
   | .order => s!"'{name}' does not satisfy the order bound"
+  | .integer => s!"'{name}' is not an integer type"
 
 def Property.check (k : Property) (records : List Record) (t : Ty) : Result Unit :=
   unless (k.parameters records t).isSome do throw (k.refusal t)

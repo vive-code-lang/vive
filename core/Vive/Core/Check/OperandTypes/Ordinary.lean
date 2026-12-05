@@ -169,7 +169,8 @@ theorem Matched.ordinary (m : Matched d g) (tickets : RootNames d g) (origin : d
       | repeat' first | assumption | constructor
   all_goals operandsOf m lookup origin
   all_goals apply operands
-  all_goals try simp_all [Typing.Shape,Typing.Object,Typing.Host,Typing.Scalar,Ty.isExclusiveView,Ty.isBorrowed]
+  all_goals try simp_all [Typing.Shape,Typing.Object,Typing.Host,Typing.Scalar,Ty.isExclusiveView,Ty.isBorrowed,
+    show (Ty.slice .word).isIntegerSlice = true from rfl]
   all_goals repeat' first | assumption | rfl | constructor
   all_goals first
     | exact ObjectShape.selected lookup (by assumption)

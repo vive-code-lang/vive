@@ -254,6 +254,19 @@ Choose an explicit list when adding a field must leave a wire format
 unchanged. The [package client](../core/tests/integration/packages/record-client.vive)
 exercises both choices.
 
+To compare records, define a function at module scope.
+
+```vive
+instantiate EqualFields(same_cursor, Cursor, Cursor)
+```
+
+Call `same_cursor(&a, &b)?` to compare each field until the first
+difference. Replace the final `Cursor` with `[start, count]` to ignore
+the other fields. Each selected field must support `!=`.
+Integer arrays and slices compare by length and contents. Comparing
+two inline array fields borrows their storage and skips record padding.
+See the [signed samples and byte flags](../core/tests/integration/packages/record-client.vive).
+
 For a variant field in an indexed row, the same library can generate
 a getter for a single-payload alternative. See [borrowing from an
 opaque buffer](../core/design/packages.md#borrow-a-variant-payload-from-an-opaque-buffer).

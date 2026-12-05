@@ -49,6 +49,7 @@ def Typing.Duty.property : Typing.Duty → Requirements.Property
   | .key => .key
   | .order => .order
   | .object => .cObject
+  | .integer => .integer
   | .mobile => .mobile
   | .share => .sharedElement
 
@@ -99,7 +100,7 @@ private theorem implemented (k : Duty) (kind : k ≠ .object) (rs) : Implements 
   all_goals rw [view_eq]
   all_goals simp only [Duty.children,Ty.dropStep,ThreadAccess.step,findDecl?_eq,h,bind,when_,visible_if]
   all_goals simp [when_,visible_if,some_if,Record.isScoped,h,and_assoc]
-  all_goals simp [visible]
+  all_goals simp [visible,Ty.intDomain?]
   case dispose.named.some r => cases r.isResource <;> cases r.hostBinding <;> rfl
   all_goals split <;> simp_all
 

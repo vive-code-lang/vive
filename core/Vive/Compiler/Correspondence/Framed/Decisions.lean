@@ -22,6 +22,11 @@ def Input.wordInput (x : Input) : Read String :=
   x.readAs none (some "word") >>= boolWord x.term.site
 
 def Input.number (x : Input) (other : Expr) (dst : Option String) : Read String := do
+  if (x.term matches .field ..) && !mayWrite other then
+    if let some fields := components x.term then
+      let place ← name (".".intercalate fields)
+      if let some (.array ..) := (← typeOf place).bind (← read).calls.comparableSequence? then
+        return place
   if decimals x.term then
     if let some ty := (← dst.mapM floatPlace?).join then return ← x.eval (some (← temporary ty))
     if (← typeFor other) == "f32" then return ← x.eval (some (← temporary "f32"))

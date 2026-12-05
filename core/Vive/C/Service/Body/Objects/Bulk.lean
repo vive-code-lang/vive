@@ -83,17 +83,18 @@ private def valid (test : Nat → Option Bool) : Nat → Option Bool
   | n+1 => do
     if (← test n) then valid test n else return false
 
-def wordEqual (ts : Types) (w : World) (l r : Location) : Outcome := do
+def sliceEqual (ts : Types) (w : World) (l r : Location) (width : Nat) : Outcome := do
   let a ← load ts w l
   let b ← load ts w r
   let n ← numeric ts a "len"
   if n != (← numeric ts b "len") then return ← answer w false
-  let x ← fieldPointer ts a .u64 true
-  let y ← fieldPointer ts b .u64 true
+  if n == 0 then return ← answer w true
+  let x ← fieldPointer ts a .u8 true
+  let y ← fieldPointer ts b .u8 true
   let same ← valid (fun i => do
     let x ← load ts w (← x.index ts i)
     let y ← load ts w (← y.index ts i)
-    return x == y) n
+    return x == y) (n * width)
   answer w same
 
 private def marks (ts : Types) (w : World) (used : Location) (start count : Nat) (present : Bool) :=

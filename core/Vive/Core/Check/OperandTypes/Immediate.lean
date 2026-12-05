@@ -11,6 +11,7 @@ open Requirements (Valid)
 
 def Immediate (g : Env) : Op → Prop
   | .scalar i (.copy _) | .scalar i (.project ..) | .object (.fill _ i _) => Valid g.records .copy (g.ty i)
+  | .equalViews _ a _ => (g.ty a).isByteView ∨ (g.ty a).isIntegerSlice
   | .hash _ a | .equal a _ | .compareKeys _ a _ => Valid g.records .key (g.ty a)
   | .hashRef _ a | .relateRefs .equal _ a _ => Valid g.records .key (g.ty a).referent
   | .relateRefs .compare _ a _ => Valid g.records .order (g.ty a).referent
@@ -26,12 +27,22 @@ def delayed : Op → Bool
   | .call .. | .clear _ | .drop _ => true
   | _ => false
 
+private theorem compared (yes : Immediate g (.equalViews dst a b))
+    (req : k ∈ usedBy g (.equalViews dst a b)) : Valid g.records k.1 k.2 := by
+  simp only [usedBy] at req
+  split at req <;> try contradiction
+  rename_i t hit
+  cases List.mem_singleton.mp req
+  simp only [Immediate,hit,Ty.isByteView,Ty.isIntegerSlice] at yes
+  cases t <;> first | rfl | simp [Ty.intDomain?] at yes
+
 theorem Immediate.used (yes : Immediate g op) (local_ : delayed op = false) (req : k ∈ usedBy g op) :
     Valid g.records k.1 k.2 := by
   unfold usedBy at req
   split at req <;> try contradiction
   all_goals first
     | (cases List.mem_singleton.mp req; exact yes)
+    | exact compared yes req
     | (obtain ⟨t,ty,accepted⟩ := yes
        simp only [ty,List.mem_cons,List.not_mem_nil,or_false] at req
        first | (cases req; exact accepted) | (rcases req with rfl | rfl <;> first | exact accepted.1 | exact accepted.2))

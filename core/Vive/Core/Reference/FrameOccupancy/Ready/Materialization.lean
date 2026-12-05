@@ -27,15 +27,6 @@ private theorem materialized {xs : Subarray Value} {step : β → Value → Resu
     exact ok _ (Array.getElem_mem _))
   exact ⟨t,ran,Array.toList_inj.mp (by simpa [empty_] using eq)⟩
 
-theorem wordSliceValues_exact {cells : Subarray Value} (read : readSlice slots i = .ok cells)
-    (typed : ∀ v ∈ cells.array, Shaped rs .word v) :
-    ∃ values, wordSliceValues slots i = .ok values ∧ values.map Value.word = IndexedBuffer.materialize cells := by
-  simp only [wordSliceValues,read,bind,Except.bind]
-  apply materialized (project := fun xs : Array UInt64 => xs.map Value.word) rfl
-  intro v h xs
-  cases typed v h with
-  | word => exact ⟨_,rfl,by simp⟩
-
 inductive OctetSource : Value → Subarray Value → Prop where
   | buffer : OctetSource (.buffer cap values) values.toSubarray
   | shared : OctetSource (.reference (.buffer cap values)) values.toSubarray

@@ -56,6 +56,10 @@ private theorem bulk {ctx : Context} {q : CheckedProc} {op : Op}
   simp only [copies,buf,bind,Option.bind,pure,Option.getD_some]
   exact List.mem_map_of_mem has
 
+private theorem equalSlice {ctx : Context} {q : CheckedProc} (src : q.decl.slots[i]!.ty = .slice t) :
+    Emits ctx q pc (.step (.equalViews dst i j) yes no) (.integer,t) :=
+  ⟨_,_,rfl,Site.equalUse src,rfl⟩
+
 theorem emits {ctx : Context} {q : CheckedProc} (use_ : d ∈ Typing.usedBy (Typing.env ctx.program q.decl plan) op) :
     (∃ n ts args windows, op = .call n ts args windows) ∨ Emits ctx q pc (.step op yes no) d := by
   unfold Typing.usedBy at use_
@@ -68,6 +72,7 @@ theorem emits {ctx : Context} {q : CheckedProc} (use_ : d ∈ Typing.usedBy (Typ
   all_goals right
   all_goals simp only [List.mem_cons,List.not_mem_nil,or_false] at use_
   all_goals first | subst d | rcases use_ with rfl | rfl
+  all_goals try exact equalSlice buf
   all_goals apply bulk (buf := buf) (read_ := rfl) rfl <;> simp [Duty.property]
 
 theorem Property.parameter (k : Property) (rs : List Record) (x : String) :

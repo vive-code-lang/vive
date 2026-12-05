@@ -35,6 +35,9 @@ private theorem read_type {g : Env} (m : ReadMap) (typed : m.Typed g.slots) (i) 
 theorem remapped (m : ReadMap) (typed : m.Typed g.slots) (plain : keyOperand? (.step op y no) = none) :
     usedBy g (m.operation op) = usedBy g op := by
   cases op <;> first | contradiction | rfl | skip
+  case equalViews dst a b =>
+    change usedBy g (.equalViews dst (m.slot a) (m.slot b)) = _
+    simp only [usedBy,read_type m typed]
   all_goals rename_i inner; cases inner <;> try rfl
   rename_i dst elem count
   change [(Duty.copy,g.ty (m.slot elem))] = [(.copy,g.ty elem)]

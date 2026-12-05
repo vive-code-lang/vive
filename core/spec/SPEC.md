@@ -1288,7 +1288,7 @@ storage-array-op = ( "view.open" | "slice.open" ), place, place, storage-word, s
                    place, place
                  | ( "view.read" | "array.get" | "slice.get" ), place, place, storage-word
                  | ( "view.write" | "array.exchange" | "slice.exchange" ), place, storage-word, place
-                 | ( "slice.find_byte" | "slice.rfind_byte" | "slice.eq_words" ), place, place, place
+                 | ( "slice.find_byte" | "slice.rfind_byte" | "slice.equal" | "slice.eq_words" ), place, place, place
                  | "slice.swap", place, storage-word, storage-word
                  | "slice.reverse", place ;
 storage-buffer-op = ( "buffer.init" | "buffer.reserve" | "buffer.shrink_to" ), place, storage-word
@@ -1400,7 +1400,9 @@ On success the length, capacity and backing stay the same. Each destination elem
 <a id="shared-word-slice-equality"></a>
 #### Comparing two shared word slices
 
-`slice.eq_words out left right` reads two `slice<word>` descriptors and writes one word to a vacant output. It returns 1 if their lengths and every corresponding word agree, otherwise 0. Two empty slices compare equal. The views may overlap or refer to the same buffer. The operation preserves both input loans, their backing storage and allocator state. Subsequent mutation of either borrowed owner still requires its loan to end. The native renderer compares only initialized words and skips the memory read for an empty comparison. [Nested shared and independent views](../bench/utf8-mutate/word_equal.vive)
+`slice.equal out left right` accepts two `slice<T>` operands of the same integer type, including signed and bounded integers. For a generic element, the procedure infers `integer(T)` and passes that requirement to its callers. The operation writes 1 to the word destination if the lengths and all corresponding elements agree, otherwise 0. Empty slices compare equal. The inputs may overlap. The operation preserves both loans, their storage and allocator state. Editing the lender still requires ending its loans. `slice.eq_words` requires `T = word` and uses the same operation.
+
+Each admitted integer has a unique representation. Native equality compares exactly the initialized elements and skips the memory read for empty or unequal lengths. This rule excludes floating-point values, pointers and record padding. [Overlapping slices](../bench/utf8-mutate/word_equal.vive) · [Typed fields](../tests/integration/packages/record-client.vive)
 
 `bytes.equal out left right` compares the lengths and contents of two byte views and writes 1 for equal or 0 for unequal. Each operand may be read-only, mutable or a quoted byte literal. Empty views compare equal. Overlapping views are valid. The operation preserves the input descriptors and backing bytes.
 

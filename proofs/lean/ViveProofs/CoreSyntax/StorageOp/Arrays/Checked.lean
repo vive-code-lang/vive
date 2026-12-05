@@ -21,7 +21,8 @@ theorem checked_iff (h : Active arrayOps key) :
   inline_cases Meaning via Meaning.match_1 with h on key
   all_goals try simp only [←open_iff (p := p),←project_iff (p := p),←length_iff (p := p),
     ←read_iff (p := p),←write_iff (p := p),←fill_iff (p := p),←get_iff (p := p),←exchange_iff (p := p),
-    ←array_length_iff (p := p),←slice_open_iff (p := p),←slice_length_iff (p := p),←slice_get_iff (p := p)]
+    ←array_length_iff (p := p),←slice_open_iff (p := p),←slice_length_iff (p := p),←slice_get_iff (p := p),
+    ←slice_equal_iff (p := p)]
   all_goals try rfl
   all_goals simp only [Find,Args.three,bind_iff,typed_iff,pure,Except.pure,Except.ok.injEq,exists_and_left]
   all_goals rfl

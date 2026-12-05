@@ -2433,6 +2433,15 @@ with `slice.open` and takes the call's refusal branch if any range
 is invalid. The slices share the parent's storage and cannot escape
 the call.
 
+In a framed expression, `==` and `!=` compare fixed arrays and slices
+by their lengths and corresponding elements. The element types MUST
+agree and be integer types. For a type parameter, the comparison infers
+an integer requirement checked at each specialization. A fixed array or a shared reference to it
+lends its full extent. An existing slice keeps its current interval.
+The comparison ends only the loans it opened. A fresh destination of
+`slice.open` infers the element type from its parent.
+[Core slice equality](../../core/spec/SPEC.md#vc-007)
+
 For an addressed record in an array, buffer or slice, a logical call like
 `scan(rows[i].samples, rows[i].samples[first,count])?` borrows the inline
 array field directly. Each index is evaluated once per argument. Shared
