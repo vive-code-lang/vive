@@ -33,7 +33,7 @@ def main():
                  ('mark_sheet', [1], 10), ('mark_sheet', [2], None),
                  ('resident_fields', [0, 9], 3), ('resident_fields', [0, 0], 2), ('resident_fields', [1, 7], 0),
                  ('selected', [1], 28), ('selected', [2], None),
-                 ('advance', [8], 9), ('advance', [7], 24), ('reuse_tag', [3], 17),
+                 ('advance', [8], 9), ('advance', [7], 24), ('reuse_tag', [3], 28),
                  ('nested', [1], 17), ('nested', [2], 7),
                  ('scale_rows', [117, 3], 239), ('scale_rows', [299, 3], 199),
                  ('update', [41, 1], 42), ('update', [2**64-1, 1], 2**64-1)]

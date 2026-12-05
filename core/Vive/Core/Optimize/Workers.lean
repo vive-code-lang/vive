@@ -11,13 +11,14 @@ namespace Vive.Core.Optimizer.Workers
 structure Frame extends Procedure where
   banked : Bool
   valueInputs : List Nat
-  recordFields : List RecordFields.Plan
+  recordFields : RecordFields.Mapping
   direct : List Nat
   finiteRow : Option FiniteFma.Row
   finiteCaller : Option FiniteFma.Caller
 
 def frames (graph : Checked) (procedures : List Procedure) (inputs : InputPlan)
     (banked : String → Bool) (faulty : List String) (finiteInputs : Bool) : List Frame :=
+  let products := RecordFields.products graph
   let direct := CallBounds.directCalls <| procedures.filterMap fun w =>
     if banked w.proc.decl.name then none else some w.toWorker
   let finite := Loops.Worker.finite graph procedures inputs finiteInputs fun name => procedures.any fun w =>
@@ -25,7 +26,7 @@ def frames (graph : Checked) (procedures : List Procedure) (inputs : InputPlan)
   procedures.map fun w =>
     let name := w.proc.decl.name
     {toProcedure := w, banked := banked name, valueInputs := inputs.getD name [], direct := direct.getD name [],
-     recordFields := if Parallel.hasGate w.proc || banked name then [] else RecordFields.plans graph w.proc w.lowCandidates,
+     recordFields := if Parallel.hasGate w.proc || banked name then {} else RecordFields.plans graph products w.proc w.lowCandidates,
      finiteCaller := finite.callers.find? (·.name == name), finiteRow := finite.rows.find? (·.name == name)}
 
 /-- A cloned instruction may reuse this direct entry only for the same

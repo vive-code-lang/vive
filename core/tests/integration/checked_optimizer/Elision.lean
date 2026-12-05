@@ -284,7 +284,15 @@ private def specializedCall : IO Unit := do
   let direct := fun p => (CallBounds.directCalls (CallBounds.plan p)).getD "run" []
   check (!(direct g).isEmpty && (direct linked).isEmpty) "trusted an absent body to preserve capacity"
 
+private def independentEdits : IO Unit := do
+  let g ← Vive.Compiler.load "tests/integration/objects/storage.vive"
+  let plan ← IO.ofExcept (Native.Lowering.prepare g "reuse_tag" "" false)
+  let some w := plan.workerFrames.find? (·.proc.decl.name == "recycle") | throw (IO.userError "missing editor")
+  check (!w.recordFields.contains 0 && w.recordFields.contains 1)
+    "reusing one product's local after pack must leave the other product in place"
+
 def main : IO Unit := do
+  independentEdits
   reentry
   fixedStride
   loopCall

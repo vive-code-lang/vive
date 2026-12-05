@@ -148,17 +148,20 @@ fn advance(expected) -> result
   return count + word(cursor.hits)
 
 # After packing, tag can hold a value independent of pair.tag.
-private fn recycle(edit pair:Pair, delta:word) -> spare:word
+private fn recycle(edit pair total:Pair, delta:word) -> spare:word
   unpack pair tag payload
-  tag +%= delta
+  with edit total as seen rest
+    seen +%= tag
+    tag +%= delta
   pack pair tag payload
   tag = delta +% 1
   return tag
 
 fn reuse_tag(x:word) -> result:word
-  p = Pair(10,4)
-  part = recycle(edit p, x)?
-  return part + p.tag
+  p = Pair(10, 4)
+  q = Pair(1, 5)
+  part = recycle(edit p q, x)?
+  return part + p.tag + q.tag
 
 private fn set_item(edit sheet:Sheet, edit state:word, i:word)
   sheet.grids[0].row[1].payload = 23

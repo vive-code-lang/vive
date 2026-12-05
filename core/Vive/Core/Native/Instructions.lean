@@ -441,7 +441,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let assign := r dst ++ " = " ++ child ++ ";"
     return if fittedWindow then success assign else guarded ("!(" ++ outside ++ ")") assign
   | .pack dst fields =>
-    if e.recordFields.any (·.root == dst) then return go yes
+    if e.recordFields.contains dst then return go yes
     if let some init := Object.zero? e pc dst yes then return init
     let array := (← e.typeAt dst) matches .array ..
     let assigns ← fields.zipIdx.mapM fun (i,f) => do
@@ -449,7 +449,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       return e.layout.transfer (← e.typeAt i) (r dst ++ member) (r i)
     return success (if assigns.isEmpty then r dst ++ ".unused = 0;" else String.intercalate " " assigns)
   | .unpack src fields =>
-    if e.recordFields.any (·.root == src) then return go yes
+    if e.recordFields.contains src then return go yes
     let array := (← e.typeAt src) matches .array ..
     let assigns ← fields.zipIdx.mapM fun (i,f) => do
       let member := if array then s!".data[{f}]" else s!".f{f}"

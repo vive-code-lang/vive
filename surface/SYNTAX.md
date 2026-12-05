@@ -359,7 +359,9 @@ private fn visit(edit cursor:Cursor, query:ref<Pair>)
 The second call reads the updated pair while editing a separate field.
 Both exits restore the cursor, including edits made before a refusal.
 When the field slots belong only to the open record, the native worker
-can lend their storage directly.
+can lend their storage directly. It decides separately for each input.
+In `recycle` in the same example, `tag` holds a new value after
+`pack pair`. It keeps its own storage while `total` is edited in place.
 
 An editable record can keep its arrays inline and lend them to existing
 view-taking procedures. In [this example](../core/tests/integration/object_views/access.vive),

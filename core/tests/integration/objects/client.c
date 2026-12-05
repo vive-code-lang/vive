@@ -73,7 +73,7 @@ int main(void) {
     assert(!vive_selected(2, &value) && value == 28);
     assert(vive_nested(1, &value) && value == 17);
     assert(vive_nested(2, &value) && value == 7);
-    assert(vive_reuse_tag(3, &value) && value == 17);
+    assert(vive_reuse_tag(3, &value) && value == 28);
     assert(vive_advance(8, &value) && value == 9);
     assert(vive_advance(7, &value) && value == 24);
     assert(vive_replace_twice(7, &value) && value == 21787);

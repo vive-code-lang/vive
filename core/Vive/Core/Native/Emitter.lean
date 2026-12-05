@@ -21,9 +21,9 @@ structure Emitter extends Optimizer.Workers.Frame, Module where
       both kinds of projections once, in parent-before-child slot order. -/
   fieldHomes : Std.HashMap Nat (Nat × List Nat) := Id.run do
     let mut homes : Std.HashMap Nat (Nat × List Nat) := {}
-    for plan in recordFields do
-      for (slot,j) in plan.fields.zipIdx do
-        homes := homes.insert slot (plan.root,[j])
+    for (root,fields) in recordFields do
+      for (slot,j) in fields.zipIdx do
+        homes := homes.insert slot (root,[j])
     unless proc.decl.locals.any (·.placeHome.isSome) do return homes
     for (s,i) in proc.decl.locals.zipIdx argumentCount do
       if let some (parent,field) := s.placeHome then
@@ -36,9 +36,8 @@ structure Emitter extends Optimizer.Workers.Frame, Module where
     if fieldHomes.isEmpty then return []
     let mut roots : Std.HashSet Nat := {}
     for (_,(root,_)) in fieldHomes do roots := roots.insert root
-    for plan in recordFields do roots := roots.erase plan.root
     return proc.decl.args.zipIdx.filterMap fun (s,i) =>
-      if !s.live && roots.contains i then some i else none
+      if !s.live && roots.contains i && !recordFields.contains i then some i else none
   /-- A capture names the same immutable descriptor as its incoming argument. -/
   sharedInputs : List (Nat × Nat) := proc.decl.locals.zipIdx.filterMap fun (s,j) =>
     match s.byteSource with

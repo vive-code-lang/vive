@@ -3,60 +3,71 @@ import Vive.Core.Optimize.RecordFields.Transfer
 
 namespace Vive.Core.RecordFields
 
-/-- Only pack/unpack may touch the root. While it is occupied, no
-    instruction can reuse its proposed subobjects as unrelated locals.
-    Checked occupancy already accounts for joins and backedges. -/
-private def usesAgree (p : CheckedProc) (plan : Plan) (locals : Std.HashSet Nat) : Bool := Id.run do
-  let mut closes := false
+/-- Each selected nominal root owns an ordered list of disjoint locals. -/
+abbrev Mapping := Std.HashMap Nat (List Nat)
+
+def products (program : Checked) : Thunk (Std.HashSet String) := Thunk.mk fun _ =>
+  program.records.foldl (fun names r =>
+    if r.cases.isEmpty && !r.isResource && !r.isHostOwned && r.anchor.isNone && r.pairedFields.isNone then
+      names.insert r.name else names) {}
+
+/-- Visit each operand once for all open records. A root is touched only
+    by its matching unpack and pack. A local may use its home only while
+    the root is vacant, including at control-flow joins and backedges. -/
+private def checkUses (p : CheckedProc) (candidates : Mapping) (owner : Array (Option Nat)) : Mapping := Id.run do
+  let mut keep := candidates
+  let mut closed : Std.HashSet Nat := {}
   for h : pc in [:p.code.size] do
     let .step op .. := p.code[pc] | continue
     match op with
-    | .unpack src fields =>
-      if src == plan.root then
-        unless fields == plan.fields do return false
+    | .unpack i fields | .pack i fields =>
+      if candidates[i]? == some fields then
+        if op matches .pack .. then closed := closed.insert i
         continue
-    | .pack dst fields =>
-      if dst == plan.root then
-        unless fields == plan.fields do return false
-        closes := true
-        continue
+    | .bank _ | .protocol _ | .choice | .joinStart => return {}
     | _ => pure ()
-    unless SlotUse.disjoint plan.root op do return false
-    if p.occupiedAt pc plan.root then
-      let touched := op.foldOperands false (fun hit _ i => hit || locals.contains i)
-        (fun hit a => hit || match a with | .reg i => locals.contains i | .lit _ => false)
-      if touched then return false
-  return closes
+    let touch (plans : Mapping) (i : Nat) :=
+      match owner[i]! with
+      | some root => if i == root || p.occupiedAt pc root then plans.erase root else plans
+      | none => plans
+    keep := op.foldOperands keep (fun plans _ => touch plans)
+      (fun plans arg => match arg with | .reg i => touch plans i | .lit _ => plans)
+    if keep.isEmpty then return {}
+  return keep.filter fun i _ => closed.contains i
 
-/-- An unpacked product is vacant until its fields return. When both
-    exits restore those fields, their local loans can use the caller's
-    subobjects for the whole interval. -/
-def select (program : Checked) (p : CheckedProc) (lowWords : List Nat) : Option Plan := do
-  guard (p.occupancy.size == p.code.size && p.decl.args.any fun s => s.live && (s.ty matches .named ..))
+/-- Independently select the products whose locals can use the caller's
+    storage. A partition or unforwardable edit does not hide other inputs. -/
+private def retained (types : Thunk (Std.HashSet String)) (p : CheckedProc) (lowWords : List Nat) : Mapping := Id.run do
+  if p.occupancy.size != p.code.size || !p.decl.args.any (fun s => s.live && (s.ty matches .named ..)) then return {}
   let start := p.decl.args.length
-  let (root,fields) ← p.code.findSome? fun instr => match instr with
-    | .step (.unpack i fields) .. => if i < start then some (i,fields) else none
-    | _ => none
-  let input := p.decl.args[root]!
-  let .named name _ := input.ty | none
-  guard (input.live && p.decl.liveOnExit true input && p.decl.liveOnExit false input)
-  let record ← program.records.find? (·.name == name)
-  guard (record.cases.isEmpty && !record.isResource && !record.isHostOwned &&
-    record.anchor.isNone && record.pairedFields.isNone && !OutputCommit.carriesLoan input)
-  let mut locals := Std.HashSet.ofList fields
-  guard (!fields.isEmpty && locals.size == fields.length &&
-    fields.all (start ≤ ·) && !lowWords.any locals.contains)
-  -- A loan of another input is independent. A returned loan might
-  -- expose storage beyond the closing pack.
-  guard (!p.decl.args.any fun s => s.roots.contains input.name || (!s.live && OutputCommit.carriesLoan s))
+  let mut opened : Mapping := {}
+  for ins in p.code do
+    if let .step (.unpack i fields) .. := ins then
+      if i < start && !fields.isEmpty then opened := opened.insert i fields
+  if opened.isEmpty then return {}
+  -- Returned loans can expose field storage after the closing pack.
+  if p.decl.args.any (fun s => !s.live && OutputCommit.carriesLoan s) then return {}
+  let loans := Std.HashSet.ofList (p.decl.args.flatMap Slot.roots)
+  let yes := Std.HashSet.ofList p.decl.yes
+  let no := Std.HashSet.ofList p.decl.no
+  let low := Std.HashSet.ofList lowWords
+  let slots := p.decl.slots.toArray
+  let mut candidates : Mapping := {}
+  let mut owner : Array (Option Nat) := Array.replicate slots.size none
+  for (input,root) in p.decl.args.zipIdx do
+    let some fields := opened[root]? | continue
+    let .named name _ := input.ty | continue
+    unless input.live && yes.contains input.name && no.contains input.name &&
+      !loans.contains input.name && !OutputCommit.carriesLoan input && types.get.contains name do continue
+    unless fields.all (fun i => start ≤ i && !low.contains i && owner[i]!.isNone &&
+      slots[i]!.placeHome.isNone && slots[i]!.byteSource.isNone && !OutputCommit.carriesLoan slots[i]!) do continue
+    candidates := candidates.insert root fields
+    owner := owner.set! root (some root)
+    for i in fields do owner := owner.set! i (some root)
+  if candidates.isEmpty then return {}
   for (s,i) in p.decl.locals.zipIdx start do
-    if locals.contains i then
-      guard (s.placeHome.isNone && s.byteSource.isNone && !OutputCommit.carriesLoan s)
-    else if s.placeHome.any (fun home => locals.contains home.1) then
-      locals := locals.insert i
-  let plan := { root, fields : Plan }
-  guard (usesAgree p plan locals)
-  return plan
+    if let some (parent,_) := s.placeHome then owner := owner.set! i owner[parent]!
+  return checkUses p candidates owner
 
 private def transferable (program : Checked) (ty : Ty) : Bool :=
   if OutputCommit.descriptor ty then true else
@@ -107,8 +118,7 @@ private def result? (program : Checked) (p callee : CheckedProc) (opens : List P
 
 /-- Forward independent, checked input and result fields to the wrapper's
     single ordinary call. Each field occupies its own caller subobject. -/
-def plans (program : Checked) (p : CheckedProc) (lowWords : List Nat) : List Plan := Id.run do
-  if let some plan := select program p lowWords then return [plan]
+private def forwarded (program : Checked) (p : CheckedProc) (lowWords : List Nat) : List Plan := Id.run do
   let mut opens := []
   for pc in [:p.code.size] do
     match p.code[pc]! with
@@ -125,5 +135,11 @@ def plans (program : Checked) (p : CheckedProc) (lowWords : List Nat) : List Pla
       return inputs ++ results
     | _ => return []
   return []
+
+def plans (program : Checked) (types : Thunk (Std.HashSet String))
+    (p : CheckedProc) (lowWords : List Nat) : Mapping :=
+  let homes := retained types p lowWords
+  if !homes.isEmpty then homes else
+    (forwarded program p lowWords).foldl (fun m plan => m.insert plan.root plan.fields) {}
 
 end Vive.Core.RecordFields
