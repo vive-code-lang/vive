@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "8330ad4a680af8b4ea1ede1d48c98ab3f852a09a",
+  "reviewed_commit": "4953c41e3d52f94369a1325426a8291e4af23048",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed native entry checks for overlapping loans. Each fixed-size input or result retains its known width in a mixed call. Lifetime, refusal and ABI rules are unchanged."
+  "review_reason": "Reviewed lexical input expansion in composed signatures and both call outcomes. The Core interface still receives individual checked places."
 }

@@ -4,6 +4,18 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 399 / contract 412 — compose named inputs
+
+A [Surface signature](../../surface/spec/SPEC.md#s-frame-001) can
+include earlier input groups. For example, `signature Weighted(..Sample,
+weight:word)` adds one input to `Sample`. It can declare its own results
+and refusal outputs. A group used as an input must contain only inputs.
+
+The [Core interface](../../core/spec/SPEC.md#vc-012) sees the expanded
+names, types, modes and exits. Existing callers, native signatures and
+stored values stay the same. The [example](../../core/tests/integration/source_forms/logical_calls.py)
+composes two mutable banks and exercises both outcomes.
+
 ## Draft 398 / contract 411 — borrow typed ranges and visit packed rows
 
 In an indented [Surface procedure](../../surface/spec/SPEC.md#s-frame-001),
@@ -7160,3 +7172,5 @@ Interface review at `6a324c80ff35c81dba7fce751b3bebd482971719`: Reviewed integer
 Interface review at `0b80915c127d79ccdb5d82a4e3e0bd2542534bcd`: Reviewed admission and lowering for named and projected loans, release on either exit, the shared row traversal and C++ export names.
 
 Interface review at `8330ad4a680af8b4ea1ede1d48c98ab3f852a09a`: Reviewed native entry checks for overlapping loans. Each fixed-size input or result retains its known width in a mixed call. Lifetime, refusal and ABI rules are unchanged.
+
+Interface review at `4953c41e3d52f94369a1325426a8291e4af23048`: Reviewed lexical input expansion in composed signatures and both call outcomes. The Core interface still receives individual checked places.
