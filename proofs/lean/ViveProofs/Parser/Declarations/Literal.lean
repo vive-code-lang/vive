@@ -38,7 +38,13 @@ private theorem fields_not_scalar (xs : List Token) (h : scalarExpr e = false) :
 private theorem reference_not_scalar (h : Reference child s e t) : scalarExpr e = false := by
   cases h with
   | call => rfl
-  | fields => exact fields_not_scalar _ rfl
+  | fields =>
+    apply fields_not_scalar
+    unfold Cursor.placeExpr
+    split
+    · rfl
+    · rw [← List.foldl_map]
+      exact fields_not_scalar _ rfl
 
 private theorem question_stop (h : Steps Question a s e t) (lit : scalarExpr e) :
     a = e ∧ s = t ∧ (token s).text ≠ "?" := by

@@ -30,10 +30,15 @@ def recording (name : Token) (s : Cursor) :=
 
 theorem recording_span (name : Token) (s : Cursor) : Span s (recording name s) := ⟨rfl, Nat.le_refl _⟩
 
+/-- Reading a qualified spelling preserves the lexical root at its
+    first token, including a scoped alias to an existing field. -/
+theorem Span.placeExpr (h : Span s t) (n : Token) : t.placeExpr n = s.placeExpr n :=
+  congrArg (·.placeExpr n) h.same
+
 inductive Reference (child : ExprRule) (s : Cursor) : Expr → Cursor → Prop
   | fields (root : Named s (token s).text) (links : Fields (advance s) xs t)
       (end_ : (token t).text ≠ "(") :
-      Reference child s (xs.foldl Expr.field (.name (token s))) t
+      Reference child s (xs.foldl Expr.field (s.placeExpr (token s))) t
   | call (root : Named s (token s).text) (links : Fields (advance s) xs u)
       (open_ : (token u).text = "(")
       (values : Arguments child (recording (callName (token s) xs.toArray) (advance u)) args t) :
@@ -198,7 +203,7 @@ private theorem implementation {word : String} (name : word ∉ headWords) (digi
         let fn := callName root xs
         recordCall fn
         return .call fn (← parseArguments mode)
-      return xs.foldl Expr.field (.name root)) := by
+      return xs.foldl Expr.field ((← get).placeExpr root)) := by
   rw [primary] <;> try solve | intro h; subst word; simp [headWords] at name
   unfold field parseArguments arg
   simp only [Token.isDecimal, digit, plain, Bool.false_and, Bool.false_eq_true, ↓reduceIte, bind_assoc, ite_bind,
@@ -215,20 +220,21 @@ theorem primary_reference_iff {word : String} (value : s.logicalFrame = false) (
     simp [Reads, ordinary (s := advance s) value]
   have fields (names t) := fields_iff (xs := names) (t := t) (s := advance s) value
   rw [implementation ordinaryName digit (by rfl)]
-  simp only [reads_bind, reads_identifier, reads_pure, reads_record, reads_ite, pure_bind,
+  simp only [reads_bind, reads_identifier, reads_pure, reads_get, reads_record, reads_ite, pure_bind,
     and_assoc, exists_and_left, exists_eq_left', app, fields, arguments_iff]
   simp [and_assoc, exists_and_left]
 
   constructor
   · rintro ⟨root, xs, u, links, ⟨stop, rfl, rfl⟩ | ⟨start, args, values, rfl⟩⟩
-    · simpa using Reference.fields (child := ReadExpr) root links stop
+    · rw [(Span.advance.trans links.span).placeExpr]
+      simpa using Reference.fields (child := ReadExpr) root links stop
     · have h : Arguments ReadExpr (recording (callName (token s) xs.toList.toArray) (advance u)) args t := by
         simpa using values
       simpa using Reference.call root links start h
   · intro h
     cases h with
     | @fields names out root links stop =>
-      exact ⟨root, names.toArray, _, by simpa using links, .inl ⟨stop, by simp, rfl⟩⟩
+      exact ⟨root, names.toArray, _, by simpa using links, .inl ⟨stop, by simp [(Span.advance.trans links.span).placeExpr], rfl⟩⟩
     | @call names u args t root links start values =>
       exact ⟨root, names.toArray, _, by simpa using links, .inr ⟨start, _, values, rfl⟩⟩
 
@@ -245,7 +251,7 @@ inductive Member (xs : Array Token) (s : Cursor) : ForInStep (Array Token) → C
 
 inductive Qualified (mode : Bool) (child : ExprRule) (s : Cursor) : Expr → Cursor → Prop
   | fields (root : Component s n u) (rest : Steps Member #[] u xs t) (end_ : (token t).text ≠ "(") :
-      Qualified mode child s (xs.foldl Expr.field (.name n)) t
+      Qualified mode child s (xs.foldl Expr.field (s.placeExpr n)) t
   | call (root : Component s n u) (rest : Steps Member #[] u xs v) (open_ : (token v).text = "(")
       (args : Arguments (CallActual mode child) (recording (callName n xs) (advance v)) vals t) :
       Qualified mode child s (.call (callName n xs) vals) t
@@ -289,15 +295,18 @@ theorem qualified_iff {word : String} (ordinaryName : word ∉ headWords)
     Reads (primary (token s) mode word) s e t ↔ Qualified mode ReadExpr s e t := by
   rw [implementation ordinaryName digit plain]
   simp only [reads_bind,reads_identifier,application_iff,loop_iff,Steps.congr member_iff,reads_record,arguments_iff,
-    reads_ite,reads_pure,pure_bind,and_assoc,exists_and_left,exists_eq_left']
+    reads_ite,reads_get,reads_pure,pure_bind,and_assoc,exists_and_left,exists_eq_left']
   simp [and_assoc,exists_and_left]
   constructor
   · rintro ⟨id,_,_,app,_,_,rest,⟨stop,rfl,rfl⟩ | ⟨start,_,vals,rfl⟩⟩
-    · exact .fields ⟨id,app⟩ rest stop
+    · rw [((Span.advance.trans app.span).trans (members_span rest)).placeExpr]
+      exact .fields ⟨id,app⟩ rest stop
     · exact .call ⟨id,app⟩ rest start vals
   · intro h
     cases h with
-    | fields root rest stop => exact ⟨root.1,_,_,root.2,_,_,rest,.inl ⟨stop,rfl,rfl⟩⟩
+    | fields root rest stop =>
+      have same := (Span.advance.trans root.2.span).trans (members_span rest)
+      exact ⟨root.1,_,_,root.2,_,_,rest,.inl ⟨stop,by rw [same.placeExpr],rfl⟩⟩
     | call root rest start vals => exact ⟨root.1,_,_,root.2,_,_,rest,.inr ⟨start,_,vals,rfl⟩⟩
 
 end Applications

@@ -36,7 +36,9 @@ private theorem fields (x : Term ts base) (xs : List Token) : Term ts (xs.foldl 
 theorem reference (f : Children child) : Emits Term (Reference child) := by
   intro _ _ _ h _ ctx
   cases h with
-  | fields root links _ => exact ⟨ctx.step.next links.span,fields (.name (ctx.named root)) _⟩
+  | fields root links _ =>
+    rw [ctx.lexical]
+    exact ⟨ctx.step.next links.span,fields (.name (ctx.named root)) _⟩
   | call _ links _ args =>
     obtain ⟨end_,ok⟩ := actuals f args ((ctx.step.next links.span).step.next (recording_span ..))
     exact ⟨end_,.call ok⟩

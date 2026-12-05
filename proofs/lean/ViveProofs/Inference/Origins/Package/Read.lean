@@ -60,7 +60,7 @@ theorem mixed_item_at (ok : readModuleParts file text (some physical_) .implemen
   | explicit_ => simp [Modules.interfaceOf] at mem
   | paired _ tokens form =>
     obtain ⟨_,_,span,item,_⟩ := form.member (Context.ofMixed tokens) mem
-    have inc : Input _ (start file _) := ⟨rfl,mixed_terminal (Grammar.Lexer.lexMixed_ok_iff.mpr tokens),Declarations.start_plain⟩
+    have inc : Input _ (start file _) := Input.initial (mixed_terminal (Grammar.Lexer.lexMixed_ok_iff.mpr tokens))
     exact ⟨_,_,_,tokens,inc.next span,item⟩
 
 theorem element_at (ok : Read true file physical_ text unit) (mem : d ∈ unit.declarations) : ElementAt .implementation file text d := by

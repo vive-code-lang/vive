@@ -13,14 +13,16 @@ open ViveProofs.Effects.Generation (Relates)
 open ViveProofs.Parser
 
 /-- The cursor reads this token stream. Every name admitted by the
-    current profile has an ordinary lexical spelling. -/
+    ordinary source reader keeps its lexical spelling and token. -/
 structure Input (ts : Array Token) (s : Cursor) : Prop where
   tokens : s.tokens = ts
   mark : Terminal s.tokens
   plain : PlainNames s
+  lexical : ∀ n, s.placeExpr n = .name n
 
 theorem Input.next (h : Input ts s) (move : Span s t) : Input ts t :=
-  ⟨move.tokens.trans h.tokens,move.tokens.symm ▸ h.mark,h.plain.span move⟩
+  ⟨move.tokens.trans h.tokens,move.tokens.symm ▸ h.mark,h.plain.span move,
+    fun n => (move.placeExpr n).trans (h.lexical n)⟩
 
 theorem Input.step (h : Input ts s) : Input ts (ViveProofs.Parser.advance s) := h.next .advance
 
@@ -31,8 +33,11 @@ theorem Input.member {i : Nat} (h : Input ts s) : token s i ∈ ts.toList := by
 theorem Input.named {i : Nat} (h : Input ts s) (name : Named s (token s i).text) : Present ts (token s i) :=
   ⟨h.member,h.plain _ name⟩
 
+theorem Input.initial (mark : Terminal ts) : Input ts (Declarations.start path_ ts) :=
+  ⟨rfl,mark,Declarations.start_plain,by simp [Declarations.start, Cursor.placeExpr]⟩
+
 theorem Input.start (src : Grammar.Lexer.ParserInput path_ text picked ts) : Input ts (Declarations.start path_ ts) := by
-  refine ⟨rfl,?_,Declarations.start_plain⟩
+  apply Input.initial
   rcases src with read | ⟨_,read,_⟩
   · exact lex_terminal (Grammar.Lexer.lex_ok_iff.mpr read)
   · exact mixed_terminal (Grammar.Lexer.lexMixed_ok_iff.mpr read)
