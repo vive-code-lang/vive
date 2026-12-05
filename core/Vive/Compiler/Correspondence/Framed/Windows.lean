@@ -12,16 +12,16 @@ open Surface (Expr)
 inductive Operand where
   | place (name : String)
   | window (root : String) (start count : Bound)
-  | resident (root : String) (index : Expr) (fields : List String)
+  | resident (arg : Expr)
 
 def Operand.source : Operand → CallOperand
   | .place name => .place name
-  | .resident root i path => .resident root i path
+  | .resident i => .resident i
   | .window root a b => .window root a.value b.value
 
 def coordinates : CallOperand → List Expr
   | .place _ => []
-  | .resident _ i _ => [i]
+  | .resident i => [i]
   | .window _ a b => [a, b]
 
 def mayEdit (args : List CallOperand) := (args.flatMap coordinates).any mayWrite
@@ -31,9 +31,9 @@ def schedule : List CallOperand → Bool × List Operand
   | .place n :: xs =>
     let rest := schedule xs
     (rest.1, .place n :: rest.2)
-  | .resident root i path :: xs =>
+  | .resident i :: xs =>
     let rest := schedule xs
-    (mayWrite i || rest.1, .resident root i path :: rest.2)
+    (mayWrite i || rest.1, .resident i :: rest.2)
   | .window n first count :: xs =>
     let rest := schedule xs
     let after := mayWrite count || rest.1

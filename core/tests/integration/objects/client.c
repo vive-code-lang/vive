@@ -12,6 +12,7 @@ extern bool vive_repeat_sample(uint64_t, uint64_t, uint64_t *);
 extern bool vive_last_sample(uint64_t, uint64_t *);
 extern bool vive_resident_fields(uint64_t, uint64_t, uint64_t *);
 extern bool vive_mark_sheet(uint64_t, uint64_t *);
+extern bool vive_exchange_image(uint64_t, uint64_t *);
 extern bool vive_images(uint64_t, uint64_t, uint64_t *);
 extern bool vive_edit_buffer(uint64_t *);
 extern bool vive_edit_entry(uint64_t *);
@@ -62,6 +63,8 @@ int main(void) {
     assert(vive_resident_fields(0, 9, &value) && value == 3);
     assert(vive_resident_fields(0, 0, &value) && value == 2);
     assert(vive_resident_fields(1, 7, &value) && value == 0);
+    assert(vive_exchange_image(0, &value) && value == 97);
+    assert(vive_exchange_image(1, &value) && value == 7);
     assert(vive_mark_sheet(1, &value) && value == 10);
     assert(!vive_mark_sheet(2, &value) && value == 10);
     assert(vive_images(0, 1, &value) && value == 345);

@@ -149,6 +149,12 @@ arguments select fields, repeat the same index name or integer literal.
 The [storage example](../core/tests/integration/objects/storage.vive)
 shows how the caller recovers both edits even when the function refuses.
 
+You can follow an indexed field into another collection. With
+[the standard swap](../core/std/owned-vector.md#exchange-two-live-values),
+`swap(edit books[i].pages[j].image next)?` installs `next` in the
+selected page and gives you its previous image. If either index is
+invalid, both owners stay in place.
+
 To handle refusal immediately, name the whole frame. The receiving
 signature supplies the edit modes, and `..` can supply output names too.
 

@@ -167,7 +167,8 @@ private def selections? (cursor : Cursor) : Option (List Frame.CallOperand × Cu
   return (args, rest)
 
 private def root : Frame.CallOperand → String
-  | .place n | .window n .. | .resident n .. => n
+  | .place n | .window n .. => n
+  | .resident _ => ""
 
 /-- Preserve the parsed expressions of an explicit window. The raw
     operand spellings also serve primitives in physical frames. -/

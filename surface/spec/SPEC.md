@@ -422,10 +422,18 @@ A logical buffer element supports the same field paths through a checked callbac
 
 A call can edit one resident per store. For example, `insert(edit store[i].values, edit store[i].edits, item)?` selects two fields of one resident. `pair(edit a[i].left, edit b[j].right)?` selects a field from each of two stores. Arguments evaluate from left to right. The first selection of each store captures its index. A single selection may compute the index. Repeated selections of that store MUST use the same index name or equal integer literals. The ordinary rules for conflicting accesses still apply.
 
+A path may select several residents, as in `swap(edit books[i].pages[j].image next)?`.
+Vive captures the coordinates from the outside in. Arguments sharing
+`books[i]` select that book once. Disjoint fields of the book and its
+pages may participate in the same call. Each selection must obey the
+rules for editing its container. The callee cannot receive overlapping
+edits to a parent and its child.
+
 In an ordinary whole-frame call inside a logical procedure, a subscript
 with one coordinate selects a resident for an `edit` input. It can name
 a field of that resident. For example, `if try insert(store[i].values,
 store[i].edits, item, count)` binds the output `count` on success.
+A chain of subscripts follows the same selection rules.
 The caller supplies all frame positions, including any names supplied
 by `..`. This form needs a visible logical signature. An invalid
 selection or callee refusal takes the call's refusal edge. Failure

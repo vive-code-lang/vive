@@ -700,39 +700,59 @@ private def Destination.expectedType : Destination → Compile (Option String)
 /-- Each store selects one resident. Capture its index on first use,
     before any later effects. -/
 private structure Resident where
+  parent? : Option Nat
   store : String
   ty : String
   coordinate : Option String
   index : String
   elem : String
-  paths : List (String × List String)
+  paths : List (String × List String) := []
+  deriving Inhabited
+
+/-- Split at each subscript. Fields before the first index belong to the
+    root. Subsequent fields are relative to the selected element. -/
+private partial def Resident.path (arg : Expr) (steps : List (Expr × List String) := []) :
+    Expr × List (Expr × List String) :=
+  match fieldPath arg with
+  | (.index root _ index, fields) => Resident.path root ((index,fields) :: steps)
+  | _ => (arg,steps)
 
 private def Resident.select (previous : Array Resident) (eval : Expr → Compile String)
-    (t : Token) (f : Source.Formal) (root index : Expr) (fields : List String) : Compile (Array Resident) := do
-  let place ← resolvePlace t root
-  let store := String.intercalate "." (place.root :: place.fields)
-  let coord := match index with
-    | .name n => some n.text
-    | .literal _ n => some (toString n)
-    | _ => none
-  let path := (f.name,fields)
-  for h:i in [:previous.size] do
-    let r := previous[i]
-    if r.store != store then continue
-    unless coord.isSome && r.coordinate == coord do
-      problem t "indexed edits of one store must share one named or literal index"
-    return previous.set! i {r with paths := path :: r.paths}
-  let calls := (← get).calls
-  let ty := (← fieldType? root).getD ""
-  let some elem := calls.residentType? ty | problem t "expected editable indexed storage"
+    (t : Token) (c : Callable) (f : Source.Formal) (arg : Expr) : Compile (Array Resident) := do
+  let (base,steps) := Resident.path arg
+  discard <| callInputPlace? t c f arg.site base "edit"
+  let place ← resolvePlace t base
   captureUse place.root .edit
-  let value ← eval index
-  let saved ← freshWord
-  emit index.site ["set",saved,value]
-  return previous.push {store,ty,coordinate := coord,index := saved,elem,paths := [path]}
+  let mut rs := previous
+  let mut parent? := none
+  let mut path := place.root :: place.fields
+  for (index,fields) in steps do
+    let store := String.intercalate "." path
+    let coord := match index with
+      | .name n => some n.text
+      | .literal _ n => some (toString n)
+      | _ => none
+    if let some i := rs.findIdx? (fun r => r.parent? == parent? && r.store == store) then
+      unless coord.isSome && rs[i]!.coordinate == coord do
+        problem t "indexed edits of one store must share one named or literal index"
+      parent? := some i
+    else
+      let ty ← match parent? with
+        | none => pure ((← fieldType? base).getD "")
+        | some i => liftM <| (← get).shapes.project rs[i]!.elem path
+      let some elem := (← get).calls.residentType? ty | problem t "expected editable indexed storage"
+      let value ← eval index
+      let saved ← freshWord
+      emit index.site ["set",saved,value]
+      rs := rs.push {parent?,store,ty,coordinate := coord,index := saved,elem}
+      parent? := some (rs.size - 1)
+    path := fields
+  let some i := parent? | problem t "expected an indexed place"
+  return rs.modify i fun r => {r with paths := (f.name,path) :: r.paths}
 
-/-- Nest checked editors in selection order. Each restores its resident on
-    either exit. Only the innermost call projects fields of the residents. -/
+/-- Build the innermost call first. A leaf supplies its whole resident.
+    An enclosing editor projects its child stores and any sibling fields
+    together, so no worker receives both a parent and part of that parent. -/
 private def Resident.operation (rs : Array Resident) (t : Token) (callee : Callable)
     (actuals : List String) : Compile (List String) := do
   let formals := callee.frame.formals
@@ -740,36 +760,49 @@ private def Resident.operation (rs : Array Resident) (t : Token) (callee : Calla
     problem t "indexed edits require a logical procedure that retains all inputs and adds no outputs on refusal"
   let mut rows := []
   let mut row := "resident"
-  for r in rs do
+  let mut children := Array.replicate rs.size ([] : List (String × String))
+  for r in rs, i in [:rs.size] do
     while formals.any (fun f => f.name == row || f.name == row ++ "_index") do row := row ++ "_"
-    rows := (row,r) :: rows
+    rows := (i,row,r) :: rows
+    if let some parent := r.parent? then
+      children := children.modify parent ((row,r.store) :: ·)
     row := row ++ "_"
-  let projection := fun (f : Source.Formal) => rows.findSome? fun (n,r) =>
+  let leaves := rows.filter fun (i,_,_) => children[i]!.isEmpty
+  let projection := fun (f : Source.Formal) => leaves.findSome? fun (_,n,r) =>
     (r.paths.lookup f.name).map fun path => String.intercalate "." (n :: path)
   let kept := (formals.zip actuals).filter fun (f,_) => (projection f).isNone
   let live := fun name ty => ({name,type := some ty,live := true} : Source.Formal)
-  let mut inputs := rows.map (fun (n,r) => live n r.elem) ++
-    kept.map fun (f,_) => {f with type := f.type <|> callee.frame.resultType f.name}
-  let args := formals.map fun f => (projection f).getD f.name
-  let mut action := Source.Instruction.invoke ⟨t.text,Source.Call.parse args,.propagate⟩
-  let mut extra := kept.map Prod.snd
-  for (n,r) in rows, i in [:rs.size] do
+  let mut inputs := leaves.map (fun (_,n,r) => (live n r.elem,n)) ++
+    kept.map fun (f,a) => ({f with type := f.type <|> callee.frame.resultType f.name},a)
+  let mut args := formals.map fun f => (projection f).getD f.name
+  let mut inner? := none
+  for (i,n,r) in rows do
+    let mut rest := inputs.tail
+    if !children[i]!.isEmpty then
+      let members := children[i]! ++ r.paths.map fun (k,fs) => (k,String.intercalate "." fs)
+      rest := inputs.filter fun (f,_) => (members.lookup f.name).isNone
+      args := args.map fun name => match members.lookup name with
+        | none => name
+        | some "" => n
+        | some path => n ++ "." ++ path
+    let slots := live n r.elem :: rest.map Prod.fst
     let sig : Source.Signature :=
-      {entry := inputs.map Source.Field.slot,
-       ok := callee.editorExit inputs,err := ⟨true,[]⟩}
-    let identity := String.intercalate "\n" (action.words ++ inputs.map (fun f => f.type.getD "word"))
+      {entry := slots.map Source.Field.slot, ok := callee.editorExit slots, err := ⟨true,[]⟩}
+    let action := match inner? with
+      | none => Source.Instruction.invoke ⟨t.text,Source.Call.parse args,.propagate⟩
+      | some target => .text (["edit.call",target] ++ args ++ ["?"])
+    let identity := String.intercalate "\n" (action.words ++ slots.map (fun f => f.type.getD "word"))
     let suffix := "call_" ++ toString (← get).helpers.size
     let worker ← internWorker "exchange" suffix (identity := identity) fun name parent => do
       let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
       let body := #[{site with content := action},{site with content := .text ["return","ok"]}]
       return Source.Declaration.worker site name.declaration sig body
-    if i+1 == rs.size then
-      return ["edit.call",worker.target,r.store,r.index] ++ extra
-    -- Pass this store and its captured index through the enclosing editor.
+    if i == 0 then
+      return ["edit.call",worker.target,r.store,r.index] ++ rest.map Prod.snd
     let index := n ++ "_index"
-    action := .text (["edit.call",worker.target,n,index] ++ inputs.tail.map (·.name) ++ ["?"])
-    inputs := inputs.tail ++ [live n r.ty,live index "word"]
-    extra := extra ++ [r.store,r.index]
+    args := [n,index] ++ rest.map (·.1.name)
+    inputs := rest ++ [(live n r.ty,r.store),(live index "word",r.index)]
+    inner? := some worker.target
   problem t "expected a selected resident"
 
 private def inferResultStorage (residents : Array Resident) (t : Token) (c : Callable) (args : Std.HashMap String String)
@@ -1344,9 +1377,8 @@ mutual
           continue
         if mayEdit a then saved := {}
         if mode == "edit" then
-          if let (.index root _ index,fields) := fieldPath arg then
-            discard <| callInputPlace? t callee f a.site root mode
-            residents ← Resident.select residents wordInput t f root index fields
+          if (fieldPath arg).1 matches .index .. then
+            residents ← Resident.select residents wordInput t callee f arg
             names := names.insert f.name f.name
             i := i+1
             continue
@@ -1510,7 +1542,7 @@ def expressionValue (e : Expr) := word e
 private def CallOperand.edits : CallOperand → Nat
   | .place _ => 0
   | .window _ a b => (mayEdit a).toNat + (mayEdit b).toNat
-  | .resident _ i _ => (mayEdit i).toNat
+  | .resident e => (mayEdit e).toNat
 
 /-- Only indexed edits need the formals before evaluating coordinates.
     They lodge each selected field with the same editor as a value call. -/
@@ -1537,16 +1569,12 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
       let (value,next) ← windowActual wordInput root first count (edits > 0) saved
       saved := next
       actuals := actuals.push value
-    | .resident root index fields =>
+    | .resident e =>
       let c := callee?.get!
       let f := formals[actuals.size]!
       unless c.mode f == .edit do problem target s!"{f.name} must be an edit input to select a resident"
-      let parts := root.splitOn "."
-      let base := parts.tail.foldl (fun e n => Expr.field e (target.toSite.token n))
-        (.name (target.toSite.token parts.head!))
-      discard <| callInputPlace? target c f index.site base "edit"
-      if mayEdit index then saved := {}
-      residents ← Resident.select residents wordInput target f base index fields
+      if mayEdit e then saved := {}
+      residents ← Resident.select residents wordInput target c f e
       actuals := actuals.push f.name
   let some c := callee? | return .places actuals.toList
   let names := Std.HashMap.ofList ((c.frame.formals.map (·.name)).zip actuals.toList)

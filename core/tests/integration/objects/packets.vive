@@ -1,4 +1,6 @@
 import ../../../std/box.vive
+import ../../../std/slot_state.vive
+import ../../../std/swap.vive
 type Samples = array<i16,3>
 record Packet repr C align 32 tag:range<0,5> values:Samples serial:u32 derive copy forget
 
@@ -143,3 +145,18 @@ fn images(index accept:word) -> result:word
   y := pair(edit b[0].left, edit b[0].right, 1)?
   drop a, b
   return total *% 100 +% x *% 10 +% y
+
+fn exchange_image(i:word) -> value:word
+  let rows:slots<Image>, books:slots<slots<Image>>
+  slots.init books 1 ?
+  using books
+  slots.init rows 1 ?
+  state_insert(edit books, 0, move rows)?
+  install(edit books[0])?
+  books[0][0].left[0] = 7
+  books[0][0].right[0] = 9
+  if try swap(books[0][i].left, books[0][i].right)
+    swapped := books[0][i].left[0]
+    swap(edit books[0][i].left[0] books[0][i].right[0])?
+    return swapped *% 10 +% books[0][i].left[0]
+  return books[0][0].left[0]

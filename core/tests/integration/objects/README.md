@@ -49,10 +49,16 @@ In `write_at`, `insert` receives the owned buffer and the counter in a
 single slot. A vacant slot refuses before `insert` runs. Once it runs,
 both changes survive ordinary refusal and only success publishes the count.
 
-In [`visit`](packets.vive), `pair(edit a[0].left, edit b[index].right, accept)?`
+In [`images`](packets.vive), `pair(edit a[0].left, edit b[index].right, accept)?`
 lends two initialized buffers as mutable views. If the second slot is vacant,
 the first stays occupied and neither buffer changes. To lend two fields of
 one image, use `pair(edit a[0].left, edit a[0].right, 1)?`.
+
+[`exchange_image`](packets.vive) swaps the two owned buffers in
+`books[0][i]`, then swaps their first elements. Both arguments reuse
+the selected book and image. If the image is missing, neither owner
+moves. The reference and native clients check both outcomes. Independent
+source correspondence for indexed calls covers a single store.
 
 ## Native objects
 

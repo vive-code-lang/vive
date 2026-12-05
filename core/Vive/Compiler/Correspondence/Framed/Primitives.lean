@@ -87,8 +87,7 @@ private def issueResident (site : Site) (op : Operation) (args : List Surface.Fr
     let expr : Surface.Expr := match arg with
       | .place n => .name (site.token n)
       | .window n i count => .window (.name (site.token n)) site i count
-      | .resident n i fields =>
-        fields.foldl (fun e key => .field e (site.token key)) (.index (.name (site.token n)) site i)
+      | .resident e => e
     let marker := (c.signature.mode f).argument
     let marked := if marker.isEmpty then expr else .unary (site.token marker) expr
     inputs := inputs.push (term marked).toInput

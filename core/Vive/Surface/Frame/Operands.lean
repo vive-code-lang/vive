@@ -66,16 +66,19 @@ def parseArguments := parseOperands id (parseWord [",",")"])
 inductive CallOperand where
   | place (name : String)
   | window (root : String) (offset count : Expr)
-  | resident (root : String) (index : Expr) (fields : List String)
+  | resident (arg : Expr)
   deriving Inhabited
 
 def parseCallOperands : Parse (List CallOperand) := parseOperands CallOperand.place do
+  let start ← Surface.peek
   let root ← parseWord ["[",",",")"]
   unless ← Surface.accept "[" do return .place root
   let offset ← Surface.expression
   if ← Surface.accept "]" then
-    let fields ← referenceFields ""
-    return .resident root offset (fields.splitOn ".").tail
+    let parts := root.splitOn "."
+    let base := parts.tail.foldl (fun e n => Expr.field e (start.toSite.token n))
+      (.name (start.toSite.token parts.head!))
+    return .resident (← Parser.postfix true (.index base start.toSite offset))
   Surface.expect ","
   let count ← Surface.expression
   Surface.expect "]"
