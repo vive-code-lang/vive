@@ -9,3 +9,8 @@ fragment Acquire(init, target, arg)
 fragment AcquireAll(init, targets, arg)
   static expand vv_target in targets
     expand Acquire(init, vv_target, arg)
+
+# Start with a local loan that can be replaced as input arrives.
+fragment EmptySlice(name, T)
+  let name:slice<T>, {name}_base:array<T,1> = ..0
+  slice.open name {name}_base 0 0 ?

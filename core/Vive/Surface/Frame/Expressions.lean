@@ -764,8 +764,8 @@ private def argumentRange : Expr → Bool
   | .name t | .unary t _ => t.text == ".."
   | _ => false
 
-private partial def zeroField (s : Site) (layout : ZeroShape) : Compile String := do
-  let out ← freshSlot layout.ty
+private partial def zeroField (s : Site) (layout : ZeroShape) (dest : Option String := none) : Compile String := do
+  let out ← if let some dst := dest then pure dst else freshSlot layout.ty
   match layout with
   | .scalar _ k =>
     let init := match k with
@@ -775,7 +775,7 @@ private partial def zeroField (s : Site) (layout : ZeroShape) : Compile String :
       | _ => ["int.set",out,"0"]
     emit s init
   | .array _ child => emit s ["array.fill",out,← zeroField s child]
-  | .record _ members => emit s (["pack",out] ++ (← members.mapM (zeroField s)))
+  | .record _ members => emit s (["pack",out] ++ (← members.mapM fun child => zeroField s child))
   return out
 
 /-- Evaluate fields from left to right before packing. A named moved field
@@ -794,14 +794,7 @@ private def construct? (evalField : Expr → Option String → Compile String)
     else pure args.toList
   unless args.length == fields.length do problem t "wrong number of record fields"
   let mut operands := #[]
-  for ((key,fieldType),arg) in fields.zip args do
-    if let .unary op (.literal s 0) := arg then
-      if op.text == ".." then
-        let layout ← match shapes.zeroShape fieldType with
-          | .ok x => pure x
-          | .error why => problem op s!"cannot fill '{key}' with ..0: {why}"
-        operands := operands.push (← zeroField s layout)
-        continue
+  for ((_,fieldType),arg) in fields.zip args do
     if let .unary op (.name src) := arg then
       if op.text == "move" then
         operands := operands.push (← resolve src.text)
@@ -997,6 +990,12 @@ mutual
       if t.isDecimal then return ← decimal t dest
       assignSlot t.toSite dest (← resolve t.text)
     | .unary op arg =>
+      if op.text == ".." then
+        let some ty := (← dest.mapM placeType).join <|> expected | problem op "..0 needs a destination type"
+        let layout ← match (← get).shapes.zeroShape ty with
+          | .ok x => pure x
+          | .error why => problem op s!"cannot fill '{ty}' with ..0: {why}"
+        return ← zeroField arg.site layout dest
       if op.text == "move" then
         let (instruction,src,ty) ← transfer op arg
         let dst ← if let some dst := dest then pure dst else freshSlot ty

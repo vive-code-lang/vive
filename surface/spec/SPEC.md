@@ -422,7 +422,10 @@ A storage place exposes its element count as `.len`. Growable buffers and sparse
 
 A record or variant constructor expression uses the same field order. With `Sample(17, .., 2)`, the explicit operands supply the first and last fields. The compiler looks up each intervening field by name in the current scope. Write a scalar literal after the dots, as in `Sample(17, ..0, 2)`, to supply that literal to each intervening field. A constructor takes at most one range. The expanded operands keep their ordinary types, evaluation order and copy requirements. Write `move` explicitly for a field that transfers ownership. A literal range cannot repeat a call or other computation.
 
-The integer literal range `..0` descends into fixed arrays and visible
+With a known destination type, `..0` can also initialize the whole
+place. For example, `let rows:array<Sample,4> = ..0` has the same
+element values as initializing a `Sample` and using `array.fill`.
+In either form, `..0` descends into fixed arrays and visible
 records with `derive forget`. Each integer domain must contain zero.
 Booleans receive `false` and floats receive positive zero. An array
 copies one initialized element. Owners, borrowed fields and alternatives

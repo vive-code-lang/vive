@@ -118,7 +118,7 @@ fn caller(data:slice<word>) -> n:word = count(data)?
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        names = ('replace', 'increment', 'read_pair', 'length', 'field_edit', 'update_batch',
+        names = ('replace', 'increment', 'latest', 'read_pair', 'length', 'field_edit', 'update_batch',
                  'visit_sample', 'nested_edit', 'accumulate', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames',
                  'edit_pairs', 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span',
                  'broadcast', 'packet_edit', 'adjacent')
@@ -131,6 +131,7 @@ def main():
         inline_arrays(dll, root)
         ptr, size, word, short = c.c_void_p, c.c_size_t, c.c_uint64, c.c_int16
         for name, cases in (('read_pair', ((1, 31), (2, 17))),
+                            ('latest', ((0, 17), (1, 0), (2, 31))),
                             ('edit_pairs', ((0, 17), (1, 22), (2, 10)))):
             read = getattr(dll, 'vive_' + name)
             read.argtypes, read.restype = [word, c.POINTER(word)], c.c_bool

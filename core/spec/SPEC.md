@@ -921,7 +921,8 @@ Use an explicit failure label when a refusal needs cleanup, recovery or another 
 [Surface constructor ranges](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields) lower to the same explicit field operands of `pack` or `inject`. Core checks every operand against its specialized field.
 
 Surface groups of edited or moved places expand to separate ordered inputs.
-Recursive zero initialization uses scalar constants, `pack` and `array.fill`.
+Surface can initialize a typed place or a range of constructor fields
+with `..0`. Both expand to scalar constants, `pack` and `array.fill`.
 The same domain, ownership and borrow rules apply to the expanded operations.
 
 A record or resource header with no fields or permissions may introduce an indented block. Keep layout and origin modifiers on the header. Each field line must contain one or more complete typed groups. Any `derive` clause occupies the last line of the block. The next unindented declaration ends the block. A declaration keyword at the start of a field line must carry its own type, as in `record:word`. Field order, permissions and layout are the same as if the lines appeared in order on one header.

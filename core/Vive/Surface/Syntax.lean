@@ -295,6 +295,12 @@ mutual
 
   def Parser.primary (t : Token) (logical : Bool) (spelling : String) : Parse Expr := do
     match spelling with
+    | ".." => do
+      unless logical do syntaxError t "expected an expression"
+      discard take
+      let site := (← peek).toSite
+      expect "0"
+      pure (.unary t (.literal site 0))
     | "if" => do
       unless logical do syntaxError t "expected an expression"
       discard take

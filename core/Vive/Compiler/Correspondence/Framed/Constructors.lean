@@ -7,8 +7,8 @@ import Vive.Compiler.Correspondence.Framed.CallInputs
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Site)
 
-private def zero (s : Site) (layout : Surface.Frame.ZeroShape) : Read String := do
-  let out ← temporary layout.ty
+def zero (s : Site) (layout : Surface.Frame.ZeroShape) (dst : Option String := none) : Read String := do
+  let out ← if let some name := dst then pure name else temporary layout.ty
   match layout with
   | .scalar _ .boolean => effect s "bool-set" [out,"false"]
   | .scalar _ (.fp _) => effect s "fp.from_bits" [out,"0"]
@@ -30,8 +30,6 @@ private def implicitField (gap : Input) (key : String) : Input :=
   else gap
 
 private def payload (arg : Input) (ty : String) : Read String := do
-  if let .unary op (.literal s 0) := arg.term then
-    if op.text == ".." then return ← zero s (← liftM ((← read).source.environment.shapes.zeroShape ty))
   if let .unary marker (.name src) := arg.term then
     if marker.text == "move" then return ← name src.text
   let out ← temporary ty

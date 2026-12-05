@@ -53,9 +53,7 @@ private fn stamp(edit row:Counter, pin:PagePin, n:word)
   if n == 1 fail
 
 fn update_inline(i n:word) -> observed:word
-  let rows:array<Counter,2>
-  zero := Counter(0)
-  array.fill rows zero
+  let rows:array<Counter,2> = ..0
   pin := claim(0)?
   success = 0
   if try edit.call(stamp, rows, i, pin, n)

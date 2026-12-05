@@ -92,7 +92,10 @@ private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
     calculate t x y dst
 
 private def unary (e : Expr) (t : Token) (x : Term) : Term :=
-  if t.text == ".." then scalar e x.eval
+  if t.text == ".." then scalar e fun dst => do
+    let .literal site 0 := x.term | return ← x.eval dst
+    let some ty := (← dst.mapM typeOf).join | throw "..0 needs a destination type"
+    zero site (← liftM ((← read).source.environment.shapes.zeroShape ty)) dst
   else if t.text == "!" then negation e x
   else scalar e fun dst => do
     match t.text with

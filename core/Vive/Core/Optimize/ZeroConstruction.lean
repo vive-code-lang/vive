@@ -36,7 +36,10 @@ def sites (p : CheckedProc) : Std.HashSet Nat := Id.run do
     | none => known := {}
     | some (dst,shape) =>
       known := known.insert dst shape
-      if shape == .repeated && !(op matches .move ..) then result := result.insert pc
+      -- A single-field wrapper just forwards the aggregate. Keep the
+      -- fact for enclosing products without materializing another zero.
+      if shape == .repeated && !(op matches .move .. | .pack _ [_]) then
+        result := result.insert pc
   return result
 
 end Vive.Core.ZeroConstruction

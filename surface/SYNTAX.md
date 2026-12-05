@@ -95,12 +95,15 @@ field just as it would if you wrote the operands out. `..0` also fills
 nested numeric records and fixed arrays. For example, if
 `record Batch<T> start:word rows:array<T,4> count:word derive copy forget`,
 then `let batch:Batch<Sample<word>> = Batch(2, ..0, 4)` initializes
-all four rows. Owners need explicit values.
+all four rows. When the destination already has a type, write
+`let rows:array<Sample<word>,4> = ..0` or assign `rows = ..0`.
+Owners need explicit values.
 
 For a private product containing a fixed array, the native backend
 can fold a run of zero constructors into a typed initializer. This
 works for both `..0` and explicit zeros. A nonzero field stays
-explicit, including a floating-point negative zero.
+explicit, including a floating-point negative zero. A wrapper with a
+single field forwards its initialized value.
 
 A variant gives each case a zero-based ordinal. In the
 [queue example](../core/tests/integration/packages/queue/jobs.vive),
@@ -380,6 +383,8 @@ scalar that admits every bit pattern. To lend a subrange, open it with
 `slice.open` first, as in [`read_pair`](../core/tests/integration/object_views/access.vive).
 Native calls reuse the backing storage. The loan ends on success or
 refusal and cannot grant write access or back a returned view.
+Use [`EmptySlice`](../core/std/coverage/SLICE.md#start-with-an-empty-slice)
+if a loop can reach its first iteration before it has a row to read.
 
 A `buffer<T>` lends its initialized elements to a `view<T>` parameter.
 Pass `edit items` to an `edit rows:mutview<T>` parameter for writes.

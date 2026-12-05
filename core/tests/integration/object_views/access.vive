@@ -1,5 +1,6 @@
 import ../../../std/view_sort.vive
 import ../../../std/byte_views.vive
+import ../../../std/acquire.vive
 
 record Sample repr C align 8 on:bool measurement:range<-1000,1000> history:array<i16,2> derive copy forget
 
@@ -20,6 +21,16 @@ fn replace(data:mutbytes, offset:word, count:word, x:i16) -> result:i16
 
 private fn item_at<T>(data:view<T>, index:word) -> result:T
   view.read result data index ?
+
+fn latest(n:word) -> result:word
+  let values:array<u32,2> = ..0
+  values[1] = 31
+  expand EmptySlice(row, u32)
+  for i in 0..n
+    drop row
+    slice.open row values i 1 ?
+  if row.len == 0 return 17
+  return word(item_at(row, 0)?)
 
 fn read_pair(i:word) -> result:word
   let values:array<word,3>, pair:slice<word>

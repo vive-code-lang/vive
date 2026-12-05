@@ -2,6 +2,20 @@
 
 Use a shared `slice<T>` to read elements and keep references into the original storage. To edit a range, lend a `mutslice<T>` to a callback. The caller regains the range when the callback returns, including on refusal. For a traversal that spans several calls, an owning cursor can hold the buffer until you close it. [Core reference rules](../../spec/SPEC.md#validity-and-references) · [Library coverage](../COVERAGE.md) · [Rust method inventory](#rust-188-method-inventory)
 
+## Start with an empty slice
+
+Import [`acquire.vive`](../acquire.vive). Use `expand EmptySlice(row, u32)`
+to declare a local `row:slice<u32>` of length zero. Drop that loan
+before assigning a new one. In [`latest`](../../tests/integration/object_views/access.vive),
+zero iterations leave the slice empty. Each iteration replaces it
+with a view of one element, without copying that element.
+
+The fragment reserves the local name `row_base` for a one-element
+array. Its element must be copyable and admit [`..0`](../../../surface/SYNTAX.md#read-both-exits-of-a-procedure).
+It allocates no heap storage. If you have an array, buffer or slice
+of the right type, `slice.open row source 0 0 ?` borrows directly
+from it. An empty slice still has a lender.
+
 ## Edit two ranges and recover the buffer
 
 After [building Core](../../README.md#try-it), run the partial-edit example from the repository root.
