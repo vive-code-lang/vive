@@ -17,7 +17,7 @@ static void check_label(decltype(&vive_queue_label) read) {
         const vv_slot_state& lookup() const noexcept { return *store; }
         std::span<const uint8_t> label() const noexcept { return bytes; }
     } state{queue.get()};
-    auto source = vive::borrowed::callback<vv_obj_Source, &Source::lookup, &Source::label>(state);
+    auto source = vive::borrowed::callback<vv_obj_Source>(state);
     vv_slice label{};
     uint64_t value;
     assert(vive_queue(queue.get(), 1, 42, &value));
@@ -88,17 +88,25 @@ static void check_paint(decltype(&vive_paint_rows) paint) {
 static void check_typed_paint() {
     namespace v = vive::borrowed;
     vive::buffer<uint32_t> rows;
-    auto visit = [&](vv_buffer_loan *loan, uint64_t count) noexcept {
-        return v::with_loan(rows, loan, [&](auto dest) {
-            v::slice<uint32_t> tail;
-            return v::vive_grow_image(dest, count) &&
-                   v::vive_read_pixels(dest, count - 1, 1, tail) && tail[0] == 0;
-        });
-    };
-    const auto brush = v::callback<vv_obj_Brush>(visit);
+    struct Painter {
+        vive::buffer<uint32_t>& rows;
+        bool paint(vv_buffer_loan *loan, uint64_t count) {
+            return v::with_loan(rows, loan, [&](auto dest) {
+                if (!v::vive_grow_image(dest, count)) return false;
+                if (count % 2 == 0) throw count;
+                v::slice<uint32_t> tail;
+                return v::vive_read_pixels(dest, count - 1, 1, tail) && tail[0] == 0;
+            });
+        }
+    } host{rows};
     uint64_t added;
-    assert(v::vive_paint_rows(&brush, rows, 19, &added) && added == 19);
-    assert(rows.span().size() == 19 && rows.span().back() == 0);
+    auto paint = [&](uint64_t n, uint64_t retry) {
+        return v::invoke<v::vive_retry_paint>(host, rows, n, retry, &added);
+    };
+    assert(paint(19, 0) && added == 19 && rows.span().back() == 0);
+    try { (void)paint(20, 22); assert(false); }
+    catch (uint64_t count) { assert(count == 20 && rows.size() == 22 && added == 19); }
+    assert(paint(24, 25) && rows.size() == 25 && added == 1);
 }
 
 template <class Call>
@@ -345,7 +353,7 @@ static void check_image() {
             return v::vive_save_image(store, data);
         }
     } album{store.get()};
-    const auto port = v::callback<vv_obj_ImagePort, &Album::publish>(album);
+    const auto port = v::callback<vv_obj_ImagePort>(album);
     assert(v::vive_publish_image(&port, image) && image.empty());
     uint32_t previous;
     assert(vive_recolor(store.get(), 0, 61, &previous) && previous == 0);
@@ -409,7 +417,7 @@ static void check_value_owner() {
         uint64_t count() const noexcept { return 0; }
         bool cover(const vv_owned_Cover**) const noexcept { return false; }
     } empty;
-    const auto catalog = v::callback<vv_obj_Catalog, &Empty::count, &Empty::cover>(empty);
+    const auto catalog = v::callback<vv_obj_Catalog>(empty);
     uint64_t count = 1;
     assert(v::vive_image_count(&catalog, &count) && !count);
     assert((vive_image_count)(&catalog, &count) && !count);
@@ -432,14 +440,15 @@ static void check_print() {
         if (page == 1) saved = std::move(job);
         return page == 0;
     };
-    auto receive = [&](uint64_t page, vv_val_Print job) noexcept {
-        try { return submit(page, std::move(job)); }
-        catch (uint64_t) { return false; }
-    };
-    const auto port = v::callback<vv_obj_Printer>(receive);
+    v::host_calls calls(submit);
+    const auto port = calls.bind<vv_obj_Printer>();
     assert(vive_print_page(&port, 0) && released[0] == 1);
     assert(!(vive_print_page)(&port, 1) && !released[1]);
+    calls.rethrow();
     assert(!vive_print_page(&port, 2) && released[2] == 1);
+    try { calls.rethrow(); assert(false); }
+    catch (uint64_t page) { assert(page == 2); }
+    calls.rethrow();
 
     vv_val_Image image;
     assert(v::vive_new_image(image));

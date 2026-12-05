@@ -3,6 +3,7 @@
 #define VIVE_CALLBACKS_H
 
 #include <array>
+#include <exception>
 #include <stddef.h>
 #include <stdint.h>
 #include <memory>
@@ -16,6 +17,7 @@
 namespace vive {
 // Generated for each open interface. Aliases follow the table's call_* names.
 template<class Interface> struct returns;
+template<class Interface> struct methods;
 }
 
 namespace vive::borrowed::detail {
@@ -133,6 +135,76 @@ template<auto Method, class Host, class... Raw>
 bool dispatch(Host& host, Raw... args) noexcept(detail::method_type<Method>::no_throw) {
   return detail::method_type<Method>::template call<Method>(host, args...);
 }
+
+namespace detail {
+
+template<class Host> struct direct {
+  template<auto Method, class... Args>
+  static bool call(const void* state, Args... args) noexcept {
+    static_assert(method_type<Method>::no_throw, "a Vive callback must not unwind");
+    return dispatch<Method>(*static_cast<const Host*>(state), args...);
+  }
+};
+
+template<class Interface>
+using table = std::remove_cvref_t<decltype(*std::declval<Interface>().vtable)>;
+
+template<auto... Methods> struct members {
+  template<class Interface, class Target>
+  static constexpr auto vtable = [] {
+    using Table = table<Interface>;
+    static_assert(!requires { Table{Target::template call<Methods>..., nullptr}; },
+                  "a Vive callback needs one method per table slot");
+    return Table{Target::template call<Methods>...};
+  }();
+};
+
+template<class Interface, class Host, auto... Methods>
+constexpr auto select() {
+  if constexpr (sizeof...(Methods))
+    return members<Methods...>{};
+  else if constexpr (requires { &Host::operator(); } &&
+                     !requires { table<Interface>{nullptr, nullptr}; })
+    return members<&Host::operator()>{};
+  else
+    return typename methods<Interface>::template named<Host>{};
+}
+
+}
+
+#if defined(__cpp_exceptions)
+// All interfaces of one synchronous call can share its first exception.
+template<class Host> class host_calls {
+  mutable std::exception_ptr error_;
+
+public:
+  Host& host;
+  explicit host_calls(Host& receiver) noexcept : host(receiver) {}
+  host_calls(Host&&) = delete;
+  host_calls(const host_calls&) = delete;
+
+  template<auto Method, class... Args>
+  static bool call(const void* state, Args... args) noexcept {
+    const auto& calls = *static_cast<const host_calls*>(state);
+    try {
+      return dispatch<Method>(calls.host, args...);
+    } catch (...) {
+      if (!calls.error_) calls.error_ = std::current_exception();
+      return false;
+    }
+  }
+
+  template<class Interface, auto... Methods>
+  [[nodiscard]] Interface bind() & noexcept {
+    using Pack = decltype(detail::select<Interface, std::remove_cv_t<Host>, Methods...>());
+    return {this, &Pack::template vtable<Interface, host_calls>};
+  }
+
+  void rethrow() const {
+    if (error_) std::rethrow_exception(std::exchange(error_, nullptr));
+  }
+};
+#endif
 
 }
 

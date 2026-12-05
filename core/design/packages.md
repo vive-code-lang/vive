@@ -1248,7 +1248,8 @@ return v::with_loan(loan, [&](auto current) {
 Here `v` is `vive::borrowed`. Use `current` only inside the visit and
 let any loans into it end before the visit returns. The temporary
 publishes edits on success, ordinary refusal and exception unwinding.
-Catch exceptions inside the host method. A nested fault retires the
+Use [`vive::borrowed::invoke`](../tests/integration/open_interface/README.md#preserve-host-exceptions)
+for a method that can throw. A nested fault retires the
 edited owners and unwinds the caller even if the host reports success.
 
 In C, use `vv_loan_Image_bind(loan, &image)` for the original owner.
@@ -1298,7 +1299,7 @@ struct Album {
 };
 vive::buffer<uint32_t> image;
 Album album{image};
-auto port = vive::borrowed::callback<vv_obj_ImagePort, &Album::publish>(album);
+auto port = vive::borrowed::callback<vv_obj_ImagePort>(album);
 ```
 
 Here a refusal destroys `data` and leaves `image` alone. Once the
@@ -1350,8 +1351,9 @@ auto port = vive::borrowed::callback<vv_obj_Printer>(submit);
 ```
 
 The same transfer rules apply as for buffers. The parameter releases
-the job on either return unless you move it elsewhere. Catch exceptions
-inside the callback. You can pass the owner to other entries of the
+the job on either return unless you move it elsewhere. If the callback can throw, use a
+[host call scope](../tests/integration/open_interface/README.md#preserve-host-exceptions).
+You can pass the owner to other entries of the
 same package. Keep the library loaded until the last owner is released.
 
 In C, `struct vv_take_Print` contains a borrowed address `store` and
@@ -1469,8 +1471,8 @@ to the original slice and is valid for the duration of the call.
 
 Nested callbacks restore the enclosing loan when they return. Close all
 resident loans before forwarding the store, and keep it alive without
-resetting it until the callback returns. Catch exceptions inside the
-host callback. [Method signature](../tests/integration/packages/queue/lib.vive)
+resetting it until the callback returns. A [host call scope](../tests/integration/open_interface/README.md#preserve-host-exceptions)
+can catch exceptions and rethrow them after the loans end. [Method signature](../tests/integration/packages/queue/lib.vive)
 · [Host implementation](../tests/integration/packages/queue/client.cc)
 
 If calls can finish out of order, keep the store in a `vive::slot_state`

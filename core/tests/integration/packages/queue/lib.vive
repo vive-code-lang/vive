@@ -63,6 +63,11 @@ fn paint_rows(brush:ref<Brush>, edit pixels:buffer<u32>, count:word) -> added:wo
   brush.paint(..)?
   return pixels.len - before
 
+fn retry_paint(brush:ref<Brush>, edit pixels:buffer<u32>, count retry:word) -> added:word
+  on fail
+    return paint_rows(brush, edit pixels, retry)?
+  return paint_rows(brush, edit pixels, count)?
+
 interface Work
   fn run(self:ref<Self>)
 dynamic Action = Work

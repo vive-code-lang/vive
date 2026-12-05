@@ -1977,6 +1977,20 @@ outputs, the output type for one, a pair for two and a tuple for more,
 in declaration order. These [C++ aliases](../../core/tests/integration/open_interface/README.md#name-the-result-of-a-host-method)
 preserve the existing status, borrowing and transfer rules.
 
+For a typed host, `vive::borrowed::callback<Descriptor>(host)` can
+select public methods by name. Explicit member pointers take precedence.
+For a single method, an unambiguous `operator()` takes precedence over
+lookup by name. This adapter requires a non-throwing receiver.
+
+With C++ exceptions enabled, [`vive::borrowed::invoke<Request>`](../../core/tests/integration/open_interface/README.md#preserve-host-exceptions)
+borrows the host for one synchronous call. The entry's first input
+selects the interface. A host exception returns a refusal to Vive.
+Only after the entry returns false does the adapter rethrow the first
+exception from that invocation. A successful recovery returns true.
+An explicit `host_calls` scope can bind several interfaces and preserve
+the first exception until `rethrow()` consumes it. The scope and host
+must outlive all calls through those bindings.
+
 A host method may edit existing storage with disposable elements.
 
 | Parameter | Callback argument | Bind to the original owner |

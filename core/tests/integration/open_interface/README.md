@@ -54,23 +54,25 @@ Include `vive_run.abi.h` and `vive_scale.abi.h` at file scope. For a dynamically
 
 ## Bind methods by name
 
-The generated header lists methods in the same order as the table. Use
-`VV_METHODS_` followed by the descriptor's C type name. Pass a macro
-that accepts a context and a method name. For example, a C++ adapter
-that accepts a list of member pointers can use
+With `VIVE_CPP_SPANS` in C++20, use the public method names from the
+Vive interface. The generated table determines their order.
 
 ```cpp
-#define MEMBER(Host, name) &Host::name
-#define PORT(Type, Host) Type, VV_METHODS_##Type(MEMBER, Host)
-auto reader = calls.bind<PORT(vv_obj_module_7_decoder_Decoder, Reader)>();
+namespace v = vive::borrowed;
+auto source = v::callback<vv_obj_Source>(state);
 ```
 
-Here `calls.bind` belongs to the host. It can use the
-[typed dispatcher](#use-typed-c-methods) inside its exception handler.
-The generated list supplies `active`, `weight`, `scale`,
-`accumulate` and `fields` in order. If a method is overloaded or has a different
-name, the host can supply an explicit mapping. The [C client](host.c)
-uses the same list to select typed callbacks from a loaded plugin.
+The [queue client](../packages/queue/client.cc) supplies
+`Source::lookup` and `Source::label`. The methods must be `noexcept`
+and callable on a const receiver. For an interface with one method,
+a unique `operator()` wins over lookup by name. To bind other names,
+private members, or overloads, pass member pointers from a scope where
+each is visible. Supply them in table order. Use this explicit form if
+a method name is a keyword or a macro when the header is read.
+
+The [C plugin client](host.c) uses `VV_METHODS_<descriptor>(visitor, context)`
+to expand the same list. Each visit receives the context and a method
+name. For a custom C++ table, the visitor can return `&Host::name`.
 
 ## Name the result of a host method
 
@@ -242,7 +244,7 @@ example's `Sink` lends the current destination and source at each call.
 
 ## Use typed C++ methods
 
-For several methods, pass member pointers in declaration order. The
+To select explicit methods, pass member pointers in declaration order. The
 [queue client](../packages/queue/client.cc) binds a group this way.
 
 ```cpp
@@ -271,12 +273,44 @@ A returned [move-only owner](../../../design/packages.md#return-an-owner-from-a-
 transfers the value and its disposer together. Use a reference result
 to lend the value from the receiver instead.
 
-If the host method can throw, call
-`vive::borrowed::dispatch<&Reader::read>(reader, args...)` from the
-host's existing C callback. Catch exceptions before returning to
-Vive. The dispatcher takes the raw C arguments and uses the same
-typed conversions. It lets the host choose when to report the
-exception, for example after outstanding loans end.
+## Preserve host exceptions
+
+When the first input is an interface, pass its host to `invoke`.
+The [painter](../packages/queue/client.cc) implements `paint` and
+borrows the original buffer during each call.
+
+```cpp
+namespace v = vive::borrowed;
+bool ok = v::invoke<v::vive_retry_paint>(host, rows, n, retry, &added);
+```
+
+If `paint` throws, Vive sees an ordinary refusal. It can release its
+loans, retry, and run cleanup. Successful recovery returns true.
+If the entry returns false, `invoke` rethrows the first exception it
+captured, even if cleanup also threw. Without an exception it returns
+false. Use `invoke<Request, Port, &Host::method>` to specify the binding.
+
+For several interfaces on one host or a port in a different argument
+position, name the scope yourself.
+
+```cpp
+v::host_calls calls{submit};
+auto printer = calls.bind<vv_obj_Printer>();
+// Use printer in synchronous calls while calls and submit remain live.
+```
+
+Call `calls.rethrow()` after the Vive call returns. It consumes the
+saved exception and has no effect when none was captured. A new
+scope starts with no error. Use separate scopes for concurrent or
+independent operations. Each port borrows the scope and the original
+host. Even if a method throws, an owner it already took remains its
+responsibility and edits made before refusal remain visible.
+
+A custom table can point at `host_calls<Host>::call<&Host::method>`
+with `&calls` as its context. To handle exceptions yourself, call
+`vive::borrowed::dispatch<&Host::method>(host, args...)` with the raw
+C arguments and catch before returning to Vive. Only `host_calls`
+and `invoke` require C++ exception support.
 
 ## Reenter a package with a store
 

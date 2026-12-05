@@ -97,7 +97,32 @@ private def callbackResult (records : List Record) (t : Ty) : String :=
     else foreignObjectType param (records := records)
   | _ => foreignObjectType param (records := records)
 
-private def methodResults (records : List Record) (name : String) (methods : List (String × MethodSlots)) : String :=
+/-- C macros and keywords cannot name C++ members. Explicit method pointers
+    remain available when a host cannot use the interface's spelling. -/
+private def cppMember (member : String) : Bool :=
+  let keywords := ["alignas", "alignof", "and", "and_eq", "asm", "bitand", "bitor",
+    "bool", "catch", "char8_t", "char16_t", "char32_t", "class", "compl", "concept",
+    "const_cast", "consteval", "constexpr", "constinit", "co_await", "co_return",
+    "co_yield", "decltype", "delete", "dynamic_cast", "explicit", "export", "false",
+    "friend", "mutable", "namespace", "new", "noexcept", "not", "not_eq", "nullptr",
+    "operator", "or", "or_eq", "private", "protected", "public", "reinterpret_cast",
+    "requires", "static_assert", "static_cast", "template", "this", "thread_local",
+    "throw", "true", "try", "typeid", "typename", "using", "virtual", "wchar_t",
+    "xor", "xor_eq"]
+  Foreign.isCSymbol member && !member.startsWith "__" && !keywords.contains member
+
+private def memberBindings (name : String) (methods : List (String × MethodSlots)) : List String :=
+  let members := methods.map Prod.fst
+  if members.isEmpty || !members.all cppMember then [] else
+    let available := members.map ("!defined(" ++ · ++ ")")
+    let pointers := members.map ("&H::" ++ ·)
+    ["#if " ++ String.intercalate " && " available,
+     "template<> struct vive::methods<" ++ name ++ "> {",
+     "  template<class H> using named = ::vive::borrowed::detail::members<" ++
+       String.intercalate ", " pointers ++ ">;",
+     "};", "#endif"]
+
+private def hostMethods (records : List Record) (name : String) (methods : List (String × MethodSlots)) : String :=
   let aliases := methods.map fun (member, slots) =>
     let fields := slots.filterMap fun (t, mode) =>
       if mode == .output then some (callbackResult records t) else none
@@ -108,7 +133,8 @@ private def methodResults (records : List Record) (name : String) (methods : Lis
       | xs => "::std::tuple<" ++ String.intercalate ", " xs ++ ">"
     s!"  using call_{member} = {result};"
   HostABI.wrappedDeclarations <|
-    ["template<> struct vive::returns<" ++ name ++ "> {"] ++ aliases ++ ["};"]
+    ["template<> struct vive::returns<" ++ name ++ "> {"] ++ aliases ++ ["};"] ++
+    memberBindings name methods
 
 /-- The C++ callback sees one logical input for each pointer/count pair.
     An array reference keeps the element type and its const qualification. -/
@@ -157,7 +183,7 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
     ["  const void *state;", "  const " ++ table ++ " *vtable;",
      "} " ++ name ++ ";", "#endif"] ++
     (if header then
-      ["#ifndef VV_METHODS_" ++ name,methodList name methods,methodResults records name methods,"#endif"]
+      ["#ifndef VV_METHODS_" ++ name,methodList name methods,hostMethods records name methods,"#endif"]
      else [])
 
 private def foreignParams (symbol : String) (params : List Foreign.Param) : String :=

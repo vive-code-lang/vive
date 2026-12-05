@@ -269,25 +269,11 @@ template<class T, class Saved> bool changed(watched<T> arg, const Saved& saved) 
     return arg.value.size() != saved.len || static_cast<const void*>(arg.value.data()) != saved.data;
 }
 
+template<class Interface, class... Args>
+auto first_interface(bool (*)(const Interface*, Args...)) -> Interface;
+
 template<class... Params>
 auto last_parameter(bool (*)(Params...)) -> decltype((std::type_identity<Params>{}, ...));
-
-template<class Host, auto Method, class... Args>
-bool callback_target(const void* state, Args... args) noexcept {
-  static_assert(method_type<Method>::no_throw, "a Vive callback must not unwind");
-  return dispatch<Method>(*static_cast<const Host*>(state), args...);
-}
-
-template<class Interface>
-using table = std::remove_cvref_t<decltype(*std::declval<Interface>().vtable)>;
-
-template<class Interface, class Host, auto... Methods>
-inline constexpr auto callback_table = [] {
-  using Table = table<Interface>;
-  static_assert(!requires { Table{callback_target<Host, Methods>..., nullptr}; },
-                "a Vive callback needs one method per table slot");
-  return Table{callback_target<Host, Methods>...};
-}();
 
 // A generated logical range T(&)[] occupies two C arguments. Only a
 // reborrow of the same element, including constness, can omit its count.
@@ -341,9 +327,10 @@ inline constexpr auto bound_table = [] {
     return table<Interface>{::vive::detail::bound_access::run<Site>};
 }();
 
-template<class Interface, class Host>
+template<class Interface, auto... Methods, class Host>
 constexpr Interface receiver(const Host& host) noexcept {
-  return {std::addressof(host), &callback_table<Interface, Host, &Host::operator()>};
+  using Pack = decltype(select<Interface, Host, Methods...>());
+  return {std::addressof(host), &Pack::template vtable<Interface, direct<Host>>};
 }
 
 template<class Interface, auto Entry>
@@ -381,13 +368,21 @@ template<class Interface, auto... Methods, class Host>
   requires std::is_lvalue_reference_v<Host> &&
            (sizeof...(Methods) != 0 || detail::can_receive<Interface, std::remove_cvref_t<Host>>)
 [[nodiscard]] constexpr Interface callback(Host&& host) noexcept {
-  using T = std::remove_cvref_t<Host>;
-  if constexpr (!sizeof...(Methods)) {
-    return detail::receiver<Interface>(host);
-  } else {
-    return {std::addressof(host), &detail::callback_table<Interface, T, Methods...>};
-  }
+  return detail::receiver<Interface, Methods...>(host);
 }
+
+#if defined(__cpp_exceptions)
+// Give Vive a chance to handle the refusal and finish all cleanup first.
+template<auto Request, class Interface = decltype(detail::first_interface(Request)),
+         auto... Methods, class Host, class... Args>
+[[nodiscard]] static bool invoke(Host& host, Args&&... args) {
+  host_calls calls{host};
+  const auto port = calls.template bind<Interface, Methods...>();
+  if (::vive::entry<Request>(&port, std::forward<Args>(args)...)) return true;
+  calls.rethrow();
+  return false;
+}
+#endif
 
 // A successful ref<T> output is non-null and borrows its original lender.
 template<auto Get, class... Args>
