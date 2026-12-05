@@ -166,20 +166,24 @@ bool callback_target(const void* state, Args... args) noexcept {
   static_assert(method_type<Method>::no_throw, "a Vive callback must not unwind");
   return dispatch<Method>(*static_cast<const Host*>(state), args...);
 }
+
+template<class Interface, class Host, auto... Methods>
+inline constexpr auto callback_table = [] {
+  using Table = std::remove_cvref_t<decltype(*std::declval<Interface>().vtable)>;
+  static_assert(!requires { Table{callback_target<Host, Methods>..., nullptr}; },
+                "a Vive callback needs one method per table slot");
+  return Table{callback_target<Host, Methods>...};
+}();
 }
 
 // Borrow a named receiver. Instances share one table in declaration order.
 template<class Interface, auto... Methods, class Host> requires std::is_lvalue_reference_v<Host>
-[[nodiscard]] Interface callback(Host&& host) noexcept {
+[[nodiscard]] constexpr Interface callback(Host&& host) noexcept {
   using T = std::remove_cvref_t<Host>;
   if constexpr (!sizeof...(Methods)) {
     return callback<Interface, &T::operator()>(host);
   } else {
-    using Table = std::remove_cvref_t<decltype(*std::declval<Interface>().vtable)>;
-    static constexpr Table table{detail::callback_target<T, Methods>...};
-    static_assert(!requires { Table{detail::callback_target<T, Methods>..., nullptr}; },
-                  "a Vive callback needs one method per table slot");
-    return {std::addressof(host), &table};
+    return {std::addressof(host), &detail::callback_table<Interface, T, Methods...>};
   }
 }
 

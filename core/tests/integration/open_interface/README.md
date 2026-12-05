@@ -210,6 +210,10 @@ For several methods, pass member pointers in declaration order. The
 const auto port = vive::borrowed::callback<vv_obj_Group, &Group::child, &Group::actions>(group);
 ```
 
+Each binding borrows a named receiver and shares a constant method table.
+With a receiver in static storage, you can declare the port `constexpr`.
+The methods still run when Vive calls them.
+
 The adapter passes a `T&` through a `T*`. An input `std::span<T>`
 uses the original pointer and element count. For byte strings use
 `std::string_view`, which preserves embedded zeroes. A returned

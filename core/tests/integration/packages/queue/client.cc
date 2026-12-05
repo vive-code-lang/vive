@@ -131,16 +131,19 @@ static void check_actions() {
             if (id || !next) return {};
             return next;
         }
-        auto borrow() const & {
+        constexpr auto borrow() const & {
             return v::callback<vv_obj_Group, &Group::child, &Group::actions>(*this);
         }
     };
-    const Group below{jobs, nullptr};
+    static constexpr Group empty{{}, nullptr};
+    static constexpr auto end = empty.borrow();
+    const Group below{jobs, &end};
     const auto leaf = below.borrow();
     const Group above{{}, &leaf};
     const auto root = above.borrow();
     assert(!vive_run_group(&root, 1) && dst[0] == 0);
     assert(vive_run_group(&root, 0) && dst[0] == 18 && out == 17);
+    assert(!vive_run_group(&end, 0));
 }
 
 static void check_dispatch() {
