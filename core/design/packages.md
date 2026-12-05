@@ -805,9 +805,56 @@ its owner. After an edit, even one that refuses, read the current
 `buffer.reserve` preserves the old allocation. Earlier edits in the
 same call remain visible.
 
-For a few independent arrays, the host can own one typed buffer per
-array and lend each directly. Use a slot store when Vive needs to
-keep a private record together and expose only selected fields.
+Use a buffer for a dense sequence and a slot store for an index
+space with vacancies. Both can keep private records across calls.
+
+### Borrow a variant payload from an opaque buffer
+
+The [job queue](../tests/integration/packages/queue/jobs.vive) stores
+several kinds of work in one contiguous allocation. Each row has a
+key and one active payload. Only the payloads need a C layout.
+
+```vive
+record Stamp repr C era tick:u32 derive copy forget
+record Range repr C first last:word derive copy forget
+private variant Payload = Mark stamp:Stamp | Sweep range:Range derive copy forget
+private record Job key:word payload:Payload derive copy forget
+type Jobs = buffer<Job>
+
+instantiate BorrowCase(get_mark, Jobs, payload, Mark, Stamp)
+```
+
+Select `record_fields` in the standard modules. The family declares
+the following checked procedure. It borrows the field and tests the
+alternative without copying the row.
+
+```vive
+fn get_mark(entries:ref<Jobs>, i:word) -> result:ref<Stamp>@entries
+  selected := &entries[i].payload
+  case(selected, Mark, result)?
+```
+
+With `VIVE_CPP_SPANS`, a buffer whose residents have no unrestricted
+C layout gets a move-only C++20 type named `vv_buf_` followed by the
+native resident name. It has `size()`, `capacity()` and `reset()`. The
+host cannot access the rows through a span. In C use `vv_buffer_state`
+and leave the allocation to Vive.
+
+```cpp
+namespace v = vive::borrowed;
+vv_buf_Job jobs;
+if (!v::vive_put_mark(jobs, 19, vv_obj_Stamp{{1}, {42}})) return false;
+const auto *stamp = v::get_if<v::vive_get_mark>(jobs, 0);
+return stamp && stamp->field_tick == 42;
+```
+
+`get_if` accepts a status export with a final borrowed reference
+result. It returns `nullptr` on refusal, including a missing index or
+an inactive alternative. A successful pointer is valid until the
+lender is edited, moved or released. The ordinary export keeps the
+resident layout in the library. Choosing `native.inline` for a getter
+also places the private worker layout in the header. Rebuild callers
+when that layout changes.
 
 ### Link independent clients of a static archive
 

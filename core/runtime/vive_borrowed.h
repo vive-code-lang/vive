@@ -53,14 +53,22 @@ struct bound_access {
 }
 
 namespace vive {
-template<class T> class buffer {
+template<class T> class opaque_buffer {
   detail::owned_state<vv_buffer_state, vv_buffer_state_dispose> owner_;
   friend struct borrowed::detail::handle_access;
+  template<class> friend class buffer;
 
 public:
   void reset() noexcept { owner_.reset(); }
   std::size_t size() const noexcept { return owner_.get()->buffer.len; }
   std::size_t capacity() const noexcept { return owner_.get()->buffer.cap; }
+};
+
+template<class T> class buffer : public opaque_buffer<T> {
+  using opaque_buffer<T>::owner_;
+
+public:
+  using opaque_buffer<T>::size;
   T* data() & noexcept { return static_cast<T*>(owner_.get()->buffer.data); }
   const T* data() const & noexcept { return static_cast<const T*>(owner_.get()->buffer.data); }
   const T* data() const && = delete;
@@ -100,8 +108,8 @@ namespace detail {
 // Keep the real descriptor address for overlap checks and bound calls.
 struct handle_access {
   template<class T> static auto address(slice<T>& x) noexcept { return &x.value_; }
-  template<class T> static auto address(buffer<T>& x) noexcept { return x.owner_.get(); }
-  template<class T> static auto address(const buffer<T>& x) noexcept { return x.owner_.get(); }
+  template<class T> static auto address(opaque_buffer<T>& x) noexcept { return x.owner_.get(); }
+  template<class T> static auto address(const opaque_buffer<T>& x) noexcept { return x.owner_.get(); }
 };
 
 template<class H> concept wrapped =
@@ -139,6 +147,20 @@ template<class T, class Saved> bool changed(watched<T> arg, const Saved& saved) 
   else
     return arg.value.size() != saved.len || static_cast<const void*>(arg.value.data()) != saved.data;
 }
+
+template<class... Params>
+auto last_parameter(bool (*)(Params...)) -> decltype((std::type_identity<Params>{}, ...));
+}
+
+// A successful ref<T> output is non-null and borrows its original lender.
+template<auto Get, class... Args>
+[[nodiscard]] auto get_if(Args&&... args) {
+  using Slot = typename decltype(detail::last_parameter(Get))::type;
+  using Ref = std::remove_pointer_t<Slot>;
+  static_assert(std::is_pointer_v<Ref> && std::is_const_v<std::remove_pointer_t<Ref>>,
+                "get_if expects a borrowed reference result");
+  Ref result;
+  return ::vive::entry<Get>(std::forward<Args>(args)..., &result) ? result : nullptr;
 }
 
 // A buffer can bind as an owner or as a range. Keep its identity until

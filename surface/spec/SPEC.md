@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.385 / contract 398.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `75968e14760374afebdf91eb9d3c1b9e8c59cc22`.
+> **Paired edition 0.1-draft.386 / contract 399.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `75968e14760374afebdf91eb9d3c1b9e8c59cc22`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -4421,8 +4421,10 @@ A status export can retain `slots<T>` and `buffer<T>` owners across
 C or C++ calls. Pass an editable handle or a shared `ref` to it.
 Both ordinary exits preserve the owners. A fault disables editable
 handles until reset. Residents must support disposal and cannot hold
-call-scoped loans. Host buffers expose the initialized elements of a
-C type with unrestricted scalar leaves.
+call-scoped loans. A buffer exposes its initialized elements to a
+host span only when they have an unrestricted C layout. Other
+residents stay opaque. A procedure can lend a public part of a
+private record or an active variant payload.
 [Handle lifecycle](../../core/spec/SPEC.md#copying-a-buffer-or-keeping-a-slot-store)
 
 A result such as `part:slice<Item>@store` or `head:ref<Item>@store`

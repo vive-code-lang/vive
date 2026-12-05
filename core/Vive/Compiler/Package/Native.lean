@@ -104,7 +104,9 @@ def Recipe.inlineHost? (recipe : Recipe) : Result (Option InlineHost) := do
       | some (.linked w) => some (w.symbol,p.decl.args.length)
       | _ => none
     let params := graph.procs.flatMap fun p => p.decl.slots.map (·.ty)
-    let elements := stores.filterMap fun | .buf elem => some elem | _ => none
+    let elements := stores.filterMap fun
+      | .buf elem => if Native.HostABI.exposedElement graph.records elem then some elem else none
+      | _ => none
     let types ← Native.headerTypes graph (params ++ elements)
     pure {Native.Layout.fromTypes graph types false with
                        namePrefix := l.layout.namePrefix, separate := true,

@@ -171,6 +171,10 @@ Choose an explicit list when adding a field must leave a wire format
 unchanged. The [package client](../core/tests/integration/packages/record-client.vive)
 exercises both choices.
 
+For a variant field in an indexed row, the same library can generate
+a getter for a single-payload alternative. See [borrowing from an
+opaque buffer](../core/design/packages.md#borrow-a-variant-payload-from-an-opaque-buffer).
+
 ### Build a record that owns several collections
 
 `let ..result` declares a vacant local for each field of the typed

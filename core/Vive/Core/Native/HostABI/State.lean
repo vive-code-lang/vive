@@ -15,11 +15,29 @@ def stateSlots (d : Proc) :=
 def stateCarrier (ty : Ty) :=
   if ty.referent matches .buf _ then "vv_buffer_state" else "vv_slot_state"
 
-def stateParameter (l : Layout) (ty : Ty) (i : Nat) : Parameter :=
+/-- Only unrestricted C objects may be edited through a host span.
+    All other buffer residents stay behind the typed storage handle. -/
+def exposedElement (records : List Record) (elem : Ty) : Bool :=
+  (ObjectShape.ofType records elem).toOption.any ObjectShape.plain
+
+private def bufferLabel (elem : Ty) := Naming.exposed (Naming.typeLabel elem)
+
+def opaqueDeclarations (elements : List Ty) : List String :=
+  if elements.isEmpty then [] else
+  let aliases := elements.map fun e =>
+    let tag := bufferLabel e
+    s!"using vv_buf_{tag} = ::vive::opaque_buffer<struct vv_resident_{tag}>;"
+  ["#if defined(VIVE_CPP_SPANS) && defined(__cplusplus) && __cplusplus >= 202002L\n" ++
+   "extern \"C++\" {\n#include \"vive_borrowed.h\"\n" ++ String.intercalate "\n" aliases ++ "\n}\n#endif"]
+
+def stateParameter (l : Layout) (hidden : Std.HashSet Ty) (ty : Ty) (i : Nat) : Parameter :=
   let cv := if ty matches .ref _ then "const " else ""
   let c := cv ++ stateCarrier ty ++ " *"
   match ty.referent with
-  | .buf elem => .wrapped c (cv ++ s!"::vive::buffer<{l.ctype elem}>") s!"x{i}"
+  | .buf elem =>
+    let owner := if hidden.contains (.buf elem) then "vv_buf_" ++ bufferLabel elem
+      else s!"::vive::buffer<{l.ctype elem}>"
+    .wrapped c (cv ++ owner) s!"x{i}"
   | _ => .pointer c s!"x{i}"
 
 def checkState (graph : Checked) (entry : Proc) (s : Slot) (byValue : Bool) : Result Unit := do
@@ -29,9 +47,6 @@ def checkState (graph : Checked) (entry : Proc) (s : Slot) (byValue : Bool) : Re
     throw "a state export must return its disposable storage on both ordinary exits"
   if (← reachableTypes graph [storage]).any Ty.isBorrowed then
     throw "persistent state cannot contain a call-scoped borrow"
-  if let .buf elem := storage then
-    unless (← ObjectShape.ofType graph.records elem).plain do
-      throw "a host buffer needs an unrestricted C element type"
 
 private def storageAddress (ty : Ty) (i : Nat) : String :=
   s!"&x{i}->" ++ if ty.referent matches .buf _ then "buffer" else "slots"

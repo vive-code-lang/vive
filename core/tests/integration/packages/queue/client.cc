@@ -188,7 +188,28 @@ static void check_image() {
     assert(row.size() == 2 && row[0] == 27 && row[1] == 0);
 }
 
+static void check_jobs() {
+    namespace v = vive::borrowed;
+    vv_buf_Job jobs;
+    for (unsigned i = 0; i != 19; ++i) {
+        assert(v::vive_put_mark(jobs, i, vv_obj_Stamp{{i}, {i * 3u}}));
+        assert(v::vive_put_range(jobs, i, vv_obj_Range{{i}, {i + 17u}}));
+    }
+    const auto queue = std::move(jobs);
+    auto *stamp = v::get_if<v::vive_get_mark>(queue, 34);
+    assert(stamp && stamp->field_tick == 51);
+    const vv_obj_Stamp *external;
+    assert((&v::vive_get_mark)(queue, 34, &external) && external == stamp);
+    assert(!v::get_if<v::vive_get_mark>(queue, queue.size()));
+    assert(!v::get_if<v::vive_get_mark>(queue, 35));
+    vive::bound_call<&vive_get_range> read;
+    const vv_obj_Range *range;
+    assert(v::call_bound(read, v::watch(queue), 35, &range) && range->field_last == 34);
+    assert(!v::call_bound(read, v::watch(jobs), 35, &range));
+}
+
 int main(int argc, char **) {
+    check_jobs();
     vive::call_site<&vive_append_pair> pair;
     vive::call_site<&vive_copy_byte> copy;
     check_pair(vive_append_pair);

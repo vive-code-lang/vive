@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.385 / contract 398.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `75968e14760374afebdf91eb9d3c1b9e8c59cc22`.
+> **Paired edition 0.1-draft.386 / contract 399.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `75968e14760374afebdf91eb9d3c1b9e8c59cc22`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -2232,10 +2232,12 @@ private copy. The caller retains the original allocation.
 
 A copied word input can select `--workspace-root SYMBOL`. Its first C argument is an exclusive `vv_word_workspace *` from `vive_frame.h`. Zero-initialize it, or supply disjoint caller-owned word storage with a capacity and a null release callback. Growth uses the export’s allocator. Call `vv_word_workspace_dispose` when the caller is finished. Every invocation copies the input into private storage. A warmed workspace can satisfy the copy without a fresh heap allocation. A denied admission or failed growth preserves the workspace and result. The compiler admits this ABI when the checked procedure preserves the input owner header and has ordinary exits. The input, result and workspace storage must be disjoint.
 
-A C status export can retain several owners across calls. A
-`slots<T>` owner can hold private records. A `buffer<T>` owner exposes
-its initialized elements and requires a C object type whose scalar
-leaves admit every bit pattern. Each owner must remain live on both
+A C status export can retain several owners across calls. Both
+`slots<T>` and `buffer<T>` can hold private values. A buffer exposes
+its initialized elements to the host only for C objects whose scalar
+leaves admit every bit pattern. For other residents the host holds an
+opaque handle and can call Vive to borrow a public field or an active
+payload. Each owner must remain live on both
 ordinary exits. Residents must support disposal and contain no
 call-scoped loans, even in nested storage.
 

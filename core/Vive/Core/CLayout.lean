@@ -108,8 +108,8 @@ private def Layout.allocatorBindings (l : Layout) : List String :=
       "{ " ++ s!"(void){v}n; (void){v}a; {a.release}({v}); " ++ "}",
      s!"static const vv_storage_allocator {pool} = " ++ "{" ++ a.allocate ++ ", " ++ pool ++ "_release};"]
 
-/-- Local products and arrays use the worker's own typedefs. A borrowed
-    product can include storage descriptors without owning their payloads. -/
+/-- Shared reads can inspect tags and nested descriptors without
+    constructing a variant or owning a store's payload. -/
 def headerValue (records : List Record) (ty : Ty) (borrowed := false) : Bool :=
   (ty.collectParams fun
     | .buf _ | .slots _ => if borrowed then some (.done []) else none
@@ -117,7 +117,7 @@ def headerValue (records : List Record) (ty : Ty) (borrowed := false) : Bool :=
     | .named name args => do
       let r ← records.find? (·.name == name)
       guard (!r.isResource && !r.isHostOwned && !r.isHostView && !r.isScoped &&
-        r.vtable.isEmpty && r.cases.isEmpty && r.allocator.isNone)
+        r.vtable.isEmpty && (borrowed || r.cases.isEmpty) && r.allocator.isNone)
       return .fields (r.fieldsAt args)
     | t => if t.isScalar then some (.done []) else none).isSome
 
@@ -149,8 +149,12 @@ private def headerProduct (p : Checked) (l : Layout) (t : Ty) : Result String :=
     | .named n args => do
       let some record := p.records.find? (·.name == n) | throw s!"unknown type '{n}'"
       let fields := (record.fieldsAt args).map fun f => worker.ctype f.ty
-      let key := recordGuard name (toString (record.alignment.getD 1) :: fields)
-      pure (String.intercalate "\n" ["#ifndef " ++ key, "#define " ++ key, ← emitRecord p worker t, "#endif"])
+      let shape := if record.cases.isEmpty then [toString (record.alignment.getD 1)] else
+        ["variant", toString record.cases.length] ++ record.cases.map (fun (_,count) => toString count)
+      let key := recordGuard name (shape ++ fields)
+      -- C++ readers use the same anonymous arm structs as the C11 worker.
+      let qualifier := if record.cases.isEmpty then "" else "__extension__ "
+      pure (String.intercalate "\n" ["#ifndef " ++ key, "#define " ++ key, qualifier ++ (← emitRecord p worker t), "#endif"])
     | _ => throw "expected a private product"
   return decl ++ s!"\ntypedef {name} {l.ctype t};"
 

@@ -13,3 +13,9 @@ fragment VisitLabels(visit, source, pairs)
 fragment CopyFields(target, source, fields)
   static for vv_field in fields
     target.vv_field = source.vv_field
+
+# Lend the payload of one alternative stored in an indexed row.
+family BorrowCase(name, Store, field, tag, T)
+  fn name(entries:ref<Store>, i:word) -> result:ref<T>@entries
+    selected := &entries[i].field
+    case(selected, tag, result)?

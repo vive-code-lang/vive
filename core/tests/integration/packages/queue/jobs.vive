@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+record Stamp repr C era tick:u32 derive copy forget
+record Range repr C first last:word derive copy forget
+private variant Payload = Mark stamp:Stamp | Sweep range:Range derive copy forget
+private record Job key:word payload:Payload derive copy forget
+
+type Jobs = buffer<Job>
+
+static for (kind, tag, T) in [(mark, Mark, Stamp), (range, Sweep, Range)]
+  fn put_{kind}(edit jobs:Jobs, key:word, value:T)
+    let job:Job = Job(key, tag(value))
+    vector_push(edit jobs, move job)?
+
+  instantiate BorrowCase(get_{kind}, Jobs, payload, tag, T)

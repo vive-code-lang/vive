@@ -71,7 +71,7 @@ private def hostInput? (s : Slot) (i : Nat) : Option Input :=
   else if let some (ty, writable) := Object.address? s then some (.address i ty writable)
   else some (.object i s.ty)
 
-private def Input.parameter (layout : Layout) : Input → Parameter
+private def Input.parameter (layout : Layout) (hidden : Std.HashSet Ty) : Input → Parameter
   | .boolean i => .single "bool " s!"x{i}"
   | .host i (.record name) => .single (layout.ctype (.host (.record name))) s!"x{i}"
   | .host i .text => .range "const uint8_t" i true
@@ -81,7 +81,7 @@ private def Input.parameter (layout : Layout) : Input → Parameter
   | .object i (.view w e) => .range ((if w then "" else "const ") ++ layout.ctype e) i
   | .object i (.slice e) => .range ("const " ++ layout.ctype e) i
   | .object i ty =>
-    if isState ty then stateParameter layout ty i else .single (layout.ctype ty ++ " ") s!"x{i}"
+    if isState ty then stateParameter layout hidden ty i else .single (layout.ctype ty ++ " ") s!"x{i}"
   | .span i => .range "const uint64_t" i
   | .bytes i w => .range (if w then "uint8_t" else "const uint8_t") i true
 
@@ -434,7 +434,14 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   for (s,_) in states do checkState module.graph entry s byValue
   let args := entry.args.zipIdx
   let publication := Publication.ofSlots symbol byValue outputs
-  let (objects,rustObjects) ← Object.declarations module.graph layout args
+  let residents := states.filterMap fun (s,_) => match s.ty.referent with
+    | .buf elem => some elem
+    | _ => none
+  let opaqueElems := residents.eraseDups.filter (!exposedElement module.graph.records ·)
+  let hidden := Std.HashSet.ofList (opaqueElems.map Ty.buf)
+  let exposed := if hidden.isEmpty then args else args.filter fun (s,_) => !hidden.contains s.ty.referent
+  let (objects,rustObjects) ← Object.declarations module.graph layout exposed
+  let objects := objects ++ opaqueDeclarations opaqueElems
   let inputs := args.filterMap fun (s,i) => hostInput? s i
   let views := args.filter fun (s,_) =>
     s.live && (s.ty.isMemoryView || s.ty.isHostBorrow || Object.isView s.ty || Object.edited s || isState s.ty)
@@ -458,7 +465,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let minimum := if module.fixedReads then LoadRuns.entryMinimum? proc else none
   let site := if form == .site then some (CallSite.plan views results (minimum.map (·.source))) else none
   let symbolName := if form == .site then "vv_site_" ++ symbol else symbol
-  let abi := inputs.map (Input.parameter layout) ++ publication.pointers.map (Lane.parameter layout)
+  let abi := inputs.map (Input.parameter layout hidden) ++ publication.pointers.map (Lane.parameter layout)
   let params := (site.toList.map fun _ => "struct " ++ CallSite.name symbol ++ " *site") ++ abi.flatMap Parameter.c
   let signature := (if embedded then "static inline " else "") ++ ret ++ " " ++ symbolName ++ "(" ++ cParameters params ++ ")"
   let typeDecl := if byValue then

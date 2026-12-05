@@ -4,6 +4,13 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 386 / contract 399 — lend typed payloads from private buffers
+
+[VC-013](../../core/spec/SPEC.md#vc-013) admits disposable, loan-free
+residents in dense host buffers. A C++ caller can hold the buffer
+and [borrow a single active payload](../../core/design/packages.md#borrow-a-variant-payload-from-an-opaque-buffer).
+Existing span and C handle interfaces are unchanged.
+
 ## Draft 385 / contract 398 — transfer responsibility for a host handle
 
 [VC-001](../../core/spec/SPEC.md#vc-001) and
