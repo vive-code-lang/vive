@@ -394,9 +394,13 @@ static void check_image() {
 
 static void check_pinned_image() {
     namespace v = vive::borrowed;
-    auto image = [](uint32_t color) {
+    auto blank = [] {
         vv_val_Image value;
         assert(v::vive_new_image(value) && v::vive_resize_image(value, 1));
+        return value;
+    };
+    auto image = [&](uint32_t color) {
+        auto value = blank();
         assert(v::vive_paint_pixel(value, 0, color));
         return vive::local_shared{std::move(value)};
     };
@@ -425,6 +429,30 @@ static void check_pinned_image() {
         assert(v::vive_row(*edit, 0, 1, row) && row[0] == 7);
     }
     assert(current == pin && !pin.edit());
+
+    // Both old handles disappear during construction. The row still belongs
+    // to the selected image until the new one is published.
+    current.update([&] {
+        pin = {};
+        current = image(21);
+        return blank();
+    }, [&](auto& next, auto refs, const auto& prior) {
+        assert(refs == 2 && v::vive_row(*prior, 0, 1, row));
+        return v::vive_paint_pixel(next, 0, row[0] + 1);
+    });
+    assert(v::vive_row(*current, 0, 1, row) && row[0] == 10);
+    before = &*current;
+    current.update(blank, [&](auto& target, auto refs, const auto& prior) {
+        assert(refs == 1 && !prior && &target == before);
+        return v::vive_paint_pixel(target, 0, 15);
+    });
+    pin = current;
+    current.update(blank, [&](auto&, auto, const auto&) {
+        current = image(29);
+        return false;
+    });
+    assert(v::vive_row(*current, 0, 1, row) && row[0] == 29);
+    assert(v::vive_row(*pin, 0, 1, row) && row[0] == 15);
 }
 
 static void check_value_owner() {

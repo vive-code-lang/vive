@@ -55,6 +55,24 @@ public:
   const T& operator*() const && = delete;
   std::size_t use_count() const noexcept { return held_ ? held_->refs : 0; }
   [[nodiscard]] editor edit() & noexcept { return editor(*this); }
+
+  // An exclusive edit is in place. Otherwise apply decides whether to publish.
+  template<class Make, class Apply>
+#if __has_cpp_attribute(gnu::always_inline)
+  [[gnu::always_inline]]
+#endif
+  void update(Make&& make, Apply&& apply) & {
+    if (auto loan = edit()) {
+      const local_shared none;
+      apply(*loan, std::size_t{1}, none);
+      return;
+    }
+    // Either callback can release the last reader or replace this slot.
+    const auto readers = use_count();
+    const auto prior = *this;
+    T fresh = make();
+    if (apply(fresh, readers, prior)) *this = local_shared(std::move(fresh));
+  }
 };
 
 }

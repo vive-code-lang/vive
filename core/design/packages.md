@@ -1274,6 +1274,40 @@ the allocation. If a payload has its own lifetime, retain its owner
 separately. Counts are local to the thread. See the
 [image client](../tests/integration/packages/queue/client.cc).
 
+Call `current.update(make, apply)` to edit in place when possible and
+create a new version while other readers keep the old one. Here
+`blank()` makes a one-pixel image. The writer flips the low eight
+bits of the current pixel, starting from zero if the slot is empty.
+
+```cpp
+current.update(blank, [&](auto& target, auto refs, const auto& prior) {
+    uint32_t color = 0;
+    if (refs) {
+        v::slice<uint32_t> row;
+        if (!v::vive_row(prior ? *prior : target, 0, 1, row)) return false;
+        color = row[0];
+    }
+    return v::vive_paint_pixel(target, 0, color ^ 0xff);
+});
+```
+
+The count includes the current handle and excludes any pin taken by
+`update`. The two callbacks run synchronously on the calling thread.
+
+| Handles at entry | What `apply` receives | What happens on return |
+|---|---|---|
+| One | The original object and an empty prior handle | Follows `edit()` above. Skips `make` and allocates nothing. |
+| Several | A fresh object from `make()` and a read-only pin on the original | A true result publishes the fresh object. |
+| None | A fresh object and an empty prior handle | A true result publishes the first version. |
+
+With one handle, a false result or exception leaves in-place changes
+intact. With several, the original is pinned **before** calling
+`make()`. A successful publication replaces even a version installed
+by a nested callback. A false result or exception while preparing a
+fresh version leaves any nested publication in place. The update
+returns no value. A caller that needs the operation's status can
+capture it separately from the publication decision.
+
 ### Edit a mobile record from a host method
 
 A host method can borrow a mobile record that requires disposal.
