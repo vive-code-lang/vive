@@ -7,6 +7,7 @@ namespace ViveProofs.Packages.Receipts
 open Vive.Core Vive.Compiler.Package Vive.Analysis.Reachable
 
 structure Policy (l r : Placement) (root : String) : Prop where
+  frames : l.framesFor root = r.framesFor root
   fresh : l.convention.fresh root = r.convention.fresh root
   runtime : l.convention.runtime root = r.convention.runtime root
 
@@ -40,7 +41,7 @@ theorem worker (original : buildWorker l o root = .ok (v,u)) (context : Context 
   rw [←original]
   unfold buildWorker
   dsimp only
-  simp only [hit,next,prices,context.includes,rowsEq,bind,Except.bind,policy.fresh,policy.runtime]
+  simp only [hit,next,prices,context.includes,rowsEq,bind,Except.bind,policy.frames,policy.fresh,policy.runtime]
 
 /-- In an unoptimized link, the returned unit receipt supplies the
     only worker names at which a declaration or boundary must agree. -/

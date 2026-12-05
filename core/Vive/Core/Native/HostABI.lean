@@ -446,8 +446,11 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     let n := toString i
     return some ("  " ++ layout.ctype s.ty ++ " x" ++ n ++ " = { p" ++ n ++ ", n" ++ n ++ " };")
   let (bankInit,banks) := bankFrame args.length
-  let invocation := workerCall module entry.name args banks (form == .bound)
-  let state := stateBinding layout states (module.inputs.getD entry.name []) mayFault
+  let dispatch := !protectCancellation && form == .bound .dispatch
+  let execute := form == .bound .execute
+  let part := if dispatch then BoundPart.dispatch else if execute then .execute else .whole
+  let invocation := workerCall module entry.name args banks form.prepared
+  let state := stateBinding layout states (module.inputs.getD entry.name []) mayFault part
   let status := Publication.Status.of mayFault (!state.retire.isEmpty)
   let locals := (vacantParams args).map fun (s,i) => "  " ++ layout.ctype s.ty ++ " x" ++ toString i ++ ";"
   let ret := publication.resultType.getD "bool"
@@ -464,29 +467,41 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let failure := publication.decline
   let dispose := if banked then module.frames.dispose entry.name "rows" 0 args.length else []
   let finish := publication.finish status invocation protectCancellation banked (state.retire ++ dispose)
-  let refinements ← args.flatMapM fun (s,i) => do
+  let checksBySlot ← args.mapM fun (s,i) => do
     if isState s.ty then return []
     let checks ← Object.inputChecks module.graph s i failure
-    if form == .bound && !checks.isEmpty then
+    if form.prepared && !checks.isEmpty then
       if let .slice elem := s.ty then
         let ty := layout.ctype elem
         return [s!"  const {ty} *p{i} = (const {ty} *)frame->x{i}.data;",
                 s!"  size_t n{i} = frame->x{i}.len;"] ++ checks
     return checks
+  let refinements := checksBySlot.flatten
   let values := (invalidInputs.map fun test => "  if (" ++ test ++ ") return " ++ failure ++ ";") ++
     (if module.fpEnvironment then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else [])
   let binding := state.prepare ++ (if banked then bankInit else [])
-  if form == .bound then
+  if form.prepared then
     let slots := entry.args.toArray
     let b := BoundFrame.ofParams symbol abi fun i => layout.ctype slots[i]!.ty
     let ranges := guardHostRanges layout views ("frame" :: results) false module.fixedReads minimum failure
     let prepare := ["  frame->owner = 0;"] ++ ranges ++ descriptors ++ b.save ++
       ["  frame->owner = (uintptr_t)frame;", "  return true;"]
-    let run := ["  if (frame->owner != (uintptr_t)frame) return false;"] ++
-      b.load ++ values ++ refinements ++ binding ++ locals
-    let code := b.storage ++ "\n" ++ b.bindSignature ++ " {\n" ++ String.intercalate "\n" prepare ++
-      "\n}\n" ++ definition entry false b.runSignature ++ " {\n" ++ String.intercalate "\n" run ++ "\n" ++ finish
-    return {code, signature := b.runSignature, typedHeader := some b.header, emitHeader := true}
+    let bind := b.bindSignature ++ " {\n" ++ String.intercalate "\n" prepare ++ "\n}\n"
+    let live := ["  if (frame->owner != (uintptr_t)frame) return false;"]
+    let admit := values ++ refinements
+    let code := if dispatch then
+        let used := Std.HashSet.ofList <| (args.zip checksBySlot).filterMap fun ((s,i),checks) =>
+          if isState s.ty || !checks.isEmpty then some s!"x{i}" else none
+        let run := live ++ b.load used.contains ++ admit ++ state.prepare
+        b.storage ++ "\nextern " ++ b.executeSignature ++ ";\n" ++ bind ++ b.runSignature ++
+          " {\n" ++ String.intercalate "\n" run ++ "\n" ++ b.forward
+      else
+        let head := if execute then definition entry false b.executeSignature
+                    else bind ++ definition entry false b.runSignature
+        let run := (if execute then b.load else live ++ b.load ++ admit) ++ binding ++ locals
+        b.storage ++ "\n" ++ head ++ " {\n" ++ String.intercalate "\n" run ++ "\n" ++ finish
+    return {code, signature := if execute then b.executeSignature else b.runSignature,
+            typedHeader := if execute then none else some b.header, emitHeader := !execute}
   let ranges := match site with
     | none => guardHostRanges layout views results (publication.lanes.all (·.carrier == .word))
         module.fixedReads minimum failure

@@ -28,15 +28,21 @@ private def Parameter.args : Parameter → List String
   | .wrapped _ _ name => [s!"detail::handle_access::address({name})"]
   | .range _ i _ => [s!"p{i}.data()", s!"p{i}.size()"]
 
-inductive Form where
-  | ordinary | site | bound
+inductive BoundPart where
+  | whole | dispatch | execute
   deriving BEq
+
+inductive Form where
+  | ordinary | site | bound (part : BoundPart)
+  deriving BEq
+
+def Form.prepared (form : Form) := form matches .bound _
 
 def borrowed (symbol ret : String) (params : List Parameter) (embedded : Bool) (form : Form)
     (extra : List String := []) :=
   let formals := params.map Parameter.cpp
   let (guardName,name,target,formals) := match form with
-    | .bound =>
+    | .bound _ =>
       ("VV_BOUND_SPANS_" ++ symbol, "bind", "site.bind", s!"::vive::bound_call<&::{symbol}> &site" :: formals)
     | .site =>
       ("VV_SITE_SPANS_" ++ symbol, "call", "site", s!"::vive::call_site<&::{symbol}> &site" :: formals)
@@ -68,7 +74,6 @@ structure BoundFrame where
   values : List Parameter
   fields : List String
   save : List String
-  load : List String
 
 def BoundFrame.ofParams (symbol : String) (abi : List Parameter) (descriptor : Nat → String) : BoundFrame :=
   let (values,fixed) := abi.partition (· matches .single ..)
@@ -77,10 +82,7 @@ def BoundFrame.ofParams (symbol : String) (abi : List Parameter) (descriptor : N
     | .pointer ty n | .wrapped ty _ n | .single ty n => (ty ++ n, n)
   { symbol, abi, fixed, values,
     fields := fields.map fun (decl,_) => decl ++ ";",
-    save := fields.map fun (_,n) => s!"  frame->{n} = {n};",
-    load := fixed.filterMap fun
-      | .pointer ty n | .wrapped ty _ n => some s!"  {ty}{n} = frame->{n};"
-      | _ => none }
+    save := fields.map fun (_,n) => s!"  frame->{n} = {n};" }
 
 namespace BoundFrame
 
@@ -93,9 +95,22 @@ def bindSignature (b : BoundFrame) :=
   "bool vv_bind_" ++ b.symbol ++ "(" ++
     cParameters (("struct " ++ b.tag ++ " *frame") :: b.fixed.flatMap Parameter.c) ++ ")"
 
-def runSignature (b : BoundFrame) :=
-  "bool vv_run_" ++ b.symbol ++ "(" ++
+def load (b : BoundFrame) (uses : String → Bool := fun _ => true) :=
+  b.fixed.filterMap fun
+    | .pointer ty n | .wrapped ty _ n => if uses n then some s!"  {ty}{n} = frame->{n};" else none
+    | _ => none
+
+private def signature (b : BoundFrame) (entry : String) :=
+  "bool " ++ entry ++ "(" ++
     cParameters (("const struct " ++ b.tag ++ " *frame") :: b.values.flatMap Parameter.c) ++ ")"
+
+def runSignature (b : BoundFrame) := b.signature ("vv_run_" ++ b.symbol)
+private def execution (b : BoundFrame) := "vv_exec_" ++ b.symbol
+def executeSignature (b : BoundFrame) := b.signature b.execution
+
+def forward (b : BoundFrame) :=
+  "  return " ++ b.execution ++ "(" ++
+    String.intercalate ", " ("frame" :: b.values.flatMap Parameter.raw) ++ ");\n}"
 
 /-- Keep the caller's range types until the frame needs binding. Only watched
     inputs need a descriptor on the path that reuses the frame. -/
@@ -124,7 +139,7 @@ def header (b : BoundFrame) :=
   let method := fun (name symbol : String) (params : List Parameter) =>
     "    bool " ++ name ++ "(" ++ String.intercalate ", " (params.flatMap Parameter.c) ++ ") noexcept {\n" ++
     "        return detail::" ++ symbol ++ "(" ++ String.intercalate ", " ("&frame_" :: params.flatMap Parameter.raw) ++ ");\n    }"
-  let ranges := borrowed b.symbol "bool" b.fixed false .bound b.watched
+  let ranges := borrowed b.symbol "bool" b.fixed false (.bound .whole) b.watched
   String.intercalate "\n" [
     s!"#if defined(__cplusplus) && !defined(VV_BOUND_CALL_{b.symbol})",
     s!"#define VV_BOUND_CALL_{b.symbol}", "#include \"vive_core.h\"",

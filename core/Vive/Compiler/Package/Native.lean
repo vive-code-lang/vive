@@ -118,7 +118,8 @@ def Recipe.inlineHost? (recipe : Recipe) : Result (Option InlineHost) := do
   return some ⟨symbol,l.fpEnvironment,wrapper,{unit with declarations := header ++ unit.declarations},layout.imports?⟩
 
 def Recipe.companions (recipe : Recipe) : List Native.HostABI.Form :=
-  (if recipe.callSite then [.site] else []) ++ (if recipe.boundCall then [.bound] else [])
+  let side := if recipe.boundEntries.isEmpty then Native.HostABI.BoundPart.whole else .dispatch
+  (if recipe.callSite then [.site] else []) ++ (if recipe.boundCall then [.bound side] else [])
 
 def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
     (types : String) : Result NativeProduct := do
@@ -142,7 +143,11 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
     pure (wrapper.code :: extra.map Prod.fst, some {wrapper with typedHeader}, embedded)
   else do
     let workers ← recipe.roots.mapM fun (n,s) => publicWorker l n s
-    pure (workers, none, none)
+    let frames ← recipe.boundEntries.mapM fun sym => do
+      let q ← graph.procedure root
+      let w ← Native.HostABI.exportWrapper l.toModule q sym concurrent false false (form := .bound .execute)
+      return w.code
+    pure (workers ++ frames, none, none)
   let defs ← l.definitions (some ⟨root, true⟩) (wrappers := wrappers)
   let mut remarks := #[]
   for worker in l.workerFrames do

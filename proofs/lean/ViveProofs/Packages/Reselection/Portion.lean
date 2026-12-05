@@ -87,6 +87,55 @@ theorem covers_iff (h : Layout.Derived r p es trust sums obj pub mode (some s)) 
   simp only [Receipts.Available,Covers,identified b plain]
   rfl
 
+/-- At a retained worker, export aliases resolve identically even if
+    the smaller graph omits unrelated roots. -/
+theorem binding_key (h : Layout.Derived l p es trust sums obj pub mode sel)
+    (plain : l.workers.named = []) (kept : Kept l n) (key : String) :
+    l.workers.index.concrete[key]? = some n ↔
+      ∃ q, p.findProc? key = some q ∧ workerSymbol p.records q (concrete key) = n := by
+  obtain ⟨_,_,b⟩ := h.sources
+  constructor
+  · intro hit
+    have present : key ∈ l.workers.index.concrete := by
+      rw [Std.HashMap.mem_iff_contains,Std.HashMap.contains_eq_isSome_getElem?,hit]; rfl
+    obtain ⟨_,q,_,get,symbol,_⟩ := b.binding_origin present
+    exact ⟨q,get,by rw [←symbol,Workers.root,Std.HashMap.getElem!_eq_get!_getElem?,hit]; rfl⟩
+  · rintro ⟨q,get,id⟩
+    obtain ⟨v,need,_,sym⟩ := (identified b plain).mp kept
+    have name : v.decl.name = key := (Symbol.exact_iff.mp (sym.trans id.symm)).2.1
+    rw [name] at need
+    have present := (available b plain).mpr ((reads_iff b plain).mpr need)
+    obtain ⟨_,q',_,found,symbol,_⟩ := b.binding_origin present
+    cases Option.some.inj (found.symm.trans get)
+    rw [←id,←symbol,Workers.root,Std.HashMap.getElem!_eq_get!_getElem?,
+      show l.workers.index.concrete[key]? = some l.workers.index.concrete[key] from Std.HashMap.getElem?_eq_some_getElem]
+    rfl
+
+private theorem add_frame (w : Workers) (xs : Std.HashMap String (List String)) (e : Export) (n : String) :
+    (w.addBoundEntry xs e).getD n [] =
+      if (e.host && e.boundCall) ∧ w.index.concrete[e.name]? = some n then
+        e.symbol :: xs.getD n [] else xs.getD n [] := by
+  unfold Workers.addBoundEntry
+  by_cases use : (e.host && e.boundCall) = true
+  · cases h : w.index.concrete[e.name]? with
+    | none => simp [use]
+    | some k =>
+      by_cases same : k = n
+      · simp [use,same]
+      · simp [use,Std.HashMap.getD_insert,same,Ne.symm same]
+  · simp [use]
+
+private theorem frames (l r : Workers) (es : List Export) (n : String)
+    (same : ∀ k : String, l.index.concrete[k]? = some n ↔ r.index.concrete[k]? = some n)
+    (a b : Std.HashMap String (List String)) (initial : a.getD n [] = b.getD n []) :
+    (es.foldl l.addBoundEntry a).getD n [] = (es.foldl r.addBoundEntry b).getD n [] := by
+  induction es generalizing a b with
+  | nil => exact initial
+  | cons e es ih =>
+    simp only [List.foldl_cons]
+    apply ih
+    simp only [add_frame,same,initial]
+
 variable (old : Layout.Derived l p es trust sums obj pub mode prior) (plain : l.workers.named = [])
     (next : Layout.Derived r p es trust sums obj pub mode sel) (small : Subgraph l r)
     (mono : Resolution.Concrete p)
@@ -142,8 +191,15 @@ theorem policy (shared : Slice.Equivalent l.convention.bankRoots r.convention.ba
   have f : l.convention.fresh n = r.convention.fresh n := by
     apply Bool.eq_iff_iff.mpr
     rw [old.fresh,next.fresh,shared n]
-  refine ⟨f,?_⟩
-  simp only [Convention.runtime,Convention.banked,f,flags old plain next small mono m]
+  have env := flags old plain next small mono m
+  have decl : l.workers.byName[n]!.decl = r.workers.byName[n]!.decl :=
+    Receipts.declaration (small.body m)
+  have matched := fun k => (binding_key old plain (small.packed.subset m) k).trans
+    (binding_key next small.reused m k).symm
+  have frame := frames l.workers r.workers es n matched {} {} rfl
+  refine ⟨?_,f,?_⟩
+  · simp only [Placement.framesFor,old.boundEntries,next.boundEntries,decl,env,frame]
+  · simp only [Convention.runtime,Convention.banked,f,env]
 
 include mono in
 theorem host (e : Export) (seen : Plans.Selected es sel e) :

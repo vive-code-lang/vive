@@ -41,28 +41,14 @@ private theorem local_root (h : Layout.Derived l p es trust sums obj pub mode se
     (plain : l.workers.named = []) (kept : Kept l n) :
     l.localRoots.contains n ↔ ∃ e ∈ es, e.localBodies ∧
       ∃ q, p.findProc? e.name = some q ∧ workerSymbol p.records q (concrete e.name) = n := by
-  obtain ⟨_,_,b⟩ := h.sources
   rw [h.localRoots,Std.HashSet.contains_ofList,List.contains_iff_mem,List.mem_filterMap]
   constructor
   · rintro ⟨e,mem,hit⟩
     split at hit
-    · rename_i chosen
-      have present : e.name ∈ l.workers.index.concrete := by
-        rw [Std.HashMap.mem_iff_contains,Std.HashMap.contains_eq_isSome_getElem?,hit]; rfl
-      obtain ⟨_,q,_,get,symbol,_⟩ := b.binding_origin present
-      exact ⟨e,mem,chosen,q,get,by rw [←symbol,Workers.root,Std.HashMap.getElem!_eq_get!_getElem?,hit]; rfl⟩
+    · exact ⟨e,mem,by assumption,(binding_key h plain kept _).mp hit⟩
     · cases hit
-  · rintro ⟨e,mem,chosen,q,get,key⟩
-    obtain ⟨v,need,_,sym⟩ := (identified b plain).mp kept
-    have name : v.decl.name = e.name := (Symbol.exact_iff.mp (sym.trans key.symm)).2.1
-    rw [name] at need
-    have present := (available b plain).mpr ((reads_iff b plain).mpr need)
-    obtain ⟨_,q',_,found,symbol,_⟩ := b.binding_origin present
-    cases Option.some.inj (found.symm.trans get)
-    refine ⟨e,mem,?_⟩
-    rw [if_pos chosen,←key,←symbol,Workers.root,Std.HashMap.getElem!_eq_get!_getElem?,
-      show l.workers.index.concrete[e.name]? = some l.workers.index.concrete[e.name] from Std.HashMap.getElem?_eq_some_getElem]
-    rfl
+  · rintro ⟨e,mem,chosen,key⟩
+    exact ⟨e,mem,by rw [if_pos chosen]; exact (binding_key h plain kept _).mpr key⟩
 
 variable {l r : Placement} {o : RecipeOptions}
 variable (old : Plans.Certificate p es trust o obj pub mode none out l ws hs)

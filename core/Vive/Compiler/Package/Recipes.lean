@@ -25,6 +25,7 @@ structure Recipe where
   entryRanges : List WordContract := []
   callSite : Bool := false
   boundCall : Bool := false
+  boundEntries : List String := []
   inlineBodies : List Body := []
   stateTypes : List Ty := []
   deriving ToJson, FromJson
@@ -140,6 +141,7 @@ def buildWorker (layout : Placement) (options : RecipeOptions) (member : String)
   let prices := examined.prices.toList.filter (!content.reads.contains ·)
   let recipe := {
     symbol := member, roots := [(member,member)], host := false, freshBanks := layout.convention.fresh member
+    boundEntries := layout.framesFor member
     optimize := options.optimize, debugDirs? := options.debugDirs?, runtime := layout.convention.runtime member
     bodies, records, residents, effects := content.effects, imports := content.imports.eraseDups : Recipe}
   return (recipe,⟨content.reads.toList,content.contacts.toList,prices⟩)
@@ -246,6 +248,7 @@ def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export)
   let recipe := {
     symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, freshBanks := true
     callSite := entry.callSite, boundCall := entry.boundCall
+    boundEntries := if entry.boundCall && !direct && !(layout.framesFor root).isEmpty then [entry.symbol] else []
     optimize := options.optimize, debugDirs? := options.debugDirs?, entryRanges := entry.entryRanges
     runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)
     stateTypes := storeTypes wrapper.decl
@@ -267,7 +270,7 @@ def buildHost (layout : Placement) (options : RecipeOptions) (entry : Export) : 
   let (worker,uses) ← buildWorker layout options root
   return ({worker with
     symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, freshBanks := true
-    callSite := entry.callSite, boundCall := entry.boundCall
+    callSite := entry.callSite, boundCall := entry.boundCall, boundEntries := []
     entryRanges := entry.entryRanges, stateTypes := storeTypes q.decl
     runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)},uses)
 

@@ -82,6 +82,7 @@ private theorem Seen.wrapper (h : Seen l r (root l e)) (ctx : Context l r) (site
   have key : r.workers.exportRoot e = n := site.binding.symm
   have owned : l.workers.byName[n]!.decl.args.head?.any (·.ty == .owner) =
       r.workers.byName[n]!.decl.args.head?.any (·.ty == .owner) := h.owner
+  have frames : l.framesFor n = r.framesFor n := site.policy.frames
   have use : l.convention.runtime n = r.convention.runtime n := site.policy.runtime
   have cut : l.boundaries.contains n = r.boundaries.contains n := h.cut
   have body : observation l n = observation r n := h.body
@@ -94,7 +95,7 @@ private theorem Seen.wrapper (h : Seen l r (root l e)) (ctx : Context l r) (site
   unfold n at *
   simp only [effects]
   simp only [body]
-  simp only [HostRecipe.header_iff.mpr old,header,bind,Except.bind,ctx.includes,owned,use,cut,editors]
+  simp only [HostRecipe.header_iff.mpr old,header,bind,Except.bind,ctx.includes,owned,use,cut,editors,frames]
 
 private theorem host' (ran : buildHost l o e = .ok (v,u)) (ctx : Context l r) (inputs : Inputs l r u)
     (site : Host l r e u) (direct : l.hostDefinition e)

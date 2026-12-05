@@ -46,22 +46,33 @@ structure StateBinding where
   retire : List String := []
 
 def stateBinding (l : Layout) (states : List (Slot × Nat)) (values : List Nat)
-    (mayFault : Bool) : StateBinding := Id.run do
+    (mayFault : Bool) (part := BoundPart.whole) : StateBinding := Id.run do
   let mut checks := #[]
   let mut bind := #[]
   let mut invalid := #[]
+  let mut changed := #[]
   for (s,i) in states do
-    let drop := l.dropName s.ty.referent
-    checks := checks.push s!"  if (x{i}->failed || (x{i}->drop && x{i}->drop != {drop})) return false;"
-    if s.ty matches .ref _ then
-      unless values.contains i do
+    let shared := s.ty matches .ref _
+    if part != .execute then
+      let drop := l.dropName s.ty.referent
+      let wrong := s!"x{i}->drop != {drop}"
+      let refused := s!"x{i}->failed || (x{i}->drop && {wrong})"
+      checks := checks.push s!"  if ({refused}) return false;"
+      if part == .dispatch then
+        changed := changed.push (if shared then refused else s!"x{i}->failed || {wrong}")
+      unless shared do bind := bind.push s!"  x{i}->drop = {drop};"
+    if part != .dispatch then
+      if shared && !values.contains i then
         bind := bind.push s!"  {l.ctype s.ty} r{i} = {storageAddress s.ty i};"
-    else
-      bind := bind.push s!"  x{i}->drop = {drop};"
-      if mayFault then
+      if !shared && mayFault then
         let empty := if s.ty matches .slots _ then "{NULL, NULL, 0, 0}" else "{NULL, 0, 0}"
         invalid := invalid.push (s!"    *x{i} = VV_LITERAL({stateCarrier s.ty})" ++ "{" ++ empty ++ ", NULL, true};")
   let init := checks.toList ++ bind.toList
+  -- Live handles can change between calls. Only skip the stores if all
+  -- edited handles already have the right disposer and every handle is valid.
+  if !bind.isEmpty && part == .dispatch then
+    let test := String.intercalate " || " changed.toList
+    return ⟨["  if (" ++ test ++ ") {"] ++ init.map ("  " ++ ·) ++ ["  }"], []⟩
   if invalid.isEmpty then return ⟨init,[]⟩
   return ⟨"  int state_status;" :: init, ["  if (state_status < 0) {"] ++ invalid.toList ++ ["  }"]⟩
 

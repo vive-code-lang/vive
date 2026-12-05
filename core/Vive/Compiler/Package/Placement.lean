@@ -207,6 +207,7 @@ def BoundaryCache.build (g : Checked) (read : String → Boundary) : BoundaryCac
 structure Placement where
   localRoots : Std.HashSet String
   localCopies : Thunk (Std.HashSet String)
+  boundEntries : Std.HashMap String (List String)
   workers : Workers
   convention : Convention
   dependencies : CheckedProc → List String
@@ -217,6 +218,20 @@ structure Placement where
   nodes : List (String × Node)
   prices : Std.HashMap String (Option Nat)
   facts : BoundaryCache
+
+def Workers.addBoundEntry (w : Workers) (entries : Std.HashMap String (List String)) (e : Export) :=
+  if e.host && e.boundCall then
+    match w.index.concrete[e.name]? with
+    | none => entries
+    | some n => entries.insert n (e.symbol :: entries.getD n [])
+  else entries
+
+/-- An archive supplies only its declared ABI. Concurrent calls stay
+    inside the host's cancellation scope. -/
+def Placement.framesFor (l : Placement) (n : String) : List String :=
+  let names := l.boundEntries.getD n []
+  if names.isEmpty || l.workers.byName[n]!.decl.nativeLeaf.isSome || (l.convention.flags.getD n 0).testBit 2 then []
+  else names
 
 def Placement.prepare (program : Checked) (exports : List Export) (trusted : List String)
     (summaries : Std.HashMap String CallSummary) (objects : Std.HashMap String (List String))
@@ -255,13 +270,14 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
   let localRoots := exports.filterMap fun e =>
     if e.localBodies then workers.index.concrete[e.name]? else none
   let boundaries := Std.HashSet.ofList entries
+  let boundEntries := exports.foldl workers.addBoundEntry {}
   let prices := Std.HashMap.ofList (nodes.map fun (n,node) => (n,node.price))
   -- Gather visits reachable bodies only. Share the eligible set across all
   -- requested roots without scanning the boundaries on the default path.
   let localCopies := Thunk.mk fun _ => boundaries.filter fun n =>
     (prices.getD n none).isSome && !convention.banked n
   return { workers, convention, closed, dependencies := deps, mask, facts, boundaries, prices
-           localRoots := Std.HashSet.ofList localRoots, localCopies
+           localRoots := Std.HashSet.ofList localRoots, localCopies, boundEntries
            entries := entries.filter (wanted mask), nodes }
 
 end Vive.Compiler.Package

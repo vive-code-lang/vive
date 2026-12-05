@@ -188,6 +188,9 @@ int main(int argc, char **) {
     vive::call_site<&vive_copy_byte> copy;
     check_pair(vive_append_pair);
     check_pair(pair);
+    vive::bound_call<&vive_append_pair> bound;
+    auto invoke = [&](auto... args) { return vive::borrowed::call_bound(bound, args...); };
+    check_pair(invoke);
     check_bytes(vive_copy_byte);
     check_bytes(copy);
     check_bound_calls();

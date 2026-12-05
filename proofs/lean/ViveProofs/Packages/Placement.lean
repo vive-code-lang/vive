@@ -80,6 +80,7 @@ structure Derived (l : Placement) (p : Checked) (exports : List Export) (trusted
   nodes : l.nodes = describeNodes l.workers closed (hostOnly closed exports archive)
   convention : BankRoots.Describes l.convention (flags l.workers) (hostOnly closed exports archive)
     l.nodes (BankRoots.sources l.workers objects) selection
+  boundEntries : l.boundEntries = exports.foldl l.workers.addBoundEntry {}
   localRoots : l.localRoots = .ofList (exports.filterMap fun e =>
     if e.localBodies then l.workers.index.concrete[e.name]? else none)
   localCopies : l.localCopies.get = l.boundaries.filter (fun n =>
@@ -102,7 +103,7 @@ theorem derived (ran : Placement.prepare p exports trusted summaries objects arc
   obtain ⟨c,banks,more⟩ := Result.bind_ok more
   obtain ⟨writes,saved,done⟩ := Result.bind_ok more
   cases done
-  refine ⟨prepared,hosts,rfl,rfl,rfl,BankRoots.prepared banks,rfl,rfl,rfl,rfl,rfl,rfl,permits,grants,fun n => ?_⟩
+  refine ⟨prepared,hosts,rfl,rfl,rfl,BankRoots.prepared banks,rfl,rfl,rfl,rfl,rfl,rfl,rfl,permits,grants,fun n => ?_⟩
   dsimp only
   rw [cached]
   apply made

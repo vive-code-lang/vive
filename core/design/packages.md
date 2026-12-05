@@ -958,6 +958,13 @@ It stores the pointers and range descriptors without allocating or
 copying the data. Each call reads current data, checks input values and
 handle state, and uses the ordinary worker and publication rules.
 
+When a separate source worker handles the call, the host can pass it
+the bound frame and the current by-value inputs. The worker reads
+borrowed addresses from the frame. The host checks every handle before
+installing any missing disposer. Repeating a valid binding requires no
+disposer writes. Prebuilt workers use their published ABI. Calls that
+require cancellation protection stay inside the host’s protected scope.
+
 Call `reset()` before releasing or resizing the storage and bind again
 before the next call. The frame cannot detect a moved or resized buffer.
 It refuses calls after a failed bind, after a reset, or at a different

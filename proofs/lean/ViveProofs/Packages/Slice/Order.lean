@@ -18,6 +18,7 @@ structure Reordered (l r : Placement) : Prop where
   closed : r.closed = l.closed
   mask : r.mask = l.mask
   boundaries : Same r.boundaries l.boundaries
+  frames : r.framesFor = l.framesFor
   locals : r.localRoots = l.localRoots
   copies : Same r.localCopies.get l.localCopies.get
   entries : Equivalent r.entries l.entries
@@ -34,7 +35,7 @@ theorem reorder (h : Layout.Derived l p es trust summaries objects archive close
     simp only [remask,valid,Std.HashSet.contains_ofList,List.contains_iff_mem,order n,←Std.HashSet.mem_iff_contains]
     rw [h.selected,h.boundary]
     simp [Layout.Requested]
-  refine ⟨rfl,rfl,rfl,rfl,rfl,keys,rfl,fun n => ?_,fun n => ?_,rfl,rfl,rfl⟩
+  refine ⟨rfl,rfl,rfl,rfl,rfl,keys,rfl,rfl,fun n => ?_,fun n => ?_,rfl,rfl,rfl⟩
   · change ((copySet l (remask l s).boundaries).get).contains n = l.localCopies.get.contains n
     rw [h.localCopies]
     exact ((Std.HashSet.Equiv.of_forall_contains_eq keys).filter _).contains_eq
@@ -65,7 +66,7 @@ theorem worker : buildWorker r o = buildWorker l o := by
   funext n
   unfold buildWorker Placement.gather
   dsimp only
-  rw [h.part,(h.importSet _ n).2,h.workers,h.convention]
+  rw [h.part,(h.importSet _ n).2,h.frames,h.workers,h.convention]
 
 theorem wrapper : buildWrapper r o = buildWrapper l o := by
   have inline : r.inlineBodies = l.inlineBodies := by
@@ -76,7 +77,7 @@ theorem wrapper : buildWrapper r o = buildWrapper l o := by
       show ∀ n, r.boundaries.contains n = l.boundaries.contains n from h.boundaries]
   funext e
   unfold buildWrapper
-  simp only [inline,h.workers,h.convention,h.facts,show ∀ n, r.boundaries.contains n = l.boundaries.contains n from h.boundaries]
+  simp only [inline,h.frames,h.workers,h.convention,h.facts,show ∀ n, r.boundaries.contains n = l.boundaries.contains n from h.boundaries]
 
 theorem host : buildHost r o = buildHost l o := by
   funext e
