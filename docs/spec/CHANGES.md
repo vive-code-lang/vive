@@ -4,6 +4,18 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 397 / contract 410 — compare integer sequences and record fields
+
+[Surface](../../surface/spec/SPEC.md#s-frame-001) compares integer arrays
+and slices with `==` and `!=`. [EqualFields](../../core/std/record_fields.vive)
+uses these comparisons on the selected fields of a record. The
+[Core rule](../../core/spec/SPEC.md#vc-007) infers `integer(T)` for a
+generic slice and requires the same element type on both sides.
+Floating-point arrays and raw record storage are outside this rule.
+
+A C++ program can bind a [constant interface](../../core/tests/integration/open_interface/README.md#use-typed-c-methods)
+to a receiver in static storage. No ABI or existing syntax changes.
+
 ## Draft 396 / contract 409 — iterate over typed items and bind host methods
 
 [Surface](../../surface/spec/SPEC.md#s-frame-001) can bind a copied
@@ -7128,3 +7140,5 @@ Interface review at `4d420454665fb39a9753a281b16f06aaa1e386bf`: Reviewed VC-005,
 Interface review at `d7d995b3c9c41bd296b144050cce44bf840c883e`: Reviewed the direct calling convention for shared source workers. Archived calls, mutable places and the two ordinary exits retain their existing contract.
 
 Interface review at `dafdd3b9cd34cc598ac5850618c753afb63bbc7b`: Reviewed collection traversal, independent source replay, callback argument types and the unchanged public C interface.
+
+Interface review at `6a324c80ff35c81dba7fce751b3bebd482971719`: Reviewed integer requirements, array loans, field comparisons, constant receiver bindings and their source and typing rules.

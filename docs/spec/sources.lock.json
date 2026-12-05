@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "dafdd3b9cd34cc598ac5850618c753afb63bbc7b",
+  "reviewed_commit": "6a324c80ff35c81dba7fce751b3bebd482971719",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed collection traversal, independent source replay, callback argument types and the unchanged public C interface."
+  "review_reason": "Reviewed integer requirements, array loans, field comparisons, constant receiver bindings and their source and typing rules."
 }
