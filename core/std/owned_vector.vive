@@ -51,6 +51,17 @@ fn reserve_exact<T>(edit vec, additional)
   guard len <= required
   buffer.reserve vec required ?
 
+fn extend<T>(edit vec, src:slice<T>)
+  reserve(edit vec, src.len)?
+  buffer.extend_from_slice vec src ?
+
+# Claim space before appending so allocation refusal preserves the prefix.
+fn extend_bytes(edit vec:Vector<u8>, src:bytes)
+  reserve(edit vec, src.len)?
+  for b in src
+    byte := u8(b)
+    buffer.put vec byte ?
+
 # Initialize the reserved tail up to stop. Never shrink or reallocate.
 fn extend_to<T>(edit vec, stop, value:T)
   guard stop <= vec.capacity
@@ -131,6 +142,22 @@ fn vector_truncate<T> edit vec edit length
 fn vector_clear<T>(edit vec)
   zero = 0
   vector_truncate vec zero either
+
+fn vector_from_slice<T>(src:slice<T>) -> vec
+  n = src.len
+  buffer.init vec n ?
+  on fail drop(vec)
+  buffer.extend_from_slice vec src ?
+
+# Establish capacity before replacing any live items.
+fn vector_assign<T>(edit vec, src:slice<T>)
+  n = src.len
+  if n == vec.len
+    buffer.copy_from_slice vec 0 n src ?
+    return
+  buffer.reserve vec n ?
+  vector_clear(edit vec)?
+  buffer.extend_from_slice vec src ?
 
 # Exchange one initialized element with the caller's live item. On refusal
 # the caller still holds its original item and the vector is unchanged.

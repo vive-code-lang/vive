@@ -25,6 +25,24 @@ to fill the uninitialized suffix up to length `stop` with copies of
 `stop` exceeds capacity, the call refuses before writing. It never
 reallocates or truncates the buffer.
 
+## Copy a typed slice
+
+Use [owned_vector.vive](owned_vector.vive) when the elements permit
+copying. These operations infer the element type from the source.
+
+| What you need | Call |
+|---|---|
+| A fresh buffer with exactly enough room | `saved := vector_from_slice(rows[first,count])?` |
+| A longer vector with the old prefix intact | `vector_extend(edit data, more)?` |
+| Replace the live contents, reusing existing capacity | `vector_assign(edit data, saved[0,saved.len])?` |
+
+If allocation fails, the destination keeps its previous contents.
+Assigning an empty slice clears the vector. Assignment also requires
+permission to forget the old elements. The source must borrow a
+different owner. Use [vector_extend_copy_within](vector_extend_within.vive)
+to duplicate part of the same buffer, or the [clone cursor](slice_clone.vive)
+to supply a new owner for each element that cannot be copied.
+
 ## Copy bytes into a fresh buffer
 
 Import [byte_buffer.vive](byte_buffer.vive), or add `byte_buffer` to the
@@ -33,6 +51,12 @@ for a whole byte view. To copy a window, write
 `byte_buffer_copy(src[offset,count], data)?`. The result owns its
 storage and has length and capacity equal to the number of bytes copied.
 It stays valid after the source loan ends.
+
+To append a byte view to an existing `buffer<u8>`, import
+[`owned_vector.vive`](owned_vector.vive) and use
+`vector_extend_bytes(edit data, src)?`. It reserves room once, using
+the vector's growth policy. An empty view leaves the buffer unchanged.
+If growth fails, the original bytes and length survive.
 
 Use `byte_buffer_zeroed(size, data)?` when you need zeros. It uses
 `buffer.repeat`. If you already have the bytes, copying them directly

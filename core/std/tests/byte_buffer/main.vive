@@ -62,5 +62,16 @@ fn run val size -> answer
   vector_extend_to(edit data,6,seed)?
   vector_extend_to(edit data,3,seed)?
   guard data.len == 6, data[3] == 100, data[4] == 99, data[5] == 99
+  vector_extend_bytes(edit data, "yz")?
+  guard data.len == 8, data[5] == 99, data[6] == 121, data[7] == 122
+  copy := vector_from_slice(data[5,3])?
+  on fail drop(copy)
+  vector_extend(edit copy, data[0,1])?
+  guard copy.len == 4, copy[0] == 99, copy[3] == 42
+  vector_assign(edit copy, data[6,2])?
+  guard copy.len == 2, copy[1] == 122
+  vector_assign(edit copy, data[0,2])?
+  guard copy.len == 2, copy[0] == 42
+  drop(copy)
   drop(data)
   answer = one +% (two <<% 8)
