@@ -4,6 +4,19 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 393 / contract 406 — borrow shared results from a host method
+
+[Open interfaces](../../core/tests/integration/open_interface/README.md#borrow-from-the-receiver)
+can return a typed reference, slice, byte table or storage handle
+borrowed from the receiver on success. [VC-005](../../core/spec/SPEC.md#vc-005)
+tracks the lender through calls. [VC-012](../../core/spec/SPEC.md#vc-012)
+and [VC-013](../../core/spec/SPEC.md#vc-013) cover the host table and
+native access. The provider keeps the data alive and immutable until
+the last loan ends. [`vector_push_slice`](../../core/std/owned-vector.md#copy-a-typed-slice)
+keeps an owned copy when the data needs to outlive the loan.
+Existing methods keep their signatures. Rebuild both sides of a
+table when you add a method or change its result type.
+
 ## Draft 392 / contract 405 — insert a new owner at a reserved index
 
 [`state_insert`](../../core/design/packages.md#keep-private-state-between-c-or-c-calls)
@@ -7065,3 +7078,5 @@ Interface review at `e31b4e2a76236a66d14721b7433b93afc3810a0f`: Reviewed direct 
 Interface review at `75d17fa79e7e99076db9383fc16cc339d6fc216a`: Reviewed typed slice arguments in foreign workers. Header and linked callbacks receive the same borrowed pointer and extent in C and C++. No ABI or contract change.
 
 Interface review at `36f8683b8b9edb1fbdc4b1c57a91ecaf1ca279fb`: Reviewed the reserved-slot insertion helper on successful, occupied and out-of-range outcomes with a host-owned pin.
+
+Interface review at `ab5af521774419c2d82679d25d58c88330b47f05`: Reviewed read-only receiver results, handle binding at the final package link, native and archived clients, and independent row ownership.
