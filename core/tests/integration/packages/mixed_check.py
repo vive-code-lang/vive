@@ -250,6 +250,7 @@ version = "1"
 [exports]
 apply = "vive_apply"
 open_rows = "vive_rows"
+total = "vive_total"
 [native]
 inline = ["vive_apply", "vive_rows"]
 headers = { "visitor@1/lib.vive" = "tally.h" }
@@ -260,9 +261,15 @@ interface Visitor
   fn advance(self:ref<Self>, edit current:Item, edit others:mutview<Item>) -> seen:word
 dynamic Observer = Visitor
 extern c noescape tally(item:ref<Item>, count:word) -> seen:word = host_tally
+private fn add_count(item:ref<Item>, count:word) -> seen:word = tally(item, count)?
+fn total(items:slice<Item>) -> seen:word
+  acc = 0
+  for item in &items
+    acc = add_count(item, acc)?
+  return acc
 fn apply(src:ref<Observer>, edit item:Item, edit items:mutview<Item>) -> seen:word
   count := src.advance(edit item, edit items)?
-  return tally(&item, count)?
+  return add_count(&item, count)?
 fn open_rows(src:ref<Observer>, edit item:Item, edit data:mutbytes, n:word) -> seen:word
   let rows:mutview<Item>
   view.open rows data 0 n ?
@@ -322,12 +329,17 @@ int main(void) {
     assert(items[0].field_count == 4 && seen == (4 < LIMIT ? 5 : 3));
     assert((vive_apply)(&observer, items, items + 1, 1, &seen) == (5 < LIMIT));
     assert(items[0].field_count == 5 && seen == (5 < LIMIT ? 6 : 3));
+    items[1].field_count = items[0].field_count;
+    items[0].field_count = 2;
+    assert(vive_total(items, 3, &seen) == (5 < LIMIT));
+    assert(seen == (5 < LIMIT ? 7 : 3));
 }
 """)
     # Changing a transitive include updates the library and both inline callers.
     for cc, limit in [('cc', 4), ('c++', 6)]:
         (project/'limit.h').write_text(f'#define LIMIT {limit}\n')
-        command('build', project, cache, '--kind', 'static', '--header', tmp/'visitor.h', '-o', tmp/'visitor.a')
+        plan = command('build', project, cache, '--kind', 'static', '--header', tmp/'visitor.h', '-o', tmp/'visitor.a')
+        assert plan['imported_bodies']['vive_total']
         subprocess.run([cc, '-O2', '-I', ROOT/'core/runtime', '-I', project,
                         client, tmp/'visitor.a', '-o', tmp/'visit'], check=True)
         subprocess.run([tmp/'visit'], check=True)

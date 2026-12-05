@@ -501,6 +501,11 @@ scale = "vive_scale"
 local = ["vive_scale"]
 ```
 
+The default planner can import small helpers called in a loop. A call
+to a direct C provider costs one call site in that budget. If the
+provider supplies a header, the C compiler can inline its definition
+in the worker. Use `separate` when you need an independent unit.
+
 In optimized builds, the worker for `vive_scale` can import reachable
 definitions across package boundaries without the usual size budget.
 The public header and calling convention stay the same. Cold and opaque

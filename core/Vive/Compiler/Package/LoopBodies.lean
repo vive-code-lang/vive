@@ -11,6 +11,9 @@ open Core
 def importPrice (p : CheckedProc) : Option Nat := Id.run do
   if p.decl.cold then return none
   if let some leaf := p.decl.nativeLeaf then
+    -- A direct C symbol contributes a call site. Its host supplies the
+    -- body and the C compiler sees any implementation from a header.
+    if leaf matches .external _ then return some 1
     return (Loops.Lanes.Helpers.ambientOperation? leaf).map fun _ => 1
   let args := p.decl.args.toArray
   let mut folded : Std.HashSet Nat := {}
