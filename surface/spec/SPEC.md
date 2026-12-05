@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.403 / contract 416.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `a8101d6550a4bbccf63f30c4babb2c28b24a69ac`.
+> **Paired edition 0.1-draft.404 / contract 417.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `e1744406a96fed2080506eebfb2a9adc1782e362`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1081,7 +1081,8 @@ frame-primary = family-name | atom | code-value | BYTE-STRING | CORE-NAME | ".."
 logical-field-offset = "edit", CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, "(", logical-values, ")" ;
 logical-condition = logical-value | "try", ( frame-call | parallel-call ) ;
-logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } ;
+logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME }
+                | "using", CORE-NAME, [ ":=", logical-value ] ;
 (* Each initialized local binds one destination. *)
 logical-local = logical-group | ( CORE-NAME | family-name ), [ "?" ], [ ":", frame-word ], "=", logical-value ;
 logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local } ) | parallel-call, [ frame-successors | "either" ] | [ call-policy ], logical-operation, logical-operand, { logical-operand }, [ frame-successors ]

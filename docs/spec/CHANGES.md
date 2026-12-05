@@ -4,6 +4,18 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 404 / contract 417 — describe lexical disposal
+
+In logical procedures, [`using`](../../surface/spec/SPEC.md#scoped-disposal)
+registers a local for disposal on leaving its scope. Refusal restores
+records and drops owners in reverse order up to the handler. Core checks
+ordinary drops and keeps its existing fault policy. Search and text
+routines use the same rule for temporary loans.
+
+[Native storage providers](../../core/design/packages.md#retain-a-host-owner)
+can put their definitions in a header. A worker using an allocator or
+disposer includes its declaring module’s header before the first use.
+
 ## Draft 403 / contract 416 — document fresh loans for bound workers
 
 Both [Core](../../core/spec/SPEC.md#vc-013) and
@@ -7240,3 +7252,5 @@ Interface review at `881b55e621f64c0a3c0e627f102ec8c93bfc568c`: Reviewed S-FRAME
 Interface review at `1a44405ce7c04569b589f0fe8054d14f937f9bd3`: Reviewed VC-013 scoped host inputs, callback dispatch, retained range lifetimes and reader separation
 
 Interface review at `a8101d6550a4bbccf63f30c4babb2c28b24a69ac`: Reviewed VC-013 scoped host inputs, ranges, and the cancellation theorem for all loan positions
+
+Interface review at `e1744406a96fed2080506eebfb2a9adc1782e362`: Reviewed S-FRAME-001, VC-004 and VC-013 scoped disposal, host release order, provider headers and standard library clients
