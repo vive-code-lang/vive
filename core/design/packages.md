@@ -1303,9 +1303,12 @@ fn collect_print(desk:ref<Desk>, edit image:Image) -> n:word
 [The client](../tests/integration/packages/queue/client.cc) returns the
 job it kept from `submit`. A C++20 method can return `vv_val_Print`
 directly, or use `std::optional<vv_val_Print>` to refuse.
+To keep the result type in the Vive declaration, use the
+[generated method alias](../tests/integration/open_interface/README.md#name-the-result-of-a-host-method).
 
 ```cpp
-auto next = [&](vv_loan_Image*) noexcept { return std::move(saved); };
+using Reply = vive::returns<vv_obj_Desk>;
+auto next = [&](vv_loan_Image*) noexcept -> Reply::call_next { return std::move(saved); };
 auto desk = vive::borrowed::callback<vv_obj_Desk>(next);
 ```
 

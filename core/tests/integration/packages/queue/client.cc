@@ -166,10 +166,11 @@ static void check_actions() {
     assert(!v::vive_run_actions(jobs) && dst[0] == 0);
     assert(v::bind(copy, dst, src, &key, &out));
     struct Group {
+        using Reply = vive::returns<vv_obj_Group>;
         std::span<const vv_obj_Action> jobs;
         const vv_obj_Group *next;
-        auto actions() const noexcept { return jobs; }
-        std::optional<const vv_obj_Group*> child(uint64_t id) const noexcept {
+        Reply::call_actions actions() const noexcept { return jobs; }
+        std::optional<Reply::call_child> child(uint64_t id) const noexcept {
             if (id || !next) return {};
             return next;
         }
@@ -440,7 +441,7 @@ static void check_print() {
     vv_val_Image image;
     assert(v::vive_new_image(image));
     bool fault = false;
-    auto next = [&](vv_loan_Image* loan) noexcept {
+    auto next = [&](vv_loan_Image* loan) noexcept -> vive::returns<vv_obj_Desk>::call_next {
         if (fault)
             assert(!v::with_loan(image, loan, [](auto row) { return v::vive_resize_image(row, 0); }));
         return std::move(saved);

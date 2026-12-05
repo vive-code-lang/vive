@@ -21,6 +21,12 @@ private def recordTag (symbol : String) (position : Nat) : String :=
 def foreignField (name : String) (index : Nat) : String :=
   if Identifier.valid name then "out_" ++ name else "out" ++ toString index
 
+private def loanElement (records : List Record) (t : Ty) : String :=
+  if t == .bytes then "struct vv_bytes"
+  else if HostABI.isState t then "struct " ++ HostABI.stateCarrier t
+  else if Foreign.privateObject records t then "struct " ++ HostABI.Snapshot.carrier t true
+  else objectName t
+
 def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position : Nat := 0)
     (records : List Record := []) : String :=
   match param with
@@ -29,12 +35,8 @@ def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position 
       if Foreign.isStore t then "struct " ++ HostABI.stateLoan t
       else if Foreign.privateObject records t then "struct " ++ HostABI.Snapshot.loan t
       else objectName t
-  | .objectOut (.slice .bytes) => "const struct vv_bytes *"
   | .objectOut (.ref t) | .objectOut (.slice t) =>
-    let elem := if HostABI.isState t then "struct " ++ HostABI.stateCarrier t
-      else if Foreign.privateObject records t then "struct " ++ HostABI.Snapshot.carrier t true
-      else objectName t
-    "const " ++ elem ++ " *"
+    "const " ++ loanElement records t ++ " *"
   | .objectView t | .objectIn t | .objectOut t | .objectRef t | .objectSlice t => objectName t
   | .ownerIn t => "struct " ++ HostABI.transferName t
   | .ownerOut t => HostABI.ownerResultName t
@@ -80,6 +82,33 @@ private def methodList (name : String) (methods : List (String × MethodSlots)) 
   let host := Identifier.fresh names 'X' "VV_HOST"
   let entries := methods.map fun (member, _) => s!"{visit}({host}, {member})"
   s!"#define VV_METHODS_{name}({visit}, {host}) " ++ String.intercalate ", " entries
+
+/-- Project logical outputs before a slice is split into an address and count. -/
+private def callbackResult (records : List Record) (t : Ty) : String :=
+  let param := Foreign.tableParam records (t, .output)
+  match param with
+  | .ownerOut (.buf _) => HostABI.ownerResultName t ++ "::owner_type"
+  | .ownerOut (.slots _) => "::vive::slot_state"
+  | .ownerOut _ => HostABI.Snapshot.cppType t true
+  | .objectOut (.slice elem) => "::std::span<const " ++ loanElement records elem ++ ">"
+  | .objectOut (.ref _) =>
+    if let some elem := Foreign.privateCarrier? records (t, .output) then
+      "const " ++ HostABI.Snapshot.cppType elem true ++ " &"
+    else foreignObjectType param (records := records)
+  | _ => foreignObjectType param (records := records)
+
+private def methodResults (records : List Record) (name : String) (methods : List (String × MethodSlots)) : String :=
+  let aliases := methods.map fun (member, slots) =>
+    let fields := slots.filterMap fun (t, mode) =>
+      if mode == .output then some (callbackResult records t) else none
+    let result := match fields with
+      | [] => "void"
+      | [a] => a
+      | [a,b] => s!"::std::pair<{a}, {b}>"
+      | xs => "::std::tuple<" ++ String.intercalate ", " xs ++ ">"
+    s!"  using call_{member} = {result};"
+  HostABI.wrappedDeclarations <|
+    ["template<> struct vive::returns<" ++ name ++ "> {"] ++ aliases ++ ["};"]
 
 /-- The C++ callback sees one logical input for each pointer/count pair.
     An array reference keeps the element type and its const qualification. -/
@@ -127,7 +156,9 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
     ["} " ++ table ++ ";", "typedef struct " ++ name ++ " {"] ++ inputs ++
     ["  const void *state;", "  const " ++ table ++ " *vtable;",
      "} " ++ name ++ ";", "#endif"] ++
-    (if header then [methodList name methods] else [])
+    (if header then
+      ["#ifndef VV_METHODS_" ++ name,methodList name methods,methodResults records name methods,"#endif"]
+     else [])
 
 private def foreignParams (symbol : String) (params : List Foreign.Param) : String :=
   HostABI.cParameters (params.zipIdx.flatMap fun (p,i) =>

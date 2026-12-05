@@ -1964,6 +1964,12 @@ table order. The [binding example](../../core/tests/integration/open_interface/R
 uses the list to select the host methods. The host still supplies
 their implementations and the state pointer.
 
+With `VIVE_CPP_SPANS` in C++20, `vive::returns<Descriptor>::call_name`
+names the success payload of method `name`. It is `void` for no
+outputs, the output type for one, a pair for two and a tuple for more,
+in declaration order. These [C++ aliases](../../core/tests/integration/open_interface/README.md#name-the-result-of-a-host-method)
+preserve the existing status, borrowing and transfer rules.
+
 A host method may edit existing storage with disposable elements.
 
 | Parameter | Callback argument | Bind to the original owner |

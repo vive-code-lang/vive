@@ -13,6 +13,11 @@
 #include <type_traits>
 #include <utility>
 
+namespace vive {
+// Generated for each open interface. Aliases follow the table's call_* names.
+template<class Interface> struct returns;
+}
+
 namespace vive::borrowed::detail {
 
 // Keep the declared width, signedness and pointer qualification at the ABI.

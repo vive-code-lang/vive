@@ -72,6 +72,39 @@ The generated list supplies `active`, `weight`, `scale`,
 name, the host can supply an explicit mapping. The [C client](host.c)
 uses the same list to select typed callbacks from a loaded plugin.
 
+## Name the result of a host method
+
+When a C++ class binds its own methods, the compiler may need their
+return types before it can deduce `auto`. With C++20 and
+`VIVE_CPP_SPANS`, use the result type from the Vive interface. This
+also keeps the element types and order of a long tuple in one place.
+
+```cpp
+using Reply = vive::returns<vv_obj_Group>;
+Reply::call_actions actions() const noexcept { return jobs; }
+std::optional<Reply::call_child> child(uint64_t id) const noexcept {
+    if (id || !next) return {};
+    return next;
+}
+```
+
+In the [group client](../packages/queue/client.cc), `actions` returns a
+span and `child` returns a pointer. The aliases name the success payload.
+A method with no outputs has type `void`, one output uses its own type,
+two use `std::pair` and more use `std::tuple`. For a refusal, return a
+Boolean status or wrap a value result in `std::optional`.
+
+A shared slice uses `std::span<const T>`. A loan of a public object or
+store uses a pointer to the original object or store handle. A loan of
+a private record uses a const reference to its C++ owner. Keep the
+owner alive through the last access. C++20 cannot store a reference
+directly in an optional. For a method that may refuse a private loan,
+wrap the reference in a one-element tuple before using `std::optional`,
+or return a status and fill the output pointer. A fresh owner moves by value.
+The aliases generate no conversion code and leave the C table unchanged.
+Existing method forms, including `std::string_view` for byte slices and
+explicit output pointers, still work.
+
 ## Keep a known host method visible to the optimizer
 
 If a C++ host implements a reader with no changing state, make its
