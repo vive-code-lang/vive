@@ -172,11 +172,17 @@ python -m vive.stage next/packet next/generated --seed-from packet --timings nex
 python -m vive.stage trial/packet trial/generated --reuse-from next/packet --timings trial.json
 ```
 
-Use `seed_from="packet"` in `vive.export_package` to initialize an empty
+To build a library directly, call
+`vive.build("next/packet", "packet.so", seed_from="packet")` or run
+`vive package build next/packet --seed-from packet -o packet.so`.
+Compatible objects and linked products can be reused. Workers that include
+a package-local header recompile against the new checkout.
+
+Use `seed_from="packet"` in `vive.build` or `vive.export_package` to initialize an empty
 cache from a complete [baseline snapshot](../core/design/packages.md#what-the-compiler-reuses).
 The checkout saves its own changes and can seed further work. A populated
 checkout uses its local cache. For a disposable trial, pass
-`reuse_from="next/packet"`. The trial reads its own sources and keeps
+`reuse_from="next/packet"` to `vive.export_package`. The trial reads its own sources and keeps
 no new cache. A missing seed still allows a cold build.
 
 With either option, `seed_status` reports `copied`, `local`, `read` or

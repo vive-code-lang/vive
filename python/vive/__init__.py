@@ -22,10 +22,11 @@ def _package(*args):
 
 def build(project: str | Path, output: str | Path, *, kind: str = "shared",
           cache: str | Path | None = None, cc: str | None = None,
-          header: str | Path | None = None) -> dict:
+          header: str | Path | None = None, seed_from: str | Path | None = None) -> dict:
     """Build an exported library. Reuse the package cache and return the build report."""
     args = ["build", project, "--kind", kind, "-o", output]
-    for option, value in (("--cc", cc), ("--cache", cache), ("--header", header)):
+    for option, value in (("--cc", cc), ("--cache", cache), ("--header", header),
+                          ("--seed-from", seed_from)):
         if value is not None:
             args.extend((option, value))
     command, env = _package(*args)

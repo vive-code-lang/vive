@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 import json
 from pathlib import Path
+import shutil
 import sqlite3
 import subprocess
 import tempfile
@@ -334,6 +335,17 @@ def checkouts(work):
         assert not copied["admitted_packages"] and str(dst/"family.vive") in copied["sources"]
     debug = emit(child, "debug", "--debug-info")
     assert any(f'#line 3 "{child / "family.vive"}"' in (child/"debug"/unit).read_text() for unit in debug["units"])
+
+    # A relative C include can differ even when the Vive files are identical.
+    before = shutil.copytree(Path(__file__).with_name("header"), work / "before")
+    after = shutil.copytree(before, work / "after")
+    provider = after / "catalog.h"
+    provider.write_text(provider.read_text().replace("return x;", "return -x;"))
+    cmd = [driver, "package", "build"]
+    subprocess.check_output([*cmd, before, "--cache", cache])
+    built = json.loads(subprocess.check_output([*cmd, after, "--cache", cache, "--seed-from", before]))
+    assert built["seed_status"] == "copied" and not built["checked"]
+    assert value(ctypes.CDLL(built["output"]), "echo", 0) == (True, 1 << 63)
 
 
 def report_sites(work):

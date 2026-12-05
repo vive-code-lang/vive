@@ -433,8 +433,10 @@ def build(args, packages, store, work, compiler, compiler_id):
     shared = prior.get("base") == plan_base and observed is not None
     current = reads(observed, args.debug_info or report_sites) if shared else {}
     valid_plan = shared and observed == current
+    # Identical includes can resolve to different providers after a checkout moves.
+    quote_dir = str(root.path.parent) if root.headers else None
     selection = [plan_base, prior.get("versions"), provider_stamps, file_stamps(
-        runtime / (name + ".c") for name in [*sources, "runtime"]), root.headers]
+        runtime / (name + ".c") for name in [*sources, "runtime"]), root.headers, quote_dir]
     last = store.json("selection", output_key)
     if args.action not in ("pack", "loops") and not args.emit_dir and valid_plan and last == selection:
         if not root.headers or not headers_changed(store.json("header-inputs", output_key, {})):
@@ -494,7 +496,7 @@ def build(args, packages, store, work, compiler, compiler_id):
         previous = store.json("recipe", key, {})
         if bindings and not emit_only:
             dependencies[i] = previous.get("headers", {})
-            if headers_changed(dependencies[i]):
+            if previous.get("quote_dir") != quote_dir or headers_changed(dependencies[i]):
                 dirty.add(i)
         obj = work / f"unit{i}.o"
         objects.append(obj)
@@ -524,7 +526,7 @@ def build(args, packages, store, work, compiler, compiler_id):
             # The same worker can occur at different positions in two archives.
             # Its object must not record the temporary unit number as its source.
             depfile = obj.with_suffix(".d")
-            includes = ["-iquote", root.path.parent, "-MD", "-MF", depfile, "-MT", "unit"] if i in dependencies else []
+            includes = ["-iquote", quote_dir, "-MD", "-MF", depfile, "-MT", "unit"] if i in dependencies else []
             with c.open("rb") as source:
                 execute([cc, *flags, *includes, "-c", *GENERATED_INPUT, "-o", obj], stdin=source)
             if includes:
@@ -552,6 +554,7 @@ def build(args, packages, store, work, compiler, compiler_id):
             splits = [(n, offsets[n]) for n in plan[i].get("members", [name]) if n in offsets]
             if i in dependencies:
                 saved["headers"] = dependencies[i]
+                saved["quote_dir"] = quote_dir
             if splits:
                 saved["inline_offsets"] = splits
             store.save("recipe", key, encode(saved))
@@ -784,10 +787,11 @@ def compile_project(args, packages, binary, compiler, outputs):
             continue
         finally:
             store.close()
-    if args.action == "emit":
+    if args.action in ("emit", "build"):
         result.update(seed_report)
         if not trial:
             result["cache_entry"] = store.cache_entry
+    if args.action == "emit":
         result["wait_seconds"] = waited
         result["check_seconds"] -= waited
         # Retire our old inline definitions when exports disappear.
@@ -816,7 +820,7 @@ def main(args=None):
     p.add_argument("--cache", type=Path, default=Path(os.getenv("XDG_CACHE_HOME", Path.home()/".cache"))/"vive"/"packages")
     prior = p.add_mutually_exclusive_group()
     prior.add_argument("--reuse-from", type=Path, help="emit from a read-only cache snapshot of another package checkout")
-    prior.add_argument("--seed-from", type=Path, help="initialize an empty emit cache from another package checkout")
+    prior.add_argument("--seed-from", type=Path, help="initialize an empty build or emit cache from another checkout")
     p.add_argument("--feature", action="append", default=[])
     target = p.add_mutually_exclusive_group()
     target.add_argument("--entry", help="select a member for Reference execution or inspection")
@@ -844,8 +848,10 @@ def main(args=None):
     argv = list(sys.argv[1:] if args is None else args)
     separator = argv.index("--") if "--" in argv else len(argv)
     ns = p.parse_args(argv[:separator])
-    if (ns.reuse_from or ns.seed_from) and ns.action != "emit":
-        p.error("--reuse-from and --seed-from require package emit")
+    if ns.reuse_from and ns.action != "emit":
+        p.error("--reuse-from requires package emit")
+    if ns.seed_from and ns.action not in ("emit", "build"):
+        p.error("--seed-from requires package build or emit")
     program_args = argv[separator+1:]
     if program_args and (ns.action not in ("run", "test") or ns.entry):
         p.error("arguments after -- require a native run or test")

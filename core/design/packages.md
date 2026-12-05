@@ -1912,7 +1912,13 @@ Both options can read a committed snapshot. If the previous source files
 retain their saved stamps and the loader used only unaliased sibling files,
 the driver can compare both copies byte for byte and use the new paths.
 Dependencies must still match. Other moves and debug builds read the
-package again and compare resolved inputs. A missing cache allows a cold emit.
+package again and compare resolved inputs. A missing cache allows a cold build.
+
+Use `./vive package build branch --seed-from base` to build directly.
+If the base already built the same native target, the new checkout can
+reuse object files and the linked product. Workers with provider headers
+recompile against the new include directory. Their headers can differ
+even if all Vive sources match.
 
 `--seed-from` initializes an empty destination with a full copy of the
 database and then saves the new work there. A populated destination keeps
@@ -1920,7 +1926,7 @@ its own history. `--reuse-from` discards its cache updates, so the trial
 alone cannot supply a baseline for a later checkout. Neither option
 writes to the other checkout's cache. See the [wheel commands](../../python/README.md#generate-c-for-an-existing-build).
 
-An emit that keeps its work reports `cache_entry`, the subdirectory of
+A build or emit that keeps its work reports `cache_entry`, the subdirectory of
 `$XDG_CACHE_HOME/vive/packages` (default `~/.cache/vive/packages`) or
 `--cache DIR` for that manifest and compiler. Once all builders and readers
 have stopped, remove that subdirectory to free one obsolete copy. Other
