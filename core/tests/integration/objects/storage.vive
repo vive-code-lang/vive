@@ -209,10 +209,7 @@ fn edit_entry() -> result
   invoke map_edit table key value request found ?
   guard !found
   drop found
-  let data:array<word,64>
-  zero = 0
-  array.fill data zero
-  item = Entry(move data)
+  item = Entry(..0)
   invoke map_insert table key item inserted ?
   key = 7
   if try map_edit(table, key, value, request, found)
@@ -270,7 +267,7 @@ private fn insert(edit values:buffer<word>, edit edits:word, value:word) -> coun
 
 private fn write_at(edit store:slots<StoreRow>, index value:word) -> count:word
   i = index
-  return insert(edit store[i].values, edit store[i].edits, step(edit i, index, value)?)?
+  return insert(edit store[i].values store[i].edits, step(edit i, index, value)?)?
 
 fn resident_fields(index value:word) -> result:word
   let store:slots<StoreRow>, values:buffer<word>

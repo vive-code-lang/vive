@@ -765,6 +765,20 @@ private def argumentRange : Expr → Bool
   | .name t | .unary t _ => t.text == ".."
   | _ => false
 
+private partial def zeroField (s : Site) (layout : ZeroShape) : Compile String := do
+  let out ← freshSlot layout.ty
+  match layout with
+  | .scalar _ k =>
+    let init := match k with
+      | .boolean => ["bool-set",out,"false"]
+      | .fp _ => ["fp.from_bits",out,"0"]
+      | .word => ["set",out,"0"]
+      | _ => ["int.set",out,"0"]
+    emit s init
+  | .array _ child => emit s ["array.fill",out,← zeroField s child]
+  | .record _ members => emit s (["pack",out] ++ (← members.mapM (zeroField s)))
+  return out
+
 /-- Evaluate fields from left to right before packing. A named moved field
     stays in its source until every fallible operand has succeeded. -/
 private def construct? (evalField : Expr → Option String → Compile String)
@@ -775,12 +789,20 @@ private def construct? (evalField : Expr → Option String → Compile String)
   let fields ← liftM <| shapes.fields ty tag
   let args ← if args.any argumentRange then
       expandRange t args.toList fields argumentRange fun gap field => match gap with
+        | .unary _ (.literal _ 0) => gap
         | .unary _ literal => literal
         | _ => .name (gap.site.token field.1)
     else pure args.toList
   unless args.length == fields.length do problem t "wrong number of record fields"
   let mut operands := #[]
-  for ((_,fieldType),arg) in fields.zip args do
+  for ((key,fieldType),arg) in fields.zip args do
+    if let .unary op (.literal s 0) := arg then
+      if op.text == ".." then
+        let layout ← match shapes.zeroShape fieldType with
+          | .ok x => pure x
+          | .error why => problem op s!"cannot fill '{key}' with ..0: {why}"
+        operands := operands.push (← zeroField s layout)
+        continue
     if let .unary op (.name src) := arg then
       if op.text == "move" then
         operands := operands.push (← resolve src.text)

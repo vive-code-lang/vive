@@ -331,7 +331,14 @@ mutual
           let mut args := #[]
           unless ← accept ")" do
             repeat
-              args := args.push (← Parser.argument logical)
+              let first ← Parser.argument logical
+              args := args.push first
+              if let .unary mode _ := first then
+                if mode.text == "edit" || mode.text == "move" then
+                  while Identifier.valid (← peek).text do
+                    let root ← identifier
+                    let place ← Parser.postfix logical (.name root)
+                    args := args.push (.unary (root.toSite.token mode.text) place)
               unless ← accept "," do break
             expect ")"
           pure (.call name args)

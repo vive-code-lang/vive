@@ -184,6 +184,40 @@ def RecordShapes.fields (shapes : RecordShapes) (ty : String) (tag : Option Stri
   if bindings.isEmpty then return fields
   fields.mapM fun (field,t) => do return (field,← specializeType bindings t)
 
+/-- A fixed array needs one initial value regardless of its length. -/
+inductive ZeroShape where
+  | scalar (ty : String) (kind : Core.Ty)
+  | array (ty : String) (element : ZeroShape)
+  | record (ty : String) (fields : List ZeroShape)
+  deriving Inhabited
+
+def ZeroShape.ty : ZeroShape → String
+  | .scalar t _ | .array t _ | .record t _ => t
+
+/-- Type arguments keep their calling scope. Box<Box<word>> is finite,
+    but Box declaring another Box inline would recurse. -/
+partial def RecordShapes.zeroShape (shapes : RecordShapes) (ty : String) : Except String ZeroShape :=
+  visit ty [] []
+where
+  visit (t : String) (env : List (String × (String × Thunk (Except String ZeroShape))))
+      (parents : List String) : Except String ZeroShape := do
+    if let some (_,arg) := env.lookup t then return ← arg.get
+    let concrete := fun arg => if env.isEmpty then pure arg
+      else specializeType (env.map fun (p,v) => (p,v.1)) arg
+    let ty ← concrete t
+    if let some k := shapes.scalar? ty then return .scalar ty k
+    let (name,args) ← Core.typeApplication t
+    if let ("array", [elem,_]) := (name,args) then return .array ty (← visit elem env parents)
+    if parents.contains name then throw s!"recursive layout in ..0 for '{ty}'"
+    let (_,shape,bindings) ← shapes.applied t
+    let next ← bindings.mapM fun (p,a) => do
+      return (p, (← concrete a, Thunk.mk fun _ => visit a env parents))
+    let inside := fun member => visit member next (name::parents)
+    if let some ("array",elem) := shape.indexed then return .array ty (← inside elem)
+    unless shape.forget && shape.hostName.isNone do throw s!"..0 cannot create an owning field of type '{ty}'"
+    let some fields := shape.product | throw s!"..0 needs visible product fields for '{ty}'"
+    return .record ty (← fields.ordered.mapM fun f => inside f.2)
+
 /-- A projected place keeps its specialized field type through nested
     records and a shared reference to the enclosing object. -/
 def RecordShapes.project (shapes : RecordShapes) (ty : String) (path : List String) :

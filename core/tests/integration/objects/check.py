@@ -65,6 +65,7 @@ bool through_owners(uint64_t x, uint64_t *out) {
             error = subprocess.run([VIVE, 'check', invalid], capture_output=True, text=True)
             assert error.returncode == 1 and "'owner' has no C object representation" in error.stderr, error.stderr
         for declaration in ['record R repr C item:owner', 'record R align 3 item:u16',
+                            'record R bins:array<range<1,99>,2>\nfn init() -> row:R\n  return R(..0)',
                             'record R children:array<R,2>', 'type Bad = array<i16,0>',
                             'record Cell<T> repr C x:T\nrecord R members:slots<Cell<owner>>']:
             invalid.write_text(declaration + '\n')

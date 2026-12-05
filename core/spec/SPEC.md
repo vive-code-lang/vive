@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.383 / contract 396.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `1dc4d34be84bc60d2c6091e9437a5c499ced853a`.
+> **Paired edition 0.1-draft.384 / contract 397.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `1dc4d34be84bc60d2c6091e9437a5c499ced853a`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -913,6 +913,10 @@ Use an explicit failure label when a refusal needs cleanup, recovery or another 
 #### Records and recursive storage
 
 [Surface constructor ranges](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields) lower to the same explicit field operands of `pack` or `inject`. Core checks every operand against its specialized field.
+
+Surface groups of edited or moved places expand to separate ordered inputs.
+Recursive zero initialization uses scalar constants, `pack` and `array.fill`.
+The same domain, ownership and borrow rules apply to the expanded operations.
 
 A record or resource header with no fields or permissions may introduce an indented block. Keep layout and origin modifiers on the header. Each field line must contain one or more complete typed groups. Any `derive` clause occupies the last line of the block. The next unindented declaration ends the block. A declaration keyword at the start of a field line must carry its own type, as in `record:word`. Field order, permissions and layout are the same as if the lines appeared in order on one header.
 
@@ -2833,8 +2837,9 @@ the caller when an embedded callee changes.
 For a C++17 host, `vive::entry<Function>` is a typed pointer to
 the locally visible header entry or, if there is none, the external
 function. Include the desired bodies before instantiating the selector.
-The same rule applies to concrete C++20 span adapters. An owning-handle
-adapter needs its template argument deduced by a direct call.
+C++20 span and handle adapters also have a single address. A handle
+parameter accepts an lvalue of the required type and permissions.
+It forwards the original descriptor without moving or copying it.
 [Passing exports to C++ templates](../../core/design/packages.md#pass-an-export-to-a-c-template)
 
 Under `[native]`, `local = ["vive_scale"]` lets the selected C export import eligible reachable worker bodies across package boundaries in an optimized build. These imports are exempt from the normal body-size budget. Cold and opaque calls keep external definitions, and provider grants and saved state still determine eligibility. Editing an imported body rebuilds that caller. The C compiler makes its own inlining decisions. [Host-local imports](../design/packages.md#compile-a-host-export-with-its-callees)

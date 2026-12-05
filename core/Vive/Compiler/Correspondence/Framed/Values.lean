@@ -92,7 +92,8 @@ private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
     calculate t x y dst
 
 private def unary (e : Expr) (t : Token) (x : Term) : Term :=
-  if t.text == "!" then negation e x
+  if t.text == ".." then scalar e x.eval
+  else if t.text == "!" then negation e x
   else scalar e fun dst => do
     match t.text with
     | "&" =>

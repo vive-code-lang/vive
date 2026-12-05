@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.383 / contract 396.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `1dc4d34be84bc60d2c6091e9437a5c499ced853a`.
+> **Paired edition 0.1-draft.384 / contract 397.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `1dc4d34be84bc60d2c6091e9437a5c499ced853a`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -305,6 +305,11 @@ reads no value and can precede construction of the record. Use
 
 An explicit frame call can forward a contiguous run of same-named places. In `invoke send(header, .., written) ?`, the first and last operands are explicit. The caller supplies each intervening place under the corresponding formal name. Locals and scoped field bindings obey ordinary lexical lookup. `invoke send(..) ?` forwards the entire named frame.
 
+In a logical call or constructor, a single `edit` or `move` marks
+consecutive places up to the next comma. For example, `pair(edit a[i].x
+b[j].y, mode)?` edits both fields. Each place retains its own evaluation
+order, permissions and loan checks. Use commas between computed arguments.
+
 A logical call in an expression can forward any one contiguous run of matching input names. In `next = read(.., width)?`, lookup binds the prefix to the caller's places in the callee's input order. The receiving logical signature supplies each forwarded place's edit or move mode. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression. A standalone logical call with a forwarded range uses this input convention when an explicit operand has an edit, move or borrow marker, or computes a value such as a conversion or nested call. With only places and literals, the range supplies the whole frame. Standalone `invoke`, `try` and explicit branch continuations forward the whole physical frame, including result places.
 
 In an indented logical procedure, a standalone operation can separate its places by whitespace. For example, `select.eq tag mode 0 cold hot` has the same operands as `select.eq(tag, mode, 0, cold, hot)`. The same rule applies to `invoke send header .. written ?`. A selector or byte window stays attached to its place. An explicit successor stays after the last operand. Parentheses group expression arguments and empty argument lists. Static rows apply this syntax to the authored operands before substituting their values.
@@ -398,7 +403,13 @@ A storage place exposes its element count as `.len`. Growable buffers and sparse
 
 `pack(tree, ..)` and `unpack(tree, ..)` use the record's field names as the local places in declaration order. Explicit operands before and after the range supply their corresponding places. When unpacking a local record or an open record from a direct import, a fresh destination acquires its field’s type. A provider can export an alias of an open record declared earlier in that provider. An existing destination retains its place, including a declared borrow origin.
 
-A record or variant constructor expression uses the same field order. With `Sample(17, .., 2)`, the explicit operands supply the first and last fields. The compiler looks up each intervening field by name in the current scope. Write a scalar literal after the dots, as in `Sample(17, ..0, 2)`, to supply that literal to each intervening field. A constructor takes at most one range. The expanded operands keep their ordinary types, evaluation order and copy requirements. Write `move` explicitly for a field that transfers ownership. A literal range cannot repeat a call or other computation. [Worked example](../SYNTAX.md#read-both-exits-of-a-procedure)
+A record or variant constructor expression uses the same field order. With `Sample(17, .., 2)`, the explicit operands supply the first and last fields. The compiler looks up each intervening field by name in the current scope. Write a scalar literal after the dots, as in `Sample(17, ..0, 2)`, to supply that literal to each intervening field. A constructor takes at most one range. The expanded operands keep their ordinary types, evaluation order and copy requirements. Write `move` explicitly for a field that transfers ownership. A literal range cannot repeat a call or other computation.
+
+The integer literal range `..0` descends into fixed arrays and visible
+records with `derive forget`. Each integer domain must contain zero.
+Booleans receive `false` and floats receive positive zero. An array
+copies one initialized element. Owners, borrowed fields and alternatives
+still require explicit values. [Worked example](../SYNTAX.md#read-both-exits-of-a-procedure)
 
 `with edit record` opens typed record fields as places. A direct import supplies the fields of public records and variants. Private records and resources can be opened in their defining module. A previously declared local type alias supplies the underlying fields with its type arguments substituted. Normal completion and refusal reassemble the record from its current fields.
 
@@ -954,7 +965,8 @@ logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
 frame-prefix = { prefix-op }, frame-primary,
                { [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", logical-value, [ ",", logical-value ], "]" | "?" } ;
 frame-value-arguments = frame-value-argument, { ",", frame-value-argument } ;
-frame-value-argument = [ CORE-NAME, ":" ], logical-value | "..", [ field-literal ] ;
+frame-value-argument = [ CORE-NAME, ":" ], logical-value | "..", [ field-literal ]
+                     | ( "edit" | "move" ), frame-place, { frame-place } ;
 field-literal = [ "-" ], ( INT | FLOAT ) | "true" | "false" ;
 frame-primary = family-name | atom | code-value | BYTE-STRING | CORE-NAME | "if", logical-value, "then", logical-value, "else", logical-value
               | "(", [ logical-values ], ")" | "[", [ logical-values ], "]" ;
@@ -4525,8 +4537,9 @@ use `VIVE_INLINE_FN(vive_scale)`.
 For a C++17 host, `vive::entry<Function>` is a typed pointer to
 the locally visible header entry or, if there is none, the external
 function. Include the desired bodies before instantiating the selector.
-The same rule applies to concrete C++20 span adapters. An owning-handle
-adapter needs its template argument deduced by a direct call.
+C++20 span and handle adapters also have a single address. A handle
+parameter accepts an lvalue of the required type and permissions.
+It forwards the original descriptor without moving or copying it.
 [Passing exports to C++ templates](../../core/design/packages.md#pass-an-export-to-a-c-template)
 
 An inline entry can forward a `slots<T>` or `buffer<T>` argument

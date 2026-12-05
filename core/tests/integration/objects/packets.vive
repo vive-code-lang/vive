@@ -117,7 +117,7 @@ private fn install(edit store:slots<Image>)
   buffer.repeat left 1 zero ?
   on fail drop(left)
   buffer.repeat right 1 zero ?
-  row := Image(move left, move right)
+  row := Image(move left right)
   if try slots.put(store, 0, row) return
   drop row
   fail

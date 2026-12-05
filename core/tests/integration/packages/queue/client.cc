@@ -143,7 +143,9 @@ static void check_bound_calls() {
 static void check_image() {
     namespace v = vive::borrowed;
     vive::buffer<uint32_t> pixels;
-    assert(v::vive_grow_image(pixels, 3));
+    constexpr auto grow = vive::entry<v::vive_grow_image>;
+    static_assert(!std::is_invocable_v<decltype(grow), decltype(pixels)&&, uint64_t>);
+    assert(grow(pixels, 3));
     pixels.span()[1] = 27;
     auto image = std::move(pixels);
     auto capacity = image.capacity();
@@ -155,6 +157,9 @@ static void check_image() {
     {
         vive::bound_call<&vive_read_pixels> read;
         v::slice<uint32_t> row;
+        constexpr auto peek = vive::entry<v::vive_read_pixels>;
+        static_assert(!std::is_invocable_v<decltype(peek), decltype(image)&&, uint64_t, uint64_t, decltype(row)&>);
+        assert(peek(std::as_const(image), 1, 1, row) && row.data() == first + 1);
         assert(v::call_bound(read, v::watch(std::as_const(image)), 1, 1, row));
         assert(row.data() == first + 1);
         assert(v::call_bound(read, v::watch(pixels), 0, 1, row));

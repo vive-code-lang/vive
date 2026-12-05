@@ -20,12 +20,12 @@ private def spanType (ty : String) (bytes : Bool) :=
 
 private def Parameter.cpp : Parameter → String
   | .single ty name | .pointer ty name => ty ++ name
-  | .wrapped _ cpp name => s!"detail::handle<{cpp}> auto&& {name}"
+  | .wrapped _ cpp name => s!"detail::lender<{cpp}> {name}"
   | .range t i bytes => spanType t bytes ++ s!" p{i}"
 
 private def Parameter.args : Parameter → List String
   | .single _ name | .pointer _ name => [name]
-  | .wrapped _ _ name => [s!"detail::handle_access::address({name})"]
+  | .wrapped _ _ name => [name ++ ".address()"]
   | .range _ i _ => [s!"p{i}.data()", s!"p{i}.size()"]
 
 inductive BoundPart where
@@ -48,9 +48,7 @@ def borrowed (symbol ret : String) (params : List Parameter) (embedded : Bool) (
       ("VV_SITE_SPANS_" ++ symbol, "call", "site", s!"::vive::call_site<&::{symbol}> &site" :: formals)
     | .ordinary =>
       ((if embedded then "VV_INLINE_SPANS_" else "VV_SPANS_") ++ symbol, symbol, "::" ++ symbol, formals)
-  -- A constrained handle parameter makes the adapter a function template.
-  -- Only a concrete adapter has one address to specialize.
-  let entry := if embedded && form == Form.ordinary && !params.any (· matches .wrapped ..) then
+  let entry := if embedded && form == Form.ordinary then
     [s!"#ifdef VV_SPANS_{symbol}", s!"VV_HEADER_ENTRY(::vive::borrowed::, {symbol})", "#endif"]
     else []
   String.intercalate "\n" ([

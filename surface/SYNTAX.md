@@ -91,7 +91,11 @@ fn empty_sample(tag:word) -> row:Sample<word>
 
 In the first call, `..` supplies `low, high`. In the second, `..0`
 supplies `0, 0`. Keep any `move` explicit. The compiler checks each
-field just as it would if you wrote the operands out.
+field just as it would if you wrote the operands out. `..0` also fills
+nested numeric records and fixed arrays. For example, if
+`record Batch<T> start:word rows:array<T,4> count:word derive copy forget`,
+then `let batch:Batch<Sample<word>> = Batch(2, ..0, 4)` initializes
+all four rows. Owners need explicit values.
 
 Use a named input group such as `..Sample` in a procedure header. At
 the call, write `..` on its own. The callee’s expanded signature supplies
@@ -101,8 +105,9 @@ the store supplies the first place. The caller supplies `value` and
 receives `old` by name.
 
 To call a function on fields of one resident, pass the fields directly.
-For example, `insert(edit store[i].values, edit store[i].edits, value)?`
-edits two fields of the same item. Use `edit store[i]` for the whole item.
+For example, `insert(edit store[i].values store[i].edits, value)?`
+edits two fields of the same item. As in a signature, a comma ends
+the group. `Image(move left right)` transfers both fields. Use `edit store[i]` for the whole item.
 Vive evaluates the index once, at the first indexed edit. If several
 arguments select fields, repeat the same index name or integer literal.
 The [storage example](../core/tests/integration/objects/storage.vive)

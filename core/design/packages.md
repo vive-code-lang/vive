@@ -667,8 +667,10 @@ Selection is local to a translation unit and requires C++17.
 
 With C++20 and `VIVE_CPP_SPANS`, you can also select a concrete
 `vive::borrowed` adapter. Pass a `std::span` when forwarding a raw
-array through a pointer. Adapters taking an owning handle are function
-templates. Call them directly so C++ can deduce the handle type.
+array through a pointer. A typed buffer or slice parameter takes a
+live lvalue with the required permissions. For example,
+`vive::entry<vive::borrowed::vive_grow_image>(pixels, 3)` edits the
+original buffer. A temporary buffer cannot serve as its lender.
 [Split-header example](../tests/integration/packages/queue/length.cc) ·
 [Borrowed byte example](../tests/integration/packages/queue/client.cc)
 

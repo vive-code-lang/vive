@@ -2,12 +2,16 @@ places: word
 type Metric = word
 record Bounds low:u8 high:u16 derive copy forget
 
+record Batch<T> start:word rows:array<T,4> count:word derive copy forget
+
 fn emit(label:bytes, value:Metric)
   guard value == label[0]
 
 fn observation(sample) -> count
   input := Bounds(108, u16(sample))
-  row := Bounds(0, 0)
+  let batch:Batch<Bounds> = Batch(2, ..0, 4)
+  row := batch.rows[batch.start]
+  guard row.low == 0, row.high == 0, batch.count == 4
   expand CopyFields(row, input, Bounds)
   expand VisitFields(emit, row, [high, low])
   expand VisitLabels(emit, row, [("header", high)])

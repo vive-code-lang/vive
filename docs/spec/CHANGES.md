@@ -4,6 +4,16 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 384 / contract 397 — group inputs and initialize nested records
+
+[VC-001](../../core/spec/SPEC.md#vc-001) and
+[VC-017](../../surface/spec/SPEC.md#vc-017) allow one edit or move marker
+for consecutive places in a logical call. The constructor range `..0`
+can initialize a nested numeric record or a fixed array.
+[VC-013](../../core/spec/SPEC.md#vc-013) gives each C++ buffer and
+slice adapter one address. Remove any explicit template arguments on
+the adapter itself. Ordinary callers and the C ABI stay unchanged.
+
 ## Draft 383 / contract 396 — declare the fields of a typed place
 
 Under [VC-001](../../core/spec/SPEC.md#vc-001) and

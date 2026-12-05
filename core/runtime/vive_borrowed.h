@@ -110,6 +110,14 @@ template<class H> concept wrapped =
 template<class U, class T> concept handle =
     std::is_lvalue_reference_v<U> && std::is_convertible_v<std::remove_reference_t<U>*, T*>;
 
+// Constrain the conversion, leaving each exported function one address.
+template<class T> class lender {
+  T& value_;
+public:
+  template<handle<T> U> lender(U&& value) noexcept : value_(value) {}
+  auto address() const noexcept { return handle_access::address(value_); }
+};
+
 template<class T> struct watched { T value; };
 
 template<class T> T&& argument(T&& arg) noexcept { return std::forward<T>(arg); }
