@@ -7112,3 +7112,5 @@ Interface review at `6252b9edf74dcb4892c20ee18dead62d7eb40c89`: Reviewed final-l
 Interface review at `385a2c9d2cb6f342344c3f3da6d0ee116ca3d688`: Reviewed typed zero initializers, their independent lowering, call-scoped view descriptors and native transfer certificates
 
 Interface review at `4d420454665fb39a9753a281b16f06aaa1e386bf`: Reviewed VC-005, VC-012 and VC-013 for shared loans of interface descriptors, native table declarations, scoped calls and package placement.
+
+Interface review at `d7d995b3c9c41bd296b144050cce44bf840c883e`: Reviewed the direct calling convention for shared source workers. Archived calls, mutable places and the two ordinary exits retain their existing contract.
