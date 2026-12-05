@@ -168,8 +168,19 @@ def scalar (e : Expr) (eval : Option String → Read String) : Term :=
   let test := Test.nonzero input
   {toInput := input, test, inspect := inspectTest e test}
 
+private def predicateValue (e : Expr) (inspect : Inspect) (ordinary : Option String → Read String)
+    (dst : Option String) : Read String := do
+  let some out := dst | return ← ordinary none
+  match (← typeOf out).bind (← read).source.environment.shapes.predicateForm? with
+  | none => ordinary dst
+  | some .literals => materialize e.site (inspectCondition e inspect) dst
+  | some .bits =>
+    effect e.site "int.bits" [out,← ordinary none]
+    return out
+
 private def planned (e : Expr) (inspect : Inspect) : Term :=
-  {scalar e (materialize e.site (inspectCondition e inspect)) with inspect}
+  let eval := predicateValue e inspect (materialize e.site (inspectCondition e inspect))
+  {scalar e eval with inspect}
 
 def decision (e : Expr) (branch : Decision) : Term :=
   planned e (inspectOperand e fun ctx => do branch ctx; return none)
@@ -179,15 +190,13 @@ def compareTerms (e : Expr) (token : Token) (cmp : Comparison) (a b : Input) : T
     let (x, y) ← a.pair b
     return ⟨token.toSite, token.text, cmp, x, y⟩
   let inspect := inspectTest e test
-  let eval := fun dst => do
-    if (← dst.mapM typeOf).join == some "bool" then return ← materialize e.site (inspectCondition e inspect) dst
+  let eval := predicateValue e inspect fun dst => do
     (← test).select dst 1 0
   {toInput := {term:=e,eval}, test, inspect}
 
 def negation (e : Expr) (arg : Term) : Term :=
   let inspect := fun ctx => arg.inspect (.negate ctx)
-  let eval := fun dst => do
-    if (← dst.mapM typeOf).join == some "bool" then return ← materialize e.site (inspectCondition e inspect) dst
+  let eval := predicateValue e inspect fun dst => do
     let zero := Test.mk e.site "==" ⟨.eq, false, false⟩ (← arg.toInput.wordInput) "0"
     zero.select dst 1 0
   {scalar e eval with inspect}

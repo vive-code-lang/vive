@@ -1639,6 +1639,15 @@ the type of its initializer. An edit, transfer or loan retains its
 original type. Use an explicit cast for a conversion that can refuse.
 [Integer example](../../core/tests/integration/integers/README.md)
 
+A comparison, membership test, logical negation, `&&`, or `||` can
+produce `0` or `1` directly in a known integer destination whose
+domain contains both values. An explicit integer conversion of the
+same expression introduces no refusal edge when both values fit.
+If the domain excludes either value, the explicit conversion still
+checks the result. Operand evaluation retains its own types, effects,
+short-circuit rules and possible failures.
+[Pinned-page example](../../core/tests/integration/allocators/pins.vive)
+
 In `word(read_id(..)?)`, a fixed-width result is evaluated in its own
 type. After success, the checked cast publishes the unsigned word if the
 value fits. Refusal of the call or cast leaves the outer destination

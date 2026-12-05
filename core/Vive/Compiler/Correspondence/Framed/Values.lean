@@ -45,7 +45,9 @@ private def application (token : Token) (args : List Input) (expected dst : Opti
     let [arg] := args | throw "expected one integer conversion input"
     let direct := (← fixedDestination? dst) == some target
     let out ← result (if direct then dst else none) target
-    if arg.term matches .literal .. | .unary _ (.literal ..) then discard <| arg.eval (some out)
+    if (arg.term matches .literal .. | .unary { text := "-", .. } (.literal ..)) ||
+        (Surface.Frame.predicateSyntax arg.term && (ctx.source.environment.shapes.predicateForm? target).isSome) then
+      discard <| arg.eval (some out)
     else effect token.toSite "int.cast" [out, ← arg.word] .propagate
     if direct then return out
     return ← put token.toSite dst out

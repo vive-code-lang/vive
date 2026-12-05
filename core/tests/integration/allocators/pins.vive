@@ -38,9 +38,16 @@ fn scoped(mode:word) -> page:word
     guard mode != 4
   return 7
 
+type Accepted = range<1,1>
+
+private fn match_pin(take pin:PagePin, exclusive:u8) -> matched:Accepted
+  let held:u8 = pin.page == 1
+  drop pin
+  return Accepted(held == exclusive)
+
 private fn submit(take a b:PagePin) ! b
-  drop a
-  guard b.page == 0
+  exclusive := u8(b.page == 1)
+  matched := match_pin(move a, exclusive)?
   drop b
 
 fn transfer_pair(next:word)

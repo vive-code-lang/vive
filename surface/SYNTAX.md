@@ -283,6 +283,14 @@ record Cursor repr C
   derive copy forget
 ```
 
+For a `Cursor` named `row`, write `row.tag = row.count != 0` to store
+a zero or one in the `u8` field. Use `flag := u8(row.count != 0)` to
+choose the type of a new local. Both forms work while a resource is
+live because converting this comparison cannot refuse. In the
+[pinned-page example](../core/tests/integration/allocators/pins.vive),
+`Accepted` allows only 1, so `Accepted(held == exclusive)` refuses
+when the flags differ.
+
 The [record sorting example](../core/tests/integration/object_views/access.vive)
 uses an `order` group followed by a separate field.
 

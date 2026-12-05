@@ -91,6 +91,10 @@ theorem Callee.arguments_iff (c : Callee) :
 
 /-- Recover a contextual cast from the authored read and its receiving type. -/
 def Input.readAs (x : Input) (dst : Option String) (expected : Option String := none) : Read String := do
+  if dst.isNone && Surface.Frame.predicateSyntax x.term then
+    if let some ty := expected then
+      if ((← read).source.environment.shapes.predicateForm? ty).isSome then
+        return ← x.eval (some (← temporary ty))
   if x.term matches .name .. | .field .. | .index .. then
     if let some ty := (← dst.mapM typeOf).join <|> expected then
       let shapes := (← read).source.environment.shapes

@@ -109,6 +109,25 @@ private def floatResult (site : Site) (ty : String) (dest : Option String)
   emit site (operation :: out :: args)
   return out
 
+def predicateSyntax : Expr → Bool
+  | .unary op _ => op.text == "!"
+  | .binary op .. => op.text == "&&" || op.text == "||" || (comparison? op.text).isSome
+  | .call op _ => ["in []","in ..","in bytes"].contains op.text
+  | _ => false
+
+inductive PredicateForm where
+  | bits | literals
+
+/-- Only unrestricted integer representations admit int.bits.
+    A range can receive both outcomes as literals if both fit. -/
+def RecordShapes.predicateForm? (shapes : RecordShapes) (ty : String) : Option PredicateForm := do
+  if ty == "bool" then return .literals
+  guard (shapes.fixedInteger ty)
+  let d ← (shapes.scalar? ty).bind Core.Ty.intDomain?
+  if d.unrestricted then return .bits
+  guard (d.contains 0 && d.contains 1)
+  return .literals
+
 private def isBoolean (dest : Option String) : Compile Bool := do
   return (← dest.mapM placeType).join == some "bool"
 
@@ -1065,7 +1084,21 @@ mutual
     choose e.site (branch e) (assignBoolean e.site (some dst) true) (assignBoolean e.site (some dst) false)
     return dst
 
+  /-- Emit a predicate directly into a known type when both outcomes fit.
+      Its operands keep their own types and short-circuit evaluation. -/
+  private partial def typedPredicate? (e : Expr) (dest expected : Option String) : Compile (Option String) := do
+    unless predicateSyntax e do return none
+    let some ty := (← dest.mapM placeType).join <|> expected | return none
+    let some form := (← get).shapes.predicateForm? ty | return none
+    let dst ← dest.elim (freshSlot ty) pure
+    match form with
+    | .literals => return some (← materialize e (some dst))
+    | .bits =>
+      emit e.site ["int.bits",dst,← word e]
+      return some dst
+
   private partial def value (e : Expr) (dest : Option String := none) (expected : Option String := none) : Compile String := do
+    if let some dst ← typedPredicate? e dest expected then return dst
     -- Only a read into a known integer type can widen. Arithmetic keeps
     -- its operand domain, and loans and edits retain their original place.
     if (dest.isSome || expected.isSome) && (e matches .name .. | .field .. | .index ..) then
@@ -1126,7 +1159,6 @@ mutual
           if p.fields.isEmpty then return p.root
           return ← p.borrow op dest
         return ← (← resolvePlace op arg).borrow op dest
-      if op.text == "!" && (← isBoolean dest) then return ← materialize e dest
       if op.text == "-" then
         if let .name t := arg then
           if t.isDecimal then return ← floatConstant t e dest
@@ -1146,14 +1178,12 @@ mutual
       | _ => problem op "unknown unary word operator"
     | .binary op lhs rhs =>
       if op.text == "&&" || op.text == "||" then return ← materialize e dest
-      if ← isBoolean dest then
-        if (comparison? op.text).isSome then return ← materialize e dest
-        if op.text == "^" then
-          let (x,y) ← Observe.group do
-            let x ← holdBefore lhs (← input lhs (some "bool")) rhs
-            return (x,← input rhs (some "bool"))
-          emit op.toSite ["bool-xor",dest.get!,x,y]
-          return dest.get!
+      if op.text == "^" && (← isBoolean dest) then
+        let (x,y) ← Observe.group do
+          let x ← holdBefore lhs (← input lhs (some "bool")) rhs
+          return (x,← input rhs (some "bool"))
+        emit op.toSite ["bool-xor",dest.get!,x,y]
+        return dest.get!
       let (x,y) ← pair lhs rhs dest
       arithmetic op x y dest
     | .field base field => do
@@ -1302,9 +1332,10 @@ mutual
       if ← integerConstructor t.text then
         let #[arg] := args | problem t "integer conversion expects one argument"
         let dst ← if (← dest.mapM placeType).join == some t.text then pure dest.get! else freshSlot t.text
-        if arg matches .literal .. | .unary _ (.literal ..) then
+        if arg matches .literal .. | .unary { text := "-", .. } (.literal ..) then
           discard <| value arg (some dst)
-        else emit t.toSite ["int.cast",dst,← word arg,"?"]
+        else if (← typedPredicate? arg (some dst) none).isNone then
+          emit t.toSite ["int.cast",dst,← word arg,"?"]
         if dest == some dst then return dst
         return ← assignSlot t.toSite dest dst
       if t.text == "Word" || (t.text == "word" && (← get).logical.isSome) then
