@@ -23,6 +23,10 @@ The [C++ adapter](../../core/tests/integration/open_interface/README.md#bind-met
 uses one inline constant table per interface and method list. A client
 can bind a local class in a constant initializer.
 
+[Package builds](../../core/design/packages.md#what-the-compiler-reuses)
+accept `--seed-from` directly. Moving a package invalidates workers
+that depend on its local C headers.
+
 ## Draft 417 / contract 430 — share host bindings and package work
 
 Under [VC-013](../../core/spec/SPEC.md#vc-013), a C++20 host can
@@ -7532,3 +7536,5 @@ Interface review at `7ee1b7b6dddfd8d59de19b17d0ae750ad03f91a5`: Reviewed C++ met
 Interface review at `c878e501b5b5f850b411efb195854210b6013df7`: Reviewed lexical field bindings and traversal, checked byte views, whole-type requirements and native layout propagation.
 
 Interface review at `b36ec44dec150c5b59b8ea470c1c4999640d0d8d`: Reviewed native callback table storage, lexical field origins, generic byte loans and the supporting library and compiler modules.
+
+Interface review at `f853b29f46a7201051755ff735eabaf586499a78`: Reviewed native build reuse and the include search directory of borrowed C providers.

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b36ec44dec150c5b59b8ea470c1c4999640d0d8d",
+  "reviewed_commit": "f853b29f46a7201051755ff735eabaf586499a78",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18751,5 +18751,5 @@
       "path": "core/std/vector_search.vive"
     }
   ],
-  "review_reason": "Reviewed native callback table storage, lexical field origins, generic byte loans and the supporting library and compiler modules."
+  "review_reason": "Reviewed native build reuse and the include search directory of borrowed C providers."
 }
