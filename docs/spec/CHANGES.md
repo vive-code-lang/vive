@@ -6900,3 +6900,5 @@ Interface review at `759c7b1a47986359f4afee6fa15deb414758fcce`: Reviewed VC-012 
 Interface review at `d2581eed1ec7e9eecc5f09b7ef38cc3b4da25eba`: Reviewed VC-005 for call-scoped product and array loans, generic element inference, native extent specialization and both exits.
 
 Interface review at `dad52bff3f966b8017f7710993f313d57eb6e663`: Reviewed VC-013 host method lists, the descriptor layout and the archived and loaded table client
+
+Interface review at `080e5a6de9ee9a3e1b981e391dcf32bbee6b32fb`: Reviewed record field enumeration and ordered template arguments, source and archive visibility, integer widening and the corresponding source readers and proof clients.

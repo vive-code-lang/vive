@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "dad52bff3f966b8017f7710993f313d57eb6e663",
+  "reviewed_commit": "080e5a6de9ee9a3e1b981e391dcf32bbee6b32fb",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18682,5 +18682,5 @@
       "path": "core/Vive/Compiler/Correspondence/Framed/EditCall/Relay.lean"
     }
   ],
-  "review_reason": "Reviewed VC-013 host method lists, the descriptor layout and the archived and loaded table client"
+  "review_reason": "Reviewed record field enumeration and ordered template arguments, source and archive visibility, integer widening and the corresponding source readers and proof clients."
 }
