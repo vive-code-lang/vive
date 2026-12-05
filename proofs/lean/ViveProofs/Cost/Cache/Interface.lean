@@ -64,12 +64,13 @@ structure SourceContext where
   identity : String
   program : Program
   env : Imports
+  memoRecords : Option Vive.Compiler.Package.RecordTerms := none
 
 def Request.context (r : Request) : Result SourceContext := do
   let combined ← coalesce r.dependencies
   let (source,_) ← Vive.Frontend.packageDeclarations r.modules ([combined].flatMap (·.headers))
   let env ← imported [combined]
-  return ⟨r.identity,admissionProgram source.program r.origins r.edits,env⟩
+  return ⟨r.identity,admissionProgram source.program r.origins r.edits,env,r.memoRecords⟩
 
 def SourceContext.descriptor (s : SourceContext) := (s.identity,s.program,visible s.env)
 
@@ -77,7 +78,7 @@ def Request.descriptor (r : Request) := r.context.map SourceContext.descriptor
 
 private def dispatch (s : SourceContext) : Result Job := do
   let b ← bindBodies s.program false s.env (some (packageMemo s.identity {} plain))
-  return ⟨s.identity,s.program,s.env,b⟩
+  return ⟨s.identity,s.program,s.env,b,s.memoRecords⟩
 
 theorem prepared (r : Request) : r.prepare = (r.context >>= dispatch) := by
   simp only [Request.prepare,Request.context,bind_assoc,pure_bind,dispatch]
@@ -88,7 +89,7 @@ theorem prepared (r : Request) : r.prepare = (r.context >>= dispatch) := by
 theorem carries (r q : Request) (same : r.descriptor = q.descriptor) : Carries r q := by
   intro job done
   rw [prepared] at done
-  obtain ⟨⟨id_,p,env⟩,here,done⟩ := Result.bind_ok done
+  obtain ⟨⟨id_,p,env,terms⟩,here,done⟩ := Result.bind_ok done
   obtain ⟨b,bound,done⟩ := Result.bind_ok done
   cases Except.ok.inj done
   unfold Request.descriptor at same
@@ -96,14 +97,14 @@ theorem carries (r q : Request) (same : r.descriptor = q.descriptor) : Carries r
   cases h : r.context with
   | error _ => rw [h] at same; contradiction
   | ok ctx =>
-    rcases ctx with ⟨identity,program,prior⟩
+    rcases ctx with ⟨identity,program,prior,previous⟩
     rw [h] at same
     have eq : (identity,program,visible prior) = (id_,p,visible env) := Except.ok.inj same
     obtain ⟨nameEq,rest⟩ := Prod.mk.inj eq
     obtain ⟨p_,vis⟩ := Prod.mk.inj rest
     subst identity
     subst program
-    refine ⟨⟨id_,p,prior,b⟩,?_,rfl,prepared_eq b vis⟩
+    refine ⟨⟨id_,p,prior,b,previous⟩,?_,rfl,prepared_eq b vis⟩
     rw [prepared,h]
     simp only [dispatch,bind,Except.bind]
     rw [binding_eq vis,bound]

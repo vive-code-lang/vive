@@ -12,7 +12,7 @@ open Memo (OutputRow publication)
 open Cost.Cache (Request Job Saved)
 open Diagnostics.Cache (key)
 
-def Original (saved : Saved) (batch : Admission.Bodies) (row : OutputRow) :=
+def Original (saved : Std.HashMap String Vive.Compiler.Package.Previous) (batch : Admission.Bodies) (row : OutputRow) :=
   ∃ b q hidden, Except.ok b ∈ batch.resolved ∧ Physical batch b q ∧
     row.entry.1 = q.decl.name ∧ row.entry.2.toSavedFrame = Packages.Memo.frame q ∧
     row.entry.2.key.encode = (InputKey.logical (key batch b)).compress ∧
@@ -55,15 +55,16 @@ theorem producer {r : Request} {c : Contents} (fixed_ : Memo.Frozen c)
   obtain ⟨env,imports,more⟩ := Result.bind_ok more
   obtain ⟨s,safe,done⟩ := Result.bind_ok more
   obtain ⟨b,bound,values⟩ := Cost.Cache.prepared_rows safe
-  let saved : Saved := .ofList c.previous.toList
   let prog := admissionProgram source_.program r.origins r.edits
-  let j : Job := ⟨r.identity,prog,env,b⟩
+  let saved := Cost.Cache.savedRows c.previous.toList r.memoRecords source_.program.records
+  let j : Job := ⟨r.identity,prog,env,b,r.memoRecords⟩
   have ready : r.prepare = .ok j := by
     unfold Request.prepare
     rw [merged]; simp only [bind,Except.bind]
     rw [parsed]; simp only [imports]
-    change (do let b ← Admission.bindBodies prog false env (some (packageMemo r.identity {} Cost.Cache.plain)); return Job.mk r.identity prog env b) = _
-    rw [← Cost.Cache.binds prog env r.identity saved f,bound]; rfl
+    change (do let b ← Admission.bindBodies prog false env (some (packageMemo r.identity {} Cost.Cache.plain)); return Job.mk r.identity prog env b r.memoRecords) = _
+    rw [Cost.Cache.binds] at bound
+    rw [bound]; rfl
   obtain ⟨describe,ok,rest⟩ := Result.bind_ok done
   obtain ⟨_,_,finished⟩ := Result.bind_ok rest
   let print := publishRow describe r.hidden s.requirements

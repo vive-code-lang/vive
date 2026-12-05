@@ -128,7 +128,7 @@ theorem admitted_image (ran : admit identity modules deps previous origins hidde
       Vive.Frontend.packageDeclarations modules ([combined].flatMap (·.headers)) = .ok (source,headers) ∧
       product.image.headers = headers ∧ imported [combined] = .ok imported_ ∧
       checkPackage (admissionProgram source.program origins edits) imported_
-        (packageMemo identity (.ofList previous) refine_) = .ok s ∧
+        (packageMemo identity (previous.openRows source.program.records) refine_) = .ok s ∧
       Published s graph [combined] hidden product.image.members ∧ ImageRows s imported_ product.image := by
   obtain ⟨combined,merged,more⟩ := Result.bind_ok ran
   obtain ⟨⟨source,headers⟩,parsed,more⟩ := Result.bind_ok more
@@ -146,7 +146,7 @@ theorem admitted (ran : admit identity modules deps previous origins hidden refi
       Vive.Frontend.packageDeclarations modules ([combined].flatMap (·.headers)) = .ok (source,headers) ∧
       product.image.headers = headers ∧ imported [combined] = .ok imported_ ∧
       checkPackage (admissionProgram source.program origins edits) imported_
-        (packageMemo identity (.ofList previous) refine_) = .ok s ∧
+        (packageMemo identity (previous.openRows source.program.records) refine_) = .ok s ∧
       Published s graph [combined] hidden product.image.members := by
   obtain ⟨c,v,hs,lib,s,g,merged,parsed,headers,imported_,checked,rows,_⟩ := admitted_image ran
   exact ⟨c,v,hs,lib,s,g,merged,parsed,headers,imported_,checked,rows⟩

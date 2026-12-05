@@ -88,11 +88,12 @@ private theorem key_eq (s : Admission.Inputs) (key : Keep k) :
     field? (InputKey.logical s) k = field? (toJson (expected s)) k := by
   have ne : k ≠ "body" := by rcases key with rfl|rfl|rfl <;> decide
   have obj : ViveProofs.Json.Object (toJson (InputKey.normalized s)) := object _
+  have name : k ≠ "records" := by rcases key with rfl|rfl|rfl <;> decide
   unfold InputKey.logical
   dsimp only
   split
-  · rw [get_set obj,if_neg ne];exact field_eq _ key
-  · exact field_eq _ key
+  · rw [get_set (obj.set _ _),if_neg ne,get_set obj,if_neg name]; exact field_eq _ key
+  · rw [get_set obj,if_neg name]; exact field_eq _ key
 
 /-- The elided body field is never read by physical worker recovery. -/
 theorem key_read (s : Admission.Inputs) :

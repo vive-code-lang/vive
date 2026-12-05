@@ -70,7 +70,7 @@ theorem admitted (ok : Refines refine_) (ran : admit identity modules deps previ
       Vive.Frontend.packageDeclarations modules ([combined].flatMap (·.headers)) = .ok (source,headers) ∧
       product.image.headers = headers ∧ imported [combined] = .ok imported_ ∧
       checkPackage (admissionProgram source.program origins edits) imported_
-        (packageMemo identity (.ofList previous) refine_) = .ok s ∧
+        (packageMemo identity (previous.openRows source.program.records) refine_) = .ok s ∧
       Ordered source.program.records imported_ s.rows s.checked ∧ Report s.rows product ∧
       Inputs.Distinct s.checked ∧ Inputs.Distinct graph ∧
       Publication.Published s graph [combined] hidden product.image.members ∧

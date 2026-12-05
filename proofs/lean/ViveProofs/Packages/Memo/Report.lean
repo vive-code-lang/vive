@@ -28,7 +28,7 @@ theorem reports
     (parsed : Vive.Frontend.packageDeclarations modules ([combined].flatMap (·.headers)) = .ok (source,hs))
     (imports : imported [combined] = .ok lib)
     (checked : checkPackage (admissionProgram source.program origins edits) lib
-      (packageMemo identity (.ofList previous) refine_) = .ok snap)
+      (packageMemo identity (previous.openRows source.program.records) refine_) = .ok snap)
     (ordered : Ordered rs lib snap.rows snap.checked) : Report snap.rows product := by
   obtain ⟨_,m,more⟩ := Result.bind_ok run
   cases Except.ok.inj (m.symm.trans merged)

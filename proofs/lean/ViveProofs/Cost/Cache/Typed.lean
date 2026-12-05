@@ -134,7 +134,7 @@ theorem Preserves.typed (left : Context a) (right : Context b) (named : Named x.
   · exact .inr ⟨hdr,flag ▸ hdr,Frame.typed left right named old new records same⟩
 
 def Matches (old new : Job) (saved : Archive) :=
-  ∀ y, .ok y ∈ new.batch.resolved → selected (.ofList saved) new.batch y →
+  ∀ y, .ok y ∈ new.batch.resolved → selected (new.saved saved) new.batch y →
     ∀ x, Earlier old y.decl.name x → Named x.code ∧ key old.batch x = key new.batch y
 
 theorem Matches.hits (ok : Matches prior current prev) (a : Context prior.batch) (b : Context current.batch)

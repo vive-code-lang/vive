@@ -271,12 +271,13 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
                 refreshed = [p.identity]
             else:
                 previous = store.get("memo", p.key) if old.get("compiler") == compiler_id else None
+                records = store.json("memo_records", p.key) if previous else None
                 prev = work / f"{idx}.previous"
                 if previous:
                     prev.write_bytes(previous)
                 req = dict(identity=p.identity, directory=str(p.path.parent), sources=p.sources, templates=p.templates, contract=p.contract,
                            logicalModules=p.modules, providers=sorted(p.providers.items()),
-                           previous=str(prev) if previous else None, reuseBodies=True)
+                           previous=str(prev) if previous else None, memoRecords=records or [], reuseBodies=True)
                 dest = work / f"{idx}.admitted"
 
                 def check(full):
@@ -337,6 +338,8 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
                 memo = dest.with_name(dest.name + ".memo").read_bytes()
                 if memo != previous:
                     store.save("memo", p.key, memo)
+                if result["memoRecords"] != records:
+                    store.save("memo_records", p.key, encode(result["memoRecords"]))
             revision = old.get("revision", 0) + 1
             images.put(p, image, cached_bodies=cached_bodies)
             index = contracts(image)

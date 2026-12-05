@@ -16,15 +16,17 @@ structure Request where
   origins : Std.HashMap String String := {}
   hidden : Std.HashSet String := {}
   edits : Std.HashMap String (List Nat) := {}
+  memoRecords : Option Vive.Compiler.Package.RecordTerms := none
 
 def Request.produce (r : Request) (previous : Archive) (f : Refine := plain) :=
-  admit r.identity r.modules r.dependencies previous r.origins r.hidden f r.edits
+  admit r.identity r.modules r.dependencies ⟨previous,r.memoRecords⟩ r.origins r.hidden f r.edits
 
 structure Job where
   identity : String
   program : Program
   env : Imports
   bound : BoundBodies
+  memoRecords : Option Vive.Compiler.Package.RecordTerms := none
 
 def Request.prepare (r : Request) : Result Job := do
   let combined ← coalesce r.dependencies
@@ -32,10 +34,11 @@ def Request.prepare (r : Request) : Result Job := do
   let program := admissionProgram source.program r.origins r.edits
   let env ← imported [combined]
   let bound ← bindBodies program false env (some (packageMemo r.identity {} plain))
-  return ⟨r.identity,program,env,bound⟩
+  return ⟨r.identity,program,env,bound,r.memoRecords⟩
 
 def Job.batch (j : Job) := j.bound.batch j.env
-def Job.memo (j : Job) (cache : Archive) (f : Refine) := packageMemo j.identity (.ofList cache) f
+def Job.saved (j : Job) (cache : Archive) : Saved := savedRows cache j.memoRecords j.program.records
+def Job.memo (j : Job) (cache : Archive) (f : Refine) := packageMemo j.identity (j.saved cache) f
 def Job.check (j : Job) (cache : Archive) (f : Refine) := j.batch.check j.bound.locals (some (j.memo cache f)) {}
 
 theorem binds (p env identity saved f) :
@@ -75,13 +78,16 @@ theorem written (done : Request.produce r prev f = .ok product) :
   obtain ⟨s,safe,done⟩ := Result.bind_ok more
   obtain ⟨b,bound,values⟩ := prepared_rows safe
   let prog := admissionProgram source_.program r.origins r.edits
-  let j : Job := ⟨r.identity,prog,env,b⟩
+  have recs : prog.records = source_.program.records := by unfold prog admissionProgram; split <;> rfl
+  rw [←recs] at values
+  let j : Job := ⟨r.identity,prog,env,b,r.memoRecords⟩
   have ready : r.prepare = .ok j := by
     unfold Request.prepare
     rw [merged]; simp only [bind,Except.bind]
     rw [parsed]; simp only [imports]
-    change (do let b ← bindBodies prog false env (some (packageMemo r.identity {} plain)); return Job.mk r.identity prog env b) = _
-    rw [← binds prog env r.identity (.ofList prev) f,bound]; rfl
+    change (do let b ← bindBodies prog false env (some (packageMemo r.identity {} plain)); return Job.mk r.identity prog env b r.memoRecords) = _
+    rw [binds] at bound
+    rw [bound]; rfl
   obtain ⟨_,_,more⟩ := Result.bind_ok done
   obtain ⟨_,_,done⟩ := Result.bind_ok more
   cases done
@@ -111,7 +117,7 @@ private theorem SameJob.change (eq : SameJob a b) (c : Complete a.bound a.env pr
 
 def Carries (r q : Request) := ∀ job, q.prepare = .ok job → ∃ old, r.prepare = .ok old ∧ SameJob old job
 
-def Eligible (r : Request) (prev : Archive) := ∀ j, r.prepare = .ok j → Authentic j.batch j.bound.locals (.ofList prev)
+def Eligible (r : Request) (prev : Archive) := ∀ j, r.prepare = .ok j → Authentic j.batch j.bound.locals (j.saved prev)
 
 private theorem recorded (valid : Eligible r prev) (keep : Keeps f) (done : r.produce prev f = .ok product)
     (ready : r.prepare = .ok j) : Complete j.bound j.env product.cache := by
@@ -148,13 +154,13 @@ theorem History.complete (h : History r prev) (ready : r.prepare = .ok j) : Comp
   | publish _ keep done ih => exact recorded (fun _ h => (ih h).authentic (unique h)) keep done ready
 
 theorem History.authentic (h : History r prev) (ready : r.prepare = .ok j) :
-    Authentic j.batch j.bound.locals (.ofList prev) := (h.complete ready).authentic (unique ready)
+    Authentic j.batch j.bound.locals (j.saved prev) := (h.complete ready).authentic (unique ready)
 
 theorem History.eligible (h : History r prev) : Eligible r prev := fun _ ok => h.authentic ok
 
 theorem History.transparency (h : History r prev) (ready : r.prepare = .ok j) :
     (j.check prev f).map observed = (j.check [] f).map observed := by
-  simp only [Job.check,Job.memo,Std.HashMap.ofList_nil]
+  simp only [Job.check,Job.memo,Job.saved,memo_nil]
   exact checked (h.authentic ready)
 
 /-- Compare any two genuine cache histories for the actual local body

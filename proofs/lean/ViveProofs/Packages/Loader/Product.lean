@@ -24,7 +24,7 @@ def contracts (p : Prepared) := HashMap.ofList (p.rules.map fun c => (c.name,c))
     the editor, including the selected refinement callback and
     the previous rows supplied for reuse. -/
 theorem admitted_product (run : Returned (admitSources r deps old overlay) u a v) :
-    admit r.identity a.modules deps old (origins r.identity a.sources) (hidden a.sources)
+    admit r.identity a.modules deps ⟨old,r.memoRecords⟩ (origins r.identity a.sources) (hidden a.sources)
       (refineMember (surface a.sources) (contracts a.sources)) (editPositions a.sources) = .ok a.product := by
   unfold admitSources at run
   obtain ⟨⟨modules,paths,src⟩,_,_,run⟩ := Returned.then_.mp run

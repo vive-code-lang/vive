@@ -104,7 +104,7 @@ def Admitted.metadata (result : Admitted) : Json := Id.run do
   return Json.mkObj [("files",toJson paths),("localFiles",toJson localFiles),("logical",prepared.logical),("templates",toJson prepared.templates),
     ("moduleNames",toJson moduleNames.toList),("interfaceTypes",toJson (interfaceTypes result.image)),
     ("logicalUses",toJson prepared.uses),("missingCalls",toJson missingCalls.toList),("entryRanges",ranges),
-    ("entryNames",Json.mkObj names),("clientSignatures",Json.mkObj clients)]
+    ("entryNames",Json.mkObj names),("clientSignatures",Json.mkObj clients),("memoRecords",toJson result.recordTerms)]
 
 def admitRequest (input output : String) : IO Json := do
   let request : AdmissionRequest ← read input

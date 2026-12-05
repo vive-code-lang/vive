@@ -67,7 +67,7 @@ def Earlier (j : Job) (name : String) (b : Body) :=
 
 def Hits (prior current : Job) (prev : Archive) :=
   ∀ local_ y, (local_,.ok y) ∈ current.bound.locals.zip current.batch.resolved →
-    selected (.ofList prev) current.batch y →
+    selected (current.saved prev) current.batch y →
     ∀ x, Earlier prior y.decl.name x → Preserves prior.batch current.batch x y
 
 theorem History.update (h : History source_ prev) (before : source_.prepare = .ok prior)

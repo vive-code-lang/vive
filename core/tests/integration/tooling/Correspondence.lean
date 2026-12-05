@@ -394,8 +394,8 @@ end
 "
 
 private def build (src file : String) : Result (List Compiler.Package.Unit × Checked) := do
-  let lib ← Compiler.Package.admit "lib@1" [← Source.parse src (some file)] [] []
-  let app ← Compiler.Package.admit "client@1" [← Source.parse caller (some "client@1/client.vive")] [lib.image] []
+  let lib ← Compiler.Package.admit "lib@1" [← Source.parse src (some file)] [] {}
+  let app ← Compiler.Package.admit "client@1" [← Source.parse caller (some "client@1/client.vive")] [lib.image] {}
   let units := [lib.image,app.image]
   return (units,← Compiler.Package.link units)
 

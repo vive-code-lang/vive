@@ -30,7 +30,7 @@ private theorem retained_frame (eq : payload q = retained old) : frame q = old.t
   congrArg (fun (p : Cost.Cache.Payload) => (⟨p.unwind,p.occupied,p.forgets⟩ : SavedFrame)) eq
 
 def Captured (saved : Saved) (r : Row) :=
-  r.reused → ∃ p, saved[r.member.checked.decl.name]? = some p ∧ frame r.member.checked = p.toSavedFrame
+  r.reused → ∃ p, saved.frames[r.member.checked.decl.name]? = some p ∧ frame r.member.checked = p.toSavedFrame
 
 private theorem single {c : Bodies} {b : Body} (preserved : Keeps f)
     (done : c.cached (packageMemo identity saved f) sig (.ok b) = .ok row) :
@@ -43,7 +43,7 @@ private theorem single {c : Bodies} {b : Body} (preserved : Keeps f)
     cases done
     intro yes
     change (restored c (packageMemo "" saved f) b).isSome at yes
-    change ∃ p, saved[q.decl.name]? = some p ∧ frame q = p.toSavedFrame
+    change ∃ p, saved.frames[q.decl.name]? = some p ∧ frame q = p.toSavedFrame
     obtain ⟨x,hit⟩ := Option.isSome_iff_exists.mp yes
     obtain ⟨prior,get,ran⟩ := Result.bind_ok ok
     unfold obtainProc at get
@@ -73,7 +73,7 @@ def Carries (old : List Entry) (proc : Product) :=
 /-- A reused name in the public producer identifies the saved frame
     supplying that row. This holds even for a preloaded memo. -/
 theorem carries (decls : Refines f) (preserved : Keeps f)
-    (done : admit identity modules deps old origins hidden f edits = .ok product) : Carries old product := by
+    (done : admit identity modules deps old origins hidden f edits = .ok product) : Carries old.rows product := by
   obtain ⟨_,_,_,_,s,_,_,_,_,_,ok,ordered,report,_⟩ := Packages.Memo.admitted decls done
   have unique : (s.rows.map identityOf).Nodup := report.published ▸ (Packages.Memo.coherent decls done).1
   intro n p pair reused

@@ -103,7 +103,7 @@ theorem distinct (h : bindBodies p concrete env memo = .ok b) : (b.locals.map Pr
   exact (List.pairwise_append.mp unique).1
 
 theorem Complete.authentic (all : Complete b env saved) (unique : (b.locals.map Proc.name).Nodup) :
-    Authentic (b.batch env) b.locals (.ofList saved) := by
+    Authentic (b.batch env) b.locals (savedRows saved terms records) := by
   intro pair mem worker run _ old idx
   rw [entries] at mem
   obtain ⟨d,found,rfl⟩ := List.mem_map.mp mem

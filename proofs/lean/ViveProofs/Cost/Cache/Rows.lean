@@ -20,11 +20,15 @@ def Recorded (c : Bodies) (b : Body) (old : Previous) :=
 /-- Rows whose key test fails impose no condition on the saved data.
     Authenticity of a matching entry will follow from its producer. -/
 def Genuine (c : Bodies) (saved : Saved) (read_ : Result Body) :=
-  ∀ b, read_ = .ok b → selected saved c b → ∀ old, saved[b.decl.name]? = some old → Recorded c b old
+  ∀ b, read_ = .ok b → selected saved c b → ∀ old, saved.frames[b.decl.name]? = some old → Recorded c b old
 
 theorem cold (c b identity f) : restored c (packageMemo identity {} f) b = none := by
   unfold restored packageMemo
   simp
+
+theorem memo_nil (name source records f) :
+    packageMemo name (savedRows [] source records) f = packageMemo name {} f := by
+  simp [packageMemo,savedRows,Vive.Compiler.Package.MemoSnapshot.openRows,Std.HashMap.ofList_nil]
 
 def refined (c : Bodies) (saved : Saved) (f : Refine) (b : Body) :=
   (obtainProc c (packageMemo "" saved f) b).bind fun q => f q c.withoutErr

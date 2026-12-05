@@ -127,22 +127,58 @@ structure SavedFrame where
 /-- A fresh snapshot can be reused directly in memory or streamed to disk.
     Disk readers compare the same normalized data without decoding old trees. -/
 inductive InputKey where
-  | fresh (data : Thunk Json)
+  | fresh (data : Thunk Json) (records : List Record)
   | stored (bytes : String)
   deriving Inhabited
 
 def InputKey.encode : InputKey → String
-  | .fresh data => data.get.compress
+  | .fresh data _ => data.get.compress
   | .stored bytes => bytes
 
 def InputKey.agrees (old : InputKey) (data : Json) : Bool :=
   match old with
-  | .fresh saved => saved.get == data
+  | .fresh saved _ => saved.get == data
   | .stored bytes => bytes == data.compress
 
 structure Previous extends SavedFrame where
   key : InputKey
   deriving Inhabited
+
+def InputKey.record (r : Record) : Record :=
+  {r with fields := r.fields.map fun (f : Field) => {f with location := none}}
+
+/-- Complete normalized declarations belonging to the persisted frames. -/
+abbrev RecordTerms := List (String × String)
+
+structure MemoSnapshot where
+  rows : List (String × Previous) := []
+  records : Option RecordTerms := none
+
+structure Saved where
+  frames : Std.HashMap String Previous := {}
+  terms : Std.HashMap String (Thunk (String × Bool)) := {}
+
+def MemoSnapshot.openRows (old : MemoSnapshot) (records : List Record) : Saved :=
+  let terms := old.records.elim {} fun previous =>
+    let prior := Std.HashMap.ofList previous
+    Std.HashMap.ofList <| records.map fun r => (r.name, Thunk.mk fun _ =>
+      let term := (toJson (InputKey.record r)).compress
+      (term, prior[r.name]? == some term))
+  ⟨.ofList old.rows, terms⟩
+
+/-- Disk keys reference their package's immutable catalog. In memory, each
+    key retains the actual records so entries can also be reused separately. -/
+def Saved.matches (saved : Saved) (key : InputKey) (records : List Record) : Bool :=
+  match key with
+  | .stored _ => records.all fun r => saved.terms[r.name]?.any (·.get.2)
+  | .fresh _ before => toJson (before.map InputKey.record) == toJson (records.map InputKey.record)
+
+def Saved.catalog (saved : Saved) (rows : List Admission.Row) : RecordTerms := Id.run do
+  if saved.terms.isEmpty then return []
+  let mut names : Std.HashSet String := {}
+  for row in rows do
+    for r in row.inputs.records do names := names.insert r.name
+  return names.toList.filterMap fun n => saved.terms[n]?.map fun term => (n, term.get.1)
 
 /-- Callers depend on positional formals. Source origins and local binder spellings
     still belong to the checked definition and its diagnostics. -/
@@ -176,16 +212,17 @@ def InputKey.withoutLocations (d : Proc) : Proc :=
     body := d.body.map fun (l : Core.Line) => {l with location := ""}
     tabulate := d.tabulate.map fun (t : TableSpec) => {t with location := ""}}
 
-/-- Typed inputs after removing locations and rewriting imported binder names. -/
+/-- Remove locations and rewrite imported binder names. Whole record
+    terms are checked separately and appear by name in the frame key. -/
 def InputKey.normalized (k : Admission.Inputs) : Admission.Inputs :=
   let decl := InputKey.withoutLocations
   {k with
     decl := decl k.decl, body := decl k.body
     calls := k.calls.map fun (d,b) => (decl (clientSignature d),b)
-    records := k.records.map fun (r : Record) => {r with fields := r.fields.map fun (f : Field) => {f with location := none}}}
+    records := []}
 
 def InputKey.logical (k : Admission.Inputs) : Json :=
-  let key := toJson (InputKey.normalized k)
+  let key := (toJson (InputKey.normalized k)).setObjVal! "records" (toJson (k.records.map (·.name)))
   -- Both normalized procedures are objects. Null denotes an exact copy of decl.
   let same := (key.getObjVal? "body").toOption == (key.getObjVal? "decl").toOption
   if same then key.setObjVal! "body" .null else key
@@ -207,6 +244,7 @@ structure AdmissionReport where
 
 structure Product extends AdmissionReport where
   cache : List (String × Previous)
+  recordTerms : RecordTerms
 
 /-- Include actual selections through a generic, including a private implementation
     whose obligation or effects can change independently of the method header. -/
@@ -292,11 +330,11 @@ def admissionProgram (program : Program) (origins : Std.HashMap String String)
           slots.toList
       {p with linkageOrigin := origins[p.name]?, args}}
 
-def packageMemo (identity : String) (saved : Std.HashMap String Previous)
+def packageMemo (identity : String) (saved : Saved)
     (refine : CheckedProc → Std.HashSet String → Result CheckedProc) : Admission.Memo :=
-  {package := identity, refine, cold := saved.isEmpty, restore := fun key calls => do
-    let old ← saved[key.decl.name]?
-    guard (old.key.agrees (InputKey.logical key))
+  {package := identity, refine, cold := saved.frames.isEmpty, restore := fun key calls => do
+    let old ← saved.frames[key.decl.name]?
+    guard (saved.matches old.key key.records && old.key.agrees (InputKey.logical key))
     return {CheckedProc.ofCode key.decl key.code old.unwind old.occupied calls with implicitForgets := old.forgets}}
 
 def publishRow (describe : DescribeMember) (hidden : Std.HashSet String)
@@ -321,14 +359,15 @@ def publishMethods (methods deps : MethodTable) : MethodTable :=
     let r := freshImplementations old row
     if old.isNone || !r.targets.isEmpty || !r.receivers.isEmpty || !r.families.isEmpty then some (name,r) else none
 
-def cacheEntry (saved : Std.HashMap String Previous) (row : Admission.Row) : String × Previous :=
+def cacheEntry (saved : Saved) (row : Admission.Row) : String × Previous :=
   let q := row.member.checked
   let input := row.inputs
-  let key := if row.reused then saved[input.decl.name]!.key else .fresh (Thunk.mk fun _ => InputKey.logical input)
+  let key := if row.reused then saved.frames[input.decl.name]!.key else
+    .fresh (Thunk.mk fun _ => InputKey.logical input) input.records
   (q.decl.name, (⟨⟨q.unwind,q.occupied,q.implicitForgets⟩,key⟩ : Previous))
 
 def admit (identity : String) (modules : List Source.Module) (dependencies : List Unit)
-    (previous : List (String × Previous)) (origins : Std.HashMap String String := {})
+    (previous : MemoSnapshot) (origins : Std.HashMap String String := {})
     (hidden : Std.HashSet String := {})
     (refine : CheckedProc → Std.HashSet String → Result CheckedProc := fun p _ => pure p)
     (edits : Std.HashMap String (List Nat) := {}) : Result Product := do
@@ -336,7 +375,7 @@ def admit (identity : String) (modules : List Source.Module) (dependencies : Lis
   let (source,headers) ← Frontend.packageDeclarations modules (dependencies.flatMap (·.headers))
   let program := admissionProgram source.program origins edits
   let deps ← imported dependencies
-  let saved := Std.HashMap.ofList previous
+  let saved := previous.openRows source.program.records
   let memo := packageMemo identity saved refine
   let snap ← Core.checkPackage program deps memo
   let p := snap.checked
@@ -354,7 +393,8 @@ def admit (identity : String) (modules : List Source.Module) (dependencies : Lis
       records := row.inputs.records.map (·.name) : MemberReads})
   let (reads, applications, overrides) ← reads p members
   return {
-    image, cache, dependencies, reads, applications, overrides, checked := (rows.filter (!·.reused)).map (·.member.signature.name),
+    image, cache, dependencies, reads, applications, overrides, recordTerms := saved.catalog rows,
+    checked := (rows.filter (!·.reused)).map (·.member.signature.name),
     reused := (rows.filter (·.reused)).map (·.member.signature.name)}
 
 /-- A record can refer to declarations supplied by a different image.

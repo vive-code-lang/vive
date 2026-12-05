@@ -11,15 +11,15 @@ open Vive.Core Admission
 open Vive.Compiler.Package (packageMemo)
 
 def SourceContext.memo (c : SourceContext) (prev : Archive) (f : Refine) :=
-  packageMemo c.identity (.ofList prev) f
+  packageMemo c.identity (savedRows prev c.memoRecords c.program.records) f
 
 def ValidAt (ctx : SourceContext) (prev : Archive) :=
   ∀ b, bindBodies ctx.program false ctx.env (some (packageMemo ctx.identity {} plain)) = .ok b →
-    Authentic (b.batch ctx.env) b.locals (.ofList prev)
+    Authentic (b.batch ctx.env) b.locals (savedRows prev ctx.memoRecords ctx.program.records)
 
 theorem Eligible.valid (h : Eligible r prev) (ctx : r.context = .ok s) : ValidAt s prev := by
   intro b bound
-  have job : r.prepare = .ok {identity := s.identity,program := s.program,env := s.env,bound := b} := by
+  have job : r.prepare = .ok {identity := s.identity,program := s.program,env := s.env,bound := b,memoRecords := s.memoRecords} := by
     rw [prepared,ctx]
     change (bindBodies s.program false s.env (some (packageMemo s.identity {} plain))).bind _ = _
     rw [bound]; rfl
@@ -51,15 +51,20 @@ private theorem checked_bound {b : BoundBodies} (h : Authentic (b.batch env) b.l
   change rows.map report = other.map report at same
   simp only [pure,Except.pure,Except.map,mark,Option.isSome_some,same]
 
+theorem common {x : Result α} {f g : α → Result β} {see : β → γ}
+    (same : ∀ a, x = .ok a → (f a).map see = (g a).map see) :
+    (x >>= f).map see = (x >>= g).map see := by
+  cases x with
+  | error _ => rfl
+  | ok a => exact same a rfl
+
 theorem staged (h : ValidAt ctx prev) (f : Refine) :
     (prepareBindings ctx.program false ctx.env (some (ctx.memo prev f)) {}).map mark =
       (prepareBindings ctx.program false ctx.env (some (ctx.memo [] f)) {}).map mark := by
   unfold prepareBindings SourceContext.memo
-  simp only [Std.HashMap.ofList_nil]
-  rw [binds _ _ _ (.ofList prev) f,binds _ _ _ {} f]
-  cases run : bindBodies ctx.program false ctx.env (some (packageMemo ctx.identity {} plain)) with
-  | error _ => rfl
-  | ok b => exact checked_bound (h b run)
+  simp only [memo_nil]
+  rw [binds _ _ _ (savedRows prev ctx.memoRecords ctx.program.records) f,binds _ _ _ {} f]
+  exact common fun b ok => checked_bound (h b ok)
 
 def unmarked (s : Snapshot) := {s with rows := s.rows.map report}
 

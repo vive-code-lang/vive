@@ -1948,6 +1948,12 @@ admission intact. Changing only the source line of a record field
 preserves the native plan while debug builds and reports use the new
 location. An unchanged build skips admission.
 
+The disk cache stores each referenced record declaration once per package.
+Each saved frame lists the names it depends on. During an edit, Vive
+compares each declaration with its saved definition once. A missing or
+changed definition [prevents reuse](../../proofs/lean/ViveProofs/Packages/Codec/Recovery/Saved.lean)
+of every frame that depends on it.
+
 During native planning, units share the immediate dependencies of
 each record used without type arguments. For a concrete application
 such as `Pair<u32>`, the planner computes dependencies with those

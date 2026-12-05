@@ -11,13 +11,6 @@ open Vive.Compiler.Package (Product MemberReads AdmissionReport DescribeMember p
 
 def result (p : Product) : AdmissionReport := {p.toAdmissionReport with checked := [],reused := []}
 
-private theorem common {x : Result α} {f g : α → Result β} {see : β → γ}
-    (same : ∀ a, x = .ok a → (f a).map see = (g a).map see) :
-    (x >>= f).map see = (x >>= g).map see := by
-  cases x with
-  | error _ => rfl
-  | ok a => exact same a rfl
-
 private theorem names {rs ts : List Row} (h : rs.map report = ts.map report) :
     rs.map (·.member.signature.name) = ts.map (·.member.signature.name) := by
   simpa [List.map_map,Function.comp_def,report] using congrArg (List.map fun r : Row => r.member.signature.name) h
@@ -48,14 +41,15 @@ theorem replay (h : Eligible r prev) (f : Refine) :
   rintro ⟨source_,headers⟩ decls
   apply common
   intro env dep
-  let c : SourceContext := ⟨r.identity,admissionProgram source_.program r.origins r.edits,env⟩
+  let c : SourceContext := ⟨r.identity,admissionProgram source_.program r.origins r.edits,env,r.memoRecords⟩
   have context_ : r.context = .ok c := by
     unfold Request.context
     rw [input]; simp only [bind,Except.bind]
     rw [decls,dep]
     rfl
   dsimp only
-  rw [map_bind,map_bind]
+  have recs : c.program.records = source_.program.records := by unfold c admissionProgram; split <;> rfl
+  rw [map_bind,map_bind,←recs]
   apply follow (snapshot (h.valid context_) f)
   rintro ⟨checked_,selected,req,rs,slices⟩ ⟨_,_,_,ts,_⟩ eq
   simp only [unmarked,Snapshot.mk.injEq] at eq
@@ -96,11 +90,11 @@ theorem diagnostic (history : History r prev) :
 /-- Feed any subset or permutation of an accepted package's previous
     entries back through the same production entry point. The semantic
     result is the same, including the complete typed image. -/
-theorem rebuild (cold : admit identity modules deps [] origins hidden (edits := edits) = .ok product)
+theorem rebuild {prev : Archive} (cold : admit identity modules deps {} origins hidden (edits := edits) = .ok product)
     (retained_ : ∀ pair ∈ prev, pair ∈ product.cache) :
-    ∃ replay, admit identity modules deps prev origins hidden (edits := edits) = .ok replay ∧
+    ∃ replay, admit identity modules deps {rows := prev} origins hidden (edits := edits) = .ok replay ∧
       replay.image = product.image ∧ result replay = result product := by
-  let r : Request := ⟨identity,modules,deps,origins,hidden,edits⟩
+  let r : Request := ⟨identity,modules,deps,origins,hidden,edits,none⟩
   have start : r.produce [] plain = .ok product := cold
   have history : History r prev := (History.publish .empty plain_keeps start).retain retained_
   obtain ⟨q,success,eq⟩ := regenerate history start

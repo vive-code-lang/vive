@@ -29,9 +29,9 @@ end
 "
 
 private def test : Result Unit := do
-  let lib ← Compiler.Package.admit "lib@1" [← Source.parse library (some "lib@1/main.vive")] [] []
+  let lib ← Compiler.Package.admit "lib@1" [← Source.parse library (some "lib@1/main.vive")] [] {}
   let build := fun (body : String) => do
-    Compiler.Package.admit "app@1" [← Source.parse body (some "app@1/app.vive")] [lib.image] []
+    Compiler.Package.admit "app@1" [← Source.parse body (some "app@1/app.vive")] [lib.image] {}
   let app ← build client
   let deps := {lib.image with members := lib.image.members.map fun m =>
     if m.signature.name == "emit" then {m with body := none} else m}
