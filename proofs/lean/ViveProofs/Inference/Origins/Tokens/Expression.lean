@@ -15,7 +15,7 @@ private theorem initial (f : Children child) (b : Emits Body body) (w : String) 
   intro _ _ _ h _ ctx
   unfold Initial at h
   split at h
-  · contradiction
+  all_goals try contradiction
   all_goals try solve
     | obtain ⟨_,read,rfl⟩ := h
       obtain ⟨next,valid⟩ := f 12 read ctx.step
