@@ -25,7 +25,7 @@ private def alternativesOf : Phrase → Core.Result (List Part)
 private def Arm.target (a : Arm) (site : Site) (done_ : String) : Read String := do
   let enter ← label
   mark site enter
-  nested a.body
+  scopedBody a.body
   goto site done_
   return enter
 
@@ -85,7 +85,7 @@ private def wordCases (site : Site) (subject : Expr) (arms : List Arm) : Read Un
     let skip ← label
     if arm.wild then mark site fallback
     else words site x skip arm
-    nested arm.body
+    scopedBody arm.body
     goto site done_
     mark site skip
   for place in temps do discard <| slot place "word"
@@ -148,7 +148,7 @@ private def variantArm (site : Site) (ty : String) (shared : Bool) (arm : Arm) (
     let dst ← temporary t
     effect site "drop" [dst]
     return dst
-  arm.body
+  scopedBody arm.body
   goto site done_
   return tag :: args ++ ["->", target]
 

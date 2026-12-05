@@ -1846,17 +1846,17 @@ def guardEdges : Compile Unit := do
     return ← branch conditions.back! yes.text no.text
   let refusal ← if ← accept "else" then pure ["else",(← name).text] else do
     let st ← get
-    if let some (target,depth) := st.recoveryLabel then
-      if depth == st.opened.length then pure ["else",target] else pure ["?"]
+    if let some target := st.recoveryLabel then
+      pure ["else",← recoveryTarget target]
     else pure ["?"]
   expect ";"
   for e in conditions do guardPredicate e refusal
 
-def fallsThrough : Compile Bool := do
-  let some line := (← get).lines.back? | return true
-  return match line.words.head? with
-    | some "return" | some "jump" | some "fault" | some "tail" => false
-    | _ => true
+private def loopBody (stop next : String) (block : Compile Unit) : Compile Unit := do
+  let outer := (← get).loopTargets
+  modify fun s => {s with loopTargets := (stop,next,s.mark) :: outer}
+  block
+  modify fun s => {s with loopTargets := outer}
 
 /-- The length belongs to the collection. Borrowing selects an element
     address on each iteration, with the same refusal and lifetime as indexing. -/
@@ -1918,10 +1918,7 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
       emit s ["lt","0",left,"else",stop]
       pure (some left)
     mark s body
-    let outer := (← get).loopTargets
-    modify fun st => {st with loopTargets := (stop,test)::outer}
-    block
-    modify fun st => {st with loopTargets := outer}
+    loopBody stop test block
     mark s test
     if let some left := count then
       emit s ["sub",left,left,"1"]
@@ -1937,10 +1934,7 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
     let body ← freshLabel
     let stop ← freshLabel
     mark s test; condition body stop; mark s body
-    let outer := (← get).loopTargets
-    modify fun state => {state with loopTargets := (stop,test)::outer}
-    block
-    modify fun state => {state with loopTargets := outer}
+    loopBody stop test block
     if ← fallsThrough then jump s test
     mark s stop
   | "for" =>
@@ -1976,10 +1970,7 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
               some (.index value), some (offsets,table.text)⟩}}
         mark s head; emit s ["lt",i,end_,"else",stop]
         emit s ["set",value,i]; emit s ["call",table.text,value,"?"]
-        let outer := (← get).loopTargets
-        modify fun st => {st with loopTargets := (stop,advance)::outer}
-        block
-        modify fun st => {st with loopTargets := outer}
+        loopBody stop advance block
         mark s advance; emit s ["add",i,i,"1"]; jump s head; mark s stop
       return true
     let lower ← expressionValue source
@@ -2020,16 +2011,14 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
         let read := selectItem visible
         let dst ← declare n (← bindingType read)
         expressionTo dst read
-      let outer := (← get).loopTargets
-      modify fun state => {state with loopTargets := (stop,advance)::outer}
-      block
-      modify fun state => {state with loopTargets := outer}
+      loopBody stop advance block
       mark s advance; emit s ["add",i,i,"1"]; jump s test
       mark s stop
   | "break" | "continue" =>
     discard take
-    let (stop,test)::_ := (← get).loopTargets | problem tok "loop transfer outside a loop"
+    let (stop,test,keep)::_ := (← get).loopTargets | problem tok "loop transfer outside a loop"
     expect ";"
+    closeTo keep
     jump s (if tok.text == "break" then stop else test)
   | _ => return false
   return true

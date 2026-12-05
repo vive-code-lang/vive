@@ -11,7 +11,7 @@ private def continuation : Compile (List String) := do
     let site ← peek
     expect "retry"
     let some target := (← get).retryLabel | problem site "retry target outside a retry block"
-    return ["else",target]
+    return ["else",← recoveryTarget target]
   if ← accept "else" then return ["else",(← name).text]
   if ← accept "->" then
     let mut labels := #[(← name).text]
@@ -200,8 +200,7 @@ private def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
       for (dst,src) in ← stageReturn destinations values.toList do
         if dst != src then
           emit t.toSite (if (← placeType dst) == some "word" then ["set",dst,src] else ["move",src,dst])
-  for record in (← get).opened do
-    if failing || !record.consume then emit t.toSite record.pack
+  closeTo 0 failing
   for n in (if failing then exits.clearFailure else exits.clearSuccess) do
     emit t.toSite ["clear",n]
   emit t.toSite ["return",if failing then "err" else "ok"]
@@ -217,7 +216,7 @@ private def recoveryHandler (site : Site) (body : Compile Unit) : Compile String
   let after ← freshLabel
   emit site ["jump",after]
   emit site [handler ++ ":"]
-  withScope body
+  scopedBody body
   if ← fallsThrough then emitFailure site
   emit site [after ++ ":"]
   return handler
@@ -434,13 +433,13 @@ private def compileBody (contents : Compile Unit) : Compile Unit := do
     modify fun s => {s with failureLabel := label}
   contents; expect "<eof>"
   if let some l := logical then
-    let last := (← get).lines.back?.bind (·.words.head?)
-    unless last == some "return" || last == some "jump" || last == some "fault" do
+    if ← fallsThrough then
+      closeTo 0
       for n in l.clearSuccess do emit start ["clear",n]
       emit start ["return","ok"]
-    for (label,opened,target) in (← get).cleanupBodies do
-      emit start [label ++ ":"]
-      for record in opened do emit start record.pack
+    for (label,step,target) in (← get).cleanupBodies do
+      emit step.site [label ++ ":"]
+      emit step.site step.words
       emit start (if target.isEmpty then ["return","err"] else ["jump",target])
     let st ← get
     if !l.clearFailure.isEmpty && st.lines.any (fun line => line.words.getLast? == some st.failureLabel) then
@@ -548,10 +547,18 @@ mutual
     else if t.text == "let" && next != "(" then
       if logical.isSome && (← Closure.starts) then Closure.read (compileBody contents)
       else localPlaces
+    else if logical.isSome && t.text == "using" && next != "(" then
+      discard take
+      let place ← peek
+      if (← peekAt 1).text == ":=" then assignLocals
+      else
+        discard name
+        expect ";"
+      closeOnExit place.toSite ["drop",← resolve place.text]
     else if logical.isSome && t.text == "on" && next == "fail" then
       discard take; discard take
       let handler ← recoveryHandler t.toSite statement
-      modify fun s => {s with recoveryLabel := some (handler,s.opened.length)}
+      modify fun s => {s with recoveryLabel := some ⟨handler,s.mark⟩}
     else if logical.isSome && t.text == "match" && next != "(" then
       discard take
       let source ← syntaxP Surface.expression
@@ -617,7 +624,7 @@ mutual
       let again ← freshLabel
       let outer := (← get).retryLabel
       emit t.toSite [again ++ ":"]
-      modify fun s => {s with retryLabel := some again}
+      modify fun s => {s with retryLabel := some ⟨again,s.mark⟩}
       block
       modify fun s => {s with retryLabel := outer}
     else if logical.isSome && t.text == "with" then
@@ -645,7 +652,7 @@ mutual
         unless labels.length == fields.length do problem site "expected a binding for each field"
         pure (labels.map some)
       else pure (fields.map fun _ => none)
-      withScope do
+      scopedBody do
         let mut parts := #[]
         for ((field,fieldTy),binding) in fields.zip bindings do
           let n ← match binding with
@@ -655,12 +662,10 @@ mutual
             | none => freshSlot fieldTy
           parts := parts.push n
           modify fun s => {s with projections := s.projections.insert (t.text ++ "." ++ field) n}
-        let record : OpenRecord := ⟨root,parts.toList,consume⟩
-        emit t.toSite (["unpack",root] ++ record.parts)
-        modify fun s => {s with opened := record :: s.opened}
+        emit t.toSite (["unpack",root] ++ parts.toList)
+        closeOnExit t.toSite (["pack",root] ++ parts.toList) (!consume)
         contents
-        if !consume && (← fallsThrough) then emit t.toSite record.pack
-        modify fun s => {s with opened := st.opened, projections := st.projections}
+        modify fun s => {s with projections := st.projections}
     else if logical.isSome && ["(","<","."].contains next && (← procedureStatement? t) then pure ()
     else if t.text == "{" then block
     else if !(← structured? block) then
@@ -677,7 +682,7 @@ mutual
       if (← peek).text == "<eof>" then problem (← peek) "expected }"
       statement
 
-  private partial def block : Compile Unit := withScope contents
+  private partial def block : Compile Unit := scopedBody contents
 end
 
 /-- Lexical elaboration names each operand and continuation before Core

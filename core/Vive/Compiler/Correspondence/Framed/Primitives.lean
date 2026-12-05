@@ -15,7 +15,7 @@ def routed (site : Site) (suffix : Suffix) (act : Continuation → Read Unit) : 
     mark site join
   | .retry =>
     let some target := (← get).scope.retry | throw "retry outside a retry block"
-    act (.otherwise target)
+    act (.otherwise (← target.route))
 
 /-- A vacant position has the type selected for the formal. For a
     returned record with a loan, its anchor names the actual root. -/

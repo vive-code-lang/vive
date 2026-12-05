@@ -76,7 +76,7 @@ def guardList (conditions : List Expr) (edge : Suffix) : Read Unit := do
     | .edge (.branch yes no) => pure (some yes, no)
     | _ => throw "expected guard continuations"
   let r := (← get).scope.rescue
-  let direct := !(edge matches .edge .propagate) || (r.target.isSome && r.records.isEmpty)
+  let direct := !(edge matches .edge .propagate) || r.target.isSome
   for e in conditions.dropLast do test e no direct
   let some last := conditions.getLast? | throw "missing guard predicate"
   match yes with

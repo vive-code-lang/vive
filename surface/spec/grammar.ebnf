@@ -261,7 +261,8 @@ frame-primary = family-name | atom | code-value | BYTE-STRING | CORE-NAME | ".."
 logical-field-offset = "edit", CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, "(", logical-values, ")" ;
 logical-condition = logical-value | "try", ( frame-call | parallel-call ) ;
-logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } ;
+logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME }
+                | "using", CORE-NAME, [ ":=", logical-value ] ;
 (* Each initialized local binds one destination. *)
 logical-local = logical-group | ( CORE-NAME | family-name ), [ "?" ], [ ":", frame-word ], "=", logical-value ;
 logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local } ) | parallel-call, [ frame-successors | "either" ] | [ call-policy ], logical-operation, logical-operand, { logical-operand }, [ frame-successors ]

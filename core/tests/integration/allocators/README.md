@@ -57,7 +57,9 @@ Reference models the allocation and refusal. To exercise the real [C provider](a
 
 The same runner tests [an indexed store of pinned pages](pins.vive).
 The [native caller](pins.c) counts references through replacement,
-refusal, explicit completion, reset and fault cleanup.
+refusal, explicit completion, reset and fault cleanup. In `scoped`,
+the inner pin is exclusive. A new loop iteration or a recovery handler
+can acquire it only after the previous scope releases it.
 
 The runner also imports a checked body that disposes a value and an
 opaque worker that reserves storage. Its C++ client calls the linked

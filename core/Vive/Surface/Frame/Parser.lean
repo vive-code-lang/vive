@@ -33,13 +33,18 @@ structure LogicalExits where
   declaration : Source.Line
   deriving Inhabited
 
-structure OpenRecord where
-  root : String
-  parts : List String
-  consume : Bool
-  deriving Inhabited
+/-- Actions for places whose lifetime ends at a structured scope boundary.
+    A moved record is restored on refusal alone. -/
+structure Close where
+  id : Nat
+  words : List String
+  onSuccess : Bool
+  site : Site
 
-def OpenRecord.pack (r : OpenRecord) := ["pack",r.root] ++ r.parts
+structure Recovery where
+  label : String
+  keep : Nat
+  deriving BEq, Hashable
 
 structure PlaceTypes where
   named : Std.HashMap String String := {}
@@ -88,7 +93,8 @@ structure State where
   matchGuards : Std.HashMap Nat (Array Source.Line) := {}
   logical : Option LogicalExits := none
   shapes : RecordShapes := {}
-  opened : List OpenRecord := []
+  closing : List Close := []
+  lastClose : Nat := 0
   projections : Std.HashMap String String := {}
   cursor : Cursor
   signature : Source.Signature
@@ -104,12 +110,12 @@ structure State where
   assignmentTargets : Option (Std.HashSet String) := none
   newlyDeclared : List String := []
   pastLabel : Bool := false
-  loopTargets : List (String × String) := []
+  loopTargets : List (String × String × Nat) := []
   failureLabel : String := ""
-  recoveryLabel : Option (String × Nat) := none
-  retryLabel : Option String := none
-  cleanups : Std.HashMap (List String) String := {}
-  cleanupBodies : Array (String × List OpenRecord × String) := #[]
+  recoveryLabel : Option Recovery := none
+  retryLabel : Option Recovery := none
+  cleanups : Std.HashMap (Nat × Recovery) String := {}
+  cleanupBodies : Array (String × Close × String) := #[]
   serial : Nat := 0
   codes : Codes := {}
 
@@ -151,27 +157,44 @@ def internWorker (kind suffix : String)
 @[inline] def accept (s : String) := syntaxP (Surface.accept s)
 def problem (t : Token) (msg : String) : Compile α := syntaxP (Surface.syntaxError t msg)
 
+private def fresh : Compile String := do
+  let st ← get
+  let mut i := st.serial
+  while st.reserved.contains s!"_frame{i}" do i := i+1
+  modify fun s => {s with serial := i+1}
+  return s!"_frame{i}"
+
+def freshLabel := fresh
+
+def State.mark (s : State) := s.closing.head?.map (·.id) |>.getD 0
+
+def closeOnExit (site : Site) (words : List String) (onSuccess := true) : Compile Unit :=
+  modify fun s =>
+    let id := s.lastClose + 1
+    {s with lastClose := id, closing := ⟨id,words,onSuccess,site⟩ :: s.closing}
+
+/-- Allocate one refusal edge per active action and destination. Later
+    failures share the tail even if more owners have since been acquired. -/
+private def returnVia (to_ : Recovery) : List Close → Compile String
+  | [] => pure to_.label
+  | step :: rest => do
+    if step.id == to_.keep then return to_.label
+    let key := (step.id, to_)
+    if let some label := (← get).cleanups[key]? then return label
+    let next ← returnVia to_ rest
+    let label ← freshLabel
+    modify fun s => {s with
+      cleanups := s.cleanups.insert key label
+      cleanupBodies := s.cleanupBodies.push (label,step,next)}
+    return label
+
+def recoveryTarget (target : Recovery) : Compile String := do
+  return ← returnVia target (← get).closing
+
 private def failureTarget : Compile (Option String) := do
   let st ← get
-  if (st.recoveryLabel.isSome || !st.opened.isEmpty || !st.failureLabel.isEmpty) then
-    let (target,keep) := st.recoveryLabel.getD (st.failureLabel,0)
-    let opened := st.opened.take (st.opened.length-keep)
-    if opened.isEmpty then return some target
-    let key := target :: opened.flatMap fun r => r.root :: r.parts
-    let (label,st) := match st.cleanups[key]? with
-      | some label => (label,st)
-      | none => Id.run do
-        let mut i := st.serial
-        while st.reserved.contains s!"_frame{i}" do i := i+1
-        let label := s!"_frame{i}"
-        let next := {st with
-          serial := i+1
-          cleanups := st.cleanups.insert key label
-          cleanupBodies := st.cleanupBodies.push (label,opened,target)}
-        return (label,next)
-    set st
-    return some label
-  return none
+  let target ← returnVia (st.recoveryLabel.getD ⟨st.failureLabel,0⟩) st.closing
+  return if target.isEmpty then none else some target
 
 def State.refusal? (s : State) : Option String :=
   ((Pass.finish failureTarget s).toOption.bind (·.1))
@@ -224,18 +247,14 @@ def emit (site : Site) (words : List String) : Compile Unit := do
 
 def emitFailure (site : Site) : Compile Unit := do
   let st ← get
-  let (target,keep) := st.recoveryLabel.getD (st.failureLabel,0)
-  for record in st.opened.take (st.opened.length-keep) do emit site record.pack
-  if target.isEmpty then emit site ["return","err"] else emit site ["jump",target]
+  let target := st.recoveryLabel.getD ⟨st.failureLabel,0⟩
+  for step in st.closing.takeWhile (·.id != target.keep) do emit site step.words
+  if target.label.isEmpty then emit site ["return","err"] else emit site ["jump",target.label]
 
-private def fresh : Compile String := do
-  let st ← get
-  let mut i := st.serial
-  while st.reserved.contains s!"_frame{i}" do i := i+1
-  modify fun s => {s with serial := i+1}
-  return s!"_frame{i}"
-
-def freshLabel := fresh
+def closeTo (mark : Nat) (failing := false) : Compile Unit := do
+  for step in (← get).closing do
+    if step.id == mark then break
+    if failing || step.onSuccess then emit step.site step.words
 
 private def localSlot (name ty : String) : Compile Unit := do
   let word := if ty.isEmpty then name else name ++ ":" ++ ty
@@ -356,14 +375,25 @@ def lookupCall (t : Token) : Compile (Option Callable) := do
     rememberMiss ((target.splitOn "<").head!)
     return none
 
+def fallsThrough : Compile Bool := do
+  let some line := (← get).lines.back? | return true
+  return match line.words.head? with
+    | some "return" | some "jump" | some "fault" | some "tail" => false
+    | _ => true
+
 def withScope (action : Compile α) : Compile α := do
-  let {bindings,scope,nested,recoveryLabel,calls,localCalls,cursor := {placeNames,..},..} ← get
+  let {bindings,scope,nested,closing,recoveryLabel,calls,localCalls,cursor := {placeNames,..},..} ← get
   modify fun s => {s with scope := {},nested := true}
   let result ← action
   modify fun s => {s with
-    bindings, scope, nested, recoveryLabel, calls, localCalls
+    bindings, scope, nested, closing, recoveryLabel, calls, localCalls
     cursor := {s.cursor with placeNames}}
   return result
+
+def scopedBody (body : Compile Unit) : Compile Unit := withScope do
+  let keep := (← get).mark
+  body
+  if (← get).mark != keep && (← fallsThrough) then closeTo keep
 
 /-- Only the base and index/count slots of a window are local references.
     Field paths and type arguments otherwise preserve their source spelling. -/

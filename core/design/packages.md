@@ -836,6 +836,27 @@ place and the caller gets the incoming item back. Here the failure
 handler releases it. Resetting the store releases its remaining pins.
 See [how to finish one window](../tests/integration/allocators/pins.vive).
 
+For a temporary reference, put acquisition and token construction in
+one function in the declaring module. A caller can keep the token
+alive with [`using`](../../surface/spec/SPEC.md#scoped-disposal).
+
+```vive
+fn claim(page:word) -> pin:PagePin
+  retain(page)?
+  return PagePin(page)
+
+fn PagePin_id(pin:ref<PagePin>) -> id:word = pin.page
+
+fn read_id(page:word) -> id:word
+  using pin := claim(page)?
+  return pin.id()?
+```
+
+An importer can call `claim` and `pin.id()`. It cannot create, copy,
+unpack or edit the private token. Only return a borrowed address or
+handle to code that keeps its owner alive. Here `id` is a page number
+that remains meaningful after release.
+
 Use `resize(edit windows[i], count)?` to update a resident. A missing
 index refuses before the call. A refusal inside `resize` preserves its
 edits. The native worker can lend the row in place even if `resize`

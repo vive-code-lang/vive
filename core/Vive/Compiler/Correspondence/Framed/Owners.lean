@@ -7,7 +7,7 @@ import Vive.Compiler.Correspondence.Framed.Programs
     to the currently installed handler. -/
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Site)
-open Surface.Frame (OpenRecord)
+open Surface.Frame (Close)
 
 private def pattern (words : Phrase) (fields : List String) : Core.Result (List (Option String)) := do
   match words with
@@ -35,21 +35,19 @@ private def fields (place : String) (words : Phrase) : Read (List String) := do
       {s with scope := {s.scope with names := {s.scope.names with projections}}}
     return slot
 
-def Scope.enter (s : Scope) (r : OpenRecord) : Scope :=
-  {s with opened := r :: s.opened, rescue := s.rescue.enter r}
-
 def Scope.install (s : Scope) (target : String) : Scope :=
   {s with rescue := Rescue.install target}
 
 theorem install_boundary (s : Scope) (handler : String) :
-    Boundary (s.install handler).opened s.opened.length (s.install handler).rescue.records :=
-  .install s.opened
+    Boundary (s.install handler).closing (markOf s.closing) (s.install handler).rescue.closing :=
+  .install s.closing
 
-theorem enter_boundary {s : Scope} (b : Boundary s.opened depth s.rescue.records) (r : OpenRecord) :
-    Boundary (s.enter r).opened depth (s.enter r).rescue.records :=
-  .enter r b
+theorem enter_boundary {s : Scope} (b : Boundary s.closing keep s.rescue.closing)
+    (step : Close) (fresh : step.id ≠ keep) :
+    Boundary (s.enter step).closing keep (s.enter step).rescue.closing :=
+  .enter step fresh b
 
-def openRecord (site : Site) (header : Phrase) (body : Read Unit) : Read Unit := nested do
+def openRecord (site : Site) (header : Phrase) (body : Read Unit) : Read Unit := scopedBody do
   let kind :: token :: words := header | throw "expected a record place"
   let consume := kind.val.text == "move"
   unless consume || kind.val.text == "edit" do throw "expected edit or move"
@@ -57,11 +55,9 @@ def openRecord (site : Site) (header : Phrase) (body : Read Unit) : Read Unit :=
   let root ← name key
   request root (if consume then .take else .edit)
   let parts ← fields key words
-  let owner := OpenRecord.mk root parts consume
   effect site "unpack" (root :: parts)
-  modify fun s => {s with scope := s.scope.enter owner}
+  register site ("pack" :: root :: parts) (!consume)
   body
-  if !consume then pack site owner
 
 /-- Closing a lexical block reinstates its original restoration
     boundary and leaves every emitted action in the surrounding plan. -/

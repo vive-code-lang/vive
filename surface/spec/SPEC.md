@@ -455,6 +455,36 @@ A block can direct propagated failures to a shared local handler with `on fail g
 
 `retry` defines a block whose operations can resume at its entry on refusal with `or retry`.
 
+### Scoped disposal
+
+In a logical `fn`, `using name := expression` binds a local and
+registers its disposal after initialization succeeds. Write `using name`
+to register an existing place. On leaving the block, Vive runs the
+registered drops in reverse order. A return evaluates its results first.
+An explicit `fail` also closes active scopes. `break`, `continue` and
+`or retry` close only the scopes the transfer leaves.
+
+```vive
+fn pair(page:word) -> found:word
+  using first := claim(page)?
+  on fail return first.page
+  using second := claim(page)?
+  return second.page
+```
+
+Here [`claim`](../../core/tests/integration/allocators/pins.vive)
+acquires a pin. If the second call refuses, the handler can still read
+`first`. If both succeed, `second` is dropped before `first`.
+A propagated refusal runs only the drops and record restorations
+registered since the selected handler. An abrupt fault uses the
+[Core fault rules](../../core/spec/SPEC.md#disposal-and-fault-cleanup).
+
+Core checks each generated `drop`. Keep the place live and disposable
+at that point, and end any conflicting loans. Use a refusal handler
+instead when success moves the owner elsewhere. An explicit jump to
+a named label uses its written edge and must satisfy the destination's
+ownership obligations.
+
 ### Release owners on refusal
 
 <a id="framed-refusal-cleanup"></a>

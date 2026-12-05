@@ -318,9 +318,10 @@ physical places in frame order. Core checks each actual's type and
 authority, the two exit contexts and any live loans at the call.
 [Surface call form](../../surface/spec/SPEC.md#resolved-frame-calls)
 
-Surface lowers a scoped refusal handler to ordinary branches in this
-graph. It reassembles records opened after registration before entering
-the handler. The handler's fallthrough and its propagated refusals target
+Surface lowers scoped disposal to ordinary `drop` instructions. Before
+entering a refusal handler it closes the scopes opened since registration
+in reverse order, interleaving disposal with record reassembly. The
+handler's fallthrough and its propagated refusals target
 the enclosing continuation. Core checks ownership and loans at these
 joins, including the state of outputs written before refusal.
 [Scoped handler](../../surface/spec/SPEC.md#framed-refusal-cleanup)

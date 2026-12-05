@@ -111,6 +111,14 @@ private def chain (names : List Surface.Token) (v : Expr) : Read Unit := do
   let rhs ← if simple then word v else do valueInto v (← temporary)
   for (n, dst) in names.reverse.zip slots do effect n.toSite "set" [dst, rhs]
 
+private def assign (token : Surface.Token) (fresh : Bool) (e : Expr) : Read Unit := do
+  if (← read).source.body.logical.isSome then
+    if ← applyCall? e (some [.binding token.text fresh]) then return
+  let declared ← if fresh then pure none else typeOf token.text
+  let ty ← match declared with | some t => pure t | none => typeFor e
+  let dst ← if fresh then introduce token.text ty else ensure token.text ty
+  discard <| valueInto e dst
+
 def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (words : Phrase)
     (h : Statement.parse parser words = .ok stmt) : Read Unit := do
   match stmt with
@@ -122,13 +130,10 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
   | .tuple names es => Framed.tuple names es
   | .chain names e => Framed.chain names e
   | .write target e op => Framed.write site ⟨words,parser,target,e,op,h⟩
-  | .assign token fresh e =>
-    if (← read).source.body.logical.isSome then
-      if ← applyCall? e (some [.binding token.text fresh]) then return
-    let declared ← if fresh then pure none else typeOf token.text
-    let ty ← match declared with | some t => pure t | none => typeFor e
-    let dst ← if fresh then introduce token.text ty else ensure token.text ty
-    discard <| valueInto e dst
+  | .assign token fresh e => Framed.assign token fresh e
+  | .usingPlace token initial =>
+    if let some e := initial then Framed.assign token true e
+    register token.toSite ["drop",← name token.text]
   | .exit ok xs => physical site ok xs
   | .returnValues ok es => logicalExit site ok es
   | .fields base start items => Framed.fields base start items
@@ -141,7 +146,8 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
   | .cleanup op places =>
     for n in places do effect site op [← name n]
   | .transfer quit =>
-    let some (stop, next) := (← get).scope.loop | throw "control transfer outside a loop"
+    let some (stop, next, keep) := (← get).scope.loop | throw "control transfer outside a loop"
+    closeTo keep
     Framed.goto site (if quit then stop else next)
 
 private def marked : Expr → Bool

@@ -357,6 +357,12 @@ To hold a host allocation in a collection, put a private token next to
 the data it protects. A [C disposer](../core/design/packages.md#retain-a-host-owner)
 releases the token when Vive drops the item.
 
+For a local that stays in the block, write `using pin := claim(page)?`.
+If an operation has already initialized the place, write `using pin`.
+Vive releases it on the way out, including on early return and loop
+exit. On refusal, an earlier handler sees the owners it held when
+installed. See [the scope rules](spec/SPEC.md#scoped-disposal).
+
 ### Find the size of a native row
 
 A `view<T>` or `mutview<T>` has a `.stride` in bytes. The compiler

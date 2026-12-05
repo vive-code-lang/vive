@@ -93,8 +93,8 @@ private def Item.deliver (item : Item) (site : Site) (dst index : String) : Read
     effect site "set" [dst, index]
     effect site "call" [key, dst] .propagate
 
-def iteration (step done_ : String) (body : Read Unit) : Read Unit := nested do
-  modify fun s => {s with scope := {s.scope with loop := some (done_, step)}}
+def iteration (step done_ : String) (body : Read Unit) : Read Unit := scopedBody do
+  modify fun s => {s with scope := {s.scope with loop := some (done_, step, markOf s.scope.closing)}}
   body
 
 private def Extent.describe (e : Extent) (binder : Token) (visible i test deliver step done_ : String) :

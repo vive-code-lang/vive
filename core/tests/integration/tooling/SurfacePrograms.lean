@@ -505,8 +505,21 @@ fn change edit left right:Cell val amount
     with edit right as b
       guard amount != 0
       a = b
-      b = amount"
-  framedEdits (fileCatalog owners r) r [("change", "edit", "move"), ("change", "8", "9")]
+      b = amount
+fn settle(take first:owner, edit cell:Cell, take second:owner)
+  using first
+  with edit cell as value
+    using second
+    value = 8"
+  framedEdits (fileCatalog owners r) r
+    [("change", "edit", "move"), ("change", "8", "9"), ("settle", "using", "drop")]
+  let settle ← IO.ofExcept (r.procedure "settle")
+  let actions := settle.code.toList.filterMap fun
+    | .step (.drop i) .. => some ("drop", settle.decl.slots[i]!.name)
+    | .step (.pack i _) .. => some ("pack", settle.decl.slots[i]!.name)
+    | _ => none
+  unless actions == [("drop","second"),("pack","cell"),("drop","first")] do
+    throw (IO.userError "scoped drops and record restoration ran out of order")
 
   let (match_, cases) ← unit "private variant Choice = Full item:word | Empty
 places: word

@@ -3,6 +3,7 @@
 #include <assert.h>
 
 static size_t refs[2];
+static unsigned last;
 
 bool retain_page(uint64_t page) {
     if (page >= 2 || (page == 1 && refs[page])) return false;
@@ -13,12 +14,19 @@ bool retain_page(uint64_t page) {
 void release_page(uint64_t page) {
     assert(refs[page]);
     --refs[page];
+    last = (unsigned)page;
 }
 
 int main(void) {
     /* Only the first page allows two simultaneous pins. */
     assert(vive_claim_pair(0) && !refs[0]);
     assert(!vive_claim_pair(1) && !refs[1]);
+    const uint64_t expected[] = {7, 7, 1, 99, 0, 7};
+    for (unsigned mode = 0; mode < sizeof expected / sizeof *expected; ++mode) {
+        uint64_t page = 99;
+        assert(vive_scoped(mode, &page) == (mode != 3));
+        assert(page == expected[mode] && !refs[0] && !refs[1] && last == 0);
+    }
     const uint64_t indices[] = {0, 1, UINT64_MAX};
     for (size_t i = 0; i < 3; ++i) {
         uint64_t next = indices[i];

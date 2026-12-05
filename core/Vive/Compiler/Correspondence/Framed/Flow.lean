@@ -93,14 +93,14 @@ private def alternative (site : Site) (test : Phrase) (yes : Read Unit) (no : Op
   let fail ← label
   condition test pass fail
   mark site pass
-  nested yes
+  scopedBody yes
   match no with
   | none => mark site fail
   | some body =>
     let done_ ← label
     goto site done_
     mark site fail
-    nested body
+    scopedBody body
     mark site done_
 
 private def repeating (site : Site) (test : Phrase) (body : Read Unit) : Read Unit := do
@@ -117,8 +117,8 @@ private def repeating (site : Site) (test : Phrase) (body : Read Unit) : Read Un
 private def retry (site : Site) (body : Read Unit) : Read Unit := do
   let again ← label
   mark site again
-  nested do
-    modify fun s => {s with scope := {s.scope with retry := some again}}
+  scopedBody do
+    modify fun s => {s with scope := {s.scope with retry := some (Rescue.install again)}}
     body
 
 private def install (handler : String) : Read Unit :=
@@ -129,8 +129,8 @@ private def handler (site : Site) (body : Read Unit) : Read Unit := do
   let body_ ← label
   goto site body_
   mark site rescue
-  nested body
-  decline site
+  scopedBody body
+  if ← fallsThrough then decline site
   mark site body_
   install rescue
 
@@ -173,8 +173,8 @@ def interpret : List Flow → Read Unit
     | .label token =>
       modify fun s => {s with pastLabel := true}
       mark token.val.toSite (Surface.Frame.symbolText token.val)
-    | .scope body => nested (interpret body)
-    | .ambient body => nested do
+    | .scope body => scopedBody (interpret body)
+    | .ambient body => scopedBody do
       modify fun st => {st with scope := {st.scope with ambient := true}}
       interpret body
     | .dispatch site subject body =>

@@ -195,7 +195,7 @@ private def enter (s : State) : State := {s with scope := {}, nested := true}
 
 private def leave (parent child : State) : State :=
   {child with bindings := parent.bindings, scope := parent.scope, nested := parent.nested
-              recoveryLabel := parent.recoveryLabel, calls := parent.calls, localCalls := parent.localCalls
+              closing := parent.closing, recoveryLabel := parent.recoveryLabel, calls := parent.calls, localCalls := parent.localCalls
               cursor := {child.cursor with placeNames := parent.cursor.placeNames}}
 
 private theorem scoped_eq (body : Compile α) (s : State) :
@@ -214,12 +214,13 @@ theorem scope_restored (body : Compile α) (ran : withScope body s = .ok value t
     ∃ inner, body {s with scope := {}, nested := true} = .ok value inner ∧
       t.bindings = s.bindings ∧ t.scope = s.scope ∧ t.cursor.placeNames = s.cursor.placeNames ∧
       t.recoveryLabel = s.recoveryLabel ∧ t.calls = s.calls ∧ t.localCalls = s.localCalls ∧
-      t.lines = inner.lines ∧ t.locals = inner.locals ∧ t.captures = inner.captures := by
+      t.lines = inner.lines ∧ t.locals = inner.locals ∧ t.captures = inner.captures ∧
+      t.closing = s.closing ∧ t.lastClose = inner.lastClose := by
   rw [scoped_eq] at ran
   split at ran
   · rename_i x child got
     cases ran
-    exact ⟨child, got, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    exact ⟨child, got, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   · contradiction
 
 def Names.operands (env : Names) (words : List String) :=

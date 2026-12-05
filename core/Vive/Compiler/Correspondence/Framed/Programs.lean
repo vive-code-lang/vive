@@ -19,6 +19,7 @@ namespace Vive.Compiler.Correspondence.Framed
 open Core (Result)
 open Core.Check (Continuation)
 open Surface (Site)
+open Surface.Frame (Close)
 
 inductive Command where
   | label (place : String)
@@ -96,10 +97,10 @@ structure Scope where
   inner : Bool := false
   names : Names := {}
   declared : Std.HashSet String := {}
-  opened : List Surface.Frame.OpenRecord := []
+  closing : List Close := []
   rescue : Rescue := {}
-  retry : Option String := none
-  loop : Option (String × String) := none
+  retry : Option Rescue := none
+  loop : Option (String × String × Nat) := none
 
 structure Environment where
   scope : Scope := {}
@@ -109,7 +110,9 @@ structure Environment where
   types : Std.HashMap String String := {}
   labelCount : Nat := 0
   propagated : Bool := false
-  pending : Array (String × Rescue) := #[]
+  lastClose : Nat := 0
+  routes : Std.HashMap (Nat × Option String) String := {}
+  pending : Array (String × Close × Option String) := #[]
   uses : Requests := {}
   workers : Array (String × Program) := #[]
   generated : Std.HashMap (String × String) Surface.Frame.WorkerName := {}
@@ -231,24 +234,36 @@ def checkpoint (site : Site) : Read String := do
   mark site tag
   return tag
 
-def Rescue.key (r : Rescue) := (r.target, r.records.map Surface.Frame.OpenRecord.pack)
+def Scope.enter (s : Scope) (step : Close) : Scope :=
+  {s with closing := step :: s.closing, rescue := s.rescue.enter step, retry := s.retry.map (·.enter step)}
+
+def register (site : Site) (words : List String) (onSuccess := true) : Read Unit :=
+  modify fun s =>
+    let id := s.lastClose + 1
+    {s with lastClose := id, scope := s.scope.enter ⟨id,words,onSuccess,site⟩}
 
 def Environment.refusal? (s : Environment) : Option String :=
   let rescue := s.scope.rescue
-  if rescue.records.isEmpty then
-    rescue.target <|> if s.propagated then some "(ordinary refusal)" else none
-  else (s.pending.find? fun (_, r) => r.key == rescue.key).map Prod.fst
+  match rescue.closing with
+  | [] => rescue.target <|> if s.propagated then some "(ordinary refusal)" else none
+  | step :: _ => s.routes[(step.id,rescue.target)]?
 
-def failure : Read String := do
-  let s ← get
-  if let some target := s.refusal? then return target
-  let rescue := s.scope.rescue
-  if rescue.records.isEmpty then
-    modify fun u => {u with propagated := true}
-    return "(ordinary refusal)"
-  let entry ← label
-  modify fun u => {u with pending := u.pending.push (entry, rescue)}
-  return entry
+private def edges (target : Option String) : List Close → Read (Option String)
+  | [] => pure target
+  | step :: rest => do
+    let key := (step.id, target)
+    if let some dest := (← get).routes[key]? then return some dest
+    let next ← edges target rest
+    let dest ← label
+    modify fun s => {s with routes := s.routes.insert key dest, pending := s.pending.push (dest,step,next)}
+    return some dest
+
+def Rescue.route (r : Rescue) : Read String := do
+  if let some dest ← edges r.target r.closing then return dest
+  modify fun s => {s with propagated := true}
+  return "(ordinary refusal)"
+
+def failure : Read String := do (← get).scope.rescue.route
 
 /-- Free operands identify the enclosing places visible to a local
     function. Its direct calls also request all transitively captured
@@ -284,8 +299,18 @@ def effect (site : Site) (op : String) (operands : List String) (edge : Continua
   unless (← get).uses.outer.isEmpty do captureModes op operands
   append site (.effect op (liftedOperands (← read) op operands) route)
 
-def pack (site : Site) (r : Surface.Frame.OpenRecord) : Read Unit :=
-  effect site "pack" (r.root :: r.parts)
+private def close (site : Site) (step : Close) : Read Unit :=
+  effect site step.words.head! step.words.tail
+
+def closeTo (keep : Nat) (failing := false) : Read Unit := do
+  let steps := (← get).scope.closing.takeWhile (·.id != keep)
+  for step in steps do
+    if failing || step.onSuccess then close step.site step
+
+def fallsThrough : Read Bool := do
+  return match (← get).program.commands.back? with
+    | some (_, .finish _) | some (_, .goto _) | some (_, .effect "fault" ..) | some (_, .effect "tail" ..) => false
+    | _ => true
 
 private def exit (site : Site) (ok : Bool) (last : Option String := none) : Read Unit := do
   let ctx ← read
@@ -295,23 +320,25 @@ private def exit (site : Site) (ok : Bool) (last : Option String := none) : Read
   append site (.finish ok)
 
 def finish (site : Site) (ok : Bool) (last : Option String := none) : Read Unit := do
-  for r in (← get).scope.opened do
-    if !ok || !r.consume then pack site r
+  closeTo 0 (!ok)
   exit site ok last
 
-def Rescue.restore (r : Rescue) (site : Site) : Read Unit := do
-  for owner in r.records do pack site owner
-  match r.target with
+private def resume (site : Site) : Option String → Read Unit
   | some t => goto site t
   | none => exit site false
+
+def Rescue.restore (r : Rescue) (site : Site) : Read Unit := do
+  for step in r.closing do close site step
+  resume site r.target
 
 def decline (site : Site) : Read Unit := do (← get).scope.rescue.restore site
 
 def endBody (site : Site) : Read Unit := do
-  if (← read).source.body.logical.isSome then finish site true
-  for (target, r) in (← get).pending do
-    mark site target
-    r.restore site
+  if (← read).source.body.logical.isSome && (← fallsThrough) then finish site true
+  for (target,step,next) in (← get).pending do
+    mark step.site target
+    close step.site step
+    resume site next
   if (← get).propagated then
     mark site "(ordinary refusal)"
     exit site false
@@ -325,6 +352,11 @@ def nested (action : Read α) : Read α := do
   let a ← action
   modify fun s => {s with scope := outer}
   return a
+
+def scopedBody (body : Read Unit) : Read Unit := nested do
+  let keep := markOf (← get).scope.closing
+  body
+  if ← fallsThrough then closeTo keep
 
 def resolveTarget (ctx : Context) (spelling : String) : String := Id.run do
   if ctx.localCalls.contains spelling then return spelling
