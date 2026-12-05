@@ -13,7 +13,7 @@ import ViveProofs.Parser.Layout.Static.Total
     Both pass through place-call and static expansion before layout. -/
 namespace ViveProofs.Parser.Layout
 open Vive.Surface
-open Vive.Surface.Frame.Logical (Header prepareBody placeCalls expandStatic)
+open Vive.Surface.Frame.Logical (Header prepareBody placeCalls expandStatic markedInputs)
 
 /-- An inline returned value is marked at the first expression token. -/
 def inlineBody (h : Header) :=
@@ -48,7 +48,7 @@ theorem Input.outcomes (h : Input header path source firstLine raw) :
 
 def Prepared (path : String) (codes : Frame.Family.Scope) (raw result : Array Token) :=
   ∃ (placed expanded : Array Token), Calls.Expansion raw 0 placed.toList ∧
-    Static.Expansion codes path placed expanded ∧ Braced path expanded codes.codes result
+    Static.Expansion codes path placed expanded ∧ Braced path (markedInputs expanded) codes.codes result
 
 theorem prepare_iff : prepareBody path raw codes = .ok result ↔ Prepared path codes raw result := by
   simp only [prepareBody,bind_result,read_iff,Prepared,←Calls.place_iff,←Static.expand_iff]
@@ -63,6 +63,44 @@ private theorem locations (ts : Array Token) : Static.Traced ts.toList (placeCal
       exact Array.getElem_mem live
     exact ⟨_,hit,rfl,rfl,Nat.le_refl _,.inr rfl⟩
 
+namespace Arguments
+open Frame.Logical.Arguments Static
+
+/-- Only a separator and an inherited mode can precede the original place.
+    Both carry its location, even when the place came from a static row. -/
+private theorem written (h : Traced source out.toList) (hit : t ∈ source) :
+    Traced source (write t mode out).toList ∧ (write t mode out).back? = some t := by
+  have keep : Origin source t := ⟨_, hit, .refl⟩
+  have mark (w) : Origin source (t.toSite.token w) := ⟨_,hit,rfl,rfl,Nat.le_refl _,.inr rfl⟩
+  cases mode <;> simp only [write,Array.push_toList,Array.back?_push]
+  · exact ⟨h.append (by simpa [Traced] using keep), trivial⟩
+  · exact ⟨((h.append (by simpa [Traced] using mark ",")).append
+      (by simpa [Traced] using mark _)).append (by simpa [Traced] using keep), trivial⟩
+
+private theorem traced (st : Traced source out.toList) (input : ts ⊆ source) :
+    Traced source (expand ts out prev s outer).toList ∧
+      (expand ts out prev s outer).back? = (ts.getLast? <|> out.back?) := by
+  induction ts generalizing out prev s outer with
+  | nil => exact ⟨st, rfl⟩
+  | cons t ts ih =>
+    let next := enter prev t.text s outer
+    obtain ⟨more,last⟩ := written (mode := next.2.2) st (input (List.mem_cons_self ..))
+    obtain ⟨all,end_⟩ := ih (prev := t.text) (s := next.1) (outer := next.2.1) more (fun _ m => input (List.mem_cons_of_mem _ m))
+    refine ⟨all,?_⟩
+    rw [expand,end_,last]
+    cases ts <;> simp [List.getLast?_cons]
+
+theorem marked (ts : Array Token) :
+    Traced ts.toList (markedInputs ts).toList ∧ (markedInputs ts).back? = ts.back? := by
+  unfold markedInputs
+  split
+  · simpa [Array.emptyWithCapacity_eq] using traced (prev := "") (s := {}) (outer := []) (out := Array.emptyWithCapacity ts.size)
+      (by simp [Array.emptyWithCapacity_eq,Traced]) (List.Subset.refl ts.toList)
+  · exact ⟨Traced.refl, rfl⟩
+
+end Arguments
+
+
 /-- Every token reaching offside layout has an authored site in the
     physical or inline input, including copies and inserted delimiters. -/
 theorem Prepared.sites (h : Prepared path codes raw result) :
@@ -70,7 +108,8 @@ theorem Prepared.sites (h : Prepared path codes raw result) :
       Braced path expanded codes.codes result := by
   obtain ⟨placed,ts,calls,sel,braced⟩ := h
   rw [←Calls.place_iff.mpr calls] at sel
-  exact ⟨ts,(locations raw).trans sel.all,sel.terminal.trans (Calls.terminal raw),braced⟩
+  obtain ⟨sites,last⟩ := Arguments.marked ts
+  exact ⟨_,((locations raw).trans sel.all).trans sites,last.trans (sel.terminal.trans (Calls.terminal raw)),braced⟩
 
 theorem expression_iff (h : Header) : h.expressionBody path codes = .ok result ↔
     Prepared path codes (inlineBody h).toArray result := by
