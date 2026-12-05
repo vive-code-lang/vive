@@ -82,10 +82,13 @@ private theorem brace (p : Pattern) (text : String) : Origin p.origins (p.anchor
 private theorem enclosed (h : Pattern.Binds p row made)
     (nested : Traced (made.push p.marker).toList.dropLast body.toList.dropLast) :
     Traced p.origins (p.block body) := by
-  apply Traced.cons (brace p "{")
-  apply Traced.append
-  · exact (bound h).trans (by simpa using nested)
-  · exact Traced.cons (brace p "}") (by simp [Traced])
+  have more : Traced p.origins body.toList.dropLast := (bound h).trans (by simpa using nested)
+  have last (text : String) : Traced p.origins [p.anchor.toSite.token text] :=
+    Traced.cons (brace p text) (by simp [Traced])
+  unfold Pattern.block
+  split
+  · exact more.append (last "\n")
+  · exact Traced.cons (brace p "{") (more.append (last "}"))
 
 theorem Expansion.traced (h : Expansion codes path ts out) : Traced ts.toList.dropLast out.toList.dropLast := by
   refine @Expansion.rec codes path

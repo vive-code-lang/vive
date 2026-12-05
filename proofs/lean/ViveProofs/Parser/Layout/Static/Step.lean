@@ -16,7 +16,7 @@ def resume (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : 
     walk codes path ts body.stop (scope ts i levels) next
 
 private def ordinary (ts : Array Token) (i : Nat) :=
-  ts[i]!.text != "static" || !["for","if"].contains ts[i+1]!.text
+  ts[i]!.text != "static" || !["for","expand","if"].contains ts[i+1]!.text
 
 private theorem ordinary_iff : ordinary ts i ↔ ¬At ts i := by
   by_cases key : ts[i]!.text = "static" <;> simp [ordinary,At,key]

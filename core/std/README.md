@@ -6,8 +6,9 @@ Use [ordered field operations](../../surface/SYNTAX.md#visit-and-copy-record-fie
 to copy selected fields or pass their names and values to a visitor.
 
 The [collection example](../../surface/SYNTAX.md#build-a-record-that-owns-several-collections)
-uses `Acquire` to install refusal cleanup and `DrainBits` to visit the
-set bits of a word in order.
+uses `Acquire` for one owner and `AcquireAll` for a list of owners or
+the fields of a record. If a later acquisition fails, earlier owners
+are released in reverse order. `DrainBits` visits set bits in order.
 
 See [in-flight work and pool reservations](in_flight.md) to keep an owner alive across retries and return unused items after completion.
 

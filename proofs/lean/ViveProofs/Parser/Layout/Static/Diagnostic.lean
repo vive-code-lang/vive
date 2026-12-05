@@ -27,10 +27,10 @@ theorem condition_bounds (term : EndMarker ts) (live : i+1 < ts.size) (kw : ts[i
     exact available
 
 private theorem family (term : EndMarker ts) :
-    Result path (Pass.finish (Frame.familyHeader (some codes)) {path,tokens:=ts,pos:=i}) := by
+    Result path (Pass.finish (Frame.familyHeader (some codes) splice) {path,tokens:=ts,pos:=i}) := by
   let s : Cursor := {path,tokens:=ts,pos:=i}
-  have source := (Family.ends (some codes) (base:=s) term).start
-  cases read : Pass.finish (Frame.familyHeader (some codes)) s with
+  have source := (Family.ends (some codes) splice (base:=s) term).start
+  cases read : Pass.finish (Frame.familyHeader (some codes) splice) s with
   | ok r => trivial
   | error e => exact source.failure read
 

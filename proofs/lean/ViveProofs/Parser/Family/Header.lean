@@ -7,13 +7,13 @@ import ViveProofs.Parser.Family.Table
 namespace ViveProofs.Parser.Family
 open Vive.Surface
 
-def Header (scope : Option Frame.Family.Scope) (s : Cursor) (f : Frame.Family) (t : Cursor) :=
-  (token s).text = "static" ∧ (token (advance s)).text = "for" ∧
+def Header (scope : Option Frame.Family.Scope) (s : Cursor) (f : Frame.Family) (t : Cursor) (splice := false) :=
+  (token s).text = "static" ∧ (token (advance s)).text = (if splice then "expand" else "for") ∧
     ∃ tuple u v, Probe true "(" (advance (advance s)) tuple u ∧
       Parameters tuple u f.names.toList v ∧ (token v).text = "in" ∧
       Table scope tuple f.names.size (advance v) f.rows t
 
-theorem header_iff : Reads (Frame.familyHeader scope) s f t ↔ Header scope s f t := by
+theorem header_iff : Reads (Frame.familyHeader scope splice) s f t ↔ Header scope s f t splice := by
   cases f
   have op : ∀ {a b c}, Reads (accept "(") a b c ↔ Probe true "(" a b c := by
     intro a b c; exact probe_iff (enabled:=true)
@@ -25,17 +25,17 @@ theorem header_iff : Reads (Frame.familyHeader scope) s f t ↔ Header scope s f
   · rintro ⟨start,loop,tuple,u,op,v,p,foreach,table⟩
     exact ⟨start,loop,(),(),tuple,u,op,_,v,p,foreach,(),_,t,table,rfl,rfl,rfl⟩
 
-theorem Header.names (h : Header scope s f t) : f.names.toList.Nodup ∧ 0 < f.names.size := by
+theorem Header.names (h : Header scope s f t splice) : f.names.toList.Nodup ∧ 0 < f.names.size := by
   obtain ⟨_,_,_,_,_,_,p,_⟩ := h
   exact ⟨p.1,List.length_pos_iff.mpr p.nonempty⟩
 
-theorem Header.width (h : Header scope s f t) (present : row ∈ f.rows.toList) : row.size = f.names.size := by
+theorem Header.width (h : Header scope s f t splice) (present : row ∈ f.rows.toList) : row.size = f.names.size := by
   obtain ⟨_,_,tuple,_,_,_,p,_,tb⟩ := h
   refine tb.width ?_ present
   rintro rfl
   exact congrArg List.length p.single.1
 
-theorem Header.span (h : Header scope s f t) : Span s t ∧ s.pos + 5 ≤ t.pos := by
+theorem Header.span (h : Header scope s f t splice) : Span s t ∧ s.pos + 5 ≤ t.pos := by
   have positive := h.names.2
   obtain ⟨_,_,_,u,v,op,p,_,tb⟩ := h
   obtain ⟨table,lt⟩ := tb.span positive

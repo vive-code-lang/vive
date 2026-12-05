@@ -280,8 +280,7 @@ logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
 logical-control = ( fragment-call | lexical-head | "on", "fail" | "with", "ambient" | "with", ( "edit" | "move" ), CORE-NAME, [ "as", logical-field-bindings ]
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | "for", CORE-NAME, [ ",", CORE-NAME ], "in", logical-value
-                    | "static", "for", family-parameters, "in", family-body-rows
-                    | "static", "for", family-parameters, "in", code-name
+                    | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name )
                     | "static", "if", [ "!" ], ( "true" | "false" | CORE-NAME ) ),
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | "match", logical-value, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;

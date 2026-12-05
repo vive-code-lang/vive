@@ -6,7 +6,7 @@ import ViveProofs.Parser.Layout.Template.Binding
 /-! Static directives transform one ordered stream. Enabled branches
     remove the additional indentation of their first body row. Family
     selections substitute each row, recursively expand its directives
-    and wrap the result in a lexical block at the directive's site. -/
+    and either enclose it in a block or finish its last logical line. -/
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Static (Level Region Directive scope)
@@ -14,7 +14,7 @@ open Vive.Surface.Frame.Logical.Static (Level Region Directive scope)
 def HasStatic (ts : Array Token) := ∃ t ∈ ts.toList, t.text = "static"
 
 def At (ts : Array Token) (i : Nat) :=
-  ts[i]!.text = "static" ∧ (ts[i+1]!.text = "for" ∨ ts[i+1]!.text = "if")
+  ts[i]!.text = "static" ∧ (ts[i+1]!.text = "for" ∨ ts[i+1]!.text = "expand" ∨ ts[i+1]!.text = "if")
 
 structure Selected (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : Nat)
     (kind : Directive) (first : Nat) (body : Region) : Prop where
@@ -41,15 +41,18 @@ structure Pattern where
   anchor : Token
   shift : Nat
   names : Array String
+  splice : Bool
 
 def pattern (ts : Array Token) (i : Nat) (levels : List Level) (f : Frame.Family) (first : Nat) (body : Region) : Pattern :=
-  ⟨ts.extract first body.stop,ts.back!,anchor ts i levels,body.shift + removed ts i levels,f.names⟩
+  ⟨ts.extract first body.stop,ts.back!,anchor ts i levels,body.shift + removed ts i levels,
+   f.names,ts[i+1]!.text == "expand"⟩
 
 def Pattern.Binds (p : Pattern) (values : Array String) (out : Array Token) :=
   Template.Instantiated p.names values p.shift p.source out
 
 def Pattern.block (p : Pattern) (ts : Array Token) :=
-  p.anchor.toSite.token "{" :: (ts.toList.dropLast ++ [p.anchor.toSite.token "}"])
+  if p.splice then ts.toList.dropLast ++ [p.anchor.toSite.token "\n"]
+  else p.anchor.toSite.token "{" :: (ts.toList.dropLast ++ [p.anchor.toSite.token "}"])
 
 theorem Selected.smaller (s : Selected codes path ts i (.family f) first body)
     (bind : (pattern ts i levels f first body).Binds values out) :

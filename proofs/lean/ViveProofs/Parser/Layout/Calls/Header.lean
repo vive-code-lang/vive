@@ -39,7 +39,7 @@ theorem literal_eq (ts : Array Token) (i : Nat) :
 
 def Table (ts : Array Token) (i : Nat) :=
   let tail := afterBinder (ts.toList.drop (i+1))
-  ts[i]!.text = "static" ∧ ts[i+1]?.map Token.text = some "for" ∧
+  ts[i]!.text = "static" ∧ (ts[i+1]?.map Token.text = some "for" ∨ ts[i+1]?.map Token.text = some "expand") ∧
     tail[0]?.map Token.text = some "in" ∧ tail[1]?.map Token.text = some "["
 
 private theorem marker (t : Option Token) (s : String) : t.any (·.text == s) ↔ t.map Token.text = some s := by
@@ -48,7 +48,7 @@ private theorem marker (t : Option Token) (s : String) : t.any (·.text == s) �
 theorem literal_iff : literal ts i = true ↔ Table ts i := by
   rw [literal_eq]
   simp only [literalHeader,loopHead,literalSource,Table,List.getElem?_drop,Array.getElem?_toList,Nat.add_zero,
-    Bool.and_eq_true,beq_iff_eq,marker,and_assoc]
+    Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq,marker,and_assoc]
 
 theorem Table.source (h : Table ts i) : ts[afterBinderAt ts i + 1]?.map Token.text = some "[" := by
   simpa only [after_eq,List.getElem?_drop,Array.getElem?_toList] using h.2.2.2

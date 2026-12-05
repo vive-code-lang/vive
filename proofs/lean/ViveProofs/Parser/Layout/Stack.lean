@@ -51,10 +51,7 @@ theorem Rows.final (h : Rows path ts codes flag i level parents output) :
     ∃ xs, output = xs ++ [brace ts.back!,ts.back!] := by
   induction h with
   | done => exact ⟨_,rfl⟩
-  | delimiter _ _ _ _ ih =>
-    obtain ⟨xs,rfl⟩ := ih
-    exact ⟨_ ++ _ :: xs,by rw [List.append_assoc]; rfl⟩
-  | line _ _ _ _ _ ih =>
+  | delimiter _ _ _ _ ih | line _ _ _ _ _ ih =>
     obtain ⟨xs,rfl⟩ := ih
     exact ⟨_ ++ xs,(List.append_assoc _ _ _).symm⟩
 

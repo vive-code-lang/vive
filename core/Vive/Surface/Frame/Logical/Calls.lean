@@ -22,7 +22,7 @@ termination_by limit-i
 decreasing_by simp_all; omega
 
 @[inline] def loopHead (head : Token) (next : Option Token) :=
-  head.text == "static" && next.any (·.text == "for")
+  head.text == "static" && (next.any (·.text == "for") || next.any (·.text == "expand"))
 
 @[inline] def literalSource (marker source : Option Token) :=
   marker.any (·.text == "in") && source.any (·.text == "[")

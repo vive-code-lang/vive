@@ -432,6 +432,25 @@ On success, `pack` moves both buffers into `frame`. Each iteration
 of a `static for` has its own scope, so a handler installed there
 ends before the next iteration.
 
+Use `static expand` when each generated statement should stay in the
+enclosing scope. It accepts the same names, tuples and record fields
+as `static for`. For example, these differently sized buffers need
+cleanup through the final `pack`.
+
+```vive
+fn make_frame(count rows:word) -> frame:Frame
+  let ..frame
+  static expand (field, size) in [(samples, count), (offsets, rows)]
+    expand Acquire(buffer.init, field, size)
+  pack frame ..
+```
+
+If every field uses the same initializer and size, write
+`expand AcquireAll(buffer.init, Frame, count)` instead of the two-line
+expansion. An explicit list such as `[samples, offsets]` selects a
+subset in the order you give. Both fragments come from
+[`std.acquire`](../core/std/acquire.vive).
+
 ## Principles carried forward
 
 The sections below track design questions from the [recovered language design](../docs/vive/20-vive-2-design.md). Use the [implemented profiles](spec/SPEC.md#typed-cpu-programs) to decide which source forms to write today. The [feature ledger](FEATURES.md) tracks each recovered contract and its evidence.

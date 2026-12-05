@@ -84,15 +84,18 @@ def Ending.opens : Ending → Bool
   | .block _ => true
   | _ => false
 
-/-- Assemble braced syntax from consecutive input lines. An explicit
-    brace at a line head passes through at its original location. -/
+def boundary (head : Token) (out : Array Token) :=
+  if head.text == "\n" then out else out.push head
+
+/-- Assemble braced syntax from consecutive lines. A generated line
+    break closes nested indentation without introducing a scope. -/
 def walk (path : String) (tokens : Array Token) (codes : Codes) (hasCodes : Bool)
     (pos level : Nat) (parents : List Nat) (out : Array Token) : Except String (Array Token) := do
   if active : pos+1 < tokens.size then
     let head := tokens[pos]
     let (out,parents) ← align path head level parents out
-    if head.text == "{" || head.text == "}" then
-      walk path tokens codes hasCodes (pos+1) head.column parents (out.push head)
+    if head.text == "{" || head.text == "}" || head.text == "\n" then
+      walk path tokens codes hasCodes (pos+1) head.column parents (boundary head out)
     else
       have progress : pos < (scan tokens tokens[pos].line hasCodes pos false).1 := scan_progress active
       let row := scan tokens head.line hasCodes pos false

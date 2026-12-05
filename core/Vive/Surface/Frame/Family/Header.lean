@@ -116,9 +116,9 @@ def table (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Ar
 
 end Family
 
-def familyHeader (scope : Option Family.Scope) : Parse Family := do
+def familyHeader (scope : Option Family.Scope) (splice := false) : Parse Family := do
   expect "static"
-  expect "for"
+  expect (if splice then "expand" else "for")
   let tuple ← accept "("
   let names ← Family.parameters tuple
   expect "in"

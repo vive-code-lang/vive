@@ -5,7 +5,7 @@
 static size_t refs[2];
 
 bool retain_page(uint64_t page) {
-    if (page >= 2) return false;
+    if (page >= 2 || (page == 1 && refs[page])) return false;
     ++refs[page];
     return true;
 }
@@ -16,6 +16,9 @@ void release_page(uint64_t page) {
 }
 
 int main(void) {
+    /* Only the first page allows two simultaneous pins. */
+    assert(vive_claim_pair(0) && !refs[0]);
+    assert(!vive_claim_pair(1) && !refs[1]);
     vv_slot_state jobs = {0};
     uint64_t count = 0;
     assert(vive_remember(&jobs, 0, 0, 19) && vive_remember(&jobs, 7, 0, 31));

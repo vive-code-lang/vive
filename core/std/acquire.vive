@@ -5,3 +5,7 @@
 fragment Acquire(init, target, arg)
   init target arg ?
   on fail drop(target)
+
+fragment AcquireAll(init, targets, arg)
+  static expand vv_target in targets
+    expand Acquire(init, vv_target, arg)

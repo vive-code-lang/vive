@@ -52,7 +52,7 @@ theorem Rows.sites (h : Rows path ts codes flag i level parents out) (ne : 0 < t
     simp [closes_sites last,brace,last]
   | @delimiter i _ _ _ _ _ live _ _ _ ih =>
     have t := src.item (i:=i) (by omega)
-    simp [closes_sites t,t,ih]
+    by_cases sep : ts[i]!.text = "\n" <;> simp [separator,sep,closes_sites t,t,ih]
   | @line i _ _ _ _ _ _ _ live _ _ row _ ih =>
     have t := src.item (i:=i) (by omega)
     simp [closes_sites t,row.sites live src,ih]

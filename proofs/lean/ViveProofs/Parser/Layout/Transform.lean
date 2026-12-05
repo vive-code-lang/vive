@@ -10,8 +10,14 @@ open Vive.Surface
 open Vive.Surface.Frame.Logical.Layout
 open Grammar.Layout (Dedents)
 
-def Delimiter (t : Token) := t.text = "{" ∨ t.text = "}"
+def Delimiter (t : Token) := t.text = "{" ∨ t.text = "}" ∨ t.text = "\n"
 instance : Decidable (Delimiter t) := by unfold Delimiter; infer_instance
+
+def separator (t : Token) : List Token := if t.text = "\n" then [] else [t]
+
+private theorem emitted_boundary (t : Token) (out : Array Token) :
+    (boundary t out).toList = out.toList ++ separator t := by
+  by_cases e : t.text = "\n" <;> simp [boundary,separator,e]
 
 def aligned (first : Token) (level : Nat) (parents : List Nat) (k : Nat) (stack : List Nat) :=
   Dedents first.column (level::parents) k (first.column::stack)
@@ -32,17 +38,18 @@ inductive Rows (path : String) (ts : Array Token) (codes : Frame.Codes) (enabled
       Rows path ts codes enabled i level parents (closes ts.back! parents.length ++ [brace ts.back!,ts.back!])
   | delimiter (live : i+1 < ts.size) (pops : aligned ts[i]! level parents k stack)
       (br : Delimiter ts[i]!) (rest : Rows path ts codes enabled (i+1) (col ts i) stack suffix) :
-      Rows path ts codes enabled i level parents (closes ts[i]! k ++ ts[i]! :: suffix)
+      Rows path ts codes enabled i level parents (closes ts[i]! k ++ separator ts[i]! ++ suffix)
   | line (live : i+1 < ts.size) (pops : aligned ts[i]! level parents k stack)
       (plain : ¬Delimiter ts[i]!) (row : Printed path ts codes enabled i j e)
       (rest : Rows path ts codes enabled j (levelAt ts i j e) (parentsAt ts i e stack) suffix) :
       Rows path ts codes enabled i level parents (closes ts[i]! k ++ spelling e ++ suffix)
 
-private theorem delimiter_iff : (x.text == "{" || x.text == "}") = true ↔ Delimiter x := by simp [Delimiter]
+private theorem delimiter_iff : (x.text == "{" || x.text == "}" || x.text == "\n") = true ↔ Delimiter x := by
+  simp [Delimiter,or_assoc]
 
 private theorem step_iff (live : i+1 < ts.size) : walk path ts codes enabled i level parents acc = .ok result ↔
     ∃ k stack out, aligned ts[i]! level parents k stack ∧ out.toList = acc.toList ++ closes ts[i]! k ∧
-      ((Delimiter ts[i]! ∧ walk path ts codes enabled (i+1) (col ts i) stack (out.push ts[i]!) = .ok result) ∨
+      ((Delimiter ts[i]! ∧ walk path ts codes enabled (i+1) (col ts i) stack (boundary ts[i]! out) = .ok result) ∨
         (¬Delimiter ts[i]! ∧ ∃ j e, Printed path ts codes enabled i j e ∧
           walk path ts codes enabled j (levelAt ts i j e) (parentsAt ts i e stack) (e.write out) = .ok result)) := by
   rw [walk,dif_pos live]
@@ -66,7 +73,7 @@ private theorem produced (h : walk path ts codes enabled i level parents acc = .
   · obtain ⟨k,stack,out,pops,aligned,tail⟩ := (step_iff live).mp h
     rcases tail with ⟨delim,tail⟩ | ⟨plain,j,e,row,tail⟩
     · obtain ⟨suffix,rest,eq⟩ := produced tail
-      exact ⟨_,.delimiter live pops delim rest,by simpa [aligned,List.append_assoc] using eq⟩
+      exact ⟨_,.delimiter live pops delim rest,by simpa [emitted_boundary,aligned,List.append_assoc] using eq⟩
     · have progress := row.extent.progress live
       obtain ⟨suffix,rest,eq⟩ := produced tail
       exact ⟨_,.line live pops plain row rest,by simpa [writes,aligned,List.append_assoc] using eq⟩
@@ -86,7 +93,7 @@ theorem Rows.walk (rows : Rows path ts codes enabled i level parents suffix)
   | delimiter live pops br _ ih =>
     apply (step_iff live).mpr
     refine ⟨_,_,(acc.toList ++ closes _ _).toArray,pops,rfl,.inl ⟨br,ih ?_⟩⟩
-    simpa [List.append_assoc] using eq
+    simpa [emitted_boundary,List.append_assoc] using eq
   | line live pops plain row _ ih =>
     apply (step_iff live).mpr
     refine ⟨_,_,(acc.toList ++ closes _ _).toArray,pops,rfl,.inr ⟨plain,_,_,row,ih ?_⟩⟩

@@ -72,11 +72,12 @@ name = "pins"
 version = "1"
 sources = ["pins.vive"]
 [dependencies]
-std = { modules = ["slot_state"] }
+std = { modules = ["slot_state", "acquire"] }
 [exports]
 finish = "vive_finish"
 update = "vive_update"
 batch = "vive_batch"
+claim_pair = "vive_claim_pair"
 """
     manifest.write_text(spec)
     build = [sys.executable, '-S', CORE.parent / 'vive', 'package', 'build', library,

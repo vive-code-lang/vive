@@ -131,7 +131,7 @@ private theorem table (scope) (tuple) (arity) : Ends (Frame.Family.table scope t
       intro n
       cases codes.rows n.text tuple arity <;> resolve Total.After.expect
 
-theorem ends (scope) : Ends (Frame.familyHeader scope) := by
+theorem ends (scope) (splice := false) : Ends (Frame.familyHeader scope splice) := by
   intro base term
   have params (tuple) := parameters_end tuple term
   have items (tuple) (n) := table scope tuple n term

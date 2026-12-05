@@ -4,8 +4,8 @@ import Vive.Analysis.ResultOrder
 
 /-! Static directives select a contiguous indented body before
     ordinary layout. An enabled condition translates its children's
-    columns into the containing scope. A family produces one scoped
-    block per row and expands nested directives after substitution. -/
+    columns into the containing scope. A family substitutes each
+    row and expands its nested directives in source order. -/
 namespace Vive.Surface.Frame.Logical
 namespace Static
 
@@ -22,7 +22,7 @@ def read (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat
       | "true" => pure true | "false" => pure false
       | _ => failAt path t.toSite "S_SYNTAX" "static if expects true or false"
     return (.condition (value != negated),pos+1)
-  let (f,c) ← Pass.finish (familyHeader (some tables)) {path,tokens,pos := i}
+  let (f,c) ← Pass.finish (familyHeader (some tables) (tokens[i+1]!.text == "expand")) {path,tokens,pos := i}
   return (.family f,c.pos)
 
 def limit (tokens : Array Token) (column pos : Nat) : Nat :=
@@ -50,8 +50,11 @@ def scope (tokens : Array Token) (i : Nat) (active : List Level) :=
     active.dropWhile fun level => tokens[i]!.column <= level.column
   else active
 
-def enclose (out : Array Token) (anchor : Token) (body : Array Token) :=
-  ((out.push (anchor.toSite.token "{")) ++ body.pop).push (anchor.toSite.token "}")
+/-- A splice ends a logical line, even when the next copy of a single
+    statement has the same source line number. Only `for` opens a scope. -/
+def enclose (out : Array Token) (anchor : Token) (splice : Bool) (body : Array Token) :=
+  if splice then (out ++ body.pop).push (anchor.toSite.token "\n")
+  else ((out.push (anchor.toSite.token "{")) ++ body.pop).push (anchor.toSite.token "}")
 
 open scoped Vive.Analysis.ResultOrder
 
@@ -68,7 +71,7 @@ def walk (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat
   let active := scope tokens i active
   let removed := (active.head?.map Level.removed).getD 0
   let anchor := {head with column := head.column-removed}
-  if head.text != "static" || !["for","if"].contains tokens[i+1]!.text then
+  if head.text != "static" || !["for","expand","if"].contains tokens[i+1]!.text then
     walk tables path tokens (i+1) active (out.push anchor)
   else
     let (kind,first) ← read tables path tokens i
@@ -83,7 +86,7 @@ def walk (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat
       let out ← selection.rows.foldlM (fun acc row => do
         let bound := bindRow selection.names row (body.shift+removed) template
         let nested ← expand tables path (bound.push tokens.back!)
-        return enclose acc anchor nested) out
+        return enclose acc anchor (tokens[i+1]!.text == "expand") nested) out
       walk tables path tokens body.stop active out
 partial_fixpoint
 

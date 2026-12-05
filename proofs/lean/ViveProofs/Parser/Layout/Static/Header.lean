@@ -18,7 +18,7 @@ def Header (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : 
     first = p+1 ∧
       ((ts[p]!.text = "true" ∧ kind = .condition (!Negated ts i)) ∨
        (ts[p]!.text = "false" ∧ kind = .condition (Negated ts i)))
-  else ∃ selection t, Family.Header (some codes) {path,tokens:=ts,pos:=i} selection t ∧
+  else ∃ selection t, Family.Header (some codes) {path,tokens:=ts,pos:=i} selection t (ts[i+1]!.text == "expand") ∧
     kind = .family selection ∧ first = t.pos
 
 theorem header_iff : read codes path ts i = .ok (kind,first) ↔ Header codes path ts i kind first := by
@@ -59,7 +59,7 @@ theorem Header.progress (h : Header codes path ts i kind first) : i < first := b
     exact Nat.lt_of_lt_of_le (show i < i+5 by omega) got.span.2
 
 theorem Header.family (h : Header codes path ts i (.family f) first) :
-    ∃ t, Family.Header (some codes) {path,tokens:=ts,pos:=i} f t ∧ first = t.pos := by
+    ∃ t, Family.Header (some codes) {path,tokens:=ts,pos:=i} f t (ts[i+1]!.text == "expand") ∧ first = t.pos := by
   unfold Header at h
   split at h
   · rcases h.2 with ⟨_,bad⟩ | ⟨_,bad⟩ <;> cases bad

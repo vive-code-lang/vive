@@ -22,15 +22,15 @@ theorem Selected.ready (h : Selected codes path ts i (.family f) first body) (pr
 def copy (codes : Frame.Family.Scope) (path : String) (p : Pattern) (out : Array Token) (row : Array String) := do
   let bound := bindRow p.names row p.shift (rowTemplate p.source)
   let nested ← expand codes path (bound.push p.marker)
-  return enclose out p.anchor nested
+  return enclose out p.anchor p.splice nested
 
 private theorem enclosed (p : Pattern) (acc body : Array Token) :
-    (enclose acc p.anchor body).toList = acc.toList ++ p.block body := by
-  simp [enclose,Pattern.block]
+    (enclose acc p.anchor p.splice body).toList = acc.toList ++ p.block body := by
+  cases h : p.splice <;> simp [enclose,Pattern.block,h]
 
 private theorem copy_iff (ready : Pattern.Ready p codes path) :
     copy codes path p acc row = .ok result ↔ ∃ bound body,
-      p.Binds row bound ∧ Expansion codes path (bound.push p.marker) body ∧ enclose acc p.anchor body = result := by
+      p.Binds row bound ∧ Expansion codes path (bound.push p.marker) body ∧ enclose acc p.anchor p.splice body = result := by
   unfold copy
   rw [bind_result]
   constructor

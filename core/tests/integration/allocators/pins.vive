@@ -4,6 +4,18 @@ private record PagePin dispose c release_page page:word
 record Window<T> pin:PagePin rows:T
 extern c retain page:word = retain_page
 
+private record Pair left right:PagePin
+
+private fn claim ?pin:PagePin page:word -> pin
+  retain(page)?
+  return PagePin(page)
+
+fn claim_pair(page:word)
+  static expand name in Pair
+    let name:PagePin
+  expand AcquireAll(claim, Pair, page)
+  drop left, right
+
 fn remember(edit windows:slots<Window<word>>, i page count:word)
   retain(page)?
   let item:Window<word> = Window(PagePin(page), count)

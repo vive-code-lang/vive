@@ -622,6 +622,15 @@ fn labels<T>(limits:ref<Limits<T>>) -> result:word
 
 A static loop can bind tuple rows, as in `static for (width, layout) in [(2,u16le), (4,u32le)]`. Each row substitutes its literal or symbol into the body at compile time. Each instance keeps its own lexical scope. For a multiline declaration family, end the first line with the opening bracket and start the final line with the closing bracket. Quoted row values use ordinary UTF-8 and byte escapes.
 
+In a logical procedure, `static expand` accepts the same rows and
+bindings as `static for`. It inserts each copy in the current lexical
+scope. Declarations and refusal handlers remain visible to later
+rows and to the statements after the expansion. Inner blocks keep
+their normal scopes. Use distinct names for generated declarations.
+The [pin example](../../core/tests/integration/allocators/pins.vive)
+installs a cleanup after each successful acquisition. If the second
+acquisition fails, the first pin is released.
+
 A row can supply a floating literal such as `1.25`. It can also supply a dotted symbol such as `arg.stamp` for a place operand. Substitution retains the literal spelling or the full symbol as one token. A code selected with `::` takes a member name or `*`. A single parameter uses `static for name in …`, and a tuple puts its comma-separated parameters in parentheses. [Family reader](../../core/Vive/Surface/Frame/Family.lean)
 
 Inside a literal family table, the brackets delimit the rows across physical lines. A comma separates successive rows and can precede a line break between tuple cells. In a procedure body the first or last cell can share its line with the adjacent bracket. At declaration level a multiline header ends the first line with `[` and begins the closing line with `]`. A trailing comma is allowed when the first row starts after the opening line and the closing bracket follows on its own line. Indentation after the table resumes from the header.
