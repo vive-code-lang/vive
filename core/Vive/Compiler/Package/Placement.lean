@@ -88,9 +88,11 @@ def Workers.checkHosts (workers : Workers) (exports : List Export)
     let reachable ← g.instancesFrom (workers.presentHosts exports)
     Capabilities.checkCallable {g with procs := reachable.map fun i => workers.byName[i.name]!}
 
+/-- Only formals can import a stack. Private allocations start empty.
+    Explicit saves and linked workers seed the whole connected component. -/
 def saves (closed : Bool) (q : CheckedProc) :=
   (match q.decl.nativeLeaf with | some (.linked w) => w.banks | _ => false) ||
-  (!closed && q.decl.slots.any (·.ty == .owner)) ||
+  (!closed && q.decl.args.any (·.ty == .owner)) ||
   q.code.any fun ins => match ins with
     | .step op .. => BankEffects.needsBank q.decl.args.length false false op
     | _ => false

@@ -15,7 +15,7 @@ def Calls (g : Checked) (n k : String) := ∃ q ∈ g.procs, q.decl.name = n ∧
 
 def Supplies (closed : Bool) (q : CheckedProc) :=
   (∃ w, q.decl.nativeLeaf = some (.linked w) ∧ w.banks) ∨
-  (closed = false ∧ ∃ s ∈ q.decl.slots, s.ty = .owner) ∨
+  (closed = false ∧ ∃ s ∈ q.decl.args, s.ty = .owner) ∨
   (∃ op yes no, IR.Instruction.step op yes no ∈ q.code.toList ∧ BankEffects.needsBank q.decl.args.length false false op)
 
 private def stores (arity : Nat) : Instr → Bool

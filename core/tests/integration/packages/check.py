@@ -679,7 +679,7 @@ fn rotate(a b:f32) -> result:f32
     assert rotate(0x7f800001, 0x80000000, ctypes.byref(result))
     assert result.value == 0x7f800001
 
-    # A host starts with empty banks. Editing the caller to save a word
+    # A local owner starts with empty banks. Editing the caller to save a word
     # changes its shared callee's move. The state entry also calls `answer`,
     # which carries no banks and must not connect the two entries.
     class Item(ctypes.Structure):
@@ -701,8 +701,11 @@ end
 fn relay(take src:Item) -> dst:Item
   move src dst
 fn rotate(take src:Item) -> dst:Item
-  let marker:word
+  let marker:word, local:owner
   invoke answer marker ?
+  if try owner.new(local, marker)
+    marker = local.len
+    drop local
 """
     call = "  invoke relay src dst ?\n"
     saved = "  save src marker\n" + call + """  let got:word

@@ -903,7 +903,9 @@ through `ref`. It must be live on both ordinary exits.
 You can pass it to other procedures. Both forms support direct length, capacity
 and occupancy queries. To access a resident through an editable store,
 use a compiled worker like `queue_length`. That worker must be callable
-without the caller's saved banks.
+without a saved stack. A private allocation starts empty. In a host-only
+build, explicit saves, incoming owners and precompiled workers that
+carry saved words determine which other workers need to pass the stack.
 
 A shared reference also permits checked element borrows and read-only
 windows. For example,
