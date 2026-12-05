@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "d2581eed1ec7e9eecc5f09b7ef38cc3b4da25eba",
+  "reviewed_commit": "dad52bff3f966b8017f7710993f313d57eb6e663",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18682,5 +18682,5 @@
       "path": "core/Vive/Compiler/Correspondence/Framed/EditCall/Relay.lean"
     }
   ],
-  "review_reason": "Reviewed VC-005 for call-scoped product and array loans, generic element inference, native extent specialization and both exits."
+  "review_reason": "Reviewed VC-013 host method lists, the descriptor layout and the archived and loaded table client"
 }
