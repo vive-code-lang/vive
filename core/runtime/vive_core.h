@@ -718,6 +718,10 @@ static inline void vv_copy_disjoint_elements(void *target, const void *source,
     else if (count == 1) (memcpy)(dst, src, element);
 }
 
+/* Keep the unit stride visible to the dispatcher and both memcpy endpoints. */
+#if defined(__GNUC__) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)
+__attribute__((flatten))
+#endif
 static inline void vv_copy_disjoint(uint8_t *dst, const uint8_t *src, size_t n) {
     vv_copy_disjoint_elements(dst, src, n, 1);
 }

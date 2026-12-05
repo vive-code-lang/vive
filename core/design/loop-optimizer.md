@@ -133,7 +133,10 @@ the source. It can skip the separation test for a fresh allocation.
 If either test fails, the original loop runs. A disjoint copy of up
 to 64 bytes or 16 elements uses at most two fixed-width transfers.
 The [copy proof](../../proofs/lean/ViveProofs/Renderer/Copying/Plan.lean)
-checks that they cover the range exactly. Larger copies use `memcpy`.
+checks that they cover the range exactly. In speed builds the byte
+copy routine exposes the selected width at both transfer sites. The
+native compiler chooses how to implement each transfer. Larger copies
+use one `memcpy`.
 
 ### Copying and filling typed ranges
 
