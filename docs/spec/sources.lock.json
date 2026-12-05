@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "451d46c0ad0c398bc0ba864197867740fcfad92c",
+  "reviewed_commit": "29848c626ca68dcf9ba0ed06c206746a235bb432",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed native allocation declarations, grants, physical reload and exclusive loans through in-place partitions."
+  "review_reason": "Reviewed shared allocation loans, descriptor layout queries, predicate destinations, inline buffer loans, short byte copies and strict floating-point controls across worker boundaries."
 }

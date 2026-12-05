@@ -4,6 +4,33 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 416 / contract 429 — carry access and arithmetic rules across calls
+
+[VC-013](../../core/design/packages.md#lend-immutable-rows) lets a
+reference to a private owner lend a read-only table or a slice of
+plain C elements. The host supplies initialized, immutable storage.
+A table owner must also keep the bytes in each descriptor valid.
+[Layout queries](../../core/tests/integration/objects/README.md#measure-storage-without-creating-it)
+can measure a borrow descriptor without accessing its contents.
+
+An [inline entry](../../core/design/packages.md#forward-a-store-from-an-inline-entry)
+can lend a mutable window of an editable buffer field. The checked
+worker can write the elements while the owner keeps its allocation.
+
+[Core floating-point controls](../../core/spec/SPEC.md#native-floating-point-environment)
+follow a strict caller through a separately compiled helper. A host
+callback cannot change the controls seen by the next callback or
+arithmetic operation. Integer-only calls retain their ambient behavior.
+**Rebuild existing package archives from source.** Each worker now
+declares whether it can reach a call that changes the controls.
+The host ABI is unchanged.
+
+[Surface predicates](../../surface/spec/SPEC.md#fixed-integers-and-ranges)
+produce zero or one directly in a destination that admits both.
+Converting a predicate to such a type cannot refuse. Its operands can
+still fail. Narrowing to a domain that excludes an outcome remains
+checked.
+
 ## Draft 415 / contract 428 — borrow a native allocation from its owner
 
 [VC-013](../../core/design/packages.md#borrow-a-native-allocation)
@@ -7463,3 +7490,5 @@ Interface review at `0ea808562988d99ee93a23cf9cb0347900b6b7f4`: Reviewed native 
 Interface review at `74c17c5ed4a10fd342cba9e2b9d8a53605952040`: Reviewed native allocation declarations, grants, physical reload and exclusive loans through in-place partitions.
 
 Interface review at `451d46c0ad0c398bc0ba864197867740fcfad92c`: Reviewed native allocation declarations, grants, physical reload and exclusive loans through in-place partitions.
+
+Interface review at `29848c626ca68dcf9ba0ed06c206746a235bb432`: Reviewed shared allocation loans, descriptor layout queries, predicate destinations, inline buffer loans, short byte copies and strict floating-point controls across worker boundaries.

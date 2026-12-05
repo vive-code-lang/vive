@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Core guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">How Core checks a procedure, tracks its resources and runs the resulting graph.</p><p class="edition">C0 / 0.1-draft.415 / contract 428<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/451d46c0ad0c398bc0ba864197867740fcfad92c">451d46c</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">How Core checks a procedure, tracks its resources and runs the resulting graph.</p><p class="edition">C0 / 0.1-draft.416 / contract 429<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/29848c626ca68dcf9ba0ed06c206746a235bb432">29848c6</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. <a href="../../surface/spec/SPEC.html">Surface</a> lowers its procedures to this same graph.</p>
 <p>Start with the <a href="#a-complete-ordinary-program">split-view example</a> to follow one allocation from acquisition to release. If you already have a program, use the <a href="#typed-cpu-programs">rule map</a> to find its contract or the <a href="#running-the-reference-tools">reference tools</a> to inspect it. The <a href="../README.md">Core guide</a> covers setup.</p>
 <section class="chapter"><h2 id="scope-status-and-notation">Scope, status and notation</h2>
@@ -931,14 +931,19 @@ The checker resolves aliases in the declaration's module and computes
 the constant again for each concrete type argument. Only the result
 occupies a frame slot. A layout query grants no access to fields or bytes.</p>
 <p>The 64-bit native profile supports scalars, fixed arrays, ordinary records
-(including private and mobile records), buffers and sparse slots. Products
+(including private and mobile records), borrowed descriptors, buffers and
+sparse slots. Products
 use their declared field order and alignment. Padding at the end of each
 element counts toward an array's size. An empty record occupies at least
 one byte. A <code>buffer&lt;T&gt;</code> descriptor contains a data pointer, length and
 capacity. A <code>slots&lt;T&gt;</code> descriptor also has an occupancy pointer. The
-element layout is separate. Opaque handles, variants, resources and
-borrowed descriptors have no layout query. A result too large for a word
-is a compile-time error. <a href="../tests/integration/objects/README.md#measure-storage-without-creating-it">Checked example</a></p>
+element layout is separate. A <code>ref&lt;T&gt;</code> occupies one pointer (8 bytes).
+A <code>span</code>, <code>bytes</code>, <code>mutbytes</code>, <code>slice&lt;T&gt;</code>, <code>view&lt;T&gt;</code> or <code>mutview&lt;T&gt;</code>
+contains a pointer and a length (16 bytes). All these borrowed
+descriptors have 8-byte alignment. The queried type must be valid in a
+slot, so a typed object view still requires a C-representable element.
+Opaque handles, variants and resources have no layout query. A result
+too large for a word is a compile-time error. <a href="../tests/integration/objects/README.md#measure-storage-without-creating-it">Checked example</a></p>
 <p>For a place <code>rows</code> of type <code>view&lt;T&gt;</code> or <code>mutview&lt;T&gt;</code>, <code>read.place width rows stride</code> sets the word <code>width</code> to the size of one object of type <code>T</code> in bytes, including padding. Core resolves the size after type substitution. The size must fit a word. This operation reads no storage and also works on a vacant place.</p>
 <p>In <code>view.open child parent start count ?</code> the parent determines the unit of <code>start</code>. For <code>bytes</code> or <code>mutbytes</code>, the start is a byte offset. For <code>view&lt;T&gt;</code> or <code>mutview&lt;T&gt;</code>, the start and count are in elements of <code>T</code>, and the child uses that exact element type. A buffer, inline array or scalar slice may also supply the same element loan it would supply to a typed call. A mutable child requires an exclusive parent. A read-only child may use either parent. An empty range can start at the end. <code>slice.open</code> also accepts a <code>slice&lt;T&gt;</code> parent and uses its element positions. <a href="../tests/integration/object_views/README.md">Subrange example</a></p>
 <p>A checked storage procedure can export live words and shared byte views to Rust. It can return named word results and use internal floating locals without exposing floating formals. The host keeps ownership of the bytes for the call. <a href="examples/borrowed-fields.vive">Borrowed field example</a></p>
@@ -2380,15 +2385,43 @@ each foreign call. <a href="../bench/foreign">Provider and batch examples</a></p
 <h5 id="borrowing-a-native-allocation">Borrowing a native allocation</h5>
 <p>A <code>region ADDRESS EXTENT</code> target names two distinct <code>word</code> fields of
 a private noncopyable record defined in the same module. It cannot
-use a variant, anchored or paired record. Its frame retains one
-edited owner on both exits and publishes one fresh <code>mutbytes</code> loan
-rooted in that owner on success. A physical region signature implies
-the edit. In a logical signature the author must specify it.</p>
+use a variant, anchored or paired record. The frame retains the
+owner on both exits and lends a fresh range on success only.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
+<thead>
+<tr>
+<th>Owner</th>
+<th>Result</th>
+<th>Extent</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Edited record</td>
+<td><code>mutbytes</code></td>
+<td>Bytes</td>
+</tr>
+<tr>
+<td>Shared <code>ref&lt;T&gt;</code></td>
+<td><code>slice&lt;E&gt;</code></td>
+<td>Elements</td>
+</tr>
+</tbody>
+</table></div>
+<p>Both results have the owner as their exact root. A physical signature
+infers the access mode from the resolved owner type. A logical
+signature must specify the edit for the writable form. A shared
+element is a plain C object accepting all bit patterns, or a
+<code>vv_bytes</code> descriptor exposed as <code>bytes</code>.</p>
 <p>No host call or allocation occurs. Empty ranges are valid. A nonempty
 range refuses if its address is null or the last byte would wrap.
 The host grants the declaring module with <code>--trust-region-module FILE</code>
-or a package <code>region:</code> grant. It is responsible for a live, initialized,
-writable allocation and exclusive access throughout the loan. The
+or a package <code>region:</code> grant. A slice refuses a count that overflows
+its byte extent or a nonempty misaligned range. The host guarantees
+live initialized storage throughout the loan. It must grant exclusive
+write access for <code>mutbytes</code> or keep shared storage immutable for
+<code>slice&lt;E&gt;</code>. A descriptor table also requires valid immutable backing
+for each row. Opening the table checks only the outer range. The
 <a href="../../proofs/lean/ViveProofs/Packages/Grants/Region.lean">checked declaration and grant</a>
 do not establish pointer validity. Allocators and disposers retain
 their own grants.</p>
@@ -2427,6 +2460,12 @@ while Vive operates on its views. The callback cannot return a view to
 the provider. <a href="../tests/integration/foreign_callback/README.md#lend-a-native-object-without-moving-it">Stack-local example</a></p>
 <h4 id="native-floating-point-environment">Native floating-point environment</h4>
 <p>An export whose reachable graph performs ordinary Core floating arithmetic or numeric conversion checks the thread's floating controls before any body effect. On supported x86-64/AArch64 targets it requires nearest-even rounding, gradual subnormals and masked exceptions. An unsupported target or incompatible controls cause refusal before writes. The generated code rejects fast-math compilation and disables implicit contraction. <code>fp.fma</code> remains explicitly fused. The admitted synchronous call owns those controls. Around a trusted foreign callback it saves and restores controls on both normal returns before continuing. On x86-64, admission must refuse incompatible controls even with a pending unmasked exception, without executing a waiting instruction first. On return from a foreign call, the worker masks a pending x87 exception before restoring the saved control word. The sticky exception flag stays set. Bit-only graphs need no floating-environment admission. Floating status flags and exact arithmetic NaN payloads have no cross-backend equality guarantee. C rendering, compiler flags, platform control access and the foreign provider remain trusted boundaries. See the <a href="../bench/ieee/boundary.vive">ordinary numeric boundary fixture</a>.</p>
+<p>The control policy follows an invocation through separately compiled
+workers, including imported native objects. Two callbacks within one
+helper each return to the controls of the strict invocation. A shared
+helper reached from an integer-only entry can still observe changes to
+the ambient controls. The <a href="../design/packages.md#use-the-callers-floating-point-rounding-mode">package guide</a>
+explains how compiled calls select this policy.</p>
 <p>On x86-64, callback reentry can find an unmasked exception pending in the x87 register. Switching to the saved export controls and restoring the caller’s controls preserves the pending exception and sticky flags. When the controls match, the runtime keeps them in place. <a href="../runtime/ieee_control.h">Control sequence</a> · <a href="../bench/ieee/pending-x87.c">Regression</a></p>
 <p>On RISC-V builds with <code>__riscv_flen &gt;= 64</code>, the runtime reads the rounding
 mode with <code>frrm</code> and admits mode zero. It restores the mode with <code>fsrm</code> and
@@ -2741,7 +2780,9 @@ forward a <code>slots&lt;T&gt;</code> or <code>buffer&lt;T&gt;</code> owner that
 success and refusal. Helpers may also return shared references to
 nested stores with checked loan origins. Both editable and shared
 stores permit length and capacity reads, slot membership queries,
-checked element borrows and read-only windows. A local
+checked element borrows and read-only windows. An editable buffer
+can lend a mutable window. Its elements can change through that loan.
+Opening and closing the loan preserve the buffer descriptor. A local
 reference can describe a private record or array with nested buffers
 and slot stores. Reading a descriptor needs no declaration of its
 element type. If the code reads a typed element, the header uses the
@@ -3704,8 +3745,8 @@ covers the paired editions and conformance fixtures.</p>
 </section><section class="chapter"><h2 id="interface-source-appendix">Interface source appendix</h2>
 <p>Standalone Lean clients import <code>Vive.Compiler.Load</code> to load and check a Core program, <code>Vive.Source.Module</code> to read its source files, or <code>Vive.Core.SourceScope</code> for procedure lookup and diagnostics. <code>Vive.Core.ByteRanges.Guards</code> contains the host overlap rows and their coverage theorem. The full byte-range model is available from <code>Vive.Core.ByteRanges</code>.</p>
 <!-- sources:start -->
-<p>Browse the <a href="https://github.com/vive-code-lang/vive/tree/451d46c0ad0c398bc0ba864197867740fcfad92c/core">Core tree at the reviewed revision</a>. To read a reviewed file locally, take its repository path from <code>files</code> in the <a href="../../docs/spec/sources.lock.json">review record</a>. In a checkout containing that commit, use <code>git show</code> with the recorded revision and path. For example, this prints the Core checker as it stood at review time.</p>
-<pre><code class="language-sh">git show 451d46c0ad0c398bc0ba864197867740fcfad92c:core/Vive/Core/Check.lean
+<p>Browse the <a href="https://github.com/vive-code-lang/vive/tree/29848c626ca68dcf9ba0ed06c206746a235bb432/core">Core tree at the reviewed revision</a>. To read a reviewed file locally, take its repository path from <code>files</code> in the <a href="../../docs/spec/sources.lock.json">review record</a>. In a checkout containing that commit, use <code>git show</code> with the recorded revision and path. For example, this prints the Core checker as it stood at review time.</p>
+<pre><code class="language-sh">git show 29848c626ca68dcf9ba0ed06c206746a235bb432:core/Vive/Core/Check.lean
 </code></pre>
 <!-- sources:end -->
 
@@ -3754,5 +3795,5 @@ covers the paired editions and conformance fixtures.</p>
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/core/spec/SPEC.md#qualification-notes">full qualification notes at <code>6110b259</code></a> retain the original descriptions, counts, pins, failure cases and references for these studies, including package reports, call planning and declaration catalogs. The <a href="../../docs/spec/CHANGES.md">edition history</a> records changes to shared contracts.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 451d46c0ad0c398bc0ba864197867740fcfad92c -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 29848c626ca68dcf9ba0ed06c206746a235bb432 -->
 </body></html>

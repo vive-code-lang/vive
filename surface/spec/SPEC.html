@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.415 / contract 428<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/451d46c0ad0c398bc0ba864197867740fcfad92c">451d46c</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.416 / contract 429<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/29848c626ca68dcf9ba0ed06c206746a235bb432">29848c6</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Use a value function to compute a result from its inputs. Use a logical procedure (<code>fn</code>) to specify which of the caller’s places it reads, edits, consumes or initializes. A <em>place</em> is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -295,6 +295,9 @@ measures the descriptor. Use <code>sizeof&lt;Row&gt;()</code> for the spacing of
 rows, and include each allocation separately when accounting for owned
 storage. A foreign owner can carry a disposer or other fields outside
 the Vive value.</p>
+<p>For <code>rows:slice&lt;bytes&gt;</code>, <code>sizeof&lt;bytes&gt;()</code> gives the inline size of one
+row descriptor and <code>sizeof&lt;slice&lt;bytes&gt;&gt;()</code> gives the size of <code>rows</code>
+itself. Neither query counts payload bytes or grants a loan.</p>
 <p>On a named <code>view&lt;T&gt;</code> or <code>mutview&lt;T&gt;</code> place, <code>rows.stride</code> is the native object size of <code>T</code> in bytes, including padding. It is constant after type specialization and available before opening the view. A record field named <code>stride</code> retains its ordinary meaning. <a href="../../core/std/primitives.md#work-with-strided-rows">Borrowing a whole byte region</a></p>
 <p>For a fixed byte layout such as <code>for i, value in data.u24be</code>, the count is <code>data.len / 3</code> and the read is <code>data.u24be[i * 3]</code>. The index counts complete cells from zero. Any trailing partial cell stays unread. A declared field with the same name takes precedence over a layout. <a href="../../core/tests/integration/source_forms/logical_calls.py">Worked example</a></p>
 <p>An advancing field write also captures the cursor before it evaluates the value. If <code>pos</code> is 1, <code>write lane[edit pos] u8(tick(edit pos)?)</code> writes byte 1 at offset 1, then advances the saved cursor to 2. The edit inside <code>tick</code> precedes the write. <a href="../../core/tests/integration/source_forms/logical_calls.py">Native case</a></p>
@@ -1534,6 +1537,14 @@ domain of an arithmetic expression. A fresh inferred variable keeps
 the type of its initializer. An edit, transfer or loan retains its
 original type. Use an explicit cast for a conversion that can refuse.
 <a href="../../core/tests/integration/integers/README.md">Integer example</a></p>
+<p>A comparison, membership test, logical negation, <code>&amp;&amp;</code>, or <code>||</code> can
+produce <code>0</code> or <code>1</code> directly in a known integer destination whose
+domain contains both values. An explicit integer conversion of the
+same expression introduces no refusal edge when both values fit.
+If the domain excludes either value, the explicit conversion still
+checks the result. Operand evaluation retains its own types, effects,
+short-circuit rules and possible failures.
+<a href="../../core/tests/integration/allocators/pins.vive">Pinned-page example</a></p>
 <p>In <code>word(read_id(..)?)</code>, a fixed-width result is evaluated in its own
 type. After success, the checked cast publishes the unsigned word if the
 value fits. Refusal of the call or cast leaves the outer destination
@@ -5068,10 +5079,16 @@ fn checked_amount(val detail:Detail) -&gt; amount:word ! amount
 The final names select distinct <code>word</code> fields of the record. Add
 <code>pub</code> to make the loan available to callers in other modules.
 The owner stays live on both exits. Only success produces a view.
-Access to the owner resumes when the last derived loan ends.</p>
+Exclusive access to the owner resumes when the last derived loan ends.</p>
+<p>For shared reads, use <code>owner:ref&lt;PageOwner&gt;</code> and return
+<code>rows:slice&lt;E&gt;@owner</code>. The count is in elements. Choose <code>u8</code>
+for bytes, <code>bytes</code> for a table of byte descriptors, or a plain
+C element type. This form allows overlapping reads.</p>
 <p>The <a href="../../core/spec/SPEC.html#borrowing-a-native-allocation">native region contract</a>
 requires a separate grant from the host. The owning module guarantees
-that the bytes are initialized and exclusively available for the loan.
+that the bytes are initialized and stable for every derived loan.
+For edits it must guarantee exclusivity, and for shared reads it
+must prevent mutation of the storage and any borrowed rows.
 See the <a href="../../core/tests/integration/allocators/pins.vive">allocator example</a>.</p>
 <h3 id="c-providers-and-synchronous-callbacks">C providers and synchronous callbacks</h3>
 <p>A granted C provider can receive fixed scalars, inline arrays and public C products by value. It writes fresh outputs through staging pointers, and each exit publishes the values its contract declares live. A fresh nominal record of words becomes available with all its fields together on success. A Core foreign leaf with the specific transfer grant can take a whole word buffer on success and retain the input on refusal. The scalar-0 word interface excludes that owner transfer. <a href="../../core/tests/integration/object_providers/README.md">Object providers</a> · <a href="../../core/spec/SPEC.html#foreign-word-record-results">Record results</a> · <a href="../../core/spec/SPEC.html#vc-013">Core foreign leaves</a></p>
@@ -5286,8 +5303,9 @@ slot stores. The header only needs a resident's type when the code
 uses the resident itself.
 The <a href="../../core/tests/integration/packages/queue/image.vive">image example</a>
 returns a slice anchored to the shared store. The caller must keep the
-store alive and unchanged while the slice is in use. To change the store,
-forward it to a compiled worker.
+store alive and unchanged while the slice is in use. In <code>paint_pixel</code>,
+an editable owner lends a mutable window into its buffer field for the
+duration of a call. To resize the buffer, forward it to a compiled worker.
 Select the worker with <code>local = ["lib.vive#queue_length"]</code> under
 <code>[native]</code> and link the matching library. The worker must be callable
 without saved banks. Even when <code>mode</code> is zero, the entry performs
@@ -6054,5 +6072,5 @@ mode mismatch identifies the formal and the required argument form.
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 451d46c0ad0c398bc0ba864197867740fcfad92c -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 29848c626ca68dcf9ba0ed06c206746a235bb432 -->
 </body></html>
