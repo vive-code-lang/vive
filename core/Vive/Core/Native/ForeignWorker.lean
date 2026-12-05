@@ -44,7 +44,8 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       let data := view ++ "data"
       let len := view ++ "len"
       match shape s with
-      | .readBytes | .writeBytes | .objectSlice _ => [data,len]
+      | .readBytes | .writeBytes => [data,len]
+      | .objectSlice t => [s!"(const {objectName t} *){data}",len]
       -- Empty byte-backed windows need not have an aligned base.
       | .objectView t => [s!"{len} ? ({objectName t} *){data} : NULL",len]
       | .objectEdit (.slots _) => ["&" ++ loan i]

@@ -40,7 +40,8 @@ fn length_if(edit state:slots<Queue>, mode:word) -> out:word
   if mode return queue_length(edit state)?
   return 0
 
-signature Queues(edit state peer:slots<Queue>, mode:word)
+record Request repr C mode:word derive copy forget
+signature Queues(edit state peer:slots<Queue>, requests:slice<Request>)
 
 interface Visitor
   fn visit(self:ref<Self>, ..Queues)

@@ -926,6 +926,11 @@ return host.queue.with_loan(loan, [&] { return host.deliver(message); });
 ```
 
 Methods reached through `deliver` can keep calling `host.queue.get()`.
+A method can borrow independent inputs alongside the store. A
+`slice<Request>` parameter, for example, reaches the C or C++ callback
+as `const vv_obj_Request *` and an element count. The pointer refers
+to the original slice and is valid for the duration of the call.
+
 Nested callbacks restore the enclosing loan when they return. Close all
 resident loans before forwarding the store, and keep it alive without
 resetting it until the callback returns. Catch exceptions inside the

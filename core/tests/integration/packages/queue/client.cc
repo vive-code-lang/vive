@@ -11,8 +11,13 @@ bool length_elsewhere(vv_slot_state *queue, uint64_t *value);
 static void check_visit(decltype(&vive_visit_queue) visit) {
     vive::reentrant_slot_state queue;
     vive::slot_state peer;
+    static const vv_obj_Request requests[] = {{0}, {1}, {2}};
     struct Handles { vive::reentrant_slot_state &queue; vv_slot_state *peer; } handles{queue, peer.get()};
-    const vv_obj_Visits_vtable table{[](const void *context, vv_slot_loan *a, vv_slot_loan *b, uint64_t mode) {
+    const vv_obj_Visits_vtable table{[](const void *context, vv_slot_loan *a, vv_slot_loan *b,
+                                        const vv_obj_Request *rows, size_t count) {
+        assert(count == 1);
+        auto mode = rows->field_mode;
+        assert(rows == &requests[mode]);
         const auto &h = *static_cast<const Handles *>(context);
         assert(!vv_slot_loan_bind(a, h.peer));
         auto *p = vv_slot_loan_bind(b, h.peer);
@@ -30,10 +35,10 @@ static void check_visit(decltype(&vive_visit_queue) visit) {
     }};
     const vv_obj_Visits visitor{&handles, &table};
     uint64_t out = 99;
-    assert(visit(&visitor, queue.get(), peer.get(), 0, &out) && out == 1);
-    assert(!visit(&visitor, queue.get(), peer.get(), 1, &out) && out == 1);
+    assert(visit(&visitor, queue.get(), peer.get(), &requests[0], 1, &out) && out == 1);
+    assert(!visit(&visitor, queue.get(), peer.get(), &requests[1], 1, &out) && out == 1);
     assert(length_elsewhere(queue.get(), &out) && out == 2);
-    assert(!visit(&visitor, queue.get(), peer.get(), 2, &out) && out == 2);
+    assert(!visit(&visitor, queue.get(), peer.get(), &requests[2], 1, &out) && out == 2);
     for (auto *s : {queue.get(), peer.get()}) assert(s->failed && !s->drop);
 }
 
