@@ -385,7 +385,10 @@ For the source worker profile in `StorageOp.Original.Profile`,
 initial body, including their PCs. `Original.observed` derives the
 instruction grammar on each source-spellable direct row of that initial
 worker. The profile keeps value copies and per-line rewrites out of the
-selected worker while allowing these in its sibling procedures.
+selected worker while allowing these in its sibling procedures. It
+excludes `view.open` because its source type can require a second
+instruction. `PlaceOperands.operation_cases` characterizes that
+expansion. The prepared instruction retains the original location.
 
 `StorageOp.Original.fromSource` and `Original.fromFiles` give a complete
 `storage-proc` derivation for a procedure satisfying `Original.Rows` on

@@ -19,7 +19,6 @@ structure Builder extends PlaceOperands.Builder where
   byteLiterals : Array Slot := #[]
   wordLiterals : Std.HashSet UInt64 := {}
   discards : Bool := false
-  viewInputs : Bool := false
   lines : Array Line := #[]
   calls : Std.TreeMap Nat (Op × Continuation) := {}
 
@@ -67,15 +66,16 @@ private def loanType (callee : Proc) (types : List Ty) (src formal : Slot) (w : 
   if types.isEmpty || (w.isNone && !(src.ty.referent matches .array .. | .slice .. | .buf .. | .named ..)) then formal.ty
   else formal.ty.subst (callee.params.zip types)
 
-/-- Each typed window opens its own immutable descriptor. An unprojected
-    inline array supplies its full extent. -/
-private def sliceBounds? (slots : Array Slot) (source formal : Ty) (window : Option CallWindow) (live : Bool) :
+/-- Element projections open a local descriptor. Inline arrays also
+    have a known full extent when passed as a slice. -/
+private def rangeBounds? (slots : Array Slot) (source formal : Ty) (window : Option CallWindow) (live : Bool) :
     Option (String × String) := do
   guard live
-  let .slice _ := formal | none
   if let some w := window then
+    guard ((formal matches .slice _) || (formal.isTypedView && !source.isByteView))
     let word : Arg → String := fun | .lit v => toString v | .reg i => slots[i]!.name
     return (word w.start, word w.count)
+  let .slice _ := formal | none
   let .array n _ := source.referent | none
   return ("0", toString n)
 
@@ -142,7 +142,7 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
     | .place n i w =>
       let src := b.slots[i]!
       let ty := loanType callee types src formal w
-      let slice := sliceBounds? b.slots src.ty ty w formal.live
+      let range := rangeBounds? b.slots src.ty ty w formal.live
       let loan := elementForm? src.ty ty w p.records
       let elements := loan.isSome
       if freshByteResult formal w && ResultSlots.overridden last.get i pos then
@@ -152,28 +152,28 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
         names := names.push temp
         actuals := actuals.push (b.slots.size,none)
         b := {b with discards := true, slots := b.slots.push localSlot}
-      else if let some (first,count) := slice then
+      else if let some (first,count) := range then
         if roots.get.contains formal.name then
           throw s!"slice loan to '{name}.{formal.name}' cannot escape the call"
-        let j := b.slots.size
+        let resident := PlaceOperands.lendsRange src.ty ty
+        let base := if resident then b.toBuilder.lend line src.name ty true else b.toBuilder
+        let parent := if resident then base.slots.back!.name else src.name
+        let j := base.slots.size
         let temp := s!"slice loan {j}"
         let failure : Continuation := match edge.insertOnSuccess with | .next => .propagate | other => other
-        let opener : Line := {location := line.location, content := ["slice.open",temp,src.name,first,count] ++ failure.words}
+        let op := if ty.isTypedView then "view.open" else "slice.open"
+        let opener : Line := {location := line.location, content := [op,temp,parent,first,count] ++ failure.words}
         names := names.push temp
         actuals := actuals.push (j,none)
-        b := {b with viewInputs := true, slots := b.slots.push {name := temp, ty, location := some line.location},
-                     before := b.before.push opener}
+        b := {b with viewInputs := true, slots := base.slots.push {name := temp, ty, location := some line.location},
+                     before := base.before.push opener}
       else if formal.live && (elements || src.ty.lendsOctets ty) then
         if elements && roots.get.contains formal.name then
           throw s!"element loan to '{name}.{formal.name}' cannot escape the call"
         let key : LoanKey := (i,loan.getD .bytes)
         let j := callLoans.getD key b.slots.size
         if j == b.slots.size then
-          let temp := if elements then s!"element loan {j}" else s!"octet loan {j}"
-          let loan : Slot := {name := temp, ty, location := some line.location}
-          let action := if elements then "lend elements" else "lend octets"
-          let opener : Line := {location := line.location, content := [action,temp,src.name]}
-          b := {b with viewInputs := true, slots := b.slots.push loan, before := b.before.push opener}
+          b := {b with toBuilder := b.toBuilder.lend line src.name ty elements}
           callLoans := callLoans.insert key j
         else if formal.ty == .mutbytes then
           b := {b with slots := b.slots.modify j fun s => {s with ty := .mutbytes}}
@@ -231,7 +231,8 @@ def byteLiteralOperands (line : Line) : List Nat :=
   views.filter fun i => line.words[i]?.any (·.startsWith "\"")
 
 def needsPreparation (d : Proc) (results : MatchResults) :=
-  results.originals?.isSome || d.body.any (fun l => l.words.head? == some "call" || PlaceOperands.relevant d l || !(byteLiteralOperands l).isEmpty)
+  results.originals?.isSome || d.body.any (fun l => l.words.head? == some "call" || l.words.head? == some "view.open" ||
+    PlaceOperands.relevant d l || !(byteLiteralOperands l).isEmpty)
 
 /-- Elaborate the operands of one instruction against the declarations
     and the temporaries established so far. -/

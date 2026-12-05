@@ -73,8 +73,9 @@ theorem materialize (ok : Ready p scope ms d visible b)
       split at h
       · split at h
         · contradiction
-        cases h
-        exact ⟨_,_,rfl,⟨g,t,u.push _ rfl⟩,by simp,rfl,plain (by simp)⟩
+        split at h <;> cases h
+        · exact ⟨_,_,rfl,⟨g,t,(u.push _ rfl).push _ rfl⟩,by simp [PlaceOperands.Builder.lend]; omega,rfl,plain (by simp)⟩
+        · exact ⟨_,_,rfl,⟨g,t,u.push _ rfl⟩,by simp,rfl,plain (by simp)⟩
       split at h
       · split at h
         · contradiction
@@ -83,11 +84,11 @@ theorem materialize (ok : Ready p scope ms d visible b)
           cases h
           have lt := Nat.lt_succ_of_le (Nat.le_of_eq (eq_of_beq fresh))
           exact ⟨_,_,rfl,⟨g,t,(u.push _ rfl).record _ (u.temps.indices _ _ u.temps.size) (by simpa using lt)⟩,
-            by simp,rfl,carry (by simpa using lt) available located⟩
+            by simp [PlaceOperands.Builder.lend],rfl,carry (by simpa [PlaceOperands.Builder.lend] using lt) available located⟩
         · rename_i diff
           have lt := reused u diff
           split at h <;> cases h
-          · exact ⟨_,_,rfl,⟨g,t,u.upgrade _⟩,by simp,rfl,carry (by simpa using lt) available located⟩
+          · exact ⟨_,_,rfl,⟨g,t,u.upgrade _⟩,by simp [PlaceOperands.Builder.lend],rfl,carry (by simpa [PlaceOperands.Builder.lend] using lt) available located⟩
           · exact ⟨_,_,rfl,⟨g,t,u⟩,Nat.le_refl _,rfl,carry lt available located⟩
       · cases h
         exact ⟨_,_,rfl,⟨g,t,u⟩,Nat.le_refl _,rfl,carry index available located⟩)

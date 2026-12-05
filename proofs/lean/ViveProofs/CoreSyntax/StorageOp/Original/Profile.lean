@@ -32,6 +32,7 @@ structure Direct (ln : Line) : Prop where
   indexed : ¬CoreSyntax.Dispatch.Indexed ln.words
   parallel : ln.words.head? ≠ some "parallel dispatch"
   matching : ln.words.head? ≠ some "match call"
+  view : ln.words.head? ≠ some "view.open"
   paths : Paths ln
   literals : Check.Elaboration.byteLiteralOperands ln = []
 
@@ -57,7 +58,7 @@ theorem Unchanged.prepare (h : Unchanged d.body) : Check.Elaboration.needsPrepar
   rw [Bool.false_or,Array.any_eq_false]
   intro i fit
   have line := h _ (Array.getElem_mem fit)
-  simp [line.call,irrelevant line.paths d,line.literals]
+  simp [line.call,line.view,irrelevant line.paths d,line.literals]
 
 structure Profile (d : Proc) : Prop where
   values : d.valueInputs = []

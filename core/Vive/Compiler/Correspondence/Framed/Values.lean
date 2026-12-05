@@ -125,6 +125,16 @@ private def readPacked (site : Site) (path : String) (args : List Input) (index 
     effect site "bytes.read" [out, base, i, fmt] .propagate
   return out
 
+private def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (dst : Option String) : Read String := do
+  let target ← dst.elim (pure none) typeOf
+  let some (op,ty) := (← read).calls.window? (← typeFor window.parent) edit target | throw "expected a contiguous sequence"
+  let (src,grant,saved) ← window.evaluate false {}
+  let some (first,count) := grant.bounds? | throw "missing window bounds"
+  consumes saved.reads.toList
+  let out ← result dst ty
+  effect site op [out,src,first.saved,count.saved] .propagate
+  return out
+
 /-- Fold the expression syntax to its value and conditional readings.
     Each binary decision selects which continuation can inspect the next
     term. Arithmetic and calls capture inputs in their written order. -/
@@ -143,21 +153,23 @@ def term (e : Expr) : Term :=
     let given := args.map fun a => (term a).toInput
     scalar e (readPacked site t.text given.toList (term i).toInput)
   | .index base _ i => selection e (term base) (some (term i).toInput)
-  | .window base _ i n =>
+  | .window base site i n =>
     let root := term base
     let parent : Read SequencePlace := do
       if let some src ← sequencePlace base root.coordinates then return src
       let (place,keys) ← address base
       return ⟨".".intercalate (place::keys),[]⟩
     let window : WindowRead := ⟨base,parent,i,(term i).toInput.wordInput,n,(term n).toInput.wordInput⟩
-    {scalar e (fun _ => throw "expected a window argument") with window? := some window}
+    {scalar e (window.open site false) with window? := some window}
   | .unary t arg =>
     let input := term arg
-    let v := unary e t input
     if t.text == "edit" then
+      let v := scalar e fun dst => do
+        let some w := input.window? | throw "an edit binding requires a window"
+        w.open arg.site true dst
       {v with window? := input.window?, sequence? := some (sequencePlace arg input.coordinates),
               coordinate? := input.coordinates[0]?.map Input.wordInput}
-    else v
+    else unary e t input
   | .binary t lhs rhs => binary e t (term lhs) (term rhs)
   | .call t args => invokeTerm e t (args.map term).toList
   | _ => scalar e fun _ => throw s!"unsupported value at line {e.site.line}"

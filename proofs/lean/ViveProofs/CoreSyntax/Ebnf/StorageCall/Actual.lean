@@ -14,7 +14,7 @@ namespace Window
 
 def Suitable (d : Proc) (i : Nat) :=
   let ty := (slotAt d i).ty
-  ty.isByteView || ty.sliceElement?.isSome
+  ty.isWindow || ty.sliceElement?.isSome
 
 def Resolved (d : Proc) (w : Window) (position index : Nat) (view : CallWindow) :=
   slotIndex d w.owner = .ok index ∧ Suitable d index ∧ view.position = position ∧
@@ -22,7 +22,7 @@ def Resolved (d : Proc) (w : Window) (position index : Nat) (view : CallWindow) 
 
 private def admit (d : Proc) (pos : Nat) (w : Window) : Result (Nat × Option CallWindow) := do
   let i ← slotIndex d w.owner
-  unless Suitable d i do throw s!"'{w.owner}' cannot supply a byte or slice window"
+  unless Suitable d i do throw s!"'{w.owner}' cannot supply a window"
   return (i,some {position:=pos,start:=←wordArg d w.start,count:=←wordArg d w.count})
 
 private theorem admit_iff : admit d pos w = .ok (i,view) ↔ ∃ v, view = some v ∧ Resolved d w pos i v := by

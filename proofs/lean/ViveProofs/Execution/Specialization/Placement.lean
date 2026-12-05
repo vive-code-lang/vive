@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Elaboration.Place
 import ViveProofs.Execution.Specialization.Aliases
 import ViveProofs.Execution.Specialization.Built
 
@@ -67,9 +68,9 @@ private theorem projection (op : String) (xs : List String) :
     Holds d {site with content := (if op == "ref.local" then "borrow.place" else "read.place") :: xs} := by
   split <;> exact fresh_ (by decide)
 
-theorem operation (aliases : Aliases d) (source : Holds d site) (start : All (Holds d) b.before)
-    (ok : PlaceOperands.operation records d site b = .ok pair) : All (Holds d) pair.1.before ∧ Holds d pair.2 := by
-  unfold PlaceOperands.operation at ok
+private theorem resolvePlaces (aliases : Aliases d) (source : Holds d site) (start : All (Holds d) b.before)
+    (ok : PlaceOperands.resolvePlaces records d site b = .ok pair) : All (Holds d) pair.1.before ∧ Holds d pair.2 := by
+  unfold PlaceOperands.resolvePlaces at ok
   repeat' first
     | (cases Except.ok.inj ok
        first
@@ -81,6 +82,14 @@ theorem operation (aliases : Aliases d) (source : Holds d site) (start : All (Ho
     | simp only [pure_bind] at ok
     | split at ok
     | contradiction
+
+theorem operation (aliases : Aliases d) (source : Holds d site) (start : All (Holds d) b.before)
+    (ok : PlaceOperands.operation records d site b = .ok pair) : All (Holds d) pair.1.before ∧ Holds d pair.2 := by
+  obtain ⟨_,_,placed,opened⟩ := PlaceOperands.operation_cases ok
+  obtain ⟨prior,kept⟩ := resolvePlaces aliases source start placed
+  cases opened
+  · exact ⟨prior,kept⟩
+  · exact ⟨All.push.mpr ⟨prior,Ground.plain (show "lend elements" ∉ heads by decide)⟩,fresh_ (by decide)⟩
 
 private theorem project (cmd : String) (h : (cmd == "read.place" || cmd == "borrow.place")) : cmd ∉ heads := by
   simp at h

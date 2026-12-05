@@ -643,12 +643,14 @@ fragment CountColumns(total, order)
 name = "counter"
 version = "1"
 [dependencies]
-std = { modules = ["record_fields", "acquire", "bit_indices"] }
+std = { modules = ["record_fields", "acquire", "bit_indices", "segments"] }
 schema = { path = "../schema" }
 [exports]
 observation = "vive_observe"
 selected = "vive_selected"
 compare_samples = "vive_compare_samples"
+row_peaks = "vive_row_peaks"
+edit_rows = "vive_edit_rows"
 ''')
     shutil.copyfile(Path(__file__).with_name('record-client.vive'), app / 'lib.vive')
 
@@ -683,6 +685,17 @@ compare_samples = "vive_compare_samples"
     for i, same in enumerate((0, 1, 0)):
         assert compare(i, ctypes.byref(result)) and result.value == same
         assert command('run', app, cache, '--entry', 'compare_samples', '--inputs', str(i))['result'] == same
+    peaks = ctypes.CDLL(str(library)).vive_row_peaks
+    peaks.argtypes, peaks.restype = observe.argtypes, ctypes.c_bool
+    assert peaks(0, ctypes.byref(result)) and result.value == 10
+    assert not peaks(1, ctypes.byref(result)) and result.value == 10
+    assert command('run', app, cache, '--entry', 'row_peaks', '--inputs', '0')['result'] == 10
+    edit = ctypes.CDLL(str(library)).vive_edit_rows
+    edit.argtypes, edit.restype = observe.argtypes, ctypes.c_bool
+    # Failed range opens leave the source intact. A failed call keeps its edits.
+    for count, value in enumerate((7, 114, 21, 7)):
+        assert edit(count, ctypes.byref(result)) and result.value == value
+        assert command('run', app, cache, '--entry', 'edit_rows', '--inputs', str(count))['result'] == value
     with (app / 'lib.vive').open('a') as source:
         source.write('\nfn float_difference(a b:slice<f32>) -> v:word = different(a,b)?\n')
     command('check', app, cache, error="'f32' is not an integer type")

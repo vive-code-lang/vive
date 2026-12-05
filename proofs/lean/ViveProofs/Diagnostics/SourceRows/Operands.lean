@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Elaboration.Place
 import ViveProofs.Diagnostics.SourceRows.Actual
 
 /-! Projected operands may introduce a prelude and rename places in the original operation. -/
@@ -37,10 +38,10 @@ private theorem relocated (cmd dst root : String) (suffix : List String) (site :
     Follows site {site with content := [cmd,dst,root] ++ suffix} :=
   .new ⟨rfl,by simp [Line.words,Vive.Source.Instruction.words]⟩
 
-theorem operation (source : Source base site) (start : All (Source base) b.before)
-    (ok : PlaceOperands.operation records d site b = .ok pair) :
+private theorem resolvePlaces (source : Source base site) (start : All (Source base) b.before)
+    (ok : PlaceOperands.resolvePlaces records d site b = .ok pair) :
     All (Source base) pair.1.before ∧ Follows site pair.2 := by
-  unfold PlaceOperands.operation at ok
+  unfold PlaceOperands.resolvePlaces at ok
   repeat' first
     | (cases Except.ok.inj ok
        first
@@ -52,6 +53,16 @@ theorem operation (source : Source base site) (start : All (Source base) b.befor
     | simp only [pure_bind] at ok
     | split at ok
     | contradiction
+
+theorem operation (source : Source base site) (start : All (Source base) b.before)
+    (ok : PlaceOperands.operation records d site b = .ok pair) :
+    All (Source base) pair.1.before ∧ Follows site pair.2 := by
+  obtain ⟨_,_,placed,opened⟩ := PlaceOperands.operation_cases ok
+  obtain ⟨prior,same⟩ := resolvePlaces source start placed
+  cases opened
+  · exact ⟨prior,same⟩
+  · refine ⟨All.push.mpr ⟨prior,?_⟩,same.trans (relocated ..)⟩
+    exact (source.follows same).accepts _ rfl (by simp [introduced,Line.words,Vive.Source.Instruction.words])
 
 /-- Normalizing a projected path preserves the location of its parent. -/
 theorem normalized (d : Proc) (prior : All (Source base) lines) :

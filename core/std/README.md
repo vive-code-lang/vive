@@ -10,6 +10,9 @@ uses `Acquire` for one owner and `AcquireAll` for a list of owners or
 the fields of a record. If a later acquisition fails, earlier owners
 are released in reverse order. `DrainBits` visits set bits in order.
 
+Use [`Segments`](borrowed-iteration.md#walk-packed-rows) to traverse
+a flat sequence as rows of different lengths without copying them.
+
 See [in-flight work and pool reservations](in_flight.md) to keep an owner alive across retries and return unused items after completion.
 
 ## Follow an owned value

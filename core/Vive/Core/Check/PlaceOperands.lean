@@ -4,6 +4,7 @@ import Vive.Core.Aliases
 import Vive.Core.SourceScope
 import Vive.Core.FieldProjection
 import Vive.Core.Check.Operands
+import Vive.Core.TypeBindings
 import Vive.Core.ValueInputs
 import Vive.Source.Call
 
@@ -42,6 +43,7 @@ structure Builder where
   slots : Array Slot
   plan : Plan := {}
   before : Array Line := #[]
+  viewInputs : Bool := false
 
 def Builder.index (b : Builder) (name : String) : Result Nat :=
   (b.slots.findIdx? (·.name == name)).elim (.error s!"unknown slot '{name}'") .ok
@@ -88,7 +90,7 @@ private def readsSequence (site : Line) (token : String) (formal : Option Slot) 
   else (ty matches .array .. | .buf _) && match formal with
     | some f => f.live && (f.ty matches .bytes | .view false _ | .slice _)
     | none => match site.words with
-      | op :: _ :: source :: _ => source == token && (op == "slice.open" || op == "array.get")
+      | op :: _ :: source :: _ => source == token && (op == "slice.open" || op == "view.open" || op == "array.get")
       | _ => false
 
 def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
@@ -139,7 +141,7 @@ def relevant (d : Proc) (line : Line) : Bool := match line.words with
       FieldProjection.recordReceiver d root
   | [] => false
 
-def operation (records : List Record) (d : Proc) (line : Line) (b : Builder) : Result (Builder × Line) := do
+def resolvePlaces (records : List Record) (d : Proc) (line : Line) (b : Builder) : Result (Builder × Line) := do
   unless relevant d line do return (b,line)
   if let [op,dst,arg] := line.words then
     if ["ref.local","set","dup"].contains op && !FieldProjection.candidate dst then
@@ -158,6 +160,29 @@ def operation (records : List Record) (d : Proc) (line : Line) (b : Builder) : R
     let (state,n) ← actual records d line state tok none snapshot
     return (state,n :: names)
   return (b,{line with content := cmd :: names.reverse})
+
+/-- A typed range on resident elements first borrows the same whole
+    descriptor as an unprojected call. Its checked open counts elements. -/
+def lendsRange (src dst : Ty) : Bool :=
+  if let .view _ t := dst then src.sliceElement? == some t else false
+
+def Builder.lend (b : Builder) (line : Line) (src : String) (ty : Ty) (elements : Bool) : Builder :=
+  let j := b.slots.size
+  let name := if elements then s!"element loan {j}" else s!"octet loan {j}"
+  let op := if elements then "lend elements" else "lend octets"
+  let slot : Slot := {name, ty, location := some line.location}
+  let loan : Line := {location := line.location, content := [op,name,src]}
+  {b with viewInputs := true, slots := b.slots.push slot, before := b.before.push loan}
+
+def operation (records : List Record) (d : Proc) (site : Line) (initial : Builder) : Result (Builder × Line) := do
+  let (b,line) ← resolvePlaces records d site initial
+  let "view.open" :: dst :: root :: args := line.words | return (b,line)
+  let src ← b.index root
+  if b.slots[src]!.ty.isWindow then return (b,line)
+  let ty := b.slots[← b.index dst]!.ty
+  unless lendsRange b.slots[src]!.ty ty do return (b,line)
+  let b := b.lend line root ty true
+  return (b,{line with content := ["view.open",dst,b.slots.back!.name] ++ args})
 
 structure Expansion where
   decl : Proc

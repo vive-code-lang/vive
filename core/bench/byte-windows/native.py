@@ -51,7 +51,7 @@ def main():
               for views in ('dst[0,2] dst[1,1]', 'dst[a,2] dst[3,2]', 'dst dst[3,2]', 'dst[3,2] dst', 'dst[0,n] dst',
                             'dst[18446744073709551615,2] dst[18446744073709551614,2]')),
             (source.replace('proc measure in src:bytes dst:mutbytes', 'proc measure in src:bytes dst:bytes'), 'mutbytes'),
-            (source.replace('dst[start,width]', 'start[start,width]'), 'cannot supply a byte or slice window'),
+            (source.replace('dst[start,width]', 'start[start,width]'), 'cannot supply a window'),
             (source.replace('dst[start,width]', 'dst[start]'), 'view[offset,count]'),
             (source.replace('call reassign dst[start,width]', 'locals absent:word\n  call reassign dst[absent,width]'),
              "'absent' is not definitely live"),

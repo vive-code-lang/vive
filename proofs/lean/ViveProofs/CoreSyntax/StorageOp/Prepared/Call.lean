@@ -67,6 +67,7 @@ theorem call (fields : FieldsNamed p.records) (start : Allocated b)
         first
         | exact prior
         | exact upgraded prior _
+        | apply Inventory.push (Inventory.push prior (loan true _)); right; reserved_word "slice"
         | apply Inventory.push prior
           first
           | exact loan _ _

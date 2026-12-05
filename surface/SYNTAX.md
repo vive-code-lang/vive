@@ -406,9 +406,10 @@ For a read-only call, pass the field directly. In the
 byte view from a shared record. The provider receives each field's address
 and element count. A generic Vive reader uses the same storage.
 
-A whole `slice<T>` can supply a shared `view<T>` input when `T` is a
-scalar that admits every bit pattern. To lend a subrange, open it with
-`slice.open` first, as in [`read_pair`](../core/tests/integration/object_views/access.vive).
+Use `part := row[first, count]` to name a shared window, or pass
+`scan(row[first, count])?` directly. The second bound is a length.
+A `slice<T>` can also supply a shared `view<T>` input when `T` is a
+scalar that admits every bit pattern.
 Native calls reuse the backing storage. The loan ends on success or
 refusal and cannot grant write access or back a returned view.
 Use [`EmptySlice`](../core/std/coverage/SLICE.md#start-with-an-empty-slice)
@@ -416,8 +417,15 @@ if a loop can reach its first iteration before it has a row to read.
 
 A `buffer<T>` lends its initialized elements to a `view<T>` parameter.
 Pass `edit items` to an `edit rows:mutview<T>` parameter for writes.
-`T` can be a `repr C` record with unrestricted fields. To select a
-subrange in that worker, use `view.open window rows first count ?`.
+`T` can be a `repr C` record with unrestricted fields. To lend only
+part of the buffer, write `stamp(edit items[first, count])?`. To edit
+it here, write `part := edit items[first, count]`.
+An invalid range fails before the worker runs. An empty window at the
+end is valid. [Worked example](../core/tests/integration/packages/record-client.vive)
+
+For rows packed together in one sequence, use
+[`Segments`](../core/std/borrowed-iteration.md#walk-packed-rows)
+to keep the offset and bound each row for you.
 
 A [worker taking two views](../core/tests/integration/objects/packets.vive)
 can use two fields of one resident or one resident from each of two stores.

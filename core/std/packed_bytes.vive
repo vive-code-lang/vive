@@ -66,8 +66,7 @@ fn packed_get edit key, index -> byte
 # A partial final word contributes only its leading initialized bytes.
 signature packed_prefix_signature edit key edit out:mutbytes offset size
 private fn write_packed_prefix: packed_prefix_signature
-  let dest:mutbytes
-  bytes.window dest out offset size ?
+  dest := edit out[offset,size]
   data = &key.data
   full = size >> 3
   pos = i = 0

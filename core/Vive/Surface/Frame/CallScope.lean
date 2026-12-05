@@ -108,6 +108,25 @@ def comparableSequence? (s : Callables) (ty : String) : Option Core.Ty := do
     | .slice _ | .array .. | .ref (.array ..) => return t.referent
     | _ => none
 
+/-- The parent determines the element and unit of the bounds. A fresh
+    window is shared. Core checks any explicitly requested edit. -/
+def window? (s : Callables) (parent : String) (edit : Bool) (dest : Option String := none) :
+    Option (String × String) := do
+  let target := dest.bind s.storageType?
+  guard (!edit || target.all Core.Ty.isExclusiveView)
+  let writable := edit || target.any Core.Ty.isExclusiveView
+  let view := fun elem => ("view.open",(Core.Ty.view writable elem).spelling)
+  match ← s.storageType? parent with
+  | .bytes | .mutbytes => return ("bytes.window", if writable then "mutbytes" else "bytes")
+  | .view _ elem => return view elem
+  | .owner | .ref .owner | .span =>
+    guard (!writable)
+    return ("span.open","span")
+  | t =>
+    let elem ← t.sliceElement?
+    if edit || target.any Core.Ty.isTypedView then return view elem
+    return ("slice.open",(Core.Ty.slice elem).spelling)
+
 /-- Keep these arguments as places. Core checks the layout and access mode. -/
 def viewStorage (s : Callables) (ty : String) : Bool :=
   (s.storageType? ty).any fun t => t.referent matches .named .. | .array .. | .buf _

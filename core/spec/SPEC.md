@@ -640,9 +640,16 @@ checks whether the selected object can be exposed as bytes.
 A whole `slice<T>` can supply a live `view<T>` input for the same
 unrestricted scalar `T`. The view begins at the slice's first element
 and keeps its element count. It cannot confer write access or anchor
-a result on either exit. To lend fewer elements, open a narrower slice
-first. The reverse conversion would give a typed reference into
+a result on either exit. The reverse conversion would give a typed reference into
 byte-backed storage and is unavailable.
+
+For a live `view<T>` or `mutview<T>` formal, `data[first,count]`
+borrows that many elements starting at `first`. The parent is a
+typed view or storage that can lend its elements at the requested
+access mode and type. Raw bytes still require an explicit `view.open`
+to interpret their layout. An invalid range takes the call's refusal
+edge before entry. The temporary view cannot anchor a result.
+[Typed windows](../tests/integration/packages/record-client.vive)
 
 For a live `slice<T>` formal, `data[first,count]` opens a temporary
 `slice.open` loan from any parent accepted by that operation. Both
@@ -1008,7 +1015,7 @@ A generic type parameter in an object field, typed view or scoped callback argum
 
 For a place `rows` of type `view<T>` or `mutview<T>`, `read.place width rows stride` sets the word `width` to the size of one object of type `T` in bytes, including padding. Core resolves the size after type substitution. The size must fit a word. This operation reads no storage and also works on a vacant place.
 
-In `view.open child parent start count ?` the parent determines the unit of `start`. For `bytes` or `mutbytes`, the start is a byte offset. For `view<T>` or `mutview<T>`, the start and count are in elements of `T`, and the child uses that exact element type. A mutable child requires a mutable parent. A read-only child may use either parent. An empty range can start at the end. `slice.open` also accepts a `slice<T>` parent and uses its element positions. [Subrange example](../tests/integration/object_views/README.md)
+In `view.open child parent start count ?` the parent determines the unit of `start`. For `bytes` or `mutbytes`, the start is a byte offset. For `view<T>` or `mutview<T>`, the start and count are in elements of `T`, and the child uses that exact element type. A buffer, inline array or scalar slice may also supply the same element loan it would supply to a typed call. A mutable child requires an exclusive parent. A read-only child may use either parent. An empty range can start at the end. `slice.open` also accepts a `slice<T>` parent and uses its element positions. [Subrange example](../tests/integration/object_views/README.md)
 
 A checked storage procedure can export live words and shared byte views to Rust. It can return named word results and use internal floating locals without exposing floating formals. The host keeps ownership of the bytes for the call. [Borrowed field example](examples/borrowed-fields.vive)
 

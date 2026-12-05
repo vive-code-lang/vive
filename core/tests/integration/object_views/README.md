@@ -34,8 +34,8 @@ Use `slice.open` for a `slice<T>` parent. Its child also inherits the parent’s
 An invalid range leaves the destination unchanged.
 
 ```vive
-slice.open input source first count ?
-view.open output rows dest count ?
+input := source[first,count]
+output := edit rows[dest,count]
 for i in 0..count
   output[i] = input[i]
 ```

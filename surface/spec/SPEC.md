@@ -2450,20 +2450,32 @@ the parent in the same call, first take a snapshot with
 `saved = rows[i].samples` and lend `saved`.
 [Examples](../../core/tests/integration/object_providers/provider.vive)
 
+In an indented logical procedure, `part := data[first,count]` binds a
+shared region in place. The parent determines its type. Byte views yield
+`bytes`, owners and spans yield `span`, typed views yield `view<T>` and
+parents accepted by `slice.open` yield `slice<T>`. Use
+`part := edit data[first,count]` or an explicit `mutbytes` or
+`mutview<T>` destination for exclusive access.
+`view<T>` and `mutview<T>` can borrow the same initialized elements
+as a typed call. An annotation cannot change the units or reinterpret
+a byte view. The parent and bounds are evaluated once in source order.
+An invalid range propagates failure through the procedure's cleanup.
+[Named windows](../../core/tests/integration/packages/record-client.vive)
+
 For a directly held `buffer<T>`, pass `items` to a `view<T>` input
 or `edit items` to an `edit rows:mutview<T>` input. The call borrows
 the initialized elements. Every scalar leaf of `T` must admit all bit
 patterns. Nested arrays and ordinary `repr C` products can include
-padding. To operate on a subrange, open `view.open window rows first
-count ?` in the worker and pass `edit window` to the next call.
-Bounds count elements. The loan cannot escape, and writes completed
+padding. Pass `edit items[first,count]` to lend only that range.
+Core checks the range before the call. A typed view and an inline
+array can lend a range in the same way. Bounds count elements.
+The temporary loan cannot escape, and writes completed
 before an ordinary refusal remain visible.
 [Edit a range of records](../../core/tests/integration/objects/storage.vive)
 
 A reader that takes `view<T>` can also accept a whole `slice<T>` when
 the scalar `T` admits every bit pattern. The call infers `T` from the
-slice and lends its current range. Open a narrower slice first if
-needed. The temporary view cannot supply `mutview<T>` or anchor a
+slice and lends its current range or the named subrange. The temporary view cannot supply `mutview<T>` or anchor a
 result on either exit.
 [Read a slice through a generic view](../../core/tests/integration/object_views/access.vive)
 

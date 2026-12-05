@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Visit consecutive intervals. Read each count once before the body, which
+# may write back a new count or continue to the next segment.
+fragment Segments(i, items, source, counts)
+  vv_{items}_start = 0
+  for i, vv_length in counts
+    vv_size := word(vv_length)
+    items := source[vv_{items}_start, vv_size]
+    vv_{items}_start += vv_size

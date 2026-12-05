@@ -18,7 +18,7 @@ structure Straight (ws : List String) : Prop where
 def Input (c : Vive.Source.Instruction) := c = .text c.words ∧ Straight (statement c.words).2
 
 private theorem Straight.on (h : Straight ln.words) : Direct ln :=
-  ⟨h.direct.early,h.direct.indexed,h.direct.parallel,h.direct.matching,h.direct.paths,h.direct.literals⟩
+  ⟨h.direct.early,h.direct.indexed,h.direct.parallel,h.direct.matching,h.direct.view,h.direct.paths,h.direct.literals⟩
 
 def Output (xs : Array Line) := ∀ ln ∈ xs, Straight ln.words
 

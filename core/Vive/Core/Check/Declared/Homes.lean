@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Elaboration.Place
 import Vive.Core.Check.Declared.Representation
 import Vive.Core.Check.Declared.HomeProducts
 
@@ -195,9 +196,9 @@ private theorem bindNames {cmd : String} {args : List (String × Nat)} {state : 
     exact (actual added).trans (ih rest)
 
 set_option maxHeartbeats 800000 in
-theorem operation (ok : PlaceOperands.operation rs d line b = .ok (out,k)) :
+private theorem resolvePlaces (ok : PlaceOperands.resolvePlaces rs d line b = .ok (out,k)) :
     Appends rs d.origin (frame b.slots) (frame out.slots) b.plan out.plan := by
-  unfold PlaceOperands.operation at ok
+  unfold PlaceOperands.resolvePlaces at ok
   repeat' first
     | (cases Except.ok.inj ok
        first
@@ -208,6 +209,14 @@ theorem operation (ok : PlaceOperands.operation rs d line b = .ok (out,k)) :
     | simp only [pure_bind] at ok
     | split at ok
     | contradiction
+
+theorem operation (ok : PlaceOperands.operation rs d line b = .ok (out,k)) :
+    Appends rs d.origin (frame b.slots) (frame out.slots) b.plan out.plan := by
+  obtain ⟨_,_,placed,opened⟩ := PlaceOperands.operation_cases ok
+  have prior := resolvePlaces placed
+  cases opened
+  · exact prior
+  · exact prior.trans (.push _ _ rfl)
 
 open Elaboration
 

@@ -121,6 +121,7 @@ theorem call (hit : prepareCall p scope methods d visible b site pc inv names = 
         first
         | exact prior
         | exact prior.push _ rfl
+        | split <;> first | exact prior.push _ rfl | exact (prior.push _ rfl).push _ rfl
         | exact prior.upgrade _
         | exact (prior.push _ rfl).record _ (prior.indices _ _ prior.size)
       | obtain ⟨_,_,ok⟩ := bind_ok ok

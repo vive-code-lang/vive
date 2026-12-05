@@ -17,6 +17,31 @@ The first command checks the entry and both exits. The second prints `{"status":
 2. `btree_set_range_try_clone` makes a second position over `root`. The original reads 4 from the front. Its clone reads 5 from the back. The positions advance independently.
 3. The program drops both positions, then reads the two resident references to compute `4 × 10 + 5`. It releases the references before dropping `root` and then the tree. The refusal labels release the objects live at the failing step.
 
+## Walk packed rows
+
+Select `std = { modules = ["segments"] }` under `[dependencies]`.
+Use [`Segments`](segments.vive) when one sequence holds the elements
+and another holds a length for each row.
+
+```vive
+fn peak_sum(data:slice<word>, sizes:slice<u32>) -> total
+  sum := 0
+  expand Segments(i, row, data, sizes)
+    if row.len == 0 continue
+    high := row[0]
+    for item in row
+      high = max(high, item)
+    sum += high
+  return sum
+```
+
+For lengths `[2, 0, 3]`, the shared rows start at 0, 2 and 2.
+The empty row reaches the body too. The loop advances the offset
+before the body, so `continue` or changing the current length does
+not shift the next row. If a length exceeds the remaining input,
+opening that row fails. Unused trailing elements are allowed.
+[Run the example with editable lengths](../tests/integration/packages/record-client.vive)
+
 ## Choose a traversal
 
 | Collection | Open with | What each step reads |

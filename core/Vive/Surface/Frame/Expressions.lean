@@ -582,6 +582,10 @@ partial def bindingType (e : Expr) : Compile String := do
   if let some ty ← hostType? e then return ty
   match e with
   | .propagate _ v => return ← bindingType v
+  | .window parent site .. | .unary { text := "edit", .. } (.window parent site ..) =>
+    let some (_,ty) := (← get).calls.window? (← bindingType parent) (e matches .unary ..)
+      | problem (site.token "[") "expected a contiguous sequence"
+    return ty
   | .name n =>
     if n.isDecimal then return "f64"
     return (← placeType n.text).getD "word"
@@ -871,8 +875,8 @@ private def holdBefore (e : Expr) (src : String) (next : Expr) : Compile String 
 
 /-- Preserve shared bounds for adjacent windows until an expression may
     change their values. Core later checks the windows together. -/
-private def windowActual (eval : Expr → Compile String) (root : String) (first count : Expr)
-    (later : Bool) (saved : Std.HashMap String String) : Compile (String × Std.HashMap String String) := do
+private def windowBounds (eval : Expr → Compile String) (first count : Expr)
+    (later : Bool) (saved : Std.HashMap String String) : Compile (String × String × Std.HashMap String String) := do
   let mut saved := saved
   let mut bounds := #[]
   for (e,keep) in [(first,later || mayEdit count),(count,later)] do
@@ -889,7 +893,12 @@ private def windowActual (eval : Expr → Compile String) (root : String) (first
         saved := saved.insert src bound
     else bound ← Observe.read src (pure src)
     bounds := bounds.push bound
-  return (root ++ "[" ++ bounds[0]! ++ "," ++ bounds[1]! ++ "]",saved)
+  return (bounds[0]!,bounds[1]!,saved)
+
+private def windowActual (eval : Expr → Compile String) (root : String) (first count : Expr)
+    (later : Bool) (saved : Std.HashMap String String) : Compile (String × Std.HashMap String String) := do
+  let (a,n,next) ← windowBounds eval first count later saved
+  return (root ++ "[" ++ a ++ "," ++ n ++ "]",next)
 
 private def sharedSequence? (e : Expr) (formal : String) (index : Expr → Compile String) : Compile (Option String) := do
   unless (e matches .field .. | .index ..) &&
@@ -1008,6 +1017,19 @@ mutual
     match e with
     | .matchValue t .. => problem t "scalar match values require ordinary Source expressions"
     | .propagate _ arg => value arg dest expected
+    | .window parent site first count | .unary { text := "edit", .. } (.window parent site first count) =>
+      let token := site.token "["
+      unless (← get).cursor.logicalFrame do problem token "expected a window with offset and count"
+      let target ← dest.elim (pure none) placeType
+      let some (op,ty) := (← get).calls.window? (← bindingType parent) (e matches .unary ..) target
+        | problem token "expected a contiguous sequence and compatible window access"
+      let src ← if let some path ← sharedSequence? parent ty wordInput then pure path else do
+        let place ← resolvePlace token parent
+        pure (".".intercalate (place.root :: place.fields))
+      let (a,n,_) ← Observe.group (windowBounds wordInput first count false {})
+      let dst ← dest.elim (freshSlot ty) pure
+      emit site [op,dst,src,a,n,"?"]
+      return dst
     | .literal s n =>
       if n > wordMax then problem (s.token "") "integer does not fit in a word"
       assignSlot s dest (toString n)

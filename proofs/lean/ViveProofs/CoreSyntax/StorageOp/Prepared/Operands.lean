@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Elaboration.Place
 import ViveProofs.CoreSyntax.StorageOp.Prepared.Fields
 import Vive.Core.Check.Elaboration
 
@@ -42,9 +43,9 @@ private theorem bindNames {cmd : String} {args : List (String × Nat)} {state : 
     exact ih (actual env start added) rest
 
 set_option maxHeartbeats 800000 in
-theorem operation (env : FieldsNamed rs) (start : Frame b) (ok : PlaceOperands.operation rs d line b = .ok (out,k)) :
+private theorem resolvePlaces (env : FieldsNamed rs) (start : Frame b) (ok : PlaceOperands.resolvePlaces rs d line b = .ok (out,k)) :
     Frame out := by
-  unfold PlaceOperands.operation at ok
+  unfold PlaceOperands.resolvePlaces at ok
   repeat' first
     | (cases Except.ok.inj ok
        first
@@ -55,5 +56,13 @@ theorem operation (env : FieldsNamed rs) (start : Frame b) (ok : PlaceOperands.o
     | simp only [pure_bind] at ok
     | split at ok
     | contradiction
+
+theorem operation (env : FieldsNamed rs) (start : Frame b) (ok : PlaceOperands.operation rs d line b = .ok (out,k)) :
+    Frame out := by
+  obtain ⟨_,_,placed,opened⟩ := PlaceOperands.operation_cases ok
+  have prior := resolvePlaces env start placed
+  cases opened
+  · exact prior
+  · apply Inventory.push prior; right; reserved_word "element"
 
 end ViveProofs.CoreSyntax.StorageOp.Prepared

@@ -179,8 +179,8 @@ private fn set_sample(rows:mutview<FrameRow>, i:word) -> sample:i16
   return before.samples[1]
 
 fn copy_frames(rows:mutview<FrameRow>, source:slice<FrameRow>, dest first count:word)
-  slice.open input source first count ?
-  view.open output rows dest count ?
+  input := source[first,count]
+  output := edit rows[dest,count]
   for i in 0..count
     output[i] = input[i]
 

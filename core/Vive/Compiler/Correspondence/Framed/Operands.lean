@@ -48,6 +48,10 @@ def decimals : Expr → Bool
 
 def typeFor : Expr → Read String
   | .propagate _ e => typeFor e
+  | e@(.window x ..) | e@(.unary { text := "edit", .. } (.window x ..)) => do
+    let some (_,ty) := (← read).calls.window? (← typeFor x) (e matches .unary ..)
+      | throw "expected a contiguous sequence"
+    return ty
   | .unary op arg => do
     if op.text == "&" then return ← borrowType arg
     if op.text == "move" then

@@ -21,14 +21,19 @@ private theorem loanRow (elements : Bool) :
     (if elements then "lend elements" else "lend octets") ∈ introduced := by
   cases elements <;> decide
 
+private theorem rangeRow (typed : Bool) :
+    (if typed then "view.open" else "slice.open") ∈ introduced := by
+  cases typed <;> decide
+
 local macro "complete " parent:term : tactic => `(tactic|
-  simp only [Yields,Ready,Builder.addLine,All.empty,All.push,All.append] <;>
+  simp only [Yields,Ready,Builder.addLine,PlaceOperands.Builder.lend,All.empty,All.push,All.append] <;>
     repeat' first
       | assumption
       | exact True.intro
       | apply And.intro
       | apply CallsOnly.insert
-      | exact $parent _ rfl (by first | exact loanRow _ | simp [introduced,Line.words,Vive.Source.Instruction.words]))
+      | exact $parent _ rfl (by first | exact loanRow _ | exact rangeRow _ | simp [introduced,Line.words,Vive.Source.Instruction.words])
+      | split <;> try simp only [All.push,if_true])
 
 theorem callRows (parent : Accepts holds site.location) (intro_ : Accepts holds d.location) (ready : Ready d b holds)
     (hit : prepareCall p scope methods d visible b site pc inv names = .ok out) : Ready d out holds := by
