@@ -6927,3 +6927,5 @@ Interface review at `f91f2f558bf7bf7ee070b8c8f013980797324bc5`: Reviewed signed 
 Interface review at `adc12111b5eee9268b965853cc9e2e1d9ed0aece`: Reviewed source admission and per-checkout snapshots of package plans. Neither the language rules nor the generated ABI changes.
 
 Interface review at `ecf73eec7d8e12ce5875f0aef3ddfa5ea9b16f6b`: Reviewed field bindings, ordinary vacancy and refusal cleanup, the independent reader, and source and archive clients of shared templates.
+
+Interface review at `1dc4d34be84bc60d2c6091e9437a5c499ced853a`: Reviewed bound frame dispatch, handle checks and fault retirement, and the proof that sparse replanning preserves worker bindings. Public declarations and the archive ABI are unchanged.
