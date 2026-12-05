@@ -1,4 +1,5 @@
 import Vive.Core.Native.TypeLabel
+import Vive.Core.Foreign.Parameters
 import Vive.Analysis.Postorder
 import Vive.Core.Requirements.Structural
 import Vive.HostView.ABI
@@ -101,9 +102,10 @@ theorem reachableTypes_congr {p q : Checked} (same : p.records = q.records) : re
 def exposedSlotTypes (p : Checked) (roots : List Ty) : Result (List Ty) := do
   return (← reachableTypes p roots).filterMap fun | .slots elem => some elem | _ => none
 
-/-- A descriptor has a fixed C type. Inline fields and typed
-    references require the child's definition to precede the parent. -/
+/-- A pointer to a tagged interface needs only its forward declaration.
+    Inline fields and references to other types need the child's definition. -/
 def declarationDependencies (p : Checked) (t : Ty) : Result (List Ty) :=
+  if Foreign.sharedInterface p.records t then .ok [] else
   match t with
   | .array .. | .named .. | .ref _ => typeDependencies p t
   | _ => .ok []

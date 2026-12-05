@@ -52,13 +52,29 @@ theorem object_in (embed : Inline.Embeds rs target) (layout : Inline.Sized rs t)
         · contradiction
     | _ => exact valid
 
+private theorem interface_in (embed : Inline.Embeds rs target)
+    (has : Foreign.isInterface rs t) : Foreign.isInterface target t := by
+  cases t <;> try contradiction
+  rename_i name args
+  unfold Foreign.isInterface at *
+  cases found : rs.find? (·.name == name) with
+  | none => simp [found] at has
+  | some r =>
+    obtain ⟨mem,label⟩ := findDecl?_member (show findDecl? rs Record.name name = some r by rwa [findDecl?_eq])
+    obtain ⟨_,present,same⟩ := embed _ mem
+    rw [findDecl?_eq,label] at present
+    simpa [found,present,←same.vtable] using has
+
 theorem Methods.embedded (layout : Inline.Layouts rs) (embed : Inline.Embeds rs target)
     (h : Methods rs r) : Methods target r := by
   intro m seen s slot
-  rcases h m seen s slot with store | bytes | obj
+  rcases h m seen s slot with store | bytes | shared | obj
   · exact .inl store
   · exact .inr (.inl bytes)
-  right; right
+  · right; right; left
+    cases e : s.1 <;> simp only [e,Foreign.sharedInterface,Bool.false_eq_true] at shared
+    all_goals exact interface_in embed shared
+  right; right; right
   cases e : ObjectShape.ofType rs (referent s.1)
   · simp [Object,e,Except.isOk,Except.toBool] at obj
   unfold Object

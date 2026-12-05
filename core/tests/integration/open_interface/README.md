@@ -137,7 +137,7 @@ dynamic Reader = Values
 | `ref<buffer<T>>@self` | `const vv_buffer_state **handle` |
 
 For the first two rows, use the generated C name of an unrestricted
-object type. Use `slice<u8>` for UTF-8 bytes. The sample [plugin](plugin.vive)
+object or an open interface. Use `slice<u8>` for UTF-8 bytes. The sample [plugin](plugin.vive)
 lends a scalar and an array together. The [C client](host.c) checks their
 addresses against the original fields. Read [the queue example](../packages/queue/lib.vive)
 for a handle loan that spans a second callback.
@@ -148,7 +148,7 @@ until the caller finishes with the last derived loan. This includes
 every referenced row of a byte table. Reentrant calls must not release
 or mutate any of that storage. The checker tracks the receiver inside
 Vive. It cannot verify what native code does behind the state pointer.
-To retain a slice past the borrow, [copy it into a vector](../../../std/owned-vector.md#copy-a-typed-slice).
+To retain copyable elements past the borrow, [copy them into a vector](../../../std/owned-vector.md#copy-a-typed-slice).
 
 A store or buffer loan returns the address of the original handle in
 the same linked package. A faulted, null or wrongly bound handle
@@ -156,6 +156,51 @@ refuses the call without publishing results. Keep mutable arguments
 disjoint from this storage. `export-vtable` can adapt Vive methods
 returning ordinary references and slices. Use a host table for opaque
 handles and byte tables.
+
+## Call a list of workers
+
+The [queue example](../packages/queue/lib.vive) runs any number of
+workers in order. Each worker can have its own implementation.
+
+```vive
+interface Work
+  fn run(self:ref<Self>)
+dynamic Action = Work
+
+fn run_actions(jobs:slice<Action>)
+  for i in 0..jobs.len
+    job = &jobs[i]
+    job.run()?
+```
+
+In C++20 with `VIVE_CPP_SPANS`, borrow a named callable for an
+interface with one method. A [bound Vive call](../../../design/packages.md#bind-stable-storage-once)
+works just like a lambda. Its remaining arguments must match the C
+method signature exactly. The call operator must be `const noexcept`
+and return `bool`.
+
+```cpp
+namespace v = vive::borrowed;
+const vv_obj_Action jobs[] = {
+    v::callback<vv_obj_Action>(copy),
+    v::callback<vv_obj_Action>(increment)
+};
+bool ok = v::vive_run_actions(jobs);
+```
+
+The [client](../packages/queue/client.cc) binds `copy` to a source and
+destination. `increment` edits the resulting byte. If `copy` refuses,
+`run_actions` returns immediately and skips `increment`. The table
+needs no allocation and neither callable moves. Keep both callables
+and their captures alive at the same addresses for the whole call.
+
+A method can also lend another receiver or a list of them. In the
+same example, `root.child(id)?` returns a `ref<Self>@self`. Calling
+`group.actions()?` then lends a `slice<Action>@self` to the loop.
+Each loan ends by the time its parent loan ends. Descriptors, tables
+and contexts must remain valid during reentry. Declare any edits to
+Vive's live places as method arguments. A capture must never bypass a
+loan, even if it happens to contain the same address.
 
 ## Reenter a package with a store
 

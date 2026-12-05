@@ -2,6 +2,16 @@ import Vive.Core.IR.Declarations
 
 namespace Vive.Core.Foreign
 
+/-- A table and its context travel together through a shared loan. Neither
+    pointer has a representation in an ordinary C product or a byte view. -/
+def isInterface (records : List Record) : Ty → Bool
+  | .named n _ => (records.find? (·.name == n)).any fun r => !r.vtable.isEmpty
+  | _ => false
+
+def sharedInterface (records : List Record) : Ty → Bool
+  | .ref t | .slice t => isInterface records t
+  | _ => false
+
 /-- Assembly receives a checked pointer and element count for these operands. -/
 def assemblyView (ty : Ty) := ty.isByteView || ty == .slice .bytes
 

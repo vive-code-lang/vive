@@ -86,7 +86,7 @@ private def methodList (name : String) (methods : List (String × MethodSlots)) 
   let entries := methods.map fun (member, _) => s!"{visit}({host}, {member})"
   s!"#define VV_METHODS_{name}({visit}, {host}) " ++ String.intercalate ", " entries
 
-def interfaceDeclaration (name : String) (methods : List (String × MethodSlots))
+def interfaceDeclaration (records : List Record) (name : String) (methods : List (String × MethodSlots))
     (header : Bool) : String :=
   let table := name ++ "_vtable"
   let fields := methods.map fun (member,slots) =>
@@ -97,10 +97,13 @@ def interfaceDeclaration (name : String) (methods : List (String × MethodSlots)
   let forward := (methods.flatMap fun (_, slots) => slots.filterMap fun slot =>
     if slot.1 matches .slots _ then some "struct vv_slot_loan;"
     else if slot.1 == .slice .bytes then some "struct vv_bytes;"
+    else if Foreign.sharedInterface records slot.1 then
+      let elem := match slot.1 with | .ref t | .slice t => t | t => t
+      some s!"typedef struct {objectName elem} {objectName elem};"
     else (Foreign.receiverStore? slot).map fun t => "struct " ++ HostABI.stateCarrier t ++ ";").eraseDups
   String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_] ++
     forward ++ ["typedef struct {"] ++ fields ++
-    ["} " ++ table ++ ";", "typedef struct {", "  const void *state;", "  const " ++ table ++ " *vtable;",
+    ["} " ++ table ++ ";", "typedef struct " ++ name ++ " {", "  const void *state;", "  const " ++ table ++ " *vtable;",
      "} " ++ name ++ ";", "#endif"] ++
     (if header then [methodList name methods] else [])
 

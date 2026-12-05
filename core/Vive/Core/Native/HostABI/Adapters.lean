@@ -138,8 +138,8 @@ private def watched (b : BoundFrame) : List String :=
     "}" ]
 
 def header (b : BoundFrame) :=
-  let method := fun (name symbol : String) (params : List Parameter) =>
-    "    bool " ++ name ++ "(" ++ String.intercalate ", " (params.flatMap Parameter.c) ++ ") noexcept {\n" ++
+  let method := fun (name symbol : String) (params : List Parameter) (qualifier : String) =>
+    "    bool " ++ name ++ "(" ++ String.intercalate ", " (params.flatMap Parameter.c) ++ ")" ++ qualifier ++ " noexcept {\n" ++
     "        return detail::" ++ symbol ++ "(" ++ String.intercalate ", " ("&frame_" :: params.flatMap Parameter.raw) ++ ");\n    }"
   let ranges := borrowed b.symbol "bool" b.fixed false (.bound .whole) b.watched
   String.intercalate "\n" [
@@ -153,8 +153,8 @@ def header (b : BoundFrame) :=
     "    friend struct detail::bound_access;",
     "    detail::" ++ b.tag ++ " frame_{};",
     "public:", "    void reset() noexcept { frame_.owner = 0; }",
-    method "bind" ("vv_bind_" ++ b.symbol) b.fixed,
-    method "operator()" ("vv_run_" ++ b.symbol) b.values,
+    method "bind" ("vv_bind_" ++ b.symbol) b.fixed "",
+    method "operator()" ("vv_run_" ++ b.symbol) b.values " const",
     "};", "} }", "#endif", ranges]
 
 end BoundFrame

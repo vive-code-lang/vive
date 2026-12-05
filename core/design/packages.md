@@ -1194,6 +1194,13 @@ address. Give each concurrent invocation its own frame and exclusive
 access to its writable storage. If the ranges change often, use
 `call_site` for flat inputs or the ordinary entry.
 
+To let Vive select and invoke a set of these frames, expose a
+[single-method interface](../tests/integration/open_interface/README.md#call-a-list-of-workers)
+and borrow each bound call with `vive::borrowed::callback<Interface>`.
+The method takes the remaining by-value arguments. A bound address
+must stay disjoint from any live Vive loan that would conflict with its
+use. Pass such an edit explicitly to a host method instead.
+
 For `slice<bytes>`, binding checks the entire descriptor table,
 including rows the worker might skip. Keep the table, every descriptor
 and the storage it describes valid until reset. You can edit the bytes

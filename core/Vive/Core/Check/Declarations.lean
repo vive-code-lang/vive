@@ -208,6 +208,7 @@ def Check.methodSlot (p : Program) (records : List Record) (member : String) (ty
   if ty.isTypedView && mode != .edit then throw s!"'{member}': an open mutable view requires edit"
   unless ty.isByteView do
     validTy p [] false obj
+    if Foreign.sharedInterface records ty then return ()
     let shape ← ObjectShape.ofType records obj
     if loan && !shape.plain then throw s!"'{member}': an open loan result requires unrestricted elements"
     if mode == .edit && !shape.plain then throw s!"'{member}': open edits require unrestricted elements"

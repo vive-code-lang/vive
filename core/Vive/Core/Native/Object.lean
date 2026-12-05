@@ -11,10 +11,6 @@ def rustType : Ty → String
   | .fp .binary32 => "u32" | .boolean => "bool"
   | t => objectName t
 
-private def isInterface (p : Checked) : Ty → Bool
-  | .named n _ => (p.records.find? (·.name == n)).any fun r => !r.vtable.isEmpty
-  | _ => false
-
 private def rustInterface (t : Ty) (methods : List (String × MethodSlots)) : String :=
   let name := objectName t
   let table := name ++ "_vtable"
@@ -80,11 +76,11 @@ def address? (s : Slot) : Option (Ty × Bool) :=
 
 def inputChecks (p : Checked) (s : Slot) (i : Nat) (failure : String) : Result (List String) := do
   unless s.live do return []
+  if Foreign.sharedInterface p.records s.ty then return []
   let check := fun t x => do
     let shape ← ObjectShape.ofType p.records t
     pure (checks shape x ("return " ++ failure ++ ";"))
   if let some (elem, _) := address? s then
-    if isInterface p elem then return []
     return ← check elem s!"(*x{i})"
   match s.ty with
   | .slice .bytes => return []
@@ -108,7 +104,7 @@ def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat)) :
     | _ => none
   if roots.isEmpty then return ([],[])
   for t in roots do
-    unless isInterface p t do discard <| ObjectShape.ofType p.records t
+    unless Foreign.isInterface p.records t do discard <| ObjectShape.ofType p.records t
   let aggregates ← aggregates p roots
   return (← aggregates.mapM (objectDeclaration p l · true), ← aggregates.mapM (rustDeclaration p))
 

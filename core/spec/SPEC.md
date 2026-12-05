@@ -1898,9 +1898,18 @@ The exact lender must be the receiver, for example
 The host writes a pointer through `const T **` and, for a slice, an
 element count through `size_t *`. It must supply valid storage and
 keep the data immutable for the full borrow, including during other
-calls through the table. The element must be an unrestricted C
-object. A `slice<bytes>` can instead lend a table of `vv_bytes`
-descriptors. The same lifetime applies to the bytes each one names.
+calls through the table. An ordinary C object must admit all bit
+patterns. A `slice<bytes>` can lend a table of `vv_bytes` descriptors.
+The same lifetime applies to the bytes each one names.
+
+A shared `ref<I>` or `slice<I>` can borrow open interface descriptors,
+including the receiver type itself. This applies to host inputs,
+scoped foreign calls and open method results. The callee can invoke
+a method through `&items[i]` without copying the descriptor. The host
+keeps the descriptor, its table and its context valid through the last
+derived loan. A captured address cannot bypass a live Vive loan.
+Pass any edits to such places explicitly. See the [callable list
+example](../../core/tests/integration/open_interface/README.md#call-a-list-of-workers).
 
 A `ref<slots<T>>` or `ref<buffer<T>>` result uses a pointer to the
 original read-only host handle. Its residents must be disposable.

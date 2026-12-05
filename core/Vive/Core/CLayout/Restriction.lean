@@ -96,6 +96,8 @@ private theorem declarations_select (run : ofRoots roots (typeDependencies p) = 
   have vs : Analysis.Postorder.Closed (declarationDependencies p) ts := by
     intro x hx
     unfold declarationDependencies
+    split
+    · exact ⟨[],rfl,by simp⟩
     split <;> first | exact v.closed _ hx | exact ⟨[],rfl,by simp⟩
   obtain ⟨ds,d,sorted⟩ := Analysis.Postorder.admits.mpr ⟨ts,fun _ h => h,vs⟩
   have inside : ds ⊆ ts := by
@@ -111,8 +113,15 @@ private theorem declarations_select (run : ofRoots roots (typeDependencies p) = 
     obtain ⟨_,ok,_⟩ := v.closed _ (inside h)
     rw [ok]
     exact dependencies ok fun n args same => kept _ _ (same ▸ v.required.mp (inside h))
+  have catalog (e : Ty) (mem : e ∈ ts) :
+      Foreign.isInterface (restrict p keep).records e = Foreign.isInterface p.records e := by
+    cases e <;> try rfl
+    simp only [Foreign.isInterface, restrict, find_select (kept _ _ (v.required.mp mem))]
+  have loan : Foreign.sharedInterface (restrict p keep).records t = Foreign.sharedInterface p.records t := by
+    cases t <;> try rfl
+    all_goals exact catalog _ (v.closed.contains (inside h) ⟨_,rfl,List.mem_cons_self⟩)
   unfold declarationDependencies at read ⊢
-  rw [eq]
+  rw [eq, loan]
   exact read
 
 theorem make_select (ok : Resolved p roots) (keep_ : Covers p.records roots keep) :

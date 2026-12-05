@@ -121,6 +121,38 @@ static void check_bytes(Call &copy) {
     assert(read(8) && out == 11 && bytes[8] == 11);
 }
 
+static void check_actions() {
+    namespace v = vive::borrowed;
+    uint8_t src[] = {17}, dst[1]{};
+    vv_obj_Key key{};
+    uint64_t out;
+    vive::bound_call<&vive_copy_byte> copy;
+    const auto increment = [&]() noexcept { ++dst[0]; return true; };
+    const vv_obj_Action jobs[] = {v::callback<vv_obj_Action>(copy), v::callback<vv_obj_Action>(increment)};
+    assert(!v::vive_run_actions(jobs) && dst[0] == 0);
+    assert(v::bind(copy, dst, src, &key, &out));
+    struct Group { std::span<const vv_obj_Action> jobs; const vv_obj_Group *child; };
+    const vv_obj_Group_vtable tree{
+        [](const void *state, uint64_t id, const vv_obj_Group **next) {
+            auto child = static_cast<const Group*>(state)->child;
+            if (id != 0 || !child) return false;
+            *next = child;
+            return true;
+        },
+        [](const void *state, const vv_obj_Action **list, size_t *count) {
+            auto items = static_cast<const Group*>(state)->jobs;
+            *list = items.data();
+            *count = items.size();
+            return true;
+        }};
+    const Group below{jobs, nullptr};
+    const vv_obj_Group leaf{&below, &tree};
+    const Group above{{}, &leaf};
+    const vv_obj_Group root{&above, &tree};
+    assert(!vive_run_group(&root, 1) && dst[0] == 0);
+    assert(vive_run_group(&root, 0) && dst[0] == 18 && out == 17);
+}
+
 static void check_bound_calls() {
     vive::slot_state left, right, notes;
     vive::bound_call<&vive_append_pair> append;
@@ -281,6 +313,7 @@ int main(int argc, char **) {
     check_bytes(vive_copy_byte);
     check_bytes(copy);
     check_bound_calls();
+    check_actions();
     check_image();
     check_visit(vive_visit_queue);
     check_visit(vive::entry<vive_visit_queue>);

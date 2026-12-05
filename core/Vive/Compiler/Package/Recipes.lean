@@ -153,11 +153,10 @@ def headerType (g : Checked) (parameter : Bool) : Ty → Bool
   | .slots _ | .buf _ | .ref (.slots _) | .ref (.buf _) => true
   | .slice .bytes => true
   | .ref t =>
-    plainValue g t || (!parameter && Native.headerValue g.records t true) || Native.HostABI.Snapshot.admits g.records t ||
-      match t with
-      | .named n [] => (g.records.find? (·.name == n)).any (!·.vtable.isEmpty)
-      | _ => false
-  | .slice t | .view _ t => plainValue g t
+    plainValue g t || Foreign.isInterface g.records t ||
+      (!parameter && Native.headerValue g.records t true) || Native.HostABI.Snapshot.admits g.records t
+  | .slice t => plainValue g t || Foreign.isInterface g.records t
+  | .view _ t => plainValue g t
   | t => t.isByteView || (if parameter then plainValue g t else Native.headerValue g.records t) || Native.HostABI.Snapshot.admits g.records t
 
 def checkHeaderSlot (g : Checked) (context : String) (entry : Bool) (arity : Nat)

@@ -31,6 +31,7 @@ def checkedParam (d : Proc) (s : Slot) (records : List Record := []) : Result Pa
     unless d.foreignMode.borrowsBytes do throw "foreign object loans require noescape"
     unless s.live && d.liveOnExit true s && d.liveOnExit false s do
       throw "foreign object loans must remain live on both exits"
+    if sharedInterface records s.ty then return shape
   if editsInput d s then
     unless d.foreignMode.borrowsBytes do throw "foreign edit inputs require noescape"
     unless d.liveOnExit true s && d.liveOnExit false s do

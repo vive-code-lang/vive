@@ -17,7 +17,7 @@ def objectDeclaration (p : Checked) (l : Layout) (t : Ty) (header := false) : Re
     | .array n e => pure (render (.array (l.ctype e) n))
     | .named n args => do
       let some r := p.records.find? (·.name == n) | throw s!"unknown product {n}"
-      if !r.vtable.isEmpty then return interfaceDeclaration name r.vtable header
+      if !r.vtable.isEmpty then return interfaceDeclaration p.records name r.vtable header
       let fields : List C.Objects.Declarations.Field := (r.fieldsAt args).map fun f =>
         ⟨l.ctype f.ty, "field_" ++ Naming.exposed f.name⟩
       pure (render (.record (r.alignment.getD 1) fields))
@@ -171,7 +171,9 @@ def Layout.emit (l : Layout) (p : Checked) (boundary : List Ty := []) : Result S
     match t with
     | .array .. => return some (← objectDeclaration p l t)
     | .named .. => return some (← emitRecord p l t)
-    | .ref e => return some ("typedef const " ++ l.ctype e ++ " *" ++ l.ctype t ++ ";")
+    | .ref e =>
+      let tag := if l.recursiveDrops && Foreign.isInterface p.records e then "struct " else ""
+      return some ("typedef const " ++ tag ++ l.ctype e ++ " *" ++ l.ctype t ++ ";")
     | _ => return none
   let dropTypes := l.dropTypes p
   let prototypes := if l.recursiveDrops then dropTypes.map (fun t => dropSignature l t ++ ";") else []

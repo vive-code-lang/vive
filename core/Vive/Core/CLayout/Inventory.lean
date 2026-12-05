@@ -46,7 +46,10 @@ theorem reachableTypes_exact (ran : reachableTypes p roots = .ok ts) : Inventory
 
 private theorem edge (h : Edge (declarationDependencies p) x y) : Edge (typeDependencies p) x y := by
   unfold Edge declarationDependencies at h
-  split at h <;> first | exact h | simp at h
+  split at h
+  · simp at h
+  next =>
+    split at h <;> first | exact h | simp at h
 
 private theorem internal (h : InlineCycle p roots) : Recursive p roots := by
   obtain ⟨t,reach,loop⟩ := h
@@ -60,6 +63,8 @@ private theorem internal (h : InlineCycle p roots) : Recursive p roots := by
 private theorem Inventory.declarations (s : Inventory p roots ts) : Closed (declarationDependencies p) ts := by
   intro x hx
   unfold declarationDependencies
+  split
+  · exact ⟨[],rfl,by simp⟩
   split <;> first | exact s.closed _ hx | exact ⟨[],rfl,by simp⟩
 
 private theorem Inventory.same (s : Inventory p roots ts) :

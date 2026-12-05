@@ -31,7 +31,7 @@ private theorem shared_store (loan : (Foreign.receiverStore? (ty,mode)).isSome) 
 def ByteRange (t : Ty) := t.isByteView ∨ t = .slice .bytes
 
 def Boundary (rs : List Record) (t : Ty) (mode : MethodMode) :=
-  StoreHandle t mode ∨ ByteRange t ∨ Object rs (referent t)
+  StoreHandle t mode ∨ ByteRange t ∨ Foreign.sharedInterface rs t ∨ Object rs (referent t)
 
 def Member (rs : List Record) (m : String × MethodSlots) := ∀ x ∈ m.2, Boundary rs x.1 x.2
 
@@ -41,7 +41,8 @@ def Interfaces (rs : List Record) := ∀ r ∈ rs, Methods rs r
 
 /-- Disposal is checked in the declaring catalog. Only the layout transfers to other catalogs. -/
 theorem admitted (ok : Check.methodSlot p rs member ty mode = .ok u) :
-    (StoreHandle ty mode ∧ (ty.referent.dropParams rs).isSome) ∨ ByteRange ty ∨ Object rs (referent ty) := by
+    (StoreHandle ty mode ∧ (ty.referent.dropParams rs).isSome) ∨
+      ByteRange ty ∨ Foreign.sharedInterface rs ty ∨ Object rs (referent ty) := by
   have branch {b : Bool} {x y : Result Unit} (h : (if b then x else y) = .ok u) :
       (b ∧ x = .ok u) ∨ y = .ok u := by split at h <;> simp_all
   simp only [Check.methodSlot,pure_bind] at ok
@@ -61,9 +62,12 @@ theorem admitted (ok : Check.methodSlot p rs member ty mode = .ok u) :
   by_cases bytes : ty.isByteView
   · exact .inl (.inl bytes)
   apply Or.inr
+  by_cases handle : Foreign.sharedInterface rs ty
+  · exact .inl handle
+  apply Or.inr
   have shape {o} (h : ObjectShape.ofType rs (referent ty) = .ok o) : Object rs (referent ty) := by
     unfold Object; rw [h]; rfl
-  simp only [bytes,Bool.false_eq_true,if_false] at ok
+  simp only [bytes,handle,Bool.false_eq_true,if_false] at ok
   repeat' first | exact shape (by assumption) | obtain ⟨_,_,ok⟩ := bind_ok ok | contradiction | split at ok
 
 theorem declared (decl : Check.checkDeclarations p locals mode = .ok rs) : Interfaces rs := by

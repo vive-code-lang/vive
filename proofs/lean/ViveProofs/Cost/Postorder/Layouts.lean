@@ -38,6 +38,8 @@ theorem Assembly.result (r : Assembly p roots a b out) : Layout.make p roots = o
 
 private theorem declaration (ok : declarationDependencies p t = .ok ts) (h : y ∈ ts) : Layout.Child p.records t y := by
   unfold declarationDependencies at ok
+  split at ok
+  · cases ok; contradiction
   split at ok <;> first | exact (Layout.child ok).mp h | cases ok; contradiction
 
 private theorem counts (p : Checked) (xs : List Ty) :
@@ -45,6 +47,8 @@ private theorem counts (p : Checked) (xs : List Ty) :
   have one (t : Ty) : degree (declarationDependencies p) t ≤ degree (typeDependencies p) t := by
     change ((declarationDependencies p t).toOption.getD []).length ≤ _
     unfold declarationDependencies
+    split
+    · exact Nat.zero_le _
     split <;> first | exact Nat.le_refl _ | exact Nat.zero_le _
   induction xs with
   | nil => simp

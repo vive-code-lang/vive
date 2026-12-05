@@ -21,6 +21,8 @@ theorem actual (link : Edge (declarationDependencies p) t u) : Link p.records t 
   obtain ⟨xs,site,mem⟩ := link
   unfold declarationDependencies at site
   split at site
+  · cases site; cases mem
+  split at site
   · cases (Layout.child site).mp mem; exact .array
   · rcases (Layout.child site).mp mem with ⟨r,found,_,parts | slot⟩
     · obtain ⟨f,m,rfl⟩ := parts
@@ -87,7 +89,7 @@ theorem object {p : Checked} (input : Separate p.records) (t : Ty) (layout : Inl
 
 theorem boundary (input : Separate p.records) (layouts : Inline.Layouts p.records) (kind : Boundary p.records t mode) :
     Ends p t := by
-  rcases kind with (⟨_,e,rfl⟩|⟨_,e,store⟩)|(byte|rfl)|o
+  rcases kind with (⟨_,e,rfl⟩|⟨_,e,store⟩)|(byte|rfl)|table|o
   · -- The store is opaque. Its declaration does not require the resident layout.
     apply descend; intro _ link; cases link
   · rcases store with rfl | rfl <;> apply descend <;> intro _ ref <;> cases ref
@@ -96,6 +98,10 @@ theorem boundary (input : Separate p.records) (layouts : Inline.Layouts p.record
     split at byte <;> try contradiction
     all_goals apply descend; intro _ link; cases link
   · apply descend; intro _ link; cases link
+  · refine .intro _ fun _ link => ?_
+    obtain ⟨xs,site,mem⟩ := link
+    simp only [declarationDependencies,table,↓reduceIte] at site
+    cases site; cases mem
   unfold referent at o
   split at o
   · apply descend

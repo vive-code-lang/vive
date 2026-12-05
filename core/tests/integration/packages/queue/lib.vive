@@ -52,6 +52,24 @@ fn visit_queue(v:ref<Visits>, ..Queues) -> added:word
   v.visit(..)?
   return state.len - before
 
+interface Work
+  fn run(self:ref<Self>)
+dynamic Action = Work
+
+interface Groups
+  fn child(self:ref<Self>, id:word) -> group:ref<Self>@self
+  fn actions(self:ref<Self>) -> jobs:slice<Action>@self
+dynamic Group = Groups
+
+fn run_actions(jobs:slice<Action>)
+  for i in 0..jobs.len
+    job = &jobs[i]
+    job.run()?
+
+fn run_group(root:ref<Group>, id:word)
+  group = root.child(id)?
+  run_actions(group.actions()?)?
+
 interface Directory
   fn lookup(self:ref<Self>) -> store:ref<slots<Queue>>@self
   fn label(self:ref<Self>) -> name:slice<u8>@self
