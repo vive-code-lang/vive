@@ -7080,3 +7080,5 @@ Interface review at `75d17fa79e7e99076db9383fc16cc339d6fc216a`: Reviewed typed s
 Interface review at `36f8683b8b9edb1fbdc4b1c57a91ecaf1ca279fb`: Reviewed the reserved-slot insertion helper on successful, occupied and out-of-range outcomes with a host-owned pin.
 
 Interface review at `ab5af521774419c2d82679d25d58c88330b47f05`: Reviewed read-only receiver results, handle binding at the final package link, native and archived clients, and independent row ownership.
+
+Interface review at `6252b9edf74dcb4892c20ee18dead62d7eb40c89`: Reviewed final-link selection of archived providers, shared state placement, grant and retention proofs, and native layout for returned loans.

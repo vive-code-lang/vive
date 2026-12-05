@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ab5af521774419c2d82679d25d58c88330b47f05",
+  "reviewed_commit": "6252b9edf74dcb4892c20ee18dead62d7eb40c89",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed read-only receiver results, handle binding at the final package link, native and archived clients, and independent row ownership."
+  "review_reason": "Reviewed final-link selection of archived providers, shared state placement, grant and retention proofs, and native layout for returned loans."
 }
