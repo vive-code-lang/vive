@@ -69,7 +69,7 @@ theorem names {named : Names} (cover : Instances.Covers p roots (named.map Prod.
 theorem image (cover : Instances.Covers p roots all) (within : Within all reads) : ConcreteImage.build p entry all req imageLayout = ConcreteImage.build q entry all req imageLayout := by
   have vis : Within ((numbered entry all).map Prod.fst) reads := by rw [originals]; exact within
   have full : Instances.Covers p roots ((numbered entry all).map Prod.fst) := by rw [originals]; exact cover
-  have copy := h.names full vis (Naming.instanceName entry) (keySymbol entry req) imageLayout
+  have copy := h.names full vis (Naming.instanceName entry) (keySymbol entry) imageLayout
   have flags := h.marked vis
   unfold marks excluded numbered Instances.concrete Naming.instanceName at flags
   unfold numbered Instances.concrete Naming.instanceName at copy

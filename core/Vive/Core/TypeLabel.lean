@@ -2,7 +2,7 @@
 import Vive.Core.TypeSyntax
 import Vive.Identifier
 
-namespace Vive.Core.Native.Naming
+namespace Vive.Core.Naming
 
 abbrev workerPrefix := "vive_pkg_"
 
@@ -32,4 +32,4 @@ def typeLabel := Ty.spell symbolSpellings
     start with a decimal length. -/
 def exposed (s : String) := if Identifier.valid s then s else Identifier.component s
 
-end Vive.Core.Native.Naming
+end Vive.Core.Naming

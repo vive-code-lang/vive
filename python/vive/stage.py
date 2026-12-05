@@ -79,6 +79,7 @@ def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | N
                        units=len(units))
         if not symbols:
             elapsed.update(checked=len(report["checked"]), planned=len(report["planned"]),
+                           plan_workers=report["plan_workers"],
                            rendered=len(report["optimized"]), check_seconds=report["check_seconds"],
                            wait_seconds=report["wait_seconds"],
                            plan_seconds=report.get("plan_seconds", 0), render_seconds=report.get("render_seconds", 0))

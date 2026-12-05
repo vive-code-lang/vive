@@ -32,7 +32,7 @@ theorem clone_header (done : clone p named fallback inst symbol key clock = .ok 
 /-- A declaration in the image is either an ordinary clone or one
     of the procedures emitted by the structural key library. -/
 theorem ConcreteImage.headers {requests : List (Keys.Kind × Ty)} (built : ConcreteImage.build p name all requests imageLayout = .ok image) :
-    ∃ helpers, Keys.generate p.records requests (keySymbol name requests) (helperSymbol name) = .ok helpers ∧
+    ∃ helpers, Keys.generate p.records requests (keySymbol name) (helperSymbol name) = .ok helpers ∧
       ∀ d ∈ image.program.procs, Header d ∨ d ∈ helpers := by
   obtain ⟨workers, each, rest⟩ := bind_ok built
   obtain ⟨helpers, produced, rest⟩ := bind_ok rest

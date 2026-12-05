@@ -78,7 +78,7 @@ end Vive.Core.KeyLower.Requests
 
 namespace Vive.Core.KeyLower
 
-/-- Dependency order used to number the concrete structural key workers. -/
+/-- Dependency order of the concrete structural key workers. -/
 def requests (p : Checked) (all : List ProcInstance) : Result (List (Keys.Kind × Ty)) :=
   Requests.resolve p.records (Requests.gather p all [])
 

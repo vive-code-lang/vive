@@ -1503,7 +1503,11 @@ compiler that cannot read `xor64`, pack it with that compiler. Native
 objects, headers and the calling convention are unaffected.
 
 For a replan, the driver streams the selected checked bodies from the
-cache. Lean returns a linkage index and an ordered file of native
+cache. Derived equality, ordering and hashing workers have names based
+on their operation and concrete type. Editing a map user can therefore
+reuse its key workers without loading unrelated exports to recover
+their names. The staging report counts the workers visited across plans
+in `plan_workers`. Lean returns a linkage index and an ordered file of native
 recipes. The driver stores each recipe once per plan. A rendered object
 records which revisions of those recipes it used. Two targets can share
 a render when the saved revisions are still available and the ordered

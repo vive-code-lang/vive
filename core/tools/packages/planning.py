@@ -112,10 +112,9 @@ def refresh(old, changed, compile_plan, previous_fact, inline):
     if unread:
         return None
 
-    complete = False
     results, done = [], set()
     while pending:
-        requested = None if complete else sorted({roots[old["units"][n]["root"]] for n in pending})
+        requested = sorted({roots[old["units"][n]["root"]] for n in pending})
         selection = dict(roots=requested, boundaries=boundaries, selected=sorted(pending),
                          bankRoots=old["bankRoots"])
         try:
@@ -127,13 +126,8 @@ def refresh(old, changed, compile_plan, previous_fact, inline):
         # An ordinary slice can reuse checked source bodies even when another
         # root needs specialization. Worker identities are rebased in either
         # case. A switch to specialization in an ordinary link needs new placement.
-        if result["specialized"] != old["specialized"] and (complete or result["specialized"]):
+        if result["specialized"] and not old["specialized"]:
             return None
-        # Only generated key workers keep their graph-local numbers. Recreate
-        # that numbering in the original root order when the slice reaches one.
-        if not complete and any(row["source"] is None for _, row in result["nodes"]):
-            complete = True
-            continue
         # Changed ownership, provider selection or saved banks require a new
         # global placement. Unchanged placement lets a body edit stop at an
         # opaque call unless the concrete worker's boundary facts also changed.

@@ -56,7 +56,7 @@ private theorem initial (built : ConcreteImage.build p root all requestList .sha
     rw [getElem?_pos _ j h,eq,Option.some.injEq] at at_
     rw [at_,sym]
     exact ⟨x.1,List.getElem_mem _⟩
-  have keys : img.keyName = keySymbol root requestList := by
+  have keys : img.keyName = keySymbol root := by
     obtain ⟨_,_,rest⟩ := Result.bind_ok built
     obtain ⟨_,_,done⟩ := Result.bind_ok rest
     cases done; rfl

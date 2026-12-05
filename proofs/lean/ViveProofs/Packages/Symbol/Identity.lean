@@ -1,12 +1,28 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.KeyLower.Concrete
 import ViveProofs.Packages.Symbol.Label
 import ViveProofs.Packages.Symbol.Descriptor
 
 /-! VC-012/017. Native object symbols encode the selected source
     origin, declaration name, type descriptors and provider identities. -/
 namespace ViveProofs.Packages.Symbol
-open Vive.Core.Native.Naming
+open Vive.Core.Naming
 open Vive.Core Vive.Compiler.Package
+
+private theorem samePrefix (stem x y : String) : stem ++ x = stem ++ y ↔ x = y := by
+  constructor
+  · intro same
+    have eq : stem.toList ++ x.toList = stem.toList ++ y.toList := congrArg String.toList same
+    exact congrArg String.mk (List.append_cancel_left eq)
+  · intro e; rw [e]
+
+/-- Equality of private key names recovers both the operation and type. -/
+theorem keySymbol_inj {a b : Keys.Kind} {t u : Ty}
+    (same : KeyLower.keySymbol entry a t = KeyLower.keySymbol entry b u) : a = b ∧ t = u := by
+  simp only [KeyLower.keySymbol, samePrefix, Wire.Component.sequence, List.cons.injEq, and_true] at same
+  obtain ⟨kinds,types⟩ := same
+  refine ⟨?_,Encoding.typeLabel_inj types⟩
+  cases a <;> cases b <;> first | rfl | contradiction
 
 variable {records other : List Record} {p q : CheckedProc} {i j : ProcInstance} {a b : List String}
 
@@ -19,13 +35,7 @@ theorem exact_iff : workerSymbol records p i a = workerSymbol other q j b ↔
     owner p = owner q ∧ i.name = j.name ∧ components records i a = components other j b := by
   unfold workerSymbol owner components
   dsimp only
-  have cancel (x y : String) : "vive_pkg_" ++ x = "vive_pkg_" ++ y ↔ x = y := by
-    constructor
-    · intro same
-      have eq : "vive_pkg_".toList ++ x.toList = "vive_pkg_".toList ++ y.toList := congrArg String.toList same
-      exact congrArg String.mk (List.append_cancel_left eq)
-    · intro e; rw [e]
-  rw [cancel,Wire.Component.sequence]
+  rw [samePrefix,Wire.Component.sequence]
   simp only [List.cons.injEq]
 
 theorem providers : workerSymbol records p i a = workerSymbol records p i b ↔ a = b := by

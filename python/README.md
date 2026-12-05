@@ -188,8 +188,11 @@ To measure staging, add `--timings stage.json` to `python -m vive.stage`
 or `vive_generate`. The report gives wall time, CPU time across the driver
 and its children, and the number of C units. For packages it also reports
 how many procedures were checked and how many units were planned and
-rendered. `wait_seconds` measures time spent waiting for another process
-to generate C for the same project. The three phase times are wall times
+rendered. `plan_workers` counts the concrete workers examined across
+all link plans, including any repeated visits. An edit that renders one
+unit can still reach many callees. `wait_seconds` measures time spent
+waiting for another process to generate C for the same project.
+The three phase times are wall times
 and exclude that wait. The remaining wall time
 includes cache access and writing the staged files. C and C++ compilation
 and linking happen later. Compare a cold run, an unchanged run and a run

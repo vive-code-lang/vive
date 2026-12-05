@@ -6,7 +6,7 @@ import Vive.Core.Foreign
 import Vive.Compiler.Package.ABI
 
 /-! Assign archive identities to the selected concrete workers. A
-    generated key helper keeps its local name. Worker names depend on
+    derived key keeps its operation and type label. Worker names depend on
     their original bindings and selected providers, independently of
     the numbers assigned when specializing a particular entry. -/
 namespace Vive.Compiler.Package

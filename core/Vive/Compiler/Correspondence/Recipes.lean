@@ -14,11 +14,11 @@ abbrev Requests := List (Keys.Kind × Ty)
 
 def recipes (records : List Record) (entry : String) (rs : Requests) : Result Checked := do
   if rs.isEmpty then return {records, procs := []}
-  let defs ← Keys.generate records rs (KeyLower.keySymbol entry rs) (KeyLower.helperSymbol entry)
+  let defs ← Keys.generate records rs (KeyLower.keySymbol entry) (KeyLower.helperSymbol entry)
   Core.check {records,procs := defs}
 
 theorem recipes_checked (h : recipes records entry rs = .ok lib) (hit : lib.findProc? n = some q) :
-    ∃ defs, Keys.generate records rs (KeyLower.keySymbol entry rs) (KeyLower.helperSymbol entry) = .ok defs ∧
+    ∃ defs, Keys.generate records rs (KeyLower.keySymbol entry) (KeyLower.helperSymbol entry) = .ok defs ∧
       Core.check {records,procs := defs} = .ok lib := by
   unfold recipes at h
   split at h
@@ -32,7 +32,7 @@ structure Recipe where
   requests : Requests
   library : Checked
 
-def Recipe.name (k : Recipe) := KeyLower.keySymbol k.entry k.requests
+def Recipe.name (k : Recipe) := KeyLower.keySymbol k.entry
 
 /-- An ordinary instruction, optionally preceded by ordered assignments.
     Aliasing hash operands need a fresh slot before the accumulator is reset. -/

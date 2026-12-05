@@ -1,4 +1,4 @@
-import Vive.Core.Native.TypeLabel
+import Vive.Core.TypeLabel
 import Vive.Core.Foreign.Parameters
 import Vive.Analysis.Postorder
 import Vive.Core.Requirements.Structural

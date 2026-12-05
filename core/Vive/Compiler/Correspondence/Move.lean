@@ -9,8 +9,8 @@ open Core Reference
 def instanceName (rename : Link.Renaming) (i : ProcInstance) : ProcInstance :=
   {i with name := rename i.name}
 
-/-- A source move may renumber specializations, including typed key
-    workers. Helpers keep the authored name of their library recipe. -/
+/-- A source move can change the private prefix of generated workers.
+    Typed keys keep their operation and type, and helpers keep their recipe names. -/
 def worker (left right : Selection.Context) (rename : Link.Renaming) (symbol : String) : String :=
   match Selection.instanceOf left.named symbol with
   | some i => (Selection.symbolOf right.named (instanceName rename i)).getD ""

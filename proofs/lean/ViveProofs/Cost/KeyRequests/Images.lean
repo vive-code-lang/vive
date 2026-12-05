@@ -29,11 +29,18 @@ private theorem declaration {n : Nat} (listing : KeySources.Ordered lib rs name 
   exact ⟨_,row,derived⟩
 
 private theorem shape (built : ConcreteImage.build p entry all keys layout = .ok img) :
-    img.named.length = all.length ∧ img.keyName = keySymbol entry keys := by
+    img.named.length = all.length ∧ img.keyName = keySymbol entry := by
   obtain ⟨_,_,built⟩ := bind_ok built
   obtain ⟨_,_,built⟩ := bind_ok built
   cases built
   exact ⟨List.length_mapIdx,rfl⟩
+
+/-- Replanning a subset of the workers preserves key names whenever
+    the two entries use the same generated namespace. -/
+theorem names_agree (a : ConcreteImage.build p root all keys layout = .ok full)
+    (b : ConcreteImage.build q entry selected needed mode = .ok part)
+    (same : freshPrefix root = freshPrefix entry) : full.keyName = part.keyName := by
+  simp only [(shape a).2,(shape b).2,keySymbol,same]
 
 def Emitted (p : Checked) (entry : String) (img : ConcreteImage) (pc : Nat) (k : Key) :=
   ∃ library, Vive.Frontend.fromFiles KeySources.files = .ok library ∧

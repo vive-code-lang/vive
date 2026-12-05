@@ -7,7 +7,7 @@ import ViveProofs.Wire.Decimal
     provider bindings. Each list of fields is self-delimiting in
     a symbol, including empty and exceptional records. -/
 namespace ViveProofs.Packages.Symbol
-open Vive.Core.Native.Naming
+open Vive.Core.Naming
 open Vive.Core Vive.Compiler.Package
 
 namespace Group

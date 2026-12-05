@@ -178,10 +178,19 @@ end
     edit = build(work, "leaf")
     assert edit["objects"] == ["vive_other"], edit
     assert value(ctypes.CDLL(edit["output"]), "other", 10) == (True, 12)
-    # Adding a key operation now shares the numbered hash worker.
+    # A new caller shares the existing key operation.
     source.write_text(leaf.replace("add out n 2", "value.hash out n"))
     keyed = ctypes.CDLL(build(work, "keyed")["output"])
     assert value(keyed, "other", 10) == value(lib, "keyed", 10)
+    # Changing one key user should visit its callees, even if a different
+    # input type is encountered first when all exports are linked together.
+    keys = source.read_text().replace("proc Other in n:word", "proc Other in n:u8")
+    source.write_text(keys)
+    full = build(work, "two-keys")
+    source.write_text(keys.replace("value.hash out n", "value.hash out n\n  add out out 1", 1))
+    partial = build(work, "one-key")
+    assert partial["plan_workers"] < full["plan_workers"]
+    assert value(ctypes.CDLL(partial["output"]), "keyed", 10) == (True, value(keyed, "keyed", 10)[1] + 1)
     source.write_text(leaf.replace("call read<word> n copied out ?", "call Other n out ?", 1))
     lib = ctypes.CDLL(build(work, "shared-leaf")["output"])
     assert value(lib, "a", 10) == value(lib, "other", 10) == (True, 12)

@@ -1,3 +1,4 @@
+import Vive.Core.TypeLabel
 import Vive.Core.KeyProcedures
 import Vive.Core.KeyLower.Clone
 
@@ -22,10 +23,11 @@ structure ConcreteImage where
     stem ++ String.mk ('_' :: suffix.takeWhile (· == '_'))
   else stem
 
-def keySymbol (entry : String) (requests : List (Keys.Kind × Ty)) : Keys.Kind → Ty → String :=
-  let types := (requests.map Prod.snd).eraseDups
+/-- An independent link of a caller reaches only a subset of the key types.
+    Give the same operation on the same type the same name in either image. -/
+def keySymbol (entry : String) : Keys.Kind → Ty → String :=
   let stem := freshPrefix entry
-  fun kind t => stem ++ kind.name ++ "_" ++ toString (types.idxOf t)
+  fun kind t => stem ++ "key_" ++ Identifier.sequence [kind.name, Naming.typeLabel t]
 
 def helperSymbol (entry : String) : String → String :=
   let stem := freshPrefix entry ++ "lib_"
@@ -56,7 +58,7 @@ def ConcreteImage.build (p : Checked) (entry : String) (all : List ProcInstance)
   let nameAt := fun (index : Nat) => stem ++ toString index
   let named := all.mapIdx fun index inst =>
     (inst, if inst == ⟨entry, []⟩ then entry else nameAt index)
-  let keyName := keySymbol entry requests
+  let keyName := keySymbol entry
   let clock := layout.clock p named
   let procs ← named.mapM fun (inst, symbol) => clone p named nameAt inst symbol keyName clock
   let derived ← Keys.generate p.records requests keyName (helperSymbol entry)

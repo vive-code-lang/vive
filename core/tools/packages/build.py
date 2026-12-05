@@ -305,7 +305,7 @@ def headers_changed(inputs):
 def build(args, packages, store, work, compiler, compiler_id):
     root = packages[-1]
     stats = dict(checked=[], reused=[], admitted_packages=[], refreshed_packages=[], planned=[], optimized=[], objects=[], imported_bodies={},
-                 linked=False, plan_rebuilt=False, packages=[p.identity for p in packages])
+                 linked=False, plan_rebuilt=False, plan_workers=0, packages=[p.identity for p in packages])
     located = args.debug_info or args.action == "loops" or bool(args.emit_dir)
     images, indices, installed, body_versions, structure = admit(
         packages, compiler, compiler_id, store, work, stats, located=located)
@@ -437,7 +437,9 @@ def build(args, packages, store, work, compiler, compiler_id):
                        objectCalls=[(name, record["calls"]) for name, (_, _, record) in installed.items() if record["calls"]])
             dest = work / "plan.json"
             compiler("plan", write(work / "link-request", req), dest)
-            return planning.read(dest)
+            result = planning.read(dest)
+            stats["plan_workers"] += len(result["nodes"])
+            return result
 
         changed = None
         if shared:

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.TypeLabel
+import Vive.Core.TypeLabel
 import Vive.Core.ScalarInputs
 import Vive.Core.Instantiation
 import Vive.Core.Parallel.Site
@@ -9,7 +9,7 @@ import Vive.Compiler.Package.Dependencies
 
 namespace Vive.Compiler.Package
 open Core
-open Core.Native.Naming (workerPrefix typeLabel)
+open Core.Naming (workerPrefix typeLabel)
 
 /-- A plain nominal descriptor contributes its declaring origin. Frame
     every other descriptor with its field count so nested declarations
