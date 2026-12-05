@@ -15,6 +15,9 @@ routines use the same rule for temporary loans.
 [Native storage providers](../../core/design/packages.md#retain-a-host-owner)
 can put their definitions in a header. A worker using an allocator or
 disposer includes its declaring module’s header before the first use.
+The [package compiler](../../core/design/packages.md#compile-a-host-export-with-its-callees)
+can give the C compiler single-field constructors and readers alongside
+their callers without a placement directive.
 
 ## Draft 403 / contract 416 — document fresh loans for bound workers
 
@@ -7254,3 +7257,5 @@ Interface review at `1a44405ce7c04569b589f0fe8054d14f937f9bd3`: Reviewed VC-013 
 Interface review at `a8101d6550a4bbccf63f30c4babb2c28b24a69ac`: Reviewed VC-013 scoped host inputs, ranges, and the cancellation theorem for all loan positions
 
 Interface review at `e1744406a96fed2080506eebfb2a9adc1782e362`: Reviewed S-FRAME-001, VC-004 and VC-013 scoped disposal, host release order, provider headers and standard library clients
+
+Interface review at `1c34dd0bfc865ea32231b70845b9e96199ae212a`: Reviewed S-FRAME-001, VC-004 and VC-013 scoped disposal, provider declarations, failure continuations and scalar import planning
