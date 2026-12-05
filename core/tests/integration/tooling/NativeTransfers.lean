@@ -52,7 +52,7 @@ private def test : Result Unit := do
   unless tests.size == 1 do throw "the sibling window suffices to bound the prefix"
   let input := fun i => #[some (Value.byteView ⟨7,1,3⟩),some (.word i),some (.word 0)]
   let some (actual,_) ← prepareCall (input 3) args ws | throw "refused adjacent empty window"
-  let plan ← Native.arguments e.typeAt (l.inputs.getD n []) child.decl.args args ws
+  let plan ← Native.arguments e.typeAt e.callViews (l.inputs.getD n []) child.decl.args args ws
   let some (.byteView v) := (Native.Transfers.enter (input 3) plan)[1]! | throw "lost window"
   let some (.byteView w) := actual[1]! | throw "lost Reference window"
   unless v.start == 1 && v.length == 0 && w.start == v.start do throw "empty window changed parent address"
