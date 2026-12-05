@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "d1d55829022eedd14c2338bde79ab5364eff7ec1",
+  "reviewed_commit": "88e5d95c5f3de046850300b8fbecb5db7294339c",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed typed zero construction in the object renderer. Moves still transfer the original slot, including its banks. The object and transfer proofs use the same renderer as the worker."
+  "review_reason": "Reviewed private scalar reconstruction and the ordered final writes visible to a caller. The checked view renderer retains its original source and destination expressions."
 }
