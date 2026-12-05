@@ -6992,3 +6992,5 @@ Interface review at `6b570e4b44cc172336ff75135104792d57c9fd2f`: Reviewed case or
 Interface review at `f5b4ff23518a53cabcfa28d699de209bf258ccca`: Reviewed the scalar lane semantics and tag projection and included the shared dimension and case readers.
 
 Interface review at `3686fb2b58473ffc7bbc483bdb92ed0ac51d71f0`: Reviewed derived input groups, inferred places, indexed ownership transfers, saved stacks and host snapshots with the conditional move and reentrant queue clients.
+
+Interface review at `b3e6a6b7a9204d085dcf838e0048ad62b1e28bdc`: Both the checker and native export reject the unchanged discard fixture because the resident must remain live. Its assertion now names the resident and distinguishes the refusal contract of other inputs.

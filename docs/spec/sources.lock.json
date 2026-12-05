@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "3686fb2b58473ffc7bbc483bdb92ed0ac51d71f0",
+  "reviewed_commit": "b3e6a6b7a9204d085dcf838e0048ad62b1e28bdc",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18697,5 +18697,5 @@
       "path": "core/std/option.vive"
     }
   ],
-  "review_reason": "Reviewed derived input groups, inferred places, indexed ownership transfers, saved stacks and host snapshots with the conditional move and reentrant queue clients."
+  "review_reason": "Both the checker and native export reject the unchanged discard fixture because the resident must remain live. Its assertion now names the resident and distinguishes the refusal contract of other inputs."
 }
