@@ -8,7 +8,7 @@ When a contract changes, prepend an entry naming the edition, contract revision,
 
 This edition updates VC-004 (custody), VC-005 (loans), VC-007 (value duties) and VC-013 (host interoperability).
 
-A [host](../../core/design/packages.md#own-a-private-record-in-the-caller) can construct a mobile private aggregate in caller storage, edit it and lend it through a method. C++ owns it in `vv_val_T`. A fresh result requires a vacant destination. A read or retained edit requires the matching package disposer. Ordinary refusal preserves the owner, and an unwound edit leaves it vacant. `Deque<T>` is mobile whenever its elements are.
+A [host](../../core/design/packages.md#own-a-private-record-in-the-caller) can construct a mobile private aggregate in caller storage, edit it and lend it through a method. C++ owns it in `vv_val_T`. A fresh result requires a vacant destination. A read or retained edit requires the matching package disposer. Ordinary refusal preserves the owner, and an unwound edit leaves it vacant. `Deque<T>` and `BinaryHeap<T>` are mobile whenever their elements are.
 
 A [bound callback](../../core/design/packages.md#pass-a-fresh-loan-to-a-bound-worker) can project one element of a range to a reborrow of the same type and access mode. Bindings must agree on logical inputs. A range cannot substitute for an unrelated address and integer. Inline bodies can transfer local stores through compiled workers. Rebuild consumers of the generated headers.
 
@@ -7326,3 +7326,5 @@ Interface review at `049774acf00c7c92af5a817647bb9d7e1bdfeb39`: Reviewed VC-004,
 Interface review at `3d7ef6bec90c549d43bf391ee3881256de346654`: Reviewed VC-013 host lifetimes and receiver loans, constructor cleanup, method input projection, and conditional deque mobility against the paired guides and native clients
 
 Interface review at `8393388808075b669aa8a55e2a2e522944759832`: Reviewed VC-005 with the task library and shared references on both branches of a native query
+
+Interface review at `0a15d2890480335ddac36fe304cf39ef6457e13d`: Reviewed conditional BinaryHeap mobility under VC-007 and VC-013 with a host-created priority queue

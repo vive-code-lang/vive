@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "8393388808075b669aa8a55e2a2e522944759832",
+  "reviewed_commit": "0a15d2890480335ddac36fe304cf39ef6457e13d",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18703,5 +18703,5 @@
       "path": "core/Vive/Core/Optimize/ZeroConstruction.lean"
     }
   ],
-  "review_reason": "Reviewed VC-005 with the task library and shared references on both branches of a native query"
+  "review_reason": "Reviewed conditional BinaryHeap mobility under VC-007 and VC-013 with a host-created priority queue"
 }
