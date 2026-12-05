@@ -13,6 +13,17 @@ CORE = Path(__file__).resolve().parents[3]
 OPS = ('eq', 'lt', 'le', 'min_number', 'max_number')
 
 
+def static_scope(work):
+    native = CORE/'.lake/build/bin/nativeC'
+    src = work/'scope.vive'
+    for expr in ('x + 1.0', 'read()?', '1.0 % 2.0', '1 + 2.0'):
+        src.write_text(f'fn read() -> v:f64 = 0.0\nfn use(x:f64) -> v:f64 = static({expr})\n')
+        p = subprocess.run([native, 'export', src, 'use', 'vive_use'], capture_output=True)
+        assert p.returncode and b'static expects decimal literals' in p.stderr, p.stderr
+    src.write_text('fn static(x:word) -> n:word = x + 1\nfn shadow() -> n:word = static(2)?\n')
+    assert json.loads(subprocess.check_output([native, 'reference', src, 'shadow']))['result'] == 3
+
+
 def literals(work):
     # Constructing a constant must preserve a worker's fault-free contract.
     (work/'pair.vive').write_text('fn pair -> a b:f32\n  a = 1.0\n  b = -2.5\n')
@@ -191,6 +202,7 @@ def binary16_rows(work, cases):
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp)
+        static_scope(out)
         cases = literals(out)
         for module in ('ieee_order', 'float_int', 'binary16'):
             subprocess.run([CORE/'.lake/build/bin/nativeC', 'export-many', CORE/'std'/f'{module}.vive',

@@ -406,6 +406,17 @@ A braced or indented `with ambient` block uses the native thread’s floating-po
 
 In a logical expression, write a decimal with a fractional part or exponent, such as `0.98` or `5.89e-3`. A floating destination, operand or parameter selects the precision. An unannotated decimal local defaults to `f64`. An ambient formula uses its declared precision. The compiler rounds the exact decimal once at that precision to nearest with ties to even. Underflow is gradual, overflow yields signed infinity and `-0.0` preserves its sign. The native caller’s rounding mode applies to subsequent ambient operations. [Floating literals](../../core/design/ieee/README.md) · [Literal cases](../../core/tests/integration/ieee_bits/check.py)
 
+Use `static(expr)` in a logical procedure to evaluate a floating
+expression at compile time. It accepts decimal literals, parentheses,
+unary minus and binary `+`, `-`, `*` and `/`. Each literal and operation
+rounds to the context's precision, nearest with ties to even.
+For example, `static((16777216.0 + 1.0) - 16777216.0)` yields zero
+in `f32` and one in `f64`. A variable or call inside the expression
+is an error. A declaration named `static` in scope takes precedence.
+The result has the same native behavior as a literal. It raises no
+host floating-point exceptions and adds no rounding-mode requirement.
+Ordinary and ambient operations around it retain their own policies.
+
 ### Open records and borrow their fields
 
 A record or resource header with no fields or permissions may introduce an indented block. Keep layout and origin modifiers on the header. Each field line must contain one or more complete typed groups. Any `derive` clause occupies the last line of the block. The next unindented declaration ends the block. A declaration keyword at the start of a field line must carry its own type, as in `record:word`. Field order, permissions and layout are the same as if the lines appeared in order on one header.

@@ -13,6 +13,13 @@ int main(void) {
     assert(fesetround(FE_TOWARDZERO) == 0);
     assert(vive_sum(0x3f800000, 0x33c00000, &out) && out == 0x3f800000);
     assert(!vive_double_sum(0, 0, &out) && out == 0x3f800000);
+    /* Static arithmetic rounds each step at its declared precision. */
+    uint64_t narrow, wide, tiny, invalid;
+    assert(feclearexcept(FE_ALL_EXCEPT) == 0 && feraiseexcept(FE_DIVBYZERO) == 0);
+    assert(vive_constants(&narrow, &wide, &tiny, &invalid));
+    assert(narrow == 0 && wide == UINT64_C(0x3ff0000000000000));
+    assert(tiny == UINT64_C(0x8000000000000000) && invalid == UINT64_C(0x7ff8000000000000));
+    assert(fetestexcept(FE_ALL_EXCEPT) == FE_DIVBYZERO);
     assert(fegetround() == FE_TOWARDZERO);
     assert(fesetround(FE_TONEAREST) == 0);
 #ifdef __x86_64__

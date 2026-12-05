@@ -11,6 +11,17 @@ private ambient adjust f64.native_expr x0 * 4.8 + 9.6
 
 The compiler rounds the exact decimal once to the selected precision, nearest with ties to even. Underflow is gradual, overflow yields signed infinity and `-0.0` preserves its sign. The caller's rounding mode does not affect the literal. Subsequent operations in an ambient formula still follow the selected native policy. Integer literals retain their usual meaning.
 
+In a logical procedure, use `static(expr)` to compute a floating constant at compile time. Specify decimal literals, parentheses, unary minus and the operators `+`, `-`, `*` and `/`. The expression cannot read a variable or call a procedure. A visible declaration named `static` takes precedence.
+
+```text
+fn third() -> value:f64 = static(1.0 / 3.0)
+fn rounded() -> value:f32 = static((16777216.0 + 1.0) - 16777216.0)
+```
+
+As with decimal literals, the context selects `f32` or `f64`, with `f64` as the default. Each operation rounds to nearest with ties to even. In `rounded` the sum rounds back to 16777216, so the result is zero. At `f64` the same expression yields one.
+
+The compiler emits one `fp.from_bits` instruction. This sets no host exception flags and requires no floating-point admission check, even for an infinite or NaN result. Surrounding arithmetic still follows its ordinary or `with ambient` policy.
+
 From the repository root with the [Core toolchain](../../README.md#try-it), run the [square-root fixture](../../bench/ieee/sqrt.vive).
 
 <!-- vive:run -->

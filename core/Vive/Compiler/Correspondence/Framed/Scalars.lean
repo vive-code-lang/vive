@@ -18,24 +18,33 @@ def floatPlace? (x : String) : Read (Option String) := do
   let some ty ← typeOf x | return none
   if ← floating ty then return some ty else return none
 
-def decimal (t : Token) (negative : Bool) (dst : Option String) : Read String := do
+private def floatOp : String → Option (String × IEEE.Binary)
+  | "+" => some ("fp.add",.add) | "-" => some ("fp.sub",.sub)
+  | "*" => some ("fp.mul",.mul) | "/" => some ("fp.div",.div)
+  | _ => none
+
+/-- A closed expression rounds each literal and each operation at the
+    destination precision. No branch reads a place or invokes a call. -/
+private def decimalBits (p : IEEE.Precision) : Expr → Option (IEEE.Raw p)
+  | .name n => if n.isDecimal then some (IEEE.ofDecimal p n.text) else none
+  | .unary t x => if t.text == "-" then (decimalBits p x).map (IEEE.negate p) else none
+  | .binary t x y => do
+    let (_,op) ← floatOp t.text
+    return op.apply p (← decimalBits p x) (← decimalBits p y)
+  | _ => none
+
+def decimal (site : Site) (e : Expr) (dst : Option String) : Read String := do
   let slot ← result dst "f64"
   let precision ← match ← typeOf slot with
     | some "f32" => pure IEEE.Precision.binary32
     | some "f64" => pure IEEE.Precision.binary64
     | _ => throw "decimal requires a floating place"
-  let magnitude := IEEE.ofDecimal precision t.text
-  let bits := if negative then IEEE.negate precision magnitude else magnitude
-  effect t.toSite "fp.from_bits" [slot, toString bits.toNat]
+  let some bits := decimalBits precision e | throw "expected a closed decimal expression"
+  effect site "fp.from_bits" [slot, toString bits.toNat]
   return slot
 
 def negative? : Expr → Option String
   | .unary sign (.literal _ n) => if sign.text == "-" then some ("-" ++ toString n) else none
-  | _ => none
-
-private def floatOp : String → Option String
-  | "+" => some "fp.add" | "-" => some "fp.sub"
-  | "*" => some "fp.mul" | "/" => some "fp.div"
   | _ => none
 
 private def intOp (wrapping : Bool) : String → Option String
@@ -64,7 +73,7 @@ private def ambient (site : Site) (ty op a b out : String) (dst : Option String)
 
 def calculate (t : Token) (a b : String) (dst : Option String) : Read String := do
   if let some ty ← floatPlace? a then
-    let some op := floatOp t.text | throw s!"unknown floating operator '{t.text}'"
+    let some (op,_) := floatOp t.text | throw s!"unknown floating operator '{t.text}'"
     if (← get).scope.ambient then return ← ambient t.toSite ty (op.drop 3) a b ty dst
     return ← typed t.toSite dst ty op [a, b]
   if let some ty := (← fixedPlace? a) <|> (← fixedPlace? b) <|> (← fixedDestination? dst) then

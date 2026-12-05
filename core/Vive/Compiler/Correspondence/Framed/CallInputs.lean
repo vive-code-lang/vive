@@ -104,7 +104,7 @@ def Input.readAs (x : Input) (dst : Option String) (expected : Option String := 
 private def pass (term : Input) (ty : String) (expected : Option String) : Read String := do
   let produce := term.produce?.elim (term.readAs none expected) (fun app => app.produce expected)
   if ty == "word" then return ← boolWord term.term.site (← produce)
-  if decimals term.term && (← floating ty) then return ← term.readAs (some (← temporary ty))
+  if decimals (← read) term.term && (← floating ty) then return ← term.readAs (some (← temporary ty))
   if !(term.term matches .name _) && (ty == "bool" || (← fixed ty)) then
     return ← term.readAs (some (← temporary ty))
   produce

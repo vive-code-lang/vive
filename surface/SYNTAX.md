@@ -477,6 +477,11 @@ in bytes without constructing a value. A store contributes its descriptor.
 For example, `sizeof<slots<Row>>()` measures the descriptor, and
 `sizeof<Row>()` measures a resident. See the [aligned page](../core/tests/integration/objects/README.md#measure-storage-without-creating-it).
 
+A floating parameter can take a computed constant such as
+`static(1.0 / 3.0)`. The compiler rounds each step to the parameter's
+precision and passes the result as a literal. See the [rounding
+examples](../core/design/ieee/README.md).
+
 ## Parameter access and writeback
 
 Pass a record once when several of its fields need to change together.

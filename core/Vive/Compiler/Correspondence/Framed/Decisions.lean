@@ -27,7 +27,7 @@ def Input.number (x : Input) (other : Expr) (dst : Option String) : Read String 
       let place ← name (".".intercalate fields)
       if let some (.array ..) := (← typeOf place).bind (← read).calls.comparableSequence? then
         return place
-  if decimals x.term then
+  if decimals (← read) x.term then
     if let some ty := (← dst.mapM floatPlace?).join then return ← x.eval (some (← temporary ty))
     if (← typeFor other) == "f32" then return ← x.eval (some (← temporary "f32"))
   if let some lit := negative? x.term then

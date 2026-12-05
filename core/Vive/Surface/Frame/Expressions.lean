@@ -75,22 +75,29 @@ private def floatType? (place : String) : Compile (Option String) := do
   let some ty ← placeType place | return none
   return if ← isFloatType ty then some ty else none
 
-private def decimal (t : Token) (dest : Option String) (negative := false) : Compile String := do
+/-- Evaluate only explicitly constant arithmetic, rounding at each node. -/
+private def constantBits (p : IEEE.Precision) (e : Expr) : Compile (IEEE.Raw p) := do
+  match e with
+  | .name t =>
+    if t.isDecimal then return IEEE.ofDecimal p t.text
+  | .unary t x =>
+    if t.text == "-" then return IEEE.negate p (← constantBits p x)
+  | .binary t x y =>
+    let ops : List IEEE.Binary := [.add, .sub, .mul, .div]
+    if let some op := ops.find? (·.symbol == t.text) then
+      return op.apply p (← constantBits p x) (← constantBits p y)
+  | _ => pure ()
+  problem (e.site.token "") "static expects decimal literals and arithmetic with +, -, * or /"
+
+private def floatConstant (t : Token) (e : Expr) (dest : Option String) : Compile String := do
   let out ← match dest with | some x => pure x | none => freshSlot "f64"
   let p ← match ← placeType out with
     | some "f32" => pure IEEE.Precision.binary32
     | some "f64" => pure IEEE.Precision.binary64
     | _ => problem t "decimal literal requires f32 or f64"
-  let magnitude := IEEE.ofDecimal p t.text
-  let bits := if negative then IEEE.negate p magnitude else magnitude
+  let bits ← constantBits p e
   emit t.toSite ["fp.from_bits",out,toString bits.toNat]
   return out
-
-private def decimalOnly : Expr → Bool
-  | .name t => t.isDecimal
-  | .unary _ e => decimalOnly e
-  | .binary _ a b => decimalOnly a && decimalOnly b
-  | _ => false
 
 private def integerType? (place : String) : Compile (Option String) := do
   let some ty ← placeType place | return none
@@ -464,13 +471,25 @@ private def fieldType? (e : Expr) : Compile (Option String) := do
   let some (base,fields) := placePath e | return none
   placeType (String.intercalate "." (base.text :: fields))
 
-private def reflectionAvailable (name : String) : Compile Bool := do
+private def intrinsicAvailable (name : String) : Compile Bool := do
   let s ← get
   return s.logical.isSome && !(← hasCall name) &&
     (s.shapes.lookup? (s.calls.nominals.resolve name)).isNone
 
 private def intrinsicReflection (t : Token) : Compile Bool :=
-  if t.text == "nameof" || t.text == "maskof" then reflectionAvailable t.text else pure false
+  if t.text == "nameof" || t.text == "maskof" then intrinsicAvailable t.text else pure false
+
+private def staticFloat (t : Token) : Compile Bool := do
+  unless t.text == "static" do return false
+  unless (← callTarget t.text) == "static" do return false
+  intrinsicAvailable "static"
+
+private def decimalOnly : Expr → Compile Bool
+  | .name t => pure t.isDecimal
+  | .call t _ => staticFloat t
+  | .unary _ e => decimalOnly e
+  | .binary _ a b => do if ← decimalOnly a then decimalOnly b else pure false
+  | _ => pure false
 
 /-- Resolve names against the lexical types without loading or capturing the place. -/
 private def fieldSpelling (site : Token) (arg : Expr) : Compile String := do
@@ -619,6 +638,7 @@ partial def bindingType (e : Expr) : Compile String := do
       if ty == "f32" || other == "f32" then return "f32"
       if ty == "f64" || other == "f64" then return "f64"
   | .call t _ =>
+    if ← staticFloat t then return "f64"
     let target ← callTarget t.text
     if ← intrinsicReflection {t with text := target} then return if target == "nameof" then "bytes" else "word"
     if ← integerConstructor target then return target
@@ -1018,7 +1038,7 @@ mutual
         let place ← resolve (".".intercalate (base.text :: fields))
         if let some (.array ..) := (← placeType place).bind (← get).calls.comparableSequence? then
           return place
-    if decimalOnly e then
+    if ← decimalOnly e then
       if let some ty := (← dest.mapM floatType?).join then
         return ← value e (some (← freshSlot ty))
       if (← bindingType other) == "f32" then
@@ -1086,7 +1106,7 @@ mutual
       assignSlot s dest (toString n)
     | .boolean s b => assignBoolean s dest b
     | .name t =>
-      if t.isDecimal then return ← decimal t dest
+      if t.isDecimal then return ← floatConstant t e dest
       assignSlot t.toSite dest (← resolve t.text)
     | .unary op arg =>
       if op.text == ".." then
@@ -1109,11 +1129,11 @@ mutual
       if op.text == "!" && (← isBoolean dest) then return ← materialize e dest
       if op.text == "-" then
         if let .name t := arg then
-          if t.isDecimal then return ← decimal t dest true
+          if t.isDecimal then return ← floatConstant t e dest
         if let .literal _ n := arg then
           if (← dest.mapM integerType?).join.isSome then return ← assignSlot op.toSite dest ("-" ++ toString n)
       let x ← if op.text == "!" then wordInput arg
-        else if op.text == "-" && decimalOnly arg then intOperand arg arg dest else word arg
+        else if op.text == "-" && (← decimalOnly arg) then intOperand arg arg dest else word arg
       match op.text with
       | "!" =>
         let r ← resultPlace dest
@@ -1214,6 +1234,9 @@ mutual
       | _ => problem (s.token "[") "expected a named view"
       return r
     | .call t args =>
+      if ← staticFloat t then
+        let #[expr] := args | problem t "static expects one floating expression"
+        return ← floatConstant t expr dest
       if t.text == "if word" then
         let #[test,yes,no] := args | problem t "expected two conditional values"
         let result ← resultPlace dest
@@ -1252,7 +1275,7 @@ mutual
       if args.isEmpty then
         let name := Source.Targets.name t.text
         if let some query := Source.LayoutQuery.fromCall? name then
-          if ← reflectionAvailable name then
+          if ← intrinsicAvailable name then
             let (_, [ty]) ← liftM (Core.nameArg t.text)
               | problem t s!"{name} expects one type argument"
             let out ← resultPlace dest
@@ -1331,8 +1354,8 @@ mutual
     if ty == some "word" then return ← word e none expected
     if let some t := ty then
       if let some path ← sharedSequence? e t wordInput then return path
-      if (← isFloatType t) && decimalOnly e then
-        return ← value e (some (← freshSlot t))
+      if ← isFloatType t then
+        if ← decimalOnly e then return ← value e (some (← freshSlot t))
       if (← isFixedInteger t) && !(e matches .name _) then return ← value e (some (← freshSlot t))
     if ty == some "bool" && !(e matches .name _) then return ← value e (some (← freshSlot "bool"))
     value e none expected

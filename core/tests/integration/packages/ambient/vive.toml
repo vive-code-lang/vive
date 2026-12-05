@@ -12,3 +12,4 @@ trust = ["std@1/ambient_f32.vive"]
 [exports]
 ambient_sum = "vive_sum"
 double_sum = "vive_double_sum"
+constants = "vive_constants"

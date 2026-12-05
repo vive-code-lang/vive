@@ -22,6 +22,9 @@ private def builtin (site : Site) (target : String) (args : List String) (dst : 
 private def application (token : Token) (args : List Input) (expected dst : Option String) : Read String := do
   if let some out ← copyBytes? token args dst then return out
   let ctx ← read
+  if staticFloat ctx token.text then
+    let [arg] := args | throw "static expects one decimal expression"
+    return ← decimal token.toSite arg.term dst
   let target := resolveTarget ctx token.text
   if args.isEmpty then
     let name := Source.Targets.name target
@@ -114,10 +117,10 @@ private def unary (e : Expr) (t : Token) (x : Term) : Term :=
     | "move" => move t.toSite x.term dst
     | "-" =>
       if let .name n := x.term then
-        if n.isDecimal then return ← decimal n true dst
+        if n.isDecimal then return ← decimal n.toSite e dst
       if let some number := negative? e then
         if (← fixedDestination? dst).isSome then return ← put t.toSite dst number
-      let v ← if decimals x.term then x.toInput.number x.term dst else x.toInput.word
+      let v ← if decimals (← read) x.term then x.toInput.number x.term dst else x.toInput.word
       minus t v dst
     | other => throw s!"unsupported unary operator '{other}'"
 
@@ -152,7 +155,7 @@ def term (e : Expr) : Term :=
     let x := term arg
     {scalar e x.eval with produce? := x.produce?}
   | .name n => scalar e fun dst => do
-    if n.isDecimal then return ← decimal n false dst
+    if n.isDecimal then return ← decimal n.toSite e dst
     put n.toSite dst (← name n.text)
   | .literal site n => scalar e fun dst => put site dst (toString n)
   | .boolean site b => scalar e fun dst => assignBool site dst b

@@ -42,10 +42,14 @@ def hostPath? (e : Expr) : Read (Option Surface.Host.Path) := do
 def hostStorage? (e : Expr) : Read (Option String) :=
   return (← hostPath? e).bind (Surface.Host.storage ·.type)
 
-def decimals : Expr → Bool
+def staticFloat (ctx : Context) (name : String) : Bool :=
+  name == "static" && resolveTarget ctx name == name && reflectionAvailable ctx name
+
+def decimals (ctx : Context) : Expr → Bool
   | .name t => t.isDecimal
-  | .unary _ x => decimals x
-  | .binary _ x y => decimals x && decimals y
+  | .call t _ => staticFloat ctx t.text
+  | .unary _ x => decimals ctx x
+  | .binary _ x y => decimals ctx x && decimals ctx y
   | _ => false
 
 def typeFor : Expr → Read String
@@ -87,6 +91,7 @@ def typeFor : Expr → Read String
       if left == "f64" || right == "f64" then return "f64"
     return "word"
   | .call t _ => do
+    if staticFloat (← read) t.text then return "f64"
     let target := resolveTarget (← read) t.text
     if intrinsicName (← read) target then return "bytes"
     if (← fixed target) && !(← read).calls.contains target then return target
