@@ -30,17 +30,19 @@ static void check_label(decltype(&vive_queue_label) read) {
 }
 
 static void check_visit(decltype(&vive_visit_queue) visit) {
+    namespace v = vive::borrowed;
     vive::reentrant_slot_state queue;
     vive::slot_state peer;
     static const vv_obj_Request requests[] = {{0}, {1}, {2}};
-    auto accept = [&](vv_slot_loan *a, vv_slot_loan *b, std::span<const vv_obj_Request> rows) noexcept {
-        assert(rows.size() == 1);
-        auto mode = rows[0].field_mode;
-        assert(rows.data() == &requests[mode]);
-        assert(!vv_slot_loan_bind(a, peer.get()));
-        auto *p = vv_slot_loan_bind(b, peer.get());
-        assert(p == peer.get());
-        return queue.with_loan(a, [&] {
+    struct Receiver {
+        vive::reentrant_slot_state& queue;
+        vive::slot_state& peer;
+        bool visit(vv_slot_loan *b, std::span<const vv_obj_Request> rows) {
+            assert(rows.size() == 1);
+            auto mode = rows[0].field_mode;
+            assert(rows.data() == &requests[mode]);
+            auto *p = vv_slot_loan_bind(b, peer.get());
+            assert(p == peer.get());
             uint64_t value;
             if (mode == 2) {
                 assert(!vive_length_if(queue.get(), 2, &value));
@@ -48,36 +50,46 @@ static void check_visit(decltype(&vive_visit_queue) visit) {
             }
             assert(vive_queue(queue.get(), 1, mode, &value));
             assert(vive_queue(p, 1, mode, &value));
-            return mode == 0;
-        });
-    };
-    const auto visitor = vive::borrowed::callback<vv_obj_Visits>(accept);
+            if (mode == 1) throw mode;
+            return true;
+        }
+    } host{queue, peer};
+    v::host_calls calls{host};
+    auto storage = v::on_loan<uint64_t>([](auto& h) noexcept -> auto& { return h.queue; });
+    const auto visitor = calls.bind<vv_obj_Visits>(storage);
     uint64_t out = 99;
+    assert(!visit(&visitor, peer.get(), queue.get(), &requests[0], 1, &out));
     assert(visit(&visitor, queue.get(), peer.get(), &requests[0], 1, &out) && out == 1);
     assert(!visit(&visitor, queue.get(), peer.get(), &requests[1], 1, &out) && out == 1);
+    try { calls.rethrow(); assert(false); }
+    catch (uint64_t mode) { assert(mode == 1); }
     assert(length_elsewhere(queue.get(), &out) && out == 2);
     assert(!visit(&visitor, queue.get(), peer.get(), &requests[2], 1, &out) && out == 2);
     for (auto *s : {queue.get(), peer.get()}) assert(s->failed && !s->drop);
 }
 
 static void check_paint(decltype(&vive_paint_rows) paint) {
+    namespace v = vive::borrowed;
     vive::reentrant_buffer_state rows, other;
     vv_obj_Brush brush;
-    auto visit = [&](vv_buffer_loan *loan, uint64_t count) noexcept {
-        assert(!vv_buffer_loan_bind(loan, other.get()));
-        return rows.with_loan(loan, [&] {
+    struct Painter {
+        vive::reentrant_buffer_state& rows;
+        vv_obj_Brush& brush;
+        decltype(&vive_paint_rows) run;
+        bool paint(uint64_t count) const noexcept {
             uint64_t added;
             if (count == 2) {
-                assert(paint(&brush, rows.get(), 1, &added) && added == 1);
+                assert(run(&brush, rows.get(), 1, &added) && added == 1);
             } else if (count == 4) {
-                assert(!paint(&brush, rows.get(), 0, &added));
+                assert(!run(&brush, rows.get(), 0, &added));
                 return true; // Reentry fault overrides the host's success.
             }
             return vive_grow_image(rows.get(), count) && count != 3;
-        });
-    };
-    brush = vive::borrowed::callback<vv_obj_Brush>(visit);
+        }
+    } host{rows, brush, paint};
+    brush = v::callback<vv_obj_Brush>(host, v::on_loan([](auto& h) noexcept -> auto& { return h.rows; }));
     uint64_t added = 0;
+    assert(!paint(&brush, other.get(), 1, &added));
     assert(paint(&brush, rows.get(), 2, &added) && added == 2);
     assert(!paint(&brush, rows.get(), 3, &added) && rows.get()->buffer.len == 3);
     assert(!paint(&brush, rows.get(), 4, &added) && rows.get()->failed);

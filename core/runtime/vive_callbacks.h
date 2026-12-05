@@ -139,10 +139,11 @@ bool dispatch(Host& host, Raw... args) noexcept(detail::method_type<Method>::no_
 namespace detail {
 
 template<class Host> struct direct {
+  static const Host& receiver(const void* state) noexcept { return *static_cast<const Host*>(state); }
   template<auto Method, class... Args>
   static bool call(const void* state, Args... args) noexcept {
     static_assert(method_type<Method>::no_throw, "a Vive callback must not unwind");
-    return dispatch<Method>(*static_cast<const Host*>(state), args...);
+    return dispatch<Method>(receiver(state), args...);
   }
 };
 
@@ -173,6 +174,50 @@ constexpr auto select() {
     return typename methods<Interface>::template named<Host>{};
 }
 
+// Overload resolution uses the exact signature of each table slot. Consume
+// one leading loan (optionally after Prefix), leaving any other loans explicit.
+template<class Store, class... Prefix> struct loan_binding {
+  template<class Next> struct target {
+    using Owner = decltype(Store{}(Next::receiver(nullptr)));
+    using Loan = typename std::remove_reference_t<Owner>::loan_type;
+    static_assert(std::is_lvalue_reference_v<Owner> && noexcept(Store{}(Next::receiver(nullptr))),
+                  "select a live reentrant store with a noexcept function");
+
+    template<auto Method, class... Args>
+    static bool enter(const void* state, Loan* loan, Args... args) noexcept {
+      return Store{}(Next::receiver(state)).with_loan(loan, [&] {
+        return Next::template call<Method>(state, args...);
+      });
+    }
+
+    template<auto Method, class... Args> requires (sizeof...(Prefix) > 0)
+    static bool enter(const void* state, Prefix..., Loan* loan, Args... args) noexcept {
+      return enter<Method>(state, loan, args...);
+    }
+
+    template<auto Method, class... Args>
+    static bool call(const void* state, Args... args) noexcept {
+      using Entry = bool (*)(const void*, Args...) noexcept;
+      if constexpr (requires { static_cast<Entry>(&enter<Method>); })
+        return static_cast<Entry>(&enter<Method>)(state, args...);
+      else
+        return Next::template call<Method>(state, args...);
+    }
+  };
+};
+
+}
+
+template<class... Prefix, class Store> requires std::is_empty_v<Store>
+constexpr auto on_loan(Store) noexcept { return detail::loan_binding<Store, Prefix...>{}; }
+
+template<class Interface, auto... Methods, class Host, class Store, class... Prefix>
+  requires std::is_lvalue_reference_v<Host>
+[[nodiscard]] constexpr Interface callback(Host&& host, detail::loan_binding<Store, Prefix...>) noexcept {
+  using H = std::remove_cvref_t<Host>;
+  using Pack = decltype(detail::select<Interface, H, Methods...>());
+  using Target = typename detail::loan_binding<Store, Prefix...>::template target<detail::direct<H>>;
+  return Pack::template bind<Interface, Target>(std::addressof(host));
 }
 
 #if defined(__cpp_exceptions)
@@ -185,6 +230,8 @@ public:
   explicit host_calls(Host& receiver) noexcept : host(receiver) {}
   host_calls(Host&&) = delete;
   host_calls(const host_calls&) = delete;
+
+  static Host& receiver(const void* state) noexcept { return static_cast<const host_calls*>(state)->host; }
 
   template<auto Method, class... Args>
   static bool call(const void* state, Args... args) noexcept {
@@ -201,6 +248,13 @@ public:
   [[nodiscard]] Interface bind() & noexcept {
     using Pack = decltype(detail::select<Interface, std::remove_cv_t<Host>, Methods...>());
     return Pack::template bind<Interface, host_calls>(this);
+  }
+
+  template<class Interface, auto... Methods, class Store, class... Prefix>
+  [[nodiscard]] Interface bind(detail::loan_binding<Store, Prefix...>) & noexcept {
+    using Pack = decltype(detail::select<Interface, std::remove_cv_t<Host>, Methods...>());
+    using Target = typename detail::loan_binding<Store, Prefix...>::template target<host_calls>;
+    return Pack::template bind<Interface, Target>(this);
   }
 
   void rethrow() const {

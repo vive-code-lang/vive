@@ -209,6 +209,7 @@ class reentrant_state {
     owned_state<State, Dispose> owner_;
     State *current_ = owner_.get();
 public:
+    using loan_type = Loan;
     reentrant_state() noexcept = default;
     reentrant_state(const reentrant_state&) = delete;
     reentrant_state& operator=(const reentrant_state&) = delete;

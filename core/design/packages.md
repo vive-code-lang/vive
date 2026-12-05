@@ -1491,9 +1491,35 @@ Pass `dest` to nested calls in this scope. It retains the buffer’s
 element type. Read-only calls accept it too. Obtain any spans again
 after a call that can grow the buffer.
 
-For calls through C pointers, give the host a
-`vive::reentrant_slot_state` or `vive::reentrant_buffer_state` member. It stays at one address for its
-lifetime. In the callback, use the following pattern.
+For calls through C pointers, keep a `vive::reentrant_slot_state` or
+`vive::reentrant_buffer_state` in the host. The owner stays at one
+address. To bind the same store across several methods in C++20, name
+it once when you bind the interface.
+
+```cpp
+namespace v = vive::borrowed;
+v::host_calls calls{receiver};
+auto queue = v::on_loan<uint64_t>([](auto& host) noexcept -> auto& { return host.queue; });
+auto visitor = calls.bind<vv_obj_Visits>(queue);
+```
+
+In the [queue example](../tests/integration/packages/queue/lib.vive),
+the method starts with a count and two editable stores. The host can
+read the count from the queue. It explicitly omits the leading
+`uint64_t` and uses the first loan for `host.queue`. The host method
+receives the **second** loan and the request span. A loan for a
+different queue refuses before calling the method.
+
+Use `v::on_loan(selector)` when the loan comes first. The selector
+must be stateless and `noexcept` and return the store by reference.
+If you specify prefix types, the adapter also accepts them immediately
+before the loan. It consumes only an exact match and passes methods
+without either form their ordinary arguments. Use this only for
+context that the host already has. A non-throwing receiver can use
+`v::callback<Port>(receiver, queue)` instead.
+
+To select a store from the arguments or inspect the context yourself,
+keep the loan parameter and bind it inside the method.
 
 ```cpp
 return host.queue.with_loan(loan, [&] { return host.deliver(message); });
