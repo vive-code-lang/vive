@@ -416,12 +416,18 @@ To share the loop as well, take a typed view. This worker uses
 fn count_rows(edit rows:mutview<Tally>, size:word)
   for i in 0..rows.len
     expand Count(rows[i], size)
+
+fn count_one(edit total:Tally, size:word)
+  count_rows(edit total, size)?
 ```
 
-Call `count_rows(edit rows, size)?` with a single `Tally`, an
-`array<Tally,4>`, a `buffer<Tally>` or a `mutview<Tally>`. One record
-lends one row. Arrays lend all rows and buffers lend the initialized
-rows. The native worker edits them in place. If a
+Pass `edit total` directly. The callee borrows the address of `total`
+with a length of one. No array or record copy is needed. Window
+syntax like `total[0,1]` requires an indexed parent.
+
+The same worker accepts an `array<Tally,4>`, a `buffer<Tally>` or
+a `mutview<Tally>`. Arrays lend all rows and buffers lend the
+initialized rows. The worker edits them in place. If a
 `slots<buffer<Tally>>` holds the buffer, write
 `count_rows(edit pool[index], size)?`. A vacant slot refuses before
 the loop starts.
