@@ -2949,6 +2949,12 @@ Under `[native]`, `local = ["vive_scale"]` lets the selected C export import eli
 
 A `local` entry such as `"read.vive#compact"` selects a concrete worker by its package-relative file and procedure name. When reachable from a C export, it has a separate worker unit with the same local import policy. Selecting a worker adds no C entry and leaves the procedure’s visibility unchanged. Callers may still import eligible definitions.
 
+Optimized callers can import a straight-line worker that only passes
+one scalar through copies, field projections or single-field products.
+This permits a private constructor and reader to keep their source
+interface without a separate native call. Explicit placement, cold and
+opaque boundaries still apply.
+
 For [VC-013](#vc-013), the final package can map a declaring
 module’s exact origin to a relative C include name under
 `[native.headers]`. The include follows each C unit or inline body

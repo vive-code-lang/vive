@@ -52,6 +52,33 @@ fn other(p:ref<Part>) -> x = p.index
     assert emit(work, "warm", "--debug-info")[1] == emit(work, "cold", "--debug-info")[1]
 
 
+def scalar_transfers(work):
+    (work / "vive.toml").write_text('[package]\nname="fields"\nversion="1"\nsources=["box.vive","lib.vive"]\n'
+                                    '[exports]\nfirst="vive_first"\nsecond="vive_second"\nidle="vive_idle"\n')
+    (work / "lib.vive").write_text("""import box.vive
+fn first(x:word) -> y:word
+  b := wrap(x)?
+  return read_box(&b)?
+fn second(x:word) -> y:word
+  b := wrap(x +% 1)?
+  return read_box(&b)?
+fn idle(x:word) -> y:word = x +% 2
+""")
+    # Both forms retain the same signature, read effect and outcomes.
+    for i, extra in enumerate((2, 0, 3)):
+        expr = f"box.item +% {extra}" if extra else "box.item"
+        (work / "box.vive").write_text("private record Box item:word derive copy forget\n"
+                                       "fn wrap ?box:Box x:word -> box = Box(x)\n"
+                                       f"fn read_box(box:ref<Box>) -> item:word = {expr}\n")
+        plan = build(work, f"transfer{i}")
+        lib = ctypes.CDLL(plan["output"])
+        for name, result in (("first", 10), ("second", 11)):
+            assert value(lib, name, 10) == (True, result + extra)
+            assert len(plan["imported_bodies"]["vive_" + name]) == (1 if extra else 2)
+        if i:
+            assert "vive_idle" not in plan["planned"]
+
+
 def store_workers(work):
     (work / "vive.toml").write_text('[package]\nname="store"\nversion="1"\n'
                                      '[exports]\nuse="vive_use"\n[native]\ninline=["vive_use"]\n')
@@ -294,6 +321,8 @@ def shared_targets(work):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-fields-") as tmp:
         field_locations(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-transfer-") as tmp:
+        scalar_transfers(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-header-") as tmp:
         store_workers(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-indexed-") as tmp:

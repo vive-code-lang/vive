@@ -148,6 +148,9 @@ def refresh(old, changed, compile_plan, previous_fact, inline):
                 return None
             nodes[n] = row
             pending.update(prices[n] - done)
+            # Straight-line callers also import a zero-cost scalar transfer.
+            if (before["price"] == 0) != (row["price"] == 0):
+                pending.update(clients[n] - done)
         for n, fact in result["facts"]:
             if clients[n] and previous_fact(n) != fact:
                 pending.update(clients[n] - done)

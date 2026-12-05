@@ -5,6 +5,23 @@ import Vive.Core.Optimize.Loops.Lanes.Helpers
 namespace Vive.Compiler.Package
 open Core
 
+/-- A straight-line wrapper transports one scalar through copies, field
+    projections or single-field products without computing a new value. -/
+private def scalarTransfer (p : CheckedProc) : Bool := Id.run do
+  let [a, b] := p.decl.args | return false
+  if a.live == b.live || !(a.ty.isScalar || b.ty.isScalar) then return false
+  for h : pc in [:p.code.size] do
+    match p.code[pc] with
+    | .ret true => return pc+1 == p.code.size
+    | .step op yes no =>
+      if yes != pc+1 || no != yes then return false
+      match op with
+      | .set _ (.reg _) | .move .. | .pack _ [_] | .unpack _ [_]
+      | .scalar _ (.project ..) | .scalar _ (.copy _) => pure ()
+      | _ => return false
+    | _ => return false
+  return false
+
 /-- Estimate the extra work in an inlined body. Local word copies, lengths
     carried by byte arguments and loan cleanup need no new computation.
     Only literal expressions propagate as constants. -/
@@ -15,6 +32,7 @@ def importPrice (p : CheckedProc) : Option Nat := Id.run do
     -- body and the C compiler sees any implementation from a header.
     if leaf matches .external _ then return some 1
     return (Loops.Lanes.Helpers.ambientOperation? leaf).map fun _ => 1
+  if scalarTransfer p then return some 0
   let args := p.decl.args.toArray
   let mut folded : Std.HashSet Nat := {}
   let mut price := p.code.size
@@ -87,7 +105,9 @@ private def Copies.include? (s : Copies) (graph : Std.HashMap String CheckedProc
       -- A same-size edit can move a call into or out of the loop even
       -- when this group ultimately fails to fit.
       modify fun r => {r with bodies := r.bodies.insert name}
-      let owned := callees.filter (!boundaries.contains ·)
+      -- A copied body needs the same transparent callees as its own unit,
+      -- even when it spent the last of the caller's budget.
+      let owned := callees.filter fun n => !boundaries.contains n || price n == some 0
       pending := (loopCalls p).toList.map (·, true) ++ owned.map (·, false) ++ pending
   return some state
 
@@ -110,6 +130,9 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
     pending := callees.filter (!boundaries.contains ·) ++ pending
     if p.decl.cold then continue
     state := {state with budget := state.budget + p.code.size}
+    for callee in callees do
+      if boundaries.contains callee && price callee == some 0 then
+        state := {state with localNames := state.localNames.insert callee}
     if !callees.isEmpty then hot := hot ++ loopCalls p
   -- Breadth first gives direct loop calls priority over deeper wrappers.
   let mut seen : Std.HashSet String := {}
