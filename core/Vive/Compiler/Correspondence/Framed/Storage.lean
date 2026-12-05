@@ -278,13 +278,15 @@ private def exchange (site : Site) (value root : String) : List (Subscript × St
 /-- Body of a resident edit, in the lexical context of its assignment.
     Its arguments are the borrowed row, the remaining coordinates and
     the replacement. The replacement slot receives the old value. -/
-private def editor (site : Site) (writing : ResidentSource) (first : Subscript)
-    (tail : List Subscript) (ty : String) : Read Program := do
+private def editor (site : Site) (writing : EditorSource) (first : Subscript)
+    (tail : List Subscript) (ty : String) (next : Option Surface.Frame.WorkerName) : Read Program := do
   let indices := writing.arguments
   let slots := writing.slots first.element ty
   let place := ".".intercalate ("row" :: first.fields)
   let body : Read Unit := do
-    exchange site "value" place (tail.zip indices)
+    match next with
+    | some w => effect site "edit.call" ([w.target, place] ++ indices ++ ["value"]) .propagate
+    | none => exchange site "value" place (tail.zip indices)
     append site (.finish true)
     if (← get).propagated then
       mark site "(ordinary refusal)"
@@ -294,14 +296,28 @@ private def editor (site : Site) (writing : ResidentSource) (first : Subscript)
   let (_,out) ← liftM ((body.run (← read)).run start)
   return {out.program with scopePath := from_, origin := .resident writing first.element ty}
 
-private def edit (site : Site) (first : Subscript) (tail : List Subscript) (p : Selected)
-    (coords : List Surface.Frame.ScalarRead) (value : String) (origin : ResidentSource) : Read Unit := do
+private def residentWorker (site : Site) (writing : EditorSource) (ty : String)
+    (first : Subscript) (tail : List Subscript) : Read Surface.Frame.WorkerName := do
+  let next ← match tail with
+    | [] => pure none
+    | step :: rest =>
+      if Surface.Frame.residentExchange step.kind (!step.fields.isEmpty || !rest.isEmpty) then
+        let i := writing.outer.val + 1
+        if h : i < writing.path.coordinates.length then
+          some <$> residentWorker site {writing with outer := ⟨i,h⟩} ty step rest
+        else throw "missing resident coordinate"
+      else pure none
   let selectors := (first :: tail).map (fun step => ".".intercalate step.fields)
   let key := "_".intercalate ((first.element :: selectors).map Identifier.component)
   let (w,created) ← intern "exchange" key
   if created then
-    let body ← editor site origin first tail p.ty
+    let body ← editor site writing first tail ty next
     modify fun s => {s with workers := s.workers.push (w.declaration,body)}
+  return w
+
+private def edit (site : Site) (first : Subscript) (tail : List Subscript) (p : Selected)
+    (coords : List Surface.Frame.ScalarRead) (value : String) (origin : ResidentSource) : Read Unit := do
+  let w ← residentWorker site ⟨origin,⟨0,origin.indexed⟩⟩ p.ty first tail
   let args ← coords.mapM fun x => do
     let dst ← temporary
     effect site "set" [dst,x.saved]

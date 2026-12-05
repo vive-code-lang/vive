@@ -16,11 +16,9 @@ def labels : List (Arg × List String) → List Label :=
   List.flatMap fun (i,fields) => .index i :: fields.map Label.field
 
 def parameters (fs : List (List String)) := labels <| fs.zipIdx.map fun (xs,i) => ((.reg i : Arg),xs)
-def workerPath (s : ResidentSource) := match s.path.selectors with
+def workerPath (s : EditorSource) := match s.path.selectors.drop s.outer.val with
   | [] => []
   | fs::rest => fs.map Label.field ++ parameters rest
-
-def arity (s : ResidentSource) := s.path.coordinates.length - 1
 
 inductive Spells (rs : List Record) (file : String) : Ty → List Label → Path → Ty → Prop where
   | done : Spells rs file t [] [] t

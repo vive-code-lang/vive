@@ -149,9 +149,10 @@ For deeper edits, such as `pages[i].items[j].count += 1`, each
 owning collection lends its selected item. Other fields can keep
 move-only resources. A missing inner item refuses the assignment.
 The [nested sheet](../core/tests/integration/objects/storage.vive)
-uses two slot stores and a buffer. Its worker safety is checked.
-The source correspondence proof for indexed assignments does not
-yet cover sparse stores.
+uses two slot stores and a buffer. The source reader associates each
+editor with its subscript and the remaining indices. The workers pass
+`workerSafety`. The `sourceFramed` proof of the complete assignment
+does not yet cover sparse stores.
 
 When cases follow the same rule, generate the arms of a single
 `match`. This [queue reader](../core/tests/integration/packages/queue/jobs.vive)

@@ -11,24 +11,24 @@ namespace Vive.Compiler.Correspondence.Framed.Indexed.Edits.Workers
 open Core Reference Library
 open FrameOccupancy.Composition (layout Shaped)
 
-def contract (s : ResidentSource) (row item : Ty) :=
+def contract (s : EditorSource) (row item : Ty) :=
   [("row",row)] ++ s.arguments.map (·,Ty.word) ++ [("value",item)]
 
 def formals (q : CheckedProc) := q.decl.args.map fun f => (f.name,f.ty)
 
-structure Editor (s : ResidentSource) (p : Checked) (q : CheckedProc) (row item : Ty) (route : Path) : Prop where
+structure Editor (s : EditorSource) (p : Checked) (q : CheckedProc) (row item : Ty) (route : Path) : Prop where
   inputs : formals q = contract s row item
   source : Spells p.records q.decl.origin row (workerPath s) route item
-  execution : Executable p q route (arity s)
+  execution : Executable p q route s.remaining
 
-def Valid (s : ResidentSource) (p : Checked) (q : CheckedProc) := ∃ row item route, Editor s p q row item route
+def Valid (s : EditorSource) (p : Checked) (q : CheckedProc) := ∃ row item route, Editor s p q row item route
 
-def editor (s : ResidentSource) (p : Checked) (q : CheckedProc) : Result (PLift (Valid s p q)) := do
+def editor (s : EditorSource) (p : Checked) (q : CheckedProc) : Result (PLift (Valid s p q)) := do
   let some first := q.decl.args.head? | throw "missing resident argument"
   let some last := q.decl.args.getLast? | throw "missing resident replacement"
   if args : formals q = contract s first.ty last.ty then
     let path ← parse p.records q.decl.origin first.ty last.ty (workerPath s)
-    let ran ← execute p q path.val (arity s)
+    let ran ← execute p q path.val s.remaining
     return ⟨_,_,_,args,path.property,ran.down⟩
   else throw "different resident editor arguments"
 
@@ -54,7 +54,7 @@ def certify (p : Checked) (q : CheckedProc) : (o : FrameOrigin) → Result (PLif
 
 theorem Editor.runs {x : Input} (h : Editor s p q row item route)
     (typed : Shaped p.records (layout p.records row) x.storage) :
-    x.Runs p q route (arity s) := h.execution.runs h.source.shape typed
+    x.Runs p q route s.remaining := h.execution.runs h.source.shape typed
 
 /-- Every oracle observes the same completed result at the original
     argument prefix. Local slots beyond that prefix are private. -/

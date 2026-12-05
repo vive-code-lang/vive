@@ -84,34 +84,41 @@ def WrittenStore.resident (s : WrittenStore) : Except String ResidentSource :=
   | some (.index p site coordinate fs) => .ok ⟨s,.index p site coordinate fs,by simp [PlacePath.coordinates],h⟩
   | _ => .error "expected a resident path"
 
-namespace ResidentSource
+/-- A resident editor starts at one subscript of the original path.
+    Earlier subscripts are consumed by the caller and enclosing editors. -/
+structure EditorSource extends ResidentSource where
+  outer : Fin path.coordinates.length
 
-def arguments (src : ResidentSource) : List String :=
-  (List.range (src.path.coordinates.length - 1)).map (fun i => "index" ++ toString i)
+namespace EditorSource
 
-def slots (src : ResidentSource) (row replacement : String) : List (String × String) :=
+def remaining (src : EditorSource) := src.path.coordinates.length - (src.outer.val + 1)
+
+def arguments (src : EditorSource) : List String :=
+  (List.range src.remaining).map (fun i => "index" ++ toString i)
+
+def slots (src : EditorSource) (row replacement : String) : List (String × String) :=
   [("row",row)] ++ src.arguments.map (·,"word") ++ [("value",replacement)]
 
 def formal (slot : String × String) : Source.Formal :=
   {name := slot.1, type := some slot.2, live := true}
 
-def signature (src : ResidentSource) (row replacement : String) : Source.Signature :=
+def signature (src : EditorSource) (row replacement : String) : Source.Signature :=
   {entry := (src.slots row replacement).map (Source.Field.slot ∘ formal), ok := ⟨true,[]⟩,err := ⟨true,[]⟩}
 
-theorem signature_fields (src : ResidentSource) :
+theorem signature_fields (src : EditorSource) :
     (src.signature row replacement).formals = (src.slots row replacement).map formal := by
   simp [signature,Source.Signature.formals,List.filterMap_map,Function.comp_def]
 
-/-- The first coordinate addresses the enclosing resident in the
+/-- The current coordinate addresses the enclosing resident in the
     caller. The editor takes that row, each remaining coordinate and
     the replacement, in that order. -/
-theorem arity (src : ResidentSource) :
-    (src.signature row replacement).formals.length = src.path.coordinates.length + 1 := by
+theorem arity (src : EditorSource) :
+    (src.signature row replacement).formals.length + src.outer.val = src.path.coordinates.length + 1 := by
   rw [signature_fields]
-  simp [slots,arguments]
-  have := src.indexed
+  simp [slots,arguments,remaining]
+  have := src.outer.isLt
   omega
 
-end ResidentSource
+end EditorSource
 
 end Vive.Compiler.Correspondence.Framed

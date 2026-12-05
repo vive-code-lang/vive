@@ -79,7 +79,7 @@ inductive FrameOrigin where
   | authored
   | lifted (header : Source.Signature) (captures : CapturePlan) (receiver : Option Receiver)
   | adapter (receiver : Receiver)
-  | resident (assignment : ResidentSource) (row value : String)
+  | resident (assignment : EditorSource) (row value : String)
   | relay (call : EditCall.Relay)
 
 def FrameOrigin.signature (header : Source.Signature) : FrameOrigin → Source.Signature

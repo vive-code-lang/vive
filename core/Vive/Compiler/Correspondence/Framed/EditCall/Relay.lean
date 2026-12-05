@@ -63,7 +63,7 @@ def Relay.arguments (r : Relay) :=
 
 def Relay.signature (r : Relay) : Source.Signature :=
   let keep := r.kept.map fun f => {f with type := f.type <|> r.callee.frame.resultType f.name}
-  let inputs := ResidentSource.formal (r.row,r.element) :: keep
+  let inputs := EditorSource.formal (r.row,r.element) :: keep
   {entry := inputs.map Source.Field.slot, ok := r.callee.editorExit inputs, err := ⟨true,[]⟩}
 
 end Vive.Compiler.Correspondence.Framed.EditCall
