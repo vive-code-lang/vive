@@ -978,6 +978,23 @@ the range is live, initialized, writable and exclusively available
 until the last derived loan ends. Use zero extent for storage that
 has no initialized bytes yet.
 
+#### Edit typed rows in place
+
+If the host owns an array of initialized C objects, use the number
+of **elements** as the extent. The element must accept all bit
+patterns. Padding between fields is allowed.
+
+```vive
+record PageRow repr C tag:u8 count:word derive copy forget
+extern region counters(edit page:PageOwner) -> rows:mutview<PageRow>@page = address extent
+```
+
+With `rows := counters(edit page)?`, the expression
+`rows[i].count += 1` updates the original object. Opening checks
+alignment and that the entire byte range fits. It makes no copy and
+holds the owner's exclusive loan. See the [native caller](../tests/integration/allocators/pins.c)
+for two padded rows and invalid ranges.
+
 #### Lend immutable rows
 
 Use a reference to the owner and return a `slice<T>` for shared reads.

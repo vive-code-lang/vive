@@ -135,6 +135,16 @@ fn paint_page(write:word) -> size:word
   drop data
   return page.extent
 
+record PageRow repr C tag:u8 count:word derive copy forget
+extern region counters(edit page:PageOwner) -> rows:mutview<PageRow>@page = address extent
+
+fn increment_page(index:word) -> value:PageRow
+  using page := PageOwner(claim(1)?, ..0)
+  map_page(edit page.address, edit page.extent)?
+  rows := counters(edit page)?
+  rows[index].count += 1
+  return rows[index]
+
 private record PageTable pin:PagePin address count:word
 extern region page_table(table:ref<PageTable>) -> rows:slice<bytes>@table = address count
 

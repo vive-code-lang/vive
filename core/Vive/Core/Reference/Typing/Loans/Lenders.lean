@@ -55,8 +55,8 @@ theorem named_lender (sig : Signature (g.withProc d)) (kind : readType s.ty) (na
     exact Option.some.inj match_
   rcases loans with loans | region
   · exact ⟨src,hit,live,eq.symm ▸ lender_type kind loans,root,rfl⟩
-  rw [(Proc.regionLender_iff.mp region).2.1] at kind
-  contradiction
+  have exclusive := (Proc.regionLender_iff.mp region).2.1
+  cases ty : s.ty <;> simp [ty, readType, Ty.isExclusiveView] at kind exclusive
 
 theorem lender (sig : Signature (g.withProc d)) (read : readType ((g.withProc d).ty i))
     (declared : (g.withProc d).roots i = some src) (parent : j ∈ src.roots) :

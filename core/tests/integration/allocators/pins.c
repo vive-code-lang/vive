@@ -49,6 +49,17 @@ int main(void) {
     assert(paint(base_addr, 8, true));
     assert(cells[0] == 17 && cells[1] == 31 && cells[2] == 42);
 
+    vv_obj_PageRow counters[] = {{1, 21}, {2, 34}}, changed;
+    base = (uintptr_t)counters;
+    length = 2;
+    assert(vive_increment_page(1, &changed) && changed.field_tag == 2 && changed.field_count == 35);
+    assert(counters[0].field_count == 21 && counters[1].field_count == 35 && !refs[1]);
+    ++base;
+    assert(!vive_increment_page(0, &changed));
+    --base;
+    length = SIZE_MAX / sizeof(*counters) + 1;
+    assert(!vive_increment_page(0, &changed) && changed.field_count == 35 && !refs[1]);
+
     const uint8_t byte = 51;
     const vv_bytes rows[] = {{NULL, 0}, {&byte, 1}};
     uint64_t value = 99;

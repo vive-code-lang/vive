@@ -65,16 +65,18 @@ private def nativeReturn (mode : Foreign.CResult) (call status endPtr : String) 
 def Emitter.regionBody (e : Emitter) (prototype address extent : String) : Result String := do
   let (base,size) ← Foreign.regionFields e.proc.decl e.graph.records address extent
   let owner := e.place 0 ++ if (← e.typeAt 0) matches .ref _ then "->" else "."
-  let (pointer, invalid) := match ← e.typeAt 1 with
-    | .slice elem =>
-      ("const " ++ e.layout.ctype elem ++ " *", HostABI.invalidSliceShape e.layout elem "base" "size" ++
+  let view ← e.typeAt 1
+  let (pointer, invalid) := match view with
+    | .slice elem | .view true elem =>
+      (pointerType (e.layout.ctype elem) (!view.isExclusiveView), HostABI.invalidSliceShape e.layout elem "base" "size" ++
         " || !vv_byte_range_valid(base, size * sizeof *base)")
     | _ => ("uint8_t *", "!vv_byte_range_valid(base, size)")
+  let data := if view.isTypedView then "(uint8_t *)base" else "base"
   return C.function prototype [
     .text s!"  {pointer}base = ({pointer})(uintptr_t){owner}f{base};",
     .text s!"  size_t size = {owner}f{size};",
     .text s!"  if ({invalid}) return false;",
-    .text s!"  {e.place 1}.data = base; {e.place 1}.len = size; return true;"]
+    .text s!"  {e.place 1}.data = {data}; {e.place 1}.len = size; return true;"]
 
 def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : List Record) : String := Id.run do
   let args := e.proc.decl.args.zipIdx
