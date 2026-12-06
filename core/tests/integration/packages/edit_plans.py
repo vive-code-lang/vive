@@ -294,14 +294,23 @@ end
 
 def supplied_branch(work):
     (work / "vive.toml").write_text('[package]\nname="branch"\nversion="1"\n'
-                                    '[exports]\nfirst="vive_first"\nother="vive_other"\n')
+                                    '[exports]\nfirst="vive_first"\nother="vive_other"\ntotal="vive_total"\n')
     program = """places: word
 fn select_word mode n -> word
   key = mode
   if key == 1 return n *% 2
-  return n +% 3
+  # Keep the fallback above the loop's import budget.
+  v = n
+  static for i in ..32
+    v ^= i
+  return v +% 3
 fn first n -> word = select_word(1, n)?
 fn other n -> word = select_word(n, n)?
+fn total n -> result
+  sum = 0
+  for i in ..n
+    sum += first(i)?
+  return sum
 """
     # Preserve the signature and body size while changing the copied
     # selector, including a second edit that still cannot specialize.
@@ -314,7 +323,12 @@ fn other n -> word = select_word(n, n)?
         assert value(lib, "first", 7) == (True, 14 if slot == "mode" else 7 + addend)
         assert value(lib, "other", 7) == (True, 7 + addend)
         assert emit(work, "warm")[1] == emit(work, f"cold{i}")[1]
-        assert any(info["imported_bodies"].values()) == (slot == "mode")
+        assert value(lib, "total", 2) == (True, 2 if slot == "mode" else 2 + addend)
+        # The copy of first inside total supplies the same literal.
+        imported = info["imported_bodies"]
+        for caller in ("vive_first", "vive_total"):
+            assert any("select" in name for name in imported[caller]) == (slot == "mode")
+        assert not imported["vive_other"]
 
 
 def loop(work):

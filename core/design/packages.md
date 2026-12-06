@@ -2770,6 +2770,12 @@ It charges for the extra work a new body brings in. Importing it gives
 the C compiler more opportunities to optimize the loop. Editing that
 helper can then rebuild the caller’s object too.
 
+A wrapper imported into the loop can pass a constant to a larger worker.
+The planner groups call sites that supply the same constants. If every
+group reduces to a smaller, call-free body, it counts each distinct
+body once against the remaining budget. A varying selector can prevent
+this optimization.
+
 Use `--emit-dir DIR` with `build` to inspect generated C, the symbol index and byte-access remarks in `bounds.json`. `--profile dev` skips body imports and expensive Core passes and selects Clang `-O0`. Release uses `-O3`. `--thinlto` lets Clang optimize across object boundaries. The [package planning code](../tools/packages/planning.py) tracks dependency changes, and the [compiler export study](../../benchmarks/studies/core/compiler_exports/README.md#independent-packages) describes the measured tradeoffs.
 
 For a driver or manifest change run `./dev check packages` from the repository root. The [integration fixtures](../tests/integration/packages) exercise source and archive consumers, public promises, native calls and rebuilds. The [dated compiler study](../../benchmarks/results/2026-11-14-linear-compiler/README.md#packages-and-rebuilds) records timing and memory for its specific workloads.

@@ -157,6 +157,7 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
     if !callees.isEmpty then
       hot := hot ++ loopCalls p
       callers := callers.push p
+  let original := state.localNames
   -- Breadth first gives direct loop calls priority over deeper wrappers.
   let mut seen : Std.HashSet String := {}
   let mut i := 0
@@ -171,7 +172,11 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
     unless state.localNames.contains name do
       let some next ← state.include? graph deps price boundaries name | continue
       state := next
-    hot := hot ++ (deps p).toArray
+    let callees := deps p
+    -- A copied wrapper can supply a literal to its own call. Its sites
+    -- participate in the same residual budget as the original callers.
+    if !original.contains name && !callees.isEmpty then callers := callers.push p
+    hot := hot ++ callees.toArray
   if state.budget > 0 then
     let localNames := state.localNames
     let uses := ContextCalls.CallIndex.build callers.toList fun n => boundaries.contains n && !localNames.contains n
