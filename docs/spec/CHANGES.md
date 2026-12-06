@@ -4,6 +4,16 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 435 / contract 448 — call a C function supplied at runtime
+
+Under [VC-013](../../core/spec/SPEC.md#vc-013), a trusted provider
+can call the function designated by its first input. Its declaration
+sets the native signature and the handling of the return value.
+Both named and addressed functions can receive a byte view without
+its count and check a returned end pointer. Existing callers stay
+unchanged.
+[Call a function by address](../../core/design/packages.md#call-a-c-function-supplied-at-runtime)
+
 ## Draft 434 / contract 447 — inline through indexed edits
 
 Under [VC-013](../../core/spec/SPEC.md#vc-013), an inline request for a
@@ -7752,3 +7762,5 @@ Interface review at `742244b11a776121987708f8abe43e41d665a83a`: Review inferred 
 Interface review at `615c87da37e985d82a40ea4357f090fe3631a265`: Review direct construction of empty sparse stores with both occupancy layouts
 
 Interface review at `5078d26b5f7341a53d7052699afd0c5d93e67d9a`: Review selected worker inlining at checked indexed edit sites
+
+Interface review at `13c7493a8a86e5db861b46187735412a7fec4955`: Review typed function addresses, borrowed arguments and returned end pointers

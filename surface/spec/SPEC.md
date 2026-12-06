@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.434 / contract 447.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `5078d26b5f7341a53d7052699afd0c5d93e67d9a`.
+> **Paired edition 0.1-draft.435 / contract 448.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `13c7493a8a86e5db861b46187735412a7fec4955`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -263,6 +263,23 @@ With `value`, choose the scalar type of the C return. A native
 `float` or `double` uses `f32` or `f64`. A returned address is a word
 whose lifetime the host must honor. See the [Core rules](../../core/spec/SPEC.md#native-return-conventions)
 for the allowed input, result and refusal shapes.
+
+To call a C function supplied by the host, write `*fp` in place of
+the symbol and name `fp:word` as the first input. A zero address
+refuses without invoking the function. Hints apply to the other live
+inputs. Use `value` for the scalar result type or `value(size_t)` to
+name a C type. Pointer modes require the exact pointer type, for
+example `nullable(const void*)`. Status modes use C `int`.
+The [native call example](../../core/design/packages.md#call-a-c-function-supplied-at-runtime)
+explains the declaring-module grant, signature and lifetime obligations.
+
+With `noescape`, `ref<T>` and `edit item:T` can pass the address of
+a native object. Shared references require a const pointer cast.
+For a named or addressed function, `data:char*` passes a byte view
+without its length. Use `data:const char*` for read-only bytes.
+`end(view)` succeeds only if the returned pointer equals the original
+end of the named byte view. Refusal leaves earlier writes in place.
+[Exact-length writer](../../core/design/packages.md#pass-a-byte-address-without-its-count)
 
 ### Pass arguments and receive results
 
@@ -1180,8 +1197,7 @@ logical-provider = provider-binding, [ provider-effect ], NEWLINE | region-bindi
 region-binding = [ "pub" ], "extern", "region", frame-word, logical-signature,
                  "=", CORE-NAME, CORE-NAME ;
 provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
-                   ( logical-signature | grouped-signature | ":", CORE-NAME ), "=", ( CORE-NAME | family-name ),
-                   [ provider-abi ], [ "via", frame-word ] ;
+                   ( logical-signature | grouped-signature | ":", CORE-NAME ), "=", provider-target ;
 logical-signature = ( "(", [ logical-group, { ",", logical-group } ], ")"
                     | logical-group, { [ "," ], logical-group } ),
                     [ "->", logical-group, { ",", logical-group } ],
@@ -1321,11 +1337,17 @@ effect-target = "@", ( CORE-NAME | INT ), { ".", CORE-NAME } ;
 call-policy = "invoke" | "isolated" | "permit", "[", [ effect-path, { ",", effect-path } ], "]" ;
 provider-effect = "effect", "pure" | ( "effect" | "nowait" ), effect-path, [ ":", CORE-NAME ] ;
 provider-mode = "noescape" | "threadsafe", [ "noescape" ] | "transfer" ;
-provider-abi = [ "(", [ c-input, { ",", c-input } ], ")" ],
-               ( "value" | "zero" | "nonnull" | "nullable" | "nonnegative" | "void" ) ;
-c-input = "_" | [ "const" | "len", ":" ], C-BASE, "*" ;
-braced-provider = "extern", "c", [ provider-mode ], place-name, logical-signature, "=", CORE-NAME,
-                  [ provider-abi ], [ "via", frame-word ], [ provider-effect ], ";" ;
+provider-target = ( CORE-NAME | family-name ), [ provider-abi ], [ "via", frame-word ]
+                | "*", CORE-NAME, [ c-arguments ], c-function-result ;
+provider-abi = [ c-arguments ], ( "value" | "zero" | "nonnull" | "nullable" | "nonnegative" | "void" | c-end ) ;
+c-arguments = "(", [ c-input, { ",", c-input } ], ")" ;
+c-input = "_" | [ "data", ":" ], c-pointer | "len", ":", C-BASE, "*" ;
+c-end = "end", "(", CORE-NAME, ")" ;
+c-pointer = [ "const" ], C-BASE, "*" ;
+c-function-result = "value", [ "(", C-BASE, ")" ] | "zero" | "nonnegative" | "void" | c-end
+                  | ( "nonnull" | "nullable" ), "(", c-pointer, ")" ;
+braced-provider = "extern", "c", [ provider-mode ], place-name, logical-signature, "=", provider-target,
+                  [ provider-effect ], ";" ;
 parallel-call = "parallel", frame-word, frame-arguments, "|", frame-word, frame-arguments ;
 lexical-function = lexical-head, frame-block, ";" ;
 lexical-head = "let", CORE-NAME, [ ":", place-type ], "=", [ "move" ], "fn", [ logical-signature ] ;

@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.434 / contract 447.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `5078d26b5f7341a53d7052699afd0c5d93e67d9a`.
+> **Paired edition 0.1-draft.435 / contract 448.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `13c7493a8a86e5db861b46187735412a7fec4955`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -2769,12 +2769,14 @@ view as a const character pointer and length. Inputs stay in order. Each
 hint covers one live input, skipping output slots. `arg` and omitted trailing
 hints preserve the usual C argument types.
 
-Live inputs are scalars or call-scoped byte views. `ptr<T>` and
+Live inputs are scalars, call-scoped byte views or object loans. `ptr<T>` and
 `cptr<T>` cast a word through `uintptr_t` to a mutable or const pointer.
 `T` is one identifier or a single C base type. For byte views the cast
-changes only the data pointer, `T` must be `char` or `void`, and `bytes`
-requires `cptr`. Callbacks, descriptor transfers and vtable calls use their
-own ABI.
+changes only the data pointer, `T` must be `char`, `uint8_t` or `void`, and `bytes`
+requires `cptr`. Under `noescape`, a shared reference or an edited
+C object passes its original address. A cast of a shared reference
+requires `cptr`. Callbacks, descriptor transfers and vtable calls use
+their own ABI.
 
 For either byte view, `lenptr<T>` passes a pointer to a separate
 native count initialized to the view's length. The C compiler checks
@@ -2794,6 +2796,31 @@ values. `void` succeeds without a return value. The compiler emits a single
 invocation using the host's declaration or macro. The grant covers the C
 types, conversions and any lifetime represented by a raw address. Reference
 provider contracts describe the resulting logical exit and payload.
+
+An initial `fn` hint in `abi SCHEMA` binds a runtime C function. The
+name after `c` MUST name the first argument, a live word. This word is
+the call target, and the remaining hints start with the next live input.
+Zero refuses before invocation or output publication. Otherwise the
+worker casts the address through `uintptr_t` and calls it once. There
+is no linker symbol for that name. The declaring origin still requires
+host trust.
+
+With `value<fn>`, the native result type comes from the scalar output.
+Use `value<fn<size_t>>` to specify a C scalar type. For `nonnull` or
+`nullable`, specify the pointer type inside `fn`, as in
+`nonnull<fn<cptr<Key>>,cptr<char>>`. The `zero` and `nonnegative`
+modes use C `int`. The `void` mode uses C `void`. The host must keep
+the function and any referents live and supply the exact native
+signature. [Example](../design/packages.md#call-a-c-function-supplied-at-runtime)
+
+`data<ptr<T>>` and `data<cptr<T>>` pass the pointer of a byte view
+without its count. The same constness and type rules apply as for the
+counted view. In `end<view,hints…>`, the first name designates a
+live byte view. An addressed function returns the same pointer type
+as this argument. Success requires a pointer to the end of that
+view, or to its start when empty. No pointer is published. Both
+forms also work with named providers. The host must respect the
+original bounds even on refusal. [Example](../design/packages.md#pass-a-byte-address-without-its-count)
 
 ##### Publishing provider outputs
 
@@ -4066,10 +4093,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/5078d26b5f7341a53d7052699afd0c5d93e67d9a/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/13c7493a8a86e5db861b46187735412a7fec4955/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 5078d26b5f7341a53d7052699afd0c5d93e67d9a:core/Vive/Core/Check.lean
+git show 13c7493a8a86e5db861b46187735412a7fec4955:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 
