@@ -148,6 +148,11 @@ a different name. Each access uses the original record, so a call can
 see and update the live fields even if it refuses. The declaration
 itself makes no copy and takes no loan. [Run both outcomes](../core/tests/integration/source_forms/live_fields.vive).
 
+To pass a different step without writing `meter.counter.step`, use
+`if try invoke advance(.., step: 1)`. In a frame call to a visible
+procedure, put the overrides immediately after `..` in declaration
+order. You can rename an output on either exit the same way.
+
 For a generic constructor, give the result type once. With the
 [owned map](../core/std/owned_hash_map.vive), for example, write
 `let table:HashMap<word,word> = map_init(0)?`. If the arguments

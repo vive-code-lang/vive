@@ -13,24 +13,45 @@ private theorem refused : ¬Reads (Frame.problem mark msg : Compile α) s x t :=
 
 def positional (args : List Expr) := args.filter fun e => (namedArgument? e).isNone
 
-private abbrev Parts := MProd Bool (MProd (Array (Token × Expr)) (Array Expr))
+private abbrev Parts (α : Type) := MProd Bool (MProd (Array (Token × α)) (Array α))
 
-private theorem partitioned {step : Expr → Parts → Compile (ForInStep Parts)} {args : List Expr}
+private theorem partitioned {named : α → Option (Token × α)}
+    {step : α → Parts α → Compile (ForInStep (Parts α))} {args : List α}
     (read : Reads (forIn args a step) s z t)
     (one : ∀ x a u r v, Reads (step x a) u r v →
-      ∃ b, r = .yield b ∧ v = u ∧ b.2.1.toList = a.2.1.toList ++ (namedArgument? x).toList ∧
-        b.2.2.toList = a.2.2.toList ++ positional [x]) :
-    t = s ∧ z.2.1.toList = a.2.1.toList ++ args.filterMap namedArgument? ∧
-    z.2.2.toList = a.2.2.toList ++ positional args := by
+      ∃ b, r = .yield b ∧ v = u ∧ b.2.1.toList = a.2.1.toList ++ (named x).toList ∧
+        b.2.2.toList = a.2.2.toList ++ [x].filter (fun x => (named x).isNone)) :
+    t = s ∧ z.2.1.toList = a.2.1.toList ++ args.filterMap named ∧
+    z.2.2.toList = a.2.2.toList ++ args.filter (fun x => (named x).isNone) := by
   induction args generalizing s a with
-  | nil => cases read; simp [positional]
+  | nil => cases read; simp
   | cons x xs ih =>
     rw [List.forIn_cons] at read
     obtain ⟨_,_,first,rest⟩ := (reads_bind ..).mp read
     obtain ⟨_,rfl,rfl,h,k⟩ := one _ _ _ _ _ first
     obtain ⟨rfl,left,right⟩ := ih rest
     rw [left,right,h,k]
-    cases e : namedArgument? x <;> simp [e,positional,List.append_assoc]
+    cases e : named x <;> simp [e,List.append_assoc]
+
+private theorem middle {named : α → Option (Token × α)}
+    (seg : (args.filter (fun x => (named x).isNone)).span (!isRange ·) = (pre,gap::post))
+    (ok : Reads (namedRange site args fields isRange named fill) s out t) :
+    pre.length + post.length ≤ fields.length ∧ ∃ ys,
+      Reads (fill gap ((fields.drop pre.length).take (fields.length - pre.length - post.length))
+        (args.filterMap named)) s ys t ∧ out = pre ++ ys ++ post := by
+  unfold namedRange at ok
+  obtain ⟨⟨_,labels,slots⟩,_,scan,done⟩ := (reads_bind ..).mp ok
+  obtain ⟨rfl,names,values⟩ := partitioned (named := named) scan (by
+    intro x a u r v h
+    dsimp only at h
+    cases e : named x <;> simp [e,reads_ite,refused] at h
+    · exact ⟨_,h.1.symm,h.2.symm,by simp [e]⟩
+    · exact ⟨_,h.2.1.symm,h.2.2.symm,by simp [e]⟩)
+  change slots.toList = args.filter (fun x => (named x).isNone) at values
+  change labels.toList = args.filterMap named at names
+  dsimp only at done
+  rw [values,names] at done
+  exact ((expandRangeM_iff site _ fields _ _ seg).mp done).2
 
 def supplied (s : Cursor) (sources : String → Option OperandRange) (gap : Expr) (key : String)
     (mode : Expr → String) (initializing := true) : Option Expr := do
@@ -42,7 +63,7 @@ def supplied (s : Cursor) (sources : String → Option OperandRange) (gap : Expr
   let mode := operandMode (operandRange? gap initializing) (mode value)
   return if mode.isEmpty then value else .unary (gap.site.token mode) value
 
-inductive Aligned (key : β → String) (supply : β → Option Expr) : List β → List (Token × Expr) → List Expr → Prop
+inductive Aligned (key : β → String) (supply : β → Option α) : List β → List (Token × α) → List α → Prop
   | done : Aligned key supply [] [] []
   | named (eq : label.text = key f) (rest : Aligned key supply fs labels ys) :
       Aligned key supply (f::fs) ((label,x)::labels) (x::ys)
@@ -51,9 +72,9 @@ inductive Aligned (key : β → String) (supply : β → Option Expr) : List β 
 
 theorem Aligned.width (h : Aligned key supply fs labels ys) : ys.length = fs.length := by induction h <;> simp_all
 
-private abbrev Plan := MProd (Array Expr) (List (Token × Expr))
+private abbrev Plan (α : Type) := MProd (Array α) (List (Token × α))
 
-private theorem picks {supply : State → β → Option Expr} {step : β → Plan → Compile (ForInStep Plan)} {fields : List β}
+private theorem picks {supply : State → β → Option α} {step : β → Plan α → Compile (ForInStep (Plan α))} {fields : List β}
     (read : Reads (forIn fields a step) s z t) (all : z.2 = [])
     (one : ∀ f a u r v, Reads (step f a) u r v →
       ∃ x more, r = .yield ⟨a.1.push x,more⟩ ∧ v = u ∧
@@ -71,6 +92,35 @@ private theorem picks {supply : State → β → Option Expr} {step : β → Pla
     · rw [same]; exact .supplied sent aligned
     · rw [eq]; exact .named match_ aligned
 
+private theorem aligned {pick : State → β → Option α}
+    (used : Reads (placeOverrides omitted labels key supply) s out t)
+    (one : ∀ f u x v, Reads (supply f) u x v → v = u ∧ pick u f = some x) :
+    t = s ∧ Aligned key (pick s) omitted labels out := by
+  unfold placeOverrides at used
+  obtain ⟨⟨all,rest⟩,_,walk,tail⟩ := (reads_bind ..).mp used
+  cases rest with
+  | cons pair more => cases pair; simp [reads_ite,refused] at tail
+  | nil =>
+    obtain ⟨same,rfl⟩ := (reads_pure _).mp tail
+    obtain ⟨rfl,zs,seen,order⟩ := picks (key:=key) (supply:=pick) walk rfl (by
+      intro f a u r v h
+      simp only [pure_bind] at h
+      split at h
+      case' h_1 k value later eq =>
+        split at h
+        next name =>
+          cases h
+          exact ⟨value,later,rfl,rfl,.inr ⟨k,eq,beq_iff_eq.mp name⟩⟩
+      all_goals
+        change Reads (supply f >>= fun x => pure (ForInStep.yield ⟨a.1.push x,a.2⟩)) u r v at h
+        obtain ⟨x,b,read_,result⟩ := (reads_bind ..).mp h
+        obtain ⟨fixed,chosen⟩ := one _ _ _ _ read_
+        obtain ⟨produced,same⟩ := (reads_pure _).mp result
+        exact ⟨x,_,produced.symm,same.symm.trans fixed,.inl ⟨rfl,chosen⟩⟩)
+    change all.toList = zs at seen
+    subst out; subst zs
+    exact ⟨rfl,order⟩
+
 /-- Each named expression occupies its field in declaration order. The
     other fields are supplied from the original cursor, projection or
     literal. Expansion itself leaves the compiler state unchanged. -/
@@ -82,57 +132,63 @@ theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β �
       Aligned key (fun f => supplied s.cursor sources gap (key f) (mode f) initializing)
         ((fields.drop pre.length).take (fields.length - pre.length - post.length))
         (args.filterMap namedArgument?) ys := by
-  unfold expandArguments at ok
-  obtain ⟨⟨_,labels,slots⟩,_,scan,done⟩ := (reads_bind ..).mp ok
-  obtain ⟨rfl,names,values⟩ := partitioned scan (by
-    intro x a u r v h
-    dsimp only at h
-    cases e : namedArgument? x <;> simp [e,reads_ite,refused] at h
-    · exact ⟨_,h.1.symm,h.2.symm,by simp [e,positional]⟩
-    · exact ⟨_,h.2.1.symm,h.2.2.symm,by simp [e,positional]⟩)
-  change slots.toList = positional args at values
-  change labels.toList = args.filterMap namedArgument? at names
-  dsimp only at done
-  rw [values,names] at done
-  obtain ⟨_,bound,ys,fill,eq⟩ := (expandRangeM_iff site _ fields _ _ seg).mp done
+  obtain ⟨bound,ys,fill,eq⟩ := middle seg ok
   obtain ⟨_,_,get_,fill⟩ := (reads_bind ..).mp fill
   obtain ⟨rfl,rfl⟩ := reads_get.mp get_
   split at fill <;> try exact (refused fill).elim
   rename_i sources find
-  obtain ⟨⟨all,rest⟩,_,walk,tail⟩ := (reads_bind ..).mp fill
-  cases rest with
-  | cons pair more => cases pair; simp [reads_ite,refused] at tail
-  | nil =>
-    obtain ⟨same,rfl⟩ := (reads_pure _).mp tail
-    let selected := fun (q : State) f => supplied q.cursor sources gap (key f) (mode f) initializing
-    obtain ⟨rfl,zs,used,aligned⟩ := picks (key:=key) (supply:=selected) walk rfl (by
-      intro f a u r v h
-      simp only [pure_bind] at h
-      split at h
-      case' h_1 k value later eq =>
-        split at h
-        next name =>
-          cases h
-          exact ⟨value,later,rfl,rfl,.inr ⟨k,eq,beq_iff_eq.mp name⟩⟩
-      all_goals
-        unfold selected supplied
-        generalize sources (key f) = choice at h ⊢
-        rcases choice with _|(_|_|_)
-        all_goals first
-          | cases h; exact ⟨_,_,rfl,rfl,.inl ⟨rfl,rfl⟩⟩
-          | obtain ⟨_,_,allowed,h⟩ := (reads_bind ..).mp h
-            obtain ⟨_,_,get_,valid⟩ := (reads_bind ..).mp allowed
-            obtain ⟨rfl,rfl⟩ := reads_get.mp get_
-            split at valid <;> try exact (refused valid).elim
-            rename_i visible
-            change u.cursor.hasPlace (key f) = true at visible
-            cases valid
-            cases h
-            exact ⟨_,_,rfl,rfl,.inl ⟨rfl,by simp [visible]⟩⟩)
-    change all.toList = zs at used
-    subst ys; subst zs
-    refine ⟨rfl,?_,sources,_,find,eq,aligned⟩
-    rw [eq,List.length_append,List.length_append,aligned.width]
-    simp only [List.length_take,List.length_drop]
-    omega
+  let selected := fun (q : State) f => supplied q.cursor sources gap (key f) (mode f) initializing
+  obtain ⟨rfl,order⟩ := aligned (pick := selected) fill (by
+    intro f u x v h
+    dsimp only at h
+    unfold selected supplied
+    generalize sources (key f) = choice at h ⊢
+    rcases choice with _|(_|_|_)
+    all_goals first
+      | cases h; exact ⟨rfl,rfl⟩
+      | obtain ⟨_,_,allowed,h⟩ := (reads_bind ..).mp h
+        obtain ⟨_,_,get_,valid⟩ := (reads_bind ..).mp allowed
+        obtain ⟨rfl,rfl⟩ := reads_get.mp get_
+        split at valid <;> try exact (refused valid).elim
+        rename_i visible
+        change u.cursor.hasPlace (key f) = true at visible
+        cases valid
+        cases h
+        exact ⟨rfl,by simp [visible]⟩)
+  refine ⟨rfl,?_,sources,_,find,eq,order⟩
+  rw [eq,List.length_append,List.length_append,order.width]
+  simp only [List.length_take,List.length_drop]
+  omega
+
+def framePlace (s : State) (f : Vive.Source.Formal) : Option FrameActual :=
+  if f.live && !s.cursor.hasPlace f.name then none else some (.place f.name)
+
+/-- Frame overrides keep their mode and selectors. A forwarded live place
+    must be visible. A fresh destination can take its name from the frame. -/
+theorem frame_ordered (site : Token) (args : List FrameActual) (c : Callable)
+    (seg : (args.filter (·.named?.isNone)).span (!FrameActual.range ·) = (pre,gap::post))
+    (ok : Reads (forwardFrame site args c) s out t) :
+    t = s ∧ out.length = c.frame.formals.length ∧ ∃ ys, out = pre ++ ys ++ post ∧
+      Aligned (·.name) (framePlace s)
+        ((c.frame.formals.drop pre.length).take (c.frame.formals.length - pre.length - post.length))
+        (args.filterMap FrameActual.named?) ys := by
+  obtain ⟨bound,ys,fill,eq⟩ := middle seg ok
+  simp only [pure_bind] at fill
+  split at fill <;> try exact (refused fill).elim
+  split at fill <;> try exact (refused fill).elim
+  obtain ⟨rfl,order⟩ := aligned (pick := framePlace) fill (by
+    intro f u x v h
+    split at h
+    · obtain ⟨_,_,allowed,h⟩ := (reads_bind ..).mp h
+      obtain ⟨_,_,get_,valid⟩ := (reads_bind ..).mp allowed
+      obtain ⟨rfl,rfl⟩ := reads_get.mp get_
+      split at valid <;> try exact (refused valid).elim
+      cases valid
+      cases h
+      simp [framePlace, *]
+    · cases h; simp [framePlace, *])
+  refine ⟨rfl,?_,ys,eq,order⟩
+  rw [eq,List.length_append,List.length_append,order.width]
+  simp only [List.length_take,List.length_drop]
+  omega
 end ViveProofs.Parser.Ranges

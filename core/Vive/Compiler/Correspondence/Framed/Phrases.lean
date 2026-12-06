@@ -84,6 +84,7 @@ structure SyntaxContext where
   fieldNames : Std.HashMap String (String × List String) := {}
   exits? : Option Frame.LogicalExits := none
   scalarEndpoint? : String → NumericMember → Option ScalarEndpoint := fun _ _ => none
+  callable? : String → Option Frame.Callable := fun _ => none
 
 def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
   let tokens := words.tokens.toArray
@@ -200,23 +201,32 @@ private def root : Frame.CallOperand → String
 
 /-- Preserve the parsed expressions of an explicit window. The raw
     operand spellings also serve primitives in physical frames. -/
-private def callArguments : Parse (List String × Option (List Frame.CallOperand)) := fun cursor =>
+private def callArguments (ctx : SyntaxContext) (target : String) : Parse (List String × Option (List Frame.CallOperand)) := fun cursor =>
   let operand := Frame.readOperand cursor (fun _ => false)
   let words := Frame.parseOperands id (operand [",",")"])
   match Frame.scopedCallOperands operand cursor with
   | .ok written rest =>
-    let args := written.map Prod.snd
-    if args.all (· matches .place ..) then .ok (args.map root, none) rest
+    if written.any (·.label?.isSome) then
+      match ctx.callable? target with
+      | none => .error "expected a visible signature" rest
+      | some c => match Pass.finish (Frame.forwardFrame default written c) {cursor,signature := default, file := none} with
+        | .error why => .error why rest
+        | .ok (actual,_) =>
+          let args := actual.map (·.value)
+          .ok (args.map root, if args.all (· matches .place ..) then none else some args) rest
     else
-      let names := match words cursor with
-        | .ok ns _ => ns
-        | _ => args.map root
-      .ok (names, some args) rest
+      let args := written.map (·.value)
+      if args.all (· matches .place ..) then .ok (args.map root, none) rest
+      else
+        let names := match words cursor with
+          | .ok ns _ => ns
+          | _ => args.map root
+        .ok (names, some args) rest
   | .error .. => match words cursor with
     | .ok names rest => .ok (names, none) rest
     | .error e rest => .error e rest
 
-private def operation : Parse Operation := do
+private def operation (ctx : SyntaxContext) : Parse Operation := do
   let policy ← if (← peek).text == "permit" && (← peekAt 1).text == "[" then do
     discard take
     expect "["
@@ -230,14 +240,14 @@ private def operation : Parse Operation := do
     pure Policy.isolated
   else if ← accept "invoke" then pure Policy.invoke else pure Policy.infer
   let target ← Frame.parseWord ["("]
-  let (args, selections?) ← callArguments
+  let (args, selections?) ← callArguments ctx target
   return ⟨policy, target, args, selections?⟩
 
-private def parallelCall : Parse Statement := do
+private def parallelCall (ctx : SyntaxContext) : Parse Statement := do
   expect "parallel"
-  let left ← operation
+  let left ← operation ctx
   expect "|"
-  let right ← operation
+  let right ← operation ctx
   let edge ← if ← accept "->" then do
       let labels := (← commaList named).map Token.text
       match labels with
@@ -331,8 +341,8 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     return .cleanup first ((← commaList named).map Token.text)
   if first == "break" || first == "continue" then discard take; return .transfer (first == "break")
   if logical && next == "<eof>" then return ← values ctx true
-  if first == "parallel" && next != "(" then return ← parallelCall
-  return .operation (← operation) (← suffix)
+  if first == "parallel" && next != "(" then return ← parallelCall ctx
+  return .operation (← operation ctx) (← suffix)
 
 def Statement.parse (ctx : SyntaxContext) (words : Phrase) : Except String Statement := do
   match words.read ctx (statement ctx) with

@@ -213,20 +213,37 @@ def parseMarkedOperand (operand : List String → Parse String := parseWord) : P
   else pure none
   return (mode, ← parseCallOperand operand)
 
+structure FrameActual where
+  mode? : Option Token
+  value : CallOperand
+  label? : Option Token := none
+  deriving Inhabited
+
+def FrameActual.place (name : String) : FrameActual := ⟨none,.place name,none⟩
+
+def frameActual (operand : List String → Parse String) : Parse FrameActual := do
+  let label ← if (← get).logicalFrame && (← Surface.peekAt 1).text == ":" then do
+      let n ← Parser.fieldLabel
+      discard Surface.take
+      pure (some n)
+    else pure none
+  let (mode,value) ← parseMarkedOperand operand
+  return ⟨mode,value,label⟩
+
 abbrev readCallOperands (operand : List String → Parse String) :=
-  parseOperands (fun name => (none, CallOperand.place name)) (parseMarkedOperand operand)
+  parseOperands FrameActual.place (frameActual operand)
 
 /-- Resolve member paths in the explicit index and window suffixes.
     Their initial place has already passed through the operand reader. -/
-def scopedCallOperands (operand : List String → Parse String) : Parse (List (Option Token × CallOperand)) := do
+def scopedCallOperands (operand : List String → Parse String) : Parse (List FrameActual) := do
   let args ← readCallOperands operand
   let some lookup := (← get).values?.bind (·.selected?) | return args
   let project := fun e => resolveSymbols {selected? := some lookup} e
-  args.mapM fun (mode,arg) => do
-    match arg with
-    | .place .. => return (mode,arg)
-    | .resident e => return (mode,.resident (← project e))
-    | .window n i len => return (mode,.window n (← project i) (← project len))
+  args.mapM fun arg => do
+    match arg.value with
+    | .place .. => return arg
+    | .window n i len => return {arg with value := .window n (← project i) (← project len)}
+    | .resident e => return {arg with value := .resident (← project e)}
 
 def parseCallOperands := readCallOperands parseWord
 

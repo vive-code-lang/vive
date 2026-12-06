@@ -562,10 +562,9 @@ def check_typed_exits(work):
   return 0, 255, n
 
 fn caller(n:word) -> tag:word size value:word
-  let first last code:u8, count limit:word
-  if try invoke byte_limits(n, first, last, count, code, limit)
+  if try invoke byte_limits(.., code: status)
     return word(first), count, word(last)
-  return word(code), count, limit
+  return word(status), count, limit
 """, [WORD])
     check_framed(work)
     assert observe(fn, 8) == (0, 8, 255)

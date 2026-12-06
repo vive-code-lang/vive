@@ -136,17 +136,34 @@ abbrev MarkedCall := Marked (Operand ["[",",",")"])
 theorem marked_iff : Reads Frame.parseMarkedOperand s x t ↔ MarkedCall s x t :=
   marked_using operand_iff
 
-/-- Group delimiters carry no mode. Each marked operand keeps the mode's
-    site and reads its selectors starting at the following token. -/
+def Actual (rule : Relation String) (s : Cursor) (x : Frame.FrameActual) (t : Cursor) :=
+  if s.logicalFrame && (token s 1).text == ":" then
+    Vive.Identifier.valid (token s).text ∧ x.label? = some (token s) ∧ Marked rule (advance (advance s)) (x.mode?,x.value) t
+  else x.label? = none ∧ Marked rule s (x.mode?,x.value) t
+
+theorem actual_using (root : ReadsRoot read rule) :
+    Reads (Frame.frameActual read) s x t ↔ Actual rule s x t := by
+  cases x
+  unfold Frame.frameActual Actual
+  by_cases logical : s.logicalFrame = true <;> by_cases label : (token s 1).text = ":" <;>
+    simp [logical,label,reads_ite,fieldLabel_iff,marked_using root,Prod.exists,and_assoc,exists_and_left]
+  all_goals try intro _
+  all_goals
+    constructor
+    · rintro ⟨_,_,arg,rfl,rfl,at_⟩; exact ⟨at_.symm,arg⟩
+    · rintro ⟨at_,arg⟩; exact ⟨_,_,arg,rfl,rfl,at_.symm⟩
+
+/-- Group delimiters carry neither a mode nor an override. A label
+    precedes the marked operand at its own source site. -/
 theorem calls_using (root : ReadsRoot read rule) :
     Reads (Frame.readCallOperands read) s xs t ↔
-      Arguments (fun name => (none, Frame.CallOperand.place name)) (Marked rule) .list s xs t := by
+      Arguments Frame.FrameActual.place (Actual rule) .list s xs t := by
   rw [Frame.readCallOperands, operands_iff]
-  exact Arguments.congr (fun _ _ _ => marked_using root)
+  exact Arguments.congr (fun _ _ _ => actual_using root)
 
 theorem calls_iff :
     Reads Frame.parseCallOperands s xs t ↔
-      Arguments (fun name => (none, Frame.CallOperand.place name)) MarkedCall .list s xs t :=
+      Arguments Frame.FrameActual.place (Actual (Operand ["[",",",")"])) .list s xs t :=
   calls_using operand_iff
 
 theorem Words.span (h : Words s xs t) : Span s t := (arguments_progress (arguments_segment_iff.mpr h)).1

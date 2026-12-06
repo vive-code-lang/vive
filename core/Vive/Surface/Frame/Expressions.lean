@@ -1877,19 +1877,17 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
   let mut args ← syntaxP (scopedCallOperands (← get).operand)
   let mut callee? := none
   let mut formals := #[]
-  if args.any (fun (mode,arg) => mode.isSome || (arg matches .resident ..)) then
-    let some c ← lookupCall target | problem target "call modes and indexed edits require a visible signature"
+  if args.any (fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..)) then
+    let some c ← lookupCall target | problem target "call modes, named operands and indexed edits require a visible signature"
     formals := c.frame.formals.toArray
-    let names := c.frame.formals.map fun f => (f.name,f.live)
-    args ← forwardActuals target args names (fun (_,a) => match a with | .place n => n | _ => "")
-      (fun name => (none, CallOperand.place name))
+    args ← forwardFrame target args c
     unless args.length == formals.size do problem target "supply every frame position for this call"
     callee? := some c
-  let mut edits := args.foldl (fun n (_,arg) => n + arg.edits) 0
+  let mut edits := args.foldl (fun n a => n + a.value.edits) 0
   let mut saved : Std.HashMap String String := {}
   let mut actuals := #[]
   let mut residents := #[]
-  for (mode,arg) in args do
+  for ⟨mode,arg,_⟩ in args do
     if let some mark := mode then
       let f := formals[actuals.size]!
       let declared := callee?.get!.mode f

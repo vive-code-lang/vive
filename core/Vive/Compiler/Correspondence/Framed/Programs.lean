@@ -156,14 +156,6 @@ def internAs (kind suffix identity : String) : Read (Surface.Frame.WorkerName ×
 
 def intern (kind suffix : String) := internAs kind suffix suffix
 
-def syntaxContext : Read SyntaxContext := do
-  let c ← read
-  let s ← get
-  let values := c.source.body.members.valueNames? c.source.environment.shapes c.calls c.source.body.logical
-  let values := c.source.environment.shapes.withSelections values s.types s.scope.names.bindings
-  return ⟨values,c.origin, c.source.body.logical.isSome, s.implicitPlaces.insertMany s.scope.declared,
-    s.scope.fieldNames, c.source.body.logical, c.source.environment.shapes.scalarEndpoint? c.calls⟩
-
 def request (place : String) (mode : Surface.Frame.CallMode) : Read Unit := do
   unless (← get).uses.outer.isEmpty do
     modify fun s => {s with uses := s.uses.add place mode}
@@ -408,6 +400,15 @@ def resolveTarget (ctx : Context) (spelling : String) : String := Id.run do
     if !(stem.startsWith l.qualifier) && ctx.calls.lexical (l.qualifier ++ stem) then
       return l.qualifier ++ named
   return ((ctx.calls.prefixTarget ctx.source.environment.shapes ctx.source.signature named).toOption.map Prod.fst).getD named
+
+def syntaxContext : Read SyntaxContext := do
+  let c ← read
+  let s ← get
+  let values := c.source.body.members.valueNames? c.source.environment.shapes c.calls c.source.body.logical
+  let values := c.source.environment.shapes.withSelections values s.types s.scope.names.bindings
+  return ⟨values,c.origin, c.source.body.logical.isSome, s.implicitPlaces.insertMany s.scope.declared,
+    s.scope.fieldNames, c.source.body.logical, c.source.environment.shapes.scalarEndpoint? c.calls,
+    fun n => (c.calls.lookup (resolveTarget c n)).toOption.join⟩
 
 theorem forwarded_iff : forwarded xs fields spelling = .ok actual ↔ Forward spelling xs fields actual := by
   let s : Surface.Frame.State := {cursor := {path := "", tokens := #[]}, signature := default, file := none}

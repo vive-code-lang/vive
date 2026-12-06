@@ -53,34 +53,62 @@ def operandMode (range : Option OperandRange) (marker : String) :=
   if range matches some (.fill _) then ""
   else if marker == "move" && (range matches some (.fields _ true)) then "" else marker
 
-/-- Labels must follow the marker and select omitted positions in order.
-    Expression evaluation begins only after the actual list is complete. -/
-def expandArguments (site : Token) (args : List Expr) (fields : List β)
-    (key : β → String) (mode : β → Expr → String := fun _ _ => "") (initializing := true) : Compile (List Expr) := do
+/-- Only labels immediately following the range can override its positions. -/
+def namedRange (site : Token) (args : List α) (fields : List β)
+    (isRange : α → Bool) (named : α → Option (Token × α))
+    (fill : α → List β → List (Token × α) → Compile (List α)) : Compile (List α) := do
   let mut positional := #[]
   let mut labels := #[]
   let mut afterRange := false
   for arg in args do
-    if let some pair := namedArgument? arg then
+    if let some pair := named arg then
       unless afterRange do problem pair.1 "a named operand must immediately follow an argument range"
       labels := labels.push pair
     else
-      afterRange := (operandRange? arg).isSome
+      afterRange := isRange arg
       positional := positional.push arg
-  let overrides := labels.toList
-  expandRangeM site positional.toList fields rangeArgument fun gap omitted => do
+  expandRangeM site positional.toList fields isRange fun gap omitted => fill gap omitted labels.toList
+
+/-- Select explicit operands in declaration order. Resolve a default only
+    when the caller supplied no operand for that position. -/
+def placeOverrides (omitted : List β) (overrides : List (Token × α))
+    (key : β → String) (supply : β → Compile α) : Compile (List α) := do
+  let mut pending := overrides
+  let mut middle := #[]
+  for field in omitted do
+    if let (k,value) :: later := pending then
+      if k.text == key field then
+        pending := later
+        middle := middle.push value
+        continue
+    middle := middle.push (← supply field)
+  if let (label,_) :: _ := pending then
+    if omitted.any (fun field => key field == label.text) then
+      problem label s!"'{label.text}': supply unique names in declaration order"
+    problem label s!"'{label.text}' is outside the forwarded range"
+  return middle.toList
+
+def FrameActual.range (arg : FrameActual) := arg.value matches .place ".."
+def FrameActual.named? (arg : FrameActual) := arg.label?.map fun label => (label,{arg with label? := none})
+
+def forwardFrame (site : Token) (args : List FrameActual) (c : Callable) : Compile (List FrameActual) :=
+  namedRange site args c.frame.formals FrameActual.range FrameActual.named? fun _ omitted overrides => do
+    if !overrides.isEmpty && c.frame.entry.length != c.frame.formals.length then
+      problem site "forward named places from an expanded frame"
+    if let some (label,_) := overrides.find? (·.2.range) then
+      problem label "expected one operand after the label"
+    placeOverrides omitted overrides (·.name) fun field => do
+      if field.live then requireVisible site field.name
+      return FrameActual.place field.name
+
+def expandArguments (site : Token) (args : List Expr) (fields : List β)
+    (key : β → String) (mode : β → Expr → String := fun _ _ => "") (initializing := true) : Compile (List Expr) :=
+  namedRange site args fields rangeArgument namedArgument? fun gap omitted overrides => do
     let range := operandRange? gap initializing
     let some select := operandSources? range (← get).sourceFields
       | problem site "a lexical fallback needs a known record source"
-    let mut pending := overrides
-    let mut middle := #[]
-    for field in omitted do
+    placeOverrides omitted overrides key fun field => do
       let label := gap.site.token (key field)
-      if let (k,value) :: later := pending then
-        if k.text == label.text then
-          pending := later
-          middle := middle.push value
-          continue
       let value ← match select (key field) with
         | some (.fill e) => pure e
         | some (.fields source _) => pure (.field source label)
@@ -88,12 +116,7 @@ def expandArguments (site : Token) (args : List Expr) (fields : List β)
           requireVisible label label.text
           pure ((← get).cursor.placeExpr label)
       let marker := operandMode range (mode field value)
-      middle := middle.push (if marker.isEmpty then value else .unary (gap.site.token marker) value)
-    if let (label,_) :: _ := pending then
-      if omitted.any (fun field => key field == label.text) then
-        problem label s!"'{label.text}': supply unique names in declaration order"
-      problem label s!"'{label.text}' is outside the forwarded range"
-    return middle.toList
+      return if marker.isEmpty then value else .unary (gap.site.token marker) value
 
 /-- Places and literals can participate in full-frame forwarding. Modes
     and computations instead forward the logical inputs of the call. -/

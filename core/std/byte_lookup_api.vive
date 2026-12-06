@@ -23,7 +23,7 @@ family ByteLookups(Packed)
     static if Packed
       if width != 1
         count = src.len
-        if try translate_row_blocks(src, table, width, 1, count, 0, edit dst) return
+        if try translate_row_blocks(.., rows: 1, pitch: 0) return
     lookup_row(..)?
 
   # Source rows have count byte indices and a byte pitch. Output rows

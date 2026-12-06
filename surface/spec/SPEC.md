@@ -470,7 +470,12 @@ destination or an implicit mode on an explicit operand, the range
 supplies the whole frame. An unmarked byte window such as
 `data[start,count]` remains a frame operand. Standalone `invoke`,
 `try` and explicit branch continuations forward the whole physical
-frame, including result places.
+frame, including result places. Inside a logical procedure, the same
+ordered override rule applies after `..` in a frame call to a visible
+procedure. Each named operand must be valid at that frame position.
+For example, `if try invoke byte_limits(.., code: status)` binds the
+callee's refusal output `code` to `status`. Only live positions without
+an override need a matching name in scope.
 
 In an indented logical procedure, a standalone operation can separate its places by whitespace. For example, `select.eq tag mode 0 cold hot` has the same operands as `select.eq(tag, mode, 0, cold, hot)`. The same rule applies to `invoke send header .. written ?`. A selector or byte window stays attached to its place. An explicit successor stays after the last operand. Parentheses group expression arguments and empty argument lists. Static rows apply this syntax to the authored operands before substituting their values.
 
@@ -1556,9 +1561,10 @@ frame-formal = [ "val" ], frame-word ;
 frame-directive = frame-word, frame-arguments, ( ";" | "{", { frame-word, frame-arguments, ";" }, "}" )
                 | "codes", frame-arguments, "{", { ( frame-word | "(", code-name, { code-name }, ")" ), frame-arguments, ";" }, "}" ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
-frame-argument = [ "edit" | "move" | "take" | "&" ], frame-word | logical-value | ".." | "group", frame-arguments
-               | [ "edit" ], frame-word, "[", frame-window, "]"
-               | [ "edit" ], frame-word, "[", logical-value, "]", { ".", CORE-NAME } ;
+frame-argument = [ CORE-NAME, ":" ], frame-operand | logical-value | ".." | "group", frame-arguments ;
+frame-operand = [ "edit" | "move" | "take" | "&" ], frame-word
+              | [ "edit" ], frame-word, "[", frame-window, "]"
+              | [ "edit" ], frame-word, "[", logical-value, "]", { ".", CORE-NAME } ;
 (* The three physical operands src, =>, dst form a single actual.
    The success edge writes the staged word to dst. *)
 policy-arguments = "(", [ policy-actual, { ",", policy-actual } ], ")" ;
