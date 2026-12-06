@@ -166,7 +166,7 @@ private theorem conforms (r : Ready c width) : (graph c width).Conforms (visit c
   obtain ⟨rfl,rfl⟩ := eq
   have select_ := selected c r.can pc value
   right
-  refine ⟨_,sent c pc value rest,updated s hold hi valid,?_,select_,?_,?_⟩
+  refine ⟨_,List.Perm.of_eq (sent c pc value rest),updated s hold hi valid,?_,select_,?_,?_⟩
   · intro y mem
     have dst := select_.subset (List.mem_map.mpr ⟨y,mem,rfl⟩)
     exact ⟨r.indices pc here y.1 (List.mem_reverse.mp dst),forwarded c pc valid y mem⟩

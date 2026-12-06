@@ -44,7 +44,7 @@ private theorem Frontier.move (layout : Layout c) (inv : IssueInvariant c valid)
       exact inv.merge (ok.recent _ _ found).2 incoming.2 joined
     refine ⟨?_,?_⟩
     · intro k h
-      rcases List.mem_append.mp h with head | tail
+      rcases List.mem_append.mp ((arrange_perm ..).mem_iff.mp h) with head | tail
       · exact ⟨sent.carries layout (row.promote layout) k head,inv.sends rule row sent k head⟩
       exact ok.sent _ (List.mem_cons_of_mem _ tail)
     intro i value found

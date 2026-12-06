@@ -53,7 +53,7 @@ private theorem emit_eq (c : Config) (same : atSite c.possible pc c.code[pc]! = 
 private theorem visit_eq (c : Config) (eq : ∀ i, atSite c.possible i c.code[i]! = atSite other i c.code[i]!) :
     visit c summary = visit (usingPolicy c other) summary := by
   funext ⟨pc,input⟩ rest ⟨seen,rows⟩
-  simp only [visit,emit_eq c (eq pc)]
+  simp only [visit,Vive.Analysis.Worklist.Ordered.visit,expand,emit_eq c (eq pc)]
   rfl
 
 theorem walk (eq : choices d code old a = choices d code new b) :
@@ -65,7 +65,7 @@ theorem walk (eq : choices d code old a = choices d code new b) :
     funext entry
     simp only [initial,c,t,setup]
   unfold c t at same seed
-  simp only [walkStates,same,seed]
+  simp only [walkStates,dispatch_eq,same,seed]
 
 theorem flow (eq : choices d code old a = choices d code new b) :
     Check.flow p d code old a = Check.flow p d code new b := by

@@ -101,10 +101,12 @@ private theorem dispatch (c : Config) (summary : Summary α)
   rcases (visit_iff ..).mp ok with ⟨_,rfl,rfl⟩ | ⟨got,joined,sent,rfl⟩
   · exact .inl ⟨rfl,rfl⟩
   obtain ⟨length,strict⟩ := received state hi valid joined
+  obtain ⟨more,sent,rfl⟩ := sent
   obtain ⟨ys,sends,rfl⟩ := emitted sent
   have targets := sends.targets (allow pc)
   right
-  refine ⟨ys,rfl, ⟨fits_store c rows pc got.live state length,by simpa using width⟩, ?_,targets,?_,?_⟩
+  simp only [List.append_nil]
+  refine ⟨ys,arrange_perm .., ⟨fits_store c rows pc got.live state length,by simpa using width⟩, ?_,targets,?_,?_⟩
   · intro x hx
     have dst := graph.edge pc known x.1 (sends.enabled ▸ List.mem_map_of_mem hx)
     exact ⟨graph.bound x.1 dst, dst, sends.width ((promote_width ..).trans length) x hx⟩
@@ -180,6 +182,7 @@ def Accounted := Bounded p d code quiet plan summary materialize (walkStates p d
 theorem walked (graph : Covered (setup p d code d.slots.toArray quiet plan materialize) site) :
     Accounted p d code quiet plan summary materialize := by
   unfold Accounted Bounded walkStates
+  simp only [dispatch_eq]
   cases ok : d.slots.toArray.mapM (Check.entrySlot d) with
   | error e => simp only [ok,bind,Except.bind]
   | ok x =>

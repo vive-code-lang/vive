@@ -151,6 +151,19 @@ for the ordinary reader. `Masks.admitted_order` also establishes equality
 of the unwind list in the order emitted by `Check.flow`. The agreement covers
 both arbitrary-precision masks and the compiler's indexed words for wide frames.
 
+[Frame admission](../Vive/Core/Check/Flow.lean) processes a transient
+frame while its predecessor is still current. For states it keeps at joins,
+it visits earlier blocks in reverse postorder first. This lets several
+incoming paths contribute before a changed value propagates down a shared
+suffix. A backedge can still cause another visit. If two paths are invalid,
+the first diagnostic follows this visit order.
+
+The [priority queue](../Vive/Analysis/OrderedWorklist.lean) merges sorted
+runs of pending edges. Its proof relates the implementation to a single
+ordered list, including duplicate edges and the first error. The
+[checker benchmark](../../benchmarks/studies/core/surface_lift/README.md#measure-joins-in-the-checker)
+varies the frame width and the number of pending branches separately.
+
 ## Termination and the compiler boundary
 
 The reader checks for [growing nominal cycles](../Vive/Core/Typing/Growth.lean)

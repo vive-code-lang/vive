@@ -54,7 +54,10 @@ private theorem Frontier.move (move : Move c a t b u) (ok : Frontier c a t) : Fr
   | @issue pc t v next additions rest _ sent =>
     have reached := ok.path pc (.inr List.mem_cons_self)
     have edges : additions.map Prod.fst = targets c pc := sent.enabled
-    have status (i) := issue t pc i v next additions rest
+    have perm := (arrange_perm c additions rest).map Prod.fst
+    have status (i) : Covered (arrange c additions rest) (install t pc next) i ↔
+        Covered ((pc,v)::rest) t i ∨ i ∈ additions.map Prod.fst := by
+      simpa only [Covered,perm.mem_iff] using issue t pc i v next additions rest
     simp only [edges] at status
     constructor
     · exact (status _).mpr (.inl ok.entry)

@@ -53,10 +53,10 @@ structure Sends (pc : Nat) (before : σ) (children : List α) (after : σ) : Pro
   other : ∀ j, j ≠ pc → g.rank after j ≤ g.rank before j
 
 /-- A successful visitor either skips the head or issues the selected
-    continuations before the pending tail. A rejected visit halts. -/
+    continuations with the pending tail in any order. A rejected visit halts. -/
 def Conforms (visit : Visitor α σ) := ∀ x rest s pending t, g.Ready x → g.state s →
   visit x rest s = .ok (pending,t) →
-    (pending = rest ∧ t = s) ∨ ∃ sent, pending = sent ++ rest ∧ g.Sends (g.pc x) s sent t
+    (pending = rest ∧ t = s) ∨ ∃ sent, pending.Perm (sent ++ rest) ∧ g.Sends (g.pc x) s sent t
 
 end Graph
 
@@ -145,12 +145,18 @@ private theorem Progress.send (h : Progress g past (x::todo) s) (ok : g.Sparse) 
 private def remaining (g : Graph α σ) (past : List Nat) (todo : List α) (price : Nat → Nat) :=
   todo.length + (g.height * g.total price - weight price past)
 
+private theorem Progress.reorder (h : Progress g past xs s) (order : ys.Perm xs) :
+    Progress g past ys s := {
+  h with
+  ready := fun x hit => h.ready x (order.mem_iff.mp hit)
+  possible := fun i => by rw [(order.map g.pc).count_eq]; exact h.possible i }
+
 private theorem Progress.next (h : Progress g past (x::todo) s) (ok : g.Sparse) (pos : 0 < g.height)
     (local_ : g.Conforms visit) (result : visit x todo s = .ok (pending,t)) :
     ∃ used, Progress g used pending t ∧
       remaining g used pending g.fanout < remaining g past (x::todo) g.fanout ∧
       remaining g used pending g.growth ≤ remaining g past (x::todo) g.growth := by
-  rcases local_ _ _ _ _ _ (h.ready x List.mem_cons_self) h.valid result with ⟨rfl,rfl⟩ | ⟨ys,rfl,moved⟩
+  rcases local_ _ _ _ _ _ (h.ready x List.mem_cons_self) h.valid result with ⟨rfl,rfl⟩ | ⟨ys,order,moved⟩
   · exact ⟨_,h.skip,by simp [remaining],by simp [remaining]⟩
   have sent := h.send ok pos moved
   have bound := moved.selected.length_le
@@ -158,7 +164,8 @@ private theorem Progress.next (h : Progress g past (x::todo) s) (ok : g.Sparse) 
   change ys.length ≤ g.fanout (g.pc x) at bound
   have time := sent.cost g.fanout
   have space := sent.cost g.growth
-  refine ⟨_,sent,?_,?_⟩ <;>
+  have size := order.length_eq
+  refine ⟨_,sent.reorder order,?_,?_⟩ <;>
     simp only [remaining,Worklist.weight_cons,List.length_cons,List.length_append,Graph.growth] at * <;>
     omega
 
@@ -207,7 +214,8 @@ theorem states (local_ : g.Conforms visit) (start : g.state s) (ready : ∀ x �
     have step := local_ _ _ _ _ _ current start ok
     have more := match step with
       | .inl ⟨a,b⟩ => ih (b.symm ▸ start) (a.symm ▸ others)
-      | .inr ⟨_,eq,sent⟩ => ih sent.valid (eq.symm ▸ List.forall_mem_append.mpr ⟨sent.ready,others⟩)
+      | .inr ⟨_,order,sent⟩ => ih sent.valid (fun x mem =>
+          List.forall_mem_append.mpr ⟨sent.ready,others⟩ x (order.mem_iff.mp mem))
     exact ⟨List.forall_mem_cons.mpr ⟨⟨start,ready⟩,more.1⟩,more.2⟩
 
 end ViveProofs.Cost.Memoization

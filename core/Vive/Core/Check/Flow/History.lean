@@ -115,7 +115,7 @@ inductive Move (c : Config) : List Edge → Arrivals → List Edge → Arrivals 
     Move c ((pc,input)::rest) t rest t
   | issue (picked : enter c pc (prior c t pc) input = .ok (some next))
       (send : Sent c pc (promote c c.code[pc]! next) c.code[pc]! additions) :
-    Move c ((pc,input)::rest) t (additions ++ rest) (install t pc next)
+    Move c ((pc,input)::rest) t (arrange c additions rest) (install t pc next)
 
 theorem Observes.move (seen : Observes c summary state table)
     (hit : Flow.visit c summary input rest state = .ok (queue,out)) :
@@ -126,8 +126,9 @@ theorem Observes.move (seen : Observes c summary state table)
   rcases (visit_iff ..).mp hit with ⟨skip,rfl,_⟩ | ⟨joined,yes,send,_⟩
   · simp only [remember,skip]
     exact .skip (h ▸ skip)
+  obtain ⟨more,send,rfl⟩ := send
   obtain ⟨add,sent,rfl⟩ := emitted send
-  simp only [remember,yes]
+  simp only [remember,yes,List.append_nil]
   exact .issue (h ▸ yes) sent
 
 theorem maintain_inputs (P : List Edge → Arrivals → Prop)

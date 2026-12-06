@@ -68,7 +68,7 @@ private theorem Supported.advance {order : FrameOrder c} (step : Move c a t b u)
     have good := (order.issues old.latest (old.inputs _ List.mem_cons_self) hit).1
     constructor
     · intro e member
-      rcases List.mem_append.mp member with new | kept
+      rcases List.mem_append.mp ((arrange_perm ..).mem_iff.mp member) with new | kept
       · exact order.sends good sent e new
       exact old.inputs _ (List.mem_cons_of_mem _ kept)
     intro ix value h
@@ -109,6 +109,7 @@ private theorem Duties.advance {order : FrameOrder c} (route : Routes c) (schedu
     obtain ⟨_,recvFits,stored⟩ := order.issues old.latest (old.inputs _ List.mem_cons_self) hit
     have accepted : Subsumes order.le (install t pc next) (pc,recv) := ⟨next,by simp [install],recvFits⟩
     intro e needed
+    rw [(arrange_perm ..).mem_iff]
     rcases Demand.created sent needed with new | had
     · exact .inl (List.mem_append_left _ new)
     rcases old.need e had with member | ⟨v,found,fits⟩

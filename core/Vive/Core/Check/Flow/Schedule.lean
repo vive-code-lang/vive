@@ -30,8 +30,29 @@ private theorem Prompt.terminal (ok : Prompt c (head::tail)) (transient : ¬Save
   | immediate h => contradiction
   | delayed stop _ => exact stop
 
+private theorem priority_stop (h : targets c e.1 = []) : priority c e = 0 := by
+  cases h' : c.code[e.1]! with
+  | ret | fault => simp [priority,h']
+  | jump => simp [targets,enabled,h'] at h
+  | step op _ _ => by_cases q : c.possible e.1 op <;> simp [targets,enabled,h',q] at h
+
+private theorem arrange_head (front : priority c a = 0) :
+    arrange c (a :: xs) ys = a :: arrange c xs ys := by
+  change [a].merge (arrange c xs ys) (Analysis.Worklist.Ordered.before (priority c)) = _
+  cases arrange c xs ys <;> simp [Analysis.Worklist.Ordered.before,front]
+
+private theorem Saved.arranged (ok : Saved c (xs ++ ys)) : Saved c (arrange c xs ys) :=
+  fun e h => ok e ((arrange_perm ..).mem_iff.mp h)
+
+private theorem Prompt.first (ok : Saved c (xs ++ ys)) : Prompt c (arrange c (a::xs) ys) := by
+  by_cases keep : retains c a.1
+  · have all : Saved c ((a::xs) ++ ys) := List.forall_mem_cons.mpr ⟨keep,ok⟩
+    exact all.arranged.prompt
+  rw [arrange_head (by simp [priority,keep])]
+  exact .immediate ok.arranged
+
 private theorem Prompt.issue (route : Routes c) (src : Reaches c pc) (q : Prompt c ((pc,recv)::rest))
-    (send : Issues c pc next children) : Prompt c (children ++ rest) := by
+    (send : Issues c pc next children) : Prompt c (arrange c children rest) := by
   have steps : targets c pc = children.map Prod.fst := send.enabled.symm
   by_cases retained : Saved c rest
   case neg =>
@@ -45,13 +66,15 @@ private theorem Prompt.issue (route : Routes c) (src : Reaches c pc) (q : Prompt
   | nil => exact q.pop
   | cons first children =>
     cases children with
-    | nil => exact .immediate retained
+    | nil => exact Prompt.first retained
     | cons second children =>
       have nil : children = [] := by simpa using count
       subst children
       by_cases h : retains c second.1
-      · exact .immediate (List.forall_mem_cons.mpr ⟨h,retained⟩)
-      exact .delayed (route.delayed src steps h) retained
+      · exact Prompt.first (List.forall_mem_cons.mpr ⟨h,retained⟩)
+      have done := route.delayed src steps h
+      rw [arrange_head (priority_stop done),arrange_head (by simp [priority,h])]
+      exact .delayed done retained
 
 structure Scheduled (c : Config) (seed : Payload) (q : List Edge) (s : Arrivals) : Prop where
   visited : ReachedTable c s
@@ -80,11 +103,11 @@ theorem Scheduled.move (route : Routes c) (move : Move c a t b u) (order : Sched
       simp [install,eq] at h
       exact order.visited ix v h
     · intro e mem
-      rcases List.mem_append.mp mem with h | h
+      rcases List.mem_append.mp ((arrange_perm ..).mem_iff.mp mem) with h | h
       · exact .step root (send.target _ h)
       exact order.pending _ (List.mem_cons_of_mem _ h)
     intro e mem transient
-    rcases List.mem_append.mp mem with h | h
+    rcases List.mem_append.mp ((arrange_perm ..).mem_iff.mp mem) with h | h
     · exact .sent (by simp [install]) send h
     have terminal := order.prompt.terminal (fun all => transient (all e h))
     exact (order.fresh _ (List.mem_cons_of_mem _ h) transient).terminal terminal

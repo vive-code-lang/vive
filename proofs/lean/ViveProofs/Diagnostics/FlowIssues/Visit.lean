@@ -24,15 +24,15 @@ private theorem join_iff : enter c pc old incoming = .error msg ↔
 private theorem step (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) (seen : Array (Option Live))
     (summary : Summary α) (results : Array (Option α)) :
     visit c summary (pc,input) rest (seen,results) = .error msg ↔ enter c pc seen[pc]! input = .error msg ∨
-      ∃ state, enter c pc seen[pc]! input = .ok (some state) ∧ emit c pc (promote c c.code[pc]! state) rest = .error msg := by
-  unfold visit
+      ∃ state, enter c pc seen[pc]! input = .ok (some state) ∧ emit c pc (promote c c.code[pc]! state) [] = .error msg := by
+  unfold visit Vive.Analysis.Worklist.Ordered.visit expand
   cases h : enter c pc seen[pc]! input with
   | error e => simp [h,bind,Except.bind]
   | ok state =>
     cases state with
     | none => simp [h,bind,Except.bind,pure,Except.pure]
     | some v =>
-      cases run : emit c pc (promote c c.code[pc]! v) rest <;>
+      cases run : emit c pc (promote c c.code[pc]! v) [] <;>
         simp [h,run,bind,Except.bind,pure,Except.pure]
 
 /-- The joined state may disagree with an earlier incoming edge.

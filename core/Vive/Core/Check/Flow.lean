@@ -1,7 +1,8 @@
+import Vive.ControlFlow
 import Vive.Core.Loans.Rebase
 import Vive.Analysis.Unseen
 import Vive.Core.Check.Flow.Masks
-import Vive.Analysis.Worklist
+import Vive.Analysis.OrderedWorklist
 import Vive.Core.Check.Refusals
 import Vive.Core.Requirements.Structural
 import Vive.Core.Check.Join
@@ -86,8 +87,8 @@ abbrev Summary (α : Type) := Nat → Live → Occupancy → Occupancy → α
 def countTargets (code : Array Instr) (counts : Array Nat) (ins : Instr) :=
   let targets := ins.successors
   let out := targets.foldl (fun rows dst => rows.modify dst (·+1)) counts
-  -- Refusal runs first. A back edge on that path can queue a newer
-  -- success before the old one is visited, even with just one predecessor.
+  -- A back edge on the refusal path can queue a newer success
+  -- before the old one is visited, even with just one predecessor.
   match targets with
   | [yes,no] => if code[no]? matches some (.jump _) | some (.step ..) then out.modify yes (·+1) else out
   | _ => out
@@ -106,6 +107,8 @@ structure Config where
   predecessors : Array Nat
   materialize : Bool
   possible : Nat → Op → Bool
+  order : Thunk (Option (ControlFlow.Layout (code.map Instr.successors))) :=
+    Thunk.mk fun _ => ControlFlow.reversePostorder? (code.map Instr.successors)
   returnLocals : {is : List Nat // is = Check.returnLocals scope.decl} := ⟨_,rfl⟩
 
 theorem Config.returnLocals_eq (c : Config) : c.returnLocals = ⟨_,rfl⟩ :=
@@ -199,8 +202,8 @@ def outcomes (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) :
   let loans := if c.loanStates then loans.after c.places c.slots s next op else loans
   ⟨next,bits,(if c.places.isSome then afterOccupancy cleanup next op true else bits),loans⟩
 
-/-- Push the feasible continuations directly onto the remaining worklist.
-    The refusal is processed before the success. -/
+/-- Issue feasible edges in refusal, success order. The worklist
+    preserves this order where their priorities agree. -/
 def emit (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) : Result (List Edge) := do
   let d := c.scope.decl
   match c.code[pc]! with
@@ -220,14 +223,31 @@ def emit (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) : Result (
       return (no,child c input op onNo) :: work
     return work
 
-def visit (c : Config) (summary : Summary α) : Analysis.Worklist.Visitor Edge (Tables α) :=
-  fun (pc,incoming) rest (seen,snapshots) => do
-    let some joined ← enter c pc seen[pc]! incoming | return (rest,seen,snapshots)
+open Analysis.Worklist
+
+/-- Process transient inputs while their issuer is current and finish
+    terminal visits immediately. Among joins, combine earlier inputs
+    before expanding their successors in reverse postorder. -/
+def priority (c : Config) (e : Edge) : Nat :=
+  if !retains c e.1 || (c.code[e.1]! matches .ret _ | .fault) then 0
+  else (c.order.get.elim e.1 (·.position e.1)) + 1
+
+abbrev arrange (c : Config) := Ordered.prepend (priority c)
+
+theorem arrange_perm (c : Config) (xs ys : List Edge) : (arrange c xs ys).Perm (xs ++ ys) :=
+  Ordered.prepend_perm ..
+
+def expand (c : Config) (summary : Summary α) : Ordered.Expand Edge (Tables α) :=
+  fun (pc,incoming) (seen,snapshots) => do
+    let some joined ← enter c pc seen[pc]! incoming | return ([],seen,snapshots)
     let seen := if retains c pc then seen.set! pc (some joined.live) else seen
     let current := promote c c.code[pc]! joined
     let rows := snapshots.set! pc (some (summary pc current.live current.occupancy current.cleanup))
-    let more ← emit c pc current rest
+    let more ← emit c pc current []
     return (more,seen,rows)
+
+def visit (c : Config) (summary : Summary α) :=
+  Ordered.visit (priority c) (expand c summary)
 
 /-- A successful visit either leaves the tables untouched or emits
     successors of the promoted state. The input table records the
@@ -238,25 +258,29 @@ theorem visit_iff (c : Config) (summary : Summary α) (pc : Nat) (incoming : Pay
       (enter c pc seen[pc]! incoming = .ok none ∧ rest = pending ∧ (seen,snapshots) = out) ∨
       ∃ joined, enter c pc seen[pc]! incoming = .ok (some joined) ∧
         let current := promote c c.code[pc]! joined
-        emit c pc current rest = .ok pending ∧
+        (∃ more, emit c pc current [] = .ok more ∧ arrange c more rest = pending) ∧
           (if retains c pc then seen.set! pc (some joined.live) else seen,
             snapshots.set! pc (some (summary pc current.live current.occupancy current.cleanup))) = out := by
-  unfold visit
+  unfold visit Ordered.visit expand
   cases h : enter c pc seen[pc]! incoming with
   | error _ => simp [h,bind,Except.bind]
   | ok value =>
     cases value with
-    | none => simp [h,bind,Except.bind,pure,Except.pure]
+    | none => simp [Ordered.prepend,h,bind,Except.bind,pure,Except.pure]
     | some joined =>
-      cases e : emit c pc (promote c c.code[pc]! joined) rest <;>
-        simp [h,e,bind,Except.bind,pure,Except.pure]
+      cases e : emit c pc (promote c c.code[pc]! joined) [] <;>
+        simp [arrange,h,e,bind,Except.bind,pure,Except.pure]
 
 def walkStates (p : Program) (d : Proc) (code : Array Instr) (withoutErr : Std.HashSet String)
     (plan : CallFrame.Plan) (summary : Summary α) (materialize : Bool) : Result (Tables α) := do
   let slots := d.slots.toArray
   let entry ← slots.mapM (entrySlot d)
   let c := setup p d code slots withoutErr plan materialize
-  Analysis.Worklist.run [initial c entry] (empty code.size) (visit c summary)
+  Ordered.run (priority c) (initial c entry) (empty code.size) (expand c summary)
+
+theorem dispatch_eq (c : Config) (summary : Summary α) (first) (state) :
+    Ordered.run (priority c) first state (expand c summary) =
+    Analysis.Worklist.run [first] state (visit c summary) := Ordered.run_eq _
 
 /-- A successful source pass gives the exact initial inputs and a
     derivation of every popped edge, in order. Both the memoized
@@ -269,7 +293,7 @@ theorem walkStates_iff :
       Analysis.Worklist.Run (visit c summary) [initial c entry] (empty code.size) history (.ok out) := by
   unfold walkStates
   cases h : d.slots.toArray.mapM (entrySlot d) <;>
-    simp [h,bind,Except.bind,Analysis.Worklist.accepts_iff]
+    simp [h,bind,Except.bind,dispatch_eq,Analysis.Worklist.accepts_iff]
 
 end Check.Flow
 

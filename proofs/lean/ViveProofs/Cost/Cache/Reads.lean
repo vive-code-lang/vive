@@ -207,7 +207,7 @@ private theorem emit_eq {c : Config} (ok : Compatible c.scope.program q c.code) 
 private theorem visit_eq {c : Config} (ok : Compatible c.scope.program q c.code) :
     visit c report_ = visit (move c q) report_ := by
   funext ⟨pc,input⟩ rest ⟨seen,rows⟩
-  simp only [visit,emit_eq ok]
+  simp only [visit,Vive.Analysis.Worklist.Ordered.visit,expand,emit_eq ok]
   rfl
 
 theorem walk_eq (ok : Compatible p q code) :
@@ -216,7 +216,7 @@ theorem walk_eq (ok : Compatible p q code) :
   have compatible : Compatible c.scope.program q c.code := ok
   have emitted : visit c observe = visit (move c q) observe := visit_eq compatible
   unfold c at emitted
-  simp only [walkStates,configure ok,emitted]
+  simp only [walkStates,dispatch_eq,configure ok,emitted]
   rfl
 
 /-- The entire result, including diagnostic strings, agrees. The
