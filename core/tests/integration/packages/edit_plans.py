@@ -391,11 +391,19 @@ def checkouts(work):
         assert r["cache_entry"] == shared["cache_entry"]
         assert bool(r["checked"]) == (d == branch)
         assert str(family) in r["sources"]
-    # Redirecting a directory can preserve every file stamp but change its origin.
-    (child / "src").rename(child / "actual")
-    (child / "src").symlink_to("actual")
-    redirected = emit(child, "shared", *named)
-    assert str(child / "actual/family.vive") in redirected["sources"]
+    # Redirecting a directory or its contents can preserve every file stamp.
+    for d in (child, branch):
+        emit(d, "shared", *named)
+        src, actual = d / "src", d / "actual"
+        src.rename(actual)
+        if d == child:
+            src.symlink_to(actual)
+        else:
+            src.mkdir()
+            for f in actual.iterdir():
+                (src / f.name).symlink_to(f)
+        redirected = emit(d, "shared", *named)
+        assert str(actual / "family.vive") in redirected["sources"]
 
     # A relative C include can differ even when the Vive files are identical.
     before = shutil.copytree(Path(__file__).with_name("header"), work / "before")

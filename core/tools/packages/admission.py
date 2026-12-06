@@ -156,11 +156,12 @@ def declaration_versions(index, old, revision):
     return dict(static_version=static, structure_version=located, layout_version=native)
 
 
-def source_dirs(root, files):
-    # Renaming a parent and redirecting it through a symlink can change a
-    # declaration's origin without changing the stamps of its children.
-    nested = {os.path.dirname(f) for f in files} - {str(root)}
-    return {d: os.path.realpath(d) for d in nested}
+def source_aliases(root, files):
+    # Redirecting either a directory or a file after a rename can change a
+    # declaration's origin while os.stat still sees the same file.
+    paths = {os.path.dirname(f) for f in files} - {str(root)}
+    paths.update(f for f in files if os.path.islink(f))
+    return {p: resolved for p in paths if (resolved := os.path.realpath(p)) != p}
 
 
 def moved_files(base, target, original):
@@ -239,13 +240,13 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
             if manifest == old["manifest"]:
                 try:
                     same_inputs = (file_stamps(old["files"]) == old["files"] and
-                                   all(os.path.realpath(d) == loc for d, loc in old["source_dirs"].items()))
+                                   source_aliases(p.path.parent, old["files"]) == old["aliases"])
                 except FileNotFoundError:
                     pass
             elif local_files and not located:
                 moved = moved_files(Path(old["manifest"]).parent, p.path.parent, old["files"])
                 if moved is not None:
-                    old.update(manifest=manifest, files=moved, source_dirs=source_dirs(p.path.parent, moved))
+                    old.update(manifest=manifest, files=moved, aliases={})
                     same_inputs = True
         scope = visibility.scopes[p.key]
 
@@ -366,7 +367,7 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
                         for n, v in summaries.items()}
             opened = {n: revision if n in changed_procs else opened.get(n, revision) for n in admission_bodies(image)}
             updated = dict(compiler=compiler_id, manifest=manifest, inputs=inputs, files=files,
-                           source_dirs=source_dirs(p.path.parent, files), local_files=local_files,
+                           aliases=source_aliases(p.path.parent, files), local_files=local_files,
                            opened=opened, index=index,
                            versions=versions, summaries=summaries, uses=uses, native_uses=observed,
                            edges=edges, revision=revision, **declaration_versions(index, old, revision))
