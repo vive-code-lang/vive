@@ -35,15 +35,24 @@ def Scope.rows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
 
 def indexSymbol (word : String) := placeName word || (Codes.qualified? word).isSome
 
+def index : Parse String := do
+  let i ← take
+  if ← accept ":" then
+    unless Identifier.valid i.text do syntaxError i "expected a code family"
+    expect ":"
+    let member ← Parser.fieldLabel
+    return i.text ++ "::" ++ member.text
+  unless indexSymbol i.text do discard (number i)
+  return i.text
+
 /-- An indexed place is substituted as written. Each use resolves the
     index in its own expression context. -/
 def indices (stem : String) : Parse String := do
   let mut path := stem
   while ← accept "[" do
-    let i ← take
-    unless indexSymbol i.text do discard (number i)
+    let i ← index
     expect "]"
-    path ← referenceFields (path ++ "[" ++ i.text ++ "]")
+    path ← referenceFields (path ++ "[" ++ i ++ "]")
   return path
 
 def qualified (symbol : String) : Parse String := do

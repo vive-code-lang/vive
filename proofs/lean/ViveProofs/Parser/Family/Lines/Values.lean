@@ -34,6 +34,13 @@ private theorem dotted (fields : Fields s xs t) (h : Stream s) (base_ : Single f
   | stop => exact base_
   | cons _ _ _ ih => exact ih h.advance.advance ((base_.append (by decide : Single ".")).append h.advance.here)
 
+private theorem key (q : Index s v t) (h : Stream s) : Single v := by
+  simp only [Index] at q
+  split at q
+  · rw [←q.2.2.2.1]
+    exact (h.here.append (by decide : Single "::")).append h.advance.advance.advance.here
+  · rw [←q.2.1]; exact h.here
+
 private theorem selections (q : Indices stem s v t) (head : Single stem) (h : Stream s) : Single v := by
   induction q with
   | done last =>
@@ -41,9 +48,9 @@ private theorem selections (q : Indices stem s v t) (head : Single stem) (h : St
     rw [←last.2.1]; exact head
   | more next _ ih =>
     simp [IndexStep] at next
-    obtain ⟨_,_,_,_,fields,rfl⟩ := next
-    have index := ((head.append (by decide : Single "[")).append h.advance.here).append (by decide : Single "]")
-    have start := h.advance.advance.advance
+    obtain ⟨_,_,_,p,_,_,fields,rfl⟩ := next
+    have index := ((head.append (by decide : Single "[")).append (key p h.advance)).append (by decide : Single "]")
+    have start := (h.advance.span p.span).advance
     exact ih (dotted fields start index) (start.span fields.span)
 
 private theorem qualified (q : Qualified stem s v t) (head : Single stem) (h : Stream s) : Single v := by

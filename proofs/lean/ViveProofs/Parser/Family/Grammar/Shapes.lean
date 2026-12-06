@@ -17,7 +17,8 @@ abbrev word := ref "code-name"
 abbrev cell := ref "family-constant"
 def symbol := word ⋅ many (literal "." ⋅ ident)
 def qualified (member : Rule) := symbol ⋅ literal ":" ⋅ literal ":" ⋅ member
-def selection := literal "[" ⋅ Rule.alt word (.token "INT") ⋅ literal "]" ⋅ many (literal "." ⋅ ident)
+def indexKey := Rule.alt word (ref "code-number")
+def selection := literal "[" ⋅ indexKey ⋅ literal "]" ⋅ many (literal "." ⋅ ident)
 def adjacentItems (item : Rule) := item ⋅ many item
 def sequence (item : Rule) := item ⋅ many (literal "," ⋅ item)
 def paren (items : Rule) := literal "(" ⋅ items ⋅ literal ")"
@@ -47,6 +48,8 @@ def composedCode := parts ⋅ literal ":" ⋅ literal ":" ⋅ Rule.alt word (.al
 
 def values : Rules := [
   ("family-name", templateName), ("family-symbol", parts ⋅ many selection), ("family-symbol", composedCode),
+  ("relative-code", literal ":" ⋅ literal ":" ⋅ word), ("code-value", word ⋅ ref "relative-code"),
+  ("code-number", ref "code-value"), ("code-number", Rule.token "INT"),
   ("code-name", ident), ("code-name", ref "reserved-word"),
   ("family-symbol", symbol ⋅ many selection), ("family-symbol", qualified word), ("family-symbol", qualified (literal "*")),
   ("family-constant", ref "family-symbol"), ("family-constant", Rule.token "INT"),

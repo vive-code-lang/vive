@@ -20,6 +20,20 @@ private theorem name (valid : Schema g) (id : Vive.Identifier.valid (token s).te
   · have form : Syntax g ident s (advance s) := Syntax.ident (by simp [validName,id,kw])
     exact form.grant (valid.cells _ _ (by simp [values]))
 
+private theorem indexSyntax (h : Index s v t) (valid : Schema g) (src : Input s) : Syntax g indexKey s t := by
+  simp only [Index] at h
+  split at h
+  · rename_i colon
+    obtain ⟨family,second,member,_,rfl⟩ := h
+    have suffix := (Syntax.literal colon).seq ((Syntax.literal second).seq (name valid member))
+    have label := (name valid family).seq (suffix.grant (valid.cells "relative-code" _ (by simp [values])))
+    have full := label.grant (valid.cells "code-value" _ (by simp [values]))
+    exact (full.grant (valid.cells "code-number" _ (by simp [values]))).right
+  · obtain ⟨id | n,_,rfl⟩ := h
+    · exact (name valid ((src.at_ rfl).name id)).left
+    · have int : Syntax g (.token "INT") s (advance s) := Syntax.lexical n
+      exact (int.grant (valid.cells "code-number" _ (by simp [values]))).right
+
 private theorem selections (h : Indices stem s v t) (valid : Schema g) (input : Input s) :
     Syntax g (many selection) s t := by
   induction h with
@@ -29,12 +43,9 @@ private theorem selections (h : Indices stem s v t) (valid : Schema g) (input : 
     exact .none
   | more next _ ih =>
     simp [IndexStep] at next
-    obtain ⟨mark,index,close,_,fields,_⟩ := next
-    have pos : Syntax g (.alt word (.token "INT")) _ _ :=
-      match index with
-      | .inl id => (name valid ((input.advance.at_ rfl).name id)).left
-      | .inr n => by apply Syntax.right; exact Syntax.lexical n
-    have start := input.advance.advance.advance
+    obtain ⟨mark,_,_,index,close,_,fields,_⟩ := next
+    have pos := indexSyntax index valid input.advance
+    have start := (input.advance.span index.span).advance
     exact ((Syntax.literal mark).seq (pos.seq ((Syntax.literal close).seq
       (fields.grammar start.plain)))).more (ih (start.span fields.span))
 

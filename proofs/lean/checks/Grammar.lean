@@ -79,6 +79,9 @@ run_cmd
     if (Grammar.recognize grammar "logical-line" "update" invalid .logical).isOk then
       throwError "recognized an unsupported compound assignment '{invalid}'"
 
+  let indexed := "codes Cell = Low High\nfn peak(src:bytes) -> out:word\n  return max(src.u8[Cell::Low] src.u8[Cell::High])"
+  discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "indexed operands" indexed .logical)
+  discard <| IO.ofExcept (Vive.Source.parse indexed)
   let forms ← IO.ofExcept (Parser.Family.Form.staticSchema grammar)
   let table := #["static for (x, y) in [", "  (2,", "  3), (5, 7),", "]"]
   discard <| IO.ofExcept (Parser.Family.Form.checkTable forms.down "pairs" table 0 (by decide))

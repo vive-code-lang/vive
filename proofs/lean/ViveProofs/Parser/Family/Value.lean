@@ -12,39 +12,55 @@ def Member (word : String) := word = "*" ∨ Vive.Identifier.valid word
 
 open scoped Pass.Recursion
 
-def Index (raw : String) := Frame.Family.indexSymbol raw ∨ Grammar.Lexical.integer raw
+def Index (s : Cursor) (v : String) (t : Cursor) :=
+  let key := (token s).text
+  let next := advance s
+  if (token next).text = ":" then
+    let member := (token (advance (advance next))).text
+    Vive.Identifier.valid key ∧ (token (advance next)).text = ":" ∧ Vive.Identifier.valid member ∧
+      key ++ "::" ++ member = v ∧ advance (advance (advance next)) = t
+  else (Frame.Family.indexSymbol key ∨ Grammar.Lexical.integer key) ∧ key = v ∧ next = t
+
+private theorem reads_number : Reads (number x) s n t ↔ Grammar.Lexical.Integer x.text n ∧ s = t :=
+  finish_iff.symm.trans (Grammar.Lexical.number_iff ..)
+
+theorem index_iff : Reads Frame.Family.index s v t ↔ Index s v t := by
+  simp only [Frame.Family.index,Index,reads_bind,reads_take]
+  by_cases colon : (token (advance s)).text = ":"
+  · simp [colon,reads_ite,Parser.fieldLabel,and_assoc,exists_and_left]
+    intros; exact and_comm
+  · by_cases named : Frame.Family.indexSymbol (token s).text <;>
+      simp [colon,named,reads_ite,reads_discard,reads_number,Grammar.Lexical.integer_iff,and_assoc,exists_and_left]
+    intros; exact and_comm
+
+theorem Index.span (h : Index s v t) : Span s t := by
+  simp only [Index] at h
+  split at h
+  · rw [←h.2.2.2.2]; exact ((Span.advance.trans .advance).trans .advance).trans .advance
+  · rw [←h.2.2]; exact .advance
 
 def IndexStep (stem : String) (s : Cursor) (v : ForInStep String) (t : Cursor) :=
   if (token s).text = "[" then
-    let index := (token (advance s)).text
-    Index index ∧ (token (advance (advance s))).text = "]" ∧
-      ∃ xs, Fields (advance (advance (advance s))) xs t ∧
-        .yield (spelling (stem ++ "[" ++ index ++ "]") xs) = v
+    ∃ index u, Index (advance s) index u ∧ (token u).text = "]" ∧
+      ∃ xs, Fields (advance u) xs t ∧ .yield (spelling (stem ++ "[" ++ index ++ "]") xs) = v
   else .done stem = v ∧ s = t
 
 abbrev Indices := Steps IndexStep
 
 private def step (stem : String) : Parse (ForInStep String) := do
   if ← accept "[" then
-    let i ← take
-    unless Frame.Family.indexSymbol i.text do discard (number i)
+    let i ← Frame.Family.index
     expect "]"
-    return .yield (← referenceFields (stem ++ "[" ++ i.text ++ "]"))
+    return .yield (← referenceFields (stem ++ "[" ++ i ++ "]"))
   return .done stem
-
-private theorem reads_number : Reads (number x) s n t ↔ Grammar.Lexical.Integer x.text n ∧ s = t :=
-  finish_iff.symm.trans (Grammar.Lexical.number_iff ..)
 
 private theorem step_eq : Reads (step stem) s v t ↔ IndexStep stem s v t := by
   simp only [step,IndexStep,reads_bind]
-  by_cases bracket : (token s).text = "[" <;> simp [bracket,reads_ite,and_assoc,exists_and_left]
-  by_cases named : Frame.Family.indexSymbol (token (advance s)).text <;>
-    simp [named, Index, discard, reads_number,Grammar.Lexical.integer_iff, referenceFields_iff,
-      and_assoc,exists_and_left]
-  all_goals intros; constructor
-  all_goals first
-    | rintro ⟨_,⟨xs,fields,rfl⟩,eq⟩; exact ⟨xs,fields,eq⟩
-    | rintro ⟨xs,fields,eq⟩; exact ⟨_,⟨xs,fields,rfl⟩,eq⟩
+  by_cases bracket : (token s).text = "[" <;>
+    simp [bracket,reads_ite,index_iff,referenceFields_iff,and_assoc,exists_and_left]
+  constructor
+  · rintro ⟨index,u,hit,close,_,⟨xs,fields,rfl⟩,eq⟩; exact ⟨index,u,hit,close,xs,fields,eq⟩
+  · rintro ⟨index,u,hit,close,xs,fields,eq⟩; exact ⟨index,u,hit,close,_,⟨xs,fields,rfl⟩,eq⟩
 
 theorem indices_iff : Reads (Frame.Family.indices stem) s v t ↔ Indices stem s v t := by
   have eq : Frame.Family.indices stem = Pass.Recursion.loop step stem := by
@@ -65,8 +81,8 @@ theorem Indices.span (h : Indices stem s v t) : Span s t := by
     exact .refl
   | more next _ ih =>
     simp [IndexStep] at next
-    obtain ⟨_,_,_,_,fields,_⟩ := next
-    exact ((Span.advance.trans .advance).trans .advance).trans (fields.span.trans ih)
+    obtain ⟨_,_,_,index,_,_,fields,_⟩ := next
+    exact ((Span.advance.trans index.span).trans .advance).trans (fields.span.trans ih)
 
 def Qualified (stem : String) (s : Cursor) (value : String) (t : Cursor) :=
   if (token s).text = ":" then
