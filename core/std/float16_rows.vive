@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import float16_rows_api.vive
+places: word
+places dst:mutbytes, src:bytes
+
+static for (cast, mode) in Float16Map
+  instantiate Float16Cell(cast, mode)
+
+instantiate Float16Rows([])

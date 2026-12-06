@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+imports binary16 bfloat16_bits strided_range
+places: word
+places dst:mutbytes src:bytes
+
+# Policy names are the scalar conversions. Their low two bits select
+# BF16 and widening. Bit 2 keeps the NaN sign and the F16 payload.
+codes Float16Map
+  f32_bits_to_f16_bits f32_bits_to_bf16_bits
+  f16_bits_to_canonical_f32_bits bf16_bits_to_canonical_f32_bits
+  f32_bits_to_raw_f16_bits f32_bits_to_signed_nan_bf16_bits
+  f16_bits_to_f32_bits bf16_bits_to_f32_bits
+  boxed_f16 f16_bits_to_quiet_f32_bits=10
+end
+
+fragment Float16Cells mode cast input first delta fill
+  for i in ..count
+    at = first +% i *% delta
+    raw = if mode & 2 then input.u16le[at] else input.u32le[at]
+    static if mode == 8
+      low = f32_bits_to_f16_bits(raw)?
+      bits = low | fill
+    static if mode != 8
+      bits = cast(raw)?
+    if mode & 2 || mode == 8
+      dst.u32le[i <<% 2] = bits
+    else
+      dst.u16le[i <<% 1] = bits
+
+family Float16Cell(cast, mode)
+  private fn float16_cells_{mode} edit dst, src count offset step fill
+    static for key unit convert in [1 4 f32_to_bf16_row, 3 2 bf16_to_canonical_f32_row, 7 2 bf16_to_f32_row]
+      static if mode == key
+        if step == unit
+          convert(..)?
+          return
+    expand Float16Cells(mode, cast, src, offset, step, fill)
+
+fragment Float16Dispatch Providers input mode rows step pitch start fill
+  if !count return
+  static for (cast, value) in Float16Map
+    if mode == value
+      static for provider in Providers
+        if i64_magnitude(step)? <= i32.max / 15 && available >= 4
+          total = rows * count
+          delta = step <<% 4
+          if try {provider}_{value}_native(edit dst, input, delta, start, count, total, pitch, fill) return
+      ..body
+      return
+  fail
+
+fragment Float16Line Providers input mode step fill
+  expand Float16Dispatch(Providers, input, mode, 1, step, 0, 0, fill)
+    float16_cells_{value}(edit dst, input, count, 0, step, fill)?
+
+fragment Float16InPlace Providers mode fill
+  guard !(dst.len & 3)
+  available count = dst.len, dst.len >> 2
+  expand Float16Dispatch(Providers, "", mode, 1, 4, 0, 0, fill)
+    expand Float16Cells(value, cast, dst, 0, 4, fill)
+
+fragment Float16Widen Providers mode
+  guard !(dst.len & 3)
+  count available = dst.len >> 2, src.len
+  if !count return
+  guard available >= (count - 1) * stride + 2
+  expand Float16Line(Providers, src, mode, stride, 0)
+
+family Float16Rows(Providers)
+  fn float16_map bfloat widen retain =>
+    return (bfloat != 0) | ((widen != 0) << 1) | ((retain != 0) << 2)
+
+  # The source begins at its lowest byte. Both byte strides are signed.
+  # Check the full rectangle before writing to the packed destination.
+  fn convert_float16_rows edit dst, src rows count pitch step policy
+    if !rows || !count return
+    unit = if policy & 2 then 2 else 4
+    size = if policy & 2 || policy == Float16Map::boxed_f16 then 4 else 2
+    offset width = byte_rows_envelope(unit count step)?
+    origin span = byte_rows_envelope(width rows pitch)?
+    length = count * size
+    available = src.len
+    guard available >= span, dst.len >= rows * length
+    first = origin +% offset
+    expand Float16Dispatch(Providers, src, policy, rows, step, pitch, first, 0)
+      for row in ..rows
+        at = origin +% row *% pitch
+        out = row *% length
+        invoke float16_cells_{value} dst[out,length] src[at,width] count offset step 0 ?
+
+  # Widen the low halfword of every word. Narrowing packs halfwords
+  # at the start of the input, preserving the bytes after that prefix.
+  fn convert_float16_inplace edit dst, policy
+    expand Float16InPlace(Providers, policy, 0)
+
+  fn f16_to_f32_words edit dst
+    expand Float16InPlace(Providers, Float16Map::f16_bits_to_f32_bits, 0)
+
+  fn f16_to_f32_row edit dst, src stride
+    expand Float16Widen(Providers, Float16Map::f16_bits_to_f32_bits)
+
+  fn f16_to_canonical_f32_row edit dst, src stride
+    expand Float16Widen(Providers, Float16Map::f16_bits_to_canonical_f32_bits)
+
+  fn f16_to_quiet_f32_row edit dst, src stride
+    expand Float16Widen(Providers, Float16Map::f16_bits_to_quiet_f32_bits)
+
+  fn f32_to_f16_row edit dst, src
+    guard !(src.len & 3), dst.len == src.len >> 1
+    available count = src.len, src.len >> 2
+    expand Float16Line(Providers, src, Float16Map::f32_bits_to_f16_bits, 4, 0)
+
+  fn f32_to_f16_words edit dst, src upper
+    guard !(src.len & 3), src.len == dst.len, upper <= 65535
+    available count high = src.len, src.len >> 2, upper <<% 16
+    expand Float16Line(Providers, src, Float16Map::boxed_f16, 4, high)
+
+  fn f32_to_f16_words_inplace edit dst, upper
+    guard upper <= 65535
+    high = upper <<% 16
+    expand Float16InPlace(Providers, Float16Map::boxed_f16, high)
+
+  fn f16_pairs_to_canonical_f32_rows edit dst, src
+    guard !(dst.len & 7), src.len == dst.len >> 1
+    count = dst.len >> 3
+    if !count return
+    static for provider in Providers
+      if try {provider}_14_native(edit dst, src, 64, 0, count, count, 0, 0) return
+    for i in ..count
+      at = i <<% 2
+      bits = src.u32le[at]
+      low = f16_bits_to_canonical_f32_bits(bits)?
+      high = f16_bits_to_canonical_f32_bits(bits >> 16)?
+      dst.u32le[at] = low
+      dst.u32le[src.len +% at] = high

@@ -33,6 +33,11 @@ fn f32_bits_to_bf16_bits bits -> narrow
   select.lt canonical f32.inf.bits magnitude f32.nan.bits rounded
   narrow = canonical >> 16
 
+# Keep the sign of a NaN while canonicalizing its payload.
+fn f32_bits_to_signed_nan_bf16_bits bits -> narrow
+  narrow = f32_bits_to_bf16_bits(bits)?
+  narrow |= (bits >> 16) & 0x8000
+
 # Flush a subnormal binary32 input to a BF16 zero of the same sign.
 fn f32_bits_to_bf16_flush_bits bits -> narrow
   if !(bits & 0x7f800000) return (bits >> 16) & 0x8000

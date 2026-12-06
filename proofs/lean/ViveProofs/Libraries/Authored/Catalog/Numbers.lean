@@ -90,6 +90,8 @@ def method : String → Option Rule
   | "bf16_bits_to_canonical_f32_bits" | "widen_canonical" => some (bfWide true)
   | "bf16_bits_to_f32_flush_bits" | "widen_flush" => some bfWideFlush
   | "f32_bits_to_bf16_bits" | "narrow" => some bfNarrow
+  | "f32_bits_to_signed_nan_bf16_bits" => some (scalar "Arithmetic.BFloat16.signedWord"
+      "round to nearest, ties to even, retaining the sign of a canonicalized NaN" Arithmetic.BFloat16.signed_law)
   | "f32_bits_to_bf16_flush_bits" | "narrow_flush" => some bfFlush
   | "f16_bits_to_f32_bits" => some (wide .raw)
   | "f16_bits_to_quiet_f32_bits" => some (wide .quiet)

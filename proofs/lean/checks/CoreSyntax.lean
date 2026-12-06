@@ -74,10 +74,15 @@ end"
     throwError "the second substitution produces a table entry outside the Core grammar"
   let nativeInt := "../../core/std/native/float_to_int.vive"
   discard <| IO.ofExcept (pair.read nativeInt (← IO.FS.readFile nativeInt))
-  let half := "../../core/std/binary16_rows.vive"
-  let halfSource ← IO.FS.readFile half
-  discard <| IO.ofExcept (pair.read half halfSource)
-  discard <| IO.ofExcept (pair.prepare half halfSource)
+  for name in ["binary16_rows", "float16_rows_api", "float16_rows"] do
+    let files ← Vive.Source.load s!"../../core/std/{name}.vive"
+    let (path,source) := files.texts.head!
+    let imports := files.frameImports.getD path {}
+    discard <| IO.ofExcept (pair.read path source)
+    let actual ← IO.ofExcept (pair.prepare path source imports.families (codes := imports.codes))
+    let cached := files.preparedFrames.getD path {}
+    unless actual.out.map (·.source) == cached.expansion.map (·.source) do
+      throwError "different expansion of {name}"
   let lanes := "../../core/tests/integration/native_assembly/lanes.vive"
   let raw ← IO.FS.readFile lanes
   discard <| IO.ofExcept (pair.read lanes raw)

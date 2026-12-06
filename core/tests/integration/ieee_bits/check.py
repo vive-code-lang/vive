@@ -265,13 +265,17 @@ def binary16(lib):
 
 
 def binary16_rows(work, cases):
-    source = CORE/'std/binary16_rows.vive'
-    subprocess.run([CORE/'.lake/build/bin/nativeC', 'export-many', source, work,
-                    '--public-prefix', 'vive_', '--trust-asm-module', source], check=True)
-    for variant, flags in [('native', []), ('portable', ['-DVIVE_DISABLE_ASM'])]:
+    for variant in ('native', 'portable', 'checked'):
+        module = 'float16_rows' if variant == 'checked' else 'binary16_rows'
+        source = CORE/'std'/f'{module}.vive'
+        grants = [] if variant == 'checked' else ['--trust-asm-module', source]
+        dest = work/variant
+        subprocess.run([CORE/'.lake/build/bin/nativeC', 'export-many', source, dest,
+                        '--public-prefix', 'vive_', *grants], check=True)
+        flags = ['-DVIVE_DISABLE_ASM'] if variant == 'portable' else []
         target = work/f'{variant}.so'
         subprocess.run([os.getenv('CC', 'cc'), '-shared', '-fPIC', '-O2', *flags, '-I', CORE/'runtime',
-                        *work.glob('*.c'), '-o', target], check=True)
+                        *dest.glob('*.c'), '-o', target], check=True)
         lib = C.CDLL(str(target))
 
         def row(fn, src, expected, *args):
@@ -310,6 +314,35 @@ def binary16_rows(work, cases):
         src = b''.join(x.to_bytes(2, 'little') for x, _ in pairs)
         split = b''.join(y.to_bytes(4, 'little') for _, y in pairs[::2] + pairs[1::2])
         row(lib.vive_f16_pairs_to_canonical_f32_rows, src, split)
+
+        # Reverse both strides. A 17-column row exercises the last single
+        # lane with exactly one input cell available at the boundary.
+        keys = (0x3f800000, 0xff812345, 0xff800001)
+        halves = (0x3c00, 0xfc09, 0xfc01)
+        bfloat = (0x3f80, 0xff81, 0xffa3)
+        canonical = (0x3f800000, 0x7fc00000, 0x7fc00000)
+        maps = [
+            (keys, (0x3c00, 0x7e00, 0x7e00)), (keys, (0x3f80, 0x7fc0, 0x7fc0)),
+            (halves, canonical), (bfloat, canonical),
+            (keys, halves), (keys, (0x3f80, 0xffc0, 0xffc0)),
+            (halves, (0x3f800000, 0xff812000, 0xff802000)), (bfloat, tuple(x << 16 for x in bfloat)),
+        ]
+        chooser = lib.vive_float16_map
+        chooser.argtypes, chooser.restype = [C.c_uint64]*3 + [C.POINTER(C.c_uint64)], C.c_bool
+        inplace = lib.vive_convert_float16_inplace
+        inplace.argtypes, inplace.restype = [C.c_void_p, C.c_size_t, C.c_uint64], C.c_bool
+        for mode, (inputs, outputs) in enumerate(maps):
+            policy = C.c_uint64()
+            assert chooser(mode & 1, mode & 2, mode & 4, policy)
+            unit, size = (2, 4) if mode & 2 else (4, 2)
+            values = inputs * 17
+            src = b'\xa5'.join(x.to_bytes(unit, 'little') for x in reversed(values))
+            expected = b''.join(x.to_bytes(size, 'little') for x in outputs * 17)
+            step = -(unit + 1)
+            row(lib.vive_convert_float16_rows, src, expected, 3, 17, step*17, step, policy)
+            raw = b''.join(x.to_bytes(4, 'little') for x in values)
+            buf = C.create_string_buffer(raw, len(raw))
+            assert inplace(buf, len(buf), policy) and buf.raw == expected + raw[len(expected):]
 
 
 if __name__ == '__main__':

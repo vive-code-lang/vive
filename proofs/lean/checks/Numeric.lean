@@ -82,7 +82,9 @@ run_cmd do
       ("bfloat16_bits","bf16_bits_to_f32_bits","bf16_bits_to_canonical_f32_bits","f32_bits_to_bf16_bits"),
       ("bfloat16","widen_bits","widen_canonical","narrow")] do
     let files ← Vive.Source.load ("../../core/std/" ++ file ++ ".vive")
-    for (name, schema) in [(raw, widen false), (canonical, widen true), (small, narrow)] do
+    let signed := if file == "bfloat16_bits" then
+      [("f32_bits_to_signed_nan_bf16_bits", ViveProofs.Arithmetic.BFloat16.signedNarrowing)] else []
+    for (name, schema) in [(raw, widen false), (canonical, widen true), (small, narrow)] ++ signed do
       let request := {symbol := "vive_" ++ name : ViveProofs.Exports.Request}
       discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name request schema)
       count := count + 1

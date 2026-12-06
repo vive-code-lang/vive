@@ -221,7 +221,20 @@ The [binary16_rows](binary16_rows.vive) module uses little-endian views. `f16_to
 
 `f16_pairs_to_canonical_f32_rows(edit dst, src)` splits pairs of halfwords into two consecutive rows of canonical binary32 values. For `n` pairs, supply exactly `4*n` source bytes and `8*n` destination bytes. The low halves fill the first row and the high halves fill the second. Invalid lengths leave the destination unchanged.
 
-Row exports require the assembly grant `asm:std@1/binary16_rows.vive`. On x86-64 the native path processes complete groups of 16 using AVX-512F with floating exceptions suppressed. Single-row widening also uses AVX-512BW and accepts strides 2 and 4 on that path. Other hosts, other strides and partial groups use the portable scalar helpers. [Native and portable checks](../tests/integration/ieee_bits/check.py)
+The checked [float16_rows](float16_rows.vive) module and the native [binary16_rows](binary16_rows.vive) module expose the same operations. `convert_float16_rows(edit dst, src, rows, count, pitch, step, policy)` converts a rectangle of little-endian cells between binary32 and binary16 or BF16. `pitch` and `step` are signed byte strides between rows and columns. A zero stride broadcasts. Pass the source view starting at its lowest byte. For three rows of 17 binary16 cells, `pitch = -34` and `step = 2` read the last row first and preserve column order. The result is packed in row order. Both buffers must cover the complete rectangle before the first write. Empty rectangles succeed.
+
+Choose a `Float16Map` member named for its scalar conversion, such as `Float16Map::f32_bits_to_raw_f16_bits`, or construct the policy with `float16_map(bfloat, widen, retain)`. Set `bfloat` for BF16 and `widen` to produce binary32. The default NaN is positive and quiet. With `retain`, widening preserves every bit, narrowing to binary16 retains sign and the high ten fraction bits with a minimum NaN fraction of 1, and narrowing to BF16 preserves sign with a canonical quiet payload. `convert_float16_inplace(edit dst, policy)` reads whole words. Widening converts each low halfword to a full word. Narrowing packs the halfwords at the start and preserves the remaining bytes. `Float16Map::boxed_f16` writes a canonical half in the low bits of a zero-extended word.
+
+For a source containing the binary32 signaling NaN `0xff800001`, these calls write binary16 `0xfc01` to `retained` and `0x7e00` to `canonical`.
+
+```text
+convert_float16_rows(edit retained, src, 1, 1, 0, 4, Float16Map::f32_bits_to_raw_f16_bits)?
+convert_float16_rows(edit canonical, src, 1, 1, 0, 4, Float16Map::f32_bits_to_f16_bits)?
+```
+
+The [conversion certificates](../../proofs/lean/checks/Numeric.lean) cover the scalar results for every input encoding. Choose `float16_rows` to use these operations without an assembly provider.
+
+The native module needs `asm:std@1/binary16_rows.vive`. This grant trusts the kernel's instructions and memory accesses. Its x86-64 provider uses AVX-512F with floating exceptions suppressed and checks each signed step against the gather index width. Other hosts and outlying strides use the scalar conversions. [Shared operations](float16_rows_api.vive) · [Behavioral checks](../tests/integration/ieee_bits/check.py)
 
 ### Convert BF16 encodings
 

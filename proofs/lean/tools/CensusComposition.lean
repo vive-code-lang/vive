@@ -4,11 +4,10 @@ import ViveProofs.CoreSyntax.Composition.Prepared
 
 /-! The optional paired grammar query reads its two references from
     VIVE_CENSUS_COMPOSITION_DIR for a captured standalone source.
-    Source text and imported families come from the captured input. -/
+    Source text, families and codes come from the captured input. -/
 namespace Census
 open Vive.JsonOutput (Value encode object)
-open Vive.Surface.Frame (DeclarationFamilies)
-open Vive.Source (FrameSource)
+open Vive.Source (FrameInterface FrameSource)
 open ViveProofs.CoreSyntax.Composition
 
 private def category (ref : Reference s c) (path : String) (stage : Stage) (p : Part) : String :=
@@ -25,8 +24,8 @@ private def counts (ref : Reference s c) (path text : String) (stage : Stage) : 
 
 private def failed (msg : String) := object [("status",encode "unrecognized"),("reason",encode msg)]
 
-private def preparation (ref : Reference s c) (path text : String) (deps : DeclarationFamilies) (cache : Option FrameSource) :=
-  match ref.prepare path text deps with
+private def preparation (ref : Reference s c) (path text : String) (imports : FrameInterface) (cache : Option FrameSource) :=
+  match ref.prepare path text imports.families (codes := imports.codes) with
   | .error why => failed why
   | .ok p =>
     let labels := match p.certificate with
@@ -39,13 +38,13 @@ private def preparation (ref : Reference s c) (path text : String) (deps : Decla
       | some f => [("matchesCapturedText",encode (p.out.map Vive.Surface.Frame.Expansion.source == f.expansion.map Vive.Surface.Frame.Expansion.source))]
     object (labels ++ facts ++ observed)
 
-private def conclusion (ref : Reference s c) (path text : String) (deps : DeclarationFamilies) (cache : Option FrameSource) :=
+private def conclusion (ref : Reference s c) (path text : String) (imports : FrameInterface) (cache : Option FrameSource) :=
   match ref.read path text with
   | .error why => failed why
   | .ok (.surface _) => object [("status",encode "surface"),("theorem",encode "ViveProofs.Grammar.recognize_iff")]
   | .ok (.composed _) =>
     object [("status",encode "composed"),("theorem",encode "ViveProofs.CoreSyntax.Composition.document_iff"),
-      ("parts",counts ref path text .original),("prepared",preparation ref path text deps cache)]
+      ("parts",counts ref path text .original),("prepared",preparation ref path text imports cache)]
 
 def composition (input : Vive.Compiler.Coverage.FileInput) : IO (List (String × Value)) := do
   let some folder ← IO.getEnv "VIVE_CENSUS_COMPOSITION_DIR" | return []
@@ -59,8 +58,8 @@ def composition (input : Vive.Compiler.Coverage.FileInput) : IO (List (String ×
     let claim ← match input.evidence with
       | .standalone (some files) => do
         let some text := files.sourceTexts.lookup path | throw (IO.userError s!"missing source at {path}")
-        let deps := (files.frameImports[path]?.map (·.families)).getD {}
-        pure (conclusion refs path text deps files.preparedFrames[path]?)
+        let imports := files.frameImports.getD path {}
+        pure (conclusion refs path text imports files.preparedFrames[path]?)
       | .client _ => pure (conclusion refs path (← IO.FS.readFile path) {} none)
       | _ => throw (IO.userError "expected source files or a client catalog")
     return [("composition",claim)]

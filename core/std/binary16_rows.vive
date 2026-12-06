@@ -1,226 +1,197 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import binary16.vive
+import float16_rows_api.vive
 places: word
-places dst:mutbytes, src:bytes
+places dst:mutbytes src:bytes
 
-# A nonempty prefix of complete 16-element groups. SAE suppresses floating
-# exceptions. Immediate zero selects round-to-nearest, ties-to-even.
-fragment NarrowHalfGroup source
-  target x86_64 cpu.avx512f
-  clobber rax zmm0 zmm1 zmm2 k1
-  | mov $0x7fc00000, %%eax
-  | vpbroadcastd %%eax, %%zmm1
-  | vpbroadcastd %k[upper], %%zmm2
-  | xor %%eax, %%eax
-  | .macro narrow_words boxed
-  |> 1: vmovdqu32 (%[{source}],%%rax,4), %%zmm0
-  | vcmpps $3, %{sae%}, %%zmm0, %%zmm0, %%k1
-  | vmovdqa32 %%zmm1, %%zmm0%{%%k1%}
-  | vcvtps2ph $0, %{sae%}, %%zmm0, %%ymm0
-  | .if \boxed
-  | vpmovzxwd %%ymm0, %%zmm0
-  | vpord %%zmm2, %%zmm0, %%zmm0
-  | vmovdqu32 %%zmm0, (%[dst],%%rax,4)
-  | .else
-  | vmovdqu %%ymm0, (%[dst],%%rax,2)
-  | .endif
-  | add $16, %%rax
-  | cmp %[count], %%rax
-  | jb 1b
-  | .endm
-  | test %[box], %[box]
-  | jnz 2f
-  | narrow_words 0
-  | jmp 3f
-  | 2: narrow_words 1
-  | 3:
-  | .purgem narrow_words
+# Each row ends in a masked group of 1 to 16 cells. Positive steps of
+# two or four bytes admit contiguous loads. A dword gather of halfwords
+# clamps its addresses to the last readable dword, then shifts its last
+# one or two bytes into the low half. All operand layouts are preflighted.
+family HalfKernel(mode)
+  private asm fn half_{mode}_native edit dst, src delta first count total pitch upper
+    target x86_64 cpu.avx512f
+    clobber rax rcx rdx rsi rdi zmm[0..7] k1 k2
+    |> .set .Lmode, {mode}
+    instructions x offsets nan bias tmp index hi:%zmm[0..7]
+      .set .Lwide, .Lmode & 2
+      .set .Lbf, .Lmode & 1
+      .set .Lbox, .Lmode == 8
+      .set .Lpair, .Lmode == 14
+      jmp 8f
+      0: .long 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+      7: .long 0x3ff,1,0xfc00,0x80000000,0x7fc00000,0x7f800000,0x7fff
+      8: mov %[src], %rsi
+      test %[src_len], %[src_len]
+      cmovz %[dst], %rsi
+      add %[first], %rsi
+      .if .Lpair
+      lea (%[dst],%[count],4), %rdi
+      .else
+      mov %rsi, %rdi
+      .endif
+      .if .Lmode == 6
+      vpbroadcastd 7b+20(%rip), @nan
+      .elseif .Lmode != 7 && .Lmode != 10
+      vpbroadcastd 7b+16(%rip), @nan
+      .endif
+      .if .Lbox
+      vpbroadcastd %k[upper], @bias
+      .elseif .Lbf && !.Lwide
+      vpbroadcastd 7b+24(%rip), @bias
+      .endif
+      xor %eax, %eax
+      .macro convert full
+      .if .Lwide
+      .if .Lbf
+      vpslld $16, @x, @x
+      .else
+      vcvtph2ps {sae}, %ymm4, @x
+      .endif
+      .endif
+      .if .Lmode != 7 && .Lmode != 10
+      vcmpps $3, {sae}, @x, @x, %k2
+      .if .Lmode == 4
+      vpsrld $13, @x, @tmp
+      vpandd 7b(%rip){1to16}, @tmp, @tmp
+      vpmaxud 7b+4(%rip){1to16}, @tmp, @tmp
+      .elseif .Lmode == 5
+      vpandd 7b+12(%rip){1to16}, @x, @tmp
+      vpord @nan, @tmp, @x{%k2}
+      .elseif .Lmode == 6
+      vpmovsxwd %ymm4, @tmp
+      vpslld $13, @tmp, @tmp
+      vpord @nan, @tmp, @x{%k2}
+      .else
+      vmovdqa32 @nan, @x{%k2}
+      .endif
+      .endif
 
-private asm fn narrow16(edit dst, src count box upper)
-  expand NarrowHalfGroup src
-end
+      .if !.Lwide
+      .if .Lbf
+      vpslld $15, @x, @tmp
+      vpsrld $31, @tmp, @tmp
+      vpaddd @tmp, @x, @x
+      vpaddd @bias, @x, @x
+      vpsrld $16, @x, @x
+      .else
+      vcvtps2ph $0, {sae}, @x, %ymm0
+      .if !\full || .Lmode
+      vpmovzxwd %ymm0, @x
+      .endif
+      .if .Lmode == 4
+      vpandd 7b+8(%rip){1to16}, @x, @x{%k2}
+      vpord @tmp, @x, @x{%k2}
+      .elseif .Lbox
+      vpord @bias, @x, @x
+      .endif
+      .endif
+      .endif
+      .endm
+      .macro group step,full,mask
+      .if \step == 2 && \full && !.Lbf
+      vmovdqu (%rsi), %ymm4
+      .else
+      .if \step == 2
+      vpmovzxwd (%rsi), %zmm0\mask
+      .elseif \step == 4
+      .if !\full && .Lwide && !.Lpair
+      movzwl -4(%rsi,%rcx,4), %edx
+      vpbroadcastd %edx, @x
+      kshiftrw $1, %k1, %k2
+      vmovdqu32 (%rsi), @x{%k2}
+      .else
+      vmovdqu32 (%rsi), %zmm0\mask
+      .endif
+      .else
+      kmovw %k1, %k2
+      vpxord @x, @x, @x
+      .if .Lwide
+      lea -4(%[src],%[src_len]), %rdx
+      sub %rsi, %rdx
+      cmp $2147483647, %rdx
+      jg 12f
+      vpbroadcastd %edx, @index
+      vpminsd @index, @offsets, @index
+      vpgatherdd (%rsi,%zmm5), @x{%k2}
+      vpsubd @index, @offsets, @index
+      vpslld $3, @index, @index
+      vpsrlvd @index, @x, @x
+      jmp 13f
+      .endif
+      12: vpgatherdd (%rsi,%zmm1), @x{%k2}
+      13:
+      .endif
+      .if .Lpair
+      vpsrld $16, @x, @hi
+      .endif
+      .if .Lwide && !.Lbf
+      vpmovdw @x, %ymm4
+      .endif
+      .endif
 
-private asm fn narrow16_inplace(edit dst, count box upper)
-  expand NarrowHalfGroup dst
-end
+      convert \full
+      .if .Lwide || .Lbox
+      vmovdqu32 @x, (%[dst],%rax,4)\mask
+      .elseif \full && !.Lmode
+      vmovdqu %ymm0, (%[dst],%rax,2)
+      .else
+      vpmovdw @x, (%[dst],%rax,2)\mask
+      .endif
+      .if .Lpair
+      vpmovdw @hi, %ymm4
+      convert \full
+      vmovdqu32 @x, (%rdi,%rax,4)\mask
+      .endif
+      .endm
+      .macro rows step
+      1: mov %[count], %rcx
+      kxnorw %k1, %k1, %k1
+      sub $16, %rcx
+      jbe 3f
+      2: group \step,1
+      add $16, %rax
+      add %[delta], %rsi
+      sub $16, %rcx
+      ja 2b
+      3: add $16, %rcx
+      vpbroadcastd %ecx, @index
+      vpcmpud $6, 0b(%rip), @index, %k1
+      group \step,0,{%k1}
+      add %rcx, %rax
+      .if !.Lpair
+      add %[pitch], %rdi
+      mov %rdi, %rsi
+      cmp %[total], %rax
+      jb 1b
+      .endif
+      jmp 9f
+      .endm
+      .if .Lpair
+      rows 4
+      .else
+      cmp $64, %[delta]
+      jne 4f
+      rows 4
+      4:
+      .if .Lwide
+      cmp $32, %[delta]
+      jne 5f
+      rows 2
+      .endif
+      5: mov %[delta], %rdx
+      sar $4, %rdx
+      vpbroadcastd %edx, @offsets
+      vpmulld 0b(%rip), @offsets, @offsets
+      rows 0
+      .endif
+      9:
+      .purgem rows
+      .purgem group
+      .purgem convert
+  end
 
-# The masked load touches only the selected halfwords.
-# The conversion quiets NaNs. Raw widening reconstructs their original bits.
-fragment WidenHalfGroup source
-  target x86_64 cpu.avx512f cpu.avx512bw
-  clobber rax zmm0 zmm1 zmm2 k1 k2
-  | mov $0x55555555, %%eax
-  | kmovd %%eax, %%k2
-  | mov $0x7f800000, %%eax
-  | cmp $2, %[mode]
-  | jne 1f
-  | mov $0x7fc00000, %%eax
-  | 1: vpbroadcastd %%eax, %%zmm2
-  | xor %%eax, %%eax
-  | .macro widen_words stride,mode
-  | 2:
-  | .if \stride == 4
-  |> vmovdqu16 (%[{source}],%%rax,4), %%zmm0%{%%k2%}%{z%}
-  | vpmovdw %%zmm0, %%ymm0
-  | .else
-  |> vmovdqu (%[{source}],%%rax,2), %%ymm0
-  | .endif
-  | vcvtph2ps %{sae%}, %%ymm0, %%zmm1
-  | .if \mode != 1
-  | vcmpps $3, %{sae%}, %%zmm1, %%zmm1, %%k1
-  | .if \mode == 0
-  | vpmovsxwd %%ymm0, %%zmm0
-  | vpslld $13, %%zmm0, %%zmm0
-  | vpord %%zmm2, %%zmm0, %%zmm1%{%%k1%}
-  | .else
-  | vmovdqa32 %%zmm2, %%zmm1%{%%k1%}
-  | .endif
-  | .endif
-  | vmovdqu32 %%zmm1, (%[dst],%%rax,4)
-  | add $16, %%rax
-  | cmp %[count], %%rax
-  | jb 2b
-  | jmp 9f
-  | .endm
-  | .macro widen_mode stride
-  | cmp $1, %[mode]
-  | je 4f
-  | jb 5f
-  | widen_words \stride,2
-  | 4: widen_words \stride,1
-  | 5: widen_words \stride,0
-  | .endm
-  | cmp $4, %[stride]
-  | je 3f
-  | widen_mode 2
-  | 3: widen_mode 4
-  | 9:
-  | .purgem widen_mode
-  | .purgem widen_words
-
-private asm fn widen16(edit dst, src count stride mode)
-  expand WidenHalfGroup src
-end
-
-private asm fn widen16_inplace(edit dst, count stride mode)
-  expand WidenHalfGroup dst
-end
-
-family WidenHalf name convert policy
-  fn name(edit dst:mutbytes, src:bytes, stride:word)
-    count = dst.len >> 2
-    guard dst.len & 3 == 0
-    if count == 0 return
-    extent = (count - 1) * stride + 2
-    guard src.len >= extent
-    i = 0
-    prefix = count & 0xfffffffffffffff0
-    if prefix && (stride == 2 || stride == 4)
-      invoke widen16 dst src prefix stride policy else tail
-      i = prefix
-    tail:
-    while i < count
-      bits = src.u16le[i *% stride]
-      wide = convert(bits)?
-      dst.u32le[i <<% 2] = wide
-      i +%= 1
-
-instantiate WidenHalf f16_to_f32_row f16_bits_to_f32_bits 0
-instantiate WidenHalf f16_to_quiet_f32_row f16_bits_to_quiet_f32_bits 1
-instantiate WidenHalf f16_to_canonical_f32_row f16_bits_to_canonical_f32_bits 2
-
-fn f16_to_f32_words(edit dst:mutbytes)
-  guard dst.len & 3 == 0
-  count = dst.len >> 2
-  prefix = count & 0xfffffffffffffff0
-  i = 0
-  if prefix
-    invoke widen16_inplace dst prefix 4 0 else tail
-    i = prefix
-  tail:
-  while i < count
-    bits = dst.u16le[i <<% 2]
-    wide = f16_bits_to_f32_bits(bits)?
-    dst.u32le[i <<% 2] = wide
-    i +%= 1
-
-fragment NarrowHalfTail source boxed
-  tail:
-  while i < count
-    bits = source.u32le[i <<% 2]
-    narrow = f32_bits_to_f16_bits(bits)?
-    if boxed
-      dst.u32le[i <<% 2] = narrow | upper
-    else
-      dst.u16le[i <<% 1] = narrow
-    i +%= 1
-
-private fn narrow_row(edit dst:mutbytes, src:bytes, box upper:word)
-  count = src.len >> 2
-  guard src.len & 3 == 0, dst.len == count <<% (1 +% box)
-  prefix = count & 0xfffffffffffffff0
-  i = 0
-  if prefix
-    invoke narrow16 dst src prefix box upper else tail
-    i = prefix
-  expand NarrowHalfTail src box
-
-fn f32_to_f16_row(edit dst:mutbytes, src:bytes)
-  narrow_row(edit dst, src, 0, 0)?
-
-fn f32_to_f16_words(edit dst:mutbytes, src:bytes, upper:word)
-  guard upper <= 0xffff
-  narrow_row(edit dst, src, 1, upper <<% 16)?
-
-fn f32_to_f16_words_inplace(edit dst:mutbytes, val upper:word)
-  guard dst.len & 3 == 0, upper <= 0xffff
-  upper = upper <<% 16
-  count = dst.len >> 2
-  prefix = count & 0xfffffffffffffff0
-  i = 0
-  if prefix
-    invoke narrow16_inplace dst prefix 1 upper else tail
-    i = prefix
-  expand NarrowHalfTail dst 1
-
-# Each input word contributes one halfword to each output row.
-private asm fn split_half16(edit dst, src count pitch)
-  target x86_64 cpu.avx512f
-  clobber rax rcx zmm0 zmm1 zmm2 k1
-  | mov $0x7fc00000, %%eax
-  | vpbroadcastd %%eax, %%zmm2
-  | lea (%[dst],%[pitch]), %%rcx
-  | xor %%eax, %%eax
-  | 1: vmovdqu32 (%[src],%%rax,4), %%zmm0
-  | vpsrld $16, %%zmm0, %%zmm1
-  | .irp lane,0,1
-  | vpmovdw %%zmm\lane, %%ymm\lane
-  | vcvtph2ps %{sae%}, %%ymm\lane, %%zmm\lane
-  | vcmpps $3, %{sae%}, %%zmm\lane, %%zmm\lane, %%k1
-  | vmovdqa32 %%zmm2, %%zmm\lane%{%%k1%}
-  | .endr
-  | vmovdqu32 %%zmm0, (%[dst],%%rax,4)
-  | vmovdqu32 %%zmm1, (%%rcx,%%rax,4)
-  | add $16, %%rax
-  | cmp %[count], %%rax
-  | jb 1b
-end
-
-fn f16_pairs_to_canonical_f32_rows(edit dst:mutbytes, src:bytes)
-  count = dst.len >> 3
-  pitch = dst.len >> 1
-  guard dst.len & 7 == 0, src.len == pitch
-  prefix = count & 0xfffffffffffffff0
-  i = 0
-  if prefix
-    invoke split_half16 dst src prefix pitch else tail
-    i = prefix
-  tail:
-  while i < count
-    off = i <<% 2
-    bits = src.u32le[off]
-    low = f16_bits_to_canonical_f32_bits(bits)?
-    high = f16_bits_to_canonical_f32_bits(bits >> 16)?
-    dst.u32le[off] = low
-    dst.u32le[pitch +% off] = high
-    i +%= 1
+static for (cast, mode) in Float16Map
+  instantiate HalfKernel(mode)
+  instantiate Float16Cell(cast, mode)
+instantiate HalfKernel(14)
+instantiate Float16Rows([half])
