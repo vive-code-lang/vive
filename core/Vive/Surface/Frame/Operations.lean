@@ -305,7 +305,7 @@ def Callables.residentType? (calls : Callables) (ty : String) : Option String :=
     return elem.spelling
   | _ => none
 
-abbrev PlaceIndices := List (String × PlaceIndex)
+abbrev PlaceIndices := Std.TreeMap String PlaceIndex
 
 /-- Sibling bindings in one declaration select the same resident if
     their coordinates resolve to the same lexical word. -/
@@ -315,10 +315,10 @@ def PlaceBinding.capture [Monad m] (b : PlaceBinding) (seen : PlaceIndices)
   let mut indices := #[]
   for (t,_) in b.items do
     let key := physical t.text
-    if let some idx := seen.lookup key then indices := indices.push idx
+    if let some idx := seen[key]? then indices := indices.push idx
     else
       let idx ← save t
-      seen := (key,idx)::seen
+      seen := seen.insert key idx
       indices := indices.push idx
   return (indices.toList,seen)
 

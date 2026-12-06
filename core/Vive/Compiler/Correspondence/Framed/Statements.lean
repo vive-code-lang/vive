@@ -78,7 +78,7 @@ private def declareAlias (seen : Surface.Frame.PlaceIndices) (b : Surface.Frame.
     modify fun st => {st with scope := st.scope.bindPlace alias.text path}
   return seen
 
-def namePlace (b : Surface.Frame.PlaceBinding) : Read Unit := do discard <| declareAlias [] b
+def namePlace (b : Surface.Frame.PlaceBinding) : Read Unit := do discard <| declareAlias {} b
 
 private def write (site : Site) (origin : WrittenStore) : Read Unit := do
   let target := requested origin.target
@@ -164,7 +164,7 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
     (h : Statement.parse parser words = .ok stmt) : Read Unit := do
   match stmt with
   | .locals xs => xs.forM localPlace
-  | .aliases items => discard <| items.foldlM declareAlias []
+  | .aliases items => discard <| items.foldlM declareAlias {}
   | .fieldLocals target =>
     let some ty ← nameType target.text | throw "expected a record place"
     for (field,ft) in ← liftM ((← read).source.environment.shapes.fields ty) do

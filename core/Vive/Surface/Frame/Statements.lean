@@ -67,11 +67,11 @@ private def declareAlias (seen : PlaceIndices) (b : PlaceBinding) : Compile Plac
     modify fun st => {(st.bindPlace alias.text path) with scope := st.scope.insert alias.text}
   return seen
 
-private def namePlace (b : PlaceBinding) : Compile Unit := do discard <| declareAlias [] b
+private def namePlace (b : PlaceBinding) : Compile Unit := do discard <| declareAlias {} b
 
 private def nameFields : Compile Unit := do
   expect "place"
-  let mut seen := []
+  let mut seen : PlaceIndices := {}
   repeat
     seen ← declareAlias seen (← syntaxP Logical.placeBinding)
     if !(← accept ",") then break
