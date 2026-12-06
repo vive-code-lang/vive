@@ -80,7 +80,7 @@ end
 
 def repeated_byte_results(tmp):
     source = tmp/'results.vive'
-    source.write_text("""proc pick in src:bytes first?:bytes@src second?:bytes@src ok = first second err =
+    program = """proc pick in src:bytes first?:{view}@src second?:{view}@src ok = first second err =
   bytes.window second src 0 2 ?
   bytes.window first src 0 1 else crash
   return ok
@@ -89,15 +89,17 @@ crash:
 end
 
 proc main in out?:word ok = out err =
-  locals result:bytes
+  locals result:{view}
   call pick "abc" result result ?
   bytes.len out result
   return ok
 end
-""")
+"""
     # The caller receives the second formal, even when it was written first.
-    seen = json.loads(opt('probe', source, 'main'))
-    assert seen['match'] and seen['native']['result'] == 2, seen
+    for view in ('bytes<u16le>', 'bytes'):
+        source.write_text(program.format(view=view))
+        seen = json.loads(opt('probe', source, 'main'))
+        assert seen['match'] and seen['native']['result'] == 2, seen
     # If the last formal returns vacant, reading it is an ownership error.
     source.write_text(source.read_text().replace('ok = first second err =', 'ok = first err = second')
                       .replace('  bytes.window second src 0 2 ?\n', ''))

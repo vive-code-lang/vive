@@ -56,7 +56,7 @@ private def unusedResult (pc pos : Nat) := s!"unused result {pc}.{pos}"
     in the caller. Give earlier descriptors independent storage so the
     callee can initialize its results in any order. -/
 private def freshByteResult (formal : Slot) (window : Option CallWindow) :=
-  !formal.live && formal.ty == .bytes && window.isNone
+  !formal.live && formal.ty.byteCarrier == .bytes && window.isNone
 
 private def byteOutput : Operand × Slot → Option Nat
   | (.place _ i window,formal) => if freshByteResult formal window then some i else none
