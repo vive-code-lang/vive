@@ -2,7 +2,7 @@
 
 # Visit consecutive intervals. Read each count once before the body, which
 # may write back a new count or continue to the next segment.
-fragment Segments(i, items, source, counts) local {start}, {length}, {size}
+fragment Segments i items source counts local {start}, {length}, {size}
   {start} := 0
   for i, {length} in counts
     {size} := word({length})

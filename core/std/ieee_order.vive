@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 places: word
 
-family BinaryOrder(fp, sign, mask)
+family BinaryOrder fp sign mask
   # Reflect negatives about zero. Both zeros have key sign. NaNs sort
   # above every number on the left and below every number on the right.
   private fn {fp}_ordered_key raw unordered -> key
@@ -54,5 +54,5 @@ family BinaryOrder(fp, sign, mask)
     select.eq other y 0 fp.nan.bits b
     select.lt bits y x a other
 
-instantiate BinaryOrder(f32, 0x80000000, u32.max)
-instantiate BinaryOrder(f64, 0x8000000000000000, word.max)
+instantiate BinaryOrder f32 0x80000000 u32.max
+instantiate BinaryOrder f64 0x8000000000000000 word.max

@@ -753,7 +753,7 @@ these statements report all fields, choose two external labels and
 update just two fields of another cursor.
 
 ```vive
-expand VisitFields(emit, cursor, Cursor)
+expand VisitFields emit cursor Cursor
 expand VisitLabels(emit, cursor, [("offset", start), ("size", count)])
 expand CopyFields(next, cursor, [start, count])
 ```
@@ -782,12 +782,13 @@ static for {field} in [start, count]
 To compare records, define a function at module scope.
 
 ```vive
-instantiate EqualFields(same_cursor, Cursor, Cursor)
+instantiate EqualFields same_cursor Cursor Cursor
 ```
 
 Call `same_cursor(&a, &b)?` to compare each field until the first
-difference. Replace the final `Cursor` with `[start, count]` to ignore
-the other fields. Each selected field must support `!=`.
+difference. For just two fields, use the list form
+`instantiate EqualFields(same_cursor, Cursor, [start, count])`.
+Each selected field must support `!=`.
 Integer arrays and slices compare by length and contents. Comparing
 two inline array fields borrows their storage and skips record padding.
 See the [signed samples and byte flags](../core/tests/integration/packages/record-client.vive).
@@ -808,10 +809,10 @@ record Selection<T> indices:buffer<word> rows:slots<T>
 
 fn select_rows<T>(mask limit:word) -> result:Selection<T>
   let ..result
-  expand Acquire(buffer.init, indices, limit)
-  expand Acquire(slots.init, rows, limit)
+  expand Acquire buffer.init indices limit
+  expand Acquire slots.init rows limit
   bits := mask
-  expand DrainBits(i, bits)
+  expand DrainBits i bits
     buffer.put indices i ?
   pack result ..
 ```
@@ -829,7 +830,7 @@ current bit before entering the indented body. A zero mask skips the
 body. Here `bits` is a copy so the caller retains `mask`. See the
 [complete selection example](../core/tests/integration/packages/record-client.vive).
 
-Use `ScanBits(i, bits)` to clear the current bit after the body
+Use `expand ScanBits i bits` to clear the current bit after the body
 finishes. Breaking out of the scan leaves that bit and the higher bits
 in `bits`. Keep the mask unchanged in the body and let each continuing
 iteration reach the end. Use `DrainBits` if the body needs `continue`.
@@ -1309,7 +1310,7 @@ operations can use the store while an item is away.
 
 ```vive
 fn erase(edit rows:slots<buffer<u8>>, i at:word)
-  expand UpdateSlot(rows, i, row)
+  expand UpdateSlot rows i row
     row[at] = 0
 ```
 
@@ -1355,12 +1356,12 @@ cleanup through the final `pack`.
 fn make_frame(count rows:word) -> frame:Frame
   let ..frame
   static expand (field, size) in [(samples, count), (offsets, rows)]
-    expand Acquire(buffer.init, field, size)
+    expand Acquire buffer.init field size
   pack frame ..
 ```
 
 If every field uses the same initializer and size, write
-`expand AcquireAll(buffer.init, Frame, count)` instead of the two-line
+`expand AcquireAll buffer.init Frame count` instead of the two-line
 expansion. An explicit list such as `[samples, offsets]` selects a
 subset in the order you give.
 
@@ -1368,7 +1369,7 @@ To mix buffers and slot stores with zero initial capacity, use
 `expand AcquireEmpty([indices, rows])`. Each vacant local receives
 its typed `..0` initializer and a cleanup handler. After `let ..result`
 in the [selection example](#build-a-record-that-owns-several-collections),
-`expand AcquireEmpty(Selection)` initializes both stores in declaration
+`expand AcquireEmpty Selection` initializes both stores in declaration
 order. You can reserve or fill them before `pack result ..`. A refusal
 releases the acquired stores in reverse order. These fragments come from
 [`std.acquire`](../core/std/acquire.vive).

@@ -4,7 +4,7 @@ Use a shared `slice<T>` to read elements and keep references into the original s
 
 ## Start with an empty slice
 
-Import [`acquire.vive`](../acquire.vive). Use `expand EmptySlice(row, u32)`
+Import [`acquire.vive`](../acquire.vive). Use `expand EmptySlice row u32`
 to declare a local `row:slice<u32>` of length zero. Drop that loan
 before assigning a new one. In [`latest`](../../tests/integration/object_views/access.vive),
 zero iterations leave the slice empty. Each iteration replaces it

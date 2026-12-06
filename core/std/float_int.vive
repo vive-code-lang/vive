@@ -20,7 +20,7 @@ static for convert up in [f64_ceil_u64 1, f64_trunc_u64 0]
 # Explicit directions and saturating bounds operate on raw IEEE bits.
 codes IntegerRounding = NearestEven TowardZero Upward Downward
 
-fragment SaturateIntegerBits(format, carrier, flush_subnormals, nan_to_max, truncating)
+fragment SaturateIntegerBits format carrier flush_subnormals nan_to_max truncating
   fraction = format.fraction_bits
   bias = format.exponent_bias
   capacity = carrier.bit_width
@@ -62,25 +62,25 @@ fragment SaturateIntegerBits(format, carrier, flush_subnormals, nan_to_max, trun
   if magnitude > infinity then rounded = if nan_to_max then upper else 0
   value = word(rounded)
 
-family SaturatingInteger(convert, format, carrier, flush_subnormals, nan_to_max)
+family SaturatingInteger convert format carrier flush_subnormals nan_to_max
   fn convert(bits width signed direction:word) -> value:word
-    expand SaturateIntegerBits(format, carrier, flush_subnormals, nan_to_max, 0)
+    expand SaturateIntegerBits format carrier flush_subnormals nan_to_max 0
 
-family SaturatingField(convert, format, carrier, count, is_signed, flush_subnormals, nan_to_max)
+family SaturatingField convert format carrier count is_signed flush_subnormals nan_to_max
   fn convert(bits direction:word) -> value:word
     width, signed = count, is_signed
-    expand SaturateIntegerBits(format, carrier, flush_subnormals, nan_to_max, 0)
+    expand SaturateIntegerBits format carrier flush_subnormals nan_to_max 0
 
-family RoundedInteger(convert, format, carrier, round, nan_to_max)
+family RoundedInteger convert format carrier round nan_to_max
   fn convert(raw width signed:word) -> value:word
     bits = round(raw)?
     direction = IntegerRounding::TowardZero
-    expand SaturateIntegerBits(format, carrier, false, nan_to_max, 1)
+    expand SaturateIntegerBits format carrier false nan_to_max 1
 
 # A typed scalar conversion preserves subnormals and maps NaN to zero.
-family SaturatingCast(convert, F, I)
+family SaturatingCast convert F I
   fn convert(x:F, direction:word) -> result:I
     bits = x.bits
     width, signed = I.bit_width, I.is_signed
-    expand SaturateIntegerBits(F, word, false, false, 0)
+    expand SaturateIntegerBits F word false false 0
     return I.from_bits(value)

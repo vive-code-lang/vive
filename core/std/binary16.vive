@@ -28,7 +28,7 @@ fn f16_bits_to_canonical_f32_bits bits -> wide
 
 # Round once from the original significand. The thresholds are 65520
 # (the overflow midpoint), 2^-25 (half the minimum subnormal) and 2^-14.
-family NarrowHalf(name, width, fraction, bias, raw_nan)
+family NarrowHalf name width fraction bias raw_nan
   fn name bits -> narrow
     sign = (bits >> (width - 16)) & 0x8000
     mag = bits & ((1 << (width - 1)) - 1)
@@ -54,4 +54,4 @@ family NarrowHalf(name, width, fraction, bias, raw_nan)
 
 static for F in [f32, f64]
   static for mode raw in [f16 0, raw_f16 1]
-    instantiate NarrowHalf({F}_bits_to_{mode}_bits, F.bit_width, F.fraction_bits, F.exponent_bias, raw)
+    instantiate NarrowHalf {F}_bits_to_{mode}_bits F.bit_width F.fraction_bits F.exponent_bias raw

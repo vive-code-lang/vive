@@ -404,7 +404,7 @@ fn deque_run_get<T> edit deq:ref<Deque<T>> edit run:DequeRun<T>@deq index -> ite
 
 # Select a physical run once. The binary-search loop holds a shared view of
 # the indexed storage and probes physical indices directly.
-instantiate OrderedBound(deque_bound, true, slots.borrow, cells)
+instantiate OrderedBound deque_bound true slots.borrow cells
 
 static for (kind, value) in [(lower, 1), (upper, 2)]
   fn deque_{kind}_bound<T> edit data edit key:ref<T> -> pos

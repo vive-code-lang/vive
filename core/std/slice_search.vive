@@ -5,7 +5,7 @@ places: word
 
 # Skip smaller elements for a lower bound and smaller or equal elements for an upper bound.
 places data:slice<T>
-instantiate OrderedBound(slice_bound, false, slice.get, data)
+instantiate OrderedBound slice_bound false slice.get data
 
 static for (kind, value) in [(lower, 1), (upper, 2)]
   fn slice_{kind}_bound<T>(edit data:slice<T>, edit key:ref<T>) -> pos

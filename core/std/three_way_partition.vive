@@ -1,5 +1,5 @@
 # Keep the pivot at the end and grow the equal band only after the first tie.
-fragment Partition(store, compare, swap, first, lo, hi, stateful)
+fragment Partition store compare swap first lo hi stateful
   last = end - 1
   swap store pivot last ?
   static if stateful

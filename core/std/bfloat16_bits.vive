@@ -12,20 +12,20 @@ fn bf16_bits_to_canonical_f32_bits bits -> wide
   magnitude = bits & 0x7fff
   select.lt wide 0x7f80 magnitude f32.nan.bits exact
 
-fragment RoundBfloat(bits, rounded)
+fragment RoundBfloat bits rounded
   odd = (bits & 0x10000) >> 16
   rounded = (bits +% 0x7fff +% odd) & 0xffffffff
 
 # Round the low 32 bits to nearest, ties to even. All NaNs become +qNaN.
 fn f32_bits_to_bf16_bits bits -> narrow
   magnitude = bits & 0x7fffffff
-  expand RoundBfloat(bits, rounded)
+  expand RoundBfloat bits rounded
   let canonical
   select.lt canonical f32.inf.bits magnitude f32.nan.bits rounded
   narrow = canonical >> 16
 
 # Convert complete little-endian rows of equal element count.
-family BfloatWiden(operation, convert)
+family BfloatWiden operation convert
   fn operation(edit dst:mutbytes, src:bytes)
     count = dst.len >> 2
     guard dst.len & 3 == 0, src.len == count <<% 1
@@ -34,8 +34,8 @@ family BfloatWiden(operation, convert)
       wide = convert(bits)?
       dst.u32le[i <<% 2] = wide
 
-instantiate BfloatWiden(bf16_to_f32_row, bf16_bits_to_f32_bits)
-instantiate BfloatWiden(bf16_to_canonical_f32_row, bf16_bits_to_canonical_f32_bits)
+instantiate BfloatWiden bf16_to_f32_row bf16_bits_to_f32_bits
+instantiate BfloatWiden bf16_to_canonical_f32_row bf16_bits_to_canonical_f32_bits
 
 fn f32_to_bf16_row(edit dst:mutbytes, src:bytes)
   count = src.len >> 2
@@ -55,6 +55,6 @@ fn f32_to_finite_bf16_row(edit dst:mutbytes, src:bytes)
     magnitude := i32(bits & 0x7fffffff)
     if magnitude > largest
       largest = magnitude
-    expand RoundBfloat(bits, rounded)
+    expand RoundBfloat bits rounded
     dst.u16le[i <<% 1] = rounded >> 16
   guard largest < 0x7f7f8000

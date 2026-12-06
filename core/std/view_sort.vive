@@ -24,31 +24,31 @@ private fn swap_at<T>(child, val a b)
   view.write child b left ?
 
 private fn sift<T:ord> edit child val base start stop
-  expand IndexedSift(view_compare_at, view_swap_at)
+  expand IndexedSift view_compare_at view_swap_at
 
 private fn heap<T:ord> edit child val base end
-  expand IndexedHeap(view_swap_at)
+  expand IndexedHeap view_swap_at
 
 arithmetic wrapping
 
 private fn insertion<T:ord> edit child val base end probing -> complete
-  expand IndexedInsertion(view_compare_at, view_swap_at)
+  expand IndexedInsertion view_compare_at view_swap_at
 
 private fn pivot<T:ord> edit child val first mid last -> pivot
-  expand IndexedPivot(view_compare_at)
+  expand IndexedPivot view_compare_at
 
 private fn partition<T:ord> edit child val base end -> low high
   let pivot
   last = end - 1
   mid = base + ((end - base) >> 1)
   pivot child base .. ?
-  expand Partition(child, view_compare_at, view_swap_at, base, left, equal, true)
+  expand Partition child view_compare_at view_swap_at base left equal true
 
 private fn quick<T:ord> edit child val base end limit
-  expand IndexedQuick()
+  expand IndexedQuick
 
 private fn direction<T:ord> edit child val n -> direction
-  expand IndexedDirection(view_compare_at)
+  expand IndexedDirection view_compare_at
 
 fn sort_unstable<T:ord> edit child
   n = child.len
@@ -64,5 +64,5 @@ fn sort_unstable<T:ord> edit child
       j = last - i
       swap_at child i j ?
     return
-  expand IndexedFinish(view_insertion, view_quick)
+  expand IndexedFinish view_insertion view_quick
   done:

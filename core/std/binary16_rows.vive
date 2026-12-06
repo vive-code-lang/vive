@@ -4,7 +4,7 @@ places: word
 
 # A nonempty prefix of complete 16-element groups. SAE suppresses floating
 # exceptions. Immediate zero selects round-to-nearest, ties-to-even.
-fragment NarrowHalfGroup(source)
+fragment NarrowHalfGroup source
   target x86_64 cpu.avx512f
   clobber rax zmm0 zmm1 zmm2 k1
   | mov $0x7fc00000, %%eax
@@ -36,16 +36,16 @@ fragment NarrowHalfGroup(source)
   | .purgem narrow_words
 
 private asm proc narrow16 in dst:mutbytes src:bytes count:word box:word upper:word ok = err =
-  expand NarrowHalfGroup(src)
+  expand NarrowHalfGroup src
 end
 
 private asm proc narrow16_inplace in dst:mutbytes count:word box:word upper:word ok = err =
-  expand NarrowHalfGroup(dst)
+  expand NarrowHalfGroup dst
 end
 
 # The masked load touches only the selected halfwords.
 # The conversion quiets NaNs. Raw widening reconstructs their original bits.
-fragment WidenHalfGroup(source)
+fragment WidenHalfGroup source
   target x86_64 cpu.avx512f cpu.avx512bw
   clobber rax zmm0 zmm1 zmm2 k1 k2
   | mov $0x55555555, %%eax
@@ -98,14 +98,14 @@ fragment WidenHalfGroup(source)
   | .purgem widen_words
 
 private asm proc widen16 in dst:mutbytes src:bytes count:word stride:word mode:word ok = err =
-  expand WidenHalfGroup(src)
+  expand WidenHalfGroup src
 end
 
 private asm proc widen16_inplace in dst:mutbytes count:word stride:word mode:word ok = err =
-  expand WidenHalfGroup(dst)
+  expand WidenHalfGroup dst
 end
 
-family WidenHalf(name, convert, policy)
+family WidenHalf name convert policy
   fn name(edit dst:mutbytes, src:bytes, stride:word)
     count = dst.len >> 2
     guard dst.len & 3 == 0
@@ -124,9 +124,9 @@ family WidenHalf(name, convert, policy)
       dst.u32le[i <<% 2] = wide
       i +%= 1
 
-instantiate WidenHalf(f16_to_f32_row, f16_bits_to_f32_bits, 0)
-instantiate WidenHalf(f16_to_quiet_f32_row, f16_bits_to_quiet_f32_bits, 1)
-instantiate WidenHalf(f16_to_canonical_f32_row, f16_bits_to_canonical_f32_bits, 2)
+instantiate WidenHalf f16_to_f32_row f16_bits_to_f32_bits 0
+instantiate WidenHalf f16_to_quiet_f32_row f16_bits_to_quiet_f32_bits 1
+instantiate WidenHalf f16_to_canonical_f32_row f16_bits_to_canonical_f32_bits 2
 
 fn f16_to_f32_words(edit dst:mutbytes)
   guard dst.len & 3 == 0
@@ -143,7 +143,7 @@ fn f16_to_f32_words(edit dst:mutbytes)
     dst.u32le[i <<% 2] = wide
     i +%= 1
 
-fragment NarrowHalfTail(source, boxed)
+fragment NarrowHalfTail source boxed
   tail:
   while i < count
     bits = source.u32le[i <<% 2]
@@ -162,7 +162,7 @@ private fn narrow_row(edit dst:mutbytes, src:bytes, box upper:word)
   if prefix
     invoke narrow16 dst src prefix box upper else tail
     i = prefix
-  expand NarrowHalfTail(src, box)
+  expand NarrowHalfTail src box
 
 fn f32_to_f16_row(edit dst:mutbytes, src:bytes)
   narrow_row(edit dst, src, 0, 0)?
@@ -180,7 +180,7 @@ fn f32_to_f16_words_inplace(edit dst:mutbytes, val upper:word)
   if prefix
     invoke narrow16_inplace dst prefix 1 upper else tail
     i = prefix
-  expand NarrowHalfTail(dst, 1)
+  expand NarrowHalfTail dst 1
 
 # Each input word contributes one halfword to each output row.
 private asm proc split_half16 in dst:mutbytes src:bytes count:word pitch:word ok = err =

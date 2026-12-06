@@ -200,7 +200,7 @@ Select the `float_int` standard module for checked binary64 conversions to unsig
 To round and clamp a floating-point value to a full integer type, name the two types. The library takes the width and signedness from the destination.
 
 ```vive
-instantiate SaturatingCast(to_byte, f32, i8)
+instantiate SaturatingCast to_byte f32 i8
 
 fn pixel(x:f32) -> channel:i8
   return to_byte(x, IntegerRounding::NearestEven)?
@@ -208,18 +208,20 @@ fn pixel(x:f32) -> channel:i8
 
 In this example 2.5 gives 2 and 200 gives 127. The other directions are `TowardZero`, `Upward` and `Downward`. Each infinity gives the corresponding endpoint. NaN gives zero. Subnormal inputs participate in directed rounding. The calculation uses integer bits and leaves the floating-point environment alone.
 
-For a width chosen at runtime, write `instantiate SaturatingInteger(convert, f32, word, false, false)` and call `convert(bits, width, signed, direction)`. Pass 1 through 64 for `width` and 1 for signed or 0 for unsigned. This instance sign-extends the result to a word.
+For a width chosen at runtime, write `instantiate SaturatingInteger convert f32 word false false` and call `convert(bits, width, signed, direction)`. Pass 1 through 64 for `width` and 1 for signed or 0 for unsigned.
 
-Instantiate `SaturatingInteger(name, format, carrier, flush_subnormals, nan_to_max)` to choose the result carrier and exceptional policies. Use `word` for widths through 64, or `u32` with a binary32 source for widths through 32. The return value sign-extends a signed result to the carrier width and leaves any bits above the carrier zero. Use `SaturatingField(name, format, carrier, width, signed, flush_subnormals, nan_to_max)` when the destination is fixed. Its worker takes the input bits and direction. This example converts a binary32 input to a signed byte, flushing subnormals and mapping NaNs to 127.
+Use `word` as the carrier for widths through 64, or `u32` with a binary32 source for widths through 32. The worker sign-extends a signed result to the carrier width and returns a word with any higher bits zero. The first flag after the carrier chooses whether to flush subnormals to zero. The second maps NaNs to the positive endpoint when true and to zero when false.
+
+To fix the destination, pass the width and signedness to `SaturatingField` before the two flags. This example converts binary32 to a signed byte, flushing subnormals and mapping NaNs to 127.
 
 ```vive
-instantiate SaturatingField(round_field, f32, u32, 8, 1, true, true)
+instantiate SaturatingField round_field f32 u32 8 1 true true
 
 fn signed_byte(bits:word) -> result:word
   return round_field(bits, IntegerRounding::NearestEven)?
 ```
 
-Use `RoundedInteger(name, format, carrier, round, nan_to_max)` when a separate procedure chooses the rounding rule. The worker `name(raw, width, signed)` calls `round(raw)?` once, then interprets the returned bits as the chosen IEEE format, truncates toward zero and clamps to the requested integer range. The caller supplies the rounding procedure and its effects. For example, `instantiate RoundedInteger(store_rounded, f32, word, round_single, true)` uses `round_single` for binary32 and maps NaNs to the positive endpoint.
+To supply a rounding procedure, write `instantiate RoundedInteger store_rounded f32 word round_single true`. Then `store_rounded(raw, width, signed)` calls `round_single(raw)?` once with its declared effects. It interprets the returned bits as binary32, truncates toward zero and clamps to the requested integer range. The last flag maps NaNs to the positive endpoint.
 
 ## Use the host floating-point environment
 

@@ -101,7 +101,7 @@ finds the first range that ends after `offset`.
 
 ```vive
 fn containing(ends:view<word>, offset:word) -> row:word
-  expand PartitionPoint(i, ends.len, before)
+  expand PartitionPoint i ends.len before
     before = ends[i] <= offset
   return i
 ```
@@ -112,7 +112,7 @@ answer is true, the result is `ends.len`. The body can borrow a row,
 call another procedure or return early. A refusal inside the body
 follows the caller's ordinary failure path.
 
-Use `PartitionRange(i, first, limit, before)` for a half-open interval.
+Use `expand PartitionRange i first limit before` for a half-open interval.
 The [implementation](partition_point.vive) reads the bounds once.
 An empty or reversed interval returns `first` without testing any index.
 Give each search in the same scope its own probe name.

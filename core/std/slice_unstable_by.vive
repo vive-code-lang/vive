@@ -11,25 +11,25 @@ places policy:ref<P>
 namespace child
 
 private fn sift<P,T> edit child edit policy val base start stop
-  expand IndexedSift(slice_order_code_at, slice.swap)
+  expand IndexedSift slice_order_code_at slice.swap
 
 private fn heap<P,T> edit child edit policy val base end
-  expand IndexedHeap(slice.swap)
+  expand IndexedHeap slice.swap
 
 arithmetic wrapping
 
 # Full insertion finishes the range. The adaptive probe stops when observed
 # exchanges exceed the allowance earned by scanning the range.
 private fn insertion<P,T> edit child edit policy val base end probing -> complete
-  expand IndexedInsertion(slice_order_code_at, slice.swap)
+  expand IndexedInsertion slice_order_code_at slice.swap
 
 private fn pivot<P,T> edit child edit policy val first mid last -> pivot
-  expand IndexedPivot(slice_order_code_at)
+  expand IndexedPivot slice_order_code_at
 
 # Keep the chosen pivot in the last slot. Neither remaining range contains
 # a member of the equal band.
 private fn partition_at<P,T> edit child edit policy val base end pivot -> low high
-  expand Partition(child, slice_order_code_at, slice.swap, base, left, equal, true)
+  expand Partition child slice_order_code_at slice.swap base left equal true
 
 arithmetic checked
 
@@ -44,10 +44,10 @@ private fn partition<P,T> edit child edit policy val base end -> low high
 arithmetic wrapping
 
 private fn quick<P,T> edit child edit policy val base end limit
-  expand IndexedQuick()
+  expand IndexedQuick
 
 private fn direction<P,T> edit data:slice<T> edit policy val n -> direction
-  expand IndexedDirection(slice_view_order_code_at)
+  expand IndexedDirection slice_view_order_code_at
 
 arithmetic checked
 
@@ -91,7 +91,7 @@ fn slice_sort_unstable_by<P,T> edit child edit policy
   if reverse_first != 0
     slice.reverse child ?
   zero = 0
-  expand IndexedFinish(child_insertion, child_quick)
+  expand IndexedFinish child_insertion child_quick
   done:
   return
   failed:

@@ -26,7 +26,7 @@ and another holds a length for each row.
 ```vive
 fn peak_sum(data:slice<word>, sizes:slice<u32>) -> total
   sum := 0
-  expand Segments(i, row, data, sizes)
+  expand Segments i row data sizes
     if row.len == 0 continue
     high := row[0]
     for item in row

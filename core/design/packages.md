@@ -1339,7 +1339,7 @@ fn keep_pins(edit pins:slots<PagePin>, next:word)
 If `next` is zero, the occupied slot refuses the second pin. The
 caller disposes of that temporary. The first pin stays in the store.
 
-Use `expand UpdateSlot(table, i, item)` from
+Use `expand UpdateSlot table i item` from
 [`acquire`](../std/acquire.vive) to take an item while its store
 is available to the caller’s indented block. The helper saves the
 original index privately before the take. If the slot is empty,
@@ -1517,7 +1517,7 @@ private variant Payload = Mark stamp:Stamp | Sweep range:Range derive copy forge
 private record Job key:word payload:Payload derive copy forget
 type Jobs = buffer<Job>
 
-instantiate BorrowCase(get_mark, Jobs, payload, Mark, Stamp)
+instantiate BorrowCase get_mark Jobs payload Mark Stamp
 ```
 
 Inside the declaring file, `jobs[i].payload.tag` identifies the active

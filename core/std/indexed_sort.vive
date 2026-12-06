@@ -1,6 +1,6 @@
 # Shared in-place range operations. The comparison forwards any ordering policy.
 # A swap preserves every element on both exits.
-fragment IndexedSift(compare, swap)
+fragment IndexedSift compare swap
   let order
   at = start
   parents = stop >> 1
@@ -26,7 +26,7 @@ fragment IndexedSift(compare, swap)
   goto next
   done:
 
-fragment IndexedHeap(swap)
+fragment IndexedHeap swap
   n = end -% base
   i = n >> 1
   zero = 0
@@ -40,7 +40,7 @@ fragment IndexedHeap(swap)
     swap child base last ?
     sift .. zero stop ?
 
-fragment IndexedInsertion(compare, swap)
+fragment IndexedInsertion compare swap
   i, moved = base, 0
   next:
   i += 1
@@ -69,7 +69,7 @@ fragment IndexedInsertion(compare, swap)
   complete = 0
 
 # Choose among three original residents without moving any of them.
-fragment IndexedPivot(compare)
+fragment IndexedPivot compare
   compare .. first mid order ?
   if order != 2
     smaller, larger = first, mid
@@ -85,7 +85,7 @@ fragment IndexedPivot(compare)
 
 # Recurse only on the shorter partition. After two levels per bit of the
 # original length, heapsort bounds the work on the remaining range.
-fragment IndexedQuick()
+fragment IndexedQuick
   let left right complete
   lo, hi, depth = base, end, limit
   next:
@@ -115,7 +115,7 @@ fragment IndexedQuick()
 
 # Equal neighbors leave the direction undecided. Once a pair differs,
 # only the opposite ordering can end the run.
-fragment IndexedDirection(compare)
+fragment IndexedDirection compare
   i = 1
   prefix:
   guard i < n else ordered
@@ -147,7 +147,7 @@ fragment IndexedDirection(compare)
   mixed:
   direction = 2
 
-fragment IndexedFinish(insert_range, sort_range)
+fragment IndexedFinish insert_range sort_range
   insert_range .. zero n 1 complete ?
   guard complete != 1 else done
   width, limit = n, 0

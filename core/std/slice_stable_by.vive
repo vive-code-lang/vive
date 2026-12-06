@@ -198,7 +198,7 @@ private fn index_plan<P,T> edit data edit policy edit p q:owner val n
     end = middle + end
     merge_indices<P,T> data policy p q .. ?
     first = end
-  expand Swap(p, q, temp)
+  expand Swap p q temp
   room = n - width
   if room > width
     width += width
@@ -242,7 +242,7 @@ fn slice_sort_by<P,T> edit child edit policy
     stable_run_indices p 0 cut left_back else bad_plan
     stable_run_indices p cut n right_back else bad_plan
     stable_merge_indices<P,T> .. p q 0 cut n else bad_plan
-    expand Swap(p, q, tmp)
+    expand Swap p q tmp
     goto apply
   stable_index_plan<P,T>(..) else bad_plan
   apply:

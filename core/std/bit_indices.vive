@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 # Remove each set bit before the indented body sees its index.
-fragment DrainBits(index, pending)
+fragment DrainBits index pending
   while pending != 0
     ctz index pending
     pending &= pending -% 1
 
 # The current bit stays set throughout the body. Advancing consumes it.
-fragment ScanBits(index, pending)
+fragment ScanBits index pending
   while pending
     ctz index pending
     ..body

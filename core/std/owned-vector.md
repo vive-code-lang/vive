@@ -29,13 +29,13 @@ The capacity check here is what makes refusal leave the buffer unchanged.
 A loop of individual `buffer.put` operations keeps every successful append.
 
 When the input gives a total length, import [acquire.vive](acquire.vive)
-and use `expand ReserveTo(rows, stop)` before `vector_extend_to`.
+and use `expand ReserveTo rows stop` before `vector_extend_to`.
 This keeps the live prefix intact. It reuses capacity when possible.
 The first allocation fits `stop` exactly. Later requests use the larger
 of `stop` and twice the old capacity, or `stop` if doubling overflows.
 Allocation refusal follows the caller’s failure path.
 
-For `slots<T>`, use `expand ReserveSlots(rows, stop)` with the same
+For `slots<T>`, use `expand ReserveSlots rows stop` with the same
 growth policy. The capacity covers indices below `stop`. Every existing
 item stays at its index, and empty slots remain vacant.
 
@@ -169,7 +169,7 @@ or disposed of by the swap. The [linked list](linked_list.vive) uses
 it to exchange entire lists, including their owned storage.
 
 The [vector](stable_sort.vive) and [slice](slice_stable_by.vive) merge
-sorts use `expand Swap(p, q, tmp)` with a vacant scratch place of
+sorts use `expand Swap p q tmp` with a vacant scratch place of
 the same type. The fragment and `swap` share one implementation.
 Expanding it keeps the three moves visible to the independent sort proofs.
 
