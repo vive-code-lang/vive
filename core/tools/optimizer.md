@@ -55,6 +55,8 @@ selections and native trust grants.
 - `slot-restore` keeps the vacancy check and full write when a procedure
   puts a removed item back. Use `--emit c` to see which fields the normal
   build writes after an [edit](../design/packages.md#keep-private-state-between-c-or-c-calls).
+  [Measure a wide-row update](../../benchmarks/cases/core/optimizer/slot_restore/README.md)
+  with both settings.
 - `word-guards` isolates native branch folding from other consumers of an operand bound.
 - `derived-folds` disables symbolic derivation of byte recurrences. Explicit table folds still apply. The `linearFold` growth estimate includes its immutable table. A supplied deployment budget counts constants, while the default speed policy limits instruction expansion.
 - `loop-lowering` selects scalar C for planned loops. Other passes can still simplify the scalar body.

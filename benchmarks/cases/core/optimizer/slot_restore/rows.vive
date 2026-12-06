@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../../../core/std/acquire.vive
+
+codes Size = Lanes=128 Rounds=64
+struct Row count:word weights:word[Size::Lanes]
+
+fn accumulate(n mask seed:word) -> total:word
+  let rows:slots<Row>
+  slots.init rows n ?
+  using rows
+    lane := seed % Size::Lanes
+    for i in ..n
+      let row:Row = ..0
+      row.weights[lane] = seed +% i
+      slots.put rows i row ?
+    repeat Size::Rounds
+      for i in ..n
+        peer := i ^ mask
+        expand UpdateSlot(rows, i, item)
+          other := &rows[peer]
+          item.count +%= other.count +% other.weights[lane]
+    sum := 0
+    for i in ..n
+      sum = sum *% 31 +% rows[i].count
+    return sum

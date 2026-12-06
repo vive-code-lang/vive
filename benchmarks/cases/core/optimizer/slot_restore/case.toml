@@ -1,0 +1,12 @@
+source = "benchmarks/cases/core/optimizer/slot_restore/rows.vive"
+procedure = "accumulate"
+legacy_storage = false
+description = "Update one counter in a wide slot after reading another row."
+evidence = "benchmarks/cases/core/optimizer/slot_restore/README.md"
+
+[[cases]]
+name = "opt-slot-restore"
+shape = "peer"
+unit = "update"
+units_per_call = 1024
+probe_calls = 64
