@@ -991,6 +991,11 @@ keeps all 64 bits. In a family, `T.bit_width` and `T.is_signed`
 let one algorithm handle different integer representations. See
 [bit conversions](spec/SPEC.md#floating-values-in-logical-frames).
 
+A signed integer in a condition tests whether its value differs from zero.
+In `if enabled && advance_step(edit step)?`, a negative `enabled` runs
+the call once and zero skips it. Write `!enabled` to test for zero.
+[Integer conditions](../core/tests/integration/integers/kernels.vive)
+
 ### Widen a value and keep the original arithmetic
 
 A declared integer destination can accept a narrower integer when

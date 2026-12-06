@@ -55,6 +55,15 @@ fn lookup(i:u8, enabled:u16) -> result:word
   guard enabled
   return read_at("XYZ", i)?
 
+private fn advance_step(edit step:i16) -> next:i16
+  step += 1
+  return step
+
+fn next_step(enabled:i64, val step:i16) -> result:i16
+  if enabled && advance_step(edit step)? return step
+  guard step
+  return !enabled
+
 fn byte_class(raw:u8) -> result:word
   if raw == 255 return 3
   if 128 <= raw return 2

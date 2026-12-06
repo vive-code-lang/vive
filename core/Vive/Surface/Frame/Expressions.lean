@@ -218,6 +218,22 @@ private def castInto (site : Site) (dst src : String) : Compile Unit := do
   if fit matches .identity then discard <| assignSlot site (some dst) src
   else integerInto site fit.promotion? dst src
 
+private def integerPredicate (site : Site) (op x y : String) : Compile String := do
+  let pred ← freshSlot "bool"
+  let bits ← freshWord
+  emit site ["int." ++ op,pred,x,y]
+  emit site ["bool-word",bits,pred]
+  return bits
+
+private def signedZero? (site : Site) (x : String) : Compile (Option String) := do
+  let some ty ← integerType? x | return none
+  unless ((← get).shapes.integerDomain? ty).any (·.rep.signed) do return none
+  return some (← integerPredicate site "eq" x "0")
+
+private def zeroOperands (site : Site) (x : String) : Compile (String × String) := do
+  if let some zero ← signedZero? site x then return (zero,"1")
+  return (x,"0")
+
 /-- All comparison contexts share the same typed predicate, including guards
     with a single refusal edge and comparisons used as values. -/
 private def predicateOperands (site : Site) (cmp : Comparison) (x y : String) : Compile (String × String × String) := do
@@ -249,11 +265,7 @@ private def predicateOperands (site : Site) (cmp : Comparison) (x y : String) : 
       let pred ← ambientBinary site ty op l r "word"
       return ("eq",pred,"1")
   if (← integerType? x).isSome || (← integerType? y).isSome then
-    let pred ← freshSlot "bool"
-    let bits ← freshWord
-    emit site ["int." ++ op,pred,l,r]
-    emit site ["bool-word",bits,pred]
-    return ("eq",bits,"1")
+    return ("eq",← integerPredicate site op l r,"1")
   return (op,l,r)
 
 private def choose (s : Site) (test : String → String → Compile Unit)
@@ -1326,8 +1338,9 @@ mutual
       match op.text with
       | "!" =>
         let r ← resultPlace dest
+        let (l,rhs) ← zeroOperands op.toSite x
         Observe.choice "==" x "0" r 1 0
-        emit op.toSite ["select.eq",r,x,"0","1","0"]
+        emit op.toSite ["select.eq",r,l,rhs,"1","0"]
         return r
       | "-" =>
         if let some ty ← floatType? x then return ← floatResult op.toSite ty dest "fp.neg" [x]
@@ -1800,8 +1813,9 @@ mutual
         return
     | _ => pure ()
     let x ← wordInput e
+    let (l,r) ← zeroOperands e.site x
     Observe.condition "!=" x "0" route
-    emit e.site ["eq",x,"0","->",no,yes]
+    emit e.site ["eq",l,r,"->",no,yes]
 end
 
 def bindCall? (targets : Array Token) (expr : Expr) (declaration := false) : Compile Bool := do
@@ -2205,6 +2219,9 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
       mark t.toSite next
       return
   let x ← wordInput e
+  if let some zero ← signedZero? e.site x then
+    Observe.test "!=" false x "0" none refusal[1]?
+    return ← emit e.site (["eq",zero,"0"] ++ refusal)
   Observe.test ">" false x "0" none refusal[1]?
   emit e.site (["lt","0",x] ++ refusal)
 
