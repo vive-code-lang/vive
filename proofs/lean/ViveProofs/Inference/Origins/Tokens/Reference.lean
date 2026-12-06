@@ -43,11 +43,48 @@ theorem reference (f : Children child) : Emits Term (Reference child) := by
     obtain ⟨end_,ok⟩ := actuals f args ((ctx.step.next links.span).step.next (recording_span ..))
     exact ⟨end_,.call ok⟩
 
+private theorem fill (value : FillLiteral neg s e) (ctx : Input ts s) : Term ts e := by
+  cases value with
+  | integer => exact .literal
+  | decimal => exact .reference ctx.member
+  | boolean => exact .boolean
+
+private theorem actual (f : Children child) : Children (CallActual logical child) := by
+  intro m s e t arg ts ctx
+  unfold CallActual at arg
+  split at arg
+  · obtain ⟨_,_,value,rfl⟩ := arg
+    obtain ⟨next,ok⟩ := f m value ctx.step.step
+    exact ⟨next,.binary (.reference ctx.member) ok⟩
+  split at arg
+  · refine ⟨ctx.next arg.span,?_⟩
+    cases arg with
+    | bare => exact .reference ctx.member
+    | source _ path =>
+      obtain ⟨_,_,⟨root,xs,links,rfl⟩,ending⟩ := path
+      have source := fields (.name (ctx.step.named root)) xs
+      rcases ending with ⟨_,rfl,_⟩ | ⟨_,rfl,_⟩ <;> rw [ctx.step.lexical]
+      · exact .binary source (.reference (ctx.step.step.next links.span).member)
+      · exact .field source
+    | pos value => exact .unary (fill value ctx.step)
+    | neg _ value => exact .unary (.unary (fill value ctx.step.step))
+  exact f m arg ctx
+
 private theorem selector (f : Children child) : Add Term (Selector logical child) := by
   intro _ _ _ _ h _ ctx base
   cases h with
   | stop => exact ⟨ctx,base⟩
-  | field => exact ⟨ctx.step.step,.field base⟩
+  | field _ _ pick =>
+    cases pick with
+    | plain => exact ⟨ctx.step.step,.field base⟩
+    | field _ name _ => exact ⟨ctx.step.step.next name.span,.field base⟩
+    | method _ name _ args =>
+      obtain ⟨next,ok⟩ := actuals (actual f) args ((ctx.step.step.next name.span).step.next (recording_span ..))
+      refine ⟨next,.call ?_⟩
+      intro x member
+      rcases Array.mem_append.mp member with first | rest
+      · simpa only [Array.mem_singleton.mp first] using base
+      · exact ok x rest
   | whole => exact ⟨ctx.step.step.step,.window base .literal (.reference ctx.step.member)⟩
   | counted _ _ _ count _ =>
     obtain ⟨next,ok⟩ := f 1 count ctx.step.step
