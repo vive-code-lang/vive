@@ -833,8 +833,8 @@ def literal_objects(work):
     app.mkdir()
     (data/"vive.toml").write_text('[package]\nname="literal"\nversion="1"\n')
     source = data/"lib.vive"
-    manifest = ('[package]\nname="readers"\nversion="1"\n[exports]\n'
-                'read="vive_read"\nbump="vive_bump"\n[dependencies]\n')
+    exports = 'read="vive_read"\nbump="vive_bump"\n'
+    manifest = f'[package]\nname="readers"\nversion="1"\n[exports]\n{exports}[dependencies]\n'
     (app/"vive.toml").write_text(manifest + 'literal={path="../literal"}\n')
     (app/"lib.vive").write_text("""fn read val i:word -> out:word
   invoke prices i ?
@@ -871,12 +871,13 @@ fn bump val i:word -> out:word
     (app/"vive.toml").write_text(manifest + 'literal={artifact="../prices.vpkg"}\n')
     observe("archive", rows)
 
-    # A packed reader must follow the live provider's width and bound.
+    # Exporting prices selects the live definition alongside the packed readers.
     consumer = work/"replacement"
     consumer.mkdir()
     (consumer/"vive.toml").write_text(
-        manifest.replace('name="readers"', 'name="replacement"\nsources=[]') +
-        'readers={artifact="../readers.vpkg"}\nliteral={path="../literal"}\n')
+        '[package]\nname="replacement"\nversion="1"\nsources=[]\n'
+        f'[exports]\nprices="vive_prices"\n{exports}'
+        '[dependencies]\nreaders={artifact="../readers.vpkg"}\nliteral={path="../literal"}\n')
     source.write_text(f"table prices u64\n  {larger[0]}\nend\n")
     observe("replacement", larger[:1], consumer)
 
