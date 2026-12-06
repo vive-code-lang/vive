@@ -48,7 +48,7 @@ def publish (path : String) (lines : Array String) (statements : Bool) (s : Stat
     failAt path (Site.atPosition (first+j+1) 1) "S_SYNTAX" "unexpected module directive in a template"
   if statements && (body.rows.filter bodyMarker).size > 1 then
     failAt path n.toSite "S_SYNTAX" "a fragment can contain only one ..body"
-  let family := ⟨args,body.rows,path,first+1,body.indent,statements,s.arithmetic⟩
+  let family := ⟨args,body.rows,path,first+1,body.indent,statements,s.arithmetic,body.literal⟩
   return {s with pos := body.stop, families := s.families.insert n.text family}
 
 def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : State) : Except String State := do

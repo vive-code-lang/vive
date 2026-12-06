@@ -20,7 +20,7 @@ open Vive.Core.Result (bind_ok)
 def line (body : FamilyBody) (i : Nat) := body.first+i+1
 
 def Copy (path : String) (body : FamilyBody) (env : ScopeMap) (i : Nat) (row : ExpandedRow) :=
-  Assembly.Outcome path {number:=line body i} body.rows[i]! body.indent env "" (.ok row)
+  Assembly.Outcome path {number:=line body i} body.rows[i]! body.indent (Vive.Surface.Frame.Assembly.bindings body.literal body.indent i env) "" (.ok row)
 
 def Invoked (path : String) (fs : DeclarationFamilies) (body : FamilyBody) (i : Nat) (r : ExpandedRow) (u : Use) :=
   Declared.Document (Declared.UseSpec fs false) path r.text (line body i) u

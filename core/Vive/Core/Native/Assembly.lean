@@ -40,6 +40,21 @@ private def dispatch (features : List Assembly.Feature) : List String := Id.run 
     ["      capability = supported ? 2 : 1;", "      __atomic_store_n(&cached, capability, __ATOMIC_RELAXED);",
      "  }", "  if (capability != 2) break;", "#endif"]
 
+/-- Expand half-open ranges only while emitting the GNU clobber list.
+    Preserve the first occurrence, including the implicit clobbers. -/
+private def registerList (names : List String) : String := Id.run do
+  let mut seen : Std.HashSet String := {}
+  let mut regs := #[]
+  for name in names do
+    let range := Assembly.registerRange? name
+    let (bank,first,stop) := range.getD (name,0,1)
+    for i in [first:stop] do
+      let reg := if range.isSome then bank ++ toString i else bank
+      unless seen.contains reg do
+        seen := seen.insert reg
+        regs := regs.push (quoted reg)
+  return String.intercalate ", " regs.toList
+
 private def Emitter.instructions (e : Emitter) (v : Assembly.Variant) : List String := Id.run do
   let used := v.references?.getD []
   let mut inputs := []
@@ -62,12 +77,12 @@ private def Emitter.instructions (e : Emitter) (v : Assembly.Variant) : List Str
       for (name,expr) in bindings do
         if used.contains name then
           inputs := s!"[{name}] \"r\" ({expr})" :: inputs
-  let clobbers := (["cc"] ++ (if e.proc.decl.args.any (Foreign.assemblyView ·.ty) then ["memory"] else []) ++ v.clobbers).eraseDups
+  let clobbers := (["cc"] ++ (if e.proc.decl.args.any (Foreign.assemblyView ·.ty) then ["memory"] else []) ++ v.clobbers)
   return declarations.reverse ++
     (if e.fpEnvironment then ["  vv_ieee_control saved_env = vv_ieee_save();"] else []) ++
     ["  __asm__ volatile ("] ++ (v.instructions.toList.map fun line => "    " ++ quoted line ++ " \"\\n\\t\"") ++
     ["    : " ++ String.intercalate ", " outputs.reverse, "    : " ++ String.intercalate ", " inputs.reverse,
-     "    : " ++ String.intercalate ", " (clobbers.map quoted) ++ ");"] ++
+     "    : " ++ registerList clobbers ++ ");"] ++
     (if e.fpEnvironment then ["  vv_ieee_restore(saved_env);"] else []) ++ publish.reverse ++ ["  return true;"]
 
 /-- Keep runtime tests outside the function compiled for an optional ISA. -/

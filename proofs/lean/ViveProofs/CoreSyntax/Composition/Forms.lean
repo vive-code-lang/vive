@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.AssemblyText
 import ViveProofs.CoreSyntax.Composition.Immediate
 import ViveProofs.CoreSyntax.Composition.Assembly
 import ViveProofs.CoreSyntax.Composition.Templates
@@ -20,20 +21,38 @@ structure Context where
   types : TypeScope := {}
   stage : Stage := .original
 
+/-- Use the block reader for the literal spelling of a physical member.
+    An empty opener remains visible so the member grammar rejects it. -/
+def assemblyRows (rows : List String) : List String := Id.run do
+  unless rows.any (Vive.Source.AssemblyText.header ·.toSubstring) do return rows
+  let text := String.intercalate "\n" rows
+  let mut out := rows.toArray
+  for r in Vive.Source.Rows.all text do
+    unless Vive.Source.AssemblyText.header out[r.number-1]!.toSubstring do continue
+    let (_,body) := Vive.Source.AssemblyText.read text (Vive.Source.AssemblyText.width r.slice) none r.after #[]
+    if body.isEmpty then continue
+    out := out.set! (r.number-1) ""
+    for line in body do
+      let raw := out[line.number-1]!
+      if raw.trimLeft.front != '|' then
+        let pad := raw.take (raw.length - raw.trimLeft.length)
+        out := out.set! (line.number-1) (pad ++ "| " ++ line.words[1]!)
+  return out.toList
+
 def Body (sg cg : Rules) (path hd : String) (rest : List String) : Stage → Prop
-  | .original => SourceAssembly sg cg path hd rest ∨ Fragment sg cg path hd rest ∨
-      Static sg cg path hd rest ∨ NamedAssembly.Source sg cg path hd rest
-  | .prepared => Assembly cg (Member cg) hd rest
+  | .original => SourceAssembly sg cg path hd (assemblyRows rest) ∨ Fragment sg cg path hd (assemblyRows rest) ∨
+      Static sg cg path hd rest ∨ NamedAssembly.Source sg cg path hd (assemblyRows rest)
+  | .prepared => Assembly cg (Member cg) hd (assemblyRows rest)
 
 def body (c : Closed sg) (r : Reference md) (path hd rest) (stage) :
     Decidable (Body sg r.rules path hd rest stage) :=
   match stage with
-  | .prepared => assembly r (Member r.rules) hd rest
+  | .prepared => assembly r (Member r.rules) hd (assemblyRows rest)
   | .original =>
-    letI := mixedAssembly c r path hd rest
-    letI := fragment c r.rules path hd rest
+    letI := mixedAssembly c r path hd (assemblyRows rest)
+    letI := fragment c r.rules path hd (assemblyRows rest)
     letI := static_ c r.rules path hd rest
-    letI := NamedAssembly.source c r path hd rest
+    letI := NamedAssembly.source c r path hd (assemblyRows rest)
     inferInstanceAs (Decidable (_ ∨ _ ∨ _ ∨ _))
 
 def Physical (sg cg : Rules) (ctx : Context) (path hd : String) (rest : List String) :=

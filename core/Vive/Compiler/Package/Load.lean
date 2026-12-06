@@ -8,6 +8,10 @@ namespace Vive.Compiler.Package
 open Lean Core
 open Surface.Package (Templates)
 
+/-- The body determines which instruction rows are literal. -/
+private instance : ToJson (Source.AssemblyText.Literals body) := ⟨fun _ => .null⟩
+private instance : FromJson (Source.AssemblyText.Literals body) := ⟨fun _ => .ok ⟨_,rfl⟩⟩
+
 deriving instance ToJson, FromJson for Surface.Frame.DeclarationFamily
 
 structure SourceRequest where

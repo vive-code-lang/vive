@@ -25,7 +25,7 @@ structure Entry where
   arithmetic : WordArithmetic
 
 def Entry.family (e : Entry) (path : String) : DeclarationFamily :=
-  ⟨e.parameters,e.body.rows,path,e.index+2,e.body.indent,e.statements,e.arithmetic⟩
+  ⟨e.parameters,e.body.rows,path,e.index+2,e.body.indent,e.statements,e.arithmetic,e.body.literal⟩
 
 def Forbidden (statements : Bool) (raw : List Char) :=
   (∃ tag ∈ ["import","family","fragment","instantiate"], Directive.Starts raw tag) ∨

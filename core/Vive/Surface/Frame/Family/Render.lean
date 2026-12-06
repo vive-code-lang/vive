@@ -51,6 +51,13 @@ decreasing_by
   · exact Nat.sub_lt_sub_left _live (forward h)
   · exact Nat.sub_lt_sub_left _live (source.lt_next pos)
 
+/-- Literal lines do not substitute bare register, opcode or operand names.
+    The declaration margin and an explicitly bound `instructions` still use
+    ordinary template substitution. -/
+def bindings (raw : Source.AssemblyText.Literals rows) (indent i : Nat) (env : Bindings) : Bindings :=
+  if raw.val.contains i && (rows[i]!.drop indent).front.isWhitespace && !env.contains "instructions"
+  then {} else env
+
 end Assembly
 
 def expandLine (file : String) (origin : RowOrigin) (row : String) (indent : Nat)
@@ -64,7 +71,7 @@ def expandLine (file : String) (origin : RowOrigin) (row : String) (indent : Nat
   Assembly.scan file row origin.number bindings asm.startPos asm.startPos (spaces.length+3) out
 
 def FamilyBody.expandRow (body : FamilyBody) (file : String) (j : Nat) (env : Bindings) :=
-  expandLine file {number := body.first+j+1} body.rows[j]! body.indent env
+  expandLine file {number := body.first+j+1} body.rows[j]! body.indent (Assembly.bindings body.literal body.indent j env)
 
 def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
     (bindings : Bindings) (indentation := "") : ExpandedRow :=
@@ -74,6 +81,6 @@ def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
 def DeclarationFamily.expandRow (family : DeclarationFamily) (j : Nat)
     (bindings : Bindings) (indentation := "") :=
   expandLine family.file {number := family.firstLine+j, file := some family.file}
-    family.body[j]! family.indent bindings indentation
+    family.body[j]! family.indent (Assembly.bindings family.literal family.indent j bindings) indentation
 
 end Vive.Surface.Frame

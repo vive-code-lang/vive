@@ -12,12 +12,18 @@ open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
 namespace Lines
 open Vive.Surface.Frame.FamilyOutput (marker)
 
+theorem Environment.scoped_ (h : Environment env) : Environment (Vive.Surface.Frame.Assembly.bindings raw indent i env) := by
+  unfold Vive.Surface.Frame.Assembly.bindings
+  split
+  · intro k v eq; simp at eq
+  · exact h
+
 theorem instance_ (copy : Output.Instance u pad out) (template_ : Written u.family.body.toList)
     (bindings : Environment u.bindings) (padding_ : Single pad) : OutputRows out := by
   intro r mem
   obtain ⟨j,hit⟩ := List.mem_iff_getElem?.mp mem
   obtain ⟨_,src⟩ := copy.member hit
-  exact substituted src (template_.at_ _) padding_ bindings
+  exact substituted src (template_.at_ _) padding_ bindings.scoped_
 
 theorem marks (line previous next) : OutputRows (Output.marks line previous next) := by
   unfold Output.marks
@@ -40,7 +46,7 @@ private theorem item (copy : Output.Item path b vs out) (template_ : Written b.b
   obtain ⟨j,hit⟩ := List.mem_iff_getElem?.mp mem
   obtain ⟨_,src⟩ := copy.member hit
   exact substituted src (template_.at_ _) (by decide : Single "")
-    (selectedColumns _ data (env:={}) (by intro k v eq; simp at eq))
+    (selectedColumns _ data (env:={}) (by intro k v eq; simp at eq)).scoped_
 
 private theorem copies (emit : Output.Copies path b sets out) (template_ : Written b.body.rows.toList)
     (data : ∀ vs ∈ sets, Written vs.toList) : OutputRows out := by

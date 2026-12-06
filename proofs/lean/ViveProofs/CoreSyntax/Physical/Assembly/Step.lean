@@ -42,7 +42,7 @@ theorem target_iff : target loc name ws = .ok v ↔ Target name ws v := by
     rw [architecture_iff.mpr head]
     exact bind_iff.mpr ⟨_,(features loc).mpr inputs,rfl⟩
 
-def Registers (regs : List String) := ∀ r ∈ regs, Name r
+def Registers (regs : List String) := ∀ r ∈ regs, Name r ∨ (Vive.Core.Assembly.registerRange? r).isSome
 def clobber (v : Variant) (regs : List String) : Variant := {v with clobbers := v.clobbers ++ regs}
 def instruction (v : Variant) (text : String) : Variant := {v with instructions := v.instructions.push text}
 
@@ -52,8 +52,8 @@ inductive Step : List String → List Variant → List Variant → Prop
   | instruction : Step ["|",text] (v::vs) (instruction v text::vs)
 
 private theorem registers_iff {rs : List String} :
-    (rs.all fun r => Vive.Identifier.valid r) = true ↔ Registers rs := by
-  simp [List.all_eq_true,Registers,name_iff]
+    (rs.all Vive.Core.Assembly.validClobber) = true ↔ Registers rs := by
+  simp [List.all_eq_true,Registers,Vive.Core.Assembly.validClobber,name_iff]
 
 theorem step_iff : add prev ln = .ok vars ↔ Step ln.words prev vars := by
   unfold add

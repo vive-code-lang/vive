@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Header
 import Vive.Surface.Frame.Substitution
+import Vive.Source.AssemblyText
 
 /-! A family or fragment has an ordered, possibly empty parameter
     list. Its use selects the definition in scope and reads one
@@ -15,6 +16,7 @@ structure DeclarationFamily where
   indent : Nat
   statements : Bool
   arithmetic : Source.WordArithmetic
+  literal : Source.AssemblyText.Literals body := ⟨_,rfl⟩
 
 abbrev DeclarationFamilies := Std.HashMap String DeclarationFamily
 

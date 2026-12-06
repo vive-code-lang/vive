@@ -22,7 +22,7 @@ def add (variants : List Variant) (line : Line) : Result (List Variant) := do
   | "target" :: arch :: features, previous =>
     return (← target line.location arch features) :: previous
   | "clobber" :: regs, v :: tail =>
-    unless regs.all (fun r => Vive.Identifier.valid r) do throw s!"{line.location}: invalid register clobber"
+    unless regs.all Vive.Core.Assembly.validClobber do throw s!"{line.location}: invalid register clobber"
     return {v with clobbers := v.clobbers ++ regs} :: tail
   | ["|", instruction], v :: tail =>
     return {v with instructions := v.instructions.push instruction} :: tail

@@ -56,7 +56,7 @@ theorem Origin.member (h : Origin path source key d) (live : j < d.body.size) :
 def site (d : DeclarationFamily) (j : Nat) : RowOrigin := {number:=d.firstLine+j,file:=some d.file}
 
 theorem Origin.render_iff (h : Origin path source key d) (live : j < d.body.size) :
-    d.expandRow j env pad = .ok out ↔ Assembly.Rendered path (site d j) d.body[j] d.indent env pad out := by
+    d.expandRow j env pad = .ok out ↔ Assembly.Rendered path (site d j) d.body[j] d.indent (Vive.Surface.Frame.Assembly.bindings d.literal d.indent j env) pad out := by
   have file := h.parameters.1
   obtain ⟨_,_,_,aligned,_⟩ := h.member live
   unfold DeclarationFamily.expandRow

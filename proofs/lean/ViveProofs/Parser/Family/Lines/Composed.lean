@@ -26,7 +26,7 @@ private theorem piece (h : Piece path fs mask block_ env i mode rows) (providers
   | row _ copy =>
     intro x hit
     rw [List.mem_singleton.mp hit]
-    exact substituted copy line (by decide : Single "") scope
+    exact substituted copy line (by decide : Single "") scope.scoped_
   | named _ _ used made => exact named used providers made
 
 def Supplies : Task → Prop

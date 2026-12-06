@@ -41,7 +41,7 @@ theorem prepend_iff :
 
 def Issue (u : Use) (pad : String) (j : Nat) (msg : String) :=
   let d := u.family
-  Assembly.Outcome d.file (Collection.site d j) d.body[j]! d.indent u.bindings pad (.error msg)
+  Assembly.Outcome d.file (Collection.site d j) d.body[j]! d.indent (Vive.Surface.Frame.Assembly.bindings d.literal d.indent j u.bindings) pad (.error msg)
 
 theorem issue_iff {u : Use} : u.family.expandRow i u.bindings pad = .error msg ↔ Issue u pad i msg :=
   Assembly.expandLine_iff

@@ -19,8 +19,9 @@ def relative (body : FamilyBody) := body.rows.map (·.drop body.indent)
 def relocate (body : FamilyBody) (b : StaticBlock) : StaticBlock :=
   let part := b.body
   let indent := body.indent + part.indent
-  ⟨b.family,body.first+part.first,body.first+part.stop,indent,
-    (body.rows.extract part.first part.stop).map (visible indent)⟩
+  ⟨b.family,{
+    first := body.first+part.first,stop := body.first+part.stop,indent,
+    rows := (body.rows.extract part.first part.stop).map (visible indent)}⟩
 
 def Child (path : String) (body : FamilyBody) (i : Nat) (sub : StaticBlock) :=
   ∃ b, Block path (relative body) i b ∧ relocate body b = sub

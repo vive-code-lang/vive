@@ -52,6 +52,19 @@ def Feature.parse (arch : Arch) (text : String) : Option Feature := do
     return .cpu (text.drop 4)
   | _,_ => none
 
+/-- Keep each clobber in its authored form through checking and linking. -/
+def registerRange? (text : String) : Option (String × Nat × Nat) := do
+  let [bank,range] := text.splitOn "[" | none
+  guard (Vive.Identifier.valid bank && range.endsWith "]")
+  let [low,high] := (range.dropRight 1).splitOn ".." | none
+  let first ← low.toNat?
+  let stop ← high.toNat?
+  guard (first < stop)
+  return (bank,first,stop)
+
+def validClobber (text : String) :=
+  Vive.Identifier.valid text || (registerRange? text).isSome
+
 structure Variant where
   arch : Arch
   features : List Feature

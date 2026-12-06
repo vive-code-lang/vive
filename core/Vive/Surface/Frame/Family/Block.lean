@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Header
 import Vive.Source.Comments
+import Vive.Source.AssemblyText
 
 /-! A declaration template extends to the next declaration at the
     left margin. Its first content row sets the indentation removed
@@ -13,8 +14,11 @@ structure FamilyBody where
   stop : Nat
   indent : Nat
   rows : Array String
+  literal : Source.AssemblyText.Literals rows := ⟨_,rfl⟩
 
 namespace FamilyBody
+
+def make (first stop indent : Nat) (rows : Array String) : FamilyBody := {first,stop,indent,rows}
 
 def note (line : String) :=
   let text := line.toSubstring.trimLeft
@@ -75,7 +79,7 @@ def read (path : String) (lines : Array String) (first : Nat) : Except String Fa
   let indent := padding initial
   if let some j := rows.findIdx? (fun line => content line && padding line < indent) then
     failAt path (Site.atPosition (first+1+j) 1) "S_SYNTAX" "inconsistent family indentation"
-  return ⟨first,stop,indent,rows.map (visible indent)⟩
+  return make first stop indent (rows.map (visible indent))
 
 end FamilyBody
 

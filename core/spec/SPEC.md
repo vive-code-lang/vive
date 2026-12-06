@@ -1309,7 +1309,7 @@ storage-assembly = "private", "asm", "proc", NAME, storage-signature,
                    assembly-section, { assembly-section }, "end", NL ;
 assembly-section = "target", assembly-target, NL, { assembly-member, NL } ;
 assembly-target = "x86_64", { X86-FEATURE } | "aarch64", { ARM-FEATURE } | TARGET-MACRO, { ASM-NAME } ;
-assembly-member = "clobber", { ASM-NAME } | "|", ASM-TEXT ;
+assembly-member = "clobber", { ASM-CLOBBER } | "|", ASM-TEXT ;
 storage-foreign = [ "private" ], "foreign", "trusted", foreign-mode, "proc", GENERIC-NAME,
                   foreign-target, [ "via", GENERIC-NAME ], [ provider-effect ], [ "abi", ABI-SCHEMA ], storage-signature
                 | [ "private" ], "foreign", "trusted", "nounwind", "noescape", "proc", GENERIC-NAME,
@@ -3222,6 +3222,26 @@ A private assembly procedure with no parameters or results can serve as a capabi
 In the storage grammar, `ASM-NAME` starts with an ASCII letter or underscore and continues with ASCII letters, digits or underscores. A `TARGET-MACRO` is an `ASM-NAME` beginning with `__`. An `X86-FEATURE` is a feature macro, a CPUID test or a compiler CPU query, as defined below. An `ARM-FEATURE` is an `ASM-NAME` or three dot-separated names `MACRO.FLAG.EXTENSION`. `FLAG` starts with `HWCAP_` or `HWCAP2_` followed by a nonempty suffix. Each `ASM-TEXT` token holds the verbatim remainder of a physical instruction row after its `|` marker and leading whitespace. The row ends at the following line boundary.
 
 A Core source module may declare a private instruction leaf with `private asm proc`, the ordinary `in ... ok ... err ...` frame, and an `end`. The frame accepts live words, call-scoped `bytes`, `mutbytes` and read-only slices, and fresh word results. Both exits retain the loans. Success publishes each fresh result. Refusal preserves every input and publishes nothing. A caller can supply a fitted window and route refusal to its checked implementation.
+
+An `instructions` block spells one or more `|` members. Each
+line is indented past the header. Blank lines and whole-line `#` comments
+can separate instructions. The block ends at the first content line
+whose indentation is at or before the header. Write literal assembly
+registers such as `%rax` and masks such as `{%k1}`. The reader quotes
+literal percent signs and braces for the GNU template. It preserves
+named operands (`%[name]`), single-letter modifiers (`%k[name]`),
+the unique label suffix `%=`, and literal vertical bars. An embedded
+`#` or `/* ... */` belongs to the instruction. A marked `|` or `|>`
+line retains its own quoting and interpolation.
+The block can appear in a fragment expanded into a private assembly
+procedure. [Segmented input example](../tests/integration/native_assembly/segments.vive)
+
+An `ASM-CLOBBER` is an `ASM-NAME` followed by an optional half-open range of
+decimal suffixes. The lower bound must be smaller than the upper bound.
+For example, `k[1..3]` expands to `k1 k2` in the same position. The
+native emitter lists each register once in first-use order. The host
+compiler checks register names on the selected target.
+[Register family example](../tests/integration/native_assembly/lanes.vive)
 
 For `rows:slice<T>`, `%[rows]` is the base address and `%[rows_len]` counts elements. Each element must be an immutable byte descriptor or a plain C object. Assembly must honor the element layout, extent and read-only loan. A word field interpreted as an address gives no guarantee about the referenced storage. [Typed and segmented inputs](../tests/integration/native_assembly/segments.vive)
 

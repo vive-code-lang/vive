@@ -118,6 +118,14 @@ private theorem closed (p : Payload ctx r s d mode dest code t) : t.blocks.curre
     · obtain ⟨_,_,rfl⟩ := p; rfl
   · cases p; rfl
 
+private theorem instructions_size (text indent file c) (body : Array Vive.Source.Line) :
+    body.size ≤ (Vive.Source.AssemblyText.read text indent file c body).2.size := by
+  fun_induction Vive.Source.AssemblyText.read text indent file c body
+  all_goals rw [Vive.Source.AssemblyText.read]; simp_all +zetaDelta only [↓reduceDIte,↓reduceIte,Bool.false_eq_true,Nat.le_refl]
+  rename_i ih
+  apply Nat.le_trans _ ih
+  split <;> simp
+
 theorem step_owner (event : File.Event text ctx r s t skip) (found : t.blocks.current = some d)
     (proc : d.procedure.isSome) (empty : d.body.isEmpty) :
     s.blocks.current = some d ∨ Owner ctx r d := by
@@ -127,6 +135,14 @@ theorem step_owner (event : File.Event text ctx r s t skip) (found : t.blocks.cu
   · obtain ⟨_,_,_,_,_,_,_,_,payload,_⟩ := event
     rw [closed payload] at found
     contradiction
+  · rename_i owner chosen
+    have length := instructions_size text (Vive.Source.AssemblyText.width r.slice) ctx.file r.after owner.body
+    dsimp only at event
+    obtain ⟨added,rfl,_⟩ := event
+    cases Option.some.inj found
+    have := Array.isEmpty_iff_size_eq_zero.mp empty
+    dsimp only at this
+    omega
   · exact .inl (by rwa [(logical event).2] at found)
   · exact .inl (by rwa [(declarations ctx _ event.1).2] at found)
   all_goals first

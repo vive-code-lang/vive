@@ -22,8 +22,9 @@ def nested (path : String) (body : FamilyBody) (i : Nat) : Except String StaticB
   let origin := fun n => some ({number := body.first+n, changes := [⟨0,body.indent,0⟩]} : RowOrigin)
   let b ← (StaticBlock.read path lines i).mapError (LocatedMessage.locate origin (some path))
   let indent := body.indent + b.body.indent
-  return ⟨b.family,body.first+b.body.first,body.first+b.body.stop,indent,
-    (body.rows.extract b.body.first b.body.stop).map (FamilyBody.visible indent)⟩
+  return ⟨b.family,{
+    first := body.first+b.body.first,stop := body.first+b.body.stop,indent,
+    rows := (body.rows.extract b.body.first b.body.stop).map (FamilyBody.visible indent)}⟩
 
 def emit (path : String) (fs : DeclarationFamilies) (head : Substring)
     (body : FamilyBody) (env : Substitution.Bindings) (i : Nat) (out : Buffer) : Except String Buffer := do

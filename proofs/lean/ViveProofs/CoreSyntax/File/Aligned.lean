@@ -31,6 +31,37 @@ private theorem selected (h : directive ps r owner flag = some (.interface stop 
   all_goals repeat' first | contradiction | split at h
   all_goals cases h <;> assumption
 
+/-- Each content row in the indented prefix contributes one pipe member,
+    with its original number, to the current assembly declaration. -/
+theorem Trace.instructions (h : Trace text c rows last) (out) :
+    (Vive.Source.AssemblyText.read text indent file c out).2.toList = out.toList ++
+      (rows.takeWhile fun r => Vive.Source.AssemblyText.inside r.slice indent).filterMap
+        (Vive.Source.AssemblyText.member file) := by
+  induction h generalizing out with
+  | eof end_ => rw [Vive.Source.AssemblyText.read,dif_neg (Nat.not_lt.mpr end_)]; simp
+  | @step r _ _ _ inside first _ ih =>
+    rw [Vive.Source.AssemblyText.read,dif_pos inside,first]
+    by_cases keep : Vive.Source.AssemblyText.inside r.slice indent
+    · simp only [keep,if_true,ih]
+      cases e : Vive.Source.AssemblyText.member file r <;> simp [keep,e,List.append_assoc]
+    · simp [keep]
+
+private theorem stop (h : CursorAt text c) (body) :
+    CursorAt text (Vive.Source.AssemblyText.read text indent file c body).1 := by
+  rw [Vive.Source.AssemblyText.read]
+  split
+  · rename_i inside
+    dsimp only
+    split
+    · exact stop (h.next inside) _
+    · exact h
+  · exact h
+termination_by text.utf8ByteSize-c.byte
+decreasing_by
+  have := Vive.Source.Rows.lineEnd_ge text c.byte
+  simp only [Cursor.row,Row.after]
+  omega
+
 theorem Event.resume (p : Aligned text ctx.interfaces) (pos : Authored text r) (at_ : CursorAt text r.after)
     (h : Event text ctx r s t skip) : CursorAt text (r.after.advance skip) := by
   unfold Event at h
@@ -61,6 +92,9 @@ theorem Event.resume (p : Aligned text ctx.interfaces) (pos : Authored text r) (
       · obtain ⟨_,_,_,span,_,_,eq⟩ := h
         rw [eq]
         exact span.resume pos at_
+    | instructions d =>
+      rw [h.2.2]
+      exact at_.advance_to (stop at_ _)
     | surface d =>
       obtain ⟨src,input,_,_,_,_,_,capture,_,eq⟩ := h
       rw [eq,←pos.source]

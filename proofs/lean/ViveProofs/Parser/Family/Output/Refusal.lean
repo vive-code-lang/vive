@@ -14,7 +14,7 @@ namespace Output
 
 theorem named_failure (bad : named use line base = .error err) :
     ∃ rows, ∃ h : rows.length < use.family.body.size, Each (NamedRow use "") 0 rows.length rows ∧
-      Refusal use.family.file (use.family.firstLine+rows.length) use.bindings 1 use.family.body[rows.length].toList err := by
+      Refusal use.family.file (use.family.firstLine+rows.length) (Vive.Surface.Frame.Assembly.bindings use.family.literal use.family.indent rows.length use.bindings) 1 use.family.body[rows.length].toList err := by
   let f := use.family
   let emit := copy (fun j => f.expandRow j use.bindings) 0 f.body.size (base.selectMode line f.arithmetic)
   change (emit >>= _) = .error err at bad
@@ -30,7 +30,7 @@ theorem named_failure (bad : named use line base = .error err) :
 def Failed (file : String) (b : StaticBlock) (values : List (Array String)) (err : String) :=
   ∃ pre v tail earlier rows, values = pre ++ v :: tail ∧ Copies file b pre earlier ∧
     Each (SelectedRow file b v) 0 rows.length rows ∧ ∃ h : rows.length < b.body.rows.size,
-    Refusal file (b.body.first+rows.length+1) (environment b.family.names v) 1 b.body.rows[rows.length].toList err
+    Refusal file (b.body.first+rows.length+1) (Vive.Surface.Frame.Assembly.bindings b.body.literal b.body.indent rows.length (environment b.family.names v)) 1 b.body.rows[rows.length].toList err
 
 private theorem failure (bad : List.foldlM (emitOne file b) base values = .error err) : Failed file b values err := by
   induction values generalizing base with

@@ -92,6 +92,9 @@ theorem step_origin (event : File.Event text ctx r s t skip) (keep : ctx.retain 
   · rename_i d chose
     obtain ⟨_,src,block⟩ := event
     exact emitting block src (current chose) keep at_
+  · dsimp only at event
+    obtain ⟨_,rfl,_⟩ := event
+    exact .inl at_
   · exact .inl (by rwa [(logical event).1] at at_)
   · exact .inl (by rwa [(declarations ctx _ event.1).1] at at_)
   all_goals first

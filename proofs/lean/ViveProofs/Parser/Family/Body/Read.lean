@@ -35,7 +35,9 @@ theorem Outcome.run (h : Outcome path lines first result) : FamilyBody.read path
     have aligned := fits_iff.mpr fits
     unfold short at aligned
     simp only [limit_iff.mpr extent,leading_iff.mpr head,←eq,aligned,←rows]
-    rw [←start]; rfl
+    rw [←start]
+    rcases b with ⟨first,last,depth,words,⟨raw,rfl⟩⟩
+    rfl
 
 private theorem result (path lines first) : Outcome path lines first (FamilyBody.read path lines first) := by
   have bound := limit_extent lines first

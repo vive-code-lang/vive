@@ -14,11 +14,11 @@ open Collection (site Origin)
 namespace Output
 
 def SelectedRow (path : String) (b : StaticBlock) (vs : Array String) (i : Nat) (row : ExpandedRow) :=
-  Assembly.Outcome path {number:=b.body.first+i+1} b.body.rows[i]! b.body.indent (environment b.family.names vs) "" (.ok row)
+  Assembly.Outcome path {number:=b.body.first+i+1} b.body.rows[i]! b.body.indent (Vive.Surface.Frame.Assembly.bindings b.body.literal b.body.indent i (environment b.family.names vs)) "" (.ok row)
 
 def NamedRow (use : Use) (pad : String) (i : Nat) (row : ExpandedRow) :=
   let d := use.family
-  Assembly.Outcome d.file (site d i) d.body[i]! d.indent use.bindings pad (.ok row)
+  Assembly.Outcome d.file (site d i) d.body[i]! d.indent (Vive.Surface.Frame.Assembly.bindings d.literal d.indent i use.bindings) pad (.ok row)
 
 theorem selected_row : Reader (fun i => b.body.expandRow path i (environment b.family.names vs)) (SelectedRow path b vs) :=
   fun _ _ => Assembly.expandLine_iff
@@ -35,14 +35,14 @@ theorem NamedRow.origin (h : NamedRow use pad i out) :
   Assembly.origin ((named_row ..).mpr h)
 
 theorem SelectedRow.plan (h : SelectedRow path b vs i out) (body : Block path lines first b) (live : i < b.body.rows.size) :
-    Assembly.Rendered path {number:=b.body.first+i+1} b.body.rows[i] b.body.indent (environment b.family.names vs) "" out := by
+    Assembly.Rendered path {number:=b.body.first+i+1} b.body.rows[i] b.body.indent (Vive.Surface.Frame.Assembly.bindings b.body.literal b.body.indent i (environment b.family.names vs)) "" out := by
   obtain ⟨_,_,_,part⟩ := body
   unfold SelectedRow at h
   rw [getElem!_pos b.body.rows i live] at h
   exact (Assembly.template part live).mp (Assembly.expandLine_iff.mpr h)
 
 theorem NamedRow.plan (h : NamedRow use pad i out) (source : Origin path file key use.family) (live : i < use.family.body.size) :
-    Assembly.Rendered path (site use.family i) use.family.body[i] use.family.indent use.bindings pad out :=
+    Assembly.Rendered path (site use.family i) use.family.body[i] use.family.indent (Vive.Surface.Frame.Assembly.bindings use.family.literal use.family.indent i use.bindings) pad out :=
   (source.render_iff live).mp ((named_row ..).mpr h)
 
 def Instance (use : Use) (pad : String) := Each (NamedRow use pad) 0 use.family.body.size

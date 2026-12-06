@@ -2,18 +2,19 @@
 private asm proc lookup in entries:slice<bytes> idx:word value?:word present?:word ok = value present err =
   target x86_64 __LP64__
   clobber rax
-  | xor %[value], %[value]
-  | xor %[present], %[present]
-  | cmp %[entries_len], %[idx]
-  | jae 1f
-  | mov %[idx], %%rax
-  | shl $4, %%rax
-  | cmpq $4, 8(%[entries],%%rax)
-  | jb 1f
-  | mov (%[entries],%%rax), %%rax
-  | mov (%%rax), %k[value]
-  | inc %[present]
-  | 1:
+  instructions
+    xor %[value], %[value]
+    xor %[present], %[present]
+    cmp %[entries_len], %[idx]
+    jae 1f
+    mov %[idx], %rax
+    shl $4, %rax
+    cmpq $4, 8(%[entries],%rax)
+    jb 1f
+    mov (%[entries],%rax), %rax
+    mov (%rax), %k[value]
+    inc %[present]
+    1:
 end
 
 proc first_word in entries:slice<bytes> idx:word value?:word ok = value err =
@@ -38,8 +39,9 @@ private asm proc tail in entries:slice<Span> value?:word ok = value err =
   | shlq $4, %[value]
   | movq -8(%[entries],%[value]), %[value]
   target aarch64 __LP64__
-  | add %[value], %[entries], %[entries_len], lsl #4
-  | ldur %[value], [%[value], #-8]
+  instructions
+    add %[value], %[entries], %[entries_len], lsl #4
+    ldur %[value], [%[value], #-8]
 end
 
 fn last_stop(entries:slice<Span>) -> value:word

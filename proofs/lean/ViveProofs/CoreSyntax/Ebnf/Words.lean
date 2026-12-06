@@ -28,6 +28,7 @@ def vocabulary : Grammar.Vocabulary String where
     | "X86-FEATURE" => (Vive.Core.Assembly.Feature.parse .x86_64 text).isSome
     | "ARM-FEATURE" => (Vive.Core.Assembly.Feature.parse .aarch64 text).isSome
     | "ASM-NAME" | "PERMIT-SEGMENT" => Vive.Identifier.valid text
+    | "ASM-CLOBBER" => Vive.Core.Assembly.validClobber text
     | "ASM-TEXT" => true
     | "QUOTED-BYTES" => (Vive.Core.ByteLiterals.decode text).isOk
     | "BE-QUOTED-BYTES" => text.startsWith "be\"" && (Vive.Core.ByteLiterals.decode (text.drop 2)).isOk

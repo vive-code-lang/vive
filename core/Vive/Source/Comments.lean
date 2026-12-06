@@ -2,6 +2,7 @@
 import Vive.Source.Braced
 import Vive.Source.HeaderKinds
 import Vive.Surface.Frame.Family.Directive
+import Vive.Source.AssemblyText
 
 /-! Prepasses inspecting declaration and import rows retain physical
     coordinates. A row beginning inside a multiline Surface comment
@@ -27,11 +28,18 @@ inductive Region where
   | core
   | logical
   | braced (last : Nat)
-  | family (table : Bool)
+  | family (table : Bool) (template_ : Option Rows.Row := none) (literal : Option Nat := none)
+
+/-- A bare template parameter can spell a Surface branch keyword. -/
+private def bindsInstructions (row : Rows.Row) : Bool :=
+  (Surface.lexFrame "" row.slice.toString row.number).toOption.any fun tokens =>
+    tokens.zipIdx.any fun (t,i) => t.text == "instructions" &&
+      tokens[i-1]?.any fun prev => prev.text == "(" || prev.text == ","
 
 def enter (row : Rows.Row) : Region :=
   if FamilyDirective.selection row.slice then .family true
-  else if staticCodes row.slice || FamilyDirective.defines row.slice || FamilyDirective.starts row.slice "instantiate" then .family false
+  else if FamilyDirective.defines row.slice then .family false (some row)
+  else if staticCodes row.slice || FamilyDirective.starts row.slice "instantiate" then .family false
   else if Bodies.logicalHead row.slice || Surface.Frame.Interface.starts row.slice then .logical
   else if Braced.starts row.slice then
     match Braced.ending row "" true with
@@ -43,7 +51,7 @@ def Region.inside (row : Rows.Row) : Region → Bool
   | .core => false
   | .braced last => row.number < last
   | .logical => !Rows.topLevel row.slice
-  | .family table => table || !Rows.topLevel row.slice
+  | .family table .. => table || !Rows.topLevel row.slice
 
 structure Plan where
   region : Region
@@ -54,13 +62,17 @@ def plan (reg : Region) (r : Rows.Row) : Plan :=
   let inside := reg.inside r
   let next := if inside then reg else enter r
   match next with
-  | .family _ => ⟨next,r.slice.trimLeft.front != '|',true⟩
+  | .family table head start =>
+    if start.any (AssemblyText.inside r.slice) then ⟨next,false,true⟩
+    else if !table && AssemblyText.header r.slice && !head.any bindsInstructions then
+      ⟨.family false head (some (AssemblyText.width r.slice)),false,true⟩
+    else ⟨.family table head,r.slice.trimLeft.front != '|',true⟩
   | _ =>
     let call := FamilyDirective.invokes r.slice
     ⟨next,inside || call || Surface.Lexer.startsNote r.slice,call⟩
 
 def Region.table : Region → Bool
-  | .family t => t
+  | .family t .. => t
   | _ => false
 
 def Region.after (reg : Region) (info : LineInfo) :=

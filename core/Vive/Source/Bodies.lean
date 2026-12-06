@@ -5,6 +5,7 @@ import Vive.Surface.Frame.ColumnTypes
 import Vive.Surface.Framed
 import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Module
+import Vive.Source.AssemblyText
 
 /-! Read the bodies of a Core module, including embedded Surface
     blocks, indented logical bodies and previously prepared interfaces. -/
@@ -66,6 +67,7 @@ def State.append (s : State) (group : Array Declaration) : State :=
 
 inductive Directive where
   | surface (owner : Declaration)
+  | instructions (owner : Declaration)
   | arithmetic
   | namespace_
   | places
@@ -80,6 +82,8 @@ def directive (prepared : Interfaces) (row : Rows.Row) (current : Option Declara
   if let some decl := current then
     if decl.procedure.isSome && decl.body.isEmpty && Braced.starts slice then
       return some (.surface decl)
+    if AssemblyText.header slice && decl.words.head? == some "asm" then
+      return some (.instructions decl)
   else
     if surfaceNotes then
       if let some count := Surface.Lexer.noteRows? slice then return some (.note count)
@@ -94,6 +98,13 @@ def directive (prepared : Interfaces) (row : Rows.Row) (current : Option Declara
   return none
 
 abbrev Step := Except String (State × Rows.Extent)
+
+def Context.instructions (ctx : Context) (row : Rows.Row) (s : State) (d : Declaration) : Step := do
+  let indent := AssemblyText.width row.slice
+  let (stop,body) := AssemblyText.read row.slice.str indent ctx.file row.after d.body
+  if body.size == d.body.size then
+    Surface.failAt ctx.path (.atPosition row.number (indent+1)) "S_SYNTAX" "expected an indented assembly instruction"
+  return ({s with blocks.current := some {d with body}},row.after.extent stop)
 
 def Context.surface (ctx : Context) (row : Rows.Row) (state : State) (decl : Declaration) : Step := do
   let (physical,dest) ← match lineTokens row.slice with
@@ -153,6 +164,7 @@ def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
     let blocks ← state.blocks.read ctx.calls.nominals ctx.file row
     return ({state with blocks},{})
   | some (.surface decl) => ctx.surface row state decl
+  | some (.instructions decl) => ctx.instructions row state decl
   | some .arithmetic =>
     let some mode := Surface.Frame.arithmeticMode? row.slice
       | Surface.failAt ctx.path (Surface.Site.atPosition row.number 1) "S_SYNTAX" "expected arithmetic checked or wrapping"

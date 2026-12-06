@@ -41,11 +41,19 @@ private theorem each_exists {r : α → β → Prop} {xs : List α} :
       exact ⟨_,.cons hit tail⟩
 
 theorem registers : Accepts g regs ws ↔ Registers ws := by
+  have item (w : String) : vocabulary.token "ASM-CLOBBER" w ↔
+      Name w ∨ (Vive.Core.Assembly.registerRange? w).isSome := by
+    change Vive.Core.Assembly.validClobber w ↔ _
+    simp [Vive.Core.Assembly.validClobber,Grammar.Lexical.name_iff]
+  exact ⟨fun h w m => (item w).mp (atom_list h w m),
+    fun h => list_atoms (fun w m => (item w).mpr (h w m))⟩
+
+private theorem names_iff : Accepts g names ws ↔ ∀ w ∈ ws, Name w := by
   exact ⟨fun h w m => (Grammar.Lexical.name_iff w false).mp (atom_list h w m),
     fun h => list_atoms (fun w m => (Grammar.Lexical.name_iff w false).mpr (h w m))⟩
 
-theorem macro_features : Accepts g regs ws ↔ ∃ fs, Each (Requirement (.targetMacro n)) ws fs := by
-  rw [registers,each_exists]
+theorem macro_features : Accepts g names ws ↔ ∃ fs, Each (Requirement (.targetMacro n)) ws fs := by
+  rw [names_iff,each_exists]
   exact ⟨fun h w m => ⟨_,bare (h w m)⟩,fun h w m => let ⟨_,f⟩ := h w m; plain f⟩
 
 private theorem features (read : ∀ w, vocabulary.token k w = (Feature.parse arch w).isSome) :

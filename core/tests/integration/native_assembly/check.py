@@ -32,6 +32,7 @@ def check():
             assert run_main(tmp / "reverse", generated, *flags) == answer
         lanes = HERE / "lanes.vive"
         generated = subprocess.check_output([ISSUER, lanes, "--trust-asm-module", lanes])
+        assert b'/* width */' in generated
         exe = tmp / "lanes"
         assert run_main(exe, generated) in (1, 8, 16)
         assert run_main(exe, generated, "-DVIVE_DISABLE_ASM") == 1
@@ -63,6 +64,29 @@ def check():
                             HERE / "conversions.c", "-lm", "-o", exe], check=True)
             subprocess.run([exe], check=True)
         bad = tmp / "bad.vive"
+        # A fragment outside an assembly procedure still substitutes the name.
+        ordinary = tmp / "ordinary.vive"
+        ordinary.write_text("""places: word
+fragment Select(instructions)
+  if result
+    result = 7
+  instructions
+    /*
+    expand Inactive()
+    */
+    result = 3
+fn main() -> result
+  result = 1
+  expand Select(else)
+""")
+        result = subprocess.check_output([ISSUER, "reference", ordinary, "main"])
+        assert json.loads(result) == {"status": "ok", "result": 7}
+        bad.write_text(lanes.read_text().replace("target x86_64 cpu.avx2", "instructions"))
+        refused = subprocess.run([ISSUER, bad, "--trust-asm-module", bad], capture_output=True)
+        assert refused.returncode and b"expected an indented assembly instruction" in refused.stderr
+        bad.write_text(lanes.read_text().replace("k[1..3]", "k[3..1]"))
+        refused = subprocess.run([ISSUER, bad, "--trust-asm-module", bad], capture_output=True)
+        assert refused.returncode and b"invalid register clobber" in refused.stderr
         bad.write_text(lanes.read_text().replace("LaneProbe(movq,", 'LaneProbe("movq",'))
         refused = subprocess.run([ISSUER, bad, "--trust-asm-module", bad], capture_output=True)
         assert refused.returncode and b"needs an integer or identifier" in refused.stderr

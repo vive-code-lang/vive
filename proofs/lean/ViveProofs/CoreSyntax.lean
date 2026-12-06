@@ -837,6 +837,8 @@ when the frontend admits the retained declarations. `qualifier` and
 and ordered target sections. `requirement_iff` describes architecture
 macros, CPU feature queries and bounded CPUID coordinates. `Section.first`,
 `.clobbers` and `.instructions` identify each alternative’s source rows.
+`File.Trace.instructions` gives the ordered pipe members of an indented
+instruction block. Clobber ranges retain their spelling through admission.
 `Header.assembly_iff` describes the signature indexed at the block header.
 `inventory` locates the corresponding worker in the frontend, where
 `Indexed.signature` recovers its expanded frame.

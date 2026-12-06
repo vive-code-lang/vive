@@ -1,6 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 fragment MaskRegisters()
-  clobber k1
+  clobber k[1..3]
+
+fragment NarrowLane(width)
+  instructions
+    movq $(8 | 0), %[width] /* width */
+    |> orq ${width}, %[width]
 
 family LaneProbe(instruction, wide, registers)
   private asm proc lanes in width?:word ok = width err =
@@ -8,7 +13,7 @@ family LaneProbe(instruction, wide, registers)
     expand registers()
     |> {instruction} ${wide}, %[width]
     target x86_64 cpu.avx2
-    | movq $8, %[width]
+    expand NarrowLane(0)
   end
 
 instantiate LaneProbe(movq, 16, MaskRegisters)

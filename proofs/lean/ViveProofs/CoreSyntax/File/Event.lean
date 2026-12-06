@@ -28,6 +28,9 @@ def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent
   match directive ctx.interfaces r s.blocks.current ctx.surfaceNotes with
   | none => PhysicalStep ctx r s t ∧ skip = {}
   | some (.surface d) => ∃ src, Text.Suffix text r.after.byte src ∧ Embedded.EmbeddedStep ctx r src s d t skip
+  | some (.instructions d) =>
+    let (stop,body) := Vive.Source.AssemblyText.read text (Vive.Source.AssemblyText.width r.slice) ctx.file r.after d.body
+    body.size ≠ d.body.size ∧ t = {s with blocks.current := some {d with body}} ∧ skip = r.after.extent stop
   | some .logical => LogicalStep text ctx r s t skip
   | some (.interface stop ds) => ds.foldlM ctx.elaborate s = .ok t ∧ skip = r.after.extent stop
   | some (.note n) => t = s ∧ skip = r.after.extent (Vive.Source.Bodies.afterNote r n)
@@ -77,6 +80,13 @@ theorem event_iff (auth : Authored text r) (ctx : Context) :
   | some k =>
     cases k with
     | surface d => exact Embedded.surface_at_iff auth ctx
+    | instructions d =>
+      simp only [Context.instructions,auth.source]
+      generalize Vive.Source.AssemblyText.read text _ _ _ _ = parts
+      rcases parts with ⟨stop,body⟩
+      dsimp only
+      by_cases eq : body.size = d.body.size <;> simp [eq,Vive.Surface.failAt,bind,Except.bind,pure,Except.pure]
+      exact and_congr eq_comm eq_comm
     | logical => exact logical_eq auth ctx
     | arithmetic =>
       cases Vive.Surface.Frame.arithmeticMode? r.slice <;> simp [Vive.Surface.failAt,pure,Except.pure,eq_comm]
