@@ -24,6 +24,7 @@ structure Plan where
 
 structure Site where
   caller : CheckedProc
+  literals : Thunk (Std.HashMap Nat UInt64)
   pc : Nat
   args? : Option (List Nat)
 
@@ -63,12 +64,12 @@ private def issued (p : CheckedProc) : Nat :=
     | _ => 1) 0
 
 /-- Literal values known at this call, indexed by their callee input positions. -/
-private def formals (p q : CheckedProc) (pc : Nat) (actuals : List Nat) : Arguments :=
+private def formals (site : Site) (q : CheckedProc) (actuals : List Nat) : Arguments :=
   (q.decl.args.zip actuals).zipIdx.filterMap fun ((s,i),formal) => do
     guard (s.ty == .word && s.live)
-    let n ← match p.graph.valueAt? pc i with
+    let n ← match site.caller.graph.valueAt? site.pc i with
       | some (.literal k) => some k
-      | _ => ScalarInputs.wordActual? p i
+      | _ => site.literals.get[i]?
     return (formal,n)
 
 /-- Collect candidate sites before determining their literal contexts.
@@ -82,10 +83,11 @@ def CallIndex.build (callers : List CheckedProc) (candidate : String → Bool) :
   let mut sites : Std.HashMap String (List Site) := {}
   for p in callers do
     let arms := if Parallel.hasGate p then Parallel.workerCalls p else {}
+    let literals := Thunk.mk fun _ => ScalarInputs.literalActuals p
     for h : pc in [:p.code.size] do
       let .step (.call name types args _) .. := p.code[pc] | continue
       unless candidate name do continue
-      let site := Site.mk p pc (if !arms.contains pc && types.isEmpty then some args else none)
+      let site := Site.mk p literals pc (if !arms.contains pc && types.isEmpty then some args else none)
       let prior := sites.getD name []
       if prior.isEmpty then order := order.push name
       sites := sites.insert name (site :: prior)
@@ -97,7 +99,7 @@ private def CallIndex.groups (index : CallIndex) (q : CheckedProc) (requireKnown
   let mut groups : Std.HashMap Arguments Group := {}
   let mut order := #[]
   for site in index.sites.getD q.decl.name [] do
-    let args := site.args?.elim [] (formals site.caller q site.pc)
+    let args := site.args?.elim [] (formals site q)
     if requireKnown && args.isEmpty then return []
     let old := groups[args]?
     if old.isNone then order := order.push args
