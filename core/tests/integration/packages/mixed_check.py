@@ -785,6 +785,22 @@ fn choose(flag:word) -> out:word
   let x:word
   x = flag
   return x
+record Bounds first last:word derive copy forget
+private type Row = Bounds
+signature: row:&Row
+signature Filter mask:word
+fragment CheckMask(v)
+  guard v
+namespace sample
+fn read row ..Filter -> n:word
+  expand CheckMask(mask)
+  checked:
+  return row.first & mask
+fn use_bounds row ..Filter -> n:word = read(..)?
+record Slot<T> first:T derive copy forget
+fn slot<T>(row:&Slot<T>) -> n:T = row.first
+static for name scalar in [tiny u8, big word]
+  fn name(r:&Slot<scalar>) -> value:scalar = slot(r)?
 '''
     first.write_text(source)
     (root / 'second.vive').write_text('imports first\nplaces item:word\nfn wide() -> n:word\n  expand Reply()\n')
@@ -796,12 +812,19 @@ fn choose(flag:word) -> out:word
 
     proposed = [span('let item:u8', 'let item'), span('flag != 0', 'flag'), span('return 2', 'return 3'),
                 span('flag != 0', '(flag)'), span('  let x:word\n  x = flag', '  x := flag')]
+    header = source[source.index('fn read row'):source.index('fn use_bounds')]
+    opened = header.replace('read row', 'read row(first)').replace('row.first', 'first')
+    proposed.extend([span(header, opened), span(header, opened.replace('row(first)', 'from(first):&Row')),
+                     span(header, 'private ' + opened), span(header, opened.replace('..Filter', 'edit mask:word'))])
+    slot = 'fn slot<T>(row:&Slot<T>) -> n:T = row.first'
+    bound = slot.replace('row:', 'row(first):').replace('row.first', 'first')
+    proposed.extend([span(slot, bound), span('fn name', 'fn tiny')])
     changes = directory / 'changes.json'
     changes.write_text(json.dumps(proposed))
     report = command('inspect', root, directory / 'cache', '--edits', changes)
     # The second expansion binds an unannotated item as word, changing its frame.
-    assert report['trials'] == [False, True, False, True, True], report
-    assert report['selected'] == [1, 4] and report['joint'], report
+    assert report['trials'] == [False, True, False, True, True, True, False, False, False, True, False], report
+    assert report['selected'] == [1, 4, 5, 9] and report['joint'], report
 
 
 def record_templates(tmp):

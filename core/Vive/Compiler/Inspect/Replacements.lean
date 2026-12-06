@@ -69,38 +69,121 @@ private def declaration (d : Source.Declaration) : Source.Declaration :=
   { d with
     header := withoutPosition d.header
     body := d.body.map withoutPosition
+    labelPlaces := []
     missingCalls? := none
     missingTypes? := none
     memberLookups? := none }
 
-def sameDeclaration (x y : Source.Declaration) := decide (declaration x = declaration y)
+/-- An opening may add names to completion at a label. Preserve every
+    previously visible name and physical place at that label. -/
+private def labelsPreserved (x y : Source.Declaration) :=
+  x.labelPlaces.all fun (label,names) =>
+    let current := (y.labelPlaces.lookup label).getD []
+    names.all fun (n,place) => current.lookup n == some place
+
+def sameDeclaration (x y : Source.Declaration) := labelsPreserved x y && decide (declaration x = declaration y)
 
 private def emitted (s : Source.Bodies.State) (start : Nat) :=
   let ds := s.blocks.result.declarations
   ds.extract start ds.size
 
+open Surface.Frame.Logical (Header Parameter)
+
+private def frame (p : Parameter) := (p.name,p.ty,p.mode)
+
+private def sameHeader (authored changed : Header) :=
+  sameDeclaration authored.declaration changed.declaration &&
+  authored.inputs.map frame == changed.inputs.map frame &&
+  authored.outputs.map frame == changed.outputs.map frame && authored.failure == changed.failure
+
+private def proposals (plans : Plan) (path : String) (site : Surface.Frame.RowOrigin) :=
+  plans[site.file.getD path]?.bind (·[site.number]?)
+
+/-- An unchanged fragment can expand between the header and a field read.
+    Match each changed line at its unique authored site in the expanded body. -/
+private def Candidate.mapped? (edit : Candidate) (ctx : Source.Bodies.Context) (source : String)
+    (base : Nat) (site : Surface.Frame.RowOrigin) : Option String := do
+  let before := edit.original.splitOn "\n"
+  let after := edit.text.splitOn "\n"
+  guard (before.length == after.length)
+  let mut changed : Std.HashMap Nat (String × String) := {}
+  for ((x,y),n) in (before.zip after).zipIdx do
+    if x != y then changed := changed.insert (site.number+n) (x,y)
+  let mut found : Std.HashSet Nat := {}
+  let mut rows := #[]
+  for (line,n) in (source.splitOn "\n").zipIdx do
+    let origin := ctx.sites[base+n-1]?.getD {number := base+n}
+    let mut text := line
+    if origin.file == site.file then
+      if let some (x,y) := changed[origin.number]? then
+        guard (!found.contains origin.number && origin.changes.isEmpty)
+        let i := if origin.number == site.number then edit.column else 0
+        guard (i <= line.length && (line.drop i).startsWith x)
+        text := splice line i x.length y
+        found := found.insert origin.number
+    rows := rows.push text
+  guard (found.size == changed.size)
+  return "\n".intercalate rows.toList
+
+private abbrev HeaderReader := Source.Rows.Row → Option Header
+
+/-- Capture just the lexical choices used to interpret this header. Keeping
+    earlier procedure maps in the closure would copy them on each insertion. -/
+private def reader (ctx : Source.Headers.Context) (s : Source.Headers.Scope) : HeaderReader :=
+  let names : Source.Headers.Scope := {defaults := s.defaults, signatures := s.signatures, qualifier := s.qualifier,
+                                        privateTypes := s.privateTypes, codeNames := s.codeNames}
+  fun row => do
+    let (_, .logical h) ← (ctx.logical names row).toOption | none
+    return h
+
+private def readers (ctx : Source.Bodies.Context) (types : Option (String → Surface.Frame.TypeNames))
+    (prepared : Source.FrameSource) (source : String) (plans : Plan) : Except String (Std.HashMap Nat HeaderReader) := do
+  let some types := types | return {}
+  let requested := fun n => (proposals plans ctx.path (ctx.sites[n-1]?.getD {number := n})).isSome
+  unless ctx.headers.toList.any (fun (n,_) => requested n) do return {}
+  let types := (types ctx.path).insertMany prepared.localNames.types
+  let headers : Source.Headers.Context := {file := ctx.file, exportedOnly := false, types, locate := id,
+                                            hidden := Source.Comments.hidden source}
+  let (_,parsers) ← Source.Rows.foldM source (fun row (state,parsers) => do
+    let (state,skip) ← headers.step row state
+    let parsers := if ctx.headers.contains row.number && requested row.number then
+        parsers.insert row.number (reader headers state.scope)
+      else parsers
+    return ((state,parsers),skip)) {} ({},({} : Std.HashMap Nat HeaderReader))
+  return parsers
+
 private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : Source.Bodies.State)
-    (row : Source.Rows.Row) (original : Array Source.Declaration) (plans : Plan) : Reads := Id.run do
+    (row : Source.Rows.Row) (original : Array Source.Declaration) (plans : Plan) (parser : Option HeaderReader) : Reads := Id.run do
+  if original.isEmpty then return reads
   let (body,_) := Source.Rows.indented row
   let source := row.slice.toString ++ "\n" ++ body
   let doc := Document.ofString source
   let before := original.map declaration
   let mut reads := reads
-  for i in [1:doc.starts.size] do
+  let authored := ctx.headers[row.number]!
+  for i in [:doc.starts.size] do
     if doc.starts[i]! == doc.characterLength then break
     let pos := row.number + i
     let site := ctx.sites[pos-1]?.getD {number := pos}
-    let some byLine := plans[site.file.getD ctx.path]? | continue
-    let some candidates := byLine[site.number]? | continue
+    let some candidates := proposals plans ctx.path site | continue
     for edit in candidates do
       if !reads.getD edit.id true then continue
       let start := doc.starts[i]!+edit.column
       let stop := start+edit.original.length
-      if stop > doc.characterLength || doc.extractCharacters start stop != edit.original then
+      let src := if stop ≤ doc.characterLength && doc.extractCharacters start stop == edit.original then
+          some (splice source start edit.original.length edit.text)
+        else if i == 0 then edit.mapped? ctx source row.number site else none
+      let some src := src |
         reads := reads.insert edit.id false
         continue
-      let src := splice source start edit.original.length edit.text
       let row' := ({number := row.number-1} : Source.Rows.Cursor).row src
+      let mut headers := ctx.headers
+      if i == 0 then
+        let some changed := parser.bind (· row') | reads := reads.insert edit.id false; continue
+        if !site.changes.isEmpty || !sameHeader authored changed then
+          reads := reads.insert edit.id false
+          continue
+        headers := Std.HashMap.ofList [(row.number,changed)]
       if (Source.Rows.endIndented src row'.after).byte < src.utf8ByteSize then
         reads := reads.insert edit.id false
         continue
@@ -109,22 +192,24 @@ private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : S
       let added := (edit.text.splitOn "\n").length
       let sites := if ctx.sites.isEmpty || removed == added then ctx.sites else
         ctx.sites.extract 0 first ++ Array.replicate added site ++ ctx.sites.extract (first+removed) ctx.sites.size
-      let found := ({ctx with sites}).logical row' state
+      let found := ({ctx with headers,sites}).logical row' state
       let same := found.toOption.any fun (s,_) =>
-        decide ((emitted s state.blocks.result.declarations.size).map declaration = before)
+        let current := emitted s state.blocks.result.declarations.size
+        decide (current.map declaration = before) && (original.zip current).all fun (x,y) => labelsPreserved x y
       reads := reads.insert edit.id same
   return reads
 
 private def readFile (path source : String) (imports : Source.FrameInterface) (prepared : Source.FrameSource)
-    (plans : Plan) : Except String Reads := do
+    (plans : Plan) (types : Option (String → Surface.Frame.TypeNames)) : Except String Reads := do
   if !plans.contains path && !prepared.expansion.any (fun e => e.sites.any (fun s => s.file.any plans.contains)) then return {}
   let inputText := prepared.expansion.map (·.source) |>.getD source
   let ctx := Source.bodyContext (some path) imports prepared false
+  let parsers ← readers ctx types prepared inputText plans
   let initial : Source.Bodies.State := {blocks := {result := {file := some path},shapes := imports.shapes}}
   let (_,reads) ← Source.Rows.foldM inputText (fun row (state,reads) => do
     let (after,skip) ← ctx.step row state
     let reads := if prepared.headers.contains row.number then
-      reads.trial ctx state row (emitted after state.blocks.result.declarations.size) plans else reads
+      reads.trial ctx state row (emitted after state.blocks.result.declarations.size) plans parsers[row.number]? else reads
     return ((after,reads),skip)) {} (initial,({} : Reads))
   return reads
 
@@ -139,7 +224,7 @@ def readReplacements (files : Source.Files) (texts : Std.HashMap String String) 
   for (path,src) in files.texts do
     let some prepared := files.preparedFrames[path]? | continue
     let imports := files.frameImports.getD path {}
-    tasks := tasks.push (Task.spawn fun _ => readFile path src imports prepared plans)
+    tasks := tasks.push (Task.spawn fun _ => readFile path src imports prepared plans files.readerTypes?)
   let mut reads : Reads := {}
   for t in tasks do
     for (id,same) in ← t.get do reads := reads.insert id (same && reads.getD id true)

@@ -46,7 +46,7 @@ private def compareSources (before after : Admitted) : Except String PUnit := do
 def inspectReplacements (request : SourceRequest) (deps : List Unit)
     (edits : Array Inspect.Replacement) : IO Json := do
   let root ← IO.FS.realPath request.directory
-  let input ← loadSources request deps (some {})
+  let input ← loadSources request deps (some {}) (retainReaderTypes := true)
   let texts ← input.authored root
   let mut paths : Std.HashMap String String := {}
   for e in edits do

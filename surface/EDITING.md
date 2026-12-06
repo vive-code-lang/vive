@@ -57,6 +57,21 @@ For example, consider `let amount:word = word(x)` followed by
 both edits gives `amount := x`, which refuses to increment at 255.
 The two individual trials succeed and the joint check rejects the batch.
 
+An edit can start on a logical function's first line and continue
+through its body. To bind a frequently used input field, propose the
+opening and its uses in one span. For example, replace
+`fn width row:&Bounds -> n:word = row.last - row.first` with
+`fn width row(first last):&Bounds -> n:word = last - first`.
+The compiler reads the new header with the original namespace,
+type names and parameter defaults at each use of the declaration.
+The parameter names, types, permissions, results and refusal
+signature must match. Existing names at labels must still refer
+to the same places. An unchanged fragment between the opening
+and a field access can stay in the span if every changed line
+has a unique authored location in each expansion. A header produced
+by template substitution or deindentation is excluded from these
+first-line trials.
+
 ## Edit several definitions together
 
 Choose the outermost caller file or package as the root. The editor checks every proposed replacement together, so you can change a helper's parameters and update its callers in the same plan. If another package consumes the helper, check that package as a root too.

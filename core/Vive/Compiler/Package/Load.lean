@@ -73,7 +73,7 @@ private structure PhysicalSources where
 
 private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.HashMap String String))
     (root : System.FilePath) (choices : Source.Implementations) (dependencies : Surface.Frame.Callables)
-    (prepared : Surface.Package.Prepared) : IO PhysicalSources := do
+    (prepared : Surface.Package.Prepared) (retainReaderTypes : Bool) : IO PhysicalSources := do
   let dir := root.toString ++ "/"
   let mut modules := #[]
   let mut paths := prepared.paths ++ (r.providers.flatMap (fun (a,b) => [dir++a,dir++b])).toArray
@@ -105,7 +105,7 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
   let captured ← Source.captureRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices prepared.frames
   let templates := Std.HashMap.ofList (← IO.ofExcept (unionBy (r.templateImports.getD []) Prod.fst))
   let files ← IO.ofExcept (captured.bindFrameImports none dependencies symbol
-    (fun path => (logical[path]?).elim {} (·.2.typeNames)) codes templates)
+    (fun path => (logical[path]?).elim {} (·.2.typeNames)) codes templates retainReaderTypes)
   for (_,p) in prepared.frames do
     for d in p.unit.declarations do shapes ← IO.ofExcept (Source.FrameInterface.importShape shapes d)
   let mut associated := files.publicCalls.associated
@@ -214,7 +214,7 @@ structure LoadedSources where
   prepared : Surface.Package.Prepared
   editor : Bool
 
-def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.HashMap String String)) :
+def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.HashMap String String)) (retainReaderTypes := false) :
     IO LoadedSources := do
   let root ← IO.FS.realPath r.directory
   let dir := root.toString ++ "/"
@@ -230,7 +230,7 @@ def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.Ha
         pure (some (Surface.Provider.Catalog.ofInterface (← IO.ofExcept (declarations deps))))
       else pure none
       IO.ofExcept (Surface.Package.prepare inputs provider overlay.isSome dependencies)
-  let files ← loadPhysical r deps overlay root choices dependencies prepared
+  let files ← loadPhysical r deps overlay root choices dependencies prepared retainReaderTypes
   let localAliases := files.files.preparedFrames.fold (init := #[]) fun out _ f =>
     out ++ f.localNames.aliases
   let prepared := {prepared with

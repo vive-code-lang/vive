@@ -243,6 +243,8 @@ structure Files where
   surfaceCaptures : Std.HashMap String Surface.ModuleCapture := {}
   lexicalTexts : Std.HashMap String String := {}
   preparedFrames : Std.HashMap String FrameSource := {}
+  /-- Retain the original nominal resolver only for source replacement trials. -/
+  readerTypes? : Option (String → Surface.Frame.TypeNames) := none
   frameImports : Std.HashMap String FrameInterface := {}
   publicCalls : Surface.Frame.Callables := {}
 
@@ -639,7 +641,7 @@ def Files.headerTypes (files : Files) (scope : NominalScope) (seed : Surface.Fra
 def Files.bindFrameImports (files : Files) (focus : Option String := none)
     (seed : Surface.Frame.Callables := {}) (symbol : String → String → String := fun _ n => n)
     (types : String → Surface.Frame.TypeNames := fun _ => {}) (codes : Surface.Frame.Codes := {})
-    (templates : Surface.Frame.DeclarationFamilies := {}) :
+    (templates : Surface.Frame.DeclarationFamilies := {}) (retainReaderTypes := false) :
     Except String Files := do
   let files ← files.bindFileNames
   let includeValues := files.texts.length > 1 || !seed.own.isEmpty
@@ -701,7 +703,8 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     let env := if shapes.isEmpty || deps.isEmpty then env else
       {env with shapes := {env.shapes with indirect := some (shapes.lookup? paths), selectedNames}}
     imported := imported.insert file env
-  return {files with frameImports := imported, preparedFrames, publicCalls}
+  let readerTypes? := if retainReaderTypes then some nominalTypes else none
+  return {files with frameImports := imported, preparedFrames, publicCalls, readerTypes?}
 
 def captureRoots (paths : List System.FilePath) (supplied : Texts) (choices : Implementations)
     (frames : Std.HashMap String Surface.Frame.Pending := {}) : IO Files := do
