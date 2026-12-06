@@ -232,8 +232,9 @@ loop resumes and writes only the values before the failing addition.
 proves that each omitted predicate holds inside the fitted ranges.
 
 The [packed map emitter](../Vive/Core/Native/PackedLanes.lean) writes
-64-bit results in ascending address order. The C compiler can combine
-adjacent lane stores at its preferred width.
+64-bit results in ascending address order when every packed group completes
+directly. The C compiler combines adjacent stores at its preferred width.
+Groups with a replay branch use a single aggregate copy for each result.
 
 For a map that writes directly to fields of one width, the
 [emitter](../Vive/Core/Native/LoopLanes.lean) works back from

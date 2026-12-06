@@ -284,8 +284,9 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
     lines := lines.push s!"      {outType} output = {convert (inWidth plan arg width result) outType};"
     lines := lines ++ byteOrder dst "output"
     -- An aggregate store wider than a SIMD register can lower to reversed
-    -- blocks. Express its lanes in address order and let the driver combine them.
-    if dst.layout.bytes == 8 then
+    -- blocks. Give the driver ascending lanes for direct maps. In a replay
+    -- branch the aggregate keeps its packed result live up to the store.
+    if dst.layout.bytes == 8 && !mayReplay then
       lines := lines ++ #["      for (unsigned j = 0; j < VV_IEEE_LANES; ++j) {",
         "        const uint64_t value = output[j];",
         s!"        (memcpy)({address dst} + j * sizeof value, &value, sizeof value);", "      }"]
