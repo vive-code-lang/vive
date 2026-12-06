@@ -35,9 +35,10 @@ def scalarExpression (p : CheckedProc) : Bool :=
   p.code.size ≤ ({} : Loops.Prices).call + 1 &&
   !p.decl.cold && p.decl.nativeLeaf.isNone &&
   p.decl.args.countP (!·.live) == 1 && p.decl.slots.all (·.ty.isScalar) &&
-  straightLine p false fun
-    | .set d _ | .bin _ d .. | .select _ d .. | .countZeros _ d _ =>
-      !p.decl.args[d]?.any (·.live)
+  straightLine p false fun op => match op with
+    | .set d _ | .bin _ d .. | .select _ d .. | .countZeros _ d _
+    | .scalar d (.integer ..) | .scalar d (.copy _) =>
+      !op.mayFail && !p.decl.args[d]?.any (·.live)
     | _ => false
 
 /-- Estimate the extra work in an inlined body. Local word copies, lengths
