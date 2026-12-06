@@ -142,7 +142,7 @@ def lowerAccesses (q : CheckedProc) (inputs : InputPlan) (effects : EffectPlan) 
 def rewriteThrough (q : CheckedProc) (inputs : InputPlan) (effects : EffectPlan)
     (o : Options) (stage := RewriteStage.accesses) : Result CheckedProc := do
   if stage == .input then return q
-  let q := if o.borrows then Borrows.lower q inputs else q
+  let q := if o.borrows then Borrows.lower q inputs (fun name => (effects.summary name).readOnly) else q
   if stage == .borrows then return q
   let q := if o.constants then constants q inputs else q
   if stage == .constants then return q

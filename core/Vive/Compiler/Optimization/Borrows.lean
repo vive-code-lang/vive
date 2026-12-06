@@ -76,14 +76,14 @@ private theorem observedStorage (known : Holds facts s) (rep : Core.Borrows.obse
 
 private def projected (facts : Point) : Op → Op
   | .borrow d i path =>
-    let loc := Loans.resolve facts.loans.get i path
+    let loc := Loans.resolve facts.loans.get i path (followValue := true)
     .borrow d loc.base loc.path
   | .scalar d (.project i path) => projectValue facts d (Loans.resolve facts.loans.get i path)
   | .scalar d (.copy i) => projectValue facts d ⟨i,{}⟩
   | op => (Core.Borrows.observeStorage (whole facts) op).getD op
 
 private theorem projected_raw (known : Holds facts s) : runOp policy s mem (projected facts op) = runOp policy s mem op := by
-  have at_ (i path) := Loans.resolved (i := i) (path := path) known.places
+  have at_ (i path followValue) := Loans.resolved (i := i) (path := path) known.places followValue
   unfold Loans.value at at_
   unfold projected
   split

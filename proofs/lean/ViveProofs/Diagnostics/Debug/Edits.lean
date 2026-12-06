@@ -22,7 +22,8 @@ private theorem next {xs : List α} {edit : α → State → Id (ForInStep State
     (ready : SourcePC code initial.snd) (rule : ∀ x s, SourcePC s.snd (edit x s).run.value.snd) :
     SourcePC code (forIn xs initial edit).run.snd := ready.trans (.loop MProd.snd rule)
 
-theorem borrowed (q : CheckedProc) (inputs : InputPlan) : SourcePC q.code (Borrows.lower q inputs).code := by
+theorem borrowed (q : CheckedProc) (inputs : InputPlan) (reads : String → Bool) :
+    SourcePC q.code (Borrows.lower q inputs reads).code := by
   unfold Borrows.lower
   dsimp only [Id.run,bind,pure,Id.instMonad]
   split <;> try exact .refl _
@@ -90,7 +91,7 @@ theorem accesses (ran : simplifyAccesses q inputs eff = .ok out) : SourcePC q.co
   · exact pruned ran
 
 theorem rewrite (ran : rewriteThrough q inputs eff opts stage = .ok out) : SourcePC q.code out.code := by
-  let b := if opts.borrows then Borrows.lower q inputs else q
+  let b := if opts.borrows then Borrows.lower q inputs (fun name => (eff.summary name).readOnly) else q
   have hb : SourcePC q.code b.code := by unfold b; split <;> first | exact borrowed .. | exact .refl _
   let c := if opts.constants then constants b inputs else b
   have hc : SourcePC q.code c.code := by unfold c; split <;> first | exact hb.trans (propagated ..) | exact hb

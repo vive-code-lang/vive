@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+struct Point2D x y:word
+struct Cursor2D position:Point2D
+
+fn measure(p:&Point2D, offset:word) -> value:word = p.x +% p.y +% offset
+fn shared(cursor(position):&Cursor2D) -> score:word = measure(position, 7)?
+
+fn advance(edit cursor:Cursor2D) -> offset:word
+  cursor.position.x +%= 1
+  return cursor.position.x
+
+fn mutable(edit cursor:Cursor2D) -> score:word
+  saved := &cursor
+  return measure(saved.position, advance(edit cursor)?)?
+
+fn first(p:&Point2D) -> x:&word@p = &p.x
+fn escaped(cursor:&Cursor2D) -> value:word
+  field := first(cursor.position)?
+  dup value field
+
+extern c noescape equal(fp:word, left right:ref<Point2D>) -> matched:word = *fp(const void*, const void*) value
+fn observed(cursor:&Cursor2D, fp:word) -> same:word
+  return equal(fp, cursor.position, &cursor.position)?

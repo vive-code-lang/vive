@@ -12,8 +12,21 @@ open Vive.Core
   return worker.proc.code.toList.zipIdx.filterMap fun (ins,pc) =>
     (Optimizer.Access.atInstr ins).map fun _ => worker.inBounds pc
 
+private def projections (path : System.FilePath) : IO Unit := do
+  let source ← Vive.Compiler.load path
+  for (name,shared) in [("shared",true),("mutable",false),("escaped",false),("observed",false)] do
+    let graph ← IO.ofExcept (lowerKeys source name)
+    let q ← IO.ofExcept (graph.procedure name)
+    let kept := Optimizer.retainedInputs graph
+    let p ← IO.ofExcept (Optimizer.rewriteThrough q kept (EffectPlan.build graph kept {}) {} .borrows)
+    let redirected := q.code.toList.zip p.code.toList |>.any fun
+      | (.step (.borrow _ _ ⟨false,_⟩) .., .step (.borrow _ _ ⟨true,_⟩) ..) => true
+      | _ => false
+    unless redirected == shared do throw (IO.userError s!"unexpected snapshot loan in {name}")
+
 def main (args : List String) : IO Unit := do
   let [path] := args | throw (IO.userError "expected a Core fixture")
+  projections ((System.FilePath.mk path).withFileName "snapshots.vive")
   let source ← Vive.Compiler.load path
   for (name,wanted) in [("kept",[true]), ("retained",[true]), ("changed",[false]), ("joined",[false,false]),
                         ("widths",[false,true,true,false]), ("owner_reads",[false,true]), ("record_margin",[false,true]),

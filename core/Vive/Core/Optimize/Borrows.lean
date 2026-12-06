@@ -142,13 +142,70 @@ private def liveAddresses (p : CheckedProc) (body : Array Instr) (refs : Array B
         todo := parent :: todo
   return live
 
-def lower (p : CheckedProc) (kept : InputPlan) : CheckedProc := Id.run do
+/-- No reference can leave the call, and no effect can distinguish the
+    address of a copied value from that of its immutable source. -/
+private def observesOnly (p : CheckedProc) (slots : Array Slot) (readOnly : String → Bool)
+    (op : Op) : Bool := Id.run do
+  let .call name _ args [] := op | return false
+  let some formals := p.graph.calls[name]? | return false
+  for i in args, f in formals do
+    unless f.sharedReference || slots[i]!.ty.isScalar do return false
+  return readOnly name
+
+/-- Identify private snapshots whose address only reaches read-only calls.
+    Incoming shared references are immutable throughout the procedure. -/
+private def sharedSnapshots (p : CheckedProc) (slots : Array Slot)
+    (readOnly : String → Bool) : Std.HashMap Nat Location := Id.run do
+  unless p.decl.args.any Slot.sharedReferenceInput do return {}
+  let n := p.decl.args.length
+  let localSlot := fun i => i ≥ n && slots[i]!.placeHome.isNone
+  let mut loans := #[]
+  for ins in p.code do
+    if let .step (.borrow dst src path) .. := ins then
+      if !path.indirect && localSlot dst && localSlot src && !slots[src]!.ty.isLoan then
+        loans := loans.push (src, dst)
+  if loans.isEmpty then return {}
+  let mut uses := Array.replicate slots.size 0
+  let mut sources : Std.HashMap Nat Location := {}
+  for s in slots do
+    if let some (parent,_) := s.placeHome then uses := uses.modify parent (· + 1)
+  for ins in p.code do
+    let .step op .. := ins | continue
+    if let .scalar dst (.project src path) := op then
+      if path.indirect && src < n && slots[src]!.sharedReferenceInput then
+        sources := sources.insert dst ⟨src,path⟩
+    if op matches .endLoans .. then continue
+    if let .drop i := op then
+      if slots[i]!.ty.isLoan then continue
+    let observer := observesOnly p slots readOnly op
+    uses := op.foldOperands uses
+      (fun counts role i =>
+        if observer && role == .actual && slots[i]!.ty.isLoan then counts
+        else counts.modify i (· + 1))
+      (fun counts arg => match arg with | .reg i => counts.modify i (· + 1) | .lit .. => counts)
+  let mut found := {}
+  for (src,dst) in loans do
+    -- The only two uses of the snapshot are its definition and this borrow.
+    -- The only use of the reference outside an observer or a loan end is its definition.
+    if uses[src]! == 2 && uses[dst]! == 1 then
+      if let some origin := sources[src]? then found := found.insert src origin
+  return found
+
+def lower (p : CheckedProc) (kept : InputPlan) (readOnly : String → Bool) : CheckedProc := Id.run do
   let some states := origins p kept | return p
   let slots := p.decl.slots.toArray
+  let snapshots := sharedSnapshots p slots readOnly
   let mut code := p.code
   let mut changed := false
   for h : pc in [:p.code.size] do
     let .step op yes no := p.code[pc] | continue
+    -- Retain the checked read at its original site. Once no address
+    -- escapes, native dead-store elimination can remove the copy.
+    if let .borrow dst src path := op then
+      if let some loc := snapshots[src]? then
+        code := code.set! pc (.step (.borrow dst loc.base (loc.path.extend path.fieldsRev)) yes no)
+        changed := true
+        continue
     let some replacement := states[pc]!.bind (observation slots · op) | continue
     code := code.set! pc (.step replacement yes no)
     changed := true

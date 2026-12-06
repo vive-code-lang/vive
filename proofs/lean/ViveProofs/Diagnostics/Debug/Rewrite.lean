@@ -22,7 +22,7 @@ theorem Preserves.propagated (q : CheckedProc) (inputs : InputPlan) : Preserves 
   | none => exact .self
   | some p => exact ⟨p.materialize_decl inputs,p.materialize_graph inputs⟩
 
-theorem Preserves.borrowed (q : CheckedProc) (inputs : InputPlan) : Preserves q (Borrows.lower q inputs) := by
+theorem Preserves.borrowed (q : CheckedProc) (inputs : InputPlan) : Preserves q (Borrows.lower q inputs reads) := by
   unfold Borrows.lower
   dsimp only [Id.run,bind,pure,Id.instMonad]
   repeat' first | exact .self | exact .built _ _ _ | split
@@ -53,7 +53,7 @@ theorem Preserves.accesses (ran : simplifyAccesses q inputs eff = .ok out) : Pre
   · exact .pruned ran
 
 theorem Preserves.rewrite (ran : rewriteThrough q inputs eff opts stage = .ok out) : Preserves q out := by
-  let b := if opts.borrows then Borrows.lower q inputs else q
+  let b := if opts.borrows then Borrows.lower q inputs (fun name => (eff.summary name).readOnly) else q
   have hb : Preserves q b := by unfold b; split <;> first | exact .borrowed _ _ | exact .self
   let c := if opts.constants then constants b inputs else b
   have hc : Preserves q c := by unfold c; split <;> first | exact hb.trans (.propagated _ _) | exact hb
@@ -74,7 +74,7 @@ theorem propagated (q : CheckedProc) (inputs : InputPlan) :
     (constants q inputs).decl = q.decl := (Preserves.propagated q inputs).decl
 
 theorem borrowed (q : CheckedProc) (inputs : InputPlan) :
-    (Borrows.lower q inputs).decl = q.decl := (Preserves.borrowed q inputs).decl
+    (Borrows.lower q inputs reads).decl = q.decl := (Preserves.borrowed q inputs).decl
 
 theorem lowered (q : CheckedProc) (inputs : InputPlan) (eff : EffectPlan) :
     (lowerAccesses q inputs eff).decl = q.decl := (Preserves.lowered q inputs eff).decl
