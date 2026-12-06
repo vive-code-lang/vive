@@ -2,6 +2,22 @@
 
 Use this suite when changing how the compiler reads a procedure, passes values to a callee or handles a refusal. From the repository root, run `./dev check source` with the [Core toolchain](../../../README.md#try-it), C and C++ compilers, an archiver and Rust. The [suite runner](../../run.py) builds the required tools together, runs the clients and reports their individual exit codes. `make test-core-source-forms` selects the same group.
 
+## Guard one statement
+
+An inline `then` runs one statement in the ordinary branch scope. In this
+example the test precedes both the indexed write and its bounds check.
+
+```text
+places: word
+fn store(edit dst:mutbytes, index value enabled)
+  if enabled then dst[index] = value
+```
+
+An `else` block can follow on the next line. The expression
+`if test then a else b` selects a value. An explicit invocation such as
+`if active then invoke load index result else missing` takes its own
+refusal edge.
+
 ## Propagate a refusal or clean up first
 
 A standalone `?` after a fallible instruction continues on success and returns the procedure’s declared error state on refusal. The [work procedure](propagate.vive) uses both forms of the failure edge.

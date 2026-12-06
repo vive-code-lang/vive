@@ -35,6 +35,35 @@ def observe(fn, *inputs):
     return tuple(v.value for v in values)
 
 
+def check_inline_statement(work):
+    source = """places: word
+private fn accept(pos)
+  guard pos != 1
+
+fn caller(edit dst:mutbytes, enabled pos) -> value count status
+  level = 0
+  if enabled then level += 1
+  else if pos then level = 2
+  if enabled then dst[pos] = level
+  if enabled then invoke accept pos else refused
+  if enabled then guard pos < 2 else blocked
+  count = if enabled then 3 else 0
+  return level, count, 1
+  refused:
+  return level, 0, 2
+  blocked:
+  return level, 0, 3
+"""
+    fn = export(work, source, [BYTE, c.c_size_t, WORD, WORD])
+    data = (c.c_uint8 * 3)(4, 5, 6)
+    assert observe(fn, data, 3, 0, 99) == (2, 0, 1)
+    assert list(data) == [4, 5, 6]
+    assert observe(fn, data, 3, 1, 0) == (1, 3, 1)
+    assert observe(fn, data, 3, 1, 1) == (1, 0, 2)
+    assert observe(fn, data, 3, 1, 2) == (1, 0, 3)
+    assert list(data) == [1, 1, 1]
+
+
 def check_fragment_bodies(work):
     (work / "mutate.vive").write_text("""fragment Update(xs, index, item) local {key}
   {key} := index
@@ -839,6 +868,8 @@ fn caller(edit data:mutbytes, Read) -> selected latched seen
 
 
 def main():
+    with tempfile.TemporaryDirectory() as directory:
+        check_inline_statement(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_fragment_bodies(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
