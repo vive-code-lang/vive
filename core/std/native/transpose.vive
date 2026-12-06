@@ -313,6 +313,149 @@ private fn packed_columns(edit dst, src dp sp rows columns size)
           return
   fail
 
+# A result contains one third of the columns. The first step leaves
+# whole blocks, so a short step repeats cells inside the fitted planes.
+fragment PlaneBlocks(parts, item, stripe, masks, block)
+  |> .set .Lcols, {parts}
+  |> .set .Lcell, {item}
+  |> .set .Lbytes, {stripe}
+  |> .set .Lmasks, {masks}
+  instructions
+    .set .Lplanes,.Lcols/3
+    .set .Lspan,.Lbytes/.Lplanes
+    .set .Lstep,.Lspan
+    # For several planes an AVX2 result joins two stripes.
+    .if .Lspan < 16
+    .set .Lstep,2*.Lspan
+    .endif
+    mov %[src], %rax
+    mov %[total], %rcx
+    lea -1(%rcx), %rdx
+    and $(.Lstep-1), %edx
+    inc %edx
+    mov %[dst], %r8
+    lea (%[dp],%[dp],2), %r11
+    1: mov %r8, %r9
+  expand block
+  instructions
+    add %rdx, %r8
+    imul $.Lcols, %rdx, %r10
+    add %r10, %rax
+    sub %rdx, %rcx
+    mov $.Lstep, %edx
+    jne 1b
+    jmp 3f
+    # Compute the source position of each byte in a result stripe.
+    2:
+    .irp part,0,1,2
+    .set .Lmask,0
+    .rept .Lmasks
+    .set .Li,0
+    .rept .Lbytes
+    .set .Lcol, \part*.Lplanes + .Li/.Lspan
+    .set .Lrow, (.Li%.Lspan)/.Lcell
+    .set .Lfrom, (.Lrow*.Lcols + .Lcol)*.Lcell + .Li%.Lcell
+    .if .Lmasks == 3
+    # Each shuffle supplies bytes only from its own input.
+    .if .Lfrom/.Lbytes == .Lmask
+    .byte .Lfrom % .Lbytes
+    .else
+    .byte 128
+    .endif
+    .elseif !.Lmask
+    # Select from the first two vectors, then fill in the third.
+    .byte .Lfrom
+    .elseif .Lfrom >= 2*.Lbytes
+    .byte .Lfrom-.Lbytes
+    .else
+    .byte .Li
+    .endif
+    .set .Li, .Li+1
+    .endr
+    .set .Lmask, .Lmask+1
+    .endr
+    .endr
+    3:
+
+fragment ShufflePlanes
+  instructions
+    .irp i,0,1,2
+    vmovdqu \i*16(%rax), %xmm\i
+    .if .Lplanes > 1
+    vinserti128 $1, 48+\i*16(%rax), %ymm\i, %ymm\i
+    .endif
+    .endr
+    .macro planes_store a,b,c
+    vpshufb %ymm\a, %ymm0, %ymm3
+    vpshufb %ymm\b, %ymm1, %ymm4
+    vpshufb %ymm\c, %ymm2, %ymm5
+    vpor %ymm3, %ymm4, %ymm3
+    vpor %ymm3, %ymm5, %ymm3
+    # For two planes, join the halves of each one. For four,
+    # join the low and high pairs separately.
+    .if .Lplanes == 1
+    vmovdqu %xmm3, (%r9)
+    .elseif .Lplanes == 2
+    vpermq $0xd8, %ymm3, %ymm3
+    vmovdqu %xmm3, (%r9)
+    vextracti128 $1, %ymm3, (%r9,%[dp])
+    .else
+    vextracti128 $1, %ymm3, %xmm4
+    vpunpckldq %xmm4, %xmm3, %xmm5
+    vpunpckhdq %xmm4, %xmm3, %xmm3
+    vmovq %xmm5, (%r9)
+    vpextrq $1, %xmm5, (%r9,%[dp])
+    vmovq %xmm3, (%r9,%[dp],2)
+    vpextrq $1, %xmm3, (%r9,%r11)
+    .endif
+    lea (%r9,%[dp],.Lplanes), %r9
+    .endm
+    planes_store 6,7,8
+    planes_store 9,10,11
+    planes_store 12,13,14
+    .purgem planes_store
+
+fragment PermutePlanes
+  instructions
+    .irp i,0,1,2
+    vmovdqu64 \i*64(%rax), %zmm\i
+    .endr
+    .macro planes_store a,b
+    vmovdqa64 %zmm0, %zmm3
+    vpermt2b %zmm1, %zmm\a, %zmm3
+    vpermt2b %zmm2, %zmm\b, %zmm3
+    vmovdqu %xmm3, (%r9)
+    vextracti32x4 $1, %zmm3, (%r9,%[dp])
+    vextracti32x4 $2, %zmm3, (%r9,%[dp],2)
+    vextracti32x4 $3, %zmm3, (%r9,%r11)
+    lea (%r9,%[dp],4), %r9
+    .endm
+    planes_store 4,5
+    planes_store 6,7
+    planes_store 8,9
+    .purgem planes_store
+
+# AVX2 joins two 16-byte stripes when each register holds several
+# planes. With four planes, VBMI writes full 16-byte runs to each.
+fragment LanePlanes(parts, item)
+  target x86_64 cpu.avx2
+  clobber rax rcx rdx r8 r9 r10 r11 ymm[0..15]
+  instructions
+    .irp i,6,7,8,9,10,11,12,13,14
+    vbroadcasti128 2f+(\i-6)*16(%rip), %ymm\i
+    .endr
+  expand PlaneBlocks(parts, item, 16, 3, ShufflePlanes)
+
+fragment WidePlanes(parts, item)
+  target x86_64 cpu.avx512vbmi
+  clobber rax rcx rdx r8 r9 r10 r11 zmm[0..10]
+  instructions
+    .irp i,4,5,6,7,8,9
+    vmovdqu64 2f+(\i-4)*64(%rip), %zmm\i
+    .endr
+  expand PlaneBlocks(parts, item, 64, 2, PermutePlanes)
+  expand LanePlanes(parts, item)
+
 # Separate alternating cells in two successive vectors.
 fragment SplitPair(first, second, cells, cell)
   |> uzp1 v4.{cells}{cell}, v{first}.{cells}{cell}, v{second}.{cells}{cell}
@@ -337,8 +480,9 @@ fragment StoreField_12(first, second, third, fourth, cells, cell)
 
 # LD3 separates three fields per record. Split each wider field into
 # adjacent planes until every destination lane holds one complete cell.
-family TripleKernel(parts, item, lanes, field, cells, cell)
+family TripleKernel(parts, item, lanes, field, cells, cell, kernel)
   private asm fn planes_{parts}_{item}(edit dst, src dp total columns)
+    expand kernel(parts, item)
     target aarch64 __ARM_NEON __AARCH64EL__
     clobber x[9..14] v[0..6] v[16..28]
     # The first step leaves a multiple of 16 bytes per plane. A short
@@ -371,16 +515,15 @@ family TripleKernel(parts, item, lanes, field, cells, cell)
       b.ne 1b
   end
 
-# Column count, cell width, LD3 lane shape, and final UZP lane shape.
-static for parts item lanes field cells cell in [
-  3 1 16 b 16 b, 3 2 8 h 8 h, 3 4 4 s 4 s,
-  6 1 8 h 16 b, 6 2 4 s 8 h, 12 1 4 s 16 b
+# Column count, cell width, LD3 and UZP lane shapes, and x86 kernel.
+static for parts item lanes field cells cell kernel in [
+  3 1 16 b 16 b LanePlanes, 3 2 8 h 8 h LanePlanes,
+  3 4 4 s 4 s LanePlanes, 6 1 8 h 16 b LanePlanes,
+  6 2 4 s 8 h LanePlanes, 12 1 4 s 16 b WidePlanes
 ]
-  instantiate TripleKernel(parts, item, lanes, field, cells, cell)
+  instantiate TripleKernel(parts, item, lanes, field, cells, cell, kernel)
 
-private fn triple_columns(edit dst, src dp sp rows columns size)
-  total = rows * size
-  guard total >= 16, sp == columns * size
+private fn triple_columns(edit dst, src dp total columns size)
   static for parts item in [3 1, 3 2, 3 4, 6 1, 6 2, 12 1]
     if columns == parts && size == item
       invoke planes_{parts}_{item} .. ?
@@ -388,10 +531,13 @@ private fn triple_columns(edit dst, src dp sp rows columns size)
   fail
 
 private fn complete_matrix(edit dst, src dp sp rows columns size)
-  guard dp >= rows * size
-  guard (rows - 1) * sp + columns * size <= src.len
-  guard (columns - 1) * dp + rows * size <= dst.len
-  if try triple_columns(..) return
+  total = rows * size
+  stride = columns * size
+  guard dp >= total
+  guard (rows - 1) * sp + stride <= src.len
+  guard (columns - 1) * dp + total <= dst.len
+  if columns % 3 == 0 && sp == stride && total >= 16
+    if try triple_columns(..) return
   if columns <= 4 return packed_columns(..)?
   transpose_strips(..)?
 

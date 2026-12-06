@@ -164,12 +164,13 @@ for `count` pixels. The first `count` bytes of the result hold the
 first channel, and so on. The [installed example](../../python/smoke.py)
 combines this operation with a lookup table.
 
-On little-endian AArch64 with NEON, the native operation also separates
-packed records of 3, 6 or 12 columns up to 12 bytes per record. For
-example, twelve byte columns and three four-byte columns use the same
-12-byte input stride. Each output column needs at least 16 bytes for
-vector processing. Short windows and overlapping output columns use
-the checked column traversal.
+The native operation also separates packed records of 3, 6 or 12
+columns up to 12 bytes per record. For example, twelve byte columns
+and three four-byte columns use the same 12-byte input stride. The
+provider uses NEON on little-endian AArch64 and AVX2 on x86-64.
+For twelve columns it uses AVX-512 VBMI when available. Each output
+column needs at least 16 bytes for vector processing. Short windows
+and overlapping output columns use the checked column traversal.
 
 The native provider exposes `transpose_strips` with the same arguments
 for callers that publish intermediate results by strip. It visits blocks
