@@ -6,6 +6,9 @@ Surface decides what an expression means, which declarations it can see and whic
 
 A packed view such as `bytes<u24be>` keeps its layout in the Core
 signature. Surface translates its element indices into byte offsets.
+A named layout such as `packed Packet words:u32le tag:u16be[3]` also
+keeps its name across calls. `p.len` counts bytes, `p.words.len` counts
+complete four-byte words, and `p.tag` reads two bytes at offset 3.
 Core byte instructions and the C ABI still count bytes. The view borrows
 the original storage. Loop analysis and native bindings use the same
 read or edit permission as the underlying byte descriptor.

@@ -2,12 +2,16 @@
 
 | Task | Start here |
 | --- | --- |
+| Read or edit named fields at known byte offsets | [Packed layouts](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place) |
+| Apply one algorithm to several integer widths | [Little-endian cells](#generate-operations-on-little-endian-integers) |
 | Read fields from either end of a packet or retry a parse | [Packet cursors](#parse-a-packet) |
 | Check a stream in chunks | [CRC32](#continue-a-checksum) |
 | Read a bottom-up image, inspect padding or copy rows | [Byte planes](#work-with-strided-rows) |
 | Find a byte, compare keys or decode a field | [Byte and text operations](#search-and-decode-bytes) |
 | Check a shift, round a size or reduce a fraction | [Word arithmetic](#compute-with-words) |
-| Convert stored numbers with a defined rounding rule | [BF16 and integer conversions](#convert-numeric-encodings) |
+| Find the remainder of two multiword integers | [Unsigned limb remainders](#unsigned-limb-remainders) |
+| Sort or classify floating-point encodings | [IEEE comparisons and sorting keys](#compare-floating-point-encodings) |
+| Convert stored numbers with a defined rounding rule | [Numeric conversions](#convert-numeric-encodings) |
 | Match a native caller's rounding mode and exception behavior | [Ambient arithmetic](#use-the-host-floating-point-environment) and [formulas](#choose-a-native-formula) |
 
 ## Generate operations on little-endian integers
@@ -159,6 +163,19 @@ refuses.
 - `word_gcd` computes the greatest common divisor of two unsigned words. `word_fraction` divides numerator and denominator by their GCD and refuses a zero denominator. [Source](rational.vive)
 - `clz dst src` and `ctz dst src` count leading and trailing zeros. Both return 64 for zero. `bits_count_ones` counts set bits across the full 64-bit word. `bits_count_ones32` counts set bits in the low 32 bits and ignores the upper half. `bits_reverse8` and `bits_reverse16` reverse the low octet or halfword. The octet operation has a checked 256-entry table. [Population count](bit_count.vive) · [Reversal](bit_reverse.vive) · [Packed lane operations](packed-words.md)
 
+### Unsigned limb remainders
+
+Select `word_product` for unsigned integers stored in `view<u32>`, least significant
+limb first. `limb_length(words)?` counts the limbs through the highest nonzero
+one. `limb_remainder(edit dst, dividend, divisor)?` uses the result span as
+working storage and zero-extends the remainder through its end. The span must
+hold the smaller of the two significant lengths. A short span or a zero divisor
+refuses before the first store. `limb_remainder_u32(dividend, divisor)?` takes
+a single `u32` divisor and returns the remainder as a `u32`. [Implementation](word_product.vive)
+
+For example, the limbs `[5, 1]` represent 2³² + 5. Dividing by `[3, 1]`
+leaves `[2, 0]` in a two-limb destination. No scratch allocation is needed.
+
 ## Compare floating-point encodings
 
 Use [ieee_order.vive](ieee_order.vive) for comparisons on raw words. `f32_bits_eq`, `f32_bits_lt` and `f32_bits_le` return 0 or 1. Both zeros compare equal. Any NaN makes the predicate false. `f32_bits_min_number` and `f32_bits_max_number` return the numeric operand if exactly one operand is NaN, including a signaling NaN. Two NaNs give the canonical positive quiet NaN. For opposite zeros the minimum is negative and the maximum positive.
@@ -188,19 +205,11 @@ Use [ieee_bits.vive](ieee_bits.vive) to classify encodings with integer operatio
 the original word for every other encoding, including both zeros and both
 infinities. Binary32 classification ignores the upper 32 bits. The matching
 `f64_bits_is_nan` and `f64_bits_canonical` functions use all 64 bits.
-For a floating-point variable `x`, pass `x.bits`.
+For a floating-point variable `x`, pass `x.bits`. Call
+`f32_view_finite(data)?` to reject a byte view containing infinity or NaN
+in any complete little-endian binary32 field. It ignores a trailing partial field.
 
 For native floating-point inputs, `private ambient below f32.region_expr x0 < x1` produces a 0/1 word. An eligible loop can store it directly. A predicate that controls loop geometry, a comparison marked `ordered` or a short-circuit formula keeps the scalar path. The native loop determines exception flags. For example, Clang 18 on x86 can raise `FE_INVALID` for a quiet NaN in a vectorized comparison and leave it clear in a scalar comparison. Use `call_expr` for strict scalar evaluation. [Loop example](../tests/integration/ambient_region/integers.vive)
-
-### Unsigned limb remainders
-
-Select `word_product` for unsigned integers stored in `view<u32>`, least significant
-limb first. `limb_length(words)?` counts the limbs through the highest nonzero
-one. `limb_remainder(edit dst, dividend, divisor)?` uses the result span as
-working storage and zero-extends the remainder through its end. The span must
-hold the smaller of the two significant lengths. A short span or a zero divisor
-refuses before the first store. `limb_remainder_u32(dividend, divisor)?` takes
-a single `u32` divisor and returns the remainder as a `u32`. [Implementation](word_product.vive)
 
 ## Convert numeric encodings
 
