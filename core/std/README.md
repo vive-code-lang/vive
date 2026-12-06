@@ -75,6 +75,21 @@ one. A zero pitch reuses the first window. The output packs all rows
 consecutively. The operation checks the source layout and then each output
 window before translating that row. An empty grid succeeds.
 
+A caller can keep the layout in a record. In this example, `..shape`
+supplies the four layout inputs by name. The call widens the smaller
+unsigned fields to words. It borrows the record and both byte inputs.
+
+```vive
+places: word
+struct Grid width:u8 rows count:u32 pitch
+fn decode src table:bytes shape:&Grid edit dst:mutbytes
+  byte_lookup_rows(src, table, ..shape, edit dst)?
+```
+
+With two three-byte rows and a pitch of five, the call reads indices at
+offsets 0–2 and 5–7. If each table cell is two bytes wide, it writes
+12 contiguous bytes.
+
 Choose one provider for the three operations. The portable provider
 uses checked indexing. The native provider reuses the table across rows
 on AVX-512 (VBMI for byte results, BW for halfwords, F for words) and
