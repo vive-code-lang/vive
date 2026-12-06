@@ -302,8 +302,8 @@ share the worker's flags. Forwarding wrappers and runtime files have no
 worker origin.
 
 To select one procedure for a profiling build, use its source name.
-This also selects implementations and specializations of the same
-declaration in that file. For example, the [packet policy](../core/tests/integration/packages/mixed/policy.vive)
+This selects all units rooted at that declaration, including specializations.
+For example, the [packet policy](../core/tests/integration/packages/mixed/policy.vive)
 implements `packet.valid`.
 
 ```cmake
@@ -316,6 +316,14 @@ foreach(unit IN LISTS VIVE_SOURCES)
   endif()
 endforeach()
 ```
+
+Several exports that share a disposer can live in one C file. To find
+that file regardless of which worker comes first, read `VIVE_EXPORTS`
+and test `if("vive_packet_accept" IN_LIST exports)`. It lists the
+public entry symbols in the unit. This works for forwarding wrappers
+and standalone exports too. A private implementation of the same
+procedure has no such entry. The package report calls this mapping
+`unit_exports`.
 
 Set `profile_flags` and any required link flags in the consuming project.
 For profile-guided optimization, train on representative inputs, then

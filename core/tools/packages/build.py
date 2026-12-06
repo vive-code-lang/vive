@@ -670,7 +670,7 @@ def build(args, packages, store, work, compiler, compiler_id):
             package, origin, procedure = declarations[source]
             return {"package": package, "path": origin.removeprefix(package + "/"), "procedure": procedure}
 
-        units, origins, order = {}, {}, {}
+        units, origins, unit_exports, order = {}, {}, {}, {}
         for name in data.versions:
             filename = unit_filename(name)
             units[filename] = store.get("data-c", name).encode()
@@ -682,10 +682,13 @@ def build(args, packages, store, work, compiler, compiler_id):
             # Place forwarding wrappers near their workers without assigning
             # them the worker's source-specific compilation flags.
             order[filename] = (declarations.get(source, ("", ""))[:2], r["symbol"])
+            if r["host"]:
+                unit_exports[filename] = [name for name in r.get("members", [r["symbol"]])
+                                          if link["units"][name]["host"]]
             if source is not None and (not r["host"] or r["uses"]["bodies"]):
                 origins[filename] = origin_of(r["symbol"])
         stats.update(sources=sorted(inputs), units=sorted(units, key=order.__getitem__), origins=origins,
-                     runtime=[name + ".c" for name in sources])
+                     unit_exports=unit_exports, runtime=[name + ".c" for name in sources])
         if root.split_headers:
             return stats, {**units, **split_headers(entries, codes, store, origin_of, root.identity, data.header())}
         return stats, {**units, "package.h": public_header()}

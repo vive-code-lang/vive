@@ -42,13 +42,15 @@ def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | N
         with tempfile.TemporaryDirectory() as tmp:
             generated = Path(tmp)
             report = vive.export(source, symbols, generated)
-            units = [entry["symbol"] + ".c" for entry in report["exports"]]
+            exports = {entry["symbol"] + ".c": [entry["symbol"]] for entry in report["exports"]}
+            units = list(exports)
             runtime = ["runtime.c"] if any(entry["runtime"] for entry in report["exports"]) else []
             for path in generated.iterdir():
                 publish_if_changed(output / path.name, path.read_bytes())
     else:
         report = vive.export_package(source, output, reuse_from=reuse_from, seed_from=seed_from)
         units, runtime = report["units"], report["runtime"]
+        exports = report["unit_exports"]
         inputs.extend((tools / "packages").glob("*.py"))
     inputs.extend(map(Path, report["sources"]))
 
@@ -68,6 +70,9 @@ def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | N
             cmake += (f'set_source_files_properties("${{CMAKE_CURRENT_LIST_DIR}}/{unit}" PROPERTIES\n'
                       f'  VIVE_PACKAGE {_literal(origin["package"])} VIVE_ORIGIN {_literal(origin["path"])}\n'
                       f'  VIVE_PROCEDURE {_literal(origin["procedure"])})\n')
+    for unit, names in sorted(exports.items()):
+        cmake += (f'set_source_files_properties("${{CMAKE_CURRENT_LIST_DIR}}/{unit}" PROPERTIES\n'
+                  f'  VIVE_EXPORTS {_literal(";".join(names))})\n')
     publish_if_changed(fragment, cmake.encode())
     # Ninja collapses ".." lexically. Keep symlink spellings, but list each
     # build node only once when imports also name it through a relative path.
