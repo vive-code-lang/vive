@@ -33,6 +33,7 @@ private theorem returns {d : Proc} (run : Result Unit) (value : α) :
 theorem emission_eq (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) :
     status (emit c pc input rest) = publish c.scope.decl pc (emission c pc input) := by
   unfold emit emission
+  rw [c.returnLocals_eq]
   cases c.code[pc]! with
   | fault | jump _ => rfl
   | ret ok => exact done ok _ _

@@ -106,6 +106,10 @@ structure Config where
   predecessors : Array Nat
   materialize : Bool
   possible : Nat → Op → Bool
+  returnLocals : {is : List Nat // is = Check.returnLocals scope.decl} := ⟨_,rfl⟩
+
+theorem Config.returnLocals_eq (c : Config) : c.returnLocals = ⟨_,rfl⟩ :=
+  Subtype.ext c.returnLocals.property
 
 def setup (p : Program) (d : Proc) (code : Array Instr) (slots : Array Slot)
     (withoutErr : Std.HashSet String) (plan : CallFrame.Plan) (materialize : Bool) : Config :=
@@ -201,7 +205,7 @@ def emit (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) : Result (
   let d := c.scope.decl
   match c.code[pc]! with
   | .ret ok =>
-    d.atInstruction pc (checkReturn d input.live ok c.scope.program.records)
+    d.atInstruction pc (checkReturn d input.live ok c.scope.program.records c.returnLocals)
     return rest
   | .fault => return rest
   | .jump dst => return (dst,input) :: rest
@@ -211,7 +215,7 @@ def emit (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) : Result (
     if c.possible pc op then
       -- Report an illegal propagated exit at its operation.
       if d.body[pc]!.words.getLast? == some refusalLabel && (c.code[no]? matches some (.ret false)) then
-        d.atInstruction pc ((checkReturn d onNo false c.scope.program.records).mapError fun e =>
+        d.atInstruction pc ((checkReturn d onNo false c.scope.program.records c.returnLocals).mapError fun e =>
           s!"{e} when '?' returns err from procedure '{d.name}'")
       return (no,child c input op onNo) :: work
     return work

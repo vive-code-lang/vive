@@ -508,14 +508,18 @@ def Check.checkReturnOrigin (d : Proc) (s : Live) (ok : Bool) (i : Nat) (arg : S
       else
         throw s!"reference result '{arg.name}' must derive from '{String.intercalate "|" named.roots}'"
 
-def Check.checkReturn (d : Proc) (s : Live) (ok : Bool) (records : List Record := []) : Result Unit := do
+/-- Local positions that must be vacant on either return, in declaration order. -/
+def Check.returnLocals (d : Proc) : List Nat :=
+  d.locals.zipIdx.filterMap fun (slot,j) =>
+    if slot.canForget || slot.byteSource.isSome then none else some j
+
+def Check.checkReturn (d : Proc) (s : Live) (ok : Bool) (records : List Record := [])
+    (locals : {is : List Nat // is = returnLocals d} := ⟨_,rfl⟩) : Result Unit := do
   let mut i := 0
   for arg in d.args do
     requireState d s i (d.liveOnExit ok arg)
     checkReturnOrigin d s ok i arg records
     i := i + 1
-  for localSlot in d.locals do
-    unless localSlot.canForget || localSlot.byteSource.isSome do requireState d s i false
-    i := i + 1
+  for j in locals.val do requireState d s (i+j) false
 
 end Vive.Core

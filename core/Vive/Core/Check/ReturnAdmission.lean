@@ -1,13 +1,14 @@
 import Vive.Core.Requirements.Structural
 import Vive.Core.Check.Effects
 import Vive.Core.Reference.Primitive
+import Vive.Core.Result.Lists
 
 /-! What successful return checking requires of formal arguments and ordinary locals. -/
 
 namespace Vive.Core.Check.ReturnAdmission
 open Reference
 
-/-- Both loops advance one slot for each successful check. -/
+/-- The formal checks advance one slot at a time. -/
 private theorem visit {items : List α} {start stop : Nat} {body : α → Nat → Result (ForInStep Nat)}
     {duty : α → Nat → Prop}
     (checked : ∀ item i next, body item i = .ok next → next = .yield (i + 1) ∧ duty item i)
@@ -49,20 +50,16 @@ private theorem checked_slots (d : Proc) (s : Live) (ok : Bool) (accepted : chec
     obtain ⟨_, required, ran⟩ := Result.bind_ok ran
     obtain ⟨_, origin, ran⟩ := Result.bind_ok ran
     exact ⟨(Except.ok.inj ran).symm, requireState_iff.mp required, origin⟩)
-  have ⟨_, duties⟩ := visit (duty := fun item i => item.canForget = false → item.byteSource.isSome = false → s[i]!.present = some false)
-      (ran := locals) (by
-    intro item i next ran
-    by_cases skip : (item.canForget || item.byteSource.isSome) = true
-    · simp [skip, bind, Except.bind, pure, Except.pure] at ran
-      refine ⟨ran.symm, ?_⟩
-      intro scalar lit
-      simp [scalar,lit] at skip
-    · simp only [if_neg skip] at ran
-      obtain ⟨_, required, ran⟩ := Result.bind_ok ran
-      exact ⟨(Except.ok.inj ran).symm, fun _ _ => requireState_iff.mp required⟩)
   constructor
   · simpa using formals
-  · simpa [nArgs] using duties
+  · intro j slot seen owning named
+    have required : j ∈ returnLocals d := List.mem_filterMap.mpr
+      ⟨(slot,j),List.mem_zipIdx_iff_getElem?.mpr seen,by simp [owning,named]⟩
+    have duties := Result.each (p := fun j => s[base+j]!.present = some false) locals (by
+      intro k prev ack done
+      obtain ⟨_,checked,out⟩ := Result.bind_ok done
+      exact ⟨⟨_,(Except.ok.inj out).symm⟩,requireState_iff.mp checked⟩)
+    simpa [nArgs] using duties j required
 
 /-- At either admitted return, every formal has the occupancy declared for that exit. -/
 theorem formal_present {j : Nat} {arg : Slot} (d : Proc) (s : Live) (ok : Bool)

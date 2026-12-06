@@ -61,6 +61,7 @@ inductive Sent (c : Config) (pc : Nat) (input : Payload) : Instr → List Edge �
 theorem emitted (ok : emit c pc input rest = .ok more) :
     ∃ additions, Sent c pc input c.code[pc]! additions ∧ more = additions ++ rest := by
   unfold emit at ok
+  rw [c.returnLocals_eq] at ok
   split at ok
   · rename_i arm eq
     rw [eq]
