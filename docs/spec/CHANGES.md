@@ -4,6 +4,18 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 454 / contract 467 — reuse admitted numeric domains
+
+For [VC-001](../../surface/spec/SPEC.md#vc-001), the compiler uses
+the integer destination’s domain when it admits a read. If every
+source value fits in the full destination type, the implicit
+conversion always succeeds. Read a smaller integer into a live
+result or a record field without creating a temporary first.
+A restricted destination still checks the value. Calculations
+keep the arithmetic domain of their operands.
+
+Existing callers need no changes.
+
 ## Draft 453 / contract 466 — reuse named operands and specialize shared workers
 
 Under [S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001),
@@ -8202,3 +8214,5 @@ Interface review at `a43d2685b9c4e24053c31a22620676437e3efd47`: Review lexical c
 Interface review at `4703ef764278a9f926c0a7ca06e170afa6c443b8`: Review fragment argument composition, saturation precision and descending interval proofs
 
 Interface review at `a7d8e2495439e4009bdd0ec6e387bb233f7e8632`: Select explicit conversion instances and preserve the modeled module exports
+
+Interface review at `bda0fcc9aef77252d19404fc8708ff00f89798a9`: Review domain inclusion and bit-preserving implicit promotion

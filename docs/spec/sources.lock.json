@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "a7d8e2495439e4009bdd0ec6e387bb233f7e8632",
+  "reviewed_commit": "bda0fcc9aef77252d19404fc8708ff00f89798a9",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18802,5 +18802,5 @@
       "path": "core/Vive/Source/NumericTables.lean"
     }
   ],
-  "review_reason": "Select explicit conversion instances and preserve the modeled module exports"
+  "review_reason": "Review domain inclusion and bit-preserving implicit promotion"
 }
