@@ -84,6 +84,20 @@ checked program. Its `renderedWorker` result is independent of the
   cannot change. Its proof preserves the state of each slot and the
   first error.
 
+### Supply fields and local inputs together
+
+For a [call or constructor](../../core/std/README.md#add-a-module-to-a-program),
+`..shape ..` takes each matching field from `shape` and fills the
+remaining positions with local names. An explicit `count: limit`
+takes priority. Write an ownership transfer with `move`. The
+record must have visible fields. Editing them can change which
+positions come from the caller, so a warm build resolves the call again.
+
+The [package planner](../../core/design/packages.md#compile-a-host-export-with-its-callees)
+prices a scalar helper by its most expensive reachable path. Every
+path must succeed, leave the inputs untouched and fit the budget
+before the planner can import it as a small expression.
+
 Existing callers need no changes.
 
 ## Draft 454 / contract 467 — reuse types, fields and borrowed inputs
@@ -8438,3 +8452,5 @@ Interface review at `9f0190d0fd05fa3c617e0f7db3691ede99432c38`: Review direct si
 Interface review at `167b0e7b4040b3b3e9758b29590f3f38b92ab59a`: Review word occupancy, checked window origins and bit-field packing
 
 Interface review at `25ccd1362ada75a996285676646b311405d8a445`: Review typed declarations, bundled standard imports and verified frame joins
+
+Interface review at `7041b202cb73b6053406de95cc01aeeebeb04331`: Review call and constructor expansion, scalar path prices and flag packing

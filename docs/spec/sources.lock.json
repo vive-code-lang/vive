@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "25ccd1362ada75a996285676646b311405d8a445",
+  "reviewed_commit": "7041b202cb73b6053406de95cc01aeeebeb04331",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18856,5 +18856,5 @@
       "path": "core/Vive/C/Objects/Machine/Initialized.lean"
     }
   ],
-  "review_reason": "Review typed declarations, bundled standard imports and verified frame joins"
+  "review_reason": "Review call and constructor expansion, scalar path prices and flag packing"
 }
