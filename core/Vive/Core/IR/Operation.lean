@@ -132,6 +132,26 @@ inductive DestinationOp (Slot Word : Type) where
   | finish (output pool : Slot)
   deriving Repr, Inhabited, DecidableEq
 
+-- Capture the constructor names and field counts for the equality proof.
+-- Keep the constructor table out of executable startup.
+local syntax "with_operation_constructors " command : command
+set_option compiler.extract_closed false in
+macro_rules
+| `(with_operation_constructors $d:command) => do
+  let `(inductive $name:ident $_params:bracketedBinder* where
+      $[$[$_doc:docComment]? | $ids:ident $[($xs:ident* : $_ty)]*]*
+      deriving $_classes:ident,*) := d
+    | Lean.Macro.throwErrorAt d "expected explicit field binders"
+  let names := ids.zipWith (fun id fields =>
+    (id.getId.toString, fields.foldl (fun n group => n + group.size) 0)) xs
+  `(
+    $d:command
+    namespace $name
+    set_option compiler.extract_closed false in
+    scoped macro "operation_cases%" : term => return Lean.quote $(Lean.quote names)
+    end $name)
+
+with_operation_constructors
 inductive Operation (Slot Word : Type) where
   | destination (op : DestinationOp Slot Word)
   | object (access : ObjectOp Slot Word)
@@ -170,7 +190,7 @@ inductive Operation (Slot Word : Type) where
   | octetLoad (dst view : Slot) (index : Word) (layout : ByteLayout)
   | octetFind (dst view needle : Slot) (reverse : Bool)
   | byteStore (view : Slot) (index value : Word) (layout : ByteLayout)
-  | openWindow : WindowBorrow Slot Word → Operation Slot Word
+  | openWindow (_ : WindowBorrow Slot Word)
   | openSpan (dst source : Slot) (start count : Word)
   | openSlice (dst source : Slot) (start count : Word)
   | equalViews (dst left right : Slot)

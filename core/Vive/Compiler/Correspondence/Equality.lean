@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Lean.Elab.Command
 import Vive.Core.IR.Operation
 import Vive.Core.IR.WordEquality
 import Vive.Core.Typing.Objects
@@ -39,32 +38,41 @@ private def fromKey {Tag : Type} [DecidableEq Tag] {s : Tag → Schema}
     ⟨fun h => (encode x).property.symm.trans ((congrArg build h).trans (encode y).property),
       fun h => congrArg (fun op => (encode op).val) h⟩ (keyEq _ _)
 
-open Lean Elab Command Parser.Term in
-run_cmd do
+local syntax "derive_operation_eq" : command
+
+open Lean in
+open scoped Operation in
+set_option compiler.extract_closed false in
+macro_rules
+| `(derive_operation_eq) => do
   let mut tags := #[]
-  let mut schemas := #[]
-  let mut keys := #[]
-  for ctor in (← getConstInfoInduct ``Operation).ctors do
-    let id := mkIdent (.mkSimple ctor.getString!)
-    tags := tags.push (← `(Parser.Command.ctor| | $id:ident))
-    let arity := (← getConstInfoCtor ctor).numFields
+  let mut decoders := #[]
+  let mut values := #[]
+  let mut tuples := #[]
+  for (name,arity) in operation_cases% do
+    let id := mkIdent (.mkSimple name)
     let fields := (Array.range arity).map fun i => mkIdent (.mkSimple s!"a{i}")
     let tuple ← match fields.toList.reverse with
       | [] => `(())
       | last :: rest => rest.foldlM (fun acc x => `(($x:ident,$acc:term))) (← `($last:ident))
     let cons ← `(.$id:ident $fields:ident*)
     let decode ← if fields.isEmpty then `(fun (_ : Unit) => $cons) else `(fun | $tuple => $cons)
-    schemas := schemas.push (← `(matchAltExpr| | .$id => schema $decode))
-    keys := keys.push (← `(matchAltExpr| | $cons => ⟨⟨.$id, $tuple⟩, rfl⟩))
+    tags := tags.push id
+    decoders := decoders.push decode
+    values := values.push cons
+    tuples := tuples.push tuple
   let tag := mkIdent `OpTag
-  elabCommand (← `(
+  `(
     private inductive $tag:ident where
-      $[$tags:ctor]*
+      $[| $tags:ident]*
       deriving DecidableEq
-    private def ofTag (c : $tag) : Schema := match c with $[$schemas:matchAlt]*
+    private def ofTag (c : $tag) : Schema :=
+      match c with $[| .$tags:ident => schema $decoders:term]*
     private def encode (x : Op) : {k : Key ofTag // build k = x} :=
-      match x with $[$keys:matchAlt]*
-    instance : DecidableEq Op := fromKey encode))
+      match x with $[| $values:term => ⟨⟨.$tags:ident, $tuples:term⟩, rfl⟩]*
+    instance : DecidableEq Op := fromKey encode)
+
+derive_operation_eq
 
 deriving instance DecidableEq for IR.Instruction
 deriving instance DecidableEq for ByteLiteral, ByteSource, IR.Grants, IR.CapabilityFrame
