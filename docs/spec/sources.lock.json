@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9d66ca5f44ae22b790443e3cd8bca5204fe28e50",
+  "reviewed_commit": "6de3fc22840c2880806df324686ce218f7348d8e",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18779,7 +18779,22 @@
     },
     {
       "path": "core/Vive/Surface/Frame/Logical/Updates.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/SlotRestore.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/SlotRestore/Projection.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/SlotRestoreProof.lean"
+    },
+    {
+      "path": "core/std/byte_translate.vive"
+    },
+    {
+      "path": "core/std/native/byte_translate.vive"
     }
   ],
-  "review_reason": "Review native call isolation and use of standard package imports in the interop tests."
+  "review_reason": "Reviewed loan modes, literal endpoints, counted views, family imports, slot restoration and native provider contracts."
 }

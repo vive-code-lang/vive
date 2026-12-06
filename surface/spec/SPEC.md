@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.451 / contract 464.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `9d66ca5f44ae22b790443e3cd8bca5204fe28e50`.
+> **Paired edition 0.1-draft.452 / contract 465.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `6de3fc22840c2880806df324686ce218f7348d8e`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1229,8 +1229,8 @@ template-declaration = logical-declaration | "private", "ambient", ambient-name,
 (* Each name takes the next integer starting from zero unless the author
    writes Name=value as one physical operand. A column schema introduces
    one name and its attributes per row. "end" occupies its own line. *)
-code-declaration = "codes", code-name, [ "c", [ code-name ] ], [ "lookup", code-name, [ "by", code-name ] ], NEWLINE,
-                   ( code-rows | code-attributes ), "end", NEWLINE ;
+code-declaration = "codes", code-name, [ "c", [ code-name ] ], [ "lookup", code-name, [ "by", code-name ] ],
+                   ( "=", code-member, { code-member }, NEWLINE | NEWLINE, ( code-rows | code-attributes ), "end", NEWLINE ) ;
 static-code-declaration = "static", "codes", code-name, [ "c", [ code-name ] ],
                           [ "lookup", code-name, [ "by", code-name ] ], NEWLINE,
                           INDENT, "columns", code-column, { code-column }, NEWLINE,
@@ -1396,7 +1396,7 @@ frame-directive = frame-word, frame-arguments, ( ";" | "{", { frame-word, frame-
                 | "codes", frame-arguments, "{", { ( frame-word | "(", code-name, { code-name }, ")" ), frame-arguments, ";" }, "}" ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
 frame-argument = [ "edit" | "move" | "take" | "&" ], frame-word | logical-value | ".." | "group", frame-arguments
-               | [ "edit" ], frame-word, "[", ( ".." | logical-value, ",", logical-value ), "]"
+               | [ "edit" ], frame-word, "[", frame-window, "]"
                | [ "edit" ], frame-word, "[", logical-value, "]", { ".", CORE-NAME } ;
 (* The three physical operands src, =>, dst form a single actual.
    The success edge writes the staged word to dst. *)
@@ -1407,7 +1407,7 @@ frame-word = frame-part, { frame-part } ;
 frame-part = CORE-NAME | family-name | INT | BYTE-STRING | FLOAT | ":" | "." | "?" | "=" | "@" | "%" | "|" | "-"
            | "->" | "+" | "*" | "/" | "<<" | ">>" | ".." | "&"
            | frame-type-arguments
-           | "[", frame-word, { ",", frame-word }, "]" ;
+           | "[", frame-word, { ",", frame-word }, "]" | "[", frame-window, "]" ;
 frame-type-arguments = "<", frame-word, { ",", frame-word }, ">" ;
 frame-block = "{", { frame-statement }, "}" ;
 frame-statement = logical-statement | frame-local | frame-exit | frame-conditional | frame-guard | "while", logical-value, frame-block
@@ -1431,7 +1431,8 @@ logical-signature = ( "(", [ logical-input, { ",", logical-input } ], ")"
 grouped-signature = "(", named-input, { ",", named-input }, ")",
                     [ "->", logical-group, { ",", logical-group } ],
                     [ "!", logical-error, { [ "," ], logical-error } ] ;
-logical-input = logical-group | [ "edit" | "take" | "val" ], "..", CORE-NAME, ":", frame-word ;
+logical-input = logical-group | [ "edit" | "take" | "val" ], opened-input, ":", frame-word ;
+opened-input = "..", CORE-NAME | CORE-NAME, "(", CORE-NAME, { CORE-NAME }, ")" ;
 named-input = logical-input | "..", CORE-NAME ;
 logical-error = CORE-NAME, [ ":", frame-word ] ;
 logical-frame-states = "(", frame-states, ")", [ "->", frame-states ], [ "!", frame-states ] ;
@@ -1454,7 +1455,8 @@ logical-operand = ( CORE-NAME | family-name | relative-code | INT | FLOAT | BYTE
 logical-update = frame-place, numeric-op, "=", logical-value ;
 member-writes = "set", frame-place, "(", member-write, { ",", member-write }, ")" ;
 member-write = CORE-NAME, [ ":", logical-value ] ;
-frame-place = ( CORE-NAME | family-name ), { ".", CORE-NAME | "[", ( ".." | logical-value, [ ",", logical-value ] ), "]" } ;
+frame-window = "..", [ logical-value ] | logical-value, ",", logical-value ;
+frame-place = ( CORE-NAME | family-name ), { ".", CORE-NAME | "[", ( frame-window | logical-value ), "]" } ;
 logical-values = logical-value, { ",", logical-value } ;
 logical-result = logical-value | "..", field-literal ;
 logical-results = logical-result, { ",", logical-result } ;
@@ -1462,7 +1464,7 @@ logical-membership-set = code-set | BYTE-STRING | "[", [ code-number, { ",", cod
 logical-value = frame-prefix, { binary-op, frame-prefix | "in", ( logical-membership-set | logical-bound, "..", logical-bound ) } ;
 logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
 frame-prefix = { prefix-op }, frame-primary,
-               { [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", ( ".." | logical-value, [ ",", logical-value ] ), "]" | "?" } ;
+               { [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", ( frame-window | logical-value ), "]" | "?" } ;
 frame-value-arguments = frame-value-argument, { ",", frame-value-argument } ;
 (* Named operands immediately follow a range in declaration order. *)
 frame-value-argument = [ CORE-NAME, ":" ], logical-value | argument-range

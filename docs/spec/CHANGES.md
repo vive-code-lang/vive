@@ -4,6 +4,44 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 452 / contract 465 — share declarations and borrow selected fields
+
+Under [S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001),
+`row(width pitch):&Shape` brings just those fields into scope. A
+forwarded place supplies a shared reference when the callee requires
+one. The loan starts at that argument. A later operand can no longer
+edit the same place. To keep the earlier value, make a copy before
+the call and pass it explicitly.
+
+Under [VC-005](../../surface/spec/SPEC.md#vc-005), `data[..count]`
+borrows the first `count` elements. The count is evaluated once.
+Under [VC-004](../../core/spec/SPEC.md#vc-004), the
+[standard acquisition fragment](../../core/std/README.md) can create
+an empty store for each field of a record. If a later acquisition
+refuses, cleanup proceeds in reverse order. A checked take and
+restore can skip writes to fields still present in the cell.
+[Compare the generated code](../../core/tools/optimizer.md)
+with `--without slot-restore`.
+
+[Named codes](../../core/design/packages.md#attach-attributes-to-named-codes)
+can fit on one line. An explicitly named `static codes` provider
+can supply rows for declarations across acyclic imports. The C
+header can use the same rows for enumerators, names and values.
+Under [VC-001](../../surface/spec/SPEC.md#vc-001), floating types
+now name infinity and a quiet NaN. Use `T.from_bits` to request
+a specific payload.
+
+[Native instructions](../../core/tools/native.md) preserve literal
+braces in AArch64 vector register lists. Other targets keep their
+existing assembly dialect.
+
+Use [byte translation](../../core/std/README.md#translate-bytes-with-a-lookup-table)
+to apply a lookup table to an immutable byte sequence. The portable and
+native providers retain the prefix written before refusal.
+On little-endian AArch64, the native CRC provider can combine CRC
+and polynomial multiplication for complete 512-byte groups. Both
+native providers require an assembly grant.
+
 ## Draft 451 / contract 464 — write through typed receivers and share table rows
 
 Under [S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001),
@@ -8063,3 +8101,5 @@ Interface review at `e93232cff5b51afe690df0db0ec6e0b4ee1ecee4`: Review receiver 
 Interface review at `45e9bc6a03a7762065a4649923fd76f302830831`: Review shared declarations, nested receiver and member-write origins, bit-preserving packed fields, code-family enumeration, and the fitted loop prefix.
 
 Interface review at `9d66ca5f44ae22b790443e3cd8bca5204fe28e50`: Review native call isolation and use of standard package imports in the interop tests.
+
+Interface review at `6de3fc22840c2880806df324686ce218f7348d8e`: Reviewed loan modes, literal endpoints, counted views, family imports, slot restoration and native provider contracts.
