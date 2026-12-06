@@ -79,6 +79,16 @@ fn decimal_width value -> digits
     remaining /= 10
   until !remaining
 
+fragment AsciiDigits(radix, hex)
+  repeat
+    divmod remaining digit remaining radix ?
+    pos -= 1
+    static if hex
+      dst[pos] = digit + (if digit < 10 then 48 else 87)
+    static if !hex
+      dst[pos] = digit + 48
+  until !remaining
+
 # Write digits from right to left. A failed store can leave the suffix
 # already written by earlier iterations in the destination.
 fn write_decimal dst:mutbytes at value -> end
@@ -88,9 +98,13 @@ fn write_decimal dst:mutbytes at value -> end
     remaining /= 10
   until !remaining
   pos, remaining = stop, value
-  repeat
-    divmod remaining digit remaining 10 ?
-    pos -= 1
-    dst[pos] = digit + 48
-  until !remaining
+  expand AsciiDigits(10, false)
   return stop
+
+# A short suffix keeps the least significant digits written before refusal.
+arithmetic checked
+static for (name, radix, hex) in [(decimal_suffix,10,false),(hex_suffix,16,true)]
+  fn name dst:mutbytes value -> first
+    pos, remaining = dst.len, value
+    expand AsciiDigits(radix, hex)
+    return pos

@@ -1107,6 +1107,8 @@ def codecs(work):
         (native.vive_digest, view + [word, out]),
         (native.vive_unquote, view + [word] + view + [out, out]),
         (native.vive_number, [word, word] + view + [out]),
+        (native.vive_decimal_suffix, view + [word, out]),
+        (native.vive_hex_suffix, view + [word, out]),
         (native.vive_write, view + view + [word, out]),
         (native.vive_read, view + [word, out, out, out]),
         (native.vive_uleb_read, view + [word, out, out]),
@@ -1121,6 +1123,17 @@ def codecs(work):
     for value in (0, -42, -2**63, 2**63-1, 2**64-1):
         assert native.vive_number(value < 0, value, buf, len(buf), size)
         assert buf.raw[:size.value] == str(value).encode()
+
+    for write, radix in ((native.vive_decimal_suffix, "d"), (native.vive_hex_suffix, "x")):
+        for value in (0, 0xabcdef, 2**64 - 1):
+            digits = format(value, radix).encode()
+            dst = ctypes.create_string_buffer(b"." * 24)
+            assert write(dst, 22, value, first)
+            assert first.value == 22 - len(digits)
+            assert dst.raw[:24] == b"." * first.value + digits + b".."
+            short = len(digits) - 1
+            assert not write(dst, short, value, first)
+            assert dst.raw[:short] == digits[1:]
 
     for text in ("", '" \\ /', "".join(map(chr, range(32))), "é𝄞水"):
         payload = text.encode()
