@@ -63,14 +63,14 @@ def projectedBytes? (base : Core.Ty) (name : String) : Option Core.Ty := do
 def byteProjection? (e : Expr) : Read (Option (Expr × Core.Ty)) := do
   let .field base tag := e | return none
   if tag.text == "bytes" then
-    return (← cellFormat? base).map fun _ => (base, .bytes)
+    return (← cellFormat? (windowSource base)).map fun _ => (base, .bytes)
   if let some (owner,field) ← packetMember? e then
     return if field.offset.isNone then some (owner,.packedBytes false field.format) else none
   let calls := (← read).calls
   if let some fmt := calls.namedPacket? tag.text then
     return (← rawPacket? base).map (·,.packedBytes false fmt)
   let some fmt := Core.PackedFormat.scalar? tag.text | return none
-  match ← declaredType? base with
+  match ← declaredType? (windowSource base) with
   | some .bytes | some .mutbytes => return some (base, .packedBytes false fmt)
   | _ => return none
 
@@ -180,6 +180,8 @@ def typeFor : Expr → Read String
     if let some (_,raw) ← packetMember? e then
       if raw.offset.isSome then return (Surface.Frame.PackedLayout.ofFormat raw.format).valueType
     if let some (_, ty) ← byteProjection? e then return ty.spelling
+    if (f.text == "len" || f.text == "stride") && (components base).isNone then
+      if ((← read).calls.storageType? (← typeFor base)).any Core.Ty.isByteView then return "word"
     if (Surface.EncodingPart.ofName? f.text).isSome && (← encodingType? (← typeFor base)).isSome then return "word"
     if let some ty ← hostStorage? e then return ty
     if let some p ← selected? e then return p.ty

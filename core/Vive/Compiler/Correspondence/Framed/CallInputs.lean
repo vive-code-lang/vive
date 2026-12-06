@@ -223,8 +223,18 @@ private def parameter (scope : PlaceScope) (c : Callable) (f : Source.Formal) (a
     let (root,grant,next) ← w.evaluate later saved
     return ← issued root grant next
   let next := if mayWrite arg.term then {saved with slots := {}} else saved
-  if let .unary {text := "edit", ..} e := arg.term then
-    if (← byteProjection? e).isSome then return ← issued (← arg.eval none) {indices := []} next
+  let (e,edit) := match arg.term with
+    | .unary {text := "edit", ..} e => (e,true)
+    | e => (e,false)
+  if let some (owner,_) ← byteProjection? e then
+    -- A projection after a cut computes a local descriptor. Follow
+    -- that value from the completed opening to this argument slot.
+    if owner matches .window .. then
+      let place ← arg.eval none
+      let ready ← checkpoint arg.term.site
+      let operand := NamedInput.mk f.name place (some ⟨place,ready,none,none⟩) first ready none
+      return (operand,next)
+    if edit then return ← issued (← arg.eval none) {indices := []} next
   if let some read_ := arg.sequence? then
     let ty := (← read).calls.storageType? (f.type.getD "")
     if ty.any (fun t => t.isWindow || (t matches .slice _)) then

@@ -1265,6 +1265,12 @@ Use `src:bytes<Packet>` for a reader. `src.len` counts bytes and
 can pass `src.Packet` or `edit dst.Packet` to a typed procedure. A
 single field can be selected directly as `src.Packet.marker`. The
 usual shared and exclusive loans apply to the backing sequence.
+
+The order of a window and a field matters. `src[4,12].words` opens
+12 bytes at byte 4 and interprets them as three words.
+`src.words[4,12]` opens 12 words starting at word 4.
+Both forms can be passed or returned directly. For several successive
+windows, name each intermediate view so `sourceFramed` can follow it.
 [Executable example](../core/tests/integration/source_forms/logical_calls.py)
 
 For a sequence of `u8`, write `data.u32le[at]` to read four bytes at

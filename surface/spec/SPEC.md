@@ -1353,7 +1353,11 @@ and floating packed layouts. A field name must be distinct from
 
 `bytes<Packet>` and `mutbytes<Packet>` have a byte extent, byte
 windows and byte stride 1. The declared layout follows the view
-through calls and returns. Each selection checks only the requested
+through calls and returns. A window uses the units of its immediate
+parent. `src[start,count].words` selects whole words from a byte window.
+`src.words[start,count]` selects a window measured in words. Passing
+a projected window as an argument holds the loan until the call,
+including while later arguments run. Each selection checks only the requested
 field, and access through one field observes earlier writes through
 overlapping fields. Indexed fields also lend their typed views in
 the usual shared or exclusive mode. A declared product member keeps

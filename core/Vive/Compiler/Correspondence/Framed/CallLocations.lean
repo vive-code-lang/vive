@@ -57,7 +57,8 @@ def outstanding (s : Frame.Script) (calls : Array InvocationPlan) : Result (List
         let last := (← site.call s).pc
         loans := ⟨slot,slot,produced.pc,last⟩ :: loans
       let some read := arg.read? | continue
-      let some (.loan,_) := read.access | continue
+      -- A computed view is held from its ready marker through the call.
+      unless (read.access matches some (.loan,_)) || read.first == arg.ready do continue
       let .reg src ← Capture.operand s read.place | throw "missing loan source"
       let .reg dst ← Capture.operand s arg.actual | throw "missing loan destination"
       let first ← Capture.lookup s read.first

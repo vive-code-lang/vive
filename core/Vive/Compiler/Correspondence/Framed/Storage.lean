@@ -139,6 +139,28 @@ private def rawEncoding (site : Site) (value : String) (kind : Core.Ty) (dst : O
   effect site (if kind matches .octet | .integer .. then "int.bits" else "fp.bits") [out,value]
   return out
 
+/-- The window still evaluates its two coordinates in its original units. -/
+def projectWindow (site : Site) (window : Input) (ty : Core.Ty) (dst : Option String) : Read String := do
+  let .window parent .. := window.term | throw "missing projected range"
+  let out ← result dst ty.spelling
+  let root := ((← byteProjection? parent).map Prod.fst).getD parent
+  let some raw := (← read).calls.rawBridge? (some (← typeFor root)) ty
+    | return ← window.eval (some out)
+  let src ← window.eval (some (← temporary raw.spelling))
+  wholeBytes site (.name (site.token src)) ty (some out)
+
+private def extent (site : Site) (window : Input) (ty : Core.Ty) (stride : Bool)
+    (dst : Option String) : Read String := do
+  let result_ ← if stride then result dst else temporary
+  let src ← window.eval (some (← temporary "bytes"))
+  let fmt := ty.packedFormat?
+  let width := toString (fmt.elim 1 (·.layout.bytes))
+  if stride then effect site "set" [result_,width] else effect site "bytes.len" [result_,src]
+  effect window.term.site "drop" [src]
+  if stride then return result_
+  if fmt.isSome then return ← arithmetic (site.token "/") result_ width dst
+  put site dst result_
+
 private def readWindow (site : Site) (window : Input) (fmt : Surface.Frame.PackedLayout)
     (position : Read String) (dst : Option String) : Read String :=
   packedRead site fmt.precision dst fun bits => do
@@ -146,16 +168,19 @@ private def readWindow (site : Site) (window : Input) (fmt : Surface.Frame.Packe
     effect site "bytes.read" [bits,src,← position,fmt.raw] .propagate
     effect window.term.site "drop" [src]
 
-private def readPlace (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)
+private def readField (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)
     (dst : Option String) : Read String := do
-  if let some path ← hostPath? e then return ← hostStep path base.toInput index dst
-  if let some p ← selected? e then return ← selectedRead e.site p base index coordinates dst
   let root := base.element?.getD base.toInput
   if let .field _ key := e then
     if root.term matches .window .. then
       if let some (.index src site (.literal _ offset)) ← fixedLocation? e then
         let some fmt := Surface.Frame.PackedLayout.access? src | throw "unknown packed field"
         return ← readWindow site root fmt (pure (toString offset)) dst
+      if let some (.window ..,ty) ← byteProjection? e then
+        return ← projectWindow e.site root ty dst
+      if key.text == "len" || key.text == "stride" then
+        if let some ty := (← read).calls.storageType? (← typeFor base.term) then
+          if ty.isByteView then return ← extent e.site root ty (key.text == "stride") dst
     if let some part := Surface.EncodingPart.ofName? key.text then
       let inferred ← typeFor base.term
       if (← encodingType? inferred).isSome && (← fixedLocation? e).isNone then
@@ -180,6 +205,12 @@ private def readPlace (e : Expr) (base : Term) (index : Option Input) (coordinat
     if let some fmt := Surface.Frame.PackedLayout.access? typed then
       return ← readWindow e.site root fmt (do byteOffset e.site (← pos.wordInput) width) dst
   load e.site base.term pos.wordInput dst
+
+private def readPlace (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)
+    (dst : Option String) : Read String := do
+  if let some path ← hostPath? e then return ← hostStep path base.toInput index dst
+  if let some p ← selected? e then return ← selectedRead e.site p base index coordinates dst
+  readField e base index coordinates dst
 
 def sequencePlace (e : Expr) (positions : Array Input) : Read (Option SequencePlace) := do
   if let some path := components e then return ← namedSequence path

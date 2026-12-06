@@ -622,13 +622,18 @@ private def byteProjection? (e : Expr) (source : Option String := none) : Compil
     if member.offset.isSome then return none
     return some (root,.packedBytes edit member.format)
   if let some fmt := (← get).calls.namedPacket? field.text then
-    if (← rawPacket? base).isSome then return some (base,.packedBytes edit fmt)
+    if let some raw ← rawPacket? base then return some (raw,.packedBytes edit fmt)
   let wanted := Core.PackedFormat.scalar? field.text
   if field.text != "bytes" && wanted.isNone then return none
   let source ← if source.isSome then pure source else fieldType? (wireSource base)
   let some ty := source.bind (← get).calls.storageType? | return none
   if !ty.isByteView || wanted.isSome == ty.packedFormat?.isSome then return none
   return some (base,.bytesOf edit wanted)
+
+private def byteExtent? (e : Expr) : Compile (Option (Expr × Core.Ty)) := do
+  let .window parent .. := e | return ← byteProjection? e
+  if let some (_,ty) ← byteProjection? parent then return some (e,ty)
+  return ((← fieldType? parent).bind (← get).calls.storageType?).filter Core.Ty.isByteView |>.map (e,·)
 
 private def cellLayout? (source : Expr) : Compile (Option (Token × PackedLayout)) := do
   let format ← match source with
@@ -1540,8 +1545,18 @@ mutual
         if given.isByteView && (given.packedFormat? != ty.packedFormat? || (given.isExclusiveView && !ty.isExclusiveView)) then
           problem (e.site.token "") s!"expected {given.spelling}, found {ty.spelling}"
       let dst ← dest.elim (freshSlot ty.spelling) pure
+      -- The written range keeps its parent's units. Its destination
+      -- can carry the selected layout without a second reborrow.
+      let mut input := base
+      if let .window parent .. := base then
+        let root := ((← byteProjection? parent).map Prod.fst).getD parent
+        let range := if ty.isExclusiveView then Expr.unary (e.site.token "edit") base else base
+        let some raw := (← get).calls.rawBridge? (← fieldType? root) ty
+          | return ← value range (some dst)
+        let tmp ← value range (some (← freshSlot raw.spelling))
+        input := .name (base.site.token tmp)
       let count ← freshWord
-      withPackedView base ty.isExclusiveView fun owner _ => do
+      withPackedView input ty.isExclusiveView fun owner _ => do
         emit e.site ["bytes.len",count,owner]
         let mut src := owner
         if let some raw := (← get).calls.rawBridge? (← placeType owner) ty then
@@ -1662,13 +1677,13 @@ mutual
         emit field.toSite ["drop",src]
         return out
       if field.text == "stride" then
-        if let some (input,ty) ← byteProjection? base then
+        if let some (input,ty) ← byteExtent? base then
           let stride := ty.packedFormat?.elim 1 (·.layout.bytes)
           let out ← resultPlace dest
           withPackedView input false fun _ _ => emit field.toSite ["set",out,toString stride]
           return out
       if field.text == "len" then
-        if let some (input,ty) ← byteProjection? base then
+        if let some (input,ty) ← byteExtent? base then
           let raw ← freshWord
           withPackedView input false fun root _ => emit field.toSite ["bytes.len",raw,root]
           if let some fmt := ty.packedFormat? then
@@ -1984,8 +1999,8 @@ mutual
             some <$> value arg (some (← freshSlot ty))
         else pure none
         let v ← if let some n := temporary then pure n
-        else if (← byteProjection? a).isSome then
-          discard <| callInputPlace? t callee f a.site arg mode
+        else if let some (parent,_) ← byteProjection? a then
+          discard <| callInputPlace? t callee f a.site parent mode
           value a none hint
         else if let some (n,fields) ← callInputPlace? t callee f a.site arg mode then do
           -- Acquire the projected loan before any later argument runs.

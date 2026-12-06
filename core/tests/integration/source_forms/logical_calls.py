@@ -1818,6 +1818,10 @@ fn caller(raw:word) -> small single wide
 def check_packed_window_edit(work):
     source = """places: word
 packed Samples runs:u24be last:u8[8]
+private fn middle(edit data:mutbytes<Samples>, count) -> cells:mutbytes<u24be>@data
+  return edit data[3,count].runs
+private fn advance(edit cells:mutbytes<u24be>, before)
+  cells[0] += cells.bytes.len - before
 private fn step(edit n) -> before
   before = n
   n = n +% 1
@@ -1827,14 +1831,16 @@ fn caller(edit data:mutbytes<Samples>, count) -> accepted visits value
   data[step(edit i)?,count].runs[step(edit i)?] += step(edit i)?
   data[0,count].runs[1] += 1
   data[0,count].last = i
-  return 1, i, data[0,count].runs[1]
+  advance(edit data[3,4].runs, step(edit i)?)?
+  cells := middle(edit data, 4)?
+  return 1, i, cells[0]
 """
     fn = export(work, source, [BYTE, c.c_size_t, WORD])
     data = (c.c_uint8 * 9)()
     assert observe(fn, data, 9, 10) == (0, 1, 0)
     assert observe(fn, data, 9, 5) == (0, 2, 0)
-    assert observe(fn, data, 9, 9) == (1, 3, 3)
-    assert bytes(data) == bytes([0, 0, 0, 0, 0, 3, 0, 0, 3])
+    assert observe(fn, data, 9, 9) == (1, 4, 4)
+    assert bytes(data) == bytes([0, 0, 0, 0, 0, 4, 0, 0, 3])
     check_framed(work)
 
 
