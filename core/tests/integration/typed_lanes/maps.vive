@@ -413,6 +413,12 @@ fn lookup_cells src table:bytes edit dst:mutbytes
   for i, key in src
     dst.u32le[i * 4] = table.u32le[key * 4]
 
+fn lookup_after src table:bytes edit dst:mutbytes first:word
+  i = first
+  for key in src
+    dst.u32le[4 * i +% 4] = table.u32le[key * 4]
+    i = i +% 1
+
 fn lookup_scale src table:bytes edit dst:mutbytes
   for i in 0..src.len
     code = src[i]

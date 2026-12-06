@@ -122,6 +122,8 @@ therefore have a zero high word. The planner checks this once per
 loop. It uses the second bound only while the output fits. The
 [proof](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean) names the
 physical addresses it assumes are representable.
+An address with a reverse stride may wrap on purpose. Reaching a valid
+cell that way cannot justify dropping a checked multiplication.
 
 For four-byte cells in a table smaller than 2 GiB, the direct loop
 can express the byte address as the table end plus a signed 32-bit

@@ -7,12 +7,16 @@ import Vive.Core.Optimize.Loops.Lanes.Frontier
 
 namespace Vive.Core.Loops.Lanes
 
-/-- Try the bounds shared with ordinary lanes first. Only the fitted
-    prefix can assume every field has a representable address. -/
+/-- A reverse transfer clips from its first wrapped address. Only the
+    other spans guarantee that the mathematical address fits. -/
+def Body.fittedSpans (body : Body) : List Span :=
+  body.requiredSpans.filter (!·.descending)
+
+/-- Try the bounds shared with ordinary lanes before using a prefix. -/
 def Body.fittedMap (body : Body) (bounds : Thunk StoredWord.Bounds) : Bool :=
   !body.stores.isEmpty && !body.readsAfterStore &&
     (body.tests.all (·.fitted bounds.get) ||
-      let fitted := body.upperBounds body.requiredSpans
+      let fitted := body.upperBounds body.fittedSpans
       body.tests.all (·.fitted fitted))
 
 /-- A lane plan enters at the source test and resumes it at the first
@@ -296,10 +300,6 @@ def Plan.paired? (plan : Plan p) : Option (PairedMap plan) := do
   plan.sharedMap?
 
 def PairedMap.spans (_ : PairedMap plan) : List Span := plan.spans.map Span.paired
-
-/-- A wrapping stride of minus one cell walks the stream backwards. -/
-def Span.descending (s : Span) : Bool :=
-  s.divisor == 1 && s.scale + s.layout.bytes == UInt64.size
 
 inductive FieldMove where
   | paired

@@ -71,6 +71,11 @@ def map_frames():
     yield Frame("lookup_cells", (keys, cells[:-1]), initial, (), False, selected[:-4] + b"!!!!")
     yield Frame("lookup_cells", (keys, cells), initial[:-1], (), False, selected[:-4] + b"!!!")
 
+    yield Frame("lookup_after", (keys, cells), b"!!!!" + initial, (0,), True, b"!!!!" + selected)
+    # The first product fits and the wrapping addition selects byte zero.
+    # The next product overflows, so only the first cell is written.
+    yield Frame("lookup_after", (keys, cells), initial, (2**62 - 1,), False, selected[:4] + initial[4:])
+
     # The first subtraction rounds back to -2**24. The negative
     # last input of the second row must stop before the missing third.
     for width in (15, 16, 17):
@@ -356,6 +361,10 @@ def pitched_frames():
 
 
 def field_frames():
+    # The first two reverse addresses fit. The third checked product overflows.
+    yield Frame("checked_reverse", (bytes(range(32)),), bytes(32), (31,),
+                False, bytes([31, 30]) + bytes(30))
+
     full = 2**64 - 1
     for name, size, ss, ds in (("take_half", 2, 4, 2), ("put_half", 2, 2, 4),
                                ("copy_half", 2, 4, 4), ("take_word", 4, 8, 4),

@@ -35,6 +35,10 @@ def Span.unitByte (s : Span) : Bool :=
 def Span.contiguous (s : Span) : Bool :=
   s.divisor == 1 && s.scale == s.layout.bytes
 
+/-- A wrapping stride of minus one cell walks the stream backwards. -/
+def Span.descending (s : Span) : Bool :=
+  s.divisor == 1 && s.scale + s.layout.bytes == UInt64.size
+
 def Span.indexAt (s : Span) (origin cursor : Nat) : Nat :=
   origin + s.offset + s.scale * (cursor / s.divisor)
 

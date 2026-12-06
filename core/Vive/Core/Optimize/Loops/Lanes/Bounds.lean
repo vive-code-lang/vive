@@ -249,10 +249,10 @@ private theorem Test.fitted_passes (test : Test) (bound : Bounded values bounds)
       | simpa [Value.eval?,IR.Cmp.eval,
           UInt64.le_iff_toNat_le.mpr (Nat.le_trans h fit)] using got.symm
 
-/-- A lane in the fitted prefix reaches every test. The shared bounds use
-    the same required spans that clip the native iteration count. -/
+/-- Only spans with nonwrapping addresses bound the arithmetic used
+    to reach a cell. In particular a reverse transfer supplies no bound. -/
 theorem Plan.fitted_test (plan : Plan p) (fit : plan.fittedMap = true) (member : test ∈ plan.body.tests)
-    (physical : liveSpans input plan.body.requiredSpans)
+    (physical : liveSpans input plan.body.fittedSpans)
     (computed : plan.body.values? input = some values) (got : test.eval? input values = some answer) :
     answer = true := by
   simp only [plan.fitted_eq,Body.fittedMap,Bool.and_eq_true,Bool.or_eq_true] at fit
