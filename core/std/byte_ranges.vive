@@ -4,6 +4,14 @@ places: word
 
 arithmetic wrapping
 
+# Open the selected row of each byte layout in the supplied order.
+fragment ByteWindows rows index
+  static expand {View} {child} {parent} {first} {width} {pitch} in [
+    ..body
+  ]
+    let {child}:{View}
+    bytes.window {child} {parent} {first} {width} {pitch} rows index ?
+
 # Calculate a byte length for positive-width elements without overflowing
 # the caller's buffer size or the limit imposed by its native API.
 fn byte_extent count width limit -> size

@@ -478,6 +478,25 @@ To require a whole byte window up front, open it before the loop.
 In sparse storage a vacant index refuses. For records decoded from a
 byte view, use the copy form because there is no typed object to borrow.
 
+Import `std/byte_ranges.vive` to select corresponding rows from pitched
+byte views. Give `ByteWindows` the row count and index. Each indented
+entry supplies the child type, child name, parent, first byte, width
+in bytes and signed byte pitch.
+
+```vive
+for i in ..rows
+  expand ByteWindows rows i
+    bytes src inputs start width pitch,
+    mutbytes dst outputs 0 width width
+  for j in ..width
+    dst[j] = src[j]
+```
+
+Each entry opens a [strided window](../core/spec/SPEC.md#byte-windows-and-call-arguments)
+in the written order. The first invalid layout or index takes the
+caller's refusal edge. For a single selected row, expand the same
+fragment with its index outside the loop.
+
 For a fresh local, `slots.borrow row jobs i ?` infers the reference
 type. Likewise, `buffer.take jobs job ?` infers the element type,
 `dup item source` copies a copyable referent, and

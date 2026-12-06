@@ -126,6 +126,11 @@ Jobs run in order. If a later call refuses, the earlier writes remain
 visible. [Collection loops](../../surface/SYNTAX.md) also let you select
 individual fields to avoid a name collision.
 
+To write your own loop across several byte grids, use
+[`ByteWindows`](../../surface/SYNTAX.md#visit-a-collection).
+Give each stream its own width and pitch. The [lookup loop](byte_translate.vive)
+uses it to read from padded rows and write contiguous cells.
+
 Choose one provider for the three operations. Both can translate adjacent
 rows as one span when the source and destination windows fit. The portable provider
 uses checked indexing. The native provider reuses the table across rows

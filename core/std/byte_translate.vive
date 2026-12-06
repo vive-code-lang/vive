@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import byte_lookup_api.vive
+import byte_ranges.vive
 
 fn byte_translate src table:bytes edit dst:mutbytes
   for i in ..src.len
@@ -15,9 +16,9 @@ private fn translate_row_blocks src table:bytes width rows count pitch:word edit
       guard table.len >= 256 * n
       size = count * n
       for row in ..rows
-        let lane:bytes, out:mutbytes
-        bytes.window lane src 0 count pitch rows row ?
-        bytes.window out dst 0 size size rows row ?
+        expand ByteWindows rows row
+          bytes lane src 0 count pitch,
+          mutbytes out dst 0 size size
         expand LookupCells(lane, table, out, cell, n)
       return
   fail
