@@ -268,8 +268,8 @@ def Span.descending (s : Span) : Bool :=
   s.divisor == 1 && s.scale + s.layout.bytes == UInt64.size
 
 inductive FieldMove where
-  | paired | descending
-  deriving BEq
+  | paired
+  | descending (transfer : Transfer)
 
 /-- A read and store between independent ranges may advance in opposite
     directions or retain one field of an interleaved record. -/
@@ -282,15 +282,21 @@ def Plan.fieldMove? (plan : Plan p) (admitted : Bool) : Option FieldMove := do
   let x ← plan.origins[src.view]?
   let y ← plan.origins[dst.view]?
   guard (x.apart y || (admitted && x.apartByLoan p.decl y))
-  if src.descending || dst.descending then return .descending
+  if src.descending || dst.descending then return .descending ⟨src,dst⟩
   guard (src.paired.contiguous && dst.paired.contiguous)
   -- A full word per lane plus a second read stream makes preserving the
   -- neighbour expensive. A gathered input alone does not pay that cost.
   guard (dst.contiguous || dst.paired.layout.bytes < 8)
   return .paired
 
+/-- Matching directions put the same bytes in adjacent destination cells. -/
+def Plan.bulkTransfer? (plan : Plan p) (move : Option FieldMove) : Option Transfer :=
+  match move with
+  | some (.descending t) => if t.source.descending && t.destination.descending then some t else none
+  | _ => plan.transfer
+
 def Plan.packsFields (plan : Plan p) (admitted : Bool) : Bool :=
-  plan.paired?.isSome || plan.fieldMove? admitted == some .paired
+  plan.paired?.isSome || (plan.fieldMove? admitted matches some .paired)
 
 def Plan.physicalSpans (plan : Plan p) (admitted : Bool) : List Span :=
   if plan.packsFields admitted then plan.spans.map Span.paired else plan.spans

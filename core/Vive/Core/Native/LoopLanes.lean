@@ -52,7 +52,7 @@ def grouping (plan : Plan p) : Grouping :=
 def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     (count : String) (mask : Option (Nat × Value) := none)
     (place : Nat → String := e.place) (schedule : Grouping := grouping plan)
-    (paired : Bool := false) : Option (Array String) := Id.run do
+    (paired : Bool := false) (move : Option FieldMove := none) : Option (Array String) := Id.run do
   -- Keep the original branches unless the target preserves explicit
   -- selection of neutral operands before performing arithmetic.
   if plan.body.floatMode == .predicated then return none
@@ -96,9 +96,9 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     if let some (bits,_) := mask then
       lines := lines.push s!"      uint8_t flags[{bits}];"
     else lines := lines.push s!"      uint{partialBits plan r fitted}_t part{r.slot} = 0;"
-  if fitted && plan.stridedMapCandidate then
+  if fitted && plan.stridedMapCandidate && !(move matches some (.descending _)) then
     lines := lines ++ #["#ifdef __clang__", "#pragma clang loop vectorize(assume_safety)"]
-    if paired && plan.body.reads.size == 1 then
+    if move matches some .paired then
       lines := lines ++ #["#elif defined(__GNUC__)", "#pragma GCC ivdep"]
     lines := lines.push "#endif"
   match period? with
@@ -140,7 +140,11 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     for t in plan.body.tests do lines := lines.push s!"        lane_ok &= (uint8_t){exprs.test plan bounds t};"
   for ((span,v),offset) in fields do
     let out := exprs.value plan v
-    if span.layout == .u8 then
+    if let some (.descending t) := move then
+      -- The streams are disjoint and the layouts match, even for partial words.
+      let address := fun (s : Span) => s!"{place s.view}.data + {exprs.index s (some "lane")}"
+      lines := lines.push s!"        (memcpy)({address span}, {address t.source}, {span.layout.bytes});"
+    else if span.layout == .u8 then
       let dst := if fitted then s!"{place span.view}.data[{exprs.index span (some "lane")}]" else s!"lane_bytes[lane][{offset}]"
       lines := lines.push s!"        {dst} = (uint8_t){out};"
     else
@@ -200,17 +204,26 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   let mut lines : Array String := #[s!"  uint64_t lane_count = {idx} < {stop} ? {stop} - {idx} : 0;"]
   let paired := plan.paired?
   let move := plan.fieldMove? e.admittedByteLoans
+  let packed := move matches some .paired
+  let reversed := move matches some (.descending _)
   if let some m := paired then
     lines := lines ++ m.cPrefix place arg
   else
     for span in plan.spans do
-      let storage := if move == some .paired then span.paired else span
-      lines := lines.push (storage.cClipPrefix arg (extent span.view) (reverse := move == some .descending))
-  if let some transfer := plan.transfer then
-    let address := fun (s : Span) => s!"{place s.view}.data + {s.indexExpr arg}"
-    let width := transfer.source.layout.bytes
-    lines := lines ++ #["  if (lane_count > 1) {", "    const uint64_t skip = lane_count - 1;",
-      s!"    vv_copy_ordered({address transfer.destination}, {address transfer.source}, (size_t)(skip * {width}), {width}, false);"]
+      let storage := if packed then span.paired else span
+      lines := lines.push (storage.cClipPrefix arg (extent span.view) (reverse := reversed))
+  if let some transfer := plan.bulkTransfer? move then
+    let address := fun (s : Span) lane => s!"{place s.view}.data + {s.indexExpr arg lane}"
+    let src := transfer.source
+    let dst := transfer.destination
+    let width := src.layout.bytes
+    lines := lines ++ #["  if (lane_count > 1) {", "    const uint64_t skip = lane_count - 1;"]
+    if reversed then
+      -- Both ranges are disjoint. The last copied lap starts at the lowest address.
+      let first := some "(skip - 1)"
+      lines := lines.push s!"    (memcpy)({address dst first}, {address src first}, (size_t)(skip * {width}));"
+    else
+      lines := lines.push s!"    vv_copy_ordered({address dst none}, {address src none}, (size_t)(skip * {width}), {width}, false);"
     for i in plan.cursors do lines := lines.push s!"    {place i} += skip;"
     return block (lines.push "  }")
   let schedule := grouping plan
@@ -219,7 +232,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   let limit := if fitted && mask.isNone then (plan.reductions.toList.filterMap fun r =>
       r.lapLimit? plan (partialBits plan r true)).min? else none
   let count := if limit.isSome then "lane_batch" else if fitted then "lane_count" else groupWidth
-  let body? := group? e plan writes count mask (schedule := schedule) (paired := paired.isSome || move == some .paired)
+  let body? := group? e plan writes count mask (schedule := schedule) (paired := paired.isSome || packed) (move := move)
   -- Packed groups advance the cursors and consume the same clipped count.
   -- A total map can finish any remaining laps in order. A checked cast
   -- must instead resume at the original header after an exceptional group.

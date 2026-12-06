@@ -141,7 +141,7 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
       return recipe label (some guards)
   | .lanes v =>
     let window := fun (s : Lanes.Span) => s!"{slot s.view}[{s.indexExpr arg (some "lane")}, {s.layout.bytes} byte(s)]"
-    if let some t := v.transfer then
+    if let some t := v.bulkTransfer? (v.fieldMove? view.admittedByteLoans) then
       return recipe "ordered fitted transfer" (some [
         s!"{window t.source} and {window t.destination} cover the prefix",
         "the final lap runs in source order with the live backing and scalar outputs"])

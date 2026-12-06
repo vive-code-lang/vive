@@ -323,7 +323,8 @@ def field_frames():
     full = 2**64 - 1
     for name, size, ss, ds in (("take_half", 2, 4, 2), ("put_half", 2, 2, 4),
                                ("copy_half", 2, 4, 4), ("take_word", 4, 8, 4),
-                               ("reverse_out", 4, 4, -4), ("reverse_in", 4, -4, 4)):
+                               ("reverse_out", 4, 4, -4), ("reverse_in", 4, -4, 4),
+                               ("reverse_both", 6, -6, -6), ("reverse_odd", 6, 6, -6)):
         # A short last pair may still contain its entire low field. Complete
         # previous writes and preserve every live byte between those fields.
         for first, source_tail, target_tail, count in (

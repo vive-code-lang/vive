@@ -177,13 +177,13 @@ theorem Span.paired_clip_fits (s : Span) (f : Preflight) (active : k < s.paired.
     view,cursor,base,scale,offset,div] at wide ⊢
   omega
 
-/-- Starting at the wrapped first address, each complete descending
-    field is in bounds through the last lap before subtraction wraps. -/
+/-- Starting at the wrapped first address, the first k+1 descending
+    fields occupy a complete interval beginning at lane k. -/
 theorem Span.descending_bound (s : Span) (f : Preflight) (back : s.descending)
     (start : s.address f 0 % UInt64.size + s.layout.bytes ≤ s.length f)
     (active : k ≤ (s.address f 0 % UInt64.size) / s.layout.bytes) :
     s.address f k % UInt64.size = s.address f 0 % UInt64.size - k * s.layout.bytes ∧
-    s.address f k % UInt64.size + s.layout.bytes ≤ s.length f := by
+    s.address f k % UInt64.size + (k+1) * s.layout.bytes ≤ s.length f := by
   simp only [descending,Bool.and_eq_true,beq_iff_eq] at back
   have positive : 0 < s.layout.bytes := by cases s.layout <;> decide
   have lo := (Nat.le_div_iff_mul_le positive).mp active
@@ -195,7 +195,7 @@ theorem Span.descending_bound (s : Span) (f : Preflight) (back : s.descending)
       (s.address f 0 % UInt64.size - k*s.layout.bytes) + k*UInt64.size := by omega
   have result : s.address f k % UInt64.size = s.address f 0 % UInt64.size - k*s.layout.bytes := by
     rw [addr,←Nat.mod_add_mod,split,Nat.add_mul_mod_self_right,Nat.mod_eq_of_lt (by omega)]
-  exact ⟨result,by omega⟩
+  exact ⟨result,by rw [Nat.add_mul,Nat.one_mul]; omega⟩
 
 /-- An unsigned assignment to the original width discards exactly the
     second field, on either host byte order. -/
