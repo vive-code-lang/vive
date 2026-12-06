@@ -75,9 +75,21 @@ adjacent lanes. The check still requires the full logical width.
 A packed three-byte field never requires a fourth byte.
 
 For ordinary loads and stores, the solver starts at each final access.
-It constructs predecessor rules as needed. Failed searches can share
-their result until a successful search adds facts. Before dropping
-checks, the validator replays the combined evidence on the worker.
+It constructs predecessor rules as needed. Suppose `src[j]` succeeded.
+That tells us the view contains at least one byte. It gives no upper
+bound on an independent index `i`. The search tries a small and a
+large input for `i` before following earlier accesses. If a trial
+would exceed the available extent, the search can stop and retain
+the check. If a comparison ties `i` to `j`, the solver follows the
+comparison as well as the earlier read.
+
+Only the original question survives a failed search. Each attempt
+discards its intermediate failures, and a new proof clears earlier
+misses. Input trials can turn down an optimization. To remove a check,
+the validator must still establish every required fact on every incoming
+edge in the [checked frame](../Vive/Core/Optimize/Elision/Flow.lean).
+[Inspect the proof](../tools/optimizer.md#explain-a-missing-bounds-check)
+or [measure compilation](../bench/optimizer/README.md).
 
 The [loop entry analysis](../Vive/Core/Optimize/Loops/EntrySpan.lean)
 first walks backward from each unresolved loop entry. It groups questions

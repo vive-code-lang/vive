@@ -116,11 +116,104 @@ structure Certificate (p : CheckedProc) (inputs : Frames) (scope : Scope) where
 def Certificate.admits (proof : Certificate p inputs scope) (pc : Nat) (a : Access) :=
   (proof.rows.getD pc []).entails (.fits a)
 
+/-- Trial values that vary independently at the indicated input. -/
+private structure Sample where
+  input : Nat
+  left : UInt64
+  right : UInt64
+
+/-- Stay strictly on one side of a literal where the comparison cannot
+    change. Use that side only when the opposite outcome exits. -/
+private def Sample.restrict (s : Sample) (k : UInt64) (allowed : UInt64 → Bool) : Option Sample :=
+  if s.left < k && allowed s.left then some { s with right := min s.right (k-1) }
+  else if s.right > k && allowed s.right then some { s with left := max s.left (k+1) }
+  else none
+
+private def sampleAt? (graph : SSA.Graph) (free : Array (Option Sample)) (pc i : Nat) : Option Sample := do
+  if let some v := free[i]?.join then return v
+  let .result site _ true ← graph.valueAt? pc i | none
+  let .step (.bin fn _ (.reg j) b) .. ← graph.frame[site]? | none
+  let s ← free[j]?.join
+  let k ← match b with | .lit k => some k | .reg v => free[v]?.join.map (·.left)
+  let x := fn.eval s.left k
+  let y := fn.eval s.right k
+  let z := if y ≤ x && s.left < s.right then fn.eval (s.left + 1) k else y
+  return ⟨j,x,z⟩
+
+private structure Trials where
+  word? : Nat → Nat → Option Sample := fun _ _ => none
+  /-- First indexed use of each input in breadth-first order, with the
+      owner and a trial extent covering the preceding accesses. -/
+  first : Array (Option (Nat × Nat × Nat)) := #[]
+
+private def samples (p : CheckedProc) (order : Array Nat) : Trials := Id.run do
+  let fixed := p.graph.fixedInputs
+  let mut sizes := fixed.map fun v => if v then some 0 else none
+  let mut free := fixed.mapIdx fun i f => if f then some (Sample.mk i 0 0xffffffffffffffff) else none
+  let mut caps := #[]
+  for h : pc in [:p.code.size] do
+    -- A binary address can vary its left input and hold the right fixed.
+    if let .step (.bin _ _ (.reg i) (.reg j)) .. := p.code[pc] then
+      if fixed[i]?.getD false then free := free.modify j (·.map fun s => {s with right := s.left})
+    let .step (.cmp cmp a b) y n := p.code[pc] | continue
+    let otherExits (ok : Bool) := p.code[if ok then n else y]! matches .ret _
+    if let (.reg i,.reg j) := (a,b) then
+      if cmp != .eq && otherExits true && fixed[i]?.getD false && fixed[j]?.getD false then
+        caps := caps.push (cmp,i,j)
+        continue
+    for operand in [a,b] do
+      let .reg i := operand | continue
+      -- Retain the full search on unknown or coupled operands.
+      unless fixed[i]?.getD false do
+        let some (.result site _ true) := p.graph.valueAt? pc i | return {}
+        match p.code[site]! with
+        | .step (.len _ s) .. =>
+          let limit := match a,b with
+            | .lit k,_ | _,.lit k => some (k.toNat+1)
+            | _,_ => none
+          sizes := sizes.modify s fun old => old.bind fun n => limit.map (max n)
+        | .step (.bin _ _ x z) .. =>
+          for arg in [x,z] do
+            if let .reg j := arg then
+              unless fixed[j]?.getD false do return {}
+              free := free.setIfInBounds j none
+        | _ => return {}
+        continue
+      free := free.modify i fun sample => sample.bind fun s =>
+        match a,b with
+        | .reg _,.lit k => s.restrict k fun v => otherExits (cmp.eval v k)
+        | .lit k,.reg _ => s.restrict k fun v => otherExits (cmp.eval k v)
+        | _,_ => none
+  -- Freeze a common upper bound without imposing an order on its users.
+  for (cmp,i,j) in caps do
+    let some x := free[i]?.join | return {}
+    let some y := free[j]?.join | return {}
+    unless cmp.eval x.left y.right do return {}
+    let high := if cmp == .lt then y.right - 1 else y.right
+    free := free.set! i (some {x with right := min x.right high})
+    free := free.set! j (some {y with left := y.right})
+  let word? := sampleAt? p.graph free
+  -- Each earlier access fits when its index takes the first trial value.
+  -- On the first use of an independent input we may also test the second.
+  let mut first := Array.replicate fixed.size none
+  for pc in order do
+    let some a := Access.atInstr p.code[pc]! | continue
+    let some extent := sizes[a.owner]?.join | continue
+    let index ← match a.index with
+      | .lit n => pure n
+      | .reg i =>
+        let some s := word? pc i | sizes := sizes.setIfInBounds a.owner none; continue
+        if first[s.input]!.isNone then first := first.set! s.input (some (pc, a.owner, extent))
+        pure s.left
+    sizes := sizes.set! a.owner (some (max extent (index.toNat + a.width)))
+  return ⟨word?, first⟩
+
 private structure Search where
   scope : Scope
   hints : Hints
   incoming : Array (List (Nat × Edge))
   headers : Std.HashSet Nat
+  trials : Thunk Trials
 
 private def search (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints) : Search := Id.run do
   let mut incoming := Array.replicate p.code.size []
@@ -146,7 +239,27 @@ private def search (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : 
       incoming := incoming.modify dst fun edges =>
         let (first,rest) := edges.partition (·.1 == pc)
         first ++ rest
-  return ⟨scope,hints,incoming,headers⟩
+  let trials := Thunk.mk fun _ =>
+    if scope.entry.isEmpty && hints.isEmpty then samples p queue else {}
+  return ⟨scope,hints,incoming,headers,trials⟩
+
+private def Sample.low (s : Sample) (k : Int) := min (k*s.left.toNat) (k*s.right.toNat)
+
+/-- Trial values can only decline a search. Every proposed omission
+    still needs independently checked predecessor rows. -/
+private def Search.refuted (c : Search) (pc : Nat) (g : Form) : Bool := Id.run do
+  let (.word i,k) :: rest := g.terms | return false
+  let trials := c.trials.get
+  let some x := trials.word? pc i | return false
+  match rest with
+  | [] => return g.offset + x.low k < 0
+  | [(.word j,m)] =>
+    let some y := trials.word? pc j | return false
+    return x.input != y.input && g.offset + x.low k + y.low m < 0
+  | [(.size j,1)] =>
+    let some (site,owner,size) := trials.first[x.input]?.join | return false
+    return pc == site && j == owner && g.offset + x.low k + size < 0
+  | _ => return false
 
 /-- Failed searches share an antichain by program counter and linear
     part. If we could not establish an inequality, trying a stronger
@@ -159,6 +272,7 @@ private partial def derive (c : Search) (active : List (Nat × List Variable)) (
   let known := rows.getD pc []
   if known.entails goal then return some rows
   if pc == c.scope.start && !c.scope.entry.entails goal then return none
+  if c.refuted pc goal then return none
   let key := (pc,goal.terms)
   if ((← get)[key]?).any (goal.offset ≤ ·) then return none
   let mut active := active
@@ -194,14 +308,14 @@ def establish (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints
   guard (!pcs.isEmpty)
   let c := search p inputs scope hints
   let mut rows : Rows := {}
-  let mut misses := {}
+  -- Share only failed roots. Intermediate forms can pair every current
+  -- index with every earlier index at each preceding instruction.
+  let mut roots := {}
   for pc in pcs do
     if let some g := p.code[pc]?.bind goal then
-      let (found,failed) := (derive c [] rows pc g).run misses
-      if let some more := found then
-        rows := more
-        misses := {}
-      else misses := failed
+      match (derive c [] rows pc g).run' roots with
+      | some more => rows := more; roots := {}
+      | none => roots := roots.insert (pc,g.terms) g.offset
   verify p inputs scope hints rows
 
 /-- Only an inspected worker retains the rows behind its approved PCs. -/
