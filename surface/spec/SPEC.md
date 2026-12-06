@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.447 / contract 460.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `6ceb1ab6b6973591fc37b8714916d8cf9891496c`.
+> **Paired edition 0.1-draft.448 / contract 461.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `17945788a60708342fccdbd6d953d63baf1ca861`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1113,7 +1113,7 @@ ambient-bits = INT | "(", ambient-bits, ")" ;
 ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", ambient-expression, ")"
              | ambient-name, [ "(", ambient-expressions, ")" ] ) ;
 ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
-logical-declaration = ambient-declaration | logical-type-decl | code-declaration | code-default | static-code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
+logical-declaration = ambient-declaration | logical-type-decl | code-declaration | code-default | column-default | static-code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
                     | "namespace", [ CORE-NAME ], NEWLINE
                     | fragment-header, NEWLINE,
                       INDENT, logical-statements, DEDENT
@@ -1130,9 +1130,9 @@ template-declaration = logical-declaration | "private", "ambient", ambient-name,
 (* Each name takes the next integer starting from zero unless the author
    writes Name=value as one physical operand. A column schema introduces
    one name and its attributes per row. "end" occupies its own line. *)
-code-declaration = "codes", code-name, [ "c", code-name ], [ "lookup", code-name, [ "by", code-name ] ], NEWLINE,
+code-declaration = "codes", code-name, [ "c", [ code-name ] ], [ "lookup", code-name, [ "by", code-name ] ], NEWLINE,
                    ( code-rows | code-attributes ), "end", NEWLINE ;
-static-code-declaration = "static", "codes", code-name, [ "c", code-name ],
+static-code-declaration = "static", "codes", code-name, [ "c", [ code-name ] ],
                           [ "lookup", code-name, [ "by", code-name ] ], NEWLINE,
                           INDENT, "columns", code-column, { code-column }, NEWLINE,
                           [ "order", "by", "name", NEWLINE ], projected-rows, DEDENT, "end", NEWLINE ;
@@ -1152,14 +1152,16 @@ code-number = INT | code-value | relative-code ;
 code-set = [ code-name ], ":", ":", ( "*" | "[", [ code-name, { ",", code-name } ], "]" ) ;
 code-attributes = "columns", code-column, { code-column }, NEWLINE, code-entries
                 | INDENT, code-attributes, DEDENT ;
-code-column = code-name, ":", ( ( "u8" | "u16" | "u32" | "u64" ), [ "<", code-name, ">" ]
-                              | "f32" | "f64" | "bytes" ), [ "=", code-attribute ] ;
+column-type = ( "u8" | "u16" | "u32" | "u64" ), [ "<", code-name, ">" ] | "f32" | "f64" | "bytes" ;
+column-default = "columns", ":", { code-name, ":", column-type }, NEWLINE ;
+code-column = code-name, [ ":", column-type ], [ "=", code-attribute ] ;
 code-entries = code-entry, { code-entry } ;
 code-entry = code-member, { code-attribute }, NEWLINE | INDENT, code-entries, DEDENT ;
 code-attribute = code-number | code-name | [ "-" ], FLOAT | BYTE-STRING ;
 family-declaration = family-member | logical-type-decl | ambient-declaration ;
 family-member = logical-procedure | logical-provider | "arithmetic", ( "checked" | "wrapping" ), NEWLINE
                     | "places", ( ":", frame-word | typed-names, { ",", typed-names } ), NEWLINE
+                    | "signature", ":", typed-names, { ",", typed-names }, NEWLINE
                     | "signature", CORE-NAME, ( logical-signature | grouped-signature ), NEWLINE ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
 family-header = "family", template-head ;
@@ -1291,7 +1293,7 @@ frame-formal = [ "val" ], frame-word ;
 frame-directive = frame-word, frame-arguments, ( ";" | "{", { frame-word, frame-arguments, ";" }, "}" ) ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
 frame-argument = [ "edit" | "move" | "take" | "&" ], frame-word | logical-value | ".." | "group", frame-arguments
-               | [ "edit" ], frame-word, "[", logical-value, ",", logical-value, "]"
+               | [ "edit" ], frame-word, "[", ( ".." | logical-value, ",", logical-value ), "]"
                | [ "edit" ], frame-word, "[", logical-value, "]", { ".", CORE-NAME } ;
 (* The three physical operands src, =>, dst form a single actual.
    The success edge writes the staged word to dst. *)
@@ -1345,13 +1347,13 @@ frame-assignment = frame-index-store | frame-place, { ",", frame-place }, "=", l
 logical-operation = ( CORE-NAME | family-name ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
 logical-operand = ( CORE-NAME | family-name | relative-code | INT | FLOAT | BYTE-STRING | ".." ), { frame-part } ;
 logical-update = frame-place, numeric-op, "=", logical-value ;
-frame-place = ( CORE-NAME | family-name ), { ".", CORE-NAME | "[", logical-value, "]" } ;
+frame-place = ( CORE-NAME | family-name ), { ".", CORE-NAME | "[", ( ".." | logical-value, [ ",", logical-value ] ), "]" } ;
 logical-values = logical-value, { ",", logical-value } ;
 logical-membership-set = code-set | BYTE-STRING | "[", [ code-number, { ",", code-number } ], "]" ;
 logical-value = frame-prefix, { binary-op, frame-prefix | "in", ( logical-membership-set | logical-bound, "..", logical-bound ) } ;
 logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
 frame-prefix = { prefix-op }, frame-primary,
-               { [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", logical-value, [ ",", logical-value ], "]" | "?" } ;
+               { [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", ( ".." | logical-value, [ ",", logical-value ] ), "]" | "?" } ;
 frame-value-arguments = frame-value-argument, { ",", frame-value-argument } ;
 frame-value-argument = [ CORE-NAME, ":" ], logical-value | "..", [ field-literal ]
                      | ( "edit" | "move" ), frame-place, { frame-place } ;
@@ -1367,6 +1369,7 @@ static-bytes = "static", "bytes", CORE-NAME, [ "as", CORE-NAME ] ;
 (* Each initialized local binds one destination. *)
 logical-local = logical-group | ( CORE-NAME | family-name ), [ "?" ], [ ":", frame-word ], "=", logical-value ;
 logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local } ) | parallel-call, [ frame-successors | "either" ] | [ call-policy ], logical-operation, logical-operand, { logical-operand }, [ frame-successors ]
+                 | "..", "body" (* once inside a statement fragment *)
                  | fragment-call
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | frame-assignment, [ "or", "return", [ logical-values ] ]
@@ -1427,6 +1430,7 @@ record-layout = [ "repr", "C" ], [ "align", INT ], [ "allocator", "c", CORE-NAME
 anchor = "anchored", place-type, [ "via", CORE-NAME ] ;
 permissions = "derive", CORE-NAME, { CORE-NAME } ;
 place-field = CORE-NAME, ":", place-type ;
+struct-header = [ "mobile" ], "struct", place-name, [ "align", INT ] ;
 record-header = "record", place-name, record-layout, [ anchor | "paired", CORE-NAME, CORE-NAME ]
               | "resource", place-name, record-layout, [ anchor ] ;
 (* GROUP-NAME is an unquoted identifier excluding read, order, repr, align, allocator, anchored, paired, vtable and derive.
@@ -1437,12 +1441,15 @@ logical-type-decl = indented-interface | indented-impl | indented-dynamic | inde
                     ( { record-field }, [ permissions ], NEWLINE
                     | NEWLINE, INDENT, { record-field, { record-field }, NEWLINE },
                       [ permissions, NEWLINE ], DEDENT )
+                  | struct-header, ( { record-field }, NEWLINE
+                    | NEWLINE, INDENT, { record-field, { record-field }, NEWLINE }, DEDENT )
                   | "type", place-name, "=", place-type, NEWLINE ;
 braced-declaration = [ "pub" ], ( braced-function | braced-type | braced-provider | braced-interface )
                    | region-binding, ";" | braced-impl ;
 braced-function = "fn", place-name, [ progress ], logical-signature, ( frame-block | "=", logical-value, ";" ) ;
 braced-type = [ "mobile" ], record-header,
               [ permissions ], "{", { record-field, ";" }, "}"
+            | struct-header, "{", { record-field, ";" }, "}"
             | [ "mobile" ], "variant", place-name, [ anchor ], [ permissions ],
               "{", place-case, { ",", place-case }, [ "," ], "}"
             | "type", place-name, "=", place-type, ";"

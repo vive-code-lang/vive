@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "6ceb1ab6b6973591fc37b8714916d8cf9891496c",
+  "reviewed_commit": "17945788a60708342fccdbd6d953d63baf1ca861",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18761,7 +18761,10 @@
     },
     {
       "path": "core/Vive/Core/Loans/Homes.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/ColumnTypes.lean"
     }
   ],
-  "review_reason": "Review file and procedure code names, static substitution, and the unchanged member values at the Core boundary"
+  "review_reason": "Review product declarations, typed headers and code tables, whole views, and statement block placement."
 }
