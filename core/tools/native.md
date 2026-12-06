@@ -198,6 +198,14 @@ at the header's indentation. A `clobber` list can name a register
 family, so `k[1..3]` declares `k1` and `k2`. Each name still has to
 be valid for the selected target. [Example with a read-only slice](../tests/integration/native_assembly/segments.vive)
 
+Include implicit register writes in the clobber list. For example,
+on x86-64 `vzeroupper` clears the upper lanes of all 16 legacy
+vector registers. If the compiler inlines your instructions, a caller
+may have live data in those lanes. Let the host compiler manage that
+transition unless the instruction sequence needs it. See the
+[SHA-256 provider](../std/native/sha256.vive) for an explicit transition
+with the full clobber list.
+
 In a declaration family, static expansion or fragment, begin an assembly
 line with `|>` to substitute braced parameters. For example,
 `|> movq ${width}, %[result]` with `width` bound to `16` supplies the

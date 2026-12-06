@@ -21,7 +21,7 @@ fragment RoundConstants()
 
 private asm proc sha256_rounds_isa in context:mutbytes data:bytes ok = err =
   target aarch64 __ARM_FEATURE_SHA2.HWCAP_SHA2.sha2 __AARCH64EL__
-  clobber x9 x10 x11 v0 v1 v2 v3 v4 v5 v6 v7 v16 v17
+  clobber x[9..12] v[0..8] v16 v17
   | mov x9, %[data]
   | mov x10, %[data_len]
   | cbnz x10, 1f
@@ -79,7 +79,7 @@ private asm proc sha256_rounds_isa in context:mutbytes data:bytes ok = err =
   expand RoundConstants()
   | 9:
   target x86_64 __SHA__.7.ebx.29 __SSSE3__.1.ecx.9 __SSE4_1__.1.ecx.19
-  clobber rax rcx xmm0 xmm1 xmm2 xmm4 xmm5 xmm6 xmm7 xmm8 xmm9 xmm10 xmm12
+  clobber rax rcx xmm[0..3] xmm[4..11] xmm12
   | mov %[data], %%rax
   | mov %[data_len], %%rcx
   | test %%rcx, %%rcx
@@ -175,7 +175,7 @@ end
 # vector work before entering the legacy-encoded SHA instructions.
 private asm proc finish_wide_vectors in - ok - err -
   target x86_64 __AVX__
-  clobber xmm0 xmm1 xmm2 xmm3 xmm4 xmm5 xmm6 xmm7 xmm8 xmm9 xmm10 xmm11 xmm12 xmm13 xmm14 xmm15
+  clobber xmm[0..16]
   | vzeroupper
 end
 

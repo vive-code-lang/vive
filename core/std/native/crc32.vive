@@ -90,14 +90,14 @@ private asm proc checksum in data:bytes seed:word used?:word value?:word ok = us
   | and x10, %[data_len], #511
   expand Crc32Tail()
   target aarch64 __ARM_FEATURE_CRC32.HWCAP_CRC32.crc __AARCH64EL__
-  clobber x9 x10 x11
+  clobber x[9..12]
   | mov %w[value], %w[seed]
   | mov %[used], %[data_len]
   | mov x9, %[data]
   | mov x10, %[data_len]
   expand Crc32Tail()
   target x86_64 __PCLMUL__.1.ecx.1
-  clobber rax rcx xmm0 xmm1 xmm2 xmm3 xmm4 xmm5 xmm6 xmm7
+  clobber rax rcx xmm[0..8]
   | mov %[data_len], %[used]
   | and $-16, %[used]
   | mov %k[seed], %k[value]
