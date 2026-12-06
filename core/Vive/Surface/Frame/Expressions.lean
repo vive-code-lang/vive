@@ -662,8 +662,7 @@ private def readIndexed (site : Site) (kind elem root idx out : String) (borrowe
 /-- An explicit callable has priority in expression position, even if its
     name is also an integer type. Type annotations use their own scope. -/
 private def integerConstructor (name : String) : Compile Bool := do
-  unless ← isFixedInteger name do return false
-  return !(← hasCall name)
+  (← get).shapes.integerConstructor hasCall name
 
 private def bitsConstructor? (target : String) : Compile (Option (String × Core.Ty)) := do
   let s ← get
@@ -1073,6 +1072,22 @@ private def snapshot (e : Expr) (src : String) (later : Bool) : Compile String :
 def hold (e : Expr) (src : String) (later : Bool) : Compile String :=
   Observe.read src (snapshot e src later)
 
+/-- A scalar actual needs a snapshot only before an editing operand.
+    Looking up a conversion also records the negative call observation. -/
+private def editsInput (e : Expr) : Compile Bool := do
+  let s ← get
+  let bound := fun target => do
+    if s.localCalls.contains target then return true
+    hasCall target
+  let input ← if s.logical.isSome then s.shapes.effectInput e callTarget bound else pure e
+  return mayEdit input
+
+private def lastInputEdit (args : Array Expr) : Compile Nat := do
+  for j in [1:args.size] do
+    let i := args.size - j
+    if ← editsInput args[i]! then return i
+  return 0
+
 /-- A move into a temporary vacates only its source. Keeping unrelated
     indices in place preserves the connection between a load and an edit. -/
 private def holdBefore (e : Expr) (src : String) (next : Expr) : Compile String := do
@@ -1080,7 +1095,7 @@ private def holdBefore (e : Expr) (src : String) (next : Expr) : Compile String 
     if op.text == "move" then
       let (_,moved,_) ← transfer op item
       return ← hold e src ((src.splitOn ".").head? == (moved.splitOn ".").head?)
-  hold e src (mayEdit next)
+  hold e src (← editsInput next)
 
 /-- A named parent retains its lexical aliases. An indexed parent already
     has a resident loan, so its indices must not be evaluated again. -/
@@ -1235,11 +1250,10 @@ mutual
     return (l,← input rhs lhs)
 
   private partial def operands (args : Array Expr) : Compile (Array String) := Observe.group do
-    let mut edits := args.countP mayEdit
+    let last ← lastInputEdit args
     let mut values := #[]
     for arg in args do
-      if mayEdit arg then edits := edits - 1
-      values := values.push (← hold arg (← wordInput arg) (edits > 0))
+      values := values.push (← hold arg (← wordInput arg) (values.size < last))
     return values
 
   private partial def materialize (e : Expr) (dest : Option String) : Compile String := do
@@ -1527,7 +1541,7 @@ mutual
           castInto t.toSite dst (← word arg)
         if dest == some dst then return dst
         return ← assignSlot t.toSite dest dst
-      if t.text == "Word" || (t.text == "word" && (← get).logical.isSome) then
+      if wordConstructor t.text (← get).logical.isSome then
         let #[a] := args | problem t "Word expects one operand"
         let call ← expressionCall? a
         let fixed ← if call.isNone then isFixedInteger (← bindingType a) else pure false
@@ -1633,10 +1647,9 @@ mutual
       let mut views : Callables.ViewReads := {}
       let mut saved : Std.HashMap String String := {}
       let mut i := 0
-      let mut edits := args.countP mayEdit
+      let last ← lastInputEdit args
       for f in inputs do
         let a := args[i]!
-        if mayEdit a then edits := edits - 1
         let (arg,mode) := match a with
           | .unary op e => if ["edit","move","&"].contains op.text then (e,op.text) else (a,"")
           | _ => (a,"")
@@ -1652,7 +1665,7 @@ mutual
             pure (String.intercalate "." (place.root :: place.fields))
           if mayEdit root then saved := {}
           let width := windowCount root name count
-          let (value,next) ← windowActual wordInput name first width (edits > 0) saved
+          let (value,next) ← windowActual wordInput name first width (i < last) saved
           saved := next
           names := names.insert f.name name
           windows := windows.insert f.name value
@@ -1690,7 +1703,7 @@ mutual
           let tmp ← freshWord
           emit arg.site ["set",tmp,v]
           pure tmp
-          else if mode.isEmpty then hold arg v (edits > 0) else pure v
+          else if mode.isEmpty then hold arg v (i < last) else pure v
         if mode.isEmpty then
           let s ← get
           views := views.add s.calls callee f s.types value i

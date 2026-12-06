@@ -64,6 +64,17 @@ fn next_step(enabled:i64, val step:i16) -> result:i16
   guard step
   return !enabled
 
+type Tick = u16
+private fn Tick(edit x:word) -> value:word
+  x += 1
+  return x
+
+private fn digits(before after:word) -> code:word = 10 * before + after
+fn sampled(x nested:word) -> out:word
+  state = x
+  if nested return digits(state, word(Tick(edit state)))?
+  return digits(state, Tick(edit state))?
+
 fn byte_class(raw:u8) -> result:word
   if raw == 255 return 3
   if 128 <= raw return 2

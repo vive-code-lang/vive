@@ -63,6 +63,7 @@ def main():
         exercise(root, 'next_step', [i64, i16], i16, [
             (-2**63, -2, -1), (0, 32767, 1), (0, -1, 1), (1, -1, None),
         ])
+        exercise(root, 'sampled', [u64, u64], u64, [(3, 0, 34), (3, 1, 34)])
         exercise(root, 'byte_class', [u8], u64, [(6, 1), (7, 0), (127, 0), (128, 2), (255, 3)])
         exercise(root, 'compare_score', [u8, i16], u64, [(255, -1, 2), (255, 255, 1), (0, 256, 0)])
         exercise(root, 'above_floor', [i8, i16], u64, [(-40, -39, 1), (-1, -2, 0)])

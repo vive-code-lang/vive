@@ -49,10 +49,11 @@ def Input.pair (a b : Input) (dst : Option String := none) (compared := false) :
   return (held.saved, y)
 
 def inputWords (xs : List Input) : Read (List String) := do
-  let mut remaining := xs.countP fun x => mayWrite x.term
+  let ctx ← read
+  let mut remaining := xs.countP fun x => ctx.editsInput x.term
   let mut reads := #[]
   for x in xs do
-    if mayWrite x.term then remaining := remaining - 1
+    if ctx.editsInput x.term then remaining := remaining - 1
     reads := reads.push (← hold x.term (← x.wordInput) (remaining != 0))
   consumes reads.toList
   return reads.toList.map (·.saved)

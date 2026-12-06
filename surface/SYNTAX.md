@@ -1024,6 +1024,12 @@ and the literal have the same ordering as their full word values,
 so the compiler can test them directly. A type whose range includes
 negative numbers keeps its signed comparison.
 
+Vive evaluates inputs in order. In `digits(state, word(x))`, the
+conversion cannot change `state`. In `digits(state, word(Tick(edit state)))`,
+the first input keeps its original value because `Tick` can change it.
+If a visible procedure uses a type’s name, the procedure takes precedence
+in a call.
+
 You can widen both the arguments and the result of a call.
 
 ```vive

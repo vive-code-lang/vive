@@ -147,6 +147,26 @@ def RecordShapes.wordTest {m : Type → Type} [Monad m] (shapes : RecordShapes)
   let ty ← typeFor e
   return ty != "word" && (shapes.integerDomain? ty).any (fun d => d.lo ≥ 0 && d.contains n)
 
+def wordConstructor (name : String) (logical := true) :=
+  name == "Word" || (name == "word" && logical)
+
+/-- A declared procedure has priority over a fixed integer type in call position. -/
+def RecordShapes.integerConstructor {m} [Monad m] (shapes : RecordShapes)
+    (bound : String → m Bool) (name : String) (words := false) : m Bool := do
+  unless shapes.fixedInteger name || (words && wordConstructor name) do return false
+  return !(← bound name)
+
+/-- For an unqualified conversion whose name resolves to itself, the operand
+    carries every possible edit. Leave all other expressions intact. -/
+def RecordShapes.effectInput {m} [Monad m] (shapes : RecordShapes) (e : Expr)
+    (resolve : String → m String) (declared : String → m Bool) : m Expr := do
+  let .call t #[arg] := e | return e
+  if t.text.contains '.' then return e
+  let bound := fun name => do
+    if (← resolve name) != name then return true
+    declared name
+  return if ← shapes.integerConstructor bound t.text true then arg else e
+
 /-- At most one operand needs promotion. Literal operands have no
     storage type and keep their existing contextual interpretation. -/
 @[inline] def RecordShapes.comparands {m : Type → Type} [Monad m] (shapes : RecordShapes)

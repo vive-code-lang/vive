@@ -148,7 +148,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     let [arg] := args | throw "expected one bit payload"
     let bits ← if kind matches .fp .. then arg.wordInput else arg.word
     return ← fromRawBits token.toSite ty kind bits dst
-  if (← fixed target) && !ctx.calls.contains target then
+  if ctx.integerConstructor target then
     let [arg] := args | throw "expected one integer conversion input"
     let direct := (← fixedDestination? dst) == some target
     let out ← result (if direct then dst else none) target
@@ -158,7 +158,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     else castInto token.toSite out (← arg.word)
     if direct then return out
     return ← put token.toSite dst out
-  if ["word", "Word"].contains target then
+  if Surface.Frame.wordConstructor target then
     let [arg] := args | throw "expected one word conversion input"
     let called ← arg.produce?.elim (pure none) (·.word? dst)
     let fixedInput ← if called.isNone then fixed (← typeFor arg.term) else pure false

@@ -147,6 +147,19 @@ fn project(tone:word) -> n:word
     invoke(reader)
 
 
+def conversion_input(work):
+    declaration = "type Counter = u16\n"
+    provider = package(work, "counter", declaration)
+    app = package(work, "measurement", """private fn code(first:word, second:Counter) -> r:word = first * 10 + word(second)
+fn sample(n:word) -> r:word = code(n, Counter(n))?
+""", "counter")
+    args = ("run", "--entry", "sample", "--inputs", "3")
+    assert invoke(app, *args)["result"] == 33
+    (provider / "lib.vive").write_text(declaration + "fn Counter(n:word) -> out:Counter = 7\n")
+    for cache in ("cache", "cold"):
+        assert invoke(app, *args, cache=cache)["result"] == 37
+
+
 def receiver_calls(work):
     source = """struct Counter<T> value:T
 type Count = Counter<word>
@@ -390,6 +403,7 @@ if __name__ == "__main__":
         explicit_selections(Path(d))
         receiver_calls(Path(d))
         projected_inputs(Path(d))
+        conversion_input(Path(d))
         scope(Path(d))
         logical_ambiguity(Path(d))
         policy_diamond(Path(d))

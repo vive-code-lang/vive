@@ -19,6 +19,9 @@ def borrowType (e : Expr) : Read String := do
   if fields.isEmpty && (← read).calls.reborrows base then return base
   return "ref<" ++ base ++ ">"
 
+def Context.integerConstructor (ctx : Context) (name : String) :=
+  Id.run (ctx.source.environment.shapes.integerConstructor (pure ∘ ctx.calls.contains) name)
+
 def fixed (ty : String) : Read Bool :=
   return (← read).source.environment.shapes.fixedInteger ty
 
@@ -115,7 +118,7 @@ def typeFor : Expr → Read String
     let target := resolveTarget (← read) t.text
     if intrinsicName (← read) target then return "bytes"
     if let some (ty,_) ← bitsConstructor? t.text then return ty
-    if (← fixed target) && !(← read).calls.contains target then return target
+    if (← read).integerConstructor target then return target
     if let .ok (some call) := (← read).calls.lookup target then
       if let [out] := call.successResults then
         if let some ty := out.type then
@@ -299,12 +302,18 @@ def hold (e : Expr) (src : String) (needed : Bool) : Read Surface.Frame.ScalarRe
       return {place := src, saved, start}
   return {place := src, saved := src, start}
 
+def Context.editsInput (ctx : Context) (e : Expr) : Bool :=
+  let bound := fun name => ctx.localCalls.contains name || ctx.calls.contains name
+  if ctx.source.body.logical.isSome then
+    mayWrite (Id.run (ctx.source.environment.shapes.effectInput e (pure ∘ resolveTarget ctx) (pure ∘ bound)))
+  else mayWrite e
+
 def holdBefore (e : Expr) (src : String) (rhs : Expr) : Read Surface.Frame.ScalarRead := do
   if let .unary t moved := rhs then
     if t.text == "move" then
       let (root, _) ← address moved
       return ← hold e src ((src.splitOn ".").head? == some root)
-  hold e src (mayWrite rhs)
+  hold e src ((← read).editsInput rhs)
 
 def consumes (xs : List Surface.Frame.ScalarRead) : Read Unit := do
   let stop := (← get).program.commands.size

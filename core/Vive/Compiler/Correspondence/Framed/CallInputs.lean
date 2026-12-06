@@ -306,7 +306,9 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       pure <| (← read).calls.nestedHints c.signature (args.map Input.term) scope.shapes
         (fun n => scope.shapes.placeType? scope.types (scope.names.place n)) types
     else pure {}
-    let mut pending := args.countP fun a => mayWrite a.term
+    let ctx ← read
+    let edits := fun (x : Input) => ctx.editsInput x.term
+    let mut pending := args.countP edits
     let mut held : Windows.Saved := {}
     let mut actual := #[]
     let mut views : Surface.Frame.Callables.ViewReads := {}
@@ -314,7 +316,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let outer := (← get).scope.rescue.closing
     let mut owners := #[]
     for (f, arg) in fields.zip args do
-      if mayWrite arg.term then pending := pending - 1
+      if edits arg then pending := pending - 1
       if indexed then
         if let some path := EditCall.path? arg.term then
           let [pos] := path.coordinates | throw "expected a single resident subscript"
