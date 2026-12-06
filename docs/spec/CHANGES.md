@@ -61,7 +61,9 @@ collects local return obligations once and visits joins in reverse postorder.
 The source checker tracks nested edits, typed ranges, returned loans and
 output places on both exits. A call in a loop condition starts with a vacant
 result each time. A call can initialize a fresh record or array at its final
-location (VC-015–016).
+location (VC-015–016). A [private callback](../../core/tests/integration/foreign_callback/README.md)
+can receive different values from C and from Vive. The optimizer treats
+its inputs and results as externally visible.
 
 [Word analysis](../../core/bench/optimizer/word-narrow/README.md) keeps
 width bounds across calls and conditional branches. Selection, bitwise
@@ -8825,3 +8827,5 @@ Interface review at `825873b5626e3cda7e768b7c9befcb10c00fd8b5`: Review projected
 Interface review at `b379b5a4e7056b2882b004aefdcc2830fde80245`: Review typed store separation, low-word arithmetic in maps and compact float layouts
 
 Interface review at `7942a9bef26ee485f2486ac3ad010c233f2ed0ac`: Review optional input preflights, conditional views and access coverage
+
+Interface review at `f025804980149017799ad3b7bbe087c7d80b8aca`: Preserve external entry inputs and results during call and lane analysis
