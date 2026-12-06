@@ -7668,3 +7668,5 @@ Interface review at `a0b673e30b30ca0c987155ab60079077989f4642`: Reviewed immutab
 Interface review at `b235f89d0d9dcdd6588caafd7ad625b91ffb09ae`: Review native owner transfers, status reporting, template dependency changes and the package examples
 
 Interface review at `f5e218e7ea0894b682a4a4a370b18dd4f48c38fe`: Review checked read-only projections, host bindings and worker placement
+
+Interface review at `a189125b0c47332a3ef9cab725b0f5c4d7b946c2`: Review private C++ owner transfers and vacant storage without changing either exit or ABI

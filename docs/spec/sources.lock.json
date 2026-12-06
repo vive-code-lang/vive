@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "f5e218e7ea0894b682a4a4a370b18dd4f48c38fe",
+  "reviewed_commit": "a189125b0c47332a3ef9cab725b0f5c4d7b946c2",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18757,5 +18757,5 @@
       "path": "core/tools/packages/regions.py"
     }
   ],
-  "review_reason": "Review checked read-only projections, host bindings and worker placement"
+  "review_reason": "Review private C++ owner transfers and vacant storage without changing either exit or ABI"
 }
