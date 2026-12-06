@@ -14,24 +14,31 @@ structure Callee where
   signature : Callable
   receiver : Option (Expr × String) := none
   fieldNames : Std.HashMap String (String × List String)
+  forwardedMode : Source.Formal → Expr → String
+
+private def resolved (ctx : Context) (s : Environment) (t : Token) (target : String)
+    (c : Callable) (receiver : Option Surface.Frame.Callables.Receiver := none) : Callee :=
+  let fields := s.scope.fieldNames
+  let cursor : Surface.Cursor := {path := "", tokens := #[], fieldNames := fields}
+  let names := s.scope.names
+  let types := s.types
+  ⟨t, {t with text := target}, c, receiver.map (ctx.calls.receiverInput c cursor t),
+    fields, ctx.calls.forwardedMode c (fun n => types[names.place n]?)⟩
 
 private def member? (ctx : Context) (t : Token) : Read (Option Callee) := do
   if ctx.source.body.logical.isNone then return none
   let some (receiver,target) ← ctx.calls.receiverTarget? t.text nameType (fun name => do
     let target := resolveTarget ctx name
     return if ctx.calls.contains (Source.Targets.name target) then some target else none) | return none
-  let fields := (← get).scope.fieldNames
+  let s ← get
   let signature ← liftM (ctx.calls.lookup target)
-  return signature.map fun c =>
-    let cursor : Surface.Cursor := {path := "", tokens := #[], fieldNames := fields}
-    let arg := ctx.calls.receiverInput c cursor t receiver
-    ⟨t,{t with text := target},c,some arg,fields⟩
+  return signature.map fun c => resolved ctx s t target c (some receiver)
 
 def callee? (t : Token) : Read (Option Callee) := do
   let ctx ← read
   let name := resolveTarget ctx t.text
   let signature ← liftM (ctx.calls.lookup name)
-  if let some c := signature then return some ⟨t,{t with text := name},c,none,(← get).scope.fieldNames⟩
+  if let some c := signature then return some (resolved ctx (← get) t name c)
   member? ctx t
 
 structure Application where
@@ -85,7 +92,7 @@ private def Input.fromPlace (ref : Expr) (mode : String) : Input :=
 /-- Each inferred position chooses its own authored operand or the
     selected field, lexical place or literal. No evaluation happens here. -/
 def Input.inferred (names : Std.HashMap String (String × List String)) (given : List Input)
-    (site : Surface.Site) : String → String → Input :=
+    (site : Surface.Site) : String → (Expr → String) → Input :=
   let cursor : Surface.Cursor := {path := "", tokens := #[], fieldNames := names}
   let gap? := given.find? (fun arg => arg.spelling == "..")
   let named := given.filterMap fun arg => do
@@ -93,16 +100,17 @@ def Input.inferred (names : Std.HashMap String (String × List String)) (given :
     return (label.text,{arg with term := value})
   fun key mode => Id.run do
     if let some value := named.lookup key then return value
+    let place := fun e => Input.fromPlace e (mode e)
     if let some gap := gap? then
       match Surface.Frame.operandRange? gap.term with
-      | some (.fields parent) => return Input.fromPlace (.field parent (gap.term.site.token key)) mode
+      | some (.fields parent) => return place (.field parent (gap.term.site.token key))
       | some (.fill value) => return {gap with term := value}
       | _ => pure ()
-    return Input.fromPlace (cursor.placeExpr (site.token key)) mode
+    return place (cursor.placeExpr (site.token key))
 
 def Callee.formals (c : Callee) (given : List Input) : List Input :=
   let field := Input.inferred c.fieldNames given c.target.toSite
-  c.signature.inputs.map (fun f => field f.name (c.signature.mode f).argument)
+  c.signature.inputs.map (fun f => field f.name (c.forwardedMode f))
 
 def Callee.supplied (c : Callee) (given : List Input) :=
   let positional := Input.positional given

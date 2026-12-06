@@ -38,7 +38,7 @@ def forwardActuals (site : Token) (args : List α) (fields : List (String × Boo
 /-- Labels must follow the marker and select omitted positions in order.
     Expression evaluation begins only after the actual list is complete. -/
 def expandArguments (site : Token) (args : List Expr) (fields : List β)
-    (key : β → String) (mode : β → String := fun _ => "") : Compile (List Expr) := do
+    (key : β → String) (mode : β → Expr → String := fun _ _ => "") : Compile (List Expr) := do
   let mut positional := #[]
   let mut labels := #[]
   let mut afterRange := false
@@ -66,7 +66,7 @@ def expandArguments (site : Token) (args : List Expr) (fields : List β)
         | _ => do
           requireVisible label label.text
           pure ((← get).cursor.placeExpr label)
-      let marker := mode field
+      let marker := mode field value
       middle := middle.push (if marker.isEmpty then value else .unary (gap.site.token marker) value)
     if let (label,_) :: _ := pending then
       if omitted.any (fun field => key field == label.text) then

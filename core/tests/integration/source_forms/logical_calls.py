@@ -208,23 +208,24 @@ fn caller(low high:word) -> a b c:word
 
 
 def check_projected_ranges(work):
-    # Pair stores high before low. Both consumers select their members by name.
-    source = """record Pair repr C high low:word derive copy forget
-record Packet repr C bounds:Pair derive copy forget
+    # The first range edits a member. The second lends the whole mobile pair.
+    source = """mobile record Pair high low:word
+mobile record Packet bounds:Pair
 record Span tag low high:word scale:u8 derive copy forget
 
-private fn advance(edit low:word, high step:word)
+private fn advance(edit low:word, high step:word) -> next:word
   low += high * step
+  return low
 
-private fn price(low high:word, base:word) -> result:word
+private fn price(..bounds:&Pair, base:word) -> result:word
   return low * 10 + high + base
 
 fn caller(left right:word) -> a b c:word
-  packet := Packet(Pair(right, left))
+  using packet := Packet(Pair(right, left))
   place packet.bounds
   span := Span(1, ..bounds, 3)
-  advance(..packet.bounds, 2)?
-  total := price(..packet.bounds, 7)?
+  base := advance(..packet.bounds, 2)?
+  total := price(..packet, base)?
   return span.low, span.high, total + word(span.scale)
 """
     fn = export(work, source, [WORD, WORD])
@@ -232,8 +233,10 @@ fn caller(left right:word) -> a b c:word
     assert observe(fn, 3, 2) == (3, 2, 82)
     bad = work / "bad.vive"
     for example, why in [
-        (source.replace("..bounds", "..packet"), b"has no field 'low'"),
-        (source.replace("  advance(..packet.bounds", "  held := &packet.bounds\n  advance(..held"),
+        (source.replace("1, ..bounds", "1, ..packet"), b"has no field 'low'"),
+        (source.replace("price(..packet, base)", "price(..packet, advance(..bounds, 1)?)"),
+         b"overlaps a live loan"),
+        (source.replace("  base := advance(..packet.bounds", "  held := &packet.bounds\n  base := advance(..held"),
          b"may write back"),
     ]:
         bad.write_text(example)

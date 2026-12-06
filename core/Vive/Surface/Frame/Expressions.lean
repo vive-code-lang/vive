@@ -1479,7 +1479,9 @@ mutual
     let args ← if let some gap := args.find? rangeArgument then do
       if operandRange? gap matches some (.fill _) then problem t "a literal range requires a constructor"
       unless callee.logical do problem t "forwarded expression inputs require a logical signature"
-      let expanded ← expandArguments t args.toList inputs (·.name) (fun f => (callee.mode f).argument)
+      let s ← get
+      let mode := s.calls.forwardedMode callee (fun n => s.types[s.path n]?)
+      let expanded ← expandArguments t args.toList inputs (·.name) mode
       pure expanded.toArray
     else pure args
     unless inputs.length == args.size do problem t s!"{t.text} expects {inputs.length} inputs"

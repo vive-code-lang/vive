@@ -324,6 +324,17 @@ def boundMember? (s : Callables) (ty method : String) : Except String (Option St
         found := some (key,n)
   return found.map Prod.snd
 
+private def referenceMode (s : Callables) (f : Source.Formal) (actual : Option String) :=
+  if f.type.any s.reborrows && !actual.any s.reborrows then "&" else ""
+
+/-- A stored field cannot contain a reference. A named input may
+    already be a reference, in which case it passes through. -/
+def forwardedMode (s : Callables) (c : Callable) (lookup : String → Option String)
+    (f : Source.Formal) (e : Expr) : String :=
+  match c.mode f with
+  | .read => s.referenceMode f (if let .name n := e then lookup n.text else none)
+  | mode => mode.argument
+
 structure Receiver where
   root : String
   fields : List String
@@ -338,7 +349,7 @@ def receiverInput (s : Callables) (c : Callable) (cursor : Cursor) (t : Token)
   let some f := c.frame.formals.find? (·.live) | return (place, "")
   let mode := match c.mode f with
     | .edit => "edit"
-    | .read => if f.type.any s.reborrows && !s.reborrows r.ty then "&" else ""
+    | .read => s.referenceMode f (some r.ty)
     | _ => ""
   return (place, mode)
 

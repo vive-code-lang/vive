@@ -32,12 +32,13 @@ private theorem partitioned {step : Expr → Parts → Compile (ForInStep Parts)
     rw [left,right,h,k]
     cases e : namedArgument? x <;> simp [e,positional,List.append_assoc]
 
-def supplied (s : Cursor) (gap : Expr) (key mode : String) : Option Expr := do
+def supplied (s : Cursor) (gap : Expr) (key : String) (mode : Expr → String) : Option Expr := do
   let label := gap.site.token key
   let value ← match operandRange? gap with
     | some (.fill e) => some e
     | some (.fields source) => some (.field source label)
     | _ => if s.hasPlace key then some (s.placeExpr label) else none
+  let mode := mode value
   return if mode.isEmpty then value else .unary (gap.site.token mode) value
 
 inductive Aligned (key : β → String) (supply : β → Option Expr) : List β → List (Token × Expr) → List Expr → Prop
@@ -72,7 +73,7 @@ private theorem picks {supply : State → β → Option Expr} {step : β → Pla
 /-- Each named expression occupies its field in declaration order. The
     other fields are supplied from the original cursor, projection or
     literal. Expansion itself leaves the compiler state unchanged. -/
-theorem ordered (site : Token) (args : List Expr) (fields : List β) (key mode : β → String)
+theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β → String) (mode : β → Expr → String)
     (seg : (positional args).span (!rangeArgument ·) = (pre,gap::post))
     (ok : Reads (expandArguments site args fields key mode) s out t) :
     t = s ∧ out.length = fields.length ∧ ∃ ys, out = pre ++ ys ++ post ∧

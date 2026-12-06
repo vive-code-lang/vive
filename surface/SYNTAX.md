@@ -74,6 +74,11 @@ The gap supplies `edit clock`. Write `invoke` when you want to pass
 physical places, including destinations. [Forwarding rules](spec/SPEC.md#physical-frame-procedures)
 and [examples](../core/tests/integration/source_forms/frame_places.py)
 
+For `fn count(data:&buffer<u8>, limit:word) -> n:word`,
+`count(..packet, limit)?` borrows `&packet.data` before evaluating
+`limit`. The same rule applies to `count(..)` when `data` is a local
+owner or an opened field. An existing reference passes through unchanged.
+
 Use `place lane = lane0` to give a whole place a local name. Reads,
 edits and moves through `lane` use the original `lane0`, even if a
 nested declaration shadows that name. The same syntax can bind
