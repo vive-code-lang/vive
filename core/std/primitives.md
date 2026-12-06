@@ -187,6 +187,8 @@ The [binary16_rows](binary16_rows.vive) module uses little-endian views. `f16_to
 
 Row exports require the assembly grant `asm:std@1/binary16_rows.vive`. On x86-64 the native path processes complete groups of 16 using AVX-512F with floating exceptions suppressed. Single-row widening also uses AVX-512BW and accepts strides 2 and 4 on that path. Other hosts, other strides and partial groups use the portable scalar helpers. [Native and portable checks](../tests/integration/ieee_bits/check.py)
 
+### Convert BF16 encodings
+
 Use `import std.bfloat16 as bf;` for conversions on the low 16 or 32 bits of a word. These procedures operate on the stored bits independently of the host floating-point environment. [BF16 API](bfloat16.vive)
 
 | Word conversion | Little-endian row conversion | Result |
@@ -207,11 +209,23 @@ The `bfloat16_bits` module exports scalar `_bits` and complete `_row`
 conversions in both directions. The flush form of widening sends BF16
 `0x807f` to binary32 `0x80000000` and `0x8080` to `0x80800000`.
 
+Use `bf.narrow_finite_row(dst, src)?` when every result must be finite.
+It uses the same ties-to-even rounding, including subnormals. The row
+refuses if an input is a NaN, an infinity or a finite value that rounds
+to infinity. It checks the largest input magnitude while writing the
+converted row, so discard the destination on value refusal.
+[Magnitude limit](../../proofs/lean/ViveProofs/Arithmetic/BFloat16/Round.lean) · [Reference model for both exits](../../proofs/lean/ViveProofs/Libraries/Authored/Numbers/Rows/Finite/Model.lean)
+
+Ordinary narrowing preserves signed zero, supports gradual underflow and rounds overflow to signed infinity. Row calls take an exclusive destination and disjoint source. Incomplete elements or unequal element counts refuse before writing. With `nativeC` built and Clang available, run `python3 tests/integration/bfloat16/check.py` from `core/`. Add `--exhaustive` to cover every binary32 encoding. [Native check](../tests/integration/bfloat16/check.py)
+
+### Pack two planes of BF16 values
+
 Select `bfloat16_rows` for the little-endian layouts below. Their
 checked conversions validate the input and output extents before writing.
 To use the same operations with vector groups, select `native/bfloat16_rows`
 and grant `asm:std@1/native/bfloat16_rows.vive`. Widening uses AVX-512F
-and narrowing uses AVX-512 BF16. The native module also exports
+and narrowing uses AVX-512 BF16. Interleaving also needs AVX-512BW.
+Unsupported hosts and partial groups use the portable loops. The native module also exports
 `native_f32_to_bf16_flush_row(dst, src)` for a dense BF16 output.
 Both modules round to nearest, ties to even, and flush subnormal inputs.
 
@@ -230,14 +244,26 @@ views by `pitch` bytes per row. The split consumes complete source rows
 and fills exactly twice their byte length.
 [Portable layouts](bfloat16_rows_api.vive), [native provider](native/bfloat16_rows.vive)
 
-Use `bf.narrow_finite_row(dst, src)?` when every result must be finite.
-It uses the same ties-to-even rounding, including subnormals. The row
-refuses if an input is a NaN, an infinity or a finite value that rounds
-to infinity. It checks the largest input magnitude while writing the
-converted row, so discard the destination on value refusal.
-[Magnitude limit](../../proofs/lean/ViveProofs/Arithmetic/BFloat16/Round.lean) · [Reference model for both exits](../../proofs/lean/ViveProofs/Libraries/Authored/Numbers/Rows/Finite/Model.lean)
+For example, two planes can have padding after each source row.
+Store the number of columns and the distance between row starts in
+one record. Both providers accept the same call.
 
-Ordinary narrowing preserves signed zero, supports gradual underflow and rounds overflow to signed infinity. Row calls take an exclusive destination and disjoint source. Incomplete elements or unequal element counts refuse before writing. With `nativeC` built and Clang available, run `python3 tests/integration/bfloat16/check.py` from `core/`. Add `--exhaustive` to cover every binary32 encoding. [Native check](../tests/integration/bfloat16/check.py)
+```vive
+import std/bfloat16_rows.vive
+
+struct Grid columns pitch:u32
+fn pack edit dst:mutbytes low high:bytes grid:Grid
+  f32_to_bf16_flush_pairs(..grid ..)?
+```
+
+With three columns and a pitch of 16 bytes, two rows read bytes
+0–11 and 16–27 from each plane and fill 24 bytes of `dst`.
+If either plane is short, the call refuses and leaves `dst` intact.
+[`..grid ..`](../../surface/SYNTAX.md#forward-arguments-by-name)
+takes `columns` and `pitch` from `grid`, widens them to words and
+uses the caller's three views by name.
+
+### Convert between integers and floats
 
 `i64_to_f64` interprets a word as a two's-complement integer and rounds to the nearest binary64 value, ties to even. Zero produces +0. Modular subtraction gives the exact magnitude of `INT64_MIN`. Sign-extend narrower signed inputs to 64 bits first. Native callers use the IEEE export and environment requirements. [Source](int_float.vive) · [Bit-exact checks](../bench/ieee/signed64/check.py) · [IEEE execution profile](../design/ieee/README.md)
 
