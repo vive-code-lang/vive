@@ -8316,3 +8316,5 @@ Interface review at `3e70e32c8bdb6c5d238e5e4d0d191196bbfeb320`: Review host rang
 Interface review at `96dd5aea33243ecc8f0cda70e5c9a720658049b6`: Review typed-window comparison, the shared operand loan and the exact host count limit.
 
 Interface review at `d9879a5355887e35036f7602239c266e82b8e422`: Review plain constant sets, the declared file names and the updated borrower rule reference.
+
+Interface review at `cf748dd906b84683838d693298232af2425a42aa`: Review the resolved file environment returned by package loading.

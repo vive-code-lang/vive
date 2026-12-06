@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "d9879a5355887e35036f7602239c266e82b8e422",
+  "reviewed_commit": "cf748dd906b84683838d693298232af2425a42aa",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18835,5 +18835,5 @@
       "path": "core/Vive/Surface/Frame/Logical/SetList.lean"
     }
   ],
-  "review_reason": "Review plain constant sets, the declared file names and the updated borrower rule reference."
+  "review_reason": "Review the resolved file environment returned by package loading."
 }
