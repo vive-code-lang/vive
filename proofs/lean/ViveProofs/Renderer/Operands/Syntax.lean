@@ -65,11 +65,10 @@ def Uses (scope : String → Prop) : Expr → Prop
 theorem place_issued (e : Emitter) (i : Nat) : ∃ ts p, ObjectCode (e.place i) ts p ∧ numbered? (root p) := by
   apply Places.generated e i (P := fun s => ∃ ts p, ObjectCode s ts p ∧ numbered? (root p))
   · intro stem member n
-    have valid : stem ∈ stems := by simp at member; rcases member with rfl|rfl|rfl <;> decide
+    have valid : stem ∈ stems := by simp at member; rcases member with rfl|rfl|rfl|rfl <;> decide
     exact ⟨_,_,.name (slot e valid n),issued_slot e valid n⟩
-  · intro n
-    have valid : "a" ∈ stems := by decide
-    exact ⟨_,_,.indirect (.name (slot e valid n)),issued_slot e valid n⟩
+  · rintro s ⟨ts,p,base,home⟩
+    exact ⟨_,_,.indirect base,home⟩
   · rintro s ⟨ts,p,base,home⟩ n
     rw [show ".f" = "." ++ "f" from rfl,←String.append_assoc s "." "f",String.append_assoc (s++".")]
     exact ⟨_,_,base.field (field n),home⟩

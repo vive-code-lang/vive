@@ -27,7 +27,7 @@ structure BoundCalls where
   fixed : List Nat := []
   atCall : Std.HashMap Nat String := {}
   parameters : List String := []
-  addresses : Std.HashMap Nat String := {}
+  addresses : Std.HashSet Nat := {}
   locals : List String := []
 
 /-- Indexed membership tied to the ordered roles of the selected variant. -/

@@ -212,7 +212,8 @@ def live (b : BoundFrame) : List String :=
    "  if (frame->owner != (uintptr_t)frame) return false;"] ++ b.checks
 
 private def execution (b : BoundFrame) := "vv_exec_" ++ b.symbol
-def executeSignature (b : BoundFrame) := b.signature b.execution ("const struct " ++ b.tag ++ " *frame")
+def executeAs (b : BoundFrame) (name : String) := b.signature b.execution ("const struct " ++ b.tag ++ " *" ++ name)
+def executeSignature (b : BoundFrame) := b.executeAs "frame"
 
 def declaration (b : BoundFrame) :=
   b.storage ++ "\nextern " ++ b.executeSignature ++ ";\n"

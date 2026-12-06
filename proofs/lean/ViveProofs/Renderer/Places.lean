@@ -51,7 +51,7 @@ theorem slot (e : Emitter) (i : Nat) (h : Name stem) : Name (e.slotName stem i) 
 /-- The fragment of C lvalue syntax used for a slot destination. -/
 inductive Place : String → Prop
   | name (h : Name n) : Place n
-  | deref (h : Name n) : Place ("(*" ++ n ++ ")")
+  | deref (h : Place n) : Place ("(*" ++ n ++ ")")
   | field (base : Place p) (i : Nat) : Place (p ++ ".f" ++ toString i)
   | group (base : Place p) : Place ("(" ++ p ++ ")")
 
@@ -65,8 +65,8 @@ private theorem recordFields {P : String → Prop} (fields : List Nat) (p : P s)
 /-- A property of generated C names closed under the lvalue
     constructors holds for every physical slot. -/
 theorem generated (e : Emitter) (i : Nat) {P : String → Prop}
-    (name : ∀ stem ∈ ["place","a","s"], ∀ n, P (e.slotName stem n))
-    (indirect : ∀ n, P ("(*" ++ e.slotName "a" n ++ ")"))
+    (name : ∀ stem ∈ ["place","a","s","f"], ∀ n, P (e.slotName stem n))
+    (indirect : ∀ {s}, P s → P ("(*" ++ s ++ ")"))
     (field : ∀ {s}, P s → ∀ n : Nat, P (s ++ ".f" ++ toString n)) : P (e.place i) := by
   unfold Emitter.place
   dsimp only
@@ -78,15 +78,19 @@ theorem generated (e : Emitter) (i : Nat) {P : String → Prop}
     · exact name "a" (by simp) _
     split
     · apply indirect
+      unfold Emitter.formal
+      split
+      · rw [show ").f" = ")" ++ ".f" from rfl, ←String.append_assoc]
+        exact field (indirect (name "f" (by simp) _)) _
+      · exact name "a" (by simp) _
     · exact name "s" (by simp) _
 
 theorem place (e : Emitter) (i : Nat) : Place (e.place i) := by
-  have roots (stem : String) (allowed : stem ∈ ["place","a","s"]) (j : Nat) : Name (e.slotName stem j) := by
+  have roots (stem : String) (allowed : stem ∈ ["place","a","s","f"]) (j : Nat) : Name (e.slotName stem j) := by
     apply slot
     simp at allowed
-    rcases allowed with rfl|rfl|rfl <;> simp [Name,Subsequent,Initial,String.toList] <;> decide
-  exact generated e i (fun st h n => .name (roots st h n))
-    (fun n => .deref (roots "a" (by simp) n)) Place.field
+    rcases allowed with rfl|rfl|rfl|rfl <;> simp [Name,Subsequent,Initial,String.toList] <;> decide
+  exact generated e i (fun st h n => .name (roots st h n)) Place.deref Place.field
 
 def SingleLine (s : String) := '\n' ∉ s.toList
 
@@ -114,7 +118,7 @@ private theorem of_name (n : Name name) : SingleLine name := by
 theorem Place.single (h : Place s) : SingleLine s := by
   induction h with
   | name n => exact of_name n
-  | deref n => exact ((SingleLine.append (by unfold SingleLine; decide) (of_name n)).append (by unfold SingleLine; decide))
+  | deref _ ih => exact ((SingleLine.append (by unfold SingleLine; decide) ih).append (by unfold SingleLine; decide))
   | field _ i ih => exact (ih.append (by unfold SingleLine; decide)).append (digits_single i)
   | group _ ih => exact ((SingleLine.append (by unfold SingleLine; decide) ih).append (by unfold SingleLine; decide))
 

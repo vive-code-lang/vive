@@ -6,18 +6,34 @@ import Vive.Core.Native.BoundWorkerPlan
     The existing symbol can call the same body with a fresh frame. -/
 namespace Vive.Core.Native.BoundWorker
 
-private def frame (e : Emitter) (worker : LinkedWorker) (saved : Positions) :=
-  let raw := directWorker worker e.layout e.proc.decl.args e.valueInputs false "p"
-  let names := Std.HashSet.ofList (saved.map fun i => s!"p{i}")
-  HostABI.BoundFrame.ofParams ("args_" ++ worker.symbol) raw.parameters (fun _ => "")
+/-- Shared types can be dereferenced in place. A unit-local type crosses
+    the link as an opaque pointer and regains its type in the provider. -/
+private def frame (e : Emitter) (worker : LinkedWorker) (saved : Positions) :
+    HostABI.BoundFrame × Std.HashSet Nat := Id.run do
+  let raw := directWorker worker e.layout e.proc.decl.args e.valueInputs false "f"
+  let slots := e.proc.decl.args.toArray
+  let retained := Std.HashSet.ofList worker.retained
+  let mut params := raw.parameters.toArray
+  let mut typed := {}
+  let mut names : Std.HashSet String := {}
+  for i in saved do
+    let s := slots[i]!
+    let name := s!"f{i}"
+    names := names.insert name
+    if !rawValue (retained.contains i) s &&
+        (s.ty.isWindow || s.ty == .span || e.layout.isPublicObject s.ty) then
+      params := params.set! i (.single (e.layout.ctype s.ty ++ " *") name)
+      typed := typed.insert i
+  let abi := HostABI.BoundFrame.ofParams ("args_" ++ worker.symbol) params.toList (fun _ => "")
     (bind := fun p => names.contains p.field)
+  return (abi,typed)
 
 private def operands (e : Emitter) (worker : LinkedWorker) (saved : Std.HashSet Nat) :=
-  let name := fun i => (if saved.contains i then "frame->" else "") ++ s!"p{i}"
-  (directWorker worker e.layout e.proc.decl.args e.valueInputs false "p" name).operands
+  let name := fun i => (if saved.contains i then e.frameName ++ "->" else "") ++ s!"f{i}"
+  (directWorker worker e.layout e.proc.decl.args e.valueInputs false "f" name).operands
 
 def invoke (e : Emitter) (worker : LinkedWorker) (proto : String) (saved : Positions) (fresh := false) : String :=
-  let f := frame e worker saved
+  let (f,_) := frame e worker saved
   let actuals := (directWorker worker e.layout e.proc.decl.args e.valueInputs true).operands
   let index := Std.HashSet.ofList saved
   let (bound,remaining) := actuals.zipIdx.partition fun (_,i) => index.contains i
@@ -48,7 +64,7 @@ private def consumers (plan : Selection) (direct : String → Bool) (layouts : F
     let some (.linked link) := w.proc.decl.nativeLeaf | none
     guard (direct w.proc.decl.name && eligible link.toLinkedWorker w.argumentCount)
     let saved ← layouts[link.symbol]?
-    let abi := frame w.toEmitter link.toLinkedWorker saved
+    let (abi,_) := frame w.toEmitter link.toLinkedWorker saved
     return (w.proc.decl.name,(link.toLinkedWorker,abi))
   if targets.isEmpty then return plan
   let lookup := Std.HashMap.ofList targets
@@ -100,9 +116,9 @@ private def produce (entries : Entries) (provider : Option LinkedWorker) (layout
   let some saved := layouts[w.symbol]? | return result
   let some (root,sig) := result.entries.find? (·.1.proc.decl.name == w.symbol) | return result
   let e := root.toEmitter
-  let abi := frame e w saved
+  let (abi,typed) := frame e w saved
   let decls := abi.localDecl :: result.declarations
-  let proto := HostABI.specialize abi.executeSignature
+  let proto := HostABI.specialize (abi.executeAs e.frameName)
   let index := Std.HashSet.ofList saved
   let params := operands e w index
   if !standalone root then
@@ -112,12 +128,10 @@ private def produce (entries : Entries) (provider : Option LinkedWorker) (layout
   -- Read addresses from the immutable frame where they are used. Eager
   -- loads at entry keep many pointers live across a short dispatch path.
   let mut parameters := #[]
-  let mut addresses : Std.HashMap Nat String := {}
-  let retained := Std.HashSet.ofList w.retained
-  let slots := e.proc.decl.args.toArray
+  let mut addresses : Std.HashSet Nat := {}
   for ((p,value),i) in (e.parameters.zip params).zipIdx do
-    if index.contains i && !e.supplied.val.contains i && !rawValue (retained.contains i) slots[i]! then
-      addresses := addresses.insert i value
+    if typed.contains i && !e.supplied.val.contains i then
+      addresses := addresses.insert i
     else parameters := parameters.push s!"  {p} = {value};"
   let body := {root with bound := {e.bound with parameters := parameters.toList, addresses}}
   let entries := result.entries.map fun x => if x.2 == sig then (body,proto) else x
