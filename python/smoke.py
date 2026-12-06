@@ -97,6 +97,7 @@ def exercise(work):
     check_std_import(work)
     check_replacements(work)
     retype_export(work)
+    resize_owner(work)
     print("Mixed package, warm cache, borrowed bytes, C++ ownership, staged build, installed map and IEEE rows passed.")
 
 
@@ -174,6 +175,31 @@ def retype_export(work):
         assert error.stderr.rstrip() in "".join(traceback.format_exception(error))
     else:
         raise AssertionError("an undeclared slot compiled")
+
+
+def resize_owner(work):
+    src = work / "palette"
+    src.mkdir()
+    (src / "vive.toml").write_text(
+        '[package]\nname="palette"\nversion="1"\n[dependencies]\nstd={modules=["owned_vector"]}\n[exports]\n'
+        'create="vive_create"\nadd="vive_add"\ncount="vive_count"\n'
+        '[native]\nsignatures="palette_api"\n')
+    # The private layout changes. All three native signatures stay the same.
+    for i, extra in enumerate(["", "label:word "]):
+        (src / "lib.vive").write_text(f"""record Palette {extra}colors:buffer<u32>
+fn create() -> p:Palette = .(..0)
+fn add(edit p:Palette, val color:u32)
+  vector_push(edit p.colors, move color)?
+fn count(p:&Palette) -> n:word = p.colors.len
+""")
+        product = work / f"palette{i}.so"
+        vive.build(src, product, cc=CC, cache=work / "cache")
+        api = Bindings(C.CDLL(str(product)), "palette_api")
+        n = Word()
+        with api.owner("Palette") as p:
+            assert api.bind("vive_create")(p)
+            assert api.bind("vive_add")(p, 0xabcdef)
+            assert api.bind("vive_count", release_gil=False)(p, C.byref(n)) and n.value == 1
 
 
 def stage_native(work, package, src):

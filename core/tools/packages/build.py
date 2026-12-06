@@ -629,7 +629,7 @@ def build(args, packages, store, work, compiler, compiler_id):
             if not (table and unit["host"]):
                 continue
             if "signatures" in previous:
-                signatures.update(previous["signatures"])
+                signatures[key] = previous["signatures"]
                 continue
         if "members" in unit:
             recipe = "[" + ",".join(store.get("plan-unit", planning.unit_key(plan_key, n))
@@ -681,7 +681,7 @@ def build(args, packages, store, work, compiler, compiler_id):
             details = emitted[i]
             if table and plan[i]["host"]:
                 saved["signatures"] = dict(details["signatures"])
-                signatures.update(saved["signatures"])
+                signatures[key] = saved["signatures"]
             type_extents[key] = details["typeExtents"]
             if type_extents[key]:
                 saved["type_extents"] = type_extents[key]
@@ -823,7 +823,7 @@ def build(args, packages, store, work, compiler, compiler_id):
             if linux and args.thinlto and shutil.which("ld.lld") and not any("-fuse-ld=" in f for f in args.ldflag):
                 linker_flags.append("-fuse-ld=lld")
             if args.kind == "shared" and (not args.target or linux or apple_target(args.target)):
-                public = [*data.versions, *(e["symbol"] for e in exports)]
+                public = [*data.versions, *data.owner_tables, *(e["symbol"] for e in exports)]
                 public.extend("vv_link_" + e["symbol"] for e in exports
                               if e["headerInline"] and link["units"][e["symbol"]]["states"])
                 public.extend("vv_site_" + e["symbol"] for e in exports if e["callSite"])

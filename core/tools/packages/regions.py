@@ -11,6 +11,7 @@ class Regions:
     def __init__(self, packages, images, bodies, structure, store, work, compiler, compiler_id, stats):
         self.store, self.work = store, work
         self.declarations, self.versions = {}, {}
+        self.owner_tables = {}
         # Resolution orders dependencies before importers. Each producer sees
         # only its own declarations and dependencies, including method choices.
         for pkg in packages:
@@ -28,13 +29,18 @@ class Regions:
             for name in pkg.data:
                 self.versions[name] = store.expected("data", name)
 
-    def publish(self, name, key, payload):
+    def publish(self, name, key, payload, declarations=None):
         size = self.declarations[name]["size"]
         if len(payload) != size:
             raise ValueError(f"data.{name}: expected {size} bytes, got {len(payload)}")
-        if payload != self.store.get("data", name):
-            self.store.save("data", name, payload)
-            self.store.save("data-c", name, definition(name, payload))
+        changed = payload != self.store.get("data", name)
+        if changed or (declarations and key != self.store.json("data-inputs", name)):
+            source = definition(name, payload)
+            if declarations:
+                source += declarations()
+            if changed or source != self.store.get("data-c", name):
+                self.store.save("data", name, payload)
+                self.store.save("data-c", name, source)
         self.store.save("data-inputs", name, encode(key))
 
     def archive(self, pkg):
@@ -43,14 +49,40 @@ class Regions:
             if self.store.json("data-inputs", name) != key:
                 self.publish(name, key, distribution.data_bytes(pkg.path, name))
 
-    def signatures(self, name, entries):
-        """Publish the external C prototypes as one NUL-terminated JSON object."""
-        types = {}
-        functions = {symbol: [types.setdefault(t, len(types)) for t in entries[symbol]]
-                     for symbol in sorted(entries)}
-        payload = encode(dict(types=list(types), functions=functions)).encode() + b"\0"
+    def signatures(self, name, units):
+        """Publish the C prototypes and let the target compiler lay out opaque owners."""
+        entries = {symbol: (unit, args) for unit, rows in units.items() for symbol, args in rows.items()}
+        types, functions, owners = {}, {}, {}
+        for symbol in sorted(entries):
+            unit, args = entries[symbol]
+            row = []
+            for t in args:
+                if t not in types:
+                    types[t] = len(types)
+                    if t.startswith("vv_owned_") and t.endswith(" *"):
+                        owners[t[:-2]] = unit
+                row.append(types[t])
+            functions[symbol] = row
+        document = dict(types=list(types), functions=functions)
+        key = {"prototypes": True}
+        if owners:
+            document["owners"] = list(owners)
+            self.owner_tables["vv_owners_" + name] = len(owners)
+            # One declaring header per owner suffices. A private layout can
+            # change without changing any function's C signature.
+            key["headers"] = {unit: self.store.expected("entry-header", unit)
+                              for unit in dict.fromkeys(owners.values())}
+
+        def layouts():
+            lines = [self.store.get("entry-header", unit).decode() for unit in key["headers"]]
+            lines.append(f"const size_t vv_owners_{name}[][3] = {{")
+            for t in owners:
+                lines.append(f"  {{sizeof({t}), _Alignof({t}), offsetof({t}, drop)}},")
+            return "\n".join([*lines, "};", ""])
+
+        payload = encode(document).encode() + b"\0"
         self.declarations[name] = {"size": len(payload)}
-        self.publish(name, {"prototypes": True}, payload)
+        self.publish(name, key, payload, layouts if owners else None)
         self.versions[name] = self.store.expected("data", name)
 
     def generate(self, scope, images, bodies, base, compiler, stats):
@@ -121,6 +153,10 @@ class Regions:
         lines = ['#include <stdint.h>', '#ifdef __cplusplus', 'extern "C" {', '#endif']
         for name, row in self.declarations.items():
             lines.append(f'extern const uint8_t {name}[{row["size"]}];')
+        if self.owner_tables:
+            lines.insert(0, "#include <stddef.h>")
+            for name, count in self.owner_tables.items():
+                lines.append(f"extern const size_t {name}[{count}][3];")
         return "\n".join([*lines, '#ifdef __cplusplus', '}', '#endif', '']).encode()
 
     def objects(self, cc, flags, config, stats):

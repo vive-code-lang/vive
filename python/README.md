@@ -113,7 +113,7 @@ followed by the argument types in `packet.h`. Bind once and reuse the returned
 `release_gil=False` to `bind`.
 
 The binding preserves integer widths, including floating-point bit patterns
-carried as integers. Pointers use `c_void_p`. Supply correctly sized and
+carried as integers. Raw pointers use `c_void_p`. Supply correctly sized and
 aligned storage, keep it alive and respect the borrow and ownership rules
 in the header. Use the exact C spelling to specify a stricter pointer
 type or the layout of a by-value record.
@@ -143,6 +143,61 @@ these flags, even when seeded from another checkout. Pass
 the build with the same inputs and cache yields an empty list. For a larger
 example, the [installed-wheel test](smoke.py) calls an export from a
 [mixed Surface and Core package](../core/tests/integration/packages/mixed/vive.toml).
+
+## Keep a Vive value between calls
+
+Put a buffer and its operations in `palette/lib.vive`.
+
+```vive
+record Palette colors:buffer<u32>
+fn create() -> p:Palette = .(..0)
+fn add(edit p:Palette, val color:u32)
+  vector_push(edit p.colors, move color)?
+fn count(p:&Palette) -> n:word = p.colors.len
+```
+
+In `palette/vive.toml`, select the vector library and export the three operations.
+
+```toml
+[package]
+name = "palette"
+version = "1"
+[dependencies]
+std = { modules = ["owned_vector"] }
+[exports]
+create = "vive_create"
+add = "vive_add"
+count = "vive_count"
+[native]
+signatures = "palette_api"
+```
+
+Pass the same owner to the constructor, editor and reader.
+
+```python
+import ctypes as C
+import vive
+from vive.ffi import Bindings
+
+vive.build("palette", "palette.so")
+api = Bindings(C.CDLL("./palette.so"), "palette_api")
+create, add, count = map(api.bind, ("vive_create", "vive_add", "vive_count"))
+n = C.c_uint64()
+with api.owner("Palette") as p:
+    if not (create(p) and add(p, 0xabcdef) and count(p, C.byref(n))):
+        raise RuntimeError("palette operation failed")
+    print(n.value)  # 1
+```
+
+`api.owner_types` lists the available names. Each scope keeps the
+library loaded and the record at a fixed address. Its layout comes
+from that build. On exit, including an exception, the binding calls
+the record’s disposer if it still owns a value. A `take` can transfer
+that value to Vive.
+
+Finish using borrowed results before editing, transferring or closing
+their owner. The Python binding cannot track references retained by
+the caller or prevent concurrent calls on the same address.
 
 ## Inspect a loop
 

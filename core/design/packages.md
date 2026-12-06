@@ -101,13 +101,22 @@ local to that build.
 
 The table and the C header use the same checked declarations. The table
 covers the root package's ordinary out-of-line exports, including those
-with inline definitions. Use the header for record layouts and auxiliary
-entry points. The table does not describe lifetimes. A host must still
-honor the [native contract](../spec/SPEC.md#vc-013).
+with inline definitions.
 
-`package emit` includes the table as a separate C unit. A body edit that
-preserves the signatures leaves this unit alone. Omit `signatures` to
-leave the table out of the build.
+When these exports accept [opaque owners](#own-a-private-record-in-the-caller),
+`owners` lists their C carrier names. The target C compiler fills one
+row per name in `vv_owners_packet_api`. Each row holds three `size_t`
+values in order. They give the size and alignment of the whole carrier
+and the byte offset of its disposer. The value starts at offset zero.
+[Python uses this table](../../python/README.md#keep-a-vive-value-between-calls)
+to allocate, lend and release a record without knowing its fields.
+Use the header for other layouts and auxiliary entry points. Hosts
+still have to honor the [native borrowing rules](../spec/SPEC.md#vc-013).
+
+`package emit` includes the tables in one separate C unit. It reuses
+the declaring header of each owner. A change to a private layout
+updates the unit even if the prototypes stay the same. Omit
+`signatures` to leave the tables out of the build.
 
 ### Select a native standard module
 
