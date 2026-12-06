@@ -3,7 +3,6 @@ import csv
 import ctypes
 import json
 from pathlib import Path
-import re
 import shutil
 import sys
 import tempfile
@@ -293,18 +292,9 @@ def word_window(tmp):
     print('Word subviews preserve both callee exits and the earlier window-bounds failure.')
 
 
-def copy_core_sources(source, dest):
-    if dest.exists():
-        return
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy(source,dest)
-    for dep in re.findall(r'^import (\S+\.vive)$',dest.read_text(),re.M):
-        copy_core_sources(source.parent/dep,dest.parent/dep)
-
-
 def utf8(tmp):
     pkg=tmp/'utf8'
-    copy_core_sources(ROOT/'core/std/utf8.vive',pkg/'std/utf8.vive')
+    pkg.mkdir()
     (pkg/'api.vive').write_text('module text; domain Word=0..18446744073709551615; '
         'sum Scan { Ok(Word), Err(Word,Word) } '
         'scan(view src:Bytes)->Scan exits ok(valid)=Ok(valid),err(valid,error)=Err(valid,error); '
@@ -324,7 +314,7 @@ def utf8(tmp):
         cores=['scan.vive','client.vive']
         if arm=='core':
             cores.append('policy-core.vive')
-        (pkg/'vive.toml').write_text('[package]\nname="utf8"\nversion="1"\nsources=["std/utf8.vive"]\n'
+        (pkg/'vive.toml').write_text('[package]\nname="utf8"\nversion="1"\n[dependencies]\nstd={modules=["utf8"]}\n'
             +module('text',interface='api.vive',core=cores,surface=['policy.vive'] if arm=='surface' else [])
             +'[exports]\n"text.accept"="vive_accept_utf8"\n')
         out=pkg/(arm+'.so')
@@ -343,13 +333,11 @@ def utf8(tmp):
 def owned_provider_package(tmp):
     """Move a public owned result from a Core provider through an object-only package."""
     fixtures=ROOT/'surface/tests/collections/opaque'
-    vector,bag,client=(tmp/n for n in ('provider-vector','bag','bag-client'))
-    copy_core_sources(ROOT/'core/std/owned_vector.vive',vector/'owned_vector.vive')
-    (vector/'vive.toml').write_text('[package]\nname="vector"\nversion="1"\nsources=["owned_vector.vive"]\n')
+    bag,client=tmp/'bag',tmp/'bag-client'
     bag.mkdir(); client.mkdir()
     shutil.copy(fixtures/'peer/fixture/bag.vive',bag/'bag.vive')
     shutil.copy(fixtures/'application.vive',client/'application.vive')
-    (bag/'vive.toml').write_text('[package]\nname="defs"\nversion="1"\n[dependencies]\nvector={path="../provider-vector"}\n'
+    (bag/'vive.toml').write_text('[package]\nname="defs"\nversion="1"\n[dependencies]\nstd={modules=["owned_vector"]}\n'
         +module('bag',surface=['bag.vive']))
     cache=tmp/'bag-cache'
     command('pack',bag,cache,'-o',tmp/'bag.vpkg')
@@ -457,13 +445,10 @@ implements step(parent,spare,cursor) {
 
 def history(tmp):
     fixture=ROOT/'surface/tests/algorithms/one-head-history'
-    vector=tmp/'vector'
-    copy_core_sources(ROOT/'core/std/owned_vector.vive',vector/'owned_vector.vive')
-    (vector/'vive.toml').write_text('[package]\nname="vector"\nversion="1"\nsources=["owned_vector.vive"]\n')
     p=tmp/'history';p.mkdir()
     shutil.copy(fixture/'source.vive',p/'source.vive')
     name='defra.one_head_history'
-    (p/'vive.toml').write_text('[package]\nname="history"\nversion="1"\n[dependencies]\nvector={path="../vector"}\n'+
+    (p/'vive.toml').write_text('[package]\nname="history"\nversion="1"\n[dependencies]\nstd={modules=["owned_vector"]}\n'+
         module(name,surface=['source.vive'])+f'[exports]\n"{name}.run"="vive_walk"\n')
     out=p/'walk.so';cache=tmp/'walk-cache'
     command('build',p,cache,'-o',out)

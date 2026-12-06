@@ -989,56 +989,20 @@ fn caller(edit data:mutbytes, Read) -> selected latched seen
 
 
 def main():
-    with tempfile.TemporaryDirectory() as directory:
-        check_inline_statement(Path(directory))
-    with tempfile.TemporaryDirectory() as directory:
-        check_fragment_bodies(Path(directory))
-    with tempfile.TemporaryDirectory() as directory:
-        check_tuple_ranges(Path(directory))
-    with tempfile.TemporaryDirectory() as directory:
-        check_local_types(Path(directory))
-        check_local_calls(Path(directory))
-    with tempfile.TemporaryDirectory() as directory:
-        check_tuple_binding(Path(directory))
-    with tempfile.TemporaryDirectory() as directory:
-        check_result_lifetimes(Path(directory))
-    with tempfile.TemporaryDirectory() as directory:
-        check_variant_retry(Path(directory))
-    with tempfile.TemporaryDirectory() as directory:
-        check_constructor_ranges(Path(directory))
-    with tempfile.TemporaryDirectory() as directory:
-        check_initializer_scope(Path(directory))
-    with tempfile.TemporaryDirectory() as directory:
-        check_scalar_order(Path(directory))
-    with tempfile.TemporaryDirectory() as directory:
-        check_prefix_count(Path(directory))
-    with tempfile.TemporaryDirectory() as directory:
-        check_traversal(Path(directory))
-    with tempfile.TemporaryDirectory() as directory:
-        check_return_order(Path(directory))
-    with tempfile.TemporaryDirectory() as directory:
-        check_window_expressions(Path(directory))
-    with tempfile.TemporaryDirectory() as directory:
-        check_whole_windows(Path(directory))
-    with tempfile.TemporaryDirectory() as directory:
-        check_projected_ranges(Path(directory))
-    with tempfile.TemporaryDirectory() as directory:
-        check_named_range_inputs(Path(directory))
-    with tempfile.TemporaryDirectory() as directory:
-        check_forwarded_scope(Path(directory))
-        check_extraction(Path(directory))
-        check_private_calls(Path(directory))
-        check_input_groups(Path(directory))
-    with tempfile.TemporaryDirectory() as directory:
-        check_opened_inputs(Path(directory))
-    with tempfile.TemporaryDirectory() as directory:
-        check_bit_constructors(Path(directory))
-    with tempfile.TemporaryDirectory() as directory:
-        check_packed_floats(Path(directory))
-    with tempfile.TemporaryDirectory() as directory:
-        check_conditional_masks(Path(directory))
-    with tempfile.TemporaryDirectory() as directory:
-        check_code_masks(Path(directory))
+    # A loaded library may outlive its test. Give each caller.so a distinct path.
+    for check in (
+        check_inline_statement, check_fragment_bodies, check_tuple_ranges,
+        check_local_types, check_local_calls, check_tuple_binding,
+        check_result_lifetimes, check_variant_retry, check_constructor_ranges,
+        check_initializer_scope, check_scalar_order, check_prefix_count,
+        check_traversal, check_return_order, check_window_expressions,
+        check_whole_windows, check_projected_ranges, check_named_range_inputs,
+        check_forwarded_scope, check_extraction, check_private_calls,
+        check_input_groups, check_opened_inputs, check_bit_constructors,
+        check_packed_floats, check_conditional_masks, check_code_masks,
+    ):
+        with tempfile.TemporaryDirectory() as directory:
+            check(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word
 codes Event
