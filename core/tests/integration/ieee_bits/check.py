@@ -208,6 +208,57 @@ def saturating_integer(lib):
     assert not checked(1 << 32, 8, 1, out) and out.value == 17
 
 
+def compact_float(lib):
+    read = lib.vive_fp8_bits_to_f32_bits
+    write = lib.vive_f32_bits_to_fp8_bits
+    signed = lib.vive_compact_signed_byte
+    asymmetric = lib.vive_compact_asymmetric
+    out = C.c_uint64()
+    for fn, n in [(read, 4), (write, 5), (signed, 1), (asymmetric, 1)]:
+        fn.argtypes = [C.c_uint64] * n + [C.POINTER(C.c_uint64)]
+        fn.restype = C.c_bool
+
+    def check(fn, *case):
+        *args, expected = case
+        assert fn(*args, out) and out.value == expected, (fn.__name__, args, hex(out.value), hex(expected))
+
+    for width, bias, extend in [(3, 3, 0), (4, 7, 0), (4, 7, 1), (5, 15, 0)]:
+        unit = 1 << (7 - width)
+        terminal = 127 if extend else 128 - unit
+        for code in range(256):
+            mag = code & 127
+            exp, frac = divmod(mag, unit)
+            output = code
+            if mag < terminal:
+                value = math.ldexp(bool(exp) + frac / unit, max(exp, 1) - bias)
+                bits = int.from_bytes(struct.pack('<f', value), 'little')
+            elif mag == terminal and not extend:
+                bits = 0x7f800000
+            else:
+                bits = 0x7fc00000
+                output = (code & 128) | terminal | (unit >> 1)
+            bits |= (code & 128) << 24
+            check(read, code, width, bias, extend, bits)
+            check(write, bits, width, bias, extend, 0, output)
+
+    check(write, 0x3f880000, 4, 7, 1, 1, 0x38)
+    check(write, 0xbf980000, 4, 7, 1, 1, 0xba)
+    check(write, 0x43e80000, 4, 7, 1, 0, 0x7e)
+    check(write, 0x43e80001, 4, 7, 1, 0, 0x7f)
+    check(write, 0xc3e80001, 4, 7, 1, 1, 0xfe)
+    check(write, 0x40800000, 4, -1, 1, 0, 8)
+    check(write, 0xff800000, 5, 15, 0, 1, 0xfb)
+    check(write, 1, 4, 150, 1, 0, 8)
+    check(read, 4, 4, 150, 1, 0)
+    check(read, 12, 4, 150, 1, 2)
+    check(read, 1, 4, -2**31, 0, 0x7f800000)
+    check(read, 0x81, 4, 2**31 - 1, 0, 0x80000000)
+    check(signed, 0xff, 0xbf80)
+    check(asymmetric, 0x3f98, 0x3a)
+    check(asymmetric, 0x7fc0, 1)
+    check(asymmetric, 0xffc0, 129)
+
+
 def binary16(lib):
     exact = lib.vive_f16_bits_to_f32_bits
     quiet = lib.vive_f16_bits_to_quiet_f32_bits
@@ -350,8 +401,20 @@ if __name__ == '__main__':
         out = Path(tmp)
         static_scope(out)
         cases = literals(out)
-        for module in ('ieee_bits', 'ieee_order', 'float_int', 'binary16'):
+        for module in ('ieee_bits', 'ieee_order', 'float_int', 'compact_float_bits', 'binary16'):
             source = CORE/'std'/f'{module}.vive'
+            if module == 'compact_float_bits':
+                custom = out/'compact.vive'
+                custom.write_text(source.read_text() + """
+fn compact_signed_byte code -> bits
+  layout := CompactFloatDecoder(8, 256, 134, 256, 256, 255, 128)
+  return decode_compact_bf16(code, layout)
+
+fn compact_asymmetric bits -> code
+  layout := CompactFloatEncoder(3, 121, 128, 127, 255, 1, 129)
+  return encode_compact_bf16(bits, layout)
+""")
+                source = custom
             if module == 'float_int':
                 custom = out/'float_int.vive'
                 custom.write_text(source.read_text() + """
@@ -400,6 +463,7 @@ instantiate RoundedInteger(rounded_field, f32, word, checked_bits, true)
         order(lib, 64, 0x7ff0000000000000, 0x7ff8000000000000)
         rounding(lib)
         saturating_integer(lib)
+        compact_float(lib)
         binary16_rows(out/'rows', binary16(lib))
     print('IEEE order matched 144 pairs per precision. Ceiling and truncation matched 16,384 inputs each.')
     print('All binary16 encodings and both signs of each rounding boundary matched.')

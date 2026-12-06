@@ -213,6 +213,53 @@ For native floating-point inputs, `private ambient below f32.region_expr x0 < x1
 
 ## Convert numeric encodings
 
+The [compact_float_bits](compact_float_bits.vive) module converts raw FP8 codes
+with a configurable exponent. For example, `fp8_bits_to_f32_bits(0x38, 4, 7, 1)`
+returns `0x3f800000` (one in binary32). Pass the exponent width, bias and range
+extension flag. Use widths 1 through 6. Sign-extend the signed 32-bit bias
+to a 64-bit word, so a bias of −1 is `0xffffffffffffffff`.
+IEEE layouts reserve the last exponent for infinity and NaNs. Range extension
+keeps the last magnitude for NaN and uses its other codes for finite values.
+`f32_bits_to_fp8_bits(bits, width, bias, extend, saturate)` rounds to nearest
+with ties to even. A saturation flag of one maps overflow and infinity to the
+largest finite magnitude. Both directions preserve the sign of zero and quiet
+NaNs with the source sign. `instantiate FP8Conversions(read, write)` declares
+the same operations under local names.
+
+`CompactFloatDecoder(fraction, top, offset, infinity, nan, mask, negative)`
+describes a field with up to seven fraction bits. `top` is the sign bit,
+`offset` is the nonnegative destination bias minus the source bias, `infinity`
+names the infinity magnitude, and `nan` is the start of the NaN interval.
+Set either endpoint to `top` to disable it. For sign-magnitude codes, use
+`mask = 2 * top - 1` and `negative = 0`. Signed bytes use the layout
+`(8, 256, 7 + destination_bias, 256, 256, 255, 128)` to convert two's
+complement to sign and magnitude first. `decode_compact_bf16(code, layout)`
+flushes subnormal results to signed zero. `decode_compact_e4m3` and
+`decode_compact_e5m2` round to nearest with ties to even. The three methods
+map NaNs to the positive quiet code of the destination.
+
+`encode_compact_bf16(bits, layout)` takes a BF16 encoding zero-extended
+to a word in `0..65535` and a
+`CompactFloatEncoder(fraction, first, top, overflow, neg_overflow, nan, neg_nan)`.
+Choose up to six fraction bits and the first normal exponent in the BF16 bias
+domain. For signed E4M3 with bias 7 the first normal is 121. `top` is the sign
+bit. Magnitudes that round to `overflow` or above use the selected signed
+overflow code. The last two fields specify output codes for each sign of NaN.
+`instantiate CompactFloatCodec(Decoder, Encoder, read, write)` declares both
+layouts, `read_bf16`, `read_e4m3`, `read_e5m2` and `write` under local names.
+
+These layouts decode E4M3FN to BF16 and encode it back with saturation.
+The decoder applies a bias difference of 120. The encoder puts the first
+normal at BF16 exponent 121, saturates at ±448 and reserves 127 and 255
+for signed NaNs.
+
+```vive
+decoder := CompactFloatDecoder(3, 128, 120, 128, 127, 255, 0)
+encoder := CompactFloatEncoder(3, 121, 128, 126, 254, 127, 255)
+half = decode_compact_bf16(0x38, decoder)?     # 0x3f80
+code = encode_compact_bf16(half, encoder)?    # 0x38
+```
+
 Select the [binary16](binary16.vive) standard module for IEEE half-precision conversions. Inputs use the low 16 or 32 bits for binary16 and binary32, and the whole word for binary64. Widening is exact for finite values and infinities. `f16_bits_to_f32_bits` preserves NaN sign, payload and signaling. `f16_bits_to_quiet_f32_bits` also sets the quiet bit. `f16_bits_to_canonical_f32_bits` returns `0x7fc00000` for every NaN.
 
 `f32_bits_to_f16_bits` and `f64_bits_to_f16_bits` round once from the input precision to nearest with ties to even and gradual underflow. Overflow yields signed infinity and every NaN yields `0x7e00`. `f32_bits_to_raw_f16_bits` and `f64_bits_to_raw_f16_bits` preserve the NaN sign and high ten fraction bits. They set the fraction to 1 when all ten are zero. These helpers preserve signed zero and use integer operations independent of the host floating-point environment.
