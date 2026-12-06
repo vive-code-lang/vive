@@ -761,63 +761,6 @@ private def borrowedPath? (t : Token) (e : Expr) : Compile (Option IndexedPath) 
     problem t "expected an addressable resident"
   return some path
 
-partial def bindingType (e : Expr) : Compile String := do
-  if let some (_,ty) ← byteProjection? e then return ty.spelling
-  if (← bitField? bindingType e).isSome then return "word"
-  if let .field base {text := "bits", ..} := e then
-    if (← bitProjection? (← bindingType base)).isSome then return "word"
-  if let some ty ← hostType? e then return ty
-  match e with
-  | .propagate _ v => return ← bindingType v
-  | .window parent site .. | .unary { text := "edit", .. } (.window parent site ..) =>
-    let some (_,ty) := (← get).calls.window? (← bindingType parent) (e matches .unary ..)
-      | problem (site.token "[") "expected a contiguous sequence"
-    return ty
-  | .name n =>
-    if n.isDecimal then return "f64"
-    return (← nameType n.text).getD "word"
-  | .field .. =>
-    if let some path ← indexedPath? e then return path.ty
-    if let some ty ← fieldType? e then return ty
-  | .index base .. =>
-    if let some (_,fmt) ← cellLayout? base then return fmt.valueType
-    if let .name t := base then
-      match ← tableKind? t with
-      | some (.floating p) => return p.spelling
-      | some (.bytes _) => return "bytes"
-      | _ => pure ()
-    if let some ty ← fieldType? base then
-      if let some (_,elem) := (← get).shapes.indexed? ty then return elem
-    if let some path ← indexedPath? e then return path.ty
-    if let some fmt := PackedLayout.access? base then return fmt.valueType
-  | .binary op x y =>
-    if (comparison? op.text).isNone then
-      let ty ← bindingType x
-      if ← isFixedInteger ty then return ty
-      let other ← bindingType y
-      if ← isFixedInteger other then return other
-      if ty == "f32" || other == "f32" then return "f32"
-      if ty == "f64" || other == "f64" then return "f64"
-  | .call t _ =>
-    if ← staticFloat t then return "f64"
-    let target ← callTarget t.text
-    if ← intrinsicReflection {t with text := target} then return if target == "nameof" then "bytes" else "word"
-    if let some (ty,_) ← bitsConstructor? t.text then return ty
-    if ← integerConstructor target then return target
-    if let .ok (some call) := (← get).calls.lookup target then
-      if let [out] := call.successResults then
-        if let some ty := out.type then
-          if ty == "f32" || ty == "f64" then return ty
-    if let some (ty,_) := constructorType? (← get).shapes (← get).calls.nominals t.text none then return ty
-  | .unary op arg =>
-    if op.text == "&" then
-      if let some path ← borrowedPath? op arg then return "ref<" ++ path.ty ++ ">"
-      return ← (← resolvePlace op arg).borrowType op
-    if op.text == "move" then return (← transfer op arg).2.2
-    if op.text == "-" then return ← bindingType arg
-  | _ => pure ()
-  return "word"
-
 /-- A declared destination supplies the result type even when the record's
     definition lives in another module. Core checks access and loan origin. -/
 private def Place.borrow (p : Place) (t : Token) (dest : Option String) : Compile String := do
@@ -874,19 +817,142 @@ def expressionCall? : Expr → Compile (Option ResolvedCall)
   | .call t args => resolveCall? t args
   | _ => pure none
 
+private def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) := do
+  let ⟨t,args,callee⟩ := call
+  let inputs := callee.inputs
+  let args ← if args.any rangeArgument then do
+    unless callee.logical do problem t "forwarded expression inputs require a logical signature"
+    let s ← get
+    let mode := s.calls.forwardedMode callee (fun n => s.types[s.path n]?)
+    let expanded ← expandArguments t args.toList inputs (·.name) mode (initializing := false)
+    pure expanded.toArray
+  else pure args
+  unless inputs.length == args.size do problem t s!"{t.text} expects {inputs.length} inputs"
+  return args
+
+private def isProducer : Expr → Bool
+  | .propagate _ arg => isProducer arg
+  | e@(.call ..) => (PackedLayout.access? e).isNone
+  | _ => false
+
+/-- The input of a field, index or window may come from a producer call. -/
+private def producer? : Expr → Option Expr
+  | .unary {text := "&", ..} arg => producer? arg
+  | .field base _ | .index base .. | .window base .. =>
+    if isProducer base then some base else producer? base
+  | _ => none
+
+private def selectFrom (slot : Expr) : Expr → Expr
+  | .unary op arg => .unary op (selectFrom slot arg)
+  | .field base field => .field (selectFrom slot base) field
+  | .index base site index => .index (selectFrom slot base) site index
+  | .window base site start count => .window (selectFrom slot base) site start count
+  | _ => slot
+
+/-- Resolve a producer's scalar context before evaluating its inputs.
+    Final admission uses the actual places at the call's operand position. -/
+private def ResolvedCall.resultHint? (call : ResolvedCall) (typeOf : Expr → Compile String) : Compile (Option String) := do
+  let mut c := call.callee
+  unless c.typeParams.isEmpty do
+    let args ← call.operands
+    let mut evidence := #[]
+    for (f,e) in c.inputs.zip args.toList do
+      let ty ← typeOf e
+      evidence := evidence.push (f,ty)
+    let .ok resolved := (← get).calls.inferExpression c evidence none | return none
+    c := resolved
+  let [out] := c.successResults | return none
+  return out.type <|> c.frame.resultType out.name
+
+private partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
+  let projecting := projecting || (producer? e).isSome
+  let bindingType := bindingHint projecting
+  if let some (_,ty) ← byteProjection? e then return ty.spelling
+  if (← bitField? bindingType e).isSome then return "word"
+  if let .field base {text := "bits", ..} := e then
+    if (← bitProjection? (← bindingType base)).isSome then return "word"
+  if let some ty ← hostType? e then return ty
+  match e with
+  | .propagate _ v => return ← bindingType v
+  | .window parent site .. | .unary { text := "edit", .. } (.window parent site ..) =>
+    let some (_,ty) := (← get).calls.window? (← bindingType parent) (e matches .unary ..)
+      | problem (site.token "[") "expected a contiguous sequence"
+    return ty
+  | .name n =>
+    if n.isDecimal then return "f64"
+    return (← nameType n.text).getD "word"
+  | .field base field =>
+    if let some path ← indexedPath? e then return path.ty
+    if let some ty ← fieldType? e then return ty
+    if projecting then
+      if let .ok ty := (← get).shapes.project (← bindingType base) [field.text] then return ty
+  | .index base .. =>
+    if let some (_,fmt) ← cellLayout? base then return fmt.valueType
+    if let .name t := base then
+      match ← tableKind? t with
+      | some (.floating p) => return p.spelling
+      | some (.bytes _) => return "bytes"
+      | _ => pure ()
+    if let some ty ← fieldType? base then
+      if let some (_,elem) := (← get).shapes.indexed? ty then return elem
+    if let some path ← indexedPath? e then return path.ty
+    if let some fmt := PackedLayout.access? base then return fmt.valueType
+    if projecting then
+      if let some (_,elem) := (← get).shapes.indexed? (← bindingType base) then return elem
+  | .binary op x y =>
+    if (comparison? op.text).isNone then
+      let ty ← bindingType x
+      if ← isFixedInteger ty then return ty
+      let other ← bindingType y
+      if ← isFixedInteger other then return other
+      if ty == "f32" || other == "f32" then return "f32"
+      if ty == "f64" || other == "f64" then return "f64"
+  | .call t args =>
+    if ← staticFloat t then return "f64"
+    let target ← callTarget t.text
+    if ← intrinsicReflection {t with text := target} then return if target == "nameof" then "bytes" else "word"
+    if let some (ty,_) ← bitsConstructor? t.text then return ty
+    if ← integerConstructor target then return target
+    if projecting then
+      if let some call ← resolveCall? t args then
+        if let some ty ← call.resultHint? bindingType then return ty
+    if let .ok (some call) := (← get).calls.lookup target then
+      if let [out] := call.successResults then
+        if let some ty := out.type then
+          if ty == "f32" || ty == "f64" then return ty
+    if let some (ty,_) := constructorType? (← get).shapes (← get).calls.nominals t.text none then return ty
+  | .unary op arg =>
+    if op.text == "&" then
+      if projecting && (producer? arg).isSome then
+        return "ref<" ++ ((← bindingType arg).splitOn "@").head! ++ ">"
+      if let some path ← borrowedPath? op arg then return "ref<" ++ path.ty ++ ">"
+      return ← (← resolvePlace op arg).borrowType op
+    if op.text == "move" then return (← transfer op arg).2.2
+    if op.text == "-" || (projecting && op.text == "edit") then return ← bindingType arg
+  | _ => pure ()
+  return "word"
+
+def bindingType := bindingHint false
+
 private inductive Destination where
+  | temporary
   | place (name : String)
   | word (name : String)
   | bind (token : Token) (lexical : Bool)
 
 private def Destination.locate (d : Destination) (ty : String) : Compile String :=
   match d with
+  | .temporary => do
+    let slot ← freshSlot ty
+    modify fun s => {s with newlyDeclared := slot :: s.newlyDeclared}
+    return slot
   | .place n => pure n
   | .word n => do if ← isFixedInteger ty then freshSlot ty else pure n
   | .bind token true => declare token ty
   | .bind token false => bindLocal token ty
 
 private def Destination.expectedType : Destination → Compile (Option String)
+  | .temporary => pure none
   | .place name | .word name => placeType name
   | .bind t lexical => do
     let declared ← if lexical then pure none else nameType t.text
@@ -1332,8 +1398,20 @@ mutual
       emit e.site ["int.bits",dst,← word e]
       return some dst
 
+  /-- Lower the producer once, at its usual operand position. Every
+      subsequent projection reads the slot supplied on success. -/
+  partial def prepareSelection (e : Expr) : Compile Expr := do
+    let some producer := producer? e | return e
+    let slot ← match ← expressionCall? producer with
+      | some call => do
+        let #[result] ← callResults call (some #[.temporary]) | problem call.target "expected one result in this position"
+        pure result
+      | none => value producer
+    return selectFrom (.name (producer.site.token slot)) e
+
   private partial def value (e : Expr) (dest : Option String := none)
       (expected : Option String := none) (checked := false) : Compile String := do
+    let e ← prepareSelection e
     if let some (site,payload,start,width) ← bitField? bindingType e then
       let op := fun (symbol x y : String) (dst : Option String) =>
         let t := site.token symbol
@@ -1706,14 +1784,7 @@ mutual
       (expected : Option String := none) : Compile (Array String) := do
     let ⟨t,args,callee⟩ := call
     let inputs := callee.inputs
-    let args ← if args.any rangeArgument then do
-      unless callee.logical do problem t "forwarded expression inputs require a logical signature"
-      let s ← get
-      let mode := s.calls.forwardedMode callee (fun n => s.types[s.path n]?)
-      let expanded ← expandArguments t args.toList inputs (·.name) mode (initializing := false)
-      pure expanded.toArray
-    else pure args
-    unless inputs.length == args.size do problem t s!"{t.text} expects {inputs.length} inputs"
+    let args ← call.operands
     let hints ← if !callee.typeParams.isEmpty then do
       let results ← match dests with
         | some ds => ds.toList.mapM Destination.expectedType
@@ -1738,7 +1809,7 @@ mutual
       let mut i := 0
       let last ← lastInputEdit args
       for f in inputs do
-        let a := args[i]!
+        let a ← prepareSelection args[i]!
         let (arg,mode) := match a with
           | .unary op e => if ["edit","move","&"].contains op.text then (e,op.text) else (a,"")
           | _ => (a,"")
@@ -1945,6 +2016,7 @@ def bindCall? (targets : Array Token) (expr : Expr) (declaration := false) : Com
     the new local directly, including for a borrow or an owned record. -/
 def declareTuple (names : Array Token) (values : Array Expr) : Compile Unit := do
   let slots ← values.mapM fun e => do
+    let e ← prepareSelection e
     if let some call ← expressionCall? e then
       let #[slot] ← callResults call none | problem call.target "expected one result in this position"
       return slot

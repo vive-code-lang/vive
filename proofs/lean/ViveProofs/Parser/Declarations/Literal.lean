@@ -46,17 +46,8 @@ private theorem reference_not_scalar (h : Reference child s e t) : scalarExpr e 
     · rw [← List.foldl_map]
       exact fields_not_scalar _ rfl
 
-private theorem question_stop (h : Steps Question a s e t) (lit : scalarExpr e) :
-    a = e ∧ s = t ∧ (token s).text ≠ "?" := by
-  induction h with
-  | done stop => cases stop; exact ⟨rfl,rfl,by assumption⟩
-  | more first _ ih =>
-    obtain ⟨rfl,_⟩ := ih lit
-    cases first
-    cases lit
-
 private theorem selector_stop (h : Steps (Selector false child) a s e t) (lit : scalarExpr e) :
-    a = e ∧ s = t ∧ (token s).text ≠ "." ∧ (token s).text ≠ "[" := by
+    a = e ∧ s = t ∧ (token s).text ≠ "." ∧ (token s).text ≠ "[" ∧ (token s).text ≠ "?" := by
   induction h with
   | done stop =>
     cases stop with
@@ -74,12 +65,11 @@ private theorem atom_iff (value : s.logicalFrame = false) (lit : scalarExpr e) :
     cases tree with
     | binary => cases lit
     | term h =>
-      obtain ⟨a,u,head,mid,v,selectors,questions⟩ := (operand_iff value).mp h
-      obtain ⟨rfl,rfl,op⟩ := question_stop questions lit
-      obtain ⟨rfl,rfl,f,i⟩ := selector_stop selectors lit
+      obtain ⟨a,u,head,selectors⟩ := (operand_iff value).mp h
+      obtain ⟨rfl,rfl,f,i,op⟩ := selector_stop selectors lit
       exact ⟨head,f,i,op,by omega⟩
   · rintro ⟨head,stop⟩
-    have term := (operand_iff value).mpr ⟨_,_,head,_,_,.done (.stop ⟨stop.field,stop.index⟩),.done (.stop stop.question)⟩
+    have term := (operand_iff value).mpr ⟨_,_,head,.done (.stop ⟨stop.field,stop.index,stop.question⟩)⟩
     exact ⟨12,.term term,by decide,by simp [stop.infix_]⟩
 
 private theorem initial_literal (value : s.logicalFrame = false) (h : ReadExpr 1 s e t)

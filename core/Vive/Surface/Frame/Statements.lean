@@ -88,7 +88,7 @@ private def initialValue (n : Token) (ty : String) (e : Expr) : Compile Unit := 
   nameLocal n dst false
 
 private def initializedPlace (n : Token) (ty : Option String) : Compile Unit := do
-  let e ← syntaxP valueExpression
+  let e ← prepareSelection (← syntaxP valueExpression)
   let s ← get
   if ty.isNone && !s.placeTypes.named.contains n.text && s.logical.isSome then
     if ← bindCall? #[n] e true then return
@@ -299,7 +299,7 @@ private def assignLocals (first : Token) : Compile Unit := do
     while Identifier.valid (← peek).text && (← peekAt 1).text == "=" do
       targets := targets.push (← name)
       expect "="
-  let e ← syntaxP valueExpression
+  let e ← prepareSelection (← syntaxP valueExpression)
   let logical := (← get).logical.isSome
   if logical && targets.size == 1 then
     if ← bindCall? targets e declaration then

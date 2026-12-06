@@ -35,6 +35,42 @@ def observe(fn, *inputs):
     return tuple(v.value for v in values)
 
 
+def check_result_selection(work):
+    source = """places: word
+struct Cell<T> value:T
+struct Packet cell:Cell<u8>
+
+private fn advance edit clock -> c:Cell<u8>
+  clock += 1
+  guard clock > 1
+  return .(u8(clock))
+
+private fn digits a b c -> total = 100 * a + 10 * b + c
+private fn saved<T>(value:T) -> c:Cell<T> = .(value)
+private fn lend data:bytes -> part:bytes@data = data[..]
+private fn borrow p:&Packet -> row:&Packet@p = &p
+private fn octet c:&Cell<u8> -> value:u8 = c.value
+
+private fn advance_row edit clock, data:bytes -> order byte successor
+  n = digits(clock, advance(edit clock)?.value, clock)?
+  item = lend(data)?[clock & 1]
+  p := Packet(Cell<u8>(u8(clock)))
+  field := octet(&borrow(&p)?.cell)?
+  next := 1 + saved(field)?.value
+  return n, item, next
+
+fn caller val clock, data:bytes -> order byte successor
+  if try advance_row(..) return
+  return clock, 0, 0
+"""
+    fn = export(work, source, [WORD, BYTE, c.c_size_t])
+    values = (c.c_uint8 * 2)(7, 8)
+    assert observe(fn, 2, values, 2) == (233, 8, 4)
+    assert observe(fn, 0, values, 0) == (1, 0, 0)
+    assert observe(fn, 2, values, 1) == (3, 0, 0)
+    assert observe(fn, 254, values, 2) == (255, 0, 0)
+
+
 def check_inline_statement(work):
     source = """places: word
 private fn accept(pos)
@@ -1727,7 +1763,7 @@ fn caller(x) -> value a b
 def main():
     # A loaded library may outlive its test. Give each caller.so a distinct path.
     for check in (
-        check_inline_statement, check_fragment_bodies, check_tuple_ranges,
+        check_result_selection, check_inline_statement, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_tuple_binding, check_trailing_dimensions, check_opened_members,
         check_anonymous_results, check_result_lifetimes, check_tested_operands, check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_checked_constructor,

@@ -459,6 +459,16 @@ consecutive places up to the next comma. For example, `pair(edit a[i].x
 b[j].y, mode)?` edits both fields. Each place retains its own evaluation
 order, permissions and loan checks. Use commas between computed arguments.
 
+A call result can supply the record, indexed element or window for the next
+read. In `total = advance(edit counter)?.value`, the call runs once, with the
+usual refusal continuation, and `value` is read from its result on success.
+In `digits(counter, advance(edit counter)?.value, counter)?` the first and
+last arguments see the counter before and after the edit. A returned view
+can supply `lend(data)?[i]` or `lend(data)?[start,count]`. In
+`read(&borrow(&row)?.cell)?`, the field loan lasts through the call to
+`read` and retains its original backing. The selector uses the permissions
+and lifetime of a fresh local bound to the result. [Evaluation, refusal and loans](../../core/tests/integration/source_forms/logical_calls.py)
+
 A logical call in an expression can forward any one contiguous run of matching input names. In `next = read(.., width)?`, lookup binds the prefix to the caller's visible places in the callee's input order. With `read(..packet.bounds, width)?`, the same input names select fields of `packet.bounds`. A projected source is a named place followed by zero or more field selectors. The receiving logical signature supplies each forwarded place's edit or move mode. A forwarded shared-reference input borrows its place before the next operand is evaluated. For example, with `data:&buffer<u8>` as the first input, `read(..packet, n)?` supplies `&packet.data`. A place that is already a shared reference passes through unchanged. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression. A standalone logical call with a forwarded range uses this input convention when an explicit operand has an edit, move or borrow marker, or computes a value such as a conversion or nested call.
 
 Named operands immediately after a range override individual positions. In `request(.., count: limit)?`, the `count` input comes from `limit`. In `Row(1, ..bounds, middle: value, 2)`, the first and last positional operands select the ends of the record. The range fills the fields between them by name from `bounds`, using `value` for `middle`. Each named position must belong to the range and appear once, in declaration order. The source can omit the overridden field. Explicit operands keep their usual modes and evaluate once at their position. This rule also applies to constructor literals, as in `Row(..0, count: width)`. [Executable cases](../../core/tests/integration/source_forms/logical_calls.py)

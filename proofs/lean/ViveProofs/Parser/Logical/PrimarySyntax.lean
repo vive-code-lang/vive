@@ -103,6 +103,10 @@ private theorem selectors (read : Children g body child) (forms : Supplies g sha
   | done stop => cases stop; exact ⟨.refl,Series.empty⟩
   | more step tail ih =>
     cases step with
+    | mark question =>
+      have op : AngleSyntax g suffix _ _ := (AngleSyntax.literal question).right.right.right
+      obtain ⟨span,ops⟩ := ih scope.advance
+      exact ⟨Span.advance.trans span,(Series.single op).append ops⟩
     | whole start hit =>
       simp only [whole,leadingDots,Bool.and_eq_true,beq_iff_eq,true_and] at hit
       have form := windowing forms start ((AngleSyntax.literal hit.1).seq .absent).left hit.2
@@ -132,21 +136,11 @@ private theorem selectors (read : Children g body child) (forms : Supplies g sha
       obtain ⟨b,ops⟩ := ih (scope.advance.next a).advance
       exact ⟨((Span.advance.trans a).trans .advance).trans b,(indexing start first.right close).append ops⟩
 
-private theorem questions (h : Steps Question x s y t) : Span s t ∧ Series g suffix s t := by
-  induction h with
-  | done stop => cases stop; exact ⟨.refl,Series.empty⟩
-  | more step tail ih =>
-    cases step with
-    | add question =>
-      have op : AngleSyntax g suffix _ _ := (AngleSyntax.literal question).right.right.right
-      exact ⟨Span.advance.trans ih.1,(Series.single op).append ih.2⟩
-
 theorem atom_syntax (read : Children g body child) (forms : Supplies g shapes) :
     Yields g body (Atom child body) (Prefix g) := by
-  rintro s x t scope ⟨_,_,start,_,_,pick,mark⟩
+  rintro s x t scope ⟨_,_,start,pick⟩
   obtain ⟨a,term⟩ := head_syntax read forms scope start
   obtain ⟨b,ops⟩ := selectors read forms (scope.next a) pick
-  obtain ⟨c,last⟩ := questions (g := g) mark
-  exact ⟨(a.trans b).trans c,term.append (ops.append last)⟩
+  exact ⟨a.trans b,term.append ops⟩
 
 end ViveProofs.Parser.Logical.Shapes

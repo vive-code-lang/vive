@@ -3,9 +3,7 @@ import ViveProofs.Parser.Arguments
 import ViveProofs.Parser.Path
 import ViveProofs.Parser.Region
 
-/-! Postfix operators in the value parser. Field selectors, indices
-    and windows compose from left to right. A stream
-    of question marks then propagates the accumulated expression. -/
+/-! Field selectors, indices, windows and propagation compose from left to right. -/
 namespace ViveProofs.Parser
 
 open Vive.Surface
@@ -29,7 +27,8 @@ def whole (logical : Bool) (s : Cursor) :=
 /-- The data of a single selector, including the original location of
     its field name or opening bracket. -/
 inductive Selector (logical : Bool) (child : ExprRule) (base : Expr) (s : Cursor) : ForInStep Expr → Cursor → Prop
-  | stop (boundary : (token s).text ≠ "." ∧ (token s).text ≠ "[") :
+  | mark (op : (token s).text = "?") : Selector logical child base s (.yield (.propagate (token s) base)) (advance s)
+  | stop (boundary : (token s).text ≠ "." ∧ (token s).text ≠ "[" ∧ (token s).text ≠ "?") :
       Selector logical child base s (.done base) s
   | field (dot : (token s).text = ".")
       (name : Named (advance s) (token (advance s)).text)
@@ -51,18 +50,14 @@ inductive Selector (logical : Bool) (child : ExprRule) (base : Expr) (s : Cursor
       (last : child 1 (advance u) hi v) (close : (token v).text = "]") :
       Selector logical child base s (.yield (.window base (token s).toSite lo hi)) (advance v)
 
-inductive Question (base : Expr) (s : Cursor) : ForInStep Expr → Cursor → Prop
-  | stop (boundary : (token s).text ≠ "?") : Question base s (.done base) s
-  | add (op : (token s).text = "?") : Question base s (.yield (.propagate (token s) base)) (advance s)
-
-def Suffix (logical : Bool) (child : ExprRule) (base : Expr) (s : Cursor) (value : Expr) (t : Cursor) : Prop :=
-  ∃ e u, Steps (Selector logical child) base s e u ∧ Steps Question e u value t
+abbrev Suffix (logical : Bool) (child : ExprRule) := Steps (Selector logical child)
 
 theorem Lifts.selector {child other : ExprRule} (f : Lifts (child 1) (other 1) (advance lo) hi) (base) :
     Lifts (Selector logical child base) (Selector logical other base) lo hi := by
   intro s x t h
   cases h with
   | stop end_ => exact .known .refl (.stop end_)
+  | mark op => exact .known .advance (.mark op)
   | field dot name pick =>
     exact (((Applications.selection_lifts f pick).before .advance).lead).map (.field dot name ·)
   | whole bracket dots => exact .known ((Span.advance.trans .advance).trans .advance) (.whole bracket dots)
@@ -73,25 +68,16 @@ theorem Lifts.selector {child other : ExprRule} (f : Lifts (child 1) (other 1) (
   | window bracket form a dots b close =>
     exact ((((f a).after .advance).seq ((f b).after .advance) fun a b => Selector.window bracket form a dots b close).lead)
 
-theorem Question.framed (base) : Framed (Question base) := by
-  intro s x t h
-  cases h with
-  | stop _ => exact .refl
-  | add _ => exact .advance
-
 theorem Lifts.suffix {child other : ExprRule} (f : Lifts (child 1) (other 1) (advance lo) hi) (base) :
     Lifts (Suffix logical child base) (Suffix logical other base) lo hi := by
-  rintro s x t ⟨e,u,pick,mark⟩
-  exact (steps f.selector pick).seq (steps (fun x => Lifts.id (p := Question x) (Question.framed x)) mark)
-    fun p m => ⟨e,u,p,m⟩
+  exact steps f.selector
 
-private theorem loops (logical : Bool) :
-    ∃ pick mark : Expr → Parse (ForInStep Expr),
-      (∀ base, Vive.Surface.Parser.postfix logical base = (loop pick base >>= loop mark)) ∧
-      (∀ base s e t, Reads (pick base) s e t ↔ Selector logical ReadExpr base s e t) ∧
-      (∀ base s e t, Reads (mark base) s e t ↔ Question base s e t) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  rotate_left 2
+private theorem loopSpec (logical : Bool) :
+    ∃ pick : Expr → Parse (ForInStep Expr),
+      (∀ base, Vive.Surface.Parser.postfix logical base = loop pick base) ∧
+      (∀ base s e t, Reads (pick base) s e t ↔ Selector logical ReadExpr base s e t) := by
+  refine ⟨?_, ?_, ?_⟩
+  rotate_left 1
   · intro base
     rw [Vive.Surface.Parser.postfix]
     simp only [bind_pure, forIn_eq]
@@ -103,17 +89,19 @@ private theorem loops (logical : Bool) :
     constructor
     · rintro (⟨dot, name, _, pick, rfl⟩ | ⟨noDot, rest⟩)
       · exact .field dot name pick
-      rcases rest with ⟨bracket, whole | ⟨form, _, _, first, tail⟩⟩ | ⟨end_, rfl, rfl⟩
+      rcases rest with ⟨bracket, whole | ⟨form, _, _, first, tail⟩⟩ | ⟨end_, ⟨op,rfl,rfl⟩ | ⟨done_,rfl,rfl⟩⟩
       · rcases whole with ⟨dots,⟨stop,rfl,rfl⟩ | ⟨written,_,_,count,close,rfl,rfl⟩⟩
         · exact .whole bracket ⟨dots,stop⟩
         · exact .counted bracket dots written count close
       · rcases tail with ⟨_, close, rfl, rfl⟩ | ⟨dots, _, _, last, close, rfl, rfl⟩
         · exact .index bracket form first close
         · exact .window bracket form first dots last close
-      · exact .stop ⟨noDot, end_⟩
+      · exact .mark op
+      · exact .stop ⟨noDot,end_,done_⟩
     · intro h
       cases h with
-      | stop stop => exact .inr ⟨stop.1, .inr ⟨stop.2, rfl, rfl⟩⟩
+      | mark op => simp [op]
+      | stop stop => simp [stop.1,stop.2.1,stop.2.2]
       | field dot name pick => exact .inl ⟨dot, name, _, pick, rfl⟩
       | whole bracket dots =>
         exact .inr ⟨by simp [bracket], .inl ⟨bracket, .inl ⟨dots.1,.inl ⟨dots.2,rfl,rfl⟩⟩⟩⟩
@@ -123,21 +111,8 @@ private theorem loops (logical : Bool) :
         exact .inr ⟨by simp [bracket], .inl ⟨bracket, .inr ⟨form, _, _, first, .inl ⟨by cases logical <;> simp [close], close, rfl, rfl⟩⟩⟩⟩
       | window bracket form first dots last close =>
         exact .inr ⟨by simp [bracket], .inl ⟨bracket, .inr ⟨form, _, _, first, .inr ⟨dots, _, _, last, close, rfl, rfl⟩⟩⟩⟩
-  · intro base s e t
-    simp only [reads_bind, reads_ite, reads_peek, reads_take, reads_pure, pure_bind,
-      and_assoc, exists_and_left, exists_eq_left', beq_iff_eq]
-    constructor
-    · rintro (⟨mark,rfl,rfl⟩ | ⟨end_,rfl,rfl⟩)
-      · exact .add mark
-      · exact .stop end_
-    · intro h
-      cases h with
-      | add mark => exact .inl ⟨mark, rfl, rfl⟩
-      | stop end_ => exact .inr ⟨end_, rfl, rfl⟩
-
 theorem postfix_iff : Reads (Vive.Surface.Parser.postfix logical base) s x t ↔ Suffix logical ReadExpr base s x t := by
-  obtain ⟨pick, mark, eq, hp, hm⟩ := loops logical
-  rw [eq, reads_bind]
-  simp only [loop_iff, Steps.congr hp, Steps.congr hm, Suffix]
+  obtain ⟨pick,eq,hp⟩ := loopSpec logical
+  rw [eq,loop_iff,Steps.congr hp]
 
 end ViveProofs.Parser

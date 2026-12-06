@@ -548,8 +548,8 @@ mutual
             lhs := .window lhs next.toSite first (← expression)
           else lhs := .index lhs next.toSite first
         expect "]"
+      else if next.text == "?" then lhs := .propagate (← take) lhs
       else break
-    while (← peek).text == "?" do lhs := .propagate (← take) lhs
     return lhs
   partial_fixpoint
 

@@ -82,6 +82,10 @@ theorem selectors_syntax (read : Children g child) (forms : Supplies g expressio
   | done stop => cases stop; exact ⟨.refl,Series.empty⟩
   | more step tail ih =>
     cases step with
+    | mark question =>
+      have op : Syntax g suffix _ _ := (Syntax.literal question).right.right.right
+      obtain ⟨span,ops⟩ := ih plain.advance
+      exact ⟨Span.advance.trans span,(Series.single op).append ops⟩
     | whole _ dots | counted _ dots => simp [whole,leadingDots] at dots
     | window start _ from_ dots to_ close =>
       obtain ⟨a,left,_⟩ := read.flat 1 plain.advance from_
@@ -100,20 +104,9 @@ theorem selectors_syntax (read : Children g child) (forms : Supplies g expressio
       obtain ⟨b,ops⟩ := ih (plain.advance.span a).advance
       exact ⟨((Span.advance.trans a).trans .advance).trans b,(indexing start first close).append ops⟩
 
-theorem questions_syntax (h : Steps Question x s y t) : Span s t ∧ Series g suffix s t := by
-  induction h with
-  | done stop => cases stop; exact ⟨.refl,Series.empty⟩
-  | more step tail ih =>
-    cases step with
-    | add question =>
-      have op : Syntax g suffix _ _ := (Syntax.literal question).right.right.right
-      exact ⟨Span.advance.trans ih.1,(Series.single op).append ih.2⟩
-
 theorem suffix_syntax (read : Children g child) (forms : Supplies g expressionShapes) (base) :
     Yields (Suffix false child base) (Series g suffix) := by
-  rintro s x t plain ⟨_,_,pick,mark⟩
-  obtain ⟨a,choose⟩ := selectors_syntax read forms plain pick
-  obtain ⟨b,propagate⟩ := questions_syntax (g := g) mark
-  exact ⟨a.trans b,choose.append propagate⟩
+  intro s x t plain pick
+  exact selectors_syntax read forms plain pick
 
 end ViveProofs.Parser.ValueShapes
