@@ -14,6 +14,8 @@ result or a record field without creating a temporary first.
 A restricted destination still checks the value. Calculations
 keep the arithmetic domain of their operands.
 
+An explicit conversion to a full integer type also preserves the operand’s arithmetic width and cannot refuse when every source value fits.
+
 Existing callers need no changes.
 
 ## Draft 453 / contract 466 — reuse named operands and specialize shared workers
@@ -8216,3 +8218,5 @@ Interface review at `4703ef764278a9f926c0a7ca06e170afa6c443b8`: Review fragment 
 Interface review at `a7d8e2495439e4009bdd0ec6e387bb233f7e8632`: Select explicit conversion instances and preserve the modeled module exports
 
 Interface review at `bda0fcc9aef77252d19404fc8708ff00f89798a9`: Review domain inclusion and bit-preserving implicit promotion
+
+Interface review at `7277e00dcc87a9e6afcf9768231d1f351ff45e7b`: Review typed explicit conversions, the integer value theorem and the tuple-based library definitions.
