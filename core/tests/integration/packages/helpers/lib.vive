@@ -1,5 +1,10 @@
+# The increment alone would fit both callers' budgets. Test a shared
+# worker with a branch on overflow.
 private proc bump in n:word out?:word ok = out err =
   add out n 1
+  lt out n else done
+  set out 0xffffffffffffffff
+  done:
   return ok
 end
 
