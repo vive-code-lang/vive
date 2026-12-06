@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.456 / contract 469.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `9abfa786c2a24445c9e919bbc2087f2c0f22203c`.
+> **Paired edition 0.1-draft.456 / contract 469.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `93cdc1fe310d80adbcf73ecaf0f5e278ed0df158`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1686,7 +1686,7 @@ logical-control = logical-inline | ( fragment-call | lexical-head | logical-usin
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | "match", logical-value, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
 logical-iteration = "for", CORE-NAME, "in", logical-interval
-                  | "for", CORE-NAME, [ ",", CORE-NAME ], "in", logical-value, [ "over", logical-interval ] ;
+                  | "for", [ CORE-NAME, "," ], ( CORE-NAME | opened-place ), "in", logical-value, [ "over", logical-interval ] ;
 logical-interval = [ logical-value ], "..", logical-value ;
 logical-places = "place", place-alias, { ",", place-alias } ;
 place-alias = alias-part, "=", alias-path | "..", alias-path | alias-path, ".", alias-part ;

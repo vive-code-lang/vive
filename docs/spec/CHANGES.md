@@ -47,6 +47,16 @@ extent does not supply a bound for a checked product.
 [`checked_reverse`](../../core/tests/integration/typed_lanes/words.vive)
 illustrates a refusal on the third iteration after two writes.
 
+Use [`for i, job(start limit) in &jobs`](../../surface/SYNTAX.md)
+to read the fields of the current borrowed item by name. Copying an
+item and opening its fields uses the same syntax without `&`. The
+[editor](../../core/design/checked-declarations.md#inspect-a-call)
+can propose shorter tuple assignments, returns and refusals.
+
+The portable [grid lookup](../../core/std/README.md#translate-bytes-with-a-lookup-table)
+selects the cell width once for a complete pitched grid. A short
+destination or table retains exactly the preceding writes.
+
 Existing callers need no changes.
 
 ## Draft 455 / contract 468 — share row algorithms and call signatures
@@ -8522,3 +8532,5 @@ Interface review at `ed45c87228e02c89bd83ef5fbe7ef2681dc6e4d9`: Review the typed
 Interface review at `aae103aa29cc625a9a251c215b6f451feda5b55a`: Review fresh lexical openings in VC-012 and ordinary access certificates in VC-005.
 
 Interface review at `9abfa786c2a24445c9e919bbc2087f2c0f22203c`: Scope the VC-005 arithmetic proof to nonwrapping spans and keep a checked tail when grouping table reads.
+
+Interface review at `93cdc1fe310d80adbcf73ecaf0f5e278ed0df158`: Review the VC-014 item binding and VC-012 tuple editing with the grid and single-row contracts.

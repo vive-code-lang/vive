@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9abfa786c2a24445c9e919bbc2087f2c0f22203c",
+  "reviewed_commit": "93cdc1fe310d80adbcf73ecaf0f5e278ed0df158",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18877,5 +18877,5 @@
       "path": "core/tests/integration/native_assembly/lookup.c"
     }
   ],
-  "review_reason": "Scope the VC-005 arithmetic proof to nonwrapping spans and keep a checked tail when grouping table reads."
+  "review_reason": "Review the VC-014 item binding and VC-012 tuple editing with the grid and single-row contracts."
 }
