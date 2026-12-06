@@ -7,6 +7,7 @@
 #include "vive_shared.h"
 #include <array>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdint.h>
 #include <tuple>
@@ -22,6 +23,7 @@
 namespace vive::borrowed::detail {
 
 struct handle_access;
+template<class T> class lender;
 
 // The C element type determines write access. To edit another element
 // type's representation, the caller must expose a writable byte span.
@@ -80,7 +82,25 @@ template<class State> class value_owner {
   friend struct borrowed::detail::handle_access;
 
 public:
+  explicit operator bool() const noexcept { return owner_.get()->drop != nullptr; }
   void reset() noexcept { owner_.reset(); }
+};
+
+// A projected reference borrows the original storage. Its lender must
+// remain live, stationary and unchanged for the duration of the loan.
+template<class State, class Read> class value_ref {
+  static_assert(std::is_same_v<typename Read::state_type, State>);
+  using source = borrowed::detail::lender<const value_owner<State>>;
+  Read value_{};
+  friend struct borrowed::detail::handle_access;
+
+public:
+  value_ref() = default;
+  template<class T> requires std::is_convertible_v<T, source>
+  value_ref(T&& owner) noexcept {
+    const auto* s = source(std::forward<T>(owner)).address();
+    value_ = {&s->value, &s->drop};
+  }
 };
 
 template<class T> class opaque_buffer {
@@ -143,6 +163,9 @@ namespace detail {
 struct handle_access {
   template<class T> static auto address(value_owner<T>& x) noexcept { return x.owner_.get(); }
   template<class T> static auto address(const value_owner<T>& x) noexcept { return x.owner_.get(); }
+  template<class S, class R> static auto address(value_ref<S,R>& x) noexcept { return &x.value_; }
+  template<class S, class R> static auto address(const value_ref<S,R>& x) noexcept { return &x.value_; }
+  template<class S, class R> static R read(value_ref<S,R> x) noexcept { return x.value_; }
   template<class T> static auto address(snapshot<T>& x) noexcept { return &x.state_; }
   template<class T> static auto address(const snapshot<T>& x) noexcept { return &x.state_; }
   template<class T> static auto address(slice<T>& x) noexcept { return &x.value_; }
@@ -150,12 +173,19 @@ struct handle_access {
   template<class T> static auto address(const opaque_buffer<T>& x) noexcept { return x.owner_.get(); }
 };
 
-// A returned loan names a live carrier. Vive validates it before publishing
-// the address of the record stored inside.
+// Both host return forms publish the same borrowed descriptor.
+template<class S, class R> struct parameter<value_ref<S,R>> {
+  static constexpr size_t width = 1;
+  template<size_t I> static void write(auto& args, value_ref<S,R> ref) noexcept {
+    *operand_at<I, R*>(args) = handle_access::read(ref);
+  }
+};
+
 template<class State> struct parameter<const value_owner<State>&> {
   static constexpr size_t width = 1;
   template<size_t I> static void write(auto& args, const value_owner<State>& owner) noexcept {
-    *operand_at<I, const State**>(args) = handle_access::address(owner);
+    using Read = std::remove_reference_t<decltype(*std::get<I>(args))>;
+    parameter<value_ref<State,Read>>::template write<I>(args, owner);
   }
 };
 
@@ -245,6 +275,7 @@ template<class T> T&& argument(T&& arg) noexcept { return std::forward<T>(arg); 
 template<class T> T argument(watched<T> arg) noexcept { return arg.value; }
 
 template<class U> using operand = decltype(detail::argument(std::declval<U>()));
+template<class U, class T> concept readable = std::is_convertible_v<operand<U>, T>;
 template<class U, class T> concept bindable =
     std::is_convertible_v<operand<U&>, T> &&
     (std::is_pointer_v<T> || std::ranges::borrowed_range<operand<U>> ||
@@ -266,8 +297,13 @@ template<class T, class Saved> bool changed(watched<T> arg, const Saved& saved) 
     return arg.value != saved;
   else if constexpr (std::is_pointer_v<Saved>)
     return handle_access::address(arg.value) != saved;
-  else
+  else if constexpr (std::ranges::range<T>)
     return arg.value.size() != saved.len || static_cast<const void*>(arg.value.data()) != saved.data;
+  else {
+    using ref = value_ref<typename Saved::state_type, Saved>;
+    auto current = handle_access::read(ref(arg.value));
+    return current.value != saved.value || current.domain != saved.domain;
+  }
 }
 
 template<class Interface, class... Args>
@@ -275,6 +311,10 @@ auto first_interface(bool (*)(const Interface*, Args...)) -> Interface;
 
 template<class... Params>
 auto last_parameter(bool (*)(Params...)) -> decltype((std::type_identity<Params>{}, ...));
+
+template<class T> auto reference_result(std::type_identity<const T**>) -> const T*;
+template<class S, class R>
+auto reference_result(std::type_identity<lender<value_ref<S,R>>>) -> value_ref<S,R>;
 
 // A generated logical range T(&)[] occupies two C arguments. Only a
 // reborrow of the same element, including constness, can omit its count.
@@ -385,15 +425,25 @@ template<auto Request, class Interface = decltype(detail::first_interface(Reques
 }
 #endif
 
-// A successful ref<T> output is non-null and borrows its original lender.
+// Both forms borrow the original lender. A private projection carries
+// its package identity along with the address.
 template<auto Get, class... Args>
 [[nodiscard]] auto get_if(Args&&... args) {
-  using Slot = typename decltype(detail::last_parameter(Get))::type;
-  using Ref = std::remove_pointer_t<Slot>;
-  static_assert(std::is_pointer_v<Ref> && std::is_const_v<std::remove_pointer_t<Ref>>,
-                "get_if expects a borrowed reference result");
-  Ref result;
-  return ::vive::entry<Get>(std::forward<Args>(args)..., &result) ? result : nullptr;
+  using Ref = decltype(detail::reference_result(detail::last_parameter(Get)));
+  if constexpr (std::is_pointer_v<Ref>) {
+    Ref result;
+    return ::vive::entry<Get>(std::forward<Args>(args)..., &result) ? result : nullptr;
+  } else {
+    std::optional<Ref> result(std::in_place);
+    if (!::vive::entry<Get>(std::forward<Args>(args)..., *result)) result.reset();
+    return result;
+  }
+}
+
+// A temporary reader can lend both addresses by value.
+template<class State, class Read>
+auto watch(const value_ref<State,Read>&& input) noexcept {
+  return detail::watched{input};
 }
 
 // A buffer can bind as an owner or as a range. Keep its identity until

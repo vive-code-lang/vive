@@ -23,7 +23,9 @@ private def rustInterface (records : List Record) (t : Ty) (methods : List (Stri
       | .objectSlice e => ["*const " ++ rustType e,"usize"]
       | .objectOut (.slice .bytes) => ["*mut *const core::ffi::c_void","*mut usize"]
       | .objectOut (.slice e) => ["*mut *const " ++ rustType e,"*mut usize"]
-      | .objectOut (.ref e) => ["*mut *const " ++ if (Foreign.receiverHandle? records slot).isSome then "core::ffi::c_void" else rustType e]
+      | .objectOut (.ref e) =>
+        if (Foreign.privateCarrier? records slot).isSome then ["*mut core::ffi::c_void"]
+        else ["*mut *const " ++ if Foreign.isStore e then "core::ffi::c_void" else rustType e]
       | .objectView e => ["*mut " ++ rustType e,"usize"]
       | .ownerIn _ => [transfer]
       | .ownerOut _ => ["*mut core::ffi::c_void"]

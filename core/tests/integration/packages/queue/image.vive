@@ -89,6 +89,19 @@ fn print_page(port:ref<Printer>, page:word)
 
 fn print_number(job:ref<Print>) -> n:word = job.ticket.id
 
+fn print_parts(job:ref<Print>) -> whole:ref<Print>@job, ticket:ref<Ticket>@job
+  return &job, &job.ticket
+
+interface Receipts
+  fn current(self:ref<Self>) -> job:ref<Print>@self, ticket:ref<Ticket>@self
+dynamic Ledger = Receipts
+
+fn verify_print(log:ref<Ledger>) -> number:word
+  let job:ref<Print>, ticket:ref<Ticket>
+  job, ticket = log.current()?
+  guard job.ticket.id == ticket.id
+  return ticket.id
+
 interface PrintDesk
   fn next(self:ref<Self>, edit image:Image) -> job:Print
 dynamic Desk = PrintDesk

@@ -1284,10 +1284,10 @@ Destruction releases a live value. A move transfers ownership and
 leaves the source vacant. Finish all loans before moving, editing
 or resetting the owner.
 
-In C, zero-initialize `vv_owned_Image` and pass its address. To
-release a live value, call `image.drop(&image.value)` and clear
-`image.drop`. Keep the library loaded through the last disposal.
-Rebuild callers whenever a snapshot or owner changes layout.
+In C, zero-initialize `vv_owned_Image`. Pass `&image` to a constructor
+or editor and `vv_borrow_Image(&image)` to a reader. To release a
+live value, call `image.drop(&image.value)` and clear `image.drop`.
+Keep the library loaded through the last disposal.
 
 The inline fields can be numbers, booleans, products, variants,
 fixed arrays, buffers or slot stores. A store can own private elements
@@ -1331,6 +1331,7 @@ exclusive until the call returns, including during callbacks.
 In general, each exit that returns a taken input in its original slot
 restores its original disposer there. Other exits leave the carrier
 vacant. A `false` result alone does not say whether an owner is live.
+Test the owner itself with `if (newer)` in C++ or `if (newer.drop)` in C.
 For a bound call, bind with `newer` and supply `std::move(newer)`
 on each invocation. Binding remembers the address without taking ownership.
 
@@ -1365,6 +1366,45 @@ example, [`image_count`](../tests/integration/packages/queue/image.vive)
 calls `count` on a catalog whose `cover` method lends an image and a
 pin. Reading the count requires neither a live cover nor the pin's
 release function.
+
+#### Read a field without creating another owner
+
+The same reader can use a standalone value or a field of a larger
+value. Return a shared reference tied to the original input. For example,
+the [print job](../tests/integration/packages/queue/image.vive) owns its
+ticket and can lend both at once.
+
+```vive
+fn print_parts(job:ref<Print>) -> whole:ref<Print>@job, ticket:ref<Ticket>@job
+  return &job, &job.ticket
+```
+
+```cpp
+vv_ref_Print whole;
+auto ticket = v::get_if<v::vive_print_parts>(job, whole);
+if (!ticket) return false;
+auto receipt = [&]() noexcept { return std::pair{whole, *ticket}; };
+const auto ledger = v::callback<vv_obj_Ledger>(receipt);
+return v::vive_verify_print(&ledger, &number);
+```
+
+Here `v::get_if` supplies the last output and returns a
+`std::optional<vv_ref_Ticket>`. Alternatively pass a named
+`vv_ref_Ticket` as the last argument to `v::vive_print_parts`.
+To read a standalone ticket, supply a live `vv_val_Ticket` lvalue.
+An edit or a transfer needs the actual owner.
+
+Copying a reader copies two pointers. It does not keep the backing
+storage alive. Keep the parent alive, unmoved and unmodified until the
+last use of every copy, including in callbacks and bound calls. An
+empty reader or a different package's disposer fails admission.
+The checks cannot detect a stale field address after the parent moves.
+
+In C, the shared input is a `vv_read_Ticket` by value. Supply
+`vv_borrow_Ticket(&ticket)` for a whole owner. A projected result or
+an explicit callback output takes a `vv_read_Ticket *`. Use a matching
+generated header and library. Rebuild native consumers that used the
+older pointer-to-owner form.
 
 ### Keep a version alive across a callback
 

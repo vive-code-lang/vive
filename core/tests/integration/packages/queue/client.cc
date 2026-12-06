@@ -471,7 +471,7 @@ static void check_value_owner() {
     assert(!resize(1) && create() && resize(1));
     assert(!create() && v::vive_row(image, 0, 1, row));
     const auto *saved = row.data();
-    auto current = [&]() noexcept -> const vv_val_Image& { return image; };
+    auto current = [&]() noexcept -> vive::returns<vv_obj_Album>::call_current { return image; };
     const auto album = v::callback<vv_obj_Album>(current);
     uint32_t pixel = 99;
     assert(v::vive_first_pixel(&album, &pixel) && !pixel);
@@ -491,7 +491,7 @@ static void check_value_owner() {
     class Empty {
         friend struct vive::methods<vv_obj_Catalog>;
         uint64_t count() const noexcept { return 0; }
-        bool cover(const vv_owned_Cover**) const noexcept { return false; }
+        bool cover(vv_read_Cover*) const noexcept { return false; }
     } empty;
     const auto catalog = v::callback<vv_obj_Catalog>(empty);
     uint64_t count = 1;
@@ -521,13 +521,14 @@ static void check_tickets() {
     assert(v::bind(advance, current, newer));
     // A mismatch leaves both owners live with their original disposers.
     assert(!v::call(advance, std::move(newer), 4));
-    assert(!released[3] && !released[4]);
+    assert(current && newer && !released[3] && !released[4]);
     assert(v::call(advance, std::move(newer), 3) && released[3] == 1);
+    assert(current && !newer);
     assert(!v::call(advance, std::move(newer), 4) && !released[4]);
     // A backwards transfer faults and retires both owners.
     assert(v::vive_issue_ticket(3, newer));
     assert(!v::call_bound(advance, current, std::move(newer), 4));
-    assert(released[3] == 2 && released[4] == 1);
+    assert(!current && !newer && released[3] == 2 && released[4] == 1);
 
     vv_owned_Ticket foreign{};
     foreign.drop = [](auto*) { assert(false); };
@@ -556,6 +557,31 @@ static void check_print() {
     catch (uint64_t page) { assert(page == 2); }
     calls.rethrow();
 
+    uint64_t number = 0;
+    vv_ref_Print whole = saved;
+    vv_ref_Ticket ticket;
+    static_assert(!std::is_constructible_v<vv_ref_Print, vv_val_Print&&>);
+    auto receipt = [&]() noexcept { return std::pair{whole, ticket}; };
+    const auto ledger = v::callback<vv_obj_Ledger>(receipt);
+    assert(!v::vive_verify_print(&ledger, &number));
+    ticket = v::get_if<v::vive_print_parts>(saved, whole).value();
+    assert(v::vive_verify_print(&ledger, &number) && number == 1);
+    assert(v::vive_print_parts(saved, whole, ticket));
+    vive::call_site<&vive_print_parts> site;
+    assert(v::call(site, saved, whole, ticket) && v::vive_print_number(whole, &number));
+
+    vive::bound_call<&vive_print_parts> parts;
+    vv_ref_Print selected = saved;
+    assert(v::bind(parts, selected, whole, ticket) && parts());
+    selected = {};
+    assert(parts() && !v::call_bound(parts, v::watch(selected), whole, ticket));
+    assert(v::call_bound(parts, v::watch(saved), whole, ticket));
+    assert(v::vive_verify_print(&ledger, &number) && number == 1);
+
+    vv_owned_Print foreign{};
+    foreign.drop = [](auto*) {};
+    assert(!vive_print_number(vv_borrow_Print(&foreign), &number) && number == 1);
+
     vv_val_Image image;
     assert(v::vive_new_image(image));
     bool fault = false;
@@ -565,9 +591,9 @@ static void check_print() {
         return std::move(saved);
     };
     const auto desk = v::callback<vv_obj_Desk>(next);
-    uint64_t number = 0;
     assert(v::vive_collect_print(&desk, image, &number) && number == 1 && released[1] == 1);
     // A moved-from owner cannot satisfy a second request.
+    assert(!parts() && !v::get_if<v::vive_print_parts>(saved, whole));
     assert(!v::vive_collect_print(&desk, image, &number) && released[1] == 1);
     assert(!vive_print_page(&port, 1));
     fault = true;

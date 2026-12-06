@@ -136,14 +136,14 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders := {}) : Res
   let declarations := unit.declarations ++ foreigns
   return some ⟨symbol,l.fpEnvironment,wrapper,{unit with declarations},layout.linkedImports?⟩
 
-/-- A constructor publishes a package disposer. Its bound wrapper must
+/-- Constructors and projections publish a package disposer. Their bound wrapper must
     run in the group that owns that address, even when the body is separate. -/
 def Recipe.splitFrames (r : Recipe) : List BoundEntry := Id.run do
   if r.boundEntries.isEmpty then return []
   let some body := r.bodies.find? (·.decl.name == r.roots.head!.1) | return []
   let entry := body.decl
   let owners := Native.HostABI.Snapshot.ownerTypes r.records entry
-  if entry.args.any (fun s => !s.live && owners.contains s.ty) then return []
+  if entry.args.any (fun s => !s.live && owners.contains s.ty.referent) then return []
   return r.boundEntries
 
 /-- A sole local host with fresh loans can share its split execution body.

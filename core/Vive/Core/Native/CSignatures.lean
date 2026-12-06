@@ -21,10 +21,9 @@ private def recordTag (symbol : String) (position : Nat) : String :=
 def foreignField (name : String) (index : Nat) : String :=
   if Identifier.valid name then "out_" ++ name else "out" ++ toString index
 
-private def loanElement (records : List Record) (t : Ty) : String :=
+private def loanElement (t : Ty) : String :=
   if t == .bytes then "struct vv_bytes"
   else if HostABI.isState t then "struct " ++ HostABI.stateCarrier t
-  else if Foreign.privateObject records t then "struct " ++ HostABI.Snapshot.carrier t true
   else objectName t
 
 def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position : Nat := 0)
@@ -35,8 +34,11 @@ def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position 
       if Foreign.isStore t then "struct " ++ HostABI.stateLoan t
       else if Foreign.privateObject records t then "struct " ++ HostABI.Snapshot.loan t
       else objectName t
-  | .objectOut (.ref t) | .objectOut (.slice t) =>
-    "const " ++ loanElement records t ++ " *"
+  | .objectOut (.ref t) =>
+    if (Foreign.privateCarrier? records (.ref t, .output)).isSome then
+      "struct " ++ HostABI.Snapshot.reader t
+    else "const " ++ loanElement t ++ " *"
+  | .objectOut (.slice t) => "const " ++ loanElement t ++ " *"
   | .objectView t | .objectIn t | .objectOut t | .objectRef t | .objectSlice t => objectName t
   | .ownerIn t => "struct " ++ HostABI.transferName t
   | .ownerOut t => HostABI.ownerResultName t
@@ -90,10 +92,10 @@ private def callbackResult (records : List Record) (t : Ty) : String :=
   | .ownerOut (.buf _) => HostABI.ownerResultName t ++ "::owner_type"
   | .ownerOut (.slots _) => "::vive::slot_state"
   | .ownerOut _ => HostABI.Snapshot.cppType t true
-  | .objectOut (.slice elem) => "::std::span<const " ++ loanElement records elem ++ ">"
+  | .objectOut (.slice elem) => "::std::span<const " ++ loanElement elem ++ ">"
   | .objectOut (.ref _) =>
     if let some elem := Foreign.privateCarrier? records (t, .output) then
-      "const " ++ HostABI.Snapshot.cppType elem true ++ " &"
+      HostABI.Snapshot.cppReader elem
     else foreignObjectType param (records := records)
   | _ => foreignObjectType param (records := records)
 
@@ -163,8 +165,9 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
   -- diagnose conflicting typedefs instead of silently reusing the first.
   -- A nominal slot can name a C product in one table and a private
   -- carrier in another. Record those positions alongside the signature.
-  let carriers := (methods.flatMap Prod.snd).zipIdx.filterMap fun (slot,i) =>
-    if (Foreign.privateCarrier? records slot).isSome then some (toString i) else none
+  let carriers := (methods.flatMap Prod.snd).zipIdx.filterMap fun (slot,i) => do
+    let _ ← Foreign.privateCarrier? records slot
+    return (if slot.1 matches .ref _ then "read" else "") ++ toString i
   let guard_ := interfaceKey (String.intercalate "." (name :: carriers)) methods
   let forward := (methods.flatMap fun (_, slots) => slots.filterMap fun slot =>
     if Foreign.takesOwner records slot then some (HostABI.transferDeclaration records l slot.1)
@@ -176,7 +179,7 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
       some s!"typedef struct {objectName elem} {objectName elem};"
     else if let some t := Foreign.privateCarrier? records slot then
       if slot.2 == .edit then some ("struct " ++ HostABI.Snapshot.loan t ++ ";")
-      else some ("struct " ++ HostABI.Snapshot.carrier t true ++ ";")
+      else some s!"struct {HostABI.Snapshot.carrier t true};\nstruct {HostABI.Snapshot.reader t};"
     else (Foreign.receiverStore? slot).map fun t => "struct " ++ HostABI.stateCarrier t ++ ";").eraseDups
   String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_] ++
     forward ++ ["typedef struct {"] ++ fields ++

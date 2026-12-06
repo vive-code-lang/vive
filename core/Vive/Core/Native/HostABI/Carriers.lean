@@ -19,11 +19,26 @@ def label (t : Ty) := Naming.exposed (Naming.typeLabel t)
 def carrier (t : Ty) (owned : Bool) :=
   (if owned then "vv_owned_" else "vv_snapshot_") ++ label t
 
+def reader (t : Ty) := "vv_read_" ++ label t
+def cppReader (t : Ty) := s!"::vive::value_ref<{carrier t true}, {reader t}>"
+def reads (owned : Std.HashSet Ty) (s : Slot) :=
+  (s.ty matches .ref _) && owned.contains s.ty.referent
+
+/-- An established range proves the two addresses. The disposer itself
+    can change between calls, even if a bound address hasn't moved. -/
+def wrongDomain (l : Layout) (t : Ty) (x : String) :=
+  s!"*{x}.domain != {l.dropName t}"
+
+def refusedReader (l : Layout) (t : Ty) (x : String) :=
+  s!"!{x}.value || !{x}.domain || {wrongDomain l t x}"
+
 def cppType (t : Ty) (owned : Bool) :=
   let kind := if owned then "value_owner" else "snapshot"
   s!"::vive::{kind}<{carrier t owned}>"
 
-def aliasDecl (t : Ty) (owned : Bool) := s!"using vv_val_{label t} = {cppType t owned};"
+def aliasDecl (t : Ty) (owned : Bool) :=
+  s!"using vv_val_{label t} = {cppType t owned};" ++
+  if owned then s!"\nusing vv_ref_{label t} = {cppReader t};" else ""
 
 def loan (t : Ty) := "vv_loan_" ++ label t
 
@@ -32,7 +47,9 @@ def state (l : Layout) (t : Ty) (owned : Bool) : String :=
   let live := if owned then s!"void (*drop)({l.ctype t} *);" else "uint8_t ready;"
   let tag := if owned then name ++ " " else ""
   let key := "VV_DECL_" ++ name
-  let helper := if owned then [s!"VV_OWNER_LOAN({loan t}, {name}, {l.ctype t})"] else []
+  let helper := if owned then [
+    s!"VV_OWNER_LOAN({loan t}, {name}, {l.ctype t})",
+    s!"VV_READ_OWNER({reader t}, vv_borrow_{label t}, {name}, {l.ctype t})"] else []
   String.intercalate "\n" <| [
     "#ifndef " ++ key, "#define " ++ key,
     "typedef struct " ++ tag ++ "{ " ++ l.ctype t ++ " value; " ++ live ++ " } " ++ name ++ ";"] ++

@@ -118,6 +118,9 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       -- A vacant record has no readable fields. Avoid zeroing its whole payload.
       if Foreign.isStore t then decl ++ " = VV_ZERO(" ++ ty ++ ");"
       else decl ++ "; " ++ name ++ ".drop = NULL;"
+    | .objectOut (.ref _) =>
+      if (Foreign.privateCarrier? records (s.ty, .output)).isSome then decl ++ " = {NULL, NULL};"
+      else decl ++ ";"
     | _ => decl ++ ";" ++ count
   let actual := fun ((s, i) : Slot × Nat) =>
     if i == 0 && indirect then [receiver ++ "->state"]
@@ -176,9 +179,9 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   let edited := stores.filterMap fun (s,_) => if Foreign.isStore s.ty then none else some s.ty
   let declarations := String.join ((owned ++ edited).eraseDups.map fun t => HostABI.Snapshot.state e.layout t true)
   let badLoans := handles.map fun (t,i) =>
-    let invalid := if Foreign.isStore t then HostABI.refusedState e.layout t (out i)
-      else s!"{out i}->drop != {e.layout.dropName t}"
-    s!"!{out i} || {invalid}"
+    let x := out i
+    if Foreign.isStore t then s!"!{x} || {HostABI.refusedState e.layout t x}"
+    else HostABI.Snapshot.refusedReader e.layout t x
   let badOwners := fresh.map fun (s,i) =>
     let x := carrier s.ty i
     let retired := if Foreign.isStore s.ty then x ++ ".failed || " else ""
@@ -193,7 +196,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
     | .ownerOut t => [s!"    *{arg i} = {value t i};"]
     | .objectOut (.ref t) =>
       let address := if Foreign.isStore t then HostABI.storageAddress t (out i)
-        else if owned.contains t then "&" ++ out i ++ "->value" else out i
+        else if owned.contains t then out i ++ ".value" else out i
       [s!"    *{arg i} = {address};"]
     | .recordOut fields => fields.zipIdx.map fun (name,n) =>
       s!"    {arg i}->f{n} = {out i}.{foreignField name n};"

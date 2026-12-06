@@ -8,7 +8,7 @@ import Vive.Core.Native.HostABI.Adapters
 namespace Vive.Core.Native.HostABI.Snapshot
 
 private def aggregate? (s : Slot) : Option Ty := do
-  let t := if s.live then s.ty.referent else s.ty
+  let t := s.ty.referent
   guard (t matches .named .. | .array ..)
   return t
 
@@ -37,8 +37,10 @@ def ownerTypes (records : List Record) (d : Proc) : List Ty :=
   privateOwners records (d.args.filterMap aggregate?)
 
 def parameter (t : Ty) (owned shared : Bool) (name : String) : Parameter :=
-  let cv := if shared then "const " else ""
-  .wrapped (cv ++ carrier t owned ++ " *") (cv ++ "vv_val_" ++ label t) name
+  if owned && shared then .reader (reader t) ("vv_ref_" ++ label t) name
+  else
+    let cv := if shared then "const " else ""
+    .wrapped (cv ++ carrier t owned ++ " *") (cv ++ "vv_val_" ++ label t) name
 
 def declarations (p : Checked) (l : Layout) (owned : Std.HashSet Ty) (roots : List Ty) : Result (List String) := do
   if roots.isEmpty then return []
@@ -70,6 +72,8 @@ def objects (p : Checked) (l : Layout) (d : Proc) (owned : Std.HashSet Ty) (byVa
       else if s.live then
         unless d.liveOnExit true s && d.liveOnExit false s do
           throw s!"'{s.name}' must stay live on both exits"
+      else if (s.ty matches .ref _) && !owned.contains t then
+        throw s!"'{s.name}' needs a mobile owner for a projected reference"
       else if owned.contains t && !d.isFreshSuccessResult s then
         throw s!"'{s.name}' must produce its owner only on success"
   let snapshots ← declarations p l owned roots
@@ -102,18 +106,33 @@ def inputChecks (p : Checked) (t : Ty) (i : Nat) (failure : String) : List Strin
   let refuse := "return " ++ failure ++ ";"
   s!"  if (!x{i}->ready) {refuse}" :: validate p t s!"x{i}->value" refuse 0
 
-def localArg (l : Layout) (owned : Std.HashSet Ty) (s : Slot) (i : Nat) (byValue : Bool) : List String :=
+/-- The inline header already imports a stable pointer. A linked entry
+    provides its own static pointer for a field without a host carrier. -/
+def readOutput (l : Layout) (t : Ty) (i : Nat) : List String :=
+  match l.importedDrop? t with
+  | some field => [s!"  {reader t} x{i}; x{i}.domain = &{field};"]
+  | none =>
+    [s!"  static void (*const domain{i})({l.ctype t} *) = {l.dropName t};",
+     s!"  {reader t} x{i}; x{i}.domain = &domain{i};"]
+
+def localArg (l : Layout) (owned : Std.HashSet Ty) (s : Slot) (i : Nat) : List String :=
   match type? l s with
   | none => if s.live then [] else [s!"  {l.ctype s.ty} x{i};"]
   | some t =>
-    if !s.live then
-      let owns := owned.contains t
+    let owns := owned.contains t
+    if s.ty matches .ref _ then
+      if s.live then
+        let value := if owns then s!"x{i}.value" else s!"&x{i}->value"
+        [s!"  {l.ctype s.ty} r{i} = {value};"]
+      else readOutput l t i
+    else if !s.live then
       let live := if owns then "drop = " ++ l.dropName t else "ready = 1"
       [s!"  {carrier t owns} x{i}; x{i}.{live};"]
-    else if !byValue && s.ty matches .ref _ then [s!"  {l.ctype s.ty} r{i} = &x{i}->value;"] else []
+    else []
 
 def argument (i : Nat) (s : Slot) (byValue : Bool) : String :=
   if !s.live then s!"&x{i}.value"
-  else if !byValue && s.ty matches .ref _ then s!"&r{i}" else s!"&x{i}->value"
+  else if s.ty matches .ref _ then (if byValue then "" else "&") ++ s!"r{i}"
+  else s!"&x{i}->value"
 
 end Vive.Core.Native.HostABI.Snapshot

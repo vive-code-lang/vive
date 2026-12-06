@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native
 import ViveProofs.Execution
+import ViveProofs.Packages.Enumeration
 
 /-!
 # Results of public native value calls (VC-013, S-RECORD-008)
@@ -145,7 +146,7 @@ theorem issued
   · simp [throw, bind, Except.bind] at built
 
 open Reference
-open FrameOccupancy.Composition (Shaped layout Outputs)
+open FrameOccupancy.Composition (Shaped layout Outputs Anchored Projection)
 
 /-- A load of an uninitialized worker local has no value. Track the slot
 and public destination with the loaded value, including the whole object
@@ -219,6 +220,62 @@ theorem Declared.publish (h : Declared d p) (done : Outputs rs d args true slots
   obtain ⟨values,loaded,align,each⟩ := loadAll p.lanes init
   refine ⟨values, ?_, align, each⟩
   cases mode : p.resultType <;> simp [observe,Publication.reply,delivered,mode,loaded,show read slots [] = some [] from rfl]
+
+/-- A successful reference result with a named lender carries a projection
+    of the incoming argument in the corresponding host result lane. -/
+theorem Declared.loan (decl : Declared d p) (done : Outputs rs d args true slots)
+    (lane : l ∈ p.lanes) (ref_ : l.formal.ty = .ref ty) (named : l.formal.exactRoot? = some name)
+    (index : Check.slotIndex d name = .ok j) (input : Anchored d args j) :
+    ∃ values root target, observe (p.reply true) slots = some (delivered p values) ∧
+      (l, .reference target) ∈ values ∧ args[j]?.join = some root ∧ Projection root (.reference target) := by
+  obtain ⟨pos,_,retained⟩ := decl.slot lane
+  obtain ⟨root,v,source_,value,path⟩ := done.returned.origin _ _ _ _ _ pos ref_ named index retained input
+  obtain ⟨values,reply,order,typed⟩ := decl.publish done
+  rw [←order] at lane
+  obtain ⟨⟨_,x⟩,seen,rfl⟩ := List.mem_map.mp lane
+  rw [(typed _ seen).1] at value
+  cases Option.some.inj value
+  exact ⟨values,root,v,reply,seen,source_,path⟩
+
+/-- An opaque result passes the address of the descriptor's value field.
+    The domain identifies the disposer through a static pointer or the import table. -/
+theorem Declared.opaque_loan (decl : Declared d p) (status : p.resultType = none)
+    (lane : l ∈ p.lanes) (ref_ : l.formal.ty = .ref t)
+    (private_ : Snapshot.type? host l.formal = some t) :
+    let i := l.index
+    let setup := if (host.importedDrop? t).isSome then
+        [s!"  {Snapshot.reader t} x{i}; x{i}.domain = &{host.dropName t};"]
+      else
+        [s!"  static void (*const domain{i})({host.ctype t} *) = {host.dropName t};",
+         s!"  {Snapshot.reader t} x{i}; x{i}.domain = &domain{i};"]
+    Snapshot.localArg host owned l.formal i = setup ∧
+    Snapshot.argument i l.formal byValue = s!"&x{i}.value" ∧
+    s!"  *{l.name} = x{i};" ∈ p.writes := by
+  have fresh := (decl.slot lane).2.1
+  refine ⟨?_,by simp [Snapshot.argument,fresh],?_⟩
+  · simp only [Snapshot.localArg,private_,ref_,fresh,↓reduceIte,Bool.false_eq_true]
+    unfold Snapshot.readOutput Native.Layout.dropName
+    cases host.importedDrop? t <;> rfl
+  simp only [Publication.writes,Publication.reply,status,if_true]
+  exact List.mem_map.mpr ⟨l,lane,rfl⟩
+
+/-- A method returning this carrier needs the final link's disposer.
+    Its type belongs to the owner set used for worker placement. -/
+theorem method_loan (method : d.nativeLeaf = some (.indirect member)) (arg : s ∈ d.args)
+    (ref_ : s.ty = .ref t) (result_ : s.methodMode = .output)
+    (opaque_ : Foreign.privateCarrier? rs (.ref t, .output) = some t) :
+    Native.foreignArguments (Foreign.tableParam rs (s.ty,s.methodMode)) (records := rs) =
+      ["struct " ++ Snapshot.reader t ++ " *"] ∧ t ∈ Foreign.hostOwners rs d := by
+  constructor
+  · rw [ref_,result_]
+    change Native.foreignArguments (.objectOut (.ref t)) (records := rs) = _
+    simp [Native.foreignArguments,Native.foreignObjectType,opaque_]
+  · simp only [Foreign.hostOwners,method,↓reduceIte,Packages.mem_eraseDups]
+    refine List.mem_filterMap.mpr ⟨s,arg,?_⟩
+    rw [ref_,result_]
+    change (Foreign.receiverStore? (.ref t,.output) <|> Foreign.privateCarrier? rs (.ref t,.output)) = some t
+    simp only [Foreign.receiverStore?,opaque_]
+    split <;> rfl
 
 abbrev Outcome := Option (Bool × Slots)
 

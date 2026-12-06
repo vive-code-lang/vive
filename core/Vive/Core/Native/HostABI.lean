@@ -93,7 +93,10 @@ private def Input.parameter (layout : Layout) (hidden owned : Std.HashSet Ty) : 
 private def Lane.parameter (layout : Layout) (owned : Std.HashSet Ty) (lane : Lane) : Parameter :=
   match lane.carrier with
   | .slice elem => .wrapped "vv_slice *" s!"::vive::borrowed::slice<{layout.ctype elem}>" lane.name
-  | .ref elem => .pointer s!"const {layout.ctype elem} **" lane.name
+  | .ref elem =>
+    if owned.contains elem then
+      .wrapped (Snapshot.reader elem ++ " *") ("vv_ref_" ++ Snapshot.label elem) lane.name
+    else .pointer s!"const {layout.ctype elem} **" lane.name
   | ty =>
     if layout.isPublicObject ty then .pointer (layout.ctype ty ++ " *") lane.name
     else Snapshot.parameter ty (owned.contains ty) false lane.name
@@ -124,11 +127,13 @@ private def CallSite.add (p : CallSite) (addr : String) (count : Option String :
                 else s!"({n} && ({changed} || {n} > {limit}))"
     ⟨p.words + 2, p.miss.push miss, remember.push s!"    {limit} = {n};"⟩
 
-private def CallSite.plan (views : List (Slot × Nat)) (results : List String)
+private def CallSite.plan (owned : Std.HashSet Ty) (views : List (Slot × Nat)) (results : List String)
     (minimum : Option Nat) : CallSite := Id.run do
   let mut site := ({} : CallSite).add "site"
   for (s,i) in views do
-    if (Object.address? s).isSome || Snapshot.hasValueInput s || isState s.ty then
+    if Snapshot.reads owned s then
+      site := (site.add s!"x{i}.value").add s!"x{i}.domain"
+    else if (Object.address? s).isSome || Snapshot.hasValueInput s || isState s.ty then
       site := site.add s!"x{i}"
     else
       -- A specialized worker may rely on a minimum span length.
@@ -378,12 +383,11 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let invocation := workerCall module entry.name args banks form.prepared loans
   let state := frameBinding module entry part
   let status := Publication.Status.of mayFault (!state.retire.isEmpty)
-  let values := module.inputs.getD entry.name []
-  let locals := args.flatMap fun (s,i) => Snapshot.localArg layout owned s i (values.contains i)
+  let locals := args.flatMap fun (s,i) => Snapshot.localArg layout owned s i
   let ret := publication.resultType.getD "bool"
   let results := publication.pointers.map (·.name)
   let minimum := if module.fixedReads then LoadRuns.entryMinimum? proc else none
-  let site := if form == .site then some (CallSite.plan views results (minimum.map (·.source))) else none
+  let site := if form == .site then some (CallSite.plan owned views results (minimum.map (·.source))) else none
   let symbolName := if form == .site then "vv_site_" ++ symbol else symbol
   let abi := inputs.map (Input.parameter layout hidden owned) ++ publication.pointers.map (Lane.parameter layout owned)
   let params := (site.toList.map fun _ => "struct " ++ CallSite.name symbol ++ " *site") ++ abi.flatMap Parameter.c
@@ -398,6 +402,8 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     if isState s.ty then return []
     if s.live then
       if let some t := Snapshot.type? layout s then
+        if Snapshot.reads owned s then
+          return [s!"  if ({Snapshot.wrongDomain layout t s!"x{i}"}) return {failure};"]
         if owned.contains t then return [s!"  if (x{i}->drop != {layout.dropName t}) return {failure};"]
         return Snapshot.inputChecks module.graph t i failure
     let checks ← Object.inputChecks module.graph s i failure
@@ -462,7 +468,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     let header := resultIncludes ++ String.join (objects.map (· ++ "\n")) ++ typeDecl ++ hostIncludes ++ cLinkage (signature ++ ";")
     some (if needsHostTypes && !byValue then hostHeaderStart symbol ++ header ++ "#endif\n" else header)
     else none
-  let adapts := abi.any (· matches .range .. | .wrapped ..)
+  let adapts := abi.any (· matches .range .. | .wrapped .. | .reader ..)
   let emitHeader := !embedded && (typedHeader.isSome || adapts)
   let adapter := if adapts then borrowed symbol ret abi embedded form
     else if form == .ordinary then borrowedName symbol embedded else ""

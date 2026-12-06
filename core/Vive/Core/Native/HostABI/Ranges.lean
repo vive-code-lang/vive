@@ -72,6 +72,12 @@ def guardHostRanges (layout : Layout) (owned : Std.HashSet Ty) (views : List (Sl
       sizeGuards := sizeGuards.push (reject s!"(uintptr_t){x} % alignof({stateCarrier s.ty})")
       footprints := footprints.push (.object (!(s.ty matches .ref _)) x)
       continue
+    if Snapshot.reads owned s then
+      let payload := layout.ctype s.ty.referent
+      sizeGuards := sizeGuards.push (reject s!"(uintptr_t){x}.value % alignof({payload})")
+      sizeGuards := sizeGuards.push (reject s!"(uintptr_t){x}.domain % alignof(void (*)({payload} *))")
+      footprints := (footprints.push (.object false (x ++ ".value"))).push (.object false (x ++ ".domain"))
+      continue
     let address := if owned.contains s.ty then some (s.ty, true) else Object.address? s
     if let some (elem, writable) := address then
       let carrier := if owned.contains elem then Snapshot.carrier elem true else layout.ctype elem

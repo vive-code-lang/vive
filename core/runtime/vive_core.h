@@ -98,6 +98,24 @@ VV_STATE_INLINE void vv_buffer_state_dispose(vv_buffer_state *state) {
     *state = empty;
 }
 
+/* A shared reference borrows a value and its package identity. A whole
+   owner lends its live disposer slot, so a reset invalidates that loan. */
+#ifdef __cplusplus
+#define VV_READ_STATE(State) using state_type = State;
+#else
+#define VV_READ_STATE(State)
+#endif
+#define VV_READ_OWNER(Name, Borrow, State, Value) \
+    typedef struct Name { \
+        const Value *value; \
+        void (*const *domain)(Value *); \
+        VV_READ_STATE(State) \
+    } Name; \
+    VV_STATE_INLINE Name Borrow(const State *owner) { \
+        Name result = {owner ? &owner->value : NULL, owner ? &owner->drop : NULL}; \
+        return result; \
+    }
+
 /* The declaring worker supplies the resident and its disposer. A temporary
    carrier lives only inside the host scope. Its null disposer records a fault
    even after the temporary and all pointers into it have gone away. */
@@ -233,6 +251,7 @@ public:
 template<class T> class buffer;
 template<class T> class opaque_buffer;
 template<class State> class value_owner;
+template<class State, class Read> class value_ref;
 class slot_state : public detail::owned_state<vv_slot_state, vv_slot_state_dispose> {};
 class reentrant_slot_state : public detail::reentrant_state<
     vv_slot_state, vv_slot_state_dispose, vv_slot_loan, vv_slot_loan_bind> {};
