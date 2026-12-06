@@ -681,6 +681,15 @@ to a direct C provider costs one call site in that budget. If the
 provider supplies a header, the C compiler can inline its definition
 in the worker. Use `separate` when you need an independent unit.
 
+A call such as `convert(1, x)?` may need just one branch of a
+shared worker. After planning loops, the compiler groups calls by
+their known inputs. If each group reduces the worker to fewer
+instructions and no calls, the planner charges the sum of those
+smaller bodies against the remaining budget. Editing the worker
+can change the decision even when its size and signature stay
+the same. Callers with a dynamic selector can still use the
+shared worker.
+
 In optimized builds, the worker for `vive_scale` can import reachable
 definitions across package boundaries without the usual size budget.
 The public header and calling convention stay the same. Cold and opaque

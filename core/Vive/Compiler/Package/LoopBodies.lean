@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.ContextCalls
 import Vive.Core.Optimize.ImportBody
 import Vive.Core.Optimize.Loops.Info
 import Vive.Core.Optimize.Loops.Lanes.Helpers
@@ -122,6 +123,7 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
     (price : String → Option Nat) (boundaries : Std.HashSet String) (member : String) : StateM ImportReads (Std.HashSet String) := do
   let mut state : Copies := {}
   let mut pending := [member]
+  let mut callers := #[]
   let mut hot := #[]
   while !pending.isEmpty do
     let name := pending.head!
@@ -136,7 +138,9 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
     for callee in callees do
       if boundaries.contains callee && price callee == some 0 then
         state := {state with localNames := state.localNames.insert callee}
-    if !callees.isEmpty then hot := hot ++ loopCalls p
+    if !callees.isEmpty then
+      hot := hot ++ loopCalls p
+      callers := callers.push p
   -- Breadth first gives direct loop calls priority over deeper wrappers.
   let mut seen : Std.HashSet String := {}
   let mut i := 0
@@ -152,12 +156,25 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
       let some next ← state.include? graph deps price boundaries name | continue
       state := next
     hot := hot ++ (deps p).toArray
+  if state.budget > 0 then
+    let localNames := state.localNames
+    let uses := ContextCalls.CallIndex.build callers.toList fun n => boundaries.contains n && !localNames.contains n
+    for n in uses.order do
+      if state.budget == 0 then break
+      if state.localNames.contains n then continue
+      let q := graph[n]!
+      let some inputs := uses.supplied? q | continue
+      modify fun r => {r with bodies := r.bodies.insert n}
+      let some estimate := ContextCalls.leafPrice? q inputs state.budget | continue
+      let charge := fun target => if target == n then some estimate else price target
+      if let some next ← state.include? graph deps charge boundaries n then state := next
   return state.localNames
 
 /-- The loop import heuristic observes boundaries through membership. -/
 theorem loopBodies_congr {a b : Std.HashSet String} (same : ∀ n, a.contains n = b.contains n) :
     loopBodies graph deps price a member = loopBodies graph deps price b member := by
   unfold loopBodies Copies.include?
-  simp only [same]
+  have pred : a.contains = b.contains := funext same
+  simp only [pred]
 
 end Vive.Compiler.Package

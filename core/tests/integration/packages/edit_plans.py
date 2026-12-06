@@ -262,6 +262,31 @@ end
     assert value(lib, "a", 10) == value(lib, "other", 10) == (True, 12)
 
 
+def supplied_branch(work):
+    (work / "vive.toml").write_text('[package]\nname="branch"\nversion="1"\n'
+                                    '[exports]\nfirst="vive_first"\nother="vive_other"\n')
+    program = """places: word
+fn select_word mode n -> word
+  key = mode
+  if key == 1 return n *% 2
+  return n +% 3
+fn first n -> word = select_word(1, n)?
+fn other n -> word = select_word(n, n)?
+"""
+    # Preserve the signature and body size while changing the copied
+    # selector, including a second edit that still cannot specialize.
+    cases = [("mode", 3), ("n", 3), ("n", 5), ("mode", 5)]
+    for i, (slot, addend) in enumerate(cases):
+        source = program.replace("key = mode", "key = " + slot).replace("+% 3", f"+% {addend}")
+        (work / "lib.vive").write_text(source)
+        info = build(work, f"branch{i}")
+        lib = ctypes.CDLL(info["output"])
+        assert value(lib, "first", 7) == (True, 14 if slot == "mode" else 7 + addend)
+        assert value(lib, "other", 7) == (True, 7 + addend)
+        assert emit(work, "warm")[1] == emit(work, f"cold{i}")[1]
+        assert any(info["imported_bodies"].values()) == (slot == "mode")
+
+
 def loop(work):
     (work/"vive.toml").write_text('[package]\nname="sum"\nversion="1"\n[exports]\ntotal="vive_total"\n')
     source = work/"lib.vive"
@@ -483,6 +508,8 @@ if __name__ == "__main__":
         store_workers(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-indexed-") as tmp:
         indexed_edits(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-branch-") as tmp:
+        supplied_branch(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-edit-") as tmp:
         shared(Path(tmp))
         loop(Path(tmp))

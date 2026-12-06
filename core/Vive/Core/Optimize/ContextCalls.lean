@@ -22,14 +22,14 @@ structure Plan where
   graph : Checked
   choices : Std.HashMap String Choice := {}
 
-private structure Site where
-  caller : String
+structure Site where
+  caller : CheckedProc
   pc : Nat
+  args? : Option (List Nat)
 
 private structure Group where
   arguments : Arguments
   sites : List Site
-  lastSite : Nat
   count : Nat
 
 private structure Variant (input : CheckedProc) where
@@ -62,6 +62,7 @@ private def issued (p : CheckedProc) : Nat :=
     | .step op yes no => max 1 (Loops.Work.operation op (yes != no && op.canTakeFailure)).units
     | _ => 1) 0
 
+/-- Literal values known at this call, indexed by their callee input positions. -/
 private def formals (p q : CheckedProc) (pc : Nat) (actuals : List Nat) : Arguments :=
   (q.decl.args.zip actuals).zipIdx.filterMap fun ((s,i),formal) => do
     guard (s.ty == .word && s.live)
@@ -70,38 +71,78 @@ private def formals (p q : CheckedProc) (pc : Nat) (actuals : List Nat) : Argume
       | _ => ScalarInputs.wordActual? p i
     return (formal,n)
 
-private def groups (g : Checked) (root : String) : Std.HashMap String (List Group) := Id.run do
-  let byName := g.proceduresByName
-  let parallel := Std.HashSet.ofList ((g.procs.filter Parallel.hasGate).map (·.decl.name))
-  let mut index : Std.HashMap (String × Arguments) Group := {}
-  let mut serial := 0
-  for p in g.procs do
-    let arms := if parallel.contains p.decl.name then Parallel.workerCalls p else {}
+/-- Collect candidate sites before determining their literal contexts.
+    Later planning may exhaust its work allowance after the first target. -/
+structure CallIndex where
+  order : Array String := #[]
+  sites : Std.HashMap String (List Site) := {}
+
+def CallIndex.build (callers : List CheckedProc) (candidate : String → Bool) : CallIndex := Id.run do
+  let mut order := #[]
+  let mut sites : Std.HashMap String (List Site) := {}
+  for p in callers do
+    let arms := if Parallel.hasGate p then Parallel.workerCalls p else {}
     for h : pc in [:p.code.size] do
       let .step (.call name types args _) .. := p.code[pc] | continue
-      if name == root then continue
-      let some q := byName[name]? | continue
-      unless q.decl.isPrivate && q.decl.nativeLeaf.isNone && !q.decl.cold && !parallel.contains name do continue
-      let ordinary := !arms.contains pc
-      let args := if ordinary && types.isEmpty then formals p q pc args else []
-      let site := Site.mk p.decl.name pc
-      let key := (name,args)
-      let old := index[key]?
-      let group : Group := ⟨args,site :: (old.map (·.sites)).getD [],serial,(old.map (·.count)).getD 0 + 1⟩
-      index := index.insert key group
-      serial := serial+1
-  let mut grouped : Std.HashMap String (Array Group) := {}
-  for ((name,_),g) in index.toList do grouped := grouped.alter name fun gs => some ((gs.getD #[]).push g)
-  return grouped.map fun _ gs => (gs.qsort (fun a b => a.lastSite > b.lastSite)).toList
+      unless candidate name do continue
+      let site := Site.mk p pc (if !arms.contains pc && types.isEmpty then some args else none)
+      let prior := sites.getD name []
+      if prior.isEmpty then order := order.push name
+      sites := sites.insert name (site :: prior)
+  return ⟨order,sites⟩
+
+/-- Sites run from the latest call to the earliest. The first encounter
+    with a tuple fixes its priority when two residuals have equal gains. -/
+private def CallIndex.groups (index : CallIndex) (q : CheckedProc) (requireKnown : Bool := false) : List Group := Id.run do
+  let mut groups : Std.HashMap Arguments Group := {}
+  let mut order := #[]
+  for site in index.sites.getD q.decl.name [] do
+    let args := site.args?.elim [] (formals site.caller q site.pc)
+    if requireKnown && args.isEmpty then return []
+    let old := groups[args]?
+    if old.isNone then order := order.push args
+    groups := groups.insert args ⟨args,site :: (old.map (·.sites)).getD [],(old.map (·.count)).getD 0 + 1⟩
+  return order.toList.filterMap groups.get?
+
+private def privateIndex (g : Checked) (root : String) : CallIndex :=
+  let byName := g.proceduresByName
+  let parallel := Std.HashSet.ofList ((g.procs.filter Parallel.hasGate).map (·.decl.name))
+  .build g.procs fun name => name != root && !parallel.contains name && byName[name]?.any fun q =>
+    q.decl.isPrivate && q.decl.nativeLeaf.isNone && !q.decl.cold
+
+private def propagate (q : CheckedProc) (inputs : InputPlan) (args : Arguments) :=
+  let seed : SSA.Environment := Std.HashMap.ofList (args.map fun (i,n) => (SSA.Value.input i,n))
+  Optimizer.WordPropagation.analyze q inputs seed
 
 private def residual? (q : CheckedProc) (inputs : InputPlan) (group : Group) (original : Nat) : Option (Variant q) := do
   guard (!group.arguments.isEmpty)
-  let seed : SSA.Environment := Std.HashMap.ofList (group.arguments.map fun (i,n) => (SSA.Value.input i,n))
-  let facts ← Optimizer.WordPropagation.analyze q inputs seed
+  let facts ← propagate q inputs group.arguments
   let worker := facts.materialize inputs
   let cost := issued worker
   guard (cost < original)
   return ⟨group,worker,cost,facts.materialize_decl inputs,facts.materialize_sites inputs,facts.materialize_graph inputs⟩
+
+/-- A private dispatcher can cover the caller unit if every ordinary
+    call supplies known input literals. -/
+def CallIndex.supplied? (index : CallIndex) (q : CheckedProc) : Option (List Arguments) :=
+  match index.groups q true with
+  | [] => none
+  | contexts => some (contexts.map (·.arguments))
+
+/-- Charge a call-free, smaller reachable body for each distinct input
+    context. Stop as soon as the caller cannot afford the total. -/
+def leafPrice? (q : CheckedProc) (contexts : List Arguments) (budget : Nat) : Option Nat := do
+  guard (!q.decl.cold && q.decl.nativeLeaf.isNone)
+  let original := (← q.reachable.toOption).length
+  let mut price := 0
+  for args in contexts do
+    let facts ← propagate q {} args
+    let code ← (facts.materialize {}).reachable.toOption
+    let size := code.length
+    price := price + size
+    guard (size < original && price ≤ budget)
+    guard (!code.any fun (op,_) => op matches .step (.call ..) ..)
+  return price
 
 /-- Price a private calling context by constant-propagating its actual SSA
     inputs and counting the reachable operations in the residual worker.
@@ -110,7 +151,7 @@ private def residual? (q : CheckedProc) (inputs : InputPlan) (group : Group) (or
     for additional instructions. Opaque calls retain the general body. -/
 def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run do
   if g.procs.length < 2 then return ⟨g,{}⟩
-  let classes := groups g root
+  let classes := privateIndex g root
   let mut chosen : Std.HashMap String Choice := {}
   let mut replace : Std.HashMap String (Sourced g) := {}
   let mut redirect : Std.HashMap (String × Nat) String := {}
@@ -119,7 +160,8 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
   let mut work := g.procs.foldl (fun n p => n+p.code.size) 0
   for member : q in g.procs do
     let name := q.decl.name
-    let some entries := classes[name]? | continue
+    if q.code.size > work then continue
+    let entries := classes.groups q
     unless entries.any (!·.arguments.isEmpty) do continue
     let original := issued q
     let mut variants := #[]
@@ -145,7 +187,7 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
         names := names.insert target
         let worker := {v.worker with decl := {v.worker.decl with name := target}}
         newWorkers := newWorkers.push ⟨worker,q,member,by simp [worker,v.original],v.positions,v.source⟩
-        for site in v.group.sites do redirect := redirect.insert (site.caller,site.pc) target
+        for site in v.group.sites do redirect := redirect.insert (site.caller.decl.name,site.pc) target
       else replace := replace.insert name ⟨v.worker,q,member,by rw [v.original],v.positions,v.source⟩
       chosen := chosen.insert target ⟨name,v.group.arguments,count,original,v.residual⟩
       budget := budget-charge
