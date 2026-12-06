@@ -205,6 +205,10 @@ private def integerInto (site : Site) (promotion : Option Core.IntDomain) (dst s
   if promotion.any (·.unrestricted) then emit site ["int.bits",dst,src]
   else emit site ["int.cast",dst,src,"?"]
 
+private def castInto (site : Site) (dst src : String) : Compile Unit := do
+  let domain := (← get).shapes.conversion? (← placeType src) (← placeType dst)
+  integerInto site domain dst src
+
 /-- All comparison contexts share the same typed predicate, including guards
     with a single refusal edge and comparisons used as values. -/
 private def predicateOperands (site : Site) (cmp : Comparison) (x y : String) : Compile (String × String × String) := do
@@ -1477,7 +1481,7 @@ mutual
         if arg matches .literal .. | .unary { text := "-", .. } (.literal ..) then
           discard <| value arg (some dst)
         else if (← typedPredicate? arg (some dst) none).isNone then
-          emit t.toSite ["int.cast",dst,← word arg,"?"]
+          castInto t.toSite dst (← word arg)
         if dest == some dst then return dst
         return ← assignSlot t.toSite dest dst
       if t.text == "Word" || (t.text == "word" && (← get).logical.isSome) then
@@ -1496,7 +1500,7 @@ mutual
         if target == some x then return x
         if fixed || (← integerType? x).isSome then
           let dst ← resultPlace target
-          emit t.toSite ["int.cast",dst,x,"?"]
+          castInto t.toSite dst x
           return dst
         return ← assignSlot t.toSite target x
       if let some result ← application? e expected dest checked then return result
@@ -1541,7 +1545,7 @@ mutual
     let actual ← placeType src
     if actual == some target then return ← assignSlot e.site (some dst) src
     let shapes := (← get).shapes
-    integerInto e.site (actual.bind (shapes.widening? · target)) dst src
+    integerInto e.site (shapes.conversion? actual (some target)) dst src
     return dst
 
   private partial def input (e : Expr) (ty : Option String) (expected : Option String := none) : Compile String := do

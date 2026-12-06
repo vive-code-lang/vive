@@ -916,6 +916,8 @@ type if every value of the source type fits.
 In [this example](../core/tests/integration/integers/kernels.vive),
 both the comparison and the assignment widen `floor` to `i16`.
 Neither can refuse, even though `result` already holds a value.
+Writing `i16(floor)` gives the same guarantee. In `i16(floor +% 1)`
+the addition wraps at eight bits before widening.
 
 ```vive
 fn raise_floor(floor:i8, score:i16) -> result:i16

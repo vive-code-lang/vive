@@ -36,7 +36,7 @@ theorem load_bits_exact (allowed : Loops.Ordered.preservesLoad layout rep d)
   simp +decide [IntOp.eval, IntFn.checked] at exactValue ⊢
   exact exactValue.2
 
-private theorem widening_contains (shapes : RecordShapes) (allowed : shapes.widening? u v = some y)
+private theorem widening_contains (shapes : RecordShapes) (allowed : shapes.widening? u v explicit = some y)
     (source : shapes.scalar? u = some a) (target : shapes.scalar? v = some b)
     (left : a.intDomain? = some x) (right : b.intDomain? = some y)
     (input : x.contains n) : y.contains n := by
@@ -47,8 +47,8 @@ private theorem widening_contains (shapes : RecordShapes) (allowed : shapes.wide
   simp [IntDomain.contains] at input ⊢
   omega
 
-/-- An admitted implicit integer conversion preserves the mathematical input. -/
-theorem widening_exact (shapes : RecordShapes) (allowed : shapes.widening? u v = some y)
+/-- A conversion into a domain containing the input domain preserves its value. -/
+theorem widening_exact (shapes : RecordShapes) (allowed : shapes.widening? u v explicit = some y)
     (source : shapes.scalar? u = some a) (target : shapes.scalar? v = some b)
     (left : a.intDomain? = some x) (right : b.intDomain? = some y)
     (src : Representable x) (dst : Representable y) (input : x.contains n) :
@@ -61,7 +61,7 @@ theorem widening_exact (shapes : RecordShapes) (allowed : shapes.widening? u v =
 /-- For any source encoding, a widening bit conversion publishes the
     canonical word for its signed or unsigned value. Reading the result
     through the destination representation recovers that value. -/
-theorem widening_bits_exact (shapes : RecordShapes) (allowed : shapes.widening? u v = some y)
+theorem widening_bits_exact (shapes : RecordShapes) (allowed : shapes.widening? u v explicit = some y)
     (source : shapes.scalar? u = some a) (target : shapes.scalar? v = some b)
     (left : a.intDomain? = some x) (right : b.intDomain? = some y)
     (dst : Representable y) (input : x.contains (x.rep.decode raw)) :

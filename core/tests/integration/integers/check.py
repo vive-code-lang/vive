@@ -43,6 +43,7 @@ def main():
         exercise(root, 'compare_score', [u8, i16], u64, [(255, -1, 2), (255, 255, 1), (0, 256, 0)])
         exercise(root, 'above_floor', [i8, i16], u64, [(-40, -39, 1), (-1, -2, 0)])
         exercise(root, 'raise_floor', [i8, i16], i16, [(-128, -129, -128), (-1, 256, 256), (127, 127, 127)])
+        exercise(root, 'advance_byte', [i8, u64], i16, [(127, 1, -128), (-1, 0, -1), (-1, 1, 0)])
         exercise(root, 'difference', [i16, i16], i16, [(8, 11, -3), (8, 6, -1), (-32768, 1, None)])
         update = exercise(root, 'update', [i8, i8], i32, [(34, -40, -6), (100, 1, None)])
         result = i32(73)

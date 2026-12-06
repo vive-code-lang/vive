@@ -102,7 +102,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     if (arg.term matches .literal .. | .unary { text := "-", .. } (.literal ..)) ||
         (Surface.Frame.predicateSyntax arg.term && (ctx.source.environment.shapes.predicateForm? target).isSome) then
       discard <| arg.eval (some out)
-    else effect token.toSite "int.cast" [out, ← arg.word] .propagate
+    else castInto token.toSite out (← arg.word)
     if direct then return out
     return ← put token.toSite dst out
   if ["word", "Word"].contains target then
@@ -117,7 +117,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     if dest == some x then return x
     if fixedInput || (← fixedDestination? (some x)).isSome then
       let d ← result dest
-      effect token.toSite "int.cast" [d,x] .propagate
+      castInto token.toSite d x
       return d
     return ← put token.toSite dest x
   if intrinsic ctx target then

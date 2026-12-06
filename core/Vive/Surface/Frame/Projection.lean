@@ -107,14 +107,18 @@ def RecordShapes.fixedInteger (shapes : RecordShapes) (ty : String) :=
 
 /-- Resolve once and retain the destination domain. Its range determines
     whether the conversion can publish a bit encoding directly. -/
-def RecordShapes.widening? (shapes : RecordShapes) (source target : String) : Option Core.IntDomain := do
-  guard (source != target)
+def RecordShapes.widening? (shapes : RecordShapes) (source target : String) (explicit := false) : Option Core.IntDomain := do
+  guard (explicit || source != target)
   let a ← shapes.scalar? source
   let b ← shapes.scalar? target
-  guard (a != b)
+  guard (explicit || a != b)
   let src ← a.intDomain?
   let dst ← b.intDomain?
   if dst.lo ≤ src.lo ∧ src.hi ≤ dst.hi then some dst else none
+
+/-- Explicit casts also admit equivalent spellings of the same domain. -/
+def RecordShapes.conversion? (shapes : RecordShapes) (source target : Option String) : Option Core.IntDomain := do
+  shapes.widening? (← source) (← target) (explicit := true)
 
 /-- At most one operand needs promotion. Literal operands have no
     storage type and keep their existing contextual interpretation. -/

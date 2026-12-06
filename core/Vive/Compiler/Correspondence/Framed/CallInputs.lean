@@ -162,7 +162,7 @@ def Input.payload (arg : Input) (dst : String) (checked : Bool) : Read String :=
   let actual ← typeOf src
   if actual == some target then return ← put arg.term.site (some dst) src
   let shapes := (← read).source.environment.shapes
-  integerInto arg.term.site (actual.bind (shapes.widening? · target)) dst src
+  integerInto arg.term.site (shapes.conversion? actual (some target)) dst src
   return dst
 
 private def pass (term : Input) (ty : String) (expected : Option String) : Read String := do

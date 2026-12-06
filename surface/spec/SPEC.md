@@ -2084,8 +2084,11 @@ either operand’s type if its interval contains the other interval.
 For example, comparing a `u8` with an `i16` uses signed 16-bit order
 because every byte fits an `i16`. To compare a `u8` with an `i8`,
 choose a common type explicitly. Transparent integer aliases follow
-the same rule. Promotion to a full integer type is total, including
-when a result slot already holds a value.
+the same rule. If the destination is a full integer type that
+represents every possible source value, the conversion is total.
+This holds for both implicit promotion and an explicit conversion,
+including one into an occupied result slot. An explicit conversion
+first evaluates its operand in the operand's own arithmetic domain.
 [Examples](../../core/tests/integration/integers/kernels.vive)
 
 A comparison, membership test, logical negation, `&&`, or `||` can
