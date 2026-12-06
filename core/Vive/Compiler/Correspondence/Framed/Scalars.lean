@@ -25,21 +25,21 @@ private def floatOp : String → Option (String × IEEE.Binary)
 
 /-- A closed expression rounds each literal and each operation at the
     destination precision. No branch reads a place or invokes a call. -/
-private def decimalBits (p : IEEE.Precision) : Expr → Option (IEEE.Raw p)
-  | .name n => if n.isDecimal then some (IEEE.ofDecimal p n.text) else none
-  | .unary t x => if t.text == "-" then (decimalBits p x).map (IEEE.negate p) else none
+private def decimalBits (p : IEEE.Precision) (atom : Bool) : Expr → Option (IEEE.Raw p)
+  | .name n | .literal n _ => if n.isDecimal || (atom && n.isBase10) then some (IEEE.ofDecimal p n.text) else none
+  | .unary t x => if t.text == "-" then (decimalBits p atom x).map (IEEE.negate p) else none
   | .binary t x y => do
     let (_,op) ← floatOp t.text
-    return op.apply p (← decimalBits p x) (← decimalBits p y)
+    return op.apply p (← decimalBits p false x) (← decimalBits p false y)
   | _ => none
 
-def decimal (site : Site) (e : Expr) (dst : Option String) : Read String := do
+def decimal (site : Site) (e : Expr) (dst : Option String) (atom := false) : Read String := do
   let slot ← result dst "f64"
   let precision ← match ← typeOf slot with
     | some "f32" => pure IEEE.Precision.binary32
     | some "f64" => pure IEEE.Precision.binary64
     | _ => throw "decimal requires a floating place"
-  let some bits := decimalBits precision e | throw "expected a closed decimal expression"
+  let some bits := decimalBits precision atom e | throw "expected a closed decimal expression"
   effect site "fp.from_bits" [slot, toString bits.toNat]
   return slot
 

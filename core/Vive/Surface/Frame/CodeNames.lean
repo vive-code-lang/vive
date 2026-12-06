@@ -163,9 +163,9 @@ def codeMask (site : Token) (args : Array Expr) : Compile Expr := do
       let mask ← bit key (← memberValue book.text group key)
       if let some test := condition then
         choices := choices.push (Expr.call {key with text := "if word"}
-          #[test, .literal key.toSite mask, .literal key.toSite 0])
+          #[test, .literalAt key.toSite mask, .literalAt key.toSite 0])
       else fixed := fixed ||| mask
-  let mut result := Expr.literal site.toSite fixed
+  let mut result := Expr.literalAt site.toSite fixed
   for choice in choices do
     result := if result matches .literal _ 0 then choice
               else .binary {site with text := "|"} result choice

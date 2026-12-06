@@ -13,7 +13,7 @@ open Grammar.Lexical (Integer)
 
 inductive FillLiteral (negative : Bool) (s : Cursor) : Expr → Prop
   | integer (digit : (token s).text.front.isDigit) (plain : (token s).isDecimal = false)
-      (num : Integer (token s).text n) : FillLiteral negative s (.literal (token s).toSite n)
+      (num : Integer (token s).text n) : FillLiteral negative s (.literal (token s) n)
   | decimal (dec : (token s).isDecimal) : FillLiteral negative s (.name (token s))
   | boolean (pos : negative = false) (bool : (token s).text = "true" ∨ (token s).text = "false") :
       FillLiteral negative s (.boolean (token s).toSite ((token s).text == "true"))
@@ -57,7 +57,7 @@ theorem Remaining.span (h : Remaining s e t) : Span s t := by
 private theorem numeric (d : (token s).text.front.isDigit) :
     Reads (primary (token s) true (token s).text) s e t ↔
       (if (token s).isDecimal then e = .name (token s)
-       else ∃ n, Integer (token s).text n ∧ e = .literal (token s).toSite n) ∧ t = advance s := by
+       else ∃ n, Integer (token s).text n ∧ e = .literal (token s) n) ∧ t = advance s := by
   have unquoted : (token s).text.startsWith "\"" = false := by
     apply Bool.eq_false_iff.mpr
     intro h

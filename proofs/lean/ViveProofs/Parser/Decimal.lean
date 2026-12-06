@@ -31,12 +31,12 @@ private theorem not_marked (h : Numeral cs) : marked (String.mk cs) = false := b
   cases h with
   | @hex cs _ =>
     have pref : (String.mk ('0' :: 'x' :: cs)).startsWith "0x" := (Text.startsWith_iff _ _).mpr ⟨_,rfl⟩
-    simp [marked,Token.isDecimal,pref]
+    simp [marked,Token.isDecimal,Token.isBase10,pref]
   | decimal d =>
     have a := digit_absent d (c := '.') (by decide) (by decide)
     have b := digit_absent d (c := 'e') (by decide) (by decide)
     have c := digit_absent d (c := 'E') (by decide) (by decide)
-    simp [marked,Token.isDecimal,a,b,c]
+    simp [marked,Token.isDecimal,Token.isBase10,a,b,c]
 
 private theorem contains_of_mem {w : String} (h : c ∈ w.toList) : w.contains c = true := by
   by_cases bad : w.contains c = true
@@ -59,7 +59,7 @@ private theorem marked_float (h : Floating w) : marked w := by
     have forbidden : ¬Grammar.Lexical.FloatChar 'x' := by unfold Grammar.Lexical.FloatChar; decide
     exact forbidden (h.alphabet _ x)
   obtain ⟨_,mem,rfl | rfl | rfl⟩ := h.mark <;>
-    simp [marked,Token.isDecimal,digit,noHex,contains_of_mem mem]
+    simp [marked,Token.isDecimal,Token.isBase10,digit,noHex,contains_of_mem mem]
 
 /-- Every EBNF float has the mark used by the production parser. -/
 theorem DecimalSpelling.marker (h : DecimalSpelling t) : t.isDecimal := marked_float h

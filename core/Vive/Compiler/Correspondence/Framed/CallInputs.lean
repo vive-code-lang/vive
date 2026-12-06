@@ -118,6 +118,9 @@ theorem Callee.arguments_iff (c : Callee) :
 
 /-- Recover a contextual cast from the authored read and its receiving type. -/
 def Input.readAs (x : Input) (dst : Option String) (expected : Option String := none) : Read String := do
+  if dst.isNone && (Surface.Frame.decimalAtom? x.term).isSome then
+    if let some ty := expected then
+      if ty == "f32" || ty == "f64" then return ← x.eval (some (← temporary ty))
   if dst.isNone && Surface.Frame.predicateSyntax x.term then
     if let some ty := expected then
       if ((← read).source.environment.shapes.predicateForm? ty).isSome then
@@ -135,7 +138,9 @@ def Input.readAs (x : Input) (dst : Option String) (expected : Option String := 
 private def pass (term : Input) (ty : String) (expected : Option String) : Read String := do
   let produce := term.produce?.elim (term.readAs none expected) (fun app => app.produce expected)
   if ty == "word" then return ← boolWord term.term.site (← produce)
-  if decimals (← read) term.term && (← floating ty) then return ← term.readAs (some (← temporary ty))
+  if ← floating ty then
+    if (Surface.Frame.decimalAtom? term.term).isSome || decimals (← read) term.term then
+      return ← term.readAs (some (← temporary ty))
   if !(term.term matches .name _) && (ty == "bool" || (← fixed ty)) then
     return ← term.readAs (some (← temporary ty))
   produce

@@ -136,7 +136,7 @@ def parseCallOperand (operand : List String → Parse String := parseWord) : Par
     let dots ← Surface.take
     Surface.expect "]"
     let width := Expr.field (.name (start.toSite.token root)) (dots.toSite.token "len")
-    return .window root (.literal dots.toSite 0) width
+    return .window root (.literal dots 0) width
   let offset ← Surface.expression
   if ← Surface.accept "]" then
     let parts := root.splitOn "."

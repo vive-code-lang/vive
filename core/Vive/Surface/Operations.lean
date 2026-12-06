@@ -47,7 +47,7 @@ def checkModule (source : String) (m : ParsedModule) (provider : Option Provider
       | .forwarding target bindings => do
         let values ← bindings.mapM fun (n,expr) => do
           let .literal pos v := expr | failAt source expr.site "S_OPERATION" "operation bindings require unsigned integer literals"
-          if v > 4294967295 then failAt source pos "S_UNSUPPORTED" "operation literal exceeds the Surface numeric bound"
+          if v > 4294967295 then failAt source pos.toSite "S_UNSUPPORTED" "operation literal exceeds the Surface numeric bound"
           pure (n,v.toUInt64)
         pure {name := d.name,target,literals := values,form := .literal}
       | _ => failAt source d.name.toSite code "operation modules contain only private provider forwardings"

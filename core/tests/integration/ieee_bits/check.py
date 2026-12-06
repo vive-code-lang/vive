@@ -20,6 +20,10 @@ def static_scope(work):
         src.write_text(f'fn read() -> v:f64 = 0.0\nfn use(x:f64) -> v:f64 = static({expr})\n')
         p = subprocess.run([native, 'export', src, 'use', 'vive_use'], capture_output=True)
         assert p.returncode and b'static expects decimal literals' in p.stderr, p.stderr
+    for expr in ('7 / 2', '0x20', 'u32(3)'):
+        src.write_text(f'fn use() -> v:f32 = {expr}\n')
+        p = subprocess.run([native, 'export', src, 'use', 'vive_use'], capture_output=True)
+        assert p.returncode != 0 and b'expected' in p.stderr, p.stderr
     src.write_text('fn static(x:word) -> n:word = x + 1\nfn shadow() -> n:word = static(2)?\n')
     assert json.loads(subprocess.check_output([native, 'reference', src, 'shadow']))['result'] == 3
 
@@ -46,7 +50,18 @@ def literals(work):
         (64, "1e+999999999", 0x7ff0000000000000),
     ]
     source = work/'literals.vive'
-    source.write_text(''.join(f"""private ambient formula{i} f{w}.native_expr x0 * {x}
+    source.write_text("""private fn identity<T>(item:T) -> value:T
+  return item
+
+fn contextual(x:f32) -> rounded left right sign zero overflow quotient:word
+  let large:f32 = identity(18014399583223809)?
+  a := (1 + 0.5) + x
+  b := identity<f32>(x)? * 2
+  let negative:f64 = -17
+  let minus_zero:f64 = -0
+  let too_large:f32 = 1000000000000000000000000000000000000000
+  return large.bits, a.bits, b.bits, negative.bits, minus_zero.bits, too_large.bits, 7 / 2
+""" + ''.join(f"""private ambient formula{i} f{w}.native_expr x0 * {x}
 fn pair{i} x:f{w} -> a b:word
   product = {x} * x
   let native:f{w}
@@ -217,6 +232,15 @@ if __name__ == '__main__':
             a, b = C.c_uint64(), C.c_uint64()
             assert fn(0x3f800000 if width == 32 else 0x3ff0000000000000, a, b)
             assert a.value == b.value == expected, (literal, hex(a.value), hex(b.value))
+        # 2^54 + 2^30 + 1 rounds above the binary32 halfway point.
+        # Rounding via binary64 first loses the final bit.
+        values = [C.c_uint64() for _ in range(7)]
+        lib.vive_contextual.argtypes = [C.c_uint64] + [C.POINTER(C.c_uint64)] * len(values)
+        lib.vive_contextual.restype = C.c_bool
+        assert lib.vive_contextual(0x3f800000, *(C.byref(x) for x in values))
+        assert [v.value for v in values] == [
+            0x5a800001, 0x40200000, 0x40000000, 0xc031000000000000, 1 << 63, 0x7f800000, 3
+        ]
         order(lib, 32, 0x7f800000, 0x7fc00000)
         order(lib, 64, 0x7ff0000000000000, 0x7ff8000000000000)
         rounding(lib)

@@ -71,10 +71,19 @@ def computedInput : Expr → Bool
   | .field root _ | .propagate _ root => computedInput root
   | _ => false
 
+/-- Only a source literal itself receives the precision of a float context.
+    Arithmetic on integer operands stays in its original domain. -/
+def decimalAtom? : Expr → Option Token
+  | .name t | .literal t _
+  | .unary { text := "-", .. } (.name t) | .unary { text := "-", .. } (.literal t _) =>
+    if t.isBase10 then some t else none
+  | _ => none
+
 def Callable.needsContext (c : Callable) (f : Source.Formal) : Expr → Bool
   | .call .. => true
   | .propagate _ e => c.needsContext f e
-  | e => computedInput e && c.mode f == .take
+  | e => (computedInput e && c.mode f == .take) ||
+    ((decimalAtom? e).isSome && (c.inputHint f).all (fun ty => ty == "f32" || ty == "f64"))
 
 /-- Observe the declared type, never the subscript or the contents. -/
 private def placeEvidence (shapes : RecordShapes) (lookup : String → Option String) :

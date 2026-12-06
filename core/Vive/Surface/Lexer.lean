@@ -22,9 +22,11 @@ def Site.token (s : Site) (text : String) : Token := {s with text}
 
 def Token.tagName (t : Token) := t.constructorName.getD t.text
 
+def Token.isBase10 (t : Token) :=
+  t.text.front.isDigit && !t.text.startsWith "0x"
+
 def Token.isDecimal (t : Token) :=
-  t.text.front.isDigit && !t.text.startsWith "0x" &&
-    (t.text.contains '.' || t.text.contains 'e' || t.text.contains 'E')
+  t.isBase10 && (t.text.contains '.' || t.text.contains 'e' || t.text.contains 'E')
 
 def failAt (path : String) (site : Site) (code message : String) : Except String α :=
   .error s!"{path}:{site.line}:{site.column}: {code}: {message}"

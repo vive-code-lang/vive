@@ -70,13 +70,13 @@ private def collection (site : Site) (binder : Token) (second : Option Token)
     return ← view site src
   let s := src.site
   let len := s.token "len"
-  let (start,stop) := r.bounds.getD (.literal s 0, match packed with
+  let (start,stop) := r.bounds.getD (.literalAt s 0, match packed with
     | none => .field src len
-    | some (root,n) => .binary (s.token "/") (.field root len) (.literal s n))
+    | some (root,n) => .binary (s.token "/") (.field root len) (.literalAt s n))
   let loop ← endpoints start stop
   let selectItem := fun visible => do
     let i := Expr.name (if second.isSome then binder else {binder with text := visible})
-    let k := packed.elim i fun (_,n) => .binary (s.token "*") i (.literal s n)
+    let k := packed.elim i fun (_,n) => .binary (s.token "*") i (.literalAt s n)
     let cell := Expr.index src s k
     let read_ := loan.elim cell fun op => .unary op cell
     let target ← introduce (second.getD binder).text (← typeFor read_)

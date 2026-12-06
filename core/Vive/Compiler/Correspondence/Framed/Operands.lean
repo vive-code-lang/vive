@@ -49,7 +49,9 @@ def decimals (ctx : Context) : Expr → Bool
   | .name t => t.isDecimal
   | .call t _ => staticFloat ctx t.text
   | .unary _ x => decimals ctx x
-  | .binary _ x y => decimals ctx x && decimals ctx y
+  | .binary _ x y =>
+    if decimals ctx x then (Surface.Frame.decimalAtom? y).isSome || decimals ctx y
+    else (Surface.Frame.decimalAtom? x).isSome && decimals ctx y
   | _ => false
 
 def typeFor : Expr → Read String
@@ -95,6 +97,10 @@ def typeFor : Expr → Read String
     let target := resolveTarget (← read) t.text
     if intrinsicName (← read) target then return "bytes"
     if (← fixed target) && !(← read).calls.contains target then return target
+    if let .ok (some call) := (← read).calls.lookup target then
+      if let [out] := call.successResults then
+        if let some ty := out.type then
+          if ty == "f32" || ty == "f64" then return ty
     return ((← constructorType? t.text none).map Prod.fst).getD "word"
   | _ => pure "word"
 
@@ -218,7 +224,8 @@ def mayWrite : Expr → Bool
   | _ => false
 
 private def aliasesPlace : Expr → Bool
-  | .name .. | .field .. => true
+  | .name t => !t.isDecimal
+  | .field .. => true
   | .propagate _ a => aliasesPlace a
   | .call n _ => ["word", "Word"].contains n.text
   | _ => false

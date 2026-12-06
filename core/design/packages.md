@@ -496,8 +496,8 @@ its declared width and exports the same number. Each unsigned column
 (`u8`, `u16`, `u32` or `u64`) becomes an indexed table named `Family_column`.
 An absent name or an out-of-range index refuses.
 
-Declare a floating column as `f32` or `f64`. Write a decimal point or
-exponent, for example `-0.0` or `2e-3`. Each value rounds once at its
+Declare a floating column as `f32` or `f64`. Write a decimal such
+as `16`, `-0.0` or `2e-3`. Each value rounds once at its
 declared precision, including subnormals and overflow to signed infinity.
 Indexing returns a floating value of that precision. The package keeps
 its exact bits and exposes a numeric constant in the C99 or C++17 macro.

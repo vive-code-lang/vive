@@ -65,7 +65,7 @@ def residentBase (site : Site) (root : String) (i : Expr) : Expr :=
 inductive Call (name : Relation String) (expr : ExprRule) : Relation Frame.CallOperand
   | place (root : name s n u) (plain : (token u).text ≠ "[") : Call name expr s (.place n) u
   | whole (root : name s n u) (left : (token u).text = "[") (dots : whole true (advance u)) :
-      Call name expr s (.window n (.literal (token (advance u)).toSite 0)
+      Call name expr s (.window n (.literal (token (advance u)) 0)
         (.field (.name ((token s).toSite.token n)) ((token (advance u)).toSite.token "len")))
         (advance (advance (advance u)))
   | resident (root : name s n u) (left : (token u).text = "[") (explicit : whole true (advance u) = false)

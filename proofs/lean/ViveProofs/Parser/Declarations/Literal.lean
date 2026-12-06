@@ -23,7 +23,7 @@ structure Boundary (s : Cursor) : Prop where
 inductive Literal : Cursor → Expr → Cursor → Prop
   | number (raw : keyword s ∉ headWords) (digit : (token s).text.front.isDigit)
       (value : Integer (token s).text n) (whole : ¬(token s).isDecimal) (stop : Boundary (advance s)) :
-      Literal s (.literal (token s).toSite n) (advance s)
+      Literal s (.literal (token s) n) (advance s)
   | boolean (bool : keyword s = "true" ∨ keyword s = "false") (stop : Boundary (advance s)) :
       Literal s (.boolean (token s).toSite ((token s).text == "true")) (advance s)
   | wrapped (op : keyword s = "(") (inner : Literal (advance s) e u)

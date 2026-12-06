@@ -17,9 +17,9 @@ def IntegerAt (s : Cursor) (n : Nat) :=
 
 inductive Element (xs : Array Expr) (s : Cursor) : ForInStep (Array Expr) → Cursor → Prop
   | last (value : IntegerAt s n) (end_ : (token (advance s)).text = "]") :
-      Element xs s (.done (xs.push (.literal (token s).toSite n))) (advance (advance s))
+      Element xs s (.done (xs.push (.literal (token s) n))) (advance (advance s))
   | more (value : IntegerAt s n) (comma : (token (advance s)).text = ",") :
-      Element xs s (.yield (xs.push (.literal (token s).toSite n))) (advance (advance s))
+      Element xs s (.yield (xs.push (.literal (token s) n))) (advance (advance s))
 
 inductive Elements (lhs : Expr) (s : Cursor) : Array Expr → Cursor → Prop
   | empty (end_ : (token s).text = "]") : Elements lhs s #[lhs] (advance s)

@@ -785,6 +785,8 @@ in bytes without constructing a value. Stores and borrowed views contribute only
 For example, `sizeof<slots<Row>>()` measures the descriptor, and
 `sizeof<Row>()` measures a resident. See the [aligned page](../core/tests/integration/objects/README.md#measure-storage-without-creating-it).
 
+For a typed float, write `let weight:f64 = 16` or multiply a floating value by a whole decimal literal as in `weight * 2`. To infer a floating local from its initializer, write `weight := 16.0`.
+
 A floating parameter can take a computed constant such as
 `static(1.0 / 3.0)`. The compiler rounds each step to the parameter's
 precision and passes the result as a literal. See the [rounding

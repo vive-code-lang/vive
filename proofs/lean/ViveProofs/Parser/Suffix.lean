@@ -35,7 +35,7 @@ inductive Selector (logical : Bool) (child : ExprRule) (base : Expr) (s : Cursor
       Selector logical child base s (.yield (.field base (token (advance s)))) (advance (advance s))
   | whole (bracket : (token s).text = "[") (dots : whole logical (advance s)) :
       Selector logical child base s
-        (.yield (.window base (token s).toSite (.literal (token (advance s)).toSite 0) (.name (token (advance s)))))
+        (.yield (.window base (token s).toSite (.literal (token (advance s)) 0) (.name (token (advance s)))))
         (advance (advance (advance s)))
   | index (bracket : (token s).text = "[") (explicit : whole logical (advance s) = false)
       (value : child 1 (advance s) ix u) (close : (token u).text = "]") :

@@ -2,14 +2,16 @@
 
 Use `f32` or `f64` for values in a Core procedure, record, resource or generic collection. The type selects the precision. To exchange a float through a word parameter, choose between importing its **bits** with `fp.from_bits` and converting its **numeric value** with `fp.of_word`. The distinction matters even for zero. [Scalar rules](../../spec/SPEC.md#vc-007) · [Signed integer conversion](../../std/int_float.vive) · [Native export rules](../../spec/SPEC.md#vc-013)
 
-Logical procedures and ambient formulas accept decimal literals such as `9.6`, `159.0` and `5.89e-3`. Write digits on both sides of the point or include an exponent. A typed destination, operand or parameter supplies the precision. An unannotated decimal local defaults to `f64`. An ambient formula uses its declared precision.
+Logical procedures and ambient formulas accept decimal literals such as `9.6`, `159.0` and `5.89e-3`. A typed destination, operand or parameter supplies the precision. An unannotated decimal local defaults to `f64`. An ambient formula uses its declared precision.
 
 ```text
 fn scale x:f32 -> y:f32 = x * 0.98
 private ambient adjust f64.native_expr x0 * 4.8 + 9.6
 ```
 
-The compiler rounds the exact decimal once to the selected precision, nearest with ties to even. Underflow is gradual, overflow yields signed infinity and `-0.0` preserves its sign. The caller's rounding mode does not affect the literal. Subsequent operations in an ambient formula still follow the selected native policy. Integer literals retain their usual meaning.
+The compiler rounds the exact decimal once to the selected precision, nearest with ties to even. Underflow is gradual, overflow yields signed infinity and `-0.0` preserves its sign. The caller's rounding mode does not affect the literal. Subsequent operations in an ambient formula still follow the selected native policy.
+
+A whole decimal literal takes a known floating precision from a destination, a call parameter or the other operand. For example, `let x:f32 = 18014399583223809` rounds directly to binary32, and `x * 2` multiplies at that precision. A floating column accepts the same spelling. Write a decimal point or exponent to infer a float without a typed context. In `7 / 2` both operands are integers, giving the integer quotient 3. Hexadecimal literals and explicitly typed integer operands keep their integer types. Use `-0.0` to write negative zero explicitly.
 
 In a logical procedure, use `static(expr)` to compute a floating constant at compile time. Specify decimal literals, parentheses, unary minus and the operators `+`, `-`, `*` and `/`. The expression cannot read a variable or call a procedure. A visible declaration named `static` takes precedence.
 

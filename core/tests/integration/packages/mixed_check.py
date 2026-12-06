@@ -452,6 +452,7 @@ codes Sample c VIVE_CODES_SAMPLE
   Zero -0.0 -5e-324 ""
   Near 1.00000005960464477539062500001 -1.00000000000000011102230246251565404236316680908203126 "x"
   Far 1e999 -0.0 "x"
+  Whole 18014399583223809 -16 "x"
 end
 codes Groups
   Light=17 Dark=3
@@ -623,9 +624,9 @@ static const int colors[][2] = { VIVE_CODES_INDEX(PAIR) };
 static const struct { int kind, fallback; const char *label; } channels[] = { VIVE_CODES_CHANNEL(ROW) };
 int main(void) {
     uint64_t n;
-    const uint32_t gains[] = {0x80000000, 0x3f800001, 0x7f800000};
-    const uint64_t delays[] = {0x8000000000000001, 0xbff0000000000001, 0x8000000000000000};
-    for (unsigned i = 0; i < 3; ++i) {
+    const uint32_t gains[] = {0x80000000, 0x3f800001, 0x7f800000, 0x5a800001};
+    const uint64_t delays[] = {0x8000000000000001, 0xbff0000000000001, 0x8000000000000000, 0xc030000000000000};
+    for (unsigned i = 0; i < 4; ++i) {
         uint32_t gain;
         uint64_t delay, a, b;
         memcpy(&gain, &values[i].gain, sizeof gain);
@@ -634,7 +635,7 @@ int main(void) {
         if (!vive_sample(i, &a, &b) || a != gain || b != delay) return 1;
     }
     uint64_t a = 1, b = 2;
-    if (vive_sample(3, &a, &b) || a != 1 || b != 2) return 1;
+    if (vive_sample(4, &a, &b) || a != 1 || b != 2) return 1;
     if (!vive_replay(&n) || n != 3334) return 1;
     if (Large != 34 || MultiwordTestCode != 65536) return 1;
     if (!vive_known(Large, &n) || !n || !vive_known(32, &n) || n) return 1;
@@ -693,7 +694,7 @@ int main(void) {
     for key, error in ((r'"\xff\x41\07"', "duplicate"), ('""', "empty")):
         getter.write_text(original.replace('"one"', key))
         command('check', tags, cache, error=error + " lookup key")
-    for invalid in ('1e-', '2147483648'):
+    for invalid in ('1e-', '0x80000000'):
         getter.write_text(original.replace('Zero -0.0', 'Zero ' + invalid))
         command('check', tags, cache, error="Sample_gain: expected a decimal f32 literal")
     row = original.splitlines().index('  First Small "one"') + 1

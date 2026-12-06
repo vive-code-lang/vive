@@ -33,7 +33,7 @@ def Initial (child : ExprRule) (body : BlockRule) (word : String) (s : Cursor) (
   | "(" => ∃ u, child 1 (advance s) e u ∧ (token u).text = ")" ∧ t = advance u
   | _ => if (token s).isDecimal then e = .name (token s) ∧ t = advance s
     else if (token s).text.front.isDigit then
-      ∃ n, Integer (token s).text n ∧ e = .literal (token s).toSite n ∧ t = advance s
+      ∃ n, Integer (token s).text n ∧ e = .literal (token s) n ∧ t = advance s
     else Reference child s e t
 
 theorem integer_read : Reads (number tok) s n t ↔ Integer tok.text n ∧ s = t := by

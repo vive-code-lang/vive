@@ -249,7 +249,7 @@ def concurrencyStatement (eval : Expr → Emit Value) (statements : Array Stmt �
     mark s other
     emit s ["eq",status,"4","->",unstarted,trapped]
   mark s unstarted
-  publish s (← Aggregate.alternativeValue eval c.fn.get!.result 1 #[.literal s 0])
+  publish s (← Aggregate.alternativeValue eval c.fn.get!.result 1 #[.literalAt s 0])
   mark s both
   withScope do
     for (w,a) in parsed.workers.zip arms do

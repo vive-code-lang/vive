@@ -18,7 +18,7 @@ def TypeRef.spelling : TypeRef → String
 
 mutual
   inductive Expr where
-    | literal (site : Site) (value : Nat)
+    | literal (token : Token) (value : Nat)
     | boolean (site : Site) (value : Bool)
     | name (token : Token)
     | unary (op : Token) (arg : Expr)
@@ -52,8 +52,12 @@ mutual
     deriving Inhabited, Repr
 end
 
+/-- A synthesized integer has a location but no authored spelling. -/
+def Expr.literalAt (site : Site) (n : Nat) : Expr := .literal (site.token "") n
+
 def Expr.site : Expr → Site
-  | .literal s _ | .boolean s _ | .index _ s _ | .window _ s .. => s
+  | .literal t _ => t.toSite
+  | .boolean s _ | .index _ s _ | .window _ s .. => s
   | .name t | .unary t _ | .binary t .. | .call t _ | .field _ t |
     .propagate t _ | .spawn t _ | .awaitTask t _ | .matchValue t .. => t.toSite
 
@@ -325,9 +329,9 @@ mutual
     | ".." => do
       unless logical do syntaxError t "expected an expression"
       discard take
-      let site := (← peek).toSite
+      let zero ← peek
       expect "0"
-      pure (.unary t (.literal site 0))
+      pure (.unary t (.literal zero 0))
     | "if" => do
       unless logical do syntaxError t "expected an expression"
       discard take
@@ -353,7 +357,7 @@ mutual
     | _ => do
       if logical && t.text.startsWith "\"" then discard take; pure (.name t)
       else if t.isDecimal then discard take; pure (.name t)
-      else if t.text.front.isDigit then discard take; pure (.literal t.toSite (← number t))
+      else if t.text.front.isDigit then discard take; pure (.literal t (← number t))
       else
         let root ← Parser.applicationName (← identifier)
         let mut fields := #[]
@@ -400,7 +404,7 @@ mutual
         discard take
         if ← Parser.wholeWindow logical then
           let dots ← take
-          lhs := .window lhs next.toSite (.literal dots.toSite 0) (.name dots)
+          lhs := .window lhs next.toSite (.literal dots 0) (.name dots)
         else
           let first ← expression
           if ← accept (if logical then "," else "..") then
@@ -437,7 +441,7 @@ mutual
         repeat
           let literal ← take
           unless literal.text.front.isDigit do syntaxError literal "expected a literal set member"
-          args := args.push (.literal literal.toSite (← number literal))
+          args := args.push (.literal literal (← number literal))
           if ← accept "]" then break
           expect ","
       return .call {op with text := "in []"} args

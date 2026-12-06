@@ -18,14 +18,14 @@ def Choose (child : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
 def Head (child : ExprRule) (body : BlockRule) (word : String) (s : Cursor) (e : Expr) (t : Cursor) : Prop :=
   match word with
   | ".." => (token (advance s)).text = "0" ∧
-      e = .unary (token s) (.literal (token (advance s)).toSite 0) ∧ t = advance (advance s)
+      e = .unary (token s) (.literal (token (advance s)) 0) ∧ t = advance (advance s)
   | "if" => Choose child s e t
   | "match" => False
   | "!" | "-" | "await" | "spawn" | "true" | "false" | "(" => Initial child body word s e t
   | _ => if (token s).text.startsWith "\"" then e = .name (token s) ∧ t = advance s
     else if (token s).isDecimal then e = .name (token s) ∧ t = advance s
     else if (token s).text.front.isDigit then
-      ∃ n, Integer (token s).text n ∧ e = .literal (token s).toSite n ∧ t = advance s
+      ∃ n, Integer (token s).text n ∧ e = .literal (token s) n ∧ t = advance s
     else Applications.Qualified true child s e t
 
 def Atom (child : ExprRule) (body : BlockRule) (s : Cursor) (e : Expr) (t : Cursor) :=

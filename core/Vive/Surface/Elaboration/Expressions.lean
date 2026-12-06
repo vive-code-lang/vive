@@ -289,7 +289,7 @@ mutual
 
   def expressionCore (e : Expr) (expected : Option Var) : Solve Var := do
     match e with
-    | .literal s _ => match expected with | some v => note s v | none => note s (← fresh)
+    | .literal t _ => match expected with | some v => note t.toSite v | none => note t.toSite (← fresh)
     | .boolean s _ => note s (← fresh (some boolTy))
     | .name t =>
       let v := (← lookup t).var

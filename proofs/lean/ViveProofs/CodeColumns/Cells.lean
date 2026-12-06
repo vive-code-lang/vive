@@ -72,7 +72,7 @@ def rounded (p : IEEE.Precision) (raw : String) : IEEE.Raw p :=
   if raw.startsWith "-" then IEEE.negate p n else n
 
 def Decimal (raw : String) : Prop :=
-  ∃ t eof, Vive.Surface.lexFrame "" (magnitude raw) 1 = .ok #[t,eof] ∧ t.text = magnitude raw ∧ t.isDecimal
+  ∃ t eof, Vive.Surface.lexFrame "" (magnitude raw) 1 = .ok #[t,eof] ∧ t.text = magnitude raw ∧ t.isBase10
 
 theorem decimal_iff : decimalBits? p raw = some bits ↔ Decimal raw ∧ bits = rounded p raw := by
   unfold decimalBits? Decimal rounded magnitude
@@ -86,9 +86,9 @@ theorem decimal_iff : decimalBits? p raw = some bits ↔ Decimal raw ∧ bits = 
   · change none = some bits ↔ _
     simp
   · change (do
-        guard (t.text == magnitude raw && t.isDecimal)
+        guard (t.text == magnitude raw && t.isBase10)
         return rounded p raw) = some bits ↔ _
-    cases valid : t.text == magnitude raw && t.isDecimal <;> simp [guard,valid,magnitude,rounded] at *
+    cases valid : t.text == magnitude raw && t.isBase10 <;> simp [guard,valid,magnitude,rounded] at *
     · constructor
       · intro bad; contradiction
       · rintro ⟨⟨eq,dec⟩,_⟩; rw [valid eq] at dec; contradiction

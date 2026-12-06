@@ -30,6 +30,33 @@ theorem mixed (read : lexMixed path input line = .ok ts) (mem : t ∈ ts.toList)
     ∃ n e, Literal t.text.toList n e ∧ ∀ p sign, Result p sign n e (interpreted p sign t.text) :=
   lexical_spec (Parser.lexMixed_decimals read t mem dec)
 
+open Grammar.Lexer
+
+private theorem base10_literal (h : Lexeme mode cs) (digit : (String.mk cs).front.isDigit)
+    (base : (String.mk cs).startsWith "0x" = false) : ∃ n e, Literal cs n e := by
+  cases cs with
+  | nil => exact (Lexeme.not_nil h).elim
+  | cons c rest =>
+    change c.isDigit = true at digit
+    cases h.as_number (by simpa [Digit,Char.isDigit] using digit) with
+    | float spelling => exact lexical_read spelling
+    | integer num =>
+      cases num with
+      | decimal digs => exact ⟨_, 0, by simpa using Literal.whole digs .absent⟩
+      | @hex ds digits =>
+        have pre := (Text.startsWith_iff (String.mk ('0' :: 'x' :: ds)) "0x").mpr ⟨ds,rfl⟩
+        rw [pre] at base
+        contradiction
+
+theorem mixed_base10 (read : lexMixed path input line = .ok ts) (mem : t ∈ ts.toList) (dec : t.isBase10) :
+    ∃ n e, Literal t.text.toList n e ∧ ∀ p sign, Result p sign n e (interpreted p sign t.text) := by
+  simp only [Token.isBase10, Bool.and_eq_true, Bool.not_eq_true'] at dec
+  rcases lexMixed_member read mem with end_ | spelling
+  · rw [end_] at dec
+    cases dec.1
+  obtain ⟨n,e,form⟩ := base10_literal spelling dec.1 dec.2
+  exact ⟨n,e,form,signed_spec form⟩
+
 def minus (raw : List Char) : Bool := raw.head? == some '-'
 
 def body (raw : List Char) : List Char := if minus raw then raw.drop 1 else raw
@@ -59,7 +86,7 @@ theorem magnitude (raw : String) : (CodeColumns.magnitude raw).toList = body raw
 theorem accepted (ok : CodeColumns.Decimal raw) (p : Precision) :
     Meaning p raw.toList (CodeColumns.rounded p raw) := by
   obtain ⟨t,eof,read,eq,dec⟩ := ok
-  obtain ⟨n,e,form,spec⟩ := mixed read (t := t) (by simp) dec
+  obtain ⟨n,e,form,spec⟩ := mixed_base10 read (t := t) (by simp) dec
   rw [eq] at spec form
   rw [magnitude] at form
   refine ⟨n, e, form, ?_⟩

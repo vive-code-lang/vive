@@ -18,7 +18,7 @@ inductive Sequence where
 
 private def lower : Parse Expr := do
   let first ← Surface.peek
-  if first.text == ".." then return .literal first.toSite 0
+  if first.text == ".." then return .literalAt first.toSite 0
   Surface.expression
 
 private def interval? : Parse (Option (Expr × Expr)) := do

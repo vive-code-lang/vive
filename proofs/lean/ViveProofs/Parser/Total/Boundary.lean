@@ -54,7 +54,7 @@ theorem Boundary.name (b : Boundary s) : Rejects identifier s := by
 
 theorem Boundary.primary (b : Boundary s) (flag) : Rejects (Vive.Surface.Parser.primary (token s) flag "<eof>") s := by
   rw [Vive.Surface.Parser.primary] <;> try decide
-  simp only [Token.isDecimal,b.marker,nonnumeric,unquoted,Bool.false_and,Bool.and_false,Bool.false_eq_true,
+  simp only [Token.isDecimal,Token.isBase10,b.marker,nonnumeric,unquoted,Bool.false_and,Bool.and_false,Bool.false_eq_true,
     ↓reduceIte,pure_bind,bind_assoc]
   apply b.name.bind
 

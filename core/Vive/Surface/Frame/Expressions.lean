@@ -76,12 +76,12 @@ private def floatType? (place : String) : Compile (Option String) := do
   return if ← isFloatType ty then some ty else none
 
 /-- Evaluate only explicitly constant arithmetic, rounding at each node. -/
-private def constantBits (p : IEEE.Precision) (e : Expr) : Compile (IEEE.Raw p) := do
+private def constantBits (p : IEEE.Precision) (e : Expr) (atom := false) : Compile (IEEE.Raw p) := do
   match e with
-  | .name t =>
-    if t.isDecimal then return IEEE.ofDecimal p t.text
+  | .name t | .literal t _ =>
+    if t.isDecimal || (atom && t.isBase10) then return IEEE.ofDecimal p t.text
   | .unary t x =>
-    if t.text == "-" then return IEEE.negate p (← constantBits p x)
+    if t.text == "-" then return IEEE.negate p (← constantBits p x atom)
   | .binary t x y =>
     let ops : List IEEE.Binary := [.add, .sub, .mul, .div]
     if let some op := ops.find? (·.symbol == t.text) then
@@ -89,13 +89,13 @@ private def constantBits (p : IEEE.Precision) (e : Expr) : Compile (IEEE.Raw p) 
   | _ => pure ()
   problem (e.site.token "") "static expects decimal literals and arithmetic with +, -, * or /"
 
-private def floatConstant (t : Token) (e : Expr) (dest : Option String) : Compile String := do
+private def floatConstant (t : Token) (e : Expr) (dest : Option String) (atom := false) : Compile String := do
   let out ← match dest with | some x => pure x | none => freshSlot "f64"
   let p ← match ← placeType out with
     | some "f32" => pure IEEE.Precision.binary32
     | some "f64" => pure IEEE.Precision.binary64
     | _ => problem t "decimal literal requires f32 or f64"
-  let bits ← constantBits p e
+  let bits ← constantBits p e atom
   emit t.toSite ["fp.from_bits",out,toString bits.toNat]
   return out
 
@@ -522,7 +522,9 @@ private def decimalOnly : Expr → Compile Bool
   | .name t => pure t.isDecimal
   | .call t _ => staticFloat t
   | .unary _ e => decimalOnly e
-  | .binary _ a b => do if ← decimalOnly a then decimalOnly b else pure false
+  | .binary _ a b => do
+    if ← decimalOnly a then return (decimalAtom? b).isSome || (← decimalOnly b)
+    return (decimalAtom? a).isSome && (← decimalOnly b)
   | _ => pure false
 
 /-- Resolve names against the lexical types without loading or capturing the place. -/
@@ -676,6 +678,10 @@ partial def bindingType (e : Expr) : Compile String := do
     let target ← callTarget t.text
     if ← intrinsicReflection {t with text := target} then return if target == "nameof" then "bytes" else "word"
     if ← integerConstructor target then return target
+    if let .ok (some call) := (← get).calls.lookup target then
+      if let [out] := call.successResults then
+        if let some ty := out.type then
+          if ty == "f32" || ty == "f64" then return ty
     if let some (ty,_) := constructorType? (← get).shapes (← get).calls.nominals t.text none then return ty
   | .unary op arg =>
     if op.text == "&" then
@@ -935,7 +941,8 @@ def mayEdit : Expr → Bool
     already have temporary storage. Edit, move and loan operands retain
     their identity across evaluation of the other arguments. -/
 private def namesScalar : Expr → Bool
-  | .name _ | .field .. => true
+  | .name t => !t.isDecimal
+  | .field .. => true
   | .propagate _ e => namesScalar e
   | .call n _ => n.text == "Word" || n.text == "word"
   | _ => false
@@ -1034,9 +1041,9 @@ mutual
       return ← access root op
     let range := if base matches .window .. then base else
       let count := match ty.referent with
-        | .array count _ => .literal site count
+        | .array count _ => .literalAt site count
         | _ => .field src (site.token "len")
-      Expr.window src site (.literal site 0) count
+      Expr.window src site (.literalAt site 0) count
     let window ← freshSlot (if editing then "mutbytes" else if bytes then "bytes" else "slice<u8>")
     discard <| value (if editing then .unary (site.token "edit") range else range) (some window)
     access window op
@@ -1091,11 +1098,14 @@ mutual
         let place ← resolve (".".intercalate (base.text :: fields))
         if let some (.array ..) := (← placeType place).bind (← get).calls.comparableSequence? then
           return place
-    if ← decimalOnly e then
-      if let some ty := (← dest.mapM floatType?).join then
-        return ← value e (some (← freshSlot ty))
-      if (← bindingType other) == "f32" then
-        return ← value e (some (← freshSlot "f32"))
+    let explicit ← decimalOnly e
+    if explicit || (decimalAtom? e).isSome then
+      let ty := (← dest.mapM floatType?).join
+      if explicit then
+        if let some ty := ty then return ← value e (some (← freshSlot ty))
+      let peer ← bindingType other
+      if peer == "f32" || peer == "f64" then
+        return ← value e (some (← freshSlot (ty.getD peer)))
     if let .unary sign (.literal _ n) := e then
       if sign.text == "-" && ((← dest.mapM integerType?).join.isSome || (← isFixedInteger (← bindingType other))) then
         return "-" ++ toString n
@@ -1133,6 +1143,11 @@ mutual
 
   private partial def value (e : Expr) (dest : Option String := none) (expected : Option String := none) : Compile String := do
     if let some dst ← typedPredicate? e dest expected then return dst
+    if let some t := decimalAtom? e then
+      let ty := (← dest.mapM placeType).join <|> expected
+      if t.isDecimal || ty == some "f32" || ty == some "f64" then
+        let out ← dest.elim (freshSlot (if ty == some "f32" then "f32" else "f64")) pure
+        return ← floatConstant t e (some out) true
     -- Only a read into a known integer type can widen. Arithmetic keeps
     -- its operand domain, and loans and edits retain their original place.
     if (dest.isSome || expected.isSome) && (e matches .name .. | .field .. | .index ..) then
@@ -1169,13 +1184,11 @@ mutual
       let dst ← dest.elim (freshSlot ty) pure
       emit site [op,dst,src,a,n,"?"]
       return dst
-    | .literal s n =>
-      if n > wordMax then problem (s.token "") "integer does not fit in a word"
-      assignSlot s dest (toString n)
+    | .literal t n =>
+      if n > wordMax then problem t "integer does not fit in a word"
+      assignSlot t.toSite dest (toString n)
     | .boolean s b => assignBoolean s dest b
-    | .name t =>
-      if t.isDecimal then return ← floatConstant t e dest
-      assignSlot t.toSite dest (← resolve t.text)
+    | .name t => assignSlot t.toSite dest (← resolve t.text)
     | .unary op arg =>
       if op.text == ".." then
         let some ty := (← dest.mapM placeType).join <|> expected | problem op "..0 needs a destination type"
@@ -1195,8 +1208,6 @@ mutual
           return ← p.borrow op dest
         return ← (← resolvePlace op arg).borrow op dest
       if op.text == "-" then
-        if let .name t := arg then
-          if t.isDecimal then return ← floatConstant t e dest
         if let .literal _ n := arg then
           if (← dest.mapM integerType?).join.isSome then return ← assignSlot op.toSite dest ("-" ++ toString n)
       let x ← if op.text == "!" then wordInput arg
@@ -1420,7 +1431,7 @@ mutual
     if let some t := ty then
       if let some path ← sharedSequence? e t wordInput then return path
       if ← isFloatType t then
-        if ← decimalOnly e then return ← value e (some (← freshSlot t))
+        if (decimalAtom? e).isSome || (← decimalOnly e) then return ← value e (some (← freshSlot t))
       if (← isFixedInteger t) && !(e matches .name _) then return ← value e (some (← freshSlot t))
     if ty == some "bool" && !(e matches .name _) then return ← value e (some (← freshSlot "bool"))
     value e none expected
@@ -2059,7 +2070,7 @@ private structure Traversal where
   bindItem : String → Compile Unit
 
 private def rangeStart (site : Site) : Compile Expr := do
-  if (← peek).text == ".." then return .literal site 0
+  if (← peek).text == ".." then return .literalAt site 0
   syntaxP Surface.expression
 
 /-- An explicit range selects absolute indices. Bind only the item
@@ -2081,7 +2092,7 @@ private def traversal? (first : Token) (second : Option Token) (input : Expr) :
   if first.text == root.text || second.any (fun n => n.text == root.text || n.text == first.text) then
     problem item "traversal needs distinct index, item and collection names"
   let s := source.site
-  let zero := Expr.literal s 0
+  let zero := Expr.literalAt s 0
   let (start,limit) ← if bounded then do
     let start ← rangeStart s
     expect ".."
@@ -2089,10 +2100,10 @@ private def traversal? (first : Token) (second : Option Token) (input : Expr) :
   else
     pure (zero, match packed with
       | none => Expr.field source (s.token "len")
-      | some (base,width) => .binary (s.token "/") (.field base (s.token "len")) (.literal s width))
+      | some (base,width) => .binary (s.token "/") (.field base (s.token "len")) (.literalAt s width))
   let bindItem := fun visible => do
     let i := Expr.name (if second.isSome then first else {first with text := visible})
-    let at_ := packed.elim i fun (_,width) => .binary (s.token "*") i (.literal s width)
+    let at_ := packed.elim i fun (_,width) => .binary (s.token "*") i (.literalAt s width)
     let cell := Expr.index source s at_
     let read := loan.elim cell fun op => .unary op cell
     let dst ← declare item (← bindingType read)

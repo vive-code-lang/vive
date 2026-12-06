@@ -202,8 +202,8 @@ def branches (site : Site) (arms : Array α) (action : α → Solve Bool) : Solv
 
 def physical (e : Expr) (bound : Nat := UInt64.size-1) (overflow := "S_CONSTANT") : Solve Bool := do
   if let .literal s n := e then
-    if n > bound then atSite s overflow s!"literal exceeds unsigned transport or position bound {bound}"
-    discard <| note s (← fresh (some .rawWord))
+    if n > bound then atSite s.toSite overflow s!"literal exceeds unsigned transport or position bound {bound}"
+    discard <| note s.toSite (← fresh (some .rawWord))
     return true
   if let .unary op (.literal _ n) := e then
     if op.text == "-" && n != 0 then atSite op.toSite "S_UNSUPPORTED" "negative literal position or shift count"

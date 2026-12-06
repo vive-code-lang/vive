@@ -64,7 +64,7 @@ column-default = "columns", ":", { code-name, ":", column-type }, NEWLINE ;
 code-column = code-name, [ ":", column-type ], [ "=", code-attribute ] ;
 code-entries = code-entry, { code-entry } ;
 code-entry = code-member, { code-attribute }, NEWLINE | INDENT, code-entries, DEDENT ;
-code-attribute = code-number | code-name | [ "-" ], FLOAT | BYTE-STRING ;
+code-attribute = code-number | code-name | "-", INT | [ "-" ], FLOAT | BYTE-STRING ;
 family-declaration = family-member | logical-type-decl | ambient-declaration ;
 family-member = logical-procedure | logical-provider | "arithmetic", ( "checked" | "wrapping" ), NEWLINE
                     | "places", ( ":", frame-word | typed-names, { ",", typed-names } ), NEWLINE

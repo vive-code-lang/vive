@@ -27,9 +27,13 @@ def Input.number (x : Input) (other : Expr) (dst : Option String) : Read String 
       let place ← name (".".intercalate fields)
       if let some (.array ..) := (← typeOf place).bind (← read).calls.comparableSequence? then
         return place
-  if decimals (← read) x.term then
-    if let some ty := (← dst.mapM floatPlace?).join then return ← x.eval (some (← temporary ty))
-    if (← typeFor other) == "f32" then return ← x.eval (some (← temporary "f32"))
+  let explicit := decimals (← read) x.term
+  if explicit || (Surface.Frame.decimalAtom? x.term).isSome then
+    let target := (← dst.mapM floatPlace?).join
+    if explicit then
+      if let some ty := target then return ← x.eval (some (← temporary ty))
+    let peer ← typeFor other
+    if peer == "f32" || peer == "f64" then return ← x.eval (some (← temporary (target.getD peer)))
   if let some lit := negative? x.term then
     if (← fixedDestination? dst).isSome || (← fixed (← typeFor other)) then return lit
   x.word

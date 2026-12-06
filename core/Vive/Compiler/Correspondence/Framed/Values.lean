@@ -29,7 +29,7 @@ private def flagMask (t : Token) (terms : List Term) (dst : Option String) : Rea
   let book :: members := terms | throw "missing mask family"
   let some name := book.term.bareName? | throw "expected a mask family"
   let some group := (← read).source.environment.codes.group? name.text | throw "unknown mask family"
-  let literal := fun (s : Site) (n : Nat) => scalar (.literal s n) fun d => put s d (toString n)
+  let literal := fun (s : Site) (n : Nat) => scalar (.literalAt s n) fun d => put s d (toString n)
   let bit := fun (n : Nat) => do
     unless n < 64 do throw "mask bit is out of range"
     pure (2 ^ n : Nat)
@@ -148,7 +148,7 @@ private def unary (e : Expr) (t : Token) (x : Term) : Term :=
   if t.text == ".." then scalar e fun dst => do
     let .literal site 0 := x.term | return ← x.eval dst
     let some ty := (← dst.mapM typeOf).join | throw "..0 needs a destination type"
-    zero site (← liftM ((← read).source.environment.shapes.zeroShape ty)) dst
+    zero site.toSite (← liftM ((← read).source.environment.shapes.zeroShape ty)) dst
   else if t.text == "!" then negation e x
   else scalar e fun dst => do
     match t.text with
@@ -158,8 +158,9 @@ private def unary (e : Expr) (t : Token) (x : Term) : Term :=
       borrow t.toSite x.term dst
     | "move" => move t.toSite x.term dst
     | "-" =>
-      if let .name n := x.term then
-        if n.isDecimal then return ← decimal n.toSite e dst
+      if let some n := Surface.Frame.decimalAtom? e then
+        let ty := (← dst.mapM typeOf).join
+        if n.isDecimal || ty == some "f32" || ty == some "f64" then return ← decimal n.toSite e dst true
       if let some number := negative? e then
         if (← fixedDestination? dst).isSome then return ← put t.toSite dst number
       let v ← if decimals (← read) x.term then x.toInput.number x.term dst else x.toInput.word
@@ -199,7 +200,10 @@ def term (e : Expr) : Term :=
   | .name n => scalar e fun dst => do
     if n.isDecimal then return ← decimal n.toSite e dst
     put n.toSite dst (← name n.text)
-  | .literal site n => scalar e fun dst => put site dst (toString n)
+  | .literal t n => scalar e fun dst => do
+    let ty := (← dst.mapM typeOf).join
+    if t.isBase10 && (ty == some "f32" || ty == some "f64") then return ← decimal t.toSite e dst true
+    put t.toSite dst (toString n)
   | .boolean site b => scalar e fun dst => assignBool site dst b
   | .field base _ => selection e (term base) none
   | .index (.call t args) site i =>

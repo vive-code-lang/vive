@@ -177,7 +177,7 @@ mutual
       if let some v ← Aggregate.propagate? value publish tok arg then return v
     | _ => pure ()
     match e with
-    | .literal s n => literalValue s n
+    | .literal t n => literalValue t.toSite n
     | .boolean _ b => return constant (if b then 1 else 0) .boolean
     | .name t | .awaitTask _ (.name t) =>
       let v ← findVar t
