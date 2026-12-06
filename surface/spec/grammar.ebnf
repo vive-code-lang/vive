@@ -284,6 +284,8 @@ logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } | logical-
 static-bytes = "static", "bytes", CORE-NAME, [ "as", CORE-NAME ] ;
 (* Each initialized local binds one destination. *)
 logical-local = logical-group | ( CORE-NAME | family-name ), [ "?" ], [ ":", frame-word ], "=", logical-value ;
+(* A complete statement after then occupies a branch-local block. *)
+logical-inline = [ "else" ], "if", logical-condition, "then", logical-line ;
 logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local } ) | parallel-call, [ frame-successors | "either" ] | [ call-policy ], logical-operation, logical-operand, { logical-operand }, [ frame-successors ]
                  | "..", "body" (* once inside a statement fragment *)
                  | fragment-call
@@ -301,7 +303,7 @@ logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
                  | logical-cleanup
                  | static-bytes
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
-logical-control = ( fragment-call | lexical-head | logical-using | "on", "fail" | "with", "ambient" | logical-opening
+logical-control = logical-inline | ( fragment-call | lexical-head | logical-using | "on", "fail" | "with", "ambient" | logical-opening
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | logical-iteration
                     | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name )

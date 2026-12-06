@@ -501,6 +501,16 @@ form accepts `goto label`, `return` and `fail` with their ordinary operands
 and targets. A condition with a multiline body requires that body to start
 at the indentation of a child statement.
 
+Use `then` to put one complete statement in the branch. For example,
+`if enabled then rows[i].total +%= delta` reads the index and updates
+the element only when enabled. The statement has the same scope,
+evaluation order and refusal behavior as a one-statement indented block.
+A following `else` or `else if` starts at the same indentation as `if`.
+An `else` on the same line belongs to a value expression or to a
+refusal edge, as in `if ready then invoke save(x) else refused`.
+Use an indented body if the child needs its own block.
+[Statement grammar](../../proofs/lean/ViveProofs/Parser/Layout/Emission/InlineSyntax.lean)
+
 An operation can supply the condition of an `if`, `while` or `until` with `try`. For example, `while try invoke map_drain_next(..)` enters the body with the returned key and value. On refusal it exits the loop with the drain in its declared state. `if try slots.has(cells, pos)` takes the occupied branch on success and the vacant branch on refusal. Each condition executes its operation once. The Core checker validates both continuations and their live places. An explicit fault keeps its ordinary unwind behavior.
 
 A logical match over a named byte view accepts exact quoted byte strings and a final default arm. Matching includes the length and every byte, including embedded zeroes. The first equal arm executes. Empty views match `""`. The view may be mutable. A guard can test several predicates in order, as in `guard start <= end, end <= src.len else short`. The first false predicate takes the named refusal edge. Effects from earlier predicates remain observable. A failure while evaluating a predicate follows its own continuation. Word and byte matches can give several literals the same arm. For example, `2 | 5 | 6 => 1` selects one result for three color-space identifiers, and `"Blob" | "Boolean" => 1` classifies either type name. The subject is evaluated once, the first matching arm runs once, and the default occupies its own arm.

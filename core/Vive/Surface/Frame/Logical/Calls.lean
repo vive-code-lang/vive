@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Frame.Family.Template
+import Vive.Surface.Frame.Logical.Layout.Line
 
 /-! Delimit whitespace-separated operands of a logical call before
     expanding static rows. Selectors, windows and generic arguments
@@ -120,8 +121,17 @@ structure Insert where
   stop : Nat
   args : Array Token
 
+/-- Find an inline operation before static substitution so its operands
+    retain their authored spacing and sites. -/
+def statement (ts : Array Token) (i limit : Nat) : Nat :=
+  if ts[i]!.text == "if" || ts[i]!.text == "else" then
+    match Layout.thenStatement? (ts.extract i limit) false with
+    | some pos => i+pos+1
+    | none => i
+  else i
+
 def inspect (ts : Array Token) (i limit : Nat) : Option Insert := do
-  let first ← first? ts i limit
+  let first ← first? ts (statement ts i limit) limit
   let (stop,args) ← arguments ts limit first #[]
   return ⟨first,stop,args⟩
 

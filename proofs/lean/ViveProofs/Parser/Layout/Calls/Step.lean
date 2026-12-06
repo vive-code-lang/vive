@@ -68,7 +68,9 @@ theorem named_source (word : ts[i]!.text = "static")
     Step ts i j none := by
   refine .plain (fun t => name t.source) row ?_
   intro ins call
-  obtain ⟨h,target,valid,_⟩ := call.first.lead
+  have first := call.first
+  rw [statement,if_neg (by simp [word])] at first
+  obtain ⟨h,target,valid,_⟩ := first.lead
   have same : h = i := by simpa [Callee,permission,word] using target
   simp [Target,same,word,reserved] at valid
 

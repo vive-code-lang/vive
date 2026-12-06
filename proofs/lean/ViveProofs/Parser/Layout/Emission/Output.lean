@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Emission.Arm
+import ViveProofs.Parser.Layout.Emission.Inline
 
 /-! The braced spelling of each line form. Recovery handlers precede
     the protected statement, and an inline transfer follows its
@@ -7,7 +8,7 @@ import ViveProofs.Parser.Layout.Emission.Arm
     as the left operand and group the entire authored right operand. -/
 namespace ViveProofs.Parser.Layout.Emission
 open Vive.Surface
-open Vive.Surface.Frame.Logical.Layout (Emission Ending emit)
+open Vive.Surface.Frame.Logical.Layout (Emission Ending emit thenStatement?)
 open Vive.Surface.Frame.Logical.Layout.Line
 
 def recoveryTokens (ts : Array Token) (i : Nat) :=
@@ -76,11 +77,23 @@ theorem spell_iff : spell path ts form = .ok e ↔ Output ts form e := by
     rw [spell,immediate,updated]
     cases open_ <;> simp [Output,Tokens,endOf,ending]
 
-def Emitted (ts : Array Token) (deep : Bool) (e : Emission) := ∃ form, Classified ts deep form ∧ Output ts form e
+def Simple (ts : Array Token) (deep : Bool) (e : Emission) :=
+  ∃ form, Classified ts deep form ∧ Output ts form e
+
+private theorem read_iff : read path ts deep = .ok e ↔ Simple ts deep e := by
+  simp only [Frame.Logical.Layout.Line.read,Simple,←classify_iff,exists_eq_left',spell_iff]
+
+def Emitted (ts : Array Token) (deep : Bool) (e : Emission) :=
+  ((∀ i, ¬Inline ts deep i) ∧ Simple ts deep e) ∨
+    ∃ i child, Inline ts deep i ∧ Simple (ts.extract (i+1) ts.size) false child ∧ Enclosed ts i child e
 
 theorem emit_iff : emit path ts deep = .ok e ↔ Emitted ts deep e := by
   unfold emit Emitted
-  simp [←classify_iff,spell_iff]
+  simp only [←inline_iff,←read_iff (path:=path),←enclose_iff (path:=path)]
+  cases thenStatement? ts deep with
+  | none => simp
+  | some i =>
+    cases h : read path (ts.extract (i+1) ts.size) false <;> simp [h,bind,Except.bind]
 
 theorem Emitted.unique (a : Emitted ts deep e) (b : Emitted ts deep f) : e = f :=
   Except.ok.inj (((emit_iff (path:="")).mpr a).symm.trans (emit_iff.mpr b))

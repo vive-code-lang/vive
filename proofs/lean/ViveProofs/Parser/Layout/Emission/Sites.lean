@@ -45,11 +45,6 @@ theorem Tokens.sites (h : Tokens ts form out) (fit : Bounded ts form) (src : Sit
     · rw [show out.toList = _ from h]; exact pattern_sites src ne
   | plain _ => rw [show out.toList = _ from h]; exact ordinary_sites src
 
-theorem Emitted.sites (h : Emitted ts deep e) (src : Sites p ts.toList) (ne : 0 < ts.size) :
-    Sites p e.tokens.toList := by
-  obtain ⟨_,form,tokens,_⟩ := h
-  exact tokens.sites form.bounded src ne
-
 def Anchored (ts : Array Token) : Ending → Prop
   | .complete => True
   | .semi at_ => at_ = ts[0]!.toSite
@@ -62,8 +57,25 @@ private theorem uses_head (ts : Array Token) (form : Form) : Anchored ts (endOf 
   | _ => trivial
 
 theorem Emitted.anchored (h : Emitted ts deep e) : Anchored ts e.ending := by
-  obtain ⟨_,_,_,last⟩ := h
-  rw [last]
-  exact uses_head ts _
+  rcases h with ⟨_,_,_,out⟩ | ⟨_,_,_,_,closed⟩
+  · rw [out.2]; exact uses_head ts _
+  · rw [closed.1]; trivial
+
+private theorem closed_sites (h : Closed ending tail) (at_ : Anchored ts ending)
+    (src : Sites p ts.toList) (ne : 0 < ts.size) : Sites p tail := by
+  cases ending <;> simp only [Closed,Anchored] at h at_
+  · rw [h]; exact Sites.nil
+  · rw [h,at_]; simpa using src.item ne
+
+theorem Emitted.sites (h : Emitted ts deep e) (src : Sites p ts.toList) (ne : 0 < ts.size) :
+    Sites p e.tokens.toList := by
+  rcases h with ⟨_,_,role,out⟩ | ⟨i,child,head,⟨form,role,out⟩,_,tail,last,eq⟩
+  · exact out.1.sites role.bounded src ne
+  · have body := src.extract (i+1) ts.size
+    have bodySites := out.1.sites role.bounded body head.nonempty
+    rw [out.2] at last
+    have tailSites := closed_sites last (uses_head _ form) body head.nonempty
+    rw [eq]
+    simp only [Sites.append,Sites.cons,Sites.stamp,src.item ne,src.extract,bodySites,tailSites,Sites.nil,and_self]
 
 end ViveProofs.Parser.Layout.Emission

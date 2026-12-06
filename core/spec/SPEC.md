@@ -265,6 +265,12 @@ a suitable value. The same distinction applies to [word literals imported
 as octets or binary32 encodings](#floating-point-in-typed-storage).
 [Feasible edges](../Vive/Core/IR/Operation.lean) · [Reference outcome proof](../Vive/Core/Reference/Refusal.lean)
 
+In an indented logical procedure, `if test then rows[i] = value` lowers
+to an ordinary conditional block. The test runs once. Only the selected
+block computes the index and value and attempts the store. A following
+`else` line and all refusal edges use the ordinary branch and slot rules.
+[Logical statements](../../surface/spec/SPEC.md#s-frame-003)
+
 The typed Core checker resolves every instruction, including its operand names and labels. It then propagates slot states from the declared entry along reachable edges. Each possible ordinary outcome needs a continuation. Each reachable return must satisfy its declared exit, including the live formals, result origins and grants. An instruction that the flow analysis never visits has an empty occupancy mask. [Instruction resolution](../Vive/Core/Check.lean) · [Slot analysis](../Vive/Core/Check/Flow.lean) · [Outcome edges](#vc-003)
 
 At a join, the incoming paths must agree on the occupancy of slots with ownership duties and on the exact backing of scoped positions. A shared reference or slice can arrive from different parents. The joined loan protects every possible parent. A local that can be discarded may be live on one path and vacant on another. The checker treats it as possibly occupied (`maybeScalar`), so a read requires definite initialization. [Loan joins](../Vive/Core/Loans.lean)

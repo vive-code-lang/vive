@@ -14,6 +14,7 @@ import ViveProofs.Parser.Family.Collection.Determinism
 import ViveProofs.Parser.Family.Directive.File
 import ViveProofs.Parser.Layout.Stack
 import ViveProofs.Parser.Layout.Locations
+import ViveProofs.Parser.Layout.Emission.InlineSyntax
 import ViveProofs.Parser.Layout.Emission.Update
 import ViveProofs.Parser.Declarations
 import ViveProofs.Parser.Frames.Indented
@@ -86,6 +87,10 @@ After static expansion, `Layout.Rows` describes the exact
 sequence of located tokens produced by stack alignment, code-family
 resolution, line emission and final closure. `Layout.Emission.emit_iff`
 specifies the selected line form, exact spelling and final delimiter.
+`Layout.Emission.Inline.logical_control` assembles an inline branch from
+the condition and statement at the selected boundary.
+`Layout.Calls.statement_iff` identifies the same boundary
+when normalizing call operands before static substitution.
 `Layout.Conditional.boundary_iff` locates the first outer delimiter
 through nested conditional values. `Body.physical_sites` traces every
 braced token to a token in the input scalar scan. `Body.inline_sites`

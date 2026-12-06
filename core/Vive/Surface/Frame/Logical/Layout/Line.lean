@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Conditional
+import Vive.Identifier
 
 /-! Classify one logical line in context and spell its braced form.
     A complete form carries its own terminators. An ordinary statement
@@ -15,6 +16,13 @@ inductive Ending where
 structure Emission where
   tokens : Array Token
   ending : Ending
+
+def Emission.write (e : Emission) (out : Array Token) :=
+  match e.ending with
+  | .complete => out ++ e.tokens
+  | .semi site => (out ++ e.tokens).push (site.token ";")
+  | .block first => (out ++ e.tokens).push (first.toSite.token "{")
+  | .binding first => ((out.push (first.toSite.token "{")) ++ e.tokens).push (first.toSite.token ";")
 
 namespace Line
 
@@ -141,9 +149,50 @@ def spell (path : String) (line : Array Token) : Form → Except String Emission
   | .arm i false => do return ⟨← caseBody path line i,.complete⟩
   | .plain opens => .ok ⟨update line,ending line opens⟩
 
+def read (path : String) (line : Array Token) (indented : Bool) :=
+  spell path line (classify line indented)
+
 end Line
 
-def emit (path : String) (line : Array Token) (indented : Bool) :=
-  Line.spell path line (Line.classify line indented)
+/-- A raw invocation or guard takes an operand before its local refusal
+    edge. A place named `guard` or `invoke` can still be a value, including
+    as the subject of an `in` test or a call with parentheses. -/
+def refusalEdge (line : Array Token) (first other : Nat) :=
+  first+1 < other &&
+    let key := line[first]!.text
+    let arg := line[first+1]!.text
+    (key == "invoke" || key == "guard") &&
+      ((Identifier.valid arg && arg != "in") ||
+       (key == "guard" && (arg.front.isDigit || arg == "!" || arg == "~")))
+
+/-- An inline statement closes its own block. A same-line value alternative
+    uses the existing conditional reader. -/
+def thenStatement? (line : Array Token) (indented : Bool) : Option Nat := do
+  guard (!indented)
+  let start := if Line.word line 0 "else" then 1 else 0
+  guard (Line.word line start "if")
+  let branch := if start == 0 then line else line.extract start line.size
+  let i ← Line.transfer branch (Line.pending branch false (Line.arrow branch)) false
+  guard (Line.word branch i "then")
+  if let some other := Conditional.boundary branch ["else"] then
+    guard (refusalEdge branch (i+1) other)
+  let pos := i + start
+  guard (pos+1 < line.size)
+  return pos
+
+def encloseStatement (path : String) (line : Array Token) (pos : Nat) (child : Emission) : Except String Emission :=
+  match child.ending with
+  | .block t | .binding t => failAt path t.toSite "S_SYNTAX" "expected a complete statement after then"
+  | _ =>
+    let site := line[0]!.toSite
+    let body := child.write ((line.extract 0 pos).push (site.token "{"))
+    .ok ⟨body.push (site.token "}"),.complete⟩
+
+def emit (path : String) (line : Array Token) (indented : Bool) : Except String Emission :=
+  match thenStatement? line indented with
+  | none => Line.read path line indented
+  | some i => do
+    let child ← Line.read path (line.extract (i+1) line.size) false
+    encloseStatement path line i child
 
 end Vive.Surface.Frame.Logical.Layout

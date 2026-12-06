@@ -58,6 +58,14 @@ theorem writes (e : Emission) (out : Array Token) :
   cases e with
   | mk ts ending => cases ending <;> simp [Emission.write,spelling,semi,opened,List.append_assoc]
 
+/-- The selected child writes exactly as it would on a row of its own. -/
+theorem Emission.Enclosed.writes (b : Emission.Enclosed line pos child e) :
+    spelling e = (line.extract 0 pos).toList ++ [opened line[0]!] ++
+      spelling child ++ [line[0]!.toSite.token "}"] := by
+  obtain ⟨done,tail,last,tokens⟩ := b
+  cases h : child.ending <;> simp only [h,Emission.Closed] at last
+  all_goals simp only [spelling,done,h,opened,semi,tokens,last,List.append_assoc,List.append_nil]
+
 structure Printed (path : String) (ts : Array Token) (codes : Frame.Codes) (enabled : Bool)
     (i j : Nat) (e : Emission) : Prop where
   extent : Line ts i j

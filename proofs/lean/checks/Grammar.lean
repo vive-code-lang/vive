@@ -3,6 +3,7 @@ import Lean
 import ViveProofs.Grammar.Read
 import ViveProofs.Grammar.Modules
 import ViveProofs.Parser.Logical.Certificate
+import ViveProofs.Parser.Layout.Emission.InlineSyntax
 import ViveProofs.Parser.Layout.Emission.Update
 import ViveProofs.Parser.Family.Grammar.Checked
 
@@ -30,6 +31,23 @@ run_cmd
 
   for source in ["a, b := ..7", "a, b, c = 1, ..-2", "return ..true, x", "if ok fail x, ..0"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "tuple" source .logical)
+
+  unless decide (Parser.Layout.Emission.Inline.Declared grammar) do
+    throwError "the inline branch must contain an ordinary condition and a complete line"
+  for source in ["if p then xs[i].count +%= 1", "else if p then xs[i] = f(x)?",
+      "if p then y = if q then a else b", "if p then invoke write(x) else refused",
+      "if p then guard x else refused", "if p then y = f(x)? or return 1",
+      "if p then invoke set x ?"] do
+    discard <| IO.ofExcept (Grammar.recognize grammar "logical-inline" "branch" source .logical)
+  for source in ["if p then", "if p then xs[] = 1", "if p then x +="] do
+    if (Grammar.recognize grammar "logical-inline" "branch" source .logical).isOk then
+      throwError "recognized an incomplete inline statement '{source}'"
+
+  let start := "fn choose(p q:word) -> x:word\n  x = 0\n  "
+  discard <| IO.ofExcept (Vive.Source.parse (start ++ "if p then x = if q then 3 else 4"))
+  for control in ["if p then while q", "if p then if q then x = 3"] do
+    if (Vive.Source.parse (start ++ control)).isOk then
+      throwError "accepted an incomplete branch '{control}'"
 
   unless decide (Parser.Layout.Emission.Update.Declared grammar) do
     throwError "the logical update shape and numeric operator table must match the parser"

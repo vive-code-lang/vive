@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Calls.Runs
+import ViveProofs.Parser.Layout.Calls.Statement
 
 /-! A shorthand argument is a supported head followed by its
     maximal contiguous selectors. The list ends at its continuation
@@ -107,17 +108,23 @@ theorem arguments_iff (fit : i ≤ limit) (bound : limit ≤ ts.size) :
   rw [encoded args bound acc rfl,←h]
 
 structure Call (ts : Array Token) (lo hi : Nat) (ins : Insert) : Prop where
-  first : Candidate ts lo hi ins.first
+  head : ∃ start, Start ts hi lo start ∧ Candidate ts start hi ins.first
   args : Args ts hi false ins.first ins.stop ins.args.toList
 
+theorem Call.first (h : Call ts lo hi ins) : Candidate ts (statement ts lo hi) hi ins.first := by
+  obtain ⟨start,here,first⟩ := h.head
+  rwa [statement_iff.mpr here]
+
 theorem inspect_iff (fit : i ≤ limit) (bound : limit ≤ ts.size) : inspect ts i limit = some ins ↔ Call ts i limit ins := by
+  have head : Start ts limit i (statement ts i limit) := statement_iff.mp rfl
+  have here : statement ts i limit ≤ limit := by have := head.bounds; omega
   constructor
   · intro h
     unfold inspect at h
-    cases f : first? ts i limit with
+    cases f : first? ts (statement ts i limit) limit with
     | none => simp [f] at h
     | some a =>
-      have found := (first_iff fit).mp f
+      have found := (first_iff here).mp f
       cases got : arguments ts limit a #[] with
       | none => simp [f,got] at h
       | some pair =>
@@ -127,14 +134,14 @@ theorem inspect_iff (fit : i ≤ limit) (bound : limit ≤ ts.size) : inspect ts
         rw [←eq] at args
         simp [f,got] at h
         cases h
-        exact ⟨found,args⟩
+        exact ⟨⟨_,head,found⟩,args⟩
   · intro c
-    have first := (first_iff fit).mpr c.first
+    have first := (first_iff here).mpr c.first
     have args := encoded c.args bound #[] rfl
     simp [inspect,first,args]
 
 theorem Call.bounds (c : Call ts lo hi ins) : lo < ins.first ∧ ins.first ≤ ins.stop ∧ ins.stop ≤ hi :=
-  ⟨c.first.positive,c.args.bounds⟩
+  ⟨Nat.lt_of_le_of_lt (statement_iff.mp rfl).bounds.1 c.first.positive,c.args.bounds⟩
 
 private theorem start_arg (args : Args ts limit comma i j xs) (inside : i < limit) (first : Initial ts[i]!.text) : i < j := by
   cases args with

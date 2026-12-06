@@ -77,13 +77,6 @@ def render (path : String) (tokens : Array Token) (codes : Codes) (start stop : 
       s!"expected an indented block after '{first.text}', start its body beyond column {first.column}"
   return emission
 
-def Emission.write (e : Emission) (out : Array Token) :=
-  match e.ending with
-  | .complete => out ++ e.tokens
-  | .semi site => (out ++ e.tokens).push (site.token ";")
-  | .block first => (out ++ e.tokens).push (first.toSite.token "{")
-  | .binding first => ((out.push (first.toSite.token "{")) ++ e.tokens).push (first.toSite.token ";")
-
 def boundary (head : Token) (out : Array Token) :=
   if head.text == "\n" then out else out.push head
 
