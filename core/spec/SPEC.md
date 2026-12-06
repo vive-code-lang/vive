@@ -3234,8 +3234,10 @@ line is indented past the header. Blank lines and whole-line `#` comments
 can separate instructions. The block ends at the first content line
 whose indentation is at or before the header. Write literal assembly
 registers such as `%rax` and masks such as `{%k1}`. The reader quotes
-literal percent signs and braces for the GNU template. It preserves
-named operands (`%[name]`), single-letter modifiers (`%k[name]`),
+literal percent signs for the GNU template. The most recent `target`
+sets the brace convention. On `aarch64` or `__aarch64__`, register lists
+such as `{v0.2d}` use literal braces. Other targets use `%{` and `%}`
+in the generated template. The reader preserves named operands (`%[name]`), single-letter modifiers (`%k[name]`),
 the unique label suffix `%=`, and literal vertical bars. An embedded
 `#` or `/* ... */` belongs to the instruction. A marked `|` or `|>`
 line retains its own quoting and interpolation.

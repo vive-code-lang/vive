@@ -16,34 +16,42 @@ def blank (row : Substring) := row.trimLeft.isEmpty || row.trimLeft.front == '#'
 
 def inside (row : Substring) (indent : Nat) := blank row || width row > indent
 
+/-- GNU AArch64 takes braces in register lists literally. Targets with
+    dialect alternatives need an escape for each literal brace. -/
+def quoteBraces (body : Array Line) : Bool :=
+  let target := body.findSomeRev? fun line => match line.words with
+    | "target" :: arch :: _ => some arch
+    | _ => none
+  target != some "aarch64" && target != some "__aarch64__"
+
 /-- Named operands, their one-letter modifiers and unique labels survive.
     GNU template punctuation and register percent signs are otherwise literal. -/
-private def quote : List Char → List Char
+private def quote (braces : Bool) : List Char → List Char
   | [] => []
   | '%' :: tail =>
     let placeholder := match tail with
       | '[' :: _ | '=' :: _ => true
       | c :: '[' :: _ => c.isAlpha
       | _ => false
-    if placeholder then '%' :: quote tail else '%' :: '%' :: quote tail
+    if placeholder then '%' :: quote braces tail else '%' :: '%' :: quote braces tail
   | c :: tail =>
-    if c == '{' || c == '}' then '%' :: c :: quote tail else c :: quote tail
+    if braces && (c == '{' || c == '}') then '%' :: c :: quote braces tail else c :: quote braces tail
 
-def payload (row : Substring) :=
+def payload (braces : Bool) (row : Substring) :=
   let s := row.trimLeft
-  if s.front == '|' then (s.drop 1).trimLeft.toString else String.mk (quote s.toString.toList)
+  if s.front == '|' then (s.drop 1).trimLeft.toString else String.mk (quote braces s.toString.toList)
 
-def member (file : Option String) (row : Rows.Row) : Option Line :=
+def member (braces : Bool) (file : Option String) (row : Rows.Row) : Option Line :=
   if blank row.slice then none else
-    some {number := row.number, file, content := .text ["|",payload row.slice]}
+    some {number := row.number, file, content := .text ["|",payload braces row.slice]}
 
-def read (source : String) (indent : Nat) (file : Option String)
+def readRows (braces : Bool) (source : String) (indent : Nat) (file : Option String)
     (cursor : Rows.Cursor) (out : Array Line) : Rows.Cursor × Array Line :=
   if _h : cursor.byte < source.utf8ByteSize then
     let row := cursor.row source
     if inside row.slice indent then
-      let next := match member file row with | none => out | some line => out.push line
-      read source indent file row.after next
+      let next := match member braces file row with | none => out | some line => out.push line
+      readRows braces source indent file row.after next
     else (cursor,out)
   else (cursor,out)
 termination_by source.utf8ByteSize - cursor.byte
@@ -51,6 +59,11 @@ decreasing_by
   have := Rows.lineEnd_ge source cursor.byte
   simp only [row,Rows.Cursor.row,Rows.Row.after]
   omega
+
+/-- Use the current target for the entire indented block. -/
+def read (source : String) (indent : Nat) (file : Option String)
+    (cursor : Rows.Cursor) (out : Array Line) : Rows.Cursor × Array Line :=
+  readRows (quoteBraces out) source indent file cursor out
 
 /-- Mark unescaped instruction rows once at template definition time. -/
 def literalRows (rows : Array String) : Std.HashSet Nat := Id.run do

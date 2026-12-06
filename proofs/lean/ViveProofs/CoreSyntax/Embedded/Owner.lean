@@ -120,8 +120,10 @@ private theorem closed (p : Payload ctx r last s d mode dest code t) : t.blocks.
 
 private theorem instructions_size (text indent file c) (body : Array Vive.Source.Line) :
     body.size ≤ (Vive.Source.AssemblyText.read text indent file c body).2.size := by
-  fun_induction Vive.Source.AssemblyText.read text indent file c body
-  all_goals rw [Vive.Source.AssemblyText.read]; simp_all +zetaDelta only [↓reduceDIte,↓reduceIte,Bool.false_eq_true,Nat.le_refl]
+  unfold Vive.Source.AssemblyText.read
+  generalize Vive.Source.AssemblyText.quoteBraces body = braces
+  fun_induction Vive.Source.AssemblyText.readRows braces text indent file c body
+  all_goals rw [Vive.Source.AssemblyText.readRows]; simp_all +zetaDelta only [↓reduceDIte,↓reduceIte,Bool.false_eq_true,Nat.le_refl]
   rename_i ih
   apply Nat.le_trans _ ih
   split <;> simp

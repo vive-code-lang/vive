@@ -183,7 +183,10 @@ for the minimum supported CPU so the fallback can run there.
 
 Use `instructions` to write a block of native instructions. Indent its
 rows past the header. Registers, braces and vertical bars use their
-assembly spelling, including `%rax` and `{%k1}`. Named operands like
+assembly spelling, including `%rax` and `{%k1}` on x86-64 or
+`ld1 {v0.2d}, [%[address]]` on AArch64. Vive quotes braces according
+to the current `target`. A row beginning with `|` supplies its own GNU
+template verbatim. Named operands like
 `%[slot]`, modifiers like `%k[slot]` and unique labels using `%=` pass
 through to the host compiler. Start the next target or shared fragment
 at the header's indentation. A `clobber` list can name a register
