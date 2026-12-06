@@ -1,0 +1,15 @@
+struct Pair
+  first:word
+  second:word
+fn Pair_set(edit self:Pair, first second delta:word)
+  self.first = first +% delta
+  self.second = second
+fn joined(first:&word, second:word) -> result:word
+  let value:word
+  dup value first
+  return value +% second
+fn copy(edit dst:Pair, src:&Pair) -> result:word
+  dst.set(src.first, src.second, 1)?
+  return joined(src.first, src.second)?
+fn relay(first:&word, second:word) -> result:word
+  return joined(first, second)?

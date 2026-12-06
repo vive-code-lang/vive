@@ -164,8 +164,10 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
         let raw := files.preparedFrames.getD path {}
         if !raw.headers.isEmpty || Source.hasEmbedded src then
           lexical := lexical.insert (origin path) (imports.includeProvider raw.localScope)
-          direct := direct.insert (origin path)
-            (.ofFile src raw (files.names.getD path {}) imports.tables ((logical[path]?).map Prod.snd))
+          let capture := Surface.Package.FramedText.ofFile src raw (files.names.getD path {})
+            imports.tables ((logical[path]?).map Prod.snd)
+          let bodyInputs? := if raw.expansion.isNone && capture.owner?.isNone then some (imports,raw) else none
+          direct := direct.insert (origin path) {capture with bodyInputs?}
   for info in prepared.infos do
     if let some m := compiled[info.disk]? then
       let path := some (r.identity ++ "/" ++ info.disk)

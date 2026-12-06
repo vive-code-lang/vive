@@ -70,30 +70,15 @@ def library_protocols():
 
 
 def forward_inputs():
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / "copy.vive"
-        path.write_text("""struct Pair
-  first:word
-  second:word
-fn Pair_set(edit self:Pair, first second delta:word)
-  self.first = first +% delta
-  self.second = second
-fn joined(first:&word, second:word) -> result:word
-  let value:word
-  dup value first
-  return value +% second
-fn copy(edit dst:Pair, src:&Pair) -> result:word
-  dst.set(src.first, src.second, 1)?
-  return joined(src.first, src.second)?
-""")
-        call = query("inspect", path, "copy", "line:12", "--shorten")
-        edit = call["shorter"]
-        assert call["source"][edit["start"]:edit["stop"]] == "src.first, src.second"
-        assert edit["text"] == "..src" and edit["trial"]["line"].strip() == "dst.set(..src, 1)?"
-        assert edit["trial"]["calls"] == [s["call"] for s in call["sites"] if s["call"]]
-        # Both forms typecheck, but forwarding lends the field instead of a copy.
-        loan = query("inspect", path, "copy", "line:13", "--shorten", "--try", "return joined(..src)?")
-        assert loan["trials"][0]["admitted"] and "shorter" not in loan
+    path = Path(__file__).with_name("forward.vive")
+    call = query("inspect", path, "copy", "line:12", "--shorten")
+    edit = call["shorter"]
+    assert call["source"][edit["start"]:edit["stop"]] == "src.first, src.second"
+    assert edit["text"] == "..src" and edit["trial"]["line"].strip() == "dst.set(..src, 1)?"
+    assert edit["trial"]["calls"] == [s["call"] for s in call["sites"] if s["call"]]
+    # Both forms typecheck, but forwarding lends the field instead of a copy.
+    loan = query("inspect", path, "copy", "line:13", "--shorten", "--try", "return joined(..src)?")
+    assert loan["trials"][0]["admitted"] and "shorter" not in loan
 
 
 def check():

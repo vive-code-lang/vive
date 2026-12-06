@@ -216,6 +216,22 @@ pub proc score(val x:word, out?:word) ok(=,out) err(=) { return ok(out = adjust(
         for id, start, end in [(2, at(3, 7), at(4, 8)), (3, at(5, 9), at(5, 13))]:
             assert values[id] == {"uri": doc("braces")["uri"], "range": {"start": start, "end": end}}, values[id]
 
+    # A retained shared reference can pass through a range. A loan of
+    # a copy must stay distinct from borrowing the original field.
+    manifest.write_text('[package]\nname = "places"\nversion = "1"\nsources = ["forward.vive"]\n')
+    shutil.copy(HERE / "forward.vive", project)
+    stream = [message("initialize", {"capabilities": {}}, 1), message("initialized", {}), open_file("forward")]
+    for entry, line in [("copy", 13), ("relay", 15)]:
+        stream.append(message("vive/inspect", {
+            "textDocument": {**doc("forward"), "version": 1}, "entry": entry, "position": at(line - 1, 2),
+            "shorten": True,
+        }, line))
+    stream += [message("shutdown", id=2), message("exit")]
+    proc = subprocess.run([SERVER, "--project", project], input=b"".join(stream), capture_output=True, check=True)
+    values = {m["id"]: m["result"] for m in replies(BytesIO(proc.stdout)) if "id" in m}
+    assert "shorter" not in values[13]
+    assert values[15]["shorter"]["trial"]["line"].strip() == "return joined(..)?"
+
     print("Mixed project LSP signatures, cross-file definitions and overlay diagnostics passed")
 
 

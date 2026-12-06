@@ -128,9 +128,9 @@ a primitive without a call. Trials leave disk unchanged and do not execute
 code. The [language server](../../editors/vive/README.md) also accepts trials
 against unsaved sources and a project's selected implementations.
 
-Add `--shorten` to look for one shorter spelling of a logical call on the
-selected line. For example, `choose(mode, bits)` can become `choose(..)`
-if those are the names of the inputs in that order. Names from one record,
+Add `--shorten` to look for one shorter spelling of a call on the selected
+line inside an indented `fn`. For example, `choose(mode, bits)` can become
+`choose(..)` if those are the names of the inputs in that order. Names from one record,
 such as `row.mode, row.bits`, can become `..row`. The query tries a run of
 at least two names. It leaves explicit edits, transfers and borrows in place.
 
@@ -138,7 +138,10 @@ When the replacement passes admission and preserves the caller’s checked
 frame and instructions, `shorter` gives the replacement `text`, its span in
 `source` and the full `trial`. The offsets `start` and `stop` count Unicode
 characters from zero and exclude `stop`. Ambiguous or unsupported lines
-have no `shorter` field. Nothing is written to disk.
+have no `shorter` field. In a project, the server can reuse the checked
+program if the edited body lowers to exactly the same declarations in the
+saved file scope. Other candidates use the usual trial. Nothing is written
+to disk.
 
 ## Check proof coverage
 
