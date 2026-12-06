@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Callable
 import Vive.Core.IR.Lanes
+import Vive.Core.Check.CallAccess
 import Vive.Source.Word
 import Vive.Surface.Frame.TypeNames
 import Vive.Surface.Syntax
@@ -225,6 +226,14 @@ def inferExpression (s : Callables) (c : Callable) (evidence : Array (Source.For
 def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
   let scope := (s.aliasScope.bind fun f => f.get.toOption).getD {}
   (scope.resolve s.parameters (ty.splitOn "@").head!).toOption
+
+/-- Reinterpretation first forgets the old layout through a raw byte
+    reborrow. The following window has the requested layout. -/
+def rawBridge? (s : Callables) (parent : Option String) (dst : Core.Ty) : Option Core.Ty := do
+  guard dst.packedFormat?.isSome
+  let source ← s.storageType? (← parent)
+  guard (source.packedFormat?.isSome && !dst.acceptsByteWindow source)
+  return dst.byteCarrier
 
 def namedPacket? (s : Callables) (label : String) : Option Core.PackedFormat := do
   if s.packets.isEmpty then none else

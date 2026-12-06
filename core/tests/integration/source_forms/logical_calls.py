@@ -1828,7 +1828,8 @@ fn caller(edit data:mutbytes<Packet>, i payload) -> bytes value visits
   cursor := i
   data.words[next(edit cursor)?] = payload
   data.Stamp = data.Stamp.low ^ 0x0101
-  return data.len, data.words[i], data.bytes.Stamp.low + cursor
+  stamp := data.bytes.Stamp
+  return data.len, data.words[i], stamp.low + cursor
 """
     fn = export(work, source, [BYTE, c.c_size_t, WORD, WORD])
     data = (c.c_uint8 * 5)()

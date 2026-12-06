@@ -19,6 +19,13 @@ private def declaredType? (e : Expr) : Read (Option Core.Ty) := do
 def cellFormat? (e : Expr) : Read (Option Core.PackedFormat) :=
   return (← declaredType? e).bind Core.Ty.packedFormat?
 
+private def rawPacket? (parent : Expr) : Read (Option Expr) := do
+  if let some ty ← declaredType? parent then
+    return if ty matches .bytes | .mutbytes then some parent else none
+  if let .field root {text := "bytes", ..} := parent then
+    if (← cellFormat? root).isSome then return some root
+  return none
+
 private def packetMember? (e : Expr) : Read (Option (Expr × Core.PackedField)) := do
   let .field base tag := e | return none
   let calls := (← read).calls
@@ -27,12 +34,8 @@ private def packetMember? (e : Expr) : Read (Option (Expr × Core.PackedField)) 
     return (calls.packetField? fmt tag.text).map (base,·)
   let .field parent label := base | return none
   let some fmt := calls.namedPacket? label.text | return none
-  let member := calls.packetField? fmt tag.text
-  if let some ty ← declaredType? parent then
-    return if ty matches .bytes | .mutbytes then member.map (parent,·) else none
-  if let .field root {text := "bytes", ..} := parent then
-    if (← cellFormat? root).isSome then return member.map (root,·)
-  return none
+  let some root ← rawPacket? parent | return none
+  return (calls.packetField? fmt tag.text).map (root,·)
 
 def packetCells (e : Expr) : Read Expr := do
   if let some (base,field) ← packetMember? e then
@@ -59,7 +62,9 @@ def byteProjection? (e : Expr) : Read (Option (Expr × Core.Ty)) := do
   if let some (owner,field) ← packetMember? e then
     return if field.offset.isNone then some (owner,.packedBytes false field.format) else none
   let calls := (← read).calls
-  let some fmt := Core.PackedFormat.scalar? tag.text <|> calls.namedPacket? tag.text | return none
+  if let some fmt := calls.namedPacket? tag.text then
+    return (← rawPacket? base).map (·,.packedBytes false fmt)
+  let some fmt := Core.PackedFormat.scalar? tag.text | return none
   match ← declaredType? base with
   | some .bytes | some .mutbytes => return some (base, .packedBytes false fmt)
   | _ => return none
@@ -250,7 +255,11 @@ private def byteLength (site : Site) (base : Expr) : Read (String × String) := 
 
 def wholeBytes (site : Site) (src : Expr) (ty : Core.Ty) (target : Option String) : Read String := do
   let dst ← result target ty.spelling
-  let (root, size) ← byteLength site src
+  let (owner, size) ← byteLength site src
+  let mut root := owner
+  if let some raw := (← read).calls.rawBridge? (← nameType owner) ty then
+    root ← temporary raw.spelling
+    effect site "bytes.window" [root,owner,"0",size] .propagate
   effect site "bytes.window" [dst,root,"0",size] .propagate
   return dst
 

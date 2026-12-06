@@ -1541,8 +1541,12 @@ mutual
           problem (e.site.token "") s!"expected {given.spelling}, found {ty.spelling}"
       let dst ← dest.elim (freshSlot ty.spelling) pure
       let count ← freshWord
-      withPackedView base ty.isExclusiveView fun src _ => do
-        emit e.site ["bytes.len",count,src]
+      withPackedView base ty.isExclusiveView fun owner _ => do
+        emit e.site ["bytes.len",count,owner]
+        let mut src := owner
+        if let some raw := (← get).calls.rawBridge? (← placeType owner) ty then
+          src ← freshSlot raw.spelling
+          emit e.site ["bytes.window",src,owner,"0",count,"?"]
         emit e.site ["bytes.window",dst,src,"0",count,"?"]
       return dst
     if let some dst ← typedPredicate? e dest expected then return dst
