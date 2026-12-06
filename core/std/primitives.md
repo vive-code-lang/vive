@@ -209,6 +209,11 @@ The `bfloat16_bits` module exports scalar `_bits` and complete `_row`
 conversions in both directions. The flush form of widening sends BF16
 `0x807f` to binary32 `0x80000000` and `0x8080` to `0x80800000`.
 
+The [conversion laws](../../proofs/lean/ViveProofs/Arithmetic/BFloat16/Result.lean)
+cover every input word. The [row model](../../proofs/lean/ViveProofs/Libraries/Authored/Numbers/Rows/Model.lean)
+uses the same law at each position and leaves the destination unchanged
+when the lengths disagree.
+
 Use `bf.narrow_finite_row(dst, src)?` when every result must be finite.
 It uses the same ties-to-even rounding, including subnormals. The row
 refuses if an input is a NaN, an infinity or a finite value that rounds

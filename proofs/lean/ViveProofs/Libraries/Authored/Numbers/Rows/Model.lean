@@ -14,11 +14,12 @@ open Vive.Core
 namespace Numbers.Rows
 open Reference Reference.Library
 
-inductive Format where | widen (canonical : Bool) | narrow | flush
+inductive Format where | widen (canonical : Bool) | narrow | flush | widenFlush
 namespace Format
-def small : Format → Bool | .widen _ => true | .narrow | .flush => false
+def small : Format → Bool | .widen _ | .widenFlush => true | .narrow | .flush => false
 def fn : Format → UInt64 → Nat
   | .widen b => Arithmetic.BFloat16.wideWord b
+  | .widenFlush => Arithmetic.BFloat16.wideFlushWord
   | .narrow => Arithmetic.BFloat16.narrowWord
   | .flush => Arithmetic.BFloat16.flushWord
 def layout (wide : Bool) := if wide then ByteLayout.u32le else ByteLayout.u16le
@@ -34,6 +35,7 @@ def scalar (f : Format) := one (result f.fn)
 def scalar? (f : Format) (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation f.scalar p q) :=
   match f with
   | .widen b=>one? (Arithmetic.BFloat16.widen_law b) p q
+  | .widenFlush=>one? Arithmetic.BFloat16.widen_flush_law p q
   | .narrow=>one? Arithmetic.BFloat16.narrow_law p q
   | .flush=>one? Arithmetic.BFloat16.flush_law p q
 theorem fits (f : Format) (x) : f.fn x<Endian.radix f.write.bytes := by

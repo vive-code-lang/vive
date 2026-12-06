@@ -28,6 +28,9 @@ private def narrowing := "round to nearest, ties to even, with selected NaN poli
 private def scalar {schema : Schema} (name behavior : String) (law : WordLaw schema f) :=
   rule name raw behavior total frame timed (one (result f)) (one? law)
 def bfWide (canonical) := scalar "Arithmetic.BFloat16.wideWord" widening (Arithmetic.BFloat16.widen_law canonical)
+def bfWideFlush := scalar "Arithmetic.BFloat16.wideFlushWord"
+  "widening with signed zero for subnormals and canonical quiet NaN for either sign of NaN"
+  Arithmetic.BFloat16.widen_flush_law
 def bfNarrow := scalar "Arithmetic.BFloat16.narrowWord" narrowing Arithmetic.BFloat16.narrow_law
 def bfFlush := scalar "Arithmetic.BFloat16.flushWord"
   "round to nearest, ties to even, mapping subnormal inputs to signed zero and NaNs to canonical quiet NaN"
@@ -66,11 +69,13 @@ private def order (p : Precision) : String → Option Rule
 def method : String → Option Rule
   | "widen_bits_row" => some (row true (.widen false))
   | "widen_canonical_row" => some (row true (.widen true))
+  | "widen_flush_row" => some (row true .widenFlush)
   | "narrow_row" => some (row true .narrow)
   | "narrow_flush_row" => some (row true .flush)
   | "narrow_finite_row" => some (finiteRow true)
   | "bf16_to_f32_row" => some (row false (.widen false))
   | "bf16_to_canonical_f32_row" => some (row false (.widen true))
+  | "bf16_to_f32_flush_row" => some (row false .widenFlush)
   | "f32_to_bf16_row" => some (row false .narrow)
   | "f32_to_bf16_flush_row" => some (row false .flush)
   | "f32_to_finite_bf16_row" => some (finiteRow false)
@@ -79,6 +84,7 @@ def method : String → Option Rule
   | "f64_trunc_u64" => some (unsigned false)
   | "bf16_bits_to_f32_bits" | "widen_bits" => some (bfWide false)
   | "bf16_bits_to_canonical_f32_bits" | "widen_canonical" => some (bfWide true)
+  | "bf16_bits_to_f32_flush_bits" | "widen_flush" => some bfWideFlush
   | "f32_bits_to_bf16_bits" | "narrow" => some bfNarrow
   | "f32_bits_to_bf16_flush_bits" | "narrow_flush" => some bfFlush
   | "f16_bits_to_f32_bits" => some (wide .raw)

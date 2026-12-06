@@ -88,4 +88,53 @@ theorem flush_result (cert : File files name flushing) (w : UInt64) :
     Returned cert.translation.selected.graph cert.proc policy m (extra+cert.spec.program.fuel) w (flushWord w) :=
   cert.returns flush_law w
 
+/-- Widen BF16 with a single quiet NaN and signed zero for exponent zero. -/
+def widenFlush (x : Raw) : Single :=
+  if nan x then Vive.IEEE.quietNaN .binary32
+  else if (fields x).exponent = 0 then
+    if (fields x).negative then 0x80000000 else 0
+  else widen x
+
+def wideFlushWord (w : UInt64) := (widenFlush (low16 w)).toNat
+
+open Vive.Compiler.Correspondence.Lexical (Term)
+open Vive.Compiler.Correspondence.Conversion.BFloat16 (lift chooseNaN)
+
+def wideningFlush : Schema :=
+  let raw := lift (.input 0)
+  let mag := Term.bin .band raw (.lit 0x7fffffff)
+  let sign := Term.bin .band raw (.lit 0x80000000)
+  let clean := Term.choose (.ofCmp .lt mag (.lit 0x800000)) sign raw
+  ⟨.word, .word, .accept (.word (chooseNaN 0x7fffffff 0x7f800000 0x7fc00000 raw clean))⟩
+
+theorem widen_flush_law : WordLaw wideningFlush wideFlushWord := by
+  refine ⟨rfl, rfl, fun w => ⟨_, rfl, ?_⟩⟩
+  let raw := (w &&& 0xffff) <<< 16
+  have bits : raw.toNat = (widen (low16 w)).toNat :=
+    lift_eval (env := fun _ => w) (.input 0)
+  have mag : (raw &&& 0x7fffffff).toNat = (w.toNat % 2^15) * 2^16 := by
+    rw [UInt64.toNat_and, bits, widen_pattern]
+    change (w.toNat % 2^16 * 2^16) &&& (2^31 - 1) = _
+    rw [Nat.and_two_pow_sub_one_eq_mod]
+    omega
+  have special : 0x7f800000 < (raw &&& 0x7fffffff).toNat ↔ nan (low16 w) := by
+    rw [mag, ← nan16_test]
+    omega
+  have small : (raw &&& 0x7fffffff).toNat < 0x800000 ↔ (fields (low16 w)).exponent = 0 := by
+    rw [mag]
+    change _ ↔ w.toNat % 2^16 / 128 % 256 = 0
+    omega
+  change (if 0x7f800000 < (raw &&& 0x7fffffff).toNat then 0x7fc00000
+    else if (raw &&& 0x7fffffff).toNat < 0x800000 then raw &&& 0x80000000 else raw).toNat = _
+  simp only [special, small, wideFlushWord, widenFlush]
+  split
+  · rfl
+  · split
+    · rw [UInt64.toNat_and, bits, widen_pattern]
+      change (w.toNat % 2^16 * 2^16) &&& ((2^1-1) * 2^31) =
+        (if decide (2^15 ≤ w.toNat % 2^16) then (0x80000000 : BitVec 32) else 0).toNat
+      rw [field_mask]
+      split <;> simp_all <;> omega
+    · exact bits
+
 end ViveProofs.Arithmetic.BFloat16
