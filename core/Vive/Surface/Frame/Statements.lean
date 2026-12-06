@@ -342,8 +342,9 @@ private def patterns : Compile (Array Token) := do
 /-- Resolve names only in the arm labels of this match. The subject and
     arm bodies retain the enclosing scope. -/
 private def MatchContext.literal (ctx : MatchContext) (key : Token) : Compile Nat := do
-  if let some (family,group) := ctx.family then
-    if Identifier.valid key.text then return ← memberValue family group key
+  if Identifier.valid key.text then
+    if let some (family,group) := ctx.family then return ← memberValue family group key
+    if let some (.literal _ n) ← syntaxP (Surface.openedLiteral? key) then return n
   let value ← syntaxP (Surface.number key)
   if value > wordMax then problem key "integer does not fit in a word"
   return value

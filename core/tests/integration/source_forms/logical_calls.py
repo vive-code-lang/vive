@@ -1611,7 +1611,11 @@ fn caller(x) -> mixed qualified explicit
     mixed = x in [k off n]
   return mixed, x in ::[first_stage wait], x in [wait off]
 """
-    for body in (members, flat, numeric, expanded):
+    alternatives = members.replace("  return x in [go, off, 9],", """  match x
+    go | off | 9 => mixed = 1
+    _ => mixed = 0
+  return mixed,""")
+    for body in (members, flat, numeric, expanded, alternatives):
         with tempfile.TemporaryDirectory(dir=work) as directory:
             fn = export(Path(directory), body, [WORD])
             for x in range(11):
@@ -1640,6 +1644,8 @@ fn caller(x) -> value a b
         (source.replace("off=8", "off=8 wait=4").replace("Light::*, Signal", "Light::*, Signal::*"),
          "ambiguous code 'wait'. Write 'Light::wait' or 'Signal::wait'"),
         (source.replace("off=8", "off=8 go=3"), "ambiguous code '::go'"),
+        (alternatives.replace("Signal = off=8", "Signal = off=8 go=3"), "ambiguous code 'go'"),
+        (alternatives.replace("caller(x)", "caller(x go)"), "invalid numeric literal"),
         (members.replace("caller(x)", "caller(x go)"), "expected a literal set member"),
         (flat.replace("go off 9", "1 -2"), "expected ,"),
         (flat.replace("go off 9", "3off"), "expected ,"),

@@ -706,7 +706,9 @@ fn active(event:word) -> result:word
   return event in [Start, Stop]
 ```
 
-In this procedure, `Start` means `Event::Start`. Adding a member to
+In this procedure, `Start` means `Event::Start`. In a `match event` arm,
+`Start | Stop | 9 => active = 1` uses the same member names.
+Adding a member to
 `Event` leaves existing fields, parameter names and calls alone.
 A local in scope takes precedence. If a later declaration could change
 an earlier read, or two open families supply the same name, qualify

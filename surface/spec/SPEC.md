@@ -912,7 +912,10 @@ are read before the body, so use qualified names there.
 To import the member names of a family for logical value expressions,
 write `codes: Color::*, Status`. This selection lets `tag == Red`
 compare `tag` with `Color::Red`. The suffix `::*` is adjacent to its
-family name. Each scope selects which families to open. A place binding
+family name. Each scope selects which families to open. The same
+lookup applies to each literal alternative in a match arm such as
+`Red | Blue | 9`. An explicit `as Color` selects that family first.
+A place binding
 such as `let Red:word = x` supplies the value of `Red` from that
 declaration onward. A bare import that also names physical storage in
 the finished procedure requires qualification, including a read
