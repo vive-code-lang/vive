@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "6cdd72eb6a5c278833a98a3986a39f56e1e44c0a",
+  "reviewed_commit": "2b829e9afd2c28e5b216222bb5c0d1f945bffe7f",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18904,5 +18904,5 @@
       "path": "core/Vive/Core/Native/LinkedChoice.lean"
     }
   ],
-  "review_reason": "Check whole fields in the BF16 conversion laws and parse unreachable mapped blocks."
+  "review_reason": "Review comparison-bound word propagation, grouped search and three-way byte permutations."
 }

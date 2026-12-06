@@ -4,6 +4,18 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 457 / contract 470 — propagate bounds to explicit byte offsets
+
+- A [comparison with a derived bound](../../core/design/loop-optimizer.md#search-for-the-first-field-satisfying-a-masked-comparison)
+  can prove that multiplying an index by a field width fits. Core
+  retains the high word when it is live. A search can scan groups
+  as small as eight bytes and recover the first matching field.
+- [Transposing packed records](../../core/std/README.md#transpose-strided-matrices-and-packed-panels)
+  also uses the native x86-64 provider for three, six and twelve
+  output columns. The API and checked fallback are unchanged.
+
+Existing callers need no changes.
+
 ## Draft 456 / contract 469 — share layouts and shorten calls
 
 ### Write and edit calls
@@ -8638,3 +8650,5 @@ Interface review at `d099d57451342f0b8c6d303cbbd6920f88186af2`: Review proof of 
 Interface review at `7ff81fb90e7a24e83b7ce686dc1c853bca1a2acb`: Review complete and independently bounded traversals in the emitter and reader and typed store permissions.
 
 Interface review at `6cdd72eb6a5c278833a98a3986a39f56e1e44c0a`: Check whole fields in the BF16 conversion laws and parse unreachable mapped blocks.
+
+Interface review at `2b829e9afd2c28e5b216222bb5c0d1f945bffe7f`: Review comparison-bound word propagation, grouped search and three-way byte permutations.
