@@ -33,15 +33,16 @@ def exercise(root, name, inputs, output, cases, input_source=SOURCE):
 def byte_lanes(root):
     word = c.c_uint64
     value = 0x8d3ca17e509b62f4
-    for op in ('gather', 'spread'):
-        cases = []
-        for width in range(9):
-            read, write = (8, width) if op == 'gather' else (width, 8)
-            mask = (1 << width) - 1
-            packed = sum(((value >> (i * read)) & mask) << (i * write) for i in range(8))
-            cases.append((value, width, packed))
-        cases.append((value, 9, None))
-        exercise(root, f'bits_{op}_lanes', [word, word], word, cases, CORE / 'std/bit_unpack.vive')
+    for name, lanes in (('lanes32', 4), ('lanes', 8)):
+        for op in ('gather', 'spread'):
+            cases = []
+            for width in range(9):
+                read, write = (8, width) if op == 'gather' else (width, 8)
+                mask = (1 << width) - 1
+                packed = sum(((value >> (i * read)) & mask) << (i * write) for i in range(lanes))
+                cases.append((value, width, packed))
+            cases.append((value, 9, None))
+            exercise(root, f'bits_{op}_{name}', [word, word], word, cases, CORE / 'std/bit_unpack.vive')
 
 
 def main():

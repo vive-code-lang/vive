@@ -5,27 +5,31 @@ places: word
 fn bits_expand_msb8 value -> lanes
   lanes = (value & 255) *% 0x8040201008040201 >> 7 & 0x0101010101010101
 
-# Gather the low width bits of each of eight byte lanes into consecutive
-# fields, least significant lane first. Spread maps each packed field
-# back into its own byte. Each direction clears unused bits.
-# Width zero gives zero, width eight preserves the input.
-static for transfer packing in [bits_gather_lanes true, bits_spread_lanes false]
-  fn transfer input width -> result
-    guard width <= 8
-    if width == 1
-      # At width one each retained bit moves by a multiple of seven.
-      if packing return ((input & 0x0101010101010101) *% 0x0102040810204080) >> 56
-      pair = (input & 15) | (input.bits[4,4] << 32)
-      return (pair *% 0x204081) & 0x0101010101010101
-    value = input
-    static for up down in [1 4, 2 2, 4 1]
-      group = if packing then up else down
-      span = 8 * group
-      used = width * group
-      # Select the lower group from each pair of groups.
-      groups = word.max / (word.max >> (64 - 2 * span))
-      mask = groups * ((1 << used) - 1)
-      from = if packing then span else used
-      into = if packing then used else span
-      value = (value & mask) | (((value >> from) & mask) << into)
-    return value
+# Gather the low width bits of each byte into consecutive fields,
+# least significant lane first. Spread puts the fields back.
+# Each direction clears unused bits. The lanes32 forms take the low
+# four byte lanes and return a word.
+static for suffix carrier scale shift in [
+  lanes word 0x0002040810204081 56,
+  lanes32 u32 0x204081 28
+]
+  static for op packing in [gather true, spread false]
+    fn bits_{op}_{suffix} input width -> result
+      guard width <= 8
+      if width == 1
+        # At width one each retained bit moves by a multiple of seven.
+        if packing return ((((input <<% 7) & 0x8080808080808080) *% scale) & carrier.max) >> shift
+        pair = (input & 15) | (input.bits[4,4] << 32)
+        return (pair *% 0x204081) & (carrier.max / 255)
+      value = input & carrier.max
+      static for up down in [1 4, 2 2, 4 1]
+        group = if packing then up else down
+        span = 8 * group
+        used = width * group
+        # Select the lower group from each pair of groups.
+        groups = word.max / (word.max >> (64 - 2 * span))
+        mask = groups * ((1 << used) - 1)
+        from = if packing then span else used
+        into = if packing then used else span
+        value = (value & mask) | (((value >> from) & mask) << into)
+      return value & carrier.max

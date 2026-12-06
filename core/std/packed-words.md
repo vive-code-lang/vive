@@ -21,6 +21,12 @@ are discarded. The width can be a runtime value. Zero produces
 zero, eight returns the input unchanged and larger widths refuse.
 With width one, the result of gathering is an eight-bit bitmap.
 
+For **four bytes**, use `bits_gather_lanes32` and
+`bits_spread_lanes32`. They take and return a word, use just its
+low 32 bits and clear its high 32 bits. With the same input and width
+as above, gathering returns `0x3210` and spreading returns
+`0x03020100`. Width one packs four flags into the low four bits.
+
 ## Sum the absolute differences between bytes
 
 Save this complete Surface module as `pixels.vive`. Its domain covers the full unsigned word, allowing any packed byte pattern as an argument.
