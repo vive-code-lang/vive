@@ -93,6 +93,11 @@ private def compareSlice (site : Site) (place : String) (ty : Core.Ty) : Read St
   return view
 
 def operands (site : Site) (cmp : Comparison) (a b : String) : Read (String × String × String) := do
+  let shapes := (← read).source.environment.shapes
+  let (a,b) ← shapes.comparands a b (← typeOf a) (← typeOf b) fun src ty => do
+    let out ← temporary ty
+    effect site "int.cast" [out,src] .propagate
+    return out
   let (operator, l, r) := cmp.operands a b
   if (← get).scope.ambient then
     if let some ty ← floatPlace? a then return ("eq",← ambient site ty operator l r "word" none,"1")

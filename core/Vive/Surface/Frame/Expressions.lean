@@ -191,12 +191,14 @@ private def compareSlice (site : Site) (src : String) (ty : Core.Ty) : Compile S
 /-- All comparison contexts share the same typed predicate, including guards
     with a single refusal edge and comparisons used as values. -/
 private def predicateOperands (site : Site) (cmp : Comparison) (x y : String) : Compile (String × String × String) := do
+  let left ← placeType x
+  let right ← placeType y
   if cmp.op matches .eq then
-    if let some ty ← placeType x then
+    if let some ty := left then
       if ty == "str" then return ("str-eq",x,y)
       let shape := (← get).calls.comparableSequence?
       if let some left := shape ty then
-        let some right := (← placeType y).bind shape
+        let some right := right.bind shape
           | problem (site.token y) "sequence equality expects two integer arrays or slices"
         let a ← compareSlice site x left
         let b ← compareSlice site y right
@@ -205,6 +207,10 @@ private def predicateOperands (site : Site) (cmp : Comparison) (x y : String) : 
         if a != x then emit site ["drop",a]
         if b != y then emit site ["drop",b]
         return ("eq",same,"1")
+  let (x,y) ← (← get).shapes.comparands x y left right fun src ty => do
+    let out ← freshSlot ty
+    emit site ["int.cast",out,src,"?"]
+    return out
   let (op,l,r) := cmp.operands x y
   if (← get).ambientArithmetic then
     if let some ty ← floatType? x then

@@ -103,6 +103,17 @@ def RecordShapes.widens (shapes : RecordShapes) (source target : String) : Bool 
   let some toDomain := b.intDomain? | return false
   return toDomain.lo ≤ fromDomain.lo && fromDomain.hi ≤ toDomain.hi
 
+/-- At most one operand needs promotion. Literal operands have no
+    storage type and keep their existing contextual interpretation. -/
+@[inline] def RecordShapes.comparands {m : Type → Type} [Monad m] (shapes : RecordShapes)
+    (x y : String) (left right : Option String) (cast : String → String → m String) :
+    m (String × String) := do
+  let some a := left | return (x,y)
+  let some b := right | return (x,y)
+  if shapes.widens a b then return (← cast x b,y)
+  if shapes.widens b a then return (x,← cast y a)
+  return (x,y)
+
 def residentStore (kind : String) : Bool :=
   kind == "buffer" || kind == "slots" || kind == "cell"
 

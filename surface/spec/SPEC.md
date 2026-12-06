@@ -1886,6 +1886,13 @@ the type of its initializer. An edit, transfer or loan retains its
 original type. Use an explicit cast for a conversion that can refuse.
 [Integer example](../../core/tests/integration/integers/README.md)
 
+When two integer operands have different types, a comparison can use
+either operand’s type if its interval contains the other interval.
+For example, comparing a `u8` with an `i16` uses signed 16-bit order
+because every byte fits an `i16`. To compare a `u8` with an `i8`,
+choose a common type explicitly. Transparent integer aliases follow
+the same rule. [Examples](../../core/tests/integration/integers/kernels.vive)
+
 A comparison, membership test, logical negation, `&&`, or `||` can
 produce `0` or `1` directly in a known integer destination whose
 domain contains both values. An explicit integer conversion of the

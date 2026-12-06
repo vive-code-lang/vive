@@ -27,6 +27,13 @@ fn lookup(i:u8, enabled:u16) -> result:word
   return read_at("XYZ", i)?
 
 fn signed_less(x:i16, y:i16) -> result:bool = x < y
+fn compare_score(raw:u8, score:i16) -> result:word
+  if score < raw
+    return 2
+  return raw == score
+
+fn above_floor(floor:Score, score:i16) -> result:word = score > floor
+
 fn flags_differ(x:bool, y:bool) -> result:bool = x ^ y
 fn wrapping(x:u16, y:u16) -> result:u16 = x *% y
 fn unsigned(x:u64, y:u64) -> result:u64 = x * y
