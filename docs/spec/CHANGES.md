@@ -8020,3 +8020,5 @@ Interface review at `35cc447477b020b842e01092290933d2fd1dd388`: Review grouped i
 Interface review at `28798756996c6f4d8cef8e1bd3b639710c18bd8c`: Review grouped imports, lexical argument and result ranges, integer comparisons, masks and interval traversal under draft 449.
 
 Interface review at `a6aa0086f166f1bb7dd66b4b41cd414d82482a4c`: Review local type bindings, borrowed inputs, hygienic expansion, literals, typed limits and assembly under draft 450.
+
+Interface review at `1729d4fbe70d630fb487a1ba4b08e7cc3da72d5b`: Review local type bindings, borrowed inputs, hygienic expansion, literals, typed limits and assembly under draft 450.
