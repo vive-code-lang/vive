@@ -91,23 +91,32 @@ def parameter (joined : Bool) : Parse String := do
 def boundNames (selection : Bool) (names : List String) : List String :=
   if selection then names.filter (· != "_") else names
 
+/-- Commas separate parenthesized names. A plain static header ends at
+    'in', so it can bind several names without punctuation. -/
+def moreNames (tuple selection : Bool) : Parse Bool := do
+  if tuple then return ← accept ","
+  if selection then
+    let next := (← peek).text
+    return next != "in" && next != "<eof>"
+  return false
+
 def parameters (tuple : Bool) (joined selection := false) : Parse (Array String) := do
-  let between := if tuple then accept "," else pure false
-  let names ← series (parameter joined) between
+  let names ← series (parameter joined) (moreNames tuple selection)
   if tuple then expect ")"
   unless Vive.allDistinct ((boundNames selection names.toList).map unbraced) do
     syntaxError (← peek) "duplicate family parameter"
   return names
 
-def cells (read : Parse α) : Nat → Array α → Parse (Array α)
-  | 0, out => pure out
-  | n+1, out => do
-    unless out.isEmpty do expect ","
-    cells read n (out.push (← read))
+def cells (read : Parse α) (arity : Nat) (out : Array α) (comma := true) : Parse (Array α) :=
+  match arity with
+  | 0 => pure out
+  | n+1 => do
+    if comma && !out.isEmpty then expect ","
+    cells read n (out.push (← read)) comma
 
 def row (tuple : Bool) (arity : Nat) : Parse (Array String) := do
   if tuple then expect "("
-  let out ← cells value arity #[]
+  let out ← cells value arity #[] tuple
   if tuple then expect ")"
   return out
 
@@ -130,7 +139,7 @@ def table (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Ar
   if let some s := scope then
     unless (← peek).text == "[" do
       let group ← identifier
-      match s.rows group.text tuple arity with
+      match s.rows group.text (tuple || arity > 1) arity with
       | .ok rows => return rows
       | .error msg => syntaxError group msg
   literal tuple arity

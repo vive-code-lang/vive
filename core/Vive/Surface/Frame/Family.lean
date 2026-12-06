@@ -14,15 +14,8 @@ private structure Scope where
   outer : Substitution.Bindings
   inner : Substitution.Bindings
 
-private def selectorEnd (ts : Array Token) (start : Nat) := Id.run do
-  if ts[start]?.map (·.text) != some "[" then return start + 1
-  let mut depth := 0
-  for i in [start:ts.size] do
-    if ts[i]!.text == "[" then depth := depth + 1
-    if ts[i]!.text == "]" then
-      depth := depth - 1
-      if depth == 0 then return i + 1
-  return ts.size
+private def selectorEnd (ts : Array Token) (start : Nat) :=
+  if ts[start]?.map (·.text) == some "[" then Template.bracketEnd ts start 0 else start + 1
 
 /-- Only nested braced binders shadow interpolation. Their table is
     selected in the outer scope, which still supplies bare names. -/

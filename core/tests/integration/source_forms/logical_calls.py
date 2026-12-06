@@ -1281,6 +1281,18 @@ fn caller(x, pattern) -> selected visits dynamic
         assert observe(fn, 1011, 99) == (2, 0, 3)
 
     with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
+fn caller(val x) -> first second total
+  static for dst cell bias in [
+    a x 1,
+    b a 2,
+  ]
+    dst = cell +% bias
+  return a, b, a +% b
+""", [WORD])
+        for x in (0, 5, 2**64-1):
+            assert observe(fn, x) == tuple(n % 2**64 for n in (x+1, x+3, 2*x+4))
+    with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         fn = export(work, """places: word
 signature update edit acc, x

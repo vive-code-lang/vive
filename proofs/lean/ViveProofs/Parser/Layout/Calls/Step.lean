@@ -10,7 +10,7 @@ open Vive.Surface
 open Vive.Surface.Frame.Logical.Calls
 
 inductive Step (ts : Array Token) (i : Nat) : Nat → Option Insert → Prop where
-  | table (start : Table ts i) (extent : Run (ts.size-1) (beforeClose ts) i j) : Step ts i (j+1) none
+  | table (start : Table ts i) (extent : Frame.Template.bracketEnd ts i 0 = j) : Step ts i j none
   | plain (no : ¬Table ts i) (extent : Run (ts.size-1) (sameLine ts i) (i+1) j)
       (raw : ∀ ins, ¬Call ts i j ins) : Step ts i j none
   | call (no : ¬Table ts i) (extent : Run (ts.size-1) (sameLine ts i) (i+1) j)
@@ -18,13 +18,14 @@ inductive Step (ts : Array Token) (i : Nat) : Nat → Option Insert → Prop whe
 
 theorem Step.bounds (x : Step ts i j edit) (live : i+1 < ts.size) : i < j ∧ j ≤ ts.size := by
   cases x with
-  | table _ r | plain _ r | call _ r => have := r.start; have := r.bound; omega
+  | table _ r => rw [←r]; exact Frame.Template.bracket_bounds ts i 0 (by omega)
+  | plain _ r | call _ r => have := r.start; have := r.bound; omega
 
 theorem Step.valid (x : Step ts i j (some ins)) : Call ts i j ins := by cases x; assumption
 
 theorem Step.exists_ (ts : Array Token) (live : i+1 < ts.size) : ∃ j edit, Step ts i j edit := by
   by_cases table : literal ts i
-  · exact ⟨_,_,.table (literal_iff.mp table) ((through_iff (by omega)).mp rfl)⟩
+  · exact ⟨_,_,.table (literal_iff.mp table) rfl⟩
   have no := mt literal_iff.mpr table
   let j := through (ts.size-1) (sameLine ts i) (i+1)
   have run : Run (ts.size-1) (sameLine ts i) (i+1) j := (through_iff (by omega)).mp rfl
@@ -45,7 +46,7 @@ theorem Step.advance (step : Step ts i j edit) (live : i+1 < ts.size) :
       | some ins => walk ts j ins.stop (ins.write ts copied acc) := by
   rw [walk,if_pos live]
   cases step with
-  | table start run => rw [if_pos (literal_iff.mpr start),(through_iff (by omega)).mpr run]
+  | table start run => rw [if_pos (literal_iff.mpr start),run]
   | plain raw extent plain =>
     have lo := extent.start
     have hi := extent.bound
@@ -75,8 +76,8 @@ theorem named_source (word : ts[i]!.text = "static")
   simp [Target,same,word,reservedHead,reserved] at valid
 
 theorem named_family (word : ts[i]!.text = "static") (one : ts[i+2]?.map Token.text ≠ some "(")
-    (name : ts[i+4]?.map Token.text ≠ some "[") (row : Run (ts.size-1) (sameLine ts i) (i+1) j) :
+    (mark : ts[i+3]!.text = "in") (name : ts[i+4]?.map Token.text ≠ some "[") (row : Run (ts.size-1) (sameLine ts i) (i+1) j) :
     Step ts i j none := by
-  exact named_source word (by rw [scalar one]; exact name) row
+  exact named_source word (by rw [scalar one mark]; exact name) row
 
 end ViveProofs.Parser.Layout.Calls

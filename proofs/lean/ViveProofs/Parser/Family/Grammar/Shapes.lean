@@ -18,6 +18,7 @@ abbrev cell := ref "family-constant"
 def symbol := word ⋅ many (literal "." ⋅ ident)
 def qualified (member : Rule) := symbol ⋅ literal ":" ⋅ literal ":" ⋅ member
 def selection := literal "[" ⋅ Rule.alt word (.token "INT") ⋅ literal "]" ⋅ many (literal "." ⋅ ident)
+def adjacentItems (item : Rule) := item ⋅ many item
 def sequence (item : Rule) := item ⋅ many (literal "," ⋅ item)
 def paren (items : Rule) := literal "(" ⋅ items ⋅ literal ")"
 def head := ident ⋅ paren (optional (ref "family-names"))
@@ -44,7 +45,7 @@ def values : Rules := [
 
 def named : Rules := [
   ("fragment-local", braced), ("family-parameter", ident), ("family-parameter", braced),
-  ("family-names", names), ("family-parameters", parameter), ("family-parameters", paren (ref "family-names")),
+  ("family-names", names), ("family-parameters", adjacentItems parameter), ("family-parameters", paren (ref "family-names")),
   ("family-row", cell), ("family-row", paren (sequence cell)),
   ("template-argument", cell), ("template-argument", pack),
   ("template-head", head), ("template-arguments", arguments),

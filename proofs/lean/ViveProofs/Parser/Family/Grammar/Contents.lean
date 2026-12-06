@@ -32,13 +32,13 @@ private theorem ending (stop : Separator lines s false t) :
     · cases end_.1
 
 private theorem extracted (valid : StaticSchema g) (src : Input s) (h : Literal tuple n s rows t)
-    (positive : 0 < n) (single : tuple = false → n = 1) : Syntax g bareTable s t := by
+    (positive : 0 < n) : Syntax g bareTable s t := by
   obtain ⟨left,found⟩ := h
   split at found
   · rename_i right
     rw [←found.2]
     exact (Syntax.literal left).seq (Syntax.absent.seq (Syntax.literal right))
-  · obtain ⟨_,vals,tail⟩ := items valid src.advance found positive single
+  · obtain ⟨_,vals,tail⟩ := items valid src.advance found positive
     obtain ⟨_,comma,delim⟩ := ending (g:=g) tail
     exact (Syntax.literal left).seq ((vals.seq comma).present.seq delim)
 
@@ -46,11 +46,9 @@ theorem pieces (valid : StaticSchema g) (src : Input s) (h : Header none s f t) 
   have size := h.names.2
   obtain ⟨a,b,tuple,_,v,op,params,mark,table_⟩ := h
   rcases table_ with lit|⟨_,bad,_⟩
-  · have one : tuple = false → f.names.size = 1 := by
-      rintro rfl; exact congrArg List.length params.single.1
-    have ns := binder valid.toSchema src.plain.advance.advance op params
+  · have ns := binder valid.toSchema src.plain.advance.advance op params
     have start : Syntax g leading s (advance v) := (Syntax.literal a).seq ((Syntax.literal b).seq (ns.seq (Syntax.literal mark)))
-    exact start.seq (extracted valid ((src.advance.advance.span op.span).span params.span.1).advance lit size one)
+    exact start.seq (extracted valid ((src.advance.advance.span op.span).span params.span.1).advance lit size)
   · cases bad
 
 end Form

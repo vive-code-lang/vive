@@ -30,10 +30,9 @@ theorem Header.names (h : Header scope s f t splice) : (f.names.toList.filter (�
   exact ⟨p.distinct,List.length_pos_iff.mpr p.nonempty⟩
 
 theorem Header.width (h : Header scope s f t splice) (present : row ∈ f.rows.toList) : row.size = f.names.size := by
-  obtain ⟨_,_,tuple,_,_,_,p,_,tb⟩ := h
-  refine tb.width ?_ present
-  rintro rfl
-  exact congrArg List.length p.single.1
+  have positive := h.names.2
+  obtain ⟨_,_,_,_,_,_,_,_,tb⟩ := h
+  exact tb.width positive present
 
 theorem Header.span (h : Header scope s f t splice) : Span s t ∧ s.pos + 5 ≤ t.pos := by
   have positive := h.names.2

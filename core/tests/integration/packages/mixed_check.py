@@ -221,7 +221,7 @@ family Pair(name, step)
 """)
     (project/'ops.vive').write_text("""import family.vive
 namespace lane
-static for (side, delta) in [(next, 1), (skip, 2)]
+static for side delta in [next 1, skip 2]
   /*
   instantiate Hidden()
   */

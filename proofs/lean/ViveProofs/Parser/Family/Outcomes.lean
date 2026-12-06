@@ -16,7 +16,8 @@ abbrev Ends (p : Parse α) := ∀ {base : Cursor}, EndMarker base.tokens → Aft
 private def Continues (more : Parse Bool) :=
   ∀ {s t}, Reads more s true t → (token s).text = "," ∧ advance s = t
 
-private theorem series {item : Parse α} {more} (entry : Ends item) (after : Ends more) (comma : Continues more) :
+private theorem series_progress {item : Parse α} {more} (entry : Ends item) (after : Ends more)
+    (progress : ∀ {s x u t}, EndMarker s.tokens → Reads item s x u → Reads more u true t → remaining t < remaining s) :
     Ends (Frame.Family.series item more) := by
   intro base term
   rw [series_loop]
@@ -28,10 +29,16 @@ private theorem series {item : Parse α} {more} (entry : Ends item) (after : End
     resolve Total.After.expect
   · intro out s a t marker h
     obtain ⟨x,u,one,sep,_⟩ := iteration_more.mp h
-    obtain ⟨word,rfl⟩ := comma sep
-    have raw := (entry marker).start.span one
-    have shrinks := (marker.next raw).smaller (by simp [word]) (Span.refl (s:=advance u))
-    exact Nat.lt_of_lt_of_le shrinks raw.available
+    exact progress marker one sep
+
+private theorem series {item : Parse α} {more} (entry : Ends item) (after : Ends more) (comma : Continues more) :
+    Ends (Frame.Family.series item more) := by
+  apply series_progress entry after
+  intro s x u t marker one sep
+  obtain ⟨word,rfl⟩ := comma sep
+  let raw := (entry marker).start.span one
+  let shrinks := (marker.next raw).smaller (by simp [word]) (Span.refl (s:=advance u))
+  exact Nat.lt_of_lt_of_le shrinks raw.available
 
 theorem comma_end (entry : Ends item) : Ends (Frame.Family.series item (accept ",")) := by
   apply series entry (fun _ => Total.After.accept ",")
@@ -45,10 +52,18 @@ private theorem name (joined) : Ends (Frame.Family.parameter joined) := by
 
 theorem parameters_end (tuple) (joined selection := false) : Ends (Frame.Family.parameters tuple joined selection) := by
   intro base term
-  let more := if tuple then accept "," else pure false
-  have mark : Ends more := by intro base _; unfold more; resolve Total.After.expect
-  have comma : Continues more := by intro s t h; cases tuple <;> simp [more] at h; exact h
-  have all := series (name joined) mark comma term
+  let more := Frame.Family.moreNames tuple selection
+  have mark : Ends more := by intro base _; unfold more Frame.Family.moreNames; resolve Total.After.expect
+  have all : Total.After base (Frame.Family.series (Frame.Family.parameter joined) more) := by
+    refine series_progress (name joined) mark ?_ term
+    intro s x u t marker one sep
+    obtain ⟨span,lt⟩ := (binder_iff.mp one).span
+    have go := moreNames_iff.mp sep
+    have available := (marker.next span).smaller go.live (Span.refl (s:=advance u))
+    refine Nat.lt_of_le_of_lt go.span.available ?_
+    unfold remaining at available ⊢
+    rw [span.tokens] at available ⊢
+    omega
   unfold more at all
   unfold Frame.Family.parameters
   resolve Total.After.expect
@@ -85,16 +100,19 @@ private theorem grouped (left right) (entry : Ends item) :
 theorem argument_end : Ends Frame.DeclarationFamily.argument :=
   grouped "[" "]" (grouped "(" ")" value)
 
-theorem cells_end {parser : Parse α} (entry : Ends parser) (n : Nat) (out : Array α) : Ends (Frame.Family.cells parser n out) := by
+theorem separated_end {parser : Parse α} (entry : Ends parser) (n : Nat) (out : Array α) (comma : Bool) : Ends (Frame.Family.cells parser n out comma) := by
   intro base term
   have one := entry term
   induction n generalizing out with
   | zero => rw [Frame.Family.cells]; exact Total.After.pure _
   | succ _ ih => rw [Frame.Family.cells]; resolve Total.After.expect
 
+theorem cells_end {parser : Parse α} (entry : Ends parser) (n : Nat) (out : Array α) :
+    Ends (Frame.Family.cells parser n out) := separated_end entry n out true
+
 private theorem row (tuple) (arity) : Ends (Frame.Family.row tuple arity) := by
   intro base term
-  have items := cells_end value arity #[] term
+  have items := separated_end value arity #[] tuple term
   unfold Frame.Family.row
   resolve Total.After.expect
 
@@ -132,7 +150,7 @@ private theorem table (scope) (tuple) (arity) : Ends (Frame.Family.table scope t
     · resolve Total.After.expect
     · apply Total.After.bind _ _ Total.After.identifier
       intro n
-      cases codes.rows n.text tuple arity <;> resolve Total.After.expect
+      cases codes.rows n.text (tuple || arity > 1) arity <;> resolve Total.After.expect
 
 theorem ends (scope) (splice := false) : Ends (Frame.familyHeader scope splice) := by
   intro base term

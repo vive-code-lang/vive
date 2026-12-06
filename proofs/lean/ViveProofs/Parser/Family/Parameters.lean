@@ -3,7 +3,7 @@ import ViveProofs.Parser.Family.Series
 import ViveProofs.CoreSyntax.Header.Distinct
 
 /-! A parenthesized family parameter list collects identifiers in order,
-    while a plain binder consumes one identifier. Bound names are distinct. -/
+    while a plain static header binds names through the next in. Bound names are distinct. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface
 
@@ -75,9 +75,36 @@ theorem Binder.span (one : Binder joined s key t) : Span s t ∧ s.pos < t.pos :
   · exact ⟨(Span.advance.trans .advance).trans .advance,by simp [advance]; omega⟩
   · exact ⟨.advance,Nat.lt_succ_self _⟩
 
+def MoreNames (tuple selecting : Bool) (s : Cursor) (b : Bool) (t : Cursor) :=
+  if tuple then Probe true "," s b t
+  else if selecting then b = ((token s).text != "in" && (token s).text != "<eof>") ∧ s = t
+  else Probe false "," s b t
+
+theorem moreNames_iff : Reads (Frame.Family.moreNames tuple selecting) s b t ↔ MoreNames tuple selecting s b t := by
+  cases tuple <;> cases selecting <;> cases b <;> simp [Frame.Family.moreNames,MoreNames,Probe,and_assoc,exists_and_left,exists_eq_left',and_comm]
+  constructor
+  · rintro ⟨a,h1,h2,h3,rfl⟩; exact ⟨h3,h1,h2⟩
+  · rintro ⟨h3,h1,h2⟩; exact ⟨token s,h1,h2,h3,rfl⟩
+
+theorem MoreNames.span (h : MoreNames tuple selecting s b t) : Span s t := by
+  unfold MoreNames at h
+  split at h
+  · exact h.span
+  split at h
+  · rw [←h.2]; exact .refl
+  · exact h.span
+
+theorem MoreNames.same (h : MoreNames false selecting s b t) : s = t := by
+  cases selecting <;> exact h.2
+
+theorem MoreNames.live (h : MoreNames tuple selecting s true t) : (token s).text ≠ "<eof>" := by
+  cases tuple <;> cases selecting <;> simp [MoreNames,Probe] at h
+  all_goals simp_all
+  cases h.2; exact h.1.2
+
 def Parameters (tuple : Bool) (s : Cursor) (names : List String) (t : Cursor) (joined selection := false) :=
   ((Frame.Family.boundNames selection names).map Frame.Family.unbraced).Nodup ∧ ∃ u,
-    Series (Binder joined) (Probe tuple ",") s names u ∧ Required tuple ")" u t
+    Series (Binder joined) (MoreNames tuple selection) s names u ∧ Required tuple ")" u t
 
 theorem Parameters.distinct (h : Parameters tuple s xs t joined selection) : (Frame.Family.boundNames selection xs).Nodup := by
   have unique := h.1
@@ -94,7 +121,7 @@ private theorem finish_iff (names : Array String) :
 theorem parameters_iff : Reads (Frame.Family.parameters tuple joined selection) s names t ↔ Parameters tuple s names.toList t joined selection := by
   unfold Frame.Family.parameters Parameters
   rw [reads_bind]
-  simp only [series_as binder_iff probe_iff,require_then,finish_iff]
+  simp only [series_as binder_iff moreNames_iff,require_then,finish_iff]
   constructor
   · rintro ⟨xs,u,items,_,close,nd,rfl,rfl⟩
     exact ⟨nd,u,items,close⟩
@@ -107,14 +134,14 @@ theorem Parameters.nonempty (h : Parameters tuple s xs t joined selection) : xs 
 
 theorem Parameters.span (h : Parameters tuple s xs t joined selection) : Span s t ∧ s.pos < t.pos := by
   obtain ⟨_,u,items,close⟩ := h
-  obtain ⟨i,lt⟩ := items.span Binder.span Probe.span
+  obtain ⟨i,lt⟩ := items.span Binder.span MoreNames.span
   exact ⟨i.trans close.span, Nat.lt_of_lt_of_le lt close.span.2⟩
 
-theorem Parameters.single (h : Parameters false s xs t joined selection) : xs = [binderKey s] ∧ t = binderEnd s := by
+theorem Parameters.single (h : Parameters false s xs t joined false) : xs = [binderKey s] ∧ t = binderEnd s := by
   obtain ⟨_,u,items,close⟩ := h
   cases items with
   | last one stop =>
     exact ⟨by rw [one.2.1],(one.2.2.trans (stop.2.trans close)).symm⟩
-  | next _ more _ => simp [Probe] at more
+  | next _ more _ => simp [MoreNames,Probe] at more
 
 end ViveProofs.Parser.Family

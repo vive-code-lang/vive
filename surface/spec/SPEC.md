@@ -984,6 +984,12 @@ actual places. Enumeration does not reveal private layouts, select a
 variant case, or inspect a type parameter. A code family of the same
 name takes precedence.
 
+In `static for name mode in [fast 1, exact 2]`, spaces separate
+names and cells. Commas separate rows. This binds the same rows as
+`static for (name, mode) in [(fast, 1), (exact, 2)]`.
+A grouped header also works with `static expand` and named tables.
+An indexed cell or a quoted string still occupies one position.
+
 In a `static for` or `static expand` row, a bare `_` occupies one
 position without binding a name. It may repeat. Named columns must
 be distinct. These rules apply in declarations, derived code tables
@@ -1317,7 +1323,7 @@ fragment-local = "{", IDENT, "}" ;
 template-head = IDENT, "(", [ family-names ], ")" ;
 family-parameter = IDENT | "{", IDENT, "}" ;
 family-names = family-parameter, { ",", family-parameter } ;
-family-parameters = family-parameter | "(", family-names, ")" ;
+family-parameters = family-parameter, { family-parameter } | "(", family-names, ")" ;
 family-instance = "instantiate", IDENT, template-arguments ;
 fragment-call = "expand", ( IDENT | family-name ), template-arguments ;
 template-arguments = "(", [ template-argument, { ",", template-argument } ], ")" ;
@@ -1329,7 +1335,8 @@ family-rows = "[", [ family-lines ], "]"
             | "[", NEWLINE, [ family-lines, [ "," ], NEWLINE ], "]" ;
 family-body-rows = "[", [ NEWLINE ], [ family-lines, [ NEWLINE ] ], "]"
                  | "[", NEWLINE, family-lines, ",", NEWLINE, "]" ;
-family-lines = family-row, { ",", family-row } ;
+family-lines = static-family-row, { ",", static-family-row } ;
+static-family-row = family-constant, { family-constant } | "(", family-constant, { ",", family-constant }, ")" ;
 family-row = family-constant | "(", family-constant, { ",", family-constant }, ")" ;
 (* In template bodies the pieces of an interpolated name are adjacent.
    Each braced parameter supplies its spelling before name resolution. *)

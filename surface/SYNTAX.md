@@ -432,10 +432,11 @@ borrows a differently typed payload in each arm.
 
 ```vive
 match body
-  static for (choice, field) in [(Mark, tick), (Sweep, last)]
+  static for choice field in [Mark tick, Sweep last]
     choice(item) => return item.field
 ```
 
+Each row supplies a case and a field. Commas separate the rows.
 Write exceptional cases alongside the loop. The checker names missing
 alternatives and rejects duplicates.
 

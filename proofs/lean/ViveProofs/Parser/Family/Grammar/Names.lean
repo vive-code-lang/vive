@@ -57,6 +57,18 @@ theorem optional_names (valid : Schema g) (plain : PlainNames s) (h : Declared.F
     obtain ⟨_,u,items,mark,rfl⟩ := h
     exact (formals valid plain items).present.seq (Syntax.literal mark)
 
+private theorem grouped (valid : Schema g) (plain : PlainNames s)
+    (h : Series (Binder false) (MoreNames false selecting) s xs t) :
+    ∃ u, Syntax g parameter s u ∧ Syntax g (many parameter) u t := by
+  induction h with
+  | last one end_ =>
+    rw [←end_.same]
+    exact ⟨_,first valid plain one,.none⟩
+  | next one more _ ih =>
+    cases more.same
+    obtain ⟨_,name_,rest⟩ := ih (plain.span one.span.1)
+    exact ⟨_,first valid plain one,name_.more rest⟩
+
 theorem binder (valid : Schema g) (plain : PlainNames s) (mark : Probe true "(" s tuple u)
     (ns : Parameters tuple u xs t false selecting) :
     Syntax g (ref "family-parameters") s t := by
@@ -71,11 +83,8 @@ theorem binder (valid : Schema g) (plain : PlainNames s) (mark : Probe true "(" 
   next =>
     obtain ⟨rfl,rfl⟩ := mark
     obtain ⟨_,v,params,rfl⟩ := ns
-    cases params with
-    | last one end_ =>
-      rw [←end_.2]
-      exact (first valid plain one).grant (valid.forms _ parameter (by simp [named]))
-    | next _ more _ => cases more.1
+    obtain ⟨_,one,rest⟩ := grouped valid plain params
+    exact (one.seq rest).grant (valid.forms _ (adjacentItems parameter) (by simp [named]))
 
 end Form
 

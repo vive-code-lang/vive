@@ -33,9 +33,9 @@ def afterBinder (rest : List Token) :=
   let tail := rest.drop 2
   if rest[1]?.any (fun (t : Token) => t.text == "(") then
     (tail.dropWhile (·.text != ")")).drop 1
-  else tail
+  else tail.dropWhile (·.text != "in")
 
-/-- The declaration source follows a scalar binder or the closing tuple
+/-- The declaration source follows the plain binders or the closing tuple
     delimiter. Only a bracketed source can continue over physical rows. -/
 def literalHeader (head : Token) (rest : List Token) :=
   loopHead head rest[0]? &&
@@ -45,7 +45,7 @@ def literalHeader (head : Token) (rest : List Token) :=
 def afterBinderAt (ts : Array Token) (i : Nat) :=
   if ts[i+2]?.any (fun (t : Token) => t.text == "(") then
     through ts.size (fun j => ts[j]!.text != ")") (i+3) + 1
-  else i+3
+  else through ts.size (fun j => ts[j]!.text != "in") (i+3)
 
 def literal (ts : Array Token) (i : Nat) :=
   loopHead ts[i]! ts[i+1]? &&
@@ -166,8 +166,7 @@ def writtenArguments (opening next : Token) :=
 def walk (ts : Array Token) (i copied : Nat) (out : Array Token) : Array Token :=
   if i+1 < ts.size then
     if literal ts i then
-      let j := through (ts.size-1) (beforeClose ts) i
-      walk ts (j+1) copied out
+      walk ts (Template.bracketEnd ts i 0) copied out
     else
       let j := through (ts.size-1) (sameLine ts i) (i+1)
       match inspect ts i j with
@@ -176,7 +175,7 @@ def walk (ts : Array Token) (i copied : Nat) (out : Array Token) : Array Token :
   else if copied == 0 then ts else out ++ ts.extract copied ts.size
 termination_by ts.size-i
 decreasing_by
-  · have := forward (ts.size-1) (beforeClose ts) i; omega
+  · have := Template.bracket_bounds ts i 0 (by omega); omega
   all_goals have := forward (ts.size-1) (sameLine ts i) (i+1); omega
 
 end Calls

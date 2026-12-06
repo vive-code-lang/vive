@@ -18,8 +18,11 @@ def contents := ref "family-lines" ⋅ optional (literal ",")
 def interior := ref "family-lines" ⋅ optional (literal ",") ⋅ gap
 def multiline := literal "[" ⋅ gap ⋅ optional interior ⋅ literal "]"
 
+abbrev staticItem := ref "static-family-row"
+
 def staticShapes : Rules := [
-  ("family-lines",sequence item),
+  ("static-family-row",adjacentItems cell), ("static-family-row",paren (sequence cell)),
+  ("family-lines",sequence staticItem),
   ("family-rows",bracket), ("family-rows",multiline), ("static-header",staticHead)]
 
 structure StaticSchema (g : Rules) : Prop extends Schema g where
@@ -30,29 +33,39 @@ def staticSchema (g : Rules) : Except String (PLift (StaticSchema g)) := do
   let extra ← Grammar.supply g staticShapes
   return ⟨forms.down,extra.down⟩
 
-private theorem singleton (h : Cells false s xs t) (one : xs.length = 1) : ∃ w, Value s w t := by
+private theorem tailCells (valid : Schema g) (raw : Input s)
+    (h : RowCells Value false flag s xs t) (unmarked : flag = false) : Syntax g (many cell) s t := by
+  induction h with
+  | nil => exact .none
+  | cons mark v _ ih =>
+    rw [unmarked] at mark
+    cases mark
+    exact (value valid raw v).more (ih (raw.span v.span.1) rfl)
+
+private theorem bareCells (valid : Schema g) (raw : Input s)
+    (h : RowCells Value false false s xs t) (nonempty : xs ≠ []) : Syntax g (adjacentItems cell) s t := by
   cases h with
-  | nil => cases one
-  | @cons _ _ _ _ _ xs _ mark val rest =>
-    have empty : xs = [] := List.eq_nil_of_length_eq_zero (Nat.succ.inj one)
-    subst xs; cases rest; cases mark
-    exact ⟨_,val⟩
+  | nil => contradiction
+  | cons mark v rest =>
+    cases mark
+    exact (value valid raw v).seq (tailCells valid (raw.span v.span.1) rest rfl)
 
 theorem tableRow (valid : StaticSchema g) (raw : Input s) (h : Row tuple n s xs t)
-    (nonempty : 0 < n) (single : tuple = false → n = 1) : Syntax g item s t := by
+    (nonempty : 0 < n) : Syntax g staticItem s t := by
   obtain ⟨size,_,_,a,cells,b⟩ := h
   cases tuple with
   | false =>
     cases a; cases b
-    obtain ⟨_,v⟩ := singleton cells (size.trans (single rfl))
-    exact (value valid.toSchema raw v).grant (valid.forms _ _ (by simp [named]))
+    have length : 0 < xs.toList.length := by simpa [size]
+    have bare := bareCells valid.toSchema raw cells (List.length_pos_iff.mp length)
+    exact bare.grant (valid.rules _ _ (by simp [staticShapes]))
   | true =>
     obtain ⟨left,rfl⟩ := a
     obtain ⟨right,rfl⟩ := b
     have length : 0 < xs.toList.length := by simpa [size]
     have core := filled valid.toSchema raw.advance cells (List.length_pos_iff.mp length)
     exact ((Syntax.literal left).seq (core.seq (Syntax.literal right))).grant
-      (valid.forms _ (paren (sequence cell)) (by simp [named]))
+      (valid.rules _ (paren (sequence cell)) (by simp [staticShapes]))
 
 end Form
 

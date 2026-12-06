@@ -396,6 +396,20 @@ eight. Both loops expand in declaration order. A literal list such as
 `[Red, Blue]` selects a subset. Use braces to insert part of a name,
 as in `Color::Dark{name}`.
 
+To bind several names, give each row one cell per name. A comma
+separates rows, and the opening bracket can end the first line.
+
+```text
+static for name bias in [plain 0, raised 2]
+  fn {name}_level(x:word) -> value:word = x + bias
+```
+
+Here the two workers are `plain_level` and `raised_level`. Use the
+same grouped names inside a procedure with `static for` or `static
+expand`, or when selecting rows from a named family. Write a single
+`_` for each ignored cell. For parenthesized binders, write the rows
+as tuples, e.g. `static for (name, bias) in [(plain, 0), (raised, 2)]`.
+
 A top-level loop can read a family declared earlier in the file, an
 imported `codes` or `static codes` declaration, or a compiled
 package header. It can bind the name or [the name and columns](#attach-attributes-to-named-codes).

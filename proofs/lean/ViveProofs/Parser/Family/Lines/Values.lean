@@ -87,14 +87,14 @@ private theorem actual (v : Argument s w t) (h : Stream s) : Single w :=
 private theorem entries {P : Reading String}
     (clean : ∀ {s x t}, P s x t → Stream s → Single x)
     (step : ∀ {s x t}, P s x t → Span s t ∧ s.pos < t.pos)
-    (values : Entries P flag s xs t) (h : Stream s) : Written xs := by
+    (values : RowCells P comma flag s xs t) (h : Stream s) : Written xs := by
   induction values with
   | nil => simp [Written]
   | cons req v _ ih =>
     have here := h.span req.span
     exact List.forall_mem_cons.mpr ⟨clean v here,ih (here.span (step v).1)⟩
 
-theorem cells (values : Cells flag s xs t) (h : Stream s) : Written xs :=
+theorem cells (values : RowCells Value comma flag s xs t) (h : Stream s) : Written xs :=
   entries value Value.span values h
 
 theorem arguments (doc : Declared.Document (Declared.Application origin fs mode) path row n u) : Environment u.bindings := by

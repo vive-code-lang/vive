@@ -3,27 +3,29 @@ import ViveProofs.Parser.Family.Parameters
 import ViveProofs.Parser.Family.Value
 
 /-! Reading the values of a row consumes precisely one cell per parameter
-    with a comma before each cell after the first. -/
+    with commas inside a parenthesized row or bare cells in a grouped row. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface
 
-inductive Entries (item : Reading α) : Bool → Reading (List α)
-  | nil : Entries item flag s [] s
-  | cons (mark : Required flag "," s u) (cell : item u x v) (rest : Entries item true v xs t) :
-      Entries item flag s (x :: xs) t
+inductive RowCells (item : Reading α) (comma : Bool) : Bool → Reading (List α)
+  | nil : RowCells item comma flag s [] s
+  | cons (mark : Required flag "," s u) (cell : item u x v) (rest : RowCells item comma comma v xs t) :
+      RowCells item comma flag s (x :: xs) t
+
+abbrev Entries (item : Reading α) := RowCells item true
 
 section
 variable {reader : Parse α} {item : Reading α}
 
 private theorem cell_step (reading : ∀ {s w t}, Reads reader s w t ↔ item s w t) {acc : Array α} :
-    Reads (Frame.Family.cells reader (n+1) acc) s out t ↔
-      ∃ u x v, Required (!acc.isEmpty) "," s u ∧ item u x v ∧ Reads (Frame.Family.cells reader n (acc.push x)) v out t := by
+    Reads (Frame.Family.cells reader (n+1) acc comma) s out t ↔
+      ∃ u x v, Required (comma && !acc.isEmpty) "," s u ∧ item u x v ∧ Reads (Frame.Family.cells reader n (acc.push x) comma) v out t := by
   rw [Frame.Family.cells]
-  cases e : acc.isEmpty <;> simp [e,Required,reading,and_assoc,exists_and_left]
+  cases comma <;> cases e : acc.isEmpty <;> simp [e,Required,reading,and_assoc,exists_and_left]
 
 private theorem accumulated (reading : ∀ {s w t}, Reads reader s w t ↔ item s w t) {acc : Array α} :
-    Reads (Frame.Family.cells reader n acc) s out t ↔
-      ∃ xs, Entries item (!acc.isEmpty) s xs t ∧ xs.length = n ∧ out.toList = acc.toList ++ xs := by
+    Reads (Frame.Family.cells reader n acc comma) s out t ↔
+      ∃ xs, RowCells item comma (comma && !acc.isEmpty) s xs t ∧ xs.length = n ∧ out.toList = acc.toList ++ xs := by
   induction n generalizing acc s with
   | zero =>
     rw [Frame.Family.cells,reads_pure]
@@ -46,10 +48,14 @@ private theorem accumulated (reading : ∀ {s w t}, Reads reader s w t ↔ item 
         refine ⟨_,_,_,mark,cell,ih.mpr ⟨_,?_,by simpa using len,by simpa using eq⟩⟩
         simpa [Array.isEmpty] using rest
 
-theorem entries_iff (reading : ∀ {s w t}, Reads reader s w t ↔ item s w t) :
-    Reads (Frame.Family.cells reader n #[]) s xs t ↔ Entries item false s xs.toList t ∧ xs.size = n := by
+theorem fields_iff (reading : ∀ {s w t}, Reads reader s w t ↔ item s w t) :
+    Reads (Frame.Family.cells reader n #[] comma) s xs t ↔ RowCells item comma false s xs.toList t ∧ xs.size = n := by
   rw [accumulated reading]
   simp
+
+theorem entries_iff (reading : ∀ {s w t}, Reads reader s w t ↔ item s w t) :
+    Reads (Frame.Family.cells reader n #[]) s xs t ↔ Entries item false s xs.toList t ∧ xs.size = n :=
+  fields_iff reading
 
 end
 
@@ -59,22 +65,26 @@ theorem cells_iff :
     Reads (Frame.Family.cells Frame.Family.value n #[]) s xs t ↔ Cells false s xs.toList t ∧ xs.size = n :=
   entries_iff value_iff
 
-theorem Cells.span (h : Cells flag s xs t) : Span s t := by
+theorem RowCells.span (h : RowCells Value comma flag s xs t) : Span s t := by
   induction h with
   | nil => exact .refl
   | cons mark v _ ih => exact mark.span.trans (v.span.1.trans ih)
 
-theorem Cells.moves (h : Cells flag s xs t) (nonempty : xs ≠ []) : s.pos < t.pos := by
+theorem RowCells.moves (h : RowCells Value comma flag s xs t) (nonempty : xs ≠ []) : s.pos < t.pos := by
   cases h with
   | nil => exact False.elim (nonempty rfl)
   | cons mark cell rest =>
-    exact Nat.lt_of_le_of_lt mark.span.2 (Nat.lt_of_lt_of_le cell.span.2 (Cells.span rest).2)
+    exact Nat.lt_of_le_of_lt mark.span.2 (Nat.lt_of_lt_of_le cell.span.2 (RowCells.span rest).2)
+
+theorem Cells.span (h : Cells flag s xs t) : Span s t := RowCells.span h
+
+theorem Cells.moves (h : Cells flag s xs t) (nonempty : xs ≠ []) : s.pos < t.pos := RowCells.moves h nonempty
 
 def Row (tuple : Bool) (arity : Nat) (s : Cursor) (xs : Array String) (t : Cursor) :=
-  xs.size = arity ∧ ∃ u v, Required tuple "(" s u ∧ Cells false u xs.toList v ∧ Required tuple ")" v t
+  xs.size = arity ∧ ∃ u v, Required tuple "(" s u ∧ RowCells Value tuple false u xs.toList v ∧ Required tuple ")" v t
 
 theorem row_iff : Reads (Frame.Family.row tuple n) s xs t ↔ Row tuple n s xs t := by
-  simp only [Frame.Family.row,require_then,reads_bind,reads_pure,cells_iff,Row]
+  simp only [Frame.Family.row,require_then,reads_bind,reads_pure,fields_iff value_iff,Row]
   constructor
   · rintro ⟨u,left,_,v,⟨cells,len⟩,_,right,rfl,rfl⟩
     exact ⟨len,u,v,left,cells,right⟩

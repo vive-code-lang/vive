@@ -84,7 +84,7 @@ theorem fieldRow_at (fs : List (String × String)) (indexed : Bool) (i : Nat) :
 def ByName (scope : Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor)
     (rows : Array (Array String)) (t : Cursor) :=
   let name := (token s).text
-  name ≠ "[" ∧ Named s name ∧ advance s = t ∧ Contents scope name tuple arity rows
+  name ≠ "[" ∧ Named s name ∧ advance s = t ∧ Contents scope name (tuple || arity > 1) arity rows
 
 def Table (scope : Option Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor)
     (rows : Array (Array String)) (t : Cursor) :=
@@ -99,18 +99,16 @@ theorem table_iff : Reads (Frame.Family.table scope tuple n) s rows t ↔ Table 
     · simp [ByName,bracket,literal_iff,and_assoc,exists_and_left]
     · simp only [reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
       simp [bracket,ByName,Literal,and_assoc,exists_and_left,←contents_iff]
-      cases env.rows (token s).text tuple n <;> simp [eq_comm,and_comm]
+      cases env.rows (token s).text (tuple || n > 1) n <;> simp [eq_comm,and_comm]
 
 theorem Table.span (h : Table scope tuple n s rows t) (positive : 0 < n) : Span s t ∧ s.pos < t.pos := by
   rcases h with lit | ⟨_,_,_,_,rfl,_⟩
   · exact lit.span positive
   · exact ⟨.advance,Nat.lt_succ_self _⟩
 
-theorem Table.width (h : Table scope tuple n s rows t) (single : tuple = false → n = 1)
+private theorem Contents.width (h : Contents scope name tuple n rows) (single : tuple = false → n = 1)
     (present : xs ∈ rows.toList) : xs.size = n := by
-  rcases h with lit | ⟨_,_,_,_,_,⟨_,_,shape⟩ | ⟨_,fs,_,arity,rfl⟩⟩
-  · obtain ⟨_,_,row⟩ := lit.row present
-    exact row.1
+  rcases h with ⟨_,_,shape⟩ | ⟨_,fs,_,arity,rfl⟩
   · cases tuple
     · simp only [Bool.false_eq_true,↓reduceIte] at shape
       subst rows
@@ -125,5 +123,15 @@ theorem Table.width (h : Table scope tuple n s rows t) (single : tuple = false �
     cases tuple
     · exact (single rfl).symm
     · exact (arity rfl).symm
+
+theorem Table.width (h : Table scope tuple n s rows t) (positive : 0 < n)
+    (present : xs ∈ rows.toList) : xs.size = n := by
+  rcases h with lit | ⟨_,_,_,_,_,contents⟩
+  · obtain ⟨_,_,row⟩ := lit.row present
+    exact row.1
+  · refine contents.width ?_ present
+    intro single
+    simp at single
+    omega
 
 end ViveProofs.Parser.Family

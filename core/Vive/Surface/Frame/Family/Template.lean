@@ -8,6 +8,31 @@ import Vive.Identifier
 namespace Vive.Surface.Frame
 namespace Template
 
+/-- End of a bracketed static selector. An indexed cell can itself
+    contain brackets. A missing close leaves the diagnostic to the parser. -/
+def bracketEnd (ts : Array Token) (i depth : Nat) : Nat :=
+  if h : i+1 < ts.size then
+    let word := ts[i].text
+    if word == "]" && depth <= 1 then i+1 else
+    let next := if word == "[" then depth+1 else if word == "]" then depth-1 else depth
+    bracketEnd ts (i+1) next
+  else ts.size
+termination_by ts.size-i
+
+theorem bracket_bounds (ts : Array Token) (i depth : Nat) (live : i < ts.size) :
+    i < bracketEnd ts i depth ∧ bracketEnd ts i depth ≤ ts.size := by
+  rw [bracketEnd]
+  split
+  · dsimp only
+    split
+    · omega
+    · let word := ts[i].text
+      let next := if word == "[" then depth+1 else if word == "]" then depth-1 else depth
+      have h := bracket_bounds ts (i+1) next (by omega)
+      exact ⟨Nat.lt_trans (by omega) h.1,h.2⟩
+  · omega
+termination_by ts.size-i
+
 def nameChar (c : Char) := c.isAlphanum || c == '_'
 
 def adjacent (ts : Array Token) (i : Nat) :=
