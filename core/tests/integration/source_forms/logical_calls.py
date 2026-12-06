@@ -570,6 +570,7 @@ fn caller(start:word) -> sum left right:word
   if i < 2
     let cells:Cell[2] = ..0
     let i:word = 9
+    place current = pending, current(low high)
     low = 7
   for lane in ..2
     place ..cells[lane]
