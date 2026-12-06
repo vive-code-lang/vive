@@ -14,6 +14,7 @@ def Same (a b : Std.HashSet String) := ∀ n, a.contains n = b.contains n
 structure Reordered (l r : Placement) : Prop where
   workers : r.workers = l.workers
   convention : r.convention = l.convention
+  retained : r.retained = l.retained
   editors : r.editors = l.editors
   dependencies : r.dependencies = l.dependencies
   closed : r.closed = l.closed
@@ -38,7 +39,7 @@ theorem reorder (h : Layout.Derived l p es trust summaries objects archive close
     simp only [remask,valid,Std.HashSet.contains_ofList,List.contains_iff_mem,order n,←Std.HashSet.mem_iff_contains]
     rw [h.selected,h.boundary]
     simp [Layout.Requested]
-  refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,keys,rfl,rfl,rfl,fun n => ?_,fun n => ?_,rfl,rfl,rfl,rfl⟩
+  refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,keys,rfl,rfl,rfl,fun n => ?_,fun n => ?_,rfl,rfl,rfl,rfl⟩
   · change ((copySet l (remask l s).boundaries).get).contains n = l.localCopies.get.contains n
     rw [h.localCopies]
     exact ((Std.HashSet.Equiv.of_forall_contains_eq keys).filter _).contains_eq
@@ -76,7 +77,10 @@ theorem worker : buildWorker r o = buildWorker l o := by
   have links : r.sourceLinks = l.sourceLinks := by
     unfold Placement.sourceLinks
     rw [h.convention,h.facts]
-  rw [h.part,(h.importSet _ n).2,h.frames,h.workers,h.convention,links,h.reads]
+  have uses : r.frameUses = l.frameUses := by
+    unfold Placement.frameUses Placement.frameTarget? Placement.frameCaller?
+    rw [h.facts,h.workers,h.retained,h.editors]
+  rw [uses,h.part,(h.importSet _ n).2,h.frames,h.workers,h.convention,links,h.reads]
 
 theorem wrapper : buildWrapper r o = buildWrapper l o := by
   have inline : r.inlineBodies = l.inlineBodies := by

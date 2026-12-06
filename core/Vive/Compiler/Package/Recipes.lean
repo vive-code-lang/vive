@@ -218,21 +218,26 @@ def Placement.sourceLinks (layout : Placement) (separate : Std.HashSet String)
     else none
   (entry,contacts.filter separate.contains)
 
+def Placement.frameTarget? (layout : Placement) (name : String) : Option (String × LinkedWorker) := do
+  let decl := (layout.facts.read name).body.decl
+  let some (.linked link) := decl.nativeLeaf | none
+  guard (Native.BoundWorker.eligible link.toLinkedWorker decl.args.length)
+  return (name,link.toLinkedWorker)
+
+def Placement.frameCaller? (layout : Placement) (targets : Std.HashMap String LinkedWorker)
+    (body : Body) : Option Native.BoundWorker.Caller := do
+  let name := body.decl.name
+  guard (body.decl.nativeLeaf.isNone || targets.contains name)
+  return {proc := layout.workers.byName[name]!, values := .ofList (layout.retained.getD name []),
+          edit? := layout.editors[name]?}
+
 /-- Propose a layout only for a repeated call that reaches a wide source
     boundary in this recipe. Only opened definitions can forward a call. -/
-private def Placement.frameUses (layout : Placement) (bodies : List Body) (direct : List String) :=
-  let targets := direct.filterMap fun name => do
-    let decl := (layout.facts.read name).body.decl
-    let some (.linked link) := decl.nativeLeaf | none
-    guard (Native.BoundWorker.eligible link.toLinkedWorker decl.args.length)
-    return (name,link.toLinkedWorker)
+def Placement.frameUses (layout : Placement) (bodies : List Body) (direct : List String) :=
+  let targets := direct.filterMap layout.frameTarget?
   if targets.isEmpty then [] else
   let lookup := Std.HashMap.ofList targets
-  let callers := bodies.filterMap fun body => do
-    let name := body.decl.name
-    guard (body.decl.nativeLeaf.isNone || lookup.contains name)
-    return {proc := layout.workers.byName[name]!, values := .ofList (layout.retained.getD name []),
-            edit? := layout.editors[name]? : Native.BoundWorker.Caller}
+  let callers := bodies.filterMap (layout.frameCaller? lookup)
   (Native.BoundWorker.sites callers (lookup[·]?)).map fun site =>
     (site.route.worker.symbol,site.route.fields.positions)
 

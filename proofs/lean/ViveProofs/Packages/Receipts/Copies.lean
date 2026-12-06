@@ -43,9 +43,10 @@ theorem Optimization.explicit (left : Layout.Derived l p es trusted sums obj pub
         o.external r.workers.byName[root]!.decl.origin r.workers.byName[n]!)
     (entry : o.separate.contains root →
       (l.facts.read root).body.decl.nativeLeaf = (r.facts.read root).body.decl.nativeLeaf)
+    (frames : o.optimize → FrameInputs l r o root u)
     (calls : o.inlineCalls → ∀ n ∈ u.bodies, substituted l o root n = substituted r o root n) : Optimization l r o root u := by
   by_cases on : o.optimize
-  · refine ⟨?_,fun _ => old.trans new.symm,fun n hit => ?_,?_,calls⟩
+  · refine ⟨?_,frames,fun _ => old.trans new.symm,fun n hit => ?_,?_,calls⟩
     · have hosts {x : Placement} (h : x.localImports root) : x.convention.hostOnly :=
         (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp h).2).1
       intro _

@@ -24,6 +24,44 @@ structure Tables (l r : Placement) (o : RecipeOptions) (u : UnitReads) : Prop wh
 theorem Tables.plain (off : o.optimize = false) : Tables l r o u := by
   constructor <;> simp [RecipeOptions.inlineCalls,off]
 
+private theorem filterMap_eq {xs : List α} {f g : α → Option β} (agree : ∀ a ∈ xs, f a = g a) :
+    xs.filterMap f = xs.filterMap g := by
+  simpa only [List.filterMap_map] using congrArg (List.filterMap id) (List.map_congr_left agree)
+
+private theorem frameReads (cert : WorkerRecipe.Certificate l o root v u order)
+    (inputs : Inputs l r u) (op : Optimization l r o root u) :
+    let direct := (if o.optimize then l.sourceLinks o.separate root u.boundaries else (none,[])).2
+    l.frameUses v.bodies direct = r.frameUses v.bodies direct := by
+  by_cases on : o.optimize
+  · simp only [on,↓reduceIte]
+    let direct := (l.sourceLinks o.separate root u.boundaries).2
+    have read : direct ⊆ u.boundaries := by
+      unfold direct Placement.sourceLinks
+      split
+      · simp
+      · exact fun _ h => (List.mem_filter.mp h).1
+    have targets : direct.filterMap l.frameTarget? = direct.filterMap r.frameTarget? := by
+      apply filterMap_eq
+      intro n hit
+      unfold Placement.frameTarget?
+      rw [(Prod.mk.inj (inputs.contacts n (read hit))).1]
+    change l.frameUses v.bodies direct = r.frameUses v.bodies direct
+    unfold Placement.frameUses
+    rw [←targets]
+    dsimp only
+    split
+    · rfl
+    · rename_i h
+      let lookup := Std.HashMap.ofList (direct.filterMap l.frameTarget?)
+      have callers : v.bodies.filterMap (l.frameCaller? lookup) = v.bodies.filterMap (r.frameCaller? lookup) := by
+        apply filterMap_eq
+        intro b hit
+        rw [cert.bodies,List.map_map] at hit
+        obtain ⟨n,here,rfl⟩ := List.mem_map.mp hit
+        exact op.frames on (Bool.eq_false_iff.mpr h) n ((cert.closure.exact n).mp here)
+      rw [callers]
+  · simp [on,Placement.frameUses]
+
 theorem Tables.reads (same : Tables l r o u) (inputs : Inputs l r u)
     (used : contacts ⊆ u.boundaries) (own : ∀ n ∈ member, n ∈ u.bodies) :
     l.literalReads o contacts member = r.literalReads o contacts member := by
@@ -32,9 +70,7 @@ theorem Tables.reads (same : Tables l r o u) (inputs : Inputs l r u)
   by_cases on : o.inlineCalls && l.convention.hostOnly
   · have all : contacts.filterMap (fun n => (l.facts.read n).literal?.map (n,·)) =
         contacts.filterMap (fun n => (r.facts.read n).literal?.map (n,·)) := by
-      have agree := List.map_congr_left (l := contacts) (fun n hit =>
-        congrArg (Option.map (n,·)) (same.shapes on n (used hit)))
-      simpa only [List.filterMap_map] using congrArg (List.filterMap id) agree
+      exact filterMap_eq fun n hit => congrArg (Option.map (n,·)) (same.shapes on n (used hit))
     simp only [on,all]
     cases member with
     | none => rfl
@@ -90,10 +126,15 @@ theorem worker (original : buildWorker l o root = .ok (v,u)) (context : Context 
     split
     · rw [op.links (by assumption)]
     · rfl
+  have bodies : rows.value.bodies.toList = v.bodies :=
+    congrArg (fun row => row.1.bodies) (Except.ok.inj assigned)
+  have frames := frameReads cert inputs op
+  dsimp only at frames
+  rw [←used,←bodies,links] at frames
   rw [←original]
   unfold buildWorker workerFrom
   dsimp only
-  simp only [hit,next,prices,links,lookup,context.includes,context.records,rowsEq,bind,Except.bind,policy.frames,policy.fresh,policy.flags,policy.runtime,decl]
+  simp only [hit,next,prices,links,frames,lookup,context.includes,context.records,rowsEq,bind,Except.bind,policy.frames,policy.fresh,policy.flags,policy.runtime,decl]
 
 /-- In an unoptimized link, the returned unit receipt supplies the
     only worker names at which a declaration or boundary must agree. -/
