@@ -72,7 +72,7 @@ theorem named_source (word : ts[i]!.text = "static")
   rw [statement,if_neg (by simp [word])] at first
   obtain ⟨h,target,valid,_⟩ := first.lead
   have same : h = i := by simpa [Callee,permission,word] using target
-  simp [Target,same,word,reserved] at valid
+  simp [Target,same,word,reservedHead,reserved] at valid
 
 theorem named_family (word : ts[i]!.text = "static") (one : ts[i+2]?.map Token.text ≠ some "(")
     (name : ts[i+4]?.map Token.text ≠ some "[") (row : Run (ts.size-1) (sameLine ts i) (i+1) j) :

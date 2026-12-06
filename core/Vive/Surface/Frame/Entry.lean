@@ -25,9 +25,12 @@ def logicalHeader (file : Option String) (modifier : List String) : Parse Logica
   liftM <| Logical.parseTokens path file (tokens.push ((← Surface.peek).toSite.token "<eof>"))
 
 def logicalBody (path : String) (h : Logical.Header) : Parse (Array Token) := do
-  if h.expression.isEmpty then return ← bracedBody h.declaration.procedure.get!.name
-  Surface.expect ";"
-  liftM <| h.expressionBody path
+  if h.expression.isEmpty then
+    let tokens ← bracedBody h.declaration.procedure.get!.name
+    liftM <| Logical.Updates.expand path tokens
+  else
+    Surface.expect ";"
+    liftM <| h.expressionBody path
 
 def logicalEntry (file : Option String) (modifier : List String) : Parse Entry := do
   let path := (← get).path

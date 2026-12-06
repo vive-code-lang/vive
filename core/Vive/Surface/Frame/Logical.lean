@@ -3,6 +3,7 @@ import Vive.Surface.Frame.Logical.Header
 import Vive.Surface.Frame.Logical.CodeScope
 import Vive.Surface.Frame.Logical.Static
 import Vive.Surface.Frame.Logical.Layout.Line
+import Vive.Surface.Frame.Logical.Updates
 import Vive.Surface.Frame.Family
 import Vive.Surface.Frame.Codes
 
@@ -131,7 +132,7 @@ def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (
   let (groups,scopedBody) ← CodeScope.read path tokens tables.codes names
   let expanded ← expandStatic tables path (placeCalls scopedBody)
   let qualified ← CodeScope.resolve path groups expanded
-  Layout.read path (markedInputs qualified) tables.codes
+  Updates.expand path (← Layout.read path (markedInputs qualified) tables.codes)
 
 def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope := {}) : Except String (Array Token) := do
   let s := h.expression[0]!.toSite

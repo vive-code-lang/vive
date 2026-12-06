@@ -77,7 +77,7 @@ theorem symbol_iff : symbol ts i ↔ Symbol ts i := by simp [symbol,Symbol,Templ
 
 def Target (ts : Array Token) (i limit head : Nat) :=
   head < limit ∧ Symbol ts head ∧
-    (head ≠ i ∨ ts[i]!.text ∉ reserved)
+    (head ≠ i ∨ reservedHead ts i limit = false)
 
 def Initial (word : String) := suffix word = false ∧ word ∉ ["in","then"]
 

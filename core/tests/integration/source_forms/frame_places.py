@@ -397,7 +397,11 @@ def main():
         run_cases(frame, 'observed', work, [(0, 0), (4, 6), (2**64 - 1, 2**64 - 1)])
         run_cases(caller, 'client', work)
         live = SOURCE.with_name('live_fields.vive')
-        for name, cases in [('measure', [(3, 16), (12, 12)]), ('scaled', [(0, 0), (3, 7)])]:
+        for name, cases in [
+            ('measure', [(3, 16), (12, 12)]),
+            ('scaled', [(0, 0), (3, 7)]),
+            ('overwrite', [(0, 6), (7, 11)]),
+        ]:
             run_cases(live, name, work, cases)
             report = subprocess.check_output([BIN/'vive', 'coverage', live, name])
             proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']

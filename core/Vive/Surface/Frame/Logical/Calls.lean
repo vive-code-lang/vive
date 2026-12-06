@@ -91,10 +91,27 @@ def atom (ts : Array Token) (i : Nat) :=
 
 def suffix (word : String) := ["?","else","->","either","or"].contains word
 
+/-- Preserve the written argument list after a `set` receiver. Outside
+    subscripts, a separate operand starts the ordinary Core instruction. -/
+def recordUpdate (ts : Array Token) (start limit : Nat) : Bool := Id.run do
+  unless ts[start]!.text == "set" && start+1 < limit && symbol ts (start+1) do return false
+  let mut depth := 0
+  for j in [start+2:limit] do
+    let t := ts[j]!.text
+    if depth == 0 then
+      if t == "(" then return true
+      if t == ";" || (t != "." && t != "[" && ts[j-1]!.text != "." && !adjacent ts j) then return false
+    if t == "[" then depth := depth+1
+    else if t == "]" then depth := depth-1
+  return false
+
+def reservedHead (ts : Array Token) (start limit : Nat) :=
+  reserved.contains ts[start]!.text || recordUpdate ts start limit
+
 def first? (ts : Array Token) (start limit : Nat) : Option Nat := do
   let head := callee ts start limit
   guard (head < limit && symbol ts head)
-  guard (head != start || !reserved.contains ts[start]!.text)
+  guard (head != start || !reservedHead ts start limit)
   let i := through limit (selector ts) (head+1)
   guard (i < limit)
   let word := ts[i]!.text

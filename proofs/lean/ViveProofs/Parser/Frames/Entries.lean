@@ -30,7 +30,9 @@ theorem header_iff : Reads (Frame.logicalHeader file marks) s h u ↔ Header fil
 theorem Header.span (h : Header file marks s x t) : Span s t := by obtain ⟨_,src,_⟩ := h; exact src.span
 
 def Tail (path : String) (h : Frame.Logical.Header) (s : Cursor) (body : Array Token) (t : Cursor) :=
-  if h.expression.isEmpty then Body s body t else
+  if h.expression.isEmpty then
+    ∃ tokens, Body s tokens t ∧ Frame.Logical.Updates.expand path tokens = .ok body
+  else
     (token s).text = ";" ∧ Layout.Prepared path {} h.codeNames (Layout.inlineBody h).toArray body ∧ advance s = t
 
 theorem tail_iff : Reads (Frame.logicalBody path h) s body t ↔ Tail path h s body t := by
@@ -40,7 +42,7 @@ theorem tail_iff : Reads (Frame.logicalBody path h) s body t ↔ Tail path h s b
 theorem Tail.span (h : Tail path hdr s body t) : Span s t := by
   unfold Tail at h
   split at h
-  · exact h.span
+  · obtain ⟨_,h,_⟩ := h; exact h.span
   · rw [←h.2.2]; exact .advance
 
 inductive Logical (file : Option String) (marks : List String) (s : Cursor) : Entry → Cursor → Prop

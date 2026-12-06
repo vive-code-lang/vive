@@ -645,6 +645,15 @@ owners in reverse order. Named moves take effect at the final pack. [Worked exam
 
 An optional `as` pattern binds the fields in declaration order. In `with edit tree as ..`, the block uses the declared field names. A name before or after `..` binds that position explicitly. For example, `as resident ..` gives the first field the local name `resident` and uses the declared names for the rest. The same pattern applies to `with move`.
 
+`set row(total: count, step)` assigns the selected members of a writable
+record place. Each item names a distinct field and optionally supplies an
+expression after `:`. A bare field uses the corresponding name from the
+caller's scope. The receiver can include member selections and subscripts.
+Evaluate its indices once in source order before the first right side. Then
+evaluate each value and publish it using the ordinary typed assignment for
+that field. A later value can read an earlier write. On refusal, the caller
+sees all writes that reached publication.
+
 A path such as `with edit frame.body as Data(items)?` opens each enclosing
 record in turn. At a variant, the pattern selects an arm and names its
 payloads in declaration order. Separate names with commas, use `..` to

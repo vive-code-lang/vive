@@ -30,3 +30,25 @@ fn scaled(val n) -> result
     double()?
     counter += word(n)
   return n
+
+private fn next_row(edit at) -> total
+  at = 1
+  return 3
+
+private fn nonzero(input) -> step
+  guard input
+  return input
+
+private fn write_row(edit rows:array<Counter<word>,2>, edit at, input)
+  set rows[at](total: next_row(edit at)?, step: nonzero(input)?)
+
+fn overwrite(input) -> result
+  let rows:array<Counter<word>,2> = ..0
+  at = 0
+  if try invoke write_row(..)
+    step = rows[0].step
+  else
+    step = 2
+  let meter:Meter = ..0
+  set meter.counter(step, total: meter.counter.step + rows[0].total)
+  return meter.counter.total + at

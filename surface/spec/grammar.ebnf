@@ -260,6 +260,8 @@ frame-assignment = frame-index-store | frame-place, "=", logical-values
 logical-operation = ( CORE-NAME | family-name ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
 logical-operand = ( CORE-NAME | family-name | relative-code | INT | FLOAT | BYTE-STRING | ".." ), { frame-part } ;
 logical-update = frame-place, numeric-op, "=", logical-value ;
+member-writes = "set", frame-place, "(", member-write, { ",", member-write }, ")" ;
+member-write = CORE-NAME, [ ":", logical-value ] ;
 frame-place = ( CORE-NAME | family-name ), { ".", CORE-NAME | "[", ( ".." | logical-value, [ ",", logical-value ] ), "]" } ;
 logical-values = logical-value, { ",", logical-value } ;
 logical-result = logical-value | "..", field-literal ;
@@ -295,7 +297,7 @@ logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
                  | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value
                  | CORE-NAME, ":=", logical-values
                  | CORE-NAME, ",", CORE-NAME, { ",", CORE-NAME }, ":=", logical-results
-                 | logical-places | logical-update
+                 | logical-places | logical-update | member-writes
                  | ( logical-operation, frame-arguments | call-policy, logical-operation, policy-arguments ), [ frame-successors | "either" | "or", "retry" ]
                  | "guard", logical-values, [ frame-successors ]
                  | "if", logical-condition, ( ( "return" | "fail" ), [ logical-results ] | "break" | "continue" | "goto", CORE-NAME )
@@ -411,7 +413,7 @@ logical-statement = logical-cleanup, ";" | static-bytes, ";" | "with", "ambient"
                   | "on", "fail", ( frame-block | frame-statement )
                   | logical-places, ";" | logical-opening, frame-block
                   | "retry", frame-block | logical-iteration, frame-block
-                  | frame-assignment, ";" ;
+                  | ( frame-assignment | member-writes ), ";" ;
 
 place-arm = CORE-NAME, [ place-bindings ], "=>", frame-block ;
 indented-interface = "interface", CORE-NAME, NEWLINE, INDENT,

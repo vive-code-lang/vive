@@ -153,15 +153,18 @@ theorem Input.outcomes {codes : Frame.Family.Scope} (h : Input header path sourc
       | error msg => exact .inr ⟨msg,rfl,CodeScope.invalid r⟩
     · exact .inr err
 
+def WrittenBody (path : String) (input : Array Token) (codes : Frame.Family.Scope) (result : Array Token) :=
+  ∃ tokens, Braced path input codes.codes tokens ∧ Frame.Logical.Updates.expand path tokens = .ok result
+
 def Prepared (path : String) (codes : Frame.Family.Scope) (names : List Token) (raw result : Array Token) :=
   ∃ bound placed expanded resolved, Frame.Logical.CodeScope.read path raw codes.codes names = .ok bound ∧
     Calls.Expansion bound.2 0 (placed : Array Token).toList ∧
     Static.Expansion codes path placed expanded ∧
     Frame.Logical.CodeScope.resolve path bound.1 expanded = .ok resolved ∧
-    Braced path (markedInputs resolved) codes.codes result
+    WrittenBody path (markedInputs resolved) codes result
 
 theorem prepare_iff : prepareBody path raw codes names = .ok result ↔ Prepared path codes names raw result := by
-  simp only [prepareBody,bind_result,read_iff,Prepared,←Calls.place_iff,←Static.expand_iff]
+  simp only [prepareBody,bind_result,read_iff,Prepared,WrittenBody,←Calls.place_iff,←Static.expand_iff]
   simp
 
 private theorem locations (ts : Array Token) : Static.Traced ts.toList (placeCalls ts).toList := by
@@ -215,7 +218,7 @@ end Arguments
     physical or inline input, including copies and inserted delimiters. -/
 theorem Prepared.sites (h : Prepared path codes names raw result) :
     ∃ expanded, Static.Traced raw.toList expanded.toList ∧ expanded.back? = raw.back? ∧
-      Braced path expanded codes.codes result := by
+      WrittenBody path expanded codes result := by
   obtain ⟨body,placed,ts,words,scope,calls,sel,resolve,braced⟩ := h
   rw [←Calls.place_iff.mpr calls] at sel
   obtain ⟨origins,marker⟩ := CodeScope.sites scope

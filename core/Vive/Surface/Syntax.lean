@@ -140,6 +140,11 @@ def reserved (name : String) := keywords.contains name
 
 def validName (name : String) : Bool := Identifier.valid name && !reserved name
 
+def Parser.fieldLabel : Parse Token := do
+  let label ← take
+  unless Identifier.valid label.text do syntaxError label "expected a field name"
+  return label
+
 def identifier : Parse Token := do
   let t ← take
   unless validName t.text || (← get).hasPlace t.text do
@@ -393,8 +398,7 @@ mutual
 
   def Parser.argument (logical : Bool) : Parse Expr := do
     if logical && (← peekAt 1).text == ":" then
-      let label ← take
-      unless Identifier.valid label.text do syntaxError label "expected a field name"
+      let label ← Parser.fieldLabel
       let colon ← take
       return .binary colon (.name label) (← expression)
     unless logical && (← peek).text == ".." do return ← expression

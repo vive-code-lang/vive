@@ -826,6 +826,20 @@ examples](../core/design/ieee/README.md).
 
 ## Parameter access and writeback
 
+Use `set` to assign several fields of one record. A bare field takes its
+value from the same name in the caller. In this example, `step` comes from
+the caller and the expression for `total` reads the newly assigned step.
+
+```vive
+set meter.counter(step, total: meter.counter.step + rows[0].total)
+```
+
+An indexed destination keeps its selected row for the whole statement.
+In the [indexed update example](../core/tests/integration/source_forms/live_fields.vive),
+`set rows[at](total: next_row(edit at)?, step: nonzero(input)?)` evaluates
+`at` before calling `next_row`. Both writes target that row. If `nonzero`
+refuses, the caller can still read the new total.
+
 Pass a record once when several of its fields need to change together.
 In [this cursor example](../core/tests/integration/objects/storage.vive),
 `..` brings `pair` and `hits` into scope under their declared names.

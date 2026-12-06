@@ -35,6 +35,7 @@ run_cmd
   unless decide (Parser.Layout.Emission.Inline.Declared grammar) do
     throwError "the inline branch must contain an ordinary condition and a complete line"
   for source in ["if p then xs[i].count +%= 1", "else if p then xs[i] = f(x)?",
+      "if p then set xs[i](start: f(x)?, count)",
       "if p then y = if q then a else b", "if p then invoke write(x) else refused",
       "if p then guard x else refused", "if p then y = f(x)? or return 1",
       "if p then invoke set x ?"] do
