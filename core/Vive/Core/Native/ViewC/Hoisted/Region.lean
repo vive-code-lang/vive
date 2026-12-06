@@ -33,7 +33,7 @@ def region? (q : CheckedProc) (w : Worker) (loops : Loops.Info q) (entry : Strin
   match found : w.fetch entry with
   | some (.mark g) =>
     let head ← ((name entry).drop 1).toNat?
-    let region ← loops.regions.toList.find? (·.header == head)
+    let region ← loops.atHeader? head
     let labels := region.members.toList.map C.label
     if ok : (∀ i ∈ List.range q.code.size, name entry = C.label i → i = head) ∧ w.entry ∉ labels ∧ fence w labels entry then
       match parsed : Schedule.parse? w.vars g.guard_ with

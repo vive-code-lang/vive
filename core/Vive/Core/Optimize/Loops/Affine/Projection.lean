@@ -295,8 +295,8 @@ private def project (p : CheckedProc) (effects : EffectPlan) (region : Loops.Reg
 def Plan.validates (a : Plan p) (info : Info p) (effects : EffectPlan) : Bool := Id.run do
   let changed := effects.region p a.members
   for s in a.stages do
-    let some r := info.directOwners[s.origin]?.bind (info.regions[·]?) | return false
-    if r.header != s.origin || (!s.actions.isEmpty && Action.sites s.actions != s.body) then return false
+    let some r := info.atHeader? s.origin | return false
+    if !s.actions.isEmpty && Action.sites s.actions != s.body then return false
     unless (s.beforeColumn ++ s.body).all r.contains do return false
     let .ok step := project p effects r s.row s.column s.beforeColumn s.body s.dimensions a.constants s.actions
       | return false

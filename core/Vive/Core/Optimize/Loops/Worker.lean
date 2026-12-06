@@ -34,7 +34,7 @@ def finite (graph : Checked) (workers : List Optimizer.Procedure) (inputs : Inpu
 def offers (info : Info p) (initial : Array (Offer p stored))
     (folds : List LinearByteFold.Plan) (finite : Option FiniteFma.Row) : Array (Offer p stored) := Id.run do
   let offer := fun head implementation (cost : Cost) => do
-    let region ← info.regions.find? (·.header == head)
+    let region ← info.atHeader? head
     return (⟨head, implementation, region.members, cost, 0⟩ : Offer p stored)
   let mut out := initial
   for row in finite do

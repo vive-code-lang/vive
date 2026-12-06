@@ -78,7 +78,7 @@ def planAt? (p : Checked) (effects : EffectPlan) (read : ReadTable) (prepared : 
     | none => do
       guard derive
       let #[child] := region.children | none
-      let inner ← info.regions.find? (·.header == child)
+      let inner ← info.atHeader? child
       let derived ← Transition.find? effects proc region inner live
       pure (derived.toLoop,derived.cap)
   return ⟨loop, ← loop.source.kernel? p read prepared, cap⟩

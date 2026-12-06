@@ -188,7 +188,7 @@ def select (effects : EffectPlan) (p : CheckedProc) (info : Info p) : Array Plan
   let mut plans := #[]
   for outer in info.regions do
     let #[child] := outer.children | continue
-    let some inner := info.regions.find? (·.header == child) | continue
+    let some inner := info.atHeader? child | continue
     unless inner.children.isEmpty do continue
     if let some plan := project effects p outer inner then plans := plans.push plan
   return plans
