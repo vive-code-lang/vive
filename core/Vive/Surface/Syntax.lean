@@ -329,8 +329,9 @@ def Parser.rangeSource : Parse Expr := do
   while ← accept "." do source := .field source (← identifier)
   return source
 
-def Parser.wholeWindow (logical : Bool) : Parse Bool := do
-  return logical && (← peek).text == ".." && (← peekAt 1).text == "]"
+def Parser.windowPrefix? (logical : Bool) : Parse (Option Token) := do
+  if logical && (← peek).text == ".." then return some (← take)
+  return none
 
 mutual
   def expression (minimum : Nat := 1) : Parse Expr := do
@@ -422,9 +423,9 @@ mutual
       if next.text == "." then discard take; lhs := .field lhs (← identifier)
       else if next.text == "[" then
         discard take
-        if ← Parser.wholeWindow logical then
-          let dots ← take
-          lhs := .window lhs next.toSite (.literal dots 0) (.name dots)
+        if let some dots ← Parser.windowPrefix? logical then
+          let count ← if (← peek).text == "]" then pure (.name dots) else expression
+          lhs := .window lhs next.toSite (.literal dots 0) count
         else
           let first ← expression
           if ← accept (if logical then "," else "..") then

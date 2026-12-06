@@ -15,15 +15,19 @@ open scoped Pass.Recursion
 abbrev ExprRule := Nat → ReadRule Expr
 abbrev ReadExpr : ExprRule := fun m => Reads (expression m)
 
+def leadingDots (logical : Bool) (s : Cursor) := logical && (token s).text == ".."
+
+theorem prefix_bind (next : Option Token → Parse α) :
+    Reads (Vive.Surface.Parser.windowPrefix? logical >>= next) s x t ↔
+      (leadingDots logical s ∧ Reads (next (some (token s))) (advance s) x t) ∨
+      (leadingDots logical s = false ∧ Reads (next none) s x t) := by
+  unfold Vive.Surface.Parser.windowPrefix?
+  simp only [reads_bind,reads_ite,reads_take,reads_pure,reads_peek,and_assoc,exists_and_left,exists_eq_left']
+  simp only [show (logical && (token s).text == "..") = leadingDots logical s from rfl]
+  cases leadingDots logical s <;> simp [and_assoc,exists_and_left]
+
 def whole (logical : Bool) (s : Cursor) :=
-  logical && (token s).text == ".." && (token (advance s)).text == "]"
-
-theorem reads_whole : Reads (Vive.Surface.Parser.wholeWindow logical) s b t ↔
-    whole logical s = b ∧ s = t := by
-  simp [Vive.Surface.Parser.wholeWindow,whole,token_advance,and_assoc,exists_and_left,and_comm]
-
-theorem whole_close (h : whole logical s) : (token (advance s)).text = "]" :=
-  beq_iff_eq.mp (Bool.and_eq_true_iff.mp h).2
+  leadingDots logical s = true ∧ (token (advance s)).text = "]"
 
 /-- The data of a single selector, including the original location of
     its field name or opening bracket. -/
@@ -37,10 +41,14 @@ inductive Selector (logical : Bool) (child : ExprRule) (base : Expr) (s : Cursor
       Selector logical child base s
         (.yield (.window base (token s).toSite (.literal (token (advance s)) 0) (.name (token (advance s)))))
         (advance (advance (advance s)))
-  | index (bracket : (token s).text = "[") (explicit : whole logical (advance s) = false)
+  | counted (bracket : (token s).text = "[") (dots : leadingDots logical (advance s))
+      (written : (token (advance (advance s))).text ≠ "]")
+      (count : child 1 (advance (advance s)) n u) (close : (token u).text = "]") :
+      Selector logical child base s (.yield (.window base (token s).toSite (.literal (token (advance s)) 0) n)) (advance u)
+  | index (bracket : (token s).text = "[") (explicit : leadingDots logical (advance s) = false)
       (value : child 1 (advance s) ix u) (close : (token u).text = "]") :
       Selector logical child base s (.yield (.index base (token s).toSite ix)) (advance u)
-  | window (bracket : (token s).text = "[") (explicit : whole logical (advance s) = false)
+  | window (bracket : (token s).text = "[") (explicit : leadingDots logical (advance s) = false)
       (first : child 1 (advance s) lo u) (sep : (token u).text = if logical then "," else "..")
       (last : child 1 (advance u) hi v) (close : (token v).text = "]") :
       Selector logical child base s (.yield (.window base (token s).toSite lo hi)) (advance v)
@@ -59,6 +67,8 @@ theorem Lifts.selector {child other : ExprRule} (f : Lifts (child 1) (other 1) (
   | stop end_ => exact .known .refl (.stop end_)
   | field dot name => exact .known (Span.advance.trans .advance) (.field dot name)
   | whole bracket dots => exact .known ((Span.advance.trans .advance).trans .advance) (.whole bracket dots)
+  | counted bracket dots written count close =>
+    exact (((f count).before .advance).after .advance).lead.map fun n => .counted bracket dots written n close
   | index bracket form value close =>
     exact (((f value).after .advance).lead).map fun v => .index bracket form v close
   | window bracket form a dots b close =>
@@ -88,15 +98,16 @@ private theorem loops (logical : Bool) :
     simp only [bind_pure, forIn_eq]
     exact rfl
   · intro base s e t
-    simp only [accept_bind, reads_bind, reads_ite, reads_peek, reads_take, reads_discard, reads_identifier, reads_whole,
+    simp only [accept_bind, ↓prefix_bind, reads_bind, reads_ite, reads_peek, reads_take, reads_discard, reads_identifier,
       reads_expect, reads_pure, pure_bind, and_assoc, exists_and_left, exists_eq_left']
     simp [and_assoc, exists_and_left]
     constructor
     · rintro (⟨dot, name, rfl, rfl⟩ | ⟨noDot, rest⟩)
       · exact .field dot name
       rcases rest with ⟨bracket, whole | ⟨form, _, _, first, tail⟩⟩ | ⟨end_, rfl, rfl⟩
-      · obtain ⟨dots, _, rfl, rfl⟩ := whole
-        exact .whole bracket dots
+      · rcases whole with ⟨dots,⟨stop,rfl,rfl⟩ | ⟨written,_,_,count,close,rfl,rfl⟩⟩
+        · exact .whole bracket ⟨dots,stop⟩
+        · exact .counted bracket dots written count close
       · rcases tail with ⟨_, close, rfl, rfl⟩ | ⟨dots, _, _, last, close, rfl, rfl⟩
         · exact .index bracket form first close
         · exact .window bracket form first dots last close
@@ -106,7 +117,9 @@ private theorem loops (logical : Bool) :
       | stop stop => exact .inr ⟨stop.1, .inr ⟨stop.2, rfl, rfl⟩⟩
       | field dot name => exact .inl ⟨dot, name, rfl, rfl⟩
       | whole bracket dots =>
-        exact .inr ⟨by simp [bracket], .inl ⟨bracket, .inl ⟨dots,whole_close dots,rfl,rfl⟩⟩⟩
+        exact .inr ⟨by simp [bracket], .inl ⟨bracket, .inl ⟨dots.1,.inl ⟨dots.2,rfl,rfl⟩⟩⟩⟩
+      | counted bracket dots written count close =>
+        exact .inr ⟨by simp [bracket], .inl ⟨bracket, .inl ⟨dots,.inr ⟨written,_,_,count,close,rfl,rfl⟩⟩⟩⟩
       | index bracket form first close =>
         exact .inr ⟨by simp [bracket], .inl ⟨bracket, .inr ⟨form, _, _, first, .inl ⟨by cases logical <;> simp [close], close, rfl, rfl⟩⟩⟩⟩
       | window bracket form first dots last close =>

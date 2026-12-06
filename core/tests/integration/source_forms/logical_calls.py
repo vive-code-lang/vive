@@ -856,7 +856,7 @@ fn caller [wrapping] (src:bytes, val x) -> a b checked
     result = v
   else
     result = 99
-  invoke first(src[0,pos -% (x + 1)],base)?
+  invoke first(src[..pos -% (x + 1)],base)?
   if try shifted(src,x,shift)
     return result,base,shift
   else
@@ -883,12 +883,13 @@ fn caller(edit dst:mutbytes) -> a b c
   let rows:array<Row,1> = ..0
   i := 0
   n := width(rows[next(edit i)?].pair[..])?
+  part := width(rows[0].pair[..next(edit i)?])?
   invoke write(edit dst[..],n)?
   seen := dst[..]
-  return i, n, seen.len
+  return i, n, seen.len + part
 """, [BYTE, c.c_size_t])
     data = (c.c_uint8 * 3)(7, 8, 9)
-    assert observe(fn, data, len(data)) == (1, 2, 3)
+    assert observe(fn, data, len(data)) == (2, 2, 4)
     assert list(data) == [2, 8, 9]
     assert not fn(None, 0, *(c.byref(WORD()) for _ in range(3)))
     check_framed(work)

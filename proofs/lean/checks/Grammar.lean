@@ -29,6 +29,14 @@ run_cmd
       "Row(1, ..recorded.header, offset: advance(edit state)?, 2)", "read(.., count: limit)?", "Row(..0, count: width)"] do
     discard <| IO.ofExcept (Parser.Logical.certify schema.down "expression" expr)
 
+  for expr in ["xs[..]", "xs[..0]", "rows[i].data[..next(edit i)?]", "xs[0, n]"] do
+    discard <| IO.ofExcept (Parser.Logical.certify schema.down "window" expr)
+  for expr in ["xs[..,n]", "xs[..n,1]", "xs[..n"] do
+    if (Parser.Logical.certify schema.down "window" expr).isOk then
+      throwError "accepted an incomplete or overlong window '{expr}'"
+  for source in ["invoke use(edit rows[..n], src[..next(edit i)?]) ?", "invoke use rows[..n] ?"] do
+    discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "call window" source .logical)
+
   for source in ["a, b := ..7", "a, b, c = 1, ..-2", "return ..true, x", "if ok fail x, ..0"] do
     discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "tuple" source .logical)
 

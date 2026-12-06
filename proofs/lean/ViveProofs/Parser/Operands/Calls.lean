@@ -68,11 +68,15 @@ inductive Call (name : Relation String) (expr : ExprRule) : Relation Frame.CallO
       Call name expr s (.window n (.literal (token (advance u)) 0)
         (.field (.name ((token s).toSite.token n)) ((token (advance u)).toSite.token "len")))
         (advance (advance (advance u)))
-  | resident (root : name s n u) (left : (token u).text = "[") (explicit : whole true (advance u) = false)
+  | counted (root : name s n u) (left : (token u).text = "[") (dots : leadingDots true (advance u))
+      (written : (token (advance (advance u))).text ≠ "]")
+      (count : expr 1 (advance (advance u)) len v) (right : (token v).text = "]") :
+      Call name expr s (.window n (.literal (token (advance u)) 0) len) (advance v)
+  | resident (root : name s n u) (left : (token u).text = "[") (explicit : leadingDots true (advance u) = false)
       (index : expr 1 (advance u) i v) (right : (token v).text = "]")
       (suffix : Suffix true expr (residentBase (token s).toSite n i) (advance v) arg t) :
       Call name expr s (.resident arg) t
-  | window (root : name s n u) (left : (token u).text = "[") (explicit : whole true (advance u) = false)
+  | window (root : name s n u) (left : (token u).text = "[") (explicit : leadingDots true (advance u) = false)
       (offset : expr 1 (advance u) i v) (comma : (token v).text = ",")
       (count : expr 1 (advance v) len w) (right : (token w).text = "]") :
       Call name expr s (.window n i len) (advance w)
@@ -88,20 +92,23 @@ theorem call_using (root : ReadsRoot read rule) :
     Reads (Frame.parseCallOperand read) s x t ↔ Call rule ReadExpr s x t := by
   unfold ReadsRoot at root
   unfold Frame.parseCallOperand
-  simp only [reads_bind, accept_bind, reads_peek, reads_expect, reads_pure, reads_whole, reads_take, reads_ite]
+  simp only [reads_bind, accept_bind, ↓prefix_bind, reads_peek, reads_expect, reads_pure, reads_take, reads_ite]
   simp [root,and_assoc, exists_and_left]
   constructor
   · rintro ⟨a,u,name,(⟨plain,rfl,rfl⟩ | ⟨left,whole | ⟨form,i,v,e,tail⟩⟩)⟩
     · exact .place name plain
-    · obtain ⟨dots,_,rfl,rfl⟩ := whole
-      exact .whole name left dots
+    · rcases whole with ⟨dots,⟨stop,rfl,rfl⟩ | ⟨written,_,_,count,right,rfl,rfl⟩⟩
+      · exact .whole name left ⟨dots,stop⟩
+      · exact .counted name left dots written count right
     · rcases tail with ⟨_,comma,len,w,count,right,rfl,rfl⟩ | ⟨right,path,h,rfl⟩
       · exact .window name left form e comma count right
       · exact .resident name left form e right (postfix_iff.mp h)
   · intro h
     cases h with
     | place name plain => exact ⟨_,_,name,.inl ⟨plain,rfl,rfl⟩⟩
-    | whole name left dots => exact ⟨_,_,name,.inr ⟨left,.inl ⟨dots,whole_close dots,rfl,rfl⟩⟩⟩
+    | whole name left dots => exact ⟨_,_,name,.inr ⟨left,.inl ⟨dots.1,.inl ⟨dots.2,rfl,rfl⟩⟩⟩⟩
+    | counted name left dots written count right =>
+      exact ⟨_,_,name,.inr ⟨left,.inl ⟨dots,.inr ⟨written,_,_,count,right,rfl,rfl⟩⟩⟩⟩
     | resident name left form i right suffix =>
       exact ⟨_,_,name,.inr ⟨left,.inr ⟨form,_,_,i,.inr ⟨right,_,postfix_iff.mpr suffix,rfl⟩⟩⟩⟩
     | window name left form offset comma count right =>

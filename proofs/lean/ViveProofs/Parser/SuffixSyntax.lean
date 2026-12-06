@@ -82,7 +82,7 @@ theorem selectors_syntax (read : Children g child) (forms : Supplies g expressio
   | done stop => cases stop; exact ⟨.refl,Series.empty⟩
   | more step tail ih =>
     cases step with
-    | whole _ dots => simp [whole] at dots
+    | whole _ dots | counted _ dots => simp [whole,leadingDots] at dots
     | window start _ from_ dots to_ close =>
       obtain ⟨a,left,_⟩ := read.flat 1 plain.advance from_
       obtain ⟨b,right,_⟩ := read.flat 1 (plain.advance.span a).advance to_

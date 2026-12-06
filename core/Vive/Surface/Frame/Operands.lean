@@ -132,11 +132,12 @@ def parseCallOperand (operand : List String → Parse String := parseWord) : Par
   let start ← Surface.peek
   let root ← operand ["[",",",")"]
   unless ← Surface.accept "[" do return .place root
-  if ← Parser.wholeWindow true then
-    let dots ← Surface.take
+  if let some dots ← Parser.windowPrefix? true then
+    let count ← if (← Surface.peek).text == "]" then
+        pure (Expr.field (.name (start.toSite.token root)) (dots.toSite.token "len"))
+      else Surface.expression
     Surface.expect "]"
-    let width := Expr.field (.name (start.toSite.token root)) (dots.toSite.token "len")
-    return .window root (.literal dots 0) width
+    return .window root (.literal dots 0) count
   let offset ← Surface.expression
   if ← Surface.accept "]" then
     let parts := root.splitOn "."

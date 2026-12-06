@@ -715,6 +715,11 @@ Call elaboration supplies the view materialization and restoration instructions.
 
 `bytes.window child parent first count ?` checks the half-open range and initializes a local byte descriptor on success. A rooted result such as `child?:bytes@parent` can return it to a caller. A writable child requires writable access and excludes conflicting uses of its parent until the child ends. Empty windows keep the parent pointer. The check compares against the remaining length before forming an address. A child inherits exactly the requested length, so a successful four-byte window can feed a four-byte load at offset zero with one range check. Replacing the descriptor invalidates facts about its earlier extent.
 
+A logical prefix such as `data[..count]` uses the ordinary counted window
+with offset zero. The same rule applies to a typed sequence, with the
+count in elements. The existing lender and bounds checks apply on both
+shared and exclusive calls.
+
 `bytes.window child parent first width pitch rows index ?` selects a row
 from a strided layout. Row `j` starts at byte `first + j * pitch` and
 has length `width`. Interpret `pitch` as a signed 64-bit displacement and

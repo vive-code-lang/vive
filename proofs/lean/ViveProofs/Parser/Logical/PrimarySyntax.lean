@@ -86,6 +86,11 @@ private theorem indexing (start : (token s).text = "[") (part : AngleSyntax g Sh
     (stop : (token u).text = "]") : Series g suffix s (advance u) :=
   Series.single ((AngleSyntax.literal start).seq (part.seq (AngleSyntax.literal stop))).left.right.right
 
+private theorem windowing (forms : Supplies g shapes) (start : (token s).text = "[")
+    (part : AngleSyntax g Shapes.window (advance s) u) (stop : (token u).text = "]") :
+    Series g suffix s (advance u) :=
+  indexing start (part.grant (forms.get _ _ (by simp [shapes]))).left stop
+
 private theorem selectors (read : Children g body child) (forms : Supplies g shapes)
     (scope : Scope g body s) (h : Steps (Selector true child) x s y t) : Span s t ∧ Series g suffix s t := by
   induction h with
@@ -93,15 +98,22 @@ private theorem selectors (read : Children g body child) (forms : Supplies g sha
   | more step tail ih =>
     cases step with
     | whole start hit =>
-      simp only [whole,Bool.and_eq_true,beq_iff_eq,true_and] at hit
-      have form := indexing (g:=g) start (AngleSyntax.literal hit.1).left hit.2
+      simp only [whole,leadingDots,Bool.and_eq_true,beq_iff_eq,true_and] at hit
+      have form := windowing forms start ((AngleSyntax.literal hit.1).seq .absent).left hit.2
       obtain ⟨rest,ops⟩ := ih scope.advance.advance.advance
       exact ⟨((Span.advance.trans .advance).trans .advance).trans rest,form.append ops⟩
+    | counted start dots _ val close =>
+      simp only [leadingDots,Bool.and_eq_true,beq_iff_eq,true_and] at dots
+      obtain ⟨a,count⟩ := read.full forms scope.advance.advance val
+      have form := windowing forms start ((AngleSyntax.literal dots).seq count.present).left close
+      have span := ((Span.advance.trans .advance).trans a).trans .advance
+      obtain ⟨rest,ops⟩ := ih (scope.next span)
+      exact ⟨span.trans rest,form.append ops⟩
     | window start _ lo comma hi close =>
       obtain ⟨a,left⟩ := read.chain 1 (by decide) scope.advance lo
       obtain ⟨b,right⟩ := read.chain 1 (by decide) (scope.advance.next a).advance hi
-      have count := ((AngleSyntax.literal comma).seq (right.syntax forms)).present
-      have index := indexing start ((left.syntax forms).seq count).right close
+      have count := (AngleSyntax.literal comma).seq (right.syntax forms)
+      have index := windowing forms start ((left.syntax forms).seq count).right close
       have span := (((Span.advance.trans a).trans .advance).trans b).trans .advance
       obtain ⟨rest,ops⟩ := ih (scope.next span)
       exact ⟨span.trans rest,index.append ops⟩
@@ -113,7 +125,7 @@ private theorem selectors (read : Children g body child) (forms : Supplies g sha
     | index start _ val close =>
       obtain ⟨a,first⟩ := read.full forms scope.advance val
       obtain ⟨b,ops⟩ := ih (scope.advance.next a).advance
-      exact ⟨((Span.advance.trans a).trans .advance).trans b,(indexing start (first.seq AngleSyntax.absent).right close).append ops⟩
+      exact ⟨((Span.advance.trans a).trans .advance).trans b,(indexing start first.right close).append ops⟩
 
 private theorem questions (h : Steps Question x s y t) : Span s t ∧ Series g suffix s t := by
   induction h with

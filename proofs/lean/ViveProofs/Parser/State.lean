@@ -29,7 +29,7 @@ theorem advances_recordCall (name : Token) : Advances (Vive.Surface.Parser.recor
   · exact Advances.pure _
 
 local macro "motions" : tactic =>
-  `(tactic| cursor_motion advances_typeRef, advances_number, advances_payloads, advances_close,
+  `(tactic| cursor_motion Option.forall, and_self, advances_typeRef, advances_number, advances_payloads, advances_close,
     advances_application, advances_heads, advances_recordCall)
 
 /-- Each parser in the recursive group works inside the same input snapshot. -/
@@ -64,7 +64,7 @@ theorem forward : Forward := by
     | ⟨expr, op, member, post, atom, arg, block, stmt, from_⟩ =>
       ⟨expr, op, member, post, atom, arg, block, stmt, from_⟩
   all_goals intros
-  all_goals try simp only [Vive.Surface.Parser.matchArms, Vive.Surface.Parser.braces, Vive.Surface.Parser.wholeWindow, Vive.Surface.Parser.rangeSource, Vive.Surface.Parser.fieldLabel]
+  all_goals try simp only [Vive.Surface.Parser.matchArms, Vive.Surface.Parser.braces, Vive.Surface.Parser.windowPrefix?, Vive.Surface.Parser.rangeSource, Vive.Surface.Parser.fieldLabel]
   all_goals try motions
   all_goals intros; split <;> motions
 

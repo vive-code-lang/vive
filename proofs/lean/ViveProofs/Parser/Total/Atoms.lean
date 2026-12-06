@@ -94,7 +94,7 @@ theorem After.postfix (term : Terminal base.tokens) (reads : Readers base)
     (logical value) : After base (Vive.Surface.Parser.postfix logical value) := by
   have val := reads.value 1 (by decide)
   rw [Vive.Surface.Parser.postfix]
-  unfold Vive.Surface.Parser.wholeWindow
-  resolve Shortens.select, Consumes.first
+  unfold Vive.Surface.Parser.windowPrefix?
+  resolve Option.forall, and_self, Shortens.select, Consumes.first
 
 end ViveProofs.Parser.Total

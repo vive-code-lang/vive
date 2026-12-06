@@ -2986,6 +2986,12 @@ the parent in the same call, first take a snapshot with
 `saved = rows[i].samples` and lend `saved`.
 [Examples](../../core/tests/integration/object_providers/provider.vive)
 
+`data[..n]` selects the first `n` initialized elements with the same
+bounds and loan as `data[0,n]`. The count is an expression evaluated
+once after selecting the receiver. A zero count selects an empty window.
+A count beyond the initialized length refuses before the callee runs.
+[Counted window and effectful count](../../core/tests/integration/source_forms/logical_calls.py)
+
 `data[..]` selects every initialized element. It uses the same bounds,
 loan and element type as a window starting at zero with the current
 length. For a computed place such as `rows[next()?].items[..]`, the

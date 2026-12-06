@@ -923,6 +923,8 @@ when the callee needs to write to the whole sequence.
 
 Use `part := row[first, count]` to name a shared window, or pass
 `scan(row[first, count])?` directly. The second bound is a length.
+Write `row[..count]` for the first `count` elements or
+`edit row[..count]` for an exclusive loan of that prefix.
 A `slice<T>` can also supply a shared `view<T>` input when `T` is a
 scalar that admits every bit pattern.
 Native calls reuse the backing storage. The loan ends on success or
