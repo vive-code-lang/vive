@@ -110,6 +110,45 @@ def rounding(lib):
                 assert out.value == (n if fits else 71), hex(bits)
 
 
+def saturating_integer(lib):
+    directions = (round, math.trunc, math.ceil, math.floor)
+    policies = [
+        (lib.vive_f32_bits_to_saturating_int, 'f', 23, 127, 64, False),
+        (lib.vive_f64_bits_to_saturating_int, 'd', 52, 1023, 64, False),
+        (lib.vive_flush_high, 'f', 23, 127, 32, True),
+    ]
+    for fn, fmt, fraction, bias, carrier, flush_high in policies:
+        fn.argtypes = [C.c_uint64] * (2 if flush_high else 4) + [C.POINTER(C.c_uint64)]
+        fn.restype = C.c_bool
+        width = struct.calcsize(fmt)
+        sign = 1 << (8 * width - 1)
+        infinity = (2 * bias + 1) << fraction
+        values = {0, 1, (1 << fraction) - 1, 1 << fraction, infinity, infinity + 1}
+        # Both sides of half-integers and changes in spacing at the endpoints.
+        for x in (0.5, 1.5, 2.5, 127.5, 255.5, 2**31, 2**32, 2**63, 2**64):
+            bits = int.from_bytes(struct.pack('<' + fmt, x), 'little')
+            values.update((bits - 1, bits, bits + 1))
+        for mag, negative in product(values, (0, sign)):
+            bits = mag | negative
+            x = struct.unpack('<' + fmt, bits.to_bytes(width, 'little'))[0]
+            if flush_high and mag < 1 << fraction:
+                x = 0
+            destinations = [(8, 1)] if flush_high else product((1, 8, 32, 64), (0, 1))
+            for count, signed in destinations:
+                low = -(1 << (count - 1)) if signed else 0
+                high = (1 << (count - signed)) - 1
+                for direction, oracle in enumerate(directions):
+                    if math.isnan(x):
+                        value = high if flush_high else 0
+                    else:
+                        rounded = oracle(x) if math.isfinite(x) else x
+                        value = max(low, min(high, rounded))
+                    out = C.c_uint64()
+                    args = (bits, direction) if flush_high else (bits, count, signed, direction)
+                    assert fn(*args, out)
+                    assert out.value == value % (1 << carrier), (fmt, hex(bits), count, signed, direction)
+
+
 def binary16(lib):
     exact = lib.vive_f16_bits_to_f32_bits
     quiet = lib.vive_f16_bits_to_quiet_f32_bits
@@ -220,7 +259,12 @@ if __name__ == '__main__':
         static_scope(out)
         cases = literals(out)
         for module in ('ieee_order', 'float_int', 'binary16'):
-            subprocess.run([CORE/'.lake/build/bin/nativeC', 'export-many', CORE/'std'/f'{module}.vive',
+            source = CORE/'std'/f'{module}.vive'
+            if module == 'float_int':
+                custom = out/'float_int.vive'
+                custom.write_text(source.read_text() + '\ninstantiate SaturatingField(flush_high, f32, u32, 8, 1, true, true)\n')
+                source = custom
+            subprocess.run([CORE/'.lake/build/bin/nativeC', 'export-many', source,
                             out, '--public-prefix', 'vive_'], check=True)
         subprocess.run([os.getenv('CC', 'cc'), '-shared', '-fPIC', '-O2', '-I', CORE/'runtime',
                         *out.glob('*.c'), '-o', out/'bits.so'], check=True)
@@ -244,6 +288,7 @@ if __name__ == '__main__':
         order(lib, 32, 0x7f800000, 0x7fc00000)
         order(lib, 64, 0x7ff0000000000000, 0x7ff8000000000000)
         rounding(lib)
+        saturating_integer(lib)
         binary16_rows(out/'rows', binary16(lib))
     print('IEEE order matched 144 pairs per precision. Ceiling and truncation matched 16,384 inputs each.')
     print('All binary16 encodings and both signs of each rounding boundary matched.')

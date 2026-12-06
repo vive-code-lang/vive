@@ -196,6 +196,18 @@ Ordinary narrowing preserves signed zero, supports gradual underflow and rounds 
 
 Select the `float_int` standard module for checked binary64 conversions to unsigned words. `f64_ceil_u64(x)?` rounds toward positive infinity and `f64_trunc_u64(x)?` rounds toward zero. Both zeros and values strictly between −1 and 0 yield zero. NaNs, infinities, values at or below −1 and values at or above 2⁶⁴ refuse with no result. Both procedures read the stored bits and require no foreign grant or specific host rounding mode. [Source](float_int.vive) · [Native checks](../tests/integration/ieee_bits/check.py)
 
+The same module provides `f32_bits_to_saturating_int(bits, width, signed, direction)` and `f64_bits_to_saturating_int`. Choose a width of 1 through 64 and set `signed` to 1 for two's complement or 0 for unsigned. Signed results are sign-extended to a word. The direction is `IntegerRounding::NearestEven`, `::TowardZero`, `::Upward` or `::Downward`. The conversion rounds the finite number, clamps it to the integer range, maps each infinity to the corresponding endpoint, and maps NaN to zero. Subnormal inputs participate in directed rounding. All operations use integer bits and preserve the floating-point environment.
+
+Instantiate `SaturatingInteger(name, format, carrier, flush_subnormals, nan_to_max)` to choose the result carrier and exceptional policies. Use `word` for widths through 64, or `u32` with a binary32 source for widths through 32. The return value sign-extends a signed result to the carrier width and leaves any bits above the carrier zero. Use `SaturatingField(name, format, carrier, width, signed, flush_subnormals, nan_to_max)` when the destination is fixed. Its worker takes the input bits and direction. This example converts a binary32 input to a signed byte, flushing subnormals and mapping NaNs to 127.
+
+```vive
+instantiate SaturatingField(round_field, f32, u32, 8, 1, true, true)
+
+fn signed_byte(bits:word) -> result:word
+  return round_field(bits, IntegerRounding::NearestEven)?
+```
+
+
 ## Use the host floating-point environment
 
 `ambient_f32_max_first` and `ambient_f64_max_first` select `b` when `a < b`. The corresponding `min_first` functions select `b` when `b < a`. Each returns `a` on ties (including opposite signed zeros) and unordered comparisons (either input is NaN). The comparison observes the caller's floating environment. For a numeric result when exactly one input is NaN, use the [checked number extrema](ieee_order.vive).
