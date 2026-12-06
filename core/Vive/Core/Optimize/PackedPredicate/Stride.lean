@@ -1,22 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Program
+import Vive.Core.Optimize.PackedPredicate
 
 namespace Vive.Core.PackedPredicate
 
 abbrev Frame := Nat → UInt64
--- A mutable slot starts with unknown variation. It becomes available only
--- after the current lap has assigned it from inputs with known variations.
-abbrev Changes := Nat → Option UInt64
-
-def put (f : Nat → α) (dst : Nat) (value : α) (i : Nat) : α :=
-  if i = dst then value else f i
 
 def input (s : Frame) : Arg → UInt64
   | .lit k => k
-  | .reg i => s i
-
-def step (s : Changes) : Arg → Option UInt64
-  | .lit _ => some 0
   | .reg i => s i
 
 def Related (x : Changes) (n : UInt64) (s t : Frame) :=
@@ -28,31 +18,13 @@ theorem Related.input (h : Related x n s t) (known : step x a = some d) :
   | reg i => exact h i d known
   | lit k => simp [step] at known; simp [PackedPredicate.input,← known]
 
-structure Calculation where
-  dst : Nat
-  op : Bin
-  left : Arg
-  right : Arg
-
 def Calculation.value (c : Calculation) (s : Frame) :=
   c.op.eval (input s c.left) (input s c.right)
 
-private def combined : Bin → Arg → Arg → UInt64 → UInt64 → Option UInt64
-  | .add,_,_,x,y => some (x+y)
-  | .mul,.lit k,_,_,y => some (k*y)
-  | .mul,_,.lit k,x,_ => some (x*k)
-  | .mul,_,_,x,y => if x = 0 ∧ y = 0 then some 0 else none
-  | _,_,_,_,_ => none
-
-def Calculation.delta? (c : Calculation) (s : Changes) := do
-  let l ← step s c.left
-  let r ← step s c.right
-  combined c.op c.left c.right l r
-
-private theorem combined_exact (check : combined op a b x y = some d)
+private theorem combined_exact (check : Calculation.combine op a b x y = some d)
     (hl : input t a = input s a + x*n) (hr : input t b = input s b + y*n) :
     op.eval (input t a) (input t b) = op.eval (input s a) (input s b) + d*n := by
-  cases op <;> simp only [combined] at check
+  cases op <;> simp only [Calculation.combine] at check
   case add =>
     cases Option.some.inj check
     rw [hl,hr,IR.Bin.eval,IR.Bin.eval,UInt64.add_mul]
@@ -86,12 +58,6 @@ def execute (s : Frame) : List Calculation → Frame
   | [] => s
   | c :: rest => execute (put s c.dst (c.value s)) rest
 
-def derive (x : Changes) : List Calculation → Option Changes
-  | [] => some x
-  | c :: rest => do
-    let d ← c.delta? x
-    derive (put x c.dst (some d)) rest
-
 theorem derive_exact (ok : derive x cs = some y) (h : Related x n s t) :
     Related y n (execute s cs) (execute t cs) := by
   induction cs generalizing x s t with
@@ -117,33 +83,6 @@ theorem known_after (ok : derive x cs = some y)
     by_cases h : i = c.dst
     · simp [put,h]
     · simpa [put,h] using before
-
-structure Address where
-  cursor : Nat
-  setup : List Calculation
-  offset : Arg
-  bytes : Nat
-  field : Nat
-  masked : Nat
-
-def Address.updated (a : Address) := a.field :: a.masked :: a.setup.map Calculation.dst
-
-def Address.changes (a : Address) (i : Nat) : Option UInt64 :=
-  if i = a.cursor then some 1 else if i ∈ a.updated then none else some 0
-
-structure Address.Valid (a : Address) : Prop where
-  cursor : a.cursor ∉ a.updated
-  exact : ∃ x, derive a.changes a.setup = some x ∧ step x a.offset = some a.bytes.toUInt64
-
-def Address.check? (a : Address) : Option (PLift a.Valid) := do
-  if cur : a.cursor ∉ a.updated then
-    match calc_ : derive a.changes a.setup with
-    | some x =>
-      if stride : step x a.offset = some a.bytes.toUInt64 then
-        return ⟨⟨cur,⟨x,calc_,stride⟩⟩⟩
-      none
-    | none => none
-  else none
 
 def Address.origin (a : Address) (s : Frame) := input (execute s a.setup) a.offset
 

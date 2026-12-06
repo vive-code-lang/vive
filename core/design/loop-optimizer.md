@@ -53,8 +53,7 @@ the preceding laps. The [range model](../Vive/Core/Optimize/PackedPredicate/Rang
 proves that arbitrary partitions preserve the first hit or refusal. After
 clipping to the available bytes, a run shorter than the requested count
 ends at the first incomplete field.
-[Limit and address proofs](../Vive/Core/Optimize/PackedPredicate.lean)
-show that the trip limit is stable and the cursor and byte offset advance
+They show that the trip limit is stable and the cursor and byte offset advance
 without wrapping inside the clipped prefix. Matching the checked instruction
 path and emitting its C schedule remain trusted steps. The
 [export check](../tests/integration/packed_predicates.py) exercises each exit
