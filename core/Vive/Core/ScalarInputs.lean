@@ -68,11 +68,6 @@ def candidateArguments (slots : Array Slot) (firstLiteral : Nat) (args : List Na
       (actual.ty.isScalar && slot ≥ firstLiteral && isLiteralSlot actual.name) ||
       ((actual.ty.isScalar || actual.ty.isByteView) && args.count slot > 1)
 
--- Keep the thunk shared across positions. Inlining its constructor into
--- each lookup makes the native compiler rebuild the entire index there.
-@[noinline] private def deferredIndex (build : Unit → α) : Thunk α :=
-  Thunk.mk build
-
 /-- Repeated positions and literals have no separate caller places available
     for writeback. Once a resolved parameter is verified, every call in this
     checked program can use that result. -/

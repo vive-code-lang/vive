@@ -99,7 +99,36 @@ def Ty.embedsHostOwned (rs : List Record) (t : Ty) : Bool :=
 def Slot.canForget (s : Slot) : Bool :=
   s.derivedForget.isSome || (s.ty.useParams [] .forget).isSome
 
-def Slot.resolveUses (records : List Record) (s : Slot) : Slot :=
-  {s with derivedForget := if s.ty matches .named .. | .array .. then s.ty.useParams records .forget else none}
+-- Keep the thunk shared across lookups. Inlining its constructor into
+-- each use makes the native compiler rebuild the entire index there.
+@[noinline] def deferredIndex (build : Unit → α) : Thunk α :=
+  Thunk.mk build
+
+abbrev TypeQuery {α : Type} (inspect : Ty → α) := {get : Ty → α // get = inspect}
+
+abbrev TypeQuery.nominals {α : Type} (_rs : List Record) (inspect : Ty → α) : TypeQuery inspect :=
+  ⟨inspect,rfl⟩
+
+/-- Share inspections of a nominal in a fixed declaration table.
+    The query itself still handles type applications and misses. -/
+private def TypeQuery.indexed {α : Type} (rs : List Record) (inspect : Ty → α) : TypeQuery inspect :=
+  let cell := fun t => {x // x = inspect t}
+  let idx := deferredIndex fun _ => rs.foldl (init := ({} : Std.DHashMap Ty fun t => Thunk (cell t))) fun acc r =>
+    let t := Ty.named r.name []
+    acc.insert t (Thunk.mk fun _ => ⟨inspect t,rfl⟩)
+  let get := fun (t : Ty) =>
+    match (if t matches .named _ [] then idx.get.get? t else none) with
+    | some e => e.get
+    | none => (⟨inspect t,rfl⟩ : cell t)
+  ⟨fun t => (get t).val,funext fun t => (get t).property⟩
+
+@[csimp] private theorem TypeQuery.nominals_eq : @TypeQuery.nominals = @TypeQuery.indexed := by
+  funext α rs query
+  exact Subtype.ext (indexed rs query).property.symm
+
+abbrev ForgetQuery (rs : List Record) := TypeQuery (Ty.useParams rs .forget)
+
+def Slot.resolveUses (records : List Record) (s : Slot) (forget : ForgetQuery records := ⟨_,rfl⟩) : Slot :=
+  {s with derivedForget := if s.ty matches .named .. | .array .. then forget.val s.ty else none}
 
 end Vive.Core

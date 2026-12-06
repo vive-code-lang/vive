@@ -62,14 +62,13 @@ def recordsFor (program : Checked) (roots : List Ty) : Result (List Record) := d
 abbrev Placement.unitRecords (layout : Placement) := recordsFor layout.workers.graph
 
 private def recordsIndexed (layout : Placement) (roots : List Ty) : Result (List Record) := do
-  let types := (← Analysis.Postorder.ofRoots roots (fun t => (layout.types.read t).1)).1
+  let types := (← Analysis.Postorder.ofRoots roots layout.types.val).1
   return requiredRecords layout.workers.graph.records types
 
 @[csimp] private theorem recordsAt_eq : Placement.unitRecords = recordsIndexed := by
   funext l roots
-  have same := funext (fun t => (l.types.read t).property)
   unfold Placement.unitRecords recordsFor Native.reachableTypes recordsIndexed
-  rw [same]
+  rw [l.types.property]
   simp only [bind_assoc, pure_bind]
 
 structure RecipeOptions where

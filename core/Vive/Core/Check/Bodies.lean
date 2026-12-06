@@ -36,9 +36,10 @@ structure Resolution where
   operands : Check.OperandScope
   labels : Std.HashMap String Nat
 
-def resolution (p : Program) (scope : ProcedureScope) (prepared : Elaboration.Body) : Resolution :=
+def resolution (p : Program) (scope : ProcedureScope) (prepared : Elaboration.Body)
+    (forget : ForgetQuery p.records := ⟨_,rfl⟩) : Resolution :=
   let d := Check.expandRefusals prepared.decl
-  let resolvedUses := Slot.resolveUses p.records
+  let resolvedUses := fun s => Slot.resolveUses p.records s forget
   let decl := {d with args := d.args.map resolvedUses, locals := d.locals.map resolvedUses}
   let input := ValueInputs.bodyScope decl
   let projected := input.locals.any (FieldProjection.isActual ·.name)
@@ -64,7 +65,8 @@ def Resolution.instruction (r : Resolution) (pc : Nat) (line : Line) : Result In
 def Resolution.code (r : Resolution) : Result (Array Instr) :=
   Elaboration.foldLines r.decl.body #[] fun code pc line => return code.push (← r.instruction pc line)
 
-def resolveBody (p : Program) (bodyCalls : ProcedureScope) (methods : MethodTable) (d : Proc) : Result Body := do
+def resolveBody (p : Program) (bodyCalls : ProcedureScope) (methods : MethodTable) (d : Proc)
+    (forget : ForgetQuery p.records := ⟨_,rfl⟩) : Result Body := do
   if d.nativeLeaf.isSome || d.isMethod then
     if let some (n,ts) := d.callback then
       if let some target := methods.target? n ts then
@@ -74,7 +76,7 @@ def resolveBody (p : Program) (bodyCalls : ProcedureScope) (methods : MethodTabl
   let d ← Check.dispatch bodyCalls d
   let (d, matchResults) ← matchCalls p.records bodyCalls d
   let prepared ← Elaboration.prepare p bodyCalls methods d matchResults
-  let r := resolution p bodyCalls prepared
+  let r := resolution p bodyCalls prepared forget
   let code ← r.code
   let (placed,graph) := PlaceOperands.lower prepared.places bodyCalls r.decl code
   return ⟨placed,graph,r.input,[]⟩
@@ -115,7 +117,8 @@ structure Bodies where
 def prepareBodies (p : Program) (locals : List Proc) (scope : ProcedureScope)
     (methods : MethodTable) (imports : Imports) : Bodies :=
   let callees := Std.HashMap.ofList (p.procs.map fun q => (q.name,q))
-  let resolved := locals.map (resolveBody p scope methods)
+  let permissions := TypeQuery.nominals p.records (Ty.useParams p.records .forget)
+  let resolved := locals.map fun d => resolveBody p scope methods d permissions
   let withoutErr := quietNames methods imports resolved
   let resolved := resolved.map fun result => result.map (Body.elaborate callees withoutErr)
   let records := Thunk.mk fun _ => Std.HashMap.ofList (p.records.map fun r => (r.name,r))

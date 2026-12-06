@@ -2630,6 +2630,13 @@ If an opaque worker’s contract rules out ordinary refusal, the caller can skip
 
 ## What the compiler reuses
 
+Within a fixed set of declarations, the compiler can [look up a record
+once](../Vive/Core/Requirements/Structural.lean) when several procedures
+need the same permission to discard or dispose of it. Native planning
+uses the same mechanism for immediate type dependencies. The index is
+local to that set of declarations. It stores a result only when needed,
+and generic type applications use the ordinary query.
+
 To build the same sources with several native toolchains, use one manifest
 path, Vive installation and cache for `package emit` or `vive.stage`.
 Each client can have its own output directory. If one client is already

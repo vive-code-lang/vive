@@ -71,20 +71,35 @@ structure Context where
   procs : Std.HashMap String CheckedProc
   banks : Thunk BankEffects.Index
   objects? : Option (List Ty → Result (List Ty))
+  disposal : TypeQuery (Ty.dropParams program.records)
 
 def Context.ofProgram (p : Checked) (faults : CallRestrictions) (workers : Option CallRestrictions) : Context :=
   let procs := p.proceduresByName
   ⟨p, faults, Thunk.mk (fun _ => p.callRestrictions (faults.instances.map Prod.fst) .isolated),
-    workers, procs, Thunk.mk (fun _ => BankEffects.index procs), ObjectShape.instances? p.records⟩
+    workers, procs, Thunk.mk (fun _ => BankEffects.index procs), ObjectShape.instances? p.records,
+    TypeQuery.nominals p.records (Ty.dropParams p.records)⟩
 
 def Context.isConcrete (ctx : Context) (name : String) : Bool :=
   ctx.procs[name]?.any (·.decl.params.isEmpty)
+
+private abbrev Context.parameters (c : Context) := Property.parameters c.program.records
+
+private def Context.cachedParameters (c : Context) (kind : Property) (ty : Ty) :=
+  if kind = .dispose then c.disposal.val ty else kind.parameters c.program.records ty
+
+@[csimp] private theorem Context.parameters_eq : Context.parameters = Context.cachedParameters := by
+  funext c kind t
+  unfold cachedParameters
+  split
+  · subst kind
+    exact (congrFun c.disposal.property t).symm
+  · rfl
 
 def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact) := do
   let program := ctx.program
   let fact := fun g => Fact.mk procedure { use with goal := g }
   let properties := fun (kind : Property) (ty : Ty) => do
-    let some ps := kind.parameters program.records ty
+    let some ps := ctx.parameters kind ty
       | throw s!"{use.location}: {use.origin.describe}: {kind.refusal ty}"
     return ps.map fun n => fact (.property kind (.var n))
   match use.goal with
