@@ -927,19 +927,11 @@ keeps all 64 bits. In a family, `T.bit_width` and `T.is_signed`
 let one algorithm handle different integer representations. See
 [bit conversions](spec/SPEC.md#floating-values-in-logical-frames).
 
-When reading an integer, you can omit a conversion to a full integer
-type if every value of the source type fits.
-In [this example](../core/tests/integration/integers/kernels.vive),
-both the comparison and the assignment widen `floor` to `i16`.
-Neither can refuse, even though `result` already holds a value.
-Writing `i16(floor)` gives the same guarantee. In `i16(floor +% 1)`
-the addition wraps at eight bits before widening.
+### Widen a value and keep the original arithmetic
 
-A call can supply a narrower integer too. In `update_or_keep` in the
-same file, `result = update(x, delta)?` widens the successful reply to
-`i64`. If the call refuses, the handler can still read the old result.
-In `higher_score`, `Score` and `ResultScore` name the same restricted
-range. Converting between them just copies the value.
+A declared integer destination can accept a narrower integer when
+every value of its type fits. Here both the comparison and the assignment
+widen `floor` to `i16`. Neither can refuse.
 
 ```vive
 fn raise_floor(floor:i8, score:i16) -> result:i16
@@ -947,6 +939,32 @@ fn raise_floor(floor:i8, score:i16) -> result:i16
   if floor > score
     result = floor
 ```
+
+Writing `i16(floor)` gives the same guarantee. In `i16(floor +% 1)`,
+the addition wraps at eight bits before widening. If two names
+denote the same restricted range, converting between them just
+copies the value. See the [integer examples](../core/tests/integration/integers/kernels.vive).
+
+You can widen both the arguments and the result of a call.
+
+```vive
+places: word
+struct Quote base:u16 fee:u8 fallback
+
+private fn total(base fee:u16) -> due:u16 = base + fee
+
+fn receipt(q:Quote) -> amount
+  amount = q.fallback
+  on fail
+    return amount
+  amount = total(..q)?
+```
+
+`..q` selects `base` and `fee` by name. The fee widens to `u16`.
+The sum is still checked at 16 bits. On success it widens to a
+`word`. On overflow, `amount` still holds the fallback.
+
+### Compute with a type's bit layout
 
 Use a type’s properties to write a single operation for both float formats.
 
