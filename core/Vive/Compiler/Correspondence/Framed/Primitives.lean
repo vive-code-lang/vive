@@ -24,7 +24,7 @@ private def needsPlace (key : String) : Read Bool := do
 
 /-- A vacant position has the type selected for the formal. For a
     returned record with a loan, its anchor names the actual root. -/
-private def freshResults (callee : Callable) (args : List String) (store : Option String := none) : Read Unit := do
+def freshResults (callee : Callable) (args : List String) (store : Option String := none) : Read Unit := do
   let skip := if store.isSome then 1 else 0
   let c ← read
   if callee.frame.entry.length != callee.frame.formals.length then return
@@ -74,6 +74,15 @@ def actuals (op : Operation) (target : String) : Read (Actuals op) := do
     if let some callee := signature then freshResults callee args
   return ⟨signature, args, args.map (← get).scope.names.argument,windows⟩
 
+def Callee.inputAt (c : Callee) (site : Site) (f : Source.Formal) (arg : Surface.Frame.CallOperand) :=
+  let expr : Surface.Expr := match arg with
+    | .place n => .name (site.token n)
+    | .window n i count => .window (.name (site.token n)) site i count
+    | .resident e => e
+  let marker := (c.signature.mode f).argument
+  let marked := if marker.isEmpty then expr else .unary (site.token marker) expr
+  (term marked).toInput
+
 /-- The receiving signature assigns a mode to each live frame position.
     Check those inputs with the ordinary indexed editor. Vacant positions
     already name their final destinations on the caller's success edge. -/
@@ -89,13 +98,7 @@ private def issueResident (site : Site) (op : Operation) (args : List Surface.Fr
   for (f,arg) in fs.zip xs do
     if let .place key := arg then places := (f.name,key) :: places
     if !f.live then continue
-    let expr : Surface.Expr := match arg with
-      | .place n => .name (site.token n)
-      | .window n i count => .window (.name (site.token n)) site i count
-      | .resident e => e
-    let marker := (c.signature.mode f).argument
-    let marked := if marker.isEmpty then expr else .unary (site.token marker) expr
-    inputs := inputs.push (term marked).toInput
+    inputs := inputs.push (c.inputAt site f arg)
   let dest ← c.signature.successResults.mapM fun f => do
     let some key := places.lookup f.name | throw "expected a result place"
     let existing ← name key

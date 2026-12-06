@@ -884,9 +884,11 @@ fn caller(edit dst:mutbytes) -> a b c
   i := 0
   n := width(rows[next(edit i)?].pair[..])?
   part := width(rows[0].pair[..next(edit i)?])?
+  pair := rows[0].pair[..]
+  invoke width pair[0,part] used ?
   invoke write(edit dst[..],n)?
   seen := dst[..]
-  return i, n, seen.len + part
+  return i, n, seen.len + used
 """, [BYTE, c.c_size_t])
     data = (c.c_uint8 * 3)(7, 8, 9)
     assert observe(fn, data, len(data)) == (2, 2, 4)

@@ -925,6 +925,10 @@ Use `part := row[first, count]` to name a shared window, or pass
 `scan(row[first, count])?` directly. The second bound is a length.
 Write `row[..count]` for the first `count` elements or
 `edit row[..count]` for an exclusive loan of that prefix.
+When a call opens a typed slice, `sourceFramed` can trace its descriptor
+and bounds even when you supply the output place, as in
+`invoke width pair[0,part] used ?`.
+[Window example](../core/tests/integration/source_forms/logical_calls.py)
 A `slice<T>` can also supply a shared `view<T>` input when `T` is a
 scalar that admits every bit pattern.
 Native calls reuse the backing storage. The loan ends on success or

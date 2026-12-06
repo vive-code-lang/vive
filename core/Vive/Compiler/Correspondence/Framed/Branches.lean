@@ -5,23 +5,57 @@ import Vive.Compiler.Correspondence.Framed.Values
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr)
 
-private def issue (callee : Callee) (site : Surface.Site) (given : List Input) (edge : Core.Check.Continuation) : Read Unit := do
+private def issue (callee : Callee) (site : Surface.Site) (given : List Input) (edge : Core.Check.Continuation)
+    (outputs : Bindings := []) : Read Unit := do
   let args ← callee.evaluate given
+  let row := args.val.inputs.map fun x => (x.formal,x.bounds?.getD x.actual)
+  let frame := CallFrame.mk callee.signature row outputs none
+  if !outputs.isEmpty then freshResults callee.signature frame.row
+  let outputs ← outputs.mapM fun (key,place) => do return (key,← name place)
   let first ← checkpoint site
-  let row := args.val.inputs.map fun x => x.bounds?.getD x.actual
-  effect site "call" (callee.target.text :: row) edge
+  effect site "call" (callee.target.text :: {frame with vacant:=outputs}.row) edge
   let last ← checkpoint site
-  let results := CallOutputs.mk [] last last
+  let direct := callee.signature.successResults.filterMap fun f =>
+    (outputs.lookup f.name).map fun place => Issue.send ⟨f.name,place,place⟩
+  let results := CallOutputs.mk direct last last
   let plan := InvocationPlan.mk callee.written (callee.symbol (← read)) callee.signature.frame args.val results none first last
   modify fun s => {s with program := {s.program with calls := s.program.calls.push plan}}
+
+/-- The caller names vacant positions as well as inputs. A subrange of
+    a typed slice opens a descriptor before the call, so its proof uses
+    the typed grant and the named destinations. -/
+private def positionalSlice (site : Surface.Site) (op : Operation) (args : List Surface.Frame.CallOperand)
+    (edge : Core.Check.Continuation) : Read Bool := do
+  let some c ← callee? (site.token op.target) | return false
+  let fs := c.signature.frame.formals
+  let explicit := (op.policy matches .invoke) ||
+    (args.length == fs.length && fs.any (!·.live) && !op.operands.contains "..")
+  unless explicit && c.receiver.isNone do return false
+  let xs ← liftM (forwarded args (fs.map fun f => .place f.name) Windows.key)
+  let calls := (← read).calls
+  let slots := fs.zip xs
+  let typed := slots.any fun (f,x) =>
+    (x matches .window ..) && (calls.storageType? (f.type.getD "") matches some (.slice _))
+  unless fs.length == xs.length && typed do return false
+  let mut inputs := #[]
+  let mut outputs := #[]
+  for (f,x) in slots do
+    if f.live then inputs := inputs.push (c.inputAt site f x)
+    else
+      let .place key := x | throw "expected a result place"
+      outputs := outputs.push (f.name,key)
+  issue c site inputs.toList edge outputs.toList
+  return true
 
 /-- A call that names a typed slice gives the worker a locally opened
     descriptor. Its supplied coordinates and grant belong to the
     positional invocation, including when the caller tests its exit. -/
 def sliceCall? (site : Surface.Site) (tokens : Phrase) (op : Operation) (edge : Core.Check.Continuation) : Read Bool := do
-  if op.windows?.isNone || !(op.policy matches .infer) then return false
+  let some written := op.windows? | return false
   let scope ← syntaxContext
-  unless scope.logical do return false
+  unless scope.logical && (op.policy matches .invoke | .infer) do return false
+  if ← positionalSlice site op written edge then return true
+  unless op.policy matches .infer do return false
   let .ok expr := tokens.read scope Surface.expression | return false
   let some (token,terms) := invocation expr | return false
   let some callee ← callee? token | return false
