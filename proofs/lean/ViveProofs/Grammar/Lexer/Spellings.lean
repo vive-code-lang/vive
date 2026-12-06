@@ -58,9 +58,10 @@ theorem float_bare (h : Lexical.Floating text) : BareWord text := by
   · exact digit_char d
   · exact (by decide : ∀ x ∈ ['_', '.', 'e', 'E', '+', '-'], WordChar x) c mark
 
-/-- The external spelling classes of the EBNF have either a
-    delimited spelling or a nonempty ASCII word. -/
-theorem class_form {t : Token} (h : Lexical.vocabulary.token kind t) : BareWord t.text ∨ Quoted t.text := by
+/-- All names and literals are bare or quoted. A fragment input can
+    also carry punctuation for the expression reader. -/
+theorem class_form {t : Token} (word : kind ≠ "FRAGMENT-TOKEN")
+    (h : Lexical.vocabulary.token kind t) : BareWord t.text ∨ Quoted t.text := by
   unfold Lexical.vocabulary at h
   dsimp only at h
   split at h
@@ -82,6 +83,7 @@ theorem class_form {t : Token} (h : Lexical.vocabulary.token kind t) : BareWord 
       all _ (List.contains_iff_mem.mp hit)
     exact bare base (by unfold BareWord Run; decide)
   · exact .inl (name_bare ((Lexical.group_name_iff t).mp h).1)
+  · contradiction
   · exact .inl (name_bare ((Lexical.group_tail_iff t).mp h).1)
   · contradiction
 

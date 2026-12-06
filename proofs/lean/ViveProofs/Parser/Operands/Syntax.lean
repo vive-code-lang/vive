@@ -12,6 +12,10 @@ open Grammar.Lexical (vocabulary)
 
 def frameClasses := ["CORE-NAME","INT","BYTE-STRING","FLOAT"]
 
+private theorem frame_spelling (h : k ∈ frameClasses) : k ≠ "FRAGMENT-TOKEN" := by
+  rintro rfl
+  simp [frameClasses] at h
+
 private def marks := [".","..","+","-"]
 
 private def shape : Rule := .seq (.ref "frame-part") (.many (.ref "frame-part"))
@@ -81,7 +85,7 @@ private theorem parts (forms : Supplies g wordShapes) (live : body ≠ []) (part
 private theorem derived {t : Token} (forms : Supplies g wordShapes) (kind : k ∈ frameClasses) (valid : vocabulary.token k t)
     (scanned : lexMixed path t.text line = .ok tokens) :
     Derives g vocabulary (.ref "frame-word") tokens.toList.dropLast := by
-  rcases Grammar.Lexer.class_form valid with bare | quoted
+  rcases Grammar.Lexer.class_form (frame_spelling kind) valid with bare | quoted
   · obtain ⟨body,ok,live,eq⟩ := bare.tokens path line
     cases Except.ok.inj (scanned.symm.trans ok)
     simp only [List.toList_toArray,List.dropLast_concat]
@@ -105,7 +109,7 @@ theorem frame_word {t : Token} (forms : Supplies g wordShapes) (kind : k ∈ fra
     ∃ tokens, lexMixed path t.text line = .ok tokens ∧
       Derives g vocabulary (.ref "frame-word") tokens.toList.dropLast ∧
       Reads (Frame.parseWord [",",")"]) {path,tokens} (Frame.symbolText t) {path,tokens,pos := tokens.size-1} := by
-  obtain ⟨tokens,scan,read⟩ := class_word h path line
+  obtain ⟨tokens,scan,read⟩ := class_word (frame_spelling kind) h path line
   exact ⟨tokens,scan,derived forms kind h scan,read⟩
 
 end ViveProofs.Parser.Operands

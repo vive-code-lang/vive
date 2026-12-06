@@ -104,11 +104,11 @@ theorem assemble (t : Token) (h : BareWord t.text ∨ Quoted t.text) (delims : �
     rw [out] at parsed
     exact ⟨_,quoted.tokens path line,parsed⟩
 
-/-- Every external spelling class admitted by the grammar can be read
-    in full as a physical argument word, with the cursor then at EOF. -/
-theorem class_word {t : Token} (h : Grammar.Lexical.vocabulary.token kind t) (path : String) (line : Nat) :
+/-- The operand reader recovers a complete name or literal up to EOF. -/
+theorem class_word {t : Token} (word : kind ≠ "FRAGMENT-TOKEN")
+    (h : Grammar.Lexical.vocabulary.token kind t) (path : String) (line : Nat) :
     ∃ tokens, lexMixed path t.text line = .ok tokens ∧
       Reads (Frame.parseWord [",",")"]) {path,tokens} (Frame.symbolText t) {path,tokens,pos := tokens.size-1} :=
-  assemble t (Grammar.Lexer.class_form h) (by decide) path line
+  assemble t (Grammar.Lexer.class_form word h) (by decide) path line
 
 end ViveProofs.Parser.Operands
