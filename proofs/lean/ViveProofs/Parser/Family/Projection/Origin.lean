@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Projection.Expansion
+import ViveProofs.CodeColumns.Scope.Members
 import Vive.Surface.Frame.Family.Pass
 
 /-! Nested projection preserves an original physical entry for each
@@ -9,7 +10,7 @@ namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (ExpandedRow)
 open Vive.Surface.Frame.Substitution (instantiate)
 open Vive.Surface.Frame.Substitution renaming Bindings → Env
-open Vive.Surface.Frame.CodeProjection (indent)
+open Vive.Surface.Frame.CodeProjection (indent members)
 open Vive.Surface.Frame.FamilyPass (original)
 namespace Projection
 
@@ -17,7 +18,7 @@ def Binds (P : Env → Prop) (codes : Vive.Surface.Frame.Codes) (path : String) 
   ∀ r env f, P env → Selected codes path r env f → ∀ vs ∈ f.rows.toList, P (env.insertMany (Vive.Surface.Frame.Substitution.columns f.names vs))
 
 def Captured (before : List ExpandedRow) (P : Env → Prop) (x : ExpandedRow) :=
-  ∃ row ∈ before, ∃ env, P env ∧ x = instantiate row.origin row.text (indent row) env "  "
+  ∃ row ∈ before, ∃ env, P env ∧ x ∈ (members (instantiate row.origin row.text (indent row) env "  ")).toList
 
 theorem Captured.include_ (h : Captured xs P r) (all_ : ∀ x ∈ xs, x ∈ ys) : Captured ys P r := by
   obtain ⟨x,mem,proof⟩ := h; exact ⟨x,all_ _ mem,proof⟩
@@ -30,8 +31,8 @@ theorem origin (plan : Rows codes path lines env margin xs ys) (ok : Binds P cod
   refine Rows.rec (motive_1:=one) (motive_2:=many) ?_ ?_ ?_ ?_ ?_ plan valid hit
   · intros; simp [one]
   · intro r m env tail out aligned _ _ ih valid hit
-    rcases List.mem_cons.mp hit with rfl|h
-    · exact ⟨_,.head _,_,valid,by rw [aligned]⟩
+    rcases List.mem_append.mp hit with h|h
+    · exact ⟨_,.head _,_,valid,by simpa only [aligned] using h⟩
     · exact (ih valid h).include_ (fun _ m => .tail _ m)
   · intro r m ts stop env f tail first body next expanded out _ _ _ sel cut _ _ inner rest valid hit
     rcases List.mem_append.mp hit with h|h
@@ -44,6 +45,15 @@ theorem origin (plan : Rows codes path lines env margin xs ys) (ok : Binds P cod
     · exact left one h
     · exact right more h
 
+theorem spelling (hit : x ∈ (members row).toList) :
+    x = row ∨ ∃ cells ⊆ Vive.Source.tokens row.text,
+      x = {text := "  " ++ String.intercalate " " cells, origin := {number:=row.origin.number}} := by
+  unfold members at hit
+  split at hit
+  · exact .inl (List.mem_singleton.mp hit)
+  · obtain ⟨child,mem,rfl⟩ := List.mem_map.mp hit
+    exact .inr ⟨_,(ViveProofs.CodeColumns.Members.origin mem).tokens,rfl⟩
+
 def endRow (n : Nat) := original (n+1) "end"
 
 def intro (file : String) (lines : Array String) (pos : Nat) (row : ExpandedRow) :=
@@ -53,7 +63,8 @@ theorem row_origin (plan : Expansion path lines pos previous books index stop ys
     (valid : P {}) (m : x ∈ ys) :
     intro path lines pos x ∨ (∃ n, n < lines.size ∧ x = endRow n) ∨
       (∃ j, ∃ hj : j < lines.size, x = original (j+1) lines[j]) ∨
-      (∃ j, ∃ hj : j < lines.size, ∃ env margin, P env ∧ x = instantiate {number:=j+1} lines[j] margin env "  ") := by
+      (∃ j, ∃ hj : j < lines.size, ∃ env margin, P env ∧
+        x ∈ (members (instantiate {number:=j+1} lines[j] margin env "  ")).toList) := by
   obtain ⟨n,schema,rest,expanded,entries,head,_,live,_,slice,_,_,_,_,rows,order,title,rfl⟩ := plan
   rw [List.mem_append] at m
   rcases m with pre|data

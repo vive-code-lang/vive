@@ -46,7 +46,8 @@ static-code-declaration = "static", "codes", code-name, [ "c", [ code-name ] ],
                           INDENT, "columns", code-column, { code-column }, NEWLINE,
                           [ "order", "by", "name", NEWLINE ], projected-rows, DEDENT, "end", NEWLINE ;
 projected-rows = projected-row, { projected-row } ;
-projected-row = ( code-member | family-name ), { [ code-name, ":" ], ( code-attribute | family-symbol ) }, NEWLINE
+projected-name = code-member | family-name ;
+projected-row = ( projected-name | "(", projected-name, { projected-name }, ")" ), { [ code-name, ":" ], ( code-attribute | family-symbol ) }, NEWLINE
               | "static", "for", family-parameters, "in", ( code-name | family-name | family-rows ),
                 NEWLINE, INDENT, projected-rows, DEDENT ;
 code-rows = code-row, { code-row } ;

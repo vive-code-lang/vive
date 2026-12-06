@@ -489,8 +489,9 @@ static codes Index c lookup index_key by label
 end
 static codes Tokens lookup token_key
   columns row:u16
+  order by name
   static for member in Index
-    member Index::{member}
+    (alias_{member} member) Index::{member}
 end
 arithmetic wrapping
 static for (member,n) in Tokens
@@ -549,7 +550,7 @@ fn reported() -> value:word
   guard Kind.len == 8 && Index.len == 3
   guard next_token(18446744073709551615)? == 0
   guard next_token(1)? == 2
-  guard token_key("Black")? == 0
+  guard token_key("Black")? == 0, token_key("alias_Blue")? == 4, Tokens_row[4] == 1
   guard index_key("ink")? == 0
   guard Index_group[0] == 3 && Index_id[0] == 1
   guard index_key(Index_label[2])? == 2

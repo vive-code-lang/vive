@@ -52,6 +52,14 @@ def select (codes : Codes) (path : String) (row : ExpandedRow) (env : Substituti
 
 def indent (row : ExpandedRow) := FamilyBody.padding row.text
 
+/-- Split a grouped row after substituting its names and cells. Sorting
+    and lookup then see each member with the same authored source line. -/
+def members (row : ExpandedRow) : Array ExpandedRow :=
+  if row.text.toSubstring.trimLeft.front != '(' then #[row] else
+    let line : Source.Line := ⟨row.origin.number,Source.tokens row.text,none,1⟩
+    ((CodeColumns.groupedRow line).map fun child =>
+      {text := "  " ++ String.intercalate " " child.words, origin := {number:=row.origin.number}}).toArray
+
 def emit (codes : Codes) (path : String) (lines : Array String) (env : Substitution.Bindings)
     (margin : Nat) (rows : List ExpandedRow) (out : Array ExpandedRow) : Except String (Array ExpandedRow) := do
   let row :: tail := rows | return out
@@ -68,7 +76,7 @@ def emit (codes : Codes) (path : String) (lines : Array String) (env : Substitut
     emit codes path lines env margin next out
   else
     let bound := Substitution.instantiate row.origin row.text margin env "  "
-    emit codes path lines env margin tail (out.push bound)
+    emit codes path lines env margin tail (out ++ members bound)
 partial_fixpoint
 
 def label (r : ExpandedRow) := (Source.tokens r.text).head!.takeWhile (· != '=')

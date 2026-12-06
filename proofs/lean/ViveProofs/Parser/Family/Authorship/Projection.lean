@@ -18,11 +18,15 @@ theorem projected (plan : Projection.Expansion path lines pos prev books index s
     exact ⟨text,raw,by rw [at_]; exact src,by rw [at_]; exact hit,
       .inr (.inr (.inr ⟨by rw [at_],lines,pos,prev,books,index,stop,ys,read,plan,mem⟩))⟩
   have ok : Projection.Binds (fun _ => True) index.codes path := fun _ _ _ _ _ _ _ => True.intro
-  rcases Projection.row_origin plan ok True.intro mem with hd | ⟨i,hi,eq⟩ | ⟨i,hi,rfl⟩ | ⟨i,hi,env,k,_,rfl⟩
+  rcases Projection.row_origin plan ok True.intro mem with hd | ⟨i,hi,eq⟩ | ⟨i,hi,rfl⟩ | ⟨i,hi,env,k,_,entry⟩
   · exact synthetic live (Projection.intro_site hd)
   · exact synthetic hi (by rw [eq]; rfl)
   · simpa only [getElem!_pos lines i hi] using direct src read hi
-  · let site : RowOrigin := {number:=i+1}
+  · rcases (Projection.spelling entry).symm with ⟨cells,_,row⟩ | rfl
+    · apply synthetic hi
+      rw [row]
+      simp only [(Diagnostics.Substitution.origin {number:=i+1} lines[i] k env "  ").2]
+    let site : RowOrigin := {number:=i+1}
     let segs := Diagnostics.Substitution.plan lines[i] k env "  "
     let out := instantiate site lines[i] k env "  "
     obtain ⟨raw,hit,len⟩ := authored read hi

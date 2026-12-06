@@ -108,11 +108,10 @@ theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p
   split at step
   · cases step; exact inv.variant _
   split at step <;> try {cases step; exact inv}
-  simp only [pure_bind,capturedRows] at step
   obtain ⟨_,qual,step⟩ := bind_ok step
   obtain ⟨⟨_,_⟩,dec,step⟩ := bind_ok step
   cases step
-  exact declared inv (qualify_rows (located _ (capture safe)) qual) dec
+  exact declared inv (qualify_rows (located _ (by rw [capturedRows]; exact capture safe)) qual) dec
 
 end Projection
 

@@ -32,7 +32,7 @@ structure Origin (parent child : Line) : Prop where
 
 private theorem Origin.same (row : Line) : Origin row row := ⟨rfl,rfl,rfl,id,fun _ h => h⟩
 
-private theorem origin (hit : child ∈ groupedRow parent) : Origin parent child := by
+theorem origin (hit : child ∈ groupedRow parent) : Origin parent child := by
   unfold groupedRow at hit
   split at hit
   next rest words =>

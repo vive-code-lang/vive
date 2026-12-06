@@ -537,9 +537,10 @@ end
 ```
 
 Here `hue("Blue")?` returns 0. `Hue_group[0]` is 9 and `Hue_wire[0]` is 64.
-Without `order by name`, the first row is `Red`. Duplicates are errors in
-either order. The result is an ordinary code family available to later
-projections and importers.
+Without `order by name`, the first row is `Red`. A group such as
+`(alias_{member} member)` creates two rows with the same cells. Sorting
+places each name independently. Duplicates are errors in either order.
+Later projections and importers can use the result as an ordinary code family.
 
 Adding a name can shift the indexes of all names that sort after it.
 Use the original group and wire value when an external identifier must

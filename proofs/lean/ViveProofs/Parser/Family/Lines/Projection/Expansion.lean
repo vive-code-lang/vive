@@ -44,13 +44,18 @@ theorem file (h : Parser.Family.Projection.Expansion path lines pos previous boo
     exact advance input known ok
   refine ⟨?_,scope⟩
   intro x m
-  rcases row_origin h (binds scope) (by intro k v eq; simp at eq) m with hd|⟨_,_,rfl⟩|⟨j,hj,rfl⟩|⟨j,hj,env,k,valid,rfl⟩
+  rcases row_origin h (binds scope) (by intro k v eq; simp at eq) m with hd|⟨_,_,rfl⟩|⟨j,hj,rfl⟩|⟨j,hj,env,k,valid,entry⟩
   · exact title rows hd
   · exact (by decide : Single "end")
   · exact rows _ (Array.mem_toList_iff.mpr (Array.getElem_mem hj))
-  · unfold Single
-    simp only [String.toList,output]
-    exact ordinary (rows _ (Array.mem_toList_iff.mpr (Array.getElem_mem hj))) (by decide : Single "  ") valid
+  · have one : Single (Vive.Surface.Frame.Substitution.instantiate {number:=j+1} lines[j] k env "  ").text := by
+      unfold Single
+      simp only [String.toList,output]
+      exact ordinary (rows _ (Array.mem_toList_iff.mpr (Array.getElem_mem hj))) (by decide : Single "  ") valid
+    rcases Parser.Family.Projection.spelling entry with rfl | ⟨cells,sub,rfl⟩
+    · exact one
+    · have kept : Written cells := fun _ m => words one _ (sub m)
+      exact Single.append (by decide) (kept.join (by decide))
 
 end Projection
 

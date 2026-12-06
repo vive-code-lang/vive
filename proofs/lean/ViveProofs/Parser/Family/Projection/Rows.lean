@@ -39,7 +39,7 @@ mutual
     | row (align : indent r = margin) (plain : ¬FamilyDirective.selection r.text.toSubstring.trimLeft)
         (rest : Rows codes path lines env margin tail out) :
         Rows codes path lines env margin (r::tail)
-          (Substitution.instantiate r.origin r.text margin env "  " :: out)
+          ((members (Substitution.instantiate r.origin r.text margin env "  ")).toList ++ out)
     | loop (align : indent r = margin) (loop_ : FamilyDirective.selection r.text.toSubstring.trimLeft)
         (capture : Block.Capture path lines (r.origin.number-1) ts stop)
         (family : Selected codes path ⟨Block.source lines (r.origin.number-1) stop,{number:=r.origin.number-1+1}⟩ env f)
@@ -112,7 +112,7 @@ theorem emitted (h : emit codes path lines env m rows acc = .ok out)
             by rw [b,a,List.append_assoc]⟩
       next plain =>
         obtain ⟨ys,rest,b⟩ := emitted h (fun y mem => live y (.tail _ mem))
-        exact ⟨_,.row (beq_iff_eq.mp aligned) plain rest,by simpa using b⟩
+        exact ⟨_,.row (beq_iff_eq.mp aligned) plain rest,by simpa [List.append_assoc] using b⟩
     next => contradiction
 termination_by rows.length
 decreasing_by
