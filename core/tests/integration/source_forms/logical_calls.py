@@ -598,11 +598,14 @@ fn caller(start:word) -> result:word
   with edit box as ..
     let read = fn(i:word) -> n:word
       return selected + i
+    let change = fn()
+      selected += 1
     values[start] = 9
+    change()?
     out = read(1)?
   return out
 """, [WORD])
-    assert observe(fn, 1)[0] == 10
+    assert observe(fn, 1)[0] == 11
     check_framed(work)
 
 
