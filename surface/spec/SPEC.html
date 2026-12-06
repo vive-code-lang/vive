@@ -475,10 +475,13 @@ follows the same bound evaluation, index and read on both exits.</p>
 <code>count = ..row</code> uses the destination type, or <code>word</code> for a fresh name,
 as it would in a longer destination list.</p>
 <p>In an indented procedure, simple result names can form a space-separated
-group, as in its header. <code>first second = pair(x)?</code> writes both results. In
-<code>first second = second, first</code>, the comma separates the two expressions
-to evaluate before the swap. If the first name is a statement keyword,
-use commas throughout the destination list, as in <code>read, write = flags(x)?</code>.</p>
+group, as in its header. <code>first second = pair(x)?</code> writes both results.
+An assignment or binding can use the same positional cells as a call
+on its right side. <code>first second = second first</code> swaps two values.
+The same groups work in explicit returns on either exit, as in
+<code>return 1 row.low row.high</code> and <code>fail start stop, length - start</code>.
+If the first destination is a statement keyword, use commas throughout
+its list, as in <code>read, write = flags(x)?</code>.</p>
 <p>In a logical procedure, <code>a b := p(x)?</code> binds both results in the
 current lexical scope. In <code>a b := u16(x), u32(y)</code>, the expressions
 supply the types. They evaluate from left to right with the enclosing
@@ -1501,7 +1504,9 @@ member-write = CORE-NAME, [ &quot;:&quot;, logical-value ] ;
 frame-window = &quot;..&quot;, [ logical-value ] | logical-value, &quot;,&quot;, logical-value ;
 frame-place = ( CORE-NAME | family-name ), { &quot;.&quot;, CORE-NAME | &quot;[&quot;, ( frame-window | logical-value ), &quot;]&quot; } ;
 logical-values = logical-value, { &quot;,&quot;, logical-value } ;
-logical-result = logical-value | &quot;..&quot;, ( field-literal | place-path ) ;
+(* An indented assignment, binding, return or fail can also supply
+   one positional group between commas or up to the end of the statement. *)
+logical-result = logical-value | &quot;..&quot;, ( field-literal | place-path ) | positional-group ;
 logical-results = logical-result, { &quot;,&quot;, logical-result } ;
 (* A bare identifier here must resolve to an opened code member. *)
 logical-set-member = code-number | IDENT ;
@@ -1519,10 +1524,11 @@ frame-value-arguments = frame-value-argument, { &quot;,&quot;, frame-value-argum
    path syntax as static rows. A mode, operator or range uses the
    ordinary argument grammar. Tested and policy calls use this rule too. *)
 positional-cell = family-constant, { &quot;.&quot;, ( IDENT | family-name ) } ;
+positional-group = positional-cell, positional-cell, { positional-cell } ;
 (* Named operands immediately follow a range in declaration order. *)
 frame-value-argument = [ CORE-NAME, &quot;:&quot; ], logical-value | argument-range
                      | ( &quot;edit&quot; | &quot;move&quot; ), frame-place, { frame-place }
-                     | positional-cell, positional-cell, { positional-cell } ;
+                     | positional-group ;
 argument-range = &quot;..&quot;, [ field-literal | place-path, [ &quot;..&quot; ] ] ;
 field-literal = [ &quot;-&quot; ], ( INT | FLOAT ) | &quot;true&quot; | &quot;false&quot; ;
 frame-primary = family-name | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | &quot;..&quot;, &quot;0&quot; | &quot;if&quot;, logical-value, &quot;then&quot;, logical-value, &quot;else&quot;, logical-value

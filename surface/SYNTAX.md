@@ -298,19 +298,21 @@ passes the outer `x` and binds the result to the inner `x`.
 ```vive
 private fn dimensions(x y:word) -> rows:u16, pixels:u32
   h w := u16(y), u32(x)
-  return h, w
+  return h w
 
 fn area(x y:word) -> size:word
-  h w := dimensions(x,y)?
+  h w := dimensions(x y)?
   return word(h) * word(w)
 ```
 
 With `=`, different branches can fill the same procedure-local places.
-With `:=`, the names belong to the current block. For simple names
-you can omit the commas on the left. The right side still separates
-expressions with commas. For example, `a b = b, a` swaps two
-values. Use commas between destinations that include a field or
-index, as in `row.low, row.high = hi, lo`.
+With `:=`, the names belong to the current block. Spaces can separate
+simple destination names. On the right, and after `return` or `fail`,
+use the same positional groups as in calls. For example, `a b = b a`
+reads both values before swapping them. A comma separates a group
+from an expression, as in `return found index, count + 1`. Use commas
+between destinations that include a field or index, as in
+`row.low, row.high = hi lo`.
 
 A result tuple can repeat a scalar literal with `..literal`. The
 destination list determines the width. In this example the first

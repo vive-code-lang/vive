@@ -1241,6 +1241,22 @@ fn caller(data:bytes, mode) -> a b c
         assert result.returncode == 1 and message in result.stderr
 
 
+def check_result_cells(work):
+    fn = export(work, """places: word
+private fn order x y -> first last ! first last
+  first last = x y
+  if x < y return first last
+  first last = last first
+  fail first last
+fn caller x y -> ok a b
+  if try order(x y first last) return 1 first last
+  return 0 first, last + 1
+""", [WORD, WORD])
+    assert observe(fn, 2, 7) == (1, 2, 7)
+    assert observe(fn, 7, 2) == (0, 2, 8)
+    check_framed(work)
+
+
 def check_tuple_binding(work):
     fn = export(work, """places: word
 private fn swap_widths(a:u16, b:u32) -> first:u32, second:u16
@@ -1919,7 +1935,7 @@ def main():
     # A loaded library may outlive its test. Give each caller.so a distinct path.
     for check in (
         check_result_selection, check_selected_window, check_inline_statement, check_fragment_bodies, check_tuple_ranges,
-        check_local_types, check_open_types, check_local_calls, check_tuple_binding, check_trailing_dimensions, check_opened_members,
+        check_local_types, check_open_types, check_local_calls, check_result_cells, check_tuple_binding, check_trailing_dimensions, check_opened_members,
         check_anonymous_results, check_result_lifetimes, check_tested_operands, check_positional_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_checked_constructor,

@@ -574,10 +574,13 @@ For one destination, `count := ..row` infers the type of `row.count`.
 as it would in a longer destination list.
 
 In an indented procedure, simple result names can form a space-separated
-group, as in its header. `first second = pair(x)?` writes both results. In
-`first second = second, first`, the comma separates the two expressions
-to evaluate before the swap. If the first name is a statement keyword,
-use commas throughout the destination list, as in `read, write = flags(x)?`.
+group, as in its header. `first second = pair(x)?` writes both results.
+An assignment or binding can use the same positional cells as a call
+on its right side. `first second = second first` swaps two values.
+The same groups work in explicit returns on either exit, as in
+`return 1 row.low row.high` and `fail start stop, length - start`.
+If the first destination is a statement keyword, use commas throughout
+its list, as in `read, write = flags(x)?`.
 
 In a logical procedure, `a b := p(x)?` binds both results in the
 current lexical scope. In `a b := u16(x), u32(y)`, the expressions
@@ -1743,7 +1746,9 @@ member-write = CORE-NAME, [ ":", logical-value ] ;
 frame-window = "..", [ logical-value ] | logical-value, ",", logical-value ;
 frame-place = ( CORE-NAME | family-name ), { ".", CORE-NAME | "[", ( frame-window | logical-value ), "]" } ;
 logical-values = logical-value, { ",", logical-value } ;
-logical-result = logical-value | "..", ( field-literal | place-path ) ;
+(* An indented assignment, binding, return or fail can also supply
+   one positional group between commas or up to the end of the statement. *)
+logical-result = logical-value | "..", ( field-literal | place-path ) | positional-group ;
 logical-results = logical-result, { ",", logical-result } ;
 (* A bare identifier here must resolve to an opened code member. *)
 logical-set-member = code-number | IDENT ;
@@ -1761,10 +1766,11 @@ frame-value-arguments = frame-value-argument, { ",", frame-value-argument } ;
    path syntax as static rows. A mode, operator or range uses the
    ordinary argument grammar. Tested and policy calls use this rule too. *)
 positional-cell = family-constant, { ".", ( IDENT | family-name ) } ;
+positional-group = positional-cell, positional-cell, { positional-cell } ;
 (* Named operands immediately follow a range in declaration order. *)
 frame-value-argument = [ CORE-NAME, ":" ], logical-value | argument-range
                      | ( "edit" | "move" ), frame-place, { frame-place }
-                     | positional-cell, positional-cell, { positional-cell } ;
+                     | positional-group ;
 argument-range = "..", [ field-literal | place-path, [ ".." ] ] ;
 field-literal = [ "-" ], ( INT | FLOAT ) | "true" | "false" ;
 frame-primary = family-name | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
