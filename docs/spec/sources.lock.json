@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ab10304a0d715ebce2d40d192aefacff0153f965",
+  "reviewed_commit": "03e01620b1cdbc8ccc91c433a90d1ca19f7e006c",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18818,7 +18818,16 @@
     },
     {
       "path": "core/Vive/Core/Optimize/PackedPredicate/Stride.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Link/Frame.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Inspect/Replacements.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Package/Replacements.lean"
     }
   ],
-  "review_reason": "Review typed selections from a nested record in logical expressions, call operands and loan origins."
+  "review_reason": "Review the physical record grammar, fresh lexical dependencies, edit replay, and the portable packed-lane functions."
 }

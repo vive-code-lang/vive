@@ -65,6 +65,16 @@ named fields of a child. In `struct Page bounds(start limit):Span tag:u8`,
 `page.limit` refers to `page.bounds.limit`. Construction, reflection
 and the native layout still see the stored fields `bounds` and `tag`.
 
+A file can open a [procedure prefix](../../surface/SYNTAX.md#select-calls-from-a-procedure-family)
+with `calls color: *`. Normal declarations and explicit selections
+keep precedence. Adding a competing name invalidates the dependent
+caller in a warm build.
+
+Run [`vive package inspect ROOT --edits changes.json`](../../surface/EDITING.md#try-shorter-spellings-in-a-package)
+to try shorter spellings and check the selected batch. In the
+library, [bit_unpack](../../core/std/packed-words.md#pack-the-same-field-from-eight-bytes)
+can compact and expand unsigned fields across eight bytes.
+
 Existing callers need no changes.
 
 ## Draft 453 / contract 466 — reuse named operands and specialize shared workers
@@ -8285,3 +8295,5 @@ Interface review at `3b218462bad958bda6395814bc309949d7d93007`: Review the share
 Interface review at `1d16166c100677ee043a3c86d2b7c62d37c43af2`: Review the flat template operands, checked delimiters and package disposer inventory.
 
 Interface review at `ab10304a0d715ebce2d40d192aefacff0153f965`: Review typed selections from a nested record in logical expressions, call operands and loan origins.
+
+Interface review at `03e01620b1cdbc8ccc91c433a90d1ca19f7e006c`: Review the physical record grammar, fresh lexical dependencies, edit replay, and the portable packed-lane functions.
