@@ -381,11 +381,11 @@ theorem qualified_iff {word : String} (ordinaryName : word ∉ headWords)
 /-- The selected field can acquire type arguments and a call frame when
     its receiver contains a subscript. The arguments follow that receiver. -/
 inductive Selection (mode : Bool) (child : ExprRule) (base : Expr) (field : Token) (s : Cursor) : Expr → Cursor → Prop
-  | plain (disabled : (mode && base.afterIndex) = false) :
+  | plain (disabled : base.methodCandidate mode (token s) = false) :
       Selection mode child base field s (.field base field) s
-  | field (enabled : (mode && base.afterIndex) = true) (name : Applied field s n t) (end_ : (token t).text ≠ "(") :
+  | field (enabled : base.methodCandidate mode (token s) = true) (name : Applied field s n t) (end_ : (token t).text ≠ "(") :
       Selection mode child base field s (.field base field) t
-  | method (enabled : (mode && base.afterIndex) = true) (name : Applied field s n u) (open_ : (token u).text = "(")
+  | method (enabled : base.methodCandidate mode (token s) = true) (name : Applied field s n u) (open_ : (token u).text = "(")
       (args : Arguments (CallActual mode child) (recording n.methodSuffix (advance u)) vals t) :
       Selection mode child base field s (.call n.methodSuffix (#[base] ++ vals)) t
 
@@ -408,7 +408,8 @@ theorem selection_iff :
     Reads (Parser.selectMember base key mode (Parser.argument mode)) s e t ↔ Selection mode ReadExpr base key s e t := by
   unfold Parser.selectMember
   rw [frame_args_eq]
-  cases active : (mode && base.afterIndex)
+  simp only [reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
+  cases active : base.methodCandidate mode (token s)
   · simp only [Bool.false_eq_true,↓reduceIte,reads_pure]
     constructor
     · rintro ⟨rfl,rfl⟩

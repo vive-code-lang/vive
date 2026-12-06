@@ -404,10 +404,13 @@ def Parser.windowPrefix? (logical : Bool) : Parse (Option Token) := do
 def Token.indexedMethod? (t : Token) : Option String :=
   if t.text.startsWith "." && t.text != "." then some (t.text.drop 1) else none
 
-def Expr.afterIndex : Expr → Bool
+private def Expr.afterIndex : Expr → Bool
   | .index .. => true
   | .field owner _ => owner.afterIndex
   | _ => false
+
+def Expr.methodCandidate (base : Expr) (logical : Bool) (next : Token) : Bool :=
+  logical && (next.text == "(" || next.text == "<") && base.afterIndex
 
 def Expr.indexedMethodCall : Expr → Bool
   | .call t _ | .propagate _ (.call t _) => t.indexedMethod?.isSome
@@ -432,7 +435,7 @@ def Token.methodSuffix (method : Token) : Token := {method with text := "." ++ m
 
 @[inline] def Parser.selectMember (base : Expr) (field : Token) (logical : Bool)
     (read : Parse Expr) : Parse Expr := do
-  unless logical && base.afterIndex do return .field base field
+  unless base.methodCandidate logical (← peek) do return .field base field
   let method ← Parser.applicationName field
   unless ← accept "(" do return .field base field
   Parser.recordCall method.methodSuffix
