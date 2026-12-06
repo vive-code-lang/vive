@@ -45,17 +45,6 @@ private def table (site : Site) (key : String) (index : Expr) : Read Extent := d
   effect site "call" [offsets, stop] .propagate
   return ⟨first, stop, .table key offsets row⟩
 
-/-- An implicit byte offset is exact in every arithmetic scope.
-    The read that follows checks that the whole cell fits. -/
-private def byteOffset (s : Site) (index : String) (width : Nat) : Read String := do
-  if width == 1 then return index
-  let offset ← temporary
-  let high ← temporary
-  effect s "mulhi" [high,index,toString width]
-  effect s "eq" [high,"0"] .propagate
-  discard <| valueInto (.binary (s.token "*%") (.name (s.token index)) (.literalAt s width)) offset
-  return offset
-
 private def collection (site : Site) (binder : Token) (second : Option Token)
     (r : CollectionRange) : Read Extent := do
   let (loan,src) := match r.source with
@@ -64,10 +53,12 @@ private def collection (site : Site) (binder : Token) (second : Option Token)
   let ty ← match components src with
     | some path => nameType (".".intercalate path)
     | none => pure none
-  let packed := match src,ty with
-    | .field root field, none => (Surface.Frame.PackedLayout.parse? field.text).map fun fmt => (root,fmt.bytes)
-    | _,_ => none
-  if second.isNone && r.bounds.isNone && loan.isNone && packed.isNone &&
+  let packed ← match src,ty with
+    | .field root field, none => do
+      let raw := if (← cellFormat? root).isSome then Expr.field root (root.site.token "bytes") else root
+      pure ((Surface.Frame.PackedLayout.parse? field.text).map fun fmt => (raw,fmt.bytes))
+    | _,_ => pure none
+  if second.isNone && r.bounds.isNone && loan.isNone && packed.isNone && (← cellFormat? src).isNone &&
       (ty.bind (← read).source.environment.shapes.indexed?).isNone then
     return ← view site src
   let s := src.site

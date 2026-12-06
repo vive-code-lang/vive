@@ -11,6 +11,33 @@ def address (e : Expr) : Read (String × List String) := do
   let root :: fields := (← name (".".intercalate parts)).splitOn "." | throw "missing address"
   return (root, fields)
 
+private def declaredType? (e : Expr) : Read (Option Core.Ty) := do
+  let some path := components e | return none
+  let ty ← nameType (".".intercalate path)
+  return ty.bind (← read).calls.storageType?
+
+def cellFormat? (e : Expr) : Read (Option Core.PackedFormat) :=
+  return (← declaredType? e).bind Core.Ty.packedFormat?
+
+/-- A projected byte view borrows the entire extent, including any tail. -/
+private def byteProjection? (e : Expr) : Read (Option (Expr × Core.Ty)) := do
+  let .field base tag := e | return none
+  if tag.text == "bytes" then
+    return (← cellFormat? base).map fun _ => (base, .bytes)
+  let some fmt := Core.PackedFormat.parse? tag.text | return none
+  match ← declaredType? base with
+  | some .bytes | some .mutbytes => return some (base, .packedBytes false fmt)
+  | _ => return none
+
+/-- A declared layout indexes whole cells. An explicit selector or raw
+    byte projection takes a byte offset. -/
+def byteAccess (e : Expr) : Read (Expr × Nat) := do
+  if let some fmt ← cellFormat? e then
+    return (.field e (e.site.token fmt.spelling), fmt.layout.bytes)
+  if let some (base, .bytes) ← byteProjection? e then
+    return (.field base (base.site.token "u8"), 1)
+  return (e, 1)
+
 def borrowType (e : Expr) : Read String := do
   if let some p ← selected? e then return "ref<" ++ p.ty ++ ">"
   let (root, fields) ← address e
@@ -90,6 +117,7 @@ def typeFor : Expr → Read String
     if n.isDecimal then return "f64"
     return (← nameType n.text).getD "word"
   | e@(.field base f) => do
+    if let some (_, ty) ← byteProjection? e then return ty.spelling
     if f.text == "bits" && (← bitProjection? (← typeFor base)).isSome then return "word"
     if let some ty ← hostStorage? e then return ty
     if let some p ← selected? e then return p.ty
@@ -103,7 +131,7 @@ def typeFor : Expr → Read String
     | some (.floating p) => return p.spelling
     | _ => pure ()
     if let some path ← selected? e then return path.ty
-    return ((Surface.Frame.PackedLayout.access? base).map (·.valueType)).getD "word"
+    return ((Surface.Frame.PackedLayout.access? (← byteAccess base).1).map (·.valueType)).getD "word"
   | .binary op a b => do
     if (Surface.comparison? op.text).isNone then
       let left ← typeFor a
@@ -166,10 +194,29 @@ def move (site : Site) (e : Expr) (target : Option String) : Read String := do
     return dst
   | _ => throw "nested field move"
 
+private def byteLength (site : Site) (base : Expr) : Read (String × String) := do
+  let (root, fields) ← address base
+  let src := ".".intercalate (root :: fields)
+  let size ← temporary
+  effect site "bytes.len" [size,src]
+  return (src,size)
+
 def projection (e : Expr) (target : Option String) : Read String := do
   let .field base f := e | throw "expected a field access"
   let site := f.toSite
+  if let some (src, ty) ← byteProjection? e then
+    let dst ← result target ty.spelling
+    let (root, size) ← byteLength site src
+    effect site "bytes.window" [dst,root,"0",size] .propagate
+    return dst
   if f.text == "len" then
+    let layout ← byteProjection? base
+    let fmt ← cellFormat? base
+    if layout.isSome || fmt.isSome then
+      let (_, raw) ← byteLength site ((layout.map Prod.fst).getD base)
+      if let some format := fmt <|> layout.bind (·.2.packedFormat?) then
+        return ← arithmetic (site.token "/") raw (toString format.layout.bytes) target
+      return ← put site target raw
     if let .name n := base then
       if (← nameType n.text).isNone then
         if let some group := (← read).source.environment.codes.group? n.text then
@@ -231,7 +278,20 @@ def packedRead (site : Site) (precision : Option IEEE.Precision) (dst : Option S
   let some p := precision | return bits
   fromRawBits site p.spelling (.fp p) bits dst
 
+/-- An implicit byte offset is exact in every arithmetic scope.
+    The following access checks that the whole cell fits. -/
+def byteOffset (s : Site) (index : String) (width : Nat) : Read String := do
+  if width == 1 then return index
+  if let some n := index.toNat? then
+    if n * width < UInt64.size then return toString (n * width)
+  let offset ← temporary
+  let high ← temporary
+  effect s "mulhi" [high,index,toString width]
+  effect s "eq" [high,"0"] .propagate
+  arithmetic (s.token "*%") index (toString width) (some offset)
+
 def load (site : Site) (base : Expr) (index : Read String) (target : Option String) : Read String := do
+  let (base, width) ← byteAccess base
   let (root, fields) ← address base
   if let some kind ← tableKind? base then
     if let .bytes pool := kind then
@@ -247,7 +307,7 @@ def load (site : Site) (base : Expr) (index : Read String) (target : Option Stri
     return bits
   let fmt := Surface.Frame.PackedLayout.access? base
   packedRead site (fmt.bind (·.precision)) target fun dst => do
-    let i ← index
+    let i ← byteOffset site (← index) width
     match fields with
     | [] => effect site ((← carrier root) ++ ".load") [dst, root, i] .propagate
     | [_] =>

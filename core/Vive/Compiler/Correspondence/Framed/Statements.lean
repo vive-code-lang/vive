@@ -88,17 +88,17 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
     packed site t.text endian.saved fun base fmt =>
       effect site "bytes.write" [base, i, fmt, v] .propagate
   | .index base at_ offset =>
+    let (base, width) ← byteAccess base
     let (root, fields) ← address base
     let format := Surface.Frame.PackedLayout.access? base
-    let precision := format.bind (·.precision)
-    let (i, v) ← if let some op := origin.update then do
-      let i ← holdBefore offset (← wordInput offset) e
-      let old := Expr.index base at_ (← savedIndex offset i.saved)
-      let rhs := Expr.binary op old e
-      let v ← precision.elim (word rhs) (floatPayload rhs)
-      consumes [i]
-      pure (i.saved,v)
-    else packedPair offset e precision
+    let held ← holdBefore offset (← wordInput offset) e
+    let i ← byteOffset at_ held.saved width
+    let rhs ← if let some op := origin.update then do
+      let old := Expr.index base at_ (← savedIndex offset i)
+      pure (Expr.binary op old e)
+    else pure e
+    let v ← (format.bind (·.precision)).elim (word rhs) (floatPayload rhs)
+    consumes [held]
     match fields with
     | [] => effect site ((← carrier root) ++ ".store") [root, i, v] .propagate
     | [_] =>

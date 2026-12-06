@@ -283,6 +283,12 @@ Use `le` or `be` for multi-byte layouts. Indexed access checks the entire
 field even under wrapping arithmetic. A callee can borrow a mutable view
 for reading when both layouts match.
 
+The independent `sourceFramed` check follows these indices through
+the [converter and scalar reads](access.vive). Try
+`vive coverage core/tests/integration/object_views/access.vive readings_total`
+from the repository root. The check distinguishes a cell index from
+a byte offset and retains the selected byte order.
+
 From raw bytes, bind `samples := data.u24be` or pass `data.u24be` to a
 typed parameter. Use `samples.bytes` for the full backing extent, including
 any incomplete trailing field. In `data.u24be[offset]`, the explicit layout
