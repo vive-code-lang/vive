@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "93f9fa3c3534e28e8cb29674043e8c4243114cce",
+  "reviewed_commit": "bf9f930933689a92e2f13a93d827815429ccbf0e",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18802,5 +18802,5 @@
       "path": "core/Vive/Source/NumericTables.lean"
     }
   ],
-  "review_reason": "Review the typed consumers of successful calls and unannotated field groups in logical structs."
+  "review_reason": "Review the shared integer classification, source edit suggestions and lexical membership lookup."
 }

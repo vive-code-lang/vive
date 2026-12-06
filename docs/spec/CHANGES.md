@@ -23,6 +23,13 @@ A struct can share its file’s `places:` default. An explicit type still
 governs the group it ends. The default supplies only a trailing group
 on each line.
 
+Type aliases of the same integer range need only a copy. The `--shorten`
+query can suggest replacing a redundant conversion with a bare read.
+
+In an integer membership test, a name opened by `codes:` can appear
+alongside literal numbers. An explicit family prefix keeps the list
+within that family.
+
 Existing callers need no changes.
 
 ## Draft 453 / contract 466 — reuse named operands and specialize shared workers
@@ -8229,3 +8236,5 @@ Interface review at `bda0fcc9aef77252d19404fc8708ff00f89798a9`: Review domain in
 Interface review at `7277e00dcc87a9e6afcf9768231d1f351ff45e7b`: Review typed explicit conversions, the integer value theorem and the tuple-based library definitions.
 
 Interface review at `93f9fa3c3534e28e8cb29674043e8c4243114cce`: Review the typed consumers of successful calls and unannotated field groups in logical structs.
+
+Interface review at `bf9f930933689a92e2f13a93d827815429ccbf0e`: Review the shared integer classification, source edit suggestions and lexical membership lookup.
