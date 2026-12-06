@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.ByteLayout
 import Vive.Core.IR.Integer
 import Vive.HostView.IR
 import Vive.IEEE.Format
@@ -10,6 +11,7 @@ inductive Ty where
   | integer (domain : IntDomain)
   | array (count : Nat) (elem : Ty)
   | view (writable : Bool) (elem : Ty)
+  | packedBytes (writable : Bool) (layout : PackedFormat)
   | host (kind : HostView.Kind)
   | boolean | word | octet | fp (p : IEEE.Precision) | owner | span | bytes | mutbytes | var (name : String) | named (name : String) (args : List Ty)
   | cell (elem : Ty) | buf (elem : Ty) | slots (elem : Ty) | compact (elem : Ty)
@@ -20,6 +22,7 @@ inductive Ty where
 namespace Ty
 
 private def leafEq : Ty → Ty → Bool
+  | .packedBytes w f, .packedBytes v g => w == v && decide (f = g)
   | .boolean, .boolean | .word, .word | .octet, .octet | .owner, .owner | .span, .span | .bytes, .bytes | .mutbytes, .mutbytes => true
   | .host x, .host y => decide (x = y)
   | .integer x, .integer y => decide (x = y)
@@ -58,6 +61,7 @@ instance : LawfulBEq Ty where
 /-- Only the outer constructor and immediate names enter a lookup key. Exact
     equality still distinguishes nested type arguments. -/
 def headHash : Ty → UInt64
+  | .packedBytes w f => mixHash 23 (mixHash (hash w) (hash f.spelling))
   | .view w _ => mixHash 19 (hash w)
   | .array n _ => mixHash 18 (hash n)
   | .integer d => mixHash 17 (mixHash (hash d.lo) (hash d.hi))
@@ -110,6 +114,7 @@ structure Ty.Spellings where
   host : HostView.Kind → String := HostView.Kind.spelling
 
 @[specialize] def Ty.spell (style : Ty.Spellings) : Ty → String
+  | .packedBytes w f => (if w then "mutbytes" else "bytes") ++ "<" ++ f.spelling ++ ">"
   | .boolean => "bool" | .host h => style.host h
   | .integer d => style.integer d
   | .fp p => p.spelling
@@ -149,8 +154,22 @@ def Ty.isHostBorrow : Ty → Bool
   | .host _ => true
   | _ => false
 
+/-- Preserve the storage descriptor when a typed window crosses the C boundary. -/
+def Ty.bytesOf (writable : Bool) : Option PackedFormat → Ty
+  | none => if writable then .mutbytes else .bytes
+  | some fmt => .packedBytes writable fmt
+
+def Ty.packedFormat? : Ty → Option PackedFormat
+  | .packedBytes _ fmt => some fmt
+  | _ => none
+
+def Ty.byteCarrier : Ty → Ty
+  | .packedBytes w _ => Ty.bytesOf w none
+  | t => t
+
 /-- Byte views borrow external storage for the duration of their call. -/
 def Ty.isByteView : Ty → Bool
+  | .packedBytes .. => true
   | .bytes | .mutbytes => true
   | _ => false
 
@@ -161,19 +180,22 @@ def Ty.isTypedView (t : Ty) := t matches .view ..
 
 def Ty.isWindow (t : Ty) := t.isByteView || t.isTypedView
 
-def Ty.isExclusiveView (t : Ty) := t == .mutbytes || (t matches .view true _)
+def Ty.isExclusiveView (t : Ty) := t == .mutbytes || (t matches .view true _ | .packedBytes true _)
 
 def Ty.isLoan : Ty → Bool
+  | .packedBytes .. => true
   | .view .. | .ref _ | .slice _ | .span | .bytes | .mutbytes => true
   | _ => false
 
 def Ty.isBorrowed : Ty → Bool
+  | .packedBytes .. => true
   | .host _ => true
   | .span | .bytes | .mutbytes | .view .. | .ref _ | .slice _ => true
   | _ => false
 
 /-- Borrowed slots own no storage. Abstract type parameters may own storage. -/
 def Ty.owns : Ty → Bool
+  | .packedBytes .. => false
   | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .span | .bytes | .mutbytes | .view .. | .ref _ | .slice _ => false
   | _ => true
 

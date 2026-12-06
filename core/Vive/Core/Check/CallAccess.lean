@@ -13,6 +13,7 @@ def Ty.lendsOctets : Ty → Ty → Bool
 /-- A shared call loan preserves the backing storage, element type and extent. -/
 def Ty.sharedView? : Ty → Option Ty
   | .mutbytes => some .bytes
+  | .packedBytes true f => some (.packedBytes false f)
   | .view true t => some (.view false t)
   | _ => none
 
@@ -20,17 +21,28 @@ def Ty.reborrowsAs (actual formal : Ty) : Bool :=
   actual.sharedView?.any (· == formal)
 
 theorem Ty.sharedView_cases (h : Ty.sharedView? actual = some formal) :
-    (actual = .mutbytes ∧ formal = .bytes) ∨
+    (∃ fmt, actual = Ty.bytesOf true fmt ∧ formal = Ty.bytesOf false fmt) ∨
     ∃ t, actual = .view true t ∧ formal = .view false t := by
   unfold Ty.sharedView? at h
   split at h
-  · exact .inl ⟨rfl, (Option.some.inj h).symm⟩
+  · exact .inl ⟨none, rfl, (Option.some.inj h).symm⟩
+  · exact .inl ⟨some _, rfl, (Option.some.inj h).symm⟩
   · exact .inr ⟨_, rfl, (Option.some.inj h).symm⟩
   · cases h
 
 /-- A shared formal may borrow a matching exclusive view. -/
 def Ty.acceptsCallArg (formal actual : Ty) : Bool :=
   actual == formal || actual.reborrowsAs formal
+
+/-- An explicit raw projection may acquire or discard a scalar layout.
+    A call or ordinary typed window preserves it. -/
+def Ty.acceptsByteWindow (target parent : Ty) : Bool :=
+  parent.isByteView && (!target.isExclusiveView || parent.isExclusiveView) &&
+    (target.packedFormat?.isNone || parent.packedFormat?.isNone || target.packedFormat? == parent.packedFormat?)
+
+@[simp] theorem Ty.carrier_isByteView (t : Ty) : t.byteCarrier.isByteView = t.isByteView := by
+  cases t <;> try rfl
+  case packedBytes w f => cases w <;> rfl
 
 /-- A byte result may originate at a typed window. The projecting
     instruction establishes the byte layout and the actual bounds. -/
@@ -45,9 +57,12 @@ theorem Ty.acceptsCallArg_iff (formal actual : Ty) :
 theorem Ty.byteView_actual (parent : Ty.isByteView dst) (ok : Ty.acceptsCallArg dst t) : t.isByteView := by
   rcases (Ty.acceptsCallArg_iff _ _).mp ok with rfl | shared
   · exact parent
-  rcases Ty.sharedView_cases shared with ⟨rfl,_⟩ | ⟨_,_,rfl⟩
-  · rfl
+  rcases Ty.sharedView_cases shared with ⟨fmt,rfl,_⟩ | ⟨_,_,rfl⟩
+  · cases fmt <;> rfl
   · contradiction
+
+theorem Ty.byteWindow_parent (ok : Ty.acceptsByteWindow dst t) : t.isByteView :=
+  (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp ok).1).1
 
 /-- A product can retain an allocation through its fields. Inline C objects
     and scoped positions can lend temporary storage that ends with the frame. -/
@@ -69,7 +84,7 @@ theorem Proc.regionLender_window {d : Proc} (h : d.regionLender records view own
 
 /-- Repeated scalar positions also require a read-only body in ScalarInputs.checkCalls. -/
 def Ty.requiresUniqueActual : Ty → Bool
-  | .bytes | .boolean | .word | .octet | .integer _ | .fp _ => false
+  | .bytes | .packedBytes false _ | .boolean | .word | .octet | .integer _ | .fp _ => false
   | _ => true
 
 -- Generate the equations here so importing proofs can reuse this module's matcher.
@@ -79,7 +94,7 @@ attribute [local simp] Ty.requiresUniqueActual
     is exclusive. Using the same mutable parameter twice gives no such fact. -/
 def ByteRanges.separateArgs (d : Proc) (src dst : Nat) : Bool :=
   match d.args[src]?, d.args[dst]? with
-  | some a, some b => src != dst && a.ty.isByteView && b.ty == .mutbytes
+  | some a, some b => src != dst && a.ty.isByteView && b.ty.byteCarrier == .mutbytes
   | _, _ => false
 
 /-- A prefix ends exactly at its count, even when the caller supplies that count. -/
@@ -112,7 +127,7 @@ structure WindowActual where
     The body check separately certifies repeated scalar inputs. -/
 def WindowActual.compatible (a b : WindowActual) : Bool :=
   a.slot != b.slot || (a.formal.isScalar && b.formal.isScalar) || (a.formal.isByteView && b.formal.isByteView &&
-    ((a.formal == .bytes && b.formal == .bytes) || windowsApart a.window b.window))
+    ((a.formal.byteCarrier == .bytes && b.formal.byteCarrier == .bytes) || windowsApart a.window b.window))
 
 namespace CallWindow
 export CallRange (needsBounds)

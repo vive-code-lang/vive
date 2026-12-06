@@ -12,15 +12,9 @@ structure PackedLayout where
   precision : Option IEEE.Precision
 
 def PackedLayout.parse? (name : String) (selected := false) : Option PackedLayout := do
-  let floating := name.startsWith "f"
-  let raw := if floating then "u" ++ name.drop 1 else name
-  let layout ← (Core.ByteLayout.parse (if selected then raw ++ "le" else raw)).toOption
-  let precision ← if !floating then pure none else
-    match layout.bytes with
-    | 4 => pure (some IEEE.Precision.binary32)
-    | 8 => pure (some IEEE.Precision.binary64)
-    | _ => none
-  return { raw, bytes := layout.bytes, precision }
+  let format ← Core.PackedFormat.parse? (if selected then name ++ "le" else name)
+  let raw := format.layout.spelling
+  return { raw := if selected then raw.dropRight 2 else raw, bytes := format.layout.bytes, precision := format.precision }
 
 def PackedLayout.valueType (format : PackedLayout) : String :=
   format.precision.elim "word" IEEE.Precision.spelling

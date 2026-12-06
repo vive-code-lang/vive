@@ -31,7 +31,7 @@ theorem Realizes.simple (st : Realizes g f s) (shape : Shape g op) (reads : Read
     Realizes g (result g f op true) out.slots := by
   have matched := simple_sound (st.facts (args := #[])) ran known ⟨by
     rintro w view rfl read
-    exact st.byteRegion (byte_layout (Ty.byteView_actual shape.2.1 shape.2.2)) read, by
+    exact st.byteRegion (byte_layout (Ty.byteWindow_parent shape.2.2)) read, by
     rintro dst src rfl; exact fresh dst src rfl⟩
   simp only [Edges.observed, success, if_true] at matched
   apply Describes.realizes _ matched

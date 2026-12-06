@@ -204,7 +204,7 @@ def Check.actualRoots (d : Proc) (args : List Nat) (ns : LoanOrigin String) :
 
 @[inline] def Check.mutableLoans (scope : TransferScope) (pc : Nat) (s : Live)
     (bindings : List (Nat × Slot)) (actual : Nat) (formal : Slot) : Result Unit := do
-  if formal.ty == .mutbytes && SlotState.hasLoan s actual then
+  if formal.ty.byteCarrier == .mutbytes && SlotState.hasLoan s actual then
     let passed := bindings.filterMap fun (i,arg) =>
       if arg.live && arg.ty.scopeRoot? scope.program.records == some .mutbytes then some i else none
     unless ScopedRecords.coversMutableLoans s actual passed.contains do
@@ -244,7 +244,7 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
     return s
   | .lendOctets dst src => unchanged do
     fresh dst; read src
-    if (slot dst).ty == .mutbytes then available src
+    if (slot dst).ty.byteCarrier == .mutbytes then available src
     pure (s.set! dst (← borrowState scope s dst src))
   | .object (.lend dst src ..) => unchanged do
     fresh dst; read src
@@ -378,7 +378,7 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
       word grid.pitch
       word grid.rows
       word grid.index
-    if (slot dst).ty == .mutbytes then available src
+    if (slot dst).ty.byteCarrier == .mutbytes then available src
     pure (s.set! dst (← borrowState scope s dst src))
   | .pack dst fields => unchanged do
     let inplace := partition (slot) dst fields

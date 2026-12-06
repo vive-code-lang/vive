@@ -15,6 +15,8 @@ inductive Accepts (records : List Record) : Ty → HostInput → Prop where
   | span : Accepts records .span (.span words)
   | bytes : Accepts records .bytes (.bytes data)
   | mutable : Accepts records .mutbytes (.mutbytes data)
+  | packed : Accepts records (.packedBytes false fmt) (.bytes data)
+  | packedEdit : Accepts records (.packedBytes true fmt) (.mutbytes data)
   | text : Accepts records (.host .text) (.text s)
   | record (declared : records.find? (·.name == n) = some rec_) (length : xs.length = rec_.fields.length)
       (slots : ∀ pair ∈ (rec_.fields.map Field.ty).zip xs, Accepts records pair.1 pair.2) :

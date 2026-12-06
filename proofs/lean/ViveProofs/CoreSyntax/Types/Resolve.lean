@@ -13,7 +13,8 @@ open Header (bind_iff)
 inductive Meaning (ctor : String → List Ty → Result Ty) : TypeExpr → Ty → Prop where
   | array (child : Meaning ctor t x) : Meaning ctor (.array n t) (.array n x)
   | integer : Meaning ctor (.integer d) (.ofIntDomain d)
-  | app (children : Each (Meaning ctor) args tys) (lookup : ctor name tys = .ok ty) :
+  | packed (layout : TypeExpr.packed? name args = some fmt) : Meaning ctor (.app name args) (.packedBytes fmt.1 fmt.2)
+  | app (ordinary : TypeExpr.packed? name args = none) (children : Each (Meaning ctor) args tys) (lookup : ctor name tys = .ok ty) :
       Meaning ctor (.app name args) ty
 
 theorem resolveExpr_iff (scope : TypeScope) (expr : TypeExpr) :
@@ -32,14 +33,20 @@ theorem resolveExpr_iff (scope : TypeScope) (expr : TypeExpr) :
       exact .array ((resolveExpr_iff scope t).mp child)
     · intro h; cases h with | array child => exact ⟨_,(resolveExpr_iff scope t).mpr child,rfl⟩
   | app n ts =>
-    rw [TypeScope.resolveExpr,bind_iff]
+    rw [TypeScope.resolveExpr]
     constructor
-    · rintro ⟨_,children,lookup⟩
-      exact .app (((each_iff _).mp children).imp (fun t _ _ ok => (resolveExpr_iff scope t).mp ok)) lookup
+    · cases h : TypeExpr.packed? n ts with
+      | some fmt => intro hit; cases hit; exact .packed h
+      | none =>
+        intro hit
+        obtain ⟨_,children,lookup⟩ := bind_iff.mp hit
+        exact .app h (((each_iff _).mp children).imp (fun t _ _ ok => (resolveExpr_iff scope t).mp ok)) lookup
     · intro h
       cases h with
-      | app children lookup =>
-        exact ⟨_,(each_iff _).mpr (children.imp (fun t _ _ ok => (resolveExpr_iff scope t).mpr ok)),lookup⟩
+      | packed layout => rw [layout]; rfl
+      | app ordinary children lookup =>
+        rw [ordinary]
+        exact bind_iff.mpr ⟨_,(each_iff _).mpr (children.imp (fun t _ _ ok => (resolveExpr_iff scope t).mpr ok)),lookup⟩
 termination_by sizeOf expr
 decreasing_by
   all_goals simp_wf

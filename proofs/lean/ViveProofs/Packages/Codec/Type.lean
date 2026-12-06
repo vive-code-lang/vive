@@ -28,6 +28,10 @@ private theorem decoded (ty : Ty) : reader.decode (write ty) = some ty := by
   case integer d => exact structure_ Ty.integer (domain d)
   case host k => exact structure_ Ty.host (host k)
   case fp p => cases p <;> rfl
+  case packedBytes w f =>
+    cases f with
+    | integer l => cases l <;> cases w <;> rfl
+    | floating p b => cases p <;> cases b <;> cases w <;> rfl
   case array n t ih =>
     change ((reader.decode (write t)) >>= fun x => some (Ty.array n x)) = _
     rw [ih]; rfl

@@ -27,6 +27,7 @@ def write : Ty → Json
   | .span => .str "span"
   | .bytes => .str "bytes"
   | .mutbytes => .str "mutbytes"
+  | .packedBytes w f => object "packedBytes" [("writable",toJson w),("format",toJson f.spelling)]
   | .integer value => object "integer" [("domain",toJson value)]
   | .host value => object "host" [("kind",toJson value)]
   | .fp value => object "fp" [("p",toJson value)]
@@ -50,7 +51,7 @@ decreasing_by
 
 /-- Constructor priority for inputs carrying more than one tag. -/
 private def alternatives := ["destination","fp","cell","buf","integer","host","var","ref",
-  "compact","slots","slice","destinations","array","named","view"]
+  "compact","slots","slice","destinations","array","named","view","packedBytes"]
 
 private def literal : String → Option Ty
   | "boolean" => some .boolean
@@ -79,6 +80,7 @@ private def payload (read : Part j → Option Ty) (tag : String) (p : Part j) : 
   | "destination" => (child ()).map Ty.destination
   | "array" => return .array (← p.get "count") (← child ())
   | "view" => return .view (← p.get "writable") (← child ())
+  | "packedBytes" => return .packedBytes (← p.get "writable") (← Core.PackedFormat.parse? (← p.get "format"))
   | "named" => return .named (← p.get "name") (← (← p.field "args").arguments read)
   | _ => none
 

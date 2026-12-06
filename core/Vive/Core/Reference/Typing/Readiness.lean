@@ -62,6 +62,7 @@ theorem ready (forms : RecordForms g.records) (sig : Signature g)
     rfl
   case load => exact ⟨storage_input refs (words_input shape.2), args⟩
   case openSpan => exact ⟨storage_input refs (words_input shape.2.2), args.2, args.1⟩
+  case byteStore => rw [refs, mutable_byte_layout shape]; exact ⟨data_fits,args.2,args.1⟩
   case byteLoad => rw [refs, byte_layout shape.2]; exact ⟨data_fits, args⟩
   case borrowCell => exact ⟨storage_input refs (cell_input sig types), args⟩
   case cellStorage dst src narrow =>

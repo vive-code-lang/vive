@@ -12,19 +12,19 @@ open SystemOp (word_iff)
 open Header (bind_iff)
 
 private theorem windows (ok : Ty.isWindow t) :
-    t = .bytes ∨ t = .mutbytes ∨ ∃ w e, t = .view w e := by
-  cases t <;> first | contradiction | exact .inl rfl | exact .inr (.inl rfl) | exact .inr (.inr ⟨_,_,rfl⟩)
+    t = .bytes ∨ t = .mutbytes ∨ (∃ w f, t = .packedBytes w f) ∨ ∃ w e, t = .view w e := by
+  cases t <;> first | contradiction | exact .inl rfl | exact .inr (.inl rfl) | exact .inr (.inr (.inl ⟨_,_,rfl⟩)) | exact .inr (.inr (.inr ⟨_,_,rfl⟩))
 
-private theorem byteKinds (ok : Ty.isByteView t) : t = .bytes ∨ t = .mutbytes := by
-  cases t <;> first | contradiction | exact .inl rfl | exact .inr rfl
+private theorem byteKinds (ok : Ty.isByteView t) : t = .bytes ∨ t = .mutbytes ∨ ∃ w f, t = .packedBytes w f := by
+  cases t <;> first | contradiction | exact .inl rfl | exact .inr (.inl rfl) | exact .inr (.inr ⟨_,_,rfl⟩)
 
 private theorem implies_iff (p q : Bool) : (!p || q) = true ↔ (p → q) := by
   cases p <;> cases q <;> decide
 
 private theorem capture (p : Ty.isWindow src) (q : Ty.isWindow dst)
     (ok : ObjectShape.opening rs src dst = .ok o) : Window rs src dst o := by
-  rcases windows p with rfl | rfl | ⟨w,t,rfl⟩ <;>
-    rcases windows q with rfl | rfl | ⟨v,u,rfl⟩ <;> try contradiction
+  rcases windows p with rfl | rfl | ⟨_,_,rfl⟩ | ⟨w,t,rfl⟩ <;>
+    rcases windows q with rfl | rfl | ⟨_,_,rfl⟩ | ⟨v,u,rfl⟩ <;> try contradiction
   all_goals simp only [ObjectShape.opening,pure_bind] at ok
   all_goals try
     obtain ⟨shape,item,made⟩ := bind_iff.mp ok
@@ -47,13 +47,13 @@ private theorem generate (range : Window rs src dst o) :
     Ty.isWindow src ∧ Ty.isWindow dst ∧ ObjectShape.opening rs src dst = .ok o := by
   cases range with
   | fromBytes raw item =>
-    rcases byteKinds raw with rfl | rfl <;> refine ⟨rfl,rfl,?_⟩ <;>
+    rcases byteKinds raw with rfl | rfl | ⟨_,_,rfl⟩ <;> refine ⟨rfl,rfl,?_⟩ <;>
       simp [ObjectShape.opening,Reference.ObjectCodec.generated item,Ty.isTypedView] <;> rfl
   | same item =>
     refine ⟨rfl,rfl,?_⟩
     simp [ObjectShape.opening,Reference.ObjectCodec.generated item,Ty.isTypedView] <;> rfl
   | toBytes raw item plain =>
-    rcases byteKinds raw with rfl | rfl <;> refine ⟨rfl,rfl,?_⟩ <;>
+    rcases byteKinds raw with rfl | rfl | ⟨_,_,rfl⟩ <;> refine ⟨rfl,rfl,?_⟩ <;>
       simp [ObjectShape.opening,Reference.ObjectCodec.generated item,(implies_iff ..).mpr plain,bind,Except.bind,pure,Except.pure]
 
 private theorem permissions (parent target : Ty) (next : Result Op) :

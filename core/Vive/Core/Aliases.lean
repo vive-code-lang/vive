@@ -84,7 +84,9 @@ def TypeScope.resolveApp (scope : TypeScope) (bound : List (String × Ty)) (n : 
 def TypeScope.resolveExpr (scope : TypeScope) (bound : List (String × Ty)) : TypeExpr → Result Ty
   | .array n elem => return .array n (← scope.resolveExpr bound elem)
   | .integer d => pure (.ofIntDomain d)
-  | .app n args => do scope.resolveApp bound n (← args.mapM (scope.resolveExpr bound))
+  | .app n args => match TypeExpr.packed? n args with
+    | some fmt => pure (.packedBytes fmt.1 fmt.2)
+    | none => do scope.resolveApp bound n (← args.mapM (scope.resolveExpr bound))
 
 def TypeScope.resolve (scope : TypeScope) (params : List String) (source : String) : Result Ty := do
   scope.resolveExpr (params.map fun n => (n,.var n)) (← TypeExpr.read source)
@@ -122,6 +124,7 @@ where
       return (.array n t, scope)
     if let .integer d := node then return (.ofIntDomain d,scope)
     let .app n args := node | throw "expected type application"
+    if let some fmt := TypeExpr.packed? n args then return (.packedBytes fmt.1 fmt.2,scope)
     let mut scope := scope
     let mut ts := #[]
     for arg in args do

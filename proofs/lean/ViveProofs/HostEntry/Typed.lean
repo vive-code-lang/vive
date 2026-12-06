@@ -67,7 +67,7 @@ theorem Binding.interpreted (bound : Binding rs ty x start v added) (forms : Hos
   case octet => exact .octet
   case integer => exact Shaped.integer _ _
   case span => exact .span
-  case bytes | mutable => rw [emissions] at ready; exact .bytes ready.one
+  case bytes | mutable | packed | packedEdit => rw [emissions] at ready; exact .bytes ready.one
   case text => rw [emissions] at ready; exact .text ready.one
   case nil => exact .product rfl (by simp)
   case cons head tail ih it ps valid ready =>

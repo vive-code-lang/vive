@@ -39,7 +39,7 @@ theorem actual_layout (app : Application g d [] xs ws) (actual : xs[j]? = some i
   simp only [List.zip_nil_right, Disposal.subst_empty] at relation
   rcases relation with eq | shared
   · simp [eq]
-  rcases Ty.sharedView_cases shared with ⟨left,right⟩ | ⟨_,left,right⟩ <;>
+  rcases Ty.sharedView_cases shared with ⟨_ | _,left,right⟩ | ⟨_,left,right⟩ <;>
     rw [left,right] <;> exact ⟨rfl,rfl⟩
 
 theorem actual_live (target : g.callee name = some d)

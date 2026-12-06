@@ -77,7 +77,7 @@ private def hostInput? (s : Slot) (i : Nat) : Option Input :=
   else if s.ty == .boolean then some (.boolean i)
   else if let .host kind := s.ty then some (.host i kind)
   else if s.ty == .span then some (.span i)
-  else if s.ty.isByteView then some (.bytes i (s.ty == .mutbytes))
+  else if s.ty.isByteView then some (.bytes i s.ty.isExclusiveView)
   else if isState s.ty then some (.object i s.ty)
   else if let some (ty, writable) := Object.address? s then some (.address i ty writable)
   else some (.object i s.ty)
@@ -108,7 +108,7 @@ private def Lane.window (layout : Layout) (lane : Lane) (elem : Ty) : Parameter 
 private def Lane.parameter (layout : Layout) (owned : Std.HashSet Ty) (lane : Lane) : Parameter :=
   match lane.carrier with
   | .view _ elem => lane.window layout elem
-  | .bytes | .mutbytes => lane.window layout .octet
+  | .bytes | .mutbytes | .packedBytes .. => lane.window layout .octet
   | .slice elem => .wrapped "vv_slice *" s!"::vive::borrowed::slice<{layout.ctype elem}>" lane.name
   | .ref elem =>
     if owned.contains elem then

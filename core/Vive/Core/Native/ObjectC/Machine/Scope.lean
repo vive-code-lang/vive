@@ -32,7 +32,7 @@ inductive Kind where
   deriving DecidableEq, Repr
 
 def kind (rs : List Record) (t : Ty) := match t with
-  | .bytes | .mutbytes => Kind.view 1
+  | .bytes | .mutbytes | .packedBytes .. => Kind.view 1
   | .view _ ty => match ObjectShape.ofType rs ty with
     | .ok shape => .view shape.layout.size
     | _ => .other

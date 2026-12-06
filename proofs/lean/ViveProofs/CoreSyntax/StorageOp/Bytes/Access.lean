@@ -10,10 +10,11 @@ open Vive.Core
 open Check (OperandScope)
 open SystemOp (Typed)
 
-def ViewType (ty : Ty) := ty = .bytes ∨ ty = .mutbytes
+def ViewType (ty : Ty) := ty.byteCarrier = .bytes ∨ ty.byteCarrier = .mutbytes
 
 theorem viewType_iff : ty.isByteView = true ↔ ViewType ty := by
-  cases ty <;> simp [Ty.isByteView,ViewType]
+  cases ty <;> simp [Ty.isByteView,ViewType,Ty.byteCarrier]
+  case packedBytes w f => cases w <;> simp [Ty.bytesOf]
 
 def View (s : OperandScope) (n : String) (i : Nat) := SystemOp.Place s n i ∧ ViewType (s.slot i).ty
 
@@ -25,18 +26,29 @@ theorem view_iff (s : OperandScope) (name : String) :
   simp only [pure_bind,refused_bind,Header.bind_iff,require,viewType_iff,pure,Except.pure,Except.ok.injEq,View,SystemOp.Place]
   simp
 
+def Editable (s : OperandScope) (n : String) (i : Nat) :=
+  SystemOp.Place s n i ∧ (s.slot i).ty.byteCarrier = .mutbytes
+
+theorem editable_iff (s : OperandScope) (name : String) :
+    (do
+      let i ← s.index name
+      unless (s.slot i).ty.byteCarrier == Ty.mutbytes do throw s!"'{name}' is not a mutable byte view"
+      return i) = .ok i ↔ Editable s name i := by
+  simp only [pure_bind,refused_bind,Header.bind_iff,require,beq_iff_eq,pure,Except.pure,Except.ok.injEq,Editable,SystemOp.Place]
+  simp
+
 def Permission (s : OperandScope) (dst src : Nat) :=
-  Local s dst ∧ dst ≠ src ∧ ((s.slot dst).ty = .mutbytes → (s.slot src).ty = .mutbytes)
+  let d := (s.slot dst).ty
+  let p := (s.slot src).ty
+  Local s dst ∧ dst ≠ src ∧ (d.isExclusiveView → p.isExclusiveView) ∧
+    (d.packedFormat? = none ∨ p.packedFormat? = none ∨ d.packedFormat? = p.packedFormat?)
 
-private theorem access (dst src : Ty) (d : ViewType dst) (s : ViewType src) :
-    dst.acceptsCallArg src ↔ (dst = .mutbytes → src = .mutbytes) := by
-  rcases d with rfl|rfl <;> rcases s with rfl|rfl <;> decide
-
-theorem permission_iff (d : View s a i) (v : View s b j) :
+theorem permission_iff (_d : View s a i) (v : View s b j) :
     (¬((i < s.arguments && (s.slot i).origins.isNone) || i == j) ∧
-      (s.slot i).ty.acceptsCallArg (s.slot j).ty) ↔ Permission s i j := by
-  rw [access _ _ d.2 v.2]
-  cases e : (s.slot i).origins <;> simp [Permission,Local,e,and_assoc]
+      (s.slot i).ty.acceptsByteWindow (s.slot j).ty) ↔ Permission s i j := by
+  have parent := viewType_iff.mpr v.2
+  cases e : (s.slot i).origins <;> cases w : (s.slot i).ty.isExclusiveView <;>
+    simp [Ty.acceptsByteWindow,Permission,Local,e,w,parent,and_assoc,or_assoc]
 
 def SpanSource (s : OperandScope) (name : String) (src : Nat) :=
   SystemOp.Place s name src ∧ (s.slot src).ty ∈ [Ty.owner,.span,.ref .owner]

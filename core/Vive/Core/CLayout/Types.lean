@@ -21,7 +21,7 @@ def methodLayout? (slot : Ty × MethodMode) : Option Ty :=
 
 def typeDependencies (p : Checked) (t : Ty) : Result (List Ty) := do
   match t with
-  | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes => return []
+  | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes | .packedBytes .. => return []
   | .var n => throw ("unresolved native type parameter: " ++ n)
   | .view _ e | .array _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => return [e]
   | .named name args =>
@@ -174,7 +174,7 @@ def Layout.ctype (l : Layout) : Ty → String
   | .owner => "vv_owner"
   | .span => "vv_span"
   | .slice _ => "vv_slice"
-  | .view w _ => if w then "vv_mutbytes" else "vv_bytes"
+  | .view w _ | .packedBytes w _ => if w then "vv_mutbytes" else "vv_bytes"
   | .bytes => "vv_bytes"
   | .mutbytes => "vv_mutbytes"
   | t@(.cell _) => l.namePrefix ++ "cell_" ++ l.typeId t
@@ -263,8 +263,8 @@ partial def Layout.exchange (l : Layout) (p : Checked) (t : Ty) (left right : St
   | .buf _ => return fields [("data", "void *"), ("len", "size_t"), ("cap", "size_t")]
   | .slots _ => return fields [("data", "void *"), ("used", "unsigned char *"), ("len", "size_t"), ("cap", "size_t")]
   | .span => return fields [("data", "const uint64_t *"), ("len", "size_t")]
-  | .bytes => return fields [("data", "const uint8_t *"), ("len", "size_t")]
-  | .mutbytes => return fields [("data", "uint8_t *"), ("len", "size_t")]
+  | .bytes | .packedBytes false _ => return fields [("data", "const uint8_t *"), ("len", "size_t")]
+  | .mutbytes | .packedBytes true _ => return fields [("data", "uint8_t *"), ("len", "size_t")]
   | .slice _ => return fields [("data", "const void *"), ("len", "size_t")]
   | .compact elem =>
     let storage ← l.exchange p (.buf elem) ("(" ++ left ++ ").storage") ("(" ++ right ++ ").storage")
@@ -287,7 +287,7 @@ def Layout.dropName (l : Layout) (t : Ty) : String :=
 def Layout.drop (l : Layout) (t : Ty) (place : String) : String :=
   if let some host := l.hostBinding t then host.dropSymbol ++ "(&(" ++ place ++ "));" else
   match t with
-  | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .span | .bytes | .mutbytes | .view .. | .ref _ | .slice _ => ""
+  | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .span | .bytes | .mutbytes | .packedBytes .. | .view .. | .ref _ | .slice _ => ""
   | .owner => "vv_owner_drop(&(" ++ place ++ "));"
   | _ => l.dropName t ++ "(&(" ++ place ++ "));"
 

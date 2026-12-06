@@ -8,6 +8,8 @@ namespace ViveProofs.CoreSyntax.StorageOp.Bytes
 
 private theorem named (names : Named s n) (h : View s n i) : Place n := names _ h.1
 
+private theorem editable (names : Named s n) (h : Editable s n i) : Place n := names _ h.1
+
 private theorem span (names : Named s n) (h : SpanSource s n i) : Place n := names _ h.1
 
 private theorem layout (h : LayoutName n l) : Layout n := ⟨l,h⟩
@@ -34,7 +36,7 @@ theorem lexical_on (names : NamesOn s ws) : Meaning s ws op → Form ws := by
   all_goals repeat' apply And.intro
   all_goals try rfl
   all_goals expose_names names
-  all_goals solve_by_elim [Named.typed,Named.word,named,span,layout,each]
+  all_goals solve_by_elim [Named.typed,Named.word,named,editable,span,layout,each]
 
 theorem lexical (names : Names s) : Meaning s ws op → Form ws :=
   lexical_on (names.on _)

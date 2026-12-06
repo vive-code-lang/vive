@@ -34,10 +34,10 @@ def ProbeArgument.prepare (s : Slot) (text : String) (index : Nat) : Result Prob
     let n ← Reference.parseIntInput s.ty text
     return ⟨s.name,.word n,[d.rep.ctype],[s!"({d.rep.ctype})UINT64_C({n})"],none,none⟩
   let (ty,input,values,region) ← match s.ty with
-    | .bytes | .mutbytes => do
+    | .bytes | .mutbytes | .packedBytes .. => do
       unless text.startsWith "hex:" do throw s!"{s.name} expects hex: followed by byte pairs"
       let data := ByteArray.mk (← bytes (text.drop 4).toList).toArray
-      let writable := s.ty == .mutbytes
+      let writable := s.ty.isExclusiveView
       pure ("uint8_t",if writable then HostInput.mutbytes data else .bytes data,
         data.data.toList.map (toString ·.toNat),some writable)
     | .span => do

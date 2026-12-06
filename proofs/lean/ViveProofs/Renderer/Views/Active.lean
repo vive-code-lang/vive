@@ -91,6 +91,7 @@ private theorem ready (good : atom op) (sig : Signature g) (types : HasOperands 
       cases indirect : path.indirect <;> simpa [indirect] using refs
     rw [field,project_layout hit]
     rfl
+  case byteStore => rw [refs,mutable_byte_layout shape]; exact ⟨data_fits,args.2,args.1⟩
   case byteLoad => rw [refs, byte_layout shape.2]; exact ⟨data_fits, args⟩
   case len => exact storage_input refs (length_input sig types)
   case lookup => simp [WordOperand,refs,shape,layout,data_fits]

@@ -5,6 +5,28 @@ import ../../../std/acquire.vive
 record Sample repr C align 8 on:bool measurement:range<-1000,1000> history:array<i16,2> derive copy forget
 
 type Writable<T> = mutview<T>
+type Readings = bytes<u24be>
+
+private fn reading<T>(data:Readings, i:word, context:T) -> v:word = data[i]
+
+fn replace_reading(edit data:mutbytes<u24be>, start count i value:word) -> previous:word
+  prior := reading(data[start,count], i, 0)?
+  data[start + i] = value
+  return prior
+
+fn readings_total(data:mutbytes) -> n:word
+  readings := data.u24be
+  total := readings.bytes.len
+  for value in readings
+    total += value
+  for value in readings.u16le
+    total += value
+  return total
+
+fn copy_float(edit data:mutbytes<f32le>, i:word) -> n:word
+  value := data[i]
+  data[0] = value
+  return value.bits
 
 fn project<T>(data:mutbytes, first count:word) -> rows:Writable<T>@data
   view.open rows data first count ?

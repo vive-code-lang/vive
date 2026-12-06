@@ -86,8 +86,9 @@ private theorem octets {ty : Ty} (lends : ty.lendsOctets t) (edit : t.isExclusiv
   unfold Ty.lendsOctets at lends
   split at lends <;> first | contradiction | rfl
 
-private theorem window (bytes : t.isByteView) (edit : t.isExclusiveView) : t = Ty.mutbytes := by
-  cases t <;> first | contradiction | rfl
+private theorem window {t : Ty} (bytes : t.isByteView) (edit : t.isExclusiveView) : t.byteCarrier = Ty.mutbytes := by
+  cases t <;> first | contradiction | rfl | skip
+  case packedBytes w f => cases w <;> first | contradiction | rfl
 
 set_option maxHeartbeats 0 in
 theorem guarded_of_opening (types : Shape g op) (schema : (op matches .unpack .. | .caseOf ..) →
@@ -131,7 +132,7 @@ theorem guarded_of_opening (types : Shape g op) (schema : (op matches .unpack ..
   all_goals have eq := Option.some.inj origin
   all_goals subst src
   case object.lend | object.view | object.project => simp [guard,edit]; rfl
-  case lendOctets => simp [guard,octets types edit]; rfl
+  case lendOctets => simp [guard,octets types edit,Ty.byteCarrier]; rfl
   case openWindow => simp [guard,window types.2.1 edit]; rfl
   case destination.claim =>
     have slot := types.1

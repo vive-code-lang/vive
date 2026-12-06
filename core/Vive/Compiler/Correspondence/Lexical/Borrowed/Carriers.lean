@@ -16,7 +16,7 @@ inductive Carrier where
 
 def Carrier.read : Ty → Carrier
   | .word => .word
-  | .bytes | .mutbytes => .view .bytes
+  | .bytes | .mutbytes | .packedBytes .. => .view .bytes
   | .span => .view .words
   | _ => .foreign
 

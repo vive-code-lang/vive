@@ -63,6 +63,8 @@ theorem resolveExpr (aliases : Templates scope) (bound : Bound xs) (syntax_ : Pa
     cases eq; exact .array (ih item)
   | app _ ih =>
     rw [TypeScope.resolveExpr] at read
+    split at read
+    · cases read; exact .packedBytes
     obtain ⟨ts,each,apply_⟩ := bind_ok read
     refine constructor_ aliases bound ?_ apply_
     intro t hit

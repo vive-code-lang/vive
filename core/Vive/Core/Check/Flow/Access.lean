@@ -73,7 +73,7 @@ theorem duties (one : simple op) (roots : Typing.Plain.Unbound g) :
   simp [roots b] at mem
 
 def guard (ty : Nat → Ty) : Op → Option Nat
-  | .lendOctets dst src | .openWindow ⟨dst,src,_,_,_⟩ => if ty dst == .mutbytes then some src else none
+  | .lendOctets dst src | .openWindow ⟨dst,src,_,_,_⟩ => if (ty dst).byteCarrier == .mutbytes then some src else none
   | .object (.lend dst src ..) | .object (.view dst src ..) | .object (.project dst src ..) => if (ty dst).isExclusiveView then some src else none
   | _ => none
 

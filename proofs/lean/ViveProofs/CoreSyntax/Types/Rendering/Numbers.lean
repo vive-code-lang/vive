@@ -57,6 +57,35 @@ private instance named (s : String) : Decidable (Header.Name s) := by
   unfold Header.Name Grammar.Lexical.Name Grammar.Lexical.Subsequent Grammar.Lexical.Initial
   split <;> infer_instance
 
+theorem format_name (f : PackedFormat) : Header.Name f.spelling := by
+  cases f with
+  | integer l => cases l <;> decide
+  | floating p b => cases p <;> cases b <;> decide
+
+private theorem format_regular (f : PackedFormat) : f.spelling ≠ "array" := by
+  cases f with
+  | integer l => cases l <;> decide
+  | floating p b => cases p <;> cases b <;> decide
+
+theorem format_readback (f : PackedFormat) : PackedFormat.parse? f.spelling = some f := by
+  cases f with
+  | integer l => cases l <;> rfl
+  | floating p b => cases p <;> cases b <;> rfl
+
+theorem Printed.packed (scope : TypeScope) (w : Bool) (f : PackedFormat) : Printed scope (.packedBytes w f) := by
+  let name := if w then "mutbytes" else "bytes"
+  have head : Header.Name name := by cases w <;> decide
+  have regular : Regular name [f.spelling] := by cases w <;> simp [Regular,name]
+  have args : ∀ x ∈ [f.spelling], Token x := by simp; exact .name (format_name f)
+  have spell : (Ty.packedBytes w f).spelling = applied name [f.spelling] := by rw [Ty.spelling,Ty.spell]; rfl
+  constructor <;> rw [spell]
+  · exact Token.applied (Token.name head) args
+  let unit := TypeExpr.app f.spelling []
+  have format : TypeExpr.packed? name [unit] = some (w,f) := by
+    cases w <;> simp [name,unit,TypeExpr.packed?,format_readback] <;> rfl
+  exact ⟨_,.named (application head args) regular (.cons (simple (format_name f) (format_regular f)) .nil),
+    Meaning.packed format⟩
+
 private theorem arrayName : Header.Name "array" := by decide
 private theorem rangeName : Header.Name "range" := by decide
 private theorem repName (r : IntRep) : Header.Name r.spelling := by
@@ -91,7 +120,7 @@ private theorem full_lookup (r : IntRep) : TypeExpr.builtinAtom r.spelling = som
 private theorem full (scope : TypeScope) (ok : Scope scope) (r : IntRep) : Printed scope (.ofIntDomain (.full r)) := by
   constructor <;> rw [full_label]
   · exact Token.name (repName r)
-  refine ⟨_,simple (repName r) ?_,.app .nil ?_⟩
+  refine ⟨_,simple (repName r) ?_,.app (by unfold TypeExpr.packed?; cases (r.spelling == "bytes" || r.spelling == "mutbytes") <;> rfl) .nil ?_⟩
   · rcases r with ⟨s,w⟩
     cases s <;> cases w <;> decide
   rcases scope with ⟨aliases,rs,hosts⟩

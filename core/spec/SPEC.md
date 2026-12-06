@@ -1291,6 +1291,7 @@ storage-type = integer-type | "bool" | "f32" | "f64"
              | "array<", storage-type, ",", NAT, ">"
              | ( "view<" | "mutview<" ), storage-type, ">"
              | "word" | "owner" | "span" | "bytes" | "mutbytes"
+             | ( "bytes<" | "mutbytes<" ), packed-layout, ">"
              | NAME, [ "<", storage-type, { ",", storage-type }, ">" ]
              | "buffer<", storage-type, ">" | "slots<", storage-type, ">"
              | "ref<", storage-type, ">" | "slice<", storage-type, ">" | "slice.", storage-type ;
@@ -1358,6 +1359,7 @@ table-header = [ "private" ], "table", NAME, table-width, [ "offsets", NAME, tab
 storage-table = table-header, NL, { table-row }, "end", NL ;
 byte-layout = "u8" | "u16le" | "u16be" | "u24le" | "u24be"
             | "u32le" | "u32be" | "u48le" | "u48be" | "u64le" | "u64be" ;
+packed-layout = byte-layout | "f32le" | "f32be" | "f64le" | "f64be" ;
 storage-bytefields = "bytefields", NAME, WORD-LITERAL, byte-field, { byte-field }, NL ;
 byte-field = NAME, ":", byte-layout, "@", WORD-LITERAL ;
 layout-entry = NAME, ":", byte-layout ;

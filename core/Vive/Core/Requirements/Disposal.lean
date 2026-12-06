@@ -10,7 +10,7 @@ open Typing
 
 private def leaf : Ty → Prop
   | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .host _
-  | .span | .bytes | .mutbytes | .ref _ | .slice _ | .view .. => True
+  | .span | .bytes | .mutbytes | .packedBytes .. | .ref _ | .slice _ | .view .. => True
   | _ => False
 
 private inductive Settled (rs : List Record) : Ty → Prop

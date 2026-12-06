@@ -63,7 +63,7 @@ def layout (records : List Record) : Ty → Layout
   | .span => .span
   | .ref t => .reference t
   | .slice t => .slice t
-  | .bytes | .mutbytes | .view .. => .bytes
+  | .bytes | .mutbytes | .packedBytes .. | .view .. => .bytes
   | .array n elem => .product (List.replicate n elem)
   | .buf t => .buffer t
   | .slots t => .indexed t

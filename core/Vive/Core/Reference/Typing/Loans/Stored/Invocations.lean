@@ -23,7 +23,7 @@ private theorem aligned (app : Application g d [] xs ws) (arg : xs[j]? = some i)
   simp only [List.zip_nil_right,Disposal.subst_empty] at kind
   obtain eq | view := kind
   · rw [eq]
-  obtain ⟨a,b⟩ | ⟨_,a,b⟩ := Ty.sharedView_cases view <;> rw [a,b] <;> rfl
+  obtain ⟨_ | _,a,b⟩ | ⟨_,a,b⟩ := Ty.sharedView_cases view <;> rw [a,b] <;> rfl
 
 private theorem at_arg (app : Application g d ts xs ws) (formal : d.args[j]? = some dst) : ∃ i, xs[j]? = some i := by
   have bound : j < xs.length := app.2.1.symm ▸ (List.getElem?_eq_some_iff.mp formal).1

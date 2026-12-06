@@ -17,7 +17,7 @@ def Meaning (s : OperandScope) (ws : List String) (op : Op) :=
   let owner := fun n => Typed s n .owner
   let span := fun n => Typed s n .span
   let dst := fun n => Typed s n .word
-  let mutableView := fun n => Typed s n .mutbytes
+  let mutableView := Editable s
   let w := SystemOp.Word s
   match ws with
   | ["alloc",a,b] | ["owner.new",a,b] => two Operation.alloc (owner a) (w b) op

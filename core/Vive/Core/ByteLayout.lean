@@ -3,18 +3,6 @@ import Vive.Core.IR.Program
 /-! Byte layout names, shifts and representable buffer extents. -/
 namespace Vive.Core
 
-def ByteLayout.parse : String → Result ByteLayout
-  | "u8" => .ok .u8 | "u16le" => .ok .u16le | "u16be" => .ok .u16be
-  | "u24le" => .ok .u24le | "u24be" => .ok .u24be
-  | "u32le" => .ok .u32le | "u32be" => .ok .u32be
-  | "u48le" => .ok .u48le | "u48be" => .ok .u48be
-  | "u64le" => .ok .u64le | "u64be" => .ok .u64be
-  | s => .error s!"unknown byte layout '{s}'"
-
-def ByteLayout.spelling (layout : ByteLayout) : String :=
-  if layout == .u8 then "u8"
-  else "u" ++ toString (8 * layout.bytes) ++ (if layout.bigEndian then "be" else "le")
-
 def ByteLayout.shiftAt (layout : ByteLayout) (offset : Nat) :=
   8 * (if layout.bigEndian then layout.bytes - 1 - offset else offset)
 

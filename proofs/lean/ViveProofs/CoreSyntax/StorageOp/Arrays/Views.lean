@@ -31,6 +31,7 @@ def Target (t : Ty) (parent : Bool) (goal : Option Ty) : Prop :=
   match t with
   | .bytes => goal = none
   | .mutbytes => goal = none ∧ parent
+  | .packedBytes w _ => goal = none ∧ (w → parent)
   | .view write elem => goal = some elem ∧ (write → parent)
   | _ => False
 

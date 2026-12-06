@@ -110,7 +110,7 @@ theorem checked_join_loans (s : Parallel.Site) (d : Proc) (frame : Nat → View)
 /-- Admitted whole arguments, including reborrowed windows, have compatible loans.
     Every in-bounds pair of subranges selected for a transfer is therefore disjoint. -/
 theorem separateArgs_subspans (d : Proc) (frame : Nat → View) {s t : Span}
-    (typed : ∀ i a, d.args[i]? = some a → a.ty.isByteView = true → a.ty = byteTy (frame i).mode)
+    (typed : ∀ i a, d.args[i]? = some a → a.ty.isByteView = true → a.ty.byteCarrier = byteTy (frame i).mode)
     (loans : ∀ i j a b, i ≠ j → d.args[i]? = some a → d.args[j]? = some b →
       a.ty.isByteView = true → b.ty.isByteView = true → (frame i).loan.compatible (frame j).loan)
     (apart : separateArgs d src dst = true)
@@ -123,7 +123,7 @@ theorem separateArgs_subspans (d : Proc) (frame : Nat → View) {s t : Span}
     | some b =>
       simp [separateArgs, ha, hb] at apart
       obtain ⟨⟨ne, read⟩, write⟩ := apart
-      have view : b.ty.isByteView = true := by rw [write]; rfl
+      have view : b.ty.isByteView = true := by rw [←Ty.carrier_isByteView,write]; rfl
       have mode := typed dst b hb view
       have exclusive : (frame dst).mode = .write := by
         cases h : (frame dst).mode <;> simp_all [byteTy]

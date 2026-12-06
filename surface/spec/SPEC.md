@@ -1250,6 +1250,16 @@ Inside a procedure, `static if flag` or `static if !flag` selects a block at ela
 
 ### Read and write packed fields
 
+In `bytes<L>` and `mutbytes<L>`, `L` is a fixed unsigned or floating
+byte layout. For width `w` and byte extent `b`, `src.len` is the integer
+quotient `b / w`. Indexing and windows count complete fields. An indexed
+access requires `i < src.len`, including in a wrapping context, and
+starts at byte `i * w`. A window must fit in the complete-field count.
+`src.bytes` exposes the full byte extent, including any incomplete tail.
+Use `src.u24be` as a view value to choose a layout. In the explicit
+access `src.u24be[at]`, `at` is a byte offset. A mutable argument can
+be borrowed for reading under the same layout.
+
 A literal table can derive row boundaries for a logical caller. For example, `private table octets u8 offsets ends u16` defines ordinary private lookup procedures for the payload and its endpoints. Consecutive endpoint lookups delimit one encoded fragment. [Core literal tables](../../core/spec/SPEC.md#vc-016)
 
 A [numeric table](../../core/design/packages.md#attach-attributes-to-named-codes)

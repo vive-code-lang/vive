@@ -41,6 +41,7 @@ def kind (rs : List Record) (b : Binding) : Ty → Result Kind
   | .host (.slice .text) => .ok (.sequence "vv_bytes")
   | .host .text | .bytes => .ok (.bytes false)
   | .mutbytes => .ok (.bytes true)
+  | .packedBytes writable _ => .ok (.bytes writable)
   | _ => .error "parameter outside the mapped C profile"
 
 def shape (rs : List Record) (b : Binding) (q : CheckedProc) : Result (List Kind × Nat) := do

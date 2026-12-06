@@ -4,6 +4,11 @@ Surface decides what an expression means, which declarations it can see and whic
 
 ## Boundary and entry paths
 
+A packed view such as `bytes<u24be>` keeps its layout in the Core
+signature. Surface translates its element indices into byte offsets.
+Core byte instructions and the C ABI still count bytes. The view borrows
+the original storage. [Reads, writes and incomplete fields](spec/SPEC.md#read-and-write-packed-fields)
+
 A host table exposes the same input modes as a Vive call. An editable
 owner goes back to the caller on success or refusal. A taken owner
 leaves a vacant input on either exit. See the [C and C++ equivalents](../core/design/packages.md#transfer-a-mobile-value-to-a-host-method).

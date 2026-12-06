@@ -142,7 +142,7 @@ structure Slot extends Field where
 /-- Byte loans already carry their access mode in the type. -/
 def Slot.methodMode (s : Slot) : MethodMode :=
   if !s.live then .output
-  else if s.ty != .mutbytes && (s.binding matches some (.edit _)) then .edit
+  else if s.ty.byteCarrier != .mutbytes && (s.binding matches some (.edit _)) then .edit
   else .input
 
 def Slot.roots (s : Slot) := (s.origins.map LoanOrigin.roots).getD []
@@ -214,20 +214,6 @@ def TableSpec.maxCount : Nat := 65536
 
 def TableSpec.checkCount (n : Nat) : Result Unit :=
   unless n > 0 && n ≤ maxCount do throw s!"table count must be between 1 and {maxCount}"
-
-inductive ByteLayout where
-  | u8 | u16le | u16be | u24le | u24be | u32le | u32be | u48le | u48be | u64le | u64be
-  deriving BEq, Repr, Inhabited, DecidableEq
-
-def ByteLayout.bytes : ByteLayout → Nat
-  | .u8 => 1 | .u16le | .u16be => 2 | .u24le | .u24be => 3
-  | .u32le | .u32be => 4 | .u48le | .u48be => 6 | .u64le | .u64be => 8
-
-def ByteLayout.maxValue (layout : ByteLayout) : UInt64 :=
-  0xffffffffffffffff >>> ((8 - layout.bytes) * 8).toUInt64
-
-def ByteLayout.bigEndian : ByteLayout → Bool
-  | .u16be | .u24be | .u32be | .u48be | .u64be => true | _ => false
 
 inductive MapCapture where
   | word | bytes

@@ -32,7 +32,7 @@ theorem Application.descriptor (app : Application g d ts args ws) (arg : (i,s) �
   rw [←valid]
   rcases app.member arg with eq | shared
   · rwa [←eq]
-  rcases Ty.sharedView_cases shared with ⟨_,eq⟩ | ⟨_,_,eq⟩ <;> rw [eq] <;> rfl
+  rcases Ty.sharedView_cases shared with ⟨_ | _,_,eq⟩ | ⟨_,_,eq⟩ <;> rw [eq] <;> rfl
 
 theorem zip_formal (arg : (i,s) ∈ args.zip d.args) : s ∈ d.args := by
   obtain ⟨j,inside,eq⟩ := List.mem_iff_getElem.mp arg

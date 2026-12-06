@@ -262,6 +262,33 @@ Native views use native byte order. Reference models aligned regions and
 little-endian storage. Use packed-byte layout operations for unaligned fields
 or a wire format with a specified byte order.
 
+A packed scalar view names its layout in the type. Its length, indices and
+window bounds count complete fields. The converter changes the byte order
+of each complete 24-bit sample. It copies the remaining bytes through
+the raw view.
+
+```vive
+type Samples = bytes<u24be>
+
+fn transcode edit dst:mutbytes<u24le> samples:Samples
+  for i, value in samples
+    dst[i] = value
+  for i in samples.len * 3..samples.bytes.len
+    dst.bytes[i] = samples.bytes[i]
+```
+
+Use `mutbytes<u24be>` to write a field. The same notation accepts `u8`,
+16-, 24-, 32-, 48- and 64-bit unsigned integers and 32- and 64-bit floats.
+Use `le` or `be` for multi-byte layouts. Indexed access checks the entire
+field even under wrapping arithmetic. A callee can borrow a mutable view
+for reading when both layouts match.
+
+From raw bytes, bind `samples := data.u24be` or pass `data.u24be` to a
+typed parameter. Use `samples.bytes` for the full backing extent, including
+any incomplete trailing field. In `data.u24be[offset]`, the explicit layout
+reads at a byte offset. In `samples[i]`, the declared type selects a field
+by ordinal. C callers pass a byte pointer and byte count.
+
 With Clang installed, run the [native comparison](check.py) from the root.
 
 ```sh

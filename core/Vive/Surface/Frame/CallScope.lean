@@ -238,6 +238,7 @@ def window? (s : Callables) (parent : String) (edit : Bool) (dest : Option Strin
   let view := fun elem => ("view.open",(Core.Ty.view writable elem).spelling)
   match ← s.storageType? parent with
   | .bytes | .mutbytes => return ("bytes.window", if writable then "mutbytes" else "bytes")
+  | .packedBytes _ layout => return ("bytes.window",(Core.Ty.packedBytes writable layout).spelling)
   | .view _ elem => return view elem
   | .owner | .ref .owner | .span =>
     guard (!writable)

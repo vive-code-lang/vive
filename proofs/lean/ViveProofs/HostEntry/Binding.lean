@@ -31,6 +31,8 @@ inductive Binding (rs : List Record) : Ty → HostInput → Nat → Value → Ar
   | boolean : Binding rs .boolean (.boolean b) start (.word (if b then 1 else 0)) #[]
   | span : Binding rs .span (.span words) start (.span words) #[]
   | bytes : Binding rs .bytes (.bytes bytes) start (.byteView ⟨start, 0, bytes.size⟩) #[bytes]
+  | packed : Binding rs (.packedBytes false fmt) (.bytes bytes) start (.byteView ⟨start, 0, bytes.size⟩) #[bytes]
+  | packedEdit : Binding rs (.packedBytes true fmt) (.mutbytes bytes) start (.byteView ⟨start, 0, bytes.size⟩) #[bytes]
   | mutable : Binding rs .mutbytes (.mutbytes bytes) start (.byteView ⟨start, 0, bytes.size⟩) #[bytes]
   | text : Binding rs (.host .text) (.text s) start (.byteView ⟨start, 0, s.toUTF8.size⟩) #[s.toUTF8]
   | record (declared : rs.find? (·.name == n) = some r) (arity : inputs.length = r.fields.length)
@@ -113,7 +115,7 @@ private theorem encoded {d : IntDomain} {n : UInt64} :
 private theorem exactly (p : Checked) (ty : Ty) (x : HostInput) (rs : Array ByteArray) :
     Exactly p ty x rs := by
   induction ty, x, rs using bindHostInput.induct p <;> intro v result
-  case case1 | case6 | case9 =>
+  case case1 | case6 | case11 =>
     simp only [bindHostInput, pure, Except.pure, Except.ok.injEq, Prod.mk.injEq]
     constructor
     · rintro ⟨rfl, rfl⟩
@@ -121,7 +123,7 @@ private theorem exactly (p : Checked) (ty : Ty) (x : HostInput) (rs : Array Byte
     · rintro ⟨_, bound, rfl⟩
       cases bound
       simp
-  case case7 | case8 | case10 =>
+  case case7 | case8 | case9 | case10 | case12 =>
     simp only [bindHostInput, pure, Except.pure, Except.ok.injEq, Prod.mk.injEq]
     constructor
     · rintro ⟨rfl, rfl⟩
@@ -153,7 +155,7 @@ private theorem exactly (p : Checked) (ty : Ty) (x : HostInput) (rs : Array Byte
       cases bound
       rename_i check _
       exact (bad (encoded.mpr check)).elim
-  case case11 rs n actual fields r hit valid ih =>
+  case case13 rs n actual fields r hit valid ih =>
     obtain ⟨same, arity⟩ := Bool.and_eq_true_iff.mp valid
     cases eq_of_beq same
     let field := Prod.map Field.ty (@id HostInput)
@@ -179,7 +181,7 @@ private theorem exactly (p : Checked) (ty : Ty) (x : HostInput) (rs : Array Byte
         have got := (loop ⟨rs ++ added, values.reverse⟩).mpr ⟨values, added, items, by simp [push, reversed]⟩
         rw [got]
         simp [bind, Except.bind, pure, Except.pure]
-  case case14 ty rs items e hit ih =>
+  case case16 ty rs items e hit ih =>
     let field := fun x : HostInput => (e, x)
     have loop := fun s => collect_iff p field Array.push items ⟨rs, #[]⟩ s
       (fun x h mem => ih x h ⟨mem, #[]⟩)
@@ -200,7 +202,7 @@ private theorem exactly (p : Checked) (ty : Ty) (x : HostInput) (rs : Array Byte
         have got := (loop ⟨rs ++ added, values.toArray⟩).mpr ⟨values, added, items, by simp [pushed]⟩
         rw [got]
         simp [bind, Except.bind, pure, Except.pure]
-  case case12 rs n actual values r hit bad ih =>
+  case case14 rs n actual values r hit bad ih =>
     simp only [bindHostInput, hit, bad, ↓reduceIte]
     constructor
     · intro eq; cases eq
@@ -209,7 +211,7 @@ private theorem exactly (p : Checked) (ty : Ty) (x : HostInput) (rs : Array Byte
       | record found size items =>
         cases Option.some.inj (found.symm.trans hit)
         simp [size] at bad
-  case case13 rs n actual values absent =>
+  case case15 rs n actual values absent =>
     have none_ : p.records.find? (·.name == n) = none := Option.eq_none_iff_forall_not_mem.mpr absent
     simp only [bindHostInput, none_]
     constructor
@@ -217,7 +219,7 @@ private theorem exactly (p : Checked) (ty : Ty) (x : HostInput) (rs : Array Byte
     · rintro ⟨_, bound, _⟩
       cases bound with
       | record found _ _ => exact (absent _ found).elim
-  case case15 ty rs items absent =>
+  case case17 ty rs items absent =>
     have none_ : ty.hostElement? = none := Option.eq_none_iff_forall_not_mem.mpr absent
     simp only [bindHostInput, none_]
     constructor
@@ -225,8 +227,8 @@ private theorem exactly (p : Checked) (ty : Ty) (x : HostInput) (rs : Array Byte
     · rintro ⟨_, bound, _⟩
       cases bound with
       | slice found _ => exact (absent _ found).elim
-  case case16 =>
-    rw [bindHostInput.eq_11] <;> try assumption
+  case case18 =>
+    rw [bindHostInput.eq_13] <;> try assumption
     constructor
     · intro eq; cases eq
     · rintro ⟨_, bound, _⟩

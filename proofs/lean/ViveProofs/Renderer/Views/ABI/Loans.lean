@@ -23,9 +23,14 @@ private theorem logical_at (read : (h.logical n)[i]! = some (.byteView x)) :
   · simp [Caller.logical,List.getElem?_append,low,List.getElem?_replicate] at read
     split at read <;> cases read
 
+private theorem writable_kind {ty : Ty} (yes : ty.byteCarrier = .mutbytes) :
+    Native.ViewC.kind? ty = some (.bytes true) := by
+  cases ty <;> first | rfl | contradiction | skip
+  case packedBytes w f => cases w <;> first | rfl | contradiction
+
 private theorem region (args : Operands w h m) (sig : Signature decl w) (supplied : decl.args[i]? = some slot)
     (read : (h.logical n)[i]! = some (.byteView x)) :
-    ∃ edit, C.Views.Region.view i edit ∈ w.regions ∧ (slot.ty = .mutbytes → edit) ∧ Encodes (h.view i) x := by
+    ∃ edit, C.Views.Region.view i edit ∈ w.regions ∧ (slot.ty.byteCarrier = .mutbytes → edit) ∧ Encodes (h.view i) x := by
   obtain ⟨d,has,rfl⟩ := logical_at read
   have small := (List.getElem?_eq_some_iff.mp has).1
   rw [args.size] at small
@@ -38,7 +43,7 @@ private theorem region (args : Operands w h m) (sig : Signature decl w) (supplie
   | bytes edit =>
     refine ⟨edit,member (by simp [pos,mode]),?_,?_⟩
     · intro ty
-      simpa [ty,Native.ViewC.kind?,mode] using kind
+      simpa [writable_kind ty,mode] using kind
     · simp only [Caller.view,has]
       have ok : Valid m d := by simpa [mode,Accepts] using accept
       cases ok.holds with | view enc _ => exact enc

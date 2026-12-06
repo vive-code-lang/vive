@@ -13,6 +13,11 @@ variable {resources : Resources}
 
 theorem byte_layout (bytes : Ty.isByteView t) : layout rs t = .bytes := by cases t <;> first | rfl | contradiction
 
+theorem mutable_byte_layout (bytes : Ty.byteCarrier t = .mutbytes) : layout rs t = .bytes := by
+  apply byte_layout
+  rw [←Ty.carrier_isByteView,bytes]
+  rfl
+
 def partitionState (state : SlotState) := state matches .partitioned ..
 
 structure Cell [Resources] (rs : List Record) (t : Ty) (state : SlotState) (v : Option Value) : Prop where

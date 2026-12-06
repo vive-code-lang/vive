@@ -89,15 +89,15 @@ private def WindowGroup.accept : WindowGroup → WindowActual → Bool
   | .scalars,a => a.formal.isScalar
   | .unique,_ => false
   | .views all exclusive,a =>
-    a.formal.isByteView && fits (if a.formal == .bytes then exclusive else all) a.window
+    a.formal.isByteView && fits (if a.formal.byteCarrier == .bytes then exclusive else all) a.window
 
 private def WindowGroup.add : WindowGroup → WindowActual → WindowGroup
   | .empty,a =>
     if a.formal.isScalar then .scalars else if a.formal.isByteView then
-      .views (addEnd none a.window) (if a.formal == .bytes then none else addEnd none a.window)
+      .views (addEnd none a.window) (if a.formal.byteCarrier == .bytes then none else addEnd none a.window)
     else .unique
   | .views all exclusive,a =>
-    .views (addEnd all a.window) (if a.formal == .bytes then exclusive else addEnd exclusive a.window)
+    .views (addEnd all a.window) (if a.formal.byteCarrier == .bytes then exclusive else addEnd exclusive a.window)
   | other,_ => other
 
 private theorem WindowGroup.accept_add {g : WindowGroup} {a b : WindowActual}
@@ -109,13 +109,13 @@ private theorem WindowGroup.accept_add {g : WindowGroup} {a b : WindowActual}
     · simp [add,accept,scalar] at ok
       simp [accept,WindowActual.compatible,scalar,ok]
     by_cases byte : a.formal.isByteView
-    · have allowed : b.formal.isByteView && fits (if b.formal == .bytes then
-          (if a.formal == .bytes then none else addEnd none a.window) else addEnd none a.window) b.window := by
+    · have allowed : b.formal.isByteView && fits (if b.formal.byteCarrier == .bytes then
+          (if a.formal.byteCarrier == .bytes then none else addEnd none a.window) else addEnd none a.window) b.window := by
         simpa [add,accept,scalar,byte] using ok
       obtain ⟨bView,proof⟩ := Bool.and_eq_true_iff.mp allowed
       refine ⟨rfl,?_⟩
-      by_cases ra : a.formal = .bytes <;> by_cases rb : b.formal = .bytes
-      · simp [WindowActual.compatible,ra,rb,Ty.isByteView]
+      by_cases ra : a.formal.byteCarrier = .bytes <;> by_cases rb : b.formal.byteCarrier = .bytes
+      · simp [WindowActual.compatible,ra,rb,byte,bView]
       all_goals
         have apart := (add_fits (x := none) (a := a.window) (b := b.window)
           (by simpa [ra,rb] using proof)).2
@@ -124,7 +124,7 @@ private theorem WindowGroup.accept_add {g : WindowGroup} {a b : WindowActual}
   | scalars => simp_all [accept,add,WindowActual.compatible]
   | unique => cases old
   | views all exclusive =>
-    by_cases ra : a.formal = .bytes <;> by_cases rb : b.formal = .bytes <;>
+    by_cases ra : a.formal.byteCarrier = .bytes <;> by_cases rb : b.formal.byteCarrier = .bytes <;>
       simp only [add,accept,beq_iff_eq,ra,rb,ite_true,ite_false,Bool.and_eq_true] at old ok ⊢ <;>
       simp only [WindowActual.compatible,ra,rb,Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq] <;>
       first | exact ⟨ok,Or.inr ⟨old.1,ok.1,Or.inl ⟨ra,rb⟩⟩⟩ | grind [add_fits]
@@ -247,7 +247,7 @@ private structure Suffix where
 private def Suffix.conflicts (s : Suffix) (a : WindowActual) (keys : Array Nat) :=
   if a.formal.isScalar then s.size != s.scalars
   else if a.formal.isByteView then
-    let others := if a.formal == .bytes then s.exclusive else s.all
+    let others := if a.formal.byteCarrier == .bytes then s.exclusive else s.all
     s.size != s.views || others.disjoint keys a != others.size
   else s.size != 0
 
@@ -257,7 +257,7 @@ private def Suffix.insert (s : Suffix) (a : WindowActual) (keys : Array Nat) : S
   else if a.formal.isByteView then {s with
     views := s.views+1
     all := s.all.insert keys a
-    exclusive := if a.formal == .bytes then s.exclusive else s.exclusive.insert keys a}
+    exclusive := if a.formal.byteCarrier == .bytes then s.exclusive else s.exclusive.insert keys a}
   else s
 
 /-- The original diagnostic singles out the first conflicting pair in

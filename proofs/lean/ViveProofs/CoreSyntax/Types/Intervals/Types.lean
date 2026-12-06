@@ -16,6 +16,7 @@ inductive Ranged : Ty → Prop
   | owner : Ranged .owner
   | bytes : Ranged .bytes
   | mutbytes : Ranged .mutbytes
+  | packedBytes : Ranged (.packedBytes w f)
   | span : Ranged .span
   | fp : Ranged (.fp p)
   | host : Ranged (.host kind)

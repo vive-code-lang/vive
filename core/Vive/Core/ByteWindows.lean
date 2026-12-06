@@ -141,7 +141,7 @@ theorem checked_siblings {d : Proc} {args : List WindowActual} {a b : WindowActu
   have allowed := List.pairwise_iff_forall_sublist.mp (checkWindowArgs_pairs ok) pair
   have policy : (x = .read ∧ y = .read) ∨ windowsApart (some wa) (some wb) = true := by
     cases x <;> cases y <;>
-      simp [WindowActual.compatible, same, fa, fb, byteTy, Ty.isByteView, Ty.isScalar,
+      simp [WindowActual.compatible, same, fa, fb, byteTy, Ty.isByteView, Ty.byteCarrier, Ty.isScalar,
         atA, atB] at allowed ⊢ <;> assumption
   rcases policy with read | apart
   · exact Or.inr read

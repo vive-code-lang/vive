@@ -20,7 +20,7 @@ private def leaf (ctype : Ty → String) (ty : Ty) : Option Shape :=
   match ty with
   | .word => some .word
   | .owner => some .owner
-  | .boolean | .octet | .integer _ | .fp _ | .span | .bytes | .mutbytes | .view .. | .ref _ | .slice _ =>
+  | .boolean | .octet | .integer _ | .fp _ | .span | .bytes | .mutbytes | .packedBytes .. | .view .. | .ref _ | .slice _ =>
     some (.atom (ctype ty))
   | _ => none
 

@@ -24,8 +24,8 @@ private def rustType : Ty → String
   | .boolean => "bool"
   | .host h => Rust.ty h
   | .owner | .span => "&'call [u64]"
-  | .bytes => "&'call [u8]"
-  | .mutbytes => "&'call mut [u8]"
+  | .bytes | .packedBytes false _ => "&'call [u8]"
+  | .mutbytes | .packedBytes true _ => "&'call mut [u8]"
   | _ => "u64"
 
 private def table (schema : List Record) (concrete : Option String) (symbol : String) (members : List Member) : String := Id.run do
@@ -74,7 +74,7 @@ private def rustArgument (s : Slot) (i : Nat) : List String × List String := Id
   let x := "x" ++ toString i
   if view s.ty || (s.ty matches .host (.slice _)) then
     let element := if s.ty == .owner || s.ty == .span then "u64" else "u8"
-    let (ptr,asPtr) := if s.ty == .mutbytes then ("*mut ", ".as_mut_ptr()") else ("*const ", ".as_ptr()")
+    let (ptr,asPtr) := if s.ty.byteCarrier == .mutbytes then ("*mut ", ".as_mut_ptr()") else ("*const ", ".as_ptr()")
     return ([x ++ ": " ++ ptr ++ element, s!"n{i}: usize"], [x ++ asPtr ++ ".cast()", x ++ ".len()"])
   if s.ty matches .host (.record _) then return ([x ++ ": *const u8"],[Rust.encode x s.ty])
   return ([x ++ ": " ++ rustType s.ty], [x])
@@ -85,7 +85,7 @@ private def cArgument (layout : Layout) (s : Slot) (i : Nat) : List String × Li
     return ([s!"const void *p{i}"], ["  vv_host_ref " ++ x ++ " = { " ++ s!"p{i}, api" ++ " };"])
   if view s.ty || (s.ty matches .host (.slice _)) then
     let ty := if s.ty == .owner || s.ty == .span then "const uint64_t" else
-      if s.ty == .mutbytes then "uint8_t" else if s.ty matches .host (.slice _) then "const void" else "const uint8_t"
+      if s.ty.byteCarrier == .mutbytes then "uint8_t" else if s.ty matches .host (.slice _) then "const void" else "const uint8_t"
     let pointer := if s.ty == .owner then "(uint64_t *)" else ""
     let extra := if s.ty matches .host (.slice _) then ", api" else ""
     return ([s!"{ty} *p{i}", s!"size_t n{i}"], ["  " ++ layout.ctype s.ty ++ " " ++ x ++ " = {" ++ pointer ++ s!"p{i}, n{i}" ++ extra ++ "};"])

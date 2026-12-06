@@ -15,13 +15,12 @@ private theorem target_iff (t : Ty) (write : Bool) (next : Option Ty → Result 
     (do
       let elem ← match t with
         | .view _ child => pure (some child)
-        | .bytes | .mutbytes => pure none
+        | .bytes | .mutbytes | .packedBytes .. => pure none
         | _ => throw "expected a typed view or byte window destination"
       if t.isExclusiveView && !write then throw "view.project requires a mutable parent for a mutable projection"
       next elem) = .ok op ↔ ∃ elem, Target t write elem ∧ next elem = .ok op := by
   cases t <;> cases write <;> simp [Target,Ty.isExclusiveView,bind,Except.bind,throw,pure,Except.pure]
-  rename_i w t
-  cases w <;> simp
+  all_goals rename_i w t; cases w <;> simp
 
 theorem project_iff : resolveOrdinaryOp p s ("view.project"::a::b::n::labels) = .ok op ↔
     Project p.records s a b n labels op := by

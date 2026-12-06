@@ -46,7 +46,7 @@ instance : Decidable (Formed (findDecl? rs Record.name) ps localOK t) :=
 
 def SlotType (rs : List Record) (params : List String) : Ty → Prop
   | .host (.record n) | .host (.slice (.record n)) => Found (findDecl? rs Record.name n) (·.isHostView = true)
-  | .host .text | .host (.slice .text) | .span | .bytes | .mutbytes | .slice .bytes => True
+  | .host .text | .host (.slice .text) | .span | .bytes | .mutbytes | .packedBytes .. | .slice .bytes => True
   | .ref t | .slice t | .view _ t => Formed (findDecl? rs Record.name) params false t
   | t => Formed (findDecl? rs Record.name) params true t
 
@@ -145,7 +145,7 @@ private def element : Ty → Option Ty
   | _ => none
 
 private def sized (t : Ty) := t.referent matches .array .. | .buf _ | .compact _ | .owner |
-  .span | .bytes | .mutbytes | .view .. | .slice _ | .host (.slice _)
+  .span | .bytes | .mutbytes | .packedBytes .. | .view .. | .slice _ | .host (.slice _)
 
 def Host (g : Env) : HostView.Op → Prop
   | .field d a n f i => g.ty a = .host (.record n) ∧ Found (g.record n) fun r =>
@@ -251,8 +251,8 @@ def Shape (g : Env) : Op → Prop
   | .byteLoad d a .. => g.ty d = .word ∧ (g.ty a).isByteView
   | .octetLoad d a .. => g.ty d = .word ∧ g.ty a = .slice .octet
   | .octetFind d a n _ => g.ty d = .word ∧ g.ty a = .slice .octet ∧ g.ty n = .octet
-  | .byteStore a .. => g.ty a = .mutbytes
-  | .openWindow w => w.dst ≠ w.source ∧ (g.ty w.dst).isByteView ∧ (g.ty w.dst).acceptsCallArg (g.ty w.source)
+  | .byteStore a .. => (g.ty a).byteCarrier = .mutbytes
+  | .openWindow w => w.dst ≠ w.source ∧ (g.ty w.dst).isByteView ∧ (g.ty w.dst).acceptsByteWindow (g.ty w.source)
   | .openSpan d a .. => g.caller.args.length ≤ d ∧ g.ty d = .span ∧ g.ty a ∈ [.owner, .span, .ref .owner]
   | .openSlice d a .. => ((g.ty a).referent matches .array .. | .buf _ | .compact _ | .slice _) ∧
       (element (g.ty a).referent).map Ty.slice = some (g.ty d)

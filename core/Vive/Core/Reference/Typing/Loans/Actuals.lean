@@ -23,7 +23,7 @@ theorem actual_read (app : Application g d [] xs ws) (atArg : xs[j]? = some i) (
   simp only [List.zip_nil_right,Disposal.subst_empty] at kind
   obtain eq | view := kind
   · rw [eq]
-  obtain ⟨a,b⟩ | ⟨_,a,b⟩ := Ty.sharedView_cases view <;> rw [a,b] <;> rfl
+  obtain ⟨_ | _,a,b⟩ | ⟨_,a,b⟩ := Ty.sharedView_cases view <;> rw [a,b] <;> rfl
 
 private theorem untouched {views : List (Nat × ByteView)} (outside : j ∉ views.map Prod.fst) :
     (restoreParents views s)[j]! = s[j]! := by

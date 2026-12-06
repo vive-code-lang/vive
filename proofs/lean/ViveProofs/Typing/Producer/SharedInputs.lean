@@ -26,10 +26,9 @@ theorem produced_store {o : Admission.Origin} (ok : o.Produces input mode exclud
   have hit : q.code[pc]? = some (.step (.byteStore j x v n) y z) := by
     exact Array.getElem?_eq_some_iff.mpr ⟨by simpa using bound,by simpa using at_⟩
   rcases (produced_operator (plan := {}) ok member hit).resolved with h | impossible
-  · have ty : (env p q.decl {}).ty j = .mutbytes := h.1
+  · have ty : ((env p q.decl {}).ty j).byteCarrier = .mutbytes := h.1
     rw [formal slot] at ty
-    rw [ty]
-    rfl
+    cases eq : s.ty <;> first | rfl | rw [eq] at ty; contradiction
   contradiction
 
 theorem produced_scalar_scope {o : Admission.Origin} (ok : o.Produces input mode excluded p) (mono : Monomorphic p)

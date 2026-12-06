@@ -36,6 +36,8 @@ def shape : Ty → Shape
   | .slice e => standard "slice" [e] | .ref e => standard "ref" [e]
   | .destinations e => standard "destinations" [e] | .destination e => standard "destination" [e]
 
+  | .packedBytes w f => standard (if w then "mutbytes" else "bytes") [] [f.spelling]
+
 private theorem rep (r : IntRep) : (Tag.plain r.spelling).Recognized := by
   cases r with | mk a b => cases a <;> cases b <;> decide
 
@@ -50,23 +52,28 @@ theorem recognized (t : Ty) : (shape t).tag.Recognized := by
   · rename_i p; cases p <;> decide
   · split <;> dsimp only [standard] <;> decide
 
-private def count : Tag → Nat
+  · split <;> dsimp only [standard] <;> decide
+
+private def count (total : Nat) : Tag → Nat
+  | .plain "bytes" | .plain "mutbytes" => total
   | .plain "array" => 1
   | .plain "range" => 3
   | _ => 0
 
-private theorem nominal_count (n : String) : count (.nominal n) = 0 := by
+private theorem nominal_count (n : String) : count total (.nominal n) = 0 := by
   unfold Tag.nominal
   split <;> try rfl
   rename_i h
   have a : n ≠ "array" := by rintro rfl; contradiction
   have b : n ≠ "range" := by rintro rfl; contradiction
-  simp [count,a,b]
+  have c : n ≠ "bytes" := by rintro rfl; contradiction
+  have d : n ≠ "mutbytes" := by rintro rfl; contradiction
+  simp [count,a,b,c,d]
 
-private theorem rep_count (r : IntRep) : count (.plain r.spelling) = 0 := by
+private theorem rep_count (r : IntRep) : count total (.plain r.spelling) = 0 := by
   cases r with | mk a b => cases a <;> cases b <;> rfl
 
-private theorem number (t : Ty) : (shape t).parameters.length = count (shape t).tag := by
+private theorem number (t : Ty) : (shape t).parameters.length = count ((shape t).children.length + (shape t).parameters.length) (shape t).tag := by
   unfold shape
   split <;> try rfl
   · split <;> try rfl
@@ -76,8 +83,16 @@ private theorem number (t : Ty) : (shape t).parameters.length = count (shape t).
   · rename_i p; cases p <;> rfl
   · split <;> rfl
 
-theorem lengths (same : (shape t).tag = (shape u).tag) :
-    (shape t).parameters.length = (shape u).parameters.length := by rw [number,number,same]
+  · split <;> rfl
+
+theorem lengths (same : (shape t).tag = (shape u).tag)
+    (arity : (shape t).children.length + (shape t).parameters.length =
+      (shape u).children.length + (shape u).parameters.length) :
+    (shape t).parameters.length = (shape u).parameters.length := by
+  calc
+    _ = count _ _ := number t
+    _ = count _ _ := by rw [arity,same]
+    _ = _ := (number u).symm
 
 private def rebuild (s : Shape) : Ty :=
   let x := s.children.headD .word
@@ -94,6 +109,8 @@ private def rebuild (s : Shape) : Ty :=
                             hi := (s.parameters[1]?.bind String.toInt?).getD 0
                             rep := (s.parameters[2]?.bind IntRep.ofName?).getD IntDomain.octet.rep }
     | "array" => .array ((s.parameters[0]?.bind String.toNat?).getD 0) x
+    | "bytes" => Ty.bytesOf false (s.parameters.head?.bind PackedFormat.parse?)
+    | "mutbytes" => Ty.bytesOf true (s.parameters.head?.bind PackedFormat.parse?)
     | "view" => .view false x | "mutview" => .view true x
     | "cell" => .cell x | "buffer" => .buf x
     | "slots" => .slots x | "compact" => .compact x
@@ -133,6 +150,11 @@ private theorem recovers (t : Ty) : rebuild (shape t) = t := by
     change Ty.array (((toString n).toNat?).getD 0) e = _
     rw [(Wire.Numeral.rendered n).parse]; rfl
   · rename_i w e; cases w <;> rfl
+
+  · rename_i w f
+    cases w <;> cases f with
+    | integer l => cases l <;> rfl
+    | floating p b => cases p <;> cases b <;> rfl
 
 theorem shape_unique (h : shape a = shape b) : a = b :=
   (recovers a).symm.trans ((congrArg rebuild h).trans (recovers b))
@@ -178,5 +200,7 @@ theorem parameters (t : Ty) (m : x ∈ (shape t).parameters) : Token x := by
       exact Token.literal a b
   · cases List.mem_singleton.mp m
     exact .natural (natural_rendered _)
+  · cases List.mem_singleton.mp m
+    exact .name (format_name _)
 
 end ViveProofs.Packages.Symbol.Encoding

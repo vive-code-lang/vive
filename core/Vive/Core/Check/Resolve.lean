@@ -185,6 +185,10 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
     let j ← i n
     unless (d.slot j).ty.isByteView do throw s!"'{n}' is not a byte view"
     pure j
+  let writableBytes := fun n => do
+    let j ← i n
+    unless (d.slot j).ty.byteCarrier == .mutbytes do throw s!"'{n}' is not a mutable byte view"
+    pure j
   let buffer := bufferSlot d
   let cellBorrow := fun dst source (index : Arg) => do
     let src ← i source
@@ -295,7 +299,7 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
     let src ← byteView parent
     if (result < d.arguments && (d.slot result).origins.isNone) || result == src then
       throw "a byte window requires a local or rooted result descriptor"
-    unless (d.slot result).ty.acceptsCallArg (d.slot src).ty do throw "a shared window cannot grant mutable access"
+    unless (d.slot result).ty.acceptsByteWindow (d.slot src).ty do throw "a shared window cannot grant mutable access"
     let series ← match args with
       | [] => pure none
       | [pitch, rows, index] => pure (some ⟨← w pitch, ← w rows, ← w index⟩)
@@ -313,9 +317,9 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
   | ["bytes.load", a, b, c] => return .byteLoad (← dst a) (← byteView b) (← w c) .u8
   | ["bytes.read", a, b, c, layout] =>
     return .byteLoad (← dst a) (← byteView b) (← w c) (← ByteLayout.parse layout)
-  | ["bytes.store", a, b, c] => return .byteStore (← d.typed a .mutbytes) (← w b) (← w c) .u8
+  | ["bytes.store", a, b, c] => return .byteStore (← writableBytes a) (← w b) (← w c) .u8
   | ["bytes.write", a, b, layout, c] =>
-    return .byteStore (← d.typed a .mutbytes) (← w b) (← w c) (← ByteLayout.parse layout)
+    return .byteStore (← writableBytes a) (← w b) (← w c) (← ByteLayout.parse layout)
   | ["slice.find_byte", a, b, needle] | ["slice.rfind_byte", a, b, needle] =>
     return .octetFind (← dst a) (← d.typed b (.slice .octet)) (← d.typed needle .octet)
       (words.head? == some "slice.rfind_byte")
@@ -329,7 +333,7 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
     let target := (d.slot (← i a)).ty
     let elem ← match target with
       | .view _ t => pure (some t)
-      | .bytes | .mutbytes => pure none
+      | .bytes | .mutbytes | .packedBytes .. => pure none
       | _ => throw "expected a typed view or byte window destination"
     if target.isExclusiveView && !mutableParent then throw "view.project requires a mutable parent for a mutable projection"
     let dst ← d.loan a target

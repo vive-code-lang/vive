@@ -50,7 +50,7 @@ theorem equal_views (types : HasOperands g (.equalViews d i j)) (reads : Reads g
 
 theorem series_inputs (types : HasOperands g (.openWindow w)) (reads : Reads g f (.openWindow w)) :
     ByteOperands (row g f) (.openWindow w) := by
-  have byte := Ty.byteView_actual types.1.2.1 types.1.2.2
+  have byte := Ty.byteWindow_parent types.1.2.2
   have refs := sources reads
   have args := wordArgs types reads rfl
   obtain ⟨dst, src, first, n, series⟩ := w

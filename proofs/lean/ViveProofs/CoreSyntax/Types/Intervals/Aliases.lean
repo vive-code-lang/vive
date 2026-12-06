@@ -63,6 +63,8 @@ theorem visited (defs : Definitions ds) (read : TypeScope.bindAliases.visit ds u
     exact ⟨.array fit,ok⟩
   case app args =>
     simp only [pure_bind] at done
+    split at done
+    · cases done; exact ⟨.packedBytes,aliases⟩
     obtain ⟨⟨sc,ts⟩,loop,done⟩ := bind_ok done
     obtain ⟨current,children⟩ := forIn_inv loop progress ⟨aliases,by simp [Children]⟩ (by
       rintro x mem ⟨prev,ts⟩ _ ⟨curr,seen⟩ ran

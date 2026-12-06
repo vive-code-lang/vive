@@ -63,7 +63,7 @@ theorem Binding.locations (h : Binding rs ty x start val extra) :
   case cons pair _ _ _ _ _ _ head tail left right =>
     rw [fields_cons, Location.append, ←head.size, ←left, ←right]
     simp
-  case bytes | mutable | text => simp [emissions, Region.data, here]
+  case bytes | mutable | packed | packedEdit | text => simp [emissions, Region.data, here]
   case integer =>
     simp [emissions]
     unfold integerValue

@@ -38,9 +38,9 @@ private theorem split_label (same : typeLabel t = typeLabel u) :
   have packed (x : Ty) : ∀ z ∈ parts x, Token z := fun _ k => children x (fun y _ => token y) k
   obtain ⟨name_,args⟩ := applied_inj (delimited t) (delimited u) (packed t) (packed u) same
   have tag := (recognized t).unique (recognized u) name_
-  have fixed := lengths tag
   unfold parts at args
   have total := congrArg List.length args
+  have fixed := lengths tag (by simpa using total)
   simp only [List.length_append,fixed] at total
   exact ⟨tag,List.append_inj args (Nat.add_right_cancel total)⟩
 

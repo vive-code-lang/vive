@@ -23,7 +23,7 @@ private def geometry (records : List Record) (t : Ty) (done : Memo) : Result (La
   match t with
   | .var _ => return ((ObjectShape.scalar .octet).layout, done)
   | .ref _ => return (descriptor 1, done)
-  | .span | .bytes | .mutbytes | .slice _ | .view .. => return (descriptor 2, done)
+  | .span | .bytes | .mutbytes | .packedBytes .. | .slice _ | .view .. => return (descriptor 2, done)
   | .buf _ => return (descriptor 3, done)
   | .slots _ => return (descriptor 4, done)
   | .array count elem =>

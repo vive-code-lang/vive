@@ -50,7 +50,7 @@ private def checkAttributes (find : String → Result Record) (r : Record) : Res
     unless r.isPrivate && !r.isResource && !r.isHostOwned do throw "an anchored record must be private"
     match root with
     | .slice elem => validType find r.params false elem
-    | .bytes | .mutbytes => pure ()
+    | .bytes | .mutbytes | .packedBytes .. => pure ()
     | _ => validType find r.params false root
 
 def Check.checkProjections (p : Program) (r : Record) : Result Unit := do
@@ -140,7 +140,7 @@ def Check.checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result Uni
 
 def Check.checkSlotType (p : Program) (params : List String) : Ty → Result Unit
   | .host kind => checkHostKind p kind
-  | .span | .bytes | .mutbytes | .slice .bytes => pure ()
+  | .span | .bytes | .mutbytes | .packedBytes .. | .slice .bytes => pure ()
   | .view _ t => do
     validTy p params false t
     discard <| ObjectShape.ofType p.records t

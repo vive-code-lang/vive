@@ -80,7 +80,7 @@ def Check.checkFormalLoans (p : Program) (d : Proc) : Result Unit := do
       for origin in origins.roots do
         let some parent := d.args.find? (·.name == origin) | throw s!"unknown borrow source '{origin}'"
         let sourceOK := if a.ty.isTypedView then
-            parent.ty == a.ty || (if a.ty.isExclusiveView then parent.ty == .mutbytes else parent.ty.isByteView)
+            parent.ty == a.ty || (if a.ty.isExclusiveView then parent.ty.byteCarrier == .mutbytes else parent.ty.isByteView)
           else if a.ty.isByteView then a.ty.acceptsByteOrigin parent.ty else (parent.ty matches .ref _ | .slice _)
         let region := d.regionLender p.records a parent &&
           (!d.isMethod && d.nativeLeaf.all (· matches .linked _ | .region ..))

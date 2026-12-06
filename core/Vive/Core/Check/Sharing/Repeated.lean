@@ -55,8 +55,8 @@ theorem Application.repeated_type (ok : Application g q ts args windows) (repeat
   · rw [←here,same]
     exact role
   rw [here] at borrow
-  obtain ⟨mutable_,_⟩ | ⟨_,_,typed⟩ := Ty.sharedView_cases borrow
-  · rw [mutable_]; exact .inr rfl
+  obtain ⟨fmt,mutable_,_⟩ | ⟨_,_,typed⟩ := Ty.sharedView_cases borrow
+  · rw [mutable_]; cases fmt <;> exact .inr rfl
   simp [typed,Ty.isScalar,Ty.isByteView] at role
 
 end Typing

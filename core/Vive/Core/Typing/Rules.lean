@@ -37,7 +37,7 @@ private def anchor (g : Env) (root : String) (ty : Ty) :=
   (g.caller.slots.find? (·.name == root)).any fun s => s.ty == ty.anchorView
 
 def lends (target parent : Ty) :=
-  if target.isTypedView then parent == target || parent == .mutbytes || (!target.isExclusiveView && parent == .bytes)
+  if target.isTypedView then parent == target || parent.byteCarrier == .mutbytes || (!target.isExclusiveView && parent.byteCarrier == .bytes)
   else if target.isByteView then target.acceptsByteOrigin parent
   else parent matches .ref _ | .slice _
 

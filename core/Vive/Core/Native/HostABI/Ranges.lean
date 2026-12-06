@@ -121,7 +121,7 @@ private def inputRegions (layout : Layout) (owned : Std.HashSet Ty) (minimum : O
       | some m => ("vv_word_span_required", ", UINT64_C(" ++ toString (LoadRuns.maximum m.group.reads) ++ ")")
       | none => ("vv_word_span_size", "")
     return ⟨[s!"  size_t b{i};", reject s!"!{helper}({p}, {n}{bound}, &b{i})"], [.range false s!"{p}, b{i}"]⟩
-  | _ => return ⟨[], [.range (s.ty == .mutbytes) s!"{p}, {n}"]⟩
+  | _ => return ⟨[], [.range (s.ty.byteCarrier == .mutbytes) s!"{p}, {n}"]⟩
 
 /-- The caller owns the supplied storage. Each result occupies a writable place,
     so it must be disjoint from every other result and every nonempty view. -/

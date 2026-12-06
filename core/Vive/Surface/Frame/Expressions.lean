@@ -540,6 +540,49 @@ private def fieldType? (e : Expr) : Compile (Option String) := do
   let some (base,fields) := placePath e | return none
   nameType (String.intercalate "." (base.text :: fields))
 
+private def cellFormat? (ty : Option String) : Compile (Option Core.PackedFormat) := do
+  let some (.packedBytes _ fmt) := ty.bind (← get).calls.storageType? | return none
+  return some fmt
+
+/-- The raw extent includes any incomplete final field. Converting a
+    projected descriptor to bytes exposes that exact extent. -/
+private def byteProjection? (e : Expr) : Compile (Option (Expr × Core.Ty)) := do
+  let (base,field,edit) ← match e with
+    | .field base field => pure (base,field,false)
+    | .unary {text := "edit",..} (.field base field) => pure (base,field,true)
+    | _ => return none
+  let wanted := Core.PackedFormat.parse? field.text
+  if field.text != "bytes" && wanted.isNone then return none
+  let some ty := (← fieldType? base).bind (← get).calls.storageType? | return none
+  if !ty.isByteView || wanted.isSome == ty.packedFormat?.isSome then return none
+  return some (base,.bytesOf edit wanted)
+
+private def cellLayout? (source : Expr) : Compile (Option (Token × PackedLayout)) := do
+  let format ← match source with
+    | .window parent .. => do
+      if let some (_,ty) ← byteProjection? parent then pure ty.packedFormat?
+      else cellFormat? (← fieldType? parent)
+    | _ => cellFormat? (← fieldType? source)
+  let some fmt := format | return none
+  return some (source.site.token fmt.spelling,⟨fmt.layout.spelling,fmt.layout.bytes,fmt.precision⟩)
+
+/-- An ordinal identifies a complete scalar even in wrapping arithmetic. -/
+private def cellOffset (site : Site) (width : Nat) (ordinal : String) (view : Option String := none) : Compile String := do
+  if width == 1 then return ordinal
+  if let some n := ordinal.toNat? then
+    if n <= wordMax / width then return toString (width * n)
+  let size := toString width
+  if let some root := view then
+    let len ← freshWord
+    emit site ["bytes.len",len,root]
+    let count ← arithmetic (site.token "/") len size
+    emit site ["lt",ordinal,count,"?"]
+  else
+    let high ← freshWord
+    emit site ["mulhi",high,size,ordinal]
+    emit site ["eq",high,"0","?"]
+  arithmetic (site.token "*%") size ordinal
+
 private def intrinsicAvailable (name : String) : Compile Bool := do
   let s ← get
   return s.logical.isSome && !(← hasCall name) &&
@@ -723,6 +766,7 @@ private def borrowedPath? (t : Token) (e : Expr) : Compile (Option IndexedPath) 
   return some path
 
 partial def bindingType (e : Expr) : Compile String := do
+  if let some (_,ty) ← byteProjection? e then return ty.spelling
   if (← bitField? bindingType e).isSome then return "word"
   if let .field base {text := "bits", ..} := e then
     if (← bitProjection? (← bindingType base)).isSome then return "word"
@@ -740,6 +784,7 @@ partial def bindingType (e : Expr) : Compile String := do
     if let some path ← indexedPath? e then return path.ty
     if let some ty ← fieldType? e then return ty
   | .index base .. =>
+    if let some (_,fmt) ← cellLayout? base then return fmt.valueType
     if let .name t := base then
       match ← tableKind? t with
       | some (.floating p) => return p.spelling
@@ -1131,6 +1176,10 @@ private def windowBounds (eval : Expr → Compile String) (first count : Expr)
 private def windowActual (eval : Expr → Compile String) (root : String) (first count : Expr)
     (later : Bool) (saved : Std.HashMap String String) : Compile (String × Std.HashMap String String) := do
   let (a,n,next) ← windowBounds eval first count later saved
+  if let some fmt ← cellFormat? (← nameType root) then
+    let a ← cellOffset first.site fmt.layout.bytes a
+    let n ← cellOffset count.site fmt.layout.bytes n
+    return (root ++ "[" ++ a ++ "," ++ n ++ "]",next)
   return (root ++ "[" ++ a ++ "," ++ n ++ "]",next)
 
 private def sharedSequence? (e : Expr) (formal : String) (index : Expr → Compile String) : Compile (Option String) := do
@@ -1156,6 +1205,7 @@ mutual
   private partial def withPackedView (base : Expr) (editing : Bool)
       (access : String → String → Compile Unit) : Compile Unit := do
     let src := match base with | .window parent .. => parent | _ => base
+    let src := ((← byteProjection? src).map Prod.fst).getD src
     let site := base.site
     let some (name,fields) := placePath src | problem (site.token "[") "expected an octet sequence"
     let place := if fields.isEmpty then name else {name with text := ".".intercalate (name.text :: fields)}
@@ -1291,6 +1341,16 @@ mutual
           op ">>" x y dst
       if width == 64 then return selected
       return ← op "&" selected (toString (2 ^ width - 1 : Nat)) dest
+    if let some (base,ty) ← byteProjection? e then
+      if let some given := ((← dest.mapM placeType).join <|> expected).bind (← get).calls.storageType? then
+        if given.isByteView && (given.packedFormat? != ty.packedFormat? || (given.isExclusiveView && !ty.isExclusiveView)) then
+          problem (e.site.token "") s!"expected {given.spelling}, found {ty.spelling}"
+      let dst ← dest.elim (freshSlot ty.spelling) pure
+      let count ← freshWord
+      withPackedView base ty.isExclusiveView fun src _ => do
+        emit e.site ["bytes.len",count,src]
+        emit e.site ["bytes.window",dst,src,"0",count,"?"]
+      return dst
     if let some dst ← typedPredicate? e dest expected then return dst
     if let some t := decimalAtom? e then
       let ty := (← dest.mapM placeType).join <|> expected
@@ -1325,13 +1385,18 @@ mutual
       let target ← dest.elim (pure none) placeType
       let some (op,ty) := (← get).calls.window? (← bindingType parent) (e matches .unary ..) target
         | problem token "expected a contiguous sequence and compatible window access"
-      let src ← if let some path ← sharedSequence? parent ty wordInput then pure path else do
-        let place ← resolvePlace token parent
+      let input := ((← byteProjection? parent).map Prod.fst).getD parent
+      let src ← if let some path ← sharedSequence? input ty wordInput then pure path else do
+        let place ← resolvePlace token input
         pure (".".intercalate (place.root :: place.fields))
       let width := windowCount parent src count
       let (a,n,_) ← Observe.group (windowBounds wordInput first width false {})
       let dst ← dest.elim (freshSlot ty) pure
-      emit site [op,dst,src,a,n,"?"]
+      if let some fmt ← cellFormat? (some ty) then
+        let a ← cellOffset first.site fmt.layout.bytes a
+        let n ← cellOffset count.site fmt.layout.bytes n
+        emit site [op,dst,src,a,n,"?"]
+      else emit site [op,dst,src,a,n,"?"]
       return dst
     | .literal t n =>
       if n > wordMax then problem t "integer does not fit in a word"
@@ -1401,6 +1466,16 @@ mutual
         emit field.toSite ["drop",src]
         return out
       if field.text == "len" then
+        if let some (input,ty) ← byteProjection? base then
+          let raw ← freshWord
+          withPackedView input false fun root _ => emit field.toSite ["bytes.len",raw,root]
+          if let some fmt := ty.packedFormat? then
+            return ← arithmetic (field.toSite.token "/") raw (toString fmt.layout.bytes) dest
+          return ← assignSlot field.toSite dest raw
+        if let some (_,fmt) ← cellLayout? base then
+          let raw ← freshWord
+          withPackedView base false fun root _ => emit field.toSite ["bytes.len",raw,root]
+          return ← arithmetic (field.toSite.token "/") raw (toString fmt.bytes) dest
         if let .name n := base then
           if (← nameType n.text).isNone then
             if let some group := (← get).codes.group? n.text then
@@ -1446,6 +1521,16 @@ mutual
             emit s (["fp.from_bits",out,r] ++ if p == .binary32 then ["?"] else [])
             return ← assignSlot s dest out
           return r
+      if let some (src,.bytes) ← byteProjection? base then
+        let r ← resultPlace dest
+        withPackedView src false fun root op => do
+          emit s [op,r,root,← wordInput idx,"u8","?"]
+        return r
+      if let some (_,fmt) ← cellLayout? base then
+        return ← packedRead s fmt.precision dest fun r =>
+          withPackedView base false fun root op => do
+            let offset ← cellOffset s fmt.bytes (← wordInput idx) (some root)
+            emit s [op,r,root,offset,fmt.raw,"?"]
       let layout := PackedLayout.access? base
       return ← packedRead s (layout.bind (·.precision)) dest fun r => do
         match base with
@@ -1659,7 +1744,9 @@ mutual
           unless (← get).cursor.logicalFrame && (mode.isEmpty || mode == "edit") do
             problem (site.token "[") "expected a window argument with offset and count"
           discard <| callInputPlace? t callee f a.site arg mode
-          let name ← if let some path ← sharedSequence? root (f.type.getD "") wordInput then pure path else do
+          let name ← if (← byteProjection? root).isSome then
+            value (if mode == "edit" then .unary (a.site.token "edit") root else root)
+          else if let some path ← sharedSequence? root (f.type.getD "") wordInput then pure path else do
             let place ← resolvePlace (site.token "[") root
             captureUse place.root (callee.mode f)
             pure (String.intercalate "." (place.root :: place.fields))
@@ -1686,6 +1773,9 @@ mutual
             some <$> value arg (some (← freshSlot ty))
         else pure none
         let v ← if let some n := temporary then pure n
+        else if (← byteProjection? a).isSome then
+          discard <| callInputPlace? t callee f a.site arg mode
+          value a none hint
         else if let some (n,fields) ← callInputPlace? t callee f a.site arg mode then do
           -- Acquire the projected loan before any later argument runs.
           if mode == "&" then
@@ -1871,13 +1961,27 @@ private def CallOperand.edits : CallOperand → Nat
   | .window _ a b => (mayEdit a).toNat + (mayEdit b).toNat
   | .resident e => (mayEdit e).toNat
 
+/-- A frame operand carries a textual place path. Recover an explicit
+    byte projection before resolving the callee's input permissions. -/
+private def operandProjection? (target : Token) (arg : CallOperand) : Compile (Option (String × Expr)) := do
+  let name ← match arg with
+    | .place p | .window p .. => pure p
+    | .resident .. => return none
+  unless name.contains '.' do return none
+  let last :: rest := (name.splitOn ".").reverse | return none
+  let base := String.intercalate "." rest.reverse
+  let expr := Expr.field (.name {target with text := base}) {target with text := last}
+  if (← byteProjection? expr).isSome then return some (name,expr)
+  return none
+
 /-- A frame call uses the callee's modes. Match explicit markers and
     indexed residents after expanding any forwarded positions. -/
 def callOperands (target : Token) : Compile CallArguments := Observe.group do
   let mut args ← syntaxP (scopedCallOperands (← get).operand)
   let mut callee? := none
   let mut formals := #[]
-  if args.any (fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..)) then
+  let projections ← args.filterMapM fun a => operandProjection? target a.value
+  if !projections.isEmpty || args.any (fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..)) then
     let some c ← lookupCall target | problem target "call modes, named operands and indexed edits require a visible signature"
     formals := c.frame.formals.toArray
     args ← forwardFrame target args c
@@ -1894,9 +1998,18 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
       unless mark.text == declared.argument || mark.text == declared.parameter do
         problem mark s!"{target.text}.{f.name} does not accept '{mark.text}'"
     edits := edits - arg.edits
+    let actual ← match arg with
+      | .place name | .window name .. => do
+        if let some expr := projections.lookup name then
+          let expected := formals[actuals.size]!.type
+          let edit := (expected.bind (← get).calls.storageType?).any (·.isExclusiveView)
+          value (if edit then .unary {target with text := "edit"} expr else expr) none expected
+        else pure name
+      | .resident .. => pure ""
     match arg with
-    | .place name => actuals := actuals.push name
-    | .window root first count =>
+    | .place _ => actuals := actuals.push actual
+    | .window _ first count =>
+      let root := actual
       let (value,next) ← windowActual wordInput root first count (edits > 0) saved
       saved := next
       actuals := actuals.push value
@@ -2150,13 +2263,20 @@ def store (field : Bool) : Compile Unit := do
   let .index parent site index := lhs | problem t "expected an indexed place"
   let (op,rhs) ← assignment endian.isNone
   expect ";"
+  let implicitLayout ← cellLayout? parent
   let prepare := fun (src : Expr) (fmt : Option Token) => do
     let layout ← fmt.mapM fun field => do
       let some info := PackedLayout.parse? field.text endian.isSome | problem field "unknown byte layout"
       pure (field,info)
     let (endian,idx,v) ← Observe.group do
       let endian ← endian.mapM fun order => do hold order (← wordInput order) (mayEdit index || mayEdit rhs)
-      let idx ← holdBefore index (← wordInput index) rhs
+      let raw ← holdBefore index (← wordInput index) rhs
+      let idx ← match implicitLayout with
+        | none => pure raw
+        | some (_,fmt) =>
+          let simple := op.isNone && (rhs matches .literal .. | .name ..)
+          let root ← if let .name name := src then pure (some (← resolve name.text)) else pure none
+          cellOffset site fmt.bytes raw (if simple then root else none)
       let mut expr := rhs
       if let some o := op then
         let prior := fmt.map (Expr.field src) |>.getD src
@@ -2170,6 +2290,10 @@ def store (field : Bool) : Compile Unit := do
         if let some order := endian then endianAccess tag.toSite field.raw order access
         else access field.raw
       | none => emit site [writeOp,root,idx,v,"?"]
+  if let some (raw, .bytes) ← byteProjection? parent then
+    return ← withPackedView raw true (← prepare raw (some (site.token "u8")))
+  if let some (tag,_) := implicitLayout then
+    return ← withPackedView parent true (← prepare parent (some tag))
   if let .field source field := parent then
     if source matches .window .. then
       return ← withPackedView source true fun root writeOp => do
@@ -2304,10 +2428,15 @@ private def traversal? (first : Token) (second : Option Token) (input : Expr) :
     | .unary op src => if op.text == "&" then (some op,src) else (none,input)
     | _ => (none,input)
   let ty ← fieldType? source
-  let packed := match source,ty with
-    | .field base fmt, none => (PackedLayout.parse? fmt.text).map (fun l => (base,l.bytes))
-    | _,_ => none
-  if !bounded && second.isNone && loan.isNone && packed.isNone &&
+  let packed ← match source,ty with
+    | .field base fmt, none => do
+      -- An explicit layout traverses the backing bytes, even when the
+      -- binding normally counts complete fields of a different width.
+      let raw := if (← cellFormat? (← fieldType? base)).isSome then
+          Expr.field base (base.site.token "bytes") else base
+      pure ((PackedLayout.parse? fmt.text).map (fun l => (raw,l.bytes)))
+    | _,_ => pure none
+  if !bounded && second.isNone && loan.isNone && packed.isNone && (← cellFormat? ty).isNone &&
       (ty.bind (← get).shapes.indexed?).isNone then return none
   let item := second.getD first
   let some (root,_) := placePath source | problem item "expected a named collection"

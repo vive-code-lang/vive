@@ -17,7 +17,7 @@ theorem mem_exitWrites {d : Proc} {ok : Bool} {s : Slot} {i : Nat} :
     byte views already use a pointer and length. -/
 def editsInput (d : Proc) (s : Slot) : Bool :=
   (d.nativeLeaf matches some (.external _) | some (.indirect _)) && (s.binding matches some (.edit _)) &&
-    s.live && s.ty != .mutbytes
+    s.live && s.ty.byteCarrier != .mutbytes
 
 /-- Ordinary scalar inputs cross by value. Occupancy on both exits determines
     whether the caller can rely on retaining an argument. -/

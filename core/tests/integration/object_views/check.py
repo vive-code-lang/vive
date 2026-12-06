@@ -138,7 +138,8 @@ def main():
         names = ('same_samples', 'has_marker', 'replace', 'increment', 'advance_row', 'latest', 'read_pair', 'length', 'field_edit', 'update_batch',
                  'visit_sample', 'nested_edit', 'accumulate', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames',
                  'edit_pairs', 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span',
-                 'broadcast', 'packet_edit', 'adjacent', 'byte_windows', 'mark_regions', 'mark_payload')
+                 'broadcast', 'packet_edit', 'adjacent', 'byte_windows', 'mark_regions', 'mark_payload',
+                 'replace_reading', 'readings_total', 'copy_float')
         pairs = [s for name in names for s in (name, 'vive_' + name)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
         library = root / 'views.so'
@@ -146,6 +147,15 @@ def main():
                         '-I', CORE / 'runtime', *sorted(root.glob('*.c')), '-o', library], check=True)
         dll = c.CDLL(str(library))
         inline_arrays(dll, root)
+        data = bytes(range(1, 8))
+        total = byte_probe(dll, 'readings_total', c.c_uint64)
+        total(data, (), 0x010203 + 0x040506 + 0x0201 + 0x0403 + 0x0605 + 7, data)
+        replace_field = byte_probe(dll, 'replace_reading', *[c.c_uint64] * 5)
+        replace_field(data, (1, 1, 0, 0xABCDEF), 0x040506, bytes.fromhex('010203abcdef07'))
+        for args in ((2, 1, 0, 0), (1, 1, 2**64 // 3 + 1, 0), (0, 1, 0, 1 << 24)):
+            replace_field(data, args, None, data)
+        nan = struct.pack('<I', 0x7F800001)
+        byte_probe(dll, 'copy_float', c.c_uint64, c.c_uint64)(bytes(4) + nan, (1,), 0x7F800001, nan * 2)
         advance = byte_probe(dll, 'advance_row', c.c_int32)
         advance(struct.pack('=2i', 0, 19), (), 19, struct.pack('=2i', 1, 0))
         advance(struct.pack('=2i', 1, 19), (), None, struct.pack('=2i', 2, 19))
@@ -327,6 +337,11 @@ def main():
         invalid_sibling = row + bytes([2]) + row[1:]
         mirror(invalid_sibling, (1,), None, invalid_sibling)
         invalid = root / 'invalid.vive'
+        invalid.write_text("""fn use<T>(data:bytes<u16le>, x:T) -> n:word = data[0]
+fn test(data:bytes<u16be>) -> n:word = use(data[..1], 0)?
+""")
+        mismatch = subprocess.run([VIVE, 'check', invalid], text=True, capture_output=True)
+        assert mismatch.returncode and 'bytes<u16le>' in mismatch.stderr and 'bytes<u16be>' in mismatch.stderr
         invalid.write_text("""fn overwrite(rows:view<u32>)
   let child:mutview<u32>
   view.open child rows 0 1 ?

@@ -95,7 +95,7 @@ private theorem positions (hit : checkSlotDeclarations p d = .ok ()) : ∀ s ∈
   checked_positions (declared_checks hit).1
 
 private theorem compatible (t v : Ty) (ok : (if t.isTypedView then
-    v == t || (if t.isExclusiveView then v == .mutbytes else v.isByteView)
+    v == t || (if t.isExclusiveView then v.byteCarrier == .mutbytes else v.isByteView)
     else if t.isByteView then t.acceptsByteOrigin v else (v matches .ref _ | .slice _)) = true) : lends t v := by
   unfold lends
   split <;> rename_i typed
@@ -103,7 +103,8 @@ private theorem compatible (t v : Ty) (ok : (if t.isTypedView then
     cases h : t.isExclusiveView <;> simp [h] at *
     · rcases ok with eq | bytes
       · exact .inl (.inl eq)
-      cases v <;> first | contradiction | exact .inl (.inr rfl) | exact .inr rfl
+      cases v <;> first | contradiction | exact .inl (.inr rfl) | exact .inr rfl | skip
+      case packedBytes w f => cases w <;> first | exact .inl (.inr rfl) | exact .inr rfl
     exact ok
   · rw [if_neg typed] at ok
     exact ok

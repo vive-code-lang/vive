@@ -31,7 +31,7 @@ def validType (record : String → Result Record) (params : List String) (scoped
   | .boolean => pure ()
   | .host _ => throw "a borrowed host view cannot be stored or used as a type argument"
   | .span => throw "a borrowed span cannot be stored or used as a type argument"
-  | .bytes | .mutbytes => throw "a borrowed byte view cannot be stored or used as a type argument"
+  | .bytes | .mutbytes | .packedBytes .. => throw "a borrowed byte view cannot be stored or used as a type argument"
   | .ref _ => throw "a borrowed reference cannot be stored or used as a type argument"
   | .view .. | .slice _ => throw "a borrowed slice cannot be stored or used as a type argument"
   | .var n => unless params.contains n do throw s!"unknown type parameter '{n}'"

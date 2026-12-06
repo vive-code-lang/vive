@@ -49,7 +49,7 @@ theorem writable_view_admission (d : Proc) (s : Slot) (ty : s.ty = .mutbytes) :
       d.liveOnExit true s = true ∧ d.liveOnExit false s = true := by
   cases m : d.foreignMode <;> cases l : s.live <;> cases y : d.liveOnExit true s <;>
     cases n : d.liveOnExit false s <;>
-    simp [checkedParam, editsInput, ForeignMode.borrowsBytes, param, Param.objectType?, Ty.isByteView, ty, m, l, y, n] <;>
+    simp [checkedParam, editsInput, ForeignMode.borrowsBytes, param, Param.objectType?, Ty.isByteView, Ty.byteCarrier, ty, m, l, y, n] <;>
     first | rfl | exact fun impossible => nomatch impossible
 
 /-- A whole-buffer transfer changes custody on success. Ordinary refusal

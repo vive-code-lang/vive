@@ -49,8 +49,8 @@ theorem Typing.Application.formal_byte (app : Application g q ts args ws)
   rcases (paired _ fit).1 with agree | borrow
   · change g.ty slot = t at agree
     exact agree ▸ ty
-  rcases Ty.sharedView_cases borrow with ⟨_,eq⟩ | ⟨_,other,_⟩
-  · rw [show t = .bytes from eq]; rfl
+  rcases Ty.sharedView_cases borrow with ⟨fmt,_,eq⟩ | ⟨_,other,_⟩
+  · rw [show t = Ty.bytesOf false fmt from eq]; cases fmt <;> rfl
   change g.ty slot = .view true _ at other
   simp [other,Ty.isByteView] at ty
 

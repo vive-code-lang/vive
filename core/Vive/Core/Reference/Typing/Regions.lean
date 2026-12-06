@@ -37,7 +37,7 @@ private theorem isolated {v : ByteView} (h : Regions r source m) (input : r.text
   by_cases store : ∃ d i y l, op = .byteStore d i y l
   · obtain ⟨_, _, _, _, rfl⟩ := store
     obtain ⟨view, read, bound⟩ := Interleaving.observed_store ran
-    have diff := apart (by rw [shape]; rfl) read
+    have diff := apart (mutable_byte_layout shape) read
     have same : out.mem.regions[v.region]!.data = m.regions[v.region]!.data := by
       apply Array.ext_getElem?
       exact fun i => bound.outside _ i (fun loc => diff loc.1)

@@ -89,7 +89,8 @@ def bindHostInput (p : Checked) (ty : Ty) (input : HostInput)
     unless intWord value == n && d.contains value do throw s!"host integer is outside {ty.spelling}"
     return (integerValue d n,regions)
   | .span, .span words => return (.span words,regions)
-  | .bytes, .bytes data | .mutbytes, .mutbytes data => return bytes data
+  | .bytes, .bytes data | .packedBytes false _, .bytes data
+  | .mutbytes, .mutbytes data | .packedBytes true _, .mutbytes data => return bytes data
   | .boolean, .boolean b => return (.word (if b then 1 else 0),regions)
   | .host .text, .text s => return bytes s.toUTF8
   | .host (.record name), .record actual fields =>

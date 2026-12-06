@@ -21,7 +21,7 @@ private def shape (r : Names) (env : Params) : Ty → Recipe
   | .var a => (env.lookup a).getD object
   | .owner => view .owner
   | .span => view .span
-  | .bytes | .mutbytes => view .bytes
+  | .bytes | .mutbytes | .packedBytes .. => view .bytes
   | .buf .octet => view .octetBuffer
   | .buf _ => view .buffer
   | .slots _ => view .sparse
