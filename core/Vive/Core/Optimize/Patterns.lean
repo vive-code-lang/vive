@@ -7,6 +7,7 @@ import Vive.Core.Optimize.BytePredicateRun
 import Vive.Core.Optimize.BytePredicates
 import Vive.Core.Optimize.PackedPredicate
 import Vive.Core.Optimize.EqualFields
+import Vive.Core.Optimize.TableScans
 
 namespace Vive.Core.Optimizer
 
@@ -22,6 +23,7 @@ inductive PrefixScan (p : CheckedProc) where
   | packed (plan : PackedPredicate.Plan)
   | masked (plan : BytePredicateRun.Plan)
   | predicate (plan : BytePredicates.Plan)
+  | literal (plan : TableScans.Comparison p)
   | equalFields {head : Nat} (plan : EqualFields.Prefix p head)
 
 /-- Each match belongs to the exact checked procedure and, for local rewrites,

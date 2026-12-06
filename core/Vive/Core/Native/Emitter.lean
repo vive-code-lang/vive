@@ -21,6 +21,7 @@ def callViews (q : CheckedProc) : Thunk (Std.HashSet Nat) := Thunk.mk fun _ => I
   return views
 
 structure Emitter extends Optimizer.Workers.Frame, Module where
+  literalBytes : String → Option (String × Nat) := fun _ => none
   unchangedFields : Thunk (Std.HashMap Nat (Std.HashSet Nat)) := Thunk.mk fun _ =>
     RecordFields.exchanges proc
   domainRoots : Thunk (Std.HashSet Nat) := Thunk.mk fun _ => SSA.FloatFacts.roots proc.graph

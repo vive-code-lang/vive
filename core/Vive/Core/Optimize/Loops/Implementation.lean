@@ -68,7 +68,7 @@ def Implementation.kind : Implementation p stored → Kind
   | .finiteFma _ => .finiteFma
   | .counterCycle _ => .counterCycle
   | .scan (.predicate _) | .scan (.packed _) => .predicate
-  | .scan (.equalFields _) => .equalFields
+  | .scan (.equalFields _) | .scan (.literal _) => .equalFields
   | .linearFold _ => .linearFold
   | .record .. => .record
 

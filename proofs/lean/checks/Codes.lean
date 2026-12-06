@@ -37,3 +37,20 @@ codes Field c lookup field = Empty Full=0xffffffffffffffff"
   let corrupt := header.replace "0x1.0000000000000p+0f" "0x1.0000000000001p+0f"
   if (ViveProofs.Codes.CHeader.certify files "status.vive" "VIVE_CODES_IO_CHANNEL2_FLAGS" corrupt).isOk then
     throwError "accepted altered hexadecimal coefficient"
+
+/-! Exercise all three window widths with the checked graph. In the
+    last pair the only distinguishing byte lies between samples. -/
+run_cmd
+  let stem := "prefix_with_a_shared_center_and_tail"
+  let check (text : String) := do
+    let files : Vive.Source.Files := {texts := [("words.vive","codes Names lookup read_word = " ++ text ++ "\n")]}
+    let c ← IO.ofExcept (ViveProofs.Parser.Family.Lookup.certify files "read_word")
+    return match c.kernel with
+      | .single _ t _ => some t.shape.width
+      | _ => none
+  for key in ["x", "xx", "xxxx"] do
+    let width ← check s!"{key} {stem}_one {stem}_two {stem}_three"
+    unless width == some key.length do throwError "missing certified single-candidate spelling worker"
+  let tail := String.mk (List.replicate 251 'x')
+  if (← check s!"aaaaaaaaA{tail} aaaaaaaaB{tail}").isSome then
+    throwError "attempted single-candidate search with indistinguishable windows"

@@ -17,8 +17,8 @@ def width (n : Nat) : WordWidth :=
   if n < 256 then .u8 else if n < 65536 then .u16 else if n < 2^32 then .u32 else .u64
 
 theorem spelling (n : Nat) : Tables.spelling (width n) = Packing.width n := by
-  unfold width Packing.width
-  split <;> (try split) <;> (try split) <;> rfl
+  unfold width Packing.width Packing.cellBytes
+  repeat first | rfl | split
 
 theorem enough (fits : n < 2^64) : n < 2^(width n).bits := by
   unfold width

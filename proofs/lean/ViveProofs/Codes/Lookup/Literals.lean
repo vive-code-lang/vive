@@ -2,8 +2,7 @@
 import ViveProofs.Codes.Lookup.Literals.Rows
 import ViveProofs.Codes.Lookup.Run
 
-/-! Recover the concrete spelling worker from the checked graph.
-    Both forms terminate with the result of the same packed query. -/
+/-! Recover a literal comparison chain from its checked graph. -/
 namespace ViveProofs.Codes.Lookup
 open Vive.Core Reference
 open Vive.Surface.Frame.CodeLookup.Packing (Item)
@@ -20,14 +19,6 @@ def Code (q : CheckedProc) (keys : Array Item) (no : Nat) :=
   q.code[no]? = some (.ret false) ∧ Rows q 3 keys.toList
 
 instance [DecidableEq Instr] : Decidable (Code q keys no) := by unfold Code; infer_instance
-
-private instance : Decidable (Producer.Capacity xs) := decidable_of_iff
-  (Vive.Surface.Frame.CodeLookup.Packing.count xs.size < 2^64 ∧ xs.size < 2^64 ∧ 8*Producer.wordsNeeded xs + 7 < 2^64)
-  ⟨fun h => ⟨h.1,h.2.1,h.2.2⟩,fun h => ⟨h.buckets,h.rows,h.words⟩⟩
-
-private instance : Decidable (Producer.Admissible xs) := decidable_of_iff
-  ((xs.toList.map Prod.fst).Nodup ∧ ∀ it ∈ xs.toList, it.1 ≠ #[] ∧ it.2 < 2^64)
-  ⟨fun h => ⟨h.1,h.2⟩,fun h => ⟨h.unique,h.bounds⟩⟩
 
 structure Form (q : CheckedProc) (keys : Array Item) where
   miss : Nat
@@ -75,26 +66,5 @@ theorem Form.run (k : Form q keys) (a : Input) : Returns p q a (query (Producer.
   exact ⟨fuel+1,h.before (Library.step entry setN)⟩
 
 end Literals
-
-inductive Worker (p : Checked) (q : CheckedProc) where
-  | indexed (kernel : Kernel p q)
-  | literals (keys : Array Item) (checked : Literals.Form q keys)
-
-def Worker.image : Worker p q → Image
-  | .indexed k => k.image
-  | .literals keys _ => Producer.generated keys
-
-def worker? [DecidableEq Instr] (p : Checked) (q : CheckedProc) (keys : Array Item) : Option (Worker p q) :=
-  if Vive.Surface.Frame.CodeLookup.Literals.prefer keys then .literals keys <$> Literals.form? q keys
-  else .indexed <$> kernel? p q
-
-theorem Worker.run (k : Worker p q) (a : Input) : Returns p q a (query k.image a.data) := by
-  cases k with
-  | indexed k => exact k.run a
-  | literals _ k => exact k.run a
-
-theorem Worker.returns_iff (k : Worker p q) (a : Input) :
-    Returns p q a out ↔ query k.image a.data = out :=
-  ⟨fun h => Returns.unique (k.run a) h, fun eq => eq ▸ k.run a⟩
 
 end ViveProofs.Codes.Lookup

@@ -81,7 +81,8 @@ private def lapOffers (p : CheckedProc) (stored : StoredWord.Plan p) (info : Inf
 /-- Price the operations, control transfers and cloned sites changed by each
     recipe. Unchanged scalar work cancels from the comparison. -/
 def Recipes.plan (p : CheckedProc) (info : Info p)
-    (base : Array Bool) (stored : StoredWord.Plan p) (low : List Nat) : Recipes p stored := Id.run do
+    (base : Array Bool) (stored : StoredWord.Plan p) (low : List Nat)
+    (procedures : Thunk (Std.HashMap String CheckedProc) := Thunk.pure {}) : Recipes p stored := Id.run do
   let sites := info.cyclicPCs
   let (laps,peeled) := lapOffers p stored info
   let mut offers := laps
@@ -96,6 +97,11 @@ def Recipes.plan (p : CheckedProc) (info : Info p)
     let cost : Cost := {scalar := {branches := elided}, entry := {branches := tests}, addedInstructions := row.region.pcs.size}
     offers := offers.push ⟨row.header,.version row,row.region.pcs.push row.header,cost,index⟩
   offers := offers ++ patternOffers info stored (Optimizer.Patterns.analyze p sites)
+  for r in info.regions do
+    if let some scan := TableScans.comparison? procedures p r.header then
+      offers := offers.push (offer info r.header (.scan (.literal scan))
+        {scalar := Work.region p (info.membersAt r.header), grouped := {loads := 2, branches := 1}
+         entry := {branches := 3, calls := 1}, lanes := 8, addedInstructions := 3})
   let cycles := CounterCycles.analyze p sites
   unless cycles.isEmpty do
     for pc in [:p.code.size] do

@@ -281,6 +281,91 @@ fn use(edit rows:slots<word>, n:word) -> out:word = adjust(edit rows, n)?
         assert emit(work, "warm")[1] == emit(work, f"fresh{i}")[1]
 
 
+def table_comparisons(work):
+    (work / "vive.toml").write_text('[package]\nname="table"\nversion="1"\n[exports]\n'
+                                    'probe="vive_probe"\n')
+    source = work / "lib.vive"
+    body = """fn probe name:bytes start skip count -> out
+  pos = skip
+  index = start
+  stop = start + count
+  a b = ..0
+  while index < stop
+    a = name[pos]
+    b = bytes_at[index]
+    guard a == b
+    pos += 1
+    index += 1
+  return index + pos + a + b
+"""
+    source.write_text("imports values\narithmetic wrapping\nplaces: word\n" + body)
+    word = ctypes.c_uint64
+    for i, (width, byte) in enumerate([("u8", 4), ("u16", 260), ("u8", 5)]):
+        (work / "values.vive").write_text(f"table bytes_at {width}\n  1 2 3 {byte}\nend\n")
+        build(work, str(i))
+        probe = ctypes.CDLL(str(work / f"{i}.so")).vive_probe
+        probe.argtypes = (ctypes.c_char_p, ctypes.c_size_t, word, word, word, ctypes.POINTER(word))
+        probe.restype = ctypes.c_bool
+        for data, start, skip, count, result in [
+            (b"", 4, 1, 0, 5), (b"\xff\2\3", 1, 1, 2, 12),
+            (bytes([3, byte & 255]), 2, 0, 2, 6 + 2 * byte if byte < 256 else None),
+            (b"\1", 0, 0, 2, None), (b"\2\4", 1, 0, 2, None),
+            (b"\1", 4, 0, 1, None),
+        ]:
+            tag = word(20)
+            assert probe(data, len(data), start, skip, count, ctypes.byref(tag)) == (result is not None)
+            assert tag.value == (20 if result is None else result)
+
+    # Each selected inline export contributes a table to the same header.
+    with source.open("a") as out:
+        out.write("private table other_at u8\n  8 9\nend\n")
+        out.write(body.replace("probe", "second").replace("bytes_at", "other_at"))
+    with (work / "vive.toml").open("a") as out:
+        out.write('second="vive_second"\n[native]\ninline=["vive_probe","vive_second"]\n')
+    subprocess.check_output([driver, "build", work, "--header", work/"api.h", "-o", work/"inline.so"])
+    (work / "client.c").write_text("""#include "api.h"
+int main(void) {
+    const uint8_t data[] = {1, 2, 8, 9};
+    uint64_t result;
+    return !vive_probe(data, 4, 0, 0, 2, &result) || result != 8
+        || !vive_second(data, 4, 0, 2, 2, &result) || result != 24;
+}
+""")
+    subprocess.run(["cc", "-I", driver.parent/"core/runtime", work/"client.c", work/"inline.so",
+                    "-o", work/"client"], check=True)
+    subprocess.run([work/"client"], check=True)
+
+
+def spelling_edits(work):
+    (work / "vive.toml").write_text('[package]\nname="words"\nversion="1"\n[exports]\n'
+                                    'probe="vive_probe"\n')
+    (work / "lib.vive").write_text('imports words\nfn probe name:bytes -> tag:word = find(name)?\n')
+    prefix = b"prefix_with_a_shared_center_and_tail_"
+    tail = b"x" * 251
+    # Move between the literal, single-candidate and colliding indexed forms.
+    # Edit spellings at the same width before changing the input shape.
+    groups = ([b"x", b"y"], [b"z", prefix+b"one", prefix+b"two", prefix+b"\xff\0"],
+              [b"z", prefix+b"two", prefix+b"one", prefix+b"\0\xff"],
+              [b"aaaaaaaaA"+tail, b"aaaaaaaaB"+tail], [b"x", b"y"])
+    missing = {b"", b"?", prefix}
+    word = ctypes.c_uint64
+    for i, keys in enumerate(groups):
+        rows = ['codes Terms lookup find by key', '  columns key:bytes']
+        for j, name in enumerate(keys):
+            spelling = ''.join(f'\\x{b:02x}' for b in name)
+            rows.append(f'  row{j} "{spelling}"')
+            missing.update([name, name[:-1], name+b"!"])
+        (work / "words.vive").write_text("\n".join([*rows, "end", ""]))
+        build(work, str(i))
+        find = ctypes.CDLL(str(work / f"{i}.so")).vive_probe
+        find.argtypes = (ctypes.c_char_p, ctypes.c_size_t, ctypes.POINTER(word))
+        find.restype = ctypes.c_bool
+        for name in missing:
+            tag = word(42)
+            assert find(name, len(name), ctypes.byref(tag)) == (name in keys)
+            assert tag.value == (keys.index(name) if name in keys else 42)
+
+
 def indexed_edits(work):
     manifest = work / "vive.toml"
     manifest.write_text('[package]\nname="edits"\nversion="1"\n[exports]\n'
@@ -674,6 +759,10 @@ if __name__ == "__main__":
         resident_transfers(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-header-") as tmp:
         store_workers(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-table-") as tmp:
+        table_comparisons(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-spelling-") as tmp:
+        spelling_edits(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-indexed-") as tmp:
         indexed_edits(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-branch-") as tmp:

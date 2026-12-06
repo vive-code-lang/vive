@@ -60,7 +60,7 @@ theorem Kernel.refuse : Ends k a 82 s none :=
 
 private def field (v : UInt64) : Slots := #[Library.word v]
 
-private theorem Table.run (w : Table p) (v : UInt64) :
+theorem Table.run (w : Table p) (v : UInt64) :
     let cell := w.words[v.toNat]?
     Library.Returns p policy 2 (Machine.frame w.proc (field v)) mem cell.isSome (field (cell.getD v)) mem := by
   have empty := entry_vacant_locals w.cert.vacant (field v)

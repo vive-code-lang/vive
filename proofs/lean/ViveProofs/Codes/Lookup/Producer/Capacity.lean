@@ -78,4 +78,12 @@ theorem Admissible.hit_iff {tag : UInt64} (h : Admissible xs) (c : Capacity xs) 
     have positive : 0 < input.toArray.size := by rw [List.size_toArray,List.length_pos_iff]; simpa using nonempty
     simpa using query_hit c.fit (consistent_of_nodup h.unique) mem positive
 
+instance : Decidable (Capacity xs) := decidable_of_iff
+  (Vive.Surface.Frame.CodeLookup.Packing.count xs.size < 2^64 ∧ xs.size < 2^64 ∧ 8*wordsNeeded xs + 7 < 2^64)
+  ⟨fun h => ⟨h.1,h.2.1,h.2.2⟩,fun h => ⟨h.buckets,h.rows,h.words⟩⟩
+
+instance : Decidable (Admissible xs) := decidable_of_iff
+  ((xs.toList.map Prod.fst).Nodup ∧ ∀ it ∈ xs.toList, it.1 ≠ #[] ∧ it.2 < 2^64)
+  ⟨fun h => ⟨h.1,h.2⟩,fun h => ⟨h.unique,h.bounds⟩⟩
+
 end ViveProofs.Codes.Lookup.Producer

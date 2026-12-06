@@ -3,7 +3,7 @@ import ViveProofs.Parser.Family.Lookup.Producer
 import ViveProofs.Codes.Lookup.Producer.Installed
 
 /-! A source-to-graph certificate for the production spelling lookup.
-    It checks the selected literal comparisons or four indexed
+    It checks the selected comparison chain or the indexed
     declarations and derives the lookup contract by the producer
     theorem. -/
 namespace ViveProofs.Parser.Family
@@ -24,15 +24,16 @@ abbrev Tables (t : ViveProofs.Surface.Translation files root) (o : Origin files 
 
 inductive Installed (t : ViveProofs.Surface.Translation files root) (o : Origin files q) (labels : Array Key) :
     Worker t.selected.graph q → Type where
-  | indexed (selected : ¬ Literals.prefer labels) (tables : Tables t o labels k) : Installed t o labels (.indexed k)
-  | literals (selected : Literals.prefer labels) : Installed t o labels (.literals labels k)
+  | indexed (selected : strategy labels = .indexed) (tables : Tables t o labels k) : Installed t o labels (.indexed k)
+  | literals (selected : strategy labels = .literals) : Installed t o labels (.literals labels k)
+  | single (selected : strategy labels = .single b) : Installed t o labels (.single labels b k)
 
 structure Readback (t : ViveProofs.Surface.Translation files root) (o : Origin files q) (kernel : Worker t.selected.graph q) where
   request : Request
   prepared : Prepared (Source.codeParts o.doc.header.words).1 request
   search : DeclarationFamily
-  library : Library search
   labels : Array Key
+  library : Library labels search
   loaded : keys o.doc o.field = .ok labels
   declaration : Vive.Source.Declaration
   header : Vive.Surface.Frame.CodeColumns.header o.group o.doc id = .ok declaration
@@ -43,18 +44,22 @@ structure Readback (t : ViveProofs.Surface.Translation files root) (o : Origin f
 private def witness (r : Result α) : Result {x // r = .ok x} :=
   match r with | .error e => .error e | .ok x => .ok ⟨x,rfl⟩
 
-private def library : Result {d // Library d} := do
+private def library (labels : Array Key) : Result {d // Library labels d} := do
   let ⟨fs,read⟩ ← witness (declarationFamilies "std/code_lookup.vive" Vive.Surface.Frame.CodeLookup.source)
-  match found : fs["CodeLookup"]? with
+  match found : fs[(strategy labels).family]? with
   | some d => return ⟨d,(Collection.lookup_iff read).mp found⟩
-  | none => throw "missing standard CodeLookup family"
+  | none => throw s!"missing standard {(strategy labels).family} family"
 
 private def installed (t : ViveProofs.Surface.Translation files root) (o : Origin files q) (labels : Array Key) :
     Result ((k : Worker t.selected.graph q) × Installed t o labels k) := do
-  if h : Literals.prefer labels then
+  match h : strategy labels with
+  | .literals =>
     let some k := Codes.Lookup.Literals.form? q labels | throw s!"unsupported literal lookup body '{root}'"
     return ⟨.literals labels k,.literals h⟩
-  else
+  | .single b =>
+    let some k := Codes.Lookup.Single.form? t.selected.graph q labels b | throw s!"unsupported single-candidate body '{root}'"
+    return ⟨.single labels b k,.single h⟩
+  | .indexed =>
     let some k := Codes.Lookup.kernel? t.selected.graph q | throw s!"unsupported indexed lookup body '{root}'"
     let tables ← catalogue (fileTables files t.input) t.selected.named k.toLayout (groupName o.doc) labels q.decl.origin (o.index+1)
     return ⟨.indexed k,.indexed h tables⟩
@@ -64,12 +69,12 @@ def readback (t : ViveProofs.Surface.Translation files root) (o : Origin files q
   let ⟨r,read⟩ ← witness (request q.decl.origin (o.index+1) (Source.codeParts o.doc.header.words).1)
   let ⟨labels,loaded⟩ ← witness (keys o.doc o.field)
   let ⟨decl,h⟩ ← witness (Vive.Surface.Frame.CodeColumns.header o.group o.doc id)
-  let ⟨family,lib⟩ ← library
+  let ⟨family,lib⟩ ← library labels
   let group := groupName o.doc
   if n : Vive.Identifier.valid group true then
     if c : Limits labels then
       let ⟨k,worker⟩ ← installed t o labels
-      return ⟨k,r,request_iff.mp read,family,lib,labels,loaded,decl,h,(Grammar.Lexical.name_iff _ _).mp n,c,worker⟩
+      return ⟨k,r,request_iff.mp read,family,labels,lib,loaded,decl,h,(Grammar.Lexical.name_iff _ _).mp n,c,worker⟩
     throw s!"lookup '{o.name}' exceeds the literal table capacity"
   throw s!"invalid lookup table name '{group}'"
 
@@ -87,7 +92,7 @@ private theorem Installed.image (selected : Installed t o labels kernel)
     (limits : Limits labels) : kernel.image = generated labels := by
   cases selected with
   | indexed _ tables => exact tables.image name plan.nonempty (by simpa using plan.admissible) limits
-  | literals => rfl
+  | literals | single => rfl
 
 theorem Readback.image (r : Readback t o kernel) : kernel.image = generated r.labels :=
   r.installed.image r.name r.plan r.limits
@@ -114,11 +119,11 @@ theorem Readback.expansion (r : Readback t o kernel) :
     expand q.decl.origin (o.text.splitOn "\n").toArray o.index = .ok r.output.toArray := by
   apply (source_iff (header_live o)).mpr
   have field := (r.prepared.selector o.header).2
-  exact ⟨r.request,r.labels.toList,r.search,r.prepared,field.symm ▸ r.plan,r.library,rfl⟩
+  exact ⟨r.request,r.labels.toList,r.search,r.prepared,field.symm ▸ r.plan,(by simpa using r.library),rfl⟩
 
 theorem Readback.prefix (r : Readback t o (.indexed indexed)) :
     r.output.take 12 = Render.renderedRows (Render.columns (groupName o.doc) r.labels) := by
-  have selected : ¬ Literals.prefer r.labels := match r.installed with | .indexed h _ => h
+  have selected : strategy r.labels = .indexed := match r.installed with | .indexed h _ => h
   have len := Render.emitted_size r.labels (groupName o.doc)
   unfold output emitted rendered
   simp only [Array.toArray_toList,selected,Bool.false_eq_true,↓reduceIte,List.append_assoc]

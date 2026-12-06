@@ -23,7 +23,7 @@ def emitted (doc : Source.Declaration) (r : Request) (ks : List Key) (d : Declar
   rendered d r.operation (groupName doc) ks.toArray ++ [String.intercalate " " (r.plain ++ (Source.codeParts doc.header.words).2)]
 
 def Expansion (doc : Source.Declaration) (rows : List String) :=
-  ∃ r ks d, Prepared (Source.codeParts doc.header.words).1 r ∧ Plan doc r.field ks ∧ Library d ∧ rows = emitted doc r ks d
+  ∃ r ks d, Prepared (Source.codeParts doc.header.words).1 r ∧ Plan doc r.field ks ∧ Library ks.toArray d ∧ rows = emitted doc r ks d
 
 private theorem expand_eq (doc : Source.Declaration) (h : doc = block path lines pos types)
     (read : request path (pos+1) (Source.codeParts doc.header.words).1 = .ok r) (layout : keys doc r.field = .ok labels) :
@@ -45,7 +45,7 @@ theorem expand_iff : expand path lines pos types = .ok out ↔ Expansion (block 
     rw [expand_eq doc rfl read loaded] at h
     obtain ⟨body,selected,rows⟩ := bind_ok h
     obtain ⟨d,hit,sourceRows⟩ := standard_iff.mp selected
-    refine ⟨r,labels.toList,d,request_iff.mp read,(keys_iff present_block).mp loaded,hit,?_⟩
+    refine ⟨r,labels.toList,d,request_iff.mp read,(keys_iff present_block).mp loaded,(by simpa using hit),?_⟩
     cases rows
     simp [emitted,sourceRows,doc]
   · rintro ⟨r,ks,d,h,m,lib,eq⟩

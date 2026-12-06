@@ -75,8 +75,15 @@ def collect (groups : List (List Entry)) : Image :=
 
 def generate (items : Array Item) := collect (buckets items).toList
 
+def cellBytes (bound : Nat) :=
+  if bound < 256 then 1 else if bound < 65536 then 2 else if bound < 2^32 then 4 else 8
+
 def width (bound : Nat) : String :=
-  if bound < 256 then "u8" else if bound < 65536 then "u16" else if bound < 2^32 then "u32" else "u64"
+  match cellBytes bound with
+  | 1 => "u8"
+  | 2 => "u16"
+  | 4 => "u32"
+  | _ => "u64"
 
 def table (group suffix : String) (values : List Nat) (bound : Nat) :=
   #[s!"private table {group}_{suffix} {width bound}", "  " ++ String.intercalate " " (values.map toString), "end"]

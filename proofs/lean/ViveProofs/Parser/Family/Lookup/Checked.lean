@@ -15,7 +15,7 @@ open Codes.Lookup (Certificate Input Returns Origin)
 def Built (cert : Certificate files root) (result : List String) (ks : List Key) :=
   let o := cert.source
   ∃ r d, Prepared (Source.codeParts o.doc.header.words).1 r ∧ r.operation = o.name ∧ r.field = o.field ∧
-    Labels o.doc o.field o.group.members.toList ks ∧ Library d ∧ result = emitted o.doc r ks d
+    Labels o.doc o.field o.group.members.toList ks ∧ Library ks.toArray d ∧ result = emitted o.doc r ks d
 
 theorem Built.aligned {cert : Certificate files root} (h : Built cert result ks) :
     Aligned cert.source.doc cert.source.field cert.source.group.members.toList ks := by

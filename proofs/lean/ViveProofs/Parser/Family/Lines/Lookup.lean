@@ -4,7 +4,7 @@ import ViveProofs.Parser.Family.Lines.Templates
 import ViveProofs.Parser.Family.Lookup.Expand
 import ViveProofs.Codes.Lookup.Producer.Rows
 
-/-! Both literal and indexed lookups occupy one physical line per
+/-! Literal and indexed lookups occupy one physical line per
     emitted row. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
@@ -12,7 +12,7 @@ namespace Lines
 open CoreSyntax.Unicode (Sentence)
 open Codes.Lookup.Producer
 open Vive.Surface.Frame.CodeLookup (tables)
-open Lookup (actuals renderAll Library)
+open Lookup (renderAll Library)
 
 private theorem sentence (src : Sentence cs ws) (line : '\n' ∉ cs) : Written ws := by
   induction src with
@@ -124,10 +124,29 @@ private theorem packed (group : Single g) : Written (tables g xs).1.toList := by
   obtain ⟨f,_,src⟩ := List.mem_flatMap.mp mem
   exact column (Render.column g f xs) group row src
 
-private theorem library (d : Library f) (op : Single operation) (group : Single g) :
-    Written (renderAll f operation g size_ mask_) := by
-  have bound : Written (actuals operation g size_ mask_).toList := by
-    simp [Written,actuals,op,group,number]
+private theorem table {key g : String} {xs : List Nat} {bound : Nat} (group : Single g) (suffix_ : Single key) :
+    Written (Vive.Surface.Frame.CodeLookup.Packing.table g key xs bound).toList := by
+  have size_ : Single (Vive.Surface.Frame.CodeLookup.Packing.width bound) := by
+    unfold Vive.Surface.Frame.CodeLookup.Packing.width
+    repeat' first | split | decide
+  have data := (decimal_list xs).join (by decide : Single " ")
+  simp [Vive.Surface.Frame.CodeLookup.Packing.table,Written]
+  repeat' first | apply And.intro | exact data | exact group | exact suffix_ | exact size_ | apply Single.append | decide
+
+private theorem selected (img : Vive.Surface.Frame.CodeLookup.Single.Image) (group : Single g) :
+    Written (img.render g).toList := by
+  unfold Vive.Surface.Frame.CodeLookup.Single.Image.render
+  rw [Array.toList_append,Array.toList_append]
+  exact ((table group (by decide)).append (table group (by decide))).append (table group (by decide))
+
+private theorem parameters (shape : Vive.Surface.Frame.CodeLookup.Single.Shape) : Written shape.parameters := by
+  unfold Vive.Surface.Frame.CodeLookup.Single.Shape.parameters
+  simp only [Written,List.forall_mem_cons]
+  refine ⟨?_,literal_word _,decimal_list _⟩
+  split <;> repeat' first | exact number _ | apply Single.append | decide
+
+private theorem library (d : Library ks f) (bound : Written args) :
+    Written (renderAll f args) := by
   have env := environment f.parameters.toList bound
   intro row mem
   obtain ⟨i,_,rfl⟩ := List.mem_map.mp mem
@@ -171,11 +190,15 @@ theorem lookup (h : Lookup.Expansion doc rows) (input : Written doc.header.words
   unfold Lookup.emitted Lookup.rendered
   split
   · exact (literals (name prep.2)).append last
-  let t := tables (Lookup.groupName doc) ks.toArray
-  have a : Written t.1.toList := packed group
-  have b : Written (renderAll d r.operation (Lookup.groupName doc) t.2.1 t.2.2) :=
-    library lib (name prep.2) group
-  exact (a.append b).append last
+  · let t := tables (Lookup.groupName doc) ks.toArray
+    have a : Written t.1.toList := packed group
+    have b : Written (renderAll d [r.operation,Lookup.groupName doc,toString t.2.1,toString t.2.2]) :=
+      library lib (by simp [Written,name prep.2,group,number])
+    exact (a.append b).append last
+  · rename_i img _
+    have b : Written (r.operation :: Lookup.groupName doc :: img.shape.parameters) :=
+      List.forall_mem_cons.mpr ⟨name prep.2,List.forall_mem_cons.mpr ⟨group,parameters _⟩⟩
+    exact ((selected img group).append (library lib b)).append last
 
 end Lines
 

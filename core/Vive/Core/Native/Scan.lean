@@ -116,6 +116,22 @@ private def masked (e : Emitter) (p : BytePredicateRun.Plan) (original : Stateme
     path := path ++ loop ++ "\n"
   return path ++ "} " ++ go p.head
 
+private def literalComparison (e : Emitter) (s : TableScans.Comparison e.proc) (original : Statement) : Statement := Id.run do
+  let plan := s.scan
+  let (i,stop) := (e.place plan.index, e.arg plan.limit)
+  let (pos,view) := (e.place plan.cursor,e.place plan.view)
+  let some (src,size) := e.literalBytes plan.accessor | return original
+  let writes := [plan.actual, plan.expected] ++ plan.resultCopy.toList
+  let assign := String.intercalate " " (writes.map (fun i => e.place i ++ " = value;"))
+  let miss := go plan.different
+  return Statement.text "{\n" ++
+    s!"if ({i} >= {stop}) " ++ go plan.finish ++ "\n" ++
+    s!"const uint64_t n = {stop} - {i};\n" ++
+    s!"if ({stop} > UINT64_C({size}) || {pos} > {view}.len || n > {view}.len - {pos}) " ++ miss ++ "\n" ++
+    s!"if ((memcmp)({view}.data + {pos}, {src} + {i}, (size_t)n)) " ++ miss ++ "\n" ++
+    s!"const uint8_t value = {src}[{stop} - 1];\n{assign}\n" ++
+    s!"{pos} += n; {i} = {stop};\n" ++ go plan.finish ++ "\n}"
+
 /-- A prefix plan commits the matched bytes before executing the original step.
     The masked plan instead redirects the accepting backedge. -/
 def render (e : Emitter) (scan : Optimizer.PrefixScan e.proc) (original : Statement) : Statement :=
@@ -123,11 +139,12 @@ def render (e : Emitter) (scan : Optimizer.PrefixScan e.proc) (original : Statem
   | .packed s => packedPredicate e s ++ original
   | .masked s => masked e s original
   | .predicate s => Statement.text (predicate e s) ++ "\n" ++ original
+  | .literal s => literalComparison e s original
   | .equalFields s => Statement.text (equalPrefix e s) ++ "\n" ++ original
 
 def kernel? : Optimizer.PrefixScan p → Option Kernel
   | .predicate s => if s.predicate.isAscii then some .ascii else none
   | .equalFields s => if s.order?.isNone then some .equal else none
-  | .masked _ | .packed _ => none
+  | .masked _ | .packed _ | .literal _ => none
 
 end Vive.Core.Native.Scan

@@ -97,7 +97,7 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
     if !b.ordinary && analysis.entryBounds.contains pc then .entry else b
   let elisions := Elision.validate verifier claims
   let bounds := elisions.data
-  let recipes := Loops.Recipes.plan p analysis.info (bounds.map (·.ordinary)) storedWords low
+  let recipes := Loops.Recipes.plan p analysis.info (bounds.map (·.ordinary)) storedWords low procedures
   let loops := Loops.plan graph p analysis recipes effects storageProofs elisions.descriptors fun pc => bounds[pc]!.ordinary
   let wordDecisions := loops.wordTests.fold (init := wordDecisions) fun m pc => m.insert pc true
   return {

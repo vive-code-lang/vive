@@ -2,7 +2,7 @@
 import Vive.Surface.Frame.Family.Collection
 import Vive.Surface.Frame.Family.Render
 import Vive.Surface.Frame.ColumnTypes
-import ViveCodeLookup
+import Vive.Surface.Frame.Family.Lookup.Single
 
 /-! Prepare a spelling lookup, choosing between literal comparisons
     and the indexed standard family. The vocabulary retains its own
@@ -73,13 +73,35 @@ def keys (d : Source.Declaration) (field : Option String) : Except String (Array
   let index ← column d name
   return (← d.body.foldlM (Builder.add codes name index) {} (start:=1)).keys
 
+inductive Strategy where
+  | literals
+  | indexed
+  | single (image : Single.Image)
+
+def strategy (labels : Array Key) : Strategy :=
+  if Literals.prefer labels then .literals
+  else match Single.generate? labels with
+    | some t => .single t
+    | none => .indexed
+
+def Strategy.family : Strategy → String
+  | .single _ => "CodeLookupSingle"
+  | .indexed | .literals => "CodeLookup"
+
+def searchBody (family : DeclarationFamily) (args : List String) :=
+  let env := Std.HashMap.ofList (family.parameters.toList.zip args)
+  (Array.range family.body.size).map fun j => (family.row j env).text
+
 def standard (operation group : String) (labels : Array Key) : Except String (Array String) := do
   let families ← declarationFamilies "std/code_lookup.vive" source
-  let some family := families["CodeLookup"]? | throw "missing standard CodeLookup family"
-  if Literals.prefer labels then return Literals.rows operation labels
-  let (packed,longest,mask) := tables group labels
-  let bindings := Std.HashMap.ofList (family.parameters.toList.zip [operation,group,toString longest,toString mask])
-  return packed ++ (Array.range family.body.size).map fun j => (family.row j bindings).text
+  let plan := strategy labels
+  let some family := families[plan.family]? | throw s!"missing standard {plan.family} family"
+  match plan with
+  | .literals => return Literals.rows operation labels
+  | .indexed =>
+    let (packed,longest,mask) := tables group labels
+    return packed ++ searchBody family [operation,group,toString longest,toString mask]
+  | .single t => return t.render group ++ searchBody family (operation::group::t.shape.parameters)
 
 def expand (path : String) (lines : Array String) (pos : Nat)
     (types : Thunk ColumnTypes := Thunk.mk fun _ => ColumnTypes.preceding lines pos) : Except String (Array String) := do

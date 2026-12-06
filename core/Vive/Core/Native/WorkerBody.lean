@@ -525,12 +525,11 @@ def tableDefinition (name : String) (t : WordTable) :=
   let shape := TableShape.ofTable t
   shape.declaration name ++ "\n" ++ Instructions.tableDeclaration t.words t.width (some (shape.symbol name))
 
-private def tableGetter (e : Emitter) (prototype : String) (shape : TableShape) :=
-  let name := e.proc.decl.name
+private def tableGetter (e : Emitter) (prototype symbol : String) (count : Nat) :=
   let index := e.place 0
-  shape.declaration name ++ "\n" ++ C.function prototype [
-    .text s!"  if ({index} >= UINT64_C({shape.count})) return false;",
-    .text s!"  {index} = {shape.symbol name}[{index}];",
+  C.function prototype [
+    .text s!"  if ({index} >= UINT64_C({count})) return false;",
+    .text s!"  {index} = {symbol}[{index}];",
     .text "  return true;"]
 
 def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
@@ -554,19 +553,8 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
   let declarations := signatures.flatMap fun (e, prototype) =>
     (prototype :: e.toEmitter.reserved?.toList).map (· ++ ";") ++ (if e.bodies.any (fun f => f.variant == .full) then [e.prototype .full "_full" ++ ";"] else []) ++
       (if e.finiteRow.isSome then ["#if " ++ finiteFmaTarget ++ "\n" ++ e.prototype .finite "_finite" ++ ";\n#endif"] else [])
-  let definitions ← signatures.mapM fun (e, prototype) => do
-    let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
-    let body ← match tableReads e.proc.decl.name with
-      | some shape => pure (tableGetter e.toEmitter prototype shape)
-      | none => e.emit read prototype sites (direct e.proc.decl.name)
-    let body := if e.proc.decl.nativeLeaf.isSome then e.toEmitter.sourceHelper body else body
-    if strict then
-      if let some (.ambient op) := e.proc.decl.nativeLeaf then
-        if op.driverInline then return "VV_IEEE_NATIVE_BEGIN\n" ++ body ++ "\nVV_IEEE_NATIVE_END"
-    if sites.isEmpty then return body
-    let helpers ← sites.mapM fun s => do
-      return e.toEmitter.sourceHelper (← e.toEmitter.joinTrampoline s) (some s.gate)
-    return String.intercalate "\n\n" (helpers ++ [body])
+  let mut locations : Std.HashMap String (String × Nat) := {}
+  let mut literals := #[]
   let mut scans := []
   let mut packed := #[]
   for w in workers do
@@ -580,6 +568,16 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
       for (_,selection) in frame.targets do
         for o in selection.chosen do
           match o.implementation with
+          | .scan (.literal c) =>
+            let name := c.scan.accessor
+            unless locations.contains name do
+              let (symbol,count,data) := match tableReads name with
+                | some t => (t.symbol name,t.count,t.declaration name)
+                | none =>
+                  let symbol := w.toModule.helperSymbols s!"literal_bytes_{literals.size}"
+                  (symbol,c.table.words.size,"static " ++ Instructions.tableDeclaration c.table.words .u8 (some symbol))
+              locations := locations.insert name (symbol,count)
+              literals := literals.push data
           | .scan scan => if w.libraryScans then
               if let some k := Scan.kernel? scan then scans := k :: scans
           | .affine p =>
@@ -588,6 +586,23 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
             packed := packed.push (w.toEmitter.sourceHelper (w.toEmitter.packedTranspose p.entry copy) (some p.entry))
             emitted := emitted.insert p.entry
           | _ => pure ()
+  let definitions ← signatures.mapM fun (e, prototype) => do
+    let e := {e with literalBytes := fun name => locations[name]?}
+    let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
+    let body ← match locations[e.proc.decl.name]?, tableReads e.proc.decl.name with
+      | some (symbol,count), _ => pure (tableGetter e.toEmitter prototype symbol count)
+      | none, some shape =>
+        let name := e.proc.decl.name
+        pure (shape.declaration name ++ "\n" ++ tableGetter e.toEmitter prototype (shape.symbol name) shape.count)
+      | none, none => e.emit read prototype sites (direct e.proc.decl.name)
+    let body := if e.proc.decl.nativeLeaf.isSome then e.toEmitter.sourceHelper body else body
+    if strict then
+      if let some (.ambient op) := e.proc.decl.nativeLeaf then
+        if op.driverInline then return "VV_IEEE_NATIVE_BEGIN\n" ++ body ++ "\nVV_IEEE_NATIVE_END"
+    if sites.isEmpty then return body
+    let helpers ← sites.mapM fun s => do
+      return e.toEmitter.sourceHelper (← e.toEmitter.joinTrampoline s) (some s.gate)
+    return String.intercalate "\n\n" (helpers ++ [body])
   let kernels ← scanDefinitions scans.eraseDups
   let helpers := (workers.find? (·.uses .copy)).toList.map fun e => boundedCopyHelper e.copySymbol
   let packedDefs := if packed.isEmpty then [] else ["#if VV_HAS_BUILTIN(__builtin_shufflevector)"] ++ packed.toList ++ ["#endif"]
@@ -595,7 +610,7 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
     (if strict then ["VV_IEEE_STRICT_BEGIN"] else [])
   -- Matching FP modes let target-specific entries inline the same checked workers.
   let closing := if strict then ["VV_IEEE_STRICT_END"] else []
-  return String.intercalate "\n" (headers ++ kernels ++ packedDefs ++ declarations ++ helpers) :: definitions ++ wrappers ++ closing
+  return String.intercalate "\n" (headers ++ kernels ++ literals.toList ++ packedDefs ++ declarations ++ helpers) :: definitions ++ wrappers ++ closing
 
 end Native
 end Vive.Core

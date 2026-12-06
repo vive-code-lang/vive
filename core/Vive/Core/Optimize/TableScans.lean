@@ -47,8 +47,9 @@ structure Plan where
   readNo : Nat
   tableNo : Nat
   different : Nat
+  resultCopy : Option Nat
 
-def Plan.written (p : Plan) := [p.cursor,p.index,p.actual,p.expected]
+def Plan.written (p : Plan) := [p.cursor,p.index,p.actual,p.expected] ++ p.resultCopy.toList
 
 /-- With every failure going straight to refusal and no published word written
     in the loop, a failed slice comparison can take the same terminal edge. -/
@@ -75,17 +76,47 @@ def find? (p : CheckedProc) (pc : Nat) : Option Plan := do
   let .step (.cmp .lt (.reg index) limit) read finish ← p.code[pc]? | none
   let .step (.byteLoad actual view (.reg cursor) .u8) prepare readNo ← p.code[read]? | none
   let .step (.set expected (.reg src)) invoke _ ← p.code[prepare]? | none
-  let .step (.call accessor [] [arg] []) compare tableNo ← p.code[invoke]? | none
+  let .step (.call accessor [] [arg] []) after tableNo ← p.code[invoke]? | none
+  let (compare,copy) := match p.code[after]? with
+    | some (.jump next) => (next,none)
+    | some (.step (.set i (.reg r)) next _) => if r == expected then (next,some i) else (after,none)
+    | _ => (after,none)
   let .step (.cmp .eq (.reg left) (.reg right)) next different ← p.code[compare]? | none
   let (one,second) ← bump? p next
   let (two,back) ← bump? p second
   let .jump head ← p.code[back]? | none
   let pair := fun a b x y : Nat => (a == x && b == y) || (a == y && b == x)
-  let plan := ⟨view,cursor,index,limit,actual,expected,accessor,finish,readNo,tableNo,different⟩
-  guard (head == pc && src == index && arg == expected && pair left right actual expected &&
+  let plan := ⟨view,cursor,index,limit,actual,expected,accessor,finish,readNo,tableNo,different,copy⟩
+  guard (head == pc && src == index && arg == expected &&
+    (pair left right actual expected || copy.any (pair left right actual)) &&
     pair one two cursor index && plan.written.Nodup && !plan.written.contains view &&
     !plan.written.any (fun i => limit == .reg i))
   return plan
+
+/-- Compare a borrowed window with a literal byte table. Only automatic
+    scalar scratch changes on the path to refusal. The table and all
+    edges are recovered from the selected procedures. -/
+structure Comparison (p : CheckedProc) where
+  head : Nat
+  scan : Plan
+  found : find? p head = some scan
+  terminal : scan.terminal p (List.range p.decl.args.length) = true
+  getter : CheckedProc
+  reader : Accessor getter
+
+def Comparison.table (c : Comparison p) := c.reader.table
+
+def comparison? (procs : Thunk (Std.HashMap String CheckedProc)) (p : CheckedProc) (pc : Nat) :
+    Option (Comparison p) := do
+  match found : find? p pc with
+  | none => none
+  | some scan =>
+    if h : scan.terminal p (List.range p.decl.args.length) then
+      guard ((p.decl.slots[scan.view]?).any (·.ty.isByteView))
+      guard (scan.written.all fun i => (p.decl.slots[i]?).any fun s => s.ty == .word && s.placeHome.isNone)
+      let q ← procs.get[scan.accessor]?
+      return ⟨pc,scan,found,h,q,← accessor? q⟩
+    none
 
 /-- Byte-by-byte acceptance for the two suffixes at the current cursors. -/
 def prefixMatches : List UInt8 → List UInt8 → Nat → Bool

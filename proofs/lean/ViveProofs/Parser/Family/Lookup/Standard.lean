@@ -2,8 +2,8 @@
 import Vive.Surface.Frame.Family.Lookup
 import ViveProofs.Parser.Family.Collection.Origin
 
-/-! A lookup uses literal comparisons or the standard declaration
-    family with four actuals and generated tables. -/
+/-! A lookup uses literal comparisons or one of the indexed declaration
+    families with the parameters and tables of its selected strategy. -/
 namespace ViveProofs.Parser.Family
 open Vive
 open Vive.Surface.Frame.CodeLookup
@@ -14,22 +14,23 @@ open Vive.Surface.Frame (DeclarationFamily declarationFamilies)
 open Vive.Surface.Frame.Substitution renaming Bindings → Env
 open Diagnostics.Substitution (plan Segment)
 
-def actuals (op group : String) (longest mask : Nat) := #[op,group,toString longest,toString mask]
-
 def render (family : DeclarationFamily) (env : Env) (i : Nat) :=
   String.mk ((plan family.body[i]! family.indent env "").flatMap Segment.output)
 
-def renderAll (family : DeclarationFamily) (op group : String) (longest mask : Nat) :=
-  let env := Std.HashMap.ofList (family.parameters.toList.zip (actuals op group longest mask).toList)
+def renderAll (family : DeclarationFamily) (args : List String) :=
+  let env := Std.HashMap.ofList (family.parameters.toList.zip args)
   (List.range family.body.size).map (render family env)
 
-def Library (family : DeclarationFamily) := Collection.Origin "std/code_lookup.vive" source "CodeLookup" family
+def Library (labels : Array Key) (family : DeclarationFamily) :=
+  Collection.Origin "std/code_lookup.vive" source (strategy labels).family family
 
 def rendered (family : DeclarationFamily) (op group : String) (labels : Array Key) :=
-  if Literals.prefer labels then (Literals.rows op labels).toList
-  else
+  match strategy labels with
+  | .literals => (Literals.rows op labels).toList
+  | .indexed =>
     let (packed,longest,mask) := tables group labels
-    packed.toList ++ renderAll family op group longest mask
+    packed.toList ++ renderAll family [op,group,toString longest,toString mask]
+  | .single t => (t.render group).toList ++ renderAll family (op::group::t.shape.parameters)
 
 private theorem row_eq (family : DeclarationFamily) (env : Env) (i : Nat) :
     (family.row i env).text = render family env i := by
@@ -38,25 +39,26 @@ private theorem row_eq (family : DeclarationFamily) (env : Env) (i : Nat) :
   apply String.ext
   exact Diagnostics.Substitution.fold_text _ _
 
+private theorem body_eq (family : DeclarationFamily) (args) :
+    (Vive.Surface.Frame.CodeLookup.searchBody family args).toList = renderAll family args := by
+  simp [Vive.Surface.Frame.CodeLookup.searchBody,renderAll,row_eq]
+
 private theorem generate (read : declarationFamilies "std/code_lookup.vive" source = .ok fs)
-    (found : fs["CodeLookup"]? = some family) :
+    (found : fs[(strategy labels).family]? = some family) :
     standard op group labels = .ok (rendered family op group labels).toArray := by
   unfold standard
   rw [read]
+  simp only [bind,Except.bind,found]
   unfold rendered
-  by_cases direct : Literals.prefer labels
-  · simp [bind,Except.bind,pure,Except.pure,found,direct]
-  · simp only [bind,Except.bind,found,direct,Bool.false_eq_true,↓reduceIte,pure,Except.pure,Except.ok.injEq,row_eq]
-    unfold renderAll actuals
-    apply Array.toList_inj.mp
-    simp
+  cases strategy labels <;> simp only [pure,Except.pure,Except.ok.injEq]
+  all_goals apply Array.toList_inj.mp; simp [body_eq]
 
 theorem standard_iff :
-    standard op group labels = .ok lines ↔ ∃ d, Library d ∧ lines.toList = rendered d op group labels := by
+    standard op group labels = .ok lines ↔ ∃ d, Library labels d ∧ lines.toList = rendered d op group labels := by
   constructor
   · intro h
     obtain ⟨fs,read,_⟩ := bind_ok h
-    cases found : fs["CodeLookup"]? with
+    cases found : fs[(strategy labels).family]? with
     | none => simp [standard,read,found,bind,Except.bind] at h
     | some d =>
       rw [generate read found] at h
