@@ -8114,3 +8114,5 @@ Interface review at `9d66ca5f44ae22b790443e3cd8bca5204fe28e50`: Review native ca
 Interface review at `6de3fc22840c2880806df324686ce218f7348d8e`: Reviewed loan modes, literal endpoints, counted views, family imports, slot restoration and native provider contracts.
 
 Interface review at `2e8a4db0dfbca3aa0f7b20a015ea903d8c179fea`: Reviewed checked field conversions, dimension scope, and typed numeric table declarations, imports and reader proofs.
+
+Interface review at `b20abc69f1166eb88a5de44d2450ca1a3a7490db`: Reviewed the equivalent register lists and ascending native byte lookup blocks on AArch64.
