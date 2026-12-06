@@ -47,6 +47,7 @@ A program or test entry is a public procedure with no inputs and at most one res
 | Build native targets | `./vive build DIR` builds the declared programs and exported library. Select one with `--bin NAME`, `--kind static` or `--kind shared` before specifying `-o FILE`. |
 | Run a program | `./vive run DIR --bin NAME -- ARG…` replaces the driver process, preserving its working directory, environment and streams. Omit `--bin` for a sole program. |
 | Run tests | `./vive test DIR` builds each test in `.vive-build/tests/` and runs it in its own process. Any nonzero exit fails the command. Select one with `--test NAME`. |
+| Check proposed spellings throughout a source package | [`./vive package inspect DIR --edits changes.json`](../../surface/EDITING.md#try-shorter-spellings-in-a-package) tries each edit, then checks the selected edits together. |
 | Run a procedure in Core Reference | `./vive package run DIR --entry MODULE.MEMBER --inputs …` returns the observation as JSON. The [mixed example](#mix-surface-and-core-procedures) supplies actual inputs. |
 | Troubleshoot a native build | Use `--debug` for development, `--debug-info` to keep the selected optimization level, or `--sanitize address,undefined` for instrumentation. See the [debugger guide](debugging.md). |
 

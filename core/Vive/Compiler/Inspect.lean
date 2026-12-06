@@ -283,10 +283,6 @@ private def Point.proposal? (site : Point) (sources : Source.Texts) (p : Checked
   guard (!p.procs.any fun r => r.decl.name != q.decl.name && r.decl.body.any (·.location == site.location))
   return (edit,row.take edit.start ++ edit.text ++ row.drop edit.stop)
 
-private def unchanged (q r : CheckedProc) : Bool :=
-  q.decl.body.map Line.words == r.decl.body.map Line.words &&
-    decide (Correspondence.Link.SameFrame q.decl r.decl ∧ q.code = r.code)
-
 /-- Admission alone cannot show that the edit preserves arithmetic width,
     argument order, projected loans or exits. Compare the checked bodies. -/
 def Point.shorten [Monad m] (site : Point) (sources : Source.Texts) (p : Checked)
@@ -295,7 +291,7 @@ def Point.shorten [Monad m] (site : Point) (sources : Source.Texts) (p : Checked
   let some (edit,line) := site.proposal? sources p q | return site
   let .ok next ← admit line | return site
   let some r := next.findProc? site.procedure | return site
-  unless unchanged q r do return site
+  unless Correspondence.Link.sameCode q.decl r.decl q.code r.code do return site
   let shorter := object [("start",encode edit.start),("stop",encode edit.stop),
     ("text",encode edit.text),("trial",site.trial line (.ok next))]
   return {site with fields := ("shorter",shorter) :: site.fields}

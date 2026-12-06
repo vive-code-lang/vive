@@ -94,8 +94,29 @@ def exercise(work):
     shutil.copyfile(FIXTURES / "typed_modules/std_map.vive", src)
     subprocess.run([sys.executable, "-I", "-m", "vive", "check", src], check=True)
     stage_native(work, package, src)
+    check_replacements(work)
     retype_export(work)
     print("Mixed package, warm cache, borrowed bytes, C++ ownership, staged build, installed map and IEEE rows passed.")
+
+
+def check_replacements(work):
+    # Either edit keeps a word increment. Together they narrow it to a byte.
+    src = work / "price"
+    src.mkdir()
+    (src / "vive.toml").write_text('[package]\nname="price"\nversion="1"\n')
+    body = "# €\nfn price(x:u8) -> due:word\n  let amount:word = word(x)\n  amount += 1\n  return amount\n"
+    (src / "lib.vive").write_text(body)
+    edits = []
+    for old, new in (("let amount:word =", "amount :="), ("word(x)", "x")):
+        i = body.index(old)
+        edits.append(dict(file="lib.vive", start=i, stop=i + len(old), text=new))
+    plan = src / "edits.json"
+    plan.write_text(json.dumps(edits))
+    result = json.loads(subprocess.check_output([sys.executable, "-I", "-m", "vive", "package", "inspect",
+                                                 src, "--edits", plan, "--cache", work / "cache"]))
+    assert result["trials"] == [True, True] and result["selected"] == [0, 1]
+    assert not result["joint"] and result["reason"]
+    assert (src / "lib.vive").read_text() == body
 
 
 def retype_export(work):

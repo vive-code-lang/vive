@@ -63,6 +63,7 @@ def dependencyCalls (deps : List Unit) : Result Surface.Frame.Callables := do
   return calls
 
 private structure PhysicalSources where
+  files : Source.Files
   modules : List Source.Module
   paths : List String
   localFiles : Bool
@@ -185,7 +186,7 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
   let localFiles := overlay.isNone && r.contract.isNone && r.providers.isEmpty &&
     (r.logicalModules.getD []).isEmpty && r.sources.all relativeSource &&
     files.localImports && files.aliases.isEmpty && files.surfaceModules.isEmpty && files.frames.isEmpty
-  return ⟨modules.toList,distinct.toList,localFiles,direct,lexical,← IO.ofExcept (unionBy published Prod.fst)⟩
+  return ⟨files,modules.toList,distinct.toList,localFiles,direct,lexical,← IO.ofExcept (unionBy published Prod.fst)⟩
 
 def SourceRequest.logicalFiles (r : SourceRequest) :=
   (r.logicalModules.getD []).flatMap fun spec => spec.interface.toList ++ spec.core.getD [] ++ spec.surface.getD []
@@ -202,8 +203,18 @@ def SourceRequest.logicalIssue (r : SourceRequest) (root : System.FilePath) (ove
     else e
   | _ => e
 
-private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.HashMap String String)) :
-    IO (List Source.Module × (List String × Bool) × Surface.Package.Prepared) := do
+/-- The exact inputs used for body lowering, together with the modules ready
+    for admission. A package inspection can query the same captured sources. -/
+structure LoadedSources where
+  files : Source.Files
+  modules : List Source.Module
+  paths : List String
+  localFiles : Bool
+  prepared : Surface.Package.Prepared
+  editor : Bool
+
+def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.HashMap String String)) :
+    IO LoadedSources := do
   let root ← IO.FS.realPath r.directory
   let dir := root.toString ++ "/"
   let mut choices := {}
@@ -219,7 +230,8 @@ private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option
       else pure none
       IO.ofExcept (Surface.Package.prepare inputs provider overlay.isSome dependencies)
   let files ← loadPhysical r deps overlay root choices dependencies prepared
-  return (files.modules,(files.paths,files.localFiles),{prepared with direct := files.direct,lexical := files.lexical, templates := files.templates})
+  return ⟨files.files,files.modules,files.paths,files.localFiles,
+    {prepared with direct := files.direct,lexical := files.lexical, templates := files.templates},overlay.isSome⟩
 
 structure Admitted where
   product : Product
@@ -240,9 +252,9 @@ def editPositions (p : Surface.Package.Prepared) : Std.HashMap String (List Nat)
 
 /-- The package builder and editor admit the same units and check the same
     refinements. Only an editor supplies an overlay and retains located syntax. -/
-def admitSources (r : SourceRequest) (deps : List Unit) (old : List (String × Previous))
-    (overlay : Option (Std.HashMap String String) := none) : IO Admitted := do
-  let (modules,paths,prepared) ← loadSources r deps overlay
+def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : List Unit)
+    (old : List (String × Previous)) : IO Admitted := do
+  let ⟨_,modules,paths,localFiles,prepared,editor⟩ := loaded
   let infos := prepared.infos.toList
   let rules := prepared.rules
   let origins := Std.HashMap.ofList (infos.flatMap fun input =>
@@ -251,7 +263,7 @@ def admitSources (r : SourceRequest) (deps : List Unit) (old : List (String × P
   let contracts := Std.HashMap.ofList (rules.map fun c => (c.name,c))
   let surface := Std.HashSet.ofList (infos.flatMap fun o => if o.authoredSurface then o.functions else [])
   let refine := refineMember surface contracts
-  let result ← IO.ofExcept (admit r.identity modules deps ⟨old,r.memoRecords⟩ origins hidden refine
+  let result ← IO.ofExcept (Package.admit r.identity modules deps ⟨old,r.memoRecords⟩ origins hidden refine
     (editPositions prepared) (r.dataSymbols.getD []))
   unless rules.isEmpty do
     let members := result.image.members ++ deps.flatMap (·.members)
@@ -264,7 +276,11 @@ def admitSources (r : SourceRequest) (deps : List Unit) (old : List (String × P
     let path := System.FilePath.mk r.directory / contract
     let expected ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
     IO.ofExcept ((Promises.check result.image prepared.logical expected).mapError fun err => s!"{path}: {err}")
-  let children := overlay.isSome && result.image.members.any (fun m => !m.signature.childWindows.isEmpty)
-  return ⟨result,modules,paths.1,prepared,if children then some (r.identity,deps) else none,paths.2⟩
+  let children := editor && result.image.members.any (fun m => !m.signature.childWindows.isEmpty)
+  return ⟨result,modules,paths,prepared,if children then some (r.identity,deps) else none,localFiles⟩
+
+def admitSources (r : SourceRequest) (deps : List Unit) (old : List (String × Previous))
+    (overlay : Option (Std.HashMap String String) := none) : IO Admitted := do
+  (← loadSources r deps overlay).admit r deps old
 
 end Vive.Compiler.Package

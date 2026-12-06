@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Project
 import Vive.Compiler.Inspect
+import Vive.Compiler.Inspect.Replacements
 import Vive.Core.Declarations
 
 namespace Vive.Editor
@@ -21,11 +22,6 @@ private def symbol (graph : Core.Checked) (file entry : String) : Core.Result St
   | [q] => return q.decl.name
   | [] => throw s!"unknown procedure '{entry}' in {file}"
   | _ => throw s!"select a concrete procedure: {String.intercalate ", " (candidates.map (·.decl.name))}"
-
-deriving instance DecidableEq for Core.Check.Continuation, Source.Call, Source.Invocation,
-  Source.CallMode, Source.SuppliedCall, Source.Instruction, Source.Line, Source.WordArithmetic,
-  Core.IR.InterfaceMember, Source.Formal, Source.Field, Source.Exit, Source.LogicalCall,
-  Source.Signature, Source.Procedure, Source.Declaration
 
 /-- The selected line belongs to an indented body. Replay through that
     declaration, so cached offsets for later headers are never reused. -/

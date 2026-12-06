@@ -4,6 +4,7 @@ Start with the state of the program and the files you need to change.
 
 | Task | Tool | What a successful check covers |
 | --- | --- | --- |
+| Try shorter spellings throughout a package | [`vive package inspect --edits`](#try-shorter-spellings-in-a-package) | The combined edits preserve the checked declarations and instructions |
 | Change a signature and its callers, move a definition, or edit a package | [`./dev edit`](#edit-several-definitions-together) | Admission of the current and proposed programs through Core, plus any Reference checks in the plan |
 | Replace one body, including a repair to parseable Surface source | [`./surface/vive edit`](#strict-single-file-body-edits) | Surface validation of the new module graph before replacing the entry file |
 | Edit a client of a Core provider | [`./surface/vive edit --core-library`](#explicit-provider-bound-command) | Surface validation against fresh provider declarations, with both sets of sources included in the revision |
@@ -11,6 +12,50 @@ Start with the state of the program and the files you need to change.
 | Complete an unfinished expression or branch | [Typed holes](../editors/vive/README.md#typed-holes) | Local suggestions and a joint check of proposed fills in memory |
 
 Run the examples from the repository root after the [Surface build](README.md#start-here). The on-disk editors use Python 3.11+, Git and POSIX file locking. `./dev edit` builds the editor executable with the pinned Lean toolchain on demand. For unsaved buffers, use the [language server](../editors/vive/README.md#language-server).
+
+## Try shorter spellings in a package
+
+Use `vive package inspect ROOT --edits changes.json` before applying a
+batch of edits. It works with the installed wheel and leaves the sources
+untouched. For example, suppose `lib.vive` starts with these two lines.
+
+```vive
+fn price(x:u8) -> due:word
+  due = word(x)
+```
+
+Since `due` already has type `word`, a bare `x` widens to the same value.
+Put this proposal in `changes.json`.
+
+```json
+[{"file":"lib.vive","start":35,"stop":42,"text":"x"}]
+```
+
+Paths are relative to the package directory. The offsets count Unicode
+characters from zero up to, but excluding, `stop`. Use the offsets
+from the original file for every edit.
+
+- `trials` reports each proposal in input order. `true` means the
+  body lowers identically at every use of that source span. `false`
+  means at least one use changed or was refused. `null` means the
+  reader couldn’t try that span.
+- `selected` lists the indices of successful, disjoint proposals.
+  The leftmost edit wins an overlap. Input order breaks ties.
+- **Check `joint` before applying the selection.** The compiler
+  reads the selected edits together and compares the resulting
+  declarations, frames and instructions with the originals.
+  If that comparison fails, read `reason`.
+
+Here the result contains `"trials":[true],"selected":[0],"joint":true`.
+On the same source revision, apply only the selected spans, from
+last to first in each file. For an edit that intentionally changes
+the checked program, use the [editor](#edit-several-definitions-together).
+
+For example, consider `let amount:word = word(x)` followed by
+`amount += 1`, with `x:u8`. Either `amount := word(x)` or
+`let amount:word = x` keeps the increment at word width. Combining
+both edits gives `amount := x`, which refuses to increment at 255.
+The two individual trials succeed and the joint check rejects the batch.
 
 ## Edit several definitions together
 

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Link.Frame
 import Vive.Compiler.Correspondence.ProviderEquality
 import Vive.Core.Reference.Provider.Call
 
@@ -16,29 +17,6 @@ def instruction (rename : Renaming) : Instr → Instr
 def target : Instr → Option String
   | .step (.call n ..) .. => some n
   | _ => none
-
-/-- Source parameter spellings and line numbers can change. A loan still
-    names the same argument positions, in the same order. -/
-structure Place where
-  ty : Ty
-  entry : Bool
-  success : Bool
-  refusal : Bool
-  byValue : Bool
-  origin : Option (LoanOrigin Nat)
-  brand : Option IR.FieldIdentity
-  home : Option (Nat × Nat)
-  deriving DecidableEq
-
-def places (d : Proc) : List Place :=
-  let index := (d.slots.map (·.name)).idxOf
-  d.slots.map fun s => ⟨s.ty,s.live,d.liveOnExit true s,d.liveOnExit false s,
-    d.valueInputs.contains s.name,s.origins.map (·.map index),s.brand,s.placeHome⟩
-
-abbrev SameFrame (a b : Proc) : Prop :=
-  a.args.length = b.args.length ∧ places a = places b ∧
-  a.requiredReadOnly = b.requiredReadOnly ∧ a.capabilities = b.capabilities ∧
-  a.locals.toArray.map Slot.byteSource = b.locals.toArray.map Slot.byteSource
 
 theorem entrySlots_eq (h : SameFrame a.decl b.decl) (args : Slots) :
     entrySlots a args = entrySlots b args := by

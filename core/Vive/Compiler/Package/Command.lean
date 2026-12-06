@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.PlanFile
-import Vive.Compiler.Package.Load
+import Vive.Compiler.Package.Replacements
 import Vive.Compiler.Package.MemoFile
 import Vive.Compiler.Package.Reference
 import Vive.JsonInput
@@ -14,6 +14,10 @@ structure SignatureRequest where
   identity : String
   logical : Json
   entry : Option String := none
+  deriving FromJson
+
+structure EditRequest extends SourceRequest where
+  edits : String
   deriving FromJson
 
 structure RunRequest where
@@ -158,6 +162,11 @@ def admitRequest (input output : String) : IO Json := do
 private def run (mode input output : String) : IO PUnit := do
   let data ← match mode with
     | "admit" => admitRequest input output
+    | "inspect-edits" => do
+      let request : EditRequest ← read input
+      let edits ← read (α := Array Inspect.Replacement) request.edits
+      let deps ← request.imports.mapM (fun f => read (α := Unit) f)
+      inspectReplacements request.toSourceRequest deps edits
     | "contract" => do
       let j ← JsonInput.readFile input
       let image ← IO.ofExcept (j.getObjValAs? Unit "image")
@@ -250,7 +259,7 @@ def command (args : List String) : IO UInt32 := do
     | ["serve"] => serve
     | [mode,input,output] => run mode input output
     | _ =>
-      IO.eprintln "packageCore serve | admit|signature|contract|refresh|declarations|run|data-reads|data|inspect|plan|loops|emit|emit-many REQUEST OUTPUT"
+      IO.eprintln "packageCore serve | admit|signature|contract|refresh|declarations|run|data-reads|data|inspect|inspect-edits|plan|loops|emit|emit-many REQUEST OUTPUT"
       return (2 : UInt32)
     return (0 : UInt32)
   catch e => IO.eprintln (toString e); return (1 : UInt32)

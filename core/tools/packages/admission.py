@@ -193,6 +193,15 @@ def moved_files(base, target, original):
     return moved
 
 
+def source_request(p, deps, images, indices, *, full):
+    modules = {k: v for d in deps for k, v in indices[d.key].items() if k.startswith("module/")}
+    return dict(identity=p.identity, directory=str(p.path.parent), sources=p.sources, templates=p.templates,
+                contract=p.contract, logicalModules=p.modules, providers=sorted(p.providers.items()),
+                dataSymbols=p.data_symbols, logicalImports=list(modules.values()),
+                templateImports=[t for d in deps for t in images.header(d).get("templates", ())],
+                imports=[images.admission_path(d, full=full) for d in deps])
+
+
 def admit(packages, compiler, compiler_id, store, work, stats, *, located):
     images = Images(store, work)
     index_stamp = [stamp(__file__), stamp(dependencies.__file__)]
@@ -288,18 +297,12 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
                 refreshed = [p.identity]
             else:
                 frames = SavedFrames(store, p.key, old.get("compiler") == compiler_id)
-                req = dict(identity=p.identity, directory=str(p.path.parent), sources=p.sources, templates=p.templates, contract=p.contract,
-                           logicalModules=p.modules, providers=sorted(p.providers.items()),
-                           **frames.restore(work / f"{idx}.previous"))
-                if symbols:
-                    req["dataSymbols"] = symbols
+                previous = frames.restore(work / f"{idx}.previous")
                 dest = work / f"{idx}.admitted"
 
                 def check(full):
-                    modules = {k: v for d in deps for k, v in indices[d.key].items() if k.startswith("module/")}
-                    req["logicalImports"] = list(modules.values())
-                    req["templateImports"] = [t for d in deps for t in images.header(d).get("templates", ())]
-                    req["imports"] = [images.admission_path(d, full=full) for d in deps]
+                    req = source_request(p, deps, images, indices, full=full)
+                    req.update(previous)
                     compiler("admit", write(work / f"{idx}.request", req), dest)
                     return json.loads(dest.read_bytes())
 

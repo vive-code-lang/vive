@@ -148,6 +148,10 @@ program if the edited body lowers to exactly the same declarations in the
 saved file scope. Other candidates use the usual trial. Nothing is written
 to disk.
 
+Use [`vive package inspect --edits`](../../surface/EDITING.md#try-shorter-spellings-in-a-package)
+to try several replacements together in a source package. It reports
+whether the selected edits preserve the checked program.
+
 ## Check proof coverage
 
 From the repository root, query one named [deque operation](../std/owned_deque.vive).

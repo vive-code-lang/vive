@@ -21,7 +21,7 @@ from urllib.parse import quote
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import distribution
 import planning
-from admission import admit, public_contracts
+from admission import admit, public_contracts, source_request
 from cache import CacheRace, Store, file_stamps, publish, stamp
 from native_build_inputs import publish_if_changed, read_dependencies
 from compiler import execute, package_compiler, write
@@ -398,6 +398,17 @@ def build(args, packages, store, work, compiler, compiler_id):
     root = packages[-1]
     stats = dict(checked=[], reused=[], admitted_packages=[], refreshed_packages=[], planned=[], optimized=[], objects=[], imported_bodies={},
                  linked=False, plan_rebuilt=False, plan_workers=0, packages=[p.identity for p in packages])
+    if args.action == "inspect" and args.edits:
+        if root.binary:
+            raise ValueError("--edits needs a source package")
+        # The reader admits the root and its overlay against the same dependency images.
+        deps = packages[:-1]
+        images, indices, *_ = admit(deps, compiler, compiler_id, store, work, stats, located=True)
+        request = source_request(root, deps, images, indices, full=True)
+        request["edits"] = str(args.edits.resolve())
+        dest = work / "decisions"
+        compiler("inspect-edits", write(work / "edits-request", request), dest)
+        return json.loads(dest.read_bytes()), None
     located = args.debug_info or args.action == "loops" or bool(args.emit_dir)
     images, indices, installed, body_versions, structure = admit(
         packages, compiler, compiler_id, store, work, stats, located=located)
@@ -966,6 +977,7 @@ def main(args=None):
     p.add_argument("--feature", action="append", default=[])
     target = p.add_mutually_exclusive_group()
     target.add_argument("--entry", help="select a member for Reference execution or inspection")
+    target.add_argument("--edits", type=Path, help="inspect proposed source replacements in a JSON file")
     target.add_argument("--bin", help="select a native program by name")
     target.add_argument("--test", help="select one native test by name")
     p.add_argument("--inputs", nargs="*", default=[])
@@ -997,6 +1009,8 @@ def main(args=None):
     program_args = argv[separator+1:]
     if program_args and (ns.action not in ("run", "test") or ns.entry):
         p.error("arguments after -- require a native run or test")
+    if ns.edits and ns.action != "inspect":
+        p.error("--edits requires package inspect")
     if ns.test and ns.action != "test":
         p.error("--test requires package test")
     if ns.bin and ns.action not in ("build", "run"):

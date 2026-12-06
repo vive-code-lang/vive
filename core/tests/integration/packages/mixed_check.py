@@ -759,6 +759,42 @@ int main(void) {
         command('check', tags, cache, error=error)
 
 
+def replacements(directory):
+    root = directory / 'proposals'
+    root.mkdir()
+    first = root / 'first.vive'
+    source = '''# α
+places item:u8
+fragment Reply()
+  let item:u8
+  item = 7
+  return item
+fn narrow() -> n:word
+  expand Reply()
+fn choose(flag:word) -> out:word
+  if flag != 0 return 2
+  let x:word
+  x = flag
+  return x
+'''
+    first.write_text(source)
+    (root / 'second.vive').write_text('imports first\nplaces item:word\nfn wide() -> n:word\n  expand Reply()\n')
+    (root / 'vive.toml').write_text('[package]\nname="app"\nversion="1"\nsources=["first.vive","second.vive"]\n')
+
+    def span(before, after):
+        start = source.index(before)
+        return dict(file=first.name, start=start, stop=start + len(before), text=after)
+
+    proposed = [span('let item:u8', 'let item'), span('flag != 0', 'flag'), span('return 2', 'return 3'),
+                span('flag != 0', '(flag)'), span('  let x:word\n  x = flag', '  x := flag')]
+    changes = directory / 'changes.json'
+    changes.write_text(json.dumps(proposed))
+    report = command('inspect', root, directory / 'cache', '--edits', changes)
+    # The second expansion binds an unannotated item as word, changing its frame.
+    assert report['trials'] == [False, True, False, True, True], report
+    assert report['selected'] == [1, 4] and report['joint'], report
+
+
 def record_templates(tmp):
     # The field list is a dependency even when no Columns value survives lowering.
     api, app, cache = (tmp / name for name in ('schema', 'counter', 'record-cache'))
@@ -935,6 +971,7 @@ def main():
         open_edits(tmp)
         archived_lender(tmp)
         package_codes(tmp)
+        replacements(tmp)
         record_templates(tmp)
         framed_windows(tmp)
         checked_offsets(tmp)
