@@ -119,6 +119,20 @@ whole strips. The [loop planner](../../core/design/loop-optimizer.md)
 can check a rectangle of updates in one byte view once and preserve
 the scalar order between its rows.
 
+### Use a selected element as the receiver
+
+Under [VC-012](../../surface/spec/SPEC.md#vc-012), `pairs[i].advance(n)?`
+applies the usual method lookup to the element. Vive evaluates the index
+once before the other inputs. A signed integer used in a condition is
+true when its value is nonzero.
+
+The [installed inspector](../../python/README.md#look-up-a-call)
+can suggest `..shape ..` for a run of projected fields and local
+inputs. It checks the resulting instructions and keeps explicit
+edits visible. A [literal instruction block](../../core/tools/native.md)
+can give register operands names such as `@mask`. Ordinary labels
+and assembler directives keep their spelling.
+
 Existing callers need no changes.
 
 ## Draft 454 / contract 467 — reuse types, fields and borrowed inputs
@@ -8481,3 +8495,5 @@ Interface review at `6439d95281b35263592746eada6ce4185c816567`: Review installed
 Interface review at `223e2f09ecf436215c9b21f827ff6ba9877307a9`: Review computed store values, imported helpers and native owner descriptions.
 
 Interface review at `7d90637550ac4b32ce2170e226eee7ddbdf671c1`: Review the row preflight, loop lookup and portable and native transpose contracts.
+
+Interface review at `7b7873fc5d29cf29e9a4185bcddac09df62d1b78`: Review integer conditions, indexed receivers, operand names and the installed inspection command.
