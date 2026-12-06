@@ -361,6 +361,17 @@ in the directory. Supply the foreign functions your program uses and
 compile each runtime source once when combining groups from one compiler.
 Keep C++ precompiled headers off the C units.
 
+For the [C++20 adapters](../core/design/packages.md#read-a-field-without-creating-another-owner),
+define `VIVE_CPP_SPANS` on your CMake target. This also applies it
+when the compiler creates a precompiled header. A definition inside
+a source file comes too late if the header already includes the
+package declarations.
+
+```cmake
+target_compile_features(client PRIVATE cxx_std_20)
+target_compile_definitions(client PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:VIVE_CPP_SPANS>")
+```
+
 ### Rebuild on edits with Ninja
 
 Install Ninja on the development machine. It detects edits within the

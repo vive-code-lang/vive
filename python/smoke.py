@@ -118,7 +118,8 @@ int main(int argc, char**) {
     if (!vive_lookup(7, &result) || result != 15 || result != levels[7]) return 4;
     uint8_t input[4] = {};
     if (!linked(input, &result) || result != unsigned(argc - 1)) return 1;
-    if (!vive_packet_accept(input, 4, 0, &result) || result != unsigned(argc - 1)) return 1;
+    namespace v = vive::borrowed;
+    if (v::get_if<v::vive_packet_accept>(input, 0) != unsigned(argc - 1)) return 1;
     uint8_t row[4 * 33] = {0, 128, 129, 63}, out[2 * 33];
     if (!vive_convert(out, sizeof out, row, sizeof row) || out[0] != 130 || out[1] != 63) return 2;
     alignas(uint64_t) uint8_t records[32] = {0, 171};
@@ -129,6 +130,7 @@ int main(int argc, char**) {
     (bundle / "CMakeLists.txt").write_text("""cmake_minimum_required(VERSION 3.19)
 project(consumer LANGUAGES C CXX)
 add_executable(consumer main.cc linked.cc binary_rows.c)
+target_compile_definitions(consumer PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:VIVE_CPP_SPANS>")
 target_precompile_headers(consumer PRIVATE
   "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/packet/package-decls.h>")
 target_compile_features(consumer PRIVATE c_std_11 cxx_std_20)
