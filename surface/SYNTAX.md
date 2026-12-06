@@ -228,12 +228,14 @@ supplies `0, 0`. The last call uses `src.low` and `limit`. A named
 operand immediately after the range replaces that field's read. Put
 multiple overrides in declaration order.
 
-Use `?` on a record constructor to check each integer field against
-its declared type. With the same `Sample` declaration, you can write
+When a result, field or argument already declares the record type,
+write `.(…)` to use that type. Keep the name when the constructor
+supplies the type, as in `row := Sample<word>(17, .., 2)`.
+Add `?` to check integer fields against their declared ranges.
 
 ```vive
 fn reading(tag low high scale:word) -> row:Sample<u16>
-  return Sample(..)?
+  return .(..)?
 ```
 
 This refuses if `low` or `high` exceeds 65,535 or `scale` exceeds 255.
