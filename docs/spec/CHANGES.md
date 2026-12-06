@@ -36,6 +36,26 @@ call checks the source layout and each output row before translating
 it. Incomplete tables keep the cells already written. The optional
 native provider needs the same assembly grant as `byte_translate`.
 
+### Share an input list
+
+Write [`signature Work ..Queues edit completed:word`](../../surface/SYNTAX.md#share-a-signature-across-procedures)
+to extend a named group. A header such as `fn visit ..Work limit:word`
+keeps the names, types and loans of `Work` and adds one input. Both
+header forms expand the same declarations.
+
+### Share checked compiler work
+
+The [planner](../../core/design/packages.md#what-the-compiler-reuses)
+can reuse a checked, packed definition across workers and public
+entries with matching import permissions. The Lean proof establishes
+the same plan for each unit. Instruction equality is derived while
+building Vive, so the installed compiler needs no Lean elaborator.
+
+The [C worker reader](../../core/tests/integration/object_views/README.md)
+checks the parsed bytes of each literal against its own entry in the
+checked program. Its `renderedWorker` result is independent of the
+`renderedViews` check for the public entry.
+
 Existing callers need no changes.
 
 ## Draft 454 / contract 467 — reuse types, fields and borrowed inputs
@@ -8384,3 +8404,5 @@ Interface review at `245a5a10550a1f124a6e2e3240016400f38cfda8`: Review propagati
 Interface review at `592d7e77ef133e3a78322a7d52d5da5392d03327`: Review receiver implementation selection on incremental package checks and the shared value type
 
 Interface review at `c1a0e790c284dc031da02f0ef2b5b3458076f096`: Review byte equality, strided table lookup and compact code declarations
+
+Interface review at `9f0190d0fd05fa3c617e0f7db3691ede99432c38`: Review direct signatures, linked literal certificates and checked import reuse

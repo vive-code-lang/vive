@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "c1a0e790c284dc031da02f0ef2b5b3458076f096",
+  "reviewed_commit": "9f0190d0fd05fa3c617e0f7db3691ede99432c38",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18848,7 +18848,13 @@
     },
     {
       "path": "core/std/byte_lookup_api.vive"
+    },
+    {
+      "path": "core/Vive/Core/Native/ObjectC/Machine/Literals.lean"
+    },
+    {
+      "path": "core/Vive/C/Objects/Machine/Initialized.lean"
     }
   ],
-  "review_reason": "Review byte equality, strided table lookup and compact code declarations"
+  "review_reason": "Review direct signatures, linked literal certificates and checked import reuse"
 }
