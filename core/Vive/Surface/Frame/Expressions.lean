@@ -2088,10 +2088,11 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
   let mut callee? := none
   let mut formals := #[]
   let projections ← args.filterMapM fun a => operandProjection? target a.value
-  if !projections.isEmpty || args.any (fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..)) then
+  if !projections.isEmpty || hasResidentName (← get).cursor.fieldNames args ||
+      args.any (fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..)) then
     let some c ← lookupCall target | problem target "call modes, named operands and indexed edits require a visible signature"
     formals := c.frame.formals.toArray
-    args ← forwardFrame target args c
+    args ← frameResidents target args c
     unless args.length == formals.size do problem target "supply every frame position for this call"
     callee? := some c
   let mut edits := args.foldl (fun n a => n + a.value.edits) 0

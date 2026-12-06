@@ -201,19 +201,20 @@ private def root : Frame.CallOperand → String
 
 /-- Preserve the parsed expressions of an explicit window. The raw
     operand spellings also serve primitives in physical frames. -/
-private def callArguments (ctx : SyntaxContext) (target : String) : Parse (List String × Option (List Frame.CallOperand)) := fun cursor =>
+private def callArguments (ctx : SyntaxContext) (site : Token) (target : String) : Parse (List String × Option (List Frame.CallOperand)) := fun cursor =>
   let operand := Frame.readOperand cursor (fun _ => false)
   let words := Frame.parseOperands id (operand [",",")"])
   match Frame.scopedCallOperands operand cursor with
   | .ok written rest =>
-    if written.any (·.label?.isSome) then
-      match ctx.callable? target with
-      | none => .error "expected a visible signature" rest
-      | some c => match Pass.finish (Frame.forwardFrame default written c) {cursor,signature := default, file := none} with
-        | .error why => .error why rest
-        | .ok (actual,_) =>
-          let args := actual.map (·.value)
-          .ok (args.map root, if args.all (· matches .place ..) then none else some args) rest
+    let labels := written.any (·.label?.isSome)
+    let selected? := if labels || Frame.hasResidentName cursor.fieldNames written then ctx.callable? target else none
+    if let some c := selected? then
+      match Pass.finish (Frame.frameResidents site written c) {cursor,signature := default, file := none} with
+      | .error why => .error why rest
+      | .ok (actual,_) =>
+        let args := actual.map (·.value)
+        .ok (args.map root, if args.all (· matches .place ..) then none else some args) rest
+    else if labels then .error "expected a visible signature" rest
     else
       let args := written.map (·.value)
       if args.all (· matches .place ..) then .ok (args.map root, none) rest
@@ -227,6 +228,7 @@ private def callArguments (ctx : SyntaxContext) (target : String) : Parse (List 
     | .error e rest => .error e rest
 
 private def operation (ctx : SyntaxContext) : Parse Operation := do
+  let site ← peek
   let policy ← if (← peek).text == "permit" && (← peekAt 1).text == "[" then do
     discard take
     expect "["
@@ -240,7 +242,7 @@ private def operation (ctx : SyntaxContext) : Parse Operation := do
     pure Policy.isolated
   else if ← accept "invoke" then pure Policy.invoke else pure Policy.infer
   let target ← Frame.parseWord ["("]
-  let (args, selections?) ← callArguments ctx target
+  let (args, selections?) ← callArguments ctx site target
   return ⟨policy, target, args, selections?⟩
 
 private def parallelCall (ctx : SyntaxContext) : Parse Statement := do

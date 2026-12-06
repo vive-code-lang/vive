@@ -105,6 +105,25 @@ def forwardFrame (site : Token) (args : List FrameActual) (c : Callable) : Compi
       requireRole site field.name field.live
       return FrameActual.place field.name
 
+/-- Expand aliases after filling the frame so an implicit edit selects
+    the same resident as its fully written path. -/
+def frameResidents (site : Token) (args : List FrameActual) (c : Callable) : Compile (List FrameActual) := do
+  let args ← forwardFrame site args c
+  let names := (← get).cursor.fieldNames
+  if names.isEmpty then return args
+  return args.map fun arg => Id.run do
+    let .place name := arg.value | return arg
+    let root :: fields := name.splitOn "." | return arg
+    let some path := names[root]? | return arg
+    if path.items.isEmpty then return arg
+    let expr := path.expression (site.toSite.token root)
+    return {arg with value := .resident (fields.foldl (fun e f => .field e (site.toSite.token f)) expr)}
+
+def hasResidentName (names : NamedPlaces) (args : List FrameActual) : Bool :=
+  !names.isEmpty && args.any fun arg => match arg.value with
+    | .place n => n == ".." || names[n.takeWhile (· != '.')]?.any (!·.items.isEmpty)
+    | _ => false
+
 def expandArguments (site : Token) (args : List Expr) (fields : List β)
     (key : β → String) (mode : β → Expr → String := fun _ _ => "") (initializing := true) : Compile (List Expr) :=
   namedRange site args fields rangeArgument namedArgument? fun gap omitted overrides => do

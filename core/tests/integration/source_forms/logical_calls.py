@@ -579,10 +579,12 @@ fn caller(start:word) -> sum left right:word
   move cells old
   cells = ..0
   pending.mark()?
-  return old[start].low + old[start].high, cells[0].low, cells[1].low
+  if try invoke advance(.., amount: 1)
+    return old[start].low + old[start].high, cells[0].low, cells[1].low
+  fail
 """, [WORD])
-    assert observe(fn, 0) == (12, 12, 0)
-    assert observe(fn, 1) == (14, 0, 12)
+    assert observe(fn, 0) == (12, 13, 0)
+    assert observe(fn, 1) == (14, 0, 13)
     check_framed(work)
 
 
