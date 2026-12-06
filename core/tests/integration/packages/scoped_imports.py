@@ -70,6 +70,16 @@ end
     invoke(pkg, error="file imports must be written outside templates")
 
 
+def child_fields(work):
+    decl = "struct Span start limit:word\nstruct Page bounds(start limit):Span tag:u8\n"
+    lib = package(work, "viewshape", decl)
+    app = package(work, "extent", "fn width(page:Page) -> length:word = page.limit - page.start\n", lib.name)
+    invoke(app)
+    # Removing a selection keeps the physical layout but invalidates the shorter read.
+    (lib / "lib.vive").write_text(decl.replace("bounds(start limit)", "bounds(start)"))
+    invoke(app, error="has no field 'limit'")
+
+
 def opened_types(work):
     rows = package(work, "rows", "struct LaneKey first:word\n")
     extra = package(work, "extra", "") / "lib.vive"
@@ -269,6 +279,7 @@ end
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-scope-") as d:
         sibling_files(Path(d))
+        child_fields(Path(d))
         opened_types(Path(d))
         opened_calls(Path(d))
         scope(Path(d))

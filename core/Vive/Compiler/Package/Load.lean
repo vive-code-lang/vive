@@ -102,7 +102,7 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
           unless tables.contains name do tables := Source.Headers.addTable tables d.words
         for (column,kind) in ← IO.ofExcept (Surface.Frame.CodeColumns.tables d) do
           tables := tables.insert column kind
-  let imported := shapes.direct
+  let imported := shapes
   let captured ← Source.captureRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices prepared.frames
   let templates := Std.HashMap.ofList (← IO.ofExcept (unionBy (r.templateImports.getD []) Prod.fst))
   let files ← IO.ofExcept (captured.bindFrameImports none dependencies symbol
@@ -111,13 +111,15 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
     for d in p.unit.declarations do shapes ← IO.ofExcept (Source.FrameInterface.importShape shapes d)
   let mut associated := files.publicCalls.associated
   let mut frameImports := files.frameImports
-  if !codes.direct.isEmpty || !imported.isEmpty || !tables.isEmpty then
+  let visibleShapes := fun (outer inner : Surface.Frame.RecordShapes) =>
+    { outer.includeDirect inner with indirect := inner.indirect }
+  if !codes.direct.isEmpty || !imported.direct.isEmpty || !tables.isEmpty then
     frameImports := frameImports.map fun path env =>
       {env with
         codes := if codes.direct.isEmpty then env.codes else
           {env.codes with direct := codes.direct.insertMany env.codes.direct.toList}
-        shapes := if imported.isEmpty || logical.contains path then env.shapes else
-          {env.shapes with direct := imported.insertMany env.shapes.direct.toList}
+        shapes := if imported.direct.isEmpty || logical.contains path then env.shapes else
+          visibleShapes imported env.shapes
         tables := if tables.isEmpty then env.tables else tables.insertMany env.tables.toList}
   for (path,_,ctx) in logical do
     if let some env := frameImports[path]? then
@@ -125,8 +127,7 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
       if let some frame := files.frames[path]? then
         let own ← IO.ofExcept (Source.FrameInterface.ofModule frame.unit)
         associated ← IO.ofExcept (Surface.Frame.Interface.index (calls.withLocals own.calls) own.calls.associated associated)
-      let visible := {env.shapes with direct := shapes.direct.insertMany env.shapes.direct.toList}
-      frameImports := frameImports.insert path {env with calls,shapes := visible}
+      frameImports := frameImports.insert path {env with calls,shapes := visibleShapes shapes env.shapes}
   if !associated.isEmpty then
     frameImports := frameImports.map fun _ env => {env with calls := {env.calls with associated}}
   let files := {files with frameImports}

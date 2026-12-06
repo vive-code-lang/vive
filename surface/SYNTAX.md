@@ -522,6 +522,8 @@ group, spell that field `read:word`.
 To give a nested field a name on its parent, list it after the child name.
 For `struct Page bounds(start limit):Span tag:u8`, an edit to `page.limit`
 writes `page.bounds.limit`. The constructor takes a span and a tag.
+A package that imports `Page` sees the same field names. Removing
+a selection requires updating callers that use its short name.
 
 For longer declarations, keep the layout on the header and indent complete
 field groups below it. Put any `derive` clause on the last indented line.

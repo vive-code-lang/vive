@@ -42,6 +42,7 @@ def contracts(image, *, published=None):
     # A mode or result-order edit can change a caller's lowering without
     # changing the provider's checked physical frame.
     logical_calls = {}
+    selected_fields = {}
     vocabulary = []
     for module in image["headers"]:
         for d in module["declarations"]:
@@ -50,6 +51,10 @@ def contracts(image, *, published=None):
             if proc:
                 if words[0] != "private" and (logical := proc["frame"].get("logical")):
                     logical_calls[proc["name"].partition("<")[0]] = logical
+            elif words[0] == "record" and "(" in words:
+                # The checked layout keeps only stored fields. Clients also
+                # observe the selections in the canonical source header.
+                selected_fields[words[1].partition("<")[0]] = words[2:]
             elif words[0] not in ("import", "record", "resource", "variant"):
                 vocabulary.append([module["file"], words, [line["words"] for line in d["body"]]])
     for m in image["members"]:
@@ -77,7 +82,8 @@ def contracts(image, *, published=None):
                                      m["abi"]["readOnly"], obligations, m["abi"]["isolated"], m["abi"]["byteBankWrites"],
                                      m["abi"]["resourceFlow"], m["abi"]["grants"]]
     for r in image["records"]:
-        index["type/" + r["name"]] = r
+        name = r["name"]
+        index["type/" + name] = dict(r, selectionHeader=selected_fields[name]) if name in selected_fields else r
     for name, template in image.get("templates") or ():
         index["template/" + name] = template
     index["vocabulary"] = vocabulary + image["slices"]
@@ -132,7 +138,7 @@ def declaration_versions(index, old, revision):
             return [f["name"] for f in record["fields"]]
 
     def layout(record):
-        return dict(record, fields=[dict(f, location=None) for f in record["fields"]])
+        return dict(record, selectionHeader=None, fields=[dict(f, location=None) for f in record["fields"]])
 
     prior = old.get("index", {})
     static = old.get("static_version", 0)
