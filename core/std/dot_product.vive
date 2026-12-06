@@ -41,4 +41,4 @@ fn dot_update_i16 coefficients:mutbytes history changes:bytes scale big:word -> 
     sext x x 16
     total +%= c *% x
     coefficients.u16(big)[at] = (c +% delta *% scale) & 65535
-  return total & 0xffffffff
+  return total.low

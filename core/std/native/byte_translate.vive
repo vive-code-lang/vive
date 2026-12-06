@@ -196,7 +196,7 @@ end
 # Check every source row, output row and table cell before the assembly
 # entry. Empty rows and partial prefixes use the checked indexed loop.
 private fn translate_row_blocks src table:bytes width:word val rows count:word pitch:word edit dst:mutbytes
-  guard rows && count && (pitch >> 63) == 0
+  guard rows && count && !pitch.msb
   guard (rows - 1) * pitch + count <= src.len
   cells = rows * count
   guard cells * width <= dst.len

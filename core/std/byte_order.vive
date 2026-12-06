@@ -77,7 +77,7 @@ fn rows_equal(data:bytes, origin width rows pitch) -> same
   let first:bytes
   bytes.window first data origin width pitch rows 0 ?
   if !width || !pitch || rows == 1 return 1
-  reverse = pitch >> 63
+  reverse = pitch.msb
   distance = if reverse then 0 -% pitch else pitch
   # The adjacent rows cover two intervals separated by one pitch.
   if distance <= width

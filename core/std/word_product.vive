@@ -7,10 +7,9 @@ fn product a b:word -> hi lo:word
 # rem < d and d's top bit is set, the trial quotient is at most 2^32+1
 # and exceeds the true digit by at most two. Both cross terms fit a word.
 private fn divide_digit rem digit d:word -> q r:word
-  upper = d >> 32
-  lower = d & 0xffffffff
-  divmod estimate residue rem upper ?
-  subtrahend = estimate *% lower
+  high low := ..d
+  divmod estimate residue rem high ?
+  subtrahend = estimate *% low
   partial = (residue <<% 32) | digit
   q = estimate
   r = partial -% subtrahend
@@ -33,7 +32,7 @@ fn wide_divmod hi lo divisor:word -> quotient remainder:word
   if shift != 0
     prefix = prefix | (lo >>% (64 -% shift))
   suffix = lo <<% shift
-  top, residual = divide_digit(prefix, suffix >> 32, d)?
-  bottom, residual = divide_digit(residual, suffix & 0xffffffff, d)?
+  top, residual = divide_digit(prefix suffix.high d)?
+  bottom, residual = divide_digit(residual suffix.low d)?
   quotient = (top <<% 32) | bottom
   remainder = residual >>% shift

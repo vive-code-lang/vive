@@ -8,15 +8,15 @@ namespace i64
 
 fn checked_add a b -> out
   total = a +% b
-  sign = a >> 63
-  if sign == (b >> 63) && sign != (total >> 63) fail
+  sign = a.msb
+  if sign == b.msb && sign != total.msb fail
   return total
 
 
 fn saturating_add a b -> out
   checked_add .. -> done, clamp
   clamp:
-  out = 0x7fffffffffffffff +% (a >> 63)
+  out = 0x7fffffffffffffff +% a.msb
   done:
 
 # Sign-extend the low width bits of any word. A zero-width field is zero.
@@ -46,7 +46,7 @@ fn clamp value lower upper -> out
 # Clamp subtraction to the signed word range. Only opposite signs can overflow.
 fn saturating_sub a b -> out
   diff = a -% b
-  if ((a ^ b) & (a ^ diff)) >= 0x8000000000000000 return 0x7fffffffffffffff + (a >> 63)
+  if ((a ^ b) & (a ^ diff)) >= 0x8000000000000000 return 0x7fffffffffffffff + a.msb
   return diff
 
 # The unsigned magnitude of the minimum signed word is 2^63.

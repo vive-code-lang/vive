@@ -23,6 +23,6 @@ fn decimal value -> data
   magnitude value 0 data ?
 
 fn signed value -> data
-  sign = value >> 63
+  sign = value.msb
   absolute = i64_magnitude(value)?
   magnitude absolute sign data ?

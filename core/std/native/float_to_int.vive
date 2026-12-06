@@ -448,11 +448,11 @@ fn native_f64_trunc_u32 value:f64 -> result
   bits = value.bits
   let raw:word
   invoke machine_f64_trunc_u32 bits raw else narrow
-  return raw & 0xffffffff
+  return raw.low
   narrow:
-  low, high = bits & 0xffffffff, bits >> 32
+  low high = ..bits
   invoke narrow_f64_trunc_u32 low high raw else portable
-  return raw & 0xffffffff
+  return raw.low
   portable:
   invoke checked_f64_u32 value result ?
 
@@ -460,7 +460,7 @@ fn native_f64x2_trunc_u32 a b:f64 -> x y
   let pair first:word
   aa, bb = a.bits, b.bits
   invoke packed_f64x2_trunc_u32 aa bb pair else scalar
-  return pair & 0xffffffff, pair >> 32
+  return pair.low, pair.high
   scalar:
   invoke native_f64_trunc_u32 a first ?
   invoke native_f64_trunc_u32 b y ?
@@ -473,14 +473,14 @@ fn native_f64_trunc_u64 value:f64 -> result
   return
   narrow:
   let lo hi nan_upper:word
-  low, high = raw & 0xffffffff, raw >> 32
+  low high = ..raw
   invoke unsigned_x87_low low high lo else software
   invoke unsigned_x87_high low high hi ?
-  return ((hi & 0xffffffff) << 32) | (lo & 0xffffffff)
+  return (hi.low << 32) | lo.low
   software:
   # These soft conversions truncate the encoded magnitude without touching FP state.
   invoke software_unsigned_nan nan_upper else portable
-  if raw >> 63 return 0
+  if raw.msb return 0
   exponent, fraction = raw.bits[f64.fraction_bits,f64.exponent_bits], raw.bits[..f64.fraction_bits]
   if exponent < f64.exponent_bias return 0
   if exponent == 2047 && fraction != 0 && !(nan_upper & 1) return 0
@@ -495,10 +495,10 @@ fn native_f64_rint_i64 value:f64 -> result
   return
   narrow:
   let lo hi invalid:word
-  low, high = bits & 0xffffffff, bits >> 32
+  low high = ..bits
   invoke rint_x87_low low high lo else software
   invoke rint_x87_high low high hi ?
-  return ((hi & 0xffffffff) << 32) | (lo & 0xffffffff)
+  return (hi.low << 32) | lo.low
   software:
   invoke software_round_flags invalid else portable
   return software_rint_f64(value, bits, invalid)?

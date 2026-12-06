@@ -36,10 +36,9 @@ fn append edit dst:mutbytes edit writer, width value
     field = (value & mask) <<% held
     joined = cache | field
     if total >= 32
-      low = joined & 0xffffffff
-      bytes.write dst next u32le low ?
+      dst.u32le[next] = joined.low
       next +%= 4
-      joined >>= 32
+      joined = joined.high
       total -%= 32
     cache, held = joined, total
 

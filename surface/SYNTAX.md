@@ -1272,6 +1272,8 @@ split the stored representation into equal halves. For a word,
 `x.high` is `x >> 32` and `x.low` is `x & u32.max`. For an
 `i8` holding −2, the stored bits are `0xfe`, so `x.high` is 15
 and `x.low` is 14. All three selectors return words.
+You can bind both halves by name. For example, `high low := ..d`
+gives two local words in the [long division routine](../core/std/word_product.vive).
 
 Read the sign of a binary32 `sample` with `sample.msb`, its
 exponent with `sample.bits[23,8]` and its fraction with
