@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "f025804980149017799ad3b7bbe087c7d80b8aca",
+  "reviewed_commit": "0cfc3026694114099e5761df85055ce6a752bac9",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18928,5 +18928,5 @@
       "path": "core/std/compact_float_bits.vive"
     }
   ],
-  "review_reason": "Preserve external entry inputs and results during call and lane analysis"
+  "review_reason": "Review open entry membership and high-bit observations at the host boundary"
 }

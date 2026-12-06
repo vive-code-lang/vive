@@ -8829,3 +8829,5 @@ Interface review at `b379b5a4e7056b2882b004aefdcc2830fde80245`: Review typed sto
 Interface review at `7942a9bef26ee485f2486ac3ad010c233f2ed0ac`: Review optional input preflights, conditional views and access coverage
 
 Interface review at `f025804980149017799ad3b7bbe087c7d80b8aca`: Preserve external entry inputs and results during call and lane analysis
+
+Interface review at `0cfc3026694114099e5761df85055ce6a752bac9`: Review open entry membership and high-bit observations at the host boundary
