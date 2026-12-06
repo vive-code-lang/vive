@@ -190,9 +190,10 @@ private def valueCall? (ctx : SyntaxContext) (words : Phrase) (op : Operation) (
   unless suffix matches .edge .next | .edge .propagate do return none
   let target := resolveTarget c op.target
   let some sig := c.calls.find? (Source.Targets.name target) | do
-    let first :: dot :: _ :: opening :: next :: _ := words | return none
-    unless dot.val.text == "." && Surface.Frame.Logical.Calls.writtenArguments opening.val next.val do
-      return none
+    let first :: dot :: _ := words | return none
+    unless dot.val.text == "." do return none
+    let opening :: next :: _ := words.drop (2 * (op.target.splitOn ".").length - 1) | return none
+    unless Surface.Frame.Logical.Calls.writtenArguments opening.val next.val do return none
     unless (← callee? (first.val.toSite.token op.target)).isSome do return none
     return some (← liftM (words.read ctx Surface.expression))
   if op.windows?.isSome then

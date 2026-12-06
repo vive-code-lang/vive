@@ -453,11 +453,6 @@ private def resolvePlace (t : Token) (arg : Expr) : Compile Place := do
   let parts := path.splitOn "."
   return ⟨parts.head!,parts.tail!⟩
 
-/-- A bare reference names its referent. The new loan retains the
-    original reference just like a projection with a nonempty path. -/
-def Callables.reborrows (calls : Callables) (ty : String) : Bool :=
-  calls.storageType? ty matches some (.ref _)
-
 private def Place.borrowType (place : Place) (t : Token) : Compile String := do
   let some ty ← placeType place.root | problem t "expected a typed place"
   let element ← liftM <| (← get).shapes.project ty place.fields
@@ -717,9 +712,10 @@ def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall
     let target ← callTarget name
     return if ← hasCall (Source.Targets.name target) then some target else none) | return none
   let token := {t with text := target}
-  let recv := (← get).cursor.placeExpr {t with text := receiver}
+  let cursor := (← get).cursor
   return (← lookupCall token).map fun c =>
-    let arg := if c.editsReceiver then Expr.unary (t.toSite.token "edit") recv else recv
+    let (recv,mode) := calls.receiverInput c cursor t receiver
+    let arg := if mode.isEmpty then recv else Expr.unary (t.toSite.token mode) recv
     ⟨token, #[arg] ++ args, c⟩
 
 def resolveCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall) := do

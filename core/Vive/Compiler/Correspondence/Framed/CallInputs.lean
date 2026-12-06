@@ -12,17 +12,20 @@ structure Callee where
   written : Token
   target : Token
   signature : Callable
-  receiver : Option String := none
+  receiver : Option (Expr × String) := none
   fieldNames : Std.HashMap String (String × List String)
 
 private def member? (ctx : Context) (t : Token) : Read (Option Callee) := do
   if ctx.source.body.logical.isNone then return none
-  let some (key,target) ← ctx.calls.receiverTarget? t.text nameType (fun name => do
+  let some (receiver,target) ← ctx.calls.receiverTarget? t.text nameType (fun name => do
     let target := resolveTarget ctx name
     return if ctx.calls.contains (Source.Targets.name target) then some target else none) | return none
   let fields := (← get).scope.fieldNames
   let signature ← liftM (ctx.calls.lookup target)
-  return signature.map fun c => ⟨t,{t with text := target},c,some key,fields⟩
+  return signature.map fun c =>
+    let cursor : Surface.Cursor := {path := "", tokens := #[], fieldNames := fields}
+    let arg := ctx.calls.receiverInput c cursor t receiver
+    ⟨t,{t with text := target},c,some arg,fields⟩
 
 def callee? (t : Token) : Read (Option Callee) := do
   let ctx ← read
@@ -105,9 +108,7 @@ def Callee.supplied (c : Callee) (given : List Input) :=
   let positional := Input.positional given
   match c.receiver with
   | none => positional
-  | some n =>
-    let mode := if c.signature.editsReceiver then "edit" else ""
-    Input.inferred c.fieldNames [] c.target.toSite n mode :: positional
+  | some (place,mode) => Input.fromPlace place mode :: positional
 
 def Callee.arguments (c : Callee) (given : List Input) :=
   forwarded (c.supplied given) (c.formals given) Input.spelling

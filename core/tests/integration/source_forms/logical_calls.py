@@ -426,11 +426,16 @@ def check_local_types(work):
 record LanePacket payload:word derive copy forget
 record LaneBox<Packet> field:Packet derive copy forget
 private record LaneHeader packet:Packet derive copy forget
+private fn LanePacket_offset(packet:&Packet, n:word) -> y:word = packet.payload +% n
+private fn LanePacket_next(edit packet:Packet) -> y:word
+  packet.payload +%= 1
+  return packet.payload
 fn lane(x:word) -> result:Header
   let box:LaneBox<word> = LaneBox(x)
   packet := Packet(box.field)
-  return Header(packet)
-fn unwrap(x:ref<Header>) -> y:word = x.packet.payload
+  result = Header(packet)
+  result.packet.next()?
+fn unwrap(x:ref<Header>) -> y:word = x.packet.offset(0)?
 """)
     (work / "ring.vive").write_text("""private type Packet = RingPacket
 record RingPacket<T> first second:T derive copy forget
@@ -443,9 +448,15 @@ fn caller(x:word) -> a b c:word
   let right:RingPacket<word> = ring(x)?
   return unwrap(&left)?, right.first, right.second
 """, [WORD])
-    assert observe(fn, 19) == (19, 19, 20)
+    assert observe(fn, 19) == (20, 19, 20)
+    check_framed(work)
 
     path = work / "bad.vive"
+    lane = (work / "lane.vive").read_text()
+    for place in ["packet", "result.packet"]:
+        path.write_text(lane.replace("result.packet.next()?", f"{place}.offset({place}.next()?)?"))
+        result = subprocess.run([CORE / ".lake/build/bin/vive", "check", path], capture_output=True)
+        assert result.returncode == 1 and b"live read span or reference" in result.stderr, result.stderr
     for source, message in [
         ("fn f(x:Packet) -> y:Packet = x\n", "unknown"),
         ("types Lane: Packet Packet\n", "already in scope"),

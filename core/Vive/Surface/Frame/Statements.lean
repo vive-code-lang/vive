@@ -444,7 +444,7 @@ private def procedureStatement? (head : Token) : Compile Bool := do
       operation
       return true
   else
-    unless i == 3 && Logical.Calls.writtenArguments (← peekAt i) (← peekAt (i+1)) do return false
+    unless i >= 3 && Logical.Calls.writtenArguments (← peekAt i) (← peekAt (i+1)) do return false
     unless (← receiverCall? {head with text := target} #[]).isSome do return false
   discard <| expressionValue (← syntaxP Surface.expression)
   expect ";"
