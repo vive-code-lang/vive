@@ -332,6 +332,9 @@ private def fieldsAt (shapes : RecordShapes) (ty : String) (written : List Strin
     fields := fields ++ step.toArray
   return (ty,fields.toList)
 
+private def PlaceBinding.spelling (b : PlaceBinding) : String :=
+  b.items.foldl (fun path (i,fields) => ".".intercalate ((path ++ "[" ++ i.text ++ "]") :: fields)) b.path
+
 /-- Resolve the root and its type without reading an element. Aliases of
     a selected item inherit its fixed selectors, including in a closure. -/
 def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : RecordShapes)
@@ -361,7 +364,7 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
     return (← shapes.fields record).map fun (field,ty) => (b.target.toSite.token field,path.append [field] ty)
   | .fields fields =>
     fields.mapM fun field => do
-      let (ty,fs) ← fieldsAt shapes path.ty [field]
+      let .ok (ty,fs) := fieldsAt shapes path.ty [field] | throw s!"unknown field '{b.spelling}.{field}'"
       return (b.target.toSite.token field,path.append fs ty)
 
 /-- The resident has no named actual. Use the store's element type to
