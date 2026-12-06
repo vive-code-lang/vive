@@ -1105,6 +1105,7 @@ def codecs(work):
     for call, signature in (
         (native.vive_quote, view + view + [word, out]),
         (native.vive_digest, view + [word, out]),
+        (native.vive_translate, view * 3),
         (native.vive_unquote, view + [word] + view + [out, out]),
         (native.vive_number, [word, word] + view + [out]),
         (native.vive_decimal_suffix, view + [word, out]),
@@ -1116,6 +1117,15 @@ def codecs(work):
     ):
         call.restype, call.argtypes = ctypes.c_bool, signature
     first, size, end = word(), word(), word()
+    table = bytes((59 * i + 37) % 256 for i in range(256))
+    for n in (0, 15, 16, 31, 32, 63, 64, 65, 256):
+        dst = ctypes.create_string_buffer(b"." * (n + 1))
+        assert native.vive_translate(table, n, table, len(table), dst, len(dst))
+        assert dst.raw[:n+1] == table[:n].translate(table) + b"."
+    for table_len, capacity in ((2, 3), (256, 2)):
+        dst = ctypes.create_string_buffer(b"...")
+        assert not native.vive_translate(b"\1\0\2", 3, table, table_len, dst, capacity)
+        assert dst.raw[:3] == bytes([table[1], table[0]]) + b"."
     payload = bytes(range(255))
     assert native.vive_digest(payload, len(payload), 0x1234, first)
     assert first.value == zlib.crc32(payload, 0x1234)

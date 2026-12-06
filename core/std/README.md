@@ -53,6 +53,23 @@ trust = ["std@1/os.vive", "std@1/sync.vive"]
 
 This example requests maps, formatting, OS operations, and synchronization. The root package grants native authority to the OS and synchronization providers. A dependency that requests a module relies on the root for that grant. Follow the [file and process guide](os.md) or [task guide](sync.md) for a client that uses each provider.
 
+## Translate bytes with a lookup table
+
+Call `byte_translate(src, table, edit dst)?` with two `bytes` inputs and
+a `mutbytes` destination. For each source byte `b`, the result is
+`table[b]`. A table with 256 entries covers every byte. A shorter table
+works until the first missing entry. On a missing entry or a short
+destination, the call refuses and keeps the prefix already written.
+An empty source succeeds. The two inputs may overlap, but neither may
+overlap the destination.
+
+Choose one provider of `byte_translate` in the package graph.
+[`byte_translate`](byte_translate.vive) uses an indexed loop.
+[`native/byte_translate`](native/byte_translate.vive) can use AVX-512
+VBMI or ARM NEON when the table and destination are complete. Otherwise
+it uses the same loop. The [native provider](../design/packages.md#select-a-native-standard-module)
+requires the root package to grant `asm:std@1/native/byte_translate.vive`.
+
 ## Choose a guide
 
 | What you need | Where to start |

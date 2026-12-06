@@ -71,7 +71,15 @@ def exercise(work):
 
     codec = work / "codec.so"
     vive.build(FIXTURES / "packages/codecs", codec, cc=CC, cache=work / "cache")
-    digest = C.CDLL(str(codec)).vive_digest
+    library = C.CDLL(str(codec))
+    translate = library.vive_translate
+    translate.restype, translate.argtypes = C.c_bool, [C.c_void_p, C.c_size_t] * 3
+    table = bytes(reversed(range(256)))
+    src = C.create_string_buffer(bytes(range(66)))
+    dst = C.create_string_buffer(65)
+    assert translate(C.byref(src, 1), len(dst), table, len(table), dst, len(dst))
+    assert dst.raw == src.raw[1:66].translate(table)
+    digest = library.vive_digest
     digest.restype, digest.argtypes = C.c_bool, [C.c_char_p, C.c_size_t, Word, C.POINTER(Word)]
     data = bytes(range(251))
     assert digest(data, len(data), 0, C.byref(result)) and result.value == zlib.crc32(data)
