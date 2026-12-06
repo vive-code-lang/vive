@@ -14,11 +14,17 @@ open Vive.Core.Result (bind_ok)
 
 namespace Fragment
 
+def Hop.slot (x : Hop) := x.index - (initializers x.use x.caller).length
+
+def Issued (hop : Hop) :=
+  (initializers hop.use hop.caller)[hop.index]? = some hop.child ∨
+    (initializers hop.use hop.caller)[hop.index]? = none ∧ hop.slot < hop.use.family.body.size ∧
+    Output.NamedRow hop.use (indentation hop.caller) hop.slot hop.child
+
 structure Edge (path : String) (fs : DeclarationFamilies) (active : Active) (hop : Hop) : Prop where
   invoked : Invokes hop.caller
   use : Call path fs hop.caller active hop.use
-  live : hop.index < hop.use.family.body.size
-  row : Output.NamedRow hop.use (indentation hop.caller) hop.index hop.child
+  row : Issued hop
 
 inductive Chain (path : String) (fs : DeclarationFamilies) :
     Active → ExpandedRow → List Hop → ExpandedRow → Prop
@@ -32,9 +38,16 @@ private theorem enter {j : Nat} (ready : Ready path fs parent a u kids)
   simp only [under,List.getElem?_map,Option.map_eq_some'] at hit
   obtain ⟨_,at_,eq⟩ := hit
   cases eq
-  obtain ⟨live,row⟩ := ready.2.2.member at_
-  rw [Nat.zero_add] at row
-  exact Chain.next (h:=⟨parent,u,j,_⟩) ⟨ready.1,ready.2.1,live,row⟩ tail
+  refine Chain.next (h:=⟨parent,u,j,_⟩) ⟨ready.1,ready.2.1,?_⟩ tail
+  obtain ⟨rows,kids,rfl⟩ := ready.2.2
+  by_cases before : j < (initializers u parent).length
+  · left; rwa [List.getElem?_append_left before] at at_
+  · right
+    have live := Nat.le_of_not_gt before
+    rw [List.getElem?_append_right live] at at_
+    obtain ⟨lt,row⟩ := kids.member at_
+    rw [Nat.zero_add] at row
+    exact ⟨List.getElem?_eq_none live,lt,row⟩
 
 theorem Forest.chain (h : Forest path fs ps ts) (at_ : Track ts k j p hs r) :
     ∃ a, ps[j]? = some (p,a) ∧ Chain path fs a p hs r := by

@@ -19,14 +19,14 @@ namespace Collection
 structure Entry where
   index : Nat
   name : Token
-  parameters : Array String
+  params : Array Vive.Surface.Frame.TemplateFormal
   body : FamilyBody
   statements : Bool
   arithmetic : ArithmeticMode
   locals? : Option (Array String)
 
 def Entry.family (e : Entry) (path : String) : DeclarationFamily :=
-  ⟨e.parameters,e.body.rows,path,e.index+2,e.body.indent,e.statements,e.arithmetic,e.body.literal,e.locals?⟩
+  ⟨e.params,e.body.rows,path,e.index+2,e.body.indent,e.statements,e.arithmetic,e.body.literal,e.locals?⟩
 
 def Forbidden (statements : Bool) (raw : List Char) :=
   (∃ tag ∈ ["import","family","fragment","instantiate"], Directive.Starts raw tag) ∨
@@ -78,11 +78,11 @@ theorem Clean.member (h : Clean kind b) (mem : row ∈ b.rows) : ¬Forbidden kin
 
 structure Definition (path : String) (lines : Array String) (e : Entry) : Prop where
   live : e.index < lines.size
-  header : Document (Declared.Definition e.statements) path lines[e.index]! (e.index+1) (e.name,e.parameters,e.locals?)
+  header : Document (Declared.Definition e.statements) path lines[e.index]! (e.index+1) (e.name,e.params,e.locals?)
   body : Body lines (e.index+1) e.body
   allowed : Clean e.statements e.body
 
-theorem Definition.distinct (h : Definition path lines e) : e.parameters.toList.Nodup := by
+theorem Definition.distinct (h : Definition path lines e) : (e.params.map (·.key)).toList.Nodup := by
   obtain ⟨_,_,_,⟨_,head,_⟩,_⟩ := h.header
   exact head.distinct
 

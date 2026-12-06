@@ -42,6 +42,29 @@ def prepend (use : Use) (pad : String) (active : Active) : Nat → List Pending 
     let row ← use.family.expandRow k use.bindings pad use.keys
     prepend use pad active k ((row,active)::stack)
 
+/-- Replace the invocation prefix with a private binding. The expression
+    keeps its caller column and any marks from an enclosing expansion. -/
+def captured (site : ExpandedRow) (name : String) (v : DeclarationFamily.Capture) : ExpandedRow :=
+  let before := site.text.take v.start
+  let pad := indentation {site with text := before}
+  let removed := before.length - pad.length
+  let scope := site.origin.fragment.getD ⟨site.text,[]⟩
+  let key := (scope.source.drop (site.origin.column (pad.length+1)-1)).take removed
+  let marked := {scope with keys := (key,[(0,name.length)]) :: scope.keys}
+  let p := ExpandedRow.mk pad {site.origin with fragment := some marked}
+  let row := p.replace removed (name ++ " := ")
+  let expr := (site.text.drop v.start).take (v.stop-v.start)
+  let row := {row with text := row.text ++ expr}
+  row.replace (site.text.length-before.length-expr.length) ""
+
+def initializers (u : Use) (site : ExpandedRow) :=
+  u.values.toList.map fun v => captured site (u.bindings.getD v.formal "") v
+
+def inserted (u : Use) (site : ExpandedRow) (active : Active) (tail : List Pending) :
+    Except String (List Pending) := do
+  let rows ← prepend u (indentation site) active u.family.body.size tail
+  return (initializers u site).map (·,active) ++ rows
+
 def drain (path : String) (fs : DeclarationFamilies) (stack : List Pending) (rows : Array ExpandedRow) :
     Except String (Array ExpandedRow) := do
   match stack with
@@ -49,7 +72,7 @@ def drain (path : String) (fs : DeclarationFamilies) (stack : List Pending) (row
   | (row,active)::tail =>
     if invokes row then
       let use ← resolve path fs row active
-      let pending ← prepend use (indentation row) (active.enter row use) use.family.body.size tail
+      let pending ← inserted use row (active.enter row use) tail
       drain path fs pending rows
     else drain path fs tail (rows.push row)
 partial_fixpoint
@@ -129,6 +152,7 @@ def branch (site : ExpandedRow) (u : Use) (marker : Option Nat) (children : Arra
   | none => .call site children.toList none
   | some i =>
     let col := FamilyBody.padding site.text + (FamilyBody.padding u.family.body[i]! - u.family.indent)
+    let i := i + u.values.size
     .call site (children.extract 0 i).toList (some (col,(children.extract (i+1) children.size).toList))
 
 def close (site : ExpandedRow) (u : Use) (marker : Option Nat) (before children : Blocks) : Blocks :=
@@ -151,7 +175,7 @@ def collect (path : String) (fs : DeclarationFamilies) (stack : List Pending)
     let masked := ignore at_
     if !masked && invokes r then
       let u ← resolve path fs r active
-      let kids ← prepend u (indentation r) (active.enter r u) u.family.body.size []
+      let kids ← inserted u r (active.enter r u) []
       let marker := hole u
       let before := start items marker out.rows
       let (next,children) ← collect path fs kids (fun _ => false) #[] 0 {out with expanded := true} (before.map fun _ => #[])

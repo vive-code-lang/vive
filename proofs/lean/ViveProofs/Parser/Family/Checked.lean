@@ -52,9 +52,8 @@ namespace Declared
 
 private theorem head_end (kind) : Ends (Frame.DeclarationFamily.header kind) := by
   intro base term
-  have params := parameters_end true false false term
-  have plain := plainParameters_end term
-  unfold Frame.DeclarationFamily.header Frame.DeclarationFamily.formals
+  have params := formals_end kind term
+  unfold Frame.DeclarationFamily.header
   resolve params
 
 private theorem definition_end (kind) : Ends (Frame.DeclarationFamily.definition kind) := by
@@ -70,33 +69,32 @@ private theorem definition_end (kind) : Ends (Frame.DeclarationFamily.definition
   rintro ⟨nm,args⟩
   resolve locals
 
-private theorem marked_end (row paren) : Ends (Frame.DeclarationFamily.markedArgument row paren) := by
-  intro base term
-  have item := argument_end paren term
-  unfold Frame.DeclarationFamily.markedArgument
-  resolve item
+private theorem valueSpan_end (bare) : Ends (Frame.DeclarationFamily.valueSpan bare) := by
+  intro base term s earlier
+  unfold Total.Preserves Frame.DeclarationFamily.valueSpan
+  simp only [bind,EStateM.bind,show (get : Parse Cursor) s = .ok s s from rfl]
+  split
+  · simp only [EStateM.bind,peek_eq]
+    exact Total.After.syntaxError (α:=Unit) (token s) "expected a fragment input" s earlier
+  · exact (run s bare).span
 
-private theorem actuals_end (params origin paren) : Ends (Frame.DeclarationFamily.actuals params origin paren) := by
+private theorem operands_end (params) : Ends (Frame.DeclarationFamily.operands params) := by
   intro base term
-  cases origin with
-  | none =>
-    have plain := separated_end (argument_end paren) params.size #[] paren term
-    unfold Frame.DeclarationFamily.actuals
-    resolve plain
-  | some row =>
-    have marked := separated_end (marked_end row paren) params.size #[] paren term
-    unfold Frame.DeclarationFamily.actuals
-    resolve marked
-
-private theorem operands_end (params origin) : Ends (Frame.DeclarationFamily.operands params origin) := by
-  intro base term
-  have values (paren) := actuals_end params origin paren term
+  have one (p b f) : Total.After base (Frame.DeclarationFamily.operand f p b) := by
+    have mark := valueSpan_end b term
+    have syntactic := argument_end p term
+    unfold Frame.DeclarationFamily.operand Frame.DeclarationFamily.spelling
+    resolve syntactic
+  have values (p sep fs) : Total.After base (Frame.DeclarationFamily.actuals p sep fs) := by
+    induction fs generalizing sep with
+    | nil => exact Total.After.pure _
+    | cons _ _ ih => rw [Frame.DeclarationFamily.actuals]; resolve ih
   unfold Frame.DeclarationFamily.operands
   resolve Total.After.expect
 
 private theorem use_end (fs kind origin) : Ends (Frame.DeclarationFamily.call fs kind origin) := by
   intro base term
-  have values (params) := operands_end params origin term
+  have values (params) := operands_end params term
   unfold Frame.DeclarationFamily.call
   apply Total.After.bind _ _ (Total.After.expect _)
   intro _

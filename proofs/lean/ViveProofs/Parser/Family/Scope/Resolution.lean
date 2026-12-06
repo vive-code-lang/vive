@@ -40,7 +40,7 @@ theorem Resolved.direct (h : Resolved files file text name d) : d.file = file �
   · exact .inl own.1
   · exact .inr imported.2.1
 
-theorem Resolved.distinct (h : Resolved files file text name d) : d.parameters.toList.Nodup := by
+theorem Resolved.distinct (h : Resolved files file text name d) : d.names.toList.Nodup := by
   rcases h.source with ⟨_,src⟩ | ⟨_,_,_,_,src⟩ <;> exact src.parameters.2.2.1
 
 end Scope

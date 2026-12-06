@@ -140,11 +140,23 @@ private theorem entries {P : Reading String}
 theorem cells (values : RowCells Value comma flag s xs t) (h : Stream s) : Written xs :=
   entries value Value.span values h
 
+private theorem spelling (values : Declared.Chosen p sep fs s xs t) (h : Stream s) : Written (xs.map (·.text)) := by
+  induction values with
+  | nil => simp [Written]
+  | cons mark v _ ih =>
+    have here := h.span mark.span
+    refine List.forall_mem_cons.mpr ⟨?_,ih (here.span v.progress.1)⟩
+    have term := v.1
+    unfold Declared.Spelling at term
+    split at term
+    · simpa [term.2] using (by decide : Single "")
+    · exact actual term here
+
 theorem arguments (doc : Declared.Document (Declared.Application origin fs mode) path row n u) : Environment u.bindings := by
   obtain ⟨ts,scan,t,spec,_⟩ := doc
   obtain ⟨xs,⟨_,hs,_⟩,eq⟩ := spec.2.2.2.2
   rw [eq]
-  exact environment _ (entries actual Argument.progress hs ((stream scan).span (Declared.afterName_span.trans Declared.opening_span)))
+  exact environment _ (spelling hs ((stream scan).span (Declared.afterName_span.trans Declared.opening_span)))
 
 end Lines
 

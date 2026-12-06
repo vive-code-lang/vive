@@ -1201,6 +1201,21 @@ in the enclosing scope. Within its indented body, a braced parameter
 shadows only the braced spelling of an outer parameter with the same
 name. Dedenting past the inner loop restores the enclosing scope.
 
+A fragment parameter marked `:expr` receives one value. Expand the
+caller’s argument as an ordinary `:=` initializer of a private place.
+Initialize all marked parameters in argument order before the first
+statement or `..body`. Each use of the parameter in the fragment
+refers to that place. A refusal during initialization takes the
+caller’s current refusal continuation. Owner transfer, loans and
+cleanup follow ordinary initializer and statement rules.
+
+In `expand F(dst, value + 1, get(src, i)?)`, commas separate
+arguments outside nested groups and generic calls. In the bare form
+`expand F dst (value + 1) get(src, i)?`, enclose a nonfinal marked
+argument if it contains spaces outside a group. The final marked
+argument may extend to the end of the line. The caller’s lexical
+scope supplies the names in each expression after static substitution.
+
 A statement fragment may add `local {key}` or a comma-separated
 list of braced names after its parameter list. All parameter and local
 names must be distinct. In the fragment’s own lines, `{key}` as a

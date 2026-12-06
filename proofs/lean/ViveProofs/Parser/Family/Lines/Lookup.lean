@@ -147,7 +147,7 @@ private theorem parameters (shape : Vive.Surface.Frame.CodeLookup.Single.Shape) 
 
 private theorem library (d : Library ks f) (bound : Written args) :
     Written (renderAll f args) := by
-  have env := environment f.parameters.toList bound
+  have env := environment f.names.toList bound
   intro row mem
   obtain ⟨i,_,rfl⟩ := List.mem_map.mp mem
   exact ordinary ((definition d).at_ i) (by decide : Single "") env

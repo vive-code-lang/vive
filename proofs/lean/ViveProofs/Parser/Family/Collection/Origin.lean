@@ -21,7 +21,7 @@ theorem Origin.publication (h : Origin path source key d) :
   exact ⟨lines,e,earlier,s,doc.input,prior,doc.walk.visible mem,hit.published.2.2.2.1,word,eq⟩
 
 theorem Origin.parameters (h : Origin path source key d) :
-    d.file = path ∧ 2 ≤ d.firstLine ∧ d.parameters.toList.Nodup ∧ 0 < d.indent := by
+    d.file = path ∧ 2 ≤ d.firstLine ∧ d.names.toList.Nodup ∧ 0 < d.indent := by
   obtain ⟨_,e,_,_,_,_,_,pub,_,rfl⟩ := h.publication
   exact ⟨rfl,by dsimp [Entry.family]; omega,pub.toDefinition.distinct,pub.body.positive⟩
 

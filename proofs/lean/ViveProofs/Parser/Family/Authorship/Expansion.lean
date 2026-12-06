@@ -39,21 +39,27 @@ theorem step (h : Pass.Step path lines mask fs s e t) (live : s.pos < lines.size
     rw [(Output.switch_flow ..).1]
     exact (composed built.1 part read defs src).append (marks src ⟨raw,where_⟩ _ _)
 
-def Linked (texts : Texts) (path : String) (hop : Hop) := Original texts path hop.caller ∧ Original texts path hop.child
+def Linked (texts : Texts) (path : String) (hop : Hop) := Displayed texts path hop.caller ∧ Displayed texts path hop.child
 
 private theorem successors (h : Chain path fs active first hops r) (defs : Scope texts fs)
-    (initial : Original texts path first) : (∀ hop ∈ hops, Linked texts path hop) ∧ Original texts path r := by
+    (initial : Displayed texts path first) : (∀ hop ∈ hops, Linked texts path hop) ∧ Displayed texts path r := by
   induction h with
   | nil => simp [initial]
-  | next edge _ ih =>
-    have child := namedRow (path:=path) defs edge.use.resolved.1 edge.row edge.live
+  | @next a x hs r edge _ ih =>
+    have child : Displayed texts path x.child := by
+      rcases edge.row with got | ⟨_,live,row⟩
+      · obtain ⟨v,_,eq⟩ := List.mem_map.mp (List.mem_of_getElem? got)
+        obtain ⟨base,es,src,trail⟩ := initial
+        rw [←eq]
+        exact ⟨base,_,src,.argument trail _ v⟩
+      · exact (namedRow (path:=path) defs edge.use.resolved.1 row live).display
     obtain ⟨more,done⟩ := ih child
     exact ⟨List.forall_mem_cons.mpr ⟨⟨initial,child⟩,more⟩,done⟩
 
 structure Trail (texts : Texts) (path : String) (addr : Address) (row : ExpandedRow) : Prop where
   root : Original texts path addr.root
   hops : ∀ x ∈ addr.hops, Linked texts path x
-  leaf : Original texts path addr.leaf
+  leaf : Displayed texts path addr.leaf
   placement : row = Vive.Surface.Frame.FamilyFragment.Body.align addr.leaf addr.indent
 
 theorem Trail.final (h : Trail texts path addr row) : Placed texts path row :=
@@ -66,7 +72,7 @@ theorem reached (hit : Reached file src deps i a row codes) (member : (file.getD
   obtain ⟨_,e,_,_,eq,_,index⟩ := at_
   obtain ⟨_,_,live,phase⟩ := doc.event (e:=e) (by rw [eq]; simp)
   have origin := step phase live defs member doc.input _ (List.mem_of_getElem? index)
-  obtain ⟨hops,finish⟩ := successors chain defs origin
+  obtain ⟨hops,finish⟩ := successors chain defs origin.display
   exact ⟨origin,hops,finish,hit.last⟩
 
 theorem Scope.lines (defs : Scope texts deps) : Lines.Providers deps := by

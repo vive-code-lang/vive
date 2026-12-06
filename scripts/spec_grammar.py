@@ -4,7 +4,7 @@ from collections import defaultdict, deque
 import ast
 import re
 
-EXTERNAL = {'IDENT', 'INT', 'FLOAT', 'STRING', 'BYTE-STRING', 'CORE-NAME', 'C-BASE', 'GROUP-NAME', 'GROUP-TAIL', 'NEWLINE', 'INDENT', 'DEDENT'}
+EXTERNAL = {'IDENT', 'INT', 'FLOAT', 'STRING', 'BYTE-STRING', 'CORE-NAME', 'C-BASE', 'GROUP-NAME', 'GROUP-TAIL', 'FRAGMENT-TOKEN', 'NEWLINE', 'INDENT', 'DEDENT'}
 GROUP_PREFIXES = {'read', 'order', 'repr', 'align', 'allocator', 'anchored', 'paired', 'vtable'}
 C_BASE_EXCLUDED = {
     'auto', 'break', 'case', 'const', 'continue', 'default', 'do', 'else', 'enum', 'extern',
@@ -246,6 +246,8 @@ class Grammar:
                         charts[position + 2].add((lhs, rhs, dot + 1, origin))
                     if kind == 'quoted' and symbol in ('STRING', 'BYTE-STRING'):
                         matches = True
+                    elif symbol == 'FRAGMENT-TOKEN':
+                        matches = kind not in ('NEWLINE', 'INDENT', 'DEDENT') and value not in (';', '(', ')', '[', ']', '{', '}')
                     elif symbol in ('GROUP-NAME', 'GROUP-TAIL'):
                         matches = (re.fullmatch(r'[A-Za-z_][A-Za-z_0-9-]*', value) and value != 'derive'
                                    and (symbol == 'GROUP-TAIL' or value not in GROUP_PREFIXES))

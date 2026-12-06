@@ -1393,6 +1393,29 @@ For consecutive fields, use `read data[at] u16be(a, b)` or
 is already committed. To visit only complete fields, use
 `for value in data.u32le`. Shared storage always stays read-only.
 
+### Capture a value in a fragment
+
+Mark a parameter with `:expr` to evaluate its argument once. Each
+invocation gets a private place for the value. In `Head`, `using`
+holds the supplied owner until the caller leaves the scope.
+
+```vive
+fragment Head(dst, block:expr)
+  using block
+  dst = block[0]
+
+fn parcel(x:word) -> item:owner
+  owner.from item x ?
+
+fn first(x:word) -> result:word
+  expand Head(result, parcel(x)?)
+```
+
+To transfer an existing owner, write `expand Head(result, move item)`.
+Several marked parameters initialize in argument order before the
+first body statement. If an initializer refuses, the caller takes
+its refusal path immediately.
+
 ### Share an update between a record and a borrowed row
 
 Use a [statement fragment](spec/SPEC.md#expand-declarations-at-compile-time)

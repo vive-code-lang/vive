@@ -32,7 +32,7 @@ private theorem balanced_ref (safe : balanced g) (hit : g.lookup name = some bod
 
 private def possible (raw : String) :=
   Vive.Surface.validName raw || raw.front.isDigit || Lexical.floating raw || Lexical.stringLiteral raw ||
-    ByteLiterals.byteString raw || Lexical.physicalName raw || Vive.Core.Foreign.isCBase raw
+    ByteLiterals.byteString raw || Lexical.physicalName raw || Vive.Core.Foreign.isCBase raw || Lexical.fragmentWord raw
 
 private theorem classification (valid : vocabulary.token kind t) : possible t.text := by
   simp only [vocabulary] at valid

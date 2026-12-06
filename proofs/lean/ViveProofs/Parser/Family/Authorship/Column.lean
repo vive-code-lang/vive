@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Lines.Fragments
 import ViveProofs.Parser.Family.Authorship.Site
 import Vive.Surface.Frame.Family.Fragment
 
@@ -48,8 +49,67 @@ open Vive.Surface.Frame renaming Expansion → Image
 open Vive.Surface.Frame.FamilyFragment.Body (align)
 open Vive.Surface.Frame.FamilyBody (padding)
 
+open Vive.Surface.Frame.FamilyFragment (captured indentation)
+
+/-- An initializer inherits the source of its caller. Record the two
+    new edits before the existing row's map, in replay order. -/
+inductive Printed (base : ExpandedRow) : ExpandedRow → List Replacement → Prop
+  | same : Printed base base []
+  | argument (prev : Printed base r edits) (name) (v) :
+      Printed base (captured r name v) ((captured r name v).origin.changes.take 2 ++ edits)
+
+theorem Printed.locations (h : Printed r s edits) :
+    s.origin.file = r.origin.file ∧ s.origin.number = r.origin.number ∧ s.origin.changes = edits ++ r.origin.changes := by
+  induction h with
+  | same => simp
+  | argument _ n v ih => simp [captured,ExpandedRow.replace,ih.1,ih.2.1,ih.2.2]
+
+private theorem takeLen (s : String) (n : Nat) : (s.take n).length = min n s.length := by
+  change (s.take n).toList.length = min n s.toList.length
+  rw [Lines.take_eq,List.length_take]
+
+private theorem dropLen (s : String) (n : Nat) : (s.drop n).length = s.length - n := by
+  change (s.drop n).data.length = s.data.length-n
+  rw [Text.drop_eq,List.length_drop]
+
+private theorem offsets (width left pad inserted n k : Nat) (fit : pad ≤ left) (live : left+n ≤ width) :
+    (⟨pad,left-pad,inserted⟩ : Replacement).original
+      ((⟨pad+inserted+n,width-left-n,0⟩ : Replacement).original (pad+inserted+n+k)) = width+k := by
+  unfold Replacement.original
+  dsimp only
+  split <;> split <;> try split <;> try split
+  all_goals omega
+
+private theorem capturedEnd (r : ExpandedRow) name v (k : Nat) :
+    let s := captured r name v
+    s.origin.column (s.text.length+k+1) = r.origin.column (r.text.length+k+1) := by
+  let before := r.text.take v.start
+  let pad := indentation {r with text:=before}
+  let rhs := (r.text.drop v.start).take (v.stop-v.start)
+  have fit : pad.length ≤ before.length := by
+    unfold pad indentation
+    simp only [takeLen]
+    exact Nat.min_le_right ..
+  have live : before.length + rhs.length ≤ r.text.length := by
+    simp only [before,rhs,takeLen,dropLen]; omega
+  have pos := offsets r.text.length before.length pad.length (name.length + " := ".length) rhs.length k fit live
+  dsimp only [captured,ExpandedRow.replace,RowOrigin.column,List.foldl_cons]
+  simp only [String.length_append,String.length_empty,Nat.add_zero,Nat.add_sub_cancel,List.foldl_cons]
+  rw [pos]
+
+theorem Printed.boundary (h : Printed r s edits) (k : Nat) :
+    s.origin.column (s.text.length+k+1) = r.origin.column (r.text.length+k+1) := by
+  induction h with
+  | same => rfl
+  | argument _ n v ih => exact (capturedEnd _ n v k).trans ih
+
+def Displayed (texts : Texts) (path : String) (row : ExpandedRow) :=
+  ∃ base edits, Original texts path base ∧ Printed base row edits
+
+theorem Original.display (h : Original texts path r) : Displayed texts path r := ⟨r,[],h,.same⟩
+
 def Placed (texts : Texts) (path : String) (row : ExpandedRow) :=
-  ∃ leaf width, Original texts path leaf ∧ row = align leaf width
+  ∃ leaf width, Displayed texts path leaf ∧ row = align leaf width
 
 def unindent (r : ExpandedRow) (width col : Nat) :=
   if width = padding r.text then col
@@ -87,8 +147,8 @@ theorem aligned_offset (r : ExpandedRow) (width k : Nat) :
   split <;> try split <;> try split
   all_goals omega
 
-theorem Mapped.alignedBoundary (h : Mapped raw r) (width k : Nat) :
-    (align r width).origin.column ((align r width).text.length+k+1) = raw.length+k+1 := by
+private theorem alignEnd (r : ExpandedRow) (width k : Nat) :
+    (align r width).origin.column ((align r width).text.length+k+1) = r.origin.column (r.text.length+k+1) := by
   have len : r.text.length = padding r.text + r.text.trimLeft.length := by
     rw [Body.padding_eq,Text.trimLeft]
     change r.text.toList.length = _ + (r.text.toList.dropWhile Char.isWhitespace).length
@@ -99,32 +159,36 @@ theorem Mapped.alignedBoundary (h : Mapped raw r) (width k : Nat) :
     split
     · rename_i same; rw [beq_iff_eq.mp same]; exact len
     · simp [String.length_append]
-  rw [target,Nat.add_assoc width,aligned_offset,←Nat.add_assoc,←len,h.boundary]
+  rw [target,Nat.add_assoc width,aligned_offset,←Nat.add_assoc,←len]
+
+theorem Mapped.alignedBoundary (h : Mapped raw r) (width k : Nat) :
+    (align r width).origin.column ((align r width).text.length+k+1) = raw.length+k+1 :=
+  (alignEnd _ _ _).trans (h.boundary k)
 
 def Relocated (texts : Texts) (r : ExpandedRow) (line moved : Line) :=
   moved.content = line.content ∧ 0 < moved.column ∧ ∃ src raw,
     (moved.file.getD "<source>",src) ∈ texts ∧ Field src moved.number raw ∧
-      ∃ leaf width, r = align leaf width ∧
-        ((Mapped raw leaf ∧ (line.column ≤ r.text.length+1 → moved.column ≤ raw.length+1)) ∨
-          (Generated (line.file.getD "<source>") src leaf ∧
-            (0 < line.column → moved.column = unindent leaf width line.column)))
+      ∃ base edits leaf width, Printed base leaf edits ∧ r = align leaf width ∧
+        ((Mapped raw base ∧ (line.column ≤ r.text.length+1 → moved.column ≤ raw.length+1)) ∨
+          (Generated (line.file.getD "<source>") src base ∧
+            moved.column = ({leaf.origin with changes:=edits} : RowOrigin).column (unindent leaf width line.column)))
 
 theorem locate {e : Image} {line : Line} (origin : Placed texts (line.file.getD "<source>") r)
     (site : e.site? line.number = some r.origin) : Relocated texts r line (e.locate line) := by
-  obtain ⟨leaf,width,⟨src,raw,file,field,role⟩,rfl⟩ := origin
+  obtain ⟨leaf,width,⟨base,es,⟨src,raw,file,field,role⟩,shown⟩,rfl⟩ := origin
   obtain ⟨name,num,col⟩ := aligned leaf width line.column
+  obtain ⟨home,number,history⟩ := shown.locations
   rw [Image.locate,site]
   have path : (((align leaf width).origin.file <|> line.file).getD "<source>",src) ∈ texts := by
-    rw [name]
-    cases at_ : leaf.origin.file <;> simpa [at_] using file
-  refine ⟨rfl,Nat.zero_lt_succ _,src,raw,path,by simpa only [num] using field,leaf,width,rfl,?_⟩
+    rw [name,home]
+    cases at_ : base.origin.file <;> simpa [at_] using file
+  refine ⟨rfl,Nat.zero_lt_succ _,src,raw,path,by simpa only [num,number] using field,base,es,leaf,width,shown,rfl,?_⟩
   rcases role with h|h
   · refine .inl ⟨h,fun hi => ?_⟩
-    rw [←h.alignedBoundary width 0]
+    rw [←h.boundary 0,←shown.boundary 0,←alignEnd leaf width 0]
     exact ordered _ hi
-  · refine .inr ⟨h,fun hi => col.trans (h.column ?_)⟩
-    unfold unindent
-    split <;> omega
+  · refine .inr ⟨h,col.trans ?_⟩
+    simp [RowOrigin.column,history,changes h]
 
 end Authorship
 

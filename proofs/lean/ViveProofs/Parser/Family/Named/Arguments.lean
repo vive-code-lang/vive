@@ -172,52 +172,137 @@ theorem actuals_iff :
     Reads (Frame.Family.cells (argument packed) n #[] packed) s xs t ↔ Actuals packed false s xs.toList t ∧ xs.size = n :=
   fields_iff argument_iff
 
-namespace Marks
-open Frame (RowOrigin LocalKeys LocalMarks)
+namespace Declared
+open Frame (TemplateFormal)
+open Frame.DeclarationFamily (Operand operand valueEnd actuals)
 
-def Value (packed : Bool) (row : RowOrigin) (s : Cursor) (v : String × LocalMarks) (t : Cursor) :=
-  Argument packed s v.1 t ∧ v.2 = Frame.DeclarationFamily.marks row s t v.1
+open Frame.DeclarationFamily (valueEnd lastPart partner? endAt atToken)
 
-theorem value_iff : Reads (Frame.DeclarationFamily.markedArgument row packed) s v t ↔ Value packed row s v t := by
-  cases v
-  simp [Frame.DeclarationFamily.markedArgument,Value,argument_iff,and_assoc,
-    exists_and_left,eq_comm]
-  constructor
-  · rintro ⟨_,_,a,rfl,rfl,h⟩; exact ⟨a,h⟩
-  · rintro ⟨a,h⟩; exact ⟨_,_,a,rfl,rfl,h⟩
+def Part (word : String) := ¬ lastPart word ∧ partner? word = none
 
-theorem unmarked (h : RowCells (Value packed row) packed flag s xs t) : Actuals packed flag s (xs.map Prod.fst) t := by
+inductive Run : Cursor → Cursor → Prop
+  | stop : Run s s
+  | next (valid : Part (token s).text) (rest : Run (advance s) t) : Run s t
+  | group (ends_ : partner? (token s).text = some (token u).text)
+      (inner : Run (advance s) u) (rest : Run (advance u) t) : Run s t
+
+theorem Run.span (h : Run s t) : Span s t := by
   induction h with
-  | nil => exact .nil
-  | cons comma item _ ih => exact .cons comma item.1 ih
+  | stop => exact .refl
+  | next _ _ ih => exact Span.advance.trans ih
+  | group _ _ _ a b => exact (Span.advance.trans a).trans (Span.advance.trans b)
 
-def keys (parameters : Array String) (xs : List (String × LocalMarks)) :=
-  (parameters.toList.zip xs).filterMap fun (param,_,roles) =>
-    if roles.isEmpty then none else some (param,roles)
+private theorem stopped (s : Cursor) (ok : valueEnd s.tokens bare outer first s.pos angle fuel = some j) :
+    Run s {s with pos := j} := by
+  induction fuel generalizing s j bare outer angle with
+  | zero => simp [valueEnd] at ok
+  | succ k ih =>
+    rw [valueEnd] at ok
+    dsimp only at ok
+    split at ok
+    · cases Option.some.inj ok; exact .stop
+    · rename_i good
+      split at ok
+      · rename_i close pair
+        cases inside : valueEnd s.tokens false false first (s.pos+1) 0 k with
+        | none => simp [inside] at ok
+        | some q =>
+          by_cases end_ : (atToken s.tokens q).text = close <;> simp [inside,end_,guard] at ok
+          let mid := {s with pos:=q}
+          have paired : partner? (token s).text = some (token mid).text := by
+            change partner? (atToken s.tokens s.pos).text = some (atToken s.tokens q).text
+            rwa [end_]
+          exact .group paired (ih (advance s) inside) (ih (advance mid) ok)
+          contradiction
+      · rename_i single
+        apply Run.next
+        · simp only [Bool.or_eq_true,not_or] at good
+          exact ⟨good.1,single⟩
+        · exact ih (advance s) ok
 
-def Issued (packed : Bool) (origin : Option RowOrigin) (params : Array String) (s : Cursor) (values : List String)
-    (out : LocalKeys) (t : Cursor) : Prop :=
-  match origin with
-  | none => out = []
-  | some row => ∃ xs, RowCells (Value packed row) packed false s xs t ∧ values = xs.map Prod.fst ∧ out = keys params xs
+theorem run (s : Cursor) (bare) : Run s {s with pos := endAt bare s} := by
+  unfold endAt
+  cases found : valueEnd s.tokens bare true s.pos s.pos 0 s.tokens.size with
+  | none => exact .stop
+  | some j => exact stopped s found
 
-theorem supplied_iff : Reads (Frame.DeclarationFamily.actuals params origin packed) s (vs,marks) t ↔
-    Actuals packed false s vs.toList t ∧ vs.size = params.size ∧ Issued packed origin params s vs.toList marks t := by
-  cases origin with
-  | none =>
-    simp [Frame.DeclarationFamily.actuals,actuals_iff,Issued,and_assoc,exists_and_left,eq_comm]
+def Capture (bare : Bool) (s t : Cursor) := endAt bare s ≠ s.pos ∧ {s with pos := endAt bare s} = t
+
+theorem capture_iff : Reads (Frame.DeclarationFamily.valueSpan bare) s () t ↔ Capture bare s t := by
+  by_cases h : endAt bare s = s.pos <;>
+    simp [Frame.DeclarationFamily.valueSpan,Capture,h,and_assoc,exists_and_left]
+
+theorem Capture.run (h : Capture b s t) : Run s t := by
+  rw [←h.2]
+  exact Declared.run _ _
+
+theorem Capture.progress (h : Capture b s t) : Span s t ∧ s.pos < t.pos := by
+  have a := h.run.span
+  have ne := h.1
+  have eq := congrArg Cursor.pos h.2
+  exact ⟨a, Nat.lt_of_le_of_ne a.forward (Ne.symm (eq ▸ ne))⟩
+
+def Spelling (capture paren bare : Bool) (s : Cursor) (text : String) (t : Cursor) :=
+  if capture then Capture bare s t ∧ text = "" else Argument paren s text t
+
+theorem spelling_iff : Reads (Frame.DeclarationFamily.spelling c p b) s text t ↔ Spelling c p b s text t := by
+  cases c
+  · exact argument_iff
+  · simp [Frame.DeclarationFamily.spelling,Spelling,eq_comm,and_assoc,exists_and_left]
+    intro _; exact ⟨fun ⟨_,v⟩ => capture_iff.mp v, fun h => ⟨(),capture_iff.mpr h⟩⟩
+
+def Selected (f : TemplateFormal) (p b : Bool) (s : Cursor) (x : Operand) (t : Cursor) :=
+  Spelling f.value p b s x.text t ∧ x = ⟨f.key,x.text,s,t,f.value⟩
+
+theorem selected_iff : Reads (operand f p b) s x t ↔ Selected f p b s x t := by
+  simp only [operand,Selected,reads_bind,reads_get,reads_pure,spelling_iff,and_assoc,exists_and_left,
+    exists_eq_left',exists_eq_left]
+  constructor
+  · rintro ⟨v,_,val,rfl,rfl⟩; exact ⟨val,rfl⟩
+  · rintro ⟨val,eq⟩; exact ⟨x.text,t,val,eq.symm,rfl⟩
+
+theorem Selected.progress (h : Selected f p b s x t) : Span s t ∧ s.pos < t.pos := by
+  have q := h.1
+  unfold Spelling at q
+  split at q
+  · exact q.1.progress
+  · exact q.progress
+
+inductive Chosen (paren : Bool) : Bool → List TemplateFormal → Cursor → List Operand → Cursor → Prop
+  | nil : Chosen paren sep [] s [] s
+  | cons (mark : Required sep "," s u) (item : Selected f paren (!paren && !rest.isEmpty) u x v)
+      (more : Chosen paren paren rest v xs t) : Chosen paren sep (f::rest) s (x::xs) t
+
+theorem Chosen.length (h : Chosen p sep params s xs t) : xs.length = params.length := by
+  induction h <;> simp_all
+
+theorem Chosen.keys (h : Chosen p sep params s xs t) : xs.map (·.key) = params.map (·.key) := by
+  induction h with
+  | nil => rfl
+  | cons _ item _ ih => simp [ih,congrArg Operand.key item.2]
+
+theorem Chosen.span (h : Chosen p sep params s xs t) : Span s t := by
+  induction h with
+  | nil => exact .refl
+  | cons a b _ ih => exact (a.span.trans b.progress.1).trans ih
+
+theorem chosen_iff : Reads (actuals p sep fs) s xs t ↔ Chosen p sep fs s xs t := by
+  induction fs generalizing sep s xs with
+  | nil =>
+    simp only [actuals,reads_pure]
     constructor
-    · rintro ⟨_,a,len,rfl,h⟩; exact ⟨a,len,h⟩
-    · rintro ⟨a,len,h⟩; exact ⟨_,a,len,rfl,h⟩
-  | some row =>
-    simp only [Frame.DeclarationFamily.actuals,reads_bind,reads_pure,Prod.mk.injEq,fields_iff value_iff,
-      and_assoc,exists_and_left,Issued]
+    · rintro ⟨rfl,rfl⟩; exact .nil
+    · intro h; cases h; exact ⟨rfl,rfl⟩
+  | cons f rest ih =>
+    rw [actuals,require_then]
+    simp only [reads_bind,selected_iff,reads_pure,and_assoc,exists_and_left]
     constructor
-    · rintro ⟨xs,u,hs,n,rfl,rfl,rfl⟩
-      exact ⟨by simpa using unmarked hs,by simpa,_,hs,by simp,rfl⟩
-    · rintro ⟨_,len,xs,hs,eq,marks⟩
-      exact ⟨xs.toArray,t,by simpa,by simp [←len,←Array.length_toList,eq],Array.toList_inj.mp (by simp [eq]),by simpa [keys] using marks.symm,rfl⟩
+    · rintro ⟨u,mark,x,v,read,ys,w,more,rfl,rfl⟩
+      exact .cons mark read (ih.mp more)
+    · intro h
+      cases h with
+      | cons mark read more => exact ⟨_,mark,_,_,read,_,t,ih.mpr more,rfl,rfl⟩
 
-end Marks
+end Declared
 
 end ViveProofs.Parser.Family

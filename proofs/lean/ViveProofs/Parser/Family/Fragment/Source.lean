@@ -18,12 +18,22 @@ open Grammar (Derives)
 open Grammar.Lexical (vocabulary)
 open Collection (Origin site)
 
+def Hop.issuing (x : Hop) : Vive.Surface.Frame.RowOrigin :=
+  match (initializers x.use x.caller)[x.index]? with
+  | some r => r.origin
+  | none => site x.use.family x.slot x.use.keys
+
 theorem Edge.origin (h : Edge path fs a x) :
-    x.child.origin.file = some x.use.family.file ∧ x.child.origin.number = x.use.family.firstLine+x.index := h.row.origin
+    x.child.origin.file = x.issuing.file ∧ x.child.origin.number = x.issuing.number := by
+  rcases h.row with found | ⟨empty,_,row⟩
+  · simp [Hop.issuing,found]
+  · rw [Hop.issuing,empty]; exact row.origin
 
 theorem Edge.fragment (h : Edge path fs a x) :
-    x.child.origin.fragment = (site x.use.family x.index x.use.keys).fragment :=
-  Assembly.Outcome.fragment h.row
+    x.child.origin.fragment = x.issuing.fragment := by
+  rcases h.row with found | ⟨empty,_,row⟩
+  · simp [Hop.issuing,found]
+  · rw [Hop.issuing,empty]; exact Assembly.Outcome.fragment row
 
 def Invoked (g : Grammar.Rules) (path : String) (fs : DeclarationFamilies) (a : Active) (x : Hop) :=
   let p := file path x.caller
@@ -38,7 +48,8 @@ theorem Edge.grammar (h : Edge path fs a x) (schema : Form.Schema g) : Invoked g
 def Authored (files : Files) (path text : String) (x : Hop) :=
   let d := x.use.family
   Scope.Resolved files path text x.use.name d ∧ d.statements ∧ ∃ src, (d.file,src) ∈ files.texts ∧
-    Origin d.file src x.use.name d ∧ ∃ live : x.index < d.body.size, Output.Located src d.body[x.index] (site d x.index x.use.keys) x.child
+    Origin d.file src x.use.name d ∧ ((initializers x.use x.caller)[x.index]? = some x.child ∨
+      ∃ live : x.slot < d.body.size, Output.Located src d.body[x.slot] (site d x.slot x.use.keys) x.child)
 
 theorem Edge.authored {files : Files} (loaded : files.availableFamilies = .ok inventory) (stored : (path,src) ∈ files.texts)
     (h : Pass.Document path src (files.importedFamilies inventory path) p lines es last codes) (edge : Edge path p.families a x) :
@@ -46,7 +57,10 @@ theorem Edge.authored {files : Files} (loaded : files.availableFamilies = .ok in
   obtain ⟨hit,kind⟩ := edge.use.resolved
   have chosen := (h.elected loaded).mp hit
   obtain ⟨source,retained,origin⟩ := chosen.authored stored
-  exact ⟨chosen,kind,source,retained,origin,edge.live,edge.row.located origin edge.live⟩
+  refine ⟨chosen,kind,source,retained,origin,?_⟩
+  rcases edge.row with hit | ⟨_,live,row⟩
+  · exact .inl hit
+  · exact .inr ⟨live,row.located origin live⟩
 
 theorem Authored.grammar (h : Authored files path src x) (schema : Form.Schema g) :
     let d := x.use.family

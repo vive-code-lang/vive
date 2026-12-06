@@ -89,7 +89,7 @@ def Strategy.family : Strategy → String
   | .indexed | .literals => "CodeLookup"
 
 def searchBody (family : DeclarationFamily) (args : List String) :=
-  let env := Std.HashMap.ofList (family.parameters.toList.zip args)
+  let env := Std.HashMap.ofList (family.names.toList.zip args)
   (Array.range family.body.size).map fun j => (family.row j env).text
 
 def standard (operation group : String) (labels : Array Key) : Except String (Array String) := do

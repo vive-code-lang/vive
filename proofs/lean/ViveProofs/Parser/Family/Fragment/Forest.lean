@@ -33,12 +33,12 @@ theorem leaves_append (xs ys : List Tree) : leaves (xs++ys) = leaves xs ++ leave
 
 def Ready (path : String) (fs : DeclarationFamilies) (r : ExpandedRow) (active : Active) (u : Use)
     (kids : List ExpandedRow) :=
-  Invokes r ∧ Call path fs r active u ∧ Output.Instance u (indentation r) kids
+  Invokes r ∧ Call path fs r active u ∧ SuppliedRows u r kids
 
 theorem Ready.unique (h : Ready path fs r a u xs) (k : Ready path fs r a v ys) : u = v ∧ xs = ys := by
   have eq := h.2.1.unique k.2.1
   subst v
-  exact ⟨rfl,h.2.2.unique k.2.2 (Output.Reader.unique Output.named_row)⟩
+  exact ⟨rfl,h.2.2.unique k.2.2⟩
 
 inductive Forest (path : String) (fs : DeclarationFamilies) : List Pending → List Tree → Prop
   | empty : Forest path fs [] []

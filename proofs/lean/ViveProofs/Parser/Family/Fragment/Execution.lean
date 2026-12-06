@@ -21,14 +21,14 @@ private theorem skip (copy : ¬Invokes r) :
 private theorem nest (ok : Ready path fs r a u kids) :
     drain path fs ((r,a)::tail) out = drain path fs (under (a.enter r u) kids ++ tail) out := by
   rw [drain,if_pos (invokes_iff.mpr ok.1),resolve_iff.mpr ok.2.1]
-  simp only [bind,Except.bind,prepend_iff.mpr ⟨kids,ok.2.2,rfl⟩]
+  simp only [bind,Except.bind,suppliedRows_iff.mpr ⟨kids,ok.2.2,rfl⟩]
 
 private theorem fault (h : Fault path fs r a msg) : drain path fs ((r,a)::tail) out = .error msg := by
   cases h with
   | request inv bad => rw [drain,if_pos (invokes_iff.mpr inv),refused_iff.mpr bad]; rfl
   | render inv picked bad =>
     rw [drain,if_pos (invokes_iff.mpr inv),resolve_iff.mpr picked]
-    simp only [bind,Except.bind,failed_iff.mpr bad]
+    simp only [bind,Except.bind,suppliedFailed_iff.mpr bad]
 
 theorem Forest.resume (h : Forest path fs ps ts) (tail : List Pending) (out : Array ExpandedRow) :
     drain path fs (ps++tail) out = drain path fs tail (out ++ (leaves ts).toArray) := by

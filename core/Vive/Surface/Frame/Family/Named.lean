@@ -10,8 +10,13 @@ import Vive.Source.AssemblyText
     constant per parameter. -/
 namespace Vive.Surface.Frame
 
+structure TemplateFormal where
+  key : String
+  value : Bool
+  deriving Inhabited
+
 structure DeclarationFamily where
-  parameters : Array String
+  parameters : Array TemplateFormal
   body : Array String
   file : String
   firstLine : Nat
@@ -20,6 +25,8 @@ structure DeclarationFamily where
   arithmetic : Source.ArithmeticMode
   literal : Source.AssemblyText.Literals body := ⟨_,rfl⟩
   locals? : Option (Array String) := none
+
+def DeclarationFamily.names (f : DeclarationFamily) := f.parameters.map (·.key)
 
 abbrev DeclarationFamilies := Std.HashMap String DeclarationFamily
 
@@ -36,21 +43,37 @@ def moreParameters : Parse Bool := do
   let next := (← peek).text
   return next != "local" && next != "<eof>"
 
-def plainParameters : Parse (Array String) := do
-  unless ← moreParameters do return #[]
-  let names ← Family.series (Family.parameter false) moreParameters
-  unless Vive.allDistinct (names.toList.map Family.unbraced) do
+def annotation (statements : Bool) : Parse Bool :=
+  if statements then accept ":" else pure false
+
+/-- Only statement fragments can receive a runtime value. -/
+def formal (statements : Bool) : Parse TemplateFormal := do
+  let key ← Family.parameter false
+  let value ← annotation statements
+  if value then expect "expr"
+  return ⟨key,value⟩
+
+def moreFormals (paren : Bool) : Parse Bool :=
+  if paren then accept "," else moreParameters
+
+def listFormals (statements paren : Bool) : Parse (Array TemplateFormal) := do
+  let fields ← Family.series (formal statements) (moreFormals paren)
+  if paren then expect ")"
+  unless Vive.allDistinct (fields.toList.map (fun x => Family.unbraced x.key)) do
     syntaxError (← peek) "duplicate family parameter"
-  return names
+  return fields
 
-def formals : Parse (Array String) := do
-  unless ← accept "(" do return ← plainParameters
-  if ← accept ")" then return #[]
-  Family.parameters true
+def formals (statements : Bool) : Parse (Array TemplateFormal) := do
+  if ← accept "(" then
+    if ← accept ")" then return #[]
+    listFormals statements true
+  else
+    unless ← moreParameters do return #[]
+    listFormals statements false
 
-def header (statements : Bool) : Parse (Token × Array String) := do
+def header (statements : Bool) : Parse (Token × Array TemplateFormal) := do
   expect (if statements then "fragment" else "family")
-  return (← identifier,← formals)
+  return (← identifier,← formals statements)
 
 def localName : Parse String := do
   expect "{"
@@ -58,20 +81,26 @@ def localName : Parse String := do
   expect "}"
   return key.text
 
-def definition (statements : Bool) : Parse (Token × Array String × Option (Array String)) := do
+def definition (statements : Bool) : Parse (Token × Array TemplateFormal × Option (Array String)) := do
   let (name,args) ← header statements
   if !statements then return (name,args,none)
   unless ← accept "local" do return (name,args,none)
   let keys ← Family.series localName (accept ",")
-  unless Vive.allDistinct (args.toList.map Family.unbraced ++ keys.toList) do
+  unless Vive.allDistinct (args.toList.map (fun x => Family.unbraced x.key) ++ keys.toList) do
     syntaxError name "duplicate fragment name"
   return (name,args,some keys)
+
+structure Capture where
+  formal : String
+  start : Nat
+  stop : Nat
 
 structure Use where
   name : String
   family : DeclarationFamily
   bindings : Substitution.Bindings
   keys : LocalKeys := []
+  values : Array Capture := #[]
 
 /-- Read a literal table as one template argument. The static loop
     consuming it checks the shape of the rows against its binders. -/
@@ -145,31 +174,98 @@ def marks (row : RowOrigin) (start stop : Cursor) (value : String) : LocalMarks 
     rest := rest.drop size
   return out
 
-def markedArgument (row : RowOrigin) (packed := true) : Parse (String × LocalMarks) := do
+def partner? : String → Option String
+  | "(" => some ")"
+  | "[" => some "]"
+  | "{" => some "}"
+  | _ => none
+
+def lastPart (t : String) := ["<eof>",";",")","]","}"].contains t
+
+def atToken (ts : Array Token) (i : Nat) := ts[i]?.getD ts.back!
+
+/-- Preserve caller syntax until the procedure's places, static names
+    and positional groups are in scope. A bare nonfinal input is one
+    attached group. Commas in a specialized call belong to the callee. -/
+def valueEnd (ts : Array Token) (bare outer : Bool) (start i angle : Nat) : Nat → Option Nat
+  | 0 => none
+  | fuel+1 =>
+    let t := atToken ts i
+    if lastPart t.text || (outer && i ≥ angle && (t.text == "," ||
+        (bare && i > start && t.column > ts[i-1]!.column + ts[i-1]!.text.length))) then some i
+    else match partner? t.text with
+      | some close => do
+        let j ← valueEnd ts false false start (i+1) 0 fuel
+        guard ((atToken ts j).text == close)
+        valueEnd ts bare outer start (j+1) angle fuel
+      | none =>
+        let end_ := if i ≥ angle && t.text == "<" then (Parser.angleEnd ts (i+1) 1).getD 0 else angle
+        valueEnd ts bare outer start (i+1) end_ fuel
+
+def endAt (bare : Bool) (s : Cursor) :=
+  (valueEnd s.tokens bare true s.pos s.pos 0 s.tokens.size).getD s.pos
+
+def valueSpan (bare : Bool) : Parse Unit := do
+  let s ← get
+  let i := endAt bare s
+  if i == s.pos then syntaxError (← peek) "expected a fragment input"
+  set {s with pos := i}
+
+structure Operand where
+  key : String
+  text : String
+  begin_ : Cursor
+  last : Cursor
+  captured : Bool
+
+def Operand.capture? (x : Operand) : Option Capture :=
+  if x.captured then
+    let ts := x.begin_.tokens
+    let last := ts[x.last.pos-1]!
+    some ⟨x.key,ts[x.begin_.pos]!.column-1,last.column-1+last.text.length⟩
+  else none
+
+def spelling (capture paren bare : Bool) : Parse String :=
+  if capture then do
+    valueSpan bare
+    return ""
+  else argument paren
+
+def operand (f : TemplateFormal) (paren bare : Bool) : Parse Operand := do
   let start ← get
-  let value ← argument packed
-  return (value,marks row start (← get) value)
+  let text ← spelling f.value paren bare
+  return ⟨f.key,text,start,← get,f.value⟩
 
-def actuals (parameters : Array String) (origin : Option RowOrigin) (paren := true) : Parse (Array String × LocalKeys) := do
-  let some row := origin | return (← Family.cells (argument paren) parameters.size #[] paren,[])
-  let pairs ← Family.cells (markedArgument row paren) parameters.size #[] paren
-  let keys := (parameters.toList.zip pairs.toList).filterMap fun (param,_,roles) =>
-    if roles.isEmpty then none else some (param,roles)
-  return (pairs.map Prod.fst,keys)
+def actuals (paren sep : Bool) : List TemplateFormal → Parse (List Operand)
+  | [] => pure []
+  | f::rest => do
+    if sep then expect ","
+    let value ← operand f paren (!paren && !rest.isEmpty)
+    return value :: (← actuals paren paren rest)
 
-def operands (parameters : Array String) (origin : Option RowOrigin) : Parse (Array String × LocalKeys) := do
+def operands (params : Array TemplateFormal) : Parse (List Operand) := do
   let paren ← accept "("
-  let operands ← actuals parameters origin paren
+  let args ← actuals paren false params.toList
   if paren then expect ")"
-  return operands
+  return args
+
+def forwarded (origin : Option RowOrigin) (values : List Operand) : LocalKeys :=
+  if let some row := origin then values.filterMap fun x =>
+    if x.captured then none else
+    let roles := marks row x.begin_ x.last x.text
+    if roles.isEmpty then none else some (x.key,roles)
+  else []
+
+def bound (name : String) (family : DeclarationFamily) (args : List Operand) (origin : Option RowOrigin) : Use :=
+  ⟨name,family,Std.HashMap.ofList (family.names.toList.zip (args.map (·.text))),
+    forwarded origin args, (args.filterMap Operand.capture?).toArray⟩
 
 def call (families : DeclarationFamilies) (statements : Bool) (origin : Option RowOrigin := none) : Parse Use := do
   expect (if statements then "expand" else "instantiate")
   let name ← identifier
   let some family := families[name.text]? | syntaxError name s!"unknown declaration family '{name.text}'"
   if family.statements != statements then syntaxError name "template used in the wrong context"
-  let (values,keys) ← operands family.parameters origin
-  return ⟨name.text,family,Std.HashMap.ofList (family.parameters.toList.zip values.toList),keys⟩
+  return bound name.text family (← operands family.parameters) origin
 
 def application (path line : String) (number : Nat) (families : DeclarationFamilies) (statements := false) :=
   readLine (call families statements) path line number
@@ -184,14 +280,16 @@ structure Active where
   root : Nat
   parents : List (String × Nat) := []
 
+def Use.privateKeys (u : Use) :=
+  let locals := (u.family.locals?.getD #[]).map fun label => "{" ++ label ++ "}"
+  locals ++ u.values.map (·.formal)
+
 def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
-  match u.family.locals? with
-  | none => u
-  | some locals =>
+  let names := u.privateKeys
+  if names.isEmpty then u else
     let address := (first :: active.root :: active.parents.map Prod.snd).map toString
     let stem := privateStem ++ String.intercalate "_" address ++ "_"
-    let (bindings,keys) := locals.toList.zipIdx.foldl (fun (bindings,keys) (label,i) =>
-      let key := "{" ++ label ++ "}"
+    let (bindings,keys) := names.toList.zipIdx.foldl (fun (bindings,keys) (key,i) =>
       let value := stem ++ toString i
       (bindings.insert key value, (key,[(0,value.length)]) :: keys)) (u.bindings,u.keys)
     {u with bindings,keys}

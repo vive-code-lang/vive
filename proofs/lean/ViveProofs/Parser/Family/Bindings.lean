@@ -45,18 +45,20 @@ theorem Header.bindings (h : Header scope s f t) (hit : row ∈ f.rows.toList) :
 
 namespace Declared
 
-theorem Arguments.bindings (h : Arguments params s env t source keys) (distinct : params.toList.Nodup) :
-    ∃ values, Supplied params source s values keys t ∧ Bindings params.toList values env := by
-  obtain ⟨xs,chosen,rfl⟩ := h
+theorem Arguments.bindings (h : Arguments source s out t) (known : out.family.names.toList.Nodup) :
+    ∃ xs, Supplied out.family.parameters s xs t ∧ Bindings out.family.names.toList (xs.map (·.text)) out.bindings := by
+  obtain ⟨xs,chosen,eq⟩ := h
   refine ⟨xs,chosen,?_⟩
-  obtain ⟨_,_,len,_⟩ := chosen
-  exact Family.bindings distinct len
+  have lookup := congrArg Frame.DeclarationFamily.Use.bindings eq
+  rw [lookup]
+  obtain ⟨_,cells,_⟩ := chosen
+  exact Family.bindings known (by simpa [Frame.DeclarationFamily.names] using cells.length)
 
 theorem Document.bindings (h : Document (Application source fs kind) path row lineNum out)
-    (known : out.family.parameters.toList.Nodup) :
-    ∃ ts values t, Scanned path row lineNum ts ∧
-      Supplied out.family.parameters source (afterName {path,tokens:=ts}) values out.keys t ∧ t.pos+1 = ts.size ∧
-      Bindings out.family.parameters.toList values out.bindings := by
+    (known : out.family.names.toList.Nodup) :
+    ∃ ts xs t, Scanned path row lineNum ts ∧
+      Supplied out.family.parameters (afterName {path,tokens:=ts}) xs t ∧ t.pos+1 = ts.size ∧
+      Bindings out.family.names.toList (xs.map (·.text)) out.bindings := by
   obtain ⟨ts,scan,t,form,last⟩ := h
   obtain ⟨xs,chosen,bound⟩ := form.2.2.2.2.bindings known
   exact ⟨ts,xs,t,scan,chosen,last,bound⟩

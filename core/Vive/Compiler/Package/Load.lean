@@ -12,6 +12,16 @@ open Surface.Package (Templates)
 private instance : ToJson (Source.AssemblyText.Literals body) := ⟨fun _ => .null⟩
 private instance : FromJson (Source.AssemblyText.Literals body) := ⟨fun _ => .ok ⟨_,rfl⟩⟩
 
+private instance : ToJson Surface.Frame.TemplateFormal where
+  toJson f := .str (if f.value then f.key ++ ":expr" else f.key)
+
+private instance : FromJson Surface.Frame.TemplateFormal where
+  fromJson? json := do
+    let key ← json.getStr?
+    let tag := ":expr"
+    if key.endsWith tag then return ⟨key.dropRight tag.length,true⟩
+    return ⟨key,false⟩
+
 deriving instance ToJson, FromJson for Surface.Frame.DeclarationFamily
 
 structure SourceRequest where

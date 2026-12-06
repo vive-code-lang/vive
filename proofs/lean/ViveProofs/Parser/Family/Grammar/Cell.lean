@@ -257,7 +257,7 @@ private theorem nameArgument (valid : Schema g) (p : Composed ts i j text) :
     apply Syntax.grant _ (valid.cells _ composedCode (by simp [values]))
     exact lhs.seq (colon.seq (next.seq ((composedPart valid member).elim Syntax.left (fun h => h.left.right))))
 
-private theorem argument (valid : Schema g) (src : Input s) (h : Argument true s v t) :
+private theorem syntactic (valid : Schema g) (src : Input s) (h : Argument true s v t) :
     Syntax g actual s t := by
   unfold Argument at h
   split at h
@@ -301,14 +301,65 @@ theorem filled (valid : Schema g) (input : Input s) (h : Cells false s xs t) (no
     cases mark
     exact (value valid input x).seq (later (value valid) Value.span (input.span x.span.1) rest rfl)
 
-theorem actuals (valid : Schema g) (input : Input s) (h : Actuals true false s xs t) :
+private theorem tokenPart (valid : Schema g) (word_ : Declared.Part (token s).text) : Syntax g inputPart s (advance s) := by
+  have h : Syntax g fragmentToken s (advance s) := by
+    apply Syntax.lexical
+    obtain ⟨last,first⟩ := word_
+    unfold Vive.Surface.Frame.DeclarationFamily.partner? at first
+    split at first <;> try contradiction
+    simp_all [Grammar.Lexical.vocabulary,Grammar.Lexical.fragmentWord,Vive.Surface.Frame.DeclarationFamily.lastPart]
+  exact h.grant (valid.forms _ _ (by simp [named]))
+
+private theorem enclosed (valid : Schema g)
+    (end_ : Vive.Surface.Frame.DeclarationFamily.partner? (token s).text = some (token u).text)
+    (inside : Syntax g (many inputPart) (advance s) u) : Syntax g inputPart s (advance u) := by
+  unfold Vive.Surface.Frame.DeclarationFamily.partner? at end_
+  split at end_ <;> try contradiction
+  all_goals
+    rename_i left
+    exact ((Syntax.literal left).seq (inside.seq (Syntax.literal (Option.some.inj end_).symm))).grant
+      (valid.forms _ _ (by simp [named,brackets]))
+
+private theorem trail (valid : Schema g) (h : Declared.Run s t) : Syntax g (many inputPart) s t := by
+  induction h with
+  | stop => exact .none
+  | next word_ _ ih => exact (tokenPart valid word_).more ih
+  | group pair _ _ a b => exact (enclosed valid pair a).more b
+
+private theorem captured (valid : Schema g) (h : Declared.Capture b s t) : Syntax g (ref "fragment-input") s t := by
+  have moved := h.progress.2
+  have items : Syntax g (adjacentItems inputPart) s t := by
+    cases h.run with
+    | stop => omega
+    | next one rest => exact (tokenPart valid one).seq (trail valid rest)
+    | group pair a b => exact (enclosed valid pair (trail valid a)).seq (trail valid b)
+  exact items.grant (valid.forms _ _ (by simp [named]))
+
+private theorem argument (valid : Schema g) (src : Input s)
+    (h : Declared.Selected f true bare s x t) : Syntax g actual s t := by
+  have read := h.1
+  unfold Declared.Spelling at read
+  split at read
+  · exact (captured valid read.1).grant (valid.forms _ _ (by simp [named]))
+  · exact syntactic valid src read
+
+private theorem extra (valid : Schema g) (src : Input s)
+    (xs : Declared.Chosen true flag params s vs t) (yes : flag = true) :
+    Syntax g (many (.seq (literal ",") actual)) s t := by
+  induction xs with
+  | nil => exact .none
+  | cons mark v _ ih =>
+    rw [yes] at mark
+    obtain ⟨sym,rfl⟩ := mark
+    exact ((Syntax.literal sym).seq (argument valid src.advance v)).more (ih (src.advance.span v.progress.1) rfl)
+
+theorem actuals (valid : Schema g) (input : Input s) (h : Declared.Chosen true false fs s xs t) :
     Syntax g (optional (sequence actual)) s t := by
   cases h with
   | nil => exact .absent
   | cons mark x rest =>
     cases mark
-    exact ((argument valid input x).seq
-      (later (argument valid) Argument.progress (input.span x.progress.1) rest rfl)).present
+    exact ((argument valid input x).seq (extra valid (input.span x.progress.1) rest rfl)).present
 
 private theorem operand (valid : Schema g) (src : Input s) (h : Argument false s v t) :
     Syntax g cell s t := by
@@ -320,17 +371,25 @@ private theorem operand (valid : Schema g) (src : Input s) (h : Argument false s
     exact (raw.grant (valid.cells "family-constant" (ref "family-symbol") (by simp [values]))).focus rfl rfl rfl rfl
   · exact value valid src h
 
-private theorem plainCells (valid : Schema g) (input : Input s) (h : Actuals false flag s xs t)
-    (no : flag = false) : Syntax g (many cell) s t := by
+private theorem scalar (valid : Schema g) (src : Input s)
+    (h : Declared.Selected f false bare s x t) : Syntax g simple s t := by
+  have read := h.1
+  unfold Declared.Spelling at read
+  split at read
+  · exact (captured valid read.1).grant (valid.forms _ _ (by simp [named]))
+  · exact (operand valid src read).grant (valid.forms _ _ (by simp [named]))
+
+private theorem plainCells (valid : Schema g) (input : Input s) (h : Declared.Chosen false flag fs s xs t)
+    (no : flag = false) : Syntax g (many simple) s t := by
   induction h with
   | nil => exact .none
   | cons mark x _ ih =>
     rw [no] at mark
     cases mark
-    exact (operand valid input x).more (ih (input.span x.progress.1) rfl)
+    exact (scalar valid input x).more (ih (input.span x.progress.1) rfl)
 
-theorem plain_actuals (valid : Schema g) (input : Input s) (h : Actuals false false s xs t) :
-    Syntax g (many cell) s t := plainCells valid input h rfl
+theorem plain_actuals (valid : Schema g) (input : Input s) (h : Declared.Chosen false false fs s xs t) :
+    Syntax g (many simple) s t := plainCells valid input h rfl
 
 end Form
 

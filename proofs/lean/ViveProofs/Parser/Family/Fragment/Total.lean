@@ -41,10 +41,10 @@ theorem single (path : String) (fs : DeclarationFamilies) (r : ExpandedRow) (act
     | error msg => exact .inr ⟨msg,.first (.request paid (refused_iff.mp pick))⟩
     | ok u =>
       have c := resolve_iff.mp pick
-      cases built : prepend u (indentation r) (active.enter r u) u.family.body.size [] with
-      | error msg => exact .inr ⟨msg,.first (.render paid c (failed_iff.mp built))⟩
+      cases built : inserted u r (active.enter r u) [] with
+      | error msg => exact .inr ⟨msg,.first (.render paid c (suppliedFailed_iff.mp built))⟩
       | ok ps =>
-        obtain ⟨rows,typed,_⟩ := prepend_iff.mp built
+        obtain ⟨rows,typed,_⟩ := suppliedRows_iff.mp built
         have ok : Ready path fs r active u rows := ⟨paid,c,typed⟩
         have smaller := c.smaller
         have all : ∀ x ∈ under (active.enter r u) rows, Single path fs x := by

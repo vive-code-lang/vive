@@ -32,45 +32,71 @@ theorem more_iff : Reads Frame.DeclarationFamily.moreParameters s flag t ↔ Mor
   · rintro ⟨_,⟨rfl,e⟩,eq⟩; exact ⟨eq,e⟩
   · rintro ⟨eq,e⟩; exact ⟨_,⟨rfl,e⟩,eq⟩
 
-def PlainFormals (s : Cursor) (names : Array String) (t : Cursor) :=
-  if more s then
-    Series (Binder false) More s names.toList t ∧ (names.toList.map Frame.Family.unbraced).Nodup
-  else names = #[] ∧ s = t
+def Formal (kind : Bool) (s : Cursor) (f : Frame.TemplateFormal) (t : Cursor) :=
+  ∃ u v, Binder false s f.key u ∧ Probe kind ":" u f.value v ∧ Required f.value "expr" v t
 
-private theorem plainDistinct (names : Array String) :
-    Reads (do
-      unless Vive.allDistinct (names.toList.map Frame.Family.unbraced) do syntaxError (← peek) "duplicate family parameter"
-      return names) s xs t ↔ (names.toList.map Frame.Family.unbraced).Nodup ∧ names = xs ∧ s = t := by
-  by_cases ok : Vive.allDistinct (names.toList.map Frame.Family.unbraced) <;> simp [←CoreSyntax.allDistinct_iff,ok]
+private theorem annotation_iff : Reads (Frame.DeclarationFamily.annotation kind) s b t ↔ Probe kind ":" s b t :=
+  probe_iff
 
-theorem plain_iff : Reads Frame.DeclarationFamily.plainParameters s ns t ↔ PlainFormals s ns t := by
-  unfold Frame.DeclarationFamily.plainParameters
+theorem formal_iff : Reads (Frame.DeclarationFamily.formal kind) s f t ↔ Formal kind s f t := by
+  cases f
+  unfold Frame.DeclarationFamily.formal Formal
   rw [reads_bind]
-  simp only [more_iff,More,and_assoc,exists_and_left,exists_eq_left,exists_eq_left']
-  cases h : more s <;> simp only [PlainFormals,h,Bool.false_eq_true,↓reduceIte,reads_pure]
-  · exact and_congr eq_comm Iff.rfl
-  · rw [reads_bind]
-    simp only [reads_pure,and_assoc,exists_eq_left,exists_eq_left',true_and,exists_const]
-    rw [reads_bind]
-    simp only [series_as binder_iff more_iff,plainDistinct]
-    constructor
-    · rintro ⟨_,_,items,ok,rfl,rfl⟩
-      exact ⟨items,ok⟩
-    · rintro ⟨items,ok⟩
-      exact ⟨ns,t,items,ok,rfl,rfl⟩
+  simp only [binder_iff,reads_bind,annotation_iff,require_then,reads_pure,Frame.TemplateFormal.mk.injEq]
+  constructor
+  · rintro ⟨_,u,h,_,v,p,w,q,⟨rfl,rfl⟩,rfl⟩; exact ⟨u,v,h,p,q⟩
+  · rintro ⟨u,v,h,p,q⟩; exact ⟨_,u,h,_,v,p,t,q,⟨rfl,rfl⟩,rfl⟩
 
-def Formals (s : Cursor) (names : Array String) (t : Cursor) :=
-  if (token s).text = ")" then names = #[] ∧ advance s = t else Parameters true s names.toList t
+theorem Formal.span (h : Formal k s f t) : Span s t ∧ s.pos < t.pos := by
+  obtain ⟨_,_,key,mark,tag⟩ := h
+  have rest := mark.span.trans tag.span
+  exact ⟨key.span.1.trans rest, Nat.lt_of_lt_of_le key.span.2 rest.forward⟩
 
-def FormalList (s : Cursor) (names : Array String) (t : Cursor) :=
-  if (token s).text = "(" then Formals (advance s) names t else PlainFormals s names t
+def Continue (paren : Bool) := if paren then Probe true "," else More
 
-theorem formals_iff : Reads Frame.DeclarationFamily.formals s ns t ↔ FormalList s ns t := by
-  by_cases left : (token s).text = "(" <;> by_cases right : (token (advance s)).text = ")" <;>
-    simp [Frame.DeclarationFamily.formals,FormalList,Formals,left,right,parameters_iff,plain_iff] <;> exact and_comm
+theorem continue_iff : Reads (Frame.DeclarationFamily.moreFormals paren) s flag t ↔ Continue paren s flag t := by
+  cases paren
+  · exact more_iff
+  · exact probe_iff (enabled:=true)
 
-def Signature (statements : Bool) (s : Cursor) (pair : Token × Array String) (t : Cursor) :=
-  Prefix (tag statements) s ∧ name s = pair.1 ∧ FormalList (afterName s) pair.2 t
+theorem Continue.span (h : Continue paren s b t) : Span s t := by
+  cases paren
+  · rw [←h.2]; exact .refl
+  · exact Probe.span h
+
+def Members (kind paren : Bool) (s : Cursor) (ns : Array Frame.TemplateFormal) (t : Cursor) :=
+  (ns.toList.map (fun x => Frame.Family.unbraced x.key)).Nodup ∧ ∃ u,
+    Series (Formal kind) (Continue paren) s ns.toList u ∧ Required paren ")" u t
+
+private theorem unique (ns : Array Frame.TemplateFormal) :
+    Reads (do
+      unless Vive.allDistinct (ns.toList.map (fun x => Frame.Family.unbraced x.key)) do syntaxError (← peek) "duplicate family parameter"
+      return ns) s xs t ↔ (ns.toList.map (fun x => Frame.Family.unbraced x.key)).Nodup ∧ ns = xs ∧ s = t := by
+  by_cases ok : Vive.allDistinct (ns.toList.map (fun x => Frame.Family.unbraced x.key)) <;> simp [←CoreSyntax.allDistinct_iff,ok]
+
+theorem members_iff : Reads (Frame.DeclarationFamily.listFormals k p) s ns t ↔ Members k p s ns t := by
+  unfold Frame.DeclarationFamily.listFormals Members
+  rw [reads_bind]
+  simp only [series_as formal_iff continue_iff,require_then,unique]
+  constructor
+  · rintro ⟨xs,u,items,_,close,nd,rfl,rfl⟩; exact ⟨nd,u,items,close⟩
+  · rintro ⟨nd,u,items,close⟩; exact ⟨ns,u,items,t,close,nd,rfl,rfl⟩
+
+def FormalList (k : Bool) (s : Cursor) (ns : Array Frame.TemplateFormal) (t : Cursor) :=
+  if (token s).text = "(" then
+    if (token (advance s)).text = ")" then ns = #[] ∧ advance (advance s) = t
+    else Members k true (advance s) ns t
+  else if more s then Members k false s ns t else ns = #[] ∧ s = t
+
+theorem formals_iff : Reads (Frame.DeclarationFamily.formals k) s ns t ↔ FormalList k s ns t := by
+  by_cases left : (token s).text = "("
+  · by_cases right : (token (advance s)).text = ")" <;>
+      simp [Frame.DeclarationFamily.formals,FormalList,left,right,members_iff] <;> exact and_comm
+  · simp [Frame.DeclarationFamily.formals,FormalList,left,more_iff,More,members_iff,and_assoc,exists_and_left]
+    cases more s <;> simp [members_iff]
+
+def Signature (statements : Bool) (s : Cursor) (pair : Token × Array Frame.TemplateFormal) (t : Cursor) :=
+  Prefix (tag statements) s ∧ name s = pair.1 ∧ FormalList statements (afterName s) pair.2 t
 
 theorem signature_iff : Reads (header statements) s pair t ↔ Signature statements s pair t := by
   cases pair
@@ -82,40 +108,31 @@ theorem signature_iff : Reads (header statements) s pair t ↔ Signature stateme
   · rintro ⟨id,_,_,⟨⟨rfl,rfl⟩,nm⟩,xs⟩; exact ⟨nm,id,xs⟩
   · rintro ⟨nm,id,xs⟩; exact ⟨id,_,_,⟨⟨rfl,rfl⟩,nm⟩,xs⟩
 
-theorem Formals.distinct (h : Formals s ns t) : ns.toList.Nodup := by
-  unfold Formals at h
-  split at h
-  · simp [h.1]
-  · exact h.distinct
+theorem Members.distinct (h : Members k p s ns t) : (ns.map (·.key)).toList.Nodup := by
+  have nd := h.1
+  simp only [Array.toList_map,List.Nodup,List.pairwise_map] at nd ⊢
+  exact nd.imp (by intro a b ne eq; exact ne (congrArg _ eq))
 
-theorem FormalList.distinct (h : FormalList s ns t) : ns.toList.Nodup := by
+theorem FormalList.distinct (h : FormalList k s ns t) : (ns.map (·.key)).toList.Nodup := by
   unfold FormalList at h
-  split at h
-  · exact h.distinct
-  unfold PlainFormals at h
-  split at h
-  · have unique := h.2
-    unfold List.Nodup at unique ⊢
-    rw [List.pairwise_map] at unique
-    exact unique.imp (by intro a b ne eq; exact ne (congrArg _ eq))
-  · simp [h.1]
+  split at h <;> split at h <;> first | exact Members.distinct h | simp [h.1]
 
-theorem FormalList.span (h : FormalList s ns t) : Span s t := by
+theorem Members.span (h : Members k p s ns t) : Span s t := by
+  obtain ⟨_,u,names,last⟩ := h
+  exact (names.span Formal.span Continue.span).1.trans last.span
+
+theorem FormalList.span (h : FormalList k s ns t) : Span s t := by
   unfold FormalList at h
-  split at h
-  · unfold Formals at h
-    split at h
-    · rw [←h.2]; exact Span.advance.trans .advance
-    · exact Span.advance.trans h.span.1
-  unfold PlainFormals at h
-  split at h
-  · exact (h.1.span Binder.span (fun h => by rw [←h.2]; exact .refl)).1
+  split at h <;> split at h
+  · rw [←h.2]; exact Span.advance.trans .advance
+  · exact Span.advance.trans h.span
+  · exact h.span
   · rw [←h.2]; exact .refl
 
 theorem Signature.span (h : Signature statements s pair t) : Span s t :=
   afterName_span.trans h.2.2.span
 
-theorem Signature.distinct (h : Signature statements s pair t) : pair.2.toList.Nodup := h.2.2.distinct
+theorem Signature.distinct (h : Signature statements s pair t) : (pair.2.map (·.key)).toList.Nodup := h.2.2.distinct
 
 def start (s : Cursor) := advance (advance (advance s))
 
@@ -135,13 +152,13 @@ theorem local_iff : Reads Frame.DeclarationFamily.localName s key t ↔ LocalNam
 
 abbrev LocalNames := Series LocalName (Probe true ",")
 
-def Suffix (stmts : Bool) (args : Array String) (s : Cursor) (locals : Option (Array String)) (t : Cursor) :=
+def Suffix (stmts : Bool) (args : Array Frame.TemplateFormal) (s : Cursor) (locals : Option (Array String)) (t : Cursor) :=
   if stmts && (token s).text == "local" then
     ∃ keys, locals = some keys ∧ LocalNames (advance s) keys.toList t ∧
-     (args.toList.map Frame.Family.unbraced ++ keys.toList).Nodup
+     (args.toList.map (fun x => Frame.Family.unbraced x.key) ++ keys.toList).Nodup
   else locals = none ∧ s = t
 
-def Definition (stmts : Bool) (s : Cursor) (out : Token × Array String × Option (Array String)) (t : Cursor) :=
+def Definition (stmts : Bool) (s : Cursor) (out : Token × Array Frame.TemplateFormal × Option (Array String)) (t : Cursor) :=
   ∃ u, Signature stmts s (out.1,out.2.1) u ∧ Suffix stmts out.2.1 u out.2.2 t
 
 theorem definition_iff : Reads (Frame.DeclarationFamily.definition stmts) s out t ↔ Definition stmts s out t := by

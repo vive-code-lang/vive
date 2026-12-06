@@ -22,7 +22,13 @@ def selection := literal "[" ⋅ indexKey ⋅ literal "]" ⋅ many (literal "." 
 def adjacentItems (item : Rule) := item ⋅ many item
 def sequence (item : Rule) := item ⋅ many (literal "," ⋅ item)
 def paren (items : Rule) := literal "(" ⋅ items ⋅ literal ")"
-def head := ident ⋅ paren (optional (ref "family-names"))
+abbrev formal := ref "template-parameter"
+abbrev simple := ref "template-scalar"
+abbrev fragmentToken := Rule.token "FRAGMENT-TOKEN"
+abbrev inputPart := ref "fragment-part"
+def brackets (l r : String) := literal l ⋅ many inputPart ⋅ literal r
+def annotation := literal ":" ⋅ literal "expr"
+def head := ident ⋅ paren (optional (ref "template-names"))
 abbrev item := ref "static-family-row"
 abbrev actual := ref "template-argument"
 def pack := literal "[" ⋅ optional (sequence item) ⋅ literal "]"
@@ -61,8 +67,12 @@ def named : Rules := [
   ("family-parameters", indexedParameters),
   ("static-family-row", adjacentItems cell), ("static-family-row", paren (sequence cell)),
   ("template-argument", cell), ("template-argument", pack),
-  ("template-head", head), ("template-head", ident ⋅ many parameter),
-  ("template-arguments", arguments), ("template-arguments", many cell),
+  ("template-parameter", parameter ⋅ optional annotation), ("template-names", sequence formal),
+  ("template-head", head), ("template-head", ident ⋅ many formal),
+  ("fragment-part", fragmentToken), ("fragment-part", brackets "(" ")"), ("fragment-part", brackets "[" "]"),
+  ("fragment-part", brackets "{" "}"), ("fragment-input", adjacentItems inputPart), ("template-argument", ref "fragment-input"),
+  ("template-scalar", cell), ("template-scalar", ref "fragment-input"),
+  ("template-arguments", arguments), ("template-arguments", many simple),
   (definitionName true, definition true), (definitionName false, definition false),
   (useName true, use true), (useName false, use false)]
 

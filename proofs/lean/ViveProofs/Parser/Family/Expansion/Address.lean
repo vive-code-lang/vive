@@ -110,7 +110,7 @@ theorem Reached.last (h : Reached file src deps i a r codes) :
 /-- Moving a fragment body to its caller's indentation keeps the final
     template's local names and all marks forwarded by its arguments. -/
 theorem Reached.fragment (h : Reached file src deps i a r codes) (last : a.hops.getLast? = some x) :
-    r.origin.fragment = (Collection.site x.use.family x.index x.use.keys).fragment := by
+    r.origin.fragment = x.issuing.fragment := by
   obtain ⟨_,_,_,_,_,_,chain⟩ := h.start
   obtain ⟨pre,eq⟩ := List.getLast?_eq_some_iff.mp last
   have scope := (chain.item eq).fragment

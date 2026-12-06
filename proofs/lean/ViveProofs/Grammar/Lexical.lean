@@ -31,6 +31,8 @@ def keywords : List String :=
 theorem reserved_eq (text : String) : Vive.Surface.reserved text = keywords.contains text :=
   Std.HashSet.contains_ofList (l := keywords)
 
+def fragmentWord (s : String) := !["<eof>",";","(",")","[","]","{","}"].contains s
+
 /-- Interpret terminals and lexical classes on the located tokens produced
     by Surface. Each name and literal class has its own spelling rule. -/
 def vocabulary : Vocabulary Token where
@@ -44,6 +46,7 @@ def vocabulary : Vocabulary Token where
     | "CORE-NAME" => physicalName t.text
     | "C-BASE" => Vive.Core.Foreign.isCBase t.text
     | "GROUP-NAME" => Vive.Source.RecordMembers.bare t.text true
+    | "FRAGMENT-TOKEN" => fragmentWord t.text
     | "GROUP-TAIL" => Vive.Source.RecordMembers.bare t.text false
     | _ => false
 

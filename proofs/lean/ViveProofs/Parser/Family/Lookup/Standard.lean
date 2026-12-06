@@ -18,7 +18,7 @@ def render (family : DeclarationFamily) (env : Env) (i : Nat) :=
   String.mk ((plan family.body[i]! family.indent env "").flatMap Segment.output)
 
 def renderAll (family : DeclarationFamily) (args : List String) :=
-  let env := Std.HashMap.ofList (family.parameters.toList.zip args)
+  let env := Std.HashMap.ofList (family.names.toList.zip args)
   (List.range family.body.size).map (render family env)
 
 def Library (labels : Array Key) (family : DeclarationFamily) :=

@@ -75,6 +75,31 @@ theorem failed_iff : prepend u pad active n stack = .error msg ↔ Failed u pad 
         rw [named.mpr pass]
         exact ih.mpr ⟨j,by omega,hit,fun k h lt => later k h (by omega)⟩
 
+def SuppliedRows (u : Use) (site : ExpandedRow) (kids : List ExpandedRow) :=
+  ∃ rows, Output.Instance u (indentation site) rows ∧ kids = initializers u site ++ rows
+
+theorem suppliedRows_iff : inserted u site active stack = .ok pending ↔
+    ∃ kids, SuppliedRows u site kids ∧ pending = under active kids ++ stack := by
+  unfold inserted
+  constructor
+  · intro ok
+    obtain ⟨_,read,eq⟩ := bind_ok ok
+    obtain ⟨rows,vals,rfl⟩ := prepend_iff.mp read
+    exact ⟨_,⟨rows,vals,rfl⟩,by simpa [under] using (Except.ok.inj eq).symm⟩
+  · rintro ⟨_,⟨rows,vals,rfl⟩,rfl⟩
+    rw [prepend_iff.mpr ⟨rows,vals,rfl⟩]
+    simp [under,bind,Except.bind,pure,Except.pure]
+
+theorem suppliedFailed_iff : inserted u site active stack = .error msg ↔ Failed u (indentation site) u.family.body.size msg := by
+  rw [←failed_iff (stack:=stack) (active:=active)]
+  unfold inserted
+  cases prepend u (indentation site) active u.family.body.size stack <;> simp [bind,Except.bind,pure,Except.pure]
+
+theorem SuppliedRows.unique (a : SuppliedRows u site xs) (b : SuppliedRows u site ys) : xs = ys := by
+  obtain ⟨_,h,rfl⟩ := a
+  obtain ⟨_,k,rfl⟩ := b
+  rw [h.unique k (Output.Reader.unique Output.named_row)]
+
 end Fragment
 
 end ViveProofs.Parser.Family

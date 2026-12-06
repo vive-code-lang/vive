@@ -20,10 +20,12 @@ theorem invokes_iff : invokes r ↔ Invokes r := Directive.invokes_row _
 
 @[simp] theorem scoped_name (u : Use) : (u.scoped n active).name = u.name := by
   unfold Use.scoped
+  dsimp only
   split <;> rfl
 
 @[simp] theorem scoped_family (u : Use) : (u.scoped n active).family = u.family := by
   unfold Use.scoped
+  dsimp only
   split <;> rfl
 
 def Application (path : String) (fs : DeclarationFamilies) (r : ExpandedRow) (active : Active) (u : Use) :=

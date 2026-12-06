@@ -41,7 +41,7 @@ private theorem descend (h : Ready path fs r a u kids) (ok : ignore i = false) :
       collect path fs tail ignore notes (i+1) next (close r u (hole u) before children)) := by
   rw [collect,ok,invokes_iff.mpr h.1]
   simp only [Bool.not_false,Bool.true_and,↓reduceIte,resolve_iff.mpr h.2.1,bind,Except.bind,
-    prepend_iff.mpr ⟨kids,h.2.2,rfl⟩,List.append_nil]
+    suppliedRows_iff.mpr ⟨kids,h.2.2,rfl⟩,List.append_nil]
 
 private theorem Forest.blocks (h : Forest path fs ps ts) (tail : List Pending) (i : Nat) (b : Batch) (out : Blocks) :
     collect path fs (ps++tail) (fun _ => false) #[] i b out =
@@ -100,7 +100,7 @@ private theorem Fault.blocks (h : Fault path fs r a msg) (ok : ignore i = false)
     simp only [Bool.not_false,Bool.true_and,↓reduceIte,refused_iff.mpr bad,bind,Except.bind]
   | render inv picked bad =>
     rw [collect,ok,invokes_iff.mpr inv]
-    simp only [Bool.not_false,Bool.true_and,↓reduceIte,resolve_iff.mpr picked,bind,Except.bind,failed_iff.mpr bad]
+    simp only [Bool.not_false,Bool.true_and,↓reduceIte,resolve_iff.mpr picked,bind,Except.bind,suppliedFailed_iff.mpr bad]
 
 private theorem Rejected.blocks (h : Rejected path fs ps msg) :
     collect path fs ps (fun _ => false) #[] i b out = .error msg := by

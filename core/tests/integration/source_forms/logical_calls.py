@@ -125,6 +125,69 @@ fn caller(edit dst:mutbytes, enabled pos) -> value count status
     assert list(data) == [1, 1, 1]
 
 
+def check_fragment_inputs(work):
+    source = """places: word
+fragment Pair(score, saved:expr, left:expr, right:expr)
+  ..body
+  score = saved * 100 + left * 10 + right + left
+private fn step edit n -> value
+  n += 1
+  guard n != 3
+  return n
+
+fn caller val n -> state result good
+  on fail goto failed
+  expand Pair(sum, n, step(edit n)?, step(edit n)?)
+    n += 1
+  return n, sum, 1
+  failed:
+  return n, 0, 0
+"""
+    fn = export(work, source, [WORD])
+    assert observe(fn, 3) == (6, 349, 1)
+    assert observe(fn, 1) == (3, 0, 0)
+    assert observe(fn, 2) == (3, 0, 0)
+    check_framed(work)
+
+
+def check_fragment_owners(work):
+    source = """places: word
+private fn parcel(x) -> item:owner
+  owner.from item x ?
+fragment Consume(item:expr, dst)
+  using item
+  dst = item[0]
+fragment Forward(dst, block:expr)
+  expand Consume(move block, dst)
+fn caller(x) -> left right good
+  pkg := parcel(x)?
+  expand Forward(a, move pkg)
+  expand Consume parcel(x + 1)? b
+  return a, b, 1
+"""
+    fn = export(work, source, [WORD])
+    assert observe(fn, 70) == (70, 71, 1)
+    check_framed(work)
+
+    escaped = """places: word
+struct Box value:word
+fragment Lend(item:expr)
+  return &item
+private fn box(value) -> b:Box = .(value)
+fn caller(source:&Box) -> ref:&Box@source
+  expand Lend(box(source.value)?)
+"""
+    for text, diagnostic in [
+        (source.replace("move pkg", "pkg"), "does not permit copying"),
+        (source.replace("  expand Consume parcel", "  drop pkg\n  expand Consume parcel"), "not definitely live"),
+        (escaped, "must derive from 'source'"),
+    ]:
+        file = work / "caller.vive"
+        file.write_text(text)
+        bad = subprocess.run([CORE / ".lake/build/bin/vive", "check", file], capture_output=True, text=True)
+        assert bad.returncode == 1 and diagnostic in bad.stderr
+
+
 def check_fragment_bodies(work):
     (work / "mutate.vive").write_text("""fragment Update(xs, index, item) local {key}
   {key} := index
@@ -1932,6 +1995,7 @@ fn caller(x) -> value a b
 def main():
     # A loaded library may outlive its test. Give each caller.so a distinct path.
     for check in (
+        check_fragment_inputs, check_fragment_owners,
         check_result_selection, check_selected_window, check_inline_statement, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_tuple_binding, check_trailing_dimensions, check_opened_members,
         check_anonymous_results, check_result_lifetimes, check_tested_operands, check_positional_groups,

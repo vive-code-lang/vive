@@ -76,18 +76,34 @@ theorem parameters_end (tuple) (joined selection := false) : Ends (Frame.Family.
   unfold Frame.Family.parameters
   resolve Total.After.expect
 
-theorem plainParameters_end : Ends Frame.DeclarationFamily.plainParameters := by
+theorem formals_end (kind) : Ends (Frame.DeclarationFamily.formals kind) := by
   intro base term
   have mark : Ends Frame.DeclarationFamily.moreParameters := by
     intro base _; unfold Frame.DeclarationFamily.moreParameters; resolve Total.After.expect
+  have formal : Ends (Frame.DeclarationFamily.formal kind) := by
+    intro base h
+    have key := name false h
+    unfold Frame.DeclarationFamily.formal Frame.DeclarationFamily.annotation
+    resolve key
   have look := mark term
-  have all := binderSeries false mark (by
-    intro u t h
-    obtain ⟨live,rfl⟩ := Declared.more_iff.mp h
-    simp [Declared.more] at live
-    exact ⟨.refl,live.2⟩) term
-  unfold Frame.DeclarationFamily.plainParameters
-  resolve Total.After.expect
+  have fields (paren) : After base (Frame.DeclarationFamily.listFormals kind paren) := by
+    have rest : Ends (Frame.Family.series (Frame.DeclarationFamily.formal kind) (Frame.DeclarationFamily.moreFormals paren)) := by
+      cases paren
+      · apply series_progress formal mark
+        intro s x u t marker one sep
+        obtain ⟨span,lt⟩ := (Declared.formal_iff.mp one).span
+        obtain ⟨live,rfl⟩ := Declared.more_iff.mp sep
+        simp [Declared.more] at live
+        have available := (marker.next span).smaller live.2 (Span.refl (s:=advance u))
+        unfold remaining at available ⊢
+        rw [span.tokens] at available ⊢
+        omega
+      · exact comma_end formal
+    have items := rest term
+    unfold Frame.DeclarationFamily.listFormals
+    resolve items
+  unfold Frame.DeclarationFamily.formals
+  resolve fields
 
 private theorem qualified (symbol : String) : Ends (Frame.Family.qualified symbol) := by
   intro base term

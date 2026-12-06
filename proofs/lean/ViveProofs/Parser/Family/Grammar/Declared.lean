@@ -59,9 +59,9 @@ theorem defined (valid : Schema g) (src : Input s) (h : Declared.Definition kind
   · rw [←suffix.2]
     exact signature valid src.plain first
 
-private theorem operands (valid : Schema g) (raw : Input s) (h : Declared.Supplied params origin s xs keys t) :
+private theorem operands (valid : Schema g) (raw : Input s) (h : Declared.Supplied params s xs t) :
     Syntax g (ref "template-arguments") s t := by
-  obtain ⟨v,cells,_,_,end_⟩ := h
+  obtain ⟨v,cells,end_⟩ := h
   by_cases left : (token s).text = "(" <;> simp [Declared.opening,Declared.paren,left,Required] at cells end_
   · obtain ⟨close,rfl⟩ := end_
     have args : Syntax g arguments s (advance v) :=

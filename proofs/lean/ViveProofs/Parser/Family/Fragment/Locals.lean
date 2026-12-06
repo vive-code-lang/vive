@@ -16,8 +16,7 @@ def localValue (first : Nat) (active : Active) (i : Nat) :=
   privateStem ++ String.intercalate "_" ((first :: active.root :: active.parents.map Prod.snd).map toString) ++ "_" ++ toString i
 
 def LocalBinding (u : Use) (first : Nat) (active : Active) (key value : String) :=
-  ∃ labels name i, u.family.locals? = some labels ∧ (name,i) ∈ labels.toList.zipIdx ∧
-    key = "{" ++ name ++ "}" ∧ value = localValue first active i
+  ∃ i, (key,i) ∈ u.privateKeys.toList.zipIdx ∧ value = localValue first active i
 
 /-- An added binding comes from a declared local and marks exactly its full spelling. -/
 theorem scoped_binding {u : Use} (bound : (u.scoped first active).bindings[key]? = some v) :
@@ -27,10 +26,10 @@ theorem scoped_binding {u : Use} (bound : (u.scoped first active).bindings[key]?
   have original : issued (u.bindings,u.keys) := .inl
   revert bound
   unfold Use.scoped
+  dsimp only
   split
   · exact original
-  · rename_i labels matches_
-    refine List.foldlRecOn (motive := issued) _ _ original ?_
+  · refine List.foldlRecOn (motive := issued) _ _ original ?_
     rintro ⟨env,keys⟩ earlier ⟨label,i⟩ hit eq
     dsimp only at eq
     rw [Std.HashMap.getElem?_insert] at eq
@@ -38,7 +37,7 @@ theorem scoped_binding {u : Use} (bound : (u.scoped first active).bindings[key]?
     · rename_i same
       cases beq_iff_eq.mp same
       cases Option.some.inj eq
-      exact .inr ⟨⟨labels,label,i,matches_,hit,rfl,rfl⟩,.head _⟩
+      exact .inr ⟨⟨i,hit,rfl⟩,.head _⟩
     · rcases earlier eq with kept | ⟨binding,mark⟩
       · exact .inl kept
       · exact .inr ⟨binding,.tail _ mark⟩
