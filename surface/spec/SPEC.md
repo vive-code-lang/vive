@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.432 / contract 445.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `75009769ca6690c22520ca95269948795d994a2c`.
+> **Paired edition 0.1-draft.433 / contract 446.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `742244b11a776121987708f8abe43e41d665a83a`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -397,6 +397,13 @@ An advancing field write also captures the cursor before it evaluates the value.
 Assignment to a fresh name introduces a procedure-local place. A word expression gives it type `word`. A call result gives it the type from the resolved signature. An explicit `let` introduces a lexical binding.
 
 A tuple assignment evaluates its right-hand sides before publishing its destinations. Chained word assignment, such as `left = right = step(x)?`, evaluates its expression once. On success it assigns the same word to each place from right to left. On refusal it performs no chained writes. Edits the callee made to explicit arguments remain visible. A bound fallible call such as `first, second = pair(x)?` publishes a declared error output into the corresponding caller destination before propagating refusal. `return` and `fail` select the physical continuation. On a value return the named outputs receive the supplied values. A fallible assignment may use `or return value` to recover locally.
+
+In a logical procedure, `a, b := p(x)?` binds both results in the
+current lexical scope. In `a, b := u16(x), u32(y)`, the expressions
+supply the types. They evaluate from left to right with the enclosing
+names still in scope. Each result gets a fresh place, subject to the
+usual rules for moves, loans and cleanup. Duplicate names in the
+same block are an error. [Example](../SYNTAX.md#read-both-exits-of-a-procedure)
 
 A returned tuple reads scalar operands in order and stages their values before publication. Suppose `pos` is 5 and `bump(edit pos)` returns its old value, then increments it. `return pos, bump(edit pos)?, pos` returns `(5, 5, 6)`, including when the first result is named `pos`. A private temporary holding a scalar call result is vacated when its value has been published, so the result place can be used again in the next loop iteration. [Tuple and nested-call cases](../../core/tests/integration/source_forms/logical_calls.py)
 
@@ -1227,7 +1234,7 @@ logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | frame-assignment, [ "or", "return", [ logical-values ] ]
                  | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value
-                 | CORE-NAME, ":=", logical-value
+                 | CORE-NAME, { ",", CORE-NAME }, ":=", logical-values
                  | logical-update
                  | ( logical-operation, frame-arguments | call-policy, logical-operation, policy-arguments ), [ frame-successors | "either" | "or", "retry" ]
                  | "guard", logical-values, [ frame-successors ]

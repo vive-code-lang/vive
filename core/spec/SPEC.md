@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.432 / contract 445.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `75009769ca6690c22520ca95269948795d994a2c`.
+> **Paired edition 0.1-draft.433 / contract 446.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `742244b11a776121987708f8abe43e41d665a83a`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -1679,6 +1679,13 @@ The separate [borrowed iterator libraries](../std/borrowed-iteration.md) retain 
 [`vector_push_reserved`](../std/owned-vector.md#choose-an-edit)
 appends one item without allocating. On refusal the prefix is
 unchanged and the caller receives its item back.
+
+For [reserved writes](../std/owned-vector.md#append-or-overwrite-a-range),
+the start must lie within the live prefix or at its end. The source
+length must fit in the remaining capacity from that start. On success
+the length becomes `max(old_length, start + count)`. Existing elements
+outside the write remain live. Either failed bound leaves the vector
+unchanged. The library uses the ordinary checked buffer operations.
 
 Ordered vector insertion and removal are library algorithms over checked element transfers. `vector_insert` checks its index before growth; `vector_insert_reserved` refuses a full buffer without allocating. `vector_remove` preserves the remaining order and returns the original resident. Refusal preserves the vector and the incoming/vacant item slot. The former `buffer.insert` and `buffer.remove` primitive spellings are not accepted; import `std/owned_vector.vive` and call these procedures instead. The library has no C insertion/removal helper. The transferred item requires its own slot even when it holds the same word as the index.
 
@@ -4057,10 +4064,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/75009769ca6690c22520ca95269948795d994a2c/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/742244b11a776121987708f8abe43e41d665a83a/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 75009769ca6690c22520ca95269948795d994a2c:core/Vive/Core/Check.lean
+git show 742244b11a776121987708f8abe43e41d665a83a:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

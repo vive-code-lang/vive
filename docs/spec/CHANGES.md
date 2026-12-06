@@ -4,6 +4,19 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 433 / contract 446 — bind typed locals together and write reserved ranges
+
+For [VC-002](../../surface/spec/SPEC.md#vc-002), a logical procedure
+can introduce several lexical names with `:=`. Each initializer
+supplies its own type. Ordinary tuple assignment with `=` keeps
+its procedure-wide scope. [Example](../../surface/SYNTAX.md#read-both-exits-of-a-procedure)
+
+For [VC-007](../../core/spec/SPEC.md#vc-007), a
+[reserved write](../../core/std/owned-vector.md#append-or-overwrite-a-range)
+overwrites an initialized range and extends the vector when needed.
+A gap or insufficient capacity leaves the vector untouched. Existing callers
+and native interfaces are unchanged.
+
 ## Draft 432 / contract 445 — inline selected local helpers
 
 Under [VC-013](../../core/spec/SPEC.md#vc-013), `native.inline` accepts
@@ -7725,3 +7738,5 @@ Interface review at `8e134b4c52b9134e20eef03d4af0a63c2c331f23`: Review C++ typed
 Interface review at `03e22d9de5b2a6491840e863a1ba1aaf8a3c49c5`: Review checked range reuse across rebinding and the unchanged invocation contract
 
 Interface review at `75009769ca6690c22520ca95269948795d994a2c`: Review package-local inlining of eligible definitions and unchanged host interfaces
+
+Interface review at `742244b11a776121987708f8abe43e41d665a83a`: Review inferred lexical tuple bindings and the live-prefix rule for checked vector writes
