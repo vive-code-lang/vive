@@ -125,16 +125,61 @@ fn parse(x:word) -> value:word = decode(x)?
         for cache in ("cache", "cold"):
             invoke(app, cache=cache, error=reason)
 
-    package(work, "tones", "module tones;\npub record LanePacket { value:word; }\npub fn lane_shift(x:word) -> n:word { return x; }\n", module="tones")
+    package(work, "tones", """module tones;
+pub record LanePacket { value:word; }
+pub fn lane_shift(x:word) -> n:word { return x; }
+pub struct Parcel { n:word; }
+""", module="tones")
     reader = package(work, "reader", """import tones as tone
 calls tone.lane: *
 types tone.Lane: *
 fn parse(x:Packet) -> n:word = shift(tone.lane_shift(x.value)?)?
 fn forward(x:tone.LanePacket) -> n:word = parse(x)?
+fn Parcel(x:word) -> n:word = x
+fn project(tone:word) -> n:word
+  let p:tone.Parcel = tone.Parcel(tone)
+  return p.n
 """, "tones")
     manifest = reader / "vive.toml"
     manifest.write_text(manifest.read_text() + '[[module]]\nname="reader"\ncore=["lib.vive"]\n')
     invoke(reader)
+
+
+def receiver_calls(work):
+    source = """struct Counter<T> value:T
+type Count = Counter<word>
+fn step(edit c:Count)
+  c.value +%= 1
+fn read_count<T>(c:&Counter<T>) -> n:T = c.value
+"""
+    lib = package(work, "counts", source)
+    app = package(work, "stage", """struct Stage counter:Count
+fn run_stage(x:word) -> n:word
+  let c:Count = .(x)
+  stage := Stage(c)
+  stage.counter.step()?
+  return stage.counter.read_count()?
+""", "counts")
+    args = ("run", "--entry", "run_stage", "--inputs", "7")
+    assert invoke(app, *args)["result"] == 8
+    (lib / "lib.vive").write_text(source + "fn Counter_step(edit c:Count)\n  c.value +%= 5\n")
+    for cache in ("cache", "cold"):
+        assert invoke(app, *args, cache=cache)["result"] == 12
+
+    (app / "lib.vive").write_text("""fn init(x:word) -> n:word = x
+fn run_stage(buffer:word) -> n:word
+  let data:buffer<u8>
+  buffer.init(data,buffer)?
+  n = data.capacity
+  drop(data)
+""")
+    assert invoke(app, *args)["result"] == 7
+    (app / "lib.vive").write_text("""private fn retire(take c:Count)
+  drop(c)
+fn close_counter(take c:Count)
+  c.retire()?
+""")
+    invoke(app, error="Pass 'move c'")
 
 
 def policy_diamond(work):
@@ -296,6 +341,7 @@ if __name__ == "__main__":
         opened_types(Path(d))
         opened_calls(Path(d))
         explicit_selections(Path(d))
+        receiver_calls(Path(d))
         scope(Path(d))
         logical_ambiguity(Path(d))
         policy_diamond(Path(d))

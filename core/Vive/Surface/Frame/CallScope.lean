@@ -5,6 +5,7 @@ import Vive.Source.Word
 import Vive.Surface.Frame.TypeNames
 import Vive.Surface.Syntax
 import Vive.Source.Visibility
+import Vive.Std.Manifest
 
 namespace Vive.Surface.Frame
 
@@ -24,6 +25,7 @@ structure PackageResolver where
   resolve : String → Option Callable
   hidden : String → Option Source.Line
   members : Thunk MemberNames
+  qualifier : String → Bool
 
 /-- Each file has its own declarations, with one immutable index of the public
     procedures in its compilation unit. A package resolves interface names
@@ -430,8 +432,12 @@ private def receiverHeads (ty : String) : Except String (List String) := do
     return [name,(← Core.typeApplication pointee).1]
   return [name]
 
-/-- Preserve written receiver names and bound interfaces. An alias can
-    also use the ordinary procedures of its fully expanded type. -/
+/-- With a parameter named `buffer`, `buffer.init` is still an instruction. -/
+private def physicalNamespace (root : String) : Bool :=
+  Core.reservedTypeName root || Vive.Std.Library.all.any (·.name == root) ||
+    ["borrow","call","edit","fp","int","lock","ranges","read","select","split","table","type","value"].contains root
+
+/-- Try type-specific methods before the free procedure in the caller's scope. -/
 def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
     (call : String) (expand : String → String) (typeOf findCall : String → m (Option String)) : m (Option (Receiver × String)) := do
   let root :: rest := (Source.Targets.name call).splitOn "." | return none
@@ -449,11 +455,14 @@ def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
   let select (heads : List String) := heads.findSomeM? fun head => findCall (head ++ "_" ++ method)
   if let some target ← select written then return some (receiver,target)
   if let some target ← liftM (s.boundMember? ty method) then return some (receiver,target)
-  let some aliases := s.aliasScope.bind (·.get.toOption) | return none
-  unless written.any (fun n => (aliases.alias? n).isSome) do return none
-  let expanded ← liftM (aliases.resolve s.parameters spelling)
-  let heads ← liftM (receiverHeads expanded.spelling)
-  return (← select (heads.filter (!written.contains ·))).map (receiver, ·)
+  if let some aliases := s.aliasScope.bind (·.get.toOption) then
+    if written.any (fun n => (aliases.alias? n).isSome) then
+      let expanded ← liftM (aliases.resolve s.parameters spelling)
+      let heads ← liftM (receiverHeads expanded.spelling)
+      if let some target ← select (heads.filter (!written.contains ·)) then
+        return some (receiver,target)
+  if physicalNamespace root || s.package.any (·.qualifier root) then return none
+  return (← findCall method).map (receiver, ·)
 
 def lookup (s : Callables) (target : String) : Except String (Option Callable) := do
   if !target.contains '<' then return s.find? target

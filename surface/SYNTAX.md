@@ -494,10 +494,13 @@ Both forms keep `row` available, so you can pass it to another
 reader. The named input supplies the type. A general default like
 `places: word` alone cannot supply it.
 
-In `pair.advance(n)?`, the method's first parameter determines how
+If `pair` has no type-specific `advance` method, `pair.advance(n)?`
+can call a function named `advance` in scope. Use the ordinary function
+call if the receiver name also names a module or instruction namespace
+such as `buffer`. The function's first parameter determines how
 it uses `pair`. A parameter `edit pair:Pair` requests exclusive access.
 The call has the same effect and loan checks as
-`Pair_advance(edit pair, n)?`. A caller holding only `pair:&Pair`
+`advance(edit pair, n)?`. A caller holding only `pair:&Pair`
 cannot make that edit. If the function takes ownership of the receiver,
 name the function and pass `move pair` explicitly.
 

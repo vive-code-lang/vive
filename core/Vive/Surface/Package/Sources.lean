@@ -76,7 +76,8 @@ def Prepared.frameScope (p : Prepared) (ctx : Names) (peers calls : Frame.Callab
       if let .ok owner := ctx.scope.module? mod then
         names := add names owner (alias ++ ".")
     return names
-  {calls with package := some ⟨resolve,hidden,members⟩, nominals := ctx.typeNames}
+  let qualifier := fun n => n == ctx.owner.name || ctx.owner.imports.contains n
+  {calls with package := some ⟨resolve,hidden,members,qualifier⟩, nominals := ctx.typeNames}
 
 /-- The original typed declarations before frame materialization and value lowering. -/
 structure LocalDeclarations where
