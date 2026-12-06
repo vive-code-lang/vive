@@ -514,6 +514,10 @@ codes(Labels) {
   columns(label:bytes,ordinal:u16<Labels> = First);
   First("one", ordinal: First);
 }
+codes(Variant) {
+  columns(kind:u8<Labels> = First);
+  (Start Resume)(kind: First);
+}
 ''')
     # Both declaration syntaxes must also work from an archived header.
     reporting = """codes: Groups, Limit
@@ -534,6 +538,7 @@ fn reported() -> value:word
   low = Limit_a[::Low]
   high = Limit_b[::Floor]
   guard read_limit("Floor")? == 1 && Limit_id[1] == 7
+  guard Variant::Resume == 1 && Variant_kind[1] == Labels::First
   guard Limit_id[0] == 7 && low.bits == 0x80000000 && high.bits == 0x3fe0000000000000
   guard Kind.len == 8 && Index.len == 3
   guard next_token(18446744073709551615)? == 0

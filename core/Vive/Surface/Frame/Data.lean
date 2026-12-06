@@ -39,12 +39,19 @@ def rowWords (t : Token) (op tag : String) (args : List String) : Parse (List St
   | "asm","assembly",[line] => pure ["|",← stringValue t line]
   | _,_,_ => pure (tag :: args)
 
+def rowHead (grouped : Bool) : Parse (String × List String) := do
+  if !grouped then return (← parseWord ["("], [])
+  discard Surface.take
+  let names ← Surface.Parser.manyWhile (fun t => Identifier.valid t.text) Surface.take
+  Surface.expect ")"
+  return ("(", names.toList.map Token.text ++ [")"])
+
 def row (file : Option String) (op : String) : Parse Source.Line := do
   let t ← Surface.peek
-  let tag ← parseWord ["("]
+  let key ← rowHead (op == "codes" && t.text == "(")
   let args ← parseArguments
   Surface.expect ";"
-  return declarationLine file t (← rowWords t op tag args)
+  return declarationLine file t (← rowWords t op key.1 (key.2 ++ args))
 
 def body (file : Option String) (op : String) : Parse (Array Source.Line) := do
   if ← Surface.accept ";" then return #[]

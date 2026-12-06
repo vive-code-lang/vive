@@ -94,18 +94,48 @@ theorem content_iff : Reads (Data.rowWords head op tag args) s xs t ↔ content 
   split <;> simp [string_iff,eq_comm,and_assoc,exists_and_left]
   simp [and_left_comm,and_comm,and_assoc,exists_and_left,exists_and_right]
 
+private def Leaf (s : Cursor) (x : Token) (t : Cursor) := token s = x ∧ advance s = t
+
+private theorem leaf_iff : Reads Vive.Surface.take s x t ↔ Leaf s x t := reads_take
+
+inductive Head : Bool → Cursor → String × List String → Cursor → Prop
+  | one (id : Operand ["("] s tag u) : Head false s (tag,[]) u
+  | grouped (labels : Array Token)
+      (members : Series (fun c => Vive.Identifier.valid (token c).text) Leaf (advance s) labels.toList u)
+      (stop : (token u).text = ")") :
+      Head true s ("(",labels.toList.map Token.text ++ [")"]) (advance u)
+
+private theorem head_iff : Reads (Data.rowHead grouped) s key u ↔ Head grouped s key u := by
+  cases grouped
+  · simp [Data.rowHead,operand_iff]
+    constructor
+    · rintro ⟨_,tag,rfl⟩; exact .one tag
+    · intro ok; cases ok with | one tag => exact ⟨_,tag,rfl⟩
+  · simp [Data.rowHead,manyWhile_iff leaf_iff,and_assoc,exists_and_left]
+    constructor
+    · rintro ⟨labels,_,members,stop,rfl,rfl⟩; exact .grouped labels members stop
+    · intro ok; cases ok with | grouped labels members stop => exact ⟨labels,_,members,stop,rfl,rfl⟩
+
+theorem Head.span (h : Head b s label t) : Span s t := by
+  cases h with
+  | one id => exact id.span
+  | grouped _ members _ =>
+    have leaf : ∀ {s x u}, Leaf s x u → Span s u := fun h => h.2 ▸ .advance
+    have first : Span s (advance s) := .advance
+    exact (first.trans (members.span leaf)).trans .advance
+
 inductive Row (file : Option String) (op : String) (s : Cursor) : Line → Cursor → Prop
-  | row (id : Operand ["("] s tag u) (args : Words u xs v)
-      (stop : (token v).text = ";") (data : content op tag xs words) :
+  | row (id : Head (op == "codes" && (token s).text == "(") s tag u) (args : Words u xs v)
+      (stop : (token v).text = ";") (data : content op tag.1 (tag.2 ++ xs) words) :
       Row file op s (line file s words) (advance v)
 
 theorem row_iff : Reads (Data.row file op) s l t ↔ Row file op s l t := by
-  simp [Data.row,operand_iff,arguments_segment_iff,content_iff,and_assoc,exists_and_left]
+  simp [Data.row,head_iff,arguments_segment_iff,content_iff,and_assoc,exists_and_left]
   constructor
-  · rintro ⟨_,_,tag,_,_,args,stop,_,words,rfl,rfl⟩
+  · rintro ⟨_,_,_,tag,_,_,args,stop,_,words,rfl,rfl⟩
     exact .row tag args stop words
   · rintro ⟨tag,args,stop,words⟩
-    exact ⟨_,_,tag,_,_,args,stop,_,words,rfl,rfl⟩
+    exact ⟨_,_,_,tag,_,_,args,stop,_,words,rfl,rfl⟩
 
 theorem Row.span (h : Row file op s l t) : Span s t := by
   cases h with | row tag args => exact (tag.span.trans args.span).trans .advance

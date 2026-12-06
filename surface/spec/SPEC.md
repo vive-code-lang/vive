@@ -895,6 +895,7 @@ An attributed row can start with a nonempty parenthesized group of names.
 `(Begin Resume) Start 40` expands to `Begin Start 40` followed by
 `Resume Start 40`. Each name receives its own row number in the written
 order. Lookup, static iteration and the C macro use the expanded rows.
+In a braced `codes` directive, write `(Begin Resume)(Start, 40);`.
 Member names are distinct within their family. A selected lookup column
 requires a distinct key for each expanded row.
 
