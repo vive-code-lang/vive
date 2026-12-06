@@ -82,9 +82,22 @@ def order(lib, width, infinity, quiet):
     cases = [s | x for s in (0, sign) for x in (0, 1, infinity-1, infinity, infinity+1, quiet+3)]
     noise = 0xdeadbeef00000000 if width == 32 else 0
     out = C.c_uint64()
+
+    def decode(bits):
+        return struct.unpack('<f' if width == 32 else '<d', bits.to_bytes(width//8, 'little'))[0]
+
+    classify = [getattr(lib, f'vive_f{width}_bits_{op}') for op in ('is_nan', 'canonical')]
+    for fn in classify:
+        fn.argtypes = [C.c_uint64, C.POINTER(C.c_uint64)]
+        fn.restype = C.c_bool
+    for bits in cases:
+        nan = math.isnan(decode(bits))
+        raw = bits | noise
+        for fn, expected in zip(classify, (nan, quiet if nan else raw)):
+            assert fn(raw, out) and out.value == expected, (fn.__name__, raw, out.value)
+
     for x, y in product(cases, repeat=2):
-        a, b = (struct.unpack('<f' if width == 32 else '<d', v.to_bytes(width//8, 'little'))[0]
-                for v in (x, y))
+        a, b = decode(x), decode(y)
         if math.isnan(a) or math.isnan(b):
             lo = hi = quiet if math.isnan(a) and math.isnan(b) else y if math.isnan(a) else x
         elif a == b == 0:
@@ -281,7 +294,7 @@ if __name__ == '__main__':
         out = Path(tmp)
         static_scope(out)
         cases = literals(out)
-        for module in ('ieee_order', 'float_int', 'binary16'):
+        for module in ('ieee_bits', 'ieee_order', 'float_int', 'binary16'):
             source = CORE/'std'/f'{module}.vive'
             if module == 'float_int':
                 custom = out/'float_int.vive'

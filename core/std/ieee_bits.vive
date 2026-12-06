@@ -3,10 +3,18 @@
 places: word
 
 # An all-ones exponent denotes infinity or NaN. Binary32 ignores the high word bits.
-static for F in [f32, f64]
+static for F I in [f32 i32, f64 i64]
   fn {F}_bits_is_finite bits -> yes
     exponent = bits & F.inf.bits
     select.eq yes exponent F.inf.bits 0 1
+
+  # Inspect the integer representation, including signaling NaNs. Keep
+  # all input bits on other encodings, including infinities and signed zeros.
+  fn {F}_bits_is_nan bits -> yes = (bits & I.max) > F.inf.bits
+
+  fn {F}_bits_canonical bits -> value
+    magnitude = bits & I.max
+    select.lt value F.inf.bits magnitude F.nan.bits bits
 
 # Finite magnitudes are ordered as unsigned words. Negative encodings reverse
 # that order. Both zero encodings compare equal and neither NaN compares true.

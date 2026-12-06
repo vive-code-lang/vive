@@ -163,6 +163,14 @@ Use [ieee_order.vive](ieee_order.vive) for comparisons on raw words. `f32_bits_e
 
 The `f32_bits_` functions use only the low 32 bits. The matching `f64_bits_` functions use the whole word. Both preserve subnormals and leave floating-point status flags untouched. [Behavioral checks](../tests/integration/ieee_bits/check.py)
 
+Use [ieee_bits.vive](ieee_bits.vive) to classify encodings with integer operations.
+`f32_bits_is_nan(raw)` returns 1 for a quiet or signaling NaN and 0 otherwise.
+`f32_bits_canonical(raw)` replaces any NaN with `f32.nan.bits`. It returns
+the original word for every other encoding, including both zeros and both
+infinities. Binary32 classification ignores the upper 32 bits. The matching
+`f64_bits_is_nan` and `f64_bits_canonical` functions use all 64 bits.
+For a floating-point variable `x`, pass `x.bits`.
+
 For native floating-point inputs, `private ambient below f32.region_expr x0 < x1` produces a 0/1 word. An eligible loop can store it directly. A predicate that controls loop geometry, a comparison marked `ordered` or a short-circuit formula keeps the scalar path. The native loop determines exception flags. For example, Clang 18 on x86 can raise `FE_INVALID` for a quiet NaN in a vectorized comparison and leave it clear in a scalar comparison. Use `call_expr` for strict scalar evaluation. [Loop example](../tests/integration/ambient_region/integers.vive)
 
 ## Convert numeric encodings
