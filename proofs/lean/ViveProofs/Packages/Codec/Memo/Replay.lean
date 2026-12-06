@@ -24,9 +24,10 @@ theorem replace_product (ran : Returned (admitSources r deps prior overlay) u a 
     (accepted : (job r deps a).produce old (refinement a) = .ok p) (same : p.image = a.product.image) :
     Returned (admitSources r deps old overlay) u {a with product := p} v := by
   unfold admitSources at ran ⊢
-  obtain ⟨⟨ms,paths,src⟩,t,files,run⟩ := Returned.then_.mp ran
-  refine Returned.then_.mpr ⟨⟨ms,paths,src⟩,t,files,?_⟩
-  dsimp only at run ⊢
+  obtain ⟨input,t,files,run⟩ := Returned.then_.mp ran
+  refine Returned.then_.mpr ⟨input,t,files,?_⟩
+  obtain ⟨_,ms,_,_,src,_⟩ := input
+  dsimp only [Vive.Compiler.Package.LoadedSources.admit] at run ⊢
   obtain ⟨q,_,done⟩ := Returned.before.mp run
   have info : a.product = q ∧ a.modules = ms ∧ a.sources = src := by
     repeat' first

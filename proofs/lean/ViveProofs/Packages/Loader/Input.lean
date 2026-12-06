@@ -48,15 +48,17 @@ private theorem relabel {op : IO α} {f : IO.Error → IO.Error} :
 theorem loaded (run : Returned (admitSources r deps old overlay) u a v) (has : a.sources.index? = some info) :
     Nonempty (Input r deps overlay u info) := by
   unfold admitSources at run
-  obtain ⟨⟨modules,paths,src⟩,_,read,more⟩ := then_.mp run
-  have left : src.index? = some info := by
-    dsimp only at more
+  obtain ⟨sources,_,read,more⟩ := then_.mp run
+  have left : sources.prepared.index? = some info := by
+    cases sources
+    dsimp only [LoadedSources.admit] at more
     obtain ⟨_,_,more⟩ := before.mp more
     repeat' first
       | (cases (given.mp more).1; exact has)
       | obtain ⟨_,_,_,more⟩ := then_.mp more
       | split at more
   clear more has
+  unfold loadSources at read
   obtain ⟨root,mid,loc,read⟩ := then_.mp read
   obtain ⟨choices,_,_,read⟩ := then_.mp read
   obtain ⟨frames,pass,read⟩ := before.mp read
