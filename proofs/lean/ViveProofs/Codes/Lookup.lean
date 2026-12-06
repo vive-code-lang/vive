@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Codes.Lookup.Run
+import ViveProofs.Codes.Lookup.Literals
 import ViveProofs.Codes.Lookup.Origin
 import ViveProofs.Text.UTF8
 import ViveProofs.Surface.Frontend
@@ -18,10 +18,10 @@ structure Certificate (files : Vive.Source.Files) (root : String) extends Surfac
   proc : CheckedProc
   entry : selected.graph.findProc? root = some proc
   source : Origin files proc
-  kernel : Kernel selected.graph proc
+  kernel : Worker selected.graph proc
   valid : Valid kernel.image source.group source.keys
 
-/-- Read the original family's rows and the selected implementation's actual tables.
+/-- Read the original family's rows and the selected implementation's instructions.
     Validating each declared hit proves both directions for every possible input. -/
 def certify (files : Vive.Source.Files) (root : String) : Result (Certificate files root) := do
   let t ← Surface.certify files root
@@ -29,7 +29,8 @@ def certify (files : Vive.Source.Files) (root : String) : Result (Certificate fi
   | none => throw s!"missing lookup entry '{root}'"
   | some q =>
     let some source := origin? files q | throw s!"missing code family at {q.decl.location}"
-    let some k := kernel? t.selected.graph q | throw s!"unsupported code lookup body '{root}'"
+    let labels ← Vive.Surface.Frame.CodeLookup.keys source.doc source.field
+    let some k := worker? t.selected.graph q labels | throw s!"unsupported code lookup body '{root}'"
     if valid : Valid k.image source.group source.keys then return ⟨t,q,found,source,k,valid⟩
     throw s!"lookup tables for '{root}' disagree with family '{source.family}'"
 

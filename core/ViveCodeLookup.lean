@@ -93,4 +93,55 @@ def tables (group : String) (names : Array (Array UInt8 × Nat)) : Array String 
   let t := Packing.generate names
   (t.render group,t.longest,Packing.count names.size-1)
 
+namespace Literals
+
+/-- Each read covers a complete machine scalar. The last one reaches
+    the spelling's final byte, overlapping the previous read if needed. -/
+def width (n : Nat) := if n < 2 then 1 else if n < 4 then 2 else if n < 8 then 4 else 8
+
+def count (n : Nat) := (n + width n - 1) / width n
+
+def positions (n : Nat) := (List.range (count n)).map fun i => min (i * width n) (n - width n)
+
+def value (key : Array UInt8) (pos : Nat) :=
+  Packing.block (key.extract pos (pos + width key.size)) 0
+
+def longest (keys : Array Packing.Item) :=
+  keys.foldl (fun n (key,_) => max n key.size) 0
+
+/-- The indexed worker has 83 instructions. A first hit uses up to
+    three distinct hash bytes, two bucket endpoints, two offsets,
+    one stored word and one tag. Charge the chain one comparison
+    per distinct length and each word test at the busiest length. -/
+def prefer (keys : Array Packing.Item) : Bool := Id.run do
+  let mut groups : Std.HashMap Nat Nat := {}
+  let mut depth := 0
+  let mut cost := 4
+  for (key,_) in keys do
+    let n := key.size
+    let windows := count n
+    cost := cost + 3 + 2 * windows
+    if cost >= 83 then return false
+    let sum := groups.getD n 0 + windows
+    groups := groups.insert n sum
+    depth := max depth sum
+  let bucket := min 3 (longest keys) + 2
+  return groups.size < bucket && groups.size + depth < bucket + 4
+
+def rows (operation : String) (keys : Array Packing.Item) : Array String := Id.run do
+  let mut body := #[s!"fn {operation} name:bytes -> tag:word", "  let n chunk:word", "  bytes.len n name",
+    "  lt 0 n else missing", s!"  le n {longest keys} else missing"]
+  for i in [:keys.size] do
+    let (key,tag) := keys[i]!
+    let next := s!"next{i}"
+    let layout := if width key.size == 1 then "u8" else s!"u{8*width key.size}be"
+    body := body.push s!"  eq n {key.size} else {next}"
+    for pos in positions key.size do
+      body := body.push s!"  bytes.read chunk name {pos} {layout} else {next}"
+      body := body.push s!"  eq chunk {value key pos} else {next}"
+    body := (body.push s!"  return {tag}").push s!"  {next}:"
+  return (body.push "  missing:").push "  fail"
+
+end Literals
+
 end Vive.Surface.Frame.CodeLookup

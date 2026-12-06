@@ -3,14 +3,14 @@ import ViveProofs.Parser.Family.Lookup.Producer
 import ViveProofs.Codes.Lookup.Producer.Installed
 
 /-! A source-to-graph certificate for the production spelling lookup.
-    It matches the four generated private declarations to the retained
-    catalog and their selected instructions, then derives the lookup
-    contract by the producer theorem. -/
+    It checks the selected literal comparisons or four indexed
+    declarations and derives the lookup contract by the producer
+    theorem. -/
 namespace ViveProofs.Parser.Family
 open Vive
 open Vive.Surface.Frame.CodeLookup
 namespace Lookup
-open Codes.Lookup (Origin Kernel Valid Certificate)
+open Codes.Lookup (Origin Kernel Worker Valid Certificate)
 open Codes.Lookup.Producer (generated)
 open Codes.Lookup.Producer.Render (Catalogued Limits catalogue)
 open Vive.Compiler.Correspondence (fileTables)
@@ -18,7 +18,16 @@ open Vive.Core (Result)
 open Vive.Surface.Frame (DeclarationFamily declarationFamilies)
 open Codes.Lookup.Producer
 
-structure Readback (t : ViveProofs.Surface.Translation files root) (o : Origin files q) (kernel : Kernel t.selected.graph q) where
+abbrev Tables (t : ViveProofs.Surface.Translation files root) (o : Origin files q) (labels : Array Key)
+    (kernel : Kernel t.selected.graph q) :=
+  Catalogued (fileTables files t.input) t.selected.named kernel.toLayout (groupName o.doc) labels q.decl.origin (o.index+1)
+
+inductive Installed (t : ViveProofs.Surface.Translation files root) (o : Origin files q) (labels : Array Key) :
+    Worker t.selected.graph q → Type where
+  | indexed (selected : ¬ Literals.prefer labels) (tables : Tables t o labels k) : Installed t o labels (.indexed k)
+  | literals (selected : Literals.prefer labels) : Installed t o labels (.literals labels k)
+
+structure Readback (t : ViveProofs.Surface.Translation files root) (o : Origin files q) (kernel : Worker t.selected.graph q) where
   request : Request
   prepared : Prepared (Source.codeParts o.doc.header.words).1 request
   search : DeclarationFamily
@@ -29,7 +38,7 @@ structure Readback (t : ViveProofs.Surface.Translation files root) (o : Origin f
   header : Vive.Surface.Frame.CodeColumns.header o.group o.doc id = .ok declaration
   name : CoreSyntax.Header.Name (groupName o.doc)
   limits : Limits labels
-  tables : Catalogued (fileTables files t.input) t.selected.named kernel.toLayout (groupName o.doc) labels q.decl.origin (o.index+1)
+  installed : Installed t o labels kernel
 
 private def witness (r : Result α) : Result {x // r = .ok x} :=
   match r with | .error e => .error e | .ok x => .ok ⟨x,rfl⟩
@@ -40,8 +49,18 @@ private def library : Result {d // Library d} := do
   | some d => return ⟨d,(Collection.lookup_iff read).mp found⟩
   | none => throw "missing standard CodeLookup family"
 
-def readback (t : ViveProofs.Surface.Translation files root) (o : Origin files q) (kernel : Kernel t.selected.graph q) :
-    Result (Readback t o kernel) := do
+private def installed (t : ViveProofs.Surface.Translation files root) (o : Origin files q) (labels : Array Key) :
+    Result ((k : Worker t.selected.graph q) × Installed t o labels k) := do
+  if h : Literals.prefer labels then
+    let some k := Codes.Lookup.Literals.form? q labels | throw s!"unsupported literal lookup body '{root}'"
+    return ⟨.literals labels k,.literals h⟩
+  else
+    let some k := Codes.Lookup.kernel? t.selected.graph q | throw s!"unsupported indexed lookup body '{root}'"
+    let tables ← catalogue (fileTables files t.input) t.selected.named k.toLayout (groupName o.doc) labels q.decl.origin (o.index+1)
+    return ⟨.indexed k,.indexed h tables⟩
+
+def readback (t : ViveProofs.Surface.Translation files root) (o : Origin files q) :
+    Result ((k : Worker t.selected.graph q) × Readback t o k) := do
   let ⟨r,read⟩ ← witness (request q.decl.origin (o.index+1) (Source.codeParts o.doc.header.words).1)
   let ⟨labels,loaded⟩ ← witness (keys o.doc o.field)
   let ⟨decl,h⟩ ← witness (Vive.Surface.Frame.CodeColumns.header o.group o.doc id)
@@ -49,21 +68,29 @@ def readback (t : ViveProofs.Surface.Translation files root) (o : Origin files q
   let group := groupName o.doc
   if n : Vive.Identifier.valid group true then
     if c : Limits labels then
-      let cols ← catalogue (fileTables files t.input) t.selected.named kernel.toLayout group labels q.decl.origin (o.index+1)
-      return ⟨r,request_iff.mp read,family,lib,labels,loaded,decl,h,(Grammar.Lexical.name_iff _ _).mp n,c,cols⟩
+      let ⟨k,worker⟩ ← installed t o labels
+      return ⟨k,r,request_iff.mp read,family,lib,labels,loaded,decl,h,(Grammar.Lexical.name_iff _ _).mp n,c,worker⟩
     throw s!"lookup '{o.name}' exceeds the literal table capacity"
   throw s!"invalid lookup table name '{group}'"
 
 section
 
 variable {files : Vive.Source.Files} {root : String} {q : Vive.Core.CheckedProc}
-  {t : ViveProofs.Surface.Translation files root} {o : Origin files q} {kernel : Kernel t.selected.graph q}
+  {t : ViveProofs.Surface.Translation files root} {o : Origin files q} {kernel : Worker t.selected.graph q}
+  {indexed : Kernel t.selected.graph q}
 
 theorem Readback.plan (r : Readback t o kernel) : Plan o.doc o.field r.labels.toList :=
   (keys_iff (original_present o)).mp r.loaded
 
+private theorem Installed.image (selected : Installed t o labels kernel)
+    (name : CoreSyntax.Header.Name (groupName o.doc)) (plan : Plan o.doc o.field labels.toList)
+    (limits : Limits labels) : kernel.image = generated labels := by
+  cases selected with
+  | indexed _ tables => exact tables.image name plan.nonempty (by simpa using plan.admissible) limits
+  | literals => rfl
+
 theorem Readback.image (r : Readback t o kernel) : kernel.image = generated r.labels :=
-  r.tables.image r.name r.plan.nonempty (by simpa using r.plan.admissible) r.limits
+  r.installed.image r.name r.plan r.limits
 
 theorem Readback.aligned (r : Readback t o kernel) : Aligned o.doc o.field o.group.members.toList r.labels.toList := by
   obtain ⟨es,m,l⟩ := r.plan
@@ -89,17 +116,21 @@ theorem Readback.expansion (r : Readback t o kernel) :
   have field := (r.prepared.selector o.header).2
   exact ⟨r.request,r.labels.toList,r.search,r.prepared,field.symm ▸ r.plan,r.library,rfl⟩
 
-theorem Readback.prefix (r : Readback t o kernel) :
+theorem Readback.prefix (r : Readback t o (.indexed indexed)) :
     r.output.take 12 = Render.renderedRows (Render.columns (groupName o.doc) r.labels) := by
+  have selected : ¬ Literals.prefer r.labels := match r.installed with | .indexed h _ => h
   have len := Render.emitted_size r.labels (groupName o.doc)
-  unfold output emitted
-  simp only [Array.toArray_toList,List.append_assoc]
+  unfold output emitted rendered
+  simp only [Array.toArray_toList,selected,Bool.false_eq_true,↓reduceIte,List.append_assoc]
   rw [←Render.emitted,←len,←Array.length_toList,List.take_left]
 
-theorem Readback.retained (r : Readback t o kernel) (f : Render.Field) :
+def Readback.tables (r : Readback t o (.indexed indexed)) : Tables t o r.labels indexed :=
+  match r.installed with | .indexed _ tables => tables
+
+theorem Readback.retained (r : Readback t o (.indexed indexed)) (f : Render.Field) :
     ∃ ms m d, files.modules = .ok ms ∧ m ∈ ms ∧ d ∈ m.declarations.toList ∧
       Render.Site d q.decl.origin (o.index+1) ∧ Render.Source (r.column f) d ∧
-      (Render.target kernel.toLayout f).cert.table = (r.column f).table := by
+      (Render.target indexed.toLayout f).cert.table = (r.column f).table := by
   let chosen := r.tables.columns f
   obtain ⟨ms,m,_,_,ok,unit,mem,_⟩ := chosen.entry.source.source
   exact ⟨ms,m,_,ok,unit,mem,chosen.site,chosen.source,chosen.table (r.sound f)⟩
@@ -117,8 +148,7 @@ def certify (files : Vive.Source.Files) (root : String) : Result (Generated file
   | none => throw s!"missing lookup entry '{root}'"
   | some q =>
     let some o := Codes.Lookup.origin? files q | throw s!"missing code family at {q.decl.location}"
-    let some k := Codes.Lookup.kernel? t.selected.graph q | throw s!"unsupported code lookup body '{root}'"
-    let r ← readback t o k
+    let ⟨k,r⟩ ← readback t o
     return ⟨⟨t,q,found,o,k,r.valid⟩,r⟩
 
 theorem Generated.hit_iff (c : Generated files root) (a : Codes.Lookup.Input) (v : UInt64) :

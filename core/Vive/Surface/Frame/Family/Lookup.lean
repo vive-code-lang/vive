@@ -4,9 +4,9 @@ import Vive.Surface.Frame.Family.Render
 import Vive.Surface.Frame.ColumnTypes
 import ViveCodeLookup
 
-/-! Prepare a code lookup from the authored vocabulary. Its ordinary
-    procedure comes from the standard family beside private search
-    tables. The vocabulary retains its own header and member rows. -/
+/-! Prepare a spelling lookup, choosing between literal comparisons
+    and the indexed standard family. The vocabulary retains its own
+    header and member rows. -/
 namespace Vive.Surface.Frame.CodeLookup
 
 structure Request where
@@ -73,11 +73,13 @@ def keys (d : Source.Declaration) (field : Option String) : Except String (Array
   let index ← column d name
   return (← d.body.foldlM (Builder.add codes name index) {} (start:=1)).keys
 
-def standard (operation group : String) (longest mask : Nat) : Except String (Array String) := do
+def standard (operation group : String) (labels : Array Key) : Except String (Array String) := do
   let families ← declarationFamilies "std/code_lookup.vive" source
   let some family := families["CodeLookup"]? | throw "missing standard CodeLookup family"
+  if Literals.prefer labels then return Literals.rows operation labels
+  let (packed,longest,mask) := tables group labels
   let bindings := Std.HashMap.ofList (family.parameters.toList.zip [operation,group,toString longest,toString mask])
-  return (Array.range family.body.size).map fun j => (family.row j bindings).text
+  return packed ++ (Array.range family.body.size).map fun j => (family.row j bindings).text
 
 def expand (path : String) (lines : Array String) (pos : Nat)
     (types : Thunk ColumnTypes := Thunk.mk fun _ => ColumnTypes.preceding lines pos) : Except String (Array String) := do
@@ -86,8 +88,7 @@ def expand (path : String) (lines : Array String) (pos : Nat)
   let req ← request path (pos+1) parts.1
   let labels ← keys (capture path lines pos header types) req.field
   let group := "_codes_" ++ header[1]!
-  let (packed,longest,mask) := tables group labels
-  let body ← standard req.operation group longest mask
-  return (packed ++ body).push (String.intercalate " " (req.plain ++ parts.2))
+  let body ← standard req.operation group labels
+  return body.push (String.intercalate " " (req.plain ++ parts.2))
 
 end Vive.Surface.Frame.CodeLookup
