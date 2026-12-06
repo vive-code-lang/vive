@@ -37,7 +37,10 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   can copy an existing family's names and integers, including gaps,
   and add new codes without changing its C header.
 - With `types Lane: Phase`, `Phase::Busy` can name `LanePhase::Busy`.
+  With `codes: Phase::*`, a match arm can use `Busy | Waiting`.
   Adding a competing declaration rechecks affected callers.
+- In `static for field in [left right]`, each name is one row.
+  For several binders, use a comma between rows.
 - Use `static if width > 1` to choose which
   [`LECells` rows](../../core/std/primitives.md#generate-operations-on-little-endian-integers)
   generate code. Word comparisons run after substitution and before
@@ -61,12 +64,14 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   All terms in a lane share the tightest bound for each cursor.
 - The [portable table lookup](../../core/std/README.md#translate-bytes-with-a-lookup-table)
   selects the cell width once for a complete grid. Either provider
-  keeps the same partial writes if a later row is short. Clang can vectorize independent
-  reads and writes of full words.
+  keeps the same partial writes if a later row is short. Clang can
+  vectorize independent reads and writes of full words.
 
 - [Host bindings](../../core/design/packages.md) check byte and typed views
   against the same address limit. The [C reader](../../core/Vive/C/Views/Runtime/Elements.lean)
   checks the active helper definitions before using the flat-address proof.
+- In a [resident edit](../../surface/SYNTAX.md), the source proof checks
+  the index even when the callback never refuses.
 
 Existing callers need no changes.
 
@@ -8557,3 +8562,5 @@ Interface review at `92a871f8df476d94e496ca5c5463ac785843d778`: Review typed sig
 Interface review at `df1cc7aa8b351edbad592c88ce6620a350fe1fe2`: Review the typed assembly grammar, shared cursor bounds and byte capacity proof
 
 Interface review at `a634d26330328dfe6ecd29b817b631e8b57bb16d`: Align single destination reads and negated operation tests in the paired readers
+
+Interface review at `0320500632cea129d37266d7cee9fe0e7dd102cc`: Align typed headers, static scalar lists, match arms and indexed call exits

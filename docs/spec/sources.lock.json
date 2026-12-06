@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "a634d26330328dfe6ecd29b817b631e8b57bb16d",
+  "reviewed_commit": "0320500632cea129d37266d7cee9fe0e7dd102cc",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18877,5 +18877,5 @@
       "path": "core/tests/integration/native_assembly/lookup.c"
     }
   ],
-  "review_reason": "Align single destination reads and negated operation tests in the paired readers"
+  "review_reason": "Align typed headers, static scalar lists, match arms and indexed call exits"
 }
