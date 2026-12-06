@@ -2610,9 +2610,10 @@ An optimized worker reading a literal table from a separate source
 object can index the provider's read-only array directly. The provider
 owns the data and keeps its ordinary callable entry. Editing values
 rebuilds the provider, while changing the length or element type also
-updates readers that use its bounds or layout. A declaration-only
-dependency supplies the callable entry through its normal object
-interface. [Edit and archive example](../tests/integration/packages/check.py)
+updates readers that use its bounds or layout. Packed readers keep
+the callable interface, so a later link can replace the source table
+even if its shape changes. A declaration-only dependency also uses
+the callable interface. [Edit and archive example](../tests/integration/packages/check.py)
 
 For successive checkouts, `--cache-key worker` selects a writable
 store by package name, version and key within the compiler's cache.

@@ -233,15 +233,13 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
         (form := .bound .execute) (reborrow := frame.reborrow)
       return w.code
     pure (workers ++ extra ++ frames, none, none)
-  let mut shapes := Std.HashMap.ofList recipe.literalReads
+  let tableReads := Std.HashMap.ofList recipe.literalReads
   let mut definitions := []
   unless recipe.host do
     for (n,_) in recipe.roots do
-      if let some table := literalWorker? (← graph.procedure n) then
-        definitions := Native.tableDefinition n table :: definitions
-        unless recipe.debugDirs?.isSome do
-          shapes := shapes.insert n (Native.TableShape.ofTable table)
-  let tableReads := shapes
+      if tableReads.contains n then
+        if let some table := literalWorker? (← graph.procedure n) then
+          definitions := Native.tableDefinition n table :: definitions
   let direct := Std.HashSet.ofList recipe.directCalls
   -- A linked host needs no raw worker bridge when every path calls vv_exec.
   let bodies := if recipe.host && recipe.sharedFrame then {l with workerFrames := []} else l

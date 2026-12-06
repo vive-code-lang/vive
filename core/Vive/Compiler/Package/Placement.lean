@@ -285,7 +285,7 @@ def opaqueBody (q : CheckedProc) (w : LinkedWorker) : CheckedProc :=
 def literalWorker? (p : CheckedProc) : Option WordTable := do
   guard p.decl.linkageOrigin.isNone
   guard p.decl.nativeLeaf.isNone
-  guard (p.decl.args.length == 1 && p.code.size == 3)
+  guard (p.code.size == 3 && (p.decl.args matches [_]))
   let .step (.lookup 0 words) 1 2 := p.code[0]! | none
   let .ret true := p.code[1]! | none
   let .ret false := p.code[2]! | none

@@ -167,10 +167,14 @@ def Placement.sourceLinks (layout : Placement) (separate : Std.HashSet String)
 
 /-- Reuse the table in its provider's object. A recipe depends on the
     bounds and element type. Value edits recompile the provider. -/
-def Placement.literalReads (layout : Placement) (options : RecipeOptions) (contacts : List String) :=
-  if options.inlineCalls then
-    contacts.filterMap fun n => ((layout.facts.read n).literal?).map (n,·)
-  else []
+def Placement.literalReads (layout : Placement) (options : RecipeOptions) (contacts : List String)
+    (owner? : Option String := none) : List (String × Native.TableShape) := Id.run do
+  -- A packed reader can later link to a different source definition.
+  unless options.inlineCalls && layout.convention.hostOnly do return []
+  let reads := contacts.filterMap fun n => (layout.facts.read n).literal?.map (n,·)
+  let some owner := owner? | return reads
+  let some table := literalWorker? layout.workers.byName[owner]! | return reads
+  return (owner,Native.TableShape.ofTable table) :: reads
 
 def buildWorker (layout : Placement) (options : RecipeOptions) (member : String) : Result (Recipe × UnitReads) := do
   let (copies,examined) := layout.copies options.optimize member
@@ -189,7 +193,7 @@ def buildWorker (layout : Placement) (options : RecipeOptions) (member : String)
     boundEntries := layout.framesFor member
     directEntry? := direct.1
     directCalls := direct.2
-    literalReads := layout.literalReads options contacts
+    literalReads := layout.literalReads options contacts (some member)
     optimize := options.optimize, debugDirs? := options.debugDirs?, runtime := layout.convention.runtime member
     bodies, records, residents, effects := content.effects, imports := content.imports.eraseDups : Recipe}
   return (recipe,⟨content.reads.toList,contacts,prices⟩)

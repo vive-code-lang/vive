@@ -844,9 +844,9 @@ fn bump val i:word -> out:word
   return i + 1
 """)
 
-    def observe(step, values):
+    def observe(step, values, reader=app):
         path = work/f"reads-{step}.so"
-        stats = invoke(app, cache, "build", "-o", path)
+        stats = invoke(reader, cache, "build", "-o", path)
         lib = ctypes.CDLL(str(path))
         word = ctypes.c_uint64
         for inc, fn in enumerate((lib.vive_read, lib.vive_bump)):
@@ -865,10 +865,20 @@ fn bump val i:word -> out:word
         changed = observe(step, values)
         if step in (1, 2):
             assert not {"vive_read", "vive_bump"} & changed
+    invoke(app, cache, "pack", "-o", work/"readers.vpkg")
     invoke(data, cache, "pack", "-o", work/"prices.vpkg")
     source.unlink()
     (app/"vive.toml").write_text(manifest + 'literal={artifact="../prices.vpkg"}\n')
     observe("archive", rows)
+
+    # A packed reader must follow the live provider's width and bound.
+    consumer = work/"replacement"
+    consumer.mkdir()
+    (consumer/"vive.toml").write_text(
+        manifest.replace('name="readers"', 'name="replacement"\nsources=[]') +
+        'readers={artifact="../readers.vpkg"}\nliteral={path="../literal"}\n')
+    source.write_text(f"table prices u64\n  {larger[0]}\nend\n")
+    observe("replacement", larger[:1], consumer)
 
 
 def helper_objects(work):
