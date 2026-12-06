@@ -1,0 +1,54 @@
+source = "core/std/byte_translate.vive"
+procedure = "byte_lookup_rows"
+description = "Map the same byte indices through one table as a wide row or many short rows."
+evidence = "benchmarks/cases/stdlib/bytes/std_lookup_rows/README.md"
+[files]
+"view.hpp" = "benchmarks/cases/core/optimizer/opt_support/view.hpp"
+"view.rs" = "benchmarks/cases/core/optimizer/opt_support/view.rs"
+
+[native]
+assembly = ["core/std/native/byte_translate.vive"]
+modules = { "core/std/byte_translate.vive" = "core/std/native/byte_translate.vive" }
+control_sources = []
+
+[[cases]]
+name = "lookup-u8-rows"
+shape = "rows-1"
+unit = "cell"
+units_per_call = 4096
+probe_calls = 64
+
+[[cases]]
+name = "lookup-u8-padded"
+shape = "padded-1"
+unit = "cell"
+units_per_call = 4096
+probe_calls = 64
+
+[[cases]]
+name = "lookup-u8-wide"
+shape = "wide-1"
+unit = "cell"
+units_per_call = 4096
+probe_calls = 64
+
+[[cases]]
+name = "lookup-u16-rows"
+shape = "rows-2"
+unit = "cell"
+units_per_call = 4096
+probe_calls = 64
+
+[[cases]]
+name = "lookup-u16-padded"
+shape = "padded-2"
+unit = "cell"
+units_per_call = 4096
+probe_calls = 64
+
+[[cases]]
+name = "lookup-u16-wide"
+shape = "wide-2"
+unit = "cell"
+units_per_call = 4096
+probe_calls = 64
