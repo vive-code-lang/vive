@@ -110,6 +110,14 @@ head: lt pos stop else done
 done: return ok
 end
 
+static for (name, changing) in [(optional_payload, 0), (alternating_payload, 1)]
+  fn name(src extra:bytes, edit dst:mutbytes, val mode:word)
+    for i in ..src.len
+      value := src[i] +% mode
+      if mode < 7 then value ^= extra[i]
+      dst[i] = value & 255
+      if changing then mode ^= 1
+
 proc conditional_map in src:bytes dst:mutbytes reject:word ok = err =
   locals pos:word stop:word byte:word value?:word
   bytes.len stop dst

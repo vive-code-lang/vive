@@ -235,6 +235,10 @@ def map_frames():
     for origin, byte, exponent in ((2**32-1, 1, 143), (2**64-1, 0, 159)):
         yield Frame("exponent_map", (bytes([byte]) * 33,), dst, (origin, 0), True, bytes([exponent]) * 33)
     yield Frame("carried_fenv", (bytes([1]) * 33,), dst, (), True, bytes([1]) * 33)
+    src, extra = bytes([3]) * 33, bytes([128]) * 17
+    yield Frame("optional_payload", (src, b""), dst, (9,), True, bytes([12]) * 33)
+    yield Frame("optional_payload", (src, extra), dst, (6,), False, bytes([137]) * 17 + dst[17:])
+    yield Frame("alternating_payload", (src, extra), dst, (6,), False, bytes((137, 10)) * 9 + dst[18:])
     folded = bytes([252]) * 17 + bytes([3]) * 16
     yield Frame("conditional_map", (folded,), dst, (252,), True, bytes([3]) * 33)
     yield Frame("conditional_map", (folded,), dst, (3,), False, bytes([3]) * 17 + dst[17:])

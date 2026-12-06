@@ -124,6 +124,19 @@ private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (membe
                       addedInstructions := group.units + plan.spans.length}
   return ⟨plan.header,.lanes plan,members,cost,index⟩
 
+private def splitOffer {stored : StoredWord.Plan p} (split : Lanes.Split p) (members : Array Nat)
+    (index : Nat) (trips : Option Nat) (regionWork : Thunk Work) : Offer p stored :=
+  let price := fun plan => (lanesOffer (stored := stored) plan members index trips regionWork).cost
+  let a := price split.matchArm
+  let b := price split.otherArm
+  let base := if a.grouped.units ≥ b.grouped.units then a else b
+  let setup := if a.entry.units ≥ b.entry.units then a.entry else b.entry
+  let cost := {base with
+    entry := setup + {branches := 1}
+    expandedInstructions := a.expandedInstructions + b.expandedInstructions
+    addedInstructions := a.addedInstructions + b.addedInstructions + 1 }
+  ⟨split.matchArm.header,.splitLanes split,members,cost,index⟩
+
 private def affineOffer {stored : StoredWord.Plan p} (plan : Affine.Approved p) (index : Nat) : Offer p stored :=
   let traffic := plan.stages.foldl (fun w s => s.accesses.foldl (fun w a =>
     w + (if a.write then {stores := 1} else {loads := 1} : Work)) w) {}
@@ -224,16 +237,23 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
           spanCount := spanCount + 1
         orderedCount := orderedCount + 1
         views := candidate.appendViews views
-      if let some candidate := Lanes.plan? effects p r f (inputWords r) then
+      match Lanes.choice? effects p r f (inputWords r) with
+      | none => pure ()
+      | some (.inl candidate) =>
         if known.any (· < candidate.compactionWidth?.getD 0) then continue
         offers := offers.push (lanesOffer candidate r.members laneCount known (regionWork r))
         laneCount := laneCount + 1
         views := candidate.backingViews views
+      | some (.inr split) =>
+        offers := offers.push (splitOffer split r.members laneCount known (regionWork r))
+        laneCount := laneCount + 1
+        views := split.matchArm.backingViews (split.otherArm.backingViews views)
   unless views.isEmpty do
     let backing := effects.backings p views
     offers := offers.map fun o => match o.implementation with
       | .ordered plan => {o with implementation := .ordered (plan.withBacking backing)}
       | .lanes plan => {o with implementation := .lanes (plan.withBacking backing)}
+      | .splitLanes split => {o with implementation := .splitLanes (split.withBacking backing)}
       | _ => o
   let affine := if info.regions.isEmpty then #[] else Affine.select graph p info facts effects inputWords
   for h : i in [:affine.size] do

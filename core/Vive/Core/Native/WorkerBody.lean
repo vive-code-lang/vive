@@ -269,6 +269,8 @@ def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
       | some (.lanes plan) => do
         let repeated ← RepeatedLanes.render e plan plans mode (choice.minimumTrips i)
         pure (gate ++ repeated ++ Statement.text (LoopLanes.render e plan (choice.minimumTrips i)) ++ "\n" ++ original)
+      | some (.splitLanes split) =>
+        pure (gate ++ Statement.text (LoopLanes.renderSplit e split (choice.minimumTrips i)) ++ "\n" ++ original)
       | some (.channels plan) => do
         pure (gate ++ ChannelLoop.render e plan ++ "\n" ++ original)
       | some (.affine plan) => do

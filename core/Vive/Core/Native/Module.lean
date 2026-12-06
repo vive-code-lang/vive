@@ -108,7 +108,9 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
         | _ => false
   if widths.contains .u64 && !widths.contains .u32 &&
       optimized.procedures.any (fun worker => worker.loops.offers.any fun o => match o.implementation with
-        | .lanes plan => SignedLanes.needsShift32 plan | _ => false) then
+        | .lanes plan => SignedLanes.needsShift32 plan
+        | .splitLanes s => SignedLanes.needsShift32 s.matchArm || SignedLanes.needsShift32 s.otherArm
+        | _ => false) then
     widths := widths.push .u32
   let faulty ← graph.faultingProcs
   let frames := Frames.lower optimized inputs faulty observe freshBanks reportBanks

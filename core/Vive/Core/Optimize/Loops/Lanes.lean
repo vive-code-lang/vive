@@ -5,17 +5,7 @@ import Vive.Core.Optimize.Loops.Lanes.Frontier
 
 namespace Vive.Core.Loops.Lanes
 
-def plan? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : Facts p)
-    (known : List (Nat × UInt64) := []) : Option (Plan p) := do
-  let cursors := facts.recurrences.filterMap fun recurrence =>
-    if recurrence.step == 1 then some recurrence.home else none
-  guard (!cursors.isEmpty)
-  let slots := Thunk.mk fun _ => p.decl.slots.toArray
-  guard (region.members.any fun pc => match p.code[pc]! with
-    | .step (.byteLoad ..) .. | .step (.octetLoad ..) .. => true
-    | .step (.call _ [] args _) .. => args.any fun i => slots.get[i]!.ty.isByteView
-    | _ => false)
-  let plan ← compile? effects p region.header region.members cursors known
+private def accept (plan : Plan p) : Option Unit := do
   -- A scalar refusal ends the sequence of observable floating-point operations.
   -- A fitted prefix commits every lane whose arithmetic is executed.
   guard (!plan.hasFloat || plan.fittedMap || plan.fittedReduction)
@@ -26,6 +16,33 @@ def plan? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : Fa
     -- The caller's controls apply to each binary operation, including
     -- ordered replay when an intervening word expression observes NaN bits.
     guard (plan.fittedMap && plan.reductions.isEmpty)
+  return ()
+
+def choice? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : Facts p)
+    (known : List (Nat × UInt64)) : Option (Plan p ⊕ Split p) := do
+  let cursors := facts.recurrences.filterMap fun recurrence =>
+    if recurrence.step == 1 then some recurrence.home else none
+  guard (!cursors.isEmpty)
+  let slots := Thunk.mk fun _ => p.decl.slots.toArray
+  guard (region.members.any fun pc => match p.code[pc]! with
+    | .step (.byteLoad ..) .. | .step (.octetLoad ..) .. => true
+    | .step (.call _ [] args _) .. => args.any fun i => slots.get[i]!.ty.isByteView
+    | _ => false)
+  let choice ← compileChoice? effects p region.header region.members cursors known
+  match choice with
+  | .inl plan => accept plan
+  | .inr s =>
+    accept s.matchArm
+    accept s.otherArm
+    let a := s.matchArm
+    let b := s.otherArm
+    guard (!a.hasFloat && !b.hasFloat)
+    guard (a.body.reads.size != b.body.reads.size || a.body.tests.size != b.body.tests.size)
+  return choice
+
+def plan? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : Facts p)
+    (known : List (Nat × UInt64) := []) : Option (Plan p) := do
+  let .inl plan ← choice? effects p region facts known | none
   return plan
 
 end Vive.Core.Loops.Lanes

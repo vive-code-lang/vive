@@ -333,18 +333,28 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   if fallback then lines := lines.push "#endif"
   return block lines
 
+private def enough (e : Emitter) (plan : Plan e.proc) (minimum : Nat) : String :=
+  let start := e.place plan.counter
+  let stop := e.arg plan.limit
+  s!"{start} < {stop} && {stop} - {start} >= UINT64_C({minimum})"
+
 /-- A native SIMD version uses only instructions enabled for the translation
     unit. Other targets still consume the checked, ordered lane schedule. -/
 def render (e : Emitter) (plan : Plan e.proc) (minimum := 0) : String := Id.run do
   let writes := plan.writebacks.filter fun (slot, _) => !e.discardedDivResults.contains slot
   let orderedBody := ordered e plan writes
-  let start := e.place plan.counter
-  let stop := e.arg plan.limit
   let minimum := max minimum (plan.compactionWidth?.getD 0)
-  let tests := if minimum ≤ 1 then [] else [s!"{start} < {stop} && {stop} - {start} >= UINT64_C({minimum})"]
+  let tests := if minimum ≤ 1 then [] else [enough e plan minimum]
   let tests := tests ++ plan.cGatherTests e.place e.arg e.admittedByteLoans
   let guardLength := fun (body : String) => if tests.isEmpty then body else
     "if (" ++ String.intercalate " && " tests ++ ") " ++ "{" ++ "\n" ++ body ++ "\n}"
   return guardLength orderedBody
+
+def renderSplit (e : Emitter) (split : Loops.Lanes.Split e.proc) (minimum : Nat) : String :=
+  let guard_ := enough e split.matchArm (max minimum split.matchArm.naturalBatch)
+  let key := split.test
+  let test := C.compare key.cmp (e.arg key.left) (e.arg key.right)
+  s!"if ({guard_})" ++ " {\nif (" ++ test ++ ") {\n" ++
+    render e split.matchArm ++ "\n} else {\n" ++ render e split.otherArm ++ "\n}\n}"
 
 end Vive.Core.Native.LoopLanes

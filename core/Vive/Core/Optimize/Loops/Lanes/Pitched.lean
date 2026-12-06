@@ -41,11 +41,6 @@ structure PitchedMap (plan : Plan p) extends RowLoop where
   out : Arg
   origin : (span : Span) → span ∈ pair.spans → Arg
 
-private def Value.arg? : Value → Option Arg
-  | .input i => some (.reg i)
-  | .literal n => some (.lit n)
-  | _ => none
-
 /-- Recover a pitch and an origin from the scalar setup's symbolic values. -/
 private def Lap.coordinates? (lap : Lap) (row : Nat) (s : Span) : Option (Arg × Arg) := do
   let step : Value → Option Arg := fun v => do

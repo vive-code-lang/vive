@@ -113,9 +113,30 @@ private def prefixCursor? (unitCursors : Array Nat) (relation : IR.WordRelation)
   | .less | .atMost | .different => return (i,limit)
   | _ => none
 
+def Value.arg? : Value → Option Arg
+  | .input i => some (.reg i)
+  | .literal n => some (.lit n)
+  | _ => none
+
+/-- An unresolved comparison whose operands come directly from the loop
+    entry. Both complete laps must return those operand homes intact. -/
+structure Condition where
+  cmp : Cmp
+  left : Arg
+  right : Arg
+  deriving DecidableEq
+
+private def Condition.ofTest? (t : Test) : Option Condition := do
+  return ⟨t.cmp, ← t.left.arg?, ← t.right.arg?⟩
+
+private def Condition.agrees (a b : Condition) : Bool :=
+  a == b || (a.cmp == .eq && b.cmp == .eq && a.left == b.right && a.right == b.left)
+
 /-- Follow one lap and retain each checked exit in source order. -/
 private def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
-    (ty : Nat → Ty) (inside : Nat → Bool) (count head first : Nat) : Option Lap := do
+    (ty : Nat → Ty) (inside : Nat → Bool) (count head first : Nat)
+    (arm : Option Bool) : Option (Lap × Option Condition) := do
+  let mut decision := none
   let mut lap := start
   let mut pc := first
   for _ in [:count] do
@@ -133,7 +154,12 @@ private def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
       else if inside other && !inside next then
         lap ← lap.test c x y false
         pc := other
-      else return ← none
+      else
+        let take ← arm
+        let test ← Condition.ofTest? t
+        guard (decision.all (test.agrees ·))
+        decision := some test
+        pc := if take then next else other
     | .step (.call name _ actuals windows) next _ =>
       lap ← Helpers.expand effects name lap actuals windows (allowAmbient := true)
       pc := next
@@ -142,7 +168,7 @@ private def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
       pc := next
     | _ => return ← none
   guard (pc == head && !lap.body.reads.isEmpty)
-  return lap
+  return (lap,decision)
 
 private def Lap.updates (lap : Lap) (initial : Array (Option Value)) :
     Array Nat × Array Reduction × Array (Nat × Value) := Id.run do
@@ -173,8 +199,8 @@ slot identity through copies. The lap's final transfer must make every read
 and guard a function of the ordinal and stable inputs. Independent reductions
 are the only additional loop-carried words that a group can update. -/
 private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
-    (unitCursors : Array Nat) (known : List (Nat × UInt64)) (cmp : Cmp) (left right : Arg) (yes no : Nat)
-    (h : p.code[head]? = some (.step (.cmp cmp left right) yes no)) : Option (Plan p) := do
+    (unitCursors : Array Nat) (known : List (Nat × UInt64)) (arm : Option Bool) (cmp : Cmp) (left right : Arg) (yes no : Nat)
+    (h : p.code[head]? = some (.step (.cmp cmp left right) yes no)) : Option (Plan p × Option Condition) := do
   let inside := fun pc => members.binSearchContains pc (· < ·)
   let taken := inside yes
   guard (taken != inside no)
@@ -190,7 +216,12 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   -- Bound the expanded callees across the whole lap, including repeated
   -- visits to the same acyclic helper from distinct call sites.
   let start : Lap := ⟨{},initial,views,unitCursors,64 + 4 * members.size⟩
-  let lap ← start.run? effects p ty inside members.size head first
+  let (lap,decision) ← start.run? effects p ty inside members.size head first arm
+  if let some t := decision then
+    let stable : Arg → Bool
+      | .lit _ => true
+      | .reg i => p.occupiedAt head i && lap.frame[i]! == initial[i]!
+    guard (stable t.left && stable t.right)
   let (cursors,reductions,writes) := lap.updates initial
   guard (cursors.contains counter)
   let spans := lap.body.requiredSpans
@@ -209,15 +240,37 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   let body := lap.body
   let bounds := Thunk.mk fun _ => body.upperBounds
   let tables ← body.tableExtents? bounds ty ok
-  return ⟨head,counter,limit,body,bounds,rfl,Thunk.mk (fun _ => body.wordRanges),rfl,
+  return (⟨head,counter,limit,body,bounds,rfl,Thunk.mk (fun _ => body.wordRanges),rfl,
     cursors,reductions,writes,tables,{},64+4*members.size-lap.mapperSteps,⟨cmp,left,right,yes,no,h⟩,none,
-    body.transfer? counter reductions bounds,rfl,body.fittedMap bounds,rfl⟩
+    body.transfer? counter reductions bounds,rfl,body.fittedMap bounds,rfl⟩,decision)
+
+private def compileArm? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
+    (unitCursors : Array Nat) (known : List (Nat × UInt64)) (arm : Option Bool) : Option (Plan p × Option Condition) :=
+  match h : p.code[head]? with
+  | some (.step (.cmp cmp left right) yes no) => compileLap effects p head members unitCursors known arm cmp left right yes no h
+  | _ => none
 
 def compile? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
     (unitCursors : Array Nat) (known : List (Nat × UInt64) := []) : Option (Plan p) :=
-  match h : p.code[head]? with
-  | some (.step (.cmp cmp left right) yes no) => compileLap effects p head members unitCursors known cmp left right yes no h
-  | _ => none
+  (compileArm? effects p head members unitCursors known none).map Prod.fst
+
+structure Split (p : CheckedProc) where
+  private mk ::
+  test : Condition
+  matchArm : Plan p
+  otherArm : Plan p
+
+/-- On a path-independent lap, one interpretation completes the ordinary
+    plan. If an entry test selects the path, check the other arm as well. -/
+def compileChoice? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
+    (unitCursors : Array Nat) (known : List (Nat × UInt64)) : Option (Plan p ⊕ Split p) := do
+  let arm := compileArm? effects p head members unitCursors known
+  let (yes,condition) ← arm (some true)
+  let some test := condition | return .inl yes
+  guard yes.fittedMap
+  let (no,condition) ← arm (some false)
+  guard (no.fittedMap && condition.any (test.agrees ·) && yes.naturalBatch == no.naturalBatch)
+  return .inr ⟨test,yes,no⟩
 
 def Plan.wordCap (plan : Plan p) (value : Value) : Nat :=
   (value.range plan.ranges.get.facts).upper
@@ -430,6 +483,9 @@ def Plan.withBacking (plan : Plan p) (backing : Backings p) : Plan p := Id.run d
     if slots[view]!.ty.isByteView then
       if let some b := backing.at? plan.header view then origins := origins.insert view b
   return {plan with origins}
+
+def Split.withBacking (s : Split p) (backing : Backings p) : Split p :=
+  {s with matchArm := s.matchArm.withBacking backing, otherArm := s.otherArm.withBacking backing}
 
 private def markTerm (used : Array Bool) : Value → Array Bool
   | .term i => used.set! i true

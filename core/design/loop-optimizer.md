@@ -236,6 +236,18 @@ The [packed map emitter](../Vive/Core/Native/PackedLanes.lean) writes
 directly. The C compiler combines adjacent stores at its preferred width.
 Groups with a replay branch use a single aggregate copy for each result.
 
+A [lane map](../Vive/Core/Optimize/Loops/Lanes/Body.lean) can select a
+different input stream according to a condition that is fixed for the
+whole loop. For example, in a byte map with `if mode < 7 then value ^=
+extra[i]`, one arm needs the extra view and the other can process an
+empty extra view. The planner follows the two complete paths separately.
+It requires the compared frame words to be live on entry and preserved
+on both backedges. It considers a pair of integer maps when one arm
+saves a payload read or a check, and charges for both bodies.
+The [native code](../Vive/Core/Native/LoopLanes.lean) tests the original
+condition once, then fits only the selected map's streams. The scalar
+header resumes at the first unprocessed lane, including on a short view.
+
 For a map that writes directly to fields of one width, the
 [emitter](../Vive/Core/Native/LoopLanes.lean) works back from
 full-width expressions. Suppose a rounding operation adds one
