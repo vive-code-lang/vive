@@ -271,6 +271,25 @@ fn caller(edit log:mutbytes, route take_count, base:i8, count:i32) -> a b c
     check_framed(work)
 
 
+def check_constructor_replacement(work):
+    fn = export(work, """places: word
+struct Row first:word last:u8
+private fn tick(edit row:Row, value) -> count
+  row.first += 1
+  return value
+private fn replace(edit row:Row, value)
+  row = .(row.first, tick(edit row, value)?)?
+fn caller(value) -> first last accepted
+  row := Row(7, 9)
+  if try invoke replace(row, value)
+    return row.first, word(row.last), 1
+  return row.first, word(row.last), 0
+""", [WORD])
+    assert observe(fn, 255) == (7, 255, 1)
+    assert observe(fn, 256) == (8, 9, 0)
+    check_framed(work)
+
+
 def check_checked_constructor_move(work):
     fn = export(work, """places: word
 record Packet input fresh:owner code:u8
@@ -1398,7 +1417,7 @@ def main():
         check_local_types, check_local_calls, check_tuple_binding, check_trailing_dimensions, check_opened_members,
         check_result_lifetimes, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_checked_constructor,
-        check_checked_constructor_move, check_checked_update,
+        check_constructor_replacement, check_checked_constructor_move, check_checked_update,
         check_initializer_scope, check_scalar_order, check_prefix_count,
         check_traversal, check_return_order, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,

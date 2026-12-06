@@ -964,6 +964,15 @@ private partial def zeroField (s : Site) (layout : ZeroShape) (dest : Option Str
   | .record _ members => emit s (["pack",out] ++ (← members.mapM fun child => zeroField s child))
   return out
 
+def movedField? : Expr → Option Token
+  | .unary op (.name src) => if op.text == "move" then some src else none
+  | _ => none
+
+/-- Fresh fields of an unscoped value have separate homes and hold no loans
+    on the destination. Publish them together after the last field succeeds. -/
+def constructorDestination? (ty : String) (expected dest : Option String) (moves : Bool) : Option String :=
+  if expected == some ty && !ty.contains '@' && !moves then dest else none
+
 /-- Evaluate fields from left to right before packing. A named moved field
     stays in its source until every fallible operand has succeeded. -/
 private def construct? (evalField : Expr → String → Bool → Compile String)
@@ -980,11 +989,12 @@ private def construct? (evalField : Expr → String → Bool → Compile String)
   let enclosing := (← get).closing
   let count := args.length
   let mut operands := #[]
+  let mut moves := false
   for ((_,fieldType),arg) in fields.zip args do
-    if let .unary op (.name src) := arg then
-      if op.text == "move" then
-        operands := operands.push (← resolve src.text)
-        continue
+    if let some src := movedField? arg then
+      moves := true
+      operands := operands.push (← resolve src.text)
+      continue
     let field ← freshSlot fieldType
     discard <| evalField arg field (checked && tag.isNone)
     -- An unnamed owner is ours until all fields are ready for packing.
@@ -993,15 +1003,15 @@ private def construct? (evalField : Expr → String → Bool → Compile String)
         closeOnExit arg.site ["drop",field] false
     operands := operands.push field
   modify fun s => {s with closing := enclosing}
-  let tmp ← freshSlot ty
+  let target := constructorDestination? ty expected dest moves
+  let result ← target.elim (freshSlot ty) pure
   let head := match tag with
-    | none => ["pack",tmp]
-    | some name => ["inject",tmp,name]
+    | none => ["pack",result]
+    | some name => ["inject",result,name]
   emit t.toSite (head ++ operands.toList)
-  if let some dst := dest then
-    emit t.toSite ["move",tmp,dst]
-    return some dst
-  return some tmp
+  let some dst := dest | return some result
+  if result != dst then emit t.toSite ["move",result,dst]
+  return some dst
 
 def mayEdit : Expr → Bool
   | .call .. => true

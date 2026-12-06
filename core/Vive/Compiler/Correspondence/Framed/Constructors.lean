@@ -21,8 +21,7 @@ def zero (s : Site) (layout : Surface.Frame.ZeroShape) (dst : Option String := n
 termination_by sizeOf layout
 
 private def payload (arg : Input) (ty : String) (later checked : Bool) : Read String := do
-  if let .unary marker (.name src) := arg.term then
-    if marker.text == "move" then return ← name src.text
+  if let some src := Surface.Frame.movedField? arg.term then return ← name src.text
   let out ← temporary ty
   discard <| arg.payload out checked
   let ctx ← read
@@ -47,12 +46,14 @@ def construct (site : Site) (key : String) (args : List Input)
   -- Packing ends the temporary obligations. Later refusals see the enclosing owners.
   modify fun s => {s with scope.closing := enclosing.closing, scope.rescue := enclosing.rescue,
                           scope.retry := enclosing.retry}
-  let x ← temporary ty
+  let moves := args.any fun arg => (Surface.Frame.movedField? arg.term).isSome
+  let target := Surface.Frame.constructorDestination? ty expected dst moves
+  let x ← target.elim (temporary ty) pure
   match tag with
   | none => effect site "pack" (x :: places)
   | some label => effect site "inject" (x :: label :: places)
   let some out := dst | return x
-  effect site "move" [x, out]
+  if x != out then effect site "move" [x, out]
   return out
 
 end Vive.Compiler.Correspondence.Framed
