@@ -96,6 +96,19 @@ fn value(row:Key) -> n:word = row.first
             invoke(app, cache=cache, error="Key")
 
 
+def explicit_selections(work):
+    base = "fn wire_send(x:word) -> n:word = x\nstruct FrameTag x:word\n"
+    provider = package(work, "provider", base) / "lib.vive"
+    app = package(work, "local", "calls wire: send\ntypes Frame: Tag\nfn scalar(x:word) -> n:word = x\n",
+                  "provider")
+    invoke(app)
+    for source, problem in ((base + "struct send y:word\n", "already in scope"),
+                            (base.splitlines()[0] + "\n", "unknown type")):
+        provider.write_text(source)
+        for cache in ("cache", "cold"):
+            invoke(app, cache=cache, error=problem)
+
+
 def opened_calls(work):
     declaration = "fn text_decode(x:word) -> n:word = x\n"
     lib = package(work, "decoders", declaration)
@@ -282,6 +295,7 @@ if __name__ == "__main__":
         child_fields(Path(d))
         opened_types(Path(d))
         opened_calls(Path(d))
+        explicit_selections(Path(d))
         scope(Path(d))
         logical_ambiguity(Path(d))
         policy_diamond(Path(d))

@@ -728,7 +728,10 @@ fn next(x:word) -> n:word = advance(x)?
 `advance(x)?` calls `lane_advance(x)?`. A caller importing this file
 uses `lane_advance` or selects its own short name. The selected
 procedure can also come from an import. Add suffixes on the same
-line, as in `calls lane: advance observe`.
+line, as in `calls lane: advance observe`. Every explicit selection
+must resolve, even one you have yet to use. If a dependency removes
+`lane_observe` or introduces its own `observe`, a cached build
+reports the conflict just as a fresh build would.
 
 `calls lane: *` lets a short call name select a visible procedure
 in the `lane_` family. For example, `advance(x)?` selects `lane_advance`

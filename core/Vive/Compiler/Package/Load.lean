@@ -235,8 +235,11 @@ def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.Ha
       else pure none
       IO.ofExcept (Surface.Package.prepare inputs provider overlay.isSome dependencies)
   let files ← loadPhysical r deps overlay root choices dependencies prepared
+  let localAliases := files.files.preparedFrames.fold (init := #[]) fun out _ f =>
+    out ++ f.localNames.aliases
   return ⟨files.files,files.modules,files.paths,files.localFiles,
-    {prepared with typeQueries := files.typeQueries, direct := files.direct, lexical := files.lexical, templates := files.templates},overlay.isSome⟩
+    {prepared with localAliases, typeQueries := files.typeQueries,
+      direct := files.direct, lexical := files.lexical, templates := files.templates},overlay.isSome⟩
 
 structure Admitted where
   product : Product

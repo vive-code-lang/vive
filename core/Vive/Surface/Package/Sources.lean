@@ -39,6 +39,7 @@ abbrev Templates := List (String × Frame.DeclarationFamily)
 
 structure Prepared where
   typeQueries : Std.HashSet String := {}
+  localAliases : Array Source.LocalNames.Alias := #[]
   templates : Templates := []
   direct : Std.HashMap String FramedText := {}
   lexical : Std.HashMap String Source.FrameInterface := {}

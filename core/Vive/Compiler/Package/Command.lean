@@ -137,6 +137,12 @@ def Admitted.metadata (result : Admitted) (request : AdmissionRequest) : Json :=
     (prepared.signatures[symbol]?).map fun call => (symbol,toJson (call.frame.formals.map (·.name)))
   let mut missingCalls : Std.HashSet String := {}
   let mut missingTypes := prepared.typeQueries
+  -- An explicit selection must resolve without a collision, even when unused.
+  for a in prepared.localAliases do
+    missingTypes := missingTypes.insert a.name
+    match a.kind with
+    | .nominal => missingTypes := missingTypes.insert a.target
+    | .procedure => missingCalls := (missingCalls.insert a.name).insert a.target
   let mut moduleNames : Std.HashSet String := {}
   for info in prepared.infos do
     for (_,name) in info.aliases do moduleNames := moduleNames.insert name
