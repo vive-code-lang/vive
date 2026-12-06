@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "658e8444994bb7908379a4c8e3e1b28f7c1d090c",
+  "reviewed_commit": "3e70e32c8bdb6c5d238e5e4d0d191196bbfeb320",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18827,7 +18827,10 @@
     },
     {
       "path": "core/Vive/Compiler/Package/Replacements.lean"
+    },
+    {
+      "path": "core/std/philox.vive"
     }
   ],
-  "review_reason": "Review the typed scope in editor symbol lookup and the declaration boundary for selected fields."
+  "review_reason": "Review host range admission, record selections, Philox and the bound on unsigned integer input conversions."
 }

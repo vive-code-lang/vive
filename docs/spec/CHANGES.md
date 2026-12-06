@@ -35,7 +35,8 @@ and check `joint` before applying the selected edits.
   use the file's `places:` default for trailing untyped fields.
   In `struct Page bounds(start limit):Span tag:u8`, `page.limit`
   names `page.bounds.limit`. Construction, reflection and native
-  layout still see the stored fields `bounds` and `tag`.
+  layout still see the stored fields `bounds` and `tag`. The selection
+  is visible to an importing package, even when the layout stays the same.
 - An [expression call](../../core/tests/integration/object_views/README.md)
   can lend one typed view to several readers. Each extra reader gets
   a shared window after operand evaluation and can return a loan on
@@ -47,8 +48,11 @@ and check `joint` before applying the selected edits.
 
 ### Library and optimizer
 
-The library provides `i64_magnitude` and
-[bit packing across eight bytes](../../core/std/packed-words.md#pack-the-same-field-from-eight-bytes).
+The library provides `i64_magnitude`,
+[bit packing across eight bytes](../../core/std/packed-words.md#pack-the-same-field-from-eight-bytes)
+and [Philox4x32-10](../../core/std/README.md#generate-a-philox4x32-10-block).
+The counter, key and four result words let callers manage their own
+stream positions.
 
 An optimized build can import an integer expression that costs no more
 than a call, fold a fixed table read and construct a fresh aggregate
@@ -60,6 +64,11 @@ A [counted scan](../../core/design/loop-optimizer.md) of encoded
 integers can test several adjacent fields at once. If a group could
 contain the stopping value, the original loop examines it in order.
 Short inputs keep their original refusal behavior.
+
+After an unsigned value is widened to a word, the optimizer
+retains its upper bound. Native entries and foreign grants check
+typed element counts against the remaining addressable space
+before scaling to bytes. Empty and invalid ranges behave as before.
 
 Existing callers need no changes.
 
@@ -8291,3 +8300,5 @@ Interface review at `52b8081e291e01b0c07959e98976328737112cb3`: Review the read 
 Interface review at `a211c15a745c70988d6d32b35070af6270286529`: Review admitted comparisons, indexed field selection and file-local nominal families.
 
 Interface review at `658e8444994bb7908379a4c8e3e1b28f7c1d090c`: Review the typed scope in editor symbol lookup and the declaration boundary for selected fields.
+
+Interface review at `3e70e32c8bdb6c5d238e5e4d0d191196bbfeb320`: Review host range admission, record selections, Philox and the bound on unsigned integer input conversions.
