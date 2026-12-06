@@ -37,6 +37,16 @@ Use `f32_bits_from_sort_key(key)` or its binary64 equivalent to
 recover the original encoding. The [numeric proofs](../../proofs/lean/ViveProofs/Arithmetic/Order/Result.lean)
 cover every bit pattern of the selected width in both directions.
 
+When one integer operand's range contains the other's, [arithmetic](../../surface/SYNTAX.md)
+can use the wider operand's type. Each inner operation still checks
+its own range. The source checker follows inline record fields and
+accounts for the byte width of a packed window passed to a call.
+
+When a helper preserves the width of an argument, a caller can keep
+using that bound. The [word optimizer](../../core/bench/optimizer/word-narrow/README.md)
+uses this information in bitwise operations and loop minima and maxima.
+Public parameters and results keep their declared layout.
+
 Existing callers need no changes.
 
 ## Draft 457 / contract 470 — compose calls, fields and checked loops
@@ -8774,3 +8784,5 @@ Interface review at `dbf928668e6abeaad356167120ce24f2555298f8`: Review direct ca
 Interface review at `00ccadc3ba911d877ef980997c4b98a72449aba5`: Review numeric masks, grouped results, signatures, indexed restoration and integer lane output
 
 Interface review at `92b06f8944c0996cdbb5e32a009bfd40be361d4b`: Review numeric casts and ambient extrema with the lexical reader and both sort key directions
+
+Interface review at `f342cd545af00e7a157bb9b66be43bdb138fc2e8`: Review integer domains, typed calls, packed windows and worker dataflow

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "92b06f8944c0996cdbb5e32a009bfd40be361d4b",
+  "reviewed_commit": "f342cd545af00e7a157bb9b66be43bdb138fc2e8",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18908,7 +18908,10 @@
     },
     {
       "path": "core/Vive/Surface/Frame/Logical/Inputs.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/IncomingArity.lean"
     }
   ],
-  "review_reason": "Review numeric casts and ambient extrema with the lexical reader and both sort key directions"
+  "review_reason": "Review integer domains, typed calls, packed windows and worker dataflow"
 }
