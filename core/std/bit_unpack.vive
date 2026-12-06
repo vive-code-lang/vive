@@ -9,16 +9,16 @@ fn bits_expand_msb8 value -> lanes
 # least significant lane first. Spread puts the fields back.
 # Each direction clears unused bits. The lanes32 forms take the low
 # four byte lanes and return a word.
-static for suffix carrier scale shift in [
-  lanes word 0x0002040810204081 56,
-  lanes32 u32 0x204081 28
+static for suffix carrier lift scale shift in [
+  lanes word 0 0x0102040810204080 56,
+  lanes32 u32 7 0x204081 28
 ]
   static for op packing in [gather true, spread false]
     fn bits_{op}_{suffix} input width -> result
       guard width <= 8
       if width == 1
         # At width one each retained bit moves by a multiple of seven.
-        if packing return ((((input <<% 7) & 0x8080808080808080) *% scale) & carrier.max) >> shift
+        if packing return ((((input & 0x0101010101010101) <<% lift) *% scale) & carrier.max) >> shift
         pair = (input & 15) | (input.bits[4,4] << 32)
         return (pair *% 0x204081) & (carrier.max / 255)
       value = input & carrier.max
