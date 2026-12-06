@@ -5,13 +5,64 @@ arithmetic wrapping
 
 # Split the 128-bit counter and 64-bit key into low-to-high 32-bit lanes.
 # Each round exchanges the two products and xors in the advancing key.
-fn philox4x32_10 counter_low counter_high key -> a b c d
-  a b = counter_low.bits[..32], counter_low >> 32
-  c d = counter_high.bits[..32], counter_high >> 32
-  k0 k1 = key.bits[..32], key >> 32
+fragment Philox4x32Permutation
+  a b = counter_low.low, counter_low.high
+  c d = counter_high.low, counter_high.high
+  k0 k1 = key.low, key.high
   for round in ..10
     x = 0xd2511f53 * a
     y = 0xcd9e8d57 * c
-    static for high low product seed increment in [a b y k0 0x9e3779b9, c d x k1 0xbb67ae85]
-      high = ((product >> 32) ^ low ^ (seed + round * increment)) & u32.max
-      low = product.bits[..32]
+    static for hi lo product seed increment in [a b y k0 0x9e3779b9, c d x k1 0xbb67ae85]
+      hi = (product.high ^ lo ^ (seed + round * increment)).low
+      lo = product.low
+
+fn philox4x32_10 counter_low counter_high key -> a b c d
+  expand Philox4x32Permutation
+
+private fn philox_counter low high index -> first second
+  first = low + index
+  second = if first < low then high + 1 else high
+
+# Each run keeps the high half of the counter constant across the loop.
+private fn philox_run(edit dst:mutbytes, low high key)
+  for block in ..(dst.len >> 4)
+    counter_low counter_high = low + block, high
+    expand Philox4x32Permutation
+    write dst[16 * block] u32le(a, b, c, d)
+
+fn philox4x32_10_blocks(edit dst:mutbytes, low high key)
+  guard !(dst.len & 15)
+  count = dst.len >> 4
+  if low + count < low
+    start = (0 - low) * 16
+    size = dst.len - start
+    philox_run(edit dst[..start], ..)?
+    philox_run(edit dst[start,size], 0, high + 1, key)?
+    return
+  philox_run(..)?
+
+# An index before the start of the window wraps and fails the length test.
+private fn philox_edge(edit dst:mutbytes, low high key lane index)
+  counter_low counter_high = philox_counter(..)?
+  a b c d = philox4x32_10(..)?
+  start = 4 * index - lane
+  static for slot sample in [0 a, 1 b, 2 c, 3 d]
+    if start + slot < (dst.len >> 2) then dst.u32le[4 * (start + slot)] = sample
+
+# Clip the first and last partial blocks around a single contiguous interior.
+fn philox4x32_10_words(edit dst:mutbytes, low high key lane)
+  guard !(dst.len & 3), lane < 4
+  count = dst.len >> 2
+  if !count return
+  end = lane + count
+  first = lane != 0
+  if first
+    philox_edge(.., 0)?
+    if end <= 4 return
+  limit = end >> 2
+  if first < limit
+    start = 4 * (4 * first - lane)
+    size = 16 * (limit - first)
+    left right = philox_counter(.., first)?
+    philox4x32_10_blocks(edit dst[start,size], left right key)?
+  if end & 3 then philox_edge(.., limit)?

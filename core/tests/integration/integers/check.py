@@ -106,6 +106,19 @@ def main():
             (0x85a308d3243f6a88, 0x0370734413198a2e, 0x299f31d0a4093822,
              0xd16cfe09, 0x94fdcceb, 0x5001e420, 0x24126ea1, 1),
         ])
+        limit = 2**64 - 1
+        exercise(root, 'philox_sample', [u64]*7, u64, [
+            (0, 0, 0, 12, 2, 0, 0, 0xbc57ac4c),
+            (limit, limit, limit, 16, 0, 1, 3, 0x6d5451fd),
+            # Carry into the all-zero counter on a clipped edge and in the dense interior.
+            (limit, limit, 0, 20, 3, 0, 1, 0x6627e8d5),
+            (limit - 8, limit, 0, 272, 1, 0, 35, 0x6627e8d5),
+            (limit - 8, limit, 0, 272, 0, 1, 39, 0x9b00dbd8),
+            (0, 0, 0, 0, 3, 0, 0, 0),
+            (0, 0, 0, 0, 4, 0, 0, None),
+            (0, 0, 0, 3, 0, 0, 0, None),
+            (0, 0, 0, 12, 0, 1, 0, None),
+        ])
         exercise(root, 'position', [i16], u64, [(-1, None), (0, None), (255, 255), (256, None)])
         exercise(root, 'ranked', [i32, i32], u64, [(-4, 0, 0), (3, -2, 2), (-7, -7, 1)])
         exercise(root, 'same_on_overflow', [i8, i8], i8, [(125, 3, 125), (125, 2, 127)])

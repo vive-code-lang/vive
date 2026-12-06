@@ -273,7 +273,18 @@ packs the two 32-bit key
 lanes in the same order. All inputs are words. With both counter words
 and the key zero, the output lanes are `0x6627e8d5`, `0xe169c58d`,
 `0xbc57ac4c` and `0x9b00dbd8`. The caller chooses the next counter
-and how many lanes to consume. [Vive implementation](philox.vive),
+and how many lanes to consume.
+
+For consecutive counters, `philox4x32_10_blocks(edit dst, low, high, key)?`
+fills a byte view with four little-endian 32-bit words per block. The length
+must be divisible by 16. Each block advances the 128-bit counter by one,
+carrying from `low` to `high` and wrapping after the all-ones counter.
+
+`philox4x32_10_words(edit dst, low, high, key, lane)?` begins at lane
+0–3 in the first block and fills complete 32-bit words. The length must
+be divisible by four. Both methods validate the shape before writing
+and leave the input counter and key available to the caller. The dense
+interior uses the same permutation as `philox4x32_10`. [Vive implementation](philox.vive),
 [Random123 known answers](https://github.com/DEShawResearch/random123/blob/v1.14.0/tests/kat_vectors#L26).
 
 ## Coverage and gaps
