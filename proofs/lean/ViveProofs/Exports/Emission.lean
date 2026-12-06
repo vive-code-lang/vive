@@ -32,21 +32,27 @@ structure Emission (r : Request) (source graph : Checked) (root : String)
       (if r.embedded then [] else entry.providers.map fun (n,p) => Native.foreignPrototype n p)
   providerTypes : Native.Object.providerObjects entry.lowering.graph entry.lowering.layout entry.providers = .ok product.providerObjects
 
+/-- Erasing the public type positions keeps both parts of the unit. -/
+private theorem parts (l : Native.Lowering)
+    (ran : l.render chosen tables kernels wrappers boundary includes inlined = .ok workers) :
+    (∃ body, l.layout.emit l.graph boundary includes = .ok body ∧ workers.declarations = [body] ++ l.wordHelpers) ∧
+    l.definitions chosen tables kernels wrappers (inlineWorkers := inlined) = .ok workers.definitions := by
+  obtain ⟨_,product,unit⟩ := Result.bind_ok ran
+  cases Except.ok.inj unit
+  obtain ⟨⟨body,_⟩,layout,h⟩ := Result.bind_ok product
+  obtain ⟨_,defs,done⟩ := Result.bind_ok h
+  cases Except.ok.inj done
+  exact ⟨⟨body,by unfold Native.Layout.emit; rw [layout]; rfl,rfl⟩,defs⟩
+
 theorem rendered_declarations (l : Native.Lowering)
     (ran : l.render chosen tables kernels wrappers boundary includes inlined = .ok workers) :
-    ∃ body, l.layout.emit l.graph boundary includes = .ok body ∧ workers.declarations = [body] ++ l.wordHelpers := by
-  obtain ⟨body,layout,h⟩ := Result.bind_ok ran
-  obtain ⟨_,_,done⟩ := Result.bind_ok h
-  cases done
-  exact ⟨body,layout,rfl⟩
+    ∃ body, l.layout.emit l.graph boundary includes = .ok body ∧ workers.declarations = [body] ++ l.wordHelpers :=
+  (parts l ran).1
 
 theorem rendered_defs (l : Native.Lowering)
     (ran : l.render chosen tables kernels wrappers boundary includes inlined = .ok workers) :
-    l.definitions chosen tables kernels wrappers (inlineWorkers := inlined) = .ok workers.definitions := by
-  obtain ⟨_, _, h⟩ := Result.bind_ok ran
-  obtain ⟨_, got, done⟩ := Result.bind_ok h
-  cases done
-  exact got
+    l.definitions chosen tables kernels wrappers (inlineWorkers := inlined) = .ok workers.definitions :=
+  (parts l ran).2
 
 /-- This also characterizes the request when it is one of many exports.
     Graph selection is independent of sibling symbols and cache layout. -/

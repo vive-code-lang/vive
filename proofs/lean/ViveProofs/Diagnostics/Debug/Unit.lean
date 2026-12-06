@@ -2,7 +2,7 @@
 import ViveProofs.Diagnostics.Debug.Emission
 import ViveProofs.Renderer.Procedures
 import ViveProofs.Diagnostics.Debug.Optimization
-import Vive.Core.Native.Lowering
+import ViveProofs.Exports.Emission
 import Vive.Core.Requirements.Closure
 
 /-! VC-018. Locate the actual emitted variant text in the worker
@@ -106,13 +106,7 @@ theorem final {l : Lowering} {tables : PreparedTables} {w : WorkerPlan}
     ∃ sig sites, (w,sig) ∈ workerPrototypes plan.workers root ∧
       (Parallel.gates w.proc).mapM (Parallel.site w.proc) = .ok sites ∧
       Emission.Output info w w.proc.decl.location w.proc.decl.body plan.read sig sites unit.render := by
-  have rendered : l.definitions root tables prepared wrappers = .ok unit.definitions := by
-    unfold Lowering.render at made
-    obtain ⟨_,_,made⟩ := Result.bind_ok made
-    obtain ⟨_,spec,made⟩ := Result.bind_ok made
-    cases Except.ok.inj made
-    exact spec
-  exact emitted rendered member enabled
+  exact emitted (Exports.rendered_defs l made) member enabled
 
 def Compiled (g : Checked) (info : DebugInfo) (plan : SelectedWorkers) (root : Option InlineRoot)
     (w : WorkerPlan) (text : String) :=
