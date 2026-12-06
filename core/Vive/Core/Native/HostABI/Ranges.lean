@@ -55,7 +55,7 @@ def invalidSliceShape (layout : Layout) (elem : Ty) (p n : String) : String :=
 
 /-- The caller owns the supplied storage. Each result occupies a writable place,
     so it must be disjoint from every other result and every nonempty view. -/
-def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (results : List String)
+def guardHostRanges (layout : Layout) (owned : Std.HashSet Ty) (views : List (Slot × Nat)) (results : List String)
     (wordResults fixedReads : Bool) (minimum : Option (LoadRuns.EntryMinimum proc)) (failure : String) : List String := Id.run do
   if views.isEmpty && results.length == 1 then return []
   let wordRange := fun n => (Region.object true n).extent
@@ -72,8 +72,10 @@ def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (results : Li
       sizeGuards := sizeGuards.push (reject s!"(uintptr_t){x} % alignof({stateCarrier s.ty})")
       footprints := footprints.push (.object (!(s.ty matches .ref _)) x)
       continue
-    if let some (elem, writable) := Object.address? s then
-      sizeGuards := sizeGuards.push (reject s!"(uintptr_t){x} % alignof({layout.ctype elem})")
+    let address := if owned.contains s.ty then some (s.ty, true) else Object.address? s
+    if let some (elem, writable) := address then
+      let carrier := if owned.contains elem then Snapshot.carrier elem true else layout.ctype elem
+      sizeGuards := sizeGuards.push (reject s!"(uintptr_t){x} % alignof({carrier})")
       footprints := footprints.push (.object writable x)
       continue
     match s.ty with

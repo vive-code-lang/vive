@@ -20,8 +20,8 @@ theorem required_iff : Mask.required p ↔ ∃ q ∈ p.procs, Mask.concurrent q 
 abbrev call (worker args : String) := worker ++ "(" ++ args ++ ")"
 
 inductive Form (worker : String) : String → String → Region → Prop
-  | publication (p : Publication) (test : Publication.Status) (args : String) (dispose : List String) :
-      Form worker p.decline (if p.resultType.isSome then "reply" else "ok") (p.region test (call worker args) dispose)
+  | publication (p : Publication) (test : Publication.Status) (args : String) (dispose take : List String) :
+      Form worker p.decline (if p.resultType.isSome then "reply" else "ok") (p.region test (call worker args) dispose take)
   | copied (args : String) (fault banked workspace : Bool) (dispose : List String) :
       Form worker "false" "ok" (Vive.Core.Native.HostABI.copiedRegion (call worker args) fault banked workspace dispose)
   | borrowed (args ty yes no : String) (attributes : List String) :
@@ -38,9 +38,24 @@ theorem Enclosed.prefix (issued : Enclosed worker code) :
   exact ⟨d,v,r,kind,found,fun pre => masked_prefix (.inl pre)⟩
 
 theorem ordinary_tail (p : Publication) (status : Publication.Status) :
-    Enclosed worker (intro_ ++ p.finish status (call worker args) true banked dispose) := by
-  refine ⟨_,_,_,.publication p status args dispose,?_⟩
+    Enclosed worker (intro_ ++ p.finish status (call worker args) true banked dispose take) := by
+  refine ⟨_,_,_,.publication p status args dispose take,?_⟩
   exact ((Includes.refl _).after "\n}").before intro_
+
+/-- A protected handoff runs all four phases with cancellation disabled,
+    or none if the host cannot enter the region. -/
+theorem transfer_visits (p : Publication) (h : Host) :
+    let body := p.region test invocation dispose take
+    body.prepare = take ∧ body.retire = dispose ∧
+      (run h (initial prior pending) (p.guard test invocation dispose take)).visits =
+        if enters h (.parent p.decline) prior pending then stages else [] := by
+  refine ⟨rfl,rfl,?_⟩
+  rw [Publication.guard,parent_spec]
+  unfold enters
+  dsimp only
+  cases i : (entry h (.parent p.decline) prior pending).interrupted h (.disable (.parent p.decline))
+  · cases h.disable <;> cases r : h.restore <;> simp [restored,r,Report.record,visits,Publication.region,finish]
+  · simp [finish]
 
 theorem copied_tail :
     Enclosed worker (intro_ ++ Vive.Core.Native.HostABI.copiedFinish (call worker args) true fault banked workspace dispose ++ "\n}") :=

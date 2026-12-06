@@ -1295,6 +1295,47 @@ whose layout stays inside the library. Every reachable type must
 support movement and disposal. A record cannot keep a call-scoped loan. A sealed product can
 declare `private mobile record` when its fields support transfer.
 
+#### Give the owner back to Vive
+
+Use `take` when an export should use, replace or dispose of an opaque
+owner. In the [ticket example](../tests/integration/packages/queue/image.vive),
+`! newer` returns the incoming ticket if the current one has changed.
+
+```vive
+fn advance_ticket(edit current:Ticket, take newer:Ticket, expected:word) ! newer
+  guard current.id == expected
+  if newer.id <= current.id
+    fault()
+  drop(current)
+  current = move newer
+```
+
+```cpp
+vv_val_Ticket current, newer;
+if (!v::vive_issue_ticket(3, current)) return false;
+if (!v::vive_issue_ticket(4, newer)) return false;
+return v::vive_advance_ticket(current, std::move(newer), 3);
+```
+
+In C, pass the address of the live `vv_owned_Ticket`. In C++, the
+rvalue reference lets Vive use the same storage. Keep that storage
+exclusive until the call returns, including during callbacks.
+
+| How the call ends | Who holds `newer`? |
+|---|---|
+| An argument is invalid, such as an alias of `current` | The caller keeps its original owner. |
+| The guard refuses | The caller gets the live ticket back in `newer`. |
+| The worker succeeds | `current` owns the newer ticket. `newer` is vacant. |
+| The worker faults | Both live tickets are disposed of and both carriers become vacant. |
+
+In general, each exit that returns a taken input in its original slot
+restores its original disposer there. Other exits leave the carrier
+vacant. A `false` result alone does not say whether an owner is live.
+For a bound call, bind with `newer` and supply `std::move(newer)`
+on each invocation. Binding remembers the address without taking ownership.
+
+#### Lend an owner to a host method
+
 An open host method can lend the owner during a call.
 
 ```vive

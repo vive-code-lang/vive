@@ -503,8 +503,38 @@ static void check_value_owner() {
     assert(vive::entry<v::vive_publish_new>(&host, 19));
 }
 
-static unsigned released[3];
+static unsigned released[5];
 extern "C" void release_ticket(uint64_t id) { ++released[id]; }
+
+static void check_tickets() {
+    namespace v = vive::borrowed;
+    static_assert(!std::is_invocable_v<decltype(v::vive_advance_ticket),
+                                      vv_val_Ticket&, vv_val_Ticket&, uint64_t>);
+    vv_val_Ticket current, newer;
+    assert(v::vive_issue_ticket(4, newer));
+    assert(!v::vive_advance_ticket(current, std::move(newer), 3));
+    assert(!v::vive_advance_ticket(newer, std::move(newer), 4));
+    assert(v::vive_issue_ticket(3, current));
+
+    vive::bound_call<&vive_advance_ticket> advance;
+    static_assert(!std::is_invocable_v<decltype(advance), uint64_t>);
+    assert(v::bind(advance, current, newer));
+    // A mismatch leaves both owners live with their original disposers.
+    assert(!v::call(advance, std::move(newer), 4));
+    assert(!released[3] && !released[4]);
+    assert(v::call(advance, std::move(newer), 3) && released[3] == 1);
+    assert(!v::call(advance, std::move(newer), 4) && !released[4]);
+    // A backwards transfer faults and retires both owners.
+    assert(v::vive_issue_ticket(3, newer));
+    assert(!v::call_bound(advance, current, std::move(newer), 4));
+    assert(released[3] == 2 && released[4] == 1);
+
+    vv_owned_Ticket foreign{};
+    foreign.drop = [](auto*) { assert(false); };
+    assert(!vive_redeem_ticket(&foreign, 0) && foreign.drop);
+    assert(v::vive_issue_ticket(4, newer));
+    assert(!v::vive_redeem_ticket(std::move(newer), 3) && released[4] == 2);
+}
 
 static void check_print() {
     namespace v = vive::borrowed;
@@ -630,6 +660,8 @@ int main(int argc, char **) {
     check_jobs();
     check_value_owner();
     check_pinned_image();
+    check_tickets();
+    assert(released[3] == 2 && released[4] == 2);
     check_print();
     check_spread();
     vive::call_site<&vive_append_pair> pair;

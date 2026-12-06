@@ -73,27 +73,31 @@ def Status.failed (s : Status) (call : String) := match s with
 def writes (p : Publication) := (p.reply true).stores.map fun l =>
   "  *" ++ l.name ++ " = x" ++ toString l.index ++ ";"
 
-def region (p : Publication) (test : Status) (call : String) (dispose : List String) : Mask.Region where
+def region (p : Publication) (test : Status) (call : String) (dispose : List String)
+    (take : List String := []) : Mask.Region where
+  prepare := take
   invoke := "  bool ok = !(" ++ test.failed call ++ ");"
   retire := dispose
   publish := match p.resultType with
     | none => ["  if (ok) {"] ++ p.writes.map ("  " ++ ·) ++ ["  }"]
     | some ty => ["  " ++ ty ++ " reply = ok ? " ++ (p.reply true).result.render ++ " : " ++ p.decline ++ ";"]
 
-def guard (p : Publication) (test : Status) (call : String) (dispose : List String) :=
-  Mask.parent p.decline (if p.resultType.isSome then "reply" else "ok") (p.region test call dispose)
+def guard (p : Publication) (test : Status) (call : String) (dispose : List String)
+    (take : List String := []) :=
+  Mask.parent p.decline (if p.resultType.isSome then "reply" else "ok") (p.region test call dispose take)
 
 def finish (p : Publication) (test : Status) (call : String) (protect banked : Bool)
-    (dispose : List String) : String :=
+    (dispose : List String) (take : List String := []) : String :=
   let failed := test.failed call
   let failure := p.decline
   let transfer := p.reply true
   let success := transfer.result.render
   let stores := p.writes
-  if protect then Mask.render (p.guard test call dispose) ++ "\n}"
-  else if banked || test matches .store then String.intercalate "\n" (["  bool ok = !(" ++ failed ++ ");"] ++ dispose ++
+  if protect then Mask.render (p.guard test call dispose take) ++ "\n}"
+  else if banked || !dispose.isEmpty then String.intercalate "\n" (take ++ ["  bool ok = !(" ++ failed ++ ");"] ++ dispose ++
     ["  if (!ok) return " ++ failure ++ ";"] ++ stores ++ ["  return " ++ success ++ ";","}"])
-  else "  if (" ++ failed ++ ") return " ++ failure ++ ";\n" ++ String.intercalate "\n" stores ++ "\n  return " ++ success ++ ";\n}"
+  else String.join (take.map (· ++ "\n")) ++ "  if (" ++ failed ++ ") return " ++ failure ++ ";\n" ++
+    String.intercalate "\n" stores ++ "\n  return " ++ success ++ ";\n}"
 
 end Publication
 end Vive.Core.Native.HostABI

@@ -64,6 +64,20 @@ fn image_count(catalog:ref<Catalog>) -> n:word
 private mobile record Ticket dispose c release_ticket id:word
 record Print image:Image ticket:Ticket
 
+fn issue_ticket(id:word) -> t:Ticket = Ticket(id)
+
+fn advance_ticket(edit current:Ticket, take newer:Ticket, expected:word) ! newer
+  guard current.id == expected
+  if newer.id <= current.id
+    fault()
+  drop(current)
+  current = move newer
+
+fn redeem_ticket(take ticket:Ticket, expected:word)
+  id := ticket.id
+  drop(ticket)
+  guard id == expected
+
 interface PrintShop
   fn submit(self:ref<Self>, page:word, take job:Print)
 dynamic Printer = PrintShop

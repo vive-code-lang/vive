@@ -41,6 +41,7 @@ def stateArgument (ty : Ty) (i : Nat) (byValue : Bool) : String :=
     unwinding has already released each live owner. -/
 structure StateBinding where
   prepare : List String := []
+  take : List String := []
   retire : List String := []
 
 def stateBinding (l : Layout) (states : List (Slot × Nat)) (values : List Nat)
@@ -71,8 +72,8 @@ def stateBinding (l : Layout) (states : List (Slot × Nat)) (values : List Nat)
   -- edited handles already have the right disposer and every handle is valid.
   if !bind.isEmpty && part == .dispatch then
     let test := String.intercalate " || " changed.toList
-    return ⟨["  if (" ++ test ++ ") {"] ++ init.map ("  " ++ ·) ++ ["  }"], []⟩
-  if invalid.isEmpty then return ⟨init,[]⟩
-  return ⟨"  int state_status;" :: init, ["  if (state_status < 0) {"] ++ invalid.toList ++ ["  }"]⟩
+    return { prepare := ["  if (" ++ test ++ ") {"] ++ init.map ("  " ++ ·) ++ ["  }"] }
+  if invalid.isEmpty then return { prepare := init }
+  return { prepare := init, retire := ["  if (state_status < 0) {"] ++ invalid.toList ++ ["  }"] }
 
 end Vive.Core.Native.HostABI

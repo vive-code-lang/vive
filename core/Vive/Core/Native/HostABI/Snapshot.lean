@@ -8,14 +8,25 @@ import Vive.Core.Native.HostABI.Adapters
 namespace Vive.Core.Native.HostABI.Snapshot
 
 private def aggregate? (s : Slot) : Option Ty := do
-  let t ← if s.live && !Object.edited s then do
-    let .ref t := s.ty | none
-    pure t
-  else pure s.ty
+  let t := if s.live then s.ty.referent else s.ty
   guard (t matches .named .. | .array ..)
   return t
 
 def type? (l : Layout) (s : Slot) := (aggregate? s).filter (!l.isPublicObject ·)
+
+def hasValueInput (s : Slot) :=
+  s.live && !Object.edited s && (s.ty matches .named .. | .array ..)
+
+def take (l : Layout) (s : Slot) := hasValueInput s && !l.isPublicObject s.ty
+
+/-- Once the worker has admitted the transfer, only a physical return
+    in the original slot can give its disposer back to the caller. -/
+def restore (d : Proc) (s : Slot) (fault : Bool) : Option String :=
+  match d.liveOnExit true s, d.liveOnExit false s with
+  | true, true => some (if fault then "state_status >= 0" else "true")
+  | true, false => some "ok"
+  | false, true => some (if fault then "state_status == 0" else "!ok")
+  | false, false => none
 
 /-- Give each linked constructor and its readers the same drop function.
     Public objects and copyable snapshots have no such dependency. -/
@@ -51,9 +62,12 @@ def objects (p : Checked) (l : Layout) (d : Proc) (owned : Std.HashSet Ty) (byVa
     Result (List String × List String) := do
   if roots.isEmpty then return ← Object.declarations p l args
   if byValue then throw "an opaque value uses the status ABI"
-  for (s,_) in args do
+  for (s,i) in args do
     if let some t := type? l s then
-      if s.live then
+      if take l s then
+        unless owned.contains t && !d.requiredReadOnly.contains i && !d.valueInputs.contains s.name do
+          throw s!"'{s.name}' needs a reference to its opaque value"
+      else if s.live then
         unless d.liveOnExit true s && d.liveOnExit false s do
           throw s!"'{s.name}' must stay live on both exits"
       else if owned.contains t && !d.isFreshSuccessResult s then
@@ -96,10 +110,10 @@ def localArg (l : Layout) (owned : Std.HashSet Ty) (s : Slot) (i : Nat) (byValue
       let owns := owned.contains t
       let live := if owns then "drop = " ++ l.dropName t else "ready = 1"
       [s!"  {carrier t owns} x{i}; x{i}.{live};"]
-    else if byValue || Object.edited s then [] else [s!"  {l.ctype s.ty} r{i} = &x{i}->value;"]
+    else if !byValue && s.ty matches .ref _ then [s!"  {l.ctype s.ty} r{i} = &x{i}->value;"] else []
 
 def argument (i : Nat) (s : Slot) (byValue : Bool) : String :=
   if !s.live then s!"&x{i}.value"
-  else if byValue || Object.edited s then s!"&x{i}->value" else s!"&r{i}"
+  else if !byValue && s.ty matches .ref _ then s!"&r{i}" else s!"&x{i}->value"
 
 end Vive.Core.Native.HostABI.Snapshot

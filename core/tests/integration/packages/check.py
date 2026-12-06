@@ -695,6 +695,11 @@ def resident_queue(work):
     subprocess.run(["c++", "-std=c++17", "-O0", "-I", ROOT/"core/runtime",
                     "-include", work/"queue.h", "-x", "c++", "-", "-o", work/"unused"],
                    input=b"int main() {}", check=True)
+    image = src/"image.vive"
+    original = image.read_text()
+    image.write_text(original.replace("print_number(job:ref<Print>)", "print_number(job:Print)"))
+    assert "needs a reference" in invoke(src, work/"queue-cache", "emit", "-o", work/"headers", success=False)
+    image.write_text(original)
     jobs = src/"jobs.vive"
     jobs.write_text(jobs.read_text().replace(", (Sweep, last)", ""))
     assert "missing Sweep" in invoke(src, work/"queue-cache", "check", success=False)

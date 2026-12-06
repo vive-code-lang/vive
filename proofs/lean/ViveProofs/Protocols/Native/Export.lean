@@ -47,7 +47,8 @@ theorem host_issued
     · simp only [Bool.false_eq_true,if_false,pure_bind] at built
       repeat' obtain ⟨_,_,built⟩ := Result.bind_ok built
       simp only [Bool.not_true,Bool.and_false] at built
-      split at built <;> cases built <;> exact ordinary_tail _ _
+      cases ready : form.prepared <;> simp only [ready,Bool.false_eq_true,↓reduceIte] at built <;>
+        cases built <;> exact ordinary_tail _ _
     · change Except.error _ = .ok w at built
       cases built
 

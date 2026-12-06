@@ -113,7 +113,8 @@ structure Issued (w : Wrapper) (p : Publication) (m : Native.Module) (d : Proc)
     let banked := m.frames.banked d.name
     let invoke := workerCall m d.name d.args.zipIdx (bankFrame d.args.length).2
     let dispose := if banked then m.frames.dispose d.name "rows" 0 d.args.length else []
-    w.code = init ++ p.finish (frameStatus m d) invoke protect banked ((frameBinding m d).retire ++ dispose)
+    let state := frameBinding m d
+    w.code = init ++ p.finish (frameStatus m d) invoke protect banked (state.retire ++ dispose) state.take
 
 /-- The copied word-buffer entry uses a separate workspace convention. -/
 def Ordinary (d : Proc) :=
@@ -243,6 +244,79 @@ theorem Reports.allows (h : Reports faulty code result) :
   | some r =>
     rcases r with ⟨ok,s⟩
     cases ok <;> cases faulty <;> cases persistent <;> cases h <;> rfl
+
+/-- Only executing wrappers take ownership. Their ordered inputs determine
+    which disposers they clear. Each restore uses the matching saved pointer. -/
+theorem owner_plan (m : Native.Module) (d : Proc) (part : BoundPart) :
+    let state := frameBinding m d part
+    ∃ xs : List (Slot × Nat), xs.Sublist d.args.zipIdx ∧
+      (∀ s i, (s,i) ∈ xs ↔ part ≠ .dispatch ∧ d.args[i]? = some s ∧ Snapshot.take m.layout s) ∧
+      state.take = xs.map (fun (_,i) => s!"  x{i}->drop = NULL;") ∧
+      let saved := xs.filterMap fun (s,i) =>
+        (Snapshot.restore d s (m.faulty.contains d.name)).map fun test => (s.ty,i,test)
+      ∃ init other,
+        state.prepare = init ++ saved.map (fun (t,i,_) => s!"  void (*drop{i})({m.layout.ctype t} *) = x{i}->drop;") ∧
+        state.retire = other ++ saved.map (fun (_,i,test) => s!"  if ({test}) x{i}->drop = drop{i};") := by
+  let xs := if part == .dispatch then [] else d.args.zipIdx.filter fun (s,_) => Snapshot.take m.layout s
+  refine ⟨xs,?_,?_,rfl,_,_,rfl,rfl⟩
+  · unfold xs; split <;> first | exact List.nil_sublist _ | exact List.filter_sublist
+  · intro s i
+    cases part <;> simp +decide [xs,List.mem_zipIdx_iff_getElem?]
+
+/-- Interpret the conditions used to reinstall a moved owner's disposer. -/
+def restoresOwner (code : Int) (ok : Bool) : Option String → Option Bool
+  | none => some false
+  | some "true" => some true
+  | some "ok" => some ok
+  | some "!ok" => some (!ok)
+  | some "state_status == 0" => some (decide (code = 0))
+  | some "state_status >= 0" => some (decide (code ≥ 0))
+  | _ => none
+
+/-- After an admitted worker call, an input's disposer is restored exactly
+    when that slot is occupied. No input is published as a fresh result. -/
+theorem owner_exit (done : Execution.Exit rs d args before result after)
+    (reported : Reports faulty code result) (slot : d.args[i]? = some s)
+    (moved : Snapshot.take host s) (decl : Declared d p) :
+    restoresOwner code (allows (.of faulty persistent) code) (Snapshot.restore d s faulty) =
+      some (result.any fun r => r.2[i]?.join.isSome) ∧ ∀ l ∈ p.lanes, l.index ≠ i := by
+  constructor
+  · rw [reported.allows]
+    cases result with
+    | none =>
+      obtain ⟨rfl,neg⟩ := reported
+      cases yes : d.liveOnExit true s <;> cases no : d.liveOnExit false s <;>
+        simp [Snapshot.restore,restoresOwner,yes,no,show code ≠ 0 by omega,show ¬code ≥ 0 by omega]
+    | some row =>
+      obtain ⟨ok,slots⟩ := row
+      simp only [Option.any_some,(done.outputs _ _ rfl).returned.present i _ slot]
+      cases ok <;> cases faulty <;> cases reported <;>
+        cases yes : d.liveOnExit true s <;> cases no : d.liveOnExit false s <;>
+        simp [Snapshot.restore,restoresOwner,yes,no]
+  · intro l hit same
+    obtain ⟨pos,fresh,_⟩ := decl.slot hit
+    rw [same,slot] at pos
+    cases Option.some.inj pos
+    simp [Snapshot.take,Snapshot.hasValueInput,fresh] at moved
+
+/-- The wrapper saves the incoming pointer when it has a restore branch.
+    A live return recovers that exact pointer, including across worker units. -/
+theorem owner_disposer {i : Nat} (done : Execution.Exit rs d args before result after)
+    (reported : Reports faulty code result) (slot : d.args[i]? = some s)
+    (moved : Snapshot.take host s) (decl : Declared d p) (ptr : α) :
+    let test := Snapshot.restore d s faulty
+    let saved := test.map fun _ => ptr
+    (restoresOwner code (allows (.of faulty persistent) code) test).map (fun keep => if keep then saved else none) =
+      some (if result.any (fun r => r.2[i]?.join.isSome) then some ptr else none) := by
+  dsimp only
+  have mask := (owner_exit (persistent := persistent) done reported slot moved decl).1
+  rw [mask]
+  cases h : Snapshot.restore d s faulty with
+  | some _ => rfl
+  | none =>
+    rw [h] at mask
+    rw [←Option.some.inj mask]
+    rfl
 
 def Published (p : Publication) (rs : List Record) (ok : Bool) : Outcome → Prop
   | some (true,slots) => ∃ values, observe (p.reply ok) slots = some (delivered p values) ∧

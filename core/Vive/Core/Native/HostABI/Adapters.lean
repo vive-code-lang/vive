@@ -14,11 +14,13 @@ def borrowedName (symbol : String) (embedded : Bool) :=
 inductive Parameter where
   | single (ty name : String)
   | pointer (ty name : String)
-  | wrapped (ty cpp name : String)
+  | wrapped (ty cpp name : String) (take : Bool := false)
   | range (elem : String) (index : Nat) (bytes : Bool := false)
 
+def Parameter.consumed (ty cpp name : String) : Parameter := .wrapped ty cpp name true
+
 def Parameter.c : Parameter → List String
-  | .single ty name | .pointer ty name | .wrapped ty _ name => [ty ++ name]
+  | .single ty name | .pointer ty name | .wrapped ty _ name _ => [ty ++ name]
   | .range t i _ => [s!"{t} *p{i}", s!"size_t n{i}"]
 
 private def spanType (ty : String) (bytes : Bool) :=
@@ -26,18 +28,21 @@ private def spanType (ty : String) (bytes : Bool) :=
 
 def Parameter.field : Parameter → String
   | .range _ i _ => s!"x{i}"
-  | .single _ n | .pointer _ n | .wrapped _ _ n => n
+  | .single _ n | .pointer _ n | .wrapped _ _ n _ => n
 
-private def Parameter.cpp (p : Parameter) (retain := false) : String := match p with
+private def Parameter.cpp (p : Parameter) (binding := false) (loaned := false) : String := match p with
   | .single ty name | .pointer ty name => ty ++ name
-  | .wrapped _ cpp name => s!"detail::lender<{cpp}> {name}"
+  | .wrapped _ cpp name false => s!"detail::lender<{cpp}> {name}"
+  -- Binding remembers the address. Each invocation supplies the owner again.
+  | .wrapped _ cpp name true => cpp ++ (if binding then "& " else "&& ") ++ name
   | .range t i bytes =>
     let view := spanType t bytes
-    (if retain then s!"detail::retained<{view}>" else view) ++ s!" p{i}"
+    (if binding && !loaned then s!"detail::retained<{view}>" else view) ++ s!" p{i}"
 
 private def Parameter.args : Parameter → List String
   | .single _ name | .pointer _ name => [name]
-  | .wrapped _ _ name => [name ++ ".address()"]
+  | .wrapped _ _ name false => [name ++ ".address()"]
+  | .wrapped _ _ name true => [s!"detail::handle_access::address({name})"]
   | .range _ i _ => [s!"p{i}.data()", s!"p{i}.size()"]
 
 inductive BoundPart where
@@ -52,7 +57,7 @@ def Form.prepared (form : Form) := form matches .bound _
 
 def borrowed (symbol ret : String) (params : List Parameter) (embedded : Bool) (form : Form)
     (extra : List String := []) (loans : Std.HashSet String := {}) :=
-  let formals := params.map fun p => p.cpp (form.prepared && !loans.contains p.field)
+  let formals := params.map fun p => p.cpp form.prepared (loans.contains p.field)
   let (guardName,name,target,formals) := match form with
     | .bound _ =>
       ("VV_BOUND_SPANS_" ++ symbol, "bind", "site.bind", s!"::vive::bound_call<&::{symbol}> &site" :: formals)
@@ -72,7 +77,7 @@ def borrowed (symbol ret : String) (params : List Parameter) (embedded : Bool) (
     "}"] ++ extra ++ ["} }"] ++ entry ++ ["#endif",""])
 
 private def Parameter.raw : Parameter → List String
-  | .single _ n | .pointer _ n | .wrapped _ _ n => [n]
+  | .single _ n | .pointer _ n | .wrapped _ _ n _ => [n]
   | .range _ i _ => [s!"p{i}", s!"n{i}"]
 
 /-- Fields saved by the binder. For a fresh loan these contain integers only. -/
@@ -109,7 +114,7 @@ def BoundFrame.ofParams (symbol : String) (abi : List Parameter) (descriptor : N
     if loaned p then p.keys else
     match p with
     | .range _ i _ => [⟨descriptor i ++ " ",p.field,p.field⟩]
-    | .pointer ty n | .wrapped ty _ n | .single ty n => [⟨ty,n,n⟩]
+    | .pointer ty n | .wrapped ty _ n _ | .single ty n => [⟨ty,n,n⟩]
   { symbol, abi, addresses, arguments, loans,
     fields := stored.map fun x => x.ty ++ x.name ++ ";",
     save := stored.map fun x => s!"  frame->{x.name} = {x.value};",
@@ -129,7 +134,7 @@ def bindSignature (b : BoundFrame) :=
 
 def load (b : BoundFrame) (uses : String → Bool := fun _ => true) :=
   b.addresses.filterMap fun
-    | .pointer ty n | .wrapped ty _ n => if uses n && !b.loans.contains n then some s!"  {ty}{n} = frame->{n};" else none
+    | .pointer ty n | .wrapped ty _ n _ => if uses n && !b.loans.contains n then some s!"  {ty}{n} = frame->{n};" else none
     | _ => none
 
 private def signature (b : BoundFrame) (entry frame : String) :=
@@ -163,7 +168,7 @@ private def calls (b : BoundFrame) : List String :=
   let param := fun (p : Parameter) => if b.loans.contains p.field then p.cpp else match p with
     | .single ty n => ty ++ n
     | .pointer ty n => s!"detail::bindable<{ty}> auto&& {n}"
-    | .wrapped _ cpp n => s!"detail::bindable<{cpp}&> auto&& {n}"
+    | .wrapped _ cpp n _ => s!"detail::bindable<{cpp}&> auto&& {n}"
     | .range t i bytes => s!"detail::bindable<{spanType t bytes}> auto&& p{i}"
   let change := b.addresses.flatMap fun p =>
     if b.loans.contains p.field then
@@ -189,7 +194,7 @@ def header (b : BoundFrame) :=
     "        return detail::" ++ symbol ++ "(" ++ String.intercalate ", " ("&frame_" :: params.flatMap Parameter.raw) ++ ");\n    }"
   let inputs := b.arguments.map fun p => match p with
     | .range t .. => t ++ " (&)[]"
-    | .single ty _ | .pointer ty _ | .wrapped ty _ _ => ty.trim
+    | .single ty _ | .pointer ty _ | .wrapped ty _ _ _ => ty.trim
   let ranges := borrowed b.symbol "bool" b.addresses false (.bound .whole) b.calls b.loans
   String.intercalate "\n" [
     s!"#if defined(__cplusplus) && !defined(VV_BOUND_CALL_{b.symbol})",
