@@ -107,7 +107,9 @@ rows as one span when the source and destination windows fit. The portable provi
 uses checked indexing. The native provider reuses the table across rows
 on AVX-512 (VBMI for byte results, BW for halfwords, F for words) and
 uses ARM NEON for byte rows. It selects the checked loop for other
-widths, machines and incomplete windows. The root package grants
+widths, machines and incomplete windows. For cells wider than one byte,
+it tries the native grid once. If that fails, each row uses the same
+checked lookup as a single span. The root package grants
 `asm:std@1/native/byte_translate.vive` to enable native instructions.
 [Portable provider](byte_translate.vive), [native provider](native/byte_translate.vive),
 [package configuration](../design/packages.md#select-a-native-standard-module).
