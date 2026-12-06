@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Parser
+import Vive.Surface.Frame.Logical.Normalize
 import Vive.Surface.Syntax.Lists
 
 /-! Place names, parameter groups and named frame states of logical
@@ -103,6 +103,7 @@ def remember (types : Std.HashMap String String) (x : Parameter) : Parse (Std.Ha
   return types.insert x.name x.ty
 
 def namedDefaults (known : PlaceTypes) : Parse PlaceTypes := do
+  modify declarationGroups
   let xs ← parameters ["<eof>"] .places {}
   return {known with named := ← xs.foldlM remember known.named}
 

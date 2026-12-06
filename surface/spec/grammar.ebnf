@@ -79,9 +79,10 @@ code-group = "(", code-member, { code-member }, ")" ;
 code-attribute = code-number | code-name | "-", INT | [ "-" ], FLOAT | BYTE-STRING ;
 family-declaration = family-member | logical-type-decl | ambient-declaration ;
 family-member = logical-procedure | logical-provider | "arithmetic", ( "checked" | "wrapping" ), NEWLINE
-                    | "places", ( ":", frame-word | typed-names, { ",", typed-names } ), NEWLINE
-                    | "signature", ":", typed-names, { ",", typed-names }, NEWLINE
+                    | "places", ( ":", frame-word | typed-groups ), NEWLINE
+                    | "signature", ":", typed-groups, NEWLINE
                     | "signature", CORE-NAME, ( logical-signature | grouped-signature ), NEWLINE ;
+typed-groups = typed-names, { [ "," ], typed-names } ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
 family-header = "family", template-head ;
 static-header = "static", "for", family-parameters, "in", ( family-rows | code-name ) ;

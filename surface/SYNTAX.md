@@ -492,8 +492,10 @@ once above the interfaces. With `places: word`, the method
 Use a comma before a group with an explicit type, as in
 `fn visit self, value:u32`.
 
-Use `signature: row:&Row, items:slice<Row>` when just the
-headers share those types. For instance, `fn count(items) -> n:word`
+Use `signature: row:&Row items:slice<Row>` when just the
+headers share those types. In `places` and `signature:`, each type
+ends a group of names. A comma between groups is optional. Words
+such as `edit` and `take` name places in these declarations. For instance, `fn count(items) -> n:word`
 can still declare a word named `row` inside its body.
 
 With the same signature, `fn area(row(width height)) -> size:word`

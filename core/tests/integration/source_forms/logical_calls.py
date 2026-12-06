@@ -586,9 +586,11 @@ fn caller(n) -> first last accepted
 
 def check_selected_inputs(work):
     source = """places: word
-struct Span low high bias:word
+struct Range<T,U> low high:T bias:U
+type Span = Range<word,word>
 struct Box span:Span
-signature: source:&Span, span:Span
+signature: source:&Range<word,word> span:Span
+places low take:word edit high:word
 signature Bounds(span(low high):&Span)
 private fn width ..Bounds bias -> size = high - low + bias
 private fn adjustment(source(..)) -> amount = bias

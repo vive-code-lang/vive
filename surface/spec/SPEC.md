@@ -168,7 +168,9 @@ A logical procedure or named signature can list its input groups directly after 
 
 `places: word` sets the type of subsequent unannotated logical parameters, results and locals in that module. An explicit annotation takes precedence, followed by a named place declaration, then the module default. A named frame such as `fn seq_init(%Deque.empty) -> %Deque` uses the existing ordered fields and private names of the Core frame. Each omitted exit preserves the incoming frame state. A trailing `cold` before the opening parenthesis retains the worker placement hint.
 
-Use `signature: row:ref<Row>, left right:word` for named types
+In `places left right:word ready:bool`, the annotation closes the group of
+names sharing its type. A comma between typed groups is optional.
+Use `signature: row:ref<Row> left right:word` for named types
 that apply only to later procedure headers and named signatures in
 the file. A local named `row` in another body keeps its own type.
 Physical instruction labels such as `signature:` and `columns:` inside a

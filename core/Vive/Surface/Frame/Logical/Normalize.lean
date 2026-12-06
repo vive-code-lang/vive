@@ -57,9 +57,12 @@ def arithmeticHeader (path : String) (tokens : Array Token) :
 namespace Direct
 
 structure Group where
+  inputs : Bool := true
   names : Bool := false
   closed : Bool := false
   nesting : Nat := 0
+
+def Group.restart (g : Group) : Group := {inputs := g.inputs}
 
 def nesting (before : Nat) (word : String) : Nat :=
   if word == "(" || word == "[" then before + 1
@@ -69,19 +72,21 @@ def nesting (before : Nat) (word : String) : Nat :=
 def mode (word : String) := ["edit","val","take","?"].contains word
 
 def separator (g : Group) (prior t next : Token) :=
-  g.names && g.nesting == 0 && t.column > prior.column + prior.text.length && prior.text != ":" && prior.text != "&" &&
-    (mode t.text || t.text == ".." || ((g.closed || next.text == "(") && Identifier.valid t.text))
+  let name := Identifier.valid t.text (!g.inputs)
+  let special := g.inputs && (mode t.text || t.text == ".." || (name && next.text == "("))
+  (!g.inputs || g.names) && g.nesting == 0 && t.column > prior.column + prior.text.length &&
+    prior.text != ":" && prior.text != "&" && ((g.closed && name) || special)
 
 def consume (g : Group) (prior t : Token) : Group :=
   let nesting := nesting g.nesting t.text
   if nesting != 0 then {g with nesting}
   else if t.text == ":" || t.text == ")" || prior.text == ".." then {g with nesting,closed := true}
-  else if t.text == "," then {}
+  else if t.text == "," then g.restart
   else
     let starts := !g.closed && (!mode t.text || mode prior.text)
     {g with nesting,names := g.names || starts}
 
-def completes (g : Group) (word : String) := g.nesting == 0 && ["->","!","="].contains word
+def completes (g : Group) (word : String) := g.inputs && g.nesting == 0 && ["->","!","="].contains word
 
 def scan (ts : Array Token) (i : Nat) (g : Group) (acc : Array Token) : Array Token × Nat :=
   if h : i+1 < ts.size then
@@ -90,12 +95,17 @@ def scan (ts : Array Token) (i : Nat) (g : Group) (acc : Array Token) : Array To
     let prior := ts[i-1]
     let split := separator g prior t ts[i+1]
     let acc := if split then acc.push (t.toSite.token ",") else acc
-    let info := consume (if split then {} else g) prior t
+    let info := consume (if split then g.restart else g) prior t
     scan ts (i+1) info (acc.push t)
   else (acc,i)
 termination_by ts.size - i
 
 end Direct
+
+/-- A named type table has only typed groups. Mode words are ordinary names. -/
+def declarationGroups (s : Cursor) : Cursor :=
+  let (out,j) := Direct.scan s.tokens s.pos {inputs := false} (s.tokens.extract 0 s.pos)
+  {s with tokens := out ++ s.tokens.extract j s.tokens.size}
 
 /-- Direct signatures put default-typed parameters next to their modes.
     A type annotation, field selection or named splice completes its
