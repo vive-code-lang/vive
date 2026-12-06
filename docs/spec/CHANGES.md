@@ -69,6 +69,13 @@ For a [map that returns a wider value than it stores](../../core/design/loop-opt
 the last iteration that fits can compute the full result in the original
 loop. Earlier lanes need only the stored bits.
 
+The [source reader](../../surface/SYNTAX.md#read-part-of-a-call-result)
+can follow a single returned or assigned projection. For more complex
+operands, check `sourceFramed` and name intermediate results if needed.
+The [map](../../core/std/owned_hash_map.vive) and
+[view](../../core/std/byte_views.vive) libraries use the scoped
+failure handler to return or transfer a value on success.
+
 Existing callers need no changes. If a call relied on two separated
 names being read as a single name, write that name without a space.
 
@@ -8726,3 +8733,5 @@ Interface review at `8ef9ed7d0d2063d1da45d460f1e2852e70311e5f`: Review single an
 Interface review at `688fc2fcc078a3c39eee9456fb06d6925318bf70`: Review scoped refusal cleanup, captured collection edits and literal replacements on integer map edges.
 
 Interface review at `844bb5ece6bb5231b74b5e046506cf7ca92f9cb7`: Review the independent scoped owner reader, captured edits and the last wide result of a store.
+
+Interface review at `dbf928668e6abeaad356167120ce24f2555298f8`: Review direct call result selections, scoped initializers and their standard library uses.
