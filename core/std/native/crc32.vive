@@ -1,15 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../crc32_portable.vive
 
-# AArch64 consumes the whole view. The x86 implementation folds stripes
-# modulo the reflected IEEE polynomial and publishes the complete-block prefix.
-private asm proc checksum in data:bytes seed:word used?:word value?:word ok = used value err =
-  target aarch64 __ARM_FEATURE_CRC32.HWCAP_CRC32.crc __AARCH64EL__
-  clobber x9 x10 x11
-  | mov %w[value], %w[seed]
-  | mov %[used], %[data_len]
-  | mov x9, %[data]
-  | mov x10, %[data_len]
+# Finish the x10 bytes at x9 without reading beyond the view.
+fragment Crc32Tail()
   | cmp x10, #8
   | b.lo 2f
   | 1: ldr x11, [x9], #8
@@ -23,6 +16,86 @@ private asm proc checksum in data:bytes seed:word used?:word value?:word ok = us
   | subs x10, x10, #1
   | b.ne 3b
   | 4:
+
+# AArch64 consumes the whole view. On x86-64, used counts complete blocks.
+# In each 512-byte block, CRC32X processes 192 bytes while PMULL folds
+# the next 320 bytes in 64-byte stripes of four 16-byte lanes. K(d) = x^(-8d)
+# modulo 0x1db710641 advances a reflected CRC residue by d bytes.
+# The low and high halves of each lane use K(d) and K(d-8) to fold a
+# subsequent stripe at distance d. XOR the scalar CRC times K(288)
+# into the first lane after folding to 32 bytes. Consuming these last
+# 32 bytes with CRC32X advances the scalar CRC by 320 bytes in total.
+private asm proc checksum in data:bytes seed:word used?:word value?:word ok = used value err =
+  target aarch64 __ARM_FEATURE_CRC32.HWCAP_CRC32.crc __ARM_FEATURE_CRYPTO.HWCAP_PMULL.crypto __AARCH64EL__
+  clobber x[9..16] v[0..8] v[16..21]
+  | mov %w[value], %w[seed]
+  | mov %[used], %[data_len]
+  | mov x9, %[data]
+  | and x10, %[data_len], #-512
+  | cbz x10, 9f
+  | ldr q16, 6f
+  | ldr d18, 8f
+  | ldr q17, 7f
+  | .macro vv_arm_fold lane,part,key
+  | pmull v19.1q, v\lane\().1d, v\key\().1d
+  | pmull2 v20.1q, v\lane\().2d, v\key\().2d
+  | eor v19.16b, v19.16b, v20.16b
+  | eor v\lane\().16b, v19.16b, v\part\().16b
+  | .endm
+  | .macro vv_arm_crc_pair
+  | ldp x13, x14, [x9], #16
+  | crc32x %w[value], %w[value], x13
+  | crc32x %w[value], %w[value], x14
+  | .endm
+  | 1:
+  | add x12, x9, #192
+  | ldp q0, q1, [x12], #32
+  | ldp q2, q3, [x12], #32
+  | mov x15, #4
+  | 2:
+  | ldp q4, q5, [x12], #32
+  | ldp q6, q7, [x12], #32
+  | vv_arm_fold 0, 4, 16
+  | vv_arm_crc_pair
+  | vv_arm_fold 1, 5, 16
+  | vv_arm_crc_pair
+  | vv_arm_fold 2, 6, 16
+  | vv_arm_crc_pair
+  | vv_arm_fold 3, 7, 16
+  | subs x15, x15, #1
+  | b.ne 2b
+  | vv_arm_fold 0, 2, 17
+  | vv_arm_fold 1, 3, 17
+  | fmov d19, %[value]
+  | pmull v19.1q, v19.1d, v18.1d
+  | eor v0.16b, v0.16b, v19.16b
+  | mov %w[value], wzr
+  | .irp lane,0,1
+  | fmov x13, d\lane
+  | umov x14, v\lane\().d[1]
+  | crc32x %w[value], %w[value], x13
+  | crc32x %w[value], %w[value], x14
+  | .endr
+  | mov x9, x12
+  | subs x10, x10, #512
+  | b.ne 1b
+  | b 9f
+  | .balign 8
+  | 6: .quad 0x8f352d95, 0x1d9513d7
+  | 7: .quad 0xf1da05aa, 0x81256527
+  | 8: .quad 0x2c538639
+  | 9:
+  | .purgem vv_arm_fold
+  | .purgem vv_arm_crc_pair
+  | and x10, %[data_len], #511
+  expand Crc32Tail()
+  target aarch64 __ARM_FEATURE_CRC32.HWCAP_CRC32.crc __AARCH64EL__
+  clobber x9 x10 x11
+  | mov %w[value], %w[seed]
+  | mov %[used], %[data_len]
+  | mov x9, %[data]
+  | mov x10, %[data_len]
+  expand Crc32Tail()
   target x86_64 __PCLMUL__.1.ecx.1
   clobber rax rcx xmm0 xmm1 xmm2 xmm3 xmm4 xmm5 xmm6 xmm7
   | mov %[data_len], %[used]

@@ -81,8 +81,14 @@ def exercise(work):
     assert dst.raw == src.raw[1:66].translate(table)
     digest = library.vive_digest
     digest.restype, digest.argtypes = C.c_bool, [C.c_char_p, C.c_size_t, Word, C.POINTER(Word)]
-    data = bytes(range(251))
-    assert digest(data, len(data), 0, C.byref(result)) and result.value == zlib.crc32(data)
+    data = bytes(range(251)) * 10
+    src = C.create_string_buffer(data)
+    for split in (511, 512, 513):
+        assert digest(src, split, 0, C.byref(result))
+        assert result.value == zlib.crc32(data[:split])
+        tail = C.cast(C.byref(src, split), C.c_char_p)
+        assert digest(tail, len(data) - split, result.value, C.byref(result))
+        assert result.value == zlib.crc32(data)
 
     src = work / "index.vive"
     shutil.copyfile(FIXTURES / "typed_modules/std_map.vive", src)

@@ -166,7 +166,12 @@ or Clang's integrated assembler for the runtime-selected function.
 
 [Select the standard implementations](../design/packages.md#select-a-native-standard-module)
 to use CRC or SHA without raising the minimum CPU requirement for
-the application. SHA-1 and SHA-256 test their own capabilities
+the application. On little-endian AArch64, the IEEE CRC-32 provider
+also checks `__ARM_FEATURE_CRYPTO.HWCAP_PMULL.crypto`. With CRC and
+PMULL it folds 512-byte blocks, then uses scalar CRC for the tail.
+With CRC alone it uses scalar CRC throughout. On Apple platforms
+the compiler target must enable both features to select the block
+implementation. SHA-1 and SHA-256 test their own capabilities
 independently. `VIVE_DISABLE_ASM` still selects the portable code.
 
 On x86-64, `target x86_64 cpu.avx512f cpu.avx512cd` requires both

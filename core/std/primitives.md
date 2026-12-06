@@ -59,6 +59,10 @@ The scanner clips its search by the remaining quota, representable cursor positi
 
 Pass the previous register to `crc32_ieee_update` for each borrowed buffer. The caller chooses the initial register and final XOR. For a custom loop, `crc32_ieee_step8` applies eight reflected shifts with polynomial `0xedb88320` to a word, including values above 255. For the unreflected IEEE polynomial, `crc32_ieee_msb_entry` computes the contribution of the low eight bits. Ogg and FFV1 combine that contribution with the previous register shifted left by eight. [CRC32](crc32.vive) · [Step functions](crc32_step.vive) · [Split checksums](../bench/bit-reader/check_le.py)
 
+The [native CRC-32 provider](native/crc32.vive) accepts the same
+register and arbitrary byte alignment. Pass chunks of any size without
+padding. [Select the provider and grant assembly](../design/packages.md#select-a-native-standard-module).
+
 ## Work with strided rows
 
 Import [`byte_views`](byte_views.vive) to borrow whole native objects.
