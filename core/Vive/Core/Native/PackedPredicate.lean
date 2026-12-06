@@ -34,8 +34,9 @@ def packedPredicate (e : Emitter) (p : PackedPredicate.Plan) : Statement := Id.r
     Statement.text s!"{i} += {j};", setup, load j,
     Statement.text s!"{e.place p.field} = VV_LITTLE_WORD({8*n}, field);",
     Statement.text s!"{e.place p.masked} = {e.place p.field} & UINT64_C({p.mask});"]
+  let test := condition p "field"
   let probe := fun j : String => Statement.join "\n" [
-    load j, Statement.text ("if (" ++ condition p "field" ++ ") {"), restore j, go p.found, "}"]
+    load j, Statement.text ("if (" ++ test ++ ") {"), restore j, go p.found, "}"]
   let start : List Statement := [
     Statement.text ("\n#if defined(VV_LITTLE_WORD) && " ++ Target.speed),
     Statement.text s!"if ({i} < {limit}) " ++ "{", setup,
@@ -48,22 +49,34 @@ def packedPredicate (e : Emitter) (p : PackedPredicate.Plan) : Statement := Id.r
     Statement.text s!"const uint64_t available = ({view}.len - offset) / {n};",
     "if (count > available) count = available;",
     "uint64_t pos = 0;"]
-  let lanes := toString p.lanes
-  let test := condition p "group[k]"
-  let grouped : List Statement := [
-    Statement.text ("while (count - pos >= " ++ lanes ++ ") {"),
-    Statement.text s!"  {typ} group[{lanes}]; (memcpy)(group, data + pos * {n}, sizeof group);",
+  let lanes := p.lanes
+  let any := fun (width : Nat) => Statement.join "\n" [
     Statement.text s!"  {typ} any = 0;",
-    Statement.text s!"  for (unsigned k = 0; k < {lanes}; ++k) any |= {test};",
-    "  if (any) {",
-    "    unsigned k = 0;",
-    Statement.text s!"    while (k < {p.lanes - 1} && !({test})) ++k;",
-    restore "pos+k", go p.found, "  }",
+    Statement.text (s!"  for (unsigned k = 0; k < {width}; ++k) " ++ "{"),
+    load "pos+k", Statement.text s!"    any |= {test};", "  }"]
+  -- A nonzero width records the first matching batch. Keeping this fact
+  -- separate from the position lets a status-only exit omit the lane search.
+  let grouped : List Statement := [
+    "unsigned hit = 0;", "if (count > 2) {",
+    Statement.text (s!"while (count - pos >= {lanes}) " ++ "{"),
+    any lanes, Statement.text ("  if (any) { hit = " ++ toString lanes ++ "; break; }"),
     Statement.text s!"  pos += {lanes};", "}"]
+  let smaller := [lanes / 2, lanes / 4, lanes / 8].map fun width => Statement.join "\n" [
+    Statement.text (s!"if (!hit && count - pos >= {width}) " ++ "{"),
+    any width, Statement.text s!"  if (any) hit = {width}; else pos += {width};", "}"]
   let tail : List Statement := [
-    "if (pos < 2) pos = 2;",
-    "for (; pos < count; ++pos) {", probe "pos", "}",
-    restore "count-1", Statement.text s!"++{i};",
+    "if (!hit && pos < count) {", Statement.join "\n" smaller, "}",
+    "if (hit) {",
+    Statement.text (s!"  if (hit == {lanes}) " ++ "{"),
+    any (lanes / 2), Statement.text s!"    if (!any) pos += {lanes / 2};",
+    Statement.text s!"    hit = {lanes / 2};", "  }",
+    "  for (unsigned k = 1; k < hit; ++k) {",
+    load "pos", Statement.text s!"    if ({test}) break;", "    ++pos;", "  }",
+    "} else {", "  if (pos < 2) pos = 2;",
+    "  for (; pos < count; ++pos) {",
+    load "pos", Statement.text (s!"    if ({test}) " ++ "{ hit = 1; break; }"), "  }", "}", "}",
+    "if (!hit) pos = count-1;", restore "pos",
+    Statement.text "if (hit) " ++ go p.found, Statement.text s!"++{i};",
     Statement.text s!"if ({i} < {limit}) " ++ "{", setup, go p.short, "}", go p.finish,
     "}\n#endif\n"]
   return Statement.join "\n" (start ++ grouped ++ tail)

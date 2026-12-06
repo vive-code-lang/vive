@@ -72,8 +72,12 @@ written slot’s change per lap. Other inputs have zero change. Recognizing
 an address with n operations takes O(n log n) time and O(n) space.
 The two scalar probes handle
 early hits. The [C worker](../Vive/Core/Native/PackedPredicate.lean) clips the
-remaining trip count to complete fields, searches batches of 32 halfwords or 16
-32-bit words, then handles the tail. A match before a short read takes the matching branch.
+remaining trip count to complete fields. It searches 64 bytes at a time,
+then tries batches of 32, 16 and 8 bytes and checks the remaining fields.
+A batch with a hit stops the search. If the caller needs the position or
+value, a full batch is narrowed to the first half containing a hit. The
+worker restores the first match, or the last completed field on exhaustion
+or a short read.
 
 The [stride certificate](../Vive/Core/Optimize/PackedPredicate/Stride.lean)
 shows that replaying the final loaded field reconstructs every word slot from

@@ -39,12 +39,12 @@ def check_packed(core, out):
 
         args = [(0, 1, 0, 65), (1, 3, 0, 33), (0, 1, 4, 4),
                 (wrap, 3, 3, 70), (wrap, 3, 0, 40), (5, 1, wrap-4, wrap)]
-        for hit in [0, 1, 2, 15, 16, 17, 31, 32, 47, 62, 64, 65]:
+        for hit in [0, 1, 2, 15, 16, 17, 31, 32, 47, 55, 62, 64, 65]:
             # Alternate signs and include consecutive hits. Position 65
             # leaves the predicate false throughout.
             data = b"".join((bound + (j == hit or j == hit + 1) + sign * (j % 2)).to_bytes(width, "little")
                             for j in range(65))
-            for length in [0, width-1, width, 3*width, 16*width-1, 16*width, 33*width+1, len(data)]:
+            for length in [0, width-1, width, 3*width, 16*width-1, 16*width, 33*width+1, 56*width+1, len(data)]:
                 for params in args:
                     want = expected(data[:length], *params)
                     returns = [word() for _ in want]
