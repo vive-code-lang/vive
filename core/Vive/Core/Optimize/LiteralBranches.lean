@@ -39,6 +39,9 @@ structure Arm (p : CheckedProc) (pc : Nat) (form : Form := .literals) where
     | _ => some ⟨dst,value,next,⟨next,failed,found,.stay⟩⟩
   | _ => none
 
+def literalArm? (p : CheckedProc) (pc : Nat) : Option (Arm p pc) :=
+  arm? .literals p pc
+
 structure Select (p : CheckedProc) (yes no : Nat) (form : Form := .literals) where
   onTrue : Arm p yes form
   onFalse : Arm p no form

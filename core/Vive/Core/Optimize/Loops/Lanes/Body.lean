@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Lanes.Helpers
 import Vive.Core.Optimize.Loops.Lanes.Transfer
+import Vive.Core.Optimize.LiteralBranches
 import Vive.Core.Optimize.Loops.Backing
 import Vive.Core.Optimize.Loops.Lanes.Widths
 import Vive.Core.Optimize.Loops.Lanes.Frontier
@@ -132,12 +133,24 @@ private def Condition.ofTest? (t : Test) : Option Condition := do
 private def Condition.agrees (a b : Condition) : Bool :=
   a == b || (a.cmp == .eq && b.cmp == .eq && a.left == b.right && a.right == b.left)
 
+/-- A test of a computed lane may replace that lane with a constant.
+    The skipped edge already read its value at the comparison. -/
+private def Lap.defaultLane? (lap : Lap) (p : CheckedProc) (test : Test) (pc next : Nat) : Option Lap := do
+  let arm ← LiteralBranches.literalArm? p pc
+  guard (arm.finish == next)
+  let old ← lap.read (.reg arm.dst)
+  guard (old matches .term _)
+  guard (old == test.left || old == test.right)
+  let (lap,value) := lap.value (.select test (.literal arm.value) old)
+  return lap.bind arm.dst value
+
 /-- Follow one lap and retain each checked exit in source order. -/
 private def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
     (ty : Nat → Ty) (inside : Nat → Bool) (count head first : Nat)
     (arm : Option Bool) : Option (Lap × Option Condition) := do
   let mut decision := none
   let mut lap := start
+  let mut defaulted := false
   let mut pc := first
   for _ in [:count] do
     if pc == head then break
@@ -154,12 +167,20 @@ private def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
       else if inside other && !inside next then
         lap ← lap.test c x y false
         pc := other
-      else
+      else if let some test := Condition.ofTest? t then
         let take ← arm
-        let test ← Condition.ofTest? t
         guard (decision.all (test.agrees ·))
         decision := some test
         pc := if take then next else other
+      else
+        guard (inside next && inside other)
+        defaulted := true
+        if let some result := lap.defaultLane? p t next other then
+          lap := result
+          pc := other
+        else
+          lap ← lap.defaultLane? p {t with takeTrue := false} other next
+          pc := next
     | .step (.call name _ actuals windows) next _ =>
       lap ← Helpers.expand effects name lap actuals windows (allowAmbient := true)
       pc := next
@@ -168,6 +189,7 @@ private def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
       pc := next
     | _ => return ← none
   guard (pc == head && !lap.body.reads.isEmpty)
+  guard (!defaulted || !lap.body.terms.any Term.changesFPStatus)
   return (lap,decision)
 
 private def Lap.updates (lap : Lap) (initial : Array (Option Value)) :

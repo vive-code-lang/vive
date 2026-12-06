@@ -291,6 +291,12 @@ fn mix_fields(src:bytes, edit dst:mutbytes)
     mixed = shifted_mix(raw)?
     dst.u32le[i *% 4] = mixed
 
+fn expand_dimensions(src:bytes, edit dst:mutbytes)
+  for i in 0..(src.len >> 2)
+    n = src.u32le[i *% 4] & 65535
+    if !n then n = 65536
+    dst.u64le[i *% 8] = n
+
 fn count_prefix(src:bytes, edit dst:mutbytes)
   for i in 0..(src.len >> 3)
     x = src.u64le[i *% 8]

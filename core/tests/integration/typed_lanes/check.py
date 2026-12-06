@@ -56,6 +56,12 @@ def sobel_frames():
 
 
 def map_frames():
+    cells = [0, 1, 65535, 65536, 0xFFFF1234] * 7
+    fields = struct.pack("<35I", *cells)
+    expanded = struct.pack("<35Q", *((v % 65536) or 65536 for v in cells))
+    yield Frame("expand_dimensions", (fields,), bytes(280), (), True, expanded)
+    yield Frame("expand_dimensions", (fields,), b"!" * 139, (), False, expanded[:136] + b"!!!")
+
     codes = bytes([0x81] * 17 + list(range(16)))
     table = b"".join(struct.pack(">ff", -1, i + 0.5) for i in range(16))
     initial = b"!" * (len(codes) * 4)
