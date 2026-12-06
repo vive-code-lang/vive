@@ -49,4 +49,62 @@ theorem admits (e : Vive.Core.Native.ViewC.Public q symbol value unit)
   simp [preflight,runtime.parsed,Vive.Core.Native.ViewC.preflight,e.last,e.parsed,e.regions,
     e.checks.linked (linked runtime h)]
 
+open Vive.Core.ByteRanges
+
+private theorem readers_iff (link : Helpers.Linked h) (readers writers : List View)
+    (read : ∀ r ∈ readers, r.mode = .read) (write : ∀ w ∈ writers, w.mode = .write) :
+    admit (readers ++ writers) ↔
+      (∀ row ∈ guardRows (fun _ => true) writers,
+        h.valid row.1 ∧ ∀ w ∈ row.2, h.overlap row.1 w = false) ∧
+      ∀ r ∈ readers, h.valid r ∧ ∀ w ∈ writers, h.overlap r w = false := by
+  have cross (r w : View) (hw : w ∈ writers) (vr : r.fits) (vw : w.fits) :
+      h.overlap r w = false ↔ r.loan.compatible w.loan := by
+    have a := (valid_iff _).mpr vr
+    have b := (valid_iff _).mpr vw
+    rw [link.overlap r w a b, overlapOffset_eq a b, no_overlap_iff]
+    simp [Vive.Memory.Loan.compatible, View.loan, write w hw]
+  rw [guardRows_iff (fun _ => true) (fun w => h.valid w) (fun a b => h.overlap a b = false)]
+  simp only [Bool.true_or, true_implies, admit_iff, List.pairwise_append,
+    List.forall_mem_append, link.valid, valid_iff]
+  constructor
+  · rintro ⟨⟨vr, vw⟩, _, ww, rw⟩
+    exact ⟨⟨vw, ww.imp_of_mem fun ha hb => (cross _ _ hb (vw _ ha) (vw _ hb)).mpr⟩,
+      fun r hr => ⟨vr r hr, fun w hw => (cross _ _ hw (vr r hr) (vw w hw)).mpr (rw r hr w hw)⟩⟩
+  · rintro ⟨⟨vw, ww⟩, checked⟩
+    have vr := fun r hr => (checked r hr).1
+    refine ⟨⟨vr, vw⟩, ?_, ww.imp_of_mem fun ha hb => (cross _ _ hb (vw _ ha) (vw _ hb)).mp,
+      fun r hr w hw => (cross _ _ hw (vr r hr) (vw w hw)).mp ((checked r hr).2 w hw)⟩
+    apply List.pairwise_iff_getElem.mpr
+    intro i j hi hj _
+    exact .inr ⟨read _ (List.getElem_mem hi), read _ (List.getElem_mem hj)⟩
+
+/-- The flat range tests in `HostABI.bindRanges` decide admission. Reuse
+    requires the same writers, including the frame and results. Each skipped
+    range must occur among the previously admitted readers. Several ranges
+    may share one argument's `same` test. Shape and storage lifetime are
+    separate obligations. -/
+theorem rebind_iff (link : Helpers.Linked h) (args : List α) (view : α → View)
+    (writers old : List View) (reuse : Bool) (same : α → Bool)
+    (read : ∀ a ∈ args, (view a).mode = .read) (write : ∀ w ∈ writers, w.mode = .write)
+    (bound : reuse → (∀ r ∈ old, r.mode = .read) ∧ admit (old ++ writers))
+    (hit : ∀ a ∈ args, reuse → same a → view a ∈ old) :
+    ((¬reuse → ∀ row ∈ guardRows (fun _ => true) writers,
+        h.valid row.1 ∧ ∀ w ∈ row.2, h.overlap row.1 w = false) ∧
+      ∀ a ∈ args, (!reuse || !same a) →
+        h.valid (view a) ∧ ∀ w ∈ writers, h.overlap (view a) w = false) ↔
+      admit (args.map view ++ writers) := by
+  rw [readers_iff link _ writers (by simpa using read) write]
+  simp only [List.forall_mem_map]
+  cases reuse
+  · simp
+  · obtain ⟨ro, ok⟩ := bound rfl
+    obtain ⟨apart, checked⟩ := (readers_iff link old writers ro write).mp ok
+    constructor
+    · rintro ⟨_, fresh⟩
+      refine ⟨apart, fun a ha => ?_⟩
+      cases eq : same a
+      · exact fresh a ha (by simp [eq])
+      · exact checked _ (hit a ha rfl eq)
+    · exact fun both => ⟨fun _ => apart, fun a ha _ => both.2 a ha⟩
+
 end ViveProofs.Renderer.Views.Runtime

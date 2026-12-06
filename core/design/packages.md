@@ -2130,8 +2130,11 @@ When most addresses are stable, `vive::borrowed::call_bound` can do
 both steps. Pass the original arguments in order. Wrap each pointer or
 range that can change in `watch` unless it already uses `reborrow`.
 The first call binds every address.
-A change in a watched address or count triggers a full bind. When
-both match, `watch` still uses the saved pointer. Reset the frame when
+A change in a watched address or count binds the current arguments.
+If the writable ranges stay fixed, a new reader only needs checking
+against those ranges. The binder can reuse the other checks without
+keeping another copy of the arguments. When the address and count
+match, `watch` still uses the saved pointer. Reset the frame when
 a retained loan ends, even if the next loan starts at the same address.
 For retained ranges, `bind` and `call_bound` accept named containers
 and borrowed views. Keep their backing storage alive. A failed bind

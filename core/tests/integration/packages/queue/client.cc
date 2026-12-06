@@ -333,6 +333,10 @@ static void check_bound_calls() {
     assert(read(src, &other) && other == 9);
     key.field_index = 0;
     assert(read(src, &out) && out == 7 && other == 9);
+    uint8_t pair[] = {11, 12};
+    assert(copy.bind(pair, 1, pair + 1, 1, &key, &out));
+    assert(!copy.bind(pair, 2, pair + 1, 1, &key, &out) && !copy());
+    assert(copy.bind(pair + 1, 1, pair, 1, &key, &out) && copy() && pair[1] == 11);
     assert(vive_take_note(notes.get(), &note));
     assert(v::call_bound(append, 0, left.get(), 3, notes.get(), right.get(), &out));
     assert(out == 7 && vive_take_note(notes.get(), &note) && note == 3);

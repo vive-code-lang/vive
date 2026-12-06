@@ -426,8 +426,8 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     BoundFrame.ofParams symbol abi (fun i => layout.ctype slots[i]!.ty) loans
   if form.prepared then
     let b := frame ()
-    let ranges := guardHostRanges layout owned views ("frame" :: results) false module.fixedReads minimum failure
-    let prepare := ["  frame->owner = 0;"] ++ ranges ++ descriptors ++ b.save ++
+    let ranges := bindRanges layout owned views results module.fixedReads minimum b.sameAddresses
+    let prepare := ranges ++ descriptors ++ b.save ++
       ["  frame->owner = (uintptr_t)frame;", "  return true;"]
     let bind := b.bindSignature ++ " {\n" ++ String.intercalate "\n" prepare ++ "\n}\n"
     let current := views.filterMap fun (s,i) => if loans.contains s!"x{i}" then describe s i else none

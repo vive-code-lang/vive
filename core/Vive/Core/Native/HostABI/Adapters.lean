@@ -156,6 +156,19 @@ def BoundFrame.ofParams (symbol : String) (abi : List Parameter) (descriptor : N
 
 namespace BoundFrame
 
+def sameAddresses (b : BoundFrame) : Std.HashMap String String := Id.run do
+  let mut same := {}
+  for p in b.addresses do
+    let old := "frame->" ++ p.field
+    let keys := if b.loans.contains p.field then
+      p.keys.map fun x => s!"frame->{x.name} == {x.value}"
+    else match p with
+      | .reader _ _ n => [s!"{old}.value == {n}.value", s!"{old}.domain == {n}.domain"]
+      | .range _ i _ => [s!"(uintptr_t){old}.data == (uintptr_t)p{i}", s!"{old}.len == n{i}"]
+      | _ => [old ++ " == " ++ p.field]
+    same := same.insert p.field (String.intercalate " && " keys)
+  return same
+
 def tag (b : BoundFrame) := "vv_bound_" ++ b.symbol
 
 def storage (b : BoundFrame) :=

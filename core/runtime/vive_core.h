@@ -535,6 +535,13 @@ static inline bool vv_addr_range_open(vv_addr_range *range, const void *data, si
     return range->first && range->first <= range->last;
 }
 
+/* Recover the endpoints of an already admitted object. */
+static inline vv_addr_range vv_object_range(const void *p, size_t width) {
+    uintptr_t first = (uintptr_t)p;
+    vv_addr_range range = {first, first + (width - 1)};
+    return range;
+}
+
 static inline bool vv_addr_ranges_overlap(vv_addr_range a, vv_addr_range b) {
     return a.first <= b.last && b.first <= a.last;
 }
