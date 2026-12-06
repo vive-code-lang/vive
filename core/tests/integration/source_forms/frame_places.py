@@ -402,6 +402,7 @@ def main():
             ('scaled', [(0, 0), (3, 7)]),
             ('overwrite', [(0, 6), (7, 11)]),
             ('selected', [(0, 0), (1, 12)]),
+            ('count_set', [(3, 0), (7, 2)]),
         ]:
             run_cases(live, name, work, cases)
             report = subprocess.check_output([BIN/'vive', 'coverage', live, name])

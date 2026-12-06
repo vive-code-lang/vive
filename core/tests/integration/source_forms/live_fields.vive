@@ -58,3 +58,11 @@ fn selected(input) -> result
   step = 9
   if input then set rows[nonzero(input)?](step, total: rows[1].step + 3)
   return rows[1].total
+
+fn count_set(set) -> result
+  row = Counter<word>(..0, step: set in (2+3)..9)
+  if !row.step goto write
+  set row.total 1
+  write:
+  set row(total: row.total + row.step)
+  return row.total

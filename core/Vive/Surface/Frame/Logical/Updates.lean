@@ -97,9 +97,18 @@ def assign (path : String) (ts dest out : Array Token) :
     let out := if row.ending matches .semi _ then written.push (at_ ";") else written
     assign path ts dest out more
 
+/-- At a statement boundary a colon can end a label. Inside an
+    expression, e.g. `Item(..0, flag: set in (lo+1)..hi)`, it cannot. -/
+private def atHead (ts : Array Token) : Nat → Bool
+  | 0 => true
+  | i+1 => match ts[i]!.text with
+    | "{" | "}" | ";" => true
+    | ":" => i > 0 && atHead ts (i-1)
+    | _ => false
+
 def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token) : Except String (Array Token) :=
   if i < ts.size then
-    if Calls.recordUpdate ts i ts.size then
+    if Calls.recordUpdate ts i ts.size && atHead ts i then
       match read {path,tokens:=ts,pos:=i,logicalFrame:=true} with
       | .error e _ => .error e
       | .ok fields c => do
