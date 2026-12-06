@@ -293,6 +293,31 @@ def boundMember? (s : Callables) (ty method : String) : Except String (Option St
         found := some (key,n)
   return found.map Prod.snd
 
+private def receiverHeads (ty : String) : Except String (List String) := do
+  let (name,args) ← Core.typeApplication ty
+  if let ("ref",[pointee]) := (name,args) then
+    return [name,(← Core.typeApplication pointee).1]
+  return [name]
+
+/-- Preserve written receiver names and bound interfaces. An alias can
+    also use the ordinary procedures of its fully expanded type. -/
+def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
+    (call : String) (typeOf findCall : String → m (Option String)) : m (Option (String × String)) := do
+  let [key,_] := (Source.Targets.name call).splitOn "." | return none
+  let method := call.drop (key.length + 1)
+  let some ty ← typeOf key | return none
+  if ty == "mutbytes" && method == "write" then return none
+  let spelling := (ty.splitOn "@").head!
+  let written ← liftM (receiverHeads spelling)
+  let select (heads : List String) := heads.findSomeM? fun head => findCall (head ++ "_" ++ method)
+  if let some target ← select written then return some (key,target)
+  if let some target ← liftM (s.boundMember? ty method) then return some (key,target)
+  let some aliases := s.aliasScope.bind (·.get.toOption) | return none
+  unless written.any (fun n => (aliases.alias? n).isSome) do return none
+  let expanded ← liftM (aliases.resolve s.parameters spelling)
+  let heads ← liftM (receiverHeads expanded.spelling)
+  return (← select (heads.filter (!written.contains ·))).map (key, ·)
+
 def lookup (s : Callables) (target : String) : Except String (Option Callable) := do
   if !target.contains '<' then return s.find? target
   let (name,args) ← qualifiedApplication target

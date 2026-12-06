@@ -706,23 +706,13 @@ structure ResolvedCall where
     procedure. Resolve it before choosing a result context. -/
 def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall) := do
   unless (← get).logical.isSome do return none
-  let [receiver,method] := t.text.splitOn "." | return none
-  let some ty ← nameType receiver | return none
-  if ty == "mutbytes" && method == "write" then return none
-  let bindReceiver := fun target => do
-    let token := {t with text := target}
-    let recv := (← get).cursor.placeExpr {t with text := receiver}
-    return (← lookupCall token).map fun c => ResolvedCall.mk token (#[recv] ++ args) c
-  let app ← liftM <| Core.typeApplication ((ty.splitOn "@").head!)
-  let mut receivers := [app]
-  if let ("ref",[pointee]) := app then
-    receivers := receivers ++ [← liftM (Core.typeApplication pointee)]
-  for (name,_) in receivers do
-    let target ← callTarget (name ++ "_" ++ method)
-    if ← hasCall target then return ← bindReceiver target
   let calls := (← get).calls
-  let some target ← liftM (calls.boundMember? ty method) | return none
-  bindReceiver target
+  let some (receiver,target) ← calls.receiverTarget? t.text nameType (fun name => do
+    let target ← callTarget name
+    return if ← hasCall (Source.Targets.name target) then some target else none) | return none
+  let token := {t with text := target}
+  let recv := (← get).cursor.placeExpr {t with text := receiver}
+  return (← lookupCall token).map fun c => ResolvedCall.mk token (#[recv] ++ args) c
 
 def resolveCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall) := do
   let token := {t with text := ← callTarget t.text}

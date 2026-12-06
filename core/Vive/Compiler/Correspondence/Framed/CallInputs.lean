@@ -17,19 +17,10 @@ structure Callee where
 
 private def member? (ctx : Context) (t : Token) : Read (Option Callee) := do
   if ctx.source.body.logical.isNone then return none
-  let [key, method] := t.text.splitOn "." | return none
-  let some ty ← nameType key | return none
+  let some (key,target) ← ctx.calls.receiverTarget? t.text nameType (fun name => do
+    let target := resolveTarget ctx name
+    return if ctx.calls.contains (Source.Targets.name target) then some target else none) | return none
   let fields := (← get).scope.fieldNames
-  if ty == "mutbytes" && method == "write" then return none
-  let app ← liftM (Core.typeApplication (ty.splitOn "@").head!)
-  let choices ← match app with
-    | ("ref", [p]) => do pure [app, ← liftM (Core.typeApplication p)]
-    | _ => pure [app]
-  for (record, _) in choices do
-    let target := resolveTarget ctx (record ++ "_" ++ method)
-    if let some signature := ctx.calls.find? target then
-      return some ⟨t,{t with text := target},signature,some key,fields⟩
-  let some target ← liftM (ctx.calls.boundMember? ty method) | return none
   let signature ← liftM (ctx.calls.lookup target)
   return signature.map fun c => ⟨t,{t with text := target},c,some key,fields⟩
 

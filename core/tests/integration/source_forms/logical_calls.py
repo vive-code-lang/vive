@@ -1120,7 +1120,7 @@ fn caller(val xb yb) -> narrow wide negzero
 type PairSource = &Pair
 fn Pair_lower(pair:ref<Pair>) -> field:ref<word>@pair, tag:word
   return &pair.a, 1
-fn lower(source:&Pair) -> first:&word@source, side:word = source.lower()?
+fn lower(source:PairSource) -> first:&word@source, side:word = source.lower()?
 fn upper(pair:PairSource) -> field:ref<word>@pair, tag:word
   return &pair.b, 2
 """)
@@ -1146,6 +1146,7 @@ fn caller(val x) -> selected side original
 """, [WORD])
         assert observe(fn, 0) == (1, 1, 0)
         assert observe(fn, 4) == (13, 2, 4)
+        check_framed(work)
 
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word
