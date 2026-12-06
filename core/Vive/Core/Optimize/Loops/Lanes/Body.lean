@@ -92,30 +92,12 @@ private def prefixCursor? (unitCursors : Array Nat) (relation : IR.WordRelation)
   | .less | .atMost | .different => return (i,limit)
   | _ => none
 
-/-- Interpret original checked operations along a complete backedge, preserving
-slot identity through copies. The lap's final transfer must make every read
-and guard a function of the ordinal and stable inputs. Independent reductions
-are the only additional loop-carried words that a group can update. -/
-private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
-    (unitCursors : Array Nat) (known : List (Nat × UInt64)) (cmp : Cmp) (left right : Arg) (yes no : Nat)
-    (h : p.code[head]? = some (.step (.cmp cmp left right) yes no)) : Option (Plan p) := do
-  let inside := fun pc => members.binSearchContains pc (· < ·)
-  let taken := inside yes
-  guard (taken != inside no)
-  let first := if taken then yes else no
-  let relation := cmp.edge taken
-  let (counter,limit) ← prefixCursor? unitCursors relation left right <|>
-    prefixCursor? unitCursors relation.flip right left
-  let slots := p.decl.slots.toArray
-  let ty := fun (i : Nat) => slots[i]!.ty
-  let initial := slots.mapIdx fun i s =>
-    if s.ty.isScalar then some ((known.lookup i).elim (.input i) Value.literal) else none
-  let views := slots.mapIdx fun i s => if s.ty.isByteView then some (ViewBinding.whole i) else none
-  -- Bound the expanded callees across the whole lap, including repeated
-  -- visits to the same acyclic helper from distinct call sites.
-  let mut lap : Lap := ⟨{},initial,views,unitCursors,64 + 4 * members.size⟩
+/-- Follow one lap and retain each checked exit in source order. -/
+private def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
+    (ty : Nat → Ty) (inside : Nat → Bool) (count head first : Nat) : Option Lap := do
+  let mut lap := start
   let mut pc := first
-  for _ in [:members.size] do
+  for _ in [:count] do
     if pc == head then break
     guard (inside pc)
     match ← p.code[pc]? with
@@ -139,15 +121,56 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
       pc := next
     | _ => return ← none
   guard (pc == head && !lap.body.reads.isEmpty)
+  return lap
+
+private def Lap.updates (lap : Lap) (initial : Array (Option Value)) :
+    Array Nat × Array Reduction × Array (Nat × Value) := Id.run do
   let mut cursors := #[]
   let mut reductions := #[]
   let mut writes := #[]
-  for i in [:slots.size] do
+  for i in [:initial.size] do
     if lap.frame[i]! == initial[i]! then continue
     let some v := lap.frame[i]! | continue
     if increment lap.body i v then cursors := cursors.push i
     else if let some r := reduction? lap.body i v then reductions := reductions.push r
     else writes := writes.push (i,v)
+  return (cursors,reductions,writes)
+
+private def Body.tableExtents? (body : Body) (bounds : Thunk StoredWord.Bounds)
+    (ty : Nat → Ty) (ok : Value → Bool) : Option (List (Nat × Nat)) := do
+  let mut tables : Std.HashMap Nat Nat := {}
+  for term in body.terms do
+    if let .gather view layout index := term then
+      guard (ty view == .bytes && ok index)
+      let bytes := gatherExtent bounds.get layout index
+      guard (bytes < UInt64.size)
+      tables := tables.insert view (max bytes (tables.getD view 0))
+  return tables.toList
+
+/-- Interpret original checked operations along a complete backedge, preserving
+slot identity through copies. The lap's final transfer must make every read
+and guard a function of the ordinal and stable inputs. Independent reductions
+are the only additional loop-carried words that a group can update. -/
+private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
+    (unitCursors : Array Nat) (known : List (Nat × UInt64)) (cmp : Cmp) (left right : Arg) (yes no : Nat)
+    (h : p.code[head]? = some (.step (.cmp cmp left right) yes no)) : Option (Plan p) := do
+  let inside := fun pc => members.binSearchContains pc (· < ·)
+  let taken := inside yes
+  guard (taken != inside no)
+  let first := if taken then yes else no
+  let relation := cmp.edge taken
+  let (counter,limit) ← prefixCursor? unitCursors relation left right <|>
+    prefixCursor? unitCursors relation.flip right left
+  let slots := p.decl.slots.toArray
+  let ty := fun (i : Nat) => slots[i]!.ty
+  let initial := slots.mapIdx fun i s =>
+    if s.ty.isScalar then some ((known.lookup i).elim (.input i) Value.literal) else none
+  let views := slots.mapIdx fun i s => if s.ty.isByteView then some (ViewBinding.whole i) else none
+  -- Bound the expanded callees across the whole lap, including repeated
+  -- visits to the same acyclic helper from distinct call sites.
+  let start : Lap := ⟨{},initial,views,unitCursors,64 + 4 * members.size⟩
+  let lap ← start.run? effects p ty inside members.size head first
+  let (cursors,reductions,writes) := lap.updates initial
   guard (cursors.contains counter)
   let spans := lap.body.requiredSpans
   guard (spans.all fun s => cursors.contains s.cursor &&
@@ -164,15 +187,9 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   guard (!lap.body.stores.isEmpty || !reductions.isEmpty || !lap.body.tests.isEmpty)
   let body := lap.body
   let bounds := Thunk.mk fun _ => body.upperBounds
-  let mut tables : Std.HashMap Nat Nat := {}
-  for term in body.terms do
-    if let .gather view layout index := term then
-      guard (ty view == .bytes && ok index)
-      let bytes := gatherExtent bounds.get layout index
-      guard (bytes < UInt64.size)
-      tables := tables.insert view (max bytes (tables.getD view 0))
+  let tables ← body.tableExtents? bounds ty ok
   return ⟨head,counter,limit,body,bounds,rfl,Thunk.mk (fun _ => body.wordRanges),rfl,
-    cursors,reductions,writes,tables.toList,{},64+4*members.size-lap.mapperSteps,⟨cmp,left,right,yes,no,h⟩,none,
+    cursors,reductions,writes,tables,{},64+4*members.size-lap.mapperSteps,⟨cmp,left,right,yes,no,h⟩,none,
     body.transfer? counter reductions bounds,rfl⟩
 
 def compile? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
