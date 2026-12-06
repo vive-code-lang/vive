@@ -35,6 +35,23 @@ def forwardActuals (site : Token) (args : List α) (fields : List (String × Boo
       if live || (← get).logical.isNone then requireVisible site key
       return supply key
 
+/-- In `..row ..`, the record supplies the roles it declares. The trailing
+    marker permits the remaining names to come from the caller's scope. -/
+def operandSources? (range : Option OperandRange) (fields : Expr → Option ProductFields) :
+    Option (String → Option OperandRange) :=
+  if let some (.fields src true) := range then
+    (fields src).map fun product =>
+      let names := product.byName.get
+      fun key => if names.contains key then range else some .scope
+  else some (fun _ => range)
+
+def State.sourceFields (s : State) := s.shapes.fieldsOf? (fun n => s.types[s.path n]?)
+
+/-- A choice between two places cannot authorize a transfer. Leave its
+    marker empty so the argument matcher requests an explicit move. -/
+def operandMode (range : Option OperandRange) (marker : String) :=
+  if marker == "move" && (range matches some (.fields _ true)) then "" else marker
+
 /-- Labels must follow the marker and select omitted positions in order.
     Expression evaluation begins only after the actual list is complete. -/
 def expandArguments (site : Token) (args : List Expr) (fields : List β)
@@ -51,6 +68,9 @@ def expandArguments (site : Token) (args : List Expr) (fields : List β)
       positional := positional.push arg
   let overrides := labels.toList
   expandRangeM site positional.toList fields rangeArgument fun gap omitted => do
+    let range := operandRange? gap
+    let some select := operandSources? range (← get).sourceFields
+      | problem site "a lexical fallback needs a known record source"
     let mut pending := overrides
     let mut middle := #[]
     for field in omitted do
@@ -60,13 +80,13 @@ def expandArguments (site : Token) (args : List Expr) (fields : List β)
           pending := later
           middle := middle.push value
           continue
-      let value ← match operandRange? gap with
+      let value ← match select (key field) with
         | some (.fill e) => pure e
-        | some (.fields source) => pure (.field source label)
+        | some (.fields source _) => pure (.field source label)
         | _ => do
           requireVisible label label.text
           pure ((← get).cursor.placeExpr label)
-      let marker := mode field value
+      let marker := operandMode range (mode field value)
       middle := middle.push (if marker.isEmpty then value else .unary (gap.site.token marker) value)
     if let (label,_) :: _ := pending then
       if omitted.any (fun field => key field == label.text) then

@@ -301,7 +301,7 @@ frame-value-arguments = frame-value-argument, { ",", frame-value-argument } ;
 (* Named operands immediately follow a range in declaration order. *)
 frame-value-argument = [ CORE-NAME, ":" ], logical-value | argument-range
                      | ( "edit" | "move" ), frame-place, { frame-place } ;
-argument-range = "..", [ field-literal | place-path ] ;
+argument-range = "..", [ field-literal | place-path, [ ".." ] ] ;
 field-literal = [ "-" ], ( INT | FLOAT ) | "true" | "false" ;
 frame-primary = family-name | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
               | ".", "(", [ frame-value-arguments ], ")"

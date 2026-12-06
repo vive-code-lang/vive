@@ -109,6 +109,11 @@ For `fn count(data:&buffer<u8>, limit:word) -> n:word`,
 `limit`. The same rule applies to `count(..)` when `data` is a local
 owner or an opened field. An existing reference passes through unchanged.
 
+`count(..packet ..)?` looks for each input among the fields of `packet`.
+The trailing `..` supplies a caller's place when the field is missing.
+If `packet` has both `data` and `limit`, the call uses `packet.limit`.
+Write `count(..packet .., limit: n)?` to choose `n` explicitly.
+
 ### Name a place and choose its lifetime
 
 Use `place lane = lane0` to give a whole place a local name. Reads,

@@ -437,6 +437,13 @@ A logical call in an expression can forward any one contiguous run of matching i
 
 Named operands immediately after a range override individual positions. In `request(.., count: limit)?`, the `count` input comes from `limit`. In `Row(1, ..bounds, middle: value, 2)`, the first and last positional operands select the ends of the record. The range fills the fields between them by name from `bounds`, using `value` for `middle`. Each named position must belong to the range and appear once, in declaration order. The source can omit the overridden field. Explicit operands keep their usual modes and evaluate once at their position. This rule also applies to constructor literals, as in `Row(..0, count: width)`. [Executable cases](../../core/tests/integration/source_forms/logical_calls.py)
 
+The projected range `..source ..` in a call or constructor permits a
+lexical fallback. `source` must have visible record fields. Each named
+override supplies its explicit operand. Otherwise the record supplies
+the role if it declares a field of that name, and the caller supplies a
+visible place only when that field is absent. Adding a field can therefore
+change the selected operand. Supply a named `move` for a transfer.
+
 A standalone `f(..)?` also follows the logical input convention if
 every parameter is live on entry, neither exit declares a result,
 and the range supplies any required edit or move markers. A forwarded
@@ -1618,7 +1625,7 @@ frame-value-arguments = frame-value-argument, { ",", frame-value-argument } ;
 (* Named operands immediately follow a range in declaration order. *)
 frame-value-argument = [ CORE-NAME, ":" ], logical-value | argument-range
                      | ( "edit" | "move" ), frame-place, { frame-place } ;
-argument-range = "..", [ field-literal | place-path ] ;
+argument-range = "..", [ field-literal | place-path, [ ".." ] ] ;
 field-literal = [ "-" ], ( INT | FLOAT ) | "true" | "false" ;
 frame-primary = family-name | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
               | ".", "(", [ frame-value-arguments ], ")"

@@ -35,11 +35,20 @@ theorem rangeSource_iff : Reads Parser.rangeSource s e t ↔ RangeSource s e t :
   simp only [reads_bind,reads_identifier,reads_get,fieldLoop_iff,and_assoc,exists_and_left,exists_eq_left']
   rfl
 
+def ProjectedArgument (gap : Token) (s : Cursor) (e : Expr) (t : Cursor) :=
+  ∃ source u, RangeSource s source u ∧
+    (((token u).text = ".." ∧ .binary gap source (.name (token u)) = e ∧ advance u = t) ∨
+     ((token u).text ≠ ".." ∧ .field source gap = e ∧ u = t))
+
+theorem projectedArgument_iff : Reads (Parser.projectedArgument gap) s e t ↔ ProjectedArgument gap s e t := by
+  simp only [Parser.projectedArgument, ProjectedArgument, reads_bind, rangeSource_iff, reads_peek, reads_ite,
+    reads_take, reads_pure, and_assoc, exists_and_left, exists_eq_left', beq_iff_eq, true_and, exists_const]
+
 inductive Remaining (s : Cursor) : Expr → Cursor → Prop
   | bare (close : (token (advance s)).text = ")" ∨ (token (advance s)).text = ",") :
       Remaining s (.name (token s)) (advance s)
-  | source (root : projected (advance s)) (path : RangeSource (advance s) val t) :
-      Remaining s (.field val (token s)) t
+  | source (root : projected (advance s)) (path : ProjectedArgument (token s) (advance s) val t) :
+      Remaining s val t
   | pos (value : FillLiteral false (advance s) val) :
       Remaining s (.unary (token s) val) (advance (advance s))
   | neg (minus : (token (advance s)).text = "-") (value : FillLiteral true (advance (advance s)) val) :
@@ -49,8 +58,11 @@ theorem Remaining.span (h : Remaining s e t) : Span s t := by
   cases h
   · exact .advance
   · rename_i path
-    obtain ⟨_,_,links,_⟩ := path
-    exact (Span.advance.trans .advance).trans links.span
+    obtain ⟨_,_,⟨_,_,links,_⟩,ending⟩ := path
+    have span := (Span.advance.trans .advance).trans links.span
+    rcases ending with ⟨_,_,rfl⟩ | ⟨_,_,rfl⟩
+    · exact span.trans .advance
+    · exact span
   · exact Span.advance.trans .advance
   · exact (Span.advance.trans .advance).trans .advance
 
@@ -136,10 +148,10 @@ theorem argument_iff : Reads (Parser.argument mode) s e t ↔ CallActual mode Re
     subst mode
     simp only [pure_bind, reads_bind, reads_take, reads_peek, and_assoc, exists_and_left, exists_eq_left']
     rw [reads_ite, reads_ite, accept_bind]
-    simp only [reads_ite,reads_bind,reads_peek,reads_syntaxError,reads_pure,rangeSource_iff,
+    simp only [reads_ite,reads_bind,reads_peek,reads_syntaxError,reads_pure,projectedArgument_iff,bind_pure,
       and_assoc,exists_and_left,exists_eq_left',false_and,exists_false,and_false,or_false,↓reduceIte,Bool.false_eq_true]
     constructor
-    · rintro (⟨end_,rfl,rfl⟩ | ⟨_,⟨root,_,_,path,rfl,rfl⟩ |
+    · rintro (⟨end_,rfl,rfl⟩ | ⟨_,⟨root,path⟩ |
         ⟨_,⟨minus,valid,_,_,read,rfl,rfl⟩ | ⟨_,valid,_,_,read,rfl,rfl⟩⟩⟩)
       · exact .bare (by simpa using end_)
       · exact .source root path
@@ -151,7 +163,7 @@ theorem argument_iff : Reads (Parser.argument mode) s e t ↔ CallActual mode Re
       cases h with
       | bare close => exact .inl ⟨by simpa using close,rfl,rfl⟩
       | source root path =>
-        refine .inr ⟨?_,.inl ⟨root,_,_,path,rfl,rfl⟩⟩
+        refine .inr ⟨?_,.inl ⟨root,path⟩⟩
         simp only [Bool.or_eq_true,beq_iff_eq]
         rintro (close|close) <;> unfold projected at root <;> rw [close] at root <;> contradiction
       | pos value =>

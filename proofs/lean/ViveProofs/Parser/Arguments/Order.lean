@@ -32,13 +32,14 @@ private theorem partitioned {step : Expr → Parts → Compile (ForInStep Parts)
     rw [left,right,h,k]
     cases e : namedArgument? x <;> simp [e,positional,List.append_assoc]
 
-def supplied (s : Cursor) (gap : Expr) (key : String) (mode : Expr → String) : Option Expr := do
+def supplied (s : Cursor) (sources : String → Option OperandRange) (gap : Expr) (key : String)
+    (mode : Expr → String) : Option Expr := do
   let label := gap.site.token key
-  let value ← match operandRange? gap with
+  let value ← match sources key with
     | some (.fill e) => some e
-    | some (.fields source) => some (.field source label)
+    | some (.fields source _) => some (.field source label)
     | _ => if s.hasPlace key then some (s.placeExpr label) else none
-  let mode := mode value
+  let mode := operandMode (operandRange? gap) (mode value)
   return if mode.isEmpty then value else .unary (gap.site.token mode) value
 
 inductive Aligned (key : β → String) (supply : β → Option Expr) : List β → List (Token × Expr) → List Expr → Prop
@@ -76,8 +77,9 @@ private theorem picks {supply : State → β → Option Expr} {step : β → Pla
 theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β → String) (mode : β → Expr → String)
     (seg : (positional args).span (!rangeArgument ·) = (pre,gap::post))
     (ok : Reads (expandArguments site args fields key mode) s out t) :
-    t = s ∧ out.length = fields.length ∧ ∃ ys, out = pre ++ ys ++ post ∧
-      Aligned key (fun f => supplied s.cursor gap (key f) (mode f))
+    t = s ∧ out.length = fields.length ∧ ∃ sources ys,
+      operandSources? (operandRange? gap) s.sourceFields = some sources ∧ out = pre ++ ys ++ post ∧
+      Aligned key (fun f => supplied s.cursor sources gap (key f) (mode f))
         ((fields.drop pre.length).take (fields.length - pre.length - post.length))
         (args.filterMap namedArgument?) ys := by
   unfold expandArguments at ok
@@ -93,12 +95,16 @@ theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β �
   dsimp only at done
   rw [values,names] at done
   obtain ⟨_,bound,ys,fill,eq⟩ := (expandRangeM_iff site _ fields _ _ seg).mp done
+  obtain ⟨_,_,get_,fill⟩ := (reads_bind ..).mp fill
+  obtain ⟨rfl,rfl⟩ := reads_get.mp get_
+  split at fill <;> try exact (refused fill).elim
+  rename_i sources find
   obtain ⟨⟨all,rest⟩,_,walk,tail⟩ := (reads_bind ..).mp fill
   cases rest with
   | cons pair more => cases pair; simp [reads_ite,refused] at tail
   | nil =>
     obtain ⟨same,rfl⟩ := (reads_pure _).mp tail
-    let selected := fun (q : State) f => supplied q.cursor gap (key f) (mode f)
+    let selected := fun (q : State) f => supplied q.cursor sources gap (key f) (mode f)
     obtain ⟨rfl,zs,used,aligned⟩ := picks (key:=key) (supply:=selected) walk rfl (by
       intro f a u r v h
       simp only [pure_bind] at h
@@ -110,7 +116,7 @@ theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β �
           exact ⟨value,later,rfl,rfl,.inr ⟨k,eq,beq_iff_eq.mp name⟩⟩
       all_goals
         unfold selected supplied
-        generalize operandRange? gap = choice at h ⊢
+        generalize sources (key f) = choice at h ⊢
         rcases choice with _|(_|_|_)
         all_goals first
           | cases h; exact ⟨_,_,rfl,rfl,.inl ⟨rfl,rfl⟩⟩
@@ -125,7 +131,7 @@ theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β �
             exact ⟨_,_,rfl,rfl,.inl ⟨rfl,by simp [visible]⟩⟩)
     change all.toList = zs at used
     subst ys; subst zs
-    refine ⟨rfl,?_,_,eq,aligned⟩
+    refine ⟨rfl,?_,sources,_,find,eq,aligned⟩
     rw [eq,List.length_append,List.length_append,aligned.width]
     simp only [List.length_take,List.length_drop]
     omega

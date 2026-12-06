@@ -364,7 +364,7 @@ fn caller(left right:word) -> a b c:word
   place packet.bounds
   span := Span(1, ..bounds, 3)
   base := advance(..packet.bounds, 2)?
-  total := price(..packet, base)?
+  total := price(..packet ..)?
   return span.low, span.high, total + word(span.scale)
 """
     fn = export(work, source, [WORD, WORD])
@@ -373,8 +373,10 @@ fn caller(left right:word) -> a b c:word
     bad = work / "bad.vive"
     for example, why in [
         (source.replace("1, ..bounds", "1, ..packet"), b"has no field 'low'"),
-        (source.replace("price(..packet, base)", "price(..packet, advance(..bounds, 1)?)"),
+        (source.replace("price(..packet ..)", "price(..packet .., base: advance(..bounds, 1)?)"),
          b"overlaps a live loan"),
+        (source.replace("price(..packet ..)", "price(..packet .., ..bounds)"), b"expected one forwarded"),
+        (source.replace("price(..bounds:&Pair", "price(take ..bounds:Pair"), b"Pass 'move"),
         (source.replace("  base := advance(..packet.bounds", "  held := &packet.bounds\n  base := advance(..held"),
          b"may write back"),
     ]:

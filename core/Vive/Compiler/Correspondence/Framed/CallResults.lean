@@ -209,7 +209,8 @@ theorem Callee.recorded {callee : Callee} (run : ((callee.bind given dest expect
       site.arguments.formals = callee.signature.inputs ∧ site.success.names = callee.signature.successResults.map (·.name) ∧
       CallOutputs.roles site.failure? = failureRoles callee.signature site.success dest.isSome ∧
       site.success.results = value ∧
-      Forward argumentName ((callee.supplied given).map Input.term) ((callee.formals given).map Input.term) site.arguments.expanded := by
+      (callee.formals given).map (List.map Input.term) = .ok site.arguments.inferred ∧
+      Forward argumentName ((callee.supplied given).map Input.term) site.arguments.inferred site.arguments.expanded := by
   obtain ⟨⟨arg,at_⟩,_,rest⟩ := Core.Result.bind_ok run
   obtain ⟨⟨frame,prepared⟩,_,rest⟩ := Core.Result.bind_ok rest
   obtain ⟨⟨span,invoked⟩,_,rest⟩ := Core.Result.bind_ok rest
@@ -221,9 +222,9 @@ theorem Callee.recorded {callee : Callee} (run : ((callee.bind given dest expect
   let plan := InvocationPlan.mk callee.written (callee.symbol ctx) frame.signature.frame arg.val results span.failure? span.span.1 span.span.2
   have record : done.program.calls = accepted.program.calls.push plan := by
     exact congrArg (fun p => p.2.program.calls) (Except.ok.inj eq).symm
-  refine ⟨plan,by simp [record],rfl,rfl,arg.property.2.2,shape.1,shape.2,?_,?_⟩
+  refine ⟨plan,by simp [record],rfl,rfl,arg.property.2.2,shape.1,shape.2,?_,arg.property.2.1,?_⟩
   · exact congrArg Prod.fst (Except.ok.inj eq)
-  rw [←arg.property.1,←arg.property.2.1]
+  rw [←arg.property.1]
   exact arg.val.forwarded
 
 /-- A relay has one ordinary call and a return for each continuation.

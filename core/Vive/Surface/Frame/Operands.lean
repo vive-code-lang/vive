@@ -92,11 +92,12 @@ def parseArguments := parseOperands id (parseWord [",",")"])
 /-- Bare and projected ranges select places. A literal supplies a
     value at each position, preserving the typed zero initializer. -/
 inductive OperandRange where
-  | scope | fields (source : Expr) | fill (value : Expr)
+  | scope | fields (source : Expr) (fallback : Bool) | fill (value : Expr)
 
 def operandRange? : Expr → Option OperandRange
   | .name t => if t.text == ".." then some .scope else none
-  | .field e t => if t.text == ".." then some (.fields e) else none
+  | .field e t => if t.text == ".." then some (.fields e false) else none
+  | .binary {text := "..", ..} source (.name {text := "..", ..}) => some (.fields source true)
   | e@(.unary t value) =>
     if t.text == ".." then some (.fill (if value matches .literal _ 0 then e else value)) else none
   | _ => none
@@ -163,6 +164,8 @@ def resultOperand : Parse Expr := do
   let e ← scopedValue (Surface.Parser.argument true)
   if operandRange? e matches some .scope then
     Surface.syntaxError (e.site.token "..") "expected a scalar literal or source place after '..'"
+  if operandRange? e matches some (.fields _ true) then
+    Surface.syntaxError (e.site.token "..") "a lexical fallback requires a call or constructor"
   return e
 
 /-- At the declared width, each typed zero already occupies one place. -/
@@ -170,7 +173,7 @@ def resultRange? (es : List Expr) (width : Nat) : Option (String → Expr) :=
   if es.length == width && es.all (fun e => !rangeArgument e || (e matches .unary _ (.literal _ 0))) then none
   else es.findSome? fun e => match operandRange? e with
     | some (.fill value) => some fun _ => value
-    | some (.fields source) => some fun key => .field source (e.site.token key)
+    | some (.fields source false) => some fun key => .field source (e.site.token key)
     | _ => none
 
 inductive CallOperand where

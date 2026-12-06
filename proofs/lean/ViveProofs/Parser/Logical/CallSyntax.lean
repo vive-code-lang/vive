@@ -59,10 +59,12 @@ private theorem actual (read : Children g body child) (forms : Supplies g shapes
     cases h with
     | bare => exact start.seq .absent
     | source _ path =>
-      obtain ⟨root,_,fields,_⟩ := path
+      obtain ⟨_,_,⟨root,_,fields,_⟩,ending⟩ := path
       have key : AngleSyntax g core _ _ := .lexical (scope.names .advance root)
       have item := (key.seq (links scope.advance.advance fields)).grant (forms.get "place-path" placePath (by simp [shapes]))
-      exact start.seq item.right.present
+      rcases ending with ⟨dot,_,rfl⟩ | ⟨_,_,rfl⟩
+      · exact start.seq (item.seq (AngleSyntax.literal dot).present).right.present
+      · exact start.seq (item.seq .absent).right.present
     | pos arg =>
       have item := fieldLiteral forms scope.advance arg .absent (fun _ => rfl)
       exact start.seq item.left.present

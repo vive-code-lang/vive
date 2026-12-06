@@ -14,7 +14,13 @@ structure Callee where
   signature : Callable
   receiver : Option (Expr × String) := none
   fieldNames : Std.HashMap String (String × List String)
+  sourceFields : Expr → Option Surface.Frame.ProductFields
   forwardedMode : Source.Formal → Expr → String
+
+def sourceFields (ctx : Context) (s : Environment) :=
+  let types := s.types
+  let names := s.scope.names
+  ctx.source.environment.shapes.fieldsOf? (fun n => types[names.place n]?)
 
 private def resolved (ctx : Context) (s : Environment) (t : Token) (target : String)
     (c : Callable) (receiver : Option Surface.Frame.Callables.Receiver := none) : Callee :=
@@ -23,7 +29,7 @@ private def resolved (ctx : Context) (s : Environment) (t : Token) (target : Str
   let names := s.scope.names
   let types := s.types
   ⟨t, {t with text := target}, c, receiver.map (ctx.calls.receiverInput c cursor t),
-    fields, ctx.calls.forwardedMode c (fun n => types[names.place n]?)⟩
+    fields, sourceFields ctx s, ctx.calls.forwardedMode c (fun n => types[names.place n]?)⟩
 
 private def member? (ctx : Context) (t : Token) : Read (Option Callee) := do
   if ctx.source.body.logical.isNone then return none
@@ -93,26 +99,29 @@ private def Input.fromPlace (ref : Expr) (mode : String) : Input :=
 
 /-- Each inferred position chooses its own authored operand or the
     selected field, lexical place or literal. No evaluation happens here. -/
-def Input.inferred (names : Std.HashMap String (String × List String)) (given : List Input)
-    (site : Surface.Site) : String → (Expr → String) → Input :=
+def Input.inferred (names : Std.HashMap String (String × List String))
+    (fields : Expr → Option Surface.Frame.ProductFields) (given : List Input)
+    (site : Surface.Site) : Core.Result (String → (Expr → String) → Input) := do
   let cursor : Surface.Cursor := {path := "", tokens := #[], fieldNames := names}
   let gap? := given.find? (fun arg => arg.spelling == "..")
+  let range := gap?.bind (Surface.Frame.operandRange? ∘ Input.term)
+  let some select := Surface.Frame.operandSources? range fields | throw "a lexical fallback needs a known record source"
   let named := given.filterMap fun arg => do
     let (label,value) ← Surface.Frame.namedArgument? arg.term
     return (label.text,{arg with term := value})
-  fun key mode => Id.run do
+  return fun key mode => Id.run do
     if let some value := named.lookup key then return value
-    let place := fun e => Input.fromPlace e (mode e)
+    let place := fun e => Input.fromPlace e (Surface.Frame.operandMode range (mode e))
     if let some gap := gap? then
-      match Surface.Frame.operandRange? gap.term with
-      | some (.fields parent) => return place (.field parent (gap.term.site.token key))
+      match select key with
+      | some (.fields parent _) => return place (.field parent (gap.term.site.token key))
       | some (.fill value) => return {gap with term := value}
       | _ => pure ()
     return place (cursor.placeExpr (site.token key))
 
-def Callee.formals (c : Callee) (given : List Input) : List Input :=
-  let field := Input.inferred c.fieldNames given c.target.toSite
-  c.signature.inputs.map (fun f => field f.name (c.forwardedMode f))
+def Callee.formals (c : Callee) (given : List Input) : Core.Result (List Input) := do
+  let field ← Input.inferred c.fieldNames c.sourceFields given c.target.toSite
+  return c.signature.inputs.map (fun f => field f.name (c.forwardedMode f))
 
 def Callee.supplied (c : Callee) (given : List Input) :=
   let positional := Input.positional given
@@ -120,14 +129,28 @@ def Callee.supplied (c : Callee) (given : List Input) :=
   | none => positional
   | some (place,mode) => Input.fromPlace place mode :: positional
 
-def Callee.arguments (c : Callee) (given : List Input) :=
-  forwarded (c.supplied given) (c.formals given) Input.spelling
+def Callee.arguments (c : Callee) (given : List Input) : Core.Result (List Input × List Input) := do
+  let formals ← c.formals given
+  let args ← forwarded (c.supplied given) formals Input.spelling
+  return (formals,args)
 
 /-- A field receiver occupies the first position. An omitted range
     takes its names and modes from consecutive live formals. -/
-theorem Callee.arguments_iff (c : Callee) :
-    c.arguments given = .ok args ↔ Forward Input.spelling (c.supplied given) (c.formals given) args :=
-  forwarded_iff
+theorem Callee.arguments_iff (c : Callee) {formals : List Input} :
+    c.arguments given = .ok (formals,args) ↔
+      c.formals given = .ok formals ∧ Forward Input.spelling (c.supplied given) formals args := by
+  constructor
+  · intro found
+    obtain ⟨_,selected,next⟩ := Core.Result.bind_ok found
+    obtain ⟨_,read,same⟩ := Core.Result.bind_ok next
+    rcases Prod.mk.inj (Except.ok.inj same) with ⟨rfl,rfl⟩
+    exact ⟨selected,forwarded_iff.mp read⟩
+  · rintro ⟨selected,h⟩
+    unfold Callee.arguments
+    rw [selected]
+    change (forwarded (c.supplied given) formals Input.spelling >>= fun xs => pure (formals,xs)) = _
+    rw [forwarded_iff.mpr h]
+    rfl
 
 /-- Recover a contextual cast from the authored read and its receiving type. -/
 def Input.readAs (x : Input) (dst : Option String) (expected : Option String := none) : Read String := do
@@ -240,7 +263,7 @@ private def parameter (scope : PlaceScope) (c : Callable) (f : Source.Formal) (a
 abbrev Bindings := List (String × String)
 
 def Callee.Written (c : Callee) (given : List Input) (a : Arguments) :=
-  a.supplied = (c.supplied given).map Input.term ∧ a.inferred = (c.formals given).map Input.term ∧
+  a.supplied = (c.supplied given).map Input.term ∧ (c.formals given).map (List.map Input.term) = .ok a.inferred ∧
     a.formals = c.signature.inputs
 
 private def closing (steps : List Surface.Frame.Close) : Read Unit :=
@@ -266,7 +289,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     (indexed : Bool) (results : Read (List (Option String))) : Read {a // c.Written given a ∧ a.scope = scope} := do
   match expand : c.arguments given with
   | .error reason => throw reason
-  | .ok args =>
+  | .ok (formals,args) =>
     let fields := c.signature.inputs
     let hints ← if !c.signature.typeParams.isEmpty then do
       let types ← results
@@ -337,9 +360,11 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     if h : inputs.map NamedInput.formal = fields.map Source.Formal.name ∧ original.length = inputs.length ∧
         Observes scope original inputs then
       let written := (c.supplied given).map Input.term
-      let inferred := (c.formals given).map Input.term
-      have forwarded : Forward argumentName written inferred original := ((c.arguments_iff).mp expand).map
-      return ⟨⟨written,inferred,original,forwarded,fields,inputs,h.1,h.2.1,scope,h.2.2,onRefusal⟩,⟨rfl,rfl,rfl⟩,rfl⟩
+      let inferred := formals.map Input.term
+      have selected := (c.arguments_iff).mp expand
+      have forwarded : Forward argumentName written inferred original := selected.2.map
+      have read := congrArg (Except.map (List.map Input.term)) selected.1
+      return ⟨⟨written,inferred,original,forwarded,fields,inputs,h.1,h.2.1,scope,h.2.2,onRefusal⟩,⟨rfl,read,rfl⟩,rfl⟩
     else throw s!"input arity of '{c.target.text}'"
 
 def Callee.evaluate (c : Callee) (given : List Input) (indexed := false)

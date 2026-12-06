@@ -95,6 +95,13 @@ With two three-byte rows and a pitch of five, the call reads indices at
 offsets 0–2 and 5–7. If each table cell is two bytes wide, it writes
 12 contiguous bytes.
 
+You can write `byte_lookup_rows(..shape ..)?` here. For each input,
+the compiler first looks for a field on `shape`. The last `..` lets it
+borrow `src`, `table` and `dst` from the caller. If you have a separate
+`limit` for the number of indices per row, write
+`byte_lookup_rows(..shape .., count: limit)?`. That explicit argument
+wins over `shape.count`.
+
 Choose one provider for the three operations. The portable provider
 uses checked indexing. The native provider reuses the table across rows
 on AVX-512 (VBMI for byte results, BW for halfwords, F for words) and

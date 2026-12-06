@@ -38,7 +38,8 @@ private theorem After.argument (term : Terminal base.tokens) (reads : Readers ba
     split
     · exact After.pure _
     split
-    · resolve After.rangeSource
+    · unfold Vive.Surface.Parser.projectedArgument
+      resolve After.rangeSource
     · apply After.bind _ _ (After.accept "-")
       intro neg
       apply After.bind _ _ After.peek

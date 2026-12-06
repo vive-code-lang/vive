@@ -199,6 +199,22 @@ fn close_counter(take c:Count)
     invoke(app, error="Pass 'move c'")
 
 
+def projected_inputs(work):
+    source = "struct Limits start spare:word\nfn read_limits() -> row:Limits = Limits(3, 9)\n"
+    lib = package(work, "limits", source)
+    app = package(work, "rates", """fn charge(start rate:word) -> n:word = start * rate
+fn total(rate:word) -> n:word
+  limits := read_limits()?
+  first := charge(..limits ..)?
+  return first + charge(..limits .., rate: rate)?
+""", "limits")
+    args = ("run", "--entry", "total", "--inputs", "7")
+    assert invoke(app, *args)["result"] == 42
+    (lib / "lib.vive").write_text(source.replace("spare", "rate"))
+    for cache in ("cache", "cold"):
+        assert invoke(app, *args, cache=cache)["result"] == 48
+
+
 def policy_diamond(work):
     methods = """method pick<T> in r:ref<T> x:word out?:word ok = out err =
 proc apply<T> in r:ref<T> x:word out?:word ok = out err =
@@ -359,6 +375,7 @@ if __name__ == "__main__":
         opened_calls(Path(d))
         explicit_selections(Path(d))
         receiver_calls(Path(d))
+        projected_inputs(Path(d))
         scope(Path(d))
         logical_ambiguity(Path(d))
         policy_diamond(Path(d))

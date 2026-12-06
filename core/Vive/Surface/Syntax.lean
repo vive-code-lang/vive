@@ -389,6 +389,11 @@ def Parser.rangeSource : Parse Expr := do
   while ← accept "." do source := .field source (← identifier)
   return source
 
+def Parser.projectedArgument (gap : Token) : Parse Expr := do
+  let source ← Parser.rangeSource
+  if (← peek).text == ".." then return .binary gap source (.name (← take))
+  return .field source gap
+
 def Parser.windowPrefix? (logical : Bool) : Parse (Option Token) := do
   if logical && (← peek).text == ".." then return some (← take)
   return none
@@ -474,7 +479,7 @@ mutual
     let next ← peek
     if next.text == ")" || next.text == "," then return .name gap
     if Identifier.valid next.text && !["true","false"].contains next.text then
-      return .field (← Parser.rangeSource) gap
+      return ← Parser.projectedArgument gap
     let negative ← accept "-"
     let t ← peek
     unless t.text.front.isDigit || (!negative && (t.text == "true" || t.text == "false")) do

@@ -286,10 +286,13 @@ where
     let some fields := shape.product | throw s!"..0 needs visible product fields for '{ty}'"
     return .record ty (← fields.ordered.mapM fun f => inside f.2)
 
-def RecordShapes.selected? (shapes : RecordShapes) (ty field : String) : Option String := do
+def RecordShapes.referent? (shapes : RecordShapes) (ty : String) : Option RecordShape := do
   let (kind,args) ← (Core.typeApplication ((ty.splitOn "@").head!)).toOption
   let parent ← if kind == "ref" then Prod.fst <$> (Core.typeApplication args.head!).toOption else pure kind
-  (← shapes.lookup? parent).selectors.lookup field
+  shapes.lookup? parent
+
+def RecordShapes.selected? (shapes : RecordShapes) (ty field : String) : Option String := do
+  (← shapes.referent? ty).selectors.lookup field
 
 /-- A projected place keeps its specialized field type through nested
     records and a shared reference to the enclosing object. -/
