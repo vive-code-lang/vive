@@ -1864,9 +1864,19 @@ that owner until publication and the transfer are both complete.
 Otherwise a nested call can see the vacant slot or an unfinished
 version.
 
-### Edit a mobile record from a host method
+### Borrow a mobile record from a host method
 
 A host method can borrow a mobile record that requires disposal.
+For a shared `job:&Print` input, a C callback receives a
+`vv_read_Print` by value. C++20 can take the existing `vv_ref_Print`
+and pass it to workers such as `v::vive_print_number` in the same
+package. Keep the reader within the callback and preserve the loan
+on success and refusal. The package supplies the domain for the
+borrowed value. A nested edit still requires a disjoint target.
+See [the print reader and its caller](../tests/integration/packages/queue/image.vive).
+
+### Edit a mobile record from a host method
+
 Each `edit image:Image` parameter gives the callback a `vv_loan_Image *`.
 Use the loan for nested calls into the same package.
 

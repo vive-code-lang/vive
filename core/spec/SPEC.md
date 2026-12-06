@@ -2138,6 +2138,13 @@ settles its remaining editable stores. A host must supply this method
 itself because `export-vtable` cannot name the original handle.
 [Store and host example](../tests/integration/open_interface/README.md#reenter-a-package-with-a-store)
 
+An open method can read a mobile record through a parameter such
+as `job:&Print`. The host receives the address and disposer domain
+of the borrowed value. It may pass that reader to a nested call
+in the same package and must release all such borrows before
+the callback returns. The lender keeps the value on both exits.
+[Shared reader example](../design/packages.md#borrow-a-mobile-record-from-a-host-method)
+
 An open method can also edit a mobile record held by a move-only host
 owner. Its fields must admit inline storage and disposal. Each edited record
 has its own typed loan. A host may bind the exact live carrier or open a

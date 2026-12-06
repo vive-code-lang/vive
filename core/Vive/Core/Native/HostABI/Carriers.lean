@@ -24,6 +24,13 @@ def cppReader (t : Ty) := s!"::vive::value_ref<{carrier t true}, {reader t}>"
 def reads (owned : Std.HashSet Ty) (s : Slot) :=
   (s.ty matches .ref _) && owned.contains s.ty.referent
 
+/-- A package can lend an interior value without a host-owned carrier.
+    Its domain is the imported disposer cell or a stable local cell. -/
+def readerDomain (l : Layout) (t : Ty) (name : String) : String × List String :=
+  match l.importedDrop? t with
+  | some field => (field, [])
+  | none => (name, [s!"  static void (*const {name})({l.ctype t} *) = {l.dropName t};"])
+
 /-- An established range proves the two addresses. The disposer itself
     can change between calls, even if a bound address hasn't moved. -/
 def wrongDomain (l : Layout) (t : Ty) (x : String) :=

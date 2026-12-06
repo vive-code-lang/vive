@@ -109,11 +109,8 @@ def inputChecks (p : Checked) (t : Ty) (i : Nat) (failure : String) : List Strin
 /-- The inline header already imports a stable pointer. A linked entry
     provides its own static pointer for a field without a host carrier. -/
 def readOutput (l : Layout) (t : Ty) (i : Nat) : List String :=
-  match l.importedDrop? t with
-  | some field => [s!"  {reader t} x{i}; x{i}.domain = &{field};"]
-  | none =>
-    [s!"  static void (*const domain{i})({l.ctype t} *) = {l.dropName t};",
-     s!"  {reader t} x{i}; x{i}.domain = &domain{i};"]
+  let (domain, setup) := readerDomain l t s!"domain{i}"
+  setup ++ [s!"  {reader t} x{i}; x{i}.domain = &{domain};"]
 
 def localArg (l : Layout) (owned : Std.HashSet Ty) (s : Slot) (i : Nat) : List String :=
   match type? l s with

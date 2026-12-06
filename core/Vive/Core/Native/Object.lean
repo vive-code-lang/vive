@@ -15,10 +15,12 @@ private def rustInterface (records : List Record) (t : Ty) (methods : List (Stri
   let name := objectName t
   let table := name ++ "_vtable"
   let transfer := "vv_transfer_" ++ name
+  let reader := "vv_reader_" ++ name
   let fields := methods.map fun (member,slots) =>
     let args := slots.flatMap fun slot => match Foreign.tableParam records slot with
       | .readBytes => ["*const u8","usize"]
       | .writeBytes => ["*mut u8","usize"]
+      | .ownerRead _ => [reader]
       | .objectRef e => ["*const " ++ rustType e]
       | .objectSlice e => ["*const " ++ rustType e,"usize"]
       | .objectOut (.slice .bytes) => ["*mut *const core::ffi::c_void","*mut usize"]
@@ -38,7 +40,11 @@ private def rustInterface (records : List Record) (t : Ty) (methods : List (Stri
       "#[repr(C)] pub struct " ++ transfer ++
         " { pub store: *mut core::ffi::c_void, pub drop: unsafe extern \"C\" fn(*mut core::ffi::c_void) }\n"
     else ""
-  carrier ++ "#[repr(C)] pub struct " ++ table ++ " { " ++ String.intercalate " " fields ++ " }\n" ++
+  let arg := if methods.any (fun (_,slots) => slots.any (fun slot => (Foreign.readerInput? records slot).isSome)) then
+      "#[repr(C)] pub struct " ++ reader ++
+        " { pub value: *const core::ffi::c_void, pub domain: *const core::ffi::c_void }\n"
+    else ""
+  arg ++ carrier ++ "#[repr(C)] pub struct " ++ table ++ " { " ++ String.intercalate " " fields ++ " }\n" ++
   "#[repr(C)] pub struct " ++ name ++ " { pub state: *const core::ffi::c_void, pub vtable: *const " ++ table ++ " }"
 
 private def rustDeclaration (p : Checked) (t : Ty) : Result String := do
@@ -113,7 +119,8 @@ private def aggregates (p : Checked) (roots : List Ty) : Result (List Ty) := do
       if r.vtable.isEmpty then return ← typeDependencies p t
       -- A loan needs only a tag. A transfer names the owner's inline fields.
       return r.vtable.flatMap fun (_,slots) => slots.filterMap fun slot =>
-        if slot.2 == .edit && (Foreign.privateCarrier? p.records slot).isSome then none
+        if (Foreign.readerInput? p.records slot).isSome then none
+        else if slot.2 == .edit && (Foreign.privateCarrier? p.records slot).isSome then none
         else methodLayout? slot
     | _ => typeDependencies p t
   return (← Analysis.Postorder.ofRoots roots visible).1.filter fun t => t matches .array .. | .named ..

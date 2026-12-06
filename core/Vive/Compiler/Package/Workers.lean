@@ -15,7 +15,7 @@ open Core
 /-- An indirect call exchanging a handle has a package-local
     adapter. Other providers can remain in the caller's translation unit. -/
 def suppliedLeaf (records : List Record) (d : Proc) : Option NativeLeaf :=
-  if (Foreign.hostOwners records d).isEmpty then d.nativeLeaf else none
+  if Foreign.needsOwnerAdapter records d then none else d.nativeLeaf
 
 structure Assignment where
   name : String

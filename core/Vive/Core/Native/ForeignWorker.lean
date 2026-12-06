@@ -101,6 +101,21 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
     let ty := if Foreign.isStore s.ty then HostABI.stateLoan s.ty else HostABI.Snapshot.loan s.ty
     let drop := if Foreign.isStore s.ty then "" else ", " ++ e.layout.dropName s.ty
     "  " ++ ty ++ " " ++ loan i ++ " = {" ++ arg i ++ ", NULL" ++ drop ++ "};"
+  let reading := fun i => arg i ++ "_reader"
+  let readers := args.filterMap fun (s,i) =>
+    if let .ownerRead t := shape s then some (t,i) else none
+  let domain := fun t => HostABI.Snapshot.readerDomain e.layout t (e.layout.dropName t ++ "_domain")
+  -- Guarded and ordinary entries share the same domain address when
+  -- they lend a resident to the same bound host callback.
+  let domains := (readers.map Prod.fst).eraseDups.map fun t =>
+    let (tag, defns) := domain t
+    if defns.isEmpty then "" else
+      let guard_ := "VV_DECL_" ++ tag
+      String.intercalate "\n" (["#ifndef " ++ guard_, "#define " ++ guard_] ++ defns ++ ["#endif",""])
+  let borrows := readers.map fun (t,i) =>
+    let address := if e.valueInputs.contains i then arg i else "*" ++ arg i
+    "  const " ++ HostABI.Snapshot.reader t ++ " " ++ reading i ++
+      " = {" ++ address ++ ", &" ++ (domain t).1 ++ "};"
   -- The method owns every input transfer even on refusal or a nested
   -- fault. Reentry and fault cleanup follow the loans for edited arguments.
   let taken := fun i => arg i ++ "_take"
@@ -161,6 +176,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       | .objectOut (.slice _) => ["&" ++ out i,"&" ++ out i ++ "_len"]
       -- Empty byte-backed windows need not have an aligned base.
       | .objectView t => [s!"{len} ? ({objectName t} *){data} : NULL",len]
+      | .ownerRead _ => [reading i]
       | .ownerIn _ => [taken i]
       | .objectEdit _ => [if lends[i]?.getD false then "&" ++ loan i else arg i]
       | _ => [if !s.live then "&" ++ out i else if e.valueInputs.contains i then arg i else "*" ++ arg i]
@@ -219,7 +235,8 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
     (Foreign.receiverHandle? records (s.ty,s.methodMode)).map (·,i)
   let owned := handles.filterMap fun (t,_) => if Foreign.isStore t then none else some t
   let edited := stores.filterMap fun (s,_) => if Foreign.isStore s.ty then none else some s.ty
-  let declarations := String.join ((owned ++ edited).eraseDups.map fun t => HostABI.Snapshot.state e.layout t true)
+  let types := (owned ++ edited ++ readers.map Prod.fst).eraseDups
+  let declarations := String.join (types.map (HostABI.Snapshot.state e.layout · true) ++ domains)
   let badLoans := handles.map fun (t,i) =>
     let x := out i
     if Foreign.isStore t then s!"!{x} || {HostABI.refusedState e.layout t x}"
@@ -246,7 +263,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   return declarations ++ cb.definition ++ prototype ++ " {\n" ++ String.intercalate "\n"
     (["  /* Trusted ABI, exit occupancy and nounwind; no foreign semantics are proved. */"] ++ temps ++
      (if e.fpEnvironment then ["  vv_ieee_control " ++ stem ++ "env = vv_ieee_save();"] else []) ++
-     cb.setup ++ loans ++ transfers ++ call ++
+     cb.setup ++ loans ++ borrows ++ transfers ++ call ++
      (if e.fpEnvironment then ["  vv_ieee_restore(" ++ stem ++ "env);"] else []) ++
      cb.fault ++ fault ++ accept ++ ["  if (" ++ status ++ ") {"] ++ admit ++ copies true ++ ["  } else {"] ++
      discardOwners ++ copies false ++ ["  }", "  return " ++ status ++ ";", "}"])

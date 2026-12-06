@@ -40,6 +40,7 @@ def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position 
     else "const " ++ loanElement t ++ " *"
   | .objectOut (.slice t) => "const " ++ loanElement t ++ " *"
   | .objectView t | .objectIn t | .objectOut t | .objectRef t | .objectSlice t => objectName t
+  | .ownerRead t => "struct " ++ HostABI.Snapshot.reader t
   | .ownerIn t => "struct " ++ HostABI.transferName t
   | .ownerOut t => HostABI.ownerResultName t
   | .bufferIn | .bufferOut => "vv_buffer"
@@ -52,7 +53,7 @@ def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position 
 def foreignArguments (p : Foreign.Param) (symbol := "") (i := 0) (records : List Record := []) : List String :=
   let ty := foreignObjectType p symbol i records
   match p with
-  | .wordIn | .objectIn _ | .bufferIn | .ownerIn _ => [ty]
+  | .wordIn | .objectIn _ | .bufferIn | .ownerIn _ | .ownerRead _ => [ty]
   | .objectRef _ => ["const " ++ ty ++ " *"]
   | .objectView _ => [ty ++ " *", "size_t"]
   | .objectSlice _ => ["const " ++ ty ++ " *", "size_t"]
@@ -259,6 +260,7 @@ def parameterWord : Foreign.Param → String
   | .wordIn => "w" | .wordOut => "W" | .bufferIn => "b" | .bufferOut => "B"
   | .readBytes => "s" | .writeBytes => "S"
   | .recordOut fields => "R" ++ Identifier.sequence fields
+  | .ownerRead t => "l" ++ Naming.typeLabel t
   | .ownerIn t => "t" ++ Naming.typeLabel t
   | .ownerOut t => "T" ++ Naming.typeLabel t
   | .objectEdit t => "e" ++ Naming.typeLabel t

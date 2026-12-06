@@ -191,7 +191,7 @@ def buildWorker (layout : Placement) (options : RecipeOptions) (member : String)
   let recipe := {
     symbol := member, roots := [(member,member)], host := false, freshBanks := layout.convention.fresh member
     flags := layout.convention.flags.getD member 0
-    stateTypes := Foreign.hostOwners layout.workers.graph.records layout.workers.byName[member]!.decl
+    stateTypes := (bodies.flatMap (fun q => Foreign.hostOwners records q.decl)).eraseDups
     boundEntries := layout.framesFor member
     directEntry? := direct.1
     directCalls := direct.2
@@ -322,7 +322,7 @@ def buildHost (layout : Placement) (options : RecipeOptions) (entry : Export) : 
   return ({worker with
     symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, freshBanks := true
     callSite := entry.callSite, boundCall := entry.boundCall, boundEntries := []
-    entryRanges := entry.entryRanges, stateTypes := hostStateTypes worker.records q.decl
+    entryRanges := entry.entryRanges, stateTypes := (hostStateTypes worker.records q.decl ++ worker.stateTypes).eraseDups
     runtime := layout.convention.runtime root || q.decl.args.head?.any (·.ty == .owner)},uses)
 
 structure Units where

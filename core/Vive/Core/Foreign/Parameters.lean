@@ -23,7 +23,8 @@ inductive Param where
   | objectRef (ty : Ty) | objectSlice (ty : Ty)
   | recordOut (fields : List String)
   | callback (slots : MethodSlots)
-  | objectEdit (ty : Ty) | objectView (ty : Ty) | ownerIn (ty : Ty) | ownerOut (ty : Ty)
+  | objectEdit (ty : Ty) | objectView (ty : Ty)
+  | ownerIn (ty : Ty) | ownerOut (ty : Ty) | ownerRead (ty : Ty)
   deriving BEq, Repr
 
 def Param.objectType? : Param → Option Ty
@@ -80,9 +81,13 @@ def privateCarrier? (records : List Record) : Ty × MethodMode → Option Ty
   | (t@(.named ..), .input) | (t@(.array ..), .input)
   | (t@(.named ..), .output) | (t@(.array ..), .output)
   | (t@(.named ..), .edit) => if privateObject records t then some t else none
-  | (.ref t, .output) =>
+  | (.ref t, .input) | (.ref t, .output) =>
     if (t matches .named .. | .array ..) && privateObject records t then some t else none
   | _ => none
+
+/-- A reference to a private mobile value travels in its typed reader. -/
+def readerInput? (records : List Record) (slot : Ty × MethodMode) : Option Ty :=
+  if slot matches (.ref _, .input) then privateCarrier? records slot else none
 
 def receiverHandle? (records : List Record) (slot : Ty × MethodMode) : Option Ty :=
   if (receiverLoan? slot).isSome then receiverStore? slot <|> privateCarrier? records slot else none
@@ -102,10 +107,17 @@ private def hostOwner? (records : List Record) (slot : Ty × MethodMode) : Optio
   transferStore? slot <|> receiverStore? slot <|> privateCarrier? records slot
 
 def takesOwner (records : List Record) (slot : Ty × MethodMode) : Bool :=
-  slot.2 == .input && (hostOwner? records slot).isSome
+  slot.2 == .input && !slot.1.isBorrowed && (hostOwner? records slot).isSome
 
 def givesOwner (records : List Record) (slot : Ty × MethodMode) : Bool :=
   slot.2 == .output && !slot.1.isBorrowed && (hostOwner? records slot).isSome
+
+/-- A scoped input only needs the disposer identity. Calls that lend
+    or transfer ownership keep their package-local adapter. -/
+def needsOwnerAdapter (records : List Record) (d : Proc) : Bool :=
+  (d.nativeLeaf matches some (.indirect _)) && d.args.any fun s =>
+    let slot := (s.ty,s.methodMode)
+    (hostOwner? records slot).isSome && (readerInput? records slot).isNone
 
 def hostOwners (records : List Record) (d : Proc) : List Ty :=
   if d.nativeLeaf matches some (.indirect _) then
@@ -120,7 +132,8 @@ def methodParam : Ty × MethodMode → Param
 
 /-- Only an open table can transfer these owners. -/
 def tableParam (records : List Record) (slot : Ty × MethodMode) : Param :=
-  if takesOwner records slot then .ownerIn slot.1
+  if let some t := readerInput? records slot then .ownerRead t
+  else if takesOwner records slot then .ownerIn slot.1
   else if givesOwner records slot then .ownerOut slot.1
   else methodParam slot
 

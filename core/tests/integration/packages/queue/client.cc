@@ -601,6 +601,20 @@ static void check_print() {
     assert(!v::vive_verify_print(&ledger, &number));
     ticket = v::get_if<v::vive_print_parts>(saved, whole).value();
     assert(v::vive_verify_print(&ledger, &number) && number == 1);
+    bool accept = false;
+    auto review = [&](vv_ref_Print job) noexcept -> std::optional<uint64_t> {
+        assert(!v::vive_match_pages(saved, job));
+        const auto page = v::get_if<v::vive_print_number>(job);
+        assert(page == 1);
+        if (!accept) return {};
+        return page;
+    };
+    const auto reader = v::callback<vv_obj_PrintReaderIO>(review);
+    uint64_t page = 17;
+    assert(!v::vive_review_print(&reader, &ledger, &page) && page == 17);
+    accept = true;
+    assert(v::vive_review_print(&reader, &ledger, &page) && page == 1 && !released[1]);
+
     auto forward = [&]() noexcept { return v::get_if<v::vive_print_parts>(saved); };
     const auto forwarded = v::callback<vv_obj_Ledger>(forward);
     assert(v::vive_verify_print(&forwarded, &number) && number == 1);

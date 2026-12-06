@@ -30,6 +30,8 @@ def checkedParam (d : Proc) (s : Slot) (records : List Record := []) : Result Pa
           throw "assembly slices require plain C objects or byte views"
         return shape
     if sharedInterface records s.ty then return shape
+    if (d.nativeLeaf matches some (.indirect _)) && (readerInput? records (s.ty,s.methodMode)).isSome then
+      return shape
   if editsInput d s then
     unless d.foreignMode.borrowsBytes do throw "foreign edit inputs require noescape"
     unless d.liveOnExit true s && d.liveOnExit false s do

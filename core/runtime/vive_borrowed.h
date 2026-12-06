@@ -184,6 +184,11 @@ struct handle_access {
   template<class S, class R> static auto address(value_ref<S,R>& x) noexcept { return &x.value_; }
   template<class S, class R> static auto address(const value_ref<S,R>& x) noexcept { return &x.value_; }
   template<class S, class R> static R read(value_ref<S,R> x) noexcept { return x.value_; }
+  template<class S, class R> static value_ref<S,R> borrow(R reader) noexcept {
+    value_ref<S,R> ref;
+    ref.value_ = reader;
+    return ref;
+  }
   template<class T> static auto address(snapshot<T>& x) noexcept { return &x.state_; }
   template<class T> static auto address(const snapshot<T>& x) noexcept { return &x.state_; }
   template<class T, class D> static auto address(result_range<T,D>& x) noexcept { return &x.value_; }
@@ -191,9 +196,12 @@ struct handle_access {
   template<class T> static auto address(const opaque_buffer<T>& x) noexcept { return x.owner_.get(); }
 };
 
-// Both host return forms publish the same borrowed descriptor.
+// An input and both host return forms carry the same reader.
 template<class S, class R> struct parameter<value_ref<S,R>> {
   static constexpr size_t width = 1;
+  template<size_t I> static value_ref<S,R> read(auto& args) noexcept {
+    return handle_access::borrow<S>(std::get<I>(args));
+  }
   template<size_t I> static void write(auto& args, value_ref<S,R> ref) noexcept {
     *operand_at<I, R*>(args) = handle_access::read(ref);
   }
