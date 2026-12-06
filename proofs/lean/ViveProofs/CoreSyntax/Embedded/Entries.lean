@@ -69,7 +69,7 @@ private theorem emitting (x : EmbeddedStep ctx row src s d t skip) (suffix : Tex
     s.embedded.frames[i]? = some item ∨ Written text ctx row s i item := by
   obtain ⟨mode,dest,last,body,opening,span,act,_⟩ := x
   cases mode
-  · subst t
+  · obtain ⟨_,rfl⟩ := act
     exact .inl at_
   · simp only [Payload,if_true,retain] at act
     obtain ⟨ts,scan,rfl⟩ := act

@@ -1013,6 +1013,10 @@ statements into one scope, where a repeated `:=` is a duplicate
 declaration. Use `using` inside the fragment or `static for` around
 the call to give each copy its own scope.
 
+Use these fragments in an `fn` or a `surface frame` block. In a
+physical `proc`, put the call inside `surface frame { … }` and declare
+its private scratch place with `let {at}:word` in the fragment.
+
 Use `static expand` when each generated statement should stay in the
 enclosing scope. It accepts the same names, tuples and record fields
 as `static for`. For example, these differently sized buffers need

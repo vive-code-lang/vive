@@ -66,7 +66,7 @@ theorem Event.resume (p : Aligned text ctx.interfaces) (pos : Authored text r) (
     (h : Event text ctx r s t skip) : CursorAt text (r.after.advance skip) := by
   unfold Event at h
   cases route : directive ctx.interfaces r s.blocks.current ctx.surfaceNotes with
-  | none => rw [route] at h; rwa [h.2,no_advance]
+  | none => rw [route] at h; rwa [h.2.1,no_advance]
   | some k =>
     rw [route] at h
     cases k with

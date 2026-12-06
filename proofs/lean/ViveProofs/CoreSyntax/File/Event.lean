@@ -26,7 +26,7 @@ def LogicalStep (text : String) (ctx : Context) (r : Row) (s t : State) (skip : 
 
 def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent) : Prop :=
   match directive ctx.interfaces r s.blocks.current ctx.surfaceNotes with
-  | none => PhysicalStep ctx r s t ∧ skip = {}
+  | none => PhysicalStep ctx r s t ∧ skip = {} ∧ ctx.requirePlain r.number r.number = .ok ()
   | some (.surface d) => ∃ src, Text.Suffix text r.after.byte src ∧ Embedded.EmbeddedStep ctx r src s d t skip
   | some (.instructions d) =>
     let (stop,body) := Vive.Source.AssemblyText.read text (Vive.Source.AssemblyText.width r.slice) ctx.file r.after d.body
@@ -75,8 +75,11 @@ theorem event_iff (auth : Authored text r) (ctx : Context) :
   simp only [Context.step,Event]
   cases directive ctx.interfaces r s.blocks.current ctx.surfaceNotes with
   | none =>
-    simp [physical_eq auth,bind_iff,pure,Except.pure,←and_assoc,exists_and_right]
-    simp [eq_comm]
+    cases raw : ctx.requirePlain r.number r.number with
+    | error _ => simp [raw,bind,Except.bind]
+    | ok _ =>
+      simp [raw,physical_eq auth,bind_iff,pure,Except.pure,←and_assoc,exists_and_right]
+      simp [eq_comm]
   | some k =>
     cases k with
     | surface d => exact Embedded.surface_at_iff auth ctx

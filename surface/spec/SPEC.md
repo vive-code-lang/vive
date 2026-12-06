@@ -944,8 +944,8 @@ the place with `let`, `:=` or `using` before reading it. A bare
 `key` retains its ordinary meaning. A nested expansion can receive
 the private name as an explicit argument, including in an indexed
 place. The caller’s block and similarly spelled arguments keep their
-own bindings. Local declarations follow the ordinary scope, loan
-and cleanup rules.
+own bindings. Private locals require an `fn` or embedded
+`surface frame` body, with its ordinary scope, loan and cleanup rules.
 
 Write `..body` on a line of its own inside a statement fragment to
 put an indented caller block there. The fragment may contain one such

@@ -99,6 +99,17 @@ def directive (prepared : Interfaces) (row : Rows.Row) (current : Option Declara
 
 abbrev Step := Except String (State × Rows.Extent)
 
+/-- Unstructured operands have no lexical identity for a fragment local. -/
+def Context.requirePlain (ctx : Context) (first stop : Nat) : Except String Unit :=
+  if live : first ≤ stop ∧ first-1 < ctx.sites.size then
+    let site := ctx.sites[first-1]'live.2
+    if site.fragment.isSome then
+      Surface.failAt ctx.path (.atPosition first 1) "S_SYNTAX"
+        "use a fragment with private locals inside fn or surface frame"
+    else ctx.requirePlain (first+1) stop
+  else .ok ()
+termination_by stop+1-first
+
 def Context.instructions (ctx : Context) (row : Rows.Row) (s : State) (d : Declaration) : Step := do
   let indent := AssemblyText.width row.slice
   let (stop,body) := AssemblyText.read row.slice.str indent ctx.file row.after d.body
@@ -125,6 +136,7 @@ def Context.surface (ctx : Context) (row : Rows.Row) (state : State) (decl : Dec
       group ← Surface.Frame.lower ctx.path ctx.file decl tokens
         (shapes := shapes) (calls := ctx.calls) (tables := ctx.tables)
   else
+    ctx.requirePlain row.number last.number
     let entry := (state.blocks.result.declarations.size,dest,row.number,body)
     embedded := {embedded with values := embedded.values.push entry}
   return ({state.append group with blocks.current := none,embedded},row.after.extent last.after)
@@ -162,6 +174,7 @@ def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
     let group := imports.map (fun dep => ({header := ⟨dep.line, ["import",dep.name], ctx.file, 1⟩} : Declaration))
     return (state.append group,{})
   | none =>
+    ctx.requirePlain row.number row.number
     let blocks ← state.blocks.read ctx.calls.nominals ctx.file row
     return ({state with blocks},{})
   | some (.surface decl) => ctx.surface row state decl

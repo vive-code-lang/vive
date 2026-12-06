@@ -109,14 +109,14 @@ private theorem physical (read : File.PhysicalStep ctx r s t)
       cases Option.some.inj found
       simp at empty
 
-private theorem closed (p : Payload ctx r s d mode dest code t) : t.blocks.current = none := by
+private theorem closed (p : Payload ctx r last s d mode dest code t) : t.blocks.current = none := by
   unfold Payload at p
   split at p
   · obtain ⟨_,_,p⟩ := p
     split at p
     · cases p; rfl
     · obtain ⟨_,_,rfl⟩ := p; rfl
-  · cases p; rfl
+  · obtain ⟨_,rfl⟩ := p; rfl
 
 private theorem instructions_size (text indent file c) (body : Array Vive.Source.Line) :
     body.size ≤ (Vive.Source.AssemblyText.read text indent file c body).2.size := by

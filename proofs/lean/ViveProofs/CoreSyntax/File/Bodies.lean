@@ -12,14 +12,42 @@ open Header (bind_iff)
 
 def Local (ctx : Context) (r : Row) := ∀ c, Bodies.directive ctx.interfaces r c ctx.surfaceNotes = none
 
-def Plain (ctx : Context) (rows : List Row) := ∀ r ∈ rows, Local ctx r
+theorem requirePlain_iff (ctx : Context) (first stop : Nat) :
+    ctx.requirePlain first stop = .ok () ↔
+      ∀ n, first ≤ n → n ≤ stop → (h : n-1 < ctx.sites.size) → ctx.sites[n-1].fragment = none := by
+  rw [Context.requirePlain]
+  split
+  next live =>
+    cases site : ctx.sites[first-1].fragment with
+    | some val =>
+      simp only [site,Option.isSome_some,↓reduceIte,Vive.Surface.failAt,reduceCtorEq,false_iff]
+      intro h
+      have := h first (by omega) live.1 live.2
+      simp [site] at this
+    | none =>
+      simp only [site,Option.isSome_none,Bool.false_eq_true,↓reduceIte]
+      rw [requirePlain_iff ctx (first+1) stop]
+      constructor
+      · intro rows n lo hi at_
+        by_cases same : n = first
+        · subst n; exact site
+        · exact rows n (by omega) hi at_
+      · exact fun rows n lo hi at_ => rows n (by omega) hi at_
+  next done =>
+    constructor
+    · intro _ n lo hi at_; omega
+    · intros; rfl
+termination_by stop+1-first
+
+def Plain (ctx : Context) (rows : List Row) :=
+  ∀ r ∈ rows, Local ctx r ∧ ctx.requirePlain r.number r.number = .ok ()
 
 def Block (ctx : Context) (row : Row) (s t : Blocks.State) := s.read ctx.calls.nominals ctx.file row = .ok t
 
 private def Lift (ctx : Context) (r : Row) (s t : State) := ∃ b, Block ctx r s.blocks b ∧ t = {s with blocks := b}
 
-private theorem step_iff (h : Local ctx r) : ctx.step r i = .ok (j,k) ↔ Lift ctx r i j ∧ k = {} := by
-  simp only [Context.step,h i.blocks.current,bind_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
+private theorem step_iff (h : Local ctx r ∧ ctx.requirePlain r.number r.number = .ok ()) : ctx.step r i = .ok (j,k) ↔ Lift ctx r i j ∧ k = {} := by
+  simp only [Context.step,h.1 i.blocks.current,h.2,bind_iff,exists_const,true_and,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
   constructor
   · rintro ⟨_,done,rfl,rfl⟩; exact ⟨⟨_,done,rfl⟩,rfl⟩
   · rintro ⟨⟨_,done,rfl⟩,rfl⟩; exact ⟨_,done,rfl,rfl⟩

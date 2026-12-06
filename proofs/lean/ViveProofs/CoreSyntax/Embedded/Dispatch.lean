@@ -24,7 +24,7 @@ inductive Opening : List String → Bool → Option String → Prop where
 def pushed (s : State) (group : Array Declaration) (payload : Vive.Source.Embedded) : State :=
   {s.append group with blocks.current := none,embedded := payload}
 
-def Payload (ctx : Context) (r : Row) (s : State) (d : Declaration) (mixed : Bool) (dest : Option String)
+def Payload (ctx : Context) (r last : Row) (s : State) (d : Declaration) (mixed : Bool) (dest : Option String)
     (code : String) (result : State) : Prop :=
   if mixed then
     ∃ ts : Array Vive.Surface.Token, Grammar.Lexer.Scan true ctx.path (.atPosition r.number 1) code.toList (.ok ts.toList) ∧
@@ -34,12 +34,13 @@ def Payload (ctx : Context) (r : Row) (s : State) (d : Declaration) (mixed : Boo
         ∃ ds, Vive.Surface.Frame.lower ctx.path ctx.file d (privateTokens ctx.sites ts) (shapes := s.blocks.shapes)
           (calls := ctx.calls) (tables := ctx.tables) = .ok ds ∧ result = pushed s ds s.embedded
   else
-    result = pushed s #[d] {s.embedded with values := s.embedded.values.push (s.blocks.result.declarations.size,dest,r.number,code)}
+    ctx.requirePlain r.number last.number = .ok () ∧
+      result = pushed s #[d] {s.embedded with values := s.embedded.values.push (s.blocks.result.declarations.size,dest,r.number,code)}
 
 /-- The module publishes the lowered frame and every generated
     helper in order, at the original declaration count plus its
     index within the returned group. -/
-theorem Payload.frame_group (run : Payload ctx r s d true none code t) (emit : ctx.retain = false) :
+theorem Payload.frame_group (run : Payload ctx r last s d true none code t) (emit : ctx.retain = false) :
     ∃ ts : Array Vive.Surface.Token, ∃ ds : Array Declaration,
       Grammar.Lexer.Scan true ctx.path (.atPosition r.number 1) code.toList (.ok ts.toList) ∧
       Vive.Surface.Frame.lower ctx.path ctx.file d (privateTokens ctx.sites ts) (shapes := s.blocks.shapes)
@@ -75,10 +76,11 @@ private theorem paired (op : Opening (lineTokens r.slice) mode dest) (ctx : Cont
 
 private theorem payload_iff (open_ : Opening (lineTokens r.slice) mode dest)
     (ctx : Context) (stop : Vive.Source.Braced.ending r ctx.path mode = .ok (some (last,code))) :
-    ctx.surface r s decl = .ok (t,skip) ↔ Payload ctx r s decl mode dest code t ∧ skip = r.after.extent last.after := by
+    ctx.surface r s decl = .ok (t,skip) ↔ Payload ctx r last s decl mode dest code t ∧ skip = r.after.extent last.after := by
   generalize eq : lineTokens r.slice = ws at open_
   cases open_ <;> simp only [Context.surface,eq,pure_bind,stop,Payload]
-  case value | target => simp [pushed,bind,Except.bind,pure,Except.pure,eq_comm]
+  case value | target =>
+    cases q : ctx.requirePlain r.number last.number <;> simp [q,pushed,bind,Except.bind,pure,Except.pure,eq_comm]
   case frame =>
     simp only [←Grammar.Lexer.lexMixed_ok_iff,Vive.Surface.lexFrame]
     cases keep : ctx.retain <;> simp [Header.bind_iff,pure,Except.pure,pushed]
@@ -86,7 +88,7 @@ private theorem payload_iff (open_ : Opening (lineTokens r.slice) mode dest)
 
 def EmbeddedStep (ctx : Context) (first : Row) (src : List Char) (s : State) (decl : Declaration) (t : State) (skip : Extent) :=
   ∃ mode dest last code, Opening (lineTokens first.slice) mode dest ∧ Capture first src mode last code ∧
-    Payload ctx first s decl mode dest code t ∧ first.after.advance skip = last.after
+    Payload ctx first last s decl mode dest code t ∧ first.after.advance skip = last.after
 
 private theorem advanced (input : Capture first src mode last code) (h : Suffix first.slice.str first.after.byte src) :
     first.after.advance (first.after.extent last.after) = last.after := by

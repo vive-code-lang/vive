@@ -42,6 +42,8 @@ private theorem same_rows (h : direct source) (frame : Original prep) (doc : Doc
     Plain (scope file imports prep) rows := by
   have no : Vive.Source.Rows.any source (!physical ·) = false := by simpa using (Bool.and_eq_true_iff.mp h).2
   intro r mem
+  have empty : (scope file imports prep).sites = #[] := by simp [scope,bodyContext,frame.1]
+  refine ⟨?_, (requirePlain_iff ..).mpr (by simp [empty])⟩
   apply simple (clear := frame.2 _)
   cases e : physical r.slice
   · have bad : Vive.Source.Rows.any source (!physical ·) := doc.any_iff.mpr ⟨_,mem,by simp [e]⟩

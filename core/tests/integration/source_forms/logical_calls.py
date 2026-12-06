@@ -46,6 +46,10 @@ fragment EditPair(xs, low, high) local {key}
   expand Update(xs, 0, low)
     expand Update(xs, {key}, high)
       ..body
+fragment CopyRaw(dst) local {held}
+  locals {held}:word
+  set {held} 1
+  set dst {held}
 """)
     source = """import mutate.vive
 places: word
@@ -71,6 +75,8 @@ fn caller(index) -> first second used
     for text, diagnostic in [
         (source.replace("x += index", "x += )"), "caller.vive:11:10:"),
         (source.replace("x += index\n    y += x", "/* empty */"), "expected an indented fragment body"),
+        ("import mutate.vive\nproc get in out?:word ok = out err =\n"
+         "  expand CopyRaw(out)\n  return ok\nend\n", "mutate.vive:12:1: S_SYNTAX: use a fragment"),
         ("fragment Twice()\n  ..body\n  ..body\n", "only one ..body"),
     ]:
         file = work / "caller.vive"
