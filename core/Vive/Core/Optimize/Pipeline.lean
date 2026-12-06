@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.Build
+import Vive.Core.Optimize.IncomingArity
 import Vive.Core.Optimize.Options
 import Vive.Core.Optimize.ContextCalls
 import Vive.Core.Optimize.Calls
@@ -63,7 +64,8 @@ def Procedure.inBounds (p : Procedure) (pc : Nat) (body := Body.ordinary) : Bool
 def queried (p : CheckedProc) (inputs : Loops.Inputs) (bits : BitDemand.Plan) (shared : Bool) : Std.HashMap Nat Bool :=
   if shared then bits.decisions else (SSA.WordFacts.decisions (SSA.WordFacts.contextOf p (inputs.arguments p.decl.name))).run' {}
 
-private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String CheckedProc)) (inputs : InputPlan) (effects : EffectPlan)
+private def plan (graph : Checked) (arities : Reference.ArityIndex)
+    (procedures : Thunk (Std.HashMap String CheckedProc)) (inputs : InputPlan) (effects : EffectPlan)
     (storageProofs : Thunk Loops.Storage.Prepared) (counts : SlotRestore.FieldCounts)
     (wordInputs : Loops.Inputs) (extents : Elision.Incoming graph inputs) (demands : Std.HashMap String BitDemand.Plan)
     (w : CallBounds.Worker) (info : Loops.Info w.proc) (base : Elision.Simple w.proc graph inputs) (options : Options) : Procedure := Id.run do
@@ -71,7 +73,7 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
   let narrow := WordNarrow.select graph p
   let cursors := CursorBounds.select p
   let groups := FixedGroups.Preflight.analyze p
-  let arity := (!narrow.isEmpty || !cursors.isEmpty || !groups.isEmpty) && Reference.incomingArity graph p
+  let arity := (!narrow.isEmpty || !cursors.isEmpty || !groups.isEmpty) && arities.agrees p
   let window := Window.select p
   let storedWords := StoredWord.analyze p
   let returned := Thunk.mk fun _ => if options.accesses then ReturnBounds.carry p effects.returned inputs else none
@@ -208,10 +210,11 @@ def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.P
   let storage := Thunk.mk fun _ =>
     let bounds := Std.HashMap.ofList <| workers.map fun w => (w.1.proc.decl.name,w.2.2.bits)
     Loops.Storage.prepare called.graph root effects bounds
+  let arities := Reference.incomingArities called.graph
   let byName := Thunk.mk fun _ => called.graph.proceduresByName
   let counts := SlotRestore.fieldCounts called.graph.records
   let procedures := workers.map fun ⟨w,info,base⟩ =>
-    plan called.graph byName inputs effects storage counts wordInputs extents demands w info base options
+    plan called.graph arities byName inputs effects storage counts wordInputs extents demands w info base options
   let procedures := procedures.map fun w =>
     {w with callContext := choices[w.proc.decl.name]?}
   let procedures := if policy.isEmpty then procedures else procedures.map fun w =>
@@ -270,15 +273,16 @@ private theorem worker_properties (member : w ∈ CallBounds.plan graph) :
     let words := wordInputs graph extents.root summaries options
     let demands := BitDemand.program graph extents.root words.arguments
     PlanFacts graph extents.root inputs summaries options
-      (plan graph (Thunk.mk fun _ => graph.proceduresByName) inputs summaries storage
+      (plan graph (Reference.incomingArities graph)
+        (Thunk.mk fun _ => graph.proceduresByName) inputs summaries storage
         (SlotRestore.fieldCounts graph.records) words extents demands
         w (Loops.discover w.proc) base options) :=
   by
     refine ⟨member,⟨_,_,rfl,rfl,rfl,rfl,rfl⟩,rfl,⟨rfl,rfl⟩,⟨?_,rfl⟩,rfl,rfl,rfl⟩
     intro bad
     change Reference.incomingArity graph w.proc = false at bad
-    change (if _ && Reference.incomingArity graph w.proc then _ else []) = []
-    rw [bad,Bool.and_false]
+    change (if _ && (Reference.incomingArities graph).agrees w.proc then _ else []) = []
+    rw [Reference.incomingArities_eq,bad,Bool.and_false]
     rfl
 
 /-- Only the transformed graph supplies the facts consumed by its workers.
@@ -300,7 +304,7 @@ private theorem run_data (ran : run graph root fresh policy options ctx = .ok re
   exact worker_properties (extents := extents) (summaries := effects) (options := options) selected
 
 private theorem original_proc :
-    (plan graph names inputs summaries storage counts operands extents demands w info base options).proc = w.proc := rfl
+    (plan graph arities names inputs summaries storage counts operands extents demands w info base options).proc = w.proc := rfl
 
 /-- Every worker plan retains the source procedure at its position
     in the transformed graph. Named lookup selects the same body. -/

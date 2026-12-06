@@ -27,8 +27,9 @@ theorem selected_fit (reach : Reachable graph policy root argv initialMem proc p
 def Scoped (graph : Checked) (q : Optimizer.Procedure) :=
   ∀ i ∈ q.narrowWords, i ∈ WordNarrow.select graph q.proc ∧ incomingArity graph q.proc = true
 
-private theorem picked (mem : i ∈ (if active && incomingArity graph proc then WordNarrow.select graph proc else [])) :
+private theorem picked (mem : i ∈ (if active && (incomingArities graph).agrees proc then WordNarrow.select graph proc else [])) :
     i ∈ WordNarrow.select graph proc ∧ incomingArity graph proc = true := by
+  rw [incomingArities_eq] at mem
   split at mem
   · rename_i both
     exact ⟨mem,(Bool.and_eq_true_iff.mp both).2⟩
