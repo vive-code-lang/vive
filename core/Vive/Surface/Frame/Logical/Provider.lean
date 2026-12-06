@@ -12,7 +12,7 @@ structure Provider where
   contract : List String
   target : List String
 
-private def cPointer (head : Token) : Parse String := do
+def cPointer (head : Token) : Parse String := do
   let ro := head.text == "const"
   let base ← if ro then Surface.take else pure head
   unless Core.Foreign.isCBase base.text do Surface.syntaxError base "expected a C pointer base type"
@@ -32,7 +32,7 @@ def cInput : Parse String := do
   Surface.syntaxError head "expected data: or len: in a byte-view hint"
 
 /-- The first input of an addressed call specifies the native return type. -/
-private def functionHint (mode : String) : Parse String := do
+def functionHint (mode : String) : Parse String := do
   if mode == "nullable" || mode == "nonnull" then
     Surface.expect "("
     let ptr ← cPointer (← Surface.take)

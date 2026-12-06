@@ -12,6 +12,7 @@ variant_codec ExpressionPolicy
 variant_codec AmbientOp
 variant_codec NativeLeaf
 payload_codec NativeLeaf
+variant_codec Foreign.FunctionResult
 variant_codec Foreign.CInput
 variant_codec Foreign.CResult
 record_codec Foreign.CCall

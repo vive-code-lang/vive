@@ -15,19 +15,18 @@ def externalTokens (ts : Array Token) (start binding : Nat) :=
   #[ts[0]!.toSite.token "fn"] ++ ts.extract start binding ++ #[ts.back!]
 
 def Foreign (path : String) (ts : Array Token) (exported : Bool) (out : Array Token × Provider) :=
-  word ts 1 = some "c" ∧ ∃ i n, External.Binding ts i n ∧
-    ∃ callback t, External.Suffix {path,tokens := ts,pos := i+2} callback t ∧ ∃ cfg, External.Trust ts cfg ∧
-      (externalTokens ts cfg.1 i, {exported,contract := cfg.2,target := "c" :: n.text :: callback}) = out
+  word ts 1 = some "c" ∧ ∃ i, External.Assignment ts i ∧
+    ∃ target t, External.Target {path,tokens := ts,pos := i+1} target t ∧ ∃ cfg, External.Trust ts cfg ∧
+      (externalTokens ts cfg.1 i, {exported,contract := cfg.2,target}) = out
 
 theorem foreign_iff : readProvider path ts export_ = .ok out ↔ Foreign path ts export_ out := by
   unfold readProvider Foreign
-  simp only [←word_test,←External.binding_iff,←External.trust_iff,exists_eq_left']
+  simp only [←word_test,←External.assignment_iff,←External.trust_iff,exists_eq_left']
   by_cases c : ts[1]?.any (·.text == "c")
-  · cases found : Vive.Surface.Frame.Logical.cBinding? ts with
+  · cases found : ts.findIdx? (·.text == "=") with
     | none => simp [c,found,bind,Except.bind,Vive.Surface.failAt,pure,Except.pure]
-    | some val =>
-      obtain ⟨i,n⟩ := val
-      simp only [c,found,↓reduceIte,except_bind_ok,Prod.exists,finish_iff,External.suffix_iff,externalTokens]
+    | some i =>
+      simp only [c,found,↓reduceIte,except_bind_ok,Prod.exists,finish_iff,External.target_iff,externalTokens]
       simp [pure,Except.pure,and_assoc]
   · simp [c,bind,Except.bind,Vive.Surface.failAt]
 
@@ -37,9 +36,10 @@ def ValidTarget (target : List String) : Prop :=
 
 theorem Foreign.valid (h : Foreign path ts export_ (raw,p)) :
     ValidTarget p.target ∧ "nounwind" ∈ p.contract ∧ p.exported = export_ := by
-  obtain ⟨_,_,_,name,_,_,_,_,trust,eq⟩ := h
+  obtain ⟨_,_,_,_,_,target,_,trust,eq⟩ := h
+  obtain ⟨name,_,_,_,_,_,_,_,_,rfl⟩ := target
   cases eq
-  exact ⟨.inl ⟨_,_,rfl,name.2.2⟩,trust.nounwind,rfl⟩
+  exact ⟨.inl ⟨_,_,rfl,name⟩,trust.nounwind,rfl⟩
 
 def Region (ts : Array Token) (exported : Bool) (out : Array Token × Provider) :=
   ∃ i address extent, External.Binding ts i address ∧ ts[i+2]? = some extent ∧
