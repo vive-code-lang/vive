@@ -35,6 +35,10 @@ The first allocation fits `stop` exactly. Later requests use the larger
 of `stop` and twice the old capacity, or `stop` if doubling overflows.
 Allocation refusal follows the caller’s failure path.
 
+For `slots<T>`, use `expand ReserveSlots(rows, stop)` with the same
+growth policy. The capacity covers indices below `stop`. Every existing
+item stays at its index, and empty slots remain vacant.
+
 ## Copy a typed slice
 
 Use [owned_vector.vive](owned_vector.vive) when the elements permit

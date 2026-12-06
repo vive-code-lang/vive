@@ -16,10 +16,16 @@ fragment EmptySlice(name, T) local {base}
   slice.open name {base} 0 0 ?
 
 # Reserve an absolute element count. A wrapped double is below the request.
-fragment ReserveTo(vec, count) local {room}
-  if count > vec.capacity
-    {room} := max(count, 2 *% vec.capacity)
-    buffer.reserve vec {room} ?
+fragment ReserveCapacity(kind, rows, count) local {room}
+  if count > rows.capacity
+    {room} := max(count, 2 *% rows.capacity)
+    kind.reserve rows {room} ?
+
+fragment ReserveTo(vec, count)
+  expand ReserveCapacity(buffer, vec, count)
+
+fragment ReserveSlots(table, count)
+  expand ReserveCapacity(slots, table, count)
 
 # Put the item back at the original index. A propagated refusal after
 # the take releases the removed item and keeps other edits.
