@@ -12,7 +12,7 @@ import time
 
 
 CORE = Path(__file__).resolve().parents[3]
-INDEPENDENT = ("unrelated", "displaced", "excluded")
+INDEPENDENT = ("unrelated", "displaced", "scaled", "excluded")
 GENERATED = ("straight", "same", "join", "unknown", "distinct-join", *INDEPENDENT, "local-rows", "imported-rows")
 ORDINARY = {
     "walk": [CORE / "bench/ordinary/walk.vive"],
@@ -44,12 +44,15 @@ fn read_weight(index:word) -> result:word = Weights_weight[index]?
 def unrelated(kind, n, work):
     """No earlier read can prove the next independent two-byte access."""
     keys = [f"i{i}" for i in range(n)]
-    lines = [f"fn read data:bytes {' '.join(keys)}:word -> value:word"]
+    inputs = ["base", *keys] if kind == "scaled" else keys
+    lines = [f"fn read data:bytes {' '.join(inputs)}:word -> value:word"]
     lines.append("  acc = data.len" if kind == "excluded" else "  acc = 0")
     for key in keys:
         if kind == "excluded":
             lines.append(f"  guard {key} != 7")
         offset = f"{key} +% 2" if kind == "displaced" else key
+        if kind == "scaled":
+            offset = f"(base +% {key}) *% 2"
         lines.append(f"  acc ^= data.u16le[{offset}]")
     lines.append("  return acc")
     source = work / "reads.vive"

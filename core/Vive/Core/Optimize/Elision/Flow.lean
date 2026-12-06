@@ -121,6 +121,7 @@ private structure Sample where
   input : Nat
   left : UInt64
   right : UInt64
+  nearby : UInt64
 
 /-- Stay strictly on one side of a literal where the comparison cannot
     change. Use that side only when the opposite outcome exits. -/
@@ -129,16 +130,27 @@ private def Sample.restrict (s : Sample) (k : UInt64) (allowed : UInt64 → Bool
   else if s.right > k && allowed s.right then some { s with left := max s.left (k+1) }
   else none
 
-private def sampleAt? (graph : SSA.Graph) (free : Array (Option Sample)) (pc i : Nat) : Option Sample := do
-  if let some v := free[i]?.join then return v
+private def Sample.varies (s : Sample) := s.left != s.right || s.left != s.nearby
+
+/-- Compose the same input trials through a pure binary expression. Held
+    operands may come from any input. Two varying operands must agree on
+    which input moves. -/
+@[inline] private def Sample.binary? (read : Nat → Option Sample) (fn : Bin) (dst : Nat)
+    (a b : Arg) : Option Sample := do
+  let operand : Arg → Option Sample
+    | .lit k => some ⟨dst,k,k,k⟩
+    | .reg i => read i
+  let x ← operand a
+  let y ← operand b
+  if x.input != y.input && x.varies && y.varies then none else
+    return ⟨if x.varies then x.input else y.input, fn.eval x.left y.left,
+      fn.eval x.right y.right, fn.eval x.nearby y.nearby⟩
+
+private def sampleAt? (graph : SSA.Graph) (free results : Array (Option Sample))
+    (pc i : Nat) : Option Sample := do
+  if let some s := free[i]?.join then return s
   let .result site _ true ← graph.valueAt? pc i | none
-  let .step (.bin fn _ (.reg j) b) .. ← graph.frame[site]? | none
-  let s ← free[j]?.join
-  let k ← match b with | .lit k => some k | .reg v => free[v]?.join.map (·.left)
-  let x := fn.eval s.left k
-  let y := fn.eval s.right k
-  let z := if y ≤ x && s.left < s.right then fn.eval (s.left + 1) k else y
-  return ⟨j,x,z⟩
+  results[site]?.join
 
 private structure Trials where
   word? : Nat → Nat → Option Sample := fun _ _ => none
@@ -149,12 +161,16 @@ private structure Trials where
 private def samples (p : CheckedProc) (order : Array Nat) : Trials := Id.run do
   let fixed := p.graph.fixedInputs
   let mut sizes := fixed.map fun v => if v then some 0 else none
-  let mut free := fixed.mapIdx fun i f => if f then some (Sample.mk i 0 0xffffffffffffffff) else none
+  let mut free := fixed.mapIdx fun i f => if f then some (Sample.mk i 0 0xffffffffffffffff 1) else none
   let mut caps := #[]
+  let mut pairs := #[]
+  let mut uses := Array.replicate fixed.size 0
+  let mut depends := Array.replicate p.code.size false
   for h : pc in [:p.code.size] do
-    -- A binary address can vary its left input and hold the right fixed.
     if let .step (.bin _ _ (.reg i) (.reg j)) .. := p.code[pc] then
-      if fixed[i]?.getD false then free := free.modify j (·.map fun s => {s with right := s.left})
+      if i != j && fixed[i]?.getD false && fixed[j]?.getD false then
+        uses := (uses.modify i (·+1)).modify j (·+1)
+        pairs := pairs.push (i,j)
     let .step (.cmp cmp a b) y n := p.code[pc] | continue
     let otherExits (ok : Bool) := p.code[if ok then n else y]! matches .ret _
     if let (.reg i,.reg j) := (a,b) then
@@ -172,18 +188,28 @@ private def samples (p : CheckedProc) (order : Array Nat) : Trials := Id.run do
             | .lit k,_ | _,.lit k => some (k.toNat+1)
             | _,_ => none
           sizes := sizes.modify s fun old => old.bind fun n => limit.map (max n)
-        | .step (.bin _ _ x z) .. =>
-          for arg in [x,z] do
-            if let .reg j := arg then
-              unless fixed[j]?.getD false do return {}
-              free := free.setIfInBounds j none
-        | _ => return {}
+        | _ => depends := depends.set! site true
         continue
       free := free.modify i fun sample => sample.bind fun s =>
         match a,b with
         | .reg _,.lit k => s.restrict k fun v => otherExits (cmp.eval v k)
         | .lit k,.reg _ => s.restrict k fun v => otherExits (cmp.eval k v)
         | _,_ => none
+  -- Follow only the SSA dependencies of computed tests. For a merge or
+  -- a reordered dependency retain the full search.
+  for i in [:depends.size] do
+    let site := depends.size - (i+1)
+    if !depends[site]! then continue
+    for (v,_) in p.graph.sites[site]!.homes do
+      match v with
+      | .input i =>
+        free := free.setIfInBounds i none
+        sizes := sizes.setIfInBounds i none
+      | .result prev .. =>
+        if prev ≥ site then return {}
+        depends := depends.set! prev true
+      | .param .. => return {}
+      | _ => pure ()
   -- Freeze a common upper bound without imposing an order on its users.
   for (cmp,i,j) in caps do
     let some x := free[i]?.join | return {}
@@ -192,21 +218,34 @@ private def samples (p : CheckedProc) (order : Array Nat) : Trials := Id.run do
     let high := if cmp == .lt then y.right - 1 else y.right
     free := free.set! i (some {x with right := min x.right high})
     free := free.set! j (some {y with left := y.right})
-  let word? := sampleAt? p.graph free
+  -- Hold the more frequently shared operand fixed on either side.
+  for (i,j) in pairs do
+    let held := if uses[i]! > uses[j]! then i else j
+    free := free.modify held (·.map fun s => {s with right := s.left})
+  -- The adjacent trial can still vary when wrapping maps the endpoints
+  -- to the same value or reverses their order.
+  free := free.map (·.map fun s =>
+    {s with nearby := if s.left < s.right then s.left + 1 else s.left})
+  let mut results := Array.replicate p.code.size none
   -- Each earlier access fits when its index takes the first trial value.
   -- On the first use of an independent input we may also test the second.
   let mut first := Array.replicate fixed.size none
   for pc in order do
+    let read := sampleAt? p.graph free results pc
+    if let .step (.bin fn d a b) .. := p.code[pc]! then
+      if let some s := Sample.binary? read fn d a b then
+        results := results.set! pc (some s)
+      continue
     let some a := Access.atInstr p.code[pc]! | continue
     let some extent := sizes[a.owner]?.join | continue
     let index ← match a.index with
       | .lit n => pure n
       | .reg i =>
-        let some s := word? pc i | sizes := sizes.setIfInBounds a.owner none; continue
+        let some s := read i | sizes := sizes.setIfInBounds a.owner none; continue
         if first[s.input]!.isNone then first := first.set! s.input (some (pc, a.owner, extent))
         pure s.left
     sizes := sizes.set! a.owner (some (max extent (index.toNat + a.width)))
-  return ⟨word?, first⟩
+  return ⟨sampleAt? p.graph free results, first⟩
 
 private structure Search where
   scope : Scope
@@ -243,7 +282,9 @@ private def search (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : 
     if scope.entry.isEmpty && hints.isEmpty then samples p queue else {}
   return ⟨scope,hints,incoming,headers,trials⟩
 
-private def Sample.low (s : Sample) (k : Int) := min (k*s.left.toNat) (k*s.right.toNat)
+private def Sample.low (s : Sample) (k : Int) :=
+  let v := if s.right ≤ s.left then s.nearby else s.right
+  min (k*s.left.toNat) (k*v.toNat)
 
 /-- Trial values can only decline a search. Every proposed omission
     still needs independently checked predecessor rows. -/

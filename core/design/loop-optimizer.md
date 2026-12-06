@@ -77,11 +77,17 @@ A packed three-byte field never requires a fourth byte.
 For ordinary loads and stores, the solver starts at each final access.
 It constructs predecessor rules as needed. Suppose `src[j]` succeeded.
 That tells us the view contains at least one byte. It gives no upper
-bound on an independent index `i`. The search tries a small and a
-large input for `i` before following earlier accesses. If a trial
-would exceed the available extent, the search can stop and retain
-the check. If a comparison ties `i` to `j`, the solver follows the
-comparison as well as the earlier read.
+bound on an independent index `i`. The search tries a small input, its
+neighbor and a large input for `i`. The neighboring trial helps when
+wrapping sends the largest input back to a small index. The solver
+propagates all three values through binary operations with one varying
+input and stores their results once per instruction. For `(base +% i) *% 2`
+it can hold `base` fixed. For `i +% i` both operands move together.
+
+If a trial would exceed the available extent, the search can stop and
+retain the check. Comparisons restrict which inputs can vary. When a
+computed test depends on an input, the search follows the test's SSA
+definitions and excludes that input from independent trials.
 
 Only the original question survives a failed search. Each attempt
 discards its intermediate failures, and a new proof clears earlier

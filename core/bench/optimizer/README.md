@@ -46,11 +46,12 @@ program execution.
 For a bounds analysis that has to keep every check, run
 
 ```sh
-python3 bench/optimizer/scaling/run.py --cases unrelated displaced excluded --sizes 16 32 64 128
+python3 bench/optimizer/scaling/run.py --cases unrelated displaced scaled excluded --sizes 16 32 64 128
 ```
 
 Each read gets a different caller-supplied index into the same byte
-view. In `displaced`, each index first advances by two with wrapping
+view. In `displaced`, each index advances by two. In `scaled`, each
+index adds a shared base and doubles the sum. Both cases use wrapping
 arithmetic. The successful reads constrain the view's minimum length,
 but supply no upper bound for the next index. The `excluded` case
 reads the length and rules out one value for each index. Each guard
