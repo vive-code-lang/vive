@@ -214,15 +214,19 @@ python -m vive.stage trial/packet trial/generated --reuse-from next/packet --tim
 To build a library directly, call
 `vive.build("next/packet", "packet.so", seed_from="packet")` or run
 `vive package build next/packet --seed-from packet -o packet.so`.
-Compatible objects and linked products can be reused. Workers that include
-a package-local header recompile against the new checkout.
+For a disposable native build, use
+`vive.build("trial/packet", "trial/packet.so", header="trial/packet.h", reuse_from="packet")`
+or run `vive package build trial/packet --reuse-from packet -o trial/packet.so --header trial/packet.h`.
+Object and library reuse depends on the native compiler, target, flags and
+resolved inputs. Workers with package-local headers recompile after a move.
 
 Use `seed_from="packet"` in `vive.build` or `vive.export_package` to initialize an empty
 cache from a complete [baseline snapshot](../core/design/packages.md#what-the-compiler-reuses).
 The checkout saves its own changes and can seed further work. A populated
 checkout uses its local cache. For a disposable trial, pass
-`reuse_from="next/packet"` to `vive.export_package`. The trial reads its own sources and keeps
-no new cache. A missing seed still allows a cold build.
+`reuse_from="next/packet"` to either API. The trial reads its own sources,
+publishes the requested outputs and discards its cache updates. A missing
+seed still allows a cold build. Choose only one option per invocation.
 
 With either option, `seed_status` reports `copied`, `local`, `read` or
 `missing`. The time to open the store and copy any snapshot is

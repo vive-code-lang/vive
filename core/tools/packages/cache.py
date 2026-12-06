@@ -88,7 +88,7 @@ class Store:
     """Read one WAL snapshot. Reconcile concurrent builders only at publication."""
     def __init__(self, directory, manifest, compiler, *, seed=None, trial=False):
         project = namespace(directory, manifest, compiler)
-        source = namespace(directory, seed, compiler) if seed and seed != manifest else None
+        source = namespace(directory, seed, compiler) if seed and (trial or seed != manifest) else None
         self.cache_entry = project.name
         self.writer = project / "writer.lock"
         self.publisher = directory / "products.lock"
@@ -174,6 +174,17 @@ class Store:
         self.db.execute("INSERT OR REPLACE INTO artifacts VALUES ('output',?,?,?)",
                         (marker, self.generation("output", marker) + 1, encode([kind, key, generation, stamp(path)])))
         return len(payload)
+
+    def publish_trial(self, key, outputs):
+        """Publish from this trial's pending writes and pinned snapshot."""
+        self.publisher.parent.mkdir(parents=True, exist_ok=True)
+        with exclusive(self.publisher):
+            sizes = {}
+            for kind, path in outputs.items():
+                payload = self.get(kind, key)
+                publish(path, payload, executable=kind == "executable")
+                sizes[kind] = len(payload)
+            return sizes
 
     def publish_products(self, key, expected, outputs):
         # Distinct projects may publish a library and header to the same paths.

@@ -380,6 +380,10 @@ def checkouts(work):
     provider.write_text(provider.read_text().replace("return x;", "return -x;"))
     cmd = [driver, "package", "build"]
     subprocess.check_output([*cmd, before, "--cache", cache])
+    trial = json.loads(subprocess.check_output([*cmd, after, "--cache", cache, "--reuse-from", before,
+                                                "-o", work / "trial.so"]))
+    assert trial["seed_status"] == "read" and trial["objects"] and trial["linked"]
+    assert value(ctypes.CDLL(trial["output"]), "echo", 0) == (True, 1 << 63)
     built = json.loads(subprocess.check_output([*cmd, after, "--cache", cache, "--seed-from", before]))
     assert built["seed_status"] == "copied" and not built["checked"]
     assert value(ctypes.CDLL(built["output"]), "echo", 0) == (True, 1 << 63)

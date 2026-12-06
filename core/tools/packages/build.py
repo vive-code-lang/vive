@@ -837,7 +837,7 @@ def compile_project(args, packages, binary, compiler, outputs):
     root = packages[-1].path
     source = args.reuse_from or args.seed_from
     seed = manifest_path(source) if source else None
-    trial = bool(args.reuse_from and seed != root)
+    trial = args.reuse_from is not None
     seed_report = {}
     while True:
         start = time.perf_counter()
@@ -848,11 +848,12 @@ def compile_project(args, packages, binary, compiler, outputs):
             invoke = store.emitter(compiler) if args.action == "emit" and not trial else compiler
             with tempfile.TemporaryDirectory(prefix="vive-package-") as tmp:
                 result, product = build(args, packages, store, Path(tmp), invoke, [str(binary), stamp(binary)])
-            expected = {kind: store.expected(kind, product) for kind in outputs}
             if not trial:
+                expected = {kind: store.expected(kind, product) for kind in outputs}
                 store.commit()
             if outputs:
-                sizes = store.publish_products(product, expected, outputs)
+                sizes = (store.publish_trial(product, outputs) if trial
+                         else store.publish_products(product, expected, outputs))
                 primary = "executable" if args.program else "library"
                 result.update(output=str(outputs[primary]), binary_bytes=sizes[primary])
                 if args.header:
@@ -895,7 +896,7 @@ def main(args=None):
     p.add_argument("manifest", type=Path, nargs="?", default=Path("."))
     p.add_argument("--cache", type=Path, default=Path(os.getenv("XDG_CACHE_HOME", Path.home()/".cache"))/"vive"/"packages")
     prior = p.add_mutually_exclusive_group()
-    prior.add_argument("--reuse-from", type=Path, help="emit from a read-only cache snapshot of another package checkout")
+    prior.add_argument("--reuse-from", type=Path, help="build or emit using a read-only cache snapshot")
     prior.add_argument("--seed-from", type=Path, help="initialize an empty build or emit cache from another checkout")
     p.add_argument("--feature", action="append", default=[])
     target = p.add_mutually_exclusive_group()
@@ -924,10 +925,8 @@ def main(args=None):
     argv = list(sys.argv[1:] if args is None else args)
     separator = argv.index("--") if "--" in argv else len(argv)
     ns = p.parse_args(argv[:separator])
-    if ns.reuse_from and ns.action != "emit":
-        p.error("--reuse-from requires package emit")
-    if ns.seed_from and ns.action not in ("emit", "build"):
-        p.error("--seed-from requires package build or emit")
+    if (ns.reuse_from or ns.seed_from) and ns.action not in ("emit", "build"):
+        p.error("--reuse-from and --seed-from require package build or emit")
     program_args = argv[separator+1:]
     if program_args and (ns.action not in ("run", "test") or ns.entry):
         p.error("arguments after -- require a native run or test")

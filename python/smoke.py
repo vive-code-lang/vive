@@ -38,6 +38,16 @@ def exercise(work):
         manifest.write('signatures = "packet_api"\n')
     assert build("-ffp-contract=off")["objects"] == ["packet_api"]
     assert not build("-ffp-contract=off")["objects"]
+    trial = shutil.copytree(package, work / "trial")
+    replay = vive.build(trial, trial / product.name, header=trial / "packet.h",
+                        cc=CC, cflags=["-ffp-contract=off"], cache=work / "cache", reuse_from=package)
+    assert replay["seed_status"] == "read" and "cache_entry" not in replay
+    assert not replay["linked"] and not replay["objects"]
+    assert (trial / product.name).read_bytes() == product.read_bytes()
+    assert (trial / "packet.h").read_bytes() == (work / "packet.h").read_bytes()
+    changed = vive.build(package, trial / product.name, cc=CC, cflags=["-O0"],
+                         cache=work / "cache", reuse_from=package)
+    assert changed["seed_status"] == "read" and changed["objects"] and changed["linked"]
     accept = Bindings(C.CDLL(str(product)), "packet_api").bind("vive_packet_accept")
     raw = bytearray([1, 0, 0, 0])
     data = (C.c_uint8 * len(raw)).from_buffer(raw)

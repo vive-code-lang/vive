@@ -31,12 +31,13 @@ def _run(command, env=None) -> str:
 
 def build(project: str | Path, output: str | Path, *, kind: str = "shared",
           cache: str | Path | None = None, cc: str | None = None, cflags: Sequence[str] = (),
-          header: str | Path | None = None, seed_from: str | Path | None = None) -> dict:
-    """Build an exported library. Reuse the package cache and return the build report."""
+          header: str | Path | None = None, reuse_from: str | Path | None = None,
+          seed_from: str | Path | None = None) -> dict:
+    """Build a library and return its report. Use reuse_from for a read-only cache trial."""
     args = ["build", project, "--kind", kind, "-o", output]
     args.extend("--cflag=" + flag for flag in cflags)
     for option, value in (("--cc", cc), ("--cache", cache), ("--header", header),
-                          ("--seed-from", seed_from)):
+                          ("--reuse-from", reuse_from), ("--seed-from", seed_from)):
         if value is not None:
             args.extend((option, value))
     return json.loads(_run(*_package(*args)))

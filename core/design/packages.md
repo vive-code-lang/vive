@@ -2521,9 +2521,11 @@ the driver can compare both copies byte for byte and use the new paths.
 Dependencies must still match. Other moves and debug builds read the
 package again and compare resolved inputs. A missing cache allows a cold build.
 
-Use `./vive package build branch --seed-from base` to build directly.
-If the base already built the same native target, the new checkout can
-reuse object files and the linked product. Workers with provider headers
+Use `./vive package build branch --seed-from base` to build directly,
+or `./vive package build experiment --reuse-from base` for a disposable
+build. Both publish the requested native outputs. Compatible objects and
+linked products can be reused when the compiler, target, flags and
+resolved inputs match. Workers with provider headers
 recompile against the new include directory. Their headers can differ
 even if all Vive sources match.
 
