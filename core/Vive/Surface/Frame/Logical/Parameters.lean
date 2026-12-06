@@ -82,6 +82,10 @@ def openingBefore? (separator : String) : Parse (Option (Token × List PlaceBind
   set cursor
   return some (marker.toSite.token root, (InputOpening.mk marker.toSite fields).bindings root)
 
+def itemBinder : Parse (Token × List PlaceBinding) := do
+  if let some item ← openingBefore? "in" then return item
+  return (← parseName, [])
+
 /-- A selection inherits the named input's type when its annotation is
     absent. A bare prefix `..Name` still denotes a signature splice. -/
 def openedParameter (stop : List String) (mode : String) (defaults : PlaceTypes) : Parse Parameter := do

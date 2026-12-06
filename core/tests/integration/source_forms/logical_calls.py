@@ -1157,18 +1157,26 @@ signature: row:ref<Sample>, rows:slice<Sample>
 private fn observed(row) -> result = row.value
 fn caller(rows) -> sum visited saved
   row = 99
+  value = 10
   total, count = 0, 0
-  for i, row in &rows over ..rows.len
+  for i, row(value) in &rows over ..rows.len
     if i == 1 continue
-    total += observed(row)?
-  for row in rows
-    if !row.value break
+    total += observed(row)? + value
+  for ..row in rows
+    if !value break
     count += 1
-  return total, count, row
+  return total, count, row + value
 """, [OUT, c.c_size_t])
     check_framed(records)
     samples = (WORD * 4)(3, 10, 0, 7)
-    assert observe(fn, samples, 4) == (10, 2, 99)
+    assert observe(fn, samples, 4) == (20, 2, 109)
+    # Just like a place declaration at the start of the loop body,
+    # the opened name conflicts with a declaration in that same scope.
+    bad = records / "duplicate.vive"
+    text = (records / "caller.vive").read_text()
+    bad.write_text(text.replace("    if !value break", "    value := 1"))
+    result = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True, text=True)
+    assert result.returncode == 1 and "duplicate local 'value'" in result.stderr, result.stderr
 
 
 def check_return_order(work):

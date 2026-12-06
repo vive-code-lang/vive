@@ -10,6 +10,7 @@ open Surface (Expr Token Parse)
 structure CollectionRange where
   source : Expr
   bounds : Option (Expr × Expr)
+  fields : List Surface.Frame.PlaceBinding := []
 
 inductive Sequence where
   | range (first stop : Expr)
@@ -28,7 +29,7 @@ private def interval? : Parse (Option (Expr × Expr)) := do
   return some (first, ← Surface.Frame.valueExpression)
 
 def CollectionRange.parse : Parse CollectionRange := do
-  return ⟨← Surface.Frame.valueExpression, ← interval?⟩
+  return {source := ← Surface.Frame.valueExpression, bounds := ← interval?}
 
 def Sequence.parse : Parse Sequence := do
   let source ← lower
@@ -36,56 +37,52 @@ def Sequence.parse : Parse Sequence := do
   let bounds ← interval?
   if let .index (.field (.name t) f) _ row := source then
     if bounds.isNone && f.text == "rows" then return .table t.text row
-  return .collection none ⟨source, bounds⟩
+  return .collection none {source,bounds}
 
 def binderToken (p : Part) : Token := {p.val with text := Surface.Frame.symbolText p.val}
 
-private def remaining (ctx : SyntaxContext) (after_ : Phrase) : Core.Result Sequence :=
-  match after_ with
-  | marker :: tail =>
-    if marker.val.text = "in" then Phrase.read ctx tail Sequence.parse else
-    match tail with
-    | item :: key :: rest =>
-      if marker.val.text = "," ∧ key.val.text = "in" then do
-        return .collection (some (binderToken item)) (← Phrase.read ctx rest CollectionRange.parse)
-      else throw "expected ',' and 'in' around the second range binder"
-    | _ => throw "expected 'in' after the range binder"
-  | [] => throw "expected a traversal source"
+def CollectionRange.binding : Parse (Token × CollectionRange) := do
+  let (row,fields) ← Surface.Frame.Logical.itemBinder
+  Surface.expect "in"
+  return (row,{(← CollectionRange.parse) with fields})
 
 def rangeHead (ctx : SyntaxContext) (header : Phrase) : Core.Result (Token × Sequence) := do
-  let key :: tail := header | throw "expected a traversal header"
-  return (binderToken key, ← remaining ctx tail)
+  let key :: marker :: tail := header | throw "expected a traversal header"
+  if marker.val.text = "in" ∧ key.val.text ≠ ".." then
+    return (binderToken key, ← Phrase.read ctx tail Sequence.parse)
+  else if marker.val.text = "," then
+    let (item,src) ← Phrase.read ctx tail CollectionRange.binding
+    return (binderToken key, .collection (some item) src)
+  else
+    let (item,src) ← Phrase.read ctx header CollectionRange.binding
+    return (item,.collection none src)
 
-inductive SourceShape (ctx : SyntaxContext) : Phrase → Sequence → Prop
+inductive SourceShape (ctx : SyntaxContext) : Phrase → Token → Sequence → Prop
   | single (hi : marker.val.text = "in") (read_ : Phrase.read ctx tail Sequence.parse = .ok source) :
-      SourceShape ctx (marker::tail) source
-  | indexed (sep : comma.val.text = ",") (hi : marker.val.text = "in")
-      (read_ : Phrase.read ctx tail CollectionRange.parse = .ok source) :
-      SourceShape ctx (comma::item::marker::tail) (.collection (some (binderToken item)) source)
-
-private theorem remaining_shape (read_ : remaining ctx terms = .ok source) : SourceShape ctx terms source := by
-  unfold remaining at read_
-  split at read_
-  · split at read_
-    · exact .single (by assumption) read_
-    · split at read_
-      · split at read_
-        · rename_i valid
-          obtain ⟨v,parsed,eq⟩ := Core.Result.bind_ok read_
-          cases eq
-          exact .indexed valid.1 valid.2 parsed
-        · contradiction
-      · contradiction
-  · contradiction
+      SourceShape ctx (key::marker::tail) (binderToken key) source
+  | indexed (sep : comma.val.text = ",")
+      (read_ : Phrase.read ctx tail CollectionRange.binding = .ok (item,source)) :
+      SourceShape ctx (key::comma::tail) (binderToken key) (.collection (some item) source)
+  | item (read_ : Phrase.read ctx header CollectionRange.binding = .ok (item,source)) :
+      SourceShape ctx header item (.collection none source)
 
 theorem rangeHead_written (run : rangeHead ctx header = .ok (binder, source)) :
-    ∃ key tail, header = key :: tail ∧ binderToken key = binder ∧ SourceShape ctx tail source := by
-  cases header with
-  | nil => contradiction
-  | cons a xs =>
-    obtain ⟨v,parsed,eq⟩ := Core.Result.bind_ok run
-    cases eq
-    exact ⟨_,_,rfl,rfl,remaining_shape parsed⟩
+    SourceShape ctx header binder source := by
+  unfold rangeHead at run
+  split at run
+  · split at run
+    · rename_i valid
+      obtain ⟨_,parsed,eq⟩ := Core.Result.bind_ok run
+      cases eq
+      exact .single valid.1 parsed
+    · split at run
+      · obtain ⟨⟨_,_⟩,parsed,eq⟩ := Core.Result.bind_ok run
+        cases eq
+        exact .indexed (by assumption) parsed
+      · obtain ⟨⟨_,_⟩,parsed,eq⟩ := Core.Result.bind_ok run
+        cases eq
+        exact .item parsed
+  · contradiction
 
 structure RangeSite where
   header : Phrase

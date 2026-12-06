@@ -438,6 +438,12 @@ To visit a named collection, choose what the loop body needs.
 | `for i, job in &jobs over first..limit` | The original index and a shared reference |
 | `for value in data.u24be over ..count` | The first `count` packed words |
 
+If each job has fields `start` and `limit`, write
+`for i, job(start limit) in &jobs` to read them by name.
+Use `for ..job in jobs` to name all the fields of a copy.
+These names refer to the current item for the duration of the body.
+An outer name becomes visible again when the loop ends.
+
 Use the borrowed form for a large record, an owner or a
 [list of callable objects](../core/tests/integration/open_interface/README.md#call-a-list-of-workers).
 By default, the loop reads the length once. Use `over` to set the

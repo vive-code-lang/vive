@@ -195,7 +195,9 @@ def interpret : List Flow → Read Unit
     | .choose site test yes no =>
       alternative site test (interpret yes) (if no.isEmpty then none else some (interpret no))
     | .loop site test body => repeating site test (interpret body)
-    | .each site header body => each site header (interpret body)
+    | .each site header body => each site header fun fields => do
+      fields.forM namePlace
+      interpret body
     | .repeatBody site ending body => repeatBody site ending (interpret body)
     | .retry site body => retry site (interpret body)
     | .handler site body => handler site (interpret body)

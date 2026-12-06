@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Procedure
+import Vive.Surface.Frame.Logical.Parameters
 import Vive.Surface.Frame.Logical.Updates
 import Vive.Surface.Frame.Operations
 import Vive.Surface.Frame.CodeNames
@@ -2338,7 +2339,8 @@ private def traversal? (first : Token) (second : Option Token) (input : Expr) :
 
 /-- Parse a structured control statement. The supplied block reader owns lexical
     scope and can mix place operations and nested word control. -/
-partial def structured? (block : Compile Unit) : Compile Bool := do
+partial def structured? (enter : List PlaceBinding → Compile Unit) : Compile Bool := do
+  let block := enter []
   let tok ← peek
   let s := tok.toSite
   match tok.text with
@@ -2353,7 +2355,7 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
       let done_ ← freshLabel
       if fall then jump s done_
       mark s no
-      if (← peek).text == "if" then discard <| structured? block else block
+      if (← peek).text == "if" then discard <| structured? enter else block
       if fall then mark s done_
     else mark s no
   | "repeat" =>
@@ -2389,12 +2391,19 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
     mark s stop
   | "for" =>
     discard take
-    let index ← name
-    let item ← if (← accept ",") then some <$> name else pure none
+    let ordinal ← if (← peekAt 1).text == "," then do
+      let index ← name
+      expect ","
+      pure (some index)
+    else pure none
+    let (binder,fields) ← if (← get).logical.isSome then syntaxP Logical.itemBinder else pure (← name, [])
+    let index := ordinal.getD binder
+    let item := ordinal.map fun _ => binder
     expect "in"
     let source ← rangeStart (← peek).toSite
     let walk ← if item.isNone && (← peek).text == ".." then pure none
       else traversal? index item source
+    if !fields.isEmpty && walk.isNone then problem binder "expected a record collection item"
     let hidden := item.isNone && walk.isSome
     if let some (table,rowIndex) := (match source with
         | .index (.field (.name t) field) _ row => if walk.isNone && field.text == "rows" then some (t,row) else none
@@ -2456,7 +2465,7 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
       if indexed then emit s ["set",visible,i]
       else emit s [if span then "span.load" else "bytes.load",visible,lower,i,"?"]
       if let some w := walk then w.bindItem visible
-      loopBody stop advance block
+      loopBody stop advance (enter fields)
       mark s advance; emit s ["add",i,i,"1"]; jump s test
       mark s stop
   | "break" | "continue" =>

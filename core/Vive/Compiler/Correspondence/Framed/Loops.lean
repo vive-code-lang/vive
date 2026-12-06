@@ -116,7 +116,7 @@ private def Extent.describe (e : Extent) (binder : Token) (visible i test delive
      | .view "span" base => .word visible base
      | .view _ base => .byte visible base}
 
-def each (site : Site) (header : Phrase) (body : Read Unit) : Read Unit := do
+def each (site : Site) (header : Phrase) (body : List Surface.Frame.PlaceBinding → Read Unit) : Read Unit := do
   let parser ← syntaxContext
   match h : rangeHead parser header with
   | .error reason => throw reason
@@ -137,7 +137,8 @@ def each (site : Site) (header : Phrase) (body : Read Unit) : Read Unit := do
       effect site "lt" [i, extent.stop] (.branch deliver exit_)
       mark site deliver
       extent.item.deliver site visible i
-      iteration step exit_ body
+      let fields := match source with | .collection _ r => r.fields | _ => []
+      iteration step exit_ (body fields)
       mark site step
       effect site "add" [i, i, "1"]
       goto site test

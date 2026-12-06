@@ -698,7 +698,7 @@ mutual
       openPlace contents
     else if logical.isSome && ["(","<","."].contains next && (← procedureStatement? t) then pure ()
     else if t.text == "{" then block
-    else if !(← structured? block) then
+    else if !(← structured? openedBlock) then
       if let some l := logical then
         let hyphenated := next == "-" && (← peekAt 1).column == t.column + t.text.length
         if !hyphenated && (next == ";" || ["+","-%","-","+%","*","*%","/","%","&","^","|","<<",">>","<<%",">>%","==","!=","<","<=",">",">="].contains next) then
@@ -712,7 +712,11 @@ mutual
       if (← peek).text == "<eof>" then problem (← peek) "expected }"
       statement
 
-  private partial def block : Compile Unit := scopedBody contents
+  private partial def openedBlock (fields : List PlaceBinding) : Compile Unit := scopedBody do
+    fields.forM namePlace
+    contents
+
+  private partial def block : Compile Unit := openedBlock []
 end
 
 /-- Lexical elaboration names each operand and continuation before Core

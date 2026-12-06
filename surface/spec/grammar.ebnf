@@ -345,7 +345,7 @@ logical-control = logical-inline | ( fragment-call | lexical-head | logical-usin
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | "match", logical-value, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
 logical-iteration = "for", CORE-NAME, "in", logical-interval
-                  | "for", CORE-NAME, [ ",", CORE-NAME ], "in", logical-value, [ "over", logical-interval ] ;
+                  | "for", [ CORE-NAME, "," ], ( CORE-NAME | opened-place ), "in", logical-value, [ "over", logical-interval ] ;
 logical-interval = [ logical-value ], "..", logical-value ;
 logical-places = "place", place-alias, { ",", place-alias } ;
 place-alias = alias-part, "=", alias-path | "..", alias-path | alias-path, ".", alias-part ;
