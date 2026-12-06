@@ -231,7 +231,7 @@ private def untyped : Expr → Bool
 def RecordShapes.binaryType (shapes : RecordShapes) (op : String) (lhs rhs : Expr)
     (left right : String) : String := Id.run do
   let known (e : Expr) (ty : String) :=
-    if untyped e then none else some ty
+    if untyped e then none else some (if ty == "bool" then "word" else ty)
   -- Preserve the left domain when two representations have equal bounds.
   let (b,a) ← if commonArithmetic op then
       shapes.integerOperands right left (known rhs right) (known lhs left) fun _ ty _ => pure ty

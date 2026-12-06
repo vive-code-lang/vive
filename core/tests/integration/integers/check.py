@@ -69,6 +69,7 @@ def main():
         exercise(root, 'above_floor', [i8, i16], u64, [(-40, -39, 1), (-1, -2, 0)])
         exercise(root, 'raise_floor', [i8, i16], i16, [(-128, -129, -128), (-1, 256, 256), (127, 127, 127)])
         exercise(root, 'combine', [u8, i16], i16, [(0, -2, -1), (250, 1, 6), (255, -10, None), (1, 32767, None)])
+        exercise(root, 'flagged_step', [u8], u64, [(0, 1), (254, 256), (255, None)])
         exercise(root, 'combine_scores', [i8, i32], i32, [(34, -10, 14), (99, 2, None), (75, 20, None)])
         exercise(root, 'advance_byte', [i8, u64], i16, [(127, 1, -128), (-1, 0, -1), (-1, 1, 0)])
         exercise(root, 'difference', [i16, i16], i16, [(8, 11, -3), (8, 6, -1), (-32768, 1, None)])

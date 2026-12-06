@@ -97,6 +97,11 @@ fn combine(raw:u8, base:i16) -> out:i16
   next := (raw + 1) + base
   return next ^ raw
 
+fn flagged_step(raw:u8) -> out:word
+  let present:bool = raw != 0
+  count := present + (raw + true)
+  return count
+
 fn combine_scores(x:Score, y:WideScore) -> result:WideScore
   subtotal := x + y
   return y + subtotal
