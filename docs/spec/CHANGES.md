@@ -66,6 +66,15 @@ count or index once, including when it comes from a call.
 visits joins in reverse postorder. On a program with multiple errors
 the first reported location can change.
 
+You can pass or return `src[start,count].words` from a named layout.
+The outer byte window determines which bytes supply the words.
+
+The [float row API](../../core/std/float16_rows_api.vive) converts
+strided rectangles, including reversed axes and broadcasts.
+Select `float16_rows` for scalar conversions or `binary16_rows`
+to allow the native assembly provider. Both expose the same policies
+for NaN signs and payloads.
+
 ## Draft 457 / contract 470 — compose calls, fields and checked loops
 
 ### Give values a name only where it helps
@@ -8811,3 +8820,5 @@ Interface review at `8d1cbee3c676c35ce52f4386c8aad7e40790c93b`: Review call loan
 Interface review at `ac84a34e360fc4d1ac13dcb2ce17b7041599c74e`: Review named byte layouts, octet equality, indexed exits and assigning traversals
 
 Interface review at `0866efe3116228f0234af546de259193550a57a0`: Review ordered control flow, clipped byte updates, editor fields and snapshot traversal
+
+Interface review at `825873b5626e3cda7e768b7c9befcb10c00fd8b5`: Review projected loans, typed stores and scalar and native row conversions
