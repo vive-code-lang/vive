@@ -47,6 +47,16 @@ includes the element width and count. The callable ABI is unchanged.
 The [integer conversion families](../../core/std/primitives.md) round
 and saturate IEEE values using integer arithmetic.
 
+[Record construction](../../surface/SYNTAX.md#construct-records-from-named-inputs)
+can take its nominal type from a declared destination. Integer types
+expose their representation’s signedness, and `word.from_bits`
+keeps the original 64-bit word. `SaturatingCast` uses these properties
+to specialize one rounding algorithm for a pair of scalar types.
+
+Packed readers use the callable table interface so they can link to a
+replacement of a different shape. The optimized unit replay accounts
+for the sharing mode and each table shape on a recorded boundary.
+
 Existing code needs no migration for these forms.
 
 ## Draft 452 / contract 465 — share declarations and borrow selected fields
@@ -8167,3 +8177,5 @@ Interface review at `8dd38a32fce434a7af755a188b0e193e6b152d09`: Review projected
 Interface review at `8852d62f78629ca7370201e1eee5f79599768e94`: Review grouped declarations, typed scalar selectors, checked destination writes, edit feedback and the revised library algorithms.
 
 Interface review at `071e05a3ceaa78f869e9947397a392ac697e7a49`: Review grouped header openings, static ordinals and literal table workers
+
+Interface review at `551afcb7e30932ecb998eac72af560009d710a90`: Review expected record construction, integer representation and mixed links
