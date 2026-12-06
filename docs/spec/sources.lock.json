@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "02afc3ed2abd5171818a1324d3adde8ac108090d",
+  "reviewed_commit": "0406de824055cf2d8915f0ce01d80094d4c1971d",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18899,7 +18899,10 @@
     },
     {
       "path": "core/Vive/Core/IR/ByteLayout.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/LinkedChoice.lean"
     }
   ],
-  "review_reason": "Review checked ordinal products, shared C declarations and the native packed transpose."
+  "review_reason": "Review uniform static tables, cell indexing and linked value dispatch."
 }

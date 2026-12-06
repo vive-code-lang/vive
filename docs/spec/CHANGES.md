@@ -92,6 +92,13 @@ When a contract changes, prepend an entry naming the edition, contract revision,
 - Exported entries sharing one state disposer also share the bound
   frame declarations and integer helpers in their C translation unit.
 
+- A [family or fragment](../../surface/SYNTAX.md) accepts the same rows
+  as a static loop. For example, `[left 2, right 4]` supplies two
+  values per row and `[left right]` supplies one.
+- When the cases in a dense selection forward the same arguments
+  to linked workers, one [call site](../../core/design/packages.md#compile-a-host-export-with-its-callees)
+  can prepare the arguments for every case.
+
 Existing callers need no changes.
 
 ## Draft 455 / contract 468 — share row algorithms and call signatures
@@ -8599,3 +8606,5 @@ Interface review at `b42fa0a2485e38936cedd23f555f68f4af69a613`: Review shared ca
 Interface review at `2b394476a3d8702fc933ca0facc2c99c46a7286f`: Review shared byte permissions, anchored positions, paired windows and typed table and frame access.
 
 Interface review at `02afc3ed2abd5171818a1324d3adde8ac108090d`: Review checked ordinal products, shared C declarations and the native packed transpose.
+
+Interface review at `0406de824055cf2d8915f0ce01d80094d4c1971d`: Review uniform static tables, cell indexing and linked value dispatch.
