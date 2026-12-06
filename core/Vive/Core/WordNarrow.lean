@@ -516,8 +516,10 @@ private theorem history (trace : History p policy proc start pc s)
         rw [restored room] at read
         exact protected_history body c (stable j marked) start j (by simp) w read
 
-/-- A minimum or maximum that carries its own result into the next comparison. -/
+/-- Unsigned extrema and bitwise operations that update one of their operands. -/
 def accumulator? : Instr → Option Nat
+  | .step (.bin op d (.reg i) (.reg j)) .. =>
+    if (op matches .band | .bor | .xor) && (i == d || j == d) then some d else none
   | .step (.select cmp d x y a b) .. =>
     if (x == .reg d || y == .reg d) &&
         (StoredWord.selectsMin cmp x y a b || StoredWord.selectsMin cmp x y b a) then some d else none

@@ -300,7 +300,7 @@ def WorkerCode.under (test : String) (a b : WorkerCode) : WorkerCode :=
   ⟨branch a.declarations b.declarations, branch a.first b.first, a.blocks.zipWith branch b.blocks,
     branch a.auxiliary b.auxiliary⟩
 
-/-- Low-word demand can discard upper bits. An extremum in a loop can
+/-- Low-word demand can discard upper bits. A loop accumulator can
     use the same carrier when every write preserves its entire value.
     Calls can take the address of any actual, including a vacant output. -/
 def Emitter.wordStorage (e : Emitter) : Std.HashSet Nat :=
