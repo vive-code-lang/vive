@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "28798756996c6f4d8cef8e1bd3b639710c18bd8c",
+  "reviewed_commit": "a6aa0086f166f1bb7dd66b4b41cd414d82482a4c",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18764,7 +18764,16 @@
     },
     {
       "path": "core/Vive/Surface/Frame/ColumnTypes.lean"
+    },
+    {
+      "path": "core/Vive/Source/AssemblyText.lean"
+    },
+    {
+      "path": "core/Vive/Source/LocalTypes.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Family/Private.lean"
     }
   ],
-  "review_reason": "Review grouped imports, lexical argument and result ranges, integer comparisons, masks and interval traversal under draft 449."
+  "review_reason": "Review local type bindings, borrowed inputs, hygienic expansion, literals, typed limits and assembly under draft 450."
 }

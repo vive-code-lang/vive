@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.449 / contract 462.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `28798756996c6f4d8cef8e1bd3b639710c18bd8c`.
+> **Paired edition 0.1-draft.450 / contract 463.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `a6aa0086f166f1bb7dd66b4b41cd414d82482a4c`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1163,7 +1163,9 @@ ambient-bits = INT | "(", ambient-bits, ")" ;
 ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", ambient-expression, ")"
              | ambient-name, [ "(", ambient-expressions, ")" ] ) ;
 ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
-logical-declaration = ambient-declaration | logical-type-decl | code-declaration | code-default | column-default | static-code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
+local-type-names = "types", path, ":", IDENT, { IDENT }, NEWLINE
+                 | "private", "type", IDENT, "=", path, NEWLINE ;
+logical-declaration = local-type-names | ambient-declaration | logical-type-decl | code-declaration | code-default | column-default | static-code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
                     | "imports", CORE-NAME, { CORE-NAME }, NEWLINE
                     | "namespace", [ CORE-NAME ], NEWLINE
                     | fragment-header, NEWLINE,
@@ -1217,7 +1219,8 @@ family-member = logical-procedure | logical-provider | "arithmetic", ( "checked"
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
 family-header = "family", template-head ;
 static-header = "static", "for", family-parameters, "in", ( family-rows | code-name ) ;
-fragment-header = "fragment", template-head ;
+fragment-header = "fragment", template-head, [ "local", fragment-local, { ",", fragment-local } ] ;
+fragment-local = "{", IDENT, "}" ;
 template-head = IDENT, "(", [ family-names ], ")" ;
 family-parameter = IDENT | "{", IDENT, "}" ;
 family-names = family-parameter, { ",", family-parameter } ;

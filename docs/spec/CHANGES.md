@@ -4,6 +4,32 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 450 / contract 463 — name a borrowed input once and reuse its fields
+
+Under [S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001),
+`..span:&Span` takes one shared reference and makes its fields
+available by name. `&Span` has the same backing and permissions
+as `ref<Span>`. `types Lane: Packet Header` supplies file-local
+names for two declared types. After ordinary lookup, a transparent
+receiver alias can use the methods of its underlying type.
+Published signatures still use the full type names.
+
+A fragment may declare `local {name}` for scratch storage in a
+logical procedure or an embedded frame. Each expansion has its own
+binding. **Remove the fourth argument of `UpdateSlot`** when moving
+from draft 448 or 449. It now saves the index privately. Capture a
+separate value in the caller if its body uses the original index.
+
+Integer types expose their inclusive bounds as `T.min` and
+`T.max`. Whole decimal literals round directly to a known floating
+precision. Both rules keep existing arithmetic and refusal behavior.
+
+An [assembly block](../../core/tools/native.md) can contain native
+instruction lines and register ranges. The native compiler still
+interprets those instructions for its target. A
+[package build](../../python/README.md) can reuse another build’s
+cache without modifying it.
+
 ## Draft 449 / contract 462 — reuse fields and names across calls
 
 Under [S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001),
@@ -7992,3 +8018,5 @@ Interface review at `38103cf27b4e4c28aa5beb72eedf4adf833941e7`: Preserve instruc
 Interface review at `35cc447477b020b842e01092290933d2fd1dd388`: Review grouped imports, lexical argument and result ranges, integer comparisons, masks and interval traversal under draft 449.
 
 Interface review at `28798756996c6f4d8cef8e1bd3b639710c18bd8c`: Review grouped imports, lexical argument and result ranges, integer comparisons, masks and interval traversal under draft 449.
+
+Interface review at `a6aa0086f166f1bb7dd66b4b41cd414d82482a4c`: Review local type bindings, borrowed inputs, hygienic expansion, literals, typed limits and assembly under draft 450.
