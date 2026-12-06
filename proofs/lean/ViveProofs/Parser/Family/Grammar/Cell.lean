@@ -90,18 +90,33 @@ theorem series {P : Reading String}
       exact ⟨_,render input one,((Syntax.literal mark).seq first).more rest⟩
     next => cases more.1
 
-private theorem argumentRow (valid : Schema g) (src : Input s) (h : Grouped "(" ")" Value s v t) :
+private theorem plainRow (valid : Schema g) (src : Input s) (xs : Series Value MoreCells s words_ t) :
+    ∃ u, Syntax g cell s u ∧ Syntax g (many cell) u t := by
+  induction xs with
+  | last one end_ =>
+    rw [←end_.2]
+    exact ⟨_,value valid src one,.none⟩
+  | next one more _ ih =>
+    obtain ⟨_,rfl⟩ := more
+    obtain ⟨_,first,tail⟩ := ih (src.span one.span.1)
+    exact ⟨_,value valid src one,first.more tail⟩
+
+private theorem argumentRow (valid : Schema g) (src : Input s) (h : ArgumentRow s v t) :
     Syntax g item s t := by
-  unfold Grouped at h
+  unfold ArgumentRow at h
   split at h
   next op =>
+    rw [Grouped,if_pos op] at h
     split at h
     next empty => exact False.elim ((by decide : "(" ≠ "[") empty.1)
     · obtain ⟨_,_,xs,close,_,rfl⟩ := h
       obtain ⟨_,first,tail⟩ := series (value valid) Value.span src.advance xs
       exact ((Syntax.literal op).seq ((first.seq tail).seq (Syntax.literal close))).grant
         (valid.forms _ (paren (sequence cell)) (by simp [named]))
-  next => exact (value valid src h).grant (valid.forms _ cell (by simp [named]))
+  next =>
+    obtain ⟨_,xs,_⟩ := h
+    obtain ⟨_,first,tail⟩ := plainRow valid src xs
+    exact (first.seq tail).grant (valid.forms _ (adjacentItems cell) (by simp [named]))
 
 open Grammar.Lexical
 open Vive.Surface (Cursor Token)
@@ -251,7 +266,7 @@ private theorem argument (valid : Schema g) (src : Input s) (h : Argument true s
       exact (Syntax.literal op).seq (Syntax.absent.seq (Syntax.literal end_.2))
     next =>
       obtain ⟨_,_,xs,close,_,rfl⟩ := h
-      obtain ⟨_,first,tail⟩ := series (argumentRow valid) (fun x => x.span Value.span) src.advance xs
+      obtain ⟨_,first,tail⟩ := series (argumentRow valid) ArgumentRow.span src.advance xs
       exact (Syntax.literal op).seq ((first.seq tail).present.seq (Syntax.literal close))
   next => exact (value valid src h).grant (valid.forms _ cell (by simp [named]))
 

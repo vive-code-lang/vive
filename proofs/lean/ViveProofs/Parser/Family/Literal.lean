@@ -37,19 +37,21 @@ theorem Separator.span (h : Separator lines scalar s b t) : Span s t := by
       · rw [←h.2.2]; exact Span.advance.trans .advance
       · rw [←h.2.2]; exact .advance
 
-def Literal (tuple : Bool) (arity : Nat) (s : Cursor) (rows : Array (Array String)) (t : Cursor) :=
+def tupleRows (s : Cursor) := (token (advance s)).text == "("
+
+def Literal (arity : Nat) (s : Cursor) (rows : Array (Array String)) (t : Cursor) :=
   (token s).text = "[" ∧
     if (token (advance s)).text = "]" then rows = #[] ∧ advance (advance s) = t
-    else Series (Row tuple arity) (Separator (Later s) (!tuple && arity == 1)) (advance s) rows.toList t
+    else Series (Row (tupleRows s) arity) (Separator (Later s) (!tupleRows s && arity == 1)) (advance s) rows.toList t
 
-theorem literal_iff : Reads (Frame.Family.literal tuple n) s rows t ↔ Literal tuple n s rows t := by
+theorem literal_iff : Reads (Frame.Family.literal n) s rows t ↔ Literal n s rows t := by
   unfold Frame.Family.literal Literal
   simp only [reads_bind,reads_peek,reads_expect,and_assoc,exists_and_left,exists_eq_left']
   by_cases close : (token (advance s)).text = "]"
   · simp [close,eq_comm]
-  · simp [close,series_as row_iff separator_iff,Later,and_assoc,exists_and_left]
+  · simp [close,series_as row_iff separator_iff,Later,tupleRows,and_assoc,exists_and_left]
 
-theorem Literal.span (h : Literal tuple n s rows t) (positive : 0 < n) : Span s t ∧ s.pos < t.pos := by
+theorem Literal.span (h : Literal n s rows t) (positive : 0 < n) : Span s t ∧ s.pos < t.pos := by
   have tail : Span (advance s) t := by
     have items := h.2
     split at items
@@ -57,7 +59,7 @@ theorem Literal.span (h : Literal tuple n s rows t) (positive : 0 < n) : Span s 
     · exact (items.span (fun x => x.span positive) Separator.span).1
   exact ⟨Span.advance.trans tail,tail.2⟩
 
-theorem Literal.row (h : Literal tuple n s rows t) (present : xs ∈ rows.toList) : ∃ a b, Row tuple n a xs b := by
+theorem Literal.row (h : Literal n s rows t) (present : xs ∈ rows.toList) : ∃ a b, Row (tupleRows s) n a xs b := by
   have items := h.2
   split at items
   · rw [items.1] at present; cases present

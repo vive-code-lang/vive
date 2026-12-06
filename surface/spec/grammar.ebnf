@@ -96,7 +96,7 @@ family-parameters = family-parameter, { family-parameter } | "(", family-names, 
 family-instance = "instantiate", IDENT, template-arguments ;
 fragment-call = "expand", ( IDENT | family-name ), template-arguments ;
 template-arguments = "(", [ template-argument, { ",", template-argument } ], ")" | { family-constant } ;
-template-argument = family-constant | "[", [ family-row, { ",", family-row } ], "]" ;
+template-argument = family-constant | "[", [ static-family-row, { ",", static-family-row } ], "]" ;
 (* Within a literal table, breaks after "[" and before "]" contribute
    NEWLINE. Other breaks between items and their tokens are whitespace.
    A declaration continues when "[" ends its opening physical line.
@@ -107,7 +107,6 @@ family-body-rows = "..", INT | "[", [ NEWLINE ], [ family-lines, [ NEWLINE ] ], 
                  | "[", NEWLINE, family-lines, ",", NEWLINE, "]" ;
 family-lines = static-family-row, { ",", static-family-row } ;
 static-family-row = family-constant, { family-constant } | "(", family-constant, { ",", family-constant }, ")" ;
-family-row = family-constant | "(", family-constant, { ",", family-constant }, ")" ;
 (* In template bodies the pieces of an interpolated name are adjacent.
    Each braced parameter supplies its spelling before name resolution. *)
 family-name = [ code-name ], "{", CORE-NAME, "}", { code-name | INT | "{", CORE-NAME, "}" } ;

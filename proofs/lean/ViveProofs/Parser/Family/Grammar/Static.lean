@@ -87,7 +87,7 @@ theorem items (valid : StaticSchema g) (src : Input s)
   let a := tableRow valid src row size
   exact ⟨_,(a.seq b).grant (valid.rules _ (sequence staticItem) (by simp [staticShapes])),end_⟩
 
-theorem table (valid : StaticSchema g) (src : Input s) (h : Literal tuple n s rows t) (tail : TightEnd t)
+theorem table (valid : StaticSchema g) (src : Input s) (h : Literal n s rows t) (tail : TightEnd t)
     (positive : 0 < n) : Syntax g (ref "family-rows") s t := by
   have parsed : Syntax g bracket s t := by
     obtain ⟨left,entries_⟩ := h

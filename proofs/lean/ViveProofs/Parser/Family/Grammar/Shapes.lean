@@ -22,7 +22,7 @@ def adjacentItems (item : Rule) := item ⋅ many item
 def sequence (item : Rule) := item ⋅ many (literal "," ⋅ item)
 def paren (items : Rule) := literal "(" ⋅ items ⋅ literal ")"
 def head := ident ⋅ paren (optional (ref "family-names"))
-abbrev item := ref "family-row"
+abbrev item := ref "static-family-row"
 abbrev actual := ref "template-argument"
 def pack := literal "[" ⋅ optional (sequence item) ⋅ literal "]"
 def arguments := paren (optional (sequence actual))
@@ -56,7 +56,7 @@ def named : Rules := [
   ("fragment-local", braced), ("family-parameter", ident), ("family-parameter", braced),
   ("family-names", names), ("family-parameters", adjacentItems parameter), ("family-parameters", paren (ref "family-names")),
   ("family-parameters", indexedParameters),
-  ("family-row", cell), ("family-row", paren (sequence cell)),
+  ("static-family-row", adjacentItems cell), ("static-family-row", paren (sequence cell)),
   ("template-argument", cell), ("template-argument", pack),
   ("template-head", head), ("template-head", ident ⋅ many parameter),
   ("template-arguments", arguments), ("template-arguments", many cell),

@@ -838,6 +838,12 @@ For `static for lane, field in [lo, hi]`, the first body uses `lane`
 To number rows with several fields, write
 `static expand i, field factor in [lo 2, hi 4]`.
 
+You can pass the same rows to a family or fragment. For example,
+`expand VisitLabels(emit, row, ["begin" first, "end" last])`
+supplies two rows with two values each. For one column, write
+`[first last]`. The loop that consumes the table checks each row’s
+width. See the [complete call](../core/tests/integration/packages/record-client.vive).
+
 Use `_` to skip a column in a static loop. For example,
 `static for (_, tag) in Color` visits the numeric codes without
 binding their names. You can skip several columns in one row and

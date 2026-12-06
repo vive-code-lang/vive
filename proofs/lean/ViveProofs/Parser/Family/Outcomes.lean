@@ -118,6 +118,23 @@ private theorem grouped (left right) (entry : Ends item) :
   unfold Frame.DeclarationFamily.grouped
   resolve seq, scalar, Total.After.expect
 
+private theorem argumentRow : Ends Frame.DeclarationFamily.argumentRow := by
+  intro base term
+  have more : Ends Frame.DeclarationFamily.moreCells := by
+    intro base _; unfold Frame.DeclarationFamily.moreCells; resolve Total.After.expect
+  have cells := series_progress value more (by
+    intro s x u t marker one next
+    obtain ⟨live,rfl⟩ := moreCells_iff.mp next
+    simp at live
+    obtain ⟨span,lt⟩ := (value_iff.mp one).span
+    have upper := (marker.next span).smaller live.2 (Span.refl (s:=advance u))
+    unfold remaining at upper ⊢
+    rw [span.tokens] at upper ⊢
+    omega) term
+  have tuple := grouped "(" ")" value term
+  unfold Frame.DeclarationFamily.argumentRow
+  resolve cells, tuple
+
 theorem argument_end (packed := true) : Ends (Frame.DeclarationFamily.argument packed) := by
   intro base term s earlier
   unfold Total.Preserves Frame.DeclarationFamily.argument
@@ -126,7 +143,7 @@ theorem argument_end (packed := true) : Ends (Frame.DeclarationFamily.argument p
   | none =>
     cases packed
     · exact value term s earlier
-    · exact grouped "[" "]" (grouped "(" ")" value) term s earlier
+    · exact grouped "[" "]" argumentRow term s earlier
   | some part =>
     rcases part with ⟨j,w⟩
     exact ⟨rfl,Nat.le_of_lt (composed found).progress⟩
@@ -175,15 +192,15 @@ private theorem contents (tuple arity lines) :
         let span := (row tuple arity marker).start.span one
         exact Nat.lt_of_lt_of_le ((marker.next span).smaller (by simp [sep.1]) (Span.refl (s:=advance u))) span.available
 
-private theorem literal (tuple) (arity) : Ends (Frame.Family.literal tuple arity) := by
+private theorem literal (arity) : Ends (Frame.Family.literal arity) := by
   intro base term
-  have table (lines) := contents tuple arity lines term
+  have table (tuple lines) := contents tuple arity lines term
   unfold Frame.Family.literal
   resolve table
 
 private theorem table (scope) (tuple) (arity) : Ends (Frame.Family.table scope tuple arity) := by
   intro base term
-  have rows := literal tuple arity term
+  have rows := literal arity term
   unfold Frame.Family.table
   cases scope with
   | none => exact rows

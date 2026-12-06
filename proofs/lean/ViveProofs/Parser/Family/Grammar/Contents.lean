@@ -33,7 +33,7 @@ private theorem ending (stop : Separator lines scalar s false t) :
       exact ⟨_,(Syntax.literal comma).present,.literal right⟩
     · cases end_.1
 
-private theorem extracted (valid : StaticSchema g) (src : Input s) (h : Literal tuple n s rows t)
+private theorem extracted (valid : StaticSchema g) (src : Input s) (h : Literal n s rows t)
     (positive : 0 < n) : Syntax g bareTable s t := by
   obtain ⟨left,found⟩ := h
   split at found

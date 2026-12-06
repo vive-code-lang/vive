@@ -85,6 +85,17 @@ def grouped (left right : String) (item : Parse String) : Parse String := do
     return left ++ String.intercalate "," xs.toList ++ right
   Family.value
 
+/-- Keep the cells of a compact row apart until the consuming static
+    header determines the number of columns. -/
+def moreCells : Parse Bool := do
+  let next := (← peek).text
+  return next != "," && next != "]" && next != "<eof>"
+
+def argumentRow : Parse String := do
+  if (← peek).text == "(" then return ← grouped "(" ")" Family.value
+  let xs ← Family.series Family.value moreCells
+  return " ".intercalate xs.toList
+
 /-- Numbers between holes must be integer tokens, even when a floating
     exponent would consist entirely of name characters. -/
 def namePiece (t : Token) : Bool :=
@@ -116,23 +127,28 @@ def argument (packed := true) : Parse String := do
   if let some (stop,name) := composed? s.tokens s.pos then
     set {s with pos := stop}
     return name
-  if packed then grouped "[" "]" (grouped "(" ")" Family.value) else Family.value
+  if packed then grouped "[" "]" argumentRow else Family.value
 
-/-- The argument grammar retains each token, removing only the spacing
-    between them. Preserve marked token positions in the resulting value. -/
-def marks (row : RowOrigin) (start stop : Cursor) : LocalMarks := Id.run do
+/-- Mark tokens in the resulting value, including the spaces retained
+    between cells of a compact table row. -/
+def marks (row : RowOrigin) (start stop : Cursor) (value : String) : LocalMarks := Id.run do
+  let mut rest := value.toSubstring
   let mut offset := 0
   let mut out := []
   for t in start.tokens[start.pos:stop.pos] do
+    if rest.front == ' ' then
+      rest := rest.drop 1
+      offset := offset+1
     let size := t.text.length
     if row.marked t.column size then out := (offset,size) :: out
     offset := offset+size
+    rest := rest.drop size
   return out
 
 def markedArgument (row : RowOrigin) (packed := true) : Parse (String × LocalMarks) := do
   let start ← get
   let value ← argument packed
-  return (value,marks row start (← get))
+  return (value,marks row start (← get) value)
 
 def actuals (parameters : Array String) (origin : Option RowOrigin) (paren := true) : Parse (Array String × LocalKeys) := do
   let some row := origin | return (← Family.cells (argument paren) parameters.size #[] paren,[])

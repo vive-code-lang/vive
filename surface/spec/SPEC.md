@@ -1169,9 +1169,12 @@ Without `..body`, a block following `expand` continues the last
 block opened by the fragment. The [set-bit traversal](../SYNTAX.md#build-a-record-that-owns-several-collections)
 uses this to keep the loop body at the call site.
 
-A family or fragment argument can be an ordered list on one line,
-including `[]` or a list of tuples. The consuming static loop checks
-the row shape. A [package](../../core/design/packages.md#publish-source-templates)
+A family or fragment argument can be an ordered table on one line.
+Use the same rows as in a static loop. In `expand VisitLabels(emit, row, ["begin" first, "end" last])`,
+a space separates the label and field, and a comma separates the two
+rows. With one column, `[first last]` supplies two rows. `[]` supplies
+zero rows. The first row determines whether every row uses
+parentheses. The consuming loop checks each row against its binders. A [package](../../core/design/packages.md#publish-source-templates)
 can expose named templates from selected files to consumers, including
 through a compiled archive. [Field operations](../SYNTAX.md#visit-and-copy-record-fields)
 
@@ -1488,7 +1491,7 @@ family-parameters = family-parameter, { family-parameter } | "(", family-names, 
 family-instance = "instantiate", IDENT, template-arguments ;
 fragment-call = "expand", ( IDENT | family-name ), template-arguments ;
 template-arguments = "(", [ template-argument, { ",", template-argument } ], ")" | { family-constant } ;
-template-argument = family-constant | "[", [ family-row, { ",", family-row } ], "]" ;
+template-argument = family-constant | "[", [ static-family-row, { ",", static-family-row } ], "]" ;
 (* Within a literal table, breaks after "[" and before "]" contribute
    NEWLINE. Other breaks between items and their tokens are whitespace.
    A declaration continues when "[" ends its opening physical line.
@@ -1499,7 +1502,6 @@ family-body-rows = "..", INT | "[", [ NEWLINE ], [ family-lines, [ NEWLINE ] ], 
                  | "[", NEWLINE, family-lines, ",", NEWLINE, "]" ;
 family-lines = static-family-row, { ",", static-family-row } ;
 static-family-row = family-constant, { family-constant } | "(", family-constant, { ",", family-constant }, ")" ;
-family-row = family-constant | "(", family-constant, { ",", family-constant }, ")" ;
 (* In template bodies the pieces of an interpolated name are adjacent.
    Each braced parameter supplies its spelling before name resolution. *)
 family-name = [ code-name ], "{", CORE-NAME, "}", { code-name | INT | "{", CORE-NAME, "}" } ;

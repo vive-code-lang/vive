@@ -80,6 +80,21 @@ private theorem grouped {P : Reading String}
       exact (left.append ((items data input.advance).join (by decide))).append right
   · exact value h input
 
+private theorem argumentRow (h : ArgumentRow s v t) (input : Stream s) : Single v := by
+  unfold ArgumentRow at h
+  split at h
+  · exact grouped value Value.span (by decide) (by decide) h input
+  · rename_i plain
+    clear plain
+    obtain ⟨xs,data,rfl⟩ := h
+    have items : Written xs := by
+      induction data with
+      | last one _ => simpa [Written] using value one input
+      | next one more _ ih =>
+        obtain ⟨_,rfl⟩ := more
+        exact List.forall_mem_cons.mpr ⟨value one input,ih (input.span one.span.1)⟩
+    exact items.join (by decide)
+
 private theorem joinedName (h : Stream s) (part : NamePart s.tokens i j word) : Single word := by
   have safe (k : Nat) (live : k < s.tokens.size) : Single s.tokens[k]!.text := by
     simpa [token,live,getElem!_pos s.tokens k live] using h.safe (t:={s with pos := k}) rfl
@@ -103,8 +118,7 @@ private theorem actual (v : Argument packed s w t) (h : Stream s) : Single w := 
     | qualified first _ _ last => exact ((joinedName h first).append (by decide : Single "::")).append (joinedName h last)
   · cases packed
     · exact value v h
-    · exact grouped (grouped value Value.span (by decide) (by decide))
-        (fun r => r.span Value.span) (by decide) (by decide) v h
+    · exact grouped argumentRow ArgumentRow.span (by decide) (by decide) v h
 
 private theorem entries {P : Reading String}
     (clean : ∀ {s x t}, P s x t → Stream s → Single x)

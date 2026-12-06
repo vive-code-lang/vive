@@ -71,7 +71,7 @@ def check_fragment_bodies(work):
   ..body
   slots.put xs {key} item ?
 fragment EditPair(xs, low, high) local {key}
-  {key} := 1
+  expand Seed([1 {key}])
   expand Update(xs, 0, low)
     expand Update(xs, {key}, high)
       ..body
@@ -79,6 +79,9 @@ fragment CopyRaw(dst) local {held}
   locals {held}:word
   set {held} 1
   set dst {held}
+fragment Seed(pairs)
+  static expand (value, slot) in pairs
+    slot := value
 """)
     source = """import mutate.vive
 places: word

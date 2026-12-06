@@ -160,11 +160,12 @@ def separator (multiline : Bool) (scalar := false) : Parse Bool := do
     if ← accept "]" then return false
   return true
 
-def literal (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
+def literal (arity : Nat) : Parse (Array (Array String)) := do
   let opening ← peek
   expect "["
   if ← accept "]" then return #[]
   let first ← peek
+  let tuple := first.text == "("
   series (row tuple arity) (separator (first.line > opening.line) (!tuple && arity == 1))
 
 def table (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
@@ -174,7 +175,7 @@ def table (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Ar
       match s.rows group.text (tuple || arity > 1) arity with
       | .ok rows => return rows
       | .error msg => syntaxError group msg
-  literal tuple arity
+  literal arity
 
 def indicesTo (n : Nat) := (Array.range n).map fun i => #[toString i]
 

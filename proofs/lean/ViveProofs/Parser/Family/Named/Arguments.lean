@@ -107,10 +107,36 @@ theorem Composed.progress (h : Composed ts i j w) : i < j := by
   | single part => exact part.bounds.1
   | qualified head _ _ member => have := head.bounds; have := member.bounds; omega
 
+def MoreCells (s : Cursor) (b : Bool) (t : Cursor) :=
+  ((token s).text != "," && (token s).text != "]" && (token s).text != "<eof>") = b ∧ s = t
+
+theorem moreCells_iff : Reads Frame.DeclarationFamily.moreCells s b t ↔ MoreCells s b t := by
+  simp [Frame.DeclarationFamily.moreCells,MoreCells,and_assoc,exists_and_left,and_comm]
+
+def ArgumentRow (s : Cursor) (v : String) (t : Cursor) :=
+  if (token s).text = "(" then Grouped "(" ")" Value s v t
+  else ∃ cells, Series Value MoreCells s cells t ∧ " ".intercalate cells = v
+
+theorem argumentRow_iff : Reads Frame.DeclarationFamily.argumentRow s v t ↔ ArgumentRow s v t := by
+  unfold Frame.DeclarationFamily.argumentRow ArgumentRow
+  by_cases group : (token s).text = "("
+  · simp [group,grouped_iff value_iff,and_assoc,exists_and_left]
+  · simp [group,series_as value_iff moreCells_iff,and_assoc,exists_and_left]
+    constructor
+    · rintro ⟨xs,h,eq⟩; exact ⟨xs.toList,h,eq⟩
+    · rintro ⟨xs,h,eq⟩; exact ⟨xs.toArray,h,eq⟩
+
+theorem ArgumentRow.span (h : ArgumentRow s v t) : Span s t ∧ s.pos < t.pos := by
+  unfold ArgumentRow at h
+  split at h
+  · exact h.span Value.span
+  · obtain ⟨_,xs,_⟩ := h
+    exact xs.span Value.span fun a => a.2 ▸ Span.refl
+
 def Argument (packed : Bool) (s : Cursor) (v : String) (t : Cursor) :=
   match composed? s.tokens s.pos with
   | some (j,w) => w = v ∧ {s with pos := j} = t
-  | none => if packed then Grouped "[" "]" (Grouped "(" ")" Value) s v t else Value s v t
+  | none => if packed then Grouped "[" "]" ArgumentRow s v t else Value s v t
 
 abbrev Actuals (packed : Bool) := RowCells (Argument packed) packed
 
@@ -120,7 +146,7 @@ theorem argument_iff : Reads (argument packed) s v t ↔ Argument packed s v t :
   | none =>
     cases packed
     · exact value_iff
-    · exact grouped_iff (grouped_iff value_iff)
+    · exact grouped_iff argumentRow_iff
   | some part =>
     rcases part with ⟨j,w⟩
     change (EStateM.Result.ok w {s with pos := j} : EStateM.Result String Cursor String) = .ok v t ↔ _
@@ -135,7 +161,7 @@ theorem Argument.progress (x : Argument packed s v t) : Span s t ∧ s.pos < t.p
     exact ⟨⟨rfl,Nat.le_of_lt forward⟩,forward⟩
   · cases packed
     · exact Value.span x
-    · exact Grouped.span x (fun r => r.span Value.span)
+    · exact Grouped.span x ArgumentRow.span
 
 theorem Actuals.span (h : Actuals packed flag s xs t) : Span s t := by
   induction h with
@@ -150,7 +176,7 @@ namespace Marks
 open Frame (RowOrigin LocalKeys LocalMarks)
 
 def Value (packed : Bool) (row : RowOrigin) (s : Cursor) (v : String × LocalMarks) (t : Cursor) :=
-  Argument packed s v.1 t ∧ v.2 = Frame.DeclarationFamily.marks row s t
+  Argument packed s v.1 t ∧ v.2 = Frame.DeclarationFamily.marks row s t v.1
 
 theorem value_iff : Reads (Frame.DeclarationFamily.markedArgument row packed) s v t ↔ Value packed row s v t := by
   cases v

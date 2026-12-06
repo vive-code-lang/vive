@@ -88,7 +88,7 @@ def ByName (scope : Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor
 
 def Table (scope : Option Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor)
     (rows : Array (Array String)) (t : Cursor) :=
-  Literal tuple arity s rows t ∨ ∃ env, scope = some env ∧ ByName env tuple arity s rows t
+  Literal arity s rows t ∨ ∃ env, scope = some env ∧ ByName env tuple arity s rows t
 
 theorem table_iff : Reads (Frame.Family.table scope tuple n) s rows t ↔ Table scope tuple n s rows t := by
   unfold Frame.Family.table Table

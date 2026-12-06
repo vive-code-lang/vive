@@ -92,9 +92,9 @@ fn observation(sample) -> result
   expand FillFields(batch, field, [start, count])
   guard batch.count == field, batch.rows[batch.start].low == 108
   expand CopyFields(row, batch.rows[field], Bounds)
-  expand VisitFields(emit, row, [high, low])
+  expand VisitFields(emit, row, [high low])
   static for (label, field) in [("header", high), ("low", low)]
-    expand VisitLabels(emit, row, [(label, field)])
+    expand VisitLabels(emit, row, [label field])
   size := 0
   expand CountColumns size Columns
   return size
