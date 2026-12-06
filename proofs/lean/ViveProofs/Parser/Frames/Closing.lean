@@ -75,7 +75,8 @@ theorem Logical.close (h : Logical file mods s x t) : Closing t := by
   | procedure _ _ body =>
     unfold Tail at body
     split at body
-    · exact body.close
+    · obtain ⟨_,raw,_⟩ := body
+      exact raw.close
     · rw [←body.2.2]; exact .semi body.1
 
 theorem Selected.close (h : Selected file vis mob s x t) : Closing t := by
