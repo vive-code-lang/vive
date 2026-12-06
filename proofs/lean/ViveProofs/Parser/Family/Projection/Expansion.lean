@@ -33,6 +33,44 @@ theorem member (mem : row ∈ content lines pos stop) :
   cases eq
   simp [original,show pos+2+j=pos+1+j+1 by omega]
 
+/-- Only the indented prefix beneath a bare header supplies fields.
+    The ordinary column reader receives them in their authored order. -/
+def Schema (input : List ExpandedRow) (schema : ExpandedRow) (rest : List ExpandedRow) :=
+  ∃ head rows, input = head :: rows ∧
+    if tokens head.text = ["columns"] then
+      let child := fun r => indent r > indent head
+      let words := (rows.takeWhile child).flatMap fun r => tokens r.text
+      schema = {head with text := head.text ++ " " ++ String.intercalate " " words} ∧ rest = rows.dropWhile child
+    else schema = head ∧ rest = rows
+
+theorem schema_iff : collectColumns input = schema :: rest ↔ Schema input schema rest := by
+  constructor
+  · intro ok
+    cases input with
+    | nil => simp [collectColumns] at ok
+    | cons head rows =>
+      refine ⟨head,rows,rfl,?_⟩
+      by_cases bare : tokens head.text = ["columns"] <;> simp [collectColumns,bare] at ok ⊢ <;>
+        exact ⟨ok.1.symm,ok.2.symm⟩
+  · rintro ⟨head,rows,rfl,parts⟩
+    by_cases bare : tokens head.text = ["columns"] <;> simp [collectColumns,bare] at parts ⊢ <;>
+      exact ⟨parts.1.symm,parts.2.symm⟩
+
+theorem Schema.entry (h : Schema input schema rest) (hit : row ∈ rest) : row ∈ input := by
+  obtain ⟨head,rows,rfl,fields⟩ := h
+  apply List.mem_cons_of_mem
+  split at fields
+  · rw [fields.2] at hit
+    exact List.dropWhile_subset _ hit
+  · rwa [fields.2] at hit
+
+theorem Schema.site (h : Schema (content lines pos stop) schema rest) :
+    ∃ i, i < lines.size ∧ schema.origin = {number:=i+1} := by
+  obtain ⟨head,rows,where_,values⟩ := h
+  obtain ⟨i,hi,raw⟩ := member (row:=head) (lines:=lines) (pos:=pos) (stop:=stop) (by rw [where_]; simp)
+  refine ⟨i,hi,?_⟩
+  split at values <;> rw [values.1,raw] <;> rfl
+
 def lexical (rest : List ExpandedRow) :=
   rest.head?.any fun row => tokens row.text == ["order","by","name"]
 
@@ -48,7 +86,7 @@ def Expansion (path : String) (lines : Array String) (pos : Nat)
     (previous : Array ExpandedRow) (books index : Prefix) (after_ : Nat) (out : List ExpandedRow) :=
   ∃ stop schema rest expanded, ∃ entries intro_ : Array ExpandedRow,
     Body.Until lines closing (pos+1) stop ∧ stop < lines.size ∧ after_ = stop+1 ∧
-    content lines pos stop = schema :: rest ∧ (index.types.words (tokens schema.text)).head? = some "columns" ∧
+    Schema (content lines pos stop) schema rest ∧ (index.types.words (tokens schema.text)).head? = some "columns" ∧
     (index.types.words (tokens schema.text)).tail.any (·.contains ':') ∧
     books.advance path previous = .ok index ∧ index.stop = previous.size ∧
     Rows index.codes path lines {} (indent schema) (if lexical rest then rest.drop 1 else rest) expanded ∧
@@ -76,6 +114,7 @@ theorem expanded (h : CodeProjection.expand path lines pos previous books = .ok 
   rename_i live
   split at h <;> try contradiction
   rename_i schema rest src
+  have collected : Schema (content lines pos stop) schema rest := schema_iff.mp src
   obtain ⟨index,indexed,h⟩ := bind_ok h
   split at h <;> try contradiction
   rename_i fields
@@ -84,8 +123,7 @@ theorem expanded (h : CodeProjection.expand path lines pos previous books = .ok 
   have inBounds (r : ExpandedRow) (h : r ∈ (if lexical rest then rest.drop 1 else rest)) :
       r.origin.number-1 < lines.size := by
     have present : r ∈ rest := by split at h <;> first | exact h | exact List.mem_of_mem_drop h
-    change content lines pos stop = schema :: rest at src
-    obtain ⟨i,hi,rfl⟩ := member (row:=r) (lines:=lines) (pos:=pos) (stop:=stop) (by rw [src]; exact .tail _ present)
+    obtain ⟨i,hi,rfl⟩ := member (collected.entry present)
     simpa [original] using hi
   obtain ⟨ys,each,eq⟩ := emitted made inBounds
   have rows : raw.toList = ys := eq
@@ -95,7 +133,7 @@ theorem expanded (h : CodeProjection.expand path lines pos previous books = .ok 
   have done (i : Array ExpandedRow) (title : Intro path ((tokens lines[pos]!).drop 1) (pos+1) index.types data i) :
       Expansion path lines pos previous books index (stop+1) (i ++ data).toList := by
     refine ⟨stop,schema,rest,raw.toList,entries,i,Body.until_next ..,live,rfl,
-      src,?_,?_,indexed,advanced indexed,each,?_,title,Array.toList_append⟩
+      collected,?_,?_,indexed,advanced indexed,each,?_,title,Array.toList_append⟩
     · exact beq_iff_eq.mp (Bool.and_eq_true_iff.mp fields).1
     · exact (Bool.and_eq_true_iff.mp fields).2
     · by_cases order : lexical rest

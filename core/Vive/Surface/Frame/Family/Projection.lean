@@ -86,6 +86,17 @@ def byName (rows : Array ExpandedRow) :=
   let keys := rows.toList.map fun r => (label r,r)
   ((keys.mergeSort (·.1 ≤ ·.1)).map Prod.snd).toArray
 
+/-- A bare columns header takes its fields from the following indented
+    block. Both spellings produce the same ordered schema and code rows. -/
+def collectColumns : List ExpandedRow → List ExpandedRow
+  | [] => []
+  | schema :: rows =>
+    if Source.tokens schema.text != ["columns"] then schema :: rows else
+    let child := fun r => indent r > indent schema
+    let fields := rows.takeWhile child
+    let pieces := fields.flatMap fun r => Source.tokens r.text
+    {schema with text := schema.text ++ " " ++ String.intercalate " " pieces} :: rows.dropWhile child
+
 structure Result (pos size : Nat) where
   next : Nat
   progress : pos < next ∧ next ≤ size
@@ -102,7 +113,7 @@ def expand (path : String) (lines : Array String) (pos : Nat)
     let body := (lines.extract (pos+1) stop).toList.zipIdx (pos+2)
     let rows := body.filterMap fun (text,number) =>
       if !FamilyBody.content text then none else some ({text,origin:={number}} : ExpandedRow)
-    let schema :: rest := rows | failAt path site "S_SYNTAX" "expected columns after static codes"
+    let schema :: rest := collectColumns rows | failAt path site "S_SYNTAX" "expected columns after static codes"
     let index ← p.advance path previous
     let fields := index.types.words (Source.tokens schema.text)
     unless fields.head? == some "columns" && fields.tail.any (·.contains ':') do

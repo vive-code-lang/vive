@@ -1002,6 +1002,10 @@ In a braced `codes` directive, write `(Begin Resume)(Start, 40);`.
 Member names are distinct within their family. A selected lookup column
 requires a distinct key for each expanded row.
 
+In a `static codes` declaration, indent fields beneath a bare `columns` to
+group a wide schema across lines. The fields follow source order. Dedenting
+to the `columns` margin starts the entries or an `order by name` directive.
+
 Column names are distinct identifiers. An unsigned column may name a visible code family after its width, as in `event:u8<Event>`. Every cell in that column must be a bare member of `Event`. The usual import rules apply. Without the annotation, a cell accepts a word literal or a qualified member such as `Event::Start`. Both forms check the value against the declared `u8`, `u16`, `u32` or `u64` width and emit the same numeric attribute.
 
 Give a column a default with `event:u8<Event> = Start` or `cost:u16=40`. Omit its cell to use that value. An explicit `name: value` overrides the default at the column’s declared position. A required column takes its positional cell. For `columns event:u8<Event> = Start cost:u16 label:bytes = ""`, the row `Begin 40 label: "ready"` supplies the default event and the row `End event: Stop 12` supplies the default label. A row may name a defaulted column once. The compiler restores the full row before checking types, resolving names or selecting a lookup key. In braced declarations, leave a space between `>` and `=`.

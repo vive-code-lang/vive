@@ -62,7 +62,7 @@ def intro (file : String) (lines : Array String) (pos : Nat) (row : ExpandedRow)
 theorem row_origin (plan : Expansion path lines pos previous books index stop ys) (ok : Binds P index.codes path)
     (valid : P {}) (m : x ∈ ys) :
     intro path lines pos x ∨ (∃ n, n < lines.size ∧ x = endRow n) ∨
-      (∃ j, ∃ hj : j < lines.size, x = original (j+1) lines[j]) ∨
+      (∃ n rest, Schema (content lines pos n) x rest) ∨
       (∃ j, ∃ hj : j < lines.size, ∃ env margin, P env ∧
         x ∈ (members (instantiate {number:=j+1} lines[j] margin env "  ")).toList) := by
   obtain ⟨n,schema,rest,expanded,entries,head,_,live,_,slice,_,_,_,_,rows,order,title,rfl⟩ := plan
@@ -72,14 +72,14 @@ theorem row_origin (plan : Expansion path lines pos previous books index stop ys
   simp only [Array.push_toList,Array.toList_append,List.mem_append,List.mem_singleton] at data
   rcases data with (hd|entry)|end_
   · have eq : x = schema := hd
-    exact .inr (.inr (.inl (member (lines:=lines) (pos:=pos) (stop:=n) (by simp [slice,eq]))))
+    exact .inr (.inr (.inl ⟨n,rest,eq.symm ▸ slice⟩))
   · have here : x ∈ expanded := by
       split at order
       · exact order.1.mem_iff.mp entry
       · rwa [order] at entry
     obtain ⟨r,found,env,scope,eq⟩ := origin rows ok valid here
     have item : r ∈ rest := by split at found <;> first | exact found | exact List.mem_of_mem_drop found
-    obtain ⟨i,hi,rfl⟩ := member (lines:=lines) (pos:=pos) (stop:=n) (by rw [slice]; exact .tail _ item)
+    obtain ⟨i,hi,rfl⟩ := member (slice.entry item)
     exact .inr (.inr (.inr ⟨i,hi,env,_,scope,eq⟩))
   · exact .inr (.inl ⟨n,live,end_⟩)
 

@@ -485,7 +485,9 @@ codes ColorLight
   Yellow "bright"
 end
 static codes Index c lookup index_key by label
-  columns group id:u16 label
+  columns
+    group
+    id:u16 label
   order by name
   /* Hidden directives
   static for member in Unknown

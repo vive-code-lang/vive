@@ -36,6 +36,23 @@ private theorem title {row : ExpandedRow} (input : Written lines.toList) (h : in
     cases List.mem_singleton.mp mem
     exact head
 
+private theorem schema {row : ExpandedRow} (input : Written lines.toList)
+    (h : Parser.Family.Projection.Schema (Parser.Family.Projection.content lines pos stop) row rest) :
+    Single row.text := by
+  obtain ⟨head,rows,src,fields⟩ := h
+  have original (r : ExpandedRow) (hit : r ∈ head :: rows) : Single r.text := by
+    obtain ⟨i,hi,rfl⟩ := Parser.Family.Projection.member (src.symm ▸ hit)
+    exact input _ (Array.mem_toList_iff.mpr (Array.getElem_mem hi))
+  have header := original _ (.head rows)
+  split at fields
+  · rw [fields.1]
+    apply Single.append (Single.append header (by decide : Single " "))
+    apply Written.join _ (by decide : Single " ")
+    intro word hit
+    obtain ⟨r,in_,token⟩ := List.mem_flatMap.mp hit
+    exact words (original r (.tail _ (List.takeWhile_subset _ in_))) word token
+  · rwa [fields.1]
+
 theorem file (h : Parser.Family.Projection.Expansion path lines pos previous books index stop ys)
     (rows : Written lines.toList) (input : OutputRows previous.toList) (known : Books books.codes) :
     OutputRows ys ∧ Books index.codes := by
@@ -44,10 +61,10 @@ theorem file (h : Parser.Family.Projection.Expansion path lines pos previous boo
     exact advance input known ok
   refine ⟨?_,scope⟩
   intro x m
-  rcases row_origin h (binds scope) (by intro k v eq; simp at eq) m with hd|⟨_,_,rfl⟩|⟨j,hj,rfl⟩|⟨j,hj,env,k,valid,entry⟩
+  rcases row_origin h (binds scope) (by intro k v eq; simp at eq) m with hd|⟨_,_,rfl⟩|⟨_,_,s⟩|⟨j,hj,env,k,valid,entry⟩
   · exact title rows hd
   · exact (by decide : Single "end")
-  · exact rows _ (Array.mem_toList_iff.mpr (Array.getElem_mem hj))
+  · exact schema rows s
   · have one : Single (Vive.Surface.Frame.Substitution.instantiate {number:=j+1} lines[j] k env "  ").text := by
       unfold Single
       simp only [String.toList,output]

@@ -565,7 +565,8 @@ static const char *const labels[] = { VIVE_CODES_ACTION(LABEL) };
 ### Derive a lookup from several code families
 
 To combine visible code families, write `static codes` and
-specify the columns you want to keep. This example sorts names across two
+specify the columns you want to keep. A long schema can place its fields
+indented below a bare `columns` header. This example sorts names across two
 groups while retaining the original group and wire values.
 
 ```text
