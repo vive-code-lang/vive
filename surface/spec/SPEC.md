@@ -2127,6 +2127,12 @@ If source and destination denote the same integer type, even a
 restricted range, the conversion is a copy.
 [Examples](../../core/tests/integration/integers/kernels.vive)
 
+For a place whose integer domain is nonnegative, equality and
+order against a literal in the same domain can compare word
+encodings directly. This preserves the interpretation of each
+operand and leaves the domain of arithmetic unchanged.
+[Proof](../../proofs/lean/ViveProofs/Arithmetic/Widening.lean)
+
 A comparison, membership test, logical negation, `&&`, or `||` can
 produce `0` or `1` directly in a known integer destination whose
 domain contains both values. An explicit integer conversion of the

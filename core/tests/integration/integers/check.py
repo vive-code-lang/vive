@@ -55,6 +55,7 @@ def main():
         exercise(root, 'projected_bound', [u64], u64, [(9, 2**64 - 10), (0, 2**64 - 1)])
         exercise(root, 'truncate', [u64], u64, [(2**64 - 1, 2**32 - 1)])
         exercise(root, 'lookup', [u8, u16], u64, [(2, 256, 90), (3, 1, None), (0, 0, None)])
+        exercise(root, 'byte_class', [u8], u64, [(6, 1), (7, 0), (127, 0), (128, 2), (255, 3)])
         exercise(root, 'compare_score', [u8, i16], u64, [(255, -1, 2), (255, 255, 1), (0, 256, 0)])
         exercise(root, 'above_floor', [i8, i16], u64, [(-40, -39, 1), (-1, -2, 0)])
         exercise(root, 'raise_floor', [i8, i16], i16, [(-128, -129, -128), (-1, 256, 256), (127, 127, 127)])

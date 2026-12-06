@@ -53,6 +53,11 @@ fn lookup(i:u8, enabled:u16) -> result:word
   guard enabled
   return read_at("XYZ", i)?
 
+fn byte_class(raw:u8) -> result:word
+  if raw == 255 return 3
+  if 128 <= raw return 2
+  return raw < 7
+
 fn signed_less(x:i16, y:i16) -> result:bool = x < y
 fn compare_score(raw:u8, score:i16) -> result:word
   if score < raw

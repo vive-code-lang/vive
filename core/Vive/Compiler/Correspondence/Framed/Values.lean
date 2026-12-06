@@ -20,7 +20,7 @@ private def builtin (site : Site) (target : String) (args : List String) (dst : 
   return out
 
 private def calculateTerms (t : Token) (lhs rhs : Term) (dst : Option String) : Read String := do
-  let (x, y) ← lhs.toInput.pair rhs.toInput dst
+  let (x, y) ← lhs.toInput.pair rhs.toInput dst (Surface.comparison? t.text).isSome
   calculate t x y dst
 
 /-- The mask names select codes, independently of any live places. Read
@@ -268,7 +268,7 @@ def wordInput (e : Expr) := (term e).toInput.wordInput
 
 def word (e : Expr) := (term e).toInput.word
 
-def pair (a b : Expr) := (term a).toInput.pair (term b).toInput
+def pair (a b : Expr) (compared := false) := (term a).toInput.pair (term b).toInput none compared
 
 def floatPayload (e : Expr) (p : IEEE.Precision) : Read String := do
   let slot ← temporary p.spelling

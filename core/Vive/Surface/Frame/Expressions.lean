@@ -1191,9 +1191,12 @@ mutual
         return "-" ++ toString n
     word e
 
-  private partial def pair (lhs rhs : Expr) (dest : Option String := none) : Compile (String × String) := Observe.group do
-    let l ← holdBefore lhs (← intOperand lhs rhs dest) rhs
-    return (l,← intOperand rhs lhs dest)
+  private partial def pair (lhs rhs : Expr) (dest : Option String := none) (compared := false) : Compile (String × String) := Observe.group do
+    let input := fun (e other : Expr) => do
+      if compared && (← (← get).shapes.wordTest bindingType e other) then return ← wordInput e
+      intOperand e other dest
+    let l ← holdBefore lhs (← input lhs rhs) rhs
+    return (l,← input rhs lhs)
 
   private partial def operands (args : Array Expr) : Compile (Array String) := Observe.group do
     let mut edits := args.countP mayEdit
@@ -1325,7 +1328,7 @@ mutual
           return (x,← input rhs (some "bool"))
         emit op.toSite ["bool-xor",dest.get!,x,y]
         return dest.get!
-      let (x,y) ← pair lhs rhs dest
+      let (x,y) ← pair lhs rhs dest (comparison? op.text).isSome
       arithmetic op x y dest
     | .field base field => do
       if let some path ← indexedPath? e then return ← readPath e path dest
@@ -1426,7 +1429,7 @@ mutual
             let (op,left,right,reversed) ← match test with
               | .binary comparison a b => do
                 if let some cmp := comparison? comparison.text then
-                  let (x,y) ← pair a b
+                  let (x,y) ← pair a b none true
                   let (op,left,right) ← predicateOperands t.toSite cmp x y
                   Observe.choice comparison.text x y result first second
                   pure (op,left,right,cmp.reversed)
@@ -1782,7 +1785,7 @@ mutual
         mark t.toSite right
         return ← branch rhs yes no route
       if let some cmp := comparison? t.text then
-        let (a,b) ← pair lhs rhs
+        let (a,b) ← pair lhs rhs none true
         let (op,x,y) ← predicateOperands t.toSite cmp a b
         Observe.condition t.text a b route
         emit t.toSite [op,x,y,"->",if cmp.reversed then no else yes,if cmp.reversed then yes else no]
@@ -2171,7 +2174,7 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
         return ← mark t.toSite matched
   if let .binary t lhs rhs := predicate then
     if let some cmp := comparison? t.text then
-      let (a,b) ← pair lhs rhs
+      let (a,b) ← pair lhs rhs none true
       let (op,x,y) ← predicateOperands t.toSite cmp a b
       let guarded := fun words => do
         Observe.test t.text negated a b none refusal[1]?

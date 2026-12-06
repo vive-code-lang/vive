@@ -38,9 +38,12 @@ def Input.number (x : Input) (other : Expr) (dst : Option String) : Read String 
     if (← fixedDestination? dst).isSome || (← fixed (← typeFor other)) then return lit
   x.word
 
-def Input.pair (a b : Input) (dst : Option String := none) : Read (String × String) := do
-  let held ← holdBefore a.term (← a.number b.term dst) b.term
-  let y ← b.number a.term dst
+def Input.pair (a b : Input) (dst : Option String := none) (compared := false) : Read (String × String) := do
+  let input := fun (x : Input) (other : Expr) => do
+    if compared && (← (← read).source.environment.shapes.wordTest typeFor x.term other) then return ← x.wordInput
+    x.number other dst
+  let held ← holdBefore a.term (← input a b.term) b.term
+  let y ← input b a.term
   consumes [held]
   return (held.saved, y)
 
@@ -192,7 +195,7 @@ def decision (e : Expr) (branch : Decision) : Term :=
 
 def compareTerms (e : Expr) (token : Token) (cmp : Comparison) (a b : Input) : Term :=
   let test : Read Test := do
-    let (x, y) ← a.pair b
+    let (x, y) ← a.pair b none true
     return ⟨token.toSite, token.text, cmp, x, y⟩
   let inspect := inspectTest e test
   let eval := predicateValue e inspect fun dst => do

@@ -87,4 +87,30 @@ theorem widening_bits_exact (shapes : RecordShapes) (allowed : shapes.widening? 
   refine ⟨?_, identity⟩
   simp +decide [IntOp.eval, IntFn.checked, identity]
 
+private theorem encoded_value (valid : Representable d) (low : 0 ≤ d.lo) (fits : d.contains v) :
+    ((intWord v).toNat : Int) = v := by
+  have limit : d.rep.upper < 2^64 := by
+    obtain ⟨signed,width⟩ := d.rep
+    cases signed <;> cases width <;> decide
+  have upper := valid.2.2
+  simp [IntDomain.contains] at fits
+  have positive : 0 ≤ v := by omega
+  have small : v < 2^64 := by omega
+  rw [encode_nat,Int.emod_eq_of_lt positive small]
+  exact Int.toNat_of_nonneg positive
+
+/-- A nonnegative domain and a literal admitted by that domain have
+    exactly the same equality and order in their word encodings. -/
+theorem direct_word_test (cmp : IR.Cmp) (valid : Representable d) (low : 0 ≤ d.lo)
+    (left : d.contains a) (right : d.contains b) :
+    (IntOp.mk (match cmp with | .eq => .eq | .lt => .lt | .le => .le) d.rep d).eval
+      (intWord a) (intWord b) = some (if cmp.eval (intWord a) (intWord b) then 1 else 0) := by
+  have x := encoded_value valid low left
+  have y := encoded_value valid low right
+  have eqv : intWord a = intWord b ↔ a = b := by rw [← UInt64.toNat_inj]; omega
+  have ltv : intWord a < intWord b ↔ a < b := by rw [UInt64.lt_iff_toNat_lt]; omega
+  have lev : intWord a ≤ intWord b ↔ a ≤ b := by rw [UInt64.le_iff_toNat_le]; omega
+  rw [eval_eq _ a b valid (range_of_contains valid left) (range_of_contains valid right)]
+  cases cmp <;> simp [meaning,IR.Cmp.eval,eqv,ltv,lev] <;> split <;> rfl
+
 end ViveProofs.Arithmetic

@@ -2,6 +2,7 @@
 import Vive.Core.Aliases
 import Vive.Core.Syntax.Variants
 import Vive.Source.Syntax
+import Vive.Surface.Syntax
 
 namespace Vive.Surface.Frame
 
@@ -133,6 +134,15 @@ def IntegerFit.promotion? : IntegerFit → Option Core.IntDomain
 
 def RecordShapes.widening? (shapes : RecordShapes) (source target : String) :=
   (shapes.integerFit (some source) (some target)).promotion?
+
+/-- For a comparison against an in-domain literal, a total word promotion
+    lets the test branch directly. Preserve contextual typing elsewhere. -/
+def RecordShapes.wordTest {m : Type → Type} [Monad m] (shapes : RecordShapes)
+    (typeFor : Expr → m String) (e other : Expr) : m Bool := do
+  let .literal _ n := other | return false
+  unless e matches .name .. | .field .. | .index .. do return false
+  let ty ← typeFor e
+  return ty != "word" && (shapes.integerDomain? ty).any (fun d => d.lo ≥ 0 && d.contains n)
 
 /-- At most one operand needs promotion. Literal operands have no
     storage type and keep their existing contextual interpretation. -/

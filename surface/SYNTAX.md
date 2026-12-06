@@ -958,6 +958,11 @@ the addition wraps at eight bits before widening. If two names
 denote the same restricted range, converting between them just
 copies the value. See the [integer examples](../core/tests/integration/integers/kernels.vive).
 
+For a byte field, write `if header.kind == 255`. The byte
+and the literal have the same ordering as their full word values,
+so the compiler can test them directly. A type whose range includes
+negative numbers keeps its signed comparison.
+
 You can widen both the arguments and the result of a call.
 
 ```vive
