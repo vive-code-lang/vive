@@ -22,6 +22,7 @@ structure Retained (sg cg : Rules) (trees : List Tree) (root : Nat) (name : Stri
     (b : StaticBlock) (rs : List ExpandedRow) : Prop where
   length : rs.length = p.source.length
   grammar : Paired cg (symbolic sg cg b.family.names) (.ref name) (stream p.source) (stream (rs.map ExpandedRow.text))
+  literal : ∀ (k : Nat) r, rs[k]? = some r → trees[root+k]? = some (.leaf r)
   written : leaves trees = leaves (trees.take root) ++ (rs ++ leaves (trees.drop (root+rs.length)))
 
 theorem Verified.retained (h : Verified sg cg path text) (doc : Parser.Family.Pass.Document path text deps prepared src es last)
@@ -44,7 +45,18 @@ theorem Verified.retained (h : Verified sg cg path text) (doc : Parser.Family.Pa
     exact portion Event.rows hit len
   have keep := Parser.Family.Fragment.Series.retained roots (cut.symm ▸ (show Parser.Family.Fragment.Quiet rs from quiet))
   rw [cut,←width] at keep
-  exact ⟨width,pair,keep⟩
+  refine ⟨width,pair,?_,keep⟩
+  intro u r hit
+  have within : u < p.source.length := by
+    rw [←width]
+    exact (List.getElem?_eq_some_iff.mp hit).1
+  have at_ : prepared.rows.toList[pos+u]? = some r := by
+    change rs[u]? = some r at hit
+    rwa [←cut,List.getElem?_take,if_pos within,List.getElem?_drop] at hit
+  obtain ⟨t,tAt,root⟩ := Parser.Family.Fragment.Series.at_ roots at_
+  cases root with
+  | leaf => exact tAt
+  | branch _ ready => exact (quiet r (List.mem_of_getElem? hit) ready.1).elim
 
 theorem Retained.window (r : Retained sg cg trees root name p b rs) :
     slice (leaves trees) (leaves (trees.take root)).length p.source.length = rs := by

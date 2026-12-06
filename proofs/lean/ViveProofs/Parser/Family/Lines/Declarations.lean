@@ -23,7 +23,7 @@ theorem step (h : Pass.Step path lines masked fs state ev final_) (input : Writt
   | project _ made => exact (Projection.file (Parser.Family.Projection.expanded made) input ok.1 ok.2).1
   | definition _ _ => simp [OutputRows]
   | lookup _ exp =>
-    have plain := lookup exp (words (input.at_ state.pos))
+    have plain := lookup exp (namedMacro (words (input.at_ state.pos)))
     intro r m
     obtain ⟨s,pick,rfl⟩ := List.mem_map.mp m
     exact plain s pick

@@ -26,6 +26,47 @@ private theorem sentence (src : Sentence cs ws) (line : '\n' ∉ cs) : Written w
 
 theorem words (h : Single s) : Written (Vive.Source.tokens s) := sentence ((CoreSyntax.Unicode.tokens_iff _).mp rfl) h
 
+private theorem upper {c : Char} (h : c ≠ '\n') : c.toUpper ≠ '\n' := by
+  unfold Char.toUpper
+  dsimp only
+  split
+  · have valid : (c.toNat-32).isValidChar := by unfold Nat.isValidChar; omega
+    rw [Char.ofNat,dif_pos valid]
+    intro eq
+    have same := congrArg Char.toNat eq
+    change c.toNat-32 = 10 at same
+    omega
+  · exact h
+
+private theorem pushed (h : Single s) (clean : c ≠ '\n') : Single (s.push c) :=
+  h.append (by simpa [Single] using Ne.symm clean : Single (String.singleton c))
+
+private theorem symbol (h : Single s) : Single (Vive.Surface.Frame.Codes.macroName s) := by
+  simp only [Vive.Surface.Frame.Codes.macroName,Std.Range.forIn'_eq_forIn'_range',List.forIn'_eq_foldlM,Id.run,pure_bind]
+  simp only [bind,pure,Functor.map,←List.foldl_eq_foldlM]
+  apply List.foldlRecOn (motive := fun v : ForInStep (MProd Char String) => Single v.value.2)
+  · exact (by decide : Single "VIVE_CODES_")
+  intro x hx a _
+  cases x with
+  | done => exact hx
+  | yield =>
+    have char {i : Nat} (hi : i < s.toList.toArray.size) : s.toList.toArray[i].toUpper ≠ '\n' := by
+      apply upper
+      intro eq
+      apply h
+      simpa only [eq,List.toList_toArray] using Array.mem_toList_iff.mpr (Array.getElem_mem hi)
+    dsimp only
+    split
+    · exact pushed (pushed hx (by decide : '_' ≠ '\n')) (char _)
+    · exact pushed hx (char _)
+
+theorem namedMacro (h : Written ws) : Written (Vive.Surface.Frame.Codes.namedMacro ws) := by
+  unfold Vive.Surface.Frame.Codes.namedMacro
+  split <;> try exact h
+  split <;> try exact h
+  simp only [Written,List.forall_mem_cons] at h ⊢
+  exact ⟨h.1,h.2.1,h.2.2.1,symbol h.2.1,h.2.2.2⟩
+
 private theorem decimal_list (ns : List Nat) : Written (ns.map toString) := by
   intro s mem
   obtain ⟨n,_,rfl⟩ := List.mem_map.mp mem

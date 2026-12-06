@@ -28,7 +28,7 @@ private theorem title {row : ExpandedRow} (input : Written lines.toList) (h : in
     have intro_ : Written labels.toList := lookup plan (by
       have front (x : String) (xs : Array String) : (#[x] ++ xs)[0]! = x := by
         rw [getElem!_pos _ _ (by simp; omega),Array.getElem_append_left (by simp)]; rfl
-      simpa [Lookup.block,front,Vive.Source.Line.words,Vive.Source.Instruction.words] using words head)
+      simpa [Lookup.block,front,Vive.Source.Line.words,Vive.Source.Instruction.words] using namedMacro (words head))
     rw [Array.toList_map] at mem
     obtain ⟨_,hit,rfl⟩ := List.mem_map.mp mem
     exact intro_ _ hit

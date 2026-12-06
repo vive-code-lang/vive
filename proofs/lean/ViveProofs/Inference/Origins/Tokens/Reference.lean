@@ -48,10 +48,11 @@ private theorem selector (f : Children child) : Add Term (Selector logical child
   cases h with
   | stop => exact ⟨ctx,base⟩
   | field => exact ⟨ctx.step.step,.field base⟩
-  | index _ val _ =>
+  | whole => exact ⟨ctx.step.step.step,.window base .literal (.reference ctx.step.member)⟩
+  | index _ _ val _ =>
     obtain ⟨next,ok⟩ := f 1 val ctx.step
     exact ⟨next.step,.index base ok⟩
-  | window _ lo _ hi _ =>
+  | window _ _ lo _ hi _ =>
     obtain ⟨next,left⟩ := f 1 lo ctx.step
     obtain ⟨end_,right⟩ := f 1 hi next.step
     exact ⟨end_.step,.window base left right⟩
