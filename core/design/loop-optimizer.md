@@ -166,6 +166,12 @@ a group, as can inputs that repeat across several iterations. The
 native compiler chooses the instructions and vector width. A tail
 runs through the original checked loop.
 
+For example, [`lookup_cells`](../tests/integration/typed_lanes/maps.vive)
+writes `dst[i] = table[key]` using a `bytes<u32le>` table. The layout
+sets the width and byte order. The table's shared access permission and
+the range of the byte key let the planner check the whole table before
+the loop. A short table still uses checked reads in source order.
+
 For a map that writes directly to fields of one width, the
 [emitter](../Vive/Core/Native/LoopLanes.lean) works back from
 full-width expressions. Suppose a rounding operation adds one

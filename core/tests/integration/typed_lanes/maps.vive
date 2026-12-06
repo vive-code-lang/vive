@@ -414,9 +414,9 @@ static for size layout in [4 u32le, 8 u64le]
     for i, x in src.layout
       dst.u64le[8 * i] = x + rhs.layout[size * i]
 
-fn lookup_cells src table:bytes edit dst:mutbytes
+fn lookup_cells src:bytes table:bytes<u32le> edit dst:mutbytes<u32le>
   for i, key in src
-    dst.u32le[i * 4] = table.u32le[key * 4]
+    dst[i] = table[key]
 
 fn lookup_after src table:bytes edit dst:mutbytes first:word
   i = first

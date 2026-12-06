@@ -13,7 +13,7 @@ def Lap.primitive (lap : Lap) (ty : Nat → Ty) : Op → Option Lap
       | some span => pure (Term.read span)
       | none => do
         let .whole root ← lap.views[view]?.join | none
-        guard (ty view == .bytes)
+        guard ((ty view).byteCarrier == .bytes)
         pure (.gather root layout (← lap.read index))
     let late := !lap.body.stores.isEmpty
     let next := lap.term d source

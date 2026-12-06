@@ -55,8 +55,6 @@ private def joinFrames (lap : Lap) (yes no : Array (Option Value)) (test : Test)
     | _,_ => s := s.bind i none
   return s
 
-private def descriptor (ty : Ty) := ty == .bytes || ty == .mutbytes
-
 /-- Extend the active path once at each nested branch. Descendant
     calls reuse this DAG node without walking their ancestors. -/
 private def branch (s : Lap) (outer : Option Test) (inner : Test) : Lap × Test :=
@@ -169,7 +167,7 @@ private partial def enter (context : Context) (stack : List String) (active : Op
   guard (args.Nodup && args.length == p.decl.args.length)
   let mut state := {caller with frame := Array.replicate slots.size none, views := Array.replicate slots.size none}
   for (actual,formal) in args.zipIdx do
-    if descriptor slots[formal]!.ty then
+    if slots[formal]!.ty.isByteView then
       let view ← caller.views[actual]?.join
       state := {state with views := state.views.set! formal (some view)}
     else if slots[formal]!.live then
@@ -211,7 +209,7 @@ end
     Scalar outputs return to their own actuals and byte views keep their root. -/
 def expand (effects : EffectPlan) (name : String) (caller : Lap) (args : List Nat)
     (windows : List CallWindow := []) (allowAmbient := false) : Option Lap := do
-  let context : Context := ⟨effects, fun ty => ty.isScalar || descriptor ty, allowAmbient⟩
+  let context : Context := ⟨effects, fun ty => ty.isScalar || ty.isByteView, allowAmbient⟩
   enter context [name] none (← context.procedure? name) caller args windows
 
 /-- Evaluate a demanded ordinary word call with known live inputs. All results

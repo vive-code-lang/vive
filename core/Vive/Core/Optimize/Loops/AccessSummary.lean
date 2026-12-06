@@ -121,7 +121,7 @@ private def enter (dst : Nat) (frame : Array Word) (seen : Array (Option (Array 
   seen.set! dst (some incoming)
 
 private def permitted (ty : Ty) :=
-  ty matches .word | .boolean | .octet | .owner | .span | .bytes | .mutbytes
+  ty.byteCarrier matches .word | .boolean | .octet | .owner | .span | .bytes | .mutbytes
 
 /-- Interpret actual checked operations. Unknown predicates explore both
     arms, and only a normal success can terminate an accepted invocation.

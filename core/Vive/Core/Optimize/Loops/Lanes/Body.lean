@@ -155,7 +155,7 @@ private def Body.tableExtents? (body : Body) (bounds : Thunk StoredWord.Bounds)
   let mut tables : Std.HashMap Nat Nat := {}
   for term in body.terms do
     if let .gather view layout index := term then
-      guard (ty view == .bytes && ok index)
+      guard ((ty view).byteCarrier == .bytes && ok index)
       let bytes := gatherExtent bounds.get layout index
       guard (bytes < UInt64.size)
       tables := tables.insert view (max bytes (tables.getD view 0))

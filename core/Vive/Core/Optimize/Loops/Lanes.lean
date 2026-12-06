@@ -13,8 +13,7 @@ def plan? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : Fa
   let slots := Thunk.mk fun _ => p.decl.slots.toArray
   guard (region.members.any fun pc => match p.code[pc]! with
     | .step (.byteLoad ..) .. | .step (.octetLoad ..) .. => true
-    | .step (.call _ [] args _) .. => args.any fun i =>
-      match slots.get[i]!.ty with | .bytes | .mutbytes => true | _ => false
+    | .step (.call _ [] args _) .. => args.any fun i => slots.get[i]!.ty.isByteView
     | _ => false)
   let plan ← compile? effects p region.header region.members cursors known
   -- A scalar refusal ends the sequence of observable floating-point operations.
