@@ -3188,6 +3188,10 @@ The comparison ends only the loans it opened. A fresh destination of
 `slice.open` infers the element type from its parent.
 [Core slice equality](../../core/spec/SPEC.md#vc-007)
 
+Byte ranges compare by length and by the value of every byte. Each
+operand can be `bytes`, `mutbytes` or a quoted byte literal. The
+comparison reads both ranges without consuming either.
+
 For two typed windows, `==` and `!=` require the same unrestricted
 integer element type. Each operand may be `view<T>` or `mutview<T>`. The
 comparison infers `integer(T)` and `bytePlain(T)` for a type parameter.

@@ -64,6 +64,7 @@ def Callable.inputHint (c : Callable) (f : Source.Formal) : Option String :=
 def RecordShapes.placeType? (shapes : RecordShapes) (types : Std.HashMap String String)
     (name : String) : Option String := do
   if let some ty := types[name]? then return ty
+  if name.front == '"' then return "bytes"
   guard (name.contains '.')
   let root :: fields := name.splitOn "." | none
   (shapes.project (← types[root]?) fields).toOption
@@ -209,7 +210,7 @@ def comparableSequence? (s : Callables) (ty : String) : Option Core.Ty := do
   if ty == "word" then none else
     let t ← s.storageType? ty
     match t with
-    | .slice _ | .array .. | .ref (.array ..) | .view .. => return t.referent
+    | .bytes | .mutbytes | .slice _ | .array .. | .ref (.array ..) | .view .. => return t.referent
     | _ => none
 
 /-- A byte projection must preserve the meaning of equality. In particular the
@@ -219,7 +220,9 @@ def comparisonOp? (left right : Core.Ty) : Option String :=
   | .view _ a, .view _ b =>
     if a == b && left.isIntegerView then some "bytes.equal" else none
   | .view .., _ | _, .view .. => none
-  | _, _ => some "slice.equal"
+  | _, _ =>
+    if left.isByteView != right.isByteView then none
+    else some (if left.isByteView then "bytes.equal" else "slice.equal")
 
 /-- The parent determines the element and unit of the bounds. A fresh
     window is shared. Core checks any explicitly requested edit. -/

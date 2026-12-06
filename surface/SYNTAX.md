@@ -822,7 +822,11 @@ Integer arrays and slices compare by length and contents. Comparing
 two inline array fields borrows their storage and skips record padding.
 See the [signed samples and byte flags](../core/tests/integration/packages/record-client.vive).
 
-You can compare integer windows with `==` or `!=`. For example,
+Use `==` or `!=` on two byte ranges, including quoted byte literals.
+For example, `guard data[..4] == "RIFF"` checks a four-byte prefix.
+It refuses if the window is too short or any byte differs.
+
+You can also compare typed integer windows. For example,
 use one function for different element widths.
 
 ```vive

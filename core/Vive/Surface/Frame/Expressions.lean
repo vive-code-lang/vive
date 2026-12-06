@@ -229,9 +229,9 @@ private def predicateOperands (site : Site) (cmp : Comparison) (x y : String) : 
       let shape := (← get).calls.comparableSequence?
       if let some left := shape ty then
         let some right := right.bind shape
-          | problem (site.token y) "sequence equality expects an integer array, slice or typed window"
+          | problem (site.token y) "sequence equality expects an integer array, slice, byte range or typed window"
         let some op := Callables.comparisonOp? left right
-          | problem (site.token y) "view equality expects two views of the same unrestricted integer type"
+          | problem (site.token y) "compare two byte ranges or two views of the same unrestricted integer type"
         let a ← compareSequence site x left
         let b ← compareSequence site y right
         let same ← freshWord

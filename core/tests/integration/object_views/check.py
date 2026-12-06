@@ -135,7 +135,7 @@ fn caller(data:slice<word>) -> n:word = count(data)?
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        names = ('same_samples', 'replace', 'increment', 'advance_row', 'latest', 'read_pair', 'length', 'field_edit', 'update_batch',
+        names = ('same_samples', 'has_marker', 'replace', 'increment', 'advance_row', 'latest', 'read_pair', 'length', 'field_edit', 'update_batch',
                  'visit_sample', 'nested_edit', 'accumulate', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames',
                  'edit_pairs', 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span',
                  'broadcast', 'packet_edit', 'adjacent', 'byte_windows', 'mark_regions', 'mark_payload')
@@ -150,6 +150,9 @@ def main():
         advance(struct.pack('=2i', 0, 19), (), 19, struct.pack('=2i', 1, 0))
         advance(struct.pack('=2i', 1, 19), (), None, struct.pack('=2i', 2, 19))
         ptr, size, word, short = c.c_void_p, c.c_size_t, c.c_uint64, c.c_int16
+        marker = byte_probe(dll, 'has_marker', word)
+        for data, expected in ((b'X\0y', 1), (b'Xz', 0), (b'X', None)):
+            marker(data, (), expected, data)
         match = byte_probe(dll, 'same_samples', word, word, word, word)
         data = struct.pack('=4h', -255, -255, -255, 1)
         for args, expected in (((0, 4, 0), 1), ((2, 1, 2), 1), ((2, 1, 3), 0), ((3, 1, 3), 0)):
