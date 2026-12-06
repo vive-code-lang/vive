@@ -78,7 +78,8 @@ code-entry = ( code-member | code-group ), { [ code-name, ":" ], code-attribute 
 code-group = "(", code-member, { code-member }, ")" ;
 code-attribute = code-number | code-name | "-", INT | [ "-" ], FLOAT | BYTE-STRING ;
 family-declaration = family-member | logical-type-decl | ambient-declaration ;
-family-member = logical-procedure | logical-provider | "arithmetic", ( "checked" | "wrapping" ), NEWLINE
+arithmetic-mode = ( "checked" | "wrapping" ), [ "ambient" ] ;
+family-member = logical-procedure | logical-provider | "arithmetic", arithmetic-mode, NEWLINE
                     | "places", ( ":", frame-word | typed-groups ), NEWLINE
                     | "signature", ":", typed-groups, NEWLINE
                     | "signature", CORE-NAME, ( logical-signature | grouped-signature ), NEWLINE ;
@@ -237,7 +238,7 @@ frame-statement = logical-statement | frame-local | frame-exit | frame-condition
                 | CORE-NAME, ":=", logical-value, ";" | frame-operation ;
 frame-guard = "guard", logical-values, [ "else", CORE-NAME | "->", CORE-NAME, ",", CORE-NAME ], ";" ;
 logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ], [ progress ],
-                    [ "[", ( "checked" | "wrapping" ), "]" ],
+                    [ "[", arithmetic-mode, "]" ],
                     ( ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
                       ( "=", logical-value, NEWLINE | logical-body )
                     | [ procedure-inputs ], "=>", ( logical-value, NEWLINE | logical-body ) ) ;

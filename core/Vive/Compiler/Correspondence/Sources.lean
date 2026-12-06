@@ -142,7 +142,7 @@ abbrev Header := Surface.Frame.Logical.Header
 
 /-- Declarations and defaults visible just before a logical header. -/
 structure Scope where
-  arithmetic : Source.WordArithmetic
+  arithmetic : Source.ArithmeticMode
   imports : List Vive.Std.Library
   shapes : Surface.Frame.RecordShapes
   defaults : Surface.Frame.PlaceTypes
@@ -510,7 +510,7 @@ def Frame.Source.expression (s : Frame.Source) (input : Checked) : Result Expres
     let some params := args.mapM (fun a => (surfaceType a.ty).map (a.name,·)) | continue
     types := {types with signatures := types.signatures.insert token.text {result := word,params := params.toArray}}
     names := names.insert token.text target
-  return {types,fn := f,names,frame? := some s.signature,wrapping := logical.arithmetic == .wrapping}
+  return {types,fn := f,names,frame? := some s.signature,wrapping := logical.arithmetic.word == .wrapping}
 
 def Expression.Source.concrete (c : Expression.Source) (named : Selection.Names) : Expression.Source :=
   if named.isEmpty then c else

@@ -17,7 +17,7 @@ structure DeclarationFamily where
   firstLine : Nat
   indent : Nat
   statements : Bool
-  arithmetic : Source.WordArithmetic
+  arithmetic : Source.ArithmeticMode
   literal : Source.AssemblyText.Literals body := ⟨_,rfl⟩
   locals? : Option (Array String) := none
 

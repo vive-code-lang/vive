@@ -744,6 +744,7 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
       scalarEndpoint? := shapes.scalarEndpoint? calls
     }
     procedure := proc.name
+    ambientArithmetic := logical.any (·.arithmetic.ambient)
     missingTypes := members.queries
     signature,file,types,scope,reserved,logical,shapes,calls,tables,codes,placeTypes
     observed := if observe then some {} else none}
@@ -764,7 +765,7 @@ namespace Logical
 def lower (path : String) (file : Option String) (h : Header) (source : String)
     (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)
     (framePlaces : Std.HashMap String (List Source.Formal) := {}) (defaults : PlaceTypes := {})
-    (arithmetic : WordArithmetic := .checked) (tables : Tables := {}) (qualifier := "") (codes : Codes := {})
+    (arithmetic : ArithmeticMode := .checked) (tables : Tables := {}) (qualifier := "") (codes : Codes := {})
     (sites : Array RowOrigin := #[]) : Except String (Array Source.Declaration) := do
   let procedure := h.declaration.procedure.get!
   let sig := procedure.frame

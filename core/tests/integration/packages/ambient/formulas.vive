@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+fragment Add(x,y)
+  return x + y
+
+arithmetic wrapping ambient
+family Sum(name)
+  fn {name} x y:f32 -> :f32
+    expand Add(x,y)

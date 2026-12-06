@@ -12,7 +12,7 @@ open Vive.Surface.Frame (StaticBlock FamilyBody DeclarationFamilies ExpandedRow)
 open Vive.Surface.Frame.FamilyOutput (Buffer)
 open Vive.Surface.Frame.Substitution renaming Bindings → ScopeMap
 namespace Composed
-open Vive.Source (WordArithmetic)
+open Vive.Source (ArithmeticMode)
 open Vive.Surface.Frame.FamilyOutput (emit directive named)
 open Vive.Surface.Frame.DeclarationFamily (Use application)
 open Vive.Core.Result (bind_ok)
@@ -26,7 +26,7 @@ def Invoked (path : String) (fs : DeclarationFamilies) (body : FamilyBody) (i : 
   Declared.Document (Declared.UseSpec fs false) path r.text (line body i) u
 
 inductive Piece (path : String) (fs : DeclarationFamilies) (mask : Nat → Bool)
-    (body : FamilyBody) (env : ScopeMap) (i : Nat) (mode : WordArithmetic) : List ExpandedRow → Prop
+    (body : FamilyBody) (env : ScopeMap) (i : Nat) (mode : ArithmeticMode) : List ExpandedRow → Prop
   | row (no : ¬Apply body mask i) (copy : Copy path body env i r) : Piece path fs mask body env i mode [r]
   | named (yes : Apply body mask i) (copy : Copy path body env i r) (app : Invoked path fs body i r u)
       (made : Output.Named u (line body i) mode rows) : Piece path fs mask body env i mode rows

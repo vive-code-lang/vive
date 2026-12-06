@@ -257,6 +257,13 @@ instance : FromJson Source.Line where
       file := ← j.getObjValAs? _ "file",
       column := ← j.getObjValAs? _ "column"}
 deriving instance ToJson, FromJson for Source.WordArithmetic
+instance : ToJson Source.ArithmeticMode := ⟨fun mode => toJson mode.text⟩
+instance : FromJson Source.ArithmeticMode where
+  fromJson? j := do
+    let text ← j.getStr?
+    let some mode := Source.ArithmeticMode.parse? (text.splitOn " ")
+      | throw s!"unknown arithmetic mode {text}"
+    return mode
 deriving instance ToJson, FromJson for Source.Procedure
 deriving instance ToJson, FromJson for Source.Declaration
 deriving instance ToJson, FromJson for Source.Module

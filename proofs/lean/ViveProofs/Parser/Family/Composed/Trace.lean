@@ -11,7 +11,7 @@ open Vive.Surface.Frame (StaticBlock FamilyBody DeclarationFamilies ExpandedRow)
 open Vive.Surface.Frame.FamilyOutput (Buffer)
 open Vive.Surface.Frame.Substitution renaming Bindings → ScopeMap
 namespace Composed
-open Vive.Source (WordArithmetic)
+open Vive.Source (ArithmeticMode)
 open Output (current marks)
 
 inductive Task where
@@ -23,7 +23,7 @@ def all (b : StaticBlock) (env : ScopeMap) := Task.copies b env b.family.rows.to
 def afterBlock (body : FamilyBody) (sub : StaticBlock) := sub.body.stop-body.first
 
 inductive Trace (path : String) (fs : DeclarationFamilies) (mask : Nat → Bool) :
-    Task → WordArithmetic → List ExpandedRow → Prop
+    Task → ArithmeticMode → List ExpandedRow → Prop
   | empty : Trace path fs mask (.copies b env []) prior []
   | copy (item : Trace path fs mask (.rows b.body (extend b env v) 0) prior xs)
       (final : current prior xs mid) (rest : Trace path fs mask (.copies b env vs) mid ys) :
@@ -38,7 +38,7 @@ inductive Trace (path : String) (fs : DeclarationFamilies) (mask : Nat → Bool)
       Trace path fs mask (.rows body env i) prior ((xs ++ marks (line body i) mid prior) ++ ys)
 
 def Plan (path : String) (fs : DeclarationFamilies) (mask : Nat → Bool)
-    (b : StaticBlock) (prior : WordArithmetic) (rows : List ExpandedRow) := Trace path fs mask (all b {}) prior rows
+    (b : StaticBlock) (prior : ArithmeticMode) (rows : List ExpandedRow) := Trace path fs mask (all b {}) prior rows
 
 /-- The remaining rows decrease on entry to a nested block.
     At equal size, starting or finishing a copy decreases the tuple count. -/

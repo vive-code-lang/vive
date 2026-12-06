@@ -655,11 +655,18 @@ std = { modules = ["ambient_f32"] }
 trust = ["std@1/ambient_f32.vive"]
 ```
 
-The [package](../tests/integration/packages/ambient/client.vive) exports two
-procedures. `vive_sum` uses the caller’s rounding mode for the addition.
+The [package](../tests/integration/packages/ambient/client.vive) includes two callers
+of the imported operation. `vive_sum` uses the caller’s rounding mode for the addition.
 `vive_double_sum` then doubles the sum with a checked `fp.add`, so its
 wrapper requires the checked floating-point environment at entry. The
 grant authorizes the ambient addition in both procedures.
+
+A file can select native floating operators in its own logical bodies
+with `arithmetic checked ambient` or `arithmetic wrapping ambient`.
+In the example, the imported `Sum` family uses its defining policy
+when instantiated in `client.vive`. Its addition needs the grant for
+`rounding@1/client.vive`, where the generated leaf resides. The `[checked]`
+pin on `twice` selects ordinary floating addition within that procedure.
 
 Run `vive package interface PROJECT` to see which public procedures require
 default floating-point controls. The `requires_default_fp` list includes

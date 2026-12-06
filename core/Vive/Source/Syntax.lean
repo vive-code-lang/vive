@@ -70,7 +70,32 @@ termination_by s.utf8ByteSize - i
 
 inductive WordArithmetic where
   | checked | wrapping
-  deriving BEq, Inhabited
+  deriving BEq, Inhabited, DecidableEq
+
+/-- Complete lexical policy of a logical body. A declaration or header
+    pin chooses both its word operations and its floating operators. -/
+structure ArithmeticMode where
+  word : WordArithmetic
+  ambient : Bool := false
+  deriving DecidableEq, Inhabited
+
+def ArithmeticMode.checked : ArithmeticMode := ⟨.checked, false⟩
+def ArithmeticMode.wrapping : ArithmeticMode := ⟨.wrapping, false⟩
+
+def ArithmeticMode.read? (word : String) (ambient : Bool := false) : Option ArithmeticMode :=
+  match word with
+  | "checked" => some ⟨.checked, ambient⟩
+  | "wrapping" => some ⟨.wrapping, ambient⟩
+  | _ => none
+
+def ArithmeticMode.parse? : List String → Option ArithmeticMode
+  | [word] => ArithmeticMode.read? word
+  | [word, "ambient"] => ArithmeticMode.read? word true
+  | _ => none
+
+def ArithmeticMode.text (m : ArithmeticMode) :=
+  let word := if m.word == .checked then "checked" else "wrapping"
+  if m.ambient then word ++ " ambient" else word
 
 structure Procedure where
   name : String
@@ -101,7 +126,7 @@ structure Declaration where
   labelPlaces : List (String × List (String × String)) := []
   /-- Resolved arithmetic for an authored logical body. Moving the body
       can pin the mode at this column if it was inherited. -/
-  wordArithmetic : Option WordArithmetic := none
+  wordArithmetic : Option ArithmeticMode := none
   arithmeticColumn : Nat := 0
   /-- Absent declarations consulted during body elaboration. A package consumer
       may select a different target when any of these become visible. -/

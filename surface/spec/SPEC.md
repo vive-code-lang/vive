@@ -633,6 +633,20 @@ A logical frame can use `+`, `-`, `*`, `/` and unary `-` on places declared `f32
 
 A braced or indented `with ambient` block uses the native thread’s floating-point environment for binary `+`, `-`, `*`, `/` and the six comparisons on concrete `f32` or `f64` operands. Grant ambient authority to the file that contains the block. Each operator invokes a private leaf in source expression order. Nested control flow inherits the mode. Leaving the block restores the enclosing mode, and calls use the callee’s lexical mode. Conversions, unary negation, explicit `fp.*` and integer arithmetic each follow their own operation rules. Disable contraction in the target compiler when separate rounding matters. [Operators and grant](../../core/design/ieee/README.md) · [Nested example](../../core/tests/integration/ambient_f32/policy.vive)
 
+Append `ambient` to a file's word policy to select the same floating
+operators for subsequent logical bodies. The complete policies are
+`arithmetic checked`, `arithmetic wrapping`, `arithmetic checked ambient`
+and `arithmetic wrapping ambient`. A procedure pin such as
+`[wrapping ambient]` sets both choices for that body and its lexical
+closures. Use `[checked]` or `[wrapping]` to select ordinary floating
+arithmetic in a procedure, or write another file directive to change
+the policy for subsequent procedures. A declaration family uses its
+defining policy, and its caller resumes the prior policy after the
+instantiation. A fragment uses its expansion site's policy. The editor
+pins the complete policy when moving a procedure between files. The
+native grant still belongs to the module that emits the ambient operation.
+[Family example](../../core/tests/integration/packages/ambient/formulas.vive)
+
 In a logical expression, write a floating decimal with a fractional part or exponent, such as `0.98` or `5.89e-3`. A floating destination, operand or parameter selects the precision. An unannotated floating decimal local defaults to `f64`. A whole base-ten literal also takes a concrete `f32` or `f64` precision from its target, peer operand, known parameter or typed column. Hexadecimal words and arithmetic with only integer operands follow the integer rules. An ambient formula uses its declared precision. The compiler rounds the exact decimal once at that precision to nearest with ties to even. Underflow is gradual, overflow yields signed infinity and `-0.0` preserves its sign. The native caller’s rounding mode applies to subsequent ambient operations. [Floating literals](../../core/design/ieee/README.md) · [Literal cases](../../core/tests/integration/ieee_bits/check.py)
 
 Use `static(expr)` in a logical procedure to evaluate a floating
@@ -1502,7 +1516,8 @@ code-entry = ( code-member | code-group ), { [ code-name, ":" ], code-attribute 
 code-group = "(", code-member, { code-member }, ")" ;
 code-attribute = code-number | code-name | "-", INT | [ "-" ], FLOAT | BYTE-STRING ;
 family-declaration = family-member | logical-type-decl | ambient-declaration ;
-family-member = logical-procedure | logical-provider | "arithmetic", ( "checked" | "wrapping" ), NEWLINE
+arithmetic-mode = ( "checked" | "wrapping" ), [ "ambient" ] ;
+family-member = logical-procedure | logical-provider | "arithmetic", arithmetic-mode, NEWLINE
                     | "places", ( ":", frame-word | typed-groups ), NEWLINE
                     | "signature", ":", typed-groups, NEWLINE
                     | "signature", CORE-NAME, ( logical-signature | grouped-signature ), NEWLINE ;
@@ -1661,7 +1676,7 @@ frame-statement = logical-statement | frame-local | frame-exit | frame-condition
                 | CORE-NAME, ":=", logical-value, ";" | frame-operation ;
 frame-guard = "guard", logical-values, [ "else", CORE-NAME | "->", CORE-NAME, ",", CORE-NAME ], ";" ;
 logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ], [ progress ],
-                    [ "[", ( "checked" | "wrapping" ), "]" ],
+                    [ "[", arithmetic-mode, "]" ],
                     ( ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
                       ( "=", logical-value, NEWLINE | logical-body )
                     | [ procedure-inputs ], "=>", ( logical-value, NEWLINE | logical-body ) ) ;

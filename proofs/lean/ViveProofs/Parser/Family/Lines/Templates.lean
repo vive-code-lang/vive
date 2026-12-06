@@ -32,7 +32,8 @@ theorem marks (line previous next) : OutputRows (Output.marks line previous next
   · intro r mem
     rw [List.mem_singleton.mp mem]
     change Single (Vive.Surface.Frame.arithmeticLine next)
-    cases next <;> decide
+    obtain ⟨word, ambient⟩ := next
+    cases word <;> cases ambient <;> decide
 
 theorem named (call : Declared.Document (Declared.UseSpec fs false) path src n u) (defs : Providers fs)
     (emit : Output.Named u k mode rows) : OutputRows rows := by

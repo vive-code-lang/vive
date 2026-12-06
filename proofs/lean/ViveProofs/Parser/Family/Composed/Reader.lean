@@ -78,7 +78,7 @@ theorem Trace.unique (h : Trace path fs mask task mode xs) (k : Trace path fs ma
   exact left.1.symm.trans right.1
 
 def Built (path : String) (fs : DeclarationFamilies) (mask : Nat → Bool) (b : StaticBlock)
-    (mode : Vive.Source.WordArithmetic) (out : Buffer) :=
+    (mode : Vive.Source.ArithmeticMode) (out : Buffer) :=
   Plan path fs mask b mode out.rows.toList ∧ Output.current mode out.rows.toList out.arithmetic
 
 theorem built_iff : instances path fs mask b {} {arithmetic:=mode} = .ok buf ↔ Built path fs mask b mode buf := by

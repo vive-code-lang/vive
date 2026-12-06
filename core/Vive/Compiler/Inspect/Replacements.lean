@@ -10,7 +10,7 @@ namespace Vive.Compiler.Inspect
 open Surface.Authoring (Document)
 
 deriving instance DecidableEq for Core.Check.Continuation, Source.Call, Source.Invocation,
-  Source.CallMode, Source.SuppliedCall, Source.Instruction, Source.Line, Source.WordArithmetic,
+  Source.CallMode, Source.SuppliedCall, Source.Instruction, Source.Line,
   Core.IR.InterfaceMember, Source.Formal, Source.Field, Source.Exit, Source.LogicalCall,
   Source.Signature, Source.Procedure, Source.Declaration
 

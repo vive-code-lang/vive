@@ -303,7 +303,7 @@ private def emitArithmetic (t : Token) (x y : String) (dest : Option String)
       if (← get).ambientArithmetic then
         return ← ambientBinary s ty operation x y ty dest
       return ← floatResult s ty dest ("fp." ++ operation) [x,y]
-  let op := if (← get).logical.any (·.arithmetic == .wrapping) &&
+  let op := if (← get).logical.any (·.arithmetic.word == .wrapping) &&
       ["+","-","*","<<",">>"].contains t.text then t.text ++ "%" else t.text
   if !wordOnly && (comparison? op).isNone then
     if let some ty := (← integerType? x) <|> (← integerType? y) <|> (← dest.mapM integerType?).join then

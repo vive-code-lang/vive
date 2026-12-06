@@ -8,7 +8,7 @@ import ViveProofs.Text.Prefix
     name and parameters, full template interval, and lexical mode.
     Project the declaration family from that authored record. -/
 namespace ViveProofs.Parser.Family
-open Vive.Source (WordArithmetic)
+open Vive.Source (ArithmeticMode)
 open Vive.Surface (Token)
 open Vive.Surface.Frame (FamilyBody DeclarationFamily)
 open Vive.Surface.Frame.Collection (State misplaced misplacedAt?)
@@ -22,7 +22,7 @@ structure Entry where
   parameters : Array String
   body : FamilyBody
   statements : Bool
-  arithmetic : WordArithmetic
+  arithmetic : ArithmeticMode
   locals? : Option (Array String)
 
 def Entry.family (e : Entry) (path : String) : DeclarationFamily :=

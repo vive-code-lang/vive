@@ -8,7 +8,7 @@ import ViveProofs.CoreSyntax.Types.Declaration
 namespace ViveProofs.Parser.Headers
 open Vive.Surface.Frame (LogicalExits)
 open Vive.Surface.Frame.Logical (Header Parameter InputOpening)
-open Vive.Source (WordArithmetic)
+open Vive.Source (ArithmeticMode)
 open Declarations (except_bind_ok)
 
 def FloatParameter (name : String) (param : Option String) :=
@@ -18,14 +18,14 @@ def FloatParameter (name : String) (param : Option String) :=
 def release (h : Header) (returned : List String) :=
   ((h.inputs.filter (·.mode == "take")).filter (fun p => !returned.contains p.name)).map Parameter.name
 
-def completion (h : Header) (defaultMode : WordArithmetic) (qualifier : String) (floatParam : Option String) : LogicalExits :=
+def completion (h : Header) (defaultMode : ArithmeticMode) (qualifier : String) (floatParam : Option String) : LogicalExits :=
   let success := h.outputs.map Parameter.name
   { qualifier, floatParam, arithmetic := h.declaration.wordArithmetic.getD defaultMode,
     success, failure := h.failure, clearSuccess := release h success, clearFailure := release h h.failure,
     openings := h.inputs.flatMap fun x => x.opening?.toList.flatMap (·.bindings x.name)
     readOnly := (h.inputs.filter (·.mode.isEmpty)).map Parameter.name, declaration := h.declaration.header }
 
-def Exits (h : Header) (mode : WordArithmetic) (qualifier : String) (out : LogicalExits) :=
+def Exits (h : Header) (mode : ArithmeticMode) (qualifier : String) (out : LogicalExits) :=
   ∃ param, FloatParameter h.declaration.procedure.get!.name param ∧ completion h mode qualifier param = out
 
 theorem exits_iff : Header.exits h m q = .ok out ↔ Exits h m q out := by

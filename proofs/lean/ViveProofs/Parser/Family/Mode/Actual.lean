@@ -8,14 +8,14 @@ import ViveProofs.Parser.Family.Block.Read
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (StaticBlock FamilyBody)
 open Vive.Surface.Frame.Substitution (environment)
-open Vive.Source (WordArithmetic)
+open Vive.Source (ArithmeticMode)
 
 namespace Mode
 
-def Generated (path : String) (b : StaticBlock) (vs : Array String) (j : Nat) (m : WordArithmetic) :=
+def Generated (path : String) (b : StaticBlock) (vs : Array String) (j : Nat) (m : ArithmeticMode) :=
   ∃ out, b.body.expandRow path j (environment b.family.names vs) = .ok out ∧ Selects out.text m
 
-def LastGenerated (path : String) (b : StaticBlock) (m : WordArithmetic) :=
+def LastGenerated (path : String) (b : StaticBlock) (m : ArithmeticMode) :=
   let vs := b.family.rows
   ∃ i j, ∃ h : i < vs.size, j < b.body.rows.size ∧ Generated path b vs[i] j m ∧
     ∀ k l, (hk : k < vs.size) → l < b.body.rows.size → Later i j k l → ∀ next_, ¬Generated path b vs[k] l next_

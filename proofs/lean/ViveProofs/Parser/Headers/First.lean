@@ -23,7 +23,7 @@ theorem Direct.Normal.first (h : Normal ts out) (orig : ts[0]? = some x) : out[0
   | given begin_ | inserted begin_ => exact first_take orig begin_.pos _
 
 private theorem remove_first (orig : ts[0]? = some x) (pos : 0 < i) :
-    (Vive.Surface.Frame.Logical.removeMarker ts i)[0]? = some x := by
+    (Vive.Surface.Frame.Logical.removeMarker ts i size)[0]? = some x := by
   rw [←Array.getElem?_toList,Direct.removed]
   exact first_take (by simpa using orig) pos _
 

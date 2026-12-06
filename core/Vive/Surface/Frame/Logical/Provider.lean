@@ -125,7 +125,7 @@ structure Prepared where
   tokens : Array Token
   provider : Option Provider := none
   progress : Bool := false
-  mode : Option WordArithmetic := none
+  mode : Option ArithmeticMode := none
   column : Nat := 0
 
 def prepareHeader (path : String) (input : Array Token) : Except String Prepared := do

@@ -9,7 +9,7 @@ namespace Vive.Surface.Frame.Observe
 @[inline] def calculate (t : Token) (x y : String) (emit_ : Compile String) : Compile String := do
   if (← get).observed.isNone then return ← emit_
   let first := (← get).lines.size
-  let wrap := (← get).logical.any (·.arithmetic == .wrapping)
+  let wrap := (← get).logical.any (·.arithmetic.word == .wrapping)
   let out ← emit_
   if (comparison? t.text).isNone && (← placeType out) == some "word" then
     modify fun st =>

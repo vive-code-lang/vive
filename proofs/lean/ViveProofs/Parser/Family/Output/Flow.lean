@@ -4,16 +4,16 @@ import ViveProofs.Parser.Family.Scope.Order
 import ViveProofs.Parser.Family.Mode.Change
 
 /-! The emitted rows append to the existing buffer. The arithmetic
-    state is determined by the last two-word mode directive among
+    state is determined by the last arithmetic mode directive among
     these rows, or by the incoming state if they contain none. -/
 namespace ViveProofs.Parser.Family
-open Vive.Source (WordArithmetic)
+open Vive.Source (ArithmeticMode)
 open Vive.Surface.Frame (ExpandedRow)
 open Vive.Surface.Frame.FamilyOutput (Buffer)
 
 namespace Output
 
-def current (prior : WordArithmetic) (rows : List ExpandedRow) (following : WordArithmetic) :=
+def current (prior : ArithmeticMode) (rows : List ExpandedRow) (following : ArithmeticMode) :=
   Scope.Search (fun row => Mode.Selects row.text) rows (prior = ·) following
 
 def Flow (input : Buffer) (rows : List ExpandedRow) (out : Buffer) :=

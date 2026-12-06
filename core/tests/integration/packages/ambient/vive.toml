@@ -7,9 +7,10 @@ sources = ["client.vive"]
 std = { modules = ["ambient_f32"] }
 
 [native]
-trust = ["std@1/ambient_f32.vive"]
+trust = ["std@1/ambient_f32.vive", "rounding@1/client.vive"]
 
 [exports]
 ambient_sum = "vive_sum"
+family_sum = "vive_family_sum"
 double_sum = "vive_double_sum"
 constants = "vive_constants"

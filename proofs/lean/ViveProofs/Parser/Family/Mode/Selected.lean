@@ -6,14 +6,14 @@ import ViveProofs.Parser.Family.Mode.Last
     following a static selection. The last pair in source order
     whose substituted text is a directive determines the mode. -/
 namespace ViveProofs.Parser.Family
-open Vive.Source (WordArithmetic)
+open Vive.Source (ArithmeticMode)
 open Vive.Surface.Frame (arithmeticMode? StaticBlock)
 open Vive.Surface.Frame.Substitution (environment text)
 open Vive.Surface.Frame.StaticBlock (candidate directives)
 
 namespace Mode
 
-def Switch (b : StaticBlock) (values : Array String) (line : String) (mode : WordArithmetic) :=
+def Switch (b : StaticBlock) (values : Array String) (line : String) (mode : ArithmeticMode) :=
   Selects (String.mk (rendered (environment b.family.names values) (line.toList.drop b.body.indent))) mode
 
 def Selected (b : StaticBlock) := LastPair b.family.rows b.body.rows (Switch b)

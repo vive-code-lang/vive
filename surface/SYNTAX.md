@@ -1197,6 +1197,25 @@ In `if enabled && advance_step(edit step)?`, a negative `enabled` runs
 the call once and zero skips it. Write `!enabled` to test for zero.
 [Integer conditions](../core/tests/integration/integers/kernels.vive)
 
+### Use the caller’s floating-point environment
+
+For a module of native floating formulas, add `ambient` to the word
+arithmetic policy. For example, the quotient in `duration` rounds
+according to the calling thread's floating-point controls.
+
+```vive
+arithmetic wrapping ambient
+fn duration cycles rate:f64 -> :f64 = cycles / rate
+fn average [checked] x y:f64 -> :f64 = (x + y) / 2
+```
+
+The `[checked]` pin gives `average` ordinary floating operations and
+checked word arithmetic. A `[checked ambient]` pin keeps the word checks
+and selects native floating operators. For a single region of a formula,
+use `with ambient` and indent the statements it covers. Grant native
+authority to the file that emits the operators.
+[Package example](../core/design/packages.md#use-the-callers-floating-point-rounding-mode)
+
 ### Widen a value and keep the original arithmetic
 
 A declared integer destination can accept a narrower integer when

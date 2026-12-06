@@ -76,6 +76,7 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
     localCalls := localCalls.insert f {call with actuals}
   let child : State := {
     observed := s.observed.map fun _ => {}
+    ambientArithmetic := logical.arithmetic.ambient
     procedure := h.declaration.procedure.get!.name
     signature := sig, file := s.file, scope, types, outer, localCalls
     reserved := s.reserved.union outer, logical := some logical, calls := s.calls

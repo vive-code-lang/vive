@@ -7,16 +7,13 @@ import Vive.Surface.Frame.Substitution
     a selected table. Search from the last emitted copy backwards. -/
 namespace Vive.Surface.Frame
 
-def arithmeticMode? (line : Substring) : Option Source.WordArithmetic :=
+def arithmeticMode? (line : Substring) : Option Source.ArithmeticMode :=
   if !FamilyDirective.starts line "arithmetic" then none else
     match Source.lineTokens line with
-    | ["arithmetic", "checked"] => some .checked
-    | ["arithmetic", "wrapping"] => some .wrapping
+    | "arithmetic" :: policy => Source.ArithmeticMode.parse? policy
     | _ => none
 
-def arithmeticLine : Source.WordArithmetic → String
-  | .checked => "arithmetic checked"
-  | .wrapping => "arithmetic wrapping"
+def arithmeticLine (mode : Source.ArithmeticMode) := "arithmetic " ++ mode.text
 
 namespace StaticBlock
 
@@ -32,7 +29,7 @@ def directives (b : StaticBlock) : Array String :=
     let row := line.drop b.body.indent
     if candidate b.family.names row then some row else none
 
-def arithmetic? (b : StaticBlock) : Option Source.WordArithmetic :=
+def arithmetic? (b : StaticBlock) : Option Source.ArithmeticMode :=
   let rows := b.directives
   if rows.isEmpty then none else
     b.family.rows.findSomeRev? fun values =>

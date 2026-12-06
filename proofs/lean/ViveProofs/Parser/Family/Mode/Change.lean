@@ -4,12 +4,12 @@ import ViveProofs.Parser.Family.Mode.Actual
 /-! Arithmetic inheritance from an authored line or a generated
     sequence. The most recent change takes precedence. -/
 namespace ViveProofs.Parser.Family
-open Vive.Source (WordArithmetic)
+open Vive.Source (ArithmeticMode)
 open Vive.Surface.Frame (arithmeticMode?)
 
 namespace Mode
 
-def Change (select : WordArithmetic → Prop) (before_ after_ : WordArithmetic) :=
+def Change (select : ArithmeticMode → Prop) (before_ after_ : ArithmeticMode) :=
   select after_ ∨ ((∀ m, ¬select m) ∧ before_ = after_)
 
 theorem change_iff (h : ∀ m, value = some m ↔ select m) : value.getD a = b ↔ Change select a b := by

@@ -19,7 +19,7 @@ open scoped Vive.Analysis.ResultOrder
 
 structure State where
   pos : Nat := 0
-  arithmetic : Source.WordArithmetic := .checked
+  arithmetic : Source.ArithmeticMode := .checked
   families : DeclarationFamilies := {}
 
 def misplaced (statements : Bool) (line : String) :=

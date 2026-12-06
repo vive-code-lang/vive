@@ -515,6 +515,19 @@ Use an indented body if the child needs its own block.
 <p>A header can pin the body to <code>[checked]</code> or <code>[wrapping]</code> immediately after its name, type parameters and optional <code>cold</code>. For example, <code>fn next [wrapping] (n:word) -&gt; r:word = n + 1</code> returns zero for the largest word. The override applies to that procedure, including its lexical closures, and leaves subsequent procedures alone. It has no ABI effect. The <a href="../EDITING.md">batch editor</a> preserves the resolved mode when moving a procedure between files.</p>
 <p>A logical frame can use <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code> and unary <code>-</code> on places declared <code>f32</code> or <code>f64</code>. Both binary operands have the same precision. Each operation evaluates at that precision, including intermediate results. Write <code>fp.fma</code> for a fused multiply-add. Assignment between floating places copies the bit pattern, including the sign of zero. The <code>.bits</code> property on a floating place returns its representation as a word. Conversions from a word use their explicit Core operations and retain any refusal edge. A floating value may be returned directly, including from a single-expression body. A tuple assigned to declared floating places snapshots its right-hand operands before publishing. In a private <code>&lt;T:float&gt;</code> family the same expression is admitted at both binary32 and binary64 precision.</p>
 <p>A braced or indented <code>with ambient</code> block uses the native thread’s floating-point environment for binary <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code> and the six comparisons on concrete <code>f32</code> or <code>f64</code> operands. Grant ambient authority to the file that contains the block. Each operator invokes a private leaf in source expression order. Nested control flow inherits the mode. Leaving the block restores the enclosing mode, and calls use the callee’s lexical mode. Conversions, unary negation, explicit <code>fp.*</code> and integer arithmetic each follow their own operation rules. Disable contraction in the target compiler when separate rounding matters. <a href="../../core/design/ieee/README.md">Operators and grant</a> · <a href="../../core/tests/integration/ambient_f32/policy.vive">Nested example</a></p>
+<p>Append <code>ambient</code> to a file's word policy to select the same floating
+operators for subsequent logical bodies. The complete policies are
+<code>arithmetic checked</code>, <code>arithmetic wrapping</code>, <code>arithmetic checked ambient</code>
+and <code>arithmetic wrapping ambient</code>. A procedure pin such as
+<code>[wrapping ambient]</code> sets both choices for that body and its lexical
+closures. Use <code>[checked]</code> or <code>[wrapping]</code> to select ordinary floating
+arithmetic in a procedure, or write another file directive to change
+the policy for subsequent procedures. A declaration family uses its
+defining policy, and its caller resumes the prior policy after the
+instantiation. A fragment uses its expansion site's policy. The editor
+pins the complete policy when moving a procedure between files. The
+native grant still belongs to the module that emits the ambient operation.
+<a href="../../core/tests/integration/packages/ambient/formulas.vive">Family example</a></p>
 <p>In a logical expression, write a floating decimal with a fractional part or exponent, such as <code>0.98</code> or <code>5.89e-3</code>. A floating destination, operand or parameter selects the precision. An unannotated floating decimal local defaults to <code>f64</code>. A whole base-ten literal also takes a concrete <code>f32</code> or <code>f64</code> precision from its target, peer operand, known parameter or typed column. Hexadecimal words and arithmetic with only integer operands follow the integer rules. An ambient formula uses its declared precision. The compiler rounds the exact decimal once at that precision to nearest with ties to even. Underflow is gradual, overflow yields signed infinity and <code>-0.0</code> preserves its sign. The native caller’s rounding mode applies to subsequent ambient operations. <a href="../../core/design/ieee/README.md">Floating literals</a> · <a href="../../core/tests/integration/ieee_bits/check.py">Literal cases</a></p>
 <p>Use <code>static(expr)</code> in a logical procedure to evaluate a floating
 expression at compile time. It accepts decimal literals, parentheses,
@@ -1262,7 +1275,8 @@ code-entry = ( code-member | code-group ), { [ code-name, &quot;:&quot; ], code-
 code-group = &quot;(&quot;, code-member, { code-member }, &quot;)&quot; ;
 code-attribute = code-number | code-name | &quot;-&quot;, INT | [ &quot;-&quot; ], FLOAT | BYTE-STRING ;
 family-declaration = family-member | logical-type-decl | ambient-declaration ;
-family-member = logical-procedure | logical-provider | &quot;arithmetic&quot;, ( &quot;checked&quot; | &quot;wrapping&quot; ), NEWLINE
+arithmetic-mode = ( &quot;checked&quot; | &quot;wrapping&quot; ), [ &quot;ambient&quot; ] ;
+family-member = logical-procedure | logical-provider | &quot;arithmetic&quot;, arithmetic-mode, NEWLINE
                     | &quot;places&quot;, ( &quot;:&quot;, frame-word | typed-groups ), NEWLINE
                     | &quot;signature&quot;, &quot;:&quot;, typed-groups, NEWLINE
                     | &quot;signature&quot;, CORE-NAME, ( logical-signature | grouped-signature ), NEWLINE ;
@@ -1421,7 +1435,7 @@ frame-statement = logical-statement | frame-local | frame-exit | frame-condition
                 | CORE-NAME, &quot;:=&quot;, logical-value, &quot;;&quot; | frame-operation ;
 frame-guard = &quot;guard&quot;, logical-values, [ &quot;else&quot;, CORE-NAME | &quot;-&gt;&quot;, CORE-NAME, &quot;,&quot;, CORE-NAME ], &quot;;&quot; ;
 logical-procedure = [ &quot;private&quot; | &quot;policy&quot; ], &quot;fn&quot;, frame-word, [ &quot;cold&quot; ], [ progress ],
-                    [ &quot;[&quot;, ( &quot;checked&quot; | &quot;wrapping&quot; ), &quot;]&quot; ],
+                    [ &quot;[&quot;, arithmetic-mode, &quot;]&quot; ],
                     ( ( logical-signature | grouped-signature | logical-frame-states | &quot;:&quot;, CORE-NAME ),
                       ( &quot;=&quot;, logical-value, NEWLINE | logical-body )
                     | [ procedure-inputs ], &quot;=&gt;&quot;, ( logical-value, NEWLINE | logical-body ) ) ;

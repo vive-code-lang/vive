@@ -55,17 +55,25 @@ def invoke(manifest, cache, action="build", *options, success=True):
 
 
 def ambient_calls(work):
-    api = invoke(HERE / "ambient", work / "cache", "interface")
+    project = work / "rounding-project"
+    shutil.copytree(HERE / "ambient", project)
+    api = invoke(project, work / "cache", "interface")
     assert api["requires_default_fp"] == ["double_sum"]
-    path = invoke(HERE / "ambient", work / "cache", "inspect", "--entry", "double_sum")["default_fp_path"]
+    path = invoke(project, work / "cache", "inspect", "--entry", "double_sum")["default_fp_path"]
     assert [s["procedure"] for s in path] == ["double_sum", "twice"]
     assert path[-1]["operation"].startswith("fp.add ") and "client.vive" in path[-1]["location"]
     lib = work / "rounding.so"
     exe = work / "rounding"
-    invoke(HERE / "ambient", work / "cache", "build", "--profile", "release",
+    invoke(project, work / "cache", "build", "--profile", "release",
            "--header", work / "rounding.h", "-o", lib)
     subprocess.run(["cc", "-I", work, HERE / "ambient/client.c", lib, "-lm", "-o", exe], check=True)
     subprocess.run([exe], check=True)
+
+    # Changing only the defining policy should re-elaborate the imported family.
+    family = project / "formulas.vive"
+    family.write_text(family.read_text().replace("wrapping ambient", "wrapping"))
+    api = invoke(project, work / "cache", "interface")
+    assert api["requires_default_fp"] == ["double_sum", "family_sum"]
 
 
 def linked_fp_controls(work):

@@ -109,7 +109,7 @@ def read (path : String) (tokens : Array Token) (codes : Codes) : Except String 
 
 end Layout
 
-def Header.exits (h : Header) (arithmetic : WordArithmetic := .checked)
+def Header.exits (h : Header) (arithmetic : ArithmeticMode := .checked)
     (qualifier := "") : Except String LogicalExits := do
   let procedure := h.declaration.procedure.get!
   let claimed := h.inputs.filter (·.mode == "take")

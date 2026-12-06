@@ -20,12 +20,12 @@ structure MatchContext where
   family : Option (String × CodeGroup) := none
   deriving Inhabited
 
-export Source (WordArithmetic)
+export Source (ArithmeticMode)
 
 structure LogicalExits where
   qualifier : String := ""
   floatParam : Option String := none
-  arithmetic : WordArithmetic := .checked
+  arithmetic : ArithmeticMode := .checked
   success : List String
   failure : List String
   clearSuccess : List String

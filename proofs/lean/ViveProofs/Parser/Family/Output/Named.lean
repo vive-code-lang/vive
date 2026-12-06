@@ -5,21 +5,19 @@ import ViveProofs.Parser.Family.Output.Row
     Each copied row retains its own source site. Mode switches at
     entry or return identify the invocation that inserted them. -/
 namespace ViveProofs.Parser.Family
-open Vive.Source (WordArithmetic)
+open Vive.Source (ArithmeticMode)
 open Vive.Surface.Frame (ExpandedRow)
 open Vive.Surface.Frame.DeclarationFamily (Use)
 open Vive.Surface.Frame.FamilyOutput (Buffer named marker copy)
 
 namespace Output
 
-def marks (line : Nat) (before_ next_ : WordArithmetic) := if before_ == next_ then [] else [marker line next_]
+def marks (line : Nat) (before_ next_ : ArithmeticMode) := if before_ == next_ then [] else [marker line next_]
 
 theorem switch_mode (s : Buffer) (line : Nat) (mode) : (s.selectMode line mode).arithmetic = mode := by
   unfold Buffer.selectMode
   split
-  next eq =>
-    have valid (a b : WordArithmetic) : (a == b) = true → a = b := by cases a <;> cases b <;> intro h <;> first | rfl | cases h
-    exact valid _ _ eq
+  next eq => exact beq_iff_eq.mp eq
   next => rfl
 
 theorem switch_flow (s : Buffer) (line : Nat) (mode) : Flow s (marks line s.arithmetic mode) (s.selectMode line mode) := by
@@ -28,10 +26,10 @@ theorem switch_flow (s : Buffer) (line : Nat) (mode) : Flow s (marks line s.arit
   · rfl
   · simp [Buffer.add,marker,Mode.marker]
 
-def enclosed (line : Nat) (prior from_ final : WordArithmetic) (body : List ExpandedRow) :=
+def enclosed (line : Nat) (prior from_ final : ArithmeticMode) (body : List ExpandedRow) :=
   (marks line prior from_ ++ body) ++ marks line final prior
 
-def Named (u : Use) (line : Nat) (prior : WordArithmetic) (rows : List ExpandedRow) :=
+def Named (u : Use) (line : Nat) (prior : ArithmeticMode) (rows : List ExpandedRow) :=
   ∃ body final, Instance u "" body ∧ current u.family.arithmetic body final ∧
     rows = enclosed line prior u.family.arithmetic final body
 

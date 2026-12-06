@@ -12,6 +12,7 @@ int main(void) {
     assert(vive_double_sum(0x3f800000, 0x33c00000, &out) && out == 0x40000001);
     assert(fesetround(FE_TOWARDZERO) == 0);
     assert(vive_sum(0x3f800000, 0x33c00000, &out) && out == 0x3f800000);
+    assert(vive_family_sum(0x3f800000, 0x33c00000, &out) && out == 0x3f800000);
     assert(!vive_double_sum(0, 0, &out) && out == 0x3f800000);
     /* Static arithmetic rounds each step at its declared precision. */
     uint64_t narrow, wide, tiny, invalid;

@@ -30,27 +30,29 @@ def progressAt (tokens : Array Token) (i : Nat) :=
   tokens[i]?.any (·.text == "[") && tokens[i+1]?.any (·.text == "deadlock_free") &&
     tokens[i+2]?.any (·.text == "]")
 
-def removeMarker (tokens : Array Token) (i : Nat) := tokens.extract 0 i ++ tokens.extract (i+3) tokens.size
+def removeMarker (tokens : Array Token) (i : Nat) (size := 3) :=
+  tokens.extract 0 i ++ tokens.extract (i+size) tokens.size
 
-def modeAt? (tokens : Array Token) (i : Nat) : Option WordArithmetic :=
+def modeAt? (tokens : Array Token) (i : Nat) : Option ArithmeticMode :=
   match tokens[i+1]?.map (·.text), tokens[i+2]?.map (·.text) with
-  | some "checked", some "]" => some .checked
-  | some "wrapping", some "]" => some .wrapping
+  | some mode, some "]" => Source.ArithmeticMode.read? mode
+  | some mode, some "ambient" =>
+    if tokens[i+3]?.map (·.text) == some "]" then Source.ArithmeticMode.read? mode true else none
   | _,_ => none
 
 def arithmeticAt (path : String) (tokens : Array Token) (i : Nat) :
-    Except String (Array Token × Option WordArithmetic × Nat) := do
+    Except String (Array Token × Option ArithmeticMode × Nat) := do
   let some marker := tokens[i]? | return (tokens,none,0)
   unless marker.text == "[" do
     let last := tokens[i-1]!
     return (tokens, none, last.column + last.text.length)
-  let some mode := modeAt? tokens i | failAt path marker.toSite "S_SYNTAX" "expected [checked] or [wrapping]"
-  return (removeMarker tokens i,some mode,0)
+  let some mode := modeAt? tokens i | failAt path marker.toSite "S_SYNTAX" "expected [checked] or [wrapping], optionally with ambient before ]"
+  return (removeMarker tokens i (3 + mode.ambient.toNat),some mode,0)
 
 /-- Read an optional body modifier before normalizing the signature. It
     never contributes to the procedure's ABI or call permissions. -/
 def arithmeticHeader (path : String) (tokens : Array Token) :
-    Except String (Array Token × Option WordArithmetic × Nat) :=
+    Except String (Array Token × Option ArithmeticMode × Nat) :=
   let i := argumentStart tokens
   arithmeticAt path (if progressAt tokens i then removeMarker tokens i else tokens) i
 

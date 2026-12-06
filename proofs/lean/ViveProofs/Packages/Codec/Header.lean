@@ -2,6 +2,7 @@
 import ViveProofs.Packages.Codec.Worker
 import ViveProofs.Packages.Codec.Normalize
 import ViveProofs.CoreSyntax.Call.Normalize
+import ViveProofs.Text.Split
 
 namespace ViveProofs.Packages.Codec
 open Lean (fromJson? toJson Json)
@@ -17,6 +18,21 @@ record_codec Procedure
 payload_codec Procedure
 variant_codec WordArithmetic
 payload_codec WordArithmetic
+private theorem words (mode : ArithmeticMode) :
+    mode.text.splitOn " " =
+      (if mode.word == .checked then "checked" else "wrapping") :: (if mode.ambient then ["ambient"] else []) := by
+  obtain ⟨w,a⟩ := mode
+  cases a
+  · cases w <;> exact (Text.splitOn_one _ ' ').mpr ⟨rfl,by decide⟩
+  · cases w <;> exact (Text.splitOn_two _ ' ').mpr ⟨rfl,by decide,by decide⟩
+
+instance : Roundtrip ArithmeticMode := ⟨fun mode => by
+  have parse : ArithmeticMode.parse? (mode.text.splitOn " ") = some mode := by
+    rw [words]
+    obtain ⟨w,a⟩ := mode
+    cases w <;> cases a <;> rfl
+  simp [fromJson?,toJson,Lean.Json.getStr?,parse,pure,Except.pure,bind,Except.bind]⟩
+payload_codec ArithmeticMode
 
 def line (ln : Line) : Line := { ln with content := .text ln.words }
 def declaration (d : Declaration) : Declaration :=
