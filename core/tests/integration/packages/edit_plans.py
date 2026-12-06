@@ -426,19 +426,23 @@ def literal_division(work):
 fn repeating key fallback -> result
   width = if key == 1 then 1 else FIELD
   period = (1 << (width *% 2)) -% 1
-  return (word.max / period) *% ((1 << width) -% 1)
+  mask = (word.max / period) *% ((1 << width) -% 1)
+  return mask & INPUT
 fn both n -> result = (n & repeating(1, n)?) ^ repeating(2, n)?
 """
     # The second actual can select a zero divisor, an out-of-range shift,
     # or a dynamic field. Keep their ordinary placement and error output.
-    cases = ("2", "0", "32", "fallback", "2")
-    for i, field in enumerate(cases):
-        (work / "lib.vive").write_text(program.replace("FIELD", field))
+    cases = [("2", "word.max"), ("0", "word.max"), ("32", "word.max"), ("fallback", "word.max"),
+             ("2", "fallback"), ("2", "word.max")]
+    for i, (field, operand) in enumerate(cases):
+        (work / "lib.vive").write_text(program.replace("FIELD", field).replace("INPUT", operand))
         info = build(work, f"mask{i}")
         assert bool(info["imported_bodies"]["vive_both"]) == (field == "2")
         width = 7 if field == "fallback" else int(field)
         ok = 0 < width < 32
         mask = (2**64 - 1) // ((1 << (2 * width)) - 1) * ((1 << width) - 1) if ok else 0
+        if operand == "fallback":
+            mask &= 7
         assert value(ctypes.CDLL(info["output"]), "both", 7) == (ok, 5 ^ mask if ok else 99)
         assert emit(work, "warm")[1] == emit(work, f"cold{i}")[1]
 

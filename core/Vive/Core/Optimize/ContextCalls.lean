@@ -128,43 +128,72 @@ private def residual? (q : CheckedProc) (inputs : InputPlan) (group : Group) (or
   guard (cost < original)
   return ⟨group,worker,cost,facts.materialize_decl inputs,facts.materialize_sites inputs,facts.materialize_graph inputs⟩
 
-/-- A private dispatcher can cover the caller unit if every ordinary
-    call supplies known input literals. -/
-def CallIndex.supplied? (index : CallIndex) (q : CheckedProc) : Option (List Arguments) :=
+/-- The index visits each body once. Grouping by tuple keeps its sites
+    adjacent, so one pass suffices without a second index of names. -/
+private def Group.callers (g : Group) : Nat := Id.run do
+  let mut prior := none
+  let mut count := 0
+  for s in g.sites do
+    let name := s.caller.decl.name
+    if prior != some name then
+      prior := some name
+      count := count + 1
+  return count
+
+/-- Each tuple carries the number of distinct caller bodies using it.
+    Only consider a private dispatcher when every site supplies literals. -/
+def CallIndex.supplied? (index : CallIndex) (q : CheckedProc) : Option (List (Arguments × Nat)) :=
   match index.groups q true with
   | [] => none
-  | contexts => some (contexts.map (·.arguments))
+  | contexts => some (contexts.map fun g => (g.arguments,g.callers))
 
-/-- A fully propagated forward path writes only literals to locals and
-    the fresh result. Its divisions and final exit must all succeed. -/
-private def literalPath (formals : Array Slot) (code : List (Instr × Nat)) : Bool :=
+/-- Count word operations that remain on a successful forward path.
+    Input copies, literal assignments and constant divisions disappear
+    when the caller sees the body. -/
+private def scalarWork? (formals : Array Slot) (code : List (Instr × Nat)) : Option Nat := do
   let fresh := fun (d : Nat) => !formals[d]?.any (·.live)
-  code.all fun (ins,pc) => match ins with
-    | .step (.set d (.lit _)) yes _ => fresh d && pc < yes
-    | .step (.divmod x y (.lit _) (.lit b)) yes _ => b != 0 && fresh x && fresh y && pc < yes
-    | .jump dst => pc < dst
-    | .ret true => true
-    | _ => false
+  let mut cost := 0
+  for (ins,pc) in code do
+    match ins with
+    | .step (.set d _) yes _ => guard (fresh d && pc < yes)
+    | .step (.divmod x y (.lit _) (.lit b)) yes _ => guard (b != 0 && fresh x && fresh y && pc < yes)
+    | .step (.bin _ d _ _) yes _ | .step (.countZeros _ d _) yes _ =>
+      guard (fresh d && pc < yes)
+      cost := cost + 1
+    | .jump dst => guard (pc < dst)
+    | .ret true => pure ()
+    | _ => failure
+  return cost
 
-/-- Charge one result per distinct context if every call computes a
-    literal word. Otherwise use the smaller reachable call-free bodies. -/
-def leafPrice? (q : CheckedProc) (contexts : List Arguments) (budget : Nat) : Option Nat := do
+/-- Price the dynamic operations if every supplied context reduces to
+    straight-line scalar work. Otherwise charge the smaller reachable
+    call-free bodies. -/
+def leafPrice? (q : CheckedProc) (contexts : List (Arguments × Nat)) (budget : Nat) : Option Nat := do
   guard (!q.decl.cold && q.decl.nativeLeaf.isNone)
-  let count := contexts.length
-  guard (count ≤ budget)
+  guard (contexts.length ≤ budget)
   let original := (← q.reachable.toOption).length
   let formals := q.decl.args.toArray
-  let mut literal := q.decl.args.countP (!·.live) == 1 && q.decl.slots.all (·.ty.isScalar)
+  let simple := q.decl.args.countP (!·.live) == 1 && q.decl.slots.all (·.ty.isScalar)
+  let mut scalar := if simple then some 0 else none
   let mut price := 0
-  for args in contexts do
+  let mut additional := 0
+  for (args,callers) in contexts do
     let facts ← propagate q {} args
     let code ← (facts.materialize {}).reachable.toOption
     let size := code.length
-    literal := literal && literalPath formals code
+    if let some work := scalar then
+      if let some cost := scalarWork? formals code then
+        -- Each further caller body may embed its own copy. Bound that
+        -- added work by the original body, as for private clones.
+        additional := additional + (callers - 1) * cost
+        let charge := work + max 1 cost
+        guard (charge ≤ budget)
+        scalar := if additional ≤ original then some charge else none
+      else scalar := none
     price := if size < original then price + size else budget + 1
-    unless literal do
+    unless scalar.isSome do
       guard (price ≤ budget && !code.any fun (op,_) => op matches .step (.call ..) ..)
-  return if literal then count else price
+  return scalar.getD price
 
 /-- Price a private calling context by constant-propagating its actual SSA
     inputs and counting the reachable operations in the residual worker.
