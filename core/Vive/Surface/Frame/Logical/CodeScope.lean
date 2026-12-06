@@ -25,15 +25,16 @@ private def star (ts : Array Token) (i : Nat) : Bool :=
 
 def declaration (ts : Array Token) : Except Issue (Nat × List CodeSelection) := do
   let stop := Calls.through ts.size (fun i => ts[i]!.line == ts[0]!.line && ts[i]!.text != "<eof>") 2
+  let openAll := 2 < stop && ts[2]!.text == "*"
   let mut names : Array CodeSelection := #[]
-  let mut next := 2
+  let mut next := if openAll then 3 else 2
   for i in [2:stop] do
     if i != next then continue
     let token := ts[i]!
     unless Identifier.valid token.text do throw (token.toSite,"expected a code family name")
-    let opened := i+3 < stop && star ts i
-    names := names.push ⟨token,opened⟩
-    let after := if opened then i+4 else i+1
+    let suffix := i+3 < stop && star ts i
+    names := names.push ⟨token,openAll || suffix⟩
+    let after := if suffix then i+4 else i+1
     if after < stop && ts[after]!.text != "," then
       if Template.adjacent ts (after-1) then
         throw (ts[after]!.toSite,"separate code families with a space or comma")

@@ -1692,7 +1692,7 @@ fn caller(x) -> early local fixed
     members = """places: word
 codes Light = go=3 wait=4
 codes Signal = off=8
-codes: Light::* Signal::*
+codes: * Light Signal
 fn caller(x) -> mixed qualified explicit
   return x in [go, off, 9], x in Light::[go, wait], x in [::wait, Signal::off]
 """

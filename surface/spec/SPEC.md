@@ -934,6 +934,8 @@ the finished procedure requires qualification, including a read
 reached by jumping back from a later assignment. A bare member used from several opened families
 is ambiguous even when their values coincide. Qualify it with its
 family name. `::Red` uses the full selection, including `Status`.
+Use `codes: * Color Status` to open every listed family in a file
+or procedure. The list must contain at least one family.
 Field and call names, argument labels and reflection keys keep their
 ordinary lookup. Use marked codes in type dimensions and physical frame
 operands. Each imported value expands to its integer literal. A logical
