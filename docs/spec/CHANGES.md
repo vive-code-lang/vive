@@ -16,6 +16,20 @@ When a contract changes, prepend an entry naming the edition, contract revision,
 
 [Masked field searches](../../core/design/loop-optimizer.md) handle both byte orders for 16-, 32- and 64-bit inputs. When a threshold is a test of selected bits, the native worker can compare them without decoding each field. Packed maps write full-width results in address order.
 
+- Read a [field or element of a call result](../../surface/SYNTAX.md#read-part-of-a-call-result)
+  at the call's position in the expression. Refusal skips the read.
+  A captured view retains its original storage and element type
+  ([VC-003](../../surface/spec/SPEC.md#vc-003)).
+- [Select fields together](../../surface/SYNTAX.md#name-a-place-and-choose-its-lifetime)
+  with `place rows[i](low high)`. The declaration saves the index.
+  Both names continue to read or edit the selected record.
+- [Open all fields of a typed input role](../../surface/SYNTAX.md#share-a-signature-across-procedures)
+  with `..row` or `row(..)`. A declared input signature still
+  takes priority for `..row`. Use `codes: * Event Outcome`
+  to open the members of both code families.
+- [Incremental package builds](../../core/design/packages.md) can render
+  individual workers from the preceding plan without decoding it again.
+
 Existing callers need no changes.
 
 ## Draft 456 / contract 469 — share layouts and shorten calls
@@ -8656,3 +8670,5 @@ Interface review at `6cdd72eb6a5c278833a98a3986a39f56e1e44c0a`: Check whole fiel
 Interface review at `2b829e9afd2c28e5b216222bb5c0d1f945bffe7f`: Review comparison-bound word propagation, grouped search and three-way byte permutations.
 
 Interface review at `04fac39f8551dc225ce250b032c32e52b3945b63`: Review full-width map stores and searches in both byte orders.
+
+Interface review at `009bffa5dfa8455abe23a225ed8b720c33f1ec2c`: Review the effects of composing calls, indexed names and incremental rendering.

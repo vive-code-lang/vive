@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "04fac39f8551dc225ce250b032c32e52b3945b63",
+  "reviewed_commit": "009bffa5dfa8455abe23a225ed8b720c33f1ec2c",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18907,5 +18907,5 @@
       "path": "core/Vive/Core/Optimize/PackedPredicate/Mask.lean"
     }
   ],
-  "review_reason": "Review full-width map stores and searches in both byte orders."
+  "review_reason": "Review the effects of composing calls, indexed names and incremental rendering."
 }

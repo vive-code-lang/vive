@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.457 / contract 470<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/04fac39f8551dc225ce250b032c32e52b3945b63">04fac39</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.457 / contract 470<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/009bffa5dfa8455abe23a225ed8b720c33f1ec2c">009bffa</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Use a value function to compute a result from its inputs. Use a logical procedure (<code>fn</code>) to specify which of the caller’s places it reads, edits, consumes or initializes. A <em>place</em> is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -138,7 +138,7 @@ proc split(val x:word, low?:word, high?:word) ok(=, low, high) err(=, low) {
 in the same scope as a function. Its first expanded input must still
 be <code>Self</code> or <code>ref&lt;Self&gt;</code>. This lets several methods share the
 receiver and the stores they edit.</p>
-<p>A group of the form <code>..name:Type</code> binds the direct fields of one live record input as if the body began with <code>place ..name</code>. The group <code>name(first second):Type</code> selects named direct fields in order, as <code>place name.first, name.second</code> at entry. Both forms accept the ordinary input modes, including <code>edit ..name:Type</code> and <code>edit name(first):Type</code>. The whole place, its permissions and its place on each exit are unchanged. A selection can use the named role type from <code>signature:</code> or a named <code>places</code> declaration. Given <code>signature: row:&amp;Span</code>, write <code>row(low high)</code> to select those fields or <code>row(..)</code> to open the whole input. A type annotation overrides the named role. The prefix <code>..name:Type</code> requires its type because a bare <code>..Name</code> splices a signature. This form cannot open a vacant parameter or a result. The bindings follow input order and must be fresh in the procedure scope, including all parameters, results and previously opened fields. <a href="../../proofs/lean/ViveProofs/Parser/Headers/Exits.lean">Checked live inputs and exits</a></p>
+<p>A group of the form <code>..name:Type</code> binds the direct fields of one live record input as if the body began with <code>place ..name</code>. The group <code>name(first second):Type</code> selects named direct fields in order, as <code>place name.first, name.second</code> at entry. Both forms accept the ordinary input modes, including <code>edit ..name:Type</code> and <code>edit name(first):Type</code>. The whole place, its permissions and its place on each exit are unchanged. A selection can use the named role type from <code>signature:</code> or a named <code>places</code> declaration. Given <code>signature: row:&amp;Span</code>, write <code>row(low high)</code> to select those fields or <code>row(..)</code> to open the whole input. A type annotation overrides the named role. An unannotated <code>..name</code> in input-group position splices a visible signature of that name. Otherwise it opens the fields of the explicitly typed role, as <code>name(..)</code> does. This form cannot open a vacant parameter or a result. The bindings follow input order and must be fresh in the procedure scope, including all parameters, results and previously opened fields. <a href="../../proofs/lean/ViveProofs/Parser/Headers/Exits.lean">Checked live inputs and exits</a></p>
 <p>In a parenthesized input list, <code>..Name</code> inserts the inputs of an earlier signature in the same file. A signature can include groups and add its own inputs and exits. Expansion happens once, at the declaration, so a group cannot refer to itself or to a later group. Each reference occupies a whole comma-separated group. The signature must have at least one input and no type parameters, placement hint, frame states, vacant places or exit clauses. Each place keeps its name, mode and written type. Omitted types use the surrounding <code>places</code> declarations as in whole-signature substitution. Duplicate names are rejected. The caller ABI and both exits are those of the expanded declaration.</p>
 <pre><code class="language-vive">signature Sample(edit total:word, value:word)
 signature Weighted(..Sample, weight:word)
@@ -371,24 +371,40 @@ reads no value and can precede construction of the record. Use
 binds the entire <code>lane0</code> under the name <code>lane</code>. <code>place cursor.pos</code>
 binds <code>pos</code>, <code>place offset = cursor.pos</code> binds <code>offset</code>, and
 <code>place ..cursor</code> binds every direct field by its declared name.
-An inferred local declaration can name fields at the point of binding.
+<code>place seats(clock devices)</code> opens just <code>clock</code> and <code>devices</code>.
+An indexed selection such as <code>place rows[i](low high)</code> names both
+fields of the same selected row. An inferred local declaration can name
+fields at the point of binding.
 <code>span(low high) := decode(input)?</code> initializes <code>span</code> and then introduces
 <code>place span.low, span.high</code>. <code>..span := decode(input)?</code> opens every direct
 field. The initializer sees the enclosing scope. Each selected name refers
 to the field of the resulting place, including when the place holds a loan.</p>
-<p>Items separated by commas are introduced in order. A path consists of a
-typed root and fixed field names. The root is resolved at the declaration.
-Shadowing the root later leaves the binding attached to the original
-place. A duplicate name in the current scope is an error.</p>
-<p>Each use, including forwarding by <code>..</code>, reads, edits, transfers or
-borrows the corresponding place under the ordinary rules for that
-operation. The declaration allocates no storage, changes no ownership
-and starts no loan. <a href="../../core/tests/integration/source_forms/live_fields.vive">Example with both exits</a></p>
+<p>Items separated by commas are introduced in order. A path starts at a typed
+root and follows fields and subscripts. Each subscript is an integer literal
+or a named word. The declaration resolves the owner and captures the current
+value of each index. After <code>place pending = storage[0].mail[slot].preparing</code>,
+assigning to <code>slot</code> or shadowing <code>storage</code> keeps <code>pending</code> attached to the
+original owner's selected position. A duplicate name in the current scope is
+an error.</p>
+<p>Each use, including forwarding by <code>..</code>, reads, edits, transfers or borrows
+the corresponding place under the ordinary rules for that operation. Bounds
+and occupancy checks happen when the place is used. Moving a new collection
+into the owner therefore makes the alias refer to the replacement at the
+captured position. <a href="../../core/tests/integration/source_forms/live_fields.vive">Example with both exits</a></p>
 <p>An explicit frame call can forward a contiguous run of same-named places. In <code>invoke send(header, .., written) ?</code>, the first and last operands are explicit. The caller supplies each intervening place under the corresponding formal name. Locals and scoped field bindings obey ordinary lexical lookup. <code>invoke send(..) ?</code> forwards the entire named frame.</p>
 <p>In a logical call or constructor, a single <code>edit</code> or <code>move</code> marks
 consecutive places up to the next comma. For example, <code>pair(edit a[i].x
 b[j].y, mode)?</code> edits both fields. Each place retains its own evaluation
 order, permissions and loan checks. Use commas between computed arguments.</p>
+<p>A call result can supply the record, indexed element or window for the next
+read. In <code>total = advance(edit counter)?.value</code>, the call runs once, with the
+usual refusal continuation, and <code>value</code> is read from its result on success.
+In <code>digits(counter, advance(edit counter)?.value, counter)?</code> the first and
+last arguments see the counter before and after the edit. A returned view
+can supply <code>lend(data)?[i]</code> or <code>lend(data)?[start,count]</code>. In
+<code>read(&amp;borrow(&amp;row)?.cell)?</code>, the field loan lasts through the call to
+<code>read</code> and retains its original backing. The selector uses the permissions
+and lifetime of a fresh local bound to the result. <a href="../../core/tests/integration/source_forms/logical_calls.py">Evaluation, refusal and loans</a></p>
 <p>A logical call in an expression can forward any one contiguous run of matching input names. In <code>next = read(.., width)?</code>, lookup binds the prefix to the caller's visible places in the callee's input order. With <code>read(..packet.bounds, width)?</code>, the same input names select fields of <code>packet.bounds</code>. A projected source is a named place followed by zero or more field selectors. The receiving logical signature supplies each forwarded place's edit or move mode. A forwarded shared-reference input borrows its place before the next operand is evaluated. For example, with <code>data:&amp;buffer&lt;u8&gt;</code> as the first input, <code>read(..packet, n)?</code> supplies <code>&amp;packet.data</code>. A place that is already a shared reference passes through unchanged. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression. A standalone logical call with a forwarded range uses this input convention when an explicit operand has an edit, move or borrow marker, or computes a value such as a conversion or nested call.</p>
 <p>Named operands immediately after a range override individual positions. In <code>request(.., count: limit)?</code>, the <code>count</code> input comes from <code>limit</code>. In <code>Row(1, ..bounds, middle: value, 2)</code>, the first and last positional operands select the ends of the record. The range fills the fields between them by name from <code>bounds</code>, using <code>value</code> for <code>middle</code>. Each named position must belong to the range and appear once, in declaration order. The source can omit the overridden field. Explicit operands keep their usual modes and evaluate once at their position. This rule also applies to constructor literals, as in <code>Row(..0, count: width)</code>. <a href="../../core/tests/integration/source_forms/logical_calls.py">Executable cases</a></p>
 <p>A logical call may repeat a scalar literal. In <code>port.read(1, ..0, count: n, 2)?</code>, the receiver and the first and last positional inputs bind as usual. Each intervening input takes the literal <code>0</code> except <code>count</code>, which takes <code>n</code>. Each copy of the literal is typed as if written at that position. A literal cannot supply a place that requires an explicit edit or move. Use a named operand with its mode for that position. <a href="../../core/tests/integration/source_forms/logical_calls.py">Executable cases</a></p>
@@ -748,6 +764,8 @@ the finished procedure requires qualification, including a read
 reached by jumping back from a later assignment. A bare member used from several opened families
 is ambiguous even when their values coincide. Qualify it with its
 family name. <code>::Red</code> uses the full selection, including <code>Status</code>.
+Use <code>codes: * Color Status</code> to open every listed family in a file
+or procedure. The list must contain at least one family.
 Field and call names, argument labels and reflection keys keep their
 ordinary lookup. Use marked codes in type dimensions and physical frame
 operands. Each imported value expands to its integer literal. A logical
@@ -1430,7 +1448,8 @@ logical-refusal = &quot;!&quot;, logical-error, { [ &quot;,&quot; ], logical-err
 logical-input = logical-group | [ &quot;edit&quot; | &quot;take&quot; | &quot;val&quot; ], opened-input ;
 opened-input = &quot;..&quot;, CORE-NAME, &quot;:&quot;, frame-word
              | selected-place, [ &quot;:&quot;, frame-word ] ;
-selected-place = CORE-NAME, &quot;(&quot;, ( &quot;..&quot; | CORE-NAME, { CORE-NAME } ), &quot;)&quot; ;
+selected-place = CORE-NAME, place-selector ;
+place-selector = &quot;(&quot;, ( &quot;..&quot; | CORE-NAME, { CORE-NAME } ), &quot;)&quot; ;
 opened-place = &quot;..&quot;, CORE-NAME | selected-place ;
 named-input = logical-input | &quot;..&quot;, CORE-NAME ;
 logical-error = CORE-NAME, [ &quot;:&quot;, frame-word ] ;
@@ -1525,8 +1544,9 @@ logical-iteration = &quot;for&quot;, CORE-NAME, &quot;in&quot;, logical-interval
                   | &quot;for&quot;, [ CORE-NAME, &quot;,&quot; ], ( CORE-NAME | opened-place ), &quot;in&quot;, logical-value, [ &quot;over&quot;, logical-interval ] ;
 logical-interval = [ logical-value ], &quot;..&quot;, logical-value ;
 logical-places = &quot;place&quot;, place-alias, { &quot;,&quot;, place-alias } ;
-place-alias = alias-part, &quot;=&quot;, alias-path | &quot;..&quot;, alias-path | alias-path, &quot;.&quot;, alias-part ;
-alias-path = alias-part, { &quot;.&quot;, alias-part } ;
+place-alias = alias-part, &quot;=&quot;, alias-path | &quot;..&quot;, alias-path
+            | alias-path, place-selector | alias-path, &quot;.&quot;, alias-part ;
+alias-path = alias-part, { &quot;.&quot;, alias-part | &quot;[&quot;, ( INT | alias-part ), &quot;]&quot; } ;
 alias-part = CORE-NAME | family-name ;
 logical-opening = &quot;with&quot;, ( &quot;edit&quot; | &quot;move&quot; ), place-path, [ &quot;as&quot;, ( logical-field-bindings | logical-case-bindings ) ] ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, &quot;..&quot;, { CORE-NAME } ;
@@ -6846,5 +6866,5 @@ mode mismatch identifies the formal and the required argument form.
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 04fac39f8551dc225ce250b032c32e52b3945b63 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 009bffa5dfa8455abe23a225ed8b720c33f1ec2c -->
 </body></html>
