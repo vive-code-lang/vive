@@ -1530,7 +1530,7 @@ mutual
       if (← bindingType e) == target then return ← value e (some dst)
     let hint := if e matches .call .. | .propagate .. then some target else none
     let src ← word e none hint
-    if (← placeType src).all (· == target) then return ← assignSlot e.site (some dst) src
+    if (← placeType src) == some target then return ← assignSlot e.site (some dst) src
     emit e.site ["int.cast",dst,src,"?"]
     return dst
 

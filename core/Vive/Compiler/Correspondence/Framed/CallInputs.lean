@@ -158,7 +158,7 @@ def Input.payload (arg : Input) (dst : String) (checked : Bool) : Read String :=
     if (← typeFor arg.term) == target then return ← arg.readAs (some dst)
   let raw ← arg.produce?.elim (arg.eval none) (·.produce (some target))
   let src ← boolWord arg.term.site raw
-  if (← typeOf src).all (· == target) then return ← put arg.term.site (some dst) src
+  if (← typeOf src) == some target then return ← put arg.term.site (some dst) src
   effect arg.term.site "int.cast" [dst,src] .propagate
   return dst
 
