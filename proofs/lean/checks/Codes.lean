@@ -23,13 +23,14 @@ codes IOChannel2Flags c lookup channel by label
   columns flags:u8 label:bytes gain:f32 delay:f64
   Input Kind::Ready \"in, (put)\" -0.0 -5e-324
   Output 2 \"\\xffout\\07\" 1.0 1e999
-end"
+end
+codes Field c lookup field = Empty Full=0xffffffffffffffff"
   let files : Vive.Source.Files := {texts := [("status.vive",text)]}
   let modules ← IO.ofExcept files.modules
   let script := "import build, json, sys\nsys.stdout.buffer.writelines(build.code_macros(json.loads(sys.argv[1])))"
   let header ← IO.Process.run {cmd := "python3",args := #["-c",script,(Lean.toJson modules).compress],
                                cwd := some "../../core/tools/packages"}
-  for (root,symbol) in [("status_decode","VIVE_CODES_KIND"),("status_channel","VIVE_CODES_IO_CHANNEL2_FLAGS")] do
+  for (root,symbol) in [("status_decode","VIVE_CODES_KIND"),("status_channel","VIVE_CODES_IO_CHANNEL2_FLAGS"),("status_field","VIVE_CODES_FIELD")] do
     discard <| IO.ofExcept (ViveProofs.Parser.Family.Lookup.certify files root)
     discard <| IO.ofExcept (ViveProofs.Codes.CHeader.both files root symbol header)
   -- This changes the exact value while rounding to the same binary32.

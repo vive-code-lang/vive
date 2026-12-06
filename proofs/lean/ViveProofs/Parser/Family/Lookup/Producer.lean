@@ -14,13 +14,7 @@ namespace Lookup
 open Codes.Lookup (keysFor Valid bytes bytes_inj query Origin)
 open Codes.Lookup.Producer (generated Capacity Admissible)
 
-theorem header_live (o : Origin files q) : o.index < (o.text.splitOn "\n").length := by
-  by_cases bad : o.index < (o.text.splitOn "\n").length
-  · exact bad
-  have tail : (o.text.splitOn "\n").drop (o.index+1) = [] := List.drop_eq_nil_of_le (by omega)
-  have closed := o.closed
-  rw [tail] at closed
-  contradiction
+theorem header_live (o : Origin files q) : o.index < (o.text.splitOn "\n").length := o.live
 
 theorem original_present (o : Origin files q) : Present o.doc := by
   unfold Origin.doc

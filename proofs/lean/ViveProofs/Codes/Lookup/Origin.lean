@@ -56,6 +56,10 @@ theorem header_iff {family name : String} : header? xs = some (family,name,field
     all_goals first | exact .inl rfl | exact .inr ⟨_,rfl⟩
   · rintro (rfl|⟨_,rfl⟩) <;> cases field <;> simp [header?,suffix]
 
+def closed (path text : String) (index : Nat) :=
+  (Source.inlineCodeRow? (document path text index).header.words).isSome ||
+    ((text.splitOn "\n").drop (index+1)).any ended
+
 structure Origin (files : Source.Files) (q : CheckedProc) where
   text : String
   index : Nat
@@ -65,7 +69,8 @@ structure Origin (files : Source.Files) (q : CheckedProc) where
   group : CodeGroup
   original : files.sourceTexts.lookup q.decl.origin = some text
   location : q.decl.location = s!"{q.decl.origin}:{index+1}"
-  closed : ((text.splitOn "\n").drop (index+1)).any ended
+  live : index < (text.splitOn "\n").length
+  closed : Lookup.closed q.decl.origin text index
   header : header? (Vive.Source.codeParts (document q.decl.origin text index).header.words).1 = some (family,name,field)
   sourceName : qualified text index name = some q.decl.sourceName
   indexed : Group group (names (vocabulary (document q.decl.origin text index)).body)
@@ -86,8 +91,8 @@ def origin? (files : Source.Files) (q : CheckedProc) : Option (Origin files q) :
     match h : header? (Vive.Source.codeParts doc.header.words).1, read : CodeGroup.read doc.header (vocabulary doc).body with
     | some (family,name,field), .ok group =>
       if loc : q.decl.location = s!"{q.decl.origin}:{index+1}" ∧
-          ((text.splitOn "\n").drop (index+1)).any ended ∧ qualified text index name = some q.decl.sourceName then
-        return ⟨text,index,family,name,field,group,found,loc.1,loc.2.1,h,loc.2.2,read_sound read⟩
+          index < (text.splitOn "\n").length ∧ closed q.decl.origin text index ∧ qualified text index name = some q.decl.sourceName then
+        return ⟨text,index,family,name,field,group,found,loc.1,loc.2.1,loc.2.2.1,h,loc.2.2.2,read_sound read⟩
       none
     | _,_ => none
 

@@ -8,7 +8,8 @@ open Vive.Source (Declaration Module Files)
 open Vive.Surface.Frame (Codes CodeGroup)
 open Vive.Surface.Frame.CodeColumns (vocabulary)
 
-def requested : List String → Option (String × String)
+def requested (words : List String) : Option (String × String) :=
+  match (Vive.Source.codeParts words).1 with
   | ["codes",f,"c",sym] => some (f,sym)
   | ["codes",f,"c",sym,"lookup",_] => some (f,sym)
   | ["codes",f,"c",sym,"lookup",_,"by",_] => some (f,sym)
