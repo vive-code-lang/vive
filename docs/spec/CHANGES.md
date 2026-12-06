@@ -4,79 +4,56 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
-## Draft 458 / contract 471 — Numeric layouts and grouped results
-
-A call can return a group of positions on either exit. Write
-`return 1 first last` or `fail first last`. In `x y = y x`, both
-reads see the original values. Keep a comma between a group and an
-expression. In braced modules, named signatures and typed roles have
-the same scope as in indented declarations.
-See [Surface syntax](../../surface/SYNTAX.md) and
-[the map API](../../core/std/map.vive).
-
-`T.msb_mask` selects the top bit of a numeric encoding.
-`T.bit_mask` selects its full width. `T.min.bits` and `T.max.bits`
-sign-extend negative integer endpoints to word width. The
-[floating encoding keys](../../core/std/primitives.md#compare-floating-point-encodings)
-use these masks to order signed zeros and NaN payloads separately.
-
-The source checker follows each saved index through a nested edit
-and verifies that the owner returns on either exit. When each
-iteration can read its own inputs independently, a
-[map](../../core/design/loop-optimizer.md) may compute its final
-wide result before the first narrow store. The complete prefix,
-including the value visible if the next iteration refuses, is unchanged.
-
-A numeric conversion such as `f32(count)` rounds directly from the
-source integer, including its sign. In ambient arithmetic, `min(x y)`
-and `max(x y)` evaluate both floating operands and keep the first
-on ties and unordered comparisons. The source checker uses the
-procedure's resolved arithmetic policy. [Rules and examples](../../surface/SYNTAX.md)
-
-Use `f32_bits_from_sort_key(key)` or its binary64 equivalent to
-recover the original encoding. The [numeric proofs](../../proofs/lean/ViveProofs/Arithmetic/Order/Result.lean)
-cover every bit pattern of the selected width in both directions.
-
-When one integer operand's range contains the other's, [arithmetic](../../surface/SYNTAX.md)
-can use the wider operand's type. Each inner operation still checks
-its own range. The source checker follows inline record fields and
-accounts for the byte width of a packed window passed to a call.
-
-When a helper preserves the width of an argument, a caller can keep
-using that bound. The [word optimizer](../../core/bench/optimizer/word-narrow/README.md)
-uses this information in bitwise operations and loop minima and maxima.
-Public parameters and results keep their declared layout.
-
-Mark a [statement fragment](../../surface/SYNTAX.md#capture-a-value-in-a-fragment)
-input as `x:expr` to evaluate it once before the fragment runs.
-Its private binding follows ordinary move, borrowing and refusal rules.
-When a call initializes a fresh record or array, it can write straight
-into the result's final location.
-
-[Byte predicates](../../core/bench/byte-ranges/README.md)
-recognize uniform fills and periods, including a partial final copy.
-The [loop optimizer](../../core/design/loop-optimizer.md) can prove
-narrow stores from invariant input bounds, including across helpers
-that retain those inputs. Word analysis revisits only the writes
-affected by a lost bound. An operand selected by
-a conditional keeps the bound learned on its own branch.
-
-A call can borrow a typed range, including one returned by another
-procedure. The source checker tracks the range in its own element units
-and keeps each argument live until the call returns. Repeated calls in
-a loop condition each start with a vacant result.
-
-[Unsigned limb remainders](../../core/std/primitives.md#unsigned-limb-remainders)
-reuse the caller's result span for long division. A short span or zero
-divisor leaves the destination unchanged. Lean proves the digit estimate
-and the single correction under the long division invariant.
-
-[Conditional expressions](../../core/bench/optimizer/word-narrow/README.md)
-and bitwise accumulators can stay 32 bits wide when their inputs
-fit. Both alternatives of an eager selection keep their original
-evaluation behavior.
+## Draft 458 / contract 471 — Grouped calls, numeric types and named byte layouts
 
 Existing callers need no changes.
+
+**Calls and traversal** (VC-002–005, VC-014–015)
+
+- Write `return 1 first last`, `fail first last` or `x y = y x`.
+  Reads see the original values. Keep a comma between a group and an
+  expression. Named signatures and typed roles work in braced modules too.
+  See the [map API](../../core/std/map.vive).
+- Use `for i, set row in rows` to update a named place on each iteration.
+  Mark a [fragment input](../../surface/SYNTAX.md#capture-a-value-in-a-fragment)
+  `x:expr` to evaluate it once before the fragment runs.
+- The source checker follows nested edits, typed ranges, returned loans and
+  explicit output places on both exits. A call in a loop condition starts
+  with a vacant result each time.
+
+**Storage and arithmetic** (VC-001, VC-005, VC-014)
+
+- [Name a byte layout](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place)
+  with `packed Packet words:u32le marker:u16be[3]`. Read or edit
+  `packet.words[i]` or `packet.marker` at its declared offset.
+  Compare an unsigned octet sequence directly with a byte range or literal.
+- When one integer operand's range contains the other's, the expression
+  can use the wider type. Each inner operation retains its own range.
+  `T.msb_mask` and `T.bit_mask` describe the encoding. `T.min.bits` and
+  `T.max.bits` sign-extend negative endpoints to word width.
+- `f32(count)` rounds directly from the integer, including its sign.
+  Ambient `min(x y)` and `max(x y)` evaluate both operands and keep the
+  first on ties and unordered comparisons. [Rules and examples](../../surface/SYNTAX.md)
+- [Floating encoding keys](../../core/std/primitives.md#compare-floating-point-encodings)
+  distinguish signed zeros and NaN payloads. The
+  [proofs](../../proofs/lean/ViveProofs/Arithmetic/Order/Result.lean)
+  cover the keys and their inverses for every binary32 and binary64 encoding.
+- [Unsigned limb remainders](../../core/std/primitives.md#unsigned-limb-remainders)
+  reuse the result span. A short span or zero divisor leaves it untouched.
+  Lean proves the digit estimate and single correction under the long division invariant.
+
+**Checking and native execution** (VC-015–016, VC-019)
+
+The checker identifies local return obligations once per procedure.
+A call can initialize a fresh record or array at its final location.
+[Word analysis](../../core/bench/optimizer/word-narrow/README.md)
+keeps width bounds across calls and conditional branches. Selection
+and bitwise reductions can use 32-bit intermediates without changing
+public layouts or which expressions run.
+[Byte predicates](../../core/bench/byte-ranges/README.md) recognize uniform
+and repeated data, including partial copies. The [loop optimizer](../../core/design/loop-optimizer.md)
+can prove narrow stores from invariant inputs and move a wide computation
+before an independent store. A later refusal exposes the same completed prefix.
 
 ## Draft 457 / contract 470 — compose calls, fields and checked loops
 
@@ -8819,3 +8796,5 @@ Interface review at `f342cd545af00e7a157bb9b66be43bdb138fc2e8`: Review integer d
 Interface review at `627a38f09fd1725e589b3852942b8c62c8b8cc59`: Review fragment inputs, byte predicates and branch and loop bounds
 
 Interface review at `8d1cbee3c676c35ce52f4386c8aad7e40790c93b`: Review call loans, numeric conditionals, packed windows and loop results
+
+Interface review at `ac84a34e360fc4d1ac13dcb2ce17b7041599c74e`: Review named byte layouts, octet equality, indexed exits and assigning traversals

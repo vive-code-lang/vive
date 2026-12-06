@@ -1234,6 +1234,7 @@ Both bounds in `samples[first, count]` count fields. With this layout,
 [`sourceFramed` check](../core/tests/integration/source_forms/logical_calls.py)
 tracks both element bounds and the checked conversion to bytes, even when a
 later argument changes a bound.
+
 Give a byte sequence a named layout when the same storage has several
 interpretations. Put the declaration in a module shared by its readers
 and writers.

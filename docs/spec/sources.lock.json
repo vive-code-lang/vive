@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "8d1cbee3c676c35ce52f4386c8aad7e40790c93b",
+  "reviewed_commit": "ac84a34e360fc4d1ac13dcb2ce17b7041599c74e",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18916,5 +18916,5 @@
       "path": "core/Vive/Compiler/Correspondence/Framed/Grants/Received.lean"
     }
   ],
-  "review_reason": "Review call loans, numeric conditionals, packed windows and loop results"
+  "review_reason": "Review named byte layouts, octet equality, indexed exits and assigning traversals"
 }
