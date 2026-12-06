@@ -78,7 +78,9 @@ Some comparisons ask whether a set of bits are all one. For example,
 recognizes this when reaching the threshold requires every selected bit
 at or above its lowest set bit. Equality also works on the encoded word
 if both constants use the field’s byte order. This saves a conversion
-per field. Other comparisons use the decoded value.
+per field. [The proof](../../proofs/lean/ViveProofs/Optimization/PackedPredicate.lean)
+covers the change of predicate for every input word and both branch
+outcomes. Other comparisons use the decoded value.
 
 Two scalar probes handle early hits. The
 [C worker](../Vive/Core/Native/PackedPredicate.lean) clips the
