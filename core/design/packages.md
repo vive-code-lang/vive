@@ -722,6 +722,33 @@ stay in place. You only name `decode`. Its ordinary callers keep their own
 inlining policy. The [image example](../tests/integration/packages/queue/image.vive)
 uses this pattern to change one pixel and return its previous color.
 
+### Limit an inline request to one entry
+
+A helper can make one caller faster and another slower. Use
+`native.inline_in` to choose which entry gets the request.
+
+```toml
+[native]
+local = ["lib.vive#twice"]
+
+[native.inline_in]
+"lib.vive#twice" = ["twice", "bump"]
+```
+
+In this [example](../tests/integration/packages/helpers/lib.vive),
+`twice` calls `bump` twice. Listing `bump` requests inlining its local
+copy. Listing `twice` requests inlining the worker into its own entry
+point, for example the function that executes a bound call. Another
+entry that uses `bump` keeps its own policy.
+
+Use a file and procedure for the table key. A bare name in the list
+selects a procedure in that file. For another file, write
+`"arithmetic.vive#bump"`. Scoped and package-wide requests combine.
+The entry and its callees still need to be in the same compilation
+unit. A scoped request alone adds no copies or exports.
+Changing the list reuses the link plan and rebuilds only affected
+objects, including a shared object if it contains the selected entry.
+
 For speed builds, Vive asks GCC or Clang to inline eligible calls
 before deciding how to optimize the caller. Cold or recursive procedures,
 workers requiring saved banks, and workers with multiple frame variants

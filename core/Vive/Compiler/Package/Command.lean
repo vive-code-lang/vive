@@ -81,7 +81,8 @@ def renderRequest (request : Json) (headers : ProviderHeaders := {}) : Result (N
   | .error _, .ok input => do
     let hints ← request.getObjVal? "policy"
     let protect ← hints.getObjValAs? (List String) "protect"
-    let workers ← hints.getObjValAs? (List String) "inlineWorkers"
+    let entries ← hints.getObjValAs? (List (String × List String)) "inlineWorkers"
+    let workers := entries.map fun (name,selected) => (name,Std.HashSet.ofList selected)
     renderRecipes input headers ⟨.ofList protect, .ofList workers⟩
   | _, _ => renderRecipes request headers
 

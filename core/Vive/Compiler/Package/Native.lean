@@ -105,7 +105,7 @@ def Recipe.prepare (recipe : Recipe) (names := "vv_") : Result (Checked × Nativ
 /-- Native emission choices within an already planned object. -/
 structure RenderPolicy where
   protect : Std.HashSet String := {}
-  inlineWorkers : Std.HashSet String := {}
+  inlineWorkers : Std.HashMap String (Std.HashSet String) := {}
 
 def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders := {})
     (inlineWorkers : Std.HashSet String := {}) : Result (Option InlineHost) := do
@@ -188,6 +188,7 @@ private def inheritControls (l : Native.Lowering) : Native.Lowering :=
 
 def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
     (types : String) (headers : ProviderHeaders) (options : RenderPolicy := {}) : Result NativeProduct := do
+  let inlineWorkers := options.inlineWorkers.getD recipe.symbol {}
   let protect := options.protect.contains recipe.symbol
   let (root, symbol) := recipe.roots.head!
   let guarded := if protect then some (inheritControls l) else none
@@ -207,7 +208,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
       Native.HostABI.companion form l.toModule q symbol concurrent invalid reborrow recipe.sharedFrame
     let typedHeader := if extra.isEmpty then wrapper.typedHeader
       else some (String.intercalate "\n" (wrapper.publicHeader :: extra.map Prod.snd))
-    let embedded ← recipe.inlineHost? headers options.inlineWorkers
+    let embedded ← recipe.inlineHost? headers inlineWorkers
     pure (wrapper.code :: extra.map Prod.fst, some {wrapper with typedHeader}, embedded)
   else do
     let workers ← workerExports recipe l
@@ -223,7 +224,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let bodies := if recipe.host && recipe.sharedFrame then {l with workerFrames := []} else l
   let policy : Native.InlinePolicy := if recipe.host then .host else .clones
   let defs ← bodies.definitions (some ⟨root, policy⟩) (wrappers := wrappers)
-    (direct := direct.contains) (inheritFrom := guarded.map (·.toModule)) (inlineWorkers := options.inlineWorkers)
+    (direct := direct.contains) (inheritFrom := guarded.map (·.toModule)) (inlineWorkers := inlineWorkers)
   let mut remarks := #[]
   for worker in l.workerFrames do
     for h : pc in [:worker.proc.code.size] do

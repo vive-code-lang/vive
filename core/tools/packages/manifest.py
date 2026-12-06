@@ -45,13 +45,13 @@ def provider_headers(native):
     return headers
 
 
-def reborrow_inputs(native):
-    inputs = native.get("reborrow", {})
+def selection_table(native, option, keys, values):
+    inputs = native.get(option, {})
     if not isinstance(inputs, dict):
-        raise ValueError("native.reborrow maps export symbols to lists of input names")
+        raise ValueError(f"native.{option} maps {keys} to lists of {values}")
     for symbol, names in inputs.items():
         if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
-            raise ValueError(f"native.reborrow.{symbol} must be a list of input names")
+            raise ValueError(f"native.{option}.{symbol} must be a list of {values}")
     return inputs
 
 
@@ -126,6 +126,7 @@ class Package:
     bound_calls: list = field(default_factory=list)
     reborrow: dict = field(default_factory=dict)
     inline: list = field(default_factory=list)
+    inline_in: dict = field(default_factory=dict)
     local: list = field(default_factory=list)
     separate: list = field(default_factory=list)
     headers: dict = field(default_factory=dict)
@@ -189,7 +190,8 @@ def resolve(root, requested):
         pkg = Package(path, decl["name"], decl["version"], choices, sources, providers, [],
                       exports, native.get("trust", []), binary, modules,
                       data.get("bin", {}), data.get("test", {}), decl.get("contract"),
-                      **placement, reborrow=reborrow_inputs(native),
+                      **placement, reborrow=selection_table(native, "reborrow", "export symbols", "input names"),
+                      inline_in=selection_table(native, "inline_in", "source procedures", "worker names"),
                       separate=native.get("separate", []),
                       headers=provider_headers(native),
                       split_headers=native.get("split_headers", False),

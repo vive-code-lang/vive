@@ -173,9 +173,12 @@ def placement(root, images, local, inline):
     shared = {key for key in root.separate if "#" in key}
     sources = {root.identity + "/" + path: [] for path in root.separate if "#" not in path}
     units = local | shared
-    selectors = units | inline
+    scoped = {key: [n if "#" in n else key.partition("#")[0] + "#" + n for n in names]
+              for key, names in root.inline_in.items()}
+    inline_keys = set(scoped).union(*scoped.values())
+    selectors = units | inline | inline_keys
     if not selectors and not sources:
-        return [], {}, set()
+        return [], {}, set(), {}
     found = {}
     for member in images.header(root)["members"]:
         sig = member["signature"]
@@ -192,8 +195,9 @@ def placement(root, images, local, inline):
         found[key] = local_entry(member)
     if missing := selectors - found.keys():
         key = min(missing)
-        option = "inline" if key in inline else "separate" if key in shared else "local"
-        raise ValueError(f"{root.path}: unknown native.{option} worker {key}")
+        for option, keys in (("inline_in", inline_keys), ("inline", inline), ("separate", shared), ("local", local)):
+            if key in keys:
+                raise ValueError(f"{root.path}: unknown native.{option} worker {key}")
     for origin, names in sources.items():
         if not names:
             raise ValueError(f"{root.path}: unknown native.separate source {origin}")
@@ -203,15 +207,30 @@ def placement(root, images, local, inline):
     for key in sorted(shared):
         worker = found[key]
         sources[worker["symbol"]] = [worker["name"]]
-    return [found[key] for key in sorted(units)], sources, {found[key]["symbol"] for key in inline}
+
+    def symbols(keys):
+        return {found[k]["symbol"] for k in keys}
+
+    by_root = {found[k]["symbol"]: symbols(names) for k, names in scoped.items()}
+    return [found[key] for key in sorted(units)], sources, symbols(inline), by_root
 
 
-def local_definitions(members, link, selected):
-    if not selected:
+def local_definitions(members, link, selected, by_root):
+    """Select per recipe, even when several hosts share one physical object."""
+    if not selected and not by_root:
         return []
-    entries = (link["units"][n] for n in members)
-    return sorted({n for e in entries for n in e["uses"]["bodies"]
-                   if n in selected and n != e["root"]})
+    requests = []
+    for name in members:
+        entry = link["units"][name]
+        root = entry["root"]
+        scoped = by_root.get(root, ())
+        if not selected and not scoped:
+            continue
+        bodies = {n for n in entry["uses"]["bodies"]
+                  if n in scoped or (n != root and n in selected)}
+        if bodies:
+            requests.append((name, sorted(bodies)))
+    return requests
 
 
 def exclusive_frames(exports, workers, separate, images, packages):
@@ -370,11 +389,12 @@ def build(args, packages, store, work, compiler, compiler_id):
     local = set(root.local) - workers
     selected = {key for key in root.inline if "#" in key}
     inline = set(root.inline) - selected
-    worker_roots, separate, inline_workers = placement(
+    worker_roots, separate, inline_workers, inline_in = placement(
         root, images, set() if args.program or args.action == "pack" else workers, selected)
     worker_roots.extend(archive_relocations(packages, images, installed))
     if args.profile != "release":
         inline_workers.clear()
+        inline_in.clear()
     call_sites = set(root.call_sites)
     bound_calls = {symbol: [] for symbol in root.bound_calls}
     for option, symbols in (("inline", inline), ("local", local), ("call_sites", call_sites),
@@ -451,8 +471,9 @@ def build(args, packages, store, work, compiler, compiler_id):
         runtime / (name + ".c") for name in [*sources, "runtime"]), root.headers, quote_dir]
     if data.versions:
         selection.append(data.versions)
-    if inline_workers:
-        selection.append({"inlineWorkers": sorted(inline_workers)})
+    if inline_workers or inline_in:
+        selection.append({"inlineWorkers": sorted(inline_workers),
+                          "inlineIn": {k: sorted(ns) for k, ns in inline_in.items()}})
     last = store.json("selection", output_key)
     if args.action not in ("pack", "loops") and not args.emit_dir and valid_plan and last == selection:
         if not root.headers or not headers_changed(store.json("header-inputs", output_key, {})):
@@ -511,7 +532,7 @@ def build(args, packages, store, work, compiler, compiler_id):
         protect = [n for n in members if n in protected]
         # Inlining an existing definition cannot change placement. Only its
         # consumers need a new rendering, even in a multi-entry object.
-        requested = local_definitions(members, link, inline_workers)
+        requested = local_definitions(members, link, inline_workers, inline_in)
         inputs = [name, native_config, GENERATED_INPUT, bindings, *protect]
         if requested:
             inputs.append(requested)

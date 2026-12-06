@@ -920,6 +920,13 @@ def helper_objects(work):
     manifest.write_text(host.replace('local=["vive_compute"]', 'local=["lib.vive#twice"]'))
     observe(src, "private-local", (15, 11))
     assert not observe(src, "private-warm", (15, 11))
+    # Give one caller its own hints, including the call from its adapter.
+    # The other caller still reaches bump through its separate entry.
+    policy = manifest.read_text() + '[native.inline_in]\n"lib.vive#twice" = '
+    for stage, workers in [("root", '["twice"]'), ("both", '["twice", "lib.vive#bump"]')]:
+        manifest.write_text(policy + workers + "\n")
+        assert observe(src, "inline-" + stage, (15, 11)) == {symbol["twice"]}
+    assert not observe(src, "inline-twice-reuse", (15, 11))
     body = source.read_text()
     source.write_text(body.replace("add out n 4", "add out n 6"))
     assert observe(src, "private-rebuild", (19, 13)) == {symbol["twice"], symbol["bump"]}

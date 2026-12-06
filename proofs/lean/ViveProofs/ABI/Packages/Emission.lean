@@ -20,7 +20,7 @@ structure HostEmission (r : Recipe) (headers : ProviderHeaders) (product : Nativ
     (reborrow := r.reborrow) (sharedFrame := r.sharedFrame) = .ok w
   code : product.host?.map (·.code) = some w.code
   included : w.code ∈ product.unit.definitions
-  embedded : r.inlineHost? headers policy.inlineWorkers = .ok product.inline?
+  embedded : r.inlineHost? headers (policy.inlineWorkers.getD r.symbol {}) = .ok product.inline?
   companion : ∀ {form reborrow}, (form,reborrow) ∈ r.companions → ∃ code header,
     Native.HostABI.companion form l.toModule q r.roots.head!.2 (Native.Mask.required g)
         (r.entryRanges.map WordContract.invalidInput) reborrow r.sharedFrame = .ok (code,header) ∧
