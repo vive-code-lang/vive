@@ -23,7 +23,7 @@ theorem scoped_view (admitted : checkedParam d s records = .ok shape)
     · simp [mode,throw,bind,Except.bind,pure,Except.pure] at admitted
   · cases ty : s.ty <;> simp [ty] at object
     all_goals
-      simp [ty, Ty.isByteView, param, bind, Except.bind, pure, Except.pure, throw] at admitted
+      simp [ty, Ty.isByteView, Ty.byteCarrier, param, bind, Except.bind, pure, Except.pure, throw] at admitted
       by_cases mode : d.foreignMode.borrowsBytes = true
       · refine ⟨mode,?_⟩
         by_cases held : (s.live && d.liveOnExit true s && d.liveOnExit false s) = true

@@ -24,10 +24,10 @@ private theorem updated (xs : Array Slot) (n) (v) :
     · simp [bound,getElem?_neg xs n bound]
   · simp [eq]
 
-private theorem upgraded (h : Inventory (xs : Array Slot).toList) (i : Nat) :
-    Inventory (xs.modify i fun s => {s with ty := .mutbytes}).toList := by
+private theorem upgraded {ty : Ty} (h : Inventory (xs : Array Slot).toList) (i : Nat) :
+    Inventory (xs.modify i fun s => {s with ty}).toList := by
   rw [Array.toList_modify]
-  exact h.update (fun s => {s with ty := .mutbytes}) (fun _ => rfl) i
+  exact h.update (fun s => {s with ty}) (fun _ => rfl) i
 
 private theorem loan (elements : Bool) (j : Nat) : Spelling (if elements then s!"element loan {j}" else s!"octet loan {j}") := by
   split
