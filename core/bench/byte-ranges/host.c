@@ -10,6 +10,8 @@
 
 extern bool vive_move_checked(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 extern bool vive_fill_checked(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+extern bool vive_byte_is_periodic(const uint8_t *, size_t, uint64_t, uint64_t *);
+extern bool vive_byte_is_filled(const uint8_t *, size_t, uint64_t, uint64_t *);
 
 static uint8_t *page, *seed, *wanted;
 static size_t capacity;
@@ -75,6 +77,22 @@ int main(void) {
             }
         }
     }
+    // The last copy of a 3-byte pattern has only two bytes before the guard page.
+    uint8_t *tail = page + capacity - 8;
+    memcpy(tail, "abcabcab", 8);
+    uint64_t matches = 0;
+    assert(vive_byte_is_periodic(tail, 8, 3, &matches) && matches);
+    tail[7] ^= 1;
+    assert(vive_byte_is_periodic(tail, 8, 3, &matches) && !matches);
+    assert(vive_byte_is_periodic(tail, 8, UINT64_MAX, &matches) && matches);
+    assert(!vive_byte_is_periodic(NULL, 0, 0, &matches) && matches);
+    assert(vive_byte_is_filled(NULL, 0, 0, &matches) && matches);
+    assert(!vive_byte_is_filled(NULL, 0, 256, &matches) && matches);
+    memset(tail, 255, 8);
+    assert(vive_byte_is_filled(tail, 8, 255, &matches) && matches);
+    assert(vive_byte_is_filled(tail, 8, 0, &matches) && !matches);
+    tail[7] = 0;
+    assert(vive_byte_is_filled(tail, 8, 255, &matches) && !matches);
     // An output slot inside the writable view must refuse without changing it.
     memcpy(page,seed,capacity);
     assert(!vive_move_checked(page,capacity,0,1,17,(uint64_t *)(void *)page));

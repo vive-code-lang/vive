@@ -76,6 +76,18 @@ namespace byte
 fn require_equal(left right:bytes)
   guard left == right
 
+# A period may end in a partial copy of its first block.
+fn is_periodic src:bytes period =>
+  guard period > 0
+  if period >= src.len return 1
+  n = src.len - period
+  return src[..n] == src[period,n]
+
+fn is_filled src:bytes value =>
+  guard value < 256
+  if !src.len return 1
+  return src[0] == value && is_periodic(src, 1)?
+
 private fn fill_view data value
   n = data.len
   if n == 8
