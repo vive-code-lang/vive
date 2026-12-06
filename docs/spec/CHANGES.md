@@ -14,6 +14,13 @@ its count and check a returned end pointer. Existing callers stay
 unchanged.
 [Call a function by address](../../core/design/packages.md#call-a-c-function-supplied-at-runtime)
 
+An edited native region can return a typed `mutview` under the same
+grant. [Edit rows in place](../../core/design/packages.md#edit-typed-rows-in-place)
+
+For [VC-002](../../surface/spec/SPEC.md#vc-002), a whole-frame call
+can write an explicit edit or move. It must agree with the receiving
+signature. The same call can still omit inferred modes.
+
 ## Draft 434 / contract 447 — inline through indexed edits
 
 Under [VC-013](../../core/spec/SPEC.md#vc-013), an inline request for a
@@ -7764,3 +7771,5 @@ Interface review at `615c87da37e985d82a40ea4357f090fe3631a265`: Review direct co
 Interface review at `5078d26b5f7341a53d7052699afd0c5d93e67d9a`: Review selected worker inlining at checked indexed edit sites
 
 Interface review at `13c7493a8a86e5db861b46187735412a7fec4955`: Review typed function addresses, borrowed arguments and returned end pointers
+
+Interface review at `797b2d6963538943f6a0c5d0a024f915a78adc8a`: Review editable typed regions and explicit modes in whole-frame calls

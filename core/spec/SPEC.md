@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.435 / contract 448.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `13c7493a8a86e5db861b46187735412a7fec4955`.
+> **Paired edition 0.1-draft.435 / contract 448.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `797b2d6963538943f6a0c5d0a024f915a78adc8a`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -2852,21 +2852,22 @@ owner on both exits and lends a fresh range on success only.
 | Owner | Result | Extent |
 | --- | --- | --- |
 | Edited record | `mutbytes` | Bytes |
+| Edited record | `mutview<E>` | Elements |
 | Shared `ref<T>` | `slice<E>` | Elements |
 
-Both results have the owner as their exact root. A physical signature
+Each result has the owner as its exact root. A physical signature
 infers the access mode from the resolved owner type. A logical
-signature must specify the edit for the writable form. A shared
-element is a plain C object accepting all bit patterns, or a
-`vv_bytes` descriptor exposed as `bytes`.
+signature must specify the edit for a writable loan. Editable rows
+require a plain C object accepting all bit patterns. A shared slice
+can also hold `vv_bytes` descriptors exposed as `bytes`.
 
 No host call or allocation occurs. Empty ranges are valid. A nonempty
 range refuses if its address is null or the last byte would wrap.
 The host grants the declaring module with `--trust-region-module FILE`
-or a package `region:` grant. A slice refuses a count that overflows
+or a package `region:` grant. A typed range refuses a count that overflows
 its byte extent or a nonempty misaligned range. The host guarantees
 live initialized storage throughout the loan. It must grant exclusive
-write access for `mutbytes` or keep shared storage immutable for
+write access for `mutbytes` and `mutview<E>` or keep storage immutable for
 `slice<E>`. A descriptor table also requires valid immutable backing
 for each row. Opening the table checks only the outer range. The
 [checked declaration and grant](../../proofs/lean/ViveProofs/Packages/Grants/Region.lean)
@@ -4093,10 +4094,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/13c7493a8a86e5db861b46187735412a7fec4955/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/797b2d6963538943f6a0c5d0a024f915a78adc8a/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 13c7493a8a86e5db861b46187735412a7fec4955:core/Vive/Core/Check.lean
+git show 797b2d6963538943f6a0c5d0a024f915a78adc8a:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

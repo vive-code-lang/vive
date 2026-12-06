@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.435 / contract 448.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `13c7493a8a86e5db861b46187735412a7fec4955`.
+> **Paired edition 0.1-draft.435 / contract 448.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `797b2d6963538943f6a0c5d0a024f915a78adc8a`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -507,7 +507,11 @@ In an ordinary whole-frame call inside a logical procedure, a subscript
 with one coordinate selects a resident for an `edit` input. It can name
 a field of that resident. For example, `if try insert(store[i].values,
 store[i].edits, item, count)` binds the output `count` on success.
-A chain of subscripts follows the same selection rules.
+A chain of subscripts follows the same selection rules. An optional
+`edit` or `move` marker on a frame argument MUST agree with the
+receiving formal. `take` also denotes a move in this position.
+For example, `if try stamp(edit rows[1,count])` selects a mutable
+window. The size check still takes the refusal edge.
 The caller supplies all frame positions, including any names supplied
 by `..`. This form needs a visible logical signature. An invalid
 selection or callee refusal takes the call's refusal edge. Failure
@@ -1171,8 +1175,8 @@ frame-formal = [ "val" ], frame-word ;
 frame-directive = frame-word, frame-arguments, ( ";" | "{", { frame-word, frame-arguments, ";" }, "}" ) ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
 frame-argument = [ "edit" | "move" | "take" | "&" ], frame-word | logical-value | ".." | "group", frame-arguments
-               | frame-word, "[", logical-value, ",", logical-value, "]"
-               | frame-word, "[", logical-value, "]", { ".", CORE-NAME } ;
+               | [ "edit" ], frame-word, "[", logical-value, ",", logical-value, "]"
+               | [ "edit" ], frame-word, "[", logical-value, "]", { ".", CORE-NAME } ;
 (* The three physical operands src, =>, dst form a single actual.
    The success edge writes the staged word to dst. *)
 policy-arguments = "(", [ policy-actual, { ",", policy-actual } ], ")" ;
@@ -4778,6 +4782,9 @@ The final names select distinct `word` fields of the record. Add
 `pub` to make the loan available to callers in other modules.
 The owner stays live on both exits. Only success produces a view.
 Exclusive access to the owner resumes when the last derived loan ends.
+To lend editable rows, return `mutview<E>@page` and supply an element
+count. The [row type](../../core/design/packages.md#edit-typed-rows-in-place)
+must have a plain C representation that accepts all bit patterns.
 
 For shared reads, use `owner:ref<PageOwner>` and return
 `rows:slice<E>@owner`. The count is in elements. Choose `u8`
