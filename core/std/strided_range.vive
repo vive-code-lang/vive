@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import signed_arithmetic.vive
 
 places: word
 
@@ -7,9 +8,7 @@ places: word
 fn byte_rows_envelope width count stride -> first span
   if count == 0 || width == 0
     return 0, 0
-  magnitude = stride
-  if stride >= 0x8000000000000000
-    magnitude = 0 -% stride
+  magnitude = i64_magnitude(stride)?
   travel = (count -% 1) * magnitude
   extent = travel + width
   select.lt first stride 0x8000000000000000 0 travel

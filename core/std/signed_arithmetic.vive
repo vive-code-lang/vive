@@ -48,3 +48,8 @@ fn saturating_sub a b -> out
   diff = a -% b
   if ((a ^ b) & (a ^ diff)) >= 0x8000000000000000 return 0x7fffffffffffffff + (a >> 63)
   return diff
+
+# The unsigned magnitude of the minimum signed word is 2^63.
+fn magnitude value -> out
+  neg = 0 -% value
+  select.lt out value 0x8000000000000000 value neg

@@ -149,6 +149,7 @@ refuses.
 
 ## Compute with words
 
+- [`i64_magnitude(value)`](signed_arithmetic.vive) interprets all 64 bits of a two's-complement word and returns its unsigned absolute value. For −2⁶³ the result is 2⁶³.
 - [Signed division](signed_divmod.vive) reads two's-complement words. `signed_divmod` uses all 64 bits and `signed_divmod32` uses the low 32. Both return sign-extended words. The quotient truncates toward zero and a nonzero remainder has the dividend's sign. A zero divisor refuses. Dividing the signed minimum by −1 returns the minimum and zero remainder.
 - `word_shift_left_exact` returns the exact unsigned shift or refuses with a vacant result. Counts of 64 or more refuse even for zero. Apply narrower domain limits after success. [Source](checked_word.vive)
 - `word_round_mask` computes `(value + mask) & ~mask` and refuses sums above `UINT64_MAX`. The mask can have any bit pattern. For example, value 7 and mask 4 produce 11. FFmpeg uses this rule in sample and frame layouts. [Source](word_align.vive) · [128-bit reference](../bench/word-align/check.c)

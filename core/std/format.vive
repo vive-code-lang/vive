@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ascii.vive
 import byte_buffer.vive
+import signed_arithmetic.vive
 
 places: word
 places data:buffer<u8>
@@ -21,10 +22,7 @@ private fn prefix edit dst:mutbytes
 fn decimal value -> data
   magnitude value 0 data ?
 
-# The smallest signed word has the unsigned magnitude 2^63.
 fn signed value -> data
   sign = value >> 63
-  absolute = value
-  if sign
-    absolute = 0 -% value
+  absolute = i64_magnitude(value)?
   magnitude absolute sign data ?

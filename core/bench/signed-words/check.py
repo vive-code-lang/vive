@@ -49,6 +49,10 @@ def main():
                         ref = subprocess.check_output([native, "reference", source, "shift", str(value), str(count),
                                                        str(extend)], text=True)
                         assert json.loads(ref) == {"status": "ok", "result": expected}, (value, width, count, ref)
+        for value in (-(1 << 63), -1, 0, (1 << 63) - 1):
+            ref = subprocess.check_output([native, "reference", CORE / "std/signed_arithmetic.vive",
+                                           "i64_magnitude", str(value & MASK)], text=True)
+            assert json.loads(ref) == {"status": "ok", "result": abs(value)}
         clamp = work / "clamp.c"
         with clamp.open("w") as output:
             subprocess.run([native, "export", CORE / "std/signed_arithmetic.vive", "i64_clamp", "vive_i64_clamp"],
@@ -66,7 +70,7 @@ def main():
             source.write_text(SOURCE.format(width=width))
             result = subprocess.run([vive, "check", source], capture_output=True, text=True)
             assert result.returncode and "expected a static word width" in result.stderr, result.stderr
-    print("240 checked source results matched signed Python integers; invalid widths were rejected")
+    print("244 checked source results matched signed Python integers; invalid widths were rejected")
 
 
 if __name__ == "__main__":
