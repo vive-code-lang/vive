@@ -2502,7 +2502,8 @@ def store (field : Bool) : Compile Unit := do
       let mut expr := rhs
       if let some o := op then
         let prior := fmt.map (Expr.field src) |>.getD src
-        expr := .binary o (selectedAt #[idx] (.index prior site index) 1) rhs
+        let position := idx.toNat?.elim (.name (index.site.token idx)) (Expr.literalAt index.site)
+        expr := .binary o (.index prior site position) rhs
       let v ← (layout.bind (·.2.precision)).elim (word expr) (floatPayload expr)
       return (endian,idx,v)
     return fun (root writeOp : String) => do

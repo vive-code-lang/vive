@@ -121,8 +121,9 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
     let held ← holdBefore offset (← wordInput offset) e
     let i ← byteOffset at_ held.saved width
     let rhs ← if let some op := origin.update then do
-      let position := if let .literal token n := offset then .literal token (n*width) else offset
-      let old := Expr.index base at_ (← savedIndex position i)
+      let position ← if let some n := i.toNat? then pure (.literalAt offset.site n)
+        else savedIndex (.name (offset.site.token i)) i
+      let old := Expr.index base at_ position
       pure (Expr.binary op old e)
     else pure e
     let v ← (format.bind (·.precision)).elim (word rhs) (floatPayload rhs)

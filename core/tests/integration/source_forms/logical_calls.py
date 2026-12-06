@@ -1825,6 +1825,7 @@ fn caller(edit data:mutbytes<Samples>, count) -> accepted visits value
   i := 0
   on fail return 0, i, 0
   data[step(edit i)?,count].runs[step(edit i)?] += step(edit i)?
+  data[0,count].runs[1] += 1
   data[0,count].last = i
   return 1, i, data[0,count].runs[1]
 """
@@ -1832,8 +1833,8 @@ fn caller(edit data:mutbytes<Samples>, count) -> accepted visits value
     data = (c.c_uint8 * 9)()
     assert observe(fn, data, 9, 10) == (0, 1, 0)
     assert observe(fn, data, 9, 5) == (0, 2, 0)
-    assert observe(fn, data, 9, 9) == (1, 3, 2)
-    assert bytes(data) == bytes([0, 0, 0, 0, 0, 2, 0, 0, 3])
+    assert observe(fn, data, 9, 9) == (1, 3, 3)
+    assert bytes(data) == bytes([0, 0, 0, 0, 0, 3, 0, 0, 3])
     check_framed(work)
 
 
