@@ -91,6 +91,11 @@ def inline_arrays(dll, root):
     bump(before, (), 2, before[:8] + bytes([9]) + before[9:])
     bump(before[:8], (), None, before[:8])
 
+    mark = byte_probe(dll, 'mark_readings', c.c_uint64, c.c_uint64)
+    mark(b'abcde', (0,), 3, b'ab\xffde')
+    mark(b'abcde', (1,), 5, b'abcd\xff')
+    mark(b'ab', (0,), 0, b'ab')
+
     fields = """record Row repr C x:array<u32,2> y:array<u32,2> derive copy forget
 private fn update(edit a:mutview<u32>, edit b:mutview<u32>)
   a[0] = 3
@@ -153,7 +158,7 @@ def main():
                  'visit_sample', 'nested_edit', 'accumulate', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames',
                  'edit_pairs', 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span',
                  'broadcast', 'packet_edit', 'adjacent', 'byte_windows', 'mark_regions', 'mark_payload',
-                 'replace_reading', 'readings_total', 'copy_float', 'append_reading', 'bump_reading')
+                 'replace_reading', 'readings_total', 'copy_float', 'append_reading', 'bump_reading', 'mark_readings')
         pairs = [s for name in names for s in (name, 'vive_' + name)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
         library = root / 'views.so'

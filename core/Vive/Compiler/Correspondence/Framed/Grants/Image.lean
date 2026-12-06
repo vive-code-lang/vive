@@ -29,6 +29,9 @@ inductive Image (s : Slots) (raw : Reference.Value) (m : Memory) : Method → Re
   | slice (available : Grants.elements raw = .ok cells) (start : readArg s a = .ok i) (count : readArg s b = .ok n)
       (projected : Core.Span.project cells i.toNat n.toNat = some view) :
       Image s raw m (.slice a b) (.slice view.array view.start view.stop) m
+  | window (view : raw = .byteView parent) (read : readArg s (.reg size) = .ok n)
+      (projected : parent.window 0 n.toNat = some child) :
+      Image s raw m (.window size) (.byteView child) m
 
 private theorem slice {s : Slots} {policy : RunPolicy} {a b : Arg}
     (ran : runOp policy s m (.openSlice dst owner a b) = .ok out) (accept : out.ok = true) :
@@ -63,6 +66,20 @@ theorem Method.image {c : Method} (ran : runOp policy s m (c.operation dst owner
     cases done
     exact ⟨v,_,read,.dense src,rfl⟩
   | slice => exact Grants.slice ran accept
+  | window size =>
+    obtain ⟨v,read,more⟩ := Result.bind_ok ran
+    obtain ⟨n,count,finish⟩ := Result.bind_ok more
+    obtain ⟨first,start,done⟩ := Result.bind_ok finish
+    change Except.ok (some 0) = Except.ok first at start
+    cases start
+    split at done
+    · rename_i child ok
+      cases done
+      obtain ⟨val,live,get⟩ := Result.bind_ok read
+      cases val <;> try contradiction
+      cases get
+      exact ⟨_,_,live,.window rfl count ok,rfl⟩
+    · cases done; contradiction
 
 theorem sameArg {a : Arg} (content : Frame.Lifetime.content s a = Frame.Lifetime.content t a) :
     readArg s a = readArg t a := by
@@ -77,6 +94,8 @@ theorem Image.atCall (h : Image t raw m method item next) (same : ∀ a ∈ meth
   cases h with
   | elements payload => exact .elements payload
   | dense h => exact .dense h
+  | window raw n bounds =>
+    exact .window raw ((same _ (by simp [Method.coordinates])).trans n) bounds
   | slice has i n bounds =>
     exact .slice has ((same _ (by simp [Method.coordinates])).trans i) ((same _ (by simp [Method.coordinates])).trans n) bounds
 

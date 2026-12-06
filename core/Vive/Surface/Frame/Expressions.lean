@@ -1891,14 +1891,16 @@ mutual
           unless (← get).cursor.logicalFrame && (mode.isEmpty || mode == "edit") do
             problem (site.token "[") "expected a window argument with offset and count"
           discard <| callInputPlace? t callee f a.site arg mode
-          let name ← if (← byteProjection? root).isSome then
+          let projected := (← byteProjection? root).isSome
+          let name ← if projected then
             value (if mode == "edit" then .unary (a.site.token "edit") root else root)
           else if let some path ← sharedSequence? root (f.type.getD "") wordInput then pure path else do
             let place ← resolvePlace (site.token "[") root
             captureUse place.root (callee.mode f)
             pure (String.intercalate "." (place.root :: place.fields))
           if mayEdit root then saved := {}
-          let width := windowCount root name count
+          let receiver := if projected then .name (root.site.token name) else root
+          let width := windowCount receiver name count
           let (value,next) ← windowActual wordInput name first width (i < last) saved
           saved := next
           names := names.insert f.name name

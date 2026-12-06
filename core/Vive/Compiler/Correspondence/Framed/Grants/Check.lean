@@ -16,6 +16,7 @@ private def source? (dst : Nat) : Instr → Option (Nat × Method)
   | .step (.object (.lend i h n t)) .. => if i = dst then some (h,.elements n t) else none
   | .step (.lendOctets i h) .. => if i = dst then some (h,.dense) else none
   | .step (.openSlice i h a n) .. => if i = dst then some (h,.slice a n) else none
+  | .step (.openWindow ⟨i,h,.lit 0,.reg n,none⟩) .. => if i = dst then some (h,.window n) else none
   | _ => none
 
 private def carrier (g : Checked) (q : CheckedProc) (slot : Nat) (path : Core.PlacePath) (dst : Nat) :
@@ -49,8 +50,9 @@ structure Bound (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Prog
   window : Option Bounds
   indexed : CarrierOf plan.arguments.scope e x p q inv.pc slot path
   suitable : Suitable inv
-  named : Lexical plan.arguments.scope e x.actual
-  origin : Addressed p x.actual slot path
+  named : Lexical p.script plan.arguments.scope e x
+  origin : Addressed p (receiver p.script plan.arguments.scope e x) slot path
+  opened : projected p plan.arguments.scope e x slot descriptor method
   actual : inv.Argument plan.signature x.formal pos descriptor
   route : Carrier p.graph q slot path descriptor method
   request : Extent p q inv.pc (stride q descriptor) (range? e) window
@@ -59,16 +61,16 @@ structure Bound (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Prog
 
 def bind (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc)
     (e : Surface.Expr) (x : NamedInput) (request : Grant) : Result (Bound plan inv p q e x) := do
-  let ⟨⟨slot,path⟩,source⟩ ← locate p x.actual
+  let ⟨⟨slot,path⟩,source⟩ ← locate p (receiver p.script plan.arguments.scope e x)
   let nested ← Grants.source plan.arguments.scope e x request p q inv.pc slot path
   match h : inv.argument plan.signature x.formal with
   | .error why => throw why
   | .ok (pos,dst) =>
     let ⟨window,req⟩ ← bounds p q inv.pc (stride q dst) e request
     let some ⟨method,issued⟩ := carrier p.graph q slot path dst | throw s!"missing carrier of '{x.actual}' at {dst}"
-    if scope : scopedLoan p.graph q inv pos slot dst method window then
-      if form : Suitable inv ∧ Lexical plan.arguments.scope e x.actual ∧ accepts method window pos inv then
-        return ⟨slot,path,method,pos,dst,window,nested.down,form.1,form.2.1,source,Invocation.position h,issued,req,scope,form.2.2⟩
+    if scope : scopedLoan p.graph q inv pos slot dst method window ∧ projected p plan.arguments.scope e x slot dst method then
+      if form : Suitable inv ∧ Lexical p.script plan.arguments.scope e x ∧ accepts method window pos inv then
+        return ⟨slot,path,method,pos,dst,window,nested.down,form.1,form.2.1,source,scope.2,Invocation.position h,issued,req,scope.1,form.2.2⟩
     throw s!"different grant to '{x.formal}'"
 
 abbrev Needed (x : Surface.Expr × NamedInput) := x.2.grant?.isSome = true ∨ (range? x.1).isSome = true

@@ -29,7 +29,7 @@ def outstanding (s : Frame.Script) (sites : List InvocationPlan) : List Window :
 
 def exclusive (s : Frame.Script) (sites : List InvocationPlan) : List (Path × Nat) :=
   sites.flatMap fun site =>
-    (site.arguments.expanded.filterMap (Address.direct site.arguments.scope)).map (·,pc s site)
+    (site.arguments.expanded.filterMap (Address.direct s site.arguments.scope)).map (·,pc s site)
 
 abbrev Diverge (a b : List α) := ¬a <+: b ∧ ¬b <+: a
 
@@ -66,7 +66,7 @@ theorem Valid.paths {site other : InvocationPlan}
     (origin : site.SampleAt s k base (some (.loan,fields)) start)
     (nested : other ∈ sites) (here : other.call s = .ok inner)
     (live : start < inner.pc ∧ inner.pc ≤ inv.pc)
-    (input_ : expr ∈ other.arguments.expanded) (write_ : Address.direct other.arguments.scope expr = some (right,keys)) :
+    (input_ : expr ∈ other.arguments.expanded) (write_ : Address.direct s other.arguments.scope expr = some (right,keys)) :
     Apart s (base,fields) (right,keys) := by
   obtain ⟨arg,r,at_,used,eq,mark⟩ := origin
   obtain ⟨owner,access⟩ := Prod.mk.inj eq
@@ -122,7 +122,7 @@ def InvocationPlan.Separated (p : Frame.Order.Program) (sites : List InvocationP
     FieldLoan.Route p (FieldLoan.typeOf p owner) keys (FieldLoan.ordinals p owner keys path) ty ∧
     ∀ other ∈ sites, ∀ inner, other.call p.script = .ok inner → first < inner.pc → inner.pc ≤ inv.pc →
       ∀ (j : Nat) expr base fields, other.arguments.expanded[j]? = some expr →
-        Address.direct other.arguments.scope expr = some (base,fields) →
+        Address.direct p.script other.arguments.scope expr = some (base,fields) →
         ∃ root slot t, Address.Stored p (base,fields) root slot ∧
           FieldLoan.Route p (FieldLoan.typeOf p root) fields (FieldLoan.ordinals p root fields {}) t ∧
           (name ≠ base ∨ LoanOrder.Diverge keys fields) ∧

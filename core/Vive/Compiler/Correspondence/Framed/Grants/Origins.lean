@@ -74,7 +74,7 @@ theorem IndexedValue.unique {item : Reference.Value} (z : IndexedValue scope e i
 
 def Sourced (x : Bound plan inv p worker.proc e input) (policy : RunPolicy) (oracle : Provider.Oracle σ)
     (now : Visit σ) (raw : Reference.Value) :=
-  (∃ root keys owner, plan.arguments.scope.path? (parent e) = some (root,keys) ∧ Capture.operand p.script root = .ok (.reg owner) ∧
+  (∃ root keys owner, lexicalPath? p.script plan.arguments.scope e = some (root,keys) ∧ Capture.operand p.script root = .ok (.reg owner) ∧
     FieldLoan.Follows p now.slots owner keys raw) ∨
   (∃ r : Received e input p worker.proc inv.pc x.slot x.path, r.Delivered policy oracle now raw) ∨
   Nonempty (IndexedValue plan.arguments.scope e input p policy oracle worker now inv.pc x.slot x.path raw)
@@ -82,13 +82,14 @@ def Sourced (x : Bound plan inv p worker.proc e input) (policy : RunPolicy) (ora
 theorem Bound.originates (x : Bound plan inv p worker.proc e input) (width : Indexed.Residents.Width worker)
     (here : now.here p policy oracle worker inv.pc) (read_ : readPlace now.slots x.slot x.path = .ok raw) :
     Sourced x policy oracle now raw := by
-  cases spell : plan.arguments.scope.path? (parent e) with
+  cases spell : lexicalPath? p.script plan.arguments.scope e with
   | some path =>
     obtain ⟨root,keys⟩ := path
     obtain ⟨owner,hit,_,val⟩ := x.field spell
     exact .inl ⟨root,keys,owner,spell,hit,(val _ _).mpr read_⟩
   | none =>
-    rcases x.indexed (by simp [spell]) with ⟨⟨r⟩⟩ | ⟨source,⟨path⟩⟩
+    have unnamed : (plan.arguments.scope.path? (parent e)).isNone := by simpa [lexicalPath?] using spell
+    rcases x.indexed unnamed with ⟨⟨r⟩⟩ | ⟨source,⟨path⟩⟩
     · exact .inr (.inl ⟨r,r.delivered here read_⟩)
     · obtain ⟨item,selected,same,owner,found⟩ := path.read width here read_
       exact .inr (.inr ⟨source,path,selected,item,same,owner,found⟩)

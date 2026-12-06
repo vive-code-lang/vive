@@ -53,10 +53,18 @@ theorem PlaceScope.loan_iff {scope : PlaceScope} :
   | _ => simp [loan?]
 
 theorem Address.direct_iff {scope : PlaceScope} :
-    direct scope e = some (base,fields) ↔
-      ∃ op arg, e = .unary op arg ∧ (op.text = "edit" ∨ op.text = "move") ∧ scope.Spells arg base fields := by
+    direct script scope e = some (base,fields) ↔
+      ∃ op arg keys, e = .unary op arg ∧ (op.text = "edit" ∨ op.text = "move") ∧
+        scope.Spells arg base keys ∧ storagePath script (base,keys) = (base,fields) := by
   cases e with
-  | unary op arg => by_cases h : op.text = "edit" ∨ op.text = "move" <;> simp [direct,h,PlaceScope.path_iff,and_assoc]
+  | unary op arg =>
+    by_cases h : op.text = "edit" ∨ op.text = "move" <;>
+      simp [direct,h,Option.map_eq_some',Prod.exists,storagePath,PlaceScope.path_iff,and_assoc]
+    constructor
+    · rintro ⟨_,keys,spells,rfl,selected⟩
+      exact ⟨keys,spells,selected⟩
+    · rintro ⟨keys,spells,selected⟩
+      exact ⟨base,keys,spells,rfl,selected⟩
   | _ => simp [direct]
 
 theorem PlaceScope.field_iff {scope : PlaceScope} :

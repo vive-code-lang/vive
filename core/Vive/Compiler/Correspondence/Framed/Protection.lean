@@ -11,12 +11,12 @@ def track (p : Frame.Order.Program) (q : CheckedProc) (owner : Nat) (keys : List
   ⟨p.script,q,⟨owner,FieldLoan.trail p owner keys⟩,leaf⟩
 
 def Protected (s : PlaceScope) (p : Frame.Order.Program) (q : CheckedProc) (e : Surface.Expr) :=
-  ∀ root keys, direct s e = some (root,keys) → keys ≠ [] → ∀ owner leaf, Stored p (root,keys) owner leaf →
+  ∀ root keys, direct p.script s e = some (root,keys) → keys ≠ [] → ∀ owner leaf, Stored p (root,keys) owner leaf →
     (track p q owner keys leaf).Valid
 
 private def protect (s : PlaceScope) (p : Frame.Order.Program) (q : CheckedProc) (e : Surface.Expr) :
     Result (PLift (Protected s p q e)) := do
-  match path_ : direct s e with
+  match path_ : direct p.script s e with
   | none => return ⟨by simp [Protected,path_]⟩
   | some (_,[]) => return ⟨by simp [Protected,path_]⟩
   | some (place,k::ks) =>

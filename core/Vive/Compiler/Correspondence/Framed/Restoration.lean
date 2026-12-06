@@ -41,7 +41,7 @@ def InvocationPlan.Reassembled (plan : InvocationPlan) (p : Frame.Order.Program)
     (policy : RunPolicy) (reply : Slots) (pc : Nat) (state : Slots) (log : List Frame.Order.Event)
     (last : Nat) (out : Slots) (events : List Frame.Order.Event) (ok : Bool) :=
   ∀ (k : Nat) expr base keys, plan.arguments.expanded[k]? = some expr →
-    Address.Direct plan k expr (base,keys) → keys ≠ [] →
+    Address.Direct p plan k expr (base,keys) → keys ≠ [] →
     ∃ f pos owner leaf j, plan.arguments.formals[k]? = some f ∧ inv.Argument plan.signature f.name pos leaf ∧
       Address.Stored p (base,keys) owner leaf ∧ Address.Last inv.args leaf j ∧
       let h := Address.track p q owner keys leaf

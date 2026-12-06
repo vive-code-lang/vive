@@ -118,8 +118,29 @@ def locate (p : Frame.Order.Program) (name : String) :
       | .error e => .error e
     | _ => .error s!"missing grant place '{base}'"
 
-def Lexical (scope : PlaceScope) (expr : Surface.Expr) (name : String) :=
-  (scope.path? (parent expr)).all (fun path => name.splitOn "." == path.1 :: path.2)
+def lexicalPath? (script : Frame.Script) (scope : PlaceScope) (expr : Surface.Expr) :=
+  (scope.path? (parent expr)).map (Address.storagePath script)
+
+def byteRoot? (script : Frame.Script) (scope : PlaceScope) (expr : Surface.Expr) :=
+  ((scope.path? (parent expr)).filter (Address.byteSelector script)).map Prod.fst
+
+def receiver (script : Frame.Script) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput) :=
+  (byteRoot? script scope expr).getD x.actual
+
+def Lexical (script : Frame.Script) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput) :=
+  (lexicalPath? script scope expr).all (fun path => (receiver script scope expr x).splitOn "." == path.1 :: path.2)
+
+/-- A format projection opens the full byte extent before either cut
+    is evaluated. Without cuts the descriptor itself is the argument. -/
+def projected (p : Frame.Order.Program) (scope : PlaceScope) (expr : Surface.Expr) (x : NamedInput)
+    (slot dst : Nat) (mode : Option Method) : Bool := Id.run do
+  if (byteRoot? p.script scope expr).isNone then return !(mode matches some (.window _))
+  let .ok lo := Capture.lookup p.script x.first | return false
+  let some (.step (.len n src) next _) := p.read lo | return false
+  let some (.step (.openWindow w) end_ _) := p.read next | return false
+  let stop := ((x.grant?.bind Grant.bounds?).map (·.1.first)).getD x.ready
+  return src == slot && next == lo+1 && w == ⟨dst,src,.lit 0,.reg n,none⟩ &&
+    mode == some (.window n) && (Capture.lookup p.script stop).toOption == some end_
 
 def Suitable (inv : Invocation) := (inv.windows.map (·.position)).Nodup ∧ ∀ w ∈ inv.windows, w.position < inv.args.length
 

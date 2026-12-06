@@ -118,6 +118,8 @@ def typeFor : Expr → Read String
       | throw "expected a contiguous sequence"
     return ty
   | .unary op arg => do
+    if op.text == "edit" then
+      if let some (_,ty) ← byteProjection? arg then return (Core.Ty.bytesOf true ty.packedFormat?).spelling
     if op.text == "&" then return ← borrowType arg
     if op.text == "move" then
       let (root, fields) ← address arg
@@ -207,14 +209,17 @@ private def byteLength (site : Site) (base : Expr) : Read (String × String) := 
   effect site "bytes.len" [size,src]
   return (src,size)
 
+def wholeBytes (site : Site) (src : Expr) (ty : Core.Ty) (target : Option String) : Read String := do
+  let dst ← result target ty.spelling
+  let (root, size) ← byteLength site src
+  effect site "bytes.window" [dst,root,"0",size] .propagate
+  return dst
+
 def projection (e : Expr) (target : Option String) : Read String := do
   let .field base f := e | throw "expected a field access"
   let site := f.toSite
   if let some (src, ty) ← byteProjection? e then
-    let dst ← result target ty.spelling
-    let (root, size) ← byteLength site src
-    effect site "bytes.window" [dst,root,"0",size] .propagate
-    return dst
+    return ← wholeBytes site src ty target
   if f.text == "len" then
     let layout ← byteProjection? base
     let fmt ← cellFormat? base

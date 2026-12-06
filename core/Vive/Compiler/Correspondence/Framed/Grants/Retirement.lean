@@ -17,7 +17,7 @@ inductive Encoding where
 def Method.encoding? : Method → Option Encoding
   | .dense => some .dense
   | .elements n t => some (.elements n t)
-  | .slice .. => none
+  | .slice .. | .window .. => none
 
 def Encoding.restore (dst holder : Nat) (edit : Bool) : Encoding → Op
   | .dense => .returnOctets dst holder edit

@@ -211,9 +211,18 @@ private def parameter (scope : PlaceScope) (c : Callable) (f : Source.Formal) (a
     let ready ← checkpoint arg.term.site
     return (NamedInput.mk f.name where_ none first ready (some {request with producer?}),state)
   if let some w := arg.window? then
+    let w ← match ← byteProjection? w.parent with
+      | none => pure w
+      | some (owner,ty) => do
+        let edit := arg.term matches .unary {text := "edit", ..} _
+        let site := if edit then arg.term.site else w.parent.site
+        let name ← wholeBytes site owner (.bytesOf edit ty.packedFormat?) none
+        pure {w with parent := .name (w.parent.site.token name), receiver := pure ⟨name,[]⟩}
     let (root,grant,next) ← w.evaluate later saved
     return ← issued root grant next
   let next := if mayWrite arg.term then {saved with slots := {}} else saved
+  if let .unary {text := "edit", ..} e := arg.term then
+    if (← byteProjection? e).isSome then return ← issued (← arg.eval none) {indices := []} next
   if let some read_ := arg.sequence? then
     let ty := (← read).calls.storageType? (f.type.getD "")
     if ty.any (fun t => t.isWindow || (t matches .slice _)) then

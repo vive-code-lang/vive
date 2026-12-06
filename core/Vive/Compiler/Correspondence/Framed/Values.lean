@@ -99,6 +99,8 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
       input.toInput.payload field true
   else if t.text == "edit" then
     let v := scalar e fun dst => do
+      if let some (src,ty) ← byteProjection? arg then
+        return ← wholeBytes t.toSite src (.bytesOf true ty.packedFormat?) dst
       let some w := input.window? | throw "an edit binding requires a window"
       w.open arg.site true dst
     {v with window? := input.window?, sequence? := some (sequencePlace arg input.coordinates),

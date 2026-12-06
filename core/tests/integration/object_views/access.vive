@@ -379,3 +379,15 @@ fn bump_reading(edit data:mutbytes<u24be>) -> advances:word
   cut := 0
   data[advance_cut(edit cut)?,2][cut] += advance_cut(edit cut)?
   return cut
+
+type PacketBytes = mutbytes
+private fn mark_last(edit words:mutbytes<u24be>) -> size:word
+  raw := edit words.bytes
+  if raw.len != 0
+    raw[raw.len - 1] = 255
+  return raw.len
+
+fn mark_readings(edit data:PacketBytes, include_tail:word) -> size:word
+  if include_tail != 0
+    return mark_last(edit data.u24be)?
+  return mark_last(edit data.u24be[..])?

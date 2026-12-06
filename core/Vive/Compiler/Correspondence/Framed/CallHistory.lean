@@ -230,7 +230,7 @@ theorem Timeline.worker {plan : InvocationPlan} {inv : Invocation}
     present when invocation starts, after evaluating the argument list.
     The last corresponding exit slot fills that same caller place. -/
 def Exchanged (plan : InvocationPlan) (p : Frame.Order.Program) (inv : Invocation) (current entered returned caller : Slots) :=
-  ∀ (k : Nat) expr place, plan.arguments.expanded[k]? = some expr → Address.Direct plan k expr place →
+  ∀ (k : Nat) expr place, plan.arguments.expanded[k]? = some expr → Address.Direct p plan k expr place →
     ∃ f pos slot, plan.arguments.formals[k]? = some f ∧ Address.At inv p plan.signature current.size place f.name pos slot ∧
       entered[pos]? = current[slot]? ∧ Address.Restored inv returned caller slot
 
@@ -240,7 +240,7 @@ def Exchanged (plan : InvocationPlan) (p : Frame.Order.Program) (inv : Invocatio
 theorem Exchanged.fields {plan : InvocationPlan} {inv : Invocation} {k : Nat}
     (reply : plan.Exchanged p inv current entered returned caller)
     (arg : plan.arguments.expanded[k]? = some expr)
-    (path_ : Address.Direct plan k expr (base,keys)) :
+    (path_ : Address.Direct p plan k expr (base,keys)) :
     ∃ f pos owner route leaf last, plan.arguments.formals[k]? = some f ∧
       inv.Argument plan.signature f.name pos leaf ∧ Capture.operand p.script base = .ok (.reg owner) ∧
       FieldLoan.Opened p owner keys route leaf ∧ Address.Last inv.args leaf last ∧
