@@ -95,6 +95,11 @@ The [reader for emitted C](../../core/design/packages.md) checks the count,
 width, alignment and address of each typed host range. It can certify
 byte equality under the standard C `memcmp` contract.
 
+For a receiver call, an incremental build observes the interface
+implementations for that [value type](../../core/Vive/Core/IR/ValueType.lean)
+and method. It rechecks the caller if adding a binding changes the target
+or makes the call ambiguous.
+
 Existing callers need no changes.
 
 ## Draft 453 / contract 466 — reuse named operands and specialize shared workers
@@ -8341,3 +8346,5 @@ Interface review at `0ba2075aec2cfdba1a9af914f9b582cd5d082149`: Review typed hos
 Interface review at `1498529f89ad22afe1efd467b18200f798c1858f`: Review byte range and literal comparisons and the equality guard in the library
 
 Interface review at `245a5a10550a1f124a6e2e3240016400f38cfda8`: Review propagation of bounds across total unsigned transfers
+
+Interface review at `592d7e77ef133e3a78322a7d52d5da5392d03327`: Review receiver implementation selection on incremental package checks and the shared value type
