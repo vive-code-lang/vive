@@ -195,7 +195,10 @@ structure Certificate (l : Placement) (o : RecipeOptions) (e : Export) (r : Reci
   runtime : r.runtime ↔ l.convention.runtime (root l e) ∨ owner l e
   optimize : r.optimize = o.optimize
   debug : r.debugDirs? = o.debugDirs?
-  state : r.stateTypes = headerStores r.records (wrapper l e).decl r.inlineBodies
+  state : r.stateTypes =
+    let exposed := headerStores r.records (wrapper l e).decl r.inlineBodies
+    if l.hostDefinition e then (exposed ++ WorkerRecipe.handles r.records r.bodies).eraseDups
+    else exposed
   header : Header l e r.inlineBodies
   records : recordsFor l.workers.graph (WorkerRecipe.types (r.bodies ++ r.inlineBodies)) = .ok r.records
   contents : if l.hostDefinition e then
@@ -212,7 +215,7 @@ theorem built (ran : buildHost l o entry = .ok (r,uses)) : Certificate l o entry
     obtain ⟨records,have_,done⟩ := Result.bind_ok more
     cases done
     refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,Bool.or_eq_true_iff,rfl,rfl,?_,header_iff.mp header,have_,?_⟩
-    · simp only [wrapper,root,body,procedure]
+    · simp only [h,Bool.false_eq_true,↓reduceIte,wrapper,root,body,procedure]
       cases l.boundaries.contains (l.workers.exportRoot entry) <;> rfl
     · simp only [h,Bool.false_eq_true,↓reduceIte]
       refine ⟨?_,rfl,rfl,?_,?_,?_,rfl⟩ <;>
@@ -225,7 +228,8 @@ theorem built (ran : buildHost l o entry = .ok (r,uses)) : Certificate l o entry
     simp only [Placement.hostDefinition,Bool.and_eq_true,Bool.not_eq_true'] at conditions
     obtain ⟨⟨external,direct⟩,_⟩ := conditions
     refine ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,worker.flags,Bool.or_eq_true_iff,worker.optimize,worker.debug,?_,?_,?_,?_⟩
-    · simp only [wrapper,root,body,procedure,direct,Bool.false_eq_true,↓reduceIte,worker.header]; rfl
+    · simp only [h,wrapper,root,body,procedure,direct,Bool.false_eq_true,↓reduceIte,worker.header,worker.state]
+      rfl
     · simpa [Header,external] using worker.header
     · simpa only [worker.header,List.append_nil] using worker.records
     · simp only [h,↓reduceIte]

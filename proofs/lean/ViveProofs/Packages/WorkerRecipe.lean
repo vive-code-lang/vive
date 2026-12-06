@@ -14,6 +14,8 @@ abbrev Cut (l : Placement) (o : RecipeOptions) (member n : String) := Contents.C
 abbrev Needed (l : Placement) (o : RecipeOptions) (member n : String) := Contents.Needed l o (copies l o member) member n
 
 def types (bodies : List Body) := bodies.flatMap fun b => b.decl.slots.map (·.ty)
+def handles (records : List Record) (bodies : List Body) :=
+  (bodies.flatMap fun q => Foreign.hostOwners records q.decl).eraseDups
 
 structure Certificate (l : Placement) (o : RecipeOptions) (member : String) (r : Recipe) (uses : UnitReads)
     (order : List String) : Prop where
@@ -28,7 +30,7 @@ structure Certificate (l : Placement) (o : RecipeOptions) (member : String) (r :
   debug : r.debugDirs? = o.debugDirs?
   ranges : r.entryRanges = []
   header : r.inlineBodies = []
-  state : r.stateTypes = (r.bodies.flatMap fun q => Foreign.hostOwners r.records q.decl).eraseDups
+  state : r.stateTypes = handles r.records r.bodies
   bodies : r.bodies = (order.map (part l o member)).map Part.body
   records : recordsFor l.workers.graph (types r.bodies) = .ok r.records
   residents : ∀ row, row ∈ r.residents ↔ row ∈ l.workers.graph.residentEdits ∧ Needed l o member row.1
@@ -80,7 +82,7 @@ theorem body {b : Body} : b ∈ r.bodies ↔ ∃ n, Needed l o m n ∧
     that emits it, even when the worker only calls that method. -/
 theorem handle {t : Ty} : t ∈ r.stateTypes ↔
     ∃ b ∈ r.bodies, t ∈ Foreign.hostOwners r.records b.decl := by
-  simp only [h.state, mem_eraseDups, List.mem_flatMap]
+  simp only [h.state, handles, mem_eraseDups, List.mem_flatMap]
 
 theorem count : r.bodies.length = order.length := by simp [h.bodies]
 
