@@ -131,8 +131,9 @@ def window? (logical : ByteLayout) (need : Mask) : Option Footprint := do
   let bytes := (List.range logical.bytes).filter fun i => (need >>> (i*8).toUInt64) &&& 255 != 0
   let first ← bytes.head?
   let last ← bytes.getLast?
-  let layouts := if logical.bigEndian then [.u8,.u16be,.u24be,.u32be,.u48be] else
-    [.u8,.u16le,.u24le,.u32le,.u48le]
+  -- Narrow to a single native integer load. Reading a three-byte prefix
+  -- of a four-byte field would split that load and its vector lanes.
+  let layouts := if logical.bigEndian then [.u8,.u16be,.u32be] else [.u8,.u16le,.u32le]
   let smaller : {l : ByteLayout // l.bytes < logical.bytes} ← (layouts : List ByteLayout).findSome? fun l =>
     if h : last-first+1 ≤ l.bytes ∧ l.bytes < logical.bytes then some ⟨l,h.2⟩ else none
   let low := min first (logical.bytes-smaller.val.bytes)

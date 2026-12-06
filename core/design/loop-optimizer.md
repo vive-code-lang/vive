@@ -64,7 +64,15 @@ with live cursor, byte offset, raw field and masked value.
 
 ### When a check can disappear
 
-An ordinary bounds check can disappear if the compiler proves that the unsigned index plus the full logical width fits the current descriptor on every path to the access. The [validator](../Vive/Core/Optimize/Elision.lean) checks the proposed removal after call specialization. The [native selector](../Vive/Core/Native/GuardedAccess.lean) matches the storage kind, view, index and width of the emitted operation to the validated site. A narrower physical read still owes the original logical width. A byte store may also need a value check.
+An ordinary bounds check can disappear if the compiler proves that the unsigned index plus the full logical width fits the current descriptor on every path to the access. The [validator](../Vive/Core/Optimize/Elision.lean) checks the proposed removal after call specialization. The [native selector](../Vive/Core/Native/GuardedAccess.lean) matches the storage kind, view, index and width of the emitted operation to the validated site. A byte store may also need a value check.
+
+[Bit demand](../Vive/Core/Optimize/BitDemand.lean) can keep just the
+part of a field the caller uses. It chooses a smaller one-, two- or
+four-byte load only if that window covers the needed bits and lies
+inside the original read. For example, masking a four-byte field with
+`0x00ff00ff` leaves the load intact so the native compiler can combine
+adjacent lanes. The check still requires the full logical width.
+A packed three-byte field never requires a fourth byte.
 
 For ordinary loads and stores, the solver starts at each final access.
 It constructs predecessor rules as needed. Failed searches can share

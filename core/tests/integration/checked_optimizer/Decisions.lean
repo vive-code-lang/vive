@@ -56,6 +56,15 @@ def main (args : List String) : IO Unit := do
     header.bitDemand.windows[pc]?.map fun w => (w.offset,w.layout,w.shift)
   unless physical == [(1,.u16le,8),(5,.u16be,8)] do
     throw (IO.userError s!"endian field footprints {repr physical}")
+  -- A split payload needs three or six significant bytes. Select a
+  -- native-sized physical field within the original logical read.
+  let field := fun logical need =>
+    let w := (BitDemand.window? logical need).getD (.full logical)
+    (w.offset, w.layout, w.shift)
+  unless field .u32le 0x00ff00ff == (0,.u32le,0) &&
+      field .u64be 0xffffff0000000000 == (0,.u32be,32) &&
+      field .u64le 0x0000ffffffffffff == (0,.u64le,0) do
+    throw (IO.userError "split payload load width")
   for name in ["borrowed_header","borrowed_call"] do
     let borrowed ← IO.ofExcept (lowerKeys source name >>= (Optimizer.run · name))
     let some reader := borrowed.procedures.find? (fun w => BitDemand.hasWide w.proc) | throw (IO.userError name)
