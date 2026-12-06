@@ -238,8 +238,10 @@ frame-statement = logical-statement | frame-local | frame-exit | frame-condition
 frame-guard = "guard", logical-values, [ "else", CORE-NAME | "->", CORE-NAME, ",", CORE-NAME ], ";" ;
 logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ], [ progress ],
                     [ "[", ( "checked" | "wrapping" ), "]" ],
-                    ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
-                    ( "=", logical-value, NEWLINE | NEWLINE, INDENT, [ code-default ], logical-statements, DEDENT ) ;
+                    ( ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
+                      ( "=", logical-value, NEWLINE | logical-body )
+                    | [ procedure-inputs ], "=>", ( logical-value, NEWLINE | logical-body ) ) ;
+logical-body = NEWLINE, INDENT, [ code-default ], logical-statements, DEDENT ;
 code-default = "codes", ":", code-import, { [ "," ], code-import }, NEWLINE ;
 code-import = code-name, [ ":", ":", "*" ] ;
 (* A typed header precedes the Core target sections and their closing end. *)
@@ -253,9 +255,10 @@ provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
 logical-signature = ( "(", [ logical-input, { ",", logical-input } ], ")"
                     | logical-input, { [ "," ], logical-input } ), [ logical-exits ]
                     | logical-exits ;
-grouped-signature = ( "(", named-input, { ",", named-input }, ")"
-                    | named-input, { [ "," ], named-input } ), [ logical-exits ] ;
-logical-exits = "->", logical-output, { [ "," ], logical-output }, [ logical-refusal ]
+procedure-inputs = "(", [ named-input, { ",", named-input } ], ")"
+                 | named-input, { [ "," ], named-input } ;
+grouped-signature = procedure-inputs, [ logical-exits ] ;
+logical-exits = "->", ( ":", frame-word | logical-output, { [ "," ], logical-output } ), [ logical-refusal ]
               | logical-refusal ;
 logical-output = [ "?" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ] ;
 logical-refusal = "!", logical-error, { [ "," ], logical-error } ;

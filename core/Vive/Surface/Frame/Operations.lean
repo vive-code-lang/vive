@@ -26,13 +26,17 @@ def forwardPlaces (site : Token) (args fields : List α) (spelling : α → Stri
 private def requireVisible (site : Token) (key : String) : Compile Unit := do
   unless (← get).cursor.hasPlace key do problem site s!"no visible place '{key}' to forward"
 
+def requireRole (site : Token) (key : String) (live : Bool) : Compile Unit :=
+  if key == anonymousResult then problem site "supply the anonymous result positionally"
+  else if live then requireVisible site key else pure ()
+
 /-- Physical forwarding can introduce vacant destinations in a logical fn.
     A live input must be visible even when an internal slot has its name. -/
 def forwardActuals (site : Token) (args : List α) (fields : List (String × Bool))
     (spelling : α → String) (supply : String → α) : Compile (List α) :=
   expandRangeM site args fields (fun arg => spelling arg == "..") fun _ omitted =>
     omitted.mapM fun (key,live) => do
-      if live || (← get).logical.isNone then requireVisible site key
+      requireRole site key (live || (← get).logical.isNone)
       return supply key
 
 /-- In `..row ..`, the record supplies the roles it declares. The trailing
@@ -98,7 +102,7 @@ def forwardFrame (site : Token) (args : List FrameActual) (c : Callable) : Compi
     if let some (label,_) := overrides.find? (·.2.range) then
       problem label "expected one operand after the label"
     placeOverrides omitted overrides (·.name) fun field => do
-      if field.live then requireVisible site field.name
+      requireRole site field.name field.live
       return FrameActual.place field.name
 
 def expandArguments (site : Token) (args : List Expr) (fields : List β)

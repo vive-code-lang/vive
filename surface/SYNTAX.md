@@ -199,6 +199,22 @@ A consuming parameter can take a literal, an arithmetic result or
 an indexed read directly. Passing `rows[i]` reads a copy and transfers
 it. Use `move row` to transfer an existing local.
 
+### Return one value
+
+Use `=>` for one result of the module’s default place type. Use `-> :Type` to specify its type. A frame caller supplies the result position after the inputs.
+
+```vive
+places: word
+private fn half x => x >> 1
+
+private fn first samples:view<u32> -> :u32
+  return samples[0]
+
+fn half_first samples:view<u32> =>
+  if try first(.., value) return half(value)?
+  return 0
+```
+
 ### Bind and return several results
 
 Use `:=` to introduce several locals with different types in one scope.

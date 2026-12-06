@@ -6,7 +6,7 @@ private record ByteVector data:buffer<u8> capacity:word
 
 places: word
 
-private fn rounded_capacity val requested -> bytes
+private fn rounded_capacity val requested =>
   if requested > i64.max fail
   return (requested + 7) & 0xfffffffffffffff8
 
@@ -54,7 +54,7 @@ fn slice(..ByteRead, val first count) -> part:slice<u8>@vec
 
 namespace
 
-private fn octet_at edit part val index -> value = part.u8[index]
+private fn octet_at edit part val index => part.u8[index]
 
 namespace byte_vector
 

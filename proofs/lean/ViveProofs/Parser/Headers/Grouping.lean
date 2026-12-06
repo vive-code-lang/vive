@@ -16,7 +16,7 @@ def Boundary (st : Context) (prior t next : Token) :=
 theorem separator_iff : separator st prior t next ↔ Boundary st prior t next := by
   simp [separator,Boundary,Vive.Surface.Frame.Logical.Direct.mode,Grammar.Lexical.name_iff,and_assoc,or_assoc]
 
-def End (st : Context) (t : Token) := st.nesting = 0 ∧ (t.text = "=" ∨ (st.inputs ∧ t.text ∈ ["->","!"]))
+def End (st : Context) (t : Token) := st.nesting = 0 ∧ ((t.text = "=" ∨ t.text = "=>") ∨ (st.inputs ∧ t.text ∈ ["->","!"]))
 
 theorem completes_iff : completes st t.text ↔ End st t := by simp [completes,End,and_assoc]
 

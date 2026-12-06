@@ -142,6 +142,8 @@ Physical declarations use Core's existing carrier types, ownership and requireme
 
 A physical module can define an indented logical procedure using `fn`. A parameter group gives several places one type and mode. An ordinary input retains its place on both exits. `edit` allows an in-place update, `val` requests value transport and `take` consumes the place on success. The ordered list after `->` names the values returned on success. An output declared there is vacant on entry. A previously declared `take` parameter may also be returned.
 
+A logical procedure can publish one value without giving its destination a name. `fn identity n => n` uses the module’s `places:` default as the result type. An indented body can follow `=>` on the next line. The typed form `fn identity n:word -> :word` also accepts an indented body or an expression introduced by `=`. An explicit refusal clause can follow the result type. An expression call receives the value normally. A frame call supplies its destination by position, as in `if try identity(.., answer)`. The destination is vacant on entry and becomes live on success.
+
 A `?place:Type` parameter reserves a vacant position anywhere in the caller’s frame. Its inclusion in each exit determines whether that exit publishes a value. A reserved place omitted from both exits provides scratch storage. The list after `!` names outputs or consumed inputs that must be live on refusal. A typed place after `!` introduces a fresh failure-only output. For example, B-tree entry returns an occupied handle and its value on success, and a vacant handle on refusal.
 
 A lexical `signature name(...)` shares an interface among `fn name: signature` declarations in the same physical module. Ordinary Core callers and package exports use the resulting physical signature directly.
@@ -1633,8 +1635,10 @@ frame-statement = logical-statement | frame-local | frame-exit | frame-condition
 frame-guard = "guard", logical-values, [ "else", CORE-NAME | "->", CORE-NAME, ",", CORE-NAME ], ";" ;
 logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ], [ progress ],
                     [ "[", ( "checked" | "wrapping" ), "]" ],
-                    ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
-                    ( "=", logical-value, NEWLINE | NEWLINE, INDENT, [ code-default ], logical-statements, DEDENT ) ;
+                    ( ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
+                      ( "=", logical-value, NEWLINE | logical-body )
+                    | [ procedure-inputs ], "=>", ( logical-value, NEWLINE | logical-body ) ) ;
+logical-body = NEWLINE, INDENT, [ code-default ], logical-statements, DEDENT ;
 code-default = "codes", ":", code-import, { [ "," ], code-import }, NEWLINE ;
 code-import = code-name, [ ":", ":", "*" ] ;
 (* A typed header precedes the Core target sections and their closing end. *)
@@ -1648,9 +1652,10 @@ provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
 logical-signature = ( "(", [ logical-input, { ",", logical-input } ], ")"
                     | logical-input, { [ "," ], logical-input } ), [ logical-exits ]
                     | logical-exits ;
-grouped-signature = ( "(", named-input, { ",", named-input }, ")"
-                    | named-input, { [ "," ], named-input } ), [ logical-exits ] ;
-logical-exits = "->", logical-output, { [ "," ], logical-output }, [ logical-refusal ]
+procedure-inputs = "(", [ named-input, { ",", named-input } ], ")"
+                 | named-input, { [ "," ], named-input } ;
+grouped-signature = procedure-inputs, [ logical-exits ] ;
+logical-exits = "->", ( ":", frame-word | logical-output, { [ "," ], logical-output } ), [ logical-refusal ]
               | logical-refusal ;
 logical-output = [ "?" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ] ;
 logical-refusal = "!", logical-error, { [ "," ], logical-error } ;

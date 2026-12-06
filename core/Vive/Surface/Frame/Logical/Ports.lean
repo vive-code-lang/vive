@@ -15,8 +15,16 @@ def resultTypes (defaults : PlaceTypes) (declared : List Parameter) : PlaceTypes
   {defaults with named := declared.foldl (fun env p => env.insert p.name p.ty) defaults.named}
 
 def results (types : PlaceTypes) : Parse (List Parameter) := do
-  if ← Surface.accept "->" then return ← parameters ["!","=","<eof>"] .results types
-  return []
+  let t ← Surface.peek
+  if t.text == "=>" then
+    let some ty := types.defaultType | Surface.syntaxError t "an anonymous result needs a default place type"
+    return [{name := anonymousResult, ty}]
+  unless ← Surface.accept "->" do return []
+  let stop := ["!","=","<eof>"]
+  if ← Surface.accept ":" then
+    let ty ← typeWord ("," :: stop)
+    return [{name := anonymousResult, ty}]
+  parameters stop .results types
 
 def failurePlace : Parse FailurePlace := do
   let name ← symbol

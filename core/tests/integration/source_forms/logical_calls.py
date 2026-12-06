@@ -120,6 +120,31 @@ fn caller(index) -> first second used
         assert bad.returncode == 1 and diagnostic in bad.stderr
 
 
+def check_anonymous_results(work):
+    source = """places: u32
+private fn keep result => result
+private fn echo result =>
+  return keep(..)?
+private fn classify result -> :word ! code:word
+  if !result fail 27
+  return word(result)
+fn caller n -> a b c:word
+  result := echo(n)?
+  if try classify(.., answer, reason)
+    return word(result), answer, 1
+  return word(result), reason, 0
+"""
+    fn = export(work, source, [c.c_uint32])
+    check_framed(work)
+    assert observe(fn, 0) == (0, 27, 0)
+    assert observe(fn, 0xffffffff) == (0xffffffff, 0xffffffff, 1)
+    bad = work / "bad.vive"
+    for operands in (".., reason", ".., answer: answer, reason"):
+        bad.write_text(source.replace(".., answer, reason", operands))
+        check = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True)
+        assert check.returncode == 1 and b"anonymous result positionally" in check.stderr, check.stderr
+
+
 def check_result_lifetimes(work):
     fn = export(work, """places: word
 record Item value:word
@@ -1693,7 +1718,7 @@ def main():
     for check in (
         check_inline_statement, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_tuple_binding, check_trailing_dimensions, check_opened_members,
-        check_result_lifetimes, check_tested_operands, check_refusal_branch, check_variant_retry, check_constructor_ranges,
+        check_anonymous_results, check_result_lifetimes, check_tested_operands, check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update, check_indexed_methods,
         check_initializer_scope, check_scalar_order, check_prefix_count,

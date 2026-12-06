@@ -3,6 +3,10 @@ import Vive.Identifier
 
 namespace Vive.Surface.Frame
 
+/-- A return without a label occupies a new typed slot. As with family
+    bindings, an authored symbol cannot include an unescaped backtick. -/
+def anonymousResult := "#`result"
+
 def privateStem := "vvlocal_"
 private def privatePrefix := "#`local_"
 

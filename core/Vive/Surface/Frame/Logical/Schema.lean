@@ -66,6 +66,18 @@ def words (s : Schema) :=
     if retained.length == s.inputs.length then "=" :: xs else clause (retained ++ xs)
   ["in"] ++ clause args ++ ["ok"] ++ exit (s.outputs.map Parameter.name) ++ ["err"] ++ exit s.failure
 
+/-- Read the written frame first. Its anonymous result then occupies one
+    vacant slot after the declared parameters, live only on success. -/
+def frame (s : Schema) (words : List String) : Except String Source.Signature := do
+  if let p :: rest := s.added then
+    if p.name == anonymousResult then
+      let named := {s with added := rest, outputs := []}
+      let sig ← Source.Signature.parse named.words
+      let slot := Source.Field.slot {name := p.name, type := some p.ty, live := false}
+      return {sig with entry := sig.entry.insertIdx s.declared.length slot,
+                       ok := {sig.ok with fields := sig.ok.fields ++ [p.name]}}
+  Source.Signature.parse words
+
 def enrich (s : Schema) (frame : Source.Signature) : Source.Signature :=
   let ordinary := (s.inputs.filter (·.mode.isEmpty)).map Parameter.name
   let requiredReadOnly := frame.formals.zipIdx.filterMap fun (f,i) =>

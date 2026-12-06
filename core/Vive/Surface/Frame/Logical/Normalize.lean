@@ -87,7 +87,7 @@ def consume (g : Group) (prior t : Token) : Group :=
     {g with nesting,names := g.names || starts}
 
 def completes (g : Group) (word : String) :=
-  g.nesting == 0 && (word == "=" || (g.inputs && ["->","!"].contains word))
+  g.nesting == 0 && (word == "=" || word == "=>" || (g.inputs && ["->","!"].contains word))
 
 def scan (ts : Array Token) (i : Nat) (g : Group) (acc : Array Token) : Array Token × Nat :=
   if h : i+1 < ts.size then

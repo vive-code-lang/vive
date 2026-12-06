@@ -161,7 +161,7 @@ theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β �
   omega
 
 def framePlace (s : State) (f : Vive.Source.Formal) : Option FrameActual :=
-  if f.live && !s.cursor.hasPlace f.name then none else some (.place f.name)
+  if f.name == Vive.Surface.Frame.anonymousResult || (f.live && !s.cursor.hasPlace f.name) then none else some (.place f.name)
 
 /-- Frame overrides keep their mode and selectors. A forwarded live place
     must be visible. A fresh destination can take its name from the frame. -/
@@ -178,15 +178,17 @@ theorem frame_ordered (site : Token) (args : List FrameActual) (c : Callable)
   split at fill <;> try exact (refused fill).elim
   obtain ⟨rfl,order⟩ := aligned (pick := framePlace) fill (by
     intro f u x v h
-    split at h
-    · obtain ⟨_,_,allowed,h⟩ := (reads_bind ..).mp h
-      obtain ⟨_,_,get_,valid⟩ := (reads_bind ..).mp allowed
+    obtain ⟨_,_,allowed,h⟩ := (reads_bind ..).mp h
+    unfold Vive.Surface.Frame.requireRole at allowed
+    split at allowed <;> try exact (refused allowed).elim
+    split at allowed
+    · obtain ⟨_,_,get_,valid⟩ := (reads_bind ..).mp allowed
       obtain ⟨rfl,rfl⟩ := reads_get.mp get_
       split at valid <;> try exact (refused valid).elim
       cases valid
       cases h
       simp [framePlace, *]
-    · cases h; simp [framePlace, *])
+    · cases allowed; cases h; simp [framePlace, *])
   refine ⟨rfl,?_,ys,eq,order⟩
   rw [eq,List.length_append,List.length_append,order.width]
   simp only [List.length_take,List.length_drop]

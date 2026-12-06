@@ -6,28 +6,51 @@ import ViveProofs.Parser.Headers.Groups
     Failure places record the optional annotation before resolution. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor)
-open Vive.Surface.Frame (PlaceTypes)
+open Vive.Surface.Frame (PlaceTypes anonymousResult)
 open Vive.Surface.Frame.Logical (Parameter FailurePlace Ports resultTypes results failures failurePlace readPorts)
 open Declarations (Series manyWhile_iff)
 
 def Results (types : PlaceTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
-  if (token s).text = "->" then Groups ["!","=","<eof>"] .results types (advance s) ps t else ps = [] ∧ s = t
+  if (token s).text = "=>" then
+    ∃ ty, types.defaultType = some ty ∧ [{name := anonymousResult, ty}] = ps ∧ s = t
+  else if (token s).text = "->" then
+    if (token (advance s)).text = ":" then
+      ∃ ty, TypeWord [",","!","=","<eof>"] (advance (advance s)) ty t ∧
+        [{name := anonymousResult, ty}] = ps
+    else Groups ["!","=","<eof>"] .results types (advance s) ps t
+  else [] = ps ∧ s = t
 
 theorem results_iff : Reads (results types) s ps t ↔ Results types s ps t := by
   unfold Results
-  split <;> simp_all [results,accept_bind,parameters_iff]
+  by_cases value : (token s).text = "=>"
+  · cases ht : types.defaultType <;> simp [results,value,ht,and_assoc,exists_and_left]
+  by_cases arrow : (token s).text = "->"
+  · by_cases colon : (token (advance s)).text = ":" <;>
+      simp [results,value,arrow,colon,accept_bind,typeWord_iff,parameters_iff,and_assoc,exists_and_left]
+  · simp [results,value,arrow,accept_bind,and_assoc,exists_and_left]
 
 theorem Results.span (h : Results ty s ps t) : Span s t := by
   unfold Results at h
   split at h
-  · exact Span.advance.trans h.span
+  · obtain ⟨_,_,_,rfl⟩ := h; exact .refl
+  split at h
+  · split at h
+    · obtain ⟨_,ty,_⟩ := h; exact Span.advance.trans (Span.advance.trans ty.span)
+    · exact Span.advance.trans h.span
   · rw [←h.2]; exact .refl
 
-theorem Results.valid (h : Results ty s ps t) : ∀ x ∈ ps, Grammar.Lexical.Name x.name true ∧ x.mode = "" := by
+theorem Results.valid (h : Results ty s ps t) :
+    ∀ x ∈ ps, (Grammar.Lexical.Name x.name true ∨ x.name = anonymousResult) ∧ x.mode = "" := by
   unfold Results at h
   split at h
-  · exact h.valid
-  · simp [h.1]
+  · obtain ⟨_,_,rfl,_⟩ := h; simp
+  split at h
+  · split at h
+    · obtain ⟨_,_,rfl⟩ := h; simp
+    · intro x hx
+      obtain ⟨valid,mode⟩ := h.valid x hx
+      exact ⟨.inl valid,mode⟩
+  · rw [←h.1]; simp
 
 def ErrorPlace (s : Cursor) (p : FailurePlace) (t : Cursor) :=
   ∃ u, Symbol s p.1 u ∧ ∃ v, Annotation ["=","<eof>"] u p.2 v ∧
@@ -104,7 +127,7 @@ theorem Declared.span (h : Declared defaults s p t) : Span s t := by
 
 theorem Declared.valid (h : Declared defaults s p t) :
     (∀ x ∈ p.declared, Grammar.Lexical.Name x.name true ∧ permitted .inputs x.mode) ∧
-    (∀ x ∈ p.outputs, Grammar.Lexical.Name x.name true ∧ x.mode = "") ∧
+    (∀ x ∈ p.outputs, (Grammar.Lexical.Name x.name true ∨ x.name = anonymousResult) ∧ x.mode = "") ∧
     (∀ x ∈ p.failure, Grammar.Lexical.Name x.1 true) := by
   obtain ⟨_,args,_,_,success,failure⟩ := h
   exact ⟨args.valid,success.valid,failure.valid⟩

@@ -11,8 +11,8 @@ import ViveProofs.Parser.Frames.Procedure
     permissions and retains the exact expression after the equals sign. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor)
-open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Header Ports sourceDeclaration stateClause stateHeader expressionTail portHeader)
+open Vive.Surface.Frame (PlaceTypes anonymousResult)
+open Vive.Surface.Frame.Logical (Header Ports Schema sourceDeclaration stateClause stateHeader expressionTail portHeader)
 open Vive.Source (Signature)
 open CoreSyntax.Header (signature_iff)
 open Frames (lift_iff)
@@ -55,18 +55,24 @@ theorem Branded.span (h : Branded file site vis name cold s obj t) : Span s t :=
 
 inductive Tail (s : Cursor) : Array Token → Cursor → Prop
   | end_ (kw : (token s).text = "<eof>") : Tail s #[] (advance s)
-  | expression (op : (token s).text = "=") : Tail s (s.tokens.extract (s.pos+1) (s.tokens.size-1)) (advance s)
+  | expression (op : (token s).text = "=" ∨ (token s).text = "=>") : Tail s (s.tokens.extract (s.pos+1) (s.tokens.size-1)) (advance s)
 
 theorem tail_iff : Reads expressionTail s expr t ↔ Tail s expr t := by
-  simp [expressionTail,accept_bind,and_assoc,exists_and_left]
-  constructor
-  · rintro (⟨_,eof,rfl,rfl⟩ | ⟨eq,rfl,rfl⟩)
-    · exact .end_ eof
-    · exact .expression eq
-  · intro h
-    cases h with
-    | end_ eof => exact .inl ⟨by simp [eof],eof,rfl,rfl⟩
-    | expression eq => exact .inr ⟨eq,rfl,rfl⟩
+  by_cases op : (token s).text = "=" ∨ (token s).text = "=>"
+  · simp [expressionTail,op,and_assoc,exists_and_left]
+    constructor
+    · rintro ⟨rfl,rfl⟩; exact .expression op
+    · intro h
+      cases h with
+      | end_ eof => simp [eof] at op
+      | expression _ => exact ⟨rfl,rfl⟩
+  · simp [expressionTail,op,and_assoc,exists_and_left]
+    constructor
+    · rintro ⟨eof,rfl,rfl⟩; exact .end_ eof
+    · intro h
+      cases h with
+      | end_ eof => exact ⟨eof,rfl,rfl⟩
+      | expression h => contradiction
 
 theorem Tail.span (h : Tail s expr t) : Span s t := by cases h <;> exact .advance
 
@@ -77,15 +83,37 @@ def assembly (file : Option String) (site : Token) (vis : List String) (name : S
    inputs := ps.declared.filter (·.mode != "out"), outputs := ps.outputs,
    failure := ps.failure.map Prod.fst, expression := expr}
 
+/-- An anonymous result extends only the success exit. All authored
+    parameter and refusal places have the ordinary physical grammar. -/
+def PortFrame (s : Schema) (frame : Signature) :=
+  match s.added with
+  | [] => CoreSyntax.Header.Frame s.words frame
+  | p :: rest =>
+    if p.name = anonymousResult then
+      ∃ sig, CoreSyntax.Header.Frame ({s with added := rest, outputs := []} : Schema).words sig ∧
+        {sig with
+          entry := sig.entry.insertIdx s.declared.length (.slot {name := p.name, type := some p.ty, live := false}),
+          ok := {sig.ok with fields := sig.ok.fields ++ [p.name]}} = frame
+    else CoreSyntax.Header.Frame s.words frame
+
+theorem portFrame_iff : Schema.frame s s.words = .ok f ↔ PortFrame s f := by
+  cases h : s.added with
+  | nil => simp [Schema.frame,PortFrame,h,signature_iff]
+  | cons p rest =>
+    by_cases a : p.name = anonymousResult
+    · simp only [Schema.frame,PortFrame,h,a,beq_iff_eq,↓reduceIte,
+        CoreSyntax.Header.bind_iff,signature_iff,pure,Except.pure,Except.ok.injEq]
+    · simp [Schema.frame,PortFrame,h,a,signature_iff]
+
 inductive Individual (file : Option String) (site : Token) (vis : List String) (name : String) (cold : Bool)
     (defaults : PlaceTypes) (s : Cursor) : Header → Cursor → Prop
   | declared (input : Declared defaults s ps u) (valid : Legal (ps.schema defaults))
-      (sig : CoreSyntax.Header.Frame (ps.schema defaults).words frame) (tail : Tail u expr t) :
+      (sig : PortFrame (ps.schema defaults) frame) (tail : Tail u expr t) :
       Individual file site vis name cold defaults s (assembly file site vis name cold defaults ps frame expr) t
 
 theorem individual_iff : Reads (portHeader file site vis name cold defaults) s h t ↔
     Individual file site vis name cold defaults s h t := by
-  simp only [portHeader,reads_bind,declared_iff,validate_iff,reads_pure,lift_iff,signature_iff,tail_iff,
+  simp only [portHeader,reads_bind,declared_iff,validate_iff,reads_pure,lift_iff,portFrame_iff,tail_iff,
     and_assoc,exists_and_left,exists_eq_left']
   constructor
   · rintro ⟨_,_,ps,legal,_,_,sig,_,_,expr,rfl,rfl⟩
@@ -98,7 +126,7 @@ theorem Individual.span (h : Individual file site vis name cold defaults s x t) 
 
 theorem Individual.call (h : Individual file site vis name cold defaults s x t) :
     ∃ ps u f, Declared defaults s ps u ∧ Legal (ps.schema defaults) ∧
-      CoreSyntax.Header.Frame (ps.schema defaults).words f ∧ Tail u x.expression t ∧
+      PortFrame (ps.schema defaults) f ∧ Tail u x.expression t ∧
       ∃ q, x.declaration.procedure = some q ∧ q.name = name ∧ q.cold = cold ∧
         q.frame.logical = some (contract ps) ∧ (∀ i, i ∈ q.frame.requiredReadOnly ↔ ReadOnly ps f i) := by
   obtain ⟨input,legal,sig,tail⟩ := h

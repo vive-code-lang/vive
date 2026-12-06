@@ -41,7 +41,8 @@ def stateHeader (file : Option String) (site : Token) (vis : List String) (n : S
           inputs := [], outputs := [], failure := [], expression := #[]}
 
 def expressionTail : Parse (Array Token) := do
-  if ← Surface.accept "=" then
+  if ["=", "=>"].contains (← Surface.peek).text then
+    discard Surface.take
     let c ← get
     return c.tokens.extract c.pos (c.tokens.size-1)
   Surface.expect "<eof>"
@@ -53,7 +54,7 @@ def portHeader (file : Option String) (site : Token) (vis : List String) (n : St
   let schema := ports.schema defaults
   schema.validate site
   let words := schema.words
-  let frame := schema.enrich (← liftM <| Source.Signature.parse words)
+  let frame := schema.enrich (← liftM <| schema.frame words)
   return {declaration := sourceDeclaration file site vis n cold words frame,
           inputs := schema.inputs, outputs := schema.outputs, failure := schema.failure, expression := ← expressionTail}
 
