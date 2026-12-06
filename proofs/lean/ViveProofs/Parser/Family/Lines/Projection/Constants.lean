@@ -128,11 +128,12 @@ private theorem cells (h : Raw rows) : Raw (completeCells rows) := by
     · exact h _ mem
   next => exact h _ mem
 
-theorem fill (h : Raw rows) : Raw (complete rows) := by
-  refine cells ?_
+theorem expandedMembers (h : Raw rows) : Raw (Vive.Surface.Frame.CodeColumns.expandMembers rows) := by
   intro child member
   obtain ⟨parent,fromRow,proof⟩ := ViveProofs.CodeColumns.Members.expanded member
   exact fun w found => h parent fromRow w (proof.tokens w found)
+
+theorem fill (h : Raw rows) : Raw (complete rows) := cells (expandedMembers h)
 
 open Vive.Surface.Frame (ColumnTypes)
 

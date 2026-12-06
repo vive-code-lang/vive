@@ -97,7 +97,7 @@ theorem codeHeaders_books : Books (codeHeaders file rows needed) := by
   split <;> try exact inv
   split <;> try exact inv
   rename_i read _ _ _ dec
-  exact declared inv (annotated (codeBody_rows (by simp [Raw]) read)) dec
+  exact declared inv (expandedMembers (annotated (codeBody_rows (by simp [Raw]) read))) dec
 
 private theorem module_books {m : Vive.Source.Module}
     (raw : ∀ d ∈ m.declarations, d.header.words.head? = some "codes" → Raw d.body)
