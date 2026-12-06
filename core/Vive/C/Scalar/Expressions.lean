@@ -84,6 +84,13 @@ private def unary? : String → Option Unary
 
 def readCall (expr : Tokens → Option (Expr × Tokens)) (scope : Scope) (id : String) (ts : Tokens) :
     Option (Expr × Tokens) := do
+  if id == "vv_select" || id == "vv_select32" then
+    let (test,.symbol "," :: ts) ← expr ts | none
+    let (yes,.symbol "," :: ts) ← expr ts | none
+    let (no,.symbol ")" :: rest) ← expr ts | none
+    -- Both arguments are evaluated, even when the result uses only one.
+    let choice := Expr.wordSelect test yes no
+    return (if id == "vv_select32" then .cast .u32 choice else choice,rest)
   if let some fn := Counter.builtin? id then
     guard scope.intrinsics
     let (arg,.symbol ")" :: rest) ← expr ts | none
@@ -114,11 +121,6 @@ mutual
     | 0,_,_ => none
     | _+1,_,.name "sizeof" :: .symbol "(" :: .name "unsigned" :: .name "long" :: .name "long" :: .symbol ")" :: rest =>
       some (.literal .u64 8,rest)
-    | k+1,scope,.name "vv_select" :: .symbol "(" :: ts => do
-      let (test,.symbol "," :: ts) ← read k scope 1 ts | none
-      let (yes,.symbol "," :: ts) ← read k scope 1 ts | none
-      let (no,.symbol ")" :: rest) ← read k scope 1 ts | none
-      return (.wordSelect test yes no,rest)
     | k+1,scope,.name id :: .symbol "(" :: ts =>
       readCall (read k scope 1) scope id ts
     | k+1,scope,.name id :: .symbol "[" :: ts => do

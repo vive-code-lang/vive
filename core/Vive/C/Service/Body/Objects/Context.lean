@@ -13,6 +13,7 @@ private def scalar (name : String) (xs : List Value) : Option Value := do
   let numbers ← xs.mapM Value.asNumber
   match name,numbers with
   | "vv_select",[test,y,n] => return .number (Scalar.selectWord test y n)
+  | "vv_select32",[test,y,n] => return .number (Scalar.converted .u32 (Scalar.selectWord test y n).val)
   | "vv_word_min",[x,y] => return .number (Scalar.extremeWord false x y)
   | "vv_word_max",[x,y] => return .number (Scalar.extremeWord true x y)
   | "vv_word_index",[x] => return .word (Core.intWord x.val)

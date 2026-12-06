@@ -6,7 +6,7 @@ import ViveProofs.Renderer.Product.Header
 /-!
 # Linking a worker to its parsed word helper definitions
 
-Inspection selects and parses the three active selection functions in
+Inspection selects and parses the four active selection functions in
 the supplied runtime header. Linking their executable bodies computes
 exactly the specified helper calls for all arguments and every compiler
 constant-detection hint. Substitution applies to any modeled worker.
@@ -36,11 +36,31 @@ theorem link_eq (ok : Accepted lib) (hints : Hints) : lib.link hints = Helpers.s
       Helpers.specified.extreme := by
     funext hi a b
     cases hi with
-    | true => exact extreme_expected ok.2.2 calls a b
-    | false => exact extreme_expected ok.2.1 calls a b
+    | true => exact extreme_expected ok.2.2.2 calls a b
+    | false => exact extreme_expected ok.2.2.1 calls a b
   change Helpers.mk select _ _ (fun _ => false) = Helpers.specified
   rw [extremeEq,chooseEq]
   rfl
+
+theorem read_select32 (test : readArg args = some (c,Token.symbol "," :: ys))
+    (yes : readArg ys = some (y,Token.symbol "," :: ns))
+    (no : readArg ns = some (n,Token.symbol ")" :: rest)) :
+    Vive.C.Scalar.Parser.readCall readArg scope "vv_select32" args =
+      some (.cast .u32 (.wordSelect c y n),rest) := by
+  simp [Vive.C.Scalar.Parser.readCall,test,yes,no]
+
+/-- The reader models the narrow helper by selecting a word, then
+    narrowing it. Like the actual call this evaluates both alternatives
+    and returns a uint32_t. -/
+theorem select32_eval (ok : Checked p header) (hints : Hints) (get : Lookup) (c y n : Expr) :
+    let h := ok.library.link hints
+    (Expr.cast .u32 (.wordSelect c y n)).eval get h =
+      (do ok.library.choose32.apply h [← c.eval get h, ← y.eval get h, ← n.eval get h]) := by
+  dsimp only
+  rw [link_eq ok.accepted]
+  cases hc : c.eval get <;> cases hy : y.eval get <;> cases hn : n.eval get <;>
+    simp only [Expr.eval,hc,hy,hn,Option.bind_eq_bind,Option.some_bind,Option.none_bind]
+  rcases ok.accepted.2.1 with h | h <;> rw [h,choose32_ok] <;> rfl
 
 /-- Execute a C worker with the helper bodies selected from the header. -/
 def linked (p : Profile) (header : String) (hints : Hints) (worker : String)

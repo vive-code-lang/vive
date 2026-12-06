@@ -90,26 +90,26 @@ def iterate (helpers : Helpers) (test : Expr) (steps : List (String × Expr)) : 
     if flag.val = 0 then return values
     iterate helpers test steps k (← mutate helpers values steps)
 
-def Body.eval (helpers : Helpers) (values : Bindings) (b : Body) (fuel := 0) : Option Number :=
+def Body.eval (helpers : Helpers) (values : Bindings) (b : Body) (fuel := 0) (result := CType.u64) : Option Number :=
   match b with
-  | .done x => do return converted .u64 (← x.eval (environment values) helpers).val
+  | .done x => do return converted result (← x.eval (environment values) helpers).val
   | .bind id ty x more => do
     let rhs ← x.eval (environment values) helpers
-    more.eval helpers ((id,converted ty rhs.val) :: values) fuel
+    more.eval helpers ((id,converted ty rhs.val) :: values) fuel result
   | .branch test taken next => do
     let flag ← test.eval (environment values) helpers
-    if flag.val = 0 then next.eval helpers values fuel else taken.eval helpers values fuel
-  | .loop test steps next => do next.eval helpers (← iterate helpers test steps fuel values) fuel
+    if flag.val = 0 then next.eval helpers values fuel result else taken.eval helpers values fuel result
+  | .loop test steps next => do next.eval helpers (← iterate helpers test steps fuel values) fuel result
 
-structure Function where
+structure Function (result : CType := .u64) where
   params : List (String × Formal)
   body : Body
   deriving Repr, DecidableEq
 
-def Function.apply (f : Function) (helpers : Helpers) (args : List Number) (fuel := 0) : Option Number := do
+def Function.apply (f : Function result) (helpers : Helpers) (args : List Number) (fuel := 0) : Option Number := do
   guard (f.params.length == args.length)
   let values := List.zipWith (fun (name,ty) x => (name,ty.assign x)) f.params args
-  f.body.eval helpers values fuel
+  f.body.eval helpers values fuel result
 
 namespace Parser
 
@@ -182,9 +182,9 @@ private def body : Nat → Tokens → Option (Body × Tokens)
     return (.bind name t rhs more,rest)
   | _,_ => none
 
-def parse (text name : String) : Option Function := do
-  let .name "static" :: .name "inline" :: .name "uint64_t" :: .name fn :: .symbol "(" :: ts ← Lexer.tokenize text | none
-  guard (fn == name)
+def parse (text name : String) (result := CType.u64) : Option (Function result) := do
+  let .name "static" :: .name "inline" :: .name ty :: .name fn :: .symbol "(" :: ts ← Lexer.tokenize text | none
+  guard (fn == name && CType.parse? ty == some result)
   let (ps,.symbol "{" :: ts) ← params ts | none
   let (b,[.symbol "}"]) ← body ts.length ts | none
   return ⟨ps,b⟩
@@ -198,11 +198,14 @@ def read (p : Profile) (header name : String) : Option Function := readIf (condi
 
 structure Library where
   choose : Function
+  choose32 : Function .u32
   min : Function
   max : Function
 
 def readLibrary (p : Profile) (header : String) : Option Library := do
-  return ⟨← read p header "vv_select", ← read p header "vv_word_min", ← read p header "vv_word_max"⟩
+  let narrow ← source (condition p) header "vv_select32" "uint32_t"
+  return ⟨← read p header "vv_select", ← Parser.parse narrow "vv_select32" .u32,
+    ← read p header "vv_word_min", ← read p header "vv_word_max"⟩
 
 abbrev Hints := Expr → Bool
 

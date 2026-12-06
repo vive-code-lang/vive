@@ -93,6 +93,10 @@ private def selectionCase : IO Unit := do
         | throw (IO.userError "expected linked bounds to return")
       unless (store 2).bind Cell.contents == some left && (store 3).bind Cell.contents == some right do
         throw (IO.userError "incorrect extrema in the linked worker")
+  let swapped := header.replace "uint32_t yes, uint32_t no" "uint32_t no, uint32_t yes"
+  if (Header.Selection.inspect {} swapped).isSome then throw (IO.userError "validated swapped narrow alternatives")
+  let some eager := Parser.parseExpr "vv_select32(1, 0, missing)" | throw (IO.userError "missing narrow choice")
+  if (eager.eval (fun _ => none)).isSome then throw (IO.userError "skipped an uninitialized alternative")
   let wrong := header.replace "return __builtin_elementwise_min" "return __builtin_elementwise_max"
   if (Header.Selection.inspect ⟨true,true,true⟩ wrong).isSome then throw (IO.userError "validated incorrect lane minimum")
   let (_,record,text) ← readImage "bench/slice-chunk-by/trace.vive" "record"

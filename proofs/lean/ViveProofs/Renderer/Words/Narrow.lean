@@ -70,10 +70,10 @@ theorem literal (read : Amount get x a) (fit : Fits a) (b : UInt64) :
     rw [WordNarrow.shift_zero fit (by omega)]
     exact ⟨.u64, eval_literal (word_range 0)⟩
 
-private theorem choose (extreme : Bool) (cmp : Cmp) (lhs : Amount get x a) (rhs : Amount get y b)
+private theorem choose (extreme bounded : Bool) (cmp : Cmp) (lhs : Amount get x a) (rhs : Amount get y b)
     (first : Amount get yes c) (last : Amount get no d) (ha : Fits a) (hb : Fits b)
-    (arms : extreme → Fits c ∧ Fits d) :
-    Amount get (choice32 extreme cmp x y yes no) (if cmp.eval a b then c else d) := by
+    (arms : bounded → Fits c ∧ Fits d) :
+    Amount get (choice32 extreme bounded cmp x y yes no) (if cmp.eval a b then c else d) := by
   have test : Test get (compare cmp (small x) (small y)) (cmp.eval a b) := by
     unfold Test ScalarC.Workers.compare
     rw [eval_binary _ (cast32 lhs ha) (cast32 rhs hb)]
@@ -82,11 +82,14 @@ private theorem choose (extreme : Bool) (cmp : Cmp) (lhs : Amount get x a) (rhs 
     apply congrArg truth
     apply Bool.eq_iff_iff.mpr
     simp only [beq_iff_eq,Int.ofNat_inj,UInt64.toNat_inj]
-  cases extreme
-  · obtain ⟨_,l⟩ := first
-    obtain ⟨_,r⟩ := last
-    exact ⟨.u64, choose_eval test l r⟩
+  have choice : Amount get (.wordSelect (compare cmp (small x) (small y)) yes no)
+      (if cmp.eval a b then c else d) :=
+    ⟨.u64, choose_eval test first.choose_spec last.choose_spec⟩
+  cases bounded
+  · exact choice
   obtain ⟨hc,hd⟩ := arms rfl
+  cases extreme
+  · exact ⟨.u32, cast32 choice (by split <;> assumption)⟩
   refine ⟨.u32,?_⟩
   have l := cast32 first hc
   have r := cast32 last hd
@@ -171,15 +174,13 @@ theorem narrow_eval_with (upper : BoundedBy cap slots) (args : Operands homes ge
     obtain ⟨_,ht,c⟩ := Option.bind_eq_some.mp c
     obtain ⟨_,hn,eq⟩ := Option.bind_eq_some.mp c
     cases eq
-    obtain ⟨pair,arms⟩ := Bool.and_eq_true_iff.mp h
-    obtain ⟨left,right⟩ := Bool.and_eq_true_iff.mp pair
-    refine choose _ op ?_ ?_ ?_ ?_ (below upper left a) (below upper right b) ?_
+    obtain ⟨left,right⟩ := Bool.and_eq_true_iff.mp h
+    refine choose _ _ op ?_ ?_ ?_ ?_ (below upper left a) (below upper right b) ?_
     · exact args _ (by simp [Formula.args]) hx a
     · exact args _ (by simp [Formula.args]) hy b
     · exact args _ (by simp [Formula.args]) ht u
     · exact args _ (by simp [Formula.args]) hn v
-    · intro extreme
-      simp only [extreme,Bool.not_true,Bool.false_or] at arms
+    · intro arms
       obtain ⟨hp,hq⟩ := Bool.and_eq_true_iff.mp arms
       exact ⟨below upper hp u, below upper hq v⟩
 

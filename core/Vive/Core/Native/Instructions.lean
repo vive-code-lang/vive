@@ -434,17 +434,21 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
           " ^ ((UINT64_C(0) - (uint64_t)(" ++ test ++ ")) & " ++ a (.lit mask) ++ "); " ++ go choice.onTrue.finish
     return cond test yes no
   | .select f dst x y t v =>
-    -- A narrow comparison can choose between full words. Keep the
-    -- choice hint except for extrema, which select the operands themselves.
-    let narrow := e.fits32 pc x && e.fits32 pc y
+    let fits := e.fits32 pc
+    let narrow := fits x && fits y
     let value := match Instructions.extremumSymbol? f x y t v with
       | some symbol => if narrow then
           s!"{C.compare f (low x) (low y)} ? {low t} : {low v}"
         else symbol ++ "(" ++ a x ++ ", " ++ a y ++ ")"
       | none =>
-        let cmp := if narrow then low else a
-        let read := if narrow then C.word r else a
-        "vv_select(" ++ C.compare f (cmp x) (cmp y) ++ ", " ++ read t ++ ", " ++ read v ++ ")"
+        -- Literal alternatives fix the minimum width of the selection.
+        -- For dynamic results a narrow test can still feed a wide choice.
+        let small := narrow && fits t && fits v
+        let useLow := narrow && (small || !((t,v) matches (.lit _,.lit _)))
+        let cmp := if useLow then low else a
+        let read := if useLow then C.word r else a
+        let choose := if small then "vv_select32" else "vv_select"
+        s!"{choose}({C.compare f (cmp x) (cmp y)}, {read t}, {read v})"
     return success (r dst ++ " = " ++ value ++ ";")
   | .lookup index t =>
     let i := r index

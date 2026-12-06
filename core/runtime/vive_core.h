@@ -400,6 +400,13 @@ static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
     return test ? yes : no;
 #endif
 }
+static inline uint32_t vv_select32(bool test, uint32_t yes, uint32_t no) {
+#ifdef __clang__
+    return __builtin_unpredictable(test) ? yes : no;
+#else
+    return test ? yes : no;
+#endif
+}
 
 /* If one operand fits, clipping its peer to the lane maximum preserves min. */
 static inline uint64_t vv_word_min(uint64_t x, uint64_t y) {

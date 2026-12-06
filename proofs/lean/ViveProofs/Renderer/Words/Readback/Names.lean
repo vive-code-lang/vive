@@ -87,6 +87,7 @@ theorem Prefix.shift (valid : Prefix n) (w : WordWidth) : Name (signedShiftName 
 structure Named (id : String) : Prop where
   noSize : id ≠ "sizeof"
   noSelect : id ≠ "vv_select"
+  noSelect32 : id ≠ "vv_select32"
   noProduct : id ≠ "vv_word_product"
   noBuiltin : Counter.builtin? id = none
   noCount : Counter.parse? id = none
@@ -103,6 +104,7 @@ theorem named (ok : WordHelper.Kind.parse? id_ = some fn) : Named id_ := by
     · rfl
   simp only [SignedShift.width?,reversed] at seen
   constructor
+  · rintro rfl; contradiction
   · rintro rfl; contradiction
   · rintro rfl; contradiction
   · rintro rfl; contradiction

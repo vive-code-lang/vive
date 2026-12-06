@@ -87,9 +87,12 @@ def shift32 (x : Expr) (n : UInt64) : Expr :=
   let k := n.toNat % 64
   if k < 32 then .binary .shr (small x) (.literal .int k) else .literal .u64 0
 
-def choice32 (extreme : Bool) (op : Cmp) (x y yes no : Expr) : Expr :=
+def choice32 (extreme bounded : Bool) (op : Cmp) (x y yes no : Expr) : Expr :=
   let test := compare op (small x) (small y)
-  if extreme then .cond test (small yes) (small no) else .wordSelect test yes no
+  let k := Expr.wordSelect test yes no
+  if bounded then
+    if extreme then .cond test (small yes) (small no) else small k
+  else k
 
 def Formula.narrowWith (f : Formula) (upper : Arg → Option Nat) (homes : Homes) : Option Expr := do
   let fits := fun a => (upper a).any (· < 2^32)
@@ -111,8 +114,8 @@ def Formula.narrowWith (f : Formula) (upper : Arg → Option Nat) (homes : Homes
     | _,_ => none
   | .select cmp x y yes no =>
     let extreme := StoredWord.selectsMin cmp x y yes no || StoredWord.selectsMin cmp x y no yes
-    guard (fits x && fits y && (!extreme || (fits yes && fits no)))
-    return choice32 extreme cmp (← read x) (← read y) (← read yes) (← read no)
+    guard (fits x && fits y)
+    return choice32 extreme (fits yes && fits no) cmp (← read x) (← read y) (← read yes) (← read no)
   | _ => none
 
 abbrev Formula.narrowAt (f : Formula) (plan : StoredWord.Plan q) (pc : Nat) := f.narrowWith (plan.upper? pc)

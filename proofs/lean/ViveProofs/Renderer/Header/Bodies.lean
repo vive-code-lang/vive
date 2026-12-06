@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Header.Expressions
+import ViveProofs.Renderer.Plain.Residues
 
 /-! The fallback and clipped implementations compute the same extrema.
     The lane conditions suffice for every compiler hint. -/
@@ -11,23 +12,33 @@ open Renderer.Workers (word_cast)
 variable {h : Helpers} {env : Bindings} {e : Expr} {a b : UInt64} {ty src : CType}
 variable {id : String} {v : Int} {next yes no : Body} {flag : Bool}
 
-private theorem twice (v : Int) : CType.u64.convert (CType.u64.convert v) = CType.u64.convert v :=
+private theorem twice (ty : CType) (v : Int) : ty.convert (ty.convert v) = ty.convert v :=
   convert_id (convert_range _ v)
 
-private theorem choose_body (annotated active : Bool) (yes no : Int) :
+private theorem choose_body (annotated active : Bool) (yes no : Int) (same : ty.common ty = ty) :
     (choose annotated).body.eval h
-      [("test",truth active),("yes",converted .u64 yes),("no",converted .u64 no)] =
-      some (converted .u64 (if active then yes else no)) := by
+      [("test",truth active),("yes",converted ty yes),("no",converted ty no)] (result := ty) =
+      some (converted ty (if active then yes else no)) := by
   cases annotated <;> cases active <;>
-    change some (converted .u64 (CType.u64.convert (CType.u64.convert _))) = _ <;>
-    simp [converted,twice]
+    change some (converted ty ((ty.common ty).convert (ty.convert _))) = _ <;>
+    simp [same,converted,twice]
 
 theorem choose_ok (annotated : Bool) (c yes no : Number) :
     (choose annotated).apply h [c,yes,no] = some (selectWord c yes no) := by
   change (choose annotated).body.eval h
     [("test",truth (c.val != 0)),("yes",converted .u64 yes.val),("no",converted .u64 no.val)] = _
-  rw [choose_body]
+  rw [choose_body _ _ _ _ (ty := .u64) rfl]
   simp [selectWord]
+
+theorem choose32_ok (annotated : Bool) (c yes no : Number) :
+    (choose32 annotated).apply h [c,yes,no] = some (converted .u32 (selectWord c yes no).val) := by
+  change (choose annotated).body.eval h
+    [("test",truth (c.val != 0)),("yes",converted .u32 yes.val),("no",converted .u32 no.val)]
+    (result := .u32) = _
+  rw [choose_body _ _ _ _ (ty := .u32) rfl]
+  have low (v : Int) : CType.u32.convert (CType.u64.convert v) = CType.u32.convert v :=
+    Plain.via_word _ v
+  simp [selectWord,converted,low]
 
 abbrev Chooses (h : Helpers) := ∀ c yes no, h.select c yes no = some (selectWord c yes no)
 

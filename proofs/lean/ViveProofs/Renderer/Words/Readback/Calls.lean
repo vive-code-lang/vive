@@ -21,23 +21,24 @@ private structure Call (id_ : String) (suffix_ : Tokens) (f : Expr → Expr → 
     term n scope right = some (y,.symbol ")" :: suffix_ ++ tail) →
     head (n+1) scope (.name id_ :: .symbol "(" :: left) = some (f x y,tail)
 
-private theorem ordinary (id_ : String) (h : id_ ≠ "sizeof") (sel : id_ ≠ "vv_select") :
+private theorem ordinary (id_ : String) (h : id_ ≠ "sizeof") :
     head (n+1) scope (.name id_ :: .symbol "(" :: tail) = readCall (term n scope) scope id_ tail := by
-  rw [head] <;> simp [h,sel]
+  rw [head] <;> simp [h]
 
 private theorem helper (ok : Kind.parse? name_ = some fn) : Call name_ [] fn.call := by
-  obtain ⟨size,sel,prod,builtin,count,ty⟩ := named ok
+  obtain ⟨size,sel,sel32,prod,builtin,count,ty⟩ := named ok
   refine ⟨ty,?_⟩
   intro scope n left right tail x y a b
-  rw [ordinary _ size sel]
+  rw [ordinary _ size]
   unfold readCall
-  simp only [builtin,count,beq_iff_eq,prod,↓reduceIte,ok,a,b,List.nil_append,Option.bind_eq_bind,Option.some_bind]
+  simp only [Bool.or_eq_true,beq_iff_eq,sel,sel32,or_self,builtin,count,prod,↓reduceIte,ok,
+    a,b,List.nil_append,Option.bind_eq_bind,Option.some_bind]
   rfl
 
 private theorem product : Call "vv_word_product" [.symbol ".",.name "hi"] (fun x y => high (full x y)) := by
   refine ⟨rfl,?_⟩
   intro scope n left right tail x y a b
-  rw [ordinary _ (by decide) (by decide)]
+  rw [ordinary _ (by decide)]
   unfold readCall
   simp [Vive.C.Scalar.Counter.builtin?,Vive.C.Scalar.Counter.parse?,a,b,Vive.C.Scalar.WordProduct.field?]
 

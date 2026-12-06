@@ -61,6 +61,7 @@ def typeOf (ctx : Context α) (s : α) : Term → Option Ty
   | .bump x .. => typeOf ctx s x
   | .initializer name .. => some (.named name)
   | .invoke fn _ =>
+    if fn == "vv_select32" then some (.named "uint32_t") else
     if ["vv_word_min","vv_word_max","vv_select","vv_clz64","vv_ctz64"].contains fn then some .u64 else none
 
 end Vive.C.Storage
