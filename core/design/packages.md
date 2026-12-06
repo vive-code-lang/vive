@@ -885,7 +885,11 @@ For example, an inline [spread editor](../tests/integration/packages/queue/image
 hands off two images while keeping the page binding. If the editor
 faults, the header cleans up the remaining binding, including its active arm.
 The public parameters and results still follow the C layout rules. Inline calls
-retain alignment and overlap checks. Restricted fields in slices are
+retain alignment and overlap checks. A typed entry checks how many
+complete elements fit from the given address before multiplying the
+count by the element size. An empty view may have a null address.
+The host supplies live storage of the declared length.
+Restricted fields in slices are
 checked on entry. Raw views check fields when reading an element.
 An inline procedure can [read a shared store or forward it](#forward-a-store-from-an-inline-entry)
 to a worker in the library. Saved banks and concurrent execution

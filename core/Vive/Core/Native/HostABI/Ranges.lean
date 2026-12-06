@@ -7,16 +7,42 @@ import Vive.Core.Optimize.LoadRunPlan
 
 namespace Vive.Core.Native.HostABI
 
+private inductive Measure where
+  | fixed
+  | bytes
+  | elements (arguments : String)
+
 private structure Region where
   writable : Bool
   extent : String
-  fixed : Bool
+  measure : Measure
+
+private def Region.fixed (r : Region) := r.measure matches .fixed
 
 private def Region.object (writable : Bool) (x : String) : Region :=
-  ⟨writable, s!"{x}, sizeof *{x}", true⟩
+  ⟨writable, s!"{x}, sizeof *{x}", .fixed⟩
 
 private def Region.range (writable : Bool) (extent : String) : Region :=
-  ⟨writable, extent, false⟩
+  ⟨writable, extent, .bytes⟩
+
+private def Region.elements (writable : Bool) (p n ty : String) : Region :=
+  ⟨writable, s!"{p}, {n} * sizeof *{p}", .elements s!"{p}, {n}, sizeof *{p}, alignof({ty})"⟩
+
+private def invalidBytes (extent : String) := s!"!vv_byte_range_valid({extent})"
+
+private def Region.invalid (r : Region) : String :=
+  match r.measure with
+  | .elements args => s!"!vv_element_range_valid({args})"
+  | _ => invalidBytes r.extent
+
+private def Region.invalidEndpoints (r : Region) (name : String) : String :=
+  match r.measure with
+  | .elements args => s!"!vv_element_range_open(&{name}, {args})"
+  | _ => s!"!vv_addr_range_open(&{name}, {r.extent})"
+
+/-- A foreign grant uses the same range rule as a typed input at host entry. -/
+def invalidElements (layout : Layout) (elem : Ty) (p n : String) : String :=
+  (Region.elements false p n (layout.ctype elem)).invalid
 
 private def pairCount (readers writers : Nat) :=
   writers * readers + writers * (writers - 1) / 2
@@ -40,7 +66,7 @@ private def indexedChecks (regions : List Region) (results : List String) (slice
   let writers := results.map (Region.object true) ++ writes
   let total := writers.length + reads.length
   let entries := (writers ++ reads).zipIdx.map fun (r,i) =>
-    reject s!"!vv_addr_range_open(&regions[{i}], {r.extent})"
+    reject (r.invalidEndpoints s!"regions[{i}]")
   [s!"  vv_addr_range regions[{total}];"] ++ entries ++
     [reject s!"!vv_ranges_apart(regions, {total}, {writers.length})"] ++
     slices.flatMap fun (_,i) =>
@@ -49,16 +75,11 @@ private def indexedChecks (regions : List Region) (results : List String) (slice
        "  " ++ reject s!"!vv_addr_range_open(&row, p{i}[j].data, p{i}[j].len)",
        "  " ++ reject s!"!vv_reader_apart(regions, {writers.length}, row)", "  }"]
 
-/-- Check the element count before converting it to a byte extent. -/
-def invalidSliceShape (layout : Layout) (elem : Ty) (p n : String) : String :=
-  s!"{n} > SIZE_MAX / sizeof *{p} || ({n} && (uintptr_t){p} % alignof({layout.ctype elem}))"
-
-private def invalid (r : String) := "!vv_byte_range_valid(" ++ r ++ ")"
 private def overlaps (a b : String) := "vv_byte_ranges_overlap(" ++ a ++ ", " ++ b ++ ")"
 private def rejectWhen (failure test : String) := "  if (" ++ test ++ ") return " ++ failure ++ ";"
 
-private def openRange (reject : String → String) (name extent : String) :=
-  ["  vv_addr_range " ++ name ++ ";", reject ("!vv_addr_range_open(&" ++ name ++ ", " ++ extent ++ ")")]
+private def openRange (reject : String → String) (name : String) (r : Region) :=
+  ["  vv_addr_range " ++ name ++ ";", reject (r.invalidEndpoints name)]
 
 private def checkPair (reject : String → String) (a b : String) :=
   reject ("vv_addr_ranges_overlap(" ++ a ++ ", " ++ b ++ ")")
@@ -87,11 +108,11 @@ private def inputRegions (layout : Layout) (owned : Std.HashSet Ty) (minimum : O
     return ⟨[aligned x carrier], [.object writable x]⟩
   match s.ty with
   | .view _ elem | .slice elem =>
-    return ⟨[reject (invalidSliceShape layout elem p n)], [.range s.ty.isExclusiveView s!"{p}, {n} * sizeof *{p}"]⟩
+    return ⟨[], [.elements s.ty.isExclusiveView p n (layout.ctype elem)]⟩
   | .host (.record name) =>
     let root := Region.object false x
     if let some fp := layout.viewABI.cBinding?.bind (HostView.C.footprint? · layout.hostViews name x) then
-      return ⟨reject (invalid root.extent) :: fp.invalid.map reject, fp.ranges.map (.range false)⟩
+      return ⟨reject root.invalid :: fp.invalid.map reject, fp.ranges.map (.range false)⟩
     return ⟨[], [root]⟩
   | .host (.slice _) =>
     return ⟨[reject s!"{n} > SIZE_MAX / sizeof *{p}"], [.range false s!"{p}, {n} * sizeof *{p}"]⟩
@@ -125,7 +146,7 @@ def guardHostRanges (layout : Layout) (owned : Std.HashSet Ty) (views : List (Sl
     return spanSizes ++ indexedChecks regions results slices reject
   if reuse then
     let rangeName := fun name => "range_" ++ name
-    let openRange := fun name extent => openRange reject (rangeName name) extent
+    let openRange := fun name r => openRange reject (rangeName name) r
     let checkPair := fun a b => checkPair reject (rangeName a) (rangeName b)
     let outputs := results.map fun name => (name, Region.object true name)
     let inputs := regions.zipIdx.map fun (r, i) => (s!"p{i}", r)
@@ -134,7 +155,7 @@ def guardHostRanges (layout : Layout) (owned : Std.HashSet Ty) (views : List (Sl
     let checks := fun (args earlierWrites : List (String × Region)) =>
       let rows := ByteRanges.guardRows (·.2.writable) args.reverse
       rows.reverse.flatMap fun ((name, r), prior) =>
-        openRange name r.extent ++ (earlierWrites ++ prior).map fun (other, s) =>
+        openRange name r ++ (earlierWrites ++ prior).map fun (other, s) =>
           if r.fixed && s.fixed then reject (overlaps s.extent r.extent)
           else checkPair name other
     let flat := spanSizes ++ checks outputs [] ++ checks inputs outputs
@@ -142,7 +163,7 @@ def guardHostRanges (layout : Layout) (owned : Std.HashSet Ty) (views : List (Sl
     let writes := results ++ inputs.filterMap fun (name, r) =>
       if r.writable then some name else none
     let checkRow := fun (row indent : String) =>
-      (openRange "row" s!"{row}.data, {row}.len" ++ writes.map (checkPair "row")).map (indent ++ ·)
+      (openRange "row" (.range false s!"{row}.data, {row}.len") ++ writes.map (checkPair "row")).map (indent ++ ·)
     -- Empty rows cannot alias a write. Test two lengths together so sparse
     -- tables skip both address loads. Only the last odd row needs a tail.
     return flat ++ slices.flatMap fun (_,i) =>
@@ -158,7 +179,7 @@ def guardHostRanges (layout : Layout) (owned : Std.HashSet Ty) (views : List (Sl
   let rows := ByteRanges.guardRows Region.writable regions
   let viewGuards := fun (outRanges : List String) => Id.run do
     let checks := spanSizes ++ rows.flatMap fun (r, partners) =>
-      let bounds := invalid r.extent :: outRanges.map (overlaps r.extent)
+      let bounds := r.invalid :: outRanges.map (overlaps r.extent)
       reject (String.intercalate " || " bounds) :: partners.map (fun other => reject (overlaps r.extent other.extent))
     if fixedReads && minimum.isNone then
       if let [(arg, i)] := views then
@@ -168,14 +189,14 @@ def guardHostRanges (layout : Layout) (owned : Std.HashSet Ty) (views : List (Sl
   let separate := if indexed then spanSizes ++ indexedChecks regions results [] reject
     else
       let guards := (ByteRanges.guardRows (fun _ => true) results).flatMap fun (n, rest) =>
-        reject (invalid (wordRange n)) :: rest.map (fun b => reject (overlaps (wordRange n) (wordRange b)))
+        reject (invalidBytes (wordRange n)) :: rest.map (fun b => reject (overlaps (wordRange n) (wordRange b)))
       guards ++ viewGuards (results.map wordRange)
   unless slices.isEmpty do
     let writes := results.map wordRange ++ (regions.filter Region.writable).map Region.extent
     return separate ++ slices.flatMap fun (_,i) =>
       let extent := s!"p{i}[at].data, p{i}[at].len"
       [s!"  for (size_t at = 0; at < n{i}; ++at) " ++ "{",
-       reject (String.intercalate " || " (invalid extent :: writes.map (overlaps extent))), "  }"]
+       reject (String.intercalate " || " (invalidBytes extent :: writes.map (overlaps extent))), "  }"]
   let [_] := regions | return separate
   if !wordResults || results.length < 3 then return separate
   let some bytes := byteExtent? (8 * results.length) | return separate
@@ -221,7 +242,7 @@ def bindRanges (layout : Layout) (owned : Std.HashSet Ty) (views : List (Slot ×
     if r.fixed && s.fixed then reject (overlaps r.extent s.extent)
     else checkPair reject (span r i) (span s j)
   let admit := fun ((r,i) : Region × Nat) =>
-    if r.fixed then [reject (invalid r.extent)] else openRange reject (span r i) r.extent
+    if r.fixed then [reject r.invalid] else openRange reject (span r i) r
   let (fixed,dynamic) := mutable.partition fun (_,g) => g.regions.all (·.fixed)
   let ws := writes.zipIdx
   let openWrites := dynamic.flatMap (·.2.shape) ++ (ws.filter (!·.1.fixed)).flatMap admit

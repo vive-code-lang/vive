@@ -302,6 +302,10 @@ def main():
         values = dll.vive_copy_values
         values.argtypes, values.restype = [ptr, size, ptr, size, word, ptr], c.c_bool
         last = c.c_uint32(71)
+        # No elements are read. The supplied extent must still be representable
+        # and a nonempty view must start at an aligned address.
+        for start, count in ((src, 1 << 62), (ptr(-4), 2), (c.byref(src, 1), 1)):
+            assert not values(None, 0, start, count, 0, c.byref(last)) and last.value == 71
         assert values(None, 0, None, 0, 0, c.byref(last)) and last.value == 0
         assert values(dst, 10, src, 10, 9, c.byref(last)) and last.value == 9
         assert list(dst) == [*range(1, 10), 0]

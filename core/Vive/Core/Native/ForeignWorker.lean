@@ -68,8 +68,7 @@ def Emitter.regionBody (e : Emitter) (prototype address extent : String) : Resul
   let view ← e.typeAt 1
   let (pointer, invalid) := match view with
     | .slice elem | .view true elem =>
-      (pointerType (e.layout.ctype elem) (!view.isExclusiveView), HostABI.invalidSliceShape e.layout elem "base" "size" ++
-        " || !vv_byte_range_valid(base, size * sizeof *base)")
+      (pointerType (e.layout.ctype elem) (!view.isExclusiveView), HostABI.invalidElements e.layout elem "base" "size")
     | _ => ("uint8_t *", "!vv_byte_range_valid(base, size)")
   let data := if view.isTypedView then "(uint8_t *)base" else "base"
   return C.function prototype [

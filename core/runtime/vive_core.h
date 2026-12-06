@@ -518,6 +518,16 @@ static inline bool vv_byte_range_valid(const void *data, size_t len) {
     return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
 }
 
+/* Divide the addressable byte extent before scaling the caller's count.
+   For a null or misaligned base only an empty range can be admitted. */
+static inline bool vv_element_range_valid(const void *data, size_t count,
+                                          size_t size, size_t alignment) {
+    uintptr_t base = (uintptr_t)data;
+    uintmax_t tail = UINTPTR_MAX - base;
+    size_t room = tail >= SIZE_MAX ? SIZE_MAX : (size_t)tail + 1;
+    return count <= (data && !(base % alignment) ? room / size : 0);
+}
+
 typedef struct vv_addr_range {
     uintptr_t first, last;
 } vv_addr_range;
@@ -540,6 +550,14 @@ static inline vv_addr_range vv_object_range(const void *p, size_t width) {
     uintptr_t first = (uintptr_t)p;
     vv_addr_range range = {first, first + (width - 1)};
     return range;
+}
+
+static inline bool vv_element_range_open(vv_addr_range *range, const void *data,
+                                         size_t count, size_t size, size_t alignment) {
+    if (!vv_element_range_valid(data, count, size, alignment)) return false;
+    vv_addr_range empty = {UINTPTR_MAX, 0};
+    *range = count ? vv_object_range(data, count * size) : empty;
+    return true;
 }
 
 static inline bool vv_addr_ranges_overlap(vv_addr_range a, vv_addr_range b) {
