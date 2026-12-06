@@ -220,6 +220,10 @@ loop resumes and writes only the values before the failing addition.
 [`Plan.omitted_test`](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
 proves that each omitted predicate holds inside the fitted ranges.
 
+The [packed map emitter](../Vive/Core/Native/PackedLanes.lean) writes
+64-bit results in ascending address order. The C compiler can combine
+adjacent lane stores at its preferred width.
+
 For a map that writes directly to fields of one width, the
 [emitter](../Vive/Core/Native/LoopLanes.lean) works back from
 full-width expressions. Suppose a rounding operation adds one

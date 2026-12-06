@@ -283,7 +283,13 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
     let width := if dst.layout.bytes == 8 then WordRep.word else .unsigned32
     lines := lines.push s!"      {outType} output = {convert (inWidth plan arg width result) outType};"
     lines := lines ++ byteOrder dst "output"
-    lines := lines.push s!"      (memcpy)({address dst}, &output, sizeof output);"
+    -- An aggregate store wider than a SIMD register can lower to reversed
+    -- blocks. Express its lanes in address order and let the driver combine them.
+    if dst.layout.bytes == 8 then
+      lines := lines ++ #["      for (unsigned j = 0; j < VV_IEEE_LANES; ++j) {",
+        "        const uint64_t value = output[j];",
+        s!"        (memcpy)({address dst} + j * sizeof value, &value, sizeof value);", "      }"]
+    else lines := lines.push s!"      (memcpy)({address dst}, &output, sizeof output);"
     if fields.size > 1 then lines := lines.push "      }"
   for (i,v) in writes do lines := lines.push s!"      {place i} = ({inWidth plan arg .word v})[VV_IEEE_LANES - 1];"
   if mayReplay then lines := lines.push "      }"
