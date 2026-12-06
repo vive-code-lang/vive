@@ -26,7 +26,7 @@ theorem captured (h : Sites p ts.toList) (ne : 0 < ts.size) (head : Sites p dest
     rw [capture]
     apply ih <;> simp [head,prior,-Array.toList_extract,h.extract,anchored h ne]
 
-theorem assigned (made : assign path ts dest out fields = .ok result)
+theorem assigned (made : assign path ts dest out checked fields = .ok result)
     (h : Sites p ts.toList) (ne : 0 < ts.size) (head : Sites p dest.toList)
     (prior : Sites p out.toList) : Sites p result.toList := by
   induction fields generalizing out with
@@ -37,7 +37,7 @@ theorem assigned (made : assign path ts dest out fields = .ok result)
     obtain ⟨row,emitted,rest⟩ := made
     have key := anchored h ne pos
     have body := (Emission.emit_iff.mp emitted).sites
-      (p:=p) (by simp [head,-Array.toList_extract,h.extract,key]) (by simp; omega)
+      (p:=p) (by cases checked <;> simp [head,-Array.toList_extract,h.extract,key]) (by simp; omega)
     apply ih rest
     split <;> simp [prior,body,key]
 
