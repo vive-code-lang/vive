@@ -264,8 +264,7 @@ private fn hm_copied<K,V> edit cells, mask edit key -> selected:V ! hash pos
   let bucket:ref<HmBucket<K,V>>
   hm_find view mask needle hash pos bucket ?
   drop hash, pos
-  actual := &bucket.value
-  dup selected actual
+  selected = bucket.value
 
 fn map_get_or_insert<K,V> edit map take key val value:V -> selected:V ! key
   let hash pos
