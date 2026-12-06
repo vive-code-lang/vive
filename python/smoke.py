@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import traceback
 import zlib
 
 import vive
@@ -91,6 +92,15 @@ def retype_export(work):
         assert same(value, C.byref(out)) and out.value == value.value
         if isinstance(out, Pair):
             assert out.tag == value.tag
+
+    (src / "lib.vive").write_text("fn same(x:word) -> result:word\n  return missing_slot\n")
+    try:
+        vive.build(src, product, cc=CC, cache=work / "cache")
+    except subprocess.CalledProcessError as error:
+        assert "missing_slot" in error.stderr
+        assert error.stderr.rstrip() in "".join(traceback.format_exception(error))
+    else:
+        raise AssertionError("an undeclared slot compiled")
 
 
 def stage_native(work, package, src):
@@ -229,9 +239,4 @@ target_link_libraries(consumer PRIVATE Threads::Threads m)
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
-        try:
-            exercise(Path(directory))
-        except subprocess.CalledProcessError as error:
-            if error.stderr:
-                print(error.stderr, file=sys.stderr)
-            raise
+        exercise(Path(directory))

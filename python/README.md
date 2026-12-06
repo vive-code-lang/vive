@@ -186,10 +186,14 @@ The library header from `vive.build` remains self-contained.
 
 `vive.runtime` is the directory for runtime headers and sources.
 `vive.compiler` is the executable path. To write one C unit to stdout, run
-`python -m vive export packet/reader.vive read vive_read`. On compiler
-failure the Python build and export APIs raise `subprocess.CalledProcessError`
-with diagnostics in `stderr`. See the [native manual](../core/tools/native.md)
-for foreign providers and link options.
+`python -m vive export packet/reader.vive read vive_read`. See the
+[native manual](../core/tools/native.md) for foreign providers and link options.
+
+If a compiler command fails, `vive.build`, `vive.export_package` and
+`vive.export` raise `subprocess.CalledProcessError`. The traceback includes
+the compiler's diagnostic as an exception note. If you catch the exception,
+read `error.stderr` for the full diagnostic and `error.returncode` for the
+exit status.
 
 ## Stage sources for a C or C++ build
 

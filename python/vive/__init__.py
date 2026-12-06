@@ -20,6 +20,15 @@ def _package(*args):
             dict(os.environ, VIVE_PACKAGE_CORE=str(compiler)))
 
 
+def _run(command, env=None) -> str:
+    try:
+        return subprocess.run(command, env=env, check=True, capture_output=True, text=True).stdout
+    except subprocess.CalledProcessError as error:
+        if error.stderr:
+            error.add_note(error.stderr.rstrip("\n"))
+        raise
+
+
 def build(project: str | Path, output: str | Path, *, kind: str = "shared",
           cache: str | Path | None = None, cc: str | None = None, cflags: Sequence[str] = (),
           header: str | Path | None = None, seed_from: str | Path | None = None) -> dict:
@@ -30,8 +39,7 @@ def build(project: str | Path, output: str | Path, *, kind: str = "shared",
                           ("--seed-from", seed_from)):
         if value is not None:
             args.extend((option, value))
-    command, env = _package(*args)
-    return json.loads(subprocess.run(command, env=env, check=True, capture_output=True, text=True).stdout)
+    return json.loads(_run(*_package(*args)))
 
 
 def export_package(project: str | Path, directory: str | Path, *,
@@ -43,15 +51,13 @@ def export_package(project: str | Path, directory: str | Path, *,
         options.extend(("--reuse-from", reuse_from))
     if seed_from is not None:
         options.extend(("--seed-from", seed_from))
-    command, env = _package("emit", project, "-o", directory, *options)
-    return json.loads(subprocess.run(command, env=env, check=True, capture_output=True, text=True).stdout)
+    return json.loads(_run(*_package("emit", project, "-o", directory, *options)))
 
 
 def export(source: str | Path, symbols: Mapping[str, str], directory: str | Path) -> dict:
     """Emit a batch of procedure → C symbol pairs. Return declarations and dependencies."""
     with tempfile.TemporaryDirectory() as tmp:
         manifest = Path(tmp) / "interface.json"
-        subprocess.run([compiler, "export-many", "--interface", manifest, source, directory,
-                        *(arg for pair in symbols.items() for arg in pair)],
-                       check=True, capture_output=True, text=True)
+        _run([compiler, "export-many", "--interface", manifest, source, directory,
+              *(arg for pair in symbols.items() for arg in pair)])
         return json.loads(manifest.read_text())
