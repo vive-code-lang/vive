@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "1fe28933a019366f7dde7728df9c1c4e060d69c1",
+  "reviewed_commit": "d847b3de19332e02d49d6dff07c3f7e4d64abecb",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18910,5 +18910,5 @@
       "path": "core/Vive/Surface/Frame/Logical/Inputs.lean"
     }
   ],
-  "review_reason": "Review the numeric selector rule on fixed-width values and call results."
+  "review_reason": "Check positional indices, selected edits and width-dependent library expressions."
 }

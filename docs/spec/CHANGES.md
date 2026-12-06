@@ -41,6 +41,11 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   `.high` and `.low`. The operand's type supplies the width.
   Record fields with those names keep their meaning.
 
+Qualified constants such as `cells[Status::Open]` work in positional
+groups. A field opened from an indexed record can supply an edit
+on either exit of a tested call. [Wide division](../../core/std/word_product.vive)
+uses the same field selection to split a divisor into its two halves.
+
 Existing callers need no changes.
 
 ## Draft 456 / contract 469 — share layouts and shorten calls
@@ -8687,3 +8692,5 @@ Interface review at `009bffa5dfa8455abe23a225ed8b720c33f1ec2c`: Review the effec
 Interface review at `dc79ec47c81c9850285c7f133b353bdb612b34b4`: Review positional argument groups and the independent header reader.
 
 Interface review at `1fe28933a019366f7dde7728df9c1c4e060d69c1`: Review the numeric selector rule on fixed-width values and call results.
+
+Interface review at `d847b3de19332e02d49d6dff07c3f7e4d64abecb`: Check positional indices, selected edits and width-dependent library expressions.
