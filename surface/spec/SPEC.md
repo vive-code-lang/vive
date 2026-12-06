@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.454 / contract 467.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `cf748dd906b84683838d693298232af2425a42aa`.
+> **Paired edition 0.1-draft.454 / contract 467.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `b81f3b086b3d6f61a87dca977d06896e072c969b`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1577,6 +1577,9 @@ frame-index-store = ( CORE-NAME | family-name ), ".", ( CORE-NAME | family-name 
    depth of its expressions. Resolution checks the name in its scope. *)
 frame-assignment = frame-index-store | frame-place, "=", logical-values
                  | frame-place, ",", frame-place, { ",", frame-place }, "=", logical-results ;
+(* Each name is a separate operand. An initial statement keyword keeps its
+   usual meaning. A comma after it introduces the explicit tuple form. *)
+destination-names = CORE-NAME, CORE-NAME, { CORE-NAME } ;
 (* A space-delimited call starts with a named operation. Its operands
    begin with a symbol, literal or forwarded range. Their parts are adjacent. *)
 logical-operation = ( CORE-NAME | family-name ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
@@ -1623,10 +1626,11 @@ logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
                  | "..", "body" (* once inside a statement fragment *)
                  | fragment-call
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
-                 | frame-assignment, [ "or", "return", [ logical-results ] ]
+                 | ( frame-assignment | destination-names, "=", logical-results ), [ "or", "return", [ logical-results ] ]
                  | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value
                  | CORE-NAME, ":=", logical-values
                  | CORE-NAME, ",", CORE-NAME, { ",", CORE-NAME }, ":=", logical-results
+                 | destination-names, ":=", logical-results
                  | logical-places | logical-update | member-writes
                  | ( logical-operation, frame-arguments | call-policy, logical-operation, policy-arguments ), [ frame-successors | "either" | "or", "retry" ]
                  | "guard", logical-values, [ frame-successors ]

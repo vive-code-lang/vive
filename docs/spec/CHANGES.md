@@ -16,11 +16,20 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   A literal in a nonnegative range can test an integer place directly.
   [Worked example](../../surface/SYNTAX.md#widen-a-value-and-keep-the-original-arithmetic)
 - In an integer set, names opened by `codes:` can appear alongside
-  literals. A family prefix restricts the names to that family.
+  literals. Write `tag in [Read Write 7]` for simple members on one line.
+  A family prefix restricts the names to that family.
 - Open a [type prefix](../../surface/SYNTAX.md#use-local-names-for-related-types)
   with `types Pixel: *` or a [procedure prefix](../../surface/SYNTAX.md#select-calls-from-a-procedure-family)
   with `calls color: *`. Existing names and explicit selections take
-  precedence. A warm build rechecks the caller if a competing name appears.
+  precedence. A cached build rechecks collisions and missing selections,
+  even when an explicit name is unused.
+- Under [VC-012](../../surface/spec/SPEC.md#vc-012), when a receiver
+  has no method `advance`, `row.advance(n)?` can call a visible
+  function such as `advance(edit row, n)?`. Transfers still require
+  an explicit `move`.
+- Group [simple result names](../../surface/SYNTAX.md#bind-and-return-several-results)
+  as in `width height := dimensions(frame)?`. The usual order of
+  evaluation also makes `first second = second, first` a swap.
 - In [templates](../../surface/SYNTAX.md#visit-and-copy-record-fields)
   write `expand CopyFields dst src Row` for simple operands. Keep
   parentheses around calls with a row list.
@@ -45,16 +54,17 @@ and check `joint` before applying the selected edits.
   a host method can borrow a mobile record by reference. The reader
   can pass to nested calls in the same domain and must stay inside
   the callback.
-
-Under [VC-005](../../surface/spec/SPEC.md#vc-005), two typed windows
-of the same concrete unrestricted integer type accept `==` and `!=`.
-They borrow the complete ranges even when they overlap. See the
-[sample comparison](../../core/tests/integration/object_views/README.md).
+- Under [VC-005](../../surface/spec/SPEC.md#vc-005), two typed
+  integer windows can use `==` and `!=` even when they overlap.
+  For a parameter `T`, the [Core projection](../../core/spec/SPEC.md#vc-007)
+  infers `integer(T)` and `bytePlain(T)`.
+  [Generic comparison](../../core/tests/integration/object_views/README.md)
 
 ### Library and optimizer
 
 The library provides `i64_magnitude`,
-[bit packing across eight bytes](../../core/std/packed-words.md#pack-the-same-field-from-eight-bytes)
+[bit packing across eight bytes](../../core/std/packed-words.md#pack-the-same-field-from-eight-bytes),
+[SplitMix64](../../core/std/README.md#mix-a-splitmix64-state-word)
 and [Philox4x32-10](../../core/std/README.md#generate-a-philox4x32-10-block).
 The counter, key and four result words let callers manage their own
 stream positions.
@@ -74,11 +84,6 @@ After an unsigned value is widened to a word, the optimizer
 retains its upper bound. Native entries and foreign grants check
 typed element counts against the remaining addressable space
 before scaling to bytes. Empty and invalid ranges behave as before.
-
-A single-line set such as `tag in [Read Write 7]` can use spaces
-between simple names and numbers. An explicitly selected type or
-procedure must be in scope even when unused. A cached build
-rechecks both collisions and removals in a dependency.
 
 Existing callers need no changes.
 
@@ -8318,3 +8323,5 @@ Interface review at `96dd5aea33243ecc8f0cda70e5c9a720658049b6`: Review typed-win
 Interface review at `d9879a5355887e35036f7602239c266e82b8e422`: Review plain constant sets, the declared file names and the updated borrower rule reference.
 
 Interface review at `cf748dd906b84683838d693298232af2425a42aa`: Review the resolved file environment returned by package loading.
+
+Interface review at `b81f3b086b3d6f61a87dca977d06896e072c969b`: Review generic typed equality, receiver calls, compact result groups and the shared SplitMix64 source.

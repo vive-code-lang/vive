@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "cf748dd906b84683838d693298232af2425a42aa",
+  "reviewed_commit": "b81f3b086b3d6f61a87dca977d06896e072c969b",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18833,7 +18833,10 @@
     },
     {
       "path": "core/Vive/Surface/Frame/Logical/SetList.lean"
+    },
+    {
+      "path": "core/std/splitmix64.vive"
     }
   ],
-  "review_reason": "Review the resolved file environment returned by package loading."
+  "review_reason": "Review generic typed equality, receiver calls, compact result groups and the shared SplitMix64 source."
 }
