@@ -1185,18 +1185,21 @@ static inline bool vv_slots_reserve(vv_slots *s, uint64_t count, size_t stride) 
 static inline bool vv_slots_reserve_runs(vv_slots *s, uint64_t count, size_t stride) {
     return vv_slots_reserve_mode(s,count,stride,VV_COMPACT_SLOT_METADATA);
 }
-static inline bool vv_slots_init_runs(vv_slots *out, uint64_t count, size_t stride) {
-    vv_slots s = {0};
-    if (!vv_slots_reserve_runs(&s,count,stride)) return false;
-    *out=s;
+
+/* A zero-capacity store is ready to publish even if the native compiler
+   keeps reservation out of line. */
+static inline bool vv_slots_init_mode(vv_slots *out, uint64_t count, size_t stride, bool compact) {
+    vv_slots slots = {NULL, NULL, 0, 0};
+    if (count && !vv_slots_reserve_mode(&slots, count, stride, compact)) return false;
+    *out = slots;
     return true;
 }
 
-static inline bool vv_slots_init(vv_slots *out, uint64_t count, size_t elem_size) {
-    vv_slots slots = {NULL, NULL, 0, 0};
-    if (!vv_slots_reserve(&slots, count, elem_size)) return false;
-    *out = slots;
-    return true;
+static inline bool vv_slots_init_runs(vv_slots *out, uint64_t count, size_t stride) {
+    return vv_slots_init_mode(out, count, stride, VV_COMPACT_SLOT_METADATA);
+}
+static inline bool vv_slots_init(vv_slots *out, uint64_t count, size_t stride) {
+    return vv_slots_init_mode(out, count, stride, false);
 }
 
 /* A destination arena uses byte membership until the last borrower joins.

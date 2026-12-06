@@ -1023,6 +1023,12 @@ be retried. The editor retains the resident on both ordinary exits.
 Refusal keeps edits already made and leaves the caller’s scalar result
 pointers untouched.
 
+An empty store such as `slots.init state 0 ?` starts with no backing
+allocation. An empty `slots<T>` field in a record constructed with
+`..0` has the same behavior. Both sparse storage layouts can initialize
+the descriptor directly, even when the native compiler keeps the growth
+function out of line.
+
 For several residents, choose when to reserve space and what to do
 with a refused item.
 

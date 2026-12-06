@@ -108,7 +108,7 @@ static inline bool vv_host_slots_reserve(vv_slots *slots, uint64_t count,
 static inline bool vv_host_slots_init(vv_slots *out, uint64_t count,
                                       size_t stride, size_t alignment, vv_storage_allocator allocator) {
     vv_slots value = {NULL, NULL, 0, 0};
-    if (!vv_host_slots_reserve(&value, count, stride, alignment, allocator)) return false;
+    if (count && !vv_host_slots_reserve(&value, count, stride, alignment, allocator)) return false;
     *out = value;
     return true;
 }
