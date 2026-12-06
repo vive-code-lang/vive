@@ -98,6 +98,11 @@ prices a scalar helper by its most expensive reachable path. Every
 path must succeed, leave the inputs untouched and fit the budget
 before the planner can import it as a small expression.
 
+Use [`vive signature FILE --entry NAME`](../../python/README.md#look-up-a-call)
+to see the inputs and outcomes of a callable in an unfinished framed file.
+The wheel and checkout use the same signature reader. The native
+byte lookup provider combines complete contiguous rows before dispatch.
+
 Existing callers need no changes.
 
 ## Draft 454 / contract 467 — reuse types, fields and borrowed inputs
@@ -8454,3 +8459,5 @@ Interface review at `167b0e7b4040b3b3e9758b29590f3f38b92ab59a`: Review word occu
 Interface review at `25ccd1362ada75a996285676646b311405d8a445`: Review typed declarations, bundled standard imports and verified frame joins
 
 Interface review at `7041b202cb73b6053406de95cc01aeeebeb04331`: Review call and constructor expansion, scalar path prices and flag packing
+
+Interface review at `6439d95281b35263592746eada6ce4185c816567`: Review installed signatures and contiguous table translation
