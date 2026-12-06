@@ -115,6 +115,13 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   function header and shorten its uses together. It checks the resulting
   instructions, names and permissions in every affected function.
 
+- [`data.stride`](../../surface/SYNTAX.md#find-the-size-of-a-native-row)
+  gives the size in bytes of an element, even before a view is open.
+  A packed view uses the encoded field size. Plain bytes use 1.
+- When a caller reuses one local for several shared view results,
+  it receives the last result in signature order, including for
+  [packed fields](../../core/tests/integration/optimizer_tools.py).
+
 Existing callers need no changes.
 
 ## Draft 455 / contract 468 — share row algorithms and call signatures
@@ -8616,3 +8623,5 @@ Interface review at `e5c934adc22e100ee5dbe76fd2027365e4305b91`: Review the check
 Interface review at `92bc063f4cfe66121070604a68dc4d5aef1f0fde`: Review static indexes, spelling lookup, repeated worker arguments and access evidence
 
 Interface review at `0eb6e8a08b05689022dc01c2816fdd1cc25aa8ed`: Review typed packed fields, shared header edits and proofs of worker operands, emitted instructions and frame planning.
+
+Interface review at `b42fa0a2485e38936cedd23f555f68f4af69a613`: Review shared carrier names, repeated packed views, static stride queries and BF16 half selection.
