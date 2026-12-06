@@ -287,6 +287,11 @@ private def selectValue (s : Site) (op dst x y a b : String) : Compile Unit := d
     choose s (fun yes no => emit s [op,x,y,"->",yes,no]) (assignSlot s (some dst) a) (assignSlot s (some dst) b)
   else emit s ["select." ++ op,dst,x,y,a,b]
 
+private def checkProduct (s : Site) (x y : String) : Compile Unit := do
+  let high ← freshWord
+  emit s ["mulhi",high,x,y]
+  emit s ["eq",high,"0","?"]
+
 private def emitArithmetic (t : Token) (x y : String) (dest : Option String)
     (wordOnly := false) : Compile String := do
   let s := t.toSite
@@ -331,10 +336,7 @@ private def emitArithmetic (t : Token) (x y : String) (dest : Option String)
     if op == "-" then emit s ["le",y,x,"?"]
     emit s ["sub",out,x,y]
   | "*" | "*%" =>
-    if op == "*" then
-      let high ← freshWord
-      emit s ["mulhi",high,x,y]
-      emit s ["eq",high,"0","?"]
+    if op == "*" then checkProduct s x y
     emit s ["mul",out,x,y]
   | "/" | "%" =>
     let other ← freshWord
@@ -566,22 +568,15 @@ private def cellLayout? (source : Expr) : Compile (Option (Token × PackedLayout
   let some fmt := format | return none
   return some (source.site.token fmt.spelling,⟨fmt.layout.spelling,fmt.layout.bytes,fmt.precision⟩)
 
-/-- An ordinal identifies a complete scalar even in wrapping arithmetic. -/
-private def cellOffset (site : Site) (width : Nat) (ordinal : String) (view : Option String := none) : Compile String := do
+/-- The byte operation checks the entire field. Its implicit offset must
+    still be an exact product in a wrapping arithmetic scope. -/
+private def cellOffset (site : Site) (width : Nat) (ordinal : String) : Compile String := do
   if width == 1 then return ordinal
   if let some n := ordinal.toNat? then
     if n <= wordMax / width then return toString (width * n)
   let size := toString width
-  if let some root := view then
-    let len ← freshWord
-    emit site ["bytes.len",len,root]
-    let count ← arithmetic (site.token "/") len size
-    emit site ["lt",ordinal,count,"?"]
-  else
-    let high ← freshWord
-    emit site ["mulhi",high,size,ordinal]
-    emit site ["eq",high,"0","?"]
-  arithmetic (site.token "*%") size ordinal
+  checkProduct site ordinal size
+  arithmetic (site.token "*%") ordinal size
 
 private def intrinsicAvailable (name : String) : Compile Bool := do
   let s ← get
@@ -1537,7 +1532,7 @@ mutual
       if let some (_,fmt) ← cellLayout? base then
         return ← packedRead s fmt.precision dest fun r =>
           withPackedView base false fun root op => do
-            let offset ← cellOffset s fmt.bytes (← wordInput idx) (some root)
+            let offset ← cellOffset s fmt.bytes (← wordInput idx)
             emit s [op,r,root,offset,fmt.raw,"?"]
       let layout := PackedLayout.access? base
       return ← packedRead s (layout.bind (·.precision)) dest fun r => do
@@ -2281,10 +2276,7 @@ def store (field : Bool) : Compile Unit := do
       let raw ← holdBefore index (← wordInput index) rhs
       let idx ← match implicitLayout with
         | none => pure raw
-        | some (_,fmt) =>
-          let simple := op.isNone && (rhs matches .literal .. | .name ..)
-          let root ← if let .name name := src then pure (some (← resolve name.text)) else pure none
-          cellOffset site fmt.bytes raw (if simple then root else none)
+        | some (_,fmt) => cellOffset site fmt.bytes raw
       let mut expr := rhs
       if let some o := op then
         let prior := fmt.map (Expr.field src) |>.getD src

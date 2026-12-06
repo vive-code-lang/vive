@@ -166,7 +166,9 @@ def main():
         for args in ((2, 1, 0, 0), (1, 1, 2**64 // 3 + 1, 0), (0, 1, 0, 1 << 24)):
             replace_field(data, args, None, data)
         nan = struct.pack('<I', 0x7F800001)
-        byte_probe(dll, 'copy_float', c.c_uint64, c.c_uint64)(bytes(4) + nan, (1,), 0x7F800001, nan * 2)
+        copy_float = byte_probe(dll, 'copy_float', c.c_uint64, c.c_uint64)
+        copy_float(bytes(4) + nan, (1,), 0x7F800001, nan * 2)
+        copy_float(bytes(4) + nan, (2**62 + 1,), None, bytes(4) + nan)
         advance = byte_probe(dll, 'advance_row', c.c_int32)
         advance(struct.pack('=2i', 0, 19), (), 19, struct.pack('=2i', 1, 0))
         advance(struct.pack('=2i', 1, 19), (), None, struct.pack('=2i', 2, 19))
