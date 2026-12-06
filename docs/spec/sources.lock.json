@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "4703ef764278a9f926c0a7ca06e170afa6c443b8",
+  "reviewed_commit": "a7d8e2495439e4009bdd0ec6e387bb233f7e8632",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18802,5 +18802,5 @@
       "path": "core/Vive/Source/NumericTables.lean"
     }
   ],
-  "review_reason": "Review fragment argument composition, saturation precision and descending interval proofs"
+  "review_reason": "Select explicit conversion instances and preserve the modeled module exports"
 }

@@ -8200,3 +8200,5 @@ Interface review at `551afcb7e30932ecb998eac72af560009d710a90`: Review expected 
 Interface review at `a43d2685b9c4e24053c31a22620676437e3efd47`: Review lexical code selection, typed loans, packed transfers and integer rounding
 
 Interface review at `4703ef764278a9f926c0a7ca06e170afa6c443b8`: Review fragment argument composition, saturation precision and descending interval proofs
+
+Interface review at `a7d8e2495439e4009bdd0ec6e387bb233f7e8632`: Select explicit conversion instances and preserve the modeled module exports
