@@ -42,7 +42,7 @@ def parameter (t : Ty) (owned shared : Bool) (name : String) : Parameter :=
     let cv := if shared then "const " else ""
     .wrapped (cv ++ carrier t owned ++ " *") (cv ++ "vv_val_" ++ label t) name
 
-def declarations (p : Checked) (l : Layout) (owned : Std.HashSet Ty) (roots : List Ty) : Result (List String) := do
+def declarations (p : Checked) (l : Layout) (owned : Std.HashSet Ty) (roots : List Ty) : Result (List Object.Declaration) := do
   if roots.isEmpty then return []
   let l := {l with namePrefix := "vv_", separate := true}
   unless owned.isEmpty do
@@ -51,17 +51,17 @@ def declarations (p : Checked) (l : Layout) (owned : Std.HashSet Ty) (roots : Li
       unless Foreign.admitsOwner p.records t do throw (Foreign.ownerRefusal p.records t)
     if (← reachableTypes p owners).any Ty.isBorrowed then
       throw "persistent state cannot contain a call-scoped borrow"
-  let mut out := if owned.isEmpty then #[] else #["#include \"vive_core.h\""]
+  let mut out : Array Object.Declaration := if owned.isEmpty then #[] else #[{text := "#include \"vive_core.h\""}]
   for t in ← headerTypes p roots do
     if !(t matches .named .. | .array ..) then continue
     let d ← if l.isPublicObject t then objectDeclaration p l t true else headerProduct p l t
-    out := out.push d
-  for t in roots do out := out.push (state l t (owned.contains t))
+    out := out.push (.ofType l t d)
+  for t in roots do out := out.push {text := state l t (owned.contains t)}
   let types := roots.map fun t => aliasDecl t (owned.contains t)
-  return out.toList ++ [wrappedDeclarations types]
+  return out.toList ++ [{text := wrappedDeclarations types}]
 
 def objects (p : Checked) (l : Layout) (d : Proc) (owned : Std.HashSet Ty) (byValue : Bool) (roots : List Ty) (args : List (Slot × Nat)) :
-    Result (List String × List String) := do
+    Result (List Object.Declaration × List String) := do
   if roots.isEmpty then return ← Object.declarations p l args
   if byValue then throw "an opaque value uses the status ABI"
   for (s,i) in args do

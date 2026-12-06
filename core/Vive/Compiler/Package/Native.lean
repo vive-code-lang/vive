@@ -46,6 +46,7 @@ structure InlineHost where
   fpEnvironment : Bool
   wrapper : Native.HostABI.Wrapper
   unit : C.TranslationUnit
+  typeExtents : List Native.TypeExtent
   imports? : Option Native.HeaderImports := none
 
 /-- The package owns the worker symbols and each resident type's disposer.
@@ -57,10 +58,16 @@ private def importTable (layout : Native.Layout) (b : Native.HeaderImports) :=
     b.symbol ++ " = { " ++ String.intercalate ", " (drops ++ b.workers.map Prod.fst) ++ " };"
 
 /-- Redirect direct calls only. Taking the address still names the external ABI. -/
-def InlineHost.definition (h : InlineHost) :=
+private def InlineHost.preamble (h : InlineHost) :=
   Native.exportHeader h.fpEnvironment ++ "\n" ++
-    s!"#define {h.symbol}(...) VIVE_INLINE_FN({h.symbol})(__VA_ARGS__)\n" ++
-    h.unit.render ++ s!"VV_HEADER_ENTRY(::, {h.symbol})\n" ++ h.wrapper.inlineBorrowed
+    s!"#define {h.symbol}(...) VIVE_INLINE_FN({h.symbol})(__VA_ARGS__)\n"
+
+def InlineHost.extentsAt (h : InlineHost) (start : Nat) :=
+  let offset := start + h.preamble.utf8ByteSize
+  h.typeExtents.map (·.shift offset)
+
+def InlineHost.definition (h : InlineHost) :=
+  h.preamble ++ h.unit.render ++ s!"VV_HEADER_ENTRY(::, {h.symbol})\n" ++ h.wrapper.inlineBorrowed
 
 /-- Retain both definitions when the public header exposes an inline body. -/
 structure NativeProduct where
@@ -83,11 +90,14 @@ structure NativeFiles where
   header : Option String
   remarks : Array AccessRemark
   prototypes : List Native.HostABI.Prototype
+  typeExtents : List Native.TypeExtent
 
 def NativeProduct.prototype? (p : NativeProduct) := p.host?.bind (·.prototype?)
 
 def NativeProduct.files (p : NativeProduct) : NativeFiles :=
-  ⟨p.code,p.header,p.remarks,p.prototype?.toList⟩
+  let extents := p.host?.toList.flatMap fun entry =>
+    entry.typeExtents ++ p.inline?.toList.flatMap (·.extentsAt entry.publicHeader.utf8ByteSize)
+  ⟨p.code,p.header,p.remarks,p.prototype?.toList,extents⟩
 
 def Recipe.prepare (recipe : Recipe) (names := "vv_") : Result (Checked × Native.Lowering) := do
   let sigs := SSA.signatures (recipe.bodies.map (·.decl))
@@ -139,12 +149,12 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders := {})
   let l := {l with layout}
   let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol false true false
     (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
-  let unit ← l.render (wrappers := [wrapper.code]) (boundary := wrapper.snapshots ++ stores)
+  let (unit,extents) ← l.renderWithTypes (wrappers := [wrapper.code]) (boundary := wrapper.snapshots ++ stores)
     (providerIncludes := includes headers layout recipe.inlineBodies) (inlineWorkers := inlineWorkers)
   let providers ← Native.checkForeignSymbols l symbol
   let foreigns := if providers.isEmpty then [] else [Native.providerDeclarations providers]
   let declarations := unit.declarations ++ foreigns
-  return some ⟨symbol,l.fpEnvironment,wrapper,{unit with declarations},layout.linkedImports?⟩
+  return some ⟨symbol,l.fpEnvironment,wrapper,{unit with declarations},extents,layout.linkedImports?⟩
 
 /-- Constructors and projections publish a package disposer. Their bound wrapper must
     run in the group that owns that address, even when the body is separate. -/
@@ -277,15 +287,22 @@ def stateProducts (entries : List Recipe) (headers : ProviderHeaders) (options :
 def renderStateWithSplits (entries : List Recipe) (headers : ProviderHeaders := {}) (options : RenderPolicy := {}) :
     Result (NativeFiles × List (String × Nat)) := do
   let products ← stateProducts entries headers options
-  let declarations := products.filterMap fun p => p.host?.map (·.publicHeader)
-  let mut header := String.intercalate "\n" declarations
+  let mut header := ""
+  let mut extents := #[]
+  for wrapper in products.filterMap (·.host?) do
+    unless header.isEmpty do header := header ++ "\n"
+    let offset := header.utf8ByteSize
+    for e in wrapper.typeExtents do
+      extents := extents.push (e.shift offset)
+    header := header ++ wrapper.publicHeader
   let mut splits := []
   for p in products do
     if let some h := p.inline? then
       splits := (h.symbol,header.utf8ByteSize) :: splits
+      extents := extents ++ (h.extentsAt (header.utf8ByteSize + 1)).toArray
       header := header ++ "\n" ++ h.definition
   let prototypes := products.filterMap (·.prototype?)
-  return (⟨String.join (products.map (·.code)), some header, #[], prototypes⟩,splits.reverse)
+  return (⟨String.join (products.map (·.code)), some header, #[], prototypes, extents.toList⟩,splits.reverse)
 
 def renderState (entries : List Recipe) : Result NativeFiles :=
   (renderStateWithSplits entries).map Prod.fst

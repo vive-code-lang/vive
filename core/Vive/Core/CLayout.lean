@@ -157,23 +157,60 @@ def HeaderImports.declaration (b : HeaderImports) (l : Layout) :=
   let workers := b.workers.map fun (name,n) => s!"  int (*call_{name})({workerParams n});"
   "struct vive_row;\nstruct " ++ b.symbol ++ " {\n" ++ String.intercalate "\n" (drops ++ workers) ++ "\n};\n"
 
-def Layout.emit (l : Layout) (p : Checked) (boundary : List Ty := [])
-    (providerIncludes : List String := []) : Result String := do
+/-- Half-open byte range of a public object declaration in
+    a generated header. Its name identifies declarations worth comparing. -/
+structure TypeExtent where
+  name : String
+  start : Nat
+  stop : Nat
+  conditional : Bool
+
+def TypeExtent.shift (e : TypeExtent) (offset : Nat) : TypeExtent :=
+  {e with start := offset + e.start, stop := offset + e.stop}
+
+namespace Object
+
+/-- The public object writer supplies both the C declaration and its
+    identity. Other fragments keep their position in the host header. -/
+structure Declaration where
+  text : String
+  publicName : Option String := none
+
+def Declaration.ofType (l : Layout) (t : Ty) (text : String) : Declaration :=
+  ⟨text, if l.isPublicObject t then some (objectName t) else none⟩
+
+/-- Declarations are separated by one newline. Only the bytes written
+    by the public object writer participate in sharing. -/
+def Declaration.extents (ds : List Declaration) (offset : Nat) (conditional := false) : List TypeExtent := Id.run do
+  let mut pos := offset
+  let mut ranges := []
+  for d in ds do
+    let stop := pos + d.text.utf8ByteSize
+    if let some name := d.publicName then ranges := ⟨name,pos,stop,conditional⟩ :: ranges
+    pos := stop + 1
+  return ranges.reverse
+
+end Object
+
+def Layout.emitWithTypes (l : Layout) (p : Checked) (boundary : List Ty)
+    (providerIncludes : List String) (locate : Bool) : Result (String × List TypeExtent) := do
   let roots := if l.imports?.isNone then [] else
     let addressed := Std.HashSet.ofList (l.types.filterMap fun
       | .ref t | .slots t | .buf t => some t
       | _ => none)
     l.types.filter fun t => (t matches .named .. | .array ..) && !l.isPublicObject t && addressed.contains t
   let shared := Std.HashSet.ofList (← headerTypes p (boundary ++ roots))
-  let declarations ← l.types.filterMapM fun t => do
+  let declare (t : Ty) (text : String) : Object.Declaration :=
+    if locate then .ofType l t text else {text}
+  let declarations : List Object.Declaration ← l.types.filterMapM fun t => do
     if shared.contains t && !l.isPublicObject t && (t matches .named .. | .array ..) then
-      return some (← headerProduct p l t)
+      return some {text := ← headerProduct p l t}
     match t with
-    | .array .. => return some (← objectDeclaration p l t)
-    | .named .. => return some (← emitRecord p l t)
+    | .array .. => return some (declare t (← objectDeclaration p l t))
+    | .named .. => return some (declare t (← emitRecord p l t))
     | .ref e =>
       let tag := if l.recursiveDrops && Foreign.isInterface p.records e then "struct " else ""
-      return some ("typedef const " ++ tag ++ l.ctype e ++ " *" ++ l.ctype t ++ ";")
+      return some {text := "typedef const " ++ tag ++ l.ctype e ++ " *" ++ l.ctype t ++ ";"}
     | _ => return none
   let imports := l.linkedImports?.toList.map fun b => HostABI.cLinkage
     (b.declaration l ++ s!"extern const struct {b.symbol} {b.symbol};")
@@ -190,8 +227,17 @@ def Layout.emit (l : Layout) (p : Checked) (boundary : List Ty := [])
   let allocators := if storage then l.allocatorBindings else []
   let providers := l.storageProviders
   let foreigns := if providers.isEmpty then [] else [providerDeclarations providers]
-  return String.intercalate "\n" ((if storage then ["#include \"host_owned_storage.h\""] else []) ++
-    l.viewABI.declarations l.namePrefix l.hostViews ++ hostDeclarations ++ RecursiveDrop.cells l plans ++ declarations ++
+  let before := (if storage then ["#include \"host_owned_storage.h\""] else []) ++
+    l.viewABI.declarations l.namePrefix l.hostViews ++ hostDeclarations ++ RecursiveDrop.cells l plans
+  let extents := if locate then Object.Declaration.extents declarations (before.foldl (fun n t => n + t.utf8ByteSize + 1) 0)
+    else []
+  let text := String.intercalate "\n" (before ++ declarations.map (·.text) ++
     imports ++ providerIncludes ++ foreigns ++ allocators ++ prototypes ++ walk ++ drops)
+  return (text,extents)
+
+def Layout.emit (l : Layout) (p : Checked) (boundary : List Ty := [])
+    (providerIncludes : List String := []) : Result String :=
+  Prod.fst <$> l.emitWithTypes p boundary providerIncludes false
+
 
 end Vive.Core.Native

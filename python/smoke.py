@@ -63,6 +63,7 @@ def exercise(work):
     queue = FIXTURES / "packages/queue"
     vive.build(queue, work / "queue.a", kind="static", cc=CC, cache=work / "cache", header=work / "queue.h")
     vive.export_package(queue, work / "headers", cache=work / "cache")
+    assert (work / "headers/package-decls.h").read_text().count("} vv_obj_Stamp;") == 1
     subprocess.run([os.environ.get("CXX", "c++"), "-std=c++20", "-I", work, "-I", work / "headers",
                     "-I", vive.runtime, *sorted(queue.glob("*.cc")), work / "queue.a",
                     "-o", work / "queue"], check=True)

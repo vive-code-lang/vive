@@ -1,8 +1,9 @@
 """Incremental Core package admission, native compilation and linking."""
 import argparse
-from collections import Counter
+from collections import ChainMap, Counter
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
+from itertools import pairwise
 import json
 import math
 import os
@@ -104,23 +105,58 @@ def inline_path(origin, root):
     return "inline/" + prefix + path.as_posix()
 
 
+def share_types(first, fragment, extents, begin=0, end=None):
+    """Keep the first public declaration, in dependency order, for each C type.
+
+    Only an unconditional declaration supplies the type to later entries.
+    Retain a different layout with the same name so C still diagnoses it.
+    """
+    pieces = []
+    pos = begin
+    for extent in extents:
+        name = extent["name"]
+        start, stop = extent["start"], extent["stop"]
+        declaration = fragment[start:stop]
+        if first.get(name) == declaration:
+            pieces.append(fragment[pos:start])
+            pos = stop
+        elif not extent["conditional"]:
+            first.setdefault(name, declaration)
+    if not pieces:
+        return fragment[begin:end]
+    pieces.append(fragment[pos:end])
+    return b"".join(pieces)
+
+
 def split_headers(entries, codes, store, origin_of, root, data):
-    declarations, bodies = [], {}
-    for _, key in sorted(entries):
+    declarations, bodies, first = [], {}, {}
+    for _, key, extents in sorted(entries):
         fragment = store.get("entry-header", key)
         splits = store.json("recipe", key).get("inline_offsets", [])
-        declarations.append(fragment[:splits[0][1]] if splits else fragment)
-        for i, (name, start) in enumerate(splits):
-            stop = splits[i+1][1] if i+1 < len(splits) else len(fragment)
-            path = inline_path(origin_of(name), root)
-            bodies.setdefault(path, []).append(fragment[start:stop])
+        # Both sets of byte offsets come from the writer in emission order.
+        index = 0
+        parts = [(None, 0), *splits, (None, len(fragment))]
+        for (name, start), (_, stop) in pairwise(parts):
+            begin = index
+            while index < len(extents) and extents[index]["start"] < stop:
+                index += 1
+            part = fragment, extents[begin:index], start, stop
+            if name is None:
+                declarations.append(share_types(first, *part))
+            else:
+                path = inline_path(origin_of(name), root)
+                bodies.setdefault(path, []).append(part)
     headers = {"package-decls.h": SPLIT_HEADER + data + b"\n".join([*declarations, *codes])}
     umbrella = ['#pragma once', '#include "package-decls.h"']
     for path, fragments in sorted(bodies.items()):
         # Load declarations before any function-like macros, in any include order.
         prefix = "../" * path.count("/")
         include = f'#include "{prefix}package-decls.h"\n'.encode()
-        headers[path] = SPLIT_HEADER + include + b"\n".join(fragments)
+        # Siblings can be included independently. Only package-decls.h
+        # and earlier fragments in this header dominate each inline body.
+        visible = ChainMap({}, first)
+        text = (share_types(visible, *fragment) for fragment in fragments)
+        headers[path] = SPLIT_HEADER + include + b"\n".join(text)
         umbrella.append(f'#include "{path}"')
     headers["package.h"] = ("\n".join(umbrella) + "\n").encode()
     return headers
@@ -531,6 +567,7 @@ def build(args, packages, store, work, compiler, compiler_id):
     dependencies = {}
     dirty = set()
     signatures = {}
+    type_extents = {}
     for i, unit in enumerate(plan):
         name = unit["symbol"]
         bindings = header_bindings(root.headers, unit, link["units"])
@@ -555,6 +592,8 @@ def build(args, packages, store, work, compiler, compiler_id):
         object_keys.append([key, generation])
         same_compiler = previous.get("compiler") == compiler_id
         if i not in dirty and same_compiler and planning.rendered(store, plan_key, unit, previous["input"]):
+            if "type_extents" in previous:
+                type_extents[key] = previous["type_extents"]
             if not (table and unit["host"]):
                 continue
             if "signatures" in previous:
@@ -599,9 +638,7 @@ def build(args, packages, store, work, compiler, compiler_id):
         request = dict(paths=paths, headers=list(root.headers.items()), signatures=bool(table))
         compiler("emit-many", write(work / "emit-request", request), metadata)
         stats["render_seconds"] = time.perf_counter() - started
-        splits, types = json.loads(metadata.read_bytes())
-        offsets = dict(splits)
-        signatures.update(types)
+        emitted = dict(zip(tasks, json.loads(metadata.read_bytes()), strict=True))
     with ThreadPoolExecutor() as pool:
         for i, code, remarks, changed in pool.map(compile_unit, tasks):
             key, _ = object_keys[i]
@@ -609,15 +646,18 @@ def build(args, packages, store, work, compiler, compiler_id):
             name = plan[i]["symbol"]
             object_keys[i][1] += int(changed)
             saved = dict(input=reference, compiler=compiler_id, generation=object_keys[i][1])
+            details = emitted[i]
             if table and plan[i]["host"]:
-                saved["signatures"] = {n: signatures[n] for n in plan[i].get("members", [name])
-                                       if link["units"][n]["host"]}
-            splits = [(n, offsets[n]) for n in plan[i].get("members", [name]) if n in offsets]
+                saved["signatures"] = dict(details["signatures"])
+                signatures.update(saved["signatures"])
+            type_extents[key] = details["typeExtents"]
+            if type_extents[key]:
+                saved["type_extents"] = type_extents[key]
             if i in dependencies:
                 saved["headers"] = dependencies[i]
                 saved["quote_dir"] = quote_dir
-            if splits:
-                saved["inline_offsets"] = splits
+            if details["inlineOffsets"]:
+                saved["inline_offsets"] = details["inlineOffsets"]
             store.save("recipe", key, encode(saved))
             store.save("remarks", key, remarks)
             stats["optimized"].append(name)
@@ -656,13 +696,15 @@ def build(args, packages, store, work, compiler, compiler_id):
         member.write_bytes(payload)
         objects.append(member)
         object_keys.append([name, file_stamps([installed[name][0]])])
-    entries = [(r["symbol"], key) for r, (key, _) in zip(plan, object_keys) if r["host"]]
+    entries = [(r["symbol"], key, type_extents.get(key, ()))
+               for r, (key, _) in zip(plan, object_keys) if r["host"]]
     if table:
         data.signatures(table, signatures)
     codes = code_macros(m for pkg in packages for m in images.header(pkg)["headers"])
 
     def public_header():
-        fragments = (store.get("entry-header", key) for _, key in entries)
+        first = {}
+        fragments = (share_types(first, store.get("entry-header", key), extents) for _, key, extents in entries)
         return b"#pragma once\n" + data.header() + b"\n".join([*fragments, *codes])
 
     if any(r["runtime"] for r in plan) or any(row[2] for row in native_deps.values()):

@@ -97,13 +97,21 @@ structure EmitBatch where
   signatures : Bool
   deriving FromJson
 
+deriving instance ToJson for Native.TypeExtent
+
+structure Emission where
+  inlineOffsets : List (String × Nat)
+  signatures : List (String × List String)
+  typeExtents : List Native.TypeExtent
+  deriving ToJson
+
 def emit (input output : String) (headers : ProviderHeaders := {}) (signatures := false) :
-    IO (List (String × Nat) × List (String × List String)) := do
+    IO Emission := do
   let request ← JsonInput.readFile input
   let (product, offsets) ← IO.ofExcept (renderRequest request headers)
   writeNative output product
   let types := if signatures then product.prototypes.map fun p => (p.symbol,p.types) else []
-  return (offsets,types)
+  return ⟨offsets,types,product.typeExtents⟩
 
 structure AdmissionRequest extends SourceRequest where
   reuseBodies : Option Bool
@@ -214,7 +222,7 @@ private def run (mode input output : String) : IO PUnit := do
       let headers := Std.HashMap.ofList r.headers
       let jobs ← r.paths.mapM fun (src,dst) => IO.asTask (emit src dst headers r.signatures)
       let emitted ← (jobs.map Task.get).mapM IO.ofExcept
-      return ← IO.FS.writeFile output (toJson (emitted.flatMap Prod.fst,emitted.flatMap Prod.snd)).compress
+      return ← IO.FS.writeFile output (toJson emitted).compress
     | _ => throw (IO.userError s!"unknown package compiler operation '{mode}'")
   IO.FS.writeFile output data.compress
   return

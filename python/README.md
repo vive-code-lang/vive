@@ -169,6 +169,11 @@ export APIs report the transitive inputs in `sources`. C generation needs
 source for every reachable worker. A dependency available only as a
 prebuilt object can participate in a native library build.
 
+When several exports use the same public C type, the header declares it
+once before the first use. A declaration inside a conditional only
+applies within that condition. Split inline headers can each be included
+on their own.
+
 For a package with inline exports, set `split_headers = true` under
 `[native]` in `vive.toml` to get one inline header per declaring source file. This
 applies to `vive.export_package`, `vive.stage` and `vive_generate`.

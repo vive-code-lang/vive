@@ -124,7 +124,7 @@ private def hostDeclaration (p : Checked) (l : Layout) (t : Ty) : Result String 
   return "#include \"vive_core.h\"\n" ++ (← headerProduct p l t)
 
 def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat)) :
-    Result (List String × List String) := do
+    Result (List Declaration × List String) := do
   let roots := args.filterMap fun (s,_) => match s.ty with
     | .slice .bytes | .ref (.slots _) => none
     | .buf e | .ref (.buf e) | .view _ e | .slice e | .ref e => some e
@@ -134,7 +134,8 @@ def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat)) :
   for t in roots do
     unless Foreign.isInterface p.records t do discard <| ObjectShape.ofType p.records t
   let aggregates ← aggregates p roots
-  return (← aggregates.mapM (hostDeclaration p l), ← (aggregates.filter l.isPublicObject).mapM (rustDeclaration p))
+  let declarations ← aggregates.mapM fun t => Declaration.ofType l t <$> hostDeclaration p l t
+  return (declarations, ← (aggregates.filter l.isPublicObject).mapM (rustDeclaration p))
 
 def providerObjects (p : Checked) (l : Layout) (providers : List (String × Provider)) : Result (List String) := do
   let roots := providers.flatMap fun (_,provider) => provider.params.flatMap Foreign.Param.objectTypes

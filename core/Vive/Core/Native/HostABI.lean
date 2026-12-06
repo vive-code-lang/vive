@@ -204,6 +204,7 @@ def Interface.header (i : Interface) : Option String :=
 
 structure Wrapper extends Interface where
   code : String
+  typeExtents : List TypeExtent := []
   prototype? : Option Prototype := none
   inlineBorrowed : String := ""
   snapshots : List Ty := []
@@ -381,7 +382,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let windows ← checkLenders module.graph.records entry byValue owned
   let snapshotStates := String.join (snaps.map fun t => Snapshot.state layout t (owned.contains t))
   let (objects,rustObjects) ← Snapshot.objects module.graph layout entry owned byValue snaps exposed
-  let objects := objects ++ opaqueDeclarations opaqueElems
+  let objects := objects ++ (opaqueDeclarations opaqueElems).map fun text => { text }
   let inputs := args.filterMap fun (s,i) => hostInput? s i
   let views := args.filter fun (s,_) =>
     s.live && (s.ty.isMemoryView || s.ty.isHostBorrow || Object.isView s.ty || Object.edited s ||
@@ -483,15 +484,18 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
         String.intercalate "\n" (admit ranges ++ state.prepare ++ descriptors ++ b.temporary) ++ "\n" ++ b.forward
     else run (snapshotStates ++ head) ranges
   let needsHostTypes := !states.isEmpty || outputs.any (·.1.ty.isLoan) || inputs.any fun i => i matches .host .. | .object _ (.slice .bytes)
-  let typedHeader := if let some p := site then some (p.header symbol signature)
-    else if byValue || needsHostTypes || !objects.isEmpty then
+  let (typedHeader,typeExtents) := Id.run do
+    if let some p := site then return (some (p.header symbol signature),[])
+    unless byValue || needsHostTypes || !objects.isEmpty do return (none,[])
     let hostIncludes := if needsHostTypes then
       let hostTypes := HostView.C.declarations layout.namePrefix layout.hostViews layout.viewABI.cBinding?
       "#include \"vive_core.h\"\n" ++ String.intercalate "\n" hostTypes ++ "\n"
       else ""
-    let header := resultIncludes ++ String.join (objects.map (· ++ "\n")) ++ typeDecl ++ hostIncludes ++ cLinkage (signature ++ ";")
-    some (if needsHostTypes && !byValue then hostHeaderStart symbol ++ header ++ "#endif\n" else header)
-    else none
+    let conditional := needsHostTypes && !byValue
+    let before := (if conditional then hostHeaderStart symbol else "") ++ resultIncludes
+    let header := before ++ String.join (objects.map (·.text ++ "\n")) ++ typeDecl ++ hostIncludes ++
+      cLinkage (signature ++ ";") ++ if conditional then "#endif\n" else ""
+    return (some header,Object.Declaration.extents objects before.utf8ByteSize conditional)
   let adapts := abi.any (· matches .range .. | .wrapped .. | .reader ..)
   let emitHeader := !embedded && (typedHeader.isSome || adapts)
   let adapter := if adapts then borrowed symbol ret abi embedded form
@@ -505,7 +509,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     else adapter
   let typedHeader := if embedded || adapter.isEmpty then typedHeader
     else some (typedHeader.getD (resultIncludes ++ cLinkage (signature ++ ";")) ++ adapter)
-  return { code, signature, prototype? := some api, typedHeader, snapshots := snaps, emitHeader, inlineBorrowed := if embedded then adapter else "",
+  return { code, signature, prototype? := some api, typedHeader, typeExtents, snapshots := snaps, emitHeader, inlineBorrowed := if embedded then adapter else "",
            valueSignature := if byValue && !embedded then
              some ⟨inputs, publication.fields.map (fun l => (l.name, Object.rustType l.carrier)), rustObjects⟩ else none }
 

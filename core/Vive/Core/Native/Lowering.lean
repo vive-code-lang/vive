@@ -23,11 +23,19 @@ def Lowering.wordHelpers (l : Lowering) : List String :=
   l.widths.map (C.signedHelper l.layout.namePrefix) ++
     l.lanes.map fun (op,width) => C.laneHelper l.layout.namePrefix op width
 
+def Lowering.renderWithTypes (l : Lowering) (inlineRoot : Option InlineRoot := none)
+    (tables : PreparedTables := .empty) (prepared : LinearByteFold.PreparedKernels := fun _ => none)
+    (wrappers : List String := []) (boundary : List Ty := [])
+    (providerIncludes : List String := []) (inlineWorkers : Std.HashSet String := {})
+    (locate := true) : Result (C.TranslationUnit × List TypeExtent) := do
+  let (types,extents) ← l.layout.emitWithTypes l.graph boundary providerIncludes locate
+  let defs ← l.definitions inlineRoot tables prepared wrappers (inlineWorkers := inlineWorkers)
+  return (⟨types :: l.wordHelpers,defs⟩,extents)
+
 def Lowering.render (l : Lowering) (inlineRoot : Option InlineRoot := none)
     (tables : PreparedTables := .empty) (prepared : LinearByteFold.PreparedKernels := fun _ => none)
     (wrappers : List String := []) (boundary : List Ty := [])
-    (providerIncludes : List String := []) (inlineWorkers : Std.HashSet String := {}) : Result C.TranslationUnit := do
-  return ⟨[← l.layout.emit l.graph boundary providerIncludes] ++ l.wordHelpers,
-          ← l.definitions inlineRoot tables prepared wrappers (inlineWorkers := inlineWorkers)⟩
+    (providerIncludes : List String := []) (inlineWorkers : Std.HashSet String := {}) : Result C.TranslationUnit :=
+  Prod.fst <$> l.renderWithTypes inlineRoot tables prepared wrappers boundary providerIncludes inlineWorkers false
 
 end Vive.Core.Native
