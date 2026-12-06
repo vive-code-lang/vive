@@ -32,7 +32,7 @@ structure Prepared (r : Reference s c) (path text : String) (deps : DeclarationF
 theorem Prepared.actual (cert : Prepared r path text deps types)
     (cached : Vive.Source.prepareFrame text (some path) deps exports nominalNames = .ok frame) : cert.out = frame.expansion := by
   have same : expandFrame (some path) text deps = .ok frame.expansion := by
-    rcases Headers.prepareFrame_iff.mp cached with ⟨h,_,_,rfl⟩ | ⟨_,_,h,_,rfl⟩ <;> exact h
+    rcases Headers.prepareFrame_iff.mp cached with ⟨h,_,_,_,_,rfl⟩ | ⟨_,_,h,_,rfl⟩ <;> exact h
   exact Except.ok.inj ((preparation_iff.mpr cert.expansion).symm.trans same)
 
 theorem Prepared.compiler (cert : Prepared r path text deps types)

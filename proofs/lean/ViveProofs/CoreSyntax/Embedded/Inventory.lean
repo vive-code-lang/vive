@@ -65,6 +65,6 @@ theorem frame (run : File.Mixed text file imports prepared true module saved)
     Physical text (file.getD "<source>") (Vive.Source.bodyContext file imports prepared true).sites item.2.1 := by
   obtain ⟨i,key⟩ := List.getElem?_of_mem member
   rw [Array.getElem?_toList] at key
-  exact (recorded run rfl key).physical
+  exact (recorded run.2 rfl key).physical
 
 end ViveProofs.CoreSyntax.Embedded

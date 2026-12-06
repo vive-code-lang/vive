@@ -149,10 +149,11 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) :
   return {header := {header with content := .text (Frame.TypeNames.dataNotation (header.words ++ fields.toList ++ traits))}}
 
 def Context.variant (ctx : Context) (s : Scope) (row : Line) : Scope := Id.run do
+  let d := ctx.types.declaration {header := row}
+  let s := {s with calls := s.calls.withType d}
   if row.words.head? == some "private" then
     if ctx.exportedOnly then return s
     return {s with privateCases := s.privateCases.includeVariant row}
-  let d := ctx.types.declaration {header := row}
   return {s with codes := s.codes.includeVariant row, shapes := s.shapes.add d.words}
 
 def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
@@ -166,7 +167,7 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
   let mut calls := s.calls
   let mut shapes := s.shapes
   for d in ds do
-    calls := calls.withImplementation d
+    calls := (calls.withType d).withImplementation d
     if let some p := d.procedure then
       let (name,c) ← Frame.Callable.ofProcedure d.header p
       calls := calls.declare name c ctx.exportedOnly
@@ -275,10 +276,14 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     return {s with calls.bindings := s.calls.bindings.insert name}
   if isNamespace slice then
     return {s with qualifier := ← namespacePrefix ctx.path r.number slice}
+  if LocalTypes.starts slice then return s
   if Frame.variantHead slice then return ctx.variant s (ctx.line r)
-  if [["record"],["mobile","record"],["type"],["host"]].any starts then
+  let product := (RowHead.after? slice "private").getD slice
+  let product := (RowHead.after? product "mobile").getD product
+  if ["record","type","resource","host"].any (fun k => RowHead.begins product [k]) then
     let d := ctx.types.declaration {header := ctx.line r}
-    return {s with calls := s.calls.withAlias d,shapes := s.shapes.add d.words}
+    let shapes := if d.isPrivate || d.words.head? == some "resource" then s.shapes else s.shapes.add d.words
+    return {s with calls := s.calls.withType d,shapes}
   if starts ["table"] then return {s with tables := addTable s.tables (lineTokens slice)}
   if starts ["private","table"] && !ctx.exportedOnly then
     return {s with privateTables := addTable s.privateTables (lineTokens slice).tail!}

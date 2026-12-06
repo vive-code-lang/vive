@@ -34,6 +34,7 @@ structure Callables where
   directImports : Std.HashSet String := {}
   hidden : Std.HashMap String Source.Line := {}
   nominals : TypeNames := {}
+  typeOrigins : Std.HashMap String (List String) := {}
   package : Option PackageResolver := none
   members : MemberNames := {}
   associated : Associations := {}
@@ -101,8 +102,17 @@ private def placeEvidence (shapes : RecordShapes) (lookup : String → Option St
 
 namespace Callables
 
-def withAlias (s : Callables) (d : Source.Declaration) : Callables :=
-  if d.words.head? == some "type" then {s with aliases := d.header :: s.aliases} else s
+/-- A client can name an opaque type returned by an imported function even
+    when the producer keeps its representation private. -/
+def withType (s : Callables) (d : Source.Declaration) : Callables := Id.run do
+  let some name := TypeNames.declared? d | return s
+  let origin := d.header.file.getD "<source>"
+  let typeOrigins := s.typeOrigins.insert name (origin :: s.typeOrigins.getD name [])
+  let aliases := if d.words.head? == some "type" then d.header :: s.aliases else s.aliases
+  return {s with aliases,typeOrigins}
+
+def knowsType (s : Callables) (name : String) : Bool :=
+  (s.typeOrigins.getD name []).any fun path => s.reachable.all (·.get.contains path)
 
 /-- All callers share this scope. An ordinary structural match needs no
     alias table and keeps the author's spelling in the inferred place. -/
@@ -358,7 +368,8 @@ def withImplementation (s : Callables) (d : Source.Declaration) : Callables := I
 /-- Build the shared index before attaching it to any caller. Keep just the
     declaration site of a private procedure for failed lookups. -/
 def publish (scope declarations : Callables) (symbol : String → String := id) : Callables :=
-  let scope := {scope with aliases := declarations.aliases ++ scope.aliases,
+  let typeOrigins := declarations.typeOrigins.fold (fun m n origins => m.insert n (origins ++ m.getD n [])) scope.typeOrigins
+  let scope := {scope with typeOrigins,aliases := declarations.aliases ++ scope.aliases,
                             associated := scope.associated.combine declarations.associated}
   let scope := declarations.hidden.fold (fun s n l => s.hide (symbol n) l) scope
   declarations.own.fold (fun s n c =>
@@ -372,7 +383,8 @@ def publish (scope declarations : Callables) (symbol : String → String := id) 
 def withLocals (s declarations : Callables) :=
   let s := if s.aliasScope.isSome then s else {s with aliases := declarations.aliases}.bindAliases
   let members := declarations.members.fold (fun (m : MemberNames) k ns => m.insert k (ns ++ m.getD k [])) s.members
-  {s with own := declarations.own, bindings := declarations.bindings, members,
+  let nominals := if declarations.nominals.isEmpty then s.nominals else s.nominals.insertMany declarations.nominals
+  {s with own := declarations.own, bindings := declarations.bindings, members,nominals,
           associated := s.associated.combine declarations.associated}
 
 def toList (s : Callables) : List (String × Callable) :=

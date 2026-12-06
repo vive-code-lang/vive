@@ -525,6 +525,28 @@ end
 `IOAction` asks the package to export `VIVE_CODES_IO_ACTION`.
 Write an explicit macro name after `c` to keep a different spelling.
 
+### Use local names for related types
+
+When several types in a file share a prefix, list the suffixes once.
+Use each shorter name in a signature, record field or constructor.
+
+```vive
+types Lane: Packet Header
+
+record LanePacket payload:word derive copy forget
+record LaneHeader packet:Packet derive copy forget
+
+fn wrap(x:word) -> result:Header
+  packet := Packet(x)
+  return Header(packet)
+```
+
+A caller of `wrap` receives a `LaneHeader` containing a `LanePacket`.
+The short names belong to the file that declares them. Another file can
+choose its own `Packet`. To choose a name independently of the prefix,
+write `private type Row = LanePacket`. A binding covers the whole file,
+including declarations above it. [Run the two-module example](../core/tests/integration/source_forms/logical_calls.py).
+
 ### Visit and copy record fields
 
 Inside a procedure, `static for field in Cursor` expands its body once

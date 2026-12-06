@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.LocalTypes
 import Vive.Source.Blocks
 import Vive.Source.FileNames
 import Vive.Surface.Frame.ColumnTypes
@@ -25,7 +26,7 @@ def isCodeSelection (s : Substring) := (s.dropPrefix? "codes:".toSubstring).isSo
 def isSignatureDefault (s : Substring) := (s.dropPrefix? "signature:".toSubstring).isSome
 
 def isHeaderDirective (s : Substring) :=
-  isCodeSelection s || isSignatureDefault s || Surface.Frame.ColumnTypes.starts s ||
+  LocalTypes.starts s || isCodeSelection s || isSignatureDefault s || Surface.Frame.ColumnTypes.starts s ||
     RowHead.begins s ["signature"]
 
 def isNamespace (s : Substring) :=

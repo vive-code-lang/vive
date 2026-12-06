@@ -13,7 +13,7 @@ theorem origin (read : embeddedBodies text file env = .ok (module,saved)) (hit :
     ∃ p, Headers.Bound text (some file) false env.calls.nominals id p ∧
       Pair text (bodyContext (some file) env p true) k item := by
   obtain ⟨p,initial,walk⟩ := (File.embeddedBodies_iff ..).mp read
-  exact ⟨p,initial,pair walk rfl hit⟩
+  exact ⟨p,initial,pair walk.2 rfl hit⟩
 
 /-- The header precedes the `surface frame` directive. The frame
     tokens are scanned from the braced interval captured there. -/

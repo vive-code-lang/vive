@@ -94,7 +94,7 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
       let (updated,group) ← Surface.Frame.CodeColumns.declare codes d
       let _ ← Surface.Frame.CodeColumns.header group d id
       codes := updated
-    calls := (calls.withAlias d).withImplementation d
+    calls := (calls.withType d).withImplementation d
     if let some p ← d.procedure? then
       let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
       calls := calls.declare name c exportedOnly
@@ -133,6 +133,7 @@ private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : Fr
 /-- The logical declarations and their bodies share an expansion and line
     numbering. Keep their parsed headers until the bodies have been lowered. -/
 structure FrameSource where
+  localTypes : LocalTypes.Scope := {}
   expansion : Option Surface.Frame.Expansion := none
   headers : Bodies.Headers := {}
   interfaces : Bodies.Interfaces := {}
@@ -149,11 +150,15 @@ def FrameSource.localScope (s : FrameSource) : FrameInterface :=
 
 def frameHeaders (source : String) (file : Option String) (exportedOnly := false)
     (types : Surface.Frame.TypeNames := {}) (locate : Line → Line := id) : Except String FrameSource := do
-  let ctx : Headers.Context := {file,exportedOnly,types,locate,hidden := Comments.hidden source}
+  let hidden := Comments.hidden source
+  let localTypes ← LocalTypes.read file source hidden types
+  let types := types.insertMany localTypes.names
+  let ctx : Headers.Context := {file,exportedOnly,types,locate,hidden}
   let out ← Rows.foldM source ctx.step {} {}
   let s := out.scope
-  let scope : FrameInterface := {calls := s.calls,shapes := s.shapes,tables := s.tables,codes := s.codes}
-  return {headers := out.headers,interfaces := out.interfaces,scope,privateTables := s.privateTables,
+  let calls := {s.calls with nominals := localTypes.names}
+  let scope : FrameInterface := {calls,shapes := s.shapes,tables := s.tables,codes := s.codes}
+  return {localTypes, headers := out.headers,interfaces := out.interfaces,scope,privateTables := s.privateTables,
           privateCases := s.privateCases}
 
 /-- Map locations in expanded source back to the originating file or template. -/
@@ -186,8 +191,12 @@ def bodyContext (file : Option String) (imports : FrameInterface) (prepared : Fr
    tables,codes := interface.codes,retain,sites := prepared.expansion.map (·.sites) |>.getD #[],
    surfaceNotes := prepared.expansion.isSome || !prepared.headers.isEmpty || !prepared.interfaces.isEmpty}
 
+def FrameInterface.knowsType (s : FrameInterface) (name : String) : Bool :=
+  s.calls.knowsType name || (s.shapes.lookup? name).isSome
+
 def coreBodies (source : String) (file : Option String) (imports : FrameInterface)
-    (prepared : FrameSource) (retain : Bool) : Except String (Module × Embedded) :=
+    (prepared : FrameSource) (retain : Bool) : Except String (Module × Embedded) := do
+  prepared.localTypes.check imports.knowsType
   (bodyContext file imports prepared retain).read source imports.shapes
 
 /-- Recover Surface blocks while they still carry tokens or authored text. -/

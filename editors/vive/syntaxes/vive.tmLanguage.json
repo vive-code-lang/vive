@@ -23,7 +23,7 @@
       }
     },
     {
-      "match": "\\b(domain|type|record|resource|sum|variant|interface|frame|opaque)\\s+([A-Za-z_]\\w*)",
+      "match": "\\b(domain|types?|record|resource|sum|variant|interface|frame|opaque)\\s+([A-Za-z_]\\w*)",
       "captures": {
         "1": { "name": "storage.type.vive" },
         "2": { "name": "entity.name.type.vive" }

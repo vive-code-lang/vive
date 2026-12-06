@@ -30,6 +30,7 @@ def FramedText.ofFile (src : String) (prepared : Source.FrameSource)
     (scope : Source.FileNames) (imports : Frame.Tables) (owner? : Option Names := none) : FramedText :=
   let tables := imports.insertMany prepared.scope.tables.toList
   let types := owner?.elim scope.types fun ctx => scope.types.insertMany ctx.typeNames
+  let types := types.insertMany prepared.localTypes.names
   ⟨(prepared.expansion.map (·.source)).getD src, prepared.headers, {scope with types},
     tables.insertMany prepared.privateTables.toList,owner?,prepared.expansion⟩
 

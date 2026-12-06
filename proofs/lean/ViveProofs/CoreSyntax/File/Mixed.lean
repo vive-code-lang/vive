@@ -47,11 +47,16 @@ theorem context_iff (p : Aligned text (ctx : Context).interfaces) :
     exact ⟨out,(walk_iff doc (agreement p) .start).mpr walk,(finish_eq ..).mpr done⟩
 
 def Mixed (text : String) (file : Option String) (imports : FrameInterface) (prepared : FrameSource)
-    (retain : Bool) := Grouped text (bodyContext file imports prepared retain) imports.shapes
+    (retain : Bool) (m : Module) (saved : Vive.Source.Embedded) :=
+  prepared.localTypes.check imports.knowsType = .ok () ∧
+    Grouped text (bodyContext file imports prepared retain) imports.shapes m saved
 
 theorem coreBodies_iff (p : Aligned text prepared.interfaces) : coreBodies text file imports prepared retain = .ok (m,saved) ↔
-    Mixed text file imports prepared retain m saved :=
-  context_iff (ctx := bodyContext file imports prepared retain) p
+    Mixed text file imports prepared retain m saved := by
+  unfold coreBodies Mixed
+  cases prepared.localTypes.check imports.knowsType with
+  | error _ => simp [bind,Except.bind]
+  | ok unit => cases unit; simpa [bind,Except.bind] using context_iff (ctx := bodyContext file imports prepared retain) p
 
 def Ready (text : String) (p : FrameSource) := Aligned ((p.expansion.map (·.source)).getD text) p.interfaces
 

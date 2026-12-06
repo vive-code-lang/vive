@@ -389,6 +389,45 @@ fn caller(n) -> first last accepted
         assert result.returncode == 1 and diagnostic in result.stderr, result.stderr
 
 
+def check_local_types(work):
+    (work / "lane.vive").write_text("""types Lane: Packet Header
+record LanePacket payload:word derive copy forget
+record LaneBox<Packet> field:Packet derive copy forget
+private record LaneHeader packet:Packet derive copy forget
+fn lane(x:word) -> result:Header
+  let box:LaneBox<word> = LaneBox(x)
+  packet := Packet(box.field)
+  return Header(packet)
+fn unwrap(x:ref<Header>) -> y:word = x.packet.payload
+""")
+    (work / "ring.vive").write_text("""private type Packet = RingPacket
+record RingPacket<T> first second:T derive copy forget
+fn ring(x:word) -> result:Packet<word> = Packet(x, x +% 1)
+""")
+    imports = "import lane.vive\nimport ring.vive\n"
+    fn = export(work, imports + """types Lane: Header
+fn caller(x:word) -> a b c:word
+  let left:Header = lane(x)?
+  let right:RingPacket<word> = ring(x)?
+  return unwrap(&left)?, right.first, right.second
+""", [WORD])
+    assert observe(fn, 19) == (19, 19, 20)
+
+    path = work / "bad.vive"
+    for source, message in [
+        ("fn f(x:Packet) -> y:Packet = x\n", "unknown"),
+        ("types Lane: Packet Packet\n", "already in scope"),
+        ("types Ring: Absent\n", "unknown type 'RingAbsent'"),
+        ("private type LanePacket = RingPacket\n", "already in scope"),
+        ("types Lane: Packet\nrecord Packet value:word\n", "already in scope"),
+        ("types Lane:\n", "expected types Prefix"),
+    ]:
+        path.write_text(imports + source)
+        result = subprocess.run([CORE / ".lake/build/bin/vive", "check", path], capture_output=True, text=True)
+        assert result.returncode == 1 and message in result.stderr, result.stderr
+
+
+
 def check_private_calls(work):
     (work / "provider.vive").write_text("""places: word
 private fn pair(x) -> a b = x, x
@@ -801,6 +840,8 @@ def main():
         check_fragment_bodies(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_tuple_ranges(Path(directory))
+    with tempfile.TemporaryDirectory() as directory:
+        check_local_types(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_tuple_binding(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
