@@ -76,8 +76,144 @@ def execute (path : String) (p : FamilyPass.Prepared) : Except String Batch :=
   if p.rows.any invokes then walk path p.families p.rows (hidden p) 0 ⟨p.expanded,#[]⟩
   else pure ⟨p.expanded,p.rows⟩
 
+namespace Body
+
+/-- A position in the ordinary expansion. No substitution touches a
+    supplied block. Only its leading indentation is translated. -/
+structure Placement (n : Nat) where
+  index : Fin n
+  shift : Int
+
+def align (r : ExpandedRow) (width : Nat) : ExpandedRow :=
+  let old := FamilyBody.padding r.text
+  if width == old then r else
+    let edit : Replacement := ⟨0,old,width⟩
+    ⟨String.mk (List.replicate width ' ') ++ r.text.trimLeft,
+     {r.origin with changes := edit :: r.origin.changes}⟩
+
+def Placement.read (rs : Array ExpandedRow) (p : Placement rs.size) :=
+  let r := rs[p.index]
+  if p.shift == 0 then r else align r (FamilyBody.padding r.text + p.shift).toNat
+
+/-- A fragment can end with another open fragment. Keep the lexical
+    request in the stream until its surrounding block is in place. -/
+inductive Piece where
+  | line (site : ExpandedRow) (index : Nat) (trivia : Bool)
+  | call (site : ExpandedRow) (before : List Piece)
+      (after_ : Option (Nat × List Piece))
+
+def Piece.row : Piece → ExpandedRow
+  | .line site .. | .call site .. => site
+
+def Piece.content : Piece → Bool
+  | .line _ _ note => !note
+  | .call .. => true
+
+abbrev Blocks := Option (Array Piece)
+
+def hole (u : Use) := u.family.body.findIdx? Collection.bodyMarker
+
+/-- All leaves preceding the first splice are already in final order.
+    Inner calls can begin the plan on behalf of their outer calls. -/
+def start (items : Blocks) (marker : Option Nat) (rows : Array ExpandedRow) : Blocks :=
+  if items.isNone && marker.isSome then some (rows.mapIdx fun i r => .line r i true)
+  else items
+
+def branch (site : ExpandedRow) (u : Use) (marker : Option Nat) (children : Array Piece) : Piece :=
+  match marker with
+  | none => .call site children.toList none
+  | some i =>
+    let col := FamilyBody.padding site.text + (FamilyBody.padding u.family.body[i]! - u.family.indent)
+    .call site (children.extract 0 i).toList (some (col,(children.extract (i+1) children.size).toList))
+
+def close (site : ExpandedRow) (u : Use) (marker : Option Nat) (before children : Blocks) : Blocks :=
+  match before,children with
+  | some items,some nested => some (items.push (branch site u marker nested))
+  | _,_ => children
+
+def line (r : ExpandedRow) (index : Nat) (masked : Bool) (source : Option Source.Rows.Row) : Piece :=
+  let text := (source.map (·.slice)).getD r.text.toSubstring
+  .line r index (masked || !FamilyBody.content r.text || (Lexer.noteRows? text).isSome)
+
+/-- Record block boundaries while resolving each invocation once. The
+    active path belongs to the provider of each individual row. -/
+def collect (path : String) (fs : DeclarationFamilies) (stack : List Pending)
+    (ignore : Nat → Bool) (notes : Array Source.Rows.Row) (at_ : Nat)
+    (out : Batch) (items : Blocks) : Except String (Batch × Blocks) := do
+  match stack with
+  | [] => return (out,items)
+  | (r,active)::rest =>
+    let masked := ignore at_
+    if !masked && invokes r then
+      let u ← resolve path fs r active
+      let kids ← prepend u (indentation r) (u.name::active) u.family.body.size []
+      let marker := hole u
+      let before := start items marker out.rows
+      let (next,children) ← collect path fs kids (fun _ => false) #[] 0 {out with expanded := true} (before.map fun _ => #[])
+      collect path fs rest ignore notes (at_+1) next (close r u marker before children)
+    else
+      let rows := out.rows.push r
+      let next := items.map fun xs => xs.push (line r (rows.size-1) masked notes[at_-1]?)
+      collect path fs rest ignore notes (at_+1) {out with rows} next
+partial_fixpoint
+
+abbrev Item := Piece × Int
+
+def depth (x : Item) : Int := FamilyBody.padding x.1.row.text + x.2
+
+def failure (path : String) (site : ExpandedRow) (reason : String) : Except String α :=
+  failAt (file path site) (.atPosition site.origin.number
+    (site.origin.column (FamilyBody.padding site.text + 1))) "S_SYNTAX" reason
+
+def nest (xs : List Piece) (delta : Int) : List Item := xs.map (·,delta)
+
+/-- Resolve outer splices before nested calls see their input. -/
+def arrange (path : String) (n : Nat) (stack : List Item)
+    (out : Array (Placement n)) : Except String (Array (Placement n)) := do
+  match stack with
+  | [] => return out
+  | (.line _ i note,d)::tail =>
+    if h : i < n then arrange path n tail (out.push ⟨⟨i,h⟩,if note then 0 else d⟩)
+    else throw "invalid statement fragment position"
+  | (.call _ kids none,d)::tail => arrange path n (nest kids d ++ tail) out
+  | (.call site pre (some (col,post)),d)::tail =>
+    let level := FamilyBody.padding site.text + d
+    let (body,rest) := tail.span fun x => !x.1.content || depth x > level
+    let some first := body.find? (·.1.content)
+      | failure path site "expected an indented fragment body"
+    let start := depth first
+    if let some bad := body.find? (fun x => x.1.content && depth x < start) then
+      failure path bad.1.row "inconsistent fragment body indentation"
+    let shift := col + d - start
+    let middle := body.map fun (piece,k) => (piece,k+shift)
+    arrange path n (nest pre d ++ middle ++ nest post d ++ rest) out
+partial_fixpoint
+
+def notes (p : FamilyPass.Prepared) (mask : Std.HashSet Nat) :=
+  if mask.isEmpty then #[] else Source.Rows.all (Expansion.pack p.rows).source
+
+def read (path : String) (p : FamilyPass.Prepared) : Except String (Batch × Blocks) :=
+  if p.rows.any invokes then
+    let mask := hidden p
+    collect path p.families (p.rows.toList.map (·,[])) mask.contains (notes p mask) 1 ⟨p.expanded,#[]⟩ none
+  else .ok (⟨p.expanded,p.rows⟩,none)
+
+def place (path : String) (rs : Array ExpandedRow) (tree : Blocks) :
+    Except String (Option (Array (Placement rs.size))) := do
+  let some items := tree | return none
+  return some (← arrange path rs.size (nest items.toList 0) #[])
+
+def render (rs : Array ExpandedRow) (order : Option (Array (Placement rs.size))) : Array ExpandedRow :=
+  match order with
+  | none => rs
+  | some items => items.map (Placement.read rs)
+
+end Body
+
 def finish (path : String) (p : FamilyPass.Prepared) : Except String (Option Expansion) := do
-  let out ← execute path p
-  return if out.expanded then some (Expansion.pack out.rows) else none
+  let (out,tree) ← Body.read path p
+  if !out.expanded then return none
+  let order ← Body.place path out.rows tree
+  return some (Expansion.pack (Body.render out.rows order))
 
 end Vive.Surface.Frame.FamilyFragment

@@ -64,6 +64,15 @@ fn remember(edit windows:slots<Window<word>>, i page count:word)
   on fail drop(item)
   state_store(edit windows, i, move item)?
 
+fn amend(edit windows:slots<Window<word>>, i count:word)
+  pos := i
+  expand UpdateSlot(windows, pos, item, saved)
+    pos += 1
+    item.rows = count
+    if count == 0
+      remember(edit windows, saved, 1, 7)?
+  guard count != 1
+
 fn finish(edit windows:slots<Window<word>>, i interrupt:word) -> count:word
   let row:Window<word>
   slots.take windows i row ?

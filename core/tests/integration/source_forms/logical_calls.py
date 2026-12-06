@@ -35,6 +35,48 @@ def observe(fn, *inputs):
     return tuple(v.value for v in values)
 
 
+def check_fragment_bodies(work):
+    (work / "mutate.vive").write_text("""fragment Update(xs, index, item)
+  slots.take xs index item ?
+  ..body
+  slots.put xs index item ?
+fragment EditPair(xs, low, high)
+  expand Update(xs, 0, low)
+    expand Update(xs, 1, high)
+      ..body
+""")
+    source = """import mutate.vive
+places: word
+fn caller(index) -> first second used
+  let xs:slots<word>
+  slots.init xs 2 ?
+  on fail drop(xs)
+  x, y = 10, 20
+  slots.put xs 0 x ?
+  slots.put xs 1 y ?
+  expand EditPair(xs, x, y)
+    x += index
+    y += x
+  n = xs.len
+  slots.take xs 0 x ?
+  slots.take xs 1 y ?
+  drop(xs)
+  return x, y, n
+"""
+    fn = export(work, source, [WORD])
+    assert observe(fn, 7) == (17, 37, 2)
+    assert not fn(2**64 - 1, *(c.byref(WORD()) for _ in range(3)))
+    for text, diagnostic in [
+        (source.replace("x += index", "x += )"), "caller.vive:11:10:"),
+        (source.replace("x += index\n    y += x", "/* empty */"), "expected an indented fragment body"),
+        ("fragment Twice()\n  ..body\n  ..body\n", "only one ..body"),
+    ]:
+        file = work / "caller.vive"
+        file.write_text(text)
+        bad = subprocess.run([CORE / ".lake/build/bin/vive", "check", file], capture_output=True, text=True)
+        assert bad.returncode == 1 and diagnostic in bad.stderr
+
+
 def check_result_lifetimes(work):
     fn = export(work, """places: word
 record Item value:word
@@ -429,6 +471,8 @@ fn caller(active) -> errors enabled all
 
 
 def main():
+    with tempfile.TemporaryDirectory() as directory:
+        check_fragment_bodies(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_tuple_binding(Path(directory))
     with tempfile.TemporaryDirectory() as directory:

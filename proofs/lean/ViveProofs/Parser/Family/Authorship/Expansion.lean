@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Authorship.Composed
+import ViveProofs.Parser.Family.Authorship.Column
 import ViveProofs.Parser.Family.Authorship.Projection
 import ViveProofs.Parser.Family.Lines.Expansion
 
@@ -52,7 +53,11 @@ private theorem successors (h : Chain path fs active first hops r) (defs : Scope
 structure Trail (texts : Texts) (path : String) (addr : Address) (row : ExpandedRow) : Prop where
   root : Original texts path addr.root
   hops : ∀ x ∈ addr.hops, Linked texts path x
-  final : Original texts path row
+  leaf : Original texts path addr.leaf
+  placement : row = Vive.Surface.Frame.FamilyFragment.Body.align addr.leaf addr.indent
+
+theorem Trail.final (h : Trail texts path addr row) : Placed texts path row :=
+  ⟨_,_,h.leaf,h.placement⟩
 
 theorem reached (hit : Reached file src deps i a row codes) (member : (file.getD "<source>",src) ∈ texts)
     (imports : Scope texts deps) : Trail texts (file.getD "<source>") a row := by
@@ -62,7 +67,7 @@ theorem reached (hit : Reached file src deps i a row codes) (member : (file.getD
   obtain ⟨_,_,live,phase⟩ := doc.event (e:=e) (by rw [eq]; simp)
   have origin := step phase live defs member doc.input _ (List.mem_of_getElem? index)
   obtain ⟨hops,finish⟩ := successors chain defs origin
-  exact ⟨origin,hops,finish⟩
+  exact ⟨origin,hops,finish,hit.last⟩
 
 theorem Scope.lines (defs : Scope texts deps) : Lines.Providers deps := by
   intro n d hit

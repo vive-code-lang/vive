@@ -20,10 +20,38 @@ theorem trace (h : Expansion.Trace path text deps p ts codes) (defs : Providers 
   obtain ⟨emitted,fs⟩ := pass h.declarations defs books
   exact series h.fragments fs emitted
 
+open Vive.Surface.Frame.FamilyFragment.Body (align render Placement)
+
+private theorem aligned {r : ExpandedRow} (h : Single r.text) (w : Nat) : Single (align r w).text := by
+  unfold align
+  dsimp only
+  split
+  · exact h
+  · unfold Single
+    dsimp only
+    rw [Text.trimLeft]
+    change '\n' ∉ List.replicate w ' ' ++ r.text.toList.dropWhile Char.isWhitespace
+    simp only [List.mem_append,not_or]
+    refine ⟨by simp,fun m => h ?_⟩
+    rw [←List.takeWhile_append_dropWhile (l:=r.text.toList) (p:=Char.isWhitespace)]
+    exact List.mem_append_right _ m
+
 theorem file (h : Expansion.File key text deps rows codes) (defs : Providers deps)
     (books : Projection.Books codes := by exact Projection.init) : OutputRows rows := by
-  obtain ⟨_,_,_,plan,_,rfl⟩ := h
-  exact trace plan defs books
+  obtain ⟨_,_,ts,plan,_,order,_,rfl⟩ := h
+  have original := trace plan defs books
+  cases order with
+  | none => simpa [render] using original
+  | some items =>
+    intro r hit
+    rw [render,Array.toList_map] at hit
+    obtain ⟨at_,_,rfl⟩ := List.mem_map.mp hit
+    have ok : Single (leaves ts).toArray[at_.index].text := original _ (by simp)
+    unfold Placement.read
+    dsimp only
+    split
+    · exact ok
+    · exact aligned ok _
 
 theorem reached_iff (defs : Providers deps) (src : expandFrame key text deps codes = .ok (some e))
     (books : Projection.Books codes := by exact Projection.init) :

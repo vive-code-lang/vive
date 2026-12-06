@@ -4,8 +4,8 @@ import ViveProofs.CoreSyntax.Composition.Template.Interval
 import ViveProofs.Parser.Family.Expansion.Source
 
 /-! Each concrete table or map survives in the expansion as an
-    unbroken span. Its final offset counts the leaves contributed
-    by all preceding roots, including expanded fragment calls. -/
+    unbroken span of the ordinary leaves. Explicit block placement
+    maps those leaves to the final text and source sites. -/
 namespace ViveProofs.CoreSyntax.Composition.Template
 open Grammar (Rules Rule Derives Vocabulary)
 open Parser.Family.Pass (Document Event)
@@ -51,14 +51,34 @@ theorem Retained.window (r : Retained sg cg trees root name p b rs) :
   rw [r.written,←r.length]
   simp [slice]
 
+open Parser.Family.Fragment (blocks Ordinary positions ordinals)
+open Vive.Surface.Frame.FamilyFragment.Body renaming place → placeRows, render → placedRows
+
+def Emitted (path : String) (prep : Vive.Surface.Frame.FamilyPass.Prepared) (trees : List Tree)
+    (out : Vive.Surface.Frame.Expansion) :=
+  match blocks prep trees with
+  | none => packed (leaves trees) = out
+  | some tree => ∃ items : Array (Vive.Surface.Frame.FamilyFragment.Body.Placement (leaves trees).toArray.size),
+      placeRows path (leaves trees).toArray (some tree) = Except.ok (some items) ∧
+      (positions items).Perm (ordinals tree.toList) ∧ packed (placedRows (leaves trees).toArray (some items)).toList = out
+
+theorem Emitted.ordinary (h : Emitted path prep trees out) (plain : Ordinary trees) : packed (leaves trees) = out := by
+  simpa [Emitted,plain.blocks] using h
+
 theorem Verified.expansion (h : Verified sg cg path text) (output : Vive.Source.expandFrame (some path) text deps = .ok (some out)) :
     ∃ prepared src es last trees, Parser.Family.Pass.Document path text deps prepared src es last ∧
-      Roots path text prepared trees ∧ packed (leaves trees) = out ∧
+      Roots path text prepared trees ∧ Emitted path prepared trees out ∧
       ∀ (k j i : Nat) e b p name, es[k]? = some e → e.cause = .selection b → (parts b)[i]? = some p →
         rule p = some name → j < b.family.rows.size →
         Retained sg cg trees (first es b k j i) name p b (interval e b j i p) := by
-  obtain ⟨_,⟨_,_,_,trace,_,rfl⟩,eq⟩ := Parser.Family.Expansion.source_iff.mp output
+  obtain ⟨_,⟨_,prep,ts,trace,_,order,run,rfl⟩,eq⟩ := Parser.Family.Expansion.source_iff.mp output
   obtain ⟨_,_,_,doc⟩ := trace.declarations
-  exact ⟨_,_,_,_,_,doc,trace.fragments,eq,fun _ _ _ _ _ _ _ a b c d l => h.retained doc trace.fragments a b c d l⟩
+  refine ⟨_,_,_,_,_,doc,trace.fragments,?_,fun _ _ _ _ _ _ _ a b c d l => h.retained doc trace.fragments a b c d l⟩
+  unfold Emitted
+  cases hs : blocks prep ts <;> rw [hs] at run
+  · have none_ : order = none := Except.ok.inj run.symm
+    simpa [none_,placedRows] using eq
+  · obtain ⟨items,rfl,cover_⟩ := Parser.Family.Fragment.placed run
+    exact ⟨items,run,cover_,eq⟩
 
 end ViveProofs.CoreSyntax.Composition.Template

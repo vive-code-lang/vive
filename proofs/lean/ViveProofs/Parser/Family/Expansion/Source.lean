@@ -37,9 +37,10 @@ theorem error_iff : expandFrame file src deps codes = .error msg ↔ Requested s
   · rw [Directive.direct found]; simp [found]
 
 theorem File.unique (h : File file src deps rows codes) (k : File file src deps other codes) : rows = other := by
-  obtain ⟨_,_,_,a,_,rfl⟩ := h
-  obtain ⟨_,_,_,b,_,rfl⟩ := k
-  rw [(a.unique b).2]
+  obtain ⟨_,_,_,a,_,_,one,rfl⟩ := h
+  obtain ⟨_,_,_,b,_,_,two,rfl⟩ := k
+  obtain ⟨rfl,rfl⟩ := a.unique b
+  rw [Except.ok.inj (one.symm.trans two)]
 
 theorem site_iff (file_ : File file src deps rows codes) (accepted : expandFrame file src deps codes = .ok (some out)) :
     out.site? (k+1) = some origin ↔ ∃ r, rows[k]? = some r ∧ r.origin = origin := by

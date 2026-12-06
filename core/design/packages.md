@@ -1270,6 +1270,20 @@ fn keep_pins(edit pins:slots<PagePin>, next:word)
 If `next` is zero, the occupied slot refuses the second pin. The
 caller disposes of that temporary. The first pin stays in the store.
 
+Use `expand UpdateSlot(table, i, item, at)` from
+[`acquire`](../std/acquire.vive) to take an item while its store
+is available to the caller’s indented block. Choose a fresh name for
+the saved index `at` and leave it unchanged. If the slot is empty,
+the block does not run. On fall-through the helper puts the item back
+at the saved index. When a guard or a checked operation propagates
+a refusal, the handler drops the removed item and keeps intervening
+edits, including a replacement in that slot. Explicit `return` and
+`fail` bypass the handler and the put. They must discharge any live
+ownership obligations themselves.
+At the end of the block the failure handler goes out of scope.
+See [`amend` and `update`](../tests/integration/allocators/pins.vive)
+for the difference between taking ownership and borrowing a slot.
+
 In C, zero-initialize each `vv_slot_state` and pass its address.
 Exports in one package share a disposer for each resident type.
 The wrapper rejects conflicting handle addresses and incompatible types before

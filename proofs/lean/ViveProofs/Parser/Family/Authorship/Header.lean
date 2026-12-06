@@ -19,11 +19,11 @@ structure HeaderSite (texts : Texts) (file : Option String) (e : Image) (n : Nat
     (line : Line) : Prop where
   input : Point (file.getD "<source>") file n row.text line
   indexed : e.site? n = some row.origin
-  original : Original texts (file.getD "<source>") row
+  original : Placed texts (file.getD "<source>") row
   location : Relocated texts row line (e.locate line)
 
 private theorem make (p : Point (file.getD "<source>") file n row.text line) (hit : e.site? n = some row.origin)
-    (r : Original texts (file.getD "<source>") row) : HeaderSite texts file e n row line :=
+    (r : Placed texts (file.getD "<source>") row) : HeaderSite texts file e n row line :=
   ⟨p,hit,r,locate (by rwa [p.file]) (by rwa [p.number])⟩
 
 theorem prepared_header (exp : Vive.Source.prepareFrame text file deps exports types codes = .ok p)

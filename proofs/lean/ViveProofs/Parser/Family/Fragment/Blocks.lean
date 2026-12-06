@@ -1,0 +1,205 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Fragment.Execute
+
+/-! Block placement uses a single traversal. It sees exactly the
+    ordinary declaration and fragment trees, including their first
+    refusal. Each position counts the preceding leaves. -/
+namespace ViveProofs.Parser.Family.Fragment
+open Vive.Surface.Frame (ExpandedRow DeclarationFamilies)
+open Vive.Surface.Frame.FamilyPass (Prepared)
+open Vive.Surface.Frame.FamilyFragment (Batch Pending hidden invokes indentation)
+open Vive.Surface.Frame.FamilyFragment.Body (Blocks hole start close line collect)
+
+def pieces (ts : List Tree) (ignore : Nat → Bool) (notes : Array Vive.Source.Rows.Row)
+    (i : Nat) (seen : Array ExpandedRow) (out : Blocks) : Blocks :=
+  match ts with
+  | [] => out
+  | .leaf r :: tail =>
+    let next := out.map fun xs => xs.push (line r seen.size (ignore i) notes[i-1]?)
+    pieces tail ignore notes (i+1) (seen.push r) next
+  | .branch r u kids :: tail =>
+    let before := start out (hole u) seen
+    let nested := pieces kids (fun _ => false) #[] 0 seen (before.map fun _ => #[])
+    pieces tail ignore notes (i+1) (seen ++ (leaves kids).toArray) (close r u (hole u) before nested)
+termination_by sizeOf ts
+
+private theorem done : collect path fs [] ignore notes i batch out = .ok (batch,out) := by rw [collect]; rfl
+
+private theorem shift (b : Batch) (r) (ts) :
+    extend {b with rows:=b.rows.push r} ts = extend b (.leaf r :: ts) := by
+  simp [extend,leaves,Tree.changed,←Array.toList_inj]
+
+private theorem join (b : Batch) (r) (u) (cs ts) :
+    extend (extend {b with expanded:=true} cs) ts = extend b (.branch r u cs :: ts) := by
+  simp [extend,leaves,Tree.changed]
+
+private theorem descend (h : Ready path fs r a u kids) (ok : ignore i = false) :
+    collect path fs ((r,a)::tail) ignore notes i b out = (do
+      let before := start out (hole u) b.rows
+      let (next,children) ← collect path fs (under (u.name::a) kids) (fun _ => false) #[] 0
+        {b with expanded:=true} (before.map fun _ => #[])
+      collect path fs tail ignore notes (i+1) next (close r u (hole u) before children)) := by
+  rw [collect,ok,invokes_iff.mpr h.1]
+  simp only [Bool.not_false,Bool.true_and,↓reduceIte,resolve_iff.mpr h.2.1,bind,Except.bind,
+    prepend_iff.mpr ⟨kids,h.2.2,rfl⟩,List.append_nil]
+
+private theorem Forest.blocks (h : Forest path fs ps ts) (tail : List Pending) (i : Nat) (b : Batch) (out : Blocks) :
+    collect path fs (ps++tail) (fun _ => false) #[] i b out =
+      collect path fs tail (fun _ => false) #[] (i+ps.length) (extend b ts)
+        (pieces ts (fun _ => false) #[] i b.rows out) := by
+  induction h generalizing tail i b out with
+  | empty => simp [pieces]
+  | leaf plain _ ih =>
+    rw [List.cons_append,collect]
+    simp only [Bool.not_false,Bool.true_and,if_neg (mt invokes_iff.mp plain)]
+    rw [ih,pieces,shift]
+    simp [Nat.add_comm,Nat.add_left_comm,Nat.add_assoc]
+  | @branch r a u _ _ _ _ ready _ _ kids rest =>
+    rw [List.cons_append,descend ready rfl]
+    have inner := kids [] 0 {b with expanded:=true} ((start out (hole u) b.rows).map fun _ => #[])
+    rw [List.append_nil,done] at inner
+    simp only [inner,bind,Except.bind]
+    rw [rest,pieces,←join]
+    simp [extend,Nat.add_comm,Nat.add_left_comm,Nat.add_assoc]
+
+private theorem Series.blocks {rows : List ExpandedRow} (h : Series path fs m i rows ts) (same : ∀ i, ignore i = true ↔ m i)
+    (tail : List Pending) (b : Batch) (out : Blocks) :
+    collect path fs (under [] rows ++ tail) ignore notes i b out =
+      collect path fs tail ignore notes (i+rows.length) (extend b ts) (pieces ts ignore notes i b.rows out) := by
+  induction h generalizing tail b out with
+  | nil => simp [under,pieces]
+  | @next n r _ rs _ root _ rest =>
+    change collect path fs ((r,[])::(under [] rs ++ tail)) _ _ _ _ _ = _
+    cases root with
+    | leaf copy =>
+      have no : ¬(!ignore n && invokes r) := by
+        intro hit
+        obtain ⟨neg,pos⟩ := Bool.and_eq_true_iff.mp hit
+        exact copy ⟨fun yes => by simp [(same n).mpr yes] at neg, invokes_iff.mp pos⟩
+      rw [collect,if_neg no,rest,pieces,shift]
+      simp [Nat.add_comm,Nat.add_left_comm,Nat.add_assoc]
+    | @branch u _ _ visible ready kids =>
+      rw [descend ready (Bool.eq_false_iff.mpr (mt (same _).mp visible))]
+      have inner := kids.blocks [] 0 {b with expanded:=true} ((start out (hole u) b.rows).map fun _ => #[])
+      rw [List.append_nil,done] at inner
+      simp only [inner,bind,Except.bind]
+      rw [rest,pieces,←join]
+      simp [extend,Nat.add_comm,Nat.add_left_comm,Nat.add_assoc]
+
+private theorem Fault.blocks (h : Fault path fs r a msg) (ok : ignore i = false) :
+    collect path fs ((r,a)::tail) ignore notes i b out = .error msg := by
+  cases h with
+  | request inv bad =>
+    rw [collect,ok,invokes_iff.mpr inv]
+    simp only [Bool.not_false,Bool.true_and,↓reduceIte,refused_iff.mpr bad,bind,Except.bind]
+  | render inv picked bad =>
+    rw [collect,ok,invokes_iff.mpr inv]
+    simp only [Bool.not_false,Bool.true_and,↓reduceIte,resolve_iff.mpr picked,bind,Except.bind,failed_iff.mpr bad]
+
+private theorem Rejected.blocks (h : Rejected path fs ps msg) :
+    collect path fs ps (fun _ => false) #[] i b out = .error msg := by
+  induction h generalizing i b out with
+  | first bad => exact bad.blocks rfl
+  | child ready _ ih => rw [descend ready rfl]; simp only [ih,bind,Except.bind]
+  | @later x t xs _ one _ ih =>
+    change collect path fs ([x] ++ xs) _ _ _ _ _ = _
+    rw [one.blocks,ih]
+
+private theorem Failure.blocks (h : Failure path fs m i rows msg) (same : ∀ i, ignore i = true ↔ m i) :
+    collect path fs (under [] rows) ignore notes i b out = .error msg := by
+  induction h generalizing b out with
+  | @first i r msg rs issue =>
+    have ok := Bool.eq_false_iff.mpr (mt (same _).mp issue.1.1)
+    change collect path fs ((_,[]) :: _) _ _ _ _ _ = _
+    cases issue.2 with
+    | first fault => exact fault.blocks ok
+    | child ready bad => rw [descend ready ok]; simp only [bad.blocks,bind,Except.bind]
+    | later _ bad => cases bad
+  | @later i r t rs _ one _ ih =>
+    change collect path fs (under [] [r] ++ under [] rs) _ _ _ _ _ = _
+    rw [(Series.next one Series.nil).blocks same]
+    exact ih
+
+open Vive.Surface.Frame.FamilyFragment (execute)
+open Vive.Surface.Frame.FamilyFragment.Body (notes)
+open Vive.Surface.Frame.FamilyFragment.Body renaming read → readBlocks
+
+def blocks (p : Prepared) (ts : List Tree) : Blocks :=
+  if p.rows.any invokes then pieces ts (hidden p).contains (notes p (hidden p)) 1 #[] none else none
+
+/-- Test the selected definitions, independent of any unused imports. -/
+def Ordinary : List Tree → Prop
+  | [] => True
+  | .leaf _ :: tail => Ordinary tail
+  | .branch _ u kids :: tail => hole u = none ∧ Ordinary kids ∧ Ordinary tail
+termination_by ts => sizeOf ts
+
+private theorem skipped (ts : List Tree) (h : Ordinary ts) :
+    pieces ts ignore comments i seen none = none := by
+  match ts with
+  | [] => simp [pieces]
+  | .leaf _ :: tail =>
+    rw [Ordinary] at h
+    rw [pieces]
+    exact skipped tail h
+  | .branch _ _ kids :: tail =>
+    rw [Ordinary] at h
+    simp [pieces,h.1,start,close,skipped kids h.2.1,skipped tail h.2.2]
+termination_by sizeOf ts
+
+theorem Ordinary.blocks (h : Ordinary ts) : blocks p ts = none := by
+  simp [Fragment.blocks,skipped ts h]
+
+private theorem Roots.issue (roots : Roots path src p ts) (input : Pass.Record path src deps p codes) :
+    readBlocks path p = .ok (extend (initial p) ts,blocks p ts) := by
+  unfold readBlocks blocks
+  split
+  · have step := Series.blocks roots (mask input) (notes:=notes p (hidden p)) [] (initial p) none
+    rw [List.append_nil,done] at step
+    unfold under initial at step
+    exact step
+  · rename_i no
+    have same := (execute_iff input).mpr ⟨ts,roots,rfl⟩
+    rw [execute,if_neg no] at same
+    rw [←Except.ok.inj same]
+
+private theorem Interrupted.issue (issue : Interrupted path src p msg) (input : Pass.Record path src deps p codes) :
+    readBlocks path p = .error msg := by
+  unfold readBlocks
+  split
+  · have step := Failure.blocks issue (mask input) (notes:=notes p (hidden p)) (b:=initial p) (out:=none)
+    unfold under initial at step
+    exact step
+  · rename_i no
+    have bad := (interrupted_iff input).mpr issue
+    rw [execute,if_neg no] at bad
+    cases bad
+
+theorem read_iff (h : Pass.Record path src deps p codes) :
+    readBlocks path p = .ok pair ↔ ∃ ts, Roots path src p ts ∧ pair = (extend (initial p) ts,blocks p ts) := by
+  constructor
+  · intro hit
+    cases run : execute path p with
+    | ok b =>
+      obtain ⟨ts,roots,_⟩ := (execute_iff h).mp run
+      exact ⟨ts,roots,Except.ok.inj (hit.symm.trans (roots.issue h))⟩
+    | error msg => rw [((interrupted_iff h).mp run).issue h] at hit; cases hit
+  · rintro ⟨_,roots,rfl⟩; exact roots.issue h
+
+theorem read_failed (h : Pass.Record path src deps p codes) :
+    readBlocks path p = .error msg ↔ Interrupted path src p msg := by
+  constructor
+  · intro hit
+    cases run : execute path p with
+    | ok b =>
+      obtain ⟨ts,roots,_⟩ := (execute_iff h).mp run
+      rw [roots.issue h] at hit
+      cases hit
+    | error m =>
+      have issue := (interrupted_iff h).mp run
+      rw [issue.issue h] at hit
+      cases hit
+      exact issue
+  · exact fun issue => issue.issue h
+
+end ViveProofs.Parser.Family.Fragment

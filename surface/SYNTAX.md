@@ -928,6 +928,23 @@ On success, `pack` moves both buffers into `frame`. Each iteration
 of a `static for` has its own scope, so a handler installed there
 ends before the next iteration.
 
+A fragment can put the caller’s statements between setup and
+cleanup. Mark that position with `..body` on its own line.
+The [slot helper](../core/std/acquire.vive) does this so other
+operations can use the store while an item is away.
+
+```vive
+fn erase(edit rows:slots<buffer<u8>>, i at:word)
+  expand UpdateSlot(rows, i, row, saved)
+    row[at] = 0
+```
+
+Select `acquire` from the standard library. The helper saves the
+index in a fresh name of your choice, here `saved`. On fall-through
+the helper puts the item back. A propagated refusal drops the item. Use an
+[edit loan](../core/design/packages.md#keep-private-state-between-c-or-c-calls)
+if the item must stay in the store on refusal.
+
 Use `static expand` when each generated statement should stay in the
 enclosing scope. It accepts the same names, tuples and record fields
 as `static for`. For example, these differently sized buffers need

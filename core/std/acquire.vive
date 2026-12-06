@@ -20,3 +20,12 @@ fragment ReserveTo(vec, count)
   if count > vec.capacity
     vv_room := max(count, 2 *% vec.capacity)
     buffer.reserve vec vv_room ?
+
+# Keep the saved index unchanged. A propagated refusal in the block or
+# the put releases the removed item and keeps other edits.
+fragment UpdateSlot(table, index, item, {at})
+  using {at} := index
+    slots.take table {at} item ?
+    on fail drop(item)
+    ..body
+    slots.put table {at} item ?

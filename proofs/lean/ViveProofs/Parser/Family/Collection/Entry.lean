@@ -60,6 +60,7 @@ structure Publishes (path : String) (lines : Array String) (statements : Bool) (
   mode : e.arithmetic = s.arithmetic
   context : e.statements = statements
   fresh : s.families[e.name.text]? = none
+  once : ¬(statements && (e.body.rows.filter Vive.Surface.Frame.Collection.bodyMarker).size > 1)
 
 def Entry.insert (e : Entry) (path : String) (s : State) : State :=
   {s with pos:=e.body.stop,families:=s.families.insert e.name.text (e.family path)}

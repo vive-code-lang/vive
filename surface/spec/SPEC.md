@@ -899,8 +899,17 @@ in the enclosing scope. Within its indented body, a braced parameter
 shadows only the braced spelling of an outer parameter with the same
 name. Dedenting past the inner loop restores the enclosing scope.
 
-A block following an indented `expand` continues the last block opened
-by the fragment. The [set-bit traversal](../SYNTAX.md#build-a-record-that-owns-several-collections)
+Write `..body` on a line of its own inside a statement fragment to
+put an indented caller block there. The fragment may contain one such
+line. Each invocation must then supply a nonempty block. Names inside
+the block come from the caller. Fragment parameters are substituted
+in the fragment’s own lines only. The block inherits the surrounding
+control flow, so an early return or refusal can bypass later
+statements. Nest another invocation in the caller’s block to compose
+two operations. Recursion from the fragment definition remains an error.
+
+Without `..body`, a block following `expand` continues the last
+block opened by the fragment. The [set-bit traversal](../SYNTAX.md#build-a-record-that-owns-several-collections)
 uses this to keep the loop body at the call site.
 
 A family or fragment argument can be an ordered list on one line,
