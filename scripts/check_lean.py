@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Build and audit the Vive formal specification, then check the source examples."""
+"""Build the Vive formal specification, replay its proofs and check the source examples."""
 import argparse
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import os
 from pathlib import Path
@@ -40,7 +40,24 @@ def main():
     targets = ['ViveProofs', '@vive/Vive'] if args.with_core else []
     subprocess.run([lake, 'build', *targets], cwd=PROJECT, env=env, check=True)
     core_dir = [ROOT / 'core'] if args.with_core else []
-    report = json.loads(lean('--run', 'AuditProject.lean', *core_dir))
+    clients = [Path('CheckExamples.lean'), *sorted(p.relative_to(PROJECT) for p in (PROJECT / 'checks').glob('*.lean'))]
+    with ThreadPoolExecutor(max_workers=len(clients)) as pool:
+        replay = pool.submit(lean, '--run', 'AuditProject.lean', *core_dir)
+        runs = {pool.submit(lean, client): client for client in clients}
+        failed = []
+        for run in as_completed(runs):
+            client = runs[run]
+            try:
+                output = run.result()
+            except subprocess.CalledProcessError as error:
+                print(f'{client} exited {error.returncode}\n{error.stdout}', file=sys.stderr)
+                failed.append(str(client))
+            else:
+                print(f'Checked {client}')
+                print(output, end='')
+        report = json.loads(replay.result())
+    if failed:
+        raise SystemExit('Failed proof clients: ' + ', '.join(sorted(failed)))
 
     # Lake builds modules matched by the library glob, even if an import
     # is missing from the umbrella module inspected by the audit.
@@ -50,11 +67,6 @@ def main():
     if missing := sorted(expected - audited):
         raise SystemExit('Add missing imports to ViveProofs.lean: ' + ', '.join(missing))
 
-    clients = [Path('CheckExamples.lean'), *sorted(p.relative_to(PROJECT) for p in (PROJECT / 'checks').glob('*.lean'))]
-    with ThreadPoolExecutor(max_workers=len(clients)) as pool:
-        for client, output in zip(clients, pool.map(lean, clients)):
-            print(f'Checked {client}')
-            print(output, end='')
     for key in ('modules', 'theorems', 'transitive_axioms'):
         report[key].sort()
     print(f"Checked {report['declarations']} declarations in {len(audited)} spec modules "
