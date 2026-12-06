@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "8effd3d515837bf3e4d7e383e4c5443cdc438f9e",
+  "reviewed_commit": "2420ce67887e934d0e7da1afb79e5b664e87a05b",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18760,5 +18760,5 @@
       "path": "core/Vive/Core/Loans/Homes.lean"
     }
   ],
-  "review_reason": "Reviewed allocation origins through retained edits and owning fields, typed host results and native source attribution."
+  "review_reason": "Reviewed native loan publication and source selection for shared host entries."
 }

@@ -18,7 +18,8 @@ each loan. Use the generated header and runtime from the same
 compiler. Existing signatures need no edits.
 
 [CMake builds](../../python/README.md) can select a generated worker
-by its source declaration with `VIVE_PROCEDURE`.
+by its source declaration with `VIVE_PROCEDURE`. For a unit with
+several public entries, `VIVE_EXPORTS` lists all of their C symbols.
 
 ## Draft 441 / contract 454 — split mutable byte regions
 
@@ -7864,3 +7865,5 @@ Interface review at `c58f90ef361078dad4382b874482620b71daf7a2`: Reviewed returne
 Interface review at `88f10d7315814d05ad97d250644ee63b314b81d2`: Reviewed composable mutable byte splits, bounds on both projected arguments and nested typed loans.
 
 Interface review at `8effd3d515837bf3e4d7e383e4c5443cdc438f9e`: Reviewed allocation origins through retained edits and owning fields, typed host results and native source attribution.
+
+Interface review at `2420ce67887e934d0e7da1afb79e5b664e87a05b`: Reviewed native loan publication and source selection for shared host entries.
