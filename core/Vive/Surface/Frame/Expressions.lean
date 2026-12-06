@@ -2441,7 +2441,8 @@ private def traversal? (first : Token) (second : Option Token) (input : Expr) :
           Expr.field base (base.site.token "bytes") else base
       pure ((PackedLayout.parse? fmt.text).map (fun l => (raw,l.bytes)))
     | _,_ => pure none
-  if !bounded && second.isNone && loan.isNone && packed.isNone && (← cellFormat? ty).isNone &&
+  let layout ← cellFormat? ty
+  if !bounded && second.isNone && loan.isNone && packed.isNone && layout.isNone &&
       (ty.bind (← get).shapes.indexed?).isNone then return none
   let item := second.getD first
   let some (root,_) := placePath source | problem item "expected a named collection"
@@ -2457,17 +2458,20 @@ private def traversal? (first : Token) (second : Option Token) (input : Expr) :
     pure (zero, match packed with
       | none => Expr.field source (s.token "len")
       | some (base,width) => .binary (s.token "/") (.field base (s.token "len")) (.literalAt s width))
+  let (elements,width) := match layout with
+    | some fmt => (Expr.field source (s.token fmt.spelling),fmt.layout.bytes)
+    | none => (source,packed.elim 1 Prod.snd)
   let bindItem := fun visible => do
     let i := Expr.name (if second.isSome then first else {first with text := visible})
     let at_ := fun key =>
-      let cell := Expr.index source s key
+      let cell := Expr.index elements s key
       loan.elim cell fun op => Expr.unary op cell
     let dst ← declare item (← bindingType (at_ i))
-    -- Explicit layouts take byte offsets. A traversal always takes
-    -- an ordinal, including a bounded traversal in a wrapping scope.
-    let key ← match packed with
-      | none => pure i
-      | some (_,width) => pure (Expr.name (s.token (← cellOffset s width visible)))
+    -- A full traversal supplies i < byteLength / width. This makes its
+    -- product exact. An independent range needs a checked conversion.
+    let key ← if width == 1 then pure i
+      else if bounded then pure (Expr.name (s.token (← cellOffset s width visible)))
+      else pure (.binary (s.token "*%") i (.literalAt s width))
     expressionTo dst (at_ key)
   return some ⟨start,limit,bindItem⟩
 

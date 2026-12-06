@@ -38,6 +38,21 @@ If an expected schedule is missing, find the first stage that lacks the fact you
 
 ### Search for the first field satisfying a masked comparison
 
+A full traversal supplies the bound for its byte offset. For example,
+the following loop rejects the first encoding of an infinity or NaN
+in a sequence of little-endian binary16 values.
+
+```vive
+fn check_samples samples:bytes<u16le>
+  for raw in samples
+    if raw.bits[..15] >= 0x7c00 fail
+```
+
+The counter stays below the byte length divided by two, so doubling
+it always fits. Both `for raw in samples` and an equivalent traversal
+of `data.u16le` can use the packed search. An independent range such
+as `over start..stop` still checks the offset when each item is read.
+
 In the [packed search fixture](../tests/integration/packed_predicates.vive), each
 lap reads a little-endian word, masks it and compares it to a literal. The
 `predicate` plan covers 16- and 32-bit fields. It accepts a unit cursor

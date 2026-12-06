@@ -58,7 +58,8 @@ private def collection (site : Site) (binder : Token) (second : Option Token)
       let raw := if (← cellFormat? root).isSome then Expr.field root (root.site.token "bytes") else root
       pure ((Surface.Frame.PackedLayout.parse? field.text).map fun fmt => (raw,fmt.bytes))
     | _,_ => pure none
-  if second.isNone && r.bounds.isNone && loan.isNone && packed.isNone && (← cellFormat? src).isNone &&
+  let declared ← cellFormat? src
+  if second.isNone && r.bounds.isNone && loan.isNone && packed.isNone && declared.isNone &&
       (ty.bind (← read).source.environment.shapes.indexed?).isNone then
     return ← view site src
   let s := src.site
@@ -67,15 +68,18 @@ private def collection (site : Site) (binder : Token) (second : Option Token)
     | none => .field src len
     | some (root,n) => .binary (s.token "/") (.field root len) (.literalAt s n))
   let loop ← endpoints start stop
+  let base := declared.elim src fun fmt => Expr.field src (s.token fmt.spelling)
+  let width := declared.elim (packed.elim 1 Prod.snd) (·.layout.bytes)
   let selectItem := fun visible => do
     let i := Expr.name (if second.isSome then binder else {binder with text := visible})
     let at_ := fun key =>
-      let cell := Expr.index src s key
+      let cell := Expr.index base s key
       loan.elim cell fun op => Expr.unary op cell
     let target ← introduce (second.getD binder).text (← typeFor (at_ i))
-    let key ← match packed with
-      | none => pure i
-      | some (_,width) => pure (Expr.name (s.token (← byteOffset s visible width)))
+    -- Only a full traversal proves i * width fits by testing i < byteLength / width.
+    let key ← if width == 1 then pure i
+      else if r.bounds.isNone then pure (Expr.binary (s.token "*%") i (.literalAt s width))
+      else pure (Expr.name (s.token (← byteOffset s visible width)))
     discard <| valueInto (at_ key) target
   return {loop with item := .indexed second.isNone selectItem}
 
