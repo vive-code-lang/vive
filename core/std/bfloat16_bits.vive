@@ -24,6 +24,11 @@ fn f32_bits_to_bf16_bits bits -> narrow
   select.lt canonical f32.inf.bits magnitude f32.nan.bits rounded
   narrow = canonical >> 16
 
+# Flush a subnormal binary32 input to a BF16 zero of the same sign.
+fn f32_bits_to_bf16_flush_bits bits -> narrow
+  if !(bits & 0x7f800000) return (bits >> 16) & 0x8000
+  return f32_bits_to_bf16_bits(bits)?
+
 # Convert complete little-endian rows of equal element count.
 family BfloatWiden operation convert
   fn operation(edit dst:mutbytes, src:bytes)
@@ -37,13 +42,17 @@ family BfloatWiden operation convert
 instantiate BfloatWiden bf16_to_f32_row bf16_bits_to_f32_bits
 instantiate BfloatWiden bf16_to_canonical_f32_row bf16_bits_to_canonical_f32_bits
 
-fn f32_to_bf16_row(edit dst:mutbytes, src:bytes)
-  count = src.len >> 2
-  guard src.len & 3 == 0, dst.len == count <<% 1
-  for i in 0..count
-    bits = src.u32le[i <<% 2]
-    narrow = f32_bits_to_bf16_bits(bits)?
-    dst.u16le[i <<% 1] = narrow
+family BfloatNarrow(operation, convert)
+  fn operation(edit dst:mutbytes, src:bytes)
+    count = src.len >> 2
+    guard src.len & 3 == 0, dst.len == count <<% 1
+    for i in 0..count
+      bits = src.u32le[i <<% 2]
+      narrow = convert(bits)?
+      dst.u16le[i <<% 1] = narrow
+
+instantiate BfloatNarrow(f32_to_bf16_row, f32_bits_to_bf16_bits)
+instantiate BfloatNarrow(f32_to_bf16_flush_row, f32_bits_to_bf16_flush_bits)
 
 # At the midpoint above the largest finite BF16, ties round to infinity.
 # The same magnitude test excludes either infinity and every NaN.

@@ -26,6 +26,14 @@ pub fn narrow_row(edit dst:mutbytes, src:bytes) {
   invoke f32_to_bf16_row(dst,src)?;
 }
 
+pub fn narrow_flush(val bits:word) -> result:word {
+  invoke f32_bits_to_bf16_flush_bits(bits,result)?;
+}
+
+pub fn narrow_flush_row(edit dst:mutbytes, src:bytes) {
+  invoke f32_to_bf16_flush_row(dst,src)?;
+}
+
 pub fn narrow_finite_row(edit dst:mutbytes, src:bytes) {
   invoke f32_to_finite_bf16_row(dst,src)?;
 }

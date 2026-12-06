@@ -192,6 +192,20 @@ Use `import std.bfloat16 as bf;` for conversions on the low 16 or 32 bits of a w
 | `bf.widen_bits` | `bf.widen_bits_row` | Exact binary32 encoding, preserving NaN sign, signaling bit and payload |
 | `bf.widen_canonical` | `bf.widen_canonical_row` | Exact widening with every NaN mapped to `0x7fc00000` |
 | `bf.narrow` | `bf.narrow_row` | Nearest BF16, ties to even, with every NaN mapped to `0x7fc0` |
+| `bf.narrow_flush` | `bf.narrow_flush_row` | Signed zero for subnormal input, then ordinary narrowing |
+
+The flush form examines the input exponent before rounding. It maps
+binary32 `0x007fffff` to `0x0000` and `0x807fffff` to `0x8000`.
+Ordinary narrowing rounds these inputs to the smallest normal BF16
+of the corresponding sign. The flush form canonicalizes all NaNs,
+including low payloads, to `0x7fc0`.
+
+The `bfloat16_bits` module exports `f32_bits_to_bf16_flush_bits` and
+`f32_to_bf16_flush_row`. For `native_f32_to_bf16_flush_row`, select
+`native/bfloat16_rows` and grant `asm:std@1/native/bfloat16_rows.vive`.
+It converts complete groups of 32 inputs on AVX-512 BF16 hosts and
+uses the checked row for other shapes or machines.
+[Native provider](native/bfloat16_rows.vive)
 
 Use `bf.narrow_finite_row(dst, src)?` when every result must be finite.
 It uses the same ties-to-even rounding, including subnormals. The row

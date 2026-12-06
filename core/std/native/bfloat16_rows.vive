@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../bfloat16_bits.vive
+
+# Canonicalize NaN payloads before the instruction that rounds BF16
+# pairs and flushes subnormal FP32 inputs to signed zero.
+private asm proc bfloat_row in dst:mutbytes src:bytes ok = err =
+  target x86_64 cpu.avx512f cpu.avx512bf16
+  clobber rax zmm[0..6]
+  instructions
+    mov $0x7fc00000, %eax
+    vpbroadcastd %eax, %zmm0
+    mov $0x11111100, %eax
+    vpbroadcastd %eax, %zmm1
+    xor %eax, %eax
+    1:
+    vmovdqu32 (%[src],%rax,2), %zmm2
+    vmovdqu32 64(%[src],%rax,2), %zmm3
+    vmovdqa32 %zmm0, %zmm4
+    vmovdqa32 %zmm0, %zmm5
+    vfixupimmps $0, %zmm1, %zmm2, %zmm4
+    vfixupimmps $0, %zmm1, %zmm3, %zmm5
+    vcvtne2ps2bf16 %zmm4, %zmm5, %zmm4
+    vmovdqu64 %zmm4, (%[dst],%rax)
+    add $64, %rax
+    cmp %[dst_len], %rax
+    jb 1b
+end
+
+fn native_f32_to_bf16_flush_row(edit dst:mutbytes, src:bytes)
+  if src.len && !(src.len & 127) && dst.len == (src.len >> 1)
+    if try bfloat_row(..) return
+  f32_to_bf16_flush_row(..)?

@@ -10,6 +10,9 @@ bool vive_narrow(uint8_t *, size_t, const uint8_t *, size_t);
 bool vive_finite(uint8_t *, size_t, const uint8_t *, size_t);
 bool vive_canon(uint8_t *, size_t, const uint8_t *, size_t);
 bool vive_narrow_word(uint64_t, uint64_t *);
+bool vive_flush_word(uint64_t, uint64_t *);
+bool vive_flush(uint8_t *, size_t, const uint8_t *, size_t);
+bool vive_native_flush(uint8_t *, size_t, const uint8_t *, size_t);
 
 int main(int argc, char **argv) {
     // Split at an odd index so the scalar tails see exceptional encodings too.
@@ -50,6 +53,8 @@ int main(int argc, char **argv) {
                 uint64_t bits = UINT64_C(0xffffffff00000000) | (high << 16) | low;
                 uint64_t result;
                 assert(vive_narrow_word(bits, &result) && result == want);
+                unsigned flush = (high & 0x7f80) ? want : high & 0x8000;
+                assert(vive_flush_word(bits, &result) && result == flush);
             }
             expected[2*high] = want;
             expected[2*high+1] = want >> 8;
@@ -69,6 +74,16 @@ int main(int argc, char **argv) {
             assert(memcmp(small, expected + 2*sign, 2*count) == 0);
             assert(!vive_finite(small, 2*(count+1), wide + 4*sign, 4*(count+1)));
         }
+        // Replace the expectations for zero and subnormal inputs only.
+        for (unsigned i = 0; i < 128; ++i) {
+            expected[2*i] = expected[2*i+1] = 0;
+            expected[n+2*i] = 0;
+            expected[n+2*i+1] = 128;
+        }
+        assert(vive_flush(small, 2*n, wide, 4*n));
+        assert(memcmp(small, expected, sizeof small) == 0);
+        assert(vive_native_flush(small, 2*n, wide, 4*n));
+        assert(memcmp(small, expected, sizeof small) == 0);
     }
     printf("65536 raw and 65536 canonical BF16 widenings and %llu binary32 roundings passed\n",
            (unsigned long long)rows * n);
