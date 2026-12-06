@@ -69,6 +69,21 @@ checked program. Its `renderedWorker` result is independent of the
   builds occupancy a word at a time and proves that every bit has
   the value required by the corresponding slot state.
 
+### Use shared types and libraries
+
+- Write [`signature: src:&Row dst:Row`](../../surface/SYNTAX.md#share-a-signature-across-procedures)
+  to set two header defaults. Both `signature:` and `places` accept
+  adjacent groups of names with types. Commas within a type stay
+  part of the type.
+- A [standalone `import std/byte_translate.vive`](../../core/std/README.md#add-a-module-to-a-program)
+  uses the bundled source when there is no local file or editor
+  replacement. Write `./std/` for a local path only. Package
+  dependencies and native grants remain explicit.
+- The [frame join](../../core/Vive/Core/Check/JoinProof.lean) checks
+  the two input sizes once and skips scalar states that further arrivals
+  cannot change. Its proof preserves the state of each slot and the
+  first error.
+
 Existing callers need no changes.
 
 ## Draft 454 / contract 467 — reuse types, fields and borrowed inputs
@@ -8421,3 +8436,5 @@ Interface review at `c1a0e790c284dc031da02f0ef2b5b3458076f096`: Review byte equa
 Interface review at `9f0190d0fd05fa3c617e0f7db3691ede99432c38`: Review direct signatures, linked literal certificates and checked import reuse
 
 Interface review at `167b0e7b4040b3b3e9758b29590f3f38b92ab59a`: Review word occupancy, checked window origins and bit-field packing
+
+Interface review at `25ccd1362ada75a996285676646b311405d8a445`: Review typed declarations, bundled standard imports and verified frame joins

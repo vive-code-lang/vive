@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.455 / contract 468.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `167b0e7b4040b3b3e9758b29590f3f38b92ab59a`.
+> **Paired edition 0.1-draft.455 / contract 468.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `25ccd1362ada75a996285676646b311405d8a445`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1396,9 +1396,10 @@ code-group = "(", code-member, { code-member }, ")" ;
 code-attribute = code-number | code-name | "-", INT | [ "-" ], FLOAT | BYTE-STRING ;
 family-declaration = family-member | logical-type-decl | ambient-declaration ;
 family-member = logical-procedure | logical-provider | "arithmetic", ( "checked" | "wrapping" ), NEWLINE
-                    | "places", ( ":", frame-word | typed-names, { ",", typed-names } ), NEWLINE
-                    | "signature", ":", typed-names, { ",", typed-names }, NEWLINE
+                    | "places", ( ":", frame-word | typed-groups ), NEWLINE
+                    | "signature", ":", typed-groups, NEWLINE
                     | "signature", CORE-NAME, ( logical-signature | grouped-signature ), NEWLINE ;
+typed-groups = typed-names, { [ "," ], typed-names } ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
 family-header = "family", template-head ;
 static-header = "static", "for", family-parameters, "in", ( family-rows | code-name ) ;
