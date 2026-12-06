@@ -145,6 +145,35 @@ fn other x -> y = wrap(x)? +% scale(x)?
             assert len(plan["objects"]) == 1
 
 
+def scalar_paths(work):
+    (work / "vive.toml").write_text('[package]\nname="paths"\nversion="1"\n'
+                                     '[exports]\nfirst="vive_first"\nother="vive_other"\n')
+    source = """places: word
+fn choose edit n -> result
+  if n < 5
+    result = n +% 1
+  else
+    {arm}
+fn first val n -> out
+  chosen = choose(edit n)?
+  return n +% chosen
+fn other val n -> out = choose(edit n)?
+"""
+    for i, (arm, expected, inline) in enumerate([
+        ("result = 4", (True, 11), True),
+        ("fail", (False, 99), False),
+        ("n = 2\n    result = 4", (True, 6), False),
+        ("result = 8", (True, 15), True),
+    ]):
+        (work / "lib.vive").write_text(source.format(arm=arm))
+        plan = build(work, f"path{i}")
+        lib = ctypes.CDLL(plan["output"])
+        assert value(lib, "first", 2) == (True, 5)
+        assert value(lib, "first", 7) == expected
+        assert bool(plan["imported_bodies"]["vive_first"]) == inline
+        assert emit(work, "warm")[1] == emit(work, f"cold{i}")[1]
+
+
 def resident_transfers(work):
     (work / "vive.toml").write_text('[package]\nname="edits"\nversion="1"\nsources=["lib.vive","put.vive"]\n'
                                     '[exports]\nfirst="vive_first"\nfull="vive_full"\n')
@@ -549,6 +578,8 @@ if __name__ == "__main__":
         transparent_transfers(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-scalar-") as tmp:
         scalar_expressions(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-paths-") as tmp:
+        scalar_paths(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-resident-") as tmp:
         resident_transfers(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-header-") as tmp:

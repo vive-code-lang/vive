@@ -713,12 +713,14 @@ can change the decision even when its size and signature stay
 the same. Callers with a dynamic selector can still use the
 shared worker.
 
-After these choices, the planner can also import a straight-line integer
-expression such as `min(x, y)` outside a loop. It must leave its inputs
-untouched, produce one fresh scalar and always succeed. The portable
-estimate allows as many steps as the call and its return. The C compiler
-decides whether to inline the expression. Editing it can rebuild callers
-that imported it.
+The planner can also import a small integer function such as
+`min(x, y)` outside a loop. It must leave its inputs untouched,
+produce one fresh scalar and succeed on every path. Each calculation
+or comparison costs one step. At a branch both arms must fit the
+remaining budget, so two short alternatives cost as much as the
+longer one. The budget is the estimated cost of a call and return.
+The native compiler decides whether to inline. Editing the function
+can rebuild callers that imported it.
 
 In optimized builds, the worker for `vive_scale` can import reachable
 definitions across package boundaries without the usual size budget.
