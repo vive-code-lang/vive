@@ -4,6 +4,7 @@ import platform
 from pathlib import Path
 import subprocess
 import tempfile
+from packed_predicates import check_packed
 
 CORE = Path(__file__).resolve().parents[2]
 BIN = CORE / ".lake/build/bin"
@@ -59,6 +60,7 @@ fn main() {
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp)
+        check_packed(CORE, out)
         objects = []
         for source, procedure, name in (("byte_order", "byte_compare", "order"), ("byte_search", "byte_find", "find"),
                                         ("byte_search", "byte_rfind", "rfind")):

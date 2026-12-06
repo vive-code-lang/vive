@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.Operands
+import Vive.Core.Native.PackedPredicate
 import Vive.Core.Optimize.Patterns
 import Vive.C.Statement
 
@@ -120,6 +120,7 @@ private def masked (e : Emitter) (p : BytePredicateRun.Plan) (original : Stateme
     The masked plan instead redirects the accepting backedge. -/
 def render (e : Emitter) (scan : Optimizer.PrefixScan e.proc) (original : Statement) : Statement :=
   match scan with
+  | .packed s => packedPredicate e s ++ original
   | .masked s => masked e s original
   | .predicate s => Statement.text (predicate e s) ++ "\n" ++ original
   | .equalFields s => Statement.text (equalPrefix e s) ++ "\n" ++ original
@@ -127,6 +128,6 @@ def render (e : Emitter) (scan : Optimizer.PrefixScan e.proc) (original : Statem
 def kernel? : Optimizer.PrefixScan p → Option Kernel
   | .predicate s => if s.predicate.isAscii then some .ascii else none
   | .equalFields s => if s.order?.isNone then some .equal else none
-  | .masked _ => none
+  | .masked _ | .packed _ => none
 
 end Vive.Core.Native.Scan

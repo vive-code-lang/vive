@@ -1,0 +1,21 @@
+places: word
+arithmetic wrapping
+
+# Expose the live cursor, address and prior field on all three exit edges.
+family Probe(name, layout, width, mask, bound)
+  fn name(data:bytes, row stride start count) -> status index byte raw bits
+    i = start
+    offset, field, value = 71, 73, 79
+    while i < count
+      offset = (row * stride + i) * width
+      bytes.read field data offset layout else short
+      value = field & mask
+      if value > bound return 1, i, offset, field, value
+      i += 1
+    return 0, i, offset, field, value
+    short:
+    return 2, i, offset, field, value
+
+instantiate Probe(probe16, u16le, 2, 0x7fff, 0x7f80)
+instantiate Probe(probe32, u32le, 4, 0x7fffffff, 0)
+instantiate Probe(probe64, u64le, 8, 0x7fffffffffffffff, 0x7fefffffffffffff)

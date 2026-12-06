@@ -36,6 +36,30 @@ If an expected schedule is missing, find the first stage that lacks the fact you
 | Why did another candidate win? | [Selection](../Vive/Core/Optimize/Loops/Select.lean) compares nonoverlapping regions. An outer loop competes with the combined score of disjoint inner loops. `unavailable` means the worker cannot use the offer, `cost` means its score fails the goal, `budget` means its own growth exceeds the budget, and `overlap` labels an eligible offer left out of the final selection. Setup, savings and growth are estimates. |
 | What does the caller execute? | [Worker planning](../Vive/Core/Optimize/Workers.lean) supplies the same recipe to inspection and C emission. Rust bindings call these workers. Check the continuation for a failed entry guard, a partial group or a refused operation. The [checked interpreter](../README.md) executes the admitted graph for comparison. |
 
+### Search for the first field satisfying a masked comparison
+
+In the [packed search fixture](../tests/integration/packed_predicates.vive), each
+lap reads a little-endian word, masks it and compares it to a literal. The
+`predicate` plan covers 16- and 32-bit fields. It accepts a unit cursor
+and an address built with wrapping addition and multiplication when the
+address advances by exactly one field per lap. The two scalar probes handle
+early hits. The [C worker](../Vive/Core/Native/PackedPredicate.lean) clips the
+remaining trip count to complete fields, searches batches of 32 halfwords or 16
+32-bit words, then handles the tail. A match before a short read takes the matching branch.
+
+The [stride certificate](../Vive/Core/Optimize/PackedPredicate/Stride.lean)
+shows that replaying the final loaded field reconstructs every word slot from
+the preceding laps. The [range model](../Vive/Core/Optimize/PackedPredicate/Range.lean)
+proves that arbitrary partitions preserve the first hit or refusal. After
+clipping to the available bytes, a run shorter than the requested count
+ends at the first incomplete field.
+[Limit and address proofs](../Vive/Core/Optimize/PackedPredicate.lean)
+show that the trip limit is stable and the cursor and byte offset advance
+without wrapping inside the clipped prefix. Matching the checked instruction
+path and emitting its C schedule remain trusted steps. The
+[export check](../tests/integration/packed_predicates.py) exercises each exit
+with live cursor, byte offset, raw field and masked value.
+
 ### When a check can disappear
 
 An ordinary bounds check can disappear if the compiler proves that the unsigned index plus the full logical width fits the current descriptor on every path to the access. The [validator](../Vive/Core/Optimize/Elision.lean) checks the proposed removal after call specialization. The [native selector](../Vive/Core/Native/GuardedAccess.lean) matches the storage kind, view, index and width of the emitted operation to the validated site. A narrower physical read still owes the original logical width. A byte store may also need a value check.

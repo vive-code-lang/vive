@@ -5,6 +5,7 @@ import Vive.Core.Optimize.BoundedCopy
 import Vive.Core.Optimize.ByteMoveRuns
 import Vive.Core.Optimize.BytePredicateRun
 import Vive.Core.Optimize.BytePredicates
+import Vive.Core.Optimize.PackedPredicate
 import Vive.Core.Optimize.EqualFields
 
 namespace Vive.Core.Optimizer
@@ -18,6 +19,7 @@ inductive LoopRewrite (p : CheckedProc) (pc : Nat) where
 /-- Three lowerings of a matching byte prefix. The masked path enters at the
     accepting latch; the other two start at the bounded read. -/
 inductive PrefixScan (p : CheckedProc) where
+  | packed (plan : PackedPredicate.Plan)
   | masked (plan : BytePredicateRun.Plan)
   | predicate (plan : BytePredicates.Plan)
   | equalFields {head : Nat} (plan : EqualFields.Prefix p head)
@@ -28,6 +30,7 @@ structure Patterns (p : CheckedProc) where
   copies : Array (BoundedCopy.Site p) := #[]
   loops : Std.DHashMap Nat (LoopRewrite p) := {}
   equalFields : Std.DHashMap Nat (EqualFields.Prefix p) := {}
+  packedRuns : Std.HashMap Nat PackedPredicate.Plan := {}
   byteRuns : Std.HashMap Nat BytePredicateRun.Plan := {}
   predicates : Std.HashMap Nat BytePredicates.Plan := {}
 
@@ -42,6 +45,8 @@ def Patterns.analyze (p : CheckedProc) (sites : Array Nat) : Patterns p := Id.ru
         patterns := {patterns with loops := patterns.loops.insert pc (.repeatStore loop)}
     | .step (.cmp .lt (.reg _) _) yes _ | .step (.cmp .eq (.reg _) _) _ yes =>
       if ins matches .step (.cmp .lt ..) .. then
+        if let some packed := PackedPredicate.plan? p pc then
+          patterns := {patterns with packedRuns := patterns.packedRuns.insert pc packed}
         if let some copy := BoundedCopy.find? p pc then
           patterns := {patterns with copies := patterns.copies.push ⟨pc,copy⟩}
       if let some scan := EqualFields.prefix? p pc yes then

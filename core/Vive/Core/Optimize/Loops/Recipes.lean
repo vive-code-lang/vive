@@ -40,6 +40,10 @@ private def patternOffers (info : Info p) (stored : StoredWord.Plan p) (patterns
     offers := offers.push (offer info pc (.scan (.equalFields fields))
       {scalar := Work.region p (info.membersAt pc), grouped := {loads := 2, arithmetic := 1, branches := 1}
        entry := {branches := 3}, lanes := 8, addedInstructions := 5})
+  for (pc,s) in patterns.packedRuns do
+    offers := offers.push (offer info pc (.scan (.packed s))
+      {scalar := Work.region p (info.membersAt pc), grouped := {loads := 1, arithmetic := 2, branches := 1}
+       entry := {branches := 3}, lanes := s.lanes, addedInstructions := 9})
   for (pc,s) in patterns.predicates do
     let width := match s.predicate with
       | .atom ⟨.eq,_,_,false⟩ => 16
