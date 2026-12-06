@@ -187,6 +187,18 @@ supplies `0, 0`. The last call uses `src.low` and `limit`. A named
 operand immediately after the range replaces that field's read. Put
 multiple overrides in declaration order.
 
+Use `?` on a record constructor to check each integer field against
+its declared type. With the same `Sample` declaration, you can write
+
+```vive
+fn reading(tag low high scale:word) -> row:Sample<u16>
+  return Sample(..)?
+```
+
+This refuses if `low` or `high` exceeds 65,535 or `scale` exceeds 255.
+An expression with typed operands finishes in its own arithmetic domain
+before the result is converted. A refusal skips the remaining fields.
+
 Logical input calls can use the same place forms. For example,
 `sample(..point, high: limit)?` supplies `point.low` and `limit`. An
 argument that needs a mode keeps it, as in `clock: edit timer`.

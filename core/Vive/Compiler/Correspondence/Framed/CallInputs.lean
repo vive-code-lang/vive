@@ -72,6 +72,7 @@ structure Input where
   sequence? : Option (Read (Option SequencePlace)) := none
   window? : Option WindowRead := none
   coordinate? : Option (Read String) := none
+  checked? : Option (String → Read String) := none
 
 def Input.spelling (arg : Input) := argumentName arg.term
 
@@ -145,6 +146,21 @@ def Input.readAs (x : Input) (dst : Option String) (expected : Option String := 
           effect x.term.site "int.cast" [out,← x.eval none] .propagate
           return out
   x.eval dst
+
+/-- Read the result of an expression into one scalar field. A conditional
+    supplies the selected arm directly, and calls use their result hint. -/
+def Input.payload (arg : Input) (dst : String) (checked : Bool) : Read String := do
+  if !checked then return ← arg.readAs (some dst)
+  let target := (← typeOf dst).get!
+  unless (← read).source.environment.shapes.checkedPayload target arg.term do return ← arg.readAs (some dst)
+  if let some receive := arg.checked? then return ← receive dst
+  if arg.term matches .name .. | .field .. | .index .. then
+    if (← typeFor arg.term) == target then return ← arg.readAs (some dst)
+  let raw ← arg.produce?.elim (arg.eval none) (·.produce (some target))
+  let src ← boolWord arg.term.site raw
+  if (← typeOf src) == some target then return ← put arg.term.site (some dst) src
+  effect arg.term.site "int.cast" [dst,src] .propagate
+  return dst
 
 private def pass (term : Input) (ty : String) (expected : Option String) : Read String := do
   let produce := term.produce?.elim (term.readAs none expected) (fun app => app.produce expected)

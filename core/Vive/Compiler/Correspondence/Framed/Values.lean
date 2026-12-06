@@ -58,7 +58,7 @@ private def flagMask (t : Token) (terms : List Term) (dst : Option String) : Rea
       else scalar (.binary op acc.term choice.term) (calculateTerms op acc choice)
   acc.eval dst
 
-private def application (token : Token) (terms : List Term) (expected dst : Option String) : Read String := do
+private def application (token : Token) (terms : List Term) (checked : Bool) (expected dst : Option String) : Read String := do
   let args := terms.map Term.toInput
   if let some out ← copyBytes? token args dst then return out
   let ctx ← read
@@ -113,27 +113,28 @@ private def application (token : Token) (terms : List Term) (expected dst : Opti
     return ← put token.toSite dest x
   if intrinsic ctx target then
     return ← builtin token.toSite target (← inputWords args) dst
-  let some callee ← callee? token | construct token.toSite target args expected dst
+  let some callee ← callee? token | construct token.toSite target args expected dst checked
   match ← callee.apply args (dst.map (fun n => [.place n])) expected with
   | [out] => return out
   | [] => return ""
   | _ => throw "expected one call result"
 
-private def invokeTerm (e : Expr) (t : Token) (args : List Term) : Term :=
+private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := false) : Term :=
   let inputs := args.map Term.toInput
   if let some (subject, members) := members? t.text inputs then
     decision e (members.decision e t.toSite subject)
   else if t.text == "if word" then
-    scalar e fun dst => do
+    let receive := fun (checked : Bool) (dst : Option String) => do
       let [test, yes, no] := args | throw "expected a ternary conditional"
-      conditional t.toSite test yes.toInput no.toInput dst
+      conditional t.toSite test yes.toInput no.toInput dst checked
+    {scalar e (receive false) with checked? := some (fun dst => receive true (some dst))}
   else
     let word? := fun (dst : Option String) => do
       let some callee ← callee? t | return none
       let [out] ← callee.apply inputs (dst.map (fun n => [.word n])) | throw "expected one call result"
       return some out
-    {scalar e (application t args none) with
-      produce? := some ⟨fun expected => application t args expected none,word?⟩}
+    {scalar e (application t args checked none) with
+      produce? := some ⟨fun expected => application t args checked expected none,word?⟩}
 
 private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
   if t.text == "&&" || t.text == "||" then shortCircuit e (t.text == "&&") lhs rhs
@@ -198,6 +199,9 @@ private def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : 
     term. Arithmetic and calls capture inputs in their written order. -/
 def term (e : Expr) : Term :=
   match e with
+  | .propagate _ arg@(.call t args) =>
+    let x := invokeTerm arg t (args.map term).toList true
+    {scalar e x.eval with produce? := x.produce?}
   | .propagate _ arg =>
     let x := term arg
     {scalar e x.eval with produce? := x.produce?}

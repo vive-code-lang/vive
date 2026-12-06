@@ -212,11 +212,12 @@ def shortCircuit (e : Expr) (both : Bool) (a b : Term) : Term :=
     mark e.site next
     return left ++ (← b.inspect ctx)
 
-def conditional (site : Site) (test : Term) (yes no : Input) (dst : Option String) : Read String := do
+def conditional (site : Site) (test : Term) (yes no : Input) (dst : Option String)
+    (checked := false) : Read String := do
   let out ← result dst
   if let (.literal _ a, .literal _ b) := (yes.term, no.term) then
-    return ← (← test.test).select (some out) a b
-  alternatives site test.branch (yes.readAs (some out)) (no.readAs (some out))
+    if !checked || (← typeOf out) == some "word" then return ← (← test.test).select (some out) a b
+  alternatives site test.branch (yes.payload out checked) (no.payload out checked)
   return out
 
 end Vive.Compiler.Correspondence.Framed

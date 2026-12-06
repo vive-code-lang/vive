@@ -630,6 +630,17 @@ A storage place exposes its element count as `.len`. Growable buffers and sparse
 
 A record or variant constructor expression uses the same field order. With `Sample(17, .., 2)`, the explicit operands supply the first and last fields. The compiler looks up each intervening field by name in the current scope. In `Sample(17, ..row, 2)`, those field names come from the receiving `Sample` and their values come from `row`. Write a scalar literal after the dots, as in `Sample(17, ..0, 2)`, to supply that literal to each intervening field. A constructor takes at most one range. The expanded operands keep their ordinary types, evaluation order and copy requirements. Write `move` explicitly for a field that transfers ownership. A literal range cannot repeat a call or other computation.
 
+Use `Sample(..)?` to initialize a record with checked integer conversions.
+Each integer field receives the value of its initializer after evaluation.
+For example, if `base` has type `i8`, `base +% 1` wraps in eight bits before
+conversion to the field's type. A literal expression takes its type from
+the field. A conditional supplies its selected arm. An out-of-range
+result takes the enclosing refusal edge before the next initializer
+runs. The constructor drops fresh owners from earlier initializers on
+refusal and transfers explicitly moved local places when it packs the
+completed record. Ordinary callable resolution still takes priority.
+[Executable examples](../../core/tests/integration/source_forms/logical_calls.py)
+
 With a known destination type, `..0` can also initialize the whole
 place. For example, `let rows:array<Sample,4> = ..0` has the same
 element values as initializing a `Sample` and using `array.fill`.
@@ -1987,7 +1998,8 @@ This includes value arguments, constructor fields, results, word
 indices and truth tests. A wider destination does not change the
 domain of an arithmetic expression. A fresh inferred variable keeps
 the type of its initializer. An edit, transfer or loan retains its
-original type. Use an explicit cast for a conversion that can refuse.
+original type. For a conversion that can refuse, use an explicit cast
+or a checked record constructor.
 [Integer example](../../core/tests/integration/integers/README.md)
 
 When two integer operands have different types, a comparison can use

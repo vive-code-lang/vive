@@ -207,6 +207,60 @@ fn caller(low high:word) -> a b c:word
     assert check.returncode == 1 and b"cannot derive" in check.stderr
 
 
+def check_checked_constructor(work):
+    fn = export(work, """places: word
+type Route = range<1,200,u8>
+struct Header<T> route:Route wrapped:i16 offset:u8 count:T
+struct Next value:u8
+private fn Next(edit log:mutbytes, count:i32) -> value:i32
+  log[0] += 1
+  return count
+
+fn caller(edit log:mutbytes, route take_count, base:i8, count:i32) -> a b c
+  let row:Header<u16> = Header(.., base +% 1, 255 +% 1, if take_count then Next(edit log, count)? else u16(7))?
+  return word(row.route) + word(row.offset), row.wrapped.bits, word(row.count)
+""", [BYTE, c.c_size_t, WORD, WORD, c.c_int8, c.c_int32])
+    log = (c.c_uint8 * 1)()
+    assert observe(fn, log, 1, 200, 1, 127, 65535) == (200, (1 << 64) - 128, 65535)
+    assert observe(fn, log, 1, 1, 0, 0, -1) == (1, 1, 7)
+    assert log[0] == 1
+    results = [WORD(19), WORD(23), WORD(29)]
+    for route, count, seen in [(201, 3, 1), (1, -1, 2), (1, 65536, 3)]:
+        assert not fn(log, 1, route, 1, 0, count, *(c.byref(r) for r in results))
+        assert [r.value for r in results] == [19, 23, 29]
+        assert log[0] == seen
+    check_framed(work)
+
+
+def check_checked_constructor_move(work):
+    fn = export(work, """places: word
+record Packet input fresh:owner code:u8
+private fn fresh(x) -> item:owner
+  owner.from item x ?
+private fn wrap(take input:owner, x) -> packet:Packet ! input
+  return Packet(move input, fresh(x)?, x)?
+fn caller(x) -> a b c
+  let input:owner = fresh(9)?
+  let packet:Packet
+  if try invoke wrap(input, x, packet)
+    let first second:owner
+    let code:u8
+    unpack packet first second code
+    on fail drop(first, second)
+    left, right = first[0], second[0]
+    id = word(code)
+    drop first, second
+    return left, right, id
+  on fail drop(input)
+  a = input[0]
+  drop input
+  return a, 0, 0
+""", [WORD])
+    assert observe(fn, 255) == (9, 255, 255)
+    assert observe(fn, 256) == (9, 0, 0)
+    check_framed(work)
+
+
 def check_projected_ranges(work):
     # The first range edits a member. The second lends the whole mobile pair.
     source = """mobile record Pair high low:word
@@ -1059,6 +1113,7 @@ def main():
         check_inline_statement, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_local_calls, check_tuple_binding,
         check_result_lifetimes, check_variant_retry, check_constructor_ranges,
+        check_checked_constructor, check_checked_constructor_move,
         check_initializer_scope, check_scalar_order, check_prefix_count,
         check_traversal, check_return_order, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,

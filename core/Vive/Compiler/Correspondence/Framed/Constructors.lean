@@ -20,18 +20,18 @@ def zero (s : Site) (layout : Surface.Frame.ZeroShape) (dst : Option String := n
   return out
 termination_by sizeOf layout
 
-private def payload (arg : Input) (ty : String) (later : Bool) : Read String := do
+private def payload (arg : Input) (ty : String) (later checked : Bool) : Read String := do
   if let .unary marker (.name src) := arg.term then
     if marker.text == "move" then return ← name src.text
   let out ← temporary ty
-  discard <| arg.readAs (some out)
+  discard <| arg.payload out checked
   let ctx ← read
   if later && !(ctx.calls.storageType? ty).any ctx.source.environment.shapes.forgettable then
     register arg.term.site ["drop",out] false
   return out
 
 def construct (site : Site) (key : String) (args : List Input)
-    (expected dst : Option String) : Read String := do
+    (expected dst : Option String) (checked := false) : Read String := do
   let expected := (← dst.mapM typeOf).join <|> expected
   let some (ty, tag) ← constructorType? key expected | throw s!"unknown value constructor '{key}'"
   let fields ← liftM ((← read).source.environment.shapes.fields ty tag)
@@ -42,7 +42,8 @@ def construct (site : Site) (key : String) (args : List Input)
   unless fields.length = args.length do throw "wrong number of constructor fields"
   let enclosing := (← get).scope
   let count := args.length
-  let places ← (args.zip fields).zipIdx.mapM fun ((arg, f), i) => payload arg f.2 (i+1 < count)
+  let places ← (args.zip fields).zipIdx.mapM fun ((arg, f), i) =>
+    payload arg f.2 (i+1 < count) (checked && tag.isNone)
   -- Packing ends the temporary obligations. Later refusals see the enclosing owners.
   modify fun s => {s with scope.closing := enclosing.closing, scope.rescue := enclosing.rescue,
                           scope.retry := enclosing.retry}

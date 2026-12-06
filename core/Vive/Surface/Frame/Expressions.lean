@@ -128,6 +128,19 @@ def RecordShapes.predicateForm? (shapes : RecordShapes) (ty : String) : Option P
   guard (d.contains 0 && d.contains 1)
   return .literals
 
+private def contextualInteger : Expr → Bool
+  | .literal .. | .boolean .. => true
+  | .unary _ x => contextualInteger x
+  | .binary _ x y => contextualInteger x && contextualInteger y
+  | _ => false
+
+/-- Literals have no source domain and predicates already choose their
+    representation from the receiving field. Other integer fields of a
+    checked record receive a converted value after evaluation. -/
+def RecordShapes.checkedPayload (shapes : RecordShapes) (ty : String) (e : Expr) : Bool :=
+  shapes.isInteger ty && !contextualInteger e &&
+  !(predicateSyntax e && (shapes.predicateForm? ty).isSome)
+
 private def isBoolean (dest : Option String) : Compile Bool := do
   return (← dest.mapM placeType).join == some "bool"
 
@@ -922,9 +935,9 @@ private partial def zeroField (s : Site) (layout : ZeroShape) (dest : Option Str
 
 /-- Evaluate fields from left to right before packing. A named moved field
     stays in its source until every fallible operand has succeeded. -/
-private def construct? (evalField : Expr → Option String → Compile String)
+private def construct? (evalField : Expr → String → Bool → Compile String)
     (t : Token) (args : Array Expr) (expected : Option String)
-    (dest : Option String := none) : Compile (Option String) := do
+    (dest : Option String) (checked : Bool) : Compile (Option String) := do
   let shapes := (← get).shapes
   let some (ty,tag) := constructorType? shapes (← get).calls.nominals t.text expected | return none
   let fields ← liftM <| shapes.fields ty tag
@@ -940,7 +953,7 @@ private def construct? (evalField : Expr → Option String → Compile String)
         operands := operands.push (← resolve src.text)
         continue
     let field ← freshSlot fieldType
-    discard <| evalField arg (some field)
+    discard <| evalField arg field (checked && tag.isNone)
     -- An unnamed owner is ours until all fields are ready for packing.
     if operands.size + 1 < count then
       unless ((← get).calls.storageType? fieldType).any shapes.forgettable do
@@ -1170,7 +1183,8 @@ mutual
       emit e.site ["int.bits",dst,← word e]
       return some dst
 
-  private partial def value (e : Expr) (dest : Option String := none) (expected : Option String := none) : Compile String := do
+  private partial def value (e : Expr) (dest : Option String := none)
+      (expected : Option String := none) (checked := false) : Compile String := do
     if let some dst ← typedPredicate? e dest expected then return dst
     if let some t := decimalAtom? e then
       let ty := (← dest.mapM placeType).join <|> expected
@@ -1198,7 +1212,7 @@ mutual
         return ← assignSlot e.site dest out
     match e with
     | .matchValue t .. => problem t "scalar match values require ordinary Source expressions"
-    | .propagate _ arg => value arg dest expected
+    | .propagate _ arg => value arg dest expected true
     | .window parent site first count | .unary { text := "edit", .. } (.window parent site first count) =>
       let token := site.token "["
       unless (← get).cursor.logicalFrame do problem token "expected a window with offset and count"
@@ -1438,7 +1452,7 @@ mutual
           emit t.toSite ["int.cast",dst,x,"?"]
           return dst
         return ← assignSlot t.toSite target x
-      if let some result ← application? e expected dest then return result
+      if let some result ← application? e expected dest checked then return result
       let call := {target := t, args, callee := Callable.valueFrame args.size}
       let results ← callResults call (dest.map fun n => #[Destination.place n])
       return results[0]!
@@ -1446,9 +1460,10 @@ mutual
 
   /-- Constructors and procedure results produce fresh storage when no
       destination is supplied. A consuming parameter can receive it directly. -/
-  private partial def application? (e : Expr) (expected dest : Option String) : Compile (Option String) := do
+  private partial def application? (e : Expr) (expected dest : Option String)
+      (checked := false) : Compile (Option String) := do
     match e with
-    | .propagate _ arg => application? arg expected dest
+    | .propagate _ arg => application? arg expected dest true
     | .call t args =>
       if let some call ← resolveCall? t args then
         let results ← callResults call (dest.map fun n => #[Destination.place n]) expected
@@ -1459,8 +1474,26 @@ mutual
       let expected ← match dest with
         | some dst => placeType dst
         | none => pure expected
-      construct? (fun e d => value e d) t args expected dest
+      construct? payload t args expected dest checked
     | _ => return none
+
+  /-- Resolve and evaluate a scalar before converting its result. A choice
+      supplies its selected arm's value and a call retains the receiver hint. -/
+  private partial def payload (e : Expr) (dst : String) (checked : Bool) : Compile String := do
+    if !checked then return ← value e (some dst)
+    let target := (← placeType dst).get!
+    unless (← get).shapes.checkedPayload target e do return ← value e (some dst)
+    if let .call {text := "if word", ..} #[test, yes, no] := e then
+      if target == "word" && ((yes,no) matches (.literal .., .literal ..)) then return ← value e (some dst)
+      choose e.site (branch test) (payload yes dst true) (payload no dst true)
+      return dst
+    if e matches .name .. | .field .. | .index .. then
+      if (← bindingType e) == target then return ← value e (some dst)
+    let hint := if e matches .call .. | .propagate .. then some target else none
+    let src ← word e none hint
+    if (← placeType src) == some target then return ← assignSlot e.site (some dst) src
+    emit e.site ["int.cast",dst,src,"?"]
+    return dst
 
   private partial def input (e : Expr) (ty : Option String) (expected : Option String := none) : Compile String := do
     if ty == some "word" then return ← word e none expected
