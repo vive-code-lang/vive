@@ -888,6 +888,8 @@ The public parameters and results still follow the C layout rules. Inline calls
 retain alignment and overlap checks. A typed entry checks how many
 complete elements fit from the given address before multiplying the
 count by the element size. An empty view may have a null address.
+The [range proof](../Vive/Core/ByteRanges/AddressWord.lean)
+relates this count limit to opening the exact byte range.
 The host supplies live storage of the declared length.
 Restricted fields in slices are
 checked on entry. Raw views check fields when reading an element.

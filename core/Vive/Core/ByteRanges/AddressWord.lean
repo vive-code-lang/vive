@@ -125,6 +125,43 @@ theorem rows_iff (hw : 0 < w) (args : List α) (range : α → Range w) (mode : 
     exact ⟨opened, pairs.imp_of_mem fun ha hb =>
       (guarded_pair_iff hw _ _ _ _ (opened _ ha) (opened _ hb)).mpr⟩
 
+/-- A nonempty typed host view needs aligned bytes that fit both size_t
+    and the remaining address space. The native guard divides first. -/
+def elementLimit (base : BitVec w) (sizeMax size alignment : Nat) : Nat :=
+  if base ≠ 0 ∧ base.toNat % alignment = 0 then min sizeMax (2^w - base.toNat) / size else 0
+
+theorem elements_open_iff (hw : 0 < w) (base : BitVec w) (count sizeMax size alignment : Nat)
+    (hs : 0 < size) :
+    let r : Range w := ⟨base, BitVec.ofNat w (count * size)⟩
+    count ≤ elementLimit base sizeMax size alignment ↔
+      (count = 0 ∨ base.toNat % alignment = 0) ∧ count * size ≤ sizeMax ∧
+      r.bytes.toNat = count * size ∧ r.opens = true := by
+  dsimp only
+  rw [opens_iff hw]
+  by_cases empty : count = 0
+  · simp [empty]
+  have extent := Nat.mul_pos (Nat.pos_of_ne_zero empty) hs
+  have addr := base.isLt
+  constructor
+  · intro valid
+    unfold elementLimit at valid
+    split at valid
+    · rename_i ok
+      rw [Nat.le_div_iff_mul_le hs, Nat.le_min] at valid
+      have live := positive base ok.1
+      have length : (BitVec.ofNat w (count * size)).toNat = count * size :=
+        Nat.mod_eq_of_lt (by omega)
+      exact ⟨.inr ok.2, valid.1, length, .inr ⟨ok.1, by dsimp only; omega⟩⟩
+    · omega
+  · rintro ⟨align,bounded,len,open_⟩
+    have nonempty : BitVec.ofNat w (count * size) ≠ 0 := by
+      intro h
+      have z : count * size = 0 := by simpa [h] using len.symm
+      omega
+    obtain ⟨live, fits⟩ := open_.resolve_left nonempty
+    rw [elementLimit, if_pos ⟨live,align.resolve_left empty⟩, Nat.le_div_iff_mul_le hs, Nat.le_min]
+    exact ⟨bounded,by dsimp only at fits; omega⟩
+
 /-- Aligned word spans are measured in bytes before any pair check. -/
 def wordRange? (base count : BitVec w) (align : Nat) : Option (Range w) :=
   if count.toNat ≤ (2^w - 1) / 8 ∧ (count.toNat = 0 ∨ base.toNat % align = 0)
