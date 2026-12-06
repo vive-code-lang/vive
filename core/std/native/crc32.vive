@@ -1,21 +1,32 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../crc32_portable.vive
 
-# Finish the x10 bytes at x9 without reading beyond the view.
+# x9 points to the tail and x10 counts its full 16-byte groups.
+# The low 4 bits of the original length select the last loads.
 fragment Crc32Tail()
-  | cmp x10, #8
-  | b.lo 2f
-  | 1: ldr x11, [x9], #8
+  | cbz x10, 2f
+  | 1: ldp x11, %[used], [x9], #16
   | crc32x %w[value], %w[value], x11
-  | sub x10, x10, #8
-  | cmp x10, #8
-  | b.hs 1b
-  | 2: cbz x10, 4f
-  | 3: ldrb w11, [x9], #1
-  | crc32b %w[value], %w[value], w11
+  | crc32x %w[value], %w[value], %[used]
   | subs x10, x10, #1
-  | b.ne 3b
-  | 4:
+  | b.ne 1b
+  | 2: mov %[used], %[data_len]
+  | tst %[used], #15
+  | b.eq 6f
+  | tbz %[used], #3, 3f
+  | ldr x11, [x9], #8
+  | crc32x %w[value], %w[value], x11
+  | 3:
+  | tbz %[used], #2, 4f
+  | ldr w11, [x9], #4
+  | crc32w %w[value], %w[value], w11
+  | 4: tbz %[used], #1, 5f
+  | ldrh w11, [x9], #2
+  | crc32h %w[value], %w[value], w11
+  | 5: tbz %[used], #0, 6f
+  | ldrb w11, [x9]
+  | crc32b %w[value], %w[value], w11
+  | 6:
 
 # AArch64 consumes the whole view. On x86-64, used counts complete blocks.
 # In each 512-byte block, CRC32X processes 192 bytes while PMULL folds
@@ -29,7 +40,6 @@ private asm proc checksum in data:bytes seed:word used?:word value?:word ok = us
   target aarch64 __ARM_FEATURE_CRC32.HWCAP_CRC32.crc __ARM_FEATURE_CRYPTO.HWCAP_PMULL.crypto __AARCH64EL__
   clobber x[9..16] v[0..8] v[16..21]
   | mov %w[value], %w[seed]
-  | mov %[used], %[data_len]
   | mov x9, %[data]
   | and x10, %[data_len], #-512
   | cbz x10, 9f
@@ -87,14 +97,13 @@ private asm proc checksum in data:bytes seed:word used?:word value?:word ok = us
   | 9:
   | .purgem vv_arm_fold
   | .purgem vv_arm_crc_pair
-  | and x10, %[data_len], #511
+  | ubfx x10, %[data_len], #4, #5
   expand Crc32Tail()
   target aarch64 __ARM_FEATURE_CRC32.HWCAP_CRC32.crc __AARCH64EL__
   clobber x[9..12]
   | mov %w[value], %w[seed]
-  | mov %[used], %[data_len]
   | mov x9, %[data]
-  | mov x10, %[data_len]
+  | lsr x10, %[data_len], #4
   expand Crc32Tail()
   target x86_64 __PCLMUL__.1.ecx.1
   clobber rax rcx xmm[0..8]
