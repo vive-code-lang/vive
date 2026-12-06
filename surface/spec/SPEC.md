@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.452 / contract 465.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `b20abc69f1166eb88a5de44d2450ca1a3a7490db`.
+> **Paired edition 0.1-draft.453 / contract 466.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `8dd38a32fce434a7af755a188b0e193e6b152d09`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1503,7 +1503,7 @@ member-write = CORE-NAME, [ ":", logical-value ] ;
 frame-window = "..", [ logical-value ] | logical-value, ",", logical-value ;
 frame-place = ( CORE-NAME | family-name ), { ".", CORE-NAME | "[", ( frame-window | logical-value ), "]" } ;
 logical-values = logical-value, { ",", logical-value } ;
-logical-result = logical-value | "..", field-literal ;
+logical-result = logical-value | "..", ( field-literal | place-path ) ;
 logical-results = logical-result, { ",", logical-result } ;
 logical-membership-set = code-set | BYTE-STRING | "[", [ code-number, { ",", code-number } ], "]" ;
 logical-value = frame-prefix, { binary-op, frame-prefix | "in", ( logical-membership-set | logical-bound, "..", logical-bound ) } ;

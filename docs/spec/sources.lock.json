@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b20abc69f1166eb88a5de44d2450ca1a3a7490db",
+  "reviewed_commit": "8dd38a32fce434a7af755a188b0e193e6b152d09",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18802,5 +18802,5 @@
       "path": "core/Vive/Source/NumericTables.lean"
     }
   ],
-  "review_reason": "Reviewed the equivalent register lists and ascending native byte lookup blocks on AArch64."
+  "review_reason": "Review projected tuple reads, member masks, shared caller specialization and equivalent checks on scalar permissions and SSA substitution."
 }

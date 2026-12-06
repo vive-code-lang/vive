@@ -4,6 +4,24 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 453 / contract 466 — reuse named operands and specialize shared workers
+
+Under [S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001),
+`low, high := ..sample` reads fields in destination order. Each
+destination in the range needs a name. The projection preserves
+the tuple’s simultaneous update and refusal rules.
+
+For a single flag, `Event::Stop.mask` yields the bit at the assigned
+code. Use `maskof` for several flags or a condition. A code outside
+0 to 63 has no word mask.
+
+The package planner can import a shared worker when known call
+arguments leave smaller, call-free bodies within the remaining
+instruction budget. The worker keeps its external calling
+convention. Editing its branches can change which callers import it.
+
+Existing code needs no migration for these forms.
+
 ## Draft 452 / contract 465 — share declarations and borrow selected fields
 
 Under [S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001),
@@ -8116,3 +8134,5 @@ Interface review at `6de3fc22840c2880806df324686ce218f7348d8e`: Reviewed loan mo
 Interface review at `2e8a4db0dfbca3aa0f7b20a015ea903d8c179fea`: Reviewed checked field conversions, dimension scope, and typed numeric table declarations, imports and reader proofs.
 
 Interface review at `b20abc69f1166eb88a5de44d2450ca1a3a7490db`: Reviewed the equivalent register lists and ascending native byte lookup blocks on AArch64.
+
+Interface review at `8dd38a32fce434a7af755a188b0e193e6b152d09`: Review projected tuple reads, member masks, shared caller specialization and equivalent checks on scalar permissions and SSA substitution.
