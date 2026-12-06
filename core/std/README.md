@@ -108,6 +108,24 @@ borrow `src`, `table` and `dst` from the caller. If you have a separate
 `byte_lookup_rows(..shape .., count: limit)?`. That explicit argument
 wins over `shape.count`.
 
+To decode several windows, borrow each job and name its fields for
+the duration of the loop. The two slices select the source and output
+windows. Between them, `..` supplies `width`, `rows`, `count` and
+`pitch` from the current job.
+
+```vive
+import std/byte_translate.vive
+
+struct Job origin extent offset capacity:word width:u8 rows count:u32 pitch:word
+fn decode src table:bytes edit dst:mutbytes jobs:slice<Job>
+  for ..job in &jobs
+    byte_lookup_rows(src[origin,extent], table, .., edit dst[offset,capacity])?
+```
+
+Jobs run in order. If a later call refuses, the earlier writes remain
+visible. [Collection loops](../../surface/SYNTAX.md) also let you select
+individual fields to avoid a name collision.
+
 Choose one provider for the three operations. Both can translate adjacent
 rows as one span when the source and destination windows fit. The portable provider
 uses checked indexing. The native provider reuses the table across rows
