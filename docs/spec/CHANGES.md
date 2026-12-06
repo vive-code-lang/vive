@@ -4,6 +4,17 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 436 / contract 449 — edit an initialized cell
+
+Under [VC-006](../../core/spec/SPEC.md#vc-006), a worker can borrow
+the only item of a cell for editing. A nonzero index refuses before
+dispatch. On either ordinary exit, the item keeps its edits and its
+storage. [Edit an optional boxed child](../../surface/SYNTAX.md#edit-an-optional-boxed-child)
+
+[VC-007](../../core/spec/SPEC.md#vc-007) also permits transferring the
+allocation between a cell and a buffer of length and capacity one.
+Existing callers and their native representations are unchanged.
+
 ## Draft 435 / contract 448 — call a C function supplied at runtime
 
 Under [VC-013](../../core/spec/SPEC.md#vc-013), a trusted provider
@@ -7773,3 +7784,5 @@ Interface review at `5078d26b5f7341a53d7052699afd0c5d93e67d9a`: Review selected 
 Interface review at `13c7493a8a86e5db861b46187735412a7fec4955`: Review typed function addresses, borrowed arguments and returned end pointers
 
 Interface review at `797b2d6963538943f6a0c5d0a024f915a78adc8a`: Review editable typed regions and explicit modes in whole-frame calls
+
+Interface review at `b280233a9f75a2e8a479c19f96123fcf2ba5d4fc`: Allow indexed cell loans and retaining edits, and specify the transfer of a single live allocation between a cell and a buffer

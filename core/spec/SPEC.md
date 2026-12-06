@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.435 / contract 448.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `797b2d6963538943f6a0c5d0a024f915a78adc8a`.
+> **Paired edition 0.1-draft.436 / contract 449.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `b280233a9f75a2e8a479c19f96123fcf2ba5d4fc`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -886,6 +886,8 @@ With a `buffer<T>` root, `edit.call handler root index ...` uses an absolute ind
 
 On either exit, the child again owns the value the handler left in the selected slot. A refusal can therefore preserve changes made by that handler as well as earlier completed edits. The bounds check also applies to an empty child. A caller may retain a shared view of one checked child while editing the other. A read of the destination child or the whole backing excludes the edit. [Both exits and a child-relative bound](examples/storage-resident-edit.vive) · [Scoped slice operations](../std/slice_edit.vive) · [Resident restoration proof](../Vive/Core/ExclusiveSliceBounds.lean)
 
+For an owned `cell<T>`, `edit.call handler box 0 ...` edits the only resident. Any other index refuses before dispatch. The item returns to the same allocation on success or refusal. On a fault the handler settles the item and the caller releases the storage. The edit acquires no storage of its own.
+
 The same handler can edit an occupied cell of `slots<T>`. In `edit.call handler slots index state ...`, the index is absolute. A vacancy or an index outside the capacity refuses before the handler runs. The owner regains the selected item on either ordinary exit, with the handler's edits to the item and state intact. A fault unwinds the handler and the remaining owners. The [storage proof](../Vive/Core/ExclusiveSliceBounds.lean) shows that taking and restoring the item preserves the live count and changes only that cell. [Fault and cleanup example](../bench/slice-edit/exception.vive)
 
 [Surface indexed edit arguments](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields) build a handler that forwards the selected places to an ordinary callee. A nested path builds one editor per selected container. An outer editor lends the inner store and any separately selected fields of the same item. Each container determines how the handler gets the item and when its edits become visible.
@@ -1012,6 +1014,8 @@ Native disposal visits live elements of recursive stores in their ordinary rever
 #### Cells and arrays
 
 `cell<T>` owns exactly one initialized value at a stable address. `cell.new dst item ?` allocates storage and moves the item into it. Allocation refusal leaves the item live and the destination vacant. `cell.borrow view src ?` lends a shared reference rooted in the cell or its incoming shared reference. `cell.take src dst` consumes the cell, moves out its value and frees the storage. A live loan prevents taking or dropping the cell. A cell cannot be copied or forgotten. Disposal and worker transfer require the corresponding permission on `T`.
+
+`cell.borrow view src index ?` accepts only index zero. `buffer.from_cell dst src` transfers the allocation to a buffer of length and capacity one. `cell.from_buffer dst src ?` transfers a buffer with exactly that length and capacity into a cell. On refusal the buffer remains live and the destination vacant. On success each conversion consumes its source and keeps the address, the item and the allocator. The source must have no outstanding loans. A buffer can subsequently grow, which may move its storage.
 
 `array<T,N>` holds a positive constant number of initialized elements inline. Pack and unpack transfer the elements in order. An array can lend one element or a bounded slice, exchange a resident with another live place, or fill every position by copying one value. Indexing an array, buffer or slice reads a copy. Assignment through exclusive access requires permission to forget the displaced resident. Copying, forgetting, disposing and transferring an array to a worker each require the corresponding permission on its elements.
 
@@ -1361,7 +1365,8 @@ storage-reference-op = ( "borrow.place" | "read.place" ), place, place, { NAME }
                      | "ref.field", place, place, NAME
                      | ( "ref.cmp" | "ref.eq" ), place, place, place
                      | "ref.load", place, place, storage-word
-                     | ( "cell.new" | "cell.take" | "cell.borrow" ), place, place ;
+                     | ( "cell.new" | "cell.take" | "cell.from_buffer" | "cell.borrow" ), place, place
+                     | "cell.borrow", place, place, storage-word ;
 storage-byte-op = ( "alloc" | "grow" | "owner.new" | "owner.grow" ), place, storage-word
                 | "owner.from", place, { storage-word }
                 | ( "owner.len" | "span.len" | "bytes.len" ), place, place
@@ -1385,7 +1390,7 @@ storage-array-op = ( "view.open" | "slice.open" ), place, place, storage-word, s
                  | "slice.swap", place, storage-word, storage-word
                  | "slice.reverse", place ;
 storage-buffer-op = ( "buffer.init" | "buffer.reserve" | "buffer.shrink_to" ), place, storage-word
-                  | ( "buffer.len" | "buffer.capacity" | "buffer.put" | "buffer.take" | "buffer.extend_from_slice" ),
+                  | ( "buffer.len" | "buffer.capacity" | "buffer.put" | "buffer.take" | "buffer.from_cell" | "buffer.extend_from_slice" ),
                     place, place
                   | "buffer.borrow", place, place, storage-word
                   | ( "buffer.exchange" | "buffer.repeat" ), place, storage-word, place
@@ -1457,8 +1462,8 @@ The two members of a private `paired` position may each be anchored to an immuta
 | Word selection | `select.eq dst a b yes no`, `select.lt`, `select.le`; choose a word without a source branch. All operands must be live, and are read before an aliased destination is assigned. |
 | Structural moves | `move src dst`, `drop value`, `pack record fields...`, `unpack record fields...`; ownership moves rather than duplicates |
 | Owned words | `owner.new`, `owner.from`, `owner.grow`, `owner.store`, `owner.load`, `owner.len`; checked allocation/index outcomes and non-consuming length |
-| Initialized cell | `cell.new`, `cell.borrow`, `cell.take` |
-| Initialized prefix | `buffer.init`, `buffer.repeat`, `buffer.reserve`, `buffer.shrink_to`, `buffer.len`, `buffer.capacity`, `buffer.put`, `buffer.take`, `buffer.exchange`, `buffer.swap`, `buffer.reverse_range`, `buffer.copy_within`, `buffer.copy_from_slice`, `buffer.extend_within`, `buffer.extend_from_slice`, `buffer.release_empty` |
+| Initialized cell | `cell.new`, `cell.borrow`, `cell.take`, `cell.from_buffer` |
+| Initialized prefix | `buffer.init`, `buffer.repeat`, `buffer.reserve`, `buffer.shrink_to`, `buffer.len`, `buffer.capacity`, `buffer.put`, `buffer.take`, `buffer.from_cell`, `buffer.exchange`, `buffer.swap`, `buffer.reverse_range`, `buffer.copy_within`, `buffer.copy_from_slice`, `buffer.extend_within`, `buffer.extend_from_slice`, `buffer.release_empty` |
 | Compaction cursor | `compact.open`, `compact.len`, `compact.next`, `compact.next_back`, `compact.keep`, `compact.last`, `compact.close`; retain selected elements and close contiguous live storage |
 | Sparse owned slots | `slots.init`, `slots.reserve`, `slots.len`, `slots.capacity`, `slots.find`, `slots.mask`, `slots.has`, `slots.put`, `slots.take`, `slots.exchange_field`, `slots.move`, `slots.move_within`, `slots.rotate`, `slots.release_empty` |
 | Scoped access | `slice.open`, `slice.len`, `slice.get` for typed ranges; `span.open`, `span.len`, `span.load`, `bytes.len`, `bytes.load`, `bytes.read`, `bytes.store`, `bytes.write`; `ref.local`, `buffer.borrow`, `slots.borrow`, `ref.field`, `ref.word`, `ref.len`, `ref.load` under VC-005 |
@@ -4094,10 +4099,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/797b2d6963538943f6a0c5d0a024f915a78adc8a/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/b280233a9f75a2e8a479c19f96123fcf2ba5d4fc/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 797b2d6963538943f6a0c5d0a024f915a78adc8a:core/Vive/Core/Check.lean
+git show b280233a9f75a2e8a479c19f96123fcf2ba5d4fc:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.435 / contract 448.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `797b2d6963538943f6a0c5d0a024f915a78adc8a`.
+> **Paired edition 0.1-draft.436 / contract 449.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `b280233a9f75a2e8a479c19f96123fcf2ba5d4fc`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -523,10 +523,18 @@ unavailable in parallel, isolated and permission-limited calls.
 
 After evaluating the arguments, private workers open the residents in order of first selection with [`edit.call`](../../core/spec/SPEC.md#editing-and-forwarding-a-mutable-child). A failed selection restores the earlier residents without calling the callee. Once the callee runs, each resident retains its edits on either ordinary exit. Other inputs may be taken on success if refusal returns them. Fresh outputs are available only on success.
 
+A `cell<T>` has a single resident. `&box[0]` lends it and
+`visit(edit box[0])?` edits it. An index other than zero refuses.
+Both ordinary exits preserve the allocation and any edits already made.
+To open a variant arm at an indexed place, pass that place to a helper
+as an edit and open the variant there. A chain such as
+`edit box[0][i]` can select an occupied slot in a
+`cell<slots<T>>`. [Example](../../core/tests/integration/objects/storage.vive)
+
 A subscript on `slots<T>` selects an occupied index. Borrow its item
 or a field with `&jobs[i].body`, or update a field with
 `jobs[i].count += 1`. An inner subscript can select a fixed array,
-buffer or sparse store. A chain of owning collections such as
+buffer, cell or sparse store. A chain of owning collections such as
 `pages[i].items[j].count` lends each resident in turn, even when
 its other fields cannot be copied. A vacant or out-of-range index refuses.
 In a logical body, `dup`, `case` and the storage `take` and `borrow`

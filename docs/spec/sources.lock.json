@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "797b2d6963538943f6a0c5d0a024f915a78adc8a",
+  "reviewed_commit": "b280233a9f75a2e8a479c19f96123fcf2ba5d4fc",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18757,5 +18757,5 @@
       "path": "core/tools/packages/regions.py"
     }
   ],
-  "review_reason": "Review editable typed regions and explicit modes in whole-frame calls"
+  "review_reason": "Allow indexed cell loans and retaining edits, and specify the transfer of a single live allocation between a cell and a buffer"
 }
