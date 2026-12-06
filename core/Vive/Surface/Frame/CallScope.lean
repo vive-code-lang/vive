@@ -278,11 +278,12 @@ def ViewReads.add (reads : ViewReads) (s : Callables) (c : Callable) (f : Source
 def viewStorage (s : Callables) (ty : String) : Bool :=
   (s.storageType? ty).any fun t => t.referent matches .named .. | .array .. | .buf _
 
-/-- Aliases may name the same inline result. Compare anchored types by
-    their full spelling since storageType? removes the borrow origin. -/
-def inlineResult (s : Callables) (shapes : RecordShapes) (ty dst : String) : Bool :=
+/-- Products, variants and arrays can move an entire payload at publication.
+    Compare anchored types by their full spelling since storageType? removes
+    the borrow origin. -/
+def inlineResult (s : Callables) (ty dst : String) : Bool :=
   (s.storageType? ty).any fun t =>
-    shapes.inlineMove t && (ty == dst ||
+    (t matches .named .. | .array ..) && (ty == dst ||
       (!ty.contains '@' && !dst.contains '@' && s.storageType? dst == some t))
 
 structure ResultPlace where

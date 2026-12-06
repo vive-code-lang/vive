@@ -1985,7 +1985,7 @@ mutual
           (destinations.size == 1 && !st.pastLabel &&
            st.loopTargets.isEmpty && st.retryLabel.isNone &&
            (declared.contains n || st.newlyDeclared.contains n) &&
-           st.types[n]?.any (calls.inlineResult st.shapes place.ty))
+           st.types[n]?.any (calls.inlineResult place.ty))
         let tmp ← match dst with
           | some n => pure n
           | none => freshSlot place.ty
