@@ -42,15 +42,17 @@ private theorem choose_absorbed (h : absorbsArrival slots i a b) : choose slots 
   · have eq := of_decide_eq_true eq
     simp [choose, eq]
 
-private theorem scan_eq (z : Joined) (fits : i + count ≤ slots.size) :
-    joinLive.scan slots (fun k => old[k.val]!) (fun k => incoming[k.val]!) i z.1 z.2 count fits =
+private theorem scan_eq (z : Joined) (fits : i + count = slots.size) :
+    joinLive.scan slots (fun k => old[k.val]!) (fun k => incoming[k.val]!) i z.1 z.2 =
       (do let ⟨changed, result⟩ ← forIn (List.range' i count) z (visit slots old incoming)
           return if changed then some result else none) := by
   induction count generalizing i z with
-  | zero => cases z; rfl
+  | zero =>
+    rw [joinLive.scan, dif_neg (by omega)]
+    cases z; rfl
   | succ n ih =>
-    have rest : i + 1 + n ≤ slots.size := by omega
-    rw [joinLive.scan, List.range', List.forIn_cons, visit]
+    have rest : i + 1 + n = slots.size := by omega
+    rw [joinLive.scan, dif_pos (by omega), List.range', List.forIn_cons, visit]
     by_cases h : absorbsArrival slots i old[i]! incoming[i]!
     · rw [choose_absorbed h]
       simp [h, update, pure, Except.pure, bind, Except.bind]
@@ -76,8 +78,8 @@ private theorem walk_eq :
   split
   · rename_i h
     rw [same old h.1, same incoming h.2]
-    exact scan_eq ⟨false, old⟩ _
-  · exact scan_eq ⟨false, old⟩ _
+    exact scan_eq ⟨false, old⟩ (Nat.zero_add _)
+  · exact scan_eq ⟨false, old⟩ (Nat.zero_add _)
 
 private structure Progress (slots : Array Slot) (old incoming : Live) (i : Nat) (z : Joined) : Prop where
   length : z.2.size = old.size

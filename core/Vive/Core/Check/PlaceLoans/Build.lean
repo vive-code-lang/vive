@@ -21,6 +21,7 @@ private theorem scanned (places : Option Places) (slots : Array Slot) (state : A
     unfold f add changeMany
     dsimp only
     rw [getElem!_pos state i (List.mem_range.mp hi)]
+    cases state[i]'(List.mem_range.mp hi) <;> rfl
   · rw [List.forIn'_yield_eq_foldl,List.foldl_attach (f:=f)]
 
 private theorem range_counts (places : Option Places) (slots : Array Slot) (read : Contents) (n : Nat) :

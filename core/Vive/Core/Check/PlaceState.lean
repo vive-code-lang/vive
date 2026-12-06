@@ -50,6 +50,7 @@ def PlaceLoans.change (loans : PlaceLoans) (places : Option Places) (slot : Slot
 def PlaceLoans.ofState (places : Option Places) (slots : Array Slot) (state : Array SlotState) : PlaceLoans := Id.run do
   let mut loans : PlaceLoans := {}
   for h : i in [:state.size] do
+    if state[i] matches .vacant | .live | .maybeScalar then continue
     for parent in state[i].parents do
       loans := loans.change places slots[i]! parent true
   return loans

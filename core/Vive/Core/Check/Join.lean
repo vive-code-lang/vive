@@ -23,28 +23,27 @@ namespace Vive.Core.Check
 /-- Specialize the readers after checking the frame widths once.
     Both paths visit the same slot indices in ascending order. -/
 @[specialize] def joinLive.scan (slots : Array Slot) (old incoming : Fin slots.size → SlotState)
-    (i : Nat) (changed : Bool) (result : Live) :
-    (count : Nat) → i + count ≤ slots.size → Result (Option Live)
-  | 0, _ => .ok (if changed then some result else none)
-  | remaining + 1, h => do
-    have rest : i + 1 + remaining ≤ slots.size := by omega
-    let j : Fin slots.size := ⟨i, by omega⟩
+    (i : Nat) (changed : Bool) (result : Live) : Result (Option Live) :=
+  if has : i < slots.size then do
+    let j : Fin slots.size := ⟨i, has⟩
     let previous := old j
     let next := incoming j
     if !absorbsArrival slots i previous next then
       let joined ← joinDifferent slots i previous next
       if previous != joined then
-        scan slots old incoming (i+1) true (result.set! i joined) remaining rest
-      else scan slots old incoming (i+1) changed result remaining rest
-    else scan slots old incoming (i+1) changed result remaining rest
+        scan slots old incoming (i+1) true (result.set! i joined)
+      else scan slots old incoming (i+1) changed result
+    else scan slots old incoming (i+1) changed result
+  else .ok (if changed then some result else none)
+termination_by slots.size - i
 
 /-- `none` means that the incoming state leaves the previous join unchanged. -/
 def joinLive (slots : Array Slot) (old incoming : Live) : Result (Option Live) :=
   if h : slots.size ≤ old.size ∧ slots.size ≤ incoming.size then
     joinLive.scan slots (fun i => old[i.val]'(by omega)) (fun i => incoming[i.val]'(by omega))
-      0 false old slots.size (by omega)
+      0 false old
   else
     joinLive.scan slots (fun i => old[i.val]!) (fun i => incoming[i.val]!)
-      0 false old slots.size (by omega)
+      0 false old
 
 end Vive.Core.Check
