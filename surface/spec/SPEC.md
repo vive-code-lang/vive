@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.458 / contract 471.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `f342cd545af00e7a157bb9b66be43bdb138fc2e8`.
+> **Paired edition 0.1-draft.458 / contract 471.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `627a38f09fd1725e589b3852942b8c62c8b8cc59`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1561,15 +1561,24 @@ family-header = "family", template-head ;
 static-header = "static", "for", family-parameters, "in", ( family-rows | code-name ) ;
 fragment-header = "fragment", template-head, [ "local", fragment-local, { ",", fragment-local } ] ;
 fragment-local = "{", IDENT, "}" ;
-template-head = IDENT, "(", [ family-names ], ")" | IDENT, { family-parameter } ;
+template-head = IDENT, "(", [ template-names ], ")" | IDENT, { template-parameter } ;
+template-names = template-parameter, { ",", template-parameter } ;
+template-parameter = family-parameter, [ ":", "expr" ] ;
 family-parameter = IDENT | "{", IDENT, "}" ;
 family-names = family-parameter, { ",", family-parameter } ;
 family-parameters = family-parameter, { family-parameter } | "(", family-names, ")"
                   | family-parameter, ",", family-parameter, { family-parameter } ;
 family-instance = "instantiate", IDENT, template-arguments ;
 fragment-call = "expand", ( IDENT | family-name ), template-arguments ;
-template-arguments = "(", [ template-argument, { ",", template-argument } ], ")" | { family-constant } ;
-template-argument = family-constant | "[", [ static-family-row, { ",", static-family-row } ], "]" ;
+(* Only a fragment formal marked ":expr" selects fragment-input. FRAGMENT-TOKEN
+   is a located mixed token except a bracket, ";" or end of input. The selected run
+   must form one value expression in the caller's scope after substitution. *)
+fragment-input = fragment-part, { fragment-part } ;
+fragment-part = FRAGMENT-TOKEN | "(", { fragment-part }, ")" | "[", { fragment-part }, "]"
+              | "{", { fragment-part }, "}" ;
+template-scalar = family-constant | fragment-input ;
+template-arguments = "(", [ template-argument, { ",", template-argument } ], ")" | { template-scalar } ;
+template-argument = family-constant | fragment-input | "[", [ static-family-row, { ",", static-family-row } ], "]" ;
 (* Within a literal table, breaks after "[" and before "]" contribute
    NEWLINE. Other breaks between items and their tokens are whitespace.
    A declaration continues when "[" ends its opening physical line.

@@ -47,6 +47,20 @@ using that bound. The [word optimizer](../../core/bench/optimizer/word-narrow/RE
 uses this information in bitwise operations and loop minima and maxima.
 Public parameters and results keep their declared layout.
 
+Mark a [statement fragment](../../surface/SYNTAX.md#capture-a-value-in-a-fragment)
+input as `x:expr` to evaluate it once before the fragment runs.
+Its private binding follows ordinary move, borrowing and refusal rules.
+When a call initializes a fresh record or array, it can write straight
+into the result's final location.
+
+[Byte predicates](../../core/bench/byte-ranges/README.md)
+recognize uniform fills and periods, including a partial final copy.
+The [loop optimizer](../../core/design/loop-optimizer.md) can prove
+narrow stores from invariant input bounds, including across helpers
+that retain those inputs. Word analysis revisits only the writes
+affected by a lost bound. An operand selected by
+a conditional keeps the bound learned on its own branch.
+
 Existing callers need no changes.
 
 ## Draft 457 / contract 470 — compose calls, fields and checked loops
@@ -8786,3 +8800,5 @@ Interface review at `00ccadc3ba911d877ef980997c4b98a72449aba5`: Review numeric m
 Interface review at `92b06f8944c0996cdbb5e32a009bfd40be361d4b`: Review numeric casts and ambient extrema with the lexical reader and both sort key directions
 
 Interface review at `f342cd545af00e7a157bb9b66be43bdb138fc2e8`: Review integer domains, typed calls, packed windows and worker dataflow
+
+Interface review at `627a38f09fd1725e589b3852942b8c62c8b8cc59`: Review fragment inputs, byte predicates and branch and loop bounds

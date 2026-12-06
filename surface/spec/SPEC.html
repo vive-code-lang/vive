@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.458 / contract 471<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/f342cd545af00e7a157bb9b66be43bdb138fc2e8">f342cd5</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.458 / contract 471<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/627a38f09fd1725e589b3852942b8c62c8b8cc59">627a38f</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Use a value function to compute a result from its inputs. Use a logical procedure (<code>fn</code>) to specify which of the caller’s places it reads, edits, consumes or initializes. A <em>place</em> is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -967,6 +967,19 @@ use braced loop parameters to preserve names supplied by the caller.</p>
 in the enclosing scope. Within its indented body, a braced parameter
 shadows only the braced spelling of an outer parameter with the same
 name. Dedenting past the inner loop restores the enclosing scope.</p>
+<p>A fragment parameter marked <code>:expr</code> receives one value. Expand the
+caller’s argument as an ordinary <code>:=</code> initializer of a private place.
+Initialize all marked parameters in argument order before the first
+statement or <code>..body</code>. Each use of the parameter in the fragment
+refers to that place. A refusal during initialization takes the
+caller’s current refusal continuation. Owner transfer, loans and
+cleanup follow ordinary initializer and statement rules.</p>
+<p>In <code>expand F(dst, value + 1, get(src, i)?)</code>, commas separate
+arguments outside nested groups and generic calls. In the bare form
+<code>expand F dst (value + 1) get(src, i)?</code>, enclose a nonfinal marked
+argument if it contains spaces outside a group. The final marked
+argument may extend to the end of the line. The caller’s lexical
+scope supplies the names in each expression after static substitution.</p>
 <p>A statement fragment may add <code>local {key}</code> or a comma-separated
 list of braced names after its parameter list. All parameter and local
 names must be distinct. In the fragment’s own lines, <code>{key}</code> as a
@@ -1301,15 +1314,24 @@ family-header = &quot;family&quot;, template-head ;
 static-header = &quot;static&quot;, &quot;for&quot;, family-parameters, &quot;in&quot;, ( family-rows | code-name ) ;
 fragment-header = &quot;fragment&quot;, template-head, [ &quot;local&quot;, fragment-local, { &quot;,&quot;, fragment-local } ] ;
 fragment-local = &quot;{&quot;, IDENT, &quot;}&quot; ;
-template-head = IDENT, &quot;(&quot;, [ family-names ], &quot;)&quot; | IDENT, { family-parameter } ;
+template-head = IDENT, &quot;(&quot;, [ template-names ], &quot;)&quot; | IDENT, { template-parameter } ;
+template-names = template-parameter, { &quot;,&quot;, template-parameter } ;
+template-parameter = family-parameter, [ &quot;:&quot;, &quot;expr&quot; ] ;
 family-parameter = IDENT | &quot;{&quot;, IDENT, &quot;}&quot; ;
 family-names = family-parameter, { &quot;,&quot;, family-parameter } ;
 family-parameters = family-parameter, { family-parameter } | &quot;(&quot;, family-names, &quot;)&quot;
                   | family-parameter, &quot;,&quot;, family-parameter, { family-parameter } ;
 family-instance = &quot;instantiate&quot;, IDENT, template-arguments ;
 fragment-call = &quot;expand&quot;, ( IDENT | family-name ), template-arguments ;
-template-arguments = &quot;(&quot;, [ template-argument, { &quot;,&quot;, template-argument } ], &quot;)&quot; | { family-constant } ;
-template-argument = family-constant | &quot;[&quot;, [ static-family-row, { &quot;,&quot;, static-family-row } ], &quot;]&quot; ;
+(* Only a fragment formal marked &quot;:expr&quot; selects fragment-input. FRAGMENT-TOKEN
+   is a located mixed token except a bracket, &quot;;&quot; or end of input. The selected run
+   must form one value expression in the caller's scope after substitution. *)
+fragment-input = fragment-part, { fragment-part } ;
+fragment-part = FRAGMENT-TOKEN | &quot;(&quot;, { fragment-part }, &quot;)&quot; | &quot;[&quot;, { fragment-part }, &quot;]&quot;
+              | &quot;{&quot;, { fragment-part }, &quot;}&quot; ;
+template-scalar = family-constant | fragment-input ;
+template-arguments = &quot;(&quot;, [ template-argument, { &quot;,&quot;, template-argument } ], &quot;)&quot; | { template-scalar } ;
+template-argument = family-constant | fragment-input | &quot;[&quot;, [ static-family-row, { &quot;,&quot;, static-family-row } ], &quot;]&quot; ;
 (* Within a literal table, breaks after &quot;[&quot; and before &quot;]&quot; contribute
    NEWLINE. Other breaks between items and their tokens are whitespace.
    A declaration continues when &quot;[&quot; ends its opening physical line.
@@ -6924,5 +6946,5 @@ mode mismatch identifies the formal and the required argument form.
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: f342cd545af00e7a157bb9b66be43bdb138fc2e8 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 627a38f09fd1725e589b3852942b8c62c8b8cc59 -->
 </body></html>

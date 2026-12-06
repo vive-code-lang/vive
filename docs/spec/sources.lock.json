@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "f342cd545af00e7a157bb9b66be43bdb138fc2e8",
+  "reviewed_commit": "627a38f09fd1725e589b3852942b8c62c8b8cc59",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18913,5 +18913,5 @@
       "path": "core/Vive/Core/Optimize/IncomingArity.lean"
     }
   ],
-  "review_reason": "Review integer domains, typed calls, packed windows and worker dataflow"
+  "review_reason": "Review fragment inputs, byte predicates and branch and loop bounds"
 }
