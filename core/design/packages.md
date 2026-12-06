@@ -411,14 +411,16 @@ The optional trailing `lookup read_color` defines a public `fn read_color name:b
 With `c`, the package header exposes `VIVE_CODES_COLOR`. To keep a different symbol for existing callers, specify it after `c`. Its list of names and ordinals can supply both an enum and a string table.
 
 ```c
-#define MEMBER(name, value) color_##name = value,
-enum Color { VIVE_CODES_COLOR(MEMBER) };
-#undef MEMBER
-
-#define LABEL(name, value) #name,
-static const char *const colors[] = { VIVE_CODES_COLOR(LABEL) };
-#undef LABEL
+enum Color { VIVE_MEMBERS(COLOR) };
+static const char *const colors[] = { VIVE_NAMES(COLOR) };
 ```
+
+Pass the suffix of the generated macro name to these helpers.
+`VIVE_MEMBERS(COLOR)` supplies each enumerator with its declared value.
+`VIVE_NAMES(COLOR)` supplies its spelling as a C string in declaration
+order. For a family with one column, `VIVE_VALUES(COLOR)` supplies the
+value of that column for each row. Use `VIVE_CODES_COLOR(MEMBER)` with
+your own callback to rename members or select several columns.
 
 ### Attach attributes to named codes
 

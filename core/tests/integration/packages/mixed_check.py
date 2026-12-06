@@ -468,7 +468,7 @@ codes ColorLight
   columns key
   Yellow "bright"
 end
-codes ColorDark
+codes ColorDark c
   columns key
   Blue "sky"
   Black "ink"
@@ -634,9 +634,10 @@ fn sample(id:word) -> gain:word, delay:word
 #include <string.h>
 #define SAMPLE(name, id, a, b, note) {a, b},
 static const struct { float gain; double delay; } values[] = { VIVE_CODES_SAMPLE(SAMPLE) };
-#define ENTRY(name, id, ...) name = id,
-enum Kind { VIVE_CODES_KIND(ENTRY) };
-enum Limit { VIVE_CODES_LIMIT(ENTRY) };
+enum Kind { VIVE_MEMBERS(KIND) };
+enum Limit { VIVE_MEMBERS(LIMIT) };
+static const char *const names[] = { VIVE_NAMES(KIND) };
+static const char *const dark[] = { VIVE_VALUES(COLOR_DARK) };
 #define PAIR(name, index, group, id, label) {group,id},
 static const int colors[][2] = { VIVE_CODES_INDEX(PAIR) };
 #define ROW(name, id, kind, fallback, label) {kind, fallback, label},
@@ -658,6 +659,8 @@ int main(void) {
     if (!vive_replay(&n) || n != 3334) return 1;
     if (Large != 34 || MultiwordTestCode != 65536) return 1;
     if (Low != 0 || Floor != 1) return 1;
+    if (strcmp(names[2], "Small") || strcmp(names[3], "Large")) return 1;
+    if (strcmp(dark[0], "sky") || strcmp(dark[1], "ink")) return 1;
     if (!vive_known(Large, &n) || !n || !vive_known(32, &n) || n) return 1;
     if (!vive_subset(Large, &n) || !n || !vive_subset(ITEM, &n) || !n) return 1;
     if (!vive_subset(Small, &n) || n || !vive_subset(UINT64_MAX, &n) || n) return 1;

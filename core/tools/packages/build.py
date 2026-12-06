@@ -71,12 +71,30 @@ def code_rows(body):
             yield name, code_number(int(ordinal) if ordinal else i)
 
 
+CODE_PROJECTIONS = b"""\
+#ifndef VV_CODE_PROJECTIONS
+#define VV_CODE_PROJECTIONS
+#define VV_CODE_FIRST(value, ...) value
+#define VV_CODE_MEMBER(name, ...) name = VV_CODE_FIRST(__VA_ARGS__, 0),
+#define VV_CODE_NAME(name, ...) #name,
+#define VV_CODE_VALUE(name, index, value) value,
+#define VIVE_MEMBERS(family) VIVE_CODES_##family(VV_CODE_MEMBER)
+#define VIVE_NAMES(family) VIVE_CODES_##family(VV_CODE_NAME)
+#define VIVE_VALUES(family) VIVE_CODES_##family(VV_CODE_VALUE)
+#endif
+"""
+
+
 def code_macros(headers):
+    first = True
     for module in headers:
         for declaration in module["declarations"]:
             words = declaration["header"]["words"]
             if words[:1] != ["codes"] or len(words) != 4:
                 continue
+            if first:
+                yield CODE_PROJECTIONS
+                first = False
             rows = list(code_rows(declaration["body"]))
             if any(v in ("HUGE_VALF", "HUGE_VAL", "-HUGE_VALF", "-HUGE_VAL") for row in rows for v in row[2:]):
                 yield b"#include <math.h>\n"
