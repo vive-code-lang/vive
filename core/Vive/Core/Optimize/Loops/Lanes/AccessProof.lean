@@ -244,7 +244,7 @@ theorem Span.paired_store (s : Span) (old value : UInt64) (bit : Nat)
 
 /-- Every clip of the common end only reduces the original fitted prefix.
     The half-open end used to test aliases fits without wrapping too. -/
-theorem PairedMap.read_bound (m : PairedMap plan) (issued : .read s ∈ plan.body.terms)
+theorem PairedMap.read_bound (m : PairedMap plan origin) (issued : .read s ∈ plan.body.terms)
     (bounds : ∀ t ∈ m.spans, stop ≤ (t.length f - t.origin f) / t.scale)
     (active : (f.word plan.counter).toNat + k < stop) :
     s.paired.Fit f k ∧ s.address f k = s.paired.address f k ∧
@@ -300,15 +300,15 @@ theorem Span.row_capacity (s : Span) (f : Preflight) (origin pitch rows row colu
 theorem PitchedMap.read_bound (m : PitchedMap plan) (f : Preflight) (arg : Arg → UInt64)
     (row : UInt64)
     (size : ∀ t ∈ m.pair.spans, (arg plan.limit).toNat ≤ t.length f / t.scale)
-    (grid : ∀ t (h : t ∈ m.pair.spans), ByteRanges.RowWindows.Fits (f.extent t.view) (arg (m.origin t h))
-      (arg plan.limit * t.scale.toUInt64) (arg m.pitch) (arg m.rows))
-    (position : ∀ t (h : t ∈ m.pair.spans), t.origin f = (arg (m.origin t h) + row * arg m.pitch).toNat)
+    (grid : ∀ t (h : t ∈ m.pair.spans), ByteRanges.RowWindows.Fits (f.extent t.view) (arg (m.origin t h).2)
+      (arg plan.limit * t.scale.toUInt64) (arg (m.origin t h).1) (arg m.rows))
+    (position : ∀ t (h : t ∈ m.pair.spans), t.origin f = (arg (m.origin t h).2 + row * arg (m.origin t h).1).toNat)
     (member : row < arg m.rows) (active : (f.word plan.counter).toNat + k < (arg plan.limit).toNat)
     (issued : .read s ∈ plan.body.terms) :
     s.paired.Fit f k ∧ s.address f k = s.paired.address f k ∧
     s.paired.address f k + s.paired.layout.bytes ≤ s.origin f + (arg plan.limit).toNat * s.scale ∧
     s.origin f + (arg plan.limit).toNat * s.scale ≤ s.length f :=
-  m.pair.read_bound issued (fun t h => t.row_capacity f (arg (m.origin t h)) (arg m.pitch) (arg m.rows) row (arg plan.limit)
+  m.pair.read_bound issued (fun t h => t.row_capacity f (arg (m.origin t h).2) (arg (m.origin t h).1) (arg m.rows) row (arg plan.limit)
     (size t h) (grid t h) member (position t h)) active
 
 /-- Testing the order of the two windows at row zero separates the same

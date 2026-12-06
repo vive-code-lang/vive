@@ -18,12 +18,13 @@ private def steps (e : Emitter) (cleanups : List (List Nat)) (mode : Optimizer.B
   return body
 
 /-- With a complete rectangle, every row has the same number of cells
-    and the same source/destination separation. The original row order
+    and has independent laps. The original row order
     permits later rows to observe earlier stores. -/
 def pitched (e : Emitter) (plan : Plan e.proc) (m : PitchedMap plan)
     (cleanups : List (List Nat)) (mode : Optimizer.Body) (minimum : Nat) : Result Statement := do
   let writes := plan.writebacks.filter fun (slot, _) => !e.discardedDivResults.contains slot
-  let some group := LoopLanes.group? e plan writes "columns" (paired := true) (wholeRows := true) | return ""
+  let place := LoopLanes.boundPlace e plan
+  let some group := LoopLanes.group? e plan writes "columns" (place := place) (paired := true) (wholeRows := true) | return ""
   let row := e.place m.row
   let dst := m.pair.dst
   let extent := s!"(uint64_t){e.place dst.view}.len"
@@ -31,16 +32,28 @@ def pitched (e : Emitter) (plan : Plan e.proc) (m : PitchedMap plan)
   let widest := m.pair.spans.foldl (fun n s => max n s.scale) dst.scale
   let output := e.arg m.out
   let mut fits := #[s!"columns <= {extent} / UINT64_C({widest})"]
+  for t in m.tests do fits := fits.push (C.compare t.cmp (e.arg t.left) (e.arg t.right))
   let mut apart := #[]
   for ⟨s,h⟩ in m.pair.spans.attach do
-    let start := m.origin s h
+    let (stride,start) := m.origin s h
     let first := e.arg start
-    fits := fits.push s!"vv_byte_windows_fit({extent}, {first}, {bytes s}, pitch, rows)"
-    if start != m.out then
-      let same := if s.sameStep dst then s!"{first} == {output} || " else ""
-      apart := apart.push s!"({same}{first} >= {output} + {bytes dst} || {output} >= {first} + {bytes s})"
+    let pitch := if stride == m.pitch then "pitch" else e.arg stride
+    let src := place s.view
+    fits := fits.push s!"vv_byte_windows_fit((uint64_t){src}.len, {first}, {bytes s}, {pitch}, rows)"
+    if s.view == dst.view then
+      if start != m.out then
+        let same := if s.sameStep dst then s!"{first} == {output} || " else ""
+        apart := apart.push s!"({same}{first} >= {output} + {bytes dst} || {output} >= {first} + {bytes s})"
+    else
+      let target := place dst.view
+      let all := s!"!vv_byte_ranges_overlap({src}.data, {src}.len, {target}.data, {target}.len)"
+      let one := s!"({src}.data + {first})"
+      let two := s!"({target}.data + {output})"
+      let same := if s.sameStride dst then s!"{one} == {two} || " else ""
+      let current := s!"{same}!vv_byte_ranges_overlap({one}, {bytes s}, {two}, {bytes dst})"
+      apart := apart.push s!"({all} || ({pitch} == pitch && ({current})))"
   let preamble := #[s!"if ({row} < {e.arg m.rows} && {e.arg plan.limit} >= UINT64_C({max 1 minimum})) " ++ "{",
-    s!"  const uint64_t rows = {e.arg m.rows}, columns = {e.arg plan.limit}, pitch = {e.arg m.pitch};",
+    s!"  const uint64_t rows = {e.arg m.rows}, columns = {e.arg plan.limit}, pitch = {e.arg m.pitch};"] ++ LoopLanes.bindChoices e plan ++ #[
     "  if (" ++ String.intercalate " &&\n      " (fits ++ apart).toList ++ ") {",
     s!"    for (; {row} < rows; ++{row}) " ++ "{"]
   let setup ← steps e cleanups mode plan.header m.setup

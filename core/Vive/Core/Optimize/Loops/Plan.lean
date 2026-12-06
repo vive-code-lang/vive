@@ -91,18 +91,20 @@ private def orderedOffer {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (i
     or replace the loop by a bulk transfer. -/
 private def keepPreflight (plan : Lanes.Plan p) (ordered : Option (Ordered.Plan p))
     (proved : Nat → Bool) : Bool :=
-  plan.fitsPresence && plan.expandedInstructions == 0 && plan.reductions.isEmpty &&
+  plan.streams.fitsPresence && plan.expandedInstructions == 0 && plan.reductions.isEmpty &&
     plan.transfer.isNone && !plan.body.terms.any (fun t => t matches .select ..) &&
     ordered.any (·.coversAccesses proved)
 
 private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (members : Array Nat) (index : Nat) (trips : Option Nat) (regionWork : Thunk Work) : Offer p stored := Id.run do
+  let spanCount := plan.spans.length
+  let selections := plan.streams.choices.size * 2
+  let entry : Work := {branches := spanCount + 1, arithmetic := spanCount * 2 + selections}
   if plan.transfer.isSome then
-    let spanCount := plan.spans.length
     let cost : Cost := {
       scalar := regionWork.get, grouped := {loads := 1, stores := 1}
       lanes := plan.naturalBatch, trips, expandedInstructions := plan.expandedInstructions
-      entry := {branches := spanCount + 1, arithmetic := spanCount * 2}
-      addedInstructions := spanCount * 2 + plan.cursors.size }
+      entry
+      addedInstructions := spanCount * 2 + plan.cursors.size + selections }
     return ⟨plan.header,.lanes plan,members,cost,index⟩
   let validating := !plan.body.tests.isEmpty && !plan.fittedMap
   let tests := if validating then plan.body.tests.size else 0
@@ -129,9 +131,9 @@ private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (membe
   if validating then
     group := group + {arithmetic := Nat.log2 width, branches := 1}
   let cost : Cost := {scalar, grouped := group, lanes := width, trips, expandedInstructions := plan.expandedInstructions
-                      entry := {branches := plan.spans.length+1, arithmetic := plan.spans.length*2}
+                      entry
                       recovery := if validating then scalar.times width else {}
-                      addedInstructions := group.units + plan.spans.length}
+                      addedInstructions := group.units + spanCount + selections}
   return ⟨plan.header,.lanes plan,members,cost,index⟩
 
 private def splitOffer {stored : StoredWord.Plan p} (split : Lanes.Split p) (members : Array Nat)

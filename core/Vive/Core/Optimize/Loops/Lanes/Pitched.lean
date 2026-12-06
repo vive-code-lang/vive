@@ -33,13 +33,14 @@ structure RowLoop where
   row : Nat
   rows : Arg
   setup : Array (Nat × Op × Nat × Nat)
+  tests : Array Condition
 
 /-- Every physical stream starts at a stable origin plus row times pitch. -/
 structure PitchedMap (plan : Plan p) extends RowLoop where
-  pair : PairedMap plan
+  pair : PairedMap plan plan.alternative
   pitch : Arg
   out : Arg
-  origin : (span : Span) → span ∈ pair.spans → Arg
+  origin : (span : Span) → span ∈ pair.spans → Arg × Arg
 
 /-- Recover a pitch and an origin from the scalar setup's symbolic values. -/
 private def Lap.coordinates? (lap : Lap) (row : Nat) (s : Span) : Option (Arg × Arg) := do
@@ -65,11 +66,22 @@ private def Plan.rowLoop? (plan : Plan p) (parent : Nat) : Option (RowLoop × La
   let ty := fun (i : Nat) => slots[i]!.ty
   let frame := slots.mapIdx fun i _ => some (.input i)
   let mut lap : Lap := ⟨{},frame,#[],#[row],0⟩
-  for (_,op,_,_) in setup do
-    guard (op matches .set .. | .bin ..)
-    lap ← lap.scalar ty op
+  let mut tests := #[]
+  let mut steps := #[]
+  for step in setup do
+    let (_,op,yes,no) := step
+    match op with
+    | .cmp cmp x y =>
+      if yes != no then
+        let left ← (← lap.read x).arg?
+        let right ← (← lap.read y).arg?
+        tests := tests.push ⟨cmp,left,right⟩
+    | _ =>
+      guard (op matches .set .. | .bin ..)
+      lap ← lap.scalar ty op
+      steps := steps.push step
   guard (lap.read (.reg plan.counter) == some (.literal 0))
-  return (⟨header,exit,row,rows,setup⟩,lap)
+  return (⟨header,exit,row,rows,steps,tests⟩,lap)
 
 private def Plan.unchanged (plan : Plan p) (lap : Lap) (i : Nat) :=
   lap.read (.reg i) == some (.input i) && !plan.cursors.contains i &&
@@ -79,17 +91,25 @@ private def Plan.unchanged (plan : Plan p) (lap : Lap) (i : Nat) :=
     stream origins and resets the column. A row visit cannot change the
     dimensions, pitch or starting offsets used by the shared preflight. -/
 def Plan.pitched? (plan : Plan p) (parent : Nat) : Option (PitchedMap plan) := do
-  let pair ← plan.sharedMap?
+  let pair ← plan.sharedMap? plan.alternative
   let (outer,lap) ← plan.rowLoop? parent
   let row := outer.row
   guard (plan.unchanged lap row)
   let fixed : Arg → Bool := fun | .lit _ => true | .reg i => i != row && plan.unchanged lap i
   let (pitch,out) ← lap.coordinates? row pair.dst
   guard ([outer.rows,plan.limit,pitch,out].all fixed)
-  let origin : Span → Option Arg := fun s => do
+  let available : Arg → Bool := fun
+    | .lit _ => true
+    | .reg i => fixed (.reg i) && p.occupiedAt parent i
+  for t in outer.tests ++ plan.streams.choices.map ReadChoice.test do
+    guard (available t.left && available t.right)
+  for c in plan.streams.choices do
+    guard (p.occupiedAt parent c.view && p.occupiedAt parent c.alternative)
+  let origin : Span → Option (Arg × Arg) := fun s => do
     let (step,base) ← lap.coordinates? row s
-    guard (step == pitch && fixed base && (base != out || s.sameStep pair.dst))
-    return base
+    guard (step == pitch || (plan.selects s.view && fixed step))
+    guard (fixed base && (base != out || s.sameStride pair.dst))
+    return (step,base)
   if found : ∀ s ∈ pair.spans, (origin s).isSome then
     return ⟨outer,pair,pitch,out,fun s h => (origin s).get (found s h)⟩
   none

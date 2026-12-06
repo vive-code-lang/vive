@@ -23,6 +23,20 @@ inductive Hop (p : CheckedProc) : Nat → Nat → Prop where
   | stay : Hop p pc pc
   | jump (hit : p.code[pc]? = some (.jump dst)) : Hop p pc dst
 
+def joinPoint (p : CheckedProc) (pc : Nat) : {n // Hop p pc n} :=
+  match edge : p.code[pc]? with
+  | some (.jump dst) => ⟨dst,.jump edge⟩
+  | _ => ⟨pc,.stay⟩
+
+def join? (p : CheckedProc) (a b : Nat) : Option {pc // Hop p a pc ∧ Hop p b pc} := do
+  if same : a = b then return ⟨b,by subst a; exact .stay,.stay⟩
+  let ⟨x,hx⟩ := joinPoint p a
+  if h : x = b then return ⟨b,h ▸ hx,.stay⟩
+  let ⟨y,hy⟩ := joinPoint p b
+  if h : y = a then return ⟨a,.stay,h ▸ hy⟩
+  if h : x = y then return ⟨y,h ▸ hx,hy⟩
+  none
+
 structure Arm (p : CheckedProc) (pc : Nat) (form : Form := .literals) where
   dst : Nat
   value : form.Input
@@ -34,9 +48,8 @@ structure Arm (p : CheckedProc) (pc : Nat) (form : Form := .literals) where
   | some (.step (.set dst a) next failed) => do
     let ⟨value,eq⟩ ← form.read a
     have found : p.code[pc]? = some (.step (.set dst (form.arg value)) next failed) := by rwa [eq]
-    match exit : p.code[next]? with
-    | some (.jump finish) => some ⟨dst,value,finish,⟨next,failed,found,.jump exit⟩⟩
-    | _ => some ⟨dst,value,next,⟨next,failed,found,.stay⟩⟩
+    let ⟨finish,hop⟩ := joinPoint p next
+    some ⟨dst,value,finish,⟨next,failed,found,hop⟩⟩
   | _ => none
 
 def literalArm? (p : CheckedProc) (pc : Nat) : Option (Arm p pc) :=

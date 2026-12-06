@@ -261,16 +261,34 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     lines := lines ++ #[s!"      {place r.slot} = {C.binary r.op.binary (arg (.reg r.slot)) (s!"part{r.slot}")};"]
   return some lines
 
+def boundPlace (e : Emitter) (plan : Plan e.proc) (i : Nat) : String :=
+  if plan.selects i then s!"lane_view{i}" else e.place i
+
+def bindChoices (e : Emitter) (plan : Plan e.proc) : Array String := Id.run do
+  let mut lines := #[]
+  let place := boundPlace e plan
+  let arg := e.arg
+  for choice in plan.streams.choices do
+    let t := choice.test
+    let test := C.compare t.cmp (arg t.left) (arg t.right)
+    let (primary,other) := (e.place choice.view, e.place choice.alternative)
+    let (left,right) := if choice.primaryOnTrue then (primary,other) else (other,primary)
+    let selected := fun field => s!"{test} ? {left}.{field} : {right}.{field}"
+    lines := lines.push ("  const vv_bytes " ++ place choice.view ++ " = {" ++
+      selected "data" ++ ", " ++ selected "len" ++ "};")
+  return lines
+
 /-- Clip to the physical byte streams, then run their selected transfer, map
 or validation groups. The source header resumes at the first unprocessed lap. -/
 private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value)) : String := Id.run do
-  let place := e.place
+  let place := boundPlace e plan
   let arg := e.arg
   let idx := arg (.reg plan.counter)
   let stop := arg plan.limit
   let extent := fun view => s!"(uint64_t){place view}.len"
   let block := fun (body : Array String) => String.intercalate "\n" ("{" :: (body.push "}").toList)
   let mut lines : Array String := #[s!"  uint64_t lane_count = {idx} < {stop} ? {stop} - {idx} : 0;"]
+  lines := lines ++ bindChoices e plan
   let paired := plan.paired?
   let move := plan.fieldMove? e.admittedByteLoans
   let packed := move matches some .paired
@@ -315,7 +333,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     plan.spans.all (fun s => [1,2,4,8].contains s.layout.bytes))
   let writes := if peel then #[] else if wide?.isNone then writes else
     writes.filter fun w => e.proc.occupiedAt plan.header w.1
-  let body? := group? e plan writes count mask (schedule := schedule) (paired := paired.isSome || packed)
+  let body? := group? e plan writes count mask place (schedule := schedule) (paired := paired.isSome || packed)
     (move := move) (captureOver? := if peel then none else wide?)
   -- Packed groups advance the cursors and consume the same clipped count.
   -- A total map can finish any remaining laps in order. A checked cast

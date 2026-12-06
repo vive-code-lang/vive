@@ -253,6 +253,12 @@ def map_frames():
     yield Frame("optional_payload", (src, b""), dst, (9,), True, bytes([12]) * 33)
     yield Frame("optional_payload", (src, extra), dst, (6,), False, bytes([137]) * 17 + dst[17:])
     yield Frame("alternating_payload", (src, extra), dst, (6,), False, bytes((137, 10)) * 9 + dst[18:])
+    yield Frame("selected_inputs", (b"", bytes((2, 0)) * 17), bytes(68), (1, 0, 0, 0),
+                True, bytes((3, 0)) * 34)
+    yield Frame("selected_inputs", (bytes(47), b""), bytes(68), (0, 2, 34, 0),
+                False, bytes((1, 0)) * 23 + bytes(22))
+    yield Frame("selected_inputs", (b"", bytes(68)), bytes(70), (1, 0, 34, 2),
+                True, struct.pack("<35H", *range(35)))
     for bias in (256, 2**64 - 17):
         for count in (0, 1, 16, 23, 33):
             sums = [(bias + i) % 2**64 for i in range(count)]

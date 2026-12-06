@@ -273,12 +273,22 @@ The [native code](../Vive/Core/Native/LoopLanes.lean) tests the original
 condition once, then fits only the selected map's streams. The scalar
 header resumes at the first unprocessed lane, including on a short view.
 
+In [`selected_inputs`](../tests/integration/typed_lanes/maps.vive), each
+of two independent conditions chooses the view for a load. The two arms
+agree on the cell, index, result and continuation. The planner binds each
+selected address and length on entry and fits one integer map. An unused
+input may be empty. For a rectangle of rows, the selected views can have
+independent pitches when their storage is disjoint. A shared pitch lets
+the planner test the first row for identical cells or disjoint windows.
+Shifting the output into a later input cell preserves the ordered path,
+where each read can see the preceding store.
+
 A low-bit mask can also narrow the arithmetic leading to it. In
 `(x +% bias) & 255`, adding the low 32 bits of each operand gives
 the same output byte even if the full sum wraps. The
 [renderer](../Vive/Core/Native/SignedLanes.lean) follows single-use
-operations up to the mask. A second use inside the loop keeps the
-shared computation at its original width. A right shift needs a
+operations up to the mask. A wide intermediate shared inside
+the loop keeps the entire chain at its original width. A right shift needs a
 separate range proof because it can move high bits into the result.
 [Word identities](../Vive/Core/LowWordBounds.lean) justify truncating
 modular arithmetic. Overflow tests still observe the original words.

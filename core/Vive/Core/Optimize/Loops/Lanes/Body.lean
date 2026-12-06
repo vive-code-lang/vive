@@ -20,6 +20,28 @@ def Body.fittedMap (body : Body) (bounds : Thunk StoredWord.Bounds) : Bool :=
       let fitted := body.upperBounds body.fittedSpans
       body.tests.all (·.fittedMap body fitted))
 
+/-- An unresolved comparison whose operands come directly from the loop
+    entry. Both complete laps must return those operand homes intact. -/
+structure Condition where
+  cmp : Cmp
+  left : Arg
+  right : Arg
+  deriving DecidableEq
+
+/-- A stable branch selects a byte descriptor for a single lane read. -/
+structure ReadChoice where
+  test : Condition
+  view : Nat
+  alternative : Nat
+  primaryOnTrue : Bool
+
+/-- The selected descriptors in evaluation order and the other source
+    for each substituted view. A presence test relies on a fitted read. -/
+structure StreamReads where
+  fitsPresence : Bool := false
+  choices : Array ReadChoice := #[]
+  alternatives : Std.HashMap Nat Nat := {}
+
 /-- A lane plan enters at the source test and resumes it at the first
     unprocessed iteration. Grouped stores validate their predicates before
     committing. An ordered transfer leaves its last fitted lap to the source. -/
@@ -40,7 +62,7 @@ structure Plan (p : CheckedProc) where
   tables : List (Nat × Nat)
   origins : Std.HashMap Nat Backing
   expandedInstructions : Nat
-  fitsPresence : Bool
+  streams : StreamReads
   testAt : ∃ cmp left right yes no,
     p.code[header]? = some (.step (.cmp cmp left right) yes no)
   commitLanes : Option Nat := none
@@ -152,14 +174,6 @@ def Value.arg? : Value → Option Arg
   | .literal n => some (.lit n)
   | _ => none
 
-/-- An unresolved comparison whose operands come directly from the loop
-    entry. Both complete laps must return those operand homes intact. -/
-structure Condition where
-  cmp : Cmp
-  left : Arg
-  right : Arg
-  deriving DecidableEq
-
 private def Condition.ofTest? (t : Test) : Option Condition := do
   return ⟨t.cmp, ← t.left.arg?, ← t.right.arg?⟩
 
@@ -187,11 +201,47 @@ private def Test.emptyView? (t : Test) (body : Body) : Option Nat := do
   let .extent view ← body.terms[i]? | none
   return view
 
+/-- Both loads write the same slot and reach the same next operation.
+    Represent their shared index and layout by a read from the immutable
+    slot, bound to the selected descriptor for the fitted prefix. -/
+private def Lap.chooseRead? (lap : Lap) (p : CheckedProc) (ty : Nat → Ty)
+    (test : Condition) (yes no : Nat) : Option (Lap × ReadChoice × Nat) := do
+  let .step (.byteLoad slot first index layout) a _ ← p.code[yes]? | none
+  let .step (.byteLoad other second offset kind) b _ ← p.code[no]? | none
+  guard (slot == other && kind == layout && offset == index && first != second)
+  let finish ← LiteralBranches.join? p a b
+  let primary := ty first == .bytes
+  let (view,alt) := if primary then (first,second) else (second,first)
+  guard (ty view == .bytes && (ty alt == .bytes || ty alt == .mutbytes))
+  let .whole v ← lap.views[view]?.join | none
+  let .whole a ← lap.views[alt]?.join | none
+  guard (v == view && a == alt)
+  let lap ← lap.primitive ty (.byteLoad slot view index layout)
+  return (lap,⟨test,view,alt,primary⟩,finish.val)
+
+/-- Count reads once. Only a sole read of a view can substitute its
+    descriptor without changing the address of an independent read. -/
+private def Lap.streamReads? (lap : Lap) (p : CheckedProc) (head : Nat)
+    (present : Array Nat) (choices : Array ReadChoice) : Option StreamReads := do
+  if present.isEmpty && choices.isEmpty then return {}
+  let mut reads : Std.HashMap Nat Nat := {}
+  for src in lap.body.reads do reads := reads.insert src.view (reads.getD src.view 0 + 1)
+  for view in present do
+    let some (.whole root) := lap.views[view]?.join | none
+    guard (view == root && p.occupiedAt head view && reads.contains view)
+  let mut alternatives : Std.HashMap Nat Nat := {}
+  for c in choices do
+    guard (p.occupiedAt head c.view && p.occupiedAt head c.alternative &&
+      reads[c.view]? == some 1 && !alternatives.contains c.view)
+    alternatives := alternatives.insert c.view c.alternative
+  return { fitsPresence := !present.isEmpty, choices, alternatives }
+
 /-- Follow one lap and retain each checked exit in source order. -/
 private def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
     (ty : Nat → Ty) (inside : Nat → Bool) (count head first : Nat)
-    (arm : Option Bool) : Option (Lap × Option Condition × Bool) := do
+    (arm : Option Bool) : Option (Lap × Option Condition × StreamReads) := do
   let mut present := #[]
+  let mut choices := #[]
   let mut decision := none
   let mut lap := start
   let mut branched := false
@@ -212,10 +262,15 @@ private def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
         lap ← lap.test c x y false
         pc := other
       else if let some test := Condition.ofTest? t then
-        let take ← arm
-        guard (decision.all (test.agrees ·))
-        decision := some test
-        pc := if take then next else other
+        if let some take := arm then
+          guard (decision.all (test.agrees ·))
+          decision := some test
+          pc := if take then next else other
+        else
+          let (result,choice,join) ← lap.chooseRead? p ty test next other
+          lap := result
+          choices := choices.push choice
+          pc := join
       else
         guard (inside next && inside other)
         branched := true
@@ -237,13 +292,7 @@ private def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
     | _ => return ← none
   guard (pc == head && !lap.body.reads.isEmpty)
   guard (!branched || !lap.body.terms.any Term.changesFPStatus)
-  unless present.isEmpty do
-    let mut reads : Std.HashSet Nat := {}
-    for src in lap.body.reads do reads := reads.insert src.view
-    for view in present do
-      let some (.whole root) := lap.views[view]?.join | none
-      guard (view == root && p.occupiedAt head view && reads.contains view)
-  return (lap,decision,!present.isEmpty)
+  return (lap,decision,← lap.streamReads? p head present choices)
 
 private def Lap.updates (lap : Lap) (initial : Array (Option Value)) :
     Array Nat × Array Reduction × Array (Nat × Value) := Id.run do
@@ -269,6 +318,16 @@ private def Body.tableExtents? (body : Body) (bounds : Thunk StoredWord.Bounds)
       tables := tables.insert view (max bytes (tables.getD view 0))
   return tables.toList
 
+def Plan.hasFloat (plan : Plan p) : Bool :=
+  plan.body.terms.any fun t => (t matches .scalar _) || t.checkedConversion
+
+/-- A selected descriptor supplies exactly one read. Fitting and
+    separation use its selected length and address together. -/
+private def Plan.validChoices (plan : Plan p) : Bool :=
+  plan.streams.choices.isEmpty || (plan.fittedMap && plan.body.singleStore?.isSome &&
+    plan.body.windows.isEmpty && plan.tables.isEmpty && plan.reductions.isEmpty &&
+    !plan.hasFloat && !plan.body.terms.any (fun t => t matches .extent _))
+
 /-- Interpret original checked operations along a complete backedge, preserving
 slot identity through copies. The lap's final transfer must make every read
 and guard a function of the ordinal and stable inputs. Independent reductions
@@ -291,8 +350,8 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   -- Bound the expanded callees across the whole lap, including repeated
   -- visits to the same acyclic helper from distinct call sites.
   let start : Lap := ⟨{},initial,views,unitCursors,64 + 4 * members.size⟩
-  let (lap,decision,fitsPresence) ← start.run? effects p ty inside members.size head first arm
-  if let some t := decision then
+  let (lap,decision,streams) ← start.run? effects p ty inside members.size head first arm
+  for t in decision.toList ++ (streams.choices.map ReadChoice.test).toList do
     let stable : Arg → Bool
       | .lit _ => true
       | .reg i => p.occupiedAt head i && lap.frame[i]! == initial[i]!
@@ -315,9 +374,11 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   let body := lap.body
   let bounds := Thunk.mk fun _ => body.upperBounds
   let tables ← body.tableExtents? bounds ty ok
-  return (⟨head,counter,limit,body,bounds,rfl,Thunk.mk (fun _ => body.wordRanges),rfl,
-    cursors,reductions,writes,tables,{},64+4*members.size-lap.mapperSteps,fitsPresence,⟨cmp,left,right,yes,no,h⟩,none,
-    body.transfer? counter reductions bounds,rfl,body.fittedMap bounds,rfl⟩,decision)
+  let plan : Plan p := ⟨head,counter,limit,body,bounds,rfl,Thunk.mk (fun _ => body.wordRanges),rfl,
+    cursors,reductions,writes,tables,{},64+4*members.size-lap.mapperSteps,streams,⟨cmp,left,right,yes,no,h⟩,none,
+    body.transfer? counter reductions bounds,rfl,body.fittedMap bounds,rfl⟩
+  guard plan.validChoices
+  return (plan,decision)
 
 private def compileArm? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
     (unitCursors : Array Nat) (known : List (Nat × UInt64)) (arm : Option Bool) : Option (Plan p × Option Condition) :=
@@ -335,11 +396,20 @@ structure Split (p : CheckedProc) where
   matchArm : Plan p
   otherArm : Plan p
 
+private def selectsLoad (p : CheckedProc) (pc : Nat) : Bool :=
+  match p.code[pc]? with
+  | some (.step (.cmp ..) yes no) =>
+    (p.code[yes]? matches some (.step (.byteLoad ..) ..)) &&
+    (p.code[no]? matches some (.step (.byteLoad ..) ..))
+  | _ => false
+
 /-- On a path-independent lap, one interpretation completes the ordinary
     plan. If an entry test selects the path, check the other arm as well. -/
 def compileChoice? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
     (unitCursors : Array Nat) (known : List (Nat × UInt64)) : Option (Plan p ⊕ Split p) := do
   let arm := compileArm? effects p head members unitCursors known
+  if members.any (selectsLoad p) then
+    if let some (plan,_) := arm none then return .inl plan
   let (yes,condition) ← arm (some true)
   let some test := condition | return .inl yes
   guard yes.fittedMap
@@ -367,9 +437,6 @@ def Plan.fitsInt32 (plan : Plan p) (signed : Bool) (value : Value) : Bool :=
 def Plan.checkConversion (plan : Plan p) : Term → Bool
   | .fromInt32 _ signed a => !plan.fitsInt32 signed a
   | term => term.checkedConversion
-
-def Plan.hasFloat (plan : Plan p) : Bool :=
-  plan.body.terms.any fun t => (t matches .scalar _) || t.checkedConversion
 
 def Plan.spans (plan : Plan p) : List Span :=
   plan.body.requiredSpans.eraseDups
@@ -406,21 +473,28 @@ def Span.paired (s : Span) : Span :=
     | _, _ => s
   else s
 
-/-- All physical streams use one cursor and one descriptor. Each lap
-    occupies a complete element in every stream. -/
-structure PairedMap (plan : Plan p) where
+/-- In the all-alternative case, each selected stream uses its other view. -/
+def Plan.alternative (plan : Plan p) (view : Nat) : Nat :=
+  plan.streams.alternatives.getD view view
+
+def Plan.selects (plan : Plan p) (view : Nat) : Bool :=
+  !plan.streams.choices.isEmpty && plan.streams.alternatives.contains view
+
+/-- Every stream uses the same cursor and covers a complete element per lap.
+    The streams share a descriptor under the given view assignment. -/
+structure PairedMap (plan : Plan p) (origin : Nat → Nat := id) where
   dst : Span
   dense : ∀ s ∈ plan.spans, s.paired.contiguous ∧ s.cursor = plan.counter ∧
-    s.offset = 0 ∧ s.view = dst.view ∧ s.layout = dst.layout
+    s.offset = 0 ∧ origin s.view = dst.view ∧ s.layout = dst.layout
 
 /-- One writable bank with complete, same-layout cells after projecting
     paired fields. Scalar inputs require no additional byte streams. -/
-def Plan.sharedMap? (plan : Plan p) : Option (PairedMap plan) := do
+def Plan.sharedMap? (plan : Plan p) (origin : Nat → Nat := id) : Option (PairedMap plan origin) := do
   let (dst,_) ← plan.body.singleStore?
   guard (dst.contiguous && plan.body.windows.isEmpty && plan.tables.isEmpty &&
     plan.stridedMapCandidate && plan.compactionWidth?.isNone && plan.transfer.isNone)
   if dense : ∀ s ∈ plan.spans, s.paired.contiguous ∧ s.cursor = plan.counter ∧
-      s.offset = 0 ∧ s.view = dst.view ∧ s.layout = dst.layout then
+      s.offset = 0 ∧ origin s.view = dst.view ∧ s.layout = dst.layout then
     return ⟨dst,dense⟩
   none
 
@@ -432,9 +506,9 @@ def Plan.paired? (plan : Plan p) : Option (PairedMap plan) := do
   let x ← reads[0]?
   let y ← reads.find? (· != x)
   guard (x.contiguous != y.contiguous && reads.all fun s => s == x || s == y)
-  plan.sharedMap?
+  plan.sharedMap? id
 
-def PairedMap.spans (_ : PairedMap plan) : List Span := plan.spans.map Span.paired
+def PairedMap.spans (_ : PairedMap plan origin) : List Span := plan.spans.map Span.paired
 
 inductive FieldMove where
   | paired
@@ -448,6 +522,7 @@ inductive SeparationRule where
 
 /-- Separation of the whole views is independent of the access pattern. -/
 private def Plan.disjoint? (plan : Plan p) (admitted : Bool) (src dst : Nat) : Option SeparationRule := do
+  guard (!plan.selects src)
   let x ← plan.origins[src]?
   let y ← plan.origins[dst]?
   if x.apart y then return .disjointViews
@@ -525,6 +600,8 @@ def Plan.separationRules (plan : Plan p) (admitted : Bool) (output := 0) : List 
   let unitGroup := !plan.fittedMap && stores.fields.size == 1 && dst.unitByte
   let compact := plan.compactionWidth?.isSome
   let rule := fun (src : Span) => Id.run do
+    if plan.selects src.view && src.sameStride dst then
+      return .identicalOrDisjointPrefix
     if let some proof := plan.disjoint? admitted src.view dst.view then return proof
     if compact && dst.compacts src then return .forwardOnly
     if !plan.body.readsAfterStore && stores.window.containsInStride src then return .sameLane
