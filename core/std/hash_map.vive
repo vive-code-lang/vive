@@ -1,3 +1,5 @@
+import splitmix64.vive
+
 static for collection in [Map, Set]
   frame collection data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old
     expose key value
@@ -41,12 +43,7 @@ fn with_capacity(%Map.capacity) -> %Map
 places data:owner
 
 private fn hash key edit hash tmp
-  tmp = key >> 30
-  hash = key ^ tmp
-  static for (offset, width) in [(13787848793156543929, 27), (10723151780598845931, 31)]
-    hash *%= offset
-    tmp = hash >> width
-    hash ^= tmp
+  expand SplitMix64 key hash tmp
 
 private fn address mask group edit pos, shift edit tmp
   # shift is eight times the lane number. Each pair occupies two words.

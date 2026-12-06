@@ -40,26 +40,28 @@ theorem recipes_eq (h : ∀ d ∈ p.procs, Header d) : Keys.recipes p = p := by
     (List.map_congr_left fun d m => recipe_eq (h d m)).trans (List.map_id _)
   simp [Keys.recipes,stages]
 
+def bundled := Keys.keyFiles Keys.structuralKeySource >>= Vive.Frontend.fromFiles
+
 /-- Checking the authored headers independently establishes that the
     captured library equals the entire parsed input. -/
-def Unmodified := ∀ parsed, Vive.Frontend.fromFiles files = .ok parsed → Keys.recipes parsed.program = parsed.program
+def Unmodified := ∀ parsed, bundled = .ok parsed → Keys.recipes parsed.program = parsed.program
 
 theorem Unmodified.generate (same : Unmodified) :
     Keys.generate rs req name helpers =
-      Keys.generateFrom (Thunk.mk fun _ => (Vive.Frontend.fromFiles files).map (·.program)) rs req name helpers := by
-  let captured := Thunk.mk fun _ => (Vive.Frontend.fromFiles files).map (fun d => Keys.recipes d.program)
-  let parsed := Thunk.mk fun _ => (Vive.Frontend.fromFiles files).map (·.program)
+      Keys.generateFrom (Thunk.mk fun _ => bundled.map (·.program)) rs req name helpers := by
+  let captured := Thunk.mk fun _ => bundled.map (fun d => Keys.recipes d.program)
+  let parsed := Thunk.mk fun _ => bundled.map (·.program)
   have eq : captured = parsed := by
     apply Thunk.ext
-    change (Vive.Frontend.fromFiles files).map _ = (Vive.Frontend.fromFiles files).map _
-    cases h : Vive.Frontend.fromFiles files with
+    change bundled.map _ = bundled.map _
+    cases h : bundled with
     | error _ => rfl
     | ok d => exact congrArg Except.ok (same d h)
   change Keys.generateFrom captured _ _ _ _ = Keys.generateFrom parsed _ _ _ _
   rw [eq]
 
 def original : Result (PLift Unmodified) :=
-  match h : Vive.Frontend.fromFiles files with
+  match h : bundled with
   | .error e => .error e
   | .ok p =>
     if clear : ∀ d ∈ p.program.procs, Header d then

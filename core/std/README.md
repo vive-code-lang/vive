@@ -79,6 +79,7 @@ requires the root package to grant `asm:std@1/native/byte_translate.vive`.
 | Swap a field with another live value | [Generic swap](owned-vector.md#exchange-two-live-values) |
 | Walk a collection without copying it | [Borrowed iteration](borrowed-iteration.md), [slice operations](coverage/SLICE.md) |
 | Work with text, numbers, or bytes | [UTF-8 and UTF-16](coverage/TEXT.md), [byte buffers](owned-vector.md#copy-bytes-into-a-fresh-buffer), [numeric and byte primitives](primitives.md), [packed words](packed-words.md), [word collections](word-collections.md) |
+| Generate reproducible pseudorandom numbers | [Philox4x32-10](#generate-a-philox4x32-10-block), [SplitMix64](#mix-a-splitmix64-state-word) |
 | Read or write a data format | [Decimal, JSON strings, and binary frames](serialization.md) |
 | Pass behavior to a library | [Associated types, callable state, and dispatch](accumulate.md) |
 | Choose a storage layout | [Fixed integers and ranges](../tests/integration/integers/README.md), [arrays and boxes](../tests/integration/objects/README.md), [object views](../tests/integration/object_views/README.md), [allocators](../tests/integration/allocators/README.md) |
@@ -116,6 +117,15 @@ Use `expand PartitionRange i first limit before` for a half-open interval.
 The [implementation](partition_point.vive) reads the bounds once.
 An empty or reversed interval returns `first` without testing any index.
 Give each search in the same scope its own probe name.
+
+### Mix a SplitMix64 state word
+
+Select the `splitmix64` module and use `bits = splitmix64_mix(state)?` to
+apply the 64-bit permutation. For a fixed-increment stream, advance the
+state by `0x9e3779b97f4a7c15` with wrapping addition before each call.
+Starting at zero, the first advanced state produces `0xe220a8397b1dcdaf`.
+Structural keys and the word hash map share the permutation and supply their
+own input words. [Vive implementation](splitmix64.vive), [reference stream](https://prng.di.unimi.it/splitmix.c).
 
 ### Generate a Philox4x32-10 block
 

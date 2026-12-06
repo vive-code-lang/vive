@@ -1,3 +1,4 @@
+import ../../../std/splitmix64.vive
 import ../../../std/signed_divmod.vive
 import ../../../std/word_product.vive
 import ../../../std/philox.vive

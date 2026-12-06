@@ -37,9 +37,19 @@ def recipe (d : Proc) : Proc :=
 
 def recipes (p : Program) := {p with procs := p.procs.map recipe}
 
+/-- The embedded key library has the same lexical imports as its file form. -/
+def keyFiles (source : String) : Result Vive.Source.Files :=
+  let root := "std/structural_keys.vive"
+  let mix := "std/splitmix64.vive"
+  let files : Vive.Source.Files := {
+    texts := [(mix,splitmix64Source),(root,source)]
+    dependencies := Std.HashMap.ofList [(root,[mix])]
+  }
+  files.bindFrameImports
+
 /-- Capturing the source keeps parsing inside the first request for key procedures. -/
 private def library (source : String) : Thunk (Result Program) := Thunk.mk fun _ =>
-  (fun d => recipes d.program) <$> Vive.Frontend.fromFiles {texts := [("std/structural_keys.vive", source)]}
+  (fun d => recipes d.program) <$> (keyFiles source >>= Vive.Frontend.fromFiles)
 
 /-- The recursive helper closure carries its original library membership. -/
 abbrev Template (lib : Program) := {d : Proc // d ∈ lib.procs}

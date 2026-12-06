@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Share the permutation with the two hash procedures. The final shift
+# is observable through the hash map's scratch argument.
+fragment SplitMix64 input mixed shifted
+  shifted = input >> 30
+  mixed = input ^ shifted
+  static for factor shift in [0xbf58476d1ce4e5b9 27, 0x94d049bb133111eb 31]
+    mixed *%= factor
+    shifted = mixed >> shift
+    mixed ^= shifted
+
+# Apply the SplitMix64 finalizer to an already advanced state word.
+fn splitmix64_mix(input:word) -> mixed:word
+  expand SplitMix64 input mixed shifted

@@ -5,15 +5,25 @@ import ViveProofs.Diagnostics.KeySources.Generation
 namespace ViveProofs.Diagnostics.KeySources
 open Vive.Core
 
-def files : Vive.Source.Files := {texts := [("std/structural_keys.vive", Keys.structuralKeySource)]}
+def files : Vive.Source.Files := (Keys.keyFiles Keys.structuralKeySource).toOption.getD {}
 
 /-- Exact separation of the empty request, which can skip loading
-    the library, from generation using the captured source file. -/
+    the library, from generation using the captured source files. -/
 theorem generated (run : Keys.generate records requests name helpers = .ok out) :
     (requests = [] ∧ out = []) ∨ ∃ d, Vive.Frontend.fromFiles files = .ok d ∧
       Built (Keys.recipes d.program) records requests name helpers out := by
   rcases fromLibrary run with no|⟨lib,read,made⟩
   · exact .inl no
+  change ((Keys.keyFiles Keys.structuralKeySource >>= Vive.Frontend.fromFiles).map
+    (fun d => Keys.recipes d.program)) = .ok lib at read
+  have bound : Keys.keyFiles Keys.structuralKeySource = .ok files := by
+    cases loaded : Keys.keyFiles Keys.structuralKeySource with
+    | error e =>
+      rw [loaded] at read
+      change Except.error e = Except.ok lib at read
+      cases read
+    | ok _ => unfold files; rw [loaded]; rfl
+  rw [bound] at read
   change ((Vive.Frontend.fromFiles files).map (fun d => Keys.recipes d.program)) = .ok lib at read
   cases parsed : Vive.Frontend.fromFiles files <;> simp [parsed,Except.map] at read
   subst lib

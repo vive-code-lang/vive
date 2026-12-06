@@ -53,6 +53,10 @@ def main():
         exercise(root, 'lower_bound', [u64], i64, [(1, -40), (0, -2**63)])
         exercise(root, 'upper_bound', [u64], u64, [(2**64 - 1, 100), (0, 2**32 - 1)])
         exercise(root, 'projected_bound', [u64], u64, [(9, 2**64 - 10), (0, 2**64 - 1)])
+        exercise(root, 'splitmix64_mix', [u64], u64, [
+            (0, 0), (0x9e3779b97f4a7c15, 0xe220a8397b1dcdaf),
+            (2**64 - 1, 0xb4d055fcf2cbbd7b), (0x0123456789abcdef, 0xb2c058e4ebb5112c),
+        ])
         exercise(root, 'truncate', [u64], u64, [(2**64 - 1, 2**32 - 1)])
         exercise(root, 'lookup', [u8, u16], u64, [(2, 256, 90), (3, 1, None), (0, 0, None)])
         exercise(root, 'byte_class', [u8], u64, [(6, 1), (7, 0), (127, 0), (128, 2), (255, 3)])
