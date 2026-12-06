@@ -47,9 +47,10 @@ inductive Requested (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat) : Opt
   | subrange (first : Written p q pc a b.first) (count : Written p q pc c b.count)
       (ordered : b.first.ready ≤ b.count.first) : Requested p q pc (some (a,c)) (some b)
 
-def bounds (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat) (expr : Surface.Expr) (g : Grant) :
-    Result {b // Requested p q pc (range? expr) b} :=
-  match e : range? expr, g.bounds? with
+private def pair (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat)
+    (terms : Option (Surface.Expr × Surface.Expr)) (actual : Option (Coordinate × Coordinate)) :
+    Result {b // Requested p q pc terms b} :=
+  match terms, actual with
   | none,none => .ok ⟨none,.whole⟩
   | some (a,c),some (x,y) => do
     let ⟨first,l⟩ ← coordinate p q pc a x
@@ -57,6 +58,51 @@ def bounds (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat) (expr : Surfac
     if h : first.ready ≤ count.first then return ⟨some ⟨first,count⟩,.subrange l r h⟩
     throw "different grant coordinate order"
   | _,_ => .error "missing grant bounds"
+
+/-- Byte products use the layout of the descriptor passed to the callee.
+    Both element reads are finished before either conversion. A reused
+    product must be the same checked multiplication of the same stable cut. -/
+def stride (q : CheckedProc) (slot : Nat) :=
+  (Check.slotAt q.decl slot).ty.packedFormat?.elim 1 (·.layout.bytes)
+
+def byteTerms (width : Nat) (es : Option (Surface.Expr × Surface.Expr)) :=
+  es.map fun (a,n) => (Windows.byteCount width a,Windows.byteCount width n)
+
+def byteProduct (p : Frame.Order.Program) (width : Nat) (cut bytes : Snapshot) : Bool :=
+  if bytes.value != bytes.saved then false else
+  match cut.saved,bytes.value with
+  | .lit n,.lit x => x.toNat == n.toNat * width
+  | src,.reg dst => Id.run do
+    let k := bytes.copied
+    let some (.step (.bin .mulHi high x m) ok _) := p.read (k-3) | return false
+    let some (.step (.cmp .eq test zero) yes no) := p.read (k-2) | return false
+    let some (.step (.bin .mul d a b) next _) := p.read (k-1) | return false
+    return k ≥ 3 && ok == k-2 && yes == k-1 && no != yes && next == k &&
+      x == src && m == .lit width.toUInt64 && test == .reg high && zero == .lit 0 &&
+      d == dst && a == src && b == m
+  | _,_ => false
+
+inductive Extent (p : Frame.Order.Program) (q : CheckedProc) (pc width : Nat)
+    (terms : Option (Surface.Expr × Surface.Expr)) : Option Bounds → Prop where
+  | same (plain : width = 1 ∨ terms.isNone) (bounds : Requested p q pc terms b) : Extent p q pc width terms b
+  | cells (source : Requested p q pc terms (some raw))
+      (result : Requested p q pc (byteTerms width terms) (some b))
+      (after : width ≠ 1 ∧ raw.count.ready ≤ b.first.first)
+      (offset : byteProduct p width raw.first b.first)
+      (length : byteProduct p width raw.count b.count) : Extent p q pc width terms (some b)
+
+def bounds (p : Frame.Order.Program) (q : CheckedProc) (pc width : Nat) (expr : Surface.Expr) (g : Grant) :
+    Result {b // Extent p q pc width (range? expr) b} := do
+  let ⟨raw,h⟩ ← pair p q pc (range? expr) g.bounds?
+  if direct : width = 1 ∨ (range? expr).isNone then return ⟨raw,.same direct h⟩
+  else
+    let ⟨out,s⟩ ← pair p q pc (byteTerms width (range? expr)) g.bytes?
+    match raw,h,out,s with
+    | some a,h,some b,s =>
+      if valid : a.count.ready ≤ b.first.first ∧ byteProduct p width a.first b.first ∧
+          byteProduct p width a.count b.count then return ⟨some b,.cells h s ⟨fun eq => direct (.inl eq),valid.1⟩ valid.2.1 valid.2.2⟩
+      throw "different byte conversion of a window coordinate"
+    | _,_,_,_ => throw "missing packed window coordinates"
 
 def Addressed (p : Frame.Order.Program) (name : String) (slot : Nat) (path : Core.PlacePath) :=
   ∃ root fields owner, name.splitOn "." = root::fields ∧ Capture.operand p.script root = .ok (.reg owner) ∧

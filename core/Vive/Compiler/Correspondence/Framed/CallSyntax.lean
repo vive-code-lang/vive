@@ -41,6 +41,9 @@ structure Windows.Coordinate where
   ready : String
   copied : String
 
+def Windows.byteCount (stride : Nat) (e : Expr) : Expr :=
+  if stride == 1 then e else .binary (e.site.token "*") e (.literalAt e.site stride)
+
 structure SequencePlace where
   name : String
   indices : List Windows.Coordinate
@@ -48,6 +51,9 @@ structure SequencePlace where
 structure Grant where
   indices : List Windows.Coordinate
   bounds? : Option (Windows.Coordinate × Windows.Coordinate) := none
+  bytes? : Option (Windows.Coordinate × Windows.Coordinate) := none
+
+def Grant.extent? (g : Grant) := g.bytes? <|> g.bounds?
 
 structure NamedInput where
   formal : String
@@ -58,7 +64,7 @@ structure NamedInput where
   grant? : Option Grant := none
 
 def NamedInput.bounds? (x : NamedInput) : Option String := do
-  let (a,b) ← x.grant?.bind (·.bounds?)
+  let (a,b) ← x.grant?.bind Grant.extent?
   return x.actual ++ "[" ++ a.saved ++ "," ++ b.saved ++ "]"
 
 def components : Expr → Option (List String)

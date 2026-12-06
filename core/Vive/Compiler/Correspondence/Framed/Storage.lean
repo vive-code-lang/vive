@@ -163,6 +163,14 @@ private def readPlace (e : Expr) (base : Term) (index : Option Input) (coordinat
         return out
   let some pos := index | projection e dst
   if let some bits ← bitSlice? base.toInput pos (.literalAt e.site 1) then return ← bits.eval dst
+  if base.term matches .window .. then
+    let (typed,width) ← byteAccess base.term
+    if let some fmt := Surface.Frame.PackedLayout.access? typed then
+      return ← packedRead e.site fmt.precision dst fun bits => do
+        let src ← base.eval (some (← temporary "bytes"))
+        let offset ← byteOffset e.site (← pos.wordInput) width
+        effect e.site "bytes.read" [bits,src,offset,fmt.raw] .propagate
+        effect base.term.site "drop" [src]
   load e.site base.term pos.wordInput dst
 
 def sequencePlace (e : Expr) (positions : Array Input) : Read (Option SequencePlace) := do

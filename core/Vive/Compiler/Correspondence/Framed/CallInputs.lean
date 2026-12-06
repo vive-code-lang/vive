@@ -215,7 +215,7 @@ private def parameter (scope : PlaceScope) (c : Callable) (f : Source.Formal) (a
   if let some read_ := arg.sequence? then
     let ty := (← read).calls.storageType? (f.type.getD "")
     if ty.any (fun t => t.isWindow || (t matches .slice _)) then
-      if let some src ← read_ then return ← issued src.name ⟨src.indices,none⟩ next
+      if let some src ← read_ then return ← issued src.name {indices := src.indices} next
   let (v,seen) ← argument first scope c f arg hint later
   return (v,{next with reads := seen.elim next.reads next.reads.push})
 

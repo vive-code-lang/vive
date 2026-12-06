@@ -11,7 +11,7 @@ structure Bound where
   later : Bool
 
 structure Saved where
-  slots : Std.HashMap String (String × String) := {}
+  slots : Std.HashMap (String × Nat) (String × String) := {}
   reads : Array ScalarRead := #[]
 
 def Bound.evaluate (b : Bound) (reading : Read String) (saved : Saved) : Read ({c : Coordinate // c.expr = b.value} × Saved) := do
@@ -25,7 +25,7 @@ def Bound.evaluate (b : Bound) (reading : Read String) (saved : Saved) : Read ({
   let start := (← get).program.commands.size
   let copy := b.later && src.toNat?.isNone
   if copy then
-    if let some (prior,at_) := cache[src]? then
+    if let some (prior,at_) := cache[(src,1)]? then
       return (⟨⟨b.value,scope,src,prior,first,ready,at_⟩,rfl⟩,saved)
   let dst ← if copy then do
       let tmp ← temporary
@@ -33,7 +33,21 @@ def Bound.evaluate (b : Bound) (reading : Read String) (saved : Saved) : Read ({
       pure tmp
     else pure src
   let seen := saved.reads.push {place := src, saved := dst, start}
-  let slots := if copy then cache.insert src (dst,ready) else cache
+  let slots := if copy then cache.insert (src,1) (dst,ready) else cache
   return (⟨⟨b.value,scope,src,dst,first,ready,ready⟩,rfl⟩,⟨slots,seen⟩)
+
+/-- Evaluate both element coordinates before either checked byte product.
+    The optional prior product belongs to the instant we read its cut. -/
+def Coordinate.scale (c : Coordinate) (stride : Nat) (known : Option (String × String))
+    (saved : Saved) : Read (Coordinate × Saved) := do
+  let site := c.expr.site
+  let start ← checkpoint site
+  let expr := byteCount stride c.expr
+  if let some (value,ready) := known then
+    return (⟨expr,c.scope,value,value,start,start,ready⟩,saved)
+  let value ← byteOffset site c.saved stride
+  let ready ← checkpoint site
+  let slots := if c.saved.toNat?.isSome then saved.slots else saved.slots.insert (c.saved,stride) (value,ready)
+  return (⟨expr,c.scope,value,value,start,ready,ready⟩,{saved with slots})
 
 end Vive.Compiler.Correspondence.Framed.Windows

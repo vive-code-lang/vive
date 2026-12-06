@@ -53,7 +53,7 @@ structure Bound (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Prog
   origin : Addressed p x.actual slot path
   actual : inv.Argument plan.signature x.formal pos descriptor
   route : Carrier p.graph q slot path descriptor method
-  request : Requested p q inv.pc (range? e) window
+  request : Extent p q inv.pc (stride q descriptor) (range? e) window
   scope : scopedLoan p.graph q inv pos slot descriptor method window
   form : accepts method window pos inv
 
@@ -61,10 +61,10 @@ def bind (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q
     (e : Surface.Expr) (x : NamedInput) (request : Grant) : Result (Bound plan inv p q e x) := do
   let ⟨⟨slot,path⟩,source⟩ ← locate p x.actual
   let nested ← Grants.source plan.arguments.scope e x request p q inv.pc slot path
-  let ⟨window,req⟩ ← bounds p q inv.pc e request
   match h : inv.argument plan.signature x.formal with
   | .error why => throw why
   | .ok (pos,dst) =>
+    let ⟨window,req⟩ ← bounds p q inv.pc (stride q dst) e request
     let some ⟨method,issued⟩ := carrier p.graph q slot path dst | throw s!"missing carrier of '{x.actual}' at {dst}"
     if scope : scopedLoan p.graph q inv pos slot dst method window then
       if form : Suitable inv ∧ Lexical plan.arguments.scope e x.actual ∧ accepts method window pos inv then

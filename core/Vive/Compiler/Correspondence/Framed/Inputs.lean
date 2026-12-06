@@ -18,17 +18,26 @@ structure WindowRead where
   count : Expr
   readCount : Read String
 
-def WindowRead.evaluate (x : WindowRead) (later : Bool) (saved : Windows.Saved) : Read (String × Grant × Windows.Saved) := do
+def WindowRead.evaluate (x : WindowRead) (later : Bool) (saved : Windows.Saved) (stride? : Option Nat := none) : Read (String × Grant × Windows.Saved) := do
   let root ← x.receiver
   let saved := if mayWrite x.parent then {saved with slots := {}} else saved
+  let stride ← stride?.elim (do
+    let ty := (← typeOf root.name).bind (← read).calls.storageType?
+    pure ((ty.bind Core.Ty.packedFormat?).elim 1 (·.layout.bytes))) pure
   let (a,saved) ← Windows.Bound.evaluate ⟨x.start,later || mayWrite x.count⟩ x.readStart saved
   let width := if x.count matches .name {text := "..", ..} then
     let site := x.count.site
     let base := if (components x.parent).isSome then x.parent else .name (site.token root.name)
     projection (.field base (site.token "len")) none
     else x.readCount
+  let start := if stride == 1 then none else saved.slots[(a.val.saved,stride)]?
   let (b,saved) ← Windows.Bound.evaluate ⟨x.count,later⟩ width saved
-  return (root.name,⟨root.indices,some (a.val,b.val)⟩,saved)
+  let g : Grant := {indices := root.indices, bounds? := some (a.val,b.val)}
+  if stride == 1 then return (root.name,g,saved)
+  let count := saved.slots[(b.val.saved,stride)]?
+  let (offset,saved) ← a.val.scale stride start saved
+  let (length,saved) ← b.val.scale stride count saved
+  return (root.name,{g with bytes? := some (offset,length)},saved)
 
 /-- Reading a computed selection places the producer at the evaluation
     point of this operand. The remainder only needs its slot name. -/

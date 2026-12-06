@@ -79,8 +79,14 @@ def Term.callInput (arg : Term) : Read Input := do
 private def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (dst : Option String) : Read String := do
   let target ← dst.elim (pure none) typeOf
   let some (op,ty) := (← read).calls.window? (← typeFor window.parent) edit target | throw "expected a contiguous sequence"
-  let (src,grant,saved) ← window.evaluate false {}
-  let some (first,count) := grant.bounds? | throw "missing window bounds"
+  let w ← match ← byteProjection? window.parent with
+    | some (root,_) => do
+      let (name,fields) ← address root
+      pure {window with receiver := pure ⟨".".intercalate (name::fields),[]⟩}
+    | none => pure window
+  let stride := ((← read).calls.storageType? ty).bind Core.Ty.packedFormat? |>.elim 1 (·.layout.bytes)
+  let (src,grant,saved) ← w.evaluate false {} stride
+  let some (first,count) := grant.extent? | throw "missing window bounds"
   consumes saved.reads.toList
   let out ← result dst ty
   effect site op [out,src,first.saved,count.saved] .propagate
@@ -269,6 +275,7 @@ private def selectionHint (e : Expr) (ty : String) : Read String := do
   match e with
   | .field _ key =>
     if (Surface.EncodingPart.ofName? key.text).isSome && (← encodingType? ty).isSome then return "word"
+    if let some fmt := (ctx.calls.storageType? ty).bind (projectedBytes? · key.text) then return fmt.spelling
     if let .ok member := shapes.project ty [key.text] then return member
   | .index .. =>
     if let some fmt := (ctx.calls.storageType? ty).bind Core.Ty.packedFormat? then

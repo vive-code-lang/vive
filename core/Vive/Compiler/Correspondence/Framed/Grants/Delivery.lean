@@ -52,7 +52,9 @@ theorem Bound.presented (x : Bound plan inv p q e input) (applied : inv.Applied 
   intro bounds eq
   have ok := x.request
   rw [eq] at ok
-  exact ok.read size pts
+  cases ok with
+  | same _ request => exact request.read size pts
+  | cells _ request _ _ _ => exact request.read size pts
 
 end Vive.Compiler.Correspondence.Framed.Grants
 

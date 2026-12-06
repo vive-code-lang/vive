@@ -20,19 +20,25 @@ def cellFormat? (e : Expr) : Read (Option Core.PackedFormat) :=
   return (← declaredType? e).bind Core.Ty.packedFormat?
 
 /-- A projected byte view borrows the entire extent, including any tail. -/
-private def byteProjection? (e : Expr) : Read (Option (Expr × Core.Ty)) := do
+def projectedBytes? (base : Core.Ty) (name : String) : Option Core.Ty := do
+  if name == "bytes" then return ← base.packedFormat?.map fun _ => .bytes
+  let fmt ← Core.PackedFormat.parse? name
+  guard (base.isByteView && base.packedFormat?.isNone)
+  return .packedBytes false fmt
+
+def byteProjection? (e : Expr) : Read (Option (Expr × Core.Ty)) := do
   let .field base tag := e | return none
-  if tag.text == "bytes" then
-    return (← cellFormat? base).map fun _ => (base, .bytes)
-  let some fmt := Core.PackedFormat.parse? tag.text | return none
-  match ← declaredType? base with
-  | some .bytes | some .mutbytes => return some (base, .packedBytes false fmt)
-  | _ => return none
+  return ((← declaredType? base).bind (projectedBytes? · tag.text)).map (base,·)
 
 /-- A declared layout indexes whole cells. An explicit selector or raw
     byte projection takes a byte offset. -/
 def byteAccess (e : Expr) : Read (Expr × Nat) := do
-  if let some fmt ← cellFormat? e then
+  let layout ← match e with
+    | .window parent .. => do
+      if let some (_,ty) ← byteProjection? parent then pure ty.packedFormat?
+      else cellFormat? parent
+    | _ => cellFormat? e
+  if let some fmt := layout then
     return (.field e (e.site.token fmt.spelling), fmt.layout.bytes)
   if let some (base, .bytes) ← byteProjection? e then
     return (.field base (base.site.token "u8"), 1)
