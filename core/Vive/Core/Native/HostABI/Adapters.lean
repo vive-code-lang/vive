@@ -215,8 +215,11 @@ private def execution (b : BoundFrame) := "vv_exec_" ++ b.symbol
 def executeAs (b : BoundFrame) (name : String) := b.signature b.execution ("const struct " ++ b.tag ++ " *" ++ name)
 def executeSignature (b : BoundFrame) := b.executeAs "frame"
 
-def declaration (b : BoundFrame) :=
-  b.storage ++ "\nextern " ++ b.executeSignature ++ ";\n"
+def declareStorage (b : BoundFrame) (declared : Bool) :=
+  if declared then "" else b.storage ++ "\n"
+
+def declaration (b : BoundFrame) (declared := false) :=
+  b.declareStorage declared ++ "extern " ++ b.executeSignature ++ ";\n"
 
 /-- An immutable frame confined to one activation. -/
 def localDecl (b : BoundFrame) :=

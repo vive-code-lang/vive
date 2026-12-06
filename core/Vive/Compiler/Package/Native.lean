@@ -201,8 +201,25 @@ private def inheritControls (l : Native.Lowering) : Native.Lowering :=
     if (env.getD q.decl.name 0).testBit 4 then Native.protectedSymbol name else name
   {l with localSymbols := names, fpEnvironment := true}
 
+/-- A group of entries sharing a state disposer also shares its C declaration
+    scope. Both sides of a bound entry use the same public frame layout. -/
+structure UnitDeclarations where
+  frames : Std.HashSet String := {}
+  widths : List WordWidth := []
+  lanes : List (IR.LaneOp × IR.LaneWidth) := []
+
+def UnitDeclarations.add (s : UnitDeclarations) (recipe : Recipe) (l : Native.Lowering) : UnitDeclarations where
+  frames := recipe.splitFrames.foldl (fun seen frame => seen.insert frame.symbol) s.frames
+  widths := (s.widths ++ l.widths).eraseDups
+  lanes := (s.lanes ++ l.lanes).eraseDups
+
+def UnitDeclarations.wordHelpers (s : UnitDeclarations) (l : Native.Lowering) :=
+  let widths := l.widths.filter (!s.widths.contains ·)
+  let lanes := l.lanes.filter (!s.lanes.contains ·)
+  ({l with widths,lanes} : Native.Lowering).wordHelpers
+
 def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
-    (types : String) (headers : ProviderHeaders) (options : RenderPolicy := {}) : Result NativeProduct := do
+    (types : String) (headers : ProviderHeaders) (options : RenderPolicy := {}) (seen : UnitDeclarations := {}) : Result NativeProduct := do
   let inlineWorkers := options.inlineWorkers.getD recipe.symbol {}
   let protect := options.protect.contains recipe.symbol
   let (root, symbol) := recipe.roots.head!
@@ -217,10 +234,11 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let (wrappers, host, embedded) ← if recipe.host then do
     let q ← graph.procedure root
     let invalid := recipe.entryRanges.map WordContract.invalidInput
+    let declared := seen.frames.contains symbol
     let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol concurrent false false
-      (invalidInputs := invalid) (reborrow := recipe.reborrow) (sharedFrame := recipe.sharedFrame)
+      (invalidInputs := invalid) (reborrow := recipe.reborrow) (sharedFrame := recipe.sharedFrame) (storageDeclared := declared)
     let extra ← recipe.companions.mapM fun (form, reborrow) =>
-      Native.HostABI.companion form l.toModule q symbol concurrent invalid reborrow recipe.sharedFrame
+      Native.HostABI.companion form l.toModule q symbol concurrent invalid reborrow recipe.sharedFrame declared
     let typedHeader := if extra.isEmpty then wrapper.typedHeader
       else some (String.intercalate "\n" (wrapper.publicHeader :: extra.map Prod.snd))
     let embedded ← recipe.inlineHost? headers inlineWorkers
@@ -231,7 +249,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
     let frames ← recipe.splitFrames.mapM fun frame => do
       let q ← graph.procedure root
       let w ← Native.HostABI.exportWrapper l.toModule q frame.symbol concurrent false false
-        (form := .bound .execute) (reborrow := frame.reborrow)
+        (form := .bound .execute) (reborrow := frame.reborrow) (storageDeclared := seen.frames.contains frame.symbol)
       return w.code
     pure (workers ++ extra ++ frames, none, none)
   let tableReads := Std.HashMap.ofList recipe.literalReads
@@ -254,7 +272,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
       if let some a := Optimizer.Access.atInstr worker.proc.code[pc] then
         remarks := remarks.push ⟨worker.proc.decl.name,pc,worker.proc.decl.body[pc]!.location,a.width,worker.toProcedure.inBounds pc⟩
   let bindings := (embedded.bind (·.imports?)).toList.map (importTable l.layout)
-  let code : C.TranslationUnit := ⟨decls ++ [types] ++ l.wordHelpers ++ prototypes, bindings ++ definitions ++ defs⟩
+  let code : C.TranslationUnit := ⟨decls ++ [types] ++ seen.wordHelpers l ++ prototypes, bindings ++ definitions ++ defs⟩
   return ⟨code, host, embedded, remarks⟩
 
 /-- A header can own a temporary that the external entry never sees.
@@ -284,12 +302,17 @@ def stateProducts (entries : List Recipe) (headers : ProviderHeaders) (options :
   let layout ← Native.Layout.make graph types
   let layout := {layout with separate := true}
   let decls ← layout.emit graph (providerIncludes := includes headers layout [])
-  entries.zipIdx.mapM fun (entry,i) => do
+  let mut seen : UnitDeclarations := {}
+  let mut products := #[]
+  for (entry,i) in entries.zipIdx do
     let (g,l) ← entry.prepare
     -- Different entries can import the same worker into one translation unit.
     let m := l.toModule
     let names := l.graph.procs.toArray.map fun q => m.symbol q.decl.name ++ "_" ++ toString i
-    renderUnit entry g {l with layout, localSymbols := names} (if i == 0 then decls else "") headers options
+    let product ← renderUnit entry g {l with layout, localSymbols := names} (if i == 0 then decls else "") headers options seen
+    products := products.push product
+    seen := seen.add entry l
+  return products.toList
 
 /-- Keep all declarations together even when the driver publishes each
     inline definition in a different source's header. -/

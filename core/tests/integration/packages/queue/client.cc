@@ -610,10 +610,16 @@ static void check_print() {
         return page;
     };
     const auto reader = v::callback<vv_obj_PrintReaderIO>(review);
+    const auto index = v::get_if<v::vive_sheet_index>(saved, 4);
+    assert(index == UINT64_MAX - 1);
+    vive::bound_call<&vive_reviewed_sheet> sheet;
+    uint64_t observed = 17;
+    assert(!v::call_bound(sheet, &reader, v::watch(saved), 4, &observed) && observed == 17);
     uint64_t page = 17;
     assert(!v::vive_review_print(&reader, &ledger, &page) && page == 17);
     accept = true;
     assert(v::vive_review_print(&reader, &ledger, &page) && page == 1 && !released[1]);
+    assert(v::call_bound(sheet, &reader, v::watch(saved), 4, &observed) && observed == index);
 
     auto forward = [&]() noexcept { return v::get_if<v::vive_print_parts>(saved); };
     const auto forwarded = v::callback<vv_obj_Ledger>(forward);

@@ -107,6 +107,15 @@ fn review_print(port:&PrintReaderIO, log:&Ledger) -> page:word
   job, ticket = log.current()?
   return port.inspect(job)?
 
+# Pages are paired on sheets, including before the requested origin.
+fn sheet_index(job:&Print, origin:word) -> index:word
+  page = job.ticket.id -% origin
+  sar index page 1 32
+
+fn reviewed_sheet(port:&PrintReaderIO, job:&Print, origin:word) -> index:word
+  page = port.inspect(job)? -% origin
+  sar index page 1 32
+
 fn verify_print(log:ref<Ledger>) -> number:word
   let job:ref<Print>, ticket:ref<Ticket>
   job, ticket = log.current()?

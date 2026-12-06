@@ -353,7 +353,7 @@ def frameBinding (m : Module) (entry : Proc) (part := BoundPart.whole) : StateBi
 def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     (protectCancellation embedded byValue : Bool) (workspace := false)
     (invalidInputs : List String := []) (form : Form := .ordinary) (reborrow : List Nat := [])
-    (sharedFrame := false) : Result Wrapper := do
+    (sharedFrame storageDeclared := false) : Result Wrapper := do
   let layout := module.layout
   let target := module.symbol proc.decl.name
   let mayFault := module.faulty.contains proc.decl.name
@@ -458,13 +458,13 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
         let used := Std.HashSet.ofList <| (args.zip checksBySlot).filterMap fun ((s,i),checks) =>
           if isState s.ty || !checks.isEmpty then some s!"x{i}" else none
         let run := b.live ++ b.load used.contains ++ admit ++ state.prepare
-        snapshotStates ++ (if shared then "" else b.declaration) ++ bind ++ b.runSignature ++
+        snapshotStates ++ (if shared then "" else b.declaration storageDeclared) ++ bind ++ b.runSignature ++
           " {\n" ++ String.intercalate "\n" run ++ "\n" ++ b.forward
       else
         let head := if execute then definition entry false b.executeSignature
                     else bind ++ definition entry false b.runSignature
         let run := (if execute then b.load else b.live ++ b.load ++ admit) ++ current ++ binding ++ locals
-        snapshotStates ++ b.storage ++ "\n" ++ head ++ " {\n" ++ String.intercalate "\n" run ++ "\n" ++ finish
+        snapshotStates ++ b.declareStorage storageDeclared ++ head ++ " {\n" ++ String.intercalate "\n" run ++ "\n" ++ finish
     return {code, snapshots := snaps, signature := if execute then b.executeSignature else b.runSignature,
             typedHeader := if execute then none else some b.header, emitHeader := !execute}
   let ranges := match site with
@@ -479,7 +479,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let head := data ++ typeDecl ++ definition entry embedded signature ++ " {\n"
   let code := if shared then
       let b := frame ()
-      let decl := if form == .ordinary then b.declaration else ""
+      let decl := if form == .ordinary then b.declaration storageDeclared else ""
       snapshotStates ++ decl ++ head ++
         String.intercalate "\n" (admit ranges ++ state.prepare ++ descriptors ++ b.temporary) ++ "\n" ++ b.forward
     else run (snapshotStates ++ head) ranges
@@ -517,14 +517,14 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     rules. Only flat address ranges can be reused across calls. -/
 def companion (form : Form) (m : Module) (proc : CheckedProc) (symbol : String)
     (protectCancellation : Bool) (invalidInputs : List String) (reborrow : List Nat := [])
-    (sharedFrame := false) : Result (String × String) := do
+    (sharedFrame storageDeclared := false) : Result (String × String) := do
   if proc.decl.args.any (fun s => (s.ty matches .owner | .host _) ||
       (form == .site && s.ty == .slice .bytes)) then
     let reason := if form == .site then "a call site requires flat borrowed inputs"
       else "a bound call cannot retain a copied owner or host view"
     throw s!"{symbol}: {reason}"
   let w ← exportWrapper m proc symbol protectCancellation false false
-    (invalidInputs := invalidInputs) (form := form) (reborrow := reborrow) (sharedFrame := sharedFrame)
+    (invalidInputs := invalidInputs) (form := form) (reborrow := reborrow) (sharedFrame := sharedFrame) (storageDeclared := storageDeclared)
   return (w.code, w.publicHeader)
 
 end HostABI

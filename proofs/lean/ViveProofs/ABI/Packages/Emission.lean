@@ -33,7 +33,7 @@ theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.
   obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   unfold Vive.Compiler.Package.renderUnit at emitted
   cases hp : policy.protect.contains r.symbol <;>
-    simp only [host,hp,Bool.false_eq_true,↓reduceIte,pure_bind] at emitted <;>
+    simp only [host,hp,Std.HashSet.contains_empty,Bool.false_eq_true,↓reduceIte,pure_bind] at emitted <;>
     split at emitted <;> split at emitted
   all_goals
     obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
@@ -65,7 +65,7 @@ theorem execute_included (r : Recipe) (worker : r.host = false)
   obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
   unfold Vive.Compiler.Package.renderUnit at emitted
   cases hp : policy.protect.contains r.symbol <;>
-    simp only [worker,hp,Bool.false_eq_true,↓reduceIte,pure_bind] at emitted <;>
+    simp only [worker,hp,Std.HashSet.contains_empty,Bool.false_eq_true,↓reduceIte,pure_bind] at emitted <;>
     split at emitted <;> split at emitted
   all_goals
     obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
