@@ -1106,7 +1106,7 @@ of **elements** as the extent. The element must accept all bit
 patterns. Padding between fields is allowed.
 
 ```vive
-record PageRow repr C tag:u8 count:word derive copy forget
+struct PageRow tag:u8 count:word
 extern region counters(edit page:PageOwner) -> rows:mutview<PageRow>@page = address extent
 ```
 

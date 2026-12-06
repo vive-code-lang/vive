@@ -92,13 +92,15 @@ def physicalHeads :=
     so an indented declaration cannot become a group of bare names. -/
 def declarationWord (name : String) :=
   physicalHeads.any (fun ks => ks.head? == some name) ||
-    ["map","bind","mobile","sealed","opaque","signature","fn","places"].contains name
+    ["map","bind","mobile","sealed","opaque","signature","fn","places","struct"].contains name
 
-/-- A product with fields or permissions on its header is a complete
-    single-line declaration. Only a layout-only header can open a block. -/
+/-- Read both forms of a struct here so its implied permissions follow
+    the complete field list. An ordinary product opens a block only
+    when its header has no fields or permissions. -/
 def productHead (row : Substring) : Bool := Id.run do
   let r := (RowHead.after? row "private").getD row
   let r := (RowHead.after? r "mobile").getD r
+  if RowHead.begins r ["struct"] then return true
   unless RowHead.begins r ["record"] || RowHead.begins r ["resource"] do return false
   let _ :: _ :: tail := lineTokens r | return false
   let members := recordMembers tail
@@ -132,6 +134,14 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) :
     unless words.getLast!.contains ':' && (RecordMembers.expand [] [] words).isSome do
       line.problem "expected a complete typed field group on this line"
     return ((state.1 ++ words.toArray,[]),{})) start.after (#[],[])
+  let (_,_,words) := recordModifiers header.words
+  if let "struct" :: name :: rest := words then
+    if !traits.isEmpty || rest.contains "derive" then header.problem "struct already derives copy and forget"
+    if !fields.isEmpty && !(recordMembers rest).fields.isEmpty then
+      header.problem "put struct fields on the header or in an indented block"
+    let modifier := header.words.take (header.words.length - words.length)
+    let product := Frame.Nominal.structWords modifier name (rest ++ fields.toList)
+    return {header := {header with content := .text product}}
   return {header := {header with content := .text (header.words ++ fields.toList ++ traits)}}
 
 def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
@@ -259,8 +269,9 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
   if starts ["table"] then return {s with tables := addTable s.tables (lineTokens slice)}
   if starts ["private","table"] && !ctx.exportedOnly then
     return {s with privateTables := addTable s.privateTables (lineTokens slice).tail!}
-  if isPlaceDeclaration slice then
-    let (defaults,_) ← Pass.finish (Frame.Logical.placeDefaults s.defaults) {path := ctx.path,tokens := ← ctx.tokens r}
+  if isPlaceDeclaration slice || Bodies.isSignatureDefault slice then
+    let parse := if Bodies.isSignatureDefault slice then Frame.Logical.signatureDefaults else Frame.Logical.placeDefaults
+    let (defaults,_) ← Pass.finish (parse s.defaults) {path := ctx.path,tokens := ← ctx.tokens r}
     return {s with defaults}
   if Frame.ColumnTypes.starts slice then
     return {s with columnTypes := ← Frame.ColumnTypes.read (ctx.line r)}

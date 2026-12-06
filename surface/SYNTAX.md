@@ -338,6 +338,10 @@ once above the interfaces. With `places: word`, the method
 Use a comma before a group with an explicit type, as in
 `fn visit self, value:u32`.
 
+Use `signature: row:ref<Row>, items:slice<Row>` when just the
+headers share those types. For instance, `fn count(items) -> n:word`
+can still declare a word named `row` inside its body.
+
 An open method can take a mobile record. Write
 `fn submit(self:ref<Self>, take job:Print)` and
 `printer.submit(move job)?`. Once called, the method owns the job on
@@ -358,11 +362,14 @@ For longer declarations, keep the layout on the header and indent complete
 field groups below it. Put any `derive` clause on the last indented line.
 
 ```vive
-record Cursor repr C
+struct Cursor
   start count:word
   tag:u8
-  derive copy forget
 ```
+
+`struct Cursor` requests the layout and permissions of
+`record Cursor repr C ... derive copy forget`. Use `record` when
+the fields own resources or the product needs different permissions.
 
 For a `Cursor` named `row`, write `row.tag = row.count != 0` to store
 a zero or one in the `u8` field. Use `flag := u8(row.count != 0)` to

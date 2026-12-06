@@ -166,6 +166,12 @@ A logical procedure or named signature can list parameters after its name withou
 
 `places: word` sets the type of subsequent unannotated logical parameters, results and locals in that module. An explicit annotation takes precedence, followed by a named place declaration, then the module default. A named frame such as `fn seq_init(%Deque.empty) -> %Deque` uses the existing ordered fields and private names of the Core frame. Each omitted exit preserves the incoming frame state. A trailing `cold` before the opening parenthesis retains the worker placement hint.
 
+Use `signature: row:ref<Row>, left right:word` for named types
+that apply only to later procedure headers and named signatures in
+the file. A local named `row` in another body keeps its own type.
+An explicit annotation wins. Each name may be declared only once
+across `signature:` and named `places` declarations.
+
 A module can declare common parameter and result types with `places src:bytes, at count:word`. A later signature can use `src`, `at`, or `count` with its declared type. An explicit annotation in the signature takes precedence. A place declaration introduces no value and allocates no storage. Modes and refusal outputs belong to each procedure. Generic type names are resolved in the scope of the procedure that uses them. Imported procedures expose their fully resolved signatures.
 
 For a generic call with one success result used as an argument, a known parameter type of the enclosing call can fill in missing type arguments. For example, if `visit` expects a `view<Row>`, `visit(byte_view(data)?)?` infers `Row`. An unbound parameter of the enclosing call supplies no type. If the result type remains undetermined, give the inner call an explicit type argument or bind it to a typed place.
@@ -498,6 +504,13 @@ Ordinary and ambient operations around it retain their own policies.
 ### Open records and borrow their fields
 
 A record or resource header with no fields or permissions may introduce an indented block. Keep layout and origin modifiers on the header. Each field line must contain one or more complete typed groups. Any `derive` clause occupies the last line of the block. The next unindented declaration ends the block. A declaration keyword at the start of a field line must carry its own type, as in `record:word`. Field order, permissions and layout are the same as if the lines appeared in order on one header.
+
+A `struct` declares a public ordinary product with `repr C` and
+`derive copy forget`. It accepts the same field groups, type parameters
+and optional alignment as the corresponding record. Omit an explicit
+`derive` clause. Each field must admit both permissions and the C layout.
+In a braced value module, write `pub struct`. The expanded record
+determines the type, layout, calling convention and archived header.
 
 A place record can share an explicit type across consecutive fields. In `record Address repr C base count next:word tag:u8`, the first three fields are words in the order written. The same form works in resource declarations. It uses no place defaults and preserves constructor arguments and native layout. In a braced frame declaration, write `base count next:word;` as one group. Every semicolon ends a typed group. Leading `read` and `order` markers apply to every field in that group. After the first bare field name, a marker or layout keyword such as `read` or `paired` names another field in the group. At the start of a group, annotate such a field directly. A field named `derive` always needs its own annotation. Value records and variant payloads keep their existing syntax. [Core field names and grouping](../../core/spec/SPEC.md#records-and-recursive-storage)
 

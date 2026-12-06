@@ -66,7 +66,7 @@ def readEntry (file : Option String) (vis : String) (mobile : Bool) : Parse Entr
   if op == "fn" then return ← logicalEntry file modifier
   if op == "extern" then return ← logicalEntry file (if vis == "pub" then ["pub"] else [])
   if op == "proc" then return physicalEntry modifier (← parseDeclaration (← get).path file)
-  if ["record","resource","variant","type"].contains op && (← Surface.peekAt 1).text != "(" then
+  if ["record","struct","resource","variant","type"].contains op && (← Surface.peekAt 1).text != "(" then
     return {declaration := ← Nominal.parse file modifier}
   directiveEntry file (if ["import","bind"].contains op then [] else modifier)
 

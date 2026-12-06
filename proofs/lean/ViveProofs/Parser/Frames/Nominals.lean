@@ -112,18 +112,27 @@ theorem Alias.span (h : Alias name s words t) : Span s t := by
   exact (Span.advance.trans ty.span).trans .advance
 
 def Definition (kind name : String) (mods : List String) (s : Cursor) (words : List String) (t : Cursor) :=
-  if kind = "type" then Alias name s words t else
+  if kind = "type" then Alias name s words t
+  else if kind = "struct" then
+    ∃ alignment u, Setting "align" s alignment u ∧ ∃ fields, Members kind u fields t ∧
+      mods ++ ["record",name,"repr","C"] ++ alignment ++ fields ++ ["derive","copy","forget"] = words
+  else
     ∃ layout u, Settings kind name mods s layout u ∧ ∃ ds v, Derives u ds v ∧
       ∃ fields, Members kind v fields t ∧ layout ++ fields ++ ds = words
 
 theorem definition_iff : Reads (Nominal.definition kind name mods) s words t ↔ Definition kind name mods s words t := by
   unfold Definition
-  split <;> simp_all [Nominal.definition,alias_iff,settings_iff,derives_iff,members_iff]
+  split
+  · simp_all [Nominal.definition,alias_iff]
+  split <;> simp_all [Nominal.definition,Nominal.structWords,setting_iff,settings_iff,derives_iff,members_iff]
 
 theorem Definition.span (h : Definition kind name mods s words t) : Span s t := by
   unfold Definition at h
   split at h
   · exact h.span
+  split at h
+  · obtain ⟨_,_,alignment,_,fields,_⟩ := h
+    exact alignment.span.trans fields.span
   · obtain ⟨_,_,layout,_,_,ds,_,fields,_⟩ := h
     exact (layout.span.trans ds.span).trans fields.span
 

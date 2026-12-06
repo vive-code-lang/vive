@@ -61,13 +61,21 @@ def remember (types : Std.HashMap String String) (x : Parameter) : Parse (Std.Ha
   if types.contains x.name then Surface.syntaxError (← Surface.peek) s!"duplicate place type for '{x.name}'"
   return types.insert x.name x.ty
 
+def namedDefaults (known : PlaceTypes) : Parse PlaceTypes := do
+  let xs ← parameters ["<eof>"] .places {}
+  return {known with named := ← xs.foldlM remember known.named}
+
+def signatureDefaults (known : PlaceTypes) : Parse PlaceTypes := do
+  Surface.expect "signature"
+  Surface.expect ":"
+  namedDefaults known
+
 def placeDefaults (known : PlaceTypes) : Parse PlaceTypes := do
   Surface.expect "places"
   if ← Surface.accept ":" then
     let ty ← parseWord ["<eof>"]
     return {known with defaultType := some ty}
-  let xs ← parameters ["<eof>"] .places {}
-  return {known with named := ← xs.foldlM remember known.named}
+  namedDefaults known
 
 def placeTypes (path : String) (line : Nat) (text : String) (known : PlaceTypes) : Except String PlaceTypes := do
   return (← Pass.finish (placeDefaults known) {path,tokens := ← lexFrame path text line}).1

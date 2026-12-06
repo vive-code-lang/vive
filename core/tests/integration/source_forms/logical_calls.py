@@ -100,7 +100,10 @@ fn caller(x) -> value count zone
 
 
 def check_constructor_ranges(work):
-    source = """record Sample<T> tag:word low high:T scale:u8 derive copy forget
+    source = """struct Sample<T>
+  tag:word
+  low high:T
+  scale:u8
 
 fn caller(low high:word) -> a b c:word
   let row:Sample<word> = Sample(17, .., 2)
@@ -114,6 +117,11 @@ fn caller(low high:word) -> a b c:word
     bad.write_text(source.replace("..3", "..256"))
     check = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True)
     assert check.returncode == 1 and b"outside u8" in check.stderr
+
+    # A C layout alone does not grant permission to copy a nested field.
+    bad.write_text("record Key repr C id:word\nstruct Pair first last:Key\n")
+    check = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True)
+    assert check.returncode == 1 and b"cannot derive" in check.stderr
 
 
 def check_input_groups(work):
@@ -315,13 +323,15 @@ fn caller(src:bytes) -> hits misses total
     records = work / "records"
     records.mkdir()
     fn = export(records, """places: word
-record Sample repr C value:word derive copy forget
-fn caller(rows:slice<Sample>) -> sum visited saved
+struct Sample value:word
+signature: row:ref<Sample>, rows:slice<Sample>
+private fn observed(row) -> result = row.value
+fn caller(rows) -> sum visited saved
   row = 99
   total, count = 0, 0
   for i, row in &rows over ..rows.len
     if i == 1 continue
-    total += row.value
+    total += observed(row)?
   for row in rows
     if !row.value break
     count += 1

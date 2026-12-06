@@ -20,8 +20,11 @@ def isPlaceDeclaration (s : Substring) :=
 
 def isCodeSelection (s : Substring) := (s.dropPrefix? "codes:".toSubstring).isSome
 
-def isSignatureOrCodes (s : Substring) :=
-  isCodeSelection s || Surface.Frame.ColumnTypes.starts s || RowHead.begins s ["signature"]
+def isSignatureDefault (s : Substring) := (s.dropPrefix? "signature:".toSubstring).isSome
+
+def isHeaderDirective (s : Substring) :=
+  isCodeSelection s || isSignatureDefault s || Surface.Frame.ColumnTypes.starts s ||
+    RowHead.begins s ["signature"]
 
 def isNamespace (s : Substring) :=
   s.trimRight == "namespace".toSubstring || RowHead.begins s ["namespace"]
@@ -81,7 +84,7 @@ def directive (prepared : Interfaces) (row : Rows.Row) (current : Option Declara
     if RowHead.begins slice ["import","proc"] then return some .metadata
     if isNamespace slice then return some .namespace_
     if isPlaceDeclaration slice then return some .places
-    if isSignatureOrCodes slice then return some .metadata
+    if isHeaderDirective slice then return some .metadata
   if let some (last,after,ds) := prepared[row.number]? then return some (.interface ⟨after.byteIdx,last⟩ ds)
   if current.isNone && logicalHead slice then return some .logical
   return none

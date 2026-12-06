@@ -35,14 +35,21 @@ theorem Directives.Directive.close (h : Directives.Directive file mods s d t) : 
     | absent stop => exact .semi stop
     | rows _ _ right => exact .brace right
 
+theorem Nominals.Members.close (h : Nominals.Members kind s fields t) : Closing t := by
+  obtain ⟨_,_,_,_,right,rfl,_⟩ := h
+  exact .brace right
+
 theorem Nominals.Decl.close (h : Nominals.Decl file mods s d t) : Closing t := by
   obtain ⟨_,_,_,_,body,_⟩ := h
   unfold Nominals.Definition at body
   split at body
   · obtain ⟨_,_,_,_,stop,rfl,_⟩ := body
     exact .semi stop
-  · obtain ⟨_,_,_,_,_,_,_,⟨_,_,_,_,right,rfl,_⟩,_⟩ := body
-    exact .brace right
+  split at body
+  · obtain ⟨_,_,_,_,fields,_⟩ := body
+    exact fields.close
+  · obtain ⟨_,_,_,_,_,_,_,fields,_⟩ := body
+    exact fields.close
 
 theorem Interfaces.Group.close (h : Interfaces.Group commas r s xs t) : Closing t := by
   obtain ⟨_,_,_,right,rfl⟩ := h

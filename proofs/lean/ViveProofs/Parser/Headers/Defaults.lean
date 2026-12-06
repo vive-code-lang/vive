@@ -9,7 +9,7 @@ import Std.Data.HashMap.Lemmas
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor Token lexFrame)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Parameter remember placeDefaults placeTypes)
+open Vive.Surface.Frame.Logical (Parameter remember namedDefaults signatureDefaults placeDefaults placeTypes)
 open Operands (Operand operand_iff)
 open Declarations (except_bind_ok)
 open Std (HashMap)
@@ -68,6 +68,18 @@ theorem Extension.distinct (h : Extension a xs b) : (xs.map Parameter.name).Nodu
     rw [eq] at no
     simp at no
 
+theorem signature_defaults_iff : Reads (signatureDefaults known) s vals t ↔
+    (token s).text = "signature" ∧ (token (advance s)).text = ":" ∧
+    ∃ xs table, Groups ["<eof>"] .places {} (advance (advance s)) xs t ∧
+      Extension known.named xs table ∧ {known with named := table} = vals := by
+  simp [signatureDefaults,namedDefaults,parameters_iff,extension_iff,and_assoc,exists_and_left]
+  intro _ _
+  constructor
+  · rintro ⟨xs,_,groups,table,add,rfl,eq⟩
+    exact ⟨xs,groups,table,add,eq⟩
+  · rintro ⟨xs,groups,table,add,eq⟩
+    exact ⟨xs,t,groups,table,add,rfl,eq⟩
+
 inductive Places (known : PlaceTypes) (s : Cursor) : PlaceTypes → Cursor → Prop
   | fallback (kw : (token s).text = "places") (colon : (token (advance s)).text = ":")
       (ty : Operand ["<eof>"] (advance (advance s)) type_ t) :
@@ -77,7 +89,7 @@ inductive Places (known : PlaceTypes) (s : Cursor) : PlaceTypes → Cursor → P
       Places known s {known with named := table} t
 
 theorem places_iff : Reads (placeDefaults known) s vals t ↔ Places known s vals t := by
-  simp [placeDefaults,accept_bind,Operands.operand_iff,parameters_iff,extension_iff,and_assoc,exists_and_left]
+  simp [placeDefaults,namedDefaults,accept_bind,Operands.operand_iff,parameters_iff,extension_iff,and_assoc,exists_and_left]
   constructor
   · rintro ⟨kw,(⟨no,_,_,fields,_,add,rfl,rfl⟩ | ⟨colon,_,ty,rfl⟩)⟩
     · exact .named kw no fields add

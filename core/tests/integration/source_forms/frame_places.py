@@ -153,6 +153,14 @@ fn entry val n -> out
     run_cases(path, 'entry', work, [(13, 15), (2**64 - 1, 1)])
 
     provider = work / 'triples.vive'
+    provider.write_text("module triples; pub struct Point<T> align 8 { x y:T; z:u32; }\n")
+    path.write_text("""import triples.vive
+fn total(n:word) -> sum:word
+  let row:Point<word> = Point(n, 2, 1)
+  return row.x +% row.y +% word(row.z)
+""")
+    run_cases(path, 'total', work, [(13, 16), (2**64 - 1, 2)])
+
     provider.write_text("""frame module triples;
 private record Point derive copy forget { read x read y:word; z:word; }
 fn pack(n:word) -> out:Point { return Point(n, 2, 0, 1); }
