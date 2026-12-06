@@ -11,6 +11,8 @@ open Surface (Token)
 
 private def recordName : Core.Ty → String
   | .ref t => recordName t
+  | .packedBytes _ (.packet id) => id.val
+  | .mutbytes => "bytes"
   | .named n _ => n
   | t => t.spelling
 
@@ -47,19 +49,36 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range) : Index :=
 private def fieldTokens (doc : Document) (name : Token) : Std.HashMap String Token := Id.run do
   let mut targets := {}
   let mut braced := false
+  let indent := (doc.row name.line)[0]?.elim 0 (·.column)
   for l in [name.line:doc.rows.size+1] do
-    for t in doc.row l do
+    let row := doc.row l
+    if !braced && l > name.line && row[0]?.any (·.column ≤ indent) then break
+    for t in row do
       if l == name.line && t.column ≤ name.column then continue
       if t.text == "{" then braced := true
       if t.text == "}" then return targets
       if !targets.contains t.text then targets := targets.insert t.text t
-    unless braced do break
   return targets
+
+private def packetSymbols (doc : Document) (name : Token) (entries : Core.PackedFields) : Symbols := Id.run do
+  let tokens := fieldTokens doc name
+  let mut fields := {}
+  for (key,f) in entries do
+    let some t := tokens[key]? | continue
+    let layout := Surface.Frame.PackedLayout.ofFormat f.format
+    let (access,offset) := match f.offset with
+      | some byte => (key,toString byte)
+      | none => (key ++ "[i]",s!"{layout.bytes} * i")
+    let detail := s!"{name.text}.{access} → {layout.valueType} ({f.format.spelling} at byte {offset})"
+    fields := fields.insert key (doc.symbol t .field detail)
+  return fields
 
 def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
     (units : List Source.Module) (types : List Core.Record) (origin : String) : Index := Id.run do
   let mut idx := index
   let records := Std.HashMap.ofList (types.map fun r => (r.name,r))
+  let reachable := Thunk.mk fun _ =>
+    Source.reachableFiles (Std.HashMap.ofList (units.map fun u => (u.file.getD "",u.dependencies))) origin
   for unit in units do
     for d in unit.declarations do
       let (_,_,words) := Source.recordModifiers d.header.words
@@ -70,6 +89,19 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
       let visible := idx.typeNames.getD name name
       let sourceName := (visible.splitOn ".").getLast!
       let some t := doc.findName sourceName d.header.number d.header.column | continue
+      if let "type" :: _ :: "packed" :: cells := words then
+        let .ok (id,entries) := Core.packedDeclaration n cells | continue
+        let label := String.intercalate " " ("packed" :: visible :: cells)
+        let s := {doc.symbol t .struct label with typeName := id.val}
+        unless idx.globals.contains visible do idx := idx.add visible s
+        let members := packetSymbols doc t entries
+        let locals := if doc.path != index.doc.path then idx.locals else
+          members.fold (fun bs _ field => bs.push ⟨field,field.range⟩) idx.locals
+        let fields := idx.fields.insert id.val members
+        let local_ := visible == sourceName && (unit.file.any reachable.get.contains)
+        let fields := if local_ then fields.insert "bytes" ((fields.getD "bytes" {}).insert visible s) else fields
+        idx := {idx with fields,locals}
+        continue
       unless idx.globals.contains visible do
         let s := doc.symbol t .struct (String.intercalate " " d.header.words)
         idx := idx.add visible s

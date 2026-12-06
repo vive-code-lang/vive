@@ -107,6 +107,15 @@ def session(work):
     comment = "{return 1;} // selected"
     calls.append(message("vive/checkBodyEdit", {"textDocument": {**doc("inline"), "version": 1},
                                                "entry": "run", "text": comment}, 18))
+    open_file("wire", "packed Packet samples:u24be marker:u16le[3]\npacked Page\n  samples:f32le\n")
+    header = "import wire.vive\nfn read(page:bytes<Page>, raw:mutbytes) -> sample:f32\n"
+    check = "  guard raw.Packet."
+    open_file("read", header + check + "marker == 5\n  return page.samples[0]\n")
+    ask(19, "definition", "read", 3, 14)
+    ask(20, "hover", "read", 3, 14)
+    ask(21, "hover", "read", 2, len(check))
+    change("read", 2, header + check)
+    ask(22, "completion", "read", 2, len(check))
     calls += [message("shutdown", id=11), message("exit")]
     proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True)
     assert proc.returncode == 0, (proc.returncode, proc.stderr)
@@ -131,6 +140,10 @@ def session(work):
     assert not values[15]["trials"][0]["admitted"] and "output" in values[15]["trials"][0]["reason"]
     assert values[16] == {**doc("caller"), "range": {"start": at(3, 6), "end": at(3, 8)}}, values[16]
     assert values[17]["contents"]["value"] == "xs: caller.Word", values[17]
+    assert values[19]["uri"] == doc("wire")["uri"] and values[19]["range"]["start"] == at(2, 2), values[19]
+    assert "f32le at byte 4 * i" in values[20]["contents"]["value"], values[20]
+    assert "u16le at byte 3" in values[21]["contents"]["value"], values[21]
+    assert [s["label"] for s in values[22]] == ["raw.Packet.marker", "raw.Packet.samples"], values[22]
     reports = [m["params"] for m in messages if m.get("method") == "textDocument/publishDiagnostics"]
     middle_reports = [r for r in reports if r["uri"] == doc("middle")["uri"]]
     assert any(r["version"] == 2 and r["diagnostics"][0]["range"]["start"] == at(3, col - 2)

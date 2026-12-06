@@ -164,7 +164,7 @@ def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json :
   let mut names := previous.elim current fun old => (old.scope p).insertMany current
   if let _ :: parts@(_ :: _) := (stem.splitOn ".").reverse then
     let owner := String.intercalate "." parts.reverse
-    if let some s := i.lookup? names owner then
+    if let some s := i.lookup? names owner <|> previous.bind (·.lookup? names owner) then
       let fields := i.fields[s.typeName]? <|> previous.bind (·.fields[s.typeName]?)
       if let some fields := fields then
         for (name,f) in fields do names := names.insert (owner ++ "." ++ name) f

@@ -62,6 +62,8 @@ The server checks open buffers together. Renaming a declaration in an unsaved im
 | Document symbols and references | Declarations in the selected file for symbols, uses across open documents for references. |
 | Diagnostics | The first compiler error for each checked root, reported at its source location. |
 
+For a [named packed layout](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place), type `data.` on a `bytes<Packet>` view or `raw.Packet.` on raw bytes to see the fields. Hover shows the scalar type, format and byte offset for each access. Go to Definition selects the field in its layout.
+
 ## Typed holes
 
 A marker such as `??send` asks what fits at that point in a draft. Try this procedure with two exits. On refusal, the caller gets the owner back in `x`. On success, the owner moves from `x` to `y`.
