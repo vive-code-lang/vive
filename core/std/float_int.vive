@@ -69,3 +69,11 @@ family SaturatingField(convert, format, carrier, count, is_signed, flush_subnorm
 
 static for source in [f32, f64]
   instantiate SaturatingInteger({source}_bits_to_saturating_int, source, word, false, false)
+
+# A typed scalar conversion preserves subnormals and maps NaN to zero.
+family SaturatingCast(convert, F, I)
+  fn convert(x:F, direction:word) -> result:I
+    bits = x.bits
+    width, signed = I.bit_width, I.is_signed
+    expand SaturateIntegerBits(F, word, false, false)
+    return I.from_bits(value)

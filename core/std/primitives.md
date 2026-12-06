@@ -196,7 +196,18 @@ Ordinary narrowing preserves signed zero, supports gradual underflow and rounds 
 
 Select the `float_int` standard module for checked binary64 conversions to unsigned words. `f64_ceil_u64(x)?` rounds toward positive infinity and `f64_trunc_u64(x)?` rounds toward zero. Both zeros and values strictly between −1 and 0 yield zero. NaNs, infinities, values at or below −1 and values at or above 2⁶⁴ refuse with no result. Both procedures read the stored bits and require no foreign grant or specific host rounding mode. [Source](float_int.vive) · [Native checks](../tests/integration/ieee_bits/check.py)
 
-The same module provides `f32_bits_to_saturating_int(bits, width, signed, direction)` and `f64_bits_to_saturating_int`. Choose a width of 1 through 64 and set `signed` to 1 for two's complement or 0 for unsigned. Signed results are sign-extended to a word. The direction is `IntegerRounding::NearestEven`, `::TowardZero`, `::Upward` or `::Downward`. The conversion rounds the finite number, clamps it to the integer range, maps each infinity to the corresponding endpoint, and maps NaN to zero. Subnormal inputs participate in directed rounding. All operations use integer bits and preserve the floating-point environment.
+To round and clamp a floating-point value to a full integer type, name the two types. The library takes the width and signedness from the destination.
+
+```vive
+instantiate SaturatingCast(to_byte, f32, i8)
+
+fn pixel(x:f32) -> channel:i8
+  return to_byte(x, IntegerRounding::NearestEven)?
+```
+
+In this example 2.5 gives 2 and 200 gives 127. The other directions are `TowardZero`, `Upward` and `Downward`. Each infinity gives the corresponding endpoint. NaN gives zero. Subnormal inputs participate in directed rounding. The calculation uses integer bits and leaves the floating-point environment alone.
+
+For a width chosen at runtime, use `f32_bits_to_saturating_int(bits, width, signed, direction)` or its `f64` counterpart. Pass 1 through 64 for `width` and 1 for signed or 0 for unsigned. A signed result is sign-extended to a word.
 
 Instantiate `SaturatingInteger(name, format, carrier, flush_subnormals, nan_to_max)` to choose the result carrier and exceptional policies. Use `word` for widths through 64, or `u32` with a binary32 source for widths through 32. The return value sign-extends a signed result to the carrier width and leaves any bits above the carrier zero. Use `SaturatingField(name, format, carrier, width, signed, flush_subnormals, nan_to_max)` when the destination is fixed. Its worker takes the input bits and direction. This example converts a binary32 input to a signed byte, flushing subnormals and mapping NaNs to 127.
 

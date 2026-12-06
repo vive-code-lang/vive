@@ -112,6 +112,9 @@ def rounding(lib):
 
 def saturating_integer(lib):
     directions = (round, math.trunc, math.ceil, math.floor)
+    byte = lib.vive_to_byte
+    byte.argtypes = C.c_uint32, C.c_uint64, C.POINTER(C.c_int8)
+    byte.restype = C.c_bool
     policies = [
         (lib.vive_f32_bits_to_saturating_int, 'f', 23, 127, 64, False),
         (lib.vive_f64_bits_to_saturating_int, 'd', 52, 1023, 64, False),
@@ -147,6 +150,9 @@ def saturating_integer(lib):
                     args = (bits, direction) if flush_high else (bits, count, signed, direction)
                     assert fn(*args, out)
                     assert out.value == value % (1 << carrier), (fmt, hex(bits), count, signed, direction)
+                    if fmt == 'f' and not flush_high and count == 8 and signed:
+                        result = C.c_int8()
+                        assert byte(bits, direction, result) and result.value == value
 
 
 def binary16(lib):
@@ -262,7 +268,10 @@ if __name__ == '__main__':
             source = CORE/'std'/f'{module}.vive'
             if module == 'float_int':
                 custom = out/'float_int.vive'
-                custom.write_text(source.read_text() + '\ninstantiate SaturatingField(flush_high, f32, u32, 8, 1, true, true)\n')
+                custom.write_text(source.read_text() + """
+instantiate SaturatingField(flush_high, f32, u32, 8, 1, true, true)
+instantiate SaturatingCast(to_byte, f32, i8)
+""")
                 source = custom
             subprocess.run([CORE/'.lake/build/bin/nativeC', 'export-many', source,
                             out, '--public-prefix', 'vive_'], check=True)
