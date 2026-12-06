@@ -33,6 +33,15 @@ can use checked multiplication for both. The compiler proves that a
 scaled index fits when every access it depends on fits. The original
 checks still apply past that prefix.
 
+[A fresh local](../../surface/SYNTAX.md#borrow-or-copy-record-fields)
+can bring some or all of its record fields into scope. For example,
+`s(low) := next()?` lets the body use `low` and `s.low` for the
+same place. An initializer that refuses introduces no names.
+
+The [bounds validator](../../core/design/loop-optimizer.md) can try
+every ordinary access in a specialized body. It checks each final
+address and keeps the checks it cannot justify removing.
+
 Existing callers need no changes.
 
 ## Draft 455 / contract 468 — share row algorithms and call signatures
@@ -8504,3 +8513,5 @@ Interface review at `40102f26ea39907d73b6b6d655c92ad66f32913f`: Review call sugg
 Interface review at `11af8c572a21a8bbe8adbaf32f7371be8c30bb23`: Review the table extent and view separation used at lane entry for VC-005.
 
 Interface review at `ed45c87228e02c89bd83ef5fbe7ef2681dc6e4d9`: Review the typed exits under VC-012 and the scoped address bounds used in the direct loop under VC-005.
+
+Interface review at `aae103aa29cc625a9a251c215b6f451feda5b55a`: Review fresh lexical openings in VC-012 and ordinary access certificates in VC-005.
