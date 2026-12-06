@@ -521,10 +521,16 @@ For longer declarations, keep the layout on the header and indent complete
 field groups below it. Put any `derive` clause on the last indented line.
 
 ```vive
+places: word
 struct Cursor
-  start count:word
+  start count
   tag:u8
 ```
+
+The `places:` default supplies the type for the last group on each
+`struct` line when the annotation is omitted. Here `start` and
+`count` are words, and `tag` is a byte. You could also write
+`struct Cursor start count:word tag:u8` on one line.
 
 `struct Cursor` requests the layout and permissions of
 `record Cursor repr C ... derive copy forget`. Use `record` when

@@ -62,6 +62,13 @@ def bare (x : String) (first : Bool) : Bool :=
 
 def isMarker (x : String) := x == "read" || x == "order"
 
+/-- Complete an untyped final group in a struct row. Markers can be
+    names once a bare field starts a group. -/
+def defaultGroup (ty : String) (first : Bool) : List String → List String
+  | [] => []
+  | [name] => [if bare name first then name ++ ":" ++ ty else name]
+  | name :: rest => name :: defaultGroup ty (!bare name first) rest
+
 /-- Keep the original markers before the first field and repeat them
     before each subsequent field. Neither markers nor names cross a type. -/
 def expand (flags names : List String) : List String → Option (List String)

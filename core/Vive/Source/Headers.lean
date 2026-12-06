@@ -116,10 +116,14 @@ def indentedHead (row : Substring) :=
 
 /-- Complete groups on each line so a stray name or marker cannot
     change the next row. Nominal admission still resolves every type. -/
-def indentedProduct (file : Option String) (text : String) (first : Nat) :
+def indentedProduct (file : Option String) (text : String) (first : Nat) (defaultType : Option String) :
     Except String Declaration := do
   let start := ({number := first - 1} : Cursor).row text
   let header : Line := ⟨first,lineTokens start.slice,file,1⟩
+  let (_,_,head) := recordModifiers header.words
+  let complete := match head.head?, defaultType with
+    | some "struct", some ty => RecordMembers.defaultGroup ty true
+    | _, _ => id
   let (fields,traits) ← Rows.foldM text (fun r (state : Array String × List String) => do
     if let some n := Surface.Lexer.noteRows? r.slice then
       return (state,r.after.extent (Bodies.afterNote r n))
@@ -130,16 +134,18 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) :
     if word == "derive" then return ((state.1,words),{})
     if declarationWord word then
       line.problem "expected fields, indent only members of the product"
+    let words := complete words
     unless words.getLast!.contains ':' && (RecordMembers.expand [] [] words).isSome do
       line.problem "expected a complete typed field group on this line"
     return ((state.1 ++ words.toArray,[]),{})) start.after (#[],[])
-  let (_,_,words) := recordModifiers header.words
-  if let "struct" :: name :: rest := words then
+  if let "struct" :: name :: rest := head then
     if !traits.isEmpty || rest.contains "derive" then header.problem "struct already derives copy and forget"
-    if !fields.isEmpty && !(recordMembers rest).fields.isEmpty then
+    let inlineFields := (recordMembers rest).fields
+    if !fields.isEmpty && !inlineFields.isEmpty then
       header.problem "put struct fields on the header or in an indented block"
-    let modifier := header.words.take (header.words.length - words.length)
-    let product := Frame.Nominal.structWords modifier name (rest ++ fields.toList)
+    let layout := rest.take (rest.length - inlineFields.length)
+    let modifier := header.words.take (header.words.length - head.length)
+    let product := Frame.Nominal.structWords modifier name (layout ++ complete inlineFields ++ fields.toList)
     return {header := {header with content := .text (Frame.TypeNames.dataNotation product)}}
   return {header := {header with content := .text (Frame.TypeNames.dataNotation (header.words ++ fields.toList ++ traits))}}
 
@@ -156,7 +162,7 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
   let row := (({} : Cursor).row text).slice
   let ds ← if Frame.Interface.starts row then
       Frame.Interface.indented ctx.file text first ⟨s.signatures, s.defaults⟩
-    else pure #[← indentedProduct ctx.file text first]
+    else pure #[← indentedProduct ctx.file text first s.defaults.defaultType]
   if Frame.variantHead row then return (ctx.variant s ds[0]!.header, ds.map ctx.types.declaration)
   let ds := ds.map ctx.types.declaration
   let mut calls := s.calls

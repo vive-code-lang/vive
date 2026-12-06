@@ -12,6 +12,31 @@ open Vive.Frontend (RecordSource)
 open Vive.Source (recordMembers RecordMembers)
 open Header (bind_iff)
 
+private theorem typed {slot : String} (ann : (slot.splitOn ":")[1]? = some ty) : ¬RecordMembers.bare slot first := by
+  intro id
+  have valid := (Grammar.Lexical.name_iff _ _).mp (Bool.and_eq_true_iff.mp id).1
+  have no : ':' ∉ slot.toList := valid.excludes
+    (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
+  have whole : slot.splitOn ":" = [slot] := (Text.splitOn_one slot ':').mpr ⟨rfl,no⟩
+  simp [whole] at ann
+
+/-- A default completes a trailing group exactly as its explicit annotation
+    would. The previous words determine whether a marker denotes a field. -/
+theorem defaultGroup (prior : List String) (first : Bool) :
+    RecordMembers.defaultGroup ty first (prior ++ [last]) = prior ++
+      [if RecordMembers.bare last (prior.foldl (fun a n => !RecordMembers.bare n a) first)
+        then last ++ ":" ++ ty else last] := by
+  induction prior generalizing first with
+  | nil => rfl
+  | cons n ns ih =>
+    simp only [List.cons_append, List.foldl_cons]
+    rw [← ih]
+    cases ns <;> rfl
+
+theorem explicitGroup (prior : List String) {last : String} (ann : (last.splitOn ":")[1]? = some explicitType) :
+    RecordMembers.defaultGroup ty first (prior ++ [last]) = prior ++ [last] := by
+  rw [defaultGroup, if_neg (typed ann)]
+
 /-- A shared annotation supplies each listed name in source order. The
     markers repeat in their original order and end at the typed field. -/
 theorem orderedGroup (names : List String) (bare : ∀ n ∈ names, RecordMembers.bare n false)
@@ -22,14 +47,7 @@ theorem orderedGroup (names : List String) (bare : ∀ n ∈ names, RecordMember
       some ((pending.reverse ++ names).flatMap (fun n => (n ++ ":" ++ ty) :: flags.reverse) ++ slot :: ys) := by
   induction names generalizing pending with
   | nil =>
-    have last : ¬RecordMembers.bare slot pending.isEmpty := by
-      intro id
-      have valid := (Grammar.Lexical.name_iff _ _).mp (Bool.and_eq_true_iff.mp id).1
-      have no : ':' ∉ slot.toList := valid.excludes
-        (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
-      have whole : slot.splitOn ":" = [slot] := (Text.splitOn_one slot ':').mpr ⟨rfl,no⟩
-      simp [whole] at annotation
-    simp [RecordMembers.expand,last,ordinary,annotation,tail]
+    simp [RecordMembers.expand,typed annotation,ordinary,annotation,tail]
   | cons n ns ih =>
     have name : RecordMembers.bare n pending.isEmpty := by
       cases h : pending.isEmpty

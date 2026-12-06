@@ -207,6 +207,25 @@ fn caller(low high:word) -> a b c:word
     assert check.returncode == 1 and b"cannot derive" in check.stderr
 
 
+def check_imported_field_defaults(work):
+    (work / "bounds.vive").write_text("""places: u16
+signature: start first:u8
+struct Bounds start stop
+struct Sample
+  tag:u8 first last
+  count:u32
+""")
+    fn = export(work, """imports bounds
+places: word
+fn caller(value) -> a b c
+  pair := Bounds(value, 7)?
+  row := Sample(9, pair.start, pair.stop, 65536)
+  return word(row.first) + word(row.count), sizeof<Bounds>(), sizeof<Sample>()
+""", [WORD])
+    assert observe(fn, 511) == (66047, 4, 12)
+    check_framed(work)
+
+
 def check_contextual_constructor(work):
     source = """struct Pair high low:word
 struct Box<T> pair:T tag:u8
@@ -1360,7 +1379,8 @@ def main():
         check_inline_statement, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_local_calls, check_tuple_binding, check_trailing_dimensions, check_opened_members,
         check_result_lifetimes, check_variant_retry, check_constructor_ranges,
-        check_contextual_constructor, check_checked_constructor, check_checked_constructor_move, check_checked_update,
+        check_imported_field_defaults, check_contextual_constructor, check_checked_constructor,
+        check_checked_constructor_move, check_checked_update,
         check_initializer_scope, check_scalar_order, check_prefix_count,
         check_traversal, check_return_order, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,

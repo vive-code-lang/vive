@@ -567,6 +567,13 @@ and optional alignment as the corresponding record. Omit an explicit
 In a braced value module, write `pub struct`. The expanded record
 determines the type, layout, calling convention and archived header.
 
+In a logical `struct`, the declaring file's preceding `places: T`
+supplies the type of an unannotated final field group on the header or
+an indented line. For example, with `places: word`, `struct Span tag:u8
+base count` expands as `struct Span tag:u8 base count:word`. An explicit
+annotation supplies the type of its whole group. Named defaults in
+`signature:` and `places name:T` apply to procedures only.
+
 A place record can share an explicit type across consecutive fields. In `record Address repr C base count next:word tag:u8`, the first three fields are words in the order written. The same form works in resource declarations. It uses no place defaults and preserves constructor arguments and native layout. In a braced frame declaration, write `base count next:word;` as one group. Every semicolon ends a typed group. Leading `read` and `order` markers apply to every field in that group. After the first bare field name, a marker or layout keyword such as `read` or `paired` names another field in the group. At the start of a group, annotate such a field directly. A field named `derive` always needs its own annotation. Value records and variant payloads keep their existing syntax. [Core field names and grouping](../../core/spec/SPEC.md#records-and-recursive-storage)
 
 A borrow can be bound or returned as a value. In `needle = &key`, the frontend infers the reference type from the local place. In `return &visit.key`, the declared result supplies the reference type and the Core checker verifies its loan origin. A field read such as `tag = bucket.hash` reads the scalar value. A writable field can receive that value directly. For example, `p.serial = other.serial` reads through `other:ref<Packet>` and updates `edit p:Packet`. To assign a borrow such as `dst.loan = &src.value` to an anchored record, the source must satisfy the field’s declared origin. Field visibility and the right to duplicate the value come from the record declaration. An explicit local reference type can supply the field type when the declaration lives in an imported module. A private record anchored to an immutable view can own several positions on that exact view alongside ordinary stored state. The checker validates each field’s origin on both construction and destructuring.
@@ -1645,13 +1652,16 @@ record-header = "record", place-name, record-layout, [ anchor | "paired", CORE-N
 (* GROUP-NAME is an unquoted identifier excluding read, order, repr, align, allocator, anchored, paired, vtable and derive.
    GROUP-TAIL is an unquoted identifier excluding derive. *)
 record-field = ( [ "read" ], [ "order" ] | "order", "read" ), [ GROUP-NAME, { GROUP-TAIL } ], place-field ;
+(* The trailing unannotated group requires a places: default in the declaring file. *)
+default-fields = ( [ "read" ], [ "order" ] | "order", "read" ), GROUP-NAME, { GROUP-TAIL } ;
+struct-fields = record-field, { record-field }, [ default-fields ] | default-fields ;
 place-case = CORE-NAME, [ "(", place-field, { ",", place-field }, ")" ] ;
 logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" ], [ "mobile" ], record-header,
                     ( { record-field }, [ permissions ], NEWLINE
                     | NEWLINE, INDENT, { record-field, { record-field }, NEWLINE },
                       [ permissions, NEWLINE ], DEDENT )
-                  | struct-header, ( { record-field }, NEWLINE
-                    | NEWLINE, INDENT, { record-field, { record-field }, NEWLINE }, DEDENT )
+                  | struct-header, ( [ struct-fields ], NEWLINE
+                    | NEWLINE, INDENT, { struct-fields, NEWLINE }, DEDENT )
                   | "type", place-name, "=", place-type, NEWLINE ;
 braced-declaration = [ "pub" ], ( braced-function | braced-type | braced-provider | braced-interface )
                    | region-binding, ";" | braced-impl ;

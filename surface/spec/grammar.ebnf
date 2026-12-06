@@ -377,13 +377,16 @@ record-header = "record", place-name, record-layout, [ anchor | "paired", CORE-N
 (* GROUP-NAME is an unquoted identifier excluding read, order, repr, align, allocator, anchored, paired, vtable and derive.
    GROUP-TAIL is an unquoted identifier excluding derive. *)
 record-field = ( [ "read" ], [ "order" ] | "order", "read" ), [ GROUP-NAME, { GROUP-TAIL } ], place-field ;
+(* The trailing unannotated group requires a places: default in the declaring file. *)
+default-fields = ( [ "read" ], [ "order" ] | "order", "read" ), GROUP-NAME, { GROUP-TAIL } ;
+struct-fields = record-field, { record-field }, [ default-fields ] | default-fields ;
 place-case = CORE-NAME, [ "(", place-field, { ",", place-field }, ")" ] ;
 logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" ], [ "mobile" ], record-header,
                     ( { record-field }, [ permissions ], NEWLINE
                     | NEWLINE, INDENT, { record-field, { record-field }, NEWLINE },
                       [ permissions, NEWLINE ], DEDENT )
-                  | struct-header, ( { record-field }, NEWLINE
-                    | NEWLINE, INDENT, { record-field, { record-field }, NEWLINE }, DEDENT )
+                  | struct-header, ( [ struct-fields ], NEWLINE
+                    | NEWLINE, INDENT, { struct-fields, NEWLINE }, DEDENT )
                   | "type", place-name, "=", place-type, NEWLINE ;
 braced-declaration = [ "pub" ], ( braced-function | braced-type | braced-provider | braced-interface )
                    | region-binding, ";" | braced-impl ;
