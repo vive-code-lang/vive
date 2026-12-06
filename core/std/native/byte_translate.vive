@@ -193,11 +193,16 @@ end
 
 # Check every source row, output row and table cell before the assembly
 # entry. Empty rows and partial prefixes use the checked indexed loop.
-private fn translate_row_blocks(src table:bytes, width rows count pitch:word, edit dst:mutbytes)
+private fn translate_row_blocks src table:bytes width:word val rows count:word pitch:word edit dst:mutbytes
   guard rows && count && (pitch >> 63) == 0
   guard (rows - 1) * pitch + count <= src.len
-  guard rows * count * width <= dst.len
+  cells = rows * count
+  guard cells * width <= dst.len
   guard width * 256 <= table.len
+  if rows == 1 || pitch == count
+    if width == 1 && cells >= 16
+      if try translate_blocks(src[0,cells], table, dst) return
+    rows count = 1, cells
   static for (kernel, n) in [(translate_bytes,1), (translate_halfwords,2), (translate_words,4)]
     if width == n
       kernel(src, table, dst, rows, count, pitch)?
