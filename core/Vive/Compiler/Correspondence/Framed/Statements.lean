@@ -208,6 +208,12 @@ private def valueCall? (ctx : SyntaxContext) (words : Phrase) (op : Operation) (
     unless Surface.Frame.Logical.Calls.writtenArguments opening.val next.val do return none
     unless (← callee? (first.val.toSite.token op.target)).isSome do return none
     return some (← liftM (words.read ctx Surface.Frame.valueExpression))
+  -- An override in a standalone logical call selects an input even
+  -- when expanding the whole frame would introduce vacant results.
+  if sig.logical && words.any (·.val.text == ":") then
+    if let .ok e := words.read ctx Surface.Frame.valueExpression then
+      if let some (_,args) := invocation e then
+        if args.any (fun a => (Surface.Frame.namedArgument? a).isSome) then return some e
   if op.windows?.isSome then
     let .ok e := words.read ctx Surface.Frame.valueExpression | return none
     let some (_,args) := invocation e | return none

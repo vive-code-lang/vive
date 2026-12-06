@@ -438,6 +438,7 @@ fn caller(before after:word, edit log:mutbytes) -> a b c:word
   x := encode(..row)?
   y := encode(.., before: tick(edit log)?, middle: tick(edit log)?)?
   z := encode(..0, middle: pair.score(..3, 5)?)?
+  tick(.., log: edit log)?
   return x, y, z + filled.tag + filled.before + filled.middle + filled.after + filled.tail
 """
     fn = export(work, source, [WORD, WORD, BYTE, c.c_size_t])
@@ -445,8 +446,8 @@ fn caller(before after:word, edit log:mutbytes) -> a b c:word
     log = (c.c_uint8 * 2)()
     # The left input is read before advance. The right input sees its edit.
     assert observe(fn, 3, 4, log, 2) == (365, 124, 189)
-    assert log[0] == 2
-    for stop in (1, 2):
+    assert log[0] == 3
+    for stop in (1, 2, 3):
         log[0], log[1] = 0, stop
         values = [WORD(9) for _ in range(3)]
         assert not fn(3, 4, log, 2, *(c.byref(v) for v in values))
