@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "0c1d0b9de5036d4c9eeade6880ed8b57d3659356",
+  "reviewed_commit": "982728d858e1d48a24653365adc3cdb69beacc50",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18757,5 +18757,5 @@
       "path": "core/tools/packages/regions.py"
     }
   ],
-  "review_reason": "Review field-based cleanup of local variants and linked storage in inline entries"
+  "review_reason": "Review scoped product and variant transfers, borrowed matches and native aggregate placement"
 }

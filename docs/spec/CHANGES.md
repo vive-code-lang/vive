@@ -4,6 +4,14 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 429 / contract 442 — open nested records and variant arms
+
+Under [S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001) and
+[VC-003](../../core/spec/SPEC.md#vc-003), a scope can edit or consume
+the active arm of a nested variant. A match can borrow the same place
+and read its payloads without taking them. Existing callers and Core
+instructions are unchanged. [Worked example](../../surface/SYNTAX.md#edit-an-arm-of-a-nested-variant)
+
 ## Draft 428 / contract 441 — clean up variants in inline code
 
 Under [VC-013](../../core/spec/SPEC.md#vc-013), a generated header
@@ -7681,3 +7689,5 @@ Interface review at `f5e218e7ea0894b682a4a4a370b18dd4f48c38fe`: Review checked r
 Interface review at `a189125b0c47332a3ef9cab725b0f5c4d7b946c2`: Review private C++ owner transfers and vacant storage without changing either exit or ABI
 
 Interface review at `0c1d0b9de5036d4c9eeade6880ed8b57d3659356`: Review field-based cleanup of local variants and linked storage in inline entries
+
+Interface review at `982728d858e1d48a24653365adc3cdb69beacc50`: Review scoped product and variant transfers, borrowed matches and native aggregate placement

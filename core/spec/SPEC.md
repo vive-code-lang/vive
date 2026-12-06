@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.428 / contract 441.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `0c1d0b9de5036d4c9eeade6880ed8b57d3659356`.
+> **Paired edition 0.1-draft.429 / contract 442.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `982728d858e1d48a24653365adc3cdb69beacc50`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -391,6 +391,11 @@ a word slot. It accepts a live variant or shared reference wherever its
 cases are visible. It leaves the payload in place, even when the native
 representation uses a null pointer to distinguish cases. A product field
 named `tag` keeps its ordinary type and permissions.
+
+Surface [scoped variant edits](../../surface/spec/SPEC.md#s-frame-001)
+use `case` to take the payload and `inject` to restore it. A miss needs
+no injection. Enclosing records use `unpack` and `pack`. Core checks
+the live payloads on every path that rebuilds an owner.
 
 A stored value holds one discriminant and the active payload. Moving the value transfers that payload. An implicit disposal requires a disposer for every possible arm. Matching recovers each arm's own permissions, including a key or ticket that requires explicit settlement. An anchored variant can carry a shared borrow of its declared root. A stored position that uses offsets relative to a descriptor requires that exact descriptor at construction and extraction.
 
@@ -4030,10 +4035,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/0c1d0b9de5036d4c9eeade6880ed8b57d3659356/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/982728d858e1d48a24653365adc3cdb69beacc50/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 0c1d0b9de5036d4c9eeade6880ed8b57d3659356:core/Vive/Core/Check.lean
+git show 982728d858e1d48a24653365adc3cdb69beacc50:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

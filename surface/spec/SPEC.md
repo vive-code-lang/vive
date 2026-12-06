@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.428 / contract 441.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `0c1d0b9de5036d4c9eeade6880ed8b57d3659356`.
+> **Paired edition 0.1-draft.429 / contract 442.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `982728d858e1d48a24653365adc3cdb69beacc50`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -529,6 +529,17 @@ owners in reverse order. Named moves take effect at the final pack. [Worked exam
 `with edit record` opens typed record fields as places. A direct import supplies the fields of public records and variants. Private records and resources can be opened in their defining module. A previously declared local type alias supplies the underlying fields with its type arguments substituted. Normal completion and refusal reassemble the record from its current fields.
 
 An optional `as` pattern binds the fields in declaration order. In `with edit tree as ..`, the block uses the declared field names. A name before or after `..` binds that position explicitly. For example, `as resident ..` gives the first field the local name `resident` and uses the declared names for the rest. The same pattern applies to `with move`.
+
+A path such as `with edit frame.body as Data(items)?` opens each enclosing
+record in turn. At a variant, the pattern selects an arm and names its
+payloads in declaration order. Separate names with commas, use `..` to
+bind intervening fields by name, and write `()` for an empty arm. A miss
+propagates refusal with the variant intact. On a hit, `edit` restores
+the selected arm from its current payloads on both ordinary exits.
+`move` restores it on refusal and consumes it on success. Enclosing
+records close from innermost to outermost and require live fields.
+The usual visibility rules apply to both taking an arm apart and
+putting it back. [Example](../SYNTAX.md#edit-an-arm-of-a-nested-variant)
 
 A block can direct propagated failures to a shared local handler with `on fail goto label`. The handler observes the current values and previously published writes. An inner scope unwinds records opened after the handler was installed. An explicit refusal edge still chooses its own label. `with move` opens the same fields for a consuming operation and reconstructs the original record on refusal. Core verifies each field’s liveness, type and borrow authority.
 
@@ -1226,7 +1237,7 @@ logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
                  | logical-cleanup
                  | static-bytes
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
-logical-control = ( fragment-call | lexical-head | logical-using | "on", "fail" | "with", "ambient" | "with", ( "edit" | "move" ), CORE-NAME, [ "as", logical-field-bindings ]
+logical-control = ( fragment-call | lexical-head | logical-using | "on", "fail" | "with", "ambient" | logical-opening
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | logical-iteration
                     | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name )
@@ -1235,7 +1246,10 @@ logical-control = ( fragment-call | lexical-head | logical-using | "on", "fail" 
                 | "match", logical-value, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
 logical-iteration = "for", CORE-NAME, [ ",", CORE-NAME ], "in", logical-value,
                     [ "over", [ logical-value ], "..", logical-value ] ;
+logical-opening = "with", ( "edit" | "move" ), place-path, [ "as", ( logical-field-bindings | logical-case-bindings ) ] ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-NAME } ;
+logical-case-bindings = CORE-NAME, "(", [ CORE-NAME, { ",", CORE-NAME }
+                                       | { CORE-NAME, "," }, "..", { ",", CORE-NAME } ], ")", "?" ;
 (* A bare name in a family template denotes a parameter whose actual supplies the label. *)
 logical-label = code-number | CORE-NAME ;
 place-bindings = "(", CORE-NAME, { ",", CORE-NAME }, ")" ;
@@ -1313,7 +1327,7 @@ logical-statement = logical-cleanup, ";" | static-bytes, ";" | "with", "ambient"
                   | ( "return" | "fail" ), [ logical-values ], ";"
                   | ( "break" | "continue" ), ";"
                   | "on", "fail", ( frame-block | frame-statement )
-                  | "with", ( "move" | "edit" ), place-path, [ "as", logical-field-bindings ], frame-block
+                  | logical-opening, frame-block
                   | "retry", frame-block | logical-iteration, frame-block
                   | frame-assignment, ";" ;
 
