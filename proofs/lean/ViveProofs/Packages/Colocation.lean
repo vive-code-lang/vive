@@ -123,7 +123,7 @@ theorem definition (h : Layout.Derived l p es trust summaries objects archive cl
 private theorem read {u : UnitReads} {order : List String} (cert : WorkerRecipe.Certificate l o n r u order) :
     n ∈ u.bodies ∧ n ∉ u.boundaries := by
   refine ⟨(cert.reads n).mpr (.inr ⟨n,.root,?_⟩),fun m => ((cert.boundaries _).mp m).2.1 rfl⟩
-  simp [Contents.Read,WorkerRecipe.part,Placement.part]
+  simp [Contents.Read,WorkerRecipe.part,Placement.part,Placement.partFrom]
 
 def Local (l : Placement) (o : RecipeOptions) (n : String) (r : Recipe) (used : UnitReads) :=
   Body.pack (Contents.localBody l o n n) ∈ r.bodies ∧ n ∈ used.bodies ∧ n ∉ used.boundaries
