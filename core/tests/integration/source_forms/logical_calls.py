@@ -1342,7 +1342,7 @@ fn caller(x) -> value a b
         (jumping.replace("idle", "idle routed"), "Use '::routed' or rename the place"),
         (source.replace("  if x\n    let go:word", "  let go:word").replace("    second = go", "  second = go"),
          "Use '::go' or rename the place"),
-        (source.replace("Light::*, Signal", "Light, Signal"), "'go'"),
+        (source.replace("Light::*, Signal", "Light, Signal"), "'wait'"),
         (source.replace("return off", "return wait"), "'wait'"),
         (source.replace("off=8", "off=8 wait=4").replace("Light::*, Signal", "Light::*, Signal::*"),
          "ambiguous code 'wait'. Write 'Light::wait' or 'Signal::wait'"),
