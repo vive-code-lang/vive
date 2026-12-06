@@ -19,20 +19,24 @@ private theorem prototype (mem : w ∈ workers) :
 
 theorem envelope {w : WorkerPlan} {plan : SelectedWorkers} (member : w ∈ plan.workers)
     (made : WorkerBody.render plan root scans wrappers = .ok outputs) :
-    ∃ sig sites body text, (w,sig) ∈ workerPrototypes plan.workers root ∧
+    ∃ addresses sig sites body text, (w,sig) ∈ workerPrototypes plan.workers root ∧
       (Parallel.gates w.proc).mapM (Parallel.site w.proc) = .ok sites ∧
-      w.emit plan.read sig sites = .ok body ∧ text ∈ outputs ∧ Includes (wrapped w body) text := by
+      (w.debugInfo.isSome → addresses = w.literalBytes) ∧
+      ({w with literalBytes := addresses} : WorkerPlan).emit plan.read sig sites = .ok body ∧
+      text ∈ outputs ∧ Includes (wrapped w body) text := by
   rcases plan with ⟨read_,workers⟩
   unfold WorkerBody.render at made
+  obtain ⟨tables,_,made⟩ := Result.bind_ok made
   obtain ⟨defs,emitted,made⟩ := Result.bind_ok made
-  obtain ⟨_,_,made⟩ := Result.bind_ok made
   obtain ⟨_,_,made⟩ := Result.bind_ok made
   cases Except.ok.inj made
   obtain ⟨sig,used⟩ := prototype (inlineRoot := root) member
-  obtain ⟨text,part,run⟩ := Requirements.mapM_member emitted used
+  obtain ⟨text,part,run⟩ := Requirements.mapM_member emitted (List.mem_append_left [] used)
   obtain ⟨sites,placed,run⟩ := Result.bind_ok run
   obtain ⟨body,code,run⟩ := Result.bind_ok run
-  refine ⟨sig,sites,body,text,used,placed,code,?_,?_⟩
+  refine ⟨_,sig,sites,body,text,used,placed,?_,code,?_,?_⟩
+  · intro debug
+    simp [debug]
   · simp [part]
   unfold wrapped
   dsimp only at run
@@ -47,11 +51,12 @@ theorem envelope {w : WorkerPlan} {plan : SelectedWorkers} (member : w ∈ plan.
 theorem definition {w : WorkerPlan} {plan : SelectedWorkers} (member : w ∈ plan.workers)
     (ordinary : w.proc.decl.nativeLeaf = none)
     (made : WorkerBody.render plan root scans wrappers = .ok outputs) :
-    ∃ sig sites body text, (w,sig) ∈ workerPrototypes plan.workers root ∧
+    ∃ addresses sig sites body text, (w,sig) ∈ workerPrototypes plan.workers root ∧
       (Parallel.gates w.proc).mapM (Parallel.site w.proc) = .ok sites ∧
-      w.emit plan.read sig sites = .ok body ∧ text ∈ outputs ∧ Includes body text := by
-  obtain ⟨sig,sites,body,text,used,placed,code,mem,inc⟩ := envelope member made
-  exact ⟨sig,sites,body,text,used,placed,code,mem,by simpa [wrapped,ordinary] using inc⟩
+      ({w with literalBytes := addresses} : WorkerPlan).emit plan.read sig sites = .ok body ∧
+      text ∈ outputs ∧ Includes body text := by
+  obtain ⟨addresses,sig,sites,body,text,used,placed,_,code,mem,inc⟩ := envelope member made
+  exact ⟨addresses,sig,sites,body,text,used,placed,code,mem,by simpa [wrapped,ordinary] using inc⟩
 
 /-- Each selected variant's actual dispatchable body is present in
     the emitted function definitions, including any wrappers. -/
@@ -62,7 +67,9 @@ theorem produced {w : WorkerPlan} {frame : SelectedFrame w.proc w.storedWords} {
     ∃ sites code plans, (Parallel.gates w.proc).mapM (Parallel.site w.proc) = .ok sites ∧
       w.proc.reachable = .ok code ∧ (adjusted w).toEmitter.cleanups code = .ok plans ∧
       ∃ text ∈ outputs, Produces (adjusted w) plan.read code sites plans frame text := by
-  obtain ⟨_,sites,body,text,_,placed,emit,mem,inc⟩ := definition member ordinary made
+  obtain ⟨addresses,_,sites,body,text,_,placed,same,emit,mem,inc⟩ := envelope member made
+  rw [same (by cases h : w.debugInfo <;> simp_all)] at emit
+  simp only [wrapped,ordinary,Option.isSome_none,Bool.false_eq_true,↓reduceIte] at inc
   obtain ⟨code,plans,ran,clean,build⟩ := worker ordinary stepping emit belongs
   exact ⟨sites,code,plans,placed,ran,clean,text,mem,build.larger inc⟩
 
@@ -94,7 +101,8 @@ theorem emitted {unit : Vive.C.TranslationUnit} {l : Lowering} {tables : Prepare
     ∃ sig sites, (w,sig) ∈ workerPrototypes plan.workers root ∧
       (Parallel.gates w.proc).mapM (Parallel.site w.proc) = .ok sites ∧
       Emission.Output info w w.proc.decl.location w.proc.decl.body plan.read sig sites unit.render := by
-  obtain ⟨sig,sites,raw,text,name,regions,run,mem,visible⟩ := envelope member rendered
+  obtain ⟨addresses,sig,sites,raw,text,name,regions,same,run,mem,visible⟩ := envelope member rendered
+  rw [same (by simp [(hasDebug member).trans enabled])] at run
   refine ⟨sig,sites,name,regions,?_⟩
   have include_ : Includes text unit.render := (joined (List.mem_append_right _ mem) _).after _
   exact Emission.output ((hasDebug member).trans enabled) (Renderer.Selection.available member) run (visible.trans include_)

@@ -440,8 +440,10 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return success (r dst ++ " = " ++ value ++ ";")
   | .lookup index t =>
     let i := r index
-    return "{\n  " ++ tableDeclaration t.words t.width ++ "\n  " ++
-      guarded (i ++ " < UINT64_C(" ++ toString t.words.size ++ ")") (i ++ " = table[" ++ i ++ "];") ++ "\n}"
+    let access := fun name => guarded (i ++ " < UINT64_C(" ++ toString t.words.size ++ ")")
+      (i ++ " = " ++ name ++ "[" ++ i ++ "];")
+    if let some (name,_) := e.literalBytes e.proc.decl.name then return access name
+    return "{\n  " ++ tableDeclaration t.words t.width ++ "\n  " ++ access "table" ++ "\n}"
   | .move src dst =>
     let ty ← e.typeAt src
     return success ((e.placeMove ty src dst).render e.layout)

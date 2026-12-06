@@ -83,9 +83,10 @@ private theorem absent_resident (e : Emitter) (h : e.graph.residentEdits.lookup 
 
 private theorem instructions {l : Lowering} {w : WorkerPlan}
     (member : w ∈ (l.planWorkers words kernels).workers)
-    (route : Ordinary l w.proc) (done : w.emit table sig sites = .ok text) :
-    Diagnostics.Debug.Definition.Instructions w table sites text := by
-  rcases ordinary route.1 done with ⟨off,raw,used,_⟩ | ins
+    (route : Ordinary l w.proc)
+    (done : ({w with literalBytes := extra} : WorkerPlan).emit table sig sites = .ok text) :
+    Diagnostics.Debug.Definition.Instructions {w with literalBytes := extra} table sites text := by
+  rcases ordinary (w := {w with literalBytes := extra}) route.1 done with ⟨off,raw,used,_⟩ | ins
   · obtain ⟨f,_,rfl⟩ := List.mem_map.mp member
     rcases route.2 with step|absent
     · change l.debugInfo.any (·.stepping) = false at off
@@ -119,14 +120,15 @@ theorem definitions {l : Lowering} {tables : PreparedTables}
         w.bodies ≠ [] ∧ ∃ text ∈ defs, Initializers p w text := by
   obtain ⟨w,member,rfl,_⟩ := Renderer.Selection.covered (words := tables.words l.graph) (kernels := kernels) prep kept
   obtain ⟨p,orig,decl⟩ := Diagnostics.Debug.Optimization.source prep member
-  obtain ⟨sig,sites,_,text,_,_,emit,has,incl⟩ := Diagnostics.Debug.Unit.definition member route.1 made
+  obtain ⟨extra,sig,sites,_,text,_,_,emit,has,incl⟩ := Diagnostics.Debug.Unit.definition member route.1 made
   obtain ⟨_,_,_,_,all⟩ := instructions member route emit
   refine ⟨p,orig,decl,w,member,rfl,Renderer.Selection.available member,text,has,?_⟩
   intro frame used j slot b localSlot literal
   have eq : w.argumentCount = p.decl.args.length := by rw [Renderer.Selection.arity member,decl]
   have here : w.proc.decl.locals[j]? = some slot := by rwa [decl]
   rw [←eq]
-  exact Includes.trans (variant (all frame used) here literal) incl
+  have found := variant (all frame used) here literal
+  exact Includes.trans found incl
 
 theorem compiled {l : Lowering} {tables : PreparedTables}
     (prep : Lowering.prepare g rootName stem watch fresh loans layout inputs policy opts separate imports abi = .ok l)

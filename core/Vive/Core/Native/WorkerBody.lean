@@ -575,6 +575,7 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
         for o in selection.chosen do
           match o.implementation with
           | .scan (.literal c) =>
+            if w.debugInfo.isSome then continue
             let name := c.scan.accessor
             unless locations.contains name do
               let (symbol,count,data) := match tableReads name with
@@ -593,14 +594,16 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
             emitted := emitted.insert p.entry
           | _ => pure ()
   let definitions ← signatures.mapM fun (e, prototype) => do
-    let e := {e with literalBytes := fun name => locations[name]?}
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
-    let body ← match locations[e.proc.decl.name]?, tableReads e.proc.decl.name with
-      | some (symbol,count), _ => pure (tableGetter e.toEmitter prototype symbol count)
-      | none, some shape =>
-        let name := e.proc.decl.name
-        pure (shape.declaration name ++ "\n" ++ tableGetter e.toEmitter prototype (shape.symbol name) shape.count)
-      | none, none => e.emit read prototype sites (direct e.proc.decl.name)
+    let name := e.proc.decl.name
+    let body ← match tableReads name with
+      | some shape =>
+        let decl := if locations.contains name then "" else shape.declaration name ++ "\n"
+        pure (decl ++ tableGetter e.toEmitter prototype (shape.symbol name) shape.count)
+      | none =>
+        let addresses := if e.debugInfo.isSome then e.literalBytes else fun n => locations[n]?
+        let worker := {e with literalBytes := addresses}
+        worker.emit read prototype sites (direct name)
     let body := if e.proc.decl.nativeLeaf.isSome then e.toEmitter.sourceHelper body else body
     if strict then
       if let some (.ambient op) := e.proc.decl.nativeLeaf then
