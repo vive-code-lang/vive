@@ -225,7 +225,10 @@ def localDecl (b : BoundFrame) :=
     b.executeSignature ++ ";", "#endif"]
 
 def stackValue (b : BoundFrame) (name : String) (actuals : List String) :=
-  "  const struct " ++ b.tag ++ " " ++ name ++ " = {" ++ String.intercalate ", " actuals ++ "};"
+  let init := b.addresses.zipWith (fun param arg => match param with
+    | .pointer ty _ => "(" ++ ty ++ ")" ++ arg
+    | _ => arg) actuals
+  "  const struct " ++ b.tag ++ " " ++ name ++ " = {" ++ String.intercalate ", " init ++ "};"
 
 /-- Use the same typed descriptors and fresh-loan keys as a persistent bind.
     The frame and all its addresses live through this one synchronous call. -/

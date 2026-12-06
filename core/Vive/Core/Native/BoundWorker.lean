@@ -21,9 +21,9 @@ private def frame (e : Emitter) (worker : LinkedWorker) (saved : Positions) :
     let name := s!"f{i}"
     names := names.insert name
     if rawValue (retained.contains i) s then continue
-    let some ty := e.layout.sharedType? s.ty | continue
-    params := params.set! i (.single (ty ++ " *") name)
-    typed := typed.insert i
+    let ty := e.layout.sharedType? s.ty
+    params := params.set! i (.pointer (ty.getD "void" ++ " *") name)
+    if ty.isSome then typed := typed.insert i
   let abi := HostABI.BoundFrame.ofParams ("args_" ++ worker.symbol) params.toList (fun _ => "")
     (bind := fun p => names.contains p.field)
   return (abi,typed)
@@ -90,7 +90,7 @@ private def consumers (plan : Selection) (direct : String → Bool) (layouts : F
     let mut entry := prepared.getD site.caller caller.bound
     if seen.isNone then
       names := names.insert key id
-      let values := fields.map fun s => (if s.value then "" else "(void *)") ++ s.expression caller
+      let values := fields.map (·.expression caller)
       entry := {entry with locals := abi.stackValue id values :: entry.locals}
     prepared := prepared.insert site.caller {entry with atCall := entry.atCall.insert site.pc ("&" ++ id)}
     for (name,next?) in site.route.via do
