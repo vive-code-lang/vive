@@ -77,50 +77,56 @@ private theorem primitiveGroup_eq (slots : List Nat) (op : Op) :
   | none => simp only [primitiveGroup,primitiveKeeps,found]
   | some changed => simpa only [primitiveGroup,primitiveKeeps,found] using disjoint_eq changed slots
 
-private def permitsGroup (formals : List Formal) (slots : List Nat) : Instr → Bool
+private def permitsGroup (formals : Std.HashSet Formal) (slots : List Nat) : Instr → Bool
   | .step (.call name _ args windows) .. => args.zipIdx.all fun (a,j) =>
     !slots.contains a || (formals.contains (name,j) && !windows.any (·.position == j))
   | .step op .. => primitiveGroup slots op
   | _ => true
 
 private theorem permitsGroup_eq (formals : List Formal) (slots : List Nat) (instr : Instr) :
-    permitsGroup formals slots instr = slots.all (fun i => permits formals i instr) := by
+    permitsGroup (.ofList formals) slots instr = slots.all (fun i => permits formals i instr) := by
   cases instr with
   | step op yes no =>
     cases op <;> simp only [permitsGroup,permits]
     case call name _ args windows =>
+      simp only [Std.HashSet.contains_ofList]
       exact calls_eq slots args.zipIdx (fun j => formals.contains (name,j) && !windows.any (·.position == j))
     all_goals exact primitiveGroup_eq slots _
   | jump _ | ret _ | fault => simp [permitsGroup,permits]
 
 /-- Resolve the procedure once and check its kept positions together. -/
-private def validatesGroup (p : Checked) (formals : List Formal) (group : String × List Nat) : Bool :=
-  match group.2 with
-  | [] => true
-  | [i] => validates p formals (group.1,i)
-  | positions => (p.findProc? group.1).any fun proc =>
-    positions.all (eligible proc) && proc.code.all (permitsGroup formals positions)
+private def validatesGroup (workers : Std.HashMap String CheckedProc) (formals : Std.HashSet Formal)
+    (group : String × List Nat) : Bool :=
+  group.2.isEmpty || (workers[group.1]?).any fun proc =>
+    group.2.all (eligible proc) && proc.code.all (permitsGroup formals group.2)
 
 private theorem validatesGroup_eq (p : Checked) (formals : List Formal) (name : String) (positions : List Nat) :
-    validatesGroup p formals (name,positions) = positions.all (fun i => validates p formals (name,i)) := by
+    validatesGroup p.proceduresByName (.ofList formals) (name,positions) =
+      positions.all (fun i => validates p formals (name,i)) := by
   cases positions with
   | nil => rfl
   | cons first more =>
-    cases more with
-    | nil => simp [validatesGroup]
-    | cons second rest =>
-      cases found : p.findProc? name with
-      | none => simp only [validatesGroup,validates,found,Option.any_none,List.all_cons,Bool.false_and]
-      | some proc =>
-        apply Bool.eq_iff_iff.mpr
-        simp only [validatesGroup,validates,found,Option.any_some,Bool.and_eq_true,List.all_eq_true,Array.all_eq_true,permitsGroup_eq]
-        exact ⟨fun ⟨allowed,kept⟩ i hi => ⟨allowed i hi,fun pc hpc => kept pc hpc i hi⟩,
-          fun each => ⟨fun i hi => (each i hi).1,fun pc hpc i hi => (each i hi).2 pc hpc⟩⟩
+    simp only [validatesGroup,List.isEmpty_cons,Bool.false_or,Checked.proceduresByName_eq]
+    cases found : p.findProc? name with
+    | none => simp only [validates,found,Option.any_none,List.all_cons,Bool.false_and]
+    | some proc =>
+      apply Bool.eq_iff_iff.mpr
+      simp only [validates,found,Option.any_some,Bool.and_eq_true,List.all_eq_true,Array.all_eq_true,permitsGroup_eq]
+      exact ⟨fun ⟨allowed,kept⟩ i hi => ⟨allowed i hi,fun pc hpc => kept pc hpc i hi⟩,
+        fun each => ⟨fun i hi => (each i hi).1,fun pc hpc i hi => (each i hi).2 pc hpc⟩⟩
+
+/-- Share the procedure and position indexes across the entire certificate. -/
+private def validatesPlan (p : Checked) (plan : FormalPlan.Plan) :=
+  plan.isEmpty || plan.all (validatesGroup p.proceduresByName (.ofList (planFormals plan)))
 
 private theorem groups_eq (p : Checked) (plan : FormalPlan.Plan) :
-    plan.all (validatesGroup p (planFormals plan)) = (planFormals plan).all (validates p (planFormals plan)) := by
+    validatesPlan p plan = (planFormals plan).all (validates p (planFormals plan)) := by
+  by_cases empty : plan = []
+  · subst plan; rfl
+  simp only [validatesPlan,List.isEmpty_eq_false_iff.mpr empty,Bool.false_or]
   let formals := planFormals plan
-  change plan.all (validatesGroup p formals) = (plan.flatMap fun (name,slots) => slots.map (name,·)).all (validates p formals)
+  change plan.all (validatesGroup p.proceduresByName (.ofList formals)) =
+    (plan.flatMap fun (name,slots) => slots.map (name,·)).all (validates p formals)
   simp only [List.all_flatMap,List.all_map]
   apply congrArg (List.all plan)
   funext group
@@ -130,8 +136,7 @@ private theorem groups_eq (p : Checked) (plan : FormalPlan.Plan) :
 /-- Check the closed set with the same per-instruction rule used for named inputs. -/
 def buildPlan (p : Checked) : FormalPlan.Plan :=
   let plan := FormalPlan.solve (p.procs.map fun proc => (proc.decl.name,wordRules proc))
-  let formals := planFormals plan
-  if plan.all (validatesGroup p formals) then plan else []
+  if validatesPlan p plan then plan else []
 
 theorem checkedPlan (p : Checked) :
     let plan := FormalPlan.solve (p.procs.map fun proc => (proc.decl.name,wordRules proc))
@@ -140,15 +145,10 @@ theorem checkedPlan (p : Checked) :
 
 theorem buildPlan_closed (p : Checked) :
     (planFormals (buildPlan p)).all (validates p (planFormals (buildPlan p))) = true := by
-  let plan := FormalPlan.solve (p.procs.map fun proc => (proc.decl.name,wordRules proc))
-  let formals := planFormals plan
-  by_cases kept : plan.all (validatesGroup p formals) = true
-  · have same : buildPlan p = plan := if_pos kept
-    rw [same]
-    exact (groups_eq p plan).symm.trans kept
-  · have empty : buildPlan p = [] := if_neg kept
-    rw [empty]
-    rfl
+  rw [checkedPlan]
+  split
+  · assumption
+  · rfl
 
 /-- A selected trusted leaf receives a word which stays live on both returns.
     Only vacant formals can receive a provider writeback. -/
