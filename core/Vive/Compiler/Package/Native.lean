@@ -302,16 +302,14 @@ def stateProducts (entries : List Recipe) (headers : ProviderHeaders) (options :
   let layout ← Native.Layout.make graph types
   let layout := {layout with separate := true}
   let decls ← layout.emit graph (providerIncludes := includes headers layout [])
-  let mut seen : UnitDeclarations := {}
-  let mut products := #[]
-  for (entry,i) in entries.zipIdx do
+  -- Release each decoded entry once its declaration scope and product are known.
+  let (products,_) ← entries.zipIdx.foldlM (init := (#[], ({} : UnitDeclarations))) fun (products,seen) (entry,i) => do
     let (g,l) ← entry.prepare
     -- Different entries can import the same worker into one translation unit.
     let m := l.toModule
     let names := l.graph.procs.toArray.map fun q => m.symbol q.decl.name ++ "_" ++ toString i
     let product ← renderUnit entry g {l with layout, localSymbols := names} (if i == 0 then decls else "") headers options seen
-    products := products.push product
-    seen := seen.add entry l
+    return (products.push product, seen.add entry l)
   return products.toList
 
 /-- Keep all declarations together even when the driver publishes each
