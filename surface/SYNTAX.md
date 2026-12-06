@@ -259,6 +259,10 @@ refuses the put and leaves `text` with the caller. Here the failure
 handler drops it. Use `option_ref(&jobs[i].body)?` for a short read
 while the store stays put.
 
+Use `for i in ..limit` to visit indices from zero up to the exclusive
+upper bound. The loop evaluates `limit` once. With an empty interval,
+execution continues after the loop.
+
 To visit a named collection, choose what the loop body needs.
 
 | Loop header | What the body receives |

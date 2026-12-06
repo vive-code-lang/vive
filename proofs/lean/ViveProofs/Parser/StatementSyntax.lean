@@ -43,12 +43,18 @@ private theorem while_ (c : Children g p) (forms : Supplies g statementShapes) (
 
 private theorem counted (c : Children g p) (forms : Supplies g statementShapes) (plain : PlainNames s)
     (kw : (token s).text = "for") (h : Count p s x t) : Span s t ∧ Syntax g (ref "statement") s t := by
-  obtain ⟨id,in_,zero,dots,_,_,bound,_,body,_⟩ := h
-  have before : Span s (advance (advance (advance (advance (advance s))))) :=
-    (((Span.advance.trans .advance).trans .advance).trans .advance).trans .advance
+  obtain ⟨id,in_,dots,_,_,bound,_,body,_⟩ := h
+  let first := advance (advance (advance s))
+  have zero : Syntax g (.optional (literal "0")) first (afterZero first) := by
+    unfold afterZero
+    split
+    · exact (Syntax.literal (by assumption)).present
+    · exact .absent
+  have before : Span s (advance (afterZero first)) :=
+    (((Span.advance.trans .advance).trans .advance).trans (afterZero_span _)).trans .advance
   obtain ⟨a,num⟩ := c.expr (plain.span before) bound
   obtain ⟨b,cmd⟩ := c.body (plain.span (before.trans a)) body
-  have range := (Syntax.literal zero).seq ((Syntax.literal dots).seq (num.seq cmd))
+  have range := zero.seq ((Syntax.literal dots).seq (num.seq cmd))
   have form := (Syntax.literal kw).seq ((Syntax.ident (plain.advance _ id)).seq ((Syntax.literal in_).seq range))
   exact ⟨(before.trans a).trans b,ordinary forms (k := "count-iteration") (by simp [kinds])
     (form.grant (forms _ count (by simp [statementShapes])))⟩

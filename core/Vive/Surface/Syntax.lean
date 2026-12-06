@@ -467,7 +467,11 @@ mutual
     | "while" =>
       discard take; let e ← expression; return .loop e (← block)
     | "for" =>
-      discard take; let n ← identifier; expect "in"; expect "0"; expect ".."
+      discard take
+      let n ← identifier
+      expect "in"
+      discard <| accept "0"
+      expect ".."
       let bound ← expression; return .count n bound (← block)
     | "break" | "continue" => discard take; expect ";"; return .transfer t
     | "view" =>

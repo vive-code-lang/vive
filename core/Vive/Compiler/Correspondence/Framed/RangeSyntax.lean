@@ -14,7 +14,8 @@ inductive Sequence where
   | table (name : String) (index : Expr)
 
 def Sequence.parse : Parse Sequence := do
-  let source ← Surface.expression
+  let first ← Surface.peek
+  let source ← if first.text == ".." then pure (.literal first.toSite 0) else Surface.expression
   if ← Surface.accept ".." then return .range source (← Surface.expression)
   if let .index (.field (.name t) f) _ row := source then
     if f.text == "rows" then return .table t.text row

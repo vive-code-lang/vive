@@ -5,7 +5,7 @@ domain Total = 0..6;
 
 pub sum_before(n: Count) -> Total {
     total := 0;
-    for i in 0..n {
+    for i in ..n {
         total = total + Total(i);
     }
     return total;

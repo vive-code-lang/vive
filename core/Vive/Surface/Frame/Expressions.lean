@@ -2074,6 +2074,10 @@ private structure Traversal where
   limit : Expr
   bindItem : String → Compile Unit
 
+private def rangeStart (site : Site) : Compile Expr := do
+  if (← peek).text == ".." then return .literal site 0
+  syntaxP Surface.expression
+
 /-- An explicit range selects absolute indices. Bind only the item
     reached by the count loop, so an early exit need not admit the tail. -/
 private def traversal? (first : Token) (second : Option Token) (input : Expr) :
@@ -2095,7 +2099,7 @@ private def traversal? (first : Token) (second : Option Token) (input : Expr) :
   let s := source.site
   let zero := Expr.literal s 0
   let (start,limit) ← if bounded then do
-    let start ← if (← peek).text == ".." then pure zero else syntaxP Surface.expression
+    let start ← rangeStart s
     expect ".."
     pure (start,← syntaxP Surface.expression)
   else
@@ -2177,7 +2181,7 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
     let index ← name
     let item ← if (← accept ",") then some <$> name else pure none
     expect "in"
-    let source ← syntaxP Surface.expression
+    let source ← rangeStart (← peek).toSite
     let walk ← if item.isNone && (← peek).text == ".." then pure none
       else traversal? index item source
     let hidden := item.isNone && walk.isSome

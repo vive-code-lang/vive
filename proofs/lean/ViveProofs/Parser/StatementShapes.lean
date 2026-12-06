@@ -39,7 +39,7 @@ def matched := literal "match" ⋅ value ⋅ ValueShapes.arms "arm"
 def otherwise := optional (literal "else" ⋅ alt block (ref "conditional"))
 def conditional := literal "if" ⋅ value ⋅ block ⋅ otherwise
 def loop := literal "while" ⋅ value ⋅ block
-def count := literal "for" ⋅ ident ⋅ literal "in" ⋅ literal "0" ⋅ literal ".." ⋅ value ⋅ block
+def count := literal "for" ⋅ ident ⋅ literal "in" ⋅ optional (literal "0") ⋅ literal ".." ⋅ value ⋅ block
 def scope := literal "scope" ⋅ ident ⋅ block
 def kinds := ["assignment","binding","outcome-binding","record-binding","host-capture","failure-binding",
   "return","match","conditional","loop","count-iteration","scope"]

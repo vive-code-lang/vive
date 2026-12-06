@@ -21,12 +21,19 @@ def Conditional (p : Parts) (s : Cursor) (cmd : Stmt) (t : Cursor) :=
 def While (p : Parts) (s : Cursor) (cmd : Stmt) (t : Cursor) :=
   ∃ cond u, p.value (advance s) cond u ∧ ∃ body, p.body u body t ∧ cmd = .loop cond body
 
+def afterZero (s : Cursor) := if (token s).text = "0" then advance s else s
+
+theorem afterZero_span (s : Cursor) : Span s (afterZero s) := by
+  unfold afterZero
+  split
+  · exact .advance
+  · exact .refl
+
 def Count (p : Parts) (s : Cursor) (cmd : Stmt) (t : Cursor) :=
   let name := advance s
   let in_ := advance name
-  let zero := advance in_
-  let dots := advance zero
-  Named name (token name).text ∧ (token in_).text = "in" ∧ (token zero).text = "0" ∧
+  let dots := afterZero (advance in_)
+  Named name (token name).text ∧ (token in_).text = "in" ∧
     (token dots).text = ".." ∧ ∃ e u, p.value (advance dots) e u ∧
       ∃ b, p.body u b t ∧ cmd = .count (token name) e b
 
@@ -87,10 +94,10 @@ theorem Change.command (f : Change p q (advance lo) hi) : Lifts (Command p) (Com
   · exact f.conditional h
   · obtain ⟨cond,u,val,body,block,eq⟩ := h
     exact ((f.value val).seq (f.body block) fun a b => ⟨cond,u,a,body,b,eq⟩).lead
-  · obtain ⟨name,kw,zero,dots,e,u,val,b,block,eq⟩ := h
-    have before : Span (advance s) (advance (advance (advance (advance (advance s))))) :=
-      ((Span.advance.trans .advance).trans .advance).trans .advance
-    exact (((f.value val).before before).seq (f.body block) fun a blk => ⟨name,kw,zero,dots,e,u,a,b,blk,eq⟩).lead
+  · obtain ⟨name,kw,dots,e,u,val,b,block,eq⟩ := h
+    have before : Span (advance s) (advance (afterZero (advance (advance (advance s))))) :=
+      ((Span.advance.trans .advance).trans (afterZero_span _)).trans .advance
+    exact (((f.value val).before before).seq (f.body block) fun a blk => ⟨name,kw,dots,e,u,a,b,blk,eq⟩).lead
   all_goals try solve
     | obtain ⟨semi,eq,rfl⟩ := h
       exact .known (Span.advance.trans .advance) ⟨semi,eq,rfl⟩
@@ -154,6 +161,8 @@ theorem command_iff : Reads (statementFrom (token s)) s x t ↔ Command current 
       · exact .inl ⟨end_,same,stop⟩
       · exact .inr ⟨kw,.inl ⟨yes,_,body,same⟩⟩
       · exact .inr ⟨kw,.inr ⟨no,_,body,same⟩⟩
+  case h_4 =>
+    by_cases zero : (token (advance (advance (advance s)))).text = "0" <;> simp [afterZero,zero]
   case h_9 =>
     intro _ _ _
     apply exists_congr

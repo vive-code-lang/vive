@@ -65,8 +65,8 @@ private theorem while_ (r : Reader p) : Emits Action (While p) := by
   exact ⟨v,.loop term valid⟩
 
 private theorem counted (r : Reader p) : Emits Action (Count p) := by
-  rintro _ _ _ ⟨name,_,_,_,_,_,val,_,body,rfl⟩ _ ctx
-  obtain ⟨u,e⟩ := r.term val ctx.step.step.step.step.step
+  rintro _ _ _ ⟨name,_,_,_,_,val,_,body,rfl⟩ _ ctx
+  obtain ⟨u,e⟩ := r.term val (ctx.step.step.step.next (afterZero_span _)).step
   obtain ⟨v,b⟩ := r.body body u
   exact ⟨v,.count (ctx.step.named name) e b⟩
 

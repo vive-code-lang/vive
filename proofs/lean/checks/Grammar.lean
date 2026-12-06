@@ -79,6 +79,9 @@ fn cost() -> total:word
   discard <| IO.ofExcept (Vive.Source.parse continued)
   discard <| IO.ofExcept (Grammar.recognize grammar "logical-program" "continued" continued .logical)
 
+  for header in ["for i in ..limit", "for i in start..limit", "for i, v in rows over ..limit"] do
+    discard <| IO.ofExcept (Grammar.recognize grammar "logical-control" "range" (header ++ "\n  next = i") .logical)
+
   let terms ← IO.ofExcept (Grammar.read "program = term | \"pair\", term, term; term = \">\" | IDENT, [ \"<\", term, \">\" ];")
   discard <| IO.ofExcept (Grammar.recognize terms "program" "nested" "A<B<C>>" .mixed)
   if (Grammar.recognize terms "program" "operators" "pair >>" .mixed).isOk then

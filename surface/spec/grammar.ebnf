@@ -163,7 +163,7 @@ match-value = "match", expression, "{", match-value-arm, { match-value-arm }, "}
 match-value-arm = IDENT, [ "(", pattern-binding, { ",", pattern-binding }, ")" ], "=>", expression, ";" ;
 conditional = "if", expression, block, [ "else", ( block | conditional ) ] ;
 loop = "while", expression, block ;
-count-iteration = "for", IDENT, "in", "0", "..", expression, block ;
+count-iteration = "for", IDENT, "in", [ "0" ], "..", expression, block ;
 iteration = [ "parallel" ], "for", [ mode ], IDENT, [ ",", IDENT ], "in", expression, block ;
 match = "match", expression, "{", arm, { arm }, "}" ;
 arm = pattern, "=>", ( block | return ) ;
@@ -297,8 +297,9 @@ logical-control = ( fragment-call | lexical-head | logical-using | "on", "fail" 
                     | "static", "if", [ "!" ], ( "true" | "false" | CORE-NAME ) ),
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | "match", logical-value, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
-logical-iteration = "for", CORE-NAME, [ ",", CORE-NAME ], "in", logical-value,
-                    [ "over", [ logical-value ], "..", logical-value ] ;
+logical-iteration = "for", CORE-NAME, "in", logical-interval
+                  | "for", CORE-NAME, [ ",", CORE-NAME ], "in", logical-value, [ "over", logical-interval ] ;
+logical-interval = [ logical-value ], "..", logical-value ;
 logical-places = "place", place-alias, { ",", place-alias } ;
 place-alias = alias-part, "=", alias-path | "..", alias-path | alias-path, ".", alias-part ;
 alias-path = alias-part, { ".", alias-part } ;

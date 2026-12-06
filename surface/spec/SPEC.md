@@ -409,7 +409,7 @@ A statement such as `split(x, high, low)?` also selects its physical frame when 
 
 In a logical procedure, the offset and count in a frame call such as `invoke put(packet[16,keys],packet[at,values -% prefix],revision)?` are word expressions. The caller evaluates the coordinates once in source order under its own arithmetic mode. If a later coordinate edits an earlier input, the earlier value is preserved. A checked expression failure uses the caller's current failure continuation. Core checks the resulting windows before entering the callee. A bounds failure takes the call's refusal edge without transferring its arguments. The same rules apply when a visible callee lets the statement omit `invoke`. [Arithmetic and evaluation order](../../core/tests/integration/source_forms/logical_calls.py)
 
-A logical count loop evaluates its bounds once from left to right. In `for j in n..tick(edit n)? +% 1`, suppose `n` is 5 and `tick` increments the slot and returns its old value. The loop captures 5, evaluates the upper bound as 6, and visits index 5 once. The slot `n` holds 6 inside the loop. [Source and native result](../../core/tests/integration/source_forms/logical_calls.py)
+Write `for i in ..limit` to count from zero up to the exclusive upper bound `limit`. It expands to `for i in 0..limit`, so `for i in ..0` skips the body. A logical count loop evaluates its bounds once from left to right. In `for j in n..tick(edit n)? +% 1`, suppose `n` is 5 and `tick` increments the slot and returns its old value. The loop captures 5, evaluates the upper bound as 6, and visits index 5 once. The slot `n` holds 6 inside the loop. [Source and native result](../../core/tests/integration/source_forms/logical_calls.py)
 
 In a logical procedure, `for i, item in rows` captures the length of a named collection or field and visits each index from zero in order. With a typed collection, `for item in rows` leaves the index private. Both forms bind `item := rows[i]` at the start of the iteration. Changing the copy leaves the collection untouched. A later read sees earlier writes to the collection, and a refused read preserves them.
 
@@ -2043,12 +2043,13 @@ failure cleanup rules. [Outcome contracts](#vc-003)
 <a id="s-iter-004"></a>
 <a id="s-iter-005"></a>
 **S-ITER-001 through S-ITER-005 - Serial count iteration.**
-`for i in 0..endpoint { body }` evaluates the endpoint once before
-introducing the index. The captured endpoint and index share one exact
-numeric domain whose lower bound is zero and whose upper bound fits
-an unsigned word. The singleton domain `0..0` is valid. The index
-binding is immutable and local to the body. Assigning to the variable
-that supplied the endpoint leaves the captured count intact.
+`for i in ..endpoint { body }` and `for i in 0..endpoint { body }` both
+evaluate the endpoint once before introducing the index. The captured
+endpoint and index share one exact numeric domain. Its lower bound is
+zero and its upper bound fits an unsigned word. The singleton domain
+`0..0` is valid. The index binding is immutable and local to the body.
+Assigning to the variable that supplied the endpoint leaves the captured
+count intact.
 
 ```vive
 module spec.counts;
@@ -2058,7 +2059,7 @@ domain Total = 0..6;
 
 pub sum_before(n: Count) -> Total {
     total := 0;
-    for i in 0..n {
+    for i in ..n {
         total = total + Total(i);
     }
     return total;

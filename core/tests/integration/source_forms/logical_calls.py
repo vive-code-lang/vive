@@ -308,6 +308,41 @@ fn caller(edit lane:mutbytes, val n) -> x y end
     assert list(data) == [5, 1, 2, 2, 4], list(data)
 
 
+def check_framed(work):
+    result = subprocess.check_output([CORE / ".lake/build/bin/vive", "coverage", work / "caller.vive", "caller"])
+    proof = json.loads(result)["exports"][0]["proofs"]["sourceFramed"]
+    assert proof["status"] == "proved", proof["firstUnsupported"]
+
+
+def check_prefix_count(work):
+    source = """places: word
+arithmetic wrapping
+record Bound value:word derive copy forget
+
+private fn grow(edit n) -> prior
+  prior = n
+  n += 1
+
+fn caller(limit) -> count total left
+  n = limit
+  answer = 0
+  for i in ..grow(edit n)?
+    answer += i
+  row := Bound(n)
+  bound := &row
+  remaining = 71
+  for i in ..bound.value
+    remaining -= 1
+  for i in ..0
+    remaining = 0
+  return n, answer, remaining
+"""
+    fn = export(work, source, [WORD])
+    assert observe(fn, 0) == (1, 0, 70)
+    assert observe(fn, 4) == (5, 6, 66)
+    check_framed(work)
+
+
 def check_traversal(work):
     fn = export(work, """places: word
 arithmetic wrapping
@@ -447,9 +482,7 @@ fn caller(edit dst:mutbytes) -> a b c
     assert observe(fn, data, len(data)) == (1, 2, 3)
     assert list(data) == [2, 8, 9]
     assert not fn(None, 0, *(c.byref(WORD()) for _ in range(3)))
-    result = subprocess.check_output([CORE / ".lake/build/bin/vive", "coverage", work / "caller.vive", "caller"])
-    proof = json.loads(result)["exports"][0]["proofs"]["sourceFramed"]
-    assert proof["status"] == "proved", proof["firstUnsupported"]
+    check_framed(work)
 
 
 def check_code_masks(work):
@@ -483,6 +516,8 @@ def main():
         check_constructor_ranges(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_scalar_order(Path(directory))
+    with tempfile.TemporaryDirectory() as directory:
+        check_prefix_count(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_traversal(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
