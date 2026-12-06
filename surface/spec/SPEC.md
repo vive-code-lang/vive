@@ -998,6 +998,12 @@ names and cells. Commas separate rows. This binds the same rows as
 A grouped header also works with `static expand` and named tables.
 An indexed cell or a quoted string still occupies one position.
 
+A static range such as `static for i in ..4` binds one name to the
+decimal ordinals 0 through 3 in ascending order. The exclusive upper
+bound must be a nonnegative integer literal after enclosing parameters
+are substituted. A bound of zero produces no instances. The same range
+works in declaration loops and in a procedure's `static expand`.
+
 In a `static for` or `static expand` row, a bare `_` occupies one
 position without binding a name. It may repeat. Named columns must
 be distinct. These rules apply in declarations, derived code tables
@@ -1075,7 +1081,7 @@ The [pin example](../../core/tests/integration/allocators/pins.vive)
 installs a cleanup after each successful acquisition. If the second
 acquisition fails, the first pin is released.
 
-A row can supply a floating literal such as `1.25`. It can also supply a dotted symbol such as `arg.stamp` for a place operand. Substitution retains the literal spelling or the full symbol as one token. A code selected with `::` takes a member name or `*`. A single parameter uses `static for name in …`, and a tuple puts its comma-separated parameters in parentheses. [Family reader](../../core/Vive/Surface/Frame/Family.lean)
+A row can supply a floating literal such as `1.25` or a dotted place such as `arg.stamp`. Substitution retains the literal spelling or the full symbol as one token. A code selected with `::` takes a member name or `*`. [Family reader](../../core/Vive/Surface/Frame/Family.lean)
 
 Inside a literal family table, the brackets delimit the rows across physical lines. A comma separates successive rows and can precede a line break between tuple cells. In a procedure body the first or last cell can share its line with the adjacent bracket. At declaration level a multiline header ends the first line with `[` and begins the closing line with `]`. A trailing comma is allowed when the first row starts after the opening line and the closing bracket follows on its own line. Indentation after the table resumes from the header.
 
@@ -1339,9 +1345,9 @@ template-argument = family-constant | "[", [ family-row, { ",", family-row } ], 
 (* Within a literal table, breaks after "[" and before "]" contribute
    NEWLINE. Other breaks between items and their tokens are whitespace.
    A declaration continues when "[" ends its opening physical line. *)
-family-rows = "[", [ family-lines ], "]"
+family-rows = "..", INT | "[", [ family-lines ], "]"
             | "[", NEWLINE, [ family-lines, [ "," ], NEWLINE ], "]" ;
-family-body-rows = "[", [ NEWLINE ], [ family-lines, [ NEWLINE ] ], "]"
+family-body-rows = "..", INT | "[", [ NEWLINE ], [ family-lines, [ NEWLINE ] ], "]"
                  | "[", NEWLINE, family-lines, ",", NEWLINE, "]" ;
 family-lines = static-family-row, { ",", static-family-row } ;
 static-family-row = family-constant, { family-constant } | "(", family-constant, { ",", family-constant }, ")" ;
