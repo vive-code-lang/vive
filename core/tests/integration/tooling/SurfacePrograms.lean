@@ -678,7 +678,7 @@ fn caller val n -> out
   let plan ← IO.ofExcept (Framed.readProgram s q.decl.origin)
   let some interval := plan.members[0]? | throw (IO.userError "missing membership test")
   let .call op args := interval.token | throw (IO.userError "missing interval")
-  let changed := {interval with token := .call op (args.set! 2 (.literal op.toSite 33))}
+  let changed := {interval with token := .call op (args.set! 2 (.literal (op.toSite.token "33") 33))}
   if (changed.certify (Frame.Expansion.source b) q).isOk then
     throw (IO.userError "accepted a different upper bound")
   let some guard_ := plan.conditions[0]? | throw (IO.userError "missing condition")
@@ -687,7 +687,7 @@ fn caller val n -> out
   if (wrong.check (Frame.Expansion.source b)).isOk then
     throw (IO.userError "accepted the wrong branch for the editing operand")
   let .binary eq lhs rhs := right | throw (IO.userError "missing comparison")
-  let other := Framed.Condition.Site.mk (.binary t left (.binary eq (.literal lhs.site 0) rhs)) guard_.atoms guard_.yes guard_.no
+  let other := Framed.Condition.Site.mk (.binary t left (.binary eq (.literal (lhs.site.token "0") 0) rhs)) guard_.atoms guard_.yes guard_.no
   if (other.check (Frame.Expansion.source b)).isOk then
     throw (IO.userError "accepted a different lexical value before the edit")
   let some site := plan.calls.find? (·.target.text == "plus") | throw (IO.userError "missing plus")
