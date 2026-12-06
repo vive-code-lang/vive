@@ -3184,9 +3184,10 @@ The comparison ends only the loans it opened. A fresh destination of
 `slice.open` infers the element type from its parent.
 [Core slice equality](../../core/spec/SPEC.md#vc-007)
 
-For two typed windows, `==` and `!=` require the same concrete unrestricted
+For two typed windows, `==` and `!=` require the same unrestricted
 integer element type. Each operand may be `view<T>` or `mutview<T>`. The
-comparison opens shared byte projections of the complete windows and ends
+comparison infers `integer(T)` and `bytePlain(T)` for a type parameter.
+It opens shared byte projections of the complete windows and ends
 both projections after evaluating `bytes.equal`. Equal lengths and matching
 values at all indices yield equality, including for two empty windows.
 [Typed windows](../../core/tests/integration/object_views/README.md)

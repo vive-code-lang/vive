@@ -24,17 +24,20 @@ specializing a generic view changes its `stride` literal, the
 [source reader](../../../Vive/Compiler/Correspondence/Selection.lean)
 checks the original query, the destination and both element layouts.
 
-For two windows of the same concrete unrestricted integer type, use `==` or
+For two windows of the same unrestricted integer type, use `==` or
 `!=` to compare their lengths and contents. In [same_samples](access.vive),
 both windows borrow `i16` samples from the same caller-owned bytes. They may
-overlap. Comparing two empty windows returns true.
+overlap. Comparing two empty windows returns true. The generic helper
+requires both `integer(T)` and `bytePlain(T)` at every call.
 
 ```vive
+private fn same_window<T>(a b:view<T>) -> same:word = a == b
+
 fn same_samples(data:mutbytes, count first size:word) -> same:word
   rows := byte_view<i16>(data)?
   left := rows[..count]
   right := rows[first, size]
-  return left == right
+  return same_window(left, right)?
 ```
 
 With a `view<T>` or `mutview<T>` parent, `view.open` takes both `first`

@@ -18,6 +18,7 @@ def Meaning (rs : List Record) (s : OperandScope) (ws : List String) (op : Op) :
   | ["slice.find_byte",a,b,x] => Find s false a b x op
   | ["slice.rfind_byte",a,b,x] => Find s true a b x op
   | ["view.open",a,b,i,n] => Opening rs s a b i n op
+  | ["view.int_bytes",a,b,i,n] => Opening rs s a b i n op true
   | "view.project"::a::b::i::field => Project rs s a b i field op
   | ["view.len",a,b] => Length s a b op
   | ["view.read",a,b,i] => Read rs s a b i op

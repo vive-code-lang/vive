@@ -822,9 +822,17 @@ Integer arrays and slices compare by length and contents. Comparing
 two inline array fields borrows their storage and skips record padding.
 See the [signed samples and byte flags](../core/tests/integration/packages/record-client.vive).
 
-Two `view<T>` or `mutview<T>` windows of the same concrete unrestricted
-integer type also support `==` and `!=`. Each comparison borrows the full
-extent of both windows. [Compare overlapping samples](../core/tests/integration/object_views/README.md)
+You can compare integer windows with `==` or `!=`. For example,
+use one function for different element widths.
+
+```vive
+fn same<T>(left right:view<T>) -> matches:word = left == right
+```
+
+The comparison borrows both windows and allows them to overlap.
+Vive infers `integer(T)` and `bytePlain(T)`. Each caller must supply
+the same unrestricted integer type on both sides. Either operand
+can also be a `mutview<T>`. [Compare overlapping samples](../core/tests/integration/object_views/README.md)
 
 For a variant field in an indexed row, the same library can generate
 a getter for a single-payload alternative. See [borrowing from an

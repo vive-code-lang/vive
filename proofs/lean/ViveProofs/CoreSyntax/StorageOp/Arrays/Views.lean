@@ -20,8 +20,9 @@ inductive Window (rs : List Record) : Ty → Ty → ObjectShape.Opening → Prop
       (plain : TypeGrowth.isGround t → shape.bytePlain) :
       Window rs (.view p t) dst ⟨shape.layout,.toBytes⟩
 
-def Opening (rs : List Record) (s : OperandScope) (a b first n : String) (op : Op) :=
+def Opening (rs : List Record) (s : OperandScope) (a b first n : String) (op : Op) (integerBytes := false) :=
   ∃ i j t repr, Loan s a t i ∧ SystemOp.Place s b j ∧
+    (integerBytes → (s.slot j).ty.isIntegerView ∧ t.isByteView) ∧
     (t.isExclusiveView → (s.slot j).ty.isExclusiveView) ∧ Window rs (s.slot j).ty t repr ∧
     Args.two (fun x y => (Operation.object (.view i j x y repr) : Op))
       (SystemOp.Word s first) (SystemOp.Word s n) op

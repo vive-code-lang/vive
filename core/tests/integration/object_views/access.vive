@@ -9,11 +9,13 @@ type Writable<T> = mutview<T>
 fn project<T>(data:mutbytes, first count:word) -> rows:Writable<T>@data
   view.open rows data first count ?
 
+private fn same_window<T>(a b:view<T>) -> same:word = a == b
+
 fn same_samples(data:mutbytes, count first size:word) -> same:word
   rows := byte_view<i16>(data)?
   left := rows[..count]
   right := rows[first, size]
-  return left == right
+  return same_window(left, right)?
 
 fn replace(data:mutbytes, offset:word, count:word, x:i16) -> result:i16
   let old:Sample, next:Sample, reading:range<-1000,1000>, samples:array<i16,2>

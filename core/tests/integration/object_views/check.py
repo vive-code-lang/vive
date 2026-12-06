@@ -390,6 +390,11 @@ end
                                f'fn different(a:view<{left}>, b:view<{right}>) -> result:word = a != b\n')
             check = subprocess.run([VIVE, 'check', invalid], text=True, capture_output=True)
             assert check.returncode and 'same unrestricted integer type' in check.stderr, check.stderr
+        for elem, reason in [('f64', 'not an integer'), ('range<-1,1>', 'unrestricted fields')]:
+            invalid.write_text('fn different<T>(a b:view<T>) -> result:word = a != b\n'
+                               f'fn test(a b:view<{elem}>) -> result:word = different(a,b)?\n')
+            check = subprocess.run([VIVE, 'check', invalid], text=True, capture_output=True)
+            assert check.returncode and reason in check.stderr, check.stderr
     print('Typed views preserve padding, reject invalid objects and enforce exclusive access.')
 
 

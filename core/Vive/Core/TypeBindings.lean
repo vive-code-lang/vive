@@ -12,6 +12,12 @@ def Ty.isIntegerSlice : Ty → Bool
   | .slice t => t.intDomain?.isSome || (t matches .var _)
   | _ => false
 
+/-- Native integer equality also requires an unrestricted representation.
+    An open parameter carries both requirements to specialization. -/
+def Ty.isIntegerView : Ty → Bool
+  | .view _ t => t.intDomain?.any (·.unrestricted) || (t matches .var _)
+  | _ => false
+
 namespace TypeBindings
 
 abbrev Env := List (String × Ty)

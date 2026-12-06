@@ -102,11 +102,28 @@ def Site.uses (q : CheckedProc) (p : Checked) (s : Site) : List Use :=
     return uses.map fun k => ⟨.property k elem, q.decl.body[s.pc]!.location, .direct "buffer element copy", none⟩)
   let guarded := s.conditional.toList.flatMap fun (app, passed) =>
     (s.held q passed).map (s.guarded q app)
-  (s.operation? q p).toList ++ s.sharedBanks q p ++ bulk.getD [] ++ guarded ++ (s.disposals q).map (s.dispose q)
+  let direct := match s.operation? q p with
+    | some use@⟨.bytePlain elem, loc, _, _⟩ =>
+      if q.decl.body[s.pc]!.words.head? == some "view.int_bytes" then
+        [⟨.property .integer elem, loc, .direct "view.int_bytes", none⟩, use]
+      else [use]
+    | other => other.toList
+  direct ++ s.sharedBanks q p ++ bulk.getD [] ++ guarded ++ (s.disposals q).map (s.dispose q)
 
 theorem Site.equalUse {pc : Nat} (src : q.decl.slots[i]!.ty = .slice t) :
     ⟨.property .integer t,q.decl.body[pc]!.location,.direct "slice.equal",none⟩ ∈
     (Site.mk pc (.step (.equalViews dst i j) yes no) none none none).uses q p := by
   simp [Site.uses,Site.operation?,src,-List.getElem!_eq_getElem?_getD]
+
+/-- A reachable integer projection contributes both duties to the caller. -/
+theorem Site.integerProjection {q : CheckedProc} {pc i : Nat} (src : q.decl.slots[i]!.ty = .view mutable_ t)
+    (open_ : TypeGrowth.isGround t = false)
+    (marked : q.decl.body[pc]!.words.head? = some "view.int_bytes") :
+    let ins : Instr := .step (.object (.view dst i start count ⟨layout,.toBytes⟩)) yes no
+    ∃ site, select procs faults ins pc = some site ∧
+      ⟨.property .integer t,q.decl.body[pc]!.location,.direct "view.int_bytes",none⟩ ∈ site.uses q p ∧
+      ⟨.bytePlain t,q.decl.body[pc]!.location,.direct "view.open",none⟩ ∈ site.uses q p := by
+  refine ⟨_,rfl,?_⟩
+  simp [Site.uses,Site.operation?,guard,src,open_,marked,-List.getElem!_eq_getElem?_getD]
 
 end Vive.Core.Requirements

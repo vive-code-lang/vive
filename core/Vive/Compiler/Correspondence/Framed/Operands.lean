@@ -312,11 +312,11 @@ def consumes (xs : List Surface.Frame.ScalarRead) : Read Unit := do
     if x.start < stop && (← scalarType? x.place).isSome then
       modify fun s => {s with program := {s.program with reads := s.program.reads.push {x with stop}}}
 
-def openWholeView (site : Site) (src ty : String) : Read String := do
+def openWholeView (site : Site) (src ty : String) (op := "view.open") : Read String := do
   let n ← temporary
   let dst ← temporary ty
   effect site "view.len" [n,src]
-  effect site "view.open" [dst,src,"0",n] .propagate
+  effect site op [dst,src,"0",n] .propagate
   return dst
 
 def integerInto (site : Surface.Site) (promotion : Option Core.IntDomain) (dst src : String) : Read Unit := do

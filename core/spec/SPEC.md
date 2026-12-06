@@ -1147,6 +1147,9 @@ A byte child requires every bit pattern of `T` to be valid and no padding
 anywhere in `T`. For generic `T`, the checker propagates
 [`bytePlain(T)`](../design/checked-declarations.md#resolve-generic-requirements-and-returned-loans)
 through calls and checks the whole substituted type.
+`view.int_bytes child parent start count ?` accepts only a typed parent
+and a byte child. It adds the `integer(T)` requirement of slice equality
+to `bytePlain(T)` and uses the same range and access rules as `view.open`.
 The range and the resulting byte count must fit. A
 buffer, inline array or scalar slice may supply the same typed element
 loan it would supply to a call. A mutable child requires an exclusive
@@ -1431,7 +1434,7 @@ storage-byte-op = ( "alloc" | "grow" | "owner.new" | "owner.grow" ), place, stor
                 | "bytes.write", place, storage-word, byte-layout, storage-word
                 | "bytes.write", place, FIELD-REF, storage-word
                 | "bytes.equal", place, place, place ;
-storage-array-op = ( "view.open" | "slice.open" ), place, place, storage-word, storage-word
+storage-array-op = ( "view.open" | "view.int_bytes" | "slice.open" ), place, place, storage-word, storage-word
                  | "view.project", place, place, storage-word, { NAME }
                  | ( "view.len" | "array.len" | "array.fill" | "slice.len" | "slice.view" ),
                    place, place

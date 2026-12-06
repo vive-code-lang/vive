@@ -163,6 +163,20 @@ def Check.resolveKeyOrWordOp (p : Program) (d : OperandScope) (words : List Stri
     return .compareKeys (← dst out) j k
   | _ => resolveWordOp p d words
 
+def Check.openView (records : List Record) (d : OperandScope) (a b offset count : String)
+    (integerBytes : Bool) : Result Op := do
+  let target := (d.slot (← d.index a)).ty
+  let src ← d.index b
+  let parent := (d.slot src).ty
+  if integerBytes && !(parent.isIntegerView && target.isByteView) then
+    throw "view.int_bytes expects an unrestricted integer view and a byte window"
+  unless target.isWindow do throw "expected a typed view or byte window destination"
+  unless parent.isWindow do throw "view.open requires a byte or typed view source"
+  if target.isExclusiveView && !parent.isExclusiveView then throw "view.open requires a mutable parent for a mutable child"
+  let dst ← d.loan a target
+  let opening ← ObjectShape.opening records parent target
+  return .object (.view dst src (← d.word offset) (← d.word count) opening)
+
 def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
   let i := d.index
   let w := d.word
@@ -307,16 +321,8 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
       (words.head? == some "slice.rfind_byte")
   | ["slice.read", a, b, index, layout] =>
     return .octetLoad (← dst a) (← d.typed b (.slice .octet)) (← w index) (← ByteLayout.parse layout)
-  | ["view.open", a, b, offset, count] =>
-    let target := (d.slot (← i a)).ty
-    let src ← i b
-    let parent := (d.slot src).ty
-    unless target.isWindow do throw "expected a typed view or byte window destination"
-    unless parent.isWindow do throw "view.open requires a byte or typed view source"
-    if target.isExclusiveView && !parent.isExclusiveView then throw "view.open requires a mutable parent for a mutable child"
-    let dst ← d.loan a target
-    let opening ← ObjectShape.opening p.records parent target
-    return .object (.view dst src (← w offset) (← w count) opening)
+  | ["view.open", a, b, offset, count] => openView p.records d a b offset count false
+  | ["view.int_bytes", a, b, offset, count] => openView p.records d a b offset count true
   | "view.project" :: a :: b :: index :: path =>
     let src ← i b
     let .view mutableParent outer := (d.slot src).ty | throw "expected a typed view source"

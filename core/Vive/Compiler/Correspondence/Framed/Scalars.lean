@@ -87,7 +87,7 @@ def minus (t : Token) (a : String) (dst : Option String) : Read String := do
   calculate t "0" a dst
 
 private def compareSequence (site : Site) (place : String) (ty : Core.Ty) : Read String := do
-  if ty matches .view .. then return ← openWholeView site place "bytes"
+  if ty matches .view .. then return ← openWholeView site place "bytes" "view.int_bytes"
   let .array n elem := ty | return place
   let view ← temporary (Core.Ty.slice elem).spelling
   effect site "slice.open" [view,place,"0",toString n] .propagate

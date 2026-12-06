@@ -195,15 +195,15 @@ private def ambientBinary (site : Site) (ty op x y output : String)
   emit site ["call",worker.stem,x,y,result,"?"]
   expressionResult site result dest
 
-private def openWholeView (site : Site) (src ty : String) : Compile String := do
+private def openWholeView (site : Site) (src ty : String) (op := "view.open") : Compile String := do
   let n ← freshWord
   let dst ← freshSlot ty
   emit site ["view.len",n,src]
-  emit site ["view.open",dst,src,"0",n,"?"]
+  emit site [op,dst,src,"0",n,"?"]
   return dst
 
 private def compareSequence (site : Site) (src : String) (ty : Core.Ty) : Compile String := do
-  if ty matches .view .. then return ← openWholeView site src "bytes"
+  if ty matches .view .. then return ← openWholeView site src "bytes" "view.int_bytes"
   let .array n elem := ty | return src
   let view ← freshSlot (Core.Ty.slice elem).spelling
   emit site ["slice.open",view,src,"0",toString n,"?"]

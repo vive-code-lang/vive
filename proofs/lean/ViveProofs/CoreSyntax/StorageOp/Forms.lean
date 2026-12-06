@@ -95,7 +95,7 @@ def byteOps : Section where
 
 def arrayOps : Section where
   label := "storage-array-op"
-  first := family "view.open" ["slice.open"] [.place,.place,.word,.word]
+  first := family "view.open" ["view.int_bytes","slice.open"] [.place,.place,.word,.word]
   more := [
     family "view.project" [] [.place,.place,.word] (some .name),
     family "view.len" ["array.len","array.fill","slice.len","slice.view"] [.place,.place],

@@ -66,23 +66,32 @@ private theorem permissions (parent target : Ty) (next : Result Op) :
   cases target.isWindow <;> cases parent.isWindow <;> cases target.isExclusiveView <;>
     cases parent.isExclusiveView <;> simp [bind,Except.bind,throw,pure,Except.pure]
 
-theorem open_iff : resolveOrdinaryOp p s ["view.open",a,b,start,n] = .ok op ↔ Opening p.records s a b start n op := by
+private theorem integers (parent target : Ty) (required : Bool) (next : Result Op) :
+    (do
+      if required && !(parent.isIntegerView && target.isByteView) then
+        throw "view.int_bytes expects an unrestricted integer view and a byte window"
+      next) = .ok op ↔ (required → parent.isIntegerView ∧ target.isByteView) ∧ next = .ok op := by
+  cases required <;> cases parent.isIntegerView <;> cases target.isByteView <;>
+    simp [bind,Except.bind,throw,pure,Except.pure]
+
+theorem open_iff : Check.openView rs s a b start n ints = .ok op ↔ Opening rs s a b start n op ints := by
   constructor
   · intro ok
     obtain ⟨_,_,more⟩ := bind_iff.mp ok
     obtain ⟨j,src,more⟩ := bind_iff.mp more
+    obtain ⟨integer,more⟩ := (integers _ _ _ _).mp more
     obtain ⟨parent,target,edit,more⟩ := (permissions _ _ _).mp more
     obtain ⟨i,loan,more⟩ := bind_iff.mp more
     obtain ⟨repr,shape,more⟩ := bind_iff.mp more
     obtain ⟨x,first,more⟩ := bind_iff.mp more
     obtain ⟨y,count,eq⟩ := bind_iff.mp more
-    exact ⟨i,j,_,repr,loan_iff.mp loan,src,edit,capture parent target shape,
+    exact ⟨i,j,_,repr,loan_iff.mp loan,src,integer,edit,capture parent target shape,
       x,y,word_iff.mp first,word_iff.mp count,Except.ok.inj eq⟩
-  · rintro ⟨i,j,t,repr,loan,src,edit,range,x,y,first,count,rfl⟩
+  · rintro ⟨i,j,t,repr,loan,src,integer,edit,range,x,y,first,count,rfl⟩
     obtain ⟨parent,target,shape⟩ := generate range
     refine bind_iff.mpr ⟨i,loan.1.1,?_⟩
     rw [loan.1.2]
-    refine bind_iff.mpr ⟨j,src,(permissions _ _ _).mpr ⟨parent,target,edit,?_⟩⟩
+    refine bind_iff.mpr ⟨j,src,(integers _ _ _ _).mpr ⟨integer,(permissions _ _ _).mpr ⟨parent,target,edit,?_⟩⟩⟩
     refine bind_iff.mpr ⟨i,loan_iff.mpr loan,bind_iff.mpr ⟨repr,shape,?_⟩⟩
     exact bind_iff.mpr ⟨x,word_iff.mpr first,bind_iff.mpr ⟨y,word_iff.mpr count,rfl⟩⟩
 

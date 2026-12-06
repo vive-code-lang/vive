@@ -217,7 +217,7 @@ def comparableSequence? (s : Callables) (ty : String) : Option Core.Ty := do
 def comparisonOp? (left right : Core.Ty) : Option String :=
   match left, right with
   | .view _ a, .view _ b =>
-    if a == b && a.intDomain?.any (·.unrestricted) then some "bytes.equal" else none
+    if a == b && left.isIntegerView then some "bytes.equal" else none
   | .view .., _ | _, .view .. => none
   | _, _ => some "slice.equal"
 
