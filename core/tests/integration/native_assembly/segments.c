@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #include "vive_first_word.h"
+#include "vive_last_stop.h"
 #include <assert.h>
 
 int main(void) {
@@ -18,4 +19,9 @@ int main(void) {
     entries[1].data = NULL;
     assert(!vive_first_word(entries, 4, 0, &out));
     assert(!vive_first_word(NULL, 0, 0, &out));
+
+    const vv_obj_Span spans[] = {{2,17}, {31,UINT64_MAX}};
+    assert(vive_last_stop(spans, 1, &out) && out == 17);
+    assert(vive_last_stop(spans, 2, &out) && out == UINT64_MAX);
+    assert(!vive_last_stop(NULL, 0, &out) && out == UINT64_MAX);
 }

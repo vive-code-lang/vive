@@ -8,6 +8,9 @@ namespace Vive.Core
 
 namespace Foreign
 
+private def nativeSliceElement (records : List Record) (elem : Ty) :=
+  elem == .bytes || (ObjectShape.ofType records elem).toOption.any (·.plain)
+
 /-- A foreign byte view borrows the caller's storage for the duration of the call. -/
 def checkedParam (d : Proc) (s : Slot) (records : List Record := []) : Result Param := do
   if s.ty.isByteView then
@@ -15,12 +18,17 @@ def checkedParam (d : Proc) (s : Slot) (records : List Record := []) : Result Pa
     unless s.live && d.liveOnExit true s && d.liveOnExit false s do
       throw "foreign byte inputs must remain live on both exits"
   else if d.foreignMode.borrowsBytes && s.ty != .word && !assemblyView s.ty && (d.nativeLeaf matches some (.assembly _)) then
-    throw "assembly leaves admit only words, byte views or slices of byte views"
+    throw "assembly leaves admit only words, byte views and read-only slices"
   let shape := param s (recordOutput? records d s)
   if shape matches .objectRef _ | .objectSlice _ then
     unless d.foreignMode.borrowsBytes do throw "foreign object loans require noescape"
     unless s.live && d.liveOnExit true s && d.liveOnExit false s do
       throw "foreign object loans must remain live on both exits"
+    if let .objectSlice elem := shape then
+      if d.nativeLeaf matches some (.assembly _) then
+        unless nativeSliceElement records elem do
+          throw "assembly slices require plain C objects or byte views"
+        return shape
     if sharedInterface records s.ty then return shape
   if editsInput d s then
     unless d.foreignMode.borrowsBytes do throw "foreign edit inputs require noescape"
@@ -30,9 +38,7 @@ def checkedParam (d : Proc) (s : Slot) (records : List Record := []) : Result Pa
       return methodParam (s.ty, .edit)
     discard <| ObjectShape.ofType records s.ty
     return .objectEdit s.ty
-  if let some ty := shape.objectType? then
-    unless (d.nativeLeaf matches some (.assembly _)) && assemblyView s.ty do
-      discard <| ObjectShape.ofType records ty
+  if let some ty := shape.objectType? then discard <| ObjectShape.ofType records ty
   return shape
 
 theorem writable_view_admission (d : Proc) (s : Slot) (ty : s.ty = .mutbytes) :
@@ -132,8 +138,7 @@ def regionLoan (records : List Record) (owner view : Slot) : Bool :=
   match owner.ty, owner.methodMode, view.ty with
   | .named .., .edit, .mutbytes => true
   | .named .., .edit, .view true elem => (ObjectShape.ofType records elem).toOption.any (·.plain)
-  | .ref _, .input, .slice elem =>
-    elem == .bytes || (ObjectShape.ofType records elem).toOption.any (·.plain)
+  | .ref _, .input, .slice elem => nativeSliceElement records elem
   | _, _, _ => false
 
 /-- The caller retains the owner. Only the successful exit lends its storage. -/
@@ -149,7 +154,7 @@ def checkRegion (d : Proc) (records : List Record) (address extent : String) : R
     exit shapes still form an interface with the calling procedure. -/
 def checkInstruction (d : Proc) (records : List Record) : Result Unit := do
   if let some (.assembly variants) := d.nativeLeaf then
-    unless d.isPrivate && d.foreignMode == .noescape do throw "assembly requires a private leaf with call-scoped byte views and words"
+    unless d.isPrivate && d.foreignMode == .noescape do throw "assembly requires a private leaf with call-scoped operands"
     checkShape d records
     if variants.any (·.instructions.isEmpty) then
       unless d.args.isEmpty && variants.all (fun v => v.instructions.isEmpty && v.clobbers.isEmpty) do

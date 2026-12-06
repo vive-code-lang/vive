@@ -824,6 +824,18 @@ writing any result. The checked caller can take its portable fallback.
 Assembly authors must declare every clobber, including implicit writes to
 parts of registers, and use labels that tolerate duplication by the compiler.
 
+Use a read-only `slice<T>` to read rows from Vive or from the host.
+In the [last-span example](../tests/integration/native_assembly/segments.vive),
+`%[entries]` is the address of the first `Span` and `%[entries_len]`
+counts spans. The caller checks for an empty slice before the leaf
+reads the final row. The same slice feeds the portable fallback.
+
+The element can be a plain native scalar, fixed array, or `repr C`
+record. Use the declared stride and field offsets, including padding.
+An integer field has no authority to read another allocation. If a
+row describes a borrowed byte range, use [`slice<bytes>`](#borrow-several-byte-regions)
+to have the native entry check each range.
+
 A private assembly procedure with no inputs or outputs may list just
 its targets. It succeeds if one of them is available. For example, the
 [lane probe](../tests/integration/native_assembly/lanes.vive) branches

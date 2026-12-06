@@ -29,3 +29,21 @@ end
 private fn read_word(entries:slice<bytes>, idx:word) -> value:word
   block = entries[idx]
   return block.u32le[0]
+
+record Span repr C start stop:word derive copy forget
+
+private asm proc tail in entries:slice<Span> value?:word ok = value err =
+  target x86_64 __LP64__
+  | movq %[entries_len], %[value]
+  | shlq $4, %[value]
+  | movq -8(%[entries],%[value]), %[value]
+  target aarch64 __LP64__
+  | add %[value], %[entries], %[entries_len], lsl #4
+  | ldur %[value], [%[value], #-8]
+end
+
+fn last_stop(entries:slice<Span>) -> value:word
+  guard entries.len != 0
+  if try invoke tail(entries, value)
+    return value
+  return entries[entries.len - 1].stop

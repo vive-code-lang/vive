@@ -13,7 +13,7 @@ def sharedInterface (records : List Record) : Ty → Bool
   | _ => false
 
 /-- Assembly receives a checked pointer and element count for these operands. -/
-def assemblyView (ty : Ty) := ty.isByteView || ty == .slice .bytes
+def assemblyView (ty : Ty) := ty.isByteView || (ty matches .slice _)
 
 /-- Private providers take live words and whole buffer descriptors by value.
     Vacant slots point to staged outputs of the declared type. -/

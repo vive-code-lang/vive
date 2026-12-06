@@ -45,7 +45,7 @@ def check():
         assert refused.returncode and b"live read span or reference" in refused.stderr
         segments = HERE / "segments.vive"
         subprocess.run([ISSUER, "export-many", segments, tmp, "first_word", "vive_first_word",
-                        "--trust-asm-module", segments], check=True)
+                        "last_stop", "vive_last_stop", "--trust-asm-module", segments], check=True)
         conversion = CORE / "std/native/float_to_int.vive"
         subprocess.run([ISSUER, "export-many", HERE / "conversions.vive", tmp,
                         "convert", "vive_convert", "convert_pair", "vive_convert_pair",
@@ -53,7 +53,8 @@ def check():
         for flags in ([], ["-DVIVE_DISABLE_ASM"]):
             exe = tmp / "segments"
             subprocess.run([os.environ.get("CC", "clang"), "-O2", "-std=c11", "-I", CORE / "runtime",
-                            "-I", tmp, *flags, tmp / "vive_first_word.c", HERE / "segments.c", "-o", exe],
+                            "-I", tmp, *flags, tmp / "vive_first_word.c", tmp / "vive_last_stop.c",
+                            HERE / "segments.c", "-o", exe],
                            check=True)
             subprocess.run([exe], check=True)
             exe = tmp / "conversions"
