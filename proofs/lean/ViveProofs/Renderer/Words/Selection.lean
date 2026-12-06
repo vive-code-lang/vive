@@ -11,9 +11,10 @@ open ScalarC.Workers (selection)
 variable {get : Lookup} {l r yes no : Expr} {a b u v : UInt64}
 variable {slots : Slots} {op : Cmp} {x y t n : Arg}
 
-theorem choose_eval (test : Test get condition take) (left : WordVal get yes u) (right : WordVal get no v) :
+theorem choose_eval (test : Test get condition take) (left : Eval get yes ty u.toNat) (right : Eval get no tz v.toNat) :
     WordVal get (.wordSelect condition yes no) (if take then u else v) := by
-  unfold WordVal Eval at left right ⊢
+  unfold WordVal
+  unfold Eval at left right ⊢
   unfold Test at test
   rw [Expr.eval,test,left,right]
   cases take <;> simp [Helpers.specified,truth,selectWord,converted,word_cast]

@@ -1,4 +1,5 @@
 import Vive.Core.RangeReference
+import Vive.Core.LowWordPlan
 import Vive.Core.ReferenceHistory
 import Vive.Core.Reference.SlotTransfer
 import Vive.Core.WordNarrow.Shift
@@ -40,11 +41,9 @@ private def arg (narrow : List Nat) : Arg → Bool
   | .reg i => narrow.contains i
 
 private def bin (narrow : List Nat) (op : Bin) (a b : Arg) : Bool := match op with
-  | .band => arg narrow a || arg narrow b
-  | .xor | .bor => arg narrow a && arg narrow b
   | .shr => arg narrow a || highCount b
   | .order => true
-  | _ => false
+  | _ => LowWord.bitwise32 (arg narrow) op a b
 
 /-- One slot's value may be vacant or a different type. Only observable
     words need an upper bound. -/
@@ -69,32 +68,17 @@ private theorem arg_fits (h : Holds s narrow) (known : arg narrow a = true)
 
 private theorem bin_fits (h : Holds s narrow) (known : bin narrow op a b = true)
     (ra : readArg s a = .ok x) (rb : readArg s b = .ok y) : Fits (op.eval x y) := by
-  cases op <;> simp [bin] at known
-  case band =>
-    change (x &&& y).toNat < 2^32
-    rw [UInt64.toNat_and]
-    rcases known with left|right
-    · rw [Nat.and_comm]
-      exact Nat.and_lt_two_pow _ (arg_fits h left ra)
-    · exact Nat.and_lt_two_pow _ (arg_fits h right rb)
-  case xor =>
-    change (x ^^^ y).toNat < 2^32
-    rw [UInt64.toNat_xor]
-    exact Nat.xor_lt_two_pow (arg_fits h known.1 ra) (arg_fits h known.2 rb)
-  case bor =>
-    change (x ||| y).toNat < 2^32
-    rw [UInt64.toNat_or]
-    exact Nat.or_lt_two_pow (arg_fits h known.1 ra) (arg_fits h known.2 rb)
-  case shr =>
-    rcases known with left|right
+  by_cases bitwise : LowWord.bitwise32 (arg narrow) op a b
+  · exact (LowWord.bitwise32_fits bitwise (fun hx => arg_fits h hx ra) (fun hy => arg_fits h hy rb)).2
+  cases op <;> simp [bin,bitwise] at known
+  · rcases known with left|right
     · change (x >>> (y % 64)).toNat < 2^32
       rw [UInt64.toNat_shiftRight]
       exact Nat.lt_of_le_of_lt (Nat.shiftRight_le ..) (arg_fits h left ra)
     · cases b with
       | lit k => change Except.ok k = _ at rb; cases rb; exact high_fits _ _ (of_decide_eq_true right)
       | reg => contradiction
-  case order =>
-    simp only [IR.Bin.eval]
+  · simp only [IR.Bin.eval]
     split <;> first | decide | (split <;> decide)
 
 private theorem set_preserves (keep : At s i) (assign : i = d → Fits v) :

@@ -87,8 +87,9 @@ def shift32 (x : Expr) (n : UInt64) : Expr :=
   let k := n.toNat % 64
   if k < 32 then .binary .shr (small x) (.literal .int k) else .literal .u64 0
 
-def choice32 (op : Cmp) (x y yes no : Expr) : Expr :=
-  .cond (compare op (small x) (small y)) (small yes) (small no)
+def choice32 (extreme : Bool) (op : Cmp) (x y yes no : Expr) : Expr :=
+  let test := compare op (small x) (small y)
+  if extreme then .cond test (small yes) (small no) else .wordSelect test yes no
 
 def Formula.narrowWith (f : Formula) (upper : Arg → Option Nat) (homes : Homes) : Option Expr := do
   let fits := fun a => (upper a).any (· < 2^32)
@@ -97,15 +98,21 @@ def Formula.narrowWith (f : Formula) (upper : Arg → Option Nat) (homes : Homes
   | .zeros .high arg =>
     guard (fits arg)
     return .wordCount .from32 (← read arg)
-  | .binary .shr arg (.lit k) =>
-    guard (fits arg)
-    return shift32 (← read arg) k
-  | .binary .shr arg (.reg i) =>
-    guard (fits arg && (upper (.reg i)).any (· < 32))
-    return .binary .shr (small (← read arg)) (small (← read (.reg i)))
+  | .binary op x y =>
+    if LowWord.bitwise32 fits op x y then
+      return wordBinary op (small (← read x)) (small (← read y))
+    match op, y with
+    | .shr, .lit k =>
+      guard (fits x)
+      return shift32 (← read x) k
+    | .shr, .reg i =>
+      guard (fits x && (upper (.reg i)).any (· < 32))
+      return .binary .shr (small (← read x)) (small (← read (.reg i)))
+    | _,_ => none
   | .select cmp x y yes no =>
-    guard (f.args.all fits)
-    return choice32 cmp (← read x) (← read y) (← read yes) (← read no)
+    let extreme := StoredWord.selectsMin cmp x y yes no || StoredWord.selectsMin cmp x y no yes
+    guard (fits x && fits y && (!extreme || (fits yes && fits no)))
+    return choice32 extreme cmp (← read x) (← read y) (← read yes) (← read no)
   | _ => none
 
 abbrev Formula.narrowAt (f : Formula) (plan : StoredWord.Plan q) (pc : Nat) := f.narrowWith (plan.upper? pc)

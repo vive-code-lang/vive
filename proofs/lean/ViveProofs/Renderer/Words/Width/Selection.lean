@@ -43,13 +43,10 @@ def Form.homes (v : Form) (e : Emitter) : ScalarC.Homes :=
 def Form.statement (v : Form) (e : Emitter) (f : Bin) (dst : Nat) (x y : Arg) (yes : Nat) : Vive.C.Statement :=
   Emission.line (e.place dst) (v.spelling e f x y) yes
 
-def truncate (e : Emitter) (dst : Nat) (op : Bin) (x y : Arg) :=
-  LowWord.masked op x y || (LowWord.modular op && e.lowWords.contains dst)
-
 def Form.applies (v : Form) (e : Emitter) (pc dst : Nat) (op : Bin) (x y : Arg) : Prop :=
   match v with
   | .scalar => True
-  | .truncated => truncate e dst op x y
+  | .truncated => e.narrowBinary pc dst op x y
   | .literal k => op = .shr ∧ y = .lit k ∧ ∃ i ∈ e.narrowWords, x = .reg i
   | .bounded => op = .shr ∧ (∃ i, y = .reg i) ∧ smallShift e pc x y
 
@@ -76,9 +73,8 @@ theorem selected (h : single e dst f x y yes) :
   · obtain ⟨pair,rotation⟩ := h.resolve_left (by simp [step_])
     unfold Instructions.emitOp
     simp only [step_,Bool.false_eq_true,↓reduceIte,pair,rotation]
-    cases low : truncate e dst f x y
-    · unfold truncate at low
-      simp only [low,Bool.false_eq_true,↓reduceIte]
+    cases low : e.narrowBinary pc dst f x y
+    · simp only [low,Bool.false_eq_true,↓reduceIte]
       cases f <;> try exact ⟨.scalar,True.intro,rfl⟩
       cases y with
       | lit k =>
@@ -101,7 +97,6 @@ theorem selected (h : single e dst f x y yes) :
           unfold smallShift at smaller
           simp only [smaller,↓reduceIte,bounded_spelling]; rfl
     · refine ⟨.truncated,low,?_⟩
-      unfold truncate at low
       simp only [low,↓reduceIte,spelled_cut]; rfl
   · exact ⟨.scalar,True.intro,Emission.emits (.inl step_)⟩
 

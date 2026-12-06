@@ -30,7 +30,7 @@ def staysWide (e : Emitter) (pc : Nat) : Bin → Arg → Arg → Prop
 def ordinary (e : Emitter) (pc dst : Nat) (f : Bin) (x y : Arg) (yes : Nat) :=
   e.debugInfo.any (·.stepping) ∨
   WordProducts.followedBy? e.proc f dst x y yes = none ∧
-  (LowWord.masked f x y || (LowWord.modular f && e.lowWords.contains dst)) = false ∧
+  e.narrowBinary pc dst f x y = false ∧
   staysWide e pc f x y ∧ MaskedRotate.afterShift? e.proc f dst x y yes = none
 
 variable {e : Emitter} {pc dst yes no : Nat} {x y : Arg}

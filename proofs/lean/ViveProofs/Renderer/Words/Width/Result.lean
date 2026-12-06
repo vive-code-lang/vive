@@ -41,6 +41,14 @@ private theorem projected (h : LowBits.Reads g left a) : Agrees true g left a :=
   have lt := a.toUInt32.toNat_lt
   omega
 
+private theorem fits (bounds_ : Bounds e pc slots) (got : readArg slots x = .ok a)
+    (pick : e.fits32 pc x) : a.toNat < 2^32 := by
+  rcases Bool.or_eq_true_iff.mp pick with local_ | all
+  · exact Narrow.below bounds_.atSlot local_ got
+  · cases x with
+    | lit => contradiction
+    | reg i => exact bounds_.literals i (List.contains_iff_mem.mp all) a got
+
 theorem Form.eval {v : Form} (applies : v.applies e pc dst f x y) (bounds_ : Bounds e pc slots)
     (l : readArg slots x = .ok a) (r : readArg slots y = .ok b)
     (lh : v.input g left a) (rh : v.input g right b) :
@@ -48,17 +56,12 @@ theorem Form.eval {v : Form} (applies : v.applies e pc dst f x y) (bounds_ : Bou
   cases v with
   | scalar => exact full (binary_exact f lh rh)
   | truncated =>
-    rcases Bool.or_eq_true_iff.mp applies with mask | modular
-    · cases f <;> try contradiction
-      apply full
-      refine ⟨.u32,LowBits.full (LowBits.modular (op := .band) lh rh rfl) ?_⟩
-      apply LowBits.bounded_mask
-      rcases Bool.or_eq_true_iff.mp mask with lo | lo
-      · exact .inl (Narrow.small_mask lo l)
-      · exact .inr (Narrow.small_mask lo r)
+    rcases Bool.or_eq_true_iff.mp applies with modular | bounded
     · obtain ⟨op_,out⟩ := Bool.and_eq_true_iff.mp modular
       rw [out]
       exact projected (LowBits.modular lh rh op_)
+    · obtain ⟨op_,fit⟩ := LowWord.bitwise32_fits bounded (fits bounds_ l) (fits bounds_ r)
+      exact full ⟨.u32,LowBits.full (LowBits.modular lh rh op_) fit⟩
   | literal k =>
     obtain ⟨rfl,rfl,i,in_,rfl⟩ := applies
     cases r

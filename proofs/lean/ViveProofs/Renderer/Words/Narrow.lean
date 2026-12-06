@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.StoredWordBounds
 import Vive.Core.WordNarrow
+import ViveProofs.Renderer.Words.Selection
 import ViveProofs.Renderer.Words.Blend
 import ViveProofs.Renderer.Words.LowBits
 
@@ -69,9 +70,10 @@ theorem literal (read : Amount get x a) (fit : Fits a) (b : UInt64) :
     rw [WordNarrow.shift_zero fit (by omega)]
     exact ⟨.u64, eval_literal (word_range 0)⟩
 
-private theorem choose (cmp : Cmp) (lhs : Amount get x a) (rhs : Amount get y b)
-    (first : Amount get yes c) (last : Amount get no d) (ha : Fits a) (hb : Fits b) (hc : Fits c) (hd : Fits d) :
-    Eval get (choice32 cmp x y yes no) .u32 (if cmp.eval a b then c else d).toNat := by
+private theorem choose (extreme : Bool) (cmp : Cmp) (lhs : Amount get x a) (rhs : Amount get y b)
+    (first : Amount get yes c) (last : Amount get no d) (ha : Fits a) (hb : Fits b)
+    (arms : extreme → Fits c ∧ Fits d) :
+    Amount get (choice32 extreme cmp x y yes no) (if cmp.eval a b then c else d) := by
   have test : Test get (compare cmp (small x) (small y)) (cmp.eval a b) := by
     unfold Test ScalarC.Workers.compare
     rw [eval_binary _ (cast32 lhs ha) (cast32 rhs hb)]
@@ -80,10 +82,16 @@ private theorem choose (cmp : Cmp) (lhs : Amount get x a) (rhs : Amount get y b)
     apply congrArg truth
     apply Bool.eq_iff_iff.mpr
     simp only [beq_iff_eq,Int.ofNat_inj,UInt64.toNat_inj]
+  cases extreme
+  · obtain ⟨_,l⟩ := first
+    obtain ⟨_,r⟩ := last
+    exact ⟨.u64, choose_eval test l r⟩
+  obtain ⟨hc,hd⟩ := arms rfl
+  refine ⟨.u32,?_⟩
   have l := cast32 first hc
   have r := cast32 last hd
   have type32 (z : Expr) : (small z).type get = some .u32 := rfl
-  unfold Eval choice32
+  simp only [Eval,choice32,↓reduceIte]
   rw [Expr.eval,type32,type32,test]
   cases cmp.eval a b <;> simp [l,r,truth,converted,show CType.u32.common .u32 = .u32 from rfl,convert32 hc,convert32 hd]
 
@@ -121,10 +129,20 @@ theorem narrow_eval_with (upper : BoundedBy cap slots) (args : Operands homes ge
     cases eq
     exact ⟨.u64, from32 (args _ (.head _) read got) (below upper h got)⟩
   | binary op x y =>
-    cases op <;> try contradiction
     obtain ⟨u,got,eq⟩ := Result.bind_ok found
     obtain ⟨v,read,eq⟩ := Result.bind_ok eq
     cases eq
+    by_cases pick : LowWord.bitwise32 (fun arg => (cap arg).any (· < 2^32)) op x y
+    · simp only [Formula.narrowWith, pick, ↓reduceIte] at checked
+      obtain ⟨_,lhs,c⟩ := Option.bind_eq_some.mp checked
+      obtain ⟨_,rhs,eq⟩ := Option.bind_eq_some.mp c
+      cases eq
+      obtain ⟨_,a⟩ := args _ (.head _) lhs got
+      obtain ⟨_,b⟩ := args _ (.tail _ (.head _)) rhs read
+      obtain ⟨ok,fit⟩ := LowWord.bitwise32_fits pick (fun h => below upper h got) (fun h => below upper h read)
+      exact ⟨.u32,LowBits.full (LowBits.modular (LowBits.cast a) (LowBits.cast b) ok) fit⟩
+    simp only [Formula.narrowWith, pick, Bool.false_eq_true, ↓reduceIte] at checked
+    cases op <;> try contradiction
     cases y with
     | lit k =>
       cases read
@@ -153,13 +171,17 @@ theorem narrow_eval_with (upper : BoundedBy cap slots) (args : Operands homes ge
     obtain ⟨_,ht,c⟩ := Option.bind_eq_some.mp c
     obtain ⟨_,hn,eq⟩ := Option.bind_eq_some.mp c
     cases eq
-    simp [Formula.args] at h
-    refine ⟨.u32,choose op ?_ ?_ ?_ ?_ (below upper h.1 a) (below upper h.2.1 b)
-      (below upper h.2.2.1 u) (below upper h.2.2.2 v)⟩
+    obtain ⟨pair,arms⟩ := Bool.and_eq_true_iff.mp h
+    obtain ⟨left,right⟩ := Bool.and_eq_true_iff.mp pair
+    refine choose _ op ?_ ?_ ?_ ?_ (below upper left a) (below upper right b) ?_
     · exact args _ (by simp [Formula.args]) hx a
     · exact args _ (by simp [Formula.args]) hy b
     · exact args _ (by simp [Formula.args]) ht u
     · exact args _ (by simp [Formula.args]) hn v
+    · intro extreme
+      simp only [extreme,Bool.not_true,Bool.false_or] at arms
+      obtain ⟨hp,hq⟩ := Bool.and_eq_true_iff.mp arms
+      exact ⟨below upper hp u, below upper hq v⟩
 
 theorem narrow_eval_of (upper : Bounded plan pc slots) (args : Operands homes get slots f)
     (checked : f.narrowAt plan pc homes = some e) (found : value slots f = .ok result) :
