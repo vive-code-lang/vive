@@ -25,8 +25,8 @@ def families (ts : Array Token) (names : Std.HashSet String) : Std.HashSet Strin
   let mut names := names
   for h : i in [:ts.size] do
     let name := ts[i].text
-    if let some (family,_,_) := Codes.codeAt? name ts i then
-      names := names.insert family
+    if let some ref := Codes.codeAt? name ts i then
+      names := names.insert ref.family
     else if ts[i+1]?.any (·.text == ".") then names := names.insert name
   return names
 

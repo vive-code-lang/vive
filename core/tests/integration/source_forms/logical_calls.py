@@ -1015,6 +1015,34 @@ fn caller(x) -> a b c
     check_framed(work)
 
 
+def check_member_masks(work):
+    source = """places: word
+codes Signal
+  Read=2 mask=63
+end
+codes Attr
+  columns mask:u32
+  Red 19
+end
+codes: Attr, Signal
+struct Row mask:word
+fn caller(input) -> ordinal selected both
+  row := Row(input)
+  bits = ::mask.mask | Attr::Red.mask
+  static for item in [Read]
+    bits |= Signal::item.mask
+  return Signal::mask, bits, Attr_mask[::Red] ^ row.mask
+"""
+    fn = export(work, source, [WORD])
+    assert observe(fn, 14) == (63, 2**63 + 5, 19 ^ 14)
+    check_framed(work)
+    file = work / "caller.vive"
+    file.write_text(source.replace("mask=63", "mask=64"))
+    bad = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", file, "caller", "vive_caller"],
+                         capture_output=True, text=True)
+    assert bad.returncode and "'Signal::mask' does not fit a word mask" in bad.stderr
+
+
 def check_bit_constructors(work):
     fn = export(work, """places: word
 types Lane: Sample Offset
@@ -1164,7 +1192,7 @@ def main():
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_opened_inputs, check_selected_inputs, check_bit_constructors,
-        check_float_endpoints, check_packed_floats, check_conditional_masks, check_inline_codes, check_code_masks,
+        check_float_endpoints, check_packed_floats, check_conditional_masks, check_inline_codes, check_code_masks, check_member_masks,
     ):
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory))

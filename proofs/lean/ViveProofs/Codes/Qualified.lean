@@ -15,12 +15,16 @@ theorem plain (h : Name s) : ':' ∉ s.toList := h.excludes (by
   unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial
   decide)
 
+private theorem no_colon (h : Name s) : s.contains ':' = false := by
+  cases hit : s.contains ':' with
+  | false => rfl
+  | true => exact (plain h ((Text.contains_iff ..).mp hit)).elim
+
 theorem unjoined (h : Name s) : Codes.qualified? s = none := by
-  have no : s.contains ':' = false := by
-    cases hit : s.contains ':' with
-    | false => rfl
-    | true => exact (plain h ((Text.contains_iff ..).mp hit)).elim
-  simp [Codes.qualified?,no,guard]
+  simp [Codes.qualified?,no_colon h,guard]
+
+theorem unjoinedLabel (h : Name s) : CodeLabel.joined? s = none := by
+  simp [CodeLabel.joined?,no_colon h,guard]
 
 private def aux (s : String) (b i : Nat) (acc : List String) := s.splitOnAux "::" ⟨b⟩ ⟨i⟩ 0 acc
 

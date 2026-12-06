@@ -9,19 +9,20 @@ open Vive.Surface (Token failAt)
 
 /-- Family substitutions produce one joined token. A source occurrence
     consumes the family, both colon tokens and the member. -/
-def label (t : Token) (xs : List Token) : Option (String × String × Nat) :=
-  match Codes.qualified? t.text with
-  | some (f,m) => some (f,m,0)
-  | none =>
-    match xs with
-    | a::b::c::_ => if a.text = ":" ∧ b.text = ":" then some (t.text,c.text,3) else none
+def label (t : Token) (xs : List Token) : Option CodeLabel := do
+  let ref ← CodeLabel.joined? t.text <|> match xs with
+    | a::b::c::_ => if a.text = ":" ∧ b.text = ":" then some ⟨t.text,c.text,3,false⟩ else none
     | _ => none
+  if xs[ref.extra]?.any (·.text == ".") && xs[ref.extra+1]?.any (·.text == "mask")
+      && !xs[ref.extra+2]?.any (·.text == "(") && !ref.mask && Vive.Identifier.valid ref.member then
+    return {ref with mask := true, extra := ref.extra + 2}
+  return ref
 
 def reference (subset : Option String) (t : Token) (tail : List Token) :=
   match subset with
   | none => label t tail
   | some family =>
-    if t.text == "," || t.text == "]" then none else some (family,t.text,0)
+    if t.text == "," || t.text == "]" then none else some ⟨family,t.text,0,false⟩
 
 def token (source : Token) (n : Nat) := {source with text := toString n}
 
@@ -31,25 +32,24 @@ def unknown (path : String) (t : Token) (family name : String) : Except String (
 private theorem marker (xs : List Token) :
     (do
       guard (xs[0]?.any (·.text == ":") && xs[1]?.any (·.text == ":"))
-      return (name,(← xs[2]?).text,3)) =
+      return CodeLabel.mk name (← xs[2]?).text 3 false) =
     (match xs with
-    | a::b::c::_ => if a.text = ":" ∧ b.text = ":" then some (name,c.text,3) else none
-    | _ => none : Option (String × String × Nat)) := by
+    | a::b::c::_ => if a.text = ":" ∧ b.text = ":" then some ⟨name,c.text,3,false⟩ else none
+    | _ => none : Option CodeLabel) := by
   rcases xs with _ | ⟨a, _ | ⟨b, _ | ⟨c,xs⟩⟩⟩ <;> simp [guard] <;> split <;> simp_all
 
 private theorem label_at (ts : Array Token) (inside : i < ts.size) :
     Codes.codeAt? ts[i].text ts i = label ts[i] (ts.toList.drop (i+1)) := by
   have test := marker (name := ts[i].text) (ts.toList.drop (i+1))
   simp only [List.getElem?_drop, Array.getElem?_toList, Nat.add_zero] at test
-  simp only [Codes.codeAt?,label]
-  cases Codes.qualified? ts[i].text with
-  | none => exact test
-  | some pair => cases pair; rfl
+  unfold Codes.codeAt? label
+  rw [← test]
+  simp only [List.getElem?_drop, Array.getElem?_toList, Nat.add_assoc]
 
 /-- One reference contributes a decimal literal or the membership test after
     an `in` token. Other token sequences pass through unchanged. -/
 def fragment (codes : Codes) (path : String) (before : List Token) (t : Token)
-    (family member : String) : Except String (List Token) :=
+    (family member : String) (mask := false) : Except String (List Token) :=
   match group? codes family with
   | none => failAt path t.toSite "S_SYNTAX" (if member == "[" then s!"unknown code family '{family}'"
       else s!"unknown code '{family}::{member}'")
@@ -61,14 +61,18 @@ def fragment (codes : Codes) (path : String) (before : List Token) (t : Token)
     else
       match group.byName[member]? with
       | none => unknown path t family member
-      | some i => .ok [token t i]
+      | some i =>
+        if mask then
+          if i < 64 then .ok [token t (1 <<< i)]
+          else failAt path t.toSite "S_SYNTAX" s!"code '{family}::{member}' does not fit a word mask"
+        else .ok [token t i]
 
 private theorem back (out : Array Token) : out.back? = out.toList.getLast? := by
   simp [Array.back?,List.getLast?_eq_getElem?]
 
 theorem expansion {family : String} (out : Array Token) :
-    (Codes.expand codes path out t family name).map Array.toList =
-      (fragment codes path out.toList t family name).map (out.toList ++ ·) := by
+    (Codes.expand codes path out t family name mask).map Array.toList =
+      (fragment codes path out.toList t family name mask).map (out.toList ++ ·) := by
   unfold Codes.expand fragment Vive.Surface.Frame.Codes.group? group?
   cases codes.direct[family]? <|> codes.indirect.bind (· family) with
   | none => rfl
@@ -82,7 +86,12 @@ theorem expansion {family : String} (out : Array Token) :
     · simp only [star,beq_self_eq_true,↓reduceIte,← back]
       cases out.back?.any (·.text == "in") <;> simp [failAt, Except.map,bind,Except.bind,pure,Except.pure]
     · simp only [beq_iff_eq,star,↓reduceIte]
-      cases g.byName[name]? <;> simp [unknown,failAt,token,Except.map,bind,Except.bind,pure,Except.pure]
+      unfold CodeGroup.value
+      cases g.byName[name]? with
+      | none => rfl
+      | some i =>
+        by_cases fits : i < 64 <;> cases mask <;>
+          simp [fits,CodeGroup.bit,failAt,token,Except.map,bind,Except.bind,pure,Except.pure]
 
 /-- The scanner preserves the full output prefix and pinpoints the first error. -/
 inductive RewriteFrom (codes : Codes) (path : String) :
@@ -91,10 +100,10 @@ inductive RewriteFrom (codes : Codes) (path : String) :
   | plain (h : reference subset t tail = none)
       (next : RewriteFrom codes path (if t.text == "]" then none else subset) (pre ++ [t]) tail result) :
       RewriteFrom codes path subset pre (t::tail) result
-  | named (h : reference subset t tail = some (f,m,extra)) (found : fragment codes path pre t f m = .ok xs)
+  | named (h : reference subset t tail = some ⟨f,m,extra,mask⟩) (found : fragment codes path pre t f m mask = .ok xs)
       (next : RewriteFrom codes path (if m == "[" then some f else subset) (pre ++ xs) (tail.drop extra) result) :
       RewriteFrom codes path subset pre (t::tail) result
-  | invalid (h : reference subset t tail = some (f,m,extra)) (bad : fragment codes path pre t f m = .error e) :
+  | invalid (h : reference subset t tail = some ⟨f,m,extra,mask⟩) (bad : fragment codes path pre t f m mask = .error e) :
       RewriteFrom codes path subset pre (t::tail) (.error e)
 
 abbrev Rewrite (codes : Codes) (path : String) := RewriteFrom codes path none
@@ -146,10 +155,10 @@ private theorem process (codes : Codes) (path : String) (ts : Array Token) (i : 
       apply RewriteFrom.plain h
       simpa using process codes path ts (i+1) (if ts[i].text == "]" then none else subset) (acc.push ts[i])
     | some triple =>
-      obtain ⟨f,m,extra⟩ := triple
+      obtain ⟨f,m,extra,mask⟩ := triple
       dsimp only
-      have shape := expansion (codes := codes) (path := path) (t := ts[i]) (family := f) (name := m) acc
-      cases read : codes.expand path acc ts[i] f m <;> cases part : fragment codes path acc.toList ts[i] f m <;>
+      have shape := expansion (codes := codes) (path := path) (t := ts[i]) (family := f) (name := m) (mask := mask) acc
+      cases read : codes.expand path acc ts[i] f m mask <;> cases part : fragment codes path acc.toList ts[i] f m mask <;>
           simp [read,part,Except.map] at shape
       · cases shape
         exact RewriteFrom.invalid h part

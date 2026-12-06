@@ -138,29 +138,30 @@ def findFamily (book : Token) : Compile CodeGroup := do
   let some g := (← get).codes.group? book.text | problem book s!"unknown code family '{book.text}'"
   return g
 
-def memberValue (family : String) (group : CodeGroup) (key : Token) : Compile Nat := do
-  let some n := group.byName[key.text]? | problem key s!"unknown code '{family}::{key.text}'"
-  return n
+def memberValue (family : String) (group : CodeGroup) (key : Token) (mask := false) : Compile Nat :=
+  match group.value family key.text mask with
+  | .error msg => problem key msg
+  | .ok n => pure n
 
 /-- A member's assigned code is its bit position, even for sparse families.
     Dynamic members use ordinary word conditions and keep their written order. -/
 def codeMask (site : Token) (args : Array Expr) : Compile Expr := do
   let some book := args[0]?.bind Expr.bareName? | problem site "maskof expects a code family"
   let group ← findFamily book
-  let bit := fun (key : Token) (n : Nat) => do
-    if n ≥ 64 then problem key s!"code '{book.text}::{key.text}' does not fit a word mask"
-    pure (1 <<< n)
   let mut fixed := 0
   let mut choices := #[]
   if args.size == 1 then
-    for (name,n) in group.members do fixed := fixed ||| (← bit (book.toSite.token name) n)
+    for (name,n) in group.members do
+      match CodeGroup.bit book.text name n with
+      | .error msg => problem book msg
+      | .ok mask => fixed := fixed ||| mask
   else
     for arg in args[1:] do
       let (key,condition) ← match namedArgument? arg, arg.bareName? with
         | some (name,test), _ => pure (name, some test)
         | none, some key => pure (key, none)
         | _, _ => problem site "expected a member name in maskof"
-      let mask ← bit key (← memberValue book.text group key)
+      let mask ← memberValue book.text group key true
       if let some test := condition then
         choices := choices.push (Expr.call {key with text := "if word"}
           #[test, .literalAt key.toSite mask, .literalAt key.toSite 0])

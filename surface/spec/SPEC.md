@@ -833,6 +833,13 @@ includes every member. In `maskof(Color, Red, Blue: enabled)`, the
 is nonzero. Member names resolve in the selected family. The expression
 after each colon uses the ordinary value scope.
 
+In a logical body, a code member's `.mask` projection is its one-bit word mask.
+For example,
+`Color::Blue.mask` is `maskof(Color, Blue)`. An active code selection also
+allows `::Blue.mask`. The code is checked against the same 64-bit bound
+before expansion. `Color::Blue` still denotes the assigned code, including
+when it indexes a column named `mask` as in `Color_mask[Color::Blue]`.
+
 A repeated member sets one bit if any occurrence includes it. Each
 condition runs once in source order, even when an earlier occurrence
 set the bit. Refusal stops evaluation at that condition and follows

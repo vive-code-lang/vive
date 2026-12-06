@@ -136,12 +136,38 @@ def Codes.qualified? (name : String) : Option (String × String) := do
   guard (Identifier.valid group && (Identifier.valid member || member == "*"))
   return (group,member)
 
-/-- A qualified family argument is one token. A written name has two colons.
-    The last component counts the additional tokens consumed. -/
-def Codes.codeAt? (name : String) (tokens : Array Token) (i : Nat) : Option (String × String × Nat) := do
-  if let some (group,member) := Codes.qualified? name then return (group,member,0)
-  guard (tokens[i+1]?.any (·.text == ":") && tokens[i+2]?.any (·.text == ":"))
-  return (name,(← tokens[i+3]?).text,3)
+structure CodeLabel where
+  family : String
+  member : String
+  extra : Nat
+  mask : Bool
+
+/-- A family argument may arrive as a single qualified token. -/
+def CodeLabel.joined? (name : String) : Option CodeLabel := do
+  guard (name.contains ':')
+  let mask := name.endsWith ".mask"
+  let (family,member) ← Codes.qualified? (if mask then name.dropRight 5 else name)
+  guard (!mask || Identifier.valid member)
+  return ⟨family,member,0,mask⟩
+
+/-- Count the tokens after the first that belong to this code reference. -/
+def Codes.codeAt? (name : String) (tokens : Array Token) (i : Nat) : Option CodeLabel := do
+  let ref ← CodeLabel.joined? name <|> do
+    guard (tokens[i+1]?.any (·.text == ":") && tokens[i+2]?.any (·.text == ":"))
+    return ⟨name,(← tokens[i+3]?).text,3,false⟩
+  let j := i+1+ref.extra
+  if tokens[j]?.any (·.text == ".") && tokens[j+1]?.any (·.text == "mask")
+      && !tokens[j+2]?.any (·.text == "(") && !ref.mask && Identifier.valid ref.member then
+    return {ref with mask := true, extra := ref.extra + 2}
+  return ref
+
+def CodeGroup.bit (family member : String) (n : Nat) : Except String Nat :=
+  if n < 64 then .ok (1 <<< n)
+  else .error s!"code '{family}::{member}' does not fit a word mask"
+
+def CodeGroup.value (group : CodeGroup) (family member : String) (mask := false) : Except String Nat := do
+  let some n := group.byName[member]? | throw s!"unknown code '{family}::{member}'"
+  if mask then CodeGroup.bit family member n else return n
 
 /-- Unique consecutive values need only one range. Otherwise retain source order. -/
 def CodeGroup.membership (group : CodeGroup) (site : Site) : Array Token := Id.run do
@@ -154,7 +180,7 @@ def CodeGroup.membership (group : CodeGroup) (site : Site) : Array Token := Id.r
   return (("[" :: entries ++ ["]"]).map site.token).toArray
 
 def Codes.expand (codes : Codes) (path : String) (result : Array Token) (token : Token)
-    (name member : String) : Except String (Array Token) := do
+    (name member : String) (mask := false) : Except String (Array Token) := do
   let some group := codes.group? name
     | failAt path token.toSite "S_SYNTAX" (if member == "[" then s!"unknown code family '{name}'"
         else s!"unknown code '{name}::{member}'")
@@ -164,9 +190,9 @@ def Codes.expand (codes : Codes) (path : String) (result : Array Token) (token :
     unless result.back?.any (·.text == "in") do
       failAt path token.toSite "S_SYNTAX" "use a whole code family after 'in'"
     return result ++ group.membership token.toSite
-  let some value := group.byName[member]?
-    | failAt path token.toSite "S_SYNTAX" s!"unknown code '{name}::{member}'"
-  return result.push {token with text := toString value}
+  match group.value name member mask with
+  | .error msg => failAt path token.toSite "S_SYNTAX" msg
+  | .ok value => return result.push {token with text := toString value}
 
 def Codes.resolve (codes : Codes) (path : String) (tokens : Array Token) : Except String (Array Token) :=
   go 0 none #[]
@@ -179,10 +205,10 @@ where
       let label := match subset with
         | none => Codes.codeAt? token.text tokens i
         | some family =>
-          if token.text == "," || token.text == "]" then none else some (family,token.text,0)
-      if let some (name,member,extra) := label then
+          if token.text == "," || token.text == "]" then none else some ⟨family,token.text,0,false⟩
+      if let some ⟨name,member,extra,mask⟩ := label then
         go (i+1+extra) (if member == "[" then some name else subset)
-          (← codes.expand path result token name member)
+          (← codes.expand path result token name member mask)
       else go (i+1) (if token.text == "]" then none else subset) (result.push token)
     else return result
   termination_by tokens.size - i

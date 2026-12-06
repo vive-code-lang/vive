@@ -533,6 +533,10 @@ fn allowed tag:word -> mask:word
 This returns 132 for either starting event. Only labels use the new
 scope, so a bare name inside an arm still refers to a local.
 
+To test a single bit, write `flags & Event::Stop.mask`. Here `Stop`
+has code 7, so its mask is 128. Within a selection of `Event`,
+`::Stop.mask` means the same thing. Codes 0 through 63 have masks.
+
 `maskof(Event, Resume, Stop: finished)` always sets the Resume bit.
 It also sets the Stop bit if `finished` is nonzero. Conditions run once,
 from left to right, even when a member repeats. In `Stop: Stop`,

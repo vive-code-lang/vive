@@ -49,7 +49,7 @@ private theorem plain (eq : reference sub t ts = none) :
   · exact .plain eq
 
 omit group model in
-private theorem named (eq : reference sub t ts = some (fam,k,e)) :
+private theorem named (eq : reference sub t ts = some ⟨fam,k,e,false⟩) :
     RewriteFrom codes path sub pre (t::ts) (.ok out) ↔ ∃ xs, fragment codes path pre t fam k = .ok xs ∧
       RewriteFrom codes path (if k == "[" then some fam else sub) (pre ++ xs) (ts.drop e) (.ok out) := by
   constructor
@@ -92,14 +92,15 @@ theorem items_iff (ts : List Token) (body : ∀ t ∈ ts, Interior t) (close : e
         | sep eq => contradiction
         | item _ h part => exact ⟨_,⟨_,h,rfl⟩,_,part,by simpa [List.append_assoc] using done⟩
 
-theorem expand_iff (key : Token) (name : key.text = f) (simple : Codes.qualified? f = none)
+theorem expand_iff (key : Token) (name : key.text = f) (simple : CodeLabel.joined? f = none)
     (start : pre.getLast?.any (·.text == "in")) (a b opening end_ : Token)
     (left : a.text = ":") (right : b.text = ":") (opened : opening.text = "[") (close : end_.text = "]")
     (body : ∀ t ∈ ts, Interior t) :
     Rewrite codes path pre (key::a::b::opening::(ts ++ end_::tail)) (.ok out) ↔
     ∃ ys, Items decl ts ys ∧ Rewrite codes path (pre ++ [{key with text := "["}] ++ ys ++ [end_]) tail (.ok out) := by
   unfold Rewrite
-  rw [named (fam:=f) (k:="[") (e:=3) (by simp [reference,label,name,simple,left,right,opened])]
+  have marker : Vive.Identifier.valid "[" = false := by decide
+  rw [named (fam:=f) (k:="[") (e:=3) (by simp [reference,label,name,simple,left,right,opened,marker])]
   simp only [fragment,group,start,and_self,↓reduceIte,Except.ok.injEq,beq_self_eq_true,List.drop_succ_cons,List.drop_zero]
   simp only [items_iff group model ts body close,exists_eq_left']
 
@@ -119,9 +120,9 @@ theorem resolved {d : Vive.Source.Declaration} (head : d.header.words = "codes" 
   have miss : f ≠ ":" := fun h => Codes.plain valid (by simp [h])
   rw [resolve_iff, List.toList_toArray]
   unfold Rewrite
-  rw [plain (by simp [reference,label,use_,name,miss,unjoined (show Grammar.Lexical.Name "in" by unfold Grammar.Lexical.Name Grammar.Lexical.Subsequent Grammar.Lexical.Initial; simp)])]
+  rw [plain (by simp [reference,label,use_,name,miss,unjoinedLabel (show Grammar.Lexical.Name "in" by unfold Grammar.Lexical.Name Grammar.Lexical.Subsequent Grammar.Lexical.Initial; simp)])]
   simp only [ite_self,List.nil_append]
-  exact expand_iff (pre:=[keyword]) scope model key name (unjoined valid) (by simp [use_]) a b opening end_ left right opened close body
+  exact expand_iff (pre:=[keyword]) scope model key name (unjoinedLabel valid) (by simp [use_]) a b opening end_ left right opened close body
 
 end Subset
 
