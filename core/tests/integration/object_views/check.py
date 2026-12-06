@@ -135,7 +135,7 @@ fn caller(data:slice<word>) -> n:word = count(data)?
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        names = ('replace', 'increment', 'advance_row', 'latest', 'read_pair', 'length', 'field_edit', 'update_batch',
+        names = ('same_samples', 'replace', 'increment', 'advance_row', 'latest', 'read_pair', 'length', 'field_edit', 'update_batch',
                  'visit_sample', 'nested_edit', 'accumulate', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames',
                  'edit_pairs', 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span',
                  'broadcast', 'packet_edit', 'adjacent', 'byte_windows', 'mark_regions', 'mark_payload')
@@ -150,6 +150,10 @@ def main():
         advance(struct.pack('=2i', 0, 19), (), 19, struct.pack('=2i', 1, 0))
         advance(struct.pack('=2i', 1, 19), (), None, struct.pack('=2i', 2, 19))
         ptr, size, word, short = c.c_void_p, c.c_size_t, c.c_uint64, c.c_int16
+        match = byte_probe(dll, 'same_samples', word, word, word, word)
+        data = struct.pack('=4h', -255, -255, -255, 1)
+        for args, expected in (((0, 4, 0), 1), ((2, 1, 2), 1), ((2, 1, 3), 0), ((3, 1, 3), 0)):
+            match(data, args, expected, data)
         for name, cases in (('read_pair', ((1, 31), (2, 17))),
                             ('latest', ((0, 17), (1, 0), (2, 31))),
                             ('edit_pairs', ((0, 17), (1, 22), (2, 10)))):
@@ -380,6 +384,12 @@ end
 ''')
         check = subprocess.run([VIVE, 'check', invalid], text=True, capture_output=True)
         assert check.returncode == 1 and 'live mutable window' in check.stderr, check.stderr
+        for left, right in [('f64', 'f64'), ('Padded', 'Padded'), ('range<-1,1>', 'range<-1,1>'),
+                            ('u16', 'i16')]:
+            invalid.write_text('record Padded repr C a:u8 b:word derive copy forget\n'
+                               f'fn different(a:view<{left}>, b:view<{right}>) -> result:word = a != b\n')
+            check = subprocess.run([VIVE, 'check', invalid], text=True, capture_output=True)
+            assert check.returncode and 'same unrestricted integer type' in check.stderr, check.stderr
     print('Typed views preserve padding, reject invalid objects and enforce exclusive access.')
 
 

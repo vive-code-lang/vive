@@ -807,6 +807,10 @@ Integer arrays and slices compare by length and contents. Comparing
 two inline array fields borrows their storage and skips record padding.
 See the [signed samples and byte flags](../core/tests/integration/packages/record-client.vive).
 
+Two `view<T>` or `mutview<T>` windows of the same concrete unrestricted
+integer type also support `==` and `!=`. Each comparison borrows the full
+extent of both windows. [Compare overlapping samples](../core/tests/integration/object_views/README.md)
+
 For a variant field in an indexed row, the same library can generate
 a getter for a single-payload alternative. See [borrowing from an
 opaque buffer](../core/design/packages.md#borrow-a-variant-payload-from-an-opaque-buffer).

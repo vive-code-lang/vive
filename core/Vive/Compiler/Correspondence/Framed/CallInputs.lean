@@ -320,11 +320,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       held := next
     for (pos,_,ty) in views.windows do
       let some v := actual[pos]? | throw "missing view input"
-      let site := c.target.toSite
-      let n ← temporary
-      let dst ← temporary ty
-      effect site "view.len" [n,v.actual]
-      effect site "view.open" [dst,v.actual,"0",n] .propagate
+      let dst ← openWholeView c.target.toSite v.actual ty
       actual := actual.set! pos {v with actual := dst}
     consumes held.reads.toList
     let mut onRefusal := none

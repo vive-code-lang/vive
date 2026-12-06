@@ -202,14 +202,22 @@ def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
 def reborrows (calls : Callables) (ty : String) : Bool :=
   calls.storageType? ty matches some (.ref _)
 
-/-- Sequences that can be compared through a shared slice. Core checks that
-    the concrete element types agree and admit content equality. -/
+/-- The storage shape selects the borrowing operation for sequence equality. -/
 def comparableSequence? (s : Callables) (ty : String) : Option Core.Ty := do
   if ty == "word" then none else
     let t ← s.storageType? ty
     match t with
-    | .slice _ | .array .. | .ref (.array ..) => return t.referent
+    | .slice _ | .array .. | .ref (.array ..) | .view .. => return t.referent
     | _ => none
+
+/-- A byte projection must preserve the meaning of equality. In particular the
+    two windows must have the same integer domain before we erase their types. -/
+def comparisonOp? (left right : Core.Ty) : Option String :=
+  match left, right with
+  | .view _ a, .view _ b =>
+    if a == b && a.intDomain?.any (·.unrestricted) then some "bytes.equal" else none
+  | .view .., _ | _, .view .. => none
+  | _, _ => some "slice.equal"
 
 /-- The parent determines the element and unit of the bounds. A fresh
     window is shared. Core checks any explicitly requested edit. -/

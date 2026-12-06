@@ -195,7 +195,15 @@ private def ambientBinary (site : Site) (ty op x y output : String)
   emit site ["call",worker.stem,x,y,result,"?"]
   expressionResult site result dest
 
-private def compareSlice (site : Site) (src : String) (ty : Core.Ty) : Compile String := do
+private def openWholeView (site : Site) (src ty : String) : Compile String := do
+  let n ← freshWord
+  let dst ← freshSlot ty
+  emit site ["view.len",n,src]
+  emit site ["view.open",dst,src,"0",n,"?"]
+  return dst
+
+private def compareSequence (site : Site) (src : String) (ty : Core.Ty) : Compile String := do
+  if ty matches .view .. then return ← openWholeView site src "bytes"
   let .array n elem := ty | return src
   let view ← freshSlot (Core.Ty.slice elem).spelling
   emit site ["slice.open",view,src,"0",toString n,"?"]
@@ -221,11 +229,13 @@ private def predicateOperands (site : Site) (cmp : Comparison) (x y : String) : 
       let shape := (← get).calls.comparableSequence?
       if let some left := shape ty then
         let some right := right.bind shape
-          | problem (site.token y) "sequence equality expects two integer arrays or slices"
-        let a ← compareSlice site x left
-        let b ← compareSlice site y right
+          | problem (site.token y) "sequence equality expects an integer array, slice or typed window"
+        let some op := Callables.comparisonOp? left right
+          | problem (site.token y) "view equality expects two views of the same unrestricted integer type"
+        let a ← compareSequence site x left
+        let b ← compareSequence site y right
         let same ← freshWord
-        emit site ["slice.equal",same,a,b]
+        emit site [op,same,a,b]
         if a != x then emit site ["drop",a]
         if b != y then emit site ["drop",b]
         return ("eq",same,"1")
@@ -1669,12 +1679,7 @@ mutual
         i := i+1
       -- A later operand can edit the parent. Open the loans after it finishes.
       for (_,formal,ty) in views.windows do
-        let src := names.get! formal
-        let site := t.toSite
-        let n ← freshWord
-        let dst ← freshSlot ty
-        emit site ["view.len",n,src]
-        emit site ["view.open",dst,src,"0",n,"?"]
+        let dst ← openWholeView t.toSite (names.get! formal) ty
         names := names.insert formal dst
       return (names,windows,residents,owners)
     let mut names := names

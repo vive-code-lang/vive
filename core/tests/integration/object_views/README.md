@@ -24,6 +24,19 @@ specializing a generic view changes its `stride` literal, the
 [source reader](../../../Vive/Compiler/Correspondence/Selection.lean)
 checks the original query, the destination and both element layouts.
 
+For two windows of the same concrete unrestricted integer type, use `==` or
+`!=` to compare their lengths and contents. In [same_samples](access.vive),
+both windows borrow `i16` samples from the same caller-owned bytes. They may
+overlap. Comparing two empty windows returns true.
+
+```vive
+fn same_samples(data:mutbytes, count first size:word) -> same:word
+  rows := byte_view<i16>(data)?
+  left := rows[..count]
+  right := rows[first, size]
+  return left == right
+```
+
 With a `view<T>` or `mutview<T>` parent, `view.open` takes both `first`
 and `count` in **elements of T**. A fresh Surface local inherits the
 parent’s type and access. Declare a `view<T>` child explicitly to borrow
