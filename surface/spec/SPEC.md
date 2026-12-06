@@ -1898,6 +1898,12 @@ The checker rejects empty intervals and intervals that exceed the chosen
 type. Type identity includes both the interval and its representation.
 The full interval of a fixed integer denotes that integer type.
 
+In a logical function, `T.min` and `T.max` denote the inclusive endpoints
+of an integer type, including `word`, fixed integers, named ranges and their
+aliases. Each endpoint acts as a mathematical integer literal in the receiving
+context. For instance, `i64.min` fits an `i64` result and `u8.max` exceeds
+an `i8` result. A local place named `T` takes precedence for field access.
+
 ```vive
 type Score = range<-40,100>
 type WideScore = range<-40,100,i32>

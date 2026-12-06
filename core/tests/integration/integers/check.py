@@ -35,6 +35,9 @@ def main():
     u8, u16, u32, u64 = c.c_uint8, c.c_uint16, c.c_uint32, c.c_uint64
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
+        exercise(root, 'lower_bound', [u64], i64, [(1, -40), (0, -2**63)])
+        exercise(root, 'upper_bound', [u64], u64, [(2**64 - 1, 100), (0, 2**32 - 1)])
+        exercise(root, 'projected_bound', [u64], u64, [(9, 2**64 - 10), (0, 2**64 - 1)])
         exercise(root, 'truncate', [u64], u64, [(2**64 - 1, 2**32 - 1)])
         exercise(root, 'lookup', [u8, u16], u64, [(2, 256, 90), (3, 1, None), (0, 0, None)])
         exercise(root, 'compare_score', [u8, i16], u64, [(255, -1, 2), (255, 255, 1), (0, 256, 0)])
@@ -75,6 +78,7 @@ def main():
         for text in ['proc bad in x?:range<-,1> ok x err -\n  int.set x 0\n  return ok\nend',
                      'proc bad in x?:i16 ok x err -\n  int.set x -\n  return ok\nend',
                      'type Bad = range<0,256,u8>', 'fn bad(x:i16) -> y:i8 = x',
+                     'fn bad() -> y:i8 = u8.max',
                      'fn bad(x:i16) -> y:word = x', 'fn bad(x:u8) -> y:i8 = x',
                      'fn bad(a:u8, b:i8) -> result:bool = a < b',
                      'record Row id:word derive copy forget\nrecord Col id:word derive copy forget\n'

@@ -81,6 +81,7 @@ structure Cursor where
   collectedCalls : Option (List String) := none
   logicalFrame : Bool := false
   fieldNames : Std.HashMap String (String × List String) := {}
+  integerBounds? : String → Option (Int × Int) := fun _ => none
   deriving Inhabited
 
 /-- Recover a bare spelling when a place alias is also a code name. An
@@ -99,6 +100,13 @@ def Cursor.placeExpr (c : Cursor) (t : Token) : Expr :=
 
 def Cursor.hasPlace (c : Cursor) (name : String) :=
   c.placeNames.contains name || c.procedureNames.contains name
+
+/-- A place shadows a type in a dotted expression. Endpoints expand as
+    ordinary integer literals in the receiving expression's domain. -/
+@[inline] def Cursor.integerLimit? (c : Cursor) (root field : String) (typeName : Unit → String) : Option Int :=
+  if c.logicalFrame && (field == "min" || field == "max") && !c.hasPlace root then
+    (c.integerBounds? (typeName ())).map fun (lo,hi) => if field == "min" then lo else hi
+  else none
 
 open scoped Pass.Recursion
 
@@ -205,6 +213,14 @@ def Parser.patternPayloads : Parse (Array Token) := do
 /-- A call's located token covers its complete, possibly qualified callee name. -/
 def callName (root : Token) (fields : Array Token) : Token :=
   if fields.isEmpty then root else {root with text := String.intercalate "." (root.text :: fields.toList.map (·.text))}
+
+def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) : Expr := Id.run do
+  if !fields.isEmpty then
+    let typeName := fun () => (callName root fields.pop).text
+    if let some value := c.integerLimit? root.text fields.back!.text typeName then
+      let magnitude := Expr.literalAt root.toSite value.natAbs
+      return if value < 0 then .unary {root with text := "-"} magnitude else magnitude
+  return fields.foldl .field (c.placeExpr root)
 
 /-- Recover the spelling represented by a source coordinate in an editor diagnostic.
     Field reads have separate tokens; a qualified function call carries one name. -/
@@ -372,7 +388,7 @@ mutual
               unless ← accept "," do break
             expect ")"
           pure (.call name args)
-        else pure (fields.foldl .field ((← get).placeExpr root))
+        else pure ((← get).fieldExpr root fields)
   partial_fixpoint
 
   def Parser.argument (logical : Bool) : Parse Expr := do

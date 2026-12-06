@@ -30,10 +30,28 @@ def recording (name : Token) (s : Cursor) :=
 
 theorem recording_span (name : Token) (s : Cursor) : Span s (recording name s) := ⟨rfl, Nat.le_refl _⟩
 
-/-- Reading a qualified spelling preserves the lexical root at its
-    first token, including a scoped alias to an existing field. -/
-theorem Span.placeExpr (h : Span s t) (n : Token) : t.placeExpr n = s.placeExpr n :=
-  congrArg (·.placeExpr n) h.same
+/-- Reading a qualified spelling preserves resolution from its first token. -/
+theorem Span.fieldExpr (h : Span s t) (n : Token) (xs : Array Token) :
+    t.fieldExpr n xs = s.fieldExpr n xs := congrArg (·.fieldExpr n xs) h.same
+
+private theorem ordinary_fields {s : Cursor} (h : s.logicalFrame = false) (n : Token) (xs : Array Token) :
+    s.fieldExpr n xs = xs.foldl Expr.field (s.placeExpr n) := by
+  simp [Cursor.fieldExpr, Cursor.integerLimit?, h, Id.run]
+
+theorem place_shadows_endpoint {s : Cursor} (n : Token) (xs : Array Token)
+    (place : s.hasPlace n.text = true) :
+    s.fieldExpr n xs = xs.foldl Expr.field (s.placeExpr n) := by
+  simp [Cursor.fieldExpr, Cursor.integerLimit?, place, Id.run]
+
+/-- An endpoint projection is a literal at the use site, with a separate
+    unary sign for negative bounds so the receiving domain checks the value. -/
+theorem endpoint_literal {s : Cursor} (n key : Token) (lo hi : Int)
+    (logical : s.logicalFrame = true) (free : s.hasPlace n.text = false)
+    (bounds : s.integerBounds? n.text = some (lo,hi)) (which : key.text = "min" ∨ key.text = "max") :
+    let value := if key.text == "min" then lo else hi
+    let magnitude := Expr.literalAt n.toSite value.natAbs
+    s.fieldExpr n #[key] = if value < 0 then .unary {n with text := "-"} magnitude else magnitude := by
+  cases which <;> simp [Cursor.fieldExpr, Cursor.integerLimit?, callName, Id.run, *]
 
 /-- A bare label has its authored spelling even in a scope that binds a
     field at the same name. The expression still denotes the live field. -/
@@ -222,7 +240,7 @@ private theorem implementation {word : String} (name : word ∉ headWords) (digi
         let fn := callName root xs
         recordCall fn
         return .call fn (← parseArguments mode)
-      return xs.foldl Expr.field ((← get).placeExpr root)) := by
+      return (← get).fieldExpr root xs) := by
   rw [primary] <;> try solve | intro h; subst word; simp [headWords] at name
   unfold field parseArguments arg
   simp only [Token.isDecimal,Token.isBase10, digit, plain, Bool.false_and, Bool.false_eq_true, ↓reduceIte, bind_assoc, ite_bind,
@@ -245,7 +263,7 @@ theorem primary_reference_iff {word : String} (value : s.logicalFrame = false) (
 
   constructor
   · rintro ⟨root, xs, u, links, ⟨stop, rfl, rfl⟩ | ⟨start, args, values, rfl⟩⟩
-    · rw [(Span.advance.trans links.span).placeExpr]
+    · rw [(Span.advance.trans links.span).fieldExpr, ordinary_fields value]
       simpa using Reference.fields (child := ReadExpr) root links stop
     · have h : Arguments ReadExpr (recording (callName (token s) xs.toList.toArray) (advance u)) args t := by
         simpa using values
@@ -253,7 +271,8 @@ theorem primary_reference_iff {word : String} (value : s.logicalFrame = false) (
   · intro h
     cases h with
     | @fields names out root links stop =>
-      exact ⟨root, names.toArray, _, by simpa using links, .inl ⟨stop, by simp [(Span.advance.trans links.span).placeExpr], rfl⟩⟩
+      exact ⟨root, names.toArray, _, by simpa using links,
+        .inl ⟨stop, by simp [(Span.advance.trans links.span).fieldExpr, ordinary_fields value], rfl⟩⟩
     | @call names u args t root links start values =>
       exact ⟨root, names.toArray, _, by simpa using links, .inr ⟨start, _, values, rfl⟩⟩
 
@@ -270,7 +289,7 @@ inductive Member (xs : Array Token) (s : Cursor) : ForInStep (Array Token) → C
 
 inductive Qualified (mode : Bool) (child : ExprRule) (s : Cursor) : Expr → Cursor → Prop
   | fields (root : Component s n u) (rest : Steps Member #[] u xs t) (end_ : (token t).text ≠ "(") :
-      Qualified mode child s (xs.foldl Expr.field (s.placeExpr n)) t
+      Qualified mode child s (s.fieldExpr n xs) t
   | call (root : Component s n u) (rest : Steps Member #[] u xs v) (open_ : (token v).text = "(")
       (args : Arguments (CallActual mode child) (recording (callName n xs) (advance v)) vals t) :
       Qualified mode child s (.call (callName n xs) vals) t
@@ -318,14 +337,14 @@ theorem qualified_iff {word : String} (ordinaryName : word ∉ headWords)
   simp [and_assoc,exists_and_left]
   constructor
   · rintro ⟨id,_,_,app,_,_,rest,⟨stop,rfl,rfl⟩ | ⟨start,_,vals,rfl⟩⟩
-    · rw [((Span.advance.trans app.span).trans (members_span rest)).placeExpr]
+    · rw [((Span.advance.trans app.span).trans (members_span rest)).fieldExpr]
       exact .fields ⟨id,app⟩ rest stop
     · exact .call ⟨id,app⟩ rest start vals
   · intro h
     cases h with
     | fields root rest stop =>
       have same := (Span.advance.trans root.2.span).trans (members_span rest)
-      exact ⟨root.1,_,_,root.2,_,_,rest,.inl ⟨stop,by rw [same.placeExpr],rfl⟩⟩
+      exact ⟨root.1,_,_,root.2,_,_,rest,.inl ⟨stop,by rw [same.fieldExpr],rfl⟩⟩
     | call root rest start vals => exact ⟨root.1,_,_,root.2,_,_,rest,.inr ⟨start,_,vals,rfl⟩⟩
 
 end Applications

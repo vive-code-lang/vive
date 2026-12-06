@@ -3,7 +3,23 @@ import ../../../std/word_product.vive
 
 type Score = range<-40,100>
 type WideScore = range<-40,100,i32>
+type ResultScore = Score
 record Pair left:i16 right:i16 derive copy forget
+record Bounds min max:word derive copy forget
+
+fn lower_bound(score:word) -> result:i64
+  if score
+    return ResultScore.min
+  return i64.min
+
+fn upper_bound(x:word) -> result:word
+  select.eq result x word.max Score.max u32.max
+
+fn projected_bound(x:word) -> result:word
+  if x
+    word := Bounds(x, u64.max)
+    return word.max - word.min
+  return word.max
 
 private fn i32(x:word) -> bits:word = x & 0xffffffff
 fn truncate(x:word) -> result:word

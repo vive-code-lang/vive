@@ -123,7 +123,7 @@ inductive PredicateForm where
 def RecordShapes.predicateForm? (shapes : RecordShapes) (ty : String) : Option PredicateForm := do
   if ty == "bool" then return .literals
   guard (shapes.fixedInteger ty)
-  let d ← (shapes.scalar? ty).bind Core.Ty.intDomain?
+  let d ← shapes.integerDomain? ty
   if d.unrestricted then return .bits
   guard (d.contains 0 && d.contains 1)
   return .literals

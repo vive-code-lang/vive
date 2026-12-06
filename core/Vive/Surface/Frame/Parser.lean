@@ -437,15 +437,27 @@ def resolveArgument := mapArgument resolve
 
 /-- Only names visible in the caller can denote its existing storage.
     A compound or quoted operand can name a slot that no token reserved. -/
-def State.operand (st : State) (stops : List String) : Parse String := do
+def readOperand (cursor : Cursor) (hidden : String → Bool) (stops : List String) : Parse String := do
   let site ← Surface.peek
   let word ← parseWord stops
-  if st.cursor.hasPlace word then return word
+  if cursor.hasPlace word then return word
   mapArgument (fun path => do
     let root := path.takeWhile (· != '.')
-    if !st.cursor.hasPlace root && (st.types.contains root || st.bindings.contains root) then
+    if path != root then
+      let fields := path.splitOn "."
+      if let some n := cursor.integerLimit? root fields.getLast! (fun () => ".".intercalate fields.dropLast) then
+        return toString n
+    if !cursor.hasPlace root && hidden root then
       syntaxError site s!"no visible place '{root}'"
     return path) word
+
+def State.operand (st : State) :=
+  readOperand st.cursor fun root => st.types.contains root || st.bindings.contains root
+
+def RecordShapes.integerBounds? (shapes : RecordShapes) (calls : Callables) (ty : String) : Option (Int × Int) := do
+  guard (!calls.parameters.contains ty)
+  let d ← shapes.integerDomain? (calls.nominals.resolve ty)
+  return (d.lo,d.hi)
 
 def wordsUntil (stops : List String) : Compile String := syntaxP <| parseWord stops
 

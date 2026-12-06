@@ -80,12 +80,13 @@ structure SyntaxContext where
   places : Std.HashSet String
   fieldNames : Std.HashMap String (String × List String) := {}
   exits? : Option Frame.LogicalExits := none
+  integerBounds? : String → Option (Int × Int) := fun _ => none
 
 def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
   let tokens := words.tokens.toArray
   let eof := (tokens.back?.getD default).toSite.token "<eof>"
   {path := ctx.path, tokens := tokens.push eof, placeNames := ctx.places, logicalFrame := ctx.logical,
-   fieldNames := ctx.fieldNames}
+   fieldNames := ctx.fieldNames,integerBounds? := ctx.integerBounds?}
 
 def Phrase.read (ctx : SyntaxContext) (words : Phrase) (reader : Parse α) : Except String α := do
   let (value, rest) ← Pass.finish reader (words.cursor ctx)
@@ -196,16 +197,18 @@ private def root : Frame.CallOperand → String
 /-- Preserve the parsed expressions of an explicit window. The raw
     operand spellings also serve primitives in physical frames. -/
 private def callArguments : Parse (List String × Option (List Frame.CallOperand)) := fun cursor =>
-  match Frame.parseCallOperands cursor with
+  let operand := Frame.readOperand cursor (fun _ => false)
+  let words := Frame.parseOperands id (operand [",",")"])
+  match Frame.readCallOperands operand cursor with
   | .ok written rest =>
     let args := written.map Prod.snd
     if args.all (· matches .place ..) then .ok (args.map root, none) rest
     else
-      let names := match Frame.parseArguments cursor with
+      let names := match words cursor with
         | .ok ns _ => ns
         | _ => args.map root
       .ok (names, some args) rest
-  | .error .. => match Frame.parseArguments cursor with
+  | .error .. => match words cursor with
     | .ok names rest => .ok (names, none) rest
     | .error e rest => .error e rest
 

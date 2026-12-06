@@ -82,6 +82,9 @@ def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty 
   let .named name _ := t | none
   (shapes.lookup? name).bind (·.scalarAlias)
 
+def RecordShapes.integerDomain? (shapes : RecordShapes) (ty : String) : Option Core.IntDomain :=
+  (shapes.scalar? ty).bind Core.Ty.intDomain?
+
 def RecordShapes.isInteger (shapes : RecordShapes) (ty : String) (wordAllowed := true) :=
   if ty == "word" then wordAllowed
   else (Core.IntRep.ofName? ty).isSome || ty.startsWith "range<" ||

@@ -720,7 +720,10 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
   let types := Std.HashMap.ofList (formals.filterMap fun f => f.type.map fun ty => (f.name,ty))
   let reserved := tokens.foldl (fun occupied t => occupied.insert (symbolText t)) scope
   let (_,s) ← Pass.finish (compileBody contents) {
-    cursor := {path,tokens,placeNames := scope,logicalFrame := logical.isSome}
+    cursor := {
+      path,tokens,placeNames := scope,logicalFrame := logical.isSome
+      integerBounds? := shapes.integerBounds? calls
+    }
     procedure := proc.name
     signature,file,types,scope,reserved,logical,shapes,calls,tables,codes,placeTypes
     observed := if observe then some {} else none}
