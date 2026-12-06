@@ -67,7 +67,7 @@ theorem OwnerShape.of_header (layout : Inline.Sized rs t) (h : Foreign.headerVal
     | _ => first | exact .leaf rfl | contradiction
 
 def OwnerCarrier (t : Ty) (mode : MethodMode) (shape : Ty → Prop) :=
-  ∃ elem, ((mode = .output ∧ t = .ref elem) ∨ t = elem) ∧ shape elem
+  ∃ elem, (((mode = .input ∨ mode = .output) ∧ t = .ref elem) ∨ t = elem) ∧ shape elem
 
 private theorem private_carrier (hit : (Foreign.privateCarrier? rs (ty,mode)).isSome) :
     OwnerCarrier ty mode (fun e => Foreign.privateCarrier? rs (ty,mode) = some e ∧ referent ty = e) := by
@@ -75,7 +75,8 @@ private theorem private_carrier (hit : (Foreign.privateCarrier? rs (ty,mode)).is
       (if b then some e else none) = some e := by cases b <;> simp_all
   cases mode <;> cases ty <;> try contradiction
   all_goals first
-    | exact ⟨_,Or.inl ⟨rfl,rfl⟩,present hit,rfl⟩
+    | exact ⟨_,Or.inl ⟨.inl rfl,rfl⟩,present hit,rfl⟩
+    | exact ⟨_,Or.inl ⟨.inr rfl,rfl⟩,present hit,rfl⟩
     | exact ⟨_,Or.inr rfl,present hit,rfl⟩
 
 def Boundary (rs : List Record) (t : Ty) (mode : MethodMode) :=
@@ -139,6 +140,33 @@ private theorem scoped_param (ok : Foreign.checkProfile d rs = .ok ())
     Bool.false_eq_true,↓reduceIte,pure_bind] at ok
   split at ok <;> try contradiction
   exact Check.forM_ok ok arg
+
+/-- A private reader input stays live on both exits and transfers no ownership. -/
+theorem reader_input (ok : Foreign.checkProfile d rs = .ok ())
+    (table : d.nativeLeaf = some (.indirect member)) (borrows : d.foreignMode.borrowsBytes)
+    (arg : s ∈ d.args.drop 1) (reader : Foreign.readerInput? rs (s.ty,s.methodMode) = some e)
+    (outcome : Bool) :
+    s.ty = .ref e ∧ s.methodMode = .input ∧ s.live = true ∧ d.liveOnExit outcome s = true ∧
+      Foreign.takesOwner rs (s.ty,s.methodMode) = false ∧ Foreign.editsOwner rs s = false := by
+  obtain ⟨ref,mode⟩ : s.ty = .ref e ∧ s.methodMode = .input := by
+    have selected {b : Bool} {t : Ty} (hit : (if b then some t else none) = some e) : t = e := by
+      cases b <;> simp_all
+    cases t : s.ty <;> cases m : s.methodMode <;> rw [t,m] at reader <;> try contradiction
+    exact ⟨congrArg Ty.ref (selected reader),rfl⟩
+  have take_ : Foreign.takesOwner rs (s.ty,s.methodMode) = false := by rw [ref,mode]; rfl
+  have edit : Foreign.editsOwner rs s = false := by rw [Foreign.editsOwner,mode]; rfl
+  have proc := scoped_param ok table borrows arg
+  simp only [Foreign.checkScopedParam,table,ref,mode,Foreign.takesOwner,Foreign.givesOwner,
+    Foreign.receiverLoan?,Ty.isBorrowed,Bool.true_and,Bool.not_true,Bool.and_false,Bool.false_and,
+    Option.isSome_none,Bool.false_eq_true,↓reduceIte] at proc
+  obtain ⟨_,checked,_⟩ := bind_ok proc
+  simp only [Foreign.checkedParam,ref,Ty.isByteView,Foreign.param,table,borrows,Bool.and_false,
+    Bool.false_eq_true,↓reduceIte,pure_bind] at checked
+  split at checked <;> try contradiction
+  rename_i retained
+  simp only [Bool.and_eq_true] at retained
+  obtain ⟨⟨live,yes⟩,no⟩ := retained
+  exact ⟨ref,mode,live,by cases outcome <;> assumption,take_,edit⟩
 
 /-- An open method takes a live owner. Its caller records a vacant
     actual on both success and refusal. -/
