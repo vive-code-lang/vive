@@ -714,7 +714,9 @@ provider supplies a header, the C compiler can inline its definition
 in the worker. Use `separate` when you need an independent unit.
 
 A call such as `convert(1, x)?` may need just one branch of a
-shared worker. After planning loops, the compiler groups calls by
+shared worker. A word operation on two literals, such as `16 >> 3`,
+also supplies a known input on its successful exit. After planning
+loops, the compiler groups calls by
 their known inputs. If each group reduces the worker to fewer
 instructions and no calls, the planner charges the sum of those
 smaller bodies against the remaining budget. Editing the worker

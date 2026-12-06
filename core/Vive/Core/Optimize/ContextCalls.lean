@@ -69,6 +69,10 @@ private def formals (site : Site) (q : CheckedProc) (actuals : List Nat) : Argum
     guard (s.ty == .word && s.live)
     let n ← match site.caller.graph.valueAt? site.pc i with
       | some (.literal k) => some k
+      | some (.result pc _ true) =>
+        match site.caller.code[pc]! with
+        | .step (.bin op _ (.lit a) (.lit b)) .. => some (op.eval a b)
+        | _ => site.literals.get[i]?
       | _ => site.literals.get[i]?
     return (formal,n)
 

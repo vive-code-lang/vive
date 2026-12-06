@@ -376,6 +376,8 @@ fn total n -> result
     cases = [("mode", 3), ("n", 3), ("n", 5), ("mode", 5)]
     for i, (slot, addend) in enumerate(cases):
         source = program.replace("key = mode", "key = " + slot).replace("+% 3", f"+% {addend}")
+        if i == 3:
+            source = source.replace("select_word(1, n)", "select_word(2 >> 1, n)")
         (work / "lib.vive").write_text(source)
         info = build(work, f"branch{i}")
         lib = ctypes.CDLL(info["output"])
