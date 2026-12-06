@@ -57,7 +57,7 @@ def grouping (plan : Plan p) : Grouping :=
 /-- Keep a bit field at the width of the operation that consumes it.
     Stop at narrow arithmetic: its smaller lanes can be useful. -/
 private def laneWidths (plan : Plan p) (fields : Array (Span × Value))
-    (used : Array Bool) (choices : Array (Option String)) : Array Nat := Id.run do
+    (used : Array Bool) (folded : Array (Option String)) : Array Nat := Id.run do
   let terms := plan.body.terms
   if !plan.tables.isEmpty then
     let mut widths := Array.replicate terms.size 8
@@ -71,8 +71,8 @@ private def laneWidths (plan : Plan p) (fields : Array (Span × Value))
   let bits := bytes * 8
   let demand := fun (widths : Array Nat) (v : Value) => Id.run do
     let .term i := v | return widths
-    -- SignedLanes already computed both arms of this choice at 32 bits.
-    if choices[i]!.isSome then return widths.set! i (min bits 32)
+    -- The folded operation already uses 32-bit operands.
+    if folded[i]!.isSome then return widths.set! i (min bits 32)
     let .binary op .. := terms[i]! | return widths
     return if op matches .band | .bor | .xor | .shl | .shr then widths.set! i bits else widths
   let mut widths := Array.replicate terms.size 8
@@ -164,8 +164,8 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   let bounds := plan.wordBounds.get
   let bindings? (used : Array Bool) : Option (Array String) := Id.run do
     let mut terms := #[]
-    let (used, choices) := SignedLanes.choices exprs plan cap used
-    let widths := if fitted then laneWidths plan outputs used choices else #[]
+    let (used, folded) := SignedLanes.projections exprs plan cap used
+    let widths := if fitted then laneWidths plan outputs used folded else #[]
     for (node,i) in plan.body.terms.toList.zipIdx do
       unless used[i]! do continue
       if let .fromInt32 _ signed x := node then
@@ -189,7 +189,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
             (readElement field src).toArray ++ #[s!"          lv{i} = value;", "        }"]
           continue
       let bits := widths[i]?.getD minBits
-      let some line := SignedLanes.bind? narrow exprs plan cap bounds i node choices[i]! bits | return none
+      let some line := SignedLanes.bind? narrow exprs plan cap bounds i node folded[i]! bits | return none
       terms := terms.push line
     return some terms
   let final (ws : Array (Nat × Value)) := ws.map fun (i,v) =>

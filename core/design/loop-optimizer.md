@@ -260,6 +260,16 @@ The [native code](../Vive/Core/Native/LoopLanes.lean) tests the original
 condition once, then fits only the selected map's streams. The scalar
 header resumes at the first unprocessed lane, including on a short view.
 
+A low-bit mask can also narrow the arithmetic leading to it. In
+`(x +% bias) & 255`, adding the low 32 bits of each operand gives
+the same output byte even if the full sum wraps. The
+[renderer](../Vive/Core/Native/SignedLanes.lean) follows single-use
+operations up to the mask. A second use inside the loop keeps the
+shared computation at its original width. A right shift needs a
+separate range proof because it can move high bits into the result.
+[Word identities](../Vive/Core/LowWordBounds.lean) justify truncating
+modular arithmetic. Overflow tests still observe the original words.
+
 Some maps store a narrow field and keep the last full value. For
 example, [`retain_full`](../tests/integration/typed_lanes/maps.vive)
 writes the low byte but returns the whole sum. A direct integer map can

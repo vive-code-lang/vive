@@ -253,9 +253,11 @@ def map_frames():
     yield Frame("optional_payload", (src, b""), dst, (9,), True, bytes([12]) * 33)
     yield Frame("optional_payload", (src, extra), dst, (6,), False, bytes([137]) * 17 + dst[17:])
     yield Frame("alternating_payload", (src, extra), dst, (6,), False, bytes((137, 10)) * 9 + dst[18:])
-    for count in (0, 1, 23, 33):
-        yield Frame("retain_full", (bytes(range(33)),), dst[:count], (256,), True,
-                    bytes(range(count)), 255 + count if count else 0)
+    for bias in (256, 2**64 - 17):
+        for count in (0, 1, 16, 23, 33):
+            sums = [(bias + i) % 2**64 for i in range(count)]
+            yield Frame("retain_full", (bytes(range(33)),), dst[:count], (bias,), True,
+                        bytes(v & 255 for v in sums), sums[-1] if sums else 0)
     data = bytes(34) + b"!"
     yield Frame("retain_shifted", (), data, (0, 0, 65537), True, data, 0)
     yield Frame("retain_shifted", (), data, (0, 18, 65537), True, bytes((1, 0)) * 17 + b"!", 65537)

@@ -3,6 +3,7 @@ import Vive.Core.Optimize.Loops.Lanes.Render
 import Vive.C.Word
 import Vive.IEEE
 import Vive.Core.WordNarrow.Shift
+import Vive.Core.LowWordPlan
 
 namespace Vive.Core.Native.SignedLanes
 
@@ -34,31 +35,35 @@ private def shiftCap (cap : Value → Nat) : Value → Nat
 private def fitsShift32 (cap : Value → Nat) (a b : Value) :=
   WordNarrow.fitsShift32 (cap a) (shiftCap cap b)
 
-/-- Only the low 32 bits reach a narrow choice. Wrapping arithmetic and
+-- A single-use tree of this depth adds at most 15 binary operations to one C expression.
+private def expressionDepth := 4
+
+/-- Only the low 32 bits reach a narrow choice or mask. Wrapping arithmetic and
     bitwise operations need only those bits of their inputs. A logical
     right shift can bring higher bits down, so require a bounded input.
     Leave shared nodes, reads and floating operations at their definitions. -/
 private def lowExpr (s : Syntax) (plan : Plan p) (cap : Value → Nat) (uses : Array Nat)
-    (depth : Nat) (v : Value) : StateM (Array Bool) (Option String) := do
+    (eligible : Nat → Bool) (depth : Nat) (keep : Bool) (v : Value) : StateM (Array Bool) (Option String) := do
   let depth + 1 := depth | return none
   let .term i := v | return none
-  unless uses[i]! == 1 do return none
+  unless eligible i do return none
   let .binary op a b := plan.body.terms[i]! | return none
   let allowed : Bool := match op with
-    | .add | .sub | .mul | .band | .bor | .xor => true
     | .shl => shiftCap cap b < 32
     | .shr => fitsShift32 cap a b
-    | _ => false
+    | _ => LowWord.modular op
   unless allowed do return none
-  modify (·.set! i false)
-  let x ← lowExpr s plan cap uses depth a
-  let y ← lowExpr s plan cap uses depth b
+  -- If an ancestor remains live at full width, it still needs these inputs.
+  let keep := keep || uses[i]! > 1
+  unless keep do modify (·.set! i false)
+  let x ← lowExpr s plan cap uses eligible depth keep a
+  let y ← lowExpr s plan cap uses eligible depth keep b
   return some ("(" ++ C.binary op (x.getD (low s plan a)) (y.getD (low s plan b)) ++ ")")
 
 /-- Compare at the compute width only when both full operands fit. -/
 private def choice (s : Syntax) (plan : Plan p) (cap : Value → Nat) (uses : Array Nat)
     (t : Test) (a b : Value) : StateM (Array Bool) (Option String) := do
-  let expr := lowExpr s plan cap uses 4
+  let expr := lowExpr s plan cap uses (fun i => uses[i]! == 1) expressionDepth false
   let x ← expr a
   let y ← expr b
   if x.isNone && y.isNone then return none
@@ -72,35 +77,46 @@ private def choice (s : Syntax) (plan : Plan p) (cap : Value → Nat) (uses : Ar
     pred := (if t.takeTrue then "(" else "!(") ++ cmp ++ ")"
   return some (s.choose pred (x.getD (low s plan a)) (y.getD (low s plan b)))
 
-/-- Keep a short expression inside a narrow choice so C can predicate
-    operations at their compute width before packing the result. -/
-def choices (s : Syntax) (plan : Plan p) (cap : Value → Nat) (used : Array Bool) :
+/-- A mask fitting 32 bits observes a modular predecessor only modulo
+    2³² (LowWord.modular_congr, LowWord.mask_congr). Take either
+    orientation of the mask. -/
+private def masked? (cap : Value → Nat) (value mask : Value)
+    : Option (Nat × Value) := do
+  let .term k := value | none
+  guard (cap mask < UInt32.size && cap value ≥ UInt32.size)
+  return (k,mask)
+
+/-- Fold low-word expressions into their observers. Keep terms that still
+    have a full-word use, including the final values of a map. -/
+def projections (s : Syntax) (plan : Plan p) (cap : Value → Nat) (used : Array Bool) :
     Array Bool × Array (Option String) := Id.run do
   let bounds := plan.wordBounds.get
-  let mut candidates := #[]
+  let mut selections := #[]
+  let mut masks := #[]
   for (node,i) in plan.body.terms.toList.zipIdx do
-    if let .select t a b := node then
-      if used[i]! then
-        candidates := candidates.push (i,t,a,b)
-  let mut choices := Array.replicate used.size none
-  if candidates.isEmpty then return (used, choices)
+    unless used[i]! do continue
+    match node with
+    | .select t a b => selections := selections.push (i,t,a,b)
+    | .binary .band a b =>
+      if let some op := masked? cap a b <|> masked? cap b a then
+        masks := masks.push (i,op)
+    | _ => pure ()
+  let mut folded := Array.replicate used.size none
+  if selections.isEmpty && masks.isEmpty then return (used, folded)
   let mut uses := Array.replicate used.size 0
   let count := fun (ns : Array Nat) v => match v with
     | Value.term i => ns.set! i (ns[i]! + 1) | _ => ns
-  let mut masked := Array.replicate used.size false
-  for node in plan.body.terms do
-    uses := node.operands.foldl count uses
-    if let .binary .band x y := node then
-      if let .term i := x then
-        if cap y < UInt32.size then masked := masked.set! i true
-      if let .term i := y then
-        if cap x < UInt32.size then masked := masked.set! i true
+  let masked := masks.foldl (fun flags (_,i,_) => flags.set! i true) (Array.replicate used.size false)
+  for node in plan.body.terms do uses := node.operands.foldl count uses
   for t in plan.body.tests do uses := count (count uses t.left) t.right
   for (_,v) in plan.body.fields do uses := count uses v
-  for (_,v) in plan.writebacks do uses := count uses v
   for r in plan.reductions do uses := count uses r.value
+  -- Direct maps can publish the final lap separately. Staged groups
+  -- need the full values each time a group succeeds.
+  let perLap? := if !masks.isEmpty && plan.fittedMap then some uses else none
+  for (_,v) in plan.writebacks do uses := count uses v
   let mut live := used
-  for (i,t,a,b) in candidates do
+  for (i,t,a,b) in selections do
     -- A sole narrow mask after the choice discards the high bits of either
     -- arm. Any other observer, including a live writeback, needs the word.
     let fits := decide (StoredWord.decode bounds[i]! < UInt32.size)
@@ -111,8 +127,27 @@ def choices (s : Syntax) (plan : Plan p) (cap : Value → Nat) (used : Array Boo
       {s with choose := fun test yes no => s!"vv_select({test}, {yes}, {no})"}
     let (expr, rest) := (choice select plan cap uses t a b).run live
     live := rest
-    choices := choices.set! i expr
-  return (live, choices)
+    folded := folded.set! i expr
+  if masks.isEmpty then return (live, folded)
+  let observers := perLap?.getD uses
+  -- Keep the original chain when an interior word also feeds another
+  -- computation. A narrow input can be shared at its existing width.
+  let mut shared : Array Bool := Array.emptyWithCapacity used.size
+  for node in plan.body.terms do
+    let i := shared.size
+    let inherited := fun v => match v with
+      | Value.term j => shared[j]!
+      | _ => false
+    shared := shared.push (cap (.term i) ≥ UInt32.size &&
+      (observers[i]! > 1 || node.operands.any inherited))
+  let eligible := fun i => !shared[i]! && cap (.term i) ≥ UInt32.size
+  for (i,k,mask) in masks do
+    unless live[i]! do continue
+    let (result,rest) := (lowExpr s plan cap uses eligible expressionDepth false (.term k)).run live
+    if let some expr := result then
+      live := rest
+      folded := folded.set! i (some (C.binary .band expr (low s plan mask)))
+  return (live, folded)
 
 /-- A sign-extended Int32 shifts to its sign for every Core count ≥ 32.
     Clamp the effective count before using the existing 32-bit signed helper. -/
@@ -144,9 +179,8 @@ private def narrow? (s : Syntax) (plan : Plan p) (cap : Value → Nat)
     guard (fitsShift32 cap a b)
     return C.binary op (low s plan a) (low s plan b)
   guard (rep != .word)
+  if LowWord.modular op then return C.binary op (low s plan a) (low s plan b)
   match op with
-  | .add | .sub | .mul | .band | .bor | .xor =>
-    return C.binary op (low s plan a) (low s plan b)
   | .ashr .u64 =>
     let (v,k) ← shift32? plan node
     return s.binary (.ashr .u32) (low s plan v) (s.word (.lit k))
@@ -157,11 +191,11 @@ private def narrow? (s : Syntax) (plan : Plan p) (cap : Value → Nat)
     at either width. An arithmetic shift additionally needs a signed input
     bound. Other operations consume their original full-width operands. -/
 def bind? (ranges : Option WordRanges) (s : Syntax) (plan : Plan p) (cap : Value → Nat)
-    (bounds : StoredWord.Bounds) (i : Nat) (node : Term) (choice : Option String) (minBits : Nat) : Option String := do
+    (bounds : StoredWord.Bounds) (i : Nat) (node : Term) (folded : Option String) (minBits : Nat) : Option String := do
   let bits := max minBits (storageBits (StoredWord.decode bounds[i]!))
   let rep := ranges.elim .word fun rs => (Value.term i).wordRep rs
   let width := if rep == .signed32 then 32 else bits
-  let expr ← choice.orElse fun _ => (narrow? s plan cap rep node).orElse fun _ => s.expression? plan bounds node
+  let expr ← folded.orElse fun _ => (narrow? s plan cap rep node).orElse fun _ => s.expression? plan bounds node
   return s!"        const uint{width}_t lv{i} = {expr};"
 
 end Vive.Core.Native.SignedLanes
