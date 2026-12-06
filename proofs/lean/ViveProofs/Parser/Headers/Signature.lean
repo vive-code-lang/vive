@@ -64,4 +64,32 @@ theorem Template.valid (h : Template path defaults ts pair) : validName pair.1 :
 theorem Reusable.unique (a : Reusable path line text defaults table x) (b : Reusable path line text defaults table y) : x = y :=
   Except.ok.inj ((reusable_iff.mpr a).symm.trans (reusable_iff.mpr b))
 
+/-- Both module readers install the same declarations for later headers. -/
+def ScopeUpdate (s : Vive.Surface.Frame.HeaderScope) (path : String) (ts : Array Token)
+    (out : Vive.Surface.Frame.HeaderScope) :=
+  if Direct.word ts 1 = some ":" then
+    let start : Cursor := {path,tokens := ts}
+    (token start).text = "signature" ∧ (token (advance start)).text = ":" ∧
+    ∃ xs table t, Groups ["<eof>"] .places {} (Vive.Surface.Frame.Logical.declarationGroups (advance (advance start))) xs t ∧
+      Extension s.defaults.named xs table ∧ {s with defaults.named := table} = out
+  else
+    ∃ expanded name sig, Grouped s.signatures s.defaults ts expanded ∧ Template path s.defaults expanded (name,sig) ∧
+      ¬s.signatures.contains name ∧ {s with signatures := s.signatures.insert name sig} = out
+
+theorem scope_iff : Vive.Surface.Frame.Logical.signatureScope s path ts = .ok out ↔ ScopeUpdate s path ts out := by
+  unfold Vive.Surface.Frame.Logical.signatureScope ScopeUpdate
+  simp only [Direct.word_test]
+  split
+  · simp only [except_bind_ok,Prod.exists,finish_iff,signature_defaults_iff,pure,Except.pure,Except.ok.injEq]
+    simp only [and_assoc,exists_and_left,exists_eq_left']
+    constructor
+    · rintro ⟨kw,colon,_,t,⟨xs,fields,table,added,rfl⟩,eq⟩
+      exact ⟨kw,colon,xs,table,t,fields,added,eq⟩
+    · rintro ⟨kw,colon,xs,table,t,fields,added,eq⟩
+      exact ⟨kw,colon,_,t,⟨xs,fields,table,added,rfl⟩,eq⟩
+  · simp [signatureTokens,except_bind_ok,Prod.exists,template_iff,grouped_iff,and_assoc,exists_and_left]
+    refine exists_congr fun expanded => and_congr_right fun _ => exists_congr fun name =>
+      exists_congr fun sig => and_congr_right fun _ => ?_
+    cases eq : s.signatures.contains name <;> simp [Vive.Surface.failAt,pure,Except.pure,Functor.map,Except.map]
+
 end ViveProofs.Parser.Headers

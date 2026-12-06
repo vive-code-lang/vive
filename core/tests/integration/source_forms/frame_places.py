@@ -153,11 +153,18 @@ fn entry val n -> out
     run_cases(path, 'entry', work, [(13, 15), (2**64 - 1, 1)])
 
     provider = work / 'triples.vive'
-    provider.write_text("module triples; pub struct Point<T> align 8 { x y:T; z:u32; }\n")
+    provider.write_text("""module triples;
+pub struct Point<T> align 8 { x y:T; z:u32; }
+signature: self:&Self;
+signature Read(self) -> value:word;
+pub interface Coordinates { fn sum_xy: Read; }
+impl Coordinates for Point<word> { sum_xy = add_xy; }
+fn add_xy(p:&Point<word>) -> value:word = p.x +% p.y;
+""")
     path.write_text("""import triples.vive
 fn total(n:word) -> sum:word
   let row:Point<word> = Point(n, 2, 1)
-  return row.x +% row.y +% word(row.z)
+  return Coordinates.sum_xy(&row)? +% word(row.z)
 """)
     run_cases(path, 'total', work, [(13, 16), (2**64 - 1, 2)])
 

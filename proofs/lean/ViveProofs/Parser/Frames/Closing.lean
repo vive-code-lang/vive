@@ -95,6 +95,10 @@ theorem Selected.close (h : Selected file vis mob s x t) : Closing t := by
     | foreign d => exact d.close
 
 theorem Batch.close (h : Batch file value s xs t) : Closing t := by
+  unfold Batch at h
+  split at h
+  · obtain ⟨_,_,_,_,_,stop,_,rfl⟩ := h
+    exact .semi stop
   obtain ⟨_,_,_,_,_,_,g⟩ := h
   cases g with
   | interface_ _ ds => exact ds.close

@@ -326,20 +326,17 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
   if starts ["table"] then return {s with tables := addTable s.tables (lineTokens slice)}
   if starts ["private","table"] && !ctx.exportedOnly then
     return {s with privateTables := addTable s.privateTables (lineTokens slice).tail!}
-  if isPlaceDeclaration slice || Bodies.isSignatureDefault slice then
-    let parse := if Bodies.isSignatureDefault slice then Frame.Logical.signatureDefaults else Frame.Logical.placeDefaults
-    let (defaults,_) ← Pass.finish (parse s.defaults) {path := ctx.path,tokens := ← ctx.tokens r}
+  if isPlaceDeclaration slice then
+    let (defaults,_) ← Pass.finish (Frame.Logical.placeDefaults s.defaults) {path := ctx.path,tokens := ← ctx.tokens r}
     return {s with defaults}
   if Frame.ColumnTypes.starts slice then
     return {s with columnTypes := ← Frame.ColumnTypes.read (ctx.line r)}
   if Bodies.isCodeSelection slice then
     let names ← Frame.Logical.CodeScope.fileNames ctx.path (← ctx.tokens r)
     return {s with codeNames := names}
-  if starts ["signature"] then
-    let (n,sig) ← Frame.Logical.signatureTokens ctx.path (← ctx.tokens r) s.defaults s.signatures
-    if s.signatures.contains n then
-      Surface.failAt ctx.path (Surface.Site.atPosition r.number 1) "S_SIGNATURE" s!"duplicate signature '{n}'"
-    return {s with signatures := s.signatures.insert n sig}
+  if Bodies.isSignatureDefault slice || starts ["signature"] then
+    let headers ← Frame.Logical.signatureScope ⟨s.signatures,s.defaults⟩ ctx.path (← ctx.tokens r)
+    return {s with signatures := headers.signatures, defaults := headers.defaults}
   if starts ["private","ambient"] then
     let "private" :: "ambient" :: name :: spelling :: expr := lineTokens slice | return s
     let op ← (Ambient.operation spelling expr).mapError fun msg => s!"{ctx.path}:{r.number}: {msg}"

@@ -21,7 +21,7 @@ def tokens (marks : List String) (s : Cursor) (src : Array Token) (u : Cursor) :
 
 def Header (file : Option String) (marks : List String) (s : Cursor) (h : Frame.Logical.Header) (u : Cursor) :=
   ∃ src : Array Token, TokenPrefix inHeader s src.toList u ∧
-    Headers.Tokens s.path file (tokens marks s src u) {} {} "" h
+    Headers.Tokens s.path file (tokens marks s src u) s.frameHeaders.signatures s.frameHeaders.defaults "" h
 
 theorem header_iff : Reads (Frame.logicalHeader file marks) s h u ↔ Header file marks s h u := by
   unfold Header tokens inHeader

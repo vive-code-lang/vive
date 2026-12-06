@@ -679,6 +679,11 @@ the two edited queues come first. The ordinary input `limit` follows
 them. Parentheses and commas also work, as in
 `fn visit(..Queues, limit:word)`.
 
+In a braced module, end each named signature or `signature:` declaration
+with `;`. For example, [the bfloat16 module](../core/std/bfloat16.vive)
+uses `signature Row(edit dst:mutbytes, src:bytes);` for all row conversions.
+Each exported function keeps its own name and body.
+
 If many methods borrow the same receiver, write `places self:&Self`
 once above the interfaces. With `places: word`, the method
 `fn visit self slot value` then takes a shared receiver and two words.

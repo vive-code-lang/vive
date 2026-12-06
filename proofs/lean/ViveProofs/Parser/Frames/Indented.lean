@@ -14,7 +14,7 @@ open Declarations (except_bind_ok)
 def visibility (s : Cursor) := (token s).text == "private"
 def head (s : Cursor) := if visibility s then advance s else s
 
-def Members (scope : Frame.Interface.HeaderScope) (file : Option String) (s : Cursor) (ds : Array Declaration) :=
+def Members (scope : Frame.HeaderScope) (file : Option String) (s : Cursor) (ds : Array Declaration) :=
   ∃ t, Interfaces.Form scope file (visibility s) (head s) ds t ∧ (token t).text = "<eof>"
 
 private theorem read_iff (s : Cursor) :
@@ -28,7 +28,7 @@ private theorem read_iff (s : Cursor) :
     · rintro ⟨_,_,u,h,eof,_,rfl⟩; exact ⟨u,h,eof⟩
     · rintro ⟨u,h,eof⟩; exact ⟨_,_,u,h,eof,rfl,rfl⟩
 
-def Source (scope : Frame.Interface.HeaderScope) (file : Option String) (text : String) (first : Nat) (ds : Array Declaration) :=
+def Source (scope : Frame.HeaderScope) (file : Option String) (text : String) (first : Nat) (ds : Array Declaration) :=
   let path := file.getD "<source>"
   ∃ ts, Headers.Scanned path first text ts ∧ Members scope file (cursor path first ts) ds
 

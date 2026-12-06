@@ -17,11 +17,12 @@ structure Entry where
   body : Option Body := none
 
 def logicalHeader (file : Option String) (modifier : List String) : Parse Logical.Header := do
-  let path := (← get).path
+  let c ← get
   let t ← Surface.peek
   let retained ← Parser.takePrefix (fun head _ => ![";","{","<eof>"].contains head.text)
   let tokens := (modifier.map t.toSite.token).toArray ++ retained
-  liftM <| Logical.parseTokens path file (tokens.push ((← Surface.peek).toSite.token "<eof>"))
+  liftM <| Logical.parseTokens c.path file (tokens.push ((← Surface.peek).toSite.token "<eof>"))
+    c.frameHeaders.signatures c.frameHeaders.defaults
 
 def logicalBody (path : String) (h : Logical.Header) : Parse (Array Token) := do
   if h.expression.isEmpty then
@@ -74,13 +75,23 @@ def readEntry (file : Option String) (vis : String) (mobile : Bool) : Parse Entr
 
 def declarations (file : Option String) (vis : String) (mobile : Bool) : Parse (List Entry) := do
   if Interface.keywords.contains (← Surface.peek).text then
-    let ds ← Interface.parse file (vis == "private")
+    let ds ← Interface.parse file (vis == "private") (← get).frameHeaders
     return ds.toList.map fun d => {declaration := d}
   return [← readEntry file vis mobile]
 
-def readEntries (file : Option String) (ordinary : Bool) : Parse (List Entry) := do
+def readBatch (file : Option String) (ordinary : Bool) : Parse (List Entry) := do
   let vis ← visibility ordinary
   let mobile ← Surface.accept "mobile"
   declarations file vis mobile
+
+def readEntries (file : Option String) (ordinary : Bool) : Parse (List Entry) := do
+  unless (← Surface.peek).text == "signature" do return ← readBatch file ordinary
+  let c ← get
+  let retained ← Parser.takePrefix (fun t _ => ![";","{","<eof>"].contains t.text)
+  let ts := retained.push ((← Surface.peek).toSite.token "<eof>")
+  let frameHeaders ← liftM <| Logical.signatureScope c.frameHeaders c.path ts
+  modify fun s => {s with frameHeaders}
+  Surface.expect ";"
+  return []
 
 end Vive.Surface.Frame

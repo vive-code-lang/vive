@@ -73,7 +73,7 @@ def Named (s : Cursor) (n : String) : Prop := validName n ∨ s.hasPlace n
 /-- The fields a read-only view of the input fixes. The mutable fields
     collect positions, calls, statement heads and uses of opened members. -/
 def context (s : Cursor) : Cursor :=
-  {s with pos := 0, collectedCalls := none, statementHeads := {}, usedMembers := {}}
+  {s with pos := 0, frameHeaders := {}, collectedCalls := none, statementHeads := {}, usedMembers := {}}
 
 structure Span (s t : Cursor) : Prop where
   same : context t = context s

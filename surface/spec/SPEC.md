@@ -148,7 +148,11 @@ A `?place:Type` parameter reserves a vacant position anywhere in the caller’s 
 
 A lexical `signature name(...)` shares an interface among `fn name: signature` declarations in the same physical module. Ordinary Core callers and package exports use the resulting physical signature directly.
 
-An indented interface method resolves signatures and place defaults
+In a braced module, end each named signature or `signature:` declaration
+with `;`. The declaration applies to later headers in the same file.
+Importers see each public procedure's expanded contract.
+
+An interface method resolves signatures and place defaults
 in the same scope as a function. Its first expanded input must still
 be `Self` or `ref<Self>`. This lets several methods share the
 receiver and the stores they edit.
@@ -1530,8 +1534,8 @@ family-declaration = family-member | logical-type-decl | ambient-declaration ;
 arithmetic-mode = ( "checked" | "wrapping" ), [ "ambient" ] ;
 family-member = logical-procedure | logical-provider | "arithmetic", arithmetic-mode, NEWLINE
                     | "places", ( ":", frame-word | typed-groups ), NEWLINE
-                    | "signature", ":", typed-groups, NEWLINE
-                    | "signature", CORE-NAME, ( logical-signature | grouped-signature ), NEWLINE ;
+                    | signature-declaration, NEWLINE ;
+signature-declaration = "signature", ( ":", typed-groups | place-name, ( logical-signature | grouped-signature ) ) ;
 typed-groups = typed-names, { [ "," ], typed-names } ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
 family-header = "family", template-head ;
@@ -1880,8 +1884,9 @@ logical-type-decl = indented-interface | indented-impl | indented-dynamic | inde
                     | NEWLINE, INDENT, { struct-fields, NEWLINE }, DEDENT )
                   | "type", place-name, "=", place-type, NEWLINE ;
 braced-declaration = [ "pub" ], ( braced-function | braced-type | braced-provider | braced-interface )
-                   | region-binding, ";" | braced-impl ;
-braced-function = "fn", place-name, [ progress ], logical-signature, ( frame-block | "=", logical-value, ";" ) ;
+                   | region-binding, ";" | braced-impl | signature-declaration, ";" ;
+braced-signature = logical-signature | grouped-signature | ":", CORE-NAME ;
+braced-function = "fn", place-name, [ progress ], braced-signature, ( frame-block | "=", logical-value, ";" ) ;
 braced-type = [ "mobile" ], record-header,
               [ permissions ], "{", { record-field, ";" }, "}"
             | struct-header, "{", { record-field, ";" }, "}"
@@ -1890,7 +1895,7 @@ braced-type = [ "mobile" ], record-header,
             | "type", place-name, "=", place-type, ";"
             | dynamic-header, ( ";" | "{", [ dynamic-cases, [ "," | ";" ] ], "}" ) ;
 braced-interface = "interface", CORE-NAME, "{", { interface-member }, "}" ;
-interface-member = "type", CORE-NAME, ";" | "fn", CORE-NAME, [ progress ], logical-signature, ";" ;
+interface-member = "type", CORE-NAME, ";" | "fn", CORE-NAME, [ progress ], braced-signature, ";" ;
 braced-impl = "impl", [ place-parameters ], place-path, "for", place-type, "{", { impl-member }, "}" ;
 impl-member = "type", CORE-NAME, "=", place-type, ";" | CORE-NAME, "=", frame-word, ";" ;
 progress = "[", "deadlock_free", "]" ;
@@ -1909,7 +1914,7 @@ c-end = "end", "(", CORE-NAME, ")" ;
 c-pointer = [ "const" ], C-BASE, "*" ;
 c-function-result = "value", [ "(", C-BASE, ")" ] | "zero" | "nonnegative" | "void" | c-end
                   | ( "nonnull" | "nullable" ), "(", c-pointer, ")" ;
-braced-provider = "extern", "c", [ provider-mode ], place-name, logical-signature, "=", provider-target,
+braced-provider = "extern", "c", [ provider-mode ], place-name, braced-signature, "=", provider-target,
                   [ provider-effect ], ";" ;
 parallel-call = "parallel", frame-word, frame-arguments, "|", frame-word, frame-arguments ;
 lexical-function = lexical-head, frame-block, ";" ;

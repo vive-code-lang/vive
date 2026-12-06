@@ -35,6 +35,7 @@ private theorem group (g : Group file vis b s xs t) (kw : (token s).text = "impo
 
 private theorem batch (read : Batch file true s xs t) (kw : (token s).text = "import") (next_ : (token s 1).text ≠ "(") :
     ∀ x ∈ xs, x.declaration.procedure = none := by
+  simp [Batch,kw] at read
   obtain ⟨_,_,vis,b,_,mob,h⟩ := read
   simp [Visibility,kw] at vis
   cases vis.2

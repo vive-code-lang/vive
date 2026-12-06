@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Frames.Entries
+import ViveProofs.Parser.Headers.Signature
 import Vive.Surface.Frame.Module
 
 /-! One source declaration contributes a nonempty batch of Core
@@ -62,7 +63,7 @@ theorem Selected.span (h : Selected file vis b s x t) : Span s t := by
 def isInterface (s : Cursor) := (token s).text ∈ ["interface","impl","dynamic"]
 
 inductive Group (file : Option String) (vis : String) (mobile : Bool) (s : Cursor) : List Entry → Cursor → Prop
-  | interface_ (kw : isInterface s) (read : Interfaces.Form {} file (vis == "private") s ds t) :
+  | interface_ (kw : isInterface s) (read : Interfaces.Form s.frameHeaders file (vis == "private") s ds t) :
       Group file vis mobile s (ds.toList.map fun d => {declaration := d}) t
   | single (other : ¬isInterface s) (read : Selected file vis mobile s x t) :
       Group file vis mobile s [x] t
@@ -119,21 +120,53 @@ theorem Mobile.span (h : Mobile s b t) : Span s t := by
   · exact .advance
   · exact .refl
 
-def Batch (file : Option String) (ordinary : Bool) (s : Cursor) (xs : List Entry) (t : Cursor) :=
+def DeclarationsBatch (file : Option String) (ordinary : Bool) (s : Cursor) (xs : List Entry) (t : Cursor) :=
   ∃ vis u, Visibility ordinary s vis u ∧ ∃ b v, Mobile u b v ∧ Group file vis b v xs t
 
-theorem entries_iff (ok : Terminated s.tokens) : Reads (Frame.readEntries file ordinary) s xs t ↔ Batch file ordinary s xs t := by
-  simp only [Frame.readEntries,reads_bind,visibility_iff,mobile_iff,Batch]
+theorem batch_iff (ok : Terminated s.tokens) : Reads (Frame.readBatch file ordinary) s xs t ↔ DeclarationsBatch file ordinary s xs t := by
+  simp only [Frame.readBatch,reads_bind,visibility_iff,mobile_iff,DeclarationsBatch]
   refine exists_congr fun vis => exists_congr fun u => and_congr_right fun vh =>
     exists_congr fun b => exists_congr fun v => and_congr_right fun mh => ?_
   exact group_iff ((vh.span.trans mh.span).tokens.symm ▸ ok)
 
-theorem Batch.span (h : Batch file ordinary s xs t) : Span s t := by
+theorem DeclarationsBatch.span (h : DeclarationsBatch file ordinary s xs t) : Span s t := by
   obtain ⟨_,_,v,_,_,b,d⟩ := h
   exact (v.span.trans b.span).trans d.span
 
-theorem Batch.nonempty (h : Batch file ordinary s xs t) : xs ≠ [] := by
+theorem DeclarationsBatch.nonempty (h : DeclarationsBatch file ordinary s xs t) : xs ≠ [] := by
   obtain ⟨_,_,_,_,_,_,g⟩ := h
   exact g.nonempty
+
+def Batch (file : Option String) (ordinary : Bool) (s : Cursor) (xs : List Entry) (t : Cursor) :=
+  if (token s).text = "signature" then
+    ∃ src : Array Token, ∃ u headers, TokenPrefix inHeader s src.toList u ∧
+      Headers.ScopeUpdate s.frameHeaders s.path (src.push ((token u).toSite.token "<eof>")) headers ∧
+      (token u).text = ";" ∧ xs = [] ∧ advance {u with frameHeaders := headers} = t
+  else DeclarationsBatch file ordinary s xs t
+
+private theorem written (f : Cursor → Cursor) (v : Unit) : Reads (modify f) s v t ↔ f s = t := by
+  cases v
+  exact reads_modify _
+
+theorem entries_iff (ok : Terminated s.tokens) : Reads (Frame.readEntries file ordinary) s xs t ↔ Batch file ordinary s xs t := by
+  by_cases sig : (token s).text = "signature"
+  · simp [Frame.readEntries,Batch,sig,takePrefix_iff,lift_iff,Headers.scope_iff,written,inHeader,and_assoc,exists_and_left]
+    unfold inHeader
+    simp [token,and_comm,and_left_comm,and_assoc]
+  · simp [Frame.readEntries,Batch,sig,batch_iff ok,and_assoc,exists_and_left]
+
+theorem Batch.span (h : Batch file ordinary s xs t) : Span s t := by
+  unfold Batch at h
+  split at h
+  · obtain ⟨_,u,scope,raw,_,_,_,rfl⟩ := h
+    exact raw.span.trans ⟨rfl,Nat.le_succ u.pos⟩
+  · exact h.span
+
+theorem Batch.nonempty (h : Batch file ordinary s xs t) : xs ≠ [] ↔ (token s).text ≠ "signature" := by
+  unfold Batch at h
+  split at h
+  · obtain ⟨_,_,_,_,_,_,rfl,_⟩ := h
+    simp_all
+  · exact ⟨fun _ => by assumption, fun _ => h.nonempty⟩
 
 end ViveProofs.Parser.Frames.Entries

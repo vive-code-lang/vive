@@ -12,10 +12,6 @@ open Parser (takePrefix commaList manyWhile)
 def applied (name : String) (args : List String) :=
   if args.isEmpty then name else name ++ "<" ++ String.intercalate "," args ++ ">"
 
-structure HeaderScope where
-  signatures : Logical.Signatures := {}
-  defaults : PlaceTypes := {}
-
 def memberHeader (scope : HeaderScope) (file : Option String) : Parse Source.Declaration := do
   let first ← Surface.peek
   Surface.expect "fn"

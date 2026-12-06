@@ -16,7 +16,7 @@ def keywordAt (ts : Array Token) (i : Nat) := if spelling ts i == "pub" then i+1
 def PhysicalProc (ts : Array Token) (i : Nat) :=
   spelling ts (keywordAt ts i) = "proc" ∧ spelling ts (keywordAt ts i + 1) ≠ "("
 
-def NamedHeads := ["fn","extern","struct","variant","type","private","mobile","policy","interface","impl","dynamic"]
+def NamedHeads := ["fn","signature","extern","struct","variant","type","private","mobile","policy","interface","impl","dynamic"]
 def RecordMarkers := ["<","anchored","paired","derive","align","repr","allocator","dispose"]
 
 def RecordHead (ts : Array Token) (j : Nat) (scalar : Bool) :=
@@ -30,7 +30,7 @@ def Place (ts : Array Token) (i : Nat) (scalar := true) :=
   let head := spelling ts j
   let after := spelling ts (j+1)
   PhysicalProc ts i ∨ (head = "import" ∧ ∃ rest, after.toList = '"' :: rest) ∨
-    (head = "impl" ∧ after = "<") ∨ (head ∈ NamedHeads ∧ Lexical.Name after false) ∨ RecordHead ts j scalar
+    (head = "impl" ∧ after = "<") ∨ (head = "signature" ∧ after = ":") ∨ (head ∈ NamedHeads ∧ Lexical.Name after false) ∨ RecordHead ts j scalar
 
 theorem head_eq (ts : Array Token) (i : Nat) : headPosition ts i = keywordAt ts i := by
   simp only [headPosition,keywordAt,spelling_bang]
@@ -50,6 +50,6 @@ theorem placeDeclaration_iff (ts : Array Token) (i : Nat) (scalar : Bool) :
   · simp [q,NamedHeads,quoted_path]
   by_cases r : h = "record" ∨ h = "resource"
   · rcases r with same | same <;> simp [same,NamedHeads,RecordMarkers,fields_iff,or_assoc]
-  · simp [p,q,r,NamedHeads,Lexical.name_iff]
+  · simp [p,q,r,NamedHeads,Lexical.name_iff,or_assoc]
 
 end ViveProofs.Grammar.Lexer

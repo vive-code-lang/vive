@@ -66,7 +66,7 @@ theorem Group.span (h : Group commas r s xs t) (move : ∀ {u x v}, r u x v → 
 
 def inHeader (t _ : Token) := ![";","}","<eof>"].contains t.text
 
-def Method (scope : Interface.HeaderScope) (file : Option String) (s : Cursor) (d : Declaration) (t : Cursor) :=
+def Method (scope : HeaderScope) (file : Option String) (s : Cursor) (d : Declaration) (t : Cursor) :=
   (token s).text = "fn" ∧ ∃ tail : Array Token, TokenPrefix inHeader (advance s) tail.toList t ∧
     ∃ h, Headers.Tokens t.path file (#[token s] ++ tail.push ((token t).toSite.token "<eof>")) scope.signatures scope.defaults "" h ∧
       Vive.Identifier.valid h.declaration.procedure.get!.name ∧ h.expression.isEmpty ∧ ¬ Logical.hasBodyMarker tail ∧
@@ -92,7 +92,7 @@ theorem Method.checked (read : Method scope file s d t) :
   obtain ⟨_,present,location⟩ := parsed.procedure
   exact ⟨_,present,by simpa [present] using valid,location⟩
 
-inductive Member (scope : Interface.HeaderScope) (file : Option String) (s : Cursor) : Interface.Member → Cursor → Prop
+inductive Member (scope : HeaderScope) (file : Option String) (s : Cursor) : Interface.Member → Cursor → Prop
   | associated (kw : (token s).text = "type") (id : Declarations.Name (advance s) n t) :
       Member scope file s (.inl n.text) t
   | method (head : Method scope file s d t) : Member scope file s (.inr d) t
@@ -116,7 +116,7 @@ theorem Member.span (h : Member scope file s x t) : Span s t := by
 
 def siblings (rows : List Interface.Member) := (Interface.methods rows).map (·.procedure.get!.name)
 
-def Protocol (scope : Interface.HeaderScope) (file : Option String) (vis : List String) (s : Cursor) (ds : Array Declaration) (t : Cursor) :=
+def Protocol (scope : HeaderScope) (file : Option String) (vis : List String) (s : Cursor) (ds : Array Declaration) (t : Cursor) :=
   ∃ n u, Declarations.Name s n u ∧ ∃ rows, Group false (Member scope file) u rows t ∧
     siblings rows.toList ≠ [] ∧ (Interface.associated rows.toList ++ siblings rows.toList).Nodup ∧
     ds.toList = (Interface.methods rows.toList).map (Interface.method vis n.text (Interface.associated rows.toList) (siblings rows.toList))

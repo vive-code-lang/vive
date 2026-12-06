@@ -111,7 +111,7 @@ theorem Dynamic.emitted (h : Dynamic file vis s ds t) : ds.size = 1 ∨ ds.size 
 
 def marks (private_ : Bool) := if private_ then ["private"] else []
 
-def Form (scope : Interface.HeaderScope) (file : Option String) (private_ : Bool) (s : Cursor) (ds : Array Declaration) (t : Cursor) :=
+def Form (scope : HeaderScope) (file : Option String) (private_ : Bool) (s : Cursor) (ds : Array Declaration) (t : Cursor) :=
   match (token s).text with
   | "interface" => Protocol scope file (marks private_) (advance s) ds t
   | "impl" => ∃ d, Implementation file (advance s) d t ∧ #[d] = ds

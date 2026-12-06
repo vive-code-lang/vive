@@ -164,6 +164,22 @@ def NamedPlace.capture (path : NamedPlace) (lookup : String → String) : NamedP
 
 abbrev NamedPlaces := Std.HashMap String NamedPlace
 
+namespace Frame
+
+structure PlaceTypes where
+  named : Std.HashMap String String := {}
+  defaultType : Option String := none
+  deriving Inhabited
+
+abbrev Logical.Signatures := Std.HashMap String (Array Token)
+
+structure HeaderScope where
+  signatures : Logical.Signatures := {}
+  defaults : PlaceTypes := {}
+  deriving Inhabited
+
+end Frame
+
 structure Cursor where
   values? : Option ValueNames := none
   usedMembers : Std.HashMap String Token := {}
@@ -178,6 +194,7 @@ structure Cursor where
   logicalFrame : Bool := false
   fieldNames : NamedPlaces := {}
   scalarEndpoint? : String → NumericMember → Option ScalarEndpoint := fun _ _ => none
+  frameHeaders : Frame.HeaderScope := {}
   deriving Inhabited
 
 /-- Recover a bare spelling when a place alias is also a code name. An

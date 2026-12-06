@@ -57,11 +57,6 @@ structure Recovery where
   keep : Nat
   deriving BEq, Hashable
 
-structure PlaceTypes where
-  named : Std.HashMap String String := {}
-  defaultType : Option String := none
-  deriving Inhabited
-
 def PlaceTypes.lookup (p : PlaceTypes) (name : String) := p.named[name]? <|> p.defaultType
 
 /-- A lexical closure fixes the actual captured places at its declaration,

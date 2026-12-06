@@ -32,8 +32,8 @@ def placeHead (ts : Array Token) (start : Nat) (scalarRecords places : Bool) : B
   else if !places then false
   else if t == "import" then after.startsWith "\""
   else if t == "record" || t == "resource" then recordHead ts i (t == "resource") scalarRecords
-  else (t == "impl" && after == "<") ||
-    (["fn","extern","struct","variant","type","private","mobile","policy","interface","impl","dynamic"].contains t && Identifier.valid after)
+  else (t == "impl" && after == "<") || (t == "signature" && after == ":") ||
+    (["fn","signature","extern","struct","variant","type","private","mobile","policy","interface","impl","dynamic"].contains t && Identifier.valid after)
 
 /-- A value declaration and a place declaration can share one lexical
     module. Parentheses after `fn` still name an ordinary function called fn. -/

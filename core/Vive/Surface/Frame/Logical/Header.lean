@@ -4,8 +4,6 @@ import Vive.Surface.Frame.Logical.Provider
 
 namespace Vive.Surface.Frame.Logical
 
-abbrev Signatures := Std.HashMap String (Array Token)
-
 def hasBodyMarker (ts : Array Token) := ts.any fun t => t.text == "=" || t.text == "=>"
 
 def checkSignature (path : String) (ts : Array Token) (defaults : PlaceTypes) : Except String (String × Array Token) := do
@@ -71,6 +69,16 @@ end InputGroup
 def signatureTokens (path : String) (ts : Array Token) (defaults : PlaceTypes) (table : Signatures) :
     Except String (String × Array Token) := do
   checkSignature path (← InputGroup.expand path table defaults ts) defaults
+
+def signatureScope (s : HeaderScope) (path : String) (ts : Array Token) :
+    Except String HeaderScope := do
+  if ts[1]?.any (·.text == ":") then
+    let (defaults,_) ← Pass.finish (signatureDefaults s.defaults) {path,tokens := ts}
+    return {s with defaults}
+  let (n,sig) ← signatureTokens path ts s.defaults s.signatures
+  if s.signatures.contains n then
+    failAt path ts[0]!.toSite "S_SIGNATURE" s!"duplicate signature '{n}'"
+  return {s with signatures := s.signatures.insert n sig}
 
 def signature (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) (table : Signatures) :
     Except String (String × Array Token) := do
