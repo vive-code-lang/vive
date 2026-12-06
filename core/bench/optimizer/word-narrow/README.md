@@ -49,6 +49,12 @@ The [step proof](../../../Vive/Core/WordDemandBounds.lean) preserves
 both division operands, the quotient and remainder writes and the
 refusal path. The C compiler can vectorize the narrow reduction.
 
+A running minimum or maximum can also use 32-bit storage across a call
+when every value fits and the accumulator itself is never passed.
+[The frame proof](../../../../proofs/lean/ViveProofs/Renderer/Words/Demand.lean)
+covers both call exits. The [square of a maximum](../../../tests/integration/typed_lanes/maps.vive)
+uses the complete value in a 64-bit multiplication after the loop.
+
 [The row benchmark](../../../../benchmarks/cases/core/optimizer/cell_peak/case.toml)
 measures one call over 1,024 seeded cells. It varies the starting address,
 assembles the reference maximum byte by byte, checks that a partial cell is

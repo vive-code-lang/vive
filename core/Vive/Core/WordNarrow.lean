@@ -1,6 +1,7 @@
 import Vive.Core.RangeReference
 import Vive.Core.LowWordPlan
 import Vive.Core.ReferenceHistory
+import Vive.Core.StoredWordPlan
 import Vive.Core.Reference.SlotTransfer
 import Vive.Core.WordNarrow.Shift
 
@@ -514,15 +515,25 @@ private theorem history (trace : History p policy proc start pc s)
         rw [restored room] at read
         exact protected_history body c (stable j marked) start j (by simp) w read
 
+/-- A minimum or maximum that carries its own result into the next comparison. -/
+def accumulator? : Instr → Option Nat
+  | .step (.select cmp d x y a b) .. =>
+    if (x == .reg d || y == .reg d) &&
+        (StoredWord.selectsMin cmp x y a b || StoredWord.selectsMin cmp x y b a) then some d else none
+  | _ => none
+
 private def plan (f : Callees) (proc : CheckedProc) : Plan f proc :=
   if proc.code.any (fun
     | .step (.bin .shr _ (.reg _) (.lit _)) .. => true
     | .step (.bin .bor ..) .. | .step (.bin .xor ..) .. => true
-    | _ => false) then analyze f proc else empty f proc
+    | ins => (accumulator? ins).isSome) then analyze f proc else empty f proc
 
 def selectWith (index : Summaries) (proc : CheckedProc) := (plan index.lookup proc).slots
 
 def select (p : Checked) (proc : CheckedProc) := selectWith (summaries p) proc
+
+theorem selected_local (hit : i ∈ select graph proc) : proc.decl.args.length ≤ i :=
+  (plan (summaries graph).lookup proc).localSlot i hit
 
 /-- On every reachable interpreter prefix, the selected C expression has the
     exact Core word value. Every emitted 32-bit shift has a defined count. -/

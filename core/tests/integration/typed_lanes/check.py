@@ -155,6 +155,8 @@ def map_frames():
         product = x * x if k else x
         after.extend(struct.pack("<I", (field ^ product ^ (product >> 32)) & 0xffffffff))
     yield Frame("mix_fields", (bytes(src),), bytes(len(after)), (), True, bytes(after))
+    peak = max(x for (x,) in struct.iter_unpack("<I", after))
+    yield Frame("maximum_square", (bytes(src),), bytes(8), (), True, struct.pack("<Q", peak * peak))
 
     words = [0, *(1 << i for i in range(64)), 0xfedcba9887654321]
     src = struct.pack(f"<{len(words)}Q", *words)

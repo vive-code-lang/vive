@@ -310,6 +310,13 @@ fn mix_fields(src:bytes, edit dst:mutbytes)
     mixed = shifted_mix(raw)?
     dst.u32le[i *% 4] = mixed
 
+fn maximum_square(src:bytes, edit dst:mutbytes)
+  best = 0
+  for raw in src.u64le
+    mixed = shifted_mix(raw)?
+    best = max(best mixed)
+  dst.u64le[0] = best *% best
+
 fn expand_dimensions(src:bytes, edit dst:mutbytes)
   for i in 0..(src.len >> 2)
     n = src.u32le[i *% 4] & 65535

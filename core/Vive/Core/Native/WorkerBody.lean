@@ -300,11 +300,37 @@ def WorkerCode.under (test : String) (a b : WorkerCode) : WorkerCode :=
   ⟨branch a.declarations b.declarations, branch a.first b.first, a.blocks.zipWith branch b.blocks,
     branch a.auxiliary b.auxiliary⟩
 
+/-- Low-word demand can discard upper bits. An extremum in a loop can
+    use the same carrier when every write preserves its entire value.
+    Calls can take the address of any actual, including a vacant output. -/
+def Emitter.wordStorage (e : Emitter) : Std.HashSet Nat :=
+  if e.debugInfo.isSome || e.narrowWords.isEmpty || e.loops.info.regions.isEmpty ||
+      e.proc.decl.nativeLeaf.isSome then e.lowWords else
+    let ids := accumulators e
+    if ids.isEmpty then e.lowWords else
+      let passed := Std.HashSet.ofList (e.proc.code.toList.flatMap actuals)
+      e.lowWords.insertMany (e.narrowWords.filter fun i => ids.contains i && !passed.contains i)
+where
+  actuals : Instr → List Nat
+    | .step (.call _ _ args _) .. => args
+    | _ => []
+  accumulators (e : Emitter) : Std.HashSet Nat := Id.run do
+    let info := e.loops.info
+    let mut ids := {}
+    for h : pc in [:e.proc.code.size] do
+      let ins := e.proc.code[pc]
+      let .step op .. := ins | continue
+      if op matches .call _ _ _ [] then continue
+      if (WordDemand.reads op).isNone then return {}
+      if let some d := WordNarrow.accumulator? ins then
+        if info.directOwners[pc]! < info.regions.size then ids := ids.insert d
+    return ids
+
 def Emitter.mergedCode (e : Emitter) (code : List (Instr × Nat))
-    (sites : List Parallel.Site) (plans : List (List Nat)) (frame : SelectedFrame e.proc e.storedWords) :
-    Result WorkerCode := do
+    (sites : List Parallel.Site) (plans : List (List Nat)) (frame : SelectedFrame e.proc e.storedWords)
+    (storage := e.wordStorage) : Result WorkerCode := do
   let (_,base) :: alternatives := frame.targets | unreachable!
-  let lower := e.bodyCode code sites plans frame.variant.mode
+  let lower := ({e with lowWords := storage} : Emitter).bodyCode code sites plans frame.variant.mode
   let blocks ← lower base
   let mut body := blocks
   for (target,choice) in alternatives do
@@ -316,7 +342,8 @@ def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : List (Inst
     (sites : List Parallel.Site) (plans : List (List Nat)) (frame : SelectedFrame e.proc e.storedWords)
     (declaration : String) (entry : List String := []) :
     Result String := do
-  let body ← e.mergedCode code sites plans frame
+  let storage := e.wordStorage
+  let body ← e.mergedCode code sites plans frame storage
   let entry := entry.map Statement.text
   let entry := (e.finiteCaller.map e.finitePrelude).toList ++ entry
   let entry := match e.bytePrefix with
@@ -332,7 +359,7 @@ def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : List (Inst
     if let some (.literal b) := s.byteSource then some (e.byteLiteralDecl i b)
     else if s.byteSource.isSome then none
     else if e.fieldHomes.contains i || e.discardedDivResults.contains i then none else
-      let ty := if e.lowWords.contains i then "uint32_t" else e.layout.ctype s.ty
+      let ty := if storage.contains i then "uint32_t" else e.layout.ctype s.ty
       some ("  " ++ ty ++ " " ++ e.place i ++ ";")
   let staged := e.placeResults.map fun i => "  " ++ e.layout.ctype e.proc.decl.args[i]!.ty ++ " " ++ e.place i ++ ";"
   let prelude := (e.bound.parameters ++ (← e.tabulation tableWords) ++ staged ++ locals ++ e.storagePrelude ++
