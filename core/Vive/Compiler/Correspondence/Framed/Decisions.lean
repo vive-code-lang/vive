@@ -40,7 +40,8 @@ def Input.number (x : Input) (other : Expr) (dst : Option String) : Read String 
 
 def Input.pair (a b : Input) (dst : Option String := none) (compared := false) : Read (String × String) := do
   let input := fun (x : Input) (other : Expr) => do
-    if compared && (← (← read).source.environment.shapes.wordTest typeFor x.term other) then return ← x.wordInput
+    if compared then
+      if ← (← read).source.environment.shapes.wordTest typeFor x.term other then return ← x.wordInput
     x.number other dst
   let held ← holdBefore a.term (← input a b.term) b.term
   let y ← input b a.term

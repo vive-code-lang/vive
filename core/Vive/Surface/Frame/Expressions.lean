@@ -1193,7 +1193,8 @@ mutual
 
   private partial def pair (lhs rhs : Expr) (dest : Option String := none) (compared := false) : Compile (String × String) := Observe.group do
     let input := fun (e other : Expr) => do
-      if compared && (← (← get).shapes.wordTest bindingType e other) then return ← wordInput e
+      if compared then
+        if ← (← get).shapes.wordTest bindingType e other then return ← wordInput e
       intOperand e other dest
     let l ← holdBefore lhs (← input lhs rhs) rhs
     return (l,← input rhs lhs)
