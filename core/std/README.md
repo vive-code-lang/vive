@@ -72,6 +72,30 @@ This example requests maps, formatting, OS operations, and synchronization. The 
 
 Choose by the result you need. A binary heap transfers the highest-priority element on pop. Sorted search gives a position relative to the supplied span. Range operations move residents within their original allocation. Stable sorting preserves encounter order among equal keys. [Compare the algorithms and their failure paths](COVERAGE.md#search-and-reorder-a-range)
 
+### Find the first index that fails a test
+
+Select `partition_point` when you can test an index without building
+a sorted collection. For a table sorted by end offset, this example
+finds the first range that ends after `offset`.
+
+```vive
+fn containing(ends:view<word>, offset:word) -> row:word
+  expand PartitionPoint(i, ends.len, before)
+    before = ends[i] <= offset
+  return i
+```
+
+The test must be true for a prefix of the range and false for the rest.
+Assign `before` on every path that continues the search. If every
+answer is true, the result is `ends.len`. The body can borrow a row,
+call another procedure or return early. A refusal inside the body
+follows the caller's ordinary failure path.
+
+Use `PartitionRange(i, first, limit, before)` for a half-open interval.
+The [implementation](partition_point.vive) reads the bounds once.
+An empty or reversed interval returns `first` without testing any index.
+Give each search in the same scope its own probe name.
+
 ## Coverage and gaps
 
 The [collection guide](COVERAGE.md) describes current operations, ownership on both exits, and the checks for each family. The [Rust 1.88 method tables](coverage/README.md) compare individual APIs at recorded revisions. Use the family checks for a behavioral question and the corresponding benchmark report for timing conditions. The [Core specification](../spec/SPEC.md) defines the scope of the checker and its formal model.

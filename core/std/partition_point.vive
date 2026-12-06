@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+places: word
+
+# Start with mid = hi and before = 0 to keep both ends on the first step.
+# Each answer then excludes the probe. On exhaustion lo is the result.
+fn partition_next(edit lo hi mid, take before)
+  if before
+    lo = mid +% 1
+  else
+    hi = mid
+  guard lo < hi
+  mid = lo +% ((hi -% lo) >> 1)
+
+# The body sees a copy of the probe under the name of the eventual result.
+fragment PartitionRange(pos, first, limit, before)
+  let vv_{pos}_hi vv_{pos}_mid:word
+  pos, vv_{pos}_hi = first, limit
+  vv_{pos}_mid, before = vv_{pos}_hi, 0
+  while try invoke partition_next(pos, vv_{pos}_hi, vv_{pos}_mid, before)
+    pos := vv_{pos}_mid
+
+fragment PartitionPoint(pos, count, before)
+  expand PartitionRange(pos, 0, count, before)

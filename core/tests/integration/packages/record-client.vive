@@ -2,6 +2,11 @@ places: word
 type Metric = word
 record Bounds low:u8 high:u16 derive copy forget
 
+fn boundary(first stop key) -> found
+  expand PartitionRange(pos, first, stop, before)
+    before = pos < key
+  return pos
+
 record Batch<T> start:word rows:array<T,4> count:word derive copy forget
 
 record Samples kind:u8 values:array<i64,5> flags:array<u8,3> derive copy forget

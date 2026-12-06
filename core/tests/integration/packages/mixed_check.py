@@ -704,10 +704,11 @@ fragment CountColumns(total, order)
 name = "counter"
 version = "1"
 [dependencies]
-std = { modules = ["record_fields", "acquire", "bit_indices", "segments"] }
+std = { modules = ["record_fields", "acquire", "bit_indices", "segments", "partition_point"] }
 schema = { path = "../schema" }
 [exports]
 observation = "vive_observe"
+boundary = "vive_boundary"
 selected = "vive_selected"
 compare_samples = "vive_compare_samples"
 row_peaks = "vive_row_peaks"
@@ -736,6 +737,14 @@ edit_rows = "vive_edit_rows"
     result = ctypes.c_uint64(77)
     assert not observe(99, ctypes.byref(result)) and result.value == 77
     assert observe(104, ctypes.byref(result)) and result.value == 9
+    boundary = ctypes.CDLL(str(library)).vive_boundary
+    boundary.argtypes = [ctypes.c_uint64] * 3 + [ctypes.POINTER(ctypes.c_uint64)]
+    boundary.restype = ctypes.c_bool
+    end = 2**64 - 1
+    for lo, hi in ((0, end), (end - 3, end), (end, end), (end, 0)):
+        for key in (0, end - 1, end):
+            assert boundary(lo, hi, key, ctypes.byref(result))
+            assert result.value == max(lo, min(key, hi))
     selected = ctypes.CDLL(str(library)).vive_selected
     selected.argtypes = [ctypes.c_uint64, ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64)]
     selected.restype = ctypes.c_bool
