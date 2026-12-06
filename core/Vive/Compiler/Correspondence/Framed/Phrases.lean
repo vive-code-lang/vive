@@ -73,7 +73,7 @@ inductive Statement where
   | goto (label : String)
   | guard (conditions : List Expr) (suffix : Suffix)
   | transfer (leave : Bool)
-  | usingPlace (item : Local)
+  | usingPlace (item : Local) (failureOnly fresh : Bool)
   | aliases (items : List Frame.PlaceBinding)
 
 structure SyntaxContext where
@@ -324,13 +324,16 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     return .write target (← Frame.Logical.Updates.initializer) op
   if logical && first == "using" && next != "(" then
     discard take
+    let failureOnly := (← peek).text == "on" && (← peekAt 1).text == "fail"
+    if failureOnly then discard take; discard take
     let place ← named
     if ← accept ":" then
       let ty ← Frame.parseWord ["="]
       expect "="
-      return .usingPlace ⟨place,some ty,some (← Frame.valueExpression)⟩
-    let initial ← if ← accept ":=" then some <$> Frame.valueExpression else pure none
-    return .usingPlace ⟨place,none,initial⟩
+      return .usingPlace ⟨place,some ty,some (← Frame.valueExpression)⟩ failureOnly true
+    let fresh ← accept ":="
+    let initial ← if fresh || failureOnly && (← accept "=") then some <$> Frame.valueExpression else pure none
+    return .usingPlace ⟨place,none,initial⟩ failureOnly fresh
   if first == "let" && next != "(" then discard take; return ← locals logical
   if first == "goto" && next != "(" then discard take; return .goto (← named).text
   if logical && ["return", "fail"].contains first then discard take; return ← values ctx (first == "return")

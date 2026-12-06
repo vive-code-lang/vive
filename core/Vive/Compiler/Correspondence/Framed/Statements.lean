@@ -2,9 +2,23 @@
 import Vive.Compiler.Correspondence.Framed.Sequences
 import Vive.Compiler.Correspondence.Framed.Branches
 import Vive.Compiler.Correspondence.Framed.Returns
+import Vive.Compiler.Correspondence.Framed.Owners
 
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Site)
+
+def install (handler : String) : Read Unit :=
+  modify fun s => {s with scope := s.scope.install handler}
+
+def handler (site : Site) (body : Read Unit) : Read Unit := do
+  let rescue ← label
+  let body_ ← label
+  goto site body_
+  mark site rescue
+  body
+  if ← fallsThrough then decline site
+  mark site body_
+  install rescue
 
 structure Publication where
   destination : String
@@ -176,11 +190,13 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
     Framed.assign token true e
     items.forM namePlace
   | .assign token fresh e => Framed.assign token fresh e
-  | .usingPlace item =>
+  | .usingPlace item failureOnly fresh =>
     let token := item.token
     if item.ty?.isSome then localPlace item
-    else if let some e := item.initial then Framed.assign token true e
-    register token.toSite ["drop",← name token.text]
+    else if let some e := item.initial then Framed.assign token fresh e
+    let owner ← name token.text
+    if failureOnly then handler site (effect token.toSite "drop" [owner])
+    else register token.toSite ["drop",owner]
   | .exit ok xs => physical site ok xs
   | .returnValues ok es => logicalExit site ok es
   | .fields base start items => Framed.fields base start items

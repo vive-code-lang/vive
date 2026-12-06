@@ -121,21 +121,8 @@ private def retry (site : Site) (body : Read Unit) : Read Unit := do
     modify fun s => {s with scope := {s.scope with retry := some (Rescue.install again)}}
     body
 
-private def install (handler : String) : Read Unit :=
-  modify fun s => {s with scope := s.scope.install handler}
-
-private def handler (site : Site) (body : Read Unit) : Read Unit := do
-  let rescue ← label
-  let body_ ← label
-  goto site body_
-  mark site rescue
-  scopedBody body
-  if ← fallsThrough then decline site
-  mark site body_
-  install rescue
-
 def Statement.assigned : Statement → List String
-  | .assign n false _ => [n.text]
+  | .assign n false _ | .usingPlace ⟨n,_,some _⟩ _ false => [n.text]
   | .chain ns _ | .tuple ns false _ => ns.map (·.text)
   | .fields _ _ items => items.filterMap fun (_, field) =>
     match field with | .read n => some n.text | .write _ => none
@@ -200,7 +187,7 @@ def interpret : List Flow → Read Unit
       interpret body
     | .repeatBody site ending body => repeatBody site ending (interpret body)
     | .retry site body => retry site (interpret body)
-    | .handler site body => handler site (interpret body)
+    | .handler site body => handler site (scopedBody (interpret body))
     | .recover target => install target
     interpret rest
 
