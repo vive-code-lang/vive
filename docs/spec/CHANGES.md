@@ -73,6 +73,15 @@ When a contract changes, prepend an entry naming the edition, contract revision,
 - In a [resident edit](../../surface/SYNTAX.md), the source proof checks
   the index even when the callback never refuses.
 
+- [Test a framed call](../../surface/SYNTAX.md) with
+  `if try advance value step`. Parentheses still group expressions
+  and named replacements.
+- The [floating-point library](../../core/std/README.md) shares
+  operation names between its assembly leaves and wrappers.
+- [Bit demand](../../core/design/loop-optimizer.md#when-a-check-can-disappear)
+  chooses a smaller integer load only inside the original field.
+  Access checks still cover the whole field.
+
 Existing callers need no changes.
 
 ## Draft 455 / contract 468 — share row algorithms and call signatures
@@ -8564,3 +8573,5 @@ Interface review at `df1cc7aa8b351edbad592c88ce6620a350fe1fe2`: Review the typed
 Interface review at `a634d26330328dfe6ecd29b817b631e8b57bb16d`: Align single destination reads and negated operation tests in the paired readers
 
 Interface review at `0320500632cea129d37266d7cee9fe0e7dd102cc`: Align typed headers, static scalar lists, match arms and indexed call exits
+
+Interface review at `e7c5591a00d7a6145ce91272c9febfb2e0d84168`: Review space-separated conditional calls, floating operations and contained integer loads
