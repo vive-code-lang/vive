@@ -16,7 +16,7 @@ theorem Binding.first (h : Binding path ts exported_ (raw,p)) (start : ts[0]? = 
     split at h
     · obtain ⟨_,_,_,_,_,_,_,eq⟩ := h
       exact ⟨_,_,(Prod.mk.inj eq).1.symm⟩
-    · obtain ⟨_,_,_,_,_,_,_,_,_,eq⟩ := h
+    · obtain ⟨_,i,_,target,_,_,cfg,_,eq⟩ := h
       exact ⟨_,_,(Prod.mk.inj eq).1.symm⟩
   obtain ⟨_,_,rfl⟩ := form
   obtain ⟨ok,rfl⟩ := Array.getElem?_eq_some_iff.mp start
