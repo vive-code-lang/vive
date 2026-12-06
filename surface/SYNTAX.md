@@ -2,6 +2,19 @@
 
 A value function describes a calculation in terms of its inputs and result. A logical procedure (`fn`) also describes the places its caller can read, edit, transfer or receive. Both forms can appear in one module. Start with the [quick start](README.md#start-here) to build the tools, then run the examples below from the repository root. For the full grammar and rules, use the [Surface specification](spec/SPEC.md) or its [browser edition](spec/SPEC.html).
 
+## Reuse a declaration
+
+| If you keep writing… | Try |
+| --- | --- |
+| The same argument list at each call | [Forward by name](#forward-arguments-by-name) with `..` or `..row` |
+| The same fields in different orders | [Read a named tuple](#bind-and-return-several-results) or [construct a record](#construct-records-from-named-inputs) |
+| The same parameter modes on several procedures | [Declare a shared signature](#share-a-signature-across-procedures) |
+| One operation for each field or case | [Visit the fields](#visit-and-copy-record-fields) or [generate match arms](#generate-match-arms) |
+| The same layout in two languages | [Read a shared table](#read-a-table-shared-with-native-code) or [compute a native row size](#find-the-size-of-a-native-row) |
+
+Choose `..` when names describe the relationship. Keep an explicit list when
+order or membership is part of an external format.
+
 ## Read a value function
 
 The [first program](../docs/first-program.md) returns a single number. A function can also return a `Result` with a different payload type for each alternative. In the [match example](spec/examples/returned-match.vive), the helper `choose(n:N) -> Result[N,Code]` returns `Ok(n)` when `n` is positive and `Err(0)` when `n` is zero. Its caller uses `match` to select an expression and bind the payload. Only the selected expression runs.
@@ -58,6 +71,8 @@ fn pair(?low, val x, ?high) -> low high ! low high
 
 `+%` wraps on overflow. `guard` takes the refusal path when its condition is false. In the same file, `observe` uses `first, second = pair(..)?` to bind the outputs under local names and propagate refusal. Here `..` supplies the input by name. The trailing `?` describes control flow. The leading `?` in `?low` describes the place on entry. The [native caller test](../core/tests/integration/source_forms/logical_calls.py) reads both outputs on each exit.
 
+### Forward arguments by name
+
 A standalone logical call such as `add_to(.., word(n), field.x)?`
 forwards matching input names, including their declared modes, then
 evaluates the supplied arguments. For a procedure with only inputs,
@@ -78,6 +93,8 @@ For `fn count(data:&buffer<u8>, limit:word) -> n:word`,
 `count(..packet, limit)?` borrows `&packet.data` before evaluating
 `limit`. The same rule applies to `count(..)` when `data` is a local
 owner or an opened field. An existing reference passes through unchanged.
+
+### Name a place and choose its lifetime
 
 Use `place lane = lane0` to give a whole place a local name. Reads,
 edits and moves through `lane` use the original `lane0`, even if a
@@ -134,6 +151,8 @@ A consuming parameter can take a literal, an arithmetic result or
 an indexed read directly. Passing `rows[i]` reads a copy and transfers
 it. Use `move row` to transfer an existing local.
 
+### Bind and return several results
+
 Use `:=` to introduce several locals with different types in one scope.
 A single call can supply all the results. Initializers can still use the
 surrounding names. For example, `x := step(x)?` inside a nested block
@@ -171,6 +190,8 @@ Vive copies `sample.low` and `sample.high` into locals. In
 `low`. All three reads finish before the assignments.
 `return ..sample` selects fields by the declared result names.
 Use `place` when you need to keep referring to the original fields.
+
+### Construct records from named inputs
 
 When building a record, use `..` for fields with matching local
 names. Append a scalar literal to supply the same literal to those
@@ -252,6 +273,8 @@ A variant gives each case a zero-based ordinal. In the
 Reordering cases changes their ordinals. Use a `codes` family with
 explicit values when numbers must stay fixed across revisions.
 
+### Borrow or copy record fields
+
 To use all the fields of a record throughout a procedure, put `..` before
 the input name and give its type. The caller still passes the whole record.
 
@@ -295,6 +318,8 @@ arguments. In
 [`edit.call(replace_value, items, index, ..) ?`](../core/tests/integration/objects/storage.vive),
 the store supplies the first place. The caller supplies `value` and
 receives `old` by name.
+
+### Update a stored record
 
 To call a function on fields of one resident, pass the fields directly.
 For example, `insert(edit store[i].values store[i].edits, value)?`
@@ -344,6 +369,8 @@ refuses the put and leaves `text` with the caller. Here the failure
 handler drops it. Use `option_ref(&jobs[i].body)?` for a short read
 while the store stays put.
 
+### Visit a collection
+
 Use `for i in ..limit` to visit indices from zero up to the exclusive
 upper bound. The loop evaluates `limit` once. With an empty interval,
 execution continues after the loop.
@@ -390,6 +417,15 @@ editor with its subscript and the remaining indices. The workers pass
 `workerSafety`. The `sourceFramed` proof of the complete assignment
 does not yet cover sparse stores or boxed cells.
 
+In `vive coverage`, `sourceResidentEdit` checks the generated resident
+adapter. For a supported indexed call, `sourceFramed` also checks the
+saved index, the ordered field arguments, the selected procedure and
+both exits against the written call. The source correspondence covers one
+store with one subscript per edited argument. Surrounding expressions and all
+reached procedures need independent readings too.
+
+### Generate match arms
+
 When cases follow the same rule, generate the arms of a single
 `match`. This [queue reader](../core/tests/integration/packages/queue/jobs.vive)
 borrows a differently typed payload in each arm.
@@ -403,12 +439,7 @@ match body
 Write exceptional cases alongside the loop. The checker names missing
 alternatives and rejects duplicates.
 
-In `vive coverage`, `sourceResidentEdit` checks the generated resident
-adapter. For a supported indexed call, `sourceFramed` also checks the
-saved index, the ordered field arguments, the selected procedure and
-both exits against the written call. The source correspondence covers one
-store with one subscript per edited argument. Surrounding expressions and all
-reached procedures need independent readings too.
+### Share a signature across procedures
 
 A [named signature](spec/SPEC.md#physical-frame-procedures) can give
 ordinary functions and interface methods the same inputs.
@@ -449,6 +480,8 @@ successful call gives the owner to its caller. See [retaining a job in C++](../c
 
 To see the available call forms and live places in a file you're editing, [ask for its signature](BUILDING.md#inspect-a-call). Consult the [procedure reference](spec/SPEC.md#physical-frame-procedures) when writing a logical header, a physical `proc` or a call across those forms.
 
+### Declare a record layout
+
 Consecutive fields in a [place record](spec/SPEC.md#open-records-and-borrow-their-fields)
 can share one type. In `record Cursor repr C start count:word tag:u8`,
 the two words keep their names and positions in the C layout. A leading
@@ -480,6 +513,8 @@ when the flags differ.
 
 The [record sorting example](../core/tests/integration/object_views/access.vive)
 uses an `order` group followed by a separate field.
+
+### Select and combine integer codes
 
 For [named integer codes](spec/SPEC.md#share-named-integer-codes), use
 `tag in Event::[Start, Stop]` to select members or `columns event:u8<Event>`
