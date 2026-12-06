@@ -15,6 +15,13 @@ A value function describes a calculation in terms of its inputs and result. A lo
 Choose `..` when names describe the relationship. Keep an explicit list when
 order or membership is part of an external format.
 
+To reuse a whole algorithm, start with a [generic procedure](../core/std/swap.vive)
+when only the input types vary. A [family](../core/std/sha2_rounds.vive)
+can generate related procedures with different names, tables or operations.
+Use a [fragment](../core/std/record_fields.vive) for statements that must
+work on the caller's own places. A fragment can evaluate an argument
+more than once if it uses that argument several times.
+
 ## Read a value function
 
 The [first program](../docs/first-program.md) returns a single number. A function can also return a `Result` with a different payload type for each alternative. In the [match example](spec/examples/returned-match.vive), the helper `choose(n:N) -> Result[N,Code]` returns `Ok(n)` when `n` is positive and `Err(0)` when `n` is zero. Its caller uses `match` to select an expression and bind the payload. Only the selected expression runs.
@@ -88,6 +95,12 @@ Here the declaration is `fn advance(edit clock:Clock, previous:word)`.
 The gap supplies `edit clock`. Write `invoke` when you want to pass
 physical places, including destinations. [Forwarding rules](spec/SPEC.md#physical-frame-procedures)
 and [examples](../core/tests/integration/source_forms/frame_places.py)
+
+For a call you have already written,
+[`vive inspect FILE PROCEDURE line:N --shorten`](../core/design/checked-declarations.md#inspect-a-call)
+tries a shorter argument list in memory. Look for `shorter` in the
+report. The suggestion appears only if the checked procedure stays
+the same. Review the proposed line before applying it.
 
 For `fn count(data:&buffer<u8>, limit:word) -> n:word`,
 `count(..packet, limit)?` borrows `&packet.data` before evaluating
@@ -863,18 +876,17 @@ For integers, choose `u8(x)` to check that the value fits or
 Use a type’s properties to write a single operation for both float formats.
 
 ```vive
-family Exponent(read, F)
-  private fn read(value:F) -> field:word
-    return value.bits[F.fraction_bits,F.exponent_bits]
-
-instantiate Exponent(exponent32, f32)
-instantiate Exponent(exponent64, f64)
+static for read F in [exponent32 f32, exponent64 f64]
+  fn read(x:F) -> e:word
+    return x.bits[F.fraction_bits,F.exponent_bits]
 ```
 
 This extracts the encoded exponent. For a normal finite value, subtract
 `F.exponent_bias` in a signed domain to get the power of two.
 `F.bit_width` counts all the stored bits and works on integers too.
-These properties become literals when the family is instantiated.
+Each copy of the loop body uses the literals for its own format.
+The [library's finiteness test](../core/std/ieee_bits.vive) uses
+`F.inf.bits` to test for an all-ones exponent.
 
 Read the sign of a binary32 `sample` with `sample.bits[31]`, its
 exponent with `sample.bits[23,8]` and its fraction with

@@ -2,23 +2,19 @@
 
 places: word
 
-# Classify the low 32 bits as a binary32 encoding. The upper word bits are ignored.
-fn f32_bits_is_finite bits -> yes
-  exponent = bits & 2139095040
-  select.eq yes exponent 2139095040 0 1
-
-# The all-ones binary64 exponent covers both infinities and all NaN payloads.
-fn f64_bits_is_finite bits -> yes
-  exponent = bits & 9218868437227405312
-  select.eq yes exponent 9218868437227405312 0 1
+# An all-ones exponent denotes infinity or NaN. Binary32 ignores the high word bits.
+static for F in [f32, f64]
+  fn {F}_bits_is_finite bits -> yes
+    exponent = bits & F.inf.bits
+    select.eq yes exponent F.inf.bits 0 1
 
 # Finite magnitudes are ordered as unsigned words. Negative encodings reverse
 # that order. Both zero encodings compare equal and neither NaN compares true.
 fn f64_bits_ge left right -> yes
   a = left & 0x7fffffffffffffff
-  guard 0x7ff0000000000000 >= a else miss
+  guard f64.inf.bits >= a else miss
   b = right & 0x7fffffffffffffff
-  guard 0x7ff0000000000000 >= b else miss
+  guard f64.inf.bits >= b else miss
   a |= b
   guard a != 0 else hit
   if left < 0x8000000000000000
@@ -40,8 +36,8 @@ fn f32_view_finite(data:bytes)
   any = i = 0
   while i < end
     bits = data.u32le[i]
-    bits &= 0x7f800000
-    special = bits == 0x7f800000
+    bits &= f32.inf.bits
+    special = bits == f32.inf.bits
     any |= special
     i +%= 4
   guard any == 0
