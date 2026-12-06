@@ -1532,6 +1532,17 @@ fresh version leaves any nested publication in place. The update
 returns no value. A caller that needs the operation's status can
 capture it separately from the publication decision.
 
+For a fresh version, allocating the shared node can still throw after
+`apply` returns true. If a failed publication must leave an input
+available for retry, keep the input in the caller and prepare any
+replacement in separate storage. Capture the destination in `apply`.
+Keep it alive and move the input there once `update` succeeds.
+
+If a displaced owner's finalizer can call back into the slot, retain
+that owner until publication and the transfer are both complete.
+Otherwise a nested call can see the vacant slot or an unfinished
+version.
+
 ### Edit a mobile record from a host method
 
 A host method can borrow a mobile record that requires disposal.
