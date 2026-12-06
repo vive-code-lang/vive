@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "c58f90ef361078dad4382b874482620b71daf7a2",
+  "reviewed_commit": "88f10d7315814d05ad97d250644ee63b314b81d2",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18757,5 +18757,5 @@
       "path": "core/tools/packages/regions.py"
     }
   ],
-  "review_reason": "Reviewed returned windows, call separation, unchanged position anchors and fresh multiple-result bindings."
+  "review_reason": "Reviewed composable mutable byte splits, bounds on both projected arguments and nested typed loans."
 }

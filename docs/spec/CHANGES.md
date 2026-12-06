@@ -4,6 +4,16 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 441 / contract 454 — split mutable byte regions
+
+Under [VC-005](../../core/spec/SPEC.md#vc-005), use
+[`byte_split_mut`](../../core/tests/integration/object_views/README.md#borrow-two-writable-regions)
+to divide a byte view at any offset from zero through its length.
+Either result can be split again or lent as a typed view.
+`byte_views_mut` uses the same split before opening both tables.
+Bounds and alignment checks still precede publication.
+Existing callers and host signatures need no changes.
+
 ## Draft 440 / contract 453 — return typed views of byte windows
 
 Under [VC-005](../../core/spec/SPEC.md#vc-005), a typed view returned
@@ -7834,3 +7844,5 @@ Interface review at `0a189bc760f174a39c2797c6b7223f3bdeb7cb18`: VC-013 lends pla
 Interface review at `c849a752a62d9ae7c1589660bfe664e438f84800`: VC-013 allows a C++ host to implement several interface methods with bound worker fields while preserving each logical input and loan
 
 Interface review at `c58f90ef361078dad4382b874482620b71daf7a2`: Reviewed returned windows, call separation, unchanged position anchors and fresh multiple-result bindings.
+
+Interface review at `88f10d7315814d05ad97d250644ee63b314b81d2`: Reviewed composable mutable byte splits, bounds on both projected arguments and nested typed loans.
