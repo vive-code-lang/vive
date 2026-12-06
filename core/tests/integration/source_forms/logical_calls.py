@@ -36,13 +36,15 @@ def observe(fn, *inputs):
 
 
 def check_fragment_bodies(work):
-    (work / "mutate.vive").write_text("""fragment Update(xs, index, item)
-  slots.take xs index item ?
+    (work / "mutate.vive").write_text("""fragment Update(xs, index, item) local {key}
+  {key} := index
+  slots.take xs {key} item ?
   ..body
-  slots.put xs index item ?
-fragment EditPair(xs, low, high)
+  slots.put xs {key} item ?
+fragment EditPair(xs, low, high) local {key}
+  {key} := 1
   expand Update(xs, 0, low)
-    expand Update(xs, 1, high)
+    expand Update(xs, {key}, high)
       ..body
 """)
     source = """import mutate.vive
@@ -293,6 +295,22 @@ fn caller(n) -> result
 """)
     result = subprocess.check_output([CORE / ".lake/build/bin/vive", "run", path, "caller", "9"])
     assert json.loads(result) == {"status": "ok", "result": 12}
+    check_framed(work)
+
+    # Inside a physical block only the marked occurrence is private.
+    path.write_text("""fragment Bump(slot, n) local {value}
+  let {value}:word;
+  {value} = 7;
+  slot = n +% {value};
+proc caller in val vvlocal_7_3_0:word y?:word ok = y err =
+surface frame {
+  expand Bump(y, vvlocal_7_3_0)
+  return ok;
+}
+end
+""")
+    result = subprocess.check_output([CORE / ".lake/build/bin/vive", "run", path, "caller", "3"])
+    assert json.loads(result) == {"status": "ok", "result": 10}
     check_framed(work)
 
 

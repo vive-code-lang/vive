@@ -14,15 +14,45 @@ open Declared (Signature UseSpec Document)
 
 namespace Form
 
-theorem signature (valid : Schema g) (plain : PlainNames s) (h : Signature kind s pair t) :
-    Syntax g (ref (definitionName kind)) s t := by
+private theorem headSyntax (valid : Schema g) (plain : PlainNames s) (h : Signature kind s pair t) :
+    Syntax g (ref "template-head") (advance s) t := by
   obtain ⟨⟨tag,id,left⟩,_,ns⟩ := h
   have word_ := Syntax.ident (g:=g) (plain.advance _ id)
   have prefix_ : Syntax g head (advance s) t :=
     word_.seq ((Syntax.literal left).seq (optional_names valid plain.advance.advance.advance ns))
-  have shape : Syntax g (definition kind) s t :=
-    (Syntax.literal tag).seq (prefix_.grant (valid.forms _ _ (by simp [named])))
+  exact prefix_.grant (valid.forms _ _ (by simp [named]))
+
+theorem signature (valid : Schema g) (plain : PlainNames s) (h : Signature kind s pair t) :
+    Syntax g (ref (definitionName kind)) s t := by
+  have hd := headSyntax valid plain h
+  have tag := Syntax.literal (g:=g) h.1.1
+  have shape : Syntax g (definition kind) s t := by
+    cases kind
+    · exact tag.seq hd
+    · exact tag.seq (hd.seq Syntax.absent)
   exact shape.grant (valid.forms _ _ (by cases kind <;> simp [named]))
+
+private theorem localName (valid : Schema g) (src : Input s) (h : Declared.LocalName s k t) :
+    Syntax g (ref "fragment-local") s t := by
+  obtain ⟨left,id,_,right,rfl⟩ := h
+  have key := Syntax.ident (g:=g) (src.plain.advance _ id)
+  exact ((Syntax.literal left).seq (key.seq (Syntax.literal right))).grant (valid.forms _ braced (by simp [named]))
+
+theorem defined (valid : Schema g) (src : Input s) (h : Declared.Definition kind s pair t) :
+    Syntax g (ref (definitionName kind)) s t := by
+  obtain ⟨u,first,suffix⟩ := h
+  unfold Declared.Suffix at suffix
+  split at suffix
+  · rename_i mark
+    obtain ⟨rfl,word⟩ := Bool.and_eq_true_iff.mp mark
+    obtain ⟨_,_,keys,_⟩ := suffix
+    obtain ⟨_,name_,tail⟩ := series (localName valid) Declared.LocalName.span (src.span first.closes.1).advance keys
+    have added : Syntax g locals u t := (Syntax.literal (beq_iff_eq.mp word)).seq (name_.seq tail)
+    have shape : Syntax g (definition true) s t :=
+      (Syntax.literal first.1.1).seq ((headSyntax valid src.plain first).seq added.present)
+    exact shape.grant (valid.forms _ _ (by simp [named]))
+  · rw [←suffix.2]
+    exact signature valid src.plain first
 
 theorem invocation (valid : Schema g) (raw : Input s) (h : UseSpec fs kind s out t) :
     Syntax g (ref (useName kind)) s t := by
@@ -45,6 +75,12 @@ theorem header_syntax (valid : Schema g) (h : readLine (header kind) path text n
       Derives g vocabulary (ref (definitionName kind)) ts.toList.dropLast := by
   obtain ⟨ts,scan,t,sig,end_⟩ := Declared.header_iff.mp h
   exact ⟨ts,scan,⟨t,sig,end_⟩,whole (signature valid (input scan).plain sig) end_⟩
+
+theorem definition_syntax (valid : Schema g) (h : Declared.Document (Declared.Definition kind) path text n out) :
+    ∃ ts, Scanned path text n ts ∧ Whole (Declared.Definition kind) path ts out ∧
+      Derives g vocabulary (ref (definitionName kind)) ts.toList.dropLast := by
+  obtain ⟨ts,scan,t,defn,end_⟩ := h
+  exact ⟨ts,scan,⟨t,defn,end_⟩,whole (defined valid (input scan) defn) end_⟩
 
 theorem application_syntax (valid : Schema g) (h : application path text n fs kind = .ok out) :
     ∃ ts, Scanned path text n ts ∧ Whole (UseSpec fs kind) path ts out ∧

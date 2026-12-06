@@ -79,8 +79,10 @@ def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
     family.body[j]! family.indent bindings indentation
 
 def DeclarationFamily.expandRow (family : DeclarationFamily) (j : Nat)
-    (bindings : Bindings) (indentation := "") :=
-  expandLine family.file {number := family.firstLine+j, file := some family.file}
-    family.body[j]! family.indent (Assembly.bindings family.literal family.indent j bindings) indentation
+    (bindings : Bindings) (indentation := "") (keys : LocalKeys := []) :=
+  let text := family.body[j]!
+  let fragment := if keys.isEmpty then none else some ⟨text,keys⟩
+  expandLine family.file {number := family.firstLine+j, file := some family.file, fragment}
+    text family.indent (Assembly.bindings family.literal family.indent j bindings) indentation
 
 end Vive.Surface.Frame

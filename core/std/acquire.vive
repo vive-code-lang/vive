@@ -11,19 +11,19 @@ fragment Acquire(init, target, arg)
   expand AcquireAll(init, [target], arg)
 
 # Start with a local loan that can be replaced as input arrives.
-fragment EmptySlice(name, T)
-  let name:slice<T>, {name}_base:array<T,1> = ..0
-  slice.open name {name}_base 0 0 ?
+fragment EmptySlice(name, T) local {base}
+  let name:slice<T>, {base}:array<T,1> = ..0
+  slice.open name {base} 0 0 ?
 
 # Reserve an absolute element count. A wrapped double is below the request.
-fragment ReserveTo(vec, count)
+fragment ReserveTo(vec, count) local {room}
   if count > vec.capacity
-    vv_room := max(count, 2 *% vec.capacity)
-    buffer.reserve vec vv_room ?
+    {room} := max(count, 2 *% vec.capacity)
+    buffer.reserve vec {room} ?
 
-# Keep the saved index unchanged. A propagated refusal in the block or
-# the put releases the removed item and keeps other edits.
-fragment UpdateSlot(table, index, item, {at})
+# Put the item back at the original index. A propagated refusal after
+# the take releases the removed item and keeps other edits.
+fragment UpdateSlot(table, index, item) local {at}
   using {at} := index
     slots.take table {at} item ?
     on fail drop(item)

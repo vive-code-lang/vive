@@ -11,7 +11,25 @@ open Diagnostics.Substitution (Segment sourceOffset fold_text fold_column)
 
 namespace Assembly
 
+open Diagnostics.Substitution in
+theorem fold_fragment (segs : List Segment) (r : ExpandedRow) :
+    (segs.foldl emit r).origin.fragment = r.origin.fragment := by
+  induction segs generalizing r with
+  | nil => rfl
+  | cons s ss ih => rw [List.foldl_cons,ih]; cases h : s.value? <;> simp [emit,h,append,ExpandedRow.replace]
+
+theorem Outcome.fragment (h : Outcome file o row indent env pad (.ok out)) :
+    out.origin.fragment = o.fragment := by
+  generalize ok : Except.ok out = res at h
+  cases h with
+  | ordinary _ => cases ok; exact fold_fragment _ _
+  | @assembly _ result _ _ =>
+    cases result with
+    | error _ => contradiction
+    | ok segs => cases ok; exact fold_fragment _ _
+
 structure Mapping (row : String) (o : RowOrigin) (out : ExpandedRow) (segs : List Segment) : Prop where
+  fragment : out.origin.fragment = o.fragment
   source : segs.flatMap Segment.original = row.toList
   output : segs.flatMap Segment.output = out.text.toList
   column : ∀ i, out.origin.column (i+1) = o.column (sourceOffset segs i + 1)
@@ -19,7 +37,7 @@ structure Mapping (row : String) (o : RowOrigin) (out : ExpandedRow) (segs : Lis
 theorem Rendered.mapping (h : Rendered file o row indent env pad out) :
     ∃ segs, Plan file o.number row indent env pad segs ∧ Mapping row o out segs := by
   obtain ⟨segs,layout,rfl⟩ := h
-  exact ⟨segs,layout,layout.source,(fold_text segs ⟨"",o⟩).symm,fold_column segs o⟩
+  exact ⟨segs,layout,fold_fragment _ _,layout.source,(fold_text segs ⟨"",o⟩).symm,fold_column segs o⟩
 
 theorem Mapping.locate (h : Mapping row o out segs) (split_ : segs = before ++ cur::after_) (live : pos < cur.output.length) :
     out.origin.column ((before.flatMap Segment.output).length + pos + 1) =

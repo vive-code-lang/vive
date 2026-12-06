@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Lines.Templates
 import ViveProofs.Parser.Family.Fragment.Series
+import ViveProofs.Parser.Family.Fragment.Locals
 
 /-! A recursive fragment expansion inserts indentation from its
     call row and arguments from its token stream. At each descent
@@ -25,9 +26,25 @@ private theorem indentation_ {r : ExpandedRow} (h : Single r.text) : Single (ind
   rw [take_eq]
   exact fun m => h (List.mem_of_mem_take m)
 
+open Vive.Surface.Frame in
+private theorem scopedBindings {u : DeclarationFamily.Use} (h : Environment u.bindings) (n : Nat) (a : FamilyFragment.Active) :
+    Environment (u.scoped n a).bindings := by
+  intro key value bound
+  rcases Fragment.scoped_binding bound with original | ⟨⟨_,_,i,_,_,_,rfl⟩,_⟩
+  · exact h _ _ original
+  have nums : Written ((n :: a.root :: a.parents.map Prod.snd).map toString) := by
+    intro _ hit
+    obtain ⟨j,_,rfl⟩ := List.mem_map.mp hit
+    exact number j
+  have stem := ((by decide : Single privateStem).append (nums.join (by decide : Single "_"))).append
+    (by decide : Single "_")
+  exact stem.append (number i)
+
 theorem ready (h : Fragment.Ready path fs r active u kids) (defs : Providers fs) (line : Single r.text) :
-    OutputRows kids :=
-  instance_ h.2.2 (defs _ _ h.2.1.resolved.1) (arguments h.2.1.1) (indentation_ line)
+    OutputRows kids := by
+  apply instance_ h.2.2 (defs _ _ h.2.1.resolved.1) _ (indentation_ line)
+  obtain ⟨raw,parsed,rfl⟩ := h.2.1.1
+  exact scopedBindings (arguments parsed) _ _
 
 def PendingRows (xs : List Pending) := ∀ p ∈ xs, Single p.1.text
 

@@ -3,7 +3,7 @@ import ViveProofs.Parser.Family.Named.Call
 import ViveProofs.Parser.Family.Block.Capture
 
 /-! Character-level syntax for a definition header or a use. The
-    final parenthesis consumes the last ordinary token from the
+    closing parenthesis or brace consumes the last ordinary token of the
     complete mixed scan of the physical line. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface
@@ -16,7 +16,7 @@ def Document (syntax_ : Reading α) (path row : String) (lineNum : Nat) (x : α)
 
 theorem readLine_iff {p : Parse α} {spec : Reading α}
     (read : ∀ {s x t}, Reads p s x t ↔ spec s x t)
-    (end_ : ∀ {s x t}, spec s x t → Span s t ∧ Closing delimiter t) (plain : delimiter ≠ "<eof>") :
+    (end_ : ∀ {s t}, spec s v t → Span s t ∧ Closing delimiter t) (plain : delimiter ≠ "<eof>") :
     readLine p path row lineNum = .ok v ↔ Document spec path row lineNum v := by
   unfold readLine
   constructor
@@ -40,6 +40,10 @@ theorem readLine_iff {p : Parse α} {spec : Reading α}
 theorem header_iff : readLine (header stmts) path row lineNum = .ok pair ↔ Document (Signature stmts) path row lineNum pair :=
   readLine_iff signature_iff Signature.closes (by decide)
 
+theorem definition_read : readLine (Frame.DeclarationFamily.definition kind) path row n = .ok out ↔
+    Document (Definition kind) path row n out :=
+  readLine_iff definition_iff Definition.closes (by split <;> decide)
+
 theorem application_iff : application path row lineNum fs stmts = .ok out ↔ Document (UseSpec fs stmts) path row lineNum out :=
   readLine_iff call_iff UseSpec.closes (by decide)
 
@@ -51,6 +55,17 @@ theorem Document.resolves (h : Document (UseSpec fs statements) path row lineNum
     fs[out.name]? = some out.family ∧ out.family.statements = statements := by
   obtain ⟨_,_,_,⟨_,_,lookup,tag,_⟩,_⟩ := h
   exact ⟨lookup,tag⟩
+
+def origin (r : Frame.ExpandedRow) := if r.origin.fragment.isSome then some r.origin else none
+
+theorem invocation_iff : Frame.DeclarationFamily.invoke path r fs = .ok u ↔
+    Document (Application (origin r) fs true) path r.text r.origin.number u :=
+  readLine_iff call_under Application.closes (by decide)
+
+theorem Document.unmarked (h : Document (Application source fs statements) path row n u) :
+    Document (UseSpec fs statements) path row n {u with keys:=[]} := by
+  obtain ⟨ts,scan,t,parsed,stop⟩ := h
+  exact ⟨ts,scan,t,parsed.unmarked,stop⟩
 
 end Declared
 

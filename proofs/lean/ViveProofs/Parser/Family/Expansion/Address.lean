@@ -90,7 +90,7 @@ theorem Reached.unique (h : Reached file text deps i a x codes) (k : Reached fil
 theorem Reached.start (h : Reached file src deps i a r codes) :
     let path := file.getD "<source>"
     ∃ p lines es last, Pass.Document path src deps p lines es last codes ∧
-      Output.Position Pass.Event.rows es a.index a.root ∧ Chain path p.families [] a.root a.hops a.leaf := by
+      Output.Position Pass.Event.rows es a.index a.root ∧ Chain path p.families {root:=1+a.index} a.root a.hops a.leaf := by
   obtain ⟨_,p,_,trace,_,_,_,_,_,track,_⟩ := h
   obtain ⟨lines,es,last,doc⟩ := trace.declarations
   obtain ⟨at_,chain⟩ := Fragment.Series.chain trace.fragments track
@@ -106,6 +106,17 @@ theorem Reached.last (h : Reached file src deps i a r codes) :
     r = align a.leaf a.indent := by
   obtain ⟨_,_,_,_,_,_,_,_,_,_,_,last⟩ := h
   exact last
+
+/-- Moving a fragment body to its caller's indentation keeps the final
+    template's local names and all marks forwarded by its arguments. -/
+theorem Reached.fragment (h : Reached file src deps i a r codes) (last : a.hops.getLast? = some x) :
+    r.origin.fragment = (Collection.site x.use.family x.index x.use.keys).fragment := by
+  obtain ⟨_,_,_,_,_,_,chain⟩ := h.start
+  obtain ⟨pre,eq⟩ := List.getLast?_eq_some_iff.mp last
+  have scope := (chain.item eq).fragment
+  rw [h.last,Address.leaf,last]
+  dsimp only [align]
+  split <;> exact scope
 
 theorem addresses_iff (generated : expandFrame file text deps codes = .ok (some out)) :
     out.site? (i+1) = some site ↔ ∃ a r, Reached file text deps i a r codes ∧ r.origin = site := by

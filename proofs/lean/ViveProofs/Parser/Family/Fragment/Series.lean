@@ -15,13 +15,13 @@ namespace Fragment
 inductive Series (path : String) (fs : DeclarationFamilies) (mask : Nat → Prop) :
     Nat → List ExpandedRow → List Tree → Prop
   | nil : Series path fs mask n [] []
-  | next (root : Root path fs (mask n) r t) (more : Series path fs mask (n+1) rs ts) :
+  | next (root : Root path fs n (mask n) r t) (more : Series path fs mask (n+1) rs ts) :
       Series path fs mask n (r::rs) (t::ts)
 
 inductive Failure (path : String) (fs : DeclarationFamilies) (mask : Nat → Prop) :
     Nat → List ExpandedRow → String → Prop
-  | first (issue : Problem path fs (mask n) r msg) : Failure path fs mask n (r::rs) msg
-  | later (root : Root path fs (mask n) r t) (bad : Failure path fs mask (n+1) rs msg) :
+  | first (issue : Problem path fs n (mask n) r msg) : Failure path fs mask n (r::rs) msg
+  | later (root : Root path fs n (mask n) r t) (bad : Failure path fs mask (n+1) rs msg) :
       Failure path fs mask n (r::rs) msg
 
 theorem Series.rows (h : Series path fs mask n rs ts) : ts.map Tree.row = rs := by
@@ -35,7 +35,7 @@ theorem Series.unique (h : Series path fs mask n rs ts) (k : Series path fs mask
   | next a _ ih => cases k with | next b tail => rw [a.unique b,ih tail]
 
 theorem Series.at_ {i : Nat} (h : Series path fs mask n rs ts) (r : rs[i]? = some x) :
-    ∃ t, ts[i]? = some t ∧ Root path fs (mask (n+i)) x t := by
+    ∃ t, ts[i]? = some t ∧ Root path fs (n+i) (mask (n+i)) x t := by
   induction h generalizing i with
   | nil => simp at r
   | next a _ ih =>
@@ -44,7 +44,7 @@ theorem Series.at_ {i : Nat} (h : Series path fs mask n rs ts) (r : rs[i]? = som
     | succ i => simpa [Nat.add_comm,Nat.add_left_comm,Nat.add_assoc] using ih (i:=i) r
 
 theorem Series.root {i : Nat} (h : Series path fs mask n rs ts) (at_ : ts[i]? = some t) :
-    rs[i]? = some t.row ∧ Root path fs (mask (n+i)) t.row t := by
+    rs[i]? = some t.row ∧ Root path fs (n+i) (mask (n+i)) t.row t := by
   have r : rs[i]? = some t.row := by rw [←h.rows,List.getElem?_map,at_]; rfl
   obtain ⟨_,hit,yes⟩ := h.at_ r
   rw [Option.some.inj (hit.symm.trans at_)] at yes
@@ -64,7 +64,7 @@ theorem Series.changed (h : Series path fs mask n rs ts) : ts.any Tree.changed �
     obtain ⟨t,hit,origin⟩ := h.at_ obs
     exact ⟨t,List.mem_of_getElem? hit,origin.changed.mpr yes⟩
 
-private theorem Root.remaining (h : Root path fs mask r t) (found : c ∈ leaves [t]) (invoke : Invokes c) :
+private theorem Root.remaining (h : Root path fs n mask r t) (found : c ∈ leaves [t]) (invoke : Invokes c) :
     mask ∧ c = r := by
   by_cases hidden_ : mask
   · rw [h.hidden hidden_] at found

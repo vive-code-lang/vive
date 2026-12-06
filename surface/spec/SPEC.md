@@ -936,6 +936,17 @@ in the enclosing scope. Within its indented body, a braced parameter
 shadows only the braced spelling of an outer parameter with the same
 name. Dedenting past the inner loop restores the enclosing scope.
 
+A statement fragment may add `local {key}` or a comma-separated
+list of braced names after its parameter list. All parameter and local
+names must be distinct. In the fragment’s own lines, `{key}` as a
+complete symbol denotes a name private to this invocation. Declare
+the place with `let`, `:=` or `using` before reading it. A bare
+`key` retains its ordinary meaning. A nested expansion can receive
+the private name as an explicit argument, including in an indexed
+place. The caller’s block and similarly spelled arguments keep their
+own bindings. Local declarations follow the ordinary scope, loan
+and cleanup rules.
+
 Write `..body` on a line of its own inside a statement fragment to
 put an indented caller block there. The fragment may contain one such
 line. Each invocation must then supply a nonempty block. Names inside

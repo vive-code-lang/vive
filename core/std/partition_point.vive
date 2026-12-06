@@ -12,12 +12,12 @@ fn partition_next(edit lo hi mid, take before)
   mid = lo +% ((hi -% lo) >> 1)
 
 # The body sees a copy of the probe under the name of the eventual result.
-fragment PartitionRange(pos, first, limit, before)
-  let vv_{pos}_hi vv_{pos}_mid:word
-  pos, vv_{pos}_hi = first, limit
-  vv_{pos}_mid, before = vv_{pos}_hi, 0
-  while try invoke partition_next(pos, vv_{pos}_hi, vv_{pos}_mid, before)
-    pos := vv_{pos}_mid
+fragment PartitionRange(pos, first, limit, before) local {hi}, {mid}
+  let {hi} {mid}:word
+  pos, {hi} = first, limit
+  {mid}, before = {hi}, 0
+  while try invoke partition_next(pos, {hi}, {mid}, before)
+    pos := {mid}
 
 fragment PartitionPoint(pos, count, before)
   expand PartitionRange(pos, 0, count, before)

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Syntax
 import Vive.Surface.Pass.Recursion
 
@@ -12,7 +13,7 @@ def symbolText (t : Token) : String :=
 def parseName : Parse Token := do
   let t ← Surface.take
   let s := symbolText t
-  unless Identifier.valid s (allowHyphen := true) do Surface.syntaxError t "expected a place or label name"
+  unless Identifier.valid s (allowHyphen := true) || privateName t.text do Surface.syntaxError t "expected a place or label name"
   return {t with text := s}
 
 /-- A missing name selects every direct field of the written place. -/
@@ -152,7 +153,7 @@ def parseCallOperand (operand : List String → Parse String := parseWord) : Par
 def parseMarkedOperand (operand : List String → Parse String := parseWord) : Parse (Option Token × CallOperand) := do
   let head ← Surface.peek
   let next ← Surface.peekAt 1
-  let mode ← if ["edit","move","take"].contains head.text && Identifier.valid next.text then
+  let mode ← if ["edit","move","take"].contains head.text && placeName next.text then
     some <$> Surface.take
   else pure none
   return (mode, ← parseCallOperand operand)

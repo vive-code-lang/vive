@@ -33,6 +33,11 @@ private theorem series {item : Parse α} {more} (entry : Ends item) (after : End
     have shrinks := (marker.next raw).smaller (by simp [word]) (Span.refl (s:=advance u))
     exact Nat.lt_of_lt_of_le shrinks raw.available
 
+theorem comma_end (entry : Ends item) : Ends (Frame.Family.series item (accept ",")) := by
+  apply series entry (fun _ => Total.After.accept ",")
+  intro s t h
+  simpa using h
+
 private theorem name (joined) : Ends (Frame.Family.parameter joined) := by
   intro base _
   unfold Frame.Family.parameter
@@ -73,17 +78,14 @@ private theorem grouped (left right) (entry : Ends item) :
     Ends (Frame.DeclarationFamily.grouped left right item) := by
   intro base term
   have scalar := value term
-  have comma : Continues (accept ",") := by
-    intro s t h
-    simpa using h
-  have seq := series entry (fun _ => Total.After.accept ",") comma term
+  have seq := comma_end entry term
   unfold Frame.DeclarationFamily.grouped
   resolve seq, scalar, Total.After.expect
 
 theorem argument_end : Ends Frame.DeclarationFamily.argument :=
   grouped "[" "]" (grouped "(" ")" value)
 
-theorem cells_end (entry : Ends parser) (n : Nat) (out : Array String) : Ends (Frame.Family.cells parser n out) := by
+theorem cells_end {parser : Parse α} (entry : Ends parser) (n : Nat) (out : Array α) : Ends (Frame.Family.cells parser n out) := by
   intro base term
   have one := entry term
   induction n generalizing out with

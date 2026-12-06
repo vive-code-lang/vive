@@ -11,18 +11,20 @@ open CoreSyntax.Embedded (AtRows)
 
 def parentDecl (s : Frame.Source) := (s.enclosing.map Prod.fst).getD s.declaration
 
-theorem Embedded.authored (source : Embedded text file proc s) :
-    ∃ head block, AtRows text file (parentDecl s) s.body.tokens head block := by
-  obtain ⟨_,_,_,d,_,snapshot,found,eq⟩ := source.source
-  unfold parentDecl
-  rw [eq]
-  exact CoreSyntax.Embedded.atRows snapshot found
+def AtBlock (snap : Vive.Surface.Package.FramedText) (file : String) (s : Frame.Source) :=
+  ∃ head block raw, AtRows snap.text file (parentDecl s) raw head block ∧
+    s.body.tokens = Vive.Surface.Frame.Logical.privateTokens snap.sites raw
+
+theorem Embedded.authored (source : Embedded snap file proc s) : AtBlock snap file s := by
+  obtain ⟨_,_,_,_,ts,_,snapshot,found,marks,eq⟩ := source.source
+  obtain ⟨head,block,site⟩ := CoreSyntax.Embedded.atRows snapshot found
+  exact ⟨head,block,ts,by rw [parentDecl,eq]; exact site,marks⟩
 
 /-- Either way of authoring a frame in retained text has an exact
     physical site and a derivation of the selected worker's tokens. -/
 theorem Payload.authored (source : Payload snap file proc s) :
     (∃ row h, AuthoredAt snap file ⟨s.environment.codes,s.environment.shapes.product?⟩ row h s.body) ∨
-      ∃ head block, AtRows snap.text file (parentDecl s) s.body.tokens head block := by
+      AtBlock snap file s := by
   rcases source with logical | embedded
   · exact .inl logical.authored
   · exact .inr embedded.authored

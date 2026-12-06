@@ -282,7 +282,7 @@ def nameLocal (name : Token) (n : String) (localOnly := true) : Compile Unit := 
 
 def localStorage (name : Token) (ty : String) (source : Option String := none) : Compile String := do
   let st ← get
-  let n ← if st.nested || st.types.contains name.text then fresh else pure name.text
+  let n ← if st.nested || st.types.contains name.text || privateName name.text then fresh else pure name.text
   localSlot n ty source
   if source.isNone then modify fun s => {s with newlyDeclared := n :: s.newlyDeclared}
   return n

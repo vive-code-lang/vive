@@ -7,6 +7,7 @@ import ViveProofs.Compiler.Catalog
     original worker and attach a projection to its source. -/
 namespace ViveProofs.Parser.Layout.Retained
 open Vive.Compiler.Correspondence
+open Vive.Surface.Frame.Logical (privateTokens)
 open Vive.Core (Result)
 open Vive.Core.Result (bind_ok)
 
@@ -15,27 +16,28 @@ def Logical (s : Frame.Source) := s.body.logical.isSome = true
 /-- An embedded frame was retained by the Core source loader. Its
     enclosing lexical declaration is the one associated with its
     exact scanned tokens in the block inventory. -/
-def Embedded (text file proc : String) (s : Frame.Source) :=
-  ∃ env unit blocks, Vive.Source.embeddedBodies text file env = .ok (unit,blocks) ∧
+def Embedded (snap : Vive.Surface.Package.FramedText) (file proc : String) (s : Frame.Source) :=
+  ∃ env unit blocks, Vive.Source.embeddedBodies snap.text file env = .ok (unit,blocks) ∧
     ∃ d ts shapes, (d,ts,shapes) ∈ blocks.frames.toList ∧
       ∃ owner sig, Vive.Core.declaredProc d.procedure.get!.name = .ok sig ∧
-        owner.declaration = d ∧ owner.body = ⟨ts,none⟩ ∧ owner.enclosing = none ∧
+        owner.declaration = d ∧ owner.body = ⟨privateTokens snap.sites ts,none⟩ ∧ owner.enclosing = none ∧
         Related file proc sig.name owner (bare s)
 
-theorem Embedded.physical (source : Embedded text file proc s) : s.body.logical = none := by
+theorem Embedded.physical (source : Embedded snap file proc s) : s.body.logical = none := by
   obtain ⟨_,_,_,_,_,_,_,_,parent,_,_,_,body,_,related⟩ := source
   have same : s.body = parent.body := related.body
   rw [same,body]
 
-theorem Embedded.source (source : Embedded text file proc s) :
-    ∃ env unit blocks d shapes, Vive.Source.embeddedBodies text file env = .ok (unit,blocks) ∧
-      (d,s.body.tokens,shapes) ∈ blocks.frames.toList ∧ (s.enclosing.map Prod.fst).getD s.declaration = d := by
+theorem Embedded.source (source : Embedded snap file proc s) :
+    ∃ env unit blocks d ts shapes, Vive.Source.embeddedBodies snap.text file env = .ok (unit,blocks) ∧
+      (d,ts,shapes) ∈ blocks.frames.toList ∧ s.body.tokens = privateTokens snap.sites ts ∧
+      (s.enclosing.map Prod.fst).getD s.declaration = d := by
   obtain ⟨env,unit,blocks,r,d,ts,shapes,mem,owner,_,_,same,body,root,related⟩ := source
   have tokens : s.body = owner.body := related.body
-  exact ⟨env,unit,blocks,d,shapes,r,by rw [tokens,body]; exact mem,(related.parent root).trans same⟩
+  exact ⟨env,unit,blocks,d,ts,shapes,r,mem,by rw [tokens,body],(related.parent root).trans same⟩
 
 theorem direct_origin (ok : directSource schemas env file target snap resolve = .ok (some (.framed s))) :
-    Captured snap file target.name env.codes resolve s ∨ Embedded snap.text file target.name s := by
+    Captured snap file target.name env.codes resolve s ∨ Embedded snap file target.name s := by
   unfold directSource at ok
   obtain ⟨item,hit,ok⟩ := bind_ok ok
   cases item with

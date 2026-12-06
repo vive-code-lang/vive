@@ -36,7 +36,7 @@ def Named (u : Use) (line : Nat) (prior : WordArithmetic) (rows : List ExpandedR
     rows = enclosed line prior u.family.arithmetic final body
 
 private theorem instance_iff {u : Use} :
-    copy (fun i => u.family.expandRow i u.bindings) 0 u.family.body.size s = .ok t ↔ ∃ body, Instance u "" body ∧ Flow s body t :=
+    copy (fun i => u.family.expandRow i u.bindings "" u.keys) 0 u.family.body.size s = .ok t ↔ ∃ body, Instance u "" body ∧ Flow s body t :=
   copy_iff named_row
 
 theorem named_iff : named u line s = .ok t ↔ ∃ rows, Named u line s.arithmetic rows ∧ Flow s rows t := by

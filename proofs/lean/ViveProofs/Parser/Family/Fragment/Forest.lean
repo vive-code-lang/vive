@@ -31,7 +31,7 @@ theorem leaves_append (xs ys : List Tree) : leaves (xs++ys) = leaves xs ++ leave
   | nil => simp [leaves]
   | cons x xs ih => cases x <;> simp [leaves,ih]
 
-def Ready (path : String) (fs : DeclarationFamilies) (r : ExpandedRow) (active : List String) (u : Use)
+def Ready (path : String) (fs : DeclarationFamilies) (r : ExpandedRow) (active : Active) (u : Use)
     (kids : List ExpandedRow) :=
   Invokes r ∧ Call path fs r active u ∧ Output.Instance u (indentation r) kids
 
@@ -45,7 +45,7 @@ inductive Forest (path : String) (fs : DeclarationFamilies) : List Pending → L
   | leaf (plain : ¬Invokes r) (more : Forest path fs stack trees) :
       Forest path fs ((r,a)::stack) (.leaf r :: trees)
   | branch (ready : Ready path fs r a u kids)
-      (nested : Forest path fs (under (u.name::a) kids) children) (more : Forest path fs stack trees) :
+      (nested : Forest path fs (under (a.enter r u) kids) children) (more : Forest path fs stack trees) :
       Forest path fs ((r,a)::stack) (.branch r u children :: trees)
 
 theorem Forest.roots (h : Forest path fs ps ts) : ts.map Tree.row = ps.map Prod.fst := by

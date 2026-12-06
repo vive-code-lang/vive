@@ -97,9 +97,9 @@ private theorem entries {P : Reading String}
 theorem cells (values : Cells flag s xs t) (h : Stream s) : Written xs :=
   entries value Value.span values h
 
-theorem arguments (doc : Declared.Document (Declared.UseSpec fs mode) path row n u) : Environment u.bindings := by
+theorem arguments (doc : Declared.Document (Declared.Application origin fs mode) path row n u) : Environment u.bindings := by
   obtain ⟨ts,scan,t,spec,_⟩ := doc
-  obtain ⟨xs,_,hs,_,_,_,eq⟩ := spec.2.2.2.2
+  obtain ⟨xs,_,hs,_,_,_,eq,_⟩ := spec.2.2.2.2
   rw [eq]
   exact environment _ (entries actual Argument.progress hs ((stream scan).span Declared.start_span))
 

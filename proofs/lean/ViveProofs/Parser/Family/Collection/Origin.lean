@@ -10,7 +10,6 @@ open Vive.Surface.Frame (DeclarationFamily RowOrigin)
 open CoreSyntax.Comments (Input Masked)
 open Grammar (Derives)
 open Grammar.Lexical (vocabulary)
-open Declared (Signature)
 
 namespace Collection
 
@@ -28,10 +27,10 @@ theorem Origin.parameters (h : Origin path source key d) :
 
 theorem Origin.header (h : Origin path source key d) (schema : Form.Schema g) :
     ∃ lines ts name, Input source lines ∧ ¬Masked source (d.firstLine-1) ∧ name.text = key ∧
-      Scanned path lines[d.firstLine-2]! (d.firstLine-1) ts ∧ Whole (Signature d.statements) path ts (name,d.parameters) ∧
+      Scanned path lines[d.firstLine-2]! (d.firstLine-1) ts ∧ Whole (Declared.Definition d.statements) path ts (name,d.parameters,d.locals?) ∧
       Derives g vocabulary (.ref (Form.definitionName d.statements)) ts.toList.dropLast := by
   obtain ⟨lines,e,_,_,input,_,see,pub,word,rfl⟩ := h.publication
-  obtain ⟨ts,scan,whole,grammar⟩ := Form.header_syntax schema (Declared.header_iff.mpr pub.header)
+  obtain ⟨ts,scan,whole,grammar⟩ := Form.definition_syntax schema pub.header
   exact ⟨lines,ts,e.name,input,see.1,word,scan,whole,grammar⟩
 
 theorem Origin.body (h : Origin path source key d) :
@@ -53,13 +52,15 @@ theorem Origin.member (h : Origin path source key d) (live : j < d.body.size) :
   simp only [body,depth] at eq enough ok
   exact ⟨row,idx,eq,enough,ok⟩
 
-def site (d : DeclarationFamily) (j : Nat) : RowOrigin := {number:=d.firstLine+j,file:=some d.file}
+def site (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalKeys := []) : RowOrigin :=
+  {number:=d.firstLine+j, file:=some d.file,
+   fragment := if keys.isEmpty then none else some ⟨d.body[j]!,keys⟩}
 
 theorem Origin.render_iff (h : Origin path source key d) (live : j < d.body.size) :
-    d.expandRow j env pad = .ok out ↔ Assembly.Rendered path (site d j) d.body[j] d.indent (Vive.Surface.Frame.Assembly.bindings d.literal d.indent j env) pad out := by
+    d.expandRow j env pad keys = .ok out ↔ Assembly.Rendered path (site d j keys) d.body[j] d.indent (Vive.Surface.Frame.Assembly.bindings d.literal d.indent j env) pad out := by
   have file := h.parameters.1
   obtain ⟨_,_,_,aligned,_⟩ := h.member live
-  unfold DeclarationFamily.expandRow
+  unfold DeclarationFamily.expandRow site
   rw [getElem!_pos d.body j live,←file]
   exact Assembly.rendered_iff aligned
 

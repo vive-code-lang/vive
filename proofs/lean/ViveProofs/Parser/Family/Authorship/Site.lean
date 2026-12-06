@@ -48,7 +48,9 @@ theorem authored (h : Input src lines) (at_ : i < lines.size) :
 theorem located (site : Output.Located src template_ o r) (positive : 0 < o.number) (clear : o.changes = [])
     (member : (o.file.getD path,src) ∈ files) : Original files path r := by
   obtain ⟨raw,ps,hit,len,number,file_,map⟩ := site
-  have eq : {r.origin with changes:=[]} = o := by cases o; simp_all
+  have eq : {r.origin with changes:=[]} = o := by
+    have := map.fragment
+    cases o; simp_all
   refine ⟨src,raw,by rwa [file_],by rw [number]; exact ⟨positive,hit⟩,.inl ⟨template_,ps,len,?_⟩⟩
   rwa [eq]
 

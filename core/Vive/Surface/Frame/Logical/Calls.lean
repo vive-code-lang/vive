@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Frame.Family.Template
 
 /-! Delimit whitespace-separated operands of a logical call before
@@ -81,7 +82,7 @@ def attached (ts : Array Token) (i : Nat) :=
     | "}" => i ≥ 2 && Template.hole ts (i-2)
     | text => !["?","->",";"].contains text
 
-def symbol (ts : Array Token) (i : Nat) := Identifier.valid ts[i]!.text || Template.hole ts i
+def symbol (ts : Array Token) (i : Nat) := placeName ts[i]!.text || Template.hole ts i
 
 def atom (ts : Array Token) (i : Nat) :=
   let word := ts[i]!.text

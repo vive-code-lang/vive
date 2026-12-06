@@ -56,9 +56,40 @@ private theorem head_end (kind) : Ends (Frame.DeclarationFamily.header kind) := 
   unfold Frame.DeclarationFamily.header
   resolve params
 
-private theorem use_end (fs kind) : Ends (Frame.DeclarationFamily.call fs kind) := by
+private theorem definition_end (kind) : Ends (Frame.DeclarationFamily.definition kind) := by
   intro base term
-  have values (n) := cells_end argument_end n #[] term
+  have head := head_end kind term
+  have item : Ends Frame.DeclarationFamily.localName := by
+    intro base _
+    unfold Frame.DeclarationFamily.localName
+    resolve Total.After.expect
+  have locals := comma_end item term
+  unfold Frame.DeclarationFamily.definition
+  apply Total.After.bind _ _ head
+  rintro ⟨nm,args⟩
+  resolve locals
+
+private theorem marked_end (row) : Ends (Frame.DeclarationFamily.markedArgument row) := by
+  intro base term
+  have item := argument_end term
+  unfold Frame.DeclarationFamily.markedArgument
+  resolve item
+
+private theorem actuals_end (params origin) : Ends (Frame.DeclarationFamily.actuals params origin) := by
+  intro base term
+  cases origin with
+  | none =>
+    have plain := cells_end argument_end params.size #[] term
+    unfold Frame.DeclarationFamily.actuals
+    resolve plain
+  | some row =>
+    have marked := cells_end (marked_end row) params.size #[] term
+    unfold Frame.DeclarationFamily.actuals
+    resolve marked
+
+private theorem use_end (fs kind origin) : Ends (Frame.DeclarationFamily.call fs kind origin) := by
+  intro base term
+  have values (params) := actuals_end params origin term
   unfold Frame.DeclarationFamily.call
   apply Total.After.bind _ _ (Total.After.expect _)
   intro _
@@ -75,8 +106,14 @@ private theorem checked (h : Ends p) : Result path (readLine p path text lineNum
 theorem signature_checked (kind path text n) : Result path (readLine (Frame.DeclarationFamily.header kind) path text n) :=
   checked (head_end kind)
 
+theorem definition_checked (kind path text n) : Result path (readLine (Frame.DeclarationFamily.definition kind) path text n) :=
+  checked (definition_end kind)
+
 theorem application_checked (path text n fs kind) : Result path (Frame.DeclarationFamily.application path text n fs kind) :=
-  checked (use_end fs kind)
+  checked (use_end fs kind none)
+
+theorem invocation_checked (path r fs) : Result path (Frame.DeclarationFamily.invoke path r fs) :=
+  checked (use_end fs true _)
 
 end Declared
 

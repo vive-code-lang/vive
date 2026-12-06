@@ -8,7 +8,12 @@ namespace Vive.Surface.Frame.FamilyFragment
 open scoped Vive.Analysis.ResultOrder
 open DeclarationFamily (Use)
 
-abbrev Pending := ExpandedRow × List String
+abbrev Active := DeclarationFamily.Active
+
+def Active.enter (active : Active) (r : ExpandedRow) (u : Use) : Active :=
+  {active with parents := (u.name,r.origin.number)::active.parents}
+
+abbrev Pending := ExpandedRow × Active
 
 def invokes (row : ExpandedRow) := FamilyDirective.invokes row.text.toSubstring
 
@@ -19,22 +24,22 @@ def locate (path : String) (r : ExpandedRow) :=
 
 def indentation (r : ExpandedRow) := r.text.take (r.text.length-r.text.trimLeft.length)
 
-def resolve (path : String) (fs : DeclarationFamilies) (row : ExpandedRow) (active : List String) :
+def resolve (path : String) (fs : DeclarationFamilies) (row : ExpandedRow) (active : Active) :
     Except String Use := do
   let f := file path row
   let n := row.origin.number
-  let use ← (DeclarationFamily.application f row.text n fs true).mapError (locate path row)
-  if active.contains use.name then
+  let use ← (DeclarationFamily.invoke f row fs).mapError (locate path row)
+  if active.parents.any (fun caller => caller.1 == use.name) then
     let col := row.origin.column ((indentation row).length+1)
     failAt f (Site.atPosition n col) "S_SYNTAX" s!"recursive statement fragment '{use.name}'"
-  return use
+  return use.scoped n active
 
 /-- Rendering from the last row to the first puts them in source
     order at the head of the pending work. -/
-def prepend (use : Use) (pad : String) (active : List String) : Nat → List Pending → Except String (List Pending)
+def prepend (use : Use) (pad : String) (active : Active) : Nat → List Pending → Except String (List Pending)
   | 0, stack => .ok stack
   | k+1, stack => do
-    let row ← use.family.expandRow k use.bindings pad
+    let row ← use.family.expandRow k use.bindings pad use.keys
     prepend use pad active k ((row,active)::stack)
 
 def drain (path : String) (fs : DeclarationFamilies) (stack : List Pending) (rows : Array ExpandedRow) :
@@ -44,7 +49,7 @@ def drain (path : String) (fs : DeclarationFamilies) (stack : List Pending) (row
   | (row,active)::tail =>
     if invokes row then
       let use ← resolve path fs row active
-      let pending ← prepend use (indentation row) (use.name::active) use.family.body.size tail
+      let pending ← prepend use (indentation row) (active.enter row use) use.family.body.size tail
       drain path fs pending rows
     else drain path fs tail (rows.push row)
 partial_fixpoint
@@ -53,15 +58,15 @@ structure Batch where
   expanded : Bool
   rows : Array ExpandedRow
 
-def visit (path : String) (fs : DeclarationFamilies) (masked : Bool) (row : ExpandedRow) (out : Batch) :
+def visit (path : String) (fs : DeclarationFamilies) (i : Nat) (masked : Bool) (row : ExpandedRow) (out : Batch) :
     Except String Batch := do
-  if !masked && invokes row then return ⟨true,← drain path fs [(row,[])] out.rows⟩
+  if !masked && invokes row then return ⟨true,← drain path fs [(row,{root:=i})] out.rows⟩
   else return {out with rows:=out.rows.push row}
 
 def walk (path : String) (fs : DeclarationFamilies) (src : Array ExpandedRow) (mask : Std.HashSet Nat)
     (pos : Nat) (out : Batch) : Except String Batch := do
   if live : pos < src.size then
-    let next ← visit path fs (mask.contains (pos+1)) src[pos] out
+    let next ← visit path fs (pos+1) (mask.contains (pos+1)) src[pos] out
     walk path fs src mask (pos+1) next
   else return out
 termination_by src.size-pos
@@ -146,7 +151,7 @@ def collect (path : String) (fs : DeclarationFamilies) (stack : List Pending)
     let masked := ignore at_
     if !masked && invokes r then
       let u ← resolve path fs r active
-      let kids ← prepend u (indentation r) (u.name::active) u.family.body.size []
+      let kids ← prepend u (indentation r) (active.enter r u) u.family.body.size []
       let marker := hole u
       let before := start items marker out.rows
       let (next,children) ← collect path fs kids (fun _ => false) #[] 0 {out with expanded := true} (before.map fun _ => #[])
@@ -195,7 +200,8 @@ def notes (p : FamilyPass.Prepared) (mask : Std.HashSet Nat) :=
 def read (path : String) (p : FamilyPass.Prepared) : Except String (Batch × Blocks) :=
   if p.rows.any invokes then
     let mask := hidden p
-    collect path p.families (p.rows.toList.map (·,[])) mask.contains (notes p mask) 1 ⟨p.expanded,#[]⟩ none
+    let rows := p.rows.mapIdx fun i r => (r, ({root:=i+1} : Active))
+    collect path p.families rows.toList mask.contains (notes p mask) 1 ⟨p.expanded,#[]⟩ none
   else .ok (⟨p.expanded,p.rows⟩,none)
 
 def place (path : String) (rs : Array ExpandedRow) (tree : Blocks) :

@@ -15,16 +15,41 @@ def Replacement.original (edit : Replacement) (offset : Nat) : Nat :=
   else if offset < edit.start + edit.inserted then edit.start
   else offset - edit.inserted + edit.removed
 
+/-- Offsets within one substituted argument. Grouped and indexed arguments
+    can mix private and authored symbols with identical spellings. -/
+abbrev LocalMarks := List (Nat × Nat)
+abbrev LocalKeys := List (String × LocalMarks)
+
+structure LocalRow where
+  source : String
+  keys : LocalKeys
+
 /-- The template owning a generated row. Replaying replacements in
     reverse order recovers the authored column of each token. -/
 structure RowOrigin where
   number : Nat
   file : Option String := none
   changes : List Replacement := []
+  fragment : Option LocalRow := none
   deriving Inhabited
 
 def RowOrigin.column (origin : RowOrigin) (col : Nat) :=
   origin.changes.foldl (fun offset edit => edit.original offset) (col - 1) + 1
+
+def LocalRow.marked (scope : LocalRow) (changes : List Replacement) (off length : Nat) : Bool :=
+  match changes with
+  | [] => false
+  | e :: rest =>
+    if off < e.start then scope.marked rest off length
+    else if off < e.start + e.inserted then
+      let first := rest.foldl (fun pos edit => edit.original pos) e.start
+      let key := (scope.source.drop first).take e.removed
+      scope.keys.any fun (name,marks) =>
+        (key == name || key == "{" ++ name ++ "}") && marks.contains (off-e.start,length)
+    else scope.marked rest (e.original off) length
+
+def RowOrigin.marked (o : RowOrigin) (col len : Nat) :=
+  o.fragment.any fun r => r.marked o.changes (col-1) len
 
 structure ExpandedRow where
   text : String

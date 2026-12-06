@@ -19,7 +19,7 @@ private theorem skip (copy : ¬Invokes r) :
   rw [drain,if_neg (mt invokes_iff.mp copy)]
 
 private theorem nest (ok : Ready path fs r a u kids) :
-    drain path fs ((r,a)::tail) out = drain path fs (under (u.name::a) kids ++ tail) out := by
+    drain path fs ((r,a)::tail) out = drain path fs (under (a.enter r u) kids ++ tail) out := by
   rw [drain,if_pos (invokes_iff.mpr ok.1),resolve_iff.mpr ok.2.1]
   simp only [bind,Except.bind,prepend_iff.mpr ⟨kids,ok.2.2,rfl⟩]
 

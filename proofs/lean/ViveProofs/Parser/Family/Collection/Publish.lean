@@ -19,7 +19,7 @@ private theorem fresh_iff {fs : DeclarationFamilies} : ¬fs.contains n ↔ fs[n]
 
 theorem Publishes.run (h : Publishes path lines statements s e) :
     publish path lines statements s = .ok (e.insert path s) := by
-  have source := Declared.header_iff.mpr h.header
+  have source := Declared.definition_read.mpr h.header
   have region := (Body.read_iff (path:=path)).mpr h.body
   have clean := clean_iff.mpr h.allowed
   have unique := fresh_iff.mpr h.fresh
@@ -32,7 +32,7 @@ theorem publish_iff (live : s.pos < lines.size) : publish path lines stmt s = .o
   constructor
   · intro run
     unfold publish at run
-    obtain ⟨⟨name,params⟩,head,read⟩ := Vive.Core.Result.bind_ok run
+    obtain ⟨⟨name,params,keys⟩,head,read⟩ := Vive.Core.Result.bind_ok run
     dsimp only at read
     by_cases seen : s.families.contains name.text
     · simp [seen,failAt,bind,Except.bind] at read
@@ -43,9 +43,9 @@ theorem publish_iff (live : s.pos < lines.size) : publish path lines stmt s = .o
     | none =>
       by_cases multiple : (stmt && (part.rows.filter Vive.Surface.Frame.Collection.bodyMarker).size > 1) = true
       · simp [nested,multiple,failAt,bind,Except.bind] at done
-      let entry : Entry := ⟨s.pos,name,params,part,stmt,s.arithmetic⟩
+      let entry : Entry := ⟨s.pos,name,params,part,stmt,s.arithmetic,keys⟩
       have ok : Definition path lines entry :=
-        ⟨live,Declared.header_iff.mp head,Body.read_iff.mp parsed,clean_iff.mp nested⟩
+        ⟨live,Declared.definition_read.mp head,Body.read_iff.mp parsed,clean_iff.mp nested⟩
       refine ⟨entry,⟨ok,rfl,rfl,rfl,fresh_iff.mp seen,multiple⟩,?_⟩
       simp only [nested,if_neg multiple,pure_bind,pure,Except.pure] at done
       exact Except.ok.inj done
@@ -53,8 +53,8 @@ theorem publish_iff (live : s.pos < lines.size) : publish path lines stmt s = .o
 
 theorem publish_checked (path lines stmt s) : Result path (publish path lines stmt s) := by
   unfold publish
-  refine (Declared.signature_checked ..).bind ?_
-  rintro ⟨n,args⟩ _
+  refine (Declared.definition_checked ..).bind ?_
+  rintro ⟨n,args,keys⟩ _
   dsimp only
   by_cases dup : s.families.contains n.text
   · rw [if_pos dup]

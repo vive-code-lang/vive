@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Statements
 import ViveProofs.Parser.Layout.Transform
+import ViveProofs.Parser.Layout.Marks
 import ViveProofs.Parser.Layout.Calls.Preservation
 import ViveProofs.Grammar.Lexer.Silent
 import ViveProofs.Parser.Layout.Static.Sites
@@ -13,7 +14,7 @@ import ViveProofs.Parser.Layout.Static.Total
     Both pass through place-call and static expansion before layout. -/
 namespace ViveProofs.Parser.Layout
 open Vive.Surface
-open Vive.Surface.Frame.Logical (Header prepareBody placeCalls expandStatic markedInputs)
+open Vive.Surface.Frame.Logical (Header prepareBody placeCalls expandStatic markedInputs privateTokens)
 
 /-- An inline returned value is marked at the first expression token. -/
 def inlineBody (h : Header) :=
@@ -21,16 +22,16 @@ def inlineBody (h : Header) :=
   let ret := if first.text == "if" || h.outputs.isEmpty then [] else [first.toSite.token "return"]
   ret ++ h.expression.toList ++ [first.toSite.token "<eof>"]
 
-inductive Input (h : Header) (path source : String) (firstLine : Nat) : Array Token → Prop
+inductive Input (h : Header) (path source : String) (firstLine : Nat) (sites : Array Frame.RowOrigin) : Array Token → Prop
   | physical (whole : h.expression.isEmpty = true) (tokens : Array Token)
       (read : Grammar.Lexer.Scan true path (.atPosition firstLine 1) source.toList (.ok tokens.toList)) :
-      Input h path source firstLine tokens
+      Input h path source firstLine sites (privateTokens sites tokens)
   | inline (whole : h.expression.isEmpty ≠ true) (trivia : Grammar.Lexer.Silent true source.toList) :
-      Input h path source firstLine (inlineBody h).toArray
+      Input h path source firstLine sites (inlineBody h).toArray
 
-theorem Input.marker (h : Input header path source firstLine raw) : EndMarker raw := by
+theorem Input.marker (h : Input header path source firstLine sites raw) : EndMarker raw := by
   cases h with
-  | physical _ _ read => exact (mixed_terminal (Grammar.Lexer.lexMixed_ok_iff.mpr read)).last
+  | physical _ _ read => exact Marks.marker (mixed_terminal (Grammar.Lexer.lexMixed_ok_iff.mpr read)).last
   | inline =>
     unfold EndMarker
     rw [←Array.getLast?_toList]
@@ -130,7 +131,7 @@ end CodeScope
 
 /-- Both authored forms supply the terminal marker for static expansion.
     Errors in a default, a static directive or a substituted name keep the path. -/
-theorem Input.outcomes {codes : Frame.Family.Scope} (h : Input header path source firstLine raw) :
+theorem Input.outcomes {codes : Frame.Family.Scope} (h : Input header path source firstLine sites raw) :
     (∃ msg, Frame.Logical.CodeScope.read path raw codes.codes header.codeNames = .error msg ∧ Total.Diagnostic path msg) ∨
     (∃ bound, Frame.Logical.CodeScope.read path raw codes.codes header.codeNames = .ok bound ∧
       ((∃ out, Static.Expansion codes path (placeCalls bound.2) out ∧
@@ -236,11 +237,12 @@ theorem expression_iff (h : Header) : h.expressionBody path codes = .ok result �
 
 /-- The selected authored tokens yield exactly this located,
     braced sequence after preprocessing and offside expansion. -/
-def Body (h : Header) (path source : String) (firstLine : Nat) (codes : Frame.Family.Scope) (tokens : Array Token) :=
-  ∃ raw, Input h path source firstLine raw ∧ Prepared path codes h.codeNames raw tokens
+def Body (h : Header) (path source : String) (firstLine : Nat) (codes : Frame.Family.Scope)
+    (sites : Array Frame.RowOrigin) (tokens : Array Token) :=
+  ∃ raw, Input h path source firstLine sites raw ∧ Prepared path codes h.codeNames raw tokens
 
 theorem inline_iff (h : Header) (ne : h.expression.isEmpty ≠ true) :
-    h.body path source firstLine codes = .ok out ↔ Grammar.Lexer.Silent true source.toList ∧
+    h.body path source firstLine codes sites = .ok out ↔ Grammar.Lexer.Silent true source.toList ∧
       Prepared path codes h.codeNames (inlineBody h).toArray out := by
   simp only [Frame.Logical.Header.body,if_neg ne,bind_result,←expression_iff]
   constructor
@@ -255,7 +257,7 @@ theorem inline_iff (h : Header) (ne : h.expression.isEmpty ≠ true) :
 theorem extra_after_inline {source : String} (h : Header) (inline_ : h.expression.isEmpty ≠ true)
     (scan : Grammar.Lexer.Scan true path (.atPosition firstLine 1) source.toList (.ok (x::y::rest))) :
     Grammar.Lexer.Located true (.atPosition firstLine 1) source.toList x ∧
-      h.body path source firstLine codes = failAt path x.toSite "S_SYNTAX" "unexpected indented text after an inline body" := by
+      h.body path source firstLine codes sites = failAt path x.toSite "S_SYNTAX" "unexpected indented text after an inline body" := by
   have loc := scan.locations
   have found := (loc.tokens.2 x (by simp)).2
   have read : lexFrame path source firstLine = .ok (x::y::rest).toArray := Grammar.Lexer.lexMixed_ok_iff.mpr scan
@@ -265,22 +267,22 @@ theorem extra_after_inline {source : String} (h : Header) (inline_ : h.expressio
 
 theorem malformed_body {source : String} (h : Header)
     (scan : Grammar.Lexer.Scan true path (.atPosition firstLine 1) source.toList (.error msg)) :
-    h.body path source firstLine codes = .error msg := by
+    h.body path source firstLine codes sites = .error msg := by
   have read : lexFrame path source firstLine = .error msg := Grammar.Lexer.lexMixed_error_iff.mpr scan
   rw [Frame.Logical.Header.body,read]
   rfl
 
-theorem body_iff (h : Header) : h.body path source firstLine codes = .ok result ↔
-    Body h path source firstLine codes result := by
+theorem body_iff (h : Header) : h.body path source firstLine codes sites = .ok result ↔
+    Body h path source firstLine codes sites result := by
   unfold Body
   by_cases empty : h.expression.isEmpty = true
   · simp only [Frame.Logical.Header.body,if_pos empty,bind_result,lexFrame,Grammar.Lexer.lexMixed_ok_iff,prepare_iff]
     constructor
     · rintro ⟨ts,read,prepared⟩
-      exact ⟨ts,.physical empty ts read,prepared⟩
+      exact ⟨_,.physical empty ts read,prepared⟩
     · rintro ⟨ts,read,prepared⟩
       cases read with
-      | physical _ _ read => exact ⟨ts,read,prepared⟩
+      | physical _ raw read => exact ⟨raw,read,prepared⟩
       | inline ne => contradiction
   · rw [inline_iff h empty]
     constructor
@@ -311,8 +313,8 @@ def groups (h : Header) (places : Std.HashMap String (List Vive.Source.Formal)) 
   | _ => []
 
 theorem lower_iff :
-    Frame.Logical.lower path file h source firstLine shapes calls places defaults arithmetic tables scopeName codes = .ok ds ↔
-      ∃ exits tokens, h.exits arithmetic scopeName = .ok exits ∧ Body h path source firstLine { codes, fields? := shapes.product? } tokens ∧
+    Frame.Logical.lower path file h source firstLine shapes calls places defaults arithmetic tables scopeName codes sites = .ok ds ↔
+      ∃ exits tokens, h.exits arithmetic scopeName = .ok exits ∧ Body h path source firstLine { codes, fields? := shapes.product? } sites tokens ∧
         Frame.lower path file h.declaration tokens (some exits) shapes calls (groups h places) defaults tables codes = .ok ds := by
   simp only [Frame.Logical.lower,bind_result,body_iff,groups]
   constructor

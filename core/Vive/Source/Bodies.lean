@@ -119,6 +119,7 @@ def Context.surface (ctx : Context) (row : Rows.Row) (state : State) (decl : Dec
   let shapes := state.blocks.shapes
   if physical then
     let tokens ← Surface.lexFrame ctx.path body row.number
+    let tokens := Surface.Frame.Logical.privateTokens ctx.sites tokens
     if ctx.retain then embedded := {embedded with frames := embedded.frames.push (decl,tokens,shapes)}
     else
       group ← Surface.Frame.lower ctx.path ctx.file decl tokens
@@ -135,7 +136,7 @@ def Context.logical (ctx : Context) (row : Rows.Row) (state : State) : Step := d
     return (state.append ds,{})
   let (body,stop) := Rows.indented row
   let group ← Surface.Frame.Logical.lower ctx.path ctx.file header body (row.number + 1)
-    state.blocks.shapes ctx.calls state.blocks.framePlaces state.defaults state.arithmetic ctx.tables state.qualifier ctx.codes
+    state.blocks.shapes ctx.calls state.blocks.framePlaces state.defaults state.arithmetic ctx.tables state.qualifier ctx.codes ctx.sites
   return (state.append group,row.after.extent stop)
 
 def Context.elaborate (ctx : Context) (state : State) (d : Declaration) : Except String State := do

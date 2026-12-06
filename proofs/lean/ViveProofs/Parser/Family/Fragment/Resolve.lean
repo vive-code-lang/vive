@@ -8,7 +8,7 @@ import ViveProofs.Parser.Family.Named.Source
     to the use site's original file, line and column. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (ExpandedRow DeclarationFamilies)
-open Vive.Surface.Frame.DeclarationFamily (Use application)
+open Vive.Surface.Frame.DeclarationFamily (Use invoke)
 open Vive.Surface.Frame.FamilyFragment
 open Vive.Core.Result (bind_ok)
 
@@ -18,11 +18,20 @@ def Invokes (r : ExpandedRow) := Directive.Invocation r.text.toList
 
 theorem invokes_iff : invokes r ↔ Invokes r := Directive.invokes_row _
 
-def Application (path : String) (fs : DeclarationFamilies) (row : ExpandedRow) (u : Use) :=
-  Declared.Document (Declared.UseSpec fs true) (file path row) row.text row.origin.number u
+@[simp] theorem scoped_name (u : Use) : (u.scoped n active).name = u.name := by
+  unfold Use.scoped
+  split <;> rfl
 
-def Call (path : String) (fs : DeclarationFamilies) (row : ExpandedRow) (active : List String) (u : Use) :=
-  Application path fs row u ∧ u.name ∉ active
+@[simp] theorem scoped_family (u : Use) : (u.scoped n active).family = u.family := by
+  unfold Use.scoped
+  split <;> rfl
+
+def Application (path : String) (fs : DeclarationFamilies) (r : ExpandedRow) (active : Active) (u : Use) :=
+  ∃ raw, Declared.Document (Declared.Application (Declared.origin r) fs true) (file path r) r.text r.origin.number raw ∧
+    u = raw.scoped r.origin.number active
+
+def Call (path : String) (fs : DeclarationFamilies) (row : ExpandedRow) (active : Active) (u : Use) :=
+  Application path fs row active u ∧ u.name ∉ active.parents.map Prod.fst
 
 def cycle (path : String) (r : ExpandedRow) (name : String) :=
   let col := r.origin.column ((indentation r).length+1)
@@ -30,31 +39,37 @@ def cycle (path : String) (r : ExpandedRow) (name : String) :=
   let msg := s!"recursive statement fragment '{name}'"
   s!"{file path r}:{r.origin.number}:{col}: {code}: {msg}"
 
-def Refused (path : String) (fs : DeclarationFamilies) (r : ExpandedRow) (active : List String) (msg : String) :=
-  (∃ e, application (file path r) r.text r.origin.number fs true = .error e ∧ locate path r e = msg) ∨
-  (∃ u, Application path fs r u ∧ u.name ∈ active ∧ cycle path r u.name = msg)
+def Refused (path : String) (fs : DeclarationFamilies) (r : ExpandedRow) (active : Active) (msg : String) :=
+  (∃ e, invoke (file path r) r fs = .error e ∧ locate path r e = msg) ∨
+  (∃ u, Application path fs r active u ∧ u.name ∈ active.parents.map Prod.fst ∧ cycle path r u.name = msg)
 
-private theorem infer_eq {row : ExpandedRow} (hit : application (file path row) row.text row.origin.number fs true = .ok u) :
-    resolve path fs row active = if u.name ∈ active then .error (cycle path row u.name) else .ok u := by
-  simp only [resolve,hit,Except.mapError,bind,Except.bind,List.contains_iff_mem,Vive.Surface.failAt]
+private theorem infer_eq {row : ExpandedRow} (hit : invoke (file path row) row fs = .ok u) :
+    resolve path fs row active =
+      if u.name ∈ active.parents.map Prod.fst then .error (cycle path row u.name) else .ok (u.scoped row.origin.number active) := by
+  simp only [resolve,hit,Except.mapError,bind,Except.bind,List.any_eq_true,beq_iff_eq,List.mem_map,Vive.Surface.failAt]
   split <;> rfl
 
 theorem resolve_iff : resolve path fs row active = .ok u ↔ Call path fs row active u := by
   unfold Call Application
-  simp only [←Declared.application_iff]
-  cases hit : application (file path row) row.text row.origin.number fs true with
+  simp only [←Declared.invocation_iff]
+  cases hit : invoke (file path row) row fs with
   | error _ => simp [resolve,hit,Except.mapError,bind,Except.bind]
-  | ok use => rw [infer_eq hit]; split <;> simp_all <;> rintro rfl <;> assumption
+  | ok use =>
+    rw [infer_eq hit]
+    by_cases same : u = use.scoped row.origin.number active
+    · subst u; split <;> simp_all
+    · split <;> simp_all [Ne.symm same]
 
 theorem refused_iff : resolve path fs row active = .error msg ↔ Refused path fs row active msg := by
   unfold Refused Application
-  simp only [←Declared.application_iff]
-  cases hit : application (file path row) row.text row.origin.number fs true with
+  simp only [←Declared.invocation_iff]
+  cases hit : invoke (file path row) row fs with
   | error _ => simp [resolve,hit,Except.mapError,bind,Except.bind]
   | ok use => rw [infer_eq hit]; split <;> simp_all
 
-theorem Call.resolved (h : Call path fs row active u) : fs[u.name]? = some u.family ∧ u.family.statements :=
-  Declared.Document.resolves h.1
+theorem Call.resolved (h : Call path fs row active u) : fs[u.name]? = some u.family ∧ u.family.statements := by
+  obtain ⟨raw,hit,rfl⟩ := h.1
+  simpa using hit.unmarked.resolves
 
 theorem Call.unique (h : Call path fs row active u) (k : Call path fs row active v) : u = v :=
   Except.ok.inj ((resolve_iff.mpr h).symm.trans (resolve_iff.mpr k))

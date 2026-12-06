@@ -9,8 +9,8 @@ open CoreSyntax.Comments (rows_iff hidden_rows)
 namespace Collection
 
 theorem Publishes.unique (h : Publishes path lines stmt state a) (k : Publishes path lines stmt state b) : a = b := by
-  have first := Declared.header_iff.mpr h.header
-  have second := Declared.header_iff.mpr k.header
+  have first := Declared.definition_read.mpr h.header
+  have second := Declared.definition_read.mpr k.header
   rw [h.context,h.index] at first
   rw [k.context,k.index] at second
   have pair := Except.ok.inj (first.symm.trans second)

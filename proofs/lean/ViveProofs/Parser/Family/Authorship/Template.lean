@@ -16,9 +16,9 @@ open Diagnostics.Substitution (Segment sourceOffset)
 open Vive.Surface.Frame.FamilyPass (original)
 
 theorem provider (input : Origin d.file src key d) (member : (d.file,src) ∈ texts) (at_ : j < d.body.size)
-    (made : Located src d.body[j] (site d j) out) : Original texts path out := by
+    (made : Located src d.body[j] (site d j keys) out) : Original texts path out := by
   have pos := input.parameters.2.1
-  have hi : 0 < (site d j).number := by simp [site]; omega
+  have hi : 0 < (site d j keys).number := by simp [site]; omega
   exact located made hi rfl member
 
 theorem namedRow {u : Vive.Surface.Frame.DeclarationFamily.Use} (defs : Scope texts fs) (found : fs[u.name]? = some u.family) (row : NamedRow u pad i r)
@@ -53,7 +53,7 @@ theorem selection (h : Output.Selection path b out) (region : Block path lines f
   exact located map (Nat.zero_lt_succ _) rfl src
 
 private theorem copied {raw line : String} (same : raw.length = line.length) : Mapped raw (original n line) := by
-  refine ⟨line,[⟨line.toList,none⟩],same,by simp,by simp [original,Segment.output],?_⟩
+  refine ⟨line,[⟨line.toList,none⟩],same,rfl,by simp,by simp [original,Segment.output],?_⟩
   intro i
   simp [sourceOffset,Segment.output,original,RowOrigin.column]
   split <;> omega

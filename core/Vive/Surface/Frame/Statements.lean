@@ -568,9 +568,9 @@ mutual
         if !(← accept ",") then break
       cleanupPlaces t.toSite t.text places.toList
     else if logical.isSome && ["read","write"].contains t.text &&
-        Identifier.valid next && (← peekAt 2).text == "[" then fieldSequence
+        placeName next && (← peekAt 2).text == "[" then fieldSequence
     else if logical.isSome && next == "," then tupleAssign
-    else if logical.isSome && t.text == "place" && (next == ".." || Identifier.valid next) then nameFields
+    else if logical.isSome && t.text == "place" && (next == ".." || placeName next) then nameFields
     else if logical.isSome && (← get).cursor.fieldNames[t.text]?.any (!·.2.isEmpty) &&
         (next == "=" || Logical.Layout.Line.updates.contains next && (← peekAt 2).text == "=") then store true
     else if next == ":=" || next == "=" then
@@ -590,7 +590,7 @@ mutual
       discard take; discard take
       let symbol ← name
       let binding ← if ← accept "as" then name else pure symbol
-      unless Identifier.valid symbol.text && Identifier.valid binding.text do
+      unless Identifier.valid symbol.text && placeName binding.text do
         problem t "a static byte binding requires a local name and a data symbol"
       expect ";"
       discard <| declare binding "bytes" (some symbol.text)
@@ -739,11 +739,12 @@ namespace Logical
 def lower (path : String) (file : Option String) (h : Header) (source : String)
     (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)
     (framePlaces : Std.HashMap String (List Source.Formal) := {}) (defaults : PlaceTypes := {})
-    (arithmetic : WordArithmetic := .checked) (tables : Tables := {}) (qualifier := "") (codes : Codes := {}) : Except String (Array Source.Declaration) := do
+    (arithmetic : WordArithmetic := .checked) (tables : Tables := {}) (qualifier := "") (codes : Codes := {})
+    (sites : Array RowOrigin := #[]) : Except String (Array Source.Declaration) := do
   let procedure := h.declaration.procedure.get!
   let sig := procedure.frame
   let logical ← h.exits arithmetic qualifier
-  let tokens ← h.body path source firstLine { codes, fields? := shapes.product? }
+  let tokens ← h.body path source firstLine { codes, fields? := shapes.product? } sites
   let groupFormals := sig.entry.flatMap fun field => match field with
     | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
     | _ => []

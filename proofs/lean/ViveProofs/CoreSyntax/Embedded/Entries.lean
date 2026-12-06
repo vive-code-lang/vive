@@ -10,6 +10,7 @@ open Vive.Source (Declaration lineTokens)
 open Vive.Source.Rows (Row)
 open Vive.Source.Bodies (Context State directive)
 open Vive.Surface.Frame (RecordShapes)
+open Vive.Surface.Frame.Logical (privateTokens)
 open Vive.Core.Result (bind_ok)
 
 abbrev Item := Declaration × Array Vive.Surface.Token × RecordShapes
@@ -26,7 +27,7 @@ structure Written (text : String) (ctx : Context) (r : Row) (s : State) (i : Nat
   index : i = s.embedded.frames.size
   owner : s.blocks.current = some item.1 ∧ item.1.procedure.isSome = true ∧ item.1.body.isEmpty = true
   shapes : s.blocks.shapes = item.2.2
-  tokens : Block text ctx.path r item.2.1
+  tokens : ∃ raw, Block text ctx.path r raw ∧ item.2.1 = privateTokens ctx.sites raw
 
 private theorem current (hit : directive interfaces row decl flag = some (.surface d)) :
     decl = some d ∧ d.procedure.isSome = true ∧ d.body.isEmpty = true := by
@@ -76,7 +77,7 @@ private theorem emitting (x : EmbeddedStep ctx row src s d t skip) (suffix : Tex
     split at at_
     · rename_i next
       cases at_
-      refine .inr ⟨next,selected,rfl,?_,src,last,body,suffix,span,scan⟩
+      refine .inr ⟨next,selected,rfl,ts,⟨?_,src,last,body,suffix,span,scan⟩,rfl⟩
       generalize lineTokens row.slice = words at opening ⊢
       cases opening
       rfl

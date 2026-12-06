@@ -29,7 +29,7 @@ theorem projected (plan : Projection.Expansion path lines pos prev books index s
     have where_ := Diagnostics.Substitution.origin site lines[i] k env "  "
     have mapping : Assembly.Mapping lines[i] site out segs := by
       unfold out; rw [instantiate_eq]
-      exact ⟨originals ..,(fold_text segs ⟨"",site⟩).symm,fold_column segs site⟩
+      exact ⟨Assembly.fold_fragment _ _,originals ..,(fold_text segs ⟨"",site⟩).symm,fold_column segs site⟩
     have location : Output.Located text lines[i] site out := ⟨raw,segs,hit.2,len,where_.2,where_.1,mapping⟩
     exact located location (Nat.zero_lt_succ _) rfl src
 

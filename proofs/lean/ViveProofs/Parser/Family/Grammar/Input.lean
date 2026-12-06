@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Grammar.Private
 import ViveProofs.Parser.Family.Bindings
 import ViveProofs.Parser.Application.Trail
 import ViveProofs.Parser.Syntax
@@ -54,6 +55,7 @@ theorem unbound {word : String} (atom : word = "<eof>" ∨ Lexeme mode word.toLi
       exact False.elim (n.excludes miss sep)
 
 structure Atom (t : Token) : Prop where
+  name : Frame.placeName t.text → Vive.Identifier.valid t.text
   bytes : (decode t.text).isOk → vocabulary.token "BYTE-STRING" t
   number : NumericOrBound t.text → vocabulary.token "INT" t ∨ vocabulary.token "FLOAT" t
 
@@ -76,7 +78,8 @@ theorem input (h : Scanned path row lineNum ts) : Input {path,tokens:=ts} := by
   have terminal := h.terminal
   have mem : token s ∈ ts.toList := by rw [←same]; exact Terminal.member (same.symm ▸ terminal)
   have atom := got.member mem
-  refine ⟨?_,?_⟩
+  refine ⟨?_,?_,?_⟩
+  · simp [Frame.placeName,private_inaccessible atom]
   · intro ok
     have lf : Grammar.Lexer.SingleLine (token s).text.toList := by
       rcases atom with eof | real

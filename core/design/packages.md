@@ -1275,10 +1275,10 @@ fn keep_pins(edit pins:slots<PagePin>, next:word)
 If `next` is zero, the occupied slot refuses the second pin. The
 caller disposes of that temporary. The first pin stays in the store.
 
-Use `expand UpdateSlot(table, i, item, at)` from
+Use `expand UpdateSlot(table, i, item)` from
 [`acquire`](../std/acquire.vive) to take an item while its store
-is available to the caller’s indented block. Choose a fresh name for
-the saved index `at` and leave it unchanged. If the slot is empty,
+is available to the caller’s indented block. The helper saves the
+original index privately before the take. If the slot is empty,
 the block does not run. On fall-through the helper puts the item back
 at the saved index. When a guard or a checked operation propagates
 a refusal, the handler drops the removed item and keeps intervening

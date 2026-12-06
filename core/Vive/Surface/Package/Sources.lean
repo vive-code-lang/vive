@@ -23,6 +23,9 @@ structure FramedText where
   owner? : Option Names := none
   expansion : Option Frame.Expansion := none
 
+def FramedText.sites (s : FramedText) : Array Frame.RowOrigin :=
+  (s.expansion.map (·.sites)).getD #[]
+
 def FramedText.ofFile (src : String) (prepared : Source.FrameSource)
     (scope : Source.FileNames) (imports : Frame.Tables) (owner? : Option Names := none) : FramedText :=
   let tables := imports.insertMany prepared.scope.tables.toList

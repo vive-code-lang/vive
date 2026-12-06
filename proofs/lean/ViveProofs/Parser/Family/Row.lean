@@ -7,21 +7,21 @@ import ViveProofs.Parser.Family.Value
 namespace ViveProofs.Parser.Family
 open Vive.Surface
 
-inductive Entries (item : Reading String) : Bool → Reading (List String)
+inductive Entries (item : Reading α) : Bool → Reading (List α)
   | nil : Entries item flag s [] s
   | cons (mark : Required flag "," s u) (cell : item u x v) (rest : Entries item true v xs t) :
       Entries item flag s (x :: xs) t
 
 section
-variable {reader : Parse String} {item : Reading String}
+variable {reader : Parse α} {item : Reading α}
 
-private theorem cell_step (reading : ∀ {s w t}, Reads reader s w t ↔ item s w t) {acc : Array String} :
+private theorem cell_step (reading : ∀ {s w t}, Reads reader s w t ↔ item s w t) {acc : Array α} :
     Reads (Frame.Family.cells reader (n+1) acc) s out t ↔
       ∃ u x v, Required (!acc.isEmpty) "," s u ∧ item u x v ∧ Reads (Frame.Family.cells reader n (acc.push x)) v out t := by
   rw [Frame.Family.cells]
   cases e : acc.isEmpty <;> simp [e,Required,reading,and_assoc,exists_and_left]
 
-private theorem accumulated (reading : ∀ {s w t}, Reads reader s w t ↔ item s w t) {acc : Array String} :
+private theorem accumulated (reading : ∀ {s w t}, Reads reader s w t ↔ item s w t) {acc : Array α} :
     Reads (Frame.Family.cells reader n acc) s out t ↔
       ∃ xs, Entries item (!acc.isEmpty) s xs t ∧ xs.length = n ∧ out.toList = acc.toList ++ xs := by
   induction n generalizing acc s with

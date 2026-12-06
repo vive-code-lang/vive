@@ -13,6 +13,7 @@ open Vive.Source (Declaration lineTokens)
 open Vive.Source.Bodies (State Context)
 open Vive.Source.Rows (Row Extent)
 open Vive.Surface (Site)
+open Vive.Surface.Frame.Logical (privateTokens)
 open Text (Suffix)
 
 inductive Opening : List String → Bool → Option String → Prop where
@@ -28,9 +29,9 @@ def Payload (ctx : Context) (r : Row) (s : State) (d : Declaration) (mixed : Boo
   if mixed then
     ∃ ts : Array Vive.Surface.Token, Grammar.Lexer.Scan true ctx.path (.atPosition r.number 1) code.toList (.ok ts.toList) ∧
       if ctx.retain then
-        result = pushed s #[d] {s.embedded with frames := s.embedded.frames.push (d,ts,s.blocks.shapes)}
+        result = pushed s #[d] {s.embedded with frames := s.embedded.frames.push (d,privateTokens ctx.sites ts,s.blocks.shapes)}
       else
-        ∃ ds, Vive.Surface.Frame.lower ctx.path ctx.file d ts (shapes := s.blocks.shapes)
+        ∃ ds, Vive.Surface.Frame.lower ctx.path ctx.file d (privateTokens ctx.sites ts) (shapes := s.blocks.shapes)
           (calls := ctx.calls) (tables := ctx.tables) = .ok ds ∧ result = pushed s ds s.embedded
   else
     result = pushed s #[d] {s.embedded with values := s.embedded.values.push (s.blocks.result.declarations.size,dest,r.number,code)}
@@ -41,7 +42,7 @@ def Payload (ctx : Context) (r : Row) (s : State) (d : Declaration) (mixed : Boo
 theorem Payload.frame_group (run : Payload ctx r s d true none code t) (emit : ctx.retain = false) :
     ∃ ts : Array Vive.Surface.Token, ∃ ds : Array Declaration,
       Grammar.Lexer.Scan true ctx.path (.atPosition r.number 1) code.toList (.ok ts.toList) ∧
-      Vive.Surface.Frame.lower ctx.path ctx.file d ts (shapes := s.blocks.shapes)
+      Vive.Surface.Frame.lower ctx.path ctx.file d (privateTokens ctx.sites ts) (shapes := s.blocks.shapes)
         (calls := ctx.calls) (tables := ctx.tables) = .ok ds ∧
       t.blocks.result.declarations = s.blocks.result.declarations ++ ds ∧
       ∀ i, t.blocks.result.declarations[s.blocks.result.declarations.size+i]? = ds[i]? := by

@@ -71,7 +71,7 @@ theorem Callee.start (c : Callee ts i limit h) : i ≤ h := by
     split <;> omega
   · rw [c]; split <;> omega
 
-def Symbol (ts : Array Token) (i : Nat) := Vive.Identifier.valid ts[i]!.text ∨ Template.Hole ts i
+def Symbol (ts : Array Token) (i : Nat) := Vive.Surface.Frame.placeName ts[i]!.text ∨ Template.Hole ts i
 
 theorem symbol_iff : symbol ts i ↔ Symbol ts i := by simp [symbol,Symbol,Template.hole_iff]
 

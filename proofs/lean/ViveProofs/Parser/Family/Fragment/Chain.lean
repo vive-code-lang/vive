@@ -4,8 +4,8 @@ import ViveProofs.Parser.Family.Fragment.Series
 
 /-! Follow the source rows selected by a tree address. Every
     edge identifies a fresh call, the exact authored body index
-    and its rendered value. The accumulated names are the
-    enclosing lexical path at that edge. -/
+    and its rendered value. The enclosing path records each
+    fragment name and the source line that invoked it. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (ExpandedRow DeclarationFamilies)
 open Vive.Surface.Frame.DeclarationFamily (Use application)
@@ -14,20 +14,20 @@ open Vive.Core.Result (bind_ok)
 
 namespace Fragment
 
-structure Edge (path : String) (fs : DeclarationFamilies) (active : List String) (hop : Hop) : Prop where
+structure Edge (path : String) (fs : DeclarationFamilies) (active : Active) (hop : Hop) : Prop where
   invoked : Invokes hop.caller
   use : Call path fs hop.caller active hop.use
   live : hop.index < hop.use.family.body.size
   row : Output.NamedRow hop.use (indentation hop.caller) hop.index hop.child
 
 inductive Chain (path : String) (fs : DeclarationFamilies) :
-    List String → ExpandedRow → List Hop → ExpandedRow → Prop
+    Active → ExpandedRow → List Hop → ExpandedRow → Prop
   | nil : Chain path fs a r [] r
-  | next (edge : Edge path fs a h) (rest : Chain path fs (h.use.name::a) h.child hs r) :
+  | next (edge : Edge path fs a h) (rest : Chain path fs (a.enter h.caller h.use) h.child hs r) :
       Chain path fs a h.caller (h::hs) r
 
 private theorem enter {j : Nat} (ready : Ready path fs parent a u kids)
-    (hit : (under (u.name::a) kids)[j]? = some (child,b)) (tail : Chain path fs b child hs r) :
+    (hit : (under (a.enter parent u) kids)[j]? = some (child,b)) (tail : Chain path fs b child hs r) :
     Chain path fs a parent (⟨parent,u,j,child⟩::hs) r := by
   simp only [under,List.getElem?_map,Option.map_eq_some'] at hit
   obtain ⟨_,at_,eq⟩ := hit
@@ -52,7 +52,7 @@ theorem Forest.chain (h : Forest path fs ps ts) (at_ : Track ts k j p hs r) :
     | leaf _ rest | branch _ _ rest => exact ih rest
 
 theorem Series.chain (h : Series path fs m n rs ts) (at_ : Track ts k j p hs r) :
-    rs[j]? = some p ∧ Chain path fs [] p hs r := by
+    rs[j]? = some p ∧ Chain path fs {root:=n+j} p hs r := by
   induction at_ generalizing n rs with
   | leaf =>
     cases h with | next root _ => cases root; exact ⟨rfl,.nil⟩
@@ -63,12 +63,14 @@ theorem Series.chain (h : Series path fs m n rs ts) (at_ : Track ts k j p hs r) 
       | branch _ use kids =>
         obtain ⟨_,hit,chain⟩ := kids.chain sub
         exact ⟨rfl,enter use hit chain⟩
-  | later _ ih => cases h with | next _ tail => exact ih tail
+  | later _ ih =>
+    cases h with | next _ tail => simpa [Nat.add_comm,Nat.add_left_comm,Nat.add_assoc] using ih tail
 
 def names (hs : List Hop) := hs.map (·.use.name)
+def sites (hs : List Hop) := hs.map fun h => (h.use.name,h.caller.origin.number)
 
 theorem Chain.item (h : Chain path fs a p hs r) (eq : hs = left ++ e :: right) :
-    Edge path fs ((names left).reverse ++ a) e := by
+    Edge path fs {a with parents:=(sites left).reverse ++ a.parents} e := by
   induction left generalizing hs a p with
   | nil =>
     subst hs
@@ -76,7 +78,7 @@ theorem Chain.item (h : Chain path fs a p hs r) (eq : hs = left ++ e :: right) :
   | cons first xs ih =>
     subst hs
     cases h with
-    | next _ tail => simpa [names] using ih tail rfl
+    | next _ tail => simpa [sites,Active.enter] using ih tail rfl
 
 theorem Chain.finish (h : Chain path fs a p hs r) : r = (hs.getLast?.map Hop.child).getD p := by
   induction h with
@@ -99,11 +101,11 @@ theorem Chain.bound (h : Chain path fs a p hs r) : hs.length ≤ fs.size := by
   have max_ : (available fs a).length ≤ fs.keys.length := List.length_filter_le ..
   simpa using Nat.le_trans h.depth max_
 
-theorem Chain.distinct (h : Chain path fs a p hs r) : (names hs).Nodup ∧ ∀ n ∈ names hs, n ∉ a := by
+theorem Chain.distinct (h : Chain path fs a p hs r) : (names hs).Nodup ∧ ∀ n ∈ names hs, n ∉ a.parents.map Prod.fst := by
   induction h with
   | nil => simp [names]
   | @next a x hs _ edge _ ih =>
-    change (x.use.name :: names hs).Nodup ∧ ∀ n ∈ x.use.name :: names hs, n ∉ a
+    change (x.use.name :: names hs).Nodup ∧ ∀ n ∈ x.use.name :: names hs, n ∉ a.parents.map Prod.fst
     have fresh := edge.use.2
     refine ⟨List.nodup_cons.mpr ⟨?_,ih.1⟩,?_⟩
     · exact fun m => ih.2 _ m (.head _)

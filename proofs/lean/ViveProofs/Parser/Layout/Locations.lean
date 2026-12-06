@@ -44,16 +44,16 @@ private theorem inline_row (h : Frame.Logical.Header) (ne : h.expression.isEmpty
   dsimp only
   split <;> simp [all,mark]
 
-theorem Body.physical_sites (trace : Body h path source firstLine codes tokens) (physical : h.expression.isEmpty = true) :
+theorem Body.physical_sites (trace : Body h path source firstLine codes sites tokens) (physical : h.expression.isEmpty = true) :
     ∃ scanned, Grammar.Lexer.Scan true path (.atPosition firstLine 1) source.toList (.ok scanned) ∧
       Sites (SourceSite scanned) tokens.toList := by
   obtain ⟨raw,input,prepared⟩ := trace
   have locations := prepared.locations input.marker
   cases input with
-  | physical _ _ scan => exact ⟨raw.toList,scan,locations⟩
+  | physical _ ts scan => exact ⟨ts.toList,scan,fromSites Marks.locations locations⟩
   | inline ne => contradiction
 
-theorem Body.inline_sites (trace : Body h path source firstLine codes tokens) (ne : h.expression.isEmpty ≠ true) :
+theorem Body.inline_sites (trace : Body h path source firstLine codes sites tokens) (ne : h.expression.isEmpty ≠ true) :
     Sites (SourceSite h.expression.toList) tokens.toList := by
   obtain ⟨raw,input,prepared⟩ := trace
   have locations := prepared.locations input.marker

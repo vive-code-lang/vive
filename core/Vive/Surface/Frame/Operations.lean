@@ -120,7 +120,7 @@ def physicalArguments (callee : Callable) : Compile Bool := do
         !ts[i+1]?.any (fun n => n.text == ")" || n.text == ",") then mode := true
     if t == "," && depth == 1 then count := count+1
     if depth == 1 && ["[","if","in"].contains t then compound := true
-    if depth == 1 && !([",",".","..","[","]",")"].contains t || Identifier.valid t ||
+    if depth == 1 && !([",",".","..","[","]",")"].contains t || placeName t ||
         t.front.isDigit || t.startsWith "\"") then places := false
     if ["(","["].contains t then depth := depth+1
     if [")","]"].contains t then

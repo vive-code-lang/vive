@@ -7,7 +7,7 @@ import ViveProofs.Parser.Family.Fragment.Execute
 namespace ViveProofs.Parser.Family.Fragment
 open Vive.Surface.Frame (ExpandedRow DeclarationFamilies)
 open Vive.Surface.Frame.FamilyPass (Prepared)
-open Vive.Surface.Frame.FamilyFragment (Batch Pending hidden invokes indentation)
+open Vive.Surface.Frame.FamilyFragment (Batch Active Pending hidden invokes indentation)
 open Vive.Surface.Frame.FamilyFragment.Body (Blocks hole start close line collect)
 
 def pieces (ts : List Tree) (ignore : Nat → Bool) (notes : Array Vive.Source.Rows.Row)
@@ -36,7 +36,7 @@ private theorem join (b : Batch) (r) (u) (cs ts) :
 private theorem descend (h : Ready path fs r a u kids) (ok : ignore i = false) :
     collect path fs ((r,a)::tail) ignore notes i b out = (do
       let before := start out (hole u) b.rows
-      let (next,children) ← collect path fs (under (u.name::a) kids) (fun _ => false) #[] 0
+      let (next,children) ← collect path fs (under (a.enter r u) kids) (fun _ => false) #[] 0
         {b with expanded:=true} (before.map fun _ => #[])
       collect path fs tail ignore notes (i+1) next (close r u (hole u) before children)) := by
   rw [collect,ok,invokes_iff.mpr h.1]
@@ -62,14 +62,20 @@ private theorem Forest.blocks (h : Forest path fs ps ts) (tail : List Pending) (
     rw [rest,pieces,←join]
     simp [extend,Nat.add_comm,Nat.add_left_comm,Nat.add_assoc]
 
+private def numbered (n : Nat) (rs : List ExpandedRow) : List Pending :=
+  rs.mapIdx fun i r => (r,{root:=i+n})
+
+private theorem numbered_cons : numbered n (r::rs) = (r,{root:=n}) :: numbered (n+1) rs := by
+  simp [numbered, List.mapIdx_cons, Nat.add_comm, Nat.add_left_comm, Nat.add_assoc]
+
 private theorem Series.blocks {rows : List ExpandedRow} (h : Series path fs m i rows ts) (same : ∀ i, ignore i = true ↔ m i)
     (tail : List Pending) (b : Batch) (out : Blocks) :
-    collect path fs (under [] rows ++ tail) ignore notes i b out =
+    collect path fs (numbered i rows ++ tail) ignore notes i b out =
       collect path fs tail ignore notes (i+rows.length) (extend b ts) (pieces ts ignore notes i b.rows out) := by
   induction h generalizing tail b out with
-  | nil => simp [under,pieces]
+  | nil => simp [numbered,pieces]
   | @next n r _ rs _ root _ rest =>
-    change collect path fs ((r,[])::(under [] rs ++ tail)) _ _ _ _ _ = _
+    rw [numbered_cons,List.cons_append]
     cases root with
     | leaf copy =>
       have no : ¬(!ignore n && invokes r) := by
@@ -106,17 +112,19 @@ private theorem Rejected.blocks (h : Rejected path fs ps msg) :
     rw [one.blocks,ih]
 
 private theorem Failure.blocks (h : Failure path fs m i rows msg) (same : ∀ i, ignore i = true ↔ m i) :
-    collect path fs (under [] rows) ignore notes i b out = .error msg := by
+    collect path fs (numbered i rows) ignore notes i b out = .error msg := by
   induction h generalizing b out with
   | @first i r msg rs issue =>
     have ok := Bool.eq_false_iff.mpr (mt (same _).mp issue.1.1)
-    change collect path fs ((_,[]) :: _) _ _ _ _ _ = _
+    rw [numbered_cons]
     cases issue.2 with
     | first fault => exact fault.blocks ok
     | child ready bad => rw [descend ready ok]; simp only [bad.blocks,bind,Except.bind]
     | later _ bad => cases bad
   | @later i r t rs _ one _ ih =>
-    change collect path fs (under [] [r] ++ under [] rs) _ _ _ _ _ = _
+    have eq : numbered i (r :: rs) = numbered i [r] ++ numbered (i+1) rs := by
+      rw [numbered_cons,numbered_cons]; rfl
+    rw [eq]
     rw [(Series.next one Series.nil).blocks same]
     exact ih
 
@@ -156,8 +164,7 @@ private theorem Roots.issue (roots : Roots path src p ts) (input : Pass.Record p
   split
   · have step := Series.blocks roots (mask input) (notes:=notes p (hidden p)) [] (initial p) none
     rw [List.append_nil,done] at step
-    unfold under initial at step
-    exact step
+    simpa only [numbered,initial,Array.toList_mapIdx] using step
   · rename_i no
     have same := (execute_iff input).mpr ⟨ts,roots,rfl⟩
     rw [execute,if_neg no] at same
@@ -168,8 +175,7 @@ private theorem Interrupted.issue (issue : Interrupted path src p msg) (input : 
   unfold readBlocks
   split
   · have step := Failure.blocks issue (mask input) (notes:=notes p (hidden p)) (b:=initial p) (out:=none)
-    unfold under initial at step
-    exact step
+    simpa only [numbered,initial,Array.toList_mapIdx] using step
   · rename_i no
     have bad := (interrupted_iff input).mpr issue
     rw [execute,if_neg no] at bad

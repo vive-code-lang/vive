@@ -62,4 +62,52 @@ theorem actuals_iff :
     Reads (Frame.Family.cells argument n #[]) s xs t ↔ Actuals false s xs.toList t ∧ xs.size = n :=
   entries_iff argument_iff
 
+namespace Marks
+open Frame (RowOrigin LocalKeys LocalMarks)
+
+def Value (row : RowOrigin) (s : Cursor) (v : String × LocalMarks) (t : Cursor) :=
+  Argument s v.1 t ∧ v.2 = Frame.DeclarationFamily.marks row s t
+
+theorem value_iff : Reads (Frame.DeclarationFamily.markedArgument row) s v t ↔ Value row s v t := by
+  cases v
+  simp [Frame.DeclarationFamily.markedArgument,Value,argument_iff,and_assoc,
+    exists_and_left,eq_comm]
+  constructor
+  · rintro ⟨_,_,a,rfl,rfl,h⟩; exact ⟨a,h⟩
+  · rintro ⟨a,h⟩; exact ⟨_,_,a,rfl,rfl,h⟩
+
+theorem unmarked (h : Entries (Value row) flag s xs t) : Actuals flag s (xs.map Prod.fst) t := by
+  induction h with
+  | nil => exact .nil
+  | cons comma item _ ih => exact .cons comma item.1 ih
+
+def keys (parameters : Array String) (xs : List (String × LocalMarks)) :=
+  (parameters.toList.zip xs).filterMap fun (param,_,roles) =>
+    if roles.isEmpty then none else some (param,roles)
+
+def Issued (origin : Option RowOrigin) (params : Array String) (s : Cursor) (values : List String)
+    (out : LocalKeys) (t : Cursor) : Prop :=
+  match origin with
+  | none => out = []
+  | some row => ∃ xs, Entries (Value row) false s xs t ∧ values = xs.map Prod.fst ∧ out = keys params xs
+
+theorem supplied_iff : Reads (Frame.DeclarationFamily.actuals params origin) s (vs,marks) t ↔
+    Actuals false s vs.toList t ∧ vs.size = params.size ∧ Issued origin params s vs.toList marks t := by
+  cases origin with
+  | none =>
+    simp [Frame.DeclarationFamily.actuals,actuals_iff,Issued,and_assoc,exists_and_left,eq_comm]
+    constructor
+    · rintro ⟨_,a,len,rfl,h⟩; exact ⟨a,len,h⟩
+    · rintro ⟨a,len,h⟩; exact ⟨_,a,len,rfl,h⟩
+  | some row =>
+    simp only [Frame.DeclarationFamily.actuals,reads_bind,reads_pure,Prod.mk.injEq,entries_iff value_iff,
+      and_assoc,exists_and_left,Issued]
+    constructor
+    · rintro ⟨xs,u,hs,n,rfl,rfl,rfl⟩
+      exact ⟨by simpa using unmarked hs,by simpa,_,hs,by simp,rfl⟩
+    · rintro ⟨_,len,xs,hs,eq,marks⟩
+      exact ⟨xs.toArray,t,by simpa,by simp [←len,←Array.length_toList,eq],Array.toList_inj.mp (by simp [eq]),by simpa [keys] using marks.symm,rfl⟩
+
+end Marks
+
 end ViveProofs.Parser.Family

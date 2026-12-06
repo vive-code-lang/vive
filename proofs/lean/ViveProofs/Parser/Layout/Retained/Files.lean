@@ -42,7 +42,7 @@ def snapshot (files : Vive.Source.Files) (file text : String) : FramedText :=
 abbrev SnapshotReader := FramedText → String → String → Frame.Source → Prop
 
 def Payload (snap : FramedText) (file proc : String) (s : Frame.Source) :=
-  FromText snap file proc s ∨ Embedded snap.text file proc s
+  FromText snap file proc s ∨ Embedded snap file proc s
 
 theorem Payload.logical (claim : Payload snap file proc s) (logical : Logical s) : FromText snap file proc s := by
   rcases claim with yes | physical

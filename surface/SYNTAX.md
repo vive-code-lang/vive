@@ -988,15 +988,25 @@ operations can use the store while an item is away.
 
 ```vive
 fn erase(edit rows:slots<buffer<u8>>, i at:word)
-  expand UpdateSlot(rows, i, row, saved)
+  expand UpdateSlot(rows, i, row)
     row[at] = 0
 ```
 
 Select `acquire` from the standard library. The helper saves the
-index in a fresh name of your choice, here `saved`. On fall-through
-the helper puts the item back. A propagated refusal drops the item. Use an
+original index privately. On fall-through it puts the item back there,
+even if the block changes the index. A propagated refusal drops the item. Use an
 [edit loan](../core/design/packages.md#keep-private-state-between-c-or-c-calls)
 if the item must stay in the store on refusal.
+
+When writing a fragment, add `local {at}` after its parameter list
+to give each expansion a private name. For example, `UpdateSlot` binds
+the index with `using {at} := index`. A caller’s own `at` remains
+visible inside its block. You can list more names with
+`local {hi}, {mid}` and pass a private name to a nested fragment
+by writing it in braces. A `static expand` copies the expanded
+statements into one scope, where a repeated `:=` is a duplicate
+declaration. Use `using` inside the fragment or `static for` around
+the call to give each copy its own scope.
 
 Use `static expand` when each generated statement should stay in the
 enclosing scope. It accepts the same names, tuples and record fields

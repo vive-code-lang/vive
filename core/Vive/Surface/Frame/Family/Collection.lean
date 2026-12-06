@@ -41,14 +41,14 @@ def bodyMarker (line : String) : Bool :=
 
 def publish (path : String) (lines : Array String) (statements : Bool) (s : State) : Except String State := do
   let first := s.pos+1
-  let (n,args) ← DeclarationFamily.readLine (DeclarationFamily.header statements) path lines[s.pos]! first
+  let (n,args,locals) ← DeclarationFamily.readLine (DeclarationFamily.definition statements) path lines[s.pos]! first
   if s.families.contains n.text then failAt path n.toSite "S_SYNTAX" s!"duplicate family '{n.text}'"
   let body ← FamilyBody.read path lines first
   if let some j := misplacedAt? statements body then
     failAt path (Site.atPosition (first+j+1) 1) "S_SYNTAX" "unexpected module directive in a template"
   if statements && (body.rows.filter bodyMarker).size > 1 then
     failAt path n.toSite "S_SYNTAX" "a fragment can contain only one ..body"
-  let family := ⟨args,body.rows,path,first+1,body.indent,statements,s.arithmetic,body.literal⟩
+  let family := ⟨args,body.rows,path,first+1,body.indent,statements,s.arithmetic,body.literal,locals⟩
   return {s with pos := body.stop, families := s.families.insert n.text family}
 
 def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : State) : Except String State := do

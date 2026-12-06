@@ -21,29 +21,29 @@ def Tree.changed : Tree → Bool
   | .branch .. => true
   | .leaf .. => false
 
-inductive Root (path : String) (fs : DeclarationFamilies) (masked : Prop) (r : ExpandedRow) : Tree → Prop
-  | leaf (copy : ¬Trigger masked r) : Root path fs masked r (.leaf r)
-  | branch (visible : ¬masked) (ready : Ready path fs r [] u kids)
-      (forest : Forest path fs (under [u.name] kids) ts) : Root path fs masked r (.branch r u ts)
+inductive Root (path : String) (fs : DeclarationFamilies) (i : Nat) (masked : Prop) (r : ExpandedRow) : Tree → Prop
+  | leaf (copy : ¬Trigger masked r) : Root path fs i masked r (.leaf r)
+  | branch (visible : ¬masked) (ready : Ready path fs r {root:=i} u kids)
+      (forest : Forest path fs (under (Active.enter {root:=i} r u) kids) ts) : Root path fs i masked r (.branch r u ts)
 
-theorem Root.row (h : Root path fs mask r t) : t.row = r := by cases h <;> rfl
+theorem Root.row (h : Root path fs i mask r t) : t.row = r := by cases h <;> rfl
 
-theorem Root.changed (h : Root path fs mask r t) : t.changed ↔ Trigger mask r := by
+theorem Root.changed (h : Root path fs i mask r t) : t.changed ↔ Trigger mask r := by
   cases h with
   | leaf copy => simp [Tree.changed,copy]
   | branch show_ ready => simp [Tree.changed,Trigger,show_,ready.1]
 
-theorem Root.visible (h : Root path fs mask r t) (live : ¬mask) : Forest path fs [(r,[])] [t] := by
+theorem Root.visible (h : Root path fs i mask r t) (live : ¬mask) : Forest path fs [(r,{root:=i})] [t] := by
   cases h with
   | leaf copy => exact .leaf (fun yes => copy ⟨live,yes⟩) .empty
   | branch _ ok forest => exact .branch ok forest .empty
 
-theorem Root.hidden (h : Root path fs mask r t) (hidden_ : mask) : t = .leaf r := by
+theorem Root.hidden (h : Root path fs i mask r t) (hidden_ : mask) : t = .leaf r := by
   cases h with
   | leaf => rfl
   | branch show_ => contradiction
 
-theorem Root.unique (h : Root path fs mask r t) (k : Root path fs mask r u) : t = u := by
+theorem Root.unique (h : Root path fs i mask r t) (k : Root path fs i mask r u) : t = u := by
   by_cases vis : mask
   · exact (h.hidden vis).trans (k.hidden vis).symm
   · simpa using (h.visible vis).unique (k.visible vis)
@@ -56,8 +56,8 @@ def extend (out : Batch) (ts : List Tree) : Batch :=
 theorem extend_append : extend b (xs++ys) = extend (extend b xs) ys := by
   simp [extend,leaves_append,Bool.or_assoc]
 
-private theorem Root.read {b : Bool} (h : Root path fs mask r t) (same : b = true ↔ mask) :
-    visit path fs b r out = .ok (extend out [t]) := by
+private theorem Root.read {b : Bool} (h : Root path fs i mask r t) (same : b = true ↔ mask) :
+    visit path fs i b r out = .ok (extend out [t]) := by
   cases h with
   | leaf no =>
     rw [visit,if_neg (mt (trigger_iff same).mp no)]
@@ -68,10 +68,10 @@ private theorem Root.read {b : Bool} (h : Root path fs mask r t) (same : b = tru
     simp [extend,Tree.changed]; rfl
 
 theorem visit_iff {b : Bool} (same : b = true ↔ mask) :
-    visit path fs b r out = .ok dst ↔ ∃ t, Root path fs mask r t ∧ dst = extend out [t] := by
+    visit path fs i b r out = .ok dst ↔ ∃ t, Root path fs i mask r t ∧ dst = extend out [t] := by
   constructor
   · intro h
-    have found : ∃ t, Root path fs mask r t := by
+    have found : ∃ t, Root path fs i mask r t := by
       by_cases active : Trigger mask r
       · rw [visit,if_pos ((trigger_iff same).mpr active)] at h
         obtain ⟨_,ok,_⟩ := bind_ok h
@@ -84,16 +84,16 @@ theorem visit_iff {b : Bool} (same : b = true ↔ mask) :
     exact ⟨t,root,Except.ok.inj (h.symm.trans (root.read same))⟩
   · rintro ⟨t,root,rfl⟩; exact root.read same
 
-def Problem (path : String) (fs : DeclarationFamilies) (mask : Prop) (r : ExpandedRow) (msg : String) :=
-  Trigger mask r ∧ Rejected path fs [(r,[])] msg
+def Problem (path : String) (fs : DeclarationFamilies) (i : Nat) (mask : Prop) (r : ExpandedRow) (msg : String) :=
+  Trigger mask r ∧ Rejected path fs [(r,{root:=i})] msg
 
 theorem problem_iff {b : Bool} (same : b = true ↔ mask) :
-    visit path fs b r out = .error msg ↔ Problem path fs mask r msg := by
+    visit path fs i b r out = .error msg ↔ Problem path fs i mask r msg := by
   unfold Problem
   rw [←rejected_iff (out:=out.rows),visit]
   by_cases active : Trigger mask r
   · rw [if_pos ((trigger_iff same).mpr active)]
-    cases drain path fs [(r,[])] out.rows <;> simp [active,bind,Except.bind,pure,Except.pure]
+    cases drain path fs [(r,{root:=i})] out.rows <;> simp [active,bind,Except.bind,pure,Except.pure]
   · rw [if_neg (mt (trigger_iff same).mp active)]
     simp [active,pure,Except.pure]
 

@@ -12,14 +12,14 @@ open Vive.Core.Result (bind_ok)
 
 namespace Fragment
 
-inductive Fault (path : String) (fs : DeclarationFamilies) (row : ExpandedRow) (active : List String) : String → Prop
+inductive Fault (path : String) (fs : DeclarationFamilies) (row : ExpandedRow) (active : Active) : String → Prop
   | request (invoke : Invokes row) (bad : Refused path fs row active msg) : Fault path fs row active msg
   | render (invoke : Invokes row) (ok : Call path fs row active u)
       (bad : Failed u (indentation row) u.family.body.size msg) : Fault path fs row active msg
 
 inductive Rejected (path : String) (fs : DeclarationFamilies) : List Pending → String → Prop
   | first (bad : Fault path fs row active msg) : Rejected path fs ((row,active)::xs) msg
-  | child (ok : Ready path fs row a u kids) (bad : Rejected path fs (under (u.name::a) kids) msg) :
+  | child (ok : Ready path fs row a u kids) (bad : Rejected path fs (under (a.enter row u) kids) msg) :
       Rejected path fs ((row,a)::xs) msg
   | later (first : Forest path fs [x] [tree]) (bad : Rejected path fs xs msg) : Rejected path fs (x::xs) msg
 

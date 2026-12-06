@@ -200,7 +200,7 @@ def candidate (schemas : Thunk (Result Layouts)) (environment : Source.FrameInte
   let body := (Source.Rows.indented row).1
   if !own && (body.splitOn "fn").length ≤ 1 && !exchangeOwner target d then return none
   let scope ← preceding schemas environment file hidden (rows.extract 0 (line-1))
-  let tokens ← h.body file body (row.number+1) { codes := environment.codes, fields? := scope.shapes.product? }
+  let tokens ← h.body file body (row.number+1) { codes := environment.codes, fields? := scope.shapes.product? } captured.sites
   let logical ← h.exits scope.arithmetic scope.qualifier
   let source : Frame.Source := {
     signature := d.frame,body := ⟨tokens,logical⟩,types := captured.names.types,resolve,params := sig.params
@@ -281,6 +281,7 @@ def directSource (schemas : Thunk (Result Layouts)) (environment : Source.FrameI
   let selected ← chooseFrame schemas file target blocks.frames fun (d,tokens,shapes) => do
     let p := d.procedure.get!
     let sig ← declaredProc p.name
+    let tokens := Surface.Frame.Logical.privateTokens captured.sites tokens
     let source : Frame.Source := {
       signature := p.frame,body := ⟨tokens,none⟩,params := sig.params
       expansion := captured.expansion

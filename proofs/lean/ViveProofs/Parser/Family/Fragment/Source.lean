@@ -21,18 +21,24 @@ open Collection (Origin site)
 theorem Edge.origin (h : Edge path fs a x) :
     x.child.origin.file = some x.use.family.file ∧ x.child.origin.number = x.use.family.firstLine+x.index := h.row.origin
 
-def Invoked (g : Grammar.Rules) (path : String) (fs : DeclarationFamilies) (x : Hop) :=
-  let p := file path x.caller
-  ∃ ts, Scanned p x.caller.text x.caller.origin.number ts ∧ Whole (Declared.UseSpec fs true) p ts x.use ∧
-    Derives g vocabulary (.ref "fragment-call") ts.toList.dropLast
+theorem Edge.fragment (h : Edge path fs a x) :
+    x.child.origin.fragment = (site x.use.family x.index x.use.keys).fragment :=
+  Assembly.Outcome.fragment h.row
 
-theorem Edge.grammar (h : Edge path fs a x) (schema : Form.Schema g) : Invoked g path fs x :=
-  Form.application_syntax schema (Declared.application_iff.mpr h.use.1)
+def Invoked (g : Grammar.Rules) (path : String) (fs : DeclarationFamilies) (a : Active) (x : Hop) :=
+  let p := file path x.caller
+  ∃ ts raw, Scanned p x.caller.text x.caller.origin.number ts ∧
+    Whole (Declared.Application (Declared.origin x.caller) fs true) p ts raw ∧
+    x.use = raw.scoped x.caller.origin.number a ∧ Derives g vocabulary (.ref "fragment-call") ts.toList.dropLast
+
+theorem Edge.grammar (h : Edge path fs a x) (schema : Form.Schema g) : Invoked g path fs a x := by
+  obtain ⟨raw,⟨ts,scan,t,parsed,stop⟩,eq⟩ := h.use.1
+  exact ⟨ts,raw,scan,⟨t,parsed,stop⟩,eq,Form.whole (Form.invocation schema (Form.input scan) parsed.unmarked) stop⟩
 
 def Authored (files : Files) (path text : String) (x : Hop) :=
   let d := x.use.family
   Scope.Resolved files path text x.use.name d ∧ d.statements ∧ ∃ src, (d.file,src) ∈ files.texts ∧
-    Origin d.file src x.use.name d ∧ ∃ live : x.index < d.body.size, Output.Located src d.body[x.index] (site d x.index) x.child
+    Origin d.file src x.use.name d ∧ ∃ live : x.index < d.body.size, Output.Located src d.body[x.index] (site d x.index x.use.keys) x.child
 
 theorem Edge.authored {files : Files} (loaded : files.availableFamilies = .ok inventory) (stored : (path,src) ∈ files.texts)
     (h : Pass.Document path src (files.importedFamilies inventory path) p lines es last codes) (edge : Edge path p.families a x) :
@@ -46,7 +52,7 @@ theorem Authored.grammar (h : Authored files path src x) (schema : Form.Schema g
     let d := x.use.family
     ∃ source lines ts name, (d.file,source) ∈ files.texts ∧ CoreSyntax.Comments.Input source lines ∧
       name.text = x.use.name ∧ Scanned d.file lines[d.firstLine-2]! (d.firstLine-1) ts ∧
-      Whole (Declared.Signature true) d.file ts (name,d.parameters) ∧
+      Whole (Declared.Definition true) d.file ts (name,d.parameters,d.locals?) ∧
       Derives g vocabulary (.ref "fragment-header") ts.toList.dropLast := by
   obtain ⟨_,tag,source,stored,origin,_⟩ := h
   obtain ⟨lines,ts,name,input,_,same,scan,sig,syntax_⟩ := origin.header schema

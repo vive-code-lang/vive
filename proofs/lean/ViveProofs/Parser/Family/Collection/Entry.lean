@@ -12,7 +12,7 @@ open Vive.Source (WordArithmetic)
 open Vive.Surface (Token)
 open Vive.Surface.Frame (FamilyBody DeclarationFamily)
 open Vive.Surface.Frame.Collection (State misplaced misplacedAt?)
-open Declared (Document Signature)
+open Declared (Document)
 
 namespace Collection
 
@@ -23,9 +23,10 @@ structure Entry where
   body : FamilyBody
   statements : Bool
   arithmetic : WordArithmetic
+  locals? : Option (Array String)
 
 def Entry.family (e : Entry) (path : String) : DeclarationFamily :=
-  ⟨e.parameters,e.body.rows,path,e.index+2,e.body.indent,e.statements,e.arithmetic,e.body.literal⟩
+  ⟨e.parameters,e.body.rows,path,e.index+2,e.body.indent,e.statements,e.arithmetic,e.body.literal,e.locals?⟩
 
 def Forbidden (statements : Bool) (raw : List Char) :=
   (∃ tag ∈ ["import","family","fragment","instantiate"], Directive.Starts raw tag) ∨
@@ -77,11 +78,13 @@ theorem Clean.member (h : Clean kind b) (mem : row ∈ b.rows) : ¬Forbidden kin
 
 structure Definition (path : String) (lines : Array String) (e : Entry) : Prop where
   live : e.index < lines.size
-  header : Document (Signature e.statements) path lines[e.index]! (e.index+1) (e.name,e.parameters)
+  header : Document (Declared.Definition e.statements) path lines[e.index]! (e.index+1) (e.name,e.parameters,e.locals?)
   body : Body lines (e.index+1) e.body
   allowed : Clean e.statements e.body
 
-theorem Definition.distinct (h : Definition path lines e) : e.parameters.toList.Nodup := h.header.distinct
+theorem Definition.distinct (h : Definition path lines e) : e.parameters.toList.Nodup := by
+  obtain ⟨_,_,_,⟨_,head,_⟩,_⟩ := h.header
+  exact head.distinct
 
 theorem Definition.extent (h : Definition path lines e) :
     e.index+1 < e.body.stop ∧ e.body.stop ≤ lines.size ∧ (e.family path).firstLine + (e.family path).body.size = e.body.stop+1 := by

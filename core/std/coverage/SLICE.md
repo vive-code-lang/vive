@@ -10,8 +10,7 @@ before assigning a new one. In [`latest`](../../tests/integration/object_views/a
 zero iterations leave the slice empty. Each iteration replaces it
 with a view of one element, without copying that element.
 
-The fragment reserves the local name `row_base` for a one-element
-array. Its element must be copyable and admit [`..0`](../../../surface/SYNTAX.md#read-both-exits-of-a-procedure).
+The fragment lends a private one-element array to the slice. Its element must be copyable and admit [`..0`](../../../surface/SYNTAX.md#read-both-exits-of-a-procedure).
 It allocates no heap storage. If you have an array, buffer or slice
 of the right type, `slice.open row source 0 0 ?` borrows directly
 from it. An empty slice still has a lender.

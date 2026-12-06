@@ -20,7 +20,7 @@ structure AuthoredAt (capturedText : FramedText) (file : String) (tables : Frame
   indexed : row? (all capturedText.text) row.number = some row
   ordinary : h.declaration.words.head? ≠ some "foreign"
   extent : CoreSyntax.Logical.Capture capturedText.text row (indented row).1 (indented row).2
-  parsed : Body h file (indented row).1 (row.number+1) tables body.tokens
+  parsed : Body h file (indented row).1 (row.number+1) tables capturedText.sites body.tokens
   ambientExits : ∃ exits, h.exits (ambient capturedText.text row.number) (prefixAt file capturedText.text row.number) = .ok exits ∧
     body.logical = some exits
 
@@ -53,7 +53,7 @@ def run (ctx : Context) (s : State) (row : Row) (h : Header) (body : Frame.Body)
   return (s.append ds,row.after.extent (indented row).2)
 
 theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path ⟨ctx.codes,s.blocks.shapes.product?⟩ row h body)
-    (selected : CoreSyntax.Logical.headerAt ctx row = h) :
+    (sites : ctx.sites = capturedText.sites) (selected : CoreSyntax.Logical.headerAt ctx row = h) :
     ctx.logical row s = run ctx s row h body := by
   have parsed := (body_iff h).mpr source.parsed
   unfold CoreSyntax.Logical.headerAt at selected
@@ -63,20 +63,20 @@ theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path ⟨ctx.cod
   cases eq : indented row with
   | mk text stop =>
     rw [eq] at parsed
-    simp only [Frame.Logical.lower,parsed,run,eq,groups,bind_assoc]
+    simp only [Frame.Logical.lower,sites,parsed,run,eq,groups,bind_assoc]
     rfl
 
 theorem AuthoredAt.step (source : AuthoredAt capturedText ctx.path ⟨ctx.codes,s.blocks.shapes.product?⟩ row h body)
-    (headers : ctx.headers = capturedText.headers)
+    (headers : ctx.headers = capturedText.headers) (sites : ctx.sites = capturedText.sites)
     (chosen : directive ctx.interfaces row s.blocks.current ctx.surfaceNotes = some .logical) :
     ctx.step row s = run ctx s row h body := by
   simp only [Context.step,chosen]
-  exact source.forward (source.present headers)
+  exact source.forward sites (source.present headers)
 
 /-- When the ambient directives agree, the forward pass consumes
     both the token stream and the exit metadata of the retained body. -/
 theorem AuthoredAt.lower {ctx : Context} {s : State} (source : AuthoredAt capturedText ctx.path ⟨ctx.codes,s.blocks.shapes.product?⟩ row h body)
-    (headers : ctx.headers = capturedText.headers)
+    (headers : ctx.headers = capturedText.headers) (sites : ctx.sites = capturedText.sites)
     (chosen : directive ctx.interfaces row s.blocks.current ctx.surfaceNotes = some .logical)
     (mode : s.arithmetic = ambient capturedText.text row.number)
     (ns : s.qualifier = prefixAt ctx.path capturedText.text row.number) :
@@ -85,7 +85,7 @@ theorem AuthoredAt.lower {ctx : Context} {s : State} (source : AuthoredAt captur
         (groups h s.blocks.framePlaces) s.defaults ctx.tables ctx.codes
       return (s.append ds,row.after.extent (indented row).2)) := by
   obtain ⟨e,read,ok⟩ := source.ambientExits
-  rw [source.step headers chosen,run,mode,ns,read,ok]
+  rw [source.step headers sites chosen,run,mode,ns,read,ok]
   rfl
 
 end ViveProofs.Parser.Layout.Retained

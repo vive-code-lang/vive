@@ -14,9 +14,9 @@ open Vive.Core.Result (bind_ok)
 namespace Fragment
 open Output (Each Instance NamedRow named_row)
 
-def under (active : List String) (rows : List ExpandedRow) : List Pending := rows.map (·,active)
+def under (active : Active) (rows : List ExpandedRow) : List Pending := rows.map (·,active)
 
-private theorem named {u : Use} : u.family.expandRow i u.bindings pad = .ok row ↔ NamedRow u pad i row := named_row _ _
+private theorem named {u : Use} : u.family.expandRow i u.bindings pad u.keys = .ok row ↔ NamedRow u pad i row := named_row _ _
 
 theorem prepend_iff :
     prepend u pad active n stack = .ok pending ↔
@@ -41,9 +41,9 @@ theorem prepend_iff :
 
 def Issue (u : Use) (pad : String) (j : Nat) (msg : String) :=
   let d := u.family
-  Assembly.Outcome d.file (Collection.site d j) d.body[j]! d.indent (Vive.Surface.Frame.Assembly.bindings d.literal d.indent j u.bindings) pad (.error msg)
+  Assembly.Outcome d.file (Collection.site d j u.keys) d.body[j]! d.indent (Vive.Surface.Frame.Assembly.bindings d.literal d.indent j u.bindings) pad (.error msg)
 
-theorem issue_iff {u : Use} : u.family.expandRow i u.bindings pad = .error msg ↔ Issue u pad i msg :=
+theorem issue_iff {u : Use} : u.family.expandRow i u.bindings pad u.keys = .error msg ↔ Issue u pad i msg :=
   Assembly.expandLine_iff
 
 def Failed (u : Use) (pad : String) (n : Nat) (msg : String) :=
@@ -56,7 +56,7 @@ theorem failed_iff : prepend u pad active n stack = .error msg ↔ Failed u pad 
     rw [prepend]
     constructor
     · intro bad
-      cases read : u.family.expandRow n u.bindings pad with
+      cases read : u.family.expandRow n u.bindings pad u.keys with
       | error e =>
         rw [read] at bad; cases bad
         exact ⟨n,by omega,issue_iff.mp read,by intros; omega⟩

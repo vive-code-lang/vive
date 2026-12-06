@@ -146,9 +146,16 @@ def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope :=
     else #[s.token "return"] ++ h.expression
   prepareBody path (body.push (s.token "<eof>")) tables h.codeNames
 
-def Header.body (h : Header) (path source : String) (firstLine : Nat) (tables : Family.Scope := {}) : Except String (Array Token) := do
+def privateTokens (sites : Array RowOrigin) (ts : Array Token) : Array Token :=
+  if sites.isEmpty then ts else ts.map fun t =>
+    if t.text.startsWith privateStem && sites[t.line-1]?.any (·.marked t.column t.text.length) then
+      {t with text := privateSymbol t.text}
+    else t
+
+def Header.body (h : Header) (path source : String) (firstLine : Nat) (tables : Family.Scope := {})
+    (sites : Array RowOrigin := #[]) : Except String (Array Token) := do
   let tokens ← lexFrame path source firstLine
-  if h.expression.isEmpty then prepareBody path tokens tables h.codeNames
+  if h.expression.isEmpty then prepareBody path (privateTokens sites tokens) tables h.codeNames
   else if _extra : tokens.size > 1 then
     failAt path tokens[0].toSite "S_SYNTAX" "unexpected indented text after an inline body"
   else h.expressionBody path tables

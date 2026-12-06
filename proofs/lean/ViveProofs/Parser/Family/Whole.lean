@@ -63,7 +63,7 @@ theorem end_check {p : Parse α} :
 
 theorem whole_iff {p : Parse α} {spec : Reading α} {word : String}
     (read : ∀ {s x t}, Reads p s x t ↔ spec s x t)
-    (ends_ : ∀ {s x t}, spec s x t → Span s t ∧ Closing word t) (plain : word ≠ "<eof>")
+    (ends_ : ∀ {s t}, spec s v t → Span s t ∧ Closing word t) (plain : word ≠ "<eof>")
     (term : Terminal ts) :
     (∃ u, Pass.finish (p <* expect "<eof>") {path,tokens:=ts} = .ok (v,u)) ↔ Whole spec path ts v := by
   simp only [end_check,read]

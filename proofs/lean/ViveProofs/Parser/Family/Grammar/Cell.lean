@@ -32,7 +32,7 @@ private theorem selections (h : Indices stem s v t) (valid : Schema g) (input : 
     obtain ⟨mark,index,close,_,fields,_⟩ := next
     have pos : Syntax g (.alt word (.token "INT")) _ _ :=
       match index with
-      | .inl id => (name valid id).left
+      | .inl id => (name valid ((input.advance.at_ rfl).name id)).left
       | .inr n => by apply Syntax.right; exact Syntax.lexical n
     have start := input.advance.advance.advance
     exact ((Syntax.literal mark).seq (pos.seq ((Syntax.literal close).seq
@@ -61,7 +61,7 @@ theorem value (valid : Schema g) (input : Input s) (h : Value s v t) : Syntax g 
   split at h
   next id =>
     obtain ⟨xs,u,fields,member⟩ := h
-    have key := (name valid id).seq (fields.grammar input.plain.advance)
+    have key := (name valid (atom.name id)).seq (fields.grammar input.plain.advance)
     exact (reference valid (input.advance.span fields.span) key member).grant (valid.cells _ _ (by simp [values]))
   next =>
     rw [←h.2.2]
@@ -69,7 +69,7 @@ theorem value (valid : Schema g) (input : Input s) (h : Value s v t) : Syntax g 
     · exact (Syntax.lexical n).grant (valid.cells _ _ (by simp [values]))
     · exact (Syntax.lexical f).grant (valid.cells _ _ (by simp [values]))
 
-private theorem series {P : Reading String}
+theorem series {P : Reading String}
     (render : ∀ {s w t}, Input s → P s w t → Syntax g rule s t)
     (step : ∀ {s w t}, P s w t → Span s t ∧ s.pos < t.pos)
     (input : Input s) (h : Series P (Probe true ",") s xs t) :

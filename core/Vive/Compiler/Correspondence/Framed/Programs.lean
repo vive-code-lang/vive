@@ -221,7 +221,7 @@ theorem Scope.bindField_agrees (scope : Scope) (frame : Surface.Frame.State)
 def localStorage (key ty : String) : Read String := do
   let env ← get
   -- An inferred field or result can have a spelling absent from the source tokens.
-  let privateName := key.startsWith (← read).privateStem.val
+  let privateName := key.startsWith (← read).privateStem.val || Surface.Frame.privateName key
   let place ← if env.scope.inner || env.types.contains key || privateName then temporary ty else slot key ty
   modify fun s => {s with newlyDeclared := place :: s.newlyDeclared}
   return place
