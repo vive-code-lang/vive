@@ -7740,3 +7740,5 @@ Interface review at `03e22d9de5b2a6491840e863a1ba1aaf8a3c49c5`: Review checked r
 Interface review at `75009769ca6690c22520ca95269948795d994a2c`: Review package-local inlining of eligible definitions and unchanged host interfaces
 
 Interface review at `742244b11a776121987708f8abe43e41d665a83a`: Review inferred lexical tuple bindings and the live-prefix rule for checked vector writes
+
+Interface review at `615c87da37e985d82a40ea4357f090fe3631a265`: Review direct construction of empty sparse stores with both occupancy layouts

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "742244b11a776121987708f8abe43e41d665a83a",
+  "reviewed_commit": "615c87da37e985d82a40ea4357f090fe3631a265",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18757,5 +18757,5 @@
       "path": "core/tools/packages/regions.py"
     }
   ],
-  "review_reason": "Review inferred lexical tuple bindings and the live-prefix rule for checked vector writes"
+  "review_reason": "Review direct construction of empty sparse stores with both occupancy layouts"
 }
