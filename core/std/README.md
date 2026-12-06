@@ -117,6 +117,19 @@ The [implementation](partition_point.vive) reads the bounds once.
 An empty or reversed interval returns `first` without testing any index.
 Give each search in the same scope its own probe name.
 
+### Generate a Philox4x32-10 block
+
+Select the `philox` module and call
+`a, b, c, d = philox4x32_10(counter_low, counter_high, key)?` with
+four word destinations, each holding one 32-bit lane. The first two
+arguments pack the four counter lanes in low-to-high order. The third
+packs the two 32-bit key
+lanes in the same order. All inputs are words. With both counter words
+and the key zero, the output lanes are `0x6627e8d5`, `0xe169c58d`,
+`0xbc57ac4c` and `0x9b00dbd8`. The caller chooses the next counter
+and how many lanes to consume. [Vive implementation](philox.vive),
+[Random123 known answers](https://github.com/DEShawResearch/random123/blob/v1.14.0/tests/kat_vectors#L26).
+
 ## Coverage and gaps
 
 The [collection guide](COVERAGE.md) describes current operations, ownership on both exits, and the checks for each family. The [Rust 1.88 method tables](coverage/README.md) compare individual APIs at recorded revisions. Use the family checks for a behavioral question and the corresponding benchmark report for timing conditions. The [Core specification](../spec/SPEC.md) defines the scope of the checker and its formal model.

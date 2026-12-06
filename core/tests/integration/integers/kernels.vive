@@ -1,5 +1,6 @@
 import ../../../std/signed_divmod.vive
 import ../../../std/word_product.vive
+import ../../../std/philox.vive
 
 type Score = range<-40,100>
 type WideScore = range<-40,100,i32>
@@ -108,3 +109,8 @@ done:
   dup result value
   return ok
 end
+
+fn philox_matches(low high key:word, expect0 expect1 expect2 expect3:word) -> yes:word
+  let x0 x1 x2 x3:word
+  x0, x1, x2, x3 = philox4x32_10(low, high, key)?
+  return x0 == expect0 && x1 == expect1 && x2 == expect2 && x3 == expect3

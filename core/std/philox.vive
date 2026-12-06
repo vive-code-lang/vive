@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+places: word
+arithmetic wrapping
+
+# Split the 128-bit counter and 64-bit key into low-to-high 32-bit lanes.
+# Each round exchanges the two products and xors in the advancing key.
+fn philox4x32_10 counter_low counter_high key -> a b c d
+  a, b = counter_low.bits[..32], counter_low >> 32
+  c, d = counter_high.bits[..32], counter_high >> 32
+  k0, k1 = key.bits[..32], key >> 32
+  for round in ..10
+    x = 0xd2511f53 * a
+    y = 0xcd9e8d57 * c
+    static for high low product seed increment in [a b y k0 0x9e3779b9, c d x k1 0xbb67ae85]
+      high = ((product >> 32) ^ low ^ (seed + round * increment)) & u32.max
+      low = product.bits[..32]

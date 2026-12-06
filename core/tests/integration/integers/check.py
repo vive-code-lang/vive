@@ -88,6 +88,15 @@ def main():
         exercise(root, 'shift', [i32, i32], i32, [(-1, 31, -2**31), (1, 31, None), (0, -1, None)])
         exercise(root, 'magnitude', [i8], u8, [(127, 127), (-1, None)])
         exercise(root, 'negative', [u32], i8, [(127, 127), (128, None)])
+        # Random123 v1.14.0 tests/kat_vectors, philox4x32 10.
+        exercise(root, 'philox_matches', [u64]*7, u64, [
+            (0, 0, 0,
+             0x6627e8d5, 0xe169c58d, 0xbc57ac4c, 0x9b00dbd8, 1),
+            (2**64 - 1, 2**64 - 1, 2**64 - 1,
+             0x408f276d, 0x41c83b0e, 0xa20bc7c6, 0x6d5451fd, 1),
+            (0x85a308d3243f6a88, 0x0370734413198a2e, 0x299f31d0a4093822,
+             0xd16cfe09, 0x94fdcceb, 0x5001e420, 0x24126ea1, 1),
+        ])
         exercise(root, 'position', [i16], u64, [(-1, None), (0, None), (255, 255), (256, None)])
         exercise(root, 'ranked', [i32, i32], u64, [(-4, 0, 0), (3, -2, 2), (-7, -7, 1)])
         exercise(root, 'same_on_overflow', [i8, i8], i8, [(125, 3, 125), (125, 2, 127)])
