@@ -46,41 +46,46 @@ def condition (tokens : Phrase) (yes no : String) : Read Unit := do
   let e ← liftM (tokens.read ctx Surface.expression)
   branch e (.result yes no)
 
-private def test (e : Expr) (fail : String) (direct : Bool) : Read Unit := do
+private def test (e : Expr) (target : Option String) : Read Unit := do
+  let route := target.elim failure pure
   let (arg, negated) := match e with
     | .unary t sub => if t.text == "!" then (sub, true) else (e, false)
     | _ => (e, false)
-  if !negated || direct then
-    if ← literalGuard? arg fail negated then return
   if let .binary t a b := arg then
     if let some cmp := Surface.comparison? t.text then
       let (left, right) ← pair a b
       let (op, x, y) ← operands t.toSite cmp left right
       let yes ← label
+      let reversed := cmp.reversed != negated
+      let inlineFailure := target.isNone && reversed && (op == "eq" || op == "str-eq")
+      let fail ← if inlineFailure then label else route
       predicate t.text left right (.condition (.result yes fail)) negated
-      match op, cmp.reversed != negated with
+      match op, reversed with
       | "eq", true | "str-eq", true => effect t.toSite op [x, y] (.branch fail yes)
       | "lt", true => effect t.toSite "le" [y, x] (.branch yes fail)
       | "le", true => effect t.toSite "lt" [y, x] (.branch yes fail)
       | _, _ => effect t.toSite op [x, y] (.branch yes fail)
+      if inlineFailure then
+        mark t.toSite fail
+        (← get).scope.rescue.restore t.toSite
       mark t.toSite yes
       return
+  let fail ← route
+  if !negated || target.isSome then
+    if ← literalGuard? arg fail negated then return
   let x ← wordInput e
   predicate ">" x "0" (.branch none (some fail))
   effect e.site "lt" ["0", x] (.otherwise fail)
 
 def guardList (conditions : List Expr) (edge : Suffix) : Read Unit := do
-  let (yes, no) ← match edge with
-    | .edge .propagate => do pure (none, ← failure)
-    | .edge (.otherwise no) => pure (none, no)
-    | .edge (.branch yes no) => pure (some yes, no)
+  let target ← match edge with
+    | .edge .propagate => if (← get).scope.rescue.target.isSome then some <$> failure else pure none
+    | .edge (.otherwise no) | .edge (.branch _ no) => pure (some no)
     | _ => throw "expected guard continuations"
-  let r := (← get).scope.rescue
-  let direct := !(edge matches .edge .propagate) || r.target.isSome
-  for e in conditions.dropLast do test e no direct
+  for e in conditions.dropLast do test e target
   let some last := conditions.getLast? | throw "missing guard predicate"
-  match yes with
-  | some label => branch last (.result label no)
-  | none => test last no direct
+  match edge with
+  | .edge (.branch yes no) => branch last (.result yes no)
+  | _ => test last target
 
 end Vive.Compiler.Correspondence.Framed

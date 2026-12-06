@@ -190,7 +190,7 @@ def interpret : List Flow → Read Unit
         | _ => throw "expected a case arm"
       dispatch site subject arms.toList
     | .arm .. => throw "case outside a match"
-    | .openRecord site header body => openRecord site header (interpret body)
+    | .openRecord _ header body => openRecord header (interpret body)
     | .choose site test yes no =>
       alternative site test (interpret yes) (if no.isEmpty then none else some (interpret no))
     | .loop site test body => repeating site test (interpret body)

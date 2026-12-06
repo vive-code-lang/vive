@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Expressions
+import Vive.Surface.Frame.Open
 import Vive.Surface.Frame.Closure
 import Vive.Surface.Frame.Logical.Calls
 
@@ -602,12 +603,11 @@ mutual
     else if logical.isSome && t.text == "match" && next != "(" then
       discard take
       let source ← syntaxP Surface.expression
-      if let .name n := source then
-        let view ← resolve n.text
-        if let some ty ← placeType view then
-          if ty == "bytes" || ty == "mutbytes" then return ← byteMatch t.toSite view block
-          if let some (ty,shared) := (← get).shapes.variant? ty then
-            return ← variantMatch t.toSite view ty shared block
+      let ty ← bindingType source
+      if ty == "bytes" || ty == "mutbytes" then
+        return ← byteMatch t.toSite (← expressionValue source) block
+      if let some (record,shared) := (← get).shapes.variant? ty then
+        return ← variantMatch t.toSite (← expressionValue source) record shared block
       let family ← if ← accept "as" then do
           let label ← name
           pure (some (label.text, ← findFamily label))
@@ -675,37 +675,7 @@ mutual
         block
         modify fun s => {s with ambientArithmetic := outer}
         return
-      let consume ← accept "move"
-      unless consume do expect "edit"
-      let t ← name
-      let root ← resolve t.text
-      captureUse root (if consume then .take else .edit)
-      let some ty ← placeType root | problem t "expected a typed record place"
-      let st ← get
-      let fields ← liftM <| st.shapes.fields ty
-      let bindings ← if ← accept "as" then do
-        let site ← peek
-        let mut pattern := #[]
-        while (← peek).text != "{" do
-          pattern := pattern.push (← if (← peek).text == ".." then take else name)
-        let labels ← forwardPlaces site pattern.toList (fields.map fun f => site.toSite.token f.1) Token.text
-        unless labels.length == fields.length do problem site "expected a binding for each field"
-        pure (labels.map some)
-      else pure (fields.map fun _ => none)
-      scopedBody do
-        let mut parts := #[]
-        for ((field,fieldTy),binding) in fields.zip bindings do
-          let n ← match binding with
-            | some label => do
-              let dst ← resolve label.text
-              if (← get).types.contains dst then pure dst else declare label fieldTy
-            | none => freshSlot fieldTy
-          parts := parts.push n
-          modify fun s => {s with projections := s.projections.insert (root ++ "." ++ field) n}
-        emit t.toSite (["unpack",root] ++ parts.toList)
-        closeOnExit t.toSite (["pack",root] ++ parts.toList) (!consume)
-        contents
-        modify fun s => {s with projections := st.projections}
+      openPlace contents
     else if logical.isSome && ["(","<","."].contains next && (← procedureStatement? t) then pure ()
     else if t.text == "{" then block
     else if !(← structured? block) then

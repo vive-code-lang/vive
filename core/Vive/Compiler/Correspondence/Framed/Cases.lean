@@ -163,12 +163,10 @@ private def variantCases (site : Site) (x ty : String) (shared : Bool) (arms : L
 
 def dispatch (site : Site) (subject : Phrase) (arms : List Arm) : Read Unit := do
   let expr ← liftM (subject.read (← syntaxContext) Surface.expression)
-  if let .name t := expr then
-    let key ← name t.text
-    if let some ty ← typeOf key then
-      if let some (record, shared) := (← read).source.environment.shapes.variant? ty then
-        return ← variantCases site key record shared arms
-      if ty == "bytes" || ty == "mutbytes" then return ← byteCases site key arms
+  let ty ← typeFor expr
+  if ty == "bytes" || ty == "mutbytes" then return ← byteCases site (← word expr) arms
+  if let some (record, shared) := (← read).source.environment.shapes.variant? ty then
+    return ← variantCases site (← word expr) record shared arms
   wordCases site expr arms
 
 end Vive.Compiler.Correspondence.Framed

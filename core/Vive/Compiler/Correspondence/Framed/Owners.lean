@@ -1,22 +1,17 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Programs
 
-/-! S-FRAME-001. Record fields become places in declaration order.
-    On ordinary completion only edited records are reassembled. A
-    propagated refusal reassembles consumed and edited records up
-    to the currently installed handler. -/
+/-! S-FRAME-001. Open product ancestors in path order. Only a
+    successful case adds its inverse to the cleanup stack. -/
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Site)
 open Surface.Frame (Close)
 
-private def pattern (words : Phrase) (fields : List String) : Core.Result (List (Option String)) := do
-  match words with
-  | [] => return fields.map fun _ => none
-  | k :: rest =>
-    unless k.val.text == "as" do throw "expected a field binding pattern"
-    let named ← forwarded (rest.map fun p => Surface.Frame.symbolText p.val) fields id
-    unless named.length == fields.length do throw "field binding count"
-    return named.map some
+private def pattern (labels : Option (List String)) (fields : List String) : Core.Result (List (Option String)) := do
+  let some names := labels | return fields.map fun _ => none
+  let named ← forwarded names fields id
+  unless named.length == fields.length do throw "field binding count"
+  return named.map some
 
 private def binding (slot? : Option String) (ty : String) : Read String := do
   let some key := slot? | temporary ty
@@ -24,16 +19,24 @@ private def binding (slot? : Option String) (ty : String) : Read String := do
   if (← get).types.contains slot then return slot
   introduce key ty
 
-private def fields (place : String) (words : Phrase) : Read (List String) := do
-  let some ty ← typeOf place | throw "expected a record place"
-  let fields ← liftM ((← read).source.environment.shapes.fields ty)
-  let labels ← liftM (pattern words (fields.map Prod.fst))
-  (fields.zip labels).mapM fun ((field, fieldTy), label) => do
-    let slot ← binding label fieldTy
+private def openFields (place : String) (pick : Opening) : Read Unit := do
+  let some ty := (← get).types[place]? | throw "expected an aggregate place"
+  let shapes := (← read).source.environment.shapes
+  let fields ← liftM (shapes.fields ty pick.tag)
+  let labels ← liftM (pattern pick.labels (fields.map Prod.fst))
+  let parts ← (fields.zip labels).mapM fun ((field, fieldTy), label) => do
+    let slot ← binding label (if pick.tag.isSome then shapes.caseType ty false fieldTy else fieldTy)
     modify fun s =>
       let projections := s.scope.names.projections.insert (place ++ "." ++ field) slot
       {s with scope := {s.scope with names := {s.scope.names with projections}}}
     return slot
+  match pick.tag with
+  | none =>
+    effect pick.site "unpack" (place :: parts)
+    register pick.site ("pack" :: place :: parts) (!pick.consume)
+  | some tag =>
+    effect pick.site "case" (place :: tag :: parts) .propagate
+    register pick.site ("inject" :: place :: tag :: parts) (!pick.consume)
 
 def Scope.install (s : Scope) (target : String) : Scope :=
   {s with rescue := Rescue.install target}
@@ -47,16 +50,16 @@ theorem enter_boundary {s : Scope} (b : Boundary s.closing keep s.rescue.closing
     Boundary (s.enter step).closing keep (s.enter step).rescue.closing :=
   .enter step fresh b
 
-def openRecord (site : Site) (header : Phrase) (body : Read Unit) : Read Unit := scopedBody do
-  let kind :: token :: words := header | throw "expected a record place"
-  let consume := kind.val.text == "move"
-  unless consume || kind.val.text == "edit" do throw "expected edit or move"
-  let key := Surface.Frame.symbolText token.val
-  let root ← name key
-  request root (if consume then .take else .edit)
-  let parts ← fields key words
-  effect site "unpack" (root :: parts)
-  register site ("pack" :: root :: parts) (!consume)
+def openRecord (header : Phrase) (body : Read Unit) : Read Unit := scopedBody do
+  let pick ← liftM (header.read (← syntaxContext) Opening.parse)
+  let root :: rest := (← name pick.path).splitOn "." | throw "expected an aggregate place"
+  request root (if pick.consume && rest.isEmpty then .take else .edit)
+  let mut place := root
+  for field in rest do
+    openFields place {site := pick.site,consume := false,path := place}
+    let some next := (← get).scope.names.projections[place ++ "." ++ field]? | throw "unknown product field"
+    place := next
+  openFields place pick
   body
 
 /-- Closing a lexical block reinstates its original restoration

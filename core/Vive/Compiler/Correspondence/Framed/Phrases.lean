@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Framed.Rows
 import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Frame.Operands
+import Vive.Surface.Syntax.Lists
 import Vive.Source.Instruction
 
 /-! Statement syntax for a physical proc or a logical fn. The expression
@@ -104,6 +105,33 @@ private def named : Parse Token := do
   let text := Frame.symbolText t
   unless Identifier.valid text (allowHyphen := true) do syntaxError t "expected a physical symbol"
   return {t with text}
+
+structure Opening where
+  site : Site
+  consume : Bool
+  path : String
+  tag : Option String := none
+  labels : Option (List String) := none
+
+def Opening.parse : Parse Opening := do
+  let consume ← accept "move"
+  unless consume do expect "edit"
+  let first ← named
+  let mut path := first.text
+  while ← accept "." do path := path ++ "." ++ (← named).text
+  let base : Opening := {site := first.toSite,consume,path}
+  unless ← accept "as" do return base
+  let label := do
+    if ← accept ".." then return ".."
+    return (← named).text
+  if (← peekAt 1).text == "(" then
+    let tag ← named
+    let args ← Parser.parens label
+    expect "?"
+    return {base with tag := some tag.text, labels := some args.toList}
+  let mut names := #[]
+  while (← peek).text != "<eof>" do names := names.push (← label)
+  return {base with labels := some names.toList}
 
 private def commaList (p : Parse α) : Parse (List α) := do
   let mut xs := #[← p]

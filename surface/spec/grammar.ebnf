@@ -284,7 +284,7 @@ logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
                  | logical-cleanup
                  | static-bytes
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
-logical-control = ( fragment-call | lexical-head | logical-using | "on", "fail" | "with", "ambient" | "with", ( "edit" | "move" ), CORE-NAME, [ "as", logical-field-bindings ]
+logical-control = ( fragment-call | lexical-head | logical-using | "on", "fail" | "with", "ambient" | logical-opening
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | logical-iteration
                     | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name )
@@ -293,7 +293,10 @@ logical-control = ( fragment-call | lexical-head | logical-using | "on", "fail" 
                 | "match", logical-value, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
 logical-iteration = "for", CORE-NAME, [ ",", CORE-NAME ], "in", logical-value,
                     [ "over", [ logical-value ], "..", logical-value ] ;
+logical-opening = "with", ( "edit" | "move" ), place-path, [ "as", ( logical-field-bindings | logical-case-bindings ) ] ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-NAME } ;
+logical-case-bindings = CORE-NAME, "(", [ CORE-NAME, { ",", CORE-NAME }
+                                       | { CORE-NAME, "," }, "..", { ",", CORE-NAME } ], ")", "?" ;
 (* A bare name in a family template denotes a parameter whose actual supplies the label. *)
 logical-label = code-number | CORE-NAME ;
 place-bindings = "(", CORE-NAME, { ",", CORE-NAME }, ")" ;
@@ -371,7 +374,7 @@ logical-statement = logical-cleanup, ";" | static-bytes, ";" | "with", "ambient"
                   | ( "return" | "fail" ), [ logical-values ], ";"
                   | ( "break" | "continue" ), ";"
                   | "on", "fail", ( frame-block | frame-statement )
-                  | "with", ( "move" | "edit" ), place-path, [ "as", logical-field-bindings ], frame-block
+                  | logical-opening, frame-block
                   | "retry", frame-block | logical-iteration, frame-block
                   | frame-assignment, ";" ;
 

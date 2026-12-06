@@ -64,6 +64,41 @@ fn caller(x) -> a b c
     assert observe(fn, 7) == (8, 6, 1)
 
 
+def check_variant_retry(work):
+    fn = export(work, """places: word
+private variant Parcel = Empty | Loaded payload:owner attempts:word
+private record Delivery parcel:Parcel zone:word
+
+private fn retire(take box:Delivery) ! box
+  with move box
+    with move box.parcel as Empty()?
+      return
+
+private fn deliver(edit box:Delivery)
+  with edit box.parcel as Loaded(..)?
+    attempts += 1
+    guard attempts == 2
+
+fn caller(x) -> value count zone
+  let data:owner
+  owner.from data x ?
+  box := Delivery(Loaded(move data, 0), 7)
+  if try invoke retire(box)
+    fail
+  on fail drop(box)
+  if try invoke deliver(box)
+    drop(box)
+    fail
+  deliver(edit box)?
+  with move box
+    with move box.parcel as Loaded(item, n)?
+      owner.load value item 0 ?
+      drop(item)
+      return value, n, box.zone
+""", [WORD])
+    assert observe(fn, 41) == (41, 2, 7)
+
+
 def check_constructor_ranges(work):
     source = """record Sample<T> tag:word low high:T scale:u8 derive copy forget
 
@@ -340,6 +375,8 @@ fn caller(active) -> errors enabled all
 def main():
     with tempfile.TemporaryDirectory() as directory:
         check_result_lifetimes(Path(directory))
+    with tempfile.TemporaryDirectory() as directory:
+        check_variant_retry(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_constructor_ranges(Path(directory))
     with tempfile.TemporaryDirectory() as directory:

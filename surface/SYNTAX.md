@@ -666,6 +666,35 @@ cd core
 
 With input 3, `bump` increments the field to 4. Its guard `pair.a < 4` fails, so `on fail return 7` returns marker 7. The caller sees the edited field and combines it with the marker as `(4 << 4) | 7`. The [loan rules](spec/SPEC.md#vc-005) describe how long a field reference can live. The [cleanup example](spec/SPEC.md#framed-refusal-cleanup) follows a refusal through several handlers.
 
+### Edit an arm of a nested variant
+
+`patch` needs a writable buffer. `length` only reads it. Both work
+with the buffer owned by the frame.
+
+```vive
+variant Payload = Empty | Data items:buffer<u8>
+record Frame body:Payload
+
+fn patch(edit frame:Frame, at:word, value:u8)
+  with edit frame.body as Data(items)?
+    items[at] = value
+
+fn length(frame:ref<Frame>) -> n:word
+  match &frame.body
+    Empty => return 0
+    Data(items) => return items.len
+```
+
+An empty frame refuses the patch before the block runs. If the index
+is out of bounds, the block puts `items` back into `Data` and restores
+the frame before propagating the refusal. Earlier successful edits
+survive. The reader borrows the active payload for its arm.
+
+Use `with move` to keep the payload on success. If an enclosing record
+must remain live, give it a replacement field or open the record itself
+with `move`. See how [`visit_close`](../core/std/owned_hash_set.vive)
+consumes a visit while editing the set inside its cursor.
+
 ### Share acquisition and cleanup
 
 A fragment inserts statements into the caller's scope. Use one when

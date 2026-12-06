@@ -506,7 +506,17 @@ pub fn put(edit groups:buffer<Cell>, index:word) -> out:word {
   framedEdits (fileCatalog rows tables) tables [("caller", "letters", "values")]
 
   let (owners,r) ← unit "private record Cell value:word
+private variant Status = Before n:word data:buffer<u8> | After n:word data:buffer<u8>
+private record Message body:Status
 places: word
+fn revise(edit message:Message)
+  with edit message.body as Before(..)?
+    guard n != 7
+    n = 8
+fn phase(message:ref<Message>) -> phase:word
+  match &message.body
+    Before(_,_) => return 1
+    After(_,_) => return 2
 fn change edit left right:Cell val amount
   with edit left as a
     on fail
@@ -531,7 +541,8 @@ fn offer(take a b:Cell) ! b
 fn pair(val n)
   offer(make(1)?, make(n)?)?"
   framedEdits (fileCatalog owners r) r
-    [("change", "edit", "move"), ("change", "8", "9"), ("settle", "using", "drop"),
+    [("revise", "Before", "After"), ("phase", "1", "2"),
+     ("change", "edit", "move"), ("change", "8", "9"), ("settle", "using", "drop"),
      ("pair", "1", "2")]
   let settle ← IO.ofExcept (r.procedure "settle")
   let actions := settle.code.toList.filterMap fun
