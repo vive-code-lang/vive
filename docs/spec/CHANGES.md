@@ -55,6 +55,11 @@ a host method can borrow a mobile record by reference. The reader
 uses the same domain as the nested calls. It must remain inside
 the host callback.
 
+In [template declarations and uses](../../surface/SYNTAX.md#visit-and-copy-record-fields),
+spaces can separate simple operands, as in `expand CopyFields dst src Row`.
+Keep parentheses around a call that takes a row list. Scope, arity
+and name capture follow the same rules in both forms.
+
 Existing callers need no changes.
 
 ## Draft 453 / contract 466 — reuse named operands and specialize shared workers
@@ -8271,3 +8276,5 @@ Interface review at `3c73725063e4061c49f746fbdc134558ce2ad86c`: Review the porta
 Interface review at `639f5bf74c50880fcd14c62f3654dae2356f59fc`: Review the new shared-window lowering, the bounded scan analysis and the typed reader proofs.
 
 Interface review at `3b218462bad958bda6395814bc309949d7d93007`: Review the shared reader ABI, package domain dependencies and nested mobile borrows.
+
+Interface review at `1d16166c100677ee043a3c86d2b7c62d37c43af2`: Review the flat template operands, checked delimiters and package disposer inventory.

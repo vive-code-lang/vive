@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "3b218462bad958bda6395814bc309949d7d93007",
+  "reviewed_commit": "1d16166c100677ee043a3c86d2b7c62d37c43af2",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18820,5 +18820,5 @@
       "path": "core/Vive/Core/Optimize/PackedPredicate/Stride.lean"
     }
   ],
-  "review_reason": "Review the shared reader ABI, package domain dependencies and nested mobile borrows."
+  "review_reason": "Review the flat template operands, checked delimiters and package disposer inventory."
 }

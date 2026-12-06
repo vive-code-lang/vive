@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.454 / contract 467.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `3b218462bad958bda6395814bc309949d7d93007`.
+> **Paired edition 0.1-draft.454 / contract 467.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `1d16166c100677ee043a3c86d2b7c62d37c43af2`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1364,13 +1364,13 @@ family-header = "family", template-head ;
 static-header = "static", "for", family-parameters, "in", ( family-rows | code-name ) ;
 fragment-header = "fragment", template-head, [ "local", fragment-local, { ",", fragment-local } ] ;
 fragment-local = "{", IDENT, "}" ;
-template-head = IDENT, "(", [ family-names ], ")" ;
+template-head = IDENT, "(", [ family-names ], ")" | IDENT, { family-parameter } ;
 family-parameter = IDENT | "{", IDENT, "}" ;
 family-names = family-parameter, { ",", family-parameter } ;
 family-parameters = family-parameter, { family-parameter } | "(", family-names, ")" ;
 family-instance = "instantiate", IDENT, template-arguments ;
 fragment-call = "expand", ( IDENT | family-name ), template-arguments ;
-template-arguments = "(", [ template-argument, { ",", template-argument } ], ")" ;
+template-arguments = "(", [ template-argument, { ",", template-argument } ], ")" | { family-constant } ;
 template-argument = family-constant | "[", [ family-row, { ",", family-row } ], "]" ;
 (* Within a literal table, breaks after "[" and before "]" contribute
    NEWLINE. Other breaks between items and their tokens are whitespace.
