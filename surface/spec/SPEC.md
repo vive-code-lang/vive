@@ -2319,8 +2319,14 @@ can widen the result. The call resolves its type arguments and finishes
 before the conversion. If it refuses, the consumer makes no assignment.
 This rule does not apply to a returned input or a result shared by both exits.
 
-When two integer operands have different types, a comparison can use
-either operand’s type if its interval contains the other interval.
+When two typed integer operands have different types, comparisons,
+`+`, `-`, `*`, `/`, `%`, `+%`, `-%`, `*%`, `&`, `|` and `^` can use
+one operand’s type if its interval contains the other interval.
+For arithmetic, equal bounds retain the left operand’s type. Wrapping
+and bitwise operations still require an unrestricted result. An integer
+literal, a code member used as a literal, a shift count or the assignment
+destination MUST NOT widen the arithmetic domain. Each inner operation
+keeps its own domain and refusal behavior.
 For example, comparing a `u8` with an `i16` uses signed 16-bit order
 because every byte fits an `i16`. To compare a `u8` with an `i8`,
 choose a common type explicitly. Transparent integer aliases follow

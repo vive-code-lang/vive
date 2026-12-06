@@ -214,6 +214,11 @@ private def integerInto (site : Site) (promotion : Option Core.IntDomain) (dst s
   if promotion.any (·.unrestricted) then emit site ["int.bits",dst,src]
   else emit site ["int.cast",dst,src,"?"]
 
+private def promoteInteger (site : Site) (src ty : String) (domain : Core.IntDomain) : Compile String := do
+  let out ← freshSlot ty
+  integerInto site (some domain) out src
+  return out
+
 private def castInto (site : Site) (dst src : String) : Compile Unit := do
   let fit := (← get).shapes.integerFit (← placeType src) (← placeType dst)
   if fit matches .identity then discard <| assignSlot site (some dst) src
@@ -256,10 +261,7 @@ private def predicateOperands (site : Site) (cmp : Comparison) (x y : String) : 
         if a != x then emit site ["drop",a]
         if b != y then emit site ["drop",b]
         return ("eq",same,"1")
-  let (x,y) ← (← get).shapes.comparands x y left right fun src ty domain => do
-    let out ← freshSlot ty
-    integerInto site (some domain) out src
-    return out
+  let (x,y) ← (← get).shapes.integerOperands x y left right (promoteInteger site)
   let (op,l,r) := cmp.operands x y
   if (← get).ambientArithmetic then
     if let some ty ← floatType? x then
@@ -948,11 +950,8 @@ private partial def bindingHint (projecting : Bool) (e : Expr) : Compile String 
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem
   | .binary op x y =>
     if (comparison? op.text).isNone then
-      let ty ← bindingType x
-      if ← isFixedInteger ty then return ty
-      let other ← bindingType y
-      if ← isFixedInteger other then return other
-      if let some f := (← get).shapes.floatPair? ty other then return f
+      let operand := bindingHint (projecting || commonArithmetic op.text)
+      return (← get).shapes.binaryType op.text x y (← operand x) (← operand y)
   | .call t args =>
     if ← staticFloat t then return "f64"
     let target ← callTarget t.text
@@ -1415,12 +1414,15 @@ mutual
         return "-" ++ toString n
     word e
 
-  private partial def pair (lhs rhs : Expr) (dest : Option String := none) (compared := false) : Compile (String × String) := Observe.group do
+  private partial def pair (lhs rhs : Expr) (dest : Option String := none) (compared := false)
+      (mixed := false) : Compile (String × String) := Observe.group do
     let input := fun (e other : Expr) => do
       if compared then
         if ← (← get).shapes.wordTest bindingType e other then return ← wordInput e
       intOperand e other dest
     let l ← holdBefore lhs (← input lhs rhs) rhs
+    if mixed && (rhs matches .field .. | .index ..) then
+      return (l,← word rhs none (← placeType l))
     return (l,← input rhs lhs)
 
   private partial def operands (args : Array Expr) : Compile (Array String) := Observe.group do
@@ -1582,7 +1584,11 @@ mutual
           return (x,← input rhs (some "bool"))
         emit op.toSite ["bool-xor",dest.get!,x,y]
         return dest.get!
-      let (x,y) ← pair lhs rhs dest (comparison? op.text).isSome
+      let mixed := commonArithmetic op.text
+      let (x,y) ← pair lhs rhs dest (comparison? op.text).isSome mixed
+      let (y,x) ← if mixed then
+          (← get).shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger op.toSite)
+        else pure (y,x)
       arithmetic op x y dest
     | .field base field => do
       if let some path ← indexedPath? e then return ← readPath e path dest

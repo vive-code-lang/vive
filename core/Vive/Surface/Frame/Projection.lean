@@ -209,7 +209,7 @@ def RecordShapes.effectInput {m} [Monad m] (shapes : RecordShapes) (e : Expr)
 
 /-- At most one operand needs promotion. Literal operands have no
     storage type and keep their existing contextual interpretation. -/
-@[inline] def RecordShapes.comparands {m : Type → Type} [Monad m] (shapes : RecordShapes)
+@[inline] def RecordShapes.integerOperands {m : Type → Type} [Monad m] (shapes : RecordShapes)
     (x y : String) (left right : Option String) (cast : String → String → Core.IntDomain → m String) :
     m (String × String) := do
   let some a := left | return (x,y)
@@ -217,6 +217,28 @@ def RecordShapes.effectInput {m} [Monad m] (shapes : RecordShapes) (e : Expr)
   if let some d := shapes.widening? a b then return (← cast x b d,y)
   if let some d := shapes.widening? b a then return (x,← cast y a d)
   return (x,y)
+
+/-- A shift count has its own domain. Other integer operators
+    compute in the domain of one of their operands. -/
+def commonArithmetic (op : String) :=
+  ["+", "-", "*", "/", "%", "+%", "-%", "*%", "&", "|", "^"].contains op
+
+private def untyped : Expr → Bool
+  | .literal .. | .boolean .. | .unary _ (.literal ..) => true
+  | .call t ⟨[e]⟩ => wordConstructor t.text && untyped e
+  | _ => false
+
+def RecordShapes.binaryType (shapes : RecordShapes) (op : String) (lhs rhs : Expr)
+    (left right : String) : String := Id.run do
+  let known (e : Expr) (ty : String) :=
+    if untyped e then none else some ty
+  -- Preserve the left domain when two representations have equal bounds.
+  let (b,a) ← if commonArithmetic op then
+      shapes.integerOperands right left (known rhs right) (known lhs left) fun _ ty _ => pure ty
+    else pure (right,left)
+  if shapes.fixedInteger a then return a
+  if shapes.fixedInteger b then return b
+  return (shapes.floatPair? a b).getD "word"
 
 def residentStore (kind : String) : Bool :=
   kind == "buffer" || kind == "slots" || kind == "cell"

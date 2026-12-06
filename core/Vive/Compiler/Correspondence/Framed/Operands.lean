@@ -105,14 +105,9 @@ def decimals (ctx : Context) : Expr → Bool
     else (Surface.Frame.decimalAtom? x).isSome && decimals ctx y
   | _ => false
 
-def binaryType (op : Surface.Token) (lhs rhs : Read String) : Read String := do
-  if (Surface.comparison? op.text).isNone then
-    let left ← lhs
-    if ← fixed left then return left
-    let right ← rhs
-    if ← fixed right then return right
-    if let some ty := (← read).source.environment.shapes.floatPair? left right then return ty
-  return "word"
+def binaryType (op : Surface.Token) (a b : Expr) (lhs rhs : Read String) : Read String := do
+  if (Surface.comparison? op.text).isSome then return "word"
+  return (← read).source.environment.shapes.binaryType op.text a b (← lhs) (← rhs)
 
 def typeFor : Expr → Read String
   | .propagate _ e => typeFor e
@@ -148,7 +143,7 @@ def typeFor : Expr → Read String
     | _ => pure ()
     if let some path ← selected? e then return path.ty
     return ((Surface.Frame.PackedLayout.access? (← byteAccess base).1).map (·.valueType)).getD "word"
-  | .binary op a b => binaryType op (typeFor a) (typeFor b)
+  | .binary op a b => binaryType op a b (typeFor a) (typeFor b)
   | .call t args => do
     if staticFloat (← read) t.text then return "f64"
     let target := resolveTarget (← read) t.text

@@ -71,7 +71,15 @@ def ambient (site : Site) (ty op : String) (args : List String) (out : String) (
   effect site "call" (worker.stem :: args ++ [tmp]) .propagate
   scalarResult site tmp dst
 
+private def integerOperands (site : Site) (a b : String) : Read (String × String) := do
+  let shapes := (← read).source.environment.shapes
+  shapes.integerOperands a b (← typeOf a) (← typeOf b) fun src ty domain => do
+    let out ← temporary ty
+    integerInto site (some domain) out src
+    return out
+
 def calculate (t : Token) (a b : String) (dst : Option String) : Read String := do
+  let (b,a) ← if Surface.Frame.commonArithmetic t.text then integerOperands t.toSite b a else pure (b,a)
   if let some ty ← floatPlace? a then
     let some (op,_) := floatOp t.text | throw s!"unknown floating operator '{t.text}'"
     if (← get).scope.ambient then return ← ambient t.toSite ty (op.drop 3) [a,b] ty dst
@@ -94,11 +102,7 @@ private def compareSequence (site : Site) (place : String) (ty : Core.Ty) : Read
   return view
 
 def operands (site : Site) (cmp : Comparison) (a b : String) : Read (String × String × String) := do
-  let shapes := (← read).source.environment.shapes
-  let (a,b) ← shapes.comparands a b (← typeOf a) (← typeOf b) fun src ty domain => do
-    let out ← temporary ty
-    integerInto site (some domain) out src
-    return out
+  let (a,b) ← integerOperands site a b
   let (operator, l, r) := cmp.operands a b
   if (← get).scope.ambient then
     if let some ty ← floatPlace? a then return ("eq",← ambient site ty operator [l,r] "word" none,"1")

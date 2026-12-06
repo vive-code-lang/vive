@@ -20,7 +20,7 @@ private def builtin (site : Site) (target : String) (args : List String) (dst : 
   return out
 
 private def calculateTerms (t : Token) (lhs rhs : Term) (dst : Option String) : Read String := do
-  let (x, y) ← lhs.toInput.pair rhs.toInput dst (Surface.comparison? t.text).isSome
+  let (x, y) ← lhs.toInput.pair rhs.toInput dst (Surface.comparison? t.text).isSome (Surface.Frame.commonArithmetic t.text)
   calculate t x y dst
 
 /-- The mask names select codes, independently of any live places. Read
@@ -412,7 +412,9 @@ def term (e : Expr) : Term :=
     else
       let a := term lhs
       let b := term rhs
-      let hint := fun p => binaryType t (a.toInput.typeHint p) (b.toInput.typeHint p)
+      let hint := fun p =>
+        let producing := p || Surface.Frame.commonArithmetic t.text
+        binaryType t lhs rhs (a.toInput.typeHint producing) (b.toInput.typeHint producing)
       {binary e t a b with hint? := some hint}
   | .call t args => invokeTerm e t (args.map term).toList
   | _ => scalar e fun _ => throw s!"unsupported value at line {e.site.line}"

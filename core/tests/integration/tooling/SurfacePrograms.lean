@@ -541,6 +541,9 @@ pub fn put(edit groups:buffer<Cell>, index:word) -> out:word {
     if q.decl.name.startsWith "_exchange_" then
       let .framed body ← IO.ofExcept (catalog.retained q.decl.name) | throw (IO.userError q.decl.name)
       discard <| IO.ofExcept (Framed.script body buffers q.decl.name q.decl.origin)
+  let input ← Source.load "tests/integration/integers/kernels.vive"
+  let integers ← IO.ofExcept (Compiler.fromFiles input)
+  framedEdits (fileCatalog input integers) integers [("combine", "+", "+%"), ("combine_scores", "+", "-")]
   let input ← Source.load "tests/integration/ambient_f32/policy.vive"
   let floats ← IO.ofExcept (Compiler.fromFiles input)
   framedEdits (fileCatalog input floats) floats [("policy", "+", "/")]

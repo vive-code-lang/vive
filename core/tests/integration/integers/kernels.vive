@@ -93,6 +93,14 @@ fn raise_floor(floor:i8, score:i16) -> result:i16
   if floor > score
     result = floor
 
+fn combine(raw:u8, base:i16) -> out:i16
+  next := (raw + 1) + base
+  return next ^ raw
+
+fn combine_scores(x:Score, y:WideScore) -> result:WideScore
+  subtotal := x + y
+  return y + subtotal
+
 fn advance_byte(x:i8, advance:word) -> result:i16
   result = x
   if advance != 0

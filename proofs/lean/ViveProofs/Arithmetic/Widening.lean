@@ -48,6 +48,24 @@ theorem identity_exact (shapes : RecordShapes) (same : shapes.integerFit (some u
   by_cases fits : y.lo ≤ x.lo ∧ x.hi ≤ y.hi <;>
     simp [RecordShapes.integerFit, Id.run, names, source, target, types, left, right, fits] at same
 
+/-- Pairing compares only declared operand types. It runs at most one
+    conversion, into the other operand's domain. -/
+theorem integer_operands {m : Type → Type} [Monad m] [LawfulMonad m] (shapes : RecordShapes)
+    (cast : String → String → IntDomain → m String) :
+    let paired := shapes.integerOperands x y left right cast
+    paired = pure (x,y) ∨ ∃ a b d, left = some a ∧ right = some b ∧
+      ((shapes.widening? a b = some d ∧ paired = (do return (← cast x b d,y))) ∨
+       (shapes.widening? b a = some d ∧ paired = (do return (x,← cast y a d)))) := by
+  cases left <;> cases right <;> try exact .inl rfl
+  rename_i a b
+  simp only [RecordShapes.integerOperands]
+  cases h : shapes.widening? a b with
+  | some d => exact .inr ⟨a,b,d,rfl,rfl,.inl ⟨h,rfl⟩⟩
+  | none =>
+    cases k : shapes.widening? b a with
+    | none => exact .inl (by simp)
+    | some d => exact .inr ⟨a,b,d,rfl,rfl,.inr ⟨k,by simp⟩⟩
+
 private theorem widening_contains (shapes : RecordShapes) (allowed : shapes.widening? u v = some y)
     (source : shapes.scalar? u = some a) (target : shapes.scalar? v = some b)
     (left : a.intDomain? = some x) (right : b.intDomain? = some y)

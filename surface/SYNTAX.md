@@ -1290,6 +1290,15 @@ fn raise_floor(floor:i8, score:i16) -> result:i16
     result = floor
 ```
 
+Two typed operands can also share an integer domain for arithmetic
+and bitwise operations. In `(raw + 1) + base`, if `raw` is a `u8`
+and `base` an `i16`, the inner addition still refuses at 255.
+Its result then widens to `i16` for the outer addition. A literal,
+a shift count or a wider assignment target leaves the operand’s
+domain unchanged. For equal bounds with different representations,
+arithmetic keeps the left operand’s type. Wrapping and bitwise
+operations still require an unrestricted result.
+
 Writing `i16(floor)` gives the same guarantee. In `i16(floor +% 1)`,
 the addition wraps at eight bits before widening. If two names
 denote the same restricted range, converting between them just

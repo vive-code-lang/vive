@@ -38,13 +38,16 @@ def Input.number (x other : Input) (dst : Option String) : Read String := do
     if (← fixedDestination? dst).isSome || (← fixed (← other.typeHint)) then return lit
   x.word
 
-def Input.pair (a b : Input) (dst : Option String := none) (compared := false) : Read (String × String) := do
+def Input.pair (a b : Input) (dst : Option String := none) (compared := false)
+    (mixed := false) : Read (String × String) := do
   let input := fun (x other : Input) => do
     if compared then
       if ← (← read).source.environment.shapes.wordTest (fun _ => x.typeHint) x.term other.term then return ← x.wordInput
     x.number other dst
   let held ← holdBefore a.term (← input a b) b.term
-  let y ← input b a
+  let y ← if mixed && (b.term matches .field .. | .index ..) then
+      boolWord b.term.site (← b.readAs none (← typeOf held.saved))
+    else input b a
   consumes [held]
   return (held.saved, y)
 
