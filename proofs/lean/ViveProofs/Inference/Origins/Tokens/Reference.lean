@@ -74,6 +74,7 @@ private theorem selector (f : Children child) : Add Term (Selector logical child
   intro _ _ _ _ h _ ctx base
   cases h with
   | stop => exact ⟨ctx,base⟩
+  | mark => exact ⟨ctx.step,.propagate base⟩
   | field _ _ pick =>
     cases pick with
     | plain => exact ⟨ctx.step.step,.field base⟩
@@ -97,16 +98,8 @@ private theorem selector (f : Children child) : Add Term (Selector logical child
     obtain ⟨end_,right⟩ := f 1 hi next.step
     exact ⟨end_.step,.window base left right⟩
 
-private theorem question : Add Term Question := by
-  intro _ _ _ _ h _ ctx base
-  cases h with
-  | stop => exact ⟨ctx,base⟩
-  | add => exact ⟨ctx.step,.propagate base⟩
-
 theorem suffix (f : Children child) (v : Suffix logical child base s e t) (ctx : Input ts s) (src : Term ts base) :
     Input ts t ∧ Term ts e := by
-  obtain ⟨_,_,sel,qs⟩ := v
-  obtain ⟨next,ok⟩ := loop_ (selector f) sel ctx src
-  exact loop_ question qs next ok
+  exact loop_ (selector f) v ctx src
 
 end ViveProofs.Inference.Origins.Tokens
