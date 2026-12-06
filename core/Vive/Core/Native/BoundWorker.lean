@@ -46,9 +46,7 @@ private def plain (w : WorkerPlan) :=
 
 def Caller.rendered (e : Emitter) (edit? : Option ResidentCall) : Caller :=
   let stable := fun i => !e.fieldHomes.contains i && !e.staged.val.contains i && (e.sharedInput? i).isNone
-  let accepts := fun pc => !e.frames.tails.contains (e.proc.decl.name,pc) && !e.direct.contains pc &&
-    !e.finiteCaller.any (fun c => (c.calls.lookup pc).isSome)
-  {proc := e.proc, values := e.supplied.val, edit?, stable, accepts, views := e.callViews}
+  {proc := e.proc, values := e.supplied.val, edit?, stable, accepts := e.ordinaryCall, views := e.callViews}
 
 private abbrev Entries := List (WorkerPlan × String)
 

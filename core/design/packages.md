@@ -754,7 +754,9 @@ When many cases pass the same values to different linked workers, the
 pointer and prepare the arguments once. It uses a table when at least
 half the indices have an entry. Gaps follow the original default case.
 It keeps the original branches if a call needs a new loan, forwards
-a captured frame or can fault. Debug builds preserve the source steps.
+a captured frame, carries protocol state or can fault. A specialized call
+or a caller with local slots also retains its original path. Debug builds
+preserve the source steps.
 
 The planner can also import a small integer function such as
 `min(x, y)` outside a loop. It must leave its inputs untouched,

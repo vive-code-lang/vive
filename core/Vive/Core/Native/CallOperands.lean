@@ -5,6 +5,11 @@ import Vive.Core.Native.Operands
 
 namespace Vive.Core.Native
 
+/-- A frame adapter must retain any specialized route selected for this call. -/
+def Emitter.ordinaryCall (e : Emitter) (pc : Nat) : Bool :=
+  !e.frames.tails.contains (e.proc.decl.name,pc) && !e.direct.contains pc &&
+    !e.finiteCaller.any (fun c => (c.calls.lookup pc).isSome)
+
 /-- Only an address can replace the caller's whole slot. The other
     forms give the worker a value or a temporary descriptor. -/
 inductive Passing where

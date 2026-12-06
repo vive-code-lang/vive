@@ -83,10 +83,14 @@ private theorem absent_resident (e : Emitter) (h : e.graph.residentEdits.lookup 
 
 private theorem instructions {l : Lowering} {w : WorkerPlan}
     (member : w ∈ (l.planWorkers words kernels).workers)
-    (route : Ordinary l w.proc)
+    (route : Ordinary l w.proc) {j : Nat} (here : w.proc.decl.locals[j]? = some slot)
     (done : ({w with literalBytes := extra} : WorkerPlan).emit table sig sites = .ok text) :
     Diagnostics.Debug.Definition.Instructions {w with literalBytes := extra} table sites text := by
-  rcases ordinary (w := {w with literalBytes := extra}) route.1 done with ⟨off,raw,used,_⟩ | ins
+  have skip : ({w with literalBytes := extra} : WorkerPlan).toEmitter.linkedChoice? sig (fun _ => false) = none := by
+    cases hs : w.proc.decl.locals with
+    | nil => simp [hs] at here
+    | cons h t => simp [Emitter.linkedChoice?,hs]
+  rcases ordinary (w := {w with literalBytes := extra}) route.1 skip done with ⟨off,raw,used,_⟩ | ins
   · obtain ⟨f,_,rfl⟩ := List.mem_map.mp member
     rcases route.2 with step|absent
     · change l.debugInfo.any (·.stepping) = false at off
@@ -121,11 +125,11 @@ theorem definitions {l : Lowering} {tables : PreparedTables}
   obtain ⟨w,member,rfl,_⟩ := Renderer.Selection.covered (words := tables.words l.graph) (kernels := kernels) prep kept
   obtain ⟨p,orig,decl⟩ := Diagnostics.Debug.Optimization.source prep member
   obtain ⟨extra,sig,sites,_,text,_,_,emit,has,incl⟩ := Diagnostics.Debug.Unit.definition member route.1 made
-  obtain ⟨_,_,_,_,all⟩ := instructions member route emit
   refine ⟨p,orig,decl,w,member,rfl,Renderer.Selection.available member,text,has,?_⟩
   intro frame used j slot b localSlot literal
   have eq : w.argumentCount = p.decl.args.length := by rw [Renderer.Selection.arity member,decl]
   have here : w.proc.decl.locals[j]? = some slot := by rwa [decl]
+  obtain ⟨_,_,_,_,all⟩ := instructions member route here emit
   rw [←eq]
   have found := variant (all frame used) here literal
   exact Includes.trans found incl

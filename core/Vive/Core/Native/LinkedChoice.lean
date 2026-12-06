@@ -41,11 +41,11 @@ private def Emitter.forwardsValues (e : Emitter) (callee : CheckedProc) (args : 
   let code := e.proc.code
   let (key, value, branch, next) ← code[pc]?.bind linkTest?
   let (name, args, ok, refused) ← code[branch]?.bind linkCall?
-  guard (next > pc && !direct name)
+  guard (next > pc && !direct name && e.ordinaryCall branch)
   guard ((code[ok]?.bind terminal?) == some true && (code[refused]?.bind terminal?) == some false)
   let q ← e.graph.findProc? name
   let .linked w ← q.decl.nativeLeaf | none
-  guard (!w.banks && !w.mayFault && e.forwardsValues q args)
+  guard (!w.banks && !w.mayFault && !q.decl.capabilities.used && e.forwardsValues q args)
   return ⟨key, value, next, args, (workerLink w.toLinkedWorker e.fpEnvironment).symbol⟩
 
 /-- A dense choice among linked, argument-forwarding calls can select the
@@ -53,7 +53,7 @@ private def Emitter.forwardsValues (e : Emitter) (callee : CheckedProc) (args : 
 private def Emitter.emitChoice? (e : Emitter) (prototype : String)
     (direct : String → Bool) : Option String := do
   let first ← e.selectedLink? direct 0
-  guard (!e.banked && e.layout.imports?.isNone && !e.faulty.contains e.proc.decl.name)
+  guard (!e.banked && !e.proc.decl.capabilities.used && e.layout.imports?.isNone && !e.faulty.contains e.proc.decl.name)
   guard (e.bound.parameters.isEmpty && e.bound.forwarding?.isNone && e.bound.atCall.isEmpty)
   guard (!e.frames.privateBanks.contains e.proc.decl.name && e.supplied.val.contains first.selector)
   guard ((Std.HashSet.ofList first.args).size == first.args.length)
@@ -91,6 +91,6 @@ private def Emitter.emitChoice? (e : Emitter) (prototype : String)
 
 def Emitter.linkedChoice? (e : Emitter) (prototype : String)
     (direct : String → Bool) : Option String :=
-  if e.debugInfo.isSome then none else e.emitChoice? prototype direct
+  if e.debugInfo.isSome || !e.proc.decl.locals.isEmpty then none else e.emitChoice? prototype direct
 
 end Vive.Core.Native
