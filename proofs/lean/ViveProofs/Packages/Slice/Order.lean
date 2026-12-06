@@ -65,6 +65,10 @@ theorem part (n : String) : r.part o (r.copies o.optimize n).1 n = l.part o (l.c
   unfold Placement.part
   rw [h.workers,h.dependencies,h.importSources,h.facts,h.boundaries k,h.localImports,(h.importSet _ n).1 k]
 
+private theorem reads : @Placement.literalReads r = @Placement.literalReads l := by
+  unfold Placement.literalReads
+  rw [h.convention,h.workers,h.facts]
+
 theorem worker : buildWorker r o = buildWorker l o := by
   funext n
   unfold buildWorker Placement.gather Placement.unitRecords
@@ -72,7 +76,7 @@ theorem worker : buildWorker r o = buildWorker l o := by
   have links : r.sourceLinks = l.sourceLinks := by
     unfold Placement.sourceLinks
     rw [h.convention,h.facts]
-  rw [h.part,(h.importSet _ n).2,h.frames,h.workers,h.convention,links]
+  rw [h.part,(h.importSet _ n).2,h.frames,h.workers,h.convention,links,h.reads]
 
 theorem wrapper : buildWrapper r o = buildWrapper l o := by
   have inline : r.inlineBodies = l.inlineBodies := by
@@ -83,7 +87,7 @@ theorem wrapper : buildWrapper r o = buildWrapper l o := by
       show ∀ n, r.boundaries.contains n = l.boundaries.contains n from h.boundaries]
   funext e
   unfold buildWrapper Placement.unitRecords
-  simp only [inline,h.frames,h.workers,h.convention,h.facts,show ∀ n, r.boundaries.contains n = l.boundaries.contains n from h.boundaries]
+  simp only [inline,h.reads,h.frames,h.workers,h.convention,h.facts,show ∀ n, r.boundaries.contains n = l.boundaries.contains n from h.boundaries]
 
 theorem host : buildHost r o = buildHost l o := by
   funext e

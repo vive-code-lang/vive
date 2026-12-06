@@ -19,12 +19,13 @@ structure Retained (l r : Placement) (es : List Export) (out : LinkPlan) (names 
 
 structure Unchanged (l r : Placement) (es : List Export) (o : RecipeOptions) (out : LinkPlan)
     (names : List String) : Prop extends Retained l r es out names where
+  tables : ∀ n used, n ∈ names → (n,used) ∈ out.uses → Tables l r o used
   privatePlan : ∀ n used, n ∈ names → (n,used) ∈ out.uses → n ∈ l.entries → Optimization l r o n used
   publicPlan : ∀ e used, e.symbol ∈ names → (e.symbol,used) ∈ out.uses → e ∈ l.hosts es →
     l.hostDefinition e → Optimization l r o (HostRecipe.root l e) used
 
 theorem Retained.plain (h : Retained l r es out names) (off : o.optimize = false) : Unchanged l r es o out names :=
-  ⟨h,fun _ _ _ _ _ => .plain off,fun _ _ _ _ _ _ => .plain off⟩
+  ⟨h,fun _ _ _ _ => .plain off,fun _ _ _ _ _ => .plain off,fun _ _ _ _ _ _ => .plain off⟩
 
 private theorem same_map {f g : α → Result β} {xs : List α} (ok : xs.mapM f = .ok ys)
     (each : ∀ x ∈ xs, ∀ y ∈ ys, f x = .ok y → g x = .ok y) : xs.mapM g = .ok ys := by
@@ -64,6 +65,7 @@ theorem Unchanged.link (h : Unchanged l r es o out names) (old : Products.Assemb
     rw [c.symbol] at used selected
     have key := (List.mem_filter.mp m).1
     exact worker ready ctx (h.inputs _ _ selected used) (h.workers n selected key) (h.privatePlan n u selected used key)
+      (h.tables _ _ selected used)
   obtain ⟨workers,local_,view⟩ := Slice.equivalent_rows keys selected
   have entries : r.hosts es = left.hosts es := by unfold Placement.hosts; rw [mask]
   have emitted : (r.hosts es).mapM (buildHost r o) = .ok hosts := by
@@ -80,6 +82,7 @@ theorem Unchanged.link (h : Unchanged l r es o out names) (old : Products.Assemb
     rw [Slice.hosts l full] at m
     have key := (List.mem_filter.mp m).1
     exact host ready ctx (h.inputs _ _ selected used) (h.hosts e u selected used key) (h.publicPlan e u selected used key)
+      (h.tables _ _ selected used)
   have produced := Slice.remade subset view local_ emitted
   have rows : Equivalent (workers ++ hosts).reverse (kept ++ hosts).reverse := by
     intro x

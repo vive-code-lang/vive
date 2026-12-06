@@ -31,6 +31,7 @@ theorem part : l.part ⟨x,optimize,dirs,separate⟩ = l.part ⟨y,optimize,dirs
 theorem worker : buildWorker l ⟨x,optimize,dirs,separate⟩ = buildWorker l ⟨y,optimize,dirs,separate⟩ := by
   funext member
   simp only [buildWorker,Placement.gather,h.part]
+  rfl
 
 theorem link : l.link es ⟨x,optimize,dirs,separate⟩ = l.link es ⟨y,optimize,dirs,separate⟩ := by
   have wrapper : buildWrapper l ⟨x,optimize,dirs,separate⟩ = buildWrapper l ⟨y,optimize,dirs,separate⟩ := rfl

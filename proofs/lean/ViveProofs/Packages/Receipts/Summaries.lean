@@ -48,6 +48,7 @@ theorem worker : buildWorker l ⟨x,opt,dirs,separate⟩ = buildWorker l ⟨y,op
   unfold buildWorker Placement.gather
   dsimp only at item ⊢
   rw [item]
+  rfl
 
 theorem link : l.link es ⟨x,opt,dirs,separate⟩ = l.link es ⟨y,opt,dirs,separate⟩ := by
   have wrapper : buildWrapper l ⟨x,opt,dirs,separate⟩ = buildWrapper l ⟨y,opt,dirs,separate⟩ := rfl
