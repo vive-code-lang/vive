@@ -84,6 +84,13 @@ structure Vocabulary where
   sets : List LayoutSet
   fields : List ByteFields
 
+private def checkSelectedFields (rawRecords : List RecordSource) (records : List Record) : Result Unit := do
+  let selects := fun raw : RecordSource => raw.fields.contains "("
+  if rawRecords.any selects then
+    let products := RecordSource.indexProducts records
+    for raw in rawRecords, parent in records do
+      if selects raw then problemAt raw.location (raw.checkSelectors parent products)
+
 def vocabulary (files : List Inputs) : Result Vocabulary := do
   let aliases ← (files.flatMap (·.aliases.toList)).mapM fun ln =>
     problemAt ln.location (parseAlias ln.location ln.words)
@@ -101,11 +108,7 @@ def vocabulary (files : List Inputs) : Result Vocabulary := do
     declared := next
     parsedRecords := parsedRecords.push (← problemAt r.location (RecordSource.declaration resolve r))
   let records := parsedRecords.toList
-  let selects := fun raw : RecordSource => raw.fields.contains "("
-  if rawRecords.any selects then
-    let products := RecordSource.indexProducts records
-    for raw in rawRecords, parent in records do
-      if selects raw then problemAt raw.location (raw.checkSelectors parent products)
+  checkSelectedFields rawRecords records
   let sets ← (files.flatMap (·.layouts.toList)).mapM fun ln =>
     problemAt ln.location (LayoutSet.parse ln.words)
   distinct "layout set" (sets.map (·.name))
