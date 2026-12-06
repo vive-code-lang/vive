@@ -268,7 +268,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           let [pos] := path.coordinates | throw "expected a single resident subscript"
           let owner ← name path.receiver
           let selector := match pos with
-            | .name key => some key.text
+            | .name key => some (scope.names.place key.text)
             | .literal _ n => some (toString n)
             | _ => none
           let first ← checkpoint pos.site

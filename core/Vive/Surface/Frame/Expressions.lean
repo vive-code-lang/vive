@@ -1013,8 +1013,9 @@ private def Resident.select (previous : Array Resident) (eval : Expr → Compile
   let mut path := place.root :: place.fields
   for (index,fields) in steps do
     let store := String.intercalate "." path
+    let names := (← get).path
     let coord := match index with
-      | .name n => some n.text
+      | .name n => some (names n.text)
       | .literal _ n => some (toString n)
       | _ => none
     if let some i := rs.findIdx? (fun r => r.parent? == parent? && r.store == store) then

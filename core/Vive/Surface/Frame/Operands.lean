@@ -196,7 +196,7 @@ def parseCallOperand (operand : List String → Parse String := parseWord) : Par
   if ← Surface.accept "]" then
     let parts := root.splitOn "."
     let base := parts.tail.foldl (fun e n => Expr.field e (start.toSite.token n))
-      (.name (start.toSite.token parts.head!))
+      ((← get).placeExpr (start.toSite.token parts.head!))
     return .resident (← Parser.postfix true (.index base start.toSite offset))
   Surface.expect ","
   let count ← Surface.expression

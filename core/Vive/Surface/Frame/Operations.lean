@@ -109,15 +109,16 @@ def forwardFrame (site : Token) (args : List FrameActual) (c : Callable) : Compi
     the same resident as its fully written path. -/
 def frameResidents (site : Token) (args : List FrameActual) (c : Callable) : Compile (List FrameActual) := do
   let args ← forwardFrame site args c
-  let names := (← get).cursor.fieldNames
-  if names.isEmpty then return args
+  let cursor := (← get).cursor
+  if cursor.fieldNames.isEmpty then return args
   return args.map fun arg => Id.run do
     let .place name := arg.value | return arg
     let root :: fields := name.splitOn "." | return arg
-    let some path := names[root]? | return arg
+    let some path := cursor.fieldNames[root]? | return arg
     if path.items.isEmpty then return arg
     let expr := path.expression (site.toSite.token root)
-    return {arg with value := .resident (fields.foldl (fun e f => .field e (site.toSite.token f)) expr)}
+    let place := fields.foldl (fun e f => selectedField (cursor.values?.getD {}) e (site.toSite.token f)) expr
+    return {arg with value := .resident place}
 
 def hasResidentName (names : NamedPlaces) (args : List FrameActual) : Bool :=
   !names.isEmpty && args.any fun arg => match arg.value with

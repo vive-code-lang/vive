@@ -55,9 +55,9 @@ theorem arguments_progress (h : Reads Frame.parseArguments s xs t) : Span s t �
 
 /-- The first index and each component of the preceding path retain
     the site of the first token of the operand. -/
-def residentBase (site : Site) (root : String) (i : Expr) : Expr :=
+def residentBase (scope : Cursor) (site : Site) (root : String) (i : Expr) : Expr :=
   let parts := root.splitOn "."
-  let path := parts.tail.foldl (fun e n => Expr.field e (site.token n)) (.name (site.token parts.head!))
+  let path := parts.tail.foldl (fun e n => Expr.field e (site.token n)) (scope.placeExpr (site.token parts.head!))
   .index path site i
 
 /-- A resident continues through logical postfix selectors. A window
@@ -74,7 +74,7 @@ inductive Call (name : Relation String) (expr : ExprRule) : Relation Frame.CallO
       Call name expr s (.window n (.literal (token (advance u)) 0) len) (advance v)
   | resident (root : name s n u) (left : (token u).text = "[") (explicit : leadingDots true (advance u) = false)
       (index : expr 1 (advance u) i v) (right : (token v).text = "]")
-      (suffix : Suffix true expr (residentBase (token s).toSite n i) (advance v) arg t) :
+      (suffix : Suffix true expr (residentBase (advance v) (token s).toSite n i) (advance v) arg t) :
       Call name expr s (.resident arg) t
   | window (root : name s n u) (left : (token u).text = "[") (explicit : leadingDots true (advance u) = false)
       (offset : expr 1 (advance u) i v) (comma : (token v).text = ",")
@@ -92,7 +92,7 @@ theorem call_using (root : ReadsRoot read rule) :
     Reads (Frame.parseCallOperand read) s x t ↔ Call rule ReadExpr s x t := by
   unfold ReadsRoot at root
   unfold Frame.parseCallOperand
-  simp only [reads_bind, accept_bind, ↓prefix_bind, reads_peek, reads_expect, reads_pure, reads_take, reads_ite]
+  simp only [reads_bind, accept_bind, ↓prefix_bind, reads_get, reads_peek, reads_expect, reads_pure, reads_take, reads_ite]
   simp [root,and_assoc, exists_and_left]
   constructor
   · rintro ⟨a,u,name,(⟨plain,rfl,rfl⟩ | ⟨left,whole | ⟨form,i,v,e,tail⟩⟩)⟩
