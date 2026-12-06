@@ -123,7 +123,7 @@ theorem Equivalent.ctype (h : Equivalent l r) (t : Ty) (m : t ∈ l.types) : l.c
   have obj := h.public_types t m
   rw [←h.fields] at obj ⊢
   cases t <;> try rfl
-  all_goals simp only [Native.Layout.ctype,obj] <;> rfl
+  all_goals simp only [Native.Layout.ctype,Native.Layout.sharedType?,obj] <;> rfl
 
 theorem assembled (ok : Native.Layout.make p roots = .ok l) (s : Sufficient p.records roots keep) :
     ∃ sub, Native.Layout.make (restrict p keep) roots = .ok sub ∧ Equivalent l sub := by

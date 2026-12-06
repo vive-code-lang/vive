@@ -169,23 +169,31 @@ def Layout.isPublicObject (l : Layout) : Ty → Bool
   | .named name _ => l.products.contains name
   | t => t.isScalar
 
-def Layout.ctype (l : Layout) : Ty → String
-  | .host h => l.viewABI.ctype l.namePrefix h
-  | .owner => "vv_owner"
-  | .span => "vv_span"
-  | .slice _ => "vv_slice"
-  | .view w _ | .packedBytes w _ => if w then "vv_mutbytes" else "vv_bytes"
-  | .bytes => "vv_bytes"
-  | .mutbytes => "vv_mutbytes"
-  | t@(.cell _) => l.namePrefix ++ "cell_" ++ l.typeId t
-  | .buf _ => "vv_buffer"
-  | .compact _ => "vv_compact"
-  | .slots _ | .destinations _ => "vv_slots"
-  | .destination _ => "size_t"
-  | t@(.array ..) | t@(.named ..) =>
-    if l.isPublicObject t then objectName t else l.namePrefix ++ "type_" ++ l.typeId t
-  | t@(.ref _) => l.namePrefix ++ "ref_" ++ l.typeId t
-  | t => objectName t
+/-- A public object or runtime carrier has the same C name in every unit
+    that imports it. Private layouts get a name in the worker's namespace. -/
+@[inline] def Layout.sharedType? (l : Layout) : Ty → Option String
+  | .owner => some "vv_owner"
+  | .span => some "vv_span"
+  | .slice _ => some "vv_slice"
+  | .view w _ | .packedBytes w _ => some (if w then "vv_mutbytes" else "vv_bytes")
+  | .bytes => some "vv_bytes"
+  | .mutbytes => some "vv_mutbytes"
+  | .buf _ => some "vv_buffer"
+  | .compact _ => some "vv_compact"
+  | .slots _ | .destinations _ => some "vv_slots"
+  | .destination _ => some "size_t"
+  | .host _ | .cell _ | .ref _ => none
+  | t@(.array ..) | t@(.named ..) => if l.isPublicObject t then some (objectName t) else none
+  | t => some (objectName t)
+
+def Layout.ctype (l : Layout) (t : Ty) : String :=
+  match l.sharedType? t with
+  | some name => name
+  | none => match t with
+    | .host h => l.viewABI.ctype l.namePrefix h
+    | .cell _ => l.namePrefix ++ "cell_" ++ l.typeId t
+    | .ref _ => l.namePrefix ++ "ref_" ++ l.typeId t
+    | _ => l.namePrefix ++ "type_" ++ l.typeId t
 
 def Layout.tag (l : Layout) (t : Ty) (place : String) : String :=
   match l.nullable[t]? with

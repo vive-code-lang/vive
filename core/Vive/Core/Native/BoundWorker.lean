@@ -20,10 +20,10 @@ private def frame (e : Emitter) (worker : LinkedWorker) (saved : Positions) :
     let s := slots[i]!
     let name := s!"f{i}"
     names := names.insert name
-    if !rawValue (retained.contains i) s &&
-        (s.ty.isWindow || s.ty == .span || e.layout.isPublicObject s.ty) then
-      params := params.set! i (.single (e.layout.ctype s.ty ++ " *") name)
-      typed := typed.insert i
+    if rawValue (retained.contains i) s then continue
+    let some ty := e.layout.sharedType? s.ty | continue
+    params := params.set! i (.single (ty ++ " *") name)
+    typed := typed.insert i
   let abi := HostABI.BoundFrame.ofParams ("args_" ++ worker.symbol) params.toList (fun _ => "")
     (bind := fun p => names.contains p.field)
   return (abi,typed)

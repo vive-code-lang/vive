@@ -89,7 +89,8 @@ private def covered (l : Layout) (r : Option Role) (t : Ty) :=
   | some k => l.namePrefix ++ (root k ++ l.typeId t)
 
 private theorem form {l : Layout} (d : Declared t) : l.ctype t = covered l (region l t) t := by
-  cases d <;> simp [Layout.ctype,region,covered,root,objectName,String.append_assoc] <;> split <;> rfl
+  by_cases h : l.isPublicObject t <;> cases d <;>
+    simp [Layout.ctype,Layout.sharedType?,region,covered,h,root,objectName,String.append_assoc]
 
 def Namespace (n : String) := n = "vv_" ∨ ∃ suffix, n = "vv_local_" ++ suffix
 

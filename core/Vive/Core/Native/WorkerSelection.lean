@@ -8,11 +8,11 @@ namespace Vive.Core.Native
 open Optimizer.Workers (WorkerVariant SelectedFrame)
 
 def variantFrame (v : WorkerVariant) (e : Emitter) : Emitter :=
-  let supplied : SlotIndex (v.inputs e.toFrame) :=
-    match v with
-    | .checked => ⟨_,rfl⟩
-    | .ordinary | .range | .full | .finite => e.supplied
-  {e with valueInputs := v.inputs e.toFrame, supplied}
+  let inputs := v.inputs e.toFrame
+  let supplied : SlotIndex inputs :=
+    if checked : v == .checked then ⟨_,rfl⟩
+    else cast (congrArg SlotIndex (if_neg checked).symm) e.supplied
+  {e with valueInputs := inputs, supplied}
 
 structure WorkerPlan extends Emitter where
   bodies : List (SelectedFrame proc storedWords)

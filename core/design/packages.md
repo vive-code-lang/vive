@@ -865,7 +865,7 @@ one frame layout across its callers. An edit that changes the layout
 updates the affected callers and provider through the normal recipe cache.
 The ordinary entry can construct the frame for a single call.
 
-For views and public objects, the frame holds typed pointers. The worker
+For shared runtime types and public objects, the frame holds typed pointers. The worker
 reads each pointer when it needs the slot. A pointer to a private type is
 opaque across units. The provider gives it its local C type on entry.
 
