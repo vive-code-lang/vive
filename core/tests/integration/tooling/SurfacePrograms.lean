@@ -367,14 +367,17 @@ import missing.vive
     */
 // value from the table
     out = v"
-  let scopedCodes := "codes Choice
+  let scopedCodes := "codes: Choice, Other
+codes Choice
   Ready=7
 end
 codes Other
-  Ready=1
+  Ready=1 Waiting=2
 end
+private fn waiting() -> n:word = ::Waiting
 fn probe(Ready:word) -> out:word
   codes: Choice
+  guard waiting()? == Other::Waiting
   select.eq out Ready ::Ready Other::Ready ::Ready"
   let nestedProducer := "type Cells<T> = buffer<T>
 private fn empty<T>() -> data:Cells<T>

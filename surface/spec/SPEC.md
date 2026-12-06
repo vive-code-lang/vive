@@ -710,15 +710,25 @@ The header starts at the left margin. Give one or more names on each member line
 
 Use `Color::Blue` in an indented procedure, a grouped match arm or a family argument. The two colons select the integer value. A single dot in `row.Blue` selects a field. The stored value uses the enclosing field’s declared representation. Appending members preserves the earlier values. Reordering can change implicit values seen by callers and stored records.
 
-An indented logical procedure can start with `codes: Color` on a line
-of its own. Align the next statement with this line. The selected family
-must be visible. Within that body, `::Blue`, `::[Red, Blue]` and
-`::*` expand as if prefixed with `Color` before static rows expand.
-Keep an explicit family name adjacent to the first colon. Use qualified
-names in declarations and in arguments to `expand`, which are read
-before the procedure body.
-The default introduces no bare names, imposes no membership check and
-does not extend to other procedures. See the [state transition example](../SYNTAX.md#choose-a-code-family-for-one-procedure).
+At the left margin, `codes: Color, Status` selects code families for
+later logical procedure bodies in the same file, including inline
+expressions. A later directive replaces the list. An indented
+procedure can select its own list on the first body line. Align the
+next statement with that line. This list replaces the file selection
+for that procedure only. Each family must be visible to the procedure
+and named once. Importing the file leaves the caller’s selection unchanged.
+
+With one family, `::Blue`, `::[Red, Blue]` and `::*` use that family.
+With several, a relative name must belong to exactly one selected
+family after static row substitution. Even equal values with the
+same name are ambiguous. Give sets, wildcards and ambiguous names an
+explicit qualifier, such as `Color::[Red, Blue]`. Keep the qualifier
+adjacent to the first colon. Declarations and arguments to `expand`
+are read before the body, so use qualified names there.
+
+A selection introduces no bare names or runtime membership checks.
+See the [procedure](../SYNTAX.md#choose-a-code-family-for-one-procedure)
+and [file](../SYNTAX.md#share-code-names-across-procedures) examples.
 
 In a word match, `match tag as Color` resolves bare arm labels such
 as `Red | Blue` in that family. An unknown member is an error. Numeric

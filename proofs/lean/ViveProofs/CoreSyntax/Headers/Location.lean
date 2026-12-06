@@ -17,7 +17,7 @@ open Vive.Core.Result (bind_ok)
 open Parser.Headers (Tokens Point Initial)
 
 theorem Read.point (h : Read ctx s r ov raw) (one : '\n' ∉ r.slice.toString.toList) :
-    Point ctx.path ctx.file r.number r.slice.toString (renamed ctx raw).declaration.header := by
+    Point ctx.path ctx.file r.number r.slice.toString (renamed ctx s raw).declaration.header := by
   obtain ⟨ts,read,header⟩ := bind_ok h.1
   obtain ⟨tokens,lex,next_⟩ := bind_ok read
   cases next_

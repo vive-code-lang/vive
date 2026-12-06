@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Header
-import Vive.Surface.Frame.Logical.Calls
+import Vive.Surface.Frame.Logical.CodeScope
 import Vive.Surface.Frame.Logical.Static
 import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Frame.Family
@@ -133,53 +133,21 @@ def Header.exits (h : Header) (arithmetic : WordArithmetic := .checked)
     readOnly := (h.inputs.filter fun p => p.mode.isEmpty).map (·.name)
   }
 
-namespace CodeScope
-
-/-- Anchor the implicit family at the first colon. Keep explicit
-    families, including interpolated names, in their original scope. -/
-def relative (ts : Array Token) (i : Nat) : Bool :=
-  ts[i]!.text == ":" && ts[i+1]!.text == ":" && Template.adjacent ts i &&
-    !(Template.adjacent ts (i-1) &&
-      (Identifier.valid ts[i-1]!.text || ts[i-1]!.text == "}"))
-
-def qualify (family : String) (ts : Array Token) (i : Nat) (out : Array Token) : Array Token :=
-  if h : i+1 < ts.size then
-    let t := ts[i]
-    let out := if relative ts i then out.push (t.toSite.token family) else out
-    qualify family ts (i+1) (out.push t)
-  else out.push ts.back!
-termination_by ts.size-i
-
-/-- A leading default applies to just this procedure. Ordinary bodies
-    bypass qualification. Only the normal code resolver reads member values. -/
-def read (path : String) (ts : Array Token) (codes : Codes) : Except String (Array Token) :=
-  if h : 3 < ts.size then
-    if ts[0].text == "codes" && ts[1].text == ":" && ts[2].line == ts[0].line &&
-        Identifier.valid ts[2].text && ts[3].line != ts[2].line then
-      if (codes.group? ts[2].text).isNone then
-        failAt path ts[2].toSite "S_SYNTAX" s!"unknown code family '{ts[2].text}'"
-      else if ts[3].text != "<eof>" && ts[3].column != ts[0].column then
-        failAt path ts[3].toSite "S_SYNTAX" "align the procedure body with its code family"
-      else .ok (qualify ts[2].text ts 3 #[])
-    else .ok ts
-  else .ok ts
-
-end CodeScope
-
-def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) := do
-  let scopedBody ← CodeScope.read path tokens tables.codes
+def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (names : List Token) := do
+  let (groups,scopedBody) ← CodeScope.read path tokens tables.codes names
   let expanded ← expandStatic tables path (placeCalls scopedBody)
-  Layout.read path (markedInputs expanded) tables.codes
+  let qualified ← CodeScope.resolve path groups expanded
+  Layout.read path (markedInputs qualified) tables.codes
 
 def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope := {}) : Except String (Array Token) := do
   let s := h.expression[0]!.toSite
   let body := if h.expression[0]!.text == "if" || h.outputs.isEmpty then h.expression
     else #[s.token "return"] ++ h.expression
-  prepareBody path (body.push (s.token "<eof>")) tables
+  prepareBody path (body.push (s.token "<eof>")) tables h.codeNames
 
 def Header.body (h : Header) (path source : String) (firstLine : Nat) (tables : Family.Scope := {}) : Except String (Array Token) := do
   let tokens ← lexFrame path source firstLine
-  if h.expression.isEmpty then prepareBody path tokens tables
+  if h.expression.isEmpty then prepareBody path tokens tables h.codeNames
   else if _extra : tokens.size > 1 then
     failAt path tokens[0].toSite "S_SYNTAX" "unexpected indented text after an inline body"
   else h.expressionBody path tables

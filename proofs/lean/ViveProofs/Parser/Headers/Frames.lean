@@ -38,7 +38,7 @@ inductive Branded (file : Option String) (site : Token) (vis : List String) (nam
       (success : Clause "->" (advance u) ok v) (failure : Clause "!" v err w)
       (end_ : (token w).text = "<eof>") (sig : CoreSyntax.Header.Frame (schemaWords ins ok err) f) :
       Branded file site vis name cold s
-        ⟨sourceDeclaration file site vis name cold (schemaWords ins ok err) f,[],[],[],#[]⟩ (advance w)
+        ⟨sourceDeclaration file site vis name cold (schemaWords ins ok err) f,[],[],[],#[],[]⟩ (advance w)
 
 theorem branded_iff : Reads (stateHeader file site vis name cold) s h t ↔ Branded file site vis name cold s h t := by
   simp only [stateHeader,reads_bind,states_iff,reads_expect,clause_iff,reads_pure,lift_iff,signature_iff,

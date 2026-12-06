@@ -40,6 +40,7 @@ structure Scope where
   tables : Frame.Tables := {}
   calls : Frame.Callables := {}
   signatures : Frame.Logical.Signatures := {}
+  codeNames : List Token := []
   defaults : Frame.PlaceTypes := {}
   qualifier : String := ""
 
@@ -225,7 +226,7 @@ def Context.logical (ctx : Context) (s : Scope) (r : Row) : Except String (Scope
     let tokens ← Surface.lexFrame ctx.path r.slice.toString r.number
     return ({s with calls := s.calls.hide (s.qualifier ++ tokens[2]!.text) (ctx.line r)},.skip)
   let (privateTypes,h) ← ctx.resolve s r
-  let h := {h with declaration := ctx.types.declaration h.declaration}
+  let h := {h with declaration := ctx.types.declaration h.declaration, codeNames := s.codeNames}
   let (name,callable) ← Frame.Callable.ofProcedure h.declaration.header h.declaration.procedure.get!
   let calls := s.calls.declare name callable ctx.exportedOnly
   let calls := if RowHead.begins r.slice ["extern"] then calls.hide name (ctx.line r) else calls
@@ -260,6 +261,9 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
   if isPlaceDeclaration slice then
     let (defaults,_) ← Pass.finish (Frame.Logical.placeDefaults s.defaults) {path := ctx.path,tokens := ← ctx.tokens r}
     return {s with defaults}
+  if Bodies.isCodeSelection slice then
+    let names ← Frame.Logical.CodeScope.fileNames ctx.path (← ctx.tokens r)
+    return {s with codeNames := names}
   if starts ["signature"] then
     let (n,sig) ← Frame.Logical.signatureTokens ctx.path (← ctx.tokens r) s.defaults s.signatures
     if s.signatures.contains n then

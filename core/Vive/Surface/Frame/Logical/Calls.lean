@@ -85,7 +85,7 @@ def symbol (ts : Array Token) (i : Nat) := Identifier.valid ts[i]!.text || Templ
 
 def atom (ts : Array Token) (i : Nat) :=
   let word := ts[i]!.text
-  symbol ts i || word.front.isDigit || word == ".." || word.startsWith "\""
+  symbol ts i || word.front.isDigit || word == ".." || word == "::" || word.startsWith "\""
 
 def suffix (word : String) := ["?","else","->","either","or"].contains word
 

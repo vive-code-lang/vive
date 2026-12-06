@@ -18,6 +18,10 @@ namespace Bodies
 def isPlaceDeclaration (s : Substring) :=
   RowHead.begins s ["places"] || (s.dropPrefix? "places:".toSubstring).isSome
 
+def isCodeSelection (s : Substring) := (s.dropPrefix? "codes:".toSubstring).isSome
+
+def isSignatureOrCodes (s : Substring) := isCodeSelection s || RowHead.begins s ["signature"]
+
 def isNamespace (s : Substring) :=
   s.trimRight == "namespace".toSubstring || RowHead.begins s ["namespace"]
 
@@ -76,7 +80,7 @@ def directive (prepared : Interfaces) (row : Rows.Row) (current : Option Declara
     if RowHead.begins slice ["import","proc"] then return some .metadata
     if isNamespace slice then return some .namespace_
     if isPlaceDeclaration slice then return some .places
-    if RowHead.begins slice ["signature"] then return some .metadata
+    if isSignatureOrCodes slice then return some .metadata
   if let some (last,after,ds) := prepared[row.number]? then return some (.interface ⟨after.byteIdx,last⟩ ds)
   if current.isNone && logicalHead slice then return some .logical
   return none

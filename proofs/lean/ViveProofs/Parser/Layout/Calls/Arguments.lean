@@ -18,7 +18,7 @@ def segment (ts : Array Token) (comma : Bool) (i j : Nat) :=
   (if comma then [ts[i]!.toSite.token ","] else []) ++ slice ts i j
 
 def Atom (ts : Array Token) (i : Nat) :=
-  Symbol ts i ∨ ts[i]!.text.front.isDigit ∨ ts[i]!.text = ".." ∨ ts[i]!.text.startsWith "\""
+  Symbol ts i ∨ ts[i]!.text.front.isDigit ∨ ts[i]!.text = ".." ∨ ts[i]!.text = "::" ∨ ts[i]!.text.startsWith "\""
 
 theorem atom_iff : atom ts i ↔ Atom ts i := by simp [atom,Atom,symbol_iff,or_assoc]
 

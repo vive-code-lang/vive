@@ -45,8 +45,8 @@ theorem resolve_iff (ctx : Context) (s : Scope) (r : Row) : ctx.resolve s r = .o
     all_goals try exact fun a => other a
     exact ⟨fun ⟨i,a⟩ => ⟨a,.inr i⟩,fun ⟨a,i⟩ => ⟨i.resolve_left (other a),a⟩⟩
 
-def renamed (ctx : Context) (h : LogicalHeader) : LogicalHeader :=
-  {h with declaration := ctx.types.declaration h.declaration}
+def renamed (ctx : Context) (s : Scope) (h : LogicalHeader) : LogicalHeader :=
+  {h with declaration := ctx.types.declaration h.declaration, codeNames := s.codeNames}
 
 def declare (ctx : Context) (r : Row) (scope : Scope) (name : String) (c : Callable) : Callables :=
   let calls := scope.calls.declare name c ctx.exportedOnly
@@ -58,7 +58,7 @@ def Logical (ctx : Context) (r : Row) (s t : Scope) (entry : Entry) : Prop :=
       t = {s with calls := s.calls.hide (s.qualifier ++ tokens[2]!.text) (ctx.line r)} ∧ entry = .skip
   else
     ∃ ov raw name c, Read ctx s r ov raw ∧
-      let h := renamed ctx raw
+      let h := renamed ctx s raw
       Callable.ofProcedure h.declaration.header h.declaration.procedure.get! = .ok (name,c) ∧
       t = {s with privateTypes := ov, calls := declare ctx r s name c} ∧
       entry = if ctx.exportedOnly then .skip else .logical h
@@ -81,7 +81,7 @@ theorem Logical.no_group (h : Logical ctx r s t (.group stop ds)) : False := by
     cases e : ctx.exportedOnly <;> simp [e] at eq
 
 theorem Logical.origin (h : Logical ctx r s t (.logical head)) :
-    ctx.exportedOnly = false ∧ ∃ ov raw, Read ctx s r ov raw ∧ renamed ctx raw = head := by
+    ctx.exportedOnly = false ∧ ∃ ov raw, Read ctx s r ov raw ∧ renamed ctx s raw = head := by
   unfold Logical at h
   split at h
   · obtain ⟨_,_,_,eq⟩ := h; cases eq

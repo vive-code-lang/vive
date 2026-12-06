@@ -37,7 +37,7 @@ theorem Bound.logical_origin (b : Bound text file exports types locate p) (hit :
     let ctx := start text file exports types locate
     exports = false ∧ ¬Comments.Masked text n ∧ ∃ r s overlay raw,
       (Vive.Source.Rows.all text)[n-1]? = some r ∧ r.number = n ∧ Vive.Source.Bodies.logicalHead r.slice ∧
-        Read ctx s r overlay raw ∧ renamed ctx raw = h := by
+        Read ctx s r overlay raw ∧ renamed ctx s raw = h := by
   obtain ⟨r,s,t,index,rfl,plan⟩ := b.recorded.logical _ _ hit
   obtain ⟨visible,head,h⟩ := plan.logical
   obtain ⟨private_,ov,raw,read,eq⟩ := h.origin

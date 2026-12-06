@@ -412,6 +412,34 @@ With the `Event` declaration above, 1 becomes 2, and 2 or 7 becomes
 `::*` for the whole family. A bare `Start` can still name your local.
 Use `Other::Start` to select a different family.
 
+### Share code names across procedures
+
+Put `codes:` at the left margin to choose the families for later procedures in the same file.
+Here both families have a member named `Unknown`.
+
+```vive
+codes Event
+  Unknown Start Stop
+end
+codes Outcome
+  Unknown Accepted Rejected
+end
+codes: Event, Outcome
+
+fn handle(event:word) -> reply:word
+  if event == ::Start return ::Accepted
+  if event == ::Stop return ::Rejected
+  return Outcome::Unknown
+
+fn known(event:word) -> ok:word = event in Event::[Start, Stop]
+```
+
+A short name must belong to exactly one selected family. Write
+`Outcome::Unknown` even if both unknown values happen to be zero.
+Name the family on a set or wildcard when several are in scope.
+A procedure can replace the file selection with its own `codes:` line.
+The selection stays in this file when other modules import it.
+
 ### Visit and copy record fields
 
 Inside a procedure, `static for field in Cursor` expands its body once

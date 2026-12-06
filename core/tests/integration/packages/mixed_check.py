@@ -503,7 +503,8 @@ codes(Labels) {
 }
 ''')
     # Both declaration syntaxes must also work from an archived header.
-    reporting = """static for (member,wire,_,_) in Channel
+    reporting = """codes: Groups, Limit
+static for (member,wire,_,_) in Channel
   private fn reported_{member}() -> n:word = wire
 private fn reported_at_end(row: ref<array<word,Kind::Small>>) -> value:word = row[32]?
 private fn reported_count(rows:ref<array<Counts,Index.len>>) -> n:word = rows[2].cells[7]?
@@ -516,8 +517,8 @@ private fn keys<T>(row:ref<Sizes<T>>) -> result:word
 fn reported() -> value:word
   sizes = Sizes<word>(0,0)
   guard keys<word>(&sizes)? == 3433
-  low = Limit_a[Limit::Low]
-  high = Limit_b[Limit::Low]
+  low = Limit_a[::Low]
+  high = Limit_b[::Low]
   guard Limit_id[0] == 7 && low.bits == 0x80000000 && high.bits == 0x3fe0000000000000
   guard Kind.len == 8 && Index.len == 3
   guard next_token(18446744073709551615)? == 0
@@ -530,7 +531,7 @@ fn reported() -> value:word
   static for (_,left) in Groups
     static for (_,right) in Groups
       if left < right
-        guard left == Groups::Dark
+        guard left == ::Dark
   sum = 0
   static for (member,text,ordinal) in Labels
     guard Labels::{member} == ordinal
@@ -658,6 +659,8 @@ int main(void) {
 
     source = app/'lib.vive'
     valid = source.read_text()
+    source.write_text(valid + 'codes: Channel, Labels\nfn ambiguous() -> tag:word\n  static for member in [First]\n    tag = ::member\n')
+    command('check', app, cache, error="ambiguous code '::First'")
     for invalid, error in (('::[Missing]', "unknown code 'Kind::Missing'"),
                            ('Missing::[]', "unknown code family 'Missing'")):
         source.write_text(valid.replace('Kind::[]', invalid))

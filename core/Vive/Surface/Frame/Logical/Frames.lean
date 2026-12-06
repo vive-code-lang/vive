@@ -11,6 +11,7 @@ structure Header where
   failure : List String
   inputs : List Parameter
   expression : Array Token
+  codeNames : List Token := []
   deriving Inhabited
 
 def access : Parse (List String) := do
@@ -35,7 +36,8 @@ def stateHeader (file : Option String) (site : Token) (vis : List String) (n : S
   Surface.expect "<eof>"
   let words := ["in"] ++ entry ++ ["ok"] ++ ok ++ ["err"] ++ err
   let frame ← liftM <| Source.Signature.parse words
-  return ⟨sourceDeclaration file site vis n cold words frame,[],[],[],#[]⟩
+  return {declaration := sourceDeclaration file site vis n cold words frame,
+          inputs := [], outputs := [], failure := [], expression := #[]}
 
 def expressionTail : Parse (Array Token) := do
   if ← Surface.accept "=" then

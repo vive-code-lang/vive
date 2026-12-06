@@ -61,7 +61,7 @@ theorem step_iff (ctx : Context) (loc : File.Authored text row)
 theorem Body.tokens (b : Body ctx s row source group) (indented_ : (headerAt ctx row).expression.isEmpty) :
     ∃ raw ts : Array Vive.Surface.Token,
       Grammar.Lexer.Scan true ctx.path (.atPosition (row.number+1) 1) source.toList (.ok raw.toList) ∧
-      Layout.Prepared ctx.path { codes := ctx.codes, fields? := s.blocks.shapes.product? } raw ts ∧ ∃ exits, (headerAt ctx row).exits s.arithmetic s.qualifier = .ok exits ∧
+      Layout.Prepared ctx.path { codes := ctx.codes, fields? := s.blocks.shapes.product? } (headerAt ctx row).codeNames raw ts ∧ ∃ exits, (headerAt ctx row).exits s.arithmetic s.qualifier = .ok exits ∧
         Frame.lower ctx.path ctx.file (headerAt ctx row).declaration ts (some exits) s.blocks.shapes ctx.calls
           (Layout.groups (headerAt ctx row) s.blocks.framePlaces) s.defaults ctx.tables ctx.codes = .ok group := by
   obtain ⟨exits,ts,decl,⟨raw,input,pre⟩,lower⟩ := b
