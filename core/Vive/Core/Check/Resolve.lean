@@ -194,7 +194,8 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
     pure j
   let writableBytes := fun n => do
     let j ← i n
-    unless (d.slot j).ty.byteCarrier == .mutbytes do throw s!"'{n}' is not a mutable byte view"
+    let slot := d.slot j
+    Check.expectTy slot (.bytesOf true slot.ty.packedFormat?)
     pure j
   let buffer := bufferSlot d
   let cellBorrow := fun dst source (index : Arg) => do
