@@ -242,10 +242,10 @@ def Plan.spans (plan : Plan p) : List Span :=
 /-- Independent integer lanes can write a strided field only when successive
     destinations are disjoint. Source/destination overlap is checked separately. -/
 def Plan.stridedMapCandidate (plan : Plan p) : Bool :=
-  plan.body.stores.any fun out =>
-    out.window.independentWrites && plan.reductions.isEmpty &&
-    (!out.window.first.unitByte || plan.body.reads.any fun src => !src.unitByte) &&
-    !plan.hasFloat && plan.fittedMap
+  plan.fittedMap && plan.reductions.isEmpty && !plan.hasFloat &&
+    plan.body.stores.all (·.window.independentWrites) &&
+    (plan.body.stores.any (fun out => !out.window.first.unitByte) ||
+     plan.body.reads.any (fun src => !src.unitByte))
 
 /-- Earlier stores end before later reads. Later stores may destroy earlier
     inputs, so the complete group's reads must precede its commit. -/

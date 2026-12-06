@@ -63,6 +63,32 @@ private def addresses (plan : Plan p) : Array Bool := Id.run do
     if let .gather _ _ (.term j) := term then marks := marks.set! j true
   return marks
 
+/-- Every store and input stream must be independent across laps to
+    advertise vector safety. A full-word table map has no narrow
+    stores to pack and no sample to reuse inside a group. Expose one
+    lane at a time to the vectorizer while retaining the same prefix. -/
+private def iteration (plan : Plan p) (count : String) (schedule : Grouping)
+    (move : Option FieldMove) (wholeRows : Bool) : Array String := Id.run do
+  let independent := schedule.direct && plan.stridedMapCandidate && !(move matches some (.descending _))
+  let vectorize := "#pragma clang loop vectorize(assume_safety)"
+  let mut lines := #[]
+  if independent && plan.tables.isEmpty then
+    lines := #["#ifdef __clang__", vectorize]
+    if wholeRows || (move matches some .paired) then
+      lines := lines ++ #["#elif defined(__GNUC__)", "#pragma GCC ivdep"]
+    lines := lines.push "#endif"
+  let some period := schedule.period |
+    return lines.push (s!"      for (uint64_t lane = 0; lane < {count}; ++lane)" ++ " {")
+  let mut step := toString period
+  if independent && !plan.tables.isEmpty && plan.body.reads.all (·.divisor == 1) &&
+      plan.body.stores.all (fun out => out.fields.all (fun f => f.1.layout.bytes == 8)) then
+    step := "lane_step"
+    lines := #["#ifdef __clang__", "    const uint64_t lane_step = 1;", vectorize,
+      "#else", s!"    const uint64_t lane_step = {period};", "#endif"]
+  return lines ++ #[s!"    for (uint64_t group = 0; group < {count}; group += {step})",
+    s!"      for (uint64_t phase = 0; phase < {step}; ++phase)" ++ " {",
+    "        const uint64_t lane = group + phase;"]
+
 /-- Run a fitted or staged group and publish the last lap's register values.
     The caller advances the cursors once the group has committed. -/
 def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
@@ -75,7 +101,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   if plan.body.floatMode == .predicated then return none
   let arg := e.arg
   let mut lines := #[]
-  let ⟨groupWidth,fitted,validating,effects,period?⟩ := schedule
+  let ⟨groupWidth,fitted,validating,effects,_⟩ := schedule
   let casts := effects.mayRefuse
   let extent := fun view => s!"(uint64_t){place view}.len"
   let narrow := SignedLanes.ranges? plan
@@ -112,17 +138,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     if let some (bits,_) := mask then
       lines := lines.push s!"      uint8_t flags[{bits}];"
     else lines := lines.push s!"      uint{partialBits plan r fitted}_t part{r.slot} = 0;"
-  if fitted && plan.tables.isEmpty && plan.stridedMapCandidate && !(move matches some (.descending _)) then
-    lines := lines ++ #["#ifdef __clang__", "#pragma clang loop vectorize(assume_safety)"]
-    if wholeRows || (move matches some .paired) then
-      lines := lines ++ #["#elif defined(__GNUC__)", "#pragma GCC ivdep"]
-    lines := lines.push "#endif"
-  match period? with
-  | some period =>
-    lines := lines ++ #[s!"    for (uint64_t group = 0; group < {count}; group += {period})",
-      s!"      for (uint64_t phase = 0; phase < {period}; ++phase)" ++ " {",
-      "        const uint64_t lane = group + phase;"]
-  | none => lines := lines.push (s!"      for (uint64_t lane = 0; lane < {count}; ++lane)" ++ " {")
+  lines := lines ++ iteration plan count schedule move wholeRows
   let cap := plan.operandCap e.storedWords
   let (used, choices) := SignedLanes.choices exprs plan cap (plan.usedTerms validating)
   let bounds := plan.wordBounds.get

@@ -125,11 +125,14 @@ physical addresses it assumes are representable.
 An address with a reverse stride may wrap on purpose. Reaching a valid
 cell that way cannot justify dropping a checked multiplication.
 
-For an integer map with independent table reads, grouped execution
-processes a whole number of small groups. It uses the original table
-base and keeps computed byte offsets word-sized. The native compiler
-chooses how to load and store each group. Remaining elements run
-through the original checked loop.
+For an integer map with independent table reads, the prefix covers
+a whole number of groups. It uses the original table base and
+word-sized offsets. With a full word per output and no repeated
+samples, Clang sees one stream of independent iterations. This lets
+it gather and store several words at a time. Narrow stores can share
+a group, as can inputs that repeat across several iterations. The
+native compiler chooses the instructions and vector width. A tail
+runs through the original checked loop.
 
 Read `facts.effects.during` for everything observed during an iteration, including a callback followed by a fault. Read `facts.effects.continuing` to decide what the next iteration can reuse. If a helper shrinks a buffer only on refusal and refusal exits the loop, the successful continuation still has its original length. If refusal rejoins the loop, the next access needs a new bound. The first ordering `barrier` identifies the operation that constrains motion. [Region effects](../Vive/Core/Optimize/Loops/Effects.lean) · [Call effects](../Vive/Core/Optimize/EffectSummary.lean) · [Host projections](../Vive/HostView/ABI.lean)
 
