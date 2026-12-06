@@ -16,11 +16,13 @@ class _Reader(C.Structure):
 
 
 class _Owner:
+    __slots__ = ("_lib", "_layout", "_storage", "_address", "_reader", "_drop_type")
+
     def __init__(self, library, layout):
-        size, align, offset = layout
+        storage, align, offset, self._drop_type = layout
         self._lib = library
         self._layout = layout
-        self._storage = C.create_string_buffer(size + align - 1)
+        self._storage = storage()
         addr = C.addressof(self._storage)
         addr += -addr % align
         self._address = C.c_void_p(addr)
@@ -30,14 +32,15 @@ class _Owner:
         if self._address:
             drop = C.c_void_p.from_address(self._reader.domain)
             if drop:
-                prototype = C.PYFUNCTYPE if isinstance(self._lib, C.PyDLL) else C.CFUNCTYPE
-                release = prototype(None, C.c_void_p)(drop.value)
+                release = self._drop_type(drop.value)
                 drop.value = None
                 release(self._address)
             self._address.value = None
 
 
 class _OwnerArgument:
+    __slots__ = ("layout", "shared")
+
     def __init__(self, layout, shared):
         self.layout, self.shared = layout, shared
 
@@ -64,9 +67,11 @@ class Bindings:
         self._owners = {}
         if names := document.get("owners"):
             layouts = ((C.c_size_t * 3) * len(names)).in_dll(library, "vv_owners_" + symbol)
-            for name, row in zip(names, layouts):
+            prototype = C.PYFUNCTYPE if isinstance(library, C.PyDLL) else C.CFUNCTYPE
+            drop_type = prototype(None, C.c_void_p)
+            for name, (size, align, offset) in zip(names, layouts):
                 label = name.removeprefix("vv_owned_")
-                layout = tuple(row)
+                layout = (C.c_char * (size + align - 1), align, offset, drop_type)
                 self._owners[label] = layout
                 self._types[name + " *"] = _OwnerArgument(layout, False)
                 self._types["vv_read_" + label] = _OwnerArgument(layout, True)
