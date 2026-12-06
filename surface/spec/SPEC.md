@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.454 / contract 467.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `3c73725063e4061c49f746fbdc134558ce2ad86c`.
+> **Paired edition 0.1-draft.454 / contract 467.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `639f5bf74c50880fcd14c62f3654dae2356f59fc`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -3185,6 +3185,15 @@ array can lend a range in the same way. Bounds count elements.
 The temporary loan cannot escape, and writes completed
 before an ordinary refusal remain visible.
 [Edit a range of records](../../core/tests/integration/objects/storage.vive)
+
+A logical call can use the same `view<T>` or `mutview<T>` binding
+for multiple shared `view<T>` parameters. After evaluating the
+arguments, the caller opens a full shared window for each additional
+reader. The window can anchor a result that borrows the parent.
+Opening the window precedes the transfer of any owners to the callee.
+This rule grants no exclusive access. An explicit `invoke` still
+requires distinct typed view slots.
+[Example with a returned row](../../core/tests/integration/object_views/access.vive)
 
 A reader that takes `view<T>` can also accept a whole `slice<T>` when
 the scalar `T` admits every bit pattern. The call infers `T` from the

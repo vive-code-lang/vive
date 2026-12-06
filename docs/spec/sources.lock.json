@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "3c73725063e4061c49f746fbdc134558ce2ad86c",
+  "reviewed_commit": "639f5bf74c50880fcd14c62f3654dae2356f59fc",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18820,5 +18820,5 @@
       "path": "core/Vive/Core/Optimize/PackedPredicate/Stride.lean"
     }
   ],
-  "review_reason": "Review the portable scan over adjacent encoded integers, its scalar continuation and its reconstruction proofs."
+  "review_reason": "Review the new shared-window lowering, the bounded scan analysis and the typed reader proofs."
 }

@@ -45,6 +45,11 @@ encoded integers can test a group at a time. If a group could contain
 the stopping value, execution resumes in the original loop at its
 first element. A short input takes the original refusal exit.
 
+An [expression call](../../core/tests/integration/object_views/README.md)
+can lend the same typed view to several readers. Each extra reader
+gets a full shared window after the operands have run. It can return
+a loan on the same parent.
+
 Existing callers need no changes.
 
 ## Draft 453 / contract 466 — reuse named operands and specialize shared workers
@@ -8257,3 +8262,5 @@ Interface review at `bf9f930933689a92e2f13a93d827815429ccbf0e`: Review the share
 Interface review at `f61ec27e639d0480aa0c77e0c20bb96a7750e25a`: Review typed construction, pure host worker imports, indexed occupancy, named lookup certification, and the signed magnitude routine.
 
 Interface review at `3c73725063e4061c49f746fbdc134558ce2ad86c`: Review the portable scan over adjacent encoded integers, its scalar continuation and its reconstruction proofs.
+
+Interface review at `639f5bf74c50880fcd14c62f3654dae2356f59fc`: Review the new shared-window lowering, the bounded scan analysis and the typed reader proofs.
