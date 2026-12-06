@@ -20,31 +20,64 @@ private def visit (slots : Array Slot) (old incoming : Live) (i : Nat) (z : Join
   let t ← choose slots i old[i]! incoming[i]!
   return .yield (update old i z t)
 
-private theorem scan_eq (z : Joined) :
-    joinLive.scan slots old incoming i z.1 z.2 count =
+private theorem scalar_permissions (slot : Slot) (h : slot.ty.isScalar) :
+    slot.ty.isLoan = false ∧ slot.canForget := by
+  cases t : slot.ty <;> simp only [t, Ty.isScalar,Bool.false_eq_true] at h
+  all_goals simp only [Slot.canForget,Ty.isLoan,t,Bool.or_eq_true,true_and]; exact .inr rfl
+
+private theorem different_of_unabsorbed (h : ¬absorbsArrival slots i a b) : a != b := by
+  apply bne_iff_ne.mpr
+  intro eq
+  apply h
+  unfold absorbsArrival withPtrEq
+  exact Bool.or_eq_true_iff.mpr (.inr (decide_eq_true eq))
+
+private theorem choose_absorbed (h : absorbsArrival slots i a b) : choose slots i a b = .ok a := by
+  unfold absorbsArrival withPtrEq inline at h
+  rcases Bool.or_eq_true_iff.mp h with scalar | eq
+  · obtain ⟨maybe,allowed⟩ := Bool.and_eq_true_iff.mp scalar
+    cases a <;> try contradiction
+    obtain ⟨loan,forget⟩ := scalar_permissions slots[i]! allowed
+    simp [choose,joinDifferent, inline, loan, forget, pure, Except.pure, bind, Except.bind]
+  · have eq := of_decide_eq_true eq
+    simp [choose, eq]
+
+private theorem scan_eq (z : Joined) (fits : i + count ≤ slots.size) :
+    joinLive.scan slots (fun k => old[k.val]!) (fun k => incoming[k.val]!) i z.1 z.2 count fits =
       (do let ⟨changed, result⟩ ← forIn (List.range' i count) z (visit slots old incoming)
           return if changed then some result else none) := by
   induction count generalizing i z with
   | zero => cases z; rfl
   | succ n ih =>
-    rw [joinLive.scan, List.range', List.forIn_cons, visit, choose]
-    by_cases h : old[i]! != incoming[i]!
-    · simp only [h, if_true]
+    have rest : i + 1 + n ≤ slots.size := by omega
+    rw [joinLive.scan, List.range', List.forIn_cons, visit]
+    by_cases h : absorbsArrival slots i old[i]! incoming[i]!
+    · rw [choose_absorbed h]
+      simp [h, update, pure, Except.pure, bind, Except.bind]
+      exact ih z rest
+    · have diff := different_of_unabsorbed h
+      simp only [choose, Bool.eq_false_iff.mpr h, Bool.not_false, diff, if_true]
       cases joinDifferent slots i old[i]! incoming[i]! with
       | error => rfl
       | ok t =>
         simp only [pure, Except.pure, bind, Except.bind, update]
         split
-        · exact ih (i := i+1) ⟨true, z.2.set! i t⟩
-        · exact ih (i := i+1) z
-    · simp [h, update, pure, Except.pure, bind, Except.bind]
-      exact ih (i := i+1) z
+        · exact ih ⟨true, z.2.set! i t⟩ rest
+        · exact ih z rest
 
 private theorem walk_eq :
     joinLive slots old incoming =
       (do let ⟨changed, result⟩ ← forIn (List.range' 0 slots.size) (⟨false, old⟩ : Joined) (visit slots old incoming)
           return if changed then some result else none) := by
-  exact scan_eq ⟨false, old⟩
+  have same (s : Live) (width : slots.size ≤ s.size) :
+      (fun i : Fin slots.size => s[i.val]'(by omega)) = (fun i => s[i.val]!) :=
+    funext fun i => (getElem!_pos s i.val (by omega)).symm
+  unfold joinLive
+  split
+  · rename_i h
+    rw [same old h.1, same incoming h.2]
+    exact scan_eq ⟨false, old⟩ _
+  · exact scan_eq ⟨false, old⟩ _
 
 private structure Progress (slots : Array Slot) (old incoming : Live) (i : Nat) (z : Joined) : Prop where
   length : z.2.size = old.size
