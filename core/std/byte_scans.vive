@@ -34,9 +34,7 @@ fn byte_common_prefix a b:bytes -> count:word
   static for width in [512, 32]
     while n -% i >= width
       left, right := a[i,width], b[i,width]
-      let same:word
-      bytes.equal same left right
-      if !same
+      if left != right
         break
       i +%= width
   while i < n

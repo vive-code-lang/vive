@@ -66,9 +66,7 @@ namespace byte
 
 # Succeed exactly when the two borrowed ranges have the same bytes.
 fn require_equal(left right:bytes)
-  let same:word
-  bytes.equal same left right
-  guard same
+  guard left == right
 
 private fn fill_view data value
   n = data.len

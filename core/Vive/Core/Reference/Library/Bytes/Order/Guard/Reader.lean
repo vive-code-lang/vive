@@ -9,7 +9,7 @@ namespace Vive.Core.Reference.Library.Bytes.Order.Guard
 
 def code : List Instr := [
   .step (.equalViews 2 0 1) 1 1,
-  .step (.cmp .lt (.lit 0) (.reg 2)) 2 3,
+  .step (.cmp .eq (.reg 2) (.lit 1)) 2 3,
   .ret true,.ret false]
 def args (p : Pair) := #[view p.left,view p.right]
 def work (p : Pair) (b : Option Value) := #[view p.left,view p.right,b]
@@ -25,7 +25,7 @@ private theorem checked (p : Pair) : runOp pol (work p none) p.memory (.equalVie
   rw [runOp,result p rfl rfl]; rfl
 private theorem ended (c : Body q code 1) (pair : Pair) (ok : Bool) :
     Returns p pol 2 ⟨q,1,work pair (bit ok)⟩ mem ok (args pair) mem := by
-  have h : runOp pol (work pair (bit ok)) mem (.cmp .lt (.lit 0) (.reg 2)) =
+  have h : runOp pol (work pair (bit ok)) mem (.cmp .eq (.reg 2) (.lit 1)) =
       .ok ⟨ok,work pair (bit ok),mem⟩ := by cases ok <;> rfl
   have ret_ : Returns p pol 1 ⟨q,if ok then 2 else 3,work pair (bit ok)⟩ mem ok (args pair) mem := by
     cases ok
