@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "aae103aa29cc625a9a251c215b6f451feda5b55a",
+  "reviewed_commit": "9abfa786c2a24445c9e919bbc2087f2c0f22203c",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18877,5 +18877,5 @@
       "path": "core/tests/integration/native_assembly/lookup.c"
     }
   ],
-  "review_reason": "Review fresh lexical openings in VC-012 and ordinary access certificates in VC-005."
+  "review_reason": "Scope the VC-005 arithmetic proof to nonwrapping spans and keep a checked tail when grouping table reads."
 }
