@@ -12,11 +12,20 @@ open Vive.Core.Result (bind_ok)
 
 open Vive.Surface (Token)
 
+/-- The suffix selects a single bit only on a code name. A call to a
+    method named mask does not project the ordinal. -/
+def masked (name : String) (tail : List Token) : Bool :=
+  tail[0]?.any (·.text == ".") && tail[1]?.any (·.text == "mask") &&
+    !tail[2]?.any (·.text == "(") && Vive.Identifier.valid name
+
 private theorem written {d : Vive.Source.Declaration} {family sep colon item : Token}
     (head : d.header.words = "codes" :: family.text :: opts) (ok : Codes.add prior d = .ok cs)
     (syntax₁ : sep.text = ":") (syntax₂ : colon.text = ":") :
-    reference none family (sep::colon::item::tail) = some (family.text,item.text,3) := by
-  simp [reference,label,unjoined (added head ok).1.1,syntax₁,syntax₂]
+    reference none family (sep::colon::item::tail) =
+      some ⟨family.text,item.text,if masked item.text tail then 5 else 3,masked item.text tail⟩ := by
+  simp only [reference,label,unjoinedLabel (added head ok).1.1,syntax₁,syntax₂]
+  simp [masked]
+  split <;> simp_all
 
 private theorem member_name (h : Has raw key i) : key ≠ "*" ∧ key ≠ "[" := by
   obtain ⟨_,⟨_,_,read⟩,entry⟩ := h
@@ -26,21 +35,26 @@ private theorem member_name (h : Has raw key i) : key ≠ "*" ∧ key ≠ "[" :=
   · exact (by unfold Grammar.Lexical.Initial; decide : ¬ Grammar.Lexical.Initial '[') plain.1
 
 theorem fragment_tag {d : Vive.Source.Declaration} (head : d.header.words = "codes" :: f :: opts)
-    (ok : Codes.add prior d = .ok cs) (hit : Has (names d.body) key i) :
-    fragment cs path pre t f key = .ok [token t i] := by
+    (ok : Codes.add prior d = .ok cs) (hit : Has (names d.body) key i)
+    (fits : mask = true → i < 64) :
+    fragment cs path pre t f key mask = .ok [token t (if mask then 1 <<< i else i)] := by
   obtain ⟨g,scope,_⟩ := family head ok
   have value : g.byName[key]? = some i := by simpa [lookup,scope] using (tag head ok ..).mpr hit
-  simp [fragment,scope,member_name hit,value]
+  cases mask <;> simp_all [fragment,member_name hit]
 
-/-- A qualified name becomes its assigned word at the original token location. -/
+/-- A qualified name or its bit mask becomes one word at the original token location. -/
 theorem substitute {d : Vive.Source.Declaration} {family sep colon item : Token}
     (head : d.header.words = "codes" :: family.text :: opts) (ok : Codes.add prior d = .ok cs)
     (syntax₁ : sep.text = ":") (syntax₂ : colon.text = ":") (member : Has (names d.body) item.text i)
-    (rest : Rewrite cs path [token family i] tail result) :
+    (mode : masked item.text tail = mask) (fits : mask = true → i < 64)
+    (rest : Rewrite cs path [token family (if mask then 1 <<< i else i)]
+      (if mask then tail.drop 2 else tail) result) :
     (cs.resolve path (family::sep::colon::item::tail).toArray).map Array.toList = result := by
   apply (resolve_iff ..).mpr
-  apply RewriteFrom.named (written head ok syntax₁ syntax₂) (fragment_tag head ok member)
-  simpa [(member_name member).2] using rest
+  have ref := written (tail := tail) (item := item) head ok syntax₁ syntax₂
+  rw [mode] at ref
+  apply RewriteFrom.named ref (fragment_tag head ok member fits)
+  cases mask <;> simpa [(member_name member).2] using rest
 
 /-- An unrecognized member fails before processing the suffix. -/
 theorem missing {d : Vive.Source.Declaration} {f sep colon item : Token}
