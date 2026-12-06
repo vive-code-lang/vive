@@ -1321,7 +1321,10 @@ static for read F in [exponent32 f32, exponent64 f64]
 
 This extracts the encoded exponent. For a normal finite value, subtract
 `F.exponent_bias` in a signed domain to get the power of two.
-`F.bit_width` counts all the stored bits and works on integers too.
+`F.bit_width` counts the stored bits. `F.bit_mask` selects all of
+them and `F.msb_mask` selects the top bit. These properties also work
+on integer types. For a signed endpoint, `i8.min.bits` gives the
+sign-extended word and `i8.min.bits & i8.bit_mask` gives 128.
 Each copy of the loop body uses the literals for its own format.
 The [library's finiteness test](../core/std/ieee_bits.vive) uses
 `F.inf.bits` to test for an all-ones exponent.

@@ -101,13 +101,15 @@ def RecordShapes.bitType? (shapes : RecordShapes) (name : String) (floatParam : 
   | .word | .fp _ | .octet | .integer _ => some ty
   | _ => none
 
+def encodingWidth? : Core.Ty → Option Nat
+  | .fp p => some p.width
+  | ty => ty.intDomain?.map (·.rep.bits)
+
 /-- Offsets are relative to the stored representation, before sign extension
     to a word. A selection ending at bit 64 needs no mask. -/
 def encodingWindow? (part : EncodingPart) (ty : Core.Ty) : Option (Nat × Nat) := do
   if part matches .bits then return (0,64)
-  let width ← match ty with
-    | .fp p => some p.width
-    | _ => ty.intDomain?.map (·.rep.bits)
+  let width ← encodingWidth? ty
   let half := width / 2
   return match part with
     | .msb => (width - 1, 1)

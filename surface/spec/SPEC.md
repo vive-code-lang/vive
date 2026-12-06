@@ -2373,6 +2373,10 @@ require the full integer domain. In logical word expressions, `<<%` and
 In a logical body, `T.bit_width` is the width in bits of the declared
 integer or floating representation. A restricted integer range keeps
 the width of its carrier, even when the allowed values fit fewer bits.
+For width `w`, `T.bit_mask` is the word with the low `w` bits set.
+`T.msb_mask` has only bit `w - 1` set.
+For integers, `T.min.bits` and `T.max.bits` give the respective
+endpoints as full words, with sign extension for negative values.
 For integers, `T.is_signed` is 1 if that carrier is signed and 0
 otherwise. A range of nonnegative values stored as `i16` is signed.
 `word.from_bits(x)` preserves all 64 bits of a word.

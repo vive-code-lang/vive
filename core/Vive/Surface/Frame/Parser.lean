@@ -486,15 +486,20 @@ def State.operand (st : State) :=
 def RecordShapes.scalarEndpoint? (shapes : RecordShapes) (calls : Callables)
     (ty : String) (member : NumericMember) : Option ScalarEndpoint := do
   let raw := member matches .bits
-  let (ty,member) ← if !raw then some (ty,member)
-    else if ty.endsWith ".inf" then some (ty.dropRight 4, .infinity)
-    else if ty.endsWith ".nan" then some (ty.dropRight 4, .nan)
-    else none
+  let (ty,member) ← if !raw then some (ty,member) else do
+    let key := (ty.splitOn ".").getLast!
+    let selected ← NumericMember.named? key
+    guard (selected matches .infinity | .nan | .lower | .upper)
+    pure (ty.dropRight (key.length + 1), selected)
   guard (!calls.parameters.contains ty)
   let scalar ← shapes.scalar? (calls.nominals.resolve ty)
+  match member with
+  | .width => return .integer (← encodingWidth? scalar)
+  | .bitMask => return .integer (2 ^ (← encodingWidth? scalar) - 1)
+  | .msbMask => return .integer (2 ^ ((← encodingWidth? scalar) - 1))
+  | _ => pure ()
   if let .fp p := scalar then
     match member with
-    | .width => return .integer p.width
     | .fractionBits => return .integer p.fractionBits
     | .exponentBits => return .integer p.exponentBits
     | .bias => return .integer p.bias
@@ -504,9 +509,9 @@ def RecordShapes.scalarEndpoint? (shapes : RecordShapes) (calls : Callables)
     | _ => none
   let d ← scalar.intDomain?
   match member with
-  | .lower => return .integer d.lo
-  | .upper => return .integer d.hi
-  | .width => return .integer d.rep.bits
+  | .lower | .upper =>
+    let n := if member matches .lower then d.lo else d.hi
+    return .integer (if raw then n % (UInt64.size : Int) else n)
   | .signed => return .integer (if d.rep.signed then 1 else 0)
   | _ => none
 

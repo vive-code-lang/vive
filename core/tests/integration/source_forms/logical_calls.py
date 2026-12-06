@@ -1546,6 +1546,8 @@ instantiate Exponent(exponent32, Sample)
 instantiate Exponent(exponent64, f64)
 fn caller(x) -> a b c
   guard Index.bit_width == 16, word.bit_width == 64, Sample.bit_width == 32
+  guard Index.bit_mask == u16.max, Offset.msb_mask == 32768
+  guard i8.min.bits == i8(-128).bits, Offset.max.bits == 7
   guard Offset.is_signed, !Index.is_signed, !Raw.is_signed
   guard Raw.from_bits(x).bits == x
   guard exponent32(Sample.inf)? == 255, exponent64(1.0)? == f64.exponent_bias

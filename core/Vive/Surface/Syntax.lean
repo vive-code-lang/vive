@@ -83,12 +83,14 @@ def EncodingPart.ofName? : String → Option EncodingPart
 
 /-- Recognize a numeric type member before resolving the qualified type. -/
 inductive NumericMember where
-  | lower | upper | width | signed | exponentBits | fractionBits | bias | infinity | nan | bits
+  | lower | upper | width | bitMask | msbMask | signed | exponentBits | fractionBits | bias | infinity | nan | bits
 
 def NumericMember.named? : String → Option NumericMember
   | "min" => some .lower
   | "max" => some .upper
   | "bit_width" => some .width
+  | "bit_mask" => some .bitMask
+  | "msb_mask" => some .msbMask
   | "is_signed" => some .signed
   | "inf" => some .infinity
   | "nan" => some .nan
@@ -337,7 +339,7 @@ def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) (after :
   if !fields.isEmpty then
     let typeName := fun () => (callName root fields.pop).text
     if let some value := c.endpoint? root.text fields.back!.text typeName then
-      -- A raw floating endpoint is already a word. Keep the bit selector
+      -- A raw endpoint is already a word. Keep the bit selector
       -- on that word when a subscript follows its final field.
       if fields.back!.text == "bits" && c.tokens[after]?.any (·.text == "[") then
         return .field (value.expr root) fields.back!
