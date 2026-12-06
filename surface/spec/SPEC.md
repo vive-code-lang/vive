@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.456 / contract 469.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `fd6a422a9c20184a20ae4e4c45a979135ff41f86`.
+> **Paired edition 0.1-draft.456 / contract 469.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `6e0cf1896ab5d523b5b3ead0e072677eac6e49ec`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1699,9 +1699,12 @@ logical-control = logical-inline | ( fragment-call | lexical-head | logical-usin
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | logical-iteration
                     | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name )
-                    | "static", "if", [ "!" ], ( "true" | "false" | CORE-NAME ) ),
+                    | "static", "if", static-condition ),
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | "match", logical-value, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
+static-condition = [ "!" ], ( "true" | "false" | CORE-NAME | family-name )
+                 | static-word, ( "==" | "!=" | "<" | "<=" | ">" | ">=" ), static-word ;
+static-word = INT | CORE-NAME | family-name ;
 logical-iteration = "for", CORE-NAME, "in", logical-interval
                   | "for", [ CORE-NAME, "," ], ( CORE-NAME | opened-place ), "in", logical-value, [ "over", logical-interval ] ;
 logical-interval = [ logical-value ], "..", logical-value ;

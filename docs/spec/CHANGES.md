@@ -68,6 +68,13 @@ can override named places after `..` just like logical calls. Write
 `if try invoke advance(.., step: 1)` to change the step while
 keeping the other places in their original order.
 
+A [static condition](../../surface/SYNTAX.md) can compare two word
+literals after substitution. `static if width > 1` omits unwanted
+[`LECells` rows](../../core/std/primitives.md#generate-operations-on-little-endian-integers)
+before ordinary checking. A `types Lane: Phase` selection lets
+`Phase::Busy` refer to `LanePhase::Busy`. An edit that introduces
+a competing name rechecks the affected callers.
+
 Existing callers need no changes.
 
 ## Draft 455 / contract 468 — share row algorithms and call signatures
@@ -8549,3 +8556,5 @@ Interface review at `93cdc1fe310d80adbcf73ecaf0f5e278ed0df158`: Review the VC-01
 Interface review at `19ea9f095708606552f9304d4ffda7b4a942c6aa`: Review expression body edits and scalar helper placement by distinct callers
 
 Interface review at `fd6a422a9c20184a20ae4e4c45a979135ff41f86`: Review the shared resolver for frame and logical call overrides
+
+Interface review at `6e0cf1896ab5d523b5b3ead0e072677eac6e49ec`: Review code family prefixes, static word comparisons and independent word streams
