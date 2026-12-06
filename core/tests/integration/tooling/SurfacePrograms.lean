@@ -735,6 +735,13 @@ fn slices(a b:bytes) -> value = a[0]? +% b[0]?
 fn cached(src other:bytes, edit pos) -> value
   invoke slices(src[0,pos],src[pos,bump(edit pos)?],value)?
 
+fn bounded(src:bytes, edit pos) -> out
+  total = 0
+  for i, octet in src over pos..bump(edit pos)? +% 2
+    if !octet break
+    total +%= octet
+  return total
+
 fn write_next edit dst:mutbytes edit pos
   write dst[edit pos] u8(bump(edit pos)?) u16be(pos)
 
@@ -791,6 +798,7 @@ fn run(n:word) -> count:word
   let (files,p) ← unit callSyntax
   let catalog := fileCatalog files p
   framedEdits catalog p [("cut", "src", "other"), ("cached", "src", "other"), ("write_next", "u16be", "u16le"), ("times", "*", "+"),
+    ("bounded", "2", "3"),
     ("decimal", "1.5", "1.25"), ("plus", "+%", "-%"), ("update", "total", "spare")]
   for name in ["result","observed","tail","forward","widen","local_result"] do
     let (g,names) ← IO.ofExcept (p.prepareRoots name)

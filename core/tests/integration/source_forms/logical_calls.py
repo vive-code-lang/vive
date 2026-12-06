@@ -559,6 +559,7 @@ fn caller(edit data:mutbytes, rows:view<bool>, first limit) -> sum last before
       n += 1
   return total, n, v
 """, [BYTE, c.c_size_t, BYTE, c.c_size_t, WORD, WORD])
+    check_framed(work)
     data = (c.c_uint8 * 7)(0, 0, 3, 0, 0, 2, 88)
     flags = (c.c_uint8 * 2)(0, 1)
     assert observe(fn, data, 2, flags, 0, 5, 4) == (0, 0, 0)
@@ -592,6 +593,7 @@ fn caller(src:bytes) -> hits misses total
     short:
     misses += 1
 """, [BYTE, c.c_size_t])
+    check_framed(recovery)
     assert observe(fn, data, 7) == (0, 2, 0)
 
     records = work / "records"
@@ -611,6 +613,7 @@ fn caller(rows) -> sum visited saved
     count += 1
   return total, count, row
 """, [OUT, c.c_size_t])
+    check_framed(records)
     samples = (WORD * 4)(3, 10, 0, 7)
     assert observe(fn, samples, 4) == (10, 2, 99)
 

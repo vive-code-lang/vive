@@ -7,19 +7,36 @@ import Vive.Compiler.Correspondence.Commands
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Token Parse)
 
+structure CollectionRange where
+  source : Expr
+  bounds : Option (Expr × Expr)
+
 inductive Sequence where
   | range (first stop : Expr)
-  | view (source : Expr)
-  | indexed (item : Token) (source : Expr)
+  | collection (item : Option Token) (src : CollectionRange)
   | table (name : String) (index : Expr)
 
-def Sequence.parse : Parse Sequence := do
+private def lower : Parse Expr := do
   let first ← Surface.peek
-  let source ← if first.text == ".." then pure (.literal first.toSite 0) else Surface.expression
+  if first.text == ".." then return .literal first.toSite 0
+  Surface.expression
+
+private def interval? : Parse (Option (Expr × Expr)) := do
+  unless ← Surface.accept "over" do return none
+  let first ← lower
+  Surface.expect ".."
+  return some (first, ← Surface.expression)
+
+def CollectionRange.parse : Parse CollectionRange := do
+  return ⟨← Surface.expression, ← interval?⟩
+
+def Sequence.parse : Parse Sequence := do
+  let source ← lower
   if ← Surface.accept ".." then return .range source (← Surface.expression)
+  let bounds ← interval?
   if let .index (.field (.name t) f) _ row := source then
-    if f.text == "rows" then return .table t.text row
-  return .view source
+    if bounds.isNone && f.text == "rows" then return .table t.text row
+  return .collection none ⟨source, bounds⟩
 
 def binderToken (p : Part) : Token := {p.val with text := Surface.Frame.symbolText p.val}
 
@@ -30,7 +47,7 @@ private def remaining (ctx : SyntaxContext) (after_ : Phrase) : Core.Result Sequ
     match tail with
     | item :: key :: rest =>
       if marker.val.text = "," ∧ key.val.text = "in" then do
-        return .indexed (binderToken item) (← Phrase.read ctx rest Surface.expression)
+        return .collection (some (binderToken item)) (← Phrase.read ctx rest CollectionRange.parse)
       else throw "expected ',' and 'in' around the second range binder"
     | _ => throw "expected 'in' after the range binder"
   | [] => throw "expected a traversal source"
@@ -43,8 +60,8 @@ inductive SourceShape (ctx : SyntaxContext) : Phrase → Sequence → Prop
   | single (hi : marker.val.text = "in") (read_ : Phrase.read ctx tail Sequence.parse = .ok source) :
       SourceShape ctx (marker::tail) source
   | indexed (sep : comma.val.text = ",") (hi : marker.val.text = "in")
-      (read_ : Phrase.read ctx tail Surface.expression = .ok source) :
-      SourceShape ctx (comma::item::marker::tail) (.indexed (binderToken item) source)
+      (read_ : Phrase.read ctx tail CollectionRange.parse = .ok source) :
+      SourceShape ctx (comma::item::marker::tail) (.collection (some (binderToken item)) source)
 
 private theorem remaining_shape (read_ : remaining ctx terms = .ok source) : SourceShape ctx terms source := by
   unfold remaining at read_

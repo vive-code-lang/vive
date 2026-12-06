@@ -449,6 +449,12 @@ On a named `view<T>` or `mutview<T>` place, `rows.stride` is the native object s
 
 For a fixed byte layout such as `for i, value in data.u24be`, the count is `data.len / 3` and the read is `data.u24be[i * 3]`. The index counts complete cells from zero. Write `for value in data.u24be` to leave the index private. Both forms leave a trailing partial cell unread. A declared field with the same name takes precedence over a layout. [Worked example](../../core/tests/integration/source_forms/logical_calls.py)
 
+In `for i, cell in data.u24be over start..stop`, `i` is the absolute
+cell index. The loop evaluates both bounds once. It checks each
+selected cell as the loop reaches it, so a break leaves the rest
+unread. The [source correspondence check](../../core/tests/integration/tooling/SurfacePrograms.lean)
+follows the same bound evaluation, index and read on both exits.
+
 An advancing field write also captures the cursor before it evaluates the value. If `pos` is 1, `write lane[edit pos] u8(tick(edit pos)?)` writes byte 1 at offset 1, then advances the saved cursor to 2. The edit inside `tick` precedes the write. [Native case](../../core/tests/integration/source_forms/logical_calls.py)
 
 ### Update places and branch on a condition
