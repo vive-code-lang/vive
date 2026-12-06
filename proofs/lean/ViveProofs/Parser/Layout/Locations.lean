@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Layout.Origin
-import ViveProofs.Parser.Layout.Provenance
+import ViveProofs.Parser.Layout.Updates
 
 /-! Sites at the output of the whole body reader. A generated token's
     line and ordinal belong to an input token. Its column can move

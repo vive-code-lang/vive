@@ -113,6 +113,10 @@ private theorem excludes_source (h : permitted neg s) : ¬ projected s := by
   · simp [projected,yes]
   · simp [projected,no]
 
+theorem fieldLabel_iff : Reads Parser.fieldLabel s x t ↔
+    Vive.Identifier.valid (token s).text ∧ token s = x ∧ advance s = t := by
+  simp [Parser.fieldLabel,reads_bind,reads_take,reads_ite,reads_pure,reads_syntaxError,and_assoc]
+
 def CallActual (logical : Bool) (child : ExprRule) : ExprRule := fun m s e t =>
   if logical && (token s 1).text == ":" then
     Vive.Identifier.valid (token s).text ∧ ∃ value, child m (advance (advance s)) value t ∧
@@ -123,11 +127,8 @@ theorem argument_iff : Reads (Parser.argument mode) s e t ↔ CallActual mode Re
   rw [Parser.argument]
   simp only [CallActual,reads_bind,reads_peekAt,and_assoc,exists_and_left,exists_eq_left']
   split
-  · simp only [reads_bind,reads_take,reads_ite,reads_pure,reads_syntaxError,ReadExpr,
-      and_assoc,exists_and_left,exists_eq_left',false_and,exists_false,and_false,or_false]
-    constructor
-    · rintro ⟨name,_,_,_,_,value,rfl,rfl⟩; exact ⟨name,_,value,rfl⟩
-    · rintro ⟨name,_,value,rfl⟩; exact ⟨name,True.intro,⟨⟩,_,_,value,rfl,rfl⟩
+  · simp only [reads_bind,fieldLabel_iff,reads_take,reads_pure,ReadExpr,and_assoc,exists_and_left,exists_eq_left']
+    simp only [←and_assoc,exists_eq_right',eq_comm]
   simp only [pure_bind,reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
   split
   · rename_i dots

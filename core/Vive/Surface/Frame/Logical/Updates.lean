@@ -8,9 +8,13 @@ import Vive.Surface.Frame.Operands
     its source tokens so name resolution happens at the individual write. -/
 namespace Vive.Surface.Frame.Logical.Updates
 
+structure Span where
+  start : Nat
+  stop : Nat
+
 /-- Preserve the operand for its typed lexical scope. Generic arguments on
     calls use the expression reader's angle lookahead. -/
-private def operand (stops : List String) : Parse (Array Token) := do
+private def operand (stops : List String) : Parse Span := do
   let before ← get
   let mut closing := []
   repeat
@@ -27,66 +31,85 @@ private def operand (stops : List String) : Parse (Array Token) := do
     | _ => discard <| Surface.Parser.applicationName t
   let stop := (← get).pos
   if stop == before.pos then Surface.syntaxError (← Surface.peek) "expected an expression"
-  return before.tokens.extract before.pos stop
+  return ⟨before.pos,stop⟩
 
-/-- Preserve the selected indices across operations that can edit them. The
-    private name refers to one subscript in the expanded procedure body. -/
-private def receiver : Parse (Array Token × Array Token) := do
-  let mut target := #[← Surface.take]
-  let mut saved := #[]
+structure Fields where
+  target : Span
+  indices : List Span
+  members : List (Nat × Span)
+
+/-- Retain the receiver spelling and identify each dynamic index. -/
+private def receiver : Parse (Span × List Span) := do
+  let start := (← get).pos
+  discard Surface.take
+  let mut indices := []
   repeat
-    let t ← Surface.peek
-    if t.text == "." then
-      target := target.push (← Surface.take)
-      target := target.push (← parseName)
-    else if t.text == "[" then
-      target := target.push (← Surface.take)
-      let start := (← get).pos
-      let tokens ← operand ["]"]
-      if tokens.size == 1 && tokens[0]!.text.front.isDigit then target := target ++ tokens
-      else
-        let at_ := t.toSite.token
-        let slot := at_ (privateSymbol (privateStem ++ s!"#index{start}"))
-        saved := saved ++ #[at_ "let",slot,at_ ":",at_ "word",at_ "="] ++ tokens ++ #[at_ ";"]
-        target := target.push slot
-      target := target.push (← Surface.peek)
+    if ← Surface.accept "." then discard parseName
+    else if ← Surface.accept "[" then
+      let first ← Surface.peek
+      let index ← operand ["]"]
+      if index.stop != index.start+1 || !first.text.front.isDigit then indices := index :: indices
       Surface.expect "]"
     else break
-  return (target,saved)
+  return (⟨start,(← get).pos⟩,indices.reverse)
 
-private def members : Parse (Array Token) := do
+def read : Parse Fields := do
   Surface.expect "set"
-  let (target,preamble) ← receiver
+  let (target,indices) ← receiver
   Surface.expect "("
-  let mut out := preamble
-  let mut seen := []
+  let mut fields := []
+  let mut seen : Std.HashSet String := {}
   repeat
+    let pos := (← get).pos
     let key ← Surface.Parser.fieldLabel
     if seen.contains key.text then Surface.syntaxError key s!"duplicate field '{key.text}'"
-    seen := key.text :: seen
-    let at_ := key.toSite.token
-    let value ← if ← Surface.accept ":" then operand [",", ")"] else pure #[key]
-    let row ← liftM (Layout.emit (← get).path (target ++ #[at_ ".",key,at_ "="] ++ value) false)
-    out := out ++ row.tokens
-    if row.ending matches .semi _ then out := out.push (at_ ";")
+    seen := seen.insert key.text
+    let value ← if ← Surface.accept ":" then operand [",", ")"] else pure ⟨pos,pos+1⟩
+    fields := (pos,value) :: fields
     unless ← Surface.accept "," do break
   Surface.expect ")"
   Surface.expect ";"
-  return out
+  return ⟨target,indices,fields.reverse⟩
 
-/-- Syntax only needs the boundaries of the written operands. The typed
-    reader later decides whether a keyword in a name position is in scope. -/
-def expand (path : String) (tokens : Array Token) : Except String (Array Token) := do
-  let mut last := 0
-  let mut out := #[]
-  for i in [:tokens.size] do
-    if i < last || !Calls.recordUpdate tokens i tokens.size then continue
-    match members {path,tokens,pos := i,logicalFrame := true} with
-    | .error e _ => throw e
-    | .ok rows c =>
-      out := out ++ tokens.extract last i ++ rows
-      last := c.pos
-  if last == 0 then return tokens
-  return out ++ tokens.extract last tokens.size
+/-- Like the cursor, use the final marker at the end of the stream. -/
+def tokenAt (ts : Array Token) (i : Nat) := if h : i < ts.size then ts[i] else ts.back!
+
+/-- A private slot preserves the selected index before any field writes. -/
+def capture (ts : Array Token) (target : Span) (dest out : Array Token) :
+    List Span → Array Token × Array Token
+  | [] => (dest ++ ts.extract target.start target.stop,out)
+  | index :: more =>
+    let at_ := (tokenAt ts (index.start-1)).toSite.token
+    let slot := at_ (privateSymbol (privateStem ++ s!"#index{index.start}"))
+    let out := out ++ #[at_ "let",slot,at_ ":",at_ "word",at_ "="] ++
+      ts.extract index.start index.stop ++ #[at_ ";"]
+    let dest := (dest ++ ts.extract target.start index.start).push slot
+    capture ts {target with start := index.stop} dest out more
+
+def assign (path : String) (ts dest out : Array Token) :
+    List (Nat × Span) → Except String (Array Token)
+  | [] => .ok out
+  | (pos,value) :: more => do
+    let key := tokenAt ts pos
+    let at_ := key.toSite.token
+    let row ← Layout.emit path (dest ++ #[at_ ".",key,at_ "="] ++ ts.extract value.start value.stop) false
+    let written := out ++ row.tokens
+    let out := if row.ending matches .semi _ then written.push (at_ ";") else written
+    assign path ts dest out more
+
+def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token) : Except String (Array Token) :=
+  if i < ts.size then
+    if Calls.recordUpdate ts i ts.size then
+      match read {path,tokens:=ts,pos:=i,logicalFrame:=true} with
+      | .error e _ => .error e
+      | .ok fields c => do
+        let (dest,initial) := capture ts fields.target #[] (out ++ ts.extract copied i) fields.indices
+        let more ← assign path ts dest initial fields.members
+        scan path ts (max (i+1) c.pos) c.pos more
+    else scan path ts (i+1) copied out
+  else .ok (if copied == 0 then ts else out ++ ts.extract copied ts.size)
+termination_by ts.size-i
+
+def expand (path : String) (tokens : Array Token) := scan path tokens 0 0 #[]
 
 end Vive.Surface.Frame.Logical.Updates

@@ -26,7 +26,7 @@ private theorem After.argument (term : Terminal base.tokens) (reads : Readers ba
   apply After.bind _ _ (After.peekAt 1)
   intro _
   split
-  · resolve e
+  · unfold Vive.Surface.Parser.fieldLabel; resolve e
   apply After.bind _ _ After.peek
   intro start
   split
