@@ -77,9 +77,6 @@ family RoundedInteger(convert, format, carrier, round, nan_to_max)
     direction = IntegerRounding::TowardZero
     expand SaturateIntegerBits(format, carrier, false, nan_to_max, 1)
 
-static for source in [f32, f64]
-  instantiate SaturatingInteger({source}_bits_to_saturating_int, source, word, false, false)
-
 # A typed scalar conversion preserves subnormals and maps NaN to zero.
 family SaturatingCast(convert, F, I)
   fn convert(x:F, direction:word) -> result:I

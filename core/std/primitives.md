@@ -207,7 +207,7 @@ fn pixel(x:f32) -> channel:i8
 
 In this example 2.5 gives 2 and 200 gives 127. The other directions are `TowardZero`, `Upward` and `Downward`. Each infinity gives the corresponding endpoint. NaN gives zero. Subnormal inputs participate in directed rounding. The calculation uses integer bits and leaves the floating-point environment alone.
 
-For a width chosen at runtime, use `f32_bits_to_saturating_int(bits, width, signed, direction)` or its `f64` counterpart. Pass 1 through 64 for `width` and 1 for signed or 0 for unsigned. A signed result is sign-extended to a word.
+For a width chosen at runtime, write `instantiate SaturatingInteger(convert, f32, word, false, false)` and call `convert(bits, width, signed, direction)`. Pass 1 through 64 for `width` and 1 for signed or 0 for unsigned. This instance sign-extends the result to a word.
 
 Instantiate `SaturatingInteger(name, format, carrier, flush_subnormals, nan_to_max)` to choose the result carrier and exceptional policies. Use `word` for widths through 64, or `u32` with a binary32 source for widths through 32. The return value sign-extends a signed result to the carrier width and leaves any bits above the carrier zero. Use `SaturatingField(name, format, carrier, width, signed, flush_subnormals, nan_to_max)` when the destination is fixed. Its worker takes the input bits and direction. This example converts a binary32 input to a signed byte, flushing subnormals and mapping NaNs to 127.
 

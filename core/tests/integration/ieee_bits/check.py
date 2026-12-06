@@ -286,6 +286,8 @@ if __name__ == '__main__':
             if module == 'float_int':
                 custom = out/'float_int.vive'
                 custom.write_text(source.read_text() + """
+static for source in [f32, f64]
+  instantiate SaturatingInteger({source}_bits_to_saturating_int, source, word, false, false)
 instantiate SaturatingField(flush_high, f32, u32, 8, 1, true, true)
 instantiate SaturatingCast(to_byte, f32, i8)
 
