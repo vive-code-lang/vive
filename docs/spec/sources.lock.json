@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "8852d62f78629ca7370201e1eee5f79599768e94",
+  "reviewed_commit": "071e05a3ceaa78f869e9947397a392ac697e7a49",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18802,5 +18802,5 @@
       "path": "core/Vive/Source/NumericTables.lean"
     }
   ],
-  "review_reason": "Review grouped declarations, typed scalar selectors, checked destination writes, edit feedback and the revised library algorithms."
+  "review_reason": "Review grouped header openings, static ordinals and literal table workers"
 }

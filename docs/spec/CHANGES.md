@@ -36,6 +36,17 @@ list when it leaves the checked caller unchanged. Existing library
 interfaces for checksums, floating encodings and common byte
 prefixes retain their contracts.
 
+[Named inputs](../../surface/SYNTAX.md) can open a whole record or
+chosen fields using the declared type and access mode. A static
+range binds one name to each ordinal below its literal bound.
+The independent header and family readers cover both forms.
+
+A separately compiled [table reader](../../core/design/packages.md)
+can share the defining worker’s immutable storage. The hidden symbol
+includes the element width and count. The callable ABI is unchanged.
+The [integer conversion families](../../core/std/primitives.md) round
+and saturate IEEE values using integer arithmetic.
+
 Existing code needs no migration for these forms.
 
 ## Draft 452 / contract 465 — share declarations and borrow selected fields
@@ -8154,3 +8165,5 @@ Interface review at `b20abc69f1166eb88a5de44d2450ca1a3a7490db`: Reviewed the equ
 Interface review at `8dd38a32fce434a7af755a188b0e193e6b152d09`: Review projected tuple reads, member masks, shared caller specialization and equivalent checks on scalar permissions and SSA substitution.
 
 Interface review at `8852d62f78629ca7370201e1eee5f79599768e94`: Review grouped declarations, typed scalar selectors, checked destination writes, edit feedback and the revised library algorithms.
+
+Interface review at `071e05a3ceaa78f869e9947397a392ac697e7a49`: Review grouped header openings, static ordinals and literal table workers
