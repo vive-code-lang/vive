@@ -14,7 +14,7 @@ fn list_init<T> ?list:LinkedList<T> capacity -> list
   guard capacity <= 9223372036854775807
   words = capacity + capacity
   owner.new links words ?
-  on fail drop(links)
+  using on fail links
   slots.init entries capacity ?
   free = top = last = first = 0
   pack list ..

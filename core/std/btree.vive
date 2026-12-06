@@ -23,9 +23,9 @@ private fn tree_alloc<K,V> val cap -> tree:BTreeMap<K,V>
     invoke tree_words cap words ?
     root, top_node = 20, 40
   owner.new nodes words ?
-  on fail drop(nodes)
+  using on fail nodes
   owner.new links cap ?
-  on fail drop(links)
+  using on fail links
   slots.init entries cap ?
   free_node = top = free = 0
   pack tree ..
@@ -979,7 +979,7 @@ private fn side_try_clone edit side -> copy:TreeSide
   with edit side as ..
     size = path.len
     owner.new other size ?
-    on fail drop(other)
+    using on fail other
     i = 0
     while i < depth
       owner.load frame path i ?

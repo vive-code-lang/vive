@@ -176,7 +176,7 @@ fn vector_clear<T>(edit vec)
 fn vector_from_slice<T>(src:slice<T>) -> vec
   n = src.len
   buffer.init vec n ?
-  on fail drop(vec)
+  using on fail vec
   buffer.extend_from_slice vec src ?
 
 # Retain a borrowed row beyond the source's lifetime. A failed push

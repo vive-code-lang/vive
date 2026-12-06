@@ -33,7 +33,7 @@ fn packed_from edit src, offset count -> out:PackedBytes
   select.eq words tail 0 0 1
   words +%= full
   owner.new data words ?
-  on fail drop(data)
+  using on fail data
   at = i = 0
   while i < full
     bytes.read value part at u64be ?

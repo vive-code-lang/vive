@@ -243,8 +243,7 @@ fn map_put<K,V> edit map take key take value ! key value
 
 # Pack a borrowed key once. On refusal return the value to the caller.
 fn map_put_bytes<V>(edit map:HashMap<PackedBytes,V>, key:bytes, take value:V) ! value
-  owned := packed_from(edit key, 0, key.len)?
-  on fail drop(owned)
+  using on fail owned := packed_from(edit key, 0, key.len)?
   map_put(edit map, move owned value)?
 
 fn map_insert<K,V> edit map take key take value -> inserted ! key value
@@ -272,9 +271,8 @@ fn map_get_or_insert<K,V> edit map take key val value:V -> selected:V ! key
     if try hm_copied(..)
       drop key, value
       return
-    dup selected value
-    on fail drop(selected)
-    on fail drop(value)
+    using on fail selected = value
+    using on fail value
     hm_insert_at .. ?
 
 # Starting with an empty map, interning alone assigns dense, stable IDs.

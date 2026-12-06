@@ -11,8 +11,7 @@ static for (entry, Bytes, Items) in [(byte_view, bytes, view), (byte_view_mut, m
 
 # Check separation at the call site and retain a loan of each range.
 private fn lend_ranges(edit prefix suffix:mutbytes) -> left:mutbytes@prefix, right:mutbytes@suffix
-  left = edit prefix[..]
-  on fail drop(left)
+  using on fail left = edit prefix[..]
   right = edit suffix[..]
 
 fn byte_split_mut(edit data:mutbytes, offset:word) -> left right:mutbytes@data
@@ -23,7 +22,7 @@ fn byte_split_mut(edit data:mutbytes, offset:word) -> left right:mutbytes@data
 fn byte_views_mut<A,B>(edit data:mutbytes, first_count offset second_count:word) -> left:mutview<A>@data, right:mutview<B>@data
   prefix, suffix := byte_split_mut(edit data, offset)?
   view.open left prefix 0 first_count ?
-  on fail drop(left)
+  using on fail left
   view.open right suffix 0 second_count ?
 
 # Expose the native bytes of complete, unrestricted elements without padding.

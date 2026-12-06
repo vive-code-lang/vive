@@ -5,13 +5,12 @@
 fragment AcquireAll init targets arg
   static expand {owner} in targets
     init {owner} arg ?
-    on fail drop({owner})
+    using on fail {owner}
 
 # Each typed local selects its own empty initializer.
 fragment AcquireEmpty targets
   static expand {owner} in targets
-    {owner} = ..0
-    on fail drop({owner})
+    using on fail {owner} = ..0
 
 fragment Acquire init target arg
   expand AcquireAll(init, [target], arg)
@@ -38,6 +37,6 @@ fragment ReserveSlots table count
 fragment UpdateSlot table index item local {at}
   using {at} := index
     slots.take table {at} item ?
-    on fail drop(item)
+    using on fail item
     ..body
     slots.put table {at} item ?

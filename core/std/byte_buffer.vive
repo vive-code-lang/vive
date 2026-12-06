@@ -12,7 +12,7 @@ fn byte_buffer_copy src:bytes -> data
   let byte:u8
   n = src.len
   buffer.init data n ?
-  on fail drop(data)
+  using on fail data
   for octet in src
     u8.from_word byte octet ?
     buffer.put data byte ?

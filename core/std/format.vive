@@ -11,7 +11,7 @@ private fn magnitude value sign -> data
   width = ascii_decimal_width(value)?
   size = width +% sign
   byte_buffer_zeroed size data ?
-  on fail drop(data)
+  using on fail data
   if sign
     invoke prefix data ?
   invoke ascii_decimal_suffix data value first ?
