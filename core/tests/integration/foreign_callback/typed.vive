@@ -29,3 +29,14 @@ fn distance(n:word) -> result:word
   plain := shifted(&row, 0)?
   changed := request(&row)?
   return changed -% plain
+
+private fn line_word(row:ref<Row>, part:bytes) -> value:word
+  return part.u64le[0]
+
+extern c noescape read_line(row:ref<Row>, data:bytes) -> value:word = visit_lines via line_word
+
+fn high_bits(data:bytes) -> result:word
+  guard data.len == 8
+  row := Row(0, i16(0))
+  low := line_word(&row, data)? & 255
+  return read_line(&row, data)? ^ low

@@ -21,6 +21,7 @@ The [runner](check.py) links the same C client against direct exports and a stat
 | `cancel` on nonempty input | The callback faults. The fault propagates past the caller's ordinary refusal handler and leaves the output untouched. |
 | [`weighted`](typed.vive) with bias 21 | C lends a record with key 7 and a slice whose first weight is 3. The named callback computes 21 + 7 × 3 = 42. |
 | [`distance`](typed.vive) with key 21 | A direct call passes 0 and C passes 1 to the same private function. The results differ by 1. |
+| [`high_bits`](typed.vive) on eight bytes | The direct caller keeps only the low byte. C observes bit 63 and can lend a shorter line, which must refuse without publishing a result. |
 
 Success prints `Scoped callback, repeated edits, refusal, fault and borrowed typed C payloads passed`. Run `./dev check source` for the surrounding source-form suite.
 

@@ -5,6 +5,7 @@
 #include "vive_weighted.providers.h"
 #include "vive_distance.abi.h"
 #include "vive_distance.providers.h"
+#include "vive_high_bits.abi.h"
 #include <assert.h>
 
 // Each borrowed window lies in the original input and expires on return.
@@ -45,4 +46,7 @@ int main(void) {
     assert(vive_score(data, 0, 0, &result) && result == 0);
     assert(vive_weighted(21, &result) && result == 42);
     assert(vive_distance(21, &result) && result == 1);
+    const uint8_t bytes[] = {7, 0, 0, 0, 0, 0, 0, 128};
+    assert(vive_high_bits(bytes, 8, &result) && result == (UINT64_C(1) << 63));
+    assert(!vive_high_bits(data, 8, &result) && result == (UINT64_C(1) << 63));
 }
