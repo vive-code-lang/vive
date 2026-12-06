@@ -2518,8 +2518,9 @@ a baseline and `--reuse-from` for a temporary experiment.
 Both options can read a committed snapshot. If the previous source files
 retain their saved stamps and the loader used direct package-relative sources
 with sibling imports, the driver can compare both copies byte for byte
-at their relative paths, including nested directories. Redirecting a
-source directory requires fresh admission.
+at their relative paths, including nested directories. If a symlink
+redirects a source file or directory, the driver checks its new origin
+and provider grants even when the file stamp is unchanged.
 Dependencies must still match. Other moves and debug builds read the
 package again and compare resolved inputs. A missing cache allows a cold build.
 
