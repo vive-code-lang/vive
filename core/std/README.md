@@ -112,6 +112,51 @@ widths, machines and incomplete windows. The root package grants
 [Portable provider](byte_translate.vive), [native provider](native/byte_translate.vive),
 [package configuration](../design/packages.md#select-a-native-standard-module).
 
+### Transpose strided matrices and packed panels
+
+Select `transpose` for checked cell copies or `native/transpose` for an
+implementation that also uses x86 vector instructions. The native provider
+needs the grant `asm:std@1/native/transpose.vive`.
+
+`transpose_matrix(edit dst, src, dp, sp, rows, columns, size)?` reads
+a rectangle of 1-, 2-, 4- or 8-byte cells. Source rows begin `sp` bytes
+apart and destination rows begin `dp` bytes apart. Cell `(row,col)` moves
+to `(col,row)`. The operation visits source columns from left to right
+and rows within a column from top to bottom. On a short window, it
+refuses and retains the complete cells preceding the first failed access.
+This order also determines the last write for overlapping output rows.
+
+The native provider exposes `transpose_strips` with the same arguments
+for callers that publish intermediate results by strip. It visits blocks
+of rows from top to bottom and fitted eight-column strips from left to
+right. The final block or strip may overlap its predecessor to cover an
+edge. The call refuses for unsupported shapes, a missing target or the
+first incomplete strip, retaining all completed strips. Within a strip
+with overlapping output rows it writes successive sixteen-byte pieces
+of each destination row. To follow a refused strip traversal with a
+column traversal, select `transpose_api` as well and instantiate
+`MatrixTranspose(copy, [2,4,8], [transpose_strips])`.
+
+`load_transposed_panel(edit dst, src, first, layout)?` reads selected
+columns from complete groups of input rows. The window `dst` holds one
+row per selected column. Each row receives as many transposed cells as
+will fit, followed by zeros. A cell contains a square of items in row-major
+order. Transposition exchanges the two axes within that square as well.
+The first source column is `first` and the number of columns is
+`dst.len / layout.output_pitch`. Both providers use `ColumnPanelLayout`.
+
+| Field | Meaning |
+| --- | --- |
+| `item_bytes` | Bytes per item, 1, 2, 4 or 8 |
+| `tile_side` | Items per side of a square cell, 1, 2 or 4 |
+| `input_pitch`, `output_pitch` | Bytes per input row and per output row |
+| `group_rows`, `group_pitch` | Input rows per group and bytes per group, including padding |
+
+For example, `ColumnPanelLayout(2, 2, 128, 256, 1, 128)` describes
+2×2 halfword cells in contiguous 128-byte input rows. A 2 KiB output
+receives eight columns, each with room for 32 cells. Incomplete trailing
+input groups are skipped. The destination and source must be disjoint.
+[Shared operations](transpose_api.vive), [native provider](native/transpose.vive).
 ## Choose a guide
 
 | What you need | Where to start |

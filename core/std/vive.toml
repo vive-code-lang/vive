@@ -2,7 +2,7 @@
 name = "std"
 version = "1"
 sources = []
-templates = ["acquire.vive", "bit_indices.vive", "byte_lookup_api.vive", "float_int.vive", "partition_point.vive", "record_fields.vive", "segments.vive"]
+templates = ["acquire.vive", "bit_indices.vive", "byte_lookup_api.vive", "float_int.vive", "partition_point.vive", "record_fields.vive", "segments.vive", "transpose_api.vive"]
 
 [[module]]
 name = "std.map"

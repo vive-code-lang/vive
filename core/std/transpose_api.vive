@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+places: word
+
+# Each cell is a row-major square of tile_side by tile_side items.
+# The grid and each square both exchange their row and column axes.
+struct ColumnPanelLayout item_bytes tile_side input_pitch output_pitch group_rows group_pitch
+
+# Copy each source column to a destination row. A short window retains
+# the complete cells of the prefix preceding the first failed access.
+family MatrixTranspose(name, Sizes, Providers)
+  fn name(edit dst:mutbytes, src:bytes, dp sp rows columns size:word)
+    guard size in Sizes
+    if !rows || !columns return
+    static for provider in Providers
+      if try provider(..) return
+    static for width field in [1 u8, 2 u16le, 4 u32le, 8 u64le]
+      if size == width
+        for col in ..columns
+          for row in ..rows
+            dst.field[col * dp + row * width] = src.field[row * sp + col * width]
+        return
+    fail
+
+fragment CopyPanel
+  for col in ..columns
+    base = col * output_pitch
+    for row in ..rows
+      s = (row / group_rows) * group_pitch + (row % group_rows) * input_pitch + (first + col) * cell
+      d = base + row * cell
+      for y in ..tile_side
+        for x in ..tile_side
+          from = s + (x * tile_side + y) * item_bytes
+          to = d + (y * tile_side + x) * item_bytes
+          static for width field in [1 u8, 2 u16le, 4 u32le, 8 u64le]
+            if item_bytes == width then dst.field[to] = src.field[from]
+    for i in (base + used)..(base + output_pitch)
+      dst[i] = 0
+
+family TransposedPanels(Transfer)
+  # Load selected columns from complete groups of source rows. Each
+  # destination row holds one column up to its capacity, followed by zeros.
+  fn load_transposed_panel(edit dst:mutbytes, src:bytes, first:word, ..layout:&ColumnPanelLayout)
+    guard item_bytes in [1, 2, 4, 8], tile_side in [1, 2, 4]
+    guard input_pitch && output_pitch && group_rows && group_pitch >= group_rows * input_pitch
+    cell = item_bytes * tile_side * tile_side
+    guard dst.len % output_pitch == 0
+    columns = dst.len / output_pitch
+    guard first <= input_pitch / cell, columns <= input_pitch / cell - first
+    rows = min((src.len / group_pitch) * group_rows, output_pitch / cell)
+    used = rows * cell
+    expand Transfer

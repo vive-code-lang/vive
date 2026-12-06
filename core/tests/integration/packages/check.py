@@ -895,6 +895,100 @@ fn second() -> out:word
     observe("replacement", larger[:1], consumer)
 
 
+
+def transpose_providers(work):
+    data = bytes((i * 137 + (i >> 4) + (i >> 9)) & 255 for i in range(8192))
+    u64 = ctypes.c_uint64
+
+    for provider in ("transpose", "native/transpose"):
+        native = provider.startswith("native/")
+        src = work / provider
+        src.mkdir(parents=True)
+        (src/"lib.vive").write_text("""
+places: word
+fn panel(edit dst:mutbytes, src:bytes, first item side sp dp group span)
+  layout = ColumnPanelLayout(item, side, sp, dp, group, span)
+  load_transposed_panel(..)?
+""")
+        manifest = src/"vive.toml"
+        cfg = ('[package]\nname="matrix"\nversion="1"\n'
+               f'[dependencies]\nstd={{modules=["{provider}"]}}\n'
+               '[exports]\ntranspose_matrix="vive_transpose"\npanel="vive_panel"\n')
+        path = src/"matrix.so"
+        if native:
+            cfg += 'transpose_strips="vive_strips"\n'
+            manifest.write_text(cfg)
+            error = invoke(src, src/"cache", "build", "-o", path, success=False)
+            assert "asm-module" in error and "std@1/native/transpose.vive" in error
+            cfg += '[native]\ntrust=["asm:std@1/native/transpose.vive"]\n'
+        manifest.write_text(cfg)
+        invoke(src, src/"cache", "build", "-o", path)
+        lib = ctypes.CDLL(str(path))
+
+        def call(fn, size, source, *args):
+            dst = ctypes.create_string_buffer(b"\xff" * size, size)
+            fn.argtypes = [ctypes.c_void_p, ctypes.c_size_t] * 2 + [u64] * len(args)
+            fn.restype = ctypes.c_bool
+            ok = fn(dst, size, source, len(source), *args)
+            return ok, dst.raw
+
+        def columns(source, size, width, sp, dp, rows, cols):
+            out = bytearray(b"\xff" * size)
+            for col in range(cols):
+                for row in range(rows):
+                    a, b = sp * row + col * width, dp * col + row * width
+                    if a + width > len(source) or b + width > size:
+                        return False, out
+                    out[b:b+width] = source[a:a+width]
+            return True, out
+
+        for width in (1, 2, 4, 8):
+            args = 133, 147, 16, 17, width
+            for n in (2261, 743):
+                assert call(lib.vive_transpose, n, data, *args) == columns(data, n, width, 147, 133, 16, 17)
+        # The first sixteen columns of an eight-row block fit. The
+        # ordinary operation stops in its first column on the short row.
+        source = data[:457]
+        args = 43, 60, 15, 26, 2
+        assert call(lib.vive_transpose, 1105, source, *args) == columns(source, 1105, 2, 60, 43, 15, 26)
+        words = b"".join(i.to_bytes(8, "little") for i in range(32))
+        assert call(lib.vive_transpose, 88, words, 8, 64, 4, 8, 8) == columns(words, 88, 8, 64, 8, 4, 8)
+        if native:
+            # A refused first strip on a portable host publishes no cells.
+            present, overlap = call(lib.vive_strips, 88, words, 8, 64, 4, 8, 8)
+            if present:
+                assert overlap == b"".join(i.to_bytes(8, "little") for i in (0, 1, *range(16, 24), 31))
+                # Large dimensions still publish the complete strips that fit.
+                huge = 2**64 - 1
+                assert call(lib.vive_strips, 2048, data[:256], 16, 32, 8, huge, 2) == (
+                    False, columns(data[:256], 2048, 2, 32, 16, 8, 16)[1])
+                assert call(lib.vive_strips, 2048, data[:64], 256, 0, huge, 8, 8) == (
+                    False, columns(data[:64], 2048, 8, 0, 256, 32, 8)[1])
+            done = 16 if present else 0
+            assert call(lib.vive_strips, 1105, source, *args) == (False, columns(source, 1105, 2, 60, 43, 8, done)[1])
+
+        # Complete groups, padding between groups, cropped rows and a
+        # final incomplete group. The third layout transposes 2x2 words.
+        for item, side, sp, dp, group, span, first, cols, n in [
+            (4, 1, 96, 192, 8, 800, 5, 8, 3251),
+            (2, 2, 128, 128, 1, 128, 7, 8, 3333),
+            (4, 2, 160, 256, 1, 160, 2, 8, 2017),
+            (1, 4, 151, 103, 3, 469, 1, 5, 1875),
+            (2, 1, 48, 64, 1, 48, 8, 8, 19),
+        ]:
+            out = bytearray(cols * dp)
+            cell = item * side**2
+            for row in range(min(n // span * group, dp // cell)):
+                row_base = row // group * span + row % group * sp
+                for col in range(cols):
+                    for x in range(side):
+                        for y in range(side):
+                            a = row_base + (first + col) * cell + (x * side + y) * item
+                            b = col * dp + row * cell + (y * side + x) * item
+                            out[b:b+item] = data[a:a+item]
+            args = first, item, side, sp, dp, group, span
+            assert call(lib.vive_panel, len(out), data[:n], *args) == (True, out)
+
 def helper_objects(work):
     src, cache = work/"helpers", work/"helper-cache"
     shutil.copytree(HERE/"helpers", src)
@@ -1495,6 +1589,7 @@ if __name__ == "__main__":
         resident_queue(Path(directory))
         loop_helpers(Path(directory))
         literal_objects(Path(directory))
+        transpose_providers(Path(directory))
         helper_objects(Path(directory))
         receiver_methods(Path(directory))
         held_callback(Path(directory))

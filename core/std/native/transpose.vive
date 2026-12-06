@@ -1,0 +1,260 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../transpose_api.vive
+
+# Each layer exchanges a column bit for a row bit. Interleaves fit in
+# a 128-bit lane until the unit grows to two 64-bit words.
+fragment TransposeLayers
+  instructions
+    .macro tx_unpack vec,kind,a,b,lo,hi
+    .if .Ltx_bytes == 16
+    movdqa %xmm\a, %xmm\lo
+    movdqa %xmm\a, %xmm\hi
+    punpckl\kind %xmm\b, %xmm\lo
+    punpckh\kind %xmm\b, %xmm\hi
+    .else
+    vpunpckl\kind %\vec\b, %\vec\a, %\vec\lo
+    vpunpckh\kind %\vec\b, %\vec\a, %\vec\hi
+    .endif
+    .endm
+    .macro tx_pair vec,unit,a,b,lo,hi
+    .if \unit == 2
+    tx_unpack \vec,wd,\a,\b,\lo,\hi
+    .elseif \unit == 4
+    tx_unpack \vec,dq,\a,\b,\lo,\hi
+    .elseif \unit == 8
+    tx_unpack \vec,qdq,\a,\b,\lo,\hi
+    .elseif .Ltx_bytes == 64
+    vshufi64x2 $0x88, %\vec\b, %\vec\a, %\vec\lo
+    vshufi64x2 $0xdd, %\vec\b, %\vec\a, %\vec\hi
+    .else
+    vperm2i128 $0x20, %\vec\b, %\vec\a, %\vec\lo
+    vperm2i128 $0x31, %\vec\b, %\vec\a, %\vec\hi
+    .endif
+    .endm
+    # Each pass doubles the group of contributing source rows.
+    # The two banks of eight registers take turns holding the result.
+    .macro tx_exchange vec
+    .set .Lfrom,0
+    .irp step,1,2,4
+    .if \step < .Ltx_n
+    .set .Lto,8-.Lfrom
+    .irp i,0,1,2,3,4,5,6,7
+    .if \i < .Ltx_n && !(\i & \step)
+    .set .Llo,\i
+    .set .Lhi,\i+\step
+    .if .Ltx_cell*\step < 16
+    .set .Llo,\i+(\i & (\step-1))
+    .set .Lhi,.Llo+1
+    .endif
+    .altmacro
+    tx_pair \vec,\step*.Ltx_cell,%(.Lfrom+\i),%(.Lfrom+\i+\step),%(.Lto+.Llo),%(.Lto+.Lhi)
+    .noaltmacro
+    .endif
+    .endr
+    .set .Lfrom,.Lto
+    .endif
+    .endr
+    .endm
+
+fragment MatrixPanel(width, item, inner, fill)
+  |> .set .Ltx_bytes, {width}
+  |> .set .Ltx_item, {item}
+  |> .set .Ltx_inner, {inner}
+  |> .set .Ltx_fill, {fill}
+  expand TransposeLayers
+  instructions
+    .set .Ltx_cell,.Ltx_item*.Ltx_inner*.Ltx_inner
+    .set .Ltx_n,.Ltx_bytes/.Ltx_cell
+    .macro tx_out vec,mov,reg,k
+    .if (\k)&1
+    \mov %\vec\reg, (%r9,%[dp])
+    lea (%r9,%[dp],2), %r9
+    .else
+    \mov %\vec\reg, (%r9)
+    .endif
+    .endm
+    # For sixteen rows, pack two stripes into each input register.
+    # Word stripes are four rows apart and halfword stripes eight apart.
+    .macro tx_tile vec,mov,left
+    mov %rax, %r8
+    .irp i,0,1,2,3,4,5,6,7
+    .if \i < .Ltx_n
+    .if .Ltx_n == 16 && .Ltx_cell == 4
+    .if \i == 4
+    lea (%rax,%[stride]), %r8
+    .endif
+    vmovdqu (%r8), %ymm\i
+    vinserti64x4 $1, (%r8,%[sp],4), %zmm\i, %zmm\i
+    .elseif .Ltx_n == 16
+    vmovdqu (%r8), %xmm\i
+    vinserti128 $1, (%r8,%[stride]), %ymm\i, %ymm\i
+    .else
+    \mov (\left*.Ltx_cell)(%r8), %\vec\i
+    .endif
+    .if .Ltx_inner > 1
+    vpshufb %\vec\()15, %\vec\i, %\vec\i
+    .endif
+    add %[sp], %r8
+    .endif
+    .endr
+    tx_exchange \vec
+    .irp i,0,1,2,3,4,5,6,7
+    .if \i < .Ltx_n
+    .altmacro
+    tx_out \vec,\mov,%(.Lfrom+\i),\i
+    .noaltmacro
+    .endif
+    .endr
+    .endm
+    .macro tx_run vec,mov
+    mov %[dst], %rcx
+    mov %[src], %rax
+    mov %[rows], %rdx
+    1:
+    .if .Ltx_inner > 1
+    .if .Ltx_bytes == 64
+    vbroadcasti32x4 2f(%rip), %zmm15
+    .else
+    vbroadcasti128 2f(%rip), %ymm15
+    .endif
+    .endif
+    mov %rcx, %r9
+    .irp left,0,2,4,6
+    .if (\left & (.Ltx_n-1)) == 0
+    tx_tile \vec,\mov,\left
+    .endif
+    .endr
+    .if .Ltx_n == 16
+    lea (%rax,%[stride],2), %rax
+    .elseif .Ltx_n == 8
+    add %[stride], %rax
+    .else
+    mov %r8, %rax
+    .endif
+    add $.Ltx_bytes, %rcx
+    sub $.Ltx_n, %rdx
+    jne 1b
+    # Zero the inactive tail across all eight output rows.
+    .if .Ltx_fill
+    lea (%[dst],%[dp]), %rax
+    cmp %rax, %rcx
+    jae 3f
+    vpxor %xmm0, %xmm0, %xmm0
+    4:
+    mov %rcx, %r9
+    .irp i,0,1,2,3,4,5,6,7
+    tx_out \vec,\mov,0,\i
+    .endr
+    add $.Ltx_bytes, %rcx
+    cmp %rax, %rcx
+    jb 4b
+    .endif
+    .if .Ltx_inner > 1
+    jmp 3f
+    # Within each 128-bit lane, send byte (x,y) to byte (y,x)
+    # of its own square. The byte position inside the item stays fixed.
+    2:
+    .set .Ltx_i,0
+    .rept 16
+    .set .Ltx_x,(.Ltx_i/.Ltx_item)%.Ltx_inner
+    .set .Ltx_y,(.Ltx_i/(.Ltx_item*.Ltx_inner))%.Ltx_inner
+    .byte .Ltx_i+(.Ltx_x-.Ltx_y)*(.Ltx_inner-1)*.Ltx_item
+    .set .Ltx_i,.Ltx_i+1
+    .endr
+    .endif
+    3:
+    .endm
+    .if .Ltx_bytes == 64
+    tx_run zmm,vmovdqu64
+    .elseif .Ltx_bytes == 32
+    tx_run ymm,vmovdqu
+    .else
+    tx_run xmm,movdqu
+    .endif
+    .irp macro,tx_unpack,tx_pair,tx_exchange,tx_out,tx_tile,tx_run
+    .purgem \macro
+    .endr
+
+family TransposeKernel(name, width, isa, vec, item, side, zero)
+  private asm proc name in dst:mutbytes src:bytes dp:word sp:word rows:word stride:word ok = err =
+    target x86_64 cpu.{isa}
+    clobber rax rcx rdx r8 r9 {vec}[0..16]
+    expand MatrixPanel(width, item, side, zero)
+  end
+
+static for width in [2, 4, 8]
+  instantiate TransposeKernel(xmm_{width}, 16, sse2, xmm, width, 1, 0)
+  instantiate TransposeKernel(ymm_{width}, 32, avx2, ymm, width, 1, 0)
+
+static for width in [4, 8]
+  instantiate TransposeKernel(zmm_{width}, 64, avx512f, zmm, width, 1, 0)
+
+static for item side isa in [4 1 avx512f, 2 2 avx512bw, 1 4 avx512bw, 4 2 avx512bw, 1 2 avx512bw, 8 1 avx512f]
+  instantiate TransposeKernel(panel_wide_{item}_{side}, 64, isa, zmm, item, side, 1)
+  instantiate TransposeKernel(panel_small_{item}_{side}, 32, avx2, ymm, item, side, 1)
+
+places: word
+places dst:mutbytes, src:bytes
+
+static for width wide height in [2 ymm_2 16, 4 zmm_4 16, 8 zmm_8 8]
+  private fn copy_{width}(edit dst, src dp sp rows)
+    stride = 8 * sp
+    if dp >= rows * width
+      if !(rows & (height - 1))
+        if try wide(..) return
+      if width != 2 && !(rows & ((height >> 1) - 1))
+        if try ymm_{width}(..) return
+    invoke xmm_{width} .. ?
+
+# Visit complete strips from left to right within each row block.
+# Slide the last block back to cover either edge. A refused strip
+# leaves the preceding strips visible to the caller.
+fn transpose_strips(edit dst, src dp sp rows columns size)
+  static for width in [2, 4, 8]
+    if size == width
+      side = 16 / width
+      guard rows >= side && columns >= 8
+      height = rows
+      # Split long strips when many source rows map to the same cache sets.
+      if !(sp & 511) && rows >= 512 / width then height = 256 / width
+      row = 0
+      while row < rows
+        n = min(rows - row, height)
+        blocks = n / side
+        if !blocks
+          row = rows - side
+          blocks = 1
+        n = blocks * side
+        src_bytes = (n - 1) * sp + 8 * width
+        dst_bytes = 7 * dp + n * width
+        for strip_index in ..(1 + (columns - 1) / 8)
+          col = min(8 * strip_index, columns - 8)
+          s = row * sp + col * width
+          d = row * width + col * dp
+          invoke copy_{width} dst[d,dst_bytes] src[s,src_bytes] dp sp n ?
+        row += n
+      return
+  fail
+
+private fn complete_matrix(edit dst, src dp sp rows columns size)
+  guard dp >= rows * size
+  guard (rows - 1) * sp + columns * size <= src.len
+  guard (columns - 1) * dp + rows * size <= dst.len
+  transpose_strips(..)?
+
+fragment TryPackedPanel
+  regular = group_pitch == group_rows * input_pitch || (group_rows == 8 && cell <= 4)
+  if rows && columns == 8 && regular
+    start = first * cell
+    remain = src.len - start
+    stride = if group_rows == 8 then group_pitch else 8 * input_pitch
+    static for item side in [4 1, 2 2, 1 4, 4 2, 1 2, 8 1]
+      if item == item_bytes && side == tile_side
+        if ((output_pitch | used) & 63) == 0
+          if try panel_wide_{item}_{side}(dst, src[start,remain], output_pitch, input_pitch, rows, stride) return
+        if ((output_pitch | used) & 31) == 0
+          if try panel_small_{item}_{side}(dst, src[start,remain], output_pitch, input_pitch, rows, stride) return
+  expand CopyPanel
+
+instantiate MatrixTranspose(transpose_matrix, [1, 2, 4, 8], [complete_matrix])
+instantiate TransposedPanels(TryPackedPanel)
