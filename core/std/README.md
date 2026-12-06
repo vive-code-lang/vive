@@ -126,6 +126,13 @@ and rows within a column from top to bottom. On a short window, it
 refuses and retains the complete cells preceding the first failed access.
 This order also determines the last write for overlapping output rows.
 
+For example, to split an image with four one-byte channels per pixel,
+make each pixel a source row. Call
+`transpose_matrix(edit channels, pixels, count, 4, count, 4, 1)?`
+for `count` pixels. The first `count` bytes of the result hold the
+first channel, and so on. The [installed example](../../python/smoke.py)
+combines this operation with a lookup table.
+
 The native provider exposes `transpose_strips` with the same arguments
 for callers that publish intermediate results by strip. It visits blocks
 of rows from top to bottom and fitted eight-column strips from left to

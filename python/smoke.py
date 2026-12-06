@@ -95,6 +95,7 @@ def exercise(work):
     subprocess.run([sys.executable, "-I", "-m", "vive", "check", src], check=True)
     stage_native(work, package, src)
     check_std_import(work)
+    split_channels(work)
     check_replacements(work)
     retype_export(work)
     resize_owner(work)
@@ -138,6 +139,35 @@ fn decode src table:bytes shape:&Grid edit dst:mutbytes
     override.parent.mkdir(exist_ok=True)
     override.write_text("fn bits_expand_msb8 x:word -> y:word\n  return x\n")
     assert run() == {"status": "ok", "result": 128}
+
+
+def split_channels(work):
+    src = work / "channels"
+    src.mkdir()
+    (src / "vive.toml").write_text("""
+[package]
+name = "channels"
+version = "1"
+[dependencies]
+std = { modules = ["native/byte_translate", "native/transpose"] }
+[native]
+trust = ["asm:std@1/native/byte_translate.vive", "asm:std@1/native/transpose.vive"]
+signatures = "channel_api"
+[exports]
+separate = "vive_separate"
+""")
+    (src / "lib.vive").write_text("""fn separate src table:bytes edit tmp dst:mutbytes pixels channels:word
+  byte_lookup_rows(src, table, 1, pixels, channels, channels, edit tmp)?
+  transpose_matrix(edit dst, tmp, pixels, channels, pixels, channels, 1)?
+""")
+    path = work / "channels.so"
+    vive.build(src, path, cc=CC, cache=work / "cache")
+    separate = Bindings(C.CDLL(str(path)), "channel_api").bind("vive_separate")
+    indices = bytes(range(256))
+    table = indices[::-1]
+    tmp, out = (C.create_string_buffer(256) for _ in range(2))
+    assert separate(indices, 256, table, 256, tmp, 256, out, 256, 64, 4)
+    assert out.raw == b"".join(table[i::4] for i in range(4))
 
 
 def check_replacements(work):

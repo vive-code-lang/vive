@@ -236,10 +236,89 @@ fn transpose_strips(edit dst, src dp sp rows columns size)
       return
   fail
 
+# Each source row has two or four adjacent fields. Gather a set of
+# complete columns from two registers, preserving each field's bytes.
+family PackedRowKernel(name, width, parts, permute, table, feature)
+  private asm proc name in dst:mutbytes src:bytes dp:word total:word columns:word ok = err =
+    target x86_64 cpu.{feature}
+    clobber rax rcx rdx r8 zmm[0..5]
+    instructions
+      mov %[src], %rax
+      mov %[dst], %rcx
+      lea (%[dst],%[total]), %rdx
+      lea (%[dp],%[dp],2), %r8
+      vmovdqu64 3f(%rip), %zmm0
+      vmovdqu64 3f+64(%rip), %zmm1
+      1:
+      vmovdqu64 (%rax), %zmm2
+      vmovdqu64 64(%rax), %zmm3
+      vmovdqa64 %zmm2, %zmm4
+      |> {permute} %%zmm3, %%zmm0, %%zmm2
+      |> {permute} %%zmm3, %%zmm1, %%zmm4
+      |> .if {parts} == 2
+      vmovdqu64 %zmm2, (%rcx)
+      cmp $1, %[columns]
+      je 2f
+      vmovdqu64 %zmm4, (%rcx,%[dp])
+      .else
+      vmovdqu %ymm2, (%rcx)
+      cmp $2, %[columns]
+      jb 2f
+      vextracti64x4 $1, %zmm2, (%rcx,%[dp])
+      je 2f
+      vmovdqu %ymm4, (%rcx,%[dp],2)
+      cmp $4, %[columns]
+      jne 2f
+      vextracti64x4 $1, %zmm4, (%rcx,%r8)
+      .endif
+      2:
+      add $128, %rax
+      |> add $(128/{parts}), %%rcx
+      cmp %rdx, %rcx
+      jne 1b
+      jmp 4f
+      # The two index vectors collect consecutive output columns.
+      3:
+      .set .Lcol,0
+      |> .rept {parts}
+      .set .Litem,.Lcol
+      |> .rept 128/({width}*{parts})
+      |> .{table} .Litem
+      |> .set .Litem, .Litem+{parts}
+      .endr
+      .set .Lcol,.Lcol+1
+      .endr
+      4:
+  end
+
+static for size op isa entry in [
+  1 vpermt2b avx512vbmi byte, 2 vpermt2w avx512bw short,
+  4 vpermt2d avx512f long, 8 vpermt2q avx512f quad
+]
+  instantiate PackedRowKernel(unzip_{size}_2, size, 2, op, entry, isa)
+  instantiate PackedRowKernel(unzip_{size}_4, size, 4, op, entry, isa)
+
+private fn packed_columns(edit dst, src dp sp rows columns size)
+  total = rows * size
+  if sp == size && columns == 1
+    for i in ..total
+      dst[i] = src[i]
+    return
+  length = rows * sp
+  guard length <= src.len, !(length & 127)
+  static for width in [1, 2, 4, 8]
+    if size == width
+      static for parts in [2, 4]
+        if sp == width * parts && columns <= parts
+          invoke unzip_{width}_{parts} .. ?
+          return
+  fail
+
 private fn complete_matrix(edit dst, src dp sp rows columns size)
   guard dp >= rows * size
   guard (rows - 1) * sp + columns * size <= src.len
   guard (columns - 1) * dp + rows * size <= dst.len
+  if columns <= 4 return packed_columns(..)?
   transpose_strips(..)?
 
 fragment TryPackedPanel

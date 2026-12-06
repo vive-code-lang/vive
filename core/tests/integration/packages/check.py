@@ -946,6 +946,13 @@ fn panel(edit dst:mutbytes, src:bytes, first item side sp dp group span)
             args = 133, 147, 16, 17, width
             for n in (2261, 743):
                 assert call(lib.vive_transpose, n, data, *args) == columns(data, n, width, 147, 133, 16, 17)
+            for parts in (1, 2, 4):
+                sp, dp = parts * width, 64 * width + 7
+                for active in range(1, parts + 1):
+                    last = 63 * sp + active * width
+                    for n in (64 * sp, last, last - 1):
+                        expected = columns(data[:n], dp * active, width, sp, dp, 64, active)
+                        assert call(lib.vive_transpose, dp * active, data[:n], dp, sp, 64, active, width) == expected
         # The first sixteen columns of an eight-row block fit. The
         # ordinary operation stops in its first column on the short row.
         source = data[:457]
