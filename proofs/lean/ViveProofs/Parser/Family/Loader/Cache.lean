@@ -25,7 +25,7 @@ def callers (f : Files) (focus : Option String) (seed : Callables) :=
 def bindings (f : Files) (env : FamilyMap) (focus : Option String) (seed : Callables) (base : Types) : Types :=
   let sources := f.expansions env
   let scopes := (callers f focus seed).map fun path => (path,Thunk.mk fun _ => Vive.Source.reachableFiles f.dependencies path)
-  f.headerTypes sources seed base (f.dimensions sources {}) scopes
+  f.headerTypes (f.nominalScope sources scopes) seed base (f.dimensions sources {})
 
 def Candidate (f : Files) (env : FamilyMap) (types : Types) (key : String) (item : String × String) (p : FrameSource) :=
   item.1 = key ∧ f.declaredModule? key = none ∧ Ready item.2 (some key) (f.importedFamilies env key) false (types key) p (f.declarationCodes {} key)

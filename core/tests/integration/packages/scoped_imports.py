@@ -85,15 +85,17 @@ def opened_types(work):
     extra = package(work, "extra", "") / "lib.vive"
     app = package(work, "keys", """types Lane: *
 types Signal: *
+codes Color = Red Green
 fn value(row:Key) -> n:word = row.first
+fn flag() -> n:word = maskof(Color, Red)
 """, rows.name, extra.parent.name)
     invoke(app)
-    extra.write_text("struct LaneOther first:word\n")
+    extra.write_text("struct Lanerow first:word\n")
     assert "keys@1" not in invoke(app)["admitted_packages"]
-    for name in ("Key", "SignalKey"):
+    for name, reason in [("Key", "Key"), ("SignalKey", "Key"), ("Lanemaskof", "wrong number of record fields")]:
         extra.write_text(f"struct {name} second:word\n")
         for cache in ("cache", "cold"):
-            invoke(app, cache=cache, error="Key")
+            invoke(app, cache=cache, error=reason)
 
 
 def explicit_selections(work):

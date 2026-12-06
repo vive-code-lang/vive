@@ -528,6 +528,18 @@ def name : Compile Token := syntaxP parseName
 def arguments : Compile (List String) := do
   syntaxP (parseOperands id ((← get).operand [",",")"]))
 
+/-- The frame reader has reserved the body's token spellings for fresh
+    names. Only matching type families need a provider query. A short
+    procedure chosen from an open family can also become a constructor. -/
+private def State.typeQueries (s : State) (header : Option (List String)) : Option (List String) := Id.run do
+  let types := s.calls.nominals
+  let mut seen := s.missingTypes.insertMany (header.getD [])
+  if !types.prefixes.isEmpty then
+    for name in s.reserved do
+      let call := s.missingCalls.contains name || s.missingTypes.contains name
+      seen := types.queries name seen call
+  return if seen.isEmpty then none else some seen.toList
+
 def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.Declaration := Id.run do
   let start := s.cursor.tokens[0]!.toSite
   let file := s.file
@@ -543,6 +555,6 @@ def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.
     labelPlaces := s.labelPlaces
     wordArithmetic := s.logical.map (·.arithmetic)
     missingCalls? := if s.missingCalls.isEmpty then none else some s.missingCalls.toList
-    missingTypes? := if s.missingTypes.isEmpty then none else some s.missingTypes.toList}
+    missingTypes? := s.typeQueries declaration.missingTypes?}
 
 end Vive.Surface.Frame

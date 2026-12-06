@@ -614,17 +614,22 @@ private def nominalProvider? (seed : Surface.Frame.Callables)
   if seed.knowsType name || (index.get.getD name []).any (fun origin =>
       paths.any (fun p => p.get.contains origin)) then some name else none
 
-/-- Share the provider index and the same lazy import scopes as the body
-    reader. Files with explicit bindings only never need the index. -/
-def Files.headerTypes (files : Files) (sources : ExpandedTexts) (seed : Surface.Frame.Callables)
+/-- Build the index once per package and share it across file readers.
+    Keep the thunk outside the function that selects the current file. -/
+structure NominalScope where
+  index : Thunk (Std.HashMap String (List String))
+  visible : Std.HashMap String (Thunk (Std.HashSet String))
+
+def Files.nominalScope (files : Files) (sources : ExpandedTexts)
+    (scopes : List (String × Thunk (Std.HashSet String))) : NominalScope :=
+  ⟨Thunk.mk fun _ => files.nominalIndex sources, .ofList scopes⟩
+
+def Files.headerTypes (files : Files) (scope : NominalScope) (seed : Surface.Frame.Callables)
     (types : String → Surface.Frame.TypeNames) (dimensions : Std.HashMap String Surface.Frame.TypeNames)
-    (scopes : List (String × Thunk (Std.HashSet String))) : String → Surface.Frame.TypeNames :=
-  let index := Thunk.mk fun _ => files.nominalIndex sources
-  let visible := Std.HashMap.ofList scopes
-  fun file =>
-    let localTypes := (files.names[file]?.map (·.types)).getD {}
-    let nominals := (localTypes.insertMany (types file)).insertMany (dimensions.getD file {})
-    {nominals with provider? := nominalProvider? seed index visible[file]?}
+    (file : String) : Surface.Frame.TypeNames :=
+  let localTypes := (files.names[file]?.map (·.types)).getD {}
+  let nominals := (localTypes.insertMany (types file)).insertMany (dimensions.getD file {})
+  {nominals with provider? := nominalProvider? seed scope.index scope.visible[file]?}
 
 /-- A file sees the public declarations in its own import closure.
     A package can additionally supply explicit implementation bindings. -/
@@ -643,7 +648,8 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
   let dimensions := files.dimensions sources codes
   let imports := files.dependencies
   let scopes := callers.map fun file => (file, Thunk.mk fun _ => reachableFiles imports file)
-  let nominalTypes := files.headerTypes sources seed types dimensions scopes
+  let scope := files.nominalScope sources scopes
+  let nominalTypes := files.headerTypes scope seed types dimensions
   let mut publicCalls := ({} : Surface.Frame.Callables).publish seed
   let mut preparedFrames := {}
   let mut headers : Std.HashMap String FrameInterface := {}

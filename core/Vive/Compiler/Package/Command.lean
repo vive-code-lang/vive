@@ -137,7 +137,7 @@ private structure NameQueries where
 private def Admitted.nameQueries (result : Admitted) : NameQueries := Id.run do
   let prepared := result.sources
   let mut calls : Std.HashSet String := {}
-  let mut types := prepared.typeQueries
+  let mut types : Std.HashSet String := {}
   -- An explicit selection must resolve without a collision, even when unused.
   for a in prepared.localAliases do
     types := types.insert a.name

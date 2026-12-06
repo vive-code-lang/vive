@@ -46,6 +46,35 @@ def lookup? (s : TypeNames) (name : String) : Option String := Id.run do
   if selected.isSome && ((s.provider? name).isSome || intrinsic name) then return none
   return selected
 
+/-- A selected suffix depends on the whole family choice. A call
+    whose lookup missed may also change meaning if a type is added. -/
+def queries (s : TypeNames) (name : String) (seen : Std.HashSet String) (call := false) : Std.HashSet String := Id.run do
+  if s.prefixes.isEmpty || s.bindings.contains name then return seen
+  let selected := (s.lookup? name).isSome
+  unless selected || (call && !intrinsic name && (s.provider? name).isNone) do return seen
+  let seen := if selected then seen.insert name else seen
+  return s.prefixes.foldl (fun acc stem => acc.insert (stem ++ name)) seen
+
+private def changed (s : TypeNames) (before after_ : Source.Line)
+    (seen : Std.HashSet String) : Std.HashSet String := Id.run do
+  let mut seen := seen
+  for old in before.words, new in after_.words do
+    if old != new then
+      for name in old.split (fun c => !c.isAlphanum && c != '_') do
+        seen := s.queries name seen
+  return seen
+
+/-- Every use in a physical declaration occurs in a word changed by
+    nominal substitution. Preserve those queries with the declaration. -/
+private def tracked (s : TypeNames) (d result : Source.Declaration) (body := false) : Source.Declaration :=
+  let queries := Id.run do
+    if s.prefixes.isEmpty then return d.missingTypes?
+    let mut seen := s.changed d.header result.header (.ofList (d.missingTypes?.getD []))
+    if body then
+      for old in d.body, new in result.body do seen := s.changed old new seen
+    return if seen.isEmpty then none else some seen.toList
+  {result with missingTypes? := queries}
+
 def getD (s : TypeNames) (name fallback : String) := (s.lookup? name).getD fallback
 
 def hasNotation (ty : String) := ty.contains '&' || ty.contains '['
@@ -161,7 +190,7 @@ def coreBody (env : TypeNames) (d : Source.Declaration) : Source.Declaration := 
             return (label.map (· ++ ":")).toList ++ op :: types.layoutOperands args
         Source.Targets.mapApplications words (pure ∘ types.call)
     {l with content := .text words}
-  return {d with body}
+  return types.tracked d {d with body} true
 
 def field (env : TypeNames) : Source.Field → Source.Field
   | .slot f => .slot {f with type := f.type.map env.resolve}
@@ -195,27 +224,27 @@ def declaration (env : TypeNames) (d : Source.Declaration) : Source.Declaration 
     let types := env.shadow p.name
     let (before,after) := words.span (· != "in")
     let header := {d.header with content := .text (before ++ after.map types.procedureSlot)}
-    return {d with header,procedure := some {p with frame := types.signature p.frame}}
+    return types.tracked d {d with header,procedure := some {p with frame := types.signature p.frame}}
   if let some name := declared? d then
     let (_,_,kind :: raw :: tail) := Source.recordModifiers words | return d
     let types := env.shadow raw
     let newName := env.getD name name ++ raw.drop name.length
     let rest := dataTypes types.resolve types.call kind tail
     let header := words.take (words.length-tail.length-1) ++ newName :: rest
-    return {d with header := {d.header with content := .text header}}
+    return types.tracked d {d with header := {d.header with content := .text header}}
   if let "impl" :: name :: receiver :: params := words then
     let env := params.foldl (fun types n => types.erase n) env
     let body := d.body.map fun l => match l.words with
       | ["type",n,t] => {l with content := ["type",n,env.resolve t]}
       | _ => l
-    return {d with header := {d.header with content := .text (["impl",name,env.resolve receiver] ++ params)},body}
+    return env.tracked d {d with header := {d.header with content := .text (["impl",name,env.resolve receiver] ++ params)},body} true
   if let ["dynamic",name,receiver] := words then
     let body := d.body.map fun l => match l.words with
       | [tag,t] => {l with content := [tag,env.resolve t]}
       | _ => l
-    return {d with header := {d.header with content := ["dynamic",env.call name,env.resolve receiver]},body}
+    return env.tracked d {d with header := {d.header with content := ["dynamic",env.call name,env.resolve receiver]},body} true
   if let ["bind",target,impl] := words then
-    return {d with header := {d.header with content := ["bind",env.call target,env.call impl]}}
+    return env.tracked d {d with header := {d.header with content := ["bind",env.call target,env.call impl]}}
   return d
 
 end TypeNames

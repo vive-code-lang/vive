@@ -86,11 +86,11 @@ theorem stable_kind (env : TypeNames) (none_ : d.procedure = none) (expected : S
   | none =>
     simp only [named] at proc
     split at proc
-    · simp [Declaration.words,Vive.Source.Line.words,Vive.Source.Instruction.words] at proc; simp_all [Stable]
+    · change some "impl" = some k at proc; simp_all [Stable]
     · split at proc
-      · simp [Declaration.words,Vive.Source.Line.words,Vive.Source.Instruction.words] at proc; simp_all [Stable]
+      · change some "dynamic" = some k at proc; simp_all [Stable]
       · split at proc
-        · simp [Declaration.words,Vive.Source.Line.words,Vive.Source.Instruction.words] at proc; simp_all [Stable]
+        · change some "bind" = some k at proc; simp_all [Stable]
         · simp_all
 
 theorem plain_kind (env : TypeNames) (none_ : d.procedure = none) (expected : k = "proc" ∨ k = "frame")

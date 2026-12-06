@@ -105,24 +105,6 @@ def read (file : Option String) (src : String) (hidden : Std.HashSet Nat) (types
     if own.contains name then some name else types.bindings[name]? <|> types.provider? name
   return {scope with types := {scope.types with prefixes, provider?}}
 
-/-- Consult the expanded spellings so this includes type occurrences in
-    headers and inferred constructors as well as ordinary annotations. -/
-def Scope.typeQueries (s : Scope) (text : String) (seen : Std.HashSet String) : Std.HashSet String := Id.run do
-  let types := s.types
-  if types.prefixes.isEmpty then return seen
-  let mut queries := seen
-  let mut names : Std.HashSet String := {}
-  for name in text.split (fun c => !c.isAlphanum && c != '_') do
-    if !Surface.validName name || names.contains name then continue
-    names := names.insert name
-    if types.bindings.contains name || TypeNames.intrinsic name then continue
-    if (types.provider? name).isSome then continue
-    for stem in types.prefixes do
-      let candidate := stem ++ name
-      queries := queries.insert candidate
-      if (types.provider? candidate).isSome then queries := queries.insert name
-  return queries
-
 /-- Imports have been bound before body elaboration. Validate even a
     declaration that no expression references. -/
 def Scope.check (s : Scope) (hasType hasCall : String → Bool) : Except String Unit := do

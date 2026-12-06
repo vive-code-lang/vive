@@ -64,7 +64,6 @@ def dependencyCalls (deps : List Unit) : Result Surface.Frame.Callables := do
 
 private structure PhysicalSources where
   files : Source.Files
-  typeQueries : Std.HashSet String
   modules : List Source.Module
   paths : List String
   localFiles : Bool
@@ -132,7 +131,6 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
     frameImports := frameImports.map fun _ env => {env with calls := {env.calls with associated}}
   let files := {files with frameImports}
   paths := paths ++ files.sourcePaths
-  let mut typeQueries := prepared.typeQueries
   let mut direct := prepared.direct
   let mut lexical := prepared.lexical
   let mut compiled := prepared.compiled
@@ -148,8 +146,6 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
       let definitions ← IO.ofExcept (Surface.Frame.declarationFamilies (origin path) src)
       published := definitions.toList ++ published
       wanted := wanted.erase (path.drop dir.length)
-    if let some raw := files.preparedFrames[path]? then
-      typeQueries := raw.localNames.typeQueries ((raw.expansion.map (·.source)).getD src) typeQueries
     let m ← IO.ofExcept (files.moduleAt path src (some origin))
     let m := {m with dependencies := (files.dependencies.getD path []).map origin}
     if let some (_,ctx) := logical[path]? then
@@ -191,7 +187,7 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
   let localFiles := overlay.isNone && r.contract.isNone && r.providers.isEmpty &&
     (r.logicalModules.getD []).isEmpty && r.sources.all relativeSource &&
     files.localImports && files.aliases.isEmpty && files.surfaceModules.isEmpty && files.frames.isEmpty
-  return ⟨files,typeQueries,modules.toList,distinct.toList,localFiles,direct,lexical,← IO.ofExcept (unionBy published Prod.fst)⟩
+  return ⟨files,modules.toList,distinct.toList,localFiles,direct,lexical,← IO.ofExcept (unionBy published Prod.fst)⟩
 
 def SourceRequest.logicalFiles (r : SourceRequest) :=
   (r.logicalModules.getD []).flatMap fun spec => spec.interface.toList ++ spec.core.getD [] ++ spec.surface.getD []
@@ -238,8 +234,7 @@ def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.Ha
   let localAliases := files.files.preparedFrames.fold (init := #[]) fun out _ f =>
     out ++ f.localNames.aliases
   let prepared := {prepared with
-    localAliases, typeQueries := files.typeQueries, direct := files.direct,
-    lexical := files.lexical, templates := files.templates}
+    localAliases, direct := files.direct, lexical := files.lexical, templates := files.templates}
   return ⟨files.files,files.modules,files.paths,files.localFiles,prepared,overlay.isSome⟩
 
 structure Admitted where
