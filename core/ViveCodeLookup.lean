@@ -109,24 +109,22 @@ def value (key : Array UInt8) (pos : Nat) :=
 def longest (keys : Array Packing.Item) :=
   keys.foldl (fun n (key,_) => max n key.size) 0
 
-/-- The indexed worker has 83 instructions. A first hit uses up to
-    three distinct hash bytes, two bucket endpoints, two offsets,
-    one stored word and one tag. Charge the chain one comparison
-    per distinct length and each word test at the busiest length. -/
+/-- A bucket probe reads up to three distinct hash bytes and two endpoints.
+    A first hit also reads two offsets, one stored word and a tag. Charge
+    the literal chain for each length and the busiest group's word tests. -/
 def prefer (keys : Array Packing.Item) : Bool := Id.run do
+  let fits := fun (bytes lengths depth : Nat) =>
+    let bucket := bytes + 2
+    lengths < bucket && lengths + depth < bucket + 4
   let mut groups : Std.HashMap Nat Nat := {}
   let mut depth := 0
-  let mut cost := 4
   for (key,_) in keys do
     let n := key.size
-    let windows := count n
-    cost := cost + 3 + 2 * windows
-    if cost >= 83 then return false
-    let sum := groups.getD n 0 + windows
+    let sum := groups.getD n 0 + count n
     groups := groups.insert n sum
     depth := max depth sum
-  let bucket := min 3 (longest keys) + 2
-  return groups.size < bucket && groups.size + depth < bucket + 4
+    unless fits 3 groups.size depth do return false
+  return fits (min 3 (longest keys)) groups.size depth
 
 def rows (operation : String) (keys : Array Packing.Item) : Array String := Id.run do
   let mut body := #[s!"fn {operation} name:bytes -> tag:word", "  let n chunk:word", "  bytes.len n name",
