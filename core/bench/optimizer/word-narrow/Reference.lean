@@ -21,7 +21,7 @@ def main (args : List String) : IO Unit := do
   unless plan.locals.any (fun i => q.decl.slots[i]!.name == "peak") do
     throw (IO.userError "the cell maximum needs only 32 bits")
   let some tags := p.procs.find? (·.decl.name == "tag_bits") | throw (IO.userError "missing tag call")
-  let narrow := (WordNarrow.select p tags).map fun i => tags.decl.slots[i]!.name
+  let narrow := (WordNarrow.select p tags).toList.map fun i => tags.decl.slots[i]!.name
   unless narrow.contains "tag" && !narrow.contains "full" do
     throw (IO.userError "tag_pair returns one narrow and one full word")
   let mut count := 0

@@ -47,7 +47,7 @@ private theorem fits (bounds_ : Bounds e pc slots) (got : readArg slots x = .ok 
   · exact Narrow.below bounds_.atSlot local_ got
   · cases x with
     | lit => contradiction
-    | reg i => exact bounds_.literals i (List.contains_iff_mem.mp all) a got
+    | reg i => exact bounds_.literals i (WordNarrow.Selection.contains_iff_mem.mp all) a got
 
 theorem Form.eval {v : Form} (applies : v.applies e pc dst f x y) (bounds_ : Bounds e pc slots)
     (l : readArg slots x = .ok a) (r : readArg slots y = .ok b)

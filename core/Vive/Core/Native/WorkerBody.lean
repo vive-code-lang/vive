@@ -309,7 +309,7 @@ def Emitter.wordStorage (e : Emitter) : Std.HashSet Nat :=
     let ids := accumulators e
     if ids.isEmpty then e.lowWords else
       let passed := Std.HashSet.ofList (e.proc.code.toList.flatMap actuals)
-      e.lowWords.insertMany (e.narrowWords.filter fun i => ids.contains i && !passed.contains i)
+      e.lowWords.insertMany (ids.toList.filter fun i => e.narrowWords.contains i && !passed.contains i)
 where
   actuals : Instr → List Nat
     | .step (.call _ _ args _) .. => args

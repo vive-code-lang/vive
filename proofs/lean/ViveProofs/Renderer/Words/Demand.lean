@@ -63,13 +63,12 @@ private theorem storage_choice {e : Emitter} {i : Nat} :
   split
   · exact .inl rfl
   simp only [Std.HashSet.contains_insertMany_list]
-  let extra := e.narrowWords.filter fun j =>
-    (Emitter.wordStorage.accumulators e).contains j && !(Std.HashSet.ofList (e.proc.code.toList.flatMap Emitter.wordStorage.actuals)).contains j
+  let extra := (Emitter.wordStorage.accumulators e).toList.filter fun j =>
+    e.narrowWords.contains j && !(Std.HashSet.ofList (e.proc.code.toList.flatMap Emitter.wordStorage.actuals)).contains j
   change (e.lowWords.contains i || extra.contains i) = _ ∨ _
   by_cases hit : i ∈ extra
   · right
-    obtain ⟨mark,ok⟩ := List.mem_filter.mp hit
-    exact ⟨mark,by simpa [Std.HashSet.contains_ofList] using (Bool.and_eq_true_iff.mp ok).2⟩
+    simpa [WordNarrow.Selection.contains_iff_mem,Std.HashSet.contains_ofList] using (List.mem_filter.mp hit).2
   · left
     simp [hit]
 

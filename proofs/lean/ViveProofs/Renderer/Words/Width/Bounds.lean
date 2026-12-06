@@ -16,7 +16,7 @@ theorem selected_fit (reach : Reachable graph policy root argv initialMem proc p
     (used : i ∈ WordNarrow.select graph proc) (read : readArg slots (.reg i) = .ok a) :
     WordNarrow.Fits a := by
   have hit : WordNarrow.shift? (WordNarrow.select graph proc) i 0 = some (.word32 0) := by
-    simp only [WordNarrow.shift?,List.contains_iff_mem,used,↓reduceIte]
+    simp only [WordNarrow.shift?,WordNarrow.Selection.contains_iff_mem,used,↓reduceIte]
     rfl
   have eq := (WordNarrow.reference_shift reach mem shape arity read hit).2
   have v := congrArg UInt64.toNat eq
@@ -27,7 +27,7 @@ theorem selected_fit (reach : Reachable graph policy root argv initialMem proc p
 def Scoped (graph : Checked) (q : Optimizer.Procedure) :=
   ∀ i ∈ q.narrowWords, i ∈ WordNarrow.select graph q.proc ∧ incomingArity graph q.proc = true
 
-private theorem picked (mem : i ∈ (if active && (incomingArities graph).agrees proc then WordNarrow.select graph proc else [])) :
+private theorem picked (mem : i ∈ (if active && (incomingArities graph).agrees proc then WordNarrow.select graph proc else {})) :
     i ∈ WordNarrow.select graph proc ∧ incomingArity graph proc = true := by
   rw [incomingArities_eq] at mem
   split at mem

@@ -84,10 +84,10 @@ theorem selected (h : single e dst f x y yes) :
           by_cases take : i ∈ e.narrowWords
           · refine ⟨.literal k,⟨rfl,rfl,i,take,rfl⟩,?_⟩
             by_cases within : k.toNat % 64 < 32 <;>
-              simp only [WordNarrow.shift?,List.contains_iff_mem,take,within,↓reduceIte,Form.statement,Emission.line,
+              simp only [WordNarrow.shift?,WordNarrow.Selection.contains_iff_mem,take,within,↓reduceIte,Form.statement,Emission.line,
                 Form.spelling,cut,raw,Vive.C.word,String.append_assoc] <;> rfl
           · refine ⟨.scalar,True.intro,?_⟩
-            simp only [WordNarrow.shift?,List.contains_iff_mem,take,↓reduceIte]; rfl
+            simp only [WordNarrow.shift?,WordNarrow.Selection.contains_iff_mem,take,↓reduceIte]; rfl
       | reg i =>
         cases smaller : smallShift e pc x (.reg i)
         · refine ⟨.scalar,True.intro,?_⟩

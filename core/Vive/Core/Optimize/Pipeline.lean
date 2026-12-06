@@ -40,7 +40,7 @@ structure Procedure extends CallBounds.Worker where
   elisions : Elision.Table toWorker
   checkedInputs : Option (List Nat)
   bytePrefix : Option (BytePrefix.Entry proc)
-  narrowWords : List Nat
+  narrowWords : WordNarrow.Selection
   lowCandidates : List Nat
   lowWords : Std.HashSet Nat
   storedWords : StoredWord.Plan proc
@@ -107,7 +107,7 @@ private def plan (graph : Checked) (words : WordNarrow.Summaries) (arities : Ref
     inspection := if options.observeBounds == some p.decl.name then
       some ⟨gaps,base.frames,base.sites.get.observed⟩ else none,
     caseDecisions := if options.variants then Variants.decisions graph.records p else #[], bitDemand,
-    freshOwners := Initialization.select procedures p, elisions, checkedInputs, bytePrefix := BytePrefix.entry? p, narrowWords := if arity then narrow else [],
+    freshOwners := Initialization.select procedures p, elisions, checkedInputs, bytePrefix := BytePrefix.entry? p, narrowWords := if arity then narrow else {},
     lowCandidates := low, lowWords := .ofList storage, storedWords,
     loops,
     cursors := if arity then cursors else [], vacancies := CursorVacancy.select p graph,
