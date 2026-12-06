@@ -65,6 +65,18 @@ for a whole byte view. To copy a window, write
 storage and has length and capacity equal to the number of bytes copied.
 It stays valid after the source loan ends.
 
+Use `byte_buffer_zeroed(size, data)?` when you need zeros. It uses
+`buffer.repeat`. If you already have the bytes, copying them directly
+avoids initializing the buffer twice.
+
+For a large, sparsely used buffer, check the native build flags.
+The default allocator can leave zero pages untouched until you write
+to them. With [extra payload alignment](../tests/integration/allocators/README.md#align-a-fresh-payload),
+an allocation that uses `aligned_alloc` must clear every byte immediately.
+Measure first use and page faults before enabling this option across a package.
+
+## Append or overwrite a range
+
 To append a byte view to an existing `buffer<u8>`, import
 [`owned_vector.vive`](owned_vector.vive) and use
 `vector_extend_bytes(edit data, src)?`. It reserves room once, using
@@ -75,15 +87,21 @@ Use `vector_extend_bytes_reserved(edit data, src)?` to append without
 allocating. An exact fit succeeds. If the view exceeds the remaining
 capacity, the call refuses before changing any bytes or the length.
 
-Use `byte_buffer_zeroed(size, data)?` when you need zeros. It uses
-`buffer.repeat`. If you already have the bytes, copying them directly
-avoids initializing the buffer twice.
+To overwrite a run of elements without allocating, use
+`vector_write_reserved(edit dst, at, src)?` with a `slice<T>`.
+Elements must support copying and forgetting. For a `bytes` source,
+use `vector_write_bytes_reserved(edit dst, at, src)?`.
 
-For a large, sparsely used buffer, check the native build flags.
-The default allocator can leave zero pages untouched until you write
-to them. With [extra payload alignment](../tests/integration/allocators/README.md#align-a-fresh-payload),
-an allocation that uses `aligned_alloc` must clear every byte immediately.
-Measure first use and page faults before enabling this option across a package.
+The write can start anywhere from zero through the current length.
+It keeps the existing suffix if the range ends inside the vector.
+If the range runs past the end, it extends the vector up to
+`at + src.len`. A gap or insufficient capacity leaves the vector
+unchanged. The source must come from distinct storage.
+
+Starting with four live bytes `abcd` and capacity six,
+`vector_write_bytes_reserved(edit data, 2, "xyz")?` yields `abxyz`.
+Writing `"!"` at index one then yields `a!xyz`.
+[Run both forms](tests/byte_buffer/main.vive).
 
 ## Follow one record through both exits
 

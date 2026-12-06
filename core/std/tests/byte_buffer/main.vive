@@ -64,6 +64,9 @@ fn run val size -> answer
   if try vector_extend_bytes_reserved(data,"xyz")
     drop(data)
     fail
+  if try vector_write_bytes_reserved(data,4,"abcde")
+    drop(data)
+    fail
   guard data.len == 6, data[3] == 100, data[4] == 99, data[5] == 99
   vector_extend_bytes_reserved(edit data, "yz")?
   guard data.len == 8, data[5] == 99, data[6] == 121, data[7] == 122
@@ -75,6 +78,9 @@ fn run val size -> answer
   guard copy.len == 4, copy[0] == 99, copy[3] == 42
   vector_assign(edit copy, data[6,2])?
   guard copy.len == 2, copy[1] == 122
+  vector_write_reserved(edit copy, 1, data[6,3])?
+  vector_write_bytes_reserved(edit copy, 1, "Z")?
+  guard copy.len == 4, copy[0] == 121, copy[1] == 90, copy[2] == 122, copy[3] == 33
   let rows:buffer<buffer<u8>>
   buffer.init rows 0 ?
   on fail drop(rows)

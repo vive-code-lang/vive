@@ -1,3 +1,4 @@
+import byte_copy.vive
 import compaction.vive
 
 # The backing buffer knows which prefix is initialized. This library chooses
@@ -65,6 +66,28 @@ static for (append, grow) in [(extend_bytes, true), (extend_bytes_reserved, fals
     for b in src
       byte := u8(b)
       buffer.put vec byte ?
+
+# The live suffix can be discarded only when the incoming values replace
+# it completely. Establish capacity before moving the initialized boundary.
+private fn prepare_write<T>(edit vec, at count) -> append
+  guard at <= vec.len
+  if count <= vec.len -% at return 0
+  guard count <= vec.capacity -% at
+  invoke vector_truncate vec at ?
+  return 1
+
+fn write_reserved<T>(edit vec, at, src:slice<T>)
+  if prepare_write(edit vec, at, src.len)?
+    buffer.extend_from_slice vec src ?
+  else
+    stop = at +% src.len
+    buffer.copy_from_slice vec at stop src ?
+
+fn write_bytes_reserved(edit vec:Vector<u8>, at, src:bytes)
+  if prepare_write(edit vec, at, src.len)?
+    extend_bytes_reserved(edit vec, src)?
+  else
+    byte_copy_into(src, edit vec[at,src.len])?
 
 # Initialize the reserved tail up to stop. Never shrink or reallocate.
 fn extend_to<T>(edit vec, stop, value:T)
