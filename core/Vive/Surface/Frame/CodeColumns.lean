@@ -75,7 +75,7 @@ def Column.read (family : String) (site : Line) (field : String) : Except String
 
 /-- Braced column arguments arrive as one spelling. Separate the label
     without disturbing a qualified code such as Family::Member. -/
-private def splitCell (source : String) : List String :=
+def splitCell (source : String) : List String :=
   let name := source.takeWhile (· != ':')
   if name == source || !Identifier.valid name then [source] else
   let value := source.drop (name.length + 1)
@@ -104,6 +104,9 @@ def constants : List String → List (String × Option String)
     let value := if name == field then none else some (field.drop (name.length + 1))
     (name,value) :: constants rest
 
+def labeledDefault (column : String × Option String) : Option (String × String) :=
+  column.2.map fun value => (column.1.takeWhile (· != ':') ++ ":", value)
+
 /-- Restore a default at its declared position before qualifier, width,
     and lookup checks. Header and body retain their original sites. -/
 def complete (body : Array Line) : Array Line :=
@@ -112,8 +115,7 @@ def complete (body : Array Line) : Array Line :=
     if fields.any (·.contains '=') && fields.any (·.contains ':') then
       let parsed := constants fields
       let schema := parsed.map Prod.fst
-      let defaults := parsed.map fun (field, fallback) =>
-        fallback.map fun value => (field.takeWhile (· != ':') ++ ":", value)
+      let defaults := parsed.map labeledDefault
       body.mapIdx fun i row =>
         if i == 0 then {row with content := .text ("columns" :: schema)}
         else match row.words with
@@ -128,9 +130,6 @@ def qualify (d : Declaration) (locate : Line → Line) : Except String Declarati
   let hdr := {d.header with content := .text (Codes.namedMacro d.header.words)}
   let d := {d with header := hdr, body := complete d.body}
   let some fields := schema? d | return d
-  for row in d.body.extract 1 d.body.size do
-    if let some label := (row.words.drop 1).find? (·.endsWith ":") then
-      (locate row).problem s!"unexpected cell label '{label}': supply a value for a defaulted column in declaration order"
   unless fields.any (·.contains '<') do return d
   let site := locate d.body[0]!
   let pairs ← fields.mapM fun field => do
@@ -208,6 +207,12 @@ def byteToken (hex : String) : String :=
     ((if first then s ++ "\\x" else s).push c,!first)) ("\"",true)
   s.push '"'
 
+/-- A misplaced label survives completion as an extra cell. -/
+private def arityError (name : String) (count : Nat) (cells : List String) : String :=
+  match cells.find? (·.endsWith ":") with
+  | some label => s!"unexpected cell label '{label}': supply a value for a defaulted column in declaration order"
+  | none => s!"'{name}' needs {count} column values"
+
 def bindings (codes : Codes) (group : CodeGroup) (arity : Nat) : Except String (Array (Array String)) := do
   let some attrs := group.attributes | do
     unless arity == 2 do throw "expected a member or (member, value)"
@@ -220,7 +225,7 @@ def bindings (codes : Codes) (group : CodeGroup) (arity : Nat) : Except String (
   group.members.zipIdx.mapM fun ((name,_),i) => do
     let row := d.body[i+1]!
     let cells := row.words.tail.toArray
-    unless cells.size == fields.size do row.problem s!"'{name}' needs {fields.size} column values"
+    unless cells.size == fields.size do row.problem (arityError name fields.size cells.toList)
     let values ← (fields.zip cells).mapM fun (col,raw) =>
       match attrs,col.encoding with
       | .compiled _,.bytes => pure (byteToken raw)
@@ -252,7 +257,7 @@ def Matrix.append (codes : Codes) (fields : Array Column) (locate : Line → Lin
   let site := locate source
   let key :: items := source.words | site.problem "missing code name"
   let name := (key.splitOn "=").head!
-  unless items.length == fields.size do site.problem s!"'{name}' needs {fields.size} column values"
+  unless items.length == fields.size do site.problem (arityError name fields.size items)
   let row ← items.zipIdx.foldlM (Row.append codes fields source site) ⟨#[name],m.tables⟩
   return ⟨m.rows.push {source with content := .text row.values.toList},row.tables⟩
 

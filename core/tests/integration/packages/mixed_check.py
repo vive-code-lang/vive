@@ -697,10 +697,11 @@ int main(void) {
     for invalid in ('1e-', '0x80000000'):
         getter.write_text(original.replace('Zero -0.0', 'Zero ' + invalid))
         command('check', tags, cache, error="Sample_gain: expected a decimal f32 literal")
-    for cells in ('missing: Small Other', 'fallback: Other', 'kind: Small kind: Large Other',
-                  'Other label:', 'Other label: "one" kind: Small'):
+    for cells, label in (('missing: Small Other', 'missing'), ('fallback: Other', 'fallback'),
+                         ('kind: Small kind: Large Other', 'kind'), ('Other label:', 'label'),
+                         ('Other label: "one" kind: Small', 'kind')):
         getter.write_text(original.replace('First kind: Small Other', 'First ' + cells))
-        command('check', tags, cache, error="unexpected cell label")
+        command('check', tags, cache, error=f"'{label}:'")
     row = original.splitlines().index('  First kind: Small Other') + 1
     for value, error in (("MultiwordTestCode", f"line {row}: Channel_kind: 'Kind::MultiwordTestCode' does not fit u8"),
                          ("Absent", "unknown code 'Kind::Absent'"),

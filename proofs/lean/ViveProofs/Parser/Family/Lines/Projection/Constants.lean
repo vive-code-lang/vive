@@ -12,7 +12,7 @@ open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
 namespace Lines
 open Vive.Source (Line)
 namespace Projection
-open Vive.Surface.Frame.CodeColumns (constants interleave complete)
+open Vive.Surface.Frame.CodeColumns (constants interleave complete labeledDefault splitCell)
 
 def Raw (rows : Array Line) := ∀ x ∈ rows.toList, Written x.words
 
@@ -46,15 +46,50 @@ private theorem cols (data : Written xs) : Fields (constants xs) := by
     · contradiction
     · cases eq; exact rest one _
 
-private theorem merged (h : Fields ps) (valid : Written xs) : Written (interleave (ps.map Prod.snd) xs) := by
+private theorem split_cell (ok : Single source) : Written (splitCell source) := by
+  unfold splitCell
+  dsimp only
+  split
+  · simpa [Written] using ok
+  split
+  · simpa [Written] using ok
+  · rw [Written,List.forall_mem_cons]
+    refine ⟨(left ok _).append (by decide : Single ":"),?_⟩
+    simpa using rest ok _
+
+private theorem split_cells {cells : List String} (h : Written cells) : Written (cells.flatMap splitCell) := by
+  intro word hit
+  obtain ⟨src,at_,has⟩ := List.mem_flatMap.mp hit
+  exact split_cell (h _ at_) word has
+
+private theorem merged (h : Fields ps) (valid : Written xs) :
+    Written (interleave (ps.map labeledDefault) xs) := by
   induction ps generalizing xs with
   | nil => exact valid
   | cons x ps ih =>
     obtain ⟨head,tail⟩ := List.forall_mem_cons.mp h
     rw [List.map_cons]
     cases e : x.2 with
-    | some v => rw [interleave]; exact List.forall_mem_cons.mpr ⟨head.2 _ e,ih tail valid⟩
+    | some v =>
+      have fallback : Written (v :: interleave (ps.map labeledDefault) xs) :=
+        List.forall_mem_cons.mpr ⟨head.2 _ e,ih tail valid⟩
+      simp only [labeledDefault, e, Option.map_some]
+      cases xs with
+      | nil => exact fallback
+      | cons key xs =>
+        cases xs with
+        | nil => exact fallback
+        | cons value more =>
+          change Written (if key == x.1.takeWhile (· != ':') ++ ":" then
+            value :: interleave (ps.map labeledDefault) more else
+            v :: interleave (ps.map labeledDefault) (key :: value :: more))
+          split
+          · obtain ⟨_,rest⟩ := List.forall_mem_cons.mp valid
+            obtain ⟨chosen,tail'⟩ := List.forall_mem_cons.mp rest
+            exact List.forall_mem_cons.mpr ⟨chosen,ih tail tail'⟩
+          · exact fallback
     | none =>
+      simp only [labeledDefault, e, Option.map_none]
       cases xs with
       | nil => simp [interleave,Written]
       | cons y ys =>
@@ -76,8 +111,7 @@ theorem fill (h : Raw rows) : Raw (complete rows) := by
       have given := h _ (Array.mem_toList_iff.mpr (Array.getElem_mem live))
       rw [Array.getElem_mapIdx]
       split
-      · change Written ("columns" :: (constants fields).unzip.fst)
-        rw [List.unzip_eq_map]
+      · change Written ("columns" :: (constants fields).map Prod.fst)
         unfold Written
         rw [List.forall_mem_cons]
         refine ⟨(by decide : Single "columns"),?_⟩
@@ -88,9 +122,8 @@ theorem fill (h : Raw rows) : Raw (complete rows) := by
       next key vals eq =>
         rw [eq] at given
         obtain ⟨one,more⟩ := List.forall_mem_cons.mp given
-        change Written (key :: interleave (constants fields).unzip.snd vals)
-        rw [List.unzip_eq_map]
-        exact List.forall_mem_cons.mpr ⟨one,merged names more⟩
+        change Written (key :: interleave ((constants fields).map labeledDefault) (vals.flatMap splitCell))
+        exact List.forall_mem_cons.mpr ⟨one,merged names (split_cells more)⟩
       next => exact given
     · exact h _ mem
   next => exact h _ mem
