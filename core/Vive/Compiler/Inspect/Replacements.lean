@@ -70,7 +70,8 @@ private def declaration (d : Source.Declaration) : Source.Declaration :=
     header := withoutPosition d.header
     body := d.body.map withoutPosition
     missingCalls? := none
-    missingTypes? := none }
+    missingTypes? := none
+    memberLookups? := none }
 
 def sameDeclaration (x y : Source.Declaration) := decide (declaration x = declaration y)
 

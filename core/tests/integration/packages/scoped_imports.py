@@ -168,6 +168,21 @@ fn run_stage(x:word) -> n:word
     for cache in ("cache", "cold"):
         assert invoke(app, *args, cache=cache)["result"] == 12
 
+    impl = """interface Adjust
+  fn step(edit self:Self)
+impl Adjust for Counter<word>
+  step = adjust
+"""
+    source += "fn adjust(edit c:Count)\n  c.value +%= 2\n"
+    (lib / "lib.vive").write_text(source)
+    assert invoke(app, *args)["result"] == 8
+    (lib / "lib.vive").write_text(source + impl)
+    for cache in ("cache", "cold-bound"):
+        assert invoke(app, *args, cache=cache)["result"] == 9
+    (lib / "lib.vive").write_text(source + impl + impl.replace("Adjust","Advance"))
+    for cache in ("cache", "cold-conflict"):
+        invoke(app, cache=cache, error="ambiguous method 'step'")
+
     (app / "lib.vive").write_text("""fn init(x:word) -> n:word = x
 fn run_stage(buffer:word) -> n:word
   let data:buffer<u8>

@@ -2696,6 +2696,14 @@ depends on the choice of `TreeKey` and the absence of competing declarations.
 If a new type could turn a call into a constructor, the package records that
 dependency too. A new, unrelated type leaves those choices unchanged.
 
+A call such as `counter.step()?` can depend on which interfaces
+provide `step` for the type of `counter`. The cache records the
+matching interfaces, even if the set is empty. Adding one can
+select a different procedure. Adding two with the same method
+can make the call ambiguous. In either case Vive rechecks the
+caller. Aliases use the underlying type, including type arguments.
+[Example and edit test](../tests/integration/packages/scoped_imports.py)
+
 The disk cache stores each procedure's checked frame and inputs together.
 A rebuild reads the frames in declaration order and writes only changed rows.
 Large frames can be checked in parallel. Diagnostics still follow declaration order.

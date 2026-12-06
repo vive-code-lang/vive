@@ -376,10 +376,8 @@ def firstMember? (s : Callables) (protocol : String) : Option Callable :=
 
 /-- Look up a method among the receiver's implementations, through the
     caller's imports. Aliases of the same declaration count once. -/
-def boundMember? (s : Callables) (ty method : String) : Except String (Option String) := do
+def boundMember? (s : Callables) (ty method : String) (receiver : Core.Ty) : Except String (Option String) := do
   if s.associated.isEmpty then return none
-  let some type := s.storageType? ty | return none
-  let receiver := type.referent
   let exact := receiver.spelling
   let keys := match receiver with | .named n (_::_) => [exact,n] | _ => [exact]
   let mut found := none
@@ -442,7 +440,8 @@ private def physicalNamespace (root : String) : Bool :=
 
 /-- Try type-specific methods before the free procedure in the caller's scope. -/
 def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
-    (call : String) (expand : String → String) (typeOf findCall : String → m (Option String)) : m (Option (Receiver × String)) := do
+    (call : String) (expand : String → String) (typeOf findCall : String → m (Option String))
+    (observe : Core.Ty → String → m Unit := fun _ _ => pure ()) : m (Option (Receiver × String)) := do
   let root :: rest := (Source.Targets.name call).splitOn "." | return none
   if rest.isEmpty then return none
   let fields := rest.dropLast
@@ -457,7 +456,9 @@ def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
   let written ← liftM (receiverHeads spelling)
   let select (heads : List String) := heads.findSomeM? fun head => findCall (head ++ "_" ++ method)
   if let some target ← select written then return some (receiver,target)
-  if let some target ← liftM (s.boundMember? ty method) then return some (receiver,target)
+  if let some type := s.storageType? ty then
+    observe type.referent method
+    if let some target ← liftM (s.boundMember? ty method type.referent) then return some (receiver,target)
   if let some aliases := s.aliasScope.bind (·.get.toOption) then
     if written.any (fun n => (aliases.alias? n).isSome) then
       let expanded ← liftM (aliases.resolve s.parameters spelling)

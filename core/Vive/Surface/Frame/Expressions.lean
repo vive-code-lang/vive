@@ -786,9 +786,11 @@ structure ResolvedCall where
 def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall) := do
   unless (← get).logical.isSome do return none
   let calls := (← get).calls
+  let observe (receiver : Core.Ty) (method : String) : Compile Unit :=
+    modify fun s => {s with memberLookups := s.memberLookups.insert (receiver,method)}
   let some (receiver,target) ← calls.receiverTarget? t.text (selectedPath (← get).cursor.values?) nameType (fun name => do
     let target ← callTarget name
-    return if ← hasCall (Source.Targets.name target) then some target else none) | return none
+    return if ← hasCall (Source.Targets.name target) then some target else none) observe | return none
   let token := {t with text := target}
   let cursor := (← get).cursor
   return (← lookupCall token).map fun c =>

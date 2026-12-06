@@ -116,10 +116,17 @@ class Visibility:
         for key, value in state["index"].items():
             if key == "bindings":
                 for name, row in value:
+                    proc = "proc/" + name
+                    declaration = state["index"].get(proc) or self.lookup(scope, proc)
+                    member = declaration[0]["interfaceMember"] if declaration else None
                     if row["hasDefault"]:
                         self.owners["default/" + name][i] = True
                     for kind in ("targets", "receivers", "families"):
                         for arg, target in row.get(kind, ()):
+                            if member:
+                                receiver = arg[0] if kind == "targets" else arg
+                                observed = member_key(receiver, member["name"])
+                                self.owners[observed].setdefault(i, set()).add(name)
                             selector = kind + "/" + encode([name, arg])
                             self.owners[selector][i] = target
                     for types, _ in row["targets"]:
@@ -160,7 +167,7 @@ class Visibility:
     def lookup(self, scope, key):
         values = self.owners.get(key, {})
         matches = self.matches(scope, key)
-        if key.startswith(("lookup/", "overrides/")):
+        if key.startswith(("lookup/", "overrides/", "member/")):
             return sorted({name for i in matches for name in values[i]})
         if key == "overlap":
             owners = [values[i] for i in sorted(matches)]
@@ -220,6 +227,10 @@ def binding_keys(name, types):
         yield "families/" + encode([name, receiver["named"]["name"]])
 
 
+def member_key(receiver, name):
+    return "member/" + encode([receiver, name])
+
+
 def observations(product, lookup, edges, full):
     names = set(product["reads"])
     used = set(edges)
@@ -228,6 +239,12 @@ def observations(product, lookup, edges, full):
     # obligations and the absence of higher-priority matches.
     probes = {"vocabulary", "overlap"} | {"proc/" + n for n in product["missingCalls"]}
     probes.update("type/" + n for n in product["missingTypes"])
+    # Adding a bound interface member can outrank a free procedure, or
+    # create a conflict with a method supplied by another interface.
+    for receiver, name in product["memberLookups"]:
+        probes.add(member_key(receiver, name))
+        if isinstance(receiver, dict) and "named" in receiver and receiver["named"]["args"]:
+            probes.add(member_key(receiver["named"]["name"], name))
     probes.update("overrides/" + encode(pair) for pair in product["overrides"])
     for name, types in product["applications"]:
         probes.add("default/" + name)

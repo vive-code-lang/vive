@@ -133,11 +133,13 @@ private structure NameQueries where
   modules : List String
   calls : List String
   types : List String
+  members : List (Ty × String)
 
 private def Admitted.nameQueries (result : Admitted) : NameQueries := Id.run do
   let prepared := result.sources
   let mut calls : Std.HashSet String := {}
   let mut types : Std.HashSet String := {}
+  let mut members : Std.HashSet (Ty × String) := {}
   -- An explicit selection must resolve without a collision, even when unused.
   for a in prepared.localAliases do
     types := types.insert a.name
@@ -154,7 +156,9 @@ private def Admitted.nameQueries (result : Admitted) : NameQueries := Id.run do
         calls := calls.insert name
       for name in d.missingTypes?.getD [] do
         types := types.insert name
-  return ⟨moduleNames.toList,calls.toList,types.toList⟩
+      for member in d.memberLookups?.getD [] do
+        members := members.insert member
+  return ⟨moduleNames.toList,calls.toList,types.toList,members.toList⟩
 
 def Admitted.metadata (result : Admitted) (request : AdmissionRequest) : Json :=
   let queries := result.nameQueries
@@ -167,7 +171,7 @@ def Admitted.metadata (result : Admitted) (request : AdmissionRequest) : Json :=
     (prepared.signatures[symbol]?).map fun call => (symbol,toJson (call.frame.formals.map (·.name)))
   let extra := if (request.dataSymbols.getD []).isEmpty then [] else [("dataReads",dataReads result.image)]
   Json.mkObj <| extra ++ [("files",toJson paths),("localFiles",toJson localFiles),("logical",prepared.logical),("templates",toJson prepared.templates),
-    ("moduleNames",toJson queries.modules),("interfaceTypes",toJson (interfaceTypes result.image)),
+    ("moduleNames",toJson queries.modules),("memberLookups",toJson queries.members),("interfaceTypes",toJson (interfaceTypes result.image)),
     ("logicalUses",toJson prepared.uses),("missingCalls",toJson queries.calls),("missingTypes",toJson queries.types),("entryRanges",ranges),
     ("entryNames",Json.mkObj names),("clientSignatures",Json.mkObj clients),("memoRecords",toJson result.recordTerms)]
 

@@ -100,6 +100,7 @@ structure State where
   calls : Callables := {}
   missingCalls : Std.HashSet String := {}
   missingTypes : Std.HashSet String := {}
+  memberLookups : Std.HashSet (Core.Ty × String) := {}
   tables : Tables := {}
   matchStack : List MatchContext := []
   matchGuards : Std.HashMap Nat (Array Source.Line) := {}
@@ -555,6 +556,7 @@ def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.
     labelPlaces := s.labelPlaces
     wordArithmetic := s.logical.map (·.arithmetic)
     missingCalls? := if s.missingCalls.isEmpty then none else some s.missingCalls.toList
-    missingTypes? := s.typeQueries declaration.missingTypes?}
+    missingTypes? := s.typeQueries declaration.missingTypes?
+    memberLookups? := if s.memberLookups.isEmpty then none else some s.memberLookups.toList}
 
 end Vive.Surface.Frame
