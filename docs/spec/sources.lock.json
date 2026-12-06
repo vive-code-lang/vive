@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b81f3b086b3d6f61a87dca977d06896e072c969b",
+  "reviewed_commit": "0ba2075aec2cfdba1a9af914f9b582cd5d082149",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18836,7 +18836,10 @@
     },
     {
       "path": "core/std/splitmix64.vive"
+    },
+    {
+      "path": "core/Vive/C/Views/Runtime/Elements.lean"
     }
   ],
-  "review_reason": "Review generic typed equality, receiver calls, compact result groups and the shared SplitMix64 source."
+  "review_reason": "Review typed host ranges and equality, package name resolution and imported wrapper calls"
 }

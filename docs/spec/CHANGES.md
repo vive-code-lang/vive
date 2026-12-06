@@ -85,6 +85,15 @@ retains its upper bound. Native entries and foreign grants check
 typed element counts against the remaining addressable space
 before scaling to bytes. Empty and invalid ranges behave as before.
 
+[Package imports](../../core/design/packages.md) share the index of type
+providers across files. The cache remembers the names that could change an
+alias, a constructor or a call. A wrapper imported into a loop can expose
+a constant argument to the same worker specialization as a direct caller.
+
+The [reader for emitted C](../../core/design/packages.md) checks the count,
+width, alignment and address of each typed host range. It can certify
+byte equality under the standard C `memcmp` contract.
+
 Existing callers need no changes.
 
 ## Draft 453 / contract 466 — reuse named operands and specialize shared workers
@@ -8325,3 +8334,5 @@ Interface review at `d9879a5355887e35036f7602239c266e82b8e422`: Review plain con
 Interface review at `cf748dd906b84683838d693298232af2425a42aa`: Review the resolved file environment returned by package loading.
 
 Interface review at `b81f3b086b3d6f61a87dca977d06896e072c969b`: Review generic typed equality, receiver calls, compact result groups and the shared SplitMix64 source.
+
+Interface review at `0ba2075aec2cfdba1a9af914f9b582cd5d082149`: Review typed host ranges and equality, package name resolution and imported wrapper calls
