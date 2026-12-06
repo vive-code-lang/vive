@@ -55,7 +55,7 @@ structure Node where
   stateTypes : List Ty
   /-- Crossing the header boundary requires replanning even with unchanged callees. -/
   changesStore : Bool
-  scalarLeaf : Bool
+  directEntry : Bool
   carriesBanks : Bool
   saves : Bool
   calls : List String
@@ -117,8 +117,16 @@ def dependencies (residents : Std.HashMap String ResidentCall) (q : CheckedProc)
 
 def plainValue (g : Checked) (ty : Ty) := (ObjectShape.ofType g.records ty).isOk
 
-def scalarLeaf (g : Checked) (deps : CheckedProc → List String) (q : CheckedProc) :=
-  (deps q).isEmpty && q.decl.slots.all fun s => plainValue g s.ty
+/-- Shared disposer identity need not force a second call for an entry
+    with only values and loans. Co-locate leaves and single-call
+    adapters. A header can own a leaf without a linked dependency. -/
+def directEntry (g : Checked) (deps : CheckedProc → List String) (q : CheckedProc)
+    (header := false) : Bool :=
+  let localBody := !q.decl.cold && q.decl.nativeLeaf.isNone
+  match deps q with
+  | [] => q.decl.slots.all fun s => (localBody && s.ty.isLoan) || plainValue g s.ty
+  | [_] => !header && localBody && CallPlacement.forwardsFrame q
+  | _ => false
 
 /-- Count a store type once per host, even if several formals use it. -/
 def storeTypes (d : Proc) : List Ty :=
@@ -170,7 +178,7 @@ def describe (workers : Workers) (editors : Std.HashMap String ResidentCall) (fl
     privateWorker := q.decl.isPrivate, materialized := (suppliedLeaf workers.graph.records q.decl).isNone
     stateTypes := storeTypes q.decl ++ handles
     changesStore := (Body.pack q).linksStore false editors
-    scalarLeaf := scalarLeaf workers.graph deps q, price := importPrice q
+    directEntry := directEntry workers.graph deps q, price := importPrice q
     carriesBanks := (flags.getD n 0).testBit 0, saves := hostOnly && saves closed q, calls := deps q }
 
 /-- Local workers introduce no external callers. Archive entries can receive
@@ -225,7 +233,7 @@ def divideHosts (workers : Workers) (deps : CheckedProc → List String) (c : Co
   let counts := hostCounts (workers.index.handles ++ states)
   exports.partition fun e =>
     let n := workers.exportRoot e
-    e.host && (scalarLeaf workers.graph deps workers.byName[n]! ||
+    e.host && (directEntry workers.graph deps workers.byName[n]! e.headerInline ||
       (!e.headerInline && c.fresh n && (state n).all (counts.getD · 0 == 1)))
 
 /-- A slice can omit unrelated hosts. Follow all available inline entries

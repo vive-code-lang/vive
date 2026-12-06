@@ -61,9 +61,15 @@ def Emitter.signature (e : Emitter) (suffix := "") (reserved := false) : String 
     cParameters ((if reserved then ["uint64_t first"] else []) ++
       (if e.banked then ["struct vive_row *const *banks"] else []) ++ params) ++ ")"
 
+inductive InlinePolicy where
+  | always | clones | host
+  deriving BEq
+
 structure InlineRoot where
   name : String
-  clonesOnly : Bool
+  policy : InlinePolicy
+
+def InlineRoot.requestsClones (root : InlineRoot) := root.policy != .always
 
 def WorkerPlan.prototype (w : WorkerPlan) (v : WorkerVariant := .ordinary)
     (suffix : String := "") (outlined : Bool := false)
@@ -72,8 +78,9 @@ def WorkerPlan.prototype (w : WorkerPlan) (v : WorkerVariant := .ordinary)
   let qualifier := if e.proc.decl.cold then "static __attribute__((cold, noinline)) "
     else if outlined || e.debugInfo.any (·.stepping) then "static __attribute__((noinline)) "
     else if let some root := inlineRoot then
-      -- Target clones need to see this body even when it exceeds the inlining budget.
-      let clones := if root.clonesOnly then " && defined(VIVE_TARGET_CLONES) && !defined(VIVE_DISABLE_ASM)" else ""
+      -- Expose a forwarding frame even when host entry checks make the call look cold.
+      let forward := root.policy == .host && CallPlacement.forwardsFrame e.proc
+      let clones := if root.requestsClones && !forward then " && defined(VIVE_TARGET_CLONES) && !defined(VIVE_DISABLE_ASM)" else ""
       "static inline\n#if (defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)" ++
         clones ++ "\n__attribute__((always_inline))\n#endif\n"
     else "static inline "
@@ -124,7 +131,7 @@ private def inlineChildren (workers : List WorkerPlan) (root : InlineRoot) :
     if shared.contains name || chosen.contains name then continue
     if let some (lengths,calls) := edges[name]? then
       let specialized := !fixed.isEmpty && lengths.any fun i => fixed[i]?.getD false
-      chosen := chosen.insert name ⟨name, !specialized⟩
+      chosen := chosen.insert name ⟨name, if specialized then .always else .clones⟩
       pending := calls ++ pending
   return chosen
 
@@ -140,12 +147,12 @@ def workerPrototypes (workers : List WorkerPlan) (inlineRoot : Option InlineRoot
     let inlineEntry := inlineRoot.bind fun root =>
       if root.name == name then
         if e.proc.decl.nativeLeaf.isNone &&
-            (!root.clonesOnly || (!e.banked && !e.frames.privateBanks.contains name)) then some root else none
-      else children[name]?.filter fun child => root.clonesOnly || !child.clonesOnly
+            (!root.requestsClones || (!e.banked && !e.frames.privateBanks.contains name)) then some root else none
+      else children[name]?.filter fun child => root.requestsClones || !child.requestsClones
     let signature := e.prototype (outlined := CallPlacement.relocation e.proc) (inlineRoot := inlineEntry)
     -- A loop worker outside the inlined chain can survive as a baseline-only
     -- function. Give its typed entry the same targets requested by the driver.
-    let dispatch := inlineRoot.any (·.clonesOnly) && inlineEntry.isNone &&
+    let dispatch := inlineRoot.any (·.requestsClones) && inlineEntry.isNone &&
       !e.loops.offers.isEmpty && e.canSpecialize && !e.debugInfo.any (·.stepping)
     (e, if dispatch then HostABI.specialize signature else signature)
 

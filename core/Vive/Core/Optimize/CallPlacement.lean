@@ -3,6 +3,22 @@ import Vive.Core.IR.Program
 
 namespace Vive.Core.CallPlacement
 
+/-- An adapter between calling conventions. There is one call, with
+    only scalar assignments and loan projections around it. The adapter
+    can disappear into a wrapper without copying its callee there. -/
+def forwardsFrame (p : CheckedProc) : Bool := Id.run do
+  let mut called := false
+  for ins in p.code do
+    match ins with
+    | .ret .. => pure ()
+    | .step (.call ..) .. =>
+      if called then return false
+      called := true
+    | .step op .. =>
+      unless op matches .set .. | .move .. | .borrow .. | .endLoans .. | .clear .. do return false
+    | _ => return false
+  return called && p.decl.slots.all (fun s => s.ty.isScalar || s.ty.isLoan)
+
 /-- Can the common success path finish without successful growth of this
     backing? Walk checked successors. A reserve refusal keeps its own edge. -/
 private def bypasses (p : CheckedProc) (store : Nat) : Bool := Id.run do

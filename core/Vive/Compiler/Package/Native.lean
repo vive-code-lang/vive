@@ -214,7 +214,8 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let direct := Std.HashSet.ofList recipe.directCalls
   -- A linked host needs no raw worker bridge when every path calls vv_exec.
   let bodies := if recipe.host && recipe.sharedFrame then {l with workerFrames := []} else l
-  let defs ← bodies.definitions (some ⟨root, true⟩) (wrappers := wrappers)
+  let policy : Native.InlinePolicy := if recipe.host then .host else .clones
+  let defs ← bodies.definitions (some ⟨root, policy⟩) (wrappers := wrappers)
     (direct := direct.contains) (inheritFrom := guarded.map (·.toModule))
   let mut remarks := #[]
   for worker in l.workerFrames do
@@ -246,10 +247,7 @@ def stateProducts (entries : List Recipe) (headers : ProviderHeaders) (protect :
   let mut records : Std.HashMap String Record := {}
   let mut types := []
   for entry in entries do
-    let [body] := entry.bodies | throw "expected a linked state entry"
-    unless !entry.stateTypes.isEmpty && (if entry.host then body.decl.nativeLeaf matches some (.linked _)
-        else body.decl.nativeLeaf matches some (.indirect _)) do throw "expected a state entry or lender"
-    types := body.decl.slots.map (·.ty) ++ entry.stateTypes ++ types
+    types := entry.bodies.flatMap (fun b => b.decl.slots.map (·.ty)) ++ entry.stateTypes ++ types
     for r in entry.records do records := records.insert r.name r
   let graph : Checked := {records := records.toList.map Prod.snd, procs := []}
   let layout ← Native.Layout.make graph types
@@ -257,9 +255,10 @@ def stateProducts (entries : List Recipe) (headers : ProviderHeaders) (protect :
   let decls ← layout.emit graph (providerIncludes := includes headers layout [])
   entries.zipIdx.mapM fun (entry,i) => do
     let (g,l) ← entry.prepare
-    -- Each linked proxy is procedure zero in its own single-entry graph.
-    let name := l.toModule.symbol entry.roots.head!.1 ++ "_" ++ toString i
-    renderUnit entry g {l with layout, localSymbols := #[name]} (if i == 0 then decls else "") headers
+    -- Different entries can import the same worker into one translation unit.
+    let m := l.toModule
+    let names := l.graph.procs.toArray.map fun q => m.symbol q.decl.name ++ "_" ++ toString i
+    renderUnit entry g {l with layout, localSymbols := names} (if i == 0 then decls else "") headers
       (protect.contains entry.symbol)
 
 /-- Keep all declarations together even when the driver publishes each

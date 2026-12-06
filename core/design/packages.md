@@ -654,6 +654,12 @@ The C compiler can then simplify the loop with the element count already known.
 Shared workers and calls that loop transformations may duplicate
 keep their usual inlining policy.
 
+A host entry can also own a worker that reads or edits borrowed
+storage. If the worker just forwards one call through scalar values
+and loans, Vive asks the native compiler to inline that adapter into
+the entry. The shared callee can stay in its own unit. This removes
+one frame handoff without importing the callee into every caller.
+
 To specialize several paths behind one public dispatcher, put the local
 request on each worker. For example, suppose `decode` chooses between
 two private procedures in `read.vive`.

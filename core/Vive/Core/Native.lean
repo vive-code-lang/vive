@@ -84,8 +84,8 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
   -- Scalar results are committed by the public wrapper. Keep that ABI
   -- adapter and its worker together so the temporaries can become SSA.
   let inlineRoot : Option Native.InlineRoot :=
-    if entry.fuseResultAdapter || inlineRequested then some ⟨proc, false⟩
-    else if !embedded && binding.isNone then some ⟨proc, true⟩ else none
+    if entry.fuseResultAdapter || inlineRequested then some ⟨proc, .always⟩
+    else if !embedded && binding.isNone then some ⟨proc, .host⟩ else none
   let workers ← entry.lowering.render inlineRoot tables prepared [entry.wrapper.code] entry.wrapper.snapshots
   let foreigns := if embedded then [] else entry.providers.map fun (name, shape) => Native.foreignPrototype name shape
   let unit := {workers with declarations := entry.includes ++ workers.declarations ++ foreigns}
