@@ -25,7 +25,9 @@ abbrev item := ref "family-row"
 abbrev actual := ref "template-argument"
 def pack := literal "[" ⋅ optional (sequence item) ⋅ literal "]"
 def arguments := paren (optional (sequence actual))
-def names := sequence ident
+abbrev parameter := ref "family-parameter"
+def braced := literal "{" ⋅ ident ⋅ literal "}"
+def names := sequence parameter
 def definition (kind : Bool) := literal (Declared.tag kind) ⋅ ref "template-head"
 def use (kind : Bool) := literal (Declared.invocation kind) ⋅ ident ⋅ ref "template-arguments"
 def definitionName (kind : Bool) := if kind then "fragment-header" else "family-header"
@@ -38,7 +40,8 @@ def values : Rules := [
   ("family-constant", Rule.token "FLOAT"), ("family-constant", Rule.token "BYTE-STRING")]
 
 def named : Rules := [
-  ("family-names", names), ("family-parameters", ident), ("family-parameters", paren (ref "family-names")),
+  ("family-parameter", ident), ("family-parameter", braced),
+  ("family-names", names), ("family-parameters", parameter), ("family-parameters", paren (ref "family-names")),
   ("family-row", cell), ("family-row", paren (sequence cell)),
   ("template-argument", cell), ("template-argument", pack),
   ("template-head", head), ("template-arguments", arguments),

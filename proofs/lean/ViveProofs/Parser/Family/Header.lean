@@ -10,7 +10,7 @@ open Vive.Surface
 def Header (scope : Option Frame.Family.Scope) (s : Cursor) (f : Frame.Family) (t : Cursor) (splice := false) :=
   (token s).text = "static" ∧ (token (advance s)).text = (if splice then "expand" else "for") ∧
     ∃ tuple u v, Probe true "(" (advance (advance s)) tuple u ∧
-      Parameters tuple u f.names.toList v ∧ (token v).text = "in" ∧
+      Parameters tuple u f.names.toList v scope.isSome ∧ (token v).text = "in" ∧
       Table scope tuple f.names.size (advance v) f.rows t
 
 theorem header_iff : Reads (Frame.familyHeader scope splice) s f t ↔ Header scope s f t splice := by
@@ -27,7 +27,7 @@ theorem header_iff : Reads (Frame.familyHeader scope splice) s f t ↔ Header sc
 
 theorem Header.names (h : Header scope s f t splice) : f.names.toList.Nodup ∧ 0 < f.names.size := by
   obtain ⟨_,_,_,_,_,_,p,_⟩ := h
-  exact ⟨p.1,List.length_pos_iff.mpr p.nonempty⟩
+  exact ⟨p.distinct,List.length_pos_iff.mpr p.nonempty⟩
 
 theorem Header.width (h : Header scope s f t splice) (present : row ∈ f.rows.toList) : row.size = f.names.size := by
   obtain ⟨_,_,tuple,_,_,_,p,_,tb⟩ := h

@@ -801,6 +801,12 @@ For a signed decimal in a floating column, the [rounding proof](../../proofs/lea
 
 A top-level `fragment Name(parameters)` defines a reusable sequence of source lines. An indented `expand Name(arguments)` inserts them at the call site before locals and control flow are elaborated. Parameters and arguments follow the declaration-family substitution rules. A fragment can use the caller's places, labels, arithmetic mode and refusal continuation. Each direct importer can expand it, and a fragment can expand another visible fragment. Recursive expansion is rejected at the recursive use. Within an assembly leaf, an ordinary `|` line retains its assembler text exactly. In a family, static expansion or fragment, start a line with `|>` to substitute a braced integer or identifier. With `width` bound to 16, `|> movq ${width}, %[result]` uses the immediate `$16`. Bare assembler words are literal. [Assembly templates](../../core/tools/native.md) Execution and native-library exports use the owning procedure's existing frame.
 
+Families, fragments and static loops accept both `name` and `{name}`
+as parameters. A bare parameter replaces whole occurrences of `name`
+and explicit interpolations such as `prefix_{name}`. A braced parameter
+replaces only `{name}`, including inside longer names. Each parameter
+name must be distinct even after removing the braces.
+
 In a logical procedure, `static bytes SYMBOL` or `static bytes SYMBOL as LOCAL`
 introduces a read-only `bytes` view in the current lexical scope.
 The [package](../../core/design/packages.md#compute-a-shared-byte-array-at-build-time)
@@ -815,6 +821,16 @@ arguments. Substituted accesses use the types and permissions of their
 actual places. Enumeration does not reveal private layouts, select a
 variant case, or inspect a type parameter. A code family of the same
 name takes precedence.
+
+For example, `static for {field} in Limits` followed by
+`target.{field} = field` assigns the caller's value named `field` to
+each selected member. The [field operations](../SYNTAX.md#visit-and-copy-record-fields)
+use braced loop parameters to preserve names supplied by the caller.
+
+In a logical body, an inner static loop reads its list or declaration
+in the enclosing scope. Within its indented body, a braced parameter
+shadows only the braced spelling of an outer parameter with the same
+name. Dedenting past the inner loop restores the enclosing scope.
 
 A block following an indented `expand` continues the last block opened
 by the fragment. The [set-bit traversal](../SYNTAX.md#build-a-record-that-owns-several-collections)
@@ -1072,8 +1088,9 @@ family-header = "family", template-head ;
 static-header = "static", "for", family-parameters, "in", ( family-rows | code-name ) ;
 fragment-header = "fragment", template-head ;
 template-head = IDENT, "(", [ family-names ], ")" ;
-family-names = IDENT, { ",", IDENT } ;
-family-parameters = IDENT | "(", family-names, ")" ;
+family-parameter = IDENT | "{", IDENT, "}" ;
+family-names = family-parameter, { ",", family-parameter } ;
+family-parameters = family-parameter | "(", family-names, ")" ;
 family-instance = "instantiate", IDENT, template-arguments ;
 fragment-call = "expand", ( IDENT | family-name ), template-arguments ;
 template-arguments = "(", [ template-argument, { ",", template-argument } ], ")" ;

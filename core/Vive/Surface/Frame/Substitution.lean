@@ -7,6 +7,11 @@ abbrev Bindings := Std.HashMap String String
 
 def environment (names values : Array String) : Bindings := Std.HashMap.ofList (names.toList.zip values.toList)
 
+/-- A braced-only parameter has a separate key. Unbraced parameters
+    continue to allow interpolation. -/
+def interpolation (env : Bindings) (name : String) : Option String :=
+  env["{" ++ name ++ "}"]? <|> env[name]?
+
 def nameEnd (s : String) (i : String.Pos) : String.Pos :=
   if _h : i.byteIdx < s.utf8ByteSize then
     let c := s.get i
@@ -59,7 +64,7 @@ def step (s : String) (env : Bindings) (i : String.Pos) : Step :=
     let stop := nameEnd s j
     let name := s.extract j stop
     if s.get stop == '}' then
-      match env[name]? with
+      match interpolation env name with
       | some v => ⟨s.next stop, some (name.length+2,v)⟩
       | none => {stop}
     else {stop}

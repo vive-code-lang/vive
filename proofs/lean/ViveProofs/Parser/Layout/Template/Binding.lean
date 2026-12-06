@@ -26,32 +26,39 @@ theorem bind_name (bindings : Std.HashMap String String) (name : String) :
   · exact Diagnostics.Substitution.text_eq ..
   · rfl
 
-def copy (env : Std.HashMap String String) (removed : Nat) (t : Token) :=
-  {t with text := substitution env t.text,column := t.column-removed}
+def envAt (env : Std.HashMap String String) (ts : Array Token) (i : Nat) :=
+  (Frame.rowEnvironments ts env)[i]?.getD env
+
+def copy (env : Std.HashMap String String) (ts : Array Token) (removed i : Nat) (t : Token) :=
+  {t with text := substitution (envAt env ts i) t.text,column := t.column-removed}
 
 def Instantiated (names values : Array String) (removed : Nat) (ts out : Array Token) :=
-  ∃ template, Rejoin ts 0 template ∧ out.toList = template.map (copy (environment names values) removed)
+  ∃ template, Rejoin ts 0 template ∧
+    out.toList = template.mapIdx (copy (environment names values) template.toArray removed)
 
 theorem row_iff : bindRow names values removed (rowTemplate ts) = out ↔ Instantiated names values removed ts out := by
   have eq : (bindRow names values removed (rowTemplate ts)).toList =
-      (rowTemplate ts).toList.map (copy (environment names values) removed) := by
-    simp [bindRow,bind_name,copy,environment]
+      (rowTemplate ts).toList.mapIdx (copy (environment names values) (rowTemplate ts) removed) := by
+    simp only [bindRow,Array.toList_mapIdx,bind_name]
+    rfl
   constructor
   · rintro rfl
-    exact ⟨_,source ts,eq⟩
+    exact ⟨_,source ts,by simpa using eq⟩
   · rintro ⟨template,model,spelled⟩
-    rw [model.unique (source ts)] at spelled
+    rw [model.unique (source ts),Array.toArray_toList] at spelled
     exact Array.toList_inj.mp (eq.trans spelled.symm)
 
 theorem Instantiated.origin (h : Instantiated names values removed ts out) (hit : t ∈ out.toList) :
-    ∃ i j, i < j ∧ j ≤ ts.size ∧
-      (∀ k, i ≤ k → k < j → ts[k]!.line = ts[i]!.line ∧ ts[k]!.column = ts[i]!.column + (spelling ts i k).length) ∧
-      t = {ts[i]! with text := substitution (environment names values) (spelling ts i j),column := ts[i]!.column-removed} := by
+    ∃ i j k, i < j ∧ j ≤ ts.size ∧ k < (rowTemplate ts).size ∧
+      (∀ a, i ≤ a → a < j → ts[a]!.line = ts[i]!.line ∧ ts[a]!.column = ts[i]!.column + (spelling ts i a).length) ∧
+      t = {ts[i]! with text := substitution (envAt (environment names values) (rowTemplate ts) k) (spelling ts i j),column := ts[i]!.column-removed} := by
   obtain ⟨template,trace,eq⟩ := h
-  rw [eq] at hit
-  obtain ⟨word,mem,rfl⟩ := List.mem_map.mp hit
-  obtain ⟨i,j,_,e⟩ := trace.member mem
-  refine ⟨i,j,e.bounds.1,e.bounds.2,fun _ => e.position,?_⟩
+  have arrived := trace.unique (source ts)
+  subst template
+  rw [eq,Array.toArray_toList] at hit
+  obtain ⟨k,inside,rfl⟩ := List.mem_mapIdx.mp hit
+  obtain ⟨i,j,_,e⟩ := trace.member (List.getElem_mem inside)
+  refine ⟨i,j,k,e.bounds.1,e.bounds.2,by simpa using inside,fun _ => e.position,?_⟩
   rw [e.origin]
   rfl
 

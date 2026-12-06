@@ -41,7 +41,7 @@ theorem Formals.distinct (h : Formals s ns t) : ns.toList.Nodup := by
   unfold Formals at h
   split at h
   · simp [h.1]
-  · exact h.1
+  · exact h.distinct
 
 theorem Formals.closes (h : Formals s ns t) : Span s t ∧ Closing ")" t := by
   unfold Formals at h

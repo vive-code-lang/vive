@@ -29,7 +29,7 @@ private theorem forward (h : parameter? source pos = some (name,stop)) : pos.byt
     · cases h
 
 def value (file : String) (site : Site) (env : Bindings) (name : String) : Except String String := do
-  let some v := env[name]? | failAt file site "S_SYNTAX" s!"unknown assembly parameter '{name}'"
+  let some v := Substitution.interpolation env name | failAt file site "S_SYNTAX" s!"unknown assembly parameter '{name}'"
   unless Identifier.valid v || v.front.isDigit do
     failAt file site "S_SYNTAX" s!"assembly parameter '{name}' needs an integer or identifier"
   return v

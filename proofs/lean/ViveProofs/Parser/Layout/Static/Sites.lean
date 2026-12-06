@@ -69,7 +69,7 @@ private theorem parents (h : Selected codes path ts i (.family f) first body) :
 
 private theorem bound (h : Pattern.Binds p row made) : Traced p.origins made.toList := by
   intro t mem
-  obtain ⟨i,j,pos,last,_,rfl⟩ := Template.Instantiated.origin h mem
+  obtain ⟨i,j,_,pos,last,_,_,rfl⟩ := Template.Instantiated.origin h mem
   have live : i < p.source.size := Nat.lt_of_lt_of_le pos last
   have raw : p.source[i]! ∈ p.source.toList := by
     rw [getElem!_pos p.source i live,Array.mem_toList_iff]

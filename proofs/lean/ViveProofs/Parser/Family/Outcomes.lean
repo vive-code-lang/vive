@@ -33,16 +33,17 @@ private theorem series {item : Parse α} {more} (entry : Ends item) (after : End
     have shrinks := (marker.next raw).smaller (by simp [word]) (Span.refl (s:=advance u))
     exact Nat.lt_of_lt_of_le shrinks raw.available
 
-private theorem name : Ends (do return (← identifier).text) := by
+private theorem name (joined) : Ends (Frame.Family.parameter joined) := by
   intro base _
+  unfold Frame.Family.parameter
   resolve Total.After.expect
 
-theorem parameters_end (tuple) : Ends (Frame.Family.parameters tuple) := by
+theorem parameters_end (tuple) (joined := false) : Ends (Frame.Family.parameters tuple joined) := by
   intro base term
   let more := if tuple then accept "," else pure false
   have mark : Ends more := by intro base _; unfold more; resolve Total.After.expect
   have comma : Continues more := by intro s t h; cases tuple <;> simp [more] at h; exact h
-  have all := series name mark comma term
+  have all := series (name joined) mark comma term
   unfold more at all
   unfold Frame.Family.parameters
   resolve Total.After.expect
@@ -133,7 +134,7 @@ private theorem table (scope) (tuple) (arity) : Ends (Frame.Family.table scope t
 
 theorem ends (scope) (splice := false) : Ends (Frame.familyHeader scope splice) := by
   intro base term
-  have params (tuple) := parameters_end tuple term
+  have params (tuple) := parameters_end tuple scope.isSome term
   have items (tuple) (n) := table scope tuple n term
   unfold Frame.familyHeader
   resolve params, items

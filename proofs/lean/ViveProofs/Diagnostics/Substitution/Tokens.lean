@@ -38,7 +38,7 @@ def token (env : Bindings) (c : Char) (cs : Chars) : Segment :=
   else if c.isAlpha || c == '_' then ⟨c::name,env[String.mk (c::name)]?⟩
   else if c == '{' then
     if (cs.dropWhile identifier).head? == some '}' then
-      match env[String.mk name]? with
+      match interpolation env (String.mk name) with
       | some v => ⟨c::name ++ ['}'],some v⟩
       | none => ⟨c::name,none⟩
     else ⟨c::name,none⟩
@@ -64,7 +64,9 @@ theorem symbol (env : Bindings) (c : Char) (cs : Chars) (matched : (token env c 
   simp only [token] at *
   repeat' first | split | simp_all only [ite_true,ite_false,Bool.false_eq_true,reduceCtorEq,Option.some.injEq]
   · exact ⟨_,matched,.inl rfl⟩
-  · refine ⟨String.mk (cs.takeWhile identifier),?_,Or.inr ?_⟩ <;> simp_all
+  · cases h : env["{" ++ String.mk (cs.takeWhile identifier) ++ "}"]? with
+    | none => refine ⟨String.mk (cs.takeWhile identifier),?_,Or.inr ?_⟩ <;> simp_all [interpolation]
+    | some v => refine ⟨"{" ++ String.mk (cs.takeWhile identifier) ++ "}",?_,Or.inl ?_⟩ <;> simp_all [interpolation]
 
 theorem word (h : Suffix s i cs) : nameEnd s ⟨i⟩ = ⟨i + width (cs.takeWhile identifier)⟩ := by
   induction cs generalizing i with
@@ -150,7 +152,7 @@ theorem step_eq (env : Bindings) (input : Suffix s i (c::cs)) :
   · dsimp only [name,more] at *
     split
     · rename_i yes
-      cases env[String.mk (cs.takeWhile identifier)]? <;> simp [Segment.atByte,j,Nat.add_assoc]
+      cases interpolation env (String.mk (cs.takeWhile identifier)) <;> simp [Segment.atByte,j,Nat.add_assoc]
       have yes' := beq_iff_eq.mp yes
       obtain ⟨rest,eq⟩ := List.head?_eq_some_iff.mp yes'
       have next := part.advance

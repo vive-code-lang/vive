@@ -42,17 +42,24 @@ theorem Plan.rebind (src : Plan path line row k env pad ps) (bind_ : Subsumes en
     obtain ⟨_,ok⟩ := parts.rebind bind_
     exact ⟨_,.interpolated payload ok⟩
 
+/-- The symbolic value of a formal is its identifier in either binding mode. -/
+def formals (names : Array String) :=
+  environment names (names.map Vive.Surface.Frame.Family.unbraced)
+
 def Supports (names : Array String) (env : HashMap String String) :=
-  ∀ name ∈ names.toList, ∃ v, Bound env name v
+  ∀ name, name ∈ names.toList ∨ ("{" ++ name ++ "}") ∈ names.toList → ∃ v, Bound env name v
 
 theorem Supports.subsumes (h : Supports names env) (distinct : names.toList.Nodup) :
-    Subsumes (environment names names) env := by
+    Subsumes (formals names) env := by
   intro name value used
-  obtain ⟨i,mem,_⟩ := ((bindings (values:=names.toList) distinct rfl).2 name value).mp used.1
-  exact h _ (List.mem_of_getElem? mem)
+  have key_in (key) (hit : (formals names)[key]? = some value) : key ∈ names.toList := by
+    have same : (names.map Vive.Surface.Frame.Family.unbraced).toList.length = names.toList.length := by simp
+    obtain ⟨_,mem,_⟩ := ((bindings distinct same).2 key value).mp hit
+    exact List.mem_of_getElem? mem
+  exact h name (used.keys.imp (key_in _) (key_in _))
 
 def Symbolic (names : Array String) (row : String) :=
-  ∃ ps, Plan "" 1 row 0 (environment names names) "" ps
+  ∃ ps, Plan "" 1 row 0 (formals names) "" ps
 
 theorem Symbolic.fills (ok : Symbolic names row) (h : Supports names env) (distinct : names.toList.Nodup)
     (aligned_ : Aligned row indent) (o : RowOrigin) (file pad : String) :
@@ -63,18 +70,18 @@ theorem Symbolic.fills (ok : Symbolic names row) (h : Supports names env) (disti
   exact ⟨_,(rendered_iff aligned_).mpr reading,reading⟩
 
 private theorem symbolic_iff :
-    (expandLine "" {number:=1} row 0 (environment names names) "").isOk ↔ Symbolic names row := by
+    (expandLine "" {number:=1} row 0 (formals names) "").isOk ↔ Symbolic names row := by
   have align : Aligned row 0 := fun _ => Nat.zero_le _
   constructor
   · intro ok
-    cases e : expandLine "" {number:=1} row 0 (environment names names) "" with
+    cases e : expandLine "" {number:=1} row 0 (formals names) "" with
     | error => rw [e] at ok; cases ok
     | ok out =>
       obtain ⟨parts,spec,_⟩ := (rendered_iff align).mp e
       exact ⟨parts,spec⟩
   · rintro ⟨parts,h⟩
     let seed : RowOrigin := {number:=1}
-    let shape : Rendered "" seed row 0 (environment names names) "" (parts.foldl Diagnostics.Substitution.emit ⟨"",seed⟩) :=
+    let shape : Rendered "" seed row 0 (formals names) "" (parts.foldl Diagnostics.Substitution.emit ⟨"",seed⟩) :=
       ⟨parts,h,rfl⟩
     rw [(rendered_iff align).mpr shape]
     rfl

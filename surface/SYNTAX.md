@@ -374,6 +374,14 @@ Inside a procedure, `static for field in Cursor` expands its body once
 for each declared field. Use `(field, index)` for the zero-based position.
 Each copy is checked against the actual field type.
 
+In a static loop, family or fragment, a parameter declared as `{field}`
+replaces only occurrences of `{field}`. A bare `field` can still refer to
+a local or to a member named `field`. A parameter declared as `field`
+replaces both spellings. Inside another static loop,
+`static for {i} in [0, {i}]` uses the outer `{i}` to choose the
+second value. Within the inner body, `{i}` refers to the selected
+value and a bare `i` keeps its outer meaning.
+
 For the common cases, select `std = { modules = ["record_fields"] }` in
 your package dependencies or import [record_fields.vive](../core/std/record_fields.vive)
 by file. Given `emit(name:bytes, value:word)` and the `Cursor` above,
@@ -396,6 +404,16 @@ tag fits. If the visitor refuses, earlier calls have already happened.
 Choose an explicit list when adding a field must leave a wire format
 unchanged. The [package client](../core/tests/integration/packages/record-client.vive)
 exercises both choices.
+
+Use `expand FillFields(next, 0, [start, count])` to reset both fields
+and keep `next.tag`. Each field gets an ordinary assignment in the
+listed order. A seed such as `cursor.start` is read once per assignment.
+To update fields using different values, iterate over them directly.
+
+```vive
+static for {field} in [start, count]
+  next.{field} = min(cursor.{field}, limit)
+```
 
 To compare records, define a function at module scope.
 

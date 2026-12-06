@@ -41,7 +41,9 @@ private theorem assembled (h : Assembly.Parts path line env col raw (.ok ps))
     intro p mem v val
     cases each p mem with
     | raw _ => contradiction
-    | replaced _ bound => cases Option.some.inj val; exact bindings _ _ bound.1
+    | replaced _ bound =>
+      cases Option.some.inj val
+      rcases bound.keys with hit | hit <;> exact bindings _ _ hit
   exact ins.output (source.symm ▸ src)
 
 private theorem joined {ps : List Segment} {r : ExpandedRow} (first : Single r.text) (rest : '\n' ∉ ps.flatMap Segment.output) :

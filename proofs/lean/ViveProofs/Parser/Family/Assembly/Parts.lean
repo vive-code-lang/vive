@@ -9,6 +9,7 @@ import ViveProofs.Diagnostics.Substitution.Columns
 namespace ViveProofs.Parser.Family
 open Vive.Surface (failAt Site)
 open Vive.Surface.Frame.Assembly (value)
+open Vive.Surface.Frame.Substitution (interpolation)
 open Grammar.Lexical (Name name_iff)
 open Diagnostics.Substitution (Segment)
 open Std (HashMap)
@@ -17,11 +18,18 @@ namespace Assembly
 
 def Usable (word : String) := Name word ∨ word.front.isDigit
 
-def Bound (env : HashMap String String) (name word : String) := env[name]? = some word ∧ Usable word
+def Bound (env : HashMap String String) (name word : String) := interpolation env name = some word ∧ Usable word
+
+theorem Bound.keys (h : Bound env name word) :
+    env[name]? = some word ∨ env["{" ++ name ++ "}"]? = some word := by
+  have hit := h.1
+  cases key : env["{" ++ name ++ "}"]? with
+  | none => left; simpa [interpolation,key] using hit
+  | some v => right; simpa [interpolation,key] using hit
 
 inductive Fault (env : HashMap String String) (name : String) : String → Prop
-  | missing (no : env[name]? = none) : Fault env name s!"unknown assembly parameter '{name}'"
-  | invalid (got : env[name]? = some word) (bad : ¬Usable word) :
+  | missing (no : interpolation env name = none) : Fault env name s!"unknown assembly parameter '{name}'"
+  | invalid (got : interpolation env name = some word) (bad : ¬Usable word) :
       Fault env name s!"assembly parameter '{name}' needs an integer or identifier"
 
 private theorem usable_iff : (Vive.Identifier.valid word || word.front.isDigit) ↔ Usable word := by
@@ -68,7 +76,7 @@ theorem Parts.exists (src : List Char) (col) : ∃ out, Parts path line env col 
       exact ⟨_,.literal (plain_iff.mp h) rest⟩
     | some name =>
       obtain ⟨tail,hole⟩ := probe_iff.mp h
-      cases lookup : env[name]? with
+      cases lookup : interpolation env name with
       | none => exact ⟨_,.invalid hole (.missing lookup)⟩
       | some v =>
         by_cases go : Usable v

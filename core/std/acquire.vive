@@ -2,13 +2,13 @@
 
 # Install cleanup only after construction succeeds. The caller still
 # decides how to consume the owner on success.
-fragment Acquire(init, target, arg)
-  init target arg ?
-  on fail drop(target)
-
 fragment AcquireAll(init, targets, arg)
-  static expand vv_target in targets
-    expand Acquire(init, vv_target, arg)
+  static expand {owner} in targets
+    init {owner} arg ?
+    on fail drop({owner})
+
+fragment Acquire(init, target, arg)
+  expand AcquireAll(init, [target], arg)
 
 # Start with a local loan that can be replaced as input arrives.
 fragment EmptySlice(name, T)

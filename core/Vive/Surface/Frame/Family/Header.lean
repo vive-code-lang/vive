@@ -71,11 +71,27 @@ def series (item : Parse α) (more : Parse Bool) : Parse (Array α) := do
     unless ← more do break
   return out
 
-def parameters (tuple : Bool) : Parse (Array String) := do
+def unbraced (key : String) :=
+  if key.front == '{' then (key.drop 1).dropRight 1 else key
+
+/-- An enclosing row template can already have joined the three tokens
+    of a braced name before a nested static loop is read. -/
+def joinedName (key : String) : Bool :=
+  key.front == '{' && key.back == '}' && validName (unbraced key)
+
+def parameter (joined : Bool) : Parse String := do
+  if ← accept "{" then
+    let name ← identifier
+    expect "}"
+    return "{" ++ name.text ++ "}"
+  if joined && joinedName (← peek).text then return (← take).text
+  return (← identifier).text
+
+def parameters (tuple : Bool) (joined := false) : Parse (Array String) := do
   let between := if tuple then accept "," else pure false
-  let names ← series (do return (← identifier).text) between
+  let names ← series (parameter joined) between
   if tuple then expect ")"
-  unless Vive.allDistinct names.toList do syntaxError (← peek) "duplicate family parameter"
+  unless Vive.allDistinct (names.toList.map unbraced) do syntaxError (← peek) "duplicate family parameter"
   return names
 
 def cells (read : Parse String) : Nat → Array String → Parse (Array String)
@@ -120,7 +136,7 @@ def familyHeader (scope : Option Family.Scope) (splice := false) : Parse Family 
   expect "static"
   expect (if splice then "expand" else "for")
   let tuple ← accept "("
-  let names ← Family.parameters tuple
+  let names ← Family.parameters tuple scope.isSome
   expect "in"
   let rows ← Family.table scope tuple names.size
   return ⟨names,rows⟩

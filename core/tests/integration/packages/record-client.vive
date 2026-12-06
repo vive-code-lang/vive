@@ -74,16 +74,22 @@ fn edit_rows(count) -> result
 fn emit(label:bytes, value:Metric)
   guard value == label[0]
 
-fn observation(sample) -> count
+fn observation(sample) -> result
   input := Bounds(108, 0)
   high := u16(sample)
   expand SaveFields(input, [high])
-  let batch:Batch<Bounds> = Batch(2, ..0, 4)
+  start, count := 2, 4
+  let batch:Batch<Bounds> = Batch(start, ..0, count)
   row := batch.rows[batch.start]
   guard row.low == 0, row.high == 0, batch.count == 4
-  expand CopyFields(row, input, Bounds)
+  field := 1
+  batch.rows[field] = input
+  expand FillFields(batch, field, [start, count])
+  guard batch.count == field, batch.rows[batch.start].low == 108
+  expand CopyFields(row, batch.rows[field], Bounds)
   expand VisitFields(emit, row, [high, low])
-  expand VisitLabels(emit, row, [("header", high)])
+  static for (label, field) in [("header", high), ("low", low)]
+    expand VisitLabels(emit, row, [(label, field)])
   size := 0
   expand CountColumns(size, Columns)
   return size

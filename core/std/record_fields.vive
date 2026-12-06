@@ -2,28 +2,33 @@
 
 # Visit fields in order. Each call keeps its own refusal edge.
 fragment VisitFields(visit, source, fields)
-  static for vv_field in fields
-    visit(nameof(source.vv_field), source.vv_field)?
+  static for {field} in fields
+    visit(nameof(source.{field}), source.{field})?
 
 # Use this form when external labels differ from the stored names.
 fragment VisitLabels(visit, source, pairs)
-  static for (vv_label, vv_field) in pairs
-    visit(vv_label, source.vv_field)?
+  static for ({label}, {field}) in pairs
+    visit({label}, source.{field})?
 
 fragment CopyFields(target, source, fields)
-  static for vv_field in fields
-    target.vv_field = source.vv_field
+  static for {field} in fields
+    target.{field} = source.{field}
+
+# Assign the seed once per field in the given order.
+fragment FillFields(target, seed, fields)
+  static for {field} in fields
+    target.{field} = seed
 
 # Write the listed fields from locals with matching names.
 fragment SaveFields(target, fields)
-  static for vv_field in fields
-    target.vv_field = vv_field
+  static for {field} in fields
+    target.{field} = {field}
 
 # Compare the selected fields in order. Never read a product's padding.
 family EqualFields(name, Row, fields)
   fn name(left right:ref<Row>) -> same:word
-    static for field in fields
-      if left.field != right.field return 0
+    static for {field} in fields
+      if left.{field} != right.{field} return 0
     return 1
 
 # Lend the payload of one alternative stored in an indexed row.
