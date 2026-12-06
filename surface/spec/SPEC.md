@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.454 / contract 467.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `1d16166c100677ee043a3c86d2b7c62d37c43af2`.
+> **Paired edition 0.1-draft.454 / contract 467.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `ab10304a0d715ebce2d40d192aefacff0153f965`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1659,7 +1659,8 @@ record-header = "record", place-name, record-layout, [ anchor | "paired", CORE-N
               | "resource", place-name, record-layout, [ anchor ] ;
 (* GROUP-NAME is an unquoted identifier excluding read, order, repr, align, allocator, anchored, paired, vtable and derive.
    GROUP-TAIL is an unquoted identifier excluding derive. *)
-record-field = ( [ "read" ], [ "order" ] | "order", "read" ), [ GROUP-NAME, { GROUP-TAIL } ], place-field ;
+selected-field = CORE-NAME, "(", GROUP-TAIL, { GROUP-TAIL }, ")", ":", place-type ;
+record-field = ( [ "read" ], [ "order" ] | "order", "read" ), [ GROUP-NAME, { GROUP-TAIL } ], ( place-field | selected-field ) ;
 (* The trailing unannotated group requires a places: default in the declaring file. *)
 default-fields = ( [ "read" ], [ "order" ] | "order", "read" ), GROUP-NAME, { GROUP-TAIL } ;
 struct-fields = record-field, { record-field }, [ default-fields ] | default-fields ;

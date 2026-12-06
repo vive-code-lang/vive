@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "1d16166c100677ee043a3c86d2b7c62d37c43af2",
+  "reviewed_commit": "ab10304a0d715ebce2d40d192aefacff0153f965",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18820,5 +18820,5 @@
       "path": "core/Vive/Core/Optimize/PackedPredicate/Stride.lean"
     }
   ],
-  "review_reason": "Review the flat template operands, checked delimiters and package disposer inventory."
+  "review_reason": "Review typed selections from a nested record in logical expressions, call operands and loan origins."
 }

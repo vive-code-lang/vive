@@ -60,6 +60,11 @@ spaces can separate simple operands, as in `expand CopyFields dst src Row`.
 Keep parentheses around a call that takes a row list. Scope, arity
 and name capture follow the same rules in both forms.
 
+For [VC-001](../../surface/spec/SPEC.md#vc-001), a parent can expose
+named fields of a child. In `struct Page bounds(start limit):Span tag:u8`,
+`page.limit` refers to `page.bounds.limit`. Construction, reflection
+and the native layout still see the stored fields `bounds` and `tag`.
+
 Existing callers need no changes.
 
 ## Draft 453 / contract 466 — reuse named operands and specialize shared workers
@@ -8278,3 +8283,5 @@ Interface review at `639f5bf74c50880fcd14c62f3654dae2356f59fc`: Review the new s
 Interface review at `3b218462bad958bda6395814bc309949d7d93007`: Review the shared reader ABI, package domain dependencies and nested mobile borrows.
 
 Interface review at `1d16166c100677ee043a3c86d2b7c62d37c43af2`: Review the flat template operands, checked delimiters and package disposer inventory.
+
+Interface review at `ab10304a0d715ebce2d40d192aefacff0153f965`: Review typed selections from a nested record in logical expressions, call operands and loan origins.
