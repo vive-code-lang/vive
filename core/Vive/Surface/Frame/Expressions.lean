@@ -2457,10 +2457,9 @@ def store (field : Bool) : Compile Unit := do
     let part ← name
     base := selectedField (cursor.values?.getD {}) base part
     t := {t with text := target}
-  let fixed ← fixedPacket? base
   if let some path := selected? then
     t := {t with text := ".".intercalate (("#" ++ path.root) :: path.fields)}
-  else if field && fixed.isNone then
+  else if field && (← fixedPacket? base).isNone then
     let (op,rhs) ← assignment
     let dst ← if op.isSome then writablePlace t else resolve t.text
     expressionTo dst (op.map (Expr.binary · base rhs) |>.getD rhs)
@@ -2472,7 +2471,7 @@ def store (field : Bool) : Compile Unit := do
     expect ")"
     pure (some order)
     else pure none
-  let mut lhs := fixed.getD ((layout.map (Expr.field base)).getD base)
+  let mut lhs := (layout.map (Expr.field base)).getD base
   repeat
     lhs ← syntaxP (scopedValue (Surface.Parser.postfix (← get).cursor.logicalFrame lhs))
     if lhs.indexedMethodCall then break
@@ -2485,7 +2484,8 @@ def store (field : Bool) : Compile Unit := do
   -- A real indexed record field takes precedence over a layout name.
   if layout.isNone || selected?.isSome then
     if let some path ← indexedPath? lhs then return ← storeIndexed t lhs path
-  let .index parent site index := lhs | problem t "expected an indexed place"
+  let fixed ← fixedPacket? lhs
+  let .index parent site index := fixed.getD lhs | problem t "expected an indexed place"
   let (op,rhs) ← assignment endian.isNone
   expect ";"
   let implicitLayout ← cellLayout? parent
@@ -2521,10 +2521,11 @@ def store (field : Bool) : Compile Unit := do
         put root writeOp
     -- Delay an implicit loan so the value can read the same storage.
     withPackedView source true (← prepare source (some field))
-  if let some (raw, .bytes) ← byteProjection? parent then
+  let projected ← byteProjection? parent
+  if let some (raw, .bytes) := projected then
     return ← packed raw (site.token "u8")
   if let some (tag,_) := implicitLayout then
-    return ← packed parent tag
+    return ← packed ((projected.map Prod.fst).getD parent) tag
   if let .field source field := parent then
     if (source matches .window ..) || layout.isSome || fixed.isSome then
       return ← packed source field

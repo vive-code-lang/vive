@@ -111,12 +111,18 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
       effect site "bytes.write" [base, i, fmt, v] .propagate
   | .index base at_ offset =>
     let (base, width) ← byteAccess base
+    let (base,close) ← match base with
+      | .field range@(.window ..) key => do
+        let slot ← value (.unary (range.site.token "edit") range) (some (← temporary "mutbytes"))
+        pure (Expr.field (.name (range.site.token slot)) key, some range.site)
+      | _ => pure (base,none)
     let (root, fields) ← address base
     let format := Surface.Frame.PackedLayout.access? base
     let held ← holdBefore offset (← wordInput offset) e
     let i ← byteOffset at_ held.saved width
     let rhs ← if let some op := origin.update then do
-      let old := Expr.index base at_ (← savedIndex offset i)
+      let position := if let .literal token n := offset then .literal token (n*width) else offset
+      let old := Expr.index base at_ (← savedIndex position i)
       pure (Expr.binary op old e)
     else pure e
     let v ← (format.bind (·.precision)).elim (word rhs) (floatPayload rhs)
@@ -127,6 +133,7 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
       let some layout := format | throw "unknown byte layout"
       effect site "bytes.write" [root, i, layout.raw, v] .propagate
     | _ => throw "nested indexed write"
+    if let some end_ := close then effect end_ "drop" [root]
   | .field .. =>
     let (root, fields) ← address target
     let rhs := origin.update.map (Expr.binary · target e) |>.getD e

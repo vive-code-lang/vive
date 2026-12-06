@@ -1815,6 +1815,28 @@ fn caller(raw:word) -> small single wide
     check_framed(work)
 
 
+def check_packed_window_edit(work):
+    source = """places: word
+packed Samples runs:u24be last:u8[8]
+private fn step(edit n) -> before
+  before = n
+  n = n +% 1
+fn caller(edit data:mutbytes<Samples>, count) -> accepted visits value
+  i := 0
+  on fail return 0, i, 0
+  data[step(edit i)?,count].runs[step(edit i)?] += step(edit i)?
+  data[0,count].last = i
+  return 1, i, data[0,count].runs[1]
+"""
+    fn = export(work, source, [BYTE, c.c_size_t, WORD])
+    data = (c.c_uint8 * 9)()
+    assert observe(fn, data, 9, 10) == (0, 1, 0)
+    assert observe(fn, data, 9, 5) == (0, 2, 0)
+    assert observe(fn, data, 9, 9) == (1, 3, 2)
+    assert bytes(data) == bytes([0, 0, 0, 0, 0, 2, 0, 0, 3])
+    check_framed(work)
+
+
 def check_named_packed_layout(work):
     (work / "wire_layout.vive").write_text(
         "packed Packet words:u32le Stamp:u16be[3]\npacked Stamp low:u16be[1]\n")
@@ -2071,7 +2093,7 @@ def main():
         check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_selected_inputs,
         check_selected_members, check_bit_constructors, check_bit_selectors, check_scalar_parts,
-        check_float_endpoints, check_named_packed_layout, check_packed_floats, check_conditional_masks, check_inline_codes, check_code_masks, check_member_masks,
+        check_float_endpoints, check_named_packed_layout, check_packed_window_edit, check_packed_floats, check_conditional_masks, check_inline_codes, check_code_masks, check_member_masks,
     ):
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory))

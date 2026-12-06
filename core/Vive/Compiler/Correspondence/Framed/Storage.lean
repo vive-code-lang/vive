@@ -139,11 +139,23 @@ private def rawEncoding (site : Site) (value : String) (kind : Core.Ty) (dst : O
   effect site (if kind matches .octet | .integer .. then "int.bits" else "fp.bits") [out,value]
   return out
 
+private def readWindow (site : Site) (window : Input) (fmt : Surface.Frame.PackedLayout)
+    (position : Read String) (dst : Option String) : Read String :=
+  packedRead site fmt.precision dst fun bits => do
+    let src ← window.eval (some (← temporary "bytes"))
+    effect site "bytes.read" [bits,src,← position,fmt.raw] .propagate
+    effect window.term.site "drop" [src]
+
 private def readPlace (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)
     (dst : Option String) : Read String := do
   if let some path ← hostPath? e then return ← hostStep path base.toInput index dst
   if let some p ← selected? e then return ← selectedRead e.site p base index coordinates dst
+  let root := base.element?.getD base.toInput
   if let .field _ key := e then
+    if root.term matches .window .. then
+      if let some (.index src site (.literal _ offset)) ← fixedLocation? e then
+        let some fmt := Surface.Frame.PackedLayout.access? src | throw "unknown packed field"
+        return ← readWindow site root fmt (pure (toString offset)) dst
     if let some part := Surface.EncodingPart.ofName? key.text then
       let inferred ← typeFor base.term
       if (← encodingType? inferred).isSome && (← fixedLocation? e).isNone then
@@ -163,14 +175,10 @@ private def readPlace (e : Expr) (base : Term) (index : Option Input) (coordinat
         return out
   let some pos := index | projection e dst
   if let some bits ← bitSlice? base.toInput pos (.literalAt e.site 1) then return ← bits.eval dst
-  if base.term matches .window .. then
+  if root.term matches .window .. then
     let (typed,width) ← byteAccess base.term
     if let some fmt := Surface.Frame.PackedLayout.access? typed then
-      return ← packedRead e.site fmt.precision dst fun bits => do
-        let src ← base.eval (some (← temporary "bytes"))
-        let offset ← byteOffset e.site (← pos.wordInput) width
-        effect e.site "bytes.read" [bits,src,offset,fmt.raw] .propagate
-        effect base.term.site "drop" [src]
+      return ← readWindow e.site root fmt (do byteOffset e.site (← pos.wordInput) width) dst
   load e.site base.term pos.wordInput dst
 
 def sequencePlace (e : Expr) (positions : Array Input) : Read (Option SequencePlace) := do

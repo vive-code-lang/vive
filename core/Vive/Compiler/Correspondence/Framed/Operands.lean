@@ -19,18 +19,23 @@ private def declaredType? (e : Expr) : Read (Option Core.Ty) := do
 def cellFormat? (e : Expr) : Read (Option Core.PackedFormat) :=
   return (← declaredType? e).bind Core.Ty.packedFormat?
 
+private def windowSource : Expr → Expr
+  | .window parent .. => parent
+  | e => e
+
 private def rawPacket? (parent : Expr) : Read (Option Expr) := do
-  if let some ty ← declaredType? parent then
+  if let some ty ← declaredType? (windowSource parent) then
     return if ty matches .bytes | .mutbytes then some parent else none
-  if let .field root {text := "bytes", ..} := parent then
-    if (← cellFormat? root).isSome then return some root
+  if let .field root {text := "bytes", ..} := windowSource parent then
+    if (← cellFormat? (windowSource root)).isSome then
+      return some (if parent matches .window .. then parent else root)
   return none
 
 private def packetMember? (e : Expr) : Read (Option (Expr × Core.PackedField)) := do
   let .field base tag := e | return none
   let calls := (← read).calls
   if !calls.packetKeys.contains tag.text then return none
-  if let some fmt ← cellFormat? base then
+  if let some fmt ← cellFormat? (windowSource base) then
     return (calls.packetField? fmt tag.text).map (base,·)
   let .field parent label := base | return none
   let some fmt := calls.namedPacket? label.text | return none
