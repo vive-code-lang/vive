@@ -5,7 +5,7 @@ import ViveProofs.Arithmetic.Conversion.Library
 /-!
 # VC-001 · The public bfloat16 conversion workers
 
-`widen_result` and `narrow_result` bind the bfloat16 field laws to
+These return theorems bind the bfloat16 field laws to
 the selected procedures from captured source files. They apply to
 the underlying single-word routines and the public module wrappers
 that forward through imported workers. Each conversion succeeds on
@@ -43,5 +43,49 @@ theorem narrow_result (cert : File files name narrowing) (w : UInt64) :
     ∃ bits, Narrows (source (low32 w)) (fields bits) ∧
       Returned cert.translation.selected.graph cert.proc policy m (extra+cert.spec.program.fuel) w bits.toNat :=
   ⟨narrow (low32 w), narrow_spec _, cert.returns narrow_law w⟩
+
+/-- Binary32 zeros and subnormals narrow to a zero of their original sign.
+    Other inputs use the ordinary nearest-even conversion. -/
+def flush (x : Single) : Raw :=
+  if (source x).exponent = 0 then
+    if (source x).negative then 0x8000 else 0
+  else narrow x
+
+def flushWord (w : UInt64) := (flush (low32 w)).toNat
+
+def flushing : Schema :=
+  let exponent := .bin .band (.input 0) (.lit 0x7f800000)
+  let sign := .bin .band (.bin .shr (.input 0) (.lit 16)) (.lit 0x8000)
+  ⟨.word, .word, .branch (.ofCmp .eq exponent (.lit 0)) (.accept (.word sign)) narrowing.tree⟩
+
+private theorem field_mask (x width start : Nat) :
+    x &&& ((2^width-1) * 2^start) = 2^start * (x / 2^start % 2^width) := by
+  rw [← Nat.div_add_mod (x &&& _) (2^start)]
+  rw [Nat.and_div_two_pow, Nat.mul_div_cancel _ (Nat.two_pow_pos start), Nat.and_two_pow_sub_one_eq_mod,
+    Nat.and_mod_two_pow, Nat.mul_mod_left, Nat.and_zero, Nat.add_zero]
+
+theorem flush_law : WordLaw flushing flushWord := by
+  refine ⟨rfl, rfl, fun w => ?_⟩
+  have test : (w &&& 0x7f800000).toNat = 0 ↔ (source (low32 w)).exponent = 0 := by
+    rw [UInt64.toNat_and]
+    change w.toNat &&& ((2^8-1)*2^23) = 0 ↔ w.toNat % 2^32 / 2^23 % 256 = 0
+    rw [field_mask]
+    omega
+  change ∃ y, (if (w &&& 0x7f800000).toNat = 0 then
+    some (Reference.Value.word ((w >>> 16) &&& 0x8000)) else
+      narrowing.tree.eval _) = some (.word y) ∧ y.toNat = flushWord w
+  simp only [test, flushWord, flush]
+  split
+  · refine ⟨_, rfl, ?_⟩
+    rw [UInt64.toNat_and, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
+    change (w.toNat / 2^16) &&& ((2^1-1) * 2^15) =
+      (if w.toNat % 2^32 / 2^31 == 1 then (0x8000 : Raw) else 0).toNat
+    rw [field_mask]
+    split <;> simp_all <;> omega
+  · exact narrow_law.value w
+
+theorem flush_result (cert : File files name flushing) (w : UInt64) :
+    Returned cert.translation.selected.graph cert.proc policy m (extra+cert.spec.program.fuel) w (flushWord w) :=
+  cert.returns flush_law w
 
 end ViveProofs.Arithmetic.BFloat16

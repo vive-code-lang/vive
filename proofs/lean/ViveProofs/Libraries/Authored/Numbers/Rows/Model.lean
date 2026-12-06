@@ -14,10 +14,13 @@ open Vive.Core
 namespace Numbers.Rows
 open Reference Reference.Library
 
-inductive Format where | widen (canonical : Bool) | narrow
+inductive Format where | widen (canonical : Bool) | narrow | flush
 namespace Format
-def small : Format → Bool | .widen _ => true | .narrow => false
-def fn : Format → UInt64→Nat | .widen b => Arithmetic.BFloat16.wideWord b | .narrow => Arithmetic.BFloat16.narrowWord
+def small : Format → Bool | .widen _ => true | .narrow | .flush => false
+def fn : Format → UInt64 → Nat
+  | .widen b => Arithmetic.BFloat16.wideWord b
+  | .narrow => Arithmetic.BFloat16.narrowWord
+  | .flush => Arithmetic.BFloat16.flushWord
 def layout (wide : Bool) := if wide then ByteLayout.u32le else ByteLayout.u16le
 def bytes (wide : Bool) := if wide then 4 else 2
 def shift (wide : Bool) := if wide then (2 : UInt64) else 1
@@ -32,16 +35,13 @@ def scalar? (f : Format) (p : Checked) (q : CheckedProc) : Option (Adapter.Imple
   match f with
   | .widen b=>one? (Arithmetic.BFloat16.widen_law b) p q
   | .narrow=>one? Arithmetic.BFloat16.narrow_law p q
+  | .flush=>one? Arithmetic.BFloat16.flush_law p q
 theorem fits (f : Format) (x) : f.fn x<Endian.radix f.write.bytes := by
-  cases f
-  · exact BitVec.isLt _
-  · exact BitVec.isLt _
+  cases f <;> exact BitVec.isLt _
 theorem stored (f : Format) (x) : (f.fn x).toUInt64≤f.write.maxValue := by
   have b := f.fits x
   have k : Endian.radix f.write.bytes≤2^64 := by
-    cases f
-    · exact (by decide : 256^4≤2^64)
-    · exact (by decide : 256^2≤2^64)
+    unfold write; cases f.small <;> decide
   rw [ByteIO.Field.range,UInt64.toNat_ofNat_of_lt' (Nat.lt_of_lt_of_le b k)];exact b
 @[simp] theorem read_width (f : Format) : f.read.bytes=f.input := by cases f <;> rfl
 @[simp] theorem write_width (f : Format) : f.write.bytes=f.output := by cases f <;> rfl

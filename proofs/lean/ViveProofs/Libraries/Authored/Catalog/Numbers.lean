@@ -29,6 +29,9 @@ private def scalar {schema : Schema} (name behavior : String) (law : WordLaw sch
   rule name raw behavior total frame timed (one (result f)) (one? law)
 def bfWide (canonical) := scalar "Arithmetic.BFloat16.wideWord" widening (Arithmetic.BFloat16.widen_law canonical)
 def bfNarrow := scalar "Arithmetic.BFloat16.narrowWord" narrowing Arithmetic.BFloat16.narrow_law
+def bfFlush := scalar "Arithmetic.BFloat16.flushWord"
+  "round to nearest, ties to even, mapping subnormal inputs to signed zero and NaNs to canonical quiet NaN"
+  Arithmetic.BFloat16.flush_law
 def wide (mode) := scalar "Arithmetic.Binary16.wideWord" widening (Arithmetic.Binary16.widen_law mode)
 def narrow (p raw) := scalar "Arithmetic.Binary16.narrowWord" narrowing (Arithmetic.Binary16.narrow_law p raw)
 def compare_ (prec : Precision) (m : Operation) := rule "Arithmetic.Order.output" "two arbitrary words carrying IEEE encodings"
@@ -64,10 +67,12 @@ def method : String → Option Rule
   | "widen_bits_row" => some (row true (.widen false))
   | "widen_canonical_row" => some (row true (.widen true))
   | "narrow_row" => some (row true .narrow)
+  | "narrow_flush_row" => some (row true .flush)
   | "narrow_finite_row" => some (finiteRow true)
   | "bf16_to_f32_row" => some (row false (.widen false))
   | "bf16_to_canonical_f32_row" => some (row false (.widen true))
   | "f32_to_bf16_row" => some (row false .narrow)
+  | "f32_to_bf16_flush_row" => some (row false .flush)
   | "f32_to_finite_bf16_row" => some (finiteRow false)
   | "i64_to_f64" => some signed
   | "f64_ceil_u64" => some (unsigned true)
@@ -75,6 +80,7 @@ def method : String → Option Rule
   | "bf16_bits_to_f32_bits" | "widen_bits" => some (bfWide false)
   | "bf16_bits_to_canonical_f32_bits" | "widen_canonical" => some (bfWide true)
   | "f32_bits_to_bf16_bits" | "narrow" => some bfNarrow
+  | "f32_bits_to_bf16_flush_bits" | "narrow_flush" => some bfFlush
   | "f16_bits_to_f32_bits" => some (wide .raw)
   | "f16_bits_to_quiet_f32_bits" => some (wide .quiet)
   | "f16_bits_to_canonical_f32_bits" => some (wide .canonical)
