@@ -208,51 +208,71 @@ private structure RangeEdit where
   stop : Nat
   text : String
 
-/-- Match a local or a projection, possibly under a conversion. Admission
-    decides whether the conversion can be omitted. -/
-private def inputSource? (written name : String) : Option String := do
-  let value := written.trim
-  let arg := match value.splitOn "(" with
-    | [cast,inner] => if Identifier.valid cast && inner.endsWith ")" then (inner.dropRight 1).trim else value
-    | _ => value
-  let path := arg.splitOn "."
-  guard (path.getLast? == some name && path.all (fun n => Identifier.valid n))
-  return ".." ++ ".".intercalate path.dropLast
+/-- Where the omitted inputs of one positional run come from. -/
+private inductive Supply where
+  | scope
+  | fields (path : String) (locals : Bool)
+  | literal (spelling : String)
+  deriving BEq
 
-/-- A run can draw from one record and the surrounding local scope. -/
-private def combineInputs? (a b : String) : Option String :=
-  if a == b || a == b ++ " .." then some a
-  else if a == ".." then some (b ++ " ..")
-  else if b == ".." then some (if a.endsWith " .." then a else a ++ " ..")
-  else none
+private def Supply.spelling : Supply → String
+  | .scope => ".."
+  | .fields path locals => ".." ++ path ++ if locals then " .." else ""
+  | .literal token => ".." ++ token
 
-/-- Keep explicit edits, transfers and borrows outside the proposed run. -/
+private def Supply.extend? (a b : Supply) : Option Supply :=
+  match a, b with
+  | .fields p _, .scope | .scope, .fields p _ => some (.fields p true)
+  | .fields p _, .fields q _ => if p == q then some a else none
+  | _, _ => if a == b then some a else none
+
+/-- Try a scalar literal or a named place, including a converted field.
+    Only rechecking the enclosing procedure can authorize the edit. -/
+private def inputSource? (e : Surface.Expr) (name : String) : Option Supply := do
+  if let .boolean _ b := e then return .literal (toString b)
+  let (sign,atom) := match e with
+    | .unary { text := "-", .. } v => ("-",v)
+    | _ => ("",e)
+  if let .literal token _ := atom then return .literal (sign ++ token.text)
+  if let .name t := atom then
+    if t.isDecimal then return .literal (sign ++ t.text)
+  let arg := match e with | .call _ #[value] => value | _ => e
+  let (.name root,tail) := Surface.Frame.fieldPath arg | none
+  let path := root.text :: tail
+  guard (path.getLast? == some name)
+  if tail.isEmpty then return .scope
+  return .fields (".".intercalate path.dropLast) false
+
+/-- Keep the source span with the argument parsed by the frontend. -/
+private def locatedInput : Surface.Parse (Nat × Nat × Surface.Expr) := do
+  let first ← Surface.peek
+  let arg ← Surface.Parser.argument true
+  let c ← get
+  let last := c.tokens[c.pos-1]!
+  return (first.column - 1, last.column - 1 + last.text.length, arg)
+
 private def inputRange? (row : String) (callee : Proc) : Option RangeEdit := do
-  let ts ← (Surface.lexFrame "" row 1).toOption
-  let left ← ts.find? (·.text == "(")
-  let right ← ts.findRev? (·.text == ")")
-  let written := (row.drop left.column).take (right.column - 1 - left.column)
-  guard (!written.contains '[' && !written.contains '"' && (written.splitOn "..").length == 1)
-  let args := written.splitOn ","
+  let tokens ← (Surface.lexFrame "" row 1).toOption
+  let left ← tokens.findIdx? (·.text == "(")
+  let parser := Surface.Parser.arguments locatedInput
+  let (args,_) ← (parser.finish {path:="",tokens,pos:=left+1,logicalFrame:=true}).toOption
+  guard (!args.any (fun (_,_,e) => Surface.Frame.rangeArgument e))
   let fields := (callee.args.filter (·.live)).map (·.name)
-  guard (args.length == fields.length || args.length + 1 == fields.length)
-  let mut offset := left.column
-  let mut run : Option RangeEdit := none
+  guard (args.size == fields.length || args.size + 1 == fields.length)
+  let mut run : Option (Nat × Supply) := none
   let mut best := none
   let mut saved := 0
-  for (arg,name) in args.zip (fields.drop (fields.length - args.length)) do
-    let start := offset + arg.length - arg.trimLeft.length
-    let stop := offset + arg.trimRight.length
-    offset := offset + arg.length + 1
-    let some text := inputSource? arg name | run := none; continue
+  for ((start,stop,arg),name) in args.toList.zip (fields.drop (fields.length - args.size)) do
+    let some source := inputSource? arg name | run := none; continue
     let before := run
-    run := some {start, stop, text}
-    let some prior := before | continue
-    let some joined := combineInputs? prior.text text | continue
-    run := some {start := prior.start, stop, text := joined}
-    let gain := stop - prior.start - joined.length
+    run := some (start,source)
+    let some (begin_,prior) := before | continue
+    let some joined := prior.extend? source | continue
+    run := some (begin_,joined)
+    let text := joined.spelling
+    let gain := stop - begin_ - text.length
     if gain > saved then
-      best := run
+      best := some {start := begin_, stop, text}
       saved := gain
   best
 

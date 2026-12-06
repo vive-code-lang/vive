@@ -81,6 +81,8 @@ def forward_inputs():
     assert loan["trials"][0]["admitted"] and "shorter" not in loan
     read = query("inspect", path, "length", "line:23", "--shorten")
     assert read["shorter"]["trial"]["line"].strip() == "size = row.count"
+    fill = query("inspect", path, "reset", "line:25", "--shorten")
+    assert fill["shorter"]["trial"]["line"].strip() == "dst.set(src[i], ..11)?"
     # Inferring a byte for n changes the addition at 255.
     first = query("inspect", path, "length", "line:20", "--shorten", "--try", "n = row.count")
     assert first["trials"][0]["admitted"] and "shorter" not in first

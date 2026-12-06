@@ -416,7 +416,7 @@ def Expr.indexedMethodCall : Expr → Bool
   | .call t _ | .propagate _ (.call t _) => t.indexedMethod?.isSome
   | _ => false
 
-@[inline] def Parser.arguments (read : Parse Expr) : Parse (Array Expr) := do
+@[inline] def Parser.arguments (read : Parse α) : Parse (Array α) := do
   if ← accept ")" then return #[]
   let mut args := #[]
   repeat

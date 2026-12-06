@@ -21,3 +21,5 @@ fn length(row:Row, terminated:word) -> size:word
     n += 1
     return n
   size = word(row.count)
+fn reset(edit dst:Pair, src:bytes, i:word)
+  dst.set(src[i], 11, 11)?
