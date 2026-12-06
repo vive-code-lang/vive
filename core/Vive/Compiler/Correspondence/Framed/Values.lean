@@ -214,6 +214,12 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
       return d
     return ← put token.toSite dest x
   if intrinsic ctx target then
+    if Surface.Frame.ambientExtremum (← get).scope.ambient target then
+      let [a,b] := args | throw "expected two operands"
+      if let some ty := ctx.source.environment.shapes.floatPair? (← typeFor a.term) (← typeFor b.term) then
+        let (x,y) ← a.pair b dst
+        let p := (← floatPlace? x).getD ty
+        return ← ambient token.toSite p (target ++ "_first") [x,y] p dst
     return ← builtin token.toSite target (← inputWords args) dst
   let some callee ← callee? token (terms.head?.map (·.term)) | construct token.toSite target args expected dst checked
   match ← callee.apply (← callee.writtenInputs terms) (dst.map (fun n => [.place n])) expected with

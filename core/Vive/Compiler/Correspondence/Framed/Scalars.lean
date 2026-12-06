@@ -16,7 +16,7 @@ def fixedDestination? (dst : Option String) : Read (Option String) := do
 
 def floatPlace? (x : String) : Read (Option String) := do
   let some ty ← typeOf x | return none
-  if ← floating ty then return some ty else return none
+  floatName? ty
 
 private def floatOp : String → Option (String × IEEE.Binary)
   | "+" => some ("fp.add",.add) | "-" => some ("fp.sub",.sub)

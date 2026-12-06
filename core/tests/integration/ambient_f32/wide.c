@@ -108,6 +108,8 @@ static void check_first(unsigned op, uint64_t sign, uint64_t inf, uint64_t quiet
 void check_wide(void) {
     check_first(27,UINT64_C(1)<<63,UINT64_C(0x7ff0000000000000),UINT64_C(1)<<51);
     check_first(29,1u<<31,0x7f800000,1u<<22);
+    check_first(38,UINT64_C(1)<<63,UINT64_C(0x7ff0000000000000),UINT64_C(1)<<51);
+    check_first(40,1u<<31,0x7f800000,1u<<22);
     const uint64_t cases[] = {
         0, 1, UINT64_MAX, UINT32_MAX, 0x80000000, 0x3f800001,
         UINT64_C(0xffffffff80000000), UINT64_C(0x8000000000000000),

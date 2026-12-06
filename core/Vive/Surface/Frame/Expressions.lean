@@ -74,7 +74,7 @@ private def resultPlace (dest : Option String) : Compile String :=
 
 private def floatType? (place : String) : Compile (Option String) := do
   let some ty ← placeType place | return none
-  return if ← isFloatType ty then some ty else none
+  return ← floatName? ty
 
 /-- Evaluate only explicitly constant arithmetic, rounding at each node. -/
 private def constantBits (p : IEEE.Precision) (e : Expr) (atom := false) : Compile (IEEE.Raw p) := do
@@ -952,13 +952,15 @@ private partial def bindingHint (projecting : Bool) (e : Expr) : Compile String 
       if ← isFixedInteger ty then return ty
       let other ← bindingType y
       if ← isFixedInteger other then return other
-      if ty == "f32" || other == "f32" then return "f32"
-      if ty == "f64" || other == "f64" then return "f64"
+      if let some f := (← get).shapes.floatPair? ty other then return f
   | .call t args =>
     if ← staticFloat t then return "f64"
     let target ← callTarget t.text
     if ← intrinsicReflection {t with text := target} then return if target == "nameof" then "bytes" else "word"
     if let some (ty,_) ← bitsConstructor? t.text then return ty
+    if ambientExtremum (← get).ambientArithmetic target && !(← hasCall target) then
+      if let #[a,b] := args then
+        if let some ty := (← get).shapes.floatPair? (← bindingType a) (← bindingType b) then return ty
     if let some ty ← numericConstructor? target then return ty
     if projecting then
       if let some call ← resolveCall? t args then
@@ -1406,7 +1408,7 @@ mutual
       if explicit then
         if let some ty := ty then return ← value e (some (← freshSlot ty))
       let peer ← bindingType other
-      if peer == "f32" || peer == "f64" then
+      if let some peer := (← get).shapes.floatName? peer then
         return ← value e (some (← freshSlot (ty.getD peer)))
     if let .unary sign (.literal _ n) := e then
       if sign.text == "-" && ((← dest.mapM integerType?).join.isSome || (← isFixedInteger (← bindingType other))) then
@@ -1742,6 +1744,12 @@ mutual
           return ← codeSpelling t book (← wordInput args[1]!) dest
         problem t "nameof expects a field or a code family and its numeric value"
       if (← get).logical.isSome && Callables.wordBuiltin t.text && !(← hasCall t.text) then
+        if ambientExtremum (← get).ambientArithmetic t.text then
+          let #[a,b] := args | problem t "min and max take two operands"
+          if let some ty := (← get).shapes.floatPair? (← bindingType a) (← bindingType b) then
+            let (x,y) ← pair a b dest
+            let p := (← floatType? x).getD ty
+            return ← ambient t.toSite p (t.text ++ "_first") [x,y] p dest
         let operands ← operands args
         let r ← resultPlace dest
         if ["min","max"].contains t.text then

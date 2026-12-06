@@ -27,6 +27,8 @@ def AmbientOp.primitive? (p : IEEE.Precision) (name : String) : Option AmbientOp
   | "mul" => some (.binary p .mul)
   | "div" => some (.binary p .div)
   | "mul_add" => some (.expression p (.binary .add (.binary .mul (.input 0) (.input 1)) (.input 2)))
+  | "max_first" => some (.expression p (.select .lt (.input 0) (.input 1) (.input 1) (.input 0)))
+  | "min_first" => some (.expression p (.select .lt (.input 1) (.input 0) (.input 1) (.input 0)))
   | "lt" => some (.compare p .lt)
   | "le" => some (.compare p .le)
   | "gt" => some (.compare p .gt)

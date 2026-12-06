@@ -25,6 +25,8 @@ inductive Primitive : Precision → String → AmbientOp → Prop
   | mul : Primitive p "mul" (.binary p .mul)
   | div : Primitive p "div" (.binary p .div)
   | mulAdd : Primitive p "mul_add" (.expression p (.binary .add (.binary .mul (.input 0) (.input 1)) (.input 2)))
+  | maxFirst : Primitive p "max_first" (.expression p (.select .lt (.input 0) (.input 1) (.input 1) (.input 0)))
+  | minFirst : Primitive p "min_first" (.expression p (.select .lt (.input 1) (.input 0) (.input 1) (.input 0)))
   | lt : Primitive p "lt" (.compare p .lt)
   | le : Primitive p "le" (.compare p .le)
   | gt : Primitive p "gt" (.compare p .gt)

@@ -9,16 +9,10 @@ static for op leaf in [from_u32 from_u32, from_i32 signed_f32]
 
 namespace ambient_f32
 
-static for op leaf in [mul multiply, add add_f32, sub sub_f32, div divide_f32]
+static for op leaf in [mul multiply, add add_f32, sub sub_f32, div divide_f32, max_first f32_first_max, min_first f32_first_min]
   private ambient leaf f32.op
   fn op x y:f32 -> result:f32
     invoke leaf x y result ?
-
-# Equal and unordered inputs keep the first value.
-static for order left right in [max x0 x1, min x1 x0]
-  private ambient f32_first_{order} f32.expr select(left < right, x1, x0)
-  fn {order}_first x y:f32 -> result:f32
-    invoke f32_first_{order} x y result ?
 
 private ambient narrow_f32 f32.from_f64
 fn from_f64 x:f64 -> result:f32

@@ -379,8 +379,12 @@ def nameType (name : String) : Compile (Option String) := do
   return ty <|> st.shapes.indexedAliasType? st.cursor.fieldNames name
 
 /-- A finite floating family is checked at both native precisions by Core. -/
-def isFloatType (ty : String) : Compile Bool := do
-  return ty == "f32" || ty == "f64" || (← get).logical.bind (·.floatParam) == some ty
+def floatName? (ty : String) : Compile (Option String) := do
+  if (← get).logical.bind (·.floatParam) == some ty then return some ty
+  return (← get).shapes.floatName? ty
+
+def isFloatType (ty : String) : Compile Bool :=
+  return (← floatName? ty).isSome
 
 def isFixedInteger (ty : String) : Compile Bool := do
   return (← get).shapes.fixedInteger ty

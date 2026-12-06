@@ -33,7 +33,7 @@ def Input.number (x : Input) (other : Expr) (dst : Option String) : Read String 
     if explicit then
       if let some ty := target then return ← x.eval (some (← temporary ty))
     let peer ← typeFor other
-    if peer == "f32" || peer == "f64" then return ← x.eval (some (← temporary (target.getD peer)))
+    if let some peer := (← read).source.environment.shapes.floatName? peer then return ← x.eval (some (← temporary (target.getD peer)))
   if let some lit := negative? x.term then
     if (← fixedDestination? dst).isSome || (← fixed (← typeFor other)) then return lit
   x.word

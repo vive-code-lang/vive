@@ -34,6 +34,13 @@ fn evaluate64 op a b c d -> out
         number := src.from_bits(a)?
         converted := dst(number)
         return converted.bits
+  static for code F order in [38 f64 max, 39 f64 min, 40 f32 max, 41 f32 min]
+    if op == code
+      with ambient
+        left := F.from_bits(a)?
+        right := F.from_bits(b)?
+        chosen := order(left right)
+        return chosen.bits
   static for (code, leaf) in [(0, ambient_f64_from_i32), (1, ambient_f64_from_u32), (2, ambient_f64_from_i64), (3, ambient_f64_from_u64)]
     if op == code
       invoke leaf a result ?

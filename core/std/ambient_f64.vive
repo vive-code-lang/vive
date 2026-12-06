@@ -7,16 +7,10 @@ static for op in [from_u32 from_i32 from_u64 from_i64]
   fn op x -> result:f64
     invoke integer_{op} x result ?
 
-static for op in [add sub mul div]
+static for op in [add sub mul div max_first min_first]
   private ambient binary_{op} f64.op
   fn op a b:f64 -> result:f64
     invoke binary_{op} a b result ?
-
-# Equal and unordered inputs keep the first value.
-static for order left right in [max x0 x1, min x1 x0]
-  private ambient binary_{order}_first f64.expr select(left < right, x1, x0)
-  fn {order}_first a b:f64 -> result:f64
-    invoke binary_{order}_first a b result ?
 
 private ambient widen f64.from_f32
 fn from_f32 x:f32 -> result:f64

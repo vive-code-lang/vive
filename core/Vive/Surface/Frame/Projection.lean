@@ -187,6 +187,15 @@ def floatIntegerLeaf (rep : Core.IntRep) :=
   let promoted := if rep.bits < 32 then {rep with width := .u32} else rep
   "from_" ++ promoted.spelling
 
+def ambientExtremum (enabled : Bool) (name : String) :=
+  enabled && (name == "min" || name == "max")
+
+/-- A decimal operand defaults to f64. A binary32 peer supplies a
+    narrower precision. Core checks that the materialized pair agrees. -/
+def RecordShapes.floatPair? (shapes : RecordShapes) (left right : String) : Option String :=
+  let b := shapes.floatName? right
+  if b == some "f32" then b else shapes.floatName? left <|> b
+
 /-- For an unqualified conversion whose name resolves to itself, the operand
     carries every possible edit. Leave all other expressions intact. -/
 def RecordShapes.effectInput {m} [Monad m] (shapes : RecordShapes) (e : Expr)

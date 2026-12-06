@@ -52,9 +52,13 @@ def Context.numericConstructor? (ctx : Context) (name : String) :=
 def fixed (ty : String) : Read Bool :=
   return (← read).source.environment.shapes.fixedInteger ty
 
-def floating (ty : String) : Read Bool := do
-  let param := (← read).source.body.logical.bind (·.floatParam)
-  return ["f32", "f64"].contains ty || param == some ty
+def floatName? (ty : String) : Read (Option String) := do
+  let source := (← read).source
+  if source.body.logical.bind (·.floatParam) == some ty then return some ty
+  return source.environment.shapes.floatName? ty
+
+def floating (ty : String) : Read Bool :=
+  return (← floatName? ty).isSome
 
 def encodingType? (ty : String) : Read (Option Core.Ty) := do
   let source := (← read).source
@@ -135,14 +139,16 @@ def typeFor : Expr → Read String
       if ← fixed left then return left
       let right ← typeFor b
       if ← fixed right then return right
-      if left == "f32" || right == "f32" then return "f32"
-      if left == "f64" || right == "f64" then return "f64"
+      if let some ty := (← read).source.environment.shapes.floatPair? left right then return ty
     return "word"
-  | .call t _ => do
+  | .call t args => do
     if staticFloat (← read) t.text then return "f64"
     let target := resolveTarget (← read) t.text
     if intrinsicName (← read) target then return "bytes"
     if let some (ty,_) ← bitsConstructor? t.text then return ty
+    if Surface.Frame.ambientExtremum (← get).scope.ambient target && !(← read).calls.contains target then
+      if let ⟨[a,b]⟩ := args then
+        if let some ty := (← read).source.environment.shapes.floatPair? (← typeFor a) (← typeFor b) then return ty
     if let some ty := (← read).numericConstructor? target then return ty
     if let .ok (some call) := (← read).calls.lookup target then
       if let [out] := call.successResults then
