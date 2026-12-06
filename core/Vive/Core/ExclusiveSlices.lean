@@ -47,9 +47,13 @@ private def names (stem : String) : Names :=
   ⟨stem++"root",stem++"first",stem++"count",stem++"cut",stem++"size",stem++"right",
    stem++"refused",stem++"exchange",stem++"swap"⟩
 
-private partial def freshPrefix (words : List String) (n := 0) : String :=
+private partial def freshPrefix (procs : List Proc) (n := 0) : String :=
   let stem := s!"vive_exclusive_{n}_"
-  if words.any fun w => (w.splitOn stem).length > 1 then freshPrefix words (n+1) else stem
+  let occurs := fun (w : String) => w.utf8ByteSize ≥ stem.utf8ByteSize && (w.splitOn stem).length > 1
+  let used := procs.any fun d =>
+    occurs d.name || d.slots.any (fun s => occurs s.name) || d.labels.any (fun label => occurs label.1) ||
+      d.body.any (fun ln => ln.words.any occurs)
+  if used then freshPrefix procs (n+1) else stem
 
 /-- Lower a checked resident signature to its storage-specific transfers. -/
 private def residentWorker (n : Names) (sourceName name : String) (d : Proc)
@@ -377,8 +381,7 @@ def lower (p : Program) (headers : List Proc := []) (external : List SliceInterf
   unless hasChild || usesWorker do return (p,[],none,[])
   let locals ← ProcedureScope.bind p.procs
   let scope ← locals.addImports (headers ++ external.map (·.source))
-  let words := scope.procs.flatMap fun d => [d.name] ++ d.slots.map (·.name) ++ d.labels.map Prod.fst ++ d.body.toList.flatMap (·.words)
-  let stem := freshPrefix words
+  let stem := freshPrefix scope.procs
   let n := names stem
   let ids := locals.procs.zipIdx.filterMap fun (d,i) =>
     if (children d).isEmpty then none else some (d.name,stem++"callee_"++toString i)
