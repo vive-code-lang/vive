@@ -214,12 +214,12 @@ private def stageReturn (destinations : List String) (values : List Expr) :
       staged := staged.push (n,tmp)
   return staged
 
-private def resultOperands (site : Token) (first : Expr) (width : Nat) : Compile (Array Expr) := do
+private def resultOperands (site : Token) (first : Expr) (names : List String) : Compile (Array Expr) := do
   let mut es := #[first]
   while ← accept "," do es := es.push (← syntaxP resultOperand)
   expect ";"
-  let some fill := resultFill? es.toList width | return es
-  return (← expandRange site es.toList (List.range width) rangeArgument fun _ _ => fill).toArray
+  let some supply := resultRange? es.toList names.length | return es
+  return (← expandRange site es.toList names rangeArgument fun _ => supply).toArray
 
 private def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
   let failing := t.text == "fail"
@@ -231,7 +231,7 @@ private def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
     if forwarded then
       expect ";"
     else
-      let values ← resultOperands t first destinations.length
+      let values ← resultOperands t first destinations
       unless destinations.length == values.size do problem t s!"expected {destinations.length} return values"
       for (dst,src) in ← stageReturn destinations values.toList do
         if dst != src then
@@ -267,7 +267,7 @@ private def tupleAssign : Compile Unit := do
     if ← bindCall? names first declaration then
       expect ";"
       return
-  let exprs ← resultOperands names[0]! first names.size
+  let exprs ← resultOperands names[0]! first (names.toList.map (·.text))
   unless exprs.size == names.size do problem names[0]! "tuple assignment arity mismatch"
   if declaration then return ← declareTuple names exprs
   let destinations ← names.mapM fun n => writablePlace n

@@ -165,6 +165,13 @@ fn reset(last:word) -> a b c:word
 The same fill works in a `fail` tuple and in a match arm that returns
 values. Each destination checks the literal against its own type.
 
+A tuple can also read named fields. With `low, high := ..sample`,
+Vive copies `sample.low` and `sample.high` into locals. In
+`low, high, old = ..sample, low`, the last operand reads the old
+`low`. All three reads finish before the assignments.
+`return ..sample` selects fields by the declared result names.
+Use `place` when you need to keep referring to the original fields.
+
 When building a record, use `..` for fields with matching local
 names. Append a scalar literal to supply the same literal to those
 fields. For example, these constructors use the declared field order.

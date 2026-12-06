@@ -663,6 +663,12 @@ def check_tuple_ranges(work):
 private fn mixed(tag) -> small:u8, value:f64, mark
   return ..0, tag
 
+record Pair first second:word derive copy forget
+record Envelope pair:Pair derive copy forget
+
+private fn unpack(envelope:&Envelope) -> first second
+  return ..envelope.pair
+
 private fn decline(tag) -> left right ! left right
   fail ..6
 
@@ -681,6 +687,11 @@ fn caller(data:bytes, mode) -> a b c
     if try invoke decline(mode, left, right)
       return ..0
     return left, right, mode
+  if mode == 6
+    envelope := Envelope(Pair(25,31))
+    first, second, last = ..envelope.pair, first
+    left, right := unpack(envelope)?
+    return first +% left, second +% right, last
   match mode
     4 => 1, ..9
     _ => first, second, last
@@ -688,7 +699,7 @@ fn caller(data:bytes, mode) -> a b c
     fn = export(work, source, [BYTE, c.c_size_t, WORD])
     check_framed(work)
     data = (c.c_uint8 * 1)(42)
-    expected = [(3, 3, 17), (0, 0, 1), (0, 0, 42), (1 << 63, 1 << 63, 3), (1, 9, 9), (6, 6, 5)]
+    expected = [(3, 3, 17), (0, 0, 1), (0, 0, 42), (1 << 63, 1 << 63, 3), (1, 9, 9), (6, 6, 5), (50, 62, 3)]
     for mode, row in enumerate(expected):
         assert observe(fn, data, 1, mode) == row
     # The failing final operand leaves every output vacant.

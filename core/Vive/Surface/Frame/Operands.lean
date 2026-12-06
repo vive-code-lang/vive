@@ -111,15 +111,16 @@ def resultOperand : Parse Expr := do
   if (← Surface.peek).text != ".." || (← Surface.peekAt 1).text == "0" then
     return ← Surface.expression
   let e ← Surface.Parser.argument true
-  unless operandRange? e matches some (.fill _) do
-    Surface.syntaxError (e.site.token "..") "expected a scalar literal after '..'"
+  if operandRange? e matches some .scope then
+    Surface.syntaxError (e.site.token "..") "expected a scalar literal or source place after '..'"
   return e
 
 /-- At the declared width, each typed zero already occupies one place. -/
-def resultFill? (es : List Expr) (width : Nat) : Option Expr :=
+def resultRange? (es : List Expr) (width : Nat) : Option (String → Expr) :=
   if es.length == width && es.all (fun e => !rangeArgument e || (e matches .unary _ (.literal _ 0))) then none
   else es.findSome? fun e => match operandRange? e with
-    | some (.fill value) => some value
+    | some (.fill value) => some fun _ => value
+    | some (.fields source) => some fun key => .field source (e.site.token key)
     | _ => none
 
 inductive CallOperand where

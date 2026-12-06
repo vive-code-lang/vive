@@ -242,15 +242,15 @@ private def parallelCall : Parse Statement := do
     else do pure (.group (← suffix))
   return .join left right edge
 
-private def results (width : Nat) : Parse (List Expr) := do
+private def results (names : List String) : Parse (List Expr) := do
   let es ← commaList Frame.resultOperand
-  let some fill := Frame.resultFill? es width | return es
-  liftM (forwarded es (List.replicate width fill) (fun x => if Frame.rangeArgument x then ".." else ""))
+  let some supply := Frame.resultRange? es names.length | return es
+  liftM (forwarded es (names.map supply) (fun x => if Frame.rangeArgument x then ".." else ""))
 
 private def values (ctx : SyntaxContext) (ok : Bool) : Parse Statement := do
   if (← peek).text == "<eof>" then return .returnValues ok []
-  let width := ctx.exits?.elim 1 (fun e => (if ok then e.success else e.failure).length)
-  return .returnValues ok (← results width)
+  let names := ctx.exits?.elim [""] (fun e => if ok then e.success else e.failure)
+  return .returnValues ok (← results names)
 
 private def sequence (reading : Bool) : Parse Statement := do
   discard take
@@ -278,7 +278,7 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     let keys ← commaList named
     let fresh ← accept ":="
     unless fresh do expect "="
-    return .tuple keys fresh (← results keys.length)
+    return .tuple keys fresh (← results (keys.map (·.text)))
   if logical && first == "place" && (next == ".." || Frame.placeName next) then
     discard take
     return .aliases (← commaList Frame.PlaceBinding.parse)
