@@ -5,7 +5,7 @@ import ViveProofs.Arithmetic.Conversion.Library
 /-!
 # The numerical result of the selected IEEE order library
 
-Each captured root reads two word carriers and writes one word.
+Comparisons read two word carriers. A sort key ranks one encoding.
 The symbolic reader resolves its private key calls in the actual
 selected graph. `comparison_law` identifies the result with the
 exact numerical relation or extremum on the extracted inputs.
@@ -31,5 +31,80 @@ theorem comparison_result (cert : File files name (comparison p op)) (x y : UInt
     Delivered cert.translation.selected.graph cert.proc policy mem (extra+cert.spec.program.fuel)
       (pair (x,y)) (output p op x y) :=
   cert.delivers (comparison_law p op) (x,y)
+
+abbrev sortKey := Vive.Compiler.Correspondence.Conversion.Order.sortKey
+
+/-- Each raw encoding has its own unsigned rank, including all NaNs. -/
+def rank (p : Precision) (x : UInt64) := index p true (operand p x)
+
+theorem rank_law (p : Precision) : Conversion.WordLaw (sortKey p) (rank p) := by
+  refine ⟨rfl, rfl, fun x => ⟨_, rfl, ?_⟩⟩
+  apply rank_eval (Floating.unpack_valid ..) (source_eval p (.input 0))
+
+theorem rank_result (cert : File files name (sortKey p)) (x : UInt64) :
+    Conversion.Returned cert.translation.selected.graph cert.proc policy mem
+      (extra+cert.spec.program.fuel) x (rank p x) :=
+  cert.returns (rank_law p) x
+
+open Floating (encoding signWeight magnitude)
+
+theorem rank_bits (p : Precision) (x : UInt64) :
+    rank p x = let bits := x.toNat % 2^p.width
+      if bits < signWeight p then signWeight p + bits else ceiling p - bits := by
+  let v := operand p x
+  have h : Floating.Valid p v := Floating.unpack_valid ..
+  have bits : x.toNat % 2^p.width = encoding p v := by
+    rw [← Floating.encoded_nat h, show v = Floating.unpack p (Floating.input p x) from rfl, Floating.encode_unpack]
+    rfl
+  change index p true v = _
+  rw [bits]
+  simp only [sign_test h]
+  simp only [whole, index, ceiling, double_width]
+  cases v.negative <;> simp <;> omega
+
+theorem rank_bound (p : Precision) (x : UInt64) : rank p x < 2^p.width := by
+  simp only [rank_bits, ceiling]
+  have width := double_width p
+  have pos := Nat.two_pow_pos p.width
+  split <;> omega
+
+theorem rank_range (p : Precision) (n : Nat) : (∃ x, rank p x = n) ↔ n < 2^p.width := by
+  constructor
+  · rintro ⟨x, rfl⟩
+    exact rank_bound p x
+  intro h
+  let bits := if n < signWeight p then ceiling p - n else n - signWeight p
+  have width := double_width p
+  have small : bits < 2^p.width := by unfold bits ceiling; split <;> omega
+  have fit : bits < 2^64 := Nat.lt_of_lt_of_le small (by cases p <;> decide)
+  refine ⟨bits.toUInt64, ?_⟩
+  simp only [rank_bits, show bits.toUInt64.toNat = bits from Nat.mod_eq_of_lt fit, Nat.mod_eq_of_lt small]
+  unfold bits ceiling
+  split <;> split <;> omega
+
+theorem rank_eq (p : Precision) (x y : UInt64) :
+    rank p x = rank p y ↔ x.toNat % 2^p.width = y.toNat % 2^p.width := by
+  simp only [rank_bits, ceiling]
+  have width := double_width p
+  have a := Nat.mod_lt x.toNat (Nat.two_pow_pos p.width)
+  have b := Nat.mod_lt y.toNat (Nat.two_pow_pos p.width)
+  split <;> split <;> omega
+
+theorem rank_numbers (x y : UInt64) (hx : ¬nan p (operand p x)) (hy : ¬nan p (operand p y)) :
+    rank p x < rank p y ↔ Earlier p (operand p x) (operand p y) :=
+  extrema_lt (Floating.unpack_valid ..) (Floating.unpack_valid ..) hx hy
+
+theorem rank_zeros (p : Precision) : rank p (signWeight p).toUInt64 + 1 = rank p 0 := by
+  cases p <;> decide
+
+theorem rank_nan (x y : UInt64) (hx : nan p (operand p x)) (hy : ¬nan p (operand p y)) :
+    if (operand p x).negative then rank p x < rank p y else rank p y < rank p x := by
+  have a : Floating.Valid p (operand p x) := Floating.unpack_valid ..
+  have b : Floating.Valid p (operand p y) := Floating.unpack_valid ..
+  have hi := (nan_test a).mpr hx
+  have lo := mt (nan_test b).mp hy
+  have bound := magnitude_lt a
+  unfold rank index
+  cases (operand p x).negative <;> cases (operand p y).negative <;> simp <;> omega
 
 end ViveProofs.Arithmetic.Order

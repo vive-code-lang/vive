@@ -44,9 +44,11 @@ def orderedKey (p : Precision) (x u : Term) :=
   let neg := bits p (.bin .sub (.lit 0) x)
   lt (infinity p) (magnitude p x) u (lt x (sign p) pos neg)
 
+def rank (p : Precision) (x : Term) :=
+  Term.bin .xor x (lt x (sign p) (sign p) (mask p))
+
 def numberKey (p : Precision) (x u : Term) :=
-  let flip := lt x (sign p) (sign p) (mask p)
-  lt (infinity p) (magnitude p x) u (.bin .xor x flip)
+  lt (infinity p) (magnitude p x) u (rank p x)
 
 def equal (p : Precision) (x y : Term) :=
   let both := magnitude p (.bin .bor x y)
@@ -73,6 +75,9 @@ def formula (p : Precision) (x y : Term) : Operation → Term
   | .max => extremum p true x y
 
 end Terms
+
+def sortKey (p : Precision) : Schema :=
+  ⟨.word, .word, .accept (.word (Terms.rank p (Terms.bits p (.input 0))))⟩
 
 def schema (p : Precision) (op : Operation) : Schema 2 :=
   ⟨.word, .word, .accept (.word (Terms.formula p (Terms.bits p (.input 0)) (Terms.bits p (.input 1)) op))⟩

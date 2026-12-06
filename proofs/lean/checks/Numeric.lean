@@ -115,7 +115,9 @@ run_cmd do
       let name := prefix_ ++ "_bits_" ++ suffix_
       let request := {symbol := "vive_" ++ name : ViveProofs.Exports.Request}
       discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name request (schema p op))
-  IO.println "Certified IEEE comparisons and number extrema on ten emitted public C functions."
+    let name := prefix_ ++ "_bits_sort_key"
+    discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name {symbol := "vive_" ++ name} (sortKey p))
+  IO.println "Certified IEEE comparisons, number extrema and bit-pattern ranks on twelve emitted public C functions."
 
 private def arithmeticFiles (p : Vive.IEEE.Precision) (op : String) : Vive.Source.Files :=
   let ty := p.spelling

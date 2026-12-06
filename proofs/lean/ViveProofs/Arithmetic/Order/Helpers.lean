@@ -51,14 +51,15 @@ theorem ordered_key (h : Valid p v) (eq : natural env x = encoding p v) (u : Ter
   · simp [index, sign, positive h sign]
   · simp [index, sign, negative h eq sign]
 
-theorem number_key (h : Valid p v) (eq : natural env x = encoding p v) (u : Term) :
-    natural env (Terms.numberKey p x u) = key p true v (natural env u) := by
-  simp only [Terms.numberKey, lt_term, inf_eval, mag_source h eq, nan_test h, key,
-    xor_eval, sign_eval, mask_eval, eq, sign_test h]
-  split
-  · rfl
+theorem rank_eval (h : Valid p v) (eq : natural env x = encoding p v) :
+    natural env (Terms.rank p x) = index p true v := by
+  simp only [Terms.rank, xor_eval, lt_term, sign_eval, mask_eval, eq, sign_test h]
   cases sign : v.negative
   · simp [index, sign, positive h sign]
   · simp [index, sign, complemented h sign]
+
+theorem number_key (h : Valid p v) (eq : natural env x = encoding p v) (u : Term) :
+    natural env (Terms.numberKey p x u) = key p true v (natural env u) := by
+  simp only [Terms.numberKey, lt_term, inf_eval, mag_source h eq, nan_test h, key, rank_eval h eq]
 
 end ViveProofs.Arithmetic.Order

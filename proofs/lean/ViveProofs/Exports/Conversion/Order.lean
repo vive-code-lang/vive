@@ -27,4 +27,11 @@ theorem ieee_order (c : CertifiedFile files name req (comparison p op)) (x y : U
       ok = true ∧ out = publication caller dst (output p op x y) :=
   pair_iff c (comparison_law p op) x y ready
 
+/-- The sort key preserves every bit of distinction in the source precision. -/
+theorem ieee_sort_key (c : CertifiedFile files name req (Arithmetic.Order.sortKey p)) (x : UInt64)
+    (ready : Writable .u64 dst caller) :
+    (∃ fuel, c.code.run (incoming x) dst caller fuel = .returned ok out) ↔
+      ok = true ∧ out = publication caller dst (Arithmetic.Order.rank p x) :=
+  returned_iff c (Arithmetic.Order.rank_law p) x ready
+
 end ViveProofs.Exports.Conversion

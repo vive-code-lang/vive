@@ -62,6 +62,8 @@ def finiteRow (alias_ : Bool) := rule "Numbers.Rows.Finite.output_map" windows
   preserves "number of binary32 fields" Rows.Finite.spec
   (if alias_ then Rows.Alias.forward? Rows.Finite.read? else Rows.Finite.read?)
 private def order (p : Precision) : String → Option Rule
+  | "sort_key" => some (scalar "Arithmetic.Order.rank"
+      "distinct unsigned rank for each encoding, including signed zeros and NaN payloads" (Arithmetic.Order.rank_law p))
   | "eq" => some (compare_ p .eq) | "lt" => some (compare_ p .lt) | "le" => some (compare_ p .le)
   | "min_number" => some (compare_ p .min) | "max_number" => some (compare_ p .max)
   | "to_raw_f16_bits" => some (narrow p true) | "to_f16_bits" => some (narrow p false)
