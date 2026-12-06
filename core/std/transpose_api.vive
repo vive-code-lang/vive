@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import byte_layouts.vive
 
 places: word
 
@@ -14,7 +15,7 @@ family MatrixTranspose(name, Sizes, Providers)
     if !rows || !columns return
     static for provider in Providers
       if try provider(..) return
-    static for width field in [1 u8, 2 u16le, 4 u32le, 8 u64le]
+    static for field width _ in LECells
       if size == width
         for col in ..columns
           for row in ..rows
@@ -32,7 +33,7 @@ fragment CopyPanel
         for x in ..tile_side
           from = s + (x * tile_side + y) * item_bytes
           to = d + (y * tile_side + x) * item_bytes
-          static for width field in [1 u8, 2 u16le, 4 u32le, 8 u64le]
+          static for field width _ in LECells
             if item_bytes == width then dst.field[to] = src.field[from]
     for i in (base + used)..(base + output_pitch)
       dst[i] = 0

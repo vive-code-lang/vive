@@ -19,13 +19,15 @@ operations without a runtime width test.
 
 ```vive
 import byte_layouts.vive
-static for (cell, width, mask) in LECells
+static for cell width mask in LECells
   fn write_{width}(edit dst:mutbytes, offset value:word)
     dst.cell[offset] = value & mask
 ```
 
 For example, `write_2` stores the low 16 bits at a byte offset after
-checking that both bytes fit.
+checking that both bytes fit. The [lookup](byte_translate.vive) and
+[transpose](transpose_api.vive) algorithms use the same rows. They
+bind `cell width _` to skip the mask.
 
 ## Parse a packet
 

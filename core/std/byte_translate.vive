@@ -10,7 +10,7 @@ fn byte_translate src table:bytes edit dst:mutbytes
 # falls back to the row loop, which preserves the exact prefix.
 private fn translate_row_blocks src table:bytes width rows count pitch:word edit dst:mutbytes
   guard rows > 1, pitch != count
-  static for (cell, n) in [(u8,1), (u16le,2), (u32le,4), (u64le,8)]
+  static for cell n _ in LECells
     if width == n
       guard table.len >= 256 * n
       size = count * n
