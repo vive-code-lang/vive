@@ -57,10 +57,10 @@ inductive Place : String → Prop
 
 private theorem recordFields {P : String → Prop} (fields : List Nat) (p : P s)
     (field : ∀ {s}, P s → ∀ n : Nat, P (s ++ ".f" ++ toString n)) :
-    P (fields.foldl (fun s i => s ++ ".f" ++ toString i) s) := by
-  induction fields generalizing s with
+    P (fields.foldr (fun i s => s ++ ".f" ++ toString i) s) := by
+  induction fields with
   | nil => exact p
-  | cons i xs ih => exact ih (field p i)
+  | cons i xs ih => exact field ih i
 
 /-- A property of generated C names closed under the lvalue
     constructors holds for every physical slot. -/
