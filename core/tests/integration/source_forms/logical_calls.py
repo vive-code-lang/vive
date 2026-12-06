@@ -56,6 +56,7 @@ fn caller(data:Wire) -> code bits size
     fn = export(work, source, [BYTE, c.c_size_t])
     data = (c.c_uint8 * 8)(0x3f, 0x80)
     assert observe(fn, data, len(data)) == (1223, 0x40000000, 3)
+    check_framed(work)
 
 
 def check_result_selection(work):
