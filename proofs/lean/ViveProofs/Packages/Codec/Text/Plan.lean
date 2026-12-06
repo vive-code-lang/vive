@@ -94,9 +94,15 @@ private def plan (input output : String) : IO PUnit := do
 private theorem plan_eq (input output : String) : command ["plan",input,output] = attempt (plan input output) := by
   simp only [command,attempt,bind_pure]
   congr 2
+  change (((do
+      let r : LinkRequest ← fetch input
+      let units ← r.packages.mapM (fetch (α := Image))
+      let result ← IO.ofExcept (r.compile units)
+      let data ← publishPlan output result
+      IO.FS.writeFile output data.compress
+      return if r.selection.isSome then some (input, result.units.toArray) else none) >>= fun _ => pure ()) >>= pure) = _
   unfold plan process
-  simp only [bind_assoc]
-  rfl
+  simp only [bind_assoc, bind_pure, pure_bind]
 
 theorem plan_iff (input output : String) :
     Returned (command ["plan",input,output]) u 0 v ↔
