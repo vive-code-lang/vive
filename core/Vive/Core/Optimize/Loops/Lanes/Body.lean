@@ -7,6 +7,14 @@ import Vive.Core.Optimize.Loops.Lanes.Frontier
 
 namespace Vive.Core.Loops.Lanes
 
+/-- Try the bounds shared with ordinary lanes first. Only the fitted
+    prefix can assume every field has a representable address. -/
+def Body.fittedMap (body : Body) (bounds : Thunk StoredWord.Bounds) : Bool :=
+  !body.stores.isEmpty && !body.readsAfterStore &&
+    (body.tests.all (·.fitted bounds.get) ||
+      let fitted := body.upperBounds body.requiredSpans
+      body.tests.all (·.fitted fitted))
+
 /-- A lane plan enters at the source test and resumes it at the first
     unprocessed iteration. Grouped stores validate their predicates before
     committing. An ordered transfer leaves its last fitted lap to the source. -/
@@ -32,6 +40,8 @@ structure Plan (p : CheckedProc) where
   commitLanes : Option Nat := none
   transfer : Option Transfer
   transfer_eq : transfer = body.transfer? counter reductions wordBounds
+  fittedMap : Bool
+  fitted_eq : fittedMap = body.fittedMap wordBounds
 
 /-- A transaction covers at most sixteen source bytes per stream by default.
     A profile can vary the commit boundary to trade guard work against replay. -/
@@ -190,7 +200,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   let tables ← body.tableExtents? bounds ty ok
   return ⟨head,counter,limit,body,bounds,rfl,Thunk.mk (fun _ => body.wordRanges),rfl,
     cursors,reductions,writes,tables,{},64+4*members.size-lap.mapperSteps,⟨cmp,left,right,yes,no,h⟩,none,
-    body.transfer? counter reductions bounds,rfl⟩
+    body.transfer? counter reductions bounds,rfl,body.fittedMap bounds,rfl⟩
 
 def compile? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
     (unitCursors : Array Nat) (known : List (Nat × UInt64) := []) : Option (Plan p) :=
@@ -224,10 +234,6 @@ def Plan.hasFloat (plan : Plan p) : Bool :=
 
 def Plan.spans (plan : Plan p) : List Span :=
   plan.body.requiredSpans.eraseDups
-
-/-- With every data test proved, the complete fitted prefix can execute in source order. -/
-def Plan.fittedMap (plan : Plan p) : Bool :=
-  !plan.body.stores.isEmpty && !plan.body.readsAfterStore && plan.body.tests.all (·.fitted plan.wordBounds.get)
 
 /-- Independent integer lanes can write a strided field only when successive
     destinations are disjoint. Source/destination overlap is checked separately. -/

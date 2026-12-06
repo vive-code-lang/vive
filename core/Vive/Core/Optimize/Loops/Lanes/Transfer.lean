@@ -9,6 +9,7 @@ def Test.fitted (test : Test) (bounds : StoredWord.Bounds) : Bool :=
   match test.takeTrue, test.cmp, test.right with
   | true, .le, .literal n => cap ≤ n.toNat
   | true, .lt, .literal n => cap < n.toNat
+  | true, .eq, .literal n => cap == 0 && n == 0
   | _, _, _ => false
 
 /-- Two contiguous fields with the same layout transfer their bytes in iteration order. -/

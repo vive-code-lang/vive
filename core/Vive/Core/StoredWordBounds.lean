@@ -1,5 +1,6 @@
 import Vive.Core.Reference.ObjectCodec.Numbers
 import Vive.Core.StoredWordPlan
+import Vive.Core.WordProductBounds
 import Vive.Core.RangeHistory
 import Vive.Core.CopyBytes.Writes
 import Vive.Core.CopyBytes.Fields
@@ -114,7 +115,12 @@ theorem binaryUpper_sound {x y : UInt64} {fn : Bin} (hx : x.toNat ≤ a) (hy : y
         rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (Nat.le_trans hy noWrap))]
         exact Nat.le_trans (Nat.sub_le ..) hx
       · exact wide
-  | ashr | mulHi | lanes => exact wide
+  | mulHi =>
+    apply (Nat.le_div_iff_mul_le (Nat.two_pow_pos 64)).mpr
+    have product := WordProducts.reconstruct x y
+    have cap := Nat.mul_le_mul hx hy
+    omega
+  | ashr | lanes => exact wide
 
 theorem binBound_sound {x y : UInt64} {fn : Bin}
     (hx : x.toNat ≤ argBound facts a) (hy : y.toNat ≤ argBound facts b)

@@ -64,6 +64,13 @@ def map_frames():
     # A short table still commits all iterations before the first missing field.
     yield Frame("lookup_scale", (codes, table[:-1]), initial, (), False, expected[:-4] + b"!!!!")
 
+    keys = bytes(range(32)) + bytes([255])
+    cells = bytes(range(256)) * 4
+    selected = b"".join(cells[4 * k:4 * k + 4] for k in keys)
+    yield Frame("lookup_cells", (keys, cells), initial, (), True, selected)
+    yield Frame("lookup_cells", (keys, cells[:-1]), initial, (), False, selected[:-4] + b"!!!!")
+    yield Frame("lookup_cells", (keys, cells), initial[:-1], (), False, selected[:-4] + b"!!!")
+
     # The first subtraction rounds back to -2**24. The negative
     # last input of the second row must stop before the missing third.
     for width in (15, 16, 17):

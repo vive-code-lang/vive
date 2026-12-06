@@ -32,8 +32,8 @@ private theorem Value.bound_of_eval (v : Value) (bound : Bounded values bounds)
   | term i => exact bound.holds i w observed
 
 private theorem Value.bound_literal (v : Value) (observed : v.eval? input values = some w)
-    (literal : v.boundArg bounds = .lit k) : k = w := by
-  cases v <;> simp [Value.boundArg,Value.eval?] at literal observed <;> exact literal.symm.trans observed
+    (literal : v.literal? = some k) : k = w := by
+  cases v <;> simp [Value.literal?,Value.eval?] at literal observed <;> exact literal.symm.trans observed
 
 private theorem extent_bound (w : UInt64) : w.toNat ≤ StoredWord.wordMax :=
   Nat.le_of_lt_succ w.toNat_lt
@@ -59,8 +59,50 @@ private theorem minimum_eval (test : Test) (yes no : Value) (fits : test.isMinim
       · have gt : ¬a.toNat ≤ b.toNat := by omega
         simp [h,gt,hy]
 
+/-- Every required span has a representable address at the current lane. -/
+def liveSpans (input : Inputs) (spans : List Span) : Prop :=
+  ∀ s ∈ spans, (s.address? input).isSome
+
+private theorem Span.cursorCap_fits (s : Span) (live : (s.address? input).isSome)
+    (word : input.word i = some w) : w.toNat ≤ s.cursorCap i := by
+  unfold Span.cursorCap
+  split
+  · rename_i scale
+    simp only [Bool.and_eq_true,beq_iff_eq] at scale
+    unfold Span.address? at live
+    cases view : (Reference.readByteView input.slots s.view).toOption with
+    | none => simp [view] at live
+    | some v =>
+      cases base : s.base.elim (some 0) input.word with
+      | none => simp [view,base] at live
+      | some origin =>
+        by_cases inside : s.indexAt origin.toNat w.toNat < UInt64.size
+        · simp only [Span.indexAt,scale.2,Nat.div_one] at inside
+          apply (Nat.le_div_iff_mul_le s.scaleFits.1).mpr
+          rw [Nat.mul_comm]
+          dsimp [StoredWord.wordMax, UInt64.size] at *
+          omega
+        · simp [view,base,scale.1,word,inside,guard] at live
+          contradiction
+  · exact extent_bound w
+
+private theorem Value.capIn_of_eval (v : Value) (fits : liveSpans input spans)
+    (bound : Bounded values bounds) (observed : v.eval? input values = some w) :
+    w.toNat ≤ v.capIn bounds spans := by
+  cases v with
+  | literal k => cases observed; exact Nat.le_refl _
+  | term k => exact bound.holds k w observed
+  | input i =>
+    change input.word i = some w at observed
+    induction spans with
+    | nil => exact extent_bound w
+    | cons s rest ih =>
+      exact Nat.le_min.mpr ⟨s.cursorCap_fits (fits s (by simp)) observed,
+        ih (fun t member => fits t (.tail _ member))⟩
+
 theorem Term.bound_of_eval (term : Term) (bound : Bounded values bounds)
-    (observed : term.eval? input values = some w) : w.toNat ≤ term.upperBound bounds := by
+    (observed : term.eval? input values = some w) (spans : List Span := [])
+    (fits : liveSpans input spans := by simp [liveSpans]) : w.toNat ≤ term.upperBound bounds spans := by
   cases term with
   | gather slot layout index =>
     cases h : gatherAddress? input values slot layout index with
@@ -118,7 +160,7 @@ theorem Term.bound_of_eval (term : Term) (bound : Bounded values bounds)
       | some y =>
         simp [Term.eval?,ha,hb] at observed
         subst w
-        exact StoredWord.binBound_sound (a.bound_of_eval bound ha) (b.bound_of_eval bound hb)
+        exact StoredWord.binaryUpper_sound (a.capIn_of_eval fits bound ha) (b.capIn_of_eval fits bound hb)
           (fun _ => a.bound_literal ha) (fun _ => b.bound_literal hb)
   | select test yes no =>
     by_cases isMin : test.isMinimum yes no = true
@@ -143,23 +185,24 @@ theorem Term.bound_of_eval (term : Term) (bound : Bounded values bounds)
         · exact Nat.le_trans (no.bound_of_eval bound observed) (Nat.le_max_right ..)
         · exact Nat.le_trans (yes.bound_of_eval bound observed) (Nat.le_max_left ..)
 
-private theorem fold_bounds (nodes : List Term) (initial : Bounded values bounds)
+private theorem fold_bounds (fits : liveSpans input spans) (nodes : List Term) (initial : Bounded values bounds)
     (observed : nodes.foldlM (fun vs t => (t.eval? input vs).map vs.push) values = some out) :
-    Bounded out (nodes.foldl (fun bs t => bs.push (StoredWord.encode (t.upperBound bs))) bounds) := by
+    Bounded out (nodes.foldl (fun bs t => bs.push (StoredWord.encode (t.upperBound bs spans))) bounds) := by
   induction nodes generalizing values bounds with
   | nil => cases observed; exact initial
   | cons node rest ih =>
     cases next : node.eval? input values with
     | none => simp [List.foldlM,next] at observed
     | some w =>
-      apply ih (initial.push (node.bound_of_eval initial next))
+      apply ih (initial.push (node.bound_of_eval initial next _ fits))
       simpa [List.foldlM,next] using observed
 
-private theorem Body.values_bounded (body : Body) (got : body.values? input = some values) :
-    Bounded values body.upperBounds := by
+private theorem Body.values_bounded (body : Body) (got : body.values? input = some values)
+    (spans : List Span := []) (fits : liveSpans input spans := by simp [liveSpans]) :
+    Bounded values (body.upperBounds spans) := by
   rw [Body.values?,← Array.foldlM_toList] at got
   rw [Body.upperBounds,← Array.foldl_toList]
-  exact fold_bounds body.terms.toList ⟨rfl,by simp⟩ got
+  exact fold_bounds fits body.terms.toList ⟨rfl,by simp⟩ got
 
 /-- Every value supplied by a successfully prepared lane fits the cap used
     by native temporary sizing, comparison narrowing and grouped reduction. -/
@@ -186,20 +229,26 @@ private theorem Test.fitted_passes (test : Test) (bound : Bounded values bounds)
       have h := left.bound_of_eval bound observed
       simp only [Test.eval?,observed,Option.bind_some] at got
       first
+      | have zero : w = 0 := UInt64.toNat_inj.mp (by simp only [UInt64.toNat_zero]; omega)
+        simpa [Value.eval?,IR.Cmp.eval,zero,fit.2] using got.symm
       | simpa [Value.eval?,IR.Cmp.eval,
           UInt64.lt_iff_toNat_lt.mpr (Nat.lt_of_le_of_lt h fit)] using got.symm
       | simpa [Value.eval?,IR.Cmp.eval,
           UInt64.le_iff_toNat_le.mpr (Nat.le_trans h fit)] using got.symm
 
-/-- The scalar-order fitted map can omit an evaluated source predicate only
-    when its shared word transfer proves that predicate selects continuation. -/
+/-- A lane in the fitted prefix reaches every test. The shared bounds use
+    the same required spans that clip the native iteration count. -/
 theorem Plan.fitted_test (plan : Plan p) (fit : plan.fittedMap = true) (member : test ∈ plan.body.tests)
+    (physical : liveSpans input plan.body.requiredSpans)
     (computed : plan.body.values? input = some values) (got : test.eval? input values = some answer) :
     answer = true := by
-  simp only [Plan.fittedMap,Bool.and_eq_true] at fit
-  have fits := (Array.all_eq_true_iff_forall_mem.mp fit.2) test member
-  rw [plan.bounds_eq] at fits
-  exact test.fitted_passes (plan.body.values_bounded computed) fits got
+  simp only [plan.fitted_eq,Body.fittedMap,Bool.and_eq_true,Bool.or_eq_true] at fit
+  rcases fit.2 with ordinary | fitted
+  · have fits := (Array.all_eq_true_iff_forall_mem.mp ordinary) test member
+    rw [plan.bounds_eq] at fits
+    exact test.fitted_passes (plan.body.values_bounded computed) fits got
+  · have fits := (Array.all_eq_true_iff_forall_mem.mp fitted) test member
+    exact test.fitted_passes (plan.body.values_bounded computed _ physical) fits got
 
 /-- The actual per-reduction limit guards the total contribution, including
     the uncapped case where every contribution is known to be zero. -/

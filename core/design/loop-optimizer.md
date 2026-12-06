@@ -109,6 +109,15 @@ exclusive loan can settle overlap for the entire table. If a check fails,
 the scalar loop reads each selected record in order and preserves all
 writes before the first missing record.
 
+In the same file, `lookup_cells` multiplies both the byte key and
+the output index by four using checked arithmetic. The key is at
+most 255. The output index needs a different argument. Within the
+prefix that fits, its scaled address fits in a word. Both products
+therefore have a zero high word. The planner checks this once per
+loop. It uses the second bound only while the output fits. The
+[proof](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean) names the
+physical addresses it assumes are representable.
+
 Read `facts.effects.during` for everything observed during an iteration, including a callback followed by a fault. Read `facts.effects.continuing` to decide what the next iteration can reuse. If a helper shrinks a buffer only on refusal and refusal exits the loop, the successful continuation still has its original length. If refusal rejoins the loop, the next access needs a new bound. The first ordering `barrier` identifies the operation that constrains motion. [Region effects](../Vive/Core/Optimize/Loops/Effects.lean) · [Call effects](../Vive/Core/Optimize/EffectSummary.lean) · [Host projections](../Vive/HostView/ABI.lean)
 
 - In the [direct RGB converter](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/swscale/direct_rgb.vive), a helper writes individual fields of a pixel. The [lane planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) projects the stores into caller coordinates, checks the complete [window](../Vive/Core/Optimize/Loops/Lanes/Access.lean), and uses the stride to establish independent writes. Subsampled reads such as `u[x / 2]` reuse a chroma sample across a pair of pixels. The [access proof](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean) covers clipped groups under the planned descriptor and cursor assumptions. Clang selects the machine vector width.

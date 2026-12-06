@@ -141,7 +141,23 @@ def scalarCap : ScalarOp S W → Nat
   | .binary .binary32 .. | .fma .binary32 .. => 0xffffffff
   | _ => StoredWord.wordMax
 
-def Term.upperBound (bounds : StoredWord.Bounds) : Term → Nat
+/-- Every active lane reaches the field at base + offset + scale × cursor. -/
+def Span.cursorCap (s : Span) (slot : Nat) : Nat :=
+  if s.cursor == slot && s.divisor == 1 then
+    (StoredWord.wordMax - s.offset) / s.scale
+  else StoredWord.wordMax
+
+def Value.capIn (bounds : StoredWord.Bounds) (spans : List Span) (v : Value) : Nat :=
+  if let .input i := v then
+    spans.foldr (fun span cap => min (span.cursorCap i) cap) StoredWord.wordMax
+  else StoredWord.argBound bounds (v.boundArg bounds)
+
+def Value.literal? : Value → Option UInt64
+  | .literal k => some k
+  | _ => none
+
+def Term.upperBound (bounds : StoredWord.Bounds) (t : Term) (spans : List Span := []) : Nat :=
+  match t with
   | .read s => s.layout.maxValue.toNat
   | .gather _ l _ => l.maxValue.toNat
   | .scalar op => scalarCap op
@@ -150,7 +166,7 @@ def Term.upperBound (bounds : StoredWord.Bounds) : Term → Nat
   | .extent _ | .truncWord .. => StoredWord.wordMax
   | .zeros .. => 64
   | .magnitude x => StoredWord.argBound bounds (x.boundArg bounds)
-  | .binary op x y => StoredWord.binBound bounds op (x.boundArg bounds) (y.boundArg bounds)
+  | .binary op x y => StoredWord.binaryUpper op x.literal? y.literal? (x.capIn bounds spans) (y.capIn bounds spans)
   | .select test yes no =>
     let a := StoredWord.argBound bounds (yes.boundArg bounds)
     let b := StoredWord.argBound bounds (no.boundArg bounds)
@@ -159,8 +175,8 @@ def Term.upperBound (bounds : StoredWord.Bounds) : Term → Nat
 def gatherExtent (bounds : StoredWord.Bounds) (layout : ByteLayout) (index : Value) : Nat :=
   StoredWord.argBound bounds (index.boundArg bounds) + layout.bytes
 
-def Body.upperBounds (body : Body) : StoredWord.Bounds :=
-  body.terms.foldl (fun bounds node => bounds.push (StoredWord.encode (node.upperBound bounds))) #[]
+def Body.upperBounds (body : Body) (spans : List Span := []) : StoredWord.Bounds :=
+  body.terms.foldl (fun bounds node => bounds.push (StoredWord.encode (node.upperBound bounds spans))) #[]
 
 /-- A helper sees either the original view or a window of constant length
 whose origin advances with the lane. -/

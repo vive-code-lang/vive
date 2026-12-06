@@ -30,6 +30,7 @@ def binaryUpper (fn : Bin) (left right : Option UInt64) (x y : Nat) : Nat :=
   | .bor | .xor => 2^(width (max x y)) - 1
   | .add => min wordMax (x + y)
   | .mul => min wordMax (x * y)
+  | .mulHi => x * y / 2^64
   | .sub => match left with
     | some k => if y ≤ k.toNat then x else wordMax
     | none => wordMax
