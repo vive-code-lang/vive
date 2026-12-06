@@ -1765,15 +1765,14 @@ fn keep<K,V> take visit:BTreeRetainVisit<K,V> take value -> scan ! visit value
   let item:KeyValue<K,V>
   with move visit as pos ..
     with move pos as cur ..
-      with edit cur as ..
-        with edit tree as ..
-          owner.store links slot head ?
-          pack item ..
-          if try slots.put(entries, slot, item)
-            head = slot + 1
-          else
-            unpack item ..
-            fail
+      with edit cur.tree as ..
+        owner.store links slot head ?
+        pack item ..
+        if try slots.put(entries, slot, item)
+          head = slot + 1
+        else
+          unpack item ..
+          fail
       pack scan cur ..
 
 # The caller already holds the current V. Return the precise original K;
@@ -1781,11 +1780,10 @@ fn keep<K,V> take visit:BTreeRetainVisit<K,V> take value -> scan ! visit value
 fn remove<K,V>(take visit:BTreeRetainVisit<K,V>) -> key, scan ! visit
   with move visit as pos ..
     with move pos as cur ..
-      with edit cur as ..
-        with edit tree as ..
-          owner.store links slot free ?
-          free = slot + 1
-          removed = 1
+      with edit cur.tree as ..
+        owner.store links slot free ?
+        free = slot + 1
+        removed = 1
       pack scan cur ..
 
 fn finish<K,V> take scan -> tree:BTreeMap<K,V> ! scan
@@ -1821,20 +1819,12 @@ private record BTreeReadVisit<K,V> scan:BTreeRetain<K,V> slot:word
 
 fn read_next<K,V> take scan -> visit:BTreeReadVisit<K,V> ! scan
   let slot
-  unpack scan cur ..
-  unpack cur ..
-  slot = 0
-  view = &tree
-  nodes = &view.nodes
-  tree_advance .. else exhausted
-  pack cur ..
-  pack scan cur ..
+  with edit scan.cursor as ..
+    slot = 0
+    view = &tree
+    nodes = &view.nodes
+    tree_advance .. ?
   pack visit ..
-  return
-  exhausted:
-  pack cur ..
-  pack scan cur ..
-  fail
 
 arithmetic checked
 
@@ -1854,21 +1844,17 @@ fn read_key<K,V>(edit visit:ref<BTreeReadVisit<K,V>>) -> key:ref<K>@visit
 
 fn read_keep<K,V>(take visit:BTreeReadVisit<K,V>) -> scan ! visit
   with move visit as ..
-    with edit scan as cur ..
-      with edit cur as ..
-        with edit tree as ..
-          owner.store links slot head ?
-          head = slot +% 1
+    with edit scan.cursor.tree as ..
+      owner.store links slot scan.head ?
+      scan.head = slot +% 1
 
 fn read_take<K,V>(take visit:BTreeReadVisit<K,V>) -> item, scan ! visit
   with move visit as ..
-    with edit scan as cur ..
-      with edit cur as ..
-        with edit tree as ..
-          owner.store links slot free ?
-          slots.take entries slot item ?
-          free = slot +% 1
-          removed = 1
+    with edit scan.cursor.tree as ..
+      owner.store links slot free ?
+      slots.take entries slot item ?
+      free = slot +% 1
+      scan.removed = 1
 
 # A leaf contributes its whole key count in one load. Internal nodes add
 # their separators and visit children without borrowing any payload.

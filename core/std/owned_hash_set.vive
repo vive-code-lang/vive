@@ -343,17 +343,9 @@ fn cursor_next<K> take cursor -> visit:HashSetVisit<K> ! cursor
   fail
 
 fn visit_close<K>(take visit:HashSetVisit<K>) -> cursor ! visit
-  let set, cells, meta, mask top free i
   with move visit as cursor pos ..
-    unpack cursor set i
-    unpack set ..
-    if try slots.put(cells, pos, key)
-      pack set ..
-      pack cursor set i
-      return
-    pack set ..
-    pack cursor set i
-    fail
+    with edit cursor.set as ..
+      slots.put cells pos key ?
 
 fn cursor_close<K> take cursor -> set ! cursor
   unpack cursor ..
