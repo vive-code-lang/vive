@@ -6,12 +6,14 @@ namespace Vive.Surface.Frame.Logical
 
 abbrev Signatures := Std.HashMap String (Array Token)
 
+def hasBodyMarker (ts : Array Token) := ts.any fun t => t.text == "=" || t.text == "=>"
+
 def checkSignature (path : String) (ts : Array Token) (defaults : PlaceTypes) : Except String (String × Array Token) := do
   let name := ts[1]?.getD ts.back!
   unless Surface.validName name.text do
     failAt path name.toSite "S_SIGNATURE" "expected a named procedure signature"
   let signature := ts.extract 2 (ts.size-1)
-  if signature.any (fun t => t.text == "=" || t.text == "=>") then failAt path name.toSite "S_SIGNATURE" "signature cannot have a body"
+  if hasBodyMarker signature then failAt path name.toSite "S_SIGNATURE" "signature cannot have a body"
   let tokens := signaturePlaces (#[name.toSite.token "fn",name] ++ signature ++ #[ts.back!])
   discard <| Pass.finish (parseHeader none defaults) {path,tokens}
   return (name.text,tokens.extract 2 (tokens.size-1))
@@ -97,7 +99,7 @@ def asForeign (provider : Provider) (h : Header) : Header :=
 
 def completeHeader (path : String) (tokens : Array Token) (p : Prepared) (h : Header) : Except String Header := do
   let some provider := p.provider | return decorate p h
-  if h.declaration.procedure.get!.cold || !h.expression.isEmpty then
+  if h.declaration.procedure.get!.cold || !h.expression.isEmpty || hasBodyMarker p.tokens then
     failAt path tokens[0]!.toSite "S_SIGNATURE" "foreign procedures take a signature and binding without a body or cold marker"
   return asForeign provider h
 

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Fresh
 import Vive.Source.Targets
 import Vive.Source.Module
 import Vive.Surface.Driver.SignatureJson
@@ -15,11 +16,13 @@ private def argument (c : Callable) (f : Source.Formal) :=
   let mode := (c.mode f).argument
   if mode.isEmpty then f.name else mode ++ " " ++ f.name
 
-private def slot (f : Source.Formal) := (f.name, f.type.getD "?")
+private def displayPlace (text : String) := (text.dropPrefix? anonymousResult).elim text Substring.toString
+
+private def slot (f : Source.Formal) := (displayPlace f.name, f.type.getD "?")
 
 private def entryText : Source.Field → String
   | .slot f =>
-    (if f.byValue then "val " else "") ++ f.name ++
+    (if f.byValue then "val " else "") ++ displayPlace f.name ++
       (if f.live then "" else "?") ++ (f.type.map (":" ++ ·) |>.getD "")
   | .group n | .capability n => n
 
@@ -28,14 +31,18 @@ private def templates (target : String) (c : Callable) : List (String × String)
     else target ++ "<" ++ String.intercalate "," c.typeParams ++ ">"
   let call := fun args => name ++ "(" ++ String.intercalate ", " args ++ ")"
   let hasGroup := c.frame.entry.any (· matches .group _)
+  let fresh := if c.frame.ok.fields.contains anonymousResult then
+    Identifier.fresh (.ofList (c.frame.formals.map fun f => (f.name,()))) '_' "result"
+  else ""
+  let destination := fun (f : Source.Formal) => if f.name == anonymousResult then fresh else f.name
   let operands := c.frame.entry.filterMap fun
-    | .slot f => if hasGroup then none else some f.name
+    | .slot f => if hasGroup then none else some (destination f)
     | .capability grant => some grant
     | .group _ => none
   let explicit := ("explicit", "invoke " ++ call operands ++ " else refused")
   unless c.frame.entry.all (· matches .slot _) do return [explicit]
   let expr := call (c.inputs.map (argument c))
-  let outputs := c.successResults.map (·.name)
+  let outputs := c.successResults.map destination
   if outputs.isEmpty then return [("statement",expr),explicit]
   return [("binding",String.intercalate ", " outputs ++ " = " ++ expr),explicit]
 
@@ -54,7 +61,7 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable) : Si
     success := c.successResults.map slot
     failure := c.failureResults.map slot
     calls := templates target c
-    frame := some ⟨c.frame.entry.map entryText,c.frame.exitFields c.frame.ok,c.frame.exitFields c.frame.err⟩ }
+    frame := some ⟨c.frame.entry.map entryText,(c.frame.exitFields c.frame.ok).map displayPlace,c.frame.exitFields c.frame.err⟩ }
 
 def frameSignatureInfos (files : Source.Files) (only : Option String := none) : Except String (Array SignatureInfo) := do
   let (path,_) :: _ := files.texts | throw "missing entry module"

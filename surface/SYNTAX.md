@@ -206,6 +206,9 @@ Use `=>` for one result of the module’s default place type. Write
 by position after the inputs. Keep the name when callers use it to
 forward a result.
 
+`vive signature` leaves the result unnamed. In its call examples
+it chooses a fresh destination, even when an input is named `result`.
+
 An expression beginning with `=>` belongs to the function that
 computes it. To share the result type, write `signature Read(x) -> :word`
 and `fn peek: Read = x` under `places: word`.

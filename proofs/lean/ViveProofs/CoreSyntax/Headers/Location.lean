@@ -32,7 +32,7 @@ private theorem first (initial : Initial ts x) :
     · cases at_ : ts[0]? <;> simp_all [Parser.Headers.Direct.word]
   · exact initial
 
-private theorem retained {flag : Bool} (wrap : (if flag then assemblyHeader h else pure h) = .ok raw)
+private theorem retained {flag : Bool} (wrap : (if flag then assemblyHeader ts h else pure h) = .ok raw)
     (site : Point path file line text h.declaration.header) (has : h.declaration.procedure = some p) :
     Point path file line text raw.declaration.header ∧ raw.declaration.procedure = some p := by
   split at wrap

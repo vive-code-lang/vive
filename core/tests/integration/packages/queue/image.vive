@@ -96,7 +96,7 @@ fn match_pages(edit dst:Print, job:&Print)
   resize_image(edit dst.image, job.image.pixels.len)?
 
 interface PrintReader
-  fn inspect(self:&Self, job:&Print) -> page:word
+  fn inspect(self:&Self, job:&Print) -> :word
 dynamic PrintReaderIO = PrintReader
 
 interface Receipts

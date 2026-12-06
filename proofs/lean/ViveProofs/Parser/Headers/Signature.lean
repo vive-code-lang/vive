@@ -42,7 +42,7 @@ private theorem template_iff :
     checkSignature path ts defaults = .ok out ↔ Template path defaults ts out := by
   unfold checkSignature Template
   simp only [←Direct.normalize_iff,exists_eq_left']
-  unfold containsBody template label parametersOf
+  unfold containsBody template label parametersOf Vive.Surface.Frame.Logical.hasBodyMarker
   by_cases valid : validName (ts[1]?.getD ts.back!).text
   · by_cases body : (ts.extract 2 (ts.size-1)).any (fun t => t.text == "=" || t.text == "=>")
     · simp only [valid,body,↓reduceIte,true_and,not_true,false_and]

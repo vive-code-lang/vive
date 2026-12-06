@@ -122,10 +122,12 @@ fn caller(index) -> first second used
 
 def check_anonymous_results(work):
     source = """places: u32
-private fn keep result => result
+signature Input result
+signature Classify ..Input -> :word ! code:word
+private fn keep ..Input => result
 private fn echo result =>
   return keep(..)?
-private fn classify result -> :word ! code:word
+private fn classify: Classify
   if !result fail 27
   return word(result)
 fn caller n -> a b c:word
@@ -138,11 +140,20 @@ fn caller n -> a b c:word
     check_framed(work)
     assert observe(fn, 0) == (0, 27, 0)
     assert observe(fn, 0xffffffff) == (0xffffffff, 0xffffffff, 1)
+    tool = CORE / ".lake/build/bin/surfaceCompiler"
+    info = json.loads(subprocess.check_output([tool, "signature", work / "caller.vive", "--entry", "keep"]))
+    example = info["signatures"][0]["calls"][0]["text"]
+    assert example == "result_ = keep(result)", example
     bad = work / "bad.vive"
-    for operands in (".., reason", ".., answer: answer, reason"):
-        bad.write_text(source.replace(".., answer, reason", operands))
+    for old, new, diagnostic in (
+        (".., answer, reason", ".., reason", b"anonymous result positionally"),
+        (".., answer, reason", ".., answer: answer, reason", b"anonymous result positionally"),
+        ("signature Input result", "signature Input result => result", b"signature cannot have a body"),
+        ("keep ..Input", "keep: Input", b"use '=' for the body of a named signature"),
+    ):
+        bad.write_text(source.replace(old, new))
         check = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True)
-        assert check.returncode == 1 and b"anonymous result positionally" in check.stderr, check.stderr
+        assert check.returncode == 1 and diagnostic in check.stderr, check.stderr
 
 
 def check_result_lifetimes(work):

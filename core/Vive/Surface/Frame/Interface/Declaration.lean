@@ -23,7 +23,7 @@ def memberHeader (scope : HeaderScope) (file : Option String) : Parse Source.Dec
   let tokens := #[first] ++ tail.push ((← Surface.peek).toSite.token "<eof>")
   let h ← liftM <| Logical.parseTokens (← get).path file tokens scope.signatures scope.defaults
   let name := h.declaration.procedure.get!.name
-  unless Identifier.valid name && h.expression.isEmpty do
+  unless Identifier.valid name && h.expression.isEmpty && !Logical.hasBodyMarker tail do
     Surface.syntaxError first "expected an interface method signature"
   unless h.inputs.head?.any (fun x => ["Self","ref<Self>"].contains x.ty) do
     Surface.syntaxError first "the first method input must be Self or ref<Self>"

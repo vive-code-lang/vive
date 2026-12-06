@@ -10,7 +10,7 @@ open Vive.Surface.Frame.Logical (Header Provider Prepared decorate asForeign com
 inductive Finished (p : Prepared) (source : Header) : Header → Prop
   | local_ (none_ : p.provider = none) : Finished p source (decorate p source)
   | external_ (yes : p.provider = some b) (hot : source.declaration.procedure.get!.cold = false)
-      (noBody : source.expression = #[]) : Finished p source (asForeign b source)
+      (noBody : source.expression = #[]) (plain : Vive.Surface.Frame.Logical.hasBodyMarker p.tokens = false) : Finished p source (asForeign b source)
 
 theorem finished_iff : completeHeader path ts p h = .ok result ↔ Finished p h result := by
   unfold completeHeader
@@ -25,11 +25,11 @@ theorem finished_iff : completeHeader path ts p h = .ok result ↔ Finished p h 
       · rename_i condition
         simp at condition
         cases done
-        exact .external_ has condition.1 condition.2
+        exact .external_ has condition.1.1 condition.1.2 condition.2
   · intro hit
     cases hit with
     | local_ no => simp [no,pure,Except.pure]
-    | external_ b hot empty => simp [b,hot,empty,pure,Except.pure,bind,Except.bind]
+    | external_ b hot empty plain => simp [b,hot,empty,plain,pure,Except.pure,bind,Except.bind]
 
 theorem Finished.keeps (h : Finished p source out) :
     out.declaration.procedure = source.declaration.procedure ∧ out.inputs = source.inputs ∧

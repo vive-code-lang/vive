@@ -254,18 +254,18 @@ def Context.tokens (ctx : Context) (r : Row) : Except String (Array Token) := do
   let ts ← lexFrame ctx.path r.slice.toString r.number
   return if ctx.types.isEmpty then ts else dimensionTokens ctx.types ts
 
-def checkAssemblyHeader (h : Frame.Logical.Header) : Except String Unit := do
+def checkAssemblyHeader (ts : Array Token) (h : Frame.Logical.Header) : Except String Unit := do
   let d := h.declaration
   let proc := d.procedure.get!
-  unless h.expression.isEmpty && !proc.cold && proc.frame.logical.isSome do
+  unless h.expression.isEmpty && !Frame.Logical.hasBodyMarker ts && !proc.cold && proc.frame.logical.isSome do
     d.header.problem "expected a named assembly signature"
   unless h.failure.isEmpty do d.header.problem "assembly refusal must preserve inputs"
   for p in h.inputs do
     if !p.mode.isEmpty && p.mode != "edit" then d.header.problem "assembly inputs are retained on both exits"
 
 /-- Keep the typed header for callers and supply its frame to the physical assembly reader. -/
-def assemblyHeader (h : Frame.Logical.Header) : Except String Frame.Logical.Header := do
-  checkAssemblyHeader h
+def assemblyHeader (ts : Array Token) (h : Frame.Logical.Header) : Except String Frame.Logical.Header := do
+  checkAssemblyHeader ts h
   let d := h.declaration
   let header := {d.header with content := .text (["private","asm"] ++ d.words)}
   return {h with declaration := {d with header}}
@@ -279,7 +279,7 @@ def Context.header (ctx : Context) (s : Scope) (r : Row) (overlays : Overlays) :
   let input := if assembly then tokens.eraseIdx! 1 else tokens
   let h ← Frame.Logical.parseTokens ctx.path ctx.file input s.signatures
     (privateDefaults s.defaults overlays r.number) s.qualifier
-  if assembly then assemblyHeader h else pure h
+  if assembly then assemblyHeader input h else pure h
 
 def Context.resolve (ctx : Context) (s : Scope) (r : Row) : Except String (Overlays × Frame.Logical.Header) := do
   match ctx.header s r s.privateTypes with

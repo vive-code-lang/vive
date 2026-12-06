@@ -69,7 +69,7 @@ def inHeader (t _ : Token) := ![";","}","<eof>"].contains t.text
 def Method (scope : Interface.HeaderScope) (file : Option String) (s : Cursor) (d : Declaration) (t : Cursor) :=
   (token s).text = "fn" ∧ ∃ tail : Array Token, TokenPrefix inHeader (advance s) tail.toList t ∧
     ∃ h, Headers.Tokens t.path file (#[token s] ++ tail.push ((token t).toSite.token "<eof>")) scope.signatures scope.defaults "" h ∧
-      Vive.Identifier.valid h.declaration.procedure.get!.name ∧ h.expression.isEmpty ∧
+      Vive.Identifier.valid h.declaration.procedure.get!.name ∧ h.expression.isEmpty ∧ ¬ Logical.hasBodyMarker tail ∧
       h.inputs.head?.any (fun x => ["Self","ref<Self>"].contains x.ty) ∧ h.declaration = d
 
 theorem method_iff : Reads (Interface.memberHeader scope file) s d t ↔ Method scope file s d t := by
@@ -77,10 +77,10 @@ theorem method_iff : Reads (Interface.memberHeader scope file) s d t ↔ Method 
   simp [Interface.memberHeader,Headers.parseTokens_iff,takePrefix_iff,lift_iff,reads_ite,and_assoc,exists_and_left]
   intro _
   constructor
-  · rintro ⟨_,_,src,_,h,n,no,ty,rfl,rfl⟩
-    exact ⟨_,src,_,h,n,no,ty,rfl⟩
-  · rintro ⟨_,src,_,h,n,no,ty,rfl⟩
-    exact ⟨_,_,src,_,h,n,no,ty,rfl,rfl⟩
+  · rintro ⟨_,_,src,_,h,n,no,plain,ty,rfl,rfl⟩
+    exact ⟨_,src,_,h,n,no,plain,ty,rfl⟩
+  · rintro ⟨_,src,_,h,n,no,plain,ty,rfl⟩
+    exact ⟨_,_,src,_,h,n,no,plain,ty,rfl,rfl⟩
 
 theorem Method.span (h : Method scope file s d t) : Span s t := by
   obtain ⟨_,_,pre,_⟩ := h
@@ -88,7 +88,7 @@ theorem Method.span (h : Method scope file s d t) : Span s t := by
 
 theorem Method.checked (read : Method scope file s d t) :
     ∃ q, d.procedure = some q ∧ Vive.Identifier.valid q.name ∧ d.header.file = file := by
-  obtain ⟨_,_,_,_,parsed,valid,_,_,rfl⟩ := read
+  obtain ⟨_,_,_,_,parsed,valid,_,_,_,rfl⟩ := read
   obtain ⟨_,present,location⟩ := parsed.procedure
   exact ⟨_,present,by simpa [present] using valid,location⟩
 
