@@ -57,7 +57,7 @@ theorem file (h : Parser.Family.Projection.Expansion path lines pos previous boo
     (rows : Written lines.toList) (input : OutputRows previous.toList) (known : Books books.codes) :
     OutputRows ys ∧ Books index.codes := by
   have scope : Books index.codes := by
-    obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,ok,_⟩ := h
+    obtain ⟨_,_,_,_,_,_,_,_,_,_,_,ok,_⟩ := h
     exact advance input known ok
   refine ⟨?_,scope⟩
   intro x m

@@ -43,12 +43,12 @@ code-declaration = "codes", code-name, [ "c", [ code-name ] ], [ "lookup", code-
                    ( "=", code-member, { code-member }, NEWLINE | NEWLINE, ( code-rows | code-attributes ), "end", NEWLINE ) ;
 static-code-declaration = "static", "codes", code-name, [ "c", [ code-name ] ],
                           [ "lookup", code-name, [ "by", code-name ] ], NEWLINE,
-                          INDENT, "columns", projected-columns,
+                          INDENT, [ "columns", projected-columns ],
                           [ "order", "by", "name", NEWLINE ], projected-rows, DEDENT, "end", NEWLINE ;
 projected-columns = column-line | NEWLINE, INDENT, column-line, { column-line }, DEDENT ;
 column-line = code-column, { code-column }, NEWLINE ;
 projected-rows = projected-row, { projected-row } ;
-projected-name = code-member | family-name ;
+projected-name = ( code-name | family-name ), [ "=", ( INT | code-name | family-name ) ] ;
 projected-row = ( projected-name | "(", projected-name, { projected-name }, ")" ), { [ code-name, ":" ], ( code-attribute | family-symbol ) }, NEWLINE
               | "static", "for", family-parameters, "in", ( code-name | family-name | family-rows ),
                 NEWLINE, INDENT, projected-rows, DEDENT ;

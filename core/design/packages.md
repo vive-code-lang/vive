@@ -573,6 +573,22 @@ static const char *const labels[] = { VIVE_CODES_ACTION(LABEL) };
 
 ### Derive a lookup from several code families
 
+Use `static codes` with `member=value` to copy the assigned integers from an
+existing family. Here a typed `u8<OptionalKind>` column can use `Absent`,
+while the `Kind` C header exposes just `Read` and `Write`.
+
+```text
+codes Kind c = Read=8 Write=42
+static codes OptionalKind
+  static for member value in Kind
+    member=value
+  Absent=255
+end
+```
+
+The copied values use ordinary code rules. If a new member of `Kind` takes
+the value 255, the compiler reports the duplicate in `OptionalKind`.
+
 To combine visible code families, write `static codes` and
 specify the columns you want to keep. A long schema can place its fields
 indented below a bare `columns` header. This example sorts names across two

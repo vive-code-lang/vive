@@ -74,6 +74,24 @@ theorem Schema.site (h : Schema (content lines pos stop) schema rest) :
 def lexical (rest : List ExpandedRow) :=
   rest.head?.any fun row => tokens row.text == ["order","by","name"]
 
+def fields (types : ColumnTypes) (schema : ExpandedRow) := types.words (tokens schema.text)
+def attributes (types : ColumnTypes) (schema : ExpandedRow) := (fields types schema).head? == some "columns"
+
+def candidates (input : List ExpandedRow) (attributes : Bool) (rest : List ExpandedRow) :=
+  if attributes then rest else input
+
+def inputs (rows : List ExpandedRow) := if lexical rows then rows.drop 1 else rows
+
+theorem Schema.candidate (h : Schema input schema rest) (hit : row ∈ inputs (candidates input attrs rest)) :
+    row ∈ input := by
+  unfold inputs at hit
+  have mem : row ∈ candidates input attrs rest := by
+    split at hit <;> first | exact hit | exact List.mem_of_mem_drop hit
+  unfold candidates at mem
+  split at mem <;> first | exact mem | exact h.entry mem
+
+def headerRows (attrs : Bool) (schema : ExpandedRow) := if attrs then #[schema] else #[]
+
 /-- A requested lookup has the ordinary plan on the projected schema and rows. -/
 def Intro (path : String) (words : List String) (number : Nat) (types : ColumnTypes) (data intro_ : Array ExpandedRow) :=
   let header : ExpandedRow := ⟨String.intercalate " " words,{number}⟩
@@ -85,13 +103,14 @@ def Intro (path : String) (words : List String) (number : Nat) (types : ColumnTy
 def Expansion (path : String) (lines : Array String) (pos : Nat)
     (previous : Array ExpandedRow) (books index : Prefix) (after_ : Nat) (out : List ExpandedRow) :=
   ∃ stop schema rest expanded, ∃ entries intro_ : Array ExpandedRow,
+    let attrs := attributes index.types schema
+    let selected := candidates (content lines pos stop) attrs rest
     Body.Until lines closing (pos+1) stop ∧ stop < lines.size ∧ after_ = stop+1 ∧
-    Schema (content lines pos stop) schema rest ∧ (index.types.words (tokens schema.text)).head? = some "columns" ∧
-    (index.types.words (tokens schema.text)).tail.any (·.contains ':') ∧
+    Schema (content lines pos stop) schema rest ∧ (attrs → (fields index.types schema).tail.any (·.contains ':')) ∧
     books.advance path previous = .ok index ∧ index.stop = previous.size ∧
-    Rows index.codes path lines {} (indent schema) (if lexical rest then rest.drop 1 else rest) expanded ∧
-    (if lexical rest then Ordered expanded entries.toList else entries.toList = expanded) ∧
-    let data := (#[schema] ++ entries).push ⟨"end",{number:=stop+1}⟩
+    Rows index.codes path lines {} (indent schema) (inputs selected) expanded ∧
+    (if lexical selected then Ordered expanded entries.toList else entries.toList = expanded) ∧
+    let data := (headerRows attrs schema ++ entries).push ⟨"end",{number:=stop+1}⟩
     Intro path ((tokens lines[pos]!).drop 1) (pos+1) index.types data intro_ ∧ out = intro_.toList ++ data.toList
 
 private theorem advanced {books : Prefix} (h : books.advance path previous = .ok index) :
@@ -117,26 +136,27 @@ theorem expanded (h : CodeProjection.expand path lines pos previous books = .ok 
   have collected : Schema (content lines pos stop) schema rest := schema_iff.mp src
   obtain ⟨index,indexed,h⟩ := bind_ok h
   split at h <;> try contradiction
-  rename_i fields
+  rename_i typed
   simp only [pure_bind] at h
   obtain ⟨raw,made,h⟩ := bind_ok h
-  have inBounds (r : ExpandedRow) (h : r ∈ (if lexical rest then rest.drop 1 else rest)) :
+  let attrs := attributes index.types schema
+  let selected := candidates (content lines pos stop) attrs rest
+  have inBounds (r : ExpandedRow) (h : r ∈ inputs selected) :
       r.origin.number-1 < lines.size := by
-    have present : r ∈ rest := by split at h <;> first | exact h | exact List.mem_of_mem_drop h
-    obtain ⟨i,hi,rfl⟩ := member (collected.entry present)
+    obtain ⟨i,hi,rfl⟩ := member (collected.candidate h)
     simpa [original] using hi
   obtain ⟨ys,each,eq⟩ := emitted made inBounds
   have rows : raw.toList = ys := eq
   rw [← rows] at each
-  let entries := if lexical rest then byName raw else raw
-  let data := (#[schema] ++ entries).push ⟨"end",{number:=stop+1}⟩
+  let entries := if lexical selected then byName raw else raw
+  let data := (headerRows attrs schema ++ entries).push ⟨"end",{number:=stop+1}⟩
   have done (i : Array ExpandedRow) (title : Intro path ((tokens lines[pos]!).drop 1) (pos+1) index.types data i) :
       Expansion path lines pos previous books index (stop+1) (i ++ data).toList := by
     refine ⟨stop,schema,rest,raw.toList,entries,i,Body.until_next ..,live,rfl,
-      collected,?_,?_,indexed,advanced indexed,each,?_,title,Array.toList_append⟩
-    · exact beq_iff_eq.mp (Bool.and_eq_true_iff.mp fields).1
-    · exact (Bool.and_eq_true_iff.mp fields).2
-    · by_cases order : lexical rest
+      collected,?_,indexed,advanced indexed,each,?_,title,Array.toList_append⟩
+    · simpa [attributes,fields] using typed
+    · change (if lexical selected then _ else _)
+      by_cases order : lexical selected
       · simpa [entries,order] using ordered raw
       · simp [entries,order]
   split at h

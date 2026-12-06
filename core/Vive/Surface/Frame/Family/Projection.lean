@@ -113,15 +113,18 @@ def expand (path : String) (lines : Array String) (pos : Nat)
     let body := (lines.extract (pos+1) stop).toList.zipIdx (pos+2)
     let rows := body.filterMap fun (text,number) =>
       if !FamilyBody.content text then none else some ({text,origin:={number}} : ExpandedRow)
-    let schema :: rest := collectColumns rows | failAt path site "S_SYNTAX" "expected columns after static codes"
+    let schema :: rest := collectColumns rows | failAt path site "S_SYNTAX" "expected members after static codes"
     let index ← p.advance path previous
     let fields := index.types.words (Source.tokens schema.text)
-    unless fields.head? == some "columns" && fields.tail.any (·.contains ':') do
+    let attributes := fields.head? == some "columns"
+    if attributes && !fields.tail.any (·.contains ':') then
       failAt path site "S_SYNTAX" "expected columns after static codes"
-    let sorted := rest.head?.any fun row => Source.tokens row.text == ["order","by","name"]
-    let expanded ← emit index.codes path lines {} (indent schema) (if sorted then rest.drop 1 else rest) #[]
+    let body := if attributes then rest else rows
+    let sorted := body.head?.any fun row => Source.tokens row.text == ["order","by","name"]
+    let expanded ← emit index.codes path lines {} (indent schema) (if sorted then body.drop 1 else body) #[]
     let entries := if sorted then byName expanded else expanded
-    let data := (#[schema] ++ entries).push ⟨"end",{number:=stop+1}⟩
+    let columns := if attributes then #[schema] else #[]
+    let data := (columns ++ entries).push ⟨"end",{number:=stop+1}⟩
     let intro_ ← if (head.drop 2).contains "lookup" then do
       let src := #[header] ++ data
       let lookup ← (CodeLookup.expand path (src.map (·.text)) 0 (Thunk.pure index.types)).mapError ((Expansion.pack src).locateError (some path))

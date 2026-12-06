@@ -478,7 +478,12 @@ codes Sample c VIVE_CODES_SAMPLE
   Far 1e999 -0.0 "x"
   Whole 18014399583223809 -16 "x"
 end
-codes Groups = Light=17 Dark=3
+codes BaseGroups = Light=17
+static codes Groups
+  static for group wire in BaseGroups
+    group=wire
+  Dark=3
+end
 columns: key:bytes group:u8<Groups> id:u8 label:bytes
 codes ColorLight
   columns key
@@ -736,6 +741,8 @@ int main(void) {
     codes.write_text(original)
     getter = tags/'getter.vive'
     original = getter.read_text()
+    getter.write_text(original.replace('Light=17', 'Light=17 Extra=3'))
+    command('check', tags, cache, error="duplicate value 3 in 'Groups'")
     getter.write_text(original.replace('Yellow "bright"', 'Black "bright"'))
     command('check', tags, cache, error="duplicate code 'Index::Black'")
     getter.write_text(original.replace('columns key', 'columns kind'))
