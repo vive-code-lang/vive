@@ -96,7 +96,7 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
       let some w := input.window? | throw "an edit binding requires a window"
       w.open arg.site true dst
     {v with window? := input.window?, sequence? := some (sequencePlace arg input.coordinates),
-            coordinate? := input.coordinates[0]?.map Input.wordInput}
+            indexReads := input.coordinates.map Input.wordInput}
   else if t.text == ".." then scalar e fun dst => do
     let .literal site 0 := input.term | return ← input.eval dst
     let some ty := (← dst.mapM typeOf).join | throw "..0 needs a destination type"
@@ -365,10 +365,8 @@ private theorem index_coordinates (hit : PlacePath.parse e = some path) :
   rw [index_term hit]
   rfl
 
-/-- Nested reads and writes take their coordinates in the original
-    lexical order, before deciding which required a saved value. -/
-theorem path_coordinates (hit : PlacePath.parse e = some path) :
-    (term e).coordinates.toList.map Input.term = path.coordinates := by
+private theorem path_inputs (hit : PlacePath.parse e = some path) :
+    (term e).coordinates.toList = path.coordinates.map (fun x => (term x).toInput) := by
   induction e using PlacePath.parse.induct generalizing path with
   | case1 n => cases hit; rw [term.eq_def]; rfl
   | case2 e k ih =>
@@ -378,8 +376,22 @@ theorem path_coordinates (hit : PlacePath.parse e = some path) :
   | case3 e s i ih =>
     obtain ⟨p,seen,rfl⟩ := Option.map_eq_some'.mp hit
     rw [index_coordinates seen]
-    simp [PlacePath.coordinates,ih seen,term_written]
+    simp [PlacePath.coordinates,ih seen]
   | case4 => simp [PlacePath.parse] at hit
+
+/-- Nested reads and writes take their coordinates in the original
+    lexical order, before deciding which required a saved value. -/
+theorem path_coordinates (hit : PlacePath.parse e = some path) :
+    (term e).coordinates.toList.map Input.term = path.coordinates := by
+  rw [path_inputs hit, List.map_map]
+  simp [Function.comp_def,term_written]
+
+/-- An edit uses the word reader for every authored coordinate, in
+    order and with the original expression sites. -/
+theorem edit_coordinates {t : Token} (hit : PlacePath.parse e = some path) (mark : t.text = "edit") :
+    (term (.unary t e)).indexReads.toList = path.coordinates.map (fun i => (term i).toInput.wordInput) := by
+  rw [term.eq_def]
+  simp [unaryTerm,mark,Surface.Frame.Logical.Updates.checkedField,path_inputs hit,Function.comp_def]
 
 def PlacePath.later (path : PlacePath) (x : Expr) := (path.coordinates ++ [x]).tail.any mayWrite
 

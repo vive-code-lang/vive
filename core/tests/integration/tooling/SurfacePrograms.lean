@@ -509,8 +509,12 @@ pub fn run(n:word) -> result:word {
   lo hi:word
   derive copy forget
 fn bump(edit rows:mutview<Grid>)
-  rows[0].hi += 1"
-  framedEdits (fileCatalog products p) p [("bump", "hi", "lo")]
+  rows[0].hi += 1
+fn update(edit cell:Grid)
+  cell.lo += 1
+fn choose(edit rows:array<array<Grid,2>,2>, i j:word)
+  update(edit rows[i][j])?"
+  framedEdits (fileCatalog products p) p [("bump", "hi", "lo"), ("choose", "j", "i")]
   let (editor, r) ← unit "module resident;
 record Cell { stamp:word; }
 pub fn put(edit groups:buffer<Cell>, index:word) -> out:word {

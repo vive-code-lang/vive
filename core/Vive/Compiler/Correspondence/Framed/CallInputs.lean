@@ -84,7 +84,7 @@ private def Input.fromPlace (ref : Expr) (mode : String) : Input :=
   | none =>
     let input := placeTerm ref
     let eval := if mode == "&" then input.borrow ref.site else input.eval
-    {input.toInput with term,eval,coordinate? := input.coordinates[0]?.map Input.wordInput}
+    {input.toInput with term,eval,indexReads := input.coordinates.map Input.wordInput}
 
 /-- Each inferred position chooses its own authored operand or the
     selected field, lexical place or literal. No evaluation happens here. -/
@@ -259,34 +259,35 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let mut actual := #[]
     let mut views : Surface.Frame.Callables.ViewReads := {}
     let mut resident := none
+    let mut indices := #[]
     let outer := (← get).scope.rescue.closing
     let mut owners := #[]
     for (f, arg) in fields.zip args do
       if edits arg then pending := pending - 1
       if indexed then
         if let some path := EditCall.path? arg.term then
-          let [pos] := path.coordinates | throw "expected a single resident subscript"
           let owner ← name path.receiver
-          let selector := match pos with
+          let selectors := path.coordinates.map fun pos => match pos with
             | .name key => some (scope.names.place key.text)
             | .literal _ n => some (toString n)
             | _ => none
-          let first ← checkpoint pos.site
-          let mut saved := ""
-          if let some (root,key,slot) := resident then
-            unless root == owner && key.isSome && key == selector do throw "different resident selections"
-            saved := slot
+          let row := (owner,path.selectors.dropLast,selectors)
+          let first ← checkpoint arg.term.site
+          if let some previous := resident then
+            unless previous == row && selectors.all Option.isSome do throw "different resident selections"
           else
             request owner .edit
-            let some action := arg.coordinate? | throw "missing resident coordinate"
-            let index ← action
-            saved ← temporary
-            let start := (← get).program.commands.size
-            effect pos.site "set" [saved,index]
-            held := {held with reads := held.reads.push {place := index,saved,start}}
-            resident := some (owner,selector,saved)
+            unless arg.indexReads.size == path.coordinates.length do throw "missing resident coordinate"
+            for pos in path.coordinates, action in arg.indexReads do
+              let index ← action
+              let saved ← temporary
+              let start := (← get).program.commands.size
+              effect pos.site "set" [saved,index]
+              held := {held with reads := held.reads.push {place := index,saved,start}}
+              indices := indices.push saved
+            resident := some row
           held := {held with slots := {}}
-          actual := actual.push ⟨f.name,saved,none,first,← checkpoint pos.site,none⟩
+          actual := actual.push ⟨f.name,indices[0]!,none,first,← checkpoint arg.term.site,none⟩
           continue
       let hint := c.signature.inputHint f <|> hints[f.name]?
       let (v, next) ← parameter scope c.signature f arg hint (pending > 0) held
@@ -322,7 +323,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       have selected := (c.arguments_iff).mp expand
       have forwarded : Forward argumentName written inferred original := selected.2.map
       have read := congrArg (Except.map (List.map Input.term)) selected.1
-      return ⟨⟨written,inferred,original,forwarded,fields,inputs,h.1,h.2.1,scope,h.2.2,onRefusal⟩,⟨rfl,read,rfl⟩,rfl⟩
+      return ⟨⟨written,inferred,original,forwarded,fields,inputs,h.1,h.2.1,scope,h.2.2,onRefusal,indices.toList.tail⟩,⟨rfl,read,rfl⟩,rfl⟩
     else throw s!"input arity of '{c.target.text}'"
 
 def Callee.evaluate (c : Callee) (given : List Input) (indexed := false)

@@ -233,14 +233,55 @@ theorem Callee.recorded {callee : Callee} (run : ((callee.bind given dest expect
   rw [←arg.property.1]
   exact arg.val.forwarded
 
-/-- A relay has one ordinary call and a return for each continuation.
-    It has no body-specific locals or independent declarations. -/
-def EditCall.Relay.program (r : EditCall.Relay) (scope : List Nat) : Program :=
+private def relayPlan (site : Site) (target owner slot : String) (state : List String) (at_ : String)
+    (source : Option {r : EditCall.Relay // r.written.toSite = site ∧ r.at owner slot} := none) :
+    Core.Result EditCall.Plan :=
+  if h : ∀ x ∈ state, x ≠ ".." then
+    let op : Operation := ⟨.infer,"edit.call",target :: owner :: slot :: state,none⟩
+    .ok ⟨site,op,target,target,owner,slot,state,rfl,⟨[],state,.explicit h⟩,{},at_,source⟩
+  else .error "unexpanded resident forwarding"
+
+private def EditCall.Relay.command (r : EditCall.Relay) (child : Option EditCall.Plan)
+    (edge : Core.Check.Continuation) : Command :=
+  match child with
+  | none => .effect "call" (r.target :: r.arguments) edge
+  | some p => .effect "edit.call" p.request edge
+
+/-- Each row either invokes the authored callee or edits its child
+    through another checked resident adapter. Both exits propagate. -/
+def EditCall.Relay.program (r : EditCall.Relay) (scope : List Nat) (child : Option EditCall.Plan := none) : Program :=
   let site := r.written.toSite
   let refused := "(ordinary refusal)"
-  {origin := .relay r,scopePath := scope,commands := #[
-    (site,.effect "call" (r.target :: r.arguments) (.otherwise refused)),
+  let editors := child.toArray
+  {origin := .relay r,scopePath := scope,editors,commands := editors.map (fun p => (site,.label p.key)) ++ #[
+    (site,r.command child (.otherwise refused)),
     (site,.finish true),(site,.label refused),(site,.finish false)]}
+
+private def EditCall.Relay.worker (r : EditCall.Relay) : Read String := do
+  let child ← match _children : r.children with
+    | [] => pure none
+    | next :: rest => do
+      let inner := {r with row := next.row,element := next.element,children := rest}
+      let target ← inner.worker
+      let owner := ".".intercalate (r.row :: next.fields)
+      let state := (r.kept.map (·.name)) ++ inner.indices
+      some <$> liftM (relayPlan r.written.toSite target owner next.index state "(child edit)")
+  let words := (r.command child .propagate).instruction.words
+  let identity := "\n".intercalate (words ++ r.signature.formals.map (fun f => f.type.getD "word"))
+  let suffix := "call_" ++ toString (← get).helperCount
+  let (w,created) ← internAs "exchange" suffix identity
+  if created then
+    modify fun s => {s with workers := s.workers.push (w.declaration,r.program s.program.scopePath child)}
+  return w.target
+termination_by r.children.length
+decreasing_by simp_all
+
+private def rowName (c : Callable) (stem : String) : String := Id.run do
+  let mut key := stem
+  for _ in c.frame.formals do
+    unless c.frame.formals.any (fun f => f.name == key || f.name == key ++ "_index") do break
+    key := key ++ "_"
+  return key
 
 def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
@@ -253,37 +294,35 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
     let ctx ← read
     let owner := args.scope.names.place path.receiver
     let some element := (← typeOf owner).bind ctx.calls.residentType? | throw "missing resident type"
+    let root := rowName callee.signature "resident"
+    let mut key := root
+    let mut item := element
+    let mut children := #[]
+    for fields in path.selectors.dropLast do
+      let ty ← liftM (args.scope.shapes.project item fields)
+      let some next := ctx.calls.residentType? ty | throw "missing resident type"
+      key := rowName callee.signature (key ++ "_")
+      item := next
+      children := children.push (EditCall.Child.mk fields key item)
     let hints ← paths.mapM fun (key,p) => do
-      return (key,← liftM (args.scope.shapes.project element p.selectors.flatten))
+      return (key,← liftM (args.scope.shapes.project item p.selectors.getLast!))
     let frame ← prepare callee.signature args.row dest expected declared hints edge.isSome
     let c := frame.signature
     unless c.retainsOnRefusal &&
         c.inputs.all (fun f => (paths.lookup f.name).isNone || c.mode f == .edit) &&
         !ctx.localCalls.contains callee.target.text do throw "unsupported resident call frame"
-    let mut key := "resident"
-    for _ in c.frame.formals do
-      unless c.frame.formals.any (·.name == key) do break
-      key := key ++ "_"
-    let r : EditCall.Relay := ⟨callee.written,callee.target.text,c,args,key,element⟩
-    let identity := "\n".intercalate (r.target :: r.arguments ++ r.signature.formals.map (fun f => f.type.getD "word"))
-    let suffix := "call_" ++ toString (← get).helperCount
-    let (w,created) ← internAs "exchange" suffix identity
-    if created then
-      modify fun s => {s with workers := s.workers.push (w.declaration,r.program s.program.scopePath)}
+    let r : EditCall.Relay := ⟨callee.written,callee.target.text,c,args,root,element,children.toList⟩
+    let target ← r.worker
     let site := callee.written.toSite
     let slot := (args.row.lookup field).get!
     let ranges := args.inputs.filterMap fun x => x.bounds?.map (x.formal,·)
-    let state := r.kept.map fun f => (ranges.lookup f.name).getD (frame.slot f)
-    let op : Operation := ⟨.infer,"edit.call",w.target :: owner :: slot :: state,none⟩
-    if h : ∀ x ∈ state, x ≠ ".." then
-      let at_ ← checkpoint site
-      let plan : EditCall.Plan := ⟨site,op,w.target,w.target,owner,slot,state,rfl,⟨[],state,.explicit h⟩,{},at_,
-        some ⟨r,rfl,field,path,first,rfl,rfl⟩⟩
-      args.invoke (effect site "edit.call" plan.request (edge.getD .propagate))
-      modify fun s => {s with program := {s.program with editors := s.program.editors.push plan}}
-      if edge.isSome then return []
-      return (← frame.accepted site).results
-    throw "unexpanded resident forwarding"
+    let state := (r.kept.map fun f => (ranges.lookup f.name).getD (frame.slot f)) ++ args.residentIndices.reverse
+    let at_ ← checkpoint site
+    let plan ← liftM (relayPlan site target owner slot state at_ (some ⟨r,rfl,field,path,first,rfl,rfl⟩))
+    args.invoke (effect site "edit.call" plan.request (edge.getD .propagate))
+    modify fun s => {s with program := {s.program with editors := s.program.editors.push plan}}
+    if edge.isSome then return []
+    return (← frame.accepted site).results
 
 def Callee.apply (c : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String := none) : Read (List String) := do

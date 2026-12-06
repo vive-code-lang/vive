@@ -36,7 +36,7 @@ structure Input where
   produce? : Option Application := none
   sequence? : Option (Read (Option SequencePlace)) := none
   window? : Option WindowRead := none
-  coordinate? : Option (Read String) := none
+  indexReads : Array (Read String) := #[]
   checked? : Option (String → Read String) := none
 
 def Input.spelling (arg : Input) := argumentName arg.term

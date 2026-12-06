@@ -603,14 +603,19 @@ editor with its subscript and the remaining indices. The workers pass
 does not yet cover sparse stores or boxed cells.
 
 In `vive coverage`, `sourceResidentEdit` checks the generated resident
-adapter. For a supported indexed call, `sourceFramed` also checks the
-saved index, the ordered field arguments, the selected procedure and
-both exits against the written call. The initial index check can refuse
-even when the handler always succeeds. In that case the proof checks
-the handler’s success continuation and proves the other return impossible.
-The source correspondence covers one
-store with one subscript per edited argument. Surrounding expressions and all
-reached procedures need independent readings too.
+adapter. For a call such as `change_color(edit store[0].pixels[i], color)?`,
+`sourceFramed` checks the saved indices in source order, the selected
+procedure, its ordered arguments and both exits. Each enclosing adapter
+recovers its resident even if an inner index check or the callee refuses.
+An index check can refuse even when the handler always succeeds. In that
+case the proof checks the handler’s success continuation and proves the
+other return impossible.
+
+The reader covers indexed edits that select the same resident or fields
+of it through a common chain of subscripts. Calls that edit separate
+stores or different levels of the chain are outside this rule.
+Surrounding expressions and all reached procedures need independent
+readings too.
 
 To edit one field of a stored item using another, pass the whole
 item. For example, `change` reads `hi` and updates `lo` under one
