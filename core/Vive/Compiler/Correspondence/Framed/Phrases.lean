@@ -331,9 +331,10 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
       let ty ← Frame.parseWord ["="]
       expect "="
       return .usingPlace ⟨place,some ty,some (← Frame.valueExpression)⟩ failureOnly true
-    let fresh ← accept ":="
-    let initial ← if fresh || failureOnly && (← accept "=") then some <$> Frame.valueExpression else pure none
-    return .usingPlace ⟨place,none,initial⟩ failureOnly fresh
+    let op := (← peek).text
+    let initial ← if op == ":=" || failureOnly && op == "="
+      then take *> (some <$> Frame.valueExpression) else pure none
+    return .usingPlace ⟨place,none,initial⟩ failureOnly (op == ":=")
   if first == "let" && next != "(" then discard take; return ← locals logical
   if first == "goto" && next != "(" then discard take; return .goto (← named).text
   if logical && ["return", "fail"].contains first then discard take; return ← values ctx (first == "return")
