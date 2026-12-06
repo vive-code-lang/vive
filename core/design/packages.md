@@ -898,6 +898,13 @@ in the active runtime header. For `guard data[..key.len] == key`, it
 checks that the new range and its guard use the same parent, offset
 and length. It interprets the standard C `memcmp` result. The host supplies live
 storage of the declared length.
+
+In a test such as `guard data[..4] == "RIFF"`, the
+[worker certificate](../tests/integration/object_views/README.md)
+also checks every byte of the embedded literal. It covers the body of
+a single worker without calls or alignment tests. Check `renderedViews`
+separately for the public entry and its argument and result pointers.
+
 Restricted fields in slices are
 checked on entry. Raw views check fields when reading an element.
 An inline procedure can [read a shared store or forward it](#forward-a-store-from-an-inline-entry)

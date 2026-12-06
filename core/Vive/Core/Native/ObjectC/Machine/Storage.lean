@@ -107,9 +107,9 @@ namespace Store
 variable {n i count : Nat} {ctx : Scope} {bases : Bases} {m : Memory} {c : Cells} {s : Slots}
 
 theorem preserved (h : Store n count ctx bases m s c)
-    (live : ∀ {d w ro}, Live ctx.alignments bases m d w ro → Live ctx.alignments bases m' d w ro)
+    (live : ∀ {d w ro}, Live ctx.alignments bases m d w ro → Live ctx.alignments bases' m' d w ro)
     (fixed : ∀ {i}, ctx.alignments.borrowed.contains i → m'.regions[i]? = m.regions[i]?) :
-    Store n count ctx bases m' s c := by
+    Store n count ctx bases' m' s c := by
   refine ⟨h.width,h.size,h.fits,?_⟩
   intro i item bound hit
   obtain ⟨u,loc,stored⟩ := h.has bound hit

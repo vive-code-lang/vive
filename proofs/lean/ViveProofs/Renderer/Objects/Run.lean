@@ -20,7 +20,7 @@ def Outcome (p : Checked) (q : CheckedProc) (policy : RunPolicy) (w : Code) (bas
   | .returned ok c heap => ∃ s m, (∀ more, result more = .ok (.returned ok s,m)) ∧ heap = m.regions ∧
       Typed.Parameters p.records q.decl (q.decl.liveOnExit ok) s ∧ Match (scope q p.records w) base m s c
 
-theorem simulate (fit : Body q p.records w) (typed : Core.Typing.WellTyped p root notes)
+theorem simulate (fit : Instructions q p.records w) (typed : Core.Typing.WellTyped p root notes)
     (call : Typed.Dispatch p root notes) (here : Typed.Active p root notes policy q start pc s)
     (trace : Reference.History p policy q start pc s) (store : Match (scope q p.records w) base m s c) (fuel : Nat) :
     Outcome p q policy w base (fun k => Reference.Machine.exec p policy (fuel+k) ⟨q,pc,s⟩ [] m)
@@ -42,7 +42,7 @@ theorem simulate (fit : Body q p.records w) (typed : Core.Typing.WellTyped p roo
 /-- While the target is running, its location, live cells and heap
     describe the state at exactly the same instruction count in the
     reference machine. -/
-theorem running (fit : Body q p.records w) (typed : Core.Typing.WellTyped p root notes)
+theorem running (fit : Instructions q p.records w) (typed : Core.Typing.WellTyped p root notes)
     (call : Typed.Dispatch p root notes) (here : Typed.Active p root notes policy q start pc s)
     (trace : Reference.History p policy q start pc s) (store : Match (scope q p.records w) base m s c)
     (ran : C.Objects.Machine.execute w base fuel ⟨C.label pc,c,m.regions⟩ = .running f) :
@@ -73,7 +73,7 @@ theorem worker (im : Image p root sym u) (typed : Core.Typing.WellTyped p root n
       (C.Objects.Machine.run u sym base fuel c m.regions) := by
   have init := input.2.frame im.fits.entry rfl (by simp [scope])
   simp only [C.Objects.Machine.run,im.parsed,C.Objects.Machine.initial,im.fits.entry.1]
-  exact simulate im.fits typed (dispatch im) (.enter typed (.enter im.named) input.1) .entry init fuel
+  exact simulate im.fits.code typed (dispatch im.named im.fits.code) (.enter typed (.enter im.named) input.1) .entry init fuel
 
 variable {result : Nat → Result (Reference.Machine.Stop × Memory)}
 

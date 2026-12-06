@@ -32,7 +32,7 @@ inductive Coupled (p : Checked) (root : String) (notes : Core.Typing.Notes) (q :
 private theorem evaluated (get : w.fetch lbl = some b) (found : b.eval w.worker.vars c heap base = some out) :
     C.Objects.Machine.step w base ⟨lbl,c,heap⟩ = out := by simp [C.Objects.Machine.step,get,found]
 
-theorem progress (fit : Body q p.records w) (typed : Core.Typing.WellTyped p root notes)
+theorem progress (fit : Instructions q p.records w) (typed : Core.Typing.WellTyped p root notes)
     (call : Typed.Dispatch p root notes) (here : Typed.Active p root notes policy q start pc s)
     (trace : Reference.History p policy q start pc s) (store : Match (scope q p.records w) base m s c) :
     ∃ next, Reference.Machine.advance p policy ⟨q,pc,s⟩ [] m = .ok next ∧

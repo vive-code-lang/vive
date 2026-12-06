@@ -56,19 +56,25 @@ private def check (plan : Analysis q) (s : Scope) (c : Code) (pc : Nat) : Check 
     | none => .error ⟨q.decl.name,some pc,"C block differs from the selected instruction"⟩
   | _,_ => .error ⟨q.decl.name,some pc,"missing instruction or unrecognized C block"⟩
 
+def Instructions (q : CheckedProc) (rs : List Record) (w : Code) :=
+  ∀ pc ∈ List.range q.code.size, At (scope q rs w) q w pc
+
+def instructions (q : CheckedProc) (rs : List Record) (w : Code) : Check (PLift (Instructions q rs w)) :=
+  ObjectC.visit (check (q := q) {} (scope q rs w) w) (List.range q.code.size)
+
 structure Body (q : CheckedProc) (rs : List Record) (w : Code) : Prop where
   entry : layout q w
-  code : ∀ pc ∈ List.range q.code.size, At (scope q rs w) q w pc
+  code : Instructions q rs w
 
-theorem Body.site (body : Body q rs w) (fetch : q.code[pc]? = some ins) :
+theorem Instructions.site (body : Instructions q rs w) (fetch : q.code[pc]? = some ins) :
     ∃ b, w.fetch (C.label pc) = some b ∧ Rule q pc (scope q rs w) ins b := by
-  obtain ⟨_,b,got,here,ok⟩ := body.code pc (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp fetch).1)
+  obtain ⟨_,b,got,here,ok⟩ := body pc (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp fetch).1)
   cases Option.some.inj (got.symm.trans fetch)
   exact ⟨b,here,ok⟩
 
 def validate (q : CheckedProc) (rs : List Record) (w : Code) : Check (PLift (Body q rs w)) := do
   if h : layout q w then
-    let actual ← ObjectC.visit (check (q := q) {} (scope q rs w) w) (List.range q.code.size)
+    let actual ← instructions q rs w
     return ⟨⟨h,actual.down⟩⟩
   else throw ⟨q.decl.name,none,"C worker entry or local declarations differ"⟩
 

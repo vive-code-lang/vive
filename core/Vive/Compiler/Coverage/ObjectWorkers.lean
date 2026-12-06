@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Rendered.ObjectCopies
+import Vive.Core.Native.ObjectC.Machine.Literals
 import Vive.Compiler.Rendered.BufferFactories
 import Vive.Compiler.Rendered.ObjectArguments
 import Vive.Compiler.Rendered.ObjectStorage.Indexed
@@ -140,8 +141,19 @@ def indexReport (family : Rendered.ObjectStorage.Indexed.Family p root u sym) (p
 def hasSlice (s : Core.CheckedProc) := s.decl.args.any (fun a => a.ty matches .slice ..)
 
 def renderedObjectWorker? (g : Checked) (l : Native.Lowering) (root : String) : Option Value := do
-  guard (Native.ObjectC.applicable g)
+  let objects := Native.ObjectC.applicable g
+  let initialized := (g.findProc? root).any (·.decl.locals.any (·.byteLiteral.isSome))
+  guard (objects || initialized)
   let emitted ← (Rendered.Emitted.read l).toOption
+  if initialized && !C.Preprocessor.Projection.sensitive emitted.unit then
+    if let some im := Native.ObjectC.Machine.Literals.inspect g root (l.toModule.symbol root) emitted.unit then
+      return counted (proved ["ViveProofs.Renderer.Objects.Literals.worker", "ViveProofs.Renderer.Objects.Outcome.defined"]
+        ["The named worker starts with the parsed byte literals at their checked pool positions. Each finite execution prefix agrees with the selected Reference worker on control, status, live values and the complete byte heap",
+         "This certificate covers the worker. Public pointer checks and result publication require separate evidence"]
+        ["Arguments have the declared representations and live backing in the external regions that follow the immutable program bytes",
+         "LP64 C ABI, valid typed pointers and standard memcmp equality. The C compiler and machine execution are trusted"])
+        [("blocks", encode im.proc.code.size), ("optimized", encode false)]
+  guard objects
   if (g.findProc? root).any (closedStorage g) then
     if let .ok cert := Rendered.ObjectStorage.inspect g root emitted.unit (l.toModule.symbol root) [] then
       return storageReport cert false

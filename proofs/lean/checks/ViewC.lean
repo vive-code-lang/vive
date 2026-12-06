@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import Vive.C.Copying.Fill
+import Vive.Core.Native.ObjectC.Machine.Literals
 import Vive.Compiler.Rendered.Objects
 import Vive.Compiler.Rendered.ObjectCopies
 import ViveProofs.Renderer.Views
@@ -196,6 +197,20 @@ run_cmd
   let definitions := raw.unit.definitions.map (·.replace "a0.len ||" "a1.len ||")
   if (read (.ok {raw with unit := {raw.unit with definitions}})).isOk then
     throwError "accepted the wrong window bound"
+
+run_cmd
+  let input ← IO.ofExcept (Vive.Compiler.fromSource
+    "fn markers(data:bytes)\n  guard data[..2] == \"X\\0\"\n  guard data[2,2] == \"Y\\0\"")
+  let root := "markers"
+  let r : Request := {symbol := "vive_entry"}
+  let g ← IO.ofExcept (Objects.specialize r input root)
+  let worker ← IO.ofExcept (r.prepare g root)
+  let raw ← IO.ofExcept (r.emit input root)
+  let read := Native.ObjectC.Machine.Literals.inspect g root (worker.lowering.toModule.symbol root)
+  unless (read raw.unit).isSome do throwError "uncertified marker comparison"
+  let definitions := raw.unit.definitions.map fun text =>
+    ((text.replace "\\130\\000" "@").replace "\\131\\000" "\\130\\000").replace "@" "\\131\\000"
+  if (read {raw.unit with definitions}).isSome then throwError "accepted exchanged byte literals"
 
 run_cmd
   let input ← Vive.Compiler.load "../../core/tests/integration/object_views/access.vive"

@@ -61,6 +61,11 @@ generated C are verified. When the worker has two build configurations,
 `renderedObjects` checks the reached object statements in both. See
 `renderedWorker` and `renderedExport` for control flow and public entry.
 
+For `has_marker`, `renderedWorker` checks each embedded byte, including
+the zero byte, and the worker's comparison and refusal on short input.
+It covers a single worker without calls or alignment tests. Public entry
+and result publication still need a separate `renderedExport` proof.
+
 In an indented logical call, `shade(edit packet.tags[0,n])?` lends the
 first `n` bytes of an inline byte array. A shared input takes the same
 form without `edit`, as in `scan(data[at,count])?`. Both coordinates

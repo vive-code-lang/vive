@@ -23,24 +23,24 @@ theorem allowed (rule : Rule q pc ctx (.step op y n) b) : atomic op := by
     · cases op <;> first | rfl | contradiction
     all_goals rename_i eq; cases eq; rfl
 
-private theorem selected {pc : Nat} (b : Body q rs w) (fetch : q.code[pc]? = some (.step op y n)) : atomic op := by
+private theorem selected {pc : Nat} (b : Instructions q rs w) (fetch : q.code[pc]? = some (.step op y n)) : atomic op := by
   obtain ⟨_,_,rule⟩ := b.site fetch
   exact allowed rule
 
-private theorem single (im : Image p root sym u) (here : Core.Typing.Reached p root notes q pc) : q = im.proc := by
+private theorem single (named : p.findProc? root = some proc) (fit : Instructions proc p.records w) (here : Core.Typing.Reached p root notes q pc) : q = proc := by
   induction here with
-  | enter found => exact Option.some.inj (found.symm.trans im.named)
+  | enter found => exact Option.some.inj (found.symm.trans named)
   | next _ _ _ ih => exact ih
   | callback _ site _ _ _ _ ih | call _ site _ _ ih =>
     rw [ih] at site
-    have := selected im.fits site
+    have := selected fit site
     contradiction
 
-theorem dispatch (im : Image p root sym u) : Dispatch p root notes := by
+theorem dispatch (named : p.findProc? root = some proc) (fit : Instructions proc p.records w) : Dispatch p root notes := by
   constructor
   intro q pc nm ts ids ws y n callee reach site
-  rw [single im reach.reached] at site
-  have := selected im.fits site
+  rw [single named fit reach.reached] at site
+  have := selected fit site
   contradiction
 
 private theorem extra_preserve (h : extra op) : Preserves env op := by
