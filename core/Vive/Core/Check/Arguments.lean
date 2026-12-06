@@ -83,10 +83,11 @@ def checkWindowArgs (d : Proc) (args : List WindowActual) : Result Unit := do
   if (WindowSeparation.conflict args).isSome then throw (duplicateMessage d args)
   args.forM fun a => checkCallType d a.slot a.formal
 
-/-- A position that enters or leaves the call belongs to this exact descriptor. -/
+/-- A returned window carries its own extent and retains the caller's backing.
+    A position in that backing requires the original descriptor. -/
 def Proc.positionUses (d : Proc) (root : String) : Bool :=
   d.args.any fun s =>
-    !s.ty.isByteView && s.roots.contains root &&
+    !s.ty.isWindow && s.roots.contains root &&
       (s.live || d.liveOnExit true s || d.liveOnExit false s)
 
 def checkPositionWindows (d : Proc) (ws : List CallWindow) : Result Unit :=

@@ -14,7 +14,7 @@ private def acceptsPair (g : Env) (q : Proc) (ts : List Ty) (v : Nat × Slot) :=
   Brand g.caller q (g.slot v.1) v.2 ∧ ((!v.2.live ∧ (g.ty v.1).isWindow) → g.ty v.1 = v.2.ty.subst (q.params.zip ts))
 
 private def compatible (q : Proc) (root s : Slot) :=
-  !s.ty.isByteView ∧ (s.live ∨ q.liveOnExit true s ∨ q.liveOnExit false s) → root.name ∉ s.roots
+  !s.ty.isWindow ∧ (s.live ∨ q.liveOnExit true s ∨ q.liveOnExit false s) → root.name ∉ s.roots
 
 private def span (q : Proc) (w : CallWindow) :=
   Found q.args[w.position]? fun root => root.live ∧ ∀ s ∈ q.args, compatible q root s

@@ -2680,6 +2680,12 @@ argument order before lending storage. With one index, `data[at]` still
 reads one element. Ordinary braced Source calls use `data[first..stop]`
 with an exclusive endpoint.
 
+A typed view returned from a projected byte input retains the caller's
+byte view. Its offset is relative to the projected region, and its
+length counts elements. Two disjoint byte inputs may each lend a
+writable typed result in the same scope. An anchored position still
+requires the original descriptor. [Borrow two writable regions](../../core/tests/integration/object_views/README.md#borrow-two-writable-regions)
+
 With `slice<T>` inputs, `scan(data[0,2], data[2,n])?` lends two
 read-only ranges of elements. The parent can be an array, buffer,
 compaction cursor, reference to one of these, or another slice.

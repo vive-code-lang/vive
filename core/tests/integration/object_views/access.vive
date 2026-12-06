@@ -250,6 +250,14 @@ fn byte_windows(edit data:mutbytes, first count:word) -> size:word
     whole[0] = 5
   return n
 
+fn mark_regions(edit data:mutbytes, n offset m:word) -> count:word
+  tags, values := byte_views_mut<u32,word>(edit data, n, offset, m)?
+  if tags.len > 0
+    tags[tags.len - 1] = 17
+  if values.len > 0
+    values[0] = 42
+  return tags.len + values.len
+
 fn broadcast(columns:array<u32,3>, edit rows:mutview<Packet>)
   static for i in [0,1,2,3,4,5,6,7]
     static for j in [0,1,2]

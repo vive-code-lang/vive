@@ -150,6 +150,27 @@ read one element into a local, edit it and assign it back.
 `batch.entries[i] = item` leaves a copyable `item` available.
 `batch.entries[i] = move item` transfers it.
 
+## Borrow two writable regions
+
+Import [`byte_views.vive`](../../../std/byte_views.vive) to borrow two
+parts of one allocation in a single call. [`mark_regions`](access.vive)
+uses a table of 32-bit tags followed by a table of 64-bit values.
+
+```vive
+tags, values := byte_views_mut<u32,word>(edit data, n, offset, m)?
+```
+
+`n` and `m` count elements. `offset` is the byte where the second
+table starts. For example, with `n = 3`, `offset = 16` and `m = 2`,
+the two tables occupy bytes 0–11 and 16–31. The four intervening
+bytes stay untouched.
+
+Each table must fit on its side of the split. Each nonempty table
+must start at an address aligned for its element type. If either check
+fails, neither loan escapes and the bytes are unchanged. On success
+both tables refer to the original storage. End both loans before
+using `data` again.
+
 ## Inspect one replacement
 
 From the repository root, run `./dev build vive` with the [Core toolchain](../../../README.md#try-it). Then inspect the bytes after `replace` writes a `Sample`.

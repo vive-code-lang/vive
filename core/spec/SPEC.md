@@ -530,6 +530,14 @@ An exit may repeat the result type and its loan origin. If the formal is `found?
 
 When both incoming states hold live read loans, a local reference or typed-slice join retains the union of their immediate parents. A vacant incoming state cannot supply a live value. Forwarding follows field and slice projections and requires every alternative to be covered by a declared origin; finding one covered path is insufficient. The repeated-reference actual rule remains unchanged. [Returned-reference, slice and join examples](../bench/borrow-origins/README.md)
 
+A byte input may be a window into the caller's byte view. A returned
+`view<T>` or `mutview<T>` rooted there retains the caller's view and
+addresses only the region opened inside the input. The window bounds
+and separation rules still apply. In particular, a prefix and a suffix
+starting at the prefix length can each lend a writable result. The
+caller regains access to the parent after both loans end. An anchored
+position that enters or leaves the call requires its original descriptor.
+
 #### Positions tied to one or two views
 
 A shared reference names the actual projected place. Mutating a disjoint sibling through a helper preserves the loan. Overlapping edits, transfers and disposal must wait until last use. A single-anchor record or variant may contain immutable `bytes`, `ref<T>` and `slice<T>` fields. Every possible origin of a stored loan must derive from the exact view named by the aggregate's slot. An extracted field can outlive the aggregate while retaining its backing. The anchor occupies no storage. This grants no right to store an unanchored loan or use a borrowed generic argument in a heap collection. [Borrowed map fields](../std/map.md)

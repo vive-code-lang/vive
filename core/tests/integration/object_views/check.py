@@ -46,6 +46,12 @@ def inline_arrays(dll, root):
     window(data, (1, 1), 32, bytes([5]) + data[1:-1] + bytes([19]))
     window(data, (2, 0), 32, bytes([5]) + data[1:])
     window(data, (1, 2**64 - 1), None, data)
+    regions = byte_probe(dll, 'mark_regions', *[c.c_uint64] * 4)
+    regions(data, (3, 16, 2), 5, data[:8] + struct.pack('=I', 17) + data[12:16] +
+            struct.pack('=Q', 42) + data[24:])
+    regions(b'', (0, 0, 0), 0, b'')
+    for args in ((5, 16, 2), (1, 4, 1), (1, 16, 2**64 - 1), (1, 33, 0)):
+        regions(data, args, None, data)
     # Expanded field writes need a multiword effect mask.
     class Columns(c.Structure):
         _fields_ = [('data', c.c_uint32 * 3)]
@@ -127,7 +133,7 @@ def main():
         names = ('replace', 'increment', 'latest', 'read_pair', 'length', 'field_edit', 'update_batch',
                  'visit_sample', 'nested_edit', 'accumulate', 'copy_history', 'order_rows', 'mirror', 'snapshot', 'copy_frames',
                  'edit_pairs', 'copy_pairs', 'fill_pairs', 'copy_values', 'copy_digits', 'copy_span',
-                 'broadcast', 'packet_edit', 'adjacent', 'byte_windows')
+                 'broadcast', 'packet_edit', 'adjacent', 'byte_windows', 'mark_regions')
         pairs = [s for name in names for s in (name, 'vive_' + name)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
         library = root / 'views.so'
