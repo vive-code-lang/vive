@@ -857,6 +857,21 @@ receives the original place. Packed callers keep the archive ABI.
 No public C export is added. Both forms of `separate` leave header
 inlining to the `inline` policy.
 
+At a loop call to a worker with many arguments, the compiler can prepare
+a private frame once per caller activation. It holds retained input values
+and addresses of slots, including mutable outputs. Each invocation supplies
+its own window descriptors and varying inputs. A selected worker shares
+one frame layout across its callers. An edit that changes the layout
+updates the affected callers and provider through the normal recipe cache.
+The ordinary entry can construct the frame for a single call.
+
+The cost model estimates argument register pressure on x86-64 and
+AArch64. The private direct ABI passes a retained scalar or reference
+as one operand and a writable slot or view descriptor as one pointer.
+The planner considers signatures wider than eight such operands. It
+looks for a layout whose frame pointer and remaining inputs fit within
+six registers. This estimate affects selection at compile time.
+
 ### Inline a helper at its Vive call sites
 
 Suppose a hot loop in `read` repeatedly calls `decode`. If profiling shows

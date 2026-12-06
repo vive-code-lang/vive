@@ -20,8 +20,23 @@ def callViews (q : CheckedProc) : Thunk (Std.HashSet Nat) := Thunk.mk fun _ => I
     | _ => pure ()
   return views
 
+/-- A worker can prepare one private argument frame per repeated call.
+    Forwarders carry the frame to the linked call in their second entry. -/
+structure BoundCalls where
+  forwarding? : Option String := none
+  fixed : List Nat := []
+  atCall : Std.HashMap Nat String := {}
+  parameters : List String := []
+  addresses : Std.HashMap Nat String := {}
+  locals : List String := []
+
+/-- Indexed membership tied to the ordered roles of the selected variant. -/
+abbrev SlotIndex (ids : List Nat) := { s : Std.HashSet Nat // s = Std.HashSet.ofList ids }
+
 structure Emitter extends Optimizer.Workers.Frame, Module where
   literalBytes : String → Option (String × Nat) := fun _ => none
+  bound : BoundCalls := {}
+  supplied : SlotIndex valueInputs := ⟨_,rfl⟩
   unchangedFields : Thunk (Std.HashMap Nat (Std.HashSet Nat)) := Thunk.mk fun _ =>
     RecordFields.exchanges proc
   domainRoots : Thunk (Std.HashSet Nat) := Thunk.mk fun _ => SSA.FloatFacts.roots proc.graph
@@ -53,15 +68,18 @@ structure Emitter extends Optimizer.Workers.Frame, Module where
     for (_,(root,_)) in fieldHomes do roots := roots.insert root
     return proc.decl.args.zipIdx.filterMap fun (s,i) =>
       if !s.live && roots.contains i && !recordFields.contains i then some i else none
-  /-- A capture names the same immutable descriptor as its incoming argument. -/
-  sharedInputs : List (Nat × Nat) := proc.decl.locals.zipIdx.filterMap fun (s,j) =>
-    match s.byteSource with
-    | some (.input src) => some (argumentCount + j, src)
-    | _ => none
+  staged : SlotIndex placeResults := ⟨_,rfl⟩
   /-- Library kernels bottom out in primitive operations and the source loop. -/
   libraryScans : Bool := true
   discardedDivResults : List Nat := []
   copySymbol : String := layout.namePrefix ++ "copy_bounded"
+
+/-- A capture names the same immutable descriptor as its incoming argument. -/
+def Emitter.sharedInput? (e : Emitter) (i : Nat) :=
+  if i < e.argumentCount then none else
+    match e.slots[i]?.bind (·.byteSource) with
+    | some (.input src) => some src
+    | _ => none
 
 /-- Each worker is rendered with the module that selected its ABI. -/
 structure Lowering extends Module where

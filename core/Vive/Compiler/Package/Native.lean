@@ -120,6 +120,7 @@ def Recipe.prepare (recipe : Recipe) (names := "vv_") : Result (Checked × Nativ
 structure RenderPolicy where
   protect : Std.HashSet String := {}
   inlineWorkers : Std.HashMap String (Std.HashSet String) := {}
+  frames : Native.BoundWorker.Frames := {}
 
 def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders := {})
     (inlineWorkers : Std.HashSet String := {}) : Result (Option InlineHost) := do
@@ -246,7 +247,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let policy : Native.InlinePolicy := if recipe.host then .host else .clones
   let defs ← bodies.definitions (some ⟨root, policy⟩) (wrappers := wrappers)
     (direct := direct.contains) (inheritFrom := guarded.map (·.toModule)) (inlineWorkers := inlineWorkers)
-    (tableReads := fun n => tableReads[n]?)
+    (tableReads := fun n => tableReads[n]?) (provider := recipe.directEntry?) (frames := options.frames)
   let mut remarks := #[]
   for worker in l.workerFrames do
     for h : pc in [:worker.proc.code.size] do

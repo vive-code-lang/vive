@@ -60,6 +60,7 @@ theorem layout (prepared : arguments types views values formals xs ws = .ok plan
     rw [getElem?_pos xs j bound,getElem?_pos formals j (arity ▸ bound)]
     cases w : ws.find? (·.position == j) <;> simp only [w,pure,Except.pure,bind,Except.bind] at made
     · obtain ⟨ty,_,made⟩ := Result.bind_ok made
+      simp only [wholeArgument] at made
       split at made <;> cases Except.ok.inj made
       · simp [Argument.window,Argument.byValue]
       · split

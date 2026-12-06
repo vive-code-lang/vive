@@ -1,0 +1,131 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.BoundWorkerPlan
+
+/-! Package-local execution entries reuse the host binder's frame layout.
+    Each repeated caller builds one immutable frame in its own activation.
+    The existing symbol can call the same body with a fresh frame. -/
+namespace Vive.Core.Native.BoundWorker
+
+private def frame (e : Emitter) (worker : LinkedWorker) (saved : Positions) :=
+  let raw := directWorker worker e.layout e.proc.decl.args e.valueInputs false "p"
+  let names := Std.HashSet.ofList (saved.map fun i => s!"p{i}")
+  HostABI.BoundFrame.ofParams ("args_" ++ worker.symbol) raw.parameters (fun _ => "")
+    (bind := fun p => names.contains p.field)
+
+private def operands (e : Emitter) (worker : LinkedWorker) (saved : Std.HashSet Nat) :=
+  let name := fun i => (if saved.contains i then "frame->" else "") ++ s!"p{i}"
+  (directWorker worker e.layout e.proc.decl.args e.valueInputs false "p" name).operands
+
+def invoke (e : Emitter) (worker : LinkedWorker) (proto : String) (saved : Positions) (fresh := false) : String :=
+  let f := frame e worker saved
+  let actuals := (directWorker worker e.layout e.proc.decl.args e.valueInputs true).operands
+  let index := Std.HashSet.ofList saved
+  let (bound,remaining) := actuals.zipIdx.partition fun (_,i) => index.contains i
+  let (init,src) := if fresh then ([f.stackValue "bound" (bound.map Prod.fst)],"&bound") else ([],"bound")
+  String.intercalate "\n" ((proto ++ " {") :: init ++ [f.invoke src (remaining.map Prod.fst)])
+
+private def plain (w : WorkerPlan) :=
+  !w.banked && !w.frames.privateBanks.contains w.proc.decl.name && !Parallel.hasGate w.proc &&
+    w.bodies.all (·.variant == .ordinary) && w.debugInfo.isNone
+
+def Caller.rendered (e : Emitter) (edit? : Option ResidentCall) : Caller :=
+  let stable := fun i => !e.fieldHomes.contains i && !e.staged.val.contains i && (e.sharedInput? i).isNone
+  let accepts := fun pc => !e.frames.tails.contains (e.proc.decl.name,pc) && !e.direct.contains pc &&
+    !e.finiteCaller.any (fun c => (c.calls.lookup pc).isSome)
+  {proc := e.proc, values := e.supplied.val, edit?, stable, accepts, views := e.callViews}
+
+private abbrev Entries := List (WorkerPlan × String)
+
+structure Selection where
+  entries : Entries
+  declarations : List String := []
+  wrappers : List String := []
+
+private def consumers (plan : Selection) (direct : String → Bool) (layouts : Frames) : Selection := Id.run do
+  let entries := plan.entries
+  let some (first,_) := entries.head? | return plan
+  let targets := entries.filterMap fun (w,_) => do
+    let some (.linked link) := w.proc.decl.nativeLeaf | none
+    guard (direct w.proc.decl.name && eligible link.toLinkedWorker w.argumentCount)
+    let saved ← layouts[link.symbol]?
+    let abi := frame w.toEmitter link.toLinkedWorker saved
+    return (w.proc.decl.name,(link.toLinkedWorker,abi))
+  if targets.isEmpty then return plan
+  let lookup := Std.HashMap.ofList targets
+  let edits := Std.HashMap.ofList first.graph.residentEdits
+  let ws := Std.HashMap.ofList (entries.map fun (w,_) => (w.proc.decl.name,w.toEmitter))
+  let callers := entries.filterMap fun (w,_) =>
+    if plain w then some (Caller.rendered w.toEmitter edits[w.proc.decl.name]?) else none
+  let mut prepared : Std.HashMap String BoundCalls := {}
+  let mut variants : Std.HashMap String BoundCalls := {}
+  let mut declarations : Std.HashMap String String := {}
+  let mut names : Std.TreeMap (String × String × List Source) String := {}
+  for site in sites callers (fun n => (lookup[n]?).map Prod.fst) do
+    let worker := site.route.worker
+    let saved := layouts[worker.symbol]!
+    let some fields := site.route.fields.choose? saved | continue
+    let some caller := ws[site.caller]? | continue
+    let target := site.route.first.proc.decl.name
+    let some (_,abi) := lookup[target]? | continue
+    -- Within an activation the same fields identify the same immutable frame.
+    let key := (site.caller,worker.symbol,fields)
+    let seen := names[key]?
+    let id := seen.getD s!"frame{site.pc}"
+    let mut entry := prepared.getD site.caller caller.bound
+    if seen.isNone then
+      names := names.insert key id
+      let values := fields.map fun s => (if s.value then "" else "(void *)") ++ s.expression caller
+      entry := {entry with locals := abi.stackValue id values :: entry.locals}
+    prepared := prepared.insert site.caller {entry with atCall := entry.atCall.insert site.pc ("&" ++ id)}
+    for (name,next?) in site.route.via do
+      let atCall := next?.elim {} fun pc => ({} : Std.HashMap Nat String).insert pc "bound"
+      variants := variants.insert name {forwarding? := some abi.tag, atCall, fixed := saved}
+    if !declarations.contains target then declarations := declarations.insert target abi.localDecl
+  let mut result := #[]
+  for (w,sig) in entries do
+    let name := w.proc.decl.name
+    result := result.push ({w with bound := prepared.getD name w.bound},sig)
+    if let some bound := variants[name]? then
+      let extra := {w with bound}
+      result := result.push (extra,extra.prototype)
+  return {plan with entries := result.toList, declarations := declarations.toList.map Prod.snd ++ plan.declarations}
+
+private def standalone (root : WorkerPlan) := plain root && root.proc.decl.nativeLeaf.isNone &&
+  (root.graph.residentEdits.lookup root.proc.decl.name).isNone && !root.proc.code.zipIdx.any (fun (_,pc) =>
+    root.frames.tails[(root.proc.decl.name,pc)]? matches some .sameABI)
+
+private def produce (entries : Entries) (provider : Option LinkedWorker) (layouts : Frames) : Selection := Id.run do
+  let result : Selection := {entries}
+  let some w := provider | return result
+  let some saved := layouts[w.symbol]? | return result
+  let some (root,sig) := result.entries.find? (·.1.proc.decl.name == w.symbol) | return result
+  let e := root.toEmitter
+  let abi := frame e w saved
+  let decls := abi.localDecl :: result.declarations
+  let proto := HostABI.specialize abi.executeSignature
+  let index := Std.HashSet.ofList saved
+  let params := operands e w index
+  if !standalone root then
+    let call := e.toModule.symbol e.proc.decl.name ++ "(" ++ String.intercalate ", " params ++ ")"
+    return {result with declarations := decls,
+                        wrappers := (proto ++ " {\n  return " ++ call ++ ";\n}") :: result.wrappers}
+  -- Read addresses from the immutable frame where they are used. Eager
+  -- loads at entry keep many pointers live across a short dispatch path.
+  let mut parameters := #[]
+  let mut addresses : Std.HashMap Nat String := {}
+  let retained := Std.HashSet.ofList w.retained
+  let slots := e.proc.decl.args.toArray
+  for ((p,value),i) in (e.parameters.zip params).zipIdx do
+    if index.contains i && !e.supplied.val.contains i && !rawValue (retained.contains i) slots[i]! then
+      addresses := addresses.insert i value
+    else parameters := parameters.push s!"  {p} = {value};"
+  let body := {root with bound := {e.bound with parameters := parameters.toList, addresses}}
+  let entries := result.entries.map fun x => if x.2 == sig then (body,proto) else x
+  return { entries
+           declarations := (sig ++ ";") :: decls
+           wrappers := invoke e w sig saved true :: result.wrappers }
+
+def select (entries : Entries) (direct : String → Bool) (provider : Option LinkedWorker) (layouts : Frames) :=
+  if layouts.isEmpty then {entries} else consumers (produce entries provider layouts) direct layouts
+
+end Vive.Core.Native.BoundWorker

@@ -141,8 +141,8 @@ private def Parameter.keys (p : Parameter) (cpp := false) : List Saved :=
      ⟨"uintptr_t ", p.field ++ "_domain", address.value ++ ".domain"⟩]
   | _ => [address]
 
-/-- Bind all addresses once. Only stable pointers live in the frame.
-    Execution receives values and fresh loans in declaration order. -/
+/-- Keep selected arguments in a frame. Execution receives the remaining
+    values and fresh loans in declaration order. -/
 structure BoundFrame where
   symbol : String
   abi : List Parameter
@@ -154,10 +154,10 @@ structure BoundFrame where
   checks : List String
 
 def BoundFrame.ofParams (symbol : String) (abi : List Parameter) (descriptor : Nat → String)
-    (loans : Std.HashSet String := {}) : BoundFrame :=
+    (loans : Std.HashSet String := {}) (bind : Parameter → Bool := fun p => !(p matches .single ..)) : BoundFrame :=
   let loaned := fun (p : Parameter) => loans.contains p.field
-  let addresses := abi.filter fun p => !(p matches .single ..)
-  let arguments := abi.filter fun p => (p matches .single ..) || loaned p
+  let addresses := abi.filter bind
+  let arguments := abi.filter fun p => !bind p || loaned p
   let stored : List Saved := addresses.flatMap fun p =>
     if loaned p then p.keys else
     match p with
@@ -187,8 +187,10 @@ def sameAddresses (b : BoundFrame) : Std.HashMap String String := Id.run do
 
 def tag (b : BoundFrame) := "vv_bound_" ++ b.symbol
 
-def storage (b : BoundFrame) :=
-  "struct " ++ b.tag ++ " { uintptr_t owner; " ++ String.intercalate " " b.fields ++ " };"
+def storageDecl (tag : String) (fields : List String) :=
+  "struct " ++ tag ++ " { " ++ String.intercalate " " fields ++ " };"
+
+def storage (b : BoundFrame) := storageDecl b.tag ("uintptr_t owner;" :: b.fields)
 
 def bindSignature (b : BoundFrame) :=
   "bool vv_bind_" ++ b.symbol ++ "(" ++
@@ -215,15 +217,25 @@ def executeSignature (b : BoundFrame) := b.signature b.execution ("const struct 
 def declaration (b : BoundFrame) :=
   b.storage ++ "\nextern " ++ b.executeSignature ++ ";\n"
 
+/-- An immutable frame confined to one activation. -/
+def localDecl (b : BoundFrame) :=
+  let guard := "VV_FRAME_" ++ b.symbol
+  String.intercalate "\n" ["#ifndef " ++ guard, "#define " ++ guard, storageDecl b.tag b.fields,
+    b.executeSignature ++ ";", "#endif"]
+
+def stackValue (b : BoundFrame) (name : String) (actuals : List String) :=
+  "  const struct " ++ b.tag ++ " " ++ name ++ " = {" ++ String.intercalate ", " actuals ++ "};"
+
 /-- Use the same typed descriptors and fresh-loan keys as a persistent bind.
     The frame and all its addresses live through this one synchronous call. -/
 def temporary (b : BoundFrame) : List String :=
   [s!"  struct {b.tag} current, *frame = &current;"] ++ b.save ++
     ["  frame->owner = (uintptr_t)frame;"]
 
-def forward (b : BoundFrame) :=
-  "  return " ++ b.execution ++ "(" ++
-    String.intercalate ", " ("frame" :: b.arguments.flatMap Parameter.raw) ++ ");\n}"
+def invoke (b : BoundFrame) (frame : String) (actuals : List String) :=
+  "  return " ++ b.execution ++ "(" ++ String.intercalate ", " (frame :: actuals) ++ ");\n}"
+
+def forward (b : BoundFrame) := b.invoke "frame" (b.arguments.flatMap Parameter.raw)
 
 /-- Only watched or reborrowed inputs need a descriptor when reusing the frame. -/
 private def calls (b : BoundFrame) : List String :=

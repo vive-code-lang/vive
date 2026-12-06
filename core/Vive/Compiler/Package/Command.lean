@@ -87,7 +87,8 @@ def renderRequest (request : Json) (headers : ProviderHeaders := {}) : Result (N
     let protect ← hints.getObjValAs? (List String) "protect"
     let entries ← hints.getObjValAs? (List (String × List String)) "inlineWorkers"
     let workers := entries.map fun (name,selected) => (name,Std.HashSet.ofList selected)
-    renderRecipes input headers ⟨.ofList protect, .ofList workers⟩
+    let frames := (hints.getObjValAs? (List (String × List Nat)) "frames").toOption.getD []
+    renderRecipes input headers ⟨.ofList protect, .ofList workers, .ofList frames⟩
   | _, _ => renderRecipes request headers
 
 def writeNative (output : String) (product : NativeFiles) : IO PUnit := do

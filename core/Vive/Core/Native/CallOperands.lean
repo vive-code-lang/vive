@@ -21,21 +21,32 @@ structure Argument where
 
 def Argument.writes (a : Argument) : Bool := a.passing matches .address
 
+def repeatedSlots (args : List Nat) : Nat → Bool :=
+  let index := Thunk.mk fun _ => Id.run do
+    let mut seen : Std.HashSet Nat := {}
+    let mut duplicates : Std.HashSet Nat := {}
+    for i in args do
+      if seen.contains i then duplicates := duplicates.insert i else seen := seen.insert i
+    return duplicates
+  fun i => index.get.contains i
+
+@[inline] def wholeArgument (views : Thunk (Std.HashSet Nat)) (value : Bool) (repeated : Nat → Bool)
+    (i : Nat) (formal : Slot) (actual : Ty) : Argument :=
+  let localView := !value && formal.live && formal.ty.isWindow && !formal.ty.isExclusiveView &&
+    views.get.contains i
+  -- Repeated read-only scalars need distinct objects at a restrict boundary.
+  let mode := if actual.reborrowsAs formal.ty || localView then .readOnly value
+    else if value then .value else if formal.ty.isScalar && repeated i then .scalarCopy else Passing.address
+  ⟨i,formal.ty,mode⟩
+
 def arguments (typeAt : Nat → Result Ty) (views : Thunk (Std.HashSet Nat)) (values : List Nat)
     (formals : List Slot) (args : List Nat) (windows : List CallWindow) : Result (List Argument) :=
+  let repeated := repeatedSlots args
   (args.zip formals).zipIdx.mapM fun ((i,formal),pos) => do
     let value := values.contains pos
     if let some w := windows.find? (·.position == pos) then
       return ⟨i,formal.ty,.window w value (w.needsBounds args windows)⟩
-    let actual ← typeAt i
-    let localView := !value && formal.live && formal.ty.isWindow && !formal.ty.isExclusiveView &&
-      views.get.contains i
-    if actual.reborrowsAs formal.ty || localView then return ⟨i,formal.ty,.readOnly value⟩
-    -- Repeated read-only scalars need distinct objects at a restrict boundary.
-    let mode := if value then .value
-      else if formal.ty.isScalar && args.count i > 1 then .scalarCopy
-      else Passing.address
-    return ⟨i,formal.ty,mode⟩
+    return wholeArgument views value repeated i formal (← typeAt i)
 
 def Argument.render (e : Emitter) (joined : Bool) (a : Argument) : String × Option String :=
   let parent := e.place a.slot

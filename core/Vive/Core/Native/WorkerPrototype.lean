@@ -1,4 +1,5 @@
 import Vive.Core.Native.CSignatures
+import Vive.Core.Native.HostABI.Adapters
 import Vive.Core.Native.Operands
 import Vive.Core.Native.Target
 import Vive.Core.Native.WorkerSelection
@@ -12,10 +13,13 @@ open Optimizer.Workers (WorkerVariant)
 /-- Workers in one source build agree on which inputs they retain.
     Pass those scalars and references directly. Addresses of records
     and writable places keep each unit's private type names local. -/
-structure DirectWorker where
-  symbol : String
-  prototype : String
+structure DirectWorker extends HostABI.Prototype where
   operands : List String
+
+def DirectWorker.prototype (w : DirectWorker) := w.toPrototype.declare false
+
+def rawValue (retained : Bool) (s : Slot) :=
+  retained && (s.ty.isScalar || (s.ty matches .ref _))
 
 def inheritedControls (w : LinkedWorker) := w.clobbersFP && !w.fp
 
@@ -26,40 +30,51 @@ def workerLink (w : LinkedWorker) (strict : Bool) : LinkedWorker :=
   if strict && inheritedControls w then {w with symbol := protectedSymbol w.symbol} else w
 
 def directWorker (w : LinkedWorker) (l : Layout) (slots : List Slot)
-    (localInputs : List Nat) (caller : Bool) : DirectWorker := Id.run do
+    (localInputs : List Nat) (caller : Bool) (binder := "a")
+    (operand : Nat → String := fun i => s!"a{i}") : DirectWorker := Id.run do
   let retained := Std.HashSet.ofList w.retained
   let localValues := Std.HashSet.ofList localInputs
-  let mut params := if w.banks then #["struct vive_row *const *banks"] else #[]
+  let param := HostABI.Parameter.single
+  let mut params := if w.banks then #[param "struct vive_row *const *" "banks"] else #[]
   let mut args := if w.banks then #["banks"] else #[]
   for (s,i) in slots.zipIdx do
-    let a := s!"a{i}"
+    let name := s!"{binder}{i}"
+    let a := operand i
     let t := l.ctype s.ty
     let value := localValues.contains i
-    if retained.contains i && (s.ty.isScalar || (s.ty matches .ref _)) then
-      params := params.push ((if s.ty.isScalar then t ++ " " else "const void *") ++ a)
+    if rawValue (retained.contains i) s then
+      params := params.push (param (if s.ty.isScalar then t ++ " " else "const void *") name)
       let cast := "(" ++ t ++ ")" ++ a
       let arg := if caller then (if value then a else "*" ++ a)
         else if value then cast else "&(" ++ t ++ "){" ++ cast ++ "}"
       args := args.push arg
     else
-      params := params.push ("void *" ++ a)
+      params := params.push (param "void *" name)
       args := args.push (if caller then (if value then "(void *)&" else "(void *)") ++ a
         else (if value then "*" else "") ++ "((" ++ t ++ " *)" ++ a ++ ")")
   let symbol := "vv_direct_" ++ w.symbol
-  return ⟨symbol, (if w.mayFault then "int " else "bool ") ++ symbol ++ "(" ++ cParameters params.toList ++ ")", args.toList⟩
+  return ⟨⟨symbol,if w.mayFault then "int" else "bool",params.toList⟩,args.toList⟩
 
-def Emitter.signature (e : Emitter) (suffix := "") (reserved := false) : String :=
+def Emitter.parameters (e : Emitter) : List String :=
   let binder := e.proc.decl.foreignSymbol.elim "a" (providerBinder e.proc.decl)
-  let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
+  e.proc.decl.args.zipIdx.map fun (s,i) =>
     let ty := e.layout.ctype s.ty
-    let readOnly := s.live && s.ty.isBorrowed && (!s.ty.isHostBorrow || e.valueInputs.contains i)
+    let value := e.supplied.val.contains i
+    let readOnly := s.live && s.ty.isBorrowed && (!s.ty.isHostBorrow || value)
     let qualified := if !readOnly then ty else if ty.endsWith "*" then ty ++ " const" else "const " ++ ty
     let name := e.slotName binder i
-    let pointer := if e.layout.separate then " *VV_RESTRICT " else " *restrict "
-    qualified ++ (if e.valueInputs.contains i then " " else if s.ty.isByteView then " *" else pointer) ++ name
-  (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ e.toModule.symbol e.proc.decl.name ++ suffix ++ "(" ++
-    cParameters ((if reserved then ["uint64_t first"] else []) ++
-      (if e.banked then ["struct vive_row *const *banks"] else []) ++ params) ++ ")"
+    -- A prepared adapter receives a second route to the same storage
+    -- through the frame, including slots the adapter itself may update.
+    let pointer := if e.bound.forwarding?.isSome then " *"
+      else if e.layout.separate then " *VV_RESTRICT " else " *restrict "
+    qualified ++ (if value then " " else if s.ty.isByteView then " *" else pointer) ++ name
+
+def Emitter.signature (e : Emitter) (suffix := "") (reserved := false) : String :=
+  let extra := e.bound.forwarding?.map fun tag => "const struct " ++ tag ++ " *bound"
+  (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ e.toModule.symbol e.proc.decl.name ++
+    (if extra.isSome then "_bound" else "") ++ suffix ++ "(" ++
+    cParameters (extra.toList ++ (if reserved then ["uint64_t first"] else []) ++
+      (if e.banked then ["struct vive_row *const *banks"] else []) ++ e.parameters) ++ ")"
 
 inductive InlinePolicy where
   | always | clones | host

@@ -45,7 +45,7 @@ private def validate (tests : String) (invalid : Statement) : Statement :=
 
 private def privateSnapshot (e : Emitter) (dst : Nat) (index : Arg) : Bool :=
   dst >= e.argumentCount && !e.fieldHomes.contains dst &&
-    (e.sharedInputs.lookup dst).isNone &&
+    (e.sharedInput? dst).isNone &&
     match index with
     | .lit _ => true
     | .reg i => !(e.fieldHomes[i]?.any (·.1 == dst))

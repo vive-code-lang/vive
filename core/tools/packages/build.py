@@ -606,6 +606,7 @@ def build(args, packages, store, work, compiler, compiler_id):
         return loop_report(link, plan_key, entries.get(args.entry), packages, images, installed, store, work, compiler), None
     linked = planning.linked_objects(link["units"], installed)
     protected = planning.fp_companions(link["units"], linked, args.action == "pack")
+    layouts = planning.worker_frames(link["units"])
     plan = list(planning.objects(link))
     objects, tasks, object_keys = [], [], []
     dependencies = {}
@@ -617,12 +618,15 @@ def build(args, packages, store, work, compiler, compiler_id):
         bindings = header_bindings(root.headers, unit, link["units"])
         members = unit.get("members", [name])
         protect = [n for n in members if n in protected]
+        frames = sorted({item for n in members if n in layouts for item in layouts[n].items()})
         # Inlining an existing definition cannot change placement. Only its
         # consumers need a new rendering, even in a multi-entry object.
         requested = local_definitions(members, link, inline_workers, inline_in)
         inputs = [name, native_config, GENERATED_INPUT, bindings, *protect]
         if requested:
             inputs.append(requested)
+        if frames:
+            inputs.append({"frames": frames})
         key = encode(inputs)
         previous = store.json("recipe", key, {})
         if bindings and not emit_only:
@@ -648,8 +652,8 @@ def build(args, packages, store, work, compiler, compiler_id):
                                     for n in unit["members"]) + "]"
         else:
             recipe = store.get("plan-unit", planning.unit_key(plan_key, name))
-        if protect or requested:
-            policy = {"protect": protect, "inlineWorkers": requested}
+        if protect or requested or frames:
+            policy = {"protect": protect, "inlineWorkers": requested, "frames": frames}
             recipe = '{"policy":' + encode(policy) + ',"recipe":' + recipe + '}'
         obj.with_suffix(".input").write_text(recipe)
         tasks.append(i)

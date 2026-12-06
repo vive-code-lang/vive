@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Placement
+import Vive.Core.Native.BoundWorkerPlan
 
 /-! Build each selected worker or host recipe, retaining the bodies
     and boundary facts read while planning that unit. -/
@@ -39,6 +40,7 @@ structure UnitReads where
   bodies : List String
   boundaries : List String
   prices : List String := []
+  frames : List (String × List Nat) := []
   deriving ToJson
 
 structure LinkPlan where
@@ -216,6 +218,24 @@ def Placement.sourceLinks (layout : Placement) (separate : Std.HashSet String)
     else none
   (entry,contacts.filter separate.contains)
 
+/-- Propose a layout only for a repeated call that reaches a wide source
+    boundary in this recipe. Only opened definitions can forward a call. -/
+private def Placement.frameUses (layout : Placement) (bodies : List Body) (direct : List String) :=
+  let targets := direct.filterMap fun name => do
+    let decl := (layout.facts.read name).body.decl
+    let some (.linked link) := decl.nativeLeaf | none
+    guard (Native.BoundWorker.eligible link.toLinkedWorker decl.args.length)
+    return (name,link.toLinkedWorker)
+  if targets.isEmpty then [] else
+  let lookup := Std.HashMap.ofList targets
+  let callers := bodies.filterMap fun body => do
+    let name := body.decl.name
+    guard (body.decl.nativeLeaf.isNone || lookup.contains name)
+    return {proc := layout.workers.byName[name]!, values := .ofList (layout.retained.getD name []),
+            edit? := layout.editors[name]? : Native.BoundWorker.Caller}
+  (Native.BoundWorker.sites callers (lookup[·]?)).map fun site =>
+    (site.route.worker.symbol,site.route.fields.positions)
+
 /-- Reuse the table in its provider's object. A recipe depends on the
     bounds and element type. Value edits recompile the provider. -/
 def Placement.literalReads (layout : Placement) (options : RecipeOptions) (contacts : List String)
@@ -248,7 +268,7 @@ def workerFrom (layout : Placement) (options : RecipeOptions) (parts : Parts)
     literalReads := layout.literalReads options contacts (some member)
     optimize := options.optimize, debugDirs? := options.debugDirs?, runtime := layout.convention.runtime member
     bodies, records, residents, effects := content.effects, imports := content.imports.eraseDups : Recipe}
-  return (recipe,⟨content.reads.toList,contacts,prices⟩)
+  return (recipe,⟨content.reads.toList,contacts,prices,layout.frameUses bodies direct.2⟩)
 
 abbrev buildWorker (layout : Placement) (options : RecipeOptions) :=
   workerFrom layout options (layout.part options)
@@ -360,7 +380,7 @@ def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export)
     effects := if wrapper.decl.nativeLeaf.isSome then [(root,(layout.facts.read root).effects)] else []
     residents := headerResidents layout.workers.graph.residentEdits names, imports := [] : Recipe}
   let reads := if entry.headerInline then names else if direct then [root] else []
-  return (recipe,⟨reads,(if direct then [] else [root]) ++ headerLinks inlineBodies,[]⟩)
+  return (recipe,{bodies := reads, boundaries := (if direct then [] else [root]) ++ headerLinks inlineBodies})
 
 /-- Always respect the global boundary set when replanning a slice. -/
 def Placement.hostDefinition (l : Placement) (entry : Export) : Bool :=

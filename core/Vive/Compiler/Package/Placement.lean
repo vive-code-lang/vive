@@ -315,6 +315,7 @@ structure Placement where
   workers : Workers
   convention : Convention
   editors : Std.HashMap String ResidentCall
+  retained : InputPlan
   closed : Bool
   mask : Option (Std.HashSet String)
   boundaries : Std.HashSet String
@@ -388,7 +389,7 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
   -- requested roots without scanning the boundaries on the default path.
   let localCopies := Thunk.mk fun _ => boundaries.filter fun n =>
     (prices.getD n none).isSome && !convention.banked n
-  return { workers, convention, closed, editors := residents, mask, facts, boundaries, prices
+  return { workers, convention, closed, editors := residents, retained := input, mask, facts, boundaries, prices
            localRoots := .ofList localRoots, headerWorkers := .ofList headers, localCopies, boundEntries
            entries := entries.filter (wanted mask), nodes }
 

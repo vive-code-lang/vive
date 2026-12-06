@@ -10,6 +10,7 @@ import Vive.Core.Native.Instructions
 import Vive.Core.Native.RecordValidation
 import Vive.Core.Native.LinearByteFold
 import Vive.Core.Native.WorkerPrototype
+import Vive.Core.Native.BoundWorker
 import Vive.Core.Native.WorkerSelection
 import Vive.Core.Native.LoopOrdered
 import Vive.Core.Native.RepeatedLanes
@@ -109,7 +110,7 @@ private def Emitter.ordinaryReturn (e : Emitter) (ok : Bool) : Statement :=
   let publish := e.placeResults.filterMap fun i => do
     let s := e.proc.decl.args[i]!
     guard (e.proc.decl.liveOnExit ok s)
-    return e.layout.transfer s.ty ("(*" ++ e.slotName "a" i ++ ")") (e.place i)
+    return e.layout.transfer s.ty ("(*" ++ e.formal i ++ ")") (e.place i)
   .text (String.intercalate " " (publish ++ [s!"return {ok};"]))
 
 /-- The fast copy uses the same instruction renderer as its fallback. Its
@@ -332,7 +333,8 @@ def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : List (Inst
       let ty := if e.lowWords.contains i then "uint32_t" else e.layout.ctype s.ty
       some ("  " ++ ty ++ " " ++ e.place i ++ ";")
   let staged := e.placeResults.map fun i => "  " ++ e.layout.ctype e.proc.decl.args[i]!.ty ++ " " ++ e.place i ++ ";"
-  let prelude := ((← e.tabulation tableWords) ++ staged ++ locals ++ e.storagePrelude).map Statement.text
+  let prelude := (e.bound.parameters ++ (← e.tabulation tableWords) ++ staged ++ locals ++ e.storagePrelude ++
+    e.bound.locals).map Statement.text
   let present := fun (s : Statement) => match s with | .text "" => [] | _ => [s]
   let prelude := prelude ++ present body.declarations ++ entry ++ ["  " ++ body.first]
   return e.sourceFunction declaration prelude (body.blocks ++ present body.auxiliary) exits
@@ -363,7 +365,7 @@ def WorkerPlan.emitWorker (w : WorkerPlan) (read : LinearByteFold.ReadTable)
   let plans ← e.cleanups code
   let call := fun (suffix : String) (values : List Nat) =>
     let args := (List.range e.argumentCount).map fun i =>
-      (if values.contains i && !e.valueInputs.contains i then "*" else "") ++ e.slotName "a" i
+      (if values.contains i && !e.valueInputs.contains i then "*" else "") ++ e.formal i
     e.toModule.symbol e.proc.decl.name ++ suffix ++ "(" ++ String.intercalate ", " ((if e.banked then ["banks"] else []) ++ args) ++ ")"
   let dispatch := if w.bodies.any (fun f => f.variant == .range) then
       let gate := String.intercalate " && " <| e.ranges.guards.map fun (owner,n) =>
@@ -431,7 +433,8 @@ def Emitter.residentBody? (e : Emitter) (prototype : String) :
   let actual := fun pos value => (if values.contains pos then "" else "&") ++ value
   let cell := e.layout.typedCell elem root offset
   let arguments := actual 0 cell :: edit.stateArgs.zipIdx.map (fun (i,j) => actual (j+1) (e.place i))
-  let call := e.toModule.symbol edit.target ++ "(" ++ String.intercalate ", " arguments ++ ")"
+  let (suffix,arguments) := if e.bound.forwarding?.isSome then ("_bound","bound" :: arguments) else ("",arguments)
+  let call := e.toModule.symbol edit.target ++ suffix ++ "(" ++ String.intercalate ", " arguments ++ ")"
   let intro := prototype ++ " {\n  if (" ++ invalid ++ ") return false;\n  "
   -- The callee unwinds its arguments on a fault. A forgettable owner,
   -- such as an inline array of copyable values, has no cleanup left.
@@ -453,7 +456,7 @@ private def Emitter.activation (e : Emitter) (prototype body : String) (count : 
   let args := List.range e.argumentCount
   let rows := args.map e.bank ++ (List.range count).map (fun i => s!"&locals[{i}]")
   let target := e.toModule.symbol e.proc.decl.name
-  let params := args.map (e.slotName "a")
+  let params := args.map e.formal
   let call := target ++ "_body(" ++ String.intercalate ", " ("frame" :: params) ++ ")"
   let cleanup := e.frames.dispose e.proc.decl.name "locals" e.argumentCount count
   let init := if reserved.isSome then s!"  vive_init_private_at(locals, {count}, first);"
@@ -475,6 +478,7 @@ def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
   if let some (.linked w) := e.proc.decl.nativeLeaf then
     let worker := workerLink w.toLinkedWorker e.fpEnvironment
     if direct then
+      if e.bound.forwarding?.isSome then return BoundWorker.invoke e worker prototype e.bound.fixed
       let link := directWorker worker e.layout e.proc.decl.args e.valueInputs true
       return "extern " ++ link.prototype ++ ";\n" ++ C.function prototype
         [.text ("  return " ++ link.symbol ++ "(" ++ String.intercalate ", " link.operands ++ ");")]
@@ -535,14 +539,16 @@ private def tableGetter (e : Emitter) (prototype symbol : String) (count : Nat) 
 def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
     (scanDefinitions : List Scan.Kernel → Result (List String)) (wrappers : List String := [])
     (direct : String → Bool := fun _ => false) (inheritFrom : Option Module := none)
-    (inlineWorkers : Std.HashSet String := {}) (tableReads : LiteralReads := fun _ => none) : Result (List String) := do
+    (inlineWorkers : Std.HashSet String := {}) (tableReads : LiteralReads := fun _ => none)
+    (provider : Option LinkedWorker := none) (frames : BoundWorker.Frames := {}) : Result (List String) := do
   let ⟨read,workers,fpEnvironment⟩ := plan
   let extra := inheritFrom.map fun m =>
     workers.filterMap fun w =>
       if m.symbol w.proc.decl.name == w.toModule.symbol w.proc.decl.name then none
       else some {w with localSymbols := m.localSymbols, fpEnvironment := true}
   let base := workerPrototypes workers inlineRoot inlineWorkers
-  let signatures := extra.elim base (fun group => base ++ workerPrototypes group inlineRoot inlineWorkers)
+  let bound := BoundWorker.select base direct provider frames
+  let signatures := bound.entries ++ extra.elim [] (fun group => workerPrototypes group inlineRoot inlineWorkers)
   -- The host still admits the FP environment when all workers live in other units.
   let strict := fpEnvironment || workers.any fun w => match w.proc.decl.nativeLeaf with
     | some (.ambient op) => !op.driverInline
@@ -610,7 +616,8 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
     (if strict then ["VV_IEEE_STRICT_BEGIN"] else [])
   -- Matching FP modes let target-specific entries inline the same checked workers.
   let closing := if strict then ["VV_IEEE_STRICT_END"] else []
-  return String.intercalate "\n" (headers ++ kernels ++ literals.toList ++ packedDefs ++ declarations ++ helpers) :: definitions ++ wrappers ++ closing
+  return String.intercalate "\n" (headers ++ kernels ++ literals.toList ++ packedDefs ++ bound.declarations ++ declarations ++ helpers) ::
+    definitions ++ bound.wrappers ++ wrappers ++ closing
 
 end Native
 end Vive.Core

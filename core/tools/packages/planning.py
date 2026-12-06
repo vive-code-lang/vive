@@ -1,5 +1,5 @@
 """Track definition reads and ABI dependencies separately for each native object."""
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 import json
 
 from manifest import encode
@@ -74,6 +74,28 @@ def fp_companions(units, linked, pack):
         protected.add(name)
         pending.extend(units[name]["fpCalls"])
     return protected
+
+
+def worker_frames(units):
+    """Use one layout per worker across the final set of recipe revisions."""
+    offers = defaultdict(Counter)
+    for unit in units.values():
+        for target, positions in unit["uses"].get("frames", ()):
+            offers[target][tuple(positions)] += 1
+    plans = defaultdict(dict)
+    if not offers:
+        return plans
+    # Pick the most frequent layout. A site offering more slots can also use it.
+    frames = {}
+    for target, choices in offers.items():
+        if target in units and not units[target]["host"]:
+            positions = max(choices, key=lambda p: (choices[p], len(p), p))
+            plans[target][target] = frames[target] = positions
+    for name, unit in units.items():
+        for target, positions in unit["uses"].get("frames", ()):
+            if target in frames and set(frames[target]).issubset(positions):
+                plans[name][target] = frames[target]
+    return plans
 
 
 def objects(link):

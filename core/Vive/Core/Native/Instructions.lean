@@ -272,9 +272,13 @@ def Emitter.invoke (e : Emitter) (plans : List (List Nat)) (pc yes no : Nat) (ca
   let (actuals,guards) := operands
   let check : Statement := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
   let direct := e.toFrame.usesDirect pc name args windows
-  let target := e.toModule.symbol name ++ (if direct then "_full" else "")
+  let prepared := (e.bound.atCall[pc]?).filter fun _ => match e.proc.code[pc]? with
+    | some (.step (.call callee _ values original) ..) => callee == name && args == values &&
+        windows.map (·.position) == original.map (·.position)
+    | _ => false
+  let target := e.toModule.symbol name ++ (if prepared.isSome then "_bound" else if direct then "_full" else "")
   let banks := e.bankActuals name args
-  let arguments := "(" ++ String.intercalate ", " (banks ++ actuals.toList) ++ ")"
+  let arguments := "(" ++ String.intercalate ", " (prepared.toList ++ banks ++ actuals.toList) ++ ")"
   let invocation := target ++ arguments
   if let some tail := e.frames.tails[(e.proc.decl.name,pc)]? then
     match tail with

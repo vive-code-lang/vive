@@ -23,11 +23,14 @@ def Emitter.slotName (e : Emitter) (stem : String) (i : Nat) : String :=
     let slot := e.slots[i]!.name
     base ++ "_" ++ readableSuffix ((e.proc.decl.sourceSlots.lookup slot).getD slot)
 
+def Emitter.formal (e : Emitter) (i : Nat) :=
+  (e.bound.addresses[i]?).getD (e.slotName "a" i)
+
 def Emitter.place (e : Emitter) (i : Nat) : String :=
-  let i := (e.sharedInputs.lookup i).getD i
-  let physical := fun j => if e.placeResults.contains j then e.slotName "place" j
-    else if e.valueInputs.contains j then e.slotName "a" j
-    else if j < e.argumentCount then "(*" ++ e.slotName "a" j ++ ")" else e.slotName "s" j
+  let i := (e.sharedInput? i).getD i
+  let physical := fun j => if e.staged.val.contains j then e.slotName "place" j
+    else if e.supplied.val.contains j then e.slotName "a" j
+    else if j < e.argumentCount then "(*" ++ e.formal j ++ ")" else e.slotName "s" j
   if let some (root,fields) := e.fieldHomes[i]? then
     fields.foldr (fun f s => s ++ ".f" ++ toString f) (physical root)
   else physical i

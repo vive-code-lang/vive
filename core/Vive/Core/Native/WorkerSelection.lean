@@ -8,7 +8,7 @@ namespace Vive.Core.Native
 open Optimizer.Workers (WorkerVariant SelectedFrame)
 
 def variantFrame (v : WorkerVariant) (e : Emitter) : Emitter :=
-  {e with valueInputs := v.inputs e.toFrame}
+  {e with valueInputs := v.inputs e.toFrame, supplied := ⟨_,rfl⟩}
 
 structure WorkerPlan extends Emitter where
   bodies : List (SelectedFrame proc storedWords)

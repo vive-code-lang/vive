@@ -115,6 +115,101 @@ fn report(io:ref<Observer>, step:word)
         subprocess.run([exe], check=True)
 
 
+def prepared_worker_calls(work):
+    """Repeated calls with overlapping reads, fresh windows and a reentrant host."""
+    app, cache = work / "visits", work / "visits-cache"
+    app.mkdir()
+    (app / "vive.toml").write_text('''[package]
+name = "visits"
+version = "1"
+[exports]
+walk = "vive_walk"
+again = "vive_again"
+first = "vive_first"
+[native]
+trust = ["visits@1/lib.vive"]
+local = ["vive_walk","vive_again","vive_first"]
+separate = ["lib.vive#sample"]
+''')
+    source = '''extern c notify(fp:word, index:word) = *fp(_) void
+
+private fn sample(edit state:word, buffer selected:bytes, index bias scale factor mask shift offset:word)
+  x := word(buffer[index])
+  guard x & 1
+  state = ((x + bias) * scale + word(selected[0]) * factor) ^ ((mask << shift) + offset)
+  return
+
+private fn observe(edit state:word, buffer selected:bytes, index bias scale factor mask shift offset:word) -> value:word
+  state = 777
+  sample(edit state, ..)?
+  return state
+
+fn walk(callback:word, data:bytes, count bias scale factor mask shift offset:word) -> total:word
+  sum := 0
+  state := 0
+  for i in 0..count
+    if callback
+      notify(callback, i)?
+    if try observe(edit state, data, data[i,1], i, bias, scale, factor, mask, shift, offset, value)
+      sum = sum + value
+      drop value
+    else
+      sum = sum + 1
+  return sum
+
+fn first(data:bytes) -> value:word
+  state := 0
+  return observe(edit state, data, data, 0, 1, 2, 3, 4, 5, 6)?
+'''
+    variant = source.replace("    if try observe", "    dynamic := factor + i\n    if try observe")
+    variant = variant.replace("scale, factor, mask", "scale, dynamic, mask").replace(
+        "      sum = sum + 1", "      sum = sum + 1\n    drop dynamic")
+    again = "fn again(" + variant.split("fn walk(", 1)[1].split("fn first(", 1)[0]
+    again = again.replace("return sum", "return sum + 1")
+    word = ctypes.c_uint64
+    seq, child = bytes([19, 2, 17, 6, 3]), bytes([5, 31, 7])
+    outer, inner = (3, 4, 5, 6, 1, 7), (11, 2, 9, 2, 4, 5)
+    # Both loops initially offer the same layout. A new retained argument
+    # in walk changes the chosen layout while again's source stays fixed.
+    for indexed, body in [(1, variant), (0, source)]:
+        (app / "lib.vive").write_text(body + "\n" + again)
+        path = work / f"visits-{indexed}.so"
+        stats = invoke(app, cache, "build", "--profile", "release", "--kind", "shared", "-o", path)
+        if not indexed:
+            assert "vive_again" in stats["objects"] and "vive_first" not in stats["objects"]
+        lib = ctypes.CDLL(str(path))
+        walk = lib.vive_walk
+        walk.argtypes = [word, ctypes.c_char_p, ctypes.c_size_t, *([word]*7), ctypes.POINTER(word)]
+        walk.restype = ctypes.c_bool
+        nested = []
+
+        def expected(data, bias, scale, factor, mask, shift, offset, dynamic=indexed):
+            return sum(((x + bias)*scale + x*(factor + dynamic*i)) ^ ((mask << shift) + offset)
+                       if x & 1 else 1 for i, x in enumerate(data))
+
+        @ctypes.CFUNCTYPE(None, word)
+        def reenter(i):
+            if i == 2:
+                value = word()
+                ok = walk(0, child, len(child), len(child), *inner, ctypes.byref(value))
+                nested.append((ok, value.value))
+
+        callback = ctypes.cast(reenter, ctypes.c_void_p).value
+        value = word()
+        assert walk(callback, seq, len(seq), len(seq)+1, *outer, ctypes.byref(value))
+        assert value.value == expected(seq, *outer) + 1
+        assert nested == [(True, expected(child, *inner))]
+        other = lib.vive_again
+        other.argtypes, other.restype = walk.argtypes, walk.restype
+        assert other(0, seq, len(seq), len(seq), *outer, ctypes.byref(value))
+        assert value.value == expected(seq, *outer, dynamic=True) + 1
+        first = lib.vive_first
+        first.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.POINTER(word)]
+        first.restype = ctypes.c_bool
+        assert first(seq, len(seq), ctypes.byref(value))
+        assert value.value == expected(seq[:1], 1, 2, 3, 4, 5, 6)
+
+
 def readers(path, order, width):
     lib = ctypes.CDLL(str(path))
     for name in ("direct", "guarded"):
@@ -1581,6 +1676,7 @@ if __name__ == "__main__":
         inline_exports(Path(directory))
         ambient_calls(Path(directory))
         linked_fp_controls(Path(directory))
+        prepared_worker_calls(Path(directory))
         suite(Path(directory))
         ownership(Path(directory))
         partial_write(Path(directory))
