@@ -463,13 +463,7 @@ fragment SplitPair(first, second, cells, cell)
   | st1 {v4.16b}, [x13], %[dp]
   | st1 {v5.16b}, [x13], %[dp]
 
-fragment StoreField_3(first, second, third, fourth, cells, cell)
-  |> st1 {v{first}.16b}, [x13], %[dp]
-
-fragment StoreField_6(first, second, third, fourth, cells, cell)
-  expand SplitPair(first, second, cells, cell)
-
-fragment StoreField_12(first, second, third, fourth, cells, cell)
+fragment SplitFour(first, second, third, fourth, cells, cell)
   # Split the low and high halves before extracting each byte.
   |> uzp1 v0.8h, v{first}.8h, v{second}.8h
   |> uzp2 v1.8h, v{first}.8h, v{second}.8h
@@ -477,6 +471,38 @@ fragment StoreField_12(first, second, third, fourth, cells, cell)
   |> uzp2 v3.8h, v{third}.8h, v{fourth}.8h
   expand SplitPair(0, 2, cells, cell)
   expand SplitPair(1, 3, cells, cell)
+
+# Each field already fills an output register. Issue independent stores.
+fragment TripleStep_3(lanes, field, cells, cell)
+  instructions
+    lsl x13, %[dp], #1
+    |> 1: ld3 {v16.{lanes}{field}, v17.{lanes}{field}, v18.{lanes}{field}}, [x9]
+    str q16, [x10]
+    str q17, [x10, %[dp]]
+    str q18, [x10, x13]
+
+fragment ReadTwoTriples(lanes, field)
+  instructions
+    1: mov x13, x9
+    |> ld3 {v16.{lanes}{field}, v17.{lanes}{field}, v18.{lanes}{field}}, [x13], #48
+    |> ld3 {v19.{lanes}{field}, v20.{lanes}{field}, v21.{lanes}{field}}, [x13], #48
+
+fragment TripleStep_6(lanes, field, cells, cell)
+  expand ReadTwoTriples(lanes, field)
+  | mov x13, x10
+  expand SplitPair(16, 19, cells, cell)
+  expand SplitPair(17, 20, cells, cell)
+  expand SplitPair(18, 21, cells, cell)
+
+fragment TripleStep_12(lanes, field, cells, cell)
+  expand ReadTwoTriples(lanes, field)
+  instructions
+    ld3 {v22.4s, v23.4s, v24.4s}, [x13], #48
+    ld3 {v25.4s, v26.4s, v27.4s}, [x13], #48
+    mov x13, x10
+  expand SplitFour(16, 19, 22, 25, cells, cell)
+  expand SplitFour(17, 20, 23, 26, cells, cell)
+  expand SplitFour(18, 21, 24, 27, cells, cell)
 
 # LD3 separates three fields per record. Split each wider field into
 # adjacent planes until every destination lane holds one complete cell.
@@ -494,19 +520,7 @@ family TripleKernel(parts, item, lanes, field, cells, cell, kernel)
       sub x12, x11, #1
       and x12, x12, #15
       add x12, x12, #1
-      1: mov x13, x9
-      |> ld3 {v16.{lanes}{field}, v17.{lanes}{field}, v18.{lanes}{field}}, [x13], #48
-      |> .if {parts} >= 6
-      |> ld3 {v19.{lanes}{field}, v20.{lanes}{field}, v21.{lanes}{field}}, [x13], #48
-      .endif
-      |> .if {parts} == 12
-      ld3 {v22.4s, v23.4s, v24.4s}, [x13], #48
-      ld3 {v25.4s, v26.4s, v27.4s}, [x13], #48
-      .endif
-      mov x13, x10
-    expand StoreField_{parts}(16, 19, 22, 25, cells, cell)
-    expand StoreField_{parts}(17, 20, 23, 26, cells, cell)
-    expand StoreField_{parts}(18, 21, 24, 27, cells, cell)
+    expand TripleStep_{parts}(lanes, field, cells, cell)
     instructions
       madd x9, x12, %[columns], x9
       add x10, x10, x12
