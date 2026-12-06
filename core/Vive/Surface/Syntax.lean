@@ -287,6 +287,14 @@ def Parser.applicationName (root : Token) : Parse Token := do
   if let some calls := (← get).collectedCalls then
     modify fun st => {st with collectedCalls := some (name.text :: calls)}
 
+/-- Projected ranges have a stable receiver. Calls and subscripts belong
+    in explicit operands and are evaluated only at their declared position. -/
+def Parser.rangeSource : Parse Expr := do
+  let root ← identifier
+  let mut source := (← get).placeExpr root
+  while ← accept "." do source := .field source (← identifier)
+  return source
+
 def Parser.wholeWindow (logical : Bool) : Parse Bool := do
   return logical && (← peek).text == ".." && (← peekAt 1).text == "]"
 
@@ -355,10 +363,17 @@ mutual
   partial_fixpoint
 
   def Parser.argument (logical : Bool) : Parse Expr := do
+    if logical && (← peekAt 1).text == ":" then
+      let label ← take
+      unless Identifier.valid label.text do syntaxError label "expected a field name"
+      let colon ← take
+      return .binary colon (.name label) (← expression)
     unless logical && (← peek).text == ".." do return ← expression
     let gap ← take
     let next ← peek
     if next.text == ")" || next.text == "," then return .name gap
+    if Identifier.valid next.text && !["true","false"].contains next.text then
+      return .field (← Parser.rangeSource) gap
     let negative ← accept "-"
     let t ← peek
     unless t.text.front.isDigit || (!negative && (t.text == "true" || t.text == "false")) do

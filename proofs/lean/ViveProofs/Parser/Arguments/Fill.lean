@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Suffix
+import ViveProofs.Parser.Path
 import ViveProofs.Grammar.Integer
 import ViveProofs.Text.Prefix
 
-/-! A logical call can forward remaining inputs or fill them with one
-    scalar literal. The minus token belongs to the numeric literal. -/
+/-! A logical range names a source, repeats a literal or forwards
+    matching places. Labels retain their own token and expression. -/
 namespace ViveProofs.Parser
 open Vive.Surface
 open Vive.Surface.Parser (primary)
@@ -17,9 +18,28 @@ inductive FillLiteral (negative : Bool) (s : Cursor) : Expr → Prop
   | boolean (pos : negative = false) (bool : (token s).text = "true" ∨ (token s).text = "false") :
       FillLiteral negative s (.boolean (token s).toSite ((token s).text == "true"))
 
+def projected (s : Cursor) := Vive.Identifier.valid (token s).text && !["true","false"].contains (token s).text
+
+def RangeSource (s : Cursor) (e : Expr) (t : Cursor) : Prop :=
+  Named s (token s).text ∧ ∃ xs, Fields (advance s) xs t ∧
+    xs.foldl Expr.field (s.placeExpr (token s)) = e
+
+theorem rangeSource_iff : Reads Parser.rangeSource s e t ↔ RangeSource s e t := by
+  have eq : Parser.rangeSource = (do
+      let root ← identifier
+      Pass.Recursion.loop (fieldStep Expr.field) ((← get).placeExpr root)) := by
+    unfold Parser.rangeSource fieldStep
+    simp only [pure_bind,bind_pure]
+    rfl
+  rw [eq]
+  simp only [reads_bind,reads_identifier,reads_get,fieldLoop_iff,and_assoc,exists_and_left,exists_eq_left']
+  rfl
+
 inductive Remaining (s : Cursor) : Expr → Cursor → Prop
   | bare (close : (token (advance s)).text = ")" ∨ (token (advance s)).text = ",") :
       Remaining s (.name (token s)) (advance s)
+  | source (root : projected (advance s)) (path : RangeSource (advance s) val t) :
+      Remaining s (.field val (token s)) t
   | pos (value : FillLiteral false (advance s) val) :
       Remaining s (.unary (token s) val) (advance (advance s))
   | neg (minus : (token (advance s)).text = "-") (value : FillLiteral true (advance (advance s)) val) :
@@ -28,6 +48,9 @@ inductive Remaining (s : Cursor) : Expr → Cursor → Prop
 theorem Remaining.span (h : Remaining s e t) : Span s t := by
   cases h
   · exact .advance
+  · rename_i path
+    obtain ⟨_,_,links,_⟩ := path
+    exact (Span.advance.trans .advance).trans links.span
   · exact Span.advance.trans .advance
   · exact (Span.advance.trans .advance).trans .advance
 
@@ -78,23 +101,47 @@ private theorem fill_iff : permitted negative s ∧ Reads (primary (token s) tru
       exact ⟨.inl d, (numeric d).mpr ⟨by simp [dec],rfl⟩⟩
     | boolean pos word => exact ⟨.inr ⟨pos,word⟩,(truth word).mpr ⟨rfl,rfl⟩⟩
 
+private theorem excludes_source (h : permitted neg s) : ¬ projected s := by
+  simp only [permitted,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq] at h
+  rcases h with digit | ⟨_,yes|no⟩
+  · intro projected_
+    have valid := (Bool.and_eq_true_iff.mp projected_).1
+    unfold Vive.Identifier.valid at valid
+    simp only [Bool.and_eq_true,Grammar.Lexical.initial_iff] at valid
+    simp only [Char.isDigit,Bool.and_eq_true,decide_eq_true_eq] at digit
+    exact Grammar.Lexer.digit_not_letter (.inl digit) ((Grammar.Lexer.lead_letter _).mpr valid.1.2)
+  · simp [projected,yes]
+  · simp [projected,no]
+
 def CallActual (logical : Bool) (child : ExprRule) : ExprRule := fun m s e t =>
-  if logical && (token s).text == ".." then Remaining s e t else child m s e t
+  if logical && (token s 1).text == ":" then
+    Vive.Identifier.valid (token s).text ∧ ∃ value, child m (advance (advance s)) value t ∧
+      e = .binary (token (advance s)) (.name (token s)) value
+  else if logical && (token s).text == ".." then Remaining s e t else child m s e t
 
 theorem argument_iff : Reads (Parser.argument mode) s e t ↔ CallActual mode ReadExpr 1 s e t := by
   rw [Parser.argument]
-  simp only [CallActual,reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
+  simp only [CallActual,reads_bind,reads_peekAt,and_assoc,exists_and_left,exists_eq_left']
+  split
+  · simp only [reads_bind,reads_take,reads_ite,reads_pure,reads_syntaxError,ReadExpr,
+      and_assoc,exists_and_left,exists_eq_left',false_and,exists_false,and_false,or_false]
+    constructor
+    · rintro ⟨name,_,_,_,_,value,rfl,rfl⟩; exact ⟨name,_,value,rfl⟩
+    · rintro ⟨name,_,value,rfl⟩; exact ⟨name,True.intro,⟨⟩,_,_,value,rfl,rfl⟩
+  simp only [pure_bind,reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
   split
   · rename_i dots
     have := (Bool.and_eq_true_iff.mp dots).1
     subst mode
     simp only [pure_bind, reads_bind, reads_take, reads_peek, and_assoc, exists_and_left, exists_eq_left']
-    rw [reads_ite, accept_bind]
-    simp only [reads_ite,reads_bind,reads_peek,reads_syntaxError,reads_pure,
+    rw [reads_ite, reads_ite, accept_bind]
+    simp only [reads_ite,reads_bind,reads_peek,reads_syntaxError,reads_pure,rangeSource_iff,
       and_assoc,exists_and_left,exists_eq_left',false_and,exists_false,and_false,or_false,↓reduceIte,Bool.false_eq_true]
     constructor
-    · rintro (⟨end_,rfl,rfl⟩ | ⟨_,⟨minus,valid,_,_,read,rfl,rfl⟩ | ⟨_,valid,_,_,read,rfl,rfl⟩⟩)
+    · rintro (⟨end_,rfl,rfl⟩ | ⟨_,⟨root,_,_,path,rfl,rfl⟩ |
+        ⟨_,⟨minus,valid,_,_,read,rfl,rfl⟩ | ⟨_,valid,_,_,read,rfl,rfl⟩⟩⟩)
       · exact .bare (by simpa using end_)
+      · exact .source root path
       · obtain ⟨val,rfl⟩ := fill_iff.mp ⟨valid,read⟩
         exact .neg minus val
       · obtain ⟨val,rfl⟩ := fill_iff.mp ⟨valid,read⟩
@@ -102,16 +149,20 @@ theorem argument_iff : Reads (Parser.argument mode) s e t ↔ CallActual mode Re
     · intro h
       cases h with
       | bare close => exact .inl ⟨by simpa using close,rfl,rfl⟩
+      | source root path =>
+        refine .inr ⟨?_,.inl ⟨root,_,_,path,rfl,rfl⟩⟩
+        simp only [Bool.or_eq_true,beq_iff_eq]
+        rintro (close|close) <;> unfold projected at root <;> rw [close] at root <;> contradiction
       | pos value =>
         obtain ⟨valid,read⟩ := fill_iff.mpr ⟨value,rfl⟩
         have start : (token (advance s)).text ∉ [")",",","-"] := by
           simp only [List.mem_cons,List.not_mem_nil,or_false]
           rintro (w | w | w) <;> unfold permitted at valid <;> rw [w] at valid <;> contradiction
         simp only [List.mem_cons,List.not_mem_nil,or_false,not_or] at start
-        exact .inr ⟨by simp [start.1,start.2.1],.inr ⟨start.2.2,valid,_,_,read,rfl,rfl⟩⟩
+        exact .inr ⟨by simp [start.1,start.2.1],.inr ⟨excludes_source valid,.inr ⟨start.2.2,valid,_,_,read,rfl,rfl⟩⟩⟩
       | neg minus value =>
         obtain ⟨valid,read⟩ := fill_iff.mpr ⟨value,rfl⟩
-        exact .inr ⟨by simp [minus],.inl ⟨minus,valid,_,_,read,rfl,rfl⟩⟩
+        exact .inr ⟨by simp [minus],.inr ⟨by rw [minus]; decide,.inl ⟨minus,valid,_,_,read,rfl,rfl⟩⟩⟩
   · simp [ReadExpr]
 
 end ViveProofs.Parser

@@ -202,7 +202,7 @@ theorem Callee.recorded {callee : Callee} (run : ((callee.bind given dest expect
       site.arguments.formals = callee.signature.inputs ∧ site.success.names = callee.signature.successResults.map (·.name) ∧
       CallOutputs.roles site.failure? = failureRoles callee.signature site.success dest.isSome ∧
       site.success.results = value ∧
-      Forward argumentName ((callee.supplied given).map Input.term) (callee.formals.map Input.term) site.arguments.expanded := by
+      Forward argumentName ((callee.supplied given).map Input.term) ((callee.formals given).map Input.term) site.arguments.expanded := by
   obtain ⟨⟨arg,at_⟩,_,rest⟩ := Core.Result.bind_ok run
   obtain ⟨⟨frame,prepared⟩,_,rest⟩ := Core.Result.bind_ok rest
   obtain ⟨⟨span,invoked⟩,_,rest⟩ := Core.Result.bind_ok rest
@@ -273,7 +273,9 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
 
 def Callee.apply (c : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String := none) : Read (List String) :=
-  if given.any (fun x => (EditCall.path? x.term).isSome) then c.resident given dest expected
+  let indexed := fun (x : Input) =>
+    (EditCall.path? ((Surface.Frame.namedArgument? x.term).map Prod.snd |>.getD x.term)).isSome
+  if given.any indexed then c.resident given dest expected
   else c.bind given dest expected
 
 end Vive.Compiler.Correspondence.Framed

@@ -146,6 +146,19 @@ fn area(x y:word) -> size:word
 With `=`, different branches can fill the same procedure-local places.
 With `:=`, the names belong to the current block.
 
+A result tuple can repeat a scalar literal with `..literal`. The
+destination list determines the width. In this example the first
+assignment creates `0, 0, last`, and the return supplies `0, 1, 1`.
+
+```vive
+fn reset(last:word) -> a b c:word
+  left, middle, right := ..0, last
+  return left, ..1
+```
+
+The same fill works in a `fail` tuple and in a match arm that returns
+values. Each destination checks the literal against its own type.
+
 When building a record, use `..` for fields with matching local
 names. Append a scalar literal to supply the same literal to those
 fields. For example, these constructors use the declared field order.
@@ -158,10 +171,21 @@ fn sample(low high:word) -> row:Sample<word>
 
 fn empty_sample(tag:word) -> row:Sample<word>
   return Sample(tag, ..0, 2)
+
+fn capped(src:ref<Sample<word>>, limit:word) -> row:Sample<word>
+  return Sample(17, ..src, high: limit, 2)
 ```
 
 In the first call, `..` supplies `low, high`. In the second, `..0`
-supplies `0, 0`. Keep any `move` explicit. The compiler checks each
+supplies `0, 0`. The last call uses `src.low` and `limit`. A named
+operand immediately after the range replaces that field's read. Put
+multiple overrides in declaration order.
+
+Logical input calls can use the same place forms. For example,
+`sample(..point, high: limit)?` supplies `point.low` and `limit`. An
+argument that needs a mode keeps it, as in `clock: edit timer`.
+A projected range can use a nested path such as `..point.bounds`.
+Keep any constructor `move` explicit. The compiler checks each
 field just as it would if you wrote the operands out. `..0` also fills
 nested numeric records and fixed arrays. For example, if
 `record Batch<T> start:word rows:array<T,4> count:word derive copy forget`,

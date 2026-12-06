@@ -382,7 +382,9 @@ consecutive places up to the next comma. For example, `pair(edit a[i].x
 b[j].y, mode)?` edits both fields. Each place retains its own evaluation
 order, permissions and loan checks. Use commas between computed arguments.
 
-A logical call in an expression can forward any one contiguous run of matching input names. In `next = read(.., width)?`, lookup binds the prefix to the caller's places in the callee's input order. The receiving logical signature supplies each forwarded place's edit or move mode. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression. A standalone logical call with a forwarded range uses this input convention when an explicit operand has an edit, move or borrow marker, or computes a value such as a conversion or nested call.
+A logical call in an expression can forward any one contiguous run of matching input names. In `next = read(.., width)?`, lookup binds the prefix to the caller's visible places in the callee's input order. With `read(..packet.bounds, width)?`, the same input names select fields of `packet.bounds`. A projected source is a named place followed by zero or more field selectors. The receiving logical signature supplies each forwarded place's edit or move mode. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression. A standalone logical call with a forwarded range uses this input convention when an explicit operand has an edit, move or borrow marker, or computes a value such as a conversion or nested call.
+
+Named operands immediately after a range override individual positions. In `request(.., count: limit)?`, the `count` input comes from `limit`. In `Row(1, ..bounds, middle: value, 2)`, the first and last positional operands select the ends of the record. The range fills the fields between them by name from `bounds`, using `value` for `middle`. Each named position must belong to the range and appear once, in declaration order. The source can omit the overridden field. Explicit operands keep their usual modes and evaluate once at their position. This rule also applies to constructor literals, as in `Row(..0, count: width)`. [Executable cases](../../core/tests/integration/source_forms/logical_calls.py)
 
 A standalone `f(..)?` also follows the logical input convention if
 every parameter is live on entry, neither exit declares a result,
@@ -448,6 +450,8 @@ An advancing field write also captures the cursor before it evaluates the value.
 Assignment to a fresh name introduces a procedure-local place. A word expression gives it type `word`. A call result gives it the type from the resolved signature. An explicit `let` introduces a lexical binding.
 
 A tuple assignment evaluates its right-hand sides before publishing its destinations. Chained word assignment, such as `left = right = step(x)?`, evaluates its expression once. On success it assigns the same word to each place from right to left. On refusal it performs no chained writes. Edits the callee made to explicit arguments remain visible. A bound fallible call such as `first, second = pair(x)?` publishes a declared error output into the corresponding caller destination before propagating refusal. `return` and `fail` select the physical continuation. On a value return the named outputs receive the supplied values. A fallible assignment may use `or return value` to recover locally.
+
+A known-width result list may use one `..literal` between its explicit prefix and suffix. This applies to tuple assignments and bindings, value returns on either continuation, and match arms returning values. The omitted width is the destination count minus the number of explicit values. Each omitted position receives the same scalar literal, with the same typing and rounding as in a record constructor. `..0` initializes a typed zero. In a list that already has the declared width, multiple `..0` initializers each occupy one position. Expansion precedes ordinary operand evaluation, including refusal and snapshot handling.
 
 In a logical procedure, `a, b := p(x)?` binds both results in the
 current lexical scope. In `a, b := u16(x), u32(y)`, the expressions
@@ -588,7 +592,7 @@ A storage place exposes its element count as `.len`. Growable buffers and sparse
 
 `pack(tree, ..)` and `unpack(tree, ..)` use the record's field names as the local places in declaration order. Explicit operands before and after the range supply their corresponding places. When unpacking a local record or an open record from a direct import, a fresh destination acquires its field’s type. A provider can export an alias of an open record declared earlier in that provider. An existing destination retains its place, including a declared borrow origin.
 
-A record or variant constructor expression uses the same field order. With `Sample(17, .., 2)`, the explicit operands supply the first and last fields. The compiler looks up each intervening field by name in the current scope. Write a scalar literal after the dots, as in `Sample(17, ..0, 2)`, to supply that literal to each intervening field. A constructor takes at most one range. The expanded operands keep their ordinary types, evaluation order and copy requirements. Write `move` explicitly for a field that transfers ownership. A literal range cannot repeat a call or other computation.
+A record or variant constructor expression uses the same field order. With `Sample(17, .., 2)`, the explicit operands supply the first and last fields. The compiler looks up each intervening field by name in the current scope. In `Sample(17, ..row, 2)`, those field names come from the receiving `Sample` and their values come from `row`. Write a scalar literal after the dots, as in `Sample(17, ..0, 2)`, to supply that literal to each intervening field. A constructor takes at most one range. The expanded operands keep their ordinary types, evaluation order and copy requirements. Write `move` explicitly for a field that transfers ownership. A literal range cannot repeat a call or other computation.
 
 With a known destination type, `..0` can also initialize the whole
 place. For example, `let rows:array<Sample,4> = ..0` has the same
@@ -1274,7 +1278,7 @@ prefix = { prefix-op }, postfix ;
 prefix-op = "!" | "-" | "await" | "move" | "edit" | "&" ;
 postfix = primary, { "(", [ call-arguments ], ")" | ".", IDENT | "[", expression, "]" | "?" } ;
 call-arguments = call-argument, { ",", call-argument } ;
-call-argument = [ IDENT, ":" ], expression | ".." (* logical calls only *) ;
+call-argument = [ IDENT, ":" ], expression | argument-range (* logical calls only *) ;
 atom = INT | FLOAT | "true" | "false" | "spawn", IDENT, block | match-value ;
 primary = atom | STRING | path | "if", expression, "then", expression, "else", expression
         | "(", [ expression-list ], ")" | "[", [ expression-list ], "]" ;
@@ -1344,7 +1348,8 @@ frame-index-store = ( CORE-NAME | family-name ), ".", ( CORE-NAME | family-name 
                     "[", logical-value, "]", [ "?" ], "=", logical-value ;
 (* A name declared in a place procedure, such as view, can appear at any
    depth of its expressions. Resolution checks the name in its scope. *)
-frame-assignment = frame-index-store | frame-place, { ",", frame-place }, "=", logical-values ;
+frame-assignment = frame-index-store | frame-place, "=", logical-values
+                 | frame-place, ",", frame-place, { ",", frame-place }, "=", logical-results ;
 (* A space-delimited call starts with a named operation. Its operands
    begin with a symbol, literal or forwarded range. Their parts are adjacent. *)
 logical-operation = ( CORE-NAME | family-name ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
@@ -1352,14 +1357,18 @@ logical-operand = ( CORE-NAME | family-name | relative-code | INT | FLOAT | BYTE
 logical-update = frame-place, numeric-op, "=", logical-value ;
 frame-place = ( CORE-NAME | family-name ), { ".", CORE-NAME | "[", ( ".." | logical-value, [ ",", logical-value ] ), "]" } ;
 logical-values = logical-value, { ",", logical-value } ;
+logical-result = logical-value | "..", field-literal ;
+logical-results = logical-result, { ",", logical-result } ;
 logical-membership-set = code-set | BYTE-STRING | "[", [ code-number, { ",", code-number } ], "]" ;
 logical-value = frame-prefix, { binary-op, frame-prefix | "in", ( logical-membership-set | logical-bound, "..", logical-bound ) } ;
 logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
 frame-prefix = { prefix-op }, frame-primary,
                { [ frame-type-arguments ], "(", [ frame-value-arguments ], ")" | ".", CORE-NAME | "[", ( ".." | logical-value, [ ",", logical-value ] ), "]" | "?" } ;
 frame-value-arguments = frame-value-argument, { ",", frame-value-argument } ;
-frame-value-argument = [ CORE-NAME, ":" ], logical-value | "..", [ field-literal ]
+(* Named operands immediately follow a range in declaration order. *)
+frame-value-argument = [ CORE-NAME, ":" ], logical-value | argument-range
                      | ( "edit" | "move" ), frame-place, { frame-place } ;
+argument-range = "..", [ field-literal | place-path ] ;
 field-literal = [ "-" ], ( INT | FLOAT ) | "true" | "false" ;
 frame-primary = family-name | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
               | "(", [ logical-values ], ")" | "[", [ logical-values ], "]" ;
@@ -1375,15 +1384,16 @@ logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
                  | "..", "body" (* once inside a statement fragment *)
                  | fragment-call
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
-                 | frame-assignment, [ "or", "return", [ logical-values ] ]
+                 | frame-assignment, [ "or", "return", [ logical-results ] ]
                  | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value
-                 | CORE-NAME, { ",", CORE-NAME }, ":=", logical-values
+                 | CORE-NAME, ":=", logical-values
+                 | CORE-NAME, ",", CORE-NAME, { ",", CORE-NAME }, ":=", logical-results
                  | logical-places | logical-update
                  | ( logical-operation, frame-arguments | call-policy, logical-operation, policy-arguments ), [ frame-successors | "either" | "or", "retry" ]
                  | "guard", logical-values, [ frame-successors ]
-                 | "if", logical-condition, ( ( "return" | "fail" ), [ logical-values ] | "break" | "continue" | "goto", CORE-NAME )
-                 | "return", [ logical-values ] | "fail", [ logical-values ]
-                 | "on", "fail", ( "return", [ logical-values ] | "goto", CORE-NAME | frame-word, frame-arguments, [ "either" ] )
+                 | "if", logical-condition, ( ( "return" | "fail" ), [ logical-results ] | "break" | "continue" | "goto", CORE-NAME )
+                 | "return", [ logical-results ] | "fail", [ logical-results ]
+                 | "on", "fail", ( "return", [ logical-results ] | "goto", CORE-NAME | frame-word, frame-arguments, [ "either" ] )
                  | logical-cleanup
                  | static-bytes
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
@@ -1408,7 +1418,7 @@ logical-case-bindings = CORE-NAME, "(", [ CORE-NAME, { ",", CORE-NAME }
 logical-label = code-number | CORE-NAME ;
 place-bindings = "(", CORE-NAME, { ",", CORE-NAME }, ")" ;
 logical-arm = ( CORE-NAME, place-bindings | logical-label, { "|", logical-label } | BYTE-STRING, { "|", BYTE-STRING } | "_" ), "=>",
-              ( logical-line | logical-value, ",", logical-values, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
+              ( logical-line | logical-results, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-local = "let", frame-local-place, { ",", frame-local-place }, ";" ;
 frame-local-place = CORE-NAME, [ "?" ], [ ":", frame-word ], [ "=", logical-value ] ;
 frame-conditional = "if", logical-condition, frame-block, [ "else", ( frame-block | frame-conditional ) ] ;
@@ -1488,7 +1498,7 @@ lexical-function = lexical-head, frame-block, ";" ;
 lexical-head = "let", CORE-NAME, [ ":", place-type ], "=", [ "move" ], "fn", [ logical-signature ] ;
 logical-statement = logical-cleanup, ";" | static-bytes, ";" | "with", "ambient", frame-block
                   | "match", logical-value, "{", place-arm, { place-arm }, "}" | lexical-function | parallel-call, [ frame-successors | "either" ], ";"
-                  | ( "return" | "fail" ), [ logical-values ], ";"
+                  | ( "return" | "fail" ), [ logical-results ], ";"
                   | ( "break" | "continue" ), ";"
                   | "on", "fail", ( frame-block | frame-statement )
                   | logical-places, ";" | logical-opening, frame-block

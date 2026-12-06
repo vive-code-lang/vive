@@ -183,7 +183,9 @@ def term (e : Expr) : Term :=
       {v with window? := input.window?, sequence? := some (sequencePlace arg input.coordinates),
               coordinate? := input.coordinates[0]?.map Input.wordInput}
     else unary e t input
-  | .binary t lhs rhs => binary e t (term lhs) (term rhs)
+  | .binary t lhs rhs =>
+    if t.text == ":" then {term rhs with term := e}
+    else binary e t (term lhs) (term rhs)
   | .call t args => invokeTerm e t (args.map term).toList
   | _ => scalar e fun _ => throw s!"unsupported value at line {e.site.line}"
 termination_by sizeOf e

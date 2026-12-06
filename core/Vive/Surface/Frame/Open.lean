@@ -42,7 +42,7 @@ private def openFields (site : Token) (root : String) (p : Pattern) (consume : B
     let t := if p.tag.isSome then shapes.caseType ty false fieldTy else fieldTy
     let n ← match binding with
       | some label => do
-        let dst ← resolve label.text
+        let some dst ← visiblePlace? label.text | declare label t
         if (← get).types.contains dst then pure dst else declare label t
       | none => freshSlot t
     parts := parts.push n

@@ -15,6 +15,7 @@ private def pattern (labels : Option (List String)) (fields : List String) : Cor
 
 private def binding (slot? : Option String) (ty : String) : Read String := do
   let some key := slot? | temporary ty
+  unless (← get).hasPlace key do return ← introduce key ty
   let slot ← name key
   if (← get).types.contains slot then return slot
   introduce key ty

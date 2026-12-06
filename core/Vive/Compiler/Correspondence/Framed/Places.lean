@@ -55,8 +55,29 @@ private theorem direct (site : Surface.Token) (h : Explicit spelling args) :
     forwardPlaces site args fields spelling s = .ok args s := by
   have split := span h (rest := []) trivial
   simp only [List.append_nil, bne] at split
-  simp only [forwardPlaces, expandRange, split]
+  simp only [forwardPlaces, expandRange, expandRangeM, split]
   rfl
+
+/-- A range delegates only the omitted positions to the operand reader.
+    Success retains the explicit ends in order and the reader's final state. -/
+theorem expandRangeM_iff (site : Surface.Token) (args : List α) (fields : List β)
+    (test : α → Bool) (middle : α → List β → Compile (List α))
+    (found : args.span (!test ·) = (before, mark :: after)) :
+    expandRangeM site args fields test middle s = .ok actual t ↔
+      after.any test = false ∧ before.length + after.length ≤ fields.length ∧
+      ∃ items, middle mark ((fields.drop before.length).take
+        (fields.length - before.length - after.length)) s = .ok items t ∧ actual = before ++ items ++ after := by
+  simp only [expandRangeM,found,Nat.sub_sub]
+  split
+  · rename_i valid
+    simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at valid
+    simp only [valid.1,valid.2,true_and,pure_bind,bind,EStateM.bind,pure,EStateM.pure]
+    cases middle mark ((fields.drop before.length).take (fields.length - (before.length + after.length))) s <;>
+      simp [eq_comm,and_assoc,and_comm]
+  · rename_i bad
+    change (EStateM.Result.error _ _ = _) ↔ _
+    simp only [Bool.and_eq_true,Bool.not_eq_true',decide_eq_true_eq] at bad
+    simp only [←and_assoc,bad,false_and,reduceCtorEq]
 
 /-- The gap supplies operands for exactly the omitted fields. The same
     rule covers matching names, call modes and repeated constructor literals. -/
@@ -67,17 +88,10 @@ theorem expandRange_iff (site : Surface.Token) (args : List α) (fields : List �
       after.any test = false ∧ before.length + after.length ≤ fields.length ∧
       actual = before ++ ((fields.drop before.length).take
         (fields.length - before.length - after.length)).map (operand mark) ++ after ∧ t = s := by
-  simp [expandRange, found, bind, EStateM.bind, pure, EStateM.pure, Nat.sub_sub]
-  split
-  · rename_i ok
-    simp only [EStateM.bind, EStateM.pure, EStateM.Result.ok.injEq]
-    exact ⟨fun h => ⟨ok.1, ok.2, h.1.symm, h.2.symm⟩, fun h => ⟨h.2.2.1.symm, h.2.2.2.symm⟩⟩
-  · change (EStateM.Result.error _ _ = _) ↔ _
-    rename_i bad
-    simp_all
-    intro plain size
-    have := bad plain
-    omega
+  unfold expandRange
+  rw [expandRangeM_iff site args fields test _ found]
+  simp only [pure,EStateM.pure,EStateM.Result.ok.injEq,and_assoc,exists_eq_left']
+  simp only [eq_comm,and_comm]
 
 private theorem ranged (site : Surface.Token) (h : Explicit spelling before) (marker : spelling mark = "..") :
     forwardPlaces site (before ++ mark :: after) fields spelling s = .ok actual t ↔
@@ -152,5 +166,12 @@ theorem forwarded_at (ran : forwardPlaces site (before ++ mark :: after) fields 
   · rw [List.getElem?_append_right (by omega)]
     congr 1
     omega
+
+/-- Select the formal slice by the forwarding relation. Operand expressions
+    and target symbols are kept distinct during lexical lookup. -/
+def forwarded (xs fields : List α) (spelling : α → String) : Core.Result (List α) := do
+  let (actual, _) ← Surface.Pass.finish (Surface.Frame.forwardPlaces default xs fields spelling)
+    {cursor := {path := "", tokens := #[]}, signature := default, file := none}
+  return actual
 
 end Vive.Compiler.Correspondence.Framed

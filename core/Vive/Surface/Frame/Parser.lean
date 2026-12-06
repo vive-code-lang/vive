@@ -273,6 +273,8 @@ def nameLocal (name : Token) (n : String) (localOnly := true) : Compile Unit := 
   if (← get).scope.contains name.text then problem name s!"duplicate local '{name.text}'"
   modify fun s => {s with
     newlyDeclared := if localOnly then n :: s.newlyDeclared else s.newlyDeclared
+    -- An implicit destination need not occur among the reserved source tokens.
+    reserved := s.reserved.insert name.text
     bindings := s.bindings.insert name.text n
     scope := s.scope.insert name.text
     cursor := {s.cursor with placeNames := s.cursor.placeNames.insert name.text, fieldNames := s.cursor.fieldNames.erase name.text}}
@@ -289,6 +291,7 @@ def declare (name : Token) (ty : String) (source : Option String := none) : Comp
 def State.bindField (s : State) (name root : String) (fields : List String) : State :=
   let fixed := "#" ++ root
   {s with
+    reserved := s.reserved.insert name
     bindings := (s.bindings.insert fixed root).insert name (".".intercalate (root :: fields))
     cursor := {s.cursor with
       placeNames := s.cursor.placeNames.insert name

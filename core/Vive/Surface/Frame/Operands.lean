@@ -88,6 +88,39 @@ partial_fixpoint
 
 def parseArguments := parseOperands id (parseWord [",",")"])
 
+/-- Bare and projected ranges select places. A literal supplies a
+    value at each position, preserving the typed zero initializer. -/
+inductive OperandRange where
+  | scope | fields (source : Expr) | fill (value : Expr)
+
+def operandRange? : Expr → Option OperandRange
+  | .name t => if t.text == ".." then some .scope else none
+  | .field e t => if t.text == ".." then some (.fields e) else none
+  | e@(.unary t value) =>
+    if t.text == ".." then some (.fill (if value matches .literal _ 0 then e else value)) else none
+  | _ => none
+
+def namedArgument? : Expr → Option (Token × Expr)
+  | .binary colon (.name key) value => if colon.text == ":" then some (key, value) else none
+  | _ => none
+
+def rangeArgument (e : Expr) := (operandRange? e).isSome || (namedArgument? e).isSome
+
+def resultOperand : Parse Expr := do
+  if (← Surface.peek).text != ".." || (← Surface.peekAt 1).text == "0" then
+    return ← Surface.expression
+  let e ← Surface.Parser.argument true
+  unless operandRange? e matches some (.fill _) do
+    Surface.syntaxError (e.site.token "..") "expected a scalar literal after '..'"
+  return e
+
+/-- At the declared width, each typed zero already occupies one place. -/
+def resultFill? (es : List Expr) (width : Nat) : Option Expr :=
+  if es.length == width && es.all (fun e => !rangeArgument e || (e matches .unary _ (.literal _ 0))) then none
+  else es.findSome? fun e => match operandRange? e with
+    | some (.fill value) => some value
+    | _ => none
+
 inductive CallOperand where
   | place (name : String)
   | window (root : String) (offset count : Expr)

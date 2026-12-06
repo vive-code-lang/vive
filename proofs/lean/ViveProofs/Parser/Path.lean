@@ -71,30 +71,30 @@ theorem Path.span (h : Path s n t) : Span s t ∧ s.pos < t.pos := by
   rw [fields.endCursor]
   exact ⟨⟨rfl, by dsimp [advance]; omega⟩, by dsimp [advance]; omega⟩
 
-private def step (name : String) : Parse (ForInStep String) := do
-  if ← accept "." then return .yield (name ++ "." ++ (← identifier).text)
+def fieldStep (add : α → Token → α) (name : α) : Parse (ForInStep α) := do
+  if ← accept "." then return .yield (add name (← identifier))
   return .done name
 
-private theorem step_eq (name : String) : Reads (step name) s result t ↔
+private theorem step_eq (add : α → Token → α) (name : α) : Reads (fieldStep add name) s result t ↔
     if (token s).text = "." then Named (advance s) (token (advance s)).text ∧
-      result = .yield (name ++ "." ++ (token (advance s)).text) ∧ t = advance (advance s)
+      result = .yield (add name (token (advance s))) ∧ t = advance (advance s)
     else result = .done name ∧ t = s := by
-  simp only [step, reads_bind]
+  simp only [fieldStep, reads_bind]
   by_cases dot : (token s).text = "." <;>
     simp [dot, and_assoc, exists_and_left] <;> simp [eq_comm, and_left_comm, and_comm, and_assoc]
 
-private theorem steps_fields (h : Steps (fun name => Reads (step name)) name s value t) :
-    ∃ xs, Fields s xs t ∧ spelling name xs = value := by
+private theorem steps_fields (add : α → Token → α) (h : Steps (fun name => Reads (fieldStep add name)) name s value t) :
+    ∃ xs, Fields s xs t ∧ xs.foldl add name = value := by
   induction h with
   | done last =>
-    have end_ := (step_eq _).mp last
+    have end_ := (step_eq add _).mp last
     split at end_
     · simp at end_
     · rename_i stop
       obtain ⟨same, rfl⟩ := end_
       exact ⟨[], .stop stop, (ForInStep.done.inj same).symm⟩
   | more first tail ih =>
-    have begin := (step_eq _).mp first
+    have begin := (step_eq add _).mp first
     split at begin
     · rename_i dot
       obtain ⟨field, same, rfl⟩ := begin
@@ -103,21 +103,26 @@ private theorem steps_fields (h : Steps (fun name => Reads (step name)) name s v
       exact ⟨_, .cons dot field rest, result⟩
     · simp at begin
 
-private theorem Fields.steps (h : Fields s xs t) (name : String) :
-    Steps (fun first => Reads (step first)) name s (spelling name xs) t := by
+private theorem Fields.steps (h : Fields s xs t) (add : α → Token → α) (name : α) :
+    Steps (fun first => Reads (fieldStep add first)) name s (xs.foldl add name) t := by
   induction h generalizing name with
-  | stop end_ => exact .done ((step_eq _).mpr (by simp [end_, spelling]))
+  | stop end_ => exact .done ((step_eq add _).mpr (by simp [end_]))
   | cons dot field _ ih =>
-    exact .more ((step_eq _).mpr (by simp [dot, field])) (ih _)
+    exact .more ((step_eq add _).mpr (by simp [dot, field])) (ih _)
 
-private theorem suffix_eq (name : String) : referenceFields name = loop step name := by
-  unfold referenceFields step
-  simp only [pure_bind,bind_pure]
-  rfl
+theorem fieldLoop_iff (add : α → Token → α) : Reads (loop (fieldStep add) root) s value t ↔
+    ∃ xs, Fields s xs t ∧ xs.foldl add root = value := by
+  rw [loop_iff]
+  exact ⟨steps_fields add,fun ⟨_,h,eq⟩ => eq ▸ h.steps add root⟩
 
 theorem referenceFields_iff : Reads (referenceFields name) s value t ↔ ∃ xs, Fields s xs t ∧ spelling name xs = value := by
-  rw [suffix_eq,loop_iff]
-  exact ⟨steps_fields,fun ⟨_,h,eq⟩ => eq ▸ h.steps name⟩
+  let add := fun (s : String) (t : Token) => s ++ "." ++ t.text
+  have eq : referenceFields name = loop (fieldStep add) name := by
+    unfold referenceFields fieldStep
+    simp only [pure_bind,bind_pure]
+    rfl
+  rw [eq,fieldLoop_iff]
+  rfl
 
 theorem reference_iff : Reads reference s n t ↔ Path s n t := by
   simp only [reference,reads_bind,reads_identifier,referenceFields_iff,reads_pure]

@@ -172,6 +172,7 @@ private def independentScalars (destinations : List String) (es : List Expr) :
     | .literal t n =>
       if n > wordMax then problem (t.token "") "integer does not fit in a word"
       value := toString n
+    | .unary { text := "..", .. } (.literal _ 0) => value := "0"
     | .boolean _ v => value := if v then "1" else "0"
     | _ => return none
     args := args.push value
@@ -204,19 +205,24 @@ private def stageReturn (destinations : List String) (values : List Expr) :
       staged := staged.push (n,tmp)
   return staged
 
+private def resultOperands (site : Token) (first : Expr) (width : Nat) : Compile (Array Expr) := do
+  let mut es := #[first]
+  while ← accept "," do es := es.push (← syntaxP resultOperand)
+  expect ";"
+  let some fill := resultFill? es.toList width | return es
+  return (← expandRange site es.toList (List.range width) rangeArgument fun _ _ => fill).toArray
+
 private def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
   let failing := t.text == "fail"
   let destinations := if failing then exits.failure else exits.success
   if !(← accept ";") then
-    let first ← syntaxP Surface.expression
+    let first ← syntaxP resultOperand
     let forwarded ← if (← peek).text == ";" && destinations.length != 1 then
       returnCall? destinations first else pure false
     if forwarded then
       expect ";"
     else
-      let mut values := #[first]
-      while ← accept "," do values := values.push (← syntaxP Surface.expression)
-      expect ";"
+      let values ← resultOperands t first destinations.length
       unless destinations.length == values.size do problem t s!"expected {destinations.length} return values"
       for (dst,src) in ← stageReturn destinations values.toList do
         if dst != src then
@@ -247,14 +253,12 @@ private def tupleAssign : Compile Unit := do
   while ← accept "," do names := names.push (← name)
   let declaration ← accept ":="
   unless declaration do expect "="
-  let first ← syntaxP Surface.expression
+  let first ← syntaxP resultOperand
   if (← peek).text == ";" then
     if ← bindCall? names first declaration then
       expect ";"
       return
-  let mut exprs := #[first]
-  while ← accept "," do exprs := exprs.push (← syntaxP Surface.expression)
-  expect ";"
+  let exprs ← resultOperands names[0]! first names.size
   unless exprs.size == names.size do problem names[0]! "tuple assignment arity mismatch"
   if declaration then return ← declareTuple names exprs
   let destinations ← names.mapM fun n => writablePlace n

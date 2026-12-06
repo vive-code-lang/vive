@@ -49,6 +49,8 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
     outer := outer.insert n
     names := names.insert actual n
     captures := captures.push ⟨n,actual,ty,.read⟩
+  -- Hidden inputs are still captured but cannot satisfy an unwritten argument.
+  let lexical := scope.union outer
   let paths := (s.cursor.fieldNames.toList.filter (!scope.contains ·.1)).map fun (n,_) =>
     (n,(s.path n).splitOn ".")
   let hidden := s.localCalls.toList.flatMap (fun (_,call) => call.actuals.map Prod.fst)
@@ -70,7 +72,7 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
     signature := sig, file := s.file, scope, types, outer, localCalls
     reserved := s.reserved.union outer, logical := some logical, calls := s.calls
     tables := s.tables, codes := s.codes, shapes := s.shapes, placeTypes := s.placeTypes
-    cursor := {path := s.cursor.path,tokens,placeNames := scope.union outer,logicalFrame := true}
+    cursor := {path := s.cursor.path,tokens,placeNames := lexical,logicalFrame := true}
   }
   let child := paths.foldl (fun st (alias,path) =>
     st.bindField alias (names.get! path.head!) path.tail!) child

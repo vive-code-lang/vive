@@ -145,11 +145,12 @@ theorem Lifts.callActual {child other : ExprRule} (f : Lifts (child 1) (other 1)
     Lifts (CallActual mode child 1) (CallActual mode other 1) lo hi := by
   intro s x t h
   unfold CallActual at h ⊢
-  by_cases dots : (mode && (token s).text == "..") = true
-  · simp only [dots, ↓reduceIte] at h ⊢
-    exact .known h.span h
-  · simp only [dots, ↓reduceIte] at h ⊢
-    exact f h
+  split <;> rename_i selected <;> simp only [selected,Bool.false_eq_true,↓reduceIte] at h
+  · obtain ⟨key,_,value,rfl⟩ := h
+    exact ((f value).before (Span.advance.trans .advance)).map fun arg => ⟨key,_,arg,rfl⟩
+  split <;> rename_i selected <;> simp only [selected,Bool.false_eq_true,↓reduceIte] at h
+  · exact .known h.span h
+  · exact f h
 
 private def arg (logical : Bool) (xs : Array Expr) : Parse (ForInStep (Array Expr)) := do
   let e ← Parser.argument logical

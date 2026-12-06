@@ -6,18 +6,73 @@ namespace Vive.Surface.Frame
 
 /-- Align the explicit prefix and suffix with the declaration. Only the
     fields between them need a synthesized operand. -/
-def expandRange (site : Token) (args : List α) (fields : List β)
-    (isRange : α → Bool) (operand : α → β → α) : Compile (List α) := do
+def expandRangeM (site : Token) (args : List α) (fields : List β)
+    (isRange : α → Bool) (middle : α → List β → Compile (List α)) : Compile (List α) := do
   let (before,rest) := args.span (!isRange ·)
   let gap :: after := rest | return args
   let given := before.length + after.length
   unless !after.any isRange && given ≤ fields.length do
     problem site "expected one forwarded argument range within the declared places"
   let omitted := (fields.drop before.length).take (fields.length - given)
-  return before ++ omitted.map (operand gap) ++ after
+  return before ++ (← middle gap omitted) ++ after
+
+def expandRange (site : Token) (args : List α) (fields : List β)
+    (isRange : α → Bool) (operand : α → β → α) : Compile (List α) :=
+  expandRangeM site args fields isRange fun gap omitted => pure (omitted.map (operand gap))
 
 def forwardPlaces (site : Token) (args fields : List α) (spelling : α → String) :=
   expandRange site args fields (fun arg => spelling arg == "..") (fun _ field => field)
+
+private def requireVisible (site : Token) (key : String) : Compile Unit := do
+  unless (← get).cursor.hasPlace key do problem site s!"no visible place '{key}' to forward"
+
+/-- Physical forwarding can introduce vacant destinations in a logical fn.
+    A live input must be visible even when an internal slot has its name. -/
+def forwardActuals (site : Token) (args : List α) (fields : List (String × Bool))
+    (spelling : α → String) (supply : String → α) : Compile (List α) :=
+  expandRangeM site args fields (fun arg => spelling arg == "..") fun _ omitted =>
+    omitted.mapM fun (key,live) => do
+      if live || (← get).logical.isNone then requireVisible site key
+      return supply key
+
+/-- Labels must follow the marker and select omitted positions in order.
+    Expression evaluation begins only after the actual list is complete. -/
+def expandArguments (site : Token) (args : List Expr) (fields : List β)
+    (key : β → String) (mode : β → String := fun _ => "") : Compile (List Expr) := do
+  let mut positional := #[]
+  let mut labels := #[]
+  let mut afterRange := false
+  for arg in args do
+    if let some pair := namedArgument? arg then
+      unless afterRange do problem pair.1 "a named operand must immediately follow an argument range"
+      labels := labels.push pair
+    else
+      afterRange := (operandRange? arg).isSome
+      positional := positional.push arg
+  let overrides := labels.toList
+  expandRangeM site positional.toList fields rangeArgument fun gap omitted => do
+    let mut pending := overrides
+    let mut middle := #[]
+    for field in omitted do
+      let label := gap.site.token (key field)
+      if let (k,value) :: later := pending then
+        if k.text == label.text then
+          pending := later
+          middle := middle.push value
+          continue
+      let value ← match operandRange? gap with
+        | some (.fill e) => pure e
+        | some (.fields source) => pure (.field source label)
+        | _ => do
+          requireVisible label label.text
+          pure ((← get).cursor.placeExpr label)
+      let marker := mode field
+      middle := middle.push (if marker.isEmpty then value else .unary (gap.site.token marker) value)
+    if let (label,_) :: _ := pending then
+      if omitted.any (fun field => key field == label.text) then
+        problem label s!"'{label.text}': supply unique names in declaration order"
+      problem label s!"'{label.text}' is outside the forwarded range"
+    return middle.toList
 
 /-- Places and literals can participate in full-frame forwarding. Modes
     and computations instead forward the logical inputs of the call. -/
@@ -137,9 +192,20 @@ private def bindOutput (name : Token) (ty : String) : Compile String := do
       pure names
   if targets.contains name.text then bindLocal name ty else declare name ty
 
+/-- Implicit destinations can reuse lexical places, but never a temporary
+    whose physical name happens to match a formal or a field. -/
+def visiblePlace? (key : String) : Compile (Option String) := do
+  unless (← get).cursor.hasPlace key do return none
+  return some (← resolve key)
+
+private def needsPlace (key : String) : Compile Bool := do
+  unless Identifier.valid key do return false
+  let some dst ← visiblePlace? key | return true
+  return (← placeType dst).isNone
+
 private def needsDeclaration (f : Source.Formal) (n : String) : Compile Bool := do
-  if f.live || n == "_" || !Identifier.valid n then return false
-  return (← nameType n).isNone
+  if f.live || n == "_" then return false
+  needsPlace n
 
 /-- A fresh destination receives the shape selected by the operation.
     The checked operation still establishes permission and loan origin. -/
@@ -263,7 +329,7 @@ private def callPlaces (start : Token) (target : String) (args : List String)
   let expanded := c.frame.entry.length == c.frame.formals.length
   let formals := c.frame.formals.drop skip
   if named && !expanded then problem start "forward named places from an expanded frame"
-  let actuals ← forwardPlaces start args (formals.map (·.name)) id
+  let actuals ← if named then forwardActuals start args (formals.map fun f => (f.name,f.live)) id id else pure args
   if expanded && logical then
     let c ← inferOutputStorage c formals actuals store
     declareCallOutputs start c (c.frame.formals.drop skip) actuals
@@ -306,11 +372,10 @@ private def singleOperation (callArgs : Token → Compile CallArguments) (worker
   let args ← arguments
   if (← get).logical.isSome then
     if let some (shape,dsts,src) := ResultShape.operands? op args then
-      let fresh := fun dst => do return Identifier.valid dst && (← nameType dst).isNone
-      if ← dsts.anyM fresh then
+      if ← dsts.anyM needsPlace then
         if let some types := shape.types? (← get).calls (← get).shapes (← nameType src) then
           for (dst,ty) in dsts.zip types do
-            if ← fresh dst then discard <| bindOutput (start.toSite.token dst) ((← get).placeTypes.named.getD dst ty)
+            if ← needsPlace dst then discard <| bindOutput (start.toSite.token dst) ((← get).placeTypes.named.getD dst ty)
     for dst in args.take (wordResults op) do
       if Identifier.valid dst && !(← get).cursor.hasPlace dst then
         discard <| bindLocal (start.toSite.token dst) "word"
@@ -331,10 +396,10 @@ private def singleOperation (callArgs : Token → Compile CallArguments) (worker
         some <$> liftM (shapes.fields ty)
         else pure (ty.bind fun t => (shapes.fields t).toOption)
       if let some fields := fields then
-        let names ← forwardPlaces start parts (fields.map (·.1)) id
+        let names ← forwardActuals start parts (fields.map fun f => (f.1,op == "pack")) id id
         if op == "unpack" && (← get).logical.isSome then
           for (n,(_,ty)) in names.zip fields do
-            if Identifier.valid n && (← nameType n).isNone then discard <| bindOutput (start.toSite.token n) ty
+            if ← needsPlace n then discard <| bindOutput (start.toSite.token n) ty
         pure (record :: names)
       else pure args
     else pure args

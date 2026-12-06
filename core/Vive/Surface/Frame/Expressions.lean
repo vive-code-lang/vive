@@ -874,10 +874,6 @@ private def inferResultStorage (residents : Array Resident) (t : Token) (c : Cal
   | .ok resolved => pure resolved
   | .error why => problem t s!"{t.text}: {why}"
 
-private def argumentRange : Expr → Bool
-  | .name t | .unary t _ => t.text == ".."
-  | _ => false
-
 private partial def zeroField (s : Site) (layout : ZeroShape) (dest : Option String := none) : Compile String := do
   let out ← if let some dst := dest then pure dst else freshSlot layout.ty
   match layout with
@@ -901,12 +897,7 @@ private def construct? (evalField : Expr → Option String → Compile String)
   let shapes := (← get).shapes
   let some (ty,tag) := constructorType? shapes (← get).calls.nominals t.text expected | return none
   let fields ← liftM <| shapes.fields ty tag
-  let args ← if args.any argumentRange then do
-      let c := (← get).cursor
-      expandRange t args.toList fields argumentRange fun gap field => match gap with
-        | .unary _ (.literal _ 0) => gap
-        | .unary _ literal => literal
-        | _ => c.placeExpr (gap.site.token field.1)
+  let args ← if args.any rangeArgument then expandArguments t args.toList fields (·.1)
     else pure args.toList
   unless args.length == fields.length do problem t "wrong number of record fields"
   let enclosing := (← get).closing
@@ -1442,14 +1433,10 @@ mutual
       (expected : Option String := none) : Compile (Array String) := do
     let ⟨t,args,callee⟩ := call
     let inputs := callee.inputs
-    let args ← if let some gap := args.find? argumentRange then do
-      if gap matches .unary .. then problem t "a literal range requires a constructor"
+    let args ← if let some gap := args.find? rangeArgument then do
+      if operandRange? gap matches some (.fill _) then problem t "a literal range requires a constructor"
       unless callee.logical do problem t "forwarded expression inputs require a logical signature"
-      let c := (← get).cursor
-      let expanded ← expandRange t args.toList inputs argumentRange fun atGap f =>
-        let n := c.placeExpr (atGap.site.token f.name)
-        let marker := (callee.mode f).argument
-        if marker.isEmpty then n else Expr.unary (atGap.site.token marker) n
+      let expanded ← expandArguments t args.toList inputs (·.name) (fun f => (callee.mode f).argument)
       pure expanded.toArray
     else pure args
     unless inputs.length == args.size do problem t s!"{t.text} expects {inputs.length} inputs"
@@ -1691,8 +1678,9 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
   if args.any (fun (mode,arg) => mode.isSome || (arg matches .resident ..)) then
     let some c ← lookupCall target | problem target "call modes and indexed edits require a visible signature"
     formals := c.frame.formals.toArray
-    let names := c.frame.formals.map fun f => (none, CallOperand.place f.name)
-    args ← forwardPlaces target args names fun (_,a) => match a with | .place n => n | _ => ""
+    let names := c.frame.formals.map fun f => (f.name,f.live)
+    args ← forwardActuals target args names (fun (_,a) => match a with | .place n => n | _ => "")
+      (fun name => (none, CallOperand.place name))
     unless args.length == formals.size do problem target "supply every frame position for this call"
     callee? := some c
   let mut edits := args.foldl (fun n (_,arg) => n + arg.edits) 0

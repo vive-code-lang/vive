@@ -58,6 +58,7 @@ theorem direct_eq_staged (s : Store α) (safe : independent [] copies = true) :
 
 def simple : Surface.Expr → Read (Option String)
   | .literal _ n => pure (some (toString n))
+  | .unary { text := "..", .. } (.literal _ 0) => pure (some "0")
   | .boolean _ b => pure (some (if b then "1" else "0"))
   | .name t => do
     let src ← name t.text

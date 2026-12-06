@@ -21,9 +21,8 @@ theorem Forward.map (h : Forward (spelling ∘ f) xs fs args) :
     simp only [List.map_cons,List.map_append]
     exact .range marker lhs.map rhs.map (by simpa using left) (by simpa using right)
 
-def argumentName : Expr → String
-  | .name n => n.text
-  | _ => ""
+def argumentName (e : Expr) : String :=
+  if (Surface.Frame.operandRange? e).isSome then ".." else ""
 
 abbrev InputAccess := Option (Frame.Lifetime.Access × List String)
 

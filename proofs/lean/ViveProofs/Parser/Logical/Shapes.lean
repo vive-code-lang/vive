@@ -42,7 +42,9 @@ def zero := literal ".." ⋅ literal "0"
 def group := literal "(" ⋅ ref "logical-values" ⋅ literal ")"
 def magnitude := alt (Rule.token "INT") (Rule.token "FLOAT")
 def signedLiteral := optional (literal "-") ⋅ magnitude
-def remaining := literal ".." ⋅ optional (ref "field-literal")
+def labeled := optional (core ⋅ literal ":") ⋅ value
+def placePath := core ⋅ many field
+def remaining := literal ".." ⋅ optional (alt (ref "field-literal") (ref "place-path"))
 def nextArg := literal "," ⋅ arg
 def arguments := arg ⋅ many nextArg
 def nextInt := literal "," ⋅ int
@@ -57,7 +59,8 @@ def shapes : Rules := expressionShapes ++ [
   ("frame-primary",core), ("frame-primary",bytes), ("frame-primary",choose), ("frame-primary",group), ("frame-primary",zero),
   ("logical-values",value), ("code-number",Rule.token "INT"), ("logical-membership-set",bytes), ("logical-membership-set",set),
   ("field-literal",signedLiteral), ("field-literal",literal "true"), ("field-literal",literal "false"),
-  ("frame-value-argument",value), ("frame-value-argument",remaining), ("frame-value-arguments",arguments)]
+  ("place-path",placePath), ("argument-range",remaining), ("frame-value-argument",ref "argument-range"),
+  ("frame-value-argument",labeled), ("frame-value-arguments",arguments)]
 
 namespace Shapes
 theorem common (forms : Supplies g shapes) : Supplies g expressionShapes :=

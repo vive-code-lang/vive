@@ -24,8 +24,12 @@ run_cmd
       throwError "accepted an incomplete staged call argument '{source}'"
 
   let schema ← IO.ofExcept (Parser.Logical.schema grammar)
-  for expr in ["first<word,word>(x,y)", "x in y +% 1 .. z", "first<word,ref<word>>(x,y)", "x < y >> (z)"] do
+  for expr in ["first<word,word>(x,y)", "x in y +% 1 .. z", "first<word,ref<word>>(x,y)", "x < y >> (z)",
+      "Row(1, ..recorded.header, offset: advance(edit state)?, 2)", "read(.., count: limit)?", "Row(..0, count: width)"] do
     discard <| IO.ofExcept (Parser.Logical.certify schema.down "expression" expr)
+
+  for source in ["a, b := ..7", "a, b, c = 1, ..-2", "return ..true, x", "if ok fail x, ..0"] do
+    discard <| IO.ofExcept (Grammar.recognize grammar "logical-line" "tuple" source .logical)
 
   unless decide (Parser.Layout.Emission.Update.Declared grammar) do
     throwError "the logical update shape and numeric operator table must match the parser"

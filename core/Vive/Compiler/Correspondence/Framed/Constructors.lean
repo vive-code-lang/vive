@@ -20,16 +20,6 @@ def zero (s : Site) (layout : Surface.Frame.ZeroShape) (dst : Option String := n
   return out
 termination_by sizeOf layout
 
-private def marker (arg : Input) : String :=
-  match arg.term with
-  | .name t | .unary t _ => t.text
-  | _ => ""
-
-private def implicitField (gap : Input) (key : String) : Input :=
-  if let .name t := gap.term then
-    {term := .name {t with text := key}, eval := fun out => do put t.toSite out (← name key)}
-  else gap
-
 private def payload (arg : Input) (ty : String) (later : Bool) : Read String := do
   if let .unary marker (.name src) := arg.term then
     if marker.text == "move" then return ← name src.text
@@ -45,9 +35,10 @@ def construct (site : Site) (key : String) (args : List Input)
   let expected := (← dst.mapM typeOf).join <|> expected
   let some (ty, tag) ← constructorType? key expected | throw s!"unknown value constructor '{key}'"
   let fields ← liftM ((← read).source.environment.shapes.fields ty tag)
-  let args ← match args.find? (fun x => marker x == "..") with
-    | none => pure args
-    | some gap => liftM <| forwarded args (fields.map fun f => implicitField gap f.1) marker
+  let args ← if let some gap := args.find? (fun x => x.spelling == "..") then do
+    let field := Input.inferred (← get).scope.fieldNames args gap.term.site
+    liftM (forwarded (Input.positional args) (fields.map fun f => field f.1 "") Input.spelling)
+    else pure args
   unless fields.length = args.length do throw "wrong number of constructor fields"
   let enclosing := (← get).scope
   let count := args.length

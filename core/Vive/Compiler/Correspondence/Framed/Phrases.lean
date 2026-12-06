@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Places
 import Vive.Compiler.Correspondence.Framed.Rows
 import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Frame.Operands
@@ -78,6 +79,7 @@ structure SyntaxContext where
   logical : Bool
   places : Std.HashSet String
   fieldNames : Std.HashMap String (String × List String) := {}
+  exits? : Option Frame.LogicalExits := none
 
 def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
   let tokens := words.tokens.toArray
@@ -237,9 +239,15 @@ private def parallelCall : Parse Statement := do
     else do pure (.group (← suffix))
   return .join left right edge
 
-private def values (ok : Bool) : Parse Statement := do
+private def results (width : Nat) : Parse (List Expr) := do
+  let es ← commaList Frame.resultOperand
+  let some fill := Frame.resultFill? es width | return es
+  liftM (forwarded es (List.replicate width fill) (fun x => if Frame.rangeArgument x then ".." else ""))
+
+private def values (ctx : SyntaxContext) (ok : Bool) : Parse Statement := do
   if (← peek).text == "<eof>" then return .returnValues ok []
-  return .returnValues ok (← commaList expression)
+  let width := ctx.exits?.elim 1 (fun e => (if ok then e.success else e.failure).length)
+  return .returnValues ok (← results width)
 
 private def sequence (reading : Bool) : Parse Statement := do
   discard take
@@ -257,7 +265,8 @@ private def sequence (reading : Bool) : Parse Statement := do
     if (← peek).text == "<eof>" then break
   return .fields base start fields.toList
 
-private def statement (logical : Bool) : Parse Statement := do
+private def statement (ctx : SyntaxContext) : Parse Statement := do
+  let logical := ctx.logical
   let first := (← peek).text
   let next := (← peekAt 1).text
   if logical && ["read", "write"].contains first && Identifier.valid next && (← peekAt 2).text == "[" then
@@ -266,7 +275,7 @@ private def statement (logical : Bool) : Parse Statement := do
     let keys ← commaList named
     let fresh ← accept ":="
     unless fresh do expect "="
-    return .tuple keys fresh (← commaList expression)
+    return .tuple keys fresh (← results keys.length)
   if logical && first == "place" && (next == ".." || Identifier.valid next) then
     discard take
     return .aliases (← commaList Frame.PlaceBinding.parse)
@@ -301,7 +310,7 @@ private def statement (logical : Bool) : Parse Statement := do
     return .usingPlace ⟨place,none,initial⟩
   if first == "let" && next != "(" then discard take; return ← locals logical
   if first == "goto" && next != "(" then discard take; return .goto (← named).text
-  if logical && ["return", "fail"].contains first then discard take; return ← values (first == "return")
+  if logical && ["return", "fail"].contains first then discard take; return ← values ctx (first == "return")
   if first == "return" && next != "(" then discard take; return ← exit
   if first == "guard" then
     discard take
@@ -310,12 +319,12 @@ private def statement (logical : Bool) : Parse Statement := do
     discard take
     return .cleanup first ((← commaList named).map Token.text)
   if first == "break" || first == "continue" then discard take; return .transfer (first == "break")
-  if logical && next == "<eof>" then return ← values true
+  if logical && next == "<eof>" then return ← values ctx true
   if first == "parallel" && next != "(" then return ← parallelCall
   return .operation (← operation) (← suffix)
 
 def Statement.parse (ctx : SyntaxContext) (words : Phrase) : Except String Statement := do
-  match words.read ctx (statement ctx.logical) with
+  match words.read ctx (statement ctx) with
   | .ok stmt => return stmt
   | .error reason =>
     -- A comparison within expression arguments has the same opening

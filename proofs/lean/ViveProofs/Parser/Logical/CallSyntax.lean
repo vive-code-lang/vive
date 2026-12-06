@@ -27,26 +27,50 @@ private theorem fieldLiteral (forms : Supplies g shapes) (scope : Scope g body s
     cases unsigned pos
     rcases word with h|h <;> exact (AngleSyntax.literal h).grant (forms.get _ _ (by simp [shapes]))
 
+private theorem links (scope : Scope g body s) (h : Fields s xs t) :
+    AngleSyntax g (many field) s t := by
+  induction h with
+  | stop => exact .none
+  | cons dot name _ ih =>
+    have key : AngleSyntax g core _ _ := .lexical (scope.names .advance name)
+    exact ((AngleSyntax.literal dot).seq key).more (ih scope.advance.advance)
+
 private theorem actual (read : Children g body child) (forms : Supplies g shapes) :
     Produces g body (CallActual true child 1) arg := by
   intro s x t scope h
   unfold CallActual at h
   simp only [Bool.true_and,beq_iff_eq] at h
+  have explicit := forms.get "frame-value-argument" labeled (by simp [shapes])
+  split at h
+  · rename_i colon
+    obtain ⟨key,_,value,_⟩ := h
+    obtain ⟨span,val⟩ := read.full forms scope.advance.advance value
+    have name : AngleSyntax g core s (advance s) :=
+      .lexical ((Grammar.Lexical.core_name_iff _).mpr (.inl
+        (Grammar.Lexer.name_hyphen ((Grammar.Lexical.name_iff _).mp key))))
+    have mark : (token (advance s)).text = ":" := by rw [token_advance]; exact colon
+    exact ⟨(Span.advance.trans .advance).trans span,((name.seq (.literal mark)).present.seq val).grant explicit⟩
   split at h
   · rename_i dots
     have start : AngleSyntax g (literal "..") s (advance s) := .literal dots
-    have form := forms.get "frame-value-argument" remaining (by simp [shapes])
     refine ⟨h.span,?_⟩
+    apply AngleSyntax.grant _ (forms.get "frame-value-argument" (ref "argument-range") (by simp [shapes]))
+    apply AngleSyntax.grant _ (forms.get "argument-range" remaining (by simp [shapes]))
     cases h with
-    | bare => exact (start.seq .absent).grant form
+    | bare => exact start.seq .absent
+    | source _ path =>
+      obtain ⟨root,_,fields,_⟩ := path
+      have key : AngleSyntax g core _ _ := .lexical (scope.names .advance root)
+      have item := (key.seq (links scope.advance.advance fields)).grant (forms.get "place-path" placePath (by simp [shapes]))
+      exact start.seq item.right.present
     | pos arg =>
       have item := fieldLiteral forms scope.advance arg .absent (fun _ => rfl)
-      exact (start.seq item.present).grant form
+      exact start.seq item.left.present
     | neg minus arg =>
       have item := fieldLiteral forms scope.advance.advance arg (AngleSyntax.literal minus).present (by simp)
-      exact (start.seq item.present).grant form
+      exact start.seq item.left.present
   · obtain ⟨span,val⟩ := read.full forms scope h
-    exact ⟨span,val.grant (forms.get _ _ (by simp [shapes]))⟩
+    exact ⟨span,(AngleSyntax.absent.seq val).grant explicit⟩
 
 private theorem parameters (read : Children g body child) (forms : Supplies g shapes)
     (scope : Scope g body s) (rest : Steps (Argument (CallActual true child)) xs s ys t) :

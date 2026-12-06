@@ -159,7 +159,7 @@ def intern (kind suffix : String) := internAs kind suffix suffix
 def syntaxContext : Read SyntaxContext := do
   let c ← read
   let s ← get
-  return ⟨c.origin, c.source.body.logical.isSome, s.implicitPlaces.insertMany s.scope.declared, s.scope.fieldNames⟩
+  return ⟨c.origin, c.source.body.logical.isSome, s.implicitPlaces.insertMany s.scope.declared, s.scope.fieldNames, c.source.body.logical⟩
 
 def request (place : String) (mode : Surface.Frame.CallMode) : Read Unit := do
   unless (← get).uses.outer.isEmpty do
@@ -174,6 +174,9 @@ def name (place : String) : Read String := do
   let n := (← get).scope.names.place place
   mention n
   return n
+
+def Environment.hasPlace (s : Environment) (key : String) : Bool :=
+  s.scope.declared.contains key || s.implicitPlaces.contains key
 
 /-- A physical root may have a different type from a local shadow.
     Only source spellings need lexical resolution. -/
@@ -217,7 +220,9 @@ theorem Scope.bindField_agrees (scope : Scope) (frame : Surface.Frame.State)
 
 def introduce (key ty : String) : Read String := do
   let env ← get
-  let place ← if !env.scope.inner && !env.types.contains key then slot key ty else temporary ty
+  -- An inferred field or result can have a spelling absent from the source tokens.
+  let privateName := key.startsWith (← read).privateStem.val
+  let place ← if env.scope.inner || env.types.contains key || privateName then temporary ty else slot key ty
   nameLocal key place
   return place
 
@@ -394,13 +399,6 @@ def resolveTarget (ctx : Context) (spelling : String) : String := Id.run do
     if !(stem.startsWith l.qualifier) && ctx.calls.lexical (l.qualifier ++ stem) then
       return l.qualifier ++ named
   return named
-
-/-- Select the formal slice by the forwarding relation. Operand expressions
-    and target symbols are kept distinct during lexical lookup. -/
-def forwarded (xs fields : List α) (spelling : α → String) : Result (List α) := do
-  let (actual, _) ← Surface.Pass.finish (Surface.Frame.forwardPlaces default xs fields spelling)
-    {cursor := {path := "", tokens := #[]}, signature := default, file := none}
-  return actual
 
 theorem forwarded_iff : forwarded xs fields spelling = .ok actual ↔ Forward spelling xs fields actual := by
   let s : Surface.Frame.State := {cursor := {path := "", tokens := #[]}, signature := default, file := none}

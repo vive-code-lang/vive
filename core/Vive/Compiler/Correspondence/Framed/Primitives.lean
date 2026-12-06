@@ -17,6 +17,11 @@ def routed (site : Site) (suffix : Suffix) (act : Continuation → Read Unit) : 
     let some target := (← get).scope.retry | throw "retry outside a retry block"
     act (.otherwise (← target.route))
 
+private def needsPlace (key : String) : Read Bool := do
+  unless Identifier.valid key do return false
+  unless (← get).hasPlace key do return true
+  return (← nameType key).isNone
+
 /-- A vacant position has the type selected for the formal. For a
     returned record with a loan, its anchor names the actual root. -/
 private def freshResults (callee : Callable) (args : List String) (store : Option String := none) : Read Unit := do
@@ -31,7 +36,7 @@ private def freshResults (callee : Callable) (args : List String) (store : Optio
   let callee := (c.calls.inferStorage callee evidence).toOption.getD callee
   let named := (formals.map (·.name)).zip args
   for (f, key) in (callee.frame.formals.drop skip).zip args do
-    if !f.live && key != "_" && Identifier.valid key && (← nameType key).isNone then
+    if !f.live && key != "_" && (← needsPlace key) then
       let spelling := (f.type <|> callee.frame.resultType f.name).getD "word"
       let names := (← get).scope.names
       let place := c.calls.resultPlace spelling (fun n => names.argument ((named.lookup n).getD n))
@@ -116,7 +121,7 @@ private def parts (op : String) (args : List String) : Read (List String) := do
     if c.source.body.logical.isSome then
       if let some types := shape.types? c.calls c.source.environment.shapes (← nameType src) then
         for (dst,ty) in dsts.zip types do
-          if Identifier.valid dst && (← nameType dst).isNone then
+          if (← needsPlace dst) then
             discard <| inferOutput dst (c.source.defaults.named.getD dst ty)
     return args
   if op != "pack" && op != "unpack" then return args
@@ -127,7 +132,7 @@ private def parts (op : String) (args : List String) : Read (List String) := do
   let expanded ← liftM (forwarded actual (fields.map Prod.fst) id)
   if op == "unpack" && source.body.logical.isSome then
     for (n, (_, field)) in expanded.zip fields do
-      if Identifier.valid n && (← nameType n).isNone then discard <| inferOutput n field
+      if (← needsPlace n) then discard <| inferOutput n field
   return root :: expanded
 
 /-- A name in a procedure-operand position denotes a target. Declared

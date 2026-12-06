@@ -16,9 +16,17 @@ private theorem After.literalHead (tok : Token) (flag : Bool)
     resolve After.number
   all_goals rw [word,Vive.Surface.Parser.primary]; preserves
 
-private theorem After.argument (reads : Readers base) (flag) : After base (Vive.Surface.Parser.argument flag) := by
+private theorem After.rangeSource (term : Terminal base.tokens) : After base Vive.Surface.Parser.rangeSource := by
+  unfold Vive.Surface.Parser.rangeSource
+  resolve After.repeatedEnd, term.last
+
+private theorem After.argument (term : Terminal base.tokens) (reads : Readers base) (flag) : After base (Vive.Surface.Parser.argument flag) := by
   have e := reads.value 1 (by decide)
   rw [Vive.Surface.Parser.argument]
+  apply After.bind _ _ (After.peekAt 1)
+  intro _
+  split
+  · resolve e
   apply After.bind _ _ After.peek
   intro start
   split
@@ -26,8 +34,11 @@ private theorem After.argument (reads : Readers base) (flag) : After base (Vive.
     intro gap
     apply After.bind _ _ After.peek
     intro next
+    simp only [pure_bind]
     split
     · exact After.pure _
+    split
+    · resolve After.rangeSource
     · apply After.bind _ _ (After.accept "-")
       intro neg
       apply After.bind _ _ After.peek

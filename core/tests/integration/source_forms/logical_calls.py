@@ -167,6 +167,135 @@ fn caller(low high:word) -> a b c:word
     assert check.returncode == 1 and b"cannot derive" in check.stderr
 
 
+def check_projected_ranges(work):
+    # Pair stores high before low. Both consumers select their members by name.
+    source = """record Pair repr C high low:word derive copy forget
+record Packet repr C bounds:Pair derive copy forget
+record Span tag low high:word scale:u8 derive copy forget
+
+private fn advance(edit low:word, high step:word)
+  low += high * step
+
+private fn price(low high:word, base:word) -> result:word
+  return low * 10 + high + base
+
+fn caller(left right:word) -> a b c:word
+  packet := Packet(Pair(right, left))
+  place packet.bounds
+  span := Span(1, ..bounds, 3)
+  advance(..packet.bounds, 2)?
+  total := price(..packet.bounds, 7)?
+  return span.low, span.high, total + word(span.scale)
+"""
+    fn = export(work, source, [WORD, WORD])
+    check_framed(work)
+    assert observe(fn, 3, 2) == (3, 2, 82)
+    bad = work / "bad.vive"
+    for example, why in [
+        (source.replace("..bounds", "..packet"), b"has no field 'low'"),
+        (source.replace("  advance(..packet.bounds", "  held := &packet.bounds\n  advance(..held"),
+         b"may write back"),
+    ]:
+        bad.write_text(example)
+        check = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", bad, "caller", "vive_caller"],
+                               capture_output=True)
+        assert check.returncode == 1 and why in check.stderr
+
+
+def check_named_range_inputs(work):
+    source = """record Pair before after:word derive copy forget
+record Row tag before middle after tail:word derive copy forget
+
+private fn advance(edit pair:Pair) -> value:word
+  pair.before += 20
+  pair.after += 1
+  return 6
+
+private fn encode(before middle after:word) -> value:word
+  return before * 100 + middle * 10 + after
+
+private fn tick(edit log:mutbytes) -> value:word
+  next := log[0] + 1
+  log[0] = next
+  guard next != log[1]
+  return next
+
+fn caller(before after:word, edit log:mutbytes) -> a b c:word
+  pair := Pair(..)
+  row := Row(1, ..pair, middle: advance(edit pair)?, 2)
+  filled := Row(..7, before: row.before, after: pair.after)
+  x := encode(..row)?
+  y := encode(.., before: tick(edit log)?, middle: tick(edit log)?)?
+  return x, y, filled.tag + filled.before + filled.middle + filled.after + filled.tail
+"""
+    fn = export(work, source, [WORD, WORD, BYTE, c.c_size_t])
+    check_framed(work)
+    log = (c.c_uint8 * 2)()
+    # The left input is read before advance. The right input sees its edit.
+    assert observe(fn, 3, 4, log, 2) == (365, 124, 29)
+    assert log[0] == 2
+    for stop in (1, 2):
+        log[0], log[1] = 0, stop
+        values = [WORD(9) for _ in range(3)]
+        assert not fn(3, 4, log, 2, *(c.byref(v) for v in values))
+        assert log[0] == stop and all(v.value == 9 for v in values)
+    bad = work / "bad.vive"
+    for operand, diagnostic in [
+        ("tag: 1", b"outside the forwarded range"),
+        ("tail: 1", b"outside the forwarded range"),
+        ("middle: 1, middle: 2", b"unique names"),
+        ("after: 1, middle: 2", b"declaration order"),
+        ("0, middle: 1", b"immediately follow"),
+        ("middle: advance(pair)?", b"edit"),
+    ]:
+        bad.write_text(source.replace("middle: advance(edit pair)?", operand))
+        check = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True)
+        assert check.returncode == 1 and diagnostic in check.stderr, check.stderr
+
+
+def check_forwarded_scope(work):
+    # A nested function can need a hidden capture when its argument shadows the root.
+    source = """places: word
+private fn change(edit _frame0)
+  _frame0 = 5
+fn caller(val x) -> v
+  place original = x
+  let read = fn(x) -> n
+    change(..)?
+    return original + x
+  return read(2)?
+"""
+    path = work / "scope.vive"
+    for call in ["change(..)", "invoke change(..)"]:
+        path.write_text(source.replace("change(..)", call))
+        result = subprocess.run([CORE / ".lake/build/bin/vive", "check", path], capture_output=True)
+        assert result.returncode == 1 and b"no visible place" in result.stderr, result.stderr
+    vacant = source.replace("change(edit _frame0)", "change() -> _frame0")
+    path.write_text(vacant.replace("change(..)", "invoke change(..)"))
+    result = subprocess.check_output([CORE / ".lake/build/bin/vive", "run", path, "caller", "3"])
+    assert json.loads(result) == {"status": "ok", "result": 5}
+
+    # Opening an implicit field must leave a previously allocated local alone.
+    path = work / "caller.vive"
+    path.write_text("""places: word
+record Item _frame0 __vive_0:word derive copy forget
+private fn claim(n) -> _frame0 __vive_0 = n, n
+private fn read_value(val item:Item) -> k
+  using fixed := 3
+    with edit item as ..
+      k = fixed
+fn caller(n) -> result
+  let item:Item
+  let ..item
+  invoke claim(..)?
+  pack(item,..)
+  result = read_value(item)? + n
+""")
+    result = subprocess.check_output([CORE / ".lake/build/bin/vive", "run", path, "caller", "9"])
+    assert json.loads(result) == {"status": "ok", "result": 12}
+    check_framed(work)
+
+
 def check_input_groups(work):
     source = """places: word
 static for rank in [0, 1]
@@ -259,6 +388,53 @@ fn caller(x) -> value accepted input
         fn = export(folder, text, [WORD])
         assert observe(fn, 0) == (99, 0, 0)
         assert observe(fn, 4) == (5, 1, 4)
+
+
+def check_tuple_ranges(work):
+    source = """places: word
+
+private fn mixed(tag) -> small:u8, value:f64, mark
+  return ..0, tag
+
+private fn decline(tag) -> left right ! left right
+  fail ..6
+
+fn caller(data:bytes, mode) -> a b c
+  first, second, last := 17, ..2
+  first, second, last = ..3, first
+  if mode == 1
+    small, value, mark := mixed(mode)?
+    return word(small), value.bits, mark
+  if mode == 2 return ..0, data[0]
+  if mode == 3
+    low, high := ..-0.0
+    return low.bits, high.bits, mode
+  if mode == 5
+    let left right
+    if try invoke decline(mode, left, right)
+      return ..0
+    return left, right, mode
+  match mode
+    4 => 1, ..9
+    _ => first, second, last
+"""
+    fn = export(work, source, [BYTE, c.c_size_t, WORD])
+    check_framed(work)
+    data = (c.c_uint8 * 1)(42)
+    expected = [(3, 3, 17), (0, 0, 1), (0, 0, 42), (1 << 63, 1 << 63, 3), (1, 9, 9), (6, 6, 5)]
+    for mode, row in enumerate(expected):
+        assert observe(fn, data, 1, mode) == row
+    # The failing final operand leaves every output vacant.
+    values = [WORD(i) for i in [12, 34, 56]]
+    assert not fn(data, 0, 2, *(c.byref(v) for v in values))
+    assert [v.value for v in values] == [12, 34, 56]
+
+    path = work / "bad.vive"
+    for invalid, message in [("..1, ..2", b"one forwarded argument range"), ("..256, 0.0, tag", b"outside u8")]:
+        path.write_text(source.replace("..0, tag", invalid))
+        check = [CORE / ".lake/build/bin/nativeC", "export", path, "caller", "vive_caller"]
+        result = subprocess.run(check, capture_output=True)
+        assert result.returncode == 1 and message in result.stderr
 
 
 def check_tuple_binding(work):
@@ -507,6 +683,8 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         check_fragment_bodies(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
+        check_tuple_ranges(Path(directory))
+    with tempfile.TemporaryDirectory() as directory:
         check_tuple_binding(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_result_lifetimes(Path(directory))
@@ -527,6 +705,11 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         check_whole_windows(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
+        check_projected_ranges(Path(directory))
+    with tempfile.TemporaryDirectory() as directory:
+        check_named_range_inputs(Path(directory))
+    with tempfile.TemporaryDirectory() as directory:
+        check_forwarded_scope(Path(directory))
         check_extraction(Path(directory))
         check_private_calls(Path(directory))
         check_input_groups(Path(directory))

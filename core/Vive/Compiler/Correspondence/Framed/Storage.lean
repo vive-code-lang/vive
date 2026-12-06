@@ -123,10 +123,8 @@ private def readPlace (e : Expr) (base : Term) (index : Option Input) (coordinat
   load e.site base.term pos.wordInput dst
 
 def sequencePlace (e : Expr) (positions : Array Input) : Read (Option SequencePlace) := do
+  if let some path := components e then return ← namedSequence path
   let sequence := (← read).calls.viewStorage
-  if let some path := components e then
-    let key ← name (".".intercalate path)
-    return if (← typeOf key).any sequence then some ⟨key,[]⟩ else none
   let some p ← selected? e | return none
   if !sequence p.ty || p.view || snapshotNeeded positions then return none
   return some (← loanPath e.site p positions)
