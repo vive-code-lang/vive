@@ -888,7 +888,7 @@ listed order. A seed such as `cursor.start` is read once per assignment.
 To update fields using different values, iterate over them directly.
 
 ```vive
-static for {field} in [start, count]
+static for {field} in [start count]
   next.{field} = min(cursor.{field}, limit)
 ```
 
@@ -1486,7 +1486,8 @@ declaration. Use `using` inside the fragment or `static for` around
 the call to give each copy its own scope.
 
 Pass names built from an enclosing loop’s bindings directly to a fragment.
-For example, in `static for suffix in [lt, le]`, the first copy of
+With one bare parameter, each value in the list selects a row.
+For example, in `static for suffix in [lt le]`, the first copy of
 `expand Match(Op::compare_{suffix}, relation_{suffix})` uses
 `Op::compare_lt` and `relation_lt`. You can also write
 `{group}::{member}` when the loop selects both names. Keep the pieces

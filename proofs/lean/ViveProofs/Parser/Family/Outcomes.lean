@@ -147,24 +147,37 @@ private theorem row (tuple) (arity) : Ends (Frame.Family.row tuple arity) := by
   unfold Frame.Family.row
   resolve Total.After.expect
 
-private theorem separator (lines) : Ends (Frame.Family.separator lines) := by
+private theorem separator (lines scalar) : Ends (Frame.Family.separator lines scalar) := by
   intro base _
   unfold Frame.Family.separator
   resolve Total.After.expect
 
-private theorem comma (lines) : Continues (Frame.Family.separator lines) := by
-  intro s t h
+private theorem contents (tuple arity lines) :
+    Ends (Frame.Family.series (Frame.Family.row tuple arity) (Frame.Family.separator lines (!tuple && arity == 1))) := by
+  apply series_progress (row tuple arity) (separator lines _)
+  intro s x u t marker one h
   have sep := separator_iff.mp h
   unfold Separator at sep
   split at sep
   · cases sep.1
   · split at sep
-    · cases sep.2.1
-    · exact ⟨sep.1,sep.2.2⟩
+    · rename_i plain
+      simp at plain
+      obtain ⟨span,lt⟩ := (row_iff.mp one).span (by omega)
+      have upper := (marker.next span).smaller plain.2 (Span.refl (s:=advance u))
+      rw [←sep.2]
+      unfold remaining at upper ⊢
+      rw [span.tokens] at upper ⊢
+      omega
+    · split at sep
+      · cases sep.2.1
+      · rw [←sep.2.2]
+        let span := (row tuple arity marker).start.span one
+        exact Nat.lt_of_lt_of_le ((marker.next span).smaller (by simp [sep.1]) (Span.refl (s:=advance u))) span.available
 
 private theorem literal (tuple) (arity) : Ends (Frame.Family.literal tuple arity) := by
   intro base term
-  have table (lines) := series (row tuple arity) (separator lines) (comma lines) term
+  have table (lines) := contents tuple arity lines term
   unfold Frame.Family.literal
   resolve table
 

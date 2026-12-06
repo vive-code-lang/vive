@@ -1107,8 +1107,11 @@ actual places. Enumeration does not reveal private layouts, select a
 variant case, or inspect a type parameter. A code family of the same
 name takes precedence.
 
-In `static for name mode in [fast 1, exact 2]`, spaces separate
-names and cells. Commas separate rows. This binds the same rows as
+One bare parameter takes each literal cell as a row. For example,
+`static for field in [start count]` selects `start` and then `count`.
+Commas between these cells are optional, including across lines of a
+continued list. In `static for name mode in [fast 1, exact 2]`, spaces
+separate names and cells, and commas separate the two-cell rows. This binds the same rows as
 `static for (name, mode) in [(fast, 1), (exact, 2)]`.
 A grouped header also works with `static expand` and named tables.
 An indexed cell or a quoted string still occupies one position.

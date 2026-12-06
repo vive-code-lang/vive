@@ -120,11 +120,12 @@ def row (tuple : Bool) (arity : Nat) : Parse (Array String) := do
   if tuple then expect ")"
   return out
 
-def separator (multiline : Bool) : Parse Bool := do
+def separator (multiline : Bool) (scalar := false) : Parse Bool := do
   if ← accept "]" then return false
-  let comma ← peek
+  let next ← peek
+  if scalar && next.text != "," && next.text != "<eof>" then return true
   expect ","
-  if multiline && (← peek).line > comma.line then
+  if multiline && (← peek).line > next.line then
     if ← accept "]" then return false
   return true
 
@@ -133,7 +134,7 @@ def literal (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
   expect "["
   if ← accept "]" then return #[]
   let first ← peek
-  series (row tuple arity) (separator (first.line > opening.line))
+  series (row tuple arity) (separator (first.line > opening.line) (!tuple && arity == 1))
 
 def table (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
   if let some s := scope then

@@ -553,7 +553,7 @@ private fn reported_channel(row:ref<array<word,Channel.len>>) -> value:word = ro
 private fn reported_count(rows:ref<array<Counts,Index.len>>) -> n:word = rows[2].cells[7]?
 private fn keys<T>(row:ref<Sizes<T>>) -> result:word
   n = 0
-  static for f in [Large, Small]
+  static for f in [Large Small]
     label = nameof(row.f)
     n = 100 * n + kind_decode(label)?
   return n

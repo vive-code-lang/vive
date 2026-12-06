@@ -9,33 +9,38 @@ open Vive.Surface
 
 def Later (s : Cursor) := decide ((token s).line < (token (advance s)).line)
 
-def Separator (lines : Bool) (s : Cursor) (more : Bool) (t : Cursor) :=
+def Separator (lines scalar : Bool) (s : Cursor) (more : Bool) (t : Cursor) :=
   if (token s).text = "]" then more = false ∧ advance s = t
+  else if scalar && (token s).text != "," && (token s).text != "<eof>" then more = true ∧ s = t
   else (token s).text = "," ∧
     if lines && Later s && (token (advance s)).text == "]" then more = false ∧ advance (advance s) = t
     else more = true ∧ advance s = t
 
-theorem separator_iff : Reads (Frame.Family.separator lines) s b t ↔ Separator lines s b t := by
+theorem separator_iff : Reads (Frame.Family.separator lines scalar) s b t ↔ Separator lines scalar s b t := by
   unfold Frame.Family.separator Separator
   by_cases close : (token s).text = "]"
   · cases b <;> simp [close]
-  · by_cases nl : lines = true ∧ (token s).line < (token (advance s)).line
-    · by_cases trailing : (token (advance s)).text = "]" <;>
-        cases b <;> simp [close,trailing,Later,nl.1,nl.2,and_assoc,exists_and_left]
-    · cases b <;> simp [close,Later,nl,and_assoc,exists_and_left]
+  · by_cases plain : scalar = true ∧ (token s).text ≠ "," ∧ (token s).text ≠ "<eof>"
+    · cases b <;> simp [close,plain,and_assoc,exists_and_left]
+    · by_cases nl : lines = true ∧ (token s).line < (token (advance s)).line
+      · by_cases trailing : (token (advance s)).text = "]" <;>
+          cases b <;> simp [close,plain,trailing,Later,nl.1,nl.2,and_assoc,exists_and_left]
+      · cases b <;> simp [close,plain,Later,nl,and_assoc,exists_and_left]
 
-theorem Separator.span (h : Separator lines s b t) : Span s t := by
+theorem Separator.span (h : Separator lines scalar s b t) : Span s t := by
   unfold Separator at h
   split at h
   · rw [←h.2]; exact .advance
   · split at h
-    · rw [←h.2.2]; exact Span.advance.trans .advance
-    · rw [←h.2.2]; exact .advance
+    · rw [←h.2]; exact .refl
+    · split at h
+      · rw [←h.2.2]; exact Span.advance.trans .advance
+      · rw [←h.2.2]; exact .advance
 
 def Literal (tuple : Bool) (arity : Nat) (s : Cursor) (rows : Array (Array String)) (t : Cursor) :=
   (token s).text = "[" ∧
     if (token (advance s)).text = "]" then rows = #[] ∧ advance (advance s) = t
-    else Series (Row tuple arity) (Separator (Later s)) (advance s) rows.toList t
+    else Series (Row tuple arity) (Separator (Later s) (!tuple && arity == 1)) (advance s) rows.toList t
 
 theorem literal_iff : Reads (Frame.Family.literal tuple n) s rows t ↔ Literal tuple n s rows t := by
   unfold Frame.Family.literal Literal

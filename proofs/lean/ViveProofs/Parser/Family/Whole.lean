@@ -22,11 +22,12 @@ theorem Closing.last (h : Closing word t) (plain : word ≠ "<eof>") (origin : S
   rw [←same]
   omega
 
-private theorem separator_end (sep : Separator lines s false t) : Closing "]" t := by
+private theorem separator_end (sep : Separator lines scalar s false t) : Closing "]" t := by
   unfold Separator at sep
   split at sep
   next mark => exact ⟨s,mark,sep.2⟩
   next =>
+    split at sep <;> try cases sep.1
     split at sep
     next mark =>
       simp only [Bool.and_eq_true,beq_iff_eq] at mark

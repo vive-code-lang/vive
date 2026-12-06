@@ -98,7 +98,8 @@ template-arguments = "(", [ template-argument, { ",", template-argument } ], ")"
 template-argument = family-constant | "[", [ family-row, { ",", family-row } ], "]" ;
 (* Within a literal table, breaks after "[" and before "]" contribute
    NEWLINE. Other breaks between items and their tokens are whitespace.
-   A declaration continues when "[" ends its opening physical line. *)
+   A declaration continues when "[" ends its opening physical line.
+   With one bare binder, every unparenthesized cell is a separate row. *)
 family-rows = "..", INT | "[", [ family-lines ], "]"
             | "[", NEWLINE, [ family-lines, [ "," ], NEWLINE ], "]" ;
 family-body-rows = "..", INT | "[", [ NEWLINE ], [ family-lines, [ NEWLINE ] ], "]"
