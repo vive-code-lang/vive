@@ -46,7 +46,7 @@ and check `joint` before applying the selected edits.
   can pass to nested calls in the same domain and must stay inside
   the callback.
 
-Under [VC-001](../../surface/spec/SPEC.md#vc-001), two typed windows
+Under [VC-005](../../surface/spec/SPEC.md#vc-005), two typed windows
 of the same concrete unrestricted integer type accept `==` and `!=`.
 They borrow the complete ranges even when they overlap. See the
 [sample comparison](../../core/tests/integration/object_views/README.md).
@@ -74,6 +74,11 @@ After an unsigned value is widened to a word, the optimizer
 retains its upper bound. Native entries and foreign grants check
 typed element counts against the remaining addressable space
 before scaling to bytes. Empty and invalid ranges behave as before.
+
+A single-line set such as `tag in [Read Write 7]` can use spaces
+between simple names and numbers. An explicitly selected type or
+procedure must be in scope even when unused. A cached build
+rechecks both collisions and removals in a dependency.
 
 Existing callers need no changes.
 
@@ -8309,3 +8314,5 @@ Interface review at `658e8444994bb7908379a4c8e3e1b28f7c1d090c`: Review the typed
 Interface review at `3e70e32c8bdb6c5d238e5e4d0d191196bbfeb320`: Review host range admission, record selections, Philox and the bound on unsigned integer input conversions.
 
 Interface review at `96dd5aea33243ecc8f0cda70e5c9a720658049b6`: Review typed-window comparison, the shared operand loan and the exact host count limit.
+
+Interface review at `d9879a5355887e35036f7602239c266e82b8e422`: Review plain constant sets, the declared file names and the updated borrower rule reference.

@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.454 / contract 467.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `96dd5aea33243ecc8f0cda70e5c9a720658049b6`.
+> **Paired edition 0.1-draft.454 / contract 467.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `d9879a5355887e35036f7602239c266e82b8e422`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1585,7 +1585,11 @@ logical-result = logical-value | "..", ( field-literal | place-path ) ;
 logical-results = logical-result, { ",", logical-result } ;
 (* A bare identifier here must resolve to an opened code member. *)
 logical-set-member = code-number | IDENT ;
-logical-membership-set = code-set | BYTE-STRING | "[", [ logical-set-member, { ",", logical-set-member } ], "]" ;
+(* A flat list uses a gap between each pair of cells on the same row. *)
+plain-set-member = INT | IDENT ;
+plain-set = "[", plain-set-member, plain-set-member, { plain-set-member }, "]"
+          | [ code-name ], ":", ":", "[", code-name, code-name, { code-name }, "]" ;
+logical-membership-set = code-set | plain-set | BYTE-STRING | "[", [ logical-set-member, { ",", logical-set-member } ], "]" ;
 logical-value = frame-prefix, { binary-op, frame-prefix | "in", ( logical-membership-set | logical-bound, "..", logical-bound ) } ;
 logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
 frame-prefix = { prefix-op }, frame-primary,
