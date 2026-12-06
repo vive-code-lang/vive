@@ -7,24 +7,38 @@ import Vive.Core.Optimize.Loops.Lanes.Helpers
 namespace Vive.Compiler.Package
 open Core
 
+/-- Every step completes locally and the only exit is success. -/
+@[inline] private def straightLine (p : CheckedProc) (empty : Bool) (accept : Op → Bool) : Bool := Id.run do
+  for h : pc in [:p.code.size] do
+    match p.code[pc] with
+    | .ret true => return pc+1 == p.code.size && (empty || pc != 0)
+    | .step op yes no =>
+      unless yes == pc+1 && no == yes && accept op do return false
+    | _ => return false
+  return false
+
 /-- A caller can see through a permutation of live places or the transport
     of one scalar through fields. Neither needs to compute a new value. -/
-private def transparentTransfer (p : CheckedProc) : Bool := Id.run do
+private def transparentTransfer (p : CheckedProc) : Bool :=
   let scalar := match p.decl.args with
     | [a, b] => a.live != b.live && (a.ty.isScalar || b.ty.isScalar)
     | _ => false
-  for h : pc in [:p.code.size] do
-    match p.code[pc] with
-    | .ret true => return pc+1 == p.code.size && (scalar || pc != 0)
-    | .step op yes no =>
-      if yes != pc+1 || no != yes then return false
-      match op with
-      | .move .. => pure ()
-      | .set _ (.reg _) | .pack _ [_] | .unpack _ [_]
-      | .scalar _ (.project ..) | .scalar _ (.copy _) => if !scalar then return false
-      | _ => return false
-    | _ => return false
-  return false
+  straightLine p scalar fun
+    | .move .. => true
+    | .set _ (.reg _) | .pack _ [_] | .unpack _ [_]
+    | .scalar _ (.project ..) | .scalar _ (.copy _) => scalar
+    | _ => false
+
+/-- Exporting a single scalar expression can cost as much as computing it.
+    Keep the usual placement for edits, cold code and native providers. -/
+def scalarExpression (p : CheckedProc) : Bool :=
+  p.code.size ≤ ({} : Loops.Prices).call + 1 &&
+  !p.decl.cold && p.decl.nativeLeaf.isNone &&
+  p.decl.args.countP (!·.live) == 1 && p.decl.slots.all (·.ty.isScalar) &&
+  straightLine p false fun
+    | .set d _ | .bin _ d .. | .select _ d .. | .countZeros _ d _ =>
+      !p.decl.args[d]?.any (·.live)
+    | _ => false
 
 /-- Estimate the extra work in an inlined body. Local word copies, lengths
     carried by byte arguments and loan cleanup need no new computation.
@@ -120,7 +134,8 @@ private def Copies.include? (s : Copies) (graph : Std.HashMap String CheckedProc
     or changes the checked effects. Base the import budget on the original
     non-cold bodies in this unit, including helpers without loops. -/
 def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → List String)
-    (price : String → Option Nat) (boundaries : Std.HashSet String) (member : String) : StateM ImportReads (Std.HashSet String) := do
+    (price : String → Option Nat) (scalar : String → Bool) (boundaries : Std.HashSet String)
+    (member : String) : StateM ImportReads (Std.HashSet String) := do
   let mut state : Copies := {}
   let mut pending := [member]
   let mut callers := #[]
@@ -168,11 +183,19 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
       let some estimate := ContextCalls.leafPrice? q inputs state.budget | continue
       let charge := fun target => if target == n then some estimate else price target
       if let some next ← state.include? graph deps charge boundaries n then state := next
-  return state.localNames
+  -- Preserve every budgeted choice. These additional leaves have no callees.
+  let mut copies := state.localNames
+  for caller in state.localNames do
+    let p := graph[caller]!
+    if p.decl.cold then continue
+    for n in deps p do
+      if boundaries.contains n && !copies.contains n && scalar n then
+        copies := copies.insert n
+  return copies
 
 /-- The loop import heuristic observes boundaries through membership. -/
 theorem loopBodies_congr {a b : Std.HashSet String} (same : ∀ n, a.contains n = b.contains n) :
-    loopBodies graph deps price a member = loopBodies graph deps price b member := by
+    loopBodies graph deps price scalar a member = loopBodies graph deps price scalar b member := by
   unfold loopBodies Copies.include?
   have pred : a.contains = b.contains := funext same
   simp only [pred]

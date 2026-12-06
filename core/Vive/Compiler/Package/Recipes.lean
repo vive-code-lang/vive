@@ -145,7 +145,8 @@ def UnitContent.add (out : UnitContent) (part : Part) : UnitContent :=
 def Placement.copies (layout : Placement) (optimize : Bool) (member : String) : Std.HashSet String × ImportReads :=
   if optimize && layout.localImports member then (layout.localCopies.get, {})
   else if optimize then
-    (loopBodies layout.workers.byName layout.dependencies (layout.prices.getD · none) layout.boundaries member).run {}
+    (loopBodies layout.workers.byName layout.dependencies (layout.prices.getD · none)
+      (fun n => (layout.facts.read n).scalarExpression) layout.boundaries member).run {}
   else ({}, {})
 
 def Placement.gather (layout : Placement) (options : RecipeOptions) (copies : Std.HashSet String)

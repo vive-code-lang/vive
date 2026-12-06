@@ -115,6 +115,36 @@ fn idle(x:word) -> y:word = x +% 2
             assert "vive_idle" not in plan["planned"]
 
 
+def scalar_expressions(work):
+    (work / "vive.toml").write_text('[package]\nname="words"\nversion="1"\n'
+                                    '[exports]\nfirst="vive_first"\nother="vive_other"\n'
+                                    '[native]\nseparate=["lib.vive#scale"]\n')
+    source = work / "lib.vive"
+    body = """places: word
+proc wrap in x:word out?:word ok = out err =
+  locals y:word
+  set y x
+  {extra}
+  add out y {step}
+  return ok
+end
+fn scale x -> y = x *% {factor}
+fn first x -> y = wrap(x)? ^ scale(x)?
+fn other x -> y = wrap(x)? +% scale(x)?
+"""
+    # A local copy changes eligibility without changing the loop import price.
+    for i, (extra, step, factor) in enumerate((("set y x", 2, 3), ("", 2, 3),
+                                                ("", 4, 3), ("", 4, 5), ("set y x", 4, 5))):
+        source.write_text(body.format(extra=extra, step=step, factor=factor))
+        plan = build(work, f"scalar{i}")
+        lib = ctypes.CDLL(plan["output"])
+        assert value(lib, "first", 7) == (True, (7 + step) ^ (7 * factor))
+        assert value(lib, "other", 7) == (True, (7 + step) + (7 * factor))
+        assert len(plan["imported_bodies"]["vive_first"]) == (0 if extra else 1)
+        if i == 3:
+            assert len(plan["objects"]) == 1
+
+
 def resident_transfers(work):
     (work / "vive.toml").write_text('[package]\nname="edits"\nversion="1"\nsources=["lib.vive","put.vive"]\n'
                                     '[exports]\nfirst="vive_first"\nfull="vive_full"\n')
@@ -502,6 +532,8 @@ if __name__ == "__main__":
         field_locations(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-transfer-") as tmp:
         transparent_transfers(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-scalar-") as tmp:
+        scalar_expressions(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-resident-") as tmp:
         resident_transfers(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-header-") as tmp:
