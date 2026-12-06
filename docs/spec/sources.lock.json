@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "223e2f09ecf436215c9b21f827ff6ba9877307a9",
+  "reviewed_commit": "7d90637550ac4b32ce2170e226eee7ddbdf671c1",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18854,7 +18854,10 @@
     },
     {
       "path": "core/Vive/C/Objects/Machine/Initialized.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/Loops/Lanes/Pitched.lean"
     }
   ],
-  "review_reason": "Review computed store values, imported helpers and native owner descriptions."
+  "review_reason": "Review the row preflight, loop lookup and portable and native transpose contracts."
 }

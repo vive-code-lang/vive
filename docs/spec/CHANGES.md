@@ -112,6 +112,13 @@ encodings. [Python callers](../../python/README.md) can hold an opaque
 Vive owner across calls and dispose of it at the end of a scope. The
 native compiler supplies the storage layout.
 
+[Transpose](../../core/std/README.md#transpose-strided-matrices-and-packed-panels)
+preserves complete cells on short input and can load columns from
+groups of packed rows. An optional native provider can also publish
+whole strips. The [loop planner](../../core/design/loop-optimizer.md)
+can check a rectangle of updates in one byte view once and preserve
+the scalar order between its rows.
+
 Existing callers need no changes.
 
 ## Draft 454 / contract 467 — reuse types, fields and borrowed inputs
@@ -8472,3 +8479,5 @@ Interface review at `7041b202cb73b6053406de95cc01aeeebeb04331`: Review call and 
 Interface review at `6439d95281b35263592746eada6ce4185c816567`: Review installed signatures and contiguous table translation
 
 Interface review at `223e2f09ecf436215c9b21f827ff6ba9877307a9`: Review computed store values, imported helpers and native owner descriptions.
+
+Interface review at `7d90637550ac4b32ce2170e226eee7ddbdf671c1`: Review the row preflight, loop lookup and portable and native transpose contracts.
