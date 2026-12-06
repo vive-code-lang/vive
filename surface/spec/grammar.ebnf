@@ -46,7 +46,7 @@ static-code-declaration = "static", "codes", code-name, [ "c", [ code-name ] ],
                           INDENT, "columns", code-column, { code-column }, NEWLINE,
                           [ "order", "by", "name", NEWLINE ], projected-rows, DEDENT, "end", NEWLINE ;
 projected-rows = projected-row, { projected-row } ;
-projected-row = ( code-member | family-name ), { code-attribute | family-symbol }, NEWLINE
+projected-row = ( code-member | family-name ), { [ code-name, ":" ], ( code-attribute | family-symbol ) }, NEWLINE
               | "static", "for", family-parameters, "in", ( code-name | family-name | family-rows ),
                 NEWLINE, INDENT, projected-rows, DEDENT ;
 code-rows = code-row, { code-row } ;
@@ -65,7 +65,7 @@ column-type = ( "u8" | "u16" | "u32" | "u64" ), [ "<", code-name, ">" ] | "f32" 
 column-default = "columns", ":", { code-name, ":", column-type }, NEWLINE ;
 code-column = code-name, [ ":", column-type ], [ "=", code-attribute ] ;
 code-entries = code-entry, { code-entry } ;
-code-entry = code-member, { code-attribute }, NEWLINE | INDENT, code-entries, DEDENT ;
+code-entry = code-member, { [ code-name, ":" ], code-attribute }, NEWLINE | INDENT, code-entries, DEDENT ;
 code-attribute = code-number | code-name | "-", INT | [ "-" ], FLOAT | BYTE-STRING ;
 family-declaration = family-member | logical-type-decl | ambient-declaration ;
 family-member = logical-procedure | logical-provider | "arithmetic", ( "checked" | "wrapping" ), NEWLINE

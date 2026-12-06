@@ -443,9 +443,9 @@ columns:
 signature: return ok
 end
 codes Channel c VIVE_CODES_CHANNEL lookup channel by label
-  columns kind fallback = Other label
-  First Small "one"
-  Second Large "\\xffA\\07"
+  columns kind = Large fallback label = "one"
+  First kind: Small Other
+  Second Other label: "\\xffA\\07"
 end
 codes Sample c VIVE_CODES_SAMPLE
   columns gain:f32 delay:f64 note:bytes
@@ -510,7 +510,7 @@ family Select(operation)
     (tags/'labels.vive').write_text('''frame module labels;
 codes(Labels) {
   columns(label:bytes,ordinal:u16<Labels> = First);
-  First("one");
+  First("one", ordinal: First);
 }
 ''')
     # Both declaration syntaxes must also work from an archived header.
@@ -689,19 +689,23 @@ int main(void) {
     command('check', tags, cache, error="duplicate code 'Index::Black'")
     getter.write_text(original.replace('columns key', 'columns kind'))
     command('check', tags, cache, error="missing type for code column 'kind'")
-    getter.write_text(original.replace('= Other', '= MultiwordTestCode'))
-    command('check', tags, cache, error="Channel_fallback: 'Kind::MultiwordTestCode' does not fit u8")
+    getter.write_text(original.replace('= Large fallback', '= MultiwordTestCode fallback'))
+    command('check', tags, cache, error="Channel_kind: 'Kind::MultiwordTestCode' does not fit u8")
     for key, error in ((r'"\xff\x41\07"', "duplicate"), ('""', "empty")):
         getter.write_text(original.replace('"one"', key))
         command('check', tags, cache, error=error + " lookup key")
     for invalid in ('1e-', '0x80000000'):
         getter.write_text(original.replace('Zero -0.0', 'Zero ' + invalid))
         command('check', tags, cache, error="Sample_gain: expected a decimal f32 literal")
-    row = original.splitlines().index('  First Small "one"') + 1
+    for cells in ('missing: Small Other', 'fallback: Other', 'kind: Small kind: Large Other',
+                  'Other label:', 'Other label: "one" kind: Small'):
+        getter.write_text(original.replace('First kind: Small Other', 'First ' + cells))
+        command('check', tags, cache, error="unexpected cell label")
+    row = original.splitlines().index('  First kind: Small Other') + 1
     for value, error in (("MultiwordTestCode", f"line {row}: Channel_kind: 'Kind::MultiwordTestCode' does not fit u8"),
                          ("Absent", "unknown code 'Kind::Absent'"),
                          ("Channel::Second", "expected a member of 'Kind'")):
-        getter.write_text(original.replace('First Small', 'First ' + value))
+        getter.write_text(original.replace('First kind: Small', 'First kind: ' + value))
         command('check', tags, cache, error=error)
 
 

@@ -73,11 +73,26 @@ def Column.read (family : String) (site : Line) (field : String) : Except String
   let encoding ← Column.parseEncoding site (storage ty).1
   return ⟨family ++ "_" ++ name,encoding⟩
 
-/-- Take one authored cell for each varying column. Preserve extra cells
-    and leave missing cells absent for the ordinary arity check. -/
-def interleave : List (Option String) → List String → List String
+/-- Braced column arguments arrive as one spelling. Separate the label
+    without disturbing a qualified code such as Family::Member. -/
+private def splitCell (source : String) : List String :=
+  let name := source.takeWhile (· != ':')
+  if name == source || !Identifier.valid name then [source] else
+  let value := source.drop (name.length + 1)
+  if value.isEmpty || value.startsWith ":" then [source]
+  else [name ++ ":", value]
+
+/-- A required column consumes its positional cell. A defaulted column
+    consumes a labeled override at that same position or supplies its
+    default. Preserve unmatched labels for diagnosis on the original row. -/
+def interleave : List (Option (String × String)) → List String → List String
   | [], cells => cells
-  | some value :: rest, cells => value :: interleave rest cells
+  | some (label, fallback) :: rest, cells =>
+    match cells with
+    | key :: value :: more =>
+      if key == label then value :: interleave rest more
+      else fallback :: interleave rest cells
+    | _ => fallback :: interleave rest cells
   | none :: rest, x :: cells => x :: interleave rest cells
   | none :: _, [] => []
 
@@ -89,17 +104,20 @@ def constants : List String → List (String × Option String)
     let value := if name == field then none else some (field.drop (name.length + 1))
     (name,value) :: constants rest
 
-/-- Restore a constant at its declared position before qualifier, width,
+/-- Restore a default at its declared position before qualifier, width,
     and lookup checks. Header and body retain their original sites. -/
 def complete (body : Array Line) : Array Line :=
   match body[0]?.map (·.words) with
   | some ("columns" :: fields) =>
     if fields.any (·.contains '=') && fields.any (·.contains ':') then
-      let (schema,values) := (constants fields).unzip
+      let parsed := constants fields
+      let schema := parsed.map Prod.fst
+      let defaults := parsed.map fun (field, fallback) =>
+        fallback.map fun value => (field.takeWhile (· != ':') ++ ":", value)
       body.mapIdx fun i row =>
         if i == 0 then {row with content := .text ("columns" :: schema)}
         else match row.words with
-          | name :: cells => {row with content := .text (name :: interleave values cells)}
+          | name :: cells => {row with content := .text (name :: interleave defaults (cells.flatMap splitCell))}
           | [] => row
     else body
   | _ => body
@@ -110,6 +128,9 @@ def qualify (d : Declaration) (locate : Line → Line) : Except String Declarati
   let hdr := {d.header with content := .text (Codes.namedMacro d.header.words)}
   let d := {d with header := hdr, body := complete d.body}
   let some fields := schema? d | return d
+  for row in d.body.extract 1 d.body.size do
+    if let some label := (row.words.drop 1).find? (·.endsWith ":") then
+      (locate row).problem s!"unexpected cell label '{label}': supply a value for a defaulted column in declaration order"
   unless fields.any (·.contains '<') do return d
   let site := locate d.body[0]!
   let pairs ← fields.mapM fun field => do
