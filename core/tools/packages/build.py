@@ -1,6 +1,6 @@
 """Incremental Core package admission, native compilation and linking."""
 import argparse
-from collections import ChainMap, Counter
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from itertools import pairwise
@@ -105,7 +105,7 @@ def inline_path(origin, root):
     return "inline/" + prefix + path.as_posix()
 
 
-def share_types(first, fragment, extents, begin=0, end=None):
+def share_types(first, fragment, extents, begin=0, end=None, shared=None):
     """Keep the first public declaration, in dependency order, for each C type.
 
     Only an unconditional declaration supplies the type to later entries.
@@ -117,11 +117,14 @@ def share_types(first, fragment, extents, begin=0, end=None):
         name = extent["name"]
         start, stop = extent["start"], extent["stop"]
         declaration = fragment[start:stop]
-        if first.get(name) == declaration:
+        previous = first.get(name)
+        if previous is None and shared:
+            previous = shared.get(name)
+        if previous == declaration:
             pieces.append(fragment[pos:start])
             pos = stop
-        elif not extent["conditional"]:
-            first.setdefault(name, declaration)
+        elif previous is None and not extent["conditional"]:
+            first[name] = declaration
     if not pieces:
         return fragment[begin:end]
     pieces.append(fragment[pos:end])
@@ -154,8 +157,8 @@ def split_headers(entries, codes, store, origin_of, root, data):
         include = f'#include "{prefix}package-decls.h"\n'.encode()
         # Siblings can be included independently. Only package-decls.h
         # and earlier fragments in this header dominate each inline body.
-        visible = ChainMap({}, first)
-        text = (share_types(visible, *fragment) for fragment in fragments)
+        visible = {}
+        text = (share_types(visible, *fragment, shared=first) for fragment in fragments)
         headers[path] = SPLIT_HEADER + include + b"\n".join(text)
         umbrella.append(f'#include "{path}"')
     headers["package.h"] = ("\n".join(umbrella) + "\n").encode()
