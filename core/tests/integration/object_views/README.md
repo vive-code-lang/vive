@@ -171,6 +171,19 @@ fails, neither loan escapes and the bytes are unchanged. On success
 both tables refer to the original storage. End both loans before
 using `data` again.
 
+For a header of variable length, first split the bytes. Either half
+can then be split again or borrowed with a different layout.
+[`mark_payload`](access.vive) keeps the header writable while it
+edits two fields of the body.
+
+```vive
+header, body := byte_split_mut(edit data, size)?
+tags, values := byte_views_mut<u32,word>(edit body[0,16], 1, 8, 1)?
+```
+
+The split accepts offsets from zero through `data.len`, inclusive.
+The second call uses offsets relative to the body.
+
 Run `vive coverage access.vive mark_regions` from this directory.
 The `sourceFramed` check follows the fresh names in the call back to
 the two declared results. Native stores have separate coverage.

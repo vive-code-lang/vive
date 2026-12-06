@@ -258,6 +258,14 @@ fn mark_regions(edit data:mutbytes, n offset m:word) -> count:word
     values[0] = 42
   return tags.len + values.len
 
+fn mark_payload(edit data:mutbytes, size:word) -> count:word
+  header, body := byte_split_mut(edit data, size)?
+  tags, values := byte_views_mut<u32,word>(edit body[0,16], 1, 8, 1)?
+  header[0] = 23
+  tags[0] = 7
+  values[0] = 5
+  return header.len
+
 fn broadcast(columns:array<u32,3>, edit rows:mutview<Packet>)
   static for i in [0,1,2,3,4,5,6,7]
     static for j in [0,1,2]

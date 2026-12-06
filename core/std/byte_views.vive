@@ -9,16 +9,22 @@ static for (entry, Bytes, Items) in [(byte_view, bytes, view), (byte_view_mut, m
     guard extra == 0
     view.open rows data 0 count ?
 
-# The call site supplies disjoint byte ranges. Each open checks the
-# layout of its own element type before either result reaches the caller.
-private fn open_views<A,B>(edit prefix suffix:mutbytes, n m:word) -> left:mutview<A>@prefix, right:mutview<B>@suffix
-  view.open left prefix 0 n ?
+# Check separation at the call site and retain a loan of each range.
+private fn lend_ranges(edit prefix suffix:mutbytes) -> left:mutbytes@prefix, right:mutbytes@suffix
+  left = edit prefix[0,prefix.len]
   on fail drop(left)
-  view.open right suffix 0 m ?
+  right = edit suffix[0,suffix.len]
+
+fn byte_split_mut(edit data:mutbytes, offset:word) -> left right:mutbytes@data
+  # The prefix check refuses offset > data.len before either range is lent.
+  rest := data.len -% offset
+  left, right = lend_ranges(edit data[0,offset], edit data[offset,rest])?
 
 fn byte_views_mut<A,B>(edit data:mutbytes, first_count offset second_count:word) -> left:mutview<A>@data, right:mutview<B>@data
-  rest := data.len - offset
-  left, right = open_views(edit data[0,offset], edit data[offset,rest], first_count, second_count)?
+  prefix, suffix := byte_split_mut(edit data, offset)?
+  view.open left prefix 0 first_count ?
+  on fail drop(left)
+  view.open right suffix 0 second_count ?
 
 # Expose the native bytes of complete, unrestricted elements without padding.
 static for (entry, Items, Bytes) in [(view_bytes, view, bytes), (view_bytes_mut, mutview, mutbytes)]

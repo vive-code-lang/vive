@@ -484,7 +484,9 @@ admits every bit pattern, so the padded `Cursor` does not qualify.
 To edit two disjoint regions at once, use
 `tags, values := byte_views_mut<u32,word>(edit data, n, offset, m)?`.
 This lends `n` tags starting at byte zero and `m` values starting at
-byte `offset`. [Bounds, alignment and gaps](../core/tests/integration/object_views/README.md#borrow-two-writable-regions)
+byte `offset`. To keep both parts as bytes, use
+`left, right := byte_split_mut(edit data, offset)?`. You can split either
+part again. [Bounds, alignment and gaps](../core/tests/integration/object_views/README.md#borrow-two-writable-regions)
 
 If a private owner holds native storage, declare an
 [`extern region`](../core/design/packages.md#borrow-a-native-allocation)

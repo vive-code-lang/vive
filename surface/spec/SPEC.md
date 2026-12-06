@@ -2684,7 +2684,11 @@ A typed view returned from a projected byte input retains the caller's
 byte view. Its offset is relative to the projected region, and its
 length counts elements. Two disjoint byte inputs may each lend a
 writable typed result in the same scope. An anchored position still
-requires the original descriptor. [Borrow two writable regions](../../core/tests/integration/object_views/README.md#borrow-two-writable-regions)
+requires the original descriptor. In the byte view library,
+`byte_split_mut(edit data, offset)?` returns the prefix and suffix
+as two mutable byte loans. An offset beyond the end refuses the call.
+Either loan may serve as the parent of another split or typed view.
+[Borrow two writable regions](../../core/tests/integration/object_views/README.md#borrow-two-writable-regions)
 
 With `slice<T>` inputs, `scan(data[0,2], data[2,n])?` lends two
 read-only ranges of elements. The parent can be an array, buffer,
