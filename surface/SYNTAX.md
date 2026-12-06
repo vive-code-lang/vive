@@ -713,6 +713,15 @@ child and the block restores the arm even if the call refuses. Use
 child. The [worked example](../core/tests/integration/objects/README.md#edit-a-boxed-store)
 keeps a collection inside the box.
 
+Keep the selected branch exclusively available until the block closes.
+If a host callback swaps in a new branch while the old one is open,
+restoring the arm can overwrite the replacement with a stale pointer.
+The box keeps its item at a stable address. It does not keep the item
+alive after disposal or let two callers edit the same branch. Finish
+the edit before publishing a replacement. For a synchronous callback
+on the same thread, give each active call
+[its own pinned version](../core/design/packages.md#keep-a-version-alive-across-a-callback).
+
 ### Edit an arm of a nested variant
 
 `patch` needs a writable buffer. `length` only reads it. Both work
