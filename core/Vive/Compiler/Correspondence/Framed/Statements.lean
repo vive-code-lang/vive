@@ -123,6 +123,9 @@ private def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) :
       valueInto e (← temporary (← typeFor e))
     for (n, src) in names.zip slots do nameLocal n.text src
     return
+  if let [n] := names then
+    discard <| valueInto es.head! (← ensure n.text "word")
+    return
   let places ← names.mapM (fun n => name n.text)
   let staged ← match ← Tuple.propose places es with
     | some sources => pure sources.val

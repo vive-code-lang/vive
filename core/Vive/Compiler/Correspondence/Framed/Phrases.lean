@@ -288,7 +288,7 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
   let next := (← peekAt 1).text
   if logical && ["read", "write"].contains first && Frame.placeName next && (← peekAt 2).text == "[" then
     return ← sequence (first == "read")
-  if logical && next == "," then
+  if logical && (← Frame.roleAssignment next) then
     let keys ← commaList named
     let fresh ← accept ":="
     unless fresh do expect "="

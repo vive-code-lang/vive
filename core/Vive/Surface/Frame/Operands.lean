@@ -158,9 +158,18 @@ def scopedValue (parser : Parse Expr) : Parse Expr := do
 def valueExpression (minimum : Nat := 1) : Parse Expr :=
   scopedValue (Surface.expression minimum)
 
+/-- An explicit zero already has a type at its destination. Other
+    ranges take their width and field names from the destination list. -/
+private def expandsAt (n : Nat) : Parse Bool := do
+  return (← Surface.peekAt n).text == ".." && (← Surface.peekAt (n+1)).text != "0"
+
+def roleAssignment (next : String) : Parse Bool := do
+  if next == "," then return true
+  unless next == "=" || next == ":=" do return false
+  return ← expandsAt 2
+
 def resultOperand : Parse Expr := do
-  if (← Surface.peek).text != ".." || (← Surface.peekAt 1).text == "0" then
-    return ← valueExpression
+  unless ← expandsAt 0 do return ← valueExpression
   let e ← scopedValue (Surface.Parser.argument true)
   if operandRange? e matches some .scope then
     Surface.syntaxError (e.site.token "..") "expected a scalar literal or source place after '..'"

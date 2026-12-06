@@ -271,6 +271,7 @@ private def tupleAssign : Compile Unit := do
   let exprs ← resultOperands names[0]! first (names.toList.map (·.text))
   unless exprs.size == names.size do problem names[0]! "tuple assignment arity mismatch"
   if declaration then return ← declareTuple names exprs
+  if let #[n] := names then return ← expressionTo (← bindLocal n "word") exprs[0]!
   let destinations ← names.mapM fun n => writablePlace n
   let mut values := #[]
   if let some direct ← independentScalars destinations.toList exprs.toList then
@@ -294,15 +295,12 @@ private def assignLocals (first : Token) : Compile Unit := do
   let declaration ← accept ":="
   unless declaration do expect "="
   let mut targets := #[first]
-  let logical := (← get).logical.isSome
-  if !declaration && logical then
+  if !declaration && (← get).logical.isSome then
     while Identifier.valid (← peek).text && (← peekAt 1).text == "=" do
       targets := targets.push (← name)
       expect "="
-  let ranged := logical && targets.size == 1 && (← peek).text == ".."
-  let operand ← syntaxP (if ranged then resultOperand else valueExpression)
-  let supply := if ranged then resultRange? [operand] 1 else none
-  let e := (supply.map (· first.text)).getD operand
+  let e ← syntaxP valueExpression
+  let logical := (← get).logical.isSome
   if logical && targets.size == 1 then
     if ← bindCall? targets e declaration then
       expect ";"
@@ -313,9 +311,7 @@ private def assignLocals (first : Token) : Compile Unit := do
     return
   let mut destinations := #[]
   for n in targets.reverse do
-    let dst ← if logical && !(← get).cursor.hasPlace n.text then do
-        let ty ← if supply.isSome then pure "word" else bindingType e
-        bindLocal n ty
+    let dst ← if logical && !(← get).cursor.hasPlace n.text then bindLocal n (← bindingType e)
       else writablePlace n
     if targets.size > 1 && (← placeType dst) != some "word" then problem n "chained assignment requires word places"
     destinations := destinations.push dst
@@ -582,7 +578,7 @@ mutual
       cleanupPlaces t.toSite t.text places.toList
     else if logical.isSome && ["read","write"].contains t.text &&
         placeName next && (← peekAt 2).text == "[" then fieldSequence
-    else if logical.isSome && next == "," then tupleAssign
+    else if logical.isSome && (← syntaxP (roleAssignment next)) then tupleAssign
     else if logical.isSome && t.text == "place" && (next == ".." || placeName next) then nameFields
     else if logical.isSome && (← get).cursor.fieldNames[t.text]?.any (!·.2.isEmpty) &&
         (next == "=" || Logical.Layout.Line.updates.contains next && (← peekAt 2).text == "=") then store true
