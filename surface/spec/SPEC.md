@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.457 / contract 470.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `009bffa5dfa8455abe23a225ed8b720c33f1ec2c`.
+> **Paired edition 0.1-draft.457 / contract 470.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `dc79ec47c81c9850285c7f133b353bdb612b34b4`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1666,7 +1666,7 @@ logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ], [ pr
                       ( "=", logical-value, NEWLINE | logical-body )
                     | [ procedure-inputs ], "=>", ( logical-value, NEWLINE | logical-body ) ) ;
 logical-body = NEWLINE, INDENT, [ code-default ], logical-statements, DEDENT ;
-code-default = "codes", ":", code-import, { [ "," ], code-import }, NEWLINE ;
+code-default = "codes", ":", [ "*" ], code-import, { [ "," ], code-import }, NEWLINE ;
 code-import = code-name, [ ":", ":", "*" ] ;
 (* A typed header precedes the Core target sections and their closing end. *)
 assembly-header = "private", "asm", "fn", ( CORE-NAME | family-name ),
@@ -1692,7 +1692,7 @@ opened-input = "..", CORE-NAME, ":", frame-word
 selected-place = CORE-NAME, place-selector ;
 place-selector = "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")" ;
 opened-place = "..", CORE-NAME | selected-place ;
-named-input = logical-input | "..", CORE-NAME ;
+named-input = logical-input | [ "edit" | "take" | "val" ], "..", CORE-NAME ;
 logical-error = CORE-NAME, [ ":", frame-word ] ;
 logical-frame-states = "(", frame-states, ")", [ "->", frame-states ], [ "!", frame-states ] ;
 frame-states = frame-state, { ",", frame-state } ;

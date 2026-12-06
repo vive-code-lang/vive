@@ -30,6 +30,12 @@ When a contract changes, prepend an entry naming the edition, contract revision,
 - [Incremental package builds](../../core/design/packages.md) can render
   individual workers from the preceding plan without decoding it again.
 
+- In calls and constructors, [spaces can separate simple values](../../surface/SYNTAX.md#pass-positional-values).
+  `f(a b)` supplies two inputs even if a place named `ab` exists.
+  The same rule applies to `if try`. Use commas around expressions.
+- A shared native state unit includes the provider headers needed by
+  its imported calls as well as by its stored types.
+
 Existing callers need no changes.
 
 ## Draft 456 / contract 469 — share layouts and shorten calls
@@ -8672,3 +8678,5 @@ Interface review at `2b829e9afd2c28e5b216222bb5c0d1f945bffe7f`: Review compariso
 Interface review at `04fac39f8551dc225ce250b032c32e52b3945b63`: Review full-width map stores and searches in both byte orders.
 
 Interface review at `009bffa5dfa8455abe23a225ed8b720c33f1ec2c`: Review the effects of composing calls, indexed names and incremental rendering.
+
+Interface review at `dc79ec47c81c9850285c7f133b353bdb612b34b4`: Review positional argument groups and the independent header reader.

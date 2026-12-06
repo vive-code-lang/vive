@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "009bffa5dfa8455abe23a225ed8b720c33f1ec2c",
+  "reviewed_commit": "dc79ec47c81c9850285c7f133b353bdb612b34b4",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18905,7 +18905,10 @@
     },
     {
       "path": "core/Vive/Core/Optimize/PackedPredicate/Mask.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Logical/Inputs.lean"
     }
   ],
-  "review_reason": "Review the effects of composing calls, indexed names and incremental rendering."
+  "review_reason": "Review positional argument groups and the independent header reader."
 }
