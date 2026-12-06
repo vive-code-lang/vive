@@ -55,6 +55,17 @@ and repeated data, including partial copies. The [loop optimizer](../../core/des
 can prove narrow stores from invariant inputs and move a wide computation
 before an independent store. A later refusal exposes the same completed prefix.
 
+The [editor](../../editors/vive/README.md) shows the width and offset of
+a named packed field. A compound update evaluates its byte range and
+scaled index once. Use `.bytes` to open a different named layout.
+[EachBit](../../core/std/bit_indices.vive) takes a snapshot of the mask.
+`ReserveTo`, `ReserveSlots` and `UpdateSlot` capture the requested
+count or index once, including when it comes from a call.
+
+[Frame admission](../../core/design/explicit-typing.md#starting-without-admission-masks)
+visits joins in reverse postorder. On a program with multiple errors
+the first reported location can change.
+
 ## Draft 457 / contract 470 — compose calls, fields and checked loops
 
 ### Give values a name only where it helps
@@ -8798,3 +8809,5 @@ Interface review at `627a38f09fd1725e589b3852942b8c62c8b8cc59`: Review fragment 
 Interface review at `8d1cbee3c676c35ce52f4386c8aad7e40790c93b`: Review call loans, numeric conditionals, packed windows and loop results
 
 Interface review at `ac84a34e360fc4d1ac13dcb2ce17b7041599c74e`: Review named byte layouts, octet equality, indexed exits and assigning traversals
+
+Interface review at `0866efe3116228f0234af546de259193550a57a0`: Review ordered control flow, clipped byte updates, editor fields and snapshot traversal

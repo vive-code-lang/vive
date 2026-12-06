@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ac84a34e360fc4d1ac13dcb2ce17b7041599c74e",
+  "reviewed_commit": "0866efe3116228f0234af546de259193550a57a0",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18914,7 +18914,10 @@
     },
     {
       "path": "core/Vive/Compiler/Correspondence/Framed/Grants/Received.lean"
+    },
+    {
+      "path": "core/Vive/Analysis/OrderedWorklist.lean"
     }
   ],
-  "review_reason": "Review named byte layouts, octet equality, indexed exits and assigning traversals"
+  "review_reason": "Review ordered control flow, clipped byte updates, editor fields and snapshot traversal"
 }
