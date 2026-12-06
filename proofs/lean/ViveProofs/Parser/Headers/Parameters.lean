@@ -10,7 +10,7 @@ import ViveProofs.Parser.Declarations.Collect
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor Token)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Parameter HeaderPart symbol parameterMode parameterNames typeWord annotation parameter openedParameter parameterGroup)
+open Vive.Surface.Frame.Logical (Parameter HeaderPart symbol parameterMode parameterNames typeWord annotation parameter openingTarget openedParameter parameterGroup)
 open Operands (Operand operand_iff)
 open Declarations (Series manyWhile_iff)
 open Grammar.Lexical (Name name_iff)
@@ -141,16 +141,33 @@ theorem Typed.fields (h : Typed defaults m ann ns ps) (x : Parameter) (mem : x �
     · exact ⟨rfl,ty⟩
     · exact ih rest
 
+def Target (s : Cursor) (target : String × List String) (t : Cursor) :=
+  ((token s).text = ".." ∧ ∃ n, Symbol (advance s) n t ∧ (n,[]) = target) ∨
+  ((token s).text ≠ ".." ∧ ∃ n u, Symbol s n u ∧ (token u).text = "(" ∧
+    ∃ fs v, Names [")"] (advance u) fs v ∧ (token v).text = ")" ∧ (n,fs) = target ∧ advance v = t)
+
+theorem target_iff : Reads openingTarget s target t ↔ Target s target t := by
+  simp [openingTarget,Target,accept_bind,symbol_iff,names_iff,and_assoc,exists_and_left]
+  simp only [or_comm,and_comm,and_left_comm]
+
+theorem Target.valid (h : Target s target t) : Name target.1 true := by
+  rcases h with ⟨_,_,n,rfl⟩ | ⟨_,_,_,n,_,_,_,_,_,rfl,_⟩ <;> exact n.2.1
+
+theorem Target.span (h : Target s target t) : Span s t := by
+  rcases h with ⟨_,_,n,_⟩ | ⟨_,_,_,n,_,_,_,fields,_,_,rfl⟩
+  · exact Span.advance.trans n.span
+  · exact n.span.trans (Span.advance.trans (fields.span.trans Span.advance))
+
 def Opened (stop : List String) (m : String) (s : Cursor) (p : Parameter) (t : Cursor) :=
-  m ≠ "out" ∧ ∃ n v, Symbol (advance s) n v ∧ (token v).text = ":" ∧
-    ∃ ty, TypeWord ("," :: stop) (advance v) ty t ∧ ⟨n,ty,m,some (token s).toSite⟩ = p
+  m ≠ "out" ∧ ∃ target v, Target s target v ∧ (token v).text = ":" ∧
+    ∃ ty, TypeWord ("," :: stop) (advance v) ty t ∧ ⟨target.1,ty,m,some ⟨(token s).toSite,target.2⟩⟩ = p
 
 theorem opened_iff : Reads (openedParameter stop m) s p t ↔ Opened stop m s p t := by
-  simp [openedParameter,Opened,reads_ite,symbol_iff,typeWord_iff,and_assoc,exists_and_left]
+  simp [openedParameter,Opened,reads_ite,target_iff,typeWord_iff,and_assoc,exists_and_left]
 
 def Group (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
   ∃ m u, mode part s m u ∧
-    let marked := part = .inputs ∧ (token u).text = ".."
+    let marked := part = .inputs ∧ ((token u).text = ".." ∨ (token u 1).text = "(")
     (marked ∧ ∃ p, Opened stop m u p t ∧ [p] = ps) ∨
     (¬marked ∧ ∃ names v, Names stop u names v ∧ ∃ ty, Annotation stop v ty t ∧ Typed defaults m ty names ps)
 
@@ -160,7 +177,7 @@ theorem group_iff : Reads (parameterGroup stop part defaults) s ps t ↔ Group s
 theorem Group.span (h : Group stop part defaults s ps t) : Span s t := by
   obtain ⟨_,_,m,⟨_,group⟩ | ⟨_,group⟩⟩ := h
   · obtain ⟨_,⟨_,_,_,n,_,_,ty,_⟩,_⟩ := group
-    exact m.span.trans (Span.advance.trans (n.span.trans (Span.advance.trans ty.span)))
+    exact m.span.trans (n.span.trans (Span.advance.trans ty.span))
   · obtain ⟨_,_,ns,_,ty,_⟩ := group
     exact (m.span.trans ns.span).trans ty.span
 

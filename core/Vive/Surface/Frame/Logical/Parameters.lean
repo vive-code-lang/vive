@@ -7,11 +7,23 @@ import Vive.Surface.Syntax.Lists
 namespace Vive.Surface.Frame.Logical
 open Parser (manyWhile commaList)
 
+/-- A whole input names all direct fields. A selector names just the
+    fields it lists, in source order. -/
+structure InputOpening where
+  site : Site
+  fields : List String
+  deriving Inhabited
+
+def InputOpening.bindings (o : InputOpening) (root : String) : List PlaceBinding :=
+  let target := o.site.token root
+  if o.fields.isEmpty then [⟨target, root, none⟩] else
+    o.fields.map fun field => ⟨target, root ++ "." ++ field, some (o.site.token field)⟩
+
 structure Parameter where
   name : String
   ty : String
   mode : String := ""
-  opening? : Option Site := none
+  opening? : Option InputOpening := none
   deriving Inhabited
 
 def symbol : Parse String := do
@@ -48,19 +60,27 @@ def parameter (defaults : PlaceTypes) (mode : String) (ty : Option String) (n : 
   let some t := ty <|> defaults.lookup n | Surface.syntaxError (← Surface.peek) s!"missing type for '{n}'"
   return {name := n, ty := t, mode}
 
+def openingTarget : Parse (String × List String) := do
+  if ← Surface.accept ".." then return (← symbol, [])
+  let root ← symbol
+  Surface.expect "("
+  let fields ← parameterNames [")"]
+  Surface.expect ")"
+  return (root, fields)
+
 /-- An opening names one live, explicitly typed input. Without the colon,
     an unmarked `..Name` in parentheses denotes a signature splice. -/
 def openedParameter (stop : List String) (mode : String) : Parse Parameter := do
-  let marker ← Surface.take
+  let marker ← Surface.peek
   if mode == "out" then Surface.syntaxError marker "cannot open a vacant parameter"
-  let n ← symbol
+  let (n, fields) ← openingTarget
   Surface.expect ":"
   let ty ← typeWord ("," :: stop)
-  return {name := n,ty,mode,opening? := some marker.toSite}
+  return {name := n, ty, mode, opening? := some ⟨marker.toSite, fields⟩}
 
 def parameterGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
   let mode ← parameterMode part
-  if (part matches .inputs) && (← Surface.peek).text == ".." then
+  if (part matches .inputs) && ((← Surface.peek).text == ".." || (← Surface.peekAt 1).text == "(") then
     return [← openedParameter stop mode]
   let names ← parameterNames stop
   let ty ← annotation stop

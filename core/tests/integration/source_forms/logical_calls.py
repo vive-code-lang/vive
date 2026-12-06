@@ -410,6 +410,9 @@ fn caller(n) -> first last accepted
     result = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True, text=True)
     assert result.returncode == 1 and "live read span or reference" in result.stderr, result.stderr
     for parameters, body, diagnostic in [
+        ("s(low):Span, low:word", "return high", "duplicate local 'low'"),
+        ("s(absent):Span", "return 0", "unknown field 's.absent'"),
+        ("s(low):&Span", "low = 1\n  return 0", "read-only"),
         ("?..s:Span", "return 0", "vacant parameter"),
         ("..s:Span, low:word", "return high", "duplicate local 'low'"),
         ("..s:Span, ..other:Span", "return high", "duplicate local 'low'"),
@@ -419,6 +422,30 @@ fn caller(n) -> first last accepted
         bad.write_text(f"record Span low high:word\nfn f({parameters}) -> n:word\n  {body}\n")
         result = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True, text=True)
         assert result.returncode == 1 and diagnostic in result.stderr, result.stderr
+
+
+def check_selected_inputs(work):
+    source = """places: word
+struct Span low high bias:word
+struct Box span:Span
+signature Bounds(span(low high):&Span)
+private fn width(..Bounds, bias) -> size = high - low + bias
+private fn trim(edit span(low bias):Span, high) -> left
+  let start = fn(span:word)
+    low = span
+    bias += 1
+  start(high)?
+  return width(&span, bias)?
+fn caller(n) -> first last adjustment
+  box := Box(Span(0, 7, 1))
+  on fail return box.span.low, box.span.high, box.span.bias
+  size = trim(edit box.span, n)?
+  return box.span.low, size, box.span.bias
+"""
+    fn = export(work, source, [WORD])
+    assert observe(fn, 3) == (3, 6, 2)
+    assert observe(fn, 8) == (8, 7, 2)
+    check_framed(work)
 
 
 def check_local_types(work):
@@ -1012,7 +1039,7 @@ def main():
         check_traversal, check_return_order, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_forwarded_scope, check_extraction, check_private_calls,
-        check_input_groups, check_opened_inputs, check_bit_constructors,
+        check_input_groups, check_opened_inputs, check_selected_inputs, check_bit_constructors,
         check_packed_floats, check_conditional_masks, check_inline_codes, check_code_masks,
     ):
         with tempfile.TemporaryDirectory() as directory:

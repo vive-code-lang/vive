@@ -109,7 +109,7 @@ theorem Group.valid (h : Group stop part defaults s ps t) :
     ∀ x ∈ ps, Grammar.Lexical.Name x.name true ∧ permitted part x.mode := by
   obtain ⟨_,_,m,⟨_,group⟩ | ⟨_,group⟩⟩ := h
   · obtain ⟨_,⟨_,_,_,n,_,_,_,rfl⟩,rfl⟩ := group
-    exact List.forall_mem_singleton.mpr ⟨n.2.1,m.allowed⟩
+    exact List.forall_mem_singleton.mpr ⟨n.valid,m.allowed⟩
   · obtain ⟨_,_,ns,_,_,types⟩ := group
     intro x mem
     refine ⟨ns.valid _ (types.names ▸ List.mem_map.mpr ⟨x,mem,rfl⟩),?_⟩

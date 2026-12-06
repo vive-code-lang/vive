@@ -240,8 +240,11 @@ fn trim(edit ..span:Span, start:word) -> n:word
 ```
 
 Here `low` and `high` name live fields of `span`. The edit to `low` remains
-visible even if `width` refuses. Use `place ..span` inside a block to limit
-the scope, or `place first = span.low` if another place already uses `low`.
+visible even if `width` refuses. To bring just `low` into scope, write
+`edit span(low):Span`. You can still read `span.high` or pass the
+whole record. List several names as `span(low high):&Span`.
+Use `place ..span` inside a block to limit the scope, or
+`place first = span.low` if another place already uses `low`.
 
 When a loop should use the same small configuration throughout, pass
 the record by value to the procedure containing the loop.

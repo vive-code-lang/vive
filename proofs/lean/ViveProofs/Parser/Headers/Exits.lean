@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.Types.Declaration
     precisely the consumed places absent from the chosen completion. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface.Frame (LogicalExits)
-open Vive.Surface.Frame.Logical (Header Parameter)
+open Vive.Surface.Frame.Logical (Header Parameter InputOpening)
 open Vive.Source (WordArithmetic)
 open Declarations (except_bind_ok)
 
@@ -22,7 +22,7 @@ def completion (h : Header) (defaultMode : WordArithmetic) (qualifier : String) 
   let success := h.outputs.map Parameter.name
   { qualifier, floatParam, arithmetic := h.declaration.wordArithmetic.getD defaultMode,
     success, failure := h.failure, clearSuccess := release h success, clearFailure := release h h.failure,
-    openings := h.inputs.filterMap fun x => x.opening?.map fun site => ⟨site.token x.name,x.name,none⟩
+    openings := h.inputs.flatMap fun x => x.opening?.toList.flatMap (·.bindings x.name)
     readOnly := (h.inputs.filter (·.mode.isEmpty)).map Parameter.name, declaration := h.declaration.header }
 
 def Exits (h : Header) (mode : WordArithmetic) (qualifier : String) (out : LogicalExits) :=
@@ -56,22 +56,32 @@ theorem Exits.clear_failure (h : Exits source m q out) :
   obtain ⟨_,_,rfl⟩ := h
   exact release_mem _ _
 
+theorem whole_binding (fields : (o : InputOpening).fields = []) :
+    o.bindings root = [⟨o.site.token root,root,none⟩] := by
+  simp [InputOpening.bindings,fields]
+
+/-- A selector gives precisely the written fields in declaration order,
+    with each alias referring to the same owner's qualified path. -/
+theorem selected_bindings (fields : (o : InputOpening).fields = name :: names) :
+    o.bindings root = (name :: names).map (fun n => ⟨o.site.token root,root ++ "." ++ n,some (o.site.token n)⟩) := by
+  simp [InputOpening.bindings,fields]
+
 /-- The entry aliases refer to the same live inputs whose modes determine
     read permission and cleanup on both exits. -/
 theorem Exits.opening (h : Exits source m q out) (valid : Checked defaults source) :
     b ∈ out.openings ↔ ∃ x ∈ source.inputs, x.mode ≠ "out" ∧
-      ∃ site, x.opening? = some site ∧ b = ⟨site.token x.name,x.name,none⟩ := by
+      ∃ o, x.opening? = some o ∧ b ∈ o.bindings x.name := by
   obtain ⟨_,_,rfl⟩ := h
-  simp only [completion,List.mem_filterMap,Option.map_eq_some']
+  simp [completion,List.mem_flatMap]
   constructor
   · rintro ⟨x,mem,site,mark,eq⟩
-    refine ⟨x,mem,?_,site,mark,eq.symm⟩
+    refine ⟨x,mem,?_,site,mark,eq⟩
     obtain ⟨_,_,⟨empty,_⟩ | ⟨_,_,_,_,_,inputs,_⟩⟩ := valid
     · simp [empty] at mem
     rw [inputs] at mem
     exact bne_iff_ne.mp (List.mem_filter.mp mem).2
   · rintro ⟨x,mem,_,site,mark,eq⟩
-    exact ⟨x,mem,site,mark,eq.symm⟩
+    exact ⟨x,mem,site,mark,eq⟩
 
 theorem Exits.read_only (h : Exits source m q out) :
     n ∈ out.readOnly ↔ ∃ x ∈ source.inputs, x.mode.isEmpty ∧ x.name = n := by
