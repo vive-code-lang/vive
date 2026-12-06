@@ -92,7 +92,7 @@ theorem plainParameters_end : Ends Frame.DeclarationFamily.plainParameters := by
 private theorem qualified (symbol : String) : Ends (Frame.Family.qualified symbol) := by
   intro base term
   have indexed : Total.After base (Frame.Family.indices symbol) := by
-    unfold Frame.Family.indices
+    unfold Frame.Family.indices Frame.Family.index Parser.fieldLabel
     have tail (n : String) := Total.After.referenceFields (base := base) term n
     have adv (n : String) : Advances (referenceFields n) := by
       intro s x t h
