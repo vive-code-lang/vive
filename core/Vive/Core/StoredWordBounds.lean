@@ -135,9 +135,11 @@ private theorem bin_bound (valid : Valid facts s) (ra : readArg s a = .ok x)
   binBound_sound (arg_bound valid ra) (arg_bound valid rb)
     (fun _ e => by subst a; exact Except.ok.inj ra) (fun _ e => by subst b; exact Except.ok.inj rb)
 
-private theorem unsigned_transfer_bound (fn : IntFn) (hf : fn matches .set | .cast | .bits)
+private theorem unsigned_transfer (fn : IntFn) (hf : fn matches .set | .cast | .bits)
     (src : IntRep) (hs : src.signed = false)
-    (h : (IntOp.mk fn src .word).eval x y = some z) : z.toNat ≤ src.upper.toNat := by
+    (x y : UInt64) :
+    (IntOp.mk fn src .word).eval x y = some (intWord (src.decode x)) ∧
+      (intWord (src.decode x)).toNat ≤ src.upper.toNat := by
   have range := Reference.ObjectCodec.decoded src x
   have fit : IntDomain.word.rep.lower ≤ src.decode x ∧ src.decode x ≤ IntDomain.word.rep.upper := by
     have upper : src.upper ≤ IntDomain.word.rep.upper := by
@@ -148,11 +150,9 @@ private theorem unsigned_transfer_bound (fn : IntFn) (hf : fn matches .set | .ca
   have accepts : IntDomain.word.contains (src.decode x) := by
     simpa [IntDomain.contains, IntDomain.word, IntDomain.full] using fit
   have lift := IntRep.decode_intWord _ _ fit
-  have same : intWord (src.decode x) = z := by
-    cases fn <;> try contradiction
-    all_goals simp [IntOp.eval, accepts, lift] at h
-    all_goals exact h.2
-  rw [← same]
+  constructor
+  · cases fn <;> try contradiction
+    all_goals simp +decide [IntOp.eval, accepts, lift]
   have := intWord_mod (src.decode x)
   simp [IntRep.lower, hs] at range
   omega
@@ -218,23 +218,18 @@ private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op
   case scalar d inst =>
     cases inst <;> try contradiction
     case integer op a b =>
+      obtain ⟨fn,src,dst⟩ := op
+      simp [learned] at chosen
+      obtain ⟨⟨⟨hf,hs⟩,hd⟩,rfl,rfl⟩ := chosen
+      subst dst
       obtain ⟨value,run,done⟩ := Result.bind_ok raw
-      cases value with
-      | none => cases done; contradiction
-      | some v =>
-        cases done
-        obtain ⟨fn,src,dst⟩ := op
-        simp [learned] at chosen
-        obtain ⟨⟨⟨hf,hs⟩,hd⟩,rfl,rfl⟩ := chosen
-        subst dst
-        obtain ⟨x,_,run⟩ := Result.bind_ok run
-        obtain ⟨y,_,run⟩ := Result.bind_ok run
-        cases h : (IntOp.mk fn src .word).eval x y with
-        | none => simp [h, pure, Except.pure] at run
-        | some z =>
-          simp [h, pure, Except.pure] at run
-          subst v
-          exact Nat.le_trans (Range.set_word_le _ _) (unsigned_transfer_bound fn hf src hs h)
+      obtain ⟨x,_,run⟩ := Result.bind_ok run
+      obtain ⟨y,_,run⟩ := Result.bind_ok run
+      obtain ⟨result,bound⟩ := unsigned_transfer fn hf src hs x y
+      simp [result, pure, Except.pure] at run
+      subst value
+      cases done
+      exact Nat.le_trans (Range.set_word_le _ _) bound
   case byteLoad d src idx layout =>
     obtain ⟨v,_,next⟩ := Result.bind_ok raw
     obtain ⟨off,_,done⟩ := Result.bind_ok next

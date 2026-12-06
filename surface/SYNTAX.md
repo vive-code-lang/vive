@@ -997,6 +997,10 @@ the addition wraps at eight bits before widening. If two names
 denote the same restricted range, converting between them just
 copies the value. See the [integer examples](../core/tests/integration/integers/kernels.vive).
 
+When `x` is a `u16`, `word(x)` is still at most 65,535.
+In `dst.u16le[i] = word(x)`, the optimizer can prove the value fits
+and keep the independent check that two bytes fit at offset `i`.
+
 For a byte field, write `if header.kind == 255`. The byte
 and the literal have the same ordering as their full word values,
 so the compiler can test them directly. A type whose range includes
