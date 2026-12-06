@@ -10,7 +10,7 @@ fn bf16_bits_to_f32_bits bits -> wide
 fn bf16_bits_to_canonical_f32_bits bits -> wide
   exact = bf16_bits_to_f32_bits(bits)?
   magnitude = bits & 0x7fff
-  select.lt wide 0x7f80 magnitude 0x7fc00000 exact
+  select.lt wide 0x7f80 magnitude f32.nan.bits exact
 
 fragment RoundBfloat(bits, rounded)
   odd = (bits & 0x10000) >> 16
@@ -21,7 +21,7 @@ fn f32_bits_to_bf16_bits bits -> narrow
   magnitude = bits & 0x7fffffff
   expand RoundBfloat(bits, rounded)
   let canonical
-  select.lt canonical 0x7f800000 magnitude 0x7fc00000 rounded
+  select.lt canonical f32.inf.bits magnitude f32.nan.bits rounded
   narrow = canonical >> 16
 
 # Convert complete little-endian rows of equal element count.
