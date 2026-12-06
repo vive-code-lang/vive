@@ -263,6 +263,38 @@ def Plan.paired? (plan : Plan p) : Option (PairedMap plan) := do
 
 def PairedMap.spans (_ : PairedMap plan) : List Span := plan.spans.map Span.paired
 
+/-- A wrapping stride of minus one cell walks the stream backwards. -/
+def Span.descending (s : Span) : Bool :=
+  s.divisor == 1 && s.scale + s.layout.bytes == UInt64.size
+
+inductive FieldMove where
+  | paired | descending
+  deriving BEq
+
+/-- A read and store between independent ranges may advance in opposite
+    directions or retain one field of an interleaved record. -/
+def Plan.fieldMove? (plan : Plan p) (admitted : Bool) : Option FieldMove := do
+  let (dst,.term k) ← plan.body.singleStore? | none
+  let .read src ← plan.body.terms[k]? | none
+  guard (src.cursor == plan.counter && dst.cursor == plan.counter &&
+    src.layout == dst.layout && !(src.contiguous && dst.contiguous))
+  guard (plan.body.reads.size == 1 && plan.body.windows.isEmpty && plan.stridedMapCandidate)
+  let x ← plan.origins[src.view]?
+  let y ← plan.origins[dst.view]?
+  guard (x.apart y || (admitted && x.apartByLoan p.decl y))
+  if src.descending || dst.descending then return .descending
+  guard (src.paired.contiguous && dst.paired.contiguous)
+  -- A full word per lane plus a second read stream makes preserving the
+  -- neighbour expensive. A gathered input alone does not pay that cost.
+  guard (dst.contiguous || dst.paired.layout.bytes < 8)
+  return .paired
+
+def Plan.packsFields (plan : Plan p) (admitted : Bool) : Bool :=
+  plan.paired?.isSome || plan.fieldMove? admitted == some .paired
+
+def Plan.physicalSpans (plan : Plan p) (admitted : Bool) : List Span :=
+  if plan.packsFields admitted then plan.spans.map Span.paired else plan.spans
+
 /-- Advancing all cursors by this period advances each sampled read by a
 constant number of records, even when its starting phase differs. Group only
 when the common period fits one natural batch, bounding the scalar tail. -/
@@ -316,7 +348,7 @@ def Plan.separationRules (plan : Plan p) (admitted : Bool) (output := 0) : List 
     if !unitGroup || !src.unitByte then return .disjointPrefix
     if plan.body.readsAfterStore then return .disjointGroup
     return .identicalOrDisjointGroup
-  let paired := plan.paired?.isSome
+  let paired := plan.packsFields admitted
   return (plan.sources output).map fun s =>
     let src := if paired then s.paired else s
     (src, rule src)

@@ -319,6 +319,31 @@ def paired_frames():
             yield Frame(name, (), initial, args, ok, bytes(data))
 
 
+def field_frames():
+    full = 2**64 - 1
+    for name, size, ss, ds in (("take_half", 2, 4, 2), ("put_half", 2, 2, 4),
+                               ("copy_half", 2, 4, 4), ("take_word", 4, 8, 4),
+                               ("reverse_out", 4, 4, -4), ("reverse_in", 4, -4, 4)):
+        # A short last pair may still contain its entire low field. Complete
+        # previous writes and preserve every live byte between those fields.
+        for first, source_tail, target_tail, count in (
+                (0, 0, 0, 31), (0, -1, 0, 31), (0, 0, -1, 31), (0, 0, 0, 32),
+                (3, 1, 1, 31), (full - 31, 4, 4, 31)):
+            src = bytes(range(1 + abs(ss) * 30 + size + source_tail))
+            dst = bytes(reversed(range(1 + abs(ds) * 30 + size + target_tail)))
+            origin = (1 - 30 * min(0, ss) - first * ss) & full
+            target = (1 - 30 * min(0, ds) - first * ds) & full
+            out = bytearray(dst)
+            ok = True
+            for i in range(first, first + count):
+                x, y = (origin + ss * i) & full, (target + ds * i) & full
+                if x + size > len(src) or y + size > len(dst):
+                    ok = False
+                    break
+                out[y:y + size] = src[x:x + size]
+            yield Frame(name, (src,), dst, (origin, target, first, first + count), ok, bytes(out))
+
+
 def word_frames():
     """Independent wide arithmetic, including carries, odd averages and a wrapping dot."""
     import random
@@ -418,7 +443,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="vive-typed-lanes-") as tmp:
         work = Path(tmp)
         for flags in ((), ("-DVV_LANES_PORTABLE",)):
-            run(HERE / "words.vive", [*word_frames(), *paired_frames()], work, args.bin_dir, args.lake, args.cc, flags)
+            run(HERE / "words.vive", [*word_frames(), *paired_frames(), *field_frames()], work, args.bin_dir, args.lake, args.cc, flags)
         sobel = write_source(CORE.parent, work)
         # The checked helpers keep their source bodies but get independent names.
         sobel.write_text(sobel.read_text().replace("sobel_clip", "pack_result")

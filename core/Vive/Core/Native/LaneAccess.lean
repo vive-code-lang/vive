@@ -15,7 +15,13 @@ def Test.cExtremum? (t : Test) (yes no : Value) (ty : String) (operand : Value â
     In the clipping branch, the first excluded cursor is at most the last
     requested cursor, so the multiply that reconstructs it also fits. -/
 def Span.cClipPrefix (s : Span) (word : Arg â†’ String) (extent : String)
-    (count : String := "lane_count") : String := Id.run do
+    (count : String := "lane_count") (reverse := false) : String := Id.run do
+  if reverse && s.descending then
+    let width := s.layout.bytes
+    return String.intercalate "\n" ["  {",
+      s!"    const uint64_t first = {s.indexExpr word};",
+      s!"    const uint64_t available = first <= {extent} && {extent} - first >= {width} ? first / {width} + 1 : 0;",
+      s!"    if ({count} > available) {count} = available;", "  }"]
   let cursor := word (.reg s.cursor)
   let literal := fun (n : Nat) => word (.lit n.toUInt64)
   let origin := s.base.elim (literal 0) fun i => word (.reg i)

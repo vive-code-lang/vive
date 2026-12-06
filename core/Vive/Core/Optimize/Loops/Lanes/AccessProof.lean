@@ -165,6 +165,38 @@ private theorem Span.paired_shape (s : Span) :
   · split <;> simp_all [Span.stream, ByteLayout.bytes, ByteLayout.bigEndian]
   · simp
 
+/-- Bound the physical pair before accessing its original field. -/
+theorem Span.paired_clip_fits (s : Span) (f : Preflight) (active : k < s.paired.clip f n) :
+    s.paired.Fit f k ∧ s.Fit f k := by
+  obtain ⟨stream,offset,width,_⟩ := s.paired_shape
+  simp only [Span.stream,Prod.mk.injEq] at stream
+  obtain ⟨view,cursor,base,scale,div⟩ := stream
+  have wide := (s.paired.clip_fits f n).2 k active
+  refine ⟨wide, ?_⟩
+  simp only [Span.Fit,Span.address,Span.first,Span.indexAt,Span.origin,Span.length,
+    view,cursor,base,scale,offset,div] at wide ⊢
+  omega
+
+/-- Starting at the wrapped first address, each complete descending
+    field is in bounds through the last lap before subtraction wraps. -/
+theorem Span.descending_bound (s : Span) (f : Preflight) (back : s.descending)
+    (start : s.address f 0 % UInt64.size + s.layout.bytes ≤ s.length f)
+    (active : k ≤ (s.address f 0 % UInt64.size) / s.layout.bytes) :
+    s.address f k % UInt64.size = s.address f 0 % UInt64.size - k * s.layout.bytes ∧
+    s.address f k % UInt64.size + s.layout.bytes ≤ s.length f := by
+  simp only [descending,Bool.and_eq_true,beq_iff_eq] at back
+  have positive : 0 < s.layout.bytes := by cases s.layout <;> decide
+  have lo := (Nat.le_div_iff_mul_le positive).mp active
+  have hi := Nat.mod_lt (s.address f 0) (by decide : 0 < UInt64.size)
+  have addr : s.address f k = s.address f 0 + k*s.scale := by
+    simp only [address,indexAt,back.1,Nat.add_zero,Nat.div_one,Nat.mul_add,Nat.mul_comm k s.scale,Nat.add_assoc]
+  have step : k*s.scale + k*s.layout.bytes = k*UInt64.size := by rw [←Nat.mul_add,back.2]
+  have split : s.address f 0 % UInt64.size + k*s.scale =
+      (s.address f 0 % UInt64.size - k*s.layout.bytes) + k*UInt64.size := by omega
+  have result : s.address f k % UInt64.size = s.address f 0 % UInt64.size - k*s.layout.bytes := by
+    rw [addr,←Nat.mod_add_mod,split,Nat.add_mul_mod_self_right,Nat.mod_eq_of_lt (by omega)]
+  exact ⟨result,by omega⟩
+
 /-- An unsigned assignment to the original width discards exactly the
     second field, on either host byte order. -/
 theorem Span.paired_value (s : Span) (v : Reference.ByteView) (mem : Reference.Memory) (i : Nat) :

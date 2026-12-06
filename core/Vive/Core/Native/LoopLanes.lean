@@ -52,7 +52,7 @@ def grouping (plan : Plan p) : Grouping :=
 def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     (count : String) (mask : Option (Nat × Value) := none)
     (place : Nat → String := e.place) (schedule : Grouping := grouping plan)
-    (paired : Option (PairedMap plan) := none) : Option (Array String) := Id.run do
+    (paired : Bool := false) : Option (Array String) := Id.run do
   -- Keep the original branches unless the target preserves explicit
   -- selection of neutral operands before performing arithmetic.
   if plan.body.floatMode == .predicated then return none
@@ -97,7 +97,10 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
       lines := lines.push s!"      uint8_t flags[{bits}];"
     else lines := lines.push s!"      uint{partialBits plan r fitted}_t part{r.slot} = 0;"
   if fitted && plan.stridedMapCandidate then
-    lines := lines ++ #["#ifdef __clang__", "#pragma clang loop vectorize(assume_safety)", "#endif"]
+    lines := lines ++ #["#ifdef __clang__", "#pragma clang loop vectorize(assume_safety)"]
+    if paired && plan.body.reads.size == 1 then
+      lines := lines ++ #["#elif defined(__GNUC__)", "#pragma GCC ivdep"]
+    lines := lines.push "#endif"
   match period? with
   | some period =>
     lines := lines ++ #[s!"    for (uint64_t group = 0; group < {count}; group += {period})",
@@ -124,7 +127,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
       if [2, 4, 8].contains layout.bytes then
         let src := s!"{place view}.data + {index}"
         let field := match node with
-          | .read s => if paired.isSome then s.paired.layout else layout
+          | .read s => if paired then s.paired.layout else layout
           | _ => layout
         lines := lines ++ #[s!"        uint{layout.bytes * 8}_t lv{i};", "        {"] ++
           (readElement field src).toArray ++ #[s!"          lv{i} = value;", "        }"]
@@ -144,7 +147,15 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
       let dst := if fitted then s!"{place span.view}.data + {exprs.index span (some "lane")}"
         else s!"lane_bytes[lane] + {offset}"
       if fields.size > 1 then lines := lines.push "        {"
-      lines := lines ++ #[s!"        const uint64_t value = {out};"] ++ (writeElement span.layout dst).toArray
+      if fitted && paired && span.layout != span.paired.layout then
+        -- The prefix fits a full little-endian pair. Replace only its low field.
+        let pair := span.paired.layout
+        let bits := span.layout.bytes * 8
+        lines := lines ++ (readElement pair dst).toArray ++
+          #[s!"        value = (value & ~(uint64_t)UINT{bits}_MAX) | (uint{bits}_t)({out});"] ++
+          (writeElement pair dst).toArray
+      else
+        lines := lines ++ #[s!"        const uint64_t value = {out};"] ++ (writeElement span.layout dst).toArray
       if fields.size > 1 then lines := lines.push "        }"
   for r in plan.reductions do
     if let some (_,flag) := mask then
@@ -188,11 +199,13 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   let block := fun (body : Array String) => String.intercalate "\n" ("{" :: (body.push "}").toList)
   let mut lines : Array String := #[s!"  uint64_t lane_count = {idx} < {stop} ? {stop} - {idx} : 0;"]
   let paired := plan.paired?
+  let move := plan.fieldMove? e.admittedByteLoans
   if let some m := paired then
     lines := lines ++ m.cPrefix place arg
   else
     for span in plan.spans do
-      lines := lines.push (span.cClipPrefix arg (extent span.view))
+      let storage := if move == some .paired then span.paired else span
+      lines := lines.push (storage.cClipPrefix arg (extent span.view) (reverse := move == some .descending))
   if let some transfer := plan.transfer then
     let address := fun (s : Span) => s!"{place s.view}.data + {s.indexExpr arg}"
     let width := transfer.source.layout.bytes
@@ -206,7 +219,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   let limit := if fitted && mask.isNone then (plan.reductions.toList.filterMap fun r =>
       r.lapLimit? plan (partialBits plan r true)).min? else none
   let count := if limit.isSome then "lane_batch" else if fitted then "lane_count" else groupWidth
-  let body? := group? e plan writes count mask (schedule := schedule) (paired := paired)
+  let body? := group? e plan writes count mask (schedule := schedule) (paired := paired.isSome || move == some .paired)
   -- Packed groups advance the cursors and consume the same clipped count.
   -- A total map can finish any remaining laps in order. A checked cast
   -- must instead resume at the original header after an exceptional group.
