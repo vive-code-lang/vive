@@ -557,6 +557,11 @@ Use `for ..job in jobs` to name all the fields of a copy.
 These names refer to the current item for the duration of the body.
 An outer name becomes visible again when the loop ends.
 
+To update an outer `job` each time, write `for set job in jobs` or
+`for i, set job in jobs`. This assigns `job = jobs[i]` before the body.
+If you previously opened `job(start limit)`, those names follow each new
+value. An empty loop leaves `job` unchanged.
+
 Use the borrowed form for a large record, an owner or a
 [list of callable objects](../core/tests/integration/open_interface/README.md#call-a-list-of-workers).
 By default, the loop reads the length once. Use `over` to set the

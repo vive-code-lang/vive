@@ -529,6 +529,12 @@ Write `for i in ..limit` to count from zero up to the exclusive upper bound `lim
 
 In a logical procedure, `for i, item in rows` captures the length of a named collection or field and visits each index from zero in order. With a typed collection, `for item in rows` leaves the index private. Both forms bind `item := rows[i]` at the start of the iteration. In `for i, item(width pitch) in rows`, the two selected names enter the loop body as aliases of `item.width` and `item.pitch`. Use `for ..item in &rows` to open every direct field of each borrowed item. Changing the copy leaves the collection untouched. A later read sees earlier writes to the collection, and a refused read preserves them.
 
+The item forms `for set item in rows` and `for i, set item in rows` start each
+iteration with `item = rows[i]`. Existing aliases of the item or its fields see
+the assigned value. The assignment follows the usual scope, type and edit rules.
+It may introduce an implicit place. An empty traversal leaves that place as it
+was, so a later read still requires a value on every incoming path.
+
 Append `over first..limit` to a named collection traversal to visit
 absolute indices in that half-open interval. Write `over ..limit` for
 a prefix. The bounds are evaluated once, start before limit. An empty
@@ -537,7 +543,7 @@ interval. A short collection refuses only on reaching a missing item.
 For a packed field the index counts cells. The implicit byte offset
 cannot wrap, even in a module with wrapping arithmetic.
 
-Use `for item in &rows` or `for i, item in &rows` to bind `item := &rows[i]` instead. The element must be addressable. The ordinary rules for conflicting edits and loan lifetimes apply. Visiting an unoccupied slot refuses. Each written binder can shadow an outer name and must differ from the other binder and the root collection name. [Native example](../../core/tests/integration/packages/queue/lib.vive)
+Use `for item in &rows` or `for i, item in &rows` to bind `item := &rows[i]` instead. The element must be addressable. The ordinary rules for conflicting edits and loan lifetimes apply. Visiting an unoccupied slot refuses. A fresh binder can shadow an outer name. The index, item and root collection must have distinct names. [Native example](../../core/tests/integration/packages/queue/lib.vive)
 
 Use `sizeof<T>()` and `alignof<T>()` for the inline size and alignment
 of a type in bytes. Both expressions produce a `word` at specialization.

@@ -235,6 +235,10 @@ private def assignmentTargets (tokens : Array Token) : Std.HashSet String := Id.
         if j < 2 || token (j-1) != "," then break
         j := j-2
     if !["{","}",";",":"].contains (token (i-1)) then continue
+    if head == "for" then
+      let j := if token (i+2) == "," then i+3 else i+1
+      if token j == "set" && token (j+1) != "in" && token (j+2) == "in" then
+        names := names.insert (symbolText tokens[j+1]!)
     if head == "read" && token (i+2) == "[" then
       let mut j := i+3
       let mut depth := 1

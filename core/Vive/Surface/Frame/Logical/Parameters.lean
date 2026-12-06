@@ -113,9 +113,16 @@ def openingBefore? (separator : String) : Parse (Option (Token × List PlaceBind
   set cursor
   return some (marker.toSite.token root, (InputOpening.mk marker.toSite fields).bindings root)
 
-def itemBinder : Parse (Token × List PlaceBinding) := do
-  if let some item ← openingBefore? "in" then return item
-  return (← parseName, [])
+structure ItemBinder where
+  item : Token
+  fields : List PlaceBinding := []
+  assign : Bool := false
+
+def itemBinder : Parse ItemBinder := do
+  if let some (item,fields) ← openingBefore? "in" then return {item,fields}
+  let assign := (← Surface.peek).text == "set" && (← Surface.peekAt 1).text != "in"
+  if assign then discard Surface.take
+  return {item := ← parseName, assign}
 
 /-- A selection inherits the named input's type when its annotation is
     absent. Named signatures have already been spliced. -/

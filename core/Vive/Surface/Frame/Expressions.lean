@@ -2643,7 +2643,7 @@ private def rangeStart (site : Site) : Compile Expr := do
 
 /-- An explicit range selects absolute indices. Bind only the item
     reached by the count loop, so an early exit need not admit the tail. -/
-private def traversal? (first : Token) (second : Option Token) (input : Expr) :
+private def traversal? (first : Token) (second : Option Token) (input : Expr) (assign : Bool) :
     Compile (Option Traversal) := do
   let bounded ← accept "over"
   let (loan,source) := match input with
@@ -2667,7 +2667,7 @@ private def traversal? (first : Token) (second : Option Token) (input : Expr) :
       pure ((PackedLayout.parse? fmt.text).map (fun l => (raw,l.bytes)))
     | _,_ => pure none
   let layout ← cellFormat? ty
-  if !bounded && second.isNone && loan.isNone && packed.isNone && layout.isNone &&
+  if !assign && !bounded && second.isNone && loan.isNone && packed.isNone && layout.isNone &&
       (ty.bind (← get).shapes.indexed?).isNone then return none
   let item := second.getD first
   let some (root,_) := placePath source | problem item "expected a named collection"
@@ -2691,7 +2691,8 @@ private def traversal? (first : Token) (second : Option Token) (input : Expr) :
     let at_ := fun key =>
       let cell := Expr.index elements s key
       loan.elim cell fun op => Expr.unary op cell
-    let dst ← declare item (← bindingType (at_ i))
+    let dst ← if assign then bindLocal item (← bindingType (at_ i))
+      else declare item (← bindingType (at_ i))
     -- A full traversal supplies i < byteLength / width. This makes its
     -- product exact. An independent range needs a checked conversion.
     let key ← if width == 1 then pure i
@@ -2762,13 +2763,15 @@ partial def structured? (enter : List PlaceBinding → Compile Unit) : Compile B
       expect ","
       pure (some index)
     else pure none
-    let (binder,fields) ← if (← get).logical.isSome then syntaxP Logical.itemBinder else pure (← name, [])
+    let ⟨binder,fields,assign⟩ ← if (← get).logical.isSome then syntaxP Logical.itemBinder
+      else pure ({item := ← name} : Logical.ItemBinder)
     let index := ordinal.getD binder
     let item := ordinal.map fun _ => binder
     expect "in"
     let source ← prepareSelection (← rangeStart (← peek).toSite)
     let walk ← if item.isNone && (← peek).text == ".." then pure none
-      else traversal? index item source
+      else traversal? index item source assign
+    if assign && walk.isNone then problem binder "expected a collection for assignment"
     if !fields.isEmpty && walk.isNone then problem binder "expected a record collection item"
     let hidden := item.isNone && walk.isSome
     if let some (table,rowIndex) := (match source with

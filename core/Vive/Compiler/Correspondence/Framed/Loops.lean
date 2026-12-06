@@ -61,7 +61,7 @@ private def collection (site : Site) (binder : Token) (second : Option Token)
       pure ((Surface.Frame.PackedLayout.parse? field.text).map fun fmt => (raw,fmt.bytes))
     | _,_ => pure none
   let declared ← cellFormat? src
-  if second.isNone && r.bounds.isNone && loan.isNone && packed.isNone && declared.isNone &&
+  if !r.assign && second.isNone && r.bounds.isNone && loan.isNone && packed.isNone && declared.isNone &&
       (ty.bind (← read).source.environment.shapes.indexed?).isNone then
     return ← view site src
   let s := src.site
@@ -77,7 +77,11 @@ private def collection (site : Site) (binder : Token) (second : Option Token)
     let at_ := fun key =>
       let cell := Expr.index base s key
       loan.elim cell fun op => Expr.unary op cell
-    let target ← introduce (second.getD binder).text (← typeFor (at_ i))
+    let key := (second.getD binder).text
+    let ty ← typeFor (at_ i)
+    let target ← if !r.assign then introduce key ty
+      else if (← get).scope.fieldNames[key]?.any (·.projected) then name key
+      else ensure key ty
     -- Only a full traversal proves i * width fits by testing i < byteLength / width.
     let key ← if width == 1 then pure i
       else if r.bounds.isNone then pure (Expr.binary (s.token "*%") i (.literalAt s width))

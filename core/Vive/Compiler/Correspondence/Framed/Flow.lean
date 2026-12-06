@@ -138,8 +138,13 @@ def assignments (ctx : SyntaxContext) : List Flow → List String
     let assigned := match head with
       | .atom p => ((Statement.parse ctx p).toOption.map Statement.assigned).getD []
       | .choose _ _ yes no => assignments ctx yes ++ assignments ctx no
+      | .each _ header body =>
+        let inside := assignments ctx body
+        match rangeHead ctx header with
+        | .ok (binder,.collection item src) => if src.assign then (item.getD binder).text :: inside else inside
+        | _ => inside
       | .scope body | .ambient body | .openRecord _ _ body | .arm _ body | .dispatch _ _ body
-      | .repeatBody _ _ body | .each _ _ body | .loop _ _ body | .retry _ body
+      | .repeatBody _ _ body | .loop _ _ body | .retry _ body
       | .handler _ body => assignments ctx body
       | _ => []
     assigned ++ assignments ctx rest

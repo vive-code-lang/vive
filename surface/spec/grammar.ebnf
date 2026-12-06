@@ -377,7 +377,7 @@ static-condition = [ "!" ], ( "true" | "false" | CORE-NAME | family-name )
                  | static-word, ( "==" | "!=" | "<" | "<=" | ">" | ">=" ), static-word ;
 static-word = INT | CORE-NAME | family-name ;
 logical-iteration = "for", CORE-NAME, "in", logical-interval
-                  | "for", [ CORE-NAME, "," ], ( CORE-NAME | opened-place ), "in", logical-value, [ "over", logical-interval ] ;
+                  | "for", [ CORE-NAME, "," ], ( [ "set" ], CORE-NAME | opened-place ), "in", logical-value, [ "over", logical-interval ] ;
 logical-interval = [ logical-value ], "..", logical-value ;
 logical-places = "place", place-alias, { ",", place-alias } ;
 place-alias = alias-part, "=", alias-path | "..", alias-path

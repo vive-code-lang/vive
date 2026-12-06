@@ -1511,6 +1511,33 @@ fn caller(rows) -> sum visited saved
     result = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True, text=True)
     assert result.returncode == 1 and "duplicate local 'value'" in result.stderr, result.stderr
 
+    assigned = work / "assigned"
+    assigned.mkdir()
+    fn = export(assigned, """places: word
+struct Row key:word
+private fn seed value -> item:Row = Row(value)
+fn caller(rows:Row[], first limit) -> last count result
+  if first
+    seed(100, row)?
+  else
+    seed(50, row)?
+  place ..row
+  last count = 0 0
+  on fail goto short
+  for i, set row in rows over first..limit
+    if key == 10 continue
+    if !key break
+    last = i
+    count += 1
+  return last count key
+  short:
+  return last 99 key
+""", [OUT, c.c_size_t, WORD, WORD])
+    check_framed(assigned)
+    assert observe(fn, samples, 4, 2, 1) == (0, 0, 100)
+    assert observe(fn, samples, 4, 0, 9) == (0, 1, 0)
+    assert observe(fn, samples, 4, 3, 9) == (3, 99, 7)
+
 
 def check_return_order(work):
     fn = export(work, """places: word
