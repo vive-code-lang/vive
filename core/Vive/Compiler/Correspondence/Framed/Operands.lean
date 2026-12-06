@@ -29,8 +29,8 @@ def floating (ty : String) : Read Bool := do
 def bitProjection? (ty : String) : Read (Option String) := do
   let source := (← read).source
   let param := source.body.logical.bind (·.floatParam)
-  if source.environment.shapes.scalar? ty == some .word then return some "set"
   let some kind := source.environment.shapes.bitType? ty param | return none
+  if kind == .word then return some "set"
   return some (if kind matches .octet | .integer .. then "int.bits" else "fp.bits")
 
 def bitsConstructor? (target : String) : Read (Option (String × Core.Ty)) := do
@@ -216,6 +216,7 @@ def fromRawBits (site : Site) (ty : String) (kind : Core.Ty)
   match kind with
   | .fp .binary32 => effect site "fp.from_bits" [out,bits] .propagate
   | .fp .binary64 => effect site "fp.from_bits" [out,bits]
+  | .word => effect site "set" [out,bits]
   | _ => effect site "int.bits" [out,bits]
   if direct then return out
   return ← put site dst out

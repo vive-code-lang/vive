@@ -649,9 +649,10 @@ private def bitsConstructor? (target : String) : Compile (Option (String × Core
 private def fromRawBits (site : Site) (ty : String) (repr : Core.Ty)
     (bits : String) (dest : Option String) : Compile String := do
   let dst ← if (← dest.mapM placeType).join == some ty then pure dest.get! else freshSlot ty
-  if let .fp p := repr then
-    emit site (["fp.from_bits",dst,bits] ++ if p == .binary32 then ["?"] else [])
-  else emit site ["int.bits",dst,bits]
+  match repr with
+  | .fp p => emit site (["fp.from_bits",dst,bits] ++ if p == .binary32 then ["?"] else [])
+  | .word => emit site ["set",dst,bits]
+  | _ => emit site ["int.bits",dst,bits]
   if dest == some dst then return dst
   return ← assignSlot site dest dst
 
@@ -664,8 +665,8 @@ private def packedRead (site : Site) (precision : Option IEEE.Precision)
 
 private def bitProjection? (ty : String) : Compile (Option String) := do
   let s ← get
-  if s.shapes.scalar? ty == some .word then return some "set"
   let some source := s.shapes.bitType? ty (s.logical.bind (·.floatParam)) | return none
+  if source == .word then return some "set"
   return some (if source matches .integer .. | .octet then "int.bits" else "fp.bits")
 
 private def encodedWindow? : Expr → Option (Expr × Token × Expr × Expr)

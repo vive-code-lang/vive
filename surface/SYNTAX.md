@@ -886,7 +886,9 @@ choose a different payload.
 
 For integers, choose `u8(x)` to check that the value fits or
 `u8.from_bits(x)` to keep the low eight bits. A signed value's
-`.bits` extends the sign to a full word. See
+`.bits` extends the sign to a full word. `word.from_bits(x)`
+keeps all 64 bits. In a family, `T.bit_width` and `T.is_signed`
+let one algorithm handle different integer representations. See
 [bit conversions](spec/SPEC.md#floating-values-in-logical-frames).
 
 Use a type’s properties to write a single operation for both float formats.

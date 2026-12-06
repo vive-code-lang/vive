@@ -481,6 +481,7 @@ def RecordShapes.scalarEndpoint? (shapes : RecordShapes) (calls : Callables)
   | .lower => return .integer d.lo
   | .upper => return .integer d.hi
   | .width => return .integer d.rep.bits
+  | .signed => return .integer (if d.rep.signed then 1 else 0)
   | _ => none
 
 /-- Resolve the written type through the same file scope as an annotation.

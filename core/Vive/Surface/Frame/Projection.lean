@@ -91,7 +91,7 @@ def RecordShapes.bitType? (shapes : RecordShapes) (name : String) (floatParam : 
   if floatParam == some name then return .var name
   let ty ← shapes.scalar? name
   match ty with
-  | .fp _ | .octet | .integer _ => some ty
+  | .word | .fp _ | .octet | .integer _ => some ty
   | _ => none
 
 def RecordShapes.isInteger (shapes : RecordShapes) (ty : String) (wordAllowed := true) :=

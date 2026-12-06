@@ -2114,6 +2114,9 @@ require the full integer domain. In logical word expressions, `<<%` and
 In a logical body, `T.bit_width` is the width in bits of the declared
 integer or floating representation. A restricted integer range keeps
 the width of its carrier, even when the allowed values fit fewer bits.
+For integers, `T.is_signed` is 1 if that carrier is signed and 0
+otherwise. A range of nonnegative values stored as `i16` is signed.
+`word.from_bits(x)` preserves all 64 bits of a word.
 For a floating type `F`, the following names give integer literals.
 
 | Type | `F.bit_width` | `F.fraction_bits` | `F.exponent_bits` | `F.exponent_bias` |

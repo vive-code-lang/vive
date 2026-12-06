@@ -1032,6 +1032,8 @@ def check_float_endpoints(work):
 types Lane: Sample
 type LaneSample = f32
 type Index = range<0,7,u16>
+type Offset = range<0,7,i16>
+type Raw = word
 struct Tag inf:word nan:word
 family Exponent(read, F)
   private fn read(value:F) -> field:word
@@ -1040,6 +1042,8 @@ instantiate Exponent(exponent32, Sample)
 instantiate Exponent(exponent64, f64)
 fn caller(x) -> a b c
   guard Index.bit_width == 16, word.bit_width == 64, Sample.bit_width == 32
+  guard Offset.is_signed, !Index.is_signed, !Raw.is_signed
+  guard Raw.from_bits(x).bits == x
   guard exponent32(Sample.inf)? == 255, exponent64(1.0)? == f64.exponent_bias
   narrow := -Sample.inf
   wide := f64.nan

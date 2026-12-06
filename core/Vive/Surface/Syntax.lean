@@ -73,12 +73,13 @@ abbrev StatementHeads := Std.HashMap (Nat × Nat) Token
 
 /-- Recognize a numeric type member before resolving the qualified type. -/
 inductive NumericMember where
-  | lower | upper | width | exponentBits | fractionBits | bias | infinity | nan | bits
+  | lower | upper | width | signed | exponentBits | fractionBits | bias | infinity | nan | bits
 
 def NumericMember.named? : String → Option NumericMember
   | "min" => some .lower
   | "max" => some .upper
   | "bit_width" => some .width
+  | "is_signed" => some .signed
   | "inf" => some .infinity
   | "nan" => some .nan
   | "bits" => some .bits
