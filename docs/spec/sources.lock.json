@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "8ef9ed7d0d2063d1da45d460f1e2852e70311e5f",
+  "reviewed_commit": "688fc2fcc078a3c39eee9456fb06d6925318bf70",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18910,5 +18910,5 @@
       "path": "core/Vive/Surface/Frame/Logical/Inputs.lean"
     }
   ],
-  "review_reason": "Review single and windowed Philox, scoped place edits, grouped argument scanning and dense length evidence."
+  "review_reason": "Review scoped refusal cleanup, captured collection edits and literal replacements on integer map edges."
 }

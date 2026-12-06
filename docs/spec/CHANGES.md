@@ -60,6 +60,13 @@ the declaration with `[checked]`, `[wrapping]` or either followed by
   can fill a whole sequence of blocks or a window starting at any
   lane. Both share the single-block permutation and counter order.
 
+- [`using on fail name := acquire()?`](../../surface/SYNTAX.md) installs
+  cleanup only after acquisition succeeds. A successful scope may
+  move the owner to its caller. Use `using` for cleanup on both exits.
+- An [integer map](../../core/design/loop-optimizer.md) can replace
+  a tested value with a literal independently in each lane. Both
+  kinds of lane map respect the worker’s saved banks.
+
 Existing callers need no changes. If a call relied on two separated
 names being read as a single name, write that name without a space.
 
@@ -8713,3 +8720,5 @@ Interface review at `d847b3de19332e02d49d6dff07c3f7e4d64abecb`: Check positional
 Interface review at `44df3a55a82e831f3f5530369b5615f8ab40b2c0`: Review lexical arithmetic, dense borrows and conditional inputs in checked loops.
 
 Interface review at `8ef9ed7d0d2063d1da45d460f1e2852e70311e5f`: Review single and windowed Philox, scoped place edits, grouped argument scanning and dense length evidence.
+
+Interface review at `688fc2fcc078a3c39eee9456fb06d6925318bf70`: Review scoped refusal cleanup, captured collection edits and literal replacements on integer map edges.
