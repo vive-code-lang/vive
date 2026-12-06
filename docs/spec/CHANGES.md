@@ -7966,3 +7966,5 @@ Interface review at `aa816cd092970bb51921c4fad5eaa609a2a3a389`: Reviewed S-FRAME
 Interface review at `6ceb1ab6b6973591fc37b8714916d8cf9891496c`: Review file and procedure code names, static substitution, and the unchanged member values at the Core boundary
 
 Interface review at `17945788a60708342fccdbd6d953d63baf1ca861`: Review product declarations, typed headers and code tables, whole views, and statement block placement.
+
+Interface review at `38103cf27b4e4c28aa5beb72eedf4adf833941e7`: Preserve instruction labels and file settings across physical procedures and lookup expansion.
