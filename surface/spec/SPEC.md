@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.450 / contract 463.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `a9e1d70f1a7119e586040b025e166fcbd21ac4f2`.
+> **Paired edition 0.1-draft.451 / contract 464.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `e93232cff5b51afe690df0db0ec6e0b4ee1ecee4`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1192,9 +1192,9 @@ ambient-bits = INT | "(", ambient-bits, ")" ;
 ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", ambient-expression, ")"
              | ambient-name, [ "(", ambient-expressions, ")" ] ) ;
 ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
-local-type-names = "types", path, ":", IDENT, { IDENT }, NEWLINE
-                 | "private", "type", IDENT, "=", path, NEWLINE ;
-logical-declaration = local-type-names | ambient-declaration | logical-type-decl | code-declaration | code-default | column-default | static-code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
+local-names = ( "types" | "calls" ), path, ":", IDENT, { IDENT }, NEWLINE
+            | "private", "type", IDENT, "=", path, NEWLINE ;
+logical-declaration = local-names | ambient-declaration | logical-type-decl | code-declaration | code-default | column-default | static-code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
                     | "imports", CORE-NAME, { CORE-NAME }, NEWLINE
                     | "namespace", [ CORE-NAME ], NEWLINE
                     | fragment-header, NEWLINE,
@@ -1219,7 +1219,7 @@ static-code-declaration = "static", "codes", code-name, [ "c", [ code-name ] ],
                           INDENT, "columns", code-column, { code-column }, NEWLINE,
                           [ "order", "by", "name", NEWLINE ], projected-rows, DEDENT, "end", NEWLINE ;
 projected-rows = projected-row, { projected-row } ;
-projected-row = ( code-member | family-name ), { code-attribute | family-symbol }, NEWLINE
+projected-row = ( code-member | family-name ), { [ code-name, ":" ], ( code-attribute | family-symbol ) }, NEWLINE
               | "static", "for", family-parameters, "in", ( code-name | family-name | family-rows ),
                 NEWLINE, INDENT, projected-rows, DEDENT ;
 code-rows = code-row, { code-row } ;
@@ -1238,7 +1238,8 @@ column-type = ( "u8" | "u16" | "u32" | "u64" ), [ "<", code-name, ">" ] | "f32" 
 column-default = "columns", ":", { code-name, ":", column-type }, NEWLINE ;
 code-column = code-name, [ ":", column-type ], [ "=", code-attribute ] ;
 code-entries = code-entry, { code-entry } ;
-code-entry = code-member, { code-attribute }, NEWLINE | INDENT, code-entries, DEDENT ;
+code-entry = ( code-member | code-group ), { [ code-name, ":" ], code-attribute }, NEWLINE | INDENT, code-entries, DEDENT ;
+code-group = "(", code-member, { code-member }, ")" ;
 code-attribute = code-number | code-name | "-", INT | [ "-" ], FLOAT | BYTE-STRING ;
 family-declaration = family-member | logical-type-decl | ambient-declaration ;
 family-member = logical-procedure | logical-provider | "arithmetic", ( "checked" | "wrapping" ), NEWLINE
@@ -1373,7 +1374,8 @@ frame-import = "import", ( STRING | frame-word ), [ "as", CORE-NAME ], ";" ;
 frame-procedure = "proc", frame-word, [ "cold" ], "(", [ frame-formal, { ",", frame-formal } ], ")",
                   "ok", frame-arguments, "err", frame-arguments, frame-block ;
 frame-formal = [ "val" ], frame-word ;
-frame-directive = frame-word, frame-arguments, ( ";" | "{", { frame-word, frame-arguments, ";" }, "}" ) ;
+frame-directive = frame-word, frame-arguments, ( ";" | "{", { frame-word, frame-arguments, ";" }, "}" )
+                | "codes", frame-arguments, "{", { ( frame-word | "(", code-name, { code-name }, ")" ), frame-arguments, ";" }, "}" ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
 frame-argument = [ "edit" | "move" | "take" | "&" ], frame-word | logical-value | ".." | "group", frame-arguments
                | [ "edit" ], frame-word, "[", ( ".." | logical-value, ",", logical-value ), "]"
@@ -1432,6 +1434,8 @@ frame-assignment = frame-index-store | frame-place, "=", logical-values
 logical-operation = ( CORE-NAME | family-name ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
 logical-operand = ( CORE-NAME | family-name | relative-code | INT | FLOAT | BYTE-STRING | ".." ), { frame-part } ;
 logical-update = frame-place, numeric-op, "=", logical-value ;
+member-writes = "set", frame-place, "(", member-write, { ",", member-write }, ")" ;
+member-write = CORE-NAME, [ ":", logical-value ] ;
 frame-place = ( CORE-NAME | family-name ), { ".", CORE-NAME | "[", ( ".." | logical-value, [ ",", logical-value ] ), "]" } ;
 logical-values = logical-value, { ",", logical-value } ;
 logical-result = logical-value | "..", field-literal ;
@@ -1457,6 +1461,8 @@ logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } | logical-
 static-bytes = "static", "bytes", CORE-NAME, [ "as", CORE-NAME ] ;
 (* Each initialized local binds one destination. *)
 logical-local = logical-group | ( CORE-NAME | family-name ), [ "?" ], [ ":", frame-word ], "=", logical-value ;
+(* A complete statement after then occupies a branch-local block. *)
+logical-inline = [ "else" ], "if", logical-condition, "then", logical-line ;
 logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local } ) | parallel-call, [ frame-successors | "either" ] | [ call-policy ], logical-operation, logical-operand, { logical-operand }, [ frame-successors ]
                  | "..", "body" (* once inside a statement fragment *)
                  | fragment-call
@@ -1465,7 +1471,7 @@ logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
                  | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value
                  | CORE-NAME, ":=", logical-values
                  | CORE-NAME, ",", CORE-NAME, { ",", CORE-NAME }, ":=", logical-results
-                 | logical-places | logical-update
+                 | logical-places | logical-update | member-writes
                  | ( logical-operation, frame-arguments | call-policy, logical-operation, policy-arguments ), [ frame-successors | "either" | "or", "retry" ]
                  | "guard", logical-values, [ frame-successors ]
                  | "if", logical-condition, ( ( "return" | "fail" ), [ logical-results ] | "break" | "continue" | "goto", CORE-NAME )
@@ -1474,7 +1480,7 @@ logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
                  | logical-cleanup
                  | static-bytes
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
-logical-control = ( fragment-call | lexical-head | logical-using | "on", "fail" | "with", "ambient" | logical-opening
+logical-control = logical-inline | ( fragment-call | lexical-head | logical-using | "on", "fail" | "with", "ambient" | logical-opening
                     | "retry" | "repeat", [ logical-value ] | "if", logical-condition | "else", [ "if", logical-condition ] | "while", logical-condition
                     | logical-iteration
                     | "static", ( "for" | "expand" ), family-parameters, "in", ( family-body-rows | code-name )
@@ -1581,7 +1587,7 @@ logical-statement = logical-cleanup, ";" | static-bytes, ";" | "with", "ambient"
                   | "on", "fail", ( frame-block | frame-statement )
                   | logical-places, ";" | logical-opening, frame-block
                   | "retry", frame-block | logical-iteration, frame-block
-                  | frame-assignment, ";" ;
+                  | ( frame-assignment | member-writes ), ";" ;
 
 place-arm = CORE-NAME, [ place-bindings ], "=>", frame-block ;
 indented-interface = "interface", CORE-NAME, NEWLINE, INDENT,

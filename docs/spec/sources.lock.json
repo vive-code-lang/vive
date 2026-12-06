@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "a9e1d70f1a7119e586040b025e166fcbd21ac4f2",
+  "reviewed_commit": "e93232cff5b51afe690df0db0ec6e0b4ee1ecee4",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18769,11 +18769,14 @@
       "path": "core/Vive/Source/AssemblyText.lean"
     },
     {
-      "path": "core/Vive/Source/LocalTypes.lean"
+      "path": "core/Vive/Surface/Frame/Family/Private.lean"
     },
     {
-      "path": "core/Vive/Surface/Frame/Family/Private.lean"
+      "path": "core/Vive/Source/LocalNames.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Logical/Updates.lean"
     }
   ],
-  "review_reason": "Cover borrowed inputs, hygienic expansion, scoped types, assembly, typed bounds and retained literal sites in draft 450."
+  "review_reason": "Review receiver modes, ordered writes, short branches, grouped code tables, host declarations and paired reads in draft 451."
 }

@@ -4,6 +4,34 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 451 / contract 464 — write through typed receivers and share table rows
+
+Under [S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001),
+`calls lane: next` makes `lane_next` available as `next` in the
+current file. A method can use a record field as its receiver.
+The first live parameter determines whether the call edits or
+borrows the receiver. A shared loan starts before later arguments,
+so an argument that edits the same storage is rejected. Evaluate that
+edit before the call if the receiver should observe the new value.
+Transfers still require an explicit `move`.
+
+Under [S-FRAME-003](../../surface/spec/SPEC.md#s-frame-003),
+`if test then statement` runs one ordinary statement when the
+test succeeds. `set rows[i](left, right: x)` selects the row
+once and writes each field in order. A later refusal preserves
+earlier writes.
+
+[Code tables](../../core/design/packages.md#attach-attributes-to-named-codes)
+can group distinct names that share attributes. A labeled cell
+overrides one default. Each name keeps its own C entry.
+
+[Numeric formatting](../../core/std/serialization.md#formatting-words)
+can write decimal and hex digits into the end of a supplied buffer.
+`ReserveSlots` grows sparse storage while preserving item positions.
+The [package builder](../../python/README.md) shares declarations across
+C exports and can reuse a named cache across checkouts. It rechecks
+source permissions when a symlink changes the source location.
+
 ## Draft 450 / contract 463 — name a borrowed input once and reuse its fields
 
 Under [S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001),
@@ -8024,3 +8052,5 @@ Interface review at `a6aa0086f166f1bb7dd66b4b41cd414d82482a4c`: Review local typ
 Interface review at `1729d4fbe70d630fb487a1ba4b08e7cc3da72d5b`: Review local type bindings, borrowed inputs, hygienic expansion, literals, typed limits and assembly under draft 450.
 
 Interface review at `a9e1d70f1a7119e586040b025e166fcbd21ac4f2`: Cover borrowed inputs, hygienic expansion, scoped types, assembly, typed bounds and retained literal sites in draft 450.
+
+Interface review at `e93232cff5b51afe690df0db0ec6e0b4ee1ecee4`: Review receiver modes, ordered writes, short branches, grouped code tables, host declarations and paired reads in draft 451.
