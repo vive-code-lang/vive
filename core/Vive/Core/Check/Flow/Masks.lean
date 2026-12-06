@@ -7,13 +7,23 @@ import Vive.Core.IR.Operands
 namespace Vive.Core.Check.Flow
 
 @[inline] def bit (includePartitions : Bool) (s : SlotState) : Bool :=
-  s.present == some true || (includePartitions && (s matches .partitioned _ true))
+  (inline s.present).getD false || (includePartitions && (s matches .partitioned _ true))
 
-def occupancyOf (live : Live) (includePartitions := false) : Occupancy := Id.run do
-  let mut state := if live.size ≤ 64 then Occupancy.narrow 0 else Occupancy.wide {}
-  for h : i in [:live.size] do
-    if bit includePartitions live[i] then state := state.set i true
-  return state
+@[inline] def shiftIn (p : Bool) (slot : SlotState) (bits : UInt64) :=
+  bits <<< 1 ||| (if bit p slot then 1 else 0)
+
+/-- The first slot supplies the low bit. Missing high slots in the last word stay zero. -/
+def occupancyWord (live : Live) (includePartitions : Bool) (start : Nat) : UInt64 :=
+  live.foldr (shiftIn includePartitions) 0 (start + 64) start
+
+def occupancyOf (live : Live) (includePartitions := false) : Occupancy :=
+  if live.size ≤ 64 then .narrow (occupancyWord live includePartitions 0).toNat
+  else .wide <| Id.run do
+    let mut words : Std.TreeMap Nat UInt64 := {}
+    for i in [:(live.size + 63) / 64] do
+      let bits := occupancyWord live includePartitions (64 * i)
+      words := if bits == 0 then words else words.insert i bits
+    return words
 
 @[inline] def refreshAll (op : Op) := op matches .bank .cleanup
 

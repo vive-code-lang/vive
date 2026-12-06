@@ -189,6 +189,9 @@ instance : Repr Occupancy := ⟨fun occ n => reprPrec occ.mask n⟩
 
 @[simp] theorem empty_wide (i : Nat) : (wide {}).contains i = false := Storage.empty_wide i
 
+theorem contains_wide (ws : Std.TreeMap Nat UInt64) (i : Nat) :
+    (wide ws).contains i = (ws.getD (i/64) 0).toNat.testBit (i%64) := Storage.read_wide ws i
+
 theorem eq_of_mask {x y : Occupancy} (same : x.mask = y.mask) : x = y := by
   induction x using Quot.inductionOn
   induction y using Quot.inductionOn

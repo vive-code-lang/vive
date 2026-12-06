@@ -2737,7 +2737,11 @@ Refreshing an interface from an archive can reconstruct this graph from
 the checked declarations. [The selection proof](../../proofs/lean/ViveProofs/Packages/Selection.lean)
 shows that both routes select the same procedures.
 
-Checked bodies record which slots are occupied at each instruction. When
+Checked bodies record which slots are occupied at each instruction. The
+checker builds each group of 64 bits once and skips empty groups in a
+wide frame. Later changes update just the relevant group. The
+[occupancy proof](../Vive/Core/Check/Flow/Presence.lean)
+relates both operations to the state of each slot. When
 a mask needs more than 64 bits, the writer stores just the words that
 changed since the preceding instruction. [The decoder restores every
 mask](../Vive/Compiler/Package/MaskDeltas.lean). Existing archives with
