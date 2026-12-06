@@ -444,6 +444,12 @@ def run(source, cases, work, binary, lake, cc, flags=()):
     if not flags:
         subprocess.run([lake, "env", "lean", "--run", HERE.parent / "ByteFrames.lean", source, data],
                        cwd=CORE, check=True)
+    if "lookup_scale" in names:
+        # A destination inside a complete table would change later lookups.
+        table = ct.create_string_buffer(bytes(range(128)))
+        before = table.raw
+        assert not image.vive_test_lookup_scale(bytes(16), 16, table, 128, ct.byref(table, 4), 64)
+        assert table.raw == before
     if "sobel_icl" in names:
         # The public byte-loan adapter rejects overlap before any store.
         call = image.vive_test_sobel_icl

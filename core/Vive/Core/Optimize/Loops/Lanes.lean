@@ -29,7 +29,4 @@ def plan? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : Fa
     guard (plan.fittedMap && plan.reductions.isEmpty)
   return plan
 
-def Plan.backingViews (plan : Plan p) (views : Array Nat) : Array Nat :=
-  if plan.needsBacking then plan.spans.foldl (fun vs span => vs.push span.view) views else views
-
 end Vive.Core.Loops.Lanes

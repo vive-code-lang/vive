@@ -151,6 +151,10 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
     let mut guards := [if fitted && minimum == 1 then "nonempty fitted prefix" else s!"at least {minimum} complete lanes"] ++
       (v.physicalSpans view.admittedByteLoans).map (fun span => s!"{window span} covers the prefix")
     let laneOutputs := Report.LaneOutput.ofPlan v view.admittedByteLoans
+    guards := guards ++ v.tables.flatMap fun (table,bytes) =>
+      s!"extent({slot table}) covers {bytes} table bytes" ::
+      (v.tableConflicts view.admittedByteLoans table).map fun dst =>
+        s!"table {slot table} and {slot dst} are disjoint"
     for output in laneOutputs do guards := guards ++ output.guards slot
     if v.body.ambient then
       guards := guards ++ ["the caller's floating controls allow grouped arithmetic"]

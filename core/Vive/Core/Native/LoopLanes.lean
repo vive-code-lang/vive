@@ -289,7 +289,7 @@ def render (e : Emitter) (plan : Plan e.proc) (minimum := 0) : String := Id.run 
   let stop := e.arg plan.limit
   let minimum := max minimum (plan.compactionWidth?.getD 0)
   let tests := if minimum ≤ 1 then [] else [s!"{start} < {stop} && {stop} - {start} >= UINT64_C({minimum})"]
-  let tests := tests ++ plan.cGatherTests e.place e.arg
+  let tests := tests ++ plan.cGatherTests e.place e.arg e.admittedByteLoans
   let guardLength := fun (body : String) => if tests.isEmpty then body else
     "if (" ++ String.intercalate " && " tests ++ ") " ++ "{" ++ "\n" ++ body ++ "\n}"
   return guardLength orderedBody

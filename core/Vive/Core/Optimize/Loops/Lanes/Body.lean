@@ -23,6 +23,8 @@ structure Plan (p : CheckedProc) where
   cursors : Array Nat
   reductions : Array Reduction
   writebacks : Array (Nat × Value)
+  /-- The largest required byte extent for each indexed table. -/
+  tables : List (Nat × Nat)
   origins : Std.HashMap Nat Backing
   expandedInstructions : Nat
   testAt : ∃ cmp left right yes no,
@@ -162,11 +164,15 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   guard (!lap.body.stores.isEmpty || !reductions.isEmpty || !lap.body.tests.isEmpty)
   let body := lap.body
   let bounds := Thunk.mk fun _ => body.upperBounds
+  let mut tables : Std.HashMap Nat Nat := {}
   for term in body.terms do
     if let .gather view layout index := term then
-      guard (ty view == .bytes && ok index && gatherExtent bounds.get layout index < UInt64.size)
+      guard (ty view == .bytes && ok index)
+      let bytes := gatherExtent bounds.get layout index
+      guard (bytes < UInt64.size)
+      tables := tables.insert view (max bytes (tables.getD view 0))
   return ⟨head,counter,limit,body,bounds,rfl,Thunk.mk (fun _ => body.wordRanges),rfl,
-    cursors,reductions,writes,{},64+4*members.size-lap.mapperSteps,⟨cmp,left,right,yes,no,h⟩,none,
+    cursors,reductions,writes,tables.toList,{},64+4*members.size-lap.mapperSteps,⟨cmp,left,right,yes,no,h⟩,none,
     body.transfer? counter reductions bounds,rfl⟩
 
 def compile? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
@@ -249,8 +255,7 @@ structure PairedMap (plan : Plan p) where
     paired fields. Scalar inputs require no additional byte streams. -/
 def Plan.sharedMap? (plan : Plan p) : Option (PairedMap plan) := do
   let (dst,_) ← plan.body.singleStore?
-  guard (dst.contiguous && plan.body.windows.isEmpty &&
-    !(plan.body.terms.any fun t => t matches .gather ..) &&
+  guard (dst.contiguous && plan.body.windows.isEmpty && plan.tables.isEmpty &&
     plan.stridedMapCandidate && plan.compactionWidth?.isNone && plan.transfer.isNone)
   if dense : ∀ s ∈ plan.spans, s.paired.contiguous ∧ s.cursor = plan.counter ∧
       s.offset = 0 ∧ s.view = dst.view ∧ s.layout = dst.layout then
@@ -277,6 +282,20 @@ inductive FieldMove where
   | paired
   | descending (transfer : Transfer)
 
+/-- A dependency between a read stream and the record written each lap. -/
+inductive SeparationRule where
+  | disjointViews | admittedLoans | sameLane | forwardOnly
+  | disjointPrefix | identicalOrDisjointPrefix | disjointGroup | identicalOrDisjointGroup
+  deriving Repr
+
+/-- Separation of the whole views is independent of the access pattern. -/
+private def Plan.disjoint? (plan : Plan p) (admitted : Bool) (src dst : Nat) : Option SeparationRule := do
+  let x ← plan.origins[src]?
+  let y ← plan.origins[dst]?
+  if x.apart y then return .disjointViews
+  guard (admitted && x.apartByLoan p.decl y)
+  return .admittedLoans
+
 /-- A read and store between independent ranges may advance in opposite
     directions or retain one field of an interleaved record. -/
 def Plan.fieldMove? (plan : Plan p) (admitted : Bool) : Option FieldMove := do
@@ -285,9 +304,7 @@ def Plan.fieldMove? (plan : Plan p) (admitted : Bool) : Option FieldMove := do
   guard (src.cursor == plan.counter && dst.cursor == plan.counter &&
     src.layout == dst.layout && !(src.contiguous && dst.contiguous))
   guard (plan.body.reads.size == 1 && plan.body.windows.isEmpty && plan.stridedMapCandidate)
-  let x ← plan.origins[src.view]?
-  let y ← plan.origins[dst.view]?
-  guard (x.apart y || (admitted && x.apartByLoan p.decl y))
+  guard (plan.disjoint? admitted src.view dst.view).isSome
   if src.descending || dst.descending then return .descending ⟨src,dst⟩
   guard (src.paired.contiguous && dst.paired.contiguous)
   -- A full word per lane plus a second read stream makes preserving the
@@ -326,11 +343,12 @@ def Plan.samplePeriod? (plan : Plan p) : Option Nat := do
 def Plan.needsBacking (plan : Plan p) : Bool :=
   plan.transfer.isNone && !plan.body.stores.isEmpty && (!plan.fittedMap || plan.hasFloat || plan.stridedMapCandidate)
 
-/-- A dependency between a read stream and the record written each lap. -/
-inductive SeparationRule where
-  | disjointViews | admittedLoans | sameLane | forwardOnly
-  | disjointPrefix | identicalOrDisjointPrefix | disjointGroup | identicalOrDisjointGroup
-  deriving Repr
+/-- An arbitrary table index can depend on a store from any earlier lap.
+    An ordered or same-lane stream rule does not prove separation here. -/
+def Plan.tableConflicts (plan : Plan p) (admitted : Bool) (table : Nat) : List Nat :=
+  plan.body.stores.toList.filterMap fun store =>
+    let dst := store.window.first.view
+    if (plan.disjoint? admitted table dst).isSome then none else some dst
 
 /-- Packed stores may cross both reads and earlier stores of other laps.
     Check each pair of output streams once. -/
@@ -348,12 +366,8 @@ def Plan.separationRules (plan : Plan p) (admitted : Bool) (output := 0) : List 
   let pointwise := plan.fittedMap && stores.fields.size == 1
   let unitGroup := !plan.fittedMap && stores.fields.size == 1 && dst.unitByte
   let compact := plan.compactionWidth?.isSome
-  let target := plan.origins[dst.view]?
   let rule := fun (src : Span) => Id.run do
-    if let some x := plan.origins[src.view]? then
-      if let some y := target then
-        if x.apart y then return SeparationRule.disjointViews
-        if admitted && x.apartByLoan p.decl y then return .admittedLoans
+    if let some proof := plan.disjoint? admitted src.view dst.view then return proof
     if compact && dst.compacts src then return .forwardOnly
     if !plan.body.readsAfterStore && stores.window.containsInStride src then return .sameLane
     if pointwise && dst.sameStep src then return .identicalOrDisjointPrefix
@@ -365,15 +379,26 @@ def Plan.separationRules (plan : Plan p) (admitted : Bool) (output := 0) : List 
     let src := if paired then s.paired else s
     (src, rule src)
 
-/-- Keep the header origins used by this map. Loan admission is a property
-    of the selected export and is consulted when resolving each dependency. -/
+/-- Request and retain the same origins. A sequential map may still
+    need separation for its tables even if its other reads stay ordered. -/
+def Plan.backingViews (plan : Plan p) (views : Array Nat) : Array Nat := Id.run do
+  if plan.body.stores.isEmpty then return views
+  let mut views := views
+  if plan.needsBacking then
+    for s in plan.body.requiredSpans do views := views.push s.view
+  else if !plan.tables.isEmpty then
+    for store in plan.body.stores do views := views.push store.window.first.view
+  for (table,_) in plan.tables do views := views.push table
+  return views
+
 def Plan.withBacking (plan : Plan p) (backing : Backings p) : Plan p := Id.run do
-  unless plan.needsBacking do return plan
+  let views := plan.backingViews #[]
+  if views.isEmpty then return plan
   let slots := p.decl.slots.toArray
   let mut origins : Std.HashMap Nat Backing := {}
-  for s in plan.body.requiredSpans do
-    if slots[s.view]!.ty.isByteView then
-      if let some b := backing.at? plan.header s.view then origins := origins.insert s.view b
+  for view in views do
+    if slots[view]!.ty.isByteView then
+      if let some b := backing.at? plan.header view then origins := origins.insert view b
   return {plan with origins}
 
 private def markTerm (used : Array Bool) : Value → Array Bool
