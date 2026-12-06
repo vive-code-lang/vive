@@ -1,6 +1,4 @@
-import word_byte_search.vive
-import byte_vector.vive
-import utf8_scalar.vive
+imports word_byte_search byte_vector utf8_scalar
 
 places: word
 
@@ -152,17 +150,14 @@ private fn borrowed_prefix src val pos end room -> window
     goto next
   window = acc
 
-namespace utf8
-
-fn validate edit src -> valid ! valid, error:word
-  let window used
-  n = src.len
-  valid = 0
+# The caller supplies the next byte window. On refusal, valid is the byte
+# offset and error is the invalid sequence length, or zero for truncation.
+fragment ScanUtf8()
   scan:
   if valid != n
     room = n - valid
-    borrowed_prefix src valid n .. else truncated
-    window .. else invalid
+    ..body
+    utf8_window .. else invalid
     valid += used
     drop window, used
     goto scan
@@ -172,6 +167,15 @@ fn validate edit src -> valid ! valid, error:word
     truncated:
     error = 0
     fail
+
+namespace utf8
+
+fn validate edit src -> valid ! valid, error:word
+  let window used
+  n = src.len
+  valid = 0
+  expand ScanUtf8()
+    borrowed_prefix src valid n .. else truncated
 
 # Only validated byte vectors enter this private representation.
 private record Utf8String encoded:ByteVector
@@ -194,55 +198,42 @@ fn string_from_bytes edit src -> text
   refused:
   fail
 
-fn string_len(edit text:ref<Utf8String>) -> size
-  encoded = &text.encoded
-  byte_vector_len encoded size else refused
-  return
-  refused:
-  fail
+signature StringRead(edit ..text:&Utf8String)
 
-fn string_is_empty(edit text:ref<Utf8String>) -> result
+fn string_len(..StringRead) -> size
+  vec = &encoded
+  byte_vector_len .. ?
+
+fn string_is_empty(..StringRead) -> result
   size = string_len(..)?
   result = size == 0
 
-fn string_is_char_boundary edit text:ref<Utf8String> index -> result
+fn string_is_char_boundary(..StringRead, index) -> result
   let size
-  encoded = &text.encoded
-  byte_vector_len encoded size else refused
+  vec = &encoded
+  byte_vector_len .. ?
   if index >= size
     result = index == size
-    goto done
-  byte_vector_get encoded .. else refused
-  byte &= 192
-  select.eq result byte 128 0 1
-  done:
-  return
-  refused:
-  fail
+  else
+    byte_vector_get .. ?
+    byte &= 192
+    select.eq result byte 128 0 1
 
-fn string_write edit text:ref<Utf8String> edit out:mutbytes offset
-  encoded = &text.encoded
-  byte_vector_write encoded .. else refused
-  return
-  refused:
-  fail
+fn string_write(..StringRead, edit out:mutbytes, offset)
+  vec = &encoded
+  byte_vector_write .. ?
+
+fn string_find_octets(..StringRead, val first count wanted second width reverse) -> at
+  vec = &encoded
+  byte_vector_find_octets .. ?
+
+fn string_find_byte(..StringRead, val first count wanted reverse) -> at
+  return string_find_octets(.., second: 0, width: 1)?
 
 # Read one byte without exposing the private packing or an unchecked pointer.
-fn string_find_octets edit text:ref<Utf8String> val first count wanted second width reverse -> at
-  encoded = &text.encoded
-  byte_vector_find_octets encoded .. else absent
-  return
-  absent:
-  fail
-
-fn string_find_byte edit text:ref<Utf8String> val first count wanted reverse -> at = string_find_octets(edit text, first, count, wanted, 0, 1, reverse)?
-
-fn string_byte edit text:ref<Utf8String> index -> value
-  encoded = &text.encoded
-  byte_vector_get encoded index value else absent
-  return
-  absent:
-  fail
+fn string_byte(..StringRead, index) -> value
+  vec = &encoded
+  byte_vector_get .. value ?
 
 namespace
 
@@ -250,20 +241,8 @@ private fn validate_byte_vector(edit vec:ref<ByteVector>) -> valid ! valid, erro
   let n window used
   valid = 0
   byte_vector_len vec n else truncated
-  scan:
-  if valid != n
-    room = n - valid
+  expand ScanUtf8()
     byte_vector_prefix_word vec valid window else truncated
-    utf8_window .. else invalid
-    valid += used
-    drop window, used
-    goto scan
-    invalid:
-    valid += used
-    fail
-    truncated:
-    error = 0
-    fail
 
 namespace utf8_string
 
@@ -278,12 +257,9 @@ fn from_byte_vector take vec:ByteVector -> text ! vec, valid:word, error:word
 fn into_bytes take text -> vec:ByteVector
   unpack text vec
 
-fn capacity(edit text:ref<Utf8String>) -> capacity
-  encoded = &text.encoded
-  byte_vector_capacity encoded capacity else failed
-  return
-  failed:
-  fail
+fn capacity(..StringRead) -> capacity
+  vec = &encoded
+  byte_vector_capacity .. ?
 
 namespace
 
@@ -349,13 +325,8 @@ fn shrink_to_fit(edit text)
 fn push edit text edit scalar:Utf8Scalar
   let wire width
   wire, width = utf8_scalar_encode(..)?
-  unpack text encoded
-  byte_vector_append_word encoded wire width else refused
-  pack text encoded
-  return
-  refused:
-  pack text encoded
-  fail
+  with edit text as ..
+    byte_vector_append_word(edit encoded, wire, width)?
 
 fn insert edit text val at edit scalar:Utf8Scalar
   let boundary wire width
@@ -376,7 +347,7 @@ fn insert edit text val at edit scalar:Utf8Scalar
 
 namespace
 
-private fn string_boundary_range(edit text:ref<Utf8String>, val first stop)
+private fn string_boundary_range(..StringRead, val first stop)
   guard first <= stop
   boundary = utf8_string_is_char_boundary(.., first)?
   guard boundary == 1
@@ -469,32 +440,25 @@ fn split_off edit text val at -> tail:Utf8String
   fail
 
 # The logical prefix contains at most eight live bytes, left aligned.
-fn prefix_word edit text:ref<Utf8String> val from -> value
-  bytes = &text.encoded
-  if try byte_vector_prefix_word(bytes, from, value) return
-  fail
+fn prefix_word(..StringRead, val from) -> value
+  vec = &encoded
+  byte_vector_prefix_word vec from value ?
 
 # Byte comparison can start inside a scalar without making a string view.
 # The pattern library exposes only results tied to valid original views.
-fn equal_bytes edit text:ref<Utf8String> val start edit pattern:ref<Utf8String> val from count -> equal
+fn equal_bytes(..StringRead, val start, edit pattern:&Utf8String, val from count) -> equal
   let right:ref<ByteVector>
-  left = &text.encoded
+  left = &encoded
   right = &pattern.encoded
-  byte_vector_equal_range .. else invalid
-  return
-  invalid:
-  fail
+  byte_vector_equal_range .. ?
 
 # The typed slice keeps the original string allocation borrowed, including
 # when the requested range is empty.
-fn bytes_range edit text:ref<Utf8String> val first count -> part:slice<u8>@text
-  vec = &text.encoded
-  byte_vector_slice .. else held
-  return
-  held:
-  fail
+fn bytes_range(..StringRead, val first count) -> part:slice<u8>@text
+  vec = &encoded
+  byte_vector_slice .. ?
 
-fn as_bytes(edit text:ref<Utf8String>) -> part:slice<u8>@text
+fn as_bytes(..StringRead) -> part:slice<u8>@text
   size = len(..)?
   bytes_range text 0 size part?
 

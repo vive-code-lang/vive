@@ -73,7 +73,7 @@ native=run([out/'native',out/'corpus.bin',out/'oracle.bin']).strip()
 reference=run(['lean','--run',HERE/'Reference.lean',source,out/'reference-cases.tsv']).strip()
 bad=out/'forge.vive'
 bad.write_text('import '+os.path.relpath(CORE/'std/utf8.vive',out)+"""
-proc bad in value:PackedBytes text?:Utf8String ok text err value
+proc bad in value:ByteVector text?:Utf8String ok text err value
   pack text value
   return ok
 end
