@@ -83,13 +83,21 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
       let sites := String.intercalate ", " (motion.items.toList.map fun item => s!"^{item.pc}")
       return recipe s!"ordered invariant motion at {sites}" (some [])
     | .objects _ c _ =>
-      let range := s!"[{slot c.index}, {arg c.limit})"
+      let (start,target) := match c.destination with
+        | .indexed v counter _ => (slot counter,slot v)
+        | .append b _ => (s!"len({slot b})",s!"capacity({slot b})")
+      let range := s!"[{start}, {arg c.limit})"
+      let fits := fun (extent : String) => match c.destination with
+        | .indexed .. => s!"{range} fits {extent}"
+        | .append .. => s!"prefix of {range} within {extent}"
       match c.input with
       | .copy source => return recipe "typed range copy" (some
-          [s!"{range} fits {slot source} and {slot c.destination}",
-           s!"disjoint ranges of {c.shape.layout.size}-byte elements"])
-      | .fill item => return recipe "typed range fill" (some
-          [s!"{range} fits {slot c.destination}", s!"{slot item} has a known repeated-byte representation"])
+          [fits s!"{slot source} and {target}", s!"disjoint ranges of {c.shape.layout.size}-byte elements"])
+      | .fill item =>
+        let value := match c.destination with
+          | .indexed .. => [s!"{arg item} has a known repeated-byte representation"]
+          | .append .. => []
+        return recipe "typed range fill" (some (fits target :: value))
     | .elements _ m =>
       let mut guards := [s!"{slot m.read} = 0 and {slot m.written} = 0",
         s!"{slot m.length} = extent({slot m.source}) and is divisible by {m.input.bytes}",

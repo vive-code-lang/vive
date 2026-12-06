@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Facts
 import Vive.Core.Optimize.Loops.Backing
+import Vive.Core.Optimize.Loops.WordPath
 
 namespace Vive.Core.Loops.Ordered
 
@@ -84,6 +85,10 @@ private def Lap.step (s : Lap) (slots : Array Slot) (pc : Nat) : Op → Option L
   | .scalar d (.integer ⟨.cast,src,dst⟩ a _) => s.cast d a src dst
   | .scalar d (.octetOfWord a) => s.cast d a IntDomain.word.rep .octet
   | .scalar d (.wordOfOctet i) => s.cast d (.reg i) IntDomain.octet.rep .word
+  | .scalar d op => do
+    let a ← copiedOperand? op
+    guard slots[d]!.ty.isScalar
+    return (s.uses [a]).write d (s.value a)
   | .drop d | .clear d => do
     guard slots[d]!.ty.isScalar
     return (s.uses [.reg d]).write d .vacant

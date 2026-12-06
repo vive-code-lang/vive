@@ -60,6 +60,15 @@ def main():
         assert any(o["kind"] == "lanes" and o["disposition"] == "selected"
                    for profile in worker["profiles"] for o in profile["plan"]["offers"])
 
+    # A fill has no input stream. Advancing a local index or the buffer
+    # length alone must still give the planner a contiguous destination.
+    for entry, proc, recipe in (("append_runs", "append_runs", "bulk buffer append"),
+                                ("append_runs", "push_until", "typed range fill"),
+                                ("append_slice", "copy_until", "typed range copy")):
+        status, data = report(binary, TRANSFERS, entry, proc, "c")
+        assert status == 0 and any(o["disposition"] == "selected" and o["recipe"] == recipe
+                                   for p in data["profiles"] for o in p["plan"]["offers"])
+
     # An effectful call in the inner loop keeps the shared-span execution path.
     status, spans = report(binary, TRANSFERS, "observe_spans", "shared_spans", "c")
     assert status == 0

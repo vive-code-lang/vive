@@ -17,7 +17,7 @@ MASK = (1 << 64) - 1
 def load(work, bin_dir):
     products = []
     for name in ("copy_forward", "copy_backward", "copy_words", "copy_range", "fill", "pretested", "posttested",
-                 "strided_f32", "observe_spans", "append_window", "decimal_window", "scatter"):
+                 "strided_f32", "observe_spans", "append_window", "append_runs", "append_slice", "decimal_window", "scatter"):
         c = work / (name + ".c")
         with c.open("w") as stream:
             subprocess.run([bin_dir / "nativeC", "export", SOURCE, name, "vive_test_" + name],
@@ -157,6 +157,39 @@ def check_append(image, work, lake):
     return len(rows)
 
 
+def check_append_fills(image):
+    append = image.vive_test_append_runs
+    append.argtypes = [ct.c_void_p, ct.c_size_t, U64, U64, ct.POINTER(U64)]
+    append.restype = ct.c_bool
+    cases = [(0, 0), (0, 1), (12, 4), (12, 25), (16, 32), (3, MASK)]
+    for first, stop in cases:
+        out = (ct.c_uint8 * 32)(*[111] * 32)
+        complete = U64(MASK)
+        assert append(out, len(out), first, stop, ct.byref(complete))
+        # A refused put leaves all earlier pushes visible.
+        expected = [7 if i < first else 239 if i < stop else 111 for i in range(len(out))]
+        assert (list(out), complete.value) == (expected, int(stop <= len(out)))
+    return len(cases)
+
+
+def check_append_slice(image):
+    copy = image.vive_test_append_slice
+    copy.argtypes = [ct.c_void_p, ct.c_size_t, ct.c_void_p, ct.c_size_t, U64, ct.POINTER(U64)]
+    copy.restype = ct.c_bool
+    src = bytes(range(32))
+    cases = [(16, 16, 0), (16, 32, 7), (16, 16, 16), (16, 6, 8), (16, 32, MASK)]
+    for capacity, length, stop in cases:
+        out = ct.create_string_buffer(b"_" * capacity, capacity)
+        last = U64()
+        assert copy(out, capacity, src, length, stop, ct.byref(last))
+        copied = min(capacity, length, stop)
+        assert out.raw == src[:copied] + b"_" * (capacity - copied)
+        # A failed iteration sets the index before either operation refuses.
+        index = 99 if not stop else copied - 1 if copied == stop else copied
+        assert last.value == index + (100 if copied == stop else 0)
+    return len(cases)
+
+
 def check_counted(image, post):
     run = image.vive_test_posttested if post else image.vive_test_pretested
     run.argtypes = [ct.c_void_p, ct.c_size_t, U64, U64, ct.POINTER(U64)]
@@ -257,5 +290,5 @@ if __name__ == "__main__":
         cases += check_decimal(image) + check_scatter(image)
         cases += check_fill(image) + check_counted(image, False) + check_counted(image, True)
         cases += check_strided_f32(image) + check_shared_spans(image)
-        cases += check_append(image, Path(tmp), args.lake)
+        cases += check_append(image, Path(tmp), args.lake) + check_append_fills(image) + check_append_slice(image)
         print(f"{cases} ordered copy, fill, counted, strided FP and call frames matched.")

@@ -128,9 +128,10 @@ even when the ranges overlap and earlier writes feed later reads.
 The loop performs its last iteration in source order if it writes the
 value through an argument or if another final value cannot be recovered.
 
-For an append, the compiler first checks capacity and separation from
+For a counted byte append, the compiler first checks capacity and separation from
 the source. It can skip the separation test for a fresh allocation.
-If either test fails, the original loop runs. A disjoint copy of up
+If either test fails, the original loop runs. A repeated byte needs
+only the capacity check, even when there are no reads. A disjoint copy of up
 to 64 bytes or 16 elements uses at most two fixed-width transfers.
 The [copy proof](../../proofs/lean/ViveProofs/Renderer/Copying/Plan.lean)
 checks that they cover the range exactly. In speed builds the byte
@@ -154,6 +155,24 @@ writes one whole element, look for `typed range copy` or `typed range fill`.
 Both require an element with no padding or invalid bit patterns. A short
 range takes the ordinary loop and preserves the writes before refusal.
 An explicit `view.open` checks the whole range before any loop writes.
+
+For a buffer, the initialized length can itself advance the loop.
+For example, [`vector_extend_to`](../std/owned-vector.md) fills each
+new element with the same value. A byte fill uses `memset`. For a wider
+scalar the native compiler sees consecutive typed stores. A copy can
+read `src[rows.len]` at the same index it appends to.
+
+The compiler batches the prefix that fits the requested length, the
+reserved capacity and any source. It resumes the original loop at
+the new length, so the first failed read or put takes its usual exit.
+An overlapping copy stays in source order. To inspect the two plans
+in the [buffer examples](../tests/integration/ordered_loops/transfers.vive),
+run these commands from `core/`.
+
+```sh
+vive loops tests/integration/ordered_loops/transfers.vive append_runs --proc push_until
+vive loops tests/integration/ordered_loops/transfers.vive append_slice --proc copy_until
+```
 
 The [element proofs](../../proofs/lean/ViveProofs/Renderer/Copying/Elements.lean)
 relate bulk byte effects to ordered element stores. They assume fitted,

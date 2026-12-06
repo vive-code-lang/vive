@@ -23,7 +23,10 @@ After reserving storage, call `vector_extend_to(edit rows, stop, seed)?`
 to fill the uninitialized suffix up to length `stop` with copies of
 `seed`. If the buffer is already that long, it stays unchanged. If
 `stop` exceeds capacity, the call refuses before writing. It never
-reallocates or truncates the buffer.
+reallocates or truncates the buffer. Scalar fills can use the
+[typed range optimization](../design/loop-optimizer.md#copying-and-filling-typed-ranges).
+The capacity check here is what makes refusal leave the buffer unchanged.
+A loop of individual `buffer.put` operations keeps every successful append.
 
 When the input gives a total length, import [acquire.vive](acquire.vive)
 and use `expand ReserveTo(rows, stop)` before `vector_extend_to`.

@@ -10,6 +10,16 @@ def followJumps? (p : CheckedProc) (pc : Nat) : Option Nat := Id.run do
     if let .jump i := p.code[next]! then next := i else return some next
   return none
 
+/-- A typed assignment preserves its source when the representations
+    agree and the destination has no narrower value constraint. -/
+def copiedOperand? : ScalarInstr → Option Arg
+  | .copy i => some (.reg i)
+  | .integer ⟨.set,src,dst⟩ a _ => do
+    guard (src == dst.rep && dst.unrestricted)
+    if let .lit n := a then guard (dst.contains (Int.ofNat n.toNat))
+    return a
+  | _ => none
+
 inductive WordPath.Assignment where
   | set (dst : Nat) (a : Arg)
   | bin (f : IR.Bin) (dst : Nat) (a b : Arg)

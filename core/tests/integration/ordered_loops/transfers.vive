@@ -227,6 +227,49 @@ failed:
   return err
 end
 
+private fn push_until(edit rows:buffer<u8>, limit:word, value:u8)
+  while rows.len < limit
+    cell := value
+    buffer.put rows cell ?
+
+# The first loop counts appends. The second uses the live length itself.
+fn append_runs(edit out:mutbytes, first stop:word) -> complete:word
+  let rows:buffer<u8>
+  capacity := out.len
+  buffer.init rows capacity ?
+  on fail drop rows
+  seed := u8(7)
+  for _ in 0..first
+    dup cell seed
+    buffer.put rows cell ?
+  last := u8(239)
+  ok = 0
+  if try push_until(rows, stop, last)
+    ok = 1
+  for i in 0..rows.len
+    out[i] = word(rows[i])
+  drop rows
+  return ok
+
+private fn copy_until(edit rows:buffer<u8>, src:slice<u8>, limit:word, edit index:word)
+  while rows.len < limit
+    index = rows.len
+    cell := src[index]
+    buffer.put rows cell ?
+
+fn append_slice(edit out:mutbytes, src:slice<u8>, stop:word) -> last:word
+  let rows:buffer<u8>
+  capacity := out.len
+  buffer.init rows capacity ?
+  on fail drop rows
+  i = 99
+  if try copy_until(rows, src, stop, i)
+    i += 100
+  for j in 0..rows.len
+    out[j] = word(rows[j])
+  drop rows
+  return i
+
 # A decimal fold may have leading zeros. Length alone must never reject it.
 fn decimal_window(data:bytes, start:word, n:word) -> result:word
   acc = 0

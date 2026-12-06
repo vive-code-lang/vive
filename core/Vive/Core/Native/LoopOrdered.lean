@@ -158,14 +158,40 @@ private def bulkTransfer (e : Emitter) (t : Trip) (b : Bulk) : Statement := Id.r
   return Statement.join "\n" (if b.complete then fitted else
     guarded "laps > 1" (Statement.text "const uint64_t skip = laps - 1;" :: fitted))
 
-/-- The runtime checks a whole range once and sizes its short transfers in
-    bytes. A refused offer falls through to the original checked loop. -/
-private def transferObjects (e : Emitter) (c : ObjectTransfer) : Result Statement := do
-  let i := e.place c.index
+/-- Run the fitted prefix, then resume at the length read. If an input
+    or the capacity ran out, the original first failing lap owns the exit. -/
+private def appendObjects (e : Emitter) (c : ObjectTransfer) (buf : Nat)
+    (lastIndex : Option Nat) : Statement := Id.run do
+  let dst := e.place buf
   let limit := e.arg c.limit
-  let dst := e.place c.destination
+  let intro : List Statement := [
+    .text ("{ const size_t first = " ++ dst ++ ".len;"),
+    .text s!"size_t stop = {dst}.cap;",
+    .text s!"if ({limit} <= stop) stop = (size_t){limit};"]
+  let publish := Statement.text s!"{dst}.len = stop;"
+  let body := match c.input with
+    | .copy source =>
+      let src := e.place source
+      let test := s!"vv_try_copy_range({dst}.data, {dst}.cap, {src}.data, {src}.len, first, stop, {word c.shape.layout.size})"
+      let save := lastIndex.toList.map fun i => Statement.text s!"{e.place i} = stop - 1;"
+      Statement.text s!"if (stop > {src}.len) stop = {src}.len;" :: guarded test (save ++ [publish])
+    | .fill a =>
+      let ty := e.layout.ctype c.element
+      let fill := if c.shape.layout.size == 1 then
+          "memset(data + first, (unsigned char)value, stop - first);"
+        else "for (size_t j = first; j < stop; ++j) data[j] = value;"
+      guarded "first < stop" [.text s!"{ty} *data = ({ty} *){dst}.data;",
+        .text s!"const {ty} value = {e.arg a};", .text fill, publish]
+  return Statement.join "\n" (intro ++ body ++ [.text "}"])
+
+/-- View writes use the original loop when the entire range does not fit. -/
+private def transferObjects (e : Emitter) (c : ObjectTransfer) : Statement := Id.run do
+  let (dst,i,exit) ← match c.destination with
+    | .append b last => return appendObjects e c b last
+    | .indexed v counter exit => pure (e.place v,e.place counter,exit)
+  let limit := e.arg c.limit
   let args := s!"{i}, {limit}, {word c.shape.layout.size}"
-  let finish := [Statement.text s!"{i} = {limit};", go c.finish]
+  let finish := [Statement.text s!"{i} = {limit};", go exit]
   let target := s!"{dst}.data, {dst}.len"
   match c.input with
   | .copy source =>
@@ -173,9 +199,9 @@ private def transferObjects (e : Emitter) (c : ObjectTransfer) : Result Statemen
     let test := s!"vv_try_copy_range({target}, {src}.data, {src}.len, {args})"
     return Statement.join "\n" (guarded test finish)
   | .fill item =>
-    let ty := e.layout.ctype (← e.typeAt item)
+    let ty := e.layout.ctype c.element
     let test := s!"vv_try_fill_range({target}, &value, {args})"
-    return Statement.join "\n" ([Statement.text ("{ const " ++ ty ++ s!" value = {e.place item};")] ++
+    return Statement.join "\n" ([Statement.text ("{ const " ++ ty ++ s!" value = {e.arg item};")] ++
       guarded test finish ++ [Statement.text "}"])
 
 private def windowGuard (e : Emitter) (limit : Arg) (w : Ordered.Window) : String := Id.run do
@@ -329,7 +355,7 @@ def render (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
   match plan with
   | .shared region c => pure (preflight e c (GuardedAccess.spanFlag region.header) minimum)
   | .motion region scratch => emitMotion e cleanup mode region scratch
-  | .objects _ transfer _ => transferObjects e transfer
+  | .objects _ transfer _ => pure (transferObjects e transfer)
   | .elements region m => emitElements e cleanup mode region m minimum
   | .counted region variants => do
     let code ← variants.toList.zipIdx.mapM fun (c,i) =>

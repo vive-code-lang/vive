@@ -297,7 +297,7 @@ private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Defini
     if let some (plan,tests) := FieldRanges.select? p r ranges covered then
       fields := plan
       arithmetic := {arithmetic with tests := arithmetic.tests.union tests}
-  guard (!streams.isEmpty || !motion.items.isEmpty || !arithmetic.tests.isEmpty)
+  guard (bulk.isSome || !streams.isEmpty || !motion.items.isEmpty || !arithmetic.tests.isEmpty)
   return {trip,spans := streams,fit := preflight defs r trip streams,guards := f.guards,bulk,motion,arithmetic,fields}
 
 private def scalarRegion (p : CheckedProc) (r : Region) : Bool :=
@@ -322,7 +322,7 @@ def select (program : Checked) (p : CheckedProc) (r : Region)
   unless scalarRegion p r do return {}
   let motion := fun (m : Motion.Plan) => if m.items.isEmpty then none else some (Plan.motion (p := p) r m)
   if let some c := counted? p r f defs proved ranges then
-    if c.guards.isEmpty && c.spans.isEmpty && c.fields.probes.isEmpty &&
+    if c.bulk.isNone && c.guards.isEmpty && c.spans.isEmpty && c.fields.probes.isEmpty &&
         !c.arithmetic.bounded && c.trip.step.natAbs == 1 then
       return {proved := c.arithmetic.tests, offer := motion c.motion}
     if let some ready := c.approve? p r descriptors then return {offer := some (.counted r #[ready])}
