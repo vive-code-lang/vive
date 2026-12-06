@@ -136,6 +136,7 @@ theorem issued
     obtain ⟨order, held⟩ := eligible pick
     refine ⟨xs, pick, fromSlots order held, ?_⟩
     obtain ⟨_, _, built⟩ := Result.bind_ok built
+    obtain ⟨_, _, built⟩ := Result.bind_ok built
     obtain ⟨⟨_, _⟩, _, built⟩ := Result.bind_ok built
     obtain ⟨_, _, built⟩ := Result.bind_ok built
     obtain ⟨_, _, built⟩ := Result.bind_ok built
