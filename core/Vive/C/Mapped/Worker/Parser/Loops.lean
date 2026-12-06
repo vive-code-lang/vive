@@ -83,11 +83,12 @@ private def portion (vs : Vars) (first : Nat) (ts : Tokens) : Option (Vars × La
       guard (Scalar.Lexer.identifier entry && vs.all fun v => v.name != "laps" && v.name != "lap")
       if let some (code,rest) := simple vs entry body then return ([],code,rest)
       return ← counted vs first entry body
-  if let .name "vv_owner_drop" :: _ := ts then
-    let (drop,tail) ← block vs ts
-    return ([],[(".unreachable." ++ toString ts.length,drop)],tail)
-  let (one,ts) ← label vs ts
-  return ([],[one],ts)
+    let (one,ts) ← label vs ts
+    return ([],[one],ts)
+  -- A proved branch may leave its original body without a label. Parse
+  -- the complete block and give it a name no C jump can target.
+  let (unused,tail) ← block vs ts
+  return ([],[(".unreachable." ++ toString ts.length,unused)],tail)
 
 private def code (vs : Vars) : Nat → Nat → Tokens → Option (Vars × Labels)
   | _,_,[.symbol "}"] => some ([],[])
