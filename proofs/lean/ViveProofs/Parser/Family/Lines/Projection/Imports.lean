@@ -5,7 +5,7 @@ import ViveProofs.Imports.Direct
 /-! A name selected by a direct import, a reachable origin or the
     external vocabulary retains its provider's single-line fields. -/
 namespace ViveProofs.Parser.Family.Lines.Projection
-open Vive.Source (Files DeclarationIndex FrameInterface)
+open Vive.Source (Files DeclarationIndex FrameInterface Projections ProjectionScopes)
 open Vive.Surface.Frame renaming Codes → Library
 
 private theorem choice {a b : Option α} (hit : (a <|> b) = some x) : a = some x ∨ b = some x := by
@@ -62,20 +62,69 @@ private theorem Indexed.scope (h : Indexed i) :
     rw [Library.group?,Imports.indirect_inherited] at hit
     exact local_ (by simpa using hit)
 
+private def Projected (ps : Projections) :=
+  ∀ (name : String) file source, ps[name]? = some (file,source) → Books source.get
+
+private def Routed (scopes : ProjectionScopes) := ∀ file, Projected (scopes.getD file {})
+
+private theorem projected (f : Files) :
+    Routed (f.projectionIndex available external templates headers_ pending) := by
+  have initial : Routed {} ∧ Projected {} := by simp [Routed,Projected]
+  unfold Files.projectionIndex
+  split
+  · exact initial.1
+  dsimp only
+  let ready (p : ProjectionScopes × Projections) := Routed p.1 ∧ Projected p.2
+  suffices ready _ from this.1
+  apply List.foldlRecOn (motive := ready)
+  · exact initial
+  rintro ⟨prior,earlier⟩ have_ component _
+  apply List.foldlRecOn (motive := ready)
+  · exact have_
+  rintro ⟨scopes,current⟩ ok file _
+  have saved : Routed (scopes.insert file earlier) := by
+    intro dep
+    rw [Std.HashMap.getD_insert]
+    split <;> first | exact have_.2 | exact ok.1 dep
+  dsimp only
+  split
+  · exact ⟨saved,ok.2⟩
+  · refine ⟨saved,?_⟩
+    apply List.foldlRecOn (motive := Projected)
+    · exact ok.2
+    intro table keep key _ name owner source hit
+    rw [Std.TreeMap.getElem?_insert] at hit
+    split at hit
+    · cases Option.some.inj hit
+      change Books (f.projectedCodes _ _ _ _ _)
+      unfold Files.projectedCodes
+      split
+      · exact codeHeaders_books
+      · exact init
+    · exact keep name owner source hit
+
 theorem declarationCodes {files : Files}
     (parsed : ∀ file m, files.declaredModule? file = some m →
       ∀ d ∈ m.declarations, d.header.words.head? = some "codes" → Raw d.body)
     (external_ : Books external) (path : String) : Books (files.declarationCodes external path) := by
-  have indexed : Indexed files.declarationIndex := by
-    unfold Files.declarationIndex
-    apply List.foldlRecOn (motive := Indexed)
-    · exact ⟨fun _ => by simpa using init,by simp⟩
-    · rintro i h ⟨f,s⟩ _
-      exact h.add (earlyProvider_books (parsed f))
+  let index := files.declarationIndex external
+  have indexed : Indexed index.1 ∧ Routed index.2.get := by
+    unfold index Files.declarationIndex
+    dsimp only
+    constructor
+    · apply List.foldlRecOn (motive := fun s : DeclarationIndex × Std.HashMap String (String × List String) => Indexed s.1)
+      · exact ⟨fun _ => by simpa using init,by simp⟩
+      · rintro ⟨i,p⟩ h ⟨f,s⟩ _
+        exact h.add (earlyProvider_books (parsed f))
+    · exact projected _
   intro k g hit
-  simp only [Files.declarationCodes,Library.group?,Std.HashMap.getElem?_empty] at hit
-  rcases choice (b:=external.group? k) hit with local_ | fallback
-  · exact indexed.scope k g local_
-  · exact external_ k g fallback
+  simp only [Files.declarationCodes,Files.importCodes,Library.group?,Std.HashMap.getElem?_empty] at hit
+  rcases choice (b:=external.group? k <|> (index.2.get.getD path {}).lookup? _ k) hit with direct_ | indirect
+  · exact indexed.1.scope k g direct_
+  rcases choice indirect with imported | fallback
+  · exact external_ k g imported
+  · obtain ⟨⟨owner,rows⟩,found,allowed⟩ := Option.bind_eq_some.mp fallback
+    obtain ⟨_,_,pick⟩ := Option.bind_eq_some.mp allowed
+    exact indexed.2 path k owner rows found k g pick
 
 end ViveProofs.Parser.Family.Lines.Projection

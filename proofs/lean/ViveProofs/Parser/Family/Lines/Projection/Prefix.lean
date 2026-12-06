@@ -77,7 +77,7 @@ theorem Books.variant (old : Books env) (row : Line) : Books (env.includeVariant
   split <;> try exact old
   apply overlay old (group (by assumption))
 
-private theorem located (img : Image) (input : Raw rows) : Raw (rows.map img.locate) := by
+theorem located (img : Image) (input : Raw rows) : Raw (rows.map img.locate) := by
   intro x mem
   rw [Array.toList_map] at mem
   obtain ⟨r,at_,rfl⟩ := List.mem_map.mp mem

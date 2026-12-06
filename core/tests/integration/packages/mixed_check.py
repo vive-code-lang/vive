@@ -434,7 +434,17 @@ def package_codes(tmp):
     tags.mkdir()
     app.mkdir()
     (tags/'vive.toml').write_text('[package]\nname="tags"\nversion="1"\n')
-    (tags/'codes.vive').write_text('record EntrySize Large:u8 derive copy forget\n'
+    # The two mutually importing readers both depend on an earlier projection.
+    palette = tags/'palette.vive'
+    colors = """static codes ColorDark c
+  columns key:bytes
+  static for (shade, key) in [(Blue, "sky"), (Black, "ink")]
+    shade key
+end
+"""
+    palette.write_text(colors)
+    (tags/'codes.vive').write_text('imports palette getter\n'
+                                  'record EntrySize Large:u8 derive copy forget\n'
                                   'record Sizes<T> Small:T Large:T derive copy forget\n'
                                   'private record Hidden Large:word derive copy forget\n'
                                   'codes Limit c lookup read_limit\n  columns id:u8 = 0 a:f32 b:f64\n  (Low Floor) id: 7 -0.0 0.5\nend\n'
@@ -465,11 +475,6 @@ columns: key:bytes group:u8<Groups> id:u8 label:bytes
 codes ColorLight
   columns key
   Yellow "bright"
-end
-codes ColorDark c
-  columns key
-  Blue "sky"
-  Black "ink"
 end
 static codes Index c lookup index_key by label
   columns group id:u16 label
@@ -579,7 +584,7 @@ fn reported() -> value:word
   array.fill row sum
   return reported_at_end(row)?
 """
-    (tags/'lib.vive').write_text("""import getter.vive
+    (tags/'lib.vive').write_text("""imports getter palette
 import labels.vive
 instantiate Select(selected)
 """ + reporting)
@@ -706,6 +711,11 @@ int main(void) {
 
     codes = tags/'codes.vive'
     original = codes.read_text()
+    palette.write_text("import codes.vive\n" + colors)
+    command('check', tags, cache, error="unknown code family or record 'ColorDark'")
+    palette.write_text(colors)
+    codes.write_text(original.replace('imports palette getter', 'import getter.vive'))
+    command('check', tags, cache, error="unknown code family or record 'ColorDark'")
     row = next(n for n, text in enumerate(original.splitlines(), 1) if '(Low Floor)' in text)
     codes.write_text(original.replace('(Low Floor)', '(Low Low)'))
     command('check', tags, cache, error=f"line {row}: duplicate code 'Limit::Low'")

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.IOOrder
+import Vive.ControlFlow.Forest
 import Vive.Source.ValueContracts
 import Vive.Surface.Frame.Family
 import Vive.Source.FileNames
@@ -438,7 +439,8 @@ def Files.bindFileNames (files : Files) : Except String Files := do
 
 /-- Collect the named rows before generating declarations. The header pass
     checks the export and lookup options separately. -/
-def codeHeaders (file : String) (rows : Array Rows.Row) (needed : String → Bool) : Surface.Frame.Codes :=
+def codeHeaders (file : String) (rows : Array Rows.Row) (needed : String → Bool)
+    (expansion : Option Surface.Frame.Expansion := none) : Surface.Frame.Codes :=
   let hidden := Thunk.mk fun _ => Comments.hidden rows[0]!.slice.str
   let initial : Surface.Frame.Codes × Surface.Frame.ColumnTypes := ({},{})
   let index := rows.foldl (init := initial) fun state r => Id.run do
@@ -455,6 +457,7 @@ def codeHeaders (file : String) (rows : Array Rows.Row) (needed : String → Boo
     let header : Line := ⟨r.number,["codes",name],file,1⟩
     let body := Surface.Frame.ColumnTypes.annotate state.2 raw.body
     let d := {raw with header,body := Surface.Frame.CodeColumns.expandMembers body}
+    let d := expansion.elim d (locateDeclaration · d)
     let .ok (updated,_) := Surface.Frame.CodeColumns.declare state.1 d | return state
     return (updated,state.2)
   index.1
@@ -473,30 +476,87 @@ def DeclarationIndex.add (index : DeclarationIndex) (file : String) (provider : 
   if provider.codes.direct.isEmpty then index
   else {headers := index.headers.insert file provider, origins := index.origins.addProvider file provider}
 
-def Files.declarationIndex (files : Files) : DeclarationIndex :=
-  files.texts.foldl (init := {}) fun index (file,src) =>
-    index.add file (files.earlyProvider file (Headers.dimensions src).groups (fun _ => true))
+/-- The first phase indexes literal rows. Generated families are shared
+    thunks ordered by imports and are forced only by a declaration that
+    selects one of them. -/
+abbrev Projections := Std.TreeMap String (String × Thunk Surface.Frame.Codes)
 
-/-- Keep the scope thunk in the lookup closure so each selected cell reuses it. -/
+def Projections.lookup? (table : Projections) (paths : Thunk Reachable.Paths)
+    (name : String) : Option Surface.Frame.CodeGroup := do
+  let (file,rows) ← table[name]?
+  guard (paths.get.contains file)
+  rows.get.group? name
+
+/-- Keep each lazy scope in the closure so selections reuse it. -/
 @[noinline] def DeclarationIndex.lookup? (scope : Thunk Surface.Frame.Codes) (external : Surface.Frame.Codes)
-    (name : String) : Option Surface.Frame.CodeGroup :=
-  scope.get.group? name <|> external.group? name
+    (earlier : Thunk Projections) (paths : Thunk Reachable.Paths) (name : String) : Option Surface.Frame.CodeGroup :=
+  scope.get.group? name <|> external.group? name <|> earlier.get.lookup? paths name
 
-/-- Only a name missing from the emitted prefix needs the imported rows.
-    Source imports contribute authored rows and package headers supply resolved groups. -/
-def Files.declarationCodes (files : Files) (external : Surface.Frame.Codes) (file : String)
-    (index : Thunk DeclarationIndex := Thunk.mk fun _ => files.declarationIndex) : Surface.Frame.Codes :=
-  let scope := index.map fun providers =>
-    let paths := Thunk.mk fun _ => (reachableFiles files.dependencies file).erase file
+def Files.importCodes (files : Files) (external : Surface.Frame.Codes) (file : String)
+    (literal : Thunk DeclarationIndex) (earlier : Thunk Projections) : Surface.Frame.Codes :=
+  let paths := Thunk.mk fun _ => (reachableFiles files.dependencies file).erase file
+  let scope := literal.map fun providers =>
     (FrameInterface.importProviders {} (files.dependencies.getD file []) providers.headers providers.origins paths).codes
-  {indirect := some (DeclarationIndex.lookup? scope external)}
+  {indirect := some (DeclarationIndex.lookup? scope external earlier paths)}
+
+def Files.projectedCodes (files : Files) (file src : String) (available : FamilyMap)
+    (templates : Surface.Frame.DeclarationFamilies) (codes : Surface.Frame.Codes) : Surface.Frame.Codes :=
+  match expandFrame file src (files.importedFamilies available file templates) codes with
+  | .ok (some e) => codeHeaders file (Headers.dimensions e.source).groups (fun _ => true) (some e)
+  | _ => {}
+
+/-- Dependency-first components of the captured file graph. -/
+def Files.importOrder (files : Files) : List (List String) :=
+  let paths := (files.texts.map Prod.fst).toArray
+  let ids := Std.HashMap.ofList paths.toList.zipIdx
+  let graph := paths.map fun file => (files.dependencies.getD file []).filterMap fun dep => ids[dep]?
+  (ControlFlow.components? graph).get!.map fun group => group.map (paths[·]!)
+
+abbrev ProjectionScopes := Std.HashMap String Projections
+abbrev DeclarationScopes := DeclarationIndex × Thunk ProjectionScopes
+
+/-- Every file in a cycle can use literal rows throughout that cycle.
+    They all look up projected names in the same preceding index. -/
+def Files.projectionIndex (files : Files) (available : FamilyMap)
+    (external : Surface.Frame.Codes) (templates : Surface.Frame.DeclarationFamilies)
+    (literal : DeclarationIndex) (pending : Std.HashMap String (String × List String)) : ProjectionScopes :=
+  if pending.isEmpty then {} else
+    let seed : ProjectionScopes × Projections := ({},{})
+    (files.importOrder.foldl (init:=seed) fun (scopes,earlier) component =>
+      component.foldl (init:=(scopes,earlier)) fun (scopes,current) file =>
+        let scopes := scopes.insert file earlier
+        match pending[file]? with
+        | none => (scopes,current)
+        | some (src,names) =>
+          let groups := Thunk.mk fun _ =>
+            let codes := files.importCodes external file (Thunk.pure literal) (Thunk.pure earlier)
+            files.projectedCodes file src available templates codes
+          (scopes,names.foldl (fun all name => all.insert name (file,groups)) current)).1
+
+def Files.declarationIndex (files : Files) (external : Surface.Frame.Codes := {})
+    (templates : Surface.Frame.DeclarationFamilies := {})
+    (available : FamilyMap := files.availableFamilies.toOption.getD {}) : DeclarationScopes :=
+  let seed : DeclarationIndex × Std.HashMap String (String × List String) := ({},{})
+  let (literal,pending) := files.texts.foldl (init:=seed) fun (index,pending) (file,src) =>
+    let rows := (Headers.dimensions src).groups
+    let hidden := Thunk.mk fun _ => Comments.hidden src
+    let names := rows.toList.filterMap fun row =>
+      if staticCodes row.slice && !hidden.get.contains row.number then (lineTokens row.slice)[2]? else none
+    let pending := if names.isEmpty then pending else pending.insert file (src,names)
+    (index.add file (files.earlyProvider file rows (fun _ => true)),pending)
+  (literal,Thunk.mk fun _ => files.projectionIndex available external templates literal pending)
+
+/-- Only a name missing from the emitted prefix needs the imported rows. -/
+def Files.declarationCodes (files : Files) (external : Surface.Frame.Codes) (file : String)
+    (index : Thunk DeclarationScopes := Thunk.mk fun _ => files.declarationIndex external) : Surface.Frame.Codes :=
+  files.importCodes external file (index.map Prod.fst) (index.map fun i => i.2.get.getD file {})
 
 abbrev ExpandedTexts := List ((String × String) × Thunk (Except String (Option Surface.Frame.Expansion)))
 
 /-- Share each physical input's expansion between the dimension and header passes. -/
 def Files.expansions (files : Files) (available : FamilyMap) (external : Surface.Frame.Codes := {})
     (templates : Surface.Frame.DeclarationFamilies := {}) : ExpandedTexts :=
-  let index := Thunk.mk fun _ => files.declarationIndex
+  let index := Thunk.mk fun _ => files.declarationIndex external templates available
   files.texts.map fun (file,src) =>
     ((file,src), Thunk.mk fun _ => expandFrame (some file) src (files.importedFamilies available file templates)
       (files.declarationCodes external file index))
@@ -630,7 +690,7 @@ def declarationHeaders (sources : Texts) (choices : Implementations) :
     if Rows.any src familyHead then some (System.FilePath.mk file) else none
   let files ← if roots.isEmpty then pure ({} : Files) else captureRoots roots sources choices
   let families ← IO.ofExcept files.availableFamilies
-  let index := Thunk.mk fun _ => files.declarationIndex
+  let index := Thunk.mk fun _ => files.declarationIndex {} {} families
   let mut result := {}
   for (file,src) in sources do
     let h ← IO.ofExcept (prepareFrame src (some file) (files.importedFamilies families file) true (codes := files.declarationCodes {} file index))

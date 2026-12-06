@@ -124,7 +124,18 @@ private theorem preparedRows (types : ColumnTypes) (input : Raw rows ∨ rows.si
 open Vive.Source (codeHeaders FrameInterface Files)
 open Vive.Core.Result (bind_ok forIn_inv)
 
-theorem codeHeaders_books : Books (codeHeaders file rows needed) := by
+private theorem remapped (e : Option Vive.Surface.Frame.Expansion) (d : Vive.Source.Declaration)
+    (ok : Raw d.body ∨ d.body.size = 1) :
+    let rows := (e.elim d (Vive.Source.locateDeclaration · d)).body
+    Raw rows ∨ rows.size = 1 := by
+  cases e with
+  | none => exact ok
+  | some img =>
+    rcases ok with raw|one
+    · exact .inl (located img raw)
+    · exact .inr (by simpa [Vive.Source.locateDeclaration] using one)
+
+theorem codeHeaders_books : Books (codeHeaders file rows needed expansion) := by
   unfold codeHeaders
   dsimp only
   apply Array.foldl_induction (fun _ (s : Vive.Surface.Frame.Codes × Vive.Surface.Frame.ColumnTypes) => Books s.1) init
@@ -140,7 +151,9 @@ theorem codeHeaders_books : Books (codeHeaders file rows needed) := by
   split <;> try exact inv
   split <;> try exact inv
   rename_i read _ _ _ dec
-  exact declaredRow inv (preparedRows _ (codeDeclaration_rows read)) dec
+  refine declaredRow inv ?_ dec
+  apply remapped
+  exact preparedRows _ (codeDeclaration_rows read)
 
 private theorem module_books {m : Vive.Source.Module}
     (raw : ∀ d ∈ m.declarations, d.header.words.head? = some "codes" → Raw d.body)

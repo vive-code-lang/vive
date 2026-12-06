@@ -76,6 +76,10 @@ theorem bound {start : Files} (bind_ : start.bindFrameImports focus seed symbol 
           cases kind : linked.declaredModule? file <;> simp only [kind] at step
           · obtain ⟨p,hit,step⟩ := bind_ok step
             cases Except.ok.inj step
+            have inventory : linked.availableFamilies.toOption.getD {} = env := by rw [loaded]; rfl
+            have same : linked.declarationCodes {} file (Thunk.mk fun _ => linked.declarationIndex {} {} env) =
+                linked.declarationCodes {} file := by rw [inventory]
+            rw [same] at hit
             exact ⟨_,rfl,fun _ => insert kind hit frames⟩
           · obtain ⟨_,_,step⟩ := bind_ok step
             cases Except.ok.inj step
