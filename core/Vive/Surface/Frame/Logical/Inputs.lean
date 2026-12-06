@@ -8,6 +8,13 @@ namespace Arguments
 
 abbrev Gaps := Std.HashSet Nat
 
+-- Include private and interpolated names, quoted literals, qualified
+-- members and the closing bracket of an index. The cell reader decides
+-- how to group them after substitution.
+private def cellPart (word : String) :=
+  let c := word.front
+  c.isAlphanum || c == '_' || c == '"' || c == '#' || c == ':' || c == '{' || c == '}' || c == ']'
+
 /-- Static directives translate the indentation of a whole physical
     row. Locate a gap by its column relative to the row's first token. -/
 def gaps (raw ts : Array Token) : Gaps := Id.run do
@@ -21,7 +28,7 @@ def gaps (raw ts : Array Token) : Gaps := Id.run do
     if t.text == "(" then depth := depth+1
     else if t.text == ")" then depth := depth-1
     else if depth > 0 && prev.text != "," && prev.text != "(" &&
-        (t.line != prev.line || prev.column+prev.text.length < t.column) then
+        (t.line != prev.line || prev.column+prev.text.length < t.column) && cellPart t.text && cellPart prev.text then
       sites := sites.insert (t.line,t.column-base)
   let mut out := {}
   if sites.isEmpty then return out
