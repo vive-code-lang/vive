@@ -2500,7 +2500,7 @@ To build the same sources with several native toolchains, use one manifest
 path, Vive installation and cache for `package emit` or `vive.stage`.
 Each client can have its own output directory. If one client is already
 generating C, another that needs the same project waits and reopens the
-cache. Clients with current inputs can read concurrently. Each pair of
+cache. Clients with current inputs can read concurrently. By default, each pair of
 manifest and compiler paths has its own database and writer lock. A
 long build in one checkout does not delay a commit in another or keep
 that checkout's write-ahead log open.
@@ -2516,8 +2516,10 @@ a baseline and `--reuse-from` for a temporary experiment.
 ```
 
 Both options can read a committed snapshot. If the previous source files
-retain their saved stamps and the loader used only unaliased sibling files,
-the driver can compare both copies byte for byte and use the new paths.
+retain their saved stamps and the loader used direct package-relative sources
+with sibling imports, the driver can compare both copies byte for byte
+at their relative paths, including nested directories. Redirecting a
+source directory requires fresh admission.
 Dependencies must still match. Other moves and debug builds read the
 package again and compare resolved inputs. A missing cache allows a cold build.
 
@@ -2535,9 +2537,20 @@ its own history. `--reuse-from` discards its cache updates, so the trial
 alone cannot supply a baseline for a later checkout. Neither option
 writes to the other checkout's cache. See the [wheel commands](../../python/README.md#generate-c-for-an-existing-build).
 
+For successive checkouts, `--cache-key worker` selects a writable
+store by package name, version and key within the compiler's cache.
+Concurrent builders share the same writer and publication locks.
+Each build reads its own checkout. Renames, unavailable sources and
+changed inputs follow normal admission. Native provider headers and
+debug locations stay tied to the current source tree. Separate keys
+keep independent histories. Combine the key with `--seed-from base`
+to initialize it once from an ordinary checkout, then use the key
+alone for subsequent builds. `--reuse-from` selects a read-only
+checkout snapshot and cannot be combined with a writable key.
+
 A build or emit that keeps its work reports `cache_entry`, the subdirectory of
 `$XDG_CACHE_HOME/vive/packages` (default `~/.cache/vive/packages`) or
-`--cache DIR` for that manifest and compiler. Once all builders and readers
+`--cache DIR` for that manifest or named store and compiler. Once all builders and readers
 have stopped, remove that subdirectory to free one obsolete copy. Other
 checkouts keep their own copies, and staged files remain usable.
 

@@ -1,4 +1,4 @@
-"""One transactional artifact store per package checkout and compiler."""
+"""One transactional artifact store per package and compiler."""
 from contextlib import closing, contextmanager
 import fcntl
 from hashlib import sha256
@@ -25,9 +25,9 @@ def exclusive(path):
         yield
 
 
-def namespace(directory, manifest, compiler):
-    # Paths identify a store. File stamps still detect edits and compiler rebuilds.
-    identity = encode([str(manifest), str(compiler)])
+def namespace(directory, manifest, compiler, name=None):
+    # A (package identity, key) pair cannot collide with a manifest path.
+    identity = encode([name if name is not None else str(manifest), str(compiler)])
     return directory / sha256(identity.encode()).hexdigest()
 
 
@@ -86,9 +86,11 @@ def open_store(project, writer, seed, trial):
 
 class Store:
     """Read one WAL snapshot. Reconcile concurrent builders only at publication."""
-    def __init__(self, directory, manifest, compiler, *, seed=None, trial=False):
-        project = namespace(directory, manifest, compiler)
-        source = namespace(directory, seed, compiler) if seed and (trial or seed != manifest) else None
+    def __init__(self, directory, manifest, compiler, *, seed=None, trial=False, name=None):
+        project = namespace(directory, manifest, compiler, name)
+        source = namespace(directory, seed, compiler) if seed else None
+        if not trial and project == source:
+            source = None
         self.cache_entry = project.name
         self.writer = project / "writer.lock"
         self.publisher = directory / "products.lock"

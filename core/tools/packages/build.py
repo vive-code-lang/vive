@@ -835,13 +835,14 @@ def targets(args, root):
 def compile_project(args, packages, binary, compiler, outputs):
     waited = 0
     root = packages[-1].path
+    name = None if args.cache_key is None else (packages[-1].identity, args.cache_key)
     source = args.reuse_from or args.seed_from
     seed = manifest_path(source) if source else None
     trial = args.reuse_from is not None
     seed_report = {}
     while True:
         start = time.perf_counter()
-        store = Store(args.cache, root, binary, seed=seed, trial=trial)
+        store = Store(args.cache, root, binary, seed=seed, trial=trial, name=name)
         try:
             if source and not seed_report:
                 seed_report = dict(seed_status=store.seed_status, seed_seconds=time.perf_counter() - start)
@@ -895,6 +896,7 @@ def main(args=None):
     p.add_argument("action", choices=("build", "emit", "check", "interface", "contract", "signature", "lock", "pack", "run", "test", "deps", "inspect", "loops"))
     p.add_argument("manifest", type=Path, nargs="?", default=Path("."))
     p.add_argument("--cache", type=Path, default=Path(os.getenv("XDG_CACHE_HOME", Path.home()/".cache"))/"vive"/"packages")
+    p.add_argument("--cache-key", help="share a writable package cache across checkouts")
     prior = p.add_mutually_exclusive_group()
     prior.add_argument("--reuse-from", type=Path, help="build or emit using a read-only cache snapshot")
     prior.add_argument("--seed-from", type=Path, help="initialize an empty build or emit cache from another checkout")
@@ -925,6 +927,8 @@ def main(args=None):
     argv = list(sys.argv[1:] if args is None else args)
     separator = argv.index("--") if "--" in argv else len(argv)
     ns = p.parse_args(argv[:separator])
+    if ns.cache_key is not None and ns.reuse_from:
+        p.error("--cache-key selects a writable cache and cannot be combined with --reuse-from")
     if (ns.reuse_from or ns.seed_from) and ns.action not in ("emit", "build"):
         p.error("--reuse-from and --seed-from require package build or emit")
     program_args = argv[separator+1:]

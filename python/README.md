@@ -200,7 +200,7 @@ exit status.
 Staging collects the generated C, headers, required runtime files,
 `LICENSE`, `NOTICE` and a relocatable `sources.cmake` in one directory.
 
-Package staging keeps a separate SQLite database for each manifest
+By default, package staging keeps a separate SQLite database for each manifest
 and compiler path under `$XDG_CACHE_HOME/vive/packages` (by default
 `~/.cache/vive/packages`). Use the same wheel installation and cache
 for checkouts that share work.
@@ -228,7 +228,22 @@ checkout uses its local cache. For a disposable trial, pass
 publishes the requested outputs and discards its cache updates. A missing
 seed still allows a cold build. Choose only one option per invocation.
 
-With either option, `seed_status` reports `copied`, `local`, `read` or
+To retain the last successful build across successive checkouts, pass the
+same `cache_key="worker"` to `vive.build` or `vive.export_package`. The stage
+and package commands accept `--cache-key worker`. For example, each build
+in this loop uses its own sources and output directory.
+
+```python
+for project in checkouts:
+    vive.build(project, project / "packet.so", cache_key="worker", seed_from=base)
+```
+
+A key selects one writable cache for a package name and version under the
+same cache directory and compiler installation. `seed_from` can initialize
+it from a checkout's ordinary cache. Omit `reuse_from` when using a key.
+Distinct keys keep independent histories.
+
+When a seed is requested, `seed_status` reports `copied`, `local`, `read` or
 `missing`. The time to open the store and copy any snapshot is
 `seed_seconds`, included in `check_seconds`.
 The timing report for a saved checkout gives its `cache_entry` subdirectory

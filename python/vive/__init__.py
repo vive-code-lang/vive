@@ -29,29 +29,34 @@ def _run(command, env=None) -> str:
         raise
 
 
+def _cache_options(cache, cache_key, reuse_from, seed_from):
+    for flag, value in (("--cache", cache), ("--cache-key", cache_key),
+                        ("--reuse-from", reuse_from), ("--seed-from", seed_from)):
+        if value is not None:
+            yield flag
+            yield value
+
+
 def build(project: str | Path, output: str | Path, *, kind: str = "shared",
-          cache: str | Path | None = None, cc: str | None = None, cflags: Sequence[str] = (),
+          cache: str | Path | None = None, cache_key: str | None = None,
+          cc: str | None = None, cflags: Sequence[str] = (),
           header: str | Path | None = None, reuse_from: str | Path | None = None,
           seed_from: str | Path | None = None) -> dict:
     """Build a library and return its report. Use reuse_from for a read-only cache trial."""
     args = ["build", project, "--kind", kind, "-o", output]
     args.extend("--cflag=" + flag for flag in cflags)
-    for option, value in (("--cc", cc), ("--cache", cache), ("--header", header),
-                          ("--reuse-from", reuse_from), ("--seed-from", seed_from)):
+    args.extend(_cache_options(cache, cache_key, reuse_from, seed_from))
+    for option, value in (("--cc", cc), ("--header", header)):
         if value is not None:
             args.extend((option, value))
     return json.loads(_run(*_package(*args)))
 
 
 def export_package(project: str | Path, directory: str | Path, *,
-                   cache: str | Path | None = None, reuse_from: str | Path | None = None,
-                   seed_from: str | Path | None = None) -> dict:
+                   cache: str | Path | None = None, cache_key: str | None = None,
+                   reuse_from: str | Path | None = None, seed_from: str | Path | None = None) -> dict:
     """Emit package.h and C units for manifest exports. Return units, runtime and inputs."""
-    options = [] if cache is None else ["--cache", cache]
-    if reuse_from is not None:
-        options.extend(("--reuse-from", reuse_from))
-    if seed_from is not None:
-        options.extend(("--seed-from", seed_from))
+    options = _cache_options(cache, cache_key, reuse_from, seed_from)
     return json.loads(_run(*_package("emit", project, "-o", directory, *options)))
 
 

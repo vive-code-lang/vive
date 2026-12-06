@@ -48,6 +48,10 @@ def exercise(work):
     changed = vive.build(package, trial / product.name, cc=CC, cflags=["-O0"],
                          cache=work / "cache", reuse_from=package)
     assert changed["seed_status"] == "read" and changed["objects"] and changed["linked"]
+    named = vive.build(trial, trial / product.name, cache=work / "cache",
+                       cc=CC, cache_key="worker", seed_from=package, cflags=["-ffp-contract=off"])
+    assert named["seed_status"] == "copied" and not named["objects"]
+    assert (trial / product.name).read_bytes() == product.read_bytes()
     accept = Bindings(C.CDLL(str(product)), "packet_api").bind("vive_packet_accept")
     raw = bytearray([1, 0, 0, 0])
     data = (C.c_uint8 * len(raw)).from_buffer(raw)

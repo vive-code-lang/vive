@@ -373,6 +373,30 @@ def checkouts(work):
     debug = emit(child, "debug", "--debug-info")
     assert any(f'#line 3 "{child / "family.vive"}"' in (child/"debug"/unit).read_text() for unit in debug["units"])
 
+    # Nested checkouts share a writable cache only through an explicit key.
+    for d in (base, branch, child):
+        (d / "src").mkdir()
+        for filename in ("lib.vive", "family.vive"):
+            (d / filename).rename(d / "src" / filename)
+        manifest = d / "vive.toml"
+        manifest.write_text(manifest.read_text().replace("[exports]", 'sources=["src/lib.vive"]\n[exports]'))
+    emit(base)
+    named = ("--cache-key", "edits")
+    shared = emit(branch, "shared", *named, "--seed-from", base)
+    assert shared["seed_status"] == "copied" and not shared["admitted_packages"]
+    for d in (branch, child):
+        family = d / "src/family.vive"
+        family.write_text(family.read_text().replace("x +% 1", "x +% 2"))
+        r = emit(d, "shared", *named)
+        assert r["cache_entry"] == shared["cache_entry"]
+        assert bool(r["checked"]) == (d == branch)
+        assert str(family) in r["sources"]
+    # Redirecting a directory can preserve every file stamp but change its origin.
+    (child / "src").rename(child / "actual")
+    (child / "src").symlink_to("actual")
+    redirected = emit(child, "shared", *named)
+    assert str(child / "actual/family.vive") in redirected["sources"]
+
     # A relative C include can differ even when the Vive files are identical.
     before = shutil.copytree(Path(__file__).with_name("header"), work / "before")
     after = shutil.copytree(before, work / "after")

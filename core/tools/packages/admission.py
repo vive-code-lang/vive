@@ -156,8 +156,15 @@ def declaration_versions(index, old, revision):
     return dict(static_version=static, structure_version=located, layout_version=native)
 
 
+def source_dirs(root, files):
+    # Renaming a parent and redirecting it through a symlink can change a
+    # declaration's origin without changing the stamps of its children.
+    nested = {os.path.dirname(f) for f in files} - {str(root)}
+    return {d: os.path.realpath(d) for d in nested}
+
+
 def moved_files(base, target, original):
-    """Match the closed set of sibling files captured by the source loader."""
+    """Match direct files by their package-relative paths, including sibling imports."""
     moved = {}
 
     def direct(path, mode):
@@ -166,8 +173,8 @@ def moved_files(base, target, original):
     try:
         for path, saved in original.items():
             src = Path(path)
-            dst = target / src.name
-            if src.parent != base or not dst.is_file():
+            dst = target / src.relative_to(base)
+            if not dst.is_file():
                 return None
             with open(src, "rb", opener=direct) as a, open(dst, "rb", opener=direct) as b:
                 current = stamp(b.fileno())
@@ -180,7 +187,7 @@ def moved_files(base, target, original):
         for files in (original, moved):
             if any(Path(p).resolve(strict=True) != Path(p) or stamp(p) != s for p, s in files.items()):
                 return None
-    except OSError:
+    except (OSError, ValueError):
         return None
     return moved
 
@@ -231,13 +238,14 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
         if compiler_id == old.get("compiler") and inputs == old["inputs"]:
             if manifest == old["manifest"]:
                 try:
-                    same_inputs = file_stamps(old["files"]) == old["files"]
+                    same_inputs = (file_stamps(old["files"]) == old["files"] and
+                                   all(os.path.realpath(d) == loc for d, loc in old["source_dirs"].items()))
                 except FileNotFoundError:
                     pass
-            elif local_files and not located and store.seed_status in ("copied", "read"):
+            elif local_files and not located:
                 moved = moved_files(Path(old["manifest"]).parent, p.path.parent, old["files"])
                 if moved is not None:
-                    old.update(manifest=manifest, files=moved)
+                    old.update(manifest=manifest, files=moved, source_dirs=source_dirs(p.path.parent, moved))
                     same_inputs = True
         scope = visibility.scopes[p.key]
 
@@ -254,7 +262,7 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
             updated = old
             index = old["index"]
             versions = old["versions"]
-            if moved is not None and store.seed_status == "copied":
+            if moved is not None and store.seed_status != "read":
                 store.save("admission", p.key, encode(updated))
         else:
             queries = uses.keys() | {"native/" + n for n in observed}
@@ -358,7 +366,8 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located):
                         for n, v in summaries.items()}
             opened = {n: revision if n in changed_procs else opened.get(n, revision) for n in admission_bodies(image)}
             updated = dict(compiler=compiler_id, manifest=manifest, inputs=inputs, files=files,
-                           local_files=local_files, opened=opened, index=index,
+                           source_dirs=source_dirs(p.path.parent, files), local_files=local_files,
+                           opened=opened, index=index,
                            versions=versions, summaries=summaries, uses=uses, native_uses=observed,
                            edges=edges, revision=revision, **declaration_versions(index, old, revision))
             store.save("admission", p.key, encode(updated))

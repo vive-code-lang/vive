@@ -177,8 +177,9 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
       distinct := distinct.push p
   unless wanted.isEmpty do
     throw (IO.userError s!"template file '{wanted.toList.head!}' is not a source of '{r.identity}'")
+  let relativeSource := fun (path : String) => path.endsWith ".vive" && !(System.FilePath.mk path).isAbsolute
   let localFiles := overlay.isNone && r.contract.isNone && r.providers.isEmpty &&
-    (r.logicalModules.getD []).isEmpty && r.sources.all Source.siblingFile &&
+    (r.logicalModules.getD []).isEmpty && r.sources.all relativeSource &&
     files.localImports && files.aliases.isEmpty && files.surfaceModules.isEmpty && files.frames.isEmpty
   return ⟨modules.toList,distinct.toList,localFiles,direct,lexical,← IO.ofExcept (unionBy published Prod.fst)⟩
 
