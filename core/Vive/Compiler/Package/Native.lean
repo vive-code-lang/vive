@@ -102,7 +102,13 @@ def Recipe.prepare (recipe : Recipe) (names := "vv_") : Result (Checked × Nativ
   let fpEnvironment := l.fpEnvironment || (!recipe.host && recipe.flags.testBit 1)
   return (graph, {l with fpEnvironment})
 
-def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders := {}) : Result (Option InlineHost) := do
+/-- Native emission choices within an already planned object. -/
+structure RenderPolicy where
+  protect : Std.HashSet String := {}
+  inlineWorkers : Std.HashSet String := {}
+
+def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders := {})
+    (inlineWorkers : Std.HashSet String := {}) : Result (Option InlineHost) := do
   if recipe.inlineBodies.isEmpty then return none
   let (root,symbol) := recipe.roots.head!
   let localRecipe := {recipe with bodies := recipe.inlineBodies, inlineBodies := [], effects := []}
@@ -130,7 +136,7 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders := {}) : Res
   let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol false true false
     (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
   let unit ← l.render (wrappers := [wrapper.code]) (boundary := wrapper.snapshots ++ stores)
-    (providerIncludes := includes headers layout recipe.inlineBodies)
+    (providerIncludes := includes headers layout recipe.inlineBodies) (inlineWorkers := inlineWorkers)
   let providers ← Native.checkForeignSymbols l symbol
   let foreigns := if providers.isEmpty then [] else [Native.providerDeclarations providers]
   let declarations := unit.declarations ++ foreigns
@@ -181,7 +187,8 @@ private def inheritControls (l : Native.Lowering) : Native.Lowering :=
   {l with localSymbols := names, fpEnvironment := true}
 
 def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
-    (types : String) (headers : ProviderHeaders) (protect := false) : Result NativeProduct := do
+    (types : String) (headers : ProviderHeaders) (options : RenderPolicy := {}) : Result NativeProduct := do
+  let protect := options.protect.contains recipe.symbol
   let (root, symbol) := recipe.roots.head!
   let guarded := if protect then some (inheritControls l) else none
   let mut decls := [Native.exportHeader l.fpEnvironment]
@@ -200,7 +207,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
       Native.HostABI.companion form l.toModule q symbol concurrent invalid reborrow recipe.sharedFrame
     let typedHeader := if extra.isEmpty then wrapper.typedHeader
       else some (String.intercalate "\n" (wrapper.publicHeader :: extra.map Prod.snd))
-    let embedded ← recipe.inlineHost? headers
+    let embedded ← recipe.inlineHost? headers options.inlineWorkers
     pure (wrapper.code :: extra.map Prod.fst, some {wrapper with typedHeader}, embedded)
   else do
     let workers ← workerExports recipe l
@@ -216,7 +223,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let bodies := if recipe.host && recipe.sharedFrame then {l with workerFrames := []} else l
   let policy : Native.InlinePolicy := if recipe.host then .host else .clones
   let defs ← bodies.definitions (some ⟨root, policy⟩) (wrappers := wrappers)
-    (direct := direct.contains) (inheritFrom := guarded.map (·.toModule))
+    (direct := direct.contains) (inheritFrom := guarded.map (·.toModule)) (inlineWorkers := options.inlineWorkers)
   let mut remarks := #[]
   for worker in l.workerFrames do
     for h : pc in [:worker.proc.code.size] do
@@ -234,15 +241,15 @@ def Recipe.prepareUnit (recipe : Recipe) : Result (Checked × Native.Lowering) :
   let layout ← Native.Layout.make l.graph (l.layout.types ++ recipe.stateTypes)
   return (g, {l with layout := {layout with separate := true, runStores := l.layout.runStores}})
 
-def render (recipe : Recipe) (headers : ProviderHeaders := {}) (protect := false) : Result NativeProduct := do
+def render (recipe : Recipe) (headers : ProviderHeaders := {}) (options : RenderPolicy := {}) : Result NativeProduct := do
   let (graph, l) ← recipe.prepareUnit
   let types ← l.layout.emit l.graph (providerIncludes := includes headers l.layout recipe.bodies)
-  renderUnit recipe graph l types headers protect
+  renderUnit recipe graph l types headers options
 
 /-- Within one checked link, the local drop function identifies a retained
     store. Share its layout and definition, keeping each entry's admission,
     calling convention and effects independent. -/
-def stateProducts (entries : List Recipe) (headers : ProviderHeaders) (protect : Std.HashSet String := {}) :
+def stateProducts (entries : List Recipe) (headers : ProviderHeaders) (options : RenderPolicy := {}) :
     Result (List NativeProduct) := do
   let mut records : Std.HashMap String Record := {}
   let mut types := []
@@ -258,14 +265,13 @@ def stateProducts (entries : List Recipe) (headers : ProviderHeaders) (protect :
     -- Different entries can import the same worker into one translation unit.
     let m := l.toModule
     let names := l.graph.procs.toArray.map fun q => m.symbol q.decl.name ++ "_" ++ toString i
-    renderUnit entry g {l with layout, localSymbols := names} (if i == 0 then decls else "") headers
-      (protect.contains entry.symbol)
+    renderUnit entry g {l with layout, localSymbols := names} (if i == 0 then decls else "") headers options
 
 /-- Keep all declarations together even when the driver publishes each
     inline definition in a different source's header. -/
-def renderStateWithSplits (entries : List Recipe) (headers : ProviderHeaders := {}) (protect : Std.HashSet String := {}) :
+def renderStateWithSplits (entries : List Recipe) (headers : ProviderHeaders := {}) (options : RenderPolicy := {}) :
     Result (NativeFiles × List (String × Nat)) := do
-  let products ← stateProducts entries headers protect
+  let products ← stateProducts entries headers options
   let declarations := products.filterMap fun p => p.host?.map (·.publicHeader)
   let mut header := String.intercalate "\n" declarations
   let mut splits := []

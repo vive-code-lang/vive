@@ -14,8 +14,9 @@ def Lowering.protocolOps (l : Lowering) : List Vive.Std.Operation :=
 def Lowering.definitions (l : Lowering) (inlineRoot : Option InlineRoot := none)
     (tables : PreparedTables := .empty) (prepared : LinearByteFold.PreparedKernels := fun _ => none)
     (wrappers : List String := []) (direct : String → Bool := fun _ => false)
-    (inheritFrom : Option Module := none) : Result (List String) :=
-  WorkerBody.render (l.planWorkers (tables.words l.graph) prepared) inlineRoot (Scan.kernelDefinitions l.toModule) wrappers direct inheritFrom
+    (inheritFrom : Option Module := none) (inlineWorkers : Std.HashSet String := {}) : Result (List String) :=
+  WorkerBody.render (l.planWorkers (tables.words l.graph) prepared) inlineRoot
+    (Scan.kernelDefinitions l.toModule) wrappers direct inheritFrom (l.graph.withoutRecursive inlineWorkers)
 
 def Lowering.wordHelpers (l : Lowering) : List String :=
   l.widths.map (C.signedHelper l.layout.namePrefix) ++
@@ -24,8 +25,8 @@ def Lowering.wordHelpers (l : Lowering) : List String :=
 def Lowering.render (l : Lowering) (inlineRoot : Option InlineRoot := none)
     (tables : PreparedTables := .empty) (prepared : LinearByteFold.PreparedKernels := fun _ => none)
     (wrappers : List String := []) (boundary : List Ty := [])
-    (providerIncludes : List String := []) : Result C.TranslationUnit := do
+    (providerIncludes : List String := []) (inlineWorkers : Std.HashSet String := {}) : Result C.TranslationUnit := do
   return ⟨[← l.layout.emit l.graph boundary providerIncludes] ++ l.wordHelpers,
-          ← l.definitions inlineRoot tables prepared wrappers⟩
+          ← l.definitions inlineRoot tables prepared wrappers (inlineWorkers := inlineWorkers)⟩
 
 end Vive.Core.Native

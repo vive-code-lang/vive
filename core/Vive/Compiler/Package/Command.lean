@@ -65,13 +65,13 @@ private def interfaceTypes (u : Unit) : List String := Id.run do
   for r in u.records do names := names.erase r.name
   return names.toList
 
-def renderRecipes (input : Json) (headers : ProviderHeaders) (protect : Std.HashSet String := {}) :
+def renderRecipes (input : Json) (headers : ProviderHeaders) (policy : RenderPolicy := {}) :
     Result (NativeFiles × List (String × Nat)) := do
   match input with
-  | .arr _ => renderStateWithSplits (← fromJson? input) headers protect
+  | .arr _ => renderStateWithSplits (← fromJson? input) headers policy
   | _ =>
     let recipe : Recipe ← fromJson? input
-    let p ← render recipe headers (protect.contains recipe.symbol)
+    let p ← render recipe headers policy
     let split := p.inline?.bind fun h => p.host?.map fun w => (h.symbol,w.publicHeader.utf8ByteSize)
     return (p.files,split.toList)
 
@@ -79,8 +79,10 @@ def renderRecipes (input : Json) (headers : ProviderHeaders) (protect : Std.Hash
 def renderRequest (request : Json) (headers : ProviderHeaders := {}) : Result (NativeFiles × List (String × Nat)) :=
   match request.getObjVal? "symbol", request.getObjVal? "recipe" with
   | .error _, .ok input => do
-    let symbols ← request.getObjValAs? (List String) "protect"
-    renderRecipes input headers (.ofList symbols)
+    let hints ← request.getObjVal? "policy"
+    let protect ← hints.getObjValAs? (List String) "protect"
+    let workers ← hints.getObjValAs? (List String) "inlineWorkers"
+    renderRecipes input headers ⟨.ofList protect, .ofList workers⟩
   | _, _ => renderRecipes request headers
 
 def writeNative (output : String) (product : NativeFiles) : IO PUnit := do

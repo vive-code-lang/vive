@@ -135,8 +135,8 @@ private def inlineChildren (workers : List WorkerPlan) (root : InlineRoot) :
       pending := calls ++ pending
   return chosen
 
-def workerPrototypes (workers : List WorkerPlan) (inlineRoot : Option InlineRoot) :
-    List (WorkerPlan × String) :=
+def workerPrototypes (workers : List WorkerPlan) (inlineRoot : Option InlineRoot)
+    (inlineWorkers : Std.HashSet String := {}) : List (WorkerPlan × String) :=
   let inlineRoot := inlineRoot.filter fun root => !workers.any fun w =>
     w.proc.code.any fun | .step (.call name ..) .. => name == root.name | _ => false
   let children := match inlineRoot with
@@ -144,7 +144,9 @@ def workerPrototypes (workers : List WorkerPlan) (inlineRoot : Option InlineRoot
     | none => {}
   workers.map fun e =>
     let name := e.proc.decl.name
-    let inlineEntry := inlineRoot.bind fun root =>
+    let inlineEntry := if !inlineWorkers.isEmpty && inlineWorkers.contains name && e.canSpecialize then
+      some {name, policy := .always}
+    else inlineRoot.bind fun root =>
       if root.name == name then
         if e.proc.decl.nativeLeaf.isNone &&
             (!root.requestsClones || (!e.banked && !e.frames.privateBanks.contains name)) then some root else none

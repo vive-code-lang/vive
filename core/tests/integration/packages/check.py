@@ -909,9 +909,14 @@ def helper_objects(work):
     source.write_text(source.read_text().replace("add out n 3", "add out n 4"))
     assert observe(src, "local-rebuild", (15, 11)) == {"vive_compute", symbol["bump"]}
 
+    # Only the object that calls a local copy needs a new rendering.
+    host = manifest.read_text()
+    manifest.write_text(host + 'inline=["lib.vive#bump"]\n')
+    assert observe(src, "inline-bump", (15, 11)) == {"vive_compute"}
+    assert not observe(src, "inline-reuse", (15, 11))
+
     # Give a private caller its own local copies. An edit below that
     # boundary rebuilds the caller and helper without rebuilding either host.
-    host = manifest.read_text()
     manifest.write_text(host.replace('local=["vive_compute"]', 'local=["lib.vive#twice"]'))
     observe(src, "private-local", (15, 11))
     assert not observe(src, "private-warm", (15, 11))

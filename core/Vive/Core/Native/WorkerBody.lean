@@ -491,14 +491,15 @@ def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
 
 def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
     (scanDefinitions : List Scan.Kernel → Result (List String)) (wrappers : List String := [])
-    (direct : String → Bool := fun _ => false) (inheritFrom : Option Module := none) : Result (List String) := do
+    (direct : String → Bool := fun _ => false) (inheritFrom : Option Module := none)
+    (inlineWorkers : Std.HashSet String := {}) : Result (List String) := do
   let ⟨read,workers,fpEnvironment⟩ := plan
   let extra := inheritFrom.map fun m =>
     workers.filterMap fun w =>
       if m.symbol w.proc.decl.name == w.toModule.symbol w.proc.decl.name then none
       else some {w with localSymbols := m.localSymbols, fpEnvironment := true}
-  let base := workerPrototypes workers inlineRoot
-  let signatures := extra.elim base (fun group => base ++ workerPrototypes group inlineRoot)
+  let base := workerPrototypes workers inlineRoot inlineWorkers
+  let signatures := extra.elim base (fun group => base ++ workerPrototypes group inlineRoot inlineWorkers)
   -- The host still admits the FP environment when all workers live in other units.
   let strict := fpEnvironment || workers.any fun w => match w.proc.decl.nativeLeaf with
     | some (.ambient op) => !op.driverInline

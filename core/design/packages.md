@@ -697,6 +697,31 @@ receives the original place. Packed callers keep the archive ABI.
 No public C export is added. Both forms of `separate` leave header
 inlining to the `inline` policy.
 
+### Inline a helper at its Vive call sites
+
+Suppose a hot loop in `read` repeatedly calls `decode`. If profiling shows
+the call is costly even with both bodies in one C unit, request inlining
+of the helper.
+
+```toml
+[native]
+local = ["vive_read"]
+inline = ["read.vive#decode"]
+```
+
+`local` lets the caller import eligible bodies. You can omit it when
+the unit already contains `decode`. The file and procedure selector
+applies to local copies, including those in an inline header. It adds
+no export, imports no code and leaves separate calls external. Changing
+this selection reuses the link plan and updates the affected objects.
+
+For speed builds, Vive asks GCC or Clang to inline eligible calls
+before deciding how to optimize the caller. Cold or recursive procedures,
+workers requiring saved banks, and workers with multiple frame variants
+keep their existing policy. Stepping and size builds keep their usual
+native behavior. Check the larger program too. Inlining can increase
+code size or make a different caller slower.
+
 ### Inline an export in a C or C++ caller
 
 Select the public C symbols in the package manifest.

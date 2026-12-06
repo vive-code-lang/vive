@@ -168,13 +168,14 @@ def local_entry(member):
                 localBodies=True, callSite=False, boundCall=None, headerInline=False, entryRanges=[])
 
 
-def placement(root, images, local):
+def placement(root, images, local, inline):
     """Resolve file and worker boundaries against this build's physical sources."""
     shared = {key for key in root.separate if "#" in key}
     sources = {root.identity + "/" + path: [] for path in root.separate if "#" not in path}
-    selectors = local | shared
+    units = local | shared
+    selectors = units | inline
     if not selectors and not sources:
-        return [], {}
+        return [], {}, set()
     found = {}
     for member in images.header(root)["members"]:
         sig = member["signature"]
@@ -191,7 +192,7 @@ def placement(root, images, local):
         found[key] = local_entry(member)
     if missing := selectors - found.keys():
         key = min(missing)
-        option = "separate" if key in shared else "local"
+        option = "inline" if key in inline else "separate" if key in shared else "local"
         raise ValueError(f"{root.path}: unknown native.{option} worker {key}")
     for origin, names in sources.items():
         if not names:
@@ -202,7 +203,15 @@ def placement(root, images, local):
     for key in sorted(shared):
         worker = found[key]
         sources[worker["symbol"]] = [worker["name"]]
-    return [found[key] for key in sorted(found)], sources
+    return [found[key] for key in sorted(units)], sources, {found[key]["symbol"] for key in inline}
+
+
+def local_definitions(members, link, selected):
+    if not selected:
+        return []
+    entries = (link["units"][n] for n in members)
+    return sorted({n for e in entries for n in e["uses"]["bodies"]
+                   if n in selected and n != e["root"]})
 
 
 def exclusive_frames(exports, workers, separate, images, packages):
@@ -359,9 +368,13 @@ def build(args, packages, store, work, compiler, compiler_id):
     entries = {args.program: "vive_program"} if args.program else root.exports
     workers = {key for key in root.local if "#" in key}
     local = set(root.local) - workers
-    worker_roots, separate = placement(root, images, set() if args.program or args.action == "pack" else workers)
+    selected = {key for key in root.inline if "#" in key}
+    inline = set(root.inline) - selected
+    worker_roots, separate, inline_workers = placement(
+        root, images, set() if args.program or args.action == "pack" else workers, selected)
     worker_roots.extend(archive_relocations(packages, images, installed))
-    inline = set(root.inline)
+    if args.profile != "release":
+        inline_workers.clear()
     call_sites = set(root.call_sites)
     bound_calls = {symbol: [] for symbol in root.bound_calls}
     for option, symbols in (("inline", inline), ("local", local), ("call_sites", call_sites),
@@ -438,6 +451,8 @@ def build(args, packages, store, work, compiler, compiler_id):
         runtime / (name + ".c") for name in [*sources, "runtime"]), root.headers, quote_dir]
     if data.versions:
         selection.append(data.versions)
+    if inline_workers:
+        selection.append({"inlineWorkers": sorted(inline_workers)})
     last = store.json("selection", output_key)
     if args.action not in ("pack", "loops") and not args.emit_dir and valid_plan and last == selection:
         if not root.headers or not headers_changed(store.json("header-inputs", output_key, {})):
@@ -492,8 +507,15 @@ def build(args, packages, store, work, compiler, compiler_id):
     for i, unit in enumerate(plan):
         name = unit["symbol"]
         bindings = header_bindings(root.headers, unit, link["units"])
-        protect = [n for n in unit.get("members", [name]) if n in protected]
-        key = encode([name, native_config, GENERATED_INPUT, bindings, *protect])
+        members = unit.get("members", [name])
+        protect = [n for n in members if n in protected]
+        # Inlining an existing definition cannot change placement. Only its
+        # consumers need a new rendering, even in a multi-entry object.
+        requested = local_definitions(members, link, inline_workers)
+        inputs = [name, native_config, GENERATED_INPUT, bindings, *protect]
+        if requested:
+            inputs.append(requested)
+        key = encode(inputs)
         previous = store.json("recipe", key, {})
         if bindings and not emit_only:
             dependencies[i] = previous.get("headers", {})
@@ -512,8 +534,9 @@ def build(args, packages, store, work, compiler, compiler_id):
                                     for n in unit["members"]) + "]"
         else:
             recipe = store.get("plan-unit", planning.unit_key(plan_key, name))
-        if protect:
-            recipe = '{"protect":' + encode(protect) + ',"recipe":' + recipe + '}'
+        if protect or requested:
+            policy = {"protect": protect, "inlineWorkers": requested}
+            recipe = '{"policy":' + encode(policy) + ',"recipe":' + recipe + '}'
         obj.with_suffix(".input").write_text(recipe)
         tasks.append(i)
 

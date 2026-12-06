@@ -33,7 +33,7 @@ structure Emission (r : Request) (source graph : Checked) (root : String)
   providerTypes : Native.Object.providerObjects entry.lowering.graph entry.lowering.layout entry.providers = .ok product.providerObjects
 
 theorem rendered_declarations (l : Native.Lowering)
-    (ran : l.render chosen tables kernels wrappers boundary includes = .ok workers) :
+    (ran : l.render chosen tables kernels wrappers boundary includes inlined = .ok workers) :
     ∃ body, l.layout.emit l.graph boundary includes = .ok body ∧ workers.declarations = [body] ++ l.wordHelpers := by
   obtain ⟨body,layout,h⟩ := Result.bind_ok ran
   obtain ⟨_,_,done⟩ := Result.bind_ok h
@@ -41,8 +41,8 @@ theorem rendered_declarations (l : Native.Lowering)
   exact ⟨body,layout,rfl⟩
 
 theorem rendered_defs (l : Native.Lowering)
-    (ran : l.render chosen tables kernels wrappers boundary includes = .ok workers) :
-    l.definitions chosen tables kernels wrappers = .ok workers.definitions := by
+    (ran : l.render chosen tables kernels wrappers boundary includes inlined = .ok workers) :
+    l.definitions chosen tables kernels wrappers (inlineWorkers := inlined) = .ok workers.definitions := by
   obtain ⟨_, _, h⟩ := Result.bind_ok ran
   obtain ⟨_, got, done⟩ := Result.bind_ok h
   cases done
@@ -78,7 +78,7 @@ theorem selected {s : Surface.Selected input src catalog root} {r : Request}
   exact ⟨entry, linked⟩
 
 theorem wrapper_included (l : Native.Lowering)
-    (ok : l.definitions chosen tables kernels wrappers direct = .ok definitions) :
+    (ok : l.definitions chosen tables kernels wrappers direct inherited inlined = .ok definitions) :
     ∀ x ∈ wrappers, x ∈ definitions := by
   unfold Native.Lowering.definitions Native.WorkerBody.render at ok
   generalize l.planWorkers _ _ = plan at ok
@@ -93,7 +93,7 @@ theorem wrapper_included (l : Native.Lowering)
 /-- Every supplied public adapter appears as a complete definition
 in the lowering's translation unit. -/
 theorem rendered_wrapper (l : Native.Lowering)
-    (ran : l.render chosen tables kernels wrappers boundary includes = .ok unit)
+    (ran : l.render chosen tables kernels wrappers boundary includes inlined = .ok unit)
     (present : code ∈ wrappers) : code ∈ unit.definitions :=
   wrapper_included l (rendered_defs l ran) _ present
 

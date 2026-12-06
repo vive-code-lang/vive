@@ -402,6 +402,15 @@ private def components (graph : Checked) : List Component :=
   (Vive.ControlFlow.components? calls).get!.map fun members =>
     ⟨members.filterMap (procs[·]?), members.length > 1 || members.any fun i => calls[i]!.contains i⟩
 
+/-- Remove recursive call components from a set of requested local expansions. -/
+def Checked.withoutRecursive (g : Checked) (names : Std.HashSet String) : Std.HashSet String := Id.run do
+  if names.isEmpty then return names
+  let mut eligible := names
+  for component in components g do
+    if component.recursive then
+      for p in component.members do eligible := eligible.erase p.decl.name
+  return eligible
+
 -- Capture the access table's thunk here. A lookup defined beside its
 -- constructor can inline the table construction into each name lookup.
 private def indexSummaries (keptScalar : String → Nat → Bool) (order : List Component) (inputs : InputPlan)
