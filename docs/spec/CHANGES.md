@@ -68,6 +68,12 @@ call cannot observe the address of the original copy. A loop can also
 transfer fields backwards and copy complete pairs while keeping the
 neighbouring field intact. Short or failing transfers resume in order.
 
+A procedure’s static loop can pass a generated worker name or a
+qualified member to a fragment. For example, `expand Read(read_{F})`
+selects a worker at specialization time. Both field transfers with
+matching directions and calls with fewer source operands preserve
+their ordered results.
+
 Existing code needs no migration for these forms.
 
 ## Draft 452 / contract 465 — share declarations and borrow selected fields
@@ -8192,3 +8198,5 @@ Interface review at `071e05a3ceaa78f869e9947397a392ac697e7a49`: Review grouped h
 Interface review at `551afcb7e30932ecb998eac72af560009d710a90`: Review expected record construction, integer representation and mixed links
 
 Interface review at `a43d2685b9c4e24053c31a22620676437e3efd47`: Review lexical code selection, typed loans, packed transfers and integer rounding
+
+Interface review at `4703ef764278a9f926c0a7ca06e170afa6c443b8`: Review fragment argument composition, saturation precision and descending interval proofs
