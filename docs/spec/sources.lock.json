@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "40102f26ea39907d73b6b6d655c92ad66f32913f",
+  "reviewed_commit": "11af8c572a21a8bbe8adbaf32f7371be8c30bb23",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18877,5 +18877,5 @@
       "path": "core/tests/integration/native_assembly/lookup.c"
     }
   ],
-  "review_reason": "Review call suggestions for indexed operands and repeated scalar literals"
+  "review_reason": "Review the table extent and view separation used at lane entry for VC-005."
 }
