@@ -103,8 +103,9 @@ record Selection<T> indices:buffer<word> rows:slots<T>
 
 private fn select_rows<T>(mask limit) -> result:Selection<T>
   let ..result
-  expand Acquire(buffer.init, indices, limit)
-  expand Acquire(slots.init, rows, limit)
+  expand AcquireEmpty(Selection)
+  buffer.reserve indices limit ?
+  slots.reserve rows limit ?
   bits := mask
   expand DrainBits(i, bits)
     buffer.put indices i ?

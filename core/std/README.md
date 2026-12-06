@@ -7,7 +7,8 @@ to copy selected fields or pass their names and values to a visitor.
 
 The [collection example](../../surface/SYNTAX.md#build-a-record-that-owns-several-collections)
 uses `Acquire` for one owner and `AcquireAll` for a list of owners or
-the fields of a record. If a later acquisition fails, earlier owners
+the fields of a record. `AcquireEmpty` starts buffers and slot stores
+of different types at zero capacity. If a later acquisition fails, earlier owners
 are released in reverse order. Both `DrainBits` and `ScanBits` visit
 the lowest set bit first. Use `ScanBits` when the body needs to inspect
 the current bit in the pending mask or stop before consuming it.

@@ -1123,7 +1123,15 @@ fn make_frame(count rows:word) -> frame:Frame
 If every field uses the same initializer and size, write
 `expand AcquireAll(buffer.init, Frame, count)` instead of the two-line
 expansion. An explicit list such as `[samples, offsets]` selects a
-subset in the order you give. Both fragments come from
+subset in the order you give.
+
+To mix buffers and slot stores with zero initial capacity, use
+`expand AcquireEmpty([indices, rows])`. Each vacant local receives
+its typed `..0` initializer and a cleanup handler. After `let ..result`
+in the [selection example](#build-a-record-that-owns-several-collections),
+`expand AcquireEmpty(Selection)` initializes both stores in declaration
+order. You can reserve or fill them before `pack result ..`. A refusal
+releases the acquired stores in reverse order. These fragments come from
 [`std.acquire`](../core/std/acquire.vive).
 
 ## Principles carried forward

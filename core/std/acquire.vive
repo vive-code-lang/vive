@@ -7,6 +7,12 @@ fragment AcquireAll(init, targets, arg)
     init {owner} arg ?
     on fail drop({owner})
 
+# Each typed local selects its own empty initializer.
+fragment AcquireEmpty(targets)
+  static expand {owner} in targets
+    {owner} = ..0
+    on fail drop({owner})
+
 fragment Acquire(init, target, arg)
   expand AcquireAll(init, [target], arg)
 
