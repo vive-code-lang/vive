@@ -272,14 +272,14 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
   let logical := ctx.logical
   let first := (← peek).text
   let next := (← peekAt 1).text
-  if logical && ["read", "write"].contains first && Identifier.valid next && (← peekAt 2).text == "[" then
+  if logical && ["read", "write"].contains first && Frame.placeName next && (← peekAt 2).text == "[" then
     return ← sequence (first == "read")
   if logical && next == "," then
     let keys ← commaList named
     let fresh ← accept ":="
     unless fresh do expect "="
     return .tuple keys fresh (← results keys.length)
-  if logical && first == "place" && (next == ".." || Identifier.valid next) then
+  if logical && first == "place" && (next == ".." || Frame.placeName next) then
     discard take
     return .aliases (← commaList Frame.PlaceBinding.parse)
   if logical && next == "=" && (← get).fieldNames[first]?.any (!·.2.isEmpty) then

@@ -77,6 +77,9 @@ fn caller(index) -> first second used
         (source.replace("x += index\n    y += x", "/* empty */"), "expected an indented fragment body"),
         ("import mutate.vive\nproc get in out?:word ok = out err =\n"
          "  expand CopyRaw(out)\n  return ok\nend\n", "mutate.vive:12:1: S_SYNTAX: use a fragment"),
+        ("fragment Copy() local {held}\n  {held} := 3;\n  return {held};\n"
+         "proc get in out?:word ok = out err =\nsurface {\n  expand Copy()\n}\nend\n",
+         "caller.vive:2:1: S_SYNTAX: use a fragment"),
         ("fragment Twice()\n  ..body\n  ..body\n", "only one ..body"),
     ]:
         file = work / "caller.vive"
