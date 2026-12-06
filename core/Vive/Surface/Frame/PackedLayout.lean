@@ -16,7 +16,7 @@ def PackedLayout.ofFormat (format : Core.PackedFormat) (selected := false) : Pac
   { raw := if selected then raw.dropRight 2 else raw, bytes := format.layout.bytes, precision := format.precision }
 
 def PackedLayout.parse? (name : String) (selected := false) : Option PackedLayout := do
-  let format ← Core.PackedFormat.parse? (if selected then name ++ "le" else name)
+  let format ← Core.PackedFormat.scalar? (if selected then name ++ "le" else name)
   return ofFormat format selected
 
 def PackedLayout.valueType (format : PackedLayout) : String :=

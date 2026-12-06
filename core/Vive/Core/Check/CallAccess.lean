@@ -38,7 +38,8 @@ def Ty.acceptsCallArg (formal actual : Ty) : Bool :=
     A call or ordinary typed window preserves it. -/
 def Ty.acceptsByteWindow (target parent : Ty) : Bool :=
   parent.isByteView && (!target.isExclusiveView || parent.isExclusiveView) &&
-    (target.packedFormat?.isNone || parent.packedFormat?.isNone || target.packedFormat? == parent.packedFormat?)
+    (target.packedFormat?.isNone || parent.packedFormat?.isNone || target.packedFormat? == parent.packedFormat? ||
+      (parent.packedFormat?.any PackedFormat.isPacket && !target.packedFormat?.any PackedFormat.isPacket))
 
 @[simp] theorem Ty.carrier_isByteView (t : Ty) : t.byteCarrier.isByteView = t.isByteView := by
   cases t <;> try rfl

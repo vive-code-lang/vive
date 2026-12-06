@@ -3,18 +3,61 @@ import Vive.Core.TypeSyntax
 
 namespace Vive.Core
 
+/-- An indexed interpretation starts at byte zero. A literal offset instead
+    selects one scalar and checks that field when it is accessed. -/
+structure PackedField where
+  format : PackedFormat
+  offset : Option Nat
+
+private def PackedField.parse (text : String) : Result (String × PackedField) := do
+  let [name,spec] := text.splitOn ":" | throw "expected a named packed field"
+  let name ← SourceSlots.identifier name
+  if ["len","bytes","stride"].contains name || (PackedFormat.scalar? name).isSome then
+    throw s!"reserved packed field '{name}'"
+  let (layout,offset) ← match spec.splitOn "[" with
+    | [fmt] => pure (fmt,none)
+    | [fmt,n] => do
+      unless n.endsWith "]" do throw "expected ']' after the byte offset"
+      let some i := (n.dropRight 1).toNat? | throw s!"expected a byte offset for '{name}'"
+      unless i < 2^64 do throw s!"byte offset for '{name}' exceeds the word range"
+      pure (fmt,some i)
+    | _ => throw "expected one byte offset"
+  let some fmt := PackedFormat.scalar? layout | throw s!"unknown packed format '{layout}'"
+  return (name,⟨fmt,offset⟩)
+
+abbrev PackedFields := Std.HashMap String PackedField
+
+def packedDeclaration (name : String) (entries : List String) : Result (PackedName × PackedFields) := do
+  let name ← SourceSlots.identifier name
+  if reservedTypeName name || (PackedFormat.scalar? name).isSome then throw s!"reserved name '{name}'"
+  let some id := PackedName.ofDeclaration? name | throw s!"invalid layout name '{name}'"
+  if entries.isEmpty then throw s!"packed layout '{name}' needs a field"
+  let mut fields : PackedFields := {}
+  for entry in entries do
+    let (key,field) ← PackedField.parse entry
+    if fields.contains key then throw s!"duplicate field in packed layout '{name}'"
+    fields := fields.insert key field
+  return (id,fields)
+
 structure Alias where
   name : String
   params : List String
   rhs : TypeExpr
   location : String
+  packet? : Option PackedName := none
   deriving Inhabited
 
+private def aliasHeader (words : List String) : Result (List String × Option PackedName) := do
+  let "type" :: name :: "packed" :: fields := words | return (words,none)
+  let (key,_) ← packedDeclaration name fields
+  return (["type",name,"=","bytes"],some key)
+
 def parseAlias (location : String) (words : List String) : Result Alias := do
+  let (words,packet) ← aliasHeader words
   let ["type", lhs, "=", rhs] := words | throw s!"{location}: expected 'type Name<parameters> = Type'"
   let (name, params) ← declaredName lhs
   if reservedTypeName name then throw s!"{location}: reserved type name '{name}'"
-  return ⟨name, params, ← TypeExpr.read rhs, location⟩
+  return ⟨name, params, ← TypeExpr.read rhs, location,packet⟩
 
 abbrev RecordArities := List (String × Nat)
 
@@ -55,6 +98,13 @@ def TypeScope.instantiate (bindings : List (String × Ty)) : Ty → Ty
   | .slice e => sliceType (instantiate bindings e)
   | other => other
 
+/-- Resolve a declared layout alias under either byte-view constructor. -/
+def TypeScope.packetInput? (scope : TypeScope) (name : String) (ts : List Ty) : Option PackedName := do
+  guard (name == "bytes" || name == "mutbytes")
+  let [.packedBytes false (.packet id)] := ts | none
+  guard (scope.aliases.contains (id.val))
+  return id
+
 def TypeScope.resolveApp (scope : TypeScope) (bound : List (String × Ty)) (n : String) (ts : List Ty) : Result Ty := do
   if let some t := bound.lookup n then
     arity n 0 ts.length
@@ -62,6 +112,7 @@ def TypeScope.resolveApp (scope : TypeScope) (bound : List (String × Ty)) (n : 
   if scope.hosts.contains n then
     arity n 0 ts.length
     return .host (.record n)
+  if let some id := scope.packetInput? n ts then return .packedBytes (n == "mutbytes") (.packet id)
   if let some t := TypeExpr.builtinAtom n then
     arity n 0 ts.length
     return t
@@ -113,6 +164,8 @@ where
   visit (decls : Std.HashMap String Alias) (active : Std.HashSet String) (scope : TypeScope) (a : Alias) : Result TypeScope := do
     if scope.aliases.contains a.name then return scope
     if active.contains a.name then throw s!"{a.location}: cyclic type alias '{a.name}'"
+    if let some id := a.packet? then
+      return {scope with aliases := scope.aliases.insert a.name ([],.packedBytes false (.packet id))}
     let bound := a.params.map fun n => (n,Ty.var n)
     let (body, scope) ← bodyAt decls (active.insert a.name) bound a.rhs scope
     return {scope with aliases := scope.aliases.insert a.name (a.params,body)}

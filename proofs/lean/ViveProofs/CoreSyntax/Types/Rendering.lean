@@ -39,7 +39,7 @@ private theorem formatted (h : Scope scope) (run : scope.resolveApp [] name ts =
   rcases scope with ⟨aliases,rs,hosts⟩
   have empty : aliases = ∅ := h.1
   subst aliases
-  simp only [TypeScope.resolveApp,List.lookup_nil,Std.HashMap.getElem?_empty,pure_bind] at run
+  simp only [TypeScope.resolveApp,List.lookup_nil,Std.HashMap.getElem?_empty,pure_bind,h.no_packet] at run
   split at run
   · cases ts <;> cases run
     left; rw [Ty.spelling,Ty.spell]; rfl
@@ -82,13 +82,13 @@ private theorem dotted {s : String} (ok : Token s) :
     · repeat' first | exact ok.balanced | (refine Part.step (.other (by decide) (by decide) (by decide)) ?_)
   exact ⟨t,by unfold Application; rw [strip_eq t.tight]; exact .slice⟩
 
-private theorem ordinary {es ts} (fields : Each (Meaning (scope.resolveApp [])) es ts)
+private theorem ordinary {es ts} (valid : Scope scope) (fields : Each (Meaning (scope.resolveApp [])) es ts)
     (found : TypeScope.resolveApp scope [] n ts = .ok t) : TypeExpr.packed? n es = none := by
   by_cases bytes : (n == "bytes" || n == "mutbytes") = true
   · have options : n = "bytes" ∨ n = "mutbytes" := by simpa using bytes
     have empty : ts = [] := by
       rcases options with rfl | rfl <;> cases ts <;> try rfl
-      all_goals simp only [TypeScope.resolveApp,List.lookup_nil,pure_bind] at found
+      all_goals simp only [TypeScope.resolveApp,List.lookup_nil,pure_bind,valid.no_packet] at found
       all_goals split at found <;> contradiction
     subst ts; cases fields; simp [TypeExpr.packed?,bytes]
   simp [TypeExpr.packed?,bytes,guard]
@@ -107,7 +107,7 @@ theorem Printed.app (h : Scope scope) (head : Header.Name n) (kind : Regular n (
     rw [shape]
     exact dotted (all_ x List.mem_cons_self).token
   obtain ⟨_,terms,meanings⟩ := components all_
-  exact ⟨both.1,_,.named both.2 kind terms,.app (ordinary meanings found) meanings found⟩
+  exact ⟨both.1,_,.named both.2 kind terms,.app (ordinary h meanings found) meanings found⟩
 
 private theorem roundtrip (ok : Scope scope) (f : Form src expr) :
     ∀ {t}, Meaning (scope.resolveApp []) expr t → Printed scope t := by
@@ -119,7 +119,7 @@ private theorem roundtrip (ok : Scope scope) (f : Form src expr) :
     exact Printed.integer ok (Arithmetic.parseRange_representable ((Arithmetic.parseRange_iff ..).mpr valid))
   · intro _ _ _ _ named kind sub t h
     cases h with
-    | packed _ => exact Printed.packed ..
+    | packed hit => exact Printed.packed _ _ _ (canonical_field hit)
     | app _ labels run =>
       apply Printed.app ok (Head.name named) _ _ run
       · refine ⟨kind.1,fun eq => ?_⟩

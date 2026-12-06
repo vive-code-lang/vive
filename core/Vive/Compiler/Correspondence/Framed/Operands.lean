@@ -19,27 +19,64 @@ private def declaredType? (e : Expr) : Read (Option Core.Ty) := do
 def cellFormat? (e : Expr) : Read (Option Core.PackedFormat) :=
   return (← declaredType? e).bind Core.Ty.packedFormat?
 
+private def packetMember? (e : Expr) : Read (Option (Expr × Core.PackedField)) := do
+  let .field base tag := e | return none
+  let calls := (← read).calls
+  if !calls.packetKeys.contains tag.text then return none
+  if let some fmt ← cellFormat? base then
+    return (calls.packetField? fmt tag.text).map (base,·)
+  let .field parent label := base | return none
+  let some fmt := calls.namedPacket? label.text | return none
+  let member := calls.packetField? fmt tag.text
+  if let some ty ← declaredType? parent then
+    return if ty matches .bytes | .mutbytes then member.map (parent,·) else none
+  if let .field root {text := "bytes", ..} := parent then
+    if (← cellFormat? root).isSome then return member.map (root,·)
+  return none
+
+def packetCells (e : Expr) : Read Expr := do
+  if let some (base,field) ← packetMember? e then
+    if field.offset.isNone then return .field base (e.site.token field.format.spelling)
+  return e
+
+def fixedLocation? (e : Expr) : Read (Option Expr) := do
+  let some (base,field) ← packetMember? e | return none
+  let some offset := field.offset | return none
+  let fmt := Expr.field base (e.site.token field.format.spelling)
+  return some (.index fmt e.site (.literalAt e.site offset))
+
 /-- A projected byte view borrows the entire extent, including any tail. -/
 def projectedBytes? (base : Core.Ty) (name : String) : Option Core.Ty := do
   if name == "bytes" then return ← base.packedFormat?.map fun _ => .bytes
-  let fmt ← Core.PackedFormat.parse? name
+  let fmt ← Core.PackedFormat.scalar? name
   guard (base.isByteView && base.packedFormat?.isNone)
   return .packedBytes false fmt
 
 def byteProjection? (e : Expr) : Read (Option (Expr × Core.Ty)) := do
   let .field base tag := e | return none
-  return ((← declaredType? base).bind (projectedBytes? · tag.text)).map (base,·)
+  if tag.text == "bytes" then
+    return (← cellFormat? base).map fun _ => (base, .bytes)
+  if let some (owner,field) ← packetMember? e then
+    return if field.offset.isNone then some (owner,.packedBytes false field.format) else none
+  let calls := (← read).calls
+  let some fmt := Core.PackedFormat.scalar? tag.text <|> calls.namedPacket? tag.text | return none
+  match ← declaredType? base with
+  | some .bytes | some .mutbytes => return some (base, .packedBytes false fmt)
+  | _ => return none
 
 /-- A declared layout indexes whole cells. An explicit selector or raw
     byte projection takes a byte offset. -/
 def byteAccess (e : Expr) : Read (Expr × Nat) := do
+  if let some (src,field) ← packetMember? e then
+    if field.offset.isNone then
+      return (.field src (e.site.token field.format.spelling),field.format.layout.bytes)
   let layout ← match e with
     | .window parent .. => do
       if let some (_,ty) ← byteProjection? parent then pure ty.packedFormat?
       else cellFormat? parent
     | _ => cellFormat? e
   if let some fmt := layout then
-    return (.field e (e.site.token fmt.spelling), fmt.layout.bytes)
+    return (.field e (e.site.token (if fmt.isPacket then "u8" else fmt.spelling)), fmt.layout.bytes)
   if let some (base, .bytes) ← byteProjection? e then
     return (.field base (base.site.token "u8"), 1)
   return (e, 1)
@@ -130,6 +167,8 @@ def typeFor : Expr → Read String
     if n.isDecimal then return "f64"
     return (← nameType n.text).getD "word"
   | e@(.field base f) => do
+    if let some (_,raw) ← packetMember? e then
+      if raw.offset.isSome then return (Surface.Frame.PackedLayout.ofFormat raw.format).valueType
     if let some (_, ty) ← byteProjection? e then return ty.spelling
     if (Surface.EncodingPart.ofName? f.text).isSome && (← encodingType? (← typeFor base)).isSome then return "word"
     if let some ty ← hostStorage? e then return ty
@@ -215,33 +254,6 @@ def wholeBytes (site : Site) (src : Expr) (ty : Core.Ty) (target : Option String
   effect site "bytes.window" [dst,root,"0",size] .propagate
   return dst
 
-def projection (e : Expr) (target : Option String) : Read String := do
-  let .field base f := e | throw "expected a field access"
-  let site := f.toSite
-  if let some (src, ty) ← byteProjection? e then
-    return ← wholeBytes site src ty target
-  if f.text == "len" then
-    let layout ← byteProjection? base
-    let fmt ← cellFormat? base
-    if layout.isSome || fmt.isSome then
-      let (_, raw) ← byteLength site ((layout.map Prod.fst).getD base)
-      if let some format := fmt <|> layout.bind (·.2.packedFormat?) then
-        return ← arithmetic (site.token "/") raw (toString format.layout.bytes) target
-      return ← put site target raw
-    if let .name n := base then
-      if (← nameType n.text).isNone then
-        if let some group := (← read).source.environment.codes.group? n.text then
-          return ← put site target (toString group.members.size)
-  let (root, fields) ← address e
-  if fields.isEmpty then return ← put site target root
-  let dst ← result target (← typeFor e)
-  if fields.length > 1 && Surface.Frame.descriptorField f.text && (← typeOf (".".intercalate (root :: fields))).isNone then
-    let view ← borrow site base none
-    effect site "read.place" [dst, view, f.text]
-    effect site "drop" [view]
-  else effect site "read.place" ([dst, root] ++ fields)
-  return dst
-
 def carrier (root : String) : Read String := do
   match (← typeOf root) with
   | some "span" => return "span"
@@ -325,6 +337,41 @@ def load (site : Site) (base : Expr) (index : Read String) (target : Option Stri
       let some layout := fmt | throw "unknown byte layout"
       effect site "bytes.read" [dst, root, i, layout.raw] .propagate
     | _ => throw "nested indexed access"
+
+def projection (e : Expr) (target : Option String) : Read String := do
+  let .field base f := e | throw "expected a field access"
+  if let some (.index src site (.literal _ offset)) ← fixedLocation? e then
+    return ← load site src (pure (toString offset)) target
+  let site := f.toSite
+  if let some (src, ty) ← byteProjection? e then
+    return ← wholeBytes site src ty target
+  if f.text == "stride" then
+    if let some (_,ty) ← byteProjection? base then
+      let stride := ty.packedFormat?.elim 1 (·.layout.bytes)
+      let out ← result target
+      effect site "set" [out,toString stride]
+      return out
+  if f.text == "len" then
+    let layout ← byteProjection? base
+    let fmt ← cellFormat? base
+    if layout.isSome || fmt.isSome then
+      let (_, raw) ← byteLength site ((layout.map Prod.fst).getD base)
+      if let some format := fmt <|> layout.bind (·.2.packedFormat?) then
+        return ← arithmetic (site.token "/") raw (toString format.layout.bytes) target
+      return ← put site target raw
+    if let .name n := base then
+      if (← nameType n.text).isNone then
+        if let some group := (← read).source.environment.codes.group? n.text then
+          return ← put site target (toString group.members.size)
+  let (root, fields) ← address e
+  if fields.isEmpty then return ← put site target root
+  let dst ← result target (← typeFor e)
+  if fields.length > 1 && Surface.Frame.descriptorField f.text && (← typeOf (".".intercalate (root :: fields))).isNone then
+    let view ← borrow site base none
+    effect site "read.place" [dst, view, f.text]
+    effect site "drop" [view]
+  else effect site "read.place" ([dst, root] ++ fields)
+  return dst
 
 def mayWrite : Expr → Bool
   | .call .. => true

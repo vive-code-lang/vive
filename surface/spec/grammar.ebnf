@@ -430,12 +430,15 @@ selected-field = CORE-NAME, "(", GROUP-TAIL, { GROUP-TAIL }, ")", ":", place-typ
 record-field = ( [ "read" ], [ "order" ] | "order", "read" ), [ GROUP-NAME, { GROUP-TAIL } ], ( place-field | selected-field ) ;
 (* The trailing unannotated group requires a places: default in the declaring file. *)
 default-fields = ( [ "read" ], [ "order" ] | "order", "read" ), GROUP-NAME, { GROUP-TAIL } ;
+packed-field = CORE-NAME, ":", CORE-NAME, [ "[", INT, "]" ] ;
 struct-fields = record-field, { record-field }, [ default-fields ] | default-fields ;
 place-case = CORE-NAME, [ "(", place-field, { ",", place-field }, ")" ] ;
 logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" ], [ "mobile" ], record-header,
                     ( { record-field }, [ permissions ], NEWLINE
                     | NEWLINE, INDENT, { record-field, { record-field }, NEWLINE },
                       [ permissions, NEWLINE ], DEDENT )
+                  | "packed", CORE-NAME, ( packed-field, { packed-field }, NEWLINE
+                    | NEWLINE, INDENT, packed-field, { packed-field | NEWLINE }, DEDENT )
                   | struct-header, ( [ struct-fields ], NEWLINE
                     | NEWLINE, INDENT, { struct-fields, NEWLINE }, DEDENT )
                   | "type", place-name, "=", place-type, NEWLINE ;
@@ -445,6 +448,7 @@ braced-signature = logical-signature | grouped-signature | ":", CORE-NAME ;
 braced-function = "fn", place-name, [ progress ], braced-signature, ( frame-block | "=", logical-value, ";" ) ;
 braced-type = [ "mobile" ], record-header,
               [ permissions ], "{", { record-field, ";" }, "}"
+            | "packed", CORE-NAME, "{", packed-field, ";", { packed-field, ";" }, "}"
             | struct-header, "{", { record-field, ";" }, "}"
             | [ "mobile" ], "variant", place-name, [ anchor ], [ permissions ],
               "{", place-case, { ",", place-case }, [ "," ], "}"

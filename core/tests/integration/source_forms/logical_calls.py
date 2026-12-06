@@ -1788,6 +1788,35 @@ fn caller(raw:word) -> small single wide
     check_framed(work)
 
 
+def check_named_packed_layout(work):
+    (work / "wire_layout.vive").write_text(
+        "packed Packet words:u32le Stamp:u16be[3]\npacked Stamp low:u16be[1]\n")
+    source = """import wire_layout.vive
+places: word
+arithmetic wrapping
+private fn next(edit index) -> pos
+  pos = index
+  index += 1
+fn caller(edit data:mutbytes<Packet>, i payload) -> bytes value visits
+  cursor := i
+  data.words[next(edit cursor)?] = payload
+  data.Stamp = data.Stamp.low ^ 0x0101
+  return data.len, data.words[i], data.bytes.Stamp.low + cursor
+"""
+    fn = export(work, source, [BYTE, c.c_size_t, WORD, WORD])
+    data = (c.c_uint8 * 5)()
+    assert observe(fn, data, 5, 0, 0x12345678) == (5, 0x13345678, 0x5635)
+    assert bytes(data) == b"\x78\x56\x34\x13\x01"
+    out = [WORD(999) for _ in range(3)]
+    assert not fn(data, 4, 0, 0x04030201, *(c.byref(v) for v in out))
+    assert bytes(data) == b"\x01\x02\x03\x04\x01"
+    assert not fn(data, 5, 1 << 62, 0, *(c.byref(v) for v in out))
+    assert bytes(data) == b"\x01\x02\x03\x04\x01"
+    assert all(v.value == 999 for v in out)
+    check_framed(work)
+
+
+
 def check_packed_floats(work):
     fn = export(work, """places: word
 struct Record f32le:array<word,2>
@@ -2014,7 +2043,7 @@ def main():
         check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_selected_inputs,
         check_selected_members, check_bit_constructors, check_bit_selectors, check_scalar_parts,
-        check_float_endpoints, check_packed_floats, check_conditional_masks, check_inline_codes, check_code_masks, check_member_masks,
+        check_float_endpoints, check_named_packed_layout, check_packed_floats, check_conditional_masks, check_inline_codes, check_code_masks, check_member_masks,
     ):
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory))

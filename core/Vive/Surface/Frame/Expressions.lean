@@ -573,6 +573,43 @@ private def cellFormat? (ty : Option String) : Compile (Option Core.PackedFormat
   let some (.packedBytes _ fmt) := ty.bind (← get).calls.storageType? | return none
   return some fmt
 
+private def wireSource : Expr → Expr
+  | .window parent .. => parent
+  | e => e
+
+/-- A layout qualifier applies to raw bytes. Keep a named receiver's
+    members in their own layout until the author selects .bytes. -/
+private def rawPacket? (base : Expr) : Compile (Option Expr) := do
+  let root := wireSource base
+  if let some ty := (← fieldType? root).bind (← get).calls.storageType? then
+    return if ty matches .bytes | .mutbytes then some base else none
+  if let .field parent {text := "bytes", ..} := root then
+    if (← cellFormat? (← fieldType? (wireSource parent))).isSome then
+      return some (if base matches .window .. then base else parent)
+  return none
+
+private def packetSelection? (base : Expr) (tag : Token) (source : Option String := none) :
+    Compile (Option (Expr × Core.PackedField)) := do
+  let calls := (← get).calls
+  if calls.packetKeys.isEmpty || !calls.packetKeys.contains tag.text then return none
+  let source ← if source.isSome then pure source else fieldType? (wireSource base)
+  if let some format ← cellFormat? source then
+    return (calls.packetField? format tag.text).map (base,·)
+  if let .field root label := base then
+    if let some fmt := calls.namedPacket? label.text then
+      if let some src ← rawPacket? root then
+        return (calls.packetField? fmt tag.text).map (src,·)
+  return none
+
+/-- Offset members use the ordinary packed read or write at the declared
+    byte position. The receiver stays in place until that access. -/
+private def fixedPacket? (e : Expr) : Compile (Option Expr) := do
+  let .field base tag := e | return none
+  let some (source,field) ← packetSelection? base tag | return none
+  let some offset := field.offset | return none
+  let raw := Expr.field source {tag with text := field.format.spelling}
+  return some (.index raw tag.toSite (.literalAt tag.toSite offset))
+
 /-- The raw extent includes any incomplete final field. Converting a
     projected descriptor to bytes exposes that exact extent. -/
 private def byteProjection? (e : Expr) (source : Option String := none) : Compile (Option (Expr × Core.Ty)) := do
@@ -580,21 +617,30 @@ private def byteProjection? (e : Expr) (source : Option String := none) : Compil
     | .field base field => pure (base,field,false)
     | .unary {text := "edit",..} (.field base field) => pure (base,field,true)
     | _ => return none
-  let wanted := Core.PackedFormat.parse? field.text
+  if let some (root,member) ← packetSelection? base field source then
+    if member.offset.isSome then return none
+    return some (root,.packedBytes edit member.format)
+  if let some fmt := (← get).calls.namedPacket? field.text then
+    if (← rawPacket? base).isSome then return some (base,.packedBytes edit fmt)
+  let wanted := Core.PackedFormat.scalar? field.text
   if field.text != "bytes" && wanted.isNone then return none
-  let source ← if source.isSome then pure source else fieldType? base
+  let source ← if source.isSome then pure source else fieldType? (wireSource base)
   let some ty := source.bind (← get).calls.storageType? | return none
   if !ty.isByteView || wanted.isSome == ty.packedFormat?.isSome then return none
   return some (base,.bytesOf edit wanted)
 
 private def cellLayout? (source : Expr) : Compile (Option (Token × PackedLayout)) := do
   let format ← match source with
+    | .field base tag => do
+      if let some (_,member) ← packetSelection? base tag then
+        pure (if member.offset.isNone then some member.format else none)
+      else cellFormat? (← fieldType? source)
     | .window parent .. => do
       if let some (_,ty) ← byteProjection? parent then pure ty.packedFormat?
       else cellFormat? (← fieldType? parent)
     | _ => cellFormat? (← fieldType? source)
   let some fmt := format | return none
-  return some (source.site.token fmt.spelling,PackedLayout.ofFormat fmt)
+  return some (source.site.token (if fmt.isPacket then "u8" else fmt.spelling),PackedLayout.ofFormat fmt)
 
 /-- The byte operation checks the entire field. Its implicit offset must
     still be an exact product in a wrapping arithmetic scope. -/
@@ -913,6 +959,7 @@ private def ResolvedCall.resultHint? (call : ResolvedCall) (typeOf : Expr → Co
 private partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
   let projecting := projecting || (producer? e).isSome
   let bindingType := bindingHint projecting
+  if let some selected ← fixedPacket? e then return ← bindingType selected
   if let some (_,ty) ← byteProjection? e then return ty.spelling
   if (← bitField? bindingType e).isSome then return "word"
   if let some ty ← hostType? e then return ty
@@ -930,6 +977,8 @@ private partial def bindingHint (projecting : Bool) (e : Expr) : Compile String 
     if let some ty ← fieldType? e then return ty
     if projecting then
       let owner ← bindingType base
+      if let some (_,f) ← packetSelection? base field (some owner) then
+        if f.offset.isSome then return (PackedLayout.ofFormat f.format).valueType
       if (EncodingPart.ofName? field.text).isSome && (← encodingType? owner).isSome then return "word"
       if let .ok ty := (← get).shapes.project owner [field.text] then return ty
       if let some (_,ty) ← byteProjection? e (some owner) then return ty.spelling
@@ -1326,7 +1375,8 @@ mutual
       window must fit before the relative offset is evaluated. -/
   private partial def withPackedView (base : Expr) (editing : Bool)
       (access : String → String → Compile Unit) : Compile Unit := do
-    let src := match base with | .window parent .. => parent | _ => base
+    let base := ((← byteProjection? base).map Prod.fst).getD base
+    let src := wireSource base
     let src := ((← byteProjection? src).map Prod.fst).getD src
     let site := base.site
     let some (name,fields) := placePath src | problem (site.token "[") "expected an octet sequence"
@@ -1471,6 +1521,7 @@ mutual
   private partial def value (e : Expr) (dest : Option String := none)
       (expected : Option String := none) (checked := false) : Compile String := do
     let e ← prepareSelection e
+    if let some selected ← fixedPacket? e then return ← value selected dest expected checked
     if let some (site,payload,start,width) ← bitField? bindingType e then
       let op := bitOperation site
       let dst := if width == 64 then dest else none
@@ -1605,6 +1656,12 @@ mutual
         emit field.toSite ["read.place",out,src,field.text]
         emit field.toSite ["drop",src]
         return out
+      if field.text == "stride" then
+        if let some (input,ty) ← byteProjection? base then
+          let stride := ty.packedFormat?.elim 1 (·.layout.bytes)
+          let out ← resultPlace dest
+          withPackedView input false fun _ _ => emit field.toSite ["set",out,toString stride]
+          return out
       if field.text == "len" then
         if let some (input,ty) ← byteProjection? base then
           let raw ← freshWord
@@ -2395,9 +2452,10 @@ def store (field : Bool) : Compile Unit := do
     let part ← name
     base := selectedField (cursor.values?.getD {}) base part
     t := {t with text := target}
+  let fixed ← fixedPacket? base
   if let some path := selected? then
     t := {t with text := ".".intercalate (("#" ++ path.root) :: path.fields)}
-  else if field then
+  else if field && fixed.isNone then
     let (op,rhs) ← assignment
     let dst ← if op.isSome then writablePlace t else resolve t.text
     expressionTo dst (op.map (Expr.binary · base rhs) |>.getD rhs)
@@ -2409,7 +2467,7 @@ def store (field : Bool) : Compile Unit := do
     expect ")"
     pure (some order)
     else pure none
-  let mut lhs := layout.map (Expr.field base) |>.getD base
+  let mut lhs := fixed.getD ((layout.map (Expr.field base)).getD base)
   repeat
     lhs ← syntaxP (scopedValue (Surface.Parser.postfix (← get).cursor.logicalFrame lhs))
     if lhs.indexedMethodCall then break
@@ -2463,7 +2521,7 @@ def store (field : Bool) : Compile Unit := do
   if let some (tag,_) := implicitLayout then
     return ← packed parent tag
   if let .field source field := parent then
-    if (source matches .window ..) || layout.isSome then
+    if (source matches .window ..) || layout.isSome || fixed.isSome then
       return ← packed source field
   unless (placePath parent).isSome do problem t "expected a named view"
   let (root,op) ← viewAccess t .store
@@ -2590,6 +2648,14 @@ private def traversal? (first : Token) (second : Option Token) (input : Expr) :
   let (loan,source) := match input with
     | .unary op src => if op.text == "&" then (some op,src) else (none,input)
     | _ => (none,input)
+  let source ← match source with
+    | .field owner tag => do
+      if let some (base,member) ← packetSelection? owner tag then
+        if member.offset.isNone then
+          pure (.field base {tag with text := member.format.spelling})
+        else pure source
+      else pure source
+    | _ => pure source
   let ty ← fieldType? source
   let packed ← match source,ty with
     | .field base fmt, none => do
@@ -2617,7 +2683,7 @@ private def traversal? (first : Token) (second : Option Token) (input : Expr) :
       | none => Expr.field source (s.token "len")
       | some (base,width) => .binary (s.token "/") (.field base (s.token "len")) (.literalAt s width))
   let (elements,width) := match layout with
-    | some fmt => (Expr.field source (s.token fmt.spelling),fmt.layout.bytes)
+    | some fmt => (Expr.field source (s.token (if fmt.isPacket then "u8" else fmt.spelling)),fmt.layout.bytes)
     | none => (source,packed.elim 1 Prod.snd)
   let bindItem := fun visible => do
     let i := Expr.name (if second.isSome then first else {first with text := visible})

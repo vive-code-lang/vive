@@ -45,7 +45,8 @@ def Permission (s : OperandScope) (dst src : Nat) :=
   let d := (s.slot dst).ty
   let p := (s.slot src).ty
   Local s dst ∧ dst ≠ src ∧ (d.isExclusiveView → p.isExclusiveView) ∧
-    (d.packedFormat? = none ∨ p.packedFormat? = none ∨ d.packedFormat? = p.packedFormat?)
+    (d.packedFormat? = none ∨ p.packedFormat? = none ∨ d.packedFormat? = p.packedFormat? ∨
+      (p.packedFormat?.any PackedFormat.isPacket ∧ ¬d.packedFormat?.any PackedFormat.isPacket))
 
 theorem permission_iff (_d : View s a i) (v : View s b j) :
     (¬((i < s.arguments && (s.slot i).origins.isNone) || i == j) ∧

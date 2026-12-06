@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Result
 import Vive.IEEE.Format
+import Vive.Identifier
 
 namespace Vive.Core
 
@@ -30,30 +31,51 @@ def ByteLayout.spelling (layout : ByteLayout) : String :=
   if layout == .u8 then "u8"
   else "u" ++ toString (8 * layout.bytes) ++ (if layout.bigEndian then "be" else "le")
 
-/-- The scalar and byte order seen through an element-indexed byte view. -/
+/-- A canonical carrier name survives transport as an ordinary identifier.
+    Its members belong to the declaration, just as record fields do. -/
+def PackedName.accept (s : String) :=
+  Identifier.valid s true && s != "array" && (ByteLayout.parse s).toOption.isNone &&
+    !["f32le","f32be","f64le","f64be"].contains s
+
+abbrev PackedName := {s : String // PackedName.accept s}
+
+def PackedName.ofDeclaration? (s : String) : Option PackedName :=
+  if h : PackedName.accept s then some ⟨s,h⟩ else none
+
+/-- The interpretation of a byte descriptor. Named layouts retain byte units. -/
 inductive PackedFormat where
   | integer (layout : ByteLayout)
   | floating (precision : IEEE.Precision) (bigEndian : Bool)
+  | packet (name : PackedName)
   deriving Inhabited, Repr, DecidableEq
 
-def PackedFormat.parse? : String → Option PackedFormat
+def PackedFormat.scalar? : String → Option PackedFormat
   | "f32le" => some (.floating .binary32 false)
   | "f32be" => some (.floating .binary32 true)
   | "f64le" => some (.floating .binary64 false)
   | "f64be" => some (.floating .binary64 true)
   | n => (ByteLayout.parse n).toOption.map PackedFormat.integer
 
+def PackedFormat.parse? (text : String) : Option PackedFormat :=
+  if h : PackedName.accept text then some (.packet ⟨text,h⟩) else scalar? text
+
+def PackedFormat.isPacket : PackedFormat → Bool
+  | .packet .. => true
+  | _ => false
+
 def PackedFormat.spelling : PackedFormat → String
+  | .packet name => name.val
   | .integer layout => layout.spelling
   | .floating p b => p.spelling ++ if b then "be" else "le"
 
 def PackedFormat.layout : PackedFormat → ByteLayout
+  | .packet _ => .u8
   | .integer raw => raw
   | .floating .binary32 b => if b then .u32be else .u32le
   | .floating .binary64 b => if b then .u64be else .u64le
 
 def PackedFormat.precision : PackedFormat → Option IEEE.Precision
-  | .integer _ => none
+  | .integer _ | .packet _ => none
   | .floating p _ => some p
 
 end Vive.Core

@@ -30,6 +30,10 @@ theorem constructor_ (aliases : Templates scope) (bound : Bound xs) (children : 
   · obtain ⟨_,_,eq⟩ := bind_ok read
     cases eq; exact .host
   split at read
+  · cases read; exact .packedBytes
+  rename_i absent
+  clear absent
+  split at read
   · rename_i ty hit
     obtain ⟨_,_,eq⟩ := bind_ok read
     cases eq; exact atom hit

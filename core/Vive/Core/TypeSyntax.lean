@@ -72,7 +72,7 @@ def nameArg (source : String) : Result (String × List String) := do
 def TypeExpr.packed? (name : String) (args : List TypeExpr) : Option (Bool × PackedFormat) := do
   guard (name == "bytes" || name == "mutbytes")
   let [.app layout []] := args | none
-  return (name == "mutbytes", ← PackedFormat.parse? layout)
+  return (name == "mutbytes", ← PackedFormat.scalar? layout)
 
 def TypeExpr.builtinAtom : String → Option Ty
   | "f32" => some (.fp .binary32) | "f64" => some (.fp .binary64)

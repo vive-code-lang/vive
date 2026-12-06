@@ -13,6 +13,8 @@ def Sources (aliases : List Alias) := ∀ a ∈ aliases, Parsed a.rhs
 
 private theorem raw (ok : parseAlias loc words = .ok a) : Parsed a.rhs := by
   unfold parseAlias at ok
+  obtain ⟨⟨_,_⟩,_,ok⟩ := bind_ok ok
+  dsimp only at ok
   split at ok
   · obtain ⟨⟨_,_⟩,_,ok⟩ := bind_ok ok
     dsimp only at ok

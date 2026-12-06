@@ -99,6 +99,7 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
   let target := requested origin.target
   let e := origin.value
   if ← replaceCell? site origin then return
+  let target := (← fixedLocation? target).getD target
   match target with
   | .index (.call t #[order]) _ offset =>
     if origin.update.isSome then throw "packed order is not an update place"

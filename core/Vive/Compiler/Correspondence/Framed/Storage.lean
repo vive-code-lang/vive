@@ -146,7 +146,7 @@ private def readPlace (e : Expr) (base : Term) (index : Option Input) (coordinat
   if let .field _ key := e then
     if let some part := Surface.EncodingPart.ofName? key.text then
       let inferred ← typeFor base.term
-      if (← encodingType? inferred).isSome then
+      if (← encodingType? inferred).isSome && (← fixedLocation? e).isNone then
         let value ← base.eval none
         let some ty ← encodingType? ((← typeOf value).getD inferred) | throw "expected a numeric encoding"
         let some (offset, width) := Surface.Frame.encodingWindow? part ty | throw "unknown stored width"

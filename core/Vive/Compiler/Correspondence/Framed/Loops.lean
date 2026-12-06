@@ -51,6 +51,7 @@ private def collection (site : Site) (binder : Token) (second : Option Token)
     | .unary op src => if op.text == "&" then (some op,src) else (none,r.source)
     | _ => (none,r.source)
   let src ← resultOperand src
+  let src ← packetCells src
   let ty ← match components src with
     | some path => nameType (".".intercalate path)
     | none => pure none
@@ -69,7 +70,7 @@ private def collection (site : Site) (binder : Token) (second : Option Token)
     | none => .field src len
     | some (root,n) => .binary (s.token "/") (.field root len) (.literalAt s n))
   let loop ← endpoints start stop
-  let base := declared.elim src fun fmt => Expr.field src (s.token fmt.spelling)
+  let base := declared.elim src fun fmt => Expr.field src (s.token (if fmt.isPacket then "u8" else fmt.spelling))
   let width := declared.elim (packed.elim 1 Prod.snd) (·.layout.bytes)
   let selectItem := fun visible => do
     let i := Expr.name (if second.isSome then binder else {binder with text := visible})

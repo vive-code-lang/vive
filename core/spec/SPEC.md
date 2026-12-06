@@ -780,6 +780,15 @@ fixed-width Core packed-field layout for every supported width. The
 `std.words` scans use readonly spans and keep Surface's checked sum
 semantics. `std.order` uses the selected scalar domain's comparison.
 
+A named packed view carries its layout identifier through type checking
+and interface transport. It uses the byte descriptor ABI and retains its
+full byte count. A named scalar field lowers to `bytes.read` or
+`bytes.write` with the declared byte offset and format. An indexed
+member selects a packed scalar view over the same extent. Its ordinal
+uses the existing checked cell offset. Exposing that view keeps the
+permissions and origin of the original descriptor. [Named packed
+views](../../surface/spec/SPEC.md#read-and-write-packed-fields)
+
 A `bytefields` declaration names an unsigned 64-bit extent in bytes and one or more unsigned fields. For example, `bytefields Header 8 kind:u8@0 length:u32be@1` gives `Header.extent` the word value 8. A read using `Header.kind` expands to offset 0 and layout `u8`. A write using `Header.length` expands to offset 1 and layout `u32be`. Across a source and its imports, each layout name is unique. Each field has a distinct name, and `extent` is reserved. Fields must fit within the declared extent and must be disjoint. Gaps and unaligned offsets are permitted.
 
 Each named access checks only the bytes it reads or writes. A one-byte view can supply `Header.kind`. If a procedure writes the kind first, a later refusal writing the length preserves that earlier write. The view supplies the access authority, and writes require `mutbytes`. The extent is a word constant and introduces no runtime object or custody. A library that requires a complete frame must explicitly check the view length. The library also defines which encoded values are valid for its protocol. [Executable field example](examples/named-byte-fields.vive)

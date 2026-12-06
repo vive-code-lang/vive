@@ -1336,6 +1336,25 @@ be borrowed for reading under the same layout.
 An [anchored position](../../core/spec/SPEC.md#positions-in-mutable-bytes)
 keeps that layout and the descriptor's permissions.
 
+A `packed` declaration binds a layout name and one or more distinct
+field names. In `packed Packet words:u32le stamp:u16be[3]`, the
+`words` projection starts at byte zero. It is a `bytes<u32le>` view
+with checked ordinal indexing, even in wrapping arithmetic. The
+`stamp` field is a scalar at byte offset 3. The offset in a declaration
+is an unsigned decimal word literal. Both forms admit the unsigned
+and floating packed layouts. A field name must be distinct from
+`len`, `bytes`, `stride` and the scalar layout names.
+
+`bytes<Packet>` and `mutbytes<Packet>` have a byte extent, byte
+windows and byte stride 1. The declared layout follows the view
+through calls and returns. Each selection checks only the requested
+field, and access through one field observes earlier writes through
+overlapping fields. Indexed fields also lend their typed views in
+the usual shared or exclusive mode. A declared product member keeps
+its meaning when its name matches a packed member. A module that
+imports the declaration can use the layout in its own view parameters.
+[Named layouts](../SYNTAX.md#read-or-edit-packed-fields-in-place)
+
 In `data[start()?,count][i] += delta`, Vive opens the window once,
 then reads and updates cell `i` inside it. Evaluate a separate read
 of the parent before opening an exclusive window, or give the window
@@ -1902,12 +1921,15 @@ selected-field = CORE-NAME, "(", GROUP-TAIL, { GROUP-TAIL }, ")", ":", place-typ
 record-field = ( [ "read" ], [ "order" ] | "order", "read" ), [ GROUP-NAME, { GROUP-TAIL } ], ( place-field | selected-field ) ;
 (* The trailing unannotated group requires a places: default in the declaring file. *)
 default-fields = ( [ "read" ], [ "order" ] | "order", "read" ), GROUP-NAME, { GROUP-TAIL } ;
+packed-field = CORE-NAME, ":", CORE-NAME, [ "[", INT, "]" ] ;
 struct-fields = record-field, { record-field }, [ default-fields ] | default-fields ;
 place-case = CORE-NAME, [ "(", place-field, { ",", place-field }, ")" ] ;
 logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" ], [ "mobile" ], record-header,
                     ( { record-field }, [ permissions ], NEWLINE
                     | NEWLINE, INDENT, { record-field, { record-field }, NEWLINE },
                       [ permissions, NEWLINE ], DEDENT )
+                  | "packed", CORE-NAME, ( packed-field, { packed-field }, NEWLINE
+                    | NEWLINE, INDENT, packed-field, { packed-field | NEWLINE }, DEDENT )
                   | struct-header, ( [ struct-fields ], NEWLINE
                     | NEWLINE, INDENT, { struct-fields, NEWLINE }, DEDENT )
                   | "type", place-name, "=", place-type, NEWLINE ;
@@ -1917,6 +1939,7 @@ braced-signature = logical-signature | grouped-signature | ":", CORE-NAME ;
 braced-function = "fn", place-name, [ progress ], braced-signature, ( frame-block | "=", logical-value, ";" ) ;
 braced-type = [ "mobile" ], record-header,
               [ permissions ], "{", { record-field, ";" }, "}"
+            | "packed", CORE-NAME, "{", packed-field, ";", { packed-field, ";" }, "}"
             | struct-header, "{", { record-field, ";" }, "}"
             | [ "mobile" ], "variant", place-name, [ anchor ], [ permissions ],
               "{", place-case, { ",", place-case }, [ "," ], "}"

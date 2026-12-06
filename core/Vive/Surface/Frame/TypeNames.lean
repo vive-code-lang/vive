@@ -203,6 +203,7 @@ def signature (env : TypeNames) (frame : Source.Signature) : Source.Signature :=
 
 private def dataTypes (ty call : String → String) (kind : String) (tail : List String) : List String :=
   match kind, tail with
+  | "type","packed" :: _ => tail
   | "type",["=",rhs] => ["=",ty rhs]
   | "record",["dynamic",spec] => ["dynamic",call spec]
   | _,"anchored" :: root :: fields => "anchored" :: ty root :: fields.map (mapSlot ty)

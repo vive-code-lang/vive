@@ -45,6 +45,13 @@ theorem visited (defs : Definitions ds) (read : TypeScope.bindAliases.visit ds u
     split at done
     · cases done; exact old
     split at done <;> try contradiction
+    split at done
+    · cases done
+      intro name ps ty hit
+      simp only [TypeScope.alias?,Std.HashMap.getElem?_insert] at hit
+      split at hit
+      · cases hit; exact .packedBytes
+      exact old _ _ _ hit
     obtain ⟨⟨t,after⟩,read,eq⟩ := bind_ok done
     cases eq
     obtain ⟨ok,valid⟩ := ih _ _ _ _ _ read (Bound.vars _) parsed old

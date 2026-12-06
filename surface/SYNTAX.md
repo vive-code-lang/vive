@@ -1224,6 +1224,35 @@ Both bounds in `samples[first, count]` count fields. With this layout,
 [`sourceFramed` check](../core/tests/integration/source_forms/logical_calls.py)
 tracks both element bounds and the checked conversion to bytes, even when a
 later argument changes a bound.
+Give a byte sequence a named layout when the same storage has several
+interpretations. Put the declaration in a module shared by its readers
+and writers.
+
+```vive
+# wire.vive
+packed Packet words:u32le halves:u16be marker:u16be[3]
+```
+
+```vive
+# update.vive
+import wire.vive
+fn update(edit data:mutbytes<Packet>, payload:word)
+  data.words[0] = payload
+  data.marker ^= 0x0101
+```
+
+`data.words[i]` reads or writes the four bytes starting at byte `4 * i`.
+`data.marker` selects the two bytes starting at byte 3, so its high
+byte shares storage with the last byte of `data.words[0]`. Given four
+bytes and a fitting payload, `update` writes the payload and then refuses
+at the marker. Each access checks the complete field in order.
+
+Use `src:bytes<Packet>` for a reader. `src.len` counts bytes and
+`src.words.len` counts complete words. A caller with a raw byte view
+can pass `src.Packet` or `edit dst.Packet` to a typed procedure. A
+single field can be selected directly as `src.Packet.marker`. The
+usual shared and exclusive loans apply to the backing sequence.
+[Executable example](../core/tests/integration/source_forms/logical_calls.py)
 
 For a sequence of `u8`, write `data.u32le[at]` to read four bytes at
 byte offset `at` as one little-endian word. Use it on an array, a

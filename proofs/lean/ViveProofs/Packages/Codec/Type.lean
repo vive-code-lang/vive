@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Types.Rendering.Numbers
 import Vive.Compiler.Package.Codec.Type
 import Vive.Core.Reference.ObjectCodec.Parts
 
@@ -19,19 +20,29 @@ private theorem unary (f : Ty → Ty) (h : reader.decode (write x) = some x) : (
 private theorem structure_ [FromJson α] [ToJson α] (f : α → Ty) (h : fromJson? (toJson x) = .ok x) :
     ((fromJson? (toJson x)).toOption).map f = some (f x) := by rw [h]; rfl
 
+section
+attribute [local irreducible] PackedFormat.parse?
+private theorem packedType (w : Bool) (f : PackedFormat) :
+    reader.decode (write (Ty.packedBytes w f)) = some (.packedBytes w f) := by
+  open Vive.Compiler.Package.TreeCodec in
+  have read (name : String) : reader.decode (object "packedBytes" [("writable",toJson w),("format",toJson name)]) =
+      (PackedFormat.parse? name >>= fun fmt => some (Ty.packedBytes w fmt)) := by
+    rw [Vive.Compiler.Package.TreeCodec.Reader.decode]
+    cases w <;> rfl
+  rw [write, read, ViveProofs.CoreSyntax.Types.Rendering.format_readback]
+  rfl
+end
+
 set_option maxRecDepth 2048 in
 private theorem decoded (ty : Ty) : reader.decode (write ty) = some ty := by
   induction ty using Ty.rec (motive_2 := fun ts => (ts.map write).mapM reader.decode = some ts)
   case nil => rfl
   case cons t ts ht hs => rw [List.map_cons,List.mapM_cons,ht,hs]; rfl
+  case packedBytes w f => exact packedType w f
   all_goals rw [Vive.Compiler.Package.TreeCodec.Reader.decode,write]
   case integer d => exact structure_ Ty.integer (domain d)
   case host k => exact structure_ Ty.host (host k)
   case fp p => cases p <;> rfl
-  case packedBytes w f =>
-    cases f with
-    | integer l => cases l <;> cases w <;> rfl
-    | floating p b => cases p <;> cases b <;> cases w <;> rfl
   case array n t ih =>
     change ((reader.decode (write t)) >>= fun x => some (Ty.array n x)) = _
     rw [ih]; rfl

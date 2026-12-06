@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Types.Rendering.Numbers
 import ViveProofs.Packages.Symbol.Tag
 import ViveProofs.CoreSyntax.Types.Rendering.Numbers
 
@@ -126,6 +127,17 @@ private theorem unbounded (r : IntRep) (h : IntDomain.full r ≠ .octet) :
     rebuild (standard r.spelling) = .integer (.full r) := by
   cases r with | mk a b => cases a <;> cases b <;> first | rfl | exact (h rfl).elim
 
+section
+attribute [local irreducible] PackedFormat.parse?
+private theorem packedType (w : Bool) (f : PackedFormat) :
+    rebuild (standard (if w then "mutbytes" else "bytes") [] [f.spelling]) = Ty.packedBytes w f := by
+  have read (name : String) :
+      rebuild (standard (if w then "mutbytes" else "bytes") [] [name]) =
+        Ty.bytesOf w (PackedFormat.parse? name) := by cases w <;> rfl
+  rw [read, ViveProofs.CoreSyntax.Types.Rendering.format_readback]
+  rfl
+end
+
 private theorem recovers (t : Ty) : rebuild (shape t) = t := by
   unfold shape
   split <;> try rfl
@@ -151,10 +163,7 @@ private theorem recovers (t : Ty) : rebuild (shape t) = t := by
     rw [(Wire.Numeral.rendered n).parse]; rfl
   · rename_i w e; cases w <;> rfl
 
-  · rename_i w f
-    cases w <;> cases f with
-    | integer l => cases l <;> rfl
-    | floating p b => cases p <;> cases b <;> rfl
+  · exact packedType ..
 
 theorem shape_unique (h : shape a = shape b) : a = b :=
   (recovers a).symm.trans ((congrArg rebuild h).trans (recovers b))

@@ -43,6 +43,8 @@ structure Callables where
   package : Option PackageResolver := none
   members : MemberNames := {}
   associated : Associations := {}
+  packetKeys : Std.HashSet String := {}
+  packets : Std.HashMap String Core.PackedFields := {}
   aliases : List Source.Line := []
   aliasScope : Option (Thunk (Except String Core.TypeScope)) := none
   parameters : List String := []
@@ -160,7 +162,17 @@ def bindAliases (s : Callables) : Callables :=
   let scope := Thunk.mk fun _ => do
     let aliases ← definitions.mapM fun l => Core.parseAlias l.location l.words
     Core.TypeScope.ofAliases aliases
-  {s with aliasScope := some scope}
+  definitions.foldl (fun out d => Id.run do
+    let "type" :: name :: "packed" :: cells := d.words | return out
+    let .ok (id,fields) := Core.packedDeclaration name cells | return out
+    let keys := fields.fold (fun keys key _ => keys.insert key) out.packetKeys
+    return {out with packetKeys := keys, packets := out.packets.insert id.val fields})
+    {s with aliasScope := some scope}
+
+def packetField? (s : Callables) (fmt : Core.PackedFormat) (key : String) : Option Core.PackedField := do
+  let .packet id := fmt | none
+  let fields ← s.packets[id.val]?
+  fields[key]?
 
 def enter (s : Callables) (name : String) : Callables := Id.run do
   if !name.contains '<' then return s
@@ -213,6 +225,14 @@ def inferExpression (s : Callables) (c : Callable) (evidence : Array (Source.For
 def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
   let scope := (s.aliasScope.bind fun f => f.get.toOption).getD {}
   (scope.resolve s.parameters (ty.splitOn "@").head!).toOption
+
+def namedPacket? (s : Callables) (label : String) : Option Core.PackedFormat := do
+  if s.packets.isEmpty then none else
+  let name := s.nominals.resolve label
+  guard (s.knowsType name)
+  let fmt ← (← s.storageType? name).packedFormat?
+  guard fmt.isPacket
+  return fmt
 
 /-- A bare reference names its referent. The new loan retains the
     original reference just like a projection with a nonempty path. -/

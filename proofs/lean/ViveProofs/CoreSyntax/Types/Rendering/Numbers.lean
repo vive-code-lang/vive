@@ -22,6 +22,15 @@ def Scope (s : TypeScope) := match s with
 
 theorem Scope.default : Scope {} := by simp [Scope]
 
+theorem Scope.no_packet (ok : Scope s) : s.packetInput? n ts = none := by
+  rcases s with ⟨aliases,rs,hosts⟩
+  have empty : aliases = ∅ := ok.1
+  subst aliases
+  unfold TypeScope.packetInput?
+  simp only [guard]
+  repeat' first | split | simp
+  simp_all
+
 private theorem numeric (h : Text.Digit c) : Literal c := by
   unfold Literal
   refine ⟨?_,?_,?_,?_⟩
@@ -59,20 +68,55 @@ private instance named (s : String) : Decidable (Header.Name s) := by
 
 theorem format_name (f : PackedFormat) : Header.Name f.spelling := by
   cases f with
+  | packet key =>
+    have valid := key.property
+    simp only [PackedName.accept, Bool.and_eq_true] at valid
+    exact (Grammar.Lexical.name_iff _ true).mp valid.1.1.1
   | integer l => cases l <;> decide
   | floating p b => cases p <;> cases b <;> decide
 
 private theorem format_regular (f : PackedFormat) : f.spelling ≠ "array" := by
   cases f with
+  | packet key =>
+    intro bad
+    change key.val = "array" at bad
+    have valid := key.property
+    simp [PackedName.accept, bad] at valid
   | integer l => cases l <;> decide
   | floating p b => cases p <;> cases b <;> decide
 
 theorem format_readback (f : PackedFormat) : PackedFormat.parse? f.spelling = some f := by
   cases f with
-  | integer l => cases l <;> rfl
-  | floating p b => cases p <;> cases b <;> rfl
+  | packet key => simp [PackedFormat.parse?, PackedFormat.spelling, key.property]
+  | integer l =>
+    have parsed : (ByteLayout.parse (PackedFormat.integer l).spelling).toOption = some l := by cases l <;> rfl
+    simp only [PackedFormat.parse?, PackedName.accept, parsed, Option.isNone_some, Bool.and_false, Bool.false_and, Bool.false_eq_true, ↓reduceDIte]
+    cases l <;> rfl
+  | floating p b =>
+    have member : ["f32le","f32be","f64le","f64be"].contains (PackedFormat.floating p b).spelling = true := by
+      cases p <;> cases b <;> rfl
+    simp only [PackedFormat.parse?, PackedName.accept, member, Bool.not_true, Bool.and_false, Bool.false_eq_true, ↓reduceDIte]
+    cases p <;> cases b <;> rfl
 
-theorem Printed.packed (scope : TypeScope) (w : Bool) (f : PackedFormat) : Printed scope (.packedBytes w f) := by
+private theorem scalar_readback (hit : PackedFormat.scalar? s = some f) :
+    PackedFormat.scalar? f.spelling = some f := by
+  unfold PackedFormat.scalar? at hit
+  split at hit <;> try (cases hit; rfl)
+  obtain ⟨l,_,rfl⟩ := Option.map_eq_some.mp hit
+  cases l <;> rfl
+
+theorem canonical_field (hit : TypeExpr.packed? n args = some fmt) :
+    PackedFormat.scalar? fmt.2.spelling = some fmt.2 := by
+  unfold TypeExpr.packed? at hit
+  simp only [guard] at hit
+  split at hit <;> try contradiction
+  split at hit <;> try contradiction
+  rename_i layout
+  cases h : PackedFormat.scalar? layout <;> simp_all
+  cases hit
+  exact scalar_readback h
+
+theorem Printed.packed (scope : TypeScope) (w : Bool) (f : PackedFormat) (valid : PackedFormat.scalar? f.spelling = some f) : Printed scope (.packedBytes w f) := by
   let name := if w then "mutbytes" else "bytes"
   have head : Header.Name name := by cases w <;> decide
   have regular : Regular name [f.spelling] := by cases w <;> simp [Regular,name]
@@ -82,7 +126,7 @@ theorem Printed.packed (scope : TypeScope) (w : Bool) (f : PackedFormat) : Print
   · exact Token.applied (Token.name head) args
   let unit := TypeExpr.app f.spelling []
   have format : TypeExpr.packed? name [unit] = some (w,f) := by
-    cases w <;> simp [name,unit,TypeExpr.packed?,format_readback] <;> rfl
+    cases w <;> simp [name,unit,TypeExpr.packed?,valid] <;> rfl
   exact ⟨_,.named (application head args) regular (.cons (simple (format_name f) (format_regular f)) .nil),
     Meaning.packed format⟩
 
@@ -125,7 +169,7 @@ private theorem full (scope : TypeScope) (ok : Scope scope) (r : IntRep) : Print
     cases s <;> cases w <;> decide
   rcases scope with ⟨aliases,rs,hosts⟩
   have no := ok.2 r
-  simp only [TypeScope.resolveApp,List.map_nil,List.lookup_nil,no,full_lookup]
+  simp only [TypeScope.resolveApp,List.map_nil,List.lookup_nil,no,full_lookup,ok.no_packet]
   rfl
 
 private theorem bounded (d : IntDomain) (h : ¬ d.unrestricted) :

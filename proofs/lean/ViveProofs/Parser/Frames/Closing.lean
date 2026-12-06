@@ -46,6 +46,9 @@ theorem Nominals.Decl.close (h : Nominals.Decl file mods s d t) : Closing t := b
   · obtain ⟨_,_,_,_,stop,rfl,_⟩ := body
     exact .semi stop
   split at body
+  · obtain ⟨_,fields,_⟩ := body
+    exact fields.close
+  split at body
   · obtain ⟨_,_,_,_,fields,_⟩ := body
     exact fields.close
   · obtain ⟨_,_,_,_,_,_,_,fields,_⟩ := body

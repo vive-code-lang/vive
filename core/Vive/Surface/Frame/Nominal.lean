@@ -86,6 +86,8 @@ def dataWords (kind : String) (groups : List (List String)) :=
 def structWords (modifier : List String) (name : String) (fields : List String) :=
   modifier ++ ["record",name,"repr","C"] ++ fields ++ ["derive","copy","forget"]
 
+def packedWords (name : String) (fields : List String) := "type" :: name :: "packed" :: fields
+
 def members (kind : String) : Parse (List String) := do
   Surface.expect "{"
   let items ← manyWhile (·.text != "}") (if kind == "variant" then arm else member)
@@ -100,6 +102,7 @@ def alias (name : String) : Parse (List String) := do
 
 def definition (kind name : String) (modifier : List String) : Parse (List String) := do
   if kind == "type" then return ← alias name
+  if kind == "packed" then return packedWords name (← members kind)
   if kind == "struct" then
     let alignment ← setting "align"
     return structWords modifier name (alignment ++ (← members kind))

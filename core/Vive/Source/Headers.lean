@@ -96,7 +96,7 @@ def declarationWord (name : String) :=
 def productHead (row : Substring) : Bool := Id.run do
   let r := (RowHead.after? row "private").getD row
   let r := (RowHead.after? r "mobile").getD r
-  if RowHead.begins r ["struct"] then return true
+  if RowHead.begins r ["struct"] || RowHead.begins r ["packed"] then return true
   if RowHead.begins r ["type"] || RowHead.begins r ["variant"] || RowHead.begins r ["sealed","variant"] then
     return (lineTokens r).any Frame.TypeNames.hasNotation
   unless RowHead.begins r ["record"] || RowHead.begins r ["resource"] do return false
@@ -138,6 +138,9 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) (defaul
     unless words.getLast!.contains ':' && (RecordMembers.expand [] [] (RecordMembers.selections words).1).isSome do
       line.problem "expected a complete typed field group on this line"
     return ((state.1 ++ words.toArray,[]),{})) start.after (#[],[])
+  if let "packed" :: name :: rest := head then
+    unless traits.isEmpty do header.problem "a packed layout describes borrowed bytes"
+    return {header := {header with content := .text (Frame.Nominal.packedWords name (rest ++ fields.toList))}}
   if let "struct" :: name :: rest := head then
     if !traits.isEmpty || rest.contains "derive" then header.problem "struct already derives copy and forget"
     let inlineFields := (recordMembers rest).fields
