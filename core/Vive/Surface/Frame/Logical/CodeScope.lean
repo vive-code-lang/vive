@@ -95,7 +95,7 @@ def atPath (path : String) : Except Issue α → Except String α
   | .error (site,msg) => failAt path site "S_SYNTAX" msg
   | .ok result => .ok result
 
-def apply (path : String) (ts : Array Token) (start : Nat) (active : Bool)
+@[specialize] def apply (path : String) (ts : Array Token) (start : Nat) (active : Bool)
     (edit : Nat → Except String Spelling) : Except String (Array Token) :=
   if !active || ts.isEmpty then .ok ts else atPath path (spell edit ts start #[])
 
