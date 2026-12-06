@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.427 / contract 440.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `a189125b0c47332a3ef9cab725b0f5c4d7b946c2`.
+> **Paired edition 0.1-draft.428 / contract 441.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `0c1d0b9de5036d4c9eeade6880ed8b57d3659356`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -3310,6 +3310,11 @@ and before the checked prototypes. The module still needs its
 
 Under `[native]`, `separate = ["arithmetic.vive"]` keeps calls to that file’s shared workers from other generated units on their external ABI, including when `local` is set. Specify a package-relative path from `VIVE_ORIGIN`. Same-file calls may import the body, and an explicit `inline` export embeds eligible bodies in the header up to any linked store worker.
 
+An inline worker can keep a variant whose arms have local layouts.
+On a fault it unwinds the active arm along with the other live
+fields. A store still uses the linked package's disposer.
+[Inline image editor](../tests/integration/packages/queue/image.vive)
+
 For a package with inline exports, `split_headers = true` under `[native]` gives `vive.export_package`, `vive.stage` and `vive_generate` one body header per declaring source. `package-decls.h` holds the declarations and code macros, so an edit confined to an inline body preserves the declaration header. `inline/reader.h` includes those declarations and the bodies from `reader.vive`. Source subdirectories are preserved, and package dependencies use `inline/@name@version/`. The generator percent-encodes special characters and prefixes a runtime-header collision with `@`. Distribute these files together. `package.h` includes the complete set. `vive.build` produces a self-contained library header. [Packaging options](../../python/README.md)
 
 In a mixed link, each selected host export requires a concrete source binding. Exports outside the requested slice can lack a binding. The compiler follows each selected host’s original source dependencies for its required capabilities. A generated monomorphic object symbol resolves directly to its worker, even if an unused source method has the same spelling. [Host admission](../../proofs/lean/ViveProofs/Packages/Reselection/Hosts.lean)
@@ -4025,10 +4030,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/a189125b0c47332a3ef9cab725b0f5c4d7b946c2/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/0c1d0b9de5036d4c9eeade6880ed8b57d3659356/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show a189125b0c47332a3ef9cab725b0f5c4d7b946c2:core/Vive/Core/Check.lean
+git show 0c1d0b9de5036d4c9eeade6880ed8b57d3659356:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

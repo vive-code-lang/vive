@@ -4,6 +4,15 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 428 / contract 441 — clean up variants in inline code
+
+Under [VC-013](../../core/spec/SPEC.md#vc-013), a generated header
+supplies cleanup for a variant with local fields just as it does for
+a product. A missing helper could prevent C or C++ from compiling
+an inline entry that drops a variant or unwinds a partially moved
+record. Regenerate the header. Source signatures and the ABI are
+unchanged. [Spread editor](../../core/tests/integration/packages/queue/image.vive)
+
 ## Draft 427 / contract 440 — borrow a private owner or one of its fields
 
 Under [VC-013](../../core/spec/SPEC.md#vc-013), a shared reference to a
@@ -7670,3 +7679,5 @@ Interface review at `b235f89d0d9dcdd6588caafd7ad625b91ffb09ae`: Review native ow
 Interface review at `f5e218e7ea0894b682a4a4a370b18dd4f48c38fe`: Review checked read-only projections, host bindings and worker placement
 
 Interface review at `a189125b0c47332a3ef9cab725b0f5c4d7b946c2`: Review private C++ owner transfers and vacant storage without changing either exit or ABI
+
+Interface review at `0c1d0b9de5036d4c9eeade6880ed8b57d3659356`: Review field-based cleanup of local variants and linked storage in inline entries
