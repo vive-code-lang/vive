@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.Build
 import Vive.Compiler.Package.Image
+import Vive.Compiler.Package.Promises.Frame
 import Vive.Compiler.Package.ABI
 import Vive.Compiler.Load
 import Vive.Core.Optimize.Inputs
@@ -221,11 +222,20 @@ def InputKey.normalized (k : Admission.Inputs) : Admission.Inputs :=
     calls := k.calls.map fun (d,b) => (decl (clientSignature d),b)
     records := []}
 
+/-- The slot scope is often the declaration itself. Defer its encoding
+    until it needs a separate comparison. -/
 def InputKey.logical (k : Admission.Inputs) : Json :=
-  let key := (toJson (InputKey.normalized k)).setObjVal! "records" (toJson (k.records.map (·.name)))
-  -- Both normalized procedures are objects. Null denotes an exact copy of decl.
-  let same := (key.getObjVal? "body").toOption == (key.getObjVal? "decl").toOption
-  if same then key.setObjVal! "body" .null else key
+  let n := InputKey.normalized k
+  let decl := toJson n.decl
+  let body := Thunk.mk fun _ => toJson n.body
+  let same := withPtrEq k.decl k.body (fun _ => Promises.same decl body.get) (by
+    intro h
+    change Promises.same (toJson (InputKey.withoutLocations k.decl))
+      (toJson (InputKey.withoutLocations k.body)) = true
+    rw [h, Promises.same_self])
+  Json.mkObj [("decl",decl), ("body",if same then .null else body.get),
+    ("code",toJson n.code), ("calls",toJson n.calls),
+    ("records",toJson (k.records.map (·.name))), ("preserved",toJson n.preserved)]
 
 structure MemberReads where
   calls : List String

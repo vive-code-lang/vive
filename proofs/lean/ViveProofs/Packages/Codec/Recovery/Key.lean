@@ -75,25 +75,24 @@ def expected (s : Admission.Inputs) := extract (InputKey.normalized s)
 
 private def Keep (k : String) := k = "decl" ∨ k = "code" ∨ k = "calls"
 
-open ViveProofs.Json (field? get get_set object)
+open ViveProofs.Json (field? get)
 
-private theorem field_eq (s : Admission.Inputs) (key : Keep k) :
-    field? (toJson s) k = field? (toJson (extract s)) k := by
-  conv => lhs; arg 1; unpack_reader
+private theorem key_eq (s : Admission.Inputs) (key : Keep k) :
+    field? (InputKey.logical s) k = field? (toJson (expected s)) k := by
+  unfold InputKey.logical
   conv => rhs; arg 1; unpack_reader
   rw [get,get]
   rcases key with rfl|rfl|rfl <;> rfl
 
-private theorem key_eq (s : Admission.Inputs) (key : Keep k) :
-    field? (InputKey.logical s) k = field? (toJson (expected s)) k := by
-  have ne : k ≠ "body" := by rcases key with rfl|rfl|rfl <;> decide
-  have obj : ViveProofs.Json.Object (toJson (InputKey.normalized s)) := object _
-  have name : k ≠ "records" := by rcases key with rfl|rfl|rfl <;> decide
+/-- Elision requires the normalized JSON values to agree. -/
+theorem key_body (s : Admission.Inputs) :
+    field? (InputKey.logical s) "body" =
+      let n := InputKey.normalized s
+      some (if Vive.Compiler.Package.Promises.same (toJson n.decl) (toJson n.body)
+        then .null else toJson n.body) := by
   unfold InputKey.logical
-  dsimp only
-  split
-  · rw [get_set (obj.set _ _),if_neg ne,get_set obj,if_neg name]; exact field_eq _ key
-  · rw [get_set obj,if_neg name]; exact field_eq _ key
+  rw [get]
+  rfl
 
 /-- The elided body field is never read by physical worker recovery. -/
 theorem key_read (s : Admission.Inputs) :

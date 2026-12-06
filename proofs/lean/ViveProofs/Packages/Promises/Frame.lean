@@ -38,9 +38,10 @@ theorem object (t : Promises.Tree) : read (.obj t) = .object ((Promises.fields t
 
 def Agree (before after : Json) := read before = read after
 
-private theorem align (f : α → β) (xs ys : List α) (test : (x : α) → x ∈ xs → α → Bool)
+private theorem align {all : List α} (f : α → β) (xs ys : List α) (test : (x : α) → x ∈ all → α → Bool)
+    (sub : xs ⊆ all)
     (exact_ : ∀ x m y, test x m y ↔ f x = f y) :
-    Promises.together xs ys test ↔ xs.map f = ys.map f := by
+    Promises.together test xs ys sub ↔ xs.map f = ys.map f := by
   induction xs generalizing ys with
   | nil => cases ys <;> simp [Promises.together]
   | cons x xs ih =>
@@ -48,18 +49,18 @@ private theorem align (f : α → β) (xs ys : List α) (test : (x : α) → x �
     | nil => simp [Promises.together]
     | cons y ys =>
       simp only [Promises.together,Bool.and_eq_true,exact_,List.map_cons,List.cons.injEq]
-      rw [ih _ _ (fun x m y => exact_ x (List.mem_cons_of_mem _ m) y)]
+      rw [ih]
 
 theorem same_iff (x y : Json) : Promises.same x y ↔ read x = read y := by
   cases x <;> cases y <;> simp [Promises.same,read]
   case arr.arr xs ys =>
-    exact align read _ _ _ fun v _ w => same_iff v w
+    exact align read _ _ _ _ fun v _ w => same_iff v w
   case obj.obj xs ys =>
     have left := object xs
     have right := object ys
     rw [read,Value.object.injEq] at left right
     rw [left,right]
-    exact align entry _ _ _ fun v _ w => by simp [entry,same_iff v.2 w.2]
+    exact align entry _ _ _ _ fun v _ w => by simp [entry,same_iff v.2 w.2]
 termination_by sizeOf x
 decreasing_by
   · simp_wf
