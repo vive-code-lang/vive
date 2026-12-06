@@ -75,7 +75,7 @@ private def laneWidths (plan : Plan p) (fields : Array (Span × Value))
     if choices[i]!.isSome then return widths.set! i (min bits 32)
     let .binary op .. := terms[i]! | return widths
     return if op matches .band | .bor | .xor | .shl | .shr then widths.set! i bits else widths
-  let mut widths := fields.foldl (fun w f => demand w f.2) (Array.replicate terms.size 8)
+  let mut widths := Array.replicate terms.size 8
   let bounds := plan.wordBounds.get
   for j in [:terms.size] do
     let i := terms.size - 1 - j
