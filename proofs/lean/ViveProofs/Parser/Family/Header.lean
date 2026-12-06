@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Family.Table
+import ViveProofs.Parser.Family.Counted
 
 /-! Exact syntax and cursor boundary of a static family selection.
     Bound names are distinct, every row has the same
@@ -11,13 +11,13 @@ def Header (scope : Option Frame.Family.Scope) (s : Cursor) (f : Frame.Family) (
   (token s).text = "static" ∧ (token (advance s)).text = (if splice then "expand" else "for") ∧
     ∃ tuple u v, Probe true "(" (advance (advance s)) tuple u ∧
       Parameters tuple u f.names.toList v scope.isSome true ∧ (token v).text = "in" ∧
-      Table scope tuple f.names.size (advance v) f.rows t
+      SelectRows scope tuple f.names.size (advance v) f.rows t
 
 theorem header_iff : Reads (Frame.familyHeader scope splice) s f t ↔ Header scope s f t splice := by
   cases f
   have op : ∀ {a b c}, Reads (accept "(") a b c ↔ Probe true "(" a b c := by
     intro a b c; exact probe_iff (enabled:=true)
-  simp only [Frame.familyHeader,reads_bind,reads_expect,op,parameters_iff,table_iff,
+  simp only [Frame.familyHeader,reads_bind,reads_expect,op,parameters_iff,selectRows_iff,
     reads_pure,Frame.Family.mk.injEq,Header,and_assoc,exists_and_left,exists_eq_left']
   constructor
   · rintro ⟨start,loop,_,_,tuple,u,op,ns,v,p,foreach,_,rows,end_,table,rfl,rfl,rfl⟩

@@ -96,9 +96,9 @@ template-argument = family-constant | "[", [ family-row, { ",", family-row } ], 
 (* Within a literal table, breaks after "[" and before "]" contribute
    NEWLINE. Other breaks between items and their tokens are whitespace.
    A declaration continues when "[" ends its opening physical line. *)
-family-rows = "[", [ family-lines ], "]"
+family-rows = "..", INT | "[", [ family-lines ], "]"
             | "[", NEWLINE, [ family-lines, [ "," ], NEWLINE ], "]" ;
-family-body-rows = "[", [ NEWLINE ], [ family-lines, [ NEWLINE ] ], "]"
+family-body-rows = "..", INT | "[", [ NEWLINE ], [ family-lines, [ NEWLINE ] ], "]"
                  | "[", NEWLINE, family-lines, ",", NEWLINE, "]" ;
 family-lines = static-family-row, { ",", static-family-row } ;
 static-family-row = family-constant, { family-constant } | "(", family-constant, { ",", family-constant }, ")" ;

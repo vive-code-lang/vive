@@ -72,18 +72,26 @@ theorem table (valid : StaticSchema g) (src : Input s) (h : Literal tuple n s ro
       exact (Syntax.literal left).seq (payload.present.seq (Syntax.literal right))
   exact parsed.grant (valid.rules _ _ (by simp [staticShapes]))
 
+theorem count (valid : StaticSchema g) (src : Counted n s rows t) : Syntax g (ref "family-rows") s t := by
+  obtain ⟨mark,_,n,_,high,_,rfl⟩ := src
+  have num : Syntax g (.token "INT") (advance s) (advance (advance s)) :=
+    .lexical ((Grammar.Lexical.integer_iff _).mpr ⟨n,high⟩)
+  exact ((Syntax.literal mark).seq num).grant (valid.rules _ counted (by simp [staticShapes]))
+
 theorem static (valid : StaticSchema g) (src : Input s) (h : Header none s f t) (tail : TightEnd t) :
     Syntax g (ref "static-header") s t := by
   have size := h.names.2
   obtain ⟨kw,for_,tuple,u,v,op,ps,mark,tb⟩ := h
-  rcases tb with lit | ⟨_,bad,_⟩
-  · have name := binder valid.toSchema src.plain.advance.advance op ps
-    have raw := ((src.advance.advance.span op.span).span ps.span.1).advance
-    have rows_ := table valid raw lit tail size
-    have rule : Syntax g staticHead s t :=
-      (Syntax.literal kw).seq ((Syntax.literal for_).seq (name.seq ((Syntax.literal mark).seq rows_)))
-    exact rule.grant (valid.rules _ _ (by simp [staticShapes]))
-  · cases bad
+  have name := binder valid.toSchema src.plain.advance.advance op ps
+  have raw := ((src.advance.advance.span op.span).span ps.span.1).advance
+  have rows_ : Syntax g (ref "family-rows") (advance v) t := by
+    rcases tb with num | ⟨_,lit | ⟨_,bad,_⟩⟩
+    · exact count valid num
+    · exact table valid raw lit tail size
+    · cases bad
+  have rule : Syntax g staticHead s t :=
+    (Syntax.literal kw).seq ((Syntax.literal for_).seq (name.seq ((Syntax.literal mark).seq rows_)))
+  exact rule.grant (valid.rules _ _ (by simp [staticShapes]))
 
 end Form
 

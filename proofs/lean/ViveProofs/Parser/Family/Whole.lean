@@ -38,9 +38,18 @@ theorem Series.closing (h : Series r sep s xs t) : ∃ u, sep u false t := by
   | last _ end_ => exact ⟨_,end_⟩
   | next _ _ _ ih => exact ih
 
-theorem Header.ends (h : Header none s f t) : Closing "]" t := by
-  obtain ⟨_,_,_,_,_,_,_,_,lit|⟨_,impossible,_⟩⟩ := h
-  · have values := lit.2
+def ClosedAt (t : Cursor) := ∃ word, Closing word t ∧ word ≠ "<eof>"
+
+theorem Header.ends (h : Header none s f t) : ClosedAt t := by
+  obtain ⟨_,_,_,_,v,_,_,_,count|⟨_,lit|⟨_,impossible,_⟩⟩⟩ := h
+  · obtain ⟨_,_,n,digit,high,_,rfl⟩ := count
+    refine ⟨_,⟨_,rfl,rfl⟩,?_⟩
+    intro bad
+    rw [bad] at digit
+    have no : "<eof>".front.isDigit = false := by decide +kernel
+    rw [no] at digit; contradiction
+  · refine ⟨"]",?_,by decide⟩
+    have values := lit.2
     split at values
     next close => exact ⟨_,close,values.2⟩
     next =>
@@ -61,23 +70,30 @@ theorem end_check {p : Parse α} :
   · rintro ⟨_,t,parsed,mark,next_,rfl⟩; exact ⟨t,parsed,mark,next_⟩
   · rintro ⟨t,h,mark,next_⟩; exact ⟨v,t,h,mark,next_,rfl⟩
 
-theorem whole_iff {p : Parse α} {spec : Reading α} {word : String}
+theorem whole_closed {p : Parse α} {spec : Reading α}
     (read : ∀ {s x t}, Reads p s x t ↔ spec s x t)
-    (ends_ : ∀ {s t}, spec s v t → Span s t ∧ Closing word t) (plain : word ≠ "<eof>")
+    (ends_ : ∀ {s t}, spec s v t → Span s t ∧ ClosedAt t)
     (term : Terminal ts) :
     (∃ u, Pass.finish (p <* expect "<eof>") {path,tokens:=ts} = .ok (v,u)) ↔ Whole spec path ts v := by
   simp only [end_check,read]
   constructor
   · rintro ⟨_,t,h,marker,_⟩
-    obtain ⟨span,close⟩ := ends_ h
+    obtain ⟨span,_,close,plain⟩ := ends_ h
     exact ⟨t,h,(close.last plain span term).mp marker⟩
   · rintro ⟨t,h,pos⟩
-    obtain ⟨span,close⟩ := ends_ h
+    obtain ⟨span,_,close,plain⟩ := ends_ h
     exact ⟨advance t,t,h,(close.last plain span term).mpr pos,rfl⟩
+
+theorem whole_iff {p : Parse α} {spec : Reading α} {word : String}
+    (read : ∀ {s x t}, Reads p s x t ↔ spec s x t)
+    (ends_ : ∀ {s t}, spec s v t → Span s t ∧ Closing word t) (plain : word ≠ "<eof>")
+    (term : Terminal ts) :
+    (∃ u, Pass.finish (p <* expect "<eof>") {path,tokens:=ts} = .ok (v,u)) ↔ Whole spec path ts v :=
+  whole_closed read (fun h => ⟨(ends_ h).1,word,(ends_ h).2,plain⟩) term
 
 theorem whole_header (term : Terminal ts) :
     (∃ u, Pass.finish (Frame.familyHeader none <* expect "<eof>") {path,tokens:=ts} = .ok (f,u)) ↔
       Whole (Header none) path ts f :=
-  whole_iff header_iff (fun h => ⟨h.span.1,h.ends⟩) (by decide) term
+  whole_closed header_iff (fun h => ⟨h.span.1,h.ends⟩) term
 
 end ViveProofs.Parser.Family

@@ -15,7 +15,10 @@ private structure Scope where
   inner : Substitution.Bindings
 
 private def selectorEnd (ts : Array Token) (start : Nat) :=
-  if ts[start]?.map (·.text) == some "[" then Template.bracketEnd ts start 0 else start + 1
+  match ts[start]?.map (·.text) with
+  | some "[" => Template.bracketEnd ts start 0
+  | some ".." => start + 2
+  | _ => start + 1
 
 /-- Only nested braced binders shadow interpolation. Their table is
     selected in the outer scope, which still supplies bare names. -/

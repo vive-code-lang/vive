@@ -47,7 +47,7 @@ theorem static_line (valid : StaticSchema g) (clean : '\n' ∉ text.toList) (sca
   exact whole (static valid (input scan) head (last_clean scan clean t head.span.1.tokens)) end_
 
 theorem static_iff : readLine (familyHeader none) path row n = .ok f ↔ Declared.Document (Header none) path row n f :=
-  Declared.readLine_iff header_iff (fun h => ⟨h.span.1,h.ends⟩) (by decide)
+  Declared.readLine_closed header_iff (fun h => ⟨h.span.1,h.ends⟩)
 
 theorem static_sentence (valid : StaticSchema g) (closed_ : Closed g) (clean : '\n' ∉ text.toList)
     (read : readLine (familyHeader none) path text 1 = .ok f) : Sentence g "static-header" path text .mixed := by

@@ -1308,6 +1308,21 @@ fn caller(x, pattern) -> selected visits dynamic
         assert observe(fn, 1011, 99) == (2, 0, 3)
 
     with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """static for i in ..3
+  fn add_{i}(x:word) -> y:word = x +% i
+places: word
+fn caller(x) -> sum last input
+  total = 0
+  static expand i in ..3
+    value = add_{i}(x)?
+    total +%= value
+  static expand i in ..0
+    total = 0
+  return total, value, x
+""", [WORD])
+        for x in (0, 5, 2**64-1):
+            assert observe(fn, x) == ((3*x+3) % 2**64, (x+2) % 2**64, x)
+    with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word
 fn caller(val x) -> first second total
   static for dst cell bias in [

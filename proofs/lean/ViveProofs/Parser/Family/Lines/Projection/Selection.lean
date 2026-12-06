@@ -52,7 +52,8 @@ private theorem named_header (h : Header (some { codes }) s f t) (books : Books 
     ∀ vs ∈ f.rows.toList, Written vs.toList := by
   have arity := h.names.2
   obtain ⟨_,_,_,_,_,mark,params,_,tab⟩ := h
-  rcases tab with lit | ⟨_,same,sel⟩
+  rcases tab with limit | ⟨_,lit | ⟨_,same,sel⟩⟩
+  · exact counted limit
   · exact literal lit arity ((input.advance.advance.span mark.span).span params.span.1).advance
   · cases same; exact byName sel books
 

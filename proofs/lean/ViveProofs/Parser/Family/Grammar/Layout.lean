@@ -37,7 +37,11 @@ theorem static_table (schema_ : StaticSchema g) (scan : Scanned path text n ts)
     ∃ p, Brackets.raw p = ts.toList.dropLast ∧ Written g p ∧ Brackets.Bounds p ∧
       Valid ts.toList.dropLast p.placed ∧ Derives g vocabulary (ref "static-header") (p.lead ++ p.wrapped) := by
   obtain ⟨t,h,end_⟩ := read
-  obtain ⟨p,form,partition⟩ := written (whole (pieces schema_ (input scan) h) end_)
+  rcases pieces schema_ (input scan) h with syntax_ | plain
+  rotate_left
+  · have exhausted : t.pos + 1 = t.tokens.size := by rw [h.span.1.tokens]; exact end_
+    exact ((plain (NoOpening.done_ exhausted)).excludes geo).elim
+  obtain ⟨p,form,partition⟩ := written (whole syntax_ end_)
   obtain ⟨sorted,unmarked⟩ := Grammar.Layout.scanned scan
   rw [←partition] at sorted unmarked geo ⊢
   have bounds_ := Brackets.bounds geo form.left form.right

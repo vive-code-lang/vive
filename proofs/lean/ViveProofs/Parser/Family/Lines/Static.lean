@@ -27,10 +27,18 @@ theorem literal (h : Literal tuple n s xs t) (positive : 0 < n) (input : Stream 
   · simp [rows.1]
   · exact seq rows positive input.advance
 
+theorem counted (h : Counted n s rows t) : ∀ vs ∈ rows.toList, Written vs.toList := by
+  obtain ⟨_,_,_,_,_,rfl,_⟩ := h
+  intro vs hv
+  simp only [Frame.Family.indicesTo,Array.toList_map,List.mem_map] at hv
+  obtain ⟨i,_,rfl⟩ := hv
+  simpa [Written] using number i
+
 theorem header (h : Header none s f t) (input : Stream s) : ∀ vs ∈ f.rows.toList, Written vs.toList := by
   have num := h.names.2
   obtain ⟨_,_,_,u,v,mark,params,_,table⟩ := h
-  rcases table with lit | ⟨_,impossible,_⟩
+  rcases table with limit | ⟨_,lit|⟨_,impossible,_⟩⟩
+  · exact counted limit
   · exact literal lit num ((input.advance.advance.span mark.span).span params.span.1).advance
   · contradiction
 

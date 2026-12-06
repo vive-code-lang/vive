@@ -144,6 +144,16 @@ def table (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Ar
       | .error msg => syntaxError group msg
   literal tuple arity
 
+def indicesTo (n : Nat) := (Array.range n).map fun i => #[toString i]
+
+def selection (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
+  unless (← peek).text == ".." do return ← table scope tuple arity
+  let dots ← take
+  unless arity == 1 do syntaxError dots "a static range binds one name"
+  let limit ← take
+  unless limit.text.front.isDigit do syntaxError limit "expected a literal static range limit"
+  return indicesTo (← number limit)
+
 end Family
 
 def familyHeader (scope : Option Family.Scope) (splice := false) : Parse Family := do
@@ -152,7 +162,7 @@ def familyHeader (scope : Option Family.Scope) (splice := false) : Parse Family 
   let tuple ← accept "("
   let names ← Family.parameters tuple scope.isSome (selection := true)
   expect "in"
-  let rows ← Family.table scope tuple names.size
+  let rows ← Family.selection scope tuple names.size
   return ⟨names,rows⟩
 
 end Vive.Surface.Frame

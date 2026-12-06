@@ -152,10 +152,16 @@ private theorem table (scope) (tuple) (arity) : Ends (Frame.Family.table scope t
       intro n
       cases codes.rows n.text (tuple || arity > 1) arity <;> resolve Total.After.expect
 
+private theorem selection (scope) (tuple) (arity) : Ends (Frame.Family.selection scope tuple arity) := by
+  intro base term
+  have prior := table scope tuple arity term
+  unfold Frame.Family.selection
+  resolve Total.After.expect
+
 theorem ends (scope) (splice := false) : Ends (Frame.familyHeader scope splice) := by
   intro base term
   have params (tuple) := parameters_end tuple scope.isSome true term
-  have items (tuple) (n) := table scope tuple n term
+  have items (tuple) (n) := selection scope tuple n term
   unfold Frame.familyHeader
   resolve params, items
 
