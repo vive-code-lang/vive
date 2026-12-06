@@ -2,18 +2,16 @@
 places: word
 
 # The negative half runs in reverse. The positive half starts at +0.
-fragment RankEncoding dst bits sign below above local {flip}
+fragment RankEncoding dst bits:expr sign below above local {flip}
   let {flip}:word
   select.lt {flip} bits sign below above
   dst = bits ^ {flip}
 
-fragment FloatSortKey key raw F local {bits}
-  let {bits}:word = raw & F.bit_mask
-  expand RankEncoding key {bits} F.msb_mask F.msb_mask F.bit_mask
+fragment FloatSortKey key raw F
+  expand RankEncoding key (raw & F.bit_mask) F.msb_mask F.msb_mask F.bit_mask
 
-fragment FloatSortBits raw key F local {bits}
-  let {bits}:word = key & F.bit_mask
-  expand RankEncoding raw {bits} F.msb_mask F.bit_mask F.msb_mask
+fragment FloatSortBits raw key F
+  expand RankEncoding raw (key & F.bit_mask) F.msb_mask F.bit_mask F.msb_mask
 
 family BinaryOrder fp sign mask
   # Reflect negatives about zero. Both zeros have key sign. NaNs sort
