@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Aliases
 import Vive.Core.Syntax.Variants
+import Vive.IEEE
 import Vive.Source.Syntax
 import Vive.Surface.Syntax
 
@@ -99,6 +100,20 @@ def RecordShapes.bitType? (shapes : RecordShapes) (name : String) (floatParam : 
   match ty with
   | .word | .fp _ | .octet | .integer _ => some ty
   | _ => none
+
+/-- Offsets are relative to the stored representation, before sign extension
+    to a word. A selection ending at bit 64 needs no mask. -/
+def encodingWindow? (part : EncodingPart) (ty : Core.Ty) : Option (Nat × Nat) := do
+  if part matches .bits then return (0,64)
+  let width ← match ty with
+    | .fp p => some p.width
+    | _ => ty.intDomain?.map (·.rep.bits)
+  let half := width / 2
+  return match part with
+    | .msb => (width - 1, 1)
+    | .high => (half, half)
+    | .low => (0, half)
+    | .bits => (0,64)
 
 def RecordShapes.isInteger (shapes : RecordShapes) (ty : String) (wordAllowed := true) :=
   if ty == "word" then wordAllowed

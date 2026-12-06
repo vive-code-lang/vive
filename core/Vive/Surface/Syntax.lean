@@ -71,6 +71,16 @@ def Stmt.site : Stmt → Site
 
 abbrev StatementHeads := Std.HashMap (Nat × Nat) Token
 
+inductive EncodingPart where
+  | bits | msb | low | high
+
+def EncodingPart.ofName? : String → Option EncodingPart
+  | "bits" => some .bits
+  | "msb" => some .msb
+  | "low" => some .low
+  | "high" => some .high
+  | _ => none
+
 /-- Recognize a numeric type member before resolving the qualified type. -/
 inductive NumericMember where
   | lower | upper | width | signed | exponentBits | fractionBits | bias | infinity | nan | bits
@@ -332,6 +342,16 @@ def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) (after :
       if fields.back!.text == "bits" && c.tokens[after]?.any (·.text == "[") then
         return .field (value.expr root) fields.back!
       return value.expr root
+    -- Keep the longest resolved endpoint (such as f32.nan.bits)
+    -- before applying representation selectors in source order.
+    if fields.size > 1 && (EncodingPart.ofName? fields.back!.text).isSome &&
+        c.logicalFrame && !c.hasPlace root.text then
+      for drop in [1:fields.size] do
+        let n := fields.size - drop
+        unless (EncodingPart.ofName? fields[n]!.text).isSome do break
+        let typeName := fun () => (callName root (fields.extract 0 (n-1))).text
+        if let some v := c.endpoint? root.text fields[n-1]!.text typeName then
+          return (fields.extract n fields.size).foldl .field (v.expr root)
   return fields.foldl .field (c.placeExpr root)
 
 /-- Recover the spelling represented by a source coordinate in an editor diagnostic.

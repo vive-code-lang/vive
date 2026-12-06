@@ -206,6 +206,11 @@ arithmetic mode. A width below 64 masks the shifted word with
 `2^width - 1`. Both operands retain their evaluation order even
 when the mask is zero.
 
+For a scalar of known width `w`, Surface lowers `.msb` to bit `w - 1`,
+`.high` to the upper `w / 2` bits and `.low` to the lower `w / 2`
+bits. The shift and mask use that width even on sign-extended inputs.
+A window ending at bit 64 has no higher bits to mask.
+
 A Surface read with a known integer destination can supply an
 `int.cast` if the destination interval contains the source interval.
 This conversion [preserves every legal input](../../proofs/lean/ViveProofs/Arithmetic/Widening.lean).

@@ -1655,6 +1655,39 @@ fn caller(edit trace:mutbytes, raw pos) -> shifted field fraction
         assert bad.returncode and message in bad.stderr
 
 
+def check_scalar_parts(work):
+    source = """places: word
+type Small = i8
+struct Row low high msb
+private fn echo<T>(x:T) -> out:T = x
+private fn next(edit count, raw) -> item:Small
+  count += 1
+  return Small.from_bits(raw)
+fn caller(raw:word) -> small single wide
+  calls = 0
+  sign = (next(edit calls, raw)?).msb
+  guard calls == 1
+  x := Small.from_bits(raw)
+  let row:Row = Row(x.low, (echo(x)?).high, sign)
+  packed = (row.msb << 8) | (row.high << 4) | row.low
+  f := f32.from_bits(raw.low)
+  scalar = (f.msb << 32) | (f.high << 16) | f.low
+  d := f64.from_bits(raw)
+  guard d.msb == raw.msb
+  guard (raw ^ 1).low == (raw.low ^ 1)
+  guard !f32.nan.msb && f32.nan.high == 0x7fc0 && !f32.nan.bits.high
+  guard f64.inf.high == 0x7ff00000 && (-f32.inf).msb
+  return packed, scalar, (d.high << 32) | d.low
+"""
+    fn = export(work, source, [WORD])
+    for raw in [0, 129, 255, 0x80000000, 0x8000000000000000, 0x7ff12345ffc123fe,
+                0xfff800007f850001]:
+        small = (raw & 255) | ((raw & 128) << 1)
+        single = (raw & 0xffffffff) | ((raw & 0x80000000) << 1)
+        assert observe(fn, raw) == (small, single, raw)
+    check_framed(work)
+
+
 def check_packed_floats(work):
     fn = export(work, """places: word
 struct Record f32le:array<word,2>
@@ -1879,7 +1912,7 @@ def main():
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_selected_inputs,
-        check_selected_members, check_bit_constructors, check_bit_selectors,
+        check_selected_members, check_bit_constructors, check_bit_selectors, check_scalar_parts,
         check_float_endpoints, check_packed_floats, check_conditional_masks, check_inline_codes, check_code_masks, check_member_masks,
     ):
         with tempfile.TemporaryDirectory() as directory:

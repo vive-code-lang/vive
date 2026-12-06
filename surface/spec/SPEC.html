@@ -2198,6 +2198,14 @@ arguments. A local place with the same root name keeps its field access.</p>
 is the least significant bit. Write <code>x.bits[start]</code> for one bit or
 <code>x.bits[..width]</code> for the low bits. The width must be an integer
 literal from 0 through 64 after source expansion.</p>
+<p>A scalar with a concrete representation of width <code>w</code> also supports
+<code>x.msb</code>, <code>x.low</code>, and <code>x.high</code>. They select bit <code>w - 1</code>, the low
+<code>w / 2</code> bits, and the high <code>w / 2</code> bits, respectively. Each result
+is a word. The width comes from the checked receiver type, including
+the result of a call. A record with any of these member names reads
+its declared field. In a signed integer, the selected bits belong
+to the original stored value, before sign extension. In a float,
+<code>x.msb</code> is the sign bit, including on zero and NaN.</p>
 <p>The receiver is read once before the start. For a word, <code>x.bits</code>
 is the value of <code>x</code>. An unrestricted integer or float supplies its
 <code>.bits</code> representation, including sign extension for negative integers.

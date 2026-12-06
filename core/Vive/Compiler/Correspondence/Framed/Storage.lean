@@ -107,20 +107,15 @@ private def selectedRead (site : Site) (p : Selected) (base : Term)
   else readPath site p coordinates out
   return out
 
+private def bitLiteral (site : Site) (n : Nat) : Input :=
+  {term := .literalAt site n, eval := fun dst => put site dst (toString n)}
+
 /-- Use the word shift and mask rules. Save the payload before evaluating
     an index that can edit it, including when the mask is zero. -/
-def bitSlice? (source start : Input) (count : Expr) : Read (Option Input) := do
-  let .field base {text := "bits", ..} := source.term | return none
-  unless (← bitProjection? (← typeFor base)).isSome do return none
-  let .literal _ n := count | throw "expected a literal bit count"
-  unless n ≤ 64 do throw "invalid bit count"
+private def selectBits (source : Input) (start : Option Input) (n : Nat) : Input :=
   let field := source.term.site
-  let selected := if start.term matches .literal {text := "..", ..} 0 then source
-    else operation (field.token ">>") source start
-  if n == 64 then return some selected
-  let mask := 2 ^ n - 1
-  let low : Input := {term := .literalAt field mask, eval := fun dst => put field dst (toString mask)}
-  return some (operation (field.token "&") selected low)
+  let selected := start.elim source (operation (field.token ">>") source)
+  if n == 64 then selected else operation (field.token "&") selected (bitLiteral field (2 ^ n - 1))
 where
   operation (op : Surface.Token) (a b : Input) : Input :=
     {term := .binary op a.term b.term, eval := fun dst => do
@@ -129,20 +124,35 @@ where
       consumes [x]
       arithmetic op x.saved y dst}
 
+def bitSlice? (source start : Input) (count : Expr) : Read (Option Input) := do
+  let .field base {text := "bits", ..} := source.term | return none
+  unless (← encodingType? (← typeFor base)).isSome do return none
+  let .literal _ n := count | throw "expected a literal bit count"
+  unless n ≤ 64 do throw "invalid bit count"
+  let index := if start.term matches .literal {text := "..", ..} 0 then none else some start
+  return some (selectBits source index n)
+
+private def rawEncoding (site : Site) (value : String) (kind : Core.Ty) (dst : Option String) : Read String := do
+  if kind == .word then return ← put site dst value
+  let out ← result dst
+  effect site (if kind matches .octet | .integer .. then "int.bits" else "fp.bits") [out,value]
+  return out
+
 private def readPlace (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)
     (dst : Option String) : Read String := do
   if let some path ← hostPath? e then return ← hostStep path base.toInput index dst
   if let some p ← selected? e then return ← selectedRead e.site p base index coordinates dst
   if let .field _ key := e then
-    if key.text == "bits" then
+    if let some part := Surface.EncodingPart.ofName? key.text then
       let inferred ← typeFor base.term
-      if (← bitProjection? inferred).isSome then
+      if (← encodingType? inferred).isSome then
         let value ← base.eval none
-        let some op ← bitProjection? ((← typeOf value).getD inferred) | throw "expected a numeric encoding"
-        if op == "set" then return ← put e.site dst value
-        let out ← result dst
-        effect e.site op [out,value]
-        return out
+        let some ty ← encodingType? ((← typeOf value).getD inferred) | throw "expected a numeric encoding"
+        let some (offset, width) := Surface.Frame.encodingWindow? part ty | throw "unknown stored width"
+        let bits : Input := {term := e, eval := rawEncoding e.site value ty}
+        let start := if offset == 0 then none else some (bitLiteral e.site offset)
+        let count := if offset + width == 64 then 64 else width
+        return ← (selectBits bits start count).eval dst
     if Surface.Frame.descriptorField key.text then
       if let some parent ← selected? base.term then
         let view ← borrowPath e.site base.term.site parent coordinates none

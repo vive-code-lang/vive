@@ -56,12 +56,9 @@ def floating (ty : String) : Read Bool := do
   let param := (← read).source.body.logical.bind (·.floatParam)
   return ["f32", "f64"].contains ty || param == some ty
 
-def bitProjection? (ty : String) : Read (Option String) := do
+def encodingType? (ty : String) : Read (Option Core.Ty) := do
   let source := (← read).source
-  let param := source.body.logical.bind (·.floatParam)
-  let some kind := source.environment.shapes.bitType? ty param | return none
-  if kind == .word then return some "set"
-  return some (if kind matches .octet | .integer .. then "int.bits" else "fp.bits")
+  return source.environment.shapes.bitType? ty (source.body.logical.bind (·.floatParam))
 
 def bitsConstructor? (target : String) : Read (Option (String × Core.Ty)) := do
   let c ← read
@@ -102,7 +99,7 @@ def typeFor : Expr → Read String
   | .propagate _ e => typeFor e
   | e@(.window x ..) | e@(.unary { text := "edit", .. } (.window x ..)) => do
     if let .field base {text := "bits", ..} := x then
-      if (e matches .window ..) && (← bitProjection? (← typeFor base)).isSome then return "word"
+      if (e matches .window ..) && (← encodingType? (← typeFor base)).isSome then return "word"
     let some (_,ty) := (← read).calls.window? (← typeFor x) (e matches .unary ..)
       | throw "expected a contiguous sequence"
     return ty
@@ -118,7 +115,7 @@ def typeFor : Expr → Read String
     return (← nameType n.text).getD "word"
   | e@(.field base f) => do
     if let some (_, ty) ← byteProjection? e then return ty.spelling
-    if f.text == "bits" && (← bitProjection? (← typeFor base)).isSome then return "word"
+    if (Surface.EncodingPart.ofName? f.text).isSome && (← encodingType? (← typeFor base)).isSome then return "word"
     if let some ty ← hostStorage? e then return ty
     if let some p ← selected? e then return p.ty
     if Surface.Frame.descriptorField f.text && (← selected? base).isSome then return "word"

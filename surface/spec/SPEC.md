@@ -2369,6 +2369,15 @@ is the least significant bit. Write `x.bits[start]` for one bit or
 `x.bits[..width]` for the low bits. The width must be an integer
 literal from 0 through 64 after source expansion.
 
+A scalar with a concrete representation of width `w` also supports
+`x.msb`, `x.low`, and `x.high`. They select bit `w - 1`, the low
+`w / 2` bits, and the high `w / 2` bits, respectively. Each result
+is a word. The width comes from the checked receiver type, including
+the result of a call. A record with any of these member names reads
+its declared field. In a signed integer, the selected bits belong
+to the original stored value, before sign extension. In a float,
+`x.msb` is the sign bit, including on zero and NaN.
+
 The receiver is read once before the start. For a word, `x.bits`
 is the value of `x`. An unrestricted integer or float supplies its
 `.bits` representation, including sign extension for negative integers.

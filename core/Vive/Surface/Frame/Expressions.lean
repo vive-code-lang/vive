@@ -728,11 +728,29 @@ private def packedRead (site : Site) (precision : Option IEEE.Precision)
   let some p := precision | return bits
   fromRawBits site p.spelling (.fp p) bits dest
 
-private def bitProjection? (ty : String) : Compile (Option String) := do
+private def encodingType? (ty : String) : Compile (Option Core.Ty) := do
   let s ← get
-  let some source := s.shapes.bitType? ty (s.logical.bind (·.floatParam)) | return none
-  if source == .word then return some "set"
-  return some (if source matches .integer .. | .octet then "int.bits" else "fp.bits")
+  return s.shapes.bitType? ty (s.logical.bind (·.floatParam))
+
+private def bitOperation (site : Site) (symbol x y : String) (dst : Option String) :=
+  let t := site.token symbol
+  Observe.calculate t x y (emitArithmetic t x y dst (wordOnly := true))
+
+private def scalarProjection (field : Token) (part : EncodingPart) (src : Core.Ty) (x : String)
+    (dest : Option String) : Compile String := do
+  let some (start,width) := encodingWindow? part src | problem field "expected a fixed-width representation"
+  let mask := start + width < 64
+  let direct := if mask then none else dest
+  let rawDest := if start == 0 then direct else none
+  let bits ← if src == .word then assignSlot field.toSite rawDest x else do
+    let dst ← resultPlace rawDest
+    let op := if src matches .integer .. | .octet then "int.bits" else "fp.bits"
+    emit field.toSite [op,dst,x]
+    pure dst
+  let op := bitOperation field.toSite
+  let high ← if start == 0 then pure bits else op ">>" bits (toString start) direct
+  if mask then return ← op "&" high (toString (2 ^ width - 1 : Nat)) dest
+  return high
 
 private def encodedWindow? : Expr → Option (Expr × Token × Expr × Expr)
   | .index (.field value field) site first =>
@@ -745,7 +763,7 @@ private def encodedWindow? : Expr → Option (Expr × Token × Expr × Expr)
     the receiver or start. An omitted start needs no shift. -/
 private def bitField? (typeOf : Expr → Compile String) (e : Expr) : Compile (Option (Site × Expr × Option Expr × Nat)) := do
   let some (value,field,first,count) := encodedWindow? e | return none
-  unless (← bitProjection? (← typeOf value)).isSome do return none
+  unless (← encodingType? (← typeOf value)).isSome do return none
   let .literal _ width := count | problem field "expected a constant bit count"
   if width > 64 then problem field "bit count exceeds word width"
   let start := if first matches .literal {text := "..", ..} 0 then none else some first
@@ -838,10 +856,11 @@ private def isProducer : Expr → Bool
   | _ => false
 
 /-- The input of a field, index or window may come from a producer call. -/
-private def producer? : Expr → Option Expr
+private def producer? (e : Expr) : Option (Expr × Expr) :=
+  match e with
   | .unary {text := "&", ..} arg => producer? arg
   | .field base _ | .index base .. | .window base .. =>
-    if isProducer base then some base else producer? base
+    if isProducer base then some (base,e) else producer? base
   | _ => none
 
 private def selectFrom (slot : Expr) : Expr → Expr
@@ -871,8 +890,6 @@ private partial def bindingHint (projecting : Bool) (e : Expr) : Compile String 
   let bindingType := bindingHint projecting
   if let some (_,ty) ← byteProjection? e then return ty.spelling
   if (← bitField? bindingType e).isSome then return "word"
-  if let .field base {text := "bits", ..} := e then
-    if (← bitProjection? (← bindingType base)).isSome then return "word"
   if let some ty ← hostType? e then return ty
   match e with
   | .propagate _ v => return ← bindingType v
@@ -888,6 +905,7 @@ private partial def bindingHint (projecting : Bool) (e : Expr) : Compile String 
     if let some ty ← fieldType? e then return ty
     if projecting then
       let owner ← bindingType base
+      if (EncodingPart.ofName? field.text).isSome && (← encodingType? owner).isSome then return "word"
       if let .ok ty := (← get).shapes.project owner [field.text] then return ty
       if let some (_,ty) ← byteProjection? e (some owner) then return ty.spelling
   | .index base .. =>
@@ -1406,7 +1424,12 @@ mutual
 
   /-- Lower the producer once, at its usual operand position. Every
       subsequent projection reads the slot supplied on success. -/
-  private partial def selectProducer (e producer : Expr) : Compile Expr := do
+  private partial def selectProducer (e : Expr) (source : Expr × Expr) : Compile Expr := do
+    let (producer,first) := source
+    -- Numeric selectors consume an expression directly. A record field
+    -- with the same spelling needs the record's addressable result.
+    if let .field _ key := first then
+      if (EncodingPart.ofName? key.text).isSome && (← encodingType? (← bindingHint true producer)).isSome then return e
     let slot ← match ← expressionCall? producer with
       | some call => do
         let #[result] ← callResults call (some #[.temporary]) | problem call.target "expected one result in this position"
@@ -1421,9 +1444,7 @@ mutual
       (expected : Option String := none) (checked := false) : Compile String := do
     let e ← prepareSelection e
     if let some (site,payload,start,width) ← bitField? bindingType e then
-      let op := fun (symbol x y : String) (dst : Option String) =>
-        let t := site.token symbol
-        Observe.calculate t x y (emitArithmetic t x y dst (wordOnly := true))
+      let op := bitOperation site
       let dst := if width == 64 then dest else none
       let selected ← match start with
         | none => value payload dst
@@ -1539,16 +1560,13 @@ mutual
       arithmetic op x y dest
     | .field base field => do
       if let some path ← indexedPath? e then return ← readPath e path dest
-      if field.text == "bits" then
+      if let some part := EncodingPart.ofName? field.text then
         let inferred ← bindingType base
-        if (← bitProjection? inferred).isSome then
+        if (← encodingType? inferred).isSome then
           -- A call resolves its actual result type from the live inputs.
           let x ← value base
-          let some op ← bitProjection? ((← placeType x).getD inferred) | problem field "expected a numeric encoding"
-          if op == "set" then return ← assignSlot field.toSite dest x
-          let dst ← resultPlace dest
-          emit field.toSite [op,dst,x]
-          return dst
+          let some src ← encodingType? ((← placeType x).getD inferred) | problem field "expected a numeric encoding"
+          return ← scalarProjection field part src x dest
       if descriptorField field.text && (← indexedPath? base).isSome then
         let src ← value (.unary {field with text := "&"} base)
         let out ← resultPlace dest

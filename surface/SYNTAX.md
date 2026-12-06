@@ -1266,7 +1266,14 @@ Each copy of the loop body uses the literals for its own format.
 The [library's finiteness test](../core/std/ieee_bits.vive) uses
 `F.inf.bits` to test for an all-ones exponent.
 
-Read the sign of a binary32 `sample` with `sample.bits[31]`, its
+To read the highest stored bit of a scalar, write `sample.msb`.
+For a float, this is its sign bit. Use `x.low` and `x.high` to
+split the stored representation into equal halves. For a word,
+`x.high` is `x >> 32` and `x.low` is `x & u32.max`. For an
+`i8` holding −2, the stored bits are `0xfe`, so `x.high` is 15
+and `x.low` is 14. All three selectors return words.
+
+Read the sign of a binary32 `sample` with `sample.msb`, its
 exponent with `sample.bits[23,8]` and its fraction with
 `sample.bits[..23]`. The same selectors work on integers and
 words. On a word, `x.bits` reads `x` itself. Each selector returns a
