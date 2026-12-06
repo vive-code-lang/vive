@@ -82,22 +82,28 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
   | .index (.call t #[order]) _ offset =>
     if origin.update.isSome then throw "packed order is not an update place"
     let endian ← hold order (← wordInput order) (mayWrite offset || mayWrite e)
-    let (i, v) ← pair offset e
+    let fmt := Surface.Frame.PackedLayout.access? (.call t #[order])
+    let (i, v) ← packedPair offset e (fmt.bind (·.precision))
     consumes [endian]
     packed site t.text endian.saved fun base fmt =>
       effect site "bytes.write" [base, i, fmt, v] .propagate
   | .index base at_ offset =>
     let (root, fields) ← address base
+    let format := Surface.Frame.PackedLayout.access? base
+    let precision := format.bind (·.precision)
     let (i, v) ← if let some op := origin.update then do
       let i ← holdBefore offset (← wordInput offset) e
       let old := Expr.index base at_ (← savedIndex offset i.saved)
-      let v ← word (.binary op old e)
+      let rhs := Expr.binary op old e
+      let v ← precision.elim (word rhs) (floatPayload rhs)
       consumes [i]
       pure (i.saved,v)
-    else pair offset e
+    else packedPair offset e precision
     match fields with
     | [] => effect site ((← carrier root) ++ ".store") [root, i, v] .propagate
-    | [fmt] => effect site "bytes.write" [root, i, fmt, v] .propagate
+    | [_] =>
+      let some layout := format | throw "unknown byte layout"
+      effect site "bytes.write" [root, i, layout.raw, v] .propagate
     | _ => throw "nested indexed write"
   | .field .. =>
     let (root, fields) ← address target

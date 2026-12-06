@@ -82,6 +82,10 @@ private def application (token : Token) (terms : List Term) (expected dst : Opti
       let .name book := family.term | throw "expected a code family"
       return ← codeName token.toSite book.text (← tag.wordInput) dst
     | _ => throw "expected a field or a code family and its value"
+  if let some (ty,kind) ← bitsConstructor? token.text then
+    let [arg] := args | throw "expected one bit payload"
+    let bits ← if kind matches .fp .. then arg.wordInput else arg.word
+    return ← fromRawBits token.toSite ty kind bits dst
   if (← fixed target) && !ctx.calls.contains target then
     let [arg] := args | throw "expected one integer conversion input"
     let direct := (← fixedDestination? dst) == some target
@@ -170,14 +174,14 @@ private def unary (e : Expr) (t : Token) (x : Term) : Term :=
 private def readPacked (site : Site) (path : String) (args : List Input) (index : Input)
     (dst : Option String) : Read String := do
   let [order] := args | throw "expected one packed order"
-  let out ← result dst
-  let held ← holdBefore order.term (← order.wordInput) index.term
-  let i ← index.wordInput
-  consumes [held]
-  let endian := held.saved
-  packed site path endian fun base fmt =>
-    effect site "bytes.read" [out, base, i, fmt] .propagate
-  return out
+  let [_,width] := path.splitOn "." | throw "expected a packed layout"
+  let some fmt := Surface.Frame.PackedLayout.parse? width true | throw "unknown packed layout"
+  packedRead site fmt.precision dst fun out => do
+    let held ← holdBefore order.term (← order.wordInput) index.term
+    let i ← index.wordInput
+    consumes [held]
+    packed site path held.saved fun base layout =>
+      effect site "bytes.read" [out, base, i, layout] .propagate
 
 private def WindowRead.open (window : WindowRead) (site : Surface.Site) (edit : Bool) (dst : Option String) : Read String := do
   let target ← dst.elim (pure none) typeOf
@@ -243,6 +247,20 @@ def wordInput (e : Expr) := (term e).toInput.wordInput
 def word (e : Expr) := (term e).toInput.word
 
 def pair (a b : Expr) := (term a).toInput.pair (term b).toInput
+
+def floatPayload (e : Expr) (p : IEEE.Precision) : Read String := do
+  let slot ← temporary p.spelling
+  let v ← value e (some slot)
+  let bits ← temporary
+  effect e.site "fp.bits" [bits, v]
+  return bits
+
+def packedPair (index e : Expr) (fmt : Option IEEE.Precision) : Read (String × String) := do
+  let some p := fmt | pair index e
+  let held ← holdBefore index (← wordInput index) e
+  let v ← floatPayload e p
+  consumes [held]
+  return (held.saved,v)
 
 def branch (e : Expr) := (term e).branch
 

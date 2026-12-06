@@ -41,18 +41,19 @@ private def Position.advance (site : Site) (index : String) (width : Nat) : Posi
 
 private def Field.access (receiver : String) (tag : Token) (pos : Position) (field : Field) : Read Position := do
   let site := tag.toSite
-  let layout ← liftM (Core.ByteLayout.parse tag.text)
+  let some layout := Surface.Frame.PackedLayout.parse? tag.text | throw "unknown packed layout"
   let index ← pos.offset site
   let selected ← match field with
     | .read n => do
-      let dst ← ensure n.text "word"
-      effect n.toSite "bytes.read" [dst, receiver, index, tag.text] .propagate
+      let dst ← ensure n.text layout.valueType
+      discard <| packedRead n.toSite layout.precision (some dst) fun bits =>
+        effect n.toSite "bytes.read" [bits, receiver, index, layout.raw] .propagate
       pure index
     | .write e => do
       let (i, v) ← match pos with
-        | .cursor t _ => pair (.name t) e
-        | _ => do pure (index, ← wordInput e)
-      effect site "bytes.write" [receiver, i, tag.text, v] .propagate
+        | .cursor t _ => packedPair (.name t) e layout.precision
+        | _ => do pure (index, ← layout.precision.elim (wordInput e) (floatPayload e))
+      effect site "bytes.write" [receiver, i, layout.raw, v] .propagate
       pure i
   pos.advance site selected layout.bytes
 

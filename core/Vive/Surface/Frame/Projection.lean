@@ -85,6 +85,15 @@ def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty 
 def RecordShapes.integerDomain? (shapes : RecordShapes) (ty : String) : Option Core.IntDomain :=
   (shapes.scalar? ty).bind Core.Ty.intDomain?
 
+/-- Resolve the scalar carrier before interpreting the spelling as a bit
+    projection. A record can itself have a field named `bits`. -/
+def RecordShapes.bitType? (shapes : RecordShapes) (name : String) (floatParam : Option String := none) : Option Core.Ty := do
+  if floatParam == some name then return .var name
+  let ty ← shapes.scalar? name
+  match ty with
+  | .fp _ | .octet | .integer _ => some ty
+  | _ => none
+
 def RecordShapes.isInteger (shapes : RecordShapes) (ty : String) (wordAllowed := true) :=
   if ty == "word" then wordAllowed
   else (Core.IntRep.ofName? ty).isSome || ty.startsWith "range<" ||
@@ -267,7 +276,9 @@ def RecordShapes.residentField? (shapes : RecordShapes) (ty : String) (path : Li
     Except String (Option String) :=
   match shapes.project ty path with
   | .ok field => .ok (some field)
-  | .error msg => if path.getLast?.any descriptorField then .ok none else .error msg
+  | .error msg =>
+    if path.getLast?.any descriptorField || path.getLast? == some "bits" then .ok none
+    else .error msg
 
 def RecordShapes.variant? (shapes : RecordShapes) (ty : String) : Option (String × Bool) := do
   let (kind,args) ← (Core.typeApplication ((ty.splitOn "@").head!)).toOption

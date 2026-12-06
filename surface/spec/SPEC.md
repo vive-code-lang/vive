@@ -1090,6 +1090,21 @@ window. A compound assignment evaluates its coordinates once. The window
 stays borrowed through the access. The same rules apply to a field of an
 addressable record.
 
+In a logical procedure, `data.f32le[at]` reads a binary32 value at byte
+offset `at`, and `data.f64be[at] = value` stores a binary64 value in
+big-endian order. Both precisions support either order. The packed field
+transfers the IEEE payload exactly, including signaling NaNs and negative
+zero, through the corresponding unsigned layout. Unaligned positions
+are allowed. The selector, byte offset and stored expression each run
+once in source order. A short field takes the current refusal edge.
+
+Use `data.f32(order)[offset]` for a runtime order, `for x in data.f32le`
+to visit the complete four-byte fields, or `read data[at] f32le(x) f64be(y)`
+to read consecutive fields. The same layouts apply to `write`.
+The inferred locals have the precision of the selected field. Array
+fields named `f32le` or `f64be` keep their ordinary indexed access.
+[Packed float example](../../core/tests/integration/source_forms/logical_calls.py)
+
 A packed byte access can select its byte order at runtime with `src.u32(order)[offset]`. Zero selects little endian. Indexing an owner addresses words. A call can borrow a projected field with `&record.field`. A borrowed return follows the caller’s declared origin through the projected argument. [Logical output and native caller fixture](../../core/tests/integration/source_forms/logical_calls.py)
 
 For a mutable byte view, `dst.write(at, src)?` copies bytes in ascending source order and returns the first unwritten offset. An offset past the end refuses before writing. A short destination retains the prefix that fit and takes the ordinary refusal edge. An empty source succeeds at any offset through the end of the view. Byte literals use their exact decoded bytes, including embedded zeroes.
@@ -1985,6 +2000,21 @@ If the domain excludes either value, the explicit conversion still
 checks the result. Operand evaluation retains its own types, effects,
 short-circuit rules and possible failures.
 [Pinned-page example](../../core/tests/integration/allocators/pins.vive)
+
+In a logical procedure, `f32.from_bits(raw)?` and `f64.from_bits(raw)`
+interpret an unsigned word as an IEEE encoding. The binary32 form refuses
+above `0xffffffff`. The binary64 form accepts every word. Reading `x.bits`
+returns the encoding, including its sign and NaN payload. The pair uses
+`fp.from_bits` and `fp.bits` without evaluating floating-point arithmetic.
+
+An unrestricted fixed-width integer type has the same `T.from_bits(raw)`
+spelling. It takes the low bits at the destination width through `int.bits`.
+For example, `i8.from_bits(511)` is −1. Its `.bits` projection extends the
+signed value to a 64-bit word, giving `0xffffffffffffffff`. Unsigned values
+zero-extend. The checked integer conversion `T(x)` requires the value to
+fit. Transparent type aliases select the same representation. Declared
+callables, value receivers and record fields named `bits` retain ordinary lookup.
+[Native bit transfers](../../core/tests/integration/source_forms/logical_calls.py)
 
 In `word(read_id(..)?)`, a fixed-width result is evaluated in its own
 type. After success, the checked cast publishes the unsigned word if the

@@ -63,7 +63,7 @@ private def collection (site : Site) (binder : Token) (second : Option Token)
     | some path => nameType (".".intercalate path)
     | none => pure none
   let packed := match src,ty with
-    | .field root field, none => (Core.ByteLayout.parse field.text).toOption.map fun fmt => (root,fmt.bytes)
+    | .field root field, none => (Surface.Frame.PackedLayout.parse? field.text).map fun fmt => (root,fmt.bytes)
     | _,_ => none
   if second.isNone && r.bounds.isNone && loan.isNone && packed.isNone &&
       (ty.bind (← read).source.environment.shapes.indexed?).isNone then

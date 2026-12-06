@@ -112,6 +112,12 @@ private def readPlace (e : Expr) (base : Term) (index : Option Input) (coordinat
   if let some path ← hostPath? e then return ← hostStep path base.toInput index dst
   if let some p ← selected? e then return ← selectedRead e.site p base index coordinates dst
   if let .field _ key := e then
+    if key.text == "bits" then
+      if let some op ← bitProjection? (← typeFor base.term) then
+        let value ← base.eval none
+        let out ← result dst
+        effect e.site op [out,value]
+        return out
     if Surface.Frame.descriptorField key.text then
       if let some parent ← selected? base.term then
         let view ← borrowPath e.site base.term.site parent coordinates none

@@ -461,6 +461,18 @@ def RecordShapes.integerBounds? (shapes : RecordShapes) (calls : Callables) (ty 
   let d ← shapes.integerDomain? (calls.nominals.resolve ty)
   return (d.lo,d.hi)
 
+/-- Resolve the written type through the same file scope as an annotation.
+    Keep its lexical name available for value receiver lookup. -/
+def RecordShapes.bitConstructor? (shapes : RecordShapes) (calls : Callables)
+    (target : String) : Option (String × String × Core.Ty) := do
+  guard (target.endsWith ".from_bits")
+  let [spelling,_] := target.splitOn "." | none
+  guard (!calls.parameters.contains spelling)
+  let name := calls.nominals.resolve spelling
+  let ty ← shapes.bitType? name
+  if let .integer domain := ty then guard domain.unrestricted
+  return (spelling,name,ty)
+
 def wordsUntil (stops : List String) : Compile String := syntaxP <| parseWord stops
 
 def name : Compile Token := syntaxP parseName

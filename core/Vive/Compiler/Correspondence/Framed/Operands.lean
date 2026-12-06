@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.CodeNames
 import Vive.Compiler.Correspondence.Framed.Selections
+import Vive.Surface.Frame.PackedLayout
 
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Site)
@@ -24,6 +25,18 @@ def fixed (ty : String) : Read Bool :=
 def floating (ty : String) : Read Bool := do
   let param := (← read).source.body.logical.bind (·.floatParam)
   return ["f32", "f64"].contains ty || param == some ty
+
+def bitProjection? (ty : String) : Read (Option String) := do
+  let source := (← read).source
+  let param := source.body.logical.bind (·.floatParam)
+  let some kind := source.environment.shapes.bitType? ty param | return none
+  return some (if kind matches .octet | .integer .. then "int.bits" else "fp.bits")
+
+def bitsConstructor? (target : String) : Read (Option (String × Core.Ty)) := do
+  let c ← read
+  let some (key,ty,kind) := c.source.environment.shapes.bitConstructor? c.calls target | return none
+  if c.calls.contains (resolveTarget c target) || (← nameType key).isSome then return none
+  return some (ty,kind)
 
 def constructorType? (key : String) (expected : Option String) : Read (Option (String × Option String)) := do
   let c ← read
@@ -71,6 +84,7 @@ def typeFor : Expr → Read String
     if n.isDecimal then return "f64"
     return (← nameType n.text).getD "word"
   | e@(.field base f) => do
+    if f.text == "bits" && (← bitProjection? (← typeFor base)).isSome then return "word"
     if let some ty ← hostStorage? e then return ty
     if let some p ← selected? e then return p.ty
     if Surface.Frame.descriptorField f.text && (← selected? base).isSome then return "word"
@@ -82,7 +96,8 @@ def typeFor : Expr → Read String
     | some (.bytes _) => return "bytes"
     | some (.floating p) => return p.spelling
     | _ => pure ()
-    return ((← selected? e).map Selected.ty).getD "word"
+    if let some path ← selected? e then return path.ty
+    return ((Surface.Frame.PackedLayout.access? base).map (·.valueType)).getD "word"
   | .binary op a b => do
     if (Surface.comparison? op.text).isNone then
       let left ← typeFor a
@@ -96,6 +111,7 @@ def typeFor : Expr → Read String
     if staticFloat (← read) t.text then return "f64"
     let target := resolveTarget (← read) t.text
     if intrinsicName (← read) target then return "bytes"
+    if let some (ty,_) ← bitsConstructor? t.text then return ty
     if (← fixed target) && !(← read).calls.contains target then return target
     if let .ok (some call) := (← read).calls.lookup target then
       if let [out] := call.successResults then
@@ -159,8 +175,6 @@ def projection (e : Expr) (target : Option String) : Read String := do
     let view ← borrow site base none
     effect site "read.place" [dst, view, f.text]
     effect site "drop" [view]
-  else if fields == ["bits"] && (← floating ((← typeOf root).getD "")) then
-    effect site "fp.bits" [dst, root]
   else effect site "read.place" ([dst, root] ++ fields)
   return dst
 
@@ -178,8 +192,9 @@ def packed (site : Site) (receiver selector : String)
     (access : String → String → Read Unit) : Read Unit := do
   let [base, width] := receiver.splitOn "." | throw "expected a view and packed width"
   let root ← name base
-  let le := width ++ "le"
-  let be := width ++ "be"
+  let some fmt := Surface.Frame.PackedLayout.parse? width true | throw "unknown packed layout"
+  let le := fmt.raw ++ "le"
+  let be := fmt.raw ++ "be"
   if let some n := selector.toNat? then
     return ← access root (if n == 0 then le else be)
   let big ← label
@@ -190,6 +205,24 @@ def packed (site : Site) (receiver selector : String)
   mark site big
   access root be
   mark site end_
+
+def fromRawBits (site : Site) (ty : String) (kind : Core.Ty)
+    (bits : String) (dst : Option String) : Read String := do
+  let direct := (← dst.mapM typeOf).join == some ty
+  let out ← result (if direct then dst else none) ty
+  match kind with
+  | .fp .binary32 => effect site "fp.from_bits" [out,bits] .propagate
+  | .fp .binary64 => effect site "fp.from_bits" [out,bits]
+  | _ => effect site "int.bits" [out,bits]
+  if direct then return out
+  return ← put site dst out
+
+def packedRead (site : Site) (precision : Option IEEE.Precision) (dst : Option String)
+    (load : String → Read Unit) : Read String := do
+  let bits ← if precision.isSome then temporary else result dst
+  load bits
+  let some p := precision | return bits
+  fromRawBits site p.spelling (.fp p) bits dst
 
 def load (site : Site) (base : Expr) (index : Read String) (target : Option String) : Read String := do
   let (root, fields) ← address base
@@ -205,15 +238,15 @@ def load (site : Site) (base : Expr) (index : Read String) (target : Option Stri
       effect site "fp.from_bits" [value,bits] (if p == .binary32 then .propagate else .next)
       return ← put site target value
     return bits
-  let dst ← result target
-  let i ← index
-  match fields with
-  | [] => effect site ((← carrier root) ++ ".load") [dst, root, i] .propagate
-  | [fmt] =>
-    discard <| liftM (Core.ByteLayout.parse fmt)
-    effect site "bytes.read" [dst, root, i, fmt] .propagate
-  | _ => throw "nested indexed access"
-  return dst
+  let fmt := Surface.Frame.PackedLayout.access? base
+  packedRead site (fmt.bind (·.precision)) target fun dst => do
+    let i ← index
+    match fields with
+    | [] => effect site ((← carrier root) ++ ".load") [dst, root, i] .propagate
+    | [_] =>
+      let some layout := fmt | throw "unknown byte layout"
+      effect site "bytes.read" [dst, root, i, layout.raw] .propagate
+    | _ => throw "nested indexed access"
 
 def mayWrite : Expr → Bool
   | .call .. => true

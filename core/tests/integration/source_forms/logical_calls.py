@@ -885,6 +885,78 @@ fn caller(active) -> errors enabled all
     assert bad.returncode and "Signal::Fatal" in bad.stderr
 
 
+def check_bit_constructors(work):
+    fn = export(work, """places: word
+types Lane: Sample Offset
+type LaneSample = f32
+type LaneOffset = i64
+struct View bits:word value:Sample
+private fn View_from_bits(h:View, n:word) -> raw:word = h.bits ^ n
+private fn mark(edit data:mutbytes, n) -> raw
+  data[0] = 1
+  return n
+fn caller(edit data:mutbytes, n, wide:u64, integer) -> a b c
+  sample := Sample.from_bits(mark(edit data, n)?)?
+  Sample := View(5, sample)
+  offset := Offset.from_bits(integer)
+  low := i8.from_bits(integer)
+  data[1] = u8.from_bits(low.bits).bits
+  let rows:array<View,1> = ..0
+  rows[0].value = Sample.value
+  return rows[0].value.bits, f64.from_bits(wide).bits, Sample.from_bits(offset.bits ^ low.bits)?
+""", [BYTE, c.c_size_t, WORD, WORD, WORD])
+    data = (c.c_uint8 * 2)()
+    mask = (1 << 64) - 1
+    for n, wide, value in [(0x80000000, 1 << 63, 1 << 63), (0x7fa45678, 0xfff0000000000059, 0x1ff)]:
+        narrow = c.c_int8(value).value & mask
+        assert observe(fn, data, 2, n, wide, value) == (n, wide, value ^ narrow ^ 5)
+        assert list(data) == [1, value & 255]
+    data[:] = [0, 7]
+    results = [WORD(71), WORD(72), WORD(73)]
+    assert not fn(data, 2, 1 << 32, 0, 0, *(c.byref(x) for x in results))
+    assert list(data) == [1, 7]
+    assert [x.value for x in results] == [71, 72, 73]
+    check_framed(work)
+
+
+def check_packed_floats(work):
+    fn = export(work, """places: word
+struct Record f32le:array<word,2>
+private fn next(edit i) -> at
+  at = i
+  i +%= 1
+fn caller(edit data:mutbytes, order raw wide) -> a b c
+  i := 1
+  data.f32(order)[next(edit i)?] = f32.from_bits(raw)?
+  first := data.f32(order)[1]
+  data.f64be[5] = f64.from_bits(wide)
+  read data[5] f64be(second)
+  write data[1] f32le(first)
+  let fields:Record = ..0
+  fields.f32le[1] = i
+  seen = fields.f32le[1]
+  for x in data.f32le
+    seen ^= x.bits
+  again := data.f32le[1]
+  return again.bits, second.bits, seen
+""", [BYTE, c.c_size_t, WORD, WORD, WORD])
+    data = (c.c_uint8 * 13)()
+    for order, small, wide in [(0, 0x7fa00102, 0x8000000000000000), (3, 0x80000000, 0xfff0000000000042)]:
+        expected = b"\0" + small.to_bytes(4, "little") + wide.to_bytes(8, "big")
+        seen = 2
+        for offset in (0, 4, 8):
+            seen ^= int.from_bytes(expected[offset:offset + 4], "little")
+        assert observe(fn, data, 13, order, small, wide) == (small, wide, seen)
+        assert bytes(data) == expected
+    # A short second field preserves the first, written big endian at byte one.
+    data[:] = [0x66] * 13
+    outputs = [WORD(4), WORD(5), WORD(6)]
+    assert not fn(data, 12, 1, 0x3f800000, 7, *(c.byref(x) for x in outputs))
+    assert bytes(data) == b"\x66\x3f\x80\0\0" + b"\x66" * 8
+    assert [x.value for x in outputs] == [4, 5, 6]
+    check_framed(work)
+
+
 def check_conditional_masks(work):
     source = """places: word
 codes Signal
@@ -959,6 +1031,10 @@ def main():
         check_input_groups(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_opened_inputs(Path(directory))
+    with tempfile.TemporaryDirectory() as directory:
+        check_bit_constructors(Path(directory))
+    with tempfile.TemporaryDirectory() as directory:
+        check_packed_floats(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_conditional_masks(Path(directory))
     with tempfile.TemporaryDirectory() as directory:

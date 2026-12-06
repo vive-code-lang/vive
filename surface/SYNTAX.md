@@ -756,6 +756,16 @@ byte offset `at` as one little-endian word. Use it on an array, a
 buffer, a borrowed slice or a view. An editable array, buffer or view
 also accepts `data.u32le[at] = value`. No copy of the sequence is needed.
 
+Use `f32le`, `f32be`, `f64le` or `f64be` for encoded floating-point
+fields. For example, `dst.f32le[j] = src.f32be[i]` swaps byte order
+while preserving signed zero and every NaN payload. To work with
+the encoding directly, use `f32.from_bits(raw)` and `sample.bits`.
+
+For integers, choose `u8(x)` to check that the value fits or
+`u8.from_bits(x)` to keep the low eight bits. A signed value's
+`.bits` extends the sign to a full word. See
+[bit conversions](spec/SPEC.md#floating-values-in-logical-frames).
+
 Select a range first when the **whole record** must fit.
 
 ```vive

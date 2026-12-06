@@ -540,7 +540,7 @@ private def dottedStore : Compile StoreForm := do
   while (← peekAt i).text == "." do
     let field ← peekAt (i+1)
     i := i+2
-    if (← peekAt i).text == "(" && ["u16","u24","u32","u48","u64"].contains field.text then
+    if (← peekAt i).text == "(" && (PackedLayout.parse? field.text true).isSome then
       return .indexed
   match (← peekAt i).text with
   | "=" => return .field

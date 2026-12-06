@@ -6,7 +6,7 @@ import Vive.Surface.Frame.CodeNames
 import Vive.Surface.Frame.Observe
 import Vive.Surface.Frame.Host
 import Vive.Surface.Bounds
-import Vive.Core.ByteLayout
+import Vive.Surface.Frame.PackedLayout
 import Vive.Core.ByteLiterals
 import Vive.IEEE
 
@@ -626,6 +626,33 @@ private def integerConstructor (name : String) : Compile Bool := do
   unless ← isFixedInteger name do return false
   return !(← hasCall name)
 
+private def bitsConstructor? (target : String) : Compile (Option (String × Core.Ty)) := do
+  let s ← get
+  let some (spelling,name,ty) := s.shapes.bitConstructor? s.calls target | return none
+  if (← nameType spelling).isSome || (← hasCall (← callTarget target)) then return none
+  return some (name,ty)
+
+private def fromRawBits (site : Site) (ty : String) (repr : Core.Ty)
+    (bits : String) (dest : Option String) : Compile String := do
+  let dst ← if (← dest.mapM placeType).join == some ty then pure dest.get! else freshSlot ty
+  if let .fp p := repr then
+    emit site (["fp.from_bits",dst,bits] ++ if p == .binary32 then ["?"] else [])
+  else emit site ["int.bits",dst,bits]
+  if dest == some dst then return dst
+  return ← assignSlot site dest dst
+
+private def packedRead (site : Site) (precision : Option IEEE.Precision)
+    (dest : Option String) (read : String → Compile Unit) : Compile String := do
+  let bits ← if precision.isSome then freshWord else resultPlace dest
+  read bits
+  let some p := precision | return bits
+  fromRawBits site p.spelling (.fp p) bits dest
+
+private def bitProjection? (ty : String) : Compile (Option String) := do
+  let s ← get
+  let some source := s.shapes.bitType? ty (s.logical.bind (·.floatParam)) | return none
+  return some (if source matches .integer .. | .octet then "int.bits" else "fp.bits")
+
 private def tableKind? (t : Token) : Compile (Option TableKind) := do
   if (← nameType t.text).isSome then return none
   if let some kind := (← get).tables[t.text]? then return some kind
@@ -638,6 +665,8 @@ private def borrowedPath? (t : Token) (e : Expr) : Compile (Option IndexedPath) 
   return some path
 
 partial def bindingType (e : Expr) : Compile String := do
+  if let .field base {text := "bits", ..} := e then
+    if (← bitProjection? (← bindingType base)).isSome then return "word"
   if let some ty ← hostType? e then return ty
   match e with
   | .propagate _ v => return ← bindingType v
@@ -660,6 +689,7 @@ partial def bindingType (e : Expr) : Compile String := do
     if let some ty ← fieldType? base then
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem
     if let some path ← indexedPath? e then return path.ty
+    if let some fmt := PackedLayout.access? base then return fmt.valueType
   | .binary op x y =>
     if (comparison? op.text).isNone then
       let ty ← bindingType x
@@ -672,6 +702,7 @@ partial def bindingType (e : Expr) : Compile String := do
     if ← staticFloat t then return "f64"
     let target ← callTarget t.text
     if ← intrinsicReflection {t with text := target} then return if target == "nameof" then "bytes" else "word"
+    if let some (ty,_) ← bitsConstructor? t.text then return ty
     if ← integerConstructor target then return target
     if let .ok (some call) := (← get).calls.lookup target then
       if let [out] := call.successResults then
@@ -1232,6 +1263,12 @@ mutual
       arithmetic op x y dest
     | .field base field => do
       if let some path ← indexedPath? e then return ← readPath e path dest
+      if field.text == "bits" then
+        if let some op ← bitProjection? (← bindingType base) then
+          let x ← value base
+          let dst ← resultPlace dest
+          emit field.toSite [op,dst,x]
+          return dst
       if descriptorField field.text && (← indexedPath? base).isSome then
         let src ← value (.unary {field with text := "&"} base)
         let out ← resultPlace dest
@@ -1244,10 +1281,6 @@ mutual
             if let some group := (← get).codes.group? n.text then
               return ← assignSlot field.toSite dest (toString group.members.size)
       let place ← resolvePlace field base
-      if field.text == "bits" && place.fields.isEmpty && (← floatType? place.root).isSome then
-        let r ← resultPlace dest
-        emit field.toSite ["fp.bits",r,place.root]
-        return r
       if !(← get).projections.isEmpty then
         let path := ".".intercalate (place.root :: place.fields ++ [field.text])
         if let some opened := (← get).projections[path]? then
@@ -1288,24 +1321,25 @@ mutual
             emit s (["fp.from_bits",out,r] ++ if p == .binary32 then ["?"] else [])
             return ← assignSlot s dest out
           return r
-      let r ← resultPlace dest
-      match base with
-      | .name t =>
-        let (root,op) ← viewAccess t .load
-        emit s [op,r,root,← wordInput idx,"?"]
-      | .field input format =>
-        let .ok _ := Core.ByteLayout.parse format.text | problem format "unknown byte layout"
-        withPackedView input false fun root op => do
-          emit s [op,r,root,← wordInput idx,format.text,"?"]
-      | .call t #[order] =>
-        let [name,width] := t.text.splitOn "." | problem t "expected view.layout(endian)"
-        withPackedView (.name {t with text := name}) false fun root op => do
-          let (endian,index) ← Observe.group do
-            let endian ← holdBefore order (← wordInput order) idx
-            return (endian,← wordInput idx)
-          endianAccess s width endian fun fmt => emit s [op,r,root,index,fmt,"?"]
-      | _ => problem (s.token "[") "expected a named view"
-      return r
+      let layout := PackedLayout.access? base
+      return ← packedRead s (layout.bind (·.precision)) dest fun r => do
+        match base with
+        | .name t =>
+          let (root,op) ← viewAccess t .load
+          emit s [op,r,root,← wordInput idx,"?"]
+        | .field input format =>
+          let some fmt := layout | problem format "unknown byte layout"
+          withPackedView input false fun root op => do
+            emit s [op,r,root,← wordInput idx,fmt.raw,"?"]
+        | .call t #[order] =>
+          let [name,_] := t.text.splitOn "." | problem t "expected view.layout(endian)"
+          let some fmt := layout | problem t "unknown packed layout"
+          withPackedView (.name {t with text := name}) false fun root op => do
+            let (endian,index) ← Observe.group do
+              let endian ← holdBefore order (← wordInput order) idx
+              return (endian,← wordInput idx)
+            endianAccess s fmt.raw endian fun name => emit s [op,r,root,index,name,"?"]
+        | _ => problem (s.token "[") "expected a named view"
     | .call t args =>
       if ← staticFloat t then
         let #[expr] := args | problem t "static expects one floating expression"
@@ -1344,6 +1378,10 @@ mutual
               let #[offset,source] := args | problem t "write expects an offset and a byte view"
               let (pos,src) ← pair offset source
               return ← writeBytes t root pos src dest
+      if let some (ty,repr) ← bitsConstructor? t.text then
+        let #[arg] := args | problem t "from_bits expects one word"
+        let x ← if repr matches .fp .. then wordInput arg else word arg
+        return ← fromRawBits t.toSite ty repr x dest
       let t := {t with text := ← callTarget t.text}
       if args.isEmpty then
         let name := Source.Targets.name t.text
@@ -1730,6 +1768,12 @@ def operand : Compile String := do word (← syntaxP Vive.Surface.expression)
 def expressionInto (dest : String) : Compile Unit := do
   discard <| word (← syntaxP Vive.Surface.expression) (some dest)
 
+private def floatPayload (x : Expr) (precision : IEEE.Precision) : Compile String := do
+  let value ← value x (some (← freshSlot precision.spelling))
+  let bits ← freshWord
+  emit x.site ["fp.bits",bits,value]
+  return bits
+
 /-- Read or write consecutive byte fields. The starting offset is evaluated
     once. Each individual access can refuse after the preceding fields became
     visible. An edited cursor advances after each successful field, whose
@@ -1756,7 +1800,7 @@ private def sequenceFields (reading : Bool) (root op : String) : Compile Unit :=
   let mut offset := 0
   repeat
     let layout ← name
-    let some format := (Core.ByteLayout.parse layout.text).toOption | problem layout "unknown packed layout"
+    let some format := PackedLayout.parse? layout.text | problem layout "unknown packed layout"
     expect "("
     repeat
       let index ← if offset == 0 then pure start else
@@ -1767,16 +1811,17 @@ private def sequenceFields (reading : Bool) (root op : String) : Compile Unit :=
           pure i
       let used ← if reading then do
         let field ← name
-        let n ← bindLocal field "word"
+        let n ← bindLocal field format.valueType
         if cursor == some n then problem field "the cursor and field destination must be distinct"
-        emit field.toSite [op,n,root,index,layout.text,"?"]
+        discard <| packedRead field.toSite format.precision (some n) fun bits =>
+          emit field.toSite [op,bits,root,index,format.raw,"?"]
         pure index
       else do
         let rhs ← syntaxP Surface.expression
         let (atField, v) ← Observe.group do
           let atField ← if cursor.isSome then holdBefore (.name (e.site.token start)) index rhs else pure index
-          return (atField, ← wordInput rhs)
-        emit layout.toSite [op,root,atField,layout.text,v,"?"]
+          return (atField, ← format.precision.elim (wordInput rhs) (floatPayload rhs))
+        emit layout.toSite [op,root,atField,format.raw,v,"?"]
         pure atField
       if cursor.isSome then emit layout.toSite ["add",start,used,toString format.bytes]
       else offset := offset + format.bytes
@@ -1939,6 +1984,9 @@ def store (field : Bool) : Compile Unit := do
   let (op,rhs) ← assignment endian.isNone
   expect ";"
   let prepare := fun (src : Expr) (fmt : Option Token) => do
+    let layout ← fmt.mapM fun field => do
+      let some info := PackedLayout.parse? field.text endian.isSome | problem field "unknown byte layout"
+      pure (field,info)
     let (endian,idx,v) ← Observe.group do
       let endian ← endian.mapM fun order => do hold order (← wordInput order) (mayEdit index || mayEdit rhs)
       let idx ← holdBefore index (← wordInput index) rhs
@@ -1946,15 +1994,14 @@ def store (field : Bool) : Compile Unit := do
       if let some o := op then
         let prior := fmt.map (Expr.field src) |>.getD src
         expr := .binary o (selectedAt #[idx] (.index prior site index) 1) rhs
-      return (endian,idx,← word expr)
+      let v ← (layout.bind (·.2.precision)).elim (word expr) (floatPayload expr)
+      return (endian,idx,v)
     return fun (root writeOp : String) => do
-      match fmt with
-      | some field =>
+      match layout with
+      | some (tag,field) =>
         let access := fun (code : String) => emit site [writeOp,root,idx,code,v,"?"]
-        if let some order := endian then endianAccess field.toSite field.text order access
-        else
-          let .ok _ := Core.ByteLayout.parse field.text | problem field "unknown byte layout"
-          access field.text
+        if let some order := endian then endianAccess tag.toSite field.raw order access
+        else access field.raw
       | none => emit site [writeOp,root,idx,v,"?"]
   if let .field source field := parent then
     if source matches .window .. then
@@ -2081,7 +2128,7 @@ private def traversal? (first : Token) (second : Option Token) (input : Expr) :
     | _ => (none,input)
   let ty ← fieldType? source
   let packed := match source,ty with
-    | .field base fmt, none => (Core.ByteLayout.parse fmt.text).toOption.map (fun l => (base,l.bytes))
+    | .field base fmt, none => (PackedLayout.parse? fmt.text).map (fun l => (base,l.bytes))
     | _,_ => none
   if !bounded && second.isNone && loan.isNone && packed.isNone &&
       (ty.bind (← get).shapes.indexed?).isNone then return none
