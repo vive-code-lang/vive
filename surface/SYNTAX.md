@@ -432,6 +432,10 @@ fn allowed tag:word -> mask:word
 This returns 132 for either starting event. Only labels use the new
 scope, so a bare name inside an arm still refers to a local.
 
+`maskof(Event, Resume, Stop: finished)` always sets the Resume bit.
+It also sets the Stop bit if `finished` is nonzero. Conditions run once,
+from left to right, even when a member repeats.
+
 ### Choose a code family for one procedure
 
 When a procedure repeatedly tests and returns the same codes, name

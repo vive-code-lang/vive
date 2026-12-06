@@ -19,7 +19,46 @@ private def builtin (site : Site) (target : String) (args : List String) (dst : 
   | _, _ => effect site target (out :: args)
   return out
 
-private def application (token : Token) (args : List Input) (expected dst : Option String) : Read String := do
+private def calculateTerms (t : Token) (lhs rhs : Term) (dst : Option String) : Read String := do
+  let (x, y) ← lhs.toInput.pair rhs.toInput dst
+  calculate t x y dst
+
+/-- The mask names select codes, independently of any live places. Read
+    each tagged condition with the ordinary literal selection and word OR. -/
+private def flagMask (t : Token) (terms : List Term) (dst : Option String) : Read String := do
+  let book :: members := terms | throw "missing mask family"
+  let .name name := book.term | throw "expected a mask family"
+  let some group := (← read).source.environment.codes.group? name.text | throw "unknown mask family"
+  let literal := fun (s : Site) (n : Nat) => scalar (.literal s n) fun d => put s d (toString n)
+  let bit := fun (n : Nat) => do
+    unless n < 64 do throw "mask bit is out of range"
+    pure (2 ^ n : Nat)
+  let mut fixed := 0
+  let mut tests := #[]
+  if members.isEmpty then
+    for (_,n) in group.members do fixed := fixed ||| (← bit n)
+  for m in members do
+    let (key,test) ← match m.term with
+      | .binary {text := ":", ..} (.name key) rhs => pure (key,some {m with term := rhs})
+      | .name key => pure (key,none)
+      | _ => throw "expected a mask member"
+    let some n := group.byName[key.text]? | throw "unknown mask member"
+    let value ← bit n
+    if let some test := test then
+      let yes := literal key.toSite value
+      let no := literal key.toSite 0
+      let choice := Expr.call (key.toSite.token "if word") #[test.term,yes.term,no.term]
+      tests := tests.push (scalar choice (conditional key.toSite test yes.toInput no.toInput))
+    else fixed := fixed ||| value
+  let mut acc := literal t.toSite fixed
+  let op := t.toSite.token "|"
+  for choice in tests do
+    acc := if acc.term matches .literal _ 0 then choice
+      else scalar (.binary op acc.term choice.term) (calculateTerms op acc choice)
+  acc.eval dst
+
+private def application (token : Token) (terms : List Term) (expected dst : Option String) : Read String := do
+  let args := terms.map Term.toInput
   if let some out ← copyBytes? token args dst then return out
   let ctx ← read
   if staticFloat ctx token.text then
@@ -34,6 +73,7 @@ private def application (token : Token) (args : List Input) (expected dst : Opti
         let out ← result dst
         effect token.toSite query.op [out,ty]
         return out
+  if target == "maskof" && reflectionAvailable ctx target then return ← flagMask token terms dst
   if intrinsicName ctx target then
     match args with
     | [arg] => return ← fieldName token.toSite arg.term dst
@@ -87,8 +127,8 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) : Term :=
       let some callee ← callee? t | return none
       let [out] ← callee.apply inputs (dst.map (fun n => [.word n])) | throw "expected one call result"
       return some out
-    {scalar e (application t inputs none) with
-      produce? := some ⟨fun expected => application t inputs expected none,word?⟩}
+    {scalar e (application t args none) with
+      produce? := some ⟨fun expected => application t args expected none,word?⟩}
 
 private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
   if t.text == "&&" || t.text == "||" then shortCircuit e (t.text == "&&") lhs rhs
@@ -101,8 +141,7 @@ private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
       consumes [a]
       effect t.toSite "bool-xor" [dst.get!, a.saved, b]
       return dst.get!
-    let (x, y) ← lhs.toInput.pair rhs.toInput dst
-    calculate t x y dst
+    calculateTerms t lhs rhs dst
 
 private def unary (e : Expr) (t : Token) (x : Term) : Term :=
   if t.text == ".." then scalar e fun dst => do

@@ -764,9 +764,17 @@ chooses its own scope. The subject can still hold any word.
 
 `maskof(Color, Red, Blue)` is a word literal with the bits at those
 assigned code values set. With just the family name, `maskof(Color)`
-includes every member. A repeated member sets one bit. Each selected
-code must be below 64, even under wrapping arithmetic. A declared
-callable or constructor named `maskof` takes precedence.
+includes every member. In `maskof(Color, Red, Blue: enabled)`, the
+`Red` bit is set unconditionally. The `Blue` bit is set if `enabled`
+is nonzero. Member names resolve in the selected family. The expression
+after each colon uses the ordinary value scope.
+
+A repeated member sets one bit if any occurrence includes it. Each
+condition runs once in source order, even when an earlier occurrence
+set the bit. Refusal stops evaluation at that condition and follows
+the usual refusal continuation. Each selected code must be below 64,
+even with a false condition or wrapping arithmetic. A declared callable
+or constructor named `maskof` takes precedence.
 
 In an indented logical procedure, `Family.len` gives the number of members of a visible code family as a word literal. It counts every member, including those of a projected family, regardless of assigned values. A value named `Family` takes precedence.
 

@@ -679,6 +679,37 @@ fn caller(active) -> errors enabled all
     assert bad.returncode and "Signal::Fatal" in bad.stderr
 
 
+def check_conditional_masks(work):
+    source = """places: word
+codes Signal
+  Read=2 Write=8 Last=63
+end
+private fn exchange(edit data:mutbytes, x) -> previous
+  before = data[0]
+  data[0] = x
+  return before
+fn caller(edit data:mutbytes, Read) -> selected latched seen
+  mask = maskof(Signal, Read: exchange(edit data, Read)?, Write: data[0], Last: data[1])
+  again = maskof(Signal, Read, Last: Read != 0, Read: exchange(edit data, Read +% 1)?)
+  return mask, again, data[0]
+"""
+    fn = export(work, source, [BYTE, c.c_size_t, WORD])
+    data = (c.c_uint8 * 2)(0, 0)
+    assert observe(fn, data, len(data), 7) == (256, 2**63 + 4, 8)
+    data[1] = 2
+    assert observe(fn, data, len(data), 0) == (2**63 + 4, 4, 1)
+    # The first condition mutates data before the third refuses.
+    result = [WORD(77), WORD(88), WORD(99)]
+    assert not fn(data, 1, 9, *(c.byref(x) for x in result))
+    assert [x.value for x in result] == [77, 88, 99]
+    assert data[0] == 9
+    file = work / "caller.vive"
+    file.write_text(source.replace("Last=63", "Last=64").replace("Last: data[1]", "Last: 0"))
+    bad = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", file, "caller", "vive_caller"],
+                         capture_output=True, text=True)
+    assert bad.returncode and "Signal::Last" in bad.stderr
+
+
 def main():
     with tempfile.TemporaryDirectory() as directory:
         check_fragment_bodies(Path(directory))
@@ -713,6 +744,8 @@ def main():
         check_extraction(Path(directory))
         check_private_calls(Path(directory))
         check_input_groups(Path(directory))
+    with tempfile.TemporaryDirectory() as directory:
+        check_conditional_masks(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_code_masks(Path(directory))
     with tempfile.TemporaryDirectory() as directory:

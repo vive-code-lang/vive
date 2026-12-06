@@ -1356,7 +1356,7 @@ mutual
             emit t.toSite [query.op,out,ty]
             return out
       if ← intrinsicReflection t then
-        if t.text == "maskof" then return ← assignSlot t.toSite dest (toString (← codeMask t args))
+        if t.text == "maskof" then return ← value (← codeMask t args) dest expected
         if args.size == 1 then return ← literalName t.toSite (← fieldSpelling t args[0]!) dest
         if args.size == 2 then
           let .name book := args[0]! | problem t "nameof expects a code family and its numeric value"

@@ -142,21 +142,34 @@ def memberValue (family : String) (group : CodeGroup) (key : Token) : Compile Na
   let some n := group.byName[key.text]? | problem key s!"unknown code '{family}::{key.text}'"
   return n
 
-/-- A member's assigned code is its bit position, even for sparse families. -/
-def codeMask (site : Token) (args : Array Expr) : Compile Nat := do
+/-- A member's assigned code is its bit position, even for sparse families.
+    Dynamic members use ordinary word conditions and keep their written order. -/
+def codeMask (site : Token) (args : Array Expr) : Compile Expr := do
   let some (Expr.name book) := args[0]? | problem site "maskof expects a code family"
   let group ← findFamily book
-  let includeBit := fun (mask : Nat) (key : Token) (n : Nat) => do
+  let bit := fun (key : Token) (n : Nat) => do
     if n ≥ 64 then problem key s!"code '{book.text}::{key.text}' does not fit a word mask"
-    pure (mask ||| (1 <<< n))
-  let mut mask := 0
+    pure (1 <<< n)
+  let mut fixed := 0
+  let mut choices := #[]
   if args.size == 1 then
-    for (name,n) in group.members do mask ← includeBit mask (book.toSite.token name) n
+    for (name,n) in group.members do fixed := fixed ||| (← bit (book.toSite.token name) n)
   else
     for arg in args[1:] do
-      let Expr.name key := arg | problem site "expected a member name in maskof"
-      mask ← includeBit mask key (← memberValue book.text group key)
-  return mask
+      let (key,condition) ← match namedArgument? arg, arg with
+        | some (name,test), _ => pure (name, some test)
+        | none, .name key => pure (key, none)
+        | _, _ => problem site "expected a member name in maskof"
+      let mask ← bit key (← memberValue book.text group key)
+      if let some test := condition then
+        choices := choices.push (Expr.call {key with text := "if word"}
+          #[test, .literal key.toSite mask, .literal key.toSite 0])
+      else fixed := fixed ||| mask
+  let mut result := Expr.literal site.toSite fixed
+  for choice in choices do
+    result := if result matches .literal _ 0 then choice
+              else .binary {site with text := "|"} result choice
+  return result
 
 /-- Borrow the selected spelling from the usual immutable literal pool.
     The extra final offset gives the length of the last spelling. -/
