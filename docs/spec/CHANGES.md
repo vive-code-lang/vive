@@ -8339,3 +8339,5 @@ Interface review at `b81f3b086b3d6f61a87dca977d06896e072c969b`: Review generic t
 Interface review at `0ba2075aec2cfdba1a9af914f9b582cd5d082149`: Review typed host ranges and equality, package name resolution and imported wrapper calls
 
 Interface review at `1498529f89ad22afe1efd467b18200f798c1858f`: Review byte range and literal comparisons and the equality guard in the library
+
+Interface review at `245a5a10550a1f124a6e2e3240016400f38cfda8`: Review propagation of bounds across total unsigned transfers
