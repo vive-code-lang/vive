@@ -28,7 +28,12 @@ theorem map : privateTokens sites ts = ts.map (token sites) := by
     rw [e]
     have same : token #[] = id := by funext t; simp [token]
     simp [same]
-  · rfl
+  · apply Array.map_congr_left
+    intro t _
+    unfold token
+    cases sites[t.line-1]? with
+    | none => simp
+    | some row => cases f : row.fragment <;> simp [RowOrigin.marked,f]
 
 theorem item {i : Nat} : (privateTokens sites ts)[i]? = some u ↔ ∃ t, ts[i]? = some t ∧
     ((Marked sites t ∧ {t with text := privateSymbol t.text} = u) ∨ (¬Marked sites t ∧ t = u)) := by

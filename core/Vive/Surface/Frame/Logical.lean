@@ -141,7 +141,8 @@ def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope :=
 
 def privateTokens (sites : Array RowOrigin) (ts : Array Token) : Array Token :=
   if sites.isEmpty then ts else ts.map fun t =>
-    if t.text.startsWith privateStem && sites[t.line-1]?.any (·.marked t.column t.text.length) then
+    if sites[t.line-1]?.any (fun row => row.fragment.isSome &&
+        t.text.startsWith privateStem && row.marked t.column t.text.length) then
       {t with text := privateSymbol t.text}
     else t
 

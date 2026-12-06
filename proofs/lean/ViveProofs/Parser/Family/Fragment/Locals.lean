@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Logical
+import ViveProofs.Parser.Layout.Marks
 import ViveProofs.Parser.Family.Fragment.Resolve
 import ViveProofs.Text.Join
 import ViveProofs.Text.Prefix
@@ -131,22 +131,12 @@ theorem private_token {tokens : Array Vive.Surface.Token} {i : Nat} (at_ : token
     result = {input with text := privateSymbol input.text} ∧
     ∃ origin scope, sites[input.line-1]? = some origin ∧ origin.fragment = some scope ∧
       scope.marked origin.changes (input.column-1) input.text.length := by
-  unfold Logical.privateTokens at out
-  split at out
-  · rw [at_] at out
-    exact (changed (Option.some.inj out).symm).elim
-  rw [Array.getElem?_map, at_] at out
-  have out := Option.some.inj out
-  dsimp only at out
-  split at out
-  · rename_i h
-    obtain ⟨_,seen⟩ := Bool.and_eq_true_iff.mp h
-    cases row : sites[input.line-1]? with
-    | none => simp [row] at seen
-    | some site =>
-      cases f : site.fragment with
-      | none => simp [row,RowOrigin.marked,f] at seen
-      | some owner => exact ⟨out.symm,site,owner,rfl,f,by simpa [row,RowOrigin.marked,f] using seen⟩
-  · exact (changed out.symm).elim
+  obtain ⟨t,here,selected⟩ := Layout.Marks.item.mp out
+  cases Option.some.inj (here.symm.trans at_)
+  rcases selected with ⟨⟨_,site,row,seen⟩,eq⟩ | ⟨_,eq⟩
+  · cases f : site.fragment with
+    | none => simp [RowOrigin.marked,f] at seen
+    | some owner => exact ⟨eq.symm,site,owner,row,f,by simpa [RowOrigin.marked,f] using seen⟩
+  · exact (changed eq.symm).elim
 
 end ViveProofs.Parser.Family.Fragment
