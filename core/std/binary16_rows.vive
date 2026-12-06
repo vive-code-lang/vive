@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import binary16.vive
 places: word
+places dst:mutbytes, src:bytes
 
 # A nonempty prefix of complete 16-element groups. SAE suppresses floating
 # exceptions. Immediate zero selects round-to-nearest, ties-to-even.
@@ -35,11 +36,11 @@ fragment NarrowHalfGroup source
   | 3:
   | .purgem narrow_words
 
-private asm proc narrow16 in dst:mutbytes src:bytes count:word box:word upper:word ok = err =
+private asm fn narrow16(edit dst, src count box upper)
   expand NarrowHalfGroup src
 end
 
-private asm proc narrow16_inplace in dst:mutbytes count:word box:word upper:word ok = err =
+private asm fn narrow16_inplace(edit dst, count box upper)
   expand NarrowHalfGroup dst
 end
 
@@ -97,11 +98,11 @@ fragment WidenHalfGroup source
   | .purgem widen_mode
   | .purgem widen_words
 
-private asm proc widen16 in dst:mutbytes src:bytes count:word stride:word mode:word ok = err =
+private asm fn widen16(edit dst, src count stride mode)
   expand WidenHalfGroup src
 end
 
-private asm proc widen16_inplace in dst:mutbytes count:word stride:word mode:word ok = err =
+private asm fn widen16_inplace(edit dst, count stride mode)
   expand WidenHalfGroup dst
 end
 
@@ -183,7 +184,7 @@ fn f32_to_f16_words_inplace(edit dst:mutbytes, val upper:word)
   expand NarrowHalfTail dst 1
 
 # Each input word contributes one halfword to each output row.
-private asm proc split_half16 in dst:mutbytes src:bytes count:word pitch:word ok = err =
+private asm fn split_half16(edit dst, src count pitch)
   target x86_64 cpu.avx512f
   clobber rax rcx zmm0 zmm1 zmm2 k1
   | mov $0x7fc00000, %%eax

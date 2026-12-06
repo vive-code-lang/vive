@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../transpose_api.vive
+places: word
+places dst:mutbytes, src:bytes
 
 # Each layer exchanges a column bit for a row bit. Interleaves fit in
 # a 128-bit lane until the unit grows to two 64-bit words.
@@ -176,7 +178,7 @@ fragment MatrixPanel(width, item, inner, fill)
     .endr
 
 family TransposeKernel(name, width, isa, vec, item, side, zero)
-  private asm proc name in dst:mutbytes src:bytes dp:word sp:word rows:word stride:word ok = err =
+  private asm fn name(edit dst, src dp sp rows stride)
     target x86_64 cpu.{isa}
     clobber rax rcx rdx r8 r9 {vec}[0..16]
     expand MatrixPanel(width, item, side, zero)
@@ -192,9 +194,6 @@ static for width in [4, 8]
 static for item side isa in [4 1 avx512f, 2 2 avx512bw, 1 4 avx512bw, 4 2 avx512bw, 1 2 avx512bw, 8 1 avx512f]
   instantiate TransposeKernel(panel_wide_{item}_{side}, 64, isa, zmm, item, side, 1)
   instantiate TransposeKernel(panel_small_{item}_{side}, 32, avx2, ymm, item, side, 1)
-
-places: word
-places dst:mutbytes, src:bytes
 
 static for width wide height in [2 ymm_2 16, 4 zmm_4 16, 8 zmm_8 8]
   private fn copy_{width}(edit dst, src dp sp rows)
@@ -239,7 +238,7 @@ fn transpose_strips(edit dst, src dp sp rows columns size)
 # Each source row has two or four adjacent fields. Gather a set of
 # complete columns from two registers, preserving each field's bytes.
 family PackedRowKernel(name, width, parts, permute, table, feature)
-  private asm proc name in dst:mutbytes src:bytes dp:word total:word columns:word ok = err =
+  private asm fn name(edit dst, src dp total columns)
     target x86_64 cpu.{feature}
     clobber rax rcx rdx r8 zmm[0..5]
     instructions

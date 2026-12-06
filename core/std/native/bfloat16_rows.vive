@@ -3,7 +3,7 @@ import ../bfloat16_bits.vive
 
 # Canonicalize NaN payloads before the instruction that rounds BF16
 # pairs and flushes subnormal FP32 inputs to signed zero.
-private asm proc bfloat_row in dst:mutbytes src:bytes ok = err =
+private asm fn bfloat_row(edit dst:mutbytes, src:bytes)
   target x86_64 cpu.avx512f cpu.avx512bf16
   clobber rax zmm[0..6]
   instructions

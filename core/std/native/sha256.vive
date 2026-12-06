@@ -19,7 +19,9 @@ fragment RoundConstants()
   | .long 0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208
   | .long 0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
 
-private asm proc sha256_rounds_isa in context:mutbytes data:bytes ok = err =
+places context:mutbytes
+
+private asm fn sha256_rounds_isa(edit context, data:bytes)
   target aarch64 __ARM_FEATURE_SHA2.HWCAP_SHA2.sha2 __AARCH64EL__
   clobber x[9..12] v[0..8] v16 v17
   | mov x9, %[data]
@@ -173,13 +175,11 @@ end
 
 # A caller built with AVX may have live upper vector lanes. Finish wide
 # vector work before entering the legacy-encoded SHA instructions.
-private asm proc finish_wide_vectors in - ok - err -
+private asm fn finish_wide_vectors()
   target x86_64 __AVX__
   clobber xmm[0..16]
   | vzeroupper
 end
-
-places context:mutbytes
 
 namespace sha256
 

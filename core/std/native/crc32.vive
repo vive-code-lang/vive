@@ -36,7 +36,7 @@ fragment Crc32Tail()
 # subsequent stripe at distance d. XOR the scalar CRC times K(288)
 # into the first lane after folding to 32 bytes. Consuming these last
 # 32 bytes with CRC32X advances the scalar CRC by 320 bytes in total.
-private asm proc checksum in data:bytes seed:word used?:word value?:word ok = used value err =
+private asm fn checksum data:bytes seed:word -> used value:word
   target aarch64 __ARM_FEATURE_CRC32.HWCAP_CRC32.crc __ARM_FEATURE_CRYPTO.HWCAP_PMULL.crypto __AARCH64EL__
   clobber x[9..16] v[0..8] v[16..21]
   | mov %w[value], %w[seed]
