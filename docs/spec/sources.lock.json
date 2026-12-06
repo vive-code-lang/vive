@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "92bc063f4cfe66121070604a68dc4d5aef1f0fde",
+  "reviewed_commit": "0eb6e8a08b05689022dc01c2816fdd1cc25aa8ed",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18896,7 +18896,10 @@
     },
     {
       "path": "core/Vive/Compiler/Opt/Evidence.lean"
+    },
+    {
+      "path": "core/Vive/Core/IR/ByteLayout.lean"
     }
   ],
-  "review_reason": "Review static indexes, spelling lookup, repeated worker arguments and access evidence"
+  "review_reason": "Review typed packed fields, shared header edits and proofs of worker operands, emitted instructions and frame planning."
 }

@@ -107,6 +107,14 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   to see which instructions established its bound. The proof search can
   skip independent indices and discards intermediate failures.
 
+- [Packed scalar views](../../surface/spec/SPEC.md#read-and-write-packed-fields)
+  keep a field layout in the signature. `bytes<u24be>` reads complete
+  24-bit values by index. The raw `.bytes` view includes any trailing bytes.
+  The C ABI still counts bytes ([VC-005](../../surface/spec/SPEC.md#vc-005)).
+- The [Surface editor](../../surface/EDITING.md) can open a record at a
+  function header and shorten its uses together. It checks the resulting
+  instructions, names and permissions in every affected function.
+
 Existing callers need no changes.
 
 ## Draft 455 / contract 468 — share row algorithms and call signatures
@@ -8606,3 +8614,5 @@ Interface review at `6e3418ddb6805d82176e7a64a893ee10644542bc`: Review the scala
 Interface review at `e5c934adc22e100ee5dbe76fd2027365e4305b91`: Review the checked BF16 layouts and exact bounds on lane addition
 
 Interface review at `92bc063f4cfe66121070604a68dc4d5aef1f0fde`: Review static indexes, spelling lookup, repeated worker arguments and access evidence
+
+Interface review at `0eb6e8a08b05689022dc01c2816fdd1cc25aa8ed`: Review typed packed fields, shared header edits and proofs of worker operands, emitted instructions and frame planning.
