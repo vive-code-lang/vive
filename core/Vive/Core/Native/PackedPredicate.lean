@@ -2,14 +2,15 @@
 import Vive.Core.Native.Operands
 import Vive.Core.Native.Target
 import Vive.Core.Optimize.PackedPredicate
+import Vive.Core.CByteIO
 import Vive.C.Statement
 
 namespace Vive.Core.Native
 
 open Vive.C (Statement go)
 
-private def condition (p : PackedPredicate.Plan) (field : String) : String :=
-  let value := s!"(VV_LITTLE_WORD({8*p.bytes}, {field}) & UINT64_C({p.mask}))"
+private def condition (p : PackedPredicate.Plan) (decoded : String) : String :=
+  let value := s!"({decoded} & UINT64_C({p.mask}))"
   let bound := s!"UINT64_C({p.test.bound})"
   let (a,b) := if p.test.byteOnLeft then (value,bound) else (bound,value)
   let comparison := Vive.C.compare p.test.cmp a b
@@ -23,7 +24,8 @@ private def prepare (e : Emitter) (p : PackedPredicate.Plan) : Statement :=
     length. Clip the run to complete fields, preserving the original short-read
     edge. A matching batch restores the selected lane for any live destinations. -/
 def packedPredicate (e : Emitter) (p : PackedPredicate.Plan) : Statement := Id.run do
-  let n := p.bytes
+  let n := p.layout.bytes
+  let decoded := orderedWord p.layout "field"
   let view := e.place p.view
   let i := e.place p.cursor
   let limit := e.arg p.limit
@@ -32,13 +34,13 @@ def packedPredicate (e : Emitter) (p : PackedPredicate.Plan) : Statement := Id.r
   let load := fun j : String => Statement.text s!"(memcpy)(&field, data + ({j}) * {n}, sizeof field);"
   let restore := fun j : String => Statement.join "\n" [
     Statement.text s!"{i} += {j};", setup, load j,
-    Statement.text s!"{e.place p.field} = VV_LITTLE_WORD({8*n}, field);",
+    Statement.text s!"{e.place p.field} = {decoded};",
     Statement.text s!"{e.place p.masked} = {e.place p.field} & UINT64_C({p.mask});"]
-  let test := condition p "field"
+  let test := condition p decoded
   let probe := fun j : String => Statement.join "\n" [
     load j, Statement.text ("if (" ++ test ++ ") {"), restore j, go p.found, "}"]
   let start : List Statement := [
-    Statement.text ("\n#if defined(VV_LITTLE_WORD) && " ++ Target.speed),
+    Statement.text ("\n#if defined(" ++ orderMacro p.layout ++ ") && " ++ Target.speed),
     Statement.text s!"if ({i} < {limit}) " ++ "{", setup,
     Statement.text s!"const uint64_t offset = {e.arg p.offset};",
     Statement.text s!"uint64_t count = {limit} - {i};",

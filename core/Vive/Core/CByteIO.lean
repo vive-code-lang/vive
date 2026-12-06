@@ -2,14 +2,19 @@ import Vive.Core.ByteLayout
 
 namespace Vive.Core.Native
 
+def orderMacro (layout : ByteLayout) :=
+  if layout.bigEndian then "VV_BIG_WORD" else "VV_LITTLE_WORD"
+
+/-- Convert between a native unsigned integer and its wire representation. -/
+def orderedWord (layout : ByteLayout) (value : String) :=
+  if layout.bytes == 1 then value else s!"{orderMacro layout}({layout.bytes * 8}, {value})"
+
 /-- Use an unaligned copy for native integer widths and assemble other widths
     from exactly the bytes in the field. -/
 private def nativeOrder (layout : ByteLayout) (native : (String → String) → List String)
     (portable : List String) : List String :=
   if ![2, 4, 8].contains layout.bytes then portable else
-    let order := if layout.bigEndian then "VV_BIG_WORD" else "VV_LITTLE_WORD"
-    let convert := fun value => order ++ "(" ++ toString (layout.bytes * 8) ++ ", " ++ value ++ ")"
-    ["#ifdef " ++ order] ++ native convert ++ ["#else"] ++ portable ++ ["#endif"]
+    ["#ifdef " ++ orderMacro layout] ++ native (orderedWord layout) ++ ["#else"] ++ portable ++ ["#endif"]
 
 private def wordType (layout : ByteLayout) := "uint" ++ toString (layout.bytes * 8) ++ "_t"
 

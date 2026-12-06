@@ -121,8 +121,8 @@ private def streamType? (s : Span) : Option String := do
 
 private def byteOrder (s : Span) (name : String) : Array String :=
   if s.layout.bytes == 1 then #[] else
-  let order := if s.layout.bigEndian then "VV_BIG_WORD" else "VV_LITTLE_WORD"
-  #[s!"      for (unsigned i = 0; i < VV_IEEE_LANES; ++i) {name}[i] = {order}({s.layout.bytes * 8}, {name}[i]);"]
+  let cell := name ++ "[i]"
+  #[s!"      for (unsigned i = 0; i < VV_IEEE_LANES; ++i) {cell} = {orderedWord s.layout cell};"]
 
 private def expression (plan : Plan p) (place : Nat → String) (arg : Arg → String)
     (r : WordRep) : Term → Option String

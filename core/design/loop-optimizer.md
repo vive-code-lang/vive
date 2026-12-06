@@ -64,8 +64,9 @@ The [optimizer certificate](../Vive/Compiler/Optimization/Words.lean)
 checks a constant high word against intervals from the original frame.
 
 In the [packed search fixture](../tests/integration/packed_predicates.vive), each
-lap reads a little-endian word, masks it and compares it to a literal. The
-`predicate` plan covers 16- and 32-bit fields. It accepts a unit cursor
+lap reads a word, masks it and compares it to a literal. The
+`predicate` plan covers 16-, 32- and 64-bit fields in either byte order.
+It accepts a unit cursor
 and an address built with wrapping addition and multiplication when the
 address advances by exactly one field per lap. An ordered map holds each
 written slot’s change per lap. Other inputs have zero change. Recognizing

@@ -42,9 +42,11 @@ structure Address where
   cursor : Nat
   setup : List Calculation
   offset : Arg
-  bytes : Nat
+  layout : ByteLayout
   field : Nat
   masked : Nat
+
+abbrev Address.bytes (a : Address) := a.layout.bytes
 
 def Address.updated (a : Address) := a.field :: a.masked :: a.setup.map Calculation.dst
 
@@ -82,7 +84,7 @@ structure Plan extends Address where
 
 -- At least a cache line of input keeps narrow-field reductions in a vector
 -- loop on host compilers that scalarize very short fixed loops.
-def Plan.lanes (p : Plan) := 64 / p.bytes
+def Plan.lanes (p : Plan) := 64 / p.layout.bytes
 
 private def bumps (p : CheckedProc) (head cursor pc : Nat) : Bool := Id.run do
   let some bump := Loops.followJumps? p pc | return false
@@ -92,7 +94,7 @@ private def bumps (p : CheckedProc) (head cursor pc : Nat) : Bool := Id.run do
 private def takeTest? (p : CheckedProc) (head cursor finish : Nat) (limit : Arg)
     (setup : List Calculation) (view field : Nat) (offset : Arg) (layout : ByteLayout)
     (next short : Nat) : Option Plan := do
-  guard (layout matches .u16le | .u32le)
+  guard (layout.bytes matches 2 | 4 | 8)
   let pc ← Loops.followJumps? p next
   -- A plain equality scan already has competing copy and search plans.
   let .step (.bin .band masked (.reg slot) (.lit mask)) next _ ← p.code[pc]? | none
@@ -101,12 +103,12 @@ private def takeTest? (p : CheckedProc) (head cursor finish : Nat) (limit : Arg)
   let .lit bound := t.bound | none
   let onTrue := bumps p head cursor no
   guard (onTrue != bumps p head cursor yes)
-  let address : Address := ⟨cursor, setup, offset, layout.bytes, field, masked⟩
+  let address : Address := ⟨cursor, setup, offset, layout, field, masked⟩
   let ⟨valid,fixed⟩ ← address.check? limit
   return ⟨address,valid,limit,fixed,view,mask,⟨t.cmp,bound,t.byteOnLeft,onTrue⟩,
     if onTrue then yes else no,short,finish⟩
 
-/-- Count consecutive little-endian fields until a comparison exits. Only
+/-- Count consecutive fields until a comparison exits. Only
     source-word calculations and a single checked read precede the test. -/
 def plan? (p : CheckedProc) (head : Nat) : Option Plan := do
   let .step (.cmp .lt (.reg i) limit) start finish ← p.code[head]? | none

@@ -2,6 +2,7 @@
 import Vive.Core.Optimize.ArithmeticRegion.Plan
 import Vive.Core.Native.Scalar
 import Vive.Core.Native.Operands
+import Vive.Core.CByteIO
 
 /-! A shape-only walk admits the complete memory trace before a target-policy
     expression executes. Declining re-enters the original worker with all of
@@ -28,11 +29,6 @@ private def castName (r : Render) (p q : IEEE.Precision) := s!"{r.stem}_{p.spell
 private def precision : IEEE.Precision → String
   | .binary32 => "float"
   | .binary64 => "double"
-
-private def ordered (l : ByteLayout) (word : String) :=
-  if l.bytes == 1 then word else
-  let op := if l.bigEndian then "VV_BIG_WORD" else "VV_LITTLE_WORD"
-  op ++ "(" ++ toString (8*l.bytes) ++ ", " ++ word ++ ")"
 
 private def cmpText (c : Cmp) (a b : Arg) :=
   word a ++ (match c with | .eq => " == " | .lt => " < " | .le => " <= ") ++ word b
@@ -86,8 +82,8 @@ private def checkBound (c : Optimizer.ArithmeticRegion.Check) :=
   | .extent view bytes => s!"if ({v} > n{view} || n{view} - {v} < {bytes}) return false;"
 
 private def Render.dataStep (r : Render) (pc : Nat) : Op → String
-  | .byteLoad d v i l => s!"v{d} = {ordered l (r.address pc v i l false)};"
-  | .byteStore v i a l => s!"{r.address pc v i l true} = {ordered l (word a)};"
+  | .byteLoad d v i l => s!"v{d} = {orderedWord l (r.address pc v i l false)};"
+  | .byteStore v i a l => s!"{r.address pc v i l true} = {orderedWord l (word a)};"
   | .scalar d (.fromBits p a) => s!"v{d} = vv_ieee_{p.spelling}({word a});"
   | .scalar d (.bits p s) => s!"v{d} = vv_ieee_bits{p.width}(v{s});"
   | .call _ _ args [] => r.numeric r.plan.calls[pc]!.get! args
