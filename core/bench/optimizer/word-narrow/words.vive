@@ -215,3 +215,13 @@ proc product_literal in data:bytes seed:word mode:word out?:word ok = out err =
   mul out a 0xffffffffffffffff
   return ok
 end
+
+private fn tag_pair(source other:word) -> tag:word full:word
+  bits = source & 0x7fffffff
+  tag = bits | 0x80000000
+  full = other
+
+fn tag_bits(data:bytes, seed mode:word) -> out:word
+  bits = seed & u32.max
+  tag, full = tag_pair(bits mode)
+  out = ((tag ^ bits) >> 31) ^ (full >> 31)
