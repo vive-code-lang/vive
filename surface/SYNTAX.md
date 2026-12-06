@@ -243,6 +243,24 @@ Here `low` and `high` name live fields of `span`. The edit to `low` remains
 visible even if `width` refuses. Use `place ..span` inside a block to limit
 the scope, or `place first = span.low` if another place already uses `low`.
 
+When a loop should use the same small configuration throughout, pass
+the record by value to the procedure containing the loop.
+
+```vive
+struct Mask keep high:u8
+
+fn filter(edit dst:mutbytes, src:bytes, val ..mask:Mask)
+  guard dst.len >= src.len
+  for i, x in src
+    dst[i] = (x & word(keep)) | word(high)
+```
+
+`val` gives the call a private copy. `..` names its fields. A write to
+`dst` cannot change either field, so the native compiler can keep them
+in registers across iterations. The caller retains its mask on both
+exits. Borrow the record when the procedure needs a live view or when
+copying it would be expensive.
+
 Use a named input group such as `..Sample` in a procedure header or
 compose it into another signature. At the call, write `..` on its own.
 The callee’s expanded signature supplies the names between any explicit
