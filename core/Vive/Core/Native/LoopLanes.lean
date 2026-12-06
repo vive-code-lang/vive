@@ -38,14 +38,30 @@ structure Grouping where
   direct : Bool
   validating : Bool
   effects : AmbientEffects
+  period : Option Nat
 
 def grouping (plan : Plan p) : Grouping :=
   let effects := plan.ambientEffects
   let compact := plan.compactionWidth?
   let total := plan.fittedMap || plan.fittedReduction
-  { effects, width := if effects.staged then "VV_IEEE_GROUP" else toString (compact.getD plan.groupWidth)
-    direct := total && compact.isNone && !effects.staged
+  let direct := total && compact.isNone && !effects.staged
+  -- A table read can start independently in each lap. Expose a complete
+  -- group to the native optimizer, then let the header handle the tail.
+  let period := plan.samplePeriod? <|> do
+    guard (direct && !plan.tables.isEmpty && plan.reductions.isEmpty && !plan.hasFloat)
+    return plan.groupWidth
+  { effects, period, direct
+    width := if effects.staged then "VV_IEEE_GROUP" else toString (compact.getD plan.groupWidth)
     validating := !total && !plan.body.tests.isEmpty }
+
+/-- Small values may occupy narrow temporaries. Keep computed addresses
+    word-sized so a scaled byte index does not need a narrow and a widening. -/
+private def addresses (plan : Plan p) : Array Bool := Id.run do
+  if plan.tables.isEmpty then return #[]
+  let mut marks := Array.replicate plan.body.terms.size false
+  for term in plan.body.terms do
+    if let .gather _ _ (.term j) := term then marks := marks.set! j true
+  return marks
 
 /-- Run a fitted or staged group and publish the last lap's register values.
     The caller advances the cursors once the group has committed. -/
@@ -59,7 +75,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   if plan.body.floatMode == .predicated then return none
   let arg := e.arg
   let mut lines := #[]
-  let ⟨groupWidth,fitted,validating,effects⟩ := schedule
+  let ⟨groupWidth,fitted,validating,effects,period?⟩ := schedule
   let casts := effects.mayRefuse
   let extent := fun view => s!"(uint64_t){place view}.len"
   let narrow := SignedLanes.ranges? plan
@@ -76,7 +92,6 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
       s!"(uint64_t)(int64_t)vv_ieee_{p.spelling}({x} < {PackedLanes.truncLimit p} ? {x} : 0)",
     scalar := fun op => scalarExpression id id op,
     extent, term := SignedLanes.word narrow }
-  let period? := plan.samplePeriod?
   -- Keep one lap's fields adjacent. The commit loop visits them in
   -- source order, so native compilers can combine neighboring stores.
   let mut fields := #[]
@@ -97,12 +112,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     if let some (bits,_) := mask then
       lines := lines.push s!"      uint8_t flags[{bits}];"
     else lines := lines.push s!"      uint{partialBits plan r fitted}_t part{r.slot} = 0;"
-  -- Keeping a byte or halfword load scalar can avoid widening an entire
-  -- group. Leave that choice to the native compiler.
-  let narrowGather := !plan.tables.isEmpty && plan.body.terms.any fun
-    | .gather _ layout _ => layout.bytes < 4
-    | _ => false
-  if fitted && !narrowGather && plan.stridedMapCandidate && !(move matches some (.descending _)) then
+  if fitted && plan.tables.isEmpty && plan.stridedMapCandidate && !(move matches some (.descending _)) then
     lines := lines ++ #["#ifdef __clang__", "#pragma clang loop vectorize(assume_safety)"]
     if wholeRows || (move matches some .paired) then
       lines := lines ++ #["#elif defined(__GNUC__)", "#pragma GCC ivdep"]
@@ -116,6 +126,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   let cap := plan.operandCap e.storedWords
   let (used, choices) := SignedLanes.choices exprs plan cap (plan.usedTerms validating)
   let bounds := plan.wordBounds.get
+  let indexed := if fitted then addresses plan else #[]
   for (node,i) in plan.body.terms.toList.zipIdx do
     unless used[i]! do continue
     if let .fromInt32 _ signed x := node then
@@ -127,15 +138,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
       lines := lines.push s!"        lane_ok &= ({exprs.value plan x} < {PackedLanes.truncLimit p});"
     let read? := match node with
       | .read span => some (span.layout, span.view, exprs.index span (some "lane"))
-      | .gather view layout key =>
-        let index := exprs.value plan key
-        let extent := gatherExtent bounds layout key
-        -- In a fitted group keep the displacement as narrow as the cell.
-        -- The end pointer is in range and the subtraction cannot overflow.
-        let offset := if fitted && layout.bytes == 4 && extent < 2 ^ 31 then
-          s!"{extent} + ((int32_t)({index}) - {extent})"
-          else index
-        some (layout, view, offset)
+      | .gather view layout index => some (layout, view, exprs.value plan index)
       | _ => none
     if let some (layout,view,index) := read? then
       if [2, 4, 8].contains layout.bytes then
@@ -146,7 +149,8 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
         lines := lines ++ #[s!"        uint{layout.bytes * 8}_t lv{i};", "        {"] ++
           (readElement field src).toArray ++ #[s!"          lv{i} = value;", "        }"]
         continue
-    let some line := SignedLanes.bind? narrow exprs plan cap bounds i node choices[i]! minBits | return none
+    let bits := if indexed[i]?.getD false then 64 else minBits
+    let some line := SignedLanes.bind? narrow exprs plan cap bounds i node choices[i]! bits | return none
     lines := lines.push line
   for (term,i) in effects.observe.toList.zipIdx do
     lines := lines.push s!"        observed.bits[{i}][lane] = lv{term};"
@@ -241,7 +245,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     for i in plan.cursors do lines := lines.push s!"    {place i} += skip;"
     return block (lines.push "  }")
   let schedule := grouping plan
-  let ⟨groupWidth,fitted,_,effects⟩ := schedule
+  let ⟨groupWidth,fitted,_,effects,period?⟩ := schedule
   let mask := maskReduction? plan
   let limit := if fitted && mask.isNone then (plan.reductions.toList.filterMap fun r =>
       r.lapLimit? plan (partialBits plan r true)).min? else none
@@ -262,7 +266,6 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
       fallback := !fitted
       lines := lines ++ #["#if " ++ target, packed, if fallback then "#else" else "#endif"]
   let some body := body? | return "{}"
-  let period? := plan.samplePeriod?
   if let some period := period? then
     lines := lines.push s!"  lane_count -= lane_count % {period};"
   if let some cap := limit then

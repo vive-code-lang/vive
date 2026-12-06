@@ -150,6 +150,9 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
     let minimum := ((Vive.Core.Native.LoopLanes.maskReduction? v).map Prod.fst).getD minimum
     let mut guards := [if fitted && minimum == 1 then "nonempty fitted prefix" else s!"at least {minimum} complete lanes"] ++
       (v.physicalSpans view.admittedByteLoans).map (fun span => s!"{window span} covers the prefix")
+    if !v.tables.isEmpty then
+      if let some n := (Vive.Core.Native.LoopLanes.grouping v).period then
+        guards := guards ++ [s!"complete groups of {n} lanes before the checked tail"]
     let laneOutputs := Report.LaneOutput.ofPlan v view.admittedByteLoans
     guards := guards ++ v.tables.flatMap fun (table,bytes) =>
       s!"extent({slot table}) covers {bytes} table bytes" ::

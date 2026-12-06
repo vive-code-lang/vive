@@ -125,11 +125,11 @@ physical addresses it assumes are representable.
 An address with a reverse stride may wrap on purpose. Reaching a valid
 cell that way cannot justify dropping a checked multiplication.
 
-For four-byte cells in a table smaller than 2 GiB, the direct loop
-can express the byte address as the table end plus a signed 32-bit
-displacement. The native compiler can then use indices as narrow
-as the cells. For byte and halfword lookups, it also decides whether
-to vectorize the loop.
+For an integer map with independent table reads, grouped execution
+processes a whole number of small groups. It uses the original table
+base and keeps computed byte offsets word-sized. The native compiler
+chooses how to load and store each group. Remaining elements run
+through the original checked loop.
 
 Read `facts.effects.during` for everything observed during an iteration, including a callback followed by a fault. Read `facts.effects.continuing` to decide what the next iteration can reuse. If a helper shrinks a buffer only on refusal and refusal exits the loop, the successful continuation still has its original length. If refusal rejoins the loop, the next access needs a new bound. The first ordering `barrier` identifies the operation that constrains motion. [Region effects](../Vive/Core/Optimize/Loops/Effects.lean) · [Call effects](../Vive/Core/Optimize/EffectSummary.lean) · [Host projections](../Vive/HostView/ABI.lean)
 
