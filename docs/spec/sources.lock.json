@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "7ff81fb90e7a24e83b7ce686dc1c853bca1a2acb",
+  "reviewed_commit": "6cdd72eb6a5c278833a98a3986a39f56e1e44c0a",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18904,5 +18904,5 @@
       "path": "core/Vive/Core/Native/LinkedChoice.lean"
     }
   ],
-  "review_reason": "Review complete and independently bounded traversals in the emitter and reader and typed store permissions."
+  "review_reason": "Check whole fields in the BF16 conversion laws and parse unreachable mapped blocks."
 }

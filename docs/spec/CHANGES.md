@@ -61,7 +61,6 @@ When a contract changes, prepend an entry naming the edition, contract revision,
 - [Looping over complete fields](../../core/design/loop-optimizer.md#search-for-the-first-field-satisfying-a-masked-comparison)
   bounds the index so its byte offset cannot overflow. If the caller
   supplies an independent range with `over`, each offset is checked.
-
 - Packed views and plain bytes follow the same
   [rules for borrowing a position](../../core/spec/SPEC.md#positions-in-mutable-bytes).
   Two endpoints evaluated before an edit keep their shared boundary.
@@ -77,7 +76,8 @@ When a contract changes, prepend an entry naming the edition, contract revision,
 - [BF16 conversions](../../core/std/primitives.md#pack-two-planes-of-bf16-values)
   pack pairs, select one half of a word or fill the other half. Portable
   and native providers agree on subnormals, signed zero, NaNs and
-  short inputs. The [floating-point library](../../core/std/README.md)
+  short inputs. The [Reference conversion laws](../../proofs/lean/ViveProofs/Arithmetic/BFloat16/Result.lean)
+  include widening with subnormal flush. The [floating-point library](../../core/std/README.md)
   shares operation names between its assembly leaves and wrappers.
 - The [portable table lookup](../../core/std/README.md#translate-bytes-with-a-lookup-table)
   selects the cell width once for a complete grid. Both implementations
@@ -111,6 +111,9 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   covers the entire field. In a map, a mask or shift can use the width
   of the operation consuming it. A single-candidate name lookup checks
   the complete spelling.
+- If removing a check leaves its failure block without a C label, the
+  [host reader](../../core/design/checked-declarations.md#check-proof-coverage)
+  parses the unreachable block and checks the live access.
 - [Host bindings](../../core/design/packages.md) apply the same address
   limit to byte and typed views. The [C reader](../../core/Vive/C/Views/Runtime/Elements.lean)
   checks the active helper before using its flat-address proof. A
@@ -8633,3 +8636,5 @@ Interface review at `9f39b411e917f501a749d4a785bd68f7ce494521`: Review signature
 Interface review at `d099d57451342f0b8c6d303cbbd6920f88186af2`: Review proof of each validated lane, packed source correspondence, and unnamed outcomes.
 
 Interface review at `7ff81fb90e7a24e83b7ce686dc1c853bca1a2acb`: Review complete and independently bounded traversals in the emitter and reader and typed store permissions.
+
+Interface review at `6cdd72eb6a5c278833a98a3986a39f56e1e44c0a`: Check whole fields in the BF16 conversion laws and parse unreachable mapped blocks.
