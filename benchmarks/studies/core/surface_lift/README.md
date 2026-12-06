@@ -19,6 +19,30 @@ All samples are in milliseconds. `frontend` times parsing and lowering
 with the files already loaded. `check` and `native_export` each start
 a fresh compiler process. None of these clocks times the compiled program.
 
+## Measure joins in the checker
+
+These two Core procedures XOR the integers from 1 through the smaller of
+the input and the branch count. In `diamonds`, each branch initializes a
+different local on only one path. A revised frame can make the checker
+revisit later joins. In `ladder`, the frame has two slots and each branch
+can enter a different point in one shared suffix. This exposes the cost
+of ordering pending arrivals even when their slot states agree.
+
+```sh
+work=$(mktemp -d)
+for shape in diamonds ladder; do
+  python3 benchmarks/studies/core/surface_lift/scaling.py --flow "$shape" \
+    --work "$work" --output "$work/$shape.json"
+done
+```
+
+Only `core/.lake/build/bin/vive` is needed. Use `--compiler PATH` to
+compare another build on the same files. Each row gives the source branch
+and slot counts and the elapsed milliseconds for fresh `vive check`
+processes after one warmup, including startup and parsing. Use `--sizes`
+to vary the branch count, for instance `--sizes 1024 2048 4096` for the
+ladder. Compare each shape across builds because their frame widths differ.
+
 ## Pick a source pair
 
 The original [Core baseline](https://github.com/vive-code-lang/vive/tree/2d03dfdce94e42611aa15a46066918e850d6ec19) and [authored Surface checkout](https://github.com/vive-code-lang/vive/tree/a7b4ca09c06273d3737f395df4454a6d0c299414) contain the matched files. The [candidate selector](qualify.py) searches for framed `surface {` or `surface ->` bodies and looks up the original procedure by file and name. It requires identical frame declarations. Run the original screen from its authored checkout with the baseline available in Git. For a whole-corpus screen using the current checkout, first run `./benchmarks/bench inputs ffmpeg defradb` at the repository root. The selector reads Core files from the language Git index and application files from their [pinned source indexes](../../../README.md#fetch-application-inputs). An explicit historical `--authored` uses the files present in that Git revision. For another matched pair, use `--base REV` and limit `--paths` to the affected files. Check the selected procedures in the report before interpreting the timings.

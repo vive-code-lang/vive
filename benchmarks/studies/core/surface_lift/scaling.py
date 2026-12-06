@@ -1,4 +1,4 @@
-"""Time the same procedures in one file and in a file-import graph, separately from their execution."""
+"""Measure compiler cost as procedures, records or control-flow graphs grow."""
 import argparse
 import gc
 import json
@@ -107,18 +107,59 @@ fn roll(row:ref<{instance}>) -> n:word
     return dict(fields=width, **time_bodies(area, texts, rounds, compiler, native))
 
 
+def check(compiler, file, count):
+    result = subprocess.check_output([compiler, 'check', file], text=True)
+    if result.strip() != f'checked {count} procedures':
+        raise ValueError(result)
+
+
+def joins(area, shape, n, rounds, compiler):
+    # Both procedures XOR the integers from 1 through min(key, n).
+    lines = ['proc fold in key:word total?:word ok = total err =']
+    locals_count = n if shape == 'diamonds' else 0
+    if locals_count:
+        lines.append('  locals ' + ' '.join(f'x{i}:word' for i in range(n)))
+    lines.append('  set total 0')
+    if shape == 'diamonds':
+        for i in range(n):
+            lines += [f'  lt {i} key else next{i}',
+                      f'  set x{i} {i+1}', f'  xor total total x{i}', f'next{i}:']
+    else:
+        suffixes = range(n, 0, -1)
+        lines += [f'  lt key {i} else tail{i}' for i in suffixes]
+        lines.append('  jump done')
+        lines += [f'tail{i}: xor total total {i}' for i in suffixes]
+        lines.append('done:')
+    area.mkdir(parents=True, exist_ok=True)
+    file = area / (shape + '.vive')
+    file.write_text('\n'.join(lines + ['  return ok', 'end', '']))
+    action = lambda: check(compiler, file, 1)
+    action()
+    return dict(shape=shape, branches=n, slots=2 + locals_count,
+                check=[measure(action) for _ in range(rounds)])
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--work', required=True, type=Path)
     p.add_argument('--output', required=True, type=Path)
-    p.add_argument('--sizes', nargs='+', type=int, default=[16, 32, 64, 128, 256, 512, 1024])
+    p.add_argument('--sizes', nargs='+', type=int)
+    p.add_argument('--compiler', type=Path, default=ROOT/'core/.lake/build/bin/vive')
     p.add_argument('--rounds', type=int, default=5)
     cases = p.add_mutually_exclusive_group()
     cases.add_argument('--records', action='store_true', help='visit every field of a plain and generic product')
     cases.add_argument('--body-only',action='store_true',help='vary operations inside one procedure')
+    cases.add_argument('--flow', choices=['diamonds', 'ladder'],
+                       help='check a procedure with many branch joins')
     a = p.parse_args()
-    compiler = ROOT/'core/.lake/build/bin/vive'
-    native = ROOT/'core/.lake/build/bin/nativeC'
+    compiler = a.compiler.resolve()
+    native = compiler.with_name('nativeC')
+    if a.flow:
+        sizes = a.sizes or ([64, 128, 256] if a.flow == 'diamonds' else [256, 512, 1024])
+        rows = [joins(a.work/str(n), a.flow, n, a.rounds, compiler) for n in sizes]
+        a.output.write_text(json.dumps(dict(host=platform.platform(), rows=rows), indent=2)+'\n')
+        return
+    a.sizes = a.sizes or [16, 32, 64, 128, 256, 512, 1024]
     if a.records:
         rows = [records(a.work/str(n), n, a.rounds, compiler, native) for n in a.sizes]
         a.output.write_text(json.dumps(dict(host=platform.platform(), rows=rows), indent=2)+'\n')
@@ -136,13 +177,9 @@ def main():
             for arm, body in [('core', CORE), ('surface', SURFACE)]:
                 root, units = fixture(a.work/files/str(n)/arm, body, n, n if files=='single' else 4)
                 row['files'] = len(units)
-                def check():
-                    result = subprocess.check_output([compiler, 'check', root], text=True)
-                    if result.strip() != f'checked {n} procedures':
-                        raise ValueError(result)
                 def export():
                     subprocess.run([native, 'export', root, 'item_0', 'vive_entry'], stdout=subprocess.DEVNULL, check=True)
-                actions = {'check': check, 'native_export': export}
+                actions = {'check': lambda: check(compiler, root, n), 'native_export': export}
                 trials = {}
                 for key, action in actions.items():
                     action()  # Separate filesystem and import warmup from recorded trials.
