@@ -1,47 +1,33 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-
-private ambient from_u32 f32.from_u32
-private ambient multiply f32.mul
-private ambient add_f32 f32.add
-private ambient sub_f32 f32.sub
-private ambient truncate f32.trunc_i32
-private ambient truncate_u32 f32.trunc_u32
-private ambient unsigned_truncate f32.trunc_u64
-private ambient divide_f32 f32.div
-private ambient signed_f32 f32.from_i32
-private ambient narrow_f32 f32.from_f64
-
 places: word
 
-fn ambient_f32_from_u32 x -> result:f32
-  invoke from_u32 x result ?
-
-private ambient f32_first_max f32.expr select(x0 < x1, x1, x0)
-private ambient f32_first_min f32.expr select(x1 < x0, x1, x0)
+# Outside the namespace, from_u32 refers to the private conversion.
+static for op leaf in [from_u32 from_u32, from_i32 signed_f32]
+  private ambient leaf f32.op
+  fn ambient_f32_{op} x -> result:f32
+    invoke leaf x result ?
 
 namespace ambient_f32
 
-fn mul x y:f32 -> result:f32
-  invoke multiply x y result ?
-
-static for (operation, leaf) in [(add, add_f32), (sub, sub_f32), (div, divide_f32), (max_first, f32_first_max), (min_first, f32_first_min)]
-  fn operation x y:f32 -> result:f32
+static for op leaf in [mul multiply, add add_f32, sub sub_f32, div divide_f32]
+  private ambient leaf f32.op
+  fn op x y:f32 -> result:f32
     invoke leaf x y result ?
 
-fn from_i32 x -> result:f32
-  invoke signed_f32 x result ?
+# Equal and unordered inputs keep the first value.
+static for order left right in [max x0 x1, min x1 x0]
+  private ambient f32_first_{order} f32.expr select(left < right, x1, x0)
+  fn {order}_first x y:f32 -> result:f32
+    invoke f32_first_{order} x y result ?
 
+private ambient narrow_f32 f32.from_f64
 fn from_f64 x:f64 -> result:f32
   invoke narrow_f32 x result ?
 
-fn trunc_i32 x:f32 -> result
-  invoke truncate x result ?
-
-fn trunc_u32 x:f32 -> result
-  invoke truncate_u32 x result ?
-
-fn trunc_u64 x:f32 -> result
-  invoke unsigned_truncate x result ?
+static for op leaf in [trunc_i32 truncate, trunc_u32 truncate_u32, trunc_u64 unsigned_truncate]
+  private ambient leaf f32.op
+  fn op x:f32 -> result
+    invoke leaf x result ?
 
 # Add a signed 2^23 to round a small magnitude to an integer in the host's
 # rounding mode. Subtraction is then exact. Larger finite inputs are integral.
