@@ -65,7 +65,8 @@ column-type = ( "u8" | "u16" | "u32" | "u64" ), [ "<", code-name, ">" ] | "f32" 
 column-default = "columns", ":", { code-name, ":", column-type }, NEWLINE ;
 code-column = code-name, [ ":", column-type ], [ "=", code-attribute ] ;
 code-entries = code-entry, { code-entry } ;
-code-entry = code-member, { [ code-name, ":" ], code-attribute }, NEWLINE | INDENT, code-entries, DEDENT ;
+code-entry = ( code-member | code-group ), { [ code-name, ":" ], code-attribute }, NEWLINE | INDENT, code-entries, DEDENT ;
+code-group = "(", code-member, { code-member }, ")" ;
 code-attribute = code-number | code-name | "-", INT | [ "-" ], FLOAT | BYTE-STRING ;
 family-declaration = family-member | logical-type-decl | ambient-declaration ;
 family-member = logical-procedure | logical-provider | "arithmetic", ( "checked" | "wrapping" ), NEWLINE

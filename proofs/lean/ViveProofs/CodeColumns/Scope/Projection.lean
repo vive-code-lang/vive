@@ -37,7 +37,7 @@ private theorem shape_at {header : Column} {i : Nat} (h : Shape f layout fields)
 theorem header {j : Nat} (h : Schema (filled d) layout) (pos : layout[j]? = some (named k w f)) (col : Name k) (family : Name f)
     (ok : qualify d locate = .ok result) :
     ∃ fields, Schema result (fields.map Prod.fst) ∧ result.header = (filled d).header ∧
-      result.body.size = d.body.size ∧ fields[j]? = some (ordinary k w,some f) ∧
+      result.body.size = (expandMembers d.body).size ∧ fields[j]? = some (ordinary k w,some f) ∧
       ∀ i src, (filled d).body[i+1]? = some src → ∃ next, result.body[i+1]? = some next ∧ Row fields src next := by
   have uses : layout.any (·.contains '<') := List.any_eq_true.mpr ⟨_,List.mem_of_getElem? pos,angle ..⟩
   obtain ⟨fields,ys,names,rows,rfl⟩ := (qualify_iff h uses).mp ok
@@ -78,7 +78,7 @@ private theorem Row.original {j : Nat} (row : Row fields src next) (col : fields
 theorem table {j : Nat} (h : Schema (filled d) layout) (pos : layout[j]? = some (named k w f)) (col : Name k) (family : Name f)
     (qualified : qualify d find_ = .ok result) (ok : elaborate codes result locate = .ok out) :
     ∃ t ∈ out.toList.tail, t.header = line d.header ["table",d.header.words[1]! ++ "_" ++ k,type_ w] ∧
-      t.body.size = d.body.size-1 ∧ ∀ i src, (filled d).body[i+1]? = some src →
+      t.body.size = (expandMembers d.body).size-1 ∧ ∀ i src, (filled d).body[i+1]? = some src →
         ∃ n, Codes.lookup codes f src.words.tail[j]! = some n ∧ n < 2^w.bits ∧
           t.body[i]? = some (line src [toString n]) := by
   obtain ⟨fields,schema,same,width,present,origin⟩ := header h pos col family qualified

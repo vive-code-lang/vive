@@ -510,17 +510,17 @@ The selection stays in this file when other modules import it.
 ### Share column types across tables
 
 Put shared types on a `columns:` line. Each table lists the columns
-it needs, in order, and can supply a constant for any of them.
+it needs, in order, and can set a default for any of them.
 
 ```vive
 codes Mode
   Fast Slow
 end
 columns: mode:u8<Mode> cost:u16
-codes IOAction c
+codes IOAction c lookup io_action
   columns mode=Fast cost
-  Poll 4
-  Scan 12
+  (Poll Check) 4
+  Scan mode: Slow 12
 end
 codes Timer
   columns cost mode
@@ -528,9 +528,12 @@ codes Timer
 end
 ```
 
-`Poll` and `Scan` share a mode. `Tick` has its own. The `c` on
-`IOAction` asks the package to export `VIVE_CODES_IO_ACTION`.
-Write an explicit macro name after `c` to keep a different spelling.
+`Poll` and `Check` take the default mode and have distinct row
+numbers 0 and 1. `Scan` overrides `mode` in its declared position.
+`io_action("Check")` returns 1. The `c` option exports every row
+through `VIVE_CODES_IO_ACTION`. To choose another macro name, write
+it after `c`. See [how to use the same rows in
+Vive and C](../core/design/packages.md#attach-attributes-to-named-codes).
 
 ### Use local names for related types
 

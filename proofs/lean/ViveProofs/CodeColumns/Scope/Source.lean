@@ -51,7 +51,7 @@ theorem emitted (ctx : Vive.Source.Headers.Context) (body : Vive.Source.Bodies.C
     ∃ (ds : Array Vive.Source.Declaration) (t : Vive.Source.Declaration),
       out = {state.append ds with blocks.shapes := state.blocks.shapes.add item.words} ∧ t ∈ ds.toList.tail ∧
       t.header = line d.header ["table",d.header.words[1]! ++ "_" ++ k,type_ w] ∧
-      t.body.size = d.body.size-1 ∧ ∀ i src, (filled d).body[i+1]? = some src →
+      t.body.size = (expandMembers d.body).size-1 ∧ ∀ i src, (filled d).body[i+1]? = some src →
         ∃ n, Codes.lookup body.codes f src.words.tail[j]! = some n ∧ n < 2^w.bits ∧
           t.body[i]? = some (line src [toString n]) := by
   obtain ⟨decl,_,q,_,_,same⟩ := collected ctx h pos col family read_

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Lookup
 import ViveProofs.Codes.Lookup.Origin
+import ViveProofs.CodeColumns.Scope.Members
 
 /-! Relate the source block consumed by the compiler to the retained
     document used by the lookup certificate. The vocabulary ends at
@@ -60,10 +61,10 @@ theorem capture_eq : capture path lines pos (Vive.Surface.Frame.Codes.namedMacro
   congr 3
   exact congrArg List.toArray (members_eq path lines (pos+1) #[])
 
-private theorem complete_filled {src : Array Source.Line}
+private theorem cells_filled {src : Array Source.Line}
     (all : ∀ row ∈ src.toList, row.words ≠ [])
-    (hit : row ∈ (Vive.Surface.Frame.CodeColumns.complete src).toList) : row.words ≠ [] := by
-  unfold Vive.Surface.Frame.CodeColumns.complete at hit
+    (hit : row ∈ (Vive.Surface.Frame.CodeColumns.completeCells src).toList) : row.words ≠ [] := by
+  unfold Vive.Surface.Frame.CodeColumns.completeCells at hit
   split at hit <;> try exact all row hit
   split at hit <;> try exact all row hit
   dsimp only at hit
@@ -75,6 +76,14 @@ private theorem complete_filled {src : Array Source.Line}
   · split
     · exact List.cons_ne_nil _ _
     · exact all _ (List.mem_of_getElem? (by simpa using read))
+
+private theorem complete_filled {src : Array Source.Line}
+    (all : ∀ row ∈ src.toList, row.words ≠ [])
+    (hit : row ∈ (Vive.Surface.Frame.CodeColumns.complete src).toList) : row.words ≠ [] := by
+  refine cells_filled ?_ hit
+  intro child member
+  obtain ⟨parent,fromRow,proof⟩ := ViveProofs.CodeColumns.Members.expanded member
+  exact proof.filled (all parent fromRow)
 
 private theorem capture_filled {src : Array Source.Line}
     (all : ∀ row ∈ src.toList, row.words ≠ [])

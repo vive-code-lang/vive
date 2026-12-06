@@ -12,7 +12,7 @@ open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
 namespace Lines
 open Vive.Source (Line)
 namespace Projection
-open Vive.Surface.Frame.CodeColumns (constants interleave complete labeledDefault splitCell)
+open Vive.Surface.Frame.CodeColumns (constants interleave completeCells complete labeledDefault splitCell)
 
 def Raw (rows : Array Line) := ∀ x ∈ rows.toList, Written x.words
 
@@ -96,9 +96,9 @@ private theorem merged (h : Fields ps) (valid : Written xs) :
         obtain ⟨first,more⟩ := List.forall_mem_cons.mp valid
         exact List.forall_mem_cons.mpr ⟨first,ih tail more⟩
 
-theorem fill (h : Raw rows) : Raw (complete rows) := by
+private theorem cells (h : Raw rows) : Raw (completeCells rows) := by
   intro x mem
-  unfold complete at mem
+  unfold completeCells at mem
   split at mem
   next fields found =>
     split at mem
@@ -127,6 +127,12 @@ theorem fill (h : Raw rows) : Raw (complete rows) := by
       next => exact given
     · exact h _ mem
   next => exact h _ mem
+
+theorem fill (h : Raw rows) : Raw (complete rows) := by
+  refine cells ?_
+  intro child member
+  obtain ⟨parent,fromRow,proof⟩ := ViveProofs.CodeColumns.Members.expanded member
+  exact fun w found => h parent fromRow w (proof.tokens w found)
 
 open Vive.Surface.Frame (ColumnTypes)
 

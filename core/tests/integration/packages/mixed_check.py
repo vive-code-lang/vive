@@ -431,7 +431,7 @@ def package_codes(tmp):
     (tags/'codes.vive').write_text('record EntrySize Large:u8 derive copy forget\n'
                                   'record Sizes<T> Small:T Large:T derive copy forget\n'
                                   'private record Hidden Large:word derive copy forget\n'
-                                  'codes Limit\n  columns id:u8 a:f32 b:f64\n  Low 7 -0.0 0.5\nend\n'
+                                  'codes Limit c lookup read_limit\n  columns id:u8 = 0 a:f32 b:f64\n  (Low Floor) id: 7 -0.0 0.5\nend\n'
                                   'namespace kind\ncodes Kind c VIVE_CODES_KIND lookup decode\n'
                                   '  Other ITEM\n  Small=0x21 Large Sqall\n'
                                   '  FirstTag MultiwordTestCase=65535 MultiwordTestCode\nend\n')
@@ -497,7 +497,9 @@ fn next_token tag:word -> value:word
       return token_{member}()?
   fail
 arithmetic checked
-record Counts cells:array<word,Kind.len> derive copy forget
+record Counts cells:array<word,Kind.len> marks:array<word,Limit.len> derive copy forget
+fn mark(edit slot:word)
+  slot = 1
 type Size = EntrySize
 family Select(operation)
   fn operation() -> result:word
@@ -530,7 +532,8 @@ fn reported() -> value:word
   sizes = Sizes<word>(0,0)
   guard keys<word>(&sizes)? == 3433
   low = Limit_a[::Low]
-  high = Limit_b[::Low]
+  high = Limit_b[::Floor]
+  guard read_limit("Floor")? == 1 && Limit_id[1] == 7
   guard Limit_id[0] == 7 && low.bits == 0x80000000 && high.bits == 0x3fe0000000000000
   guard Kind.len == 8 && Index.len == 3
   guard next_token(18446744073709551615)? == 0
@@ -554,9 +557,12 @@ fn reported() -> value:word
     guard channel(text)? == Channel::{member}
     guard reported_{member}()? == wire
     sum = sum * 100 + wire
-  let counts:array<Counts,3>, cells:array<word,Kind.len>
+  let counts:array<Counts,3>, cells:array<word,Kind.len>, marks:array<word,Limit.len>
   array.fill cells sum
-  item = Counts(move cells)
+  array.fill marks sum
+  item = Counts(move cells, move marks)
+  mark(edit item.marks[::Floor])?
+  guard item.marks[1] == 1
   array.fill counts item
   guard reported_count(counts)? == sum
   let row:array<word,33>
@@ -616,8 +622,9 @@ fn sample(id:word) -> gain:word, delay:word
 #include <string.h>
 #define SAMPLE(name, id, a, b, note) {a, b},
 static const struct { float gain; double delay; } values[] = { VIVE_CODES_SAMPLE(SAMPLE) };
-#define ENTRY(name, id) name = id,
+#define ENTRY(name, id, ...) name = id,
 enum Kind { VIVE_CODES_KIND(ENTRY) };
+enum Limit { VIVE_CODES_LIMIT(ENTRY) };
 #define PAIR(name, index, group, id, label) {group,id},
 static const int colors[][2] = { VIVE_CODES_INDEX(PAIR) };
 #define ROW(name, id, kind, fallback, label) {kind, fallback, label},
@@ -638,6 +645,7 @@ int main(void) {
     if (vive_sample(4, &a, &b) || a != 1 || b != 2) return 1;
     if (!vive_replay(&n) || n != 3334) return 1;
     if (Large != 34 || MultiwordTestCode != 65536) return 1;
+    if (Low != 0 || Floor != 1) return 1;
     if (!vive_known(Large, &n) || !n || !vive_known(32, &n) || n) return 1;
     if (!vive_subset(Large, &n) || !n || !vive_subset(ITEM, &n) || !n) return 1;
     if (!vive_subset(Small, &n) || n || !vive_subset(UINT64_MAX, &n) || n) return 1;
@@ -683,6 +691,12 @@ int main(void) {
     command('check', app, cache, error="unknown record 'Hidden'")
     source.write_text(valid)
 
+    codes = tags/'codes.vive'
+    original = codes.read_text()
+    row = next(n for n, text in enumerate(original.splitlines(), 1) if '(Low Floor)' in text)
+    codes.write_text(original.replace('(Low Floor)', '(Low Low)'))
+    command('check', tags, cache, error=f"line {row}: duplicate code 'Limit::Low'")
+    codes.write_text(original)
     getter = tags/'getter.vive'
     original = getter.read_text()
     getter.write_text(original.replace('Yellow "bright"', 'Black "bright"'))

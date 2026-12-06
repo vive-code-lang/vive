@@ -422,14 +422,14 @@ static const char *const colors[] = { VIVE_CODES_COLOR(LABEL) };
 
 ### Attach attributes to named codes
 
-Use a `columns` line when each name has several attributes. Each following
-line supplies one name and one value per column, in declaration order.
+Use `columns` to attach typed values to each member. This table uses
+the `Event` family above.
 
 ```text
-codes Action c VIVE_CODES_ACTION lookup action by label
-  columns event:u8<Event> cost:u16 label:bytes
-  Begin Start 40 "begin stream"
-  End   Stop  12 "end stream"
+codes Action c VIVE_CODES_ACTION lookup action
+  columns event:u8<Event> = Start cost:u16 label:bytes
+  (Begin Open) 40 "begin stream"
+  End event: Stop 12 "end stream"
 end
 
 fn event_for name:bytes -> code:word
@@ -443,55 +443,53 @@ fn label_length row:word -> length:word
 
 `Action_label[row]` borrows the exact declared bytes, including any
 embedded zero. An index outside the table refuses. Use
-`nameof(Action, row)` for the member name instead. Row 1 has the name
-`End` and the label `"end stream"`.
+`nameof(Action, row)` for the member name. Both `Begin` and `Open`
+have the label `"begin stream"` with distinct row numbers 0 and 1.
+`action("Open")` returns 1 and `event_for("Open")` returns 32.
 
-To generate one worker per name and cost, use
-`static for (member, _, cost, _) in Action`. Each `_` consumes
-a column without introducing a name. The same form works inside a
-procedure and in a [derived table](#derive-a-lookup-from-several-code-families).
+Give required cells in column order. To override a default, put
+`name: value` in that column’s position. Here `End` overrides `event`
+before supplying `cost` and `label`. Each name in parentheses gets
+the same cells and its own C macro entry, in the order written. All
+member names must be distinct within the family.
 
 The [framed source reader](../Vive/Compiler/Correspondence/Framed/CodeNames.lean)
 checks the instructions and refusal paths for these reads, including the
 search for a sparse tag. The reader and the compiler share the construction
 of the literal pool. The check does not independently prove its encoding.
 
-Use a tuple in a procedure to bind the member name and every column in
-declaration order. For example, this loop passes each exact label to
-`action` and sums the costs of matching rows.
+The same rows can generate a function for each member and select
+the corresponding call for each count. For counts `[2, 3, 1]` the
+total is `2 × 40 + 3 × 40 + 1 × 12 = 212`. The call refuses if
+any count is missing or the arithmetic overflows.
 
 ```text
-fn total_cost() -> total:word
-  sum = 0
-  static for (member, event, cost, text) in Action
-    if action(text)? == Action::{member}
-      sum = sum + cost
-  return sum
+static for (member, _, price, _) in Action
+  private fn cost_{member}(n:word) -> ticks:word = n * price
+
+fn total_cost(counts:slice<word>) -> total:word
+  amount := 0
+  static for member in Action
+    amount += cost_{member}(counts[Action::{member}])?
+  return amount
 ```
 
+A tuple binds the name and columns in order. Each `_` skips one binding.
 `static for member in Action` still binds just the name. Tuple parameters
 can have any distinct names. Unsigned values bind as word literals, floating
-values as their IEEE bit words, and byte values as quoted literals. Use
-`text` where a quoted byte literal is accepted, such as a call argument.
-The same bindings work through an imported package header.
+values as their IEEE bit words, and byte values as quoted literals.
+The same bindings work through an imported package header or in a
+[derived table](#derive-a-lookup-from-several-code-families).
 
-To repeat a value in every row, write it once in the schema. For
-example, `columns event:u8<Event> = Start cost:u16 label:bytes`
-takes rows such as `Begin 40 "begin stream"`. Each row includes
-`Event::Start` in the same position in the indexed table, static loop,
-C macro and package header.
+Use `lookup action by label` to search a `bytes` column. Each key must
+be nonempty and distinct after decoding escapes. This example uses
+member names for lookup because the first two labels are identical.
+Lookup compares every byte, including embedded zeros, and refuses on a miss.
 
-The optional `by label` selects a single `bytes` column for lookup.
-Here `action` matches `"begin stream"` and `"end stream"`. Omit `by label`
-to match `"Begin"` and `"End"`. Selected keys must be nonempty and distinct
-after decoding UTF-8 text and byte escapes. Comparison uses every byte,
-including embedded zeros, with no case folding or normalization.
-
-A group with columns uses dense row numbers. Here the rows are 0 and 1
-and the wire codes are 32 and 255. With `event:u8<Event>`, each cell names
-a member of the visible `Event` family. This also works when `Event` comes
-from an import. To use numbers or qualified names such as `Event::Start`,
-declare the column as `event:u8`. Either spelling checks the value against
+With columns, row numbers are dense. Here row 2 has wire code 255.
+The type `u8<Event>` accepts members of the visible `Event` family,
+including an imported family. To use numbers or qualified names such
+as `Event::Start`, declare the column as `event:u8`. Either spelling checks the value against
 its declared width and exports the same number. Each unsigned column
 (`u8`, `u16`, `u32` or `u64`) becomes an indexed table named `Family_column`.
 An absent name or an out-of-range index refuses.
@@ -505,12 +503,11 @@ its exact bits and exposes a numeric constant in the C99 or C++17 macro.
 The C macro supplies the name, row number and all attributes. A
 `bytes` column is a C string literal, including any embedded zero bytes.
 Only a selected lookup key contributes bytes to the search tables.
-Bytes columns do not generate indexed Vive tables. A C++ caller can
-build a constant array of the labels.
+A C or C++ caller can build a table indexed by row number.
 
-```cpp
+```c
 #define LABEL(name, row, event, cost, text) text,
-constexpr const char *labels[] = { VIVE_CODES_ACTION(LABEL) };
+static const char *const labels[] = { VIVE_CODES_ACTION(LABEL) };
 #undef LABEL
 ```
 

@@ -84,17 +84,18 @@ theorem filled_name (d : Declaration) : (filled d).header.words[1]! = d.header.w
 theorem filled_site (d : Declaration) (words : List String) :
     line (filled d).header words = line d.header words := rfl
 
-theorem filled_size (d : Declaration) : (filled d).body.size = d.body.size := by
-  change (complete d.body).size = _
-  unfold complete
+theorem filled_size (d : Declaration) : (filled d).body.size = (expandMembers d.body).size := by
+  change (completeCells (expandMembers d.body)).size = _
+  unfold completeCells
   split
   · split <;> simp
   · rfl
 
-theorem filled_eq (schema : Schema d fields) (plain : fields.any (·.contains '=') = false) :
+theorem filled_eq (schema : Schema d fields) (plain : fields.any (·.contains '=') = false)
+    (separate : expandMembers d.body = d.body) :
     filled d = {d with header := (filled d).header} := by
   obtain ⟨_,r,h,words,_⟩ := schema
-  simp [filled,complete,h,words,plain]
+  simp [filled,complete,separate,completeCells,h,words,plain]
 
 private theorem actual (h : Schema (filled d) fields) (named : fields.any (·.contains '<')) :
     qualify d locate = (do

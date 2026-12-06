@@ -107,9 +107,29 @@ def constants : List String → List (String × Option String)
 def labeledDefault (column : String × Option String) : Option (String × String) :=
   column.2.map fun value => (column.1.takeWhile (· != ':') ++ ":", value)
 
+/-- A leading parenthesized name list shares its cells. Each member
+    keeps the authored row's site for the ordinary name and cell checks. -/
+def groupedRow (row : Line) : List Line :=
+  match row.words with
+  | "(" :: rest =>
+    let stop := rest.findIdx (· == ")")
+    if stop == 0 || stop == rest.length then [row]
+    else
+      let cells := rest.drop (stop+1)
+      (rest.take stop).map fun name => {row with content := .text (name :: cells)}
+  | _ => [row]
+
+def expandMembers (body : Array Line) : Array Line :=
+  match body[0]?.map (·.words) with
+  | some ("columns" :: fields) =>
+    if fields.any (·.contains ':') && body.any (fun row => row.words.head? == some "(") then
+      (body.toList.flatMap groupedRow).toArray
+    else body
+  | _ => body
+
 /-- Restore a default at its declared position before qualifier, width,
     and lookup checks. Header and body retain their original sites. -/
-def complete (body : Array Line) : Array Line :=
+def completeCells (body : Array Line) : Array Line :=
   match body[0]?.map (·.words) with
   | some ("columns" :: fields) =>
     if fields.any (·.contains '=') && fields.any (·.contains ':') then
@@ -123,6 +143,8 @@ def complete (body : Array Line) : Array Line :=
           | [] => row
     else body
   | _ => body
+
+def complete (body : Array Line) : Array Line := completeCells (expandMembers body)
 
 /-- Expand a family annotation before collecting headers. The ordinary cell
     resolver still checks visibility, member names and the storage width. -/
