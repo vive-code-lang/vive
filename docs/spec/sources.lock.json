@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "00ccadc3ba911d877ef980997c4b98a72449aba5",
+  "reviewed_commit": "92b06f8944c0996cdbb5e32a009bfd40be361d4b",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18910,5 +18910,5 @@
       "path": "core/Vive/Surface/Frame/Logical/Inputs.lean"
     }
   ],
-  "review_reason": "Review numeric masks, grouped results, signatures, indexed restoration and integer lane output"
+  "review_reason": "Review numeric casts and ambient extrema with the lexical reader and both sort key directions"
 }

@@ -27,6 +27,16 @@ iteration can read its own inputs independently, a
 wide result before the first narrow store. The complete prefix,
 including the value visible if the next iteration refuses, is unchanged.
 
+A numeric conversion such as `f32(count)` rounds directly from the
+source integer, including its sign. In ambient arithmetic, `min(x y)`
+and `max(x y)` evaluate both floating operands and keep the first
+on ties and unordered comparisons. The source checker uses the
+procedure's resolved arithmetic policy. [Rules and examples](../../surface/SYNTAX.md)
+
+Use `f32_bits_from_sort_key(key)` or its binary64 equivalent to
+recover the original encoding. The [numeric proofs](../../proofs/lean/ViveProofs/Arithmetic/Order/Result.lean)
+cover every bit pattern of the selected width in both directions.
+
 Existing callers need no changes.
 
 ## Draft 457 / contract 470 — compose calls, fields and checked loops
@@ -8762,3 +8772,5 @@ Interface review at `844bb5ece6bb5231b74b5e046506cf7ca92f9cb7`: Review the indep
 Interface review at `dbf928668e6abeaad356167120ce24f2555298f8`: Review direct call result selections, scoped initializers and their standard library uses.
 
 Interface review at `00ccadc3ba911d877ef980997c4b98a72449aba5`: Review numeric masks, grouped results, signatures, indexed restoration and integer lane output
+
+Interface review at `92b06f8944c0996cdbb5e32a009bfd40be361d4b`: Review numeric casts and ambient extrema with the lexical reader and both sort key directions
