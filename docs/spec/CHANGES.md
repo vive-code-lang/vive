@@ -23,6 +23,16 @@ disjointness check. An indexed read uses the same backing and admitted
 loans as a sequential read. Its checks preserve the original failure
 order and written prefix.
 
+Type annotations end a group in a [framed signature](../../surface/SYNTAX.md).
+For example, write `-> first last:u8 count:word ! code:u8 limit:word`.
+Both success and failure accept adjacent typed results. Only the
+success list shares a type across preceding names.
+
+A loop that [indexes a table and its output](../../core/design/loop-optimizer.md#what-a-region-can-change)
+can use checked multiplication for both. The compiler proves that a
+scaled index fits when every access it depends on fits. The original
+checks still apply past that prefix.
+
 Existing callers need no changes.
 
 ## Draft 455 / contract 468 — share row algorithms and call signatures
@@ -8492,3 +8502,5 @@ Interface review at `33bdff3beab014237fe320a625597bf7424bb991`: Review ordinary 
 Interface review at `40102f26ea39907d73b6b6d655c92ad66f32913f`: Review call suggestions for indexed operands and repeated scalar literals
 
 Interface review at `11af8c572a21a8bbe8adbaf32f7371be8c30bb23`: Review the table extent and view separation used at lane entry for VC-005.
+
+Interface review at `ed45c87228e02c89bd83ef5fbe7ef2681dc6e4d9`: Review the typed exits under VC-012 and the scoped address bounds used in the direct loop under VC-005.
