@@ -32,11 +32,6 @@ def contents (sig : Array Token) : List Token :=
   let stop := if sig[sig.size-2]?.any (·.text == ",") then sig.size-2 else sig.size-1
   (sig.extract 1 stop).toList
 
-def nesting (depth : Nat) (word : String) : Nat :=
-  if word == "(" || word == "[" then depth + 1
-  else if word == ")" || word == "]" then depth - 1
-  else Direct.depth depth word
-
 /-- Splice whole input groups. The closing parenthesis and everything
     after it belong to the caller, including any expression forwarding. -/
 def scan (path : String) (table : Signatures) (depth : Nat) (start : Bool) :
@@ -52,10 +47,11 @@ def scan (path : String) (table : Signatures) (depth : Nat) (start : Bool) :
       unless eligible sig do
         failAt path name.toSite "S_SIGNATURE" "expected a nonempty signature with inputs only"
       return contents sig ++ (← scan path table 0 false rest)
-    return t :: (← scan path table (nesting depth t.text) (depth == 0 && t.text == ",") ts)
+    return t :: (← scan path table (Direct.nesting depth t.text) (depth == 0 && t.text == ",") ts)
 termination_by xs => xs.length
 
 def expand (path : String) (table : Signatures) (ts : Array Token) : Except String (Array Token) := do
+  let ts := signaturePlaces ts
   let i := argumentStart ts
   unless ts[i]?.any (·.text == "(") && ts.any (·.text == "..") do return ts
   let tail ← scan path table 0 true (ts.extract (i+1) ts.size).toList
@@ -107,7 +103,7 @@ def parseTokens (path : String) (file : Option String) (input : Array Token)
     (signatures : Signatures := {}) (defaults : PlaceTypes := {}) (qualifier := "") : Except String Header := do
   let prepared ← prepareHeader path input
   let tokens ← substitute path prepared.tokens signatures qualifier
-  let h := (← Pass.finish (parseHeader file defaults) {path,tokens := signaturePlaces tokens}).1
+  let h := (← Pass.finish (parseHeader file defaults) {path,tokens}).1
   completeHeader path tokens prepared h
 
 def header (path : String) (file : Option String) (line : Nat) (text : String)

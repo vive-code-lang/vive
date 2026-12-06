@@ -499,14 +499,14 @@ def check_input_groups(work):
 static for rank in [0, 1]
   places lane{rank}:mutbytes
   signature Bank{rank}(edit lane{rank}, val index{rank},)
-signature Banks(..Bank0, ..Bank1)
-signature Transfer(..Banks) -> first last ! first
+signature Banks ..Bank0 ..Bank1
+signature Transfer ..Banks -> first last ! first
 private fn exchange: Transfer
   first = 7
   index0 += 1
   lane0[index0] = 42
   last = lane1[index1]
-fn caller(..Banks) -> a b c
+fn caller ..Banks -> a b c
   if try invoke exchange(lane0,index0,lane1,index1,a,b)
     return a, b, index0
   return a, 99, index0
@@ -522,6 +522,23 @@ fn caller(..Banks) -> a b c
         path.write_text(f"places: word\n{signature}\nfn f(..Frame) -> y = x\n")
         result = subprocess.run([CORE / ".lake/build/bin/vive", "check", path], capture_output=True, text=True)
         assert result.returncode == 1 and "inputs only" in result.stderr
+
+
+def check_imported_input_type(work):
+    # The defining file gives its spliced input a checked byte range.
+    (work / "next_byte.vive").write_text("""places: u8
+signature Input n
+fn advance ..Input -> out:word = word(n + 1)
+""")
+    fn = export(work, """import next_byte.vive
+places: word
+signature Input n
+fn caller ..Input -> a b c
+  value = advance(u8(n))?
+  return value, n, 1
+""", [WORD])
+    assert observe(fn, 254) == (255, 254, 1)
+    assert not fn(255, *(c.byref(WORD()) for _ in range(3)))
 
 
 def check_opened_inputs(work):
@@ -573,9 +590,9 @@ struct Span low high bias:word
 struct Box span:Span
 signature: source:&Span, span:Span
 signature Bounds(span(low high):&Span)
-private fn width(..Bounds, bias) -> size = high - low + bias
+private fn width ..Bounds bias -> size = high - low + bias
 private fn adjustment(source(..)) -> amount = bias
-private fn trim(edit span(low bias), high) -> left
+private fn trim edit span(low bias) high -> left
   let start = fn(span:word)
     low = span
     bias += 1
@@ -1529,7 +1546,8 @@ def main():
         check_traversal, check_return_order, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_forwarded_scope, check_extraction, check_private_calls,
-        check_input_groups, check_opened_inputs, check_selected_inputs, check_selected_members, check_bit_constructors, check_bit_selectors,
+        check_input_groups, check_imported_input_type, check_opened_inputs, check_selected_inputs,
+        check_selected_members, check_bit_constructors, check_bit_selectors,
         check_float_endpoints, check_packed_floats, check_conditional_masks, check_inline_codes, check_code_masks, check_member_masks,
     ):
         with tempfile.TemporaryDirectory() as directory:

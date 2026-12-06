@@ -57,8 +57,9 @@ theorem Qualified.first (h : Qualified ts i q out) (pos : 0 < i) : out[0]? = ts[
 theorem Substituted.first (h : Substituted ts table q out) (orig : ts[0]? = some x) : out[0]? = some x := by
   obtain ⟨raw,read,_,grouped,qual⟩ := h
   rw [qual.first (index_pos ts)]
-  have first := read.first orig (by omega)
-  unfold Grouped at grouped
+  obtain ⟨direct,normal,grouped⟩ := grouped
+  have first : direct[0]? = some x := by simpa using normal.first (read.first orig (by omega))
+  unfold Spliced at grouped
   dsimp only at grouped
   split at grouped
   · obtain ⟨_,_,rfl⟩ := grouped

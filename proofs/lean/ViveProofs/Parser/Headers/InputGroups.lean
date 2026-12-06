@@ -1,11 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Header
 import ViveProofs.Parser.Declarations.Module
+import ViveProofs.Parser.Headers.Normalize
 
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token)
 open Vive.Surface.Frame.Logical (Signatures argumentStart)
 open Vive.Surface.Frame.Logical.InputGroup
+open Vive.Surface.Frame.Logical.Direct (nesting)
 open Declarations (except_bind_ok)
 
 inductive InputRows (table : Signatures) : Nat → Bool → List Token → List Token → Prop where
@@ -63,15 +65,19 @@ termination_by ts.length
 theorem inputRows_iff : scan path table d b ts = .ok out ↔ InputRows table d b ts out :=
   ⟨inputRows_of_scan, InputRows.run⟩
 
-def Grouped (table : Signatures) (ts out : Array Token) : Prop :=
+def Spliced (table : Signatures) (ts out : Array Token) : Prop :=
   let i := argumentStart ts
   if ts[i]?.any (·.text == "(") && ts.any (·.text == "..") then
     ∃ tail, InputRows table 0 true (ts.extract (i+1) ts.size).toList tail ∧
       ts.extract 0 (i+1) ++ tail.toArray = out
   else ts = out
 
+def Grouped (table : Signatures) (ts out : Array Token) : Prop :=
+  ∃ direct : Array Token, Direct.Normal ts direct.toList ∧ Spliced table direct out
+
 theorem grouped_iff : expand path table ts = .ok out ↔ Grouped table ts out := by
-  unfold expand Grouped
+  simp only [Grouped,←Direct.normalize_iff,exists_eq_left']
+  unfold expand Spliced
   dsimp only
   split <;> simp_all only [Bool.not_true,Bool.not_false,Bool.false_eq_true,↓reduceIte,
     except_bind_ok,pure,Except.pure,Except.ok.injEq,exists_const,true_and,inputRows_iff]

@@ -8,11 +8,11 @@ open Vive.Surface (Token)
 open Vive.Surface.Frame.Logical.Direct (consume separator completes scan)
 abbrev Context := Vive.Surface.Frame.Logical.Direct.Group
 
-def Boundary (st : Context) (prior t : Token) :=
+def Boundary (st : Context) (prior t next : Token) :=
   st.names = true ∧ st.nesting = 0 ∧ prior.column + prior.text.length < t.column ∧ prior.text ≠ ":" ∧ prior.text ≠ "&" ∧
-    (t.text ∈ ["edit","val","take","?",".."] ∨ (st.annotation ∧ Grammar.Lexical.Name t.text false))
+    (t.text ∈ ["edit","val","take","?",".."] ∨ ((st.closed ∨ next.text = "(") ∧ Grammar.Lexical.Name t.text false))
 
-theorem separator_iff : separator st prior t ↔ Boundary st prior t := by
+theorem separator_iff : separator st prior t next ↔ Boundary st prior t next := by
   simp [separator,Boundary,Vive.Surface.Frame.Logical.Direct.mode,Grammar.Lexical.name_iff,and_assoc,or_assoc]
 
 def End (st : Context) (t : Token) := st.nesting = 0 ∧ t.text ∈ ["->","!","="]
@@ -22,10 +22,10 @@ theorem completes_iff : completes st t.text ↔ End st t := by simp [completes,E
 inductive Grouping (ts : Array Token) : Nat → Context → List Token → Nat → Prop
   | end_ (last : ts.size ≤ i+1) : Grouping ts i st [] i
   | clause (here : i+1 < ts.size) (end_ : End st ts[i]) : Grouping ts i st [] i
-  | next (here : i+1 < ts.size) (more : ¬End st ts[i]) (same : ¬Boundary st ts[i-1] ts[i])
+  | next (here : i+1 < ts.size) (more : ¬End st ts[i]) (same : ¬Boundary st ts[i-1] ts[i] ts[i+1])
       (tail : Grouping ts (i+1) (consume st ts[i-1] ts[i]) xs j) :
       Grouping ts i st (ts[i] :: xs) j
-  | comma (here : i+1 < ts.size) (more : ¬End st ts[i]) (split_ : Boundary st ts[i-1] ts[i])
+  | comma (here : i+1 < ts.size) (more : ¬End st ts[i]) (split_ : Boundary st ts[i-1] ts[i] ts[i+1])
       (tail : Grouping ts (i+1) (consume {} ts[i-1] ts[i]) xs j) :
       Grouping ts i st ((ts[i].toSite.token ",") :: ts[i] :: xs) j
 
@@ -35,7 +35,7 @@ theorem grouping (ts : Array Token) (i : Nat) (st : Context) : ∃ xs j, Groupin
   have here : i+1 < ts.size := by omega
   by_cases stop : End st ts[i]
   · exact ⟨[],i,.clause here stop⟩
-  by_cases boundary : Boundary st ts[i-1] ts[i]
+  by_cases boundary : Boundary st ts[i-1] ts[i] ts[i+1]
   · obtain ⟨_,_,tail⟩ := grouping ts (i+1) (consume {} ts[i-1] ts[i])
     exact ⟨_,_,.comma here stop boundary tail⟩
   · obtain ⟨_,_,tail⟩ := grouping ts (i+1) (consume st ts[i-1] ts[i])

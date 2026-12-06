@@ -474,13 +474,17 @@ For example, a worker needs two queues and a counter. Define the common
 inputs once, then add the counter where needed.
 
 ```vive
-signature Queues(edit left right:slots<Job>)
-signature Work(..Queues, edit completed:word)
+signature Queues edit left right:slots<Job>
+signature Work ..Queues edit completed:word
 ```
 
 A worker can take `..Work`. An interface method can take
 `fn visit(self:&Self, ..Queues)` to borrow just the queues.
-Composition keeps each input's declared name, order and access mode.
+Composition keeps each input's declared name, type, order and access
+mode. In a direct header such as `fn visit ..Queues limit:word`,
+the two edited queues come first. The ordinary input `limit` follows
+them. Parentheses and commas also work, as in
+`fn visit(..Queues, limit:word)`.
 
 If many methods borrow the same receiver, write `places self:&Self`
 once above the interfaces. With `places: word`, the method

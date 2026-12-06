@@ -11,26 +11,25 @@ import ViveProofs.Parser.Headers.Defaults
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor lexFrame)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Header Signatures parseTokens header signaturePlaces)
+open Vive.Surface.Frame.Logical (Header Signatures parseTokens header)
 open Declarations (except_bind_ok)
 
 def Tokens (path : String) (file : Option String) (ts : Array Token) (table : Signatures)
     (defaults : PlaceTypes) (qualifier : String) (out : Header) :=
-  ∃ prep, Preparation path ts prep ∧ ∃ raw, Substituted prep.tokens table qualifier raw ∧
-    ∃ norm : Array Token, Direct.Normal raw norm.toList ∧
-      ∃ h t, Procedure file defaults {path,tokens := norm} h t ∧ Finished prep h out
+  ∃ prep, Preparation path ts prep ∧ ∃ norm, Substituted prep.tokens table qualifier norm ∧
+    ∃ h t, Procedure file defaults {path,tokens := norm} h t ∧ Finished prep h out
 
 theorem parseTokens_iff : parseTokens path file ts table defaults qualifier = .ok result ↔
     Tokens path file ts table defaults qualifier result := by
   simp only [parseTokens,except_bind_ok,Prod.exists,finish_iff,prepare_iff,substituted_iff,
-    parseHeader_iff,finished_iff,Tokens,←Direct.normalize_iff,exists_eq_left']
+    parseHeader_iff,finished_iff,Tokens]
 
 theorem Tokens.unique (a : Tokens path file ts table defaults qualifier x) (b : Tokens path file ts table defaults qualifier y) :
     x = y := Except.ok.inj ((parseTokens_iff.mpr a).symm.trans (parseTokens_iff.mpr b))
 
 theorem Tokens.procedure (h : Tokens path file ts table defaults qualifier out) :
     ∃ q, out.declaration.procedure = some q ∧ out.declaration.header.file = file := by
-  obtain ⟨_,_,_,_,_,_,_,_,proc,posted⟩ := h
+  obtain ⟨_,_,_,_,_,_,proc,posted⟩ := h
   obtain ⟨_,yes,source,_,_⟩ := proc.procedure
   exact ⟨_,posted.keeps.1.trans yes,posted.site.1.trans source⟩
 
@@ -42,7 +41,7 @@ def Checked (defaults : PlaceTypes) (h : Header) :=
         q.frame.logical = some (contract ps))
 
 theorem Tokens.checked (h : Tokens path file ts table defaults qualifier out) : Checked defaults out := by
-  obtain ⟨_,_,_,_,_,_,_,_,proc,posted⟩ := h
+  obtain ⟨_,_,_,_,_,_,proc,posted⟩ := h
   obtain ⟨p,i,o,e,expr⟩ := posted.keeps
   unfold Checked
   rw [p,i,o,e,expr]
