@@ -953,6 +953,31 @@ def helper_objects(work):
                                      '[exports]\nsingle_compute="vive_compute"\npair_other="vive_other"\n')
     observe(diamond, "distributed-objects", (11, 9), work/"diamond-cache")
 
+    # Request a helper in one caller's existing body closure. A target
+    # reached only by the other caller has no effect on this object.
+    policy = both/"vive.toml"
+    base = policy.read_text() + '[exports]\npair_compute="vive_compute"\npair_other="vive_other"\n'
+    base += '[native]\nlocal=["lib.vive#pair_compute"]\n'
+    policy.write_text(base)
+    observe(both, "local-pair", (11, 9))
+    selector = '[native.inline_in]\n"lib.vive#pair_compute"=["helpers@1/lib.vive#{}"]\n'
+    policy.write_text(base + selector.format("other"))
+    assert not observe(both, "outside-closure", (11, 9))
+    policy.write_text(base + selector.format("compute"))
+    assert len(observe(both, "inline-dependency", (11, 9))) == 1
+    assert not observe(both, "inline-dependency-warm", (11, 9))
+    policy.write_text(base + selector.format("missing"))
+    assert "unknown native.inline_in worker" in invoke(both, cache, "build", "-o", work/"missing.so", success=False)
+
+    body = both/"lib.vive"
+    body.write_text(body.read_text() + "private proc compute in n:word out?:word ok = out err =\n"
+                                      "  add out n 1\n  return ok\nend\n")
+    policy.write_text(base)
+    observe(both, "local-name", (8, 9))
+    policy.write_text(base + selector.format("compute"))
+    assert not observe(both, "shadowed-name", (8, 9))
+
+
     source.write_text(source.read_text().replace("add out n 2", "add out n 3"))
     assert observe(src, "shared-edit", (13, 10)) == {symbol["bump"]}
 

@@ -225,34 +225,46 @@ def local_entry(member):
                 localBodies=True, callSite=False, boundCall=None, headerInline=False, entryRanges=[])
 
 
-def placement(root, images, local, inline):
+def placement(root, images, local, inline, packages):
     """Resolve file and worker boundaries against this build's physical sources."""
     shared = {key for key in root.separate if "#" in key}
     sources = {root.identity + "/" + path: [] for path in root.separate if "#" not in path}
     units = local | shared
     scoped = {key: [n if "#" in n else key.partition("#")[0] + "#" + n for n in names]
               for key, names in root.inline_in.items()}
-    inline_keys = set(scoped).union(*scoped.values())
-    selectors = units | inline | inline_keys
+    local_keys = units | inline | scoped.keys()
+    callees = {target for names in scoped.values() for target in names}
+    selectors = local_keys | callees
     if not selectors and not sources:
         return [], {}, set(), {}
     found = {}
-    for member in images.header(root)["members"]:
-        sig = member["signature"]
-        if sig["origin"] in sources:
-            sources[sig["origin"]].append(sig["name"])
-        if not selectors:
-            continue
-        path = sig["origin"].removeprefix(root.identity + "/")
-        key = path + "#" + (sig["sourceName"] or sig["name"])
-        if key not in selectors:
-            continue
-        if key in found or sig["params"] or sig["isMethod"] or sig["nativeLeaf"]:
-            raise ValueError(f"{root.path}: native placement needs one concrete procedure for {key}")
-        found[key] = local_entry(member)
+
+    def resolve(pkg, wanted):
+        for member in images.header(pkg)["members"]:
+            sig = member["signature"]
+            if sig["origin"] in sources:
+                sources[sig["origin"]].append(sig["name"])
+            if not wanted:
+                continue
+            path = sig["origin"].removeprefix(root.identity + "/")
+            key = path + "#" + (sig["sourceName"] or sig["name"])
+            if key not in wanted:
+                continue
+            if key in found or sig["params"] or sig["isMethod"] or sig["nativeLeaf"]:
+                raise ValueError(f"{root.path}: native placement needs one concrete procedure for {key}")
+            found[key] = local_entry(member)
+
+    resolve(root, selectors)
+    # A scoped hint can name a worker in a dependency by its complete
+    # origin. The root and placement boundaries still resolve locally.
+    imported = callees - local_keys - found.keys()
+    providers = {key.partition("/")[0] for key in imported}
+    for pkg in packages:
+        if pkg.identity in providers:
+            resolve(pkg, imported)
     if missing := selectors - found.keys():
         key = min(missing)
-        for option, keys in (("inline_in", inline_keys), ("inline", inline), ("separate", shared), ("local", local)):
+        for option, keys in (("inline_in", scoped.keys() | callees), ("inline", inline), ("separate", shared), ("local", local)):
             if key in keys:
                 raise ValueError(f"{root.path}: unknown native.{option} worker {key}")
     for origin, names in sources.items():
@@ -458,7 +470,7 @@ def build(args, packages, store, work, compiler, compiler_id):
     selected = {key for key in root.inline if "#" in key}
     inline = set(root.inline) - selected
     worker_roots, separate, inline_workers, inline_in = placement(
-        root, images, set() if args.program or args.action == "pack" else workers, selected)
+        root, images, set() if args.program or args.action == "pack" else workers, selected, packages)
     worker_roots.extend(archive_relocations(packages, images, installed))
     if args.profile != "release":
         inline_workers.clear()

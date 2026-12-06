@@ -3481,7 +3481,9 @@ visibility, ABI and separate calls stay unchanged.
 The `native.inline_in` table maps a source selector such as
 `"lib.vive#twice"` to additional worker names for that entry alone.
 A bare name selects a procedure in the same file. A file-qualified
-name selects a procedure in the named file. The entry may select itself
+name selects a procedure in the named file. A package-qualified target
+such as `"std@1/bit_count.vive#bits_count_ones"` selects an imported
+procedure in the caller’s planned local bodies. The entry may select itself
 to request inlining of the local implementation into its adapter.
 [Select a helper](../design/packages.md#inline-a-helper-at-its-vive-call-sites)
 

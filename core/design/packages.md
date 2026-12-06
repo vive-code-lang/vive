@@ -860,7 +860,10 @@ In this [example](../tests/integration/packages/helpers/lib.vive),
 `twice` calls `bump` twice. Listing `bump` requests inlining its local
 copy. Listing `twice` requests inlining the worker into its own entry
 point, for example the function that executes a bound call. Another
-entry that uses `bump` keeps its own policy.
+entry that uses `bump` keeps its own policy. To request the local copy
+of an imported helper, use its package identity, path and procedure
+name, such as `"std@1/bit_count.vive#bits_count_ones"`. The selector
+applies when that body is present in the entry’s planned closure.
 
 Use a file and procedure for the table key. A bare name in the list
 selects a procedure in that file. For another file, write
