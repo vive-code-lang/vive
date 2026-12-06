@@ -182,6 +182,14 @@ If a helper adds two samples, the map can call it with the same
 sample twice. Call admission checks that both parameters preserve
 the value. Each imported byte view still needs its own slot.
 
+The planner tests each condition separately. In
+[`sum_u64le`](../tests/integration/typed_lanes/maps.vive), all three
+cell indices fit the current group, but adding two words can still
+overflow. The group checks the sum. If it overflows, the original
+loop resumes and writes only the values before the failing addition.
+[`Plan.omitted_test`](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
+proves that each omitted predicate holds inside the fitted ranges.
+
 For a map that writes directly to fields of one width, the
 [emitter](../Vive/Core/Native/LoopLanes.lean) works back from
 full-width expressions. Suppose a rounding operation adds one

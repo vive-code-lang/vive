@@ -332,6 +332,22 @@ theorem Plan.fitted_test (plan : Plan p) (fit : plan.fittedMap = true) (member :
   · have fits := (Array.all_eq_true_iff_forall_mem.mp fitted) test member
     exact test.fittedMap_passes plan.body (plan.body.values_bounded computed _ physical) computed fits got
 
+/-- A partially validated group may omit only tests already known to pass.
+    The original predicates and their operands are unchanged. -/
+theorem Plan.omitted_test (plan : Plan p) (member : test ∈ plan.body.tests)
+    (omitted : test ∉ plan.pendingTests) (physical : liveSpans input plan.body.fittedSpans)
+    (computed : plan.body.values? input = some values) (got : test.eval? input values = some answer) :
+    answer = true := by
+  by_cases fit : plan.fittedMap = true
+  · exact plan.fitted_test fit member physical computed got
+  rw [Plan.pendingTests,if_neg fit] at omitted
+  simp only [Array.mem_filter,member,true_and,
+    Bool.not_eq_true',Bool.not_eq_false,Bool.or_eq_true] at omitted
+  rcases omitted with ordinary | fitted
+  · rw [plan.bounds_eq] at ordinary
+    exact test.fittedMap_passes plan.body (plan.body.values_bounded computed) computed ordinary got
+  · exact test.fittedMap_passes plan.body (plan.body.values_bounded computed _ physical) computed fitted got
+
 /-- The actual per-reduction limit guards the total contribution, including
     the uncapped case where every contribution is known to be zero. -/
 theorem Reduction.batch_fits (r : Reduction) (plan : Plan p) (add : r.op = .add) (narrow : bits < 64)

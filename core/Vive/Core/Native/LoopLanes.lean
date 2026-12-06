@@ -36,7 +36,7 @@ def maskReduction? (plan : Plan p) : Option (Nat × Value) := do
 structure Grouping where
   width : String
   direct : Bool
-  validating : Bool
+  tests : Array Test
   effects : AmbientEffects
   period : Option Nat
 
@@ -52,7 +52,7 @@ def grouping (plan : Plan p) : Grouping :=
     return plan.groupWidth
   { effects, period, direct
     width := if effects.staged then "VV_IEEE_GROUP" else toString (compact.getD plan.groupWidth)
-    validating := !total && !plan.body.tests.isEmpty }
+    tests := plan.pendingTests }
 
 /-- Keep a bit field at the width of the operation that consumes it.
     Stop at narrow arithmetic: its smaller lanes can be useful. -/
@@ -121,7 +121,8 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   if plan.body.floatMode == .predicated then return none
   let arg := e.arg
   let mut lines := #[]
-  let ⟨groupWidth,fitted,validating,effects,_⟩ := schedule
+  let ⟨groupWidth,fitted,tests,effects,_⟩ := schedule
+  let validating := !tests.isEmpty
   let casts := effects.mayRefuse
   let extent := fun view => s!"(uint64_t){place view}.len"
   let narrow := SignedLanes.ranges? plan
@@ -161,7 +162,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     else lines := lines.push s!"      uint{partialBits plan r fitted}_t part{r.slot} = 0;"
   lines := lines ++ iteration plan count schedule move wholeRows
   let cap := plan.operandCap e.storedWords
-  let (used, choices) := SignedLanes.choices exprs plan cap (plan.usedTerms validating)
+  let (used, choices) := SignedLanes.choices exprs plan cap (plan.termsFor tests)
   let bounds := plan.wordBounds.get
   let widths := if fitted then laneWidths plan outputs used choices else #[]
   for (node,i) in plan.body.terms.toList.zipIdx do
@@ -191,8 +192,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     lines := lines.push line
   for (term,i) in effects.observe.toList.zipIdx do
     lines := lines.push s!"        observed.bits[{i}][lane] = lv{term};"
-  if validating then
-    for t in plan.body.tests do lines := lines.push s!"        lane_ok &= (uint8_t){exprs.test plan bounds t};"
+  for t in tests do lines := lines.push s!"        lane_ok &= (uint8_t){exprs.test plan bounds t};"
   for ((span,v),offset) in fields do
     let out := exprs.value plan v
     if let some (.descending t) := move then

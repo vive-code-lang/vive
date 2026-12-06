@@ -47,6 +47,13 @@ structure Plan (p : CheckedProc) where
   fittedMap : Bool
   fitted_eq : fittedMap = body.fittedMap wordBounds
 
+/-- Predicates still requiring group validation within the clipped prefix. -/
+def Plan.pendingTests (plan : Plan p) : Array Test :=
+  if plan.fittedMap then #[] else
+    let body := plan.body
+    let fitted := Thunk.mk fun _ => body.upperBounds body.fittedSpans
+    body.tests.filter fun t => !(t.fittedMap body plan.wordBounds.get || t.fittedMap body fitted.get)
+
 /-- A transaction covers at most sixteen source bytes per stream by default.
     A profile can vary the commit boundary to trade guard work against replay. -/
 def Plan.naturalBatch (plan : Plan p) : Nat :=
@@ -459,9 +466,8 @@ def Plan.ambientEffects (plan : Plan p) : AmbientEffects := Id.run do
 
 /-- Only emit DAG nodes that feed a guard, observable output or a reduction.
 Reads with dead values still contribute their required range to the preflight. -/
-def Plan.usedTerms (plan : Plan p) (includeTests := true) : Array Bool := Id.run do
-  let tests := if includeTests then plan.body.tests.toList else []
-  let roots := tests.flatMap (fun t => [t.left,t.right]) ++
+def Plan.termsFor (plan : Plan p) (tests : Array Test) : Array Bool := Id.run do
+  let roots := tests.toList.flatMap (fun t => [t.left,t.right]) ++
     plan.body.fields.toList.map Prod.snd ++ plan.reductions.toList.map (·.value) ++ plan.writebacks.toList.map Prod.snd
   let mut used := roots.foldl markTerm (Array.replicate plan.body.terms.size false)
   -- Floating arithmetic can set the admitted FP environment even when no
@@ -473,5 +479,8 @@ def Plan.usedTerms (plan : Plan p) (includeTests := true) : Array Bool := Id.run
     if used[i]! then
       used := plan.body.terms[i]!.operands.foldl markTerm used
   return used
+
+def Plan.usedTerms (plan : Plan p) (includeTests := true) : Array Bool :=
+  plan.termsFor (if includeTests then plan.body.tests else #[])
 
 end Vive.Core.Loops.Lanes
