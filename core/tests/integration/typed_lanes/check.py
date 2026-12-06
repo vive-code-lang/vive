@@ -263,6 +263,10 @@ def map_frames():
     yield Frame("retain_shifted", (), data, (0, 18, 65537), True, bytes((1, 0)) * 17 + b"!", 65537)
     # Each store supplies the next read. The last complete word is 16 + 65536.
     yield Frame("retain_shifted", (), data, (2, 18, 65537), True, struct.pack("<17H", *range(17)) + b"!", 65552)
+    for n in (0, 17, 33):
+        mapped = bytes([0xd9]) * n + dst[n:] if n else src
+        yield Frame("present_payload", (b"!" + src, bytes([128]) * n), dst,
+                    (1, 0x800000000000005a), n != 17, mapped)
     folded = bytes([252]) * 17 + bytes([3]) * 16
     yield Frame("conditional_map", (folded,), dst, (252,), True, bytes([3]) * 33)
     yield Frame("conditional_map", (folded,), dst, (3,), False, bytes([3]) * 17 + dst[17:])

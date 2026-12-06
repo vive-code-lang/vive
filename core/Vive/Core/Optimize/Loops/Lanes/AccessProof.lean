@@ -59,6 +59,17 @@ def Span.address (s : Span) (f : Preflight) (k : Nat) := s.indexAt (s.origin f) 
 def Span.Fit (s : Span) (f : Preflight) (k : Nat) : Prop :=
   s.first f + k < UInt64.size ∧ s.address f k + s.layout.bytes ≤ s.length f
 
+/-- A fitted payload read discharges the matching nonempty-view branch. -/
+theorem Span.fit_nonempty (s : Span) (fits : s.Fit f k) : (f.extent s.view == 0) = false := by
+  have width : 0 < s.layout.bytes := by cases s.layout <;> decide
+  have enough := fits.2
+  unfold Span.length at enough
+  have nz : f.extent s.view ≠ 0 := by
+    intro hz
+    rw [hz] at enough
+    omega
+  simp [nz]
+
 private theorem sample_bound (s : Span) (f : Preflight) (base : s.origin f ≤ s.length f)
     (tail : s.endOffset ≤ s.length f - s.origin f)
     (limit : (s.first f+k)/s.divisor ≤ (s.length f-s.origin f-s.endOffset)/s.scale) :

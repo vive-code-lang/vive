@@ -40,6 +40,7 @@ structure Plan (p : CheckedProc) where
   tables : List (Nat × Nat)
   origins : Std.HashMap Nat Backing
   expandedInstructions : Nat
+  fitsPresence : Bool
   testAt : ∃ cmp left right yes no,
     p.code[header]? = some (.step (.cmp cmp left right) yes no)
   commitLanes : Option Nat := none
@@ -176,13 +177,24 @@ private def Lap.defaultLane? (lap : Lap) (p : CheckedProc) (test : Test) (pc nex
   let (lap,value) := lap.value (.select test (.literal arm.value) old)
   return lap.bind arm.dst value
 
+/-- A payload load from the whole input proves it had nonzero length.
+    Follow that arm, subject to its span appearing in the lap preflight. -/
+private def Test.emptyView? (t : Test) (body : Body) : Option Nat := do
+  guard (t.cmp == .eq)
+  let value ← if t.left == .literal 0 then some t.right
+    else if t.right == .literal 0 then some t.left else none
+  let .term i := value | none
+  let .extent view ← body.terms[i]? | none
+  return view
+
 /-- Follow one lap and retain each checked exit in source order. -/
 private def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
     (ty : Nat → Ty) (inside : Nat → Bool) (count head first : Nat)
-    (arm : Option Bool) : Option (Lap × Option Condition) := do
+    (arm : Option Bool) : Option (Lap × Option Condition × Bool) := do
+  let mut present := #[]
   let mut decision := none
   let mut lap := start
-  let mut defaulted := false
+  let mut branched := false
   let mut pc := first
   for _ in [:count] do
     if pc == head then break
@@ -206,13 +218,16 @@ private def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
         pc := if take then next else other
       else
         guard (inside next && inside other)
-        defaulted := true
+        branched := true
         if let some result := lap.defaultLane? p t next other then
           lap := result
           pc := other
-        else
-          lap ← lap.defaultLane? p {t with takeTrue := false} other next
+        else if let some result := lap.defaultLane? p {t with takeTrue := false} other next then
+          lap := result
           pc := next
+        else
+          present := present.push (← t.emptyView? lap.body)
+          pc := other
     | .step (.call name _ actuals windows) next _ =>
       lap ← Helpers.expand effects name lap actuals windows (allowAmbient := true)
       pc := next
@@ -221,8 +236,14 @@ private def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
       pc := next
     | _ => return ← none
   guard (pc == head && !lap.body.reads.isEmpty)
-  guard (!defaulted || !lap.body.terms.any Term.changesFPStatus)
-  return (lap,decision)
+  guard (!branched || !lap.body.terms.any Term.changesFPStatus)
+  unless present.isEmpty do
+    let mut reads : Std.HashSet Nat := {}
+    for src in lap.body.reads do reads := reads.insert src.view
+    for view in present do
+      let some (.whole root) := lap.views[view]?.join | none
+      guard (view == root && p.occupiedAt head view && reads.contains view)
+  return (lap,decision,!present.isEmpty)
 
 private def Lap.updates (lap : Lap) (initial : Array (Option Value)) :
     Array Nat × Array Reduction × Array (Nat × Value) := Id.run do
@@ -270,7 +291,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   -- Bound the expanded callees across the whole lap, including repeated
   -- visits to the same acyclic helper from distinct call sites.
   let start : Lap := ⟨{},initial,views,unitCursors,64 + 4 * members.size⟩
-  let (lap,decision) ← start.run? effects p ty inside members.size head first arm
+  let (lap,decision,fitsPresence) ← start.run? effects p ty inside members.size head first arm
   if let some t := decision then
     let stable : Arg → Bool
       | .lit _ => true
@@ -295,7 +316,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   let bounds := Thunk.mk fun _ => body.upperBounds
   let tables ← body.tableExtents? bounds ty ok
   return (⟨head,counter,limit,body,bounds,rfl,Thunk.mk (fun _ => body.wordRanges),rfl,
-    cursors,reductions,writes,tables,{},64+4*members.size-lap.mapperSteps,⟨cmp,left,right,yes,no,h⟩,none,
+    cursors,reductions,writes,tables,{},64+4*members.size-lap.mapperSteps,fitsPresence,⟨cmp,left,right,yes,no,h⟩,none,
     body.transfer? counter reductions bounds,rfl,body.fittedMap bounds,rfl⟩,decision)
 
 private def compileArm? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)

@@ -85,6 +85,16 @@ private def orderedOffer {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (i
       {scalar := work, entry := work, trips, addedInstructions := m.items.size}
   return ⟨r.header,.ordered plan,r.members,cost,index⟩
 
+/-- A full preflight gives the host compiler the entire original word loop.
+    Do not displace it just to remove an invariant presence test. The fitted
+    path can still inline a helper, pack a reduction, predicate a choice
+    or replace the loop by a bulk transfer. -/
+private def keepPreflight (plan : Lanes.Plan p) (ordered : Option (Ordered.Plan p))
+    (proved : Nat → Bool) : Bool :=
+  plan.fitsPresence && plan.expandedInstructions == 0 && plan.reductions.isEmpty &&
+    plan.transfer.isNone && !plan.body.terms.any (fun t => t matches .select ..) &&
+    ordered.any (·.coversAccesses proved)
+
 private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (members : Array Nat) (index : Nat) (trips : Option Nat) (regionWork : Thunk Work) : Offer p stored := Id.run do
   if plan.transfer.isSome then
     let spanCount := plan.spans.length
@@ -231,7 +241,8 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
       let known := knownLaps f
       let ordered := Ordered.select graph p r f defs source proved ranges descriptors
       for pc in ordered.proved do wordTests := wordTests.insert pc
-      if let some candidate := ordered.offer.bind (·.validated? replay) then
+      let schedule := ordered.offer.bind (·.validated? replay)
+      if let some candidate := schedule then
         offers := offers.push (orderedOffer candidate orderedCount known (regionWork r))
         if let some span := candidate.sharedSpan? then
           offers := offers.push (orderedOffer span spanCount known (regionWork r))
@@ -241,6 +252,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
       match Lanes.choice? effects p r f (inputWords r) with
       | none => pure ()
       | some (.inl candidate) =>
+        if keepPreflight candidate schedule proved then continue
         let candidate := candidate.fitInputs stored retained
         if known.any (· < candidate.compactionWidth?.getD 0) then continue
         offers := offers.push (lanesOffer candidate r.members laneCount known (regionWork r))

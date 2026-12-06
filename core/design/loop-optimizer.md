@@ -248,6 +248,19 @@ The [packed map emitter](../Vive/Core/Native/PackedLanes.lean) writes
 directly. The C compiler combines adjacent stores at its preferred width.
 Groups with a replay branch use a single aggregate copy for each result.
 
+An optional input does not always need a length test on every iteration.
+In [`present_payload`](../tests/integration/typed_lanes/maps.vive), the
+loop reads `extra[i]` only when `extra.len` is nonzero. Each successful
+[span check](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean)
+also proves that the input is nonempty. The grouped loop can omit the
+test while the descriptor is unchanged. For an empty input the original
+loop runs from the start. For a short input it resumes after the last
+complete group, preserving earlier output.
+
+If an existing entry check covers every access, the
+[planner](../Vive/Core/Optimize/Loops/Plan.lean) keeps the original loop
+unless grouping also exposes a selection, reduction, helper or bulk transfer.
+
 A [lane map](../Vive/Core/Optimize/Loops/Lanes/Body.lean) can select a
 different input stream according to a condition that is fixed for the
 whole loop. For example, in a byte map with `if mode < 7 then value ^=
