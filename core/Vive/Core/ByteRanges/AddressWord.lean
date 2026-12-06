@@ -130,6 +130,39 @@ theorem rows_iff (hw : 0 < w) (args : List α) (range : α → Range w) (mode : 
 def elementLimit (base : BitVec w) (sizeMax size alignment : Nat) : Nat :=
   if base ≠ 0 ∧ base.toNat % alignment = 0 then min sizeMax (2^w - base.toNat) / size else 0
 
+/-- Unsigned negation of a flat address counts bytes through the last address.
+    The null word has capacity zero. -/
+private theorem negated_extent (base : BitVec w) :
+    (-base).toNat = if base = 0 then 0 else 2^w - base.toNat := by
+  split
+  · rename_i h
+    simp [h]
+  · rename_i h
+    exact BitVec.toNat_neg_of_pos (positive base h)
+
+theorem opens_negated_extent (hw : 0 < w) (r : Range w) :
+    r.opens = true ↔ r.bytes ≤ -r.base := by
+  rw [opens_iff hw, BitVec.le_def, negated_extent]
+  have addr := r.base.isLt
+  have empty : r.bytes = 0 ↔ r.bytes.toNat = 0 :=
+    ⟨fun h => by simp [h], fun h => BitVec.eq_of_toNat_eq (by simpa using h)⟩
+  rw [empty]
+  by_cases h : r.base = 0
+  · simp only [ne_eq, h, not_true_eq_false, false_and, or_false, ite_true]
+    omega
+  · simp only [ne_eq, h, not_false_eq_true, true_and, ite_false]
+    omega
+
+theorem elementLimit_negated_extent (base : BitVec w) (size alignment : Nat) :
+    elementLimit base (2^w - 1) size alignment =
+      if base.toNat % alignment = 0 then (-base).toNat / size else 0 := by
+  rw [elementLimit, negated_extent]
+  by_cases h : base = 0
+  · simp [h]
+  · have bound := positive base h
+    have room : min (2^w - 1) (2^w - base.toNat) = 2^w - base.toNat := by omega
+    simp only [ne_eq, h, not_false_eq_true, true_and, if_false, room]
+
 theorem elements_open_iff (hw : 0 < w) (base : BitVec w) (count sizeMax size alignment : Nat)
     (hs : 0 < size) :
     let r : Range w := ⟨base, BitVec.ofNat w (count * size)⟩

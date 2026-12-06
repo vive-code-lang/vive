@@ -4,9 +4,9 @@ import ViveProofs.Renderer.Views.Runtime.Overlap
 import Vive.Core.Native.ViewC.Public
 
 /-! Link the public wrapper's guards to the active runtime header.
-    The reader checks both descriptor layouts, the cached range and
-    all four helper definitions. The proof uses flat unsigned 64-bit
-    addresses for uintptr_t and extents for size_t, and quantifies
+    The reader checks the descriptor layouts, the cached range and the
+    complete helper definitions. The proof uses unsigned 64-bit uintptr_t
+    and size_t with a flat address space and null at zero. It quantifies
     over arbitrary compiler constant-detection hints. -/
 namespace ViveProofs.Renderer.Views.Runtime
 open Vive.C.Views Vive.C.Views.Runtime

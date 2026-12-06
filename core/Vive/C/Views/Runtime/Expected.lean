@@ -16,8 +16,7 @@ def limit := Expr.literal .u64 (2^64-1)
 def dec (e : Expr) := Expr.binary .sub e one
 def isZero (e : Expr) := Expr.unary .logicalNot e
 
-def valid : Body := .ret (.orElse (isZero (var "len")) (.andAlso (var "data")
-  (.binary .le (dec (var "len")) (.binary .sub limit (ptr "data")))))
+def valid : Body := .ret (.binary .le (var "len") (.cast .u64 (.binary .sub zero (ptr "data"))))
 
 def offsetTest := Expr.orElse (.binary .lt (var "width") (var "n"))
   (.binary .lt (.binary .sub (.binary .add (var "y") (var "tail")) (var "x")) (var "width"))

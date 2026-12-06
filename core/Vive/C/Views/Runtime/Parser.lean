@@ -90,7 +90,13 @@ def library (clang : Bool) (header : String) : Option Library := do
   layout header "vv_addr_range" "uintptr_t first,last;"
   let range := "const void *data,size_t len"
   let get := read clang header
-  let valid ← get "vv_byte_range_valid" range
+  -- Inline the checked capacity branch, retaining both casts and the comparison operands.
+  let [.name "return", .name len, .symbol "<=", .name "vv_byte_capacity", .symbol "(",
+        .name data, .symbol ")", .symbol ";", .symbol "}"] ←
+    Scalar.Header.functionTokens header "vv_byte_range_valid" range | none
+  let base := Expr.cast .u64 (.load (.outer (.name data)))
+  let room := Expr.cast .u64 (.binary .sub (.literal .int 0) base)
+  let valid := Body.ret (.binary .le (.load (.outer (.name len))) room)
   let overlap ← get "vv_byte_ranges_overlap" "const void *a,size_t n,const void *b,size_t m"
   let open_ ← get "vv_addr_range_open" ("vv_addr_range *range," ++ range)
   let cached ← get "vv_addr_ranges_overlap" "vv_addr_range a,vv_addr_range b"

@@ -280,8 +280,11 @@ run_cmd
     unless Vive.C.Copying.Ordered.Checked clang header do throwError "unproved ordered copy"
   let stale := header.replace "dst + to, dst + from, count" "dst + to, src + from, count"
   if Vive.C.Copying.Ordered.Checked true stale then throwError "read stale bytes in an overlapping copy"
-  let wrongSize := header.replace "room / size" "room / alignment"
-  if (Vive.C.Views.Runtime.inspect? true wrongSize).isSome then throwError "lost element count scaling"
+  for (from_,to_) in [("(0 - base)","(UINTPTR_MAX - base)"),("data ? room : 0","room"),
+                       ("len <= vv_byte_capacity(data)","len < vv_byte_capacity(data)"),
+                       ("vv_byte_capacity(data) / size","vv_byte_capacity(data) / alignment")] do
+    if (Vive.C.Views.Runtime.inspect? true (header.replace from_ to_)).isSome then
+      throwError "accepted changed host range expression '{to_}'"
   let wrongTail := header.replace "from = reverse ? n - count : 0" "from = reverse ? n - done : 0"
   if Vive.C.Copying.Ordered.Checked false wrongTail then throwError "repeated the wrong suffix on the final copy"
   let altered := header.replace "y + tail - x < width" "y + tail - x <= width"

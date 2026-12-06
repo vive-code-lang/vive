@@ -512,20 +512,27 @@ static inline bool vv_byte_windows_fit(uint64_t len, uint64_t first, uint64_t wi
     return !travel.hi && travel.lo <= room;
 }
 
-/* The host supplies live objects of the declared extent. Check the flat
-   address ranges before entering Vive, without forming past-the-end pointers. */
+/* Byte capacity of a host range, including the last address. On flat
+   targets unsigned negation gives UINTPTR_MAX - base + 1 for a live
+   object and zero for null. */
+static inline size_t vv_byte_capacity(const void *data) {
+    uintptr_t base = (uintptr_t)data;
+    if (SIZE_MAX == UINTPTR_MAX && (uintptr_t)(void *)0 == 0)
+        return (size_t)(0 - base);
+    uintmax_t tail = UINTPTR_MAX - base;
+    size_t room = tail >= SIZE_MAX ? SIZE_MAX : (size_t)tail + 1;
+    return data ? room : 0;
+}
+
 static inline bool vv_byte_range_valid(const void *data, size_t len) {
-    return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
+    return len <= vv_byte_capacity(data);
 }
 
 /* Divide the addressable byte extent before scaling the caller's count.
    For a null or misaligned base only an empty range can be admitted. */
 static inline bool vv_element_range_valid(const void *data, size_t count,
                                           size_t size, size_t alignment) {
-    uintptr_t base = (uintptr_t)data;
-    uintmax_t tail = UINTPTR_MAX - base;
-    size_t room = tail >= SIZE_MAX ? SIZE_MAX : (size_t)tail + 1;
-    return count <= (data && !(base % alignment) ? room / size : 0);
+    return count <= ((uintptr_t)data % alignment ? 0 : vv_byte_capacity(data) / size);
 }
 
 typedef struct vv_addr_range {

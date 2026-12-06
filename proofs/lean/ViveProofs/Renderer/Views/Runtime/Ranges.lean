@@ -9,8 +9,13 @@ variable {h : Helpers}
 private theorem len : WordAt h (inputs a) (var "len") a.size := rfl
 private theorem data : WordAt h (inputs a) (var "data") a.base := rfl
 
-theorem validity (a : View) : valid.eval h (inputs a) = some (Vive.Core.ByteRanges.valid a,inputs a) :=
-  (len.isZero.either (data.flag.both (len.subOne.le (maximum.sub data.cast)))).ret
+theorem validity (a : View) : valid.eval h (inputs a) = some (Vive.Core.ByteRanges.valid a,inputs a) := by
+  have room : WordAt h (inputs a) (.binary .sub zero (ptr "data")) (Elements.capacity a.base) := by
+    unfold WordAt
+    rw [Expr.eval, show (ptr "data").eval (lookup (inputs a)) h = some (number a.base) from data.cast]
+    exact Words.sub 0 a.base
+  rw [← Elements.bytes]
+  exact (len.le room.cast).ret
 
 theorem cached_test (x y : Bounds) : cached.eval h (endpoints x y) =
     some (decide (x.1 ≤ y.2 ∧ y.1 ≤ x.2),endpoints x y) := by

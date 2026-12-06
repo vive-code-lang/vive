@@ -943,10 +943,14 @@ retain alignment and overlap checks. A typed entry checks how many
 complete elements fit from the given address before multiplying the
 count by the element size. An empty view may have a null address.
 The [range proof](../Vive/Core/ByteRanges/AddressWord.lean)
-relates this count limit to opening the exact byte range.
+relates this count limit to opening the exact byte range. On a flat
+target with equal address and count widths and null at zero, unsigned
+`0 - address` counts bytes through the last address. It gives null
+a capacity of zero. The same calculation works for typed views after
+checking alignment and dividing by the size of one element.
 The [C reader](../Vive/C/Objects/Public/Parser.lean) checks that the
 pointer, count, size and alignment all refer to the same argument.
-It recognizes both [typed range helpers](../Vive/C/Views/Runtime/Elements.lean)
+It recognizes the [range helpers](../Vive/C/Views/Runtime/Elements.lean)
 in the active runtime header. For `guard data[..key.len] == key`, it
 checks that the new range and its guard use the same parent, offset
 and length. It interprets the standard C `memcmp` result. The host supplies live
