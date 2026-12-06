@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.456 / contract 469.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `e5c934adc22e100ee5dbe76fd2027365e4305b91`.
+> **Paired edition 0.1-draft.456 / contract 469.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `92bc063f4cfe66121070604a68dc4d5aef1f0fde`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1466,7 +1466,8 @@ fragment-local = "{", IDENT, "}" ;
 template-head = IDENT, "(", [ family-names ], ")" | IDENT, { family-parameter } ;
 family-parameter = IDENT | "{", IDENT, "}" ;
 family-names = family-parameter, { ",", family-parameter } ;
-family-parameters = family-parameter, { family-parameter } | "(", family-names, ")" ;
+family-parameters = family-parameter, { family-parameter } | "(", family-names, ")"
+                  | family-parameter, ",", family-parameter, { family-parameter } ;
 family-instance = "instantiate", IDENT, template-arguments ;
 fragment-call = "expand", ( IDENT | family-name ), template-arguments ;
 template-arguments = "(", [ template-argument, { ",", template-argument } ], ")" | { family-constant } ;

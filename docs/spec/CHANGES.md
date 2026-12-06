@@ -94,6 +94,19 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   the overflow test on addition if the bounds of both operands
   prove the mathematical sum fits a word.
 
+- [Indexed static loops](../../surface/SYNTAX.md) bind a zero-based
+  position with `static for i, member in Color`. The member's assigned
+  code can differ from its position.
+- A [name lookup](../../core/design/packages.md) can test one candidate.
+  It still compares the complete spelling, including every byte.
+- Repeated [linked calls](../../core/design/packages.md) share a
+  private argument frame when values and addresses stay fixed. Nested
+  calls get independent frames and can observe edits through either
+  forwarding path.
+- [Inspect an access](../../core/tools/optimizer.md#explain-a-missing-bounds-check)
+  to see which instructions established its bound. The proof search can
+  skip independent indices and discards intermediate failures.
+
 Existing callers need no changes.
 
 ## Draft 455 / contract 468 — share row algorithms and call signatures
@@ -8591,3 +8604,5 @@ Interface review at `e7c5591a00d7a6145ce91272c9febfb2e0d84168`: Review space-sep
 Interface review at `6e3418ddb6805d82176e7a64a893ee10644542bc`: Review the scalar row grammar and native widths of bit fields
 
 Interface review at `e5c934adc22e100ee5dbe76fd2027365e4305b91`: Review the checked BF16 layouts and exact bounds on lane addition
+
+Interface review at `92bc063f4cfe66121070604a68dc4d5aef1f0fde`: Review static indexes, spelling lookup, repeated worker arguments and access evidence
