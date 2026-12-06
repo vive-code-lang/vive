@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "bf9f930933689a92e2f13a93d827815429ccbf0e",
+  "reviewed_commit": "f61ec27e639d0480aa0c77e0c20bb96a7750e25a",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18800,7 +18800,13 @@
     },
     {
       "path": "core/Vive/Source/NumericTables.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/ElementCheck.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/ElementCheckProof.lean"
     }
   ],
-  "review_reason": "Review the shared integer classification, source edit suggestions and lexical membership lookup."
+  "review_reason": "Review typed construction, pure host worker imports, indexed occupancy, named lookup certification, and the signed magnitude routine."
 }

@@ -30,6 +30,16 @@ In an integer membership test, a name opened by `codes:` can appear
 alongside literal numbers. An explicit family prefix keeps the list
 within that family.
 
+The library provides `i64_magnitude` for signed words. An optimized
+build can import a scalar expression when its work fits the cost of
+the call. Constant table lookups may fold at a final host link.
+
+The compiler can pack a record or variant in place after evaluating
+its fields. Repeated tests of a table element can reuse an earlier
+decision when the same element survives on every incoming path. For
+code vocabularies, both the literal comparisons and the indexed
+lookup implement the same byte-level specification.
+
 Existing callers need no changes.
 
 ## Draft 453 / contract 466 — reuse named operands and specialize shared workers
@@ -8238,3 +8248,5 @@ Interface review at `7277e00dcc87a9e6afcf9768231d1f351ff45e7b`: Review typed exp
 Interface review at `93f9fa3c3534e28e8cb29674043e8c4243114cce`: Review the typed consumers of successful calls and unannotated field groups in logical structs.
 
 Interface review at `bf9f930933689a92e2f13a93d827815429ccbf0e`: Review the shared integer classification, source edit suggestions and lexical membership lookup.
+
+Interface review at `f61ec27e639d0480aa0c77e0c20bb96a7750e25a`: Review typed construction, pure host worker imports, indexed occupancy, named lookup certification, and the signed magnitude routine.
