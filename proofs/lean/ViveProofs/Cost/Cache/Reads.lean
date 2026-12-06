@@ -181,7 +181,8 @@ private def move (c : Config) (p : Program) :=
 
 private theorem configure (ok : Compatible p q code) :
     setup q d code slots quiet plan flag = move (setup p d code slots quiet plan flag) q := by
-  simp only [move,setup,binding_sites ok]
+  dsimp only [move,setup]
+  rw [binding_sites (d := d) ok]
 
 private theorem outcomes_eq {c : Config} (ok : Compatible c.scope.program q c.code)
     (call : LookupEq c.scope.program q (name op)) :
