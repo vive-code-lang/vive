@@ -76,7 +76,7 @@ private def Sequence.elements? : Sequence → Read (Option Expr)
   | .view src => do
     if let .unary op _ := src then return if op.text == "&" then some src else none
     let some path := components src | return none
-    let some ty ← typeOf (".".intercalate path) | return none
+    let some ty ← nameType (".".intercalate path) | return none
     return ((← read).source.environment.shapes.indexed? ty).map fun _ => src
   | _ => pure none
 

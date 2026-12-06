@@ -24,14 +24,14 @@ private def freshResults (callee : Callable) (args : List String) (store : Optio
   let c ← read
   if callee.frame.entry.length != callee.frame.formals.length then return
   let formals := callee.frame.formals.drop skip
-  let mut evidence := c.calls.residentEvidence callee (← store.mapM typeOf).join
+  let mut evidence := c.calls.residentEvidence callee (← store.mapM nameType).join
   for (f, key) in formals.zip args do
-    if let some ty := (← typeOf key) <|> c.source.defaults.named[key]? then
+    if let some ty := (← nameType key) <|> c.source.defaults.named[key]? then
       evidence := evidence.push (f, ty)
   let callee := (c.calls.inferStorage callee evidence).toOption.getD callee
   let named := (formals.map (·.name)).zip args
   for (f, key) in (callee.frame.formals.drop skip).zip args do
-    if !f.live && key != "_" && Identifier.valid key && (← typeOf key).isNone then
+    if !f.live && key != "_" && Identifier.valid key && (← nameType key).isNone then
       let spelling := (f.type <|> callee.frame.resultType f.name).getD "word"
       let names := (← get).scope.names
       let place := c.calls.resultPlace spelling (fun n => names.argument ((named.lookup n).getD n))
@@ -114,20 +114,20 @@ private def parts (op : String) (args : List String) : Read (List String) := do
   if let some (shape,dsts,src) := Vive.Surface.Frame.ResultShape.operands? op args then
     let c ← read
     if c.source.body.logical.isSome then
-      if let some types := shape.types? c.calls c.source.environment.shapes (← typeOf src) then
+      if let some types := shape.types? c.calls c.source.environment.shapes (← nameType src) then
         for (dst,ty) in dsts.zip types do
-          if Identifier.valid dst && (← typeOf dst).isNone then
+          if Identifier.valid dst && (← nameType dst).isNone then
             discard <| inferOutput dst (c.source.defaults.named.getD dst ty)
     return args
   if op != "pack" && op != "unpack" then return args
   let root :: actual := args | return args
-  let some ty ← typeOf root | return args
+  let some ty ← nameType root | return args
   let source := (← read).source
   let some fields := (source.environment.shapes.fields ty).toOption | return args
   let expanded ← liftM (forwarded actual (fields.map Prod.fst) id)
   if op == "unpack" && source.body.logical.isSome then
     for (n, (_, field)) in expanded.zip fields do
-      if Identifier.valid n && (← typeOf n).isNone then discard <| inferOutput n field
+      if Identifier.valid n && (← nameType n).isNone then discard <| inferOutput n field
   return root :: expanded
 
 /-- A name in a procedure-operand position denotes a target. Declared

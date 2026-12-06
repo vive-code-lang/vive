@@ -18,7 +18,7 @@ def intrinsicName (ctx : Context) (target : String) : Bool :=
 
 def tableKind? (base : Expr) : Read (Option Surface.Frame.TableKind) := do
   let .name n := base | return none
-  if (← typeOf n.text).isSome then return none
+  if (← nameType n.text).isSome then return none
   let env := (← read).source.environment
   if let some kind := env.tables[n.text]? then return some kind
   if let some kind := (← get).columns[n.text]? then return some kind

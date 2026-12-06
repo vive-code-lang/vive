@@ -11,12 +11,22 @@ private fn sample(offset total step) -> next
   return offset + total + step
 
 fn measure(input) -> result
-  let meter:Meter = ..0
-  place ..meter.counter, values = meter.samples, meter.count
+  let storage:Meter = ..0
+  place meter = storage, ..meter.counter, values = meter.samples, meter.count
   step = input
   if try invoke advance(..)
-    let meter = 10
-    values[count] = sample(meter, ..)?
+    let storage = 10
+    values[count] = sample(storage, ..)?
     count += 1
-  if meter.count return meter.samples[0]
-  return meter.counter.total
+  if storage.count return storage.samples[0]
+  return storage.counter.total
+
+fn scaled(val n) -> result
+  place counter = n
+  let double = fn()
+    counter += n
+  if n
+    let n:u8 = 1
+    double()?
+    counter += word(n)
+  return n

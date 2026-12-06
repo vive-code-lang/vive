@@ -21,8 +21,9 @@ abbrev Selected.Follows (s : Selected) (p : PlacePath) := s.steps.toList.map Sub
 private def PlacePath.bind : (p : PlacePath) → Read (Option {s // Selected.Follows s p})
   | .root key fields => do
     let place := ".".intercalate (key.text :: fields.reverse.map Token.text)
-    let some ty ← typeOf place | return none
-    return some ⟨⟨.root key fields,← name place,#[],ty⟩,rfl,rfl⟩
+    let root ← name place
+    let some ty ← typeOf root | return none
+    return some ⟨⟨.root key fields,root,#[],ty⟩,rfl,rfl⟩
   | .index p site idx fields => do
     let some ⟨base,known⟩ ← p.bind | return none
     let shapes := (← read).source.environment.shapes

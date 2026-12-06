@@ -13,11 +13,13 @@ structure Callee where
   target : Token
   signature : Callable
   receiver : Option String := none
+  fieldNames : Std.HashMap String (String × List String)
 
 private def member? (ctx : Context) (t : Token) : Read (Option Callee) := do
   if ctx.source.body.logical.isNone then return none
   let [key, method] := t.text.splitOn "." | return none
-  let some ty ← typeOf key | return none
+  let some ty ← nameType key | return none
+  let fields := (← get).scope.fieldNames
   if ty == "mutbytes" && method == "write" then return none
   let app ← liftM (Core.typeApplication (ty.splitOn "@").head!)
   let choices ← match app with
@@ -26,16 +28,16 @@ private def member? (ctx : Context) (t : Token) : Read (Option Callee) := do
   for (record, _) in choices do
     let target := resolveTarget ctx (record ++ "_" ++ method)
     if let some signature := ctx.calls.find? target then
-      return some ⟨t,{t with text := target}, signature, some key⟩
+      return some ⟨t,{t with text := target},signature,some key,fields⟩
   let some target ← liftM (ctx.calls.boundMember? ty method) | return none
   let signature ← liftM (ctx.calls.lookup target)
-  return signature.map fun c => ⟨t,{t with text := target},c,some key⟩
+  return signature.map fun c => ⟨t,{t with text := target},c,some key,fields⟩
 
 def callee? (t : Token) : Read (Option Callee) := do
   let ctx ← read
   let name := resolveTarget ctx t.text
   let signature ← liftM (ctx.calls.lookup name)
-  if let some c := signature then return some ⟨t,{t with text := name},c,none⟩
+  if let some c := signature then return some ⟨t,{t with text := name},c,none,(← get).scope.fieldNames⟩
   member? ctx t
 
 structure Application where
@@ -70,20 +72,23 @@ structure Input where
   window? : Option WindowRead := none
   coordinate? : Option (Read String) := none
 
-private def Input.named (t : Token) (key mode : String) : Input :=
-  let ref := Expr.name {t with text := key}
+private def Callee.named (c : Callee) (key mode : String) : Input :=
+  let t := c.target
+  let cursor : Surface.Cursor := {path := "", tokens := #[], fieldNames := c.fieldNames}
+  let ref := cursor.placeExpr {t with text := key}
   {term := if mode.isEmpty then ref else .unary {t with text := mode} ref,
-   eval := fun out => do put t.toSite out (← name key)}
+   eval := fun out => do
+     if ref matches .field .. then projection ref out else put t.toSite out (← name key)}
 
 def Input.spelling (arg : Input) := argumentName arg.term
 
 def Callee.formals (c : Callee) : List Input :=
-  c.signature.inputs.map fun f => Input.named c.target f.name (c.signature.mode f).argument
+  c.signature.inputs.map fun f => c.named f.name (c.signature.mode f).argument
 
 def Callee.supplied (c : Callee) (given : List Input) :=
   match c.receiver with
   | none => given
-  | some n => Input.named c.target n "" :: given
+  | some n => c.named n "" :: given
 
 def Callee.arguments (c : Callee) (given : List Input) :=
   forwarded (c.supplied given) c.formals Input.spelling

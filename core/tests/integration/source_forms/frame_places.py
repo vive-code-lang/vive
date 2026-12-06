@@ -262,6 +262,10 @@ def edit_origins(work):
     message = refusal('  place cursor = p.left\n  return inspect(&p.left, bump(..)?)?\n')
     assert "'p.left' has a live read span or reference" in message, message
 
+    source = source.replace("edit p:Pair", "edit p:word")
+    message = refusal('  place cursor = p\n  return inspect(&p, bump(..)?)?\n')
+    assert "'p' has a live read span or reference" in message, message
+
 
 def package_calls(work):
     project = work/'packet'
@@ -392,7 +396,12 @@ def main():
         run_cases(frame, 'tagged', work)
         run_cases(frame, 'observed', work, [(0, 0), (4, 6), (2**64 - 1, 2**64 - 1)])
         run_cases(caller, 'client', work)
-        run_cases(SOURCE.with_name('live_fields.vive'), 'measure', work, [(3, 16), (12, 12)])
+        live = SOURCE.with_name('live_fields.vive')
+        for name, cases in [('measure', [(3, 16), (12, 12)]), ('scaled', [(0, 0), (3, 7)])]:
+            run_cases(live, name, work, cases)
+            report = subprocess.check_output([BIN/'vive', 'coverage', live, name])
+            proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']
+            assert proof['status'] == 'proved', proof['firstUnsupported']
         edit_origins(work)
         forwarded_values(work)
         converted_calls(work)

@@ -57,25 +57,15 @@ private def operation : Compile Unit := do
 private def nameFields : Compile Unit := do
   expect "place"
   repeat
-    let all ← accept ".."
-    let first ← name
-    let explicit := !all && (← accept "=")
-    let target ← if explicit then name else pure first
-    let mut last := target
-    let mut path := target.text
-    while ← accept "." do
-      last ← name
-      path := path ++ "." ++ last.text
-    unless all || path.contains '.' do problem target "expected a record field"
+    let ⟨target,path,alias?⟩ ← syntaxP PlaceBinding.parse
     let s ← get
     let root :: fields := (s.path path).splitOn "." | problem target "expected a typed place"
     let some ty := s.types[root]? | problem target s!"unknown place '{target.text}'"
     let .ok ty := s.shapes.project ty fields | problem target s!"unknown field '{path}'"
-    let names ← if all then do
+    let names ← if let some alias := alias? then pure [(alias,fields)] else do
       let record := ((s.calls.storageType? ty).map (·.referent.spelling)).getD ty
       let entries ← liftM (s.shapes.fields record)
       pure (entries.map fun (field,_) => (target.toSite.token field, fields ++ [field]))
-    else pure [(if explicit then first else last,fields)]
     for (alias, parts) in names do
       if (← get).scope.contains alias.text then problem alias s!"duplicate local '{alias.text}'"
       modify fun st => {(st.bindField alias.text root parts) with scope := st.scope.insert alias.text}
@@ -564,7 +554,7 @@ mutual
         Identifier.valid next && (← peekAt 2).text == "[" then fieldSequence
     else if logical.isSome && next == "," then tupleAssign
     else if logical.isSome && t.text == "place" && (next == ".." || Identifier.valid next) then nameFields
-    else if logical.isSome && (← get).cursor.fieldNames.contains t.text &&
+    else if logical.isSome && (← get).cursor.fieldNames[t.text]?.any (!·.2.isEmpty) &&
         (next == "=" || Logical.Layout.Line.updates.contains next && (← peekAt 2).text == "=") then store true
     else if next == ":=" || next == "=" then
       assignLocals

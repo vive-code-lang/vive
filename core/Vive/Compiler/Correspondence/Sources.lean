@@ -455,7 +455,7 @@ private def surfaceType : Ty → Option Surface.Ty
     expressions, including names reserved in the brace grammar. -/
 private def expressionRows (places : List String) (tokens : Array Surface.Token) :
     Option (Array Surface.Stmt) := do
-  let mut ctx : Framed.SyntaxContext := ⟨"<frame>", true, .ofList places⟩
+  let mut ctx : Framed.SyntaxContext := {path := "<frame>", logical := true, places := .ofList places}
   let mut body := #[]
   for row in ← Framed.block tokens do
     let .statement words _ := row | none

@@ -74,7 +74,10 @@ The gap supplies `edit clock`. Write `invoke` when you want to pass
 physical places, including destinations. [Forwarding rules](spec/SPEC.md#physical-frame-procedures)
 and [examples](../core/tests/integration/source_forms/frame_places.py)
 
-To pass fields by name, use `place`. For example, suppose `meter.counter`
+Use `place lane = lane0` to give a whole place a local name. Reads,
+edits and moves through `lane` use the original `lane0`, even if a
+nested declaration shadows that name. The same syntax can bind
+fields. For example, suppose `meter.counter`
 has fields `total` and `step`, and `advance` takes `edit total, step`.
 
 ```vive

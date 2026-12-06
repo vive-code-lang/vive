@@ -101,6 +101,7 @@ structure Scope where
   rescue : Rescue := {}
   retry : Option Rescue := none
   loop : Option (String × String × Nat) := none
+  fieldNames : Std.HashMap String (String × List String) := {}
 
 structure Environment where
   scope : Scope := {}
@@ -158,7 +159,7 @@ def intern (kind suffix : String) := internAs kind suffix suffix
 def syntaxContext : Read SyntaxContext := do
   let c ← read
   let s ← get
-  return ⟨c.origin, c.source.body.logical.isSome, s.implicitPlaces.insertMany s.scope.declared⟩
+  return ⟨c.origin, c.source.body.logical.isSome, s.implicitPlaces.insertMany s.scope.declared, s.scope.fieldNames⟩
 
 def request (place : String) (mode : Surface.Frame.CallMode) : Read Unit := do
   unless (← get).uses.outer.isEmpty do
@@ -174,9 +175,13 @@ def name (place : String) : Read String := do
   mention n
   return n
 
+/-- A physical root may have a different type from a local shadow.
+    Only source spellings need lexical resolution. -/
 def typeOf (place : String) : Read (Option String) := do
-  let place ← name place
   return (← read).source.environment.shapes.placeType? (← get).types place
+
+def nameType (key : String) : Read (Option String) := do
+  typeOf (← name key)
 
 def slot (place ty : String) : Read String := do
   modify fun st =>
@@ -193,7 +198,22 @@ def nameLocal (key place : String) : Read Unit :=
     let bound := e.scope.names.bindings.insert key place
     {e with newlyDeclared := place :: e.newlyDeclared,
             scope := {e.scope with names := {e.scope.names with bindings := bound},
-                                   declared := e.scope.declared.insert key}}
+                                   declared := e.scope.declared.insert key,
+                                   fieldNames := e.scope.fieldNames.erase key}}
+
+/-- Fix the physical path for both expression reads and forwarded operands. -/
+def Scope.bindField (s : Scope) (key root : String) (fields : List String) : Scope :=
+  let fixed := "#" ++ root
+  let bindings := (s.names.bindings.insert fixed root).insert key (".".intercalate (root :: fields))
+  {s with names := {s.names with bindings}, declared := s.declared.insert key,
+          fieldNames := s.fieldNames.insert key (fixed,fields)}
+
+/-- Both readers keep the same physical receiver, including an empty field path. -/
+theorem Scope.bindField_agrees (scope : Scope) (frame : Surface.Frame.State)
+    (env : scope.names = Framed.names frame) (syntax_ : scope.fieldNames = frame.cursor.fieldNames) :
+    (scope.bindField key root path).names = Framed.names (frame.bindField key root path) ∧
+    (scope.bindField key root path).fieldNames = (frame.bindField key root path).cursor.fieldNames := by
+  simp only [Scope.bindField, env, syntax_, Framed.names, Surface.Frame.State.bindField, and_self]
 
 def introduce (key ty : String) : Read String := do
   let env ← get

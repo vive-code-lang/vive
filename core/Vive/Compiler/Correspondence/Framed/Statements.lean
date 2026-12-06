@@ -56,6 +56,19 @@ private def localPlace (x : Local) : Read Unit := do
   let dst ← introduce x.token.text ty
   if let some e := x.initial then discard <| valueInto e dst
 
+private def namePlace (b : Surface.Frame.PlaceBinding) : Read Unit := do
+  let ctx ← read
+  let s ← get
+  let path := s.scope.names.place b.path
+  let root :: fields := path.splitOn "." | throw "expected a place"
+  let some ty := ctx.source.environment.shapes.placeType? s.types path | throw "expected a typed place"
+  let bindOne := fun key parts => modify fun s : Environment =>
+    {s with scope := s.scope.bindField key root parts}
+  if let some alias := b.alias? then return ← bindOne alias.text fields
+  let record := ((ctx.calls.storageType? ty).map (·.referent.spelling)).getD ty
+  for (key,_) in ← liftM (ctx.source.environment.shapes.fields record) do
+    bindOne key (fields ++ [key])
+
 private def write (site : Site) (origin : WrittenStore) : Read Unit := do
   let target := requested origin.target
   let e := origin.value
@@ -122,7 +135,7 @@ private def chain (names : List Surface.Token) (v : Expr) : Read Unit := do
 private def assign (token : Surface.Token) (fresh : Bool) (e : Expr) : Read Unit := do
   if (← read).source.body.logical.isSome then
     if ← applyCall? e (some [.binding token.text fresh]) then return
-  let declared ← if fresh then pure none else typeOf token.text
+  let declared ← if fresh then pure none else nameType token.text
   let ty ← match declared with | some t => pure t | none => typeFor e
   let dst ← if fresh then introduce token.text ty else ensure token.text ty
   discard <| valueInto e dst
@@ -131,8 +144,9 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
     (h : Statement.parse parser words = .ok stmt) : Read Unit := do
   match stmt with
   | .locals xs => xs.forM localPlace
+  | .aliases items => items.forM namePlace
   | .fieldLocals target =>
-    let some ty ← typeOf (← name target.text) | throw "expected a record place"
+    let some ty ← nameType target.text | throw "expected a record place"
     for (field,ft) in ← liftM ((← read).source.environment.shapes.fields ty) do
       discard <| introduce field ft
   | .tuple names fresh es => Framed.tuple names fresh es

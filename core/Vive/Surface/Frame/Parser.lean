@@ -426,11 +426,7 @@ def resolveArgument (s : String) : Compile String := do
 
 def wordsUntil (stops : List String) : Compile String := syntaxP <| parseWord stops
 
-def name : Compile Token := do
-  let t ← take
-  let s := symbolText t
-  unless Identifier.valid s (allowHyphen := true) do problem t "expected a place or label name"
-  return {t with text := s}
+def name : Compile Token := syntaxP parseName
 
 def arguments : Compile (List String) := syntaxP parseArguments
 

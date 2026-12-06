@@ -67,7 +67,7 @@ def typeFor : Expr → Read String
     return "word"
   | .name n => do
     if n.isDecimal then return "f64"
-    return (← typeOf n.text).getD "word"
+    return (← nameType n.text).getD "word"
   | e@(.field base f) => do
     if let some ty ← hostStorage? e then return ty
     if let some p ← selected? e then return p.ty
@@ -143,7 +143,7 @@ def projection (e : Expr) (target : Option String) : Read String := do
   let site := f.toSite
   if f.text == "len" then
     if let .name n := base then
-      if (← typeOf n.text).isNone then
+      if (← nameType n.text).isNone then
         if let some group := (← read).source.environment.codes.group? n.text then
           return ← put site target (toString group.members.size)
   let (root, fields) ← address e

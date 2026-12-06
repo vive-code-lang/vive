@@ -71,16 +71,19 @@ inductive Statement where
   | guard (conditions : List Expr) (suffix : Suffix)
   | transfer (leave : Bool)
   | usingPlace (item : Local)
+  | aliases (items : List Frame.PlaceBinding)
 
 structure SyntaxContext where
   path : String
   logical : Bool
   places : Std.HashSet String
+  fieldNames : Std.HashMap String (String × List String) := {}
 
 def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
   let tokens := words.tokens.toArray
   let eof := (tokens.back?.getD default).toSite.token "<eof>"
-  {path := ctx.path, tokens := tokens.push eof, placeNames := ctx.places, logicalFrame := ctx.logical}
+  {path := ctx.path, tokens := tokens.push eof, placeNames := ctx.places, logicalFrame := ctx.logical,
+   fieldNames := ctx.fieldNames}
 
 def Phrase.read (ctx : SyntaxContext) (words : Phrase) (reader : Parse α) : Except String α := do
   let (value, rest) ← Pass.finish reader (words.cursor ctx)
@@ -100,11 +103,7 @@ theorem Phrase.read_iff (reader : Parse α) (words : Phrase) :
     by_cases full : rest.pos = words.length <;>
       simp [Pass.finish, h, full, failAt, and_assoc, EStateM.Result.ok.injEq, bind, Except.bind, pure, Except.pure]
 
-private def named : Parse Token := do
-  let t ← take
-  let text := Frame.symbolText t
-  unless Identifier.valid text (allowHyphen := true) do syntaxError t "expected a physical symbol"
-  return {t with text}
+private abbrev named := Frame.parseName
 
 structure Opening where
   site : Site
@@ -268,6 +267,13 @@ private def statement (logical : Bool) : Parse Statement := do
     let fresh ← accept ":="
     unless fresh do expect "="
     return .tuple keys fresh (← commaList expression)
+  if logical && first == "place" && (next == ".." || Identifier.valid next) then
+    discard take
+    return .aliases (← commaList Frame.PlaceBinding.parse)
+  if logical && next == "=" && (← get).fieldNames[first]?.any (!·.2.isEmpty) then
+    let dst ← expression 12
+    expect "="
+    return .write dst (← expression) none
   if next == "=" || next == ":=" then
     let dst ← named
     discard take

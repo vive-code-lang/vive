@@ -16,7 +16,7 @@ inductive Destination where
 def Destination.type? : Destination → Read (Option String)
   | .place n | .word n => typeOf n
   | .binding key fresh => do
-    let ty ← if fresh then pure none else typeOf key
+    let ty ← if fresh then pure none else nameType key
     return ty <|> (← read).source.defaults.named[key]?
 
 private def resultHints (dest : Option (List Destination)) (expected : Option String) :=

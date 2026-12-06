@@ -361,7 +361,8 @@ compiler substitutes the actual type arguments. This declaration
 reads no value and can precede construction of the record. Use
 `pack result ..` once the fields are live.
 
-`place` gives a lexical name to an existing field. `place cursor.pos`
+`place` gives a lexical name to a typed place. `place lane = lane0`
+binds the entire `lane0` under the name `lane`. `place cursor.pos`
 binds `pos`, `place offset = cursor.pos` binds `offset`, and
 `place ..cursor` binds every direct field by its declared name.
 Items separated by commas are introduced in order. A path consists of a
@@ -370,7 +371,7 @@ Shadowing the root later leaves the binding attached to the original
 place. A duplicate name in the current scope is an error.
 
 Each use, including forwarding by `..`, reads, edits, transfers or
-borrows the corresponding field under the ordinary rules for that
+borrows the corresponding place under the ordinary rules for that
 operation. The declaration allocates no storage, changes no ownership
 and starts no loan. [Example with both exits](../../core/tests/integration/source_forms/live_fields.vive)
 
@@ -1377,7 +1378,7 @@ logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
                  | frame-assignment, [ "or", "return", [ logical-values ] ]
                  | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value
                  | CORE-NAME, { ",", CORE-NAME }, ":=", logical-values
-                 | logical-update
+                 | logical-places | logical-update
                  | ( logical-operation, frame-arguments | call-policy, logical-operation, policy-arguments ), [ frame-successors | "either" | "or", "retry" ]
                  | "guard", logical-values, [ frame-successors ]
                  | "if", logical-condition, ( ( "return" | "fail" ), [ logical-values ] | "break" | "continue" | "goto", CORE-NAME )
@@ -1395,6 +1396,10 @@ logical-control = ( fragment-call | lexical-head | logical-using | "on", "fail" 
                 | "match", logical-value, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
 logical-iteration = "for", CORE-NAME, [ ",", CORE-NAME ], "in", logical-value,
                     [ "over", [ logical-value ], "..", logical-value ] ;
+logical-places = "place", place-alias, { ",", place-alias } ;
+place-alias = alias-part, "=", alias-path | "..", alias-path | alias-path, ".", alias-part ;
+alias-path = alias-part, { ".", alias-part } ;
+alias-part = CORE-NAME | family-name ;
 logical-opening = "with", ( "edit" | "move" ), place-path, [ "as", ( logical-field-bindings | logical-case-bindings ) ] ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-NAME } ;
 logical-case-bindings = CORE-NAME, "(", [ CORE-NAME, { ",", CORE-NAME }
@@ -1486,7 +1491,7 @@ logical-statement = logical-cleanup, ";" | static-bytes, ";" | "with", "ambient"
                   | ( "return" | "fail" ), [ logical-values ], ";"
                   | ( "break" | "continue" ), ";"
                   | "on", "fail", ( frame-block | frame-statement )
-                  | logical-opening, frame-block
+                  | logical-places, ";" | logical-opening, frame-block
                   | "retry", frame-block | logical-iteration, frame-block
                   | frame-assignment, ";" ;
 

@@ -281,7 +281,7 @@ logical-line = ( "let", ( "..", CORE-NAME | logical-local, { ",", logical-local 
                  | frame-assignment, [ "or", "return", [ logical-values ] ]
                  | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value
                  | CORE-NAME, { ",", CORE-NAME }, ":=", logical-values
-                 | logical-update
+                 | logical-places | logical-update
                  | ( logical-operation, frame-arguments | call-policy, logical-operation, policy-arguments ), [ frame-successors | "either" | "or", "retry" ]
                  | "guard", logical-values, [ frame-successors ]
                  | "if", logical-condition, ( ( "return" | "fail" ), [ logical-values ] | "break" | "continue" | "goto", CORE-NAME )
@@ -299,6 +299,10 @@ logical-control = ( fragment-call | lexical-head | logical-using | "on", "fail" 
                 | "match", logical-value, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
 logical-iteration = "for", CORE-NAME, [ ",", CORE-NAME ], "in", logical-value,
                     [ "over", [ logical-value ], "..", logical-value ] ;
+logical-places = "place", place-alias, { ",", place-alias } ;
+place-alias = alias-part, "=", alias-path | "..", alias-path | alias-path, ".", alias-part ;
+alias-path = alias-part, { ".", alias-part } ;
+alias-part = CORE-NAME | family-name ;
 logical-opening = "with", ( "edit" | "move" ), place-path, [ "as", ( logical-field-bindings | logical-case-bindings ) ] ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-NAME } ;
 logical-case-bindings = CORE-NAME, "(", [ CORE-NAME, { ",", CORE-NAME }
@@ -390,7 +394,7 @@ logical-statement = logical-cleanup, ";" | static-bytes, ";" | "with", "ambient"
                   | ( "return" | "fail" ), [ logical-values ], ";"
                   | ( "break" | "continue" ), ";"
                   | "on", "fail", ( frame-block | frame-statement )
-                  | logical-opening, frame-block
+                  | logical-places, ";" | logical-opening, frame-block
                   | "retry", frame-block | logical-iteration, frame-block
                   | frame-assignment, ";" ;
 

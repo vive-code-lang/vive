@@ -9,6 +9,31 @@ namespace Vive.Surface.Frame
 def symbolText (t : Token) : String :=
   if t.text.startsWith "`" then t.text.drop 1 |>.dropRight 1 else t.text
 
+def parseName : Parse Token := do
+  let t ← Surface.take
+  let s := symbolText t
+  unless Identifier.valid s (allowHyphen := true) do Surface.syntaxError t "expected a place or label name"
+  return {t with text := s}
+
+/-- A missing name selects every direct field of the written place. -/
+structure PlaceBinding where
+  target : Token
+  path : String
+  alias? : Option Token
+
+def PlaceBinding.parse : Parse PlaceBinding := do
+  let all ← Surface.accept ".."
+  let first ← parseName
+  let explicit := !all && (← Surface.accept "=")
+  let target ← if explicit then parseName else pure first
+  let mut last := target
+  let mut path := target.text
+  while ← Surface.accept "." do
+    last ← parseName
+    path := path ++ "." ++ last.text
+  unless all || explicit || path.contains '.' do Surface.syntaxError target "expected a record field"
+  return ⟨target,path,if all then none else some (if explicit then first else last)⟩
+
 open scoped Vive.Surface.Pass.Recursion in
 /-- Collect one compound operand. Commas inside type arguments and windows
     belong to that operand. The lexer can produce >> for two closing angles. -/
