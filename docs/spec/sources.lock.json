@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "0406de824055cf2d8915f0ce01d80094d4c1971d",
+  "reviewed_commit": "b1cba029a3c182417959bbea5d1644b3fcb6eb1c",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18904,5 +18904,5 @@
       "path": "core/Vive/Core/Native/LinkedChoice.lean"
     }
   ],
-  "review_reason": "Review uniform static tables, cell indexing and linked value dispatch."
+  "review_reason": "Review single results, aligned window expansion, linked call eligibility and scalar trials."
 }

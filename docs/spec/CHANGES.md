@@ -99,6 +99,17 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   to linked workers, one [call site](../../core/design/packages.md#compile-a-host-export-with-its-callees)
   can prepare the arguments for every case.
 
+- [Return one value](../../surface/SYNTAX.md#return-one-value) with
+  `fn half x => x >> 1` under `places: word`, or specify the type
+  with `-> :u32`. A framed caller binds an unnamed output by position
+  ([VC-003](../../surface/spec/SPEC.md#vc-003)).
+- [`ByteWindows`](../../surface/SYNTAX.md#visit-a-collection) opens
+  corresponding rows of several byte views, each with its own signed pitch.
+- The [bounds solver](../../core/design/loop-optimizer.md#when-a-check-can-disappear)
+  tries independent input values before searching for a proof. It can
+  keep an access check after a failed trial. Removing a check still
+  requires a certificate.
+
 Existing callers need no changes.
 
 ## Draft 455 / contract 468 — share row algorithms and call signatures
@@ -8608,3 +8619,5 @@ Interface review at `2b394476a3d8702fc933ca0facc2c99c46a7286f`: Review shared by
 Interface review at `02afc3ed2abd5171818a1324d3adde8ac108090d`: Review checked ordinal products, shared C declarations and the native packed transpose.
 
 Interface review at `0406de824055cf2d8915f0ce01d80094d4c1971d`: Review uniform static tables, cell indexing and linked value dispatch.
+
+Interface review at `b1cba029a3c182417959bbea5d1644b3fcb6eb1c`: Review single results, aligned window expansion, linked call eligibility and scalar trials.
