@@ -22,7 +22,7 @@ def writable (vars : C.Objects.Machine.Vars) : C.Scalar.Place → Bool
 
 def writes (vs : C.Objects.Machine.Vars) : Block → Bool
   | .ret .. | .jump .. | .branch .. => true
-  | .assign p .. | .byte _ {action := .load p, ..} |
+  | .assign p .. | .equal p .. | .byte _ {action := .load p, ..} |
     .object (.fill p ..) | .object (.window p ..) | .object (.project p ..) | .object (.read p ..) => writable vs p
   | .object (.write _ g ..) => C.Objects.Machine.kind vs g.view == some "vv_mutbytes"
   | .packed t => match t.action with

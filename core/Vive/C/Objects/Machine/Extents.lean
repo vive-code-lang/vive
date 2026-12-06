@@ -104,6 +104,7 @@ theorem keepsBlock (b : Block) (h : b.eval vs v heap base = some out) : Status.k
   case ret | jump => cases h; rfl
   case branch | fragment => strip h; cases h; rfl
   case assign => strip h; strip h; cases h; rfl
+  case equal => strip h; strip h; strip h; strip h; cases h; rfl
   case byte =>
     obtain ⟨f,get,rfl⟩ := Option.map_eq_some'.mp h
     exact accessed get

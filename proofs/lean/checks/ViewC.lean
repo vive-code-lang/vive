@@ -171,6 +171,20 @@ run_cmd
     throwError "accepted a little-endian lane index in a big-endian map"
 
 run_cmd
+  let input ← IO.ofExcept (Vive.Compiler.fromSource
+    "fn same(a b:view<i16>) -> ok:word = a == b")
+  let r : Request := {symbol := "vive_entry"}
+  let g ← IO.ofExcept (Objects.specialize r input "same")
+  let worker ← IO.ofExcept (r.prepare g "same")
+  let raw ← IO.ofExcept (r.emit input "same")
+  let read := ObjectExports.readArtifact g worker.lowering "same" r.symbol
+  let _ ← IO.ofExcept (read (.ok raw))
+  for (before,after) in [("p0, n0, sizeof *p0", "p0, n1, sizeof *p0"), ("== 0); goto", "!= 0); goto")] do
+    let definitions := raw.unit.definitions.map (·.replace before after)
+    if (read (.ok {raw with unit := {raw.unit with definitions}})).isOk then
+      throwError "accepted the wrong element count or comparison result"
+
+run_cmd
   let input ← Vive.Compiler.load "../../core/tests/integration/object_views/access.vive"
   let root := "copy_pairs"
   let r : Request := {symbol := "vive_entry"}
@@ -238,6 +252,8 @@ run_cmd
     unless Vive.C.Copying.Ordered.Checked clang header do throwError "unproved ordered copy"
   let stale := header.replace "dst + to, dst + from, count" "dst + to, src + from, count"
   if Vive.C.Copying.Ordered.Checked true stale then throwError "read stale bytes in an overlapping copy"
+  let wrongSize := header.replace "room / size" "room / alignment"
+  if (Vive.C.Views.Runtime.inspect? true wrongSize).isSome then throwError "lost element count scaling"
   let wrongTail := header.replace "from = reverse ? n - count : 0" "from = reverse ? n - done : 0"
   if Vive.C.Copying.Ordered.Checked false wrongTail then throwError "repeated the wrong suffix on the final copy"
   let altered := header.replace "y + tail - x < width" "y + tail - x <= width"

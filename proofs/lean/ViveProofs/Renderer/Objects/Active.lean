@@ -8,7 +8,7 @@ open Reference.Typed
 variable {q : CheckedProc} {ctx : Scope} {op : Core.Op}
 
 def extra : Core.Op → Bool
-  | .object .. | .endLoans .. | .scalar .. | .move .. => true
+  | .object .. | .endLoans .. | .scalar .. | .move .. | .equalViews .. => true
   | _ => false
 
 def atomic (op : Core.Op) := Views.atom op || extra op
@@ -50,7 +50,7 @@ private theorem extra_preserve (h : extra op) : Preserves env op := by
   cases op <;> try contradiction
   case object => exact state.objects types.1 ran pass reads (by unfold Fresh; intros; trivial)
   case scalar => simpa only [pass] using state.scalar types reads ran
-  case move | endLoans => exact state.simple types.1 reads ran pass rfl (by unfold Fresh; intros; trivial)
+  case move | endLoans | equalViews => exact state.simple types.1 reads ran pass rfl (by unfold Fresh; intros; trivial)
 
 theorem active (ok : atomic op) (typed : Core.Typing.WellTyped p root notes) (call : Dispatch p root notes)
     (here : Active p root notes policy q start pc slots) (fetch : q.code[pc]? = some (.step op y n)) :
@@ -62,6 +62,7 @@ theorem active (ok : atomic op) (typed : Core.Typing.WellTyped p root notes) (ca
   have possible : ∃ effect, runOp policy slots m op = .ok effect := by
     cases op <;> try contradiction
     case object => exact (st.forget.facts (args := #[])).runs (.inr (.inl (object_inputs types reads)))
+    case equalViews => exact (st.forget.facts (args := #[])).runs (.inr (.inl (equal_views types reads)))
     case scalar => exact (st.forget.facts (args := #[])).runs (scalar_inputs types reads)
     case move src dst =>
       have refs := sources reads

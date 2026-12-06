@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Public.Arguments
+import Vive.C.Views.Runtime.Elements
 
 namespace Vive.C.Objects.Public
 open Machine (Bases)
@@ -53,6 +54,36 @@ private theorem division {n k : Nat} (h : 0 < k) : n ≤ (2^64-1) / k ↔ n*k < 
 theorem checked_iff (decl : eligible ps i) : checked ps args base i ↔ safe ps args base i := by
   simp only [eligible,Bool.and_eq_true,decide_eq_true_eq] at decl
   simp [checked,safe,amount,division decl.1.2]
+
+open Core.ByteRanges in
+/-- A direct or cached typed guard implements the geometry and byte-range
+    checks recorded by the public reader. The argument stays in elements. -/
+theorem element_check {size alignment : UInt64} (decl : eligible ps i) (stride : (param ps i).stride = size.toNat)
+    (align : (param ps i).align = alignment.toNat) (rt : Views.Helpers.Linked h) :
+    Views.Runtime.Elements.valid (address args base i) args[i]!.count size alignment ↔
+      checked ps args base i ∧
+        Views.Test.passes (addresses ps args base) ⟨.valid (.view i edit),cached⟩ h := by
+  rw [checked_iff decl]
+  simp only [eligible, Bool.and_eq_true, decide_eq_true_eq, stride, align] at decl
+  have limit := AddressWord.elements_open_iff (by decide) (address args base i).toBitVec
+    args[i]!.count.toNat (2^64-1) size.toNat alignment.toNat decl.1.2
+  dsimp only at limit
+  rw [Views.Runtime.Elements.valid_iff _ _ _ _ decl.1.2 decl.2, limit]
+  let view := (Views.Region.view i edit).range (addresses ps args base)
+  have opens : Views.Test.passes (addresses ps args base) ⟨.valid (.view i edit),cached⟩ h =
+      (AddressWord.ofView view).opens := by
+    cases cached <;> simp [Views.Test.passes,rt.open_,rt.valid,AddressWord.opens64,opens_eq_valid,view]
+  rw [opens]
+  simp only [view, safe, amount, addresses, Views.Region.range, AddressWord.ofView, stride, align]
+  let n := args[i]!.count.toNat * size.toNat
+  have exact_ (ok : n < 2^64) : (BitVec.ofNat 64 n).toNat = n := Nat.mod_eq_of_lt ok
+  have zero_ : args[i]!.count = 0 ↔ args[i]!.count.toNat = 0 := by simp [← UInt64.toNat_inj]
+  rw [zero_]
+  constructor
+  · rintro ⟨a,b,_,ok⟩
+    exact ⟨⟨by omega,a⟩,ok⟩
+  · rintro ⟨⟨b,a⟩,ok⟩
+    exact ⟨a,by omega,exact_ b,ok⟩
 
 private theorem selected (h : (param ps i).checked) : i ∈ positions ps Shape.checked := by
   cases found : ps[i]? with

@@ -33,7 +33,7 @@ private def exportReport (e : Rendered.ObjectExports.Artifact p l root symbol ac
     (mode.assumptions e.worker.link.image.scope.alignments.borrowed ++ ["For an admitted call the initial slots have the declared types, occupancy and scalar representations. Each supplied view has its complete extent in a live backing allocation, and each result pointer denotes aligned writable storage",
      "Region sizes fit size_t, addresses do not wrap, and allocation bases support the alignments of typed window openings inside the worker",
      "The range helpers implement the specified policy, as proved for a checked active runtime header",
-     "LP64 little-endian C ABI, valid restrict and typed pointers, integer macros, arithmetic signed right shift, GCC/Clang overflow builtins and active C layout assertions. The C frontend, compilation and machine execution are trusted"])
+     "LP64 little-endian C ABI, valid restrict and typed pointers, integer macros, standard memcmp equality, arithmetic signed right shift, GCC/Clang overflow builtins and active C layout assertions. The C frontend, compilation and machine execution are trusted"])
   let w := e.wrapper.header
   let members := e.worker.link.image.all
   let blocks := (members.map fun f => (Native.ObjectC.Group.positions f.proc).length).sum
@@ -44,9 +44,10 @@ private def exportReport (e : Rendered.ObjectExports.Artifact p l root symbol ac
 
 /-- Public C wrappers for a graph using typed objects. -/
 def objectExport? (g : Checked) (q : CheckedProc) (product : Thunk (Result C.Export)) : Option Value := do
-  guard (Native.ObjectC.applicable g)
+  let objects := Native.ObjectC.applicable g
+  guard (objects || g.procs.any fun f => f.code.any (· matches .step (.equalViews ..) ..))
   let name := q.decl.name
-  let missing (why : String) := if q.decl.args.any (fun i => i.ty.isByteView || (i.ty matches .view ..))
+  let missing (why : String) := if objects && q.decl.args.any (fun i => i.ty.isByteView || (i.ty matches .view ..))
     then some (unsupported g name none why) else none
   let req : Rendered.Request := {symbol := "vive_entry"}
   let .ok callable := req.prepare g name | missing "missing public lowering"

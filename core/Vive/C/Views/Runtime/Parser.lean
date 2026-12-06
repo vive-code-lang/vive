@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Views.Runtime.Model
+import Vive.C.Views.Runtime.Elements
 
 /-! Parse the active function bodies and the descriptor layouts in
     the supplied C header. Substitutions use the target's unsigned
@@ -83,6 +83,7 @@ private def layout (header name fields : String) : Option Unit := do
   guard (actual == decl)
 
 def library (clang : Bool) (header : String) : Option Library := do
+  Elements.read header
   layout header "vv_slice" "const void *data; size_t len;"
   layout header "vv_bytes" "const uint8_t *data; size_t len;"
   layout header "vv_mutbytes" "uint8_t *data; size_t len;"
@@ -94,5 +95,10 @@ def library (clang : Bool) (header : String) : Option Library := do
   let open_ ← get "vv_addr_range_open" ("vv_addr_range *range," ++ range)
   let cached ← get "vv_addr_ranges_overlap" "vv_addr_range a,vv_addr_range b"
   return ⟨valid,overlap,open_,cached⟩
+
+theorem read_elements (ok : library clang header = some lib) : Elements.read header = some () := by
+  cases h : Elements.read header with
+  | none => simp [library,h] at ok
+  | some _ => rfl
 
 end Vive.C.Views.Runtime.Parser

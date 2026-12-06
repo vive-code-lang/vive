@@ -16,6 +16,7 @@ inductive Block where
   | packed (access : Views.Packed)
   | fragment (f : Scalar.Fragment)
   | object (cmd : Command)
+  | equal (dst left right : Place) (target : String)
   deriving DecidableEq, Repr
 
 private def parsePlain : Tokens → Option Block
@@ -34,10 +35,28 @@ private def parsePlain : Tokens → Option Block
     | ⟨[],[.branch t y],n⟩ => return .branch t y n
     | _ => return .fragment f
 
+private def member (field : String) (ts : Tokens) : Option (Place × Tokens) := do
+  let (.load (.outer (.field p key)),rest) ← Scalar.Parser.head (2 * ts.length + 1) {} ts | none
+  guard (key == field)
+  return (p,rest)
+
+/-- All repeated operands must refer to the same descriptors. -/
+private def comparison (ts : Tokens) : Option Block := do
+  let (.outer dst,.symbol "=" :: ts) ← Scalar.Parser.object {} ts | none
+  let (x,.symbol "==" :: ts) ← member "len" ts | none
+  let (y,.symbol "&&" :: .symbol "(" :: .symbol "!" :: ts) ← member "len" ts | none
+  let (empty,.symbol "||" :: .name "memcmp" :: .symbol "(" :: ts) ← member "len" ts | none
+  let (left,.symbol "," :: ts) ← member "data" ts | none
+  let (right,.symbol "," :: ts) ← member "data" ts | none
+  let (count,.symbol ")" :: .symbol "==" :: .number 0 :: .symbol ")" :: .symbol ";" :: ts) ← member "len" ts | none
+  guard (x = empty ∧ x = left ∧ x = count ∧ y = right)
+  let (target,[]) ← Scalar.Parser.jump ts | none
+  return .equal dst x y target
+
 def parseBlock (reg : Declarations.Registry) (w : Worker) (tokens : Tokens) : Option Block := do
   if let some f := Parser.fragment tokens then
     if let some op := (infer reg w f).bind (compile · f) then return .object op
-  parsePlain tokens
+  parsePlain tokens <|> comparison tokens
 
 structure Support where
   registry : Declarations.Registry
@@ -89,12 +108,26 @@ def access (vars : Vars) (values : Slots) (m : Memory) (bases : Bases)
     let value ← (env vars values bases).word src
     return ⟨t.success,values,← Views.Packed.store Views.Packed.portable (ptr v) m i 0 .u8 value⟩
 
+/-- Unequal lengths and empty ranges bypass memcmp. Otherwise both
+    complete ranges must be readable, including the final octet. -/
+def equalBytes (m : Memory) (a b : View) : Option Bool := do
+  let n := a.length.toNat
+  if n ≠ b.length.toNat then return false
+  if n = 0 then return true
+  let x ← m[a.region]?
+  let y ← m[b.region]?
+  guard (a.start.toNat + n ≤ x.size ∧ b.start.toNat + n ≤ y.size)
+  return (List.range n).all fun i => x[a.start.toNat + i]! == y[b.start.toNat + i]!
+
 def Block.eval (vars : Vars) (values : Slots) (m : Memory) (bases : Bases) : Block → Option Status
   | .ret ok => some (.returned ok values m)
   | .jump label => some (.running ⟨label,values,m⟩)
   | .assign p x label => do
     let n ← x.eval (lookup vars values)
     return .running ⟨label,← put vars values p n.val,m⟩
+  | .equal p left right label => do
+    let same ← equalBytes m (← descriptor vars values left) (← descriptor vars values right)
+    return .running ⟨label,← put vars values p (if same then 1 else 0),m⟩
   | .branch t y n => do
     let flag ← test vars values t
     return .running ⟨if flag then y else n,values,m⟩

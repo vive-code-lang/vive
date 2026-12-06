@@ -23,36 +23,17 @@ structure Wrapper where
 
 namespace Parser
 
-/-- Read both the scaling limit and conditional address alignment.
-    Every operand identifies the same pointer/count parameter. -/
-private def aligned (args : List Formal) : Tokens → Option (Nat × Tokens)
-  | .name "if" :: .symbol "(" :: .name len :: .symbol ">" :: .name "SIZE_MAX" ::
-    .symbol "/" :: .name "sizeof" :: .symbol "*" :: .name name :: .symbol "||" ::
-    .symbol "(" :: .name amount :: .symbol "&&" :: .symbol "(" :: .name "uintptr_t" ::
-    .symbol ")" :: .name ptr :: .symbol "%" :: .name "alignof" :: .symbol "(" ::
-    .name ty :: .symbol ")" :: .symbol ")" :: .symbol ")" :: ts => do
-    guard (name == ptr && len == amount)
-    let i ← (args.map Formal.name).idxOf? name
+/-- A scaled guard is both a geometry check and a range opening. Read
+    the count, sizeof operand and alignment from the same C parameter. -/
+private def elements (args : List Formal) : Views.Guards.Extent
+  | .name ptr :: .symbol "," :: .name count :: .symbol "," :: .name "sizeof" :: .symbol "*" ::
+    .name data :: .symbol "," :: .name "alignof" :: .symbol "(" :: .name ty :: .symbol ")" :: rest => do
+    let i ← (args.map Formal.name).idxOf? ptr
     let arg ← args[i]?
-    let .span _ elem .. := arg.shape | none
-    guard (arg.extent == some len && elem == ty)
-    return (i,← Scalar.Parser.Tuple.decline none ts)
+    let .span edit elem .. := arg.shape | none
+    guard (data == ptr && arg.extent == some count && elem == ty)
+    return (.view i edit,rest)
   | _ => none
-
-private def guards (args : List Formal) : Nat → Views.Guards.Cache → Tokens →
-    List String × List Nat × List Views.Test × Tokens
-  | 0,cache,ts => (cache.map Prod.fst,[],[],ts)
-  | n+1,cache,ts =>
-    match aligned args ts with
-    | some (idx,tail) =>
-      let (ids,measured,tests,end_) := guards args n cache tail
-      (ids,idx::measured,tests,end_)
-    | none =>
-      match Views.Guards.next (extent args) (Scalar.Parser.Tuple.decline none) cache ts with
-      | none => (cache.map Prod.fst,[],[],ts)
-      | some (more,range,tail) =>
-        let (ids,measured,tests,end_) := guards args n more tail
-        (ids,measured,range ++ tests,end_)
 
 private def cast (edit : Bool) (elem : String) : Tokens → Option Tokens
   | .symbol "(" :: .name "uint8_t" :: .symbol "*" :: .symbol ")" :: tail => if edit then some tail else none
@@ -79,7 +60,8 @@ def parse (reg : Registry) (text : String) : Option Wrapper := do
   let (name,params,ts) ← signature reg text
   let (args,outs) := params.span (!·.shape.output)
   let outputs ← outs.mapM Formal.result?
-  let (ids,shape,tests,tail) := guards params ts.length [] ts
+  let guards : Views.Guards.Reader := ⟨extent params, Scalar.Parser.Tuple.decline none, elements params⟩
+  let (ids,shape,tests,tail) := guards.parse ts
   let (operands,defs,slices,ts) ← locals 0 args tail
   let (call,end_) ← Scalar.Parser.Tuple.caller ts
   let temps := call.staged

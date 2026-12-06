@@ -890,7 +890,12 @@ complete elements fit from the given address before multiplying the
 count by the element size. An empty view may have a null address.
 The [range proof](../Vive/Core/ByteRanges/AddressWord.lean)
 relates this count limit to opening the exact byte range.
-The host supplies live storage of the declared length.
+The [C reader](../Vive/C/Objects/Public/Parser.lean) checks that the
+pointer, count, size and alignment all refer to the same argument.
+It recognizes both [typed range helpers](../Vive/C/Views/Runtime/Elements.lean)
+in the active runtime header. For comparison of two byte windows
+it interprets the standard C `memcmp` result. The host supplies live
+storage of the declared length.
 Restricted fields in slices are
 checked on entry. Raw views check fields when reading an element.
 An inline procedure can [read a shared store or forward it](#forward-a-store-from-an-inline-entry)

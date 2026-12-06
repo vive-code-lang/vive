@@ -27,6 +27,9 @@ def plain (s : Scope) : Instr → Block → Prop
   | .ret x,.ret y => x = y
   | ins,.jump l => moves s l ins
   | .step (.len d a) y _,.assign p x l => s.address d = some p ∧ s.len a x ∧ l = C.label y
+  | .step (.equalViews d a b) y _,.equal p left right label =>
+    s.address d = some p ∧ s.kind a = .view 1 ∧ s.home a = some left ∧
+      s.kind b = .view 1 ∧ s.home b = some right ∧ label = C.label y
   | .step (.cmp f a b) y n,.branch x yes no => s.comparison f a b = some x ∧ yes = C.label y ∧ no = C.label n
   | _,_ => False
 
