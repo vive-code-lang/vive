@@ -627,6 +627,11 @@ current bit before entering the indented body. A zero mask skips the
 body. Here `bits` is a copy so the caller retains `mask`. See the
 [complete selection example](../core/tests/integration/packages/record-client.vive).
 
+Use `ScanBits(i, bits)` to clear the current bit after the body
+finishes. Breaking out of the scan leaves that bit and the higher bits
+in `bits`. Keep the mask unchanged in the body and let each continuing
+iteration reach the end. Use `DrainBits` if the body needs `continue`.
+
 To hold a host allocation in a collection, put a private token next to
 the data it protects. A [C disposer](../core/design/packages.md#retain-a-host-owner)
 releases the token when Vive drops the item.

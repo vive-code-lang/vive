@@ -5,3 +5,10 @@ fragment DrainBits(index, pending)
   while pending != 0
     ctz index pending
     pending &= pending -% 1
+
+# The current bit stays set throughout the body. Advancing consumes it.
+fragment ScanBits(index, pending)
+  while pending
+    ctz index pending
+    ..body
+    pending &= pending -% 1

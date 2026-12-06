@@ -727,6 +727,7 @@ schema = { path = "../schema" }
 observation = "vive_observe"
 boundary = "vive_boundary"
 selected = "vive_selected"
+pending_from = "vive_pending_from"
 compare_samples = "vive_compare_samples"
 row_peaks = "vive_row_peaks"
 edit_rows = "vive_edit_rows"
@@ -769,6 +770,10 @@ edit_rows = "vive_edit_rows"
     assert selected(mask, 2, ctypes.byref(result)) and result.value == 127
     assert not selected(mask, 1, ctypes.byref(result)) and result.value == 127
     assert selected(0, 0, ctypes.byref(result)) and result.value == 0
+    pending = ctypes.CDLL(str(library)).vive_pending_from
+    pending.argtypes, pending.restype = selected.argtypes, selected.restype
+    for first in (0, 2, 64):
+        assert pending(mask, first, ctypes.byref(result)) and result.value == mask >> first << first
     compare = ctypes.CDLL(str(library)).vive_compare_samples
     compare.argtypes = observe.argtypes
     compare.restype = ctypes.c_bool

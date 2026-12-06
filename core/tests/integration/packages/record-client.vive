@@ -118,3 +118,8 @@ fn selected(mask limit) -> order
     acc = acc *% 64 +% index
   drop selection
   return acc
+
+fn pending_from(mask first) -> pending
+  pending = mask
+  expand ScanBits(i, pending)
+    if i >= first break
