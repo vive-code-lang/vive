@@ -27,6 +27,16 @@ def evaluatesInput : Expr → Bool
   | .call t _ => t.text != "group"
   | _ => true
 
+/-- If every position is an input, the forwarded range supplies its
+    own modes. An unmarked edit or take outside it still uses the frame. -/
+def Callable.inputGap (c : Callable) (before after : Nat) : Bool :=
+  c.frame.logical.any fun m =>
+    let stop := c.frame.entry.length - after
+    m.success.isEmpty && m.failure.isEmpty && c.frame.entry.zipIdx.all fun (entry,i) =>
+      match entry with
+      | .slot f => f.live && ((before ≤ i && i < stop) || (c.mode f).argument.isEmpty)
+      | _ => false
+
 private def evaluatesForwarded (cursor : Cursor) : Bool :=
   match Surface.expression 1 cursor with
   | .ok (.call _ args) _ | .ok (.propagate _ (.call _ args)) _ => args.any evaluatesInput
@@ -45,12 +55,12 @@ def physicalArguments (callee : Callable) : Compile Bool := do
   let mut count := if ts[i]?.any (·.text == ")") then 0 else 1
   let mut places := true
   let mut compound := false
-  let mut forwarded := false
+  let mut forwarded := none
   let mut mode := false
   while i < ts.size do
     let t := ts[i]!.text
     if t == ".." && depth == 1 && ["(",","].contains ts[i-1]!.text &&
-        ts[i+1]?.any (fun n => n.text == ")" || n.text == ",") then forwarded := true
+        ts[i+1]?.any (fun n => n.text == ")" || n.text == ",") then forwarded := some (count-1)
     if depth == 1 && ["(",","].contains ts[i-1]!.text && ["edit","move","&"].contains t &&
         !ts[i+1]?.any (fun n => n.text == ")" || n.text == ",") then mode := true
     if t == "," && depth == 1 then count := count+1
@@ -63,9 +73,11 @@ def physicalArguments (callee : Callable) : Compile Bool := do
       if depth == 0 then
         let suffix := ts[i+1]?.map (·.text)
         if suffix.any (fun n => ["else","->","either"].contains n) then return true
-        if forwarded then
+        if let some before := forwarded then
           if mode then return false
-          if !callee.logical || (places && !compound) then return true
+          if !callee.logical then return true
+          if places && !compound then
+            return !(suffix == some "?" && callee.inputGap before (count-1-before))
           return !evaluatesForwarded cursor
         if suffix != some "?" || !places || count != callee.frame.entry.length then return false
         return callee.frame.entry.all (fun f => f matches .slot _) &&

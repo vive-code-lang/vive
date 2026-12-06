@@ -60,11 +60,19 @@ fn pair(?low, val x, ?high) -> low high ! low high
 
 A standalone logical call such as `add_to(.., word(n), field.x)?`
 forwards matching input names, including their declared modes, then
-evaluates the supplied arguments. A conversion, arithmetic expression or
-nested call selects this form. A window of a place such as
-`data[start,count]` still counts as a place for frame forwarding.
-Use `invoke` to forward a physical frame
-including result places. [Examples](../core/tests/integration/source_forms/frame_places.py)
+evaluates the supplied arguments. For a procedure with only inputs,
+the short call can widen a value or read a field before its owner is
+edited. For example, these two calls have the same meaning.
+
+```vive
+advance(edit clock, clock.tick)?
+advance(.., clock.tick)?
+```
+
+Here the declaration is `fn advance(edit clock:Clock, previous:word)`.
+The gap supplies `edit clock`. Write `invoke` when you want to pass
+physical places, including destinations. [Forwarding rules](spec/SPEC.md#physical-frame-procedures)
+and [examples](../core/tests/integration/source_forms/frame_places.py)
 
 To pass fields by name, use `place`. For example, suppose `meter.counter`
 has fields `total` and `step`, and `advance` takes `edit total, step`.

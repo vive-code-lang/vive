@@ -177,7 +177,10 @@ private def valueCall? (ctx : SyntaxContext) (words : Phrase) (op : Operation) (
   if op.operands.contains ".." then
     let .ok e := words.read ctx Surface.expression | return none
     let some (_, args) := invocation e | return none
-    return if args.any marked || sig.logical && args.any Surface.Frame.evaluatesInput then some e else none
+    let before := op.operands.idxOf ".."
+    let inputs := (suffix matches .edge .propagate) && op.windows?.isNone &&
+      sig.inputGap before (op.operands.length-1-before)
+    return if inputs || args.any marked || sig.logical && args.any Surface.Frame.evaluatesInput then some e else none
   let physical := (suffix matches .edge .propagate) && op.operands.length == sig.frame.entry.length &&
     sig.frame.formals.any (!·.live)
   if physical then return none

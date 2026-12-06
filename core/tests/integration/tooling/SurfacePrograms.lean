@@ -711,6 +711,17 @@ fn copy edit x y
 fn forward edit x y
   copy(.., edit y)?
 
+fn add(edit out:word, n:word)
+  out +%= n
+fn widen(edit out:word, n:u8)
+  add(..)?
+
+record Counter total spare:word derive copy forget
+fn advance(edit counter:Counter, prior:word)
+  counter.total = prior +% 1
+fn update(edit counter:Counter)
+  advance(.., counter.total)?
+
 fn decimal val x:f32 -> value:f32
   value = x * (1.5 + -0.25)
 fn times val x y:f64 -> result:f64
@@ -748,8 +759,8 @@ fn run(n:word) -> count:word
   let (files,p) ← unit callSyntax
   let catalog := fileCatalog files p
   framedEdits catalog p [("cut", "src", "other"), ("cached", "src", "other"), ("write_next", "u16be", "u16le"), ("times", "*", "+"),
-    ("decimal", "1.5", "1.25"), ("plus", "+%", "-%")]
-  for name in ["result","observed","tail","forward","local_result"] do
+    ("decimal", "1.5", "1.25"), ("plus", "+%", "-%"), ("update", "total", "spare")]
+  for name in ["result","observed","tail","forward","widen","local_result"] do
     let (g,names) ← IO.ofExcept (p.prepareRoots name)
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names name)
     discard <| IO.ofExcept (Framed.certify (← IO.ofExcept (Whole.certify catalog v)))

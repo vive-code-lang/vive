@@ -361,7 +361,20 @@ consecutive places up to the next comma. For example, `pair(edit a[i].x
 b[j].y, mode)?` edits both fields. Each place retains its own evaluation
 order, permissions and loan checks. Use commas between computed arguments.
 
-A logical call in an expression can forward any one contiguous run of matching input names. In `next = read(.., width)?`, lookup binds the prefix to the caller's places in the callee's input order. The receiving logical signature supplies each forwarded place's edit or move mode. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression. A standalone logical call with a forwarded range uses this input convention when an explicit operand has an edit, move or borrow marker, or computes a value such as a conversion or nested call. With only places and literals, the range supplies the whole frame. Standalone `invoke`, `try` and explicit branch continuations forward the whole physical frame, including result places.
+A logical call in an expression can forward any one contiguous run of matching input names. In `next = read(.., width)?`, lookup binds the prefix to the caller's places in the callee's input order. The receiving logical signature supplies each forwarded place's edit or move mode. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression. A standalone logical call with a forwarded range uses this input convention when an explicit operand has an edit, move or borrow marker, or computes a value such as a conversion or nested call.
+
+A standalone `f(..)?` also follows the logical input convention if
+every parameter is live on entry, neither exit declares a result,
+and the range supplies any required edit or move markers. A forwarded
+byte can widen to a word. In `advance(.., clock.tick)?`, the caller
+reads the field before lending `edit clock` to the worker.
+
+If the caller writes only places and literals and needs an unnamed
+destination or an implicit mode on an explicit operand, the range
+supplies the whole frame. An unmarked byte window such as
+`data[start,count]` remains a frame operand. Standalone `invoke`,
+`try` and explicit branch continuations forward the whole physical
+frame, including result places.
 
 In an indented logical procedure, a standalone operation can separate its places by whitespace. For example, `select.eq tag mode 0 cold hot` has the same operands as `select.eq(tag, mode, 0, cold, hot)`. The same rule applies to `invoke send header .. written ?`. A selector or byte window stays attached to its place. An explicit successor stays after the last operand. Parentheses group expression arguments and empty argument lists. Static rows apply this syntax to the authored operands before substituting their values.
 
