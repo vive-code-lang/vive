@@ -12,7 +12,7 @@ def Member (word : String) := word = "*" ∨ Vive.Identifier.valid word
 
 open scoped Pass.Recursion
 
-def Index (raw : String) := Vive.Surface.Frame.placeName raw ∨ Grammar.Lexical.integer raw
+def Index (raw : String) := Frame.Family.indexSymbol raw ∨ Grammar.Lexical.integer raw
 
 def IndexStep (stem : String) (s : Cursor) (v : ForInStep String) (t : Cursor) :=
   if (token s).text = "[" then
@@ -27,7 +27,7 @@ abbrev Indices := Steps IndexStep
 private def step (stem : String) : Parse (ForInStep String) := do
   if ← accept "[" then
     let i ← take
-    unless Vive.Surface.Frame.placeName i.text do discard (number i)
+    unless Frame.Family.indexSymbol i.text do discard (number i)
     expect "]"
     return .yield (← referenceFields (stem ++ "[" ++ i.text ++ "]"))
   return .done stem
@@ -38,7 +38,7 @@ private theorem reads_number : Reads (number x) s n t ↔ Grammar.Lexical.Intege
 private theorem step_eq : Reads (step stem) s v t ↔ IndexStep stem s v t := by
   simp only [step,IndexStep,reads_bind]
   by_cases bracket : (token s).text = "[" <;> simp [bracket,reads_ite,and_assoc,exists_and_left]
-  by_cases named : Vive.Surface.Frame.placeName (token (advance s)).text <;>
+  by_cases named : Frame.Family.indexSymbol (token (advance s)).text <;>
     simp [named, Index, discard, reads_number,Grammar.Lexical.integer_iff, referenceFields_iff,
       and_assoc,exists_and_left]
   all_goals intros; constructor

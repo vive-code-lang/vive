@@ -6,6 +6,7 @@ import ViveProofs.Parser.Layout.Retained.Physical
 import ViveProofs.Parser.Layout.Template.Binding
 import ViveProofs.Parser.Layout.Calls.Holes
 import ViveProofs.Parser.Layout.SetList
+import ViveProofs.Parser.Layout.Inputs
 import ViveProofs.Parser.Family.Checked
 import ViveProofs.Parser.Family.Grammar.Checked
 import ViveProofs.Parser.Family.Scope.Interface

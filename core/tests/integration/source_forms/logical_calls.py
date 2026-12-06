@@ -266,6 +266,33 @@ fn caller(flag) -> result used mark
     check_framed(work)
 
 
+def check_positional_groups(work):
+    source = """places: word
+struct Pair left right:word
+private fn ordered x y
+  guard x < y
+private fn reverse edit x y
+  x y = y, x
+private fn difference x y -> d = y - x
+fn caller a b ab -> pass delta bound
+  if try ordered(a b)
+    row := Pair(b a)
+    static for access in [edit]
+      reverse(access row.left row.right)?
+    return 1, difference(row.left row.right)?, max(b -a, ab)
+  return 0, 0, ab
+"""
+    fn = export(work, source, [WORD] * 3)
+    assert observe(fn, 2, 7, 0) == (1, 5, 5)
+    assert observe(fn, 7, 2, 9) == (0, 0, 9)
+    check_framed(work)
+
+    path = work / "one.vive"
+    path.write_text(source.replace("ordered x y\n  guard x < y", "ordered x\n  guard x"))
+    result = subprocess.run([CORE / ".lake/build/bin/vive", "check", path], capture_output=True, text=True)
+    assert result.returncode == 1 and "'ordered' expects 1 arguments" in result.stderr
+
+
 def check_refusal_branch(work):
     source = """places: word
 struct Diagnostic reason:word
@@ -691,7 +718,8 @@ fn caller(val x) -> v
     for call in ["change(..)", "invoke change(..)", "invoke change(_frame 0)"]:
         path.write_text(source.replace("change(..)", call))
         result = subprocess.run([CORE / ".lake/build/bin/vive", "check", path], capture_output=True)
-        assert result.returncode == 1 and b"no visible place" in result.stderr, result.stderr
+        diagnostic = b"no visible place" if ".." in call else b"'change' expects 1 arguments"
+        assert result.returncode == 1 and diagnostic in result.stderr, result.stderr
     vacant = source.replace("change(edit _frame0)", "change() -> _frame0")
     path.write_text(vacant.replace("change(..)", "invoke change(..)"))
     result = subprocess.check_output([CORE / ".lake/build/bin/vive", "run", path, "caller", "3"])
@@ -1841,7 +1869,8 @@ def main():
     for check in (
         check_result_selection, check_selected_window, check_inline_statement, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_tuple_binding, check_trailing_dimensions, check_opened_members,
-        check_anonymous_results, check_result_lifetimes, check_tested_operands, check_refusal_branch, check_variant_retry, check_constructor_ranges,
+        check_anonymous_results, check_result_lifetimes, check_tested_operands, check_positional_groups,
+        check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,
         check_indexed_methods, check_indexed_places, check_projected_capture,

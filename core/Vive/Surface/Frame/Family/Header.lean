@@ -33,13 +33,15 @@ def Scope.rows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
       if tuple && arity != 2 then .error "expected a field name or (field, index)"
       else .ok (fieldRows fields tuple)
 
+def indexSymbol (word : String) := placeName word || (Codes.qualified? word).isSome
+
 /-- An indexed place is substituted as written. Each use resolves the
     index in its own expression context. -/
 def indices (stem : String) : Parse String := do
   let mut path := stem
   while ← accept "[" do
     let i ← take
-    unless placeName i.text do discard (number i)
+    unless indexSymbol i.text do discard (number i)
     expect "]"
     path ← referenceFields (path ++ "[" ++ i.text ++ "]")
   return path

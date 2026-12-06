@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Header
+import Vive.Surface.Frame.Logical.Inputs
 import Vive.Surface.Frame.Logical.CodeScope
 import Vive.Surface.Frame.Logical.Static
 import Vive.Surface.Frame.Logical.Layout.Line
@@ -141,7 +142,7 @@ def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (
   let (groups,scopedBody) ← CodeScope.read path tokens tables.codes names
   let expanded ← Static.expandWithQueries tables path (placeCalls scopedBody)
   let qualified ← CodeScope.resolve path groups expanded.tokens
-  let result ← Updates.expand path (← Layout.read path (markedInputs qualified) tables.codes)
+  let result ← Updates.expand path (← Layout.read path (markedInputs tokens qualified) tables.codes)
   let keys := CodeScope.queries tables.codes groups qualified expanded.queries
   return ⟨result,⟨CodeScope.symbols groups result,keys⟩⟩
 

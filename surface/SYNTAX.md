@@ -86,6 +86,29 @@ count, a byte and a word on refusal. Each failure name denotes its own
 place, so `code:u8` leaves the type of `count` unchanged. Commas are optional
 after a type annotation.
 
+### Pass positional values
+
+Inside a logical procedure, spaces can separate names, literals and
+simple indexed paths in a call or constructor. Here the two constructor
+fields become the two inputs of the tested call.
+
+```vive
+places: word
+struct Point x y:word
+private fn ordered x y
+  guard x < y
+fn width low high -> size
+  p := Point(low high)
+  if try ordered(p.x p.y)
+    return p.y - p.x
+  return 0
+```
+
+`width(2 7)` returns 5. With `width(7 2)`, the test refuses and
+the caller returns 0. Use a comma around a mode or an expression,
+as in `update(edit buffer, start stop, x + 1)?`. In `max(x -y, 0)`
+the subtraction forms one argument.
+
 ### Forward arguments by name
 
 A standalone logical call such as `add_to(.., word(n), field.x)?`

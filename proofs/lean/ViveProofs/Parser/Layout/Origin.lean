@@ -177,7 +177,7 @@ def Prepared (path : String) (codes : Frame.Family.Scope) (names : List Frame.Co
     Calls.Expansion bound.2 0 (placed : Array Token).toList ∧
     Static.Expansion codes path placed expanded ∧
     Frame.Logical.CodeScope.resolve path bound.1 expanded = .ok resolved ∧
-    WrittenBody path (markedInputs resolved) codes tokens ∧
+    WrittenBody path (markedInputs raw resolved) codes tokens ∧
     (⟨tokens,⟨Frame.Logical.CodeScope.symbols bound.1 tokens,
        Frame.Logical.CodeScope.queries codes.codes bound.1 resolved (observed codes path placed)⟩⟩ : ScopedBody) = result
 
@@ -202,35 +202,41 @@ private theorem locations (ts : Array Token) : Static.Traced ts.toList (placeCal
 namespace Arguments
 open Frame.Logical.Arguments Static
 
-/-- Only a separator and an inherited mode can precede the original place.
-    Both carry its location, even when the place came from a static row. -/
+/-- Every inserted marker carries the next operand's site. -/
 private theorem written (h : Traced source out.toList) (hit : t ∈ source) :
-    Traced source (write t mode out).toList ∧ (write t mode out).back? = some t := by
+    Traced source (write t marks out).toList ∧ (write t marks out).back? = some t := by
   have keep : Origin source t := ⟨_, hit, .refl⟩
   have mark (w) : Origin source (t.toSite.token w) := ⟨_,hit,rfl,rfl,Nat.le_refl _,.inr rfl⟩
-  cases mode <;> simp only [write,Array.push_toList,Array.back?_push]
-  · exact ⟨h.append (by simpa [Traced] using keep), trivial⟩
-  · exact ⟨((h.append (by simpa [Traced] using mark ",")).append
-      (by simpa [Traced] using mark _)).append (by simpa [Traced] using keep), trivial⟩
+  induction marks generalizing out with
+  | nil =>
+    simp only [write,Array.push_toList,Array.back?_push]
+    exact ⟨h.append (by simpa [Traced] using keep), trivial⟩
+  | cons word more ih =>
+    rw [write]
+    apply ih
+    rw [Array.push_toList]
+    exact h.append (by simpa [Traced] using mark word)
 
-private theorem traced (st : Traced source out.toList) (input : ts ⊆ source) :
-    Traced source (expand ts out prev s outer).toList ∧
-      (expand ts out prev s outer).back? = (ts.getLast? <|> out.back?) := by
-  induction ts generalizing out prev s outer with
+private theorem traced (st : Traced source out.toList) (input : rest ⊆ source) :
+    Traced source (expand ts seams rest i out s outer).toList ∧
+      (expand ts seams rest i out s outer).back? = (rest.getLast? <|> out.back?) := by
+  induction rest generalizing out i s outer with
   | nil => exact ⟨st, rfl⟩
-  | cons t ts ih =>
-    let next := enter prev t.text s outer
-    obtain ⟨more,last⟩ := written (mode := next.2.2) st (input (List.mem_cons_self ..))
-    obtain ⟨all,end_⟩ := ih (prev := t.text) (s := next.1) (outer := next.2.1) more (fun _ m => input (List.mem_cons_of_mem _ m))
+  | cons t rest ih =>
+    let next := enter ts seams i s outer
+    obtain ⟨more,last⟩ := written (marks := next.2.2) st (input (List.mem_cons_self ..))
+    obtain ⟨all,end_⟩ := ih (i := i+1) (s := next.1) (outer := next.2.1) more (fun _ m => input (List.mem_cons_of_mem _ m))
     refine ⟨all,?_⟩
     rw [expand,end_,last]
-    cases ts <;> simp [List.getLast?_cons]
+    cases rest <;> simp [List.getLast?_cons]
 
-theorem marked (ts : Array Token) :
-    Traced ts.toList (markedInputs ts).toList ∧ (markedInputs ts).back? = ts.back? := by
+theorem marked (raw ts : Array Token) :
+    Traced ts.toList (markedInputs raw ts).toList ∧ (markedInputs raw ts).back? = ts.back? := by
   unfold markedInputs
+  dsimp only
   split
-  · simpa [Array.emptyWithCapacity_eq] using traced (prev := "") (s := {}) (outer := []) (out := Array.emptyWithCapacity ts.size)
+  · simpa [Array.emptyWithCapacity_eq] using traced (ts := ts) (seams := gaps raw ts) (i := 0)
+      (s := {}) (outer := []) (out := Array.emptyWithCapacity ts.size)
       (by simp [Array.emptyWithCapacity_eq,Traced]) (List.Subset.refl ts.toList)
   · exact ⟨Traced.refl, rfl⟩
 
@@ -246,7 +252,7 @@ theorem Prepared.sites (h : Prepared path codes names raw result) :
   rw [←Calls.place_iff.mpr calls] at sel
   obtain ⟨origins,marker⟩ := CodeScope.sites scope
   obtain ⟨matched,before⟩ := CodeScope.resolved resolve
-  obtain ⟨sites,last⟩ := Arguments.marked words
+  obtain ⟨sites,last⟩ := Arguments.marked raw words
   exact ⟨_,(((origins.trans (locations body.2)).trans sel.all).trans matched).trans sites,
     (last.trans before).trans (sel.terminal.trans ((Calls.terminal body.2).trans marker)),braced⟩
 
