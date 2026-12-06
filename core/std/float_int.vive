@@ -28,7 +28,7 @@ fragment SaturateIntegerBits(format, carrier, flush_subnormals, nan_to_max, trun
   unit := carrier(1 << fraction)
   sign_bit := infinity + unit
   input := carrier(bits & carrier.max)
-  negative = (input & sign_bit) != 0
+  negative := (input >> carrier(format.bit_width - 1)) & 1
   magnitude := input & (sign_bit - 1)
   exponent := magnitude >> carrier(fraction)
 
@@ -50,12 +50,14 @@ fragment SaturateIntegerBits(format, carrier, flush_subnormals, nan_to_max, trun
   if !truncating && !signed && exponent == carrier(bias + top + 1) then rounded = fixed << 1
 
   upper := (carrier(carrier.max) >> carrier(capacity - width)) >> carrier(signed)
-  # Complementing the positive endpoint gives the signed negative limit.
-  carry = !truncating && rounded > upper
-  sign_mask := carrier(0) -% carrier(negative)
+  # An integer with more value bits than source fraction bits cannot round
+  # across its upper bound. Only the exponent threshold below can overflow.
+  carry = !truncating && width <= fraction + signed && rounded > upper
+  sign_mask := carrier(0) -% negative
   rounded = (rounded ^ sign_mask) -% sign_mask
   if carry || exponent >= carrier(bias + width - signed)
-    rounded = upper ^ sign_mask
+    # At full signed width the two endpoint encodings are adjacent.
+    rounded = if !truncating && width == capacity then upper +% negative else upper ^ sign_mask
   if negative && !signed then rounded = 0
   if magnitude > infinity then rounded = if nan_to_max then upper else 0
   value = word(rounded)

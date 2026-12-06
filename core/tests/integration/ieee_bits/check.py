@@ -128,15 +128,16 @@ def saturating_integer(lib):
         infinity = (2 * bias + 1) << fraction
         values = {0, 1, (1 << fraction) - 1, 1 << fraction, infinity, infinity + 1}
         # Both sides of half-integers and changes in spacing at the endpoints.
-        for x in (0.5, 1.5, 2.5, 127.5, 255.5, 2**31, 2**32, 2**63, 2**64):
+        for x in (0.5, 1.5, 2.5, 127.5, 255.5, 2**fraction, 2**(fraction + 1), 2**31, 2**32, 2**63, 2**64):
             bits = int.from_bytes(struct.pack('<' + fmt, x), 'little')
             values.update((bits - 1, bits, bits + 1))
+        widths = (1, 8, 32, 64, fraction, fraction + 1, fraction + 2)
+        destinations = [(8, 1)] if flush_high else list(product(widths, (0, 1)))
         for mag, negative in product(values, (0, sign)):
             bits = mag | negative
             x = struct.unpack('<' + fmt, bits.to_bytes(width, 'little'))[0]
             if flush_high and mag < 1 << fraction:
                 x = 0
-            destinations = [(8, 1)] if flush_high else product((1, 8, 32, 64), (0, 1))
             for count, signed in destinations:
                 low = -(1 << (count - 1)) if signed else 0
                 high = (1 << (count - signed)) - 1
