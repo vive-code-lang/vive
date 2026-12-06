@@ -125,20 +125,6 @@ private def memberBindings (name : String) (methods : List (String × MethodSlot
        String.intercalate ", " pointers ++ "> {};",
      "};", "#endif"]
 
-private def hostMethods (records : List Record) (name : String) (methods : List (String × MethodSlots)) : String :=
-  let aliases := methods.map fun (member, slots) =>
-    let fields := slots.filterMap fun (t, mode) =>
-      if mode == .output then some (callbackResult records t) else none
-    let result := match fields with
-      | [] => "void"
-      | [a] => a
-      | [a,b] => s!"::std::pair<{a}, {b}>"
-      | xs => "::std::tuple<" ++ String.intercalate ", " xs ++ ">"
-    s!"  using call_{member} = {result};"
-  HostABI.wrappedDeclarations <|
-    ["template<> struct vive::returns<" ++ name ++ "> {"] ++ aliases ++ ["};"] ++
-    memberBindings name methods
-
 /-- The C++ callback sees one logical input for each pointer/count pair.
     An array reference keeps the element type and its const qualification. -/
 private def callbackInput (records : List Record) (input : Foreign.Param) : String :=
@@ -149,14 +135,39 @@ private def callbackInput (records : List Record) (input : Foreign.Param) : Stri
   | .objectView _ => foreignObjectType input ++ " (&)[]"
   | _ => String.intercalate ", " (foreignArguments input (records := records))
 
+/-- A bound entry has no fresh method output. A non-callable marker
+    keeps the positions of methods implemented by the host. -/
+private def inputSignature (records : List Record) (slots : MethodSlots) : String :=
+  if slots.any (·.2 == .output) then "void" else
+    let args := slots.map fun slot => callbackInput records (Foreign.tableParam records slot)
+    "void(" ++ HostABI.cParameters args ++ ")"
+
+private def hostMethods (records : List Record) (name : String) (methods : List (String × MethodSlots)) : String :=
+  let aliases := methods.map fun (member, slots) =>
+    let fields := slots.filterMap fun (t, mode) =>
+      if mode == .output then some (callbackResult records t) else none
+    let result := match fields with
+      | [] => "void"
+      | [a] => a
+      | [a,b] => s!"::std::pair<{a}, {b}>"
+      | xs => "::std::tuple<" ++ String.intercalate ", " xs ++ ">"
+    s!"  using call_{member} = {result};"
+  -- A single-method table already records its signature on the receiver.
+  let bindings := if methods.length < 2 then [] else
+    let types := methods.map fun (_,slots) => inputSignature records slots
+    if types.all (· == "void") then [] else
+      ["template<> struct vive::borrowed::detail::member_inputs<" ++ name ++
+       "> : ::vive::borrowed::detail::signatures<" ++ String.intercalate ", " types ++ "> {};"]
+  HostABI.wrappedDeclarations <|
+    ["template<> struct vive::returns<" ++ name ++ "> {"] ++ aliases ++ ["};"] ++
+    bindings ++ memberBindings name methods
+
 def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (methods : List (String × MethodSlots))
     (header : Bool) : String :=
   let inputs := match methods with
     | [(_, slots)] =>
-      if slots.any fun slot => slot.2 == .output then []
-      else
-        let args := slots.map fun slot => callbackInput records (Foreign.tableParam records slot)
-        ["#ifdef __cplusplus", "  using vv_inputs = void(" ++ HostABI.cParameters args ++ ");", "#endif"]
+      let sig := inputSignature records slots
+      if sig == "void" then [] else ["#ifdef __cplusplus", "  using vv_inputs = " ++ sig ++ ";", "#endif"]
     | _ => []
   let table := name ++ "_vtable"
   let fields := methods.map fun (member,slots) =>

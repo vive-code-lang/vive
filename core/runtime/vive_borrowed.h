@@ -385,6 +385,39 @@ struct binding<void(M...), void(W...)> {
 template<class Interface, class Site>
 using bound_inputs = binding<typename Interface::vv_inputs, typename Site::vv_inputs>;
 
+// A field selects a frame within the borrowed host. Check the logical
+// method before flattening it, just as when borrowing a single worker.
+template<auto Field, class Inputs> struct bound_member {
+  static constexpr bool no_throw = true;
+  template<auto, class Host, class... Raw>
+  static bool call(Host& host, Raw... args) noexcept {
+    const auto& site = host.*Field;
+    using Site = std::remove_cvref_t<decltype(site)>;
+    using Match = binding<Inputs, typename Site::vv_inputs>;
+    static_assert(requires { Match::projections; }, "bound worker and Vive method inputs differ");
+    auto* frame = &::vive::detail::bound_access::frame(site);
+    if constexpr (Match::projections) return Match::template run<Site>(frame, args...);
+    else return ::vive::detail::bound_access::run<Site>(frame, args...);
+  }
+};
+
+template<auto Field, class Inputs>
+auto signature(bound_member<Field, Inputs>) -> bound_member<Field, Inputs>;
+
+template<auto Member, class Inputs>
+constexpr auto method_slot() {
+  if constexpr (std::is_member_object_pointer_v<decltype(Member)>)
+    return bound_member<Member, Inputs>{};
+  else return Member;
+}
+
+template<class... Inputs> struct signatures {
+  template<auto... Methods>
+  using bind = members<method_slot<Methods, Inputs>()...>;
+};
+
+template<class Interface> struct member_inputs : signatures<typename Interface::vv_inputs> {};
+
 template<class Interface, class Host> inline constexpr bool can_receive = true;
 template<class Interface, auto Entry>
 inline constexpr bool can_receive<Interface, ::vive::bound_call<Entry>> =

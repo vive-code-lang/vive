@@ -153,13 +153,20 @@ using table = std::remove_cvref_t<decltype(*std::declval<Interface>().vtable)>;
 template<class Interface, class Target, auto... Methods>
 inline constexpr table<Interface> callback_table{Target::template call<Methods>...};
 
+template<class Interface> struct member_inputs;
+
 template<auto... Methods> struct members {
   template<class Interface, class Target>
   static constexpr Interface bind(const void* state) noexcept {
-    using Table = table<Interface>;
-    static_assert(!requires { Table{Target::template call<Methods>..., nullptr}; },
-                  "a Vive callback needs one method per table slot");
-    return {state, &callback_table<Interface, Target, Methods...>};
+    if constexpr ((std::is_member_object_pointer_v<decltype(Methods)> || ...)) {
+      using Slots = typename member_inputs<Interface>::template bind<Methods...>;
+      return Slots::template bind<Interface, Target>(state);
+    } else {
+      using Table = table<Interface>;
+      static_assert(!requires { Table{Target::template call<Methods>..., nullptr}; },
+                    "a Vive callback needs one method per table slot");
+      return {state, &callback_table<Interface, Target, Methods...>};
+    }
   }
 };
 

@@ -2213,6 +2213,11 @@ The method takes the remaining by-value arguments. A retained address
 must stay disjoint from any live Vive loan that would conflict with its
 use. To edit a place lent by the caller, pass the loan through the method.
 
+When several workers share a lifetime, keep them as fields of one C++
+object. Its [interface](../tests/integration/open_interface/README.md#borrow-several-workers-through-one-receiver)
+can use those fields and ordinary host methods together. Each worker
+keeps its own binding. There is only one receiver to lend.
+
 For `slice<bytes>`, binding checks the entire descriptor table,
 including rows the worker might skip. Keep the table, every descriptor
 and the storage it describes valid until reset. You can edit the bytes

@@ -258,6 +258,22 @@ static void check_reborrow() {
     assert(!rows.vtable->call_copy_row(rows.state, &targets[1], 1, &src[1], 0));
     assert(targets[0].field_mode == 0 && targets[1].field_mode == 0);
     assert(v::vive_forward_rows(&rows, targets, src, 1) && targets[1].field_mode == 20);
+
+    struct Editor {
+        uint64_t choose() const noexcept { return 1; }
+        vive::bound_call<&vive_put> put;
+        vive::bound_call<&vive_copy_row> copy_row;
+    } edit;
+    assert(v::bind(edit.put, &dst, src, &key));
+    assert(v::bind(edit.copy_row, &targets[1], &src[1]));
+    const auto port = v::callback<vv_obj_Editor>(edit);
+    src[1].field_mode = 30;
+    assert(v::vive_update_with(&port, &dst, targets, src));
+    assert(dst.field_mode == 32 && targets[1].field_mode == 30);
+    edit.copy_row.reset();
+    src[1].field_mode = 40;
+    assert(!v::vive_update_with(&port, &dst, targets, src));
+    assert(dst.field_mode == 42 && targets[1].field_mode == 30);
 }
 
 static void check_dispatch() {

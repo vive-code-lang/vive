@@ -123,15 +123,27 @@ fn forward(sink:ref<Sink>, ..Update)
 fn put(..Update, key:ref<Key>)
   dst.mode = src[offset].mode + word(key.index)
 
+signature Rows(edit dst:mutview<Request>, src:slice<Request>)
 interface Copier
-  fn copy_row(self:ref<Self>, edit dst:mutview<Request>, src:slice<Request>)
+  fn copy_row(self:ref<Self>, ..Rows)
 dynamic CopyRows = Copier
 
 fn copy_row(edit dst:Request, src:ref<Request>)
   dst.mode = src.mode
 
-fn forward_rows(rows:ref<CopyRows>, edit dst:mutview<Request>, src:slice<Request>, index:word)
+fn forward_rows(rows:ref<CopyRows>, ..Rows, index:word)
   invoke Copier.copy_row rows dst[index,1] src[index,1] ?
+
+interface Updates
+  fn choose(self:ref<Self>) -> index:word
+  fn put(self:ref<Self>, ..Update)
+  fn copy_row(self:ref<Self>, ..Rows)
+dynamic Editor = Updates
+
+fn update_with(port:ref<Editor>, edit first:Request, ..Rows)
+  i := port.choose()?
+  port.put(edit first, i, src)?
+  port.copy_row(edit dst[i,1], src[i,1])?
 
 fn copy_byte(edit dst:mutbytes, src:bytes, key:ref<Key>) -> out:word
   let i:word

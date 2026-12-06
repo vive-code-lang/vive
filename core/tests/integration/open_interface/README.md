@@ -247,6 +247,37 @@ loan, even if it happens to contain the same address. Use
 to pass such a method argument directly to a bound worker. The queue
 example's `Sink` lends the current destination and source at each call.
 
+### Borrow several workers through one receiver
+
+A receiver can have both C++ methods and bound worker fields. In the
+[queue example](../packages/queue/lib.vive), `Editor` chooses an index,
+edits one request and copies a row. Its [C++ client](../packages/queue/client.cc)
+binds both workers once.
+
+```cpp
+namespace v = vive::borrowed;
+struct Editor {
+    uint64_t choose() const noexcept { return 1; }
+    vive::bound_call<&vive_put> put;
+    vive::bound_call<&vive_copy_row> copy_row;
+} edit;
+if (!v::bind(edit.put, &dst, src, &key) ||
+    !v::bind(edit.copy_row, &targets[1], &src[1])) return false;
+const auto port = v::callback<vv_obj_Editor>(edit);
+return v::vive_update_with(&port, &dst, targets, src);
+```
+
+The receiver points to `edit` and a shared method table. Keep the host
+and bound storage at their original addresses. A field supplies a method
+with no fresh results. Its remaining inputs must match the method, with
+the same one-element projection allowed for a single bound worker.
+Resetting `copy_row` makes that step refuse. The earlier edit to `dst`
+remains visible.
+
+To use different C++ names, list the pointers in interface order.
+For example, if you rename `put` to `write`, use
+`v::callback<vv_obj_Editor, &Editor::choose, &Editor::write, &Editor::copy_row>(edit)`.
+
 ## Use typed C++ methods
 
 To select explicit methods, pass member pointers in declaration order. The
