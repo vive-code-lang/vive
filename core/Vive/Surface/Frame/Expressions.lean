@@ -575,8 +575,9 @@ private def cellOffset (site : Site) (width : Nat) (ordinal : String) : Compile 
   if let some n := ordinal.toNat? then
     if n <= wordMax / width then return toString (width * n)
   let size := toString width
+  let offset ← freshWord
   checkProduct site ordinal size
-  arithmetic (site.token "*%") ordinal size
+  arithmetic (site.token "*%") ordinal size (some offset)
 
 private def intrinsicAvailable (name : String) : Compile Bool := do
   let s ← get
@@ -2454,21 +2455,16 @@ private def traversal? (first : Token) (second : Option Token) (input : Expr) :
       | some (base,width) => .binary (s.token "/") (.field base (s.token "len")) (.literalAt s width))
   let bindItem := fun visible => do
     let i := Expr.name (if second.isSome then first else {first with text := visible})
-    let at_ := packed.elim i fun (_,width) => .binary (s.token "*") i (.literalAt s width)
-    let cell := Expr.index source s at_
-    let read := loan.elim cell fun op => .unary op cell
-    let dst ← declare item (← bindingType read)
-    -- An explicit limit need not fit the byte extent. Even in wrapping
-    -- arithmetic an implicit cell offset must address the selected cell.
-    if let some (_,width) := packed then
-      if bounded && width > 1 && (← get).logical.any (·.arithmetic == .wrapping) then
-        -- A complete read fits through (i+1)*width. That proves the next
-        -- offset fits unless a handler can continue after a refused read.
-        let last := wordMax / width
-        let firstFits : Bool := match start with | .literal _ n => n ≤ last | _ => false
-        unless firstFits && (← get).recoveryLabel.isNone do
-          emit s ["le",visible,toString last,"?"]
-    expressionTo dst read
+    let at_ := fun key =>
+      let cell := Expr.index source s key
+      loan.elim cell fun op => Expr.unary op cell
+    let dst ← declare item (← bindingType (at_ i))
+    -- Explicit layouts take byte offsets. A traversal always takes
+    -- an ordinal, including a bounded traversal in a wrapping scope.
+    let key ← match packed with
+      | none => pure i
+      | some (_,width) => pure (Expr.name (s.token (← cellOffset s width visible)))
+    expressionTo dst (at_ key)
   return some ⟨start,limit,bindItem⟩
 
 /-- Parse a structured control statement. The supplied block reader owns lexical
