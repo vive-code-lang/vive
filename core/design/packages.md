@@ -715,6 +715,13 @@ applies to local copies, including those in an inline header. It adds
 no export, imports no code and leaves separate calls external. Changing
 this selection reuses the link plan and updates the affected objects.
 
+The same selector works for `decode(edit rows[i].cells[j], value)?`.
+Vive carries the request through the workers that check the indices, lend
+the fields and pass the arguments to `decode`. The checks and both exits
+stay in place. You only name `decode`. Its ordinary callers keep their own
+inlining policy. The [image example](../tests/integration/packages/queue/image.vive)
+uses this pattern to change one pixel and return its previous color.
+
 For speed builds, Vive asks GCC or Clang to inline eligible calls
 before deciding how to optimize the caller. Cold or recursive procedures,
 workers requiring saved banks, and workers with multiple frame variants

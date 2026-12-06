@@ -91,6 +91,22 @@ private def WorkerPlan.canSpecialize (w : WorkerPlan) : Bool :=
   d.nativeLeaf.isNone && !d.cold && !w.banked && !w.frames.privateBanks.contains d.name &&
     !Parallel.hasGate w.proc && !CallPlacement.relocation w.proc && w.bodies.all (·.variant == .ordinary)
 
+/-- Follow a source request out through checked indexed edits and their
+    frame adapters. Stop at ordinary callers and at any ineligible body. -/
+def SelectedWorkers.requestedInlines (ws : SelectedWorkers) (names : Std.HashSet String) :
+    Std.HashSet String := Id.run do
+  if names.isEmpty then return names
+  let some root := ws.workers.head? | return {}
+  let plans := Std.HashMap.ofList (ws.workers.map fun w => (w.proc.decl.name,w))
+  let edits := Std.HashMap.ofList root.graph.residentEdits
+  let targets := Std.HashSet.ofList (root.graph.residentEdits.map (·.2.target))
+  return root.effects.foldAcyclic (fun picked p =>
+    let name := p.decl.name
+    let requested := names.contains name || (match edits[name]? with
+      | some edit => picked.contains edit.target
+      | none => targets.contains name && (CallPlacement.forwardTarget? p true).any picked.contains)
+    if requested && (plans[name]?).any (·.canSpecialize) then picked.insert name else picked) {}
+
 /-- Single-use private callees can inherit a target or a fixed view extent
     without duplicating a body. Expose a fixed extent before the native
     compiler simplifies loop exits, even in a build without target clones. -/
@@ -144,7 +160,7 @@ def workerPrototypes (workers : List WorkerPlan) (inlineRoot : Option InlineRoot
     | none => {}
   workers.map fun e =>
     let name := e.proc.decl.name
-    let inlineEntry := if !inlineWorkers.isEmpty && inlineWorkers.contains name && e.canSpecialize then
+    let inlineEntry := if !inlineWorkers.isEmpty && inlineWorkers.contains name then
       some {name, policy := .always}
     else inlineRoot.bind fun root =>
       if root.name == name then

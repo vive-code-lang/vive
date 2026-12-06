@@ -125,10 +125,11 @@ fn save_image(edit store:slots<Image>, edit pixels:buffer<u32>)
 private fn plane(store:ref<slots<Image>>, index:word) -> pixels:ref<buffer<u32>>@store
   pixels = &store[index].pixels
 
+private fn change_color(edit pixel:u32, color:u32) -> previous:u32
+  previous, pixel = pixel, color
+
 fn recolor(edit store:slots<Image>, i:word, color:u32) -> previous:u32
-  prior := store[0].pixels[i]
-  store[0].pixels[i] = color
-  return prior
+  return change_color(edit store[0].pixels[i], color)?
 
 fn project(store:ref<slots<Image>>, first count:word) -> part:slice<u32>@store
   pixels := plane(store, 0)?

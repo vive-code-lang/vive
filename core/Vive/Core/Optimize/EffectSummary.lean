@@ -402,15 +402,6 @@ private def components (graph : Checked) : List Component :=
   (Vive.ControlFlow.components? calls).get!.map fun members =>
     ⟨members.filterMap (procs[·]?), members.length > 1 || members.any fun i => calls[i]!.contains i⟩
 
-/-- Remove recursive call components from a set of requested local expansions. -/
-def Checked.withoutRecursive (g : Checked) (names : Std.HashSet String) : Std.HashSet String := Id.run do
-  if names.isEmpty then return names
-  let mut eligible := names
-  for component in components g do
-    if component.recursive then
-      for p in component.members do eligible := eligible.erase p.decl.name
-  return eligible
-
 -- Capture the access table's thunk here. A lookup defined beside its
 -- constructor can inline the table construction into each name lookup.
 private def indexSummaries (keptScalar : String → Nat → Bool) (order : List Component) (inputs : InputPlan)
@@ -454,6 +445,7 @@ private def importedBounds (ctx : EffectContext) (p : CheckedProc) : Option Retu
   (ctx.lookup p.decl.name p.decl.args.length).indices.bind (·.forCall p.decl w.symbol)
 
 structure EffectPlan where
+  private order : Thunk (List Component)
   private procedures : Thunk (Std.HashMap String CheckedProc)
   private accesses : Thunk Accesses
   private summaries : Thunk Summaries
@@ -468,8 +460,12 @@ def EffectPlan.build (graph : Checked) (inputs : InputPlan)
   let procedures := Thunk.mk fun _ => graph.proceduresByName
   let forwarding := ScalarInputs.Forwarding.indexed graph procedures
   let keptScalar := fun n i => (forwarding.find? n).any (ScalarInputs.acceptsReadOnly graph · i forwarding)
-  ⟨procedures,accesses,Thunk.mk (fun _ => indexSummaries keptScalar order.get inputs ctx accesses),
+  ⟨order,procedures,accesses,Thunk.mk (fun _ => indexSummaries keptScalar order.get inputs ctx accesses),
     Thunk.mk (fun _ => ReturnBounds.Index.assemble (order.get.map (·.members)) (importedBounds ctx) inputs), inputs,ctx⟩
+
+/-- Visit nonrecursive workers in the same callee-first order as their summaries. -/
+def EffectPlan.foldAcyclic (plan : EffectPlan) (f : α → CheckedProc → α) (init : α) : α :=
+  plan.order.get.foldl (fun acc c => if c.recursive then acc else c.members.foldl f acc) init
 
 def EffectPlan.procedure? (plan : EffectPlan) (name : String) := plan.procedures.get[name]?
 

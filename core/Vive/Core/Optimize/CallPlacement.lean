@@ -3,21 +3,25 @@ import Vive.Core.IR.Program
 
 namespace Vive.Core.CallPlacement
 
-/-- An adapter between calling conventions. There is one call, with
-    only scalar assignments and loan projections around it. The adapter
-    can disappear into a wrapper without copying its callee there. -/
-def forwardsFrame (p : CheckedProc) : Bool := Id.run do
-  let mut called := false
+/-- An adapter passes its frame to one callee. A resident editor can also
+    split a record, lend a place and restore it on either exit. -/
+def forwardTarget? (p : CheckedProc) (resident := false) : Option String := Id.run do
+  let mut target := none
   for ins in p.code do
     match ins with
-    | .ret .. => pure ()
-    | .step (.call ..) .. =>
-      if called then return false
-      called := true
-    | .step op .. =>
-      unless op matches .set .. | .move .. | .borrow .. | .endLoans .. | .clear .. do return false
-    | _ => return false
-  return called && p.decl.slots.all (fun s => s.ty.isScalar || s.ty.isLoan)
+    | .step (.call name ..) .. =>
+      if target.isSome then return none
+      target := some name
+    | .ret .. | .step (.set ..) .. | .step (.move ..) .. | .step (.borrow ..) ..
+    | .step (.endLoans ..) .. | .step (.clear ..) .. => pure ()
+    | .jump .. | .step (.pack ..) .. | .step (.unpack ..) ..
+    | .step (.object (.lend ..)) .. | .step (.object (.restore ..)) .. =>
+      unless resident do return none
+    | _ => return none
+  return target
+
+def forwardsFrame (p : CheckedProc) : Bool :=
+  (forwardTarget? p).isSome && p.decl.slots.all (fun s => s.ty.isScalar || s.ty.isLoan)
 
 /-- Can the common success path finish without successful growth of this
     backing? Walk checked successors. A reserve refusal keeps its own edge. -/

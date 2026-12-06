@@ -381,10 +381,14 @@ static void check_image() {
     } album{store.get()};
     const auto port = v::callback<vv_obj_ImagePort>(album);
     assert(v::vive_publish_image(&port, image) && image.empty());
-    uint32_t previous;
-    assert(vive_recolor(store.get(), 0, 61, &previous) && previous == 0);
-    assert(!vive_recolor(store.get(), 3, 5, &previous) && previous == 0);
-    assert(vive_recolor(store.get(), 0, 7, &previous) && previous == 61);
+    for (auto recolor : {&vive_recolor, vive::entry<vive_recolor>}) {
+        vive::slot_state vacant;
+        uint32_t previous = 29;
+        assert(!recolor(vacant.get(), 0, 5, &previous) && previous == 29);
+        assert(recolor(store.get(), 0, 61, &previous) && previous == 0);
+        assert(!recolor(store.get(), 3, 5, &previous) && previous == 0);
+        assert(recolor(store.get(), 0, 0, &previous) && previous == 61);
+    }
     assert(!v::vive_save_image(store.get(), pixels));
     assert(std::as_const(pixels)[0] == 19);
     // The occupied album refuses the second image. Its owner dies in publish.
