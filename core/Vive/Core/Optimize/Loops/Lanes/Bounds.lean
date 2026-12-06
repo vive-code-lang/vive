@@ -218,6 +218,19 @@ theorem gather_fitted (bound : Bounded values bounds) (index : Value)
     (fits : gatherExtent bounds layout index ≤ len) : w.toNat + layout.bytes ≤ len :=
   Nat.le_trans (Nat.add_le_add_right (index.bound_of_eval bound observed) layout.bytes) fits
 
+/-- A small fitted table can be addressed from its end. Both the selected
+    index and its negative displacement fit signed 32-bit arithmetic. -/
+theorem gather_relative (bound : Bounded values bounds) (index : Value)
+    (observed : index.eval? input values = some w)
+    (small : gatherExtent bounds layout index < 2 ^ 31) :
+    let extent := gatherExtent bounds layout index
+    let delta := (w.toNat : Int) - (extent : Int)
+    w.toNat < 2 ^ 31 ∧ -(2 ^ 31 : Int) ≤ delta ∧ delta ≤ 0 ∧
+      (extent : Int) + delta = (w.toNat : Int) := by
+  have fits := gather_fitted bound index observed (Nat.le_refl (gatherExtent bounds layout index))
+  dsimp only
+  omega
+
 private theorem Test.fitted_passes (test : Test) (bound : Bounded values bounds)
     (fit : test.fitted bounds = true) (got : test.eval? input values = some answer) : answer = true := by
   rcases test with ⟨cmp,left,right,takeTrue⟩

@@ -97,7 +97,12 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     if let some (bits,_) := mask then
       lines := lines.push s!"      uint8_t flags[{bits}];"
     else lines := lines.push s!"      uint{partialBits plan r fitted}_t part{r.slot} = 0;"
-  if fitted && plan.stridedMapCandidate && !(move matches some (.descending _)) then
+  -- Keeping a byte or halfword load scalar can avoid widening an entire
+  -- group. Leave that choice to the native compiler.
+  let narrowGather := !plan.tables.isEmpty && plan.body.terms.any fun
+    | .gather _ layout _ => layout.bytes < 4
+    | _ => false
+  if fitted && !narrowGather && plan.stridedMapCandidate && !(move matches some (.descending _)) then
     lines := lines ++ #["#ifdef __clang__", "#pragma clang loop vectorize(assume_safety)"]
     if wholeRows || (move matches some .paired) then
       lines := lines ++ #["#elif defined(__GNUC__)", "#pragma GCC ivdep"]
@@ -122,7 +127,15 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
       lines := lines.push s!"        lane_ok &= ({exprs.value plan x} < {PackedLanes.truncLimit p});"
     let read? := match node with
       | .read span => some (span.layout, span.view, exprs.index span (some "lane"))
-      | .gather view layout index => some (layout, view, exprs.value plan index)
+      | .gather view layout key =>
+        let index := exprs.value plan key
+        let extent := gatherExtent bounds layout key
+        -- In a fitted group keep the displacement as narrow as the cell.
+        -- The end pointer is in range and the subtraction cannot overflow.
+        let offset := if fitted && layout.bytes == 4 && extent < 2 ^ 31 then
+          s!"{extent} + ((int32_t)({index}) - {extent})"
+          else index
+        some (layout, view, offset)
       | _ => none
     if let some (layout,view,index) := read? then
       if [2, 4, 8].contains layout.bytes then
