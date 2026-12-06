@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "03e01620b1cdbc8ccc91c433a90d1ca19f7e006c",
+  "reviewed_commit": "fe95eb47acd3815374195ecbedd5120abe0ff348",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18829,5 +18829,5 @@
       "path": "core/Vive/Compiler/Package/Replacements.lean"
     }
   ],
-  "review_reason": "Review the physical record grammar, fresh lexical dependencies, edit replay, and the portable packed-lane functions."
+  "review_reason": "Review the shared package admission and source replacement procedures."
 }

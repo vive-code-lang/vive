@@ -8297,3 +8297,5 @@ Interface review at `1d16166c100677ee043a3c86d2b7c62d37c43af2`: Review the flat 
 Interface review at `ab10304a0d715ebce2d40d192aefacff0153f965`: Review typed selections from a nested record in logical expressions, call operands and loan origins.
 
 Interface review at `03e01620b1cdbc8ccc91c433a90d1ca19f7e006c`: Review the physical record grammar, fresh lexical dependencies, edit replay, and the portable packed-lane functions.
+
+Interface review at `fe95eb47acd3815374195ecbedd5120abe0ff348`: Review the shared package admission and source replacement procedures.
