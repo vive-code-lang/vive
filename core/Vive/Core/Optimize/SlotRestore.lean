@@ -3,12 +3,6 @@ import Vive.Core.CallFrame.Model
 
 namespace Vive.Core.SlotRestore
 
-def fieldCount (p : Checked) : Ty → Nat
-  | .named name _ =>
-    let record := p.records.find? (·.name == name)
-    record.elim 0 fun r => if r.isHostOwned || !r.cases.isEmpty then 0 else r.fields.length
-  | _ => 0
-
 /-- Logical location of a store. Packing follows it into an enclosing
     product and unpacking takes it out again. -/
 structure Holder where
@@ -107,5 +101,19 @@ def sites (p : CheckedProc) (width : Nat → Nat) : Array (Option Vacancy) :=
     match solve p width with
     | none => #[]
     | some before => p.code.mapIdx fun pc ins => choose ins before[pc]?.join.join
+
+/-- Share the widths across workers. Only a taken product needs its field count. -/
+abbrev FieldCounts := Thunk (Std.HashMap String Nat)
+
+def fieldCounts (records : List Record) : FieldCounts := Thunk.mk fun _ =>
+  records.foldl (fun counts r =>
+    if r.isHostOwned || !r.cases.isEmpty then counts else counts.insert r.name r.fields.length) {}
+
+def plan (p : CheckedProc) (counts : FieldCounts) : Thunk (Array (Option Vacancy)) :=
+  Thunk.mk fun _ =>
+    let slots := Thunk.mk fun _ => p.decl.slots.toArray
+    sites p fun i => match slots.get[i]!.ty with
+      | .named name _ => counts.get.getD name 0
+      | _ => 0
 
 end Vive.Core.SlotRestore
