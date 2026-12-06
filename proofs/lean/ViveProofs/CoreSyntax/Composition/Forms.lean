@@ -29,7 +29,8 @@ def assemblyRows (rows : List String) : List String := Id.run do
   let mut out := rows.toArray
   for r in Vive.Source.Rows.all text do
     unless Vive.Source.AssemblyText.header out[r.number-1]!.toSubstring do continue
-    let (_,body) := Vive.Source.AssemblyText.read text (Vive.Source.AssemblyText.width r.slice) none r.after #[]
+    let .ok roles := Vive.Source.AssemblyText.prepare r.slice | continue
+    let (_,body) := Vive.Source.AssemblyText.read roles text (Vive.Source.AssemblyText.width r.slice) none r.after #[]
     if body.isEmpty then continue
     out := out.set! (r.number-1) ""
     for line in body do

@@ -157,31 +157,32 @@ private asm proc checksum in data:bytes seed:word used?:word value?:word ok = us
   | add $16, %%rax
   | sub $16, %%rcx
   | jmp 4b
-  | 5:
-  | pcmpeqd %%xmm3, %%xmm3
-  | psrldq $12, %%xmm3
-  | .purgem vv_crc_fold
-  | movdqa %%xmm0, %%xmm1
-  | psrldq $8, %%xmm0
-  | movq 10f(%%rip), %%xmm2
-  | pclmulqdq $0, %%xmm2, %%xmm1
-  | pxor %%xmm1, %%xmm0
-  | movdqa %%xmm0, %%xmm1
-  | pand %%xmm3, %%xmm1
-  | psrldq $4, %%xmm0
-  | movq 11f(%%rip), %%xmm2
-  | pclmulqdq $0, %%xmm2, %%xmm1
-  | pxor %%xmm1, %%xmm0
-  | movdqa %%xmm0, %%xmm1
-  | pand %%xmm3, %%xmm1
-  | movdqu 8f(%%rip), %%xmm2
-  | pclmulqdq $16, %%xmm2, %%xmm1
-  | pand %%xmm3, %%xmm1
-  | pclmulqdq $0, %%xmm2, %%xmm1
-  | pxor %%xmm1, %%xmm0
-  | psrldq $4, %%xmm0
-  | movd %%xmm0, %k[value]
-  | jmp 9f
+  instructions crc product factor mask:%xmm[0..4]
+    5:
+    pcmpeqd @mask, @mask
+    psrldq $12, @mask
+    .purgem vv_crc_fold
+    movdqa @crc, @product
+    psrldq $8, @crc
+    movq 10f(%rip), @factor
+    pclmulqdq $0, @factor, @product
+    pxor @product, @crc
+    movdqa @crc, @product
+    pand @mask, @product
+    psrldq $4, @crc
+    movq 11f(%rip), @factor
+    pclmulqdq $0, @factor, @product
+    pxor @product, @crc
+    movdqa @crc, @product
+    pand @mask, @product
+    movdqu 8f(%rip), @factor
+    pclmulqdq $16, @factor, @product
+    pand @mask, @product
+    pclmulqdq $0, @factor, @product
+    pxor @product, @crc
+    psrldq $4, @crc
+    movd @crc, %k[value]
+    jmp 9f
   | 6: .quad 0x154442bd4,0x1c6e41596
   | 7: .quad 0x1751997d0,0xccaa009e
   | 8: .quad 0x1db710641,0x1f7011641

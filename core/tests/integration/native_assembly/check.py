@@ -44,7 +44,8 @@ def check():
             assert run_main(tmp / "reverse", generated, *flags) == answer
         lanes = HERE / "lanes.vive"
         generated = subprocess.check_output([ISSUER, lanes, "--trust-asm-module", lanes])
-        assert b'/* width */' in generated
+        assert b'%%r8 /* width */' in generated
+        assert b'0: movq %%r8, %%r9' in generated
         exe = tmp / "lanes"
         assert run_main(exe, generated) in (1, 8, 16)
         assert run_main(exe, generated, "-DVIVE_DISABLE_ASM") == 1
@@ -76,6 +77,40 @@ def check():
                             HERE / "conversions.c", "-lm", "-o", exe], check=True)
             subprocess.run([exe], check=True)
         bad = tmp / "bad.vive"
+        roles = "width spare:%r[8..10]"
+        for binding, message in (
+            ("width:%r[8..10]", b"expected 2 register roles"),
+            ("width width:%r[8..10]", b"duplicate register role"),
+            ("width:%[width]", b"invalid register spelling"),
+        ):
+            bad.write_text(lanes.read_text().replace(roles, binding))
+            refused = subprocess.run([ISSUER, bad, "--trust-asm-module", bad], capture_output=True)
+            assert refused.returncode and message in refused.stderr
+        probe = tmp / "probe.vive"
+        probe.write_text(lanes.read_text().replace("0: movq @width, @spare", """0: movq @width, @spare
+    nop; width: nop
+    /* here */ width: nop
+    "width": nop
+    jmp width
+    nop # text, @width
+    add #64, @width
+    .literal @width, @spare
+    width width(%r8,@spare,4), @width
+    width 'abc, @spare, def', @width
+    masked @width{%k1}{z}, @spare
+    | width @width, @spare
+    mark%=: mov %k[width], @spare
+  instructions
+    spare @width, @spare"""))
+        text = subprocess.check_output([ISSUER, probe, "--trust-asm-module", probe])
+        for row in (
+            b"nop; width: nop", b"/* here */ width: nop", br'\"width\": nop', b"jmp width",
+            b"nop # text, @width", b"add #64, %%r8", b".literal @width, @spare",
+            b"width width(%%r8,@spare,4), %%r8", b"width 'abc, @spare, def', %%r8",
+            b"masked %%r8%{%%k1%}%{z%}, %%r9", b"width @width, @spare",
+            b"mark%=: mov %k[width], %%r9", b"spare @width, @spare",
+        ):
+            assert row in text, row
         # A fragment outside an assembly procedure still substitutes the name.
         ordinary = tmp / "ordinary.vive"
         ordinary.write_text("""places: word

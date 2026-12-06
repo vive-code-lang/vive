@@ -3269,6 +3269,23 @@ line retains its own quoting and interpolation.
 The block can appear in a fragment expanded into a private assembly
 procedure. [Segmented input example](../tests/integration/native_assembly/segments.vive)
 
+An instruction header may name a fixed register for the duration of its block.
+In `instructions sum:%xmm0 next:%xmm7`, the row `vaddps @next, @sum, @sum`
+emits `vaddps %xmm7, %xmm0, %xmm0`. A half-open range binds one name
+per register in order, as in `instructions low high:%zmm[2..4]`. The
+literal register spelling may include a percent sign or a dotted suffix
+such as `v0.4s`. The author selects the architecture and declares clobbers
+in the usual target and clobber rows. Role names are distinct within the block.
+
+After any labels and the mnemonic, the reader splits operands at commas
+outside parentheses, brackets, braces and quoted text. It replaces a whole
+`@role` token with its physical spelling, carrying along any attached brace
+suffixes and the original whitespace. For example, `@sum{%k1}{z}` gives
+`%xmm0{%k1}{z}` when `sum:%xmm0`. An address like `(%rax,%rsi,4)`, a named
+parameter like `%[sum]` and directive arguments keep their literal spellings.
+Marked rows (`|` and `|>`) retain their own interpretation. A subsequent
+`instructions` block declares its own names. [Register role example](../tests/integration/native_assembly/lanes.vive)
+
 An `ASM-CLOBBER` is an `ASM-NAME` followed by an optional half-open range of
 decimal suffixes. The lower bound must be smaller than the upper bound.
 For example, `k[1..3]` expands to `k1 k2` in the same position. The

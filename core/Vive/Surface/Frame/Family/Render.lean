@@ -55,7 +55,9 @@ decreasing_by
     The declaration margin and an explicitly bound `instructions` still use
     ordinary template substitution. -/
 def bindings (raw : Source.AssemblyText.Literals rows) (indent i : Nat) (env : Bindings) : Bindings :=
-  if raw.val.contains i && (rows[i]!.drop indent).front.isWhitespace && !env.contains "instructions"
+  if raw.val.contains i && !env.contains "instructions" &&
+      ((rows[i]!.drop indent).front.isWhitespace ||
+       (rows[i]!.drop indent).toList.takeWhile (fun c => c.isAlphanum || c == '_') == "instructions".toList)
   then {} else env
 
 end Assembly

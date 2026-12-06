@@ -114,7 +114,10 @@ termination_by stop+1-first
 
 def Context.instructions (ctx : Context) (row : Rows.Row) (s : State) (d : Declaration) : Step := do
   let indent := AssemblyText.width row.slice
-  let (stop,body) := AssemblyText.read row.slice.str indent ctx.file row.after d.body
+  let roles ← match AssemblyText.prepare row.slice with
+    | .error e => Surface.failAt ctx.path (.atPosition row.number (indent+1)) "S_SYNTAX" e
+    | .ok roles => pure roles
+  let (stop,body) := AssemblyText.read roles row.slice.str indent ctx.file row.after d.body
   if body.size == d.body.size then
     Surface.failAt ctx.path (.atPosition row.number (indent+1)) "S_SYNTAX" "expected an indented assembly instruction"
   return ({s with blocks.current := some {d with body}},row.after.extent stop)

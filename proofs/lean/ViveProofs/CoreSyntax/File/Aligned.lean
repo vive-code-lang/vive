@@ -34,9 +34,9 @@ private theorem selected (h : directive ps r owner flag = some (.interface stop 
 /-- Each content row in the indented prefix contributes one pipe member,
     with its original number, to the current assembly declaration. -/
 theorem Trace.instructions (h : Trace text c rows last) (out) :
-    (Vive.Source.AssemblyText.read text indent file c out).2.toList = out.toList ++
+    (Vive.Source.AssemblyText.read roles text indent file c out).2.toList = out.toList ++
       (rows.takeWhile fun r => Vive.Source.AssemblyText.inside r.slice indent).filterMap
-        (Vive.Source.AssemblyText.member (Vive.Source.AssemblyText.quoteBraces out) file) := by
+        (Vive.Source.AssemblyText.member roles (Vive.Source.AssemblyText.quoteBraces out) file) := by
   unfold Vive.Source.AssemblyText.read
   generalize Vive.Source.AssemblyText.quoteBraces out = braces
   induction h generalizing out with
@@ -45,11 +45,11 @@ theorem Trace.instructions (h : Trace text c rows last) (out) :
     rw [Vive.Source.AssemblyText.readRows,dif_pos inside,first]
     by_cases keep : Vive.Source.AssemblyText.inside r.slice indent
     · simp only [keep,if_true,ih]
-      cases e : Vive.Source.AssemblyText.member braces file r <;> simp [keep,e,List.append_assoc]
+      cases e : Vive.Source.AssemblyText.member roles braces file r <;> simp [keep,e,List.append_assoc]
     · simp [keep]
 
 private theorem stop (h : CursorAt text c) (body) :
-    CursorAt text (Vive.Source.AssemblyText.readRows braces text indent file c body).1 := by
+    CursorAt text (Vive.Source.AssemblyText.readRows roles braces text indent file c body).1 := by
   rw [Vive.Source.AssemblyText.readRows]
   split
   · rename_i inside
@@ -95,6 +95,9 @@ theorem Event.resume (p : Aligned text ctx.interfaces) (pos : Authored text r) (
         rw [eq]
         exact span.resume pos at_
     | instructions d =>
+      dsimp only at h
+      split at h
+      · contradiction
       rw [h.2.2]
       exact at_.advance_to (stop at_ _)
     | surface d =>

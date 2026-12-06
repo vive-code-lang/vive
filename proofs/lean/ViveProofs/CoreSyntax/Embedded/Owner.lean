@@ -118,11 +118,11 @@ private theorem closed (p : Payload ctx r last s d mode dest code t) : t.blocks.
     · obtain ⟨_,_,rfl⟩ := p; rfl
   · obtain ⟨_,rfl⟩ := p; rfl
 
-private theorem instructions_size (text indent file c) (body : Array Vive.Source.Line) :
-    body.size ≤ (Vive.Source.AssemblyText.read text indent file c body).2.size := by
+private theorem instructions_size (roles text indent file c) (body : Array Vive.Source.Line) :
+    body.size ≤ (Vive.Source.AssemblyText.read roles text indent file c body).2.size := by
   unfold Vive.Source.AssemblyText.read
   generalize Vive.Source.AssemblyText.quoteBraces body = braces
-  fun_induction Vive.Source.AssemblyText.readRows braces text indent file c body
+  fun_induction Vive.Source.AssemblyText.readRows roles braces text indent file c body
   all_goals rw [Vive.Source.AssemblyText.readRows]; simp_all +zetaDelta only [↓reduceDIte,↓reduceIte,Bool.false_eq_true,Nat.le_refl]
   rename_i ih
   apply Nat.le_trans _ ih
@@ -138,8 +138,11 @@ theorem step_owner (event : File.Event text ctx r s t skip) (found : t.blocks.cu
     rw [closed payload] at found
     contradiction
   · rename_i owner chosen
-    have length := instructions_size text (Vive.Source.AssemblyText.width r.slice) ctx.file r.after owner.body
     dsimp only at event
+    split at event
+    · contradiction
+    rename_i roles foundRoles
+    have length := instructions_size roles text (Vive.Source.AssemblyText.width r.slice) ctx.file r.after owner.body
     obtain ⟨added,rfl,_⟩ := event
     cases Option.some.inj found
     have := Array.isEmpty_iff_size_eq_zero.mp empty

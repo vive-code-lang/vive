@@ -198,6 +198,21 @@ at the header's indentation. A `clobber` list can name a register
 family, so `k[1..3]` declares `k1` and `k2`. Each name still has to
 be valid for the selected target. [Example with a read-only slice](../tests/integration/native_assembly/segments.vive)
 
+Name a fixed register when a value spans several instructions. A marked
+operand reads the spelling in that block's header. For example, the two
+halves of a row can accumulate into separate registers.
+
+```text
+  clobber rax k1 k2 zmm[0..2]
+  instructions low high:%zmm[0..2]
+    vaddps (%rax), @low, @low{%k1}
+    vaddps 64(%rax), @high, @high{%k2}
+```
+
+Here `@low` expands to `%zmm0` and `@high` to `%zmm1`. Specify a single
+register as `sum:%xmm0` or `sum:v0.4s` for the chosen target. Address
+expressions, named host operands and labels use ordinary assembly syntax.
+
 Include implicit register writes in the clobber list. For example,
 on x86-64 `vzeroupper` clears the upper lanes of all 16 legacy
 vector registers. If the compiler inlines your instructions, a caller

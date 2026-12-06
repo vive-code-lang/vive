@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.AssemblyRoles
 import Vive.Source.Rows
 
 /-! Literal rows share the ordinary GNU template and operand checks.
@@ -8,7 +9,7 @@ namespace Vive.Source.AssemblyText
 def header (row : Substring) : Bool :=
   match row.trimLeft.dropPrefix? "instructions".toSubstring with
   | none => false
-  | some rest => rest.trimLeft.isEmpty || rest.trimLeft.front == '#'
+  | some rest => rest.trimLeft.isEmpty || rest.trimLeft.front == '#' || namedHeader row
 
 def width (row : Substring) := row.trimLeft.startPos.byteIdx - row.startPos.byteIdx
 
@@ -37,21 +38,21 @@ private def quote (braces : Bool) : List Char → List Char
   | c :: tail =>
     if braces && (c == '{' || c == '}') then '%' :: c :: quote braces tail else c :: quote braces tail
 
-def payload (braces : Bool) (row : Substring) :=
+def payload (roles : Roles) (braces : Bool) (row : Substring) :=
   let s := row.trimLeft
-  if s.front == '|' then (s.drop 1).trimLeft.toString else String.mk (quote braces s.toString.toList)
+  if s.front == '|' then (s.drop 1).trimLeft.toString else String.mk (quote braces (rename roles s.toString.toList))
 
-def member (braces : Bool) (file : Option String) (row : Rows.Row) : Option Line :=
+def member (roles : Roles) (braces : Bool) (file : Option String) (row : Rows.Row) : Option Line :=
   if blank row.slice then none else
-    some {number := row.number, file, content := .text ["|",payload braces row.slice]}
+    some {number := row.number, file, content := .text ["|",payload roles braces row.slice]}
 
-def readRows (braces : Bool) (source : String) (indent : Nat) (file : Option String)
+def readRows (roles : Roles) (braces : Bool) (source : String) (indent : Nat) (file : Option String)
     (cursor : Rows.Cursor) (out : Array Line) : Rows.Cursor × Array Line :=
   if _h : cursor.byte < source.utf8ByteSize then
     let row := cursor.row source
     if inside row.slice indent then
-      let next := match member braces file row with | none => out | some line => out.push line
-      readRows braces source indent file row.after next
+      let next := match member roles braces file row with | none => out | some line => out.push line
+      readRows roles braces source indent file row.after next
     else (cursor,out)
   else (cursor,out)
 termination_by source.utf8ByteSize - cursor.byte
@@ -61,9 +62,9 @@ decreasing_by
   omega
 
 /-- Use the current target for the entire indented block. -/
-def read (source : String) (indent : Nat) (file : Option String)
+def read (roles : Roles) (source : String) (indent : Nat) (file : Option String)
     (cursor : Rows.Cursor) (out : Array Line) : Rows.Cursor × Array Line :=
-  readRows (quoteBraces out) source indent file cursor out
+  readRows roles (quoteBraces out) source indent file cursor out
 
 /-- Mark unescaped instruction rows once at template definition time. -/
 def literalRows (rows : Array String) : Std.HashSet Nat := Id.run do
@@ -74,6 +75,7 @@ def literalRows (rows : Array String) : Std.HashSet Nat := Id.run do
     if start.any (inside row) then
       if !blank row && row.trimLeft.front != '|' then found := found.insert i
       continue
+    if namedHeader row then found := found.insert i
     start := if header row then some (width row) else none
   return found
 
