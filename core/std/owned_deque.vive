@@ -406,10 +406,9 @@ fn deque_run_get<T> edit deq:ref<Deque<T>> edit run:DequeRun<T>@deq index -> ite
 # the indexed storage and probes physical indices directly.
 instantiate OrderedBound deque_bound true slots.borrow cells
 
-static for (kind, value) in [(lower, 1), (upper, 2)]
+static for kind value in [lower 1, upper 2]
   fn deque_{kind}_bound<T> edit data edit key:ref<T> -> pos
-    limit = value
-    deque_bound data key limit pos?
+    invoke deque_bound(.., limit: value)?
 
 # The physical front and remaining count describe a half-open logical interval
 # in the ring. The fixed view prevents growth or rotation during the scan.
