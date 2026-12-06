@@ -6,6 +6,7 @@
 #include "vive_callbacks.h"
 #include "vive_shared.h"
 #include <array>
+#include <concepts>
 #include <memory>
 #include <optional>
 #include <span>
@@ -344,20 +345,24 @@ template<class T> auto result_address(T& x) noexcept {
   else return std::addressof(x);
 }
 
-template<class T, class... More, class Read, class... Args>
-VV_BORROWED_INLINE auto collect(Read read, Args... args) {
-  auto call = [&](auto&... out) { return read(args..., result_address(out)...); };
-  if constexpr (sizeof...(More) != 0) {
-    std::tuple<T, More...> row;
-    return std::apply(call, row) ? std::optional{row} : std::nullopt;
-  } else {
-    T value;
-    if constexpr (std::is_pointer_v<T>)
-      return call(value) ? value : nullptr;
-    else
-      return call(value) ? std::optional{value} : std::nullopt;
+// Each export specifies its fresh result types. Instantiate tuple construction
+// only when a caller collects the results of that export.
+template<class T, class... More> struct fresh_values {
+  template<class Read, class... Args>
+  VV_BORROWED_INLINE auto collect(Read read, Args... args) {
+    auto call = [&](auto&... out) { return read(args..., result_address(out)...); };
+    if constexpr (sizeof...(More) != 0) {
+      std::tuple<T, More...> row;
+      return std::apply(call, row) ? std::optional{row} : std::nullopt;
+    } else {
+      T value;
+      if constexpr (std::is_pointer_v<T>)
+        return call(value) ? value : nullptr;
+      else
+        return call(value) ? std::optional{value} : std::nullopt;
+    }
   }
-}
+};
 
 // A generated logical range T(&)[] occupies two C arguments. Only a
 // reborrow of the same element, including constness, can omit its count.

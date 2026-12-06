@@ -104,9 +104,10 @@ def projection (symbol : String) (inputs outputs : List Parameter) (body : Optio
     cppSpans ++ " && !defined(" ++ unique ++ ")", "#define " ++ unique,
     "extern \"C++\" {", "#include \"vive_borrowed.h\"", "namespace vive::borrowed {",
     "template<> struct detail::projection<&" ++ key ++ "> {",
+    "  using Values = detail::fresh_values<" ++ String.intercalate ", " types ++ ">;",
+    "  template<std::same_as<Values> R = Values>",
     "  VV_BORROWED_INLINE auto get(" ++ cParameters (inputs.map fun p => p.cpp) ++ ") {",
-    "    return detail::collect<" ++ String.intercalate ", " types ++ ">(" ++
-      String.intercalate ", " (call :: inputs.flatMap Parameter.args) ++ ");",
+    "    return R::collect(" ++ String.intercalate ", " (call :: inputs.flatMap Parameter.args) ++ ");",
     "  }", "};", "} }", "#endif", ""]
 
 /-- Fields saved by the binder. For a fresh loan these contain integers only. -/

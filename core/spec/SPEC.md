@@ -2556,8 +2556,11 @@ result and an open method's `ref<X>@self` result both use `vv_read_X *`.
 The Rust callback slot for this C result stays opaque.
 
 For C++20 with `VIVE_CPP_SPANS`, `vive::borrowed::get_if` can
-collect the borrowed results and any public values returned alongside
-them. Multiple results form an optional tuple in declaration order.
+collect the fresh public values and loans of a status export.
+It returns a single public reference as a nullable pointer, another
+single result as an optional, and several results as an optional tuple
+in declaration order. The caller still supplies every live input.
+Refusal leaves the result empty and preserves the worker’s edits.
 The inline form owns the destination slots. It validates the inputs,
 including their mutual disjointness where required. The C entry
 additionally validates disjointness with caller-supplied result slots.

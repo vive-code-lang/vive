@@ -1614,13 +1614,23 @@ auto [whole, ticket] = *parts;
 return v::vive_print_number(whole, &number);
 ```
 
-For an export that lends a reference, slice or window, `get_if` can collect
-all the loans and accompanying public values. Multiple results form
+For a status export, `get_if` collects fresh public values and loans.
+Call it with the same inputs, including any objects to edit.
+
+```cpp
+auto page = v::get_if<v::vive_print_number>(job);
+if (!page) return false;
+number = *page;
+```
+
+A single scalar or public record becomes an optional. Multiple results form
 an optional tuple in declaration order. A single public reference is a
 nullable pointer. A single private reference, slice or window is an optional,
 so a successful empty range is distinct from refusal. In an inline
 entry the result storage is private to the call. Only inputs need
 range checks. A linked entry uses the ordinary checked C wrapper.
+On refusal the optional is empty. Edits the worker made to inputs
+still take effect. For an owning result, supply an explicit destination.
 
 To supply the earlier outputs yourself, write
 `v::get_if<v::vive_print_parts>(job, whole)`. This returns only the

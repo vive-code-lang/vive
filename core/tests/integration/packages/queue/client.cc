@@ -577,8 +577,7 @@ static void check_print() {
     namespace v = vive::borrowed;
     vv_val_Print saved;
     auto submit = [&](uint64_t page, vv_val_Print job) {
-        uint64_t number;
-        assert(v::vive_print_number(job, &number) && number == page);
+        assert(v::get_if<v::vive_print_number>(job) == page);
         if (page == 2) throw page;
         if (page == 1) saved = std::move(job);
         return page == 0;
@@ -765,8 +764,8 @@ int main(int argc, char **) {
         static_assert(copy_slice == &v::VIVE_INLINE_FN(vive_copy_byte));
         assert(copy_slice(std::span(bytes), input, &index, &value) && bytes[0] == 0 && value == 0);
         index.field_index = 2;
-        assert(v::vive_copy_byte(bytes, std::span(input), &index, &value) && bytes[0] == 'b');
-        assert(!v::vive_copy_byte(bytes, bytes, &index, &value) && bytes[0] == 'b');
+        assert(v::get_if<v::vive_copy_byte>(bytes, std::span(input), &index) == 'b' && bytes[0] == 'b');
+        assert(!v::get_if<v::vive_copy_byte>(bytes, bytes, &index) && bytes[0] == 'b');
         assert(v::call(copy, bytes, input, &index, &value) && value == 'b');
         assert(!v::call(copy, bytes, input.substr(0, 2), &index, &value) && value == 'b');
         uint32_t word[] = {0x12345678};

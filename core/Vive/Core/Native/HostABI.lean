@@ -492,7 +492,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let emitHeader := !embedded && (typedHeader.isSome || adapts)
   let adapter := if adapts then borrowed symbol ret abi embedded form
     else if form == .ordinary then borrowedName symbol embedded else ""
-  let adapter := if form == .ordinary && outputs.any (·.1.ty.isLoan) &&
+  let adapter := if form == .ordinary && !byValue && !outputs.isEmpty &&
       outputs.all (fun (s,_) => s.ty.isLoan || layout.isPublicObject s.ty) then
     let localRun := if embedded then
       some (run "" (guardHostRanges layout owned views [] false module.fixedReads minimum failure))
