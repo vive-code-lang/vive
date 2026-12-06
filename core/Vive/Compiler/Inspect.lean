@@ -310,23 +310,29 @@ private def bareRead? (row : String) (ts : Array Surface.Token) : Option RangeEd
       return ⟨name.column-1, t.column, path⟩
   none
 
-/-- Only edit a line inside its own authored, indented function. -/
-private def inputLine? (sources : Source.Texts) (header location : String) : Option String := do
+/-- Keep token columns relative to the authored line. For an inline
+    body, the signature can have its own parentheses. -/
+private def inputLine? (sources : Source.Texts) (header location : String) :
+    Option (String × Array Surface.Token) := do
   let (file,line) ← sourceLine? location
   let (origin,head) ← sourceLine? header
-  guard (origin == file && head < line)
+  guard (origin == file && head ≤ line)
   let src ← sources.lookup file
   let rows := Source.Rows.all src
   let h ← rows[head-1]?
   guard (Source.Bodies.logicalHead h.slice && line ≤ (Source.Rows.endIndented src h.after).number)
-  return (← rows[line-1]?).slice.toString
+  let row := (← rows[line-1]?).slice.toString
+  let tokens ← (Surface.lexFrame "" row line).toOption
+  if head == line then
+    let eq ← tokens.findIdx? (·.text == "=")
+    return (row, tokens.extract (eq+1) tokens.size)
+  return (row,tokens)
 
 private def Point.proposal? (site : Point) (sources : Source.Texts) (p : Checked)
     (q : CheckedProc) : Option (RangeEdit × String) := do
-  let row ← inputLine? sources q.decl.location site.location
+  let (row,tokens) ← inputLine? sources q.decl.location site.location
   let atLine ← (q.filterMapReachable fun op pc =>
     if q.decl.body[pc]!.location == site.location then some op else none).toOption
-  let tokens ← (Surface.lexFrame "" row 1).toOption
   let forward := do
     let [target] := atLine.filterMap Correspondence.Link.target | none
     inputRange? tokens (← p.findProc? target).decl

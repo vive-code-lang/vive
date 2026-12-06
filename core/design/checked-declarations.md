@@ -128,8 +128,9 @@ a primitive without a call. Trials leave disk unchanged and do not execute
 code. The [language server](../../editors/vive/README.md) also accepts trials
 against unsaved sources and a project's selected implementations.
 
-Add `--shorten` to look for one shorter spelling on the selected line
-inside an indented `fn`. For example, `choose(mode, bits)` can become
+Add `--shorten` to look for a shorter spelling in a function body.
+For a one-line function the edit starts after `=`. Its columns
+still refer to the full source line. For example, `choose(mode, bits)` can become
 `choose(..)` if those are the names of the inputs in that order. Names from one record,
 such as `row.mode, row.bits`, can become `..row`. If one run mixes
 record fields and local variables, the tool can propose `..row ..`.

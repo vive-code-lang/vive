@@ -89,6 +89,10 @@ def forward_inputs():
     # Inferring a byte for n changes the addition at 255.
     first = query("inspect", path, "length", "line:20", "--shorten", "--try", "n = row.count")
     assert first["trials"][0]["admitted"] and "shorter" not in first
+    inline = query("inspect", path, "pass", "line:31", "--shorten")
+    edit = inline["shorter"]
+    assert inline["source"][edit["start"]:edit["stop"]] == "first, second"
+    assert edit["trial"]["line"].endswith("= joined(..)?")
 
 
 def check():
