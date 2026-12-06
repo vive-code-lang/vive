@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Lanes.Body
+import Vive.Core.FieldSlice
 
 namespace Vive.Core.Loops.Lanes
 
@@ -153,6 +154,72 @@ theorem Plan.read_bound (plan : Plan p) (issued : .read s ∈ plan.body.terms)
     (active : k < plan.clipped f n) : s.Fit f k := by
   apply plan.required _ active
   simp [Body.requiredSpans,Array.mem_toList_iff.mpr (plan.body.covered s issued)]
+
+/-- A complete pair covers the original field at the same address. -/
+private theorem Span.paired_shape (s : Span) :
+    s.paired.stream = s.stream ∧ s.paired.offset = s.offset ∧
+    s.layout.bytes ≤ s.paired.layout.bytes ∧
+    (s.layout = s.paired.layout ∨ (s.layout.bigEndian = false ∧ s.paired.layout.bigEndian = false)) := by
+  unfold Span.paired
+  split
+  · split <;> simp_all [Span.stream, ByteLayout.bytes, ByteLayout.bigEndian]
+  · simp
+
+/-- An unsigned assignment to the original width discards exactly the
+    second field, on either host byte order. -/
+theorem Span.paired_value (s : Span) (v : Reference.ByteView) (mem : Reference.Memory) (i : Nat) :
+    (v.wordAt mem i s.paired.layout).toNat % 256^s.layout.bytes =
+      (v.wordAt mem i s.layout).toNat := by
+  obtain ⟨_,_,width,order⟩ := s.paired_shape
+  rw [←FieldSlice.pack_wordAt, ←FieldSlice.pack_wordAt, FieldSlice.pack_take _ (by simpa [FieldSlice.regionOctets])]
+  congr 1
+  rcases order with same | ⟨low,wide⟩
+  · rw [←same]; exact List.take_of_length_le (by simp [FieldSlice.regionOctets])
+  · apply List.ext_getElem (by simp [FieldSlice.regionOctets, Nat.min_eq_left width])
+    intro j _ _
+    simp [FieldSlice.regionOctets,low,wide]
+
+/-- Every clip of the common end only reduces the original fitted prefix.
+    The half-open end used to test aliases fits without wrapping too. -/
+theorem PairedMap.read_bound (m : PairedMap plan) (issued : .read s ∈ plan.body.terms)
+    (bounds : ∀ t ∈ m.spans, stop ≤ (t.length f - t.origin f) / t.scale)
+    (active : (f.word plan.counter).toNat + k < stop) :
+    s.paired.Fit f k ∧ s.address f k = s.paired.address f k ∧
+    s.paired.address f k + s.paired.layout.bytes ≤ s.origin f + stop * s.scale ∧
+    s.origin f + stop * s.scale ≤ s.length f := by
+  have required : s ∈ plan.body.requiredSpans := by
+    simp [Body.requiredSpans,Array.mem_toList_iff.mpr (plan.body.covered s issued)]
+  have member : s ∈ plan.spans := retained _ _ (.inl required)
+  obtain ⟨dense,cursor,offset,_⟩ := m.dense s member
+  have fit := bounds s.paired (List.mem_map.mpr ⟨s,member,rfl⟩)
+  obtain ⟨stream,off,_,_⟩ := s.paired_shape
+  simp only [Span.stream,Prod.mk.injEq] at stream
+  obtain ⟨view,c,base,step,div⟩ := stream
+  have index : s.paired.first f + k < stop := by simpa [Span.first,c,cursor]
+  have zero : s.paired.offset = 0 := off.trans offset
+  have picked : k < s.paired.clip f stop := by
+    simp only [Span.clip,dense,if_true,zero,Nat.sub_zero]
+    omega
+  have close := (s.paired.clip_fits f stop).2 k picked
+  have span := (Nat.le_div_iff_mul_le s.paired.scaleFits.1).mp fit
+  have before := Nat.mul_le_mul_right s.paired.scale (show s.paired.first f + k + 1 ≤ stop by omega)
+  simp only [Span.contiguous,Bool.and_eq_true,beq_iff_eq] at dense
+  refine ⟨close, by simp only [Span.address,Span.first,Span.indexAt,Span.origin,c,base,step,off,div], ?_⟩
+  rw [Nat.add_mul,Nat.one_mul,Nat.mul_comm (s.paired.first f + k)] at before
+  have past := close.2
+  simp only [Span.address,Span.indexAt,dense.1,Nat.div_one,←dense.2,zero,Nat.add_zero,
+    Span.origin,Span.length,view,base,step] at span before past ⊢
+  omega
+
+/-- Cutting a pair stream short at the first destination byte preserves
+    every earlier bound and removes the overlap. -/
+theorem Span.cut_before (s : Span) (origin first stop : Nat) (after : origin ≤ first)
+    (overlap : first < origin + stop * s.scale) :
+    let cut := (first - origin) / s.scale
+    cut < stop ∧ origin + cut * s.scale ≤ first := by
+  refine ⟨(Nat.div_lt_iff_lt_mul s.scaleFits.1).mpr (by omega),?_⟩
+  have := Nat.div_mul_le_self (first - origin) s.scale
+  omega
 
 theorem Plan.window_bound (plan : Plan p) (issued : s ∈ plan.body.windows)
     (active : k < plan.clipped f n) : s.Fit f k := by

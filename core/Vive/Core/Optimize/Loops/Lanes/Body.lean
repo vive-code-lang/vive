@@ -228,6 +228,41 @@ def Plan.compactionWidth? (plan : Plan p) : Option Nat := do
   guard (plan.body.reads.any dst.compacts && plan.stridedMapCandidate)
   return 64 / dst.layout.bytes
 
+/-- A low field of an interleaved little-endian pair can use a full
+    record load. Its address stays fixed while its physical extent grows. -/
+def Span.paired (s : Span) : Span :=
+  if h : s.offset = 0 then
+    match s.layout, s.scale with
+    | .u16le, 4 => { s with layout := .u32le, tailFits := by rw [h]; decide }
+    | .u32le, 8 => { s with layout := .u64le, tailFits := by rw [h]; decide }
+    | _, _ => s
+  else s
+
+/-- All physical streams use one cursor and one descriptor. Each lap
+    occupies a complete element in every stream. -/
+structure PairedMap (plan : Plan p) where
+  dst : Span
+  dense : ∀ s ∈ plan.spans, s.paired.contiguous ∧ s.cursor = plan.counter ∧
+    s.offset = 0 ∧ s.view = dst.view ∧ s.layout = dst.layout
+
+/-- Zip one paired stream with one contiguous stream. Loading a pair can
+    reduce the vector width for every other input in the loop. -/
+def Plan.paired? (plan : Plan p) : Option (PairedMap plan) := do
+  let (dst,_) ← plan.body.singleStore?
+  let reads := plan.body.reads
+  let x ← reads[0]?
+  let y ← reads.find? (· != x)
+  guard (reads.all fun s => s == x || s == y)
+  guard (dst.contiguous && x.contiguous != y.contiguous && plan.body.windows.isEmpty &&
+    !(plan.body.terms.any fun t => t matches .gather ..) &&
+    plan.stridedMapCandidate && plan.compactionWidth?.isNone && plan.transfer.isNone)
+  if dense : ∀ s ∈ plan.spans, s.paired.contiguous ∧ s.cursor = plan.counter ∧
+      s.offset = 0 ∧ s.view = dst.view ∧ s.layout = dst.layout then
+    return ⟨dst,dense⟩
+  none
+
+def PairedMap.spans (_ : PairedMap plan) : List Span := plan.spans.map Span.paired
+
 /-- Advancing all cursors by this period advances each sampled read by a
 constant number of records, even when its starting phase differs. Group only
 when the common period fits one natural batch, bounding the scalar tail. -/
@@ -281,7 +316,10 @@ def Plan.separationRules (plan : Plan p) (admitted : Bool) (output := 0) : List 
     if !unitGroup || !src.unitByte then return .disjointPrefix
     if plan.body.readsAfterStore then return .disjointGroup
     return .identicalOrDisjointGroup
-  return (plan.sources output).map fun src => (src, rule src)
+  let paired := plan.paired?.isSome
+  return (plan.sources output).map fun s =>
+    let src := if paired then s.paired else s
+    (src, rule src)
 
 /-- Keep the header origins used by this map. Loan admission is a property
     of the selected export and is consulted when resolving each dependency. -/

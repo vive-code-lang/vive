@@ -295,6 +295,30 @@ def planar_frames():
         yield Frame("planar_rows", reads, out, (), False, out)
 
 
+def paired_frames():
+    full = 2**64 - 1
+    for name, width in (("paired_half", 2), ("paired_mask", 4)):
+        initial = bytes((i * 37 + 19) & 255 for i in range(384))
+        last = len(initial) - 31 * width
+        # Disjoint, in-place, overlapping, unpadded and truncated rows.
+        for args in [(0, 128, 256, 0, 16), (1, 133, 133, 3, 16), (0, 128, 8, 0, 17),
+                     (0, 256, 31 * width, 0, 16), (full - 3, 128, 256, 2, 18),
+                     (last, 0, 128, 0, 16), (last + 1, 0, 128, 0, 16), (0, 128, 371, 0, 16)]:
+            source, mask, output, first, limit = args
+            data = bytearray(initial)
+            ok = True
+            for i in range(first, limit):
+                pos = width * i
+                a = (source + 2 * pos) & full
+                b, dst = mask + pos, output + pos
+                if max(a, b, dst) + width > len(data):
+                    ok = False
+                    break
+                x, y = data[a:a+width], data[b:b+width]
+                data[dst:dst+width] = bytes(i ^ j for i, j in zip(x, y))
+            yield Frame(name, (), initial, args, ok, bytes(data))
+
+
 def word_frames():
     """Independent wide arithmetic, including carries, odd averages and a wrapping dot."""
     import random
@@ -394,7 +418,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="vive-typed-lanes-") as tmp:
         work = Path(tmp)
         for flags in ((), ("-DVV_LANES_PORTABLE",)):
-            run(HERE / "words.vive", list(word_frames()), work, args.bin_dir, args.lake, args.cc, flags)
+            run(HERE / "words.vive", [*word_frames(), *paired_frames()], work, args.bin_dir, args.lake, args.cc, flags)
         sobel = write_source(CORE.parent, work)
         # The checked helpers keep their source bodies but get independent names.
         sobel.write_text(sobel.read_text().replace("sobel_clip", "pack_result")

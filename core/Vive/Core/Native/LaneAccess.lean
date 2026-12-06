@@ -44,6 +44,35 @@ def Span.cClipPrefix (s : Span) (word : Arg → String) (extent : String)
     s!"      else if ({last} > last_sample) {count} = {stop} - {cursor};",
     "    }", "  }"]
 
+/-- Intersect the complete records in each stream. If an output starts
+    inside an input, process only complete pairs before that byte. The
+    original header handles a remaining low field and any refusal. -/
+def PairedMap.cPrefix (m : PairedMap plan) (place : Nat → String) (arg : Arg → String) :
+    Array String := Id.run do
+  let literal := fun (n : Nat) => arg (.lit n.toUInt64)
+  let idx := arg (.reg plan.counter)
+  let dst := m.dst
+  let extent := s!"(uint64_t){place dst.view}.len"
+  let base := fun (s : Span) => s.base.elim (literal 0) fun i => arg (.reg i)
+  let mut lines := #[s!"  uint64_t lane_end = {arg plan.limit};"]
+  for s in m.spans do
+    let cap := s!"{base s} <= {extent} ? ({extent} - {base s}) / {literal s.scale} : 0"
+    lines := lines ++ #["  {", s!"    const uint64_t capacity = {cap};",
+      "    if (lane_end > capacity) lane_end = capacity;", "  }"]
+  let past := fun (s : Span) => s!"{base s} + lane_end * {literal s.scale}"
+  let first := dst.indexExpr arg
+  let mut guards := #[s!"{idx} < lane_end"]
+  for s in plan.body.reads.toList.eraseDups.map Span.paired do
+    if s == dst then continue
+    let same := s.sameStep dst
+    unless same do
+      lines := lines ++ #[s!"  if ({idx} < lane_end && {first} > {s.indexExpr arg} && {first} < {past s})",
+        s!"    lane_end = ({first} - {base s}) / {literal s.scale};"]
+    let eq := if same then s!"{base s} == {base dst} || " else ""
+    guards := guards.push s!"({eq}{s.indexExpr arg} >= {past dst} || {first} >= {past s})"
+  let valid := String.intercalate " && " guards.toList
+  return lines.push s!"  lane_count = {valid} ? lane_end - {idx} : 0;"
+
 /-- Render the dynamic conditions of the lane plan's separation rules. -/
 def Plan.cSeparationTests (plan : Plan p) (count : String) (place : Nat → String)
     (arg : Arg → String) (admitted : Bool) : List String :=

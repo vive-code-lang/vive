@@ -149,7 +149,7 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
     let minimum := v.compactionWidth?.getD (if fitted then 1 else o.cost.lanes)
     let minimum := ((Vive.Core.Native.LoopLanes.maskReduction? v).map Prod.fst).getD minimum
     let mut guards := [if fitted && minimum == 1 then "nonempty fitted prefix" else s!"at least {minimum} complete lanes"] ++
-      v.spans.map (fun span => s!"{window span} covers the prefix")
+      (v.paired?.elim v.spans (·.spans)).map (fun span => s!"{window span} covers the prefix")
     let laneOutputs := Report.LaneOutput.ofPlan v view.admittedByteLoans
     for output in laneOutputs do guards := guards ++ output.guards slot
     if v.body.ambient then

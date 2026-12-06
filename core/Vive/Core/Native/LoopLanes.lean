@@ -51,7 +51,8 @@ def grouping (plan : Plan p) : Grouping :=
     The caller advances the cursors once the group has committed. -/
 def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     (count : String) (mask : Option (Nat × Value) := none)
-    (place : Nat → String := e.place) (schedule : Grouping := grouping plan) : Option (Array String) := Id.run do
+    (place : Nat → String := e.place) (schedule : Grouping := grouping plan)
+    (paired : Option (PairedMap plan) := none) : Option (Array String) := Id.run do
   -- Keep the original branches unless the target preserves explicit
   -- selection of neutral operands before performing arithmetic.
   if plan.body.floatMode == .predicated then return none
@@ -122,8 +123,11 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     if let some (layout,view,index) := read? then
       if [2, 4, 8].contains layout.bytes then
         let src := s!"{place view}.data + {index}"
+        let field := match node with
+          | .read s => if paired.isSome then s.paired.layout else layout
+          | _ => layout
         lines := lines ++ #[s!"        uint{layout.bytes * 8}_t lv{i};", "        {"] ++
-          (readElement layout src).toArray ++ #[s!"          lv{i} = value;", "        }"]
+          (readElement field src).toArray ++ #[s!"          lv{i} = value;", "        }"]
         continue
     let some line := SignedLanes.bind? narrow exprs plan cap bounds i node choices[i]! minBits | return none
     lines := lines.push line
@@ -183,8 +187,12 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   let extent := fun view => s!"(uint64_t){place view}.len"
   let block := fun (body : Array String) => String.intercalate "\n" ("{" :: (body.push "}").toList)
   let mut lines : Array String := #[s!"  uint64_t lane_count = {idx} < {stop} ? {stop} - {idx} : 0;"]
-  for span in plan.spans do
-    lines := lines.push (span.cClipPrefix arg (extent span.view))
+  let paired := plan.paired?
+  if let some m := paired then
+    lines := lines ++ m.cPrefix place arg
+  else
+    for span in plan.spans do
+      lines := lines.push (span.cClipPrefix arg (extent span.view))
   if let some transfer := plan.transfer then
     let address := fun (s : Span) => s!"{place s.view}.data + {s.indexExpr arg}"
     let width := transfer.source.layout.bytes
@@ -198,7 +206,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   let limit := if fitted && mask.isNone then (plan.reductions.toList.filterMap fun r =>
       r.lapLimit? plan (partialBits plan r true)).min? else none
   let count := if limit.isSome then "lane_batch" else if fitted then "lane_count" else groupWidth
-  let body? := group? e plan writes count mask (schedule := schedule)
+  let body? := group? e plan writes count mask (schedule := schedule) (paired := paired)
   -- Packed groups advance the cursors and consume the same clipped count.
   -- A total map can finish any remaining laps in order. A checked cast
   -- must instead resume at the original header after an exceptional group.
@@ -221,7 +229,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     lines := lines ++ #["  while (lane_count) {",
       s!"      const uint64_t lane_batch = lane_count < UINT64_C({cap}) ? lane_count : UINT64_C({cap});"]
   else if fitted then
-    let separate := if plan.stridedMapCandidate then
+    let separate := if plan.stridedMapCandidate && paired.isNone then
       plan.cSeparationTests "lane_count" place arg e.admittedByteLoans
       else []
     let controls := if plan.body.ambient then ["vv_ieee_ambient_lanes()"] else []
