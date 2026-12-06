@@ -75,6 +75,11 @@ before ordinary checking. A `types Lane: Phase` selection lets
 `Phase::Busy` refer to `LanePhase::Busy`. An edit that introduces
 a competing name rechecks the affected callers.
 
+[A typed assembly leaf](../../core/tools/native.md#native-instructions-and-module-selection)
+uses the same signature and `edit` mode as a function. Write
+`private asm fn swap x:word -> y:word` or name a shared signature.
+On refusal the caller keeps its inputs and receives no result.
+
 Existing callers need no changes.
 
 ## Draft 455 / contract 468 — share row algorithms and call signatures
@@ -8558,3 +8563,5 @@ Interface review at `19ea9f095708606552f9304d4ffda7b4a942c6aa`: Review expressio
 Interface review at `fd6a422a9c20184a20ae4e4c45a979135ff41f86`: Review the shared resolver for frame and logical call overrides
 
 Interface review at `6e0cf1896ab5d523b5b3ead0e072677eac6e49ec`: Review code family prefixes, static word comparisons and independent word streams
+
+Interface review at `92a871f8df476d94e496ca5c5463ac785843d778`: Review typed signatures and retained operands for private assembly leaves
