@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Template
 import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Frame.Family.Header
 import Vive.Surface.Frame.Substitution
@@ -68,7 +69,37 @@ def grouped (left right : String) (item : Parse String) : Parse String := do
     return left ++ String.intercalate "," xs.toList ++ right
   Family.value
 
-def argument : Parse String :=
+/-- Numbers between holes must be integer tokens, even when a floating
+    exponent would consist entirely of name characters. -/
+def namePiece (t : Token) : Bool :=
+  if t.text.front.isDigit then
+    let hex := t.text.startsWith "0x"
+    (number.readDigits t.text hex (if hex then 2 else 0) 0 true).isSome
+  else !t.text.isEmpty
+
+def namePart? (ts : Array Token) (i : Nat) : Option (Nat × String) :=
+  if i < ts.size then
+    let (j,t) := Template.entry ts i
+    let valid := if j == i+1 then Identifier.valid t.text else ts.all namePiece i j
+    if valid then some (j,t.text) else none
+  else none
+
+/-- A fragment can forward a name that its enclosing static loop will
+    finish expanding. Keep the token boundaries for marked local names. -/
+def composed? (ts : Array Token) (i : Nat) : Option (Nat × String) := do
+  guard (ts[i]?.any (·.text == "{") || ts[i+1]?.any fun t => t.text == "{" || t.text == ":")
+  let (j,head) ← namePart? ts i
+  if ts[j]?.any (·.text == ":") && ts[j+1]?.any (·.text == ":") then
+    let (k,member) ← namePart? ts (j+2)
+    return (k,head ++ "::" ++ member)
+  guard (i+1 < j)
+  return (j,head)
+
+def argument : Parse String := do
+  let s ← get
+  if let some (stop,name) := composed? s.tokens s.pos then
+    set {s with pos := stop}
+    return name
   grouped "[" "]" (grouped "(" ")" Family.value)
 
 /-- The argument grammar retains each token, removing only the spacing

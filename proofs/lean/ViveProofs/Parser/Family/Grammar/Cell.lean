@@ -103,9 +103,144 @@ private theorem argumentRow (valid : Schema g) (src : Input s) (h : Grouped "(" 
         (valid.forms _ (paren (sequence cell)) (by simp [named]))
   next => exact (value valid src h).grant (valid.forms _ cell (by simp [named]))
 
+open Grammar.Lexical
+open Vive.Surface (Cursor Token)
+open Layout.Template (Joined Starts Follows Hole Part)
+
+private def point (ts : Array Token) (i : Nat) : Cursor := { path := "", tokens := ts, pos := i }
+
+private theorem point_eq (fit : i < ts.size) : token (point ts i) = ts[i]! := by
+  simp [point,token,getElem!_pos ts i fit,fit]
+
+private theorem physical (h : Vive.Identifier.valid t.text) : vocabulary.token "CORE-NAME" t := by
+  rw [core_name_iff]
+  left
+  have full := (Grammar.Lexical.name_iff _).mp h
+  unfold Grammar.Lexical.Name at *
+  split at full <;> simp_all [Subsequent]
+  exact fun a hx => ((full.2 a hx).imp_right Or.inl)
+
+private theorem piece (t : Token) (letters : t.text.toSubstring.all Vive.Surface.Frame.Template.nameChar)
+    (ok : Vive.Surface.Frame.DeclarationFamily.namePiece t) :
+    Vive.Identifier.valid t.text ∨ vocabulary.token "INT" t := by
+  unfold Vive.Surface.Frame.DeclarationFamily.namePiece at ok
+  split at ok
+  · exact .inr ok
+  left
+  rename_i nondigit
+  generalize t.text = text at *
+  rcases text with ⟨_ | ⟨c,cs⟩⟩
+  · contradiction
+  have h : Text.Suffix (String.mk (c::cs)) 0 (c::cs) := Text.Suffix.start _
+  have cs' : ∀ a ∈ c :: cs, Subsequent a false := by
+    have allowed := h.all Vive.Surface.Frame.Template.nameChar
+    simp only [Substring.all,Substring.any,Bool.not_eq_true'] at letters
+    intro a at_
+    exact (subsequent_iff a false).mp (by simpa [Vive.Surface.Frame.Template.nameChar] using allowed.mp letters a at_)
+  apply (Grammar.Lexical.name_iff _).mpr
+  refine ⟨?_,fun a mem => cs' a (.tail c mem)⟩
+  have first := cs' c (.head cs)
+  rw [show (String.mk (c::cs)).front = c from h.char] at nondigit
+  simpa [Subsequent,Char.isDigit] using first.resolve_right (by simpa [Char.isDigit] using nondigit)
+
+private theorem mark (h : Hole ts i) : Syntax g hole (point ts i) (point ts (i+3)) := by
+  have bound := h.bound
+  have open_ : Syntax g (literal "{") (point ts i) (point ts (i+1)) :=
+    Syntax.literal (by rw [point_eq (by omega)]; exact h.left)
+  have id : Syntax g (.token "CORE-NAME") (point ts (i+1)) (point ts (i+2)) :=
+    Syntax.lexical (by rw [point_eq (by omega)]; exact physical h.named)
+  have close : Syntax g (literal "}") (point ts (i+2)) (point ts (i+3)) :=
+    Syntax.literal (by rw [point_eq (by omega)]; exact h.right)
+  exact open_.seq (id.seq close)
+
+private theorem tailItem (valid : Schema g) (f : Follows ts i) (x : Part ts i j)
+    (ok : Vive.Surface.Frame.DeclarationFamily.namePiece ts[i]!) :
+    Syntax g suffix (point ts i) (point ts j) := by
+  cases x with
+  | hole h => exact (mark h).right.right
+  | one fit no =>
+    rcases piece _ (f.2.resolve_left no) ok with id | number
+    · exact (name valid (by rw [point_eq fit]; exact id)).left
+    · exact (Syntax.lexical (by rw [point_eq fit]; exact number)).left.right
+
+private theorem tailItems (valid : Schema g) (j : Joined ts i end_)
+    (continuation : Follows ts i) (pieces : ts.all Vive.Surface.Frame.DeclarationFamily.namePiece lo end_) (lower : lo ≤ i) :
+    Syntax g (many suffix) (point ts i) (point ts end_) := by
+  have fit := continuation.live
+  have progress := j.bounds
+  have ok : Vive.Surface.Frame.DeclarationFamily.namePiece ts[i]! := by
+    simpa [getElem!_pos ts i fit] using Array.all_iff_forall.mp pieces i fit ⟨lower,progress.1⟩
+  cases j with
+  | last item _ => exact (tailItem valid continuation item ok).single
+  | more item more rest =>
+    have bounds := item.bounds
+    exact (tailItem valid continuation item ok).more (tailItems valid rest more pieces (by omega))
+termination_by end_-i
+decreasing_by have := item.bounds; omega
+
+private theorem markedItems (valid : Schema g) (j : Joined ts i end_) (head : Hole ts i)
+    (pieces : ts.all Vive.Surface.Frame.DeclarationFamily.namePiece lo end_) (lower : lo ≤ i) :
+    Syntax g (.seq hole (many suffix)) (point ts i) (point ts end_) := by
+  cases j with
+  | last item _ =>
+    cases item with
+    | one _ no => contradiction
+    | hole h => exact (mark h).seq .none
+  | more item follows rest =>
+    cases item with
+    | one _ no => contradiction
+    | hole h => exact (mark h).seq (tailItems valid rest follows pieces (by omega))
+
+private theorem composedPart (valid : Schema g) (p : NamePart ts i j text) :
+    Syntax g word (point ts i) (point ts j) ∨ Syntax g (ref "family-name") (point ts i) (point ts j) := by
+  cases p with
+  | plain fit h => exact .inl (name valid (by rw [point_eq fit]; exact h))
+  | joined start joined pieces =>
+    right
+    apply Syntax.grant _ (valid.cells _ templateName (by simp [values]))
+    rcases start with h | ⟨touch,h,id⟩
+    · exact Syntax.absent.seq (markedItems valid joined h pieces (by omega))
+    cases joined with
+    | last item no =>
+      cases item with
+      | one _ _ => exact (no ⟨touch,.inl h⟩).elim
+      | hole first => exact Syntax.absent.seq ((mark first).seq .none)
+    | more item follows rest =>
+      cases item with
+      | one fit _ =>
+        have first := name (s:=point ts i) valid (by rw [point_eq fit]; exact id)
+        exact first.present.seq (markedItems (i:=i+1) valid rest h pieces (by omega))
+      | hole first => exact Syntax.absent.seq ((mark first).seq (tailItems valid rest follows pieces (by omega)))
+
+private theorem parts_ (valid : Schema g) (p : NamePart ts i j text) :
+    Syntax g parts (point ts i) (point ts j) :=
+  ((composedPart valid p).elim Syntax.left Syntax.right).seq .none
+
+private theorem nameArgument (valid : Schema g) (p : Composed ts i j text) :
+    Syntax g (ref "family-symbol") (point ts i) (point ts j) := by
+  cases p with
+  | single first =>
+    exact ((parts_ valid first).seq .none).grant (valid.cells _ (.seq parts (many selection)) (by simp [values]))
+  | @qualified mid a _ b head m c member =>
+    have bound := member.bounds
+    have lhs := parts_ valid head
+    have colon : Syntax g (literal ":") (point ts mid) (point ts (mid+1)) :=
+      Syntax.literal (by rw [point_eq (by omega)]; exact m)
+    have next : Syntax g (literal ":") (point ts (mid+1)) (point ts (mid+2)) :=
+      Syntax.literal (by rw [point_eq (by omega)]; exact c)
+    apply Syntax.grant _ (valid.cells _ composedCode (by simp [values]))
+    exact lhs.seq (colon.seq (next.seq ((composedPart valid member).elim Syntax.left (fun h => h.left.right))))
+
 private theorem argument (valid : Schema g) (src : Input s) (h : Argument s v t) :
     Syntax g actual s t := by
-  unfold Argument Grouped at h
+  unfold Argument at h
+  split at h
+  · rename_i joined
+    obtain ⟨_,rfl⟩ := h
+    have raw := nameArgument valid (composed joined)
+    have parsed := raw.grant (valid.cells "family-constant" (ref "family-symbol") (by simp [values]))
+    exact (parsed.grant (valid.forms _ cell (by simp [named]))).focus rfl rfl rfl rfl
+  unfold Grouped at h
   split at h
   next op =>
     apply Syntax.grant _ (valid.forms "template-argument" pack (by simp [named]))

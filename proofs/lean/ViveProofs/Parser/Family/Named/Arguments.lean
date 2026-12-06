@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Layout.Template.Reader
 import Vive.Surface.Frame.Family.Named
 import ViveProofs.Parser.Family.Row
 
@@ -44,14 +45,92 @@ theorem Grouped.span (h : Grouped l r item s v t)
       exact ⟨Span.advance.trans tail,tail.2⟩
   · exact h.span
 
-abbrev Argument := Grouped "[" "]" (Grouped "(" ")" Value)
+open Frame.DeclarationFamily (composed? namePart? namePiece)
+open Layout.Template
+
+inductive NamePart (ts : Array Token) (i : Nat) : Nat → String → Prop
+  | plain (live : i < ts.size) (word : Vive.Identifier.valid ts[i]!.text) : NamePart ts i (i+1) ts[i]!.text
+  | joined (start : Starts ts i) (span : Joined ts i j) (pieces : ts.all namePiece i j) :
+      NamePart ts i j (Layout.Template.spelling ts i j)
+
+theorem NamePart.bounds (h : NamePart ts i j w) : i < j ∧ j ≤ ts.size := by
+  cases h with
+  | plain live _ => exact ⟨by omega,live⟩
+  | joined _ span _ => exact span.bounds
+
+private theorem namePart (h : namePart? ts i = some (j,w)) : NamePart ts i j w := by
+  unfold namePart? at h
+  by_cases live : i < ts.size
+  · obtain ⟨k,tok,e⟩ := Layout.Template.Entry.exists_ ts live
+    rw [if_pos live,e.read] at h
+    cases e with
+    | plain =>
+      simp at h
+      obtain ⟨id,rfl,rfl⟩ := h
+      exact .plain live id
+    | name start span =>
+      obtain ⟨_,_,_,_⟩ := span.hole start
+      simp [show k ≠ i+1 by omega] at h
+      obtain ⟨checks,rfl,rfl⟩ := h
+      exact .joined start span checks
+  · simp [live] at h
+
+inductive Composed (ts : Array Token) (i : Nat) : Nat → String → Prop
+  | single (part : NamePart ts i j w) : Composed ts i j w
+  | qualified (head : NamePart ts i j a) (mark : ts[j]!.text = ":") (colon : ts[j+1]!.text = ":")
+      (member : NamePart ts (j+2) k b) : Composed ts i k (a ++ "::" ++ b)
+
+theorem composed (h : composed? ts i = some (end_,v)) : Composed ts i end_ v := by
+  unfold composed? at h
+  obtain ⟨_,_,h⟩ := Option.bind_eq_some.mp h
+  obtain ⟨⟨j,w⟩,head,h⟩ := Option.bind_eq_some.mp h
+  have first := namePart head
+  dsimp only at h
+  split at h
+  · rename_i marks
+    obtain ⟨⟨k,m⟩,part,h⟩ := Option.bind_eq_some.mp h
+    have member := namePart part
+    have bound := member.bounds
+    have a : j < ts.size := by omega
+    have b : j+1 < ts.size := by omega
+    simp only [getElem?_pos ts j a,getElem?_pos ts (j+1) b,Option.any_some,Bool.and_eq_true,beq_iff_eq,
+      ←getElem!_pos ts j a,←getElem!_pos ts (j+1) b] at marks
+    cases Option.some.inj h
+    exact .qualified first marks.1 marks.2 member
+  · simp only [pure_bind] at h
+    obtain ⟨_,_,eq⟩ := Option.bind_eq_some.mp h
+    cases Option.some.inj eq
+    exact .single first
+
+theorem Composed.progress (h : Composed ts i j w) : i < j := by
+  cases h with
+  | single part => exact part.bounds.1
+  | qualified head _ _ member => have := head.bounds; have := member.bounds; omega
+
+def Argument (s : Cursor) (v : String) (t : Cursor) :=
+  match composed? s.tokens s.pos with
+  | some (j,w) => w = v ∧ {s with pos := j} = t
+  | none => Grouped "[" "]" (Grouped "(" ")" Value) s v t
+
 abbrev Actuals := Entries Argument
 
-theorem argument_iff : Reads argument s v t ↔ Argument s v t :=
-  grouped_iff (grouped_iff value_iff)
+theorem argument_iff : Reads argument s v t ↔ Argument s v t := by
+  simp only [argument,Argument,reads_bind,reads_get,and_assoc,exists_and_left,exists_eq_left']
+  cases composed? s.tokens s.pos with
+  | none => exact grouped_iff (grouped_iff value_iff)
+  | some part =>
+    rcases part with ⟨j,w⟩
+    change (EStateM.Result.ok w {s with pos := j} : EStateM.Result String Cursor String) = .ok v t ↔ _
+    simp
 
-theorem Argument.progress (x : Argument s v t) : Span s t ∧ s.pos < t.pos :=
-  x.span (fun r => r.span Value.span)
+theorem Argument.progress (x : Argument s v t) : Span s t ∧ s.pos < t.pos := by
+  unfold Argument at x
+  split at x
+  · rename_i part
+    obtain ⟨_,rfl⟩ := x
+    have forward := (composed part).progress
+    exact ⟨⟨rfl,Nat.le_of_lt forward⟩,forward⟩
+  · exact x.span (fun r => r.span Value.span)
 
 theorem Actuals.span (h : Actuals flag s xs t) : Span s t := by
   induction h with

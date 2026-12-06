@@ -37,7 +37,15 @@ def use (kind : Bool) := literal (Declared.invocation kind) ⋅ ident ⋅ ref "t
 def definitionName (kind : Bool) := if kind then "fragment-header" else "family-header"
 def useName (kind : Bool) := if kind then "fragment-call" else "family-instance"
 
+def hole := literal "{" ⋅ Rule.token "CORE-NAME" ⋅ literal "}"
+def suffix := Rule.alt word (.alt (.token "INT") hole)
+def templateName := optional word ⋅ hole ⋅ many suffix
+def part := Rule.alt word (ref "family-name")
+def parts := part ⋅ many (literal "." ⋅ ident)
+def composedCode := parts ⋅ literal ":" ⋅ literal ":" ⋅ Rule.alt word (.alt (ref "family-name") (literal "*"))
+
 def values : Rules := [
+  ("family-name", templateName), ("family-symbol", parts ⋅ many selection), ("family-symbol", composedCode),
   ("code-name", ident), ("code-name", ref "reserved-word"),
   ("family-symbol", symbol ⋅ many selection), ("family-symbol", qualified word), ("family-symbol", qualified (literal "*")),
   ("family-constant", ref "family-symbol"), ("family-constant", Rule.token "INT"),

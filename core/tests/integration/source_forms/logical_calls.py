@@ -1555,13 +1555,15 @@ end
 places: word
 private fn relation_lt() -> value = Relation::Less
 private fn relation_le() -> value = Relation::LessEqual
+fragment Match(code, read, expected)
+  if tag == code
+    value = read()?
+    guard value == expected
+    return tag, value, tag == check
 fn caller(tag) -> op relation strict
   static for (suffix, kind, first) in [(lt, Less, Op::compare_lt), (le, LessEqual, Op::compare_lt)]
-    static for check in [first]
-      if tag == Op::compare_{suffix}
-        value = relation_{suffix}()?
-        guard value == Relation::{kind}
-        return tag, value, tag == check
+    static for (check, group) in [(first, Relation)]
+      expand Match(Op::compare_{suffix}, relation_{suffix}, {group}::{kind})
   fail
 """, [WORD])
         assert observe(fn, 0) == (0, 1, 1)

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Named.Arguments
 import Vive.Surface.Frame.Family.Named
 import ViveProofs.Parser.Family.Header
 import ViveProofs.Parser.Total.Loops
@@ -97,8 +98,15 @@ private theorem grouped (left right) (entry : Ends item) :
   unfold Frame.DeclarationFamily.grouped
   resolve seq, scalar, Total.After.expect
 
-theorem argument_end : Ends Frame.DeclarationFamily.argument :=
-  grouped "[" "]" (grouped "(" ")" value)
+theorem argument_end : Ends Frame.DeclarationFamily.argument := by
+  intro base term s earlier
+  unfold Total.Preserves Frame.DeclarationFamily.argument
+  simp only [bind,EStateM.bind,show (get : Parse Cursor) s = .ok s s from rfl]
+  cases found : Frame.DeclarationFamily.composed? s.tokens s.pos with
+  | none => exact grouped "[" "]" (grouped "(" ")" value) term s earlier
+  | some part =>
+    rcases part with ⟨j,w⟩
+    exact ⟨rfl,Nat.le_of_lt (composed found).progress⟩
 
 theorem separated_end {parser : Parse α} (entry : Ends parser) (n : Nat) (out : Array α) (comma : Bool) : Ends (Frame.Family.cells parser n out comma) := by
   intro base term

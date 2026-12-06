@@ -1260,6 +1260,13 @@ statements into one scope, where a repeated `:=` is a duplicate
 declaration. Use `using` inside the fragment or `static for` around
 the call to give each copy its own scope.
 
+Pass names built from an enclosing loop’s bindings directly to a fragment.
+For example, in `static for suffix in [lt, le]`, the first copy of
+`expand Match(Op::compare_{suffix}, relation_{suffix})` uses
+`Op::compare_lt` and `relation_lt`. You can also write
+`{group}::{member}` when the loop selects both names. Keep the pieces
+of each name adjacent.
+
 Use these fragments in an `fn` or a `surface frame` block. In a
 physical `proc`, put the call inside `surface frame { … }` and declare
 its private scratch place with `let {at}:word` in the fragment.

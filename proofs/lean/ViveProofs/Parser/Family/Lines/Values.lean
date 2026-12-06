@@ -80,9 +80,29 @@ private theorem grouped {P : Reading String}
       exact (left.append ((items data input.advance).join (by decide))).append right
   · exact value h input
 
-private theorem actual (v : Argument s w t) (h : Stream s) : Single w :=
-  grouped (grouped value Value.span (by decide) (by decide))
-    (fun r => r.span Value.span) (by decide) (by decide) v h
+private theorem joinedName (h : Stream s) (part : NamePart s.tokens i j word) : Single word := by
+  have safe (k : Nat) (live : k < s.tokens.size) : Single s.tokens[k]!.text := by
+    simpa [token,live,getElem!_pos s.tokens k live] using h.safe (t:={s with pos := k}) rfl
+  cases part with
+  | plain live _ => exact safe _ live
+  | joined =>
+    intro lf
+    obtain ⟨tok,hits,lf⟩ := List.mem_flatMap.mp lf
+    rw [Array.toList_extract] at hits
+    obtain ⟨k,live,eq⟩ := Array.getElem_of_mem (Array.mem_toList.mp (List.mem_of_mem_drop (List.mem_of_mem_take hits)))
+    rw [←eq,←getElem!_pos _ k live] at lf
+    exact safe k live lf
+
+private theorem actual (v : Argument s w t) (h : Stream s) : Single w := by
+  unfold Argument at v
+  split at v
+  · rename_i hit
+    obtain ⟨rfl,_⟩ := v
+    cases composed hit with
+    | single name => exact joinedName h name
+    | qualified first _ _ last => exact ((joinedName h first).append (by decide : Single "::")).append (joinedName h last)
+  · exact grouped (grouped value Value.span (by decide) (by decide))
+      (fun r => r.span Value.span) (by decide) (by decide) v h
 
 private theorem entries {P : Reading String}
     (clean : ∀ {s x t}, P s x t → Stream s → Single x)
