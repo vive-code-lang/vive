@@ -27,8 +27,9 @@ theorem admitted_product (run : Returned (admitSources r deps old overlay) u a v
     admit r.identity a.modules deps ⟨old,r.memoRecords⟩ (origins r.identity a.sources) (hidden a.sources)
       (refineMember (surface a.sources) (contracts a.sources)) (editPositions a.sources) (r.dataSymbols.getD []) = .ok a.product := by
   unfold admitSources at run
-  obtain ⟨⟨modules,paths,src⟩,_,_,run⟩ := Returned.then_.mp run
-  dsimp only at run
+  obtain ⟨loaded,_,_,run⟩ := Returned.then_.mp run
+  cases loaded
+  dsimp only [LoadedSources.admit] at run
   obtain ⟨value,produced,run⟩ := Returned.before.mp run
   repeat' first
     | (cases (Returned.given.mp run).1; exact produced)
