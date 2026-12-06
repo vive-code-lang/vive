@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.426 / contract 439.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `b235f89d0d9dcdd6588caafd7ad625b91ffb09ae`.
+> **Paired edition 0.1-draft.427 / contract 440.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `f5e218e7ea0894b682a4a4a370b18dd4f48c38fe`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -1990,12 +1990,14 @@ a table from an inline export.
 An open method can return a shared reference or slice on success.
 The exact lender must be the receiver, for example
 `fn samples(self:ref<Self>) -> data:slice<u32>@self`.
-The host writes a pointer through `const T **` and, for a slice, an
-element count through `size_t *`. It must supply valid storage and
-keep the data immutable for the full borrow, including during other
+For a public C object, the host writes a pointer through `const T **`
+and, for a slice, an element count through `size_t *`. It must supply
+valid storage and keep the data immutable for the full borrow, including during other
 calls through the table. An ordinary C object must admit all bit
 patterns. A `slice<bytes>` can lend a table of `vv_bytes` descriptors.
 The same lifetime applies to the bytes each one names.
+A reference to a private mobile owner uses the
+[read-only descriptor](#vc-013) for that type.
 
 A shared `ref<I>` or `slice<I>` can borrow open interface descriptors,
 including the receiver type itself. This applies to host inputs,
@@ -2488,8 +2490,8 @@ A private product, variant or fixed array that requires disposal can
 also live inline in host storage. Its layout must be closed, mobile,
 disposable and free of call-scoped loans. The defining package owns
 the disposer. Only a fresh success result can fill a vacant carrier.
-A retained edit or shared input requires a live carrier of the same
-type and package. Ordinary refusal retains earlier edits. On a fault
+A retained edit requires a live carrier of the same type and package.
+Ordinary refusal retains earlier edits. On a fault
 the worker settles editable owners and the wrapper marks them vacant.
 
 A status entry may take such an owner. The caller must end all loans
@@ -2507,11 +2509,18 @@ worker status. The [cancellation proof](../../proofs/lean/ViveProofs/Protocols/N
 orders the protected steps. Native checks and valid host addresses remain
 trusted.
 
-An open host method can return `ref<T>@self` to such an owner. Before
-publishing any result, the worker checks the carrier and its disposer,
-then borrows the inline object. The receiver must keep it live and
-unchanged for the loan. A host must not reenter an ongoing edit on
-the same storage.
+A shared reference can select the whole owner or a private field.
+For a private owner type `X`, a C status entry accepts `vv_read_X` by
+value. Use `vv_borrow_X(&owner)` on a live `vv_owned_X`. A projected
+result and an open method's `ref<X>@self` result both use `vv_read_X *`.
+The Rust callback slot for this C result stays opaque.
+
+The status entry checks the descriptor and the type's package disposer.
+An open method's caller checks both before publishing any result.
+Copying the descriptor grants read access only. The host must keep the original
+owner live and stationary until the last derived loan ends. It must not
+edit, move or reset the owner during that time, even through a callback.
+The checks cannot establish the lifetime of external storage.
 [Owner and loan examples](../design/packages.md#own-a-private-record-in-the-caller)
 
 In a C++20 host, [`vive::local_shared<T>`](../design/packages.md#keep-a-version-alive-across-a-callback)
@@ -4016,10 +4025,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/b235f89d0d9dcdd6588caafd7ad625b91ffb09ae/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/f5e218e7ea0894b682a4a4a370b18dd4f48c38fe/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show b235f89d0d9dcdd6588caafd7ad625b91ffb09ae:core/Vive/Core/Check.lean
+git show f5e218e7ea0894b682a4a4a370b18dd4f48c38fe:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

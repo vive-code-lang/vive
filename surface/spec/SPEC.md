@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.426 / contract 439.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `b235f89d0d9dcdd6588caafd7ad625b91ffb09ae`.
+> **Paired edition 0.1-draft.427 / contract 440.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `f5e218e7ea0894b682a4a4a370b18dd4f48c38fe`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -3294,12 +3294,14 @@ a table from an inline export.
 An open method can return a shared reference or slice on success.
 The exact lender must be the receiver, for example
 `fn samples(self:ref<Self>) -> data:slice<u32>@self`.
-The host writes a pointer through `const T **` and, for a slice, an
-element count through `size_t *`. It must supply valid storage and
-keep the data immutable for the full borrow, including during other
+For a public C object, the host writes a pointer through `const T **`
+and, for a slice, an element count through `size_t *`. It must supply
+valid storage and keep the data immutable for the full borrow, including during other
 calls through the table. An ordinary C object must admit all bit
 patterns. A `slice<bytes>` can lend a table of `vv_bytes` descriptors.
 The same lifetime applies to the bytes each one names.
+A reference to a private mobile owner uses the
+[read-only descriptor](#native-wrapper-and-target-admission) for that type.
 
 A shared `ref<I>` or `slice<I>` can borrow open interface descriptors,
 including the receiver type itself. This applies to host inputs,
@@ -4876,6 +4878,17 @@ An open method can lend it as `image:ref<Image>@self`. The caller
 must end the loan before changing the owner. An overlapping edit
 through a callback is invalid.
 [Inline ownership](../../core/design/packages.md#own-a-private-record-in-the-caller)
+
+An export can lend a private field of a retained owner. For example,
+[`print_parts`](../../core/tests/integration/packages/queue/image.vive)
+returns `whole:ref<Print>@job` and `ticket:ref<Ticket>@job`. Both loans
+depend on `job`. For a private owner type `X`, a C++ shared input
+accepts an owner lvalue or a read-only `vv_ref_X`. With `v` naming `vive::borrowed`,
+`v::get_if<v::vive_print_parts>(saved, whole)` returns an optional
+`vv_ref_Ticket` and fills `whole` on success. A copy of either reader
+cannot edit or transfer the value. Keep `saved` live and at the same
+address. End both loans before editing, moving or resetting it.
+[C descriptors and callback results](../../core/spec/SPEC.md#vc-013)
 
 To pass a private mobile product, variant or fixed array to a `take`
 parameter, end its loans and pass the original C++ `value_owner` with

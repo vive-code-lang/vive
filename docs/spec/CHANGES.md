@@ -4,6 +4,17 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 427 / contract 440 — borrow a private owner or one of its fields
+
+Under [VC-013](../../core/spec/SPEC.md#vc-013), a shared reference to a
+private owner can cross the C boundary as a read-only descriptor.
+Rebuild C and C++ clients of affected entries and callbacks with the
+new generated header. In explicit C signatures use `vv_read_X` for a
+shared input and `vv_read_X *` for a loan result. Pass
+`vv_borrow_X(&owner)` to borrow a live carrier. C++ callers can still
+pass owner lvalues or forward a projected `vv_ref_X`.
+[Ticket and whole-record loans](../../core/tests/integration/packages/queue/client.cc)
+
 ## Draft 426 / contract 439 — pass a private owner to a taking entry
 
 Under [VC-013](../../core/spec/SPEC.md#vc-013), a C or C++ status
@@ -7655,3 +7666,5 @@ Interface review at `80072505f6d4c800d699bdb27504688c612ccc34`: Reviewed lazy tr
 Interface review at `a0b673e30b30ca0c987155ab60079077989f4642`: Reviewed immutable package data, byte-view binding, initializer evaluation, native declarations and archive reuse.
 
 Interface review at `b235f89d0d9dcdd6588caafd7ad625b91ffb09ae`: Review native owner transfers, status reporting, template dependency changes and the package examples
+
+Interface review at `f5e218e7ea0894b682a4a4a370b18dd4f48c38fe`: Review checked read-only projections, host bindings and worker placement
