@@ -25,6 +25,11 @@ earlier writes.
 can group distinct names that share attributes. A labeled cell
 overrides one default. Each name keeps its own C entry.
 
+[Packed floating fields](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place)
+such as `src.f32le[at]` preserve every bit. Use `T.from_bits` and
+`.bits` to work with a scalar's encoding. For narrow integers,
+`T.from_bits` keeps the low bits and `T(x)` checks the value's range.
+
 [Numeric formatting](../../core/std/serialization.md#formatting-words)
 can write decimal and hex digits into the end of a supplied buffer.
 `ReserveSlots` grows sparse storage while preserving item positions.
@@ -8054,3 +8059,5 @@ Interface review at `1729d4fbe70d630fb487a1ba4b08e7cc3da72d5b`: Review local typ
 Interface review at `a9e1d70f1a7119e586040b025e166fcbd21ac4f2`: Cover borrowed inputs, hygienic expansion, scoped types, assembly, typed bounds and retained literal sites in draft 450.
 
 Interface review at `e93232cff5b51afe690df0db0ec6e0b4ee1ecee4`: Review receiver modes, ordered writes, short branches, grouped code tables, host declarations and paired reads in draft 451.
+
+Interface review at `45e9bc6a03a7762065a4649923fd76f302830831`: Review shared declarations, nested receiver and member-write origins, bit-preserving packed fields, code-family enumeration, and the fitted loop prefix.
