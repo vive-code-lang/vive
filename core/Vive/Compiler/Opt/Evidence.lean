@@ -54,10 +54,12 @@ def accessEvidence (p : CheckedProc) (frames : Frames) (rows : Rows)
     if seen.contains (dst,goal) then continue
     seen := seen.insert (dst,goal)
     for src in preds[dst]!.eraseDups do
+      let mut reported := false
       for (next,e) in edges count frames p.code[src]! do
         if next != dst then continue
         let some proof := (e.alternatives goal []).find? (·.all (rows.getD src []).entails) | continue
-        if proof != [goal] then
+        if !reported && proof != [goal] then
+          reported := true
           result := result.push (transition p src dst "established" (inequality p goal))
         for g in proof do pending := (src,g) :: pending
   return result.toList
