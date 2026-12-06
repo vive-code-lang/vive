@@ -5,13 +5,13 @@ import Vive.Core.Check.SlotEffects
     their identity; different read loans retain their possible parents. -/
 namespace Vive.Core.Check
 
-def joinDifferent (slots : Array Slot) (i : Nat) (old incoming : SlotState) : Result SlotState := do
+@[inline] def joinDifferent (slots : Array Slot) (i : Nat) (old incoming : SlotState) : Result SlotState := do
   if let .borrowed parent _ := old then
     if incoming.origin? == some parent then return .borrowed parent
   let slot := slots[i]!
   if slot.ty.isLoan then
     if let some joined := old.joinReads? incoming slots.size then return joined
-  unless slot.canForget do throw s!"different ownership states for '{slot.name}' at join"
+  unless inline slot.canForget do throw s!"different ownership states for '{slot.name}' at join"
   return .maybeScalar
 
 /-- `none` means that the incoming state leaves the previous join unchanged. -/

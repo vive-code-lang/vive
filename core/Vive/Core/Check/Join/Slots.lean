@@ -275,7 +275,7 @@ theorem choose_eq : (choose slots i a b).toOption = mergeSlot slots[i]! slots.si
   unfold choose mergeSlot
   by_cases eq : a = b
   · simp [eq,Except.toOption]
-  simp only [eq, if_false, bne_iff_ne, if_pos eq, joinDifferent, pure_bind]
+  simp only [eq, if_false, bne_iff_ne, if_pos eq, joinDifferent, inline, pure_bind]
   unfold shared
   generalize a.joinReads? b slots.size = x
   cases a with
