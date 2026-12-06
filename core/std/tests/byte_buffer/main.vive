@@ -53,17 +53,22 @@ fn run val size -> answer
   window[0] = 42
   written = first(data)?
   guard written == 42
-  buffer.reserve data 6 ?
+  buffer.reserve data 8 ?
   seed := u8(99)
-  if try vector_extend_to(data,7,seed)
+  if try vector_extend_to(data,9,seed)
     drop(data)
     fail
   guard data.len == 4
   vector_extend_to(edit data,6,seed)?
   vector_extend_to(edit data,3,seed)?
+  if try vector_extend_bytes_reserved(data,"xyz")
+    drop(data)
+    fail
   guard data.len == 6, data[3] == 100, data[4] == 99, data[5] == 99
-  vector_extend_bytes(edit data, "yz")?
+  vector_extend_bytes_reserved(edit data, "yz")?
   guard data.len == 8, data[5] == 99, data[6] == 121, data[7] == 122
+  vector_extend_bytes(edit data, "!")?
+  guard data.len == 9, data[8] == 33
   copy := vector_from_slice(data[5,3])?
   on fail drop(copy)
   vector_extend(edit copy, data[0,1])?

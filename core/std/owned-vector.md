@@ -71,6 +71,10 @@ To append a byte view to an existing `buffer<u8>`, import
 the vector's growth policy. An empty view leaves the buffer unchanged.
 If growth fails, the original bytes and length survive.
 
+Use `vector_extend_bytes_reserved(edit data, src)?` to append without
+allocating. An exact fit succeeds. If the view exceeds the remaining
+capacity, the call refuses before changing any bytes or the length.
+
 Use `byte_buffer_zeroed(size, data)?` when you need zeros. It uses
 `buffer.repeat`. If you already have the bytes, copying them directly
 avoids initializing the buffer twice.
