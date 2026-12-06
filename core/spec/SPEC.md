@@ -1137,7 +1137,7 @@ slot, so a typed object view still requires a C-representable element.
 Opaque handles, variants and resources have no layout query. A result
 too large for a word is a compile-time error. [Checked example](../tests/integration/objects/README.md#measure-storage-without-creating-it)
 
-For a place `rows` of type `view<T>` or `mutview<T>`, `read.place width rows stride` sets the word `width` to the size of one object of type `T` in bytes, including padding. Core resolves the size after type substitution. The size must fit a word. This operation reads no storage and also works on a vacant place.
+For a place `rows` of type `view<T>` or `mutview<T>`, `read.place width rows stride` sets the word `width` to the size of one object of type `T` in bytes, including padding. The same instruction yields 1 for `bytes` and `mutbytes`, or the encoded field width in bytes for a packed byte view. Core resolves the size after type substitution. The size must fit a word. This operation reads no storage and also works on a vacant place.
 
 In `view.open child parent start count ?`, `start` is measured in units
 of the parent. `count` is measured in elements of the typed side.

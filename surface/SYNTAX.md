@@ -1053,9 +1053,10 @@ Read `colors[i]`, take a window or pass it to a function expecting
 
 When every element has the same layout, put it on the parameter.
 With `samples:bytes<u24be>`, `samples[1]` reads the second big-endian
-24-bit number. `samples.len` counts complete numbers. `samples.bytes`
-includes any trailing bytes. Use `mutbytes<u24be>` for an editable
-destination. See the [converter](../core/tests/integration/object_views/README.md)
+24-bit number. `samples.len` counts complete numbers, and `samples.stride`
+is 3 bytes. `samples.bytes` includes any trailing bytes. A plain `bytes` or
+`mutbytes` view has stride 1. You can read the stride before opening
+either kind of view. Use `mutbytes<u24be>` for an editable destination. See the [converter](../core/tests/integration/object_views/README.md)
 that changes the byte order and preserves the tail.
 
 For a sequence of `u8`, write `data.u32le[at]` to read four bytes at

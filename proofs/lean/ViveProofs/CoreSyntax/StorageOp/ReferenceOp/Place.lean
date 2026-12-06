@@ -23,9 +23,15 @@ def Copy (rs : List Record) (s : OperandScope) (out : String) (i : Nat) (keys : 
 def Query (s : OperandScope) (out : String) (i : Nat) (keys : List String) (op : Op) :=
   ∃ k use, keys = [k] ∧ Measure (s.slot i).ty k use ∧ Args.one (use · i) (Typed s out .word) op
 
+def ViewStride (rs : List Record) (ty : Ty) (size : Nat) : Prop := match ty with
+  | .view _ elem => ∃ obj, ObjectShape.ofType rs elem = .ok obj ∧ obj.layout.size = size
+  | .bytes | .mutbytes => size = 1
+  | .packedBytes _ fmt => size = fmt.layout.bytes
+  | _ => False
+
 def Stride (rs : List Record) (s : OperandScope) (out : String) (i : Nat) (keys : List String) (op : Op) :=
-  keys = ["stride"] ∧ ∃ w t obj, (s.slot i).ty = Ty.view w t ∧ ObjectShape.ofType rs t = .ok obj ∧
-    obj.layout.size < UInt64.size ∧ Args.one (fun j => .set j (.lit obj.layout.size.toUInt64)) (Typed s out .word) op
+  keys = ["stride"] ∧ ∃ size, ViewStride rs (s.slot i).ty size ∧ size < UInt64.size ∧
+    Args.one (fun j => .set j (.lit size.toUInt64)) (Typed s out .word) op
 
 def Discriminant (rs : List Record) (s : OperandScope) (out : String) (i : Nat) (keys : List String) (op : Op) :=
   keys = ["tag"] ∧ ∃ b, (s.slot i).ty.tagAccess? (findDecl? rs Record.name) s.decl.origin = some b ∧

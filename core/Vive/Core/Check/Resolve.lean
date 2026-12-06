@@ -44,6 +44,13 @@ def Check.storageProperty (ty : Ty) (field : String) : Option (Nat → Nat → O
   | "len", .compact _ | "len", .ref (.compact _) => some .len
   | _, _ => none
 
+/-- The stride comes from the declared view type, even before a window is opened. -/
+def Check.viewStride? (rs : List Record) : Ty → Option (Result Nat)
+  | .view _ elem => some ((ObjectShape.ofType rs elem).map (·.layout.size))
+  | .packedBytes _ fmt => some (.ok fmt.layout.bytes)
+  | .bytes | .mutbytes => some (.ok 1)
+  | _ => none
+
 def Check.fieldsFor (p : Program) (d : OperandScope) (record : Nat) (names : List String) : Result (List Nat) := do
   let slot := d.slot record
   if let .array n elem := slot.ty then
@@ -273,8 +280,8 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
           if let some borrowed := ty.tagAccess? (findDecl? p.records Record.name) d.decl.origin then
             return .scalar (← dst dstName) (.tag src borrowed)
         if field == "stride" then
-          if let .view _ elem := ty then
-            let size := (← ObjectShape.ofType p.records elem).layout.size
+          if let some stride := viewStride? p.records ty then
+            let size ← stride
             unless size < UInt64.size do throw "view stride exceeds a word"
             return .set (← dst dstName) (.lit size.toUInt64)
     let (path,t) ← FieldProjection.resolve p.records d.decl.origin ty fields

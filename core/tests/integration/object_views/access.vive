@@ -16,7 +16,9 @@ fn replace_reading(edit data:mutbytes<u24be>, start count i value:word) -> previ
 
 fn readings_total(data:mutbytes) -> n:word
   readings := data.u24be
-  total := readings.bytes.len
+  total := 0
+  for i in readings.len * readings.stride..readings.bytes.len
+    total += readings.bytes[i]
   for value in readings
     total += value
   for value in readings.u16le

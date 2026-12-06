@@ -263,9 +263,9 @@ little-endian storage. Use packed-byte layout operations for unaligned fields
 or a wire format with a specified byte order.
 
 A packed scalar view names its layout in the type. Its length, indices and
-window bounds count complete fields. The converter changes the byte order
-of each complete 24-bit sample. It copies the remaining bytes through
-the raw view.
+window bounds count complete fields. Its `.stride` gives the number of
+bytes per field. The converter changes the byte order of each complete
+24-bit sample. The tail starts at byte `samples.len * samples.stride`.
 
 ```vive
 type Samples = bytes<u24be>
@@ -273,7 +273,7 @@ type Samples = bytes<u24be>
 fn transcode edit dst:mutbytes<u24le> samples:Samples
   for i, value in samples
     dst[i] = value
-  for i in samples.len * 3..samples.bytes.len
+  for i in samples.len * samples.stride..samples.bytes.len
     dst.bytes[i] = samples.bytes[i]
 ```
 

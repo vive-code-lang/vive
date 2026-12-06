@@ -35,6 +35,16 @@ private theorem noTag (route : Fields.Route rs origin ty ["tag"] path leaf) :
     have empty : r.cases = [] := by simpa using plain
     simp [Ty.tagAccess?,name_,found,empty,guard]
 
+private theorem viewStride_iff : Check.viewStride? rs ty = some (.ok size) ↔ ViewStride rs ty size := by
+  cases ty <;> simp [Check.viewStride?,ViewStride,eq_comm]
+  rename_i w elem
+  cases ObjectShape.ofType rs elem <;> simp [Except.map]
+
+private theorem noStride (route : Fields.Route rs origin ty ["stride"] path leaf) :
+    Check.viewStride? rs ty = none := by
+  cases ty <;> try rfl
+  all_goals cases Fields.route_iff.mpr route
+
 private theorem choose (s : OperandScope) (i : Nat) (dst : String) (ks : List String) (next : Result Op)
     (done : next = .ok op ↔ Copy rs s dst i ks op) :
     (do
@@ -44,8 +54,8 @@ private theorem choose (s : OperandScope) (i : Nat) (dst : String) (ks : List St
           if let some b := (s.slot i).ty.tagAccess? (findDecl? rs Record.name) s.decl.origin then
             return .scalar (← s.typed dst .word) (.tag i b)
         if k == "stride" then
-          if let .view _ elem := (s.slot i).ty then
-            let size := (← ObjectShape.ofType rs elem).layout.size
+          if let some stride := Check.viewStride? rs (s.slot i).ty then
+            let size ← stride
             unless size < UInt64.size do throw "view stride exceeds a word"
             return .set (← s.typed dst .word) (.lit size.toUInt64)
       next) = .ok op ↔ Query s dst i ks op ∨ Stride rs s dst i ks op ∨ Discriminant rs s dst i ks op ∨ Copy rs s dst i ks op := by
@@ -69,20 +79,19 @@ private theorem choose (s : OperandScope) (i : Nat) (dst : String) (ks : List St
       by_cases named : k = "stride"
       · subst k
         simp only [found,beq_self_eq_true,if_true]
-        split
-        · rename_i w t ty
+        cases selected : Check.viewStride? rs (s.slot i).ty with
+        | none => simp [Query,←measure_iff,found,Stride,←viewStride_iff,selected,done]
+        | some stride =>
           have no : ¬ Copy rs s dst i ["stride"] op := by
-            rintro ⟨path,_,r,_⟩
-            rw [ty] at r
-            cases Fields.route_iff.mpr r
-          cases w <;> simp [Query,←measure_iff,ty,storageProperty,Stride,no,bind_iff,typed_iff,Args.one,pure,Except.pure]
-          all_goals
-            apply exists_congr; intro obj
-            by_cases fits : obj.layout.size < UInt64.size <;> simp [fits,bind_iff,typed_iff,throw,throwThe]
-        · rename_i notView
-          have absent : ¬ Stride rs s dst i ["stride"] op := by
-            rintro ⟨_,w,t,_,ty,_⟩; exact notView w t ty
-          simp [Query,←measure_iff,found,absent,done]
+            rintro ⟨_,_,route,_⟩
+            rw [noStride route] at selected
+            cases selected
+          cases stride with
+          | error _ => simp [Query,←measure_iff,found,Stride,←viewStride_iff,selected,no,bind,Except.bind,pure,Except.pure]
+          | ok size =>
+            by_cases fits : size < UInt64.size <;>
+              simp [Query,←measure_iff,found,Stride,←viewStride_iff,selected,no,fits,bind_iff,typed_iff,
+                Args.one,pure,Except.pure,throw,throwThe]
       · simp [Query,←measure_iff,found,Stride,done,named]
     | some f =>
       have no : ¬ Copy rs s dst i [k] op := by

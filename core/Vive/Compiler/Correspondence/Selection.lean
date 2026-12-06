@@ -141,7 +141,10 @@ def specializedLiteral (src : Inputs) (d : Proc) (args : List (String × Ty))
     guard (Check.Continuation.parse edge).isOk
     let scope := Check.OperandScope.ofProc d
     guard ((← (scope.typed out .word).toOption) == dst)
-    let .view _ elem := (scope.slot (← (scope.index view).toOption)).ty | none
+    let ty := (scope.slot (← (scope.index view).toOption)).ty
+    let .view _ elem := ty | do
+      guard ((Check.viewStride? src.records ty).bind Except.toOption == some old.toNat)
+      return old
     let formal ← (ObjectShape.ofType src.records elem).toOption
     guard (formal.layout.size == old.toNat)
     let actual ← (ObjectShape.ofType src.records (elem.subst args)).toOption
@@ -188,7 +191,9 @@ theorem specializedLiteral_changed (made : specializedLiteral src d args pc dst 
     obtain ⟨suffix,_,dest,same,index,input,made⟩ := made
     subst dst
     split at made
-    case h_2 => contradiction
+    case h_2 =>
+      simp [guard,Option.bind_eq_some] at made
+      exact (changed made.2).elim
     rename_i w t ty
     simp [Option.bind_eq_some] at made
     obtain ⟨before,hb,was,after,ha,fits,result⟩ := made

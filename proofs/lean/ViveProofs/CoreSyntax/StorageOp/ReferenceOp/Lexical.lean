@@ -17,7 +17,7 @@ private theorem read (names : NamesOn s ("read.place"::a::b::keys)) (fields : Fi
   · obtain ⟨key,_,rfl,measure,_,dst,_⟩ := q
     have name : ∀ n ∈ [key], Header.Name n := by simpa using measure.keyName
     exact ⟨(names.get _).typed dst,(names.get _).place src,name⟩
-  · obtain ⟨rfl,_,_,_,_,_,_,_,dst,_⟩ := stride
+  · obtain ⟨rfl,_,_,_,_,dst,_⟩ := stride
     refine ⟨(names.get _).typed dst,(names.get _).place src,?_⟩
     change ∀ n ∈ ["stride"], Header.Name n
     simp only [List.mem_singleton,forall_eq]

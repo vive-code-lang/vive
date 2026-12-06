@@ -150,6 +150,7 @@ def main():
         data = bytes(range(1, 8))
         total = byte_probe(dll, 'readings_total', c.c_uint64)
         total(data, (), 0x010203 + 0x040506 + 0x0201 + 0x0403 + 0x0605 + 7, data)
+        total(b'\x08\x09', (), 8 + 9 + 0x0908, b'\x08\x09')
         replace_field = byte_probe(dll, 'replace_reading', *[c.c_uint64] * 5)
         replace_field(data, (1, 1, 0, 0xABCDEF), 0x040506, bytes.fromhex('010203abcdef07'))
         for args in ((2, 1, 0, 0), (1, 1, 2**64 // 3 + 1, 0), (0, 1, 0, 1 << 24)):
