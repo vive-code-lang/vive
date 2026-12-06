@@ -235,6 +235,8 @@ private structure PlanFacts (graph : Checked) (root : String) (inputs : InputPla
   tags : w.caseDecisions = (if options.variants then Variants.decisions graph.records w.proc else #[])
   words : WordPlan graph root (wordInputs graph root summaries options) w
   compaction : CursorPlan graph w
+  restores : w.restores = if options.slotRestore then
+    SlotRestore.plan w.proc (SlotRestore.fieldCounts graph.records) else Thunk.pure #[]
   fresh : w.freshOwners = Initialization.select (Thunk.mk fun _ => graph.proceduresByName) w.proc
 
 /-- Prove both policy branches over an arbitrary procedure list so the
@@ -249,21 +251,22 @@ private theorem selected_data (choices : Std.HashMap String ContextCalls.Choice)
   dsimp only at member
   split at member
   · obtain ⟨q,h,rfl⟩ := List.mem_map.mp member
-    obtain ⟨sel,b,v,words,cur,f⟩ := valid q h
-    exact ⟨sel,b,v,words,⟨cur.arity,cur.vacancies⟩,f⟩
+    obtain ⟨sel,b,v,words,cur,slots,f⟩ := valid q h
+    exact ⟨sel,b,v,words,⟨cur.arity,cur.vacancies⟩,slots,f⟩
   · obtain ⟨_,fromWorker,rfl⟩ := List.mem_map.mp member
     obtain ⟨q,h,rfl⟩ := List.mem_map.mp fromWorker
-    obtain ⟨sel,b,v,words,cur,f⟩ := valid q h
-    exact ⟨sel,b,v,words,⟨cur.arity,cur.vacancies⟩,f⟩
+    obtain ⟨sel,b,v,words,cur,slots,f⟩ := valid q h
+    exact ⟨sel,b,v,words,⟨cur.arity,cur.vacancies⟩,slots,f⟩
 
 private theorem worker_properties (member : w ∈ CallBounds.plan graph) :
     let words := wordInputs graph extents.root summaries options
     let demands := BitDemand.program graph extents.root words.arguments
     PlanFacts graph extents.root inputs summaries options
-      (plan graph (Thunk.mk fun _ => graph.proceduresByName) inputs summaries storage counts words extents demands
+      (plan graph (Thunk.mk fun _ => graph.proceduresByName) inputs summaries storage
+        (SlotRestore.fieldCounts graph.records) words extents demands
         w (Loops.discover w.proc) base options) :=
   by
-    refine ⟨member,⟨_,_,rfl,rfl,rfl,rfl,rfl⟩,rfl,⟨rfl,rfl⟩,⟨?_,rfl⟩,rfl⟩
+    refine ⟨member,⟨_,_,rfl,rfl,rfl,rfl,rfl⟩,rfl,⟨rfl,rfl⟩,⟨?_,rfl⟩,rfl,rfl⟩
     intro bad
     change Reference.incomingArity graph w.proc = false at bad
     change (if _ && Reference.incomingArity graph w.proc then _ else []) = []
@@ -323,6 +326,18 @@ theorem run_words (ran : run graph root fresh policy options ctx = .ok result)
 theorem run_cursors (ran : run graph root fresh policy options ctx = .ok result)
     (member : w ∈ result.procedures) : CursorPlan result.graph w :=
   (run_data ran member).compaction
+
+/-- Each selected insertion satisfies the hypotheses of the slot guard
+    and payload theorems for the very procedure being rendered. -/
+theorem run_restore {pc : Nat} {action : SlotRestore.Vacancy}
+    (ran : run graph root fresh policy options ctx = .ok result)
+    (member : w ∈ result.procedures) (site : w.restores.get[pc]?.join = some action) :
+    ∃ width, (SlotRestore.sites w.proc width)[pc]?.join = some action := by
+  rw [(run_data ran member).restores] at site
+  split at site
+  · exact ⟨_,site⟩
+  · change (#[] : Array (Option SlotRestore.Vacancy))[pc]?.join = some action at site
+    simp at site
 
 theorem run_fresh (ran : run graph root fresh policy options ctx = .ok result)
     (member : w ∈ result.procedures) :
