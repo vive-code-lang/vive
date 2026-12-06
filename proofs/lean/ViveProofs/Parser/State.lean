@@ -64,7 +64,7 @@ theorem forward : Forward := by
     | ⟨expr, op, member, post, atom, arg, block, stmt, from_⟩ =>
       ⟨expr, op, member, post, atom, arg, block, stmt, from_⟩
   all_goals intros
-  all_goals try simp only [Vive.Surface.Parser.matchArms, Vive.Surface.Parser.braces, Vive.Surface.Parser.wholeWindow, Vive.Surface.Parser.rangeSource]
+  all_goals try simp only [Vive.Surface.Parser.matchArms, Vive.Surface.Parser.braces, Vive.Surface.Parser.wholeWindow, Vive.Surface.Parser.rangeSource, Vive.Surface.Parser.fieldLabel]
   all_goals try motions
   all_goals intros; split <;> motions
 

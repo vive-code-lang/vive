@@ -52,3 +52,9 @@ fn overwrite(input) -> result
   let meter:Meter = ..0
   set meter.counter(step, total: meter.counter.step + rows[0].total)
   return meter.counter.total + at
+
+fn selected(input) -> result
+  let rows:array<Counter<word>,2> = ..0
+  step = 9
+  if input then set rows[nonzero(input)?](step, total: rows[1].step + 3)
+  return rows[1].total
