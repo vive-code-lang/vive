@@ -37,6 +37,11 @@ private theorem Matched.ending (m : Matched d g) {names : List String} :
   obtain ⟨_,_,h⟩ := mapM_produced hit hi
   exact m.bound h
 
+private theorem writable {ty : Ty} (h : ty = Ty.bytesOf true ty.packedFormat?) :
+    ty.byteCarrier = .mutbytes := by
+  rw [h]
+  cases ty.packedFormat? <;> rfl
+
 private theorem fromWords : Typing.operands (.fromWords i args) = ([(.write,i)],args.reverse.flatMap Typing.Traversal.registers) := by
   simp [Typing.Traversal.operands_eq,Operation.traverse,StateT.run_bind,StateT.run_pure,Typing.Traversal.recordSlot_run,Typing.Traversal.args_run]
 
@@ -176,6 +181,7 @@ theorem Matched.ordinary (m : Matched d g) (tickets : RootNames d g) (origin : d
     | exact ObjectShape.selected lookup (by assumption)
     | (rw [← ObjectShape.elementLoan_lookup lookup]; assumption)
     | exact ObjectShape.described lookup (by assumption)
+    | (apply writable; assumption)
     | (intro eq; simp_all)
 
 end Vive.Core.Check.OperandScope

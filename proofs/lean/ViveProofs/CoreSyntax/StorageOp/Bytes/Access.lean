@@ -32,10 +32,14 @@ def Editable (s : OperandScope) (n : String) (i : Nat) :=
 theorem editable_iff (s : OperandScope) (name : String) :
     (do
       let i ← s.index name
-      unless (s.slot i).ty.byteCarrier == Ty.mutbytes do throw s!"'{name}' is not a mutable byte view"
+      let slot := s.slot i
+      Check.expectTy slot (.bytesOf true slot.ty.packedFormat?)
       return i) = .ok i ↔ Editable s name i := by
-  simp only [pure_bind,refused_bind,Header.bind_iff,require,beq_iff_eq,pure,Except.pure,Except.ok.injEq,Editable,SystemOp.Place]
-  simp
+  have layout (t : Ty) : t = Ty.bytesOf true t.packedFormat? ↔ t.byteCarrier = .mutbytes := by
+    cases t <;> simp [Ty.packedFormat?,Ty.byteCarrier,Ty.bytesOf]
+  simp only [Check.expectTy,pure_bind,refused_bind,Header.bind_iff,require,beq_iff_eq,
+    pure,Except.pure,Except.ok.injEq,Editable,SystemOp.Place]
+  simp [layout]
 
 def Permission (s : OperandScope) (dst src : Nat) :=
   let d := (s.slot dst).ty
