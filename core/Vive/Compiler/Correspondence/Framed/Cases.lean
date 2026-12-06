@@ -163,7 +163,7 @@ private def variantCases (site : Site) (x ty : String) (shared : Bool) (arms : L
 
 def dispatch (site : Site) (subject : Phrase) (arms : List Arm) : Read Unit := do
   let expr ← liftM (subject.read (← syntaxContext) Surface.Frame.valueExpression)
-  let ty ← typeFor expr
+  let ty ← valueType expr
   if ty == "bytes" || ty == "mutbytes" then return ← byteCases site (← word expr) arms
   if let some (record, shared) := (← read).source.environment.shapes.variant? ty then
     return ← variantCases site (← word expr) record shared arms

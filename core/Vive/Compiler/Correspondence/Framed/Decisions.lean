@@ -21,8 +21,8 @@ def Input.word (x : Input) : Read String :=
 def Input.wordInput (x : Input) : Read String :=
   x.readAs none (some "word") >>= boolWord x.term.site
 
-def Input.number (x : Input) (other : Expr) (dst : Option String) : Read String := do
-  if (x.term matches .field ..) && !mayWrite other then
+def Input.number (x other : Input) (dst : Option String) : Read String := do
+  if (x.term matches .field ..) && !mayWrite other.term then
     if let some fields := components x.term then
       let place ← name (".".intercalate fields)
       if let some (.array ..) := (← typeOf place).bind (← read).calls.comparableSequence? then
@@ -32,19 +32,19 @@ def Input.number (x : Input) (other : Expr) (dst : Option String) : Read String 
     let target := (← dst.mapM floatPlace?).join
     if explicit then
       if let some ty := target then return ← x.eval (some (← temporary ty))
-    let peer ← typeFor other
+    let peer ← other.typeHint
     if let some peer := (← read).source.environment.shapes.floatName? peer then return ← x.eval (some (← temporary (target.getD peer)))
   if let some lit := negative? x.term then
-    if (← fixedDestination? dst).isSome || (← fixed (← typeFor other)) then return lit
+    if (← fixedDestination? dst).isSome || (← fixed (← other.typeHint)) then return lit
   x.word
 
 def Input.pair (a b : Input) (dst : Option String := none) (compared := false) : Read (String × String) := do
-  let input := fun (x : Input) (other : Expr) => do
+  let input := fun (x other : Input) => do
     if compared then
-      if ← (← read).source.environment.shapes.wordTest typeFor x.term other then return ← x.wordInput
+      if ← (← read).source.environment.shapes.wordTest (fun _ => x.typeHint) x.term other.term then return ← x.wordInput
     x.number other dst
-  let held ← holdBefore a.term (← input a b.term) b.term
-  let y ← input b a.term
+  let held ← holdBefore a.term (← input a b) b.term
+  let y ← input b a
   consumes [held]
   return (held.saved, y)
 
@@ -170,6 +170,7 @@ structure Term extends Input where
   coordinates : Array Input := #[]
   element? : Option Input := none
   scalarWindow? : Option (Read (Option Input)) := none
+  path? : Option (ResultPath Term) := none
 
 def Term.branch (t : Term) : Decision := inspectCondition t.term t.inspect
 

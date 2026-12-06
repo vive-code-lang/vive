@@ -112,7 +112,7 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
         if n.isDecimal || ty == some "f32" || ty == some "f64" then return ← decimal n.toSite e dst true
       if let some number := negative? e then
         if (← fixedDestination? dst).isSome then return ← put t.toSite dst number
-      let v ← if decimals (← read) input.term then input.toInput.number input.term dst else input.toInput.word
+      let v ← if decimals (← read) input.term then input.toInput.number input.toInput dst else input.toInput.word
       minus t v dst
     | other => throw s!"unsupported unary operator '{other}'"
 
@@ -201,7 +201,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
   if Surface.Frame.wordConstructor target then
     let [arg] := args | throw "expected one word conversion input"
     let called ← arg.produce?.elim (pure none) (·.word? dst)
-    let fixedInput ← if called.isNone then fixed (← typeFor arg.term) else pure false
+    let fixedInput ← if called.isNone then fixed (← arg.typeHint) else pure false
     if called.isNone && !fixedInput && !(arg.term matches .binary ..) then
       let d ← arg.eval dst
       if dst.isSome then return d else return ← boolWord token.toSite d
@@ -227,6 +227,89 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
   | [] => return ""
   | _ => throw "expected one call result"
 
+private def named (n : Token) : Term :=
+  let e := Expr.name n
+  scalar e fun dst => do
+    if n.isDecimal then return ← decimal n.toSite e dst
+    put n.toSite dst (← name n.text)
+
+private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)
+    (first count : Input) : Term :=
+  let parent : Read SequencePlace := do
+    if let some src ← sequencePlace base root.coordinates then return src
+    let (place,keys) ← address base
+    return ⟨".".intercalate (place::keys),[]⟩
+  let window : WindowRead := ⟨base,parent,i,first.wordInput,n,count.wordInput⟩
+  let resolve := bitSlice? root.toInput first n
+  let selected := fun dst => do
+    if let some bits ← resolve then return ← bits.eval dst
+    window.open site false dst
+  {scalar e selected with window? := some window, scalarWindow? := some resolve}
+
+/-- A producer's declared result can supply type context before the
+    ordered reader evaluates its operands. Derive generic evidence
+    from the same written and inferred inputs as the call reader. -/
+private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Bool) : Read String := do
+  unless producing do return ← typeFor e
+  let some callee ← callee? t (args.head?.map Input.term) | return ← typeFor e
+  let mut c := callee.signature
+  unless c.typeParams.isEmpty do
+    let (_,inputs) ← liftM (callee.arguments args)
+    let mut evidence := #[]
+    for (f,x) in c.inputs.zip inputs do
+      evidence := evidence.push (f, ← x.typeHint true)
+    let .ok resolved := (← read).calls.inferExpression c evidence none | return ← typeFor e
+    c := resolved
+  let [out] := c.successResults | return ← typeFor e
+  return (out.type <|> c.frame.resultType out.name).getD "word"
+
+private def selectionHint (e : Expr) (ty : String) : Read String := do
+  let ctx ← read
+  let shapes := ctx.source.environment.shapes
+  match e with
+  | .field _ key =>
+    if (Surface.EncodingPart.ofName? key.text).isSome && (← encodingType? ty).isSome then return "word"
+    if let .ok member := shapes.project ty [key.text] then return member
+  | .index .. =>
+    if let some fmt := (ctx.calls.storageType? ty).bind Core.Ty.packedFormat? then
+      return (Surface.Frame.PackedLayout.ofFormat fmt).valueType
+    if let some (_,elem) := shapes.indexed? ty then return elem
+  | .window .. =>
+    if let some (_,target) := ctx.calls.window? ty false then return target
+  | .unary .. => return "ref<" ++ (ty.splitOn "@").head! ++ ">"
+  | _ => pure ()
+  return "word"
+
+/-- A path reads its producer once at the operand position. Selectors
+    rebuild the ordinary place reader on that result, including the
+    written sites and the original index and bound readers. -/
+private def extendPath (ordinary base : Term) (append : Term → Term) : Term :=
+  if (PlacePath.parse base.term).isSome then ordinary else
+  match base.path? with
+  | none => ordinary
+  | some p =>
+    let numeric := match ordinary.term with
+      | .field _ key => (Surface.EncodingPart.ofName? key.text).isSome && (invocation base.term).isSome
+      | _ => false
+    let parentType := base.toInput.typeHint true
+    let acquire := do
+      if numeric then
+        if (← encodingType? (← parentType)).isSome then return none
+      p.acquire
+    let path := {p.map append with acquire,parentType}
+    let input := path.map Term.toInput
+    let eval := fun dst => do
+      if let some slot ← acquire then return ← (input.select slot).eval dst
+      ordinary.eval dst
+    let read := scalar ordinary.term eval
+    let hint := fun (_ : Bool) => do selectionHint ordinary.term (← parentType)
+    {ordinary with hint? := some hint, eval, test := read.test, inspect := read.inspect,
+                   resultPath? := some input, path? := some path}
+
+private theorem extendPath_term (append : Term → Term) : (extendPath t b append).term = t.term := by
+  unfold extendPath
+  split <;> first | rfl | split <;> rfl
+
 private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := false) : Term :=
   let inputs := args.map Term.toInput
   if let some (subject, members) := members? t.text inputs then
@@ -237,12 +320,20 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
       conditional t.toSite test yes.toInput no.toInput dst checked
     {scalar e (receive false) with checked? := some (fun dst => receive true (some dst))}
   else
-    let word? := fun (dst : Option String) => do
+    let invoke := fun (dst : Option Destination) => do
       let some callee ← callee? t (args.head?.map (·.term)) | return none
-      let [out] ← callee.apply (← callee.writtenInputs args) (dst.map (fun n => [.word n])) | throw "expected one call result"
+      let [out] ← callee.apply (← callee.writtenInputs args) (dst.map (fun d => [d])) | throw "expected one call result"
       return some out
-    {scalar e (application t args checked none) with
-      produce? := some ⟨fun expected => application t args checked expected none,word?⟩}
+    let receive := application t args checked
+    let acquire := do
+      if let some out ← invoke (some .temporary) then return some out
+      return some (← receive none none)
+    let hint := callHint e t inputs
+    let bind := fun slot => named (e.site.token slot)
+    let path? := if !checked && (Surface.Frame.PackedLayout.access? e).isSome then none
+      else some (ResultPath.mk acquire bind (hint true))
+    let produces : Application := ⟨fun expected => receive expected none, fun dst => invoke (dst.map .word)⟩
+    {scalar e (receive none) with path?, hint? := some hint, produce? := some produces}
 
 private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
   if t.text == "&&" || t.text == "||" then shortCircuit e (t.text == "&&") lhs rhs
@@ -276,40 +367,51 @@ def term (e : Expr) : Term :=
   match e with
   | .propagate _ arg@(.call t args) =>
     let x := invokeTerm arg t (args.map term).toList true
-    {scalar e x.eval with produce? := x.produce?}
+    {scalar e x.eval with produce? := x.produce?, hint? := x.hint?, path? := x.path?}
   | .propagate _ arg =>
     let x := term arg
-    {scalar e x.eval with produce? := x.produce?}
-  | .name n => scalar e fun dst => do
-    if n.isDecimal then return ← decimal n.toSite e dst
-    put n.toSite dst (← name n.text)
+    {scalar e x.eval with produce? := x.produce?, hint? := x.hint?, path? := x.path?}
+  | .name n => named n
   | .literal t n => number t n
   | .boolean site b => scalar e fun dst => assignBool site dst b
-  | .field base _ => selection e (term base) none
-  | .index (.call t args) site i =>
-    let given := args.map fun a => (term a).toInput
-    scalar e (readPacked site t.text given.toList (term i).toInput)
-  | .index base _ i => selection e (term base) (some (term i).toInput)
+  | .field arg key =>
+    let parent := term arg
+    extendPath (selection e parent none) parent fun value =>
+      selection (.field value.term key) value none
+  | .index arg@(.call t args) site i =>
+    let terms := (args.map term).toList
+    let pos := (term i).toInput
+    let ordinary := scalar e (readPacked site t.text (terms.map Term.toInput) pos)
+    extendPath ordinary (invokeTerm arg t terms) fun value =>
+      selection (.index value.term site i) value (some pos)
+  | .index arg site i =>
+    let parent := term arg
+    let pos := (term i).toInput
+    extendPath (selection e parent (some pos)) parent fun value =>
+      selection (.index value.term site i) value (some pos)
   | .window base site i n =>
-    let root := term base
-    let parent : Read SequencePlace := do
-      if let some src ← sequencePlace base root.coordinates then return src
-      let (place,keys) ← address base
-      return ⟨".".intercalate (place::keys),[]⟩
+    let parent := term base
     let first := (term i).toInput
-    let window : WindowRead := ⟨base,parent,i,first.wordInput,n,(term n).toInput.wordInput⟩
-    let resolve := bitSlice? root.toInput first n
-    let selected := fun dst => do
-      if let some bits ← resolve then return ← bits.eval dst
-      window.open site false dst
-    {scalar e selected with window? := some window, scalarWindow? := some resolve}
-  | .unary t arg => unaryTerm e t arg (term arg)
+    let count := (term n).toInput
+    extendPath (windowTerm e base parent site i n first count) parent fun value =>
+      windowTerm (.window value.term site i n) value.term value site i n first count
+  | .unary t arg =>
+    let parent := term arg
+    let ordinary := unaryTerm e t arg parent
+    let base := if t.text == "&" then parent else ordinary
+    extendPath ordinary base fun value => unaryTerm (.unary t value.term) t value.term value
   | .binary t lhs rhs =>
     if t.text == ":" then {term rhs with term := e}
-    else binary e t (term lhs) (term rhs)
+    else
+      let a := term lhs
+      let b := term rhs
+      let hint := fun p => binaryType t (a.toInput.typeHint p) (b.toInput.typeHint p)
+      {binary e t a b with hint? := some hint}
   | .call t args => invokeTerm e t (args.map term).toList
   | _ => scalar e fun _ => throw s!"unsupported value at line {e.site.line}"
 termination_by sizeOf e
+
+def valueType (e : Expr) := (term e).toInput.typeHint
 
 def value (e : Expr) (dst : Option String := none) := (term e).eval dst
 
@@ -324,36 +426,12 @@ def applied? (e : Expr) (dest : Option (List Destination)) : Read (Option (List 
 def applyCall? (e : Expr) (dest : Option (List Destination)) : Read Bool := do
   return (← applied? e dest).isSome
 
-/-- Reconstruct a selector from its producer's result slot. The remaining
-    indices and window bounds keep their authored expressions and sites. -/
-private def resultPath : Expr → Option (Expr × (String → Expr))
-  | .field parent key => do
-    guard ((Surface.EncodingPart.ofName? key.text).isNone || (invocation parent).isNone)
-    let (call,make) ← resultPath parent
-    return (call,fun slot => .field (make slot) key)
-  | .index parent site i => do
-    let (call,make) ← resultPath parent
-    return (call,fun slot => .index (make slot) site i)
-  | .window parent site i n => do
-    let (call,make) ← resultPath parent
-    return (call,fun slot => .window (make slot) site i n)
-  | e => do
-    guard ((invocation e).isSome && (Surface.Frame.PackedLayout.access? e).isNone)
-    return (e,fun slot => .name (e.site.token slot))
-
-/-- Only the root call is bound. The ordinary named reader handles the
-    selector, after the call has recorded both of its continuations. -/
 def resultOperand (e : Expr) : Read Expr := do
-  unless e matches .field .. | .index .. | .window .. do return e
-  let some (producer,make) := resultPath e | return e
-  let slot ← match ← applied? producer (some [.temporary]) with
-    | some [src] => pure src
-    | some _ => throw "expected one result for a selection"
-    | none => (term producer).eval none
-  return make slot
+  unless e matches .field .. | .index .. | .window .. | .unary {text := "&", ..} _ do return e
+  return (← (term e).toInput.prepared).term
 
-def valueInto (e : Expr) (dst : String) : Read String := do
-  (term (← resultOperand e)).toInput.readAs (some dst)
+def valueInto (e : Expr) (dst : String) : Read String :=
+  (term e).toInput.readAs (some dst)
 
 def wordInput (e : Expr) := (term e).toInput.wordInput
 
@@ -386,19 +464,27 @@ def literalGuard? (arg : Expr) (fail : String) (negated : Bool) : Read Bool := d
 theorem term_written (e : Expr) : (term e).term = e := by
   rw [term.eq_def]
   split <;> try rfl
+  all_goals try rw [extendPath_term]
+  all_goals try rfl
   all_goals
     first | unfold unaryTerm | unfold binary | unfold invokeTerm
     dsimp only
-    repeat' first | rfl | split
+    repeat' first | rfl | rw [extendPath_term] | split
 
 
 private theorem PlacePath.project_indices (p : PlacePath) : (p.project f).coordinates = p.coordinates := by
   cases p <;> rfl
 
+private theorem field_term (hit : PlacePath.parse (.field e tag) = some path) :
+    term (.field e tag) = selection (.field e tag) (term e) none := by
+  obtain ⟨p,seen,_⟩ := Option.map_eq_some'.mp hit
+  rw [term.eq_def]
+  simp [extendPath,term_written,seen]
+
 private theorem index_term (hit : PlacePath.parse e = some path) :
     term (.index e at_ i) = selection (.index e at_ i) (term e) (some (term i).toInput) := by
   rw [term.eq_def]
-  cases e <;> first | rfl | contradiction
+  cases e <;> first | contradiction | simp [extendPath,term_written,hit]
 
 private theorem index_coordinates (hit : PlacePath.parse e = some path) :
     (term (.index e at_ i)).coordinates = (term e).coordinates.push (term i).toInput := by
@@ -412,6 +498,7 @@ private theorem path_inputs (hit : PlacePath.parse e = some path) :
   | case2 e k ih =>
     obtain ⟨p,seen,rfl⟩ := Option.map_eq_some'.mp hit
     rw [PlacePath.project_indices,term.eq_def]
+    simp only [extendPath,term_written,seen,Option.isSome_some,↓reduceIte]
     exact ih seen
   | case3 e s i ih =>
     obtain ⟨p,seen,rfl⟩ := Option.map_eq_some'.mp hit
@@ -431,7 +518,7 @@ theorem path_coordinates (hit : PlacePath.parse e = some path) :
 theorem edit_coordinates {t : Token} (hit : PlacePath.parse e = some path) (mark : t.text = "edit") :
     (term (.unary t e)).indexReads.toList = path.coordinates.map (fun i => (term i).toInput.wordInput) := by
   rw [term.eq_def]
-  simp [unaryTerm,mark,Surface.Frame.Logical.Updates.checkedField,path_inputs hit,Function.comp_def]
+  simp [extendPath,scalar,unaryTerm,mark,Surface.Frame.Logical.Updates.checkedField,path_inputs hit,Function.comp_def]
 
 def PlacePath.later (path : PlacePath) (x : Expr) := (path.coordinates ++ [x]).tail.any mayWrite
 
@@ -482,7 +569,7 @@ theorem inner_snapshot (parent : Expr) (i : Expr) (path : PlacePath) (parsed : P
 private theorem term_selection (hit : PlacePath.parse e = some (.index p site i fs)) :
     ∃ base pos, term e = selection e base pos := by
   cases e with
-  | field _ _ => rw [term.eq_def]; exact ⟨_,_,rfl⟩
+  | field _ _ => exact ⟨_,_,field_term hit⟩
   | index base _ _ =>
     obtain ⟨_,parsed,_⟩ := Option.map_eq_some'.mp hit
     exact ⟨_,_,index_term parsed⟩
@@ -542,7 +629,7 @@ theorem field_recorded (parsed : PlacePath.parse (.field e tag) = some (.index p
     cases fs <;> first | contradiction | simp
   have staged := (path_order parsed).trans effectful
   unfold value at ran
-  rw [term.eq_def] at ran staged
+  rw [field_term parsed] at ran staged
   exact selection_field _ host typed last multiple staged ran
 
 def replaceCell? (site : Surface.Site) (origin : WrittenStore) : Read Bool := do

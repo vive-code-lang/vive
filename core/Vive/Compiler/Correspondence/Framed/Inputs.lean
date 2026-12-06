@@ -30,6 +30,16 @@ def WindowRead.evaluate (x : WindowRead) (later : Bool) (saved : Windows.Saved) 
   let (b,saved) ← Windows.Bound.evaluate ⟨x.count,later⟩ width saved
   return (root.name,⟨root.indices,some (a.val,b.val)⟩,saved)
 
+/-- Reading a computed selection places the producer at the evaluation
+    point of this operand. The remainder only needs its slot name. -/
+structure ResultPath (α : Type) where
+  acquire : Read (Option String)
+  select : String → α
+  parentType : Read String
+
+def ResultPath.map (p : ResultPath α) (f : α → β) : ResultPath β :=
+  ⟨p.acquire, f ∘ p.select, p.parentType⟩
+
 structure Input where
   term : Expr
   eval : Option String → Read String
@@ -38,6 +48,17 @@ structure Input where
   window? : Option WindowRead := none
   indexReads : Array (Read String) := #[]
   checked? : Option (String → Read String) := none
+  hint? : Option (Bool → Read String) := none
+  resultPath? : Option (ResultPath Input) := none
+
+def Input.typeHint (x : Input) (producer := false) : Read String :=
+  x.hint?.elim (typeFor x.term) (· producer)
+
+def Input.prepare? (x : Input) : Read (Option Input) := do
+  let some p := x.resultPath? | return none
+  return (← p.acquire).map p.select
+
+def Input.prepared (x : Input) : Read Input := do return (← x.prepare?).getD x
 
 def Input.spelling (arg : Input) := argumentName arg.term
 
@@ -50,6 +71,7 @@ def namedSequence (path : List String) : Read (Option SequencePlace) := do
 
 /-- Recover a contextual cast from the authored read and its receiving type. -/
 def Input.readAs (x : Input) (dst : Option String) (expected : Option String := none) : Read String := do
+  let x ← x.prepared
   if dst.isNone && (Surface.Frame.decimalAtom? x.term).isSome then
     if let some ty := expected then
       if ty == "f32" || ty == "f64" then return ← x.eval (some (← temporary ty))
@@ -61,7 +83,7 @@ def Input.readAs (x : Input) (dst : Option String) (expected : Option String := 
     if let some ty := (← dst.mapM typeOf).join <|> expected then
       let shapes := (← read).source.environment.shapes
       if shapes.isInteger ty then
-        if let some domain := shapes.widening? (← typeFor x.term) ty then
+        if let some domain := shapes.widening? (← x.typeHint) ty then
           let out ← result dst ty
           integerInto x.term.site (some domain) out (← x.eval none)
           return out
@@ -75,7 +97,7 @@ def Input.payload (arg : Input) (dst : String) (checked : Bool) : Read String :=
   unless (← read).source.environment.shapes.checkedPayload target arg.term do return ← arg.readAs (some dst)
   if let some receive := arg.checked? then return ← receive dst
   if arg.term matches .name .. | .field .. | .index .. then
-    if (← typeFor arg.term) == target then return ← arg.readAs (some dst)
+    if (← arg.typeHint) == target then return ← arg.readAs (some dst)
   let raw ← arg.produce?.elim (arg.eval none) (·.produce (some target))
   let src ← boolWord arg.term.site raw
   castInto arg.term.site dst src

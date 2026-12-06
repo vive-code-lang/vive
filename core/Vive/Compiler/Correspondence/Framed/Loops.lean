@@ -50,6 +50,7 @@ private def collection (site : Site) (binder : Token) (second : Option Token)
   let (loan,src) := match r.source with
     | .unary op src => if op.text == "&" then (some op,src) else (none,r.source)
     | _ => (none,r.source)
+  let src ← resultOperand src
   let ty ← match components src with
     | some path => nameType (".".intercalate path)
     | none => pure none

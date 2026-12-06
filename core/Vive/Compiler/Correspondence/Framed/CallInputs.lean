@@ -161,7 +161,7 @@ private def Input.consumed (arg : Input) (hint : Option String) : Read String :=
     if let some app := arg.produce? then
       if (← callee? t args[0]?).isSome || (← constructorType? t.text hint).isSome then
         return ← app.produce hint
-  let ty ← hint.elim (typeFor arg.term) pure
+  let ty ← hint.elim (arg.typeHint) pure
   arg.readAs (some (← temporary ty))
 
 private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : Source.Formal)
@@ -202,6 +202,9 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
 private def parameter (scope : PlaceScope) (c : Callable) (f : Source.Formal) (arg : Input) (hint : Option String) (later : Bool)
     (saved : Windows.Saved) : Read (NamedInput × Windows.Saved) := do
   let first ← checkpoint arg.term.site
+  let bound ← arg.prepare?
+  let arg := bound.getD arg
+  let saved := if bound.isSome then {saved with slots := {}} else saved
   let issued (where_ : String) (request : Grant) (state : Windows.Saved) := do
     let ready ← checkpoint arg.term.site
     return (NamedInput.mk f.name where_ none first ready (some request),state)

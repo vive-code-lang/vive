@@ -59,18 +59,8 @@ fn caller(data:Wire) -> code bits size
 
 
 def check_result_selection(work):
-    (work / "caller.vive").write_text("""places: word
-struct Cell<T> value:T
-private fn fetch<T>(value:T) -> row:Cell<T> = .(value)
-private fn lend src:bytes -> data:bytes@src = src[..]
-fn caller src:bytes =>
-  raw := lend(src)?[0]
-  return fetch(u8(raw))?.value.high
-""")
-    check_framed(work)
-
     source = """places: word
-struct Cell<T> value:T
+struct Cell<T> low:T
 struct Packet cell:Cell<u8>
 
 private fn advance edit clock -> c:Cell<u8>
@@ -82,14 +72,14 @@ private fn digits a b c -> total = 100 * a + 10 * b + c
 private fn saved<T>(value:T) -> c:Cell<T> = .(value)
 private fn lend data:bytes -> part:bytes@data = data[..]
 private fn borrow p:&Packet -> row:&Packet@p = &p
-private fn octet c:&Cell<u8> -> value:u8 = c.value
+private fn octet c:&Cell<u8> -> value:u8 = c.low
 
 private fn advance_row edit clock, data:bytes -> order byte successor
-  n = digits(clock, advance(edit clock)?.value, clock)?
+  n = digits(clock, advance(edit clock)?.low, clock)?
   item = lend(data)?[clock & 1]
   p := Packet(Cell<u8>(u8(clock)))
   field := octet(&borrow(&p)?.cell)?
-  next := 1 + saved(field)?.value
+  next := 1 + saved(field)?.low
   return n, item, next
 
 fn caller val clock, data:bytes -> order byte successor
@@ -97,6 +87,7 @@ fn caller val clock, data:bytes -> order byte successor
   return clock, 0, 0
 """
     fn = export(work, source, [WORD, BYTE, c.c_size_t])
+    check_framed(work)
     values = (c.c_uint8 * 2)(7, 8)
     assert observe(fn, 2, values, 2) == (233, 8, 4)
     assert observe(fn, 0, values, 0) == (1, 0, 0)

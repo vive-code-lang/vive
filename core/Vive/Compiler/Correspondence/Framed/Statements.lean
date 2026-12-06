@@ -71,7 +71,7 @@ private def localPlace (x : Local) : Read Unit := do
   let ty := x.ty?.map ctx.calls.nominals.annotation <|> ctx.source.defaults.lookup x.token.text
   let ty ← match ty, x.initial with
     | some t, _ => pure t
-    | none, some e => typeFor e
+    | none, some e => valueType e
     | _, _ => pure "word"
   if let some e := x.initial then initialValue x.token.text ty e
   else discard <| introduce x.token.text ty
@@ -138,10 +138,11 @@ private def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) :
   unless names.length = es.length do throw "tuple assignment arity"
   if fresh then
     let slots ← es.mapM fun e => do
+      let e ← resultOperand e
       if let some outputs ← applied? e none then
         let [out] := outputs | throw "expected one result in each tuple position"
         return out
-      valueInto e (← temporary (← typeFor e))
+      valueInto e (← temporary (← valueType e))
     for (n, src) in names.zip slots do nameLocal n.text src
     return
   if let [n] := names then
@@ -172,7 +173,7 @@ private def assign (token : Surface.Token) (fresh : Bool) (e : Expr) : Read Unit
   if (← read).source.body.logical.isSome then
     if ← applyCall? e (some [.binding token.text fresh]) then return
   let declared ← if fresh then pure none else nameType token.text
-  let ty ← match declared with | some t => pure t | none => typeFor e
+  let ty ← match declared with | some t => pure t | none => valueType e
   if fresh then initialValue token.text ty e
   else discard <| valueInto e (← ensure token.text ty)
 
