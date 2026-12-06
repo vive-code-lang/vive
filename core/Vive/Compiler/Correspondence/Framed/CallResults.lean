@@ -283,7 +283,8 @@ def Callee.apply (c : Callee) (given : List Input) (dest : Option (List Destinat
     (expected : Option String := none) : Read (List String) := do
   let indexed := fun (x : Input) =>
     (EditCall.path? ((Surface.Frame.namedArgument? x.term).map Prod.snd |>.getD x.term)).isSome
-  let values ← if given.any indexed then c.resident given dest expected else c.bind given dest expected
+  let selected := given.any indexed || (!c.fieldNames.isEmpty && (c.arguments given).toOption.any (·.2.any indexed))
+  let values ← if selected then c.resident given dest expected else c.bind given dest expected
   let [src] := values | return values
   let dst ← match dest with
     | none => pure none

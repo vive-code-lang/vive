@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Scalars
-import Vive.Compiler.Correspondence.Framed.CallResults
+import Vive.Compiler.Correspondence.Framed.Inputs
 
 /-! A condition may produce a word or feed a control-flow edge.
     Its two continuations describe the enclosing short-circuit context. -/

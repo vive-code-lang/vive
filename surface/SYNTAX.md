@@ -164,6 +164,24 @@ a different name. Each access uses the original record, so a call can
 see and update the live fields even if it refuses. The declaration
 itself makes no copy and takes no loan. [Run both outcomes](../core/tests/integration/source_forms/live_fields.vive).
 
+Use `place meter.counter(total step)` to name just those two fields. The same
+selection works on a row of a collection. With records containing `low`,
+`high` and `extra`, you can write
+
+```vive
+place cells[i](low high)
+i += 1
+low = 7
+high = low + 2
+```
+
+If `i` started at zero, the writes set `cells[0].low` to 7 and `cells[0].high`
+to 9. Use `place pending = cells[i]` to name the row itself, or
+`place cells[i].low` to name one field. Each index is an integer literal or
+a named word. The declaration captures its value once. Each use checks the
+current collection at that position, so the name follows a replacement moved
+into `cells`. [Worked loops and closures](../core/tests/integration/source_forms/logical_calls.py).
+
 To pass a different step without writing `meter.counter.step`, use
 `if try invoke advance(.., step: 1)`. In a frame call to a visible
 procedure, put the overrides immediately after `..` in declaration

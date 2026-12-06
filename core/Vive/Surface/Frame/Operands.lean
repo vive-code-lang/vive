@@ -16,24 +16,15 @@ def parseName : Parse Token := do
   unless Identifier.valid s (allowHyphen := true) || privateName t.text do Surface.syntaxError t "expected a place or label name"
   return {t with text := s}
 
-/-- A missing name selects every direct field of the written place. -/
+inductive PlaceNames where
+  | alias (name : Token)
+  | fields (names : List String) -- empty opens the whole record
+
 structure PlaceBinding where
   target : Token
   path : String
-  alias? : Option Token
-
-def PlaceBinding.parse : Parse PlaceBinding := do
-  let all ← Surface.accept ".."
-  let first ← parseName
-  let explicit := !all && (← Surface.accept "=")
-  let target ← if explicit then parseName else pure first
-  let mut last := target
-  let mut path := target.text
-  while ← Surface.accept "." do
-    last ← parseName
-    path := path ++ "." ++ last.text
-  unless all || explicit || path.contains '.' do Surface.syntaxError target "expected a record field"
-  return ⟨target,path,if all then none else some (if explicit then first else last)⟩
+  names : PlaceNames
+  items : List (Token × List String) := []
 
 open scoped Vive.Surface.Pass.Recursion in
 /-- Collect one compound operand. Commas inside type arguments and windows

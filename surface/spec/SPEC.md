@@ -436,21 +436,28 @@ reads no value and can precede construction of the record. Use
 binds the entire `lane0` under the name `lane`. `place cursor.pos`
 binds `pos`, `place offset = cursor.pos` binds `offset`, and
 `place ..cursor` binds every direct field by its declared name.
-An inferred local declaration can name fields at the point of binding.
+`place seats(clock devices)` opens just `clock` and `devices`.
+An indexed selection such as `place rows[i](low high)` names both
+fields of the same selected row. An inferred local declaration can name
+fields at the point of binding.
 `span(low high) := decode(input)?` initializes `span` and then introduces
 `place span.low, span.high`. `..span := decode(input)?` opens every direct
 field. The initializer sees the enclosing scope. Each selected name refers
 to the field of the resulting place, including when the place holds a loan.
 
-Items separated by commas are introduced in order. A path consists of a
-typed root and fixed field names. The root is resolved at the declaration.
-Shadowing the root later leaves the binding attached to the original
-place. A duplicate name in the current scope is an error.
+Items separated by commas are introduced in order. A path starts at a typed
+root and follows fields and subscripts. Each subscript is an integer literal
+or a named word. The declaration resolves the owner and captures the current
+value of each index. After `place pending = storage[0].mail[slot].preparing`,
+assigning to `slot` or shadowing `storage` keeps `pending` attached to the
+original owner's selected position. A duplicate name in the current scope is
+an error.
 
-Each use, including forwarding by `..`, reads, edits, transfers or
-borrows the corresponding place under the ordinary rules for that
-operation. The declaration allocates no storage, changes no ownership
-and starts no loan. [Example with both exits](../../core/tests/integration/source_forms/live_fields.vive)
+Each use, including forwarding by `..`, reads, edits, transfers or borrows
+the corresponding place under the ordinary rules for that operation. Bounds
+and occupancy checks happen when the place is used. Moving a new collection
+into the owner therefore makes the alias refer to the replacement at the
+captured position. [Example with both exits](../../core/tests/integration/source_forms/live_fields.vive)
 
 An explicit frame call can forward a contiguous run of same-named places. In `invoke send(header, .., written) ?`, the first and last operands are explicit. The caller supplies each intervening place under the corresponding formal name. Locals and scoped field bindings obey ordinary lexical lookup. `invoke send(..) ?` forwards the entire named frame.
 
@@ -1680,7 +1687,8 @@ logical-refusal = "!", logical-error, { [ "," ], logical-error } ;
 logical-input = logical-group | [ "edit" | "take" | "val" ], opened-input ;
 opened-input = "..", CORE-NAME, ":", frame-word
              | selected-place, [ ":", frame-word ] ;
-selected-place = CORE-NAME, "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")" ;
+selected-place = CORE-NAME, place-selector ;
+place-selector = "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")" ;
 opened-place = "..", CORE-NAME | selected-place ;
 named-input = logical-input | "..", CORE-NAME ;
 logical-error = CORE-NAME, [ ":", frame-word ] ;
@@ -1775,8 +1783,9 @@ logical-iteration = "for", CORE-NAME, "in", logical-interval
                   | "for", [ CORE-NAME, "," ], ( CORE-NAME | opened-place ), "in", logical-value, [ "over", logical-interval ] ;
 logical-interval = [ logical-value ], "..", logical-value ;
 logical-places = "place", place-alias, { ",", place-alias } ;
-place-alias = alias-part, "=", alias-path | "..", alias-path | alias-path, ".", alias-part ;
-alias-path = alias-part, { ".", alias-part } ;
+place-alias = alias-part, "=", alias-path | "..", alias-path
+            | alias-path, place-selector | alias-path, ".", alias-part ;
+alias-path = alias-part, { ".", alias-part | "[", ( INT | alias-part ), "]" } ;
 alias-part = CORE-NAME | family-name ;
 logical-opening = "with", ( "edit" | "move" ), place-path, [ "as", ( logical-field-bindings | logical-case-bindings ) ] ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-NAME } ;

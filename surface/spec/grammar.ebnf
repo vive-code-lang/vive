@@ -265,7 +265,8 @@ logical-refusal = "!", logical-error, { [ "," ], logical-error } ;
 logical-input = logical-group | [ "edit" | "take" | "val" ], opened-input ;
 opened-input = "..", CORE-NAME, ":", frame-word
              | selected-place, [ ":", frame-word ] ;
-selected-place = CORE-NAME, "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")" ;
+selected-place = CORE-NAME, place-selector ;
+place-selector = "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")" ;
 opened-place = "..", CORE-NAME | selected-place ;
 named-input = logical-input | "..", CORE-NAME ;
 logical-error = CORE-NAME, [ ":", frame-word ] ;
@@ -360,8 +361,9 @@ logical-iteration = "for", CORE-NAME, "in", logical-interval
                   | "for", [ CORE-NAME, "," ], ( CORE-NAME | opened-place ), "in", logical-value, [ "over", logical-interval ] ;
 logical-interval = [ logical-value ], "..", logical-value ;
 logical-places = "place", place-alias, { ",", place-alias } ;
-place-alias = alias-part, "=", alias-path | "..", alias-path | alias-path, ".", alias-part ;
-alias-path = alias-part, { ".", alias-part } ;
+place-alias = alias-part, "=", alias-path | "..", alias-path
+            | alias-path, place-selector | alias-path, ".", alias-part ;
+alias-path = alias-part, { ".", alias-part | "[", ( INT | alias-part ), "]" } ;
 alias-part = CORE-NAME | family-name ;
 logical-opening = "with", ( "edit" | "move" ), place-path, [ "as", ( logical-field-bindings | logical-case-bindings ) ] ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-NAME } ;

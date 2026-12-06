@@ -69,6 +69,16 @@ def RecordShapes.placeType? (shapes : RecordShapes) (types : Std.HashMap String 
   let root :: fields := name.splitOn "." | none
   (shapes.project (← types[root]?) fields).toOption
 
+/-- A lexical name for an indexed item carries the type of the item,
+    while its stored root keeps the collection type. -/
+def RecordShapes.indexedAliasType? (shapes : RecordShapes) (aliases : NamedPlaces)
+    (name : String) : Option String := do
+  guard (!aliases.isEmpty)
+  let root :: fields := name.splitOn "." | none
+  let path ← aliases[root]?
+  guard (!path.items.isEmpty)
+  (shapes.project path.ty fields).toOption
+
 /-- A computed operand can initialize a fresh place. Borrow, edit and move
     expressions identify existing storage and retain their explicit modes. -/
 def computedInput : Expr → Bool

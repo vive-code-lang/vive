@@ -105,6 +105,53 @@ structure ValueNames where
   reflects : String → Bool := fun _ => false
   selected? : Option (Expr → String → Option String) := none
 
+/-- The base and saved offsets name physical places. Rebuilding the
+    path at a use postpones element checks until the selected operation. -/
+inductive PlaceIndex where
+  | literal (value : Nat)
+  | saved (slot : String)
+  deriving Inhabited
+
+structure NamedPlace where
+  ty : String
+  root : String
+  fields : List String
+  items : List (PlaceIndex × List String) := []
+  deriving Inhabited
+
+def NamedPlace.projected (path : NamedPlace) : Bool :=
+  !(path.fields.isEmpty && path.items.isEmpty)
+
+def NamedPlace.spelling (path : NamedPlace) : String :=
+  path.items.foldl (fun base (i,fs) =>
+    let idx := match i with | .saved n => n | .literal v => toString v
+    ".".intercalate ((base ++ "[" ++ idx ++ "]") :: fs)) (".".intercalate (path.root :: path.fields))
+
+def NamedPlace.expression (path : NamedPlace) (useSite : Token) : Expr :=
+  let alias := fun text => { useSite with text, constructorName := some useSite.tagName }
+  let fields := fun (e : Expr) (fs : List String) => fs.foldl (fun x f => .field x (alias f)) e
+  let root := fields (.name (alias ("#" ++ path.root))) path.fields
+  path.items.foldl (fun e (i,fs) =>
+    let index_ := match i with
+      | .saved n => Expr.name (alias ("#" ++ n))
+      | .literal v => Expr.literal (alias (toString v)) v
+    fields (.index e useSite.toSite index_) fs) root
+
+def NamedPlace.append (path : NamedPlace) (fields : List String) (ty : String) : NamedPlace :=
+  match path.items.getLast? with
+  | none => {path with ty,fields := path.fields ++ fields}
+  | some (i,fs) => {path with ty,items := path.items.dropLast ++ [(i, fs ++ fields)]}
+
+def NamedPlace.inputs (path : NamedPlace) : List String :=
+  path.root :: path.items.filterMap fun | (.saved s,_) => some s | _ => none
+
+def NamedPlace.capture (path : NamedPlace) (lookup : String → String) : NamedPlace :=
+  { path with root := lookup path.root, items := path.items.map fun
+    | (.saved s,fs) => (.saved (lookup s),fs)
+    | item => item }
+
+abbrev NamedPlaces := Std.HashMap String NamedPlace
+
 structure Cursor where
   values? : Option ValueNames := none
   usedMembers : Std.HashMap String Token := {}
@@ -117,7 +164,7 @@ structure Cursor where
   procedureNames : Std.HashSet String := {}
   collectedCalls : Option (List String) := none
   logicalFrame : Bool := false
-  fieldNames : Std.HashMap String (String × List String) := {}
+  fieldNames : NamedPlaces := {}
   scalarEndpoint? : String → NumericMember → Option ScalarEndpoint := fun _ _ => none
   deriving Inhabited
 
@@ -126,14 +173,14 @@ structure Cursor where
 def Expr.bareName? : Expr → Option Token
   | .name n => some (n.toSite.token n.tagName)
   | .field _ f => f.constructorName.map f.toSite.token
+  | .index _ site (.name idx) | .index _ site (.literal idx _) =>
+    if idx.line == site.line && idx.column == site.column then idx.constructorName.map site.token else none
   | _ => none
 
 def Cursor.placeExpr (c : Cursor) (t : Token) : Expr :=
   match c.fieldNames[t.text]? with
   | none => .name t
-  | some (root, fields) =>
-    let alias := fun text => { t with text, constructorName := some t.tagName }
-    fields.foldl (fun e field => .field e (alias field)) (.name (alias root))
+  | some path => path.expression t
 
 def Cursor.hasPlace (c : Cursor) (name : String) :=
   c.placeNames.contains name || c.procedureNames.contains name

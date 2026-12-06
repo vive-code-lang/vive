@@ -523,6 +523,59 @@ fn caller(start:word) -> left right end:word
     check_framed(work)
 
 
+def check_indexed_places(work):
+    fn = export(work, """struct Cell low high extra:word
+private fn advance(edit low high:word, amount:word)
+  low += amount
+  high += 1
+
+private fn mark(edit cell:Cell)
+  cell.low = 12
+
+fn caller(start:word) -> sum left right:word
+  let cells:Cell[2] = ..0
+  i = start
+  place pending = cells[i], unused = cells[100]
+  place cells[i](low high)
+  extra = 2
+  i = start ^ 1
+  high = extra
+  if i < 2
+    let cells:Cell[2] = ..0
+    let i:word = 9
+    low = 7
+  for lane in ..2
+    place ..cells[lane]
+    for step in ..2
+      advance(edit low high, lane + step)?
+  let old:Cell[2]
+  move cells old
+  cells = ..0
+  pending.mark()?
+  return old[start].low + old[start].high, cells[0].low, cells[1].low
+""", [WORD])
+    assert observe(fn, 0) == (12, 12, 0)
+    assert observe(fn, 1) == (14, 0, 12)
+    check_framed(work)
+
+
+def check_projected_capture(work):
+    fn = export(work, """mobile record Holder values:word[2]
+fn caller(start:word) -> result:word
+  using box := Holder(..0)
+  place box(values), selected = values[start]
+  out = 0
+  with edit box as ..
+    let read = fn(i:word) -> n:word
+      return selected + i
+    values[start] = 9
+    out = read(1)?
+  return out
+""", [WORD])
+    assert observe(fn, 1)[0] == 10
+    check_framed(work)
+
+
 def check_projected_ranges(work):
     # The first range edits a member. The second lends the whole mobile pair.
     source = """mobile record Pair high low:word
@@ -1790,7 +1843,8 @@ def main():
         check_local_types, check_open_types, check_local_calls, check_tuple_binding, check_trailing_dimensions, check_opened_members,
         check_anonymous_results, check_result_lifetimes, check_tested_operands, check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_checked_constructor,
-        check_constructor_replacement, check_checked_constructor_move, check_checked_update, check_indexed_methods,
+        check_constructor_replacement, check_checked_constructor_move, check_checked_update,
+        check_indexed_methods, check_indexed_places, check_projected_capture,
         check_initializer_scope, check_scalar_order, check_prefix_count,
         check_traversal, check_return_order, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,

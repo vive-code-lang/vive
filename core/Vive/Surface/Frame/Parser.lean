@@ -314,14 +314,14 @@ def declare (name : Token) (ty : String) (source : Option String := none) : Comp
 
 /-- The non-source name fixes the physical root across lexical shadows.
     Both paths vanish before Core, including the short name used by frame calls. -/
-def State.bindField (s : State) (name root : String) (fields : List String) : State :=
-  let fixed := "#" ++ root
+def State.bindPlace (s : State) (name : String) (target : Surface.NamedPlace) : State :=
+  let fixed := target.inputs.foldl (fun names n => names.insert ("#" ++ n) n) s.bindings
   {s with
     reserved := s.reserved.insert name
-    bindings := (s.bindings.insert fixed root).insert name (".".intercalate (root :: fields))
+    bindings := fixed.insert name target.spelling
     cursor := {s.cursor with
       placeNames := s.cursor.placeNames.insert name
-      fieldNames := s.cursor.fieldNames.insert name (fixed,fields)}}
+      fieldNames := s.cursor.fieldNames.insert name target}}
 
 /-- Resolve the root once, then follow any fields opened in this scope. -/
 def State.path (s : State) (name : String) : String := Id.run do
@@ -379,7 +379,9 @@ def placeType (name : String) : Compile (Option String) := do
   return st.shapes.placeType? st.types name
 
 def nameType (name : String) : Compile (Option String) := do
-  placeType (← resolve name)
+  let ty ← placeType (← resolve name)
+  let st ← get
+  return ty <|> st.shapes.indexedAliasType? st.cursor.fieldNames name
 
 /-- A finite floating family is checked at both native precisions by Core. -/
 def isFloatType (ty : String) : Compile Bool := do

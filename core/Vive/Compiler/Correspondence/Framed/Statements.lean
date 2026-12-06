@@ -61,18 +61,24 @@ private def localPlace (x : Local) : Read Unit := do
   if let some e := x.initial then initialValue x.token.text ty e
   else discard <| introduce x.token.text ty
 
-def namePlace (b : Surface.Frame.PlaceBinding) : Read Unit := do
+private def declareAlias (seen : Surface.Frame.PlaceIndices) (b : Surface.Frame.PlaceBinding) : Read Surface.Frame.PlaceIndices := do
   let ctx ← read
   let s ← get
-  let path := s.scope.names.place (Surface.Frame.selectedPath (← syntaxContext).values? b.path)
-  let root :: fields := path.splitOn "." | throw "expected a place"
-  let some ty := ctx.source.environment.shapes.placeType? s.types path | throw "expected a typed place"
-  let bindOne := fun key parts => modify fun s : Environment =>
-    {s with scope := s.scope.bindField key root parts}
-  if let some alias := b.alias? then return ← bindOne alias.text fields
-  let record := ((ctx.calls.storageType? ty).map (·.referent.spelling)).getD ty
-  for (key,_) in ← liftM (ctx.source.environment.shapes.fields record) do
-    bindOne key (fields ++ [key])
+  let cursor := Phrase.cursor (← syntaxContext) []
+  let base := s.scope.names.place (Surface.Frame.selectedPath cursor.values? b.path)
+  let (indices,seen) ← b.capture seen s.scope.names.place fun t => do
+    if let some n := t.text.toNat? then return Surface.PlaceIndex.literal n
+    let value ← wordInput (cursor.placeExpr t)
+    if ctx.source.body.logical.any (·.readOnly.contains value) then return Surface.PlaceIndex.saved value
+    let saved ← temporary
+    effect t.toSite "set" [saved,value]
+    return Surface.PlaceIndex.saved saved
+  let names ← liftM (b.resolve ctx.calls ctx.source.environment.shapes s.types s.scope.fieldNames base indices)
+  for (alias,path) in names do
+    modify fun st => {st with scope := st.scope.bindPlace alias.text path}
+  return seen
+
+def namePlace (b : Surface.Frame.PlaceBinding) : Read Unit := do discard <| declareAlias [] b
 
 private def write (site : Site) (origin : WrittenStore) : Read Unit := do
   let target := requested origin.target
@@ -158,7 +164,7 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
     (h : Statement.parse parser words = .ok stmt) : Read Unit := do
   match stmt with
   | .locals xs => xs.forM localPlace
-  | .aliases items => items.forM namePlace
+  | .aliases items => discard <| items.foldlM declareAlias []
   | .fieldLocals target =>
     let some ty ← nameType target.text | throw "expected a record place"
     for (field,ft) in ← liftM ((← read).source.environment.shapes.fields ty) do

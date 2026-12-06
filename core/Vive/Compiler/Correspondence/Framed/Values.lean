@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.Storage
+import Vive.Compiler.Correspondence.Framed.CallResults
 import Vive.Compiler.Correspondence.Framed.Copies
 import Vive.Compiler.Correspondence.Framed.Constructors
 import Vive.Compiler.Correspondence.Framed.Membership
@@ -104,10 +104,7 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
   else if t.text == "!" then negation e input
   else scalar e fun dst => do
     match t.text with
-    | "&" =>
-      if let some p ← selected? input.term then
-        return ← borrowPath t.toSite input.term.site p input.coordinates dst
-      borrow t.toSite input.term dst
+    | "&" => input.borrow t.toSite dst
     | "move" => move t.toSite input.term dst
     | "-" =>
       if let some n := Surface.Frame.decimalAtom? e then

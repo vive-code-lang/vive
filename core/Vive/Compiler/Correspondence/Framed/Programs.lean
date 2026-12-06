@@ -101,7 +101,7 @@ structure Scope where
   rescue : Rescue := {}
   retry : Option Rescue := none
   loop : Option (String × String × Nat) := none
-  fieldNames : Std.HashMap String (String × List String) := {}
+  fieldNames : Surface.NamedPlaces := {}
 
 structure Environment where
   scope : Scope := {}
@@ -179,7 +179,10 @@ def typeOf (place : String) : Read (Option String) := do
   return (← read).source.environment.shapes.placeType? (← get).types place
 
 def nameType (key : String) : Read (Option String) := do
-  typeOf (← name key)
+  let ty ← typeOf (← name key)
+  let st ← get
+  let shapes := (← read).source.environment.shapes
+  return ty <|> shapes.indexedAliasType? st.scope.fieldNames key
 
 def slot (place ty : String) : Read String := do
   modify fun st =>
@@ -200,18 +203,18 @@ def nameLocal (key place : String) (vacant := true) : Read Unit :=
                                    fieldNames := e.scope.fieldNames.erase key}}
 
 /-- Fix the physical path for both expression reads and forwarded operands. -/
-def Scope.bindField (s : Scope) (key root : String) (fields : List String) : Scope :=
-  let fixed := "#" ++ root
-  let bindings := (s.names.bindings.insert fixed root).insert key (".".intercalate (root :: fields))
+def Scope.bindPlace (s : Scope) (key : String) (target : Surface.NamedPlace) : Scope :=
+  let fixed := target.inputs.foldl (fun names n => names.insert ("#" ++ n) n) s.names.bindings
+  let bindings := fixed.insert key target.spelling
   {s with names := {s.names with bindings}, declared := s.declared.insert key,
-          fieldNames := s.fieldNames.insert key (fixed,fields)}
+          fieldNames := s.fieldNames.insert key target}
 
 /-- Both readers keep the same physical receiver, including an empty field path. -/
-theorem Scope.bindField_agrees (scope : Scope) (frame : Surface.Frame.State)
+theorem Scope.bindPlace_agrees (scope : Scope) (frame : Surface.Frame.State)
     (env : scope.names = Framed.names frame) (syntax_ : scope.fieldNames = frame.cursor.fieldNames) :
-    (scope.bindField key root path).names = Framed.names (frame.bindField key root path) ∧
-    (scope.bindField key root path).fieldNames = (frame.bindField key root path).cursor.fieldNames := by
-  simp only [Scope.bindField, env, syntax_, Framed.names, Surface.Frame.State.bindField, and_self]
+    (scope.bindPlace key target).names = Framed.names (frame.bindPlace key target) ∧
+    (scope.bindPlace key target).fieldNames = (frame.bindPlace key target).cursor.fieldNames := by
+  simp only [Scope.bindPlace, env, syntax_, Framed.names, Surface.Frame.State.bindPlace, and_self]
 
 def localStorage (key ty : String) : Read String := do
   let env ← get

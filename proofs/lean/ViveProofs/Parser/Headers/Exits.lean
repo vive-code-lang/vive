@@ -56,15 +56,10 @@ theorem Exits.clear_failure (h : Exits source m q out) :
   obtain ⟨_,_,rfl⟩ := h
   exact release_mem _ _
 
-theorem whole_binding (fields : (o : InputOpening).fields = []) :
-    o.bindings root = [⟨o.site.token root,root,none⟩] := by
-  simp [InputOpening.bindings,fields]
-
-/-- A selector gives precisely the written fields in declaration order,
-    with each alias referring to the same owner's qualified path. -/
-theorem selected_bindings (fields : (o : InputOpening).fields = name :: names) :
-    o.bindings root = (name :: names).map (fun n => ⟨o.site.token root,root ++ "." ++ n,some (o.site.token n)⟩) := by
-  simp [InputOpening.bindings,fields]
+/-- An opening binds the input's own place and keeps the written
+    selector in declaration order. An empty selector opens the record. -/
+theorem opening_binding (o : InputOpening) :
+    o.bindings root = [⟨o.site.token root,root,.fields o.fields,[]⟩] := rfl
 
 /-- The entry aliases refer to the same live inputs whose modes determine
     read permission and cleanup on both exits. -/

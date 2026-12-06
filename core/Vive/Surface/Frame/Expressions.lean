@@ -475,9 +475,9 @@ private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
       | some (n,fields) => if mode == marker then "" else if arg matches .window .. then
           s!" Prefix the window with '{marker}'."
         else
-          let named := names.toList.findSome? fun (alias,(root,parts)) => do
-            guard (root == n.text)
-            return alias :: (← parts.isPrefixOf? fields)
+          let named := names.toList.findSome? fun (alias,path) => do
+            guard (path.items.isEmpty && "#" ++ path.root == n.text)
+            return alias :: (← path.fields.isPrefixOf? fields)
           let path := ".".intercalate (named.getD (n.text :: fields))
           s!" Pass '{marker} {path}'."
       | none => s!" Bind the argument to a local place and pass it with '{marker}'."
@@ -2123,6 +2123,14 @@ def expressionTo (dest : String) (e : Expr) : Compile Unit := do
       return
   discard <| word e (some dest)
 
+def savePlaceIndex (t : Token) : Compile PlaceIndex := do
+  if let some n := t.text.toNat? then return .literal n
+  let value ← wordInput ((← get).cursor.placeExpr t)
+  if (← get).logical.any (·.readOnly.contains value) then return .saved value
+  let saved ← freshWord
+  emit t.toSite ["set",saved,value]
+  return .saved saved
+
 def operand : Compile String := do word (← syntaxP valueExpression)
 
 def expressionInto (dest : String) : Compile Unit := do
@@ -2313,6 +2321,7 @@ def store (field : Bool) : Compile Unit := do
   let first ← if field then take else name
   let mut t := first
   let cursor := (← get).cursor
+  let selected? := cursor.fieldNames[t.text]?.filter (!·.items.isEmpty)
   let mut base := cursor.placeExpr t
   while (← peek).text == "." do
     let target := selectedPath cursor.values? (t.text ++ "." ++ (← peekAt 1).text)
@@ -2321,7 +2330,9 @@ def store (field : Bool) : Compile Unit := do
     let part ← name
     base := selectedField (cursor.values?.getD {}) base part
     t := {t with text := target}
-  if field then
+  if let some path := selected? then
+    t := {t with text := ".".intercalate (("#" ++ path.root) :: path.fields)}
+  else if field then
     let (op,rhs) ← assignment
     let dst ← if op.isSome then writablePlace t else resolve t.text
     expressionTo dst (op.map (Expr.binary · base rhs) |>.getD rhs)
@@ -2344,7 +2355,7 @@ def store (field : Bool) : Compile Unit := do
     expect ";"
     return
   -- A real indexed record field takes precedence over a layout name.
-  if layout.isNone then
+  if layout.isNone || selected?.isSome then
     if let some path ← indexedPath? lhs then return ← storeIndexed t lhs path
   let .index parent site index := lhs | problem t "expected an indexed place"
   let (op,rhs) ← assignment endian.isNone

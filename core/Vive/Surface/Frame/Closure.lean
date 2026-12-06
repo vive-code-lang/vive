@@ -7,6 +7,14 @@ import Vive.Surface.Frame.Declaration
     Ordinary Core checking then sees the actual storage on every call edge. -/
 namespace Vive.Surface.Frame.Closure
 
+/-- A record opened between alias formation and capture parks its
+    fields in individual locals. Capture the current physical owner. -/
+def captureOwner (path : NamedPlace) (resolve : String → String) : NamedPlace :=
+  let key := ".".intercalate (("#" ++ path.root) :: path.fields)
+  match (resolve key).splitOn "." with
+  | root :: fields => {path with root,fields}
+  | [] => path
+
 def starts : Compile Bool := do
   let mut i := 2
   if (← peekAt i).text == ":" then
@@ -51,10 +59,10 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
     captures := captures.push ⟨n,actual,ty,.read⟩
   -- Hidden inputs are still captured but cannot satisfy an unwritten argument.
   let lexical := scope.union outer
-  let paths := (s.cursor.fieldNames.toList.filter (!scope.contains ·.1)).map fun (n,_) =>
-    (n,(s.path n).splitOn ".")
+  let paths := (s.cursor.fieldNames.toList.filter (!scope.contains ·.1)).map fun (key,path) =>
+    (key,captureOwner path s.path)
   let hidden := s.localCalls.toList.flatMap (fun (_,call) => call.actuals.map Prod.fst)
-  for actual in hidden ++ paths.map (·.2.head!) do
+  for actual in hidden ++ paths.flatMap (·.2.inputs) do
     unless names.contains actual do
       let n ← freshLabel
       let ty := s.types.get! actual
@@ -76,7 +84,7 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
                values? := s.cursor.values?, scalarEndpoint? := s.cursor.scalarEndpoint?}
   }
   let child := paths.foldl (fun st (alias,path) =>
-    st.bindField alias (names.get! path.head!) path.tail!) child
+    st.bindPlace alias (path.capture names.get!)) child
   let (_,compiled) ← liftM <| Pass.finish run child
   liftM compiled.checkMembers
   let used := captures.toList.filterMap fun x => compiled.captures[x.name]?.map fun m => {x with mode := m}

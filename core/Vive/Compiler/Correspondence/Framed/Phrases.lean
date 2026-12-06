@@ -81,7 +81,7 @@ structure SyntaxContext where
   path : String
   logical : Bool
   places : Std.HashSet String
-  fieldNames : Std.HashMap String (String × List String) := {}
+  fieldNames : Surface.NamedPlaces := {}
   exits? : Option Frame.LogicalExits := none
   scalarEndpoint? : String → NumericMember → Option ScalarEndpoint := fun _ _ => none
   callable? : String → Option Frame.Callable := fun _ => none
@@ -295,8 +295,8 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     return .tuple keys fresh (← results (keys.map (·.text)))
   if logical && first == "place" && (next == ".." || Frame.placeName next) then
     discard take
-    return .aliases (← commaList Frame.PlaceBinding.parse)
-  if logical && next == "=" && (← get).fieldNames[first]?.any (!·.2.isEmpty) then
+    return .aliases (← commaList Frame.Logical.placeBinding)
+  if logical && next == "=" && (← get).fieldNames[first]?.any (·.projected) then
     let dst ← Frame.valueExpression 12
     expect "="
     return .write dst (← Frame.valueExpression) none

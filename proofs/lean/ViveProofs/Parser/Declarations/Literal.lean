@@ -40,11 +40,8 @@ private theorem reference_not_scalar (h : Reference child s e t) : scalarExpr e 
   | call => rfl
   | fields =>
     apply fields_not_scalar
-    unfold Cursor.placeExpr
-    split
-    · rfl
-    · rw [← List.foldl_map]
-      exact fields_not_scalar _ rfl
+    have authored := place_bare s (token s)
+    cases parsed : s.placeExpr (token s) <;> first | rfl | simp [parsed, Expr.bareName?] at authored
 
 private theorem selector_stop (h : Steps (Selector false child) a s e t) (lit : scalarExpr e) :
     a = e ∧ s = t ∧ (token s).text ≠ "." ∧ (token s).text ≠ "[" ∧ (token s).text ≠ "?" := by

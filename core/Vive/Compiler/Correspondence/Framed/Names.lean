@@ -167,11 +167,10 @@ theorem path_names (s : State) (word : String) :
 
 /-- A scoped field refers to its physical root, even if a lexical
     binding of the same spelling would rename that root. -/
-theorem bindField_path (s : State) (alias root : String) (fields : List String) :
-    (s.bindField alias root fields).path alias =
-      (names s).project (".".intercalate (root :: fields)) := by
-  have bound : (names (s.bindField alias root fields)).bindings[alias]? =
-      some (".".intercalate (root :: fields)) := by simp [names, State.bindField]
+theorem bindPlace_path (s : State) (alias : String) (target : Surface.NamedPlace) :
+    (s.bindPlace alias target).path alias = (names s).project target.spelling := by
+  have bound : (names (s.bindPlace alias target)).bindings[alias]? = some target.spelling := by
+    simp [names, State.bindPlace]
   rw [path_names, Names.bound_place _ bound]
   rfl
 

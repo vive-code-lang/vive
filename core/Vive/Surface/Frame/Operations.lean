@@ -305,6 +305,65 @@ def Callables.residentType? (calls : Callables) (ty : String) : Option String :=
     return elem.spelling
   | _ => none
 
+abbrev PlaceIndices := List (String × PlaceIndex)
+
+/-- Sibling bindings in one declaration select the same resident if
+    their coordinates resolve to the same lexical word. -/
+def PlaceBinding.capture [Monad m] (b : PlaceBinding) (seen : PlaceIndices)
+    (physical : String → String) (save : Token → m PlaceIndex) : m (List PlaceIndex × PlaceIndices) := do
+  let mut seen := seen
+  let mut indices := #[]
+  for (t,_) in b.items do
+    let key := physical t.text
+    if let some idx := seen.lookup key then indices := indices.push idx
+    else
+      let idx ← save t
+      seen := (key,idx)::seen
+      indices := indices.push idx
+  return (indices.toList,seen)
+
+private def fieldsAt (shapes : RecordShapes) (ty : String) (written : List String) :
+    Except String (String × List String) := do
+  let mut ty := ty
+  let mut fields := #[]
+  for name in written do
+    let step := (shapes.selected? ty name).toList ++ [name]
+    ty ← shapes.project ty step
+    fields := fields ++ step.toArray
+  return (ty,fields.toList)
+
+/-- Resolve the root and its type without reading an element. Aliases of
+    a selected item inherit its fixed selectors, including in a closure. -/
+def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : RecordShapes)
+    (types : Std.HashMap String String) (aliases : NamedPlaces) (base : String)
+    (indices : List PlaceIndex) : Except String (List (Token × NamedPlace)) := do
+  let mut path ← if let some prior := aliases[b.target.text]?.filter (!·.items.isEmpty) then do
+      let (ty,fs) ← fieldsAt shapes prior.ty (b.path.splitOn ".").tail!
+      pure (prior.append fs ty)
+    else do
+      let root :: fields := base.splitOn "." | throw "expected a typed place"
+      let some ty := types[root]? | throw s!"unknown place '{b.target.text}'"
+      let .ok ty := shapes.project ty fields | throw s!"unknown field '{b.path}'"
+      pure (⟨ty,root,fields,[]⟩ : NamedPlace)
+  for idx in indices, (_,fields) in b.items do
+    let elem ← match shapes.indexed? path.ty with
+      | some (_,elem) => pure elem
+      | none =>
+        unless (calls.storageType? path.ty).any Core.Ty.isByteView do
+          throw s!"expected indexed storage, found '{path.ty}'"
+        pure "u8"
+    let (ty,fs) ← fieldsAt shapes elem fields
+    path := {path with ty,items := path.items ++ [(idx,fs)]}
+  match b.names with
+  | .alias name => return [(name,path)]
+  | .fields [] =>
+    let record := ((calls.storageType? path.ty).map (·.referent.spelling)).getD path.ty
+    return (← shapes.fields record).map fun (field,ty) => (b.target.toSite.token field,path.append [field] ty)
+  | .fields fields =>
+    fields.mapM fun field => do
+      let (ty,fs) ← fieldsAt shapes path.ty [field]
+      return (b.target.toSite.token field,path.append fs ty)
+
 /-- The resident has no named actual. Use the store's element type to
     infer a generic output just as a regular input type would. -/
 def Callables.residentEvidence (calls : Callables) (callee : Callable)

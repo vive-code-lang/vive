@@ -15,9 +15,7 @@ structure InputOpening where
   deriving Inhabited
 
 def InputOpening.bindings (o : InputOpening) (root : String) : List PlaceBinding :=
-  let target := o.site.token root
-  if o.fields.isEmpty then [⟨target, root, none⟩] else
-    o.fields.map fun field => ⟨target, root ++ "." ++ field, some (o.site.token field)⟩
+  [⟨o.site.token root,root,.fields o.fields,[]⟩]
 
 structure Parameter where
   name : String
@@ -63,6 +61,39 @@ def parameter (defaults : PlaceTypes) (mode : String) (ty : Option String) (n : 
 def openingFields : Parse (List String) := do
   if ← Surface.accept ".." then return []
   parameterNames [")"]
+
+private def directFields : Parse (List Token) := do
+  let mut fields := #[]
+  while ← Surface.accept "." do
+    fields := fields.push (← parseName)
+  return fields.toList
+
+def placeBinding : Parse PlaceBinding := do
+  let all ← Surface.accept ".."
+  let first ← parseName
+  let explicit := !all && (← Surface.accept "=")
+  let target ← if explicit then parseName else pure first
+  let mut fields ← directFields
+  let path := ".".intercalate (target.text :: fields.map Token.text)
+  let mut items := #[]
+  while ← Surface.accept "[" do
+    let t ← Surface.peek
+    let i ← if t.text.front.isDigit then do
+        discard Surface.take
+        pure {t with text := toString (← Surface.number t)}
+      else parseName
+    Surface.expect "]"
+    fields ← directFields
+    items := items.push (i,fields.map Token.text)
+  let names : PlaceNames ← if all then pure (.fields [])
+    else if explicit then pure (.alias first)
+    else if ← Surface.accept "(" then do
+      let names ← openingFields
+      Surface.expect ")"
+      pure (.fields names)
+    else if let some n := fields.getLast? then pure (.alias n)
+    else Surface.syntaxError target "expected a record field"
+  return ⟨target,path,names,items.toList⟩
 
 def openingTarget : Parse (String × List String) := do
   if ← Surface.accept ".." then return (← symbol, [])

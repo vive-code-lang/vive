@@ -54,25 +54,26 @@ private def operation : Compile Unit := do
     | some "parallel", ["->",yes,no] => emitBranch site words yes no
     | _, _ => emit site (words ++ suffix)
 
-private def namePlace (b : PlaceBinding) : Compile Unit := do
-  let ⟨target,path,alias?⟩ := b
+private def declareAlias (seen : PlaceIndices) (b : PlaceBinding) : Compile PlaceIndices := do
   let s ← get
   let symbols := s.shapes.withSelections s.cursor.values? s.types s.bindings
-  let root :: fields := (s.path (selectedPath symbols path)).splitOn "." | problem target "expected a typed place"
-  let some ty := s.types[root]? | problem target s!"unknown place '{target.text}'"
-  let .ok ty := s.shapes.project ty fields | problem target s!"unknown field '{path}'"
-  let names ← if let some alias := alias? then pure [(alias,fields)] else do
-    let record := ((s.calls.storageType? ty).map (·.referent.spelling)).getD ty
-    let entries ← liftM (s.shapes.fields record)
-    pure (entries.map fun (field,_) => (target.toSite.token field, fields ++ [field]))
-  for (alias, parts) in names do
+  let base := s.path (selectedPath symbols b.path)
+  let (indices,seen) ← b.capture seen s.path savePlaceIndex
+  let names ← match b.resolve s.calls s.shapes s.types s.cursor.fieldNames base indices with
+    | .ok names => pure names
+    | .error why => problem b.target why
+  for (alias,path) in names do
     if (← get).scope.contains alias.text then problem alias s!"duplicate local '{alias.text}'"
-    modify fun st => {(st.bindField alias.text root parts) with scope := st.scope.insert alias.text}
+    modify fun st => {(st.bindPlace alias.text path) with scope := st.scope.insert alias.text}
+  return seen
+
+private def namePlace (b : PlaceBinding) : Compile Unit := do discard <| declareAlias [] b
 
 private def nameFields : Compile Unit := do
   expect "place"
+  let mut seen := []
   repeat
-    namePlace (← syntaxP PlaceBinding.parse)
+    seen ← declareAlias seen (← syntaxP Logical.placeBinding)
     if !(← accept ",") then break
   expect ";"
 
@@ -581,7 +582,7 @@ mutual
         placeName next && (← peekAt 2).text == "[" then fieldSequence
     else if logical.isSome && (← syntaxP (roleAssignment next)) then tupleAssign
     else if logical.isSome && t.text == "place" && (next == ".." || placeName next) then nameFields
-    else if logical.isSome && (← get).cursor.fieldNames[t.text]?.any (!·.2.isEmpty) &&
+    else if logical.isSome && (← get).cursor.fieldNames[t.text]?.any (·.projected) &&
         (next == "=" || Logical.Layout.Line.updates.contains next && (← peekAt 2).text == "=") then store true
     else if next == ":=" || next == "=" then assignLocals (← name)
     else if logical.isSome && (← assignOpened?) then pure ()

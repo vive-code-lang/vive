@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.WindowBounds
+import Vive.Compiler.Correspondence.Framed.Storage
 
 /-! A logical call separates evaluation of its live inputs from binding
     its destinations. An edit or a transfer names storage. A plain
@@ -13,7 +13,7 @@ structure Callee where
   target : Token
   signature : Callable
   receiver : Option (Expr × String) := none
-  fieldNames : Std.HashMap String (String × List String)
+  fieldNames : Surface.NamedPlaces
   sourceFields : Expr → Option Surface.Frame.ProductFields
   forwardedMode : Source.Formal → Expr → String
   indexedMode : String := ""
@@ -58,58 +58,37 @@ def callee? (t : Token) (first : Option Expr := none) : Read (Option Callee) := 
   if let some c := signature then return some (resolved ctx (← get) t name c)
   member? ctx t first
 
-structure Application where
-  produce : Option String → Read String
-  word? : Option String → Read (Option String)
+/-- Inferred operands have fixed local selectors. Interpret their
+    coordinates and storage using the same readers as explicit inputs. -/
+private def placeTerm (e : Expr) : Term :=
+  match e with
+  | .field base _ => selection e (placeTerm base) none
+  | .index base _ pos => selection e (placeTerm base) (some (placeTerm pos).toInput)
+  | .literal t n => scalar e fun dst => put t.toSite dst (toString n)
+  | .name n => scalar e fun dst => do put n.toSite dst (← name n.text)
+  | _ => scalar e (projection e)
 
-structure WindowRead where
-  parent : Expr
-  receiver : Read SequencePlace
-  start : Expr
-  readStart : Read String
-  count : Expr
-  readCount : Read String
-
-def WindowRead.evaluate (x : WindowRead) (later : Bool) (saved : Windows.Saved) : Read (String × Grant × Windows.Saved) := do
-  let root ← x.receiver
-  let saved := if mayWrite x.parent then {saved with slots := {}} else saved
-  let (a,saved) ← Windows.Bound.evaluate ⟨x.start,later || mayWrite x.count⟩ x.readStart saved
-  let width := if x.count matches .name {text := "..", ..} then
-    let site := x.count.site
-    let base := if (components x.parent).isSome then x.parent else .name (site.token root.name)
-    projection (.field base (site.token "len")) none
-    else x.readCount
-  let (b,saved) ← Windows.Bound.evaluate ⟨x.count,later⟩ width saved
-  return (root.name,⟨root.indices,some (a.val,b.val)⟩,saved)
-
-structure Input where
-  term : Expr
-  eval : Option String → Read String
-  produce? : Option Application := none
-  sequence? : Option (Read (Option SequencePlace)) := none
-  window? : Option WindowRead := none
-  coordinate? : Option (Read String) := none
-  checked? : Option (String → Read String) := none
-
-def Input.spelling (arg : Input) := argumentName arg.term
-
-def Input.positional (given : List Input) :=
-  given.filter (fun arg => (Surface.Frame.namedArgument? arg.term).isNone)
-
-def namedSequence (path : List String) : Read (Option SequencePlace) := do
-  let key ← name (".".intercalate path)
-  return if (← typeOf key).any (← read).calls.viewStorage then some ⟨key,[]⟩ else none
+def Term.borrow (input : Term) (marker : Surface.Site) (dst : Option String) : Read String := do
+  if let some p ← selected? input.term then
+    return ← borrowPath marker input.term.site p input.coordinates dst
+  Framed.borrow marker input.term dst
 
 private def Input.fromPlace (ref : Expr) (mode : String) : Input :=
-  {term := if mode.isEmpty then ref else .unary (ref.site.token mode) ref,
-   sequence? := (components ref).map namedSequence,
-   eval := fun out => do
-     if let .name n := ref then return ← put ref.site out (← name n.text)
-     projection ref out}
+  let term := if mode.isEmpty then ref else .unary (ref.site.token mode) ref
+  match components ref with
+  | some fields =>
+    {term, sequence? := some (namedSequence fields),
+     eval := fun out => do
+       if let .name n := ref then return ← put ref.site out (← name n.text)
+       projection ref out}
+  | none =>
+    let input := placeTerm ref
+    let eval := if mode == "&" then input.borrow ref.site else input.eval
+    {input.toInput with term,eval,coordinate? := input.coordinates[0]?.map Input.wordInput}
 
 /-- Each inferred position chooses its own authored operand or the
     selected field, lexical place or literal. No evaluation happens here. -/
-def Input.inferred (names : Std.HashMap String (String × List String))
+def Input.inferred (names : Surface.NamedPlaces)
     (fields : Expr → Option Surface.Frame.ProductFields) (given : List Input)
     (site : Surface.Site) (initializing := true) : Core.Result (String → (Expr → String) → Input) := do
   let cursor : Surface.Cursor := {path := "", tokens := #[], fieldNames := names}
@@ -161,39 +140,6 @@ theorem Callee.arguments_iff (c : Callee) {formals : List Input} :
     change (forwarded (c.supplied given) formals Input.spelling >>= fun xs => pure (formals,xs)) = _
     rw [forwarded_iff.mpr h]
     rfl
-
-/-- Recover a contextual cast from the authored read and its receiving type. -/
-def Input.readAs (x : Input) (dst : Option String) (expected : Option String := none) : Read String := do
-  if dst.isNone && (Surface.Frame.decimalAtom? x.term).isSome then
-    if let some ty := expected then
-      if ty == "f32" || ty == "f64" then return ← x.eval (some (← temporary ty))
-  if dst.isNone && Surface.Frame.predicateSyntax x.term then
-    if let some ty := expected then
-      if ((← read).source.environment.shapes.predicateForm? ty).isSome then
-        return ← x.eval (some (← temporary ty))
-  if x.term matches .name .. | .field .. | .index .. then
-    if let some ty := (← dst.mapM typeOf).join <|> expected then
-      let shapes := (← read).source.environment.shapes
-      if shapes.isInteger ty then
-        if let some domain := shapes.widening? (← typeFor x.term) ty then
-          let out ← result dst ty
-          integerInto x.term.site (some domain) out (← x.eval none)
-          return out
-  x.eval dst
-
-/-- Read the result of an expression into one scalar field. A conditional
-    supplies the selected arm directly, and calls use their result hint. -/
-def Input.payload (arg : Input) (dst : String) (checked : Bool) : Read String := do
-  if !checked then return ← arg.readAs (some dst)
-  let some target ← typeOf dst | return ← arg.readAs (some dst)
-  unless (← read).source.environment.shapes.checkedPayload target arg.term do return ← arg.readAs (some dst)
-  if let some receive := arg.checked? then return ← receive dst
-  if arg.term matches .name .. | .field .. | .index .. then
-    if (← typeFor arg.term) == target then return ← arg.readAs (some dst)
-  let raw ← arg.produce?.elim (arg.eval none) (·.produce (some target))
-  let src ← boolWord arg.term.site raw
-  castInto arg.term.site dst src
-  return dst
 
 private def pass (term : Input) (ty : String) (expected : Option String) : Read String := do
   let produce := term.produce?.elim (term.readAs none expected) (fun app => app.produce expected)

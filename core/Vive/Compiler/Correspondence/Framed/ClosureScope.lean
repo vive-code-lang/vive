@@ -40,11 +40,12 @@ def inherited (s : Environment) (ctx : Context) (sig : Source.Signature) : Inher
       r := includeRoot r slot
       actuals := actuals.push (r.aliases.get! slot, mode)
     r := {r with calls := r.calls.insert name {fn with actuals := actuals.toList}}
-  for (key,_) in s.scope.fieldNames do
+  for (key,path) in s.scope.fieldNames do
     if formals.contains key then continue
-    let root :: fields := (s.scope.names.place key).splitOn "." | continue
-    r := includeRoot r root
-    r := {r with scope := r.scope.bindField key (r.aliases.get! root) fields}
+    let path := Surface.Frame.Closure.captureOwner path s.scope.names.place
+    for actual in path.inputs do
+      r := includeRoot r actual
+    r := {r with scope := r.scope.bindPlace key (path.capture r.aliases.get!)}
   return r
 
 def Inherited.enter (r : Inherited) (child : Environment) : Environment :=
