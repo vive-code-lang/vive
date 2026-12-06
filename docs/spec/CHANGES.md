@@ -56,6 +56,10 @@ the declaration with `[checked]`, `[wrapping]` or either followed by
   A unit with shared state includes the provider headers required
   by its imported calls as well as by its stored types.
 
+- [Philox](../../core/std/README.md#generate-a-philox4x32-10-block)
+  can fill a whole sequence of blocks or a window starting at any
+  lane. Both share the single-block permutation and counter order.
+
 Existing callers need no changes. If a call relied on two separated
 names being read as a single name, write that name without a space.
 
@@ -8707,3 +8711,5 @@ Interface review at `1fe28933a019366f7dde7728df9c1c4e060d69c1`: Review the numer
 Interface review at `d847b3de19332e02d49d6dff07c3f7e4d64abecb`: Check positional indices, selected edits and width-dependent library expressions.
 
 Interface review at `44df3a55a82e831f3f5530369b5615f8ab40b2c0`: Review lexical arithmetic, dense borrows and conditional inputs in checked loops.
+
+Interface review at `8ef9ed7d0d2063d1da45d460f1e2852e70311e5f`: Review single and windowed Philox, scoped place edits, grouped argument scanning and dense length evidence.
