@@ -13,10 +13,10 @@ NATIVE = CORE / '.lake/build/bin/nativeC'
 SOURCE = HERE / 'kernels.vive'
 
 
-def exercise(root, name, inputs, output, cases):
+def exercise(root, name, inputs, output, cases, input_source=SOURCE):
     source = root / (name + '.c')
     library = root / (name + '.so')
-    source.write_bytes(subprocess.check_output([NATIVE, 'export', SOURCE, name, 'vive_probe']))
+    source.write_bytes(subprocess.check_output([NATIVE, 'export', input_source, name, 'vive_probe']))
     subprocess.run([os.environ.get('CC', 'clang'), '-std=c11', '-O2', '-shared', '-fPIC',
                     '-I', CORE / 'runtime', source, '-o', library], check=True)
     fn = c.CDLL(str(library)).vive_probe
@@ -25,9 +25,23 @@ def exercise(root, name, inputs, output, cases):
         result = output(73)
         ok = fn(*args, c.byref(result))
         assert (ok, result.value) == (expected is not None, expected if ok else 73), (name, args)
-        ref = json.loads(subprocess.check_output([VIVE, 'run', SOURCE, name, *map(str, args)]))
+        ref = json.loads(subprocess.check_output([VIVE, 'run', input_source, name, *map(str, args)]))
         assert ref['result'] == expected, (name, args, ref)
     return fn
+
+
+def byte_lanes(root):
+    word = c.c_uint64
+    value = 0x8d3ca17e509b62f4
+    for op in ('gather', 'spread'):
+        cases = []
+        for width in range(9):
+            read, write = (8, width) if op == 'gather' else (width, 8)
+            mask = (1 << width) - 1
+            packed = sum(((value >> (i * read)) & mask) << (i * write) for i in range(8))
+            cases.append((value, width, packed))
+        cases.append((value, 9, None))
+        exercise(root, f'bits_{op}_lanes', [word, word], word, cases, CORE / 'std/bit_unpack.vive')
 
 
 def main():
@@ -35,6 +49,7 @@ def main():
     u8, u16, u32, u64 = c.c_uint8, c.c_uint16, c.c_uint32, c.c_uint64
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
+        byte_lanes(root)
         exercise(root, 'lower_bound', [u64], i64, [(1, -40), (0, -2**63)])
         exercise(root, 'upper_bound', [u64], u64, [(2**64 - 1, 100), (0, 2**32 - 1)])
         exercise(root, 'projected_bound', [u64], u64, [(9, 2**64 - 10), (0, 2**64 - 1)])

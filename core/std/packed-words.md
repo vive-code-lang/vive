@@ -2,6 +2,25 @@
 
 Use `lane.*` to do the same unsigned operation on several fields of one 64-bit word. The width `k` is the final argument and must be a literal. Choose 8 for eight bytes, 16 for four halfwords or 32 for two integers. Lane zero occupies the least significant bits, so a little-endian load places the first byte in lane zero.
 
+## Pack the same field from eight bytes
+
+Choose the [bit_unpack module](bit_unpack.vive) when each byte
+contains a flag, a color or another short unsigned field.
+`bits_gather_lanes` places the low bits of the eight bytes next to
+each other, starting with the least significant byte.
+`bits_spread_lanes` puts each field back in its own zero-filled byte.
+
+```vive
+packed = bits_gather_lanes(0x1716151413121110, 4)?
+bytes_out = bits_spread_lanes(packed, 4)?
+```
+
+Here `packed` is `0x76543210` and `bytes_out` is
+`0x0706050403020100`. The original high four bits of each byte
+are discarded. The width can be a runtime value. Zero produces
+zero, eight returns the input unchanged and larger widths refuse.
+With width one, the result of gathering is an eight-bit bitmap.
+
 ## Sum the absolute differences between bytes
 
 Save this complete Surface module as `pixels.vive`. Its domain covers the full unsigned word, allowing any packed byte pattern as an argument.
