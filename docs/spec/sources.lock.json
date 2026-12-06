@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "627a38f09fd1725e589b3852942b8c62c8b8cc59",
+  "reviewed_commit": "8d1cbee3c676c35ce52f4386c8aad7e40790c93b",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18911,7 +18911,10 @@
     },
     {
       "path": "core/Vive/Core/Optimize/IncomingArity.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Framed/Grants/Received.lean"
     }
   ],
-  "review_reason": "Review fragment inputs, byte predicates and branch and loop bounds"
+  "review_reason": "Review call loans, numeric conditionals, packed windows and loop results"
 }

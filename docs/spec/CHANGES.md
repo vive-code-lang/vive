@@ -61,6 +61,21 @@ that retain those inputs. Word analysis revisits only the writes
 affected by a lost bound. An operand selected by
 a conditional keeps the bound learned on its own branch.
 
+A call can borrow a typed range, including one returned by another
+procedure. The source checker tracks the range in its own element units
+and keeps each argument live until the call returns. Repeated calls in
+a loop condition each start with a vacant result.
+
+[Unsigned limb remainders](../../core/std/primitives.md#unsigned-limb-remainders)
+reuse the caller's result span for long division. A short span or zero
+divisor leaves the destination unchanged. Lean proves the digit estimate
+and the single correction under the long division invariant.
+
+[Conditional expressions](../../core/bench/optimizer/word-narrow/README.md)
+and bitwise accumulators can stay 32 bits wide when their inputs
+fit. Both alternatives of an eager selection keep their original
+evaluation behavior.
+
 Existing callers need no changes.
 
 ## Draft 457 / contract 470 — compose calls, fields and checked loops
@@ -8802,3 +8817,5 @@ Interface review at `92b06f8944c0996cdbb5e32a009bfd40be361d4b`: Review numeric c
 Interface review at `f342cd545af00e7a157bb9b66be43bdb138fc2e8`: Review integer domains, typed calls, packed windows and worker dataflow
 
 Interface review at `627a38f09fd1725e589b3852942b8c62c8b8cc59`: Review fragment inputs, byte predicates and branch and loop bounds
+
+Interface review at `8d1cbee3c676c35ce52f4386c8aad7e40790c93b`: Review call loans, numeric conditionals, packed windows and loop results
