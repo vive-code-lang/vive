@@ -316,10 +316,13 @@ def providerBinder (d : Proc) (symbol : String) : String := Id.run do
   let stem := foreignLocalPrefix symbol
   let some abi := d.cCall? | return stem
   let mut width := 0
+  let avoid := fun (base : String) =>
+    if base.startsWith stem then ((base.toList.drop 1).takeWhile (· == '_')).length.succ else 0
   for hint in abi.inputs do
-    if let .ptr base _ := hint then
-      if base.startsWith stem then
-        width := max width ((base.toList.drop 1).takeWhile (· == '_')).length.succ
+    match hint with
+    | .ptr base _ | .lenptr base | .data base _
+    | .address (.pointer base _) | .address (.scalar base) => width := max width (avoid base)
+    | .arg | .address .native => pure ()
   return stem ++ String.mk (List.replicate width '_')
 
 end Vive.Core.Native

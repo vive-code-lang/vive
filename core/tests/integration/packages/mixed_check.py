@@ -241,7 +241,7 @@ fn score(x) -> out
 
 
 def native_returns(tmp):
-    """Call header functions and macros through both linked and inline entries."""
+    """Call named and runtime providers through linked and inline entries."""
     project = shutil.copytree(FIXTURE.with_name('header'), tmp/'header')
     cache, lib = tmp/'headers-cache', project/'lib.vive'
     command('build', project, cache, '--kind', 'static', '--header', tmp/'exports.h', '-o', tmp/'keys.a')
@@ -254,6 +254,10 @@ def native_returns(tmp):
     command('check', project, cache, error='C length result requires a word')
     lib.write_text(original.replace('const char*', 'char*', 1))
     command('check', project, cache, error='incompatible C pointer hint')
+    lib.write_text(original.replace('*fp(', '*key_at(', 1))
+    command('check', project, cache, error='first live word input')
+    lib.write_text(original.replace('end(data)', 'end(item)'))
+    command('check', project, cache, error='named byte view')
 
 
 def open_edits(tmp):

@@ -16,18 +16,29 @@ def isCSymbol (name : String) : Bool :=
 def isCBase (name : String) : Bool :=
   isCSymbol name || ["char", "void", "short", "int", "long", "unsigned", "signed", "float", "double"].contains name
 
-/-- One entry per logical input. A view keeps its length even when the pointer is cast. -/
+/-- An indirect call derives its scalar result from the frame. For an
+    object pointer the declaration supplies the exact C type. -/
+inductive FunctionResult where
+  | native
+  | scalar (name : String)
+  | pointer (base : String) (isConst : Bool)
+  deriving Repr, BEq, Inhabited, DecidableEq
+
+/-- Each live input supplies the callee, one argument or a pointer/count pair. -/
 inductive CInput where
   | arg
+  | address (returns : FunctionResult)
+  | data (base : String) (isConst : Bool)
   | ptr (base : String) (isConst : Bool)
   | lenptr (base : String)
   deriving Repr, BEq, Inhabited, DecidableEq
 
 inductive CResult where
-  | value | zero | nonnull | nullable | nonnegative | void
+  | value | zero | nonnull | nullable | nonnegative | void | endAt (view : String)
   deriving Repr, BEq, Inhabited, DecidableEq
 
 def CResult.spelling : CResult → String
+  | .endAt _ => "end"
   | .value => "value" | .zero => "zero"
   | .nonnull => "nonnull" | .nullable => "nullable"
   | .nonnegative => "nonnegative" | .void => "void"
@@ -35,10 +46,16 @@ def CResult.spelling : CResult → String
 def CResult.ofName? (name : String) : Option CResult :=
   ([.value, .zero, .nonnull, .nullable, .nonnegative, .void] : List CResult).find? (·.spelling == name)
 
-/-- The native header supplies the declaration. Vive supplies the checked mapping to its two exits. -/
+/-- With a function address, the first live input designates the callee.
+    Argument hints start at the first input passed to C. -/
 structure CCall where
   inputs : List CInput
   result : CResult
   deriving Repr, BEq, Inhabited, DecidableEq
+
+def CCall.function? (abi : CCall) : Option FunctionResult :=
+  match abi.inputs with
+  | .address ret :: _ => some ret
+  | _ => none
 
 end Vive.Core.Foreign

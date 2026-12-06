@@ -7,23 +7,47 @@ import Vive.Core.Native.HostABI.Ranges
 /-! Render trusted foreign providers with the selected native worker calling convention. -/
 namespace Vive.Core.Native
 
-/-- The first operand is either a raw address or the data in a pointer/count pair. -/
-private def convertInput (hint : Foreign.CInput) (ty : Ty) (args : List String) : List String :=
-  match hint, args with
-  | .ptr base ro, x :: xs =>
-    let cast := "(" ++ (if ro then "const " else "") ++ base ++ " *)"
-    let address := if ty == .word then "(uintptr_t)" ++ x else x
-    ("(" ++ cast ++ address ++ ")") :: xs
-  | _, _ => args
+private def pointerType (base : String) (ro : Bool) :=
+  (if ro then "const " else "") ++ base ++ " *"
+
+private def scalarType : Ty → String
+  | .fp p => (IEEE.InputKind.fp p).cType
+  | t => objectName t
+
+/-- Pair the native type with its operand so named and addressed calls
+    use the same conversions. A byte count, if needed, follows the data. -/
+private def inputValue (param : Foreign.Param) (hint : Foreign.CInput) (value : String) : String × String :=
+  match hint with
+  | .ptr base ro | .data base ro =>
+    let ptr := pointerType base ro
+    let address := if param == .wordIn then "(uintptr_t)" ++ value else value
+    (ptr, "((" ++ ptr ++ ")" ++ address ++ ")")
+  | _ =>
+    let ty := match param with
+      | .objectIn t => scalarType t
+      | _ => (foreignArguments param).head!
+    (ty,value)
+
+private def functionType (fn : Foreign.FunctionResult) (mode : Foreign.CResult)
+    (result : Option Ty) (endType : String) (params : Array String) : String :=
+  let ret := match fn,mode with
+    | .pointer base ro,_ => pointerType base ro
+    | .scalar name,_ => name
+    | _,.value => scalarType result.get!
+    | _,.endAt _ => endType
+    | _,.void => "void"
+    | _,_ => "int"
+  ret ++ " (*)(" ++ HostABI.cParameters params.toList ++ ")"
 
 /-- Evaluate the provider once and normalize its result before ordinary exit publication. -/
-private def nativeReturn (mode : Foreign.CResult) (call status : String) (out : Option (Ty × String)) : List String :=
+private def nativeReturn (mode : Foreign.CResult) (call status endPtr : String) (out : Option (Ty × String)) : List String :=
   let verdict := fun expr => s!"  bool {status} = {expr};"
   let assign := fun expr => out.toList.map fun (_,dst) => s!"  {dst} = {expr};"
   let result := status ++ "_result"
   match mode with
   | .void => [s!"  {call};", verdict "true"]
   | .zero => [verdict s!"({call}) == 0"]
+  | .endAt _ => [verdict s!"({call}) == (const void *){endPtr}"]
   | .value =>
     let data := match out with
       | some (.fp p,dst) =>
@@ -138,39 +162,55 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       | .ownerIn _ => [taken i]
       | .objectEdit _ => [if lends[i]?.getD false then "&" ++ loan i else arg i]
       | _ => [if !s.live then "&" ++ out i else if e.valueInputs.contains i then arg i else "*" ++ arg i]
-  let invoke := fun operands => callee ++ "(" ++ String.intercalate ", " operands ++ ")"
+  let invoke := fun target operands => target ++ "(" ++ String.intercalate ", " operands ++ ")"
   let call := match e.proc.decl.cCall? with
-    | none => ["  bool " ++ status ++ " = " ++ invoke (args.flatMap actual) ++ ";"]
+    | none => ["  bool " ++ status ++ " = " ++ invoke callee (args.flatMap actual) ++ ";"]
     | some abi => Id.run do
       let mut hints := abi.inputs
       let mut setup := #[]
-      let mut operands := #[]
+      let mut operands : Array (String × String) := #[]
       let mut lengths := #[]
+      let mut endType := ""
+      let mut endPtr := ""
       for (s,i) in args do
         if !s.live then continue
         let hint := hints.headD .arg
+        hints := hints.drop 1
+        if hint matches .address _ then continue
+        let view := actual (s,i)
+        let param := shape s
+        let (ty,expr) := inputValue param hint view.head!
+        if param matches .objectIn (.fp _) then
+          let value := arg i ++ "_fp"
+          let src := if e.valueInputs.contains i then "&" ++ arg i else arg i
+          setup := setup.push s!"  {ty} {value}; memcpy(&{value}, {src}, sizeof({value}));"
+          operands := operands.push (ty,value)
+        else
+          operands := operands.push (ty,expr)
+        if abi.result == .endAt s.name then
+          endType := ty
+          endPtr := s!"({view[1]!} ? {view[0]!} + {view[1]!} : {view[0]!})"
         if let .lenptr base := hint then
-          let view := actual (s,i)
           let count := arg i ++ "_size"
           -- Use a native object of the declared type. The provider cannot
           -- resize the borrowed descriptor or alias a differently typed word.
           let check := s!"(({base})-1 > 0 && ({base})-1 == SIZE_MAX, \"C length must have the range of size_t\");"
           setup := setup ++ #["#ifdef __cplusplus", "  static_assert" ++ check, "#else",
             "  _Static_assert" ++ check, "#endif", s!"  {base} {count} = {view[1]!};"]
-          operands := (operands.push view[0]!).push ("&" ++ count)
+          operands := operands.push (pointerType base false, "&" ++ count)
           lengths := lengths.push count
-        else if let .fp p := s.ty then
-          let value := arg i ++ "_fp"
-          let src := if e.valueInputs.contains i then "&" ++ arg i else arg i
-          setup := setup.push s!"  {(IEEE.InputKind.fp p).cType} {value}; memcpy(&{value}, {src}, sizeof({value}));"
-          operands := operands.push value
-        else
-          operands := operands ++ (convertInput hint s.ty (actual (s,i))).toArray
-        hints := hints.drop 1
+        else if s.ty.isByteView && !(hint matches .data ..) then
+          operands := operands.push ("size_t",view[1]!)
       let (returns, counts) := outputs.splitAt (outputs.length - lengths.size)
       let dst := returns.head?.map fun (s,i) => (s.ty,out i)
       let writes := (counts.zip lengths.toList).map fun ((_,i),n) => s!"  {out i} = {n};"
-      return setup.toList ++ nativeReturn abi.result (invoke operands.toList) status dst ++ writes
+      let mut target := callee
+      if let some fn := abi.function? then
+        let signature := functionType fn abi.result (dst.map Prod.fst) endType (operands.map Prod.fst)
+        setup := setup.push ("  if (!" ++ receiver ++ ") return false;")
+        target := "((" ++ signature ++ ")(uintptr_t)" ++ receiver ++ ")"
+      let expr := invoke target (operands.toList.map Prod.snd)
+      return setup.toList ++ nativeReturn abi.result expr status endPtr dst ++ writes
   -- Admit every handle before publishing any result. Its resident layout
   -- belongs to the package, and nested edits may have disabled it.
   let handles := outputs.filterMap fun (s,i) =>

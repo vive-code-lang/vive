@@ -8,16 +8,33 @@ open Vive.Core (Result Proc Slot)
 open Vive.Core.Effects (Wait Provider)
 open Vive.Core.Foreign (CInput CResult CCall isCBase)
 
+private def cPointer (arg : String) : Result (String × Bool) := do
+  let (kind,[base]) ← Vive.Core.typeApplication arg | throw s!"expected a C pointer, got '{arg}'"
+  unless isCBase base && (kind == "ptr" || kind == "cptr") do throw s!"invalid C pointer '{arg}'"
+  return (base, kind == "cptr")
+
 def cInput (arg : String) : Result CInput := do
-  if arg == "arg" then return .arg
-  if let .ok (kind,[base]) := Vive.Core.typeApplication arg then
-    if isCBase base then
-      if kind == "lenptr" then return .lenptr base
-      if kind == "ptr" || kind == "cptr" then return .ptr base (kind == "cptr")
-  throw s!"expected arg, ptr<T>, cptr<T> or lenptr<T> in C ABI, got '{arg}'"
+  match ← Vive.Core.typeApplication arg with
+  | ("arg",[]) => return .arg
+  | ("fn",[]) => return .address .native
+  | ("fn",[ret]) =>
+    if isCBase ret then return .address (.scalar ret)
+    let (base,ro) ← cPointer ret
+    return .address (.pointer base ro)
+  | ("data",[ptr]) =>
+    let (base,ro) ← cPointer ptr
+    return .data base ro
+  | ("lenptr",[base]) =>
+    unless isCBase base do throw s!"invalid length type '{base}'"
+    return .lenptr base
+  | _ =>
+    let (base,ro) ← cPointer arg
+    return .ptr base ro
 
 def cCall (spec : String) : Result CCall := do
   let (name,args) ← Vive.Core.typeApplication spec
+  if let ("end", view :: hints) := (name,args) then
+    return {inputs := ← hints.mapM cInput, result := .endAt view}
   let some result := CResult.ofName? name | throw s!"unknown C result mode '{name}'"
   return {inputs := ← args.mapM cInput, result}
 

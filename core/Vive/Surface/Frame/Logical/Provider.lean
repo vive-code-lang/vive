@@ -12,29 +12,56 @@ structure Provider where
   contract : List String
   target : List String
 
+private def cPointer (head : Token) : Parse String := do
+  let ro := head.text == "const"
+  let base ← if ro then Surface.take else pure head
+  unless Core.Foreign.isCBase base.text do Surface.syntaxError base "expected a C pointer base type"
+  Surface.expect "*"
+  return (if ro then "cptr<" else "ptr<") ++ base.text ++ ">"
+
 def cInput : Parse String := do
   let head ← Surface.take
   if head.text == "_" && (← Surface.peek).text != "*" then return "arg"
-  if head.text == "const" then return ← pointer "cptr<" (← Surface.take)
+  unless ← Surface.accept ":" do return ← cPointer head
   if head.text == "len" then
-    if ← Surface.accept ":" then return ← pointer "lenptr<" (← Surface.take)
-  pointer "ptr<" head
-where
-  pointer (kind : String) (base : Token) : Parse String := do
-    unless Core.Foreign.isCBase base.text do Surface.syntaxError base "expected a C pointer base type"
+    let base ← Surface.take
+    unless Core.Foreign.isCBase base.text do Surface.syntaxError base "expected a C length type"
     Surface.expect "*"
-    return kind ++ base.text ++ ">"
+    return "lenptr<" ++ base.text ++ ">"
+  if head.text == "data" then return "data<" ++ (← cPointer (← Surface.take)) ++ ">"
+  Surface.syntaxError head "expected data: or len: in a byte-view hint"
 
-/-- An optional argument list precedes the C result mode. The physical
-    header carries both in one word after the other provider clauses. -/
-def cABI : Parse (List String) := do
+/-- The first input of an addressed call specifies the native return type. -/
+private def functionHint (mode : String) : Parse String := do
+  if mode == "nullable" || mode == "nonnull" then
+    Surface.expect "("
+    let ptr ← cPointer (← Surface.take)
+    Surface.expect ")"
+    return "fn<" ++ ptr ++ ">"
+  if mode == "value" then
+    unless ← Surface.accept "(" do return "fn"
+    let base ← Surface.take
+    unless Core.Foreign.isCBase base.text do Surface.syntaxError base "expected a C scalar type"
+    Surface.expect ")"
+    return "fn<" ++ base.text ++ ">"
+  return "fn"
+
+def cABI (address : Bool) : Parse (List String) := do
   let start ← Surface.peek
-  if ["via","effect","nowait","<eof>"].contains start.text then return []
+  if !address && ["via","effect","nowait","<eof>"].contains start.text then return []
   let args ← if start.text == "(" then Parser.parens cInput else pure #[]
   let mode ← Surface.take
-  unless (Core.Foreign.CResult.ofName? mode.text).isSome do
-    Surface.syntaxError mode "expected value, zero, nonnull, nullable, nonnegative or void"
-  let hints := if args.isEmpty then "" else "<" ++ String.intercalate "," args.toList ++ ">"
+  unless mode.text == "end" || (Core.Foreign.CResult.ofName? mode.text).isSome do
+    Surface.syntaxError mode "expected value, zero, nonnull, nullable, nonnegative, end or void"
+  let mut inputs := args.toList
+  if address then inputs := (← functionHint mode.text) :: inputs
+  if mode.text == "end" then
+    Surface.expect "("
+    let name ← Surface.take
+    unless Identifier.valid name.text do Surface.syntaxError name "expected a byte view name"
+    Surface.expect ")"
+    inputs := name.text :: inputs
+  let hints := if inputs.isEmpty then "" else "<" ++ String.intercalate "," inputs ++ ">"
   return ["abi",mode.text ++ hints]
 
 def callback : Parse (List String) := do
@@ -49,9 +76,12 @@ def effect : Parse (List String) := do
   Surface.expect "<eof>"
   return []
 
-def providerSuffix : Parse (List String) := do
-  let abi ← cABI
-  return (← callback) ++ (← effect) ++ abi
+def providerTarget : Parse (List String) := do
+  let address ← Surface.accept "*"
+  let name ← Surface.take
+  unless Identifier.valid name.text do Surface.syntaxError name "expected a C symbol or function address"
+  let abi ← cABI address
+  return ["c", name.text] ++ (← callback) ++ (← effect) ++ abi
 
 def providerMode (tokens : Array Token) : Nat × List String :=
   let mode := if tokens[3]?.any (fun t => Identifier.valid t.text) then tokens[2]!.text else ""
@@ -73,12 +103,12 @@ def cBinding? (tokens : Array Token) : Option (Nat × Token) := do
 def readProvider (path : String) (tokens : Array Token) (exported : Bool) : Except String (Array Token × Provider) := do
   let site := tokens[0]!
   unless tokens[1]?.any (·.text == "c") do failAt path site.toSite "S_SIGNATURE" "expected extern c or extern region"
-  let some (binding,name) := cBinding? tokens |
-    failAt path site.toSite "S_SIGNATURE" "expected = followed by a C symbol"
-  let (suffix,_) ← Pass.finish providerSuffix {path,tokens,pos := binding+2}
+  let some binding := tokens.findIdx? (·.text == "=") |
+    failAt path site.toSite "S_SIGNATURE" "expected = followed by a C symbol or function address"
+  let (target,_) ← Pass.finish providerTarget {path,tokens,pos := binding+1}
   let (start,contract) := providerMode tokens
   return (#[site.toSite.token "fn"] ++ tokens.extract start binding ++ #[tokens.back!],
-          {exported,contract,target := "c" :: name.text :: suffix})
+          {exported,contract,target})
 
 /-- The two field names stay in the physical header when it is printed. -/
 def readRegion (path : String) (tokens : Array Token) (exported : Bool) : Except String (Array Token × Provider) := do

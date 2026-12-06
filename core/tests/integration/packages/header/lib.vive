@@ -11,6 +11,15 @@ fn lookup(data:bytes, expected:word) -> index:word
   code := read_key(key)?
   return offset(code)?
 
+extern c noescape locate_by(fp:word, data:bytes) -> key:word = *fp(const char*) nonnull(const Key*)
+extern c noescape serialize(fp:word, item:ref<word>, edit data:mutbytes) = *fp(const void*, data:char*) end(data)
+
+fn copy_key(find emit:word, src:bytes, edit dst:mutbytes) -> code:word
+  guard dst.len
+  key := read_key(locate_by(find, src)?)?
+  serialize(emit, &key, edit dst)?
+  return key
+
 fn missing(data:bytes) -> absent:word
   key := probe(data)?
   return if key == 0 then 1 else 0

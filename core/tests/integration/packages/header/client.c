@@ -1,10 +1,21 @@
 #include "exports.h"
 #include <assert.h>
 
+static char *write_key(const void *item, char *out) {
+    *out = (char)*(const uint64_t *)item;
+    return out + 1;
+}
+
 int main(void) {
     uint8_t key = 1;
     uint64_t out = 91;
     assert(!vive_lookup(NULL, 0, 0, &out) && out == 91);
+    uintptr_t find = (uintptr_t)key_at, emit = (uintptr_t)write_key;
+    uint8_t bytes[2] = {0, 0};
+    assert(!vive_copy_key(0, emit, &key, 1, bytes, 1, &out) && out == 91);
+    assert(!vive_copy_key(find, emit, NULL, 0, bytes, 1, &out) && !bytes[0]);
+    assert(!vive_copy_key(find, emit, &key, 1, bytes, 2, &out) && bytes[0] == 1 && out == 91);
+    assert((vive_copy_key)(find, emit, &key, 1, bytes + 1, 1, &out) && bytes[1] == 1 && out == 1);
     assert(vive_missing(NULL, 0, &out) && out == 1);
     assert(!vive_lookup(&key, 1, 0, &out) && out == 1);
     key = 2;

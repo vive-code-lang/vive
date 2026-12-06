@@ -32,12 +32,14 @@ theorem signature_iff : providerParams g d = .ok ps ↔ Signature g d ps := by
     | binding refers found tail => simp only [providerParams,refers,found,tail]; rfl
 
 def Direct (g : Checked) (d : Proc) (r : Row) :=
-  d.nativeLeaf = some (.external r.1) ∧
+  d.cCall?.any (·.function?.isSome) = false ∧ d.nativeLeaf = some (.external r.1) ∧
   ∃ ps, Signature g d ps ∧ r.2 = Provider.ofCall d ps
 
 theorem direct_iff : providerOf g q = .ok (some row) ↔ Direct g q.decl row := by
   obtain ⟨n,k⟩ := row
   simp only [providerOf,Direct,←signature_iff]
+  cases q.decl.cCall?.any (·.function?.isSome) <;> simp only [Bool.false_eq_true, Bool.true_eq_false,
+    ↓reduceIte, true_and, false_and, Except.ok.injEq, reduceCtorEq]
   cases q.decl.nativeLeaf with
   | none => simp
   | some leaf => cases leaf <;> cases providerParams g q.decl <;> simp [Except.map,eq_comm]

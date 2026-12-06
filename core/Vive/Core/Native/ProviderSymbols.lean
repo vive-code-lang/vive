@@ -35,6 +35,7 @@ def providerParams (p : Checked) (d : Proc) : Result (List Foreign.Param) := do
     return Foreign.Param.callback fields :: (← d.args.tail!.mapM param)
 
 def providerOf (p : Checked) (proc : CheckedProc) : Result (Option (String × Provider)) :=
+  if proc.decl.cCall?.any (·.function?.isSome) then .ok none else
   match proc.decl.nativeLeaf with
   | some (.external symbol) => (providerParams p proc.decl).map fun ps => some (symbol,Provider.ofCall proc.decl ps)
   | _ => .ok none

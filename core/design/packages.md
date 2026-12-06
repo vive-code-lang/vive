@@ -828,6 +828,7 @@ inputs can be omitted from the hint list.
 | `nullable` | Always | Address as a word, including zero for null |
 | `zero` | Integer is zero | None |
 | `nonnegative` | Signed integer is at least zero | Optional word |
+| `end(view)` | Returned address equals the end of the given byte view | None |
 | `void` | After the function or statement macro returns | None |
 
 Use the same [trust and header settings](../tests/integration/packages/header/vive.toml)
@@ -865,6 +866,77 @@ An address in a word carries no ownership or lifetime proof. Keep raw bindings
 private, check any conversion to a narrower C parameter and wrap owned handles
 in a resource with the correct disposer. Use `noescape` for byte views. The
 provider may not retain their storage after the call or unwind through Vive.
+
+### Call a C function supplied at runtime
+
+Use this form when the host already has a function pointer with a known
+C signature. The [catalog example](../tests/integration/packages/header/lib.vive)
+uses the same lookup for a fixed function and one chosen by the host.
+
+```vive
+extern c noescape locate_by(fp:word, data:bytes) -> key:word = *fp(const char*) nonnull(const Key*)
+```
+
+The [caller](../tests/integration/packages/header/client.c) passes
+`(uintptr_t)key_at` as the first word. Vive calls it through
+`const Key *(*)(const char *, size_t)`. The first hint describes `data`.
+A null function address or null key refuses and leaves the caller’s
+result untouched. With `nullable(const Key*)`, a null key succeeds and
+returns zero. Both pointer modes require the exact C return type.
+
+For `value`, Vive derives the C type from the scalar result. Use an
+explicit name when the C declaration uses a different type, such as
+`value(size_t)` for a word result. Both `zero` and `nonnegative` call a
+function returning C `int`. The usual byte counts, floating-point
+representations and `len:T*` outputs apply.
+
+Use the same origin grant as for a named provider. A custom type such
+as `Key` needs a header. Standard scalar types and `void*` do not.
+No C symbol named `fp` is declared and no runtime loader is involved.
+
+A `noescape` call can pass a scalar or `repr C` object by address.
+Use `ref<T>` for a read and `edit item:T` for a write. A `const void*`
+or `void*` hint converts the address of the original object. With no
+hint the function sees a pointer to its native storage type. The
+provider must respect the object's representation and access rights
+throughout the call.
+
+**The host is responsible for the address.** A word cannot prove that
+it holds executable code of the declared type. Keep the binding private,
+obtain the function and any borrowed objects from a trusted host, and
+keep the code and objects alive through the last call. The native
+signature, including pointer qualifiers, must match exactly. A callback
+must return normally and honor its declared effects. Use a host adapter
+for an incompatible calling convention or a C++ member pointer.
+
+An exported wrapper that accepts a raw address also gives its callers
+a choice of native code. Where that choice belongs only to the host,
+take an opaque [host receiver](../tests/integration/open_interface/README.md#borrow-from-the-receiver) instead.
+Have its method lend the table of function addresses and associated
+data from the same receiver. Keep the routines that accept raw words
+inside the trusted module.
+
+### Pass a byte address without its count
+
+Some readers and writers expect a single pointer and return the first
+address after the bytes they processed. Keep the whole byte view in
+Vive and pass just its address with `data:char*`. For a read-only
+input use `data:const char*`.
+
+```vive
+extern c noescape serialize(fp:word, item:ref<word>, edit data:mutbytes) = *fp(const void*, data:char*) end(data)
+```
+
+This function has C type `char *(*)(const void *, char *)`.
+`end(data)` succeeds when the returned address is exactly one past
+the view. For an empty view it must equal the start address. Both
+`data:` and `end` also work with named functions.
+
+**Establish the size before calling.** The count stays in Vive. The
+endpoint comparison cannot prevent a native overrun or undo writes.
+The [example](../tests/integration/packages/header/lib.vive) checks
+that the destination has room for the one-byte key. Passing two bytes
+instead makes the call refuse after the first byte was written.
 
 ### Borrow a native allocation
 

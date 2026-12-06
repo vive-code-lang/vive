@@ -4,12 +4,13 @@ version = "1"
 
 [exports]
 lookup = "vive_lookup"
+copy_key = "vive_copy_key"
 missing = "vive_missing"
 reset = "vive_reset"
 echo = "vive_echo"
 unpack_key = "vive_unpack"
 
 [native]
-inline = ["vive_lookup", "vive_missing", "vive_reset", "vive_echo", "vive_unpack"]
+inline = ["vive_lookup", "vive_copy_key", "vive_missing", "vive_reset", "vive_echo", "vive_unpack"]
 trust = ["catalog@1/lib.vive"]
 headers = { "catalog@1/lib.vive" = "catalog.h" }

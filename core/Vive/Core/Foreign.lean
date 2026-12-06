@@ -200,13 +200,19 @@ def checkCallback (d target : Proc) (types : List Ty) (records : List Record) : 
     else
       discard <| checkedParam receiverFrame s records
 
-private def CInput.accepts (hint : CInput) (ty : Ty) : Bool :=
+private def CInput.accepts (hint : CInput) (param : Param) : Bool :=
   match hint with
   | .arg => true
-  | .lenptr base => isCBase base && ty.isByteView
-  | .ptr base ro =>
-    isCBase base && (ty == .word ||
-      ((base == "char" || base == "void") && (ty == .mutbytes || (ty == .bytes && ro))))
+  | .address _ => param == .wordIn
+  | .lenptr base => isCBase base && (param matches .readBytes | .writeBytes)
+  | .ptr base ro | .data base ro =>
+    if param matches .readBytes | .writeBytes then
+      ["char", "void", "uint8_t"].contains base && (ro || param == .writeBytes)
+    else
+      (hint matches .ptr ..) && isCBase base && match param with
+        | .wordIn | .objectEdit _ => true
+        | .objectRef _ => ro
+        | _ => false
 
 /-- Results follow the C return with any lengths written through pointers,
     in the order of the corresponding view arguments. -/
@@ -217,16 +223,32 @@ def CCall.check (abi : CCall) (d : Proc) : Result Unit := do
     throw "a native return convention requires a direct C provider"
   let (inputs, outputs) := d.args.partition (·.live)
   for s in inputs do
-    unless (s.ty.isScalar || s.ty.isByteView) && !editsInput d s do
-      throw s!"'{s.name}': expected a scalar or borrowed byte input"
+    unless s.ty.isScalar || s.ty.isByteView || (s.ty matches .ref _) || editsInput d s do
+      throw s!"'{s.name}': expected a scalar, a byte view or a borrowed C object"
+  if let some fn := abi.function? then
+    unless d.args.head?.any (fun s => s.live && s.ty == .word && d.foreignSymbol == some s.name) do
+      throw "a C function address must name the first live word input"
+    let returnsPointer := abi.result == .nonnull || abi.result == .nullable
+    match fn with
+    | .pointer base _ =>
+      unless returnsPointer && isCBase base do throw "unexpected C function return pointer"
+    | .scalar name =>
+      unless abi.result == .value && isCBase name && name != "void" do
+        throw "a named C scalar result requires value mode and a C type"
+    | .native =>
+      if returnsPointer then throw "a C function returning an address requires its pointer type"
+  if abi.inputs.tail.any (· matches .address _) then throw "a C function address must be first"
+  if let .endAt view := abi.result then
+    unless inputs.any (fun s => s.name == view && s.ty.isByteView) do
+      throw "a C end pointer requires a named byte view input"
   if abi.inputs.length > inputs.length then throw "too many C argument hints"
   for (hint, s) in abi.inputs.zip inputs do
-    unless hint.accepts s.ty do throw s!"'{s.name}': incompatible C pointer hint"
+    unless hint.accepts (if editsInput d s then .objectEdit s.ty else param s) do throw s!"'{s.name}': incompatible C pointer hint"
   let lengths := abi.lengths
   unless outputs.length >= lengths do throw "missing C length result"
   let returns := outputs.length - lengths
   let arityOK := match abi.result with
-    | .void | .zero => returns == 0
+    | .void | .zero | .endAt _ => returns == 0
     | .nonnegative => returns <= 1
     | .value | .nonnull | .nullable => returns == 1
   unless arityOK do throw s!"wrong number of outputs for C {abi.result.spelling}"
@@ -258,7 +280,7 @@ def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) 
       throw "a method returning a handle must be able to refuse without publishing results"
     return
   checkTransfers d
-  unless isCSymbol symbol do
+  unless d.cCall?.any (·.function?.isSome) || isCSymbol symbol do
     throw "foreign symbol must be an ASCII C identifier, not a C keyword"
 
 theorem descriptor_exits (d : Proc) (s : Slot) (h : s.ty = .buf elem) :
