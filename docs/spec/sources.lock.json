@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "615c87da37e985d82a40ea4357f090fe3631a265",
+  "reviewed_commit": "5078d26b5f7341a53d7052699afd0c5d93e67d9a",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18757,5 +18757,5 @@
       "path": "core/tools/packages/regions.py"
     }
   ],
-  "review_reason": "Review direct construction of empty sparse stores with both occupancy layouts"
+  "review_reason": "Review selected worker inlining at checked indexed edit sites"
 }

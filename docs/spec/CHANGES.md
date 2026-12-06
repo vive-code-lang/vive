@@ -4,6 +4,14 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 434 / contract 447 — inline through indexed edits
+
+Under [VC-013](../../core/spec/SPEC.md#vc-013), an inline request for a
+local procedure also applies to the eligible workers that select an
+indexed element and pass its fields to that procedure. The checked
+indices and both exits keep their meaning. No caller or manifest change
+is required. [Select a helper](../../core/design/packages.md#inline-a-helper-at-its-vive-call-sites)
+
 ## Draft 433 / contract 446 — bind typed locals together and write reserved ranges
 
 For [VC-002](../../surface/spec/SPEC.md#vc-002), a logical procedure
@@ -7742,3 +7750,5 @@ Interface review at `75009769ca6690c22520ca95269948795d994a2c`: Review package-l
 Interface review at `742244b11a776121987708f8abe43e41d665a83a`: Review inferred lexical tuple bindings and the live-prefix rule for checked vector writes
 
 Interface review at `615c87da37e985d82a40ea4357f090fe3631a265`: Review direct construction of empty sparse stores with both occupancy layouts
+
+Interface review at `5078d26b5f7341a53d7052699afd0c5d93e67d9a`: Review selected worker inlining at checked indexed edit sites
