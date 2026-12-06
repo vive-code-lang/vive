@@ -57,7 +57,7 @@ theorem emit_iff (input output : String) :
         rcases pair with ⟨p,b⟩
         simp [rendered,bind,Except.bind,Except.map,parse,h] at ok
         cases ok
-        exact ⟨(b,[]),j,s,⟨doc,s,get,parse,rfl⟩,(_,b),s,⟨h,rfl⟩,_,v,out,rfl⟩
+        exact ⟨_,j,s,⟨doc,s,get,parse,rfl⟩,(_,b),s,⟨h,rfl⟩,_,v,out,rfl⟩
 
 theorem emission (get : Returned (contents input) u doc mid) (result : rendered doc = data) :
     Returned (command ["emit",input,output]) u 0 v ↔
