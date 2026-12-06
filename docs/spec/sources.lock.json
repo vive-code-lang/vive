@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "38103cf27b4e4c28aa5beb72eedf4adf833941e7",
+  "reviewed_commit": "28798756996c6f4d8cef8e1bd3b639710c18bd8c",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18766,5 +18766,5 @@
       "path": "core/Vive/Surface/Frame/ColumnTypes.lean"
     }
   ],
-  "review_reason": "Preserve instruction labels and file settings across physical procedures and lookup expansion."
+  "review_reason": "Review grouped imports, lexical argument and result ranges, integer comparisons, masks and interval traversal under draft 449."
 }

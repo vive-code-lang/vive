@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.448 / contract 461.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `38103cf27b4e4c28aa5beb72eedf4adf833941e7`.
+> **Paired edition 0.1-draft.449 / contract 462.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `28798756996c6f4d8cef8e1bd3b639710c18bd8c`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1141,6 +1141,7 @@ ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", am
              | ambient-name, [ "(", ambient-expressions, ")" ] ) ;
 ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
 logical-declaration = ambient-declaration | logical-type-decl | code-declaration | code-default | column-default | static-code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
+                    | "imports", CORE-NAME, { CORE-NAME }, NEWLINE
                     | "namespace", [ CORE-NAME ], NEWLINE
                     | fragment-header, NEWLINE,
                       INDENT, logical-statements, DEDENT
@@ -1284,7 +1285,7 @@ match-value = "match", expression, "{", match-value-arm, { match-value-arm }, "}
 match-value-arm = IDENT, [ "(", pattern-binding, { ",", pattern-binding }, ")" ], "=>", expression, ";" ;
 conditional = "if", expression, block, [ "else", ( block | conditional ) ] ;
 loop = "while", expression, block ;
-count-iteration = "for", IDENT, "in", "0", "..", expression, block ;
+count-iteration = "for", IDENT, "in", [ "0" ], "..", expression, block ;
 iteration = [ "parallel" ], "for", [ mode ], IDENT, [ ",", IDENT ], "in", expression, block ;
 match = "match", expression, "{", arm, { arm }, "}" ;
 arm = pattern, "=>", ( block | return ) ;
@@ -1424,8 +1425,9 @@ logical-control = ( fragment-call | lexical-head | logical-using | "on", "fail" 
                     | "static", "if", [ "!" ], ( "true" | "false" | CORE-NAME ) ),
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | "match", logical-value, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
-logical-iteration = "for", CORE-NAME, [ ",", CORE-NAME ], "in", logical-value,
-                    [ "over", [ logical-value ], "..", logical-value ] ;
+logical-iteration = "for", CORE-NAME, "in", logical-interval
+                  | "for", CORE-NAME, [ ",", CORE-NAME ], "in", logical-value, [ "over", logical-interval ] ;
+logical-interval = [ logical-value ], "..", logical-value ;
 logical-places = "place", place-alias, { ",", place-alias } ;
 place-alias = alias-part, "=", alias-path | "..", alias-path | alias-path, ".", alias-part ;
 alias-path = alias-part, { ".", alias-part } ;

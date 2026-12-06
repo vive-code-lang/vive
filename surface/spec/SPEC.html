@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.448 / contract 461<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/38103cf27b4e4c28aa5beb72eedf4adf833941e7">38103cf</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">Value functions and typed procedures in Vive source modules.</p><p class="edition">S0 / 0.1-draft.449 / contract 462<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/28798756996c6f4d8cef8e1bd3b639710c18bd8c">2879875</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Use a value function to compute a result from its inputs. Use a logical procedure (<code>fn</code>) to specify which of the caller’s places it reads, edits, consumes or initializes. A <em>place</em> is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -208,6 +208,11 @@ EBML leaf and physical observers. <a href="../tests/inference/private-package/eb
 and <a href="../tests/inference/private-call-graph/CONTRACT.md">private-call contract</a>
 keep their distinct qualification cohorts. The scalar accessors expose the helper status, marker and width separately. On refusal, the reported values include partial writes. The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#physical-frame-procedures">qualification record</a> identifies tool revisions, input histories and the observed accessor results.</p>
 <h3 id="resolve-names-and-bind-foreign-procedures">Resolve names and bind foreign procedures</h3>
+<p>In line-based source, <code>imports bounds rows</code> at the left margin loads
+<code>bounds.vive</code> and <code>rows.vive</code> from beside the importing file. Each name
+has the visibility of an individual file import in the same position.
+<code>imports channel</code> selects <code>channel.vive</code>. Use the singular form for
+an explicit path or alias. Write grouped imports outside templates.</p>
 <p>In a file-based program, a procedure can call its own declarations and the
 public procedures in its transitive file imports. Importing two files from a
 third file gives each its own scope. To supply a procedure at composition
@@ -307,7 +312,8 @@ Each name obeys the same scope rules as an explicit <code>let</code>. The
 compiler substitutes the actual type arguments. This declaration
 reads no value and can precede construction of the record. Use
 <code>pack result ..</code> once the fields are live.</p>
-<p><code>place</code> gives a lexical name to an existing field. <code>place cursor.pos</code>
+<p><code>place</code> gives a lexical name to a typed place. <code>place lane = lane0</code>
+binds the entire <code>lane0</code> under the name <code>lane</code>. <code>place cursor.pos</code>
 binds <code>pos</code>, <code>place offset = cursor.pos</code> binds <code>offset</code>, and
 <code>place ..cursor</code> binds every direct field by its declared name.
 Items separated by commas are introduced in order. A path consists of a
@@ -315,7 +321,7 @@ typed root and fixed field names. The root is resolved at the declaration.
 Shadowing the root later leaves the binding attached to the original
 place. A duplicate name in the current scope is an error.</p>
 <p>Each use, including forwarding by <code>..</code>, reads, edits, transfers or
-borrows the corresponding field under the ordinary rules for that
+borrows the corresponding place under the ordinary rules for that
 operation. The declaration allocates no storage, changes no ownership
 and starts no loan. <a href="../../core/tests/integration/source_forms/live_fields.vive">Example with both exits</a></p>
 <p>An explicit frame call can forward a contiguous run of same-named places. In <code>invoke send(header, .., written) ?</code>, the first and last operands are explicit. The caller supplies each intervening place under the corresponding formal name. Locals and scoped field bindings obey ordinary lexical lookup. <code>invoke send(..) ?</code> forwards the entire named frame.</p>
@@ -323,7 +329,8 @@ and starts no loan. <a href="../../core/tests/integration/source_forms/live_fiel
 consecutive places up to the next comma. For example, <code>pair(edit a[i].x
 b[j].y, mode)?</code> edits both fields. Each place retains its own evaluation
 order, permissions and loan checks. Use commas between computed arguments.</p>
-<p>A logical call in an expression can forward any one contiguous run of matching input names. In <code>next = read(.., width)?</code>, lookup binds the prefix to the caller's places in the callee's input order. The receiving logical signature supplies each forwarded place's edit or move mode. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression. A standalone logical call with a forwarded range uses this input convention when an explicit operand has an edit, move or borrow marker, or computes a value such as a conversion or nested call.</p>
+<p>A logical call in an expression can forward any one contiguous run of matching input names. In <code>next = read(.., width)?</code>, lookup binds the prefix to the caller's visible places in the callee's input order. With <code>read(..packet.bounds, width)?</code>, the same input names select fields of <code>packet.bounds</code>. A projected source is a named place followed by zero or more field selectors. The receiving logical signature supplies each forwarded place's edit or move mode. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression. A standalone logical call with a forwarded range uses this input convention when an explicit operand has an edit, move or borrow marker, or computes a value such as a conversion or nested call.</p>
+<p>Named operands immediately after a range override individual positions. In <code>request(.., count: limit)?</code>, the <code>count</code> input comes from <code>limit</code>. In <code>Row(1, ..bounds, middle: value, 2)</code>, the first and last positional operands select the ends of the record. The range fills the fields between them by name from <code>bounds</code>, using <code>value</code> for <code>middle</code>. Each named position must belong to the range and appear once, in declaration order. The source can omit the overridden field. Explicit operands keep their usual modes and evaluate once at their position. This rule also applies to constructor literals, as in <code>Row(..0, count: width)</code>. <a href="../../core/tests/integration/source_forms/logical_calls.py">Executable cases</a></p>
 <p>A standalone <code>f(..)?</code> also follows the logical input convention if
 every parameter is live on entry, neither exit declares a result,
 and the range supplies any required edit or move markers. A forwarded
@@ -341,7 +348,7 @@ frame, including result places.</p>
 <p>An anonymous <code>_</code> still discards one eligible scalar result. Repeated discards each have their own storage. Core checks which results are live on success and refusal. For example, after <code>invoke split(input, first, second) else short</code>, the <code>short</code> handler can read <code>first</code> only if the callee’s refusal frame includes it.</p>
 <p>A statement such as <code>split(x, high, low)?</code> also selects its physical frame when every formal is present and at least one is a vacant destination. Its physical operands bind in declaration order, including places published on refusal. A call supplying only live inputs keeps the expression convention. Grouped or hidden physical frames can use <code>invoke</code> explicitly.</p>
 <p>In a logical procedure, the offset and count in a frame call such as <code>invoke put(packet[16,keys],packet[at,values -% prefix],revision)?</code> are word expressions. The caller evaluates the coordinates once in source order under its own arithmetic mode. If a later coordinate edits an earlier input, the earlier value is preserved. A checked expression failure uses the caller's current failure continuation. Core checks the resulting windows before entering the callee. A bounds failure takes the call's refusal edge without transferring its arguments. The same rules apply when a visible callee lets the statement omit <code>invoke</code>. <a href="../../core/tests/integration/source_forms/logical_calls.py">Arithmetic and evaluation order</a></p>
-<p>A logical count loop evaluates its bounds once from left to right. In <code>for j in n..tick(edit n)? +% 1</code>, suppose <code>n</code> is 5 and <code>tick</code> increments the slot and returns its old value. The loop captures 5, evaluates the upper bound as 6, and visits index 5 once. The slot <code>n</code> holds 6 inside the loop. <a href="../../core/tests/integration/source_forms/logical_calls.py">Source and native result</a></p>
+<p>Write <code>for i in ..limit</code> to count from zero up to the exclusive upper bound <code>limit</code>. It expands to <code>for i in 0..limit</code>, so <code>for i in ..0</code> skips the body. A logical count loop evaluates its bounds once from left to right. In <code>for j in n..tick(edit n)? +% 1</code>, suppose <code>n</code> is 5 and <code>tick</code> increments the slot and returns its old value. The loop captures 5, evaluates the upper bound as 6, and visits index 5 once. The slot <code>n</code> holds 6 inside the loop. <a href="../../core/tests/integration/source_forms/logical_calls.py">Source and native result</a></p>
 <p>In a logical procedure, <code>for i, item in rows</code> captures the length of a named collection or field and visits each index from zero in order. With a typed collection, <code>for item in rows</code> leaves the index private. Both forms bind <code>item := rows[i]</code> at the start of the iteration. Changing the copy leaves the collection untouched. A later read sees earlier writes to the collection, and a refused read preserves them.</p>
 <p>Append <code>over first..limit</code> to a named collection traversal to visit
 absolute indices in that half-open interval. Write <code>over ..limit</code> for
@@ -365,10 +372,16 @@ row descriptor and <code>sizeof&lt;slice&lt;bytes&gt;&gt;()</code> gives the siz
 itself. Neither query counts payload bytes or grants a loan.</p>
 <p>On a named <code>view&lt;T&gt;</code> or <code>mutview&lt;T&gt;</code> place, <code>rows.stride</code> is the native object size of <code>T</code> in bytes, including padding. It is constant after type specialization and available before opening the view. A record field named <code>stride</code> retains its ordinary meaning. <a href="../../core/std/primitives.md#work-with-strided-rows">Borrowing a whole byte region</a></p>
 <p>For a fixed byte layout such as <code>for i, value in data.u24be</code>, the count is <code>data.len / 3</code> and the read is <code>data.u24be[i * 3]</code>. The index counts complete cells from zero. Write <code>for value in data.u24be</code> to leave the index private. Both forms leave a trailing partial cell unread. A declared field with the same name takes precedence over a layout. <a href="../../core/tests/integration/source_forms/logical_calls.py">Worked example</a></p>
+<p>In <code>for i, cell in data.u24be over start..stop</code>, <code>i</code> is the absolute
+cell index. The loop evaluates both bounds once. It checks each
+selected cell as the loop reaches it, so a break leaves the rest
+unread. The <a href="../../core/tests/integration/tooling/SurfacePrograms.lean">source correspondence check</a>
+follows the same bound evaluation, index and read on both exits.</p>
 <p>An advancing field write also captures the cursor before it evaluates the value. If <code>pos</code> is 1, <code>write lane[edit pos] u8(tick(edit pos)?)</code> writes byte 1 at offset 1, then advances the saved cursor to 2. The edit inside <code>tick</code> precedes the write. <a href="../../core/tests/integration/source_forms/logical_calls.py">Native case</a></p>
 <h3 id="update-places-and-branch-on-a-condition">Update places and branch on a condition</h3>
-<p>Assignment to a fresh name introduces a procedure-local place. A word expression gives it type <code>word</code>. A call result gives it the type from the resolved signature. An explicit <code>let</code> introduces a lexical binding.</p>
+<p>Assignment to a fresh name introduces a procedure-local place. A word expression gives it type <code>word</code>. A call result gives it the type from the resolved signature. An explicit <code>let</code> introduces a lexical binding. Its initializer sees the surrounding names. For example, in a nested scope, <code>let x:word = tick(edit x)?</code> edits the outer <code>x</code> before binding the returned value to the inner <code>x</code>.</p>
 <p>A tuple assignment evaluates its right-hand sides before publishing its destinations. Chained word assignment, such as <code>left = right = step(x)?</code>, evaluates its expression once. On success it assigns the same word to each place from right to left. On refusal it performs no chained writes. Edits the callee made to explicit arguments remain visible. A bound fallible call such as <code>first, second = pair(x)?</code> publishes a declared error output into the corresponding caller destination before propagating refusal. <code>return</code> and <code>fail</code> select the physical continuation. On a value return the named outputs receive the supplied values. A fallible assignment may use <code>or return value</code> to recover locally.</p>
+<p>A known-width result list may use one <code>..literal</code> between its explicit prefix and suffix. This applies to tuple assignments and bindings, value returns on either continuation, and match arms returning values. The omitted width is the destination count minus the number of explicit values. Each omitted position receives the same scalar literal, with the same typing and rounding as in a record constructor. <code>..0</code> initializes a typed zero. In a list that already has the declared width, multiple <code>..0</code> initializers each occupy one position. Expansion precedes ordinary operand evaluation, including refusal and snapshot handling.</p>
 <p>In a logical procedure, <code>a, b := p(x)?</code> binds both results in the
 current lexical scope. In <code>a, b := u16(x), u32(y)</code>, the expressions
 supply the types. They evaluate from left to right with the enclosing
@@ -471,7 +484,7 @@ Existing destinations keep their types. The usual permission, loan
 and occupancy rules apply on each exit.</p>
 <p>A storage place exposes its element count as <code>.len</code>. Growable buffers and sparse slots also expose <code>.capacity</code> in elements. The receiver's checked type chooses the operation. A type alias such as <code>type Backing&lt;T&gt; = slots&lt;T&gt;</code> therefore has both properties. A record with fields named <code>len</code> or <code>capacity</code> reads its declared fields. After moving <code>b.left.spare</code>, the disjoint fields <code>b.left.len</code> and <code>b.left.capacity</code> remain available. A mutable slice child reports its own window length. The same property expression applies to a borrowed buffer or sparse store and to a store opened from a record. A nested selection such as <code>drain.entries.cells.len</code> measures the resident store. An expression such as <code>&amp;entry.state.key</code> borrows the original key. Inside <code>with edit</code>, a nested path starts at the opened field. Core checks visibility and loan origin for the entire path.</p>
 <p><code>pack(tree, ..)</code> and <code>unpack(tree, ..)</code> use the record's field names as the local places in declaration order. Explicit operands before and after the range supply their corresponding places. When unpacking a local record or an open record from a direct import, a fresh destination acquires its field’s type. A provider can export an alias of an open record declared earlier in that provider. An existing destination retains its place, including a declared borrow origin.</p>
-<p>A record or variant constructor expression uses the same field order. With <code>Sample(17, .., 2)</code>, the explicit operands supply the first and last fields. The compiler looks up each intervening field by name in the current scope. Write a scalar literal after the dots, as in <code>Sample(17, ..0, 2)</code>, to supply that literal to each intervening field. A constructor takes at most one range. The expanded operands keep their ordinary types, evaluation order and copy requirements. Write <code>move</code> explicitly for a field that transfers ownership. A literal range cannot repeat a call or other computation.</p>
+<p>A record or variant constructor expression uses the same field order. With <code>Sample(17, .., 2)</code>, the explicit operands supply the first and last fields. The compiler looks up each intervening field by name in the current scope. In <code>Sample(17, ..row, 2)</code>, those field names come from the receiving <code>Sample</code> and their values come from <code>row</code>. Write a scalar literal after the dots, as in <code>Sample(17, ..0, 2)</code>, to supply that literal to each intervening field. A constructor takes at most one range. The expanded operands keep their ordinary types, evaluation order and copy requirements. Write <code>move</code> explicitly for a field that transfers ownership. A literal range cannot repeat a call or other computation.</p>
 <p>With a known destination type, <code>..0</code> can also initialize the whole
 place. For example, <code>let rows:array&lt;Sample,4&gt; = ..0</code> has the same
 element values as initializing a <code>Sample</code> and using <code>array.fill</code>.
@@ -603,9 +616,16 @@ subject and arm bodies use their enclosing scopes. Each nested match
 chooses its own scope. The subject can still hold any word.</p>
 <p><code>maskof(Color, Red, Blue)</code> is a word literal with the bits at those
 assigned code values set. With just the family name, <code>maskof(Color)</code>
-includes every member. A repeated member sets one bit. Each selected
-code must be below 64, even under wrapping arithmetic. A declared
-callable or constructor named <code>maskof</code> takes precedence.</p>
+includes every member. In <code>maskof(Color, Red, Blue: enabled)</code>, the
+<code>Red</code> bit is set unconditionally. The <code>Blue</code> bit is set if <code>enabled</code>
+is nonzero. Member names resolve in the selected family. The expression
+after each colon uses the ordinary value scope.</p>
+<p>A repeated member sets one bit if any occurrence includes it. Each
+condition runs once in source order, even when an earlier occurrence
+set the bit. Refusal stops evaluation at that condition and follows
+the usual refusal continuation. Each selected code must be below 64,
+even with a false condition or wrapping arithmetic. A declared callable
+or constructor named <code>maskof</code> takes precedence.</p>
 <p>In an indented logical procedure, <code>Family.len</code> gives the number of members of a visible code family as a word literal. It counts every member, including those of a projected family, regardless of assigned values. A value named <code>Family</code> takes precedence.</p>
 <p>In an indented logical procedure, <code>nameof(Family, tag)</code> evaluates the word expression <code>tag</code> once. It borrows the exact member spelling as immutable <code>bytes</code> from the visible family. A value with no member takes the ordinary refusal path. The spelling is independent of any <code>bytes</code> column used for lookup. A declared callable or constructor named <code>nameof</code> takes precedence.</p>
 <p>A visible variant also supplies a code family. For <code>variant Answer = Empty | Data value:word</code>,
@@ -922,6 +942,7 @@ ambient-term = { &quot;!&quot; | &quot;-&quot; }, ( FLOAT | &quot;bits&quot;, &q
              | ambient-name, [ &quot;(&quot;, ambient-expressions, &quot;)&quot; ] ) ;
 ambient-operator = &quot;+&quot; | &quot;-&quot; | &quot;*&quot; | &quot;/&quot; | &quot;==&quot; | &quot;!=&quot; | &quot;&lt;&quot; | &quot;&lt;=&quot; | &quot;&gt;&quot; | &quot;&gt;=&quot; | &quot;&amp;&amp;&quot; | &quot;||&quot; ;
 logical-declaration = ambient-declaration | logical-type-decl | code-declaration | code-default | column-default | static-code-declaration | &quot;import&quot;, ( &quot;proc&quot;, CORE-NAME | frame-word ), NEWLINE
+                    | &quot;imports&quot;, CORE-NAME, { CORE-NAME }, NEWLINE
                     | &quot;namespace&quot;, [ CORE-NAME ], NEWLINE
                     | fragment-header, NEWLINE,
                       INDENT, logical-statements, DEDENT
@@ -1065,7 +1086,7 @@ match-value = &quot;match&quot;, expression, &quot;{&quot;, match-value-arm, { m
 match-value-arm = IDENT, [ &quot;(&quot;, pattern-binding, { &quot;,&quot;, pattern-binding }, &quot;)&quot; ], &quot;=&gt;&quot;, expression, &quot;;&quot; ;
 conditional = &quot;if&quot;, expression, block, [ &quot;else&quot;, ( block | conditional ) ] ;
 loop = &quot;while&quot;, expression, block ;
-count-iteration = &quot;for&quot;, IDENT, &quot;in&quot;, &quot;0&quot;, &quot;..&quot;, expression, block ;
+count-iteration = &quot;for&quot;, IDENT, &quot;in&quot;, [ &quot;0&quot; ], &quot;..&quot;, expression, block ;
 iteration = [ &quot;parallel&quot; ], &quot;for&quot;, [ mode ], IDENT, [ &quot;,&quot;, IDENT ], &quot;in&quot;, expression, block ;
 match = &quot;match&quot;, expression, &quot;{&quot;, arm, { arm }, &quot;}&quot; ;
 arm = pattern, &quot;=&gt;&quot;, ( block | return ) ;
@@ -1079,7 +1100,7 @@ prefix = { prefix-op }, postfix ;
 prefix-op = &quot;!&quot; | &quot;-&quot; | &quot;await&quot; | &quot;move&quot; | &quot;edit&quot; | &quot;&amp;&quot; ;
 postfix = primary, { &quot;(&quot;, [ call-arguments ], &quot;)&quot; | &quot;.&quot;, IDENT | &quot;[&quot;, expression, &quot;]&quot; | &quot;?&quot; } ;
 call-arguments = call-argument, { &quot;,&quot;, call-argument } ;
-call-argument = [ IDENT, &quot;:&quot; ], expression | &quot;..&quot; (* logical calls only *) ;
+call-argument = [ IDENT, &quot;:&quot; ], expression | argument-range (* logical calls only *) ;
 atom = INT | FLOAT | &quot;true&quot; | &quot;false&quot; | &quot;spawn&quot;, IDENT, block | match-value ;
 primary = atom | STRING | path | &quot;if&quot;, expression, &quot;then&quot;, expression, &quot;else&quot;, expression
         | &quot;(&quot;, [ expression-list ], &quot;)&quot; | &quot;[&quot;, [ expression-list ], &quot;]&quot; ;
@@ -1149,7 +1170,8 @@ frame-index-store = ( CORE-NAME | family-name ), &quot;.&quot;, ( CORE-NAME | fa
                     &quot;[&quot;, logical-value, &quot;]&quot;, [ &quot;?&quot; ], &quot;=&quot;, logical-value ;
 (* A name declared in a place procedure, such as view, can appear at any
    depth of its expressions. Resolution checks the name in its scope. *)
-frame-assignment = frame-index-store | frame-place, { &quot;,&quot;, frame-place }, &quot;=&quot;, logical-values ;
+frame-assignment = frame-index-store | frame-place, &quot;=&quot;, logical-values
+                 | frame-place, &quot;,&quot;, frame-place, { &quot;,&quot;, frame-place }, &quot;=&quot;, logical-results ;
 (* A space-delimited call starts with a named operation. Its operands
    begin with a symbol, literal or forwarded range. Their parts are adjacent. *)
 logical-operation = ( CORE-NAME | family-name ), { ( &quot;.&quot; | &quot;-&quot; ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
@@ -1157,14 +1179,18 @@ logical-operand = ( CORE-NAME | family-name | relative-code | INT | FLOAT | BYTE
 logical-update = frame-place, numeric-op, &quot;=&quot;, logical-value ;
 frame-place = ( CORE-NAME | family-name ), { &quot;.&quot;, CORE-NAME | &quot;[&quot;, ( &quot;..&quot; | logical-value, [ &quot;,&quot;, logical-value ] ), &quot;]&quot; } ;
 logical-values = logical-value, { &quot;,&quot;, logical-value } ;
+logical-result = logical-value | &quot;..&quot;, field-literal ;
+logical-results = logical-result, { &quot;,&quot;, logical-result } ;
 logical-membership-set = code-set | BYTE-STRING | &quot;[&quot;, [ code-number, { &quot;,&quot;, code-number } ], &quot;]&quot; ;
 logical-value = frame-prefix, { binary-op, frame-prefix | &quot;in&quot;, ( logical-membership-set | logical-bound, &quot;..&quot;, logical-bound ) } ;
 logical-bound = frame-prefix, { numeric-op, frame-prefix } ;
 frame-prefix = { prefix-op }, frame-primary,
                { [ frame-type-arguments ], &quot;(&quot;, [ frame-value-arguments ], &quot;)&quot; | &quot;.&quot;, CORE-NAME | &quot;[&quot;, ( &quot;..&quot; | logical-value, [ &quot;,&quot;, logical-value ] ), &quot;]&quot; | &quot;?&quot; } ;
 frame-value-arguments = frame-value-argument, { &quot;,&quot;, frame-value-argument } ;
-frame-value-argument = [ CORE-NAME, &quot;:&quot; ], logical-value | &quot;..&quot;, [ field-literal ]
+(* Named operands immediately follow a range in declaration order. *)
+frame-value-argument = [ CORE-NAME, &quot;:&quot; ], logical-value | argument-range
                      | ( &quot;edit&quot; | &quot;move&quot; ), frame-place, { frame-place } ;
+argument-range = &quot;..&quot;, [ field-literal | place-path ] ;
 field-literal = [ &quot;-&quot; ], ( INT | FLOAT ) | &quot;true&quot; | &quot;false&quot; ;
 frame-primary = family-name | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | &quot;..&quot;, &quot;0&quot; | &quot;if&quot;, logical-value, &quot;then&quot;, logical-value, &quot;else&quot;, logical-value
               | &quot;(&quot;, [ logical-values ], &quot;)&quot; | &quot;[&quot;, [ logical-values ], &quot;]&quot; ;
@@ -1180,15 +1206,16 @@ logical-line = ( &quot;let&quot;, ( &quot;..&quot;, CORE-NAME | logical-local, {
                  | &quot;..&quot;, &quot;body&quot; (* once inside a statement fragment *)
                  | fragment-call
                  | ( &quot;read&quot; | &quot;write&quot; ), CORE-NAME, &quot;[&quot;, logical-field-offset, &quot;]&quot;, logical-field-group, { logical-field-group }
-                 | frame-assignment, [ &quot;or&quot;, &quot;return&quot;, [ logical-values ] ]
+                 | frame-assignment, [ &quot;or&quot;, &quot;return&quot;, [ logical-results ] ]
                  | CORE-NAME, &quot;=&quot;, CORE-NAME, &quot;=&quot;, { CORE-NAME, &quot;=&quot; }, logical-value
-                 | CORE-NAME, { &quot;,&quot;, CORE-NAME }, &quot;:=&quot;, logical-values
-                 | logical-update
+                 | CORE-NAME, &quot;:=&quot;, logical-values
+                 | CORE-NAME, &quot;,&quot;, CORE-NAME, { &quot;,&quot;, CORE-NAME }, &quot;:=&quot;, logical-results
+                 | logical-places | logical-update
                  | ( logical-operation, frame-arguments | call-policy, logical-operation, policy-arguments ), [ frame-successors | &quot;either&quot; | &quot;or&quot;, &quot;retry&quot; ]
                  | &quot;guard&quot;, logical-values, [ frame-successors ]
-                 | &quot;if&quot;, logical-condition, ( ( &quot;return&quot; | &quot;fail&quot; ), [ logical-values ] | &quot;break&quot; | &quot;continue&quot; | &quot;goto&quot;, CORE-NAME )
-                 | &quot;return&quot;, [ logical-values ] | &quot;fail&quot;, [ logical-values ]
-                 | &quot;on&quot;, &quot;fail&quot;, ( &quot;return&quot;, [ logical-values ] | &quot;goto&quot;, CORE-NAME | frame-word, frame-arguments, [ &quot;either&quot; ] )
+                 | &quot;if&quot;, logical-condition, ( ( &quot;return&quot; | &quot;fail&quot; ), [ logical-results ] | &quot;break&quot; | &quot;continue&quot; | &quot;goto&quot;, CORE-NAME )
+                 | &quot;return&quot;, [ logical-results ] | &quot;fail&quot;, [ logical-results ]
+                 | &quot;on&quot;, &quot;fail&quot;, ( &quot;return&quot;, [ logical-results ] | &quot;goto&quot;, CORE-NAME | frame-word, frame-arguments, [ &quot;either&quot; ] )
                  | logical-cleanup
                  | static-bytes
                  | &quot;until&quot;, logical-condition | &quot;goto&quot;, CORE-NAME | CORE-NAME, &quot;:&quot; | logical-value ), NEWLINE ;
@@ -1199,8 +1226,13 @@ logical-control = ( fragment-call | lexical-head | logical-using | &quot;on&quot
                     | &quot;static&quot;, &quot;if&quot;, [ &quot;!&quot; ], ( &quot;true&quot; | &quot;false&quot; | CORE-NAME ) ),
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | &quot;match&quot;, logical-value, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
-logical-iteration = &quot;for&quot;, CORE-NAME, [ &quot;,&quot;, CORE-NAME ], &quot;in&quot;, logical-value,
-                    [ &quot;over&quot;, [ logical-value ], &quot;..&quot;, logical-value ] ;
+logical-iteration = &quot;for&quot;, CORE-NAME, &quot;in&quot;, logical-interval
+                  | &quot;for&quot;, CORE-NAME, [ &quot;,&quot;, CORE-NAME ], &quot;in&quot;, logical-value, [ &quot;over&quot;, logical-interval ] ;
+logical-interval = [ logical-value ], &quot;..&quot;, logical-value ;
+logical-places = &quot;place&quot;, place-alias, { &quot;,&quot;, place-alias } ;
+place-alias = alias-part, &quot;=&quot;, alias-path | &quot;..&quot;, alias-path | alias-path, &quot;.&quot;, alias-part ;
+alias-path = alias-part, { &quot;.&quot;, alias-part } ;
+alias-part = CORE-NAME | family-name ;
 logical-opening = &quot;with&quot;, ( &quot;edit&quot; | &quot;move&quot; ), place-path, [ &quot;as&quot;, ( logical-field-bindings | logical-case-bindings ) ] ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, &quot;..&quot;, { CORE-NAME } ;
 logical-case-bindings = CORE-NAME, &quot;(&quot;, [ CORE-NAME, { &quot;,&quot;, CORE-NAME }
@@ -1209,7 +1241,7 @@ logical-case-bindings = CORE-NAME, &quot;(&quot;, [ CORE-NAME, { &quot;,&quot;, 
 logical-label = code-number | CORE-NAME ;
 place-bindings = &quot;(&quot;, CORE-NAME, { &quot;,&quot;, CORE-NAME }, &quot;)&quot; ;
 logical-arm = ( CORE-NAME, place-bindings | logical-label, { &quot;|&quot;, logical-label } | BYTE-STRING, { &quot;|&quot;, BYTE-STRING } | &quot;_&quot; ), &quot;=&gt;&quot;,
-              ( logical-line | logical-value, &quot;,&quot;, logical-values, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
+              ( logical-line | logical-results, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-local = &quot;let&quot;, frame-local-place, { &quot;,&quot;, frame-local-place }, &quot;;&quot; ;
 frame-local-place = CORE-NAME, [ &quot;?&quot; ], [ &quot;:&quot;, frame-word ], [ &quot;=&quot;, logical-value ] ;
 frame-conditional = &quot;if&quot;, logical-condition, frame-block, [ &quot;else&quot;, ( frame-block | frame-conditional ) ] ;
@@ -1289,10 +1321,10 @@ lexical-function = lexical-head, frame-block, &quot;;&quot; ;
 lexical-head = &quot;let&quot;, CORE-NAME, [ &quot;:&quot;, place-type ], &quot;=&quot;, [ &quot;move&quot; ], &quot;fn&quot;, [ logical-signature ] ;
 logical-statement = logical-cleanup, &quot;;&quot; | static-bytes, &quot;;&quot; | &quot;with&quot;, &quot;ambient&quot;, frame-block
                   | &quot;match&quot;, logical-value, &quot;{&quot;, place-arm, { place-arm }, &quot;}&quot; | lexical-function | parallel-call, [ frame-successors | &quot;either&quot; ], &quot;;&quot;
-                  | ( &quot;return&quot; | &quot;fail&quot; ), [ logical-values ], &quot;;&quot;
+                  | ( &quot;return&quot; | &quot;fail&quot; ), [ logical-results ], &quot;;&quot;
                   | ( &quot;break&quot; | &quot;continue&quot; ), &quot;;&quot;
                   | &quot;on&quot;, &quot;fail&quot;, ( frame-block | frame-statement )
-                  | logical-opening, frame-block
+                  | logical-places, &quot;;&quot; | logical-opening, frame-block
                   | &quot;retry&quot;, frame-block | logical-iteration, frame-block
                   | frame-assignment, &quot;;&quot; ;
 
@@ -1732,6 +1764,12 @@ domain of an arithmetic expression. A fresh inferred variable keeps
 the type of its initializer. An edit, transfer or loan retains its
 original type. Use an explicit cast for a conversion that can refuse.
 <a href="../../core/tests/integration/integers/README.md">Integer example</a></p>
+<p>When two integer operands have different types, a comparison can use
+either operand’s type if its interval contains the other interval.
+For example, comparing a <code>u8</code> with an <code>i16</code> uses signed 16-bit order
+because every byte fits an <code>i16</code>. To compare a <code>u8</code> with an <code>i8</code>,
+choose a common type explicitly. Transparent integer aliases follow
+the same rule. <a href="../../core/tests/integration/integers/kernels.vive">Examples</a></p>
 <p>A comparison, membership test, logical negation, <code>&amp;&amp;</code>, or <code>||</code> can
 produce <code>0</code> or <code>1</code> directly in a known integer destination whose
 domain contains both values. An explicit integer conversion of the
@@ -1901,12 +1939,13 @@ failure cleanup rules. <a href="#vc-003">Outcome contracts</a></p>
 <a id="s-iter-004"></a>
 <a id="s-iter-005"></a>
 <strong>S-ITER-001 through S-ITER-005 - Serial count iteration.</strong>
-<code>for i in 0..endpoint { body }</code> evaluates the endpoint once before
-introducing the index. The captured endpoint and index share one exact
-numeric domain whose lower bound is zero and whose upper bound fits
-an unsigned word. The singleton domain <code>0..0</code> is valid. The index
-binding is immutable and local to the body. Assigning to the variable
-that supplied the endpoint leaves the captured count intact.</p>
+<code>for i in ..endpoint { body }</code> and <code>for i in 0..endpoint { body }</code> both
+evaluate the endpoint once before introducing the index. The captured
+endpoint and index share one exact numeric domain. Its lower bound is
+zero and its upper bound fits an unsigned word. The singleton domain
+<code>0..0</code> is valid. The index binding is immutable and local to the body.
+Assigning to the variable that supplied the endpoint leaves the captured
+count intact.</p>
 <pre><code class="language-vive">module spec.counts;
 
 domain Count = 0..4;
@@ -1914,7 +1953,7 @@ domain Total = 0..6;
 
 pub sum_before(n: Count) -&gt; Total {
     total := 0;
-    for i in 0..n {
+    for i in ..n {
         total = total + Total(i);
     }
     return total;
@@ -6384,5 +6423,5 @@ mode mismatch identifies the formal and the required argument form.
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 38103cf27b4e4c28aa5beb72eedf4adf833941e7 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 28798756996c6f4d8cef8e1bd3b639710c18bd8c -->
 </body></html>

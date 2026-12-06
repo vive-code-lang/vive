@@ -4,6 +4,26 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 449 / contract 462 — reuse fields and names across calls
+
+Under [S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001),
+`draw(..point, color: blue)?` reads matching fields from `point` and
+supplies `blue` for `color`. Arguments still run in parameter order.
+Forwarding can use a visible place, including a whole-place alias.
+An initializer can refer to an outer binding of the same name.
+A tuple can fill consecutive results with one scalar literal.
+
+`for i in ..n` starts at zero under
+[S-ITER-001](../../surface/spec/SPEC.md#s-iter-001).
+A comparison can use the wider operand’s integer type when every
+value of the other type fits. Arithmetic retains its declared domain.
+Under [S-FRAME-003](../../surface/spec/SPEC.md#s-frame-003),
+`maskof(Access, Write: enabled)` sets the bit when `enabled` is true.
+
+Use `imports rows bounds` for sibling source files. Individual imports
+and explicit arguments remain valid. If a call formerly picked up a
+compiler temporary, supply the intended argument explicitly.
+
 ## Draft 448 / contract 461 — reuse declarations, whole views and statement blocks
 
 [S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001) and
@@ -7968,3 +7988,7 @@ Interface review at `6ceb1ab6b6973591fc37b8714916d8cf9891496c`: Review file and 
 Interface review at `17945788a60708342fccdbd6d953d63baf1ca861`: Review product declarations, typed headers and code tables, whole views, and statement block placement.
 
 Interface review at `38103cf27b4e4c28aa5beb72eedf4adf833941e7`: Preserve instruction labels and file settings across physical procedures and lookup expansion.
+
+Interface review at `35cc447477b020b842e01092290933d2fd1dd388`: Review grouped imports, lexical argument and result ranges, integer comparisons, masks and interval traversal under draft 449.
+
+Interface review at `28798756996c6f4d8cef8e1bd3b639710c18bd8c`: Review grouped imports, lexical argument and result ranges, integer comparisons, masks and interval traversal under draft 449.
