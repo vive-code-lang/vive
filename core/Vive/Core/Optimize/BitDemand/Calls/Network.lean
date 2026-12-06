@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Entries
 import Vive.Core.Optimize.BitDemand.Proposals
 
 namespace Vive.Core.BitDemand.Calls
@@ -25,7 +26,7 @@ external caller or windowed call observes the callee's entire exit. -/
   | _ => deps
 
 def edges (g : Checked) (workers : Workers) (root : String) : Edges :=
-  let exposed := Std.HashSet.ofList (root :: g.residentEdits.map (·.2.target))
+  let exposed := Std.HashSet.ofList (g.openEntries root)
   g.procs.foldl (fun deps p => p.code.foldl (link workers p.decl.name) deps) {exposed}
 
 def connected (e : Edges) (active : Members) (todo : List String) : Lean.Order.FlatOrder ({} : Members) :=

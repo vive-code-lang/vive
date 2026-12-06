@@ -20,10 +20,13 @@ The [runner](check.py) links the same C client against direct exports and a stat
 | `score` on empty input | C makes zero callbacks. The result is 0. |
 | `cancel` on nonempty input | The callback faults. The fault propagates past the caller's ordinary refusal handler and leaves the output untouched. |
 | [`weighted`](typed.vive) with bias 21 | C lends a record with key 7 and a slice whose first weight is 3. The named callback computes 21 + 7 × 3 = 42. |
+| [`distance`](typed.vive) with key 21 | A direct call passes 0 and C passes 1 to the same private function. The results differ by 1. |
 
 Success prints `Scoped callback, repeated edits, refusal, fault and borrowed typed C payloads passed`. Run `./dev check source` for the surrounding source-form suite.
 
 ## Contract
+
+Even a private procedure can receive arbitrary inputs from a C callback. The compiler treats the callback as an [entry point](../../../Vive/Core/Optimize/Entries.lean) when it specializes arguments, checks access bounds or determines which result bits are needed.
 
 The `via` clause binds a C driver to a checked callback target. In the [line scanner declaration](lines.vive), the first input is the editable callback state.
 

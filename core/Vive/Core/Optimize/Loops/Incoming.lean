@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Entries
 import Vive.Core.Difference.Plan
 import Vive.Core.Optimize.Inputs
 
@@ -78,17 +79,14 @@ def caller (inputs : InputPlan) (rows : ExtentIndex) (p : CheckedProc) : Bool :=
         (rows.getD callee []).all fun (i,n) => (basis minima bounds pc args windows i n).holds current n
       | _ => true
 
-def roots (graph : Checked) (root : String) :=
-  root :: (graph.residentEdits.map (·.2.target) ++ graph.procs.filterMap fun p => p.decl.callback.map (·.1))
-
 def closed (graph : Checked) (root : String) (inputs : InputPlan) (rows : ExtentIndex) :=
-  (roots graph root).all (fun n => (rows.getD n []).isEmpty) && graph.procs.all (caller inputs rows)
+  (graph.openEntries root).all (fun n => (rows.getD n []).isEmpty) && graph.procs.all (caller inputs rows)
 
 /-- Remove a failed candidate and the positions forwarded from it.
     Independent workers keep their own evidence. -/
 private def reduce (graph : Checked) (root : String) (inputs : InputPlan) (proposed : ExtentIndex) :
     ExtentIndex := Id.run do
-  let entries := Std.HashSet.ofList (roots graph root)
+  let entries := Std.HashSet.ofList (graph.openEntries root)
   let mut needs : Std.HashMap FormalPlan.Edge (List FormalPlan.Edge) := {}
   for (name,row) in proposed do
     unless entries.contains name do

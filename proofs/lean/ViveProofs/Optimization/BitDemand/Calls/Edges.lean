@@ -55,7 +55,8 @@ private theorem body (p : CheckedProc) :
   simp
 
 def initial (g : Checked) (root : String) : Mark → Prop
-  | .external n => n = root ∨ n ∈ g.residentEdits.map (·.2.target)
+  | .external n => n = root ∨ n ∈ g.residentEdits.map (·.2.target) ∨
+      ∃ p ∈ g.procs, p.decl.callback.map (·.1) = some n
   | _ => False
 
 theorem member (ns : List String) : x ∈ Std.HashSet.ofList ns ↔ x ∈ ns := by
@@ -65,6 +66,6 @@ theorem member (ns : List String) : x ∈ Std.HashSet.ofList ns ↔ x ∈ ns := 
 theorem records (g : Checked) (ws : Workers) (root : String) (fact : Mark) :
     Known (edges g ws root) fact ↔ initial g root fact ∨ ∃ p ∈ g.procs, ∃ ins ∈ p.code, Records ws p.decl.name ins fact := by
   rw [edges,collect _ (fun _ p => body p)]
-  cases fact <;> simp [Known,initial,member]
+  cases fact <;> simp [Known,initial,member,Checked.openEntries,List.mem_filterMap]
 
 end ViveProofs.Optimization.BitDemand.Calls

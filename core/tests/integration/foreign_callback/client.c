@@ -3,6 +3,8 @@
 #include "vive_cancel.abi.h"
 #include "vive_weighted.abi.h"
 #include "vive_weighted.providers.h"
+#include "vive_distance.abi.h"
+#include "vive_distance.providers.h"
 #include <assert.h>
 
 // Each borrowed window lies in the original input and expires on return.
@@ -30,6 +32,10 @@ bool call_weigh(bool (*visit)(void *, const vv_obj_Row *, const uint64_t *, size
     return visit(ctx, &row, weights, 2, result);
 }
 
+bool visit_row(bool (*visit)(void *, uint64_t, uint64_t *), void *ctx, uint64_t *result) {
+    return visit(ctx, 1, result);
+}
+
 int main(void) {
     const uint8_t data[] = "a\nbb\nccc";
     uint64_t result = 99;
@@ -38,4 +44,5 @@ int main(void) {
     assert(vive_score(data, 8, 3, &result) && result == 17);
     assert(vive_score(data, 0, 0, &result) && result == 0);
     assert(vive_weighted(21, &result) && result == 42);
+    assert(vive_distance(21, &result) && result == 1);
 }

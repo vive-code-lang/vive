@@ -178,10 +178,15 @@ structure Inputs where
 def Inputs.build (graph : Checked) (root : String) (retained? : Option InputPlan := none)
     (wordCalls : WordCalls := fun _ => none) : Inputs := Id.run do
   let procs := graph.proceduresByName
-  let seeds := (root :: graph.residentEdits.map (·.2.target)).eraseDups
-  let mut pending := seeds
-  let mut queued := Std.HashSet.ofList seeds
-  let mut rows : Std.HashMap String Words := Std.HashMap.ofList (seeds.map (·, #[]))
+  let mut pending : List String := []
+  let mut queued : Std.HashSet String := {}
+  let mut rows : Std.HashMap String Words := {}
+  for name in graph.openEntries root do
+    if queued.contains name then continue
+    queued := queued.insert name
+    rows := rows.insert name #[]
+    pending := name :: pending
+  pending := pending.reverse
   let mut bodies : Std.HashMap String Body := {}
   let mut extents : Std.HashMap String Extents := {}
   let retained := match retained? with | some kept => kept | none => InputPlan.analyze graph

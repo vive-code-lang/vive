@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Entries
 import Vive.Core.SSA.Build
 import Vive.Core.ScalarInputs.WordActual
 import Vive.Core.Optimize.Constants
@@ -112,8 +113,9 @@ private def CallIndex.groups (index : CallIndex) (q : CheckedProc) (requireKnown
 
 private def privateIndex (g : Checked) (root : String) : CallIndex :=
   let byName := g.proceduresByName
-  let parallel := Std.HashSet.ofList ((g.procs.filter Parallel.hasGate).map (·.decl.name))
-  .build g.procs fun name => name != root && !parallel.contains name && byName[name]?.any fun q =>
+  let pinned := g.procs.foldl (fun (names : Std.HashSet String) p =>
+    if Parallel.hasGate p then names.insert p.decl.name else names) (Std.HashSet.ofList (g.openEntries root))
+  .build g.procs fun name => !pinned.contains name && byName[name]?.any fun q =>
     q.decl.isPrivate && q.decl.nativeLeaf.isNone && !q.decl.cold
 
 private def propagate (q : CheckedProc) (inputs : InputPlan) (args : Arguments) :=

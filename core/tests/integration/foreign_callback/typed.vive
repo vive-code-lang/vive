@@ -17,3 +17,15 @@ fn weighted(n:word) -> value:word
     fail
   value = apply(&bias)?
   drop(bias)
+
+private fn shifted(row:ref<Row>, shift:word) -> value:word
+  if shift return row.key +% 1
+  return row.key
+
+extern c noescape request(row:ref<Row>) -> value:word = visit_row via shifted
+
+fn distance(n:word) -> result:word
+  row := Row(n, i16(0))
+  plain := shifted(&row, 0)?
+  changed := request(&row)?
+  return changed -% plain

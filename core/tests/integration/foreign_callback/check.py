@@ -12,7 +12,7 @@ BIN = CORE / ".lake/build/bin"
 
 def main(work):
     lines = HERE / "lines.vive"
-    for file, roots in [(lines, ["score", "cancel"]), (HERE / "typed.vive", ["weighted"])]:
+    for file, roots in [(lines, ["score", "cancel"]), (HERE / "typed.vive", ["weighted", "distance"])]:
         request = [BIN / "nativeC", "export-many", "--interface", work / "api.json", file, work]
         for root in roots:
             request += [root, "vive_" + root]
@@ -23,7 +23,7 @@ def main(work):
     def exercise(*workers):
         binary = work / "client"
         subprocess.run([os.getenv("CC", "cc"), "-O2", "-std=c11", "-I", CORE / "runtime", "-I", work,
-                        HERE / "client.c", work / "vive_weighted.c", *workers, "-o", binary], check=True)
+                        HERE / "client.c", work / "vive_weighted.c", work / "vive_distance.c", *workers, "-o", binary], check=True)
         subprocess.run([binary], check=True)
 
     exercise(work / "vive_score.c", work / "vive_cancel.c")
