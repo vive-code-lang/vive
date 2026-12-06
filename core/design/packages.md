@@ -716,10 +716,11 @@ in the worker. Use `separate` when you need an independent unit.
 A call such as `convert(1, x)?` may need just one branch of a
 shared worker. A word operation on two literals, such as `16 >> 3`,
 also supplies a known input on its successful exit. After planning
-loops, the compiler groups calls by
-their known inputs. If each group reduces the worker to fewer
-instructions and no calls, the planner charges the sum of those
-smaller bodies against the remaining budget. Editing the worker
+loops, Vive groups calls by their known inputs. If every group
+computes one new constant result on a forward path that succeeds
+without changing any inputs, the planner charges one word per group.
+Otherwise, if each group reduces the worker to fewer instructions and
+no calls, it charges the sum of those smaller bodies. Editing the worker
 can change the decision even when its size and signature stay
 the same. Callers with a dynamic selector can still use the
 shared worker.

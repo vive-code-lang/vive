@@ -135,20 +135,36 @@ def CallIndex.supplied? (index : CallIndex) (q : CheckedProc) : Option (List Arg
   | [] => none
   | contexts => some (contexts.map (·.arguments))
 
-/-- Charge a call-free, smaller reachable body for each distinct input
-    context. Stop as soon as the caller cannot afford the total. -/
+/-- A fully propagated forward path writes only literals to locals and
+    the fresh result. Its divisions and final exit must all succeed. -/
+private def literalPath (formals : Array Slot) (code : List (Instr × Nat)) : Bool :=
+  let fresh := fun (d : Nat) => !formals[d]?.any (·.live)
+  code.all fun (ins,pc) => match ins with
+    | .step (.set d (.lit _)) yes _ => fresh d && pc < yes
+    | .step (.divmod x y (.lit _) (.lit b)) yes _ => b != 0 && fresh x && fresh y && pc < yes
+    | .jump dst => pc < dst
+    | .ret true => true
+    | _ => false
+
+/-- Charge one result per distinct context if every call computes a
+    literal word. Otherwise use the smaller reachable call-free bodies. -/
 def leafPrice? (q : CheckedProc) (contexts : List Arguments) (budget : Nat) : Option Nat := do
   guard (!q.decl.cold && q.decl.nativeLeaf.isNone)
+  let count := contexts.length
+  guard (count ≤ budget)
   let original := (← q.reachable.toOption).length
+  let formals := q.decl.args.toArray
+  let mut literal := q.decl.args.countP (!·.live) == 1 && q.decl.slots.all (·.ty.isScalar)
   let mut price := 0
   for args in contexts do
     let facts ← propagate q {} args
     let code ← (facts.materialize {}).reachable.toOption
     let size := code.length
-    price := price + size
-    guard (size < original && price ≤ budget)
-    guard (!code.any fun (op,_) => op matches .step (.call ..) ..)
-  return price
+    literal := literal && literalPath formals code
+    price := if size < original then price + size else budget + 1
+    unless literal do
+      guard (price ≤ budget && !code.any fun (op,_) => op matches .step (.call ..) ..)
+  return if literal then count else price
 
 /-- Price a private calling context by constant-propagating its actual SSA
     inputs and counting the reachable operations in the residual worker.

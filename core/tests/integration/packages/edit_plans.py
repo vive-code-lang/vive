@@ -393,6 +393,29 @@ fn total n -> result
         assert not imported["vive_other"]
 
 
+def literal_division(work):
+    (work / "vive.toml").write_text('[package]\nname="masks"\nversion="1"\n[exports]\nboth="vive_both"\n')
+    program = """places: word
+fn repeating key fallback -> result
+  width = if key == 1 then 1 else FIELD
+  period = (1 << (width *% 2)) -% 1
+  return (word.max / period) *% ((1 << width) -% 1)
+fn both n -> result = (n & repeating(1, n)?) ^ repeating(2, n)?
+"""
+    # The second actual can select a zero divisor, an out-of-range shift,
+    # or a dynamic field. Keep their ordinary placement and error output.
+    cases = ("2", "0", "32", "fallback", "2")
+    for i, field in enumerate(cases):
+        (work / "lib.vive").write_text(program.replace("FIELD", field))
+        info = build(work, f"mask{i}")
+        assert bool(info["imported_bodies"]["vive_both"]) == (field == "2")
+        width = 7 if field == "fallback" else int(field)
+        ok = 0 < width < 32
+        mask = (2**64 - 1) // ((1 << (2 * width)) - 1) * ((1 << width) - 1) if ok else 0
+        assert value(ctypes.CDLL(info["output"]), "both", 7) == (ok, 5 ^ mask if ok else 99)
+        assert emit(work, "warm")[1] == emit(work, f"cold{i}")[1]
+
+
 def loop(work):
     (work/"vive.toml").write_text('[package]\nname="sum"\nversion="1"\n[exports]\ntotal="vive_total"\n')
     source = work/"lib.vive"
@@ -622,6 +645,8 @@ if __name__ == "__main__":
         indexed_edits(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-branch-") as tmp:
         supplied_branch(Path(tmp))
+    with tempfile.TemporaryDirectory(prefix="vive-literal-") as tmp:
+        literal_division(Path(tmp))
     with tempfile.TemporaryDirectory(prefix="vive-edit-") as tmp:
         shared(Path(tmp))
         loop(Path(tmp))
