@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "0ba2075aec2cfdba1a9af914f9b582cd5d082149",
+  "reviewed_commit": "1498529f89ad22afe1efd467b18200f798c1858f",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18841,5 +18841,5 @@
       "path": "core/Vive/C/Views/Runtime/Elements.lean"
     }
   ],
-  "review_reason": "Review typed host ranges and equality, package name resolution and imported wrapper calls"
+  "review_reason": "Review byte range and literal comparisons and the equality guard in the library"
 }

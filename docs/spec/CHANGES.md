@@ -54,8 +54,9 @@ and check `joint` before applying the selected edits.
   a host method can borrow a mobile record by reference. The reader
   can pass to nested calls in the same domain and must stay inside
   the callback.
-- Under [VC-005](../../surface/spec/SPEC.md#vc-005), two typed
-  integer windows can use `==` and `!=` even when they overlap.
+- Under [VC-005](../../surface/spec/SPEC.md#vc-005), compare two
+  byte ranges or two typed integer windows with `==` and `!=`,
+  even when they overlap. A byte operand can be a quoted literal.
   For a parameter `T`, the [Core projection](../../core/spec/SPEC.md#vc-007)
   infers `integer(T)` and `bytePlain(T)`.
   [Generic comparison](../../core/tests/integration/object_views/README.md)
@@ -8336,3 +8337,5 @@ Interface review at `cf748dd906b84683838d693298232af2425a42aa`: Review the resol
 Interface review at `b81f3b086b3d6f61a87dca977d06896e072c969b`: Review generic typed equality, receiver calls, compact result groups and the shared SplitMix64 source.
 
 Interface review at `0ba2075aec2cfdba1a9af914f9b582cd5d082149`: Review typed host ranges and equality, package name resolution and imported wrapper calls
+
+Interface review at `1498529f89ad22afe1efd467b18200f798c1858f`: Review byte range and literal comparisons and the equality guard in the library
