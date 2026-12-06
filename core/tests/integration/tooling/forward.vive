@@ -23,3 +23,8 @@ fn length(row:Row, terminated:word) -> size:word
   size = word(row.count)
 fn reset(edit dst:Pair, src:bytes, i:word)
   dst.set(src[i], 11, 11)?
+fn snapshot(src:&Pair, mode:word) -> a b stamp:word
+  first second := src.first, src.second
+  if mode
+    return 7, 7, 9
+  return first, second, 0

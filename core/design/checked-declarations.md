@@ -142,6 +142,11 @@ A record field that would shadow a different input rules out the edit.
 Explicit edits, transfers and borrows remain in place.
 [Try it with the installed compiler](../../python/README.md#look-up-a-call).
 
+An assignment such as `first second := src.first, src.second` can
+become `first second := ..src`. In either exit, the tool can also
+suggest a repeated literal. For example, `return 7, 7, 9` becomes
+`return ..7, 9`. This still initializes all three results.
+
 For an integer conversion such as `size = word(row.count)`, the query
 can suggest `size = row.count`. A declared `size:word` preserves the
 widening. If `size` would instead inherit the field's narrower type,

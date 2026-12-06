@@ -243,32 +243,28 @@ private def inputSource? (e : Surface.Expr) (name : String) : Option Supply := d
   if tail.isEmpty then return .scope
   return .fields (".".intercalate path.dropLast) false
 
-/-- Keep the source span with the argument parsed by the frontend. -/
-private def locatedInput : Surface.Parse (Nat × Nat × Surface.Expr) := do
+/-- The same ranges can supply call inputs and tuples of local results. -/
+private abbrev Operand := Nat × Nat × Surface.Expr
+
+private def located (parse : Surface.Parse Surface.Expr) : Surface.Parse Operand := do
   let first ← Surface.peek
-  let arg ← Surface.Parser.argument true
+  let arg ← parse
   let c ← get
   let last := c.tokens[c.pos-1]!
   return (first.column - 1, last.column - 1 + last.text.length, arg)
 
-private def inputRange? (row : String) (callee : Proc) : Option RangeEdit := do
-  let tokens ← (Surface.lexFrame "" row 1).toOption
-  let left ← tokens.findIdx? (·.text == "(")
-  let parser := Surface.Parser.arguments locatedInput
-  let (args,_) ← (parser.finish {path:="",tokens,pos:=left+1,logicalFrame:=true}).toOption
+private def bestRange? (args : Array Operand) (names : List String) (call : Bool) : Option RangeEdit := do
   guard (!args.any (fun (_,_,e) => Surface.Frame.rangeArgument e))
-  let fields := (callee.args.filter (·.live)).map (·.name)
-  guard (args.size == fields.length || args.size + 1 == fields.length)
   let mut run : Option (Nat × Supply) := none
   let mut best := none
   let mut saved := 0
-  for ((start,stop,arg),name) in args.toList.zip (fields.drop (fields.length - args.size)) do
+  for ((start,stop,arg),name) in args.toList.zip names do
     let some source := inputSource? arg name | run := none; continue
-    let before := run
-    run := some (start,source)
-    let some (begin_,prior) := before | continue
-    let some joined := prior.extend? source | continue
+    if !call && source == .scope then run := none; continue
+    let prior := run.bind fun (begin_,last) => (last.extend? source).map (begin_,·)
+    let (begin_,joined) := prior.getD (start,source)
     run := some (begin_,joined)
+    unless prior.isSome do continue
     let text := joined.spelling
     let gain := stop - begin_ - text.length
     if gain > saved then
@@ -276,10 +272,29 @@ private def inputRange? (row : String) (callee : Proc) : Option RangeEdit := do
       saved := gain
   best
 
+private def inputRange? (tokens : Array Surface.Token) (callee : Proc) : Option RangeEdit := do
+  let left ← tokens.findIdx? (·.text == "(")
+  let parser := Surface.Parser.arguments (located (Surface.Parser.argument true))
+  let (args,_) ← (parser.finish {path:="",tokens,pos:=left+1,logicalFrame:=true}).toOption
+  let fields := (callee.args.filter (·.live)).map (·.name)
+  guard (args.size == fields.length || args.size + 1 == fields.length)
+  bestRange? args (fields.drop (fields.length - args.size)) true
+
+/-- A tuple uses the names on its left. Results at either exit can
+    always share literals, even if a physical slot has several roles. -/
+private def tupleRange? (tokens : Array Surface.Token) : Option RangeEdit := do
+  let leaves := ["return","fail"].contains (← tokens[0]?).text
+  let head ← if leaves then some 0 else tokens.findIdx? fun t => t.text == "=" || t.text == ":="
+  let parser := Surface.Parser.commaList (located Surface.Frame.resultOperand)
+  let (values,_) ← (parser.finish {path:="",tokens,pos:=head+1,logicalFrame:=true}).toOption
+  let names := if leaves then List.replicate values.size "" else
+    ((tokens.extract 0 head).toList.map (·.text)).filter (· != ",")
+  guard (values.size == names.length)
+  bestRange? values names false
+
 /-- On a line with a total integer conversion, try an innermost
     application to a single place. Admission resolves type aliases. -/
-private def bareRead? (row : String) : Option RangeEdit := do
-  let ts ← (Surface.lexFrame "" row 1).toOption
+private def bareRead? (row : String) (ts : Array Surface.Token) : Option RangeEdit := do
   let mut left? := none
   for i in [1:ts.size] do
     let t := ts[i]!
@@ -311,12 +326,13 @@ private def Point.proposal? (site : Point) (sources : Source.Texts) (p : Checked
   let row ← inputLine? sources q.decl.location site.location
   let atLine ← (q.filterMapReachable fun op pc =>
     if q.decl.body[pc]!.location == site.location then some op else none).toOption
+  let tokens ← (Surface.lexFrame "" row 1).toOption
   let forward := do
     let [target] := atLine.filterMap Correspondence.Link.target | none
-    inputRange? row (← p.findProc? target).decl
-  let edit ← forward <|> do
+    inputRange? tokens (← p.findProc? target).decl
+  let edit ← forward <|> tupleRange? tokens <|> do
     guard (atLine.any fun op => op matches .step (.scalar _ (.integer ⟨.bits,_,_⟩ ..)) ..)
-    bareRead? row
+    bareRead? row tokens
   guard (!p.procs.any fun r => r.decl.name != q.decl.name && r.decl.body.any (·.location == site.location))
   return (edit,row.take edit.start ++ edit.text ++ row.drop edit.stop)
 

@@ -83,6 +83,9 @@ def forward_inputs():
     assert read["shorter"]["trial"]["line"].strip() == "size = row.count"
     fill = query("inspect", path, "reset", "line:25", "--shorten")
     assert fill["shorter"]["trial"]["line"].strip() == "dst.set(src[i], ..11)?"
+    for line, spelling in [(27, "first second := ..src"), (29, "return ..7, 9")]:
+        result = query("inspect", path, "snapshot", f"line:{line}", "--shorten")
+        assert result["shorter"]["trial"]["line"].strip() == spelling
     # Inferring a byte for n changes the addition at 255.
     first = query("inspect", path, "length", "line:20", "--shorten", "--try", "n = row.count")
     assert first["trials"][0]["admitted"] and "shorter" not in first
