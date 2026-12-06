@@ -315,7 +315,7 @@ frame-primary = family-name | atom | code-value | relative-code | BYTE-STRING | 
               | "(", [ logical-values ], ")" | "[", [ logical-values ], "]" ;
 logical-field-offset = "edit", CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, "(", logical-values, ")" ;
-logical-condition = logical-value | "try", ( frame-call | parallel-call ) ;
+logical-condition = logical-value | [ "!" ], "try", ( frame-call | parallel-call ) ;
 logical-using = "using", CORE-NAME, [ ( ":=" | ":", frame-word, "=" ), logical-value ] ;
 logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } | logical-using ;
 static-bytes = "static", "bytes", CORE-NAME, [ "as", CORE-NAME ] ;

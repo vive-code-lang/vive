@@ -2184,11 +2184,18 @@ def store (field : Bool) : Compile Unit := do
   put root op
 
 def condition (yes no : String) : Compile Unit := do
-  if (← get).logical.isSome && (← peek).text == "try" && Identifier.valid (← peekAt 1).text then
-    discard take
-    let (site,words) ← operationHead callOperands
-    emitBranch site words yes no
-  else branch (← syntaxP valueExpression) yes no
+  if (← get).logical.isSome then
+    let negated := (← peek).text == "!"
+    let i := if negated then 1 else 0
+    if (← peekAt i).text == "try" then
+      let op := (← peekAt (i+1)).text
+      if Identifier.valid op && !(negated && op == "in") then
+        if negated then discard take
+        discard take
+        let (site,words) ← operationHead callOperands
+        let (accepted,refused) := if negated then (no,yes) else (yes,no)
+        return ← emitBranch site words accepted refused
+  branch (← syntaxP valueExpression) yes no
 
 private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := do
   let (predicate,negated) := match e with

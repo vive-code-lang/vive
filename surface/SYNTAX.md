@@ -153,6 +153,13 @@ To pass a different step without writing `meter.counter.step`, use
 procedure, put the overrides immediately after `..` in declaration
 order. You can rename an output on either exit the same way.
 
+Use `if !try` when you want to handle refusal next to the call.
+For example, `if !try invoke advance(..) return 0` takes the early
+return on refusal. On success, execution continues on the next line.
+The operation runs once. Each branch has exactly the places and
+permissions on its declared exit, including any returned owners.
+[Example with an owner and a diagnostic](../core/tests/integration/source_forms/logical_calls.py)
+
 For a generic constructor, give the result type once. With the
 [owned map](../core/std/owned_hash_map.vive), for example, write
 `let table:HashMap<word,word> = map_init(0)?`. If the arguments

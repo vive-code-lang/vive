@@ -68,14 +68,21 @@ def sliceCall? (site : Surface.Site) (tokens : Phrase) (op : Operation) (edge : 
 
 def condition (tokens : Phrase) (yes no : String) : Read Unit := do
   let ctx ← syntaxContext
-  if let t :: tail := tokens then
+  let (test,accepted,refused) := match tokens with
+    | mark :: attempt :: op :: tail =>
+      if mark.val.text == "!" && attempt.val.text == "try" &&
+          Identifier.valid op.val.text && op.val.text != "in" then
+        (attempt :: op :: tail,no,yes)
+      else (tokens,yes,no)
+    | _ => (tokens,yes,no)
+  if let t :: tail := test then
     if t.val.text == "try" then
       match ← liftM (Statement.parse ctx tail) with
       | .operation op (.edge .next) =>
-        if ← sliceCall? t.val.toSite tail op (.branch yes no) then return
-        return ← perform t.val.toSite op (.branch yes no)
+        if ← sliceCall? t.val.toSite tail op (.branch accepted refused) then return
+        return ← perform t.val.toSite op (.branch accepted refused)
       | .join left right (.group (.edge .next)) =>
-        return ← joined t.val.toSite left right (.group (.edge (.branch yes no)))
+        return ← joined t.val.toSite left right (.group (.edge (.branch accepted refused)))
       | _ => throw "expected a tested operation"
   let e ← liftM (tokens.read ctx Surface.Frame.valueExpression)
   branch e (.result yes no)

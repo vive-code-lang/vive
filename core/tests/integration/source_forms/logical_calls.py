@@ -147,6 +147,39 @@ fn caller(x) -> a b c
     assert observe(fn, 7) == (8, 6, 1)
 
 
+def check_refusal_branch(work):
+    source = """places: word
+struct Diagnostic reason:word
+private fn accept(take ticket:owner, mode) -> a b ! ticket, error:Diagnostic
+  on fail error = Diagnostic(7)
+  guard mode
+  a = ticket[0]
+  drop ticket
+  b = mode
+private fn consume(mode) -> x y ! x y
+  x y = mode, 41
+  guard mode
+fn caller(mode) -> left right seen
+  let ticket:owner
+  owner.from ticket 13 ?
+  reason = 23
+  if !try accept(ticket, mode, first, second, error)
+    place error.reason
+    on fail drop(ticket)
+    left = ticket[0]
+    drop ticket
+    right = reason
+  else
+    left right = first, second
+  if !try consume(mode, x, y) return left, right, x +% y +% reason
+  return left, right, x +% reason
+"""
+    fn = export(work, source, [WORD])
+    assert observe(fn, 0) == (13, 7, 64)
+    assert observe(fn, 2) == (13, 2, 25)
+    check_framed(work)
+
+
 def check_variant_retry(work):
     fn = export(work, """places: word
 private variant Parcel = Empty | Loaded payload:owner attempts:word
@@ -1628,7 +1661,7 @@ def main():
     for check in (
         check_inline_statement, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_tuple_binding, check_trailing_dimensions, check_opened_members,
-        check_result_lifetimes, check_variant_retry, check_constructor_ranges,
+        check_result_lifetimes, check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update, check_indexed_methods,
         check_initializer_scope, check_scalar_order, check_prefix_count,
