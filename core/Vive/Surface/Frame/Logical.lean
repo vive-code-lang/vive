@@ -133,8 +133,42 @@ def Header.exits (h : Header) (arithmetic : WordArithmetic := .checked)
     readOnly := (h.inputs.filter fun p => p.mode.isEmpty).map (·.name)
   }
 
+namespace CodeScope
+
+/-- Anchor the implicit family at the first colon. Keep explicit
+    families, including interpolated names, in their original scope. -/
+def relative (ts : Array Token) (i : Nat) : Bool :=
+  ts[i]!.text == ":" && ts[i+1]!.text == ":" && Template.adjacent ts i &&
+    !(Template.adjacent ts (i-1) &&
+      (Identifier.valid ts[i-1]!.text || ts[i-1]!.text == "}"))
+
+def qualify (family : String) (ts : Array Token) (i : Nat) (out : Array Token) : Array Token :=
+  if h : i+1 < ts.size then
+    let t := ts[i]
+    let out := if relative ts i then out.push (t.toSite.token family) else out
+    qualify family ts (i+1) (out.push t)
+  else out.push ts.back!
+termination_by ts.size-i
+
+/-- A leading default applies to just this procedure. Ordinary bodies
+    bypass qualification. Only the normal code resolver reads member values. -/
+def read (path : String) (ts : Array Token) (codes : Codes) : Except String (Array Token) :=
+  if h : 3 < ts.size then
+    if ts[0].text == "codes" && ts[1].text == ":" && ts[2].line == ts[0].line &&
+        Identifier.valid ts[2].text && ts[3].line != ts[2].line then
+      if (codes.group? ts[2].text).isNone then
+        failAt path ts[2].toSite "S_SYNTAX" s!"unknown code family '{ts[2].text}'"
+      else if ts[3].text != "<eof>" && ts[3].column != ts[0].column then
+        failAt path ts[3].toSite "S_SYNTAX" "align the procedure body with its code family"
+      else .ok (qualify ts[2].text ts 3 #[])
+    else .ok ts
+  else .ok ts
+
+end CodeScope
+
 def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) := do
-  let expanded ← expandStatic tables path (placeCalls tokens)
+  let scopedBody ← CodeScope.read path tokens tables.codes
+  let expanded ← expandStatic tables path (placeCalls scopedBody)
   Layout.read path (markedInputs expanded) tables.codes
 
 def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope := {}) : Except String (Array Token) := do

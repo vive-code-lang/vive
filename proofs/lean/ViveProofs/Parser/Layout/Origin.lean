@@ -36,18 +36,71 @@ theorem Input.marker (h : Input header path source firstLine raw) : EndMarker ra
     rw [←Array.getLast?_toList]
     simp [inlineBody,Site.token]
 
-/-- Both authored forms supply the termination condition for static
-    preprocessing. Any rejection has a located diagnostic. -/
-theorem Input.outcomes (h : Input header path source firstLine raw) :
-    (∃ out, Static.Expansion codes path (placeCalls raw) out) ∨
-    (∃ msg, expandStatic codes path (placeCalls raw) = .error msg ∧ Total.Diagnostic path msg) := by
-  apply Static.results
-  unfold EndMarker
-  rw [Calls.terminal]
-  exact h.marker
+namespace CodeScope
+open Frame.Logical.CodeScope Static
+
+/-- Insertion preserves the source location of each colon and the terminal marker. -/
+private theorem emitted (family : String) (ts out : Array Token) (i : Nat)
+    (nonempty : 0 < ts.size) (prior : Traced ts.toList out.toList) :
+    Traced ts.toList (qualify family ts i out).toList ∧ (qualify family ts i out).back? = ts.back? := by
+  rw [qualify]
+  split
+  · rename_i h
+    have mem : ts[i] ∈ ts.toList := Array.mem_toList_iff.mpr (Array.getElem_mem (by omega))
+    have mark : Origin ts.toList (ts[i].toSite.token family) := ⟨_,mem,rfl,rfl,Nat.le_refl _,.inr rfl⟩
+    have keep : Origin ts.toList ts[i] := ⟨_,mem,.refl⟩
+    apply emitted family ts _ (i+1) nonempty
+    split
+    · simp only [Array.push_toList]
+      exact (prior.append (by simpa [Traced] using mark)).append (by simpa [Traced] using keep)
+    · simpa only [Array.push_toList] using prior.append (ys := [ts[i]]) (by simpa [Traced] using keep)
+  · have last : ts.size-1 < ts.size := by omega
+    have mem : ts[ts.size-1] ∈ ts.toList := Array.mem_toList_iff.mpr (Array.getElem_mem last)
+    have keep : Origin ts.toList ts[ts.size-1] := ⟨_,mem,.refl⟩
+    simp only [Array.push_toList,Array.back?_push,Array.back!,getElem!_pos ts (ts.size-1) last]
+    exact ⟨prior.append (by simpa [Traced] using keep),by simp [Array.back?,last]⟩
+termination_by ts.size-i
+
+theorem sites (ok : Frame.Logical.CodeScope.read path raw codes = .ok result) :
+    Traced raw.toList result.toList ∧ result.back? = raw.back? := by
+  unfold Frame.Logical.CodeScope.read at ok
+  split at ok
+  · split at ok
+    · split at ok
+      · contradiction
+      split at ok
+      · contradiction
+      cases ok
+      exact emitted _ _ _ _ (by omega) (by simp [Traced])
+    · cases ok; exact ⟨.refl,rfl⟩
+  · cases ok; exact ⟨.refl,rfl⟩
+theorem error (fail : Frame.Logical.CodeScope.read path raw codes = .error msg) :
+    Total.Diagnostic path msg := by
+  unfold Frame.Logical.CodeScope.read at fail
+  repeat' first | split at fail | contradiction
+  all_goals
+    cases fail
+    exact ⟨_, "S_SYNTAX", _, by simp [Total.Code], rfl⟩
+end CodeScope
+
+/-- Both authored forms supply the terminal marker for static expansion.
+    Errors in the local default or a static directive keep the source path. -/
+theorem Input.outcomes {codes : Frame.Family.Scope} (h : Input header path source firstLine raw) :
+    (∃ msg, Frame.Logical.CodeScope.read path raw codes.codes = .error msg ∧ Total.Diagnostic path msg) ∨
+    (∃ body, Frame.Logical.CodeScope.read path raw codes.codes = .ok body ∧
+      ((∃ out, Static.Expansion codes path (placeCalls body) out) ∨
+       (∃ msg, expandStatic codes path (placeCalls body) = .error msg ∧ Total.Diagnostic path msg))) := by
+  cases e : Frame.Logical.CodeScope.read path raw codes.codes with
+  | error msg => exact .inl ⟨msg,rfl,CodeScope.error e⟩
+  | ok body =>
+    refine .inr ⟨body,rfl,Static.results ?_⟩
+    unfold EndMarker
+    rw [Calls.terminal,(CodeScope.sites e).2]
+    exact h.marker
 
 def Prepared (path : String) (codes : Frame.Family.Scope) (raw result : Array Token) :=
-  ∃ (placed expanded : Array Token), Calls.Expansion raw 0 placed.toList ∧
+  ∃ (body placed expanded : Array Token), Frame.Logical.CodeScope.read path raw codes.codes = .ok body ∧
+    Calls.Expansion body 0 placed.toList ∧
     Static.Expansion codes path placed expanded ∧ Braced path (markedInputs expanded) codes.codes result
 
 theorem prepare_iff : prepareBody path raw codes = .ok result ↔ Prepared path codes raw result := by
@@ -106,10 +159,12 @@ end Arguments
 theorem Prepared.sites (h : Prepared path codes raw result) :
     ∃ expanded, Static.Traced raw.toList expanded.toList ∧ expanded.back? = raw.back? ∧
       Braced path expanded codes.codes result := by
-  obtain ⟨placed,ts,calls,sel,braced⟩ := h
+  obtain ⟨body,placed,ts,scope,calls,sel,braced⟩ := h
   rw [←Calls.place_iff.mpr calls] at sel
+  obtain ⟨origins,marker⟩ := CodeScope.sites scope
   obtain ⟨sites,last⟩ := Arguments.marked ts
-  exact ⟨_,((locations raw).trans sel.all).trans sites,last.trans (sel.terminal.trans (Calls.terminal raw)),braced⟩
+  exact ⟨_,((origins.trans (locations body)).trans sel.all).trans sites,
+    last.trans (sel.terminal.trans ((Calls.terminal body).trans marker)),braced⟩
 
 theorem expression_iff (h : Header) : h.expressionBody path codes = .ok result ↔
     Prepared path codes (inlineBody h).toArray result := by

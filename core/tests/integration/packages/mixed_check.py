@@ -566,16 +566,18 @@ instantiate Choose(Kind::Large)
 fn read_kind name:bytes -> tag:word = kind_decode(name)?
 fn known tag:word -> yes:word = tag in Kind::*
 fn subset tag:word -> yes:word
-  if tag in Kind::[] || tag in Kind::[Large, ITEM, Large]
+  codes: Kind
+  if tag in Kind::[] || tag in ::[Large, ITEM, Large]
     return 1
   return 0
 fn spell tag:word -> value:word
   text = nameof(Kind, tag)
   return kind_decode(text)?
 fn rank tag:word -> position:word
+  codes: Kind
   i = 0
   static for member in Kind
-    if tag == Kind::{member}
+    if tag == ::{member}
       return i
     i = i +% 1
   fail
@@ -652,7 +654,7 @@ int main(void) {
 
     source = app/'lib.vive'
     valid = source.read_text()
-    for invalid, error in (('Kind::[Missing]', "unknown code 'Kind::Missing'"),
+    for invalid, error in (('::[Missing]', "unknown code 'Kind::Missing'"),
                            ('Missing::[]', "unknown code family 'Missing'")):
         source.write_text(valid.replace('Kind::[]', invalid))
         command('check', app, cache, error=error)

@@ -65,8 +65,12 @@ def callee (ts : Array Token) (start limit : Nat) :=
     if i < limit && ts[i]!.text == "invoke" then i+1 else i
   else if name == "invoke" || name == "isolated" then start+1 else start
 
+/-- Tokens introduced at the same site, such as a default family and
+    its first colon, belong to the same whitespace-delimited operand. -/
 def adjacent (ts : Array Token) (i : Nat) :=
-  ts[i]!.column == ts[i-1]!.column + ts[i-1]!.text.length
+  let prev := ts[i-1]!
+  let col := ts[i]!.column
+  col == prev.column || col == prev.column + prev.text.length
 
 def selector (ts : Array Token) (i : Nat) := adjacent ts i && ts[i]!.text != "("
 /-- Braces belonging to an adjacent name interpolation travel with

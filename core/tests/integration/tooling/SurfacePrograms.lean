@@ -367,7 +367,16 @@ import missing.vive
     */
 // value from the table
     out = v"
-  for source in [family,table,call,columns,named,selected] do
+  let scopedCodes := "codes Choice
+  Ready=7
+end
+codes Other
+  Ready=1
+end
+fn probe(Ready:word) -> out:word
+  codes: Choice
+  select.eq out Ready ::Ready Other::Ready ::Ready"
+  for source in [family,table,call,columns,named,selected,scopedCodes] do
     let (members,program) ← unit source
     framedEdits (fileCatalog members program) program [("probe","7","8")]
   let (scope,workers) ← unit "namespace\tns # local calls

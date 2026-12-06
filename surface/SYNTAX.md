@@ -368,6 +368,24 @@ fn allowed tag:word -> mask:word
 This returns 132 for either starting event. Only labels use the new
 scope, so a bare name inside an arm still refers to a local.
 
+### Choose a code family for one procedure
+
+When a procedure repeatedly tests and returns the same codes, name
+their family once on the first line of the body.
+
+```vive
+fn advance(event:word) -> next:word
+  codes: Event
+  if event == ::Start return ::Resume
+  if event in ::[Resume, Stop] return ::Stop
+  fail
+```
+
+With the `Event` declaration above, 1 becomes 2, and 2 or 7 becomes
+7. Any other input refuses. Write `::Start` for `Event::Start` and
+`::*` for the whole family. A bare `Start` can still name your local.
+Use `Other::Start` to select a different family.
+
 ### Visit and copy record fields
 
 Inside a procedure, `static for field in Cursor` expands its body once
