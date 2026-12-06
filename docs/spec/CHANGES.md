@@ -13,6 +13,15 @@ one. The loan starts at that argument. A later operand can no longer
 edit the same place. To keep the earlier value, make a copy before
 the call and pass it explicitly.
 
+Write `T[n]` or `T[]` in a Surface type annotation for a fixed array
+or a borrowed slice. An explicit type argument in a call still uses
+a named type. Under [VC-001](../../surface/spec/SPEC.md#vc-001),
+`Sample(..)?` checks integer fields in order. A value that does
+not fit refuses before the next field is evaluated. Arithmetic keeps
+its input domain. A numeric table can declare several typed columns
+or a flat stream of floating values. It indexes them by row number.
+Existing calls and ordinary constructors retain their selection rules.
+
 Under [VC-005](../../surface/spec/SPEC.md#vc-005), `data[..count]`
 borrows the first `count` elements. The count is evaluated once.
 Under [VC-004](../../core/spec/SPEC.md#vc-004), the
@@ -8103,3 +8112,5 @@ Interface review at `45e9bc6a03a7762065a4649923fd76f302830831`: Review shared de
 Interface review at `9d66ca5f44ae22b790443e3cd8bca5204fe28e50`: Review native call isolation and use of standard package imports in the interop tests.
 
 Interface review at `6de3fc22840c2880806df324686ce218f7348d8e`: Reviewed loan modes, literal endpoints, counted views, family imports, slot restoration and native provider contracts.
+
+Interface review at `2e8a4db0dfbca3aa0f7b20a015ea903d8c179fea`: Reviewed checked field conversions, dimension scope, and typed numeric table declarations, imports and reader proofs.
