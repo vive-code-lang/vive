@@ -25,25 +25,26 @@ private theorem choose (a : Covers (value l) s) (b : Covers (value r) t)
     (left : Ensures inv (Covers (value u)) x) (right : Ensures inv (Covers (value v)) y) :
     Ensures inv (Covers (Calculates value i (.select cmp slot l r u v))) (match compare? cmp s t with
       | some take => if take then x else y
-      | none => do return (← x).join (← y)) := by
+      | none => do return selectArms cmp l r u v s t (← x) (← y)) := by
   split
   · rename_i take hit
     cases take <;> simp only [Bool.false_eq_true,↓reduceIte]
     · refine right.lift ?_
       rintro fact used z ⟨w,h,left,right,got⟩
-      exact used z (by simpa [comparison (a w left) (b h right) hit] using got)
+      exact used z (by simpa [comparison (a w left) (b h right) hit] using got.1)
     · refine left.lift ?_
       rintro fact used z ⟨w,h,left,right,got⟩
-      exact used z (by simpa [comparison (a w left) (b h right) hit] using got)
+      exact used z (by simpa [comparison (a w left) (b h right) hit] using got.1)
   · apply left.then_
     intro u uh
     apply right.then_
     intro v vh
     apply Ensures.pure_
-    rintro z ⟨w,h,_,_,got⟩
-    split at got
-    · exact joined_left (uh _ got)
-    · exact joined_right (vh _ got)
+    rintro z ⟨w,h,l_,r_,got⟩
+    have rel := cmp.edge_sound w h
+    cases side : cmp.eval w h <;> rw [side] at rel <;> simp only [side,Bool.false_eq_true,↓reduceIte] at got
+    · exact joined_right (onArm_matches (a _ l_) (b _ r_) (vh _ got.1) rel got.2.1 got.2.2)
+    · exact joined_left (onArm_matches (a _ l_) (b _ r_) (uh _ got.1) rel got.2.1 got.2.2)
 
 theorem operation_sound {op : WordOp} {read : (w : Word) → w ∈ Memo.operands op → StateM σ Known}
     (h : ∀ w mem, Ensures inv (Covers (value w)) (read w mem)) :

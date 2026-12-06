@@ -30,9 +30,11 @@ def edgeFact (c : Context) (e : Edge) (v : Value) (r : Known) := match e with
     return divKnown (dst == q.home) a b
   | .bin f _ x y => return binKnown f (← read x) (← read y)
   | .select f _ a b x y =>
-    match compare? f (← read a) (← read b) with
+    let left ← read a
+    let right ← read b
+    match compare? f left right with
     | some yes => if yes then read x else read y
-    | none => return (← read x).join (← read y)
+    | none => return selectArms f a b x y left right (← read x) (← read y)
   | .byteLoad _ _ _ l | .octetLoad _ _ _ l => return interval 0 l.maxValue
   | _ => return {}
 

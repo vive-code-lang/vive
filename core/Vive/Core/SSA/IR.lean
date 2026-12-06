@@ -88,7 +88,7 @@ instance : Repr Parameter where reprPrec p n := reprPrec (p.value,p.incoming) n
 /-- A place has stable identity under borrowing, moves and fault cleanup. -/
 structure Place where
   index : Nat
-  deriving BEq, Repr, Inhabited
+  deriving BEq, Repr, Inhabited, DecidableEq
 
 /-- The checker supplies a coalesced home for every use. Copies can give the
     same value several simultaneous homes, and distinct values can reuse one
@@ -102,7 +102,7 @@ inductive Word where
   | literal (n : UInt64)
   | use (value : Value)
   | load (place : Place)
-  deriving Repr, Inhabited
+  deriving Repr, Inhabited, DecidableEq
 
 inductive Binding where
   | place (p : Place)

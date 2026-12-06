@@ -59,6 +59,25 @@ def Known.refine (base : Known) (relation : IR.WordRelation) (n : UInt64) : Know
     low := low.toUInt64, high := high.toUInt64
     zeros := base.zeros ||| ~~~(through high.toUInt64)}
 
+/-- Propagate a comparison edge using the opposite operand's relevant bound. -/
+def narrow (base other : Known) : IR.WordRelation → Known
+  | .equal => (base.refine .atLeast other.low).refine .atMost other.high
+  | .different => if other.low == other.high then base.refine .different other.low else base
+  | .less => base.refine .less other.high
+  | .atMost => base.refine .atMost other.high
+  | .greater => base.refine .greater other.low
+  | .atLeast => base.refine .atLeast other.low
+
+/-- In a conditional value, a picked comparand carries the bounds
+    learned from its own branch. Other values keep their prior facts. -/
+@[inline] def onArm [DecidableEq α] (rel : IR.WordRelation) (a b arm : α) (left right value : Known) :=
+  if arm = a then narrow left right rel
+  else if arm = b then narrow right left rel.flip
+  else value
+
+@[inline] def selectArms [DecidableEq α] (cmp : Cmp) (a b x y : α) (left right yes no : Known) :=
+  (onArm (cmp.edge true) a b x left right yes).join (onArm (cmp.edge false) a b y left right no)
+
 def compare? (c : Cmp) (a b : Known) : Option Bool :=
   c.onIntervals a.low a.high b.low b.high
 

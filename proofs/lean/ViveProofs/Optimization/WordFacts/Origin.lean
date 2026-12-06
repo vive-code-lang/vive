@@ -14,13 +14,18 @@ def Reads (values : Values) : Words
   | .literal n,x => x = n
   | .load _,_ => True
 
+/-- All reads in the select happen in one state. Origin evidence spans
+    every lap, so relate repeated operands for this instruction alone. -/
+def Picked (read : Words) (a b v : Word) (x y z : UInt64) :=
+  read v z ∧ (v = a → z = x) ∧ (v = b → z = y)
+
 def Calculates (read : Words) (dst : Nat) (op : WordOp) (z : UInt64) : Prop :=
   match op with
   | .set _ w => read w z
   | .scalar _ (.wordOfOctet _) => z ≤ 255
   | .divmod q _ a b => ∃ x y, read a x ∧ read b y ∧ 0 < y ∧ z = if dst == q.home then x/y else x%y
   | .bin f _ a b => ∃ x y, read a x ∧ read b y ∧ z = f.eval x y
-  | .select f _ a b u v => ∃ x y, read a x ∧ read b y ∧ read (if f.eval x y then u else v) z
+  | .select f _ a b u v => ∃ x y, read a x ∧ read b y ∧ Picked read a b (if f.eval x y then u else v) x y z
   | .byteLoad _ _ _ l | .octetLoad _ _ _ l => z ≤ l.maxValue
   | _ => True
 
@@ -43,7 +48,7 @@ theorem calculates_mono {a b : Words} (h : ∀ w x, a w x → b w x)
   split at calc_ <;> first | exact calc_ | exact h _ _ calc_ | skip
   all_goals
     obtain ⟨x,y,l,r,res⟩ := calc_
-    exact ⟨x,y,h _ _ l,h _ _ r,by first | exact res | exact h _ _ res⟩
+    exact ⟨x,y,h _ _ l,h _ _ r,by first | exact res | exact ⟨h _ _ res.1,res.2⟩⟩
 
 theorem evidence_mono {a b : Values} (h : ∀ v x, a v x → b v x)
     (given : Evidence c a v x) : Evidence c b v x := by

@@ -41,6 +41,12 @@ private theorem divided (h : q ≠ r) (slots : i = q ∨ i = r)
       exact written (kept (Range.set_other _ _ _ (by simpa using h)) hit)
     · simpa [h.symm] using written hit
 
+private theorem picked (left : ReadsAt site s a x) (right : ReadsAt site s b y)
+    (got : ReadsAt site s v z) : Picked (ReadsAt site s) a b v x y z := by
+  refine ⟨got,?_,?_⟩
+  · intro eq; subst v; exact Except.ok.inj (got.symm.trans left)
+  · intro eq; subst v; exact Except.ok.inj (got.symm.trans right)
+
 theorem calculates (raw : runOp policy s m (lowers site op) = .ok out)
     (ok : out.ok) (dest : writes i op) (hit : Has out.slots i z) : Calculates (ReadsAt site s) i op z := by
   unfold Calculates
@@ -63,6 +69,7 @@ theorem calculates (raw : runOp policy s m (lowers site op) = .ok out)
     cases done
     rw [written hit]
     refine ⟨x,y,left,right,?_⟩
+    apply picked left right
     split <;> split at read_ <;> first | exact read_ | contradiction
   · exact byte_bound raw ok hit
   · exact octet_bound raw ok hit

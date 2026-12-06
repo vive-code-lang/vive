@@ -72,4 +72,43 @@ theorem refine_ (p : Matches a x) (rel : IR.WordRelation) (edge : rel.holds x.to
   rw [bit_or,Bool.or_eq_true] at bound
   exact bound.elim (p.bits.clear i) (clear_upper right_)
 
+theorem narrowed (h : Matches base x) (k : Matches other y) (r : IR.WordRelation)
+    (edge : r.holds x.toNat y.toNat) : Matches (narrow base other r) x := by
+  have lo : other.low.toNat ≤ y.toNat := k.lower
+  have hi : y.toNat ≤ other.high.toNat := k.upper
+  cases r
+  case equal =>
+    apply refine_
+    · apply refine_ h
+      simp only [IR.WordRelation.holds] at edge ⊢
+      omega
+    · simp only [IR.WordRelation.holds] at edge ⊢
+      omega
+  case different =>
+    simp only [narrow]
+    split
+    · rename_i same
+      rw [exact_of_eq k (beq_iff_eq.mp same)] at edge
+      exact refine_ h _ edge
+    · exact h
+  all_goals
+    apply refine_ h
+    simp only [IR.WordRelation.holds] at edge ⊢
+    omega
+
+theorem onArm_matches [DecidableEq α] {l r arm : α} (left : Matches a x) (right : Matches b y)
+    (chosen : Matches v z) (test : rel.holds x.toNat y.toNat)
+    (useLeft : arm = l → z = x) (useRight : arm = r → z = y) :
+    Matches (onArm rel l r arm a b v) z := by
+  unfold onArm
+  split
+  next eq =>
+    rw [useLeft eq]
+    exact narrowed left right rel test
+  split
+  next eq =>
+    rw [useRight eq]
+    exact narrowed right left _ (IR.WordRelation.flip_sound test)
+  exact chosen
+
 end Vive.Core.SSA.WordFacts

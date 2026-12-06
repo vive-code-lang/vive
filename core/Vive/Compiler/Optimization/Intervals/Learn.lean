@@ -6,42 +6,9 @@ import Vive.Core.CopyBytes.Fields
     For an aliased divmod destination, the second write is visible. -/
 namespace Vive.Compiler.Optimization.Intervals
 open Core Reference
-open SSA.WordFacts (Known Matches binKnown divKnown)
+open SSA.WordFacts (Known Matches binKnown divKnown narrow narrowed onArm selectArms)
 open IR (WordRelation)
 variable {s : Slots} {fs : Row} {a b : Arg} {x y : UInt64}
-
-/-- Propagate a comparison edge using the opposite operand's relevant bound. -/
-def narrow (base other : Known) : WordRelation → Known
-  | .equal => (base.refine .atLeast other.low).refine .atMost other.high
-  | .different => if other.low == other.high then base.refine .different other.low else base
-  | .less => base.refine .less other.high
-  | .atMost => base.refine .atMost other.high
-  | .greater => base.refine .greater other.low
-  | .atLeast => base.refine .atLeast other.low
-
-theorem narrowed (h : Matches base x) (k : Matches other y) (r : WordRelation)
-    (edge : r.holds x.toNat y.toNat) : Matches (narrow base other r) x := by
-  have lo : other.low.toNat ≤ y.toNat := k.lower
-  have hi : y.toNat ≤ other.high.toNat := k.upper
-  cases r
-  case equal =>
-    apply SSA.WordFacts.refine_
-    · apply SSA.WordFacts.refine_ h
-      simp only [WordRelation.holds] at edge ⊢
-      omega
-    · simp only [WordRelation.holds] at edge ⊢
-      omega
-  case different =>
-    simp only [narrow]
-    split
-    · rename_i same
-      rw [SSA.WordFacts.exact_of_eq k (beq_iff_eq.mp same)] at edge
-      exact SSA.WordFacts.refine_ h _ edge
-    · exact h
-  all_goals
-    apply SSA.WordFacts.refine_ h
-    simp only [WordRelation.holds] at edge ⊢
-    omega
 
 def restrict (row : Row) (r : WordRelation) (subject other : Arg) : Row :=
   match subject with
@@ -54,18 +21,27 @@ theorem restricted (p : Holds fs s) (rel : WordRelation) (a_ : readArg s a = .ok
   | lit => exact empty _
   | reg i => exact one (narrowed (p.read a_) (p.read b_) rel test) (fun _ v => Except.ok.inj (v.symm.trans a_))
 
+private theorem onArm_matches (h : Holds fs s) (rel : WordRelation)
+    (a_ : readArg s a = .ok x) (b_ : readArg s b = .ok y) (test : rel.holds x.toNat y.toNat)
+    (got : readArg s v = .ok z) :
+    Matches (onArm rel a b v (bound fs a) (bound fs b) (bound fs v)) z := by
+  apply SSA.WordFacts.onArm_matches (h.read a_) (h.read b_) (h.read got) test
+  · intro eq; subst v; exact Except.ok.inj (got.symm.trans a_)
+  · intro eq; subst v; exact Except.ok.inj (got.symm.trans b_)
+
 def select (row : Row) (c : Cmp) (a b l r : Arg) :=
   match choose row c a b with
   | some ok => bound row (if ok then l else r)
-  | none => (bound row l).join (bound row r)
+  | none => selectArms c a b l r (bound row a) (bound row b) (bound row l) (bound row r)
 
 private theorem selected {c : Cmp} (h : Holds fs s) (a_ : readArg s a = .ok x) (b_ : readArg s b = .ok y)
     (got : readArg s (if c.eval x y then l else r) = .ok n) : Matches (select fs c a b l r) n := by
   unfold select
   cases use_ : choose fs c a b
-  · cases left_ : c.eval x y <;> simp [left_] at got
-    · exact SSA.WordFacts.joined_right (h.read got)
-    · exact SSA.WordFacts.joined_left (h.read got)
+  · have rel := c.edge_sound x y
+    cases left_ : c.eval x y <;> rw [left_] at rel <;> simp [left_] at got
+    · exact SSA.WordFacts.joined_right (onArm_matches h _ a_ b_ rel got)
+    · exact SSA.WordFacts.joined_left (onArm_matches h _ a_ b_ rel got)
   · rw [h.choose use_ a_ b_] at got
     exact h.read got
 

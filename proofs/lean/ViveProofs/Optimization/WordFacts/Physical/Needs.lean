@@ -67,7 +67,7 @@ theorem result (held : Present c pc s (inputs pc site op)) (got : Calculates (Re
   · obtain ⟨x,y,a,b,rest⟩ := got
     exact ⟨x,y,read_ _ (.tail _ (.head _)) _ a,read_ _ (.head _) _ b,rest⟩
   · obtain ⟨x,y,a,b,rest⟩ := got
-    refine ⟨x,y,read_ _ (.tail _ (.tail _ (.tail _ (.head _)))) _ a,read_ _ (.tail _ (.tail _ (.head _))) _ b,read_ _ ?_ _ rest⟩
+    refine ⟨x,y,read_ _ (.tail _ (.tail _ (.tail _ (.head _)))) _ a,read_ _ (.tail _ (.tail _ (.head _))) _ b,read_ _ ?_ _ rest.1,rest.2⟩
     split <;> first | exact .head _ | exact .tail _ (.head _)
 
 def homes (g : Graph) (pc : Nat) :=

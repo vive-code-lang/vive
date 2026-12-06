@@ -24,6 +24,15 @@ private def joinedGuard (high : Arg) := check #[
     (SSA.WordFacts.decisions c).run' {}
   return (decide (.lit 3))[4]? == some true && ((decide (.reg 0))[4]?).isNone
 
+-- A selected endpoint inherits its edge's bound only when it is a comparand.
+#guard Id.run do
+  let endpoint := fun (below : Arg) =>
+    let p := check #[step 0 (.select .le 3 (.lit 16) (.reg 0) (.lit 0) below),
+      .step (.cmp .lt (.reg 3) (.lit 16)) 2 3, .ret true, .ret false]
+    let facts : Std.HashMap Nat Bool := (SSA.WordFacts.decisions (SSA.WordFacts.contextOf p #[])).run' {}
+    facts[1]?
+  return endpoint (.reg 0) == some true && (endpoint (.reg 1)).isNone
+
 -- Two latches advance by equal expressions through different temporary homes.
 -- A two-byte access uses a scaled, shifted index on one arm.
 private def joined (other : UInt64) : CheckedProc := check #[
