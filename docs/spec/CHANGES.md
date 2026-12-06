@@ -4,6 +4,19 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 447 / contract 460 — choose code names once per file
+
+Under [S-FRAME-003](../../surface/spec/SPEC.md#s-frame-003), a
+`codes:` line at the left margin selects the families for later
+procedures in that file. A body can replace that selection. With
+several families, qualify sets and shared names. The compiler checks
+that each relative member is unique after static row substitution.
+Existing qualified names and single-family procedures need no edits.
+
+The Python SDK includes compiler diagnostics when printing a
+`CalledProcessError` traceback. The exception and its captured
+streams remain available to callers.
+
 ## Draft 446 / contract 459 — infer and transfer nested inputs
 
 Under [S-FRAME-002](../../surface/spec/SPEC.md#s-frame-002), a generic
@@ -7928,3 +7941,5 @@ Interface review at `86d1620fdbf6ea970aad29b1da29f5528f881aee`: Reviewed optiona
 Interface review at `e3680c3a09fb739db61223d78e3fe97f4af682f6`: Reviewed VC-013 function metadata, inline and grouped host declarations, cache reuse after edits and dynamic binding. The ordinary C calling convention and host obligations are unchanged.
 
 Interface review at `aa816cd092970bb51921c4fad5eaa609a2a3a389`: Reviewed S-FRAME-002 input storage, result and owner lifetimes, S-FRAME-003 discarded columns, package admission and the search and map clients.
+
+Interface review at `6ceb1ab6b6973591fc37b8714916d8cf9891496c`: Review file and procedure code names, static substitution, and the unchanged member values at the Core boundary
