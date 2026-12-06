@@ -210,6 +210,25 @@ fn caller(x) -> value accepted input
         assert observe(fn, 4) == (5, 1, 4)
 
 
+def check_tuple_binding(work):
+    fn = export(work, """places: word
+private fn swap_widths(a:u16, b:u32) -> first:u32, second:u16
+  return b, a
+
+fn caller(n) -> a b c
+  x, y := u16(n), u32(n +% 1)
+  if n
+    x, y := u16(word(y)), u32(word(x))
+    first, second := swap_widths(x,y)?
+    combined = word(first) * 10 + word(second)
+  else
+    combined = 0
+  return combined, word(x), word(y)
+""", [WORD])
+    assert observe(fn, 7) == (78, 7, 8)
+    assert observe(fn, 0) == (0, 0, 1)
+
+
 def check_scalar_order(work):
     fn = export(work, """places: word
 fn tick(edit n) -> old
@@ -373,6 +392,8 @@ fn caller(active) -> errors enabled all
 
 
 def main():
+    with tempfile.TemporaryDirectory() as directory:
+        check_tuple_binding(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_result_lifetimes(Path(directory))
     with tempfile.TemporaryDirectory() as directory:

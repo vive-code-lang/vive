@@ -1634,6 +1634,18 @@ def bindCall? (targets : Array Token) (expr : Expr) (declaration := false) : Com
   discard <| callResults call (some (targets.map (Destination.bind · declaration)))
   return true
 
+/-- Each initializer sees the enclosing bindings. Its result slot becomes
+    the new local directly, including for a borrow or an owned record. -/
+def declareTuple (names : Array Token) (values : Array Expr) : Compile Unit := do
+  let slots ← values.mapM fun e => do
+    if let some call ← expressionCall? e then
+      let #[slot] ← callResults call none | problem call.target "expected one result in this position"
+      return slot
+    let slot ← freshSlot (← bindingType e)
+    discard <| word e (some slot)
+    return slot
+  for (n,slot) in names.zip slots do nameLocal n slot
+
 def returnCall? (destinations : List String) (expr : Expr) : Compile Bool := do
   let some call ← expressionCall? expr | return false
   discard <| callResults call (some (destinations.toArray.map Destination.place))

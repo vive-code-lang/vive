@@ -253,20 +253,20 @@ private def recoveryHandler (site : Site) (body : Compile Unit) : Compile String
 private def tupleAssign : Compile Unit := do
   let mut names := #[← name]
   while ← accept "," do names := names.push (← name)
-  expect "="
+  let declaration ← accept ":="
+  unless declaration do expect "="
   let first ← syntaxP Surface.expression
-  let mut values := #[]
-  let mut destinations := #[]
-  for n in names do
-    destinations := destinations.push (← writablePlace n)
   if (← peek).text == ";" then
-    if ← bindCall? names first then
+    if ← bindCall? names first declaration then
       expect ";"
       return
   let mut exprs := #[first]
   while ← accept "," do exprs := exprs.push (← syntaxP Surface.expression)
   expect ";"
   unless exprs.size == names.size do problem names[0]! "tuple assignment arity mismatch"
+  if declaration then return ← declareTuple names exprs
+  let destinations ← names.mapM fun n => writablePlace n
+  let mut values := #[]
   if let some direct ← independentScalars destinations.toList exprs.toList then
     values := direct
   else

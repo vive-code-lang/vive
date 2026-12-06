@@ -268,17 +268,20 @@ def freshSlot (ty : String) : Compile String := do
 
 def freshWord := freshSlot "word"
 
-def declare (name : Token) (ty : String) (source : Option String := none) : Compile String := do
-  let st ← get
-  if st.scope.contains name.text then
-    problem name s!"duplicate local '{name.text}'"
-  let n ← if st.nested || st.types.contains name.text then fresh else pure name.text
-  localSlot n ty source
+/-- Introduce a lexical name after its backing slot has been selected. -/
+def nameLocal (name : Token) (n : String) (localOnly := true) : Compile Unit := do
+  if (← get).scope.contains name.text then problem name s!"duplicate local '{name.text}'"
   modify fun s => {s with
-    newlyDeclared := if source.isNone then n :: s.newlyDeclared else s.newlyDeclared
+    newlyDeclared := if localOnly then n :: s.newlyDeclared else s.newlyDeclared
     bindings := s.bindings.insert name.text n
     scope := s.scope.insert name.text
     cursor := {s.cursor with placeNames := s.cursor.placeNames.insert name.text, fieldNames := s.cursor.fieldNames.erase name.text}}
+
+def declare (name : Token) (ty : String) (source : Option String := none) : Compile String := do
+  let st ← get
+  let n ← if st.nested || st.types.contains name.text then fresh else pure name.text
+  localSlot n ty source
+  nameLocal name n source.isNone
   return n
 
 /-- The non-source name fixes the physical root across lexical shadows.

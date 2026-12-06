@@ -92,6 +92,23 @@ call can construct it in that local. Splitting the declaration and
 assignment or using a type alias preserves this choice. You still
 have to return, move or drop the owner on every exit that holds it.
 
+Use `:=` to introduce several locals with different types in one scope.
+Each initializer sees the surrounding names. A single call can supply
+all the results.
+
+```vive
+private fn dimensions(x y:word) -> rows:u16, pixels:u32
+  h, w := u16(y), u32(x)
+  return h, w
+
+fn area(x y:word) -> size:word
+  h, w := dimensions(x,y)?
+  return word(h) * word(w)
+```
+
+With `=`, different branches can fill the same procedure-local places.
+With `:=`, the names belong to the current block.
+
 When building a record, use `..` for fields with matching local
 names. Append a scalar literal to supply the same literal to those
 fields. For example, these constructors use the declared field order.
