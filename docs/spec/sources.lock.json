@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "688fc2fcc078a3c39eee9456fb06d6925318bf70",
+  "reviewed_commit": "844bb5ece6bb5231b74b5e046506cf7ca92f9cb7",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18910,5 +18910,5 @@
       "path": "core/Vive/Surface/Frame/Logical/Inputs.lean"
     }
   ],
-  "review_reason": "Review scoped refusal cleanup, captured collection edits and literal replacements on integer map edges."
+  "review_reason": "Review the independent scoped owner reader, captured edits and the last wide result of a store."
 }
