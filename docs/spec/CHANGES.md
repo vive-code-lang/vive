@@ -4,6 +4,20 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 444 / contract 457 — scope field and code names
+
+Under [S-FRAME-003](../../surface/spec/SPEC.md#s-frame-003), a braced
+template parameter replaces only explicit occurrences of that name in
+braces. This lets a caller use a variable named `field` while a library
+iterates over `{field}`. The [record operations](../../surface/SYNTAX.md#visit-and-copy-record-fields)
+and grouped acquisitions now preserve caller names. Use `FillFields`
+to assign the same value to selected fields in order.
+
+An indented procedure can select [one code family](../../surface/SYNTAX.md#choose-a-code-family-for-one-procedure)
+with `codes: State`. A following `::Ready` then means `State::Ready`.
+These rules leave the Core ABI and arithmetic modes unchanged.
+Use this edition to compile source or import templates with braced parameters.
+
 ## Draft 443 / contract 456 — forward inputs and collect results
 
 Under [S-FRAME-001](../../surface/spec/SPEC.md#forward-named-places-and-select-continuations),
@@ -7881,3 +7895,5 @@ Interface review at `8effd3d515837bf3e4d7e383e4c5443cdc438f9e`: Reviewed allocat
 Interface review at `2420ce67887e934d0e7da1afb79e5b664e87a05b`: Reviewed native loan publication and source selection for shared host entries.
 
 Interface review at `be01dc0b6360c43af601f9d23fc477923f69e60d`: Reviewed input-only forwarding, agreement with the source reader and fresh public results of C++ status entries.
+
+Interface review at `86d1620fdbf6ea970aad29b1da29f5528f881aee`: Reviewed optional code families in logical bodies and explicit interpolation in templates, including nested selectors, source locations and archived clients.

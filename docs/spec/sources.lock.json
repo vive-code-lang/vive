@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "be01dc0b6360c43af601f9d23fc477923f69e60d",
+  "reviewed_commit": "86d1620fdbf6ea970aad29b1da29f5528f881aee",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18760,5 +18760,5 @@
       "path": "core/Vive/Core/Loans/Homes.lean"
     }
   ],
-  "review_reason": "Reviewed input-only forwarding, agreement with the source reader and fresh public results of C++ status entries."
+  "review_reason": "Reviewed optional code families in logical bodies and explicit interpolation in templates, including nested selectors, source locations and archived clients."
 }

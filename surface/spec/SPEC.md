@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.443 / contract 456.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `be01dc0b6360c43af601f9d23fc477923f69e60d`.
+> **Paired edition 0.1-draft.444 / contract 457.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `86d1620fdbf6ea970aad29b1da29f5528f881aee`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -1078,10 +1078,12 @@ code-rows = code-row, { code-row } ;
 code-row = code-member, { code-member }, NEWLINE | INDENT, code-rows, DEDENT ;
 code-member = code-name, [ "=", INT ] ;
 code-name = IDENT | reserved-word ;
-code-value = code-name, ":", ":", ( code-name | family-name ) ;
-code-number = INT | code-value ;
+code-value = code-name, relative-code ;
+relative-code = ":", ":", ( code-name | family-name ) ;
+(* Relative names and sets require a procedure default. *)
+code-number = INT | code-value | relative-code ;
 (* In logical bodies, nameof(Family, expression) uses ordinary call syntax. *)
-code-set = code-name, ":", ":", ( "*" | "[", [ code-name, { ",", code-name } ], "]" ) ;
+code-set = [ code-name ], ":", ":", ( "*" | "[", [ code-name, { ",", code-name } ], "]" ) ;
 code-attributes = "columns", code-column, { code-column }, NEWLINE, code-entries
                 | INDENT, code-attributes, DEDENT ;
 code-column = code-name, ":", ( ( "u8" | "u16" | "u32" | "u64" ), [ "<", code-name, ">" ]
@@ -1120,7 +1122,7 @@ family-name = [ code-name ], "{", CORE-NAME, "}", { code-name | INT | "{", CORE-
 family-symbol = ( code-name | family-name ), { ".", ( IDENT | family-name ) },
                 ( ":", ":", ( code-name | family-name | "*" )
                 | { "[", ( code-name | INT ), "]", { ".", ( IDENT | family-name ) } } ) ;
-family-constant = family-symbol | INT | FLOAT | BYTE-STRING ;
+family-constant = family-symbol | relative-code | INT | FLOAT | BYTE-STRING ;
 value-program = "module", path, ";", { import-decl }, { declaration } ;
 (* Package interfaces and implementation files accept these additional declarations. *)
 package-definition = "implements", IDENT, "(", [ IDENT, { ",", IDENT } ], ")", block ;
@@ -1244,7 +1246,8 @@ frame-guard = "guard", logical-values, [ "else", CORE-NAME | "->", CORE-NAME, ",
 logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ], [ progress ],
                     [ "[", ( "checked" | "wrapping" ), "]" ],
                     ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
-                    ( "=", logical-value, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
+                    ( "=", logical-value, NEWLINE | NEWLINE, INDENT, [ code-default ], logical-statements, DEDENT ) ;
+code-default = "codes", ":", code-name, NEWLINE ;
 logical-provider = provider-binding, [ provider-effect ], NEWLINE | region-binding, NEWLINE ;
 region-binding = [ "pub" ], "extern", "region", frame-word, logical-signature,
                  "=", CORE-NAME, CORE-NAME ;
@@ -1274,7 +1277,7 @@ frame-assignment = frame-index-store | frame-place, { ",", frame-place }, "=", l
 (* A space-delimited call starts with a named operation. Its operands
    begin with a symbol, literal or forwarded range. Their parts are adjacent. *)
 logical-operation = ( CORE-NAME | family-name ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
-logical-operand = ( CORE-NAME | family-name | INT | FLOAT | BYTE-STRING | ".." ), { frame-part } ;
+logical-operand = ( CORE-NAME | family-name | relative-code | INT | FLOAT | BYTE-STRING | ".." ), { frame-part } ;
 logical-update = frame-place, numeric-op, "=", logical-value ;
 frame-place = ( CORE-NAME | family-name ), { ".", CORE-NAME | "[", logical-value, "]" } ;
 logical-values = logical-value, { ",", logical-value } ;
@@ -1287,7 +1290,7 @@ frame-value-arguments = frame-value-argument, { ",", frame-value-argument } ;
 frame-value-argument = [ CORE-NAME, ":" ], logical-value | "..", [ field-literal ]
                      | ( "edit" | "move" ), frame-place, { frame-place } ;
 field-literal = [ "-" ], ( INT | FLOAT ) | "true" | "false" ;
-frame-primary = family-name | atom | code-value | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
+frame-primary = family-name | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
               | "(", [ logical-values ], ")" | "[", [ logical-values ], "]" ;
 logical-field-offset = "edit", CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, "(", logical-values, ")" ;
