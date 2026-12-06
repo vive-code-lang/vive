@@ -135,8 +135,9 @@ def initial (source : Frame.Source) (origin : String) : Context × Environment :
   let clearSuccess := source.body.logical.elim [] (fun l => l.clearSuccess.filter scalar)
   let clearFailure := source.body.logical.elim [] (fun l => l.clearFailure.filter scalar)
   let calls := source.environment.calls.enter source.declaration.procedure.get!.name
+  let scope : Scope := {ambient := source.body.logical.any (·.arithmetic.ambient)}
   return (⟨source, origin, calls, clearSuccess, clearFailure, Thunk.pure {}, ⟨_,rfl⟩, {}⟩,
-          {types, implicitPlaces := Std.HashSet.ofList (declared.map (·.name))})
+          {types, scope, implicitPlaces := Std.HashSet.ofList (declared.map (·.name))})
 
 def Context.workerName (ctx : Context) (kind suffix : String) : Surface.Frame.WorkerName :=
   let state : Surface.Frame.State := {

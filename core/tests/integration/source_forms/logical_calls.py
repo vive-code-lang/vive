@@ -1330,6 +1330,12 @@ def check_framed(work):
     assert proof["status"] == "proved", proof["firstUnsupported"]
 
 
+def check_ambient_mode(work):
+    for prefix in ("arithmetic checked ambient\nfn caller", "fn caller [wrapping ambient]"):
+        (work / "caller.vive").write_text(f"{prefix} x y:f64 -> :f64 = x + y\n")
+        check_framed(work)
+
+
 def check_prefix_count(work):
     source = """places: word
 arithmetic wrapping
@@ -1941,7 +1947,7 @@ def main():
         check_imported_field_defaults, check_contextual_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,
         check_indexed_methods, check_indexed_places, check_projected_capture,
-        check_initializer_scope, check_scalar_order, check_prefix_count,
+        check_initializer_scope, check_scalar_order, check_ambient_mode, check_prefix_count,
         check_traversal, check_return_order, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,
         check_forwarded_scope, check_extraction, check_private_calls,
