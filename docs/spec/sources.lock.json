@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "551afcb7e30932ecb998eac72af560009d710a90",
+  "reviewed_commit": "a43d2685b9c4e24053c31a22620676437e3efd47",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18802,5 +18802,5 @@
       "path": "core/Vive/Source/NumericTables.lean"
     }
   ],
-  "review_reason": "Review expected record construction, integer representation and mixed links"
+  "review_reason": "Review lexical code selection, typed loans, packed transfers and integer rounding"
 }

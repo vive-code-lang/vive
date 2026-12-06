@@ -57,6 +57,17 @@ Packed readers use the callable table interface so they can link to a
 replacement of a different shape. The optimized unit replay accounts
 for the sharing mode and each table shape on a recorded boundary.
 
+A file or procedure can use `codes: Color::*, Status` to read members of
+`Color` as bare values. Places keep their existing meaning. Qualify an
+ambiguous name or a read that could instead refer to later storage.
+
+`RoundedInteger` specializes a scalar conversion using a named rounding
+operation and clamps the rounded result to the destination range. The
+optimizer can lend an immutable field to a read-only worker when the
+call cannot observe the address of the original copy. A loop can also
+transfer fields backwards and copy complete pairs while keeping the
+neighbouring field intact. Short or failing transfers resume in order.
+
 Existing code needs no migration for these forms.
 
 ## Draft 452 / contract 465 — share declarations and borrow selected fields
@@ -8179,3 +8190,5 @@ Interface review at `8852d62f78629ca7370201e1eee5f79599768e94`: Review grouped d
 Interface review at `071e05a3ceaa78f869e9947397a392ac697e7a49`: Review grouped header openings, static ordinals and literal table workers
 
 Interface review at `551afcb7e30932ecb998eac72af560009d710a90`: Review expected record construction, integer representation and mixed links
+
+Interface review at `a43d2685b9c4e24053c31a22620676437e3efd47`: Review lexical code selection, typed loans, packed transfers and integer rounding
