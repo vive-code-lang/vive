@@ -20,7 +20,7 @@ static for convert up in [f64_ceil_u64 1, f64_trunc_u64 0]
 # Explicit directions and saturating bounds operate on raw IEEE bits.
 codes IntegerRounding = NearestEven TowardZero Upward Downward
 
-fragment SaturateIntegerBits(format, carrier, flush_subnormals, nan_to_max)
+fragment SaturateIntegerBits(format, carrier, flush_subnormals, nan_to_max, truncating)
   fraction = format.fraction_bits
   bias = format.exponent_bias
   capacity = carrier.bit_width
@@ -32,8 +32,8 @@ fragment SaturateIntegerBits(format, carrier, flush_subnormals, nan_to_max)
   magnitude := input & (sign_bit - 1)
   exponent := magnitude >> carrier(fraction)
 
-  # Align the leading one below one bit reserved for the rounding carry.
-  top = capacity - 2
+  # A rounding carry needs one free bit. A truncation can use the full carrier.
+  top = capacity - 2 + truncating
   fixed := ((magnitude & (unit - 1)) | unit) << carrier(top - fraction)
   shift := (carrier(bias + top) -% exponent) & carrier(capacity - 1)
   mask := (carrier(1) << shift) - 1
@@ -42,30 +42,38 @@ fragment SaturateIntegerBits(format, carrier, flush_subnormals, nan_to_max)
   if direction != IntegerRounding::NearestEven
     adjustment = if direction == away then mask else 0
   rounded := (fixed +% adjustment) >> shift
-  # Below 0.5 only directed rounding away from zero can yield one.
-  if exponent < carrier(bias - 1)
+  # The low exponent threshold is 0.5 for rounding and 1 for truncation.
+  if exponent < carrier(bias - 1 + truncating)
     tiny = if flush_subnormals then word(exponent) else word(magnitude)
     rounded = if tiny && direction == away then 1 else 0
   # The upper half of the unsigned carrier has no representable fractions.
-  if !signed && exponent == carrier(bias + top + 1) then rounded = fixed << 1
+  if !truncating && !signed && exponent == carrier(bias + top + 1) then rounded = fixed << 1
 
   upper := (carrier(carrier.max) >> carrier(capacity - width)) >> carrier(signed)
-  limit := upper
-  if negative then limit = if signed then upper +% 1 else 0
-  if rounded > limit || exponent >= carrier(bias + width - signed)
-    rounded = limit
-  if negative then rounded = 0 -% rounded
+  # Complementing the positive endpoint gives the signed negative limit.
+  carry = !truncating && rounded > upper
+  sign_mask := carrier(0) -% carrier(negative)
+  rounded = (rounded ^ sign_mask) -% sign_mask
+  if carry || exponent >= carrier(bias + width - signed)
+    rounded = upper ^ sign_mask
+  if negative && !signed then rounded = 0
   if magnitude > infinity then rounded = if nan_to_max then upper else 0
   value = word(rounded)
 
 family SaturatingInteger(convert, format, carrier, flush_subnormals, nan_to_max)
   fn convert(bits width signed direction:word) -> value:word
-    expand SaturateIntegerBits(format, carrier, flush_subnormals, nan_to_max)
+    expand SaturateIntegerBits(format, carrier, flush_subnormals, nan_to_max, 0)
 
 family SaturatingField(convert, format, carrier, count, is_signed, flush_subnormals, nan_to_max)
   fn convert(bits direction:word) -> value:word
     width, signed = count, is_signed
-    expand SaturateIntegerBits(format, carrier, flush_subnormals, nan_to_max)
+    expand SaturateIntegerBits(format, carrier, flush_subnormals, nan_to_max, 0)
+
+family RoundedInteger(convert, format, carrier, round, nan_to_max)
+  fn convert(raw width signed:word) -> value:word
+    bits = round(raw)?
+    direction = IntegerRounding::TowardZero
+    expand SaturateIntegerBits(format, carrier, false, nan_to_max, 1)
 
 static for source in [f32, f64]
   instantiate SaturatingInteger({source}_bits_to_saturating_int, source, word, false, false)
@@ -75,5 +83,5 @@ family SaturatingCast(convert, F, I)
   fn convert(x:F, direction:word) -> result:I
     bits = x.bits
     width, signed = I.bit_width, I.is_signed
-    expand SaturateIntegerBits(F, word, false, false)
+    expand SaturateIntegerBits(F, word, false, false, 0)
     return I.from_bits(value)

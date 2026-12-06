@@ -218,6 +218,7 @@ fn signed_byte(bits:word) -> result:word
   return round_field(bits, IntegerRounding::NearestEven)?
 ```
 
+Use `RoundedInteger(name, format, carrier, round, nan_to_max)` when a separate procedure chooses the rounding rule. The worker `name(raw, width, signed)` calls `round(raw)?` once, then interprets the returned bits as the chosen IEEE format, truncates toward zero and clamps to the requested integer range. The caller supplies the rounding procedure and its effects. For example, `instantiate RoundedInteger(store_rounded, f32, word, round_single, true)` uses `round_single` for binary32 and maps NaNs to the positive endpoint.
 
 ## Use the host floating-point environment
 

@@ -154,6 +154,22 @@ def saturating_integer(lib):
                         result = C.c_int8()
                         assert byte(bits, direction, result) and result.value == value
 
+    checked = lib.vive_rounded_field
+    checked.argtypes = [C.c_uint64] * 3 + [C.POINTER(C.c_uint64)]
+    checked.restype = C.c_bool
+    for bits, count, signed, expected in (
+        (0xbfe00000, 8, 1, -1),
+        (0xff800000, 16, 1, -32768),
+        (0xffc00001, 8, 1, 127),
+        (0x5f000000, 64, 0, 1 << 63),
+        (0x5f800000, 64, 0, (1 << 64) - 1),
+    ):
+        out = C.c_uint64()
+        assert checked(bits, count, signed, out)
+        assert out.value == expected % (1 << 64)
+    out = C.c_uint64(17)
+    assert not checked(1 << 32, 8, 1, out) and out.value == 17
+
 
 def binary16(lib):
     exact = lib.vive_f16_bits_to_f32_bits
@@ -271,6 +287,12 @@ if __name__ == '__main__':
                 custom.write_text(source.read_text() + """
 instantiate SaturatingField(flush_high, f32, u32, 8, 1, true, true)
 instantiate SaturatingCast(to_byte, f32, i8)
+
+private fn checked_bits(raw:word) -> bits:word
+  guard raw <= u32.max
+  return raw
+
+instantiate RoundedInteger(rounded_field, f32, word, checked_bits, true)
 """)
                 source = custom
             subprocess.run([CORE/'.lake/build/bin/nativeC', 'export-many', source,
