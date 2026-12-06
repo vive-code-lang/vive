@@ -86,6 +86,12 @@ When a contract changes, prepend an entry naming the edition, contract revision,
   checks the active helper before using its flat-address proof. A
   resident edit checks the index even when its callback never refuses.
 
+- A [packed transpose](../../core/std/README.md) on little-endian
+  AArch64 can split records into three, six or twelve columns. The
+  optional native provider handles the tail in the same byte extent.
+- Exported entries sharing one state disposer also share the bound
+  frame declarations and integer helpers in their C translation unit.
+
 Existing callers need no changes.
 
 ## Draft 455 / contract 468 — share row algorithms and call signatures
@@ -8591,3 +8597,5 @@ Interface review at `0eb6e8a08b05689022dc01c2816fdd1cc25aa8ed`: Review typed pac
 Interface review at `b42fa0a2485e38936cedd23f555f68f4af69a613`: Review shared carrier names, repeated packed views, static stride queries and BF16 half selection.
 
 Interface review at `2b394476a3d8702fc933ca0facc2c99c46a7286f`: Review shared byte permissions, anchored positions, paired windows and typed table and frame access.
+
+Interface review at `02afc3ed2abd5171818a1324d3adde8ac108090d`: Review checked ordinal products, shared C declarations and the native packed transpose.

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "2b394476a3d8702fc933ca0facc2c99c46a7286f",
+  "reviewed_commit": "02afc3ed2abd5171818a1324d3adde8ac108090d",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18901,5 +18901,5 @@
       "path": "core/Vive/Core/IR/ByteLayout.lean"
     }
   ],
-  "review_reason": "Review shared byte permissions, anchored positions, paired windows and typed table and frame access."
+  "review_reason": "Review checked ordinal products, shared C declarations and the native packed transpose."
 }
