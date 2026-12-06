@@ -4,6 +4,24 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 446 / contract 459 — infer and transfer nested inputs
+
+Under [S-FRAME-002](../../surface/spec/SPEC.md#s-frame-002), a generic
+call can use the types of its other arguments and results to infer
+the type of a nested expression. A consuming parameter can take a
+computed value, and `using name:Type = expression` can set its type.
+Existing local owners still require `move`. Evaluation order and
+the checked states on each exit are unchanged.
+
+Under [S-FRAME-003](../../surface/spec/SPEC.md#s-frame-003), a bare
+`_` in a static loop skips a column. Rename any such column whose
+value you intended to substitute. Each nested loop may skip its
+own columns. Named template parameters keep their meaning.
+
+See the [hash map](../../core/std/owned-collections.md#use-a-hash-map)
+and [partition search](../../core/std/README.md#find-the-first-index-that-fails-a-test)
+for examples. Both additions use the existing Core calling convention.
+
 ## Draft 445 / contract 458 — publish C function signatures
 
 Under [VC-013](../../core/spec/SPEC.md#vc-013), a library can export
@@ -7908,3 +7926,5 @@ Interface review at `be01dc0b6360c43af601f9d23fc477923f69e60d`: Reviewed input-o
 Interface review at `86d1620fdbf6ea970aad29b1da29f5528f881aee`: Reviewed optional code families in logical bodies and explicit interpolation in templates, including nested selectors, source locations and archived clients.
 
 Interface review at `e3680c3a09fb739db61223d78e3fe97f4af682f6`: Reviewed VC-013 function metadata, inline and grouped host declarations, cache reuse after edits and dynamic binding. The ordinary C calling convention and host obligations are unchanged.
+
+Interface review at `aa816cd092970bb51921c4fad5eaa609a2a3a389`: Reviewed S-FRAME-002 input storage, result and owner lifetimes, S-FRAME-003 discarded columns, package admission and the search and map clients.
