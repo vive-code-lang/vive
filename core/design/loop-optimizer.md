@@ -124,6 +124,10 @@ loop. It uses the second bound only while the output fits. The
 physical addresses it assumes are representable.
 An address with a reverse stride may wrap on purpose. Reaching a valid
 cell that way cannot justify dropping a checked multiplication.
+The compiler collects the tightest bound for each cursor when a
+lane first needs one. Later terms share that table.
+[`Body.upperBounds_eq`](../Vive/Core/Optimize/Loops/Lanes/Expression.lean)
+shows that each term gets the same bound as scanning every fitted span.
 
 For an integer map with independent table reads, the prefix covers
 a whole number of groups. It uses the original table base and

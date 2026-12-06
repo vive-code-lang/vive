@@ -175,9 +175,9 @@ theorem Term.bound_of_eval (term : Term) (bound : Bounded values bounds)
           simp [hy,hn] at result
           have h₁ := yes.bound_of_eval bound hy
           have h₂ := no.bound_of_eval bound hn
-          simp only [Term.upperBound,isMin,if_true]
+          simp only [Term.upperBound,Term.boundWith,isMin,if_true]
           omega
-    · simp only [Term.upperBound,isMin,Bool.false_eq_true,↓reduceIte]
+    · simp only [Term.upperBound,Term.boundWith,isMin,Bool.false_eq_true,↓reduceIte]
       cases tested : test.eval? input values with
       | none => simp [Term.eval?,tested] at observed
       | some branch =>
@@ -201,7 +201,7 @@ private theorem Body.values_bounded (body : Body) (got : body.values? input = so
     (spans : List Span := []) (fits : liveSpans input spans := by simp [liveSpans]) :
     Bounded values (body.upperBounds spans) := by
   rw [Body.values?,← Array.foldlM_toList] at got
-  rw [Body.upperBounds,← Array.foldl_toList]
+  rw [Body.upperBounds_eq,← Array.foldl_toList]
   exact fold_bounds fits body.terms.toList ⟨rfl,by simp⟩ got
 
 /-- Every value supplied by a successfully prepared lane fits the cap used
