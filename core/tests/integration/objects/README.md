@@ -24,6 +24,21 @@ core/.lake/build/bin/vive run core/tests/integration/objects/packets.vive roundt
 
 `roundtrip` constructs a packet whose first sample is −13. It boxes the packet, moves the box descriptor, borrows the packet through the new descriptor and copies the first sample before dropping the box. Run `python3 core/tests/integration/objects/check.py` from the root after the build. The [runner](check.py) compiles an independent [C caller](client.c) that declares the packet with an ordinary C array and checks size, alignment and offsets against the generated header.
 
+## Edit a boxed store
+
+In [`edit_child`](storage.vive), `store` owns the slot table at a stable
+address. `store[0][0]` selects its first slot. The handler writes a new
+value before deciding whether to accept it.
+
+<!-- vive:run -->
+```sh
+core/.lake/build/bin/vive run core/tests/integration/objects/storage.vive edit_child 0 0
+```
+
+The result is zero. The handler refused after writing zero, and the edit
+survived. Change the first argument to `1`. The box has only one item,
+so the handler never runs and the stored value stays at 7.
+
 ## Measure storage without creating it
 
 [`packet_page`](packets.vive) returns the size and alignment of a

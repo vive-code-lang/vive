@@ -10,13 +10,18 @@ open Reference
 private theorem written_on_edge {op : Op} {i : Nat}
     (kept : (written true op).any (fun changed => !changed.contains i)) (ok : Bool) :
     ∃ changed, written ok op = some changed ∧ i ∉ changed := by
-  cases op
-  case host h =>
-    refine ⟨h.destination.toList, rfl, ?_⟩
-    simpa [written,List.contains_iff_mem] using kept
-  all_goals cases ok <;> simp_all [written,Range.writtenSlots,List.contains_iff_mem]
-  all_goals cases ‹PlacePath› with
-    | mk indirect fields => cases indirect <;> simp_all [written,Range.writtenSlots,List.contains_iff_mem]
+  have policy : written ok op = written true op ∨
+      (written ok op = Range.writtenSlots ok op ∧ written true op = Range.writtenSlots true op) := by
+    unfold written
+    split <;> first | exact .inl rfl | exact .inr ⟨rfl,rfl⟩
+  rcases policy with same | ⟨edge,success⟩
+  · rw [same]
+    cases h : written true op with
+    | none => simp [h] at kept
+    | some xs => exact ⟨xs,rfl,by simpa [h,List.contains_iff_mem] using kept⟩
+  · rw [edge]
+    rw [success] at kept
+    exact Range.preservesSlot_on_edge kept ok
 
 /-- Identical operands need only the result initialization. The other
     expansion can restore only its three actuals, on either return edge. -/
@@ -66,8 +71,8 @@ theorem reference_writes (raw : runOp policy s m op = .ok out)
     obtain ⟨_,_,done⟩ := Result.bind_ok raw
     cases done
     obtain ⟨indirect,fields⟩ := path
-    cases indirect <;> simp [written,Range.writtenSlots] at known
-    subst changed; exact Range.set_other dst _
+    cases indirect <;> cases known
+    exact Range.set_other dst _
   case openSlice dst source start count =>
     obtain ⟨_,_,next⟩ := Result.bind_ok raw
     dsimp only at next

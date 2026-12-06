@@ -14,7 +14,7 @@ private theorem worker (ok : editWorker n spelling sym d kind = .ok pair) : Atta
   rcases selected ok with ok | ok <;> try contradiction
   rcases selected ok with ok | ok <;> try contradiction
   cases kind with
-  | slots | view | array _ => cases Except.ok.inj ok; exact .fixed rfl rfl rfl
+  | slots | cell | view | array _ => cases Except.ok.inj ok; exact .fixed rfl rfl rfl
   | buffer | child =>
     cases Except.ok.inj ok
     refine .fixed rfl ?_ ?_

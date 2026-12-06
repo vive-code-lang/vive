@@ -262,7 +262,7 @@ The [nested sheet](../core/tests/integration/objects/storage.vive)
 uses two slot stores and a buffer. The source reader associates each
 editor with its subscript and the remaining indices. The workers pass
 `workerSafety`. The `sourceFramed` proof of the complete assignment
-does not yet cover sparse stores.
+does not yet cover sparse stores or boxed cells.
 
 When cases follow the same rule, generate the arms of a single
 `match`. This [queue reader](../core/tests/integration/packages/queue/jobs.vive)
@@ -684,6 +684,34 @@ cd core
 ```
 
 With input 3, `bump` increments the field to 4. Its guard `pair.a < 4` fails, so `on fail return 7` returns marker 7. The caller sees the edited field and combines it with the marker as `(4 << 4) | 7`. The [loan rules](spec/SPEC.md#vc-005) describe how long a field reference can live. The [cleanup example](spec/SPEC.md#framed-refusal-cleanup) follows a refusal through several handlers.
+
+### Edit an optional boxed child
+
+Use `cell<T>` when moving the owner must leave its item at the same address.
+Index zero names the item. For example, a recursive tree can store a child
+only on branches that have one.
+
+```vive
+private variant Branch = End | Next child:cell<Node>
+private record Node visits:word child:Branch
+
+private fn visit(edit node:Node)
+  node.visits += 1
+  visit_child(edit node.child)?
+
+private fn visit_child(edit child:Branch)
+  if child.tag == Branch::End return
+  with edit child as Next(box)?
+    visit(edit box[0])?
+```
+
+Giving the helper just the branch leaves its sibling fields in place.
+For a node in a collection, call `visit_child(edit nodes[i].child)?`.
+The helper can open the selected arm with `with edit`. It updates the original
+child and the block restores the arm even if the call refuses. Use
+`&box[0]` for a shared read. No new allocation is needed to edit the
+child. The [worked example](../core/tests/integration/objects/README.md#edit-a-boxed-store)
+keeps a collection inside the box.
 
 ### Edit an arm of a nested variant
 

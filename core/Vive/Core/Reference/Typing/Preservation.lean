@@ -45,7 +45,7 @@ theorem Realizes.step (forms : RecordForms g.records) (tags : WordTags g.records
   case pack | unpack | inject | caseOf => exact st.aggregateSlots forms tags types reads ran pass rfl
   case init | sinit | sput | stake | put | take | smove | exchangeField | smoveWithin | srotate | reserve | returnOctets =>
     exact st.collections types.1 reads ran pass rfl
-  case cellNew | cellTake | shrinkTo | swap | reverseRange | exchange => exact st.denseSlots types.1 reads ran pass rfl
+  case cellNew | cellTake | cellStorage | shrinkTo | swap | reverseRange | exchange => exact st.denseSlots types.1 reads ran pass rfl
   case copyWithin | copyFromSlice | appendSlice | extendWithin => exact st.copies types.1 reads ran rfl
   case compactOpen | compactClose | compactNext | compactNextBack | compactKeep | compactLast =>
     exact st.cursor types reads ran pass rfl

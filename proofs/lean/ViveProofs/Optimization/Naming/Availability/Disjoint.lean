@@ -28,6 +28,10 @@ theorem disjoint (is_ : Primitive op) (types : Shape g op) : Disjoint op := by
   case object.restore => split at take <;> simp at take
   all_goals simp [Shape,Destination] at types
   all_goals subst_vars <;> first | contradiction | exact types.1.1 take | exact types.1.1 put | exact types.1 rfl | skip
+  case cellStorage narrow =>
+    obtain ⟨_,_,src,dst⟩ := types
+    have same := src.symm.trans dst
+    cases narrow <;> contradiction
   all_goals first
     | have eq := congrArg sizeOf types; simp at eq
     | obtain ⟨one,t,_,eq⟩ := types; rw [←eq] at one; contradiction

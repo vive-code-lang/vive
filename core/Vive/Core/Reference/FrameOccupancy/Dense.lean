@@ -17,6 +17,14 @@ theorem Handled.no (seen : Matches rs args a s) :
     Handled rs args s m ⟨false,s,m⟩ ⟨yes,some a⟩ := ⟨⟨_,rfl,seen⟩,fun _ => unchanged _ _⟩
 
 def dense (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Option Edges
+  | .cellStorage dst src narrow => do
+    let target ← match narrow, a[src]!.kind with
+      | true, some (.buffer t) => some (Layout.cell t)
+      | false, some (.cell t) => some (Layout.buffer t)
+      | _, _ => none
+    if src ≠ dst ∧ disposable rs a[dst]! then
+      return ⟨(a.set! src .vacant).set! dst (.data target), if narrow then some a else none⟩
+    none
   | .cellNew dst src => do
     let .cell t := typed dst | none
     if src ≠ dst ∧ disposable rs a[dst]! ∧ a[src]!.fits (layout rs t) then
@@ -40,6 +48,50 @@ def dense (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Optio
       if valid then some ⟨a.set! item (Fact.store k),some a⟩ else none
     else none
   | _ => none
+
+/-- The existing allocation changes hands exactly when its shape fits. -/
+theorem cellStorage_effect (read : liveAt s src = .ok (.buffer cap xs)) :
+    runOp policy s m (.cellStorage dst src narrow) =
+      .ok (if narrow = false ∨ (cap = 1 ∧ xs.size = 1) then
+        ⟨true,(s.set! src none).set! dst (some (.buffer cap xs)),m⟩ else ⟨false,s,m⟩) := by
+  simp only [runOp,readBuffer,read,pure,Except.pure,bind,Except.bind]
+  cases narrow <;> simp
+  by_cases capacity : cap = 1 <;> by_cases size : xs.size = 1 <;> simp [capacity,size]
+
+/-- Both descriptors own the same value and charge. Only narrowing may refuse. -/
+theorem cell_storage (shape : Shaped rs (if narrow then .buffer t else .cell t) v)
+    (read : liveAt s src = .ok v) (ran : runOp policy s m (.cellStorage dst src narrow) = .ok out) :
+    (out = ⟨true,(s.set! src none).set! dst (some v),m⟩ ∧
+      Shaped rs (if narrow then .cell t else .buffer t) v) ∨ (narrow = true ∧ out = ⟨false,s,m⟩) := by
+  cases narrow
+  · cases shape with
+    | cell item =>
+      rw [cellStorage_effect read] at ran
+      cases ran
+      exact .inl ⟨rfl,.buffer (by simpa using item)⟩
+  · cases shape with
+    | @buffer xs _ cap items =>
+      rw [cellStorage_effect read] at ran
+      simp only [Bool.true_eq_false,false_or] at ran
+      split at ran
+      · rename_i fits
+        obtain ⟨rfl,size⟩ := fits
+        obtain ⟨v,rfl⟩ := Array.size_eq_one_iff.mp size
+        cases ran
+        exact .inl ⟨rfl,.cell (items v (by simp))⟩
+      · cases ran; exact .inr ⟨rfl,rfl⟩
+
+theorem storage_transferred (seen : Matches rs args a s)
+    (kind : a[src]!.kind = some (if narrow then .buffer t else .cell t))
+    (ne : src ≠ dst) (free : Room s dst) (raw : runOp policy s m (.cellStorage dst src narrow) = .ok out) :
+    Handled rs args s m out ⟨(a.set! src .vacant).set! dst (.data (if narrow then .cell t else .buffer t)),
+      if narrow then some a else none⟩ := by
+  obtain ⟨v,read,shape⟩ := seen.operand (.inr kind)
+  rcases cell_storage shape read raw with ⟨rfl,item⟩ | ⟨rfl,rfl⟩
+  · refine ⟨(seen.put src (f := .vacant) rfl).put dst ⟨v,rfl,item⟩,fun _ => preserved fun key => ?_⟩
+    have source := source_slot read
+    exact key.pair (inFrame source) free.1 ne (by simp [source,free.2 key])
+  · exact .no seen
 
 theorem cell_consumed (seen : Matches rs args a s) (kind : a[src]! = .data (.cell t))
     (ne : src ≠ dst) (free : Room s dst) (raw : runOp policy s m (.cellTake src dst) = .ok out) :
@@ -68,6 +120,15 @@ theorem dense_sound (seen : Matches rs args a s)
     (raw : runOp policy s m op = .ok out) (check : dense rs a typed op = some e) :
     Handled rs args s m out e := by
   cases op <;> try contradiction
+  case cellStorage dst src narrow =>
+    simp only [dense] at check
+    split at check <;> try contradiction
+    all_goals
+      rename_i t kind
+      simp only [bind,Option.bind] at check
+      split at check <;> cases check
+      rename_i fit
+      exact storage_transferred seen (t := t) kind fit.1 (room seen fit.2) raw
   case cellNew dst src =>
     simp only [dense] at check
     split at check <;> try contradiction

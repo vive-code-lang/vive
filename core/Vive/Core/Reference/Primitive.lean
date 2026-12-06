@@ -745,6 +745,10 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
       | _ => throw "reference: expected element storage"
     let some v := value | return ⟨false, slots, mem⟩
     return ⟨true, slots.set! dst (.some (.reference v)), mem⟩
+  | .cellStorage dst src narrow => do
+    let (cap, cells) ← readBuffer slots src
+    if narrow && (cap != 1 || cells.size != 1) then return ⟨false, slots, mem⟩
+    return ⟨true, (slots.set! src none).set! dst (some (.buffer cap cells)), mem⟩
   | .cellNew dst item => do
     let (allowed, mem) := Reference.request policy mem 1
     if !allowed then return ⟨false, slots, mem⟩

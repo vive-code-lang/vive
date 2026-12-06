@@ -490,6 +490,16 @@ pub fn put(edit groups:buffer<Cell>, index:word) -> out:word {
   let buffers ← IO.ofExcept (Compiler.fromFiles input)
   let catalog := fileCatalog input buffers
   framedEdits catalog buffers [("set_item", "17", "18"), ("edit_buffer", "9", "8"), ("write_at", "index", "value")]
+  -- The outer cell must recover the edited slot table even when its handler refuses.
+  let (graph,names) ← IO.ofExcept (buffers.prepareRoots "edit_child")
+  let some box := graph.procs.find? (fun p => p.decl.args.head?.any (fun a => a.ty matches .cell _))
+    | throw (IO.userError "missing outer cell")
+  let some source := ResidentEdit.request? (← IO.ofExcept (Whole.read catalog names box.decl.name))
+    | throw (IO.userError "missing source cell edit")
+  let edit ← IO.ofExcept (ResidentEdit.bindWorker source buffers names graph box)
+  let broken := box.withCode (box.code.set! edit.adapter.proof.call.no (.ret false))
+  if (ResidentEdit.selected? graph broken).isSome then
+    throw (IO.userError "accepted refusal without restoring the resident")
   for q in buffers.procs do
     if q.decl.name.startsWith "_exchange_" then
       let .framed body ← IO.ofExcept (catalog.retained q.decl.name) | throw (IO.userError q.decl.name)

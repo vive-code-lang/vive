@@ -28,7 +28,7 @@ theorem Realizes.cost (forms : RecordForms g.records) (tags : WordTags g.records
   case pack | unpack | inject | caseOf => exact st.product_cost forms tags perm types reads rfl enough ran
   case init | sinit | sput | stake | put | take | smove | exchangeField | smoveWithin | srotate | reserve | returnOctets =>
     exact st.collection_cost perm types reads rfl ran
-  case cellNew | cellTake | shrinkTo | swap | reverseRange | exchange => exact st.dense_cost perm types reads rfl enough ran
+  case cellNew | cellTake | cellStorage | shrinkTo | swap | reverseRange | exchange => exact st.dense_cost perm types reads rfl enough ran
   case copyWithin | copyFromSlice | appendSlice | extendWithin => exact st.copy_cost dups types.1 reads ran rfl
   case compactOpen | compactClose | compactNext | compactNextBack | compactKeep | compactLast =>
     exact st.cursor_cost perm types reads rfl enough ran

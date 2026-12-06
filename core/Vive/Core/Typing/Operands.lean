@@ -262,6 +262,9 @@ def Shape (g : Env) : Op → Prop
   | .borrowCell d a _ => ((g.ty a).referent matches .array .. | .cell _ | .buf _ | .slots _ | .slice _) ∧
       (element (g.ty a).referent).map Ty.ref = some (g.ty d)
   | .relateRefs _ d a b => g.ty d = .word ∧ (g.ty a matches .ref _) ∧ g.ty a = g.ty b
+  | .cellStorage dst src narrow =>
+    Found (element (g.ty src)) fun t =>
+      g.ty src = (if narrow then .buf t else .cell t) ∧ g.ty dst = (if narrow then .cell t else .buf t)
   | .cellNew a e | .cellTake a e => g.ty a = .cell (g.ty e)
   | .exchangeField a _ f e => a ≠ e ∧ (g.ty a matches .slots (.named ..)) ∧
       (element (g.ty a) >>= g.fields >>= (·[f]?)) = some (g.ty e)

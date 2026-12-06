@@ -441,7 +441,7 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
   | .put buf elem | .compactKeep buf elem => unchanged do need buf; need elem; pure (mark s elem false)
   | .take buf elem | .compactNext buf elem | .compactNextBack buf elem => unchanged do
     need buf; available elem; requireState d s elem false; pure (mark s elem true)
-  | .cellNew dst src | .cellTake src dst => unchanged do
+  | .cellNew dst src | .cellTake src dst | .cellStorage dst src _ => unchanged do
     need src
     fresh dst
     pure (mark (mark s src false) dst true)

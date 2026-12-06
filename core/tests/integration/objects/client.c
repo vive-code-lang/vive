@@ -6,6 +6,8 @@
 #include "vive_lookup.h"
 #include "vive_mark.h"
 #include "vive_stamp_row.h"
+extern bool vive_narrow_cell(uint64_t, uint64_t, uint64_t *);
+extern bool vive_edit_child(uint64_t, uint64_t, uint64_t *);
 extern bool vive_chain(uint64_t, uint64_t *);
 extern bool vive_detached(uint64_t, uint64_t *);
 extern bool vive_loan_items(uint64_t, uint64_t, uint64_t, uint64_t *);
@@ -61,6 +63,12 @@ int main(void) {
     assert(vive_descriptor_geometry(&row_size, &slice_size, &view_align, &ref_size));
     assert(row_size == sizeof(vv_bytes) && slice_size == sizeof(vv_slice));
     assert(view_align == _Alignof(vv_mutbytes) && ref_size == sizeof(const Packet *));
+    assert(vive_narrow_cell(1, 0, &value) && value == 8);
+    assert(!vive_narrow_cell(1, 1, &value));
+    assert(vive_narrow_cell(2, 0, &value) && value == 1);
+    assert(vive_edit_child(0, 3, &value) && value == 10);
+    assert(vive_edit_child(0, 0, &value) && value == 0);
+    assert(vive_edit_child(1, 3, &value) && value == 7);
     assert(vive_detached(0, &value) && value == 33);
     assert(vive_detached(1, &value) && value == 17);
     assert(vive_detached(2, &value) && value == 17);

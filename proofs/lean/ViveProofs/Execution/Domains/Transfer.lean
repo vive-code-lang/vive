@@ -58,6 +58,7 @@ theorem State.advance (h : State g s) (forms : RecordForms g.records) (tags : Ty
   case init | sinit => exact h.initializes shape ran rfl
   case cellNew => exact h.cellNew shape ran
   case cellTake => exact h.cellTake shape ran
+  case cellStorage => exact h.cellStorage shape ran
   case exchange => exact h.exchange shape ran
   case smove | smoveWithin | srotate | sput | stake | exchangeField => exact h.sparse shape ran rfl
   case put | take | shrinkTo | swap | reverseRange => exact h.dense shape ran rfl

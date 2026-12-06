@@ -15,6 +15,7 @@ inductive Kind where
   | sparse
   | array
   | view (shape : ObjectShape)
+  | cell
   deriving DecidableEq
 
 inductive Container where
@@ -23,6 +24,7 @@ inductive Container where
   | sparse (count : Nat) (cells : Array (Option Value))
   | array (items : List Value)
   | view (shape : ObjectShape) (data : ByteView)
+  | cell (item : Value)
 
 namespace Container
 
@@ -32,17 +34,24 @@ def kind : Container → Kind
   | .sparse .. => .sparse
   | .array .. => .array
   | .view shape _ => .view shape
+  | .cell .. => .cell
 
 def value : Container → Value
   | .buffer cap cells | .child cap cells .. => .buffer cap cells
   | .sparse n cells => .indexed n cells
   | .array vs => .record vs
   | .view _ v => .byteView v
+  | .cell v => .buffer 1 #[v]
 
 def first : Container → UInt64 | .child _ _ i _ => i | _ => 0
-def count : Container → UInt64 | .child _ _ _ n => n | .buffer _ vs => vs.size.toUInt64 | _ => 0
+def count : Container → UInt64
+  | .child _ _ _ n => n
+  | .buffer _ vs => vs.size.toUInt64
+  | .cell _ => 1
+  | _ => 0
 def table : Container → Nat × Array Value
   | .buffer cap vs | .child cap vs .. => (cap,vs)
+  | .cell v => (1,#[v])
   | _ => (0,#[])
 
 def at_ (c : Container) (i : UInt64) := c.first.toNat + i.toNat
@@ -52,6 +61,7 @@ def load (c : Container) (i : UInt64) (m : Memory) := match c with
   | .child _ vs start size => if i < size then vs[start.toNat+i.toNat]? else none
   | .sparse _ vs => vs[i.toNat]?.join
   | .array vs => vs[i.toNat]?
+  | .cell v => if i = 0 then some v else none
   | .view fmt v => if i.toNat < v.length then
       readObject fmt m.regions[v.region]! (v.start+i.toNat*fmt.layout.size)
     else none
@@ -62,6 +72,7 @@ def put (c : Container) (i : UInt64) (v : Value) := match c with
   | .sparse n vs => .indexed n (vs.setIfInBounds i.toNat v)
   | .array vs => .record (vs.set i.toNat v)
   | .view _ b => .byteView b
+  | .cell old => .buffer 1 #[if i = 0 then v else old]
 
 def write (c : Container) (i : UInt64) (item : Value) (m : Memory) : Memory := match c with
   | .view fmt v =>

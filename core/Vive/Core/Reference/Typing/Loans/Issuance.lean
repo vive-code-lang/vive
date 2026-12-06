@@ -94,6 +94,10 @@ theorem Rule.issues (rule : Rule g f op) (read : readType (g.ty i))
   case inject => rw [payload_owns shape.2] at loan; contradiction
   case divmod => rcases write with eq | eq <;> subst i <;> simp [shape.1,shape.2.1,readType] at read
   case openSpan => rw [shape.2.1] at read; contradiction
+  case cellStorage dst src narrow =>
+    obtain ⟨_,_,_,target⟩ := shape
+    rw [target] at read
+    cases narrow <;> contradiction
   case cellTake | take | stake | compactNext | compactNextBack =>
     have form := (rule.sig.declared bounds.2).1
     rw [shape] at form

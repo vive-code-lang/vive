@@ -214,7 +214,7 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
     rcases Reference.from_words_frame raw with same | ⟨_,same⟩
     · rw [same]; exact fun _ _ => rfl
     · rw [same]; exact set_other d _
-  case put | take | sput | stake | smove | exchangeField =>
+  case put | take | sput | stake | smove | cellStorage | exchangeField =>
     cases known
     intro i outside
     apply success_writes raw outside
@@ -461,7 +461,7 @@ theorem run_permits (r : Rule) (raw : runOp policy s m op = .ok out) :
     obtain ⟨i,_,next⟩ := Result.bind_ok next
     obtain ⟨w,_,done⟩ := Result.bind_ok next
     split at done <;> cases done
-    · simp [Rule.effect,writtenSlots,Rule.writes,Effect.permits]
+    · exact ordinary
     · obtain ⟨_,idx,lim,test,len⟩ := writes (r := r) (set_other (s := s) dst _)
       exact ⟨fun _ => store_length stored _,idx,lim,test,len⟩
   case len d src =>

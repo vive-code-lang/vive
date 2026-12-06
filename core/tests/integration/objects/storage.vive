@@ -281,6 +281,44 @@ private fn replace_value(edit item:word, value:word) -> old:word
   guard value != 0
   old = saved
 
+private fn replace_first(edit table:slots<word>, value) -> previous
+  return replace_value(edit table[0], value)?
+
+private variant ChildStore = Open child:cell<slots<word>> | Missing
+
+# The outer box keeps the slot descriptor at a stable address.
+fn edit_child(index value) -> result
+  let child:slots<word>, box:cell<slots<word>>
+  slots.init child 0 ?
+  on fail drop(child)
+  seed = 7
+  state_install(edit child, move seed)?
+  cell.new box child ?
+  on fail fail
+  let holder:ChildStore = Open(move box)
+  using holder
+  with edit holder as Open(store)?
+    if try invoke replace_first(store[index], value, previous)
+      result = previous + store[0][0]
+    else
+      result = store[0][0]
+
+# Only the singleton allocation can change descriptor without moving its item.
+fn narrow_cell(cap index) -> n
+  let rows:buffer<word>
+  buffer.init rows cap ?
+  on fail drop(rows)
+  value = 7
+  buffer.put rows value ?
+  on fail fail
+  if try cell.from_buffer(box, rows)
+    using box
+    box[0] += 1
+    n = box[index]
+  else
+    n = rows.len
+    drop rows
+
 private fn replace_at(edit items:buffer<word>, index:word, value:word) -> old:word
   edit.call(replace_value, items, index, ..) ?
 

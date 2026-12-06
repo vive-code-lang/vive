@@ -36,7 +36,7 @@ private def calleeName (target name : String) : String :=
   | _ => name
 
 inductive EditOwner where
-  | child | buffer | slots | view | array (count : Nat)
+  | child | buffer | cell | slots | view | array (count : Nat)
   deriving BEq, Hashable
 
 abbrev EditTargets := Std.HashMap (String × EditOwner) String
@@ -50,6 +50,7 @@ def editOwner (records : List Record) (d : Proc) (owner : String) : EditOwner :=
   match ty with
   | some (Ty.array count _) => .array count
   | some (Ty.buf _) => .buffer
+  | some (Ty.cell _) => .cell
   | some (Ty.slots _) => .slots
   | some (Ty.view true _) => .view
   | _ => .child

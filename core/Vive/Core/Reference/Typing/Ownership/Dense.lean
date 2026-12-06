@@ -34,6 +34,11 @@ theorem Realizes.dense_cost (st : Realizes g f s) (perm : Discards g) (types : H
       exact (FrameOccupancy.Composition.dense_sound seen ran e).cost enough
     cases op <;> try contradiction
     all_goals operand_facts at refs
+    case cellStorage dst src narrow =>
+      rcases st.cellTransfer shape reads ran with ⟨_,ne,held,rfl,_⟩ | ⟨_,rfl⟩
+      · have free := st.room perm types reads (i := dst) (by write_port) rfl
+        exact preserved fun a => a.pair (inFrame held) free.1 ne (by simp [held,free.2 a])
+      · exact unchanged _ _
     case cellTake src dst =>
       have typed : (row g f)[src]! = .data (.cell (g.ty dst)) := by rw [refs,shape]; rfl
       have free := st.room perm types reads (i := dst) (by write_port) rfl

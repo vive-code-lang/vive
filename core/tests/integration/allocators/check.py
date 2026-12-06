@@ -140,6 +140,7 @@ std = { modules = ["slot_state", "acquire", "byte_views", "owned_vector"] }
 finish = "vive_finish"
 update = "vive_update"
 update_inline = "vive_update_inline"
+resize_box = "vive_resize_box"
 batch = "vive_batch"
 claim_pair = "vive_claim_pair"
 pair_of = "vive_pair_of"

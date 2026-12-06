@@ -31,6 +31,13 @@ theorem fixed_writes {proc : CheckedProc} {pc i yes no : Nat} {op : Op} (fixedAt
   have kept : unaffected i op = true := by
     simpa [same,keeps] using Array.all_eq_true.mp fixedAt pc bound
   clear fixedAt atPC bound same
-  cases op <;> cases ok <;> simp_all [unaffected,written,Range.writtenSlots,List.contains_iff_mem]
+  unfold unaffected written at kept
+  unfold written
+  split
+  · exact ⟨[],rfl,by simp⟩
+  · rename_i notStore
+    split at kept
+    · exact (notStore _ _ _ rfl).elim
+    · exact Range.preservesSlot_on_edge kept ok
 
 end Vive.Core.OwnerHeaders

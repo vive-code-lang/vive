@@ -43,6 +43,10 @@ theorem consuming (sig : Signature g)
     try subst i
   case pack | inject => exact .inl hit
   case drop => exact .inl rfl
+  case cellStorage dst src narrow =>
+    obtain ⟨_,_,source,_⟩ := shape
+    rw [source] at loan
+    cases narrow <;> contradiction
   case move | unpack | caseOf.false => exact .inr rfl
   case compactClose =>
     obtain ⟨_,_,eq⟩ := Option.map_eq_some.mp shape.2

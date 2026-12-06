@@ -42,7 +42,7 @@ theorem reference_kept (all : proc.code.all (keeps i) = true)
       exact Range.reference_writes raw known i outside
     | call atPC _ returned =>
       apply Range.call_other
-      simpa [untouched,Range.writtenSlots,List.contains_iff_mem] using kept_at all atPC
+      simpa [untouched,List.contains_iff_mem] using kept_at all atPC
 
 theorem reference_slot (selected : i ∈ select proc)
     (trace : Analysis.Visit (Reference.RawStep proc policy) start pc s) : s[i]? = start[i]? :=

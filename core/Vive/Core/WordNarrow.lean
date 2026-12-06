@@ -337,15 +337,18 @@ private structure Plan (callee : String → Bool) (proc : CheckedProc) where
 private def empty (callee : String → Bool) (proc : CheckedProc) : Plan callee proc :=
   ⟨[],by simp,by simp⟩
 
-private def writes : Op → Option (List Nat)
-  | .scalar d _ | .byteLoad d .. => some [d]
-  | .byteStore .. => some []
-  | op => Range.writtenSlots true op
-
-private theorem not_written (known : writes op = some dsts) (away : i ∉ dsts) :
+private theorem not_written (known : Range.writtenSlots true op = some dsts) (away : i ∉ dsts) :
     keeps narrow f i op = true := by
-  cases op <;> simp_all [writes,keeps,Range.preservesSlot,Range.writtenSlots,List.contains_iff_mem] <;>
-    subst dsts <;> simp_all
+  have preserved : Range.preservesSlot i op = true := by
+    simp [Range.preservesSlot,known,away]
+  have single {d : Nat} (h : (![d].contains i) = true) : (i != d) = true := by
+    simpa [List.contains_iff_mem] using h
+  unfold keeps
+  split <;> first
+    | rfl
+    | exact preserved
+    | exact Bool.or_eq_true_iff.mpr (.inl preserved)
+    | exact Bool.or_eq_true_iff.mpr (.inl (single preserved))
 
 private def inputs : Op → List Nat
   | .set _ a => regs [a]
@@ -364,7 +367,7 @@ private def index (proc : CheckedProc) : Option Uses := do
   let mut uses := { definitions := Array.replicate n [], users := Array.replicate n [] : Uses }
   for ins in proc.code do
     if let .step op .. := ins then
-      let dsts ← writes op
+      let dsts ← Range.writtenSlots true op
       for d in dsts do
         uses := { uses with definitions := uses.definitions.modify d (op :: ·) }
         for src in inputs op do
@@ -395,11 +398,11 @@ private theorem remaining (g : Uses) (f : String → Bool) (fuel : Nat) (todo li
       · exact List.Subset.trans (ih _ _) List.erase_subset
 
 private def validates (slots : List Nat) (f : String → Bool) (op : Op) :=
-  (writes op).any fun dsts => dsts.all fun i => !slots.contains i || keeps slots f i op
+  (Range.writtenSlots true op).any fun dsts => dsts.all fun i => !slots.contains i || keeps slots f i op
 
 private theorem validated (valid : validates slots f op = true) (mark : i ∈ slots) :
     keeps slots f i op = true := by
-  cases known : writes op with
+  cases known : Range.writtenSlots true op with
   | none => simp [validates,known] at valid
   | some dsts =>
     by_cases mem : i ∈ dsts

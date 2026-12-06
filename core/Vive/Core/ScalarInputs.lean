@@ -106,7 +106,7 @@ def checkCalls (program : Checked) (sources : List Proc) : Result Unit := do
           let key := (inst.name,position)
           if verified.contains key then continue
           let what := if FieldProjection.isActual actual.name then actual.name
-            else if slot ≥ firstLiteral then "a word literal" else s!"repeated '{actual.name}'"
+            else if isLiteralSlot actual.name then "a word literal" else s!"repeated '{actual.name}'"
           problemAt location (requireReadOnly ctx byName.get[inst.name]! position what)
           verified := verified.insert key
 

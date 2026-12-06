@@ -51,22 +51,15 @@ private partial def freshPrefix (words : List String) (n := 0) : String :=
   let stem := s!"vive_exclusive_{n}_"
   if words.any fun w => (w.splitOn stem).length > 1 then freshPrefix words (n+1) else stem
 
--- Park a buffer in a compaction cursor while the checked callee edits its
--- resident. Keeping the item refills exactly the slot that was taken. The
--- next unread position and the retained prefix coincide again on either exit.
-def editWorker (n : Names) (sourceName name : String) (d : Proc) (kind : EditOwner) : Result (Proc × Option ResidentCall) := do
-  let item :: extra := d.args | throw "edit.call requires a resident parameter"
-  unless d.nativeLeaf.isNone && !d.isMethod && (children d).isEmpty do
-    throw "edit.call requires an ordinary checked resident procedure"
-  -- Preflight can refuse without running the callback. Its error mask must
-  -- therefore preserve exactly the inputs, leaving the outputs vacant.
-  unless item.live && d.yes.contains item.name && d.args.all (fun a => d.no.contains a.name == a.live) do
-    throw "edit.call must retain the resident on both exits and preserve the input mask on refusal"
+/-- Lower a checked resident signature to its storage-specific transfers. -/
+private def residentWorker (n : Names) (sourceName name : String) (d : Proc)
+    (kind : EditOwner) (item : Slot) (extra : List Slot) : Proc × Option ResidentCall := Id.run do
   let owner := match kind with
     | .array count => [slot n.root (.array count item.ty)]
     | .buffer => [slot n.root (.buf item.ty)]
     | .view => [slot n.root (.view true item.ty)]
     | .slots => [slot n.root (.slots item.ty)]
+    | .cell => [slot n.root (.cell item.ty)]
     | .child => [slot n.root (.buf item.ty), slot n.first .word, slot n.count .word]
   let fixed := owner ++ [slot n.cut .word]
   let args := fixed ++ extra
@@ -105,6 +98,18 @@ def editWorker (n : Names) (sourceName name : String) (d : Proc) (kind : EditOwn
       body := get ++ #[invoke,
         put "keep_yes", discard, loc d ["return","ok"], put "keep_no", discard, loc d ["return","err"]]},
       if view then none else some resident)
+  if kind == .cell then
+    -- The singleton's allocation stays owned even while the handler owns its
+    -- item. Putting the item back restores length one on either ordinary exit.
+    let put := fun label => loc d ["buffer.put",cur,item.name,"else",label]
+    let finish := fun label => loc d ["cell.from_buffer",n.root,cur,"else",label]
+    return ({worker with
+      locals := {name := cur, ty := .buf item.ty} :: worker.locals,
+      labels := [("keep_yes",4),("finish_yes",5),("keep_no",7),("finish_no",8),(n.refusal,9)],
+      body := #[loc d ["lt",n.cut,"1","else",n.refusal], loc d ["buffer.from_cell",cur,n.root],
+        loc d ["buffer.take",cur,item.name,"else","finish_no"], invoke,
+        put "keep_yes", finish "finish_yes", loc d ["return","ok"],
+        put "keep_no", finish "finish_no", loc d ["return","err"]]},some resident)
   if kind == .slots then
     -- The callback cannot access the owner or index. After a successful
     -- take the same position is vacant, so both restoring puts succeed.
@@ -113,6 +118,7 @@ def editWorker (n : Names) (sourceName name : String) (d : Proc) (kind : EditOwn
       labels := [("keep_yes",2),("keep_no",4),(n.refusal,5)],
       body := #[loc d ["slots.take",n.root,n.cut,item.name,"else",n.refusal], invoke,
         put "keep_yes", loc d ["return","ok"], put "keep_no", loc d ["return","err"]]},some resident)
+  -- A cursor parks a dense buffer while the handler owns its selected item.
   let (bounds,address) := if kind == .buffer then
     (#[loc d ["buffer.len",pos,n.root], loc d ["lt",n.cut,pos,"else",n.refusal]],n.cut)
     else (#[loc d ["lt",n.cut,n.count,"else",n.refusal], loc d ["add",pos,n.first,n.cut]],pos)
@@ -127,6 +133,16 @@ def editWorker (n : Names) (sourceName name : String) (d : Proc) (kind : EditOwn
       loc d ["compact.keep",cur,item.name,"else","keep_no"],
       loc d ["compact.close",n.root,cur,"else","close_no"], loc d ["return","err"],
       loc d ["compact.close",n.root,cur,"else","restore"], loc d ["return","err"]]}, some resident)
+
+def editWorker (n : Names) (sourceName name : String) (d : Proc) (kind : EditOwner) : Result (Proc × Option ResidentCall) := do
+  let item :: extra := d.args | throw "edit.call requires a resident parameter"
+  unless d.nativeLeaf.isNone && !d.isMethod && (children d).isEmpty do
+    throw "edit.call requires an ordinary checked resident procedure"
+  -- Preflight can refuse without running the callback. Its error mask must
+  -- therefore preserve exactly the inputs, leaving the outputs vacant.
+  unless item.live && d.yes.contains item.name && d.args.all (fun a => d.no.contains a.name == a.live) do
+    throw "edit.call must retain the resident on both exits and preserve the input mask on refusal"
+  return residentWorker n sourceName name d kind item extra
 
 /-- Adapter discovery checks instructions in declaration order. All failures
     belong to the source operation requesting the adapter. -/
@@ -149,6 +165,7 @@ def editName (stem spelling : String) (callee : Proc) (kind : EditOwner) : Strin
     | .buffer => "buffer"
     | .view => "view"
     | .slots => "slots"
+    | .cell => "cell"
     | .child => "child"
   let key := if callee.isPrivate then [callee.origin, spelling] else [spelling]
   stem ++ "edit_" ++ store ++ "_" ++ Vive.Identifier.sequence key

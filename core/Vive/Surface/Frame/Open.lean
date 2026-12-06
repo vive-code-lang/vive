@@ -63,6 +63,9 @@ def openPlace (body : Compile Unit) : Compile Unit := do
   let site ← name
   let mut path := #[site.text]
   while ← accept "." do path := path.push (← name).text
+  let next ← peek
+  if next.text == "[" then
+    problem next "pass the indexed place to a helper with 'edit' and open the record or variant inside that helper"
   let full ← resolve (String.intercalate "." path.toList)
   let root :: rest := full.splitOn "." | problem site "expected a typed place"
   captureUse root (if consume && rest.isEmpty then .take else .edit)

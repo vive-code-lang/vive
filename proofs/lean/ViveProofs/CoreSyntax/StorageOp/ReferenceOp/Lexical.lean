@@ -35,7 +35,7 @@ private theorem read (names : NamesOn s ("read.place"::a::b::keys)) (fields : Fi
 theorem lexical_on (names : NamesOn s ws) (fields : FieldsNamed rs) : Meaning rs s ws op → Form ws := by
   form_cases Meaning via Meaning.match_1 on ws as h
   all_goals first | exact read names fields h | exact borrow names fields h | skip
-  all_goals simp only [Field,Value,Move,LocalRef,Cell,Args.one,Args.two,Args.three] at h
+  all_goals simp only [Field,Value,Move,LocalRef,Cell,Buffer.transfer_iff,Args.one,Args.two,Args.three] at h
   all_goals repeat' rcases h with ⟨_,h⟩
   all_goals repeat' apply And.intro
   all_goals try rfl

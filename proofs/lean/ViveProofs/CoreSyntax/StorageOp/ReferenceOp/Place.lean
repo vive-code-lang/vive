@@ -38,8 +38,8 @@ def Field (rs : List Record) (s : OperandScope) (dst src key : String) (op : Op)
   ∃ i base n ty, Typed s src (.ref base) i ∧ FieldLoan.Declared rs s.decl.origin base key n ty ∧
     Args.one (fun j => Operation.borrow j i ⟨true,[n]⟩) (Ref s dst ty) op
 
-def Cell (s : OperandScope) (dst src : String) (op : Op) :=
+def Cell (s : OperandScope) (dst src : String) (index : Arg) (op : Op) :=
   ∃ i t, SystemOp.Place s src i ∧ (s.slot i).ty.referent = Ty.cell t ∧
-    Args.one (fun j => Op.borrowCell j i (.lit 0)) (Ref s dst t) op
+    Args.one (fun j => Op.borrowCell j i index) (Ref s dst t) op
 
 end ViveProofs.CoreSyntax.StorageOp.ReferenceOp

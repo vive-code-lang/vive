@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.ResidentEdit.Cursor
+import Vive.Compiler.Correspondence.ResidentEdit.Cell
 import Vive.Compiler.Correspondence.ResidentEdit.Table
 import Vive.Compiler.Correspondence.ResidentEdit.View
 
@@ -63,6 +64,31 @@ private def primitive (b : Case) (op : Op) (s : Frame) (m : Nat) : Option (Adapt
         obtain ⟨kind,ok,slot⟩ := h
         dsimp only [world]
         rw [u.close kind ok (atom u slot)]
+        simp only [Adapter.Env.put] <;> rfl⟩
+    else none
+  | .cellStorage d src narrow =>
+    let tag := if narrow then Atom.updated else .owner
+    if h : b.kind = .cell ∧ b.present = true ∧ s[src]? = some (.object tag) then
+      some ⟨true,(s.set! src .vacant).set! d (.object tag),m,fun u => by
+        obtain ⟨kind,ok,slot⟩ := h
+        dsimp only [world]
+        rw [u.storage kind ok (atom u slot)]
+        simp only [Adapter.Env.put] <;> rfl⟩
+    else none
+  | .take src d =>
+    if h : b.kind = .cell ∧ b.present = true ∧ s[src]? = some (.object .owner) then
+      some ⟨true,(s.set! src (.object .vacant)).set! d (.object .old),m,fun u => by
+        obtain ⟨kind,ok,slot⟩ := h
+        dsimp only [world]
+        rw [u.takeSingle kind ok (atom u slot)]
+        simp only [Adapter.Env.put] <;> rfl⟩
+    else none
+  | .put d src =>
+    if h : b.kind = .cell ∧ b.present = true ∧ s[d]? = some (.object .vacant) ∧ s[src]? = some (.object .item) then
+      some ⟨true,(s.set! src .vacant).set! d (.object .updated),m,fun u => by
+        obtain ⟨kind,ok,slot,item⟩ := h
+        dsimp only [world]
+        rw [u.putSingle kind ok (atom u slot) (atom u item)]
         simp only [Adapter.Env.put] <;> rfl⟩
     else none
   | .stake src pos d =>
@@ -143,6 +169,8 @@ private def compare (b : Case) (f : IR.Cmp) (a c : Number) : Option (Adapter.Com
   match f,a,c with
   | .lt,.ref .index,.ref .size =>
     if h : b.kind.dense then some ⟨b.present,fun u => u.guard_ h⟩ else none
+  | .lt,.ref .index,.lit 1 =>
+    if h : b.kind = .cell then some ⟨b.present,fun u => u.cellGuard h⟩ else none
   | _,_,_ => none
 
 private def calculate (b : Case) (f : IR.Bin) (a c : Number) : Option (Adapter.Calculation (world b) f a c) :=

@@ -9,7 +9,7 @@ open FrameOccupancy.Composition (layout Fact Shaped dense dense_sound)
 
 variable {resources : Resources}
 
-def denseOp (op : Op) := op matches .cellNew .. | .cellTake .. | .shrinkTo .. | .swap .. | .reverseRange .. | .exchange ..
+def denseOp (op : Op) := op matches .cellNew .. | .cellTake .. | .cellStorage .. | .shrinkTo .. | .swap .. | .reverseRange .. | .exchange ..
 
 theorem cell_distinct {g : Env} (shape : g.ty container = .cell (g.ty item)) : container ≠ item := by
   rintro rfl
@@ -31,7 +31,25 @@ theorem exchange_types (shape : Shape g (.exchange a x i)) :
   rintro rfl
   rcases pair with ⟨_, eq⟩ | eq <;> have size := congrArg sizeOf eq <;> simp at size
 
-def singletonOp (op : Op) := op matches .cellNew .. | .cellTake ..
+def singletonOp (op : Op) := op matches .cellNew .. | .cellTake .. | .cellStorage ..
+
+/-- A successful conversion changes the type and place of the same value.
+    Only narrowing can refuse, leaving the frame and memory intact. -/
+theorem Realizes.cellTransfer (st : Realizes g f s) (shape : Shape g (.cellStorage dst src narrow))
+    (reads : Reads g f (.cellStorage dst src narrow)) (ran : runOp policy s m (.cellStorage dst src narrow) = .ok out) :
+    (∃ v, src ≠ dst ∧ s[src]! = some v ∧ out = ⟨true,(s.set! src none).set! dst (some v),m⟩ ∧
+      Shaped g.records (layout g.records (g.ty dst)) v) ∨ (narrow = true ∧ out = ⟨false,s,m⟩) := by
+  obtain ⟨t,_,source,target⟩ := shape
+  have ne : src ≠ dst := by rintro rfl; rw [source] at target; cases narrow <;> contradiction
+  obtain ⟨v,read,typed⟩ := st.read (reads.2.1 (.take,src) List.mem_cons_self).1.1
+  rw [source] at typed
+  have kind : Shaped g.records (if narrow then .buffer t else .cell t) v := by
+    cases narrow <;> exact typed
+  rcases FrameOccupancy.Composition.cell_storage kind read ran with ⟨eq,item⟩ | refusal
+  · refine .inl ⟨v, ne, FrameOccupancy.Composition.source_slot read, eq, ?_⟩
+    rw [target]
+    cases narrow <;> exact item
+  · exact .inr refusal
 
 theorem Realizes.derive_dense (st : Realizes g f s) (shape : Shape g op) (reads : Reads g f op)
     (kind : denseOp op) (many : ¬singletonOp op) :
@@ -66,6 +84,10 @@ theorem Realizes.denseSlots (st : Realizes g f s) (shape : Shape g op) (reads : 
   case pos =>
     cases op <;> try contradiction
     all_goals reduce_writes
+    case cellStorage dst src narrow =>
+      rcases st.cellTransfer shape reads ran with ⟨_,_,_,rfl,item⟩ | ⟨_,rfl⟩
+      · exact (st.clear src).write (writeState_occupied _ _ _) item
+      · contradiction
     case cellNew a i =>
       change g.ty a = .cell (g.ty i) at shape
       cases issue : Reference.request policy m 1 with

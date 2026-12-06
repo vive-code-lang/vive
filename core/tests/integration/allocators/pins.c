@@ -129,6 +129,8 @@ int main(void) {
     assert(!vive_update(&jobs, 1, 0) && jobs.failed);
     vv_slot_state_dispose(&jobs);
     assert(!refs[0] && !refs[1]);
+    assert(vive_resize_box(7) && !refs[1]);
+    assert(!vive_resize_box(0) && !refs[1]);
     assert(vive_batch(7, 3) && !vive_batch(0, 3));
     assert(!vive_batch(7, 2));
     assert(!refs[0] && !refs[1]);

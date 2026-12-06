@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Execution.Domains.State
+import Vive.Core.Reference.FrameOccupancy.Dense
 import Vive.Core.Reference.FrameOccupancy.Growth
 
 /-! The elements of owned containers retain their refinements when allocated, moved or grown. -/
@@ -85,6 +86,36 @@ theorem State.cellTake (h : State g s) (shape : Shape g (.cellTake src dst))
     cases contents
     cases done
     exact (h.values.clear _).put item
+
+theorem State.cellStorage (h : State g s) (shape : Shape g (.cellStorage dst src narrow))
+    (run : runOp policy s m (.cellStorage dst src narrow) = .ok out) :
+    Values g.records g.slots out.slots := by
+  obtain ⟨_,_,source,target⟩ := shape
+  obtain ⟨_,read,_⟩ := Result.bind_ok run
+  obtain ⟨_,live,contents⟩ := Result.bind_ok read
+  clear contents
+  have contents := (h.read live).children
+  rw [source] at contents
+  cases narrow <;> simp only [Bool.false_eq_true,↓reduceIte,layout] at contents target
+  all_goals cases contents <;> try contradiction
+  case false.cell item =>
+    rw [FrameOccupancy.Composition.cellStorage_effect live] at run
+    cases run
+    apply (h.values.clear _).put
+    rw [target]
+    exact .mk True.intro (.buffer (by simpa using item))
+  case true.buffer items =>
+    rw [FrameOccupancy.Composition.cellStorage_effect live] at run
+    simp only [Bool.true_eq_false,false_or] at run
+    split at run
+    · rename_i fits
+      obtain ⟨rfl,size⟩ := fits
+      obtain ⟨v,rfl⟩ := Array.size_eq_one_iff.mp size
+      cases run
+      apply (h.values.clear _).put
+      rw [target]
+      exact .mk True.intro (.cell (items v (by simp)))
+    · cases run; exact h.values
 
 theorem State.initializes (h : State g s) (shape : Shape g op)
     (run : runOp policy s m op = .ok out) (kind : op matches .init .. | .sinit ..) : Values g.records g.slots out.slots := by

@@ -29,7 +29,7 @@ def hold (p : Frame.Order.Program) (q : CheckedProc) (sites : Sites p q) (lo hi 
   Operations.hold p q sites lo hi dst (loan.op dst src) (fun n => loan.edge lo hi n)
 
 def element : Ty → Option Ty
-  | .array _ t | .buf t | .slots t | .slice t => some t
+  | .array _ t | .buf t | .slots t | .cell t | .slice t => some t
   | _ => none
 
 abbrev Layout (p : Frame.Order.Program) (q : CheckedProc) (row : Ty) (names : List String) (path : Core.PlacePath) (leaf : Ty) :=

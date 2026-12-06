@@ -55,7 +55,7 @@ private theorem footprint (op : Op) (known : (written true op).isSome) :
   case relateRefs f d a b =>
     change [d] ⊆ [a,b,d]
     simp
-  case compactOpen d a i =>
+  case compactOpen d a _ | cellStorage d a _ =>
     change [d,a] ⊆ [a,d]
     intro x h
     simp only [List.mem_cons,List.not_mem_nil,or_false] at h ⊢

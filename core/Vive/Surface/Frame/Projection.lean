@@ -103,11 +103,14 @@ def RecordShapes.widens (shapes : RecordShapes) (source target : String) : Bool 
   let some toDomain := b.intDomain? | return false
   return toDomain.lo ≤ fromDomain.lo && fromDomain.hi ≤ toDomain.hi
 
+def residentStore (kind : String) : Bool :=
+  kind == "buffer" || kind == "slots" || kind == "cell"
+
 def residentBorrow (kind : String) : String :=
-  if kind == "buffer" || kind == "slots" then kind ++ ".borrow" else kind ++ ".get"
+  if residentStore kind then kind ++ ".borrow" else kind ++ ".get"
 
 def residentExchange (kind : String) (nested : Bool) : Bool :=
-  kind == "slots" || (kind == "buffer" && nested)
+  residentStore kind && (nested || kind != "buffer")
 
 /-- A typed index yields a copied resident. A shared reference inherits
     the indexed representation of its target. -/
@@ -120,7 +123,7 @@ def RecordShapes.indexed? (shapes : RecordShapes) (ty : String) : Option (String
   | "array",[elem,_] => some ("array",elem)
   | "view",[elem] | "mutview",[elem] => some ("view",elem)
   | "slice",[elem] => some ("slice",elem)
-  | "buffer",[elem] | "slots",[elem] => some (carrier,elem)
+  | "buffer",[elem] | "slots",[elem] | "cell",[elem] => some (carrier,elem)
   | _,_ =>
     let shape ← shapes.lookup? carrier
     let (kind,elem) ← shape.indexed

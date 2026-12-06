@@ -64,9 +64,8 @@ theorem Change.call_word (effect : Change i (.call name tys args windows) ok del
   cases effect with
   | update matched => cases matched
   | unchanged known apart =>
-    simp [Range.writtenSlots] at known
-    have outside : i ∉ args := by rw [known]; exact apart
-    rw [readArg_reg_congr (Range.call_other s returned args i outside)]
+    cases Option.some.inj known
+    rw [readArg_reg_congr (Range.call_other s returned args i apart)]
     simpa using read
 
 
@@ -140,10 +139,8 @@ theorem raw_edge (raw : Reference.RawStep proc policy pc s dst t) :
     refine ⟨ok,by cases ok <;> simp [targets,atPC],?_,fun read e => ?_⟩
     · intro i clear
       obtain ⟨written,known,apart⟩ := untouched_step atPC clear
-      simp [Range.writtenSlots] at known
-      apply Range.call_other
-      rw [known]
-      exact apart
+      cases Option.some.inj known
+      exact Range.call_other _ _ _ i apart
     obtain ⟨target,change⟩ := e.source.at_step atPC
     exact ⟨target,change.call_word read⟩
 

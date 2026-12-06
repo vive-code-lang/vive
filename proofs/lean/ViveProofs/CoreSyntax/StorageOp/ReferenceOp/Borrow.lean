@@ -36,7 +36,11 @@ theorem field_iff : resolveOrdinaryOp p s ["ref.field",dst,src,key] = .ok op ↔
     exact bind_iff.mpr ⟨i,name,bind_iff.mpr ⟨base,referent_iff.mpr ty,bind_iff.mpr ⟨(n,t),
       Fields.member_iff.mpr member,bind_iff.mpr ⟨j,ref_iff.mpr dst,rfl⟩⟩⟩⟩
 
-theorem cell_iff : resolveOrdinaryOp p s ["cell.borrow",dst,src] = .ok op ↔ Cell s dst src op := by
+theorem cell_iff (s : Check.OperandScope) (index : Arg) :
+    (do
+      let i ← s.index src
+      let .cell t := (s.slot i).ty.referent | throw "cell.borrow requires an initialized cell"
+      return Op.borrowCell (← s.ref dst t) i index) = .ok op ↔ Cell s dst src index op := by
   constructor
   · intro ok
     obtain ⟨i,name,more⟩ := bind_iff.mp ok

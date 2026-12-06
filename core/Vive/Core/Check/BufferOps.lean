@@ -38,6 +38,10 @@ def resolveBufferOp (d : OperandScope) (words : List String) : Result Op := do
   | ["buffer.borrow", a, b, index] =>
     let (src, elem) ← readableBuffer b
     return .borrowCell (← d.ref a elem) src (← w index)
+  | ["buffer.from_cell", dst, src] =>
+    let cell ← i src
+    let .cell elem := (d.slot cell).ty | throw "buffer.from_cell requires an owned cell"
+    return .cellStorage (← d.typed dst (.buf elem)) cell false
   | ["buffer.put", a, b] => let j ← i a; return .put j (← d.typed b (← bufferElem d j))
   | ["buffer.take", a, b] => let j ← i a; return .take j (← d.typed b (← bufferElem d j))
   | ["buffer.exchange", a, index, value] =>

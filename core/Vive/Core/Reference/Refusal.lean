@@ -61,6 +61,12 @@ private theorem success {op : Op} (allowed : ¬op.canTakeFailure) :
     rfl
   case' destination op => cases op <;> try contradiction
   case' object op => cases op <;> try contradiction
+  case cellStorage dst src narrow =>
+    cases narrow
+    · simp only [runOp, Result.ensures_bind]
+      intro cells _
+      simp [Result.ensures_pure]
+    · contradiction
   case divmod q r a b =>
     cases b with
     | reg => contradiction

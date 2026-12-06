@@ -14,6 +14,7 @@ def Kind.width : Kind → Nat | .child => 4 | _ => 2
 
 private def accepts : Kind → Layout → Bool
   | .buffer,.buffer _ | .child,.buffer _ | .sparse,.indexed _ | .array,.product _ | .view _,.bytes => true
+  | .cell,.cell _ => true
   | _,_ => false
 
 private def has (rs : List Record) (d : Proc) (i : Nat) (check : Layout → Bool) :=
@@ -88,6 +89,10 @@ private theorem header (h : Header rs d k n) (typed : Composition.Inputs rs d ar
     change ∃ owner : Container, ∃ i, owner.kind = _ ∧ owner.header owner.value i = [args[0]!,args[1]!]
     rw [zero_,one]
     exact ⟨.view _ _,lo,rfl,rfl⟩
+  · cases shape
+    change ∃ owner : Container, ∃ i, owner.kind = _ ∧ owner.header owner.value i = [args[0]!,args[1]!]
+    rw [zero_,one]
+    exact ⟨.cell _,lo,rfl,rfl⟩
 
 theorem Header.input (h : Header rs d k n) (typed : Composition.Inputs rs d args) (policy : RunPolicy) (mem : Memory) :
     ∃ x : Input, x.owner.kind = k ∧ x.policy = policy ∧ x.mem = mem ∧ x.args n = args := by

@@ -98,6 +98,16 @@ fn update_inline(i n:word) -> observed:word
   drop pin
   return rows[1].count +% success
 
+fn resize_box(count:word)
+  let box:cell<Window<word>>
+  row := Window<word>(claim(1)?, 7)
+  if try cell.new(box, row)
+    using box
+    resize(edit box[0], count)?
+  else
+    drop row
+    fail
+
 fn batch(count capacity:word)
   let windows:buffer<Window<word>>
   buffer.init windows capacity ?

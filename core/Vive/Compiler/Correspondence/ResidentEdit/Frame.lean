@@ -43,6 +43,7 @@ def Input.cells (x : Input) := x.owner.table.2
 def Input.cap (x : Input) := x.owner.table.1
 def Input.vacant (x : Input) := match x.owner with
   | .sparse n vs => Value.indexed (n-1) (vs.setIfInBounds x.index.toNat none)
+  | .cell _ => .buffer 1 #[]
   | _ => x.owner.value
 
 def object (x : Input) (y : Answer) : Atom → Value

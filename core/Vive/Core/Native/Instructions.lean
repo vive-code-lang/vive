@@ -523,7 +523,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .borrowCell dst i idx =>
     let store ← e.contents i
     let test ← match ← e.typeAt i with
-      | .cell _ | .ref (.cell _) => pure "true"
+      | .cell _ | .ref (.cell _) => pure (if idx matches .lit 0 then "true" else a idx ++ " == 0")
       | .array n _ | .ref (.array n _) => pure (a idx ++ " < " ++ toString n)
       | .buf _ | .ref (.buf _) | .slice _ => pure (a idx ++ " < " ++ store ++ ".len")
       | .slots _ | .ref (.slots _) => pure ((← slotFn i "has") ++ "(&" ++ store ++ ", " ++ a idx ++ ")")
@@ -561,6 +561,11 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let c := r i
     let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".kept - 1")
     return guarded (c ++ ".kept != 0") (r dst ++ " = &" ++ cell ++ ";")
+  | .cellStorage dst src narrow =>
+    if narrow then
+      return guarded (r src ++ ".len == 1 && " ++ r src ++ ".cap == 1")
+        (r dst ++ ".data = " ++ r src ++ ".data;")
+    return success (r dst ++ " = (vv_buffer){" ++ r src ++ ".data, 1, 1};")
   | .cellNew i item =>
     let elem ← e.typeAt item
     let alloc := e.layout.storeFunction elem "buffer_init" ++ "(&storage, 1" ++ e.layout.storeArgs elem ++ ")"

@@ -74,7 +74,8 @@ def referenceOps : Section where
     family "ref.field" [] [.place,.place,.name],
     family "ref.cmp" ["ref.eq"] [.place,.place,.place],
     family "ref.load" [] [.place,.place,.word],
-    family "cell.new" ["cell.take","cell.borrow"] [.place,.place]]
+    family "cell.new" ["cell.take","cell.from_buffer","cell.borrow"] [.place,.place],
+    family "cell.borrow" [] [.place,.place,.word]]
 
 def byteOps : Section where
   label := "storage-byte-op"
@@ -108,7 +109,7 @@ def bufferOps : Section where
   label := "storage-buffer-op"
   first := family "buffer.init" ["buffer.reserve","buffer.shrink_to"] [.place,.word]
   more := [
-    family "buffer.len" ["buffer.capacity","buffer.put","buffer.take","buffer.extend_from_slice"]
+    family "buffer.len" ["buffer.capacity","buffer.put","buffer.take","buffer.from_cell","buffer.extend_from_slice"]
       [.place,.place],
     family "buffer.borrow" [] [.place,.place,.word],
     family "buffer.exchange" ["buffer.repeat"] [.place,.word,.place],

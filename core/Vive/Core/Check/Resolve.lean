@@ -172,6 +172,10 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
     unless (d.slot j).ty.isByteView do throw s!"'{n}' is not a byte view"
     pure j
   let buffer := bufferSlot d
+  let cellBorrow := fun dst source (index : Arg) => do
+    let src ← i source
+    let .cell elem := (d.slot src).ty.referent | throw "cell.borrow requires an initialized cell"
+    return Op.borrowCell (← d.ref dst elem) src index
   match words with
   | [op@"lend octets", view, src] | [op@"return octets", view, src] =>
     let root ← i src
@@ -337,16 +341,17 @@ def Check.resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Strin
     let target ← i a
     let .view true elem := (d.slot target).ty | throw "view.write requires a mutable typed view"
     return .object (.write target (← w index) (← d.typed b elem) (← ObjectShape.ofType p.records elem))
+  | ["cell.from_buffer", dst, src] =>
+    let owner ← i src
+    return .cellStorage (← d.typed dst (.cell (← bufferElem d owner))) owner true
   | ["cell.new", a, b] =>
     let item ← i b
     return .cellNew (← d.typed a (.cell (d.slot item).ty)) item
   | ["cell.take", a, b] =>
     let item ← i b
     return .cellTake (← d.typed a (.cell (d.slot item).ty)) item
-  | ["cell.borrow", a, b] =>
-    let src ← i b
-    let .cell elem := (d.slot src).ty.referent | throw "cell.borrow requires an initialized cell"
-    return .borrowCell (← d.ref a elem) src (.lit 0)
+  | ["cell.borrow", a, b] => cellBorrow a b (.lit 0)
+  | ["cell.borrow", a, b, x] => cellBorrow a b (← w x)
   | ["array.fill", a, b] =>
     let dst ← i a
     let .array n elem := (d.slot dst).ty | throw "expected an array"

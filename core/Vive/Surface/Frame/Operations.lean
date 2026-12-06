@@ -132,15 +132,18 @@ private def needsDeclaration (f : Source.Formal) (n : String) : Compile Bool := 
 /-- A fresh destination receives the shape selected by the operation.
     The checked operation still establishes permission and loan origin. -/
 inductive ResultShape where
-  | range | slice | copy | item | loan | payload (tag : String)
+  | range | slice | copy | item | loan | cell | buffer | payload (tag : String)
 
 def ResultShape.operands? (op : String) (args : List String) : Option (ResultShape × List String × String) :=
   match op, args with
   | "view.open", [dst,src,_,_] => some (.range,[dst],src)
   | "slice.open", [dst,src,_,_] => some (.slice,[dst],src)
   | "dup", [dst,src] => some (.copy,[dst],src)
+  | "cell.from_buffer", [dst,src] => some (.cell,[dst],src)
+  | "buffer.from_cell", [dst,src] => some (.buffer,[dst],src)
   | "slots.take", [src,_,dst] | "buffer.take", [src,dst] | "cell.take", [src,dst] => some (.item,[dst],src)
-  | "slots.borrow", [dst,src,_] | "buffer.borrow", [dst,src,_] | "cell.borrow", [dst,src] => some (.loan,[dst],src)
+  | "slots.borrow", [dst,src,_] | "buffer.borrow", [dst,src,_]
+  | "cell.borrow", [dst,src,_] | "cell.borrow", [dst,src] => some (.loan,[dst],src)
   | "case", src :: tag :: dst :: rest => some (.payload tag,dst :: rest,src)
   | _, _ => none
 
@@ -154,6 +157,12 @@ def ResultShape.types? (shape : ResultShape) (calls : Callables) (records : Reco
     return [(spelling.splitOn "@").head!]
   | .slice => return [(Core.Ty.slice (← ty.sliceElement?)).spelling]
   | .copy => return [ty.referent.spelling]
+  | .cell =>
+    let .buf elem := ty | none
+    return [(Core.Ty.cell elem).spelling]
+  | .buffer =>
+    let .cell elem := ty | none
+    return [(Core.Ty.buf elem).spelling]
   | .item | .loan =>
     let elem ← match ty.referent with
       | .buf e | .slots e | .cell e => some e
@@ -166,7 +175,7 @@ def ResultShape.types? (shape : ResultShape) (calls : Callables) (records : Reco
 
 def Callables.residentType? (calls : Callables) (ty : String) : Option String := do
   match ← calls.storageType? ty with
-  | .array _ elem | .buf elem | .slots elem | .view true elem | .named "mutslice" [elem] =>
+  | .array _ elem | .buf elem | .slots elem | .cell elem | .view true elem | .named "mutslice" [elem] =>
     return elem.spelling
   | _ => none
 

@@ -13,6 +13,10 @@ open Args (one two three four)
 def Transfer (s : OperandScope) (kind : Ty → Ty) (a b : String) (f : Nat → Nat → Op) (op : Op) :=
   ∃ i j, Pair s a b kind i j ∧ f i j = op
 
+theorem transfer_iff : Transfer s kind a b f op ↔
+    ∃ i, s.index a = .ok i ∧ ∃ t, (s.slot i).ty = .buf t ∧ ∃ j, Typed s b (kind t) j ∧ f i j = op :=
+  ⟨fun ⟨i,j,⟨t,⟨idx,v⟩,q⟩,e⟩ => ⟨i,idx,t,v,j,q,e⟩,fun ⟨i,idx,t,v,j,q,e⟩ => ⟨i,j,⟨t,⟨idx,v⟩,q⟩,e⟩⟩
+
 def Meaning (s : OperandScope) (ws : List String) (op : Op) :=
   let buf := Target s
   let read := Visible s Ty.buf
@@ -26,6 +30,7 @@ def Meaning (s : OperandScope) (ws : List String) (op : Op) :=
   | ["buffer.capacity",a,b] => two Operation.capacity (dst a) (read b) op
   | ["buffer.borrow",a,b,index] =>
     ∃ src t i w, Input s b src t ∧ Ref s a t i ∧ word index w ∧ Operation.borrowCell i src w = op
+  | ["buffer.from_cell",a,b] => Transfer s Ty.cell a b (fun i j => Operation.cellStorage i j false) op
   | ["buffer.put",a,b] => Transfer s id a b Operation.put op
   | ["buffer.take",a,b] => Transfer s id a b Operation.take op
   | ["buffer.exchange",a,index,b] =>

@@ -179,6 +179,8 @@ inductive Operation (Slot Word : Type) where
   | relateRefs (relation : RefRelation) (dst a b : Slot)
   | cellNew (dst item : Slot)
   | cellTake (src item : Slot)
+  /-- Transfer the allocation between an initialized cell and a singleton buffer. -/
+  | cellStorage (dst src : Slot) (narrow : Bool)
   | exchangeField (table : Slot) (index : Word) (field : Nat) (item : Slot)
   | init (dst : Slot) (capacity : Word)
   | reserve (buf : Slot) (capacity : Word)
@@ -212,7 +214,7 @@ inductive Operation (Slot Word : Type) where
 abbrev Op := Operation Nat Arg
 
 namespace Op
-export Operation (joinStart boolEq host protocol bank clear endLoans choice scalar set countZeros bin divmod cmp select lookup move drop pack unpack inject caseOf openWindow alloc fromWords store load byteLoad octetLoad octetFind byteStore openSpan openSlice equalViews borrow borrowCell relateRefs cellNew cellTake exchangeField init reserve shrinkTo len capacity put take exchange swap copyWithin extendWithin reverseRange copyFromSlice appendSlice compactOpen compactClose compactNext compactNextBack compactKeep compactLast releaseEmpty sinit slen scap smask sfind shas sput stake smove smoveWithin srotate hash hashRef equal compareKeys call)
+export Operation (joinStart boolEq host protocol bank clear endLoans choice scalar set countZeros bin divmod cmp select lookup move drop pack unpack inject caseOf openWindow alloc fromWords store load byteLoad octetLoad octetFind byteStore openSpan openSlice equalViews borrow borrowCell relateRefs cellNew cellTake cellStorage exchangeField init reserve shrinkTo len capacity put take exchange swap copyWithin extendWithin reverseRange copyFromSlice appendSlice compactOpen compactClose compactNext compactNextBack compactKeep compactLast releaseEmpty sinit slen scap smask sfind shas sput stake smove smoveWithin srotate hash hashRef equal compareKeys call)
 end Op
 
 /-- Read a value from its typed place. A direct word keeps its SSA assignment. -/
@@ -226,6 +228,7 @@ def Operation.mayFail : Op → Bool
   | .object op => !(op matches .fill .. | .lend .. | .restore ..)
   | .boolEq .. | .caseOf .. | .openWindow .. => true
   | .host op => op.mayFail
+  | .cellStorage _ _ narrow => narrow
   | .compactOpen _ _ (.lit n) => n != 0
   | .compactOpen _ _ (.reg _) => true
   | .scalar _ (.integer op ..) => op.fn.checked

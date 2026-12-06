@@ -15,18 +15,19 @@ def writtenSlots (ok : Bool) : Op → Option (List Nat)
   | .scalar d _ | .load d .. | .store d .. | .copyWithin d .. | .extendWithin d .. | .reverseRange d .. | .copyFromSlice d .. | .appendSlice d .. | .smoveWithin d .. | .srotate d .. | .lookup d _ | .byteLoad d .. | .octetLoad d .. => some (if ok then [d] else [])
   | .alloc d _ | .fromWords d _ | .reserve d _ | .shrinkTo d _ | .swap d ..
   | .openSpan d .. | .octetFind d .. => some [d]
-  | .move src dst | .exchange src _ dst | .compactOpen dst src _ => some [src,dst]
-  | .put src dst | .take src dst | .sput src _ dst | .stake src _ dst | .smove src _ dst _
-  | .exchangeField src _ _ dst => some (if ok then [src,dst] else [])
-  | .lendOctets d _ | .returnOctets _ d _ => some [d]
-  | .endLoans fields => some fields
-  | .openWindow ⟨d,_,_,_,_⟩ => some (if ok then [d] else [])
-  | .caseOf src _ fields borrowed => some (if ok then (if borrowed then fields else src :: fields) else [])
-  | .pack dst fields | .unpack dst fields | .inject dst _ fields => some (dst :: fields)
-  | .divmod q r .. => some (if ok then [q,r] else [])
-  | .cmp .. | .byteStore .. | .shas .. => some []
-  | .call _ _ args _ => some args
-  | _ => none
+  | op => match op with
+    | .move src dst | .exchange src _ dst | .compactOpen dst src _ => some [src,dst]
+    | .put src dst | .take src dst | .sput src _ dst | .stake src _ dst | .smove src _ dst _
+    | .cellStorage dst src _ | .exchangeField src _ _ dst => some (if ok then [src,dst] else [])
+    | .lendOctets d _ | .returnOctets _ d _ => some [d]
+    | .endLoans fields => some fields
+    | .openWindow ⟨d,_,_,_,_⟩ => some (if ok then [d] else [])
+    | .caseOf src _ fields borrowed => some (if ok then (if borrowed then fields else src :: fields) else [])
+    | .pack dst fields | .unpack dst fields | .inject dst _ fields => some (dst :: fields)
+    | .divmod q r .. => some (if ok then [q,r] else [])
+    | .cmp .. | .byteStore .. | .shas .. => some []
+    | .call _ _ args _ => some args
+    | _ => none
 
 /-- A known success footprint excludes a slot on both ordinary returns. -/
 abbrev preservesSlot (i : Nat) (op : Op) :=
@@ -37,6 +38,20 @@ abbrev preservesSlot (i : Nat) (op : Op) :=
 
 theorem preservesSlot_on_edge {op : Op} {i : Nat} (kept : preservesSlot i op = true) (ok : Bool) :
     ∃ changed, writtenSlots ok op = some changed ∧ i ∉ changed := by
-  cases op <;> cases ok <;> simp_all [preservesSlot,writtenSlots,List.contains_iff_mem]
+  have success : ∃ xs, writtenSlots true op = some xs ∧ i ∉ xs := by
+    cases h : writtenSlots true op with
+    | none => simp [preservesSlot,h] at kept
+    | some xs => exact ⟨xs,rfl,by simpa [preservesSlot,h,List.contains_iff_mem] using kept⟩
+  cases ok with
+  | true => exact success
+  | false =>
+    have refusal : writtenSlots false op = some [] ∨ writtenSlots false op = writtenSlots true op := by
+      cases op <;> first | exact .inl rfl | exact .inr rfl
+    rcases refusal with empty | same
+    · exact ⟨[],empty,by simp⟩
+    · rwa [same]
+
+-- Generate the equations once here for clients that simplify a known operation.
+attribute [local simp] writtenSlots
 
 end Vive.Core.Range

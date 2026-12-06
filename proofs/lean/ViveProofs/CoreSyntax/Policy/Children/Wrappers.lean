@@ -88,7 +88,7 @@ theorem adapters (ok : lowerProc records scope ids edits n pairs bound src = .ok
 def editPC : EditOwner → Nat
   | .buffer | .child => 4
   | .view | .slots => 1
-  | .array _ => 3
+  | .array _ | .cell => 3
 
 theorem editor (ok : editWorker n spelling sym d kind = .ok (out,r)) :
     out.body[editPC kind]? = some (wrapperCall d spelling (d.args.map (·.name)) (.branch "keep_yes" "keep_no")) := by

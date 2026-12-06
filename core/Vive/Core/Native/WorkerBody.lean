@@ -382,6 +382,7 @@ def WorkerPlan.emitWorker (w : WorkerPlan) (read : LinearByteFold.ReadTable)
     Reconstruct just the owner's hole, then use its normal disposer. -/
 private def Layout.residentUnwind (l : Layout) (store : Ty) (root index : String) : Option String :=
   match store with
+  | .cell elem => some (l.cellFree elem (root ++ ".data"))
   | .slots elem =>
     some (l.slotFunction elem "vacate" ++ s!"(&{root}, {index}); " ++ l.drop store root)
   | .buf elem =>
@@ -401,6 +402,7 @@ def Emitter.residentBody? (e : Emitter) (prototype : String) :
   let (invalid,offset,elem) ← match store, edit.window with
     | .array count elem, none =>
       pure (index ++ " >= " ++ toString count, index, elem)
+    | .cell elem, none => pure (index ++ " != 0", "0", elem)
     | .slots elem, none =>
       pure ("!" ++ e.layout.slotFunction elem "has" ++ "(&" ++ root ++ ", " ++ index ++ ")", index, elem)
     | .buf elem, none =>

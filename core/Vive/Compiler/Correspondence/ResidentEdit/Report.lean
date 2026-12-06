@@ -15,7 +15,7 @@ def report {v : Selection.Validation src linked graph named root}
     let theorems := ["Certified.member","Worker.correct","Worker.atCall","Worker.denied","Call.prepare","Call.invokes","Worker.live","Worker.responds"]
     let claims := [
       "Each retained resident adapter has an edit.call in the original procedure scope. The adapter's concrete type arguments select the written handler through the linked method bindings",
-      "Preflight selects a whole-buffer element, an element relative to the child window, an occupied sparse slot, a fixed-array element or a decoded typed-view row. A missing element or malformed row refuses before invoking the handler and preserves the public arguments, memory and provider state",
+      "Preflight selects a whole-buffer element, an element relative to the child window, an occupied sparse slot, a cell's resident at index zero, a fixed-array element or a decoded typed-view row. A missing element or malformed row refuses before invoking the handler and preserves the public arguments, memory and provider state",
       "A present element reaches one handler call with the selected value followed by the original state columns. On either ordinary exit the owner receives the handler's returned row, with the same status, index, forwarded state, memory effects and provider state. A typed view writes the returned fields into the selected bytes before releasing the snapshot",
       "A fault from the handler retains its reason and host effects. The wrapper unwinds the saved frame, skipping ordinary resident writeback"]
     let assumptions := [

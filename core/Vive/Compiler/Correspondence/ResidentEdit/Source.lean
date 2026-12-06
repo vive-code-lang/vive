@@ -20,7 +20,7 @@ def target (p : Projection) (r : Request p.source p.worker.name) : Result String
 
 def represents (origin : ExclusiveSlices.EditOwner) (rep : Kind) (graph : Checked) (q handler : CheckedProc) : Bool :=
   match origin,rep with
-  | .buffer,.buffer | .child,.child | .slots,.sparse => true
+  | .buffer,.buffer | .child,.child | .slots,.sparse | .cell,.cell => true
   | .array n,.array => q.decl.args.head?.any fun a => match a.ty with | .array k _ => n == k | _ => false
   | .view,.view fmt => handler.decl.args.head?.any fun a => decide ((ObjectShape.ofType graph.records a.ty).toOption = some fmt)
   | _,_ => false

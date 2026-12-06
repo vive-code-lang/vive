@@ -99,6 +99,10 @@ theorem named_write (slots : SlotTypes g) (nom : Nominals g) (typed : Shape g op
   case host.get d _ x =>
     have value := host_get (x:=x) typed
     cases t : g.ty d <;> rw [t] at pos value <;> contradiction
+  case cellStorage narrow =>
+    obtain ⟨_,_,_,dst⟩ := typed
+    rw [dst] at pos
+    cases narrow <;> contradiction
   case cellTake | take | stake | compactNext | compactNextBack =>
     have ty := slot_type slots typed (by intro eq; cases eq)
     cases ty

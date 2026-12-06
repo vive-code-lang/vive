@@ -240,11 +240,10 @@ private theorem transfer_sound (valid : Valid facts s)
       simp only [kept,writes]
       apply forget_valid
       intro i code hit outside
-      have survives : (Range.writtenSlots ok op).any (!·.contains i) =
-          ((⟨i,i,i⟩ : Range.Rule).effect ok op).sameLimit := by
-        cases op <;> simp [Range.Rule.effect,Range.Rule.writes,Range.writtenSlots]
       have frame : ((⟨i,i,i⟩ : Range.Rule).effect ok op).sameLimit := by
-        rw [← survives,writes]; simp [outside]
+        unfold Range.Rule.effect
+        rw [writes]
+        split <;> simp [Range.Rule.writes,outside]
       rw [keeps i frame]
       exact valid i code hit
   cases picked : learned facts op ok with

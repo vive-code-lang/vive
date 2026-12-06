@@ -13,7 +13,7 @@ def DenseOperands (rs : List Record) (a : Facts) : Op → Prop
   | .reserve i n => StorageOperand rs a i .reserve ∧ WordOperand a n
   | .shrinkTo i n => StorageOperand rs a i .buffer ∧ WordOperand a n
   | .len _ i => StorageOperand rs a i .length
-  | .capacity _ i | .take i _ => StorageOperand rs a i .buffer
+  | .cellStorage _ i _ | .capacity _ i | .take i _ => StorageOperand rs a i .buffer
   | .put i x => StorageOperand rs a i .buffer ∧ a[x]!.present = some true
   | .exchange i n x => StorageOperand rs a i .exchange ∧ WordOperand a n ∧ a[x]!.present = some true
   | .swap i x y | .reverseRange i x y | .extendWithin i x y =>
@@ -83,7 +83,7 @@ theorem Matches.runsDense (seen : Matches rs args a s) (ok : DenseOperands rs a 
   case len =>
     obtain ⟨_, size⟩ := seen.length ok
     simp [runOp, size, bind, Except.bind, pure, Except.pure]
-  case take | capacity =>
+  case cellStorage | take | capacity =>
     obtain ⟨_, _, state⟩ := seen.buffer ok
     simp only [runOp, state, bind, Except.bind]
     first | exact ⟨_, rfl⟩ | split <;> exact ⟨_, rfl⟩
