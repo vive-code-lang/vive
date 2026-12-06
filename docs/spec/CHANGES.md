@@ -16,6 +16,13 @@ keep the arithmetic domain of their operands.
 
 An explicit conversion to a full integer type also preserves the operand’s arithmetic width and cannot refuse when every source value fits.
 
+When a call succeeds, its single fresh integer result can widen to the
+type requested by the caller. A refusal leaves the destination alone.
+
+A struct can share its file’s `places:` default. An explicit type still
+governs the group it ends. The default supplies only a trailing group
+on each line.
+
 Existing callers need no changes.
 
 ## Draft 453 / contract 466 — reuse named operands and specialize shared workers
@@ -8220,3 +8227,5 @@ Interface review at `a7d8e2495439e4009bdd0ec6e387bb233f7e8632`: Select explicit 
 Interface review at `bda0fcc9aef77252d19404fc8708ff00f89798a9`: Review domain inclusion and bit-preserving implicit promotion
 
 Interface review at `7277e00dcc87a9e6afcf9768231d1f351ff45e7b`: Review typed explicit conversions, the integer value theorem and the tuple-based library definitions.
+
+Interface review at `93f9fa3c3534e28e8cb29674043e8c4243114cce`: Review the typed consumers of successful calls and unannotated field groups in logical structs.
