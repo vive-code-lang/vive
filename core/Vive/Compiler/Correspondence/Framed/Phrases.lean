@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Places
 import Vive.Compiler.Correspondence.Framed.Rows
-import Vive.Surface.Frame.Logical.Layout.Line
+import Vive.Surface.Frame.Logical.Updates
 import Vive.Surface.Frame.Operands
 import Vive.Surface.Syntax.Lists
 import Vive.Source.Instruction
@@ -301,7 +301,7 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     let op ← if logical && Frame.Logical.Layout.Line.updates.contains (← peek).text
       then some <$> take else pure none
     expect "="
-    return .write target (← expression) op
+    return .write target (← Frame.Logical.Updates.initializer) op
   if logical && first == "using" && next != "(" then
     discard take
     let place ← named

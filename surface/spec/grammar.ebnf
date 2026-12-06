@@ -270,7 +270,7 @@ frame-assignment = frame-index-store | frame-place, "=", logical-values
 logical-operation = ( CORE-NAME | family-name ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
 logical-operand = ( CORE-NAME | family-name | relative-code | INT | FLOAT | BYTE-STRING | ".." ), { frame-part } ;
 logical-update = frame-place, numeric-op, "=", logical-value ;
-member-writes = "set", frame-place, "(", member-write, { ",", member-write }, ")" ;
+member-writes = "set", frame-place, "(", member-write, { ",", member-write }, ")", [ "?" ] ;
 member-write = CORE-NAME, [ ":", logical-value ] ;
 frame-window = "..", [ logical-value ] | logical-value, ",", logical-value ;
 frame-place = ( CORE-NAME | family-name ), { ".", CORE-NAME | "[", ( frame-window | logical-value ), "]" } ;

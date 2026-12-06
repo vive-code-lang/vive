@@ -261,6 +261,33 @@ fn caller(x) -> a b c
     check_framed(work)
 
 
+def check_checked_update(work):
+    fn = export(work, """places: word
+struct Entry value:u8 next last:u16
+private fn advance(edit cursor) -> index
+  old = cursor
+  cursor += 1
+  return old
+
+fn caller(value, last:i32) -> a b c
+  let rows:array<Entry,2> = ..0
+  let seed:Entry = ..0
+  initial = 9
+  set seed(last: initial)?
+  rows[0] = seed
+  cursor = 0
+  on fail goto finish
+  set rows[advance(edit cursor)?](value, next: rows[0].value +% 1, last)?
+  finish:
+  return cursor, word(rows[0].value), (word(rows[0].next) << 16) | word(rows[0].last)
+""", [WORD, c.c_int32])
+    assert observe(fn, 255, 65535) == (1, 255, 65535)
+    assert observe(fn, 23, 65536) == (1, 23, 24 * 65536 + 9)
+    assert observe(fn, 254, -1) == (1, 254, 255 * 65536 + 9)
+    assert observe(fn, 256, 3) == (1, 0, 9)
+    check_framed(work)
+
+
 def check_projected_ranges(work):
     # The first range edits a member. The second lends the whole mobile pair.
     source = """mobile record Pair high low:word
@@ -1242,7 +1269,7 @@ def main():
         check_inline_statement, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_local_calls, check_tuple_binding, check_trailing_dimensions,
         check_result_lifetimes, check_variant_retry, check_constructor_ranges,
-        check_checked_constructor, check_checked_constructor_move,
+        check_checked_constructor, check_checked_constructor_move, check_checked_update,
         check_initializer_scope, check_scalar_order, check_prefix_count,
         check_traversal, check_return_order, check_window_expressions,
         check_whole_windows, check_projected_ranges, check_named_range_inputs,

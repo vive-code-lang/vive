@@ -242,7 +242,11 @@ def term (e : Expr) : Term :=
     {scalar e selected with window? := some window, scalarWindow? := some resolve}
   | .unary t arg =>
     let input := term arg
-    if t.text == "edit" then
+    if t.text == Surface.Frame.Logical.Updates.checkedField then
+      scalar e fun dst => do
+        let some field := dst | throw "checked update needs a field"
+        input.toInput.payload field true
+    else if t.text == "edit" then
       let v := scalar e fun dst => do
         let some w := input.window? | throw "an edit binding requires a window"
         w.open arg.site true dst

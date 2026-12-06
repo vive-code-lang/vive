@@ -679,6 +679,14 @@ evaluate each value and publish it using the ordinary typed assignment for
 that field. A later value can read an earlier write. On refusal, the caller
 sees all writes that reached publication.
 
+Append `?` to use the checked integer conversions of record construction
+for each field. Given `value:u8` and `next last:u16`,
+`set row(value: x, next: row.value +% 1, last)?` first checks and writes
+`x`. The second initializer reads the new byte, adds one in its own width
+and widens the result. If `last` falls outside its field's range, both earlier
+writes remain visible and `row.last` keeps its previous value.
+[Indexed update example](../../core/tests/integration/source_forms/logical_calls.py)
+
 A path such as `with edit frame.body as Data(items)?` opens each enclosing
 record in turn. At a variant, the pattern selects an arm and names its
 payloads in declaration order. Separate names with commas, use `..` to
@@ -1505,7 +1513,7 @@ frame-assignment = frame-index-store | frame-place, "=", logical-values
 logical-operation = ( CORE-NAME | family-name ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
 logical-operand = ( CORE-NAME | family-name | relative-code | INT | FLOAT | BYTE-STRING | ".." ), { frame-part } ;
 logical-update = frame-place, numeric-op, "=", logical-value ;
-member-writes = "set", frame-place, "(", member-write, { ",", member-write }, ")" ;
+member-writes = "set", frame-place, "(", member-write, { ",", member-write }, ")", [ "?" ] ;
 member-write = CORE-NAME, [ ":", logical-value ] ;
 frame-window = "..", [ logical-value ] | logical-value, ",", logical-value ;
 frame-place = ( CORE-NAME | family-name ), { ".", CORE-NAME | "[", ( frame-window | logical-value ), "]" } ;

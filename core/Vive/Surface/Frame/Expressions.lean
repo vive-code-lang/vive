@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Procedure
-import Vive.Surface.Frame.Logical.Layout.Line
+import Vive.Surface.Frame.Logical.Updates
 import Vive.Surface.Frame.Operations
 import Vive.Surface.Frame.CodeNames
 import Vive.Surface.Frame.Observe
@@ -1520,7 +1520,7 @@ mutual
       supplies its selected arm's value and a call retains the receiver hint. -/
   private partial def payload (e : Expr) (dst : String) (checked : Bool) : Compile String := do
     if !checked then return ← value e (some dst)
-    let target := (← placeType dst).get!
+    let some target ← placeType dst | return ← value e (some dst)
     unless (← get).shapes.checkedPayload target e do return ← value e (some dst)
     if let .call {text := "if word", ..} #[test, yes, no] := e then
       if target == "word" && ((yes,no) matches (.literal .., .literal ..)) then return ← value e (some dst)
@@ -1530,7 +1530,7 @@ mutual
       if (← bindingType e) == target then return ← value e (some dst)
     let hint := if e matches .call .. | .propagate .. then some target else none
     let src ← word e none hint
-    if (← placeType src) == some target then return ← assignSlot e.site (some dst) src
+    if (← placeType src).all (· == target) then return ← assignSlot e.site (some dst) src
     emit e.site ["int.cast",dst,src,"?"]
     return dst
 
@@ -1837,6 +1837,10 @@ def callOperands (target : Token) : Compile CallArguments := Observe.group do
   return .editor (← Resident.operation residents target c bound)
 
 def expressionTo (dest : String) (e : Expr) : Compile Unit := do
+  if let .unary marker rhs := e then
+    if marker.text == Logical.Updates.checkedField then
+      discard <| payload rhs dest true
+      return
   discard <| word e (some dest)
 
 def operand : Compile String := do word (← syntaxP Vive.Surface.expression)
@@ -1978,7 +1982,7 @@ private def assignment (allowUpdate := true) : Compile (Option Token × Expr) :=
   let op ← if allowUpdate && (← get).logical.isSome && Logical.Layout.Line.updates.contains (← peek).text
     then some <$> take else pure none
   expect "="
-  return (op,← syntaxP Surface.expression)
+  return (op,← syntaxP Logical.Updates.initializer)
 
 /-- Read the old value at the coordinates already evaluated for the write.
     Preserve field tokens and source sites, including the root's projections. -/

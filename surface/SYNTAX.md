@@ -240,6 +240,11 @@ This refuses if `low` or `high` exceeds 65,535 or `scale` exceeds 255.
 An expression with typed operands finishes in its own arithmetic domain
 before the result is converted. A refusal skips the remaining fields.
 
+For a live `row:Sample<u16>`, use `set row(low, high)?` to update just
+these two fields. If only `high` is too large, `row.low` already holds
+the new value. When callers need both changes to succeed together,
+construct a complete replacement before assigning it to `row`.
+
 Logical input calls can use the same place forms. For example,
 `sample(..point, high: limit)?` supplies `point.low` and `limit`. An
 argument that needs a mode keeps it, as in `clock: edit timer`.
