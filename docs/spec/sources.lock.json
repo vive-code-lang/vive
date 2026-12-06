@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "1729d4fbe70d630fb487a1ba4b08e7cc3da72d5b",
+  "reviewed_commit": "a9e1d70f1a7119e586040b025e166fcbd21ac4f2",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18775,5 +18775,5 @@
       "path": "core/Vive/Surface/Frame/Family/Private.lean"
     }
   ],
-  "review_reason": "Review local type bindings, borrowed inputs, hygienic expansion, literals, typed limits and assembly under draft 450."
+  "review_reason": "Cover borrowed inputs, hygienic expansion, scoped types, assembly, typed bounds and retained literal sites in draft 450."
 }
