@@ -36,6 +36,11 @@ When a contract changes, prepend an entry naming the edition, contract revision,
 - A shared native state unit includes the provider headers needed by
   its imported calls as well as by its stored types.
 
+- [Numeric selectors](../../surface/SYNTAX.md#compute-with-a-types-bit-layout)
+  read the high bit with `.msb` and the upper and lower halves with
+  `.high` and `.low`. The operand's type supplies the width.
+  Record fields with those names keep their meaning.
+
 Existing callers need no changes.
 
 ## Draft 456 / contract 469 — share layouts and shorten calls
@@ -8680,3 +8685,5 @@ Interface review at `04fac39f8551dc225ce250b032c32e52b3945b63`: Review full-widt
 Interface review at `009bffa5dfa8455abe23a225ed8b720c33f1ec2c`: Review the effects of composing calls, indexed names and incremental rendering.
 
 Interface review at `dc79ec47c81c9850285c7f133b353bdb612b34b4`: Review positional argument groups and the independent header reader.
+
+Interface review at `1fe28933a019366f7dde7728df9c1c4e060d69c1`: Review the numeric selector rule on fixed-width values and call results.
