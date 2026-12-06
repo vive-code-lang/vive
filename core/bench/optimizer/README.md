@@ -46,14 +46,16 @@ program execution.
 For a bounds analysis that has to keep every check, run
 
 ```sh
-python3 bench/optimizer/scaling/run.py --cases unrelated displaced --sizes 16 32 64 128
+python3 bench/optimizer/scaling/run.py --cases unrelated displaced excluded --sizes 16 32 64 128
 ```
 
 Each read gets a different caller-supplied index into the same byte
 view. In `displaced`, each index first advances by two with wrapping
 arithmetic. The successful reads constrain the view's minimum length,
-but supply no upper bound for the next index. Comparing the two cases
-shows what it costs to follow an index back to its input.
+but supply no upper bound for the next index. The `excluded` case
+reads the length and rules out one value for each index. Each guard
+still admits inputs past the end. Use these cases to measure how
+much work the solver does before it leaves an access checked.
 
 ## Reproduce
 
