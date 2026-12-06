@@ -106,8 +106,7 @@ private fn select_rows<T>(mask limit) -> result:Selection<T>
   expand AcquireEmpty(Selection)
   buffer.reserve indices limit ?
   slots.reserve rows limit ?
-  bits := mask
-  expand DrainBits(i, bits)
+  expand EachBit i mask
     buffer.put indices i ?
   pack result ..
 
@@ -115,8 +114,7 @@ fn selected(mask limit) -> order
   selection := select_rows<u8>(mask, limit)?
   on fail drop(selection)
   for i in selection.indices
-    stop := i + 1
-    expand ReserveSlots(selection.rows, stop)
+    expand ReserveSlots(selection.rows, i + 1)
     byte := u8(i)
     slots.put selection.rows i byte ?
   acc := 0

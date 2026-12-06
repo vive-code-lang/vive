@@ -6,6 +6,11 @@ fragment DrainBits index pending
     ctz index pending
     pending &= pending -% 1
 
+# Visit indices from a snapshot. The body may edit the original mask.
+fragment EachBit index pending:expr
+  expand DrainBits index pending
+    ..body
+
 # The current bit stays set throughout the body. Advancing consumes it.
 fragment ScanBits index pending
   while pending

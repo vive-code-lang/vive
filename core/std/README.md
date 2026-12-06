@@ -9,8 +9,8 @@ The [collection example](../../surface/SYNTAX.md#build-a-record-that-owns-severa
 uses `Acquire` for one owner and `AcquireAll` for a list of owners or
 the fields of a record. `AcquireEmpty` starts buffers and slot stores
 of different types at zero capacity. If a later acquisition fails, earlier owners
-are released in reverse order. Both `DrainBits` and `ScanBits` visit
-the lowest set bit first. Use `ScanBits` when the body needs to inspect
+are released in reverse order. `EachBit` visits the set bits of a value
+in ascending order. `DrainBits` and `ScanBits` consume the supplied place. Use `ScanBits` when the body needs to inspect
 the current bit in the pending mask or stop before consuming it.
 
 Use [`Segments`](borrowed-iteration.md#walk-packed-rows) to traverse

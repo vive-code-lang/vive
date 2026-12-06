@@ -1114,8 +1114,7 @@ fn select_rows<T>(mask limit:word) -> result:Selection<T>
   let ..result
   expand Acquire buffer.init indices limit
   expand Acquire slots.init rows limit
-  bits := mask
-  expand DrainBits i bits
+  expand EachBit i mask
     buffer.put indices i ?
   pack result ..
 ```
@@ -1128,11 +1127,14 @@ If a later operation refuses, the handlers release the owners in
 reverse order. Transfer them at the end of the scope so they remain
 available to those handlers.
 
-`DrainBits` visits set bits from lowest to highest. It clears the
-current bit before entering the indented body. A zero mask skips the
-body. Here `bits` is a copy so the caller retains `mask`. See the
+Use `EachBit` to visit set bits from lowest to highest. The fragment
+starts with a private copy of the supplied value. An input like
+`expand EachBit i mask & enabled` evaluates the intersection once.
+A zero mask skips the body. See the
 [complete selection example](../core/tests/integration/packages/record-client.vive).
 
+To consume a mask in place, `expand DrainBits i bits` clears the
+current bit before entering the indented body.
 Use `expand ScanBits i bits` to clear the current bit after the body
 finishes. Breaking out of the scan leaves that bit and the higher bits
 in `bits`. Keep the mask unchanged in the body and let each continuing
