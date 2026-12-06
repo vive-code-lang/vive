@@ -319,6 +319,35 @@ def paired_frames():
             yield Frame(name, (), initial, args, ok, bytes(data))
 
 
+def pitched_frames():
+    full = 2**64 - 1
+    initial = bytes((i * 37 + 19) & 255 for i in range(1024))
+    def result(stride, rows, pitch, source, mask, output, first, count):
+        data = bytearray(initial)
+        last = bytes(4)
+        for row in range(first, rows):
+            for i in range(count):
+                x = (source + row*pitch + stride*i) & full
+                y = (mask + row*pitch + 4*i) & full
+                z = (output + row*pitch + 4*i) & full
+                if max(x, y, z) + 4 > len(data):
+                    return False, bytes(data)
+                last = bytes(a ^ b for a, b in zip(data[x:x+4], data[y:y+4]))
+                data[z:z+4] = last
+        data[:4] = last
+        return True, bytes(data)
+
+    # Independent windows within rows can still overlap across consecutive rows.
+    for args in [(3, 257, 1, 129, 193, 0, 16), (3, 48, 0, 128, 128, 1, 16),
+                 (3, -257 & full, 516, 648, 720, 0, 16), (3, 0, 0, 136, 136, 0, 17),
+                 (1, full, 900, 0, 128, 0, 16), (5, 224, 0, 128, 192, 0, 16),
+                 (2, 128, 2, 133, 10, 0, 16), (3, 8, full-3, 128, 192, 1, 15),
+                 (4, 2**63, 0, 128, 192, 0, 16), (2, full, 0, 128, 192, 0, 0)]:
+        for name, stride in (("pitched_mask", 8), ("dense_mask", 4)):
+            ok, after = result(stride, *args)
+            yield Frame(name, (), initial, args, ok, after)
+
+
 def field_frames():
     full = 2**64 - 1
     for name, size, ss, ds in (("take_half", 2, 4, 2), ("put_half", 2, 2, 4),
@@ -444,7 +473,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="vive-typed-lanes-") as tmp:
         work = Path(tmp)
         for flags in ((), ("-DVV_LANES_PORTABLE",)):
-            run(HERE / "words.vive", [*word_frames(), *paired_frames(), *field_frames()], work, args.bin_dir, args.lake, args.cc, flags)
+            run(HERE / "words.vive", [*word_frames(), *paired_frames(), *pitched_frames(), *field_frames()], work, args.bin_dir, args.lake, args.cc, flags)
         sobel = write_source(CORE.parent, work)
         # The checked helpers keep their source bodies but get independent names.
         sobel.write_text(sobel.read_text().replace("sobel_clip", "pack_result")

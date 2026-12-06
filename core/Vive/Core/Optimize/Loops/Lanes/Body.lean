@@ -245,21 +245,27 @@ structure PairedMap (plan : Plan p) where
   dense : ∀ s ∈ plan.spans, s.paired.contiguous ∧ s.cursor = plan.counter ∧
     s.offset = 0 ∧ s.view = dst.view ∧ s.layout = dst.layout
 
-/-- Zip one paired stream with one contiguous stream. Loading a pair can
-    reduce the vector width for every other input in the loop. -/
-def Plan.paired? (plan : Plan p) : Option (PairedMap plan) := do
+/-- One writable bank with complete, same-layout cells after projecting
+    paired fields. Scalar inputs require no additional byte streams. -/
+def Plan.sharedMap? (plan : Plan p) : Option (PairedMap plan) := do
   let (dst,_) ← plan.body.singleStore?
-  let reads := plan.body.reads
-  let x ← reads[0]?
-  let y ← reads.find? (· != x)
-  guard (reads.all fun s => s == x || s == y)
-  guard (dst.contiguous && x.contiguous != y.contiguous && plan.body.windows.isEmpty &&
+  guard (dst.contiguous && plan.body.windows.isEmpty &&
     !(plan.body.terms.any fun t => t matches .gather ..) &&
     plan.stridedMapCandidate && plan.compactionWidth?.isNone && plan.transfer.isNone)
   if dense : ∀ s ∈ plan.spans, s.paired.contiguous ∧ s.cursor = plan.counter ∧
       s.offset = 0 ∧ s.view = dst.view ∧ s.layout = dst.layout then
     return ⟨dst,dense⟩
   none
+
+/-- A one-dimensional zip pays to widen a pair when the other stream
+    is contiguous. A whole row nest can share bounds for any of the
+    physical streams above. -/
+def Plan.paired? (plan : Plan p) : Option (PairedMap plan) := do
+  let reads := plan.body.reads
+  let x ← reads[0]?
+  let y ← reads.find? (· != x)
+  guard (x.contiguous != y.contiguous && reads.all fun s => s == x || s == y)
+  plan.sharedMap?
 
 def PairedMap.spans (_ : PairedMap plan) : List Span := plan.spans.map Span.paired
 

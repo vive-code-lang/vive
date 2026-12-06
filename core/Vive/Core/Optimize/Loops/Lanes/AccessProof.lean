@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Lanes.Body
+import Vive.Core.Optimize.Loops.Lanes.Pitched
 import Vive.Core.FieldSlice
+import Vive.Core.RowWindows
 
 namespace Vive.Core.Loops.Lanes
 
@@ -261,6 +262,67 @@ theorem PairedMap.read_bound (m : PairedMap plan) (issued : .read s ∈ plan.bod
   simp only [Span.address,Span.indexAt,dense.1,Nat.div_one,←dense.2,zero,Nat.add_zero,
     Span.origin,Span.length,view,base,step] at span before past ⊢
   omega
+
+/-- A signed-pitch rectangle supplies the same physical capacity as the
+    single-row clip on every visit. The column bound precedes construction
+    of the byte width, making the word product exact. -/
+theorem Span.row_capacity (s : Span) (f : Preflight) (origin pitch rows row columns : UInt64)
+    (size : columns.toNat ≤ s.length f / s.scale)
+    (grid : ByteRanges.RowWindows.Fits (f.extent s.view) origin (columns * s.scale.toUInt64) pitch rows)
+    (member : row < rows) (position : s.origin f = (origin + row * pitch).toNat) :
+    columns.toNat ≤ (s.length f - s.origin f) / s.scale := by
+  have extent : s.length f < 2^64 := (f.extent s.view).toNat_lt
+  have cap := (Nat.le_div_iff_mul_le s.scaleFits.1).mp size
+  have step : s.scale < 2^64 := s.scaleFits.2
+  have bytes : (columns * s.scale.toUInt64).toNat = columns.toNat * s.scale := by
+    rw [UInt64.toNat_mul, UInt64.toNat_ofNat', Nat.mod_eq_of_lt step, Nat.mod_eq_of_lt (by omega)]
+  apply (Nat.le_div_iff_mul_le s.scaleFits.1).mpr
+  by_cases empty : columns * s.scale.toUInt64 = 0
+  · rw [empty,UInt64.toNat_zero] at bytes
+    omega
+  have fits := (ByteRanges.RowWindows.member_exact empty grid member).1
+  rw [bytes, ← position] at fits
+  exact Nat.le_sub_of_add_le' fits
+
+/-- The physical pairs consumed by the inner native loop all lie inside
+    the tested row. The endpoint is allowed to equal the backing extent. -/
+theorem PitchedMap.read_bound (m : PitchedMap plan) (f : Preflight) (arg : Arg → UInt64)
+    (row : UInt64)
+    (size : ∀ t ∈ m.pair.spans, (arg plan.limit).toNat ≤ t.length f / t.scale)
+    (grid : ∀ t (h : t ∈ m.pair.spans), ByteRanges.RowWindows.Fits (f.extent t.view) (arg (m.origin t h))
+      (arg plan.limit * t.scale.toUInt64) (arg m.pitch) (arg m.rows))
+    (position : ∀ t (h : t ∈ m.pair.spans), t.origin f = (arg (m.origin t h) + row * arg m.pitch).toNat)
+    (member : row < arg m.rows) (active : (f.word plan.counter).toNat + k < (arg plan.limit).toNat)
+    (issued : .read s ∈ plan.body.terms) :
+    s.paired.Fit f k ∧ s.address f k = s.paired.address f k ∧
+    s.paired.address f k + s.paired.layout.bytes ≤ s.origin f + (arg plan.limit).toNat * s.scale ∧
+    s.origin f + (arg plan.limit).toNat * s.scale ≤ s.length f :=
+  m.pair.read_bound issued (fun t h => t.row_capacity f (arg (m.origin t h)) (arg m.pitch) (arg m.rows) row (arg plan.limit)
+    (size t h) (grid t h) member (position t h)) active
+
+/-- Testing the order of the two windows at row zero separates the same
+    physical streams in every row. Cross-row aliases keep their original
+    order because the outer loop commits each row before visiting the next. -/
+theorem PitchedMap.row_before {extent source target left right pitch rows row : UInt64}
+    (x : ByteRanges.RowWindows.Fits extent source left pitch rows)
+    (y : ByteRanges.RowWindows.Fits extent target right pitch rows)
+    (l : left ≠ 0) (r : right ≠ 0) (member : row < rows)
+    (before : source + left ≤ target) :
+    (source + row * pitch).toNat + left.toNat ≤ (target + row * pitch).toNat := by
+  have first : source.toNat + left.toNat ≤ extent.toNat := by
+    rcases x with empty | empty | ⟨ok,_⟩
+    · contradiction
+    · simp [empty] at member
+    · exact ok
+  have n := extent.toNat_lt
+  rw [UInt64.le_iff_toNat_le,UInt64.toNat_add,Nat.mod_eq_of_lt (by omega)] at before
+  have sx := (ByteRanges.RowWindows.member_exact l x member).2
+  have sy := (ByteRanges.RowWindows.member_exact r y member).2
+  by_cases advance : pitch.toNat < 2^63
+  · rw [if_pos advance] at sx sy
+    omega
+  · rw [if_neg advance] at sx sy
+    omega
 
 /-- Cutting a pair stream short at the first destination byte preserves
     every earlier bound and removes the overlap. -/

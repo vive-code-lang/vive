@@ -1,0 +1,102 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Loops.Lanes.Body
+
+namespace Vive.Core.Loops.Lanes
+
+/-- Follow the successful word-only path from the inner exit back to its
+    header. No descriptor, memory or FP control can change on this path.
+    Side exits keep their original targets. -/
+def Plan.returnPath? (plan : Plan p) : Option (Array (Nat × Op × Nat × Nat)) := do
+  let .step (.cmp .lt (.reg index) stop) _ done ← p.code[plan.header]? | none
+  guard (index == plan.counter && stop == plan.limit)
+  let mut pc := done
+  let mut steps := #[]
+  let mut seen : Std.HashSet Nat := {}
+  for _ in [:p.code.size] do
+    if pc == plan.header then return steps
+    guard (!seen.contains pc)
+    seen := seen.insert pc
+    match ← p.code[pc]? with
+    | .jump next => pc := next
+    | .step op yes no =>
+      guard (op matches .set .. | .bin .. | .cmp ..)
+      steps := steps.push (pc,op,yes,no)
+      pc := yes
+    | _ => return ← none
+  none
+
+/-- The enclosing loop's source test and initialization of the inner
+    visit. Its only backedge update increments the row counter. -/
+structure RowLoop where
+  header : Nat
+  exit : Nat
+  row : Nat
+  rows : Arg
+  setup : Array (Nat × Op × Nat × Nat)
+
+/-- Every physical stream starts at a stable origin plus row times pitch. -/
+structure PitchedMap (plan : Plan p) extends RowLoop where
+  pair : PairedMap plan
+  pitch : Arg
+  out : Arg
+  origin : (span : Span) → span ∈ pair.spans → Arg
+
+private def Value.arg? : Value → Option Arg
+  | .input i => some (.reg i)
+  | .literal n => some (.lit n)
+  | _ => none
+
+/-- Recover a pitch and an origin from the scalar setup's symbolic values. -/
+private def Lap.coordinates? (lap : Lap) (row : Nat) (s : Span) : Option (Arg × Arg) := do
+  let step : Value → Option Arg := fun v => do
+    if v == Value.input row then return .lit 1
+    let .term k := v | none
+    let .binary .mul x y ← lap.body.terms[k]? | none
+    if x == .input row then y.arg? else if y == .input row then x.arg? else none
+  let v ← lap.read (.reg (← s.base))
+  if let some pitch := step v then return (pitch,.lit 0)
+  let .term k := v | none
+  let .binary .add x y ← lap.body.terms[k]? | none
+  if let some pitch := step x then return (pitch,← y.arg?)
+  return (← step y, ← x.arg?)
+
+private def Plan.rowLoop? (plan : Plan p) (parent : Nat) : Option (RowLoop × Lap) := do
+  let path ← plan.returnPath?
+  let (_, .bin .add row (.reg prev) (.lit 1), _, _) ← path[0]? | none
+  let (header, .cmp .lt (.reg cursor) rows, _, exit) ← path[1]? | none
+  guard (header == parent && prev == row && cursor == row)
+  let setup := path.extract 2 path.size
+  let slots := p.decl.slots.toArray
+  let ty := fun (i : Nat) => slots[i]!.ty
+  let frame := slots.mapIdx fun i _ => some (.input i)
+  let mut lap : Lap := ⟨{},frame,#[],#[row],0⟩
+  for (_,op,_,_) in setup do
+    guard (op matches .set .. | .bin ..)
+    lap ← lap.scalar ty op
+  guard (lap.read (.reg plan.counter) == some (.literal 0))
+  return (⟨header,exit,row,rows,setup⟩,lap)
+
+private def Plan.unchanged (plan : Plan p) (lap : Lap) (i : Nat) :=
+  lap.read (.reg i) == some (.input i) && !plan.cursors.contains i &&
+    !plan.writebacks.any (fun w => w.1 == i)
+
+/-- The inner exit increments the row, tests it, rebuilds the
+    stream origins and resets the column. A row visit cannot change the
+    dimensions, pitch or starting offsets used by the shared preflight. -/
+def Plan.pitched? (plan : Plan p) (parent : Nat) : Option (PitchedMap plan) := do
+  let pair ← plan.sharedMap?
+  let (outer,lap) ← plan.rowLoop? parent
+  let row := outer.row
+  guard (plan.unchanged lap row)
+  let fixed : Arg → Bool := fun | .lit _ => true | .reg i => i != row && plan.unchanged lap i
+  let (pitch,out) ← lap.coordinates? row pair.dst
+  guard ([outer.rows,plan.limit,pitch,out].all fixed)
+  let origin : Span → Option Arg := fun s => do
+    let (step,base) ← lap.coordinates? row s
+    guard (step == pitch && fixed base && (base != out || s.sameStep pair.dst))
+    return base
+  if found : ∀ s ∈ pair.spans, (origin s).isSome then
+    return ⟨outer,pair,pitch,out,fun s h => (origin s).get (found s h)⟩
+  none
+
+end Vive.Core.Loops.Lanes

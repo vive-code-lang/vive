@@ -28,6 +28,21 @@ family PairedMask(name, cell, step, stride)
 instantiate PairedMask(paired_half, u16le, 2, 4)
 instantiate PairedMask(paired_mask, u32le, 4, 8)
 
+family PitchedMask(name, stride)
+  fn {name} edit dst:mutbytes rows pitch source mask output first count
+    last = 0
+    for row in first..rows
+      start = row *% pitch
+      x = source +% start
+      y = start +% mask
+      z = output +% start
+      for i in ..count
+        last = dst.u32le[x +% stride *% i] ^ dst.u32le[y +% 4 *% i]
+        dst.u32le[z +% 4 *% i] = last
+    dst.u32le[0] = last
+instantiate PitchedMask(pitched_mask, 8)
+instantiate PitchedMask(dense_mask, 4)
+
 family FieldCopy(name, cell, ss, ds)
   fn {name} src:bytes edit dst:mutbytes origin target first limit
     for i in first..limit

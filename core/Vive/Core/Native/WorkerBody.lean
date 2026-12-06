@@ -157,9 +157,20 @@ def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
   let mut gates : Std.HashMap String (String × (Option Nat → Bool)) := {}
   let mut spanSites : GuardedAccess.Sites e.proc e.elisions.descriptors := {}
   let mut declarations := #[]
+  let mut rowGates : Std.HashMap Nat Statement := {}
   for o in choice.chosen do
     if o.entersFrom none then gates := gates.insert (label o.entry) (entryGate o.entry,o.entersFrom)
     match o.implementation with
+    | .lanes plan =>
+      let info := e.loops.info
+      let parent := (info.atHeader? plan.header).bind fun r => r.parent.bind info.atHeader?
+      if let some r := parent then
+        unless choice.covered r.header do
+          if let some m := plan.pitched? r.header then
+            let body ← RepeatedLanes.pitched e plan m plans mode (choice.minimumTrips o.entry)
+            rowGates := rowGates.insert m.header body
+            gates := gates.insert (label m.header) (entryGate m.header,
+              fun src => src.all fun pc => !r.contains pc)
     | .ordered (.shared r c) =>
       let flag := GuardedAccess.spanFlag r.header
       declarations := declarations.push (Statement.text s!"  bool {flag} = false;")
@@ -263,7 +274,9 @@ def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
         pure (gate ++ (← affineLoop e plan original plans))
       | some (.lap (.peeled trip)) => do
         pure (gate ++ (← e.shortLap plans mode trip) ++ "\n" ++ original)
-      | _ => pure original
+      | _ => match rowGates[i]? with
+        | some rows => pure (gate ++ rows ++ original)
+        | none => pure original
     return (redirect i text,next)
   let mut body := #[]
   let mut next := 0

@@ -52,7 +52,8 @@ def grouping (plan : Plan p) : Grouping :=
 def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     (count : String) (mask : Option (Nat × Value) := none)
     (place : Nat → String := e.place) (schedule : Grouping := grouping plan)
-    (paired : Bool := false) (move : Option FieldMove := none) : Option (Array String) := Id.run do
+    (paired : Bool := false) (move : Option FieldMove := none)
+    (wholeRows := false) : Option (Array String) := Id.run do
   -- Keep the original branches unless the target preserves explicit
   -- selection of neutral operands before performing arithmetic.
   if plan.body.floatMode == .predicated then return none
@@ -97,8 +98,9 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
       lines := lines.push s!"      uint8_t flags[{bits}];"
     else lines := lines.push s!"      uint{partialBits plan r fitted}_t part{r.slot} = 0;"
   if fitted && plan.stridedMapCandidate && !(move matches some (.descending _)) then
-    lines := lines ++ #["#ifdef __clang__", "#pragma clang loop vectorize(assume_safety)"]
-    if move matches some .paired then
+    let batch := if wholeRows then " interleave_count(1)" else ""
+    lines := lines ++ #["#ifdef __clang__", "#pragma clang loop vectorize(assume_safety)" ++ batch]
+    if wholeRows || (move matches some .paired) then
       lines := lines ++ #["#elif defined(__GNUC__)", "#pragma GCC ivdep"]
     lines := lines.push "#endif"
   match period? with
