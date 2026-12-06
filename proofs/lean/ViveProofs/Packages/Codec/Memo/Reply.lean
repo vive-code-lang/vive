@@ -19,9 +19,9 @@ private theorem fields (r : AdmissionReport) :
 private theorem extra (p : Admitted) (r : AdmissionRequest) :
     Object (p.metadata r) ∧ field? (p.metadata r) "image" = none ∧ field? (p.metadata r) "cachedBodies" = none := by
   refine ⟨object _,?_,?_⟩
-  all_goals unfold Admitted.metadata
-  all_goals simp only [Id.run,bind,pure,Id.instMonad]
-  all_goals split <;> split <;> rw [ViveProofs.Json.get] <;> rfl
+  all_goals cases p
+  all_goals dsimp only [Admitted.metadata]
+  all_goals split <;> rw [ViveProofs.Json.get] <;> rfl
 
 def partialImage (p : Product) (c : Contents) (inc : Bool) :=
   {p.image with members := members (publication p c inc)}

@@ -127,36 +127,48 @@ private def dataReads (image : Unit) : Json :=
     let names := linkedByteNames b.decl
     if names.isEmpty then none else some (m.signature.name,toJson (Std.HashSet.ofList names).toList)
 
-def Admitted.metadata (result : Admitted) (request : AdmissionRequest) : Json := Id.run do
-  let ⟨result,modules,paths,prepared,_,localFiles⟩ := result
+/-- Name resolution observes both selected declarations and higher-priority
+    spellings whose absence determined the selection. -/
+private structure NameQueries where
+  modules : List String
+  calls : List String
+  types : List String
+
+private def Admitted.nameQueries (result : Admitted) : NameQueries := Id.run do
+  let prepared := result.sources
+  let mut calls : Std.HashSet String := {}
+  let mut types := prepared.typeQueries
+  -- An explicit selection must resolve without a collision, even when unused.
+  for a in prepared.localAliases do
+    types := types.insert a.name
+    match a.kind with
+    | .nominal => types := types.insert a.target
+    | .procedure => calls := (calls.insert a.name).insert a.target
+  let mut moduleNames : Std.HashSet String := {}
+  for info in prepared.infos do
+    for (_,name) in info.aliases do moduleNames := moduleNames.insert name
+  for m in result.modules do
+    for d in m.declarations do
+      if let "import" :: name :: _ := d.words then moduleNames := moduleNames.insert name
+      for name in d.missingCalls?.getD [] do
+        calls := calls.insert name
+      for name in d.missingTypes?.getD [] do
+        types := types.insert name
+  return ⟨moduleNames.toList,calls.toList,types.toList⟩
+
+def Admitted.metadata (result : Admitted) (request : AdmissionRequest) : Json :=
+  let queries := result.nameQueries
+  let ⟨result,_,paths,prepared,_,localFiles⟩ := result
   let clients := clientSignatures result.image
   let ranges := entryRanges clients prepared.rules
   -- A typed implementation can rename its slots. Retain the public
   -- labels after expanding parameters, before positional normalization.
   let names := clients.filterMap fun (symbol,_) =>
     (prepared.signatures[symbol]?).map fun call => (symbol,toJson (call.frame.formals.map (·.name)))
-  let mut missingCalls : Std.HashSet String := {}
-  let mut missingTypes := prepared.typeQueries
-  -- An explicit selection must resolve without a collision, even when unused.
-  for a in prepared.localAliases do
-    missingTypes := missingTypes.insert a.name
-    match a.kind with
-    | .nominal => missingTypes := missingTypes.insert a.target
-    | .procedure => missingCalls := (missingCalls.insert a.name).insert a.target
-  let mut moduleNames : Std.HashSet String := {}
-  for info in prepared.infos do
-    for (_,name) in info.aliases do moduleNames := moduleNames.insert name
-  for m in modules do
-    for d in m.declarations do
-      if let "import" :: name :: _ := d.words then moduleNames := moduleNames.insert name
-      for name in d.missingCalls?.getD [] do
-        missingCalls := missingCalls.insert name
-      for name in d.missingTypes?.getD [] do
-        missingTypes := missingTypes.insert name
   let extra := if (request.dataSymbols.getD []).isEmpty then [] else [("dataReads",dataReads result.image)]
-  return Json.mkObj <| extra ++ [("files",toJson paths),("localFiles",toJson localFiles),("logical",prepared.logical),("templates",toJson prepared.templates),
-    ("moduleNames",toJson moduleNames.toList),("interfaceTypes",toJson (interfaceTypes result.image)),
-    ("logicalUses",toJson prepared.uses),("missingCalls",toJson missingCalls.toList),("missingTypes",toJson missingTypes.toList),("entryRanges",ranges),
+  Json.mkObj <| extra ++ [("files",toJson paths),("localFiles",toJson localFiles),("logical",prepared.logical),("templates",toJson prepared.templates),
+    ("moduleNames",toJson queries.modules),("interfaceTypes",toJson (interfaceTypes result.image)),
+    ("logicalUses",toJson prepared.uses),("missingCalls",toJson queries.calls),("missingTypes",toJson queries.types),("entryRanges",ranges),
     ("entryNames",Json.mkObj names),("clientSignatures",Json.mkObj clients),("memoRecords",toJson result.recordTerms)]
 
 def admitRequest (input output : String) : IO Json := do
