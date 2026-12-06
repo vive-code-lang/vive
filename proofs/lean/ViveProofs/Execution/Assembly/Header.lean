@@ -34,7 +34,8 @@ private theorem shaped (ok : Admitted d rs vs) (asm : d.nativeLeaf = some (.asse
   rename_i valid
   simp only [Bool.and_eq_true] at valid
   have empty : d.locals = [] := List.isEmpty_iff.mp valid.1.1.1.1.1.2
-  refine ⟨empty,fun s hit => (ok.2.2.2.2.1 s hit).1,?_⟩
+  obtain ⟨_,_,_,live,_⟩ := ok.frame
+  refine ⟨empty,fun s hit => (live s hit).1,?_⟩
   intro s hit
   have done := Check.forM_ok run hit
   simp only [Foreign.checkScopedParam,asm,Bool.false_and,Bool.false_eq_true,↓reduceIte] at done
