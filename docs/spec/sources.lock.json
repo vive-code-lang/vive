@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "45e9bc6a03a7762065a4649923fd76f302830831",
+  "reviewed_commit": "9d66ca5f44ae22b790443e3cd8bca5204fe28e50",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -18781,5 +18781,5 @@
       "path": "core/Vive/Surface/Frame/Logical/Updates.lean"
     }
   ],
-  "review_reason": "Review shared declarations, nested receiver and member-write origins, bit-preserving packed fields, code-family enumeration, and the fitted loop prefix."
+  "review_reason": "Review native call isolation and use of standard package imports in the interop tests."
 }

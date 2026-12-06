@@ -8061,3 +8061,5 @@ Interface review at `a9e1d70f1a7119e586040b025e166fcbd21ac4f2`: Cover borrowed i
 Interface review at `e93232cff5b51afe690df0db0ec6e0b4ee1ecee4`: Review receiver modes, ordered writes, short branches, grouped code tables, host declarations and paired reads in draft 451.
 
 Interface review at `45e9bc6a03a7762065a4649923fd76f302830831`: Review shared declarations, nested receiver and member-write origins, bit-preserving packed fields, code-family enumeration, and the fitted loop prefix.
+
+Interface review at `9d66ca5f44ae22b790443e3cd8bca5204fe28e50`: Review native call isolation and use of standard package imports in the interop tests.
