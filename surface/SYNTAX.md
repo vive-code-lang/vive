@@ -165,6 +165,12 @@ borrows its original storage. If you need to move or dispose of an
 owner after the read, give the result a name.
 [Worked examples](../core/tests/integration/source_forms/logical_calls.py)
 
+For a direct assignment or return, `sourceFramed` can trace the call
+and then the read of its result. Some nested selections still need
+an explicit binding for this source proof. Check the first unsupported
+site with `vive coverage`. Naming the result of the inner call often
+lets the reader follow both steps.
+
 ### Name a place and choose its lifetime
 
 Use `place lane = lane0` to give a whole place a local name. Reads,

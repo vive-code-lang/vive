@@ -63,6 +63,7 @@ private def initialValue (key ty : String) (e : Expr) : Read Unit := do
   nameLocal key dst false
 
 private def localPlace (x : Local) : Read Unit := do
+  let x := {x with initial := ← x.initial.mapM resultOperand}
   let ctx ← read
   if let some e := x.initial then
     if ctx.source.body.logical.isSome && x.ty?.isNone && !ctx.source.defaults.named.contains x.token.text then
@@ -167,6 +168,7 @@ private def chain (names : List Surface.Token) (v : Expr) : Read Unit := do
   for (n, dst) in names.reverse.zip slots do effect n.toSite "set" [dst, rhs]
 
 private def assign (token : Surface.Token) (fresh : Bool) (e : Expr) : Read Unit := do
+  let e ← resultOperand e
   if (← read).source.body.logical.isSome then
     if ← applyCall? e (some [.binding token.text fresh]) then return
   let declared ← if fresh then pure none else nameType token.text

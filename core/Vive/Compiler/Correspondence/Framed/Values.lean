@@ -273,7 +273,47 @@ termination_by sizeOf e
 
 def value (e : Expr) (dst : Option String := none) := (term e).eval dst
 
-def valueInto (e : Expr) (dst : String) := (term e).toInput.readAs (some dst)
+/-- Evaluate the live inputs before allocating names for new result
+    positions in an assignment or forwarded logical return. -/
+def applied? (e : Expr) (dest : Option (List Destination)) : Read (Option (List String)) := do
+  let some (token, args) := invocation e | return none
+  let some callee ← callee? token args[0]? | return none
+  let given ← callee.writtenInputs (args.toList.map term)
+  some <$> callee.apply given dest
+
+def applyCall? (e : Expr) (dest : Option (List Destination)) : Read Bool := do
+  return (← applied? e dest).isSome
+
+/-- Reconstruct a selector from its producer's result slot. The remaining
+    indices and window bounds keep their authored expressions and sites. -/
+private def resultPath : Expr → Option (Expr × (String → Expr))
+  | .field parent key => do
+    guard ((Surface.EncodingPart.ofName? key.text).isNone || (invocation parent).isNone)
+    let (call,make) ← resultPath parent
+    return (call,fun slot => .field (make slot) key)
+  | .index parent site i => do
+    let (call,make) ← resultPath parent
+    return (call,fun slot => .index (make slot) site i)
+  | .window parent site i n => do
+    let (call,make) ← resultPath parent
+    return (call,fun slot => .window (make slot) site i n)
+  | e => do
+    guard ((invocation e).isSome && (Surface.Frame.PackedLayout.access? e).isNone)
+    return (e,fun slot => .name (e.site.token slot))
+
+/-- Only the root call is bound. The ordinary named reader handles the
+    selector, after the call has recorded both of its continuations. -/
+def resultOperand (e : Expr) : Read Expr := do
+  unless e matches .field .. | .index .. | .window .. do return e
+  let some (producer,make) := resultPath e | return e
+  let slot ← match ← applied? producer (some [.temporary]) with
+    | some [src] => pure src
+    | some _ => throw "expected one result for a selection"
+    | none => (term producer).eval none
+  return make slot
+
+def valueInto (e : Expr) (dst : String) : Read String := do
+  (term (← resultOperand e)).toInput.readAs (some dst)
 
 def wordInput (e : Expr) := (term e).toInput.wordInput
 
@@ -302,17 +342,6 @@ def literalGuard? (arg : Expr) (fail : String) (negated : Bool) : Read Bool := d
   let inputs := args.toList.map fun e => (term e).toInput
   let some (subject, members) := members? token.text inputs | return false
   members.guard? arg token.toSite subject fail negated
-
-/-- Evaluate the live inputs before allocating names for new result
-    positions in an assignment or forwarded logical return. -/
-def applied? (e : Expr) (dest : Option (List Destination)) : Read (Option (List String)) := do
-  let some (token, args) := invocation e | return none
-  let some callee ← callee? token args[0]? | return none
-  let given ← callee.writtenInputs (args.toList.map term)
-  some <$> callee.apply given dest
-
-def applyCall? (e : Expr) (dest : Option (List Destination)) : Read Bool := do
-  return (← applied? e dest).isSome
 
 theorem term_written (e : Expr) : (term e).term = e := by
   rw [term.eq_def]

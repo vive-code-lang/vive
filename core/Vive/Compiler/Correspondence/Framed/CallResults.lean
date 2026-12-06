@@ -9,11 +9,13 @@ open Surface (Site)
 open Surface.Frame (Callable)
 
 inductive Destination where
+  | temporary
   | place (resolved : String)
   | word (resolved : String)
   | binding (key : String) (fresh : Bool)
 
 def Destination.type? : Destination → Read (Option String)
+  | .temporary => pure none
   | .place n | .word n => typeOf n
   | .binding key fresh => do
     let ty ← if fresh then pure none else nameType key
@@ -24,8 +26,12 @@ private def resultHints (dest : Option (List Destination)) (expected : Option St
 
 def Destination.allocate (d : Destination) (ty : String) : Read String :=
   match d with
+  | .temporary => do
+    let slot ← Framed.temporary ty
+    modify fun env => {env with newlyDeclared := slot :: env.newlyDeclared}
+    return slot
   | .place n => pure n
-  | .word n => do if ← fixed ty then temporary ty else pure n
+  | .word n => do if ← fixed ty then Framed.temporary ty else pure n
   | .binding key true => introduce key ty
   | .binding key false => ensure key ty
 

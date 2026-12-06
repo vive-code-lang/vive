@@ -59,6 +59,16 @@ fn caller(data:Wire) -> code bits size
 
 
 def check_result_selection(work):
+    (work / "caller.vive").write_text("""places: word
+struct Cell<T> value:T
+private fn fetch<T>(value:T) -> row:Cell<T> = .(value)
+private fn lend src:bytes -> data:bytes@src = src[..]
+fn caller src:bytes =>
+  raw := lend(src)?[0]
+  return fetch(u8(raw))?.value.high
+""")
+    check_framed(work)
+
     source = """places: word
 struct Cell<T> value:T
 struct Packet cell:Cell<u8>
