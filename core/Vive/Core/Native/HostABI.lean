@@ -389,7 +389,9 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let minimum := if module.fixedReads then LoadRuns.entryMinimum? proc else none
   let site := if form == .site then some (CallSite.plan owned views results (minimum.map (·.source))) else none
   let symbolName := if form == .site then "vv_site_" ++ symbol else symbol
-  let abi := inputs.map (Input.parameter layout hidden owned) ++ publication.pointers.map (Lane.parameter layout owned)
+  let parameters := inputs.map (Input.parameter layout hidden owned)
+  let destinations := publication.pointers.map (Lane.parameter layout owned)
+  let abi := parameters ++ destinations
   let params := (site.toList.map fun _ => "struct " ++ CallSite.name symbol ++ " *site") ++ abi.flatMap Parameter.c
   let signature := (if embedded then "static inline " else "") ++ ret ++ " " ++ symbolName ++ "(" ++ cParameters params ++ ")"
   let typeDecl := if byValue then
@@ -448,16 +450,17 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
         module.fixedReads minimum failure
     | some p => p.checks (guardHostRanges layout owned views ("site" :: results) false
         module.fixedReads minimum failure)
-  let guards := values ++ ranges ++ refinements
+  let admit := fun ranges => values ++ ranges ++ refinements
+  let run := fun start ranges =>
+    start ++ String.intercalate "\n" (admit ranges ++ binding ++ descriptors ++ locals) ++ "\n" ++ finish
   let data := site.elim "" fun p => p.storage symbol false ++ "\n"
   let head := data ++ typeDecl ++ definition entry embedded signature ++ " {\n"
   let code := if shared then
       let b := frame ()
       let decl := if form == .ordinary then b.declaration else ""
       snapshotStates ++ decl ++ head ++
-        String.intercalate "\n" (guards ++ state.prepare ++ descriptors ++ b.temporary) ++ "\n" ++ b.forward
-    else snapshotStates ++ head ++
-      String.intercalate "\n" (guards ++ binding ++ descriptors ++ locals) ++ "\n" ++ finish
+        String.intercalate "\n" (admit ranges ++ state.prepare ++ descriptors ++ b.temporary) ++ "\n" ++ b.forward
+    else run (snapshotStates ++ head) ranges
   let needsHostTypes := !states.isEmpty || outputs.any (·.1.ty.isLoan) || inputs.any fun i => i matches .host .. | .object _ (.slice .bytes)
   let typedHeader := if let some p := site then some (p.header symbol signature)
     else if byValue || needsHostTypes || !objects.isEmpty then
@@ -472,6 +475,13 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let emitHeader := !embedded && (typedHeader.isSome || adapts)
   let adapter := if adapts then borrowed symbol ret abi embedded form
     else if form == .ordinary then borrowedName symbol embedded else ""
+  let adapter := if form == .ordinary && outputs.any (·.1.ty.isLoan) &&
+      outputs.all (fun (s,_) => s.ty.isLoan || layout.isPublicObject s.ty) then
+    let localRun := if embedded then
+      some (run "" (guardHostRanges layout owned views [] false module.fixedReads minimum failure))
+      else none
+    adapter ++ projection symbol parameters destinations localRun
+    else adapter
   let typedHeader := if embedded || adapter.isEmpty then typedHeader
     else some (typedHeader.getD (resultIncludes ++ cLinkage (signature ++ ";")) ++ adapter)
   return { code, signature, typedHeader, snapshots := snaps, emitHeader, inlineBorrowed := if embedded then adapter else "",

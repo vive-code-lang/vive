@@ -145,8 +145,11 @@ namespace vive::borrowed {
 template<class T> class slice {
   vv_slice value_{};
   friend struct detail::handle_access;
+  friend struct detail::range_parameter<slice, const T>;
+  slice(const T* p, std::size_t n) noexcept : value_{p, n} {}
 
 public:
+  slice() = default;
   const T* data() const noexcept { return static_cast<const T*>(value_.data); }
   const T* begin() const noexcept { return data(); }
   const T* end() const noexcept { return begin() + size(); }
@@ -160,6 +163,8 @@ public:
 };
 
 namespace detail {
+
+template<class T> struct parameter<slice<T>> : range_parameter<slice<T>, const T> {};
 
 // Keep the real descriptor address for overlap checks and bound calls.
 struct handle_access {
@@ -314,8 +319,33 @@ template<class... Params>
 auto last_parameter(bool (*)(Params...)) -> decltype((std::type_identity<Params>{}, ...));
 
 template<class T> auto reference_result(std::type_identity<const T**>) -> const T*;
+template<class T> auto reference_result(std::type_identity<lender<slice<T>>>) -> slice<T>;
 template<class S, class R>
 auto reference_result(std::type_identity<lender<value_ref<S,R>>>) -> value_ref<S,R>;
+
+// Only the generated declaration knows which trailing parameters publish
+// fresh values. A reader never accepts an address for any of those results.
+template<auto Get> struct projection {};
+
+template<class T> auto result_address(T& x) noexcept {
+  if constexpr (wrapped<T&>) return handle_access::address(x);
+  else return std::addressof(x);
+}
+
+template<class T, class... More, class Read, class... Args>
+VV_BORROWED_INLINE auto collect(Read read, Args... args) {
+  auto call = [&](auto&... out) { return read(args..., result_address(out)...); };
+  if constexpr (sizeof...(More) != 0) {
+    std::tuple<T, More...> row;
+    return std::apply(call, row) ? std::optional{row} : std::nullopt;
+  } else {
+    T value;
+    if constexpr (std::is_pointer_v<T>)
+      return call(value) ? value : nullptr;
+    else
+      return call(value) ? std::optional{value} : std::nullopt;
+  }
+}
 
 // A generated logical range T(&)[] occupies two C arguments. Only a
 // reborrow of the same element, including constness, can omit its count.
@@ -426,18 +456,24 @@ template<auto Request, class Interface = decltype(detail::first_interface(Reques
 }
 #endif
 
-// Both forms borrow the original lender. A private projection carries
-// its package identity along with the address.
+// One public reference is nullable. Other projections return an optional
+// value, or a tuple in declaration order. None extends a lender's lifetime.
 template<auto Get, class... Args>
-[[nodiscard]] auto get_if(Args&&... args) {
-  using Ref = decltype(detail::reference_result(detail::last_parameter(Get)));
-  if constexpr (std::is_pointer_v<Ref>) {
-    Ref result;
-    return ::vive::entry<Get>(std::forward<Args>(args)..., &result) ? result : nullptr;
+[[nodiscard]] static auto get_if(Args&&... args) {
+  using Project = detail::projection<::vive::entry<Get>>;
+  if constexpr (requires { Project::get(std::forward<Args>(args)...); }) {
+    return Project::get(std::forward<Args>(args)...);
   } else {
-    std::optional<Ref> result(std::in_place);
-    if (!::vive::entry<Get>(std::forward<Args>(args)..., *result)) result.reset();
-    return result;
+    // The caller can still supply earlier outputs and request the last loan.
+    using Ref = decltype(detail::reference_result(detail::last_parameter(Get)));
+    if constexpr (std::is_pointer_v<Ref>) {
+      Ref result;
+      return ::vive::entry<Get>(std::forward<Args>(args)..., &result) ? result : nullptr;
+    } else {
+      std::optional<Ref> result(std::in_place);
+      if (!::vive::entry<Get>(std::forward<Args>(args)..., *result)) result.reset();
+      return result;
+    }
   }
 }
 

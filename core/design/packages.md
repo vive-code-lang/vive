@@ -1390,17 +1390,32 @@ fn print_parts(job:ref<Print>) -> whole:ref<Print>@job, ticket:ref<Ticket>@job
 ```
 
 ```cpp
-vv_ref_Print whole;
-auto ticket = v::get_if<v::vive_print_parts>(job, whole);
-if (!ticket) return false;
-auto receipt = [&]() noexcept { return std::pair{whole, *ticket}; };
+auto receipt = [&]() noexcept { return v::get_if<v::vive_print_parts>(job); };
 const auto ledger = v::callback<vv_obj_Ledger>(receipt);
 return v::vive_verify_print(&ledger, &number);
 ```
 
-Here `v::get_if` supplies the last output and returns a
-`std::optional<vv_ref_Ticket>`. Alternatively pass a named
-`vv_ref_Ticket` as the last argument to `v::vive_print_parts`.
+The callback forwards the job and ticket together, or refuses if the
+job is vacant. To read them yourself, unpack the result.
+
+```cpp
+auto parts = v::get_if<v::vive_print_parts>(job);
+if (!parts) return false;
+auto [whole, ticket] = *parts;
+return v::vive_print_number(whole, &number);
+```
+
+For an export that lends a reference or slice, `get_if` can collect
+all the loans and accompanying public values. Multiple results form
+an optional tuple in declaration order. A single public reference is a
+nullable pointer. A single private reference or slice is an optional,
+so a successful empty slice is distinct from refusal. In an inline
+entry the result storage is private to the call. Only inputs need
+range checks. A linked entry uses the ordinary checked C wrapper.
+
+To supply the earlier outputs yourself, write
+`v::get_if<v::vive_print_parts>(job, whole)`. This returns only the
+optional ticket. To supply every output, call `v::vive_print_parts`.
 To read a standalone ticket, supply a live `vv_val_Ticket` lvalue.
 An edit or a transfer needs the actual owner.
 

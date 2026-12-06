@@ -22,11 +22,21 @@ static void check_label(decltype(&vive_queue_label) read) {
     uint64_t value;
     assert(vive_queue(queue.get(), 1, 42, &value));
     assert(read(&source, &label) && label.data == bytes && label.len == sizeof bytes);
+    struct Relay {
+        const vv_obj_Source* source;
+        const vv_slot_state& store;
+        const vv_slot_state& lookup() const noexcept { return store; }
+        auto label() const noexcept {
+            return vive::borrowed::get_if<vive::borrowed::vive_queue_label>(source);
+        }
+    } relay{&source, *queue.get()};
+    auto port = vive::borrowed::callback<vv_obj_Source>(relay);
+    assert(read(&port, &label) && label.data == bytes);
     // Both stores are occupied. Only the original resident type can be lent.
     vive::slot_state peer;
     assert(vive_append_pair(0, queue.get(), 7, notes.get(), peer.get(), &value));
     state.store = notes.get();
-    assert(!read(&source, &label) && label.data == bytes);
+    assert(!read(&port, &label) && label.data == bytes);
 }
 
 static void check_visit(decltype(&vive_visit_queue) visit) {
@@ -568,6 +578,9 @@ static void check_print() {
     assert(!v::vive_verify_print(&ledger, &number));
     ticket = v::get_if<v::vive_print_parts>(saved, whole).value();
     assert(v::vive_verify_print(&ledger, &number) && number == 1);
+    auto forward = [&]() noexcept { return v::get_if<v::vive_print_parts>(saved); };
+    const auto forwarded = v::callback<vv_obj_Ledger>(forward);
+    assert(v::vive_verify_print(&forwarded, &number) && number == 1);
     assert(v::vive_print_parts(saved, whole, ticket));
     vive::call_site<&vive_print_parts> site;
     assert(v::call(site, saved, whole, ticket) && v::vive_print_number(whole, &number));
@@ -596,6 +609,7 @@ static void check_print() {
     assert(v::vive_collect_print(&desk, image, &number) && number == 1 && released[1] == 1);
     // A moved-from owner cannot satisfy a second request.
     assert(!parts() && !v::get_if<v::vive_print_parts>(saved, whole));
+    assert(!v::vive_verify_print(&forwarded, &number));
     assert(!v::vive_collect_print(&desk, image, &number) && released[1] == 1);
     assert(!vive_print_page(&port, 1));
     fault = true;

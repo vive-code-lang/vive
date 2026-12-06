@@ -84,6 +84,31 @@ private def Parameter.raw : Parameter → List String
   | .single _ n | .pointer _ n | .wrapped _ _ n _ | .reader _ _ n => [n]
   | .range _ i _ => [s!"p{i}", s!"n{i}"]
 
+/-- A pointer publishes its pointee. A lender publishes the typed C++ value
+    represented by the raw descriptor. -/
+private def Parameter.resultType? : Parameter → Option String
+  | .pointer ty _ => some s!"std::remove_pointer_t<{ty}>"
+  | .wrapped _ ty _ false => some ty
+  | _ => none
+
+/-- Linked readers call the ordinary ABI. An inline reader owns the result
+    slots and supplies the same worker body with input-only range checks. -/
+def projection (symbol : String) (inputs outputs : List Parameter) (body : Option String) : String := Id.run do
+  let some types := outputs.mapM Parameter.resultType? | return ""
+  let key := if body.isSome then s!"VIVE_INLINE_FN({symbol})" else symbol
+  let unique := (if body.isSome then "VV_INLINE_GET_" else "VV_GET_") ++ symbol
+  let call := match body with
+    | none => "&::" ++ symbol
+    | some code => "[](" ++ cParameters ((inputs ++ outputs).flatMap Parameter.c) ++ ") -> bool {\n" ++ code
+  return String.intercalate "\n" [
+    cppSpans ++ " && !defined(" ++ unique ++ ")", "#define " ++ unique,
+    "extern \"C++\" {", "#include \"vive_borrowed.h\"", "namespace vive::borrowed {",
+    "template<> struct detail::projection<&" ++ key ++ "> {",
+    "  VV_BORROWED_INLINE auto get(" ++ cParameters (inputs.map fun p => p.cpp) ++ ") {",
+    "    return detail::collect<" ++ String.intercalate ", " types ++ ">(" ++
+      String.intercalate ", " (call :: inputs.flatMap Parameter.args) ++ ");",
+    "  }", "};", "} }", "#endif", ""]
+
 /-- Fields saved by the binder. For a fresh loan these contain integers only. -/
 private structure Saved where
   ty : String
