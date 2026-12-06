@@ -231,7 +231,7 @@ private theorem saved_valid (inputsOK : ReturnBounds.InputEvidence prog inputs)
   obtain ⟨empty,_⟩ := Bool.and_eq_true_iff.mp check
   induction saved with
   | root =>
-    have none := List.all_eq_true.mp empty root.decl.name (by simp [roots])
+    have none := List.all_eq_true.mp empty root.decl.name List.mem_cons_self
     exact ⟨rootLookup,by simp [Valid,List.isEmpty_iff.mp none]⟩
   | @push p start stack pc s name types args ws yes no values parents q outer path site prepared found ih =>
     have previous := valid_frame ih.2 (fun _ kept => (inputsOK.holds kept ih.1 path).symm)
@@ -273,7 +273,7 @@ private theorem arrived (inputsOK : InputPlan.Held prog inputs grant)
   obtain ⟨empty,_⟩ := Bool.and_eq_true_iff.mp check
   induction saved with
   | root =>
-    have none := List.all_eq_true.mp empty root.decl.name (by simp [roots])
+    have none := List.all_eq_true.mp empty root.decl.name List.mem_cons_self
     exact ⟨rootLookup,by simp [Valid,List.isEmpty_iff.mp none]⟩
   | called outer path launch site prepared found ih =>
     have member := List.mem_of_find?_eq_some ih.1
