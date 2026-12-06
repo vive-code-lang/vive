@@ -105,20 +105,32 @@ def RecordShapes.isInteger (shapes : RecordShapes) (ty : String) (wordAllowed :=
 def RecordShapes.fixedInteger (shapes : RecordShapes) (ty : String) :=
   shapes.isInteger ty false
 
-/-- Resolve once and retain the destination domain. Its range determines
-    whether the conversion can publish a bit encoding directly. -/
-def RecordShapes.widening? (shapes : RecordShapes) (source target : String) (explicit := false) : Option Core.IntDomain := do
-  guard (explicit || source != target)
-  let a ← shapes.scalar? source
-  let b ← shapes.scalar? target
-  guard (explicit || a != b)
-  let src ← a.intDomain?
-  let dst ← b.intDomain?
-  if dst.lo ≤ src.lo ∧ src.hi ≤ dst.hi then some dst else none
+/-- The same integer moves unchanged. A wider type preserves every
+    value. Every other conversion needs a check. -/
+inductive IntegerFit where
+  | identity
+  | wider (target : Core.IntDomain)
+  | checked
 
-/-- Explicit casts also admit equivalent spellings of the same domain. -/
-def RecordShapes.conversion? (shapes : RecordShapes) (source target : Option String) : Option Core.IntDomain := do
-  shapes.widening? (← source) (← target) (explicit := true)
+def IntegerFit.promotion? : IntegerFit → Option Core.IntDomain
+  | .wider d => some d
+  | _ => none
+
+@[inline] def RecordShapes.integerFit (shapes : RecordShapes) (source target : Option String) :
+    IntegerFit := Id.run do
+  let some u := source | return .checked
+  let some v := target | return .checked
+  if u == v then return .identity
+  let some a := shapes.scalar? u | return .checked
+  let some b := shapes.scalar? v | return .checked
+  if a == b then return .identity
+  let some src := a.intDomain? | return .checked
+  let some dst := b.intDomain? | return .checked
+  if dst.lo ≤ src.lo ∧ src.hi ≤ dst.hi then return .wider dst
+  return .checked
+
+def RecordShapes.widening? (shapes : RecordShapes) (source target : String) :=
+  (shapes.integerFit (some source) (some target)).promotion?
 
 /-- At most one operand needs promotion. Literal operands have no
     storage type and keep their existing contextual interpretation. -/

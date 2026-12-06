@@ -206,8 +206,9 @@ private def integerInto (site : Site) (promotion : Option Core.IntDomain) (dst s
   else emit site ["int.cast",dst,src,"?"]
 
 private def castInto (site : Site) (dst src : String) : Compile Unit := do
-  let domain := (← get).shapes.conversion? (← placeType src) (← placeType dst)
-  integerInto site domain dst src
+  let fit := (← get).shapes.integerFit (← placeType src) (← placeType dst)
+  if fit matches .identity then discard <| assignSlot site (some dst) src
+  else integerInto site fit.promotion? dst src
 
 /-- All comparison contexts share the same typed predicate, including guards
     with a single refusal edge and comparisons used as values. -/
@@ -1542,10 +1543,7 @@ mutual
       if (← bindingType e) == target then return ← value e (some dst)
     let hint := if e matches .call .. | .propagate .. then some target else none
     let src ← word e none hint
-    let actual ← placeType src
-    if actual == some target then return ← assignSlot e.site (some dst) src
-    let shapes := (← get).shapes
-    integerInto e.site (shapes.conversion? actual (some target)) dst src
+    castInto e.site dst src
     return dst
 
   private partial def input (e : Expr) (ty : Option String) (expected : Option String := none) : Compile String := do

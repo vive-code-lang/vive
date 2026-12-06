@@ -317,7 +317,8 @@ def integerInto (site : Surface.Site) (promotion : Option Core.IntDomain) (dst s
   else effect site "int.cast" [dst,src] .propagate
 
 def castInto (site : Surface.Site) (dst src : String) : Read Unit := do
-  let domain := (← read).source.environment.shapes.conversion? (← typeOf src) (← typeOf dst)
-  integerInto site domain dst src
+  let fit := (← read).source.environment.shapes.integerFit (← typeOf src) (← typeOf dst)
+  if fit matches .identity then discard <| put site (some dst) src
+  else integerInto site fit.promotion? dst src
 
 end Vive.Compiler.Correspondence.Framed

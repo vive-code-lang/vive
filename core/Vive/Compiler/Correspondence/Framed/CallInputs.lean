@@ -159,10 +159,7 @@ def Input.payload (arg : Input) (dst : String) (checked : Bool) : Read String :=
     if (← typeFor arg.term) == target then return ← arg.readAs (some dst)
   let raw ← arg.produce?.elim (arg.eval none) (·.produce (some target))
   let src ← boolWord arg.term.site raw
-  let actual ← typeOf src
-  if actual == some target then return ← put arg.term.site (some dst) src
-  let shapes := (← read).source.environment.shapes
-  integerInto arg.term.site (shapes.conversion? actual (some target)) dst src
+  castInto arg.term.site dst src
   return dst
 
 private def pass (term : Input) (ty : String) (expected : Option String) : Read String := do

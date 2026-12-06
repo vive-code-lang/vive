@@ -2108,6 +2108,8 @@ represents every possible source value, the conversion is total.
 This holds for both implicit promotion and an explicit conversion,
 including one into an occupied result slot. An explicit conversion
 first evaluates its operand in the operand's own arithmetic domain.
+If source and destination denote the same integer type, even a
+restricted range, the conversion is a copy.
 [Examples](../../core/tests/integration/integers/kernels.vive)
 
 A comparison, membership test, logical negation, `&&`, or `||` can

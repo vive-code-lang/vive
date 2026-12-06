@@ -33,6 +33,11 @@ fn difference(a:i16, b:i16) -> result:i16
     return delta
   return -1
 
+fn higher_score(a:Score, b:ResultScore) -> best:Score
+  best = a
+  if b > a
+    best = Score(b)
+
 fn update(x:Score, delta:Score) -> result:WideScore
   next = x + delta
   return next
