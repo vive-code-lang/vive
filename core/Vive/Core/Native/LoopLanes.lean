@@ -98,8 +98,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
       lines := lines.push s!"      uint8_t flags[{bits}];"
     else lines := lines.push s!"      uint{partialBits plan r fitted}_t part{r.slot} = 0;"
   if fitted && plan.stridedMapCandidate && !(move matches some (.descending _)) then
-    let batch := if wholeRows then " interleave_count(1)" else ""
-    lines := lines ++ #["#ifdef __clang__", "#pragma clang loop vectorize(assume_safety)" ++ batch]
+    lines := lines ++ #["#ifdef __clang__", "#pragma clang loop vectorize(assume_safety)"]
     if wholeRows || (move matches some .paired) then
       lines := lines ++ #["#elif defined(__GNUC__)", "#pragma GCC ivdep"]
     lines := lines.push "#endif"
