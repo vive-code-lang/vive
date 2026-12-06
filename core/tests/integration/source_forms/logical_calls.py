@@ -147,6 +147,27 @@ fn caller(x) -> a b c
     assert observe(fn, 7) == (8, 6, 1)
 
 
+def check_tested_operands(work):
+    fn = export(work, """places: word
+private fn add(edit count, x)
+  count += x
+private fn adjust(edit count, x) -> next
+  invoke add count x ?
+  guard x
+  next = count
+fn caller(flag) -> result used mark
+  count total = ..0
+  first second = 1, flag
+  static for {n} in [first, second]
+    if try adjust count {n} value then invoke add total value ?
+  if !try adjust count flag final return total, count, 7
+  return total, count, final
+""", [WORD])
+    assert observe(fn, 0) == (1, 1, 7)
+    assert observe(fn, 2) == (4, 5, 5)
+    check_framed(work)
+
+
 def check_refusal_branch(work):
     source = """places: word
 struct Diagnostic reason:word
@@ -1669,7 +1690,7 @@ def main():
     for check in (
         check_inline_statement, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_tuple_binding, check_trailing_dimensions, check_opened_members,
-        check_result_lifetimes, check_refusal_branch, check_variant_retry, check_constructor_ranges,
+        check_result_lifetimes, check_tested_operands, check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update, check_indexed_methods,
         check_initializer_scope, check_scalar_order, check_prefix_count,

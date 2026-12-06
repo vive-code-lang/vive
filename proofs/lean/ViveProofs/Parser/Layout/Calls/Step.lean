@@ -11,9 +11,9 @@ open Vive.Surface.Frame.Logical.Calls
 
 inductive Step (ts : Array Token) (i : Nat) : Nat → Option Insert → Prop where
   | table (start : Table ts i) (extent : Frame.Template.bracketEnd ts i 0 = j) : Step ts i j none
-  | plain (no : ¬Table ts i) (extent : Run (ts.size-1) (sameLine ts i) (i+1) j)
+  | plain (no : ¬Table ts i) (extent : Run (ts.size-1) (Frame.Logical.Calls.segment ts i) (i+1) j)
       (raw : ∀ ins, ¬Listed ts i j ins) : Step ts i j none
-  | call (no : ¬Table ts i) (extent : Run (ts.size-1) (sameLine ts i) (i+1) j)
+  | call (no : ¬Table ts i) (extent : Run (ts.size-1) (Frame.Logical.Calls.segment ts i) (i+1) j)
       (call : Listed ts i j ins) : Step ts i j (some ins)
 
 theorem Step.bounds (x : Step ts i j edit) (live : i+1 < ts.size) : i < j ∧ j ≤ ts.size := by
@@ -27,8 +27,8 @@ theorem Step.exists_ (ts : Array Token) (live : i+1 < ts.size) : ∃ j edit, Ste
   by_cases table : literal ts i
   · exact ⟨_,_,.table (literal_iff.mp table) rfl⟩
   have no := mt literal_iff.mpr table
-  let j := through (ts.size-1) (sameLine ts i) (i+1)
-  have run : Run (ts.size-1) (sameLine ts i) (i+1) j := (through_iff (by omega)).mp rfl
+  let j := through (ts.size-1) (Frame.Logical.Calls.segment ts i) (i+1)
+  have run : Run (ts.size-1) (Frame.Logical.Calls.segment ts i) (i+1) j := (through_iff (by omega)).mp rfl
   have lo := run.start
   have hi := run.bound
   cases eq : inspect ts i j with
@@ -67,10 +67,13 @@ theorem Step.advance (step : Step ts i j edit) (live : i+1 < ts.size) :
 theorem named_source (word : ts[i]!.text = "static")
     (name : ts[afterBinderAt ts i+1]?.map Token.text ≠ some "[") (row : Run (ts.size-1) (sameLine ts i) (i+1) j) :
     Step ts i j none := by
+  have raw : tested? ts i = none := by simp [tested?,word,guard]
+  have unchanged : Frame.Logical.Calls.segment ts i = sameLine ts i := by funext k; simp [Frame.Logical.Calls.segment,inSegment,raw]
+  rw [←unchanged] at row
   refine .plain (fun t => name t.source) row ?_
   intro ins call
   have first := call.first
-  rw [statement,if_neg (by simp [word])] at first
+  simp [statement,segmentStart?,raw,inlineStart,word] at first
   generalize ins.toGroup = g at first
   cases first with
   | names names =>

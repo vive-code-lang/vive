@@ -77,10 +77,14 @@ theorem Step.operand (s : Step ts i j (some ins)) (end_ : EndMarker ts) (h : Tem
     have line : ts[k]!.line = ts[i]!.line := by
       by_cases start_ : k = i
       · rw [start_]
-      · exact beq_iff_eq.mp (extent.accepts k (by omega) here)
+      · have ok := extent.accepts k (by omega) here
+        simp only [Frame.Logical.Calls.segment,inSegment,sameLine,Bool.and_eq_true,beq_iff_eq] at ok
+        exact ok.1
     have one : sameLine ts i (k+1) := beq_iff_eq.mpr (h.a.line.trans line)
     have two : sameLine ts i (k+2) := beq_iff_eq.mpr (h.b.line.trans (h.a.line.trans line))
-    have stop_ := keeps extent here (by omega) one two
+    have x : Frame.Logical.Calls.segment ts i (k+1) := by simp [Frame.Logical.Calls.segment,inSegment,one,(links h).2.2.1]
+    have y : Frame.Logical.Calls.segment ts i (k+2) := by simp [Frame.Logical.Calls.segment,inSegment,two,(links h).2.2.2]
+    have stop_ := keeps extent here (by omega) x y
     exact found.args.hole h first opened
       (found.first.fitsHole h (Nat.lt_of_lt_of_le opened found.args.bounds.2) stop_)
 

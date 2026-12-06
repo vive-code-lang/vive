@@ -156,6 +156,10 @@ order. You can rename an output on either exit the same way.
 Use `if !try` when you want to handle refusal next to the call.
 For example, `if !try invoke advance(..) return 0` takes the early
 return on refusal. On success, execution continues on the next line.
+For simple operands you can write `if !try invoke advance .. return 0`.
+Use `then` to separate a test from another operation on the same line,
+as in `if try adjust count item value then invoke add total value ?`.
+Use parentheses and commas when an operand needs its own spaces.
 The operation runs once. Each branch has exactly the places and
 permissions on its declared exit, including any returned owners.
 [Example with an owner and a diagnostic](../core/tests/integration/source_forms/logical_calls.py)

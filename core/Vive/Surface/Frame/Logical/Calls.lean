@@ -158,14 +158,44 @@ structure Insert extends Group where
   stop : Nat
   args : Array Token
 
+/-- A tested call can use the same space-delimited frame as a statement.
+    A written parenthesized call needs no insertion in the condition. -/
+def tested? (ts : Array Token) (i : Nat) : Option Nat := do
+  let head := if ts[i]!.text == "else" then i+1 else i
+  guard (["if","while","until"].contains ts[head]!.text)
+  let marker := if ts[head+1]!.text == "!" then head+2 else head+1
+  guard (ts[marker]!.text == "try")
+  let op := marker+1
+  guard (op < ts.size && ts[op]!.text != "in")
+  let first ← first? ts op ts.size
+  guard (sameLine ts i first && atom ts first)
+  return op
+
+/-- An inline transfer or statement begins a new segment. Tokens
+    attached to an operand, including a template hole, stay in it. -/
+def inSegment (ts : Array Token) (i : Nat) (test : Bool) (j : Nat) :=
+  sameLine ts i j && (!test || !("then" :: Layout.Line.transfers).contains ts[j]!.text || attached ts j)
+
+abbrev segment (ts : Array Token) (i : Nat) :=
+  inSegment ts i (tested? ts i).isSome
+
+def segmentStart? (ts : Array Token) (i : Nat) :=
+  if ts[i]!.text == "then" && i != 0 && sameLine ts (i-1) i then some (i+1)
+  else tested? ts i
+
 /-- Find an inline operation before static substitution so its operands
     retain their authored spacing and sites. -/
-def statement (ts : Array Token) (i limit : Nat) : Nat :=
+def inlineStart (ts : Array Token) (i limit : Nat) : Nat :=
   if ts[i]!.text == "if" || ts[i]!.text == "else" then
     match Layout.thenStatement? (ts.extract i limit) false with
     | some pos => i+pos+1
     | none => i
   else i
+
+def statement (ts : Array Token) (i limit : Nat) : Nat :=
+  if let some k := segmentStart? ts i then
+    if i < k && k < limit then k else inlineStart ts i limit
+  else inlineStart ts i limit
 
 def inspect (ts : Array Token) (i limit : Nat) : Option Insert := do
   let group ← group? ts (statement ts i limit) limit
@@ -190,7 +220,7 @@ def walk (ts : Array Token) (i copied : Nat) (out : Array Token) : Array Token :
     if literal ts i then
       walk ts (Template.bracketEnd ts i 0) copied out
     else
-      let j := through (ts.size-1) (sameLine ts i) (i+1)
+      let j := through (ts.size-1) (segment ts i) (i+1)
       match inspect ts i j with
       | none => walk ts j copied out
       | some ins => walk ts j ins.stop (ins.write ts copied out)
@@ -198,7 +228,7 @@ def walk (ts : Array Token) (i copied : Nat) (out : Array Token) : Array Token :
 termination_by ts.size-i
 decreasing_by
   · have := Template.bracket_bounds ts i 0 (by omega); omega
-  all_goals have := forward (ts.size-1) (sameLine ts i) (i+1); omega
+  all_goals have := forward (ts.size-1) (segment ts i) (i+1); omega
 
 end Calls
 
