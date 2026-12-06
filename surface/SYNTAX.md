@@ -606,6 +606,30 @@ The source correspondence covers one
 store with one subscript per edited argument. Surrounding expressions and all
 reached procedures need independent readings too.
 
+To edit one field of a stored item using another, pass the whole
+item. For example, `change` reads `hi` and updates `lo` under one
+exclusive borrow.
+
+```vive
+struct Pair lo hi:word
+
+private fn change(edit item(lo hi):Pair)
+  lo += hi
+
+fn caller(i:word) -> code a b:word
+  let rows:Pair[2] = ..0
+  rows[0].hi = 3
+  rows[1].hi = 4
+  place item = rows[i]
+  if try invoke change(..)
+    return 1, item.lo, item.hi
+  return 0, 0, 0
+```
+
+The `place` declaration saves the coordinate. The editor borrows the
+slot at the time of the call and returns it on either exit. Trying
+index 2 takes the last return without entering `change`.
+
 ### Generate match arms
 
 When cases follow the same rule, generate the arms of a single
