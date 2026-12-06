@@ -42,7 +42,7 @@ def eq (x y yes no : Term) := Term.choose (Test.ofCmp .eq x y) yes no
 def orderedKey (p : Precision) (x u : Term) :=
   let pos := Term.bin .xor x (sign p)
   let neg := bits p (.bin .sub (.lit 0) x)
-  lt (infinity p) (magnitude p x) u (lt x (sign p) pos neg)
+  lt (infinity p) (magnitude p x) u (Term.choose (Test.ofCmp .le (sign p) x) neg pos)
 
 def rank (p : Precision) (x : Term) :=
   Term.bin .xor x (lt x (sign p) (sign p) (mask p))

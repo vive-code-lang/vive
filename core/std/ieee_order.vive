@@ -21,7 +21,7 @@ family BinaryOrder fp sign mask
     magnitude = bits & (sign -% 1)
     positive = bits ^ sign
     negative = (0 -% bits) & mask
-    select.lt normal bits sign positive negative
+    select.le normal sign bits negative positive
     select.lt key fp.inf.bits magnitude unordered normal
 
   fn {fp}_bits_eq left right -> yes

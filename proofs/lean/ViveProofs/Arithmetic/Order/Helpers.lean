@@ -41,9 +41,17 @@ theorem complemented (h : Valid p v) (neg : v.negative = true) :
 
 theorem nan_test (h : Valid p v) : p.special*p.unit < magnitude p v ↔ nan p v := Floating.magnitude_nan h
 
+private theorem negative_first (x y pos neg : Term) :
+    natural env (Term.choose (Test.ofCmp .le y x) neg pos) = natural env (Terms.lt x y pos neg) := by
+  unfold natural Terms.lt
+  rw [Term.eval_choose,Term.eval_choose]
+  change (if (y.eval env).toNat ≤ (x.eval env).toNat then neg.eval env else pos.eval env).toNat =
+    (if (x.eval env).toNat < (y.eval env).toNat then pos.eval env else neg.eval env).toNat
+  simp only [← Nat.not_lt,ite_not]
+
 theorem ordered_key (h : Valid p v) (eq : natural env x = encoding p v) (u : Term) :
     natural env (Terms.orderedKey p x u) = key p false v (natural env u) := by
-  simp only [Terms.orderedKey, lt_term, inf_eval, mag_source h eq, nan_test h, key,
+  simp only [Terms.orderedKey, negative_first, lt_term, inf_eval, mag_source h eq, nan_test h, key,
     xor_eval, sign_eval, eq, sign_test h]
   split
   · rfl
