@@ -19,7 +19,7 @@ def direct (source : String) := !needsFrameImports source && !Rows.any source (!
 
 def Original (p : Option FrameSource) :=
   let frame := p.getD {}
-  frame.expansion = none ∧ frame.localTypes.aliases = #[] ∧ ∀ n : Nat, frame.interfaces[n]? = none
+  frame.expansion = none ∧ frame.localNames.aliases = #[] ∧ ∀ n : Nat, frame.interfaces[n]? = none
 
 theorem Original.none : Original none := ⟨rfl,rfl,by simp⟩
 
@@ -60,8 +60,8 @@ theorem parseCore_plain (h : direct text) (frame : Original prep) (input : Docum
   have local_ := same_rows (file := file) (imports := imports) h frame input
   have plain : parseCore text file imports prep = Prod.fst <$> ctx.read text imports.shapes := by
     have unexpanded := frame.1
-    have empty : (prep.getD {}).localTypes.check imports.knowsType = pure () := by
-      simp [Vive.Source.LocalTypes.Scope.check,frame.2.1]
+    have empty : (prep.getD {}).checkNames imports = pure () := by
+      simp [Vive.Source.FrameSource.checkNames,Vive.Source.LocalNames.Scope.check,frame.2.1]
     cases prep <;> simp only [Option.getD] at unexpanded empty
     all_goals simp only [parseCore,absent,Bool.false_eq_true,if_false,pure_bind,unexpanded,Vive.Source.coreBodies,ctx,scope,Option.getD,empty]
   rw [plain]

@@ -382,6 +382,7 @@ def callTarget (name : String) : Compile String := do
   let st ← get
   if st.localCalls.contains name then return name
   let name := st.calls.nominals.call name
+  if let some target := st.calls.localTarget? name then return target
   if let some member := st.calls.memberTarget? name then return member
   let some scope := st.logical | return name
   if scope.qualifier.isEmpty then return name
@@ -392,9 +393,10 @@ def callTarget (name : String) : Compile String := do
     rememberMiss qualified
   return name
 
+/-- The target token carries the canonical name selected by callTarget. -/
 def lookupCall (t : Token) : Compile (Option Callable) := do
   let st ← get
-  let target ← callTarget t.text
+  let target := t.text
   match st.calls.lookup target with
   | .ok (some c) => return some c
   | .error reason => problem t reason

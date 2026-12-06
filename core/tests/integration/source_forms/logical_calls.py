@@ -471,6 +471,44 @@ fn caller(x:word) -> a b c:word
 
 
 
+def check_local_calls(work):
+    (work / "lane.vive").write_text("""calls lane: adjust
+struct LanePacket value:word
+private fn lane_adjust(x:word) -> n:word = x +% 2
+fn lane_advance(x:word) -> n:word = adjust(x)?
+fn lane_echo<T>(x:T) -> value:T = x
+""")
+    imports = "imports lane\n"
+    fn = export(work, imports + """types Lane: Packet
+calls lane: advance echo
+namespace other
+fn lane_advance(x:word) -> n:word = 100
+fn apply(x:word) -> n:word = advance(x)?
+namespace
+fn caller(x:word) -> a b c:word
+  first := other_apply(x)?
+  let second:word
+  invoke advance first second ?
+  packet := echo<Packet>(Packet(second))?
+  return first, second, packet.value
+""", [WORD])
+    assert observe(fn, 19) == (21, 23, 23)
+    check_framed(work)
+
+    path = work / "invalid.vive"
+    for source, message in [
+        ("fn caller(x:word) -> n:word = adjust(x)?\n", "unknown"),
+        ("calls lane: advance advance\n", "already in scope"),
+        ("calls lane: adjust\n", "unknown procedure 'lane_adjust'"),
+        ("calls lane: missing\n", "unknown procedure 'lane_missing'"),
+        ("calls lane: advance\nfn advance(x:word) -> n:word = x\n", "already in scope"),
+    ]:
+        path.write_text(imports + source)
+        result = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", path, "caller", "vive_caller"],
+                                capture_output=True, text=True)
+        assert result.returncode and message in result.stderr, result.stderr
+
+
 def check_private_calls(work):
     (work / "provider.vive").write_text("""places: word
 private fn pair(x) -> a b = x, x
@@ -887,6 +925,7 @@ def main():
         check_tuple_ranges(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_local_types(Path(directory))
+        check_local_calls(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_tuple_binding(Path(directory))
     with tempfile.TemporaryDirectory() as directory:

@@ -34,6 +34,7 @@ structure Callables where
   directImports : Std.HashSet String := {}
   hidden : Std.HashMap String Source.Line := {}
   nominals : TypeNames := {}
+  localTargets : Std.HashMap String String := {}
   typeOrigins : Std.HashMap String (List String) := {}
   package : Option PackageResolver := none
   members : MemberNames := {}
@@ -242,6 +243,12 @@ def missingImport? (s : Callables) (name : String) : Option String := do
     if s.bindings.contains name || s.visible c then none else
       some s!"procedure '{name}' requires import of {← c.modulePath}"
 
+def localTarget? (s : Callables) (name : String) : Option String := do
+  if s.localTargets.isEmpty then none else
+    let stem := (name.splitOn "<").head!
+    let target ← s.localTargets[stem]?
+    return target ++ name.drop stem.length
+
 def find? (s : Callables) (name : String) : Option Callable :=
   let own := s.own[name]?
   match s.package with
@@ -411,7 +418,7 @@ def withLocals (s declarations : Callables) :=
   let s := if s.aliasScope.isSome then s else {s with aliases := declarations.aliases}.bindAliases
   let members := declarations.members.fold (fun (m : MemberNames) k ns => m.insert k (ns ++ m.getD k [])) s.members
   let nominals := if declarations.nominals.isEmpty then s.nominals else s.nominals.insertMany declarations.nominals
-  {s with own := declarations.own, bindings := declarations.bindings, members,nominals,
+  {s with own := declarations.own, bindings := declarations.bindings, members,nominals,localTargets := declarations.localTargets,
           associated := s.associated.combine declarations.associated}
 
 def toList (s : Callables) : List (String × Callable) :=

@@ -228,16 +228,22 @@ static for (side, delta) in [(next, 1), (skip, 2)]
   static for (pos, step) in [(left, delta), (right, 7)]
     instantiate Pair({side}_{pos}, step)
 """)
-    (project/'user.vive').write_text("""import math as m
+    user = project/'user.vive'
+    user.write_text("""import math as m
+calls m.lane_next: left_pair
 places: word
 fn score(x) -> out
-  a, b = m.lane_next_left_pair(x)?
+  a, b = left_pair(x)?
   first, second = m.lane_skip_left_pair(18446744073709551615)?
   guard second == 1
   out = 10 *% a +% b
 """)
-    assert command('run', project, tmp/'neighbors-cache', '--entry', 'user.score', '--inputs', '3') == {
-        'status': 'ok', 'result': 34}
+    def score():
+        return command('run', project, tmp/'neighbors-cache', '--entry', 'user.score', '--inputs', '3')
+
+    assert score() == {'status': 'ok', 'result': 34}
+    user.write_text(user.read_text().replace('calls m.lane_next:', 'calls m.lane_skip:'))
+    assert score() == {'status': 'ok', 'result': 35}
 
 
 def native_returns(tmp):

@@ -21,14 +21,14 @@ theorem expand_original (raw : needsFrameImports text = false) :
     contradiction
   · rfl
 
-theorem localTypes_original (raw : needsFrameImports text = false) :
-    LocalTypes.read file text hidden types = .ok {} := by
+theorem localNames_original (raw : needsFrameImports text = false) :
+    LocalNames.read file text hidden types = .ok {} := by
   obtain ⟨rows,_,doc⟩ := Document.exists text
-  let pick := fun (r : Rows.Row) => if LocalTypes.starts r.slice && !hidden.contains r.number then some r else none
+  let pick := fun (r : Rows.Row) => if LocalNames.starts r.slice && !hidden.contains r.number then some r else none
   have none : rows.filterMap pick = [] := by
     refine List.filterMap_eq_nil_iff.mpr ?_
     intro r mem
-    cases h : LocalTypes.starts r.slice
+    cases h : LocalNames.starts r.slice
     · simp [pick,h]
     · have bad : needsFrameImports text := by
         unfold needsFrameImports
@@ -39,7 +39,7 @@ theorem localTypes_original (raw : needsFrameImports text = false) :
     have collected := doc.trace.collectWith pick #[]
     simpa [none] using collected
   unfold pick at empty
-  unfold LocalTypes.read
+  unfold LocalNames.read
   rw [empty]
   rfl
 
@@ -49,7 +49,7 @@ theorem Original.ofHeaders (raw : needsFrameImports text = false)
   · obtain ⟨_,_,_,_,rfl⟩ := bound
     rfl
   · obtain ⟨names,read,_,_,rfl⟩ := bound
-    rw [localTypes_original raw] at read
+    rw [localNames_original raw] at read
     cases read
     rfl
   intro n

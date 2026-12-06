@@ -48,13 +48,13 @@ theorem context_iff (p : Aligned text (ctx : Context).interfaces) :
 
 def Mixed (text : String) (file : Option String) (imports : FrameInterface) (prepared : FrameSource)
     (retain : Bool) (m : Module) (saved : Vive.Source.Embedded) :=
-  prepared.localTypes.check imports.knowsType = .ok () ∧
+  prepared.checkNames imports = .ok () ∧
     Grouped text (bodyContext file imports prepared retain) imports.shapes m saved
 
 theorem coreBodies_iff (p : Aligned text prepared.interfaces) : coreBodies text file imports prepared retain = .ok (m,saved) ↔
     Mixed text file imports prepared retain m saved := by
   unfold coreBodies Mixed
-  cases prepared.localTypes.check imports.knowsType with
+  cases prepared.checkNames imports with
   | error _ => simp [bind,Except.bind]
   | ok unit => cases unit; simpa [bind,Except.bind] using context_iff (ctx := bodyContext file imports prepared retain) p
 

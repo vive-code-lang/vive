@@ -557,6 +557,22 @@ choose its own `Packet`. To choose a name independently of the prefix,
 write `private type Row = LanePacket`. A binding covers the whole file,
 including declarations above it. [Run the two-module example](../core/tests/integration/source_forms/logical_calls.py).
 
+### Select calls from a procedure family
+
+List the short names you use in this file. Each name selects one
+visible procedure through its full prefix and suffix.
+
+```vive
+calls lane: advance
+fn lane_advance(x:word) -> n:word = x +% 1
+fn next(x:word) -> n:word = advance(x)?
+```
+
+`advance(x)?` calls `lane_advance(x)?`. A caller importing this file
+uses `lane_advance` or selects its own short name. The selected
+procedure can also come from an import. Add suffixes on the same
+line, as in `calls lane: advance observe`.
+
 ### Visit and copy record fields
 
 Inside a procedure, `static for field in Cursor` expands its body once

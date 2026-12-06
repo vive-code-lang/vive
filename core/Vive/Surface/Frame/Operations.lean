@@ -384,7 +384,7 @@ private def singleOperation (callArgs : Token → Compile CallArguments) (worker
     else if op == "edit.call" then do
       let handler :: store :: index :: rest := args
         | problem start "edit.call requires a handler, store and index"
-      let places ← callPlaces start handler rest (some store)
+      let places ← callPlaces start (← callTarget handler) rest (some store)
       pure (handler :: store :: index :: places)
     else if ["pack","unpack"].contains op && (args.contains ".." ||
         (op == "unpack" && (← get).logical.isSome)) then do
@@ -403,7 +403,8 @@ private def singleOperation (callArgs : Token → Compile CallArguments) (worker
         pure (record :: names)
       else pure args
     else pure args
-  let words ← if (← get).logical.any (!·.qualifier.isEmpty) then Source.Targets.mapM (op :: raw) callTarget
+  let hasScope := !(← get).calls.localTargets.isEmpty || (← get).logical.any (!·.qualifier.isEmpty)
+  let words ← if hasScope then Source.Targets.mapM (op :: raw) callTarget
     else pure (op :: raw)
   return (start.toSite, ← resolveOperands words)
 

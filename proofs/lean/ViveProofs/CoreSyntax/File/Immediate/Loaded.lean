@@ -11,7 +11,7 @@ open Vive.Surface.Frame (TypeNames)
 open ViveProofs.Diagnostics
 
 def originalCache (p : Option FrameSource) :=
-  (p.getD {}).expansion.isNone && (p.getD {}).localTypes.aliases.isEmpty && (p.getD {}).interfaces.isEmpty
+  (p.getD {}).expansion.isNone && (p.getD {}).localNames.aliases.isEmpty && (p.getD {}).interfaces.isEmpty
 
 theorem original_cache (ok : originalCache p) : Original p := by
   obtain ⟨names,empty⟩ := Bool.and_eq_true_iff.mp ok

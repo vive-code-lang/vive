@@ -133,7 +133,7 @@ private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : Fr
 /-- The logical declarations and their bodies share an expansion and line
     numbering. Keep their parsed headers until the bodies have been lowered. -/
 structure FrameSource where
-  localTypes : LocalTypes.Scope := {}
+  localNames : LocalNames.Scope := {}
   expansion : Option Surface.Frame.Expansion := none
   headers : Bodies.Headers := {}
   interfaces : Bodies.Interfaces := {}
@@ -151,14 +151,14 @@ def FrameSource.localScope (s : FrameSource) : FrameInterface :=
 def frameHeaders (source : String) (file : Option String) (exportedOnly := false)
     (types : Surface.Frame.TypeNames := {}) (locate : Line → Line := id) : Except String FrameSource := do
   let hidden := Comments.hidden source
-  let localTypes ← LocalTypes.read file source hidden types
-  let types := types.insertMany localTypes.names
+  let localNames ← LocalNames.read file source hidden types
+  let types := types.insertMany localNames.types
   let ctx : Headers.Context := {file,exportedOnly,types,locate,hidden}
   let out ← Rows.foldM source ctx.step {} {}
   let s := out.scope
-  let calls := {s.calls with nominals := localTypes.names}
+  let calls := {s.calls with nominals := localNames.types, localTargets := localNames.targets}
   let scope : FrameInterface := {calls,shapes := s.shapes,tables := s.tables,codes := s.codes}
-  return {localTypes, headers := out.headers,interfaces := out.interfaces,scope,privateTables := s.privateTables,
+  return {localNames, headers := out.headers,interfaces := out.interfaces,scope,privateTables := s.privateTables,
           privateCases := s.privateCases}
 
 /-- Map locations in expanded source back to the originating file or template. -/
@@ -194,9 +194,13 @@ def bodyContext (file : Option String) (imports : FrameInterface) (prepared : Fr
 def FrameInterface.knowsType (s : FrameInterface) (name : String) : Bool :=
   s.calls.knowsType name || (s.shapes.lookup? name).isSome
 
+def FrameSource.checkNames (prepared : FrameSource) (imports : FrameInterface) : Except String Unit :=
+  prepared.localNames.check imports.knowsType fun name =>
+    prepared.scope.calls.contains name || imports.calls.contains name
+
 def coreBodies (source : String) (file : Option String) (imports : FrameInterface)
     (prepared : FrameSource) (retain : Bool) : Except String (Module × Embedded) := do
-  prepared.localTypes.check imports.knowsType
+  prepared.checkNames imports
   (bodyContext file imports prepared retain).read source imports.shapes
 
 /-- Recover Surface blocks while they still carry tokens or authored text. -/

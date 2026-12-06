@@ -1400,7 +1400,7 @@ mutual
           emit t.toSite ["int.cast",dst,x,"?"]
           return dst
         return ← assignSlot t.toSite target x
-      if let some result ← application? (.call t args) expected dest then return result
+      if let some result ← application? e expected dest then return result
       let call := {target := t, args, callee := Callable.valueFrame args.size}
       let results ← callResults call (dest.map fun n => #[Destination.place n])
       return results[0]!

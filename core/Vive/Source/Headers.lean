@@ -275,7 +275,7 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     return {s with calls.bindings := s.calls.bindings.insert name}
   if isNamespace slice then
     return {s with qualifier := ← namespacePrefix ctx.path r.number slice}
-  if LocalTypes.starts slice then return s
+  if LocalNames.starts slice then return s
   if Frame.variantHead slice then return ctx.variant s (ctx.line r)
   let product := (RowHead.after? slice "private").getD slice
   let product := (RowHead.after? product "mobile").getD product
