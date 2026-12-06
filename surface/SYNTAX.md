@@ -228,6 +228,21 @@ A variant gives each case a zero-based ordinal. In the
 Reordering cases changes their ordinals. Use a `codes` family with
 explicit values when numbers must stay fixed across revisions.
 
+To use all the fields of a record throughout a procedure, put `..` before
+the input name and give its type. The caller still passes the whole record.
+
+```vive
+struct Span low high:word
+fn width(..span:&Span) -> n:word = high - low
+fn trim(edit ..span:Span, start:word) -> n:word
+  low = start
+  return width(&span)?
+```
+
+Here `low` and `high` name live fields of `span`. The edit to `low` remains
+visible even if `width` refuses. Use `place ..span` inside a block to limit
+the scope, or `place first = span.low` if another place already uses `low`.
+
 Use a named input group such as `..Sample` in a procedure header or
 compose it into another signature. At the call, write `..` on its own.
 The callee’s expanded signature supplies the names between any explicit
@@ -850,7 +865,7 @@ ordinary return.
 
 Assigning to a scalar value parameter changes the helper's copy. The scalar bridge also snapshots each word passed to a Core provider, including repeated uses of one local. The provider can write these copies on either exit. The caller sees the declared payload through the result. The [writeback cases](tests/libraries/writeback/README.md) exercise both exits.
 
-For a logical procedure, `edit pair:WordPair` lets the callee change the caller's record. A result `value:ref<word>@pair` names the input that backs the returned reference. In the same [source file](../core/tests/integration/source_forms/logical_calls.vive), `bump` edits the first field. `first_field` then lends that field to `recover_owned`, which copies the word before dropping the references and the record.
+Use `pair:&WordPair` to lend a record for reading. The type `&T` spells `ref<T>`, including when `T` has arguments such as `PairStorage<word,word>`. Use `edit pair:WordPair` to let the callee change the record. A result `value:&word@pair` names the input that backs the returned reference. In the same [source file](../core/tests/integration/source_forms/logical_calls.vive), `bump` edits the first field. `first_field` then lends that field to `recover_owned`, which copies the word before dropping the references and the record.
 
 An assignment can follow several record fields. For example, with `edit b:Box`,
 `b.left.len +%= b.left.capacity` updates the length in the

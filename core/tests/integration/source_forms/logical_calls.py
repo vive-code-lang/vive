@@ -326,6 +326,45 @@ fn caller(..Banks) -> a b c
         assert result.returncode == 1 and "inputs only" in result.stderr
 
 
+def check_opened_inputs(work):
+    source = """places: word
+struct Span low high:word
+signature Steps(n)
+private fn width ..span:&Span -> size = high - low
+private fn trim(edit ..span:Span, ..Steps) -> left
+  let size = fn(src:ref<Span>) -> count
+    return width(&src)?
+  let start = fn(span:word)
+    low = span
+  start(n)?
+  return size(&span)?
+fn caller(n) -> first last accepted
+  span := Span(0, 7)
+  on fail return span.low, span.high, 0
+  left = trim(edit span, n)?
+  return span.low, left, 1
+"""
+    fn = export(work, source, [WORD])
+    assert observe(fn, 3) == (3, 4, 1)
+    assert observe(fn, 8) == (8, 7, 0)
+    check_framed(work)
+    bad = work / "bad.vive"
+    # Capturing an edit of the same record conflicts with the closure's shared input.
+    bad.write_text(source.replace("    return width", "    low = 1\n    return width"))
+    result = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True, text=True)
+    assert result.returncode == 1 and "live read span or reference" in result.stderr, result.stderr
+    for parameters, body, diagnostic in [
+        ("?..s:Span", "return 0", "vacant parameter"),
+        ("..s:Span, low:word", "return high", "duplicate local 'low'"),
+        ("..s:Span, ..other:Span", "return high", "duplicate local 'low'"),
+        ("..s:ref<Span>", "low = 1\n  return high", "read-only"),
+        ("take ..s:Span", "drop(s)\n  return high", "not definitely live"),
+    ]:
+        bad.write_text(f"record Span low high:word\nfn f({parameters}) -> n:word\n  {body}\n")
+        result = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True, text=True)
+        assert result.returncode == 1 and diagnostic in result.stderr, result.stderr
+
+
 def check_private_calls(work):
     (work / "provider.vive").write_text("""places: word
 private fn pair(x) -> a b = x, x
@@ -770,6 +809,8 @@ def main():
         check_private_calls(Path(directory))
         check_input_groups(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
+        check_opened_inputs(Path(directory))
+    with tempfile.TemporaryDirectory() as directory:
         check_conditional_masks(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_code_masks(Path(directory))
@@ -1052,10 +1093,11 @@ fn caller(val xb yb) -> narrow wide negzero
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         (work / "selectors.vive").write_text("""mobile record Pair a:word b:word
+type PairSource = &Pair
 fn Pair_lower(pair:ref<Pair>) -> field:ref<word>@pair, tag:word
   return &pair.a, 1
-fn lower(source:ref<Pair>) -> first:ref<word>@source, side:word = source.lower()?
-fn upper(pair:ref<Pair>) -> field:ref<word>@pair, tag:word
+fn lower(source:&Pair) -> first:&word@source, side:word = source.lower()?
+fn upper(pair:PairSource) -> field:ref<word>@pair, tag:word
   return &pair.b, 2
 """)
         fn = export(work, """import selectors.vive

@@ -138,7 +138,7 @@ inductive Directive (file : Option String) (modifier : List String) (s : Cursor)
   | dep (detected : ungroupedImport s) (spec : FileImport file s d t) : Directive file modifier s d t
   | formed (other : ¬ungroupedImport s) (tag : Operand ["("] s op u)
       (args : HeaderArgs op u xs v) (body : Block file op v lines t) :
-      Directive file modifier s {header := line file s (modifier ++ op :: xs),body := lines} t
+      Directive file modifier s {header := line file s (Vive.Surface.Frame.TypeNames.dataNotation (modifier ++ op :: xs)),body := lines} t
 
 theorem declaration_iff : Reads (Data.dataDeclaration file modifier) s d t ↔ Directive file modifier s d t := by
   simp [Data.dataDeclaration,reads_ite,file_iff,operand_iff,fields_iff,block_iff,and_assoc,exists_and_left]

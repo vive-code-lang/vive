@@ -82,14 +82,14 @@ theorem signature_defaults_iff : Reads (signatureDefaults known) s vals t ↔
 
 inductive Places (known : PlaceTypes) (s : Cursor) : PlaceTypes → Cursor → Prop
   | fallback (kw : (token s).text = "places") (colon : (token (advance s)).text = ":")
-      (ty : Operand ["<eof>"] (advance (advance s)) type_ t) :
+      (ty : TypeWord ["<eof>"] (advance (advance s)) type_ t) :
       Places known s {known with defaultType := some type_} t
   | named (kw : (token s).text = "places") (no : (token (advance s)).text ≠ ":")
       (fields : Groups ["<eof>"] .places {} (advance s) xs t) (add : Extension known.named xs table) :
       Places known s {known with named := table} t
 
 theorem places_iff : Reads (placeDefaults known) s vals t ↔ Places known s vals t := by
-  simp [placeDefaults,namedDefaults,accept_bind,Operands.operand_iff,parameters_iff,extension_iff,and_assoc,exists_and_left]
+  simp [placeDefaults,namedDefaults,accept_bind,typeWord_iff,parameters_iff,extension_iff,and_assoc,exists_and_left]
   constructor
   · rintro ⟨kw,(⟨no,_,_,fields,_,add,rfl,rfl⟩ | ⟨colon,_,ty,rfl⟩)⟩
     · exact .named kw no fields add

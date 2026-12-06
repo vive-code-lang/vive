@@ -24,7 +24,7 @@ fn bump(edit pair:WordPair) -> marker:word
     guard pair.a < 4
   return 3
 
-fn first_field(pair:ref<WordPair>) -> value:ref<word>@pair = &pair.a
+fn first_field(pair:&PairStorage<word,word>) -> value:&word@pair = &pair.a
 
 fn recover_owned(val x:word) -> result:word
   let pair:WordPair, a:word, marker:word
@@ -33,7 +33,7 @@ fn recover_owned(val x:word) -> result:word
   pack(pair, left, right)
   bump(..) ?
   view = &pair
-  let field:ref<word>
+  let field:&word
   field = first_field(view)?
   ref.word(a, field)
   drop(field, view, pair)

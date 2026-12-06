@@ -64,9 +64,9 @@ def make (p : Frame.Order.Program) (owner : Nat) (keys : List String) (path : Pl
 theorem part_make {owner : Nat} : (make p owner keys path dst suffix).part = suffix.map Node.ordinal := by
   simp [make,Loan.part,Residence.Place.tailAt]
 
-private theorem position (hit : locate p slot keys = .ok (base,path)) :
+private theorem position (hit : locate p slot keys kind = .ok (base,path)) :
     Residence.Place.storage slot (trail p slot keys) (trail p slot keys).length = base := by
-  induction keys generalizing slot with
+  induction keys generalizing slot kind with
   | nil => cases hit; rfl
   | cons k ks ih =>
     cases at_ : child? p slot k with
@@ -87,7 +87,7 @@ private theorem outer {xs : List Node} :
   | nil => simp [Residence.Place.storage]
   | cons _ _ ih => exact ih
 
-theorem holder_make (hit : locate p slot keys = .ok (base,path)) :
+theorem holder_make (hit : locate p slot keys kind = .ok (base,path)) :
     (make p slot keys path dst suffix).holder = base := outer.trans (position hit)
 
 abbrev All (p : Frame.Order.Program) (q : CheckedProc) (owner : Nat) (keys : List String) (base : Nat)
@@ -96,7 +96,7 @@ abbrev All (p : Frame.Order.Program) (q : CheckedProc) (owner : Nat) (keys : Lis
 
 def Owned (p : Frame.Order.Program) (q : CheckedProc) (dst : Nat) (name : String) : InputAccess → Prop
   | some (.loan,ks) => ∃ root base path, Capture.operand p.script name = .ok (.reg root) ∧
-      locate p root ks = .ok (base,path) ∧ All p q root ks base path dst
+      locate p root ks .loan = .ok (base,path) ∧ All p q root ks base path dst
   | _ => True
 
 def check (p : Frame.Order.Program) (q : CheckedProc) (dst : Nat) (name : String) (access : InputAccess) :
@@ -105,7 +105,7 @@ def check (p : Frame.Order.Program) (q : CheckedProc) (dst : Nat) (name : String
   | some (.loan,ks) =>
     match slot : Capture.operand p.script name with
     | .ok (.reg root) =>
-      match typed : locate p root ks with
+      match typed : locate p root ks .loan with
       | .ok (base,path) => do
         let f := make p root ks path dst
         let ok ← inspect p.script p.script.products.products.length base

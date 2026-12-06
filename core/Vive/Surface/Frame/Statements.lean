@@ -54,28 +54,31 @@ private def operation : Compile Unit := do
     | some "parallel", ["->",yes,no] => emitBranch site words yes no
     | _, _ => emit site (words ++ suffix)
 
+private def namePlace (b : PlaceBinding) : Compile Unit := do
+  let ⟨target,path,alias?⟩ := b
+  let s ← get
+  let root :: fields := (s.path path).splitOn "." | problem target "expected a typed place"
+  let some ty := s.types[root]? | problem target s!"unknown place '{target.text}'"
+  let .ok ty := s.shapes.project ty fields | problem target s!"unknown field '{path}'"
+  let names ← if let some alias := alias? then pure [(alias,fields)] else do
+    let record := ((s.calls.storageType? ty).map (·.referent.spelling)).getD ty
+    let entries ← liftM (s.shapes.fields record)
+    pure (entries.map fun (field,_) => (target.toSite.token field, fields ++ [field]))
+  for (alias, parts) in names do
+    if (← get).scope.contains alias.text then problem alias s!"duplicate local '{alias.text}'"
+    modify fun st => {(st.bindField alias.text root parts) with scope := st.scope.insert alias.text}
+
 private def nameFields : Compile Unit := do
   expect "place"
   repeat
-    let ⟨target,path,alias?⟩ ← syntaxP PlaceBinding.parse
-    let s ← get
-    let root :: fields := (s.path path).splitOn "." | problem target "expected a typed place"
-    let some ty := s.types[root]? | problem target s!"unknown place '{target.text}'"
-    let .ok ty := s.shapes.project ty fields | problem target s!"unknown field '{path}'"
-    let names ← if let some alias := alias? then pure [(alias,fields)] else do
-      let record := ((s.calls.storageType? ty).map (·.referent.spelling)).getD ty
-      let entries ← liftM (s.shapes.fields record)
-      pure (entries.map fun (field,_) => (target.toSite.token field, fields ++ [field]))
-    for (alias, parts) in names do
-      if (← get).scope.contains alias.text then problem alias s!"duplicate local '{alias.text}'"
-      modify fun st => {(st.bindField alias.text root parts) with scope := st.scope.insert alias.text}
+    namePlace (← syntaxP PlaceBinding.parse)
     if !(← accept ",") then break
   expect ";"
 
 private def localType : Compile (Option String) := do
   unless ← accept ":" do return none
   let raw ← wordsUntil [",",";","="]
-  return some ((← get).calls.nominals.resolve raw)
+  return some ((← get).calls.nominals.annotation raw)
 
 /-- The initializer sees the enclosing bindings and can fill the vacant slot. -/
 private def initialValue (n : Token) (ty : String) (e : Expr) : Compile Unit := do
@@ -465,6 +468,7 @@ private def compileBody (contents : Compile Unit) : Compile Unit := do
   if logical.any (fun l => !l.clearFailure.isEmpty) then
     let label ← freshLabel
     modify fun s => {s with failureLabel := label}
+  if let some l := logical then l.openings.forM namePlace
   contents; expect "<eof>"
   if let some l := logical then
     if ← fallsThrough then

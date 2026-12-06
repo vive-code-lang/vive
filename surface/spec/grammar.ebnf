@@ -228,14 +228,15 @@ region-binding = [ "pub" ], "extern", "region", frame-word, logical-signature,
                  "=", CORE-NAME, CORE-NAME ;
 provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
                    ( logical-signature | grouped-signature | ":", CORE-NAME ), "=", provider-target ;
-logical-signature = ( "(", [ logical-group, { ",", logical-group } ], ")"
-                    | logical-group, { [ "," ], logical-group } ),
+logical-signature = ( "(", [ logical-input, { ",", logical-input } ], ")"
+                    | logical-input, { [ "," ], logical-input } ),
                     [ "->", logical-group, { ",", logical-group } ],
                     [ "!", logical-error, { [ "," ], logical-error } ] ;
 grouped-signature = "(", named-input, { ",", named-input }, ")",
                     [ "->", logical-group, { ",", logical-group } ],
                     [ "!", logical-error, { [ "," ], logical-error } ] ;
-named-input = logical-group | "..", CORE-NAME ;
+logical-input = logical-group | [ "edit" | "take" | "val" ], "..", CORE-NAME, ":", frame-word ;
+named-input = logical-input | "..", CORE-NAME ;
 logical-error = CORE-NAME, [ ":", frame-word ] ;
 logical-frame-states = "(", frame-states, ")", [ "->", frame-states ], [ "!", frame-states ] ;
 frame-states = frame-state, { ",", frame-state } ;
@@ -337,7 +338,7 @@ dimension = dimension-term, { ( "+" | "-" ), dimension-term } ;
 dimension-term = dimension-atom, { ( "*" | "/" | "%" ), dimension-atom } ;
 dimension-atom = INT | code-value | code-name, ".", "len" | "(", dimension, ")" ;
 object-view = ( "view" | "mutview" ), "<", place-type, ">" ;
-place-type = integer-type | range-type | array-type | object-view
+place-type = integer-type | range-type | array-type | object-view | "&", place-type
            | place-path, [ "<", place-type, { ",", place-type }, ">" ] ;
 place-path = CORE-NAME, { ".", CORE-NAME } ;
 place-parameters = "<", place-parameter, { ",", place-parameter }, ">" ;

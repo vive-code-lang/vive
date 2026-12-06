@@ -25,7 +25,7 @@ private def angled (marked : Bool) := Rule.literal "<" ⋅ suffix false ⋅ clos
 def argumentShapes (marked : Bool) : Rules := [
   ("frame-word", part ⋅ .many part),
   ("frame-part", .token "INT"), ("frame-part", .token "FLOAT"), ("frame-part", .token "CORE-NAME"),
-  ("frame-part", .literal "."), ("frame-part", .literal "-"),
+  ("frame-part", .literal "&"), ("frame-part", .literal "."), ("frame-part", .literal "-"),
   ("frame-part", group), ("frame-type-arguments", angled marked)]
 
 structure ArgumentForms (g : Rules) : Prop where
@@ -113,6 +113,10 @@ private theorem extract (forms : Supplies g (argumentShapes marked)) (h : TrailP
       c.token.text = ">" ∧ TrailParts d true tail := by
   cases h with
   | close last next => exact ⟨[],_,_,rfl,.seq (xs := []) .nil .nil,last,next⟩
+  | borrow amp next =>
+    obtain ⟨xs,_,_,eq,parts,last,rest⟩ := extract forms next
+    have piece := forms "frame-part" _ (by simp [argumentShapes]) _ (symbol (marked:=marked) amp)
+    exact ⟨.raw _ :: xs,_,_,by rw [eq]; rfl,morePart forms piece parts,last,rest⟩
   | atom piece next =>
     obtain ⟨xs,_,_,eq,parts,last,rest⟩ := extract forms next
     exact ⟨.raw _ :: xs,_,_,by rw [eq]; rfl,morePart forms (atom forms piece) parts,last,rest⟩

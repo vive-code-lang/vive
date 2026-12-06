@@ -155,8 +155,8 @@ def Member (plan : InvocationPlan) (context : Frame.Order.Program) (q : CheckedP
     plan.SampleAt context.script i place (some (kind,fields)) pc ∧
     plan.arguments.formals[i]? = some f ∧ inv.Argument plan.signature f.name pos slot ∧
     Projected context q policy start pc (seen pc).slots (seen pc).events ∧ (seen pc).events <+: events ∧
-    (∃ v, FieldLoan.Follows context (seen pc).slots owner fields v) ∧
-    ∀ v, FieldLoan.Follows context (seen pc).slots owner fields v ↔ entered[pos]? = some (some (kind.supply v))
+    (∃ v, FieldLoan.Follows context (seen pc).slots owner fields v kind) ∧
+    ∀ v, FieldLoan.Follows context (seen pc).slots owner fields v kind ↔ entered[pos]? = some (some (kind.supply v))
 
 theorem Issued.selections {plan : InvocationPlan} (h : plan.Issued context q inv policy start events entered) :
     ∃ seen, plan.InOrder context.script seen ∧
@@ -169,7 +169,7 @@ theorem Issued.selections {plan : InvocationPlan} (h : plan.Issued context q inv
   obtain ⟨f,pos,slot,pc,src,mode,field,actual,same,marker,trace,pref,init,value⟩ :=
     all i e place _ arg source
   obtain ⟨owner,base,path,orig,layout,rfl,rfl⟩ := Framed.Invocation.input.selected same
-  have iff_ v : FieldLoan.Follows context (seen pc).slots owner fields v ↔
+  have iff_ v : FieldLoan.Follows context (seen pc).slots owner fields v kind ↔
       (Frame.Lifetime.Mode.selected kind path).load (seen pc).slots (.reg base) = .ok (kind.supply v) := by
     rw [FieldLoan.Follows.read layout,Frame.Lifetime.Mode.load]
     cases readPlace (seen pc).slots base path <;> cases kind <;> simp [Functor.map,Except.map,Frame.Lifetime.Access.supply]
@@ -202,15 +202,14 @@ theorem Issued.reference {plan : InvocationPlan}
         Capture.operand context.script place = .ok (.reg owner) →
         ∃ f pos slot pc, plan.arguments.formals[i]? = some f ∧ inv.Argument plan.signature f.name pos slot ∧
           Projected context q policy start pc (seen pc).slots (seen pc).events ∧ (seen pc).events <+: events ∧
-          ∀ v, liveAt (seen pc).slots owner = .ok v → entered[pos]? = some (some (.reference v)) := by
+          ∀ v, readRoot (seen pc).slots owner (FieldLoan.indirect context owner .loan) = .ok v ↔
+            entered[pos]? = some (some (.reference v)) := by
   obtain ⟨seen,order,all⟩ := h.fields
   refine ⟨seen,order,?_⟩
   intro i e place owner arg loan root
   obtain ⟨other,f,pos,slot,pc,key,_,field,actual,trace,pref,_,value⟩ := all i e place [] arg (PlaceScope.shared_iff.mp loan)
   cases Except.ok.inj (key.symm.trans root)
-  refine ⟨f,pos,slot,pc,field,actual,trace,pref,fun v eq => (value v).mp ?_⟩
-  refine .whole ⟨_,?_,.root⟩
-  simp [readRoot,eq]
+  exact ⟨f,pos,slot,pc,field,actual,trace,pref,fun v => FieldLoan.Follows.whole_iff.symm.trans (value v)⟩
 
 /-- A completed local invocation has a concrete worker history that
     begins with the lexical scalar arguments and issued references,

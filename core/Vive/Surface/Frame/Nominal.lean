@@ -103,6 +103,6 @@ def parse (file : Option String) (modifier : List String) : Parse Source.Declara
   let kind ← Surface.take
   let name ← parseWord nameStops
   let words ← definition kind.text name modifier
-  return {header := declarationLine file kind words}
+  return {header := declarationLine file kind (TypeNames.dataNotation words)}
 
 end Vive.Surface.Frame.Nominal

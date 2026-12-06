@@ -14,12 +14,12 @@ def input (p : Frame.Order.Program) (place : String) : InputAccess → Result (A
   | none => (Capture.operand p.script place).map (·, .value)
   | some (kind,fields) => do
     let .reg root ← Capture.operand p.script place | throw "field operand requires storage"
-    let (base,path) ← FieldLoan.locate p root fields
+    let (base,path) ← FieldLoan.locate p root fields kind
     return (.reg base, .selected kind path)
 
 theorem input.selected (sample : input p place (some (kind,fields)) = .ok (arg,mode)) :
     ∃ owner base path, Capture.operand p.script place = .ok (.reg owner) ∧
-      FieldLoan.locate p owner fields = .ok (base,path) ∧ arg = .reg base ∧ mode = .selected kind path := by
+      FieldLoan.locate p owner fields kind = .ok (base,path) ∧ arg = .reg base ∧ mode = .selected kind path := by
   obtain ⟨x,hit,rest⟩ := Result.bind_ok sample
   cases x with
   | lit _ => contradiction

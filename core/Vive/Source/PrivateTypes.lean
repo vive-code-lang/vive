@@ -55,12 +55,15 @@ private def inputs (defaults : Frame.PlaceTypes) : Parse (Token × Array Paramet
   expect "("
   let mut params := #[]
   while (← peek).text != ")" do
-    let mode ← if ← accept "?" then pure "out"
-      else if Identifier.valid (← peekAt 1).text && ["edit","take","val"].contains (← peek).text then
-        pure (← Surface.take).text else pure ""
-    let mut names := #[← place]
-    while ![":",",",")"].contains (← peek).text do names := names.push (← place)
-    let annotation ← if ← accept ":" then some <$> Frame.parseWord [",",")"] else pure none
+    let mode ← Frame.Logical.parameterMode .inputs
+    let (names,annotation) ← if (← peek).text == ".." then do
+      let token ← peekAt 1
+      let p ← Frame.Logical.openedParameter [")"] mode
+      pure (#[token],some p.ty)
+    else do
+      let mut names := #[← place]
+      while ![":",",",")"].contains (← peek).text do names := names.push (← place)
+      pure (names,← Frame.Logical.annotation [")"])
     for token in names do
       let ty := annotation <|> defaults.lookup token.text
       if ty.isNone && ["out","take"].contains mode then

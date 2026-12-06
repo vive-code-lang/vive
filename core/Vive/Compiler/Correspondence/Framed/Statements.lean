@@ -53,7 +53,7 @@ private def localPlace (x : Local) : Read Unit := do
   if let some e := x.initial then
     if ctx.source.body.logical.isSome && x.ty?.isNone && !ctx.source.defaults.named.contains x.token.text then
       if ← applyCall? e (some [.binding x.token.text true]) then return
-  let ty := x.ty?.map ctx.calls.nominals.resolve <|> ctx.source.defaults.lookup x.token.text
+  let ty := x.ty?.map ctx.calls.nominals.annotation <|> ctx.source.defaults.lookup x.token.text
   let ty ← match ty, x.initial with
     | some t, _ => pure t
     | none, some e => typeFor e
@@ -61,7 +61,7 @@ private def localPlace (x : Local) : Read Unit := do
   if let some e := x.initial then initialValue x.token.text ty e
   else discard <| introduce x.token.text ty
 
-private def namePlace (b : Surface.Frame.PlaceBinding) : Read Unit := do
+def namePlace (b : Surface.Frame.PlaceBinding) : Read Unit := do
   let ctx ← read
   let s ← get
   let path := s.scope.names.place b.path

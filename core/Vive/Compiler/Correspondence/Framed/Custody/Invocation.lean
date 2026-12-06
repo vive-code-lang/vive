@@ -22,7 +22,7 @@ def Protected (plan : InvocationPlan) (p : Frame.Order.Program) (q : CheckedProc
         plan.arguments.formals[k]? = some f ∧ inv.Argument plan.signature f.name pos dst ∧
         Capture.operand p.script name = .ok (.reg owner) ∧ plan.SampleAt p.script k name (some (.loan,keys)) marker ∧
         Projected p q policy start marker (seen marker).slots (seen marker).events ∧ (seen marker).events <+: log ∧
-        FieldLoan.Follows p (seen marker).slots owner keys ref ∧
+        FieldLoan.Follows p (seen marker).slots owner keys ref .loan ∧
         Custody.Receipt p q policy start pc s log owner keys base path dst sample raw ref ∧
         ∀ callee actual parents, prepareCall s inv.args inv.windows = .ok (some (actual,parents)) →
           (entrySlots callee actual)[pos]? = some (some (.reference ref))

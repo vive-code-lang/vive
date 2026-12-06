@@ -11,10 +11,10 @@ open Declarations (except_bind_ok)
 inductive InputRows (table : Signatures) : Nat → Bool → List Token → List Token → Prop where
   | empty : InputRows table d b [] []
   | tail (end_ : d == 0 && t.text == ")") : InputRows table d b (t::ts) (t::ts)
-  | literal (more : (d == 0 && t.text == ")") = false) (plain : (b && t.text == "..") = false)
+  | literal (more : (d == 0 && t.text == ")") = false) (plain : (b && t.text == ".." && !(ts[1]?.any (·.text == ":"))) = false)
       (rest : InputRows table (nesting d t.text) (d == 0 && t.text == ",") ts xs) :
       InputRows table d b (t::ts) (t::xs)
-  | named (site : b && t.text == "..")
+  | named (site : b && t.text == ".." && !((name::ts)[1]?.any (·.text == ":")))
       (delimiter : ts.head?.any (fun n : Token => n.text == "," || n.text == ")"))
       (lookup : table[name.text]? = some sig) (inputs : eligible sig)
       (rest : InputRows table 0 false ts xs) :
@@ -28,8 +28,8 @@ theorem InputRows.run (h : InputRows table d b ts out) : scan path table d b ts 
     rw [scan]
     simp only [more,plain,Bool.false_eq_true,↓reduceIte,pure_bind,ih]
     rfl
-  | @named b sig ts xs d t name site delimiter lookup inputs _ ih =>
-    have mark := beq_iff_eq.mp (Bool.and_eq_true_iff.mp site).2
+  | @named b name ts sig xs d t site delimiter lookup inputs _ ih =>
+    have mark := beq_iff_eq.mp (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp site).1).2
     have more : (d == 0 && t.text == ")") = false := by rw [mark]; exact Bool.and_false _
     rw [scan]
     simp only [more,site,delimiter,lookup,inputs,Bool.false_eq_true,↓reduceIte,pure_bind,ih]

@@ -10,18 +10,20 @@ open Vive.Surface.Parser (applicationName angleDepth angleEnd)
 
 def piece (w : String) : Prop := Vive.Identifier.valid w ∨ w.front.isDigit ∨ w ∈ [",",".","-"]
 
-def Depth (w : String) (before after : Nat) : Prop :=
+def Depth (prior w : String) (before after : Nat) : Prop :=
   match w with
   | "<" => after = before + 1
   | ">" => before = after + 1
+  | "&" => prior ∈ ["<",","] ∧ before = after
   | ">>" => before = after + 2
   | _ => piece w ∧ before = after
 
-theorem depth_iff : angleDepth w before = some after ↔ Depth w before after := by
+theorem depth_iff : angleDepth prior w before = some after ↔ Depth prior w before after := by
   unfold angleDepth Depth
   split
   · simp [eq_comm]
   · cases before <;> simp
+  · split <;> simp_all
   · cases before with
     | zero => simp
     | succ n => cases n <;> simp
@@ -30,9 +32,9 @@ theorem depth_iff : angleDepth w before = some after ↔ Depth w before after :=
 /-- The last angle ends a nonempty run at its first return to depth
     zero. Every preceding step leaves a positive depth. -/
 inductive Look (ts : Array Token) : Nat → Nat → Nat → Prop
-  | close (i : p < ts.size) (step : Depth ts[p].text d 0)
+  | close (i : p < ts.size) (step : Depth ts[p-1].text ts[p].text d 0)
       (call : ts[p+1]?.map (·.text) = some "(") : Look ts p d (p+1)
-  | next (i : p < ts.size) (step : Depth ts[p].text d (n+1))
+  | next (i : p < ts.size) (step : Depth ts[p-1].text ts[p].text d (n+1))
       (rest : Look ts (p+1) (n+1) end_) : Look ts p d end_
 
 private theorem call_iff (x : Option Token) :
@@ -89,7 +91,7 @@ private def ends (w : String) := if w = ">" then 1 else if w = ">>" then 2 else 
 def opens (ws : List String) := (ws.map starts).sum
 def closes (ws : List String) := (ws.map ends).sum
 
-private theorem Depth.counts (step : Depth w n k) : n + starts w = k + ends w := by
+private theorem Depth.counts (step : Depth prior w n k) : n + starts w = k + ends w := by
   unfold Depth at step
   split at step <;> simp_all [starts,ends]
 

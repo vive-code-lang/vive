@@ -151,6 +151,8 @@ in the same scope as a function. Its first expanded input must still
 be `Self` or `ref<Self>`. This lets several methods share the
 receiver and the stores they edit.
 
+A group of the form `..name:Type` binds the direct fields of one live record input as if the body began with `place ..name`. It accepts the ordinary input modes, including `edit ..name:Type`. The whole place, its permissions and its place on each exit are unchanged. The type is required even if a default is in scope. This form cannot open a vacant parameter or a result. The bindings follow input order and must be fresh in the procedure scope, including all parameters, results and previously opened fields. [Checked live inputs and exits](../../proofs/lean/ViveProofs/Parser/Headers/Exits.lean)
+
 In a parenthesized input list, `..Name` inserts the inputs of an earlier signature in the same file. A signature can include groups and add its own inputs and exits. Expansion happens once, at the declaration, so a group cannot refer to itself or to a later group. Each reference occupies a whole comma-separated group. The signature must have at least one input and no type parameters, placement hint, frame states, vacant places or exit clauses. Each place keeps its name, mode and written type. Omitted types use the surrounding `places` declarations as in whole-signature substitution. Duplicate names are rejected. The caller ABI and both exits are those of the expanded declaration.
 
 ```vive
@@ -351,6 +353,14 @@ destinations on refusal if `pair` declares `-> low high ! low high`.
 To name a refusal-only output or select both continuations explicitly,
 use a physical call with every frame operand.
 [Output ordering, returned borrows and refusal](../../core/tests/integration/source_forms/logical_calls.vive)
+
+A Surface type can spell `ref<T>` as `&T`. The prefix covers the entire
+type, so `&Pair<word,word>` denotes `ref<Pair<word,word>>`. In a result,
+`&T@source` denotes `ref<T>@source`. Braced and indented declarations use
+this spelling in signatures, locals, aliases and fields. The checker and
+published interface use the same type, access mode and origin for both
+spellings. In an expression, `&place` borrows the place and `a & b`
+computes bitwise AND.
 
 A live input of type `ref<T>` can receive a place holding `T`. Elaboration
 creates a shared reference for the call. Passing an existing reference reuses
@@ -1349,14 +1359,15 @@ region-binding = [ "pub" ], "extern", "region", frame-word, logical-signature,
                  "=", CORE-NAME, CORE-NAME ;
 provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
                    ( logical-signature | grouped-signature | ":", CORE-NAME ), "=", provider-target ;
-logical-signature = ( "(", [ logical-group, { ",", logical-group } ], ")"
-                    | logical-group, { [ "," ], logical-group } ),
+logical-signature = ( "(", [ logical-input, { ",", logical-input } ], ")"
+                    | logical-input, { [ "," ], logical-input } ),
                     [ "->", logical-group, { ",", logical-group } ],
                     [ "!", logical-error, { [ "," ], logical-error } ] ;
 grouped-signature = "(", named-input, { ",", named-input }, ")",
                     [ "->", logical-group, { ",", logical-group } ],
                     [ "!", logical-error, { [ "," ], logical-error } ] ;
-named-input = logical-group | "..", CORE-NAME ;
+logical-input = logical-group | [ "edit" | "take" | "val" ], "..", CORE-NAME, ":", frame-word ;
+named-input = logical-input | "..", CORE-NAME ;
 logical-error = CORE-NAME, [ ":", frame-word ] ;
 logical-frame-states = "(", frame-states, ")", [ "->", frame-states ], [ "!", frame-states ] ;
 frame-states = frame-state, { ",", frame-state } ;
@@ -1458,7 +1469,7 @@ dimension = dimension-term, { ( "+" | "-" ), dimension-term } ;
 dimension-term = dimension-atom, { ( "*" | "/" | "%" ), dimension-atom } ;
 dimension-atom = INT | code-value | code-name, ".", "len" | "(", dimension, ")" ;
 object-view = ( "view" | "mutview" ), "<", place-type, ">" ;
-place-type = integer-type | range-type | array-type | object-view
+place-type = integer-type | range-type | array-type | object-view | "&", place-type
            | place-path, [ "<", place-type, { ",", place-type }, ">" ] ;
 place-path = CORE-NAME, { ".", CORE-NAME } ;
 place-parameters = "<", place-parameter, { ",", place-parameter }, ">" ;

@@ -44,9 +44,9 @@ private theorem viaLayout (field : Layout p.context.linked.records (ValueInputs.
 def ordinals (p : Frame.Order.Program) (slot : Nat) (keys : List String) (path : PlacePath) :=
   (trail p slot keys).map Node.ordinal ++ path.fieldsRev.reverse
 
-theorem Route.typed (read_ : locate p slot keys = .ok (base,path)) :
+theorem Route.typed (read_ : locate p slot keys kind = .ok (base,path)) :
     ∃ ty, Route p (typeOf p slot) keys (ordinals p slot keys path) ty := by
-  induction keys generalizing slot with
+  induction keys generalizing slot kind with
   | nil => cases read_; exact ⟨_,.root⟩
   | cons k ks ih =>
     cases picked : child? p slot k with

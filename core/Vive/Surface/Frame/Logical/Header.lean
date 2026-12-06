@@ -44,7 +44,7 @@ def scan (path : String) (table : Signatures) (depth : Nat) (start : Bool) :
   | [] => .ok []
   | t :: ts => do
     if depth == 0 && t.text == ")" then return t :: ts
-    if start && t.text == ".." then
+    if start && t.text == ".." && !(ts[1]?.any (·.text == ":")) then
       let name :: rest := ts | failAt path t.toSite "S_SIGNATURE" "expected an input signature"
       unless rest.head?.any (fun next => next.text == "," || next.text == ")") do
         failAt path t.toSite "S_SIGNATURE" "an input signature must occupy a whole group"

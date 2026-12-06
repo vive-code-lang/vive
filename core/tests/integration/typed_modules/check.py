@@ -133,7 +133,7 @@ def ordinary(work):
     assert error.returncode == 1 and 'live read' in error.stderr, error.stderr
 
     bad.write_text(source + """
-fn wrong<T>(map:ref<table.Map<PackedBytes,Item<T>>>, item:ref<Item<T>>) -> hit:Hit<T>@map {
+fn wrong<T>(map:&table.Map<PackedBytes,Item<T>>, item:&Item<T>) -> hit:Hit<T>@map {
     hit = Hit(&item.payload, item.revision);
 }
 """)

@@ -262,10 +262,11 @@ open Lean.Order in
 
 /-- Count each closing angle against an outstanding opener. A token
     spelling a right shift can close two nested argument lists. -/
-def Parser.angleDepth (word : String) (depth : Nat) : Option Nat :=
+def Parser.angleDepth (prior word : String) (depth : Nat) : Option Nat :=
   match word with
   | "<" => some (depth+1)
   | ">" => match depth with | d+1 => some d | _ => none
+  | "&" => if ["<",","].contains prior then some depth else none
   | ">>" => match depth with | d+2 => some d | _ => none
   | _ => if Identifier.valid word || word.front.isDigit || [",",".","-"].contains word then some depth else none
 
@@ -273,7 +274,7 @@ def Parser.angleDepth (word : String) (depth : Nat) : Option Nat :=
     the first parenthesis following the last closing angle. -/
 def Parser.angleEnd (tokens : Array Token) (pos depth : Nat) : Option Nat :=
   if h : pos < tokens.size then
-    match Parser.angleDepth tokens[pos].text depth with
+    match Parser.angleDepth tokens[pos-1].text tokens[pos].text depth with
     | none => none
     | some 0 => if tokens[pos+1]?.any (·.text == "(") then some (pos+1) else none
     | some (n+1) => Parser.angleEnd tokens (pos+1) (n+1)

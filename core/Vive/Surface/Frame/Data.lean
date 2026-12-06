@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Syntax
 import Vive.Surface.Frame.Operands
+import Vive.Surface.Frame.TypeNames
 import Vive.Surface.Syntax.Lists
 import Lean.Data.Json.Parser
 
@@ -57,7 +58,7 @@ def dataDeclaration (file : Option String) (modifier : List String) : Parse Sour
   if head.text == "import" && (← Surface.peekAt 1).text != "(" then return ← fileImport file
   let op ← parseWord ["("]
   let args ← operands head op
-  let header := declarationLine file head (modifier ++ op :: args)
+  let header := declarationLine file head (TypeNames.dataNotation (modifier ++ op :: args))
   return {header, body := ← body file op}
 
 end Vive.Surface.Frame.Data

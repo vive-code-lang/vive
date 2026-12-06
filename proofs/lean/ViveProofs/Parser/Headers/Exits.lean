@@ -22,6 +22,7 @@ def completion (h : Header) (defaultMode : WordArithmetic) (qualifier : String) 
   let success := h.outputs.map Parameter.name
   { qualifier, floatParam, arithmetic := h.declaration.wordArithmetic.getD defaultMode,
     success, failure := h.failure, clearSuccess := release h success, clearFailure := release h h.failure,
+    openings := h.inputs.filterMap fun x => x.opening?.map fun site => ⟨site.token x.name,x.name,none⟩
     readOnly := (h.inputs.filter (·.mode.isEmpty)).map Parameter.name, declaration := h.declaration.header }
 
 def Exits (h : Header) (mode : WordArithmetic) (qualifier : String) (out : LogicalExits) :=
@@ -54,6 +55,23 @@ theorem Exits.clear_failure (h : Exits source m q out) :
     n ∈ out.clearFailure ↔ n ∈ namesWith source.inputs "take" ∧ n ∉ out.failure := by
   obtain ⟨_,_,rfl⟩ := h
   exact release_mem _ _
+
+/-- The entry aliases refer to the same live inputs whose modes determine
+    read permission and cleanup on both exits. -/
+theorem Exits.opening (h : Exits source m q out) (valid : Checked defaults source) :
+    b ∈ out.openings ↔ ∃ x ∈ source.inputs, x.mode ≠ "out" ∧
+      ∃ site, x.opening? = some site ∧ b = ⟨site.token x.name,x.name,none⟩ := by
+  obtain ⟨_,_,rfl⟩ := h
+  simp only [completion,List.mem_filterMap,Option.map_eq_some']
+  constructor
+  · rintro ⟨x,mem,site,mark,eq⟩
+    refine ⟨x,mem,?_,site,mark,eq.symm⟩
+    obtain ⟨_,_,⟨empty,_⟩ | ⟨_,_,_,_,_,inputs,_⟩⟩ := valid
+    · simp [empty] at mem
+    rw [inputs] at mem
+    exact bne_iff_ne.mp (List.mem_filter.mp mem).2
+  · rintro ⟨x,mem,_,site,mark,eq⟩
+    exact ⟨x,mem,site,mark,eq.symm⟩
 
 theorem Exits.read_only (h : Exits source m q out) :
     n ∈ out.readOnly ↔ ∃ x ∈ source.inputs, x.mode.isEmpty ∧ x.name = n := by

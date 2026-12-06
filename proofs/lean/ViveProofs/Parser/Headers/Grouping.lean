@@ -9,11 +9,11 @@ open Vive.Surface.Frame.Logical.Direct (consume separator completes scan)
 abbrev Context := Vive.Surface.Frame.Logical.Direct.Group
 
 def Boundary (st : Context) (prior t : Token) :=
-  st.names = true ∧ st.nesting = 0 ∧ prior.column + prior.text.length < t.column ∧ prior.text ≠ ":" ∧
-    (t.text ∈ ["edit","val","take","?"] ∨ (st.annotation ∧ Grammar.Lexical.Name t.text false))
+  st.names = true ∧ st.nesting = 0 ∧ prior.column + prior.text.length < t.column ∧ prior.text ≠ ":" ∧ prior.text ≠ "&" ∧
+    (t.text ∈ ["edit","val","take","?",".."] ∨ (st.annotation ∧ Grammar.Lexical.Name t.text false))
 
 theorem separator_iff : separator st prior t ↔ Boundary st prior t := by
-  simp [separator,Boundary,Vive.Surface.Frame.Logical.Direct.mode,Grammar.Lexical.name_iff,and_assoc]
+  simp [separator,Boundary,Vive.Surface.Frame.Logical.Direct.mode,Grammar.Lexical.name_iff,and_assoc,or_assoc]
 
 def End (st : Context) (t : Token) := st.nesting = 0 ∧ t.text ∈ ["->","!","="]
 

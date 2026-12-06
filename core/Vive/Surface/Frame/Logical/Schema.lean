@@ -20,10 +20,10 @@ def failureParameter (defaults : PlaceTypes) (known : PlaceTable) (outputs : Lis
     (field : FailurePlace) : Option Parameter :=
   let (n,ty) := field
   match ty with
-  | some t => some ⟨n,t,""⟩
+  | some t => some {name := n,ty := t}
   | none =>
     if known.contains n || outputs.any (·.name == n) then none
-    else (defaults.lookup n).map fun t => ⟨n,t,""⟩
+    else (defaults.lookup n).map fun t => {name := n,ty := t}
 
 def Ports.schema (p : Ports) (defaults : PlaceTypes) : Schema :=
   let known := Std.HashMap.ofList (p.declared.map fun x => (x.name,x))

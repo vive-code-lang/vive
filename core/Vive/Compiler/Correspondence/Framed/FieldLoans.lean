@@ -204,31 +204,43 @@ theorem child_spec (picked : child? p slot key = some sub) :
 
 end
 
-inductive Follows (p : Frame.Order.Program) (s : Slots) : Nat → List String → Reference.Value → Prop
-  | whole (found : InRecord p s slot [] value) : Follows p s slot [] value
-  | record (closed : child? p slot k = none) (found : InRecord p s slot (k::ks) value) :
-      Follows p s slot (k::ks) value
-  | partition (child : child? p slot k = some sub) (rest : Follows p s sub ks value) :
-      Follows p s slot (k::ks) value
+def slots (p : Frame.Order.Program) := (ValueInputs.bodyScope p.script.frame).slots
+def typeOf (p : Frame.Order.Program) (slot : Nat) := (slots p)[slot]!.ty
 
-def locate (p : Frame.Order.Program) (slot : Nat) : List String → Result (Nat × Core.PlacePath)
-  | [] => .ok (slot,{})
-  | k::ks => match child? p slot k with
-    | some sub => locate p sub ks
+/-- With no field steps, borrowing a shared reference lends its referent.
+    Naming the same place directly still selects the reference itself. -/
+def indirect (p : Frame.Order.Program) (slot : Nat) : Frame.Lifetime.Access → Bool
+  | .field => false
+  | .loan => (owner (typeOf p slot)).1
+
+inductive Follows (p : Frame.Order.Program) (s : Slots) :
+    Nat → List String → Reference.Value → (kind : Frame.Lifetime.Access := .field) → Prop
+  | whole (found : readRoot s slot (indirect p slot kind) = .ok value) : Follows p s slot [] value kind
+  | record (closed : child? p slot k = none) (found : InRecord p s slot (k::ks) value) :
+      Follows p s slot (k::ks) value kind
+  | partition (child : child? p slot k = some sub) (rest : Follows p s sub ks value) :
+      Follows p s slot (k::ks) value kind
+
+def locate (p : Frame.Order.Program) (slot : Nat) :
+    List String → (kind : Frame.Lifetime.Access := .field) → Result (Nat × Core.PlacePath)
+  | [],kind => .ok (slot,{indirect := indirect p slot kind})
+  | k::ks,_ => match child? p slot k with
+    | some sub => locate p sub ks .field
     | none => (inputPath p slot (k::ks)).map (slot,·)
 
 variable {fields : List String} {slot : Nat} {value : Reference.Value} {path : Core.PlacePath}
 
-theorem Follows.read (path_ : locate p slot fields = .ok (base,path)) :
-    Follows p s slot fields value ↔ readPlace s base path = .ok value := by
-  induction fields generalizing slot with
+theorem Follows.whole_iff :
+    Follows p s slot [] value kind ↔ readRoot s slot (indirect p slot kind) = .ok value :=
+  ⟨fun h => by cases h; assumption, .whole⟩
+
+theorem Follows.read (path_ : locate p slot fields kind = .ok (base,path)) :
+    Follows p s slot fields value kind ↔ readPlace s base path = .ok value := by
+  induction fields generalizing slot kind with
   | nil =>
     cases path_
-    constructor
-    · rintro ⟨found⟩
-      exact found.read rfl
-    · intro h
-      exact .whole (InRecord.of_read rfl h)
+    simp only [readPlace,readFields,List.reverse_nil,List.foldlM_nil,bind_pure]
+    exact Follows.whole_iff
   | cons k ks ih =>
     cases picked : child? p slot k with
     | some child =>
@@ -260,8 +272,6 @@ structure Node where
   child : Nat
   deriving DecidableEq, Repr, Inhabited
 
-def slots (p : Frame.Order.Program) := (ValueInputs.bodyScope p.script.frame).slots
-def typeOf (p : Frame.Order.Program) (slot : Nat) := (slots p)[slot]!.ty
 def declared (p : Frame.Order.Program) := Declared p.context.linked.records (ValueInputs.bodyScope p.script.frame).origin
 
 inductive Opened (p : Frame.Order.Program) : Nat → List String → List Node → Nat → Prop

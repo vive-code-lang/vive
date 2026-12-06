@@ -91,7 +91,7 @@ theorem InvocationPlan.Valid.borrow {site : InvocationPlan} {k : Nat}
     (shared : site.arguments.scope.loan? e = some (name,keys)) :
     ∃ begin_ owner actual path ty,
       site.SampleAt p.script k name (some (.loan,keys)) begin_ ∧ begin_ < inv.pc ∧
-      Capture.operand p.script name = .ok (.reg owner) ∧ FieldLoan.locate p owner keys = .ok (actual,path) ∧
+      Capture.operand p.script name = .ok (.reg owner) ∧ FieldLoan.locate p owner keys .loan = .ok (actual,path) ∧
       FieldLoan.Route p (FieldLoan.typeOf p owner) keys (FieldLoan.ordinals p owner keys path) ty := by
   obtain ⟨_,here,_,_,_,_,all⟩ := valid
   cases Except.ok.inj (here.symm.trans call)
@@ -118,7 +118,7 @@ def InvocationPlan.Separated (p : Frame.Order.Program) (sites : List InvocationP
     (inv : Invocation) (k : Nat) (name : String) (keys : List String) :=
   ∃ first owner where_ path ty,
     site.SampleAt p.script k name (some (.loan,keys)) first ∧ first < inv.pc ∧
-    Capture.operand p.script name = .ok (.reg owner) ∧ FieldLoan.locate p owner keys = .ok (where_,path) ∧
+    Capture.operand p.script name = .ok (.reg owner) ∧ FieldLoan.locate p owner keys .loan = .ok (where_,path) ∧
     FieldLoan.Route p (FieldLoan.typeOf p owner) keys (FieldLoan.ordinals p owner keys path) ty ∧
     ∀ other ∈ sites, ∀ inner, other.call p.script = .ok inner → first < inner.pc → inner.pc ≤ inv.pc →
       ∀ (j : Nat) expr base fields, other.arguments.expanded[j]? = some expr →

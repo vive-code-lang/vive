@@ -159,6 +159,7 @@ def assignments (ctx : SyntaxContext) : List Flow → List String
 private def assigning (flow : List Flow) (act : Read α) : Read α := do
   let parser ← syntaxContext
   let shared := Thunk.mk fun _ => Std.HashSet.ofList (assignments parser flow)
+  if let some l := (← read).source.body.logical then l.openings.forM namePlace
   withReader (fun ctx => {ctx with shared}) act
 
 def interpret : List Flow → Read Unit

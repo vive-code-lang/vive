@@ -10,6 +10,24 @@ abbrev TypeNames := Std.HashMap String String
 
 namespace TypeNames
 
+/-- Expand a shared loan in a type position. Split ordinary type arguments
+    before descending so array extents and nominal qualification survive. -/
+private def explicitReference : Nat → String → String
+  | 0, ty => ty
+  | fuel+1, ty => Id.run do
+    if !ty.contains '&' then return ty
+    if ty.startsWith "&" then return "ref<" ++ explicitReference fuel (ty.drop 1) ++ ">"
+    let head := ty.takeWhile (· != '<')
+    if head == ty || !ty.endsWith ">" then return ty
+    let .ok args := Core.TypeExpr.arguments ((ty.drop (head.length + 1)).dropRight 1) | return ty
+    return head ++ "<" ++ String.intercalate "," (args.map (explicitReference fuel)) ++ ">"
+
+/-- A result origin belongs to the outermost loan. -/
+def expandReferences (ty : String) : String := Id.run do
+  if !ty.contains '&' then return ty
+  let value := ty.takeWhile (· != '@')
+  return explicitReference value.length value ++ ty.drop value.length
+
 def declared? (d : Source.Declaration) : Option String := do
   let (_,_,kind :: name :: _) := Source.recordModifiers d.header.words | none
   guard (["type","record","variant","resource"].contains kind)
@@ -50,10 +68,13 @@ def resolve (env : TypeNames) (ty : String) : String := Id.run do
   let n := ty.extract first pos
   return result ++ env.getD n.trim n ++ ty.extract pos ty.endPos
 
+def annotation (env : TypeNames) (ty : String) :=
+  env.resolve (expandReferences ty)
+
 def call (env : TypeNames) (target : String) : String :=
-  if env.isEmpty || !target.contains '<' then target else
+  if (env.isEmpty && !target.contains '&') || !target.contains '<' then target else
   let name := (target.splitOn "<").head!
-  name ++ env.resolve (target.drop name.length)
+  name ++ env.annotation (target.drop name.length)
 
 /-- Substitute a slot's type annotation. A protocol marker carries its
     state in the same position after the colon. -/
@@ -101,6 +122,20 @@ def signature (env : TypeNames) (frame : Source.Signature) : Source.Signature :=
   let exit := fun (edge : Source.Exit) => {edge with fields := edge.fields.map env.procedureSlot}
   {frame with entry, ok := exit frame.ok, err := exit frame.err}
 
+private def dataTypes (ty call : String → String) (kind : String) (tail : List String) : List String :=
+  match kind, tail with
+  | "type",["=",rhs] => ["=",ty rhs]
+  | "record",["dynamic",spec] => ["dynamic",call spec]
+  | _,"anchored" :: root :: fields => "anchored" :: ty root :: fields.map (mapSlot ty)
+  | _,fields => fields.map (mapSlot ty)
+
+/-- Read types in a Surface data declaration before collecting its nominal names. -/
+def dataNotation (words : List String) : List String := Id.run do
+  unless words.any (·.contains '&') do return words
+  let (_,_,kind :: _ :: tail) := Source.recordModifiers words | return words
+  if !["record","variant","type","resource"].contains kind then return words
+  return words.take (words.length - tail.length) ++ dataTypes expandReferences expandReferences kind tail
+
 /-- Resolve types before publishing a frame. Imported callers and the
     implementation then specialize exactly the same nominal constructors. -/
 def declaration (env : TypeNames) (d : Source.Declaration) : Source.Declaration := Id.run do
@@ -115,11 +150,7 @@ def declaration (env : TypeNames) (d : Source.Declaration) : Source.Declaration 
     let (_,_,kind :: raw :: tail) := Source.recordModifiers words | return d
     let types := env.shadow raw
     let newName := env.getD name name ++ raw.drop name.length
-    let rest := match kind, tail with
-      | "type",["=",rhs] => ["=",types.resolve rhs]
-      | "record",["dynamic",spec] => ["dynamic",types.call spec]
-      | _,"anchored" :: root :: fields => "anchored" :: types.resolve root :: fields.map types.slot
-      | _,fields => fields.map types.slot
+    let rest := dataTypes types.resolve types.call kind tail
     let header := words.take (words.length-tail.length-1) ++ newName :: rest
     return {d with header := {d.header with content := .text header}}
   if let "impl" :: name :: receiver :: params := words then

@@ -102,8 +102,11 @@ def productHead (row : Substring) : Bool := Id.run do
   let r := (RowHead.after? row "private").getD row
   let r := (RowHead.after? r "mobile").getD r
   if RowHead.begins r ["struct"] then return true
+  if RowHead.begins r ["type"] || RowHead.begins r ["variant"] || RowHead.begins r ["sealed","variant"] then
+    return (lineTokens r).any (·.contains '&')
   unless RowHead.begins r ["record"] || RowHead.begins r ["resource"] do return false
   let _ :: _ :: tail := lineTokens r | return false
+  if tail.any (·.contains '&') then return true
   let members := recordMembers tail
   unless members.fields.isEmpty && members.derives.isEmpty do return false
   let next := Rows.seekBy row.str (fun r pending =>
@@ -142,14 +145,23 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) :
       header.problem "put struct fields on the header or in an indented block"
     let modifier := header.words.take (header.words.length - words.length)
     let product := Frame.Nominal.structWords modifier name (rest ++ fields.toList)
-    return {header := {header with content := .text product}}
-  return {header := {header with content := .text (header.words ++ fields.toList ++ traits)}}
+    return {header := {header with content := .text (Frame.TypeNames.dataNotation product)}}
+  return {header := {header with content := .text (Frame.TypeNames.dataNotation (header.words ++ fields.toList ++ traits))}}
+
+def Context.variant (ctx : Context) (s : Scope) (row : Line) : Scope := Id.run do
+  if row.words.head? == some "private" then
+    if ctx.exportedOnly then return s
+    return {s with privateCases := s.privateCases.includeVariant row}
+  let d := ctx.types.declaration {header := row}
+  return {s with codes := s.codes.includeVariant row, shapes := s.shapes.add d.words}
 
 def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     Except String (Scope × Array Declaration) := do
-  let ds ← if Frame.Interface.starts (({} : Cursor).row text).slice then
+  let row := (({} : Cursor).row text).slice
+  let ds ← if Frame.Interface.starts row then
       Frame.Interface.indented ctx.file text first ⟨s.signatures, s.defaults⟩
     else pure #[← indentedProduct ctx.file text first]
+  if Frame.variantHead row then return (ctx.variant s ds[0]!.header, ds.map ctx.types.declaration)
   let ds := ds.map ctx.types.declaration
   let mut calls := s.calls
   let mut shapes := s.shapes
@@ -158,7 +170,9 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     if let some p := d.procedure then
       let (name,c) ← Frame.Callable.ofProcedure d.header p
       calls := calls.declare name c ctx.exportedOnly
-    if !d.isPrivate then shapes := shapes.add d.words
+    if !d.isPrivate then
+      shapes := shapes.add d.words
+      calls := calls.withAlias d
   return ({s with calls,shapes},ds)
 
 /-- Each pair brackets one symbolic count, excluding the closing bracket. -/
@@ -261,13 +275,7 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     return {s with calls.bindings := s.calls.bindings.insert name}
   if isNamespace slice then
     return {s with qualifier := ← namespacePrefix ctx.path r.number slice}
-  if Frame.variantHead slice then
-    let row := ctx.line r
-    if starts ["private"] then
-      if ctx.exportedOnly then return s
-      return {s with privateCases := s.privateCases.includeVariant row}
-    let d := ctx.types.declaration {header := row}
-    return {s with codes := s.codes.includeVariant row, shapes := s.shapes.add d.words}
+  if Frame.variantHead slice then return ctx.variant s (ctx.line r)
   if [["record"],["mobile","record"],["type"],["host"]].any starts then
     let d := ctx.types.declaration {header := ctx.line r}
     return {s with calls := s.calls.withAlias d,shapes := s.shapes.add d.words}

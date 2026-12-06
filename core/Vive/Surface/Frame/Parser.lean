@@ -31,6 +31,7 @@ structure LogicalExits where
   clearFailure : List String
   readOnly : List String
   declaration : Source.Line
+  openings : List PlaceBinding := []
   deriving Inhabited
 
 /-- Actions for places whose lifetime ends at a structured scope boundary.

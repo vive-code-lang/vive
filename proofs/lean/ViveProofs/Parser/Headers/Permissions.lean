@@ -93,7 +93,7 @@ theorem retained (h : Legal (p.schema d)) (mem : y ∈ p.declared) (live : y.mod
   · exact fun failure => wrong (failure_authorized h failure)
 
 theorem failure_type (h : Legal (p.schema d)) (err : (x.name,some ty) ∈ p.failure) (initial : x ∈ p.declared) : ty = x.ty := by
-  let place : Parameter := ⟨x.name,ty,""⟩
+  let place : Parameter := {name := x.name,ty}
   have output : place ∈ (p.schema d).errors := List.mem_filterMap.mpr ⟨_,err,rfl⟩
   exact (h.error _ output x (original h initial)).symm
 

@@ -11,6 +11,7 @@ structure Parameter where
   name : String
   ty : String
   mode : String := ""
+  opening? : Option Site := none
   deriving Inhabited
 
 def symbol : Parse String := do
@@ -26,7 +27,8 @@ def parameterMode : HeaderPart → Parse String
   | .results => do discard <| Surface.accept "?"; return ""
   | .inputs => do
     if ← Surface.accept "?" then return "out"
-    if Identifier.valid (← Surface.peekAt 1).text && ["edit","take","val"].contains (← Surface.peek).text then
+    let next := (← Surface.peekAt 1).text
+    if (Identifier.valid next || next == "..") && ["edit","take","val"].contains (← Surface.peek).text then
       return (← Surface.take).text
     return ""
 
@@ -35,16 +37,31 @@ def parameterNames (stop : List String) : Parse (List String) := do
   let rest ← manyWhile (fun t => !(":" :: "," :: stop).contains t.text) symbol
   return first :: rest.toList
 
+def typeWord (stop : List String) : Parse String :=
+  TypeNames.expandReferences <$> parseWord stop
+
 def annotation (stop : List String) : Parse (Option String) := do
-  if ← Surface.accept ":" then return some (← parseWord ("," :: stop))
+  if ← Surface.accept ":" then return some (← typeWord ("," :: stop))
   return none
 
 def parameter (defaults : PlaceTypes) (mode : String) (ty : Option String) (n : String) : Parse Parameter := do
   let some t := ty <|> defaults.lookup n | Surface.syntaxError (← Surface.peek) s!"missing type for '{n}'"
-  return ⟨n,t,mode⟩
+  return {name := n, ty := t, mode}
+
+/-- An opening names one live, explicitly typed input. Without the colon,
+    an unmarked `..Name` in parentheses denotes a signature splice. -/
+def openedParameter (stop : List String) (mode : String) : Parse Parameter := do
+  let marker ← Surface.take
+  if mode == "out" then Surface.syntaxError marker "cannot open a vacant parameter"
+  let n ← symbol
+  Surface.expect ":"
+  let ty ← typeWord ("," :: stop)
+  return {name := n,ty,mode,opening? := some marker.toSite}
 
 def parameterGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
   let mode ← parameterMode part
+  if (part matches .inputs) && (← Surface.peek).text == ".." then
+    return [← openedParameter stop mode]
   let names ← parameterNames stop
   let ty ← annotation stop
   names.mapM (parameter defaults mode ty)
@@ -73,7 +90,7 @@ def signatureDefaults (known : PlaceTypes) : Parse PlaceTypes := do
 def placeDefaults (known : PlaceTypes) : Parse PlaceTypes := do
   Surface.expect "places"
   if ← Surface.accept ":" then
-    let ty ← parseWord ["<eof>"]
+    let ty ← typeWord ["<eof>"]
     return {known with defaultType := some ty}
   namedDefaults known
 

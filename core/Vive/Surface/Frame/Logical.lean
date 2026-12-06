@@ -130,6 +130,7 @@ def Header.exits (h : Header) (arithmetic : WordArithmetic := .checked)
     success := h.outputs.map (·.name), failure := h.failure
     clearSuccess := cleanup (h.outputs.map (·.name)), clearFailure := cleanup h.failure
     declaration := h.declaration.header
+    openings := h.inputs.filterMap fun p => p.opening?.map fun site => ⟨site.token p.name,p.name,none⟩
     readOnly := (h.inputs.filter fun p => p.mode.isEmpty).map (·.name)
   }
 

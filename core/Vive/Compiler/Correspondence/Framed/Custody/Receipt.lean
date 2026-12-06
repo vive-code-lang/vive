@@ -7,7 +7,7 @@ open Frame.Order (Actual Event)
 variable {p : Frame.Order.Program} {s start : Slots} {q : CheckedProc} {pc : Nat}
   {sample : Sample} {raw ref : Reference.Value}
 
-private theorem command_make (h : FieldLoan.locate p owner keys = .ok (base,path)) :
+private theorem command_make (h : FieldLoan.locate p owner keys .loan = .ok (base,path)) :
     (make p owner keys path dst suffix).command = .borrow dst base path := by rw [Loan.command,holder_make h]; rfl
 
 /-- The physical loan is issued in a concrete execution prefix.
@@ -17,7 +17,7 @@ private theorem command_make (h : FieldLoan.locate p owner keys = .ok (base,path
 structure Receipt (p : Frame.Order.Program) (q : CheckedProc) (policy : RunPolicy) (start : Slots)
     (pc : Nat) (s : Slots) (log : List Event) (owner : Nat) (keys : List String)
     (base : Nat) (path : PlacePath) (dst : Nat) (sample : Sample) (raw ref : Reference.Value) : Prop where
-  typed : FieldLoan.locate p owner keys = .ok (base,path)
+  typed : FieldLoan.locate p owner keys .loan = .ok (base,path)
   issued : Loan.Origins (.borrow dst base path) p.graph q policy start sample pc s log
   original : liveAt sample.slots base = .ok raw
   selected : select raw path = .ok ref
@@ -28,7 +28,7 @@ structure Receipt (p : Frame.Order.Program) (q : CheckedProc) (policy : RunPolic
       ∀ x, readFields raw (suffix.map FieldLoan.Node.ordinal) = .ok x → l.place.Visible depth s x
 
 theorem All.receipt (all : All p q owner keys base path dst)
-    (picked : FieldLoan.locate p owner keys = .ok (base,path))
+    (picked : FieldLoan.locate p owner keys .loan = .ok (base,path))
     (size : start.size = q.decl.slots.length) (run : Actual p.graph q policy start pc s log)
     (hit : q.code[pc]? = some (.step (.call name types args ws) y n)) (uses : dst ∈ args) :
     ∃ sample raw ref, Receipt p q policy start pc s log owner keys base path dst sample raw ref := by
@@ -51,7 +51,7 @@ theorem All.receipt (all : All p q owner keys base path dst)
   exact ⟨d,run,seen⟩
 
 theorem Receipt.authored (r : Receipt p q policy start pc s log owner keys base path dst sample raw ref) :
-    FieldLoan.Follows p sample.slots owner keys ref := by
+    FieldLoan.Follows p sample.slots owner keys ref .loan := by
   rw [FieldLoan.Follows.read r.typed,read_select,r.original]
   exact r.selected
 
@@ -64,7 +64,7 @@ theorem Receipt.visible (r : Receipt p q policy start pc s log owner keys base p
 
 theorem Receipt.current (r : Receipt p q policy start pc s log owner keys base path dst sample raw ref)
     (whole : children p.script base = none) (root : FieldLoan.trail p owner keys = []) :
-    FieldLoan.Follows p s owner keys ref := by
+    FieldLoan.Follows p s owner keys ref .loan := by
   obtain ⟨d,bound,x,here,val⟩ := r.visible whole
   simp [root] at bound
   subst d

@@ -64,8 +64,8 @@ structure Group where
 def mode (word : String) := ["edit","val","take","?"].contains word
 
 def separator (g : Group) (prior t : Token) :=
-  g.names && g.nesting == 0 && t.column > prior.column + prior.text.length && prior.text != ":" &&
-    (mode t.text || (g.annotation && Identifier.valid t.text))
+  g.names && g.nesting == 0 && t.column > prior.column + prior.text.length && prior.text != ":" && prior.text != "&" &&
+    (mode t.text || t.text == ".." || (g.annotation && Identifier.valid t.text))
 
 def consume (g : Group) (prior t : Token) : Group :=
   let nesting := depth g.nesting t.text

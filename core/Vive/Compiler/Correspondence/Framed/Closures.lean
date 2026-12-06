@@ -63,7 +63,7 @@ def defineLocal (header : Phrase) (body : Read Unit) : Read Context := do
   let site : Source.Line := ⟨b.key.line, .text [], ctx.source.declaration.header.file, b.key.column⟩
   let recv ← liftM (b.spec.mapM (lookupReceiver ctx site · stem name.params))
   let h ← liftM (b.header ctx site recv worker)
-  let r := inherited (← get) ctx.localCalls h.declaration.procedure.get!.frame
+  let r := inherited (← get) ctx h.declaration.procedure.get!.frame
   let (inner, start) ← liftM (child ctx h r)
   let parent ← get
   let path := parent.program.scopePath ++ [parent.nextChild]

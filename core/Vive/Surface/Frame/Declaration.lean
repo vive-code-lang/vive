@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Operands
+import Vive.Surface.Frame.TypeNames
 import Vive.Surface.Syntax.Lists
 import Vive.Surface.Types
 
@@ -85,6 +86,7 @@ def parseDeclaration (path : String) (file : Option String) : Parse Declaration 
   Surface.expect "err"
   let no ← parseArguments
   let words := ["in"] ++ clause args ++ ["ok"] ++ clause yes ++ ["err"] ++ clause no
+  let words := words.map (TypeNames.mapSlot TypeNames.expandReferences)
   let frame ← liftM <| (Source.Signature.parse words).mapError fun e => s!"{path}:{site.line}:{site.column}: S_SIGNATURE: {name}: {e}"
   let body ← bracedBody name
   return {procedure := ⟨name,frame,cold⟩, header := ⟨site.line, ["proc",name] ++ (if cold then ["cold"] else []) ++ words, file,site.column⟩,
