@@ -70,6 +70,22 @@ end
     invoke(pkg, error="file imports must be written outside templates")
 
 
+def opened_types(work):
+    rows = package(work, "rows", "struct LaneKey first:word\n")
+    extra = package(work, "extra", "") / "lib.vive"
+    app = package(work, "keys", """types Lane: *
+types Signal: *
+fn value(row:Key) -> n:word = row.first
+""", rows.name, extra.parent.name)
+    invoke(app)
+    extra.write_text("struct LaneOther first:word\n")
+    assert "keys@1" not in invoke(app)["admitted_packages"]
+    for name in ("Key", "SignalKey"):
+        extra.write_text(f"struct {name} second:word\n")
+        for cache in ("cache", "cold"):
+            invoke(app, cache=cache, error="Key")
+
+
 def opened_calls(work):
     declaration = "fn text_decode(x:word) -> n:word = x\n"
     lib = package(work, "decoders", declaration)
@@ -86,10 +102,12 @@ fn parse(x:word) -> value:word = decode(x)?
         for cache in ("cache", "cold"):
             invoke(app, cache=cache, error=reason)
 
-    package(work, "tones", "module tones;\npub fn lane_shift(x:word) -> n:word { return x; }\n", module="tones")
+    package(work, "tones", "module tones;\npub record LanePacket { value:word; }\npub fn lane_shift(x:word) -> n:word { return x; }\n", module="tones")
     reader = package(work, "reader", """import tones as tone
 calls tone.lane: *
-fn parse(x:word) -> n:word = shift(tone.lane_shift(x)?)?
+types tone.Lane: *
+fn parse(x:Packet) -> n:word = shift(tone.lane_shift(x.value)?)?
+fn forward(x:tone.LanePacket) -> n:word = parse(x)?
 """, "tones")
     manifest = reader / "vive.toml"
     manifest.write_text(manifest.read_text() + '[[module]]\nname="reader"\ncore=["lib.vive"]\n')
@@ -251,6 +269,7 @@ end
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-scope-") as d:
         sibling_files(Path(d))
+        opened_types(Path(d))
         opened_calls(Path(d))
         scope(Path(d))
         logical_ambiguity(Path(d))

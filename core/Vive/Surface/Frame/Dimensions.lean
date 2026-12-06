@@ -44,7 +44,7 @@ private def fold (codes : Codes) : Expr → Option Int
     use the former. Expression bodies can arrive with ordinals resolved. -/
 def bind (codes : Codes) (types : TypeNames) (ts : Array Token) : TypeNames := Id.run do
   let name := key ts
-  if types.contains name then return types
+  if types.bindings.contains name then return types
   let .ok expanded := codes.resolve "" ts | return types
   let run : Parse Expr := do let e ← expression; expect "<eof>"; return e
   let .ok (e,_) := Pass.finish run {path := "",tokens := expanded.push {ts.back! with text := "<eof>"}} | return types

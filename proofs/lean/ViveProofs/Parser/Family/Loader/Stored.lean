@@ -52,7 +52,7 @@ private theorem selected (bound_ : start.bindFileNames = .ok linked) (loaded : l
   rw [available names] at loaded
   rw [names.1.1] at mem
   rw [imports names] at ready
-  refine ⟨env,src,nominals linked env ty file,loaded,mem,?_⟩
+  refine ⟨env,src,ty file,loaded,mem,?_⟩
   unfold fileCodes
   rw [bound_]
   exact ready

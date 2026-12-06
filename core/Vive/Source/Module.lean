@@ -596,6 +596,36 @@ def Files.dimensions (files : Files) (sources : ExpandedTexts)
     result := result.insert file names
   return result
 
+private def Files.nominalIndex (files : Files) (sources : ExpandedTexts) :
+    Std.HashMap String (List String) := Id.run do
+  let mut index : Std.HashMap String (List String) := {}
+  for ((file,src),expanded) in sources do
+    let names := if let some m := files.declaredModule? file then
+        m.declarations.filterMap Surface.Frame.TypeNames.declared?
+      else
+        let src := (expanded.get.toOption.join.map Surface.Frame.Expansion.source).getD src
+        LocalNames.declared src (Comments.hidden src)
+    for n in names do index := index.insert n (file :: index.getD n [])
+  return index
+
+private def nominalProvider? (seed : Surface.Frame.Callables)
+    (index : Thunk (Std.HashMap String (List String))) (paths : Option (Thunk (Std.HashSet String)))
+    (name : String) : Option String :=
+  if seed.knowsType name || (index.get.getD name []).any (fun origin =>
+      paths.any (fun p => p.get.contains origin)) then some name else none
+
+/-- Share the provider index and the same lazy import scopes as the body
+    reader. Files with explicit bindings only never need the index. -/
+def Files.headerTypes (files : Files) (sources : ExpandedTexts) (seed : Surface.Frame.Callables)
+    (types : String → Surface.Frame.TypeNames) (dimensions : Std.HashMap String Surface.Frame.TypeNames)
+    (scopes : List (String × Thunk (Std.HashSet String))) : String → Surface.Frame.TypeNames :=
+  let index := Thunk.mk fun _ => files.nominalIndex sources
+  let visible := Std.HashMap.ofList scopes
+  fun file =>
+    let localTypes := (files.names[file]?.map (·.types)).getD {}
+    let nominals := (localTypes.insertMany (types file)).insertMany (dimensions.getD file {})
+    {nominals with provider? := nominalProvider? seed index visible[file]?}
+
 /-- A file sees the public declarations in its own import closure.
     A package can additionally supply explicit implementation bindings. -/
 def Files.bindFrameImports (files : Files) (focus : Option String := none)
@@ -611,6 +641,9 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
   let available ← files.availableFamilies
   let sources := files.expansions available codes templates
   let dimensions := files.dimensions sources codes
+  let imports := files.dependencies
+  let scopes := callers.map fun file => (file, Thunk.mk fun _ => reachableFiles imports file)
+  let nominalTypes := files.headerTypes sources seed types dimensions scopes
   let mut publicCalls := ({} : Surface.Frame.Callables).publish seed
   let mut preparedFrames := {}
   let mut headers : Std.HashMap String FrameInterface := {}
@@ -621,9 +654,7 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     if let some m := files.declaredModule? file then
       provider ← FrameInterface.ofModule m true
     else
-      let localTypes := (files.names[file]?.map (·.types)).getD {}
-      let nominals := (localTypes.insertMany (types file)).insertMany (dimensions.getD file {})
-      let prepared ← expandedHeaders src (some file) false nominals expanded.get
+      let prepared ← expandedHeaders src (some file) false (nominalTypes file) expanded.get
       provider := prepared.scope
       preparedFrames := preparedFrames.insert file prepared
     let rename := (files.names[file]?).elim (symbol file) fun names => (symbol file) ∘ names.symbol
@@ -632,8 +663,6 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     shapes := provider.shapes.direct.fold (fun index name shape => index.insert name (file,shape)) shapes
     headers := headers.insert file {provider with calls := {}, families := available.getD file {}}
   publicCalls := publicCalls.bindAliases
-  let imports := files.dependencies
-  let scopes := callers.map fun file => (file, Thunk.mk fun _ => reachableFiles imports file)
   -- The header pass sees only the defining file. Attach any missing
   -- public alias shapes once the imports are known. Aliases and bodies
   -- in a file share the same lazy reachability walk.

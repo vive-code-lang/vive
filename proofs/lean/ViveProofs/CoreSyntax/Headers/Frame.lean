@@ -35,6 +35,23 @@ theorem openedCall (s : Vive.Surface.Frame.Callables) (changed : target ≠ name
     | nil => cases result; exact ⟨hit,absent,rfl,rfl,rfl⟩
     | cons _ _ => cases result
 
+/-- An explicit lexical binding wins over every opened family. -/
+theorem selectedType (s : TypeNames) (bound : s.bindings[name]? = some target) :
+    s.lookup? name = some target := by
+  simp [Id.run, TypeNames.lookup?, bound]
+
+/-- Removing a binding for a generic parameter protects it from the
+    family lookup while the declaration is read. -/
+theorem shadowedType (s : TypeNames) (opened : s.prefixes.isEmpty = false) (name : String) :
+    (s.erase name).lookup? name = some name := by
+  apply selectedType
+  simp [TypeNames.erase, opened, TypeNames.insert]
+
+theorem competingTypes (s : TypeNames) (opened : s.prefixes = [a,b]) (unbound : s.bindings[name]? = none)
+    (first : s.provider? (a ++ name) = some x) (second : s.provider? (b ++ name) = some y)
+    (different : x ≠ y) : s.lookup? name = none := by
+  simp [Id.run, TypeNames.lookup?, opened, unbound, first, second, different]
+
 def start (text : String) (file : Option String) (exports : Bool) (types : TypeNames) (locate : Line → Line) (localNames : Scope) : Context :=
   ⟨file,exports,types.insertMany localNames.types,locate,Vive.Source.Comments.hidden text⟩
 

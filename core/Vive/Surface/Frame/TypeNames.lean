@@ -5,10 +5,48 @@ import Vive.Source.LayoutQuery
 
 namespace Vive.Surface.Frame
 
-/-- A lexical module's nominal names and the checked symbols they denote. -/
-abbrev TypeNames := Std.HashMap String String
+/-- Nominal bindings exported by a module. -/
+abbrev TypeBindings := Std.HashMap String String
+
+/-- A file can also select a nominal by prefix. The index is shared with
+    other files and is only queried for the short name being read. -/
+structure TypeNames where
+  bindings : TypeBindings := {}
+  prefixes : List String := []
+  provider? : String → Option String := fun _ => none
+  deriving Inhabited
+
+instance : Coe TypeBindings TypeNames := ⟨fun bindings => {bindings}⟩
 
 namespace TypeNames
+
+def isEmpty (s : TypeNames) := s.bindings.isEmpty && s.prefixes.isEmpty
+
+def insert (s : TypeNames) (name target : String) := {s with bindings := s.bindings.insert name target}
+
+def insertMany (s own : TypeNames) : TypeNames :=
+  let scope := if own.prefixes.isEmpty then s else own
+  {scope with bindings := s.bindings.insertMany own.bindings}
+
+def intrinsic (name : String) : Bool :=
+  match Core.parseTy [] name with
+  | .ok (.named ..) => name == "Word"
+  | _ => true
+
+/-- Exact names and explicit aliases retain their spelling. Two distinct
+    providers leave the short name unavailable. -/
+def lookup? (s : TypeNames) (name : String) : Option String := Id.run do
+  if let some target := s.bindings[name]? then return some target
+  if s.prefixes.isEmpty || name.isEmpty || name.contains '.' || name.contains ':' then return none
+  let mut selected := none
+  for stem in s.prefixes do
+    if let some target := s.provider? (stem ++ name) then
+      if selected.any (· != target) then return none
+      selected := some target
+  if selected.isSome && ((s.provider? name).isSome || intrinsic name) then return none
+  return selected
+
+def getD (s : TypeNames) (name fallback : String) := (s.lookup? name).getD fallback
 
 def hasNotation (ty : String) := ty.contains '&' || ty.contains '['
 
@@ -40,6 +78,10 @@ def declared? (d : Source.Declaration) : Option String := do
   let (_,_,kind :: name :: _) := Source.recordModifiers d.header.words | none
   guard (["type","record","variant","resource"].contains kind)
   return (name.splitOn "<").head!
+
+def erase (s : TypeNames) (name : String) : TypeNames :=
+  if s.prefixes.isEmpty then {s with bindings := s.bindings.erase name}
+  else s.insert name name
 
 def shadow (env : TypeNames) (name : String) : TypeNames := Id.run do
   if env.isEmpty || !name.contains '<' then return env

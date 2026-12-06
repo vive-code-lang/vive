@@ -63,7 +63,7 @@ structure Interface where
   imports : Std.HashMap String String := {}
   /-- Exact declaring owners of qualified type references in a published interface. -/
   typeBindings : Std.HashMap String String := {}
-  nominals : Frame.TypeNames := {}
+  nominals : Frame.TypeBindings := {}
   carriers : Std.HashMap String String := {}
   residents : Std.HashMap String (String × Nat) := {}
   deriving Inhabited

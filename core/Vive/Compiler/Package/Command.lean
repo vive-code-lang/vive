@@ -136,7 +136,7 @@ def Admitted.metadata (result : Admitted) (request : AdmissionRequest) : Json :=
   let names := clients.filterMap fun (symbol,_) =>
     (prepared.signatures[symbol]?).map fun call => (symbol,toJson (call.frame.formals.map (·.name)))
   let mut missingCalls : Std.HashSet String := {}
-  let mut missingTypes : Std.HashSet String := {}
+  let mut missingTypes := prepared.typeQueries
   let mut moduleNames : Std.HashSet String := {}
   for info in prepared.infos do
     for (_,name) in info.aliases do moduleNames := moduleNames.insert name

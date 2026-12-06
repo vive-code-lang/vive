@@ -91,7 +91,7 @@ def procedureSymbol (ids : PrivateNames) (doc : Document) (d : Source.Declaratio
 def catalog (r : SourceRequest) (a : Admitted) (docs : Std.HashMap String Document) : Symbols := Id.run do
   let ids := privateNames a.product.image.members
   let mut symbols := {}
-  let mut types : Surface.Frame.TypeNames := {}
+  let mut types : Surface.Frame.TypeBindings := {}
   for (_,m) in a.sources.scope.modules do
     for (n,id) in m.nominals do types := types.insert id n
   for unit in a.modules do

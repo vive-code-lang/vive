@@ -95,7 +95,7 @@ def exports (unit : Module) (qualifier : String) : FileNames := Id.run do
 def includeAs (names other : FileNames) (alias : String) : FileNames :=
   let add := fun (source dest : Std.HashMap String String) =>
     source.fold (fun env n symbol => env.insert (alias ++ n) symbol) dest
-  {names with procedures := add other.procedures names.procedures, types := add other.types names.types}
+  {names with procedures := add other.procedures names.procedures, types := add other.types.bindings names.types.bindings}
 
 def symbol (names : FileNames) (n : String) := names.procedures.getD n n
 

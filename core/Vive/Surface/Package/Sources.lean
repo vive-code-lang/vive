@@ -38,6 +38,7 @@ def FramedText.ofFile (src : String) (prepared : Source.FrameSource)
 abbrev Templates := List (String × Frame.DeclarationFamily)
 
 structure Prepared where
+  typeQueries : Std.HashSet String := {}
   templates : Templates := []
   direct : Std.HashMap String FramedText := {}
   lexical : Std.HashMap String Source.FrameInterface := {}

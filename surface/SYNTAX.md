@@ -706,6 +706,12 @@ choose its own `Packet`. To choose a name independently of the prefix,
 write `private type Row = LanePacket`. A binding covers the whole file,
 including declarations above it. [Run the two-module example](../core/tests/integration/source_forms/logical_calls.py).
 
+You can also write `types Lane: *`. Each short name selects the
+corresponding visible type, so `Packet` in the example above still
+refers to `LanePacket`. A declared `Packet` or a generic parameter
+named `Packet` has priority. If two families provide a `Packet`,
+choose one with `types Lane: Packet` or use the full name.
+
 ### Select calls from a procedure family
 
 List the short names you use in this file. Each name selects one

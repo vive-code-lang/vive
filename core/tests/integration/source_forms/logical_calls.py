@@ -688,6 +688,40 @@ fn caller(x:word) -> a b c:word
 
 
 
+def check_open_types(work):
+    (work / "scope.vive").write_text("""types Lane: *
+struct LaneKey value:word
+struct LaneItem value:word
+struct SignalKey count:word
+private record LaneHidden field:word derive copy forget
+record LaneBox<Key> value:Key derive copy forget
+fn hide(x:word) -> value:Hidden = Hidden(x)
+fn reveal(value:Hidden) -> x:word = value.field
+""")
+    imports = "imports scope\n"
+    fn = export(work, imports + """types Signal: *
+types Lane: *
+types Lane: Key
+struct Item exact:word
+fn caller(Key:word) -> a b c:word
+  let hidden:Hidden = hide(Key)?
+  signal := SignalKey(Key +% 1)
+  local := Key(signal.count)
+  item := Item(local.value +% 1)
+  box := Box<Item>(item)
+  return reveal(hidden)?, local.value, box.value.exact
+""", [WORD])
+    assert observe(fn, 7) == (7, 8, 9)
+    check_framed(work)
+
+    path = work / "caller.vive"
+    for prefixes in [("Lane", "Signal"), ("Signal", "Lane")]:
+        source = imports + "".join(f"types {p}: *\n" for p in prefixes)
+        path.write_text(source + "fn caller(key:Key) -> y:word = 1\n")
+        run = subprocess.run([CORE / ".lake/build/bin/vive", "check", path], capture_output=True, text=True)
+        assert run.returncode == 1 and "Key" in run.stderr, run.stderr
+
+
 def check_local_calls(work):
     (work / "lane.vive").write_text("""calls lane: *
 struct LanePacket value:word
@@ -1469,7 +1503,7 @@ def main():
     # A loaded library may outlive its test. Give each caller.so a distinct path.
     for check in (
         check_inline_statement, check_fragment_bodies, check_tuple_ranges,
-        check_local_types, check_local_calls, check_tuple_binding, check_trailing_dimensions, check_opened_members,
+        check_local_types, check_open_types, check_local_calls, check_tuple_binding, check_trailing_dimensions, check_opened_members,
         check_result_lifetimes, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_contextual_constructor, check_checked_constructor,
         check_constructor_replacement, check_checked_constructor_move, check_checked_update,

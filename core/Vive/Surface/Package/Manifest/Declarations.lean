@@ -23,7 +23,7 @@ def core (m : Interface) (filename text : String) (calls : Frame.Callables) : In
   let (updated,defs) := coreNames m filename calls
   ⟨updated,⟨filename,m.name,text,none,none,defs⟩,some calls⟩
 
-def nominals (m : Interface) (frame : Frame.Pending) : Frame.TypeNames :=
+def nominals (m : Interface) (frame : Frame.Pending) : Frame.TypeBindings :=
   frame.unit.declarations.foldl (fun names d =>
     match Frame.TypeNames.declared? d with
     | some n => names.insert n (if frame.ordinary then memberName m.package m.name n else n)
